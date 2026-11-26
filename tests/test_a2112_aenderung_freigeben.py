@@ -1,6 +1,7 @@
 """A2112 (Marcel 25.11.): das Ja zu einer Konzeptänderung heißt im Projektweg und in Planung › Meilensteine gleich; online steht, dass man am
 PC freigibt. A2118: es startet die neuen Pakete auch dann, wenn der Plan des laufenden Ziel-Meilensteins seit der Freigabe geändert ist."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
+import time
 import unittest
 from unittest import mock
 
@@ -129,6 +130,11 @@ class SeiteKnopf(Rundgang):
         self.assertEqual(self.tab.js("document.querySelector('.pm-entwuerfe-kopf').textContent"), "Entwürfe des Planers (1)")
         self.tab.js(PLANUNG + ".click(); 1")
         self.warten("!document.querySelector('#inhalt .pm-entwurf')")
+        for _ in range(50):                                     # A2084: im Projektweg zeichnet der Reiter im Takt neu – auf den Dienst warten
+            self.con.commit()
+            if self.status() == "aktiv":
+                break
+            time.sleep(0.2)
         self.assertEqual(self.status(), "aktiv")
 
     def test_klick_im_projektweg(self):

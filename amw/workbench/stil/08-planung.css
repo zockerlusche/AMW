@@ -4,3 +4,9 @@
 .pl-abweichung { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13.5px; color: var(--leise); }
 .pl-abweichung .verweis { white-space: nowrap; }
 .pl-wege { margin: 4px 0 10px; font-size: 13px; }
+/* Grob- und Feinplan als Reiter im Projektweg: schmal nach eigener Breite wie am Handy (iPad neben dem Verlauf) – erst die Liste */
+@container (max-width: 700px) {
+  .th-raster { grid-template-columns: minmax(0, 1fr); }
+  .th-raster.offen .th-liste { display: none; } .th-raster:not(.offen) .th-thema { display: none; }
+  .th-liste { border-right: 0; } .th-zur-liste { display: inline-block; } .th-thema { padding: 12px 14px 22px; }
+}

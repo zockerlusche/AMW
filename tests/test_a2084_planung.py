@@ -25,7 +25,8 @@ class Seite(Rundgang):
     def test_sechs_reiter_direkt_unter_dem_titel(self):
         self.oeffnen("planung", "document.querySelector('#inhalt .bereich-reiter') && document.querySelector('.zeitleiste')")
         self.assertEqual(self.tab.js(REITER), ["Meilensteine", "Aufgaben", "Leitbild", "Risiken", "Plan-Check", "Protokoll"])
-        self.assertTrue(self.tab.js("document.querySelector('#inhalt .seitenkopf').nextElementSibling.classList.contains('bereich-reiter')"))
+        self.assertTrue(self.tab.js("(() => { const k = document.querySelector('#inhalt .seitenkopf'), r = document.querySelector('#inhalt .bereich-reiter');"
+                                    " return k.nextElementSibling === r || k.lastElementChild === r; })()"))           # direkt unter dem Titel
         self.assertFalse(self.tab.js("!!document.querySelector('#inhalt .signal, #stand-jetzt, .ueb-flaeche')"))   # keine Ampeln, nicht doppelt
         self.assertFalse(self.tab.js("!!document.querySelector('.pl-abweichung')"))                                 # alles grün: nichts
         self.assertFalse(self.tab.js("document.querySelector('.tl-fertige').open"))                                 # fertige eingeklappt

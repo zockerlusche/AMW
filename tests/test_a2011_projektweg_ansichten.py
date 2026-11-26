@@ -49,7 +49,7 @@ class Seite(Rundgang):
         self.assertEqual(self.tab.js("[...document.querySelectorAll('.pjw-seg button')].map(b => b.dataset.reiter)"), ["pakete", "reihenfolge", "zeitplan"])
         self.assertTrue(self.tab.js("!!document.querySelector('.pjw-ums')"))                     # die bisherige Umsetzung
         self.oeffne(2, "feinplan", "document.querySelector('.pjw-seg [data-reiter=feinplan].an')")
-        self.assertEqual(self.tab.js("[...document.querySelectorAll('.pjw-seg button')].map(b => b.dataset.reiter)"), ["feinplan", "gesamtplan"])
+        self.assertEqual(self.tab.js("[...document.querySelectorAll('.pjw-seg button')].map(b => b.dataset.reiter)"), ["feinplan", "pmpakete", "gesamtplan"])   # A2084: „Pakete“ der früheren Planung
 
     def test_reihenfolge(self):
         self.oeffne(3, "reihenfolge", "document.querySelector('.pjw-rf-zeile')")
