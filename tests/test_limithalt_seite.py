@@ -12,7 +12,7 @@ class LimitHaltSeite(Rundgang):
     def test_feld_und_rundgang(self):
         for g in ("pc", "handy"):
             for th in ("hell", "dunkel"):
-                fehler = self.besuchen("einstellungen", "limit-halt", bereit=self.FINDE,
+                fehler = self.besuchen("einstellungen-modelle", "limit-halt", bereit=self.FINDE,
                                        tun=f"{self.FINDE}.scrollIntoView({{ block: 'center' }})", danach="true", g=g, t=th)
                 self.assertEqual(fehler, [], f"{g} {th}")
         feld = f"(n => n.matches('input') ? n : n.querySelector('input'))({self.FINDE}.nextElementSibling)"   # Feld neben der Beschriftung

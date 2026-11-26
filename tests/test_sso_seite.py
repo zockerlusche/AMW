@@ -29,7 +29,7 @@ class FirmenanmeldungAmPc(test_aktualisieren.Seite):
         benutzer.neu(self.con, kern.ENTWICKLER, "marie", "bearbeiter", email="marie@firma.example", projekte=[self.pid])
 
     def oeffnen(self):
-        self.tab.senden("Page.navigate", url=f"http://127.0.0.1:{self.port}/#einstellungen")
+        self.tab.senden("Page.navigate", url=f"http://127.0.0.1:{self.port}/#einstellungen-benutzer")
         warte_auf(self, "document.querySelector('#e-sso #sso-aussteller')", 10)
 
     def test_einstellen_und_email(self):
@@ -62,7 +62,7 @@ class FirmenanmeldungAmPc(test_aktualisieren.Seite):
         self.foto()
 
     def test_englisch(self):
-        self.tab.senden("Page.navigate", url=f"http://127.0.0.1:{self.port}/#einstellungen")
+        self.tab.senden("Page.navigate", url=f"http://127.0.0.1:{self.port}/#einstellungen-benutzer")
         warte_auf(self, "typeof sprache_setzen === 'function'", 10)
         self.tab.js("sprache_setzen('en')")
         self.oeffnen()

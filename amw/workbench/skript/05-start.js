@@ -335,7 +335,7 @@ function agentMenue(a, knopf) {
     a.startbar && !API ? { text: t("m_neu"), aus: lebt || ruht, tun: () => tun("/api/agent/start", { kennung: k, neu: true }, t("st_neu_frage", { x: k })) } : null,
     a.startbar && API ? { text: t("m_nur_pc"), tun: () => {}, aus: true } : null,
     a.startbar && darfStartbefehl() ? { text: t("m_startbefehl"), tun: () => startbefehlDialog(k) } : null,
-    "-", { text: t("m_profil"), tun: () => zeige("einstellungen") }]);
+    "-", { text: t("m_profil"), tun: () => { zustand.einstGruppe = "projekt"; zustand.einstOffen = true; zeige("einstellungen"); } }]);   /* A2166: Agenten stehen in „Projekt“ */
 }
 /* Steuerung (bis A2018 „Leitstand“): alles Steuerbare an einer Stelle – Arbeit anhalten, Bildschirm, Sitzungen (nur am PC), Wächter (nur am PC) */
 function steuerung(d) {
@@ -425,7 +425,7 @@ function steuerKnoepfe(d, schliessen) {
     try { const r = await schicken(weg, { kennung: d.kennung, ...daten }); toast(r.text || t("gespeichert")); schliessen(); setTimeout(() => zeige(zustand.sicht, true), 4000); }
     catch (e) { toast(t("fehler", { x: e.message }), true); }
   };
-  if (!d.profil.ordner) return [el("button", { class: "klein-knopf", type: "button", title: t("st_profil_h"), onclick: () => { schliessen(); zeige("einstellungen"); } }, t("st_profil"))];
+  if (!d.profil.ordner) return [el("button", { class: "klein-knopf", type: "button", title: t("st_profil_h"), onclick: () => { schliessen(); zustand.einstGruppe = "projekt"; zustand.einstOffen = true; zeige("einstellungen"); } }, t("st_profil"))];
   if (d.prozess_laeuft) return [el("button", { class: "klein-knopf", type: "button",
     onclick: () => aktion("/api/agent/stop", {}, t("st_beenden_frage", { x: d.kennung })) }, t("st_beenden"))];
   const knoepfe = [el("button", { class: "knopf haupt", type: "button",

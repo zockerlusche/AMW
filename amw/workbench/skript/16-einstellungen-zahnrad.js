@@ -144,30 +144,9 @@ async function sichtEinstellungen() {
             sichtEinstellungen(); } catch (e) { toast(t("fehler", { x: e.message }), true); } } }, t(m.da ? "e_mcp_erneuern" : "e_mcp_erzeugen")),
         el("span", { class: m.da ? "sehrleise" : "bernstein-text" }, m.da ? t("e_mcp_da", { x: zeit(m.erzeugt_utc) }) : t("e_mcp_fehlt"))));
   };
-  const projektKarte = block([t("e_projekt"), " ", wirkt("projekt")], null,
-    [[t("e_projekt_name"), pwahl, t("e_projekt_name_h")], [t("e_ordner"), pordner, t("e_ordner_h")],
-     mitMeta("projekt", "takt_min", t("e_takt"), pf.takt_min, t("e_takt_h")), mitMeta("projekt", "speicher_grenze_gb", t("e_speicher"), pf.speicher_grenze_gb, t("e_speicher_h")),
-     mitMeta("projekt", "stillstand_min", t("e_stillstand"), pf.stillstand_min, t("e_stillstand_h")), mitMeta("projekt", "lauf_ohne_angabe_min", t("e_lauf_ohne"), pf.lauf_ohne_angabe_min, t("e_lauf_ohne_h")),
-     mitMeta("projekt", "ende_frist_min", t("e_ende_frist"), pf.ende_frist_min, t("e_ende_frist_h")),
-     [t("e_entwickler"), pf.entwickler_name, t("e_entwickler_h")], [t("e_dateien"), pf.dateien_online, t("e_dateien_h")],
-     [t("e_farbe"), pf.farbe, t("e_farbe_h")],
-     [t("e_spec_vorlegen"), pf.spec_vorlegen, t("e_spec_vorlegen_h")], [t("e_spec_frei"), pf.spec_frei, t("e_spec_frei_h")],
-     mitMeta("projekt", "info_ablage_h", t("e_info_ablage"), pf.info_ablage_h, t("e_info_ablage_h")),
-     [t("e_limit_halt"), pf.limit_halt, t("e_limit_halt_h")],
-     [t("e_abnahme_kette"), pf.abnahme_kette, t("e_abnahme_kette_h")], [t("e_merge_dienst"), pf.merge_dienst, t("e_merge_dienst_h")],
-     [t("e_pruefstufen"), el("div", {}, pf.pruefstufen, " ", hilfeKnopf("release-takt")), t("e_pruefstufen_h")],
-     [t("e_release_takt"), el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap" }, pf.release_takt, pf.release_zeit), t("e_release_takt_h")],
-     [t("e_plan_automatik"), el("div", {}, pf.plan_automatik, " ", hilfeKnopf("planung")), t("e_plan_automatik_h")],
-     [t("e_neue_aufgaben"), el("div", {}, pf.neue_aufgaben, " ", hilfeKnopf("planung")), t("e_neue_aufgaben_h")],
-     [t("e_meilenstein_fertig"), el("div", {}, pf.meilenstein_fertig, " ", hilfeKnopf("planung")), t("e_meilenstein_fertig_h")],
-     [t("e_versionen"), el("div", {}, pf.versionen, " ", hilfeKnopf("versionen")), t("e_versionen_h")],
-     [t("e_merge_blick"), el("div", {}, pf.merge_blick, " ", hilfeKnopf("p-pakete")), t("e_merge_blick_h")],
-     [t("e_merge_aussen_pruefung"), el("div", {}, pf.merge_aussen_pruefung, " ", hilfeKnopf("p-pakete")), t("e_merge_aussen_pruefung_h")],
-     mitMeta("projekt", "version_frist_tage", t("e_version_frist"), pf.version_frist_tage, t("e_version_frist_h")),
-     [t("e_schwer"), el("div", {}, pf.schwere_befehle, hilfeKnopf("schwere-laeufe")), t("e_schwer_h")],
-     [t("e_empfehlung"), el("div", { style: "overflow-x:auto" }, empfTabelle, hilfeKnopf("agenten")), t("e_empfehlung_h")],
-     ...(API || !d.mcp ? [] : [[t("e_mcp"), mcpFeld(d.mcp), t("e_mcp_h")]])],
-    "projekt", () => ({ takt_min: wert(pf.takt_min), speicher_grenze_gb: wert(pf.speicher_grenze_gb),
+  /* A2166 (Kleinprobe A2009, D1902 v2): die Felder des Projekts verteilt auf die Gruppen Projekt · Freigaben · Auslieferung · Modelle und
+     Kosten – dieselben Felder, derselbe Speicherweg „projekt“ (der Dienst übernimmt nur die genannten Werte) */
+  const projektWerte = () => ({ takt_min: wert(pf.takt_min), speicher_grenze_gb: wert(pf.speicher_grenze_gb),
       stillstand_min: wert(pf.stillstand_min), lauf_ohne_angabe_min: wert(pf.lauf_ohne_angabe_min),
       entwickler_name: pf.entwickler_name.value.trim(), dateien_online: pf.dateien_online.value, farbe: pf.farbe.value,
       spec_vorlegen: pf.spec_vorlegen.value, spec_frei: pf.spec_frei.value,
@@ -176,7 +155,40 @@ async function sichtEinstellungen() {
       versionen: pf.versionen.value, version_frist_tage: wert(pf.version_frist_tage),
       merge_blick: pf.merge_blick.value, merge_aussen_pruefung: pf.merge_aussen_pruefung.value, ende_frist_min: wert(pf.ende_frist_min),
       schwere_befehle: schwereBefehle(),
-      empfehlung: Object.fromEntries(Object.entries(empfWahl).map(([gr, z]) => [gr, Object.fromEntries(Object.entries(z).map(([g, w]) => [g, w.value]))])) }));
+      empfehlung: Object.fromEntries(Object.entries(empfWahl).map(([gr, z]) => [gr, Object.fromEntries(Object.entries(z).map(([g, w]) => [g, w.value]))])) });
+  const nur = keys => () => { const w = projektWerte(); return Object.fromEntries(keys.filter(k => k in w).map(k => [k, w[k]])); };
+  const projektKarte = block([t("e_projekt"), " ", wirkt("projekt")], null,
+    [[t("e_projekt_name"), pwahl, t("e_projekt_name_h")], [t("e_ordner"), pordner, t("e_ordner_h")],
+     [t("e_entwickler"), pf.entwickler_name, t("e_entwickler_h")], [t("e_farbe"), pf.farbe, t("e_farbe_h")],
+     [t("e_dateien"), pf.dateien_online, t("e_dateien_h")],
+     mitMeta("projekt", "takt_min", t("e_takt"), pf.takt_min, t("e_takt_h")), mitMeta("projekt", "speicher_grenze_gb", t("e_speicher"), pf.speicher_grenze_gb, t("e_speicher_h")),
+     mitMeta("projekt", "stillstand_min", t("e_stillstand"), pf.stillstand_min, t("e_stillstand_h")), mitMeta("projekt", "lauf_ohne_angabe_min", t("e_lauf_ohne"), pf.lauf_ohne_angabe_min, t("e_lauf_ohne_h")),
+     mitMeta("projekt", "ende_frist_min", t("e_ende_frist"), pf.ende_frist_min, t("e_ende_frist_h")),
+     mitMeta("projekt", "info_ablage_h", t("e_info_ablage"), pf.info_ablage_h, t("e_info_ablage_h")),
+     [t("e_plan_automatik"), el("div", {}, pf.plan_automatik, " ", hilfeKnopf("planung")), t("e_plan_automatik_h")],
+     [t("e_neue_aufgaben"), el("div", {}, pf.neue_aufgaben, " ", hilfeKnopf("planung")), t("e_neue_aufgaben_h")],
+     [t("e_schwer"), el("div", {}, pf.schwere_befehle, hilfeKnopf("schwere-laeufe")), t("e_schwer_h")],
+     ...(API || !d.mcp ? [] : [[t("e_mcp"), mcpFeld(d.mcp), t("e_mcp_h")]])],
+    "projekt", nur(["entwickler_name", "farbe", "dateien_online", "takt_min", "speicher_grenze_gb", "stillstand_min", "lauf_ohne_angabe_min",
+                    "ende_frist_min", "info_ablage_h", "plan_automatik", "neue_aufgaben", "schwere_befehle"]));
+  const freigabenKarte = block([t("eg_freigaben"), " ", wirkt("projekt")], null,
+    [[t("e_spec_vorlegen"), pf.spec_vorlegen, t("e_spec_vorlegen_h")], [t("e_spec_frei"), pf.spec_frei, t("e_spec_frei_h")],
+     [t("e_abnahme_kette"), pf.abnahme_kette, t("e_abnahme_kette_h")],
+     [t("e_meilenstein_fertig"), el("div", {}, pf.meilenstein_fertig, " ", hilfeKnopf("planung")), t("e_meilenstein_fertig_h")],
+     [t("e_pruefstufen"), el("div", {}, pf.pruefstufen, " ", hilfeKnopf("release-takt")), t("e_pruefstufen_h")],
+     [t("e_merge_dienst"), pf.merge_dienst, t("e_merge_dienst_h")],
+     [t("e_merge_blick"), el("div", {}, pf.merge_blick, " ", hilfeKnopf("p-pakete")), t("e_merge_blick_h")],
+     [t("e_merge_aussen_pruefung"), el("div", {}, pf.merge_aussen_pruefung, " ", hilfeKnopf("p-pakete")), t("e_merge_aussen_pruefung_h")]],
+    "projekt", nur(["spec_vorlegen", "spec_frei", "abnahme_kette", "meilenstein_fertig", "pruefstufen", "merge_dienst", "merge_blick", "merge_aussen_pruefung"]));
+  const auslieferungKarte = block([t("eg_auslieferung"), " ", wirkt("projekt")], null,
+    [[t("e_release_takt"), el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap" }, pf.release_takt, pf.release_zeit), t("e_release_takt_h")],
+     [t("e_versionen"), el("div", {}, pf.versionen, " ", hilfeKnopf("versionen")), t("e_versionen_h")],
+     mitMeta("projekt", "version_frist_tage", t("e_version_frist"), pf.version_frist_tage, t("e_version_frist_h"))],
+    "projekt", nur(["release_takt", "release_zeit", "versionen", "version_frist_tage"]));
+  const modelleKarte = block([t("eg_modelle"), " ", wirkt("projekt")], null,
+    [[t("e_empfehlung"), el("div", { style: "overflow-x:auto" }, empfTabelle, hilfeKnopf("agenten")), t("e_empfehlung_h")],
+     [t("e_limit_halt"), pf.limit_halt, t("e_limit_halt_h")]],
+    "projekt", nur(["empfehlung", "limit_halt"]));
 
   const p = d.pc;
 
@@ -298,13 +310,23 @@ async function sichtEinstellungen() {
     el("h3", {}, t("bn_titel"), " ", wirkt("seite")), el("p", { class: "leise", style: "margin:0 0 12px" }, t("bn_h")),
     el("div", { class: "bn-inhalt" }, el("div", { class: "sehrleise" }, "…"))));
   if (benutzerKarte) benutzerZeichnen(benutzerKarte.querySelector(".bn-inhalt"));
-  box.append(...[baKarte, speicherKarte, seiteKarte, benutzerKarte, pushKarte, pcKarte, projektKarte,
-    agentenEinstellungen(d, { text, zahl, schalter, wert, feld })].filter(Boolean));
-  /* Sprungmarken: die Seite ist lang – jeder Abschnitt mit einem Klick erreichbar */
-  m.append(el("div", { class: "sprung" }, [...box.children].map(k => { const h = k.querySelector("h3");
-    const text = h && [...h.childNodes].filter(n => n.nodeType === Node.TEXT_NODE).map(n => n.textContent).join("").trim();
-    return h ? el("a", { onclick: () => k.scrollIntoView({ behavior: "smooth", block: "start" }) }, text || h.textContent) : null; }).filter(Boolean)));
-  m.append(box);
+  /* A2166 (Kleinprobe A2009, D1902 v2): links die Gruppen, rechts der Inhalt; am Handy erst die Liste, dann der Inhalt mit Zurück.
+     Die Blöcke sind dieselben wie bisher (block/speichern), nur einsortiert. */
+  const gruppen = [["projekt", [projektKarte, agentenEinstellungen(d, { text, zahl, schalter, wert, feld })]],
+    ["freigaben", [freigabenKarte]], ["auslieferung", [auslieferungKarte]], ["benachrichtigung", [pushKarte]], ["modelle", [modelleKarte]],
+    ["pc", [baKarte, pcKarte, speicherKarte]], ["benutzer", [benutzerKarte, seiteKarte]]]
+    .map(([k, karten]) => [k, karten.filter(Boolean)]).filter(([, karten]) => karten.length);
+  const egWahl = gruppen.some(([k]) => k === zustand.einstGruppe) ? zustand.einstGruppe : gruppen[0][0];
+  const raster = el("div", { class: "eg-raster" + (zustand.einstOffen ? " offen" : "") });
+  const liste = el("div", { class: "eg-liste", role: "tablist" }, gruppen.map(([k]) => el("button", { type: "button", role: "tab", class: "eg-zeile" + (k === egWahl ? " an" : ""),
+    "data-g": k, "aria-selected": k === egWahl ? "true" : "false",
+    onclick: () => { zustand.einstGruppe = k; zustand.einstOffen = true; sichtEinstellungen(); } }, t("eg_" + k))));
+  box.append(...gruppen.find(([k]) => k === egWahl)[1]);
+  const inhalt = el("div", { class: "eg-inhalt", "data-g": egWahl },
+    el("button", { class: "klein-knopf eg-zurueck", type: "button", onclick: () => { zustand.einstOffen = false; raster.classList.remove("offen"); } }, "‹ " + t("n_einst")),
+    box);
+  raster.append(liste, inhalt);
+  m.append(raster);
 }
 /* Einstellungen › Agenten. Links die Agenten, rechts der gewählte in vier Blöcken. „Lead“ ist ein Schalter (führt das
    Projekt), das Fachgebiet frei mit Vorschlägen, die Arbeitsweise bestimmt, was die AMW tut: nur „Terminal“ startet und

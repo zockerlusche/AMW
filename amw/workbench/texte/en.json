@@ -2726,5 +2726,12 @@
   "fd_geparkt": "Parked ({n})",
   "fd_beantwortet": "Answered ({n})",
   "fd_aelter": "Answered in the last {n} days – the search finds older ones.",
-  "fd_weitere": "{n} more ›"
+  "fd_weitere": "{n} more ›",
+  "eg_projekt": "Project",
+  "eg_freigaben": "Approvals",
+  "eg_auslieferung": "Delivery",
+  "eg_benachrichtigung": "Notifications",
+  "eg_modelle": "Models and costs",
+  "eg_pc": "This PC",
+  "eg_benutzer": "Users and permissions"
 }

@@ -160,10 +160,11 @@ class Seiten(Daten, Rundgang):
         self.ueberall("start", "start-dienst-rot", bereit="[...document.querySelectorAll('.band-halt b')].some(b => /^(Dienst: Hauptschleife steht|Service: Main loop stalled)$/.test(b.textContent))")
 
     def test_einstellungen_pruefstufen_und_takt(self):
-        """A1656: Einstellungen › Projekt mit Prüfstufen und Release-Takt; die Uhrzeit steht nur bei „täglich“ da."""
+        """A1656/A2166: Einstellungen › Freigaben mit Prüfstufen, › Auslieferung mit Release-Takt; die Uhrzeit steht nur bei „täglich“ da."""
         finde = "[...document.querySelectorAll('#inhalt *')].find(e => e.children.length === 0 && /^(Prüfstufen|Review levels)$/.test(e.textContent.trim()))"
-        self.ueberall("einstellungen", "einstellungen-release", bereit=finde,
+        self.ueberall("einstellungen-freigaben", "einstellungen-release", bereit=finde,
                       tun=f"{finde}.scrollIntoView({{ block: 'center' }})", danach="true")
+        self.oeffnen("einstellungen-auslieferung", "document.querySelector('#inhalt input[type=time]')")
         zeit = self.tab.js("(() => { const s = [...document.querySelectorAll('#inhalt select')].find(x => x.querySelector('option[value=meilenstein]'));"
                            " const z = s.parentElement.querySelector('input[type=time]');"
                            " const vorher = getComputedStyle(z).display; s.value = 'taeglich'; s.dispatchEvent(new Event('change'));"
@@ -297,9 +298,9 @@ class Online(Daten, OnlineRundgang):
     def test_benutzer_online_freischalten(self):
         """A1615 a: Einstellungen › Benutzer auch online; „Freischalten“ zeigt den Code einmal im Dialog (mit ✕ im Bild)."""
         bereit = "document.querySelector('#e-benutzer .bn-zeile[data-name=neuling]')"
-        self.ueberall("einstellungen", "online-benutzer", bereit=bereit)
+        self.ueberall("einstellungen-benutzer", "online-benutzer", bereit=bereit)
         self.groesse("handy")
-        self.oeffnen("einstellungen", bereit)
+        self.oeffnen("einstellungen-benutzer", bereit)
         self.tab.js("[...document.querySelectorAll('#e-benutzer .bn-zeile[data-name=neuling] button')].find(b => /Freischalten/.test(b.textContent)).click()")
         self.warten("/[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}/.test(document.querySelector('.dialog-hg')?.textContent || '')")
         self.assertEqual(self.pruefen("online-benutzer-code", "handy", "dunkel"), [])

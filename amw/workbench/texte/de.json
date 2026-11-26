@@ -2726,5 +2726,12 @@
   "fd_geparkt": "Geparkt ({n})",
   "fd_beantwortet": "Beantwortet ({n})",
   "fd_aelter": "Beantwortete der letzten {n} Tage – ältere findet die Suche.",
-  "fd_weitere": "{n} weitere ›"
+  "fd_weitere": "{n} weitere ›",
+  "eg_projekt": "Projekt",
+  "eg_freigaben": "Freigaben",
+  "eg_auslieferung": "Auslieferung",
+  "eg_benachrichtigung": "Benachrichtigung",
+  "eg_modelle": "Modelle und Kosten",
+  "eg_pc": "Dieser PC",
+  "eg_benutzer": "Benutzer und Rechte"
 }

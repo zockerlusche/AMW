@@ -228,7 +228,7 @@ class Seite(Wiederholt, Grund):
             rechner = self.tab.js("document.querySelector('#ls-rechner').innerText")
             self.assertRegex(rechner, r"Frei · Laufwerk \S+ fast voll")
             self.assertRegex(rechner, r"Laufwerk \S+ noch 20 GB frei \(4 %\)\.")
-            self.oeffnen("einstellungen", "document.querySelector('#e-laufwerke')")
+            self.oeffnen("einstellungen-pc", "document.querySelector('#e-laufwerke')")
             self.assertRegex(self.tab.js("document.querySelector('#e-laufwerke').innerText"), r"^\S+ 20 von 500 GB frei \(4 %\)$")
             self.assertIn('class="rot"', self.tab.js("document.querySelector('#e-laufwerke').outerHTML"))
             zeile = self.tab.js("[...document.querySelectorAll('.feld')].find(f => f.querySelector('label')?.textContent === 'Aufräumvorschläge').innerText")
@@ -449,7 +449,7 @@ class Seite(Wiederholt, Grund):
 
     def test_benutzer_anlegen_in_den_einstellungen(self):
         """Einstellungen › Benutzer der Online-Seite: anlegen – ohne Rolle wartet er auf Freigabe."""
-        self.oeffnen("einstellungen", "document.querySelector('#e-benutzer #bn-neu-name')")
+        self.oeffnen("einstellungen-benutzer", "document.querySelector('#e-benutzer #bn-neu-name')")
         self.tab.js("document.querySelector('#bn-neu-name').value = 'probe'; document.querySelector('#bn-anlegen').click()")
         self.warten("document.querySelector('#e-benutzer [data-name=probe]')")
         self.assertIn("wartet auf Freigabe", self.tab.js("document.querySelector('#e-benutzer [data-name=probe] select').selectedOptions[0].textContent"))
@@ -479,25 +479,46 @@ class Seite(Wiederholt, Grund):
         self.tab.js("sprache_setzen('en')")
         self.warten("document.getElementById('marke-text').textContent === 'AgentManagementWorkbench'")
 
-    def test_sprungleiste_der_einstellungen_ohne_doppelte_marke(self):
-        self.oeffnen("einstellungen", "document.querySelector('.sprung a')")
-        texte = self.tab.js("[...document.querySelectorAll('.sprung a')].map(a => a.textContent)")
-        self.assertIn("Dieser PC", texte)
-        self.assertFalse([x for x in texte if "diesen PC" in x], texte)                 # der Hinweis „Gilt für …“ steht nicht in der Sprungleiste
-        # neu gegliedert: erst, was die Installation trägt, dann Projekt und Agenten; je Abschnitt der Wirkungsort
-        self.assertEqual(texte, ["Betriebsart", "Speicher und Synchronisierung", "Online-Seite", "Benutzer der Online-Seite", "Benachrichtigungen aufs Handy", "Dieser PC", "Projekt", "Agenten"])
-        self.assertEqual(self.tab.js("[...document.querySelectorAll('.einst > .karte > h3 .wirkt')].map(x => x.textContent)"),
-                         ["Gilt für diesen PC", "Gilt für PC und Online-Seite", "Gilt für die Online-Seite", "Gilt für die Online-Seite",
-                          "Gilt für diesen PC", "Gilt für diesen PC", "Gilt für dieses Projekt"])
-        # Betriebsart: drei Karten, genau eine gewählt; darunter die Liste der Verbindungen (mindestens die Workbench selbst)
+    def test_gruppen_der_einstellungen(self):
+        """A2166 (Kleinprobe A2009): links sieben Gruppen, rechts ihre Blöcke – dieselben Blöcke wie vorher mit Wirkungsort; jede Gruppe hat
+        eine Adresse (#einstellungen-pc …), #einstellungen zeigt „Projekt“."""
+        self.oeffnen("einstellungen", "document.querySelector('.eg-liste') && document.querySelector('.eg-inhalt .karte')")
+        self.assertEqual(self.tab.js("[...document.querySelectorAll('.eg-zeile')].map(a => a.textContent)"),
+                         ["Projekt", "Freigaben", "Auslieferung", "Benachrichtigung", "Modelle und Kosten", "Dieser PC", "Benutzer und Rechte"])
+        bloecke = lambda: self.tab.js("[...document.querySelectorAll('.einst > .karte > h3')].map(h => [[...h.childNodes].filter(n => n.nodeType === 3)"
+                                      ".map(n => n.textContent).join('').trim(), h.querySelector('.wirkt')?.textContent || null])")
+        erwartet = {"projekt": [["Projekt", "Gilt für dieses Projekt"], ["Agenten", None]],
+                    "freigaben": [["Freigaben", "Gilt für dieses Projekt"]], "auslieferung": [["Auslieferung", "Gilt für dieses Projekt"]],
+                    "benachrichtigung": [["Benachrichtigungen aufs Handy", "Gilt für diesen PC"]],
+                    "modelle": [["Modelle und Kosten", "Gilt für dieses Projekt"]],
+                    "pc": [["Betriebsart", "Gilt für diesen PC"], ["Dieser PC", "Gilt für diesen PC"], ["Speicher und Synchronisierung", "Gilt für PC und Online-Seite"]],
+                    "benutzer": [["Benutzer der Online-Seite", "Gilt für die Online-Seite"], ["Online-Seite", "Gilt für die Online-Seite"]]}
+        self.assertEqual(bloecke(), erwartet["projekt"])
+        for g, b in erwartet.items():
+            with self.subTest(gruppe=g):
+                self.oeffnen("einstellungen-" + g, f"document.querySelector('.eg-inhalt[data-g={g}] .karte')")
+                self.assertEqual(self.tab.js("document.querySelector('.eg-zeile.an').dataset.g"), g)
+                self.assertEqual(bloecke(), b)
+                self.assertFalse(self.tab.js("/null|undefined/.test(document.querySelector('.einst').innerText)"))
+        # Dieser PC: Betriebsart mit drei Karten, genau eine gewählt; darunter die Liste der Verbindungen (mindestens die Workbench selbst)
+        self.oeffnen("einstellungen-pc", "document.querySelector('.ba-karte')")
         self.assertEqual(self.tab.js("[...document.querySelectorAll('.ba-karte')].map(k => k.dataset.art)"), ["pc", "server", "cloud"])
         self.assertEqual(self.tab.js("document.querySelectorAll('.ba-karte.an').length"), 1)
         self.warten("document.querySelector('.ba-liste td')")
         self.assertTrue(self.tab.js("[...document.querySelectorAll('.ba-liste td')].some(z => z.textContent.startsWith('127.0.0.1:'))"))
-        self.assertEqual(self.tab.js("[...document.querySelectorAll('.pruef[data-pruef]')].map(x => x.dataset.pruef)"), ["speicher", "seite"])   # Prüf-Knöpfe (nicht gedrückt: kein Netz im Test)
+        self.assertEqual(self.tab.js("[...document.querySelectorAll('.pruef[data-pruef]')].map(x => x.dataset.pruef)"), ["speicher"])   # Prüf-Knöpfe (nicht gedrückt)
         self.assertTrue(self.tab.js("[...document.querySelectorAll('.einst .feld')].some(f => f.textContent.includes('Port') && f.textContent.includes('Neustart des Dienstes'))"))
-        self.assertFalse(self.tab.js("/null|undefined/.test(document.querySelector('.einst').innerText)"))
-
+        self.oeffnen("einstellungen-benutzer", "document.querySelector('.pruef[data-pruef]')")
+        self.assertEqual(self.tab.js("[...document.querySelectorAll('.pruef[data-pruef]')].map(x => x.dataset.pruef)"), ["seite"])
+        # Handy: erst die Liste, nach der Wahl der Inhalt mit Zurück
+        self.groesse("handy")
+        self.oeffnen("einstellungen", "document.querySelector('.eg-liste')")
+        self.tab.js("zustand.einstOffen = false; void zeige('einstellungen', true)")
+        self.warten("getComputedStyle(document.querySelector('.eg-inhalt')).display === 'none'")
+        self.tab.js("document.querySelector('.eg-zeile[data-g=freigaben]').click()")
+        self.warten("getComputedStyle(document.querySelector('.eg-liste')).display === 'none' && document.querySelector('.eg-inhalt[data-g=freigaben]')")
+        self.tab.js("document.querySelector('.eg-zurueck').click()")
+        self.warten("getComputedStyle(document.querySelector('.eg-liste')).display !== 'none'")
 
 if __name__ == "__main__":
     unittest.main()

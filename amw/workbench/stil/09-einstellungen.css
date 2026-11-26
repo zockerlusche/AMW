@@ -1,0 +1,16 @@
+/* A2166 (Kleinprobe A2009, D1902 v2): Einstellungen – links die Gruppen, rechts der Inhalt; am Handy erst die Liste, dann der Inhalt. */
+.eg-raster { display: grid; grid-template-columns: minmax(180px, 230px) minmax(0, 1fr); gap: 18px; align-items: start; }
+.eg-liste { border: 1px solid var(--linie); border-radius: 8px; overflow: hidden; background: var(--flaeche); position: sticky; top: 8px; }
+.eg-zeile { display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--linie); background: none; color: var(--tinte);
+  font: 600 14px var(--titel); padding: 11px 14px; cursor: pointer; min-height: 44px; }
+.eg-zeile:last-child { border-bottom: 0; }
+.eg-zeile:hover, .eg-zeile.an { background: var(--flaeche2); }
+.eg-inhalt { min-width: 0; }
+.eg-zurueck { display: none; margin-bottom: 12px; }
+@media (max-width: 760px) {
+  .eg-raster { grid-template-columns: minmax(0, 1fr); }
+  .eg-liste { position: static; }
+  .eg-raster:not(.offen) .eg-inhalt { display: none; }
+  .eg-raster.offen .eg-liste { display: none; }
+  .eg-zurueck { display: inline-block; }
+}

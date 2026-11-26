@@ -33,7 +33,7 @@ class SpeicherKarte(test_aktualisieren.Seite):
         self.addCleanup(umgebung.stop)
 
     def test_anbieter_waehlen(self):
-        self.tab.senden("Page.navigate", url=f"http://127.0.0.1:{self.port}/#einstellungen")
+        self.tab.senden("Page.navigate", url=f"http://127.0.0.1:{self.port}/#einstellungen-pc")
         warte_auf(self, "document.querySelector('#e-speicher-art')", 10)
         feld = "document.querySelector('#e-speicher-art').closest('.karte')"
         self.assertEqual(self.tab.js("[...document.querySelectorAll('#e-speicher-art option')].map(o => o.value)"), ["turso", "libsql"])
@@ -53,7 +53,7 @@ class SpeicherKarte(test_aktualisieren.Seite):
 
     def test_seite_ueber_http_und_betriebsart(self):
         """R3b: Warnung an der Adresse der Seite bei http://, Betriebsart „server“ nennt den Weg, Anmeldeseite über http warnt."""
-        self.tab.senden("Page.navigate", url=f"http://127.0.0.1:{self.port}/#einstellungen")
+        self.tab.senden("Page.navigate", url=f"http://127.0.0.1:{self.port}/#einstellungen-pc")
         warte_auf(self, "document.querySelector('#e-speicher-art')", 10)
         warnung = "[...document.querySelectorAll('.bernstein-text')].find(x => x.textContent.includes('Passwörter und Codes'))"
         self.assertTrue(self.tab.js(f"{warnung}.hidden"))
