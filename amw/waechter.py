@@ -39,9 +39,6 @@ REGELN = {
 }
 ARBEITEND = ("laeuft", "abgegeben", "abnahme")   # A1925: zählt für die PC-Grenze (plaetze_pc) – merge_reihe arbeitet nicht mehr
 WARTEN = {2, 4, 7, 8, 9, 11, 14, 15, 16}               # vorübergehend: später erneut prüfen; die anderen: nicht starten, Lead melden
-LIMIT_PROZENT = 95                                       # nur noch Vorgabe/Altbestand – die Grenze ist limit_halt (A2178)
-
-
 def limit_grenze(con, pid):
     """A2178 (Marcel 26.11.): die Grenze für Headless ist die Einstellung limit_halt (Vorgabe 95, PC-weit; ein Projekt nur strenger),
     nicht fest 80 %. None = aus (keine Grenze)."""

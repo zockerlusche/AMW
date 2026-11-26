@@ -2033,7 +2033,7 @@
   "e_merge_aussen_pruefung_aus": "aus (nur Hinweis)",
   "e_merge_aussen_pruefung_h": "An: Neue Adressen fremder Server oder gefährliche Aufrufe (Shell, eval …) halten ein Paket an, der Lead sieht es sich an. Aus: Sie stehen nur als Hinweis in der Liste – so könnte Code, der Daten nach außen schickt, ohne Halt durchgehen. Stellst nur du ein.",
   "e_limit_halt": "Halt beim Wochenlimit (%)",
-  "e_limit_halt_h": "Ab diesem Verbrauch des Wochenlimits hält die AMW alle Coder an (sauber, mit Zwischenstand) und sagt dir und dem Lead Bescheid; nach dem Wochenwechsel geht es von selbst weiter. Leer = es gilt der Wert für den ganzen PC (Vorgabe 95); hier zählt nur ein strengerer.",
+  "e_limit_halt_h": "Ab diesem Verbrauch des Wochenlimits hält die AMW alle Coder an (sauber, mit Zwischenstand) und startet keine Headless-Läufe und Nachbesserungen mehr und sagt dir und dem Lead Bescheid; nach dem Wochenwechsel geht es von selbst weiter. Leer = es gilt der Wert für den ganzen PC (Vorgabe 95); hier zählt nur ein strengerer.",
   "n_projektweg": "Projektweg",
   "pjw_s_konzept": "Konzept",
   "pjw_s_grob": "Grobplanung",

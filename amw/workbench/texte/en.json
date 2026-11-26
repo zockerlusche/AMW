@@ -2033,7 +2033,7 @@
   "e_merge_aussen_pruefung_aus": "off (note only)",
   "e_merge_aussen_pruefung_h": "On: new addresses of other servers or dangerous calls (shell, eval …) stop a package, and the lead looks at it. Off: they only show as a note in the list – code that sends data out could pass without a stop. Only you can set this.",
   "e_limit_halt": "Stop at weekly limit (%)",
-  "e_limit_halt_h": "From this share of the weekly limit, AMW stops all coders (cleanly, with a saved state) and tells you and the lead; after the weekly reset work resumes by itself. Empty = the value for the whole PC applies (default 95); only a stricter value counts here.",
+  "e_limit_halt_h": "From this share of the weekly limit, AMW stops all coders (cleanly, with a saved state) and starts no more headless runs or rework and tells you and the lead; after the weekly reset work resumes by itself. Empty = the value for the whole PC applies (default 95); only a stricter value counts here.",
   "n_projektweg": "Project path",
   "pjw_s_konzept": "Concept",
   "pjw_s_grob": "Rough planning",

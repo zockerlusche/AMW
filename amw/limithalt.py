@@ -12,7 +12,6 @@ import json
 
 from . import db, kern
 
-VORGABE = 95
 TEXT = "Wochenlimit"                                # Anfang des Halt-Texts – daran erkennt die AMW ihre eigenen Halte
 
 
