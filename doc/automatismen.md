@@ -654,7 +654,7 @@ wenn er strenger (kleiner) ist; abschalten kann ein Projekt den Halt nicht mehr 
   - **an** (nur der Mensch im eigenen Terminal, nur nach bestandener Probe): p-Pakete und Themen-Ablauf (Gegenlesen) frei.
   - **aus** (nur der Mensch): keine p-Starts (Regel 12), kein automatisches Gegenlesen. Nichts wird gelöscht.
   - `amw projekt einstellen schalter=…` geht nicht – nur über den Schalter mit Probe.
-- **Wochenlimit:** Regel 8 misst das ganze Konto – ist es erreicht, startet in keinem Projekt etwas; `limit_halt` siehe oben.
+- **Wochenlimit:** Regel 8 misst das ganze Konto an der Grenze `limit_halt` (Vorgabe 95 %, PC-weit, ein Projekt nur strenger; aus = keine Grenze; A2178, vorher fest 80 %) – ist sie erreicht, startet in keinem Projekt etwas; `limit_halt` siehe oben.
 - **Messung:** `amw pc` zeigt Rangfolge, laufende p-Arbeiter und je Projekt Schalter, Plätze und Kosten dieser Woche. Montags
   bekommt der Mensch einen Wochenbericht (Kosten und Pakete der Vorwoche je Projekt) – nur, wenn etwas gelaufen ist.
 - Die Lauf-Schlange (schwere Läufe) ordnet weiter nach `vorrang`; die Rangfolge dort kommt mit Mehrprojekt 6.

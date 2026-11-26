@@ -82,10 +82,11 @@ class Waechter(unittest.TestCase):
 
     def test_regel_8_wochenlimit(self):
         a = self.paket()
-        self.assertEqual(self.regel(a, limit=80), 8)
-        self.assertEqual(self.regel(a, limit=93.5), 8)
-        self.assertIsNone(self.regel(a, limit=79.9))
-        with mock.patch("amw.tokenprognose.lage_gemerkt", return_value={"wert": 85.0}):
+        self.assertEqual(self.regel(a, limit=95), 8)                                       # A2178: Grenze limit_halt, Vorgabe 95
+        self.assertEqual(self.regel(a, limit=96), 8)
+        self.assertIsNone(self.regel(a, limit=85))                                         # früher fest 80 %: hier lief nichts mehr
+        self.assertIsNone(self.regel(a, limit=94.9))
+        with mock.patch("amw.tokenprognose.lage_gemerkt", return_value={"wert": 96.0}):
             self.assertEqual(waechter.pruefen(self.con, self.pid, a)["regel"], 8)          # Quelle tokenprognose
 
     def test_unbekanntes_limit_erlaubt_aber_vermerkt(self):

@@ -521,8 +521,9 @@ def _regel_7_8(con, pid):
         wert = lage.get("wert") if lage else None
     except Exception:                                             # noqa: BLE001
         wert = None
-    if wert is not None and wert >= waechter.LIMIT_PROZENT:
-        return 8, f"{waechter.REGELN[8]} ({wert:.0f} %)"
+    grenze = waechter.limit_grenze(con, pid)                       # A2178: limit_halt statt fest 80 %
+    if wert is not None and grenze is not None and wert >= grenze:
+        return 8, f"{waechter.REGELN[8]} ({wert:.0f} % von {grenze} %)"
     return None
 
 

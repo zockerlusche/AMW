@@ -27,7 +27,7 @@ REGELN = {
     5: "gesperrte Bereiche im Paket",
     6: "Abnahme vor dem Bau schon grün – sie prüft nichts",
     7: "Wartungsmodus aktiv",
-    8: "Wochenlimit des Kontos bei 80 % oder mehr",
+    8: "Wochenlimit des Kontos an der Grenze (Einstellung limit_halt)",
     9: "zweimal hintereinander unklar oder abgebrochen – Pause",
     10: "keine Headless-Agenten eingerichtet",
     11: "neue Claude-Code-Version noch nicht geprüft – die AMW prüft sie selbst (Negativprobe)",
@@ -39,7 +39,14 @@ REGELN = {
 }
 ARBEITEND = ("laeuft", "abgegeben", "abnahme")   # A1925: zählt für die PC-Grenze (plaetze_pc) – merge_reihe arbeitet nicht mehr
 WARTEN = {2, 4, 7, 8, 9, 11, 14, 15, 16}               # vorübergehend: später erneut prüfen; die anderen: nicht starten, Lead melden
-LIMIT_PROZENT = 80
+LIMIT_PROZENT = 95                                       # nur noch Vorgabe/Altbestand – die Grenze ist limit_halt (A2178)
+
+
+def limit_grenze(con, pid):
+    """A2178 (Marcel 26.11.): die Grenze für Headless ist die Einstellung limit_halt (Vorgabe 95, PC-weit; ein Projekt nur strenger),
+    nicht fest 80 %. None = aus (keine Grenze)."""
+    from . import limithalt
+    return limithalt.schwelle(con, pid)
 LAUFEND = ("laeuft", "abgegeben", "abnahme", "merge_reihe")   # P245: der Platz bleibt bis zum Merge belegt (Resume nur dort)
 
 
@@ -221,8 +228,8 @@ def pruefen(con, pid, aid, limit=None):
             limit = None
     if limit is None:
         hinweis = "Wochenlimit unbekannt – Start erlaubt"         # P245: Marcel will nicht 100 % überwachen, aber es steht im Protokoll
-    elif limit >= LIMIT_PROZENT:
-        return _nein(8, f"{limit:.0f} % verbraucht")
+    elif (grenze := limit_grenze(con, pid)) is not None and limit >= grenze:
+        return _nein(8, f"{limit:.0f} % verbraucht, Grenze {grenze} %")
     b = bereiche(a["dateibereich"])
     if not (a["pruefbefehl"] or "").strip() or not b:
         return _nein(1)

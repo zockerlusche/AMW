@@ -105,7 +105,7 @@ class Projekte(unittest.TestCase):
     def test_wochenlimit_ein_konto(self):
         g, a = self.paket("GlassWorld"), self.paket("AMW")
         from amw import tokenprognose
-        with mock.patch.object(tokenprognose, "lage_gemerkt", return_value={"wert": 85.0}):
+        with mock.patch.object(tokenprognose, "lage_gemerkt", return_value={"wert": 96.0}):    # über der Grenze limit_halt (95)
             for name, aid in (("GlassWorld", g), ("AMW", a)):
                 self.assertEqual(waechter.pruefen(self.con, self.pid[name], aid)["regel"], 8, name)
             self.runde()
