@@ -15,7 +15,6 @@ class Seite(Rundgang):
     def daten(self):
         from amw import kern
         kern.agent_neu(self.con, self.pid, "CC1")
-        kern.agent_neu(self.con, self.pid, "TL", rolle="lead")
         self.aktiv = planung.bogen_neu(self.con, self.pid, "TL", "Speichern", ziel="Z", abnahme="Vorführung")
         planung.bogen_status(self.con, self.pid, "TL", self.aktiv, "aktiv")
         self.fertig = planung.bogen_neu(self.con, self.pid, "TL", "Alter Stand", ziel="Z", abnahme="Vorführung")
