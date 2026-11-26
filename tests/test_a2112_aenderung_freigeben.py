@@ -50,8 +50,8 @@ def weg_oeffnen(test):
 
 
 def planung_oeffnen(test):
-    test.oeffnen("planung", "document.querySelector('#inhalt')")
-    test.tab.js("zustand.planReiter = 'meilensteine'; void zeige('planung', true)")
+    test.oeffnen("meilensteine", "document.querySelector('#inhalt')")
+    test.tab.js("void zeige('meilensteine')")
     test.warten(PLANUNG)
     test.tab.js("document.querySelector('.pm-entwurf').open = true")
 
@@ -171,7 +171,7 @@ class SeiteOnline(OnlineRundgang):
         self.warten("document.querySelector('.pjw-delta .pjw-nur-pc')")
         self.assertEqual(self.tab.js("document.querySelector('.pjw-delta .pjw-nur-pc').textContent"), "freigeben am PC")
         self.assertFalse(self.tab.js(f"!!{WEG}"))
-        self.tab.js("zustand.planReiter = 'meilensteine'; void zeige('planung', true)")
+        self.tab.js("void zeige('meilensteine')")
         self.warten("document.querySelector('.pm-entwurf')")
         self.assertIn("freigeben am PC", self.tab.js("document.querySelector('.pm-entwurf').textContent"))
         self.assertFalse(self.tab.js(f"!!{PLANUNG}"))

@@ -2735,5 +2735,8 @@
   "eg_pc": "This PC",
   "eg_benutzer": "Users and permissions",
   "lst_gebaut_buendel": "built, waiting for bundle",
-  "lst_gebaut_pruefung": "waiting for review"
+  "lst_gebaut_pruefung": "waiting for review",
+  "pjw_t_grob": "Rough plan",
+  "pjw_t_meilensteine": "Milestones",
+  "pjw_t_pmpakete": "Packages"
 }

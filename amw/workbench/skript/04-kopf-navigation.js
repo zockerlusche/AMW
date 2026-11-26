@@ -59,17 +59,26 @@ function bereichReihe(sicht) {
 function bereichReiter(teile, aktiv, ...rechts) {
   return el("div", { class: "reiter bereich-reiter" }, teile.map(([k, text, tun]) => el("button", { type: "button", class: k === aktiv ? "an" : "", onclick: tun }, text)), ...rechts);
 }
+/* A2084 (Lead #34299, nach Kleinprobe A2007): sechs Reiter – nur, was es sonst nirgends gibt. Pakete (Feinplan), Verlauf, Reihenfolge,
+   Zeitplan und Gesamtplan stehen im Projektweg (A2011); ihre alten Wege führen dorthin (planUmleiten, #verlauf). */
 function planReiter(aktiv, n = {}) {
   const plan = k => () => { zustand.planReiter = k; zeige("planung"); };
-  return bereichReiter([...(n.meilensteine ? [["meilensteine", t("pm_meilensteine"), plan("meilensteine")], ["pakete", t("pm_pakete"), plan("pakete")]] : []),   /* A1950 */
-    ["zeitleiste", t("pr_zeitleiste"), plan("zeitleiste")], ["arbeit", t("n_aufgaben"), () => zeige("arbeit")],
-    ["verlauf", t("n_verlauf"), () => zeige("verlauf")], ["leitbild", t("pr_leitbild"), plan("leitbild")],
-    ["risiken", t("pr_risiken") + (n.risiken !== undefined ? ` (${n.risiken})` : ""), plan("risiken")],
+  return bereichReiter([["zeitleiste", t("pm_meilensteine"), plan("zeitleiste")], ["arbeit", t("n_aufgaben"), () => zeige("arbeit")],
+    ["leitbild", t("pr_leitbild"), plan("leitbild")],
+    ["risiken", t("pr_risiken") + (n.risiken ? ` (${n.risiken})` : ""), plan("risiken")],
     ["check", t("pr_check") + (n.check ? ` (${n.check})` : ""), plan("check")], ["protokoll", t("pr_protokoll"), plan("protokoll")]], aktiv);
 }
 /* A2012 (Kleinprobe A2008, TL #33784): Wissen hat vier Reiter – Beschlüsse (mit Regeln, Wortlaut, Notizen als Filter), Dokumente,
    Nachrichten, Mitlesen (nur lesen). Themen gehören zum Projektweg, die Versionshinweise auch. */
 const WISSEN_FILTER = ["beschluesse", "regeln", "wortlaut", "notizen"];
+/* A2084: die früheren Reiter „Meilensteine“ und „Pakete“ der Planung stehen im Projektweg (Schritt 2 bzw. 3, gleichnamiger Reiter);
+   true = umgeleitet */
+function planUmleiten(r) {
+  if (r !== "meilensteine" && r !== "pakete") return false;
+  zustand.planReiter = "zeitleiste";
+  pwAdresse(r);                                                          /* #meilensteine, #pakete (PW_ADRESSEN) */
+  return true;
+}
 function wissenReiter(aktiv) {
   const an = WISSEN_FILTER.includes(aktiv) ? "beschluesse" : aktiv;
   return bereichReiter([["beschluesse", t("rb_beschluesse"), () => { if (!WISSEN_FILTER.includes(zustand.wissenReiter)) zustand.wissenReiter = "beschluesse"; zeige("wissen"); }],
@@ -86,6 +95,7 @@ function zeige(sicht, still = false) {
   if (PW_ADRESSEN[sicht]) return pwAdresse(sicht);                      /* A2011: #reihenfolge, #zeitplan, #gesamtplan → Reiter im Projektweg */
   if (sicht === "fragen") return zuFuerDich();                          /* A2113: der EINE Ort – alte Adressen (Nachrichten, Push, online) führen hin */
   if (sicht.startsWith("einstellungen-")) { zustand.einstGruppe = sicht.slice(14); zustand.einstOffen = true; return zeige("einstellungen", still); }   /* A2166: #einstellungen-pc … */
+  if (sicht === "verlauf") { zustand.pwVerlaufAlle = true; zustand.pwOffen = true; return zeige("projektweg", still); }   /* A2084: der Verlauf steht im Projektweg (alle Schritte) */
   if (!still) { wechselNr++; seitenNr++; }                              /* A1907: was die vorige Seite noch lädt, zeichnet nicht mehr */
   ruhig = still;
   const pos = [$("#inhalt").scrollTop, window.scrollY];

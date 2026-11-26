@@ -2,10 +2,13 @@
    Schritt 4 · Umsetzung „Pakete · Reihenfolge · Zeitplan“. „Feinplan“ und „Pakete“ sind die bisherigen Ansichten (pwFein,
    pwUmsetzung). Reihenfolge und Zeitplan rechnet /api/zeitplan (A2045), der Gesamtplan nimmt die Meilensteine des Projektwegs und
    die Prognose je Meilenstein aus /api/leitstand. Beides wird erst beim Öffnen des Reiters geholt. */
-const PW_REITER = { 2: ["feinplan", "gesamtplan"], 3: ["pakete", "reihenfolge", "zeitplan"] };
+/* A2084 (Lead #34302): Grob- und Feinplan der früheren Planungsseite (pmAnsicht, mit allen ihren Handlungen) als Reiter in Schritt 2
+   und 3 – „Meilensteine“ und „Pakete“; nur ein anderer Ort, keine neue Logik */
+const PW_REITER = { 1: ["grob", "meilensteine"], 2: ["feinplan", "pmpakete", "gesamtplan"], 3: ["pakete", "reihenfolge", "zeitplan"] };
 const PW_REIHE_ERST = 14;
 /* A2011 (Lead #34150): eigene Adressen der drei Ansichten – Schritt (Index wie PW_SCHRITTE) und Reiter */
-const PW_ADRESSEN = { reihenfolge: [3, "reihenfolge"], zeitplan: [3, "zeitplan"], gesamtplan: [2, "gesamtplan"] };
+const PW_ADRESSEN = { reihenfolge: [3, "reihenfolge"], zeitplan: [3, "zeitplan"], gesamtplan: [2, "gesamtplan"],
+  meilensteine: [1, "meilensteine"], pakete: [2, "pmpakete"] };   /* A2084: Grob- und Feinplan der früheren Planung */
 function pwAdresse(sicht) {
   const [schritt, wahl] = PW_ADRESSEN[sicht];
   zustand.pwSicht = schritt; zustand.pwOffen = true; zustand.pwReiter = { ...(zustand.pwReiter || {}), [schritt]: wahl };
@@ -28,7 +31,8 @@ function pwMitReitern(v, d) {
     onclick: () => { zustand.pwReiter = { ...(zustand.pwReiter || {}), [v]: k }; pwStand = null; zeige("projektweg", true); } }, t("pjw_t_" + k))));
   if (wahl === r[0]) return [reiter, ...alt(d)];
   const platz = el("div", { class: "pjw-unter", "data-ansicht": wahl }, el("div", { class: "sehrleise" }, t("pjw_laedt")));
-  (wahl === "gesamtplan" ? pwGesamtplan(d) : pwZeitplanDaten().then(z => wahl === "reihenfolge" ? pwReihenfolge(d, z) : pwZeitplan(d, z)))
+  (wahl === "meilensteine" || wahl === "pmpakete" ? holen("/api/planung").then(p => pmAnsicht(p.planansicht, wahl === "meilensteine" ? "grob" : "plan"))
+    : wahl === "gesamtplan" ? pwGesamtplan(d) : pwZeitplanDaten().then(z => wahl === "reihenfolge" ? pwReihenfolge(d, z) : pwZeitplan(d, z)))
     .then(x => platz.replaceChildren(...[].concat(x)))
     .catch(e => platz.replaceChildren(el("div", { class: "leer" }, t("fehler", { x: e.message || e }))));
   return [reiter, platz];

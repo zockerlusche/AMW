@@ -13,12 +13,12 @@ from tests.test_wege import Grund
 
 # alte Adresse → (leuchtender Menüpunkt, gewählter Reiter der Reihe)
 ALT = {"start": ("start", None), "projektweg": ("projektweg", "projektweg"), "themen": ("projektweg", "themen"), "planung": ("projektweg", "planung"),
-       "arbeit": ("projektweg", "planung"), "verlauf": ("projektweg", "planung"), "fragen": ("start", None), "wissen": ("wissen", None),
+       "arbeit": ("projektweg", "planung"), "verlauf": ("projektweg", "projektweg"), "fragen": ("start", None), "wissen": ("wissen", None),
        "nachrichten": ("wissen", "Nachrichten"), "teamchat": ("wissen", "Mitlesen"), "dokumente": ("wissen", None), "releases": ("projektweg", "releases"),   # A2012
        "betrieb": ("betrieb", "betrieb"), "termine": ("betrieb", "termine"), "einstellungen": ("einstellungen", None)}
 MENUE = ["start", "projektweg", "wissen", "betrieb", "einstellungen"]
 KENNT = "document.querySelector('#inhalt .seitenkopf h1') && zustand.sicht === '%s'"
-LANDET = {"fragen": "start"}                                                 # A2113: #fragen führt zu „Für dich“ im Leitstand
+LANDET = {"fragen": "start", "verlauf": "projektweg"}                        # A2113: #fragen → „Für dich“ im Leitstand; A2084: #verlauf im Projektweg
 
 
 def alle_adressen(test, sichten, g):

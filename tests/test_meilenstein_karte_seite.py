@@ -76,23 +76,9 @@ class Karte(Rundgang):
         self.assertTrue(self.tab.js(f"!!document.querySelector('#bogen-{self.b} .mk-vorziehen')"))
         self.assertFalse(self.tab.js("document.documentElement.scrollWidth > innerWidth"))
 
-    def test_zeitleiste_farben_und_muster(self):
-        self.oeffnen("planung", "document.querySelector('.ueb-block')")
-        bloecke = self.tab.js("[...document.querySelectorAll('.ueb-block')].map(b => [b.className, getComputedStyle(b).getPropertyValue('--farbe').trim().toLowerCase(),"
-                              " getComputedStyle(b).backgroundImage])")
-        okabe = {"aktiv": "#56b4e9", "knapp": "#e6b800", "rot": "#ef7a3a", "fertig": "#2fbf95"}   # dunkel, Okabe-Ito aufgehellt
-        self.assertTrue(bloecke)
-        for klasse, farbe, muster in bloecke:
-            art = next((k for k in okabe if k in klasse.split()), None)
-            self.assertEqual(farbe, okabe.get(art, "#a39a86"), klasse)               # ohne Art: geplant (grau, hohl)
-            if art in ("knapp", "rot"):
-                self.assertIn("repeating-linear-gradient", muster, klasse)          # nicht nur Farbe: Muster
-        self.assertTrue(self.tab.js("[...document.querySelectorAll('.ueb-legende .ueb-muster.geplant')].length === 1"))
-
     def test_rundgang(self):
         zeigen = f"document.getElementById('bogen-{self.b}').scrollIntoView({{block: 'start'}})"
         self.ueberall("planung", "meilenstein-karte", bereit=self.karte(), tun=zeigen)
         self.ueberall("planung", "meilenstein-karte-mehr", bereit=self.karte(),
                       tun=zeigen + f"; document.querySelector('#bogen-{self.b} .mk-mehr > button').click()",
                       danach=f"!document.querySelector('#bogen-{self.b} .mk-menue').hidden")
-        self.ueberall("planung", "zeitleiste-farben", bereit="document.querySelector('.ueb-block')")

@@ -309,28 +309,16 @@ class Seite(Wiederholt, Grund):
         self.assertIn("ANGEPASST", karten[1].upper())
 
     def test_token_pause_als_eigenes_stueck_in_der_planung(self):
-        """Übersicht: der Balken bekommt hinten das Stück Token-Pause (Zeichen, eigene Farbe, Schraffur); am Datum „+n T →“;
-        Wochenlimit mit Rechenweg im Kopf der Übersicht und im Leitstand."""
+        """Meilenstein-Karte: am Datum das Stück Token-Pause „+n T →“ mit Rechenweg; Wochenlimit im Leitstand. Die Balken-Übersicht der
+        Planung gibt es seit A2084 nicht mehr (Gesamtplan und Zeitplan im Projektweg)."""
         from tests.test_tokenprognose import plan_mit_verbrauch
         plan_mit_verbrauch(self.con, self.pid)
-        self.oeffnen("planung", "document.querySelector('.ueb-token') && document.querySelector('#token-woche')")
-        self.assertEqual(self.tab.js("document.querySelectorAll('.ueb-token').length"), 1)
-        self.assertEqual(self.tab.js("document.querySelector('.ueb-token b').textContent"), "\u29d7")                  # nicht nur Farbe: Zeichen …
-        self.assertIn("repeating-linear-gradient", self.tab.js("getComputedStyle(document.querySelector('.ueb-token')).backgroundImage"))   # … und Schraffur
-        self.assertTrue(self.tab.js("(() => { const b = document.querySelector('.ueb-block').getBoundingClientRect(), k = document.querySelector('.ueb-token').getBoundingClientRect();"
-                                    " return Math.abs(k.left - b.right) < 2 && k.width > 4; })()"))                    # hängt hinten am Balken
+        self.oeffnen("planung", "document.querySelector('.tk-stueck')")
+        self.assertFalse(self.tab.js("!!document.querySelector('.ueb-token, #token-woche, #stand-jetzt')"))   # A2084: nicht doppelt
         stueck = self.tab.js("document.querySelector('.tk-stueck').textContent")
-        self.assertRegex(stueck, "^ \u29d7 \\+\\d+ T \u2192 \u2248 \\d\\d\\.\\d\\d\\.$")
-        woche = self.tab.js("document.querySelector('#token-woche').innerText")
-        for teil in ("88 % verbraucht", "voraussichtlich aufgebraucht", "Reset", "Gilt für das ganze Konto"):
-            self.assertIn(teil, woche)
-        rechenweg = self.tab.js("document.querySelector('#token-woche').title")
-        for teil in ("Verbrauch je Tag:", "Prozentpunkte (wahrscheinlich)", "Danach je Woche:", "Ein Reset zählt nicht als Verbrauch"):
-            self.assertIn(teil, rechenweg)
-        self.assertIn("Pause durch das Wochenlimit", self.tab.js("document.querySelector('.ueb-legende').innerText"))
-        hell = self.tab.js("getComputedStyle(document.documentElement).getPropertyValue('--token').trim()")
-        self.tab.js("thema(document.documentElement.dataset.thema === 'hell' ? 'dunkel' : 'hell')")
-        self.assertNotEqual(hell, self.tab.js("getComputedStyle(document.documentElement).getPropertyValue('--token').trim()"))   # hell und dunkel eigene Farbe
+        self.assertRegex(stueck, r"^ ⧗ \+\d+ T → ≈ \d\d\.\d\d\.$")
+        for teil in ("Verbrauch je Tag:", "Ein Reset zählt nicht als Verbrauch"):
+            self.assertIn(teil, self.tab.js("document.querySelector('.tk-stueck').title"))
         self.oeffnen("start", "document.querySelector('#ls-token')")
         self.assertIn("88 % verbraucht", self.tab.js("document.querySelector('#ls-token').innerText"))
         self.assertIn("Wochenlimit", self.tab.js("document.querySelector('#ls-token').textContent"))   # (in der Anzeige groß geschrieben)
@@ -341,7 +329,7 @@ class Seite(Wiederholt, Grund):
         p85 = planung.prognose(self.con, self.pid, laeufe=600)["boegen"][bid]["p85"]
         with db.schreiben(self.con):
             self.con.execute("UPDATE bogen SET zieldatum = ? WHERE id = ?", (p85, bid))
-        self.oeffnen("planung", "document.querySelector('.ueb-token') && [...document.querySelectorAll('.sehrleise')].some(x => x.textContent.trim() === '(mit Pause)')")
+        self.oeffnen("planung", "[...document.querySelectorAll('.sehrleise')].some(x => x.textContent.trim() === '(mit Pause)')")
 
     def test_rechner_heute_als_eigener_zeitstrahl(self):
         """Planung: unter der Übersicht der Tagesablauf des Rechners – eigene Läufe mit Nummer und Agent, fremde nur als
@@ -390,8 +378,8 @@ class Seite(Wiederholt, Grund):
             self.warten("document.querySelector('#rechner-heute') && !document.querySelector('#rechner-heute').open")
 
     def test_planung_wo_stehen_wir(self):
-        """A1639: oben „Stand jetzt“ (aktiver Meilenstein mit Fortschritt, wer an was arbeitet), Jetzt-Linie beschriftet mit
-        Uhrzeit, Fertige in der Übersicht erst auf Wunsch und in der Zeitleiste eingeklappt, Aufgaben ohne Meilenstein unten."""
+        """A1639/A2084: die Meilensteine – offene oben, fertige eingeklappt, Aufgaben ohne Meilenstein unten; „Stand jetzt“ und die
+        Balken-Übersicht stehen nicht mehr hier (Leitstand, Gesamtplan/Zeitplan im Projektweg), nur die Wege dorthin."""
         from amw import planung
         aktiv = planung.bogen_neu(self.con, self.pid, "TL", "Karten-Look", ziel="z", abnahme="a", zieldatum="2099-01-01")
         fertig = planung.bogen_neu(self.con, self.pid, "TL", "Alter Stand", ziel="z", abnahme="a")
@@ -407,22 +395,10 @@ class Seite(Wiederholt, Grund):
                              (db.jetzt(), db.jetzt(), alt))
         kern.aufgabe_status(self.con, self.pid, "CC1", a, "start")
         ohne = kern.aufgabe_neu(self.con, self.pid, "TL", "Vergessen ohne Meilenstein")
-        self.oeffnen("planung", "document.querySelector('#stand-jetzt') && document.querySelector('#ohne-bogen')")
-        stand = self.tab.js("document.querySelector('#stand-jetzt').innerText")
-        for teil in ("Wo stehen wir gerade?", "Karten-Look:", "0 von 1 Aufgaben erledigt", "Gerade in Arbeit", "CC1 an „Knöpfe groß“",
-                     "1 Aufgabe ohne Meilenstein"):
-            self.assertIn(teil, stand)
-        self.assertNotIn("Nächstes Ziel", stand)                                    # derselbe Meilenstein wie darüber: nicht doppelt (TL P167)
-        self.assertEqual(self.tab.js("document.querySelector('.ueb-achse .jetzt').textContent"), "Jetzt")      # Uhrzeit nur beim Drüberfahren
-        self.assertIn("Die senkrechte Linie ist jetzt.", self.tab.js("document.querySelector('.ueb-erkl').textContent"))
-        self.assertIn(f"A{a} Knöpfe groß", self.tab.js("document.querySelector('.ueb-jetzt').title"))
-        self.assertTrue(self.tab.js("(() => { const j = document.querySelector('.ueb-flaeche > .ueb-heute').getBoundingClientRect();"
-                                    " return [...document.querySelectorAll('.ueb-label')].every(l => { const r = l.getBoundingClientRect();"
-                                    " return r.right <= j.left || r.left >= j.right; }); })()"))           # Jetzt-Linie nie durch den Namen (TL #24368)
-        bloecke = lambda: self.tab.js("[...document.querySelectorAll('.ueb-block')].map(b => b.title.split(' · ')[0])")
-        self.assertEqual(len(bloecke()), 1)                                                                  # Fertige erst auf Wunsch
-        self.tab.js("[...document.querySelectorAll('.ueb-kopf button')].find(b => b.textContent.startsWith('Erledigte einblenden')).click()")
-        self.warten("document.querySelectorAll('.ueb-block').length === 2")
+        self.oeffnen("planung", "document.querySelector('#ohne-bogen') && document.querySelector('.pl-wege')")
+        self.assertFalse(self.tab.js("!!document.querySelector('#stand-jetzt, .ueb-flaeche')"))   # A2084: Stand im Leitstand, Balken im Projektweg
+        self.assertEqual(self.tab.js("[...document.querySelectorAll('.pl-wege a')].map(a => a.textContent)"), ["Gesamtplan ›", "Zeitplan ›"])
+        self.assertEqual(self.tab.js("[...document.querySelectorAll('#inhalt .zeitleiste > .tl-bogen.mk')].length"), 1)   # offen: nur der aktive
         self.assertFalse(self.tab.js("document.querySelector('.tl-fertige').open"))                       # Zeitleiste: eingeklappt
         self.assertTrue(self.tab.js(f"!!document.querySelector('.tl-fertige #bogen-{fertig}')"))
         self.tab.js(f"zuSchritt(null, {fertig})")

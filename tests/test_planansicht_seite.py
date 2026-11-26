@@ -27,7 +27,7 @@ class PlanAnsicht(Rundgang):
 
     def test_grob_freigeben_und_tor_zeile(self):
         self.groesse("pc")
-        self.oeffnen("planung", self.BEREIT)
+        self.oeffnen("meilensteine", self.BEREIT)
         self.assertEqual(self.tab.js("document.querySelector('#inhalt .pm-ansicht').dataset.pm"), "grob")     # mit Themen: Meilensteine
         self.assertEqual(self.tab.js(self.STAND), "Grobplanung · 0 von 2 Meilensteinen freigegeben")
         self.tab.js("document.querySelector('.th-knoepfe button[data-h=freigeben]').click()")
@@ -37,7 +37,7 @@ class PlanAnsicht(Rundgang):
     def test_handy_zuerst_die_liste_nichts_ueber_den_rand(self):
         self.groesse("handy")
         for th in ("hell", "dunkel"):
-            self.oeffnen("planung", self.BEREIT)
+            self.oeffnen("meilensteine", self.BEREIT)
             self.thema(th)
             self.assertTrue(self.tab.js("getComputedStyle(document.querySelector('#inhalt .th-thema')).display === 'none'"))
             self.assertFalse(self.ueber_rand(), th)
@@ -47,9 +47,9 @@ class PlanAnsicht(Rundgang):
         for bid in (self.m1, self.m2):
             planansicht.freigeben(self.con, self.pid, kern.ENTWICKLER, bid, "grob")
         self.groesse("pc")
-        self.tab.senden("Page.navigate", url=f"{self.basis}?r=1#planung")
+        self.tab.senden("Page.navigate", url=f"{self.basis}?r=1#pakete")
         self.warten("typeof zustand === 'object' && typeof zeige === 'function'")
-        self.tab.js("zustand.planReiter = 'pakete'; void zeige('planung', true)")
+        self.tab.js("void zeige('pakete')")
         self.warten("document.querySelector('#inhalt .pm-ansicht')?.dataset.pm === 'plan' && document.querySelector('.pm-pakete')")
         self.assertEqual(self.tab.js("document.querySelectorAll('.pm-pakete tbody tr:not(.pm-summe)').length"), 2)
         self.assertFalse(self.tab.js("!!document.querySelector('.th-knoepfe button[data-h=freigeben]')"))   # kein zweiter Schritt
@@ -71,7 +71,7 @@ class PlanAnsicht(Rundgang):
                                                                          "auftrag": "Bauen.", "groesse": "S", "art": "oberflaeche",
                                                                          "fertig_quelle": "release"}]}, modell="sonnet", usd=0.21)
         self.groesse("pc")
-        self.oeffnen("planung", "document.querySelector('#inhalt .pm-entwurf')")
+        self.oeffnen("meilensteine", "document.querySelector('#inhalt .pm-entwurf')")
         self.assertIn("1 Meilenstein(e), 1 Pakete", self.tab.js("document.querySelector('.pm-entwurf summary').textContent"))
         self.tab.js("document.querySelector('.pm-entwurf').open = true; document.querySelector('.pm-entwurf button[data-h=plan-ja]').click()")
         self.warten("!document.querySelector('#inhalt .pm-entwurf') && [...document.querySelectorAll('.pm-zeile')].some(z => z.textContent.includes('Online anmelden'))")
@@ -83,7 +83,7 @@ class PlanAnsicht(Rundgang):
         th = self.con.execute("SELECT id FROM thema LIMIT 1").fetchone()[0]
         themen.pflegen(self.con, self.pid, "CC1", th, "Neue Fassung.")
         self.groesse("pc")
-        self.oeffnen("planung", self.BEREIT)
+        self.oeffnen("meilensteine", self.BEREIT)
         self.tab.js(f"document.querySelector('#inhalt .th-zeile[data-ms=\"{self.m1}\"]').click()")
         self.warten("document.querySelector('#inhalt .pm-geaendert')")
         self.assertTrue(self.tab.js("document.querySelector('.pm-geaendert').textContent.startsWith('Thema geändert: TH')"))
@@ -94,7 +94,7 @@ class PlanAnsicht(Rundgang):
         for g in ("pc", "handy"):
             for th_ in ("hell", "dunkel"):
                 tun = f"document.querySelector('#inhalt .th-zeile[data-ms=\"{self.m1}\"]').click()"
-                self.assertEqual(self.besuchen("planung", "planung-k8", bereit="document.querySelector('#inhalt .pm-zeile')", tun=tun,
+                self.assertEqual(self.besuchen("meilensteine", "planung-k8", bereit="document.querySelector('#inhalt .pm-zeile')", tun=tun,
                                                danach="document.querySelector('.pm-geaendert')", g=g, t=th_), [], f"{g} {th_}")
 
     def test_k7_abschluss(self):
@@ -102,7 +102,7 @@ class PlanAnsicht(Rundgang):
         fertig. Die alte Leiste mit den fünf Toren gibt es nicht mehr (A2018)."""
         from amw import db, tore
         self.groesse("pc")
-        self.oeffnen("planung", "document.querySelector('#inhalt .pm-stand')")
+        self.oeffnen("meilensteine", "document.querySelector('#inhalt .pm-stand')")
         self.assertIsNone(self.tab.js("document.querySelector('#inhalt .tore-leiste')"))
         kern.projekt_einstellen(self.con, self.pid, "TL", versionen="aus")
         tore.runde(self.con, self.pid)                                          # Stichtag (erste Dienst-Runde mit K7)
@@ -113,11 +113,11 @@ class PlanAnsicht(Rundgang):
         tun = f"document.querySelector('#inhalt .th-zeile[data-ms=\"{self.m1}\"]').click()"
         for g in ("pc", "handy"):
             for th_ in ("hell", "dunkel"):
-                self.assertEqual(self.besuchen("planung", "planung-k7", bereit="document.querySelector('#inhalt .pm-zeile')", tun=tun,
+                self.assertEqual(self.besuchen("meilensteine", "planung-k7", bereit="document.querySelector('#inhalt .pm-zeile')", tun=tun,
                                                danach="document.querySelector('.pm-abschluss[data-ab=wartet]')", g=g, t=th_), [], f"{g} {th_}")
                 self.assertFalse(self.ueber_rand(), f"{g} {th_}")
         self.groesse("pc")
-        self.oeffnen("planung", "document.querySelector('#inhalt .pm-zeile')")
+        self.oeffnen("meilensteine", "document.querySelector('#inhalt .pm-zeile')")
         self.tab.js(tun)
         self.warten("document.querySelector('.pm-abschluss button[data-h=ab-ja]')")
         self.assertTrue(self.tab.js("document.querySelector('.pm-abschluss a.ref').textContent.startsWith('D')"))
@@ -139,11 +139,11 @@ class PlanAnsicht(Rundgang):
         tun = f"{zeile}.click()"
         for g in ("pc", "handy"):
             for th_ in ("hell", "dunkel"):
-                self.assertEqual(self.besuchen("planung", "planung-a2002", bereit="document.querySelector('#inhalt .pm-zeile')", tun=tun,
+                self.assertEqual(self.besuchen("meilensteine", "planung-a2002", bereit="document.querySelector('#inhalt .pm-zeile')", tun=tun,
                                                danach="document.querySelector('.pm-abschluss[data-ab=wartet]')", g=g, t=th_), [], f"{g} {th_}")
                 self.assertFalse(self.ueber_rand(), f"{g} {th_}")
         self.groesse("pc")
-        self.oeffnen("planung", "document.querySelector('#inhalt .pm-zeile')")
+        self.oeffnen("meilensteine", "document.querySelector('#inhalt .pm-zeile')")
         self.assertEqual(self.tab.js(f"{zeile}.querySelector('.th-status').textContent"), "bereit zur Abnahme")
         self.tab.js(tun)
         self.warten("document.querySelector('.pm-abschluss button[data-h=ab-ja]')")
@@ -161,14 +161,14 @@ class PlanAnsicht(Rundgang):
         with mock.patch.dict(os.environ, {"AMW_FOLGEN_AUS": ""}), mock.patch.object(folgen, "STARTER", lambda pid, eid: 1):
             r = folgen.vorschlagen(self.con, self.pid, kern.ENTWICKLER, "meilenstein", self.m1, titel="Anmelden online")
         self.groesse("pc")
-        self.oeffnen("planung", "document.querySelector('#inhalt .pm-aenderungen [data-stand=prueft]')")
+        self.oeffnen("meilensteine", "document.querySelector('#inhalt .pm-aenderungen [data-stand=prueft]')")
         self.assertIn("wird geprüft", self.tab.js("document.querySelector('.pm-aenderungen').textContent"))
         self.assertFalse(self.tab.js("!!document.querySelector('.pm-aenderungen button[data-h=ae-ja]')"))     # erst nach der Prüfung
         folgen.abschliessen(self.con, self.pid, r["aenderung"], json.dumps({"beruehrt_ziel": False, "beruehrt_erfolg": False,
                                                                              "beruehrt_kosten": True, "folgen": ["A2 wird größer"]}))
         for g in ("pc", "handy"):
             for th_ in ("hell", "dunkel"):
-                self.assertEqual(self.besuchen("planung", "planung-k8b", bereit="document.querySelector('#inhalt .pm-aenderungen [data-stand=wartet]')",
+                self.assertEqual(self.besuchen("meilensteine", "planung-k8b", bereit="document.querySelector('#inhalt .pm-aenderungen [data-stand=wartet]')",
                                                g=g, t=th_), [], f"{g} {th_}")
         self.tab.js("document.querySelector('.pm-aenderungen button[data-h=ae-ja]').click()")
         self.warten("!document.querySelector('#inhalt .pm-aenderungen')")
@@ -192,18 +192,18 @@ class PlanAnsicht(Rundgang):
                                  modell="sonnet", usd=0.21)
         for g in ("pc", "handy"):
             for th_ in ("hell", "dunkel"):
-                self.assertEqual(self.besuchen("planung", "planung-entwurf", bereit="document.querySelector('#inhalt .pm-entwurf')",
+                self.assertEqual(self.besuchen("meilensteine", "planung-entwurf", bereit="document.querySelector('#inhalt .pm-entwurf')",
                                                tun="document.querySelector('.pm-entwurf').open = true", danach="document.querySelector('.pm-entwurf').open",
                                                g=g, t=th_), [], f"{g} {th_}")
 
     def test_bilder(self):
         planansicht.freigeben(self.con, self.pid, kern.ENTWICKLER, self.m1, "grob")
-        wahl = lambda r: f"zustand.planReiter = '{r}'; void zeige('planung', true)"
+        wahl = lambda r: f"void zeige('{r}')"
         for g in ("pc", "handy"):
             for th in ("hell", "dunkel"):
                 for r in ("meilensteine", "pakete"):
                     ort = f"planung-{r}"
                     tun = wahl(r) + ("; setTimeout(() => document.querySelector('#inhalt .th-zeile')?.click(), 300)" if g == "handy" and r == "pakete" else "")
-                    self.assertEqual(self.besuchen("planung", ort, bereit=self.BEREIT, tun=tun,
+                    self.assertEqual(self.besuchen("meilensteine", ort, bereit=self.BEREIT, tun=tun,
                                                    danach=f"document.querySelector('#inhalt .pm-ansicht')?.dataset.pm === '{'grob' if r == 'meilensteine' else 'plan'}'",
                                                    g=g, t=th), [], f"{ort} {g} {th}")

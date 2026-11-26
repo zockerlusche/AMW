@@ -249,8 +249,8 @@ class Seite(a2082.Seite):
     PLANUNG = "document.querySelector('.pm-abschluss')"
 
     def planung_zeigen(self):
-        self.oeffnen("planung", "document.querySelector('#inhalt')")
-        self.tab.js("zustand.planReiter = 'meilensteine'; zustand.msOffen = " + str(self.m1) + "; void zeige('planung', true)")
+        self.oeffnen("meilensteine", "document.querySelector('#inhalt')")
+        self.tab.js("zustand.msOffen = " + str(self.m1) + "; void zeige('meilensteine')")
         self.warten(self.PLANUNG)
 
     def test_kein_knopf_bis_zur_auslieferung(self):
@@ -282,8 +282,8 @@ class Seite(a2082.Seite):
         self.ueberall("projektweg", "a2116-projektweg", bereit="document.querySelector('.pjw-schritt')",
                       tun="zustand.pwSicht = 4; zustand.pwOffen = true; void zeige('projektweg', true)",
                       danach="document.querySelector('.pjw-ab-karte[data-lage=auslieferung]')")
-        self.ueberall("planung", "a2116-planung", bereit="document.querySelector('#inhalt')",
-                      tun=f"zustand.planReiter = 'meilensteine'; zustand.msOffen = {self.m1}; void zeige('planung', true)", danach=self.PLANUNG)
+        self.ueberall("meilensteine", "a2116-planung", bereit="document.querySelector('#inhalt')",
+                      tun=f"zustand.msOffen = {self.m1}; void zeige('meilensteine')", danach=self.PLANUNG)
 
 
 if __name__ == "__main__":

@@ -151,8 +151,8 @@ class Seite(Rundgang):
         self.warten("document.querySelector('.pjw-delta .pjw-wartet')")
 
     def planung(self):
-        self.oeffnen("planung", "document.querySelector('#inhalt')")
-        self.tab.js("zustand.planReiter = 'meilensteine'; void zeige('planung', true)")
+        self.oeffnen("meilensteine", "document.querySelector('#inhalt')")
+        self.tab.js("void zeige('meilensteine')")
         self.warten("document.querySelector('.pm-entwurf .pjw-wartet')")
         self.stabil("document.querySelector('.pm-entwurf .pjw-wartet')")
 
@@ -192,8 +192,8 @@ class Seite(Rundgang):
                 self.assertEqual(self.besuchen("projektweg", "a2118-projektweg", bereit="document.querySelector('.pjw-schritt')", g=g, t=th,
                                                tun="zustand.pwSicht = 2; zustand.pwOffen = true; void zeige('projektweg', true)",
                                                danach="document.querySelector('.pjw-delta .pjw-wartet')"), [], f"{g} {th}")
-                self.assertEqual(self.besuchen("planung", "a2118-planung", bereit="document.querySelector('#inhalt')", g=g, t=th,
-                                               tun="zustand.planReiter = 'meilensteine'; void zeige('planung', true)", danach=auf), [], f"{g} {th}")
+                self.assertEqual(self.besuchen("meilensteine", "a2118-planung", bereit="document.querySelector('#inhalt')", g=g, t=th,
+                                               tun="void zeige('meilensteine')", danach=auf), [], f"{g} {th}")
                 self.stabil("document.querySelector('.pm-entwurf .pjw-wartet')")
                 self.tab.js("document.querySelector('.pm-entwurf').open = true; document.querySelector('.pm-entwurf .pjw-wartet').open = true; "
                             "document.querySelector('.pm-entwurf').scrollIntoView({block: 'center'})")

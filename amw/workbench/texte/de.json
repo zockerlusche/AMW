@@ -2735,5 +2735,8 @@
   "eg_pc": "Dieser PC",
   "eg_benutzer": "Benutzer und Rechte",
   "lst_gebaut_buendel": "gebaut, wartet auf Bündel",
-  "lst_gebaut_pruefung": "wartet auf Prüfung"
+  "lst_gebaut_pruefung": "wartet auf Prüfung",
+  "pjw_t_grob": "Grobplan",
+  "pjw_t_meilensteine": "Meilensteine",
+  "pjw_t_pmpakete": "Pakete"
 }

@@ -1,0 +1,6 @@
+/* A2084 (Lead #34299): Planung aufgeräumt – Termin/Risiko/Qualität nur bei Abweichung als ruhige Zeile mit Weg; Wege zu Gesamtplan und
+   Zeitplan im Projektweg. */
+.pl-abweichungen { display: flex; flex-direction: column; gap: 4px; margin: 2px 0 8px; }
+.pl-abweichung { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13.5px; color: var(--leise); }
+.pl-abweichung .verweis { white-space: nowrap; }
+.pl-wege { margin: 4px 0 10px; font-size: 13px; }

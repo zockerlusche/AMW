@@ -91,8 +91,10 @@ function pmStatus(m, art) {                                       /* ein Status 
   return z.frei ? ["frei", t("th2_frei")] : z.notiz ? ["arbeit", t("pm_zurueck_an_lead")] : ["dich", t("th2_dich")];
 }
 async function pmPlanJa(e) {
-  await einmalTun("plan-ja/" + e.eid, async () => { await schicken("/api/meilenstein/plan-ja", { thema: e.thema, eid: e.eid }); toast(e.ja ? pwDeltaOk(e.ja) : t("pm_ok_angelegt")); zeige("planung", true); });
+  await einmalTun("plan-ja/" + e.eid, async () => { await schicken("/api/meilenstein/plan-ja", { thema: e.thema, eid: e.eid }); toast(e.ja ? pwDeltaOk(e.ja) : t("pm_ok_angelegt")); pmNeu(); });
 }
+/* A2084: Grob- und Feinplan (pmAnsicht) stehen als Reiter im Projektweg – nach einer Handlung die gezeigte Seite neu (nicht die Planung) */
+const pmNeu = () => { pwStand = null; return zeige(zustand.sicht, true); };
 function pmAnsicht(pa, art) {
   const m = el("div", { class: "pm-ansicht", "data-pm": art });
   m.append(pmStand(pa));
@@ -100,7 +102,7 @@ function pmAnsicht(pa, art) {
     el("span", {}, t("pm_start_text", { n: pa.meilensteine.filter(x => x.status === "geplant" && x.pakete.length).length })),
     el("button", { class: "knopf pm-start-knopf", type: "button", onclick: async () => { if (!await rueckfrage(t("pm_start_frage"), { ja: t("pm_start") })) return;   /* A2146 */
      
-      await einmalTun("ms/starten", async () => { const r = await schicken("/api/meilenstein/starten", {}); toast(t("pm_ok_start", { x: r.gestartet.join(", ") })); zeige("planung", true); }); } }, t("pm_start"))));
+      await einmalTun("ms/starten", async () => { const r = await schicken("/api/meilenstein/starten", {}); toast(t("pm_ok_start", { x: r.gestartet.join(", ") })); pmNeu(); }); } }, t("pm_start"))));
   if (art === "grob" && (pa.aenderungen || []).length) m.append(el("div", { class: "pm-entwuerfe pm-aenderungen" },   /* A1957 */
     el("div", { class: "pm-entwuerfe-kopf" }, t("pm_aenderungen", { n: pa.aenderungen.length })),
     ...pa.aenderungen.map(x => el("div", { class: "pm-entwurf", "data-ae": x.aenderung, "data-stand": x.stand },
@@ -110,9 +112,9 @@ function pmAnsicht(pa, art) {
         ...x.folgen.map(f => el("li", { class: "sehrleise" }, f))),
       x.stand !== "prueft" && !API ? el("div", { class: "th-knoepfe" },
         el("button", { class: "klein-knopf haupt", type: "button", "data-h": "ae-ja", onclick: async () => {
-          await einmalTun("ae/" + x.aenderung, async () => { await schicken("/api/meilenstein/aenderung-ja", { aenderung: x.aenderung }); toast(t("pm_ae_ok_ja")); zeige("planung", true); }); } }, t("pm_ae_ja")),
+          await einmalTun("ae/" + x.aenderung, async () => { await schicken("/api/meilenstein/aenderung-ja", { aenderung: x.aenderung }); toast(t("pm_ae_ok_ja")); pmNeu(); }); } }, t("pm_ae_ja")),
         el("button", { class: "klein-knopf", type: "button", "data-h": "ae-weg", onclick: async () => {
-          await einmalTun("ae/" + x.aenderung, async () => { await schicken("/api/meilenstein/aenderung-verwerfen", { aenderung: x.aenderung }); toast(t("pm_ae_ok_weg")); zeige("planung", true); }); } }, t("pm_ae_verwerfen"))) : null))));
+          await einmalTun("ae/" + x.aenderung, async () => { await schicken("/api/meilenstein/aenderung-verwerfen", { aenderung: x.aenderung }); toast(t("pm_ae_ok_weg")); pmNeu(); }); } }, t("pm_ae_verwerfen"))) : null))));
   if (art === "grob" && ((pa.entwuerfe || []).length || (pa.planer_laeuft || []).length)) m.append(el("div", { class: "pm-entwuerfe" + (pa.entwuerfe.some(e => !e.wartet) ? "" : " ruhig") },   /* A1940: Entwürfe des Planers; A2118: Farbe nur, wenn einer auf das Ja wartet */
     el("div", { class: "pm-entwuerfe-kopf" }, t(pa.entwuerfe.some(e => e.ja) ? "pm_entwuerfe_n" : "pm_entwuerfe", { n: pa.entwuerfe.length })),   /* A2112: eine Änderung gibt man frei */
     ...pa.planer_laeuft.map(l => el("div", { class: "pm-entwurf sehrleise", "data-th": l.thema }, t("pm_planer_laeuft", { x: `TH${l.thema} ${l.name}`, z: pmZeit(l.seit_utc) }))),
@@ -126,7 +128,7 @@ function pmAnsicht(pa, art) {
       API ? (e.wartet ? null : el("span", { class: "sehrleise" }, t("pm_nur_pc"))) : el("div", { class: "th-knoepfe" },
         !e.fehler && !e.wartet ? el("button", { class: "klein-knopf haupt", type: "button", "data-h": "plan-ja", onclick: () => pmPlanJa(e) }, e.ja ? pwDeltaKnopfText(e.thema, e.ja) : e.nichts ? t("pm_ja_nichts") : t("pm_ja_anlegen")) : null,
         el("button", { class: "klein-knopf", type: "button", "data-h": "neu-planen", onclick: async () => {
-          try { await schicken("/api/meilenstein/neu-planen", { thema: e.thema }); toast(t("pm_ok_neu_planen")); zeige("planung", true); }
+          try { await schicken("/api/meilenstein/neu-planen", { thema: e.thema }); toast(t("pm_ok_neu_planen")); pmNeu(); }
           catch (x) { toast(t("fehler", { x: x.message }), true); } } }, t("pm_neu_planen")))))));
   const liste = pa.meilensteine.filter(x => art === "grob" || x.status !== "fertig");
   if (!liste.length) { m.append(el("div", { class: "leer" }, t("pm_leer"))); return m; }
@@ -146,7 +148,7 @@ function pmAnsicht(pa, art) {
   function zeichneDetail() {
     const x = liste.find(y => y.id === offen), z = x[art], [k, s] = pmStatus(x, art), kasten = el("div", { class: "th-kasten" });
     const tun = async (was, extra, ok) => { zustand[schluessel] = x.id;   /* vor dem Senden: schicken zeichnet selbst neu */
-      await einmalTun(`ms/${was}/${x.id}/${art}${JSON.stringify(extra)}`, async () => { await schicken(`/api/meilenstein/${was}`, { bogen: x.id, art, ...extra }); toast(ok); zeige("planung", true); }); };
+      await einmalTun(`ms/${was}/${x.id}/${art}${JSON.stringify(extra)}`, async () => { await schicken(`/api/meilenstein/${was}`, { bogen: x.id, art, ...extra }); toast(ok); pmNeu(); }); };
     const offenNr = pa.meilensteine.filter(y => ["geplant", "aktiv"].includes(y.status)), i = offenNr.findIndex(y => y.id === x.id);
     const knoepfe = API ? [el("span", { class: "sehrleise" }, t("pm_nur_pc"))] : [
       x.status === "geplant" && !z.frei && (art === "grob" || (x.grob.frei && x.pakete.length)) ? el("button", { class: "klein-knopf haupt", type: "button",
@@ -188,13 +190,13 @@ function pmAnsicht(pa, art) {
         t("pm_thema_geaendert", { x: `TH${g.id} ${g.name}`, n: g.fassung }),
         API ? null : el("span", { class: "pm-geaendert-knoepfe" },
           el("button", { class: "klein-knopf", type: "button", "data-h": "neu-planen-k8", onclick: async () => {
-            try { await schicken("/api/meilenstein/neu-planen", { thema: g.id }); toast(t("pm_ok_neu_planen")); zeige("planung", true); }
+            try { await schicken("/api/meilenstein/neu-planen", { thema: g.id }); toast(t("pm_ok_neu_planen")); pmNeu(); }
             catch (e) { toast(t("fehler", { x: e.message }), true); } } }, t("pm_neu_planen")),
           g.offen?.length ? el("button", { class: "klein-knopf", type: "button", "data-h": "anhalten", onclick: async () => {
             if (!confirm(t("pm_anhalten_frage", { n: g.offen.length }))) return;
             zustand.msOffen = x.id;                                                     /* vor dem Senden: schicken zeichnet neu */
             try { const r = await schicken("/api/meilenstein/anhalten", { thema: g.id, bogen: x.id }); toast(t("pm_ok_angehalten", { n: r.angehalten.length }));
-              zeige("planung", true); } catch (e) { toast(t("fehler", { x: e.message }), true); } } }, t("pm_anhalten")) : null))),
+              pmNeu(); } catch (e) { toast(t("fehler", { x: e.message }), true); } } }, t("pm_anhalten")) : null))),
       el("div", { class: "th-knoepfe" }, ...knoepfe), kasten,
       art === "grob" && x.abschluss ? pmAbschluss(x, tun) : null,
       art === "grob" ? el("div", { class: "pm-themen" }, x.themen.length ? x.themen.map(th => el("span", { class: "pm-chip" }, el("b", {}, "TH" + th.id), " " + th.name))
@@ -207,16 +209,25 @@ function pmAnsicht(pa, art) {
 }
 async function sichtPlanung() {
   if (!zustand.start) { try { await kopfAktualisieren(); } catch (e) {} }        /* A2089: bogenNr liest die Startdaten */
+  if (planUmleiten(zustand.planReiter)) return;                              /* A2084: Meilensteine/Pakete des Plans → Projektweg */
   let d; try { d = await holen("/api/planung"); } catch (e) { rahmen(t("n_planung")).append(el("div", { class: "leer" }, String(e))); return; }
   let pa = null; try { pa = await holen("/api/pause"); } catch (e) { /* ohne Pause-Stand kein Knopf */ }           /* A2159 */
-  const r = zustand.planReiter || (d.planansicht?.hat_themen ? "meilensteine" : "zeitleiste");   /* A1950: mit Themen zuerst die Meilensteine */
-  const chip = (name, wert, grund) => el("span", { class: "signal", title: grund || "" }, el("span", { class: "punkt " + ampelKlasse(wert) }),
-    `${t("pl_" + name)}: ${wert ? t("ampel_" + wert) : "–"}`);
-  const m = rahmen(t("n_planung"), el("span", { style: "display:flex;gap:8px;flex-wrap:wrap" },
-    chip("termin", d.status.termin, d.status.begruendung.termin), chip("risiko", d.status.risiko, d.status.begruendung.risiko),
-    chip("qualitaet", d.status.qualitaet, d.status.begruendung.qualitaet)),
+  const r = zustand.planReiter || "zeitleiste";
+  const m = rahmen(t("n_planung"),
     pauseKnopf(pa),                                                                                                  /* A2159: Pause für alles */
     el("button", { class: "knopf haupt kopf-aktion", type: "button", onclick: () => bogenDialog(null) }, t("pl_bogen_neu")));   /* Hauptaktion oben, wie überall */
+  /* A2084 (Lead #34299): Termin, Risiko, Qualität nur, wenn eine nicht grün ist – eine ruhige Zeile mit Grund und Weg; alles grün: nichts */
+  const abweichung = ["termin", "risiko", "qualitaet"].filter(k => d.status[k] && d.status[k] !== "gruen").map(k => {
+    const weg = k === "termin" ? [t("pjw_t_gesamtplan"), () => pwAdresse("gesamtplan")] : k === "risiko" ? [t("pr_risiken"), () => { zustand.planReiter = "risiken"; zeige("planung"); }]
+      : [t("pr_check"), () => { zustand.planReiter = "check"; zeige("planung"); }];
+    return el("div", { class: "pl-abweichung", "data-k": k }, el("span", { class: "punkt " + ampelKlasse(d.status[k]) }),
+      el("span", {}, `${t("pl_" + k)} ${t("ampel_" + d.status[k])}` + (d.status.begruendung[k] ? `: ${d.status.begruendung[k]}` : "")),
+      el("a", { class: "verweis", onclick: weg[1] }, "› " + weg[0]));
+  });
+  if (abweichung.length) m.querySelector(".seitenkopf").append(el("div", { class: "pl-abweichungen" }, abweichung));
+  const reiter = ["zeitleiste", "leitbild", "risiken", "check", "protokoll"], offeneBefunde = d.pruefung.filter(x => !x.akzeptiert).length;
+  m.append(planReiter(reiter.includes(r) ? r : "zeitleiste", { check: offeneBefunde, risiken: d.risiken.filter(x => x.status !== "erledigt").length }));   /* direkt unter dem Titel */
+  if (r !== "zeitleiste" && reiter.includes(r)) return planReiterInhalt(m, d, r);
   /* was auf dich wartet, zuerst */
   const w = d.wartet, offen = w.spezifikationen.length + w.plaene.length;
   if (offen) m.append(el("div", { class: "band-warn" }, el("b", {}, t("pl_freigaben", { n: offen }).toUpperCase()),
@@ -230,11 +241,11 @@ async function sichtPlanung() {
     el("div", { class: "sehrleise" }, t("pl_luecken_h")),
     ...lu.thema_ohne_paket.map(x => el("div", { class: "pl-luecke" }, el("span", { class: "ref" }, "TH" + x.id), " ", x.name, " – ", t("pl_luecke_t"))),
     ...lu.paket_ohne_thema.map(x => el("div", { class: "pl-luecke" }, el("span", { class: "ref" }, "A" + x.id), " ", x.titel, " – ", t("pl_luecke_p")))));
-  const reiter = [...(d.planansicht?.hat_themen ? ["meilensteine", "pakete"] : []), "zeitleiste", "leitbild", "risiken", "check", "protokoll"], offeneBefunde = d.pruefung.filter(x => !x.akzeptiert).length;
-  m.append(planReiter(reiter.includes(r) ? r : "zeitleiste", { check: offeneBefunde, risiken: d.risiken.filter(x => x.status !== "erledigt").length,
-    meilensteine: !!d.planansicht?.hat_themen }));
-  if (r === "meilensteine" || r === "pakete") m.append(pmAnsicht(d.planansicht, r === "meilensteine" ? "grob" : "plan"));
-  if (r === "zeitleiste") m.append(standJetzt(d), uebersicht(d) || "", rechnerHeute(d) || "", zeitleiste(d));
+  /* A2084: die Meilensteine – offene oben, fertige eingeklappt; Stand (Leitstand), Gesamtplan und Zeitplan (Projektweg) nicht doppelt */
+  m.append(el("div", { class: "pl-wege sehrleise" }, el("a", { class: "verweis", onclick: () => pwAdresse("gesamtplan") }, t("pjw_t_gesamtplan") + " ›"),
+    " · ", el("a", { class: "verweis", onclick: () => pwAdresse("zeitplan") }, t("pjw_t_zeitplan") + " ›")), rechnerHeute(d) || "", zeitleiste(d));   /* Läufe von heute: nur hier */
+}
+function planReiterInhalt(m, d, r) {
   if (r === "leitbild") m.append(leitbildAnsicht(d.leitbild));
   if (r === "risiken") m.append(risikoAnsicht(d));
   if (r === "check") m.append(checkAnsicht(d));
