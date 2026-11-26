@@ -196,6 +196,23 @@ class Einmal(Rundgang):
         time.sleep(2.5)                                                                           # einmalTun gibt nach 1,5 s frei
         self.assertTrue(self.tab.js("[...document.querySelectorAll('.karte.frage')[0].querySelectorAll('button')].every(b => b.disabled)"))
 
+    def test_rueckfrage_bleibt_gesperrt_auch_nach_dem_neuzeichnen(self):
+        """A2165: Die Sperre hängt an der Frage – nach dem Neuzeichnen bleiben die Knöpfe aus, solange die Rückfrage beim Fragesteller liegt;
+        antwortet er, ist die Karte wieder frei."""
+        self.oeffnen("fragen", "document.querySelector('.karte.frage textarea')")
+        karte = f"[...document.querySelectorAll('.karte.frage')].find(k => k.querySelector('.ref')?.textContent === 'F{self.fid}')"
+        self.tab.js(f"const k = {karte}; k.querySelector('textarea').value = 'Was heißt grün genau?';"
+                    " [...k.querySelectorAll('button')].find(b => b.textContent === t('rueckfrage')).click()")
+        self.warten(f"{karte}.querySelector('.rueckmeldung').textContent === t('rueckfrage_gesendet')")
+        self.tab.js("void zeige('fragen', true)")                                                # neu gezeichnet: frische Karte
+        self.warten(f"{karte} && {karte}.querySelector('.rueckmeldung').textContent === t('rueckfrage_gesendet')")
+        self.assertTrue(self.tab.js(f"[...{karte}.querySelectorAll('.aktionen button, .optionen button')].every(b => b.disabled)"))
+        nid = self.con.execute("SELECT nachricht_id FROM frage_verlauf WHERE frage_id = ? AND art = 'rueckfrage' ORDER BY id DESC",
+                               (self.fid,)).fetchone()[0]
+        kern.posten(self.con, self.pid, "CC1", kern.ENTWICKLER, "antwort", "grün wie Gras", antwort_auf=nid)   # der Fragesteller antwortet
+        self.tab.js("void zeige('fragen', true)")
+        self.warten(f"{karte} && [...{karte}.querySelectorAll('.optionen button')].every(b => !b.disabled)")
+
     def test_themen_ja_neu_gezeichnet_zaehlt_einmal(self):
         """Das Ja zu einem Thema, die Seite zeichnet neu, solange es unterwegs ist: der neue Knopf schickt es nicht noch einmal."""
         self.oeffnen("themen", "document.querySelector('.th-liste .th-zeile')")

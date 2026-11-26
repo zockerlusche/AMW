@@ -60,7 +60,9 @@ function frageKarte(f) {
   const notiz = el("textarea", { placeholder: echteOptionen.length ? t("anmerkung_ph") : t("antwort_ph") });
   const meldung = el("span", { class: "rueckmeldung leise" });
   const karte = el("div", { class: "karte frage" });
-  const sperren = text => { for (const b of karte.querySelectorAll("button")) { b.disabled = true; b.dataset.bleibtAus = "1"; } notiz.disabled = true; meldung.textContent = text; };
+  const zeigeGesperrt = text => { for (const b of karte.querySelectorAll("button")) { b.disabled = true; b.dataset.bleibtAus = "1"; } notiz.disabled = true; meldung.textContent = text; };
+  /* A2165: die Sperre hängt an der Frage, nicht am Knoten – sie gilt auch nach dem Neuzeichnen der Seite (FR_GESPERRT) */
+  const sperren = text => { FR_GESPERRT[f.id] = { text, n: (f.verlauf || []).length }; zeigeGesperrt(text); };
   /* A2146: je Frage geht eine Antwort zur Zeit hinaus – ein Doppelklick antwortet einmal; bei einem Fehler ein Satz ohne Technik */
   function antworten(art, wert, anmerkung) {
     return einmalTun("frage/" + f.id, async () => { const r = await schicken(`/api/frage/${f.id}/antwort`, { art, wert, anmerkung });
@@ -129,6 +131,13 @@ function frageKarte(f) {
     f.vorgeschichte.map(v => el("div", { class: "vor-eintrag" }, el("div", {}, el("span", { class: "ref" }, v.ref), " ", el("span", { class: "sehrleise" }, v.art)),
       el("div", {}, el("div", {}, v.titel, v.zusatz ? el("span", { class: "sehrleise" }, `  · ${v.zusatz}`) : null, v.zeit ? el("span", { class: "sehrleise" }, `  · ${zeit(v.zeit)}`) : null),
         v.text ? el("div", { class: "text" }, v.text) : null)))));
+  /* A2165: gesperrt bleibt die Karte, solange die eigene Antwort noch nicht im Verlauf steht, im Briefkasten unterwegs ist (online)
+     oder die Rückfrage beim Fragesteller liegt; antwortet er, ist sie wieder frei */
+  const alt = FR_GESPERRT[f.id], verlauf = f.verlauf || [];
+  if (verlauf.some(v => v.unterwegs) || f.wartet_auf_fragesteller || (alt && verlauf.length <= alt.n))
+    zeigeGesperrt(alt?.text || t("rueckfrage_gesendet"));
+  else delete FR_GESPERRT[f.id];
   return karte;
 }
+const FR_GESPERRT = {};                                                   /* Frage → {Text, Länge des Verlaufs beim Sperren} */
 
