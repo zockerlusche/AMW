@@ -146,16 +146,15 @@ class Seiten(Daten, Rundgang):
         self.ueberall("fragen", bereit="document.querySelector('#inhalt h2, #inhalt .karte')")
 
     def test_betrieb(self):
-        self.ueberall("betrieb", bereit="document.querySelector('#inhalt .karte') && document.querySelector('.anl-anteil')")   # mit „Wofür das Geld geht“
-        self.ueberall("betrieb", "betrieb-geld", bereit="document.querySelector('.anl-anteil')",
-                      tun="document.querySelector('.anl-anteil').closest('table').scrollIntoView({ block: 'center' })", danach="true")
+        self.ueberall("betrieb", bereit="document.querySelector('#inhalt .karte[data-k=letzte]')")                   # A2013: Reiter Auslieferungen
+        self.ueberall("betrieb", "betrieb-geld", bereit="document.querySelector('#inhalt .karte')",                  # mit „Wofür das Geld geht“
+                      tun="zumBetrieb('verbrauch')", danach="document.querySelector('.anl-anteil') && document.querySelector('#inhalt .karte[data-k=woche]')")
 
     def test_dienst_gesundheit(self):
         """A1655: Betrieb › Dienst zeigt je Teil die Farbe; steht ein Teil, warnt die Startseite mit einem Band."""
-        self.ueberall("betrieb", "betrieb-dienst", bereit="document.querySelector('.punkt.bernstein') && document.querySelector('.punkt.gruen')"
-                      " && !document.getElementById('inhalt').innerText.split(String.fromCharCode(10)).some(z => z.trim() === 'null')",   # kein „null“ als Text
-                      tun="[...document.querySelectorAll('#inhalt h2')].find(h => h.textContent.startsWith('Dienst') || h.textContent.startsWith('Service')).scrollIntoView({ block: 'start' })",
-                      danach="true")
+        self.ueberall("betrieb", "betrieb-dienst", bereit="document.querySelector('#inhalt .karte')", tun="zumBetrieb('gesundheit')",   # A2013: Reiter Gesundheit
+                      danach="document.querySelector('.punkt.bernstein') && document.querySelector('.punkt.gruen')"
+                      " && !document.getElementById('inhalt').innerText.split(String.fromCharCode(10)).some(z => z.trim() === 'null')")   # kein „null“ als Text
         herzschlag._stand["hauptschleife"]["zeit"] -= 3600                                  # eine Stunde still: rot
         self.ueberall("start", "start-dienst-rot", bereit="[...document.querySelectorAll('.band-halt b')].some(b => /^(Dienst: Hauptschleife steht|Service: Main loop stalled)$/.test(b.textContent))")
 

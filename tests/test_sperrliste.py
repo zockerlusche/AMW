@@ -27,6 +27,7 @@ EINGEORDNET_FREI = {
     "amw/fenster.py": "Lead-Sperre nur für Meldung „Fenster ohne Schirm“",
     "amw/gespraech.py": "Muster zum Ausblenden von Geheimnissen (Anzeige)",
     "amw/messung.py": "Wort „tokens“ in Kostenwerten",
+    "amw/betrieb_seite.py": "Daten der Seite Betrieb (tokenprognose für die Woche) – liest nur (A2013)",
     "amw/buendel_messung.py": "Wort „Tokens“ in der Messung vorher/nachher – liest nur (A2128)",
     "amw/nummernsuche.py": "liest die Spalte „kanal“ der Wortlaute, nur lesend (A2114)",
     "amw/fuer_dich.py": "sammelt, was beim Menschen liegt – liest nur (A2142)",

@@ -24,5 +24,5 @@ class AnteilP(Rundgang):
                 self.assertEqual(self.besuchen("betrieb", "betrieb-a2004", bereit=KARTE, g=g, t=t), [], f"{g} {t}")
         self.assertEqual(self.tab.js(f"{KARTE}.querySelector('.wert').textContent"), "25 %")
         self.assertEqual(self.tab.js(f"{KARTE}.querySelector('.sehrleise').textContent"), "1 von 4 fertigen Paketen headless · Ziel ≥ 50 %")
-        self.assertIn("bernstein", self.tab.js(f"{KARTE}.querySelector('.wert').getAttribute('style')"))
+        self.assertTrue(self.tab.js(f"{KARTE}.classList.contains('bt-bernstein')"))       # A2013: unter dem Ziel weiter Bernstein (Karte)
         self.assertFalse(self.tab.js("document.documentElement.scrollWidth > innerWidth + 1"))

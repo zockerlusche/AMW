@@ -106,7 +106,7 @@ class Abgleich(unittest.TestCase):
         self.assertEqual([u for w in a for u in unterschied(abgleich._ruhig(a[w]), abgleich._ruhig(b[w]), w)], [])
         self.assertEqual([w for w in a if abgleich._pruef(a[w]) != abgleich._pruef(b[w])], [])                  # … aber keine Ansicht gilt als geändert
         knapp = stand(14.5, 20.0, 16.4, 0)                                                                    # ein Laufwerk wird knapp: das ist eine neue Aussage
-        self.assertEqual(sorted(w for w in a if abgleich._pruef(a[w]) != abgleich._pruef(knapp[w])), ["/api/einstellungen", "/api/start"])
+        self.assertEqual(sorted(w for w in a if abgleich._pruef(a[w]) != abgleich._pruef(knapp[w])), ["/api/betrieb", "/api/einstellungen", "/api/start"])   # A2013: Betrieb zeigt das Laufwerk auch
         mehr = stand(14.5, 60.0, 16.4, 0, programme=("llama-server", "vmmem"))                                # ein Programm kommt dazu
         self.assertEqual(sorted(w for w in a if abgleich._pruef(a[w]) != abgleich._pruef(mehr[w])), ["/api/planung", "/api/start"])
 

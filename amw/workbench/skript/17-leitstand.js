@@ -74,7 +74,7 @@ function lsRessourcen(d, l) {
 function lsKarteOeffnen(x) {
   const nr = x.nummer || "";
   if (/^A\d+$/.test(nr)) return aufgabeDialog(+nr.slice(1));
-  if (/^L\d+$/.test(nr)) return API ? zeige("betrieb") : laufAusgabeDialog(+nr.slice(1));
+  if (/^L\d+$/.test(nr)) return API ? zurSteuerung() : laufAusgabeDialog(+nr.slice(1));
   if (x.wer && (zustand.start?.agenten || []).some(a => a.kennung === x.wer)) return agentDialog(x.wer);
 }
 function lsJetztKarte(j) {

@@ -15,7 +15,7 @@ from tests.test_wege import Grund
 ALT = {"start": ("start", None), "projektweg": ("projektweg", "projektweg"), "themen": ("projektweg", "themen"), "planung": ("projektweg", "planung"),
        "arbeit": ("projektweg", "planung"), "verlauf": ("projektweg", "projektweg"), "fragen": ("start", None), "wissen": ("wissen", None),
        "nachrichten": ("wissen", "Nachrichten"), "teamchat": ("wissen", "Mitlesen"), "dokumente": ("wissen", None), "releases": ("projektweg", "releases"),   # A2012
-       "betrieb": ("betrieb", "betrieb"), "termine": ("betrieb", "termine"), "einstellungen": ("einstellungen", None)}
+       "betrieb": ("betrieb", "betrieb:auslieferungen"), "termine": ("betrieb", "termine"), "einstellungen": ("einstellungen", None)}
 MENUE = ["start", "projektweg", "wissen", "betrieb", "einstellungen"]
 KENNT = "document.querySelector('#inhalt .seitenkopf h1') && zustand.sicht === '%s'"
 LANDET = {"fragen": "start", "verlauf": "projektweg"}                        # A2113: #fragen → „Für dich“ im Leitstand; A2084: #verlauf im Projektweg

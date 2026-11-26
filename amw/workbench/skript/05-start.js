@@ -216,7 +216,7 @@ async function sichtStart() {
     el("button", { class: "knopf", style: "margin-left:auto", onclick: () => weiterGeben() }, t("weiter"))));
   if ((d.dienst_rot || []).length) m.append(el("div", { class: "band-halt" },      /* Dienst-Teil steht (A1655) */
     el("b", {}, t("gs_band", { x: d.dienst_rot.map(x => t("gs_k_" + x)).join(", ") })),
-    el("button", { class: "klein-knopf", type: "button", style: "margin-left:auto", onclick: () => zeige("betrieb") }, t("gs_zum_betrieb"))));
+    el("button", { class: "klein-knopf", type: "button", style: "margin-left:auto", onclick: () => zumBetrieb("gesundheit") }, t("gs_zum_betrieb"))));
   const sz = d.schirm, sl = sz?.laeufe || [];
   if (sz && (sz.frei || sl.length)) {                       /* frei: immer sichtbar; zu: nur, wenn Läufe darauf warten */
     const laeuft = sl.filter(l => l.status === "laeuft"), wartet = sl.filter(l => l.status === "angemeldet");

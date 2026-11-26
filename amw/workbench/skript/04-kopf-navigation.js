@@ -48,13 +48,15 @@ const BEREICH = { planung: "projektweg", themen: "projektweg", arbeit: "projektw
 /* Die Reihe eines Bereichs steht im Seitenkopf jeder seiner Seiten (rahmen): so ist alles erreichbar, was im Menü keinen Punkt mehr hat.
    Wissen hat seine Reiter schon auf der Seite – nur die Nachrichten bekommen sie hier. */
 const REIHEN = { projektweg: [["projektweg", "n_projektweg"], ["themen", "n_themen"], ["planung", "n_planung"], ["releases", "n_releases"]],
-  betrieb: [["betrieb", "n_betrieb"], ["termine", "pr_termine"]] };
+  betrieb: [["betrieb:auslieferungen", "bt2_auslieferungen"], ["betrieb:verbrauch", "bt2_verbrauch"], ["betrieb:rechner", "bt2_rechner"],
+    ["betrieb:gesundheit", "bt2_gesundheit"], ["termine", "pr_termine"]] };   /* A2013: Reiter des Betriebs */
 const REIHE_AN = { arbeit: "planung", verlauf: "planung" };
 function bereichReihe(sicht) {
   if (["nachrichten", "teamchat", "runde"].includes(sicht)) { const r = wissenReiter(sicht === "teamchat" ? "teamchat" : "nachrichten"); r.className = "bereich-reihe"; return r; }
   const teile = REIHEN[BEREICH[sicht] || sicht];
-  return teile ? el("div", { class: "bereich-reihe" }, teile.map(([s, n]) => el("button", { type: "button", class: s === (REIHE_AN[sicht] || sicht) ? "an" : "",
-    "data-s": s, onclick: () => zeige(s) }, t(n)))) : null;
+  const an = s => s.includes(":") ? sicht === s.split(":")[0] && s.split(":")[1] === btReiter() : s === (REIHE_AN[sicht] || sicht);   /* A2013: „betrieb:verbrauch“ */
+  return teile ? el("div", { class: "bereich-reihe" }, teile.map(([s, n]) => el("button", { type: "button", class: an(s) ? "an" : "",
+    "data-s": s, onclick: () => s.includes(":") ? zumBetrieb(s.split(":")[1]) : zeige(s) }, t(n)))) : null;
 }
 function bereichReiter(teile, aktiv, ...rechts) {
   return el("div", { class: "reiter bereich-reiter" }, teile.map(([k, text, tun]) => el("button", { type: "button", class: k === aktiv ? "an" : "", onclick: tun }, text)), ...rechts);

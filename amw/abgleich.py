@@ -308,6 +308,8 @@ def _betrieb_ohne_namen(betrieb):
     """Online: laufende Läufe anderer Projekte (Grafikkarte/Bildschirm belegt) ohne Projektnamen – den sieht nur der PC (B2691)."""
     for f in betrieb.get("fremd", []):
         f["projekt"] = None
+    for s in ((betrieb.get("seite") or {}).get("rechner") or {}).get("sicherungen") or []:
+        s["name"] = None                                 # A2013: Dateinamen dieses PCs bleiben am PC; Zeit und Größe reichen
     return betrieb
 
 
@@ -542,6 +544,13 @@ def _ruhig(inhalt):
     g = d.get("gesundheit")
     if isinstance(g, dict):                                           # Dienst-Gesundheit (A1655): nur die Farbe je Teil zählt
         d["gesundheit"] = [(x.get("teil"), x.get("zustand"), x.get("neustarts")) for x in g.get("teile") or [] if isinstance(x, dict)]
+    s = d.get("seite")
+    if isinstance(s, dict):                                           # A2013 Betrieb: freier Platz, Prüfzeit und Hochrechnung zählen nicht
+        r2, db_, w = s.get("rechner") or {}, s.get("datenbank"), s.get("woche")
+        d["seite"] = {**s, "rechner": {"laufwerke": stufen(r2.get("laufwerke")),
+                                       "sicherungen": [x.get("zeit") for x in r2.get("sicherungen") or [] if isinstance(x, dict)]},
+                      "datenbank": db_.get("ok") if isinstance(db_, dict) else db_,
+                      "woche": {k: w.get(k) for k in ("wert", "reset_utc", "knapp")} if isinstance(w, dict) else w}
     h = d.get("rechner_heute")
     if isinstance(h, dict):                                           # Tagesverlauf: Läufe und ihre Zustände
         d["rechner_heute"] = {"laeufe": [[l.get(k) for k in ("id", "eigen", "status", "start_utc", "ende_utc", "erwartet_min", "gb")]

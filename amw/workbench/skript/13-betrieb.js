@@ -42,56 +42,98 @@ function gesundheitTeil(m, g) {
       : el("div", { class: "leer" }, t("gs_aus")),
     el("p", { class: "sehrleise", style: "font-size:12px" }, t("gs_h"))].filter(Boolean));   /* m.append schriebe null als Text */
 }
+/* A2013 (TH156 F10, Kleinprobe A2009 D1902 v2): Betrieb in Reitern – Auslieferungen · Verbrauch · Rechner · Gesundheit, dazu
+   Termine (eigene Sicht in derselben Reihe). Läufe, Sitzungen und Sperren zeigt die Steuerung im Leitstand; hier nicht doppelt.
+   Farbe nur in drei Fällen: Platte knapp, Woche reicht nicht, Dienst steht – alles andere grau. */
+const BT_REITER = ["auslieferungen", "verbrauch", "rechner", "gesundheit"];
+const btReiter = () => BT_REITER.includes(zustand.betriebReiter) ? zustand.betriebReiter : "auslieferungen";
+function zumBetrieb(reiter) { zustand.betriebReiter = reiter; zeige("betrieb", zustand.sicht === "betrieb"); }
+function btKarte(titel, wert, unter, { farbe = "", balken = null, schluessel = "", nach = null } = {}) {
+  return el("div", { class: "karte bt-karte" + (farbe ? " bt-" + farbe : ""), "data-k": schluessel },
+    el("div", { class: "leise" }, titel), el("div", { class: "wert" }, wert),
+    unter ? el("div", { class: "sehrleise" }, unter) : null,
+    balken == null ? null : el("div", { class: "balken" }, el("i", { style: `width:${Math.max(0, Math.min(100, Math.round(balken)))}%` })), nach);
+}
+const btUhr = utc => utc ? new Date(utc).toLocaleTimeString(gebiet(), { hour: "2-digit", minute: "2-digit" }) : "–";
+const btTag = utc => utc ? new Date(utc).toLocaleDateString(gebiet(), { weekday: "long" }) : "–";
 async function sichtBetrieb() {
   let d; try { d = await holen("/api/betrieb"); } catch (e) { rahmen(t("betrieb")).append(el("div", { class: "leer" }, String(e))); return; }
   const m = rahmen(t("betrieb"));     /* erst laden, dann ersetzen – sonst steht kurz eine leere Seite da */
-  const anteil = d.speicher.frei && d.speicher.gesamt ? d.speicher.frei / d.speicher.gesamt : 0;
+  const s = d.seite || {};
+  ({ auslieferungen: btAuslieferungen, verbrauch: btVerbrauch, rechner: btRechner, gesundheit: btGesundheit }[btReiter()])(m, d, s);
+}
+function btAuslieferungen(m, d, s) {
+  const a = s.auslieferungen || {}, l = a.letzte, n = a.naechste;
+  const q = d.p_quote;                                 /* A2004: Anteil Headless, Ziel ≥ 50 % – hierher aus dem alten Betrieb */
   m.append(el("div", { class: "messer zeile-reveal" },
-    el("div", { class: "karte" }, el("div", { class: "leise" }, t("speicher_frei"), " ", pcMarke()), el("div", { class: "wert" }, d.speicher.frei == null ? "?" : `${d.speicher.frei} GB`),
-      el("div", { class: "sehrleise" }, t("von_gb", { n: d.speicher.gesamt, g: d.speicher.grenze })),
-      el("div", { class: "balken" }, el("i", { style: `width:${Math.round(anteil * 100)}%;background:var(${d.speicher.frei < 8 ? "--bernstein" : "--gruen"})` }))),
-    el("div", { class: "karte" }, el("div", { class: "leise" }, t("aktive_sitzungen")), el("div", { class: "wert" }, d.sitzungen.filter(s => s.zustand === "aktiv").length),
-      el("div", { class: "sehrleise" }, t("ueber_hook"))),
-    el("div", { class: "karte" }, el("div", { class: "leise" }, t("sperren")), el("div", { class: "wert" }, d.sperren.length), el("div", { class: "sehrleise" }, t("halt_anweisungen"))),
-    d.p_quote ? el("div", { class: "karte", "data-k": "p-quote" }, el("div", { class: "leise" }, t("bt_p")),   /* A2004: Anteil p, Ziel ≥ 50 % */
-      el("div", { class: "wert", style: d.p_quote.n && d.p_quote.anteil < d.p_quote.ziel ? "color:var(--bernstein)" : "" },
-        d.p_quote.n ? `${Math.round(d.p_quote.anteil * 100)} %` : "–"),
-      el("div", { class: "sehrleise" }, d.p_quote.n ? t("bt_p_h", { p: d.p_quote.p, n: d.p_quote.n, z: Math.round(d.p_quote.ziel * 100) })
-        : t("bt_p_leer", { z: Math.round(d.p_quote.ziel * 100) }))) : null,
-    el("div", { class: "karte" }, el("div", { class: "leise" }, t("datenbank")), el("div", { class: "mono", style: "margin-top:10px;overflow-wrap:anywhere" }, d.db))));
-  gesundheitTeil(m, d.gesundheit);                    /* Dienst: Herzschlag je Teil (A1655) */
+    btKarte(t("bt2_letzte"), l ? l.version : "–", l ? [seit(l.zeit_utc), l.pakete ? t("bt2_pakete", { n: l.pakete }) : null].filter(Boolean).join(" · ") : t("bt2_noch_keine"),
+      { schluessel: "letzte" }),
+    btKarte(t("bt2_naechste"), n && n.version ? n.version : "–", !n ? "" : n.automatisch
+      ? t("bt2_naechste_auto", { b: n.bereit, n: n.n, x: btUhr(n.spaetestens_utc) }) : t("bt2_naechste_hand", { b: n.bereit }), { schluessel: "naechste" }),
+    q ? btKarte(t("bt_p"), q.n ? `${Math.round(q.anteil * 100)} %` : "–", q.n ? t("bt_p_h", { p: q.p, n: q.n, z: Math.round(q.ziel * 100) })
+      : t("bt_p_leer", { z: Math.round(q.ziel * 100) }), { schluessel: "p-quote", farbe: q.n && q.anteil < q.ziel ? "bernstein" : "" }) : null));   /* A2004: unter dem Ziel */
+  const w = a.wartend || [];
+  m.append(el("h2", {}, t("bt2_wartend", { n: w.length })), w.length
+    ? tabelle(["k_paket", "bt2_k_gebaut", "bt2_k_bereit"], w.map(p => [`A${p.id} ${p.titel}`, p.art === "p" ? t("bt2_headless") : (p.agent || "–"), zeit(p.abgenommen)]))
+    : el("div", { class: "leer" }, t("bt2_keine_wartend")));
+}
+function btVerbrauch(m, d, s) {
+  const w = s.woche, ms = s.meilenstein;
+  const v = d.verbrauch || { tage: [], agenten: {} }, namen = Object.keys(v.agenten);
+  const jeTag = v.tage.map(x => namen.reduce((a, k) => a + (v.agenten[k][x] || 0), 0));
+  const heute = jeTag.length ? jeTag[jeTag.length - 1] : 0;
+  m.append(el("div", { class: "messer zeile-reveal" },
+    btKarte(t("bt2_woche"), w ? `${Math.round(w.wert)} %` : "–", !w ? t("bt2_woche_leer") : w.knapp ? t("bt2_woche_knapp", { x: tmZeit(w.leer_utc) })
+      : t("bt2_woche_reicht", { x: btTag(w.reset_utc) }), { farbe: w && w.knapp ? "bernstein" : "", balken: w ? w.wert : null, schluessel: "woche" }),
+    btKarte(t("bt2_heute"), `${heute.toFixed(0)} $`, t("bt2_listenpreis"), { schluessel: "heute" }),
+    ms ? btKarte(t("bt2_meilenstein", { n: ms.nr }), `${ms.bisher.toFixed(0)} $`, t("bt2_prognose", { x: ms.prognose.toFixed(0) }), { schluessel: "meilenstein" }) : null));
+  const hoch = Math.max(1, ...jeTag);
+  m.append(el("h2", {}, t("bt2_je_tag")), jeTag.length ? el("div", { class: "bt-tage", role: "img", "aria-label": t("bt2_je_tag") },
+    v.tage.map((x, i) => el("div", { class: "bt-tag" + (i === v.tage.length - 1 ? " heute" : ""), title: `${jeTag[i].toFixed(2)} $` },
+      el("i", { style: `height:${Math.max(2, Math.round(jeTag[i] / hoch * 100))}%` }),
+      el("span", {}, i === v.tage.length - 1 ? t("bt2_heute_kurz") : new Date(x + "T12:00:00").toLocaleDateString(gebiet(), { weekday: "short" })))))
+    : el("div", { class: "leer" }, t("verbrauch_leer")));
+  if (!API) anlassTeil(m);                           /* Wofür das Geld geht (A1642) – nur am PC */
+  else if (namen.length) m.append(el("h2", {}, t("verbrauch")), tabelle(["k_agent", "k_summe"],
+    namen.sort().map(k => [k, Object.values(v.agenten[k]).reduce((a, b) => a + b, 0).toFixed(2) + " $"])));
+}
+function btRechner(m, d, s) {
+  const r = s.rechner || {};
+  const lw = (r.laufwerke || []).length ? r.laufwerke : [{ laufwerk: "", frei_gb: d.speicher.frei, gesamt_gb: d.speicher.gesamt,
+    frei_prozent: d.speicher.frei && d.speicher.gesamt ? d.speicher.frei / d.speicher.gesamt * 100 : null, stufe: d.speicher.frei != null && d.speicher.frei < 8 ? "gelb" : null }];
+  m.append(el("div", { class: "messer zeile-reveal" }, lw.map(x => btKarte(x.laufwerk ? t("bt2_laufwerk", { x: x.laufwerk }) : t("speicher_frei"),
+    x.frei_gb == null ? "?" : t("bt2_frei", { n: x.frei_gb }), x.gesamt_gb ? t("bt2_von", { n: x.gesamt_gb }) : "",
+    { farbe: x.stufe === "rot" ? "rot" : x.stufe === "gelb" ? "bernstein" : "", balken: x.frei_prozent == null ? null : 100 - x.frei_prozent, schluessel: "laufwerk" }))));
+  if (!API) m.append(el("div", { style: "margin:4px 0 8px" }, el("button", { class: "knopf" + (lw.some(x => x.stufe) ? " haupt" : ""), type: "button", id: "bt-aufraeumen",
+    onclick: async () => { await zeige("einstellungen"); const x = $("#e-aufraeumen"); if (x) { x.open = true; x.scrollIntoView({ block: "center" }); } } }, t("bt2_aufraeumen"))));
+  const si = r.sicherungen || [];
+  m.append(el("h2", {}, t("bt2_sicherungen")), si.length
+    ? tabelle(["bt2_k_sicherung", "bt2_k_groesse", "bt2_k_alter"], si.map(x => [new Date(x.zeit).toLocaleString(gebiet(), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }),
+      `${zahlKurz(x.bytes / 2 ** 20)} MB`, seit(new Date(x.zeit).toISOString())]))
+    : el("div", { class: "leer" }, t("bt2_keine_sicherung")));
   const punkt = z => el("span", {}, el("span", { class: "punkt " + (z === "laeuft" ? "gruen" : z === "aus" ? "rot" : "") }), " ", t("sz_" + z));
   m.append(el("h2", {}, t("server"), hilfeKnopf("server")), (d.server || []).length
     ? tabelle(["k_name", "k_port", "k_zustand", "k_seit", "k_zustaendig", "k_neustart", "k_ausfaelle"],
-        d.server.map(s => [s.name, s.port, punkt(s.zustand), seit(s.seit_utc), s.zustaendig, s.neustart ? t("ja") : t("nein"), s.ausfaelle]))
+        d.server.map(x => [x.name, x.port, punkt(x.zustand), seit(x.seit_utc), x.zustaendig, x.neustart ? t("ja") : t("nein"), x.ausfaelle]))
     : el("div", { class: "leer" }, t("keine_server")));
-  kiTeil(m, d.ki || { kis: [] });
-  /* Verbrauch je Agent und Tag (Schätzung zum Listenpreis aus der Statusline) */
-  const v = d.verbrauch || { tage: [], agenten: {} }, namen = Object.keys(v.agenten).sort();
-  const tagKurz = x => x.slice(8, 10) + "." + x.slice(5, 7) + ".";
-  m.append(el("h2", {}, t("verbrauch")), namen.length
-    ? el("div", {}, tabelle(["k_agent", ...v.tage.map(tagKurz), "k_summe"].map(k => k.startsWith("k_") ? k : "#" + k),
-        [...namen.map(n => [n, ...v.tage.map(x => (v.agenten[n][x] ?? 0).toFixed(2)), Object.values(v.agenten[n]).reduce((a, b) => a + b, 0).toFixed(2)]),
-         [t("k_summe"), ...v.tage.map(x => namen.reduce((a, n) => a + (v.agenten[n][x] || 0), 0).toFixed(2)),
-          namen.reduce((a, n) => a + Object.values(v.agenten[n]).reduce((s, w) => s + w, 0), 0).toFixed(2)]]),
-      el("p", { class: "sehrleise", style: "font-size:12px" }, t("verbrauch_h")))
-    : el("div", { class: "leer" }, t("verbrauch_leer")));
-  if (!API) anlassTeil(m);                           /* Wofür das Geld geht (A1642) – nur am PC */
-  m.append(el("h2", {}, t("sperren")), d.sperren.length ? tabelle(["k_nr", "k_art", "k_fuer", "k_von", "k_text", "k_seit"], d.sperren.map(s => [s.id, s.art, s.gilt_fuer, s.von, s.text, zeit(s.seit_utc)]))
-    : el("div", { class: "leer" }, t("keine_sperren")));
-  const sitz = [...d.sitzungen.filter(s => s.zustand === "aktiv"), ...d.sitzungen.filter(s => s.zustand !== "aktiv").slice(0, 8)];
-  m.append(el("h2", {}, t("sitzungen")), sitz.length ? tabelle(["k_agent", "k_zustand", "k_gestartet", "k_puls", "k_beendet"], sitz.map(s => [s.kennung, s.zustand, zeit(s.gestartet_utc), seit(s.letzter_puls_utc), zeit(s.beendet_utc)]))
-    : el("div", { class: "leer" }, t("keine_sitzung")));
-  /* Grafikkarte und Schirm gibt es nur einmal: was ein anderes Projekt dieses PCs dort gerade belegt – ohne Inhalt */
-  const fremd = (d.fremd || []).map(f => el("tr", { class: "fremd" }, el("td", {}, "–"), el("td", {}, f.projekt ? t("fremd_projekt", { x: f.projekt }) : t("rh_fremd")),
-    el("td", { colspan: 5 }, t(f.gpu ? "fremd_gpu" : "fremd_schirm", { x: zeit(f.start_utc) }))));
-  const lt = d.laeufe.length || fremd.length ? tabelle(["k_nr", "k_agent", "k_lauf", "k_status", "k_start", "k_ende", "k_rc"], d.laeufe.map(l => [l.id, l.agent,
-      l.gpu ? el("span", {}, el("span", { class: "etikett", style: "margin-right:6px" }, "GPU"), l.beschreibung) : l.beschreibung, l.status, zeit(l.start_utc), zeit(l.ende_utc), l.rc ?? ""]))
-    : el("div", { class: "leer" }, t("keine_laeufe"));
-  lt.querySelector("tbody")?.prepend(...fremd);
-  m.append(el("h2", {}, t("laeufe")), lt);
-  m.append(el("h2", {}, t("protokoll")), el("pre", { class: "log" }, d.log.join("\n") || t("leer")));
-  sprungmarken(m);
+  kiTeil(m, d.ki || { kis: [] });                      /* Lokale KI – hierher aus dem alten Betrieb (TL #34210) */
+}
+function btGesundheit(m, d, s) {
+  const teile = (d.gesundheit?.teile || []);
+  const steht = !teile.length || teile.every(x => x.zustand === "aus" || x.zustand === "rot");
+  const haengt = teile.filter(x => x.zustand === "rot" || x.zustand === "gelb").length;
+  const db_ = s.datenbank, ah = s.ausser_haus;
+  m.append(el("div", { class: "messer zeile-reveal" },
+    btKarte(t("bt2_dienst"), steht ? t("bt2_steht") : haengt ? t(haengt === 1 ? "bt2_haengt1" : "bt2_haengt", { n: haengt }) : t("bt2_laeuft"),
+      steht ? t("bt2_steht_h") : haengt ? teile.filter(x => x.zustand === "rot" || x.zustand === "gelb").map(x => t("gs_" + x.teil)).join(", ") : t("bt2_laeuft_h"),
+      { farbe: steht ? "rot" : "", schluessel: "dienst", nach: steht ? el("div", { class: "mono sehrleise", style: "margin-top:6px" }, "amw dienst neustart") : null }),
+    btKarte(t("bt2_datenbank"), !db_ || db_.ok == null ? "–" : db_.ok ? t("bt2_db_ok") : t("bt2_db_fehler"),
+      db_ ? t("bt2_geprueft", { x: btUhr(db_.geprueft_utc) }) : "", { schluessel: "datenbank" }),
+    btKarte(t("bt2_ausser_haus"), ah && ah.eingerichtet ? (ah.zeit_utc ? zeit(ah.zeit_utc) : "–") : t("bt2_nicht_eingerichtet"),
+      ah && ah.eingerichtet ? "" : t("bt2_ausser_haus_h"), { schluessel: "ausser-haus" })));
+  gesundheitTeil(m, d.gesundheit);                    /* Teile des Dienstes: Herzschlag je Teil (A1655) */
+  m.append(el("details", { class: "bt-protokoll" }, el("summary", {}, t("protokoll")),   /* zugeklappt (TL #34210) */
+    el("pre", { class: "log" }, (d.log || []).join("\n") || t("leer"))));
 }
 /* Lokale KI: Kachel je KI, Modelle mit Freigabe, Vorlagen, Aufträge (eine Ansicht der gemeinsamen Lauf-Schlange) */
 function kiTeil(m, k) {

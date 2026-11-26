@@ -1,0 +1,17 @@
+/* A2013 (Kleinprobe A2009 D1902 v2): Betrieb in Reitern. Farbe nur bei Platte knapp, Woche reicht nicht, Dienst steht –
+   sonst grau (auch der Balken: grün wäre hier Farbe ohne Grund). */
+.bt-karte .balken > i { background: var(--leise); }
+.bt-karte.bt-bernstein { border-color: var(--bernstein); }
+.bt-karte.bt-bernstein .wert { color: var(--bernstein); }
+.bt-karte.bt-bernstein .balken > i { background: var(--bernstein); }
+.bt-karte.bt-rot { border-color: var(--rot); }
+.bt-karte.bt-rot .wert { color: var(--rot); }
+.bt-karte.bt-rot .balken > i { background: var(--rot); }
+.bt-tage { display: flex; gap: 8px; align-items: stretch; height: 132px; padding: 6px 0 0; }
+.bt-tag { flex: 1 1 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; min-width: 0; }
+.bt-tag > i { display: block; background: var(--linie2); border-radius: 2px 2px 0 0; }
+.bt-tag.heute > i { background: var(--leise); }
+.bt-tag > span { font-size: 11px; color: var(--sehrleise); text-align: center; margin-top: 4px; white-space: nowrap; }
+.bt-protokoll { margin-top: 18px; }
+.bt-protokoll > summary { cursor: pointer; font: 600 12px var(--titel); letter-spacing: .12em; text-transform: uppercase; color: var(--leise); }
+@media (max-width: 760px) { .bt-tage { height: 96px; gap: 4px; } }

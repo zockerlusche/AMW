@@ -1469,7 +1469,8 @@ def daten_betrieb(con, pid):
         p_quote = messung.p_quote(con, pid, kosten=False)
     except Exception:                                # noqa: BLE001 – eine Kennzahl darf die Seite nie verhindern
         p_quote = None
-    return {"p_quote": p_quote, "sitzungen": sitz, "laeufe": laeufe, "fremd": fremd, "sperren": sperren, "server": server,
+    from . import betrieb_seite                      # A2013: Reiter Auslieferungen, Verbrauch, Rechner, Gesundheit
+    return {"seite": betrieb_seite.daten(con, pid), "p_quote": p_quote, "sitzungen": sitz, "laeufe": laeufe, "fremd": fremd, "sperren": sperren, "server": server,
             "log": [z.rstrip() for z in log],
             "verbrauch": statusline.verbrauch_tage(con, pid, 7), "ki": ki.uebersicht(con, pid), "gesundheit": herzschlag.gesundheit(),
             "speicher": {"frei": frei, "gesamt": gesamt, "grenze": speicher_grenze(con, pid)}, "db": db.db_pfad()}
