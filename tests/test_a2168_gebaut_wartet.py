@@ -44,7 +44,9 @@ class Seite(Rundgang):
     def test_leiste_und_fenster(self):
         kachel = "document.querySelector('.ls-agent[data-k=CC1]')"
         self.oeffnen("start", kachel)
-        self.assertIn(f"A{self.a} · gebaut, wartet auf Bündel", self.tab.js(f"{kachel}.innerText"))
+        zeilen = self.tab.js(f"[...{kachel}.children].map(e => e.textContent)")
+        self.assertEqual(zeilen[2], "gebaut, wartet auf Bündel")                            # ganz lesbar, die Nummer steht darunter
+        self.assertIn(f"A{self.a}", zeilen[3])
         self.assertNotRegex(self.tab.js(f"{kachel}.innerText"), r"\d+ h")                  # keine Arbeitszeit
         self.tab.js(f"{kachel}.click()")
         self.warten("document.querySelector('.agent-dialog .macht')")

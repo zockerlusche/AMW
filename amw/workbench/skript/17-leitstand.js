@@ -53,8 +53,8 @@ function lsAgenten(d) {
       return el("button", { type: "button", class: "ls-agent", "data-k": x.kennung, onclick: () => agentDialog(x.kennung) },
         el("b", {}, el("span", { class: "punkt " + (lebt ? "gruen" : "") }), x.kennung),
         el("span", { class: "leise" }, [x.co ? t("co_entwickler") : x.rolle === "lead" ? t("lead") : x.fachgebiet, x.modell].filter(Boolean).join(" · ") || " "),
-        el("span", {}, x.gerade_aufgabe ? `A${x.gerade_aufgabe}` + (x.gerade_gebaut ? " · " + t("lst_gebaut_" + x.gerade_gebaut)   /* A2168: keine Arbeitszeit */
-            : x.gerade_seit ? " · " + lsDauer(lsMin(x.gerade_seit)) : "")
+        el("span", {}, x.gerade_aufgabe && x.gerade_gebaut ? t("lst_gebaut_" + x.gerade_gebaut)   /* A2168: keine Arbeitszeit; die Nummer steht darunter */
+          : x.gerade_aufgabe ? `A${x.gerade_aufgabe}` + (x.gerade_seit ? " · " + lsDauer(lsMin(x.gerade_seit)) : "")
           : wartet ? t("lst_wartet_auf", { x: x.wartet_auf.map(w => w === "Entwickler" ? t("lst_dich") : w).join(", ") }) : t(lebt ? "lst_frei" : x.soll === "an" ? "beendet_soll" : "lst_aus")),
         el("span", { class: "ls-auf sehrleise", title: x.gerade || x.zustaendig || "" }, (x.gerade || x.zustaendig || t("tm_keine")) + (x.gerade && x.gerade_veraltet ? " · " + t("k_veraltet") : "")));   /* wie die frühere Kachel */
     })));
