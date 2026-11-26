@@ -91,7 +91,7 @@ class Grund(unittest.TestCase):
 class Leer(Grund):
     def test_leeres_projekt(self):
         d = self.d()
-        self.assertEqual(set(d), SCHLUESSEL)
+        self.assertEqual(set(d), SCHLUESSEL | {"lead_aufgaben"})                        # A2170 (darf leer sein)
         self.assertEqual(d["fortschritt"], {"fertig": 0, "gesamt": 0, "prozent": 0, "p50": None, "p85": None, "ziel": None, "verzug_tage": None})
         self.assertEqual([d[k] for k in ("zuletzt", "jetzt", "als_naechstes", "entscheidungen")], [[], [], [], []])
 

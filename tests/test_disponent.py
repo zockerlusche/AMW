@@ -181,7 +181,11 @@ class Disponent(unittest.TestCase):
         self.assertTrue(any("kein startklares p-Paket in M12 „" in x for x in aus), aus)        # A2089: die Projektnummer, nicht die interne
         self.assertFalse(any(f"M{b} " in x for x in aus), aus)
         self.assertEqual(disponent.runde(self.con, prog("bauen")), [])                             # gleicher Anlass: nicht nochmal
-        n = self.con.execute("SELECT text FROM nachricht WHERE kurz LIKE 'Headless frei%'").fetchall()
+        from amw import leadaufgaben                                                             # A2170: als Lead-Aufgabe, keine eigene Meldung
+        self.assertEqual(self.con.execute("SELECT count(*) FROM nachricht WHERE kurz LIKE 'Headless frei%'").fetchone()[0], 0)
+        leadaufgaben.zuteilen(self.con, self.pid)
+        leadaufgaben.zuteilen(self.con, self.pid)
+        n = self.con.execute("SELECT text FROM nachricht WHERE kurz LIKE 'Lead-Aufgabe: Headless frei%'").fetchall()
         self.assertEqual(len(n), 1)
         self.assertIn(f"A{aid} plus reparieren [entwurf]", n[0][0])
         with db.schreiben(self.con):                                                             # alles fertig → neuer Anlass

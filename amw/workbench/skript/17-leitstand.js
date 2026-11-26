@@ -139,6 +139,16 @@ function lsZeitplan(l) {
       el("span", { class: "leise" }, m.bereit ? t("lst_bereit") : [datumKurz(m.p50), m.verzug_tage == null ? null : m.verzug_tage > 0
         ? t("lst_spaeter", { n: m.verzug_tage }) : m.verzug_tage < 0 ? t("lst_frueher", { n: -m.verzug_tage }) : t("lst_wie_geplant")].filter(Boolean).join(" · "))))));
 }
+/* A2170 (TH157 F7): die Lead-Aufgaben – was der Lead nacheinander abarbeitet; die zugeteilte vorn, gelesene warten auf den Lauf */
+function lsLeadAufgaben(l) {
+  const a = l.lead_aufgaben || [];
+  if (!a.length) return null;
+  return el("section", { class: "ls-block ls-lead" }, el("h2", { class: "ls-lbl" }, t("lst_lead_aufgaben", { n: a.length })),
+    el("div", { class: "ls-liste" }, a.map(x => el("button", { type: "button", class: "ls-zeile" + (x.zugeteilt ? " an" : ""), "data-ref": x.schluessel,
+        onclick: () => x.aufgabe_id ? aufgabeDialog(x.aufgabe_id) : null },
+      el("span", { class: "ref" }, x.schluessel), el("span", { class: "ls-titel" }, x.titel.replace(/^P\d+ prüfen: /, "")),
+      el("span", { class: "sehrleise" }, x.zugeteilt ? t("lst_la_zugeteilt") : x.gelesen ? t("lst_la_gelesen") : t("lst_la_wartet"))))));
+}
 function lsEntscheidungen(l) {
   const e = l?.entscheidungen || [];
   if (!e.length) return null;
@@ -210,5 +220,5 @@ async function sichtLeitstand(d, m) {
   leer.replaceChildren(...[lsLeer(l, pw)].filter(Boolean));
   ress.replaceChildren(lsRessourcen(d, l));
   ablauf.replaceChildren(lsAblauf(l));
-  rest.replaceChildren(...[lsZeitplan(l), lsEntscheidungen(l)].filter(Boolean));
+  rest.replaceChildren(...[lsLeadAufgaben(l), lsZeitplan(l), lsEntscheidungen(l)].filter(Boolean));
 }

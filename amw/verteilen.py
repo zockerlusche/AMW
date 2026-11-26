@@ -535,4 +535,6 @@ def runde(con, jetzt=None):
         aus += herausnehmen.nachziehen(con, p["id"])                     # A2095
         aus += buendel_nachfolger.abgleichen(con, p["id"], jetzt)        # A2148: Basis im Bündel nachhalten
         aus += verteilen(con, p["id"])
+    from . import leadaufgaben
+    aus += leadaufgaben.runde(con)                                       # A2170: Lead-Aufgaben nacheinander zuteilen
     return aus

@@ -376,8 +376,8 @@ def runde(con, prog=None, umgebung=None):
     return aus
 
 
-def weckruf(con, pid, platz_frei):
-    """B2898: ein Weckruf mit Inhalt an den Lead – höchstens einmal je Anlass (Signatur), bis sich etwas ändert."""
+def weckruf_anlass(con, pid, platz_frei):
+    """Der Anlass eines Planungs-Weckrufs oder None: {"art", "signatur", "kurz", "was"} (B2898, A2170)."""
     anlass = None
     for b in con.execute("SELECT id, nr, titel FROM bogen WHERE projekt_id = ? AND status = 'aktiv' ORDER BY nr", (pid,)).fetchall():
         pakete = con.execute("SELECT a.id, a.titel, a.status, k.zustand FROM aufgabe a JOIN paket k ON k.aufgabe_id = a.id"
@@ -393,21 +393,29 @@ def weckruf(con, pid, platz_frei):
     art, b, pakete = anlass
     offen = [x for x in pakete if x["status"] not in ("fertig", "verworfen")]
     signatur = f"{art}:{b['id']}:" + ",".join(f"{x['id']}={x['zustand']}" for x in pakete)
-    letzte = con.execute("SELECT text FROM plan_ereignis WHERE projekt_id = ? AND art = 'planung_weckruf' ORDER BY id DESC LIMIT 1",
-                         (pid,)).fetchone()
-    if letzte and letzte[0] == signatur:
-        return None
     if art == "bogen_fertig":
         kurz = f"M{b['nr']} „{b['titel']}“: alle p-Pakete fertig – nächste Planung"   # A2089: die Projektnummer
-        text = kurz + f". {len(pakete)} Paket(e) erledigt. Was fehlt: Meilenstein abschließen oder neue Pakete schneiden."
+        was = f"{len(pakete)} Paket(e) erledigt. Was fehlt: Meilenstein abschließen oder neue Pakete schneiden."
     else:
         kurz = f"Headless frei, kein startklares p-Paket in M{b['nr']} „{b['titel']}“"
-        text = (kurz + ". Offene Pakete: " + "; ".join(f"A{x['id']} {x['titel']} [{x['zustand']}]" for x in offen[:12])
-                + ". Was fehlt: ein Paket startklar setzen (Felder vollständig), Abhängigkeiten lösen oder Wartendes beantworten.")
+        was = ("Offene Pakete: " + "; ".join(f"A{x['id']} {x['titel']} [{x['zustand']}]" for x in offen[:12])
+               + ". Was fehlt: ein Paket startklar setzen (Felder vollständig), Abhängigkeiten lösen oder Wartendes beantworten.")
+    return {"art": art, "signatur": signatur, "kurz": kurz, "was": was}
+
+
+def weckruf(con, pid, platz_frei):
+    """B2898: Planungs-Weckruf – höchstens einmal je Anlass (Signatur), bis sich etwas ändert. Seit A2170 (Lead #34649) keine eigene
+    Meldung mehr: der Anlass ist eine Lead-Aufgabe (leadaufgaben), die AMW weckt den Lead damit, wenn er dran ist."""
+    a = weckruf_anlass(con, pid, platz_frei)
+    if not a:
+        return None
+    letzte = con.execute("SELECT text FROM plan_ereignis WHERE projekt_id = ? AND art = 'planung_weckruf' ORDER BY id DESC LIMIT 1",
+                         (pid,)).fetchone()
+    if letzte and letzte[0] == a["signatur"]:
+        return None
     with db.schreiben(con):
-        db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art="planung_weckruf", text=signatur)
-        kern._posten(con, pid, "AMW", kern.lead(con, pid) or kern.ENTWICKLER, "meldung", kurz[:140], text)
-    return f"Weckruf: {kurz}"
+        db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art="planung_weckruf", text=a["signatur"])
+    return f"Weckruf (Lead-Aufgabe): {a['kurz']}"
 
 
 def handstart(con, pid, aid, von, prog=None, umgebung=None):

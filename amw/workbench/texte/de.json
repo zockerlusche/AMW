@@ -2745,5 +2745,9 @@
   "lst_alle_stehen": "Pause: alle stehen",
   "lst_pause_noch": "Pause – noch nicht alle stehen",
   "lst_headless_paket": "Headless-Paket",
-  "lst_lauf": "Lauf"
+  "lst_lauf": "Lauf",
+  "lst_lead_aufgaben": "Lead-Aufgaben · {n}",
+  "lst_la_zugeteilt": "beim Lead",
+  "lst_la_gelesen": "gelesen, wartet auf den Lauf",
+  "lst_la_wartet": "kommt danach"
 }

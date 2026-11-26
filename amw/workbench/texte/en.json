@@ -2745,5 +2745,9 @@
   "lst_alle_stehen": "Paused: everyone has stopped",
   "lst_pause_noch": "Paused – not everyone has stopped yet",
   "lst_headless_paket": "headless package",
-  "lst_lauf": "run"
+  "lst_lauf": "run",
+  "lst_lead_aufgaben": "Lead tasks · {n}",
+  "lst_la_zugeteilt": "with the lead",
+  "lst_la_gelesen": "read, waiting for the run",
+  "lst_la_wartet": "comes next"
 }
