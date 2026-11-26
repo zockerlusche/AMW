@@ -496,7 +496,7 @@ class Seite(Wiederholt, Grund):
         self.assertEqual(bloecke(), erwartet["projekt"])
         for g, b in erwartet.items():
             with self.subTest(gruppe=g):
-                self.oeffnen("einstellungen-" + g, f"document.querySelector('.eg-inhalt[data-g={g}] .karte')")
+                self.oeffnen("einstellungen-" + g, f"document.querySelector('.eg-inhalt[data-g={g}] .karte') && document.querySelector('.eg-zeile.an[data-g={g}]')")
                 self.assertEqual(self.tab.js("document.querySelector('.eg-zeile.an').dataset.g"), g)
                 self.assertEqual(bloecke(), b)
                 self.assertFalse(self.tab.js("/null|undefined/.test(document.querySelector('.einst').innerText)"))
@@ -508,7 +508,7 @@ class Seite(Wiederholt, Grund):
         self.assertTrue(self.tab.js("[...document.querySelectorAll('.ba-liste td')].some(z => z.textContent.startsWith('127.0.0.1:'))"))
         self.assertEqual(self.tab.js("[...document.querySelectorAll('.pruef[data-pruef]')].map(x => x.dataset.pruef)"), ["speicher"])   # Prüf-Knöpfe (nicht gedrückt)
         self.assertTrue(self.tab.js("[...document.querySelectorAll('.einst .feld')].some(f => f.textContent.includes('Port') && f.textContent.includes('Neustart des Dienstes'))"))
-        self.oeffnen("einstellungen-benutzer", "document.querySelector('.pruef[data-pruef]')")
+        self.oeffnen("einstellungen-benutzer", "document.querySelector('.eg-inhalt[data-g=benutzer] .pruef[data-pruef]')")
         self.assertEqual(self.tab.js("[...document.querySelectorAll('.pruef[data-pruef]')].map(x => x.dataset.pruef)"), ["seite"])
         # Handy: erst die Liste, nach der Wahl der Inhalt mit Zurück
         self.groesse("handy")

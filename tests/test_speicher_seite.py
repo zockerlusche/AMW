@@ -53,19 +53,21 @@ class SpeicherKarte(test_aktualisieren.Seite):
 
     def test_seite_ueber_http_und_betriebsart(self):
         """R3b: Warnung an der Adresse der Seite bei http://, Betriebsart „server“ nennt den Weg, Anmeldeseite über http warnt."""
-        self.tab.senden("Page.navigate", url=f"http://127.0.0.1:{self.port}/#einstellungen-pc")
-        warte_auf(self, "document.querySelector('#e-speicher-art')", 10)
+        self.tab.senden("Page.navigate", url=f"http://127.0.0.1:{self.port}/#einstellungen-benutzer")   # A2166: Online-Seite unter Benutzer und Rechte
         warnung = "[...document.querySelectorAll('.bernstein-text')].find(x => x.textContent.includes('Passwörter und Codes'))"
+        warte_auf(self, f"!!({warnung})", 10)
         self.assertTrue(self.tab.js(f"{warnung}.hidden"))
         for adresse, zu_sehen in (("http://192.168.1.10", True), ("https://amw.firma.lan", False)):
             self.tab.js(f"{{ const i = {warnung}.previousElementSibling; i.value = '{adresse}'; i.dispatchEvent(new Event('input')) }}")
             self.assertEqual(self.tab.js(f"!{warnung}.hidden"), zu_sehen, adresse)
         self.tab.js(f"{{ const i = {warnung}.previousElementSibling; i.value = 'http://192.168.1.10'; i.dispatchEvent(new Event('input')) }}")
+        self.foto(f"{warnung}.closest('.karte')", "a1598-seite-http.png")
+        self.tab.senden("Page.navigate", url=f"http://127.0.0.1:{self.port}/?r=2#einstellungen-pc")   # Betriebsart unter Dieser PC
         server = "document.querySelector('.ba-karte[data-art=server]')"
+        warte_auf(self, server, 10)
         self.assertIn("amw web paket", self.tab.js(f"{server}.innerText"))
         self.assertNotIn("später", self.tab.js(f"{server}.innerText"))
         self.foto(f"{server}.closest('.karte')", "a1598-betriebsart-server.png")
-        self.foto(f"{warnung}.closest('.karte')", "a1598-seite-http.png")
         if not PHP:
             return
         online = os.path.join(self.ordner.name, "online.db")

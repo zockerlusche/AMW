@@ -7,7 +7,8 @@
 .eg-zeile:hover, .eg-zeile.an { background: var(--flaeche2); }
 .eg-inhalt { min-width: 0; }
 .eg-zurueck { display: none; margin-bottom: 12px; }
-@media (max-width: 760px) {
+/* schmaler als ein PC-Fenster (iPad neben dem Menü): wie am Handy erst die Liste, dann der Inhalt – sonst wird der Inhalt zu schmal */
+@media (max-width: 1100px) {
   .eg-raster { grid-template-columns: minmax(0, 1fr); }
   .eg-liste { position: static; }
   .eg-raster:not(.offen) .eg-inhalt { display: none; }
