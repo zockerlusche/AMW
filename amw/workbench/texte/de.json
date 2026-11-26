@@ -2733,5 +2733,7 @@
   "eg_benachrichtigung": "Benachrichtigung",
   "eg_modelle": "Modelle und Kosten",
   "eg_pc": "Dieser PC",
-  "eg_benutzer": "Benutzer und Rechte"
+  "eg_benutzer": "Benutzer und Rechte",
+  "lst_gebaut_buendel": "gebaut, wartet auf Bündel",
+  "lst_gebaut_pruefung": "wartet auf Prüfung"
 }

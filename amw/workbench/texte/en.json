@@ -2733,5 +2733,7 @@
   "eg_benachrichtigung": "Notifications",
   "eg_modelle": "Models and costs",
   "eg_pc": "This PC",
-  "eg_benutzer": "Users and permissions"
+  "eg_benutzer": "Users and permissions",
+  "lst_gebaut_buendel": "built, waiting for bundle",
+  "lst_gebaut_pruefung": "waiting for review"
 }

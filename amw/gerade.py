@@ -80,7 +80,21 @@ def ableiten(con, pid, kennung):
     puls = _neuester(*(s[k] for k in ("letzter_puls_utc", "status_utc", "ereignis_utc", "taetigkeit_utc"))) if s else None
     aus["puls_utc"] = puls
     aus["veraltet"] = None if (chat or not s) else (not puls or kern.alter_s(puls) >= VERALTET_S)   # ohne Hooks: kein Urteil
+    aus["gebaut"] = gebaut(con, aus["aufgabe"])
     return aus
+
+
+def gebaut(con, aid):
+    """A2168 (TL #34174): ist das Paket gebaut und wartet nur noch – auf eine Prüfung („pruefung“) oder auf Stapel/Bündel („buendel“)?
+    Dann ist die Zeit seit Beginn keine Arbeitszeit. Sonst None."""
+    if not aid:
+        return None
+    a = con.execute("SELECT status FROM aufgabe WHERE id = ?", (aid,)).fetchone()
+    if not a or a["status"] != "wartet":
+        return None
+    from . import wartegrund
+    sorten = {wartegrund.sorte(r["art"], r["bezug"]) for r in wartegrund.offene(con, aid)}
+    return "buendel" if "wartet_stapel" in sorten else "pruefung" if "wartet_pruefung" in sorten else None
 
 
 def _nennt_beendeten_lauf(con, pid, text):

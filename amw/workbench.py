@@ -93,7 +93,7 @@ def gerade_felder(con, pid, kennung):
     g = gerade_daten(con, pid, kennung) or {}
     return {"gerade": g.get("text"), "gerade_aufgabe": g.get("aufgabe"), "gerade_quelle": g.get("quelle"),
             "gerade_seit": g.get("seit_utc"), "gerade_ergaenzung": g.get("ergaenzung"), "gerade_puls": g.get("puls_utc"),
-            "gerade_veraltet": g.get("veraltet")}
+            "gerade_veraltet": g.get("veraltet"), "gerade_gebaut": g.get("gebaut")}
 
 
 def _naechster_test(con, pid):

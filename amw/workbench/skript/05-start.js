@@ -649,7 +649,8 @@ async function agentDialog(kennung, reiter) {
     d.gerade ? el("div", { class: "eintrag " + (d.gerade_veraltet ? "vermutet" : (d.gerade_quelle === "lauf" || d.gerade_quelle === "aufgabe") ? "laeuft" : "vermutet") },
       el("div", { class: "eintrag-text gross" }, d.gerade),
       d.gerade_ergaenzung ? el("div", { class: "leise" }, d.gerade_ergaenzung) : null,
-      el("div", { class: "sehrleise eintrag-zusatz" }, t("k_quelle_" + d.gerade_quelle), d.gerade_seit ? " · " + seit(d.gerade_seit) : "",
+      el("div", { class: "sehrleise eintrag-zusatz" }, t("k_quelle_" + d.gerade_quelle),
+        d.gerade_gebaut ? " · " + t("lst_gebaut_" + d.gerade_gebaut) : d.gerade_seit ? " · " + seit(d.gerade_seit) : "",   /* A2168 */
         d.gerade_veraltet ? el("span", { class: "bernstein-text", title: t("k_veraltet_h") }, " · " + t("k_veraltet")) : null))
       : el("div", { class: "sehrleise leer-klein" }, t("k_unbekannt")));
   const links = [
