@@ -326,7 +326,7 @@ async function sichtEinstellungen() {
     el("button", { class: "klein-knopf eg-zurueck", type: "button", onclick: () => { zustand.einstOffen = false; raster.classList.remove("offen"); } }, "‹ " + t("n_einst")),
     box);
   raster.append(liste, inhalt);
-  m.append(raster);
+  m.append(el("div", { class: "eg-huelle" }, raster));          /* schmal nach eigener Breite (iPad, online) */
 }
 /* Einstellungen › Agenten. Links die Agenten, rechts der gewählte in vier Blöcken. „Lead“ ist ein Schalter (führt das
    Projekt), das Fachgebiet frei mit Vorschlägen, die Arbeitsweise bestimmt, was die AMW tut: nur „Terminal“ startet und
