@@ -60,7 +60,9 @@ function frageKarte(f) {
   const notiz = el("textarea", { placeholder: echteOptionen.length ? t("anmerkung_ph") : t("antwort_ph") });
   const meldung = el("span", { class: "rueckmeldung leise" });
   const karte = el("div", { class: "karte frage" });
-  const zeigeGesperrt = text => { for (const b of karte.querySelectorAll("button")) { b.disabled = true; b.dataset.bleibtAus = "1"; } notiz.disabled = true; meldung.textContent = text; };
+  /* parkenFrei (Lead #34421): wartet die Frage nur noch auf den Fragesteller, darf sie beiseitegelegt werden – Parken ändert die Antwort nicht */
+  const zeigeGesperrt = (text, parkenFrei) => { for (const b of karte.querySelectorAll("button")) { if (parkenFrei && b.dataset.h === "parken") continue;
+    b.disabled = true; b.dataset.bleibtAus = "1"; } notiz.disabled = !parkenFrei; meldung.textContent = text; };
   /* A2165: die Sperre hängt an der Frage, nicht am Knoten – sie gilt auch nach dem Neuzeichnen der Seite (FR_GESPERRT) */
   const sperren = text => { FR_GESPERRT[f.id] = { text, n: (f.verlauf || []).length }; zeigeGesperrt(text); };
   /* A2146: je Frage geht eine Antwort zur Zeit hinaus – ein Doppelklick antwortet einmal; bei einem Fehler ein Satz ohne Technik */
@@ -124,8 +126,8 @@ function frageKarte(f) {
     el("button", { class: "knopf" + (echteOptionen.length ? "" : " haupt"), type: "button", onclick: () => notiz.value.trim() ? antworten("text", notiz.value) : toast(t("text_fehlt"), true) }, t("eigene_antwort")),
     el("button", { class: "knopf", type: "button", onclick: () => notiz.value.trim() ? antworten("rueckfrage", notiz.value) : toast(t("rueckfrage_fehlt"), true) }, t("rueckfrage")),
     el("button", { class: "knopf", type: "button", onclick: () => dokHochladen({ bezug: `frage:${f.id}` }) }, t("dk_anhaengen")),
-    f.geparkt_utc ? el("button", { class: "knopf", type: "button", onclick: () => parken(false) }, t("f_aufnehmen"))
-      : el("button", { class: "knopf", type: "button", title: t("f_parken_tipp"), onclick: () => parken(true) }, t("f_parken")),
+    f.geparkt_utc ? el("button", { class: "knopf", type: "button", "data-h": "parken", onclick: () => parken(false) }, t("f_aufnehmen"))
+      : el("button", { class: "knopf", type: "button", "data-h": "parken", title: t("f_parken_tipp"), onclick: () => parken(true) }, t("f_parken")),
     meldung));
   if (f.vorgeschichte.length) karte.append(el("details", { class: "vor" }, el("summary", {}, t("vorgeschichte", { n: f.vorgeschichte.length })),
     f.vorgeschichte.map(v => el("div", { class: "vor-eintrag" }, el("div", {}, el("span", { class: "ref" }, v.ref), " ", el("span", { class: "sehrleise" }, v.art)),
@@ -134,8 +136,8 @@ function frageKarte(f) {
   /* A2165: gesperrt bleibt die Karte, solange die eigene Antwort noch nicht im Verlauf steht, im Briefkasten unterwegs ist (online)
      oder die Rückfrage beim Fragesteller liegt; antwortet er, ist sie wieder frei */
   const alt = FR_GESPERRT[f.id], verlauf = f.verlauf || [];
-  if (verlauf.some(v => v.unterwegs) || f.wartet_auf_fragesteller || (alt && verlauf.length <= alt.n))
-    zeigeGesperrt(alt?.text || t("rueckfrage_gesendet"));
+  const unterwegs = verlauf.some(v => v.unterwegs) || (alt && verlauf.length <= alt.n);    /* eins zur Zeit: alles aus, bis es angekommen ist */
+  if (unterwegs || f.wartet_auf_fragesteller) zeigeGesperrt(alt?.text || t("rueckfrage_gesendet"), !unterwegs);
   else delete FR_GESPERRT[f.id];
   return karte;
 }
