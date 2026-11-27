@@ -1,6 +1,7 @@
 """Wochenlimit-Halt (A1888, Marcel 20.11., D1305): Ab einer einstellbaren Schwelle hält die AMW alle Coder des Projekts an.
 
-- Projekt-Einstellung `limit_halt` (Prozent 1–100, Vorgabe 95; 0/leer = aus) – nur Mensch oder Lead (kern.projekt_einstellen).
+- Einstellung `limit_halt` des PCs (Prozent 1–100, Vorgabe 95; 0 = aus) gilt für alle Projekte (A1925); ein Projektwert zählt nur,
+  wenn er strenger ist – nur Mensch oder Lead (kern.projekt_einstellen). Dieselbe Grenze gilt für Headless (Regel 8, A2178).
 - Messung wie Startregel 8 (tokenprognose.lage_gemerkt). Ab der Schwelle: je Coder (alle Agenten außer Leads, nicht
   ausgeschaltet/entfernt) ein Halt (Tabelle sperre, art halt, von AMW, Text „Wochenlimit …“) mit STOPP-Nachricht; Meldung an
   Lead und Mensch. Ein Halt beendet nichts hart: laufende Arbeit endet sauber mit Zwischenstand und Übergabe-Notiz.
