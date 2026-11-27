@@ -39,6 +39,23 @@ TEILUNGEN_MAX = 3
 ZUSAMMENSETZEN_MAX = 20                       # Konflikte hintereinander, dann Halt (je Runde fällt ein Paket heraus)
 
 
+AGENTEN_AUS = ("Stapeln, Nummerieren und Ausliefern macht die AMW selbst (Bündeln ohne Agent, buendel_ausliefern = an) –"
+               " nicht ein Agent (A2125)")
+
+
+def agenten_aus(con, pid):
+    """A2125 (F5402 A): Ist Bündeln ohne Agent eingeschaltet? Dann stapeln, nummerieren und liefern Agenten nicht mehr aus, und die
+    AMW schickt ihnen dafür keine Aufträge. Bei „aus“ (Vorgabe) bleibt alles wie vorher – sonst könnte niemand ausliefern."""
+    return kern.projekt_wahl(con, pid, SCHALTER) == "an"
+
+
+def nur_ablauf(con, pid, von, was, mensch_am_terminal=False):
+    """A2125: bei buendel_ausliefern = an nur die AMW selbst – und der Mensch in seinem eigenen Terminal. Sonst AmwFehler."""
+    if not agenten_aus(con, pid) or von == "AMW" or (von == kern.ENTWICKLER and mensch_am_terminal):
+        return
+    raise kern.AmwFehler(f"{was}: {AGENTEN_AUS}")
+
+
 class Abbruch(kern.AmwFehler):
     """Die Auslieferung endet – mit Grund; was schon geschah, steht in der Meldung."""
 

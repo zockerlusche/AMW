@@ -263,6 +263,14 @@ Nummer und schrieb die Versionshinweise.
   Mit `buendel_ausliefern = an` weckt auch ein GRÜN nicht: statt „alle Gründe erledigt – weiter“ wartet die Aufgabe still auf
   `stapel:buendel` (Sorte wartet_stapel, der Agent ist frei für das nächste Paket, A2053), das GRÜN kommt als Information. Der Befund
   beendet dieses Warten, die Auslieferung schließt es mit „fertig“. Mit `aus` bleibt alles wie vorher (F5397).
+- **Agenten stapeln, nummerieren und liefern nicht aus (A2125, F5402):** Mit `buendel_ausliefern = an` macht das allein der feste
+  Ablauf. `amw release ausliefern|version|merge` und `amw paket buendeln` weisen Agenten-Sitzungen ab (nur die AMW selbst und der
+  Mensch im eigenen Terminal). Das Merge-OK (`amw freigabe merge`, auch über MCP, Brücke und Merge-Liste) gibt nur noch der Lead, und
+  nur bei „Lead liest“ (Riskantes, TH167 F4). Eine Prüfbitte auf einen neuen, von Hand gebauten Stapel (Versions-Commit „X.Y.Z: …“
+  oder Commits anderer Aufgaben) nimmt die AMW nicht an – ein Stapel, auf dem schon Prüfbitten liegen, läuft zu Ende. Aufträge dafür
+  gehen nicht mehr hinaus: keine Merge-OK-Frage nach GRÜN (bei „Lead liest“ eine Meldung an den Lead), keine Merge-Bitte an den
+  Merge-Dienst, kein „freigabereif – Merge-OK“, kein „Bereit zum Ausliefern“ aus dem Release-Takt; Starttext und Plantexte nennen
+  `amw release version` nicht mehr. Mit `aus` bleibt alles wie vorher.
 - **Zeilenenden der Arbeitsplätze und von Prüfung C (A1911):** Arbeiter-Klone und der frische Checkout von Prüfung C checken
   mit `core.autocrlf` des Projekts aus (der Wert steht auch in der Konfiguration des Klons, denn der Arbeiter ruft git ohne
   System-Konfiguration auf). Vorher bekamen sie den Systemwert (CRLF bei einem LF-Projekt): Der Arbeiter sah angefasste

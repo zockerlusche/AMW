@@ -2099,7 +2099,11 @@ def kontext(con, pid, kennung):
                     z.append(f"Dein Rhythmus (KR{r['nr']}): {r['text']}")
     z.append("Ausführliche Anleitungen: Skills amw-befehle, amw-automatismen, amw-anleitungen, amw-hilfe, amw-fehlerbehebung (Claude Code lädt sie bei Bedarf), sonst `amw <befehl> --help`.")   # A1956
     version = con.execute("SELECT version FROM release WHERE projekt_id = ? AND art = 'version' ORDER BY id DESC LIMIT 1", (pid,)).fetchone()
-    if version:
+    from . import buendel_auslieferung
+    if version and buendel_auslieferung.agenten_aus(con, pid):   # A2125: dann stapelt, nummeriert und liefert die AMW selbst aus
+        z.append(f"Version: aktuell {version['version']} · Stapeln, Nummerieren und Ausliefern macht die AMW (Bündeln ohne Agent) –"
+                 " Prüfbitte auf deinen Paket-Zweig, kein Stapel, keine Versionsnummer, kein Merge-OK")
+    elif version:
         z.append(f"Version: aktuell {version['version']} · Schema MAJOR.MINOR.PATCH · jede Auslieferung eintragen: `amw release version`")
     elif projekt_wahl(con, pid, "versionen") != "aus":
         z.append("Version: noch keine eingetragen (Schema MAJOR.MINOR.PATCH) – die erste: `amw release version --version 0.1.0"

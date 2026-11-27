@@ -929,7 +929,8 @@ def cmd_paket(a, con):
               + "; die Meldung kommt an den Lead")
         return
     if a.aktion == "buendeln":                        # A1876 (D1306): freigegebene Pakete zu einem Release-Stand (Lead, Mensch)
-        from . import buendel
+        from . import buendel, buendel_auslieferung
+        buendel_auslieferung.nur_ablauf(con, pid, _von(a), "amw paket buendeln", not _aus_agenten_sitzung())   # A2125
         if a.gesamtlauf:                              # A1909 (3): Gesamtlauf eines vorhandenen Bündels neu anstoßen
             _rolle_nur_mensch_oder_lead(con, pid, a, "Bündel-Gesamtlauf anstoßen")
             r = buendel.gesamtlauf_neu(con, pid, _von(a), a.gesamtlauf)
@@ -3402,6 +3403,9 @@ def cmd_notiz(a, con):
 
 def cmd_release(a, con):
     pid = _projekt(con, a)
+    if a.aktion in ("ausliefern", "version", "merge"):        # A2125: bei Bündeln ohne Agent nur die AMW (und der Mensch am Terminal)
+        from . import buendel_auslieferung
+        buendel_auslieferung.nur_ablauf(con, pid, _von(a), f"amw release {a.aktion}", not _aus_agenten_sitzung())
     if a.aktion == "merge":
         print(f"R{wissen.release_merge(con, pid, _von(a), a.titel, a.commit, _text(a) or None, a.aufgaben)} eingetragen")
     elif a.aktion == "entwurf":                    # Versionshinweise der nächsten Version, ohne KI

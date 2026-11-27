@@ -1331,6 +1331,28 @@ def fremde_a_nummern(con, pid, sha, aufgabe_id):
     return fremd
 
 
+def _hand_stapel(con, pid, zweig, sha, aufgabe_id):
+    """A2125: Sieht der Stand nach einem von Hand gebauten Stapel aus? Ein Versions-Commit „X.Y.Z: …“ zwischen main und sha
+    oder Commits anderer Aufgaben im Betreff."""
+    import re
+    import subprocess
+    ordner = kern.projekt_ordner(con, pid)
+    if not ordner or not sha:
+        return False
+    try:
+        r = subprocess.run(["git", "-C", ordner, "log", "--format=%s", f"main..{sha}"], capture_output=True, text=True, encoding="utf-8",
+                           timeout=30, stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    if r.returncode != 0:
+        return False
+    betreffs = r.stdout.splitlines()
+    if any(re.match(r"\d+\.\d+\.\d+:", b) for b in betreffs):
+        return True
+    andere = {int(x) for b in betreffs for x in re.findall(r"\bA(\d{1,6})\b", b)} - {int(aufgabe_id or 0)}
+    return bool(andere)
+
+
 def pruefbitte(con, pid, bauer, pruefer, zweig, sha, punkte=None, aufgabe_id=None, stufe=None, gruppe=None, hinweis=None,
                ohne_bild=None):
     """gruppe/hinweis (A1738): der Versionshinweis steht fest, wenn die Arbeit fertig ist – die Release-Kette übernimmt ihn,
@@ -1356,6 +1378,12 @@ def pruefbitte(con, pid, bauer, pruefer, zweig, sha, punkte=None, aufgabe_id=Non
     fehler = auslieferung.versions_fehler(con, pid, kern.projekt_ordner(con, pid), sha)
     if fehler:
         raise kern.AmwFehler("; ".join(fehler))
+    from . import buendel_auslieferung
+    if buendel_auslieferung.agenten_aus(con, pid) and not str(zweig).startswith("buendel-") \
+            and not con.execute("SELECT 1 FROM pruefung WHERE projekt_id = ? AND zweig = ?", (pid, zweig)).fetchone() \
+            and _hand_stapel(con, pid, zweig, sha, aufgabe_id):
+        raise kern.AmwFehler(f"Prüfbitte auf einen neuen Stapel {zweig}: {buendel_auslieferung.AGENTEN_AUS} – Prüfbitte auf den"
+                             " Paket-Zweig stellen. Ein Stapel, auf dem schon Prüfbitten liegen, läuft noch zu Ende.")
     from . import versionsnummer                     # A1753: Nummer frei? (nicht live, kein Tag, nicht von einer anderen Aufgabe belegt)
     versionsnummer.pruefen(con, pid, sha, aufgabe_id)
     from . import pruefstufe                         # A1656: welche Dateien der Stand ändert → Prüfstufe (vor dem Schreiben, ruft git)
@@ -1437,7 +1465,16 @@ def pruefung_ergebnis(con, pid, pruefer, prid, ergebnis, bemerkung=None):
         # A2053: wer auf genau diese Prüfung wartet, wird geweckt – A2124: im Bündelbetrieb wartet er still auf das Bündel weiter
         wartegrund.erledige(con, pid, *wartegrund.stichwort("wartet_pruefung", f"P{prid}"), f"P{prid} {ergebnis.upper()}", leise=im_buendel)
         rueck = None
-        if ergebnis == "gruen" and p["aufgabe_id"] and kette_an(con, pid):
+        from . import riskant
+        agenten_aus = buendel_auslieferung.agenten_aus(con, pid)    # A2125: dann liefert die AMW aus – kein Auftrag an Agenten
+        if ergebnis == "gruen" and p["aufgabe_id"] and agenten_aus and riskant.lead_liest(con, p["aufgabe_id"]) \
+                and not merge_ok(con, pid, p["aufgabe_id"], p["zweig"]):
+            lead = kern.lead(con, pid)
+            if lead and lead != pruefer:
+                kern._posten(con, pid, "AMW", lead, "meldung", f"A{p['aufgabe_id']} GRÜN (P{prid}), „Lead liest“ – Merge-OK?"
+                             f" amw freigabe merge A{p['aufgabe_id']}", "Riskantes Paket: erst mit deinem OK nimmt die AMW es ins Bündel.",
+                             aufgabe_id=p["aufgabe_id"])
+        if ergebnis == "gruen" and p["aufgabe_id"] and kette_an(con, pid) and not agenten_aus:
             ok = merge_ok(con, pid, p["aufgabe_id"], p["zweig"])
             if ok:
                 rueck = _merge_bitte(con, pid, p, ok)
@@ -1702,6 +1739,10 @@ def freigabe_merge(con, pid, von, aufgabe_id, zweig=None, zurueck=False, ausnahm
     ausnahme = (ausnahme or "").strip() or None
     if not kern.ist_lead(con, pid, von):
         _pruefer_recht(con, pid, von, aufgabe_id, zweig, ausnahme)
+    if not zurueck and von not in ("AMW", kern.ENTWICKLER):     # A2125: bei Bündeln ohne Agent gibt das Merge-OK die AMW –
+        from . import buendel_auslieferung, riskant              # der Lead nur noch für „Lead liest“ (Riskantes, TH167 F4)
+        if buendel_auslieferung.agenten_aus(con, pid) and not (kern.ist_lead(con, pid, von) and riskant.lead_liest(con, aufgabe_id)):
+            raise kern.AmwFehler(f"Merge-OK A{aufgabe_id}: {buendel_auslieferung.AGENTEN_AUS} – der Lead gibt es nur bei „Lead liest“")
     if ausnahme and zurueck:
         raise kern.AmwFehler("--ausnahme gehört zu einem Merge-OK, nicht zur Rücknahme")
     if not zurueck:                                      # A1754: Zweig aus der Prüfung statt von Hand (14.11.: falscher Zweig → 2 h Stillstand)

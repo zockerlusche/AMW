@@ -71,6 +71,9 @@ def anstossen(con, pid, jetzt=None):
     takt = kern.projekt_wahl(con, pid, "release_takt")
     if takt == "aus":
         return []
+    from . import buendel_auslieferung
+    if buendel_auslieferung.agenten_aus(con, pid):              # A2125: die AMW liefert selbst aus – kein Auftrag an Agenten
+        return []
     jetzt = jetzt or datetime.datetime.now().astimezone()
     if takt == "taeglich":
         tag = jetzt.strftime("%Y-%m-%d")

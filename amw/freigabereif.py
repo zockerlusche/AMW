@@ -91,6 +91,9 @@ def _freigabereif(con, pid, p, lid, sha):
     from . import betrieb
     if not p["aufgabe_id"] or betrieb.merge_ok(con, pid, p["aufgabe_id"], p["zweig"]):
         return None
+    from . import buendel_auslieferung
+    if buendel_auslieferung.agenten_aus(con, pid):              # A2125: das Merge-OK gibt die AMW im Bündel – kein Auftrag an den Prüfer
+        return None
     schluessel = f"P{p['id']}:{sha}"
     if _schon(con, pid, "freigabereif", schluessel):
         return None

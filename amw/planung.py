@@ -173,8 +173,11 @@ def bogen_status(con, pid, von, bid, status, erzwingen=False, automatik=False):
     if status == "fertig" and not (erzwingen and von == kern.ENTWICKLER):   # Versions-Pflicht: nur der Mensch kann darüber hinweg
         from . import auslieferstand                  # A2116: dieselbe Frage wie vor der Abnahme
         if fehlt := auslieferstand.fehlt(con, pid, bid):
+            from . import buendel_auslieferung
             raise kern.AmwFehler(auslieferstand.satz(b["nr"], fehlt) + (  # dem Menschen nie ein Befehl; der Lead im Terminal bekommt ihn
-                "" if von == kern.ENTWICKLER or automatik else " Erst ausliefern und die Version eintragen:"
+                "" if von == kern.ENTWICKLER or automatik
+                else " Ausgeliefert wird mit dem nächsten Bündel der AMW." if buendel_auslieferung.agenten_aus(con, pid)   # A2125
+                else " Erst ausliefern und die Version eintragen:"
                 f" amw release version --version {kern.versions_stand(con, pid)['vorschlag'][0]} --titel …"))
     with db.schreiben(con):
         felder = {"status": status, "geaendert_utc": db.jetzt()}
@@ -1069,13 +1072,16 @@ def kontext_zeilen(con, pid, kennung):
             wege.append("konforme Spezifikationen gibst du selbst frei (`amw spec frei <Meilenstein> <teil>`), an den Entwickler nur"
                         " Einzelfragen")
         wege.append("veraltete Meldungen an den Entwickler schließt du mit `amw erledigt <nr> --fuer Entwickler --bemerkung …`")
-        from . import betrieb
-        if betrieb.kette_an(con, pid):
+        from . import betrieb, buendel_auslieferung
+        if buendel_auslieferung.agenten_aus(con, pid):              # A2125: Bündeln ohne Agent
+            wege.append("Bündeln ohne Agent an: Stapeln, Nummerieren, Merge-OK und Ausliefern macht die AMW – dein Merge-OK"
+                        " (`amw freigabe merge A<nr>`) nur noch für Pakete mit „Lead liest“")
+        elif betrieb.kette_an(con, pid):
             wege.append(f"Abnahme-Kette an: dein Merge-OK je Aufgabe (`amw freigabe merge A<nr>`) – nach grüner Prüfung geht die"
                         f" Merge-Bitte für genau diesen Stand von selbst an {betrieb.merge_dienst(con, pid)}")
         z.append("Wege im Projekt: " + "; ".join(wege) + ".")
-    from . import betrieb
-    if betrieb.kette_an(con, pid) and betrieb.merge_dienst(con, pid) == kennung:
+    from . import betrieb, buendel_auslieferung
+    if betrieb.kette_an(con, pid) and betrieb.merge_dienst(con, pid) == kennung and not buendel_auslieferung.agenten_aus(con, pid):
         z.append("Du bist Merge-Dienst (Abnahme-Kette): Merge-Bitten kommen von der AMW mit Zweig und genauem SHA – nur genau"
                  " diesen Stand mergen, Ergebnis mit `--aufgabe` melden.")
     pe = db.produkt_entwickler_name()                 # A1758: kein Entwickler-Kanal mehr – Wünsche über die Lead-Runde
