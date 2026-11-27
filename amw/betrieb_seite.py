@@ -119,7 +119,7 @@ def rechner(con):
     """Laufwerke (knappstes zuerst) und Sicherungen (neueste zuerst, höchstens 8) – nur Anzeige."""
     from . import platte
     lw = [{k: x[k] for k in ("laufwerk", "frei_gb", "gesamt_gb", "frei_prozent", "stufe")} for x in platte.laufwerke(con)]
-    si = [{"name": s["name"], "zeit": s["zeit"].strftime("%Y-%m-%dT%H:%M:%S"), "bytes": s["bytes"]} for s in platte.sicherungen()[:8]]
+    si = [{"name": s["name"], "zeit": s["zeit"].strftime("%Y-%m-%dT%H:%M:%S"), "bytes": s["bytes"]} for s in platte.sicherungen(hoechstens=8)]
     return {"laufwerke": lw, "sicherungen": si}
 
 

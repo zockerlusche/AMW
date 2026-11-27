@@ -76,21 +76,30 @@ def _groesse(pfad):
 _SICHERUNG_GROESSE = {}      # A2001: (Pfad, Größe, Änderungszeit) → Bytes samt Dokumente-Ablage (135 Sicherungen: 16 s je Aufruf)
 
 
-def sicherungen(ordner=None):
+def sicherungen(ordner=None, hoechstens=None):
     """Sicherungen im Ordner der Datenbank, neueste zuerst: [{"name", "zeit" (Ortszeit laut Name), "bytes"}] – die
-    Dokumente-Ablage daneben („…-dokumente“) zählt zur Größe."""
+    Dokumente-Ablage daneben („…-dokumente“) zählt zur Größe. hoechstens (A2013): nur die neuesten so vielen – sortiert wird nach
+    dem Namen, gemessen nur, was zurückgegeben wird (sonst kostet der erste Aufruf bei vielen Sicherungen Sekunden)."""
     ordner = ordner or os.path.dirname(db.db_pfad())
-    aus = []
     try:
         namen = os.listdir(ordner)
     except OSError:
-        return aus
+        return []
+    kandidaten = []
     for n in namen:
         m = SICHERUNG.match(n)
         if not m:
             continue
         try:
-            zeit = datetime.datetime(*(int(x) for x in m.groups()[:5]))
+            kandidaten.append((datetime.datetime(*(int(x) for x in m.groups()[:5])), int(m.group(6) or 1), n))
+        except ValueError:
+            pass
+    kandidaten.sort(reverse=True)
+    if hoechstens is not None:
+        kandidaten = kandidaten[:hoechstens]
+    aus = []
+    for zeit, _, n in kandidaten:
+        try:
             pfad = os.path.join(ordner, n)
             st = os.stat(pfad)
             merk = (pfad, st.st_size, st.st_mtime_ns)          # A2001: eine Sicherung ändert sich nicht – Größe einmal zählen
@@ -101,10 +110,10 @@ def sicherungen(ordner=None):
                 if os.path.isdir(ablage):
                     groesse += _groesse(ablage)
                 _SICHERUNG_GROESSE[merk] = groesse
-            aus.append((int(m.group(6) or 1), {"name": n, "zeit": zeit, "bytes": groesse}))
-        except (OSError, ValueError):
+            aus.append({"name": n, "zeit": zeit, "bytes": groesse})
+        except OSError:
             pass
-    return [x for _, x in sorted(aus, key=lambda t: (t[1]["zeit"], t[0]), reverse=True)]
+    return aus
 
 
 def versionen(con):

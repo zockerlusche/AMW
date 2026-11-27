@@ -75,6 +75,18 @@ class Daten(Grund):
             with mock.patch.object(betrieb_seite, "DB_PRUEFUNG_S", 0):
                 self.assertIsNot(betrieb_seite.datenbank(), a)
 
+    def test_sicherungen_nur_die_neuesten_werden_gemessen(self):
+        from amw import platte
+        for n in ("sicherung-2026-11-20-1000.db", "sicherung-2026-11-26-1230.db", "sicherung-2026-11-24-0800.db"):
+            open(os.path.join(self.ordner.name, n), "wb").close()
+        gemessen = []
+        echt = os.stat
+        with mock.patch.object(platte.os, "stat", lambda p, *a, **k: (gemessen.append(os.path.basename(p)), echt(p, *a, **k))[1]):
+            liste = platte.sicherungen(self.ordner.name, hoechstens=2)
+        self.assertEqual([x["name"] for x in liste], ["sicherung-2026-11-26-1230.db", "sicherung-2026-11-24-0800.db"])
+        self.assertNotIn("sicherung-2026-11-20-1000.db", gemessen)
+        self.assertEqual([x["name"] for x in platte.sicherungen(self.ordner.name)][-1], "sicherung-2026-11-20-1000.db")   # ohne Grenze: alle
+
     def test_ausser_haus_ohne_ziel_nicht_eingerichtet(self):
         self.assertEqual(betrieb_seite.ausser_haus(self.con), {"eingerichtet": False})
 
