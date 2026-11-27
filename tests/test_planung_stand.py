@@ -146,7 +146,7 @@ class Seite(unittest.TestCase):
                   'ob_titel: "Without milestone ({n})"', 'ue_jetzt: "Jetzt"', 'ue_jetzt: "Now"', 'ue_erkl: "Jeder Balken ist ein Meilenstein',
                   'ue_fertige_zeigen: "Erledigte einblenden ({n})"', 'tl_fertige: "Erledigte Meilensteine ({n})"', 'lg_rahmen: "wahrscheinlicher Rahmen"',
                   'rh_titel: "Was der Rechner heute gemacht hat"',
-                  "m.append(standJetzt(d), uebersicht(d)", 'open: zustand.rhAuf ? "" : null'):
+                  'rechnerHeute(d) || "", zeitleiste(d)', 'open: zustand.rhAuf ? "" : null'):   # A2084: Stand und Übersicht über die Links Gesamtplan · Zeitplan
             self.assertIn(x, html)
 
 
