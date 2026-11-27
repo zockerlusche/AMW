@@ -2799,5 +2799,11 @@
   "bt2_ausser_haus": "Sicherung außer Haus",
   "bt2_nicht_eingerichtet": "nicht eingerichtet",
   "bt2_ausser_haus_h": "eine Kopie an einem anderen Ort – das entscheidest du",
-  "k_paket": "Paket"
+  "k_paket": "Paket",
+  "th2_aenderung_neu": "Geändert: {x}",
+  "th2_aenderung_weg": "Gestrichen: {x}",
+  "th2_aenderung_mehr": "(und {n} weitere Stellen)",
+  "th2_plan_grob": "Grobplan M{m} wartet auf dich ›",
+  "th2_plan_fein": "Plan M{m} wartet auf dich ›",
+  "th2_aenderung_mehr1": "(und 1 weitere Stelle)"
 }

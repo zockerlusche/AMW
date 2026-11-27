@@ -105,8 +105,38 @@ def _naechster_test(con, pid):
 
 
 def daten_themen(con, pid):
-    from . import themen
-    return themen.liste(con, pid)
+    """Die Themen-Liste; A2200 (Marcel 27.11.): je Zeile, was sich an der wartenden Fassung gegenüber der Freigabe geändert hat
+    (aenderung), und welcher Plan zu dem Thema auf den Menschen wartet (plan_wartet) – nach denselben Regeln wie die Zeile
+    „Wartet auf dich“ (tore.stand), damit Zähler und Liste dieselbe Menge zeigen."""
+    from . import themen, tore
+    liste = themen.liste(con, pid)
+    mensch = {art: themen.freigabe_regel(con, pid, art) != "co+lead" for art in ("grob", "plan")}
+    plaene = {}
+    for m in tore._meilensteine(con, pid):
+        if m["status"] != "geplant":
+            continue
+        was = ("grob" if mensch["grob"] and not m["grob"] else
+               "plan" if mensch["plan"] and m["grob"] and m["pakete"] and not m["plan"] else None)
+        for tid in m["themen"] if was else ():
+            plaene.setdefault(tid, []).append({"was": was, "m": m["nr"], "titel": m["titel"]})
+    for x in liste:
+        frei = themen._freigegebener_text(con, x["id"], x["zustand"])
+        neu = (themen._fassung(con, x["id"]) or {"text": ""})["text"] if frei else ""
+        x["aenderung"] = _aenderung(frei["text"], neu) if frei else None
+        x["plan_wartet"] = sorted(plaene.get(x["id"], []), key=lambda p: p["m"])
+    return liste
+
+
+def _aenderung(alt, neu, laenge=110):
+    """Ein Satz, was sich geändert hat: die erste neue Zeile (sonst die erste gestrichene) und wie viele Stellen noch. None ohne Änderung."""
+    zeilen = lambda s: [z.strip() for z in (s or "").splitlines() if z.strip()]
+    a, n = zeilen(alt), zeilen(neu)
+    dazu, weg = [z for z in n if z not in set(a)], [z for z in a if z not in set(n)]
+    if not dazu and not weg:
+        return None
+    z = (dazu or weg)[0]
+    return {"art": "neu" if dazu else "weg", "zeile": z if len(z) <= laenge else z[:laenge].rstrip() + "…",
+            "mehr": max(len(dazu), len(weg)) - 1}                                    # eine geänderte Zeile ist eine Stelle
 
 
 def daten_thema(con, pid, tid):

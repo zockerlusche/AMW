@@ -45,8 +45,11 @@ async function sichtThemen() {
   const dichFeld = el("div", { class: "th-dich" });
   m.append(...(neuKnopf ? [el("div", { class: "th-stand" }, neuKnopf)] : []), dichFeld);
   const zumThema = () => { const x = zaehlen.find(y => y.zustand.status === "dich"); if (x) { zustand.themaOffen = x.id; zeige("themen", true); } };
-  holen("/api/tore").then(d => {
-    const z = toreDich(d.fuer_dich, zumThema); dichFeld.replaceChildren(...(z ? [z] : [])); }).catch(() => {});
+  /* A2200: die Zahl der Themen kommt aus derselben Liste, die darunter steht – Zähler und Liste zeigen dieselbe Menge (auch online) */
+  const dichThemen = zaehlen.filter(y => y.zustand.status === "dich").length;
+  const dichZeile = f => { const z = toreDich({ ...(f || {}), themen: dichThemen }, zumThema); dichFeld.replaceChildren(...(z ? [z] : [])); };
+  dichZeile(null);
+  holen("/api/tore").then(d => dichZeile(d.fuer_dich)).catch(() => {});
   const neuKasten = el("div", { class: "th-kasten" }); m.append(neuKasten);
   function thNeu() {                                                            /* F5360 A: Titel und Text, danach in Arbeit */
     const name = el("input", { class: "th-feld th-titel", placeholder: t("th2_neu_titel") }), text = el("textarea", { class: "th-feld", placeholder: t("th2_neu_text") });
@@ -68,7 +71,12 @@ async function sichtThemen() {
   const zeichneListe = () => links.replaceChildren(...liste.map(x => el("div", {
     class: "th-zeile" + (x.id === offen ? " gewaehlt" : "") + (x.zustand.markiert ? " markiert" : ""), "data-th": x.id,
     onclick: () => { offen = x.id; zustand.themaOffen = x.id; raster.classList.add("offen"); zeichneListe(); zeichneThema(); } },
-    el("span", { class: "th-name" }, x.name,
+    el("span", { class: "th-name" }, el("span", { class: "th-nr" }, `TH${x.id}`), x.name,                          /* A2200: die Nummer, nach der Marcel sucht */
+      x.aenderung ? el("span", { class: "th-aenderung" }, t("th2_aenderung_" + x.aenderung.art, { x: x.aenderung.zeile })
+        + (x.aenderung.mehr ? " " + (x.aenderung.mehr === 1 ? t("th2_aenderung_mehr1") : t("th2_aenderung_mehr", { n: x.aenderung.mehr })) : "")) : null,
+      ...(x.plan_wartet || []).map(p => el("a", { href: "#", class: "verweis th-plan", "data-m": p.m,                      /* A2200: wartender Plan mit Weg */
+        onclick: e => { e.preventDefault(); e.stopPropagation(); zustand.planReiter = "meilensteine"; zeige("planung"); } },
+        t(p.was === "grob" ? "th2_plan_grob" : "th2_plan_fein", { m: p.m }))),
       x.zustand.grund ? el("span", { class: "th-grund-zeile" }, t("th2_grund", { x: x.zustand.grund })) : null,   /* P306 (2): Grund auch in der Liste */
       x.zustand.gegenlesen ? el("span", { class: "th-grund-zeile" }, thLiest(x.zustand.gegenlesen)) : null),          /* A1914: nur der Status als Fakt */
     etikett(x.zustand))));

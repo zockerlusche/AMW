@@ -208,6 +208,9 @@ table.pm-pakete { width: 100%; border-collapse: collapse; font-size: 14px; margi
 .th-kopf h2 { margin: 0; flex: 1 1 220px; font: 600 21px var(--titel); letter-spacing: .01em; text-transform: none; color: var(--tinte); display: block; } .th-kopf h2::after { display: none; }
 .th-zur-liste { display: none; }
 .th-grund { color: var(--leise); font-size: 13.5px; margin-top: 6px; }
+.th-nr { font: 600 12px var(--mono); color: var(--bernstein); margin-right: 8px; }   /* A2200 */
+.th-aenderung { display: block; color: var(--leise); font-size: 12px; margin-top: 2px; }
+.th-plan { display: block; font-size: 12.5px; margin-top: 3px; width: fit-content; }
 .th-grund-zeile { display: block; color: var(--sehrleise); font-size: 12px; margin-top: 2px; }   /* P306 (2): klein und grau unter dem Namen */
 .th-knoepfe { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; } .th-knoepfe .klein-knopf.haupt { border-color: var(--bernstein); color: var(--bernstein); font-weight: 600; }
 .th-kasten:empty { display: none; }

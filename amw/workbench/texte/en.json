@@ -2799,5 +2799,11 @@
   "bt2_ausser_haus": "Off-site backup",
   "bt2_nicht_eingerichtet": "not set up",
   "bt2_ausser_haus_h": "a copy in another place – your decision",
-  "k_paket": "Package"
+  "k_paket": "Package",
+  "th2_aenderung_neu": "Changed: {x}",
+  "th2_aenderung_weg": "Removed: {x}",
+  "th2_aenderung_mehr": "(and {n} more places)",
+  "th2_plan_grob": "Rough plan M{m} is waiting for you ›",
+  "th2_plan_fein": "Plan M{m} is waiting for you ›",
+  "th2_aenderung_mehr1": "(and 1 more place)"
 }
