@@ -108,16 +108,28 @@ def daten_themen(con, pid):
     """Die Themen-Liste; A2200 (Marcel 27.11.): je Zeile, was sich an der wartenden Fassung gegenüber der Freigabe geändert hat
     (aenderung), und welcher Plan zu dem Thema auf den Menschen wartet (plan_wartet) – nach denselben Regeln wie die Zeile
     „Wartet auf dich“ (tore.stand), damit Zähler und Liste dieselbe Menge zeigen."""
-    from . import themen, tore
+    from . import planansicht, themen, tore
     liste = themen.liste(con, pid)
     mensch = {art: themen.freigabe_regel(con, pid, art) != "co+lead" for art in ("grob", "plan")}
+    aus_plan = {}                                       # Lead P861: Meilenstein → Themen nur über echte Verweise – angelegt vom Plan-Ja
+    for (text,) in con.execute("SELECT text FROM plan_ereignis WHERE projekt_id = ? AND art = 'thema_plan_ja'", (pid,)):
+        try:
+            e = json.loads(text or "{}")
+            for v in (e.get("angelegt") or {}).values():
+                if str(v).startswith("M") and str(v)[1:].isdigit():
+                    aus_plan.setdefault(int(str(v)[1:]), set()).add(int(e["thema"]))
+        except (ValueError, TypeError, KeyError):
+            continue
     plaene = {}
     for m in tore._meilensteine(con, pid):
         if m["status"] != "geplant":
             continue
         was = ("grob" if mensch["grob"] and not m["grob"] else
                "plan" if mensch["plan"] and m["grob"] and m["pakete"] and not m["plan"] else None)
-        for tid in m["themen"] if was else ():
+        if not was:
+            continue
+        th = {tid for a in planansicht._pakete(con, pid, m["id"]) for tid in themen.verweise(con, pid, a["id"])} | aus_plan.get(m["nr"], set())
+        for tid in th:                                  # nie aus einem Textfund im Ziel („parallel zu TH177“)
             plaene.setdefault(tid, []).append({"was": was, "m": m["nr"], "titel": m["titel"]})
     for x in liste:
         frei = themen._freigegebener_text(con, x["id"], x["zustand"])

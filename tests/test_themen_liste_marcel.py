@@ -19,8 +19,10 @@ class Aenderung(unittest.TestCase):
 
     def test_gleich_und_lang(self):
         self.assertIsNone(workbench._aenderung("a\n\nb", "a\nb"))
-        z = workbench._aenderung("", "x" * 300)["zeile"]
-        self.assertTrue(z.endswith("…") and len(z) <= 111)
+        a = workbench._aenderung("", "x" * 300)
+        self.assertIsNotNone(a)
+        assert a is not None
+        self.assertTrue(a["zeile"].endswith("…") and len(a["zeile"]) <= 111)
 
 
 class Seite(Rundgang):
@@ -37,8 +39,11 @@ class Seite(Rundgang):
         self.neu = themen.neu(self.con, self.pid, "TL", "Neues Projekt anlegen", pfleger="CC1")
         themen.pflegen(self.con, self.pid, "CC1", self.neu, "Ein Assistent führt durch das Anlegen.")
         themen.freigeben(self.con, self.pid, kern.ENTWICKLER, self.neu)
-        b = planung.bogen_neu(self.con, self.pid, "TL", "Assistent", ziel=f"Assistent nach TH{self.neu}", abnahme="Vorführung")
+        b = planung.bogen_neu(self.con, self.pid, "TL", "Assistent", ziel="Assistent zum Anlegen", abnahme="Vorführung")
+        aid = planung.schritt_setzen(self.con, self.pid, "TL", titel="Assistent bauen", bogen_id=b, agent="CC1")
+        themen.verweise_setzen(self.con, self.pid, "TL", aid, [f"TH{self.neu}"])            # echter Verweis: ein Paket zum Thema
         self.m = self.con.execute("SELECT nr FROM bogen WHERE id = ?", (b,)).fetchone()[0]
+        planung.bogen_neu(self.con, self.pid, "TL", "Umbau", ziel=f"Umbau parallel zu TH{self.geaendert}", abnahme="Vorführung")   # nennt nur
 
     def zeile(self, tid):
         return f"document.querySelector('.th-zeile[data-th=\"{tid}\"]')"
@@ -54,6 +59,7 @@ class Seite(Rundgang):
                          "Geändert: Regel 2: Feinplan je Paket, mit Prüfer gegen das Konzept.")
         plan = self.tab.js(f"{self.zeile(self.neu)}.querySelector('.th-plan')?.textContent")
         self.assertEqual(plan, f"Grobplan M{self.m} wartet auf dich ›")
+        self.assertFalse(self.tab.js(f"!!{self.zeile(self.geaendert)}.querySelector('.th-plan')"))   # Lead P861: ein Textfund im Ziel zählt nicht
         self.tab.js(f"{self.zeile(self.neu)}.querySelector('.th-plan').click()")
         self.warten("zustand.sicht === 'planung' || zustand.sicht === 'projektweg'")        # der Weg zur Freigabe
 
