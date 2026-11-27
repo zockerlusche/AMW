@@ -161,7 +161,14 @@ class SeiteLaufend(Rundgang):
         self.tab.js(PLANUNG + ".click(); 1")
         self.warten("!document.querySelector('#inhalt .pm-entwurf')")
         aid = self.con.execute("SELECT id FROM aufgabe WHERE titel = 'Speicherplatz wählen' AND bogen_id = ?", (self.m1,)).fetchone()[0]
-        self.assertEqual(arbeitspaket.lesen(self.con, aid)["zustand"], "startklar")
+        zustand = None
+        for _ in range(50):                    # Gesamtlauf L4218: unter Last war der eigene Lesestand noch der alte – frisch lesen, kurz warten
+            self.con.commit()
+            zustand = arbeitspaket.lesen(self.con, aid)["zustand"]
+            if zustand == "startklar":
+                break
+            time.sleep(0.1)
+        self.assertEqual(zustand, "startklar")
 
 
 class SeiteOnline(OnlineRundgang):
