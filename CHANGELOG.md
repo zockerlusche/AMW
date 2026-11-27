@@ -4,6 +4,20 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.203.0 – 27.11.2026 · „Für dich“ als ein Ort; Planung, Betrieb und Einstellungen aufgeräumt
+- **Neu:** Der Lead bekommt seine Arbeit jetzt wie ein Coder zugeteilt: Prüfbitten, fällige Vorlagen und Planungs-Weckrufe kommen nacheinander, je eine, bis alle durch sind; die Liste steht im Leitstand.
+- **Neu:** Bei einer Pause zeigt der Leitstand je Agent, ob er steht oder was er noch zu Ende bringt – bis alle stehen.
+- **Verbessert:** „Für dich“ im Leitstand ist der eine Ort für alles, was du tun musst: Fragen beantwortest du direkt dort, der Menüpunkt Fragen entfällt.
+- **Verbessert:** Die Planung ist aufgeräumt: sechs Reiter, Termin, Risiko und Qualität nur noch, wenn etwas abweicht; Grob- und Feinplan stehen im Projektweg.
+- **Verbessert:** Betrieb ist in Reiter geordnet: Auslieferungen, Verbrauch, Rechner, Gesundheit und Termine; Farbe nur, wenn die Platte knapp wird, die Woche nicht reicht oder der Dienst steht.
+- **Verbessert:** Die Themen-Seite zeigt je Thema die Nummer, was sich an der neuen Fassung geändert hat, und welcher Plan dazu auf dich wartet.
+- **Verbessert:** Die Einstellungen sind in sieben Gruppen geordnet: links die Liste, rechts der Inhalt; am Handy erst die Liste.
+- **Verbessert:** Ein gebautes Paket, das nur noch auf Prüfung oder Bündel wartet, steht bei den Agenten als „gebaut, wartet auf Bündel“ statt mit einer langen Arbeitszeit.
+- **Behoben:** Headless halten jetzt an derselben Wochenlimit-Grenze wie alle anderen (Einstellung, Vorgabe 95 %).
+- **Behoben:** Der Halt beim Wochenlimit hebt sich nach dem Wochenwechsel von selbst auf, auch wenn noch keine neue Messung da ist.
+- **Behoben:** Ein Gesamtlauf und Läufe mit Browser-Tests gelten immer als schwer; ein schwerer Lauf wartet, bis ein laufender Gesamtlauf fertig ist.
+- **Behoben:** Nach einer Rückfrage bleibt die Frage gesperrt, bis der Fragesteller antwortet – auch wenn die Seite sich neu zeichnet; parken geht weiter.
+
 ## 1.202.0 – 27.11.2026 · Wissen aufgeräumt; Verteilen ohne Horten
 - **Verbessert:** Wissen ist aufgeräumt: vier Reiter, Beschlüsse und Regeln als Liste mit dem Eintrag daneben, Mitlesen nur zum Lesen.
 - **Verbessert:** Die Online-Projektliste zeigt dieselbe Zahl „für dich“ wie am PC.
