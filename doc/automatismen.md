@@ -629,6 +629,9 @@ wenn er strenger (kleiner) ist; abschalten kann ein Projekt den Halt nicht mehr 
 - **Rückmeldung je Agent** (`amw pause zeige`, `/api/pause`): „wird pausiert“ (stopp noch nicht zugestellt), „beendet Schritt“
   (arbeitet noch, Lebenszeichen jünger als 2 min), „läuft zu Ende“ (steht selbst, aber sein Lauf oder Headless-Paket läuft noch, A2043), „pausiert“ (steht oder keine Sitzung); Headless-Pakete und Läufe, die schon
   liefen: „läuft zu Ende“, wartende Läufe: „wartet“.
+- **Im Leitstand (A2190, TH164):** bei einer Pause oben „Pause – noch nicht alle stehen“ mit je einer Zeile für jeden, der noch zu Ende
+  bringt („beendet noch: L…, A…“, aus `noch` je Agent, dazu Headless-Pakete und Läufe ohne Agent), auf jeder Agenten-Kachel „steht“ oder
+  „beendet noch: …“; stehen alle (`alle_stehen`): „Pause: alle stehen“. Daten nur aus `/api/pause`, gefragt nur bei Halt.
 
 ## Disponent über Projekte (A1925, W2449)
 

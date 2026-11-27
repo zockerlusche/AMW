@@ -168,11 +168,38 @@ async function lsProjektdetails(d) {
     el("div", { class: "pjw-felder" }, termine.flatMap(([k, v]) => [el("span", {}, k), el("span", {}, v)]))) : null,
     el("a", { class: "verweis", href: "#projektweg", onclick: e => { e.preventDefault(); document.getElementById("ls-fenster")?.remove(); zeige("projektweg"); } }, t("lst_zum_projektweg")));
 }
+/* A2190 (TH164 „Rückmeldung je Agent, bis alle stehen“, Marcel W2499): bei einer Pause je Agent, Headless-Paket und Lauf, wo er steht –
+   oben im Pause-Kopf und auf der Agenten-Kachel; bis alle stehen, dann ein Satz. Daten nur aus /api/pause (pause.zustand). */
+function lsPauseText(a) {
+  return a.noch?.length ? t("lst_beendet_noch", { x: a.noch.map(n => n.ref).join(", ") }) : a.zustand === "pausiert" ? t("lst_steht") : t("lst_haelt_an");
+}
+function lsPause(p) {
+  if (!p?.an) return null;
+  if (p.alle_stehen) return el("section", { class: "ls-block ls-pause", "data-alle": "1" }, el("b", {}, el("span", { class: "punkt" }), t("lst_alle_stehen")));
+  const genannt = new Set(p.agenten.flatMap(a => (a.noch || []).map(n => n.ref)));
+  const zeilen = [...p.agenten.filter(a => a.zustand !== "pausiert").map(a => [a.kennung, lsPauseText(a), (a.noch || []).map(n => n.titel).filter(Boolean).join(" · ")]),
+    ...p.pakete.filter(x => !genannt.has(`A${x.aid}`)).map(x => [`A${x.aid}`, t("lst_beendet_noch", { x: t("lst_headless_paket") }), x.titel]),
+    ...p.laeufe.filter(x => x.zustand === "läuft zu Ende" && !genannt.has(`L${x.lauf}`)).map(x => [`L${x.lauf}`, t("lst_beendet_noch", { x: t("lst_lauf") }), x.beschreibung || ""])];
+  return el("section", { class: "ls-block ls-pause" }, el("h2", { class: "ls-lbl" }, t("lst_pause_noch")),
+    el("div", { class: "ls-pause-liste" }, zeilen.map(([wer, was, titel]) => el("div", { class: "ls-pause-zeile", "data-k": wer },
+      el("b", {}, el("span", { class: "punkt bernstein" }), wer), el("span", {}, was), el("span", { class: "sehrleise" }, titel)))));
+}
+function lsPauseKacheln(p) {
+  if (!p?.an) return;
+  for (const a of p.agenten) {
+    const k = document.querySelector(`.ls-agent[data-k="${CSS.escape(a.kennung)}"]`);
+    if (!k) continue;
+    k.querySelector(".ls-pz")?.remove();
+    k.append(el("span", { class: "ls-pz" + (a.zustand === "pausiert" ? " leise" : " bernstein-text") }, lsPauseText(a)));
+  }
+}
 /* Bänder (Halt, Dienst, Bildschirm, nächster Test, nicht angemeldet, Achtung): nur bei Anlass – wie bisher, aus startBaender */
 async function sichtLeitstand(d, m) {
   const fort = el("div", { class: "ls-fort-platz" }, lsFortschritt(null)), leer = el("div"), ress = el("div", {}, lsRessourcen(d, null));
-  const ablauf = el("div", {}, lsAblauf(null)), rest = el("div");
-  m.append(fort, leer, uebersichtKarten(d), lsAgenten(d) || "", ress, ablauf, rest);
+  const ablauf = el("div", {}, lsAblauf(null)), rest = el("div"), pz = el("div");
+  m.append(pz, fort, leer, uebersichtKarten(d), lsAgenten(d) || "", ress, ablauf, rest);
+  if ((d.halt || []).length) holen("/api/pause").then(p => { if (zustand.sicht !== "start") return; pz.replaceChildren(...[lsPause(p)].filter(Boolean)); lsPauseKacheln(p); })
+    .catch(() => {});                                /* A2190: nur bei Halt fragen – ohne Pause ändert sich nichts */
   let l = null;
   try { l = await lsDaten(d); } catch (e) { ablauf.replaceChildren(el("p", { class: "leise" }, t("fehler", { x: e.message || e }))); return; }
   if (zustand.sicht !== "start") return;

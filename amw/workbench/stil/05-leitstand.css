@@ -58,3 +58,10 @@
   .ls-ent { grid-template-columns: 52px 1fr; }
   .ls-ent > span:nth-child(2) { display: none; }
 }
+/* A2190: Pause – wer noch zu Ende bringt; am Handy untereinander */
+.ls-pause-liste { display: flex; flex-direction: column; gap: 4px; }
+.ls-pause-zeile { display: grid; grid-template-columns: minmax(80px, auto) auto minmax(0, 1fr); gap: 10px; align-items: baseline; }
+.ls-pause-zeile b { display: flex; align-items: center; gap: 7px; }
+.ls-pause-zeile .sehrleise { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ls-pause[data-alle] b { display: flex; align-items: center; gap: 7px; }
+@media (max-width: 760px) { .ls-pause-zeile { grid-template-columns: auto minmax(0, 1fr); } .ls-pause-zeile .sehrleise { grid-column: 1 / -1; } }

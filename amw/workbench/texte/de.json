@@ -2738,5 +2738,12 @@
   "lst_gebaut_pruefung": "wartet auf Prüfung",
   "pjw_t_grob": "Grobplan",
   "pjw_t_meilensteine": "Meilensteine",
-  "pjw_t_pmpakete": "Pakete"
+  "pjw_t_pmpakete": "Pakete",
+  "lst_steht": "steht",
+  "lst_haelt_an": "hält gerade an",
+  "lst_beendet_noch": "beendet noch: {x}",
+  "lst_alle_stehen": "Pause: alle stehen",
+  "lst_pause_noch": "Pause – noch nicht alle stehen",
+  "lst_headless_paket": "Headless-Paket",
+  "lst_lauf": "Lauf"
 }

@@ -109,16 +109,19 @@ def runde(con):
     return aus_
 
 
-def _laeuft_noch(con, pid, kennung):
-    """A2043: Hat der Agent einen eigenen laufenden Lauf oder ein laufendes Headless-Paket?"""
-    return bool(con.execute("SELECT 1 FROM lauf WHERE projekt_id = ? AND agent = ? AND status = 'laeuft'", (pid, kennung)).fetchone()
-                or con.execute("SELECT 1 FROM paket k JOIN aufgabe a ON a.id = k.aufgabe_id WHERE a.projekt_id = ? AND a.agent = ?"
-                               " AND k.art = 'p' AND k.zustand = 'laeuft'", (pid, kennung)).fetchone())
+def _noch(con, pid, kennung):
+    """A2043/A2190: was der Agent noch zu Ende bringt – seine laufenden Läufe und Headless-Pakete, je {"ref", "titel"}."""
+    return ([{"ref": f"L{r['id']}", "titel": r["beschreibung"] or ""} for r in con.execute(
+                "SELECT id, beschreibung FROM lauf WHERE projekt_id = ? AND agent = ? AND status = 'laeuft' ORDER BY id", (pid, kennung))]
+            + [{"ref": f"A{r['id']}", "titel": r["titel"]} for r in con.execute(
+                "SELECT a.id, a.titel FROM paket k JOIN aufgabe a ON a.id = k.aufgabe_id WHERE a.projekt_id = ? AND a.agent = ?"
+                " AND k.art = 'p' AND k.zustand = 'laeuft' ORDER BY a.id", (pid, kennung))])
 
 
 def zustand(con, pid) -> dict:
     """Rückmeldung: {"an", "bis", "grund", "seit", "agenten": [{"kennung", "zustand"}], "pakete": [{"aid", "titel", "zustand"}],
-    "laeufe": [{"lauf", "beschreibung", "zustand"}]} – für die Workbench (/api/pause) und `amw pause zeige`."""
+    "laeufe": [{"lauf", "beschreibung", "zustand"}], "alle_stehen"} – für die Workbench (/api/pause, Leitstand) und `amw pause zeige`.
+    Je Agent zusätzlich "noch": was er noch zu Ende bringt (A2190: „beendet noch: L…, A…“ im Leitstand)."""
     p = _letzte(con, pid)
     if not p:
         return {"an": False}
@@ -136,14 +139,16 @@ def zustand(con, pid) -> dict:
             z = "beendet Schritt"
         else:
             z = "pausiert"
-        if z == "pausiert" and _laeuft_noch(con, pid, g["kennung"]):
+        noch = _noch(con, pid, g["kennung"])
+        if z == "pausiert" and noch:
             z = "läuft zu Ende"                          # A2043: sein Lauf oder Headless-Paket läuft noch
-        agenten.append({"kennung": g["kennung"], "zustand": z})
+        agenten.append({"kennung": g["kennung"], "zustand": z, "noch": noch})
     pakete = [{"aid": r["id"], "titel": r["titel"], "zustand": "läuft zu Ende"} for r in con.execute(
         "SELECT a.id, a.titel FROM paket k JOIN aufgabe a ON a.id = k.aufgabe_id WHERE a.projekt_id = ? AND k.art = 'p'"
         " AND k.zustand = 'laeuft' ORDER BY a.id", (pid,))]
     laeufe = [{"lauf": r["id"], "beschreibung": r["beschreibung"], "zustand": "läuft zu Ende" if r["status"] == "laeuft" else "wartet"}
               for r in con.execute("SELECT id, beschreibung, status FROM lauf WHERE projekt_id = ? AND status IN ('laeuft', 'angemeldet')"
                                    " ORDER BY id", (pid,))]
+    alle = all(a["zustand"] == "pausiert" for a in agenten) and not pakete and not any(x["zustand"] == "läuft zu Ende" for x in laeufe)
     return {"an": True, "bis": p.get("bis"), "grund": p.get("grund"), "seit": p["seit"], "agenten": agenten, "pakete": pakete,
-            "laeufe": laeufe}
+            "laeufe": laeufe, "alle_stehen": alle}
