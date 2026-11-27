@@ -475,8 +475,11 @@ Code; ein anderes Projekt hat eigene heikle Stellen (Zugänge, Sicherheit, Zahlu
 ## Lead-Aufgaben (A2170, TH157 F7, Marcel W2494)
 
 - **Was:** Arbeit für den Lead ist Teil des Programms wie Pakete für Coder. Die AMW führt die Liste (`leadaufgaben.liste`, ohne eigene
-  Tabelle) und teilt sie nacheinander zu: Ist der Lead frei – seine zuletzt zugeteilte Lead-Aufgabe steht nicht mehr offen in der Liste –,
-  weckt sie ihn mit genau einer (Auftrag „Lead-Aufgabe: …“ mit Befehl, Ereignis `lead_aufgabe`). Nachwecken wie bei jeder Nachricht.
+  Tabelle) und teilt sie nacheinander zu: Ist der Lead frei – nichts aus seinem letzten Weckruf steht mehr offen in der Liste –,
+  weckt sie ihn mit genau einer (Auftrag „Lead-Aufgabe: …“ mit Befehl, Ereignis `lead_aufgabe`). Was gleichzeitig offen ist, steht
+  gebündelt darunter („außerdem offen: P…, M… (n)“, je mit Befehl) und kommt nicht einzeln hinterher; Neues wartet, bis alles Genannte
+  erledigt ist. Stopp, Korrektur, Nachrichten des Menschen und alle übrigen Meldungen gehen nicht hier durch, sie kommen wie immer sofort.
+  Vorne stehen nur lesbare Nummern (P…, M… = Projektnummer, „Planung“), nie der interne Schlüssel. Nachwecken wie bei jeder Nachricht.
   Nie im Halt oder in der Pause. Dienst-Runde: `verteilen.runde` → `leadaufgaben.runde`.
 - **Arten:** offene Prüfbitte an den Lead (endet mit dem Urteil, mit „veraltet“ aus A2169 oder als *gelesen*, wenn der Lead sie danach in
   einer eigenen Nachricht nennt – „P812 gelesen, Grün mit dem Gesamtlauf“, auch Bereiche „P798–P801“); Vorlage an Marcel je Lage der
@@ -485,7 +488,7 @@ Code; ein anderes Projekt hat eigene heikle Stellen (Zugänge, Sicherheit, Zahlu
   Planungs-Weckruf (Anlass aus `disponent.weckruf_anlass`, solange er gilt – die frühere Meldung entfällt). Fragen der Coder an den Lead
   gehören nicht dazu, sie kommen weiter direkt.
 - **Reihenfolge:** kritischer Pfad zuerst (Paket in einem aktiven Meilenstein, Stapel/Bündel vor Einzelzweig; Meilenstein-Aufgaben),
-  dann Alter. Die Liste steht im Leitstand (`/api/leitstand` → `lead_aufgaben`, die zugeteilte vorn, gelesene „wartet auf den Lauf“).
+  dann Alter. Die Liste steht im Leitstand (`/api/leitstand` → `lead_aufgaben`, die zugeteilte vorn, alles aus dem letzten Weckruf „beim Lead“, gelesene „wartet auf den Lauf“).
 
 ## Nur Riskantes zum Lead (A2054, TH167 Fassung 4)
 

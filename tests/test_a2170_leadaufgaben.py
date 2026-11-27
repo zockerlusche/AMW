@@ -40,23 +40,62 @@ class Grund(unittest.TestCase):
 
 
 class LeadAufgaben(Grund):
-    def test_dreimal_nacheinander_je_eine(self):
+    def text(self):
+        return self.con.execute("SELECT text FROM nachricht WHERE kurz LIKE 'Lead-Aufgabe:%' ORDER BY id DESC").fetchone()[0]
+
+    def test_nacheinander_je_eine(self):
         p1 = self.bitte("Eins", "2026-11-26T10:00:00Z")
-        p2 = self.bitte("Zwei", "2026-11-26T10:05:00Z")
-        p3 = self.bitte("Drei", "2026-11-26T10:10:00Z")
         self.runde()
+        p2 = self.bitte("Zwei", "2026-11-26T10:05:00Z")                   # kommt später: nicht im ersten Weckruf genannt
         self.runde()                                                       # der Lead bleibt still: keine zweite, solange P1 offen ist
         self.assertEqual(len(self.auftraege()), 1)
         self.assertIn(f"P{p1} prüfen", self.auftraege()[0])
         betrieb.pruefung_ergebnis(self.con, self.pid, "TL", p1, "gruen", "gut")
         self.runde()
         self.assertIn(f"P{p2} prüfen", self.auftraege()[-1])
+        p3 = self.bitte("Drei", "2026-11-26T10:10:00Z")
         kern.posten(self.con, self.pid, "TL", "CC1", "antwort", f"P{p2} gelesen und gut – Grün mit dem Gesamtlauf")   # gelesen, wartet auf den Lauf
         self.runde()
         self.assertIn(f"P{p3} prüfen", self.auftraege()[-1])
         self.assertEqual(len(self.auftraege()), 3)
-        text = self.con.execute("SELECT text FROM nachricht WHERE kurz LIKE ? ORDER BY id DESC", (f"Lead-Aufgabe: P{p3}%",)).fetchone()[0]
-        self.assertIn(f"amw pruefung gruen|rot {p3}", text)
+        self.assertIn(f"amw pruefung gruen|rot {p3}", self.text())
+
+    def test_gleichzeitig_gebuendelt_in_einem_weckruf(self):
+        """TH157 F7 (Lead #34920): 2 Prüfbitten und 1 Vorlage gleichzeitig → ein Weckruf mit der Liste; nichts kommt einzeln hinterher."""
+        from unittest import mock
+        from amw import abschlusslage
+        p1 = self.bitte("Eins", "2026-11-26T10:00:00Z")
+        p2 = self.bitte("Zwei", "2026-11-26T10:05:00Z")
+        m2 = planung.bogen_neu(self.con, self.pid, "TL", "Fertig gebaut", ziel="Z", abnahme="Vorführung")   # bereit: alles fertig
+        planung.bogen_status(self.con, self.pid, "TL", m2, "aktiv")
+        a = planung.schritt_setzen(self.con, self.pid, "TL", titel="Erledigt", bogen_id=m2, agent="CC1")
+        with db.schreiben(self.con):
+            self.con.execute("UPDATE aufgabe SET status = 'fertig', beleg = 'abc1234' WHERE id = ?", (a,))
+            self.con.execute("UPDATE bogen SET nr = 14 WHERE id = ?", (m2,))   # Projektnummer ≠ interne Nummer
+        with mock.patch.object(abschlusslage, "lage", lambda con, pid, b: "fehlt"), \
+                mock.patch.object(abschlusslage, "ergebnis", lambda con, pid, b: {}):
+            self.runde()
+            self.assertEqual(len(self.auftraege()), 1)
+            self.assertIn("Lead-Aufgabe: M14 ", self.auftraege()[0])          # Meilenstein vorn (kritischer Pfad), Projektnummer
+            self.assertIn(f"außerdem offen: P{p1}, P{p2} (2)", self.text())
+            self.assertIn("amw bogen pruefung-starten M14", self.text())
+            self.assertIn(f"amw pruefung gruen|rot {p2}", self.text())            # je genannte ihr Befehl
+            betrieb.pruefung_ergebnis(self.con, self.pid, "TL", p1, "gruen", "gut")
+            self.runde()
+            self.assertEqual(len(self.auftraege()), 1)                     # P2 und M14 sind genannt: kein zweiter Weckruf
+            self.assertEqual([x["zugeteilt"] for x in leadaufgaben.fuer_seite(self.con, self.pid)], [True, True])
+            betrieb.pruefung_ergebnis(self.con, self.pid, "TL", p2, "gruen", "gut")
+            self.runde()
+            self.assertEqual(len(self.auftraege()), 1)                     # M14 ist noch genannt und offen
+        with db.schreiben(self.con):
+            self.con.execute("UPDATE bogen SET status = 'fertig' WHERE id = ?", (m2,))   # M14 abgenommen: alles Genannte erledigt
+        self.runde()
+        self.assertEqual(len(self.auftraege()), 1)                         # Liste leer: kein Weckruf
+        p4 = self.bitte("Vier", "2026-11-26T11:00:00Z")
+        self.runde()
+        self.assertEqual(len(self.auftraege()), 2)
+        self.assertIn(f"P{p4} prüfen", self.auftraege()[-1])
+        self.assertIn("Danach ist die Liste leer.", self.text())
 
     def test_ersetzt_kein_weckruf(self):
         p1 = self.bitte("Eins", "2026-11-26T10:00:00Z")
@@ -115,6 +154,7 @@ class Meilensteine(Grund):
         self.lage("fehlt")
         self.runde()
         self.assertIn("Abschlussprüfung starten", self.auftraege()[0])
+        self.assertTrue(self.auftraege()[0].startswith("Lead-Aufgabe: M1 "))      # die Projektnummer (bogen.nr), nie die interne
         text = self.con.execute("SELECT text FROM nachricht WHERE kurz LIKE 'Lead-Aufgabe: M%' ORDER BY id DESC").fetchone()[0]
         self.assertIn("amw bogen pruefung-starten M1", text)
 

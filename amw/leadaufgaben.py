@@ -116,34 +116,48 @@ def _gelesen(con, pid, lead):
     return aus
 
 
+def genannt(con, pid):
+    """Schlüssel des letzten Weckrufs: die zugeteilte zuerst, dann die darin unter „außerdem offen“ genannten (TH157 F7). [] ohne Weckruf."""
+    r = con.execute("SELECT text FROM plan_ereignis WHERE projekt_id = ? AND art = ? ORDER BY id DESC LIMIT 1", (pid, EREIGNIS)).fetchone()
+    return r[0].split() if r and r[0] else []
+
+
 def zugeteilt(con, pid):
     """Schlüssel der zuletzt zugeteilten Lead-Aufgabe oder None."""
-    r = con.execute("SELECT text FROM plan_ereignis WHERE projekt_id = ? AND art = ? ORDER BY id DESC LIMIT 1", (pid, EREIGNIS)).fetchone()
-    return r[0] if r else None
+    g = genannt(con, pid)
+    return g[0] if g else None
 
 
 def zuteilen(con, pid):
-    """Ist der Lead frei, ihn mit genau einer Lead-Aufgabe wecken. Rückgabe: Text fürs Protokoll oder None."""
+    """Ist der Lead frei, ihn mit genau einer Lead-Aufgabe wecken; was gleichzeitig offen ist, steht gebündelt darunter („außerdem offen:
+    P…, M… (n)“, TH157 F7) und kommt nicht einzeln hinterher. Ein neuer Weckruf erst, wenn alles Genannte erledigt ist. Stopp, Korrektur
+    und Nachrichten des Menschen gehen nicht hier durch, sie werden wie immer sofort zugestellt. Rückgabe: Text fürs Protokoll oder None."""
     from . import pause
     lead = kern.lead(con, pid)
     if not lead or kern.halt_gilt(con, pid, lead) or pause._letzte(con, pid):
         return None                                              # nie im Halt oder in der Pause
     l = [x for x in liste(con, pid) if not x.get("gelesen")]       # gelesen, wartet auf den Lauf: keine Arbeit mehr für den Lead
     offen = {x["schluessel"] for x in l}
-    if zugeteilt(con, pid) in offen:
-        return None                                              # die zugeteilte läuft noch – erst nach Urteil/Erledigt die nächste
+    if offen & set(genannt(con, pid)):
+        return None                                              # Genanntes ist noch offen – erst danach der nächste Weckruf
     if not l:
         return None
     x = l[0]
     with db.schreiben(con):
         db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=EREIGNIS, aufgabe_id=x["aufgabe_id"],
-                     text=x["schluessel"])
-        rest = len(l) - 1
+                     text=" ".join(y["schluessel"] for y in l))
+        rest = l[1:]
+        weiter = ("außerdem offen: " + ", ".join(_ref(y) for y in rest) + f" ({len(rest)}) – sie kommen nicht einzeln, die Liste steht "
+                  "im Leitstand:\n" + "\n".join(f"- {y['titel']}: {y['befehl']}" for y in rest)) if rest else "Danach ist die Liste leer."
         kern._posten(con, pid, "AMW", lead, "auftrag", f"Lead-Aufgabe: {x['titel']}"[:140],
-                     f"{x['titel']}\n{x['befehl']}\n" + (f"Danach noch {rest} Lead-Aufgabe(n) – die nächste kommt, wenn diese erledigt ist."
-                                                        if rest else "Danach ist die Liste leer."),
+                     f"{x['titel']}\n{x['befehl']}\n" + weiter,
                      aufgabe_id=x["aufgabe_id"], bezug=x["schluessel"] if x["art"] == "pruefung" else None)
     return f"Lead-Aufgabe an {lead}: {x['schluessel']}"
+
+
+def _ref(x):
+    """Lesbare Nummer: P…, M… (Projektnummer), „Planung“ – nie der interne Schlüssel."""
+    return "Planung" if x["art"] == "planung" else x["schluessel"].split("-")[0] if x["art"] == "meilenstein" else x["schluessel"]
 
 
 def runde(con):
@@ -158,6 +172,6 @@ def runde(con):
 
 def fuer_seite(con, pid):
     """Für den Leitstand: die Liste mit der zugeteilten vorn markiert."""
-    z = zugeteilt(con, pid)
-    return [{**{k: v for k, v in x.items() if k != "kritisch"}, "zugeteilt": x["schluessel"] == z} for x in liste(con, pid)]
+    g = set(genannt(con, pid))                                    # alles aus dem letzten Weckruf liegt beim Lead
+    return [{**{k: v for k, v in x.items() if k != "kritisch"}, "zugeteilt": x["schluessel"] in g} for x in liste(con, pid)]
 
