@@ -492,6 +492,7 @@ def daten_start(con, pid):
             "naechster_test": _naechster_test(con, pid), "stand": stand_je_sicht(con, pid),
             "startvorschlaege": _startvorschlaege(con, pid),
             "themen_fuer_dich": themen_dich,
+            "fuer_dich": _fuer_dich(con, pid),                          # A2113: der EINE Ort (fuer_dich.sammeln, A2142) – Karte und Zahl
             "zur_abnahme": _zur_abnahme(con, pid), "aufgaben_zur_abnahme": _aufgaben_zur_abnahme(con, pid), "pruefpunkte": _pruefpunkte(con, pid),
             "bogen_nr": {str(r[0]): r[1] for r in con.execute("SELECT id, nr FROM bogen WHERE projekt_id = ?", (pid,))},   # A2089: intern → Projektnummer
             "speicher": {"frei": frei, "gesamt": gesamt}, "zeit": db.jetzt()}
@@ -1368,6 +1369,17 @@ def daten_dokument(con, pid, q, gespraech=None):
         roh, _ = dokumente.inhalt(con, pid, did, v["nr"])
         d["text"] = roh.decode("utf-8", errors="replace")
     return d
+
+
+def _fuer_dich(con, pid):
+    """A2113: „Für dich“ im Leitstand – dieselbe Quelle wie die Zahl am Menüpunkt und im Projektwechsel (fuer_dich, A2142)."""
+    from . import fuer_dich
+    try:
+        return fuer_dich.sammeln(con, pid)
+    except Exception as x:                                # noqa: BLE001 – der Leitstand zeigt sich trotzdem, der Fehler ist sichtbar
+        import logging
+        logging.getLogger("amw.workbench").exception("für dich in Projekt %s", pid)
+        return {"eintraege": [], "zahl": None, "fehler": [{"quelle": "alle", "text": f"{type(x).__name__}: {x}"[:300]}]}
 
 
 def _fuer_dich_zahl(con, pid):

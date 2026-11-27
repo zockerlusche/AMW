@@ -55,47 +55,139 @@ function urteilZeile(x) {
       el("button", { class: "klein-knopf", type: "button", onclick: () => tun(false) }, t("ua_zurueck")),
       el("a", { class: "verweis", style: "margin-left:6px", onclick: () => aufgabeDialog(x.id) }, t("uk_ansehen"))));
 }
+/* A2113 (TH156 F10 Regel 6, B2938): „Für dich“ ist der EINE Ort für alles, was der Mensch tun muss – aus fuer_dich.sammeln (A2142),
+   dieselbe Quelle wie die Zahl am Menüpunkt und im Projektwechsel. Je Art eine Gruppe, je Ding eine Zeile; eine Frage wird hier
+   beantwortet (aufgeklappt, mit Optionen, Empfehlung, Grund und Anhang), Abnahmen und Startvorschläge mit ihrem Knopf, alles andere
+   öffnet seinen Ort. Leer: „Nichts für dich.“ Was Agenten untereinander schreiben, zählt nie. */
+const FD_ARTEN = ["frage", "thema", "grob", "plan", "aenderung", "start", "abnahme", "aufgabe", "pruefpunkt", "vorschlag", "eigene", "nachricht"];
+function fdOeffnen(e) {
+  const z = e.ziel || {};
+  if (z.sicht === "aufgabe") return aufgabeDialog(z.nr);
+  if (z.sicht === "agent") return agentDialog(z.nr);
+  if (z.sicht === "themen" && z.nr) zustand.themaOffen = z.nr;
+  if (z.sicht === "nachrichten") { try { localStorage.setItem(ablage("amw-nr"), "eingang"); } catch (x) {} }
+  zeige(z.sicht || "start");
+}
+/* Aufgeklappte Fragen bleiben aufgeklappt, wenn der Leitstand im Takt neu zeichnet: welche offen sind, merkt zustand.fdOffen;
+   sichtStart holt dann die Fragen vor dem Zeichnen (zustand.fdFragen), damit sie ohne Flackern gleich wieder offen stehen. */
+const fdOffen = () => (zustand.fdOffen ||= new Set());
+const fdFinden = (liste, e) => (liste || []).find(x => `F${x.id}` === e.id || String(x.id) === String(e.ziel?.nr));
+function fdAufklappen(zeile, f) {
+  zeile.classList.add("an");
+  zeile.after(el("div", { class: "fd-frage" }, frageKarte(f)));
+}
+async function fdFrage(e, zeile) {
+  const offen = zeile.nextElementSibling?.classList.contains("fd-frage") ? zeile.nextElementSibling : null;
+  if (offen) { offen.remove(); zeile.classList.remove("an"); fdOffen().delete(e.id); return; }
+  let liste; try { liste = await holen("/api/fragen"); } catch (x) { toast(fehlerSatz(x), true); return; }
+  zustand.fdFragen = liste;
+  const f = fdFinden(liste, e);
+  if (!f) { fdOeffnen(e); return; }
+  if (zeile.classList.contains("an")) return;                           /* inzwischen schon offen (Doppelklick) */
+  fdOffen().add(e.id);
+  fdAufklappen(zeile, f);
+}
+const fdSeit = z => { const m = Math.max(0, Math.floor((Date.now() - Date.parse(z)) / 60000));    /* A1990: neu · min · h · Tage */
+  return m < 1 ? t("uk_seit_neu") : m < 60 ? t("uk_seit_min", { n: m }) : m < 1440 ? t("uk_seit_h", { n: Math.floor(m / 60) }) : t("uk_seit_t", { n: Math.floor(m / 1440) }); };
+/* Je Gruppe: blockierte zuerst, dann die ältesten; höchstens 6 Zeilen, der Rest hinter „n weitere“ (klappt in der Gruppe auf –
+   bleibt aufgeklappt, wenn der Leitstand im Takt neu zeichnet: zustand.fdAlle) */
+const FD_ZEILEN = 6;
+function fdGruppe(a, liste, d) {
+  const reihe = [...liste].sort((x, y) => (y.blockiert ? 1 : 0) - (x.blockiert ? 1 : 0) || String(x.seit_utc || "").localeCompare(String(y.seit_utc || "")));
+  const g = el("div", { class: "ue-gruppe fd-gruppe", "data-art": a }, el("h4", {}, t("fd_art_" + a), el("b", {}, String(liste.length))),
+    reihe.slice(0, (zustand.fdAlle ||= new Set()).has(a) ? reihe.length : FD_ZEILEN).map(e => fdZeile(e, d)));
+  if (reihe.length > FD_ZEILEN && !zustand.fdAlle.has(a)) {
+    const mehr = el("a", { class: "verweis ue-mehr", role: "button", tabindex: "0" }, t(a === "frage" ? "uk_mehr_fragen" : "fd_weitere", { n: reihe.length - FD_ZEILEN }));
+    mehr.addEventListener("click", () => { zustand.fdAlle.add(a); mehr.replaceWith(...reihe.slice(FD_ZEILEN).map(e => fdZeile(e, d))); });
+    g.append(mehr);
+  }
+  return g;
+}
+function fdZeile(e, d) {
+  if (e.art === "vorschlag") { const v = (d.startvorschlaege || []).find(x => x.kennung === e.id || x.kennung === e.ziel?.nr); if (v) return startvorschlagZeile(v); }   /* Agent starten */
+  if (e.art === "abnahme") { const b = (d.zur_abnahme || []).find(x => String(x.bogen_id ?? x.id) === String(e.ziel?.nr)); if (b) return abnahmeZeile(b); }
+  if (e.art === "aufgabe" || e.art === "pruefpunkt") { const x = (d.aufgaben_zur_abnahme || []).find(y => `A${y.id}` === e.id); if (x) return urteilZeile(x); }
+  const z = el("div", { class: "ue-zeile fd-zeile", "data-art": e.art, "data-id": e.id, role: "button", tabindex: "0" },
+    el("span", { class: "ref" }, e.id), el("span", { class: "ue-text" }, e.titel),
+    e.blockiert ? el("span", { class: "etikett bernstein" }, t("blockiert"))                       /* wie Kleinprobe D1413: blockiert oder seit wann */
+      : el("span", { class: "ue-frage-zeit", title: t("fd_was_" + e.was) === "fd_was_" + e.was ? "" : t("fd_was_" + e.was) }, e.seit_utc ? fdSeit(e.seit_utc) : ""));
+  const tun = () => e.art === "frage" ? fdFrage(e, z) : fdOeffnen(e);
+  z.addEventListener("click", tun); z.addEventListener("keydown", x => { if (x.key === "Enter") tun(); });
+  if (e.art === "frage" && fdOffen().has(e.id)) {                      /* war aufgeklappt: gleich wieder offen (Daten von sichtStart) */
+    const f = fdFinden(zustand.fdFragen, e);
+    if (!f) { fdOffen().delete(e.id); return z; }
+    const teil = document.createDocumentFragment(); teil.append(z); fdAufklappen(z, f); return teil;
+  }
+  return z;
+}
+/* A2113 (F5400 A, TL #34470): unten in „Für dich“ zugeklappt „Geparkt (n) · Beantwortet (n)“ – geparkte lassen sich wieder aufnehmen,
+   beantwortete nur lesen (mit Antwort und Nachtrag), nur die letzten 30 Tage; ältere findet die Suche. Zählt nie in die Zahl am Menü.
+   Lädt nachträglich, damit der Leitstand nicht wartet. */
+const FD_BEANTWORTET_TAGE = 30;
+function fdMehr() {
+  const sum = el("summary", {}), inhalt = el("div", { class: "fd-mehr-inhalt" });
+  const det = el("details", { class: "fd-mehr", hidden: true }, sum, inhalt);
+  (async () => {
+    let alle = [], erl = [];
+    try { [alle, erl] = await Promise.all([holen("/api/fragen?alle=1"), holen("/api/fragen?erledigt=1")]); } catch (x) { return; }
+    const grenze = Date.now() - FD_BEANTWORTET_TAGE * 864e5;
+    const geparkt = (alle || []).filter(f => f.geparkt_utc), beantwortet = (erl || []).filter(f => Date.parse(f.antwort_utc || 0) >= grenze);
+    det.dataset.geladen = "1";
+    if (!geparkt.length && !beantwortet.length) return;
+    sum.textContent = t("fd_mehr", { g: geparkt.length, b: beantwortet.length });
+    inhalt.replaceChildren(
+      geparkt.length ? el("h4", {}, t("fd_geparkt", { n: geparkt.length })) : null, ...geparkt.map(frageKarte),
+      beantwortet.length ? el("h4", {}, t("fd_beantwortet", { n: beantwortet.length })) : null, ...beantwortet.map(erledigtKarte),
+      el("p", { class: "sehrleise", style: "margin:8px 0 0" }, t("fd_aelter", { n: FD_BEANTWORTET_TAGE })));
+    det.hidden = false;
+  })();
+  return det;
+}
+/* Sprung aus der Suche (F…): offene Frage in „Für dich“ aufklappen, geparkte/beantwortete im zugeklappten Teil – jeweils ins Bild */
+async function fdZeigen(ref, offen) {
+  await zeige("start");
+  if (offen) {
+    const z = document.querySelector(`#fuer-dich .fd-zeile[data-id="${ref}"]`);
+    if (z) {
+      if (!z.classList.contains("an")) await fdFrage({ art: "frage", id: ref, ziel: { nr: +ref.slice(1) } }, z);
+      const k = z.nextElementSibling?.classList.contains("fd-frage") ? z.nextElementSibling.querySelector(".karte") : null;
+      if (!k) return refInsBild(ref);
+      k.scrollIntoView({ block: "center" }); k.classList.remove("blink"); void k.offsetWidth; k.classList.add("blink");   /* die Fragekarte, nicht „Für dich“ */
+      return true;
+    }
+  }
+  for (let i = 0; i < 40 && !document.querySelector("#fuer-dich .fd-mehr[data-geladen]"); i++) await new Promise(r => setTimeout(r, 100));
+  const det = document.querySelector("#fuer-dich .fd-mehr");
+  if (!det) return refInsBild(ref);
+  det.open = true;
+  const k = [...det.querySelectorAll(".karte .ref")].find(x => x.textContent === ref)?.closest(".karte");
+  if (!k) return refInsBild(ref);
+  k.scrollIntoView({ block: "center" }); k.classList.remove("blink"); void k.offsetWidth; k.classList.add("blink");
+  return true;
+}
 function uebersichtKarten(d) {
-  const u = d.uebersicht || {}, pw = d.planung_wartet || { spezifikationen: [], plaene: [], eigene: [] };
-  const kurz = (x, n) => x && x.length > n ? x.slice(0, n) + " …" : (x || "");
-  /* Für dich */
-  const fragenN = Math.max(d.fragen_anzahl ?? 0, (d.fragen || []).length);   /* A1993: alle offenen (geladen sind höchstens 20) */
-  const fragen = [...(d.fragen || [])].sort((a, b) => (b.blockiert ? 1 : 0) - (a.blockiert ? 1 : 0) || String(a.zeit_utc).localeCompare(String(b.zeit_utc)));
-  const seit = z => { const m = Math.max(0, Math.floor((Date.now() - Date.parse(z)) / 60000));    /* A1990: neu · min · h · Tage */
-    return m < 1 ? t("uk_seit_neu") : m < 60 ? t("uk_seit_min", { n: m }) : m < 1440 ? t("uk_seit_h", { n: Math.floor(m / 60) }) : t("uk_seit_t", { n: Math.floor(m / 1440) }); };
-  const frageZeile = f => el("div", { class: "ue-zeile", "data-frage": f.id, onclick: () => zeige("fragen") },
-    el("span", { class: "ref" }, `F${f.id}`), el("span", { class: "ue-text" }, kurz(f.kurz, 150)),
-    f.blockiert ? el("span", { class: "etikett bernstein" }, t("blockiert")) : el("span", { class: "ue-frage-zeit" }, seit(f.zeit_utc)));
-  const fragenGruppe = fragen.length ? el("div", { class: "ue-gruppe", id: "ue-fragen" },     /* A1990: eine Gruppe, je Frage eine Zeile */
-    el("h4", {}, t("uk_fragen_gruppe"), el("b", {}, String(fragenN))), fragen.slice(0, 6).map(frageZeile)) : null;
-  const dran = [
-    ...pw.spezifikationen.map(x => ueZeile(bogenRef(x.bogen_id), t("pl_spec_frei", { b: bogenNr(x.bogen_id), x: x.titel, teil: t("teil_" + x.teil), v: x.version }),
-      t("uk_ansehen"), () => { zustand.planReiter = "zeitleiste"; zeige("planung"); })),
-    ...pw.plaene.map(p => ueZeile(`A${p.id}`, t("pl_plan_frei", { a: p.id, x: p.titel, ag: p.agent || "–" }), t("uk_ansehen"), () => zeige("planung"))),
-    ...pw.eigene.map(a => ueZeile(`A${a.id}`, a.titel, t("uk_oeffnen"), () => aufgabeDialog(a.id))),
-    ...(d.startvorschlaege || []).map(startvorschlagZeile),
-    ...(d.themen_fuer_dich || []).map(x => ueZeile(`TH${x.id}`, x.name, t("uk_oeffnen"), () => { zustand.themaOffen = x.id; zeige("themen"); },
-      el("span", { class: "th-status " + x.status, style: "margin-left:8px" }, t("th2_" + x.status)))),
-    ...(d.aufgaben_zur_abnahme || []).map(urteilZeile),                                                 /* A1939: bereit → Ja */
-    ...(d.zur_abnahme || []).map(abnahmeZeile)];                                                    /* A1928: fertig → abnehmen */
-  const anzahl = fragen.length + pw.spezifikationen.length + pw.plaene.length + pw.eigene.length + (d.startvorschlaege || []).length
-    + (d.themen_fuer_dich || []).length + (d.aufgaben_zur_abnahme || []).length + (d.zur_abnahme || []).length;
+  const fd = d.fuer_dich || { eintraege: [], zahl: 0, fehler: [] };
+  const gruppen = {};
+  for (const e of fd.eintraege) (gruppen[e.art] ||= []).push(e);
+  const reihe = Object.keys(gruppen).sort((a, b) => (FD_ARTEN.indexOf(a) + 1 || 99) - (FD_ARTEN.indexOf(b) + 1 || 99));
   const frisch = (d.an_dich || []).filter(n => n.zaehlt), aelterIds = (d.an_dich || []).filter(n => n.abgelegt).map(n => n.id);
   const zuNachrichten = () => { try { localStorage.setItem(ablage("amw-nr"), "eingang"); } catch (e) {} zeige("nachrichten"); };
-  const fuer = ueKarte("uk_fuer_dich", anzahl,
-    fragenGruppe,
-    dran.length ? el("div", { class: "ue-liste" }, dran) : fragenGruppe ? null : el("p", { class: "ue-leer" }, t("nichts_offen")),
-    fragenN > 6 ? el("a", { class: "verweis ue-mehr", onclick: () => zeige("fragen") }, t("uk_mehr_fragen", { n: fragenN - 6 })) : null,
+  const fuer = ueKarte("uk_fuer_dich", fd.zahl || 0,
+    reihe.length ? reihe.map(a => fdGruppe(a, gruppen[a], d))
+      : el("p", { class: "ue-leer" }, t("fd_nichts")),
+    (fd.fehler || []).length ? el("p", { class: "sehrleise fd-fehler" }, t("fd_fehler", { x: fd.fehler.map(f => f.quelle).join(", ") })) : null,
+    fdMehr(),
     frisch.length || aelterIds.length ? el("div", { class: "ue-fuss" },
       frisch.length ? el("a", { class: "verweis nr-start", onclick: zuNachrichten }, t(frisch.length === 1 ? "uk_nachricht1" : "uk_nachrichten", { n: frisch.length })) : null,
       aelterIds.length ? el("span", { class: "sehrleise", title: t("an_dich_alt_h") }, t("an_dich_alt", { n: aelterIds.length })) : null,
       aelterIds.length ? el("button", { class: "klein-knopf", type: "button", onclick: async () => {
         try { await schicken("/api/gelesen", { ids: aelterIds }); kopfAktualisieren(); zeige("start", true); } catch (x) { toast(t("fehler", { x: x.message }), true); } } },
         t("an_dich_alt_weg")) : null) : null);
-  return el("div", { class: "ue-raster ls-fuer" }, fuer);                /* A2006: im Leitstand nur noch „Für dich“ */
+  return el("div", { class: "ue-raster ls-fuer", id: "fuer-dich" }, fuer);                /* A2006: im Leitstand nur noch „Für dich“ */
 }
 async function sichtStart() {
   await kopfAktualisieren(); const d = zustand.start;
+  if (zustand.fdOffen?.size) { try { zustand.fdFragen = await holen("/api/fragen"); } catch (x) { zustand.fdOffen.clear(); } }   /* A2113 */
   if (!d) { if (zustand.startFehler) rahmen(t("n_start")).append(el("div", { class: "leer" }, zustand.startFehler)); return; }   /* A1998 */
   const m = rahmen(t("n_start"), el("span", { class: "leise" }, t("stand", { t: zeit(d.zeit) })),
     lsKopfLeiste(d));                                       /* A2006: Zustand · Projektdetails · Steuerung (A2018: Eingriffe über „Steuerung“) */

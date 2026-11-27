@@ -30,7 +30,8 @@ async function kopfLaden() {
         t("s_ende", { n: d.ende.length, x: zeit(d.ende[0].bis_utc) })) : null,
     ].filter(Boolean));
     for (const z of document.querySelectorAll("[data-zahl]")) {
-      const n = d.zaehler[z.dataset.zahl] ?? ""; z.textContent = n || ""; z.classList.toggle("heiss", ["fragen", "projektweg"].includes(z.dataset.zahl) && n > 0);
+      const n = z.dataset.zahl === "fuer_dich" ? (d.fuer_dich?.zahl ?? "") : (d.zaehler[z.dataset.zahl] ?? "");   /* A2113: Leitstand = „Für dich“ */
+      z.textContent = n || ""; z.classList.toggle("heiss", ["fuer_dich", "fragen", "projektweg"].includes(z.dataset.zahl) && n > 0);
     }
   } catch (e) {
     zustand.startFehler = String(e.message || e);      /* A1998: die Startseite zeigt den Grund (z. B. „Noch kein Abgleich …“) */
@@ -43,7 +44,7 @@ let ruhig = false;
 /* Menü nach TH156 (A2018): Leitstand · Projektweg · Fragen (bis „Für dich“) · Wissen · Betrieb · Einstellungen. Was früher ein eigener
    Punkt war, gehört jetzt zu einem dieser Bereiche; jede alte Adresse (#planung, #themen, #nachrichten, #arbeit …) bleibt gültig. */
 const BEREICH = { planung: "projektweg", themen: "projektweg", arbeit: "projektweg", verlauf: "projektweg", nachrichten: "wissen", teamchat: "wissen",
-  runde: "wissen", dokumente: "wissen", ergebnisse: "wissen", releases: "projektweg", termine: "betrieb" };   /* #ergebnisse: alte Adresse (A2012) */   /* A2012: Versionshinweise beim Projektweg (TH156) */
+  runde: "wissen", dokumente: "wissen", ergebnisse: "wissen", releases: "projektweg", termine: "betrieb", fragen: "start" };   /* #ergebnisse: alte Adresse (A2012) */   /* A2012: Versionshinweise beim Projektweg (TH156) */   /* A2113: Fragen stehen in „Für dich“ */
 /* Die Reihe eines Bereichs steht im Seitenkopf jeder seiner Seiten (rahmen): so ist alles erreichbar, was im Menü keinen Punkt mehr hat.
    Wissen hat seine Reiter schon auf der Seite – nur die Nachrichten bekommen sie hier. */
 const REIHEN = { projektweg: [["projektweg", "n_projektweg"], ["themen", "n_themen"], ["planung", "n_planung"], ["releases", "n_releases"]],
@@ -75,9 +76,15 @@ function wissenReiter(aktiv) {
     ["dokumente", t("n_dokumente"), () => zeige("dokumente")], ["nachrichten", t("n_nachrichten"), () => zeige("nachrichten")],
     ["teamchat", t("n_teamchat"), () => zeige("teamchat")]], an);
 }
+/* A2113: „Für dich“ im Leitstand statt einer eigenen Fragen-Seite – zum Leitstand und zur Karte scrollen */
+async function zuFuerDich() {
+  await zeige("start");
+  document.getElementById("fuer-dich")?.scrollIntoView({ block: "start" });
+}
 function zeige(sicht, still = false) {
   if (sicht === "steuerung") return zurSteuerung();                     /* A2018: Adresse #steuerung */
   if (PW_ADRESSEN[sicht]) return pwAdresse(sicht);                      /* A2011: #reihenfolge, #zeitplan, #gesamtplan → Reiter im Projektweg */
+  if (sicht === "fragen") return zuFuerDich();                          /* A2113: der EINE Ort – alte Adressen (Nachrichten, Push, online) führen hin */
   if (!still) { wechselNr++; seitenNr++; }                              /* A1907: was die vorige Seite noch lädt, zeichnet nicht mehr */
   ruhig = still;
   const pos = [$("#inhalt").scrollTop, window.scrollY];

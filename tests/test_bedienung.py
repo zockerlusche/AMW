@@ -140,7 +140,7 @@ class Seite(Wiederholt, Grund):
         self.tab.senden("Emulation.setDeviceMetricsOverride", width=390, height=844, deviceScaleFactor=1, mobile=True)
         self.oeffnen("arbeit", "document.querySelector('#mehr') && document.querySelector('.reiter')")
         sichtbar = "[...document.querySelectorAll('nav a')].filter(a => a.offsetParent !== null).map(a => a.dataset.sicht || a.id)"
-        self.assertEqual(self.tab.js(sichtbar), ["start", "projektweg", "fragen", "wissen", "mehr"])   # TH156 (A2018)
+        self.assertEqual(self.tab.js(sichtbar), ["start", "projektweg", "wissen", "mehr"])   # TH156 (A2018), A2113: Fragen in „Für dich“
         self.assertTrue(self.tab.js("document.querySelector('nav a[data-sicht=projektweg]').classList.contains('an')"))   # Aufgaben gehören zum Projektweg
         breite = self.tab.js("Math.min(...[...document.querySelectorAll('nav a')].filter(a => a.offsetParent !== null).map(a => a.getBoundingClientRect().width))")
         self.assertGreaterEqual(breite, 48)                                          # Daumen-Ziel
@@ -192,8 +192,8 @@ class Seite(Wiederholt, Grund):
         self.tab.js("window.confirm = () => true; [...document.querySelectorAll('.nr-gespraech button')].find(b => b.innerText.toUpperCase().includes('ZURÜCKZIEHEN')).click()")
         self.warten("document.querySelector('.nr-eintrag.weg')")
         self.assertEqual(self.con.execute("SELECT bemerkung FROM empfang WHERE nachricht_id = ?", (n1,)).fetchone()[0], kern.ZURUECKGEZOGEN)
-        self.tab.js("zeige('fragen')")
-        self.warten("zustand.sicht === 'fragen' && document.querySelector('#inhalt .seitenkopf') && !document.querySelector('.nr-reiter')")
+        self.tab.js("zeige('fragen')")                                                   # A2113: führt zu „Für dich“ im Leitstand
+        self.warten("zustand.sicht === 'start' && document.querySelector('#fuer-dich') && !document.querySelector('.nr-reiter')")
 
     def test_leitstand_und_aktionsmenue(self):
         self.oeffnen("start", "document.querySelector('#steuerung') && document.querySelector('#team [data-k=CC1]')")

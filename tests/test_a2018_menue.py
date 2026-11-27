@@ -1,4 +1,4 @@
-"""A2018 (TH156): das Menü hat fünf Punkte plus „Fragen“ (bis „Für dich“) – PC, Handy und Online-Seite. Jede alte Adresse geht weiter
+"""A2018 (TH156): das Menü hat fünf Punkte (A2113: „Fragen“ ist in „Für dich“ im Leitstand aufgegangen) – PC, Handy und Online-Seite. Jede alte Adresse geht weiter
 und gehört zu ihrem neuen Punkt, auch aus Push-Meldungen. Der frühere Abschnitt „Leitstand“ heißt „Steuerung“. Die Zahl am Projektweg
 zählt jedes Ding einmal und nur, was der Mensch tun muss."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
@@ -13,11 +13,12 @@ from tests.test_wege import Grund
 
 # alte Adresse → (leuchtender Menüpunkt, gewählter Reiter der Reihe)
 ALT = {"start": ("start", None), "projektweg": ("projektweg", "projektweg"), "themen": ("projektweg", "themen"), "planung": ("projektweg", "planung"),
-       "arbeit": ("projektweg", "planung"), "verlauf": ("projektweg", "planung"), "fragen": ("fragen", None), "wissen": ("wissen", None),
+       "arbeit": ("projektweg", "planung"), "verlauf": ("projektweg", "planung"), "fragen": ("start", None), "wissen": ("wissen", None),
        "nachrichten": ("wissen", "Nachrichten"), "teamchat": ("wissen", "Mitlesen"), "dokumente": ("wissen", None), "releases": ("projektweg", "releases"),   # A2012
        "betrieb": ("betrieb", "betrieb"), "termine": ("betrieb", "termine"), "einstellungen": ("einstellungen", None)}
-MENUE = ["start", "projektweg", "fragen", "wissen", "betrieb", "einstellungen"]
+MENUE = ["start", "projektweg", "wissen", "betrieb", "einstellungen"]
 KENNT = "document.querySelector('#inhalt .seitenkopf h1') && zustand.sicht === '%s'"
+LANDET = {"fragen": "start"}                                                 # A2113: #fragen führt zu „Für dich“ im Leitstand
 
 
 def alle_adressen(test, sichten, g):
@@ -25,7 +26,7 @@ def alle_adressen(test, sichten, g):
     for s in sichten:
         punkt, reiter = ALT[s]
         with test.subTest(sicht=s, g=g):
-            test.oeffnen(s, KENNT % s)
+            test.oeffnen(s, KENNT % LANDET.get(s, s))
             test.assertEqual(test.tab.js("[...document.querySelectorAll('nav a[data-sicht].an')].map(a => a.dataset.sicht)"), [punkt])
             an = test.tab.js("(() => { const b = document.querySelector('.bereich-reihe .an'); return b ? (b.dataset.s || b.textContent) : null; })()")
             test.assertEqual(an, reiter)
@@ -43,16 +44,16 @@ class Seite(Daten, Rundgang):
         self.oeffnen("start", "document.querySelector('#steuerung')")
         self.assertEqual(self.tab.js("[...document.querySelectorAll('nav a[data-sicht]')].map(a => a.dataset.sicht)"), MENUE)
         self.assertEqual(self.tab.js("[...document.querySelectorAll('nav a[data-sicht] [data-t]')].filter(x => !x.hidden).map(x => x.textContent)"),
-                         ["Leitstand", "Projektweg", "Fragen", "Wissen", "Betrieb", "Einstellungen"])
+                         ["Leitstand", "Projektweg", "Wissen", "Betrieb", "Einstellungen"])
         self.tab.js("sprache_setzen('en')")
         self.warten("document.querySelector('#inhalt h1')?.textContent === 'Control room'")
         self.assertEqual(self.tab.js("[...document.querySelectorAll('nav a[data-sicht] [data-t]')].filter(x => !x.hidden).map(x => x.textContent)"),
-                         ["Control room", "Project path", "Questions", "Knowledge", "Operations", "Settings"])
+                         ["Control room", "Project path", "Knowledge", "Operations", "Settings"])
         self.tab.js("sprache_setzen('de')")
         self.groesse("handy")
         self.oeffnen("start", "document.querySelector('#steuerung')")
         self.assertEqual(self.tab.js("[...document.querySelectorAll('nav a')].filter(a => a.offsetParent !== null).map(a => a.dataset.sicht || a.id)"),
-                         ["start", "projektweg", "fragen", "wissen", "mehr"])
+                         ["start", "projektweg", "wissen", "mehr"])
 
     def test_steuerung_knopf_und_adresse(self):
         self.groesse("pc")

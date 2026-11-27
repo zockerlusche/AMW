@@ -143,6 +143,12 @@ class Einmal(Rundgang):
         with db.schreiben(self.con):
             self.con.execute("UPDATE frage SET an = 'entwickler' WHERE id = ?", (self.fid,))
 
+    def frage_auf(self):
+        """A2113: Fragen beantwortet man in „Für dich“ im Leitstand – die Zeile aufklappen, dann steht die Karte da."""
+        self.oeffnen("start", f"document.querySelector('#fuer-dich .fd-zeile[data-id=F{self.fid}]')")
+        self.tippen(f"#fuer-dich .fd-zeile[data-id=F{self.fid}]")
+        self.warten("document.querySelector('#fuer-dich .karte.frage .optionen button')")
+
     def test_themen_ja_doppelklick(self):
         self.oeffnen("themen", "document.querySelector('.th-liste .th-zeile')")
         self.tab.js(f"zustand.themaOffen = {self.tid}; zeige('themen', true)")
@@ -157,7 +163,7 @@ class Einmal(Rundgang):
         self.assertEqual(len(posts(self, "/api/thema/freigeben")), 1)
 
     def test_antwort_doppelklick(self):
-        self.oeffnen("fragen", "document.querySelector('.karte.frage .optionen button')")
+        self.frage_auf()
         self.tab.js(ZAEHLEN)
         n = self.tab.js("document.querySelectorAll('.karte.frage:not(.weg)').length")             # die Grund-Frage „Erste Frage?“ bleibt offen
         self.tab.js("const b = document.querySelector('.karte.frage .optionen button'); b.click(); b.click()")
@@ -168,7 +174,7 @@ class Einmal(Rundgang):
     def test_antwort_dann_parken_geht_nur_eins(self):
         """Erst eine Antwort, dann „Parken“, solange die Antwort noch unterwegs ist: je Frage geht eins zur Zeit hinaus (Sperre je Frage,
         nicht je Knopf – zwei Optionen sperren sich schon über den Knopf)."""
-        self.oeffnen("fragen", "document.querySelector('.karte.frage .optionen button')")
+        self.frage_auf()
         self.tab.js(LANGSAM)
         self.tab.js("const k = document.querySelectorAll('.karte.frage')[0]; k.querySelector('.optionen button').click();"
                     " [...k.querySelectorAll('button')].find(b => b.textContent === t('f_parken')).click()")
@@ -178,7 +184,7 @@ class Einmal(Rundgang):
 
     def test_nach_der_rueckfrage_bleibt_die_karte_gesperrt(self):
         """Eine Rückfrage lässt die Karte stehen – ihre Knöpfe bleiben aus, auch nach dem Freigeben der Sperre (bleibtAus)."""
-        self.oeffnen("fragen", "document.querySelector('.karte.frage textarea')")
+        self.frage_auf()
         self.tab.js(ZAEHLEN)
         # Lokal zeichnet die Seite nach ~1 s neu (frische Karte „wartet auf …“) – online oder bei langsamer Antwort nicht. Genau dann zählt
         # bleibtAus; deshalb hier kein Neuzeichnen (Messung L4054).
@@ -209,7 +215,7 @@ class Einmal(Rundgang):
         self.assertEqual(len(posts(self, "/api/thema/freigeben")), 1)
 
     def test_antwort_bei_fehler_satz_und_knopf_wieder_da(self):
-        self.oeffnen("fragen", "document.querySelector('.karte.frage .optionen button')")
+        self.frage_auf()
         self.tab.js("window.__fetch = window.fetch; window.fetch = (u, o) => o && o.method === 'POST' ? Promise.reject(new TypeError('Failed to fetch')) : window.__fetch(u, o)")
         self.tab.js("document.querySelector('.karte.frage .optionen button').click()")
         self.warten("document.querySelector('.toast')")

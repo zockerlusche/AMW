@@ -93,7 +93,6 @@ class Postfach(Daten, Rundgang):
     def test_seiten(self):
         self.ueberall("nachrichten", "postfach", bereit="document.querySelector('.nr-eintrag')")
         self.ueberall("teamchat", bereit="document.querySelector('.tc-eintrag')")
-        self.ueberall("fragen", "fragen-eigener-kopf", bereit="document.querySelector('#inhalt h1')")
 
     def test_bedienung(self):
         self.groesse("pc")
@@ -111,8 +110,8 @@ class Postfach(Daten, Rundgang):
         self.warten("!document.querySelector('.nr-wahl')")
         self.oeffnen("teamchat", "document.querySelector('.tc-eintrag')")
         self.assertIn("Bitte die Hilfe ergänzen", self.tab.js("document.querySelector('.tc-liste').innerText"))
-        self.oeffnen("fragen", "document.querySelector('#inhalt h1')")
-        self.assertEqual(self.tab.js("document.querySelector('#inhalt h1').textContent"), "Fragen")
+        self.oeffnen("fragen", "zustand.sicht === 'start' && document.querySelector('#fuer-dich')")   # A2113: alte Adresse → „Für dich“
+        self.assertEqual(self.tab.js("document.querySelector('#inhalt h1').textContent"), "Leitstand")
 
 
 class Kante(Daten, Rundgang):

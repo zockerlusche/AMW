@@ -55,8 +55,7 @@ async function refOeffnen(ref, aufgabe) {
       const alle = await abrufen("/api/fragen?alle=1"), f = alle.find(x => x.id === nr);
       if (!f && !(await abrufen("/api/fragen?erledigt=1")).some(x => x.id === nr)) return refFehlt(ref);
       if (!dialogeZu()) return;
-      zustand.fragenSicht = f ? (f.geparkt_utc ? "geparkt" : "offen") : "erledigt"; await zeige("fragen");
-      return refInsBild(ref);
+      return fdZeigen(ref, !!f && !f.geparkt_utc);                       /* A2113: in „Für dich“ (offen aufgeklappt, sonst im zugeklappten Teil) */
     }
     if (art === "B" || art === "W") {
       const r = art === "B" ? "beschluesse" : "wortlaut";
