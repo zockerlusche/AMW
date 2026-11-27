@@ -225,6 +225,7 @@ class Einmal(Rundgang):
         self.warten(f"{karte} && !{karte}.querySelector('button[data-h=parken]').disabled")
         self.assertTrue(self.tab.js(f"[...{karte}.querySelectorAll('.optionen button')].every(b => b.disabled)"))
         self.assertTrue(self.tab.js(f"[...{karte}.querySelectorAll('.aktionen button')].find(b => b.textContent === t('dk_anhaengen')).disabled"))
+        self.warten(f"!einmalLaeuft.has('frage/{self.fid}')")                     # die Doppelklick-Sperre der Rückfrage (1,5 s) ist frei
         self.tab.js(f"{karte}.querySelector('button[data-h=parken]').click()")
         self.warten(f"!{karte} || {karte}.classList.contains('weg')")
         self.con.commit()
