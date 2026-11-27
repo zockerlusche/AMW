@@ -2866,5 +2866,6 @@
   "e_sprachpruefung_auto": "automatisch, wenn eingerichtet",
   "e_sprachpruefung_pyright": "immer",
   "e_sprachpruefung_aus": "aus",
-  "e_limit_halt_pc": "Halt beim Wochenlimit, alle Projekte (%)"
+  "e_limit_halt_pc": "Halt beim Wochenlimit, alle Projekte (%)",
+  "rh_rechner": "Rechner: {x}"
 }

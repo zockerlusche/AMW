@@ -162,7 +162,9 @@ def tagesverlauf(con, pid, jetzt=None, tage=60):
                 bis_jetzt = b
         tage_liste.append({"tag": tag, "stunden": round(belegt.total_seconds() / 3600, 2), "laeufe": len(e["laeufe"]), "eigene": len(e["eigene"])})
     from . import belegung
-    return {"rechner": rechner(), "von_utc": iso(von), "bis_utc": iso(bis), "jetzt_utc": iso(jetzt), "gesamt_gb": speicher_frei_gb()[1],
+    # A2196: der Name hilft nur, wenn es mehr als einen Rechner gibt – erkennbar an Läufen, die ein anderer PC angemeldet hat
+    mehrere = con.execute("SELECT 1 FROM lauf WHERE coalesce(rechner, '') NOT IN ('', ?) LIMIT 1", (rechner(),)).fetchone() is not None
+    return {"rechner": rechner(), "mehrere_rechner": mehrere, "von_utc": iso(von), "bis_utc": iso(bis), "jetzt_utc": iso(jetzt), "gesamt_gb": speicher_frei_gb()[1],
             "laeufe": heute, "dauer": belegung.aktuell(con), "tage": tage_liste}
 
 

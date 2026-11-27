@@ -555,7 +555,7 @@ function rechnerHeute(d) {
   const heute = r.tage.find(x => ms(x.tag + "T12:00:00") >= tagVon && ms(x.tag + "T12:00:00") < tagBis), n = lief.length;
   const leer = !n && !wartet.length && !dauer.length;
   return el("details", { class: "rh", id: "rechner-heute", open: zustand.rhAuf ? "" : null, ontoggle: e => { zustand.rhAuf = e.target.open; } },   /* eingeklappt, bis du es öffnest (A1639) */
-    el("summary", {}, el("b", {}, t("rh_titel")), el("span", {}, r.rechner || ""),
+    el("summary", {}, el("b", {}, t("rh_titel")), el("span", { class: "rh-rechner" }, r.mehrere_rechner && r.rechner ? t("rh_rechner", { x: r.rechner }) : ""),   /* A2196 */
       el("span", {}, leer ? t("rh_leer") : [n ? t(n === 1 ? "rh_summe1" : "rh_summe", { n, h: zahlKurz(heute?.stunden || 0) }) : null,
         wartet.length ? t(wartet.length === 1 ? "rh_warten1" : "rh_warten", { n: wartet.length }) : null].filter(Boolean).join(" · "))),
     leer ? null : el("div", { class: "rh-achse" }, ticks.map(m => el("span", { style: `left:${pos(m)}` }, uhr(m)))),
