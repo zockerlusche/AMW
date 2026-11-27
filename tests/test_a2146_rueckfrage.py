@@ -199,29 +199,29 @@ class Einmal(Rundgang):
     def test_rueckfrage_bleibt_gesperrt_auch_nach_dem_neuzeichnen(self):
         """A2165: Die Sperre hängt an der Frage – nach dem Neuzeichnen bleiben die Knöpfe aus, solange die Rückfrage beim Fragesteller liegt;
         antwortet er, ist die Karte wieder frei."""
-        self.oeffnen("fragen", "document.querySelector('.karte.frage textarea')")
+        self.frage_auf()                                                                  # A2113: Fragen stehen in „Für dich“
         karte = f"[...document.querySelectorAll('.karte.frage')].find(k => k.querySelector('.ref')?.textContent === 'F{self.fid}')"
         self.tab.js(f"const k = {karte}; k.querySelector('textarea').value = 'Was heißt grün genau?';"
                     " [...k.querySelectorAll('button')].find(b => b.textContent === t('rueckfrage')).click()")
         self.warten(f"{karte}.querySelector('.rueckmeldung').textContent === t('rueckfrage_gesendet')")
-        self.tab.js("void zeige('fragen', true)")                                                # neu gezeichnet: frische Karte
+        self.tab.js("void zeige('start', true)")                                                # neu gezeichnet: frische Karte
         self.warten(f"{karte} && {karte}.querySelector('.rueckmeldung').textContent === t('rueckfrage_gesendet')")
         self.assertTrue(self.tab.js(f"[...{karte}.querySelectorAll('.aktionen button:not([data-h=parken]), .optionen button')].every(b => b.disabled)"))
-        self.assertFalse(self.tab.js(f"{karte}.querySelector('button[data-h=parken]').disabled"))   # Lead #34421: Parken geht
+        self.warten(f"!{karte}.querySelector('button[data-h=parken]').disabled")                # Lead #34421: Parken geht (nach der 1,5-s-Sperre)
         nid = self.con.execute("SELECT nachricht_id FROM frage_verlauf WHERE frage_id = ? AND art = 'rueckfrage' ORDER BY id DESC",
                                (self.fid,)).fetchone()[0]
         kern.posten(self.con, self.pid, "CC1", kern.ENTWICKLER, "antwort", "grün wie Gras", antwort_auf=nid)   # der Fragesteller antwortet
-        self.tab.js("void zeige('fragen', true)")
+        self.tab.js("void zeige('start', true)")
         self.warten(f"{karte} && [...{karte}.querySelectorAll('.optionen button')].every(b => !b.disabled)")
 
     def test_waehrend_der_rueckfrage_parken_ja_option_nein(self):
         """Lead #34421: Liegt die Rückfrage beim Fragesteller, lässt sich die Frage parken; Option und Anhängen bleiben aus."""
-        self.oeffnen("fragen", "document.querySelector('.karte.frage textarea')")
+        self.frage_auf()                                                                  # A2113: Fragen stehen in „Für dich“
         karte = f"[...document.querySelectorAll('.karte.frage')].find(k => k.querySelector('.ref')?.textContent === 'F{self.fid}')"
         self.tab.js(f"const k = {karte}; k.querySelector('textarea').value = 'Welches Grün?';"
                     " [...k.querySelectorAll('button')].find(b => b.textContent === t('rueckfrage')).click()")
         self.warten(f"{karte}.querySelector('.rueckmeldung').textContent === t('rueckfrage_gesendet')")
-        self.tab.js("void zeige('fragen', true)")
+        self.tab.js("void zeige('start', true)")
         self.warten(f"{karte} && !{karte}.querySelector('button[data-h=parken]').disabled")
         self.assertTrue(self.tab.js(f"[...{karte}.querySelectorAll('.optionen button')].every(b => b.disabled)"))
         self.assertTrue(self.tab.js(f"[...{karte}.querySelectorAll('.aktionen button')].find(b => b.textContent === t('dk_anhaengen')).disabled"))
