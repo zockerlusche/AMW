@@ -1371,11 +1371,16 @@ def daten_dokument(con, pid, q, gespraech=None):
     return d
 
 
+def _sammeln(con, pid):
+    """fuer_dich.sammeln einmal je Anfrage bzw. Runde (einmal, A2081) – Karte, Zahl am Menü und Projektliste rechnen dasselbe."""
+    from . import einmal, fuer_dich
+    return einmal.einmal(con, ("fuer_dich", pid), lambda: fuer_dich.sammeln(con, pid), kopie=True)
+
+
 def _fuer_dich(con, pid):
     """A2113: „Für dich“ im Leitstand – dieselbe Quelle wie die Zahl am Menüpunkt und im Projektwechsel (fuer_dich, A2142)."""
-    from . import fuer_dich
     try:
-        return fuer_dich.sammeln(con, pid)
+        return _sammeln(con, pid)
     except Exception as x:                                # noqa: BLE001 – der Leitstand zeigt sich trotzdem, der Fehler ist sichtbar
         import logging
         logging.getLogger("amw.workbench").exception("für dich in Projekt %s", pid)
@@ -1384,9 +1389,8 @@ def _fuer_dich(con, pid):
 
 def _fuer_dich_zahl(con, pid):
     """A2014: wie viel im Projekt auf den Menschen wartet – dieselbe Zahl wie „Für dich“ im Leitstand (fuer_dich, A2142)."""
-    from . import fuer_dich
     try:
-        return fuer_dich.sammeln(con, pid)["zahl"]
+        return _sammeln(con, pid)["zahl"]
     except Exception:                                     # noqa: BLE001 – ein Zähler darf die Projektwahl nie verhindern
         import logging
         logging.getLogger("amw.workbench").exception("für dich in Projekt %s", pid)
