@@ -11,7 +11,7 @@ from amw import db, einstellungen, kern, limithalt
 WOCHE1, WOCHE2 = "2026-11-14 07:00:00", "2026-11-21 07:00:00"
 
 
-class LimitHalt(unittest.TestCase):
+class Grund(unittest.TestCase):
     def setUp(self):
         self.ordner = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.ordner.cleanup)
@@ -37,6 +37,8 @@ class LimitHalt(unittest.TestCase):
         return [r["kurz"] for r in self.con.execute("SELECT n.kurz FROM nachricht n JOIN empfang e ON e.nachricht_id = n.id"
                                                     " WHERE n.von = 'AMW' AND e.agent = ? AND n.art = ? ORDER BY n.id", (an, art))]
 
+
+class LimitHalt(Grund):
     def test_schwelle_erreicht_haelt_alle_coder_und_meldet(self):
         self.assertEqual(self.runde(94.0), [])
         self.assertEqual(self.gehalten(), [])
@@ -97,6 +99,64 @@ class LimitHalt(unittest.TestCase):
         kern.halt(self.con, self.pid, "TL", "CC1", "Bitte warten")
         self.runde(3.0, reset=WOCHE2)
         self.assertEqual(self.gehalten(), ["CC1"])
+
+
+class NachDemWochenwechsel(Grund):
+    """A2183: Nach dem Wochenwechsel sind alle Coder angehalten und still – es kommt keine neue Messung. Ist der angekündigte Reset
+    vorbei und die letzte Messung älter, gilt ihr Wert als überholt: der Halt geht von selbst weg, ein neuer entsteht daraus nicht."""
+    VOR, RESET, NACH = "2026-11-27 20:00:00", "2026-11-28 07:00:00", "2026-11-28 09:00:00"
+
+    def lage(self, wert=99.0, gemessen=VOR, reset=RESET):
+        return {"wert": wert, "letzter_reset_utc": WOCHE2, "gemessen_utc": gemessen, "angekuendigt_utc": reset}
+
+    def angehalten(self):
+        limithalt.runde(self.con, self.lage(), jetzt=self.VOR)
+        self.assertEqual(self.gehalten(), ["CC1", "CC2"])
+
+    def test_reset_vorbei_alte_messung_hebt_auf(self):
+        self.angehalten()
+        self.assertEqual(limithalt.runde(self.con, self.lage(), jetzt=self.NACH),
+                         [f"P{self.pid}: Halt aufgehoben (Wochenwechsel – alte Messung überholt)"])
+        self.assertEqual(self.gehalten(), [])
+        self.assertTrue([k for k in self.post("CC1", "freigabe") if "Wochenwechsel" in k])
+        self.assertTrue([k for k in self.post("TL", "info") if "Wochenwechsel" in k])
+        self.assertEqual(limithalt.runde(self.con, self.lage(), jetzt=self.NACH), [])   # kein neuer Halt aus dem überholten Wert
+        self.assertEqual(self.gehalten(), [])
+
+    def test_gegenprobe_reset_noch_nicht_vorbei(self):
+        self.angehalten()
+        self.assertEqual(limithalt.runde(self.con, self.lage(), jetzt="2026-11-28 06:59:00"), [])
+        self.assertEqual(self.gehalten(), ["CC1", "CC2"])
+
+    def test_gegenprobe_neue_messung_nach_dem_reset_zaehlt(self):
+        self.angehalten()
+        self.assertEqual(limithalt.runde(self.con, self.lage(gemessen="2026-11-28 08:00:00"), jetzt=self.NACH), [])
+        self.assertEqual(self.gehalten(), ["CC1", "CC2"])                                 # Halt bleibt
+        limithalt.runde(self.con, self.lage(wert=2.0, gemessen="2026-11-28 08:30:00"), jetzt=self.NACH)
+        self.assertEqual(self.gehalten(), [])
+        b = limithalt.runde(self.con, {**self.lage(gemessen="2026-11-28 08:45:00"), "letzter_reset_utc": "2026-11-28 07:00:00"},
+                            jetzt=self.NACH)
+        self.assertEqual(len(b), 1)                                                       # neue Woche, neue Messung bei 99 %: wird gesetzt
+        self.assertEqual(self.gehalten(), ["CC1", "CC2"])
+
+    def test_ueberholter_wert_setzt_keinen_halt(self):
+        """Noch kein Halt in dieser Woche: ein überholter Wert über der Schwelle setzt auch keinen."""
+        self.assertEqual(limithalt.runde(self.con, self.lage(), jetzt=self.NACH), [])
+        self.assertEqual(self.gehalten(), [])
+
+    def test_ohne_ankuendigung_eine_woche_nach_dem_letzten_reset(self):
+        self.angehalten()
+        lage = {**self.lage(), "angekuendigt_utc": None}                                 # WOCHE2 + 7 Tage = 28.11. 07:00
+        self.assertEqual(len(limithalt.runde(self.con, lage, jetzt=self.NACH)), 1)
+        self.assertEqual(self.gehalten(), [])
+
+    def test_ankuendigung_aus_der_statuszeile(self):
+        """Ohne lage misst die Runde selbst – der angekündigte Reset kommt aus der Sitzung (tokenprognose.reset_angekuendigt)."""
+        self.angehalten()
+        with mock.patch.object(limithalt, "_lage", return_value={"wert": 99.0, "letzter_reset_utc": None, "gemessen_utc": self.VOR}), \
+                mock.patch("amw.tokenprognose.reset_angekuendigt", return_value=limithalt._zeit(self.RESET)):
+            self.assertEqual(len(limithalt.runde(self.con, jetzt=self.NACH)), 1)
+        self.assertEqual(self.gehalten(), [])
 
 
 if __name__ == "__main__":

@@ -8,7 +8,10 @@
 - Höchstens einmal je Woche (seit dem letzten Reset): heben Lead oder Mensch den Halt auf (amw weiter / Workbench), kommt er
   in derselben Woche nicht wieder.
 - Von selbst aufgehoben, wenn der Verbrauch unter der Schwelle liegt (nach dem Wochenwechsel) oder die Einstellung aus ist.
-  Ohne Messung bleibt ein gesetzter Halt stehen."""
+  Ohne Messung bleibt ein gesetzter Halt stehen – außer (A2183) der angekündigte Reset ist vorbei und die letzte Messung älter
+  als er: dann ist ihr Wert überholt (alle Coder angehalten und still, es käme sonst nie eine neue Messung). Die erste neue
+  Messung zählt wieder normal; aus einem überholten Wert entsteht kein neuer Halt."""
+import datetime
 import json
 
 from . import db, kern
@@ -51,21 +54,54 @@ def _lage(con):
         return {}
 
 
+def _zeit(x):
+    """datetime (UTC) aus datetime oder ISO-Text, sonst None."""
+    if isinstance(x, datetime.datetime):
+        return x if x.tzinfo else x.replace(tzinfo=datetime.timezone.utc)
+    if not x:
+        return None
+    try:
+        t = datetime.datetime.fromisoformat(str(x).strip().replace(" ", "T").replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return t if t.tzinfo else t.replace(tzinfo=datetime.timezone.utc)
+
+
+def ueberholt(lage, jetzt=None):
+    """A2183: Ist der letzte Messwert durch den Wochenwechsel überholt? Ja, wenn der angekündigte Reset (Statuszeile der
+    zuletzt gemeldeten Sitzung, sonst eine Woche nach dem letzten beobachteten) vorbei ist und die Messung davor liegt."""
+    gemessen = _zeit(lage.get("gemessen_utc"))
+    reset, letzter = _zeit(lage.get("angekuendigt_utc")), _zeit(lage.get("letzter_reset_utc"))
+    if reset is None and letzter is not None:
+        reset = letzter + datetime.timedelta(days=7)
+    jetzt = _zeit(jetzt) or datetime.datetime.now(datetime.timezone.utc)
+    return bool(gemessen and reset and gemessen < reset <= jetzt)
+
+
 def _an_lead_und_mensch(con, pid):
     return ",".join(dict.fromkeys([k for k in (kern.lead(con, pid), kern.ENTWICKLER) if k]))
 
 
-def runde(con, lage=None):
-    """Dienst-Runde über alle Projekte. lage: {"wert", "letzter_reset_utc"} (Tests); sonst gemessen. Rückgabe: Ereignisse."""
-    lage = _lage(con) if lage is None else lage
-    wert = lage.get("wert")
+def runde(con, lage=None, jetzt=None):
+    """Dienst-Runde über alle Projekte. lage: {"wert", "letzter_reset_utc", "gemessen_utc", "angekuendigt_utc"} (Tests); sonst
+    gemessen. Rückgabe: Ereignisse."""
+    if lage is None:
+        lage = dict(_lage(con))
+        try:
+            from . import tokenprognose
+            lage.setdefault("angekuendigt_utc", tokenprognose.reset_angekuendigt(con))
+        except Exception:                            # noqa: BLE001 – ohne Ankündigung gilt der beobachtete Reset + 7 Tage
+            pass
+    alt = ueberholt(lage, jetzt)                     # A2183: Wochenwechsel vorbei, Messung von davor
+    wert = None if alt else lage.get("wert")
     periode = str(lage.get("letzter_reset_utc") or "ohne Reset")
     ereignisse = []
     for (pid,) in con.execute("SELECT id FROM projekt").fetchall():
         s = schwelle(con, pid)
         halte = aktive(con, pid)
-        if halte and (s is None or (wert is not None and wert < s)):
-            grund = "Halt beim Wochenlimit ist aus" if s is None else f"Wochenlimit bei {wert:.0f} % – unter {s} %"
+        if halte and (s is None or alt or (wert is not None and wert < s)):
+            grund = ("Halt beim Wochenlimit ist aus" if s is None else "Wochenwechsel – alte Messung überholt" if alt
+                     else f"Wochenlimit bei {wert:.0f} % – unter {s} %")
             with db.schreiben(con):
                 con.execute(f"UPDATE sperre SET aufgehoben_utc = ? WHERE id IN ({','.join('?' * len(halte))})",
                             (db.jetzt(), *[h["id"] for h in halte]))
