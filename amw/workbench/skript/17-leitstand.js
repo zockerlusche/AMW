@@ -140,13 +140,17 @@ function lsZeitplan(l) {
         ? t("lst_spaeter", { n: m.verzug_tage }) : m.verzug_tage < 0 ? t("lst_frueher", { n: -m.verzug_tage }) : t("lst_wie_geplant")].filter(Boolean).join(" · "))))));
 }
 /* A2170 (TH157 F7): die Lead-Aufgaben – was der Lead nacheinander abarbeitet; die zugeteilte vorn, gelesene warten auf den Lauf */
+/* vorne nur die Nummer, die ein Mensch kennt: P… bzw. M…; der Planungs-Weckruf heißt „Planung“ (sein Schlüssel ist intern) */
+function lsLeadRef(x) {
+  return x.art === "planung" ? t("lst_la_planung") : x.art === "meilenstein" ? x.schluessel.split("-")[0] : x.schluessel;
+}
 function lsLeadAufgaben(l) {
   const a = l.lead_aufgaben || [];
   if (!a.length) return null;
   return el("section", { class: "ls-block ls-lead" }, el("h2", { class: "ls-lbl" }, t("lst_lead_aufgaben", { n: a.length })),
     el("div", { class: "ls-liste" }, a.map(x => el("button", { type: "button", class: "ls-zeile" + (x.zugeteilt ? " an" : ""), "data-ref": x.schluessel,
         onclick: () => x.aufgabe_id ? aufgabeDialog(x.aufgabe_id) : null },
-      el("span", { class: "ref" }, x.schluessel), el("span", { class: "ls-titel" }, x.titel.replace(/^P\d+ prüfen: /, "")),
+      el("span", { class: "ref" }, lsLeadRef(x)), el("span", { class: "ls-titel" }, x.titel.replace(/^P\d+ prüfen: /, "")),
       el("span", { class: "sehrleise" }, x.zugeteilt ? t("lst_la_zugeteilt") : x.gelesen ? t("lst_la_gelesen") : t("lst_la_wartet"))))));
 }
 function lsEntscheidungen(l) {

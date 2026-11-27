@@ -161,6 +161,9 @@ class Seite(Rundgang):
         self.assertEqual(self.tab.js("[...document.querySelectorAll('.ls-lead .ls-zeile')].map(z => z.dataset.ref)"), [f"P{n}" for n in self.p])
         self.assertTrue(self.tab.js("document.querySelector('.ls-lead .ls-zeile').classList.contains('an')"))   # die zugeteilte vorn
         self.assertIn("beim Lead", self.tab.js("document.querySelector('.ls-lead .ls-zeile').innerText"))
+        # vorne nur Nummern, die ein Mensch kennt – der Schlüssel des Planungs-Weckrufs ist intern (Bild mit Bestand, Lead #34857)
+        self.assertEqual(self.tab.js("lsLeadRef({art: 'planung', schluessel: 'planung:bogen_fertig:50:1868=fertig'})"), "Planung")
+        self.assertEqual(self.tab.js("lsLeadRef({art: 'meilenstein', schluessel: 'M50-fehlt'})"), "M50")
 
     def test_bilder(self):
         self.ueberall("start", "a2170-lead-aufgaben", bereit="document.querySelector('.ls-lead .ls-zeile') && !document.getElementById('ladeanzeige')",

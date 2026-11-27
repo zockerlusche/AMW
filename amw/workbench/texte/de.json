@@ -2749,5 +2749,6 @@
   "lst_lead_aufgaben": "Lead-Aufgaben · {n}",
   "lst_la_zugeteilt": "beim Lead",
   "lst_la_gelesen": "gelesen, wartet auf den Lauf",
-  "lst_la_wartet": "kommt danach"
+  "lst_la_wartet": "kommt danach",
+  "lst_la_planung": "Planung"
 }
