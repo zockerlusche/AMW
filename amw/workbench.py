@@ -875,6 +875,20 @@ def _claude_kurz(c, n=8):
                            "arbeitskopien": (s.get("arbeitskopien") or [])[:3]} for s in (c.get("sitzungen") or [])[:n]]}
 
 
+def _einst_konzept(con, pid, pe):
+    """A2184: die Projektwerte, die D2099 als „fehlt in der Oberfläche“ führte – je mit der Vorgabe, wenn nichts gesetzt ist."""
+    from . import abnahme, buendel_ausloeser, fragentopf, planer, verteilen
+    b = buendel_ausloeser.einstellung(con, pid)
+    wahl = {k: kern.projekt_wahl(con, pid, k) for k in ("verteilen", "veroeffentlichen", "buendel_ausliefern", "thema_freigabe",
+                                                         "grobplan_freigabe", "feinplan_freigabe", "abschluss_freigabe", "sprachpruefung")}
+    return {**wahl, "buendel_n": b["n"], "buendel_x_h": b["x_h"],
+            "planer_tagesgrenze_usd": pe.get("planer_tagesgrenze_usd", planer.TAGESGRENZE_USD),
+            "ausfall_min": pe.get("ausfall_min", verteilen.AUSFALL_MIN), "ruhe_min": pe.get("ruhe_min", verteilen.RUHE_MIN),
+            "eskalation_min": pe.get("eskalation_min", kern.ESKALATION_MIN), "fragen_takt_h": pe.get("fragen_takt_h", fragentopf.TAKT_H),
+            "fragen_frist_h": pe.get("fragen_frist_h", fragentopf.FRIST_H),
+            "abnahme_frist_min": pe.get("abnahme_frist_min") or abnahme.FRIST_S // 60}
+
+
 def _limit_halt(con, pid):
     from . import limithalt
     return limithalt.schwelle(con, pid)                  # None = aus (Feld leer)
@@ -946,6 +960,7 @@ def daten_einstellungen(con, pid, speicher=None):
                         "schwere_befehle": pe.get("schwere_befehle") or [],
                         "info_ablage_h": pe.get("info_ablage_h", INFO_ABLAGE_H),
                         "limit_halt": _limit_halt(con, pid),                            # A1888: leer = aus
+                        **_einst_konzept(con, pid, pe),                                 # A2184 (D2099, W2498): was das Konzept vorsieht
                         "empfehlung": empfehlung.tabelle(con, pid), "empfehlung_standard": empfehlung.STANDARD},
             "agenten": agenten,
             "pc": {**einstellungen.laden(), "datei": einstellungen.pfad(),

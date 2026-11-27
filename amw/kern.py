@@ -461,6 +461,19 @@ def projekt_einstellen(con, pid, von, **werte):
                     from . import dokumente
                     dokumente.online_nach_einstellung(con, pid, v)
                 continue
+            if k in ("buendel_n", "buendel_x_h"):         # A2184: wann ein Bündel entsteht – Prüfung wie buendel_ausloeser.einstellen
+                from . import buendel_ausloeser
+                if not (von == ENTWICKLER or ist_lead(con, pid, von)):
+                    raise AmwFehler(f"{k}: setzt der Lead oder der Mensch")
+                try:
+                    v = buendel_ausloeser.wert_pruefen(k, v)
+                except ValueError as f:
+                    raise AmwFehler(f"{k}: {f}") from None
+                if v is None:
+                    e.pop(k, None)
+                else:
+                    e[k] = v
+                continue
             if k == "planer_tagesgrenze_usd":            # A1970: Kosten der Planer je Projekt und Tag (leer = Vorgabe, 0 = keine)
                 if not (von == ENTWICKLER or ist_lead(con, pid, von)):
                     raise AmwFehler(f"{k}: setzt der Lead oder der Mensch")

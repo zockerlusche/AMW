@@ -158,18 +158,12 @@ class Seiten(Daten, Rundgang):
         herzschlag._stand["hauptschleife"]["zeit"] -= 3600                                  # eine Stunde still: rot
         self.ueberall("start", "start-dienst-rot", bereit="[...document.querySelectorAll('.band-halt b')].some(b => /^(Dienst: Hauptschleife steht|Service: Main loop stalled)$/.test(b.textContent))")
 
-    def test_einstellungen_pruefstufen_und_takt(self):
-        """A1656/A2166: Einstellungen › Freigaben mit Prüfstufen, › Auslieferung mit Release-Takt; die Uhrzeit steht nur bei „täglich“ da."""
-        finde = "[...document.querySelectorAll('#inhalt *')].find(e => e.children.length === 0 && /^(Prüfstufen|Review levels)$/.test(e.textContent.trim()))"
+    def test_einstellungen_freigaben_und_auslieferung(self):
+        """A2184 (vorher A1656): Einstellungen › Freigaben mit den vier Freigaben, › Auslieferung mit dem Bündel ohne Agent."""
+        finde = "[...document.querySelectorAll('#inhalt label')].find(e => e.textContent === t('e_thema_freigabe'))"
         self.ueberall("einstellungen-freigaben", "einstellungen-release", bereit=finde,
                       tun=f"{finde}.scrollIntoView({{ block: 'center' }})", danach="true")
-        self.oeffnen("einstellungen-auslieferung", "document.querySelector('#inhalt input[type=time]')")
-        zeit = self.tab.js("(() => { const s = [...document.querySelectorAll('#inhalt select')].find(x => x.querySelector('option[value=meilenstein]'));"
-                           " const z = s.parentElement.querySelector('input[type=time]');"
-                           " const vorher = getComputedStyle(z).display; s.value = 'taeglich'; s.dispatchEvent(new Event('change'));"
-                           " return [vorher, getComputedStyle(z).display]; })()")
-        self.assertEqual(zeit[0], "none")
-        self.assertNotEqual(zeit[1], "none")
+        self.oeffnen("einstellungen-auslieferung", "[...document.querySelectorAll('#inhalt label')].some(e => e.textContent === t('e_buendel_ausliefern'))")
 
     def test_einstellungen(self):
         self.ueberall("einstellungen", bereit="document.querySelector('#inhalt .einst, #inhalt .karte')")
