@@ -66,7 +66,7 @@ class Seite(Rundgang):
         zeile = self.tab.js("document.querySelector('.ls-pause-zeile[data-k=\"CC1\"]')?.innerText || ''")
         self.assertIn(f"beendet noch: L{self.lauf}", zeile)
         self.assertIn("Gesamtlauf vor dem Bündel", zeile)
-        self.assertIn("Pause – noch nicht alle stehen", self.tab.js("document.querySelector('.ls-pause').innerText"))
+        self.assertIn("Pause – noch nicht alle stehen", self.tab.js("document.querySelector('.ls-pause h2').textContent"))
         self.assertEqual(self.kachel("CC1"), f"beendet noch: L{self.lauf}")
         self.assertEqual(self.kachel("CC2"), "steht")
         self.assertFalse(self.tab.js("!!document.querySelector('.ls-pause-zeile[data-k=\"CC2\"]')"))   # wer steht, steht nicht im Kopf
