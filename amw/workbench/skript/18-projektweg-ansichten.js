@@ -6,6 +6,7 @@
    und 3 – „Meilensteine“ und „Pakete“; nur ein anderer Ort, keine neue Logik */
 const PW_REITER = { 1: ["grob", "meilensteine"], 2: ["feinplan", "pmpakete", "gesamtplan"], 3: ["pakete", "reihenfolge", "zeitplan"] };
 const PW_REIHE_ERST = 14;
+const PW_UNTER_ZULETZT = {};                                              /* Reiter → zuletzt gezeigter Inhalt (Knoten, beim Neuzeichnen umgehängt) */
 /* A2011 (Lead #34150): eigene Adressen der drei Ansichten – Schritt (Index wie PW_SCHRITTE) und Reiter */
 const PW_ADRESSEN = { reihenfolge: [3, "reihenfolge"], zeitplan: [3, "zeitplan"], gesamtplan: [2, "gesamtplan"],
   meilensteine: [1, "meilensteine"], pakete: [2, "pmpakete"] };   /* A2084: Grob- und Feinplan der früheren Planung */
@@ -30,10 +31,11 @@ function pwMitReitern(v, d) {
     class: k === wahl ? "an" : "", "aria-selected": k === wahl ? "true" : "false",
     onclick: () => { zustand.pwReiter = { ...(zustand.pwReiter || {}), [v]: k }; pwStand = null; zeige("projektweg", true); } }, t("pjw_t_" + k))));
   if (wahl === r[0]) return [reiter, ...alt(d)];
-  const platz = el("div", { class: "pjw-unter", "data-ansicht": wahl }, el("div", { class: "sehrleise" }, t("pjw_laedt")));
+  /* A2084: beim Neuzeichnen (Takt) bleibt der letzte Inhalt des Reiters stehen, bis der neue da ist – kein Aufblitzen von „lädt“ */
+  const platz = el("div", { class: "pjw-unter", "data-ansicht": wahl }, ...(PW_UNTER_ZULETZT[wahl] || [el("div", { class: "sehrleise" }, t("pjw_laedt"))]));
   (wahl === "meilensteine" || wahl === "pmpakete" ? holen("/api/planung").then(p => pmAnsicht(p.planansicht, wahl === "meilensteine" ? "grob" : "plan"))
     : wahl === "gesamtplan" ? pwGesamtplan(d) : pwZeitplanDaten().then(z => wahl === "reihenfolge" ? pwReihenfolge(d, z) : pwZeitplan(d, z)))
-    .then(x => platz.replaceChildren(...[].concat(x)))
+    .then(x => { const neu = [].concat(x); PW_UNTER_ZULETZT[wahl] = neu; platz.replaceChildren(...neu); })
     .catch(e => platz.replaceChildren(el("div", { class: "leer" }, t("fehler", { x: e.message || e }))));
   return [reiter, platz];
 }
