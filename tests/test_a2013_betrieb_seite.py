@@ -62,7 +62,9 @@ class Daten(Grund):
         for leer, reset, knapp in ((d(27, 10), d(28, 8), True), (None, d(28, 8), False), (d(29, 10), d(28, 8), False)):
             with self.subTest(leer=leer), mock.patch.object(tokenprognose, "lage_gemerkt", return_value={"wert": 70.0, "leer_utc": leer, "reset_utc": reset,
                                                                                                                        "gemessen_utc": None, "letzter_reset_utc": None}):
-                self.assertEqual(betrieb_seite.woche(self.con)["knapp"], knapp)
+                w = betrieb_seite.woche(self.con)
+                self.assertIsNotNone(w)
+                self.assertEqual((w or {}).get("knapp"), knapp)
         with mock.patch.object(tokenprognose, "lage_gemerkt", return_value=None):
             self.assertIsNone(betrieb_seite.woche(self.con))
 
