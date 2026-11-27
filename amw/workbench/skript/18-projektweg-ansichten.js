@@ -33,7 +33,8 @@ function pwMitReitern(v, d) {
   if (wahl === r[0]) return [reiter, ...alt(d)];
   /* A2084: beim Neuzeichnen (Takt) bleibt der letzte Inhalt des Reiters stehen, bis der neue da ist – kein Aufblitzen von „lädt“ */
   const platz = el("div", { class: "pjw-unter", "data-ansicht": wahl }, ...(PW_UNTER_ZULETZT[wahl] || [el("div", { class: "sehrleise" }, t("pjw_laedt"))]));
-  (wahl === "meilensteine" || wahl === "pmpakete" ? holen("/api/planung").then(p => pmAnsicht(p.planansicht, wahl === "meilensteine" ? "grob" : "plan"))
+  /* abrufen statt holen: holen kehrt nach einem Seitenwechsel nie zurück – zeichnet die Seite neu, bliebe der Reiter bei „lädt“ */
+  (wahl === "meilensteine" || wahl === "pmpakete" ? abrufen("/api/planung").then(p => pmAnsicht(p.planansicht, wahl === "meilensteine" ? "grob" : "plan"))
     : wahl === "gesamtplan" ? pwGesamtplan(d) : pwZeitplanDaten().then(z => wahl === "reihenfolge" ? pwReihenfolge(d, z) : pwZeitplan(d, z)))
     .then(x => { const neu = [].concat(x); PW_UNTER_ZULETZT[wahl] = neu; platz.replaceChildren(...neu); })
     .catch(e => platz.replaceChildren(el("div", { class: "leer" }, t("fehler", { x: e.message || e }))));
