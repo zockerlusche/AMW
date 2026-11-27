@@ -179,9 +179,10 @@ class SeiteOnline(OnlineRundgang):
         self.t, self.m1 = aenderung_an_laufendem(self.con, self.pid)
 
     def test_hinweis_auf_beiden_seiten(self):
-        self.oeffnen("start")
+        # A2216: erst, wenn der Leitstand fertig gezeichnet ist – sonst setzt sein später Abschluss die Sicht zurück (1 von 10 rot, L4236)
+        self.oeffnen("start", "zustand.sicht === 'start' && document.querySelector('#inhalt .ls-leiste') && !document.getElementById('ladeanzeige')")
         self.tab.js("zustand.pwSicht = 2; zustand.pwOffen = true; void zeige('projektweg', true)")
-        self.warten("document.querySelector('.pjw-delta .pjw-nur-pc')")
+        self.warten("zustand.sicht === 'projektweg' && document.querySelector('.pjw-delta .pjw-nur-pc')")
         self.assertEqual(self.tab.js("document.querySelector('.pjw-delta .pjw-nur-pc').textContent"), "freigeben am PC")
         self.assertFalse(self.tab.js(f"!!{WEG}"))
         self.tab.js("void zeige('meilensteine')")
