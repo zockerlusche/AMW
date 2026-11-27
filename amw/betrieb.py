@@ -403,6 +403,27 @@ def _gesamt(con, l):
         return False
 
 
+def mit_browser(befehl, ordner=None):
+    """A2151: rechnet dieser Befehl Browser-Tests (Edge)? Erkennung wie der parallele Runner (testlauf.BROWSER) – im Befehl selbst
+    oder in einem genannten Testmodul (tests.test_x, tests/test_x.py, test_x) im Ordner des Laufs („cd <pfad> &&“ oder ordner)."""
+    import os
+    from . import testlauf
+    text = " ".join(map(str, befehl)) if isinstance(befehl, (list, tuple)) else str(befehl or "")
+    if not text:
+        return False
+    if testlauf.BROWSER.search(text):
+        return True
+    m = re.match(r'\s*cd\s+(?:/d\s+)?("?)([^"&]+?)\1\s*&&', text, re.I)
+    wurzel = (m.group(2).strip() if m else ordner) or ordner
+    if not wurzel:
+        return False
+    for name in sorted(set(re.findall(r"\b(test_\w+)", text))):
+        pfad = os.path.join(wurzel, "tests", name + ".py")
+        if os.path.isfile(pfad) and testlauf.ist_browser(pfad):
+            return True
+    return False
+
+
 def kurz_ohne_tests(befehl, erwartet_min):
     text = " ".join(befehl) if isinstance(befehl, (list, tuple)) else str(befehl or "")
     return bool(text and erwartet_min and erwartet_min <= KURZ_MIN and not TESTLAUF.search(text))
@@ -452,6 +473,8 @@ def _plaetze(schwer, schirm, gpu=0, agent=None, pid=None, gesamt=False):
         p.add(f"agent:{pid}:{agent}")              # je Projekt: gleiche Kennung in zwei Projekten = zwei Agenten, zwei Klone
     if gesamt:
         p.add("gesamt")                            # A1979: ein Gesamtlauf zur Zeit auf dem Rechner (alle Projekte)
+    elif schwer:
+        p.add("neben_gesamt")                      # A2151: ein schwerer Lauf wartet, solange ein Gesamtlauf rechnet
     return p
 
 
@@ -510,17 +533,19 @@ def _besetzt(con, pid, plaetze):
             if b["gpu"]:
                 return f"GPU-Lauf {lauf_nennen(pid, b)} belegt die Grafikkarte", platz
             return f"Lauf mit Fenster {lauf_nennen(pid, b)} läuft noch", platz
+    if plaetze & {"gesamt", "neben_gesamt"}:        # A1979: eine ganze Test-Suite zur Zeit; A2151: ein schwerer Lauf wartet auf sie
+        for b in con.execute("SELECT l.id, l.projekt_id, l.agent, l.beschreibung, l.befehl, l.start_utc, l.erwartet_min, l.braucht_gb"
+                             " FROM lauf l WHERE l.status = 'laeuft' AND " + HIER + " ORDER BY l.id", (rechner(),)).fetchall():
+            if ist_gesamt(b["befehl"]) or _gesamt(con, b):            # auch von Hand oder leicht eingetragen (A2151)
+                if "gesamt" in plaetze:
+                    return f"Gesamtlauf {lauf_nennen(pid, b)} belegt den Rechner – höchstens einer zur Zeit", "gesamt"
+                return f"Gesamtlauf {lauf_nennen(pid, b)} belegt den Rechner – ein schwerer Lauf wartet, bis er fertig ist", "neben_gesamt"
     if "cpu" in plaetze:
         r = con.execute("SELECT l.id FROM lauf l WHERE l.status = 'laeuft' AND l.schwer = 1 AND l.schirm = 0 AND l.gpu = 0 AND " + HIER
                         + " ORDER BY l.id", (rechner(),)).fetchall()
         n = cpu_laeufe()
         if len(r) >= n:
             return f"CPU-Spur voll ({len(r)} von {n} Läufen ohne Fenster: {', '.join('L%d' % x['id'] for x in r)})", "cpu"
-    if "gesamt" in plaetze:                          # A1979: läuft schon eine ganze Test-Suite, wartet die zweite
-        for b in con.execute("SELECT l.id, l.projekt_id, l.agent, l.beschreibung, l.befehl, l.start_utc, l.erwartet_min, l.braucht_gb"
-                             " FROM lauf l WHERE l.status = 'laeuft' AND " + HIER + " ORDER BY l.id", (rechner(),)).fetchall():
-            if ist_gesamt(b["befehl"]):
-                return f"Gesamtlauf {lauf_nennen(pid, b)} belegt den Rechner – höchstens einer zur Zeit", "gesamt"
     if "leicht" in plaetze:                          # A1822: nur leichte zählen – schwere halten leichte nie auf
         r = con.execute("SELECT l.id FROM lauf l WHERE l.status = 'laeuft' AND l.schwer = 0 AND l.schirm = 0 AND l.gpu = 0 AND NOT coalesce("
                         + DAUERLAUF + ", 0) AND " + HIER + " ORDER BY l.id", (rechner(),)).fetchall()
@@ -822,7 +847,8 @@ def _gesperrt(con, pid, wartend, schirm_zu, bis=None, speicher_frei=None):
                 continue                             # passt auch bei leerer Schlange nicht: hält niemanden auf
             if not platz and _grafik_passt_nie(con, w) and not _speicher_fehlt(con, w["projekt_id"], _bedarf(con, w), speicher_frei):
                 continue                             # Grafikspeicher fehlt auch ohne Lauf auf der Grafikkarte (A1673)
-            hier = {platz} if platz else pw          # zu wenig Speicher oder gleich dran: alle seine Plätze
+            hier = {platz} if platz else pw - {"neben_gesamt"}   # zu wenig Speicher oder gleich dran: alle seine Plätze (A2151:
+                                                 # „neben_gesamt“ sperrt nur, wenn er wirklich auf einen Gesamtlauf wartet)
         for p in hier:
             aus.setdefault(p, []).append(w)
     return aus
@@ -892,17 +918,20 @@ def lauf_start(con, pid, agent, beschreibung, rezept=None, schwer=True, schirm=F
         g = fenster.sperrgrund(con, pid, befehl, beschreibung, schirm)
         if g:
             raise kern.AmwFehler(g)
+    roh = json.dumps(list(befehl), ensure_ascii=False) if befehl else None
+    ist_g = ist_gesamt(befehl) or _gesamt(con, {"befehl": roh, "beschreibung": beschreibung, "projekt_id": pid})
+    if not (schwer or dauerlauf) and (ist_g or mit_browser(befehl, ordner)):
+        schwer = True                            # A2151: Gesamtlauf und Browser-Tests sind immer schwer, egal wie angemeldet
     if braucht_gb is None and not (rez and rez["braucht_speicher_gb"]) and schwer:
         braucht_gb = gelernter_bedarf(con, pid, agent, befehl, beschreibung)   # A1641: niemand muss schätzen
     grenze = _grenze(con, pid, braucht_gb or (rez["braucht_speicher_gb"] if rez else None), schwer)   # eigene Angabe geht vor
     if speicher_frei is None:
         speicher_frei = speicher_frei_gb()[0]
-    plaetze = _plaetze(schwer, schirm, gpu, None if dazu else agent, pid, ist_gesamt(befehl))
+    plaetze = _plaetze(schwer, schirm, gpu, None if dazu else agent, pid, ist_g)
     sperre = sperre or fenster_sperre(con, pid, schwer, bool(dazu))   # A1924: Zeitfenster des Projekts
     neben = " ".join(neben.split())[:200] if neben is not None else None
     if neben == "":
         raise kern.AmwFehler("--neben nur mit Grund")
-    roh = json.dumps(list(befehl), ensure_ascii=False) if befehl else None
     leise = leise and not (schwer or schirm or gpu or dauerlauf or selbst or dazu) and not kurz_ohne_tests(befehl, erwartet_min) \
         and not _gesamt(con, {"befehl": roh, "beschreibung": beschreibung, "projekt_id": pid})
     with db.schreiben(con):

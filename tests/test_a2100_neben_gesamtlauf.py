@@ -68,7 +68,7 @@ class Warten(Grund):
             vorn = self.leicht("C")
             lid = self.leicht("B")                                                    # wartet nur auf die leichte Spur
             g = self.gesamt(agent="A")
-            self.assertEqual((self.status(vorn), self.status(lid), self.status(g)), ("laeuft", "angemeldet", "angemeldet"))
+            self.assertEqual((self.status(vorn), self.status(lid), self.status(g)), ("laeuft", "angemeldet", "laeuft"))   # A2151: schwer – startet gleich
             self.ende(vorn, agent="C")
             self.assertEqual((self.status(g), self.status(lid)), ("laeuft", "angemeldet"))
             self.ende(g)
@@ -118,8 +118,11 @@ class Unberuehrt(Grund):
 
     def test_amw_selbst_schwer_fenster_grafik_dauerlauf(self):
         self.gesamt()
-        for agent, k in (("AMW", {"schwer": False, "selbst": True}), ("B", {"schwer": True}), ("C", {"schwer": False, "dauerlauf": True, "braucht_gb": 1})):
+        for agent, k in (("AMW", {"schwer": False, "selbst": True}), ("C", {"schwer": False, "dauerlauf": True, "braucht_gb": 1})):
             self.assertEqual(self.status(self.start("Eins", agent, "x", befehl=TESTS, **{"leise": True, **k})), "laeuft", k)
+        b = self.start("Eins", "B", "x", befehl=TESTS, leise=True, schwer=True)      # A2151: ein schwerer Lauf wartet auf den Gesamtlauf
+        self.assertEqual(self.status(b), "angemeldet")
+        self.assertIn("ein schwerer Lauf wartet", self.grund(b))
         with mock.patch("amw.schirm.sperrgrund", return_value=None):
             self.assertEqual(self.status(self.start("Eins", "D", "Fenster", schwer=False, schirm=True, befehl=TESTS, leise=True)), "laeuft")
 
