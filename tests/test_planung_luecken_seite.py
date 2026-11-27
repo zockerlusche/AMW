@@ -31,7 +31,7 @@ class PlanungLuecken(Rundgang):
     def test_ohne_luecken_keine_zeile(self):
         themen.verweise_setzen(self.con, self.pid, "TL", self.aid, [f"TH{self.tid}"])
         self.oeffnen("planung", "document.querySelector('#inhalt .reiter, #inhalt .leer, #inhalt h1')")
-        self.warten("typeof zustand === 'object' && zustand.sicht === 'planung' && document.querySelector('#inhalt .signal')")
+        self.warten("typeof zustand === 'object' && zustand.sicht === 'planung' && document.querySelector('#inhalt .seitenkopf') && document.querySelector('#inhalt .reiter')")   # A2084: keine Ampel-Chips mehr
         self.assertFalse(self.tab.js(f"!!{self.ZEILE}"))
 
     def test_bilder(self):

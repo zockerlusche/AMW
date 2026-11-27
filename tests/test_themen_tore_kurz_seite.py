@@ -42,7 +42,7 @@ class ToreKurz(Rundgang):
         self.warten("document.querySelector('.th-thema h2')?.textContent === 'Anmeldung'")
         self.warten(self.DICH)
         self.tab.js(f"{self.DICH}.querySelector('[data-sprung=meilensteine]').click()")
-        self.warten("zustand.sicht === 'planung' && document.querySelector('#inhalt .pm-ansicht')")
+        self.warten("zustand.sicht === 'projektweg' && document.querySelector('#inhalt .pm-ansicht')")   # A2084: Meilensteine im Projektweg
 
     def test_ohne_handlungsbedarf_keine_zeile(self):
         """Regel 4/7: muss der Mensch nichts tun, steht unter den Chips nichts – auch nicht, wenn Co und Lead freigeben."""

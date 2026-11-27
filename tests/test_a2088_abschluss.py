@@ -468,7 +468,7 @@ class SeiteAlt(Seite):
         self.assertFalse(self.tab.js("[...document.querySelectorAll('.pjw-ansicht button')].some(b => b.textContent === t('pjw_abnehmen_m', { m: 'M1' }))"))
         self.tab.js(f"{knopf}.click()")
         self.assertIn("der Prüfer sah den Code nicht", self.rueckfrage(False))
-        self.oeffnen("planung", "document.querySelector('#inhalt .pm-zeile')")
+        self.oeffnen("meilensteine", "document.querySelector('#inhalt .pm-zeile')")
         self.tab.js(f"document.querySelector('#inhalt .th-zeile[data-ms=\"{self.m}\"]').click()")
         self.warten("document.querySelector('[data-h=ab-ja]')")
         self.tab.js("document.querySelector(\'[data-h=ab-ja]\').click()")
@@ -501,7 +501,7 @@ class SeiteNichtPruefbar(Seite):
         self.assertTrue(self.tab.js(f"!!{knopf}"))                                          # verboten ist es dem Menschen nicht
         self.tab.js(f"{knopf}.click()")
         self.assertIn("nicht prüfbar, Belege fehlen", self.rueckfrage(False))
-        self.oeffnen("planung", "document.querySelector('#inhalt .pm-zeile')")              # Planung › Meilensteine: dieselbe Rückfrage
+        self.oeffnen("meilensteine", "document.querySelector('#inhalt .pm-zeile')")              # Meilensteine (A2084: im Projektweg): dieselbe Rückfrage
         self.tab.js(f"document.querySelector('#inhalt .th-zeile[data-ms=\"{self.m}\"]').click()")
         self.warten("document.querySelector('[data-h=ab-ja]')")
         self.assertEqual(self.tab.js("document.querySelector('[data-h=ab-ja]').textContent"), "Trotz Vorbehalt abnehmen")
