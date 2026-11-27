@@ -498,9 +498,14 @@ class Seite(Wiederholt, Grund):
             with self.subTest(gruppe=g):
                 self.oeffnen("einstellungen-" + g, f"document.querySelector('.eg-zeile.an[data-g={g}]')"
                              f" && document.querySelectorAll('.eg-inhalt[data-g={g}] .einst > .karte > h3').length === {len(b)}")   # fertig gezeichnet
-                self.assertEqual(self.tab.js("document.querySelector('.eg-zeile.an').dataset.g"), g)
-                self.assertEqual(bloecke(), b)
-                self.assertFalse(self.tab.js("/null|undefined/.test(document.querySelector('.einst').innerText)"))
+                stand = None
+                for _ in range(20):                                       # die Seite zeichnet beim Start zweimal: Gruppe und Blöcke in einem Schritt lesen
+                    stand = self.tab.js("(() => { const z = document.querySelector('.eg-zeile.an'); return z ? z.dataset.g : null; })()"), bloecke()
+                    if stand[0] == g and stand[1]:
+                        break
+                    time.sleep(0.3)
+                self.assertEqual(stand, (g, b))
+                self.assertFalse(self.tab.js("/null|undefined/.test(document.querySelector('.einst')?.innerText || '')"))
         # Dieser PC: Betriebsart mit drei Karten, genau eine gewählt; darunter die Liste der Verbindungen (mindestens die Workbench selbst)
         self.oeffnen("einstellungen-pc", "document.querySelector('.ba-karte')")
         self.assertEqual(self.tab.js("[...document.querySelectorAll('.ba-karte')].map(k => k.dataset.art)"), ["pc", "server", "cloud"])
