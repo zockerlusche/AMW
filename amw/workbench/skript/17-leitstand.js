@@ -144,14 +144,20 @@ function lsZeitplan(l) {
 function lsLeadRef(x) {
   return x.art === "planung" ? t("lst_la_planung") : x.art === "meilenstein" ? x.schluessel.split("-")[0] : x.schluessel;
 }
+const LS_LEAD_ERST = 6;                              /* wie „Für dich“ (A2113): höchstens 6, die übrigen hinter „n weitere ›“ (Lead #34945) */
 function lsLeadAufgaben(l) {
   const a = l.lead_aufgaben || [];
   if (!a.length) return null;
+  const reihe = [...a.filter(x => x.zugeteilt), ...a.filter(x => !x.zugeteilt)];          /* die zugeteilte und die gebündelten vorn */
+  const zeile = x => el("button", { type: "button", class: "ls-zeile" + (x.zugeteilt ? " an" : ""), "data-ref": x.schluessel, title: x.stand || "",
+      onclick: () => x.aufgabe_id ? aufgabeDialog(x.aufgabe_id) : null },
+    el("span", { class: "ref" }, lsLeadRef(x)), el("span", { class: "ls-titel" }, x.kurz || x.titel),
+    el("span", { class: "sehrleise" }, x.zugeteilt ? t("lst_la_zugeteilt") : x.gelesen ? t("lst_la_gelesen") : t("lst_la_wartet")));
+  const rest = reihe.slice(LS_LEAD_ERST);
   return el("section", { class: "ls-block ls-lead" }, el("h2", { class: "ls-lbl" }, t("lst_lead_aufgaben", { n: a.length })),
-    el("div", { class: "ls-liste" }, a.map(x => el("button", { type: "button", class: "ls-zeile" + (x.zugeteilt ? " an" : ""), "data-ref": x.schluessel,
-        onclick: () => x.aufgabe_id ? aufgabeDialog(x.aufgabe_id) : null },
-      el("span", { class: "ref" }, lsLeadRef(x)), el("span", { class: "ls-titel" }, x.titel.replace(/^P\d+ prüfen: /, "")),
-      el("span", { class: "sehrleise" }, x.zugeteilt ? t("lst_la_zugeteilt") : x.gelesen ? t("lst_la_gelesen") : t("lst_la_wartet"))))));
+    el("div", { class: "ls-liste" }, reihe.slice(0, LS_LEAD_ERST).map(zeile)),
+    rest.length ? el("details", { class: "ls-lead-mehr" }, el("summary", { class: "verweis" }, t("pjw_n_weitere", { n: rest.length }) + " ›"),
+      el("div", { class: "ls-liste" }, rest.map(zeile))) : null);
 }
 function lsEntscheidungen(l) {
   const e = l?.entscheidungen || [];

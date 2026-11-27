@@ -189,8 +189,10 @@ class Seite(Rundgang):
         m = planung.bogen_neu(self.con, self.pid, "TL", "Bauen", ziel="Z", abnahme="Vorführung")
         planung.bogen_status(self.con, self.pid, "TL", m, "aktiv")
         self.p = []
-        for i, titel in enumerate(("Spielstand speichern", "Spielstand laden")):
+        self.aid = []
+        for i, titel in enumerate(("Spielstand speichern", "Spielstand laden", "Menü", "Ton", "Grafik", "Steuerung", "Hilfe", "Abspann")):
             aid = planung.schritt_setzen(self.con, self.pid, "TL", titel=titel, bogen_id=m, agent="CC1")
+            self.aid.append(aid)
             with db.schreiben(self.con):
                 self.p.append(db.einfuegen(self.con, "pruefung", projekt_id=self.pid, aufgabe_id=aid, zweig=f"a{aid}", sha="abc1234def",
                                            bauer="CC1", pruefer="TL", angefragt_utc=f"2026-11-26T10:0{i}:00Z"))
@@ -198,7 +200,13 @@ class Seite(Rundgang):
 
     def test_liste_im_leitstand(self):
         self.oeffnen("start", "document.querySelector('.ls-lead .ls-zeile')")
-        self.assertEqual(self.tab.js("[...document.querySelectorAll('.ls-lead .ls-zeile')].map(z => z.dataset.ref)"), [f"P{n}" for n in self.p])
+        zeilen = "[...document.querySelectorAll('.ls-lead > .ls-liste .ls-zeile')]"
+        self.assertEqual(self.tab.js(f"{zeilen}.map(z => z.dataset.ref)"), [f"P{n}" for n in self.p[:6]])   # höchstens 6 (Lead #34945)
+        self.assertEqual(self.tab.js("document.querySelector('.ls-lead-mehr > summary').textContent"), "2 weitere ›")
+        self.assertEqual(self.tab.js("document.querySelectorAll('.ls-lead-mehr .ls-zeile').length"), 2)
+        # die Zeile ohne Zweig@Stand: „A… Titel · Bauer“, der Stand nur als Hinweis
+        self.assertEqual(self.tab.js(f"{zeilen}[0].querySelector('.ls-titel').textContent"), f"A{self.aid[0]} Spielstand speichern · CC1")
+        self.assertEqual(self.tab.js(f"{zeilen}[0].title"), f"a{self.aid[0]}@abc1234d")
         self.assertTrue(self.tab.js("document.querySelector('.ls-lead .ls-zeile').classList.contains('an')"))   # die zugeteilte vorn
         self.assertIn("beim Lead", self.tab.js("document.querySelector('.ls-lead .ls-zeile').innerText"))
         # vorne nur Nummern, die ein Mensch kennt – der Schlüssel des Planungs-Weckrufs ist intern (Bild mit Bestand, Lead #34857)

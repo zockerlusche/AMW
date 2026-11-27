@@ -44,6 +44,8 @@ def liste(con, pid):
         auf_weg = p["bogen_id"] in aktiv
         aus.append({"schluessel": f"P{p['id']}", "art": "pruefung",
                     "titel": f"P{p['id']} prüfen: A{p['aufgabe_id']} „{p['titel'] or '?'}“ auf {p['zweig']}@{p['sha'][:8]} (von {p['bauer']})",
+                    "kurz": f"A{p['aufgabe_id']} {p['titel'] or '?'} · {p['bauer']}",          # für den Leitstand, ohne Zweig@Stand
+                    "stand": f"{p['zweig']}@{p['sha'][:8]}",
                     "befehl": f"amw pruefung zeige {p['id']} · Urteil: amw pruefung gruen|rot {p['id']} --bemerkung …",
                     "seit_utc": p["angefragt_utc"], "kritisch": (0 if auf_weg else 1, 0 if stapel else 1), "aufgabe_id": p["aufgabe_id"],
                     "gelesen": gelesen.get(p["id"], "") >= (p["angefragt_utc"] or "")})

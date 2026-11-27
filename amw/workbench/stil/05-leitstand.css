@@ -69,6 +69,9 @@
 .ls-lead .ls-liste { display: flex; flex-direction: column; gap: 6px; }
 .ls-lead .ls-zeile { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; }
 .ls-lead .ref { white-space: nowrap; }
+.ls-lead-mehr { margin-top: 6px; }
+.ls-lead-mehr > summary { cursor: pointer; list-style: none; }
+.ls-lead-mehr > .ls-liste { margin-top: 6px; }
 .ls-lead .ls-titel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ls-lead .ls-zeile.an { border-color: var(--text); }
 @media (max-width: 760px) { .ls-lead .ls-zeile { grid-template-columns: auto minmax(0, 1fr); } .ls-lead .ls-zeile > :last-child { grid-column: 2; } }
