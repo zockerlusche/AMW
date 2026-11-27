@@ -511,7 +511,7 @@ class Seite(Wiederholt, Grund):
         self.oeffnen("einstellungen-benutzer", "document.querySelector('.eg-inhalt[data-g=benutzer] .pruef[data-pruef]')")
         self.assertEqual(self.tab.js("[...document.querySelectorAll('.pruef[data-pruef]')].map(x => x.dataset.pruef)"), ["seite"])
         # Handy: erst die Liste, nach der Wahl der Inhalt mit Zurück
-        self.groesse("handy")
+        self.tab.senden("Emulation.setDeviceMetricsOverride", width=390, height=844, deviceScaleFactor=1, mobile=True)   # Handy
         self.oeffnen("einstellungen", "document.querySelector('.eg-liste')")
         self.tab.js("zustand.einstOffen = false; void zeige('einstellungen', true)")
         self.warten("getComputedStyle(document.querySelector('.eg-inhalt')).display === 'none'")
