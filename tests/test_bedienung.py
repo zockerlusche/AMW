@@ -496,7 +496,8 @@ class Seite(Wiederholt, Grund):
         self.assertEqual(bloecke(), erwartet["projekt"])
         for g, b in erwartet.items():
             with self.subTest(gruppe=g):
-                self.oeffnen("einstellungen-" + g, f"document.querySelector('.eg-inhalt[data-g={g}] .karte') && document.querySelector('.eg-zeile.an[data-g={g}]')")
+                self.oeffnen("einstellungen-" + g, f"document.querySelector('.eg-zeile.an[data-g={g}]')"
+                             f" && document.querySelectorAll('.eg-inhalt[data-g={g}] .einst > .karte > h3').length === {len(b)}")   # fertig gezeichnet
                 self.assertEqual(self.tab.js("document.querySelector('.eg-zeile.an').dataset.g"), g)
                 self.assertEqual(bloecke(), b)
                 self.assertFalse(self.tab.js("/null|undefined/.test(document.querySelector('.einst').innerText)"))
