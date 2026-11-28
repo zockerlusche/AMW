@@ -438,6 +438,7 @@ def planen_mit_nachbesserung(con, pid, boegen, zeilen, hinweis, modell, prog=Non
 
 def planen(con, pid, zeilen, hinweis, modell, prog=None, zusatz=None):
     """Der Feinplaner selbst, in einem leeren eigenen Ordner (wie ein Platz). Rückgabe {"ergebnis", "usd", "fehler"}."""
+    from . import planer
     r = claude_start.zuarbeit(con, "feinplan", lambda klon: AUFTRAG + "\n\nDateien: " + ", ".join(_dateien(con, pid, zeilen, hinweis, klon)),
                               modell, EFFORT, prog=prog, zusatz=zusatz, frist_s=FRIST_S)    # A2304
     erg = r.get("ergebnis") or {}

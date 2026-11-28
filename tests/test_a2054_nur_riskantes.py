@@ -101,7 +101,7 @@ class Regeln(Grund):
             with self.subTest(pfad=pfad):
                 self.assertIn("pruefung", self.regeln({pfad: "X = 1\n"}, name="z-" + pfad.split("/")[1][:-3]))
         self.assertNotIn("pruefung", self.regeln({"lib/stufe.py": "X = 1\n"}, name="z-gegen"))          # Gegenprobe
-        self.assertIn("v4", riskant.VERSION)                       # v2 A2070, v4 A2300
+        self.assertIn("v4", riskant.VERSION)                       # v2 A2070, v4 A2300 (A2304 ohne eigene Fassung)
 
     def test_tests_geschwaecht(self):
         self.assertIn("tests_geschwaecht", self.regeln({}, weg=("tests/test_x.py",), name="z-weg"))

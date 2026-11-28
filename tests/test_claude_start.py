@@ -134,6 +134,15 @@ class Zuarbeit(unittest.TestCase):
             with self.subTest(kw=kw), self.assertRaises(claude_start.StartFehler):
                 self.laufen(**kw)
 
+    def test_feinplaner_liest_die_antwort(self):
+        """L4446: der Erfolgsweg nach zuarbeit (JSON aus der Antwort) – vorher fehlte dort der Import von planer."""
+        from amw import feinplanung
+        r = {"rc": 0, "ergebnis": {"result": '{"pakete": []}', "total_cost_usd": 0.12}}
+        with mock.patch.object(claude_start, "zuarbeit", return_value=r) as z:
+            aus = feinplanung.planen(None, 1, [], None, "sonnet")
+        self.assertEqual(aus, {"ergebnis": "{\"pakete\": []}", "usd": 0.12, "fehler": None})
+        self.assertEqual(z.call_args.args[1], "feinplan")
+
     def test_art_nur_ein_wort(self):
         with mock.patch("amw.arbeiter.laufen") as laufen, self.assertRaises(claude_start.StartFehler):
             claude_start.zuarbeit(None, "../x", lambda k: "", "haiku", "low")
