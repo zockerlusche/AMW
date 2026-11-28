@@ -95,6 +95,9 @@ def ausfall(lauf, ereignisse=None, roh=None):
     for x in ereignisse:                                               # 1. Fehlerfeld, das Claude Code selbst setzt
         if isinstance(x, dict) and x.get("type") == "assistant" and (art := AUSFALL_FEHLERFELD.get(str(x.get("error") or ""))):
             return {"art": art, "beleg": f"Fehler {x['error']}"}
+        if isinstance(x, dict) and x.get("type") == "rate_limit_event" and (x.get("rate_limit_info") or {}).get("status") == "rejected":
+            i = x["rate_limit_info"]                                   # wie A2288 (messung.limit_aus_lauf): abgewiesen = Limit
+            return {"art": "Limit", "beleg": f"abgewiesen ({i.get('rateLimitType') or 'Limit'})"}
     if e and (e.get("is_error") or e.get("subtype") not in (None, "success")):   # 2. result-Ereignis mit Fehler
         if (s := e.get("api_error_status")) in AUSFALL_STATUS:
             return {"art": AUSFALL_STATUS[s], "beleg": f"HTTP {s}: {str(e.get('result') or '')[:200]}"}

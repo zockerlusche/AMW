@@ -61,6 +61,9 @@ class Erkennen(unittest.TestCase):
                                                   "result": "API Error: 401 OAuth token has expired"}]),
                             ("Limit", [INIT, {"type": "assistant", "error": "rate_limit", "message": {"content": [
                                 {"type": "text", "text": "You've hit your limit · resets 3pm"}]}}]),
+                            ("Limit", [INIT, {"type": "rate_limit_event", "rate_limit_info": {"status": "rejected",
+                                                                                              "rateLimitType": "five_hour"}},
+                                       {"type": "result", "subtype": "success", "is_error": True, "result": ""}]),
                             ("Netz", [INIT, {"type": "result", "subtype": "success", "is_error": True,
                                              "result": "API Error: Connection error."}])):
             with self.subTest(art=art):
