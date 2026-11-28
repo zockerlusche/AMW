@@ -346,6 +346,17 @@ def neu_planen(con, pid, von, bid, hinweis=None) -> dict:
     return anstossen(con, pid, boegen, von=von, hinweis=hinweis)
 
 
+def antworten_text(con, pid, zeilen):
+    """A2195: Antworten auf die Fragen, die frühere Feinpläne dieser Meilensteine gestellt haben – Teil von hinweise.md."""
+    nrs = {f"M{b['nr']}" for b in zeilen}
+    aus = []
+    for f in kern.antworten_an_amw(con, pid, "Feinplan "):
+        kopf = f["kurz"][len("Feinplan "):].split(":", 1)[0]
+        if nrs & {x.strip() for x in kopf.split(",")}:
+            aus.append(f"- F{f['id']} {f['kurz']}\n  Antwort ({f['von'] or '–'}): {f['antwort']}")
+    return ("\n## Antworten auf deine Fragen (gelten für diesen Plan)\n\n" + "\n".join(aus) + "\n") if aus else ""
+
+
 def _dateien(con, pid, zeilen, hinweis, ordner):
     from . import grobplan, planer
     os.makedirs(os.path.join(ordner, "themen"), exist_ok=True)
@@ -381,7 +392,7 @@ def _dateien(con, pid, zeilen, hinweis, ordner):
                                                              or "(keine)") + "\n"
     gebaut = [f"- TH{tid}: A{i} {t}" for tid in themen for i, t in planer.gebaut_zum_thema(con, pid, tid)]
     teile["gebaut.md"] = "# Schon gebaut zu diesen Themen\n\n" + ("\n".join(gebaut) or "(nichts)") + "\n"
-    teile["hinweise.md"] = "# Hinweise des Menschen\n\n" + ((hinweis or "").strip() or "(keine)") + "\n"
+    teile["hinweise.md"] = "# Hinweise des Menschen\n\n" + ((hinweis or "").strip() or "(keine)") + "\n" + antworten_text(con, pid, zeilen)
     teile["schema.md"] = "# Antwort-Format\n\n" + SCHEMA_TEXT + "\n"
     teile["sperrliste.md"] = sperrliste_text(con, pid)                       # A2067
     from . import arbeiter

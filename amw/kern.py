@@ -1899,7 +1899,14 @@ def frage_antworten(con, pid, fid, antwort_art, antwort, kanal, von=ENTWICKLER, 
                          bemerkung=f"Anmerkung zur Antwort auf F{fid} (Option {antwort})")
         art = "frage" if antwort_art == "rueckfrage" else "antwort"
         nid = None
-        if f["von"] != von:
+        if f["von"] == "AMW" and von != "AMW":            # A2195: Frage der AMW (Planer) – kein Agent, den die Antwort weckt
+            an = ",".join(r[0] for r in con.execute("SELECT kennung FROM agent WHERE projekt_id = ? AND rolle = 'lead'"
+                                                       " AND entfernt_utc IS NULL AND kennung <> ?", (pid, von)))
+            if an:                                       # der Planer liest sie selbst (antworten_an_amw), der Lead als Info
+                voll = f"{antwort} – {anmerkung}" if anmerkung else antwort
+                nid, _ = _posten(con, pid, von, an, "info", f"{von} hat F{fid} der AMW beantwortet: {' '.join(voll.split())[:100]}",
+                                 text=f"{f['kurz']}\n\nAntwort: {voll}", aufgabe_id=f["aufgabe_id"], bezug=f"F{fid}")
+        elif f["von"] != von:
             voll = f"{antwort} – {anmerkung}" if anmerkung else antwort
             nid, _ = _posten(con, pid, von, f["von"], art, f"{'Rückfrage' if art == 'frage' else 'Antwort'} zu F{fid}: {' '.join(voll.split())[:120] if anmerkung else voll[:120]}",
                              text=voll if len(voll) > 120 or anmerkung else None, aufgabe_id=f["aufgabe_id"], bezug=f"F{fid}")
@@ -1933,6 +1940,20 @@ def frage_antworten(con, pid, fid, antwort_art, antwort, kanal, von=ENTWICKLER, 
             if con.execute("SELECT 1 FROM frage WHERE id = ? AND status = 'offen'", (n,)).fetchone():
                 frage_antworten(con, pid, n, "text", f"Antwort auf F{fid}: {antwort}"[:2000], kanal, von="AMW")
     return status
+
+
+def antworten_an_amw(con, pid, praefix=None):
+    """A2195: beantwortete Fragen der AMW (Planer) – [{id, kurz, antwort, von, utc}], älteste zuerst; antwort mit dem Text der Option.
+    praefix: nur Fragen, deren Satz so beginnt (z. B. „Feinplan M14“). Der Planer liest sie beim nächsten Lauf (hinweise.md)."""
+    sql = ("SELECT f.id, f.kurz, f.antwort_utc, (SELECT v.text FROM frage_verlauf v WHERE v.frage_id = f.id AND v.art = 'antwort'"
+           " ORDER BY v.id DESC LIMIT 1) AS antwort, (SELECT v.von FROM frage_verlauf v WHERE v.frage_id = f.id AND v.art = 'antwort'"
+           " ORDER BY v.id DESC LIMIT 1) AS wer FROM frage f WHERE f.projekt_id = ? AND f.von = 'AMW' AND f.status = 'beantwortet'")
+    par = [pid]
+    if praefix:
+        sql += " AND substr(f.kurz, 1, ?) = ?"
+        par += [len(praefix), praefix]
+    return [{"id": r["id"], "kurz": r["kurz"], "antwort": r["antwort"] or "", "von": r["wer"], "utc": r["antwort_utc"]}
+            for r in con.execute(sql + " ORDER BY f.id", par)]
 
 
 def frage_nachtrag(con, pid, von, fid, text):
