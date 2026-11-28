@@ -118,8 +118,11 @@ def ereignis_aus(d, sitzung):
     Schnittstelle (isApiErrorMessage, Feld error, synthetische Antwort, Systemzeile mit Fehler) – nie, was im Gespräch steht."""
     if not isinstance(d, dict):
         return None
-    msg = d.get("message") if isinstance(d.get("message"), dict) else {}
-    fehler = (d.get("isApiErrorMessage") is True or isinstance(d.get("error"), str) or msg.get("model") == "<synthetic>"
+    roh_msg = d.get("message")
+    msg = roh_msg if isinstance(roh_msg, dict) else {}
+    feld = d.get("error")
+    feld = feld if isinstance(feld, str) else None
+    fehler = (d.get("isApiErrorMessage") is True or feld is not None or msg.get("model") == "<synthetic>"
               or (d.get("type") == "system" and d.get("level") == "error"))
     if not fehler:
         return None
@@ -127,12 +130,12 @@ def ereignis_aus(d, sitzung):
     art = None
     if _LIMIT.search(text):
         art = "limit"
-    elif _FEHLER_FELD.get(d.get("error")) or _RATE.search(text):
+    elif (feld is not None and _FEHLER_FELD.get(feld)) or _RATE.search(text):
         art = "rate_limit"
     if not art:
         return None
     zeit = _zeit(d.get("timestamp"))
-    if not zeit:
+    if zeit is None:                                            # Zeit unlesbar: übersprungen, zählt als Lücke
         return None
     fenster = None
     if art == "limit":
@@ -183,13 +186,16 @@ def protokolle(con, pid, basis=None):
 
 def ereignisse(con, pid, ab=None, bis=None, basis=None):
     """Alle Limit- und Rate-Limit-Ereignisse der Sitzungen dieses Projekts, zeitlich sortiert, doppelte (gleiche Sitzung,
-    Zeit, Art) einmal. ab/bis: ISO-Zeit oder datetime (ab einschließlich, bis ausschließlich)."""
+    Zeit, Art) einmal. ab/bis: ISO-Zeit oder datetime (ab einschließlich, bis ausschließlich). Ereignisse mit unlesbarer
+    Zeit werden übersprungen (Lücke)."""
     ab, bis = (_zeit(x) if isinstance(x, str) else x for x in (ab, bis))
     erg, gesehen = [], set()
     for sid, kennung, pfad in protokolle(con, pid, basis):
         for e in lesen(pfad, sid):
             schl = (e["sitzung"], e["zeit_utc"], e["art"])
             z = _zeit(e["zeit_utc"])
+            if z is None:
+                continue
             if schl in gesehen or (ab and z < ab) or (bis and z >= bis):
                 continue
             gesehen.add(schl)
@@ -212,13 +218,16 @@ def _beginn(z, einheit):
 
 def zusammenfassen(liste, einheit="tag"):
     """Je Zeitraum (UTC; stunde | tag | woche ab Montag | monat): Anzahl je Art und Fenster, betroffene Sitzungen,
-    erstes und letztes Ereignis. Sortiert nach Beginn; nur Zeiträume mit Ereignissen."""
+    erstes und letztes Ereignis. Sortiert nach Beginn; nur Zeiträume mit Ereignissen. Ereignisse mit unlesbarer Zeit
+    werden übersprungen (Lücke)."""
     if einheit not in EINHEITEN:
         raise ValueError(einheit)
     gruppen = {}
     for e in liste:
-        z = _zeit(e["zeit_utc"])
-        g = gruppen.setdefault(_beginn(z, einheit), {"limit": 0, "rate_limit": 0, "fenster": {}, "sitzungen": set(),
+        z = _zeit(e.get("zeit_utc"))
+        if z is None:
+            continue
+        g =gruppen.setdefault(_beginn(z, einheit), {"limit": 0, "rate_limit": 0, "fenster": {}, "sitzungen": set(),
                                                      "erstes_utc": e["zeit_utc"], "letztes_utc": e["zeit_utc"]})
         g[e["art"]] += 1
         if e.get("fenster"):

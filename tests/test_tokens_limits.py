@@ -126,7 +126,30 @@ class Ereignisse(Grundlage):
         except Exception:
             self.skipTest("keine Zeitzonen-Daten")
         e = tl.ereignis_aus(fehler("2026-11-20T10:00:00Z", "5-hour limit reached ∙ resets 3pm (Europe/Berlin)"), S1)
+        self.assertIsNotNone(e)
+        assert e is not None
         self.assertEqual(e["reset_utc"], "2026-11-20T14:00:00Z")
+
+    def test_kaputte_zeit_bricht_nichts_ab(self):
+        """A2299: Ein Ereignis mit unlesbarer Zeit wird übersprungen (Lücke), die anderen kommen durch."""
+        for roh in ("gestern", "", None, 12345, "2026-13-40T99:00:00Z"):
+            self.assertIsNone(tl.ereignis_aus(fehler(roh, "5-hour limit reached"), S1))
+        self.assertIsNone(tl.ereignis_aus(fehler("kaputt", "API Error: 429", error={"type": "rate_limit_error"}), S1))
+        self.protokoll(self.eigen, S1, [fehler("2026-11-20T10:00:00Z", "5-hour limit reached"),
+                                        fehler("kaputt", "5-hour limit reached"),
+                                        fehler(None, "API Error: 429 rate_limit_error", error="rate_limit"),
+                                        fehler("2026-11-22T10:00:00Z", "Weekly limit reached")])
+        liste = tl.ereignisse(self.con, self.pid, ab="2026-11-01T00:00:00Z", bis="2026-12-01T00:00:00Z", basis=self.basis)
+        self.assertEqual([e["zeit_utc"] for e in liste], ["2026-11-20T10:00:00Z", "2026-11-22T10:00:00Z"])
+        # auch wenn ein gelesenes Ereignis eine unlesbare Zeit trägt: übersprungen, kein TypeError beim Vergleich mit ab/bis
+        kaputt = {"zeit_utc": "kaputt", "art": "limit", "fenster": None, "reset_utc": None, "sitzung": S1}
+        gut = {"zeit_utc": "2026-11-21T10:00:00Z", "art": "limit", "fenster": None, "reset_utc": None, "sitzung": S1}
+        with mock.patch.object(tl, "lesen", return_value=[dict(kaputt), dict(gut)]):
+            liste = tl.ereignisse(self.con, self.pid, ab="2026-11-01T00:00:00Z", bis="2026-12-01T00:00:00Z",
+                                  basis=self.basis)
+        self.assertEqual([e["zeit_utc"] for e in liste], ["2026-11-21T10:00:00Z"])
+        z = tl.zusammenfassen([kaputt, dict(kaputt, zeit_utc=None), gut], "tag")
+        self.assertEqual([(x["beginn_utc"], x["gesamt"]) for x in z], [("2026-11-21T00:00:00Z", 1)])
 
     def test_ab_bis(self):
         self.protokoll(self.eigen, S1, [fehler("2026-11-20T10:00:00Z", "5-hour limit reached"),
