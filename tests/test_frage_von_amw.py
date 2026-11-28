@@ -44,13 +44,13 @@ class FrageVonAmw(unittest.TestCase):
         a = kern.antworten_an_amw(self.con, self.pid)
         self.assertEqual([(x["id"], x["antwort"], x["von"]) for x in a], [(fid, "A) ja, beides", "TL")])
         self.assertEqual(self.info("AMW"), [])                                      # keine Nachricht an die AMW
-        self.assertTrue(any(f"F{fid}" in k for k in self.info("TL2")))             # der andere Lead als Info
-        self.assertFalse(any(f"F{fid}" in k for k in self.info("TL")))             # wer antwortet, bekommt keine Info von sich
+        self.assertTrue(any(f"hat F{fid} der AMW beantwortet" in k for k in self.info("TL2")))   # der andere Lead als Info
+        self.assertFalse(any(f"hat F{fid} der AMW beantwortet" in k for k in self.info("TL")))   # wer antwortet: keine Info von sich
 
     def test_mensch_beantwortet_frage_der_amw(self):
         fid = self.frage("Kommst du voran?", an="entwickler")
         self.assertEqual(kern.frage_antworten(self.con, self.pid, fid, "text", "ja, gleich fertig", "seite"), "beantwortet")
-        self.assertTrue(any(f"F{fid}" in k for k in self.info("TL")))
+        self.assertTrue(any(f"hat F{fid} der AMW beantwortet" in k for k in self.info("TL")))
         self.assertEqual(self.info("AMW"), [])
 
     def test_rueckfrage_bleibt_offen(self):
