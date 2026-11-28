@@ -27,4 +27,14 @@
 .bt-hinweis { border: 1px solid var(--linie2); border-left: 3px solid var(--leise); border-radius: 4px; padding: 8px 12px; font-size: 13px; }
 .bt-mehr { margin-top: 6px; font-size: 12px; }
 .bt-mehr > summary { cursor: pointer; color: var(--leise); }
-@media (max-width: 760px) { .bt-stufen { flex-direction: column; gap: 4px; } }
+@media (max-width: 760px) {
+  .bt-stufen { flex-direction: column; gap: 4px; }
+  /* P953: wartende Pakete als Zeilenliste – Titel bricht um, darunter Gebaut von · Bereit seit · Stand; nichts scrollt seitwärts */
+  .bt-warte table.tab thead { display: none; }
+  .bt-warte table.tab, .bt-warte table.tab tbody { display: block; }
+  .bt-warte table.tab tr { display: block; padding: 8px 2px; border-bottom: 1px solid var(--linie); }
+  .bt-warte table.tab td { display: inline; padding: 0; border: 0; color: var(--leise); font-size: 13px; }
+  .bt-warte table.tab td:first-child { display: block; color: var(--tinte); font-size: 14px; margin-bottom: 2px; overflow-wrap: anywhere; }
+  .bt-warte table.tab td:nth-child(n+3)::before { content: " · "; color: var(--sehrleise); }
+  .bt-warte table.tab td:empty::before { content: none; }
+}

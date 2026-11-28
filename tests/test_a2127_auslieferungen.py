@@ -219,6 +219,27 @@ class Seite(Rundgang):
             self.assertFalse(self.tab.js("!!document.querySelector('.bt-hinweis, .bt-stufen')"))
             self.assertEqual(self.tab.js("document.querySelectorAll('#inhalt table tbody tr').length"), 3)
 
+    def test_handy_wartende_als_zeilenliste(self):
+        """P953: am Handy lief die Tabelle in ihrer Hülle seitwärts (overflow-x: auto – der Rundgang lässt Tabellen-Scroller absichtlich
+        durch), lange Titel waren rechts abgeschnitten. Jetzt Zeilenliste: Titel bricht um, darunter Gebaut von · Bereit seit · Stand."""
+        lang = "Prognose: gebaute Pakete, die nur auf Prüfung oder Bündel warten, stehen nicht mehr als Arbeit in der Reihe ihres Bauers"
+        aid = kern.aufgabe_neu(self.con, self.pid, "TL", lang, "CC1")
+        with db.schreiben(self.con):
+            db.einfuegen(self.con, "pruefung", projekt_id=self.pid, aufgabe_id=aid, zweig="cc-x", sha=KOPF, bauer="CC1", pruefer="TL",
+                         ergebnis="gruen", angefragt_utc=db.jetzt(), ergebnis_utc=db.jetzt())
+        bereit = "document.querySelector('#inhalt .bt-warte table')"
+        for t in ("hell", "dunkel"):
+            self.assertEqual(self.besuchen("betrieb", "a2127-wartend-handy", bereit=bereit, g="handy", t=t), [])
+            h = self.tab.js("(() => { const x = document.querySelector('.bt-warte .tab-huelle'); return [x.scrollWidth, x.clientWidth]; })()")
+            self.assertLessEqual(h[0], h[1] + 1, f"Hülle scrollt seitwärts ({t})")
+            self.assertFalse(self.tab.js("[...document.querySelectorAll('.bt-warte td')].some(td => td.getBoundingClientRect().right > innerWidth + 1)"))
+            self.assertEqual(self.tab.js("getComputedStyle(document.querySelector('.bt-warte thead')).display"), "none")
+            zeile = self.tab.js(f"[...document.querySelectorAll('.bt-warte tbody tr')].find(tr => tr.textContent.includes('A{aid} ')).innerText")
+            self.assertTrue(zeile.startswith(f"A{aid} Prognose:"), zeile)
+            self.assertIn("CC1 · Fenster", zeile)
+        self.besuchen("betrieb", "a2127-wartend-pc", bereit=bereit, g="pc", t="hell")             # PC bleibt Tabelle mit Kopf
+        self.assertEqual(self.tab.js("getComputedStyle(document.querySelector('.bt-warte thead')).display"), "table-header-group")
+
 
 if __name__ == "__main__":
     unittest.main()

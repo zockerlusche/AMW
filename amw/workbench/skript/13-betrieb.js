@@ -77,7 +77,8 @@ function btAuslieferungen(m, d, s) {
   if (ab) btAblaufHinweise(m, ab);
   const w = a.wartend || [];
   m.append(el("h2", {}, t("bt2_wartend", { n: w.length })), w.length
-    ? tabelle(["k_paket", "bt2_k_gebaut", "bt2_k_bereit", "bt2_k_stand"], w.map(p => [`A${p.id} ${p.titel}`, btGebaut(p), zeit(p.abgenommen), btStand(p)]))
+    ? el("div", { class: "bt-warte" }, tabelle(["k_paket", "bt2_k_gebaut", "bt2_k_bereit", "bt2_k_stand"],   /* Handy: Zeilenliste (P953) */
+        w.map(p => [`A${p.id} ${p.titel}`, btGebaut(p), zeit(p.abgenommen), btStand(p)])))
     : el("div", { class: "leer" }, t("bt2_keine_wartend")));
 }
 /* A2127 (Kleinprobe D1898 v3): Auslieferung im Gang – Stufen, wer draußen bleibt und wer es löst; der Mensch muss nichts tun. */
