@@ -148,7 +148,10 @@ PRUEFEN_VORLAGE = r"""
 HANDY_MAX = 480
 # Bestehende Stellen, an denen eine Tabelle am Handy noch seitwärts scrollt – nicht geändert, als Befund an den Lead gemeldet.
 # Je Eintrag ein CSS-Selektor der Hülle (oder eines Vorfahren); neue Seiten kommen hier nicht hinein, sondern werden gebaut wie TH156 R8.
-AUSNAHME_HANDY_SEITWAERTS: list[str] = []
+AUSNAHME_HANDY_SEITWAERTS: list[str] = [
+    'div:has(> table.empf-tabelle)',                          # Einstellungen › Modelle: Empfehlung je Größe (675 px in 324 px)
+    'body:has(nav a.an[data-sicht="betrieb"]) .tab-huelle',   # Betrieb: Tabellen der Reiter Geld und Dienst (491 px in 362 px)
+]
 
 
 def pruefen_js(ausnahmen=None):

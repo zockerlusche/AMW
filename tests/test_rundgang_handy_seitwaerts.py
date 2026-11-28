@@ -51,8 +51,8 @@ class HandySeitwaerts(Rundgang):
 
     def test_tabelle_selbst_scrollt(self):
         """Wie .md table {display:block; overflow-x:auto}: die Tabelle ist ihre eigene Hülle."""
-        self.tab.js("const t = document.querySelector('.probe-huelle table'); t.style.display = 'block'; t.style.overflowX = 'auto';"
-                    " document.querySelector('.probe-huelle').style.overflowX = 'visible'; document.querySelector('.probe-huelle').style.maxWidth = '100%'")
+        self.tab.js("{ const t = document.querySelector('.probe-huelle table'); t.style.display = 'block'; t.style.overflowX = 'auto';"
+                    " document.querySelector('.probe-huelle').style.overflowX = 'visible'; document.querySelector('.probe-huelle').style.maxWidth = '100%'; }")
         handy = self.seitwaerts(390, True)
         self.assertEqual([f[2].split(" > ")[-1] for f in handy], ["table.tab"], handy)
 
