@@ -660,14 +660,94 @@ def _quantil(werte, q):
     return s[min(len(s) - 1, int(q * len(s)))]
 
 
-def prognose(con, pid, laeufe=1000, heute=None, zufall=None):
+AUSLIEFERUNG_S = 86400          # A2161: ohne Messung gilt ein Tag von „abgegeben“ bis „gemergt“
+AUSLIEFERUNG_TAGE = 30          # so weit zurück zählen ausgelieferte Pakete für den Median
+AUSLIEFERUNG_N = 50             # höchstens so viele (die jüngsten)
+
+
+def _utc(d):
+    return d.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def auslieferung_s(con, pid, jetzt=None):
+    """A2161: Median „abgegeben → gemergt“ (messung.zeiten, abgabe_s) der zuletzt ausgelieferten Pakete in Sekunden; ohne einen Messwert
+    AUSLIEFERUNG_S."""
+    import statistics
+    from . import messung
+    jetzt = jetzt or datetime.datetime.now(datetime.timezone.utc)
+    werte = []
+    for (aid,) in con.execute("SELECT id FROM aufgabe WHERE projekt_id = ? AND status = 'fertig' AND begonnen_utc IS NOT NULL"
+                              " AND fertig_utc >= ? AND fertig_utc <= ? ORDER BY fertig_utc DESC, id DESC LIMIT ?",
+                              (pid, _utc(jetzt - datetime.timedelta(days=AUSLIEFERUNG_TAGE)), _utc(jetzt), AUSLIEFERUNG_N)).fetchall():
+        z = messung.zeiten(con, pid, aid, jetzt)
+        if z and z["abgabe_s"] > 0:
+            werte.append(z["abgabe_s"])
+    return statistics.median(werte) if werte else AUSLIEFERUNG_S
+
+
+def gebaut_wartet(con, aid):
+    """A2161: Ist das Paket fertig gebaut und wartet nur noch auf Prüfung, Stapel/Bündel oder den Lauf auf seinem Stand? Dann braucht es
+    keine Arbeit seines Bauers mehr. Voraussetzung: es läuft nicht, jeder offene Grund gibt den Agenten frei (Prüfung, Stapel, Lauf –
+    keine Antwort, kein anderes Paket) und es gibt einen Beleg für den gebauten Stand: ein Grund Prüfung oder Stapel (auch stapel:buendel),
+    die jüngste Prüfbitte offen oder grün, oder ein Lauf dieses Pakets. Rückgabe {"art": pruefung|buendel|lauf, "seit_utc"} oder None."""
+    from . import wartegrund
+    a = con.execute("SELECT status, wartet_auf, geaendert_utc FROM aufgabe WHERE id = ?", (aid,)).fetchone()
+    if not a or a["status"] not in ("wartet", "blockiert"):
+        return None
+    gruende = [(g["art"], g["bezug"], g["angelegt_utc"]) for g in wartegrund.offene(con, aid)]
+    if not gruende and (a["wartet_auf"] or "").strip():
+        gruende = [(None, a["wartet_auf"], a["geaendert_utc"])]
+    sorten, eigener_lauf, seit = set(), False, []
+    for art, bezug, angelegt in gruende:
+        s = wartegrund.sorte(art, bezug, bezug)
+        if s not in wartegrund.FREIGEBEND:
+            return None                                  # wartet auf eine Antwort oder ein anderes Paket: noch nicht gebaut
+        if art is None:
+            continue                                     # ein Freitext hält höchstens auf – als Beleg für den gebauten Stand reicht er nicht
+        sorten.add(s)
+        seit.append(angelegt or "")
+        m = re.fullmatch(r"L(\d+)", bezug or "") if art == "lauf" else None
+        if m and con.execute("SELECT 1 FROM lauf WHERE id = ? AND aufgabe_id = ? AND status != 'abgebrochen'",
+                             (int(m.group(1)), aid)).fetchone():
+            eigener_lauf = True
+    p = con.execute("SELECT ergebnis, angefragt_utc FROM pruefung WHERE aufgabe_id = ? ORDER BY id DESC LIMIT 1", (aid,)).fetchone()
+    pruefbitte = bool(p) and p["ergebnis"] in ("offen", "gruen")
+    if "wartet_stapel" in sorten:
+        art = "buendel"
+    elif "wartet_pruefung" in sorten or pruefbitte:
+        art = "pruefung"
+    elif eigener_lauf:
+        art = "lauf"
+    else:
+        return None
+    zeit = p["angefragt_utc"] if pruefbitte else min((x for x in seit if x), default=None)
+    return {"art": art, "seit_utc": zeit}
+
+
+def _coder(con, pid):
+    """A2161: Agenten, die ein nicht zugeteiltes Paket übernehmen können – im Projekt, an, nicht entfernt; nicht Lead, Co-Entwickler
+    oder der Mensch (Reihenfolge wie angelegt)."""
+    weg = {kern.lead(con, pid), kern.co_entwickler(con, pid), MENSCH}
+    return [r["kennung"] for r in con.execute(
+        "SELECT kennung FROM agent WHERE projekt_id = ? AND entfernt_utc IS NULL AND soll = 'an' AND coalesce(rolle, '') != 'lead'"
+        " ORDER BY id", (pid,)) if r["kennung"] not in weg]
+
+
+def prognose(con, pid, laeufe=1000, heute=None, zufall=None, jetzt=None):
     """{"schritte": {aid: {"p50","p85","bearbeiter"}}, "boegen": {bid: {"start","p50","p85","ampel"}}} – Daten als JJJJ-MM-TT;
     start = Median des Tages, an dem der erste offene Schritt des Bogens beginnt (Bearbeiter frei, Vorgänger fertig).
     Je Bearbeiter (Agent, Mensch, „frei“ = Team) eine Warteschlange in Planreihenfolge; je Lauf zieht jeder Tag einen
     zufälligen Tageswert aus seinem Durchsatz; ein Schritt endet nie vor seinen Vorgängern. Pause des Projekts (A2138, in ganzen Tagen):
-    bis zu ihrem Ende beginnt kein Schritt, Laufendes läuft zu Ende; ohne Ende gelten die Daten „frühestens“ (wartet_auf „Pause“)."""
+    bis zu ihrem Ende beginnt kein Schritt, Laufendes läuft zu Ende; ohne Ende gelten die Daten „frühestens“ (wartet_auf „Pause“).
+    A2161: Ein gebautes Paket (gebaut_wartet) steht in keiner Schlange – es belegt seinen Bauer nicht und endet nach der Restzeit bis
+    zur Auslieferung (Median „abgegeben → gemergt“, auslieferung_s, abzüglich der Zeit seit der Abgabe; schritte[…]["gebaut"]).
+    Nicht zugeteilte Pakete warten auf den nächsten freien Coder (_coder) und laufen mit dessen Durchsatz; ohne Coder wie bisher
+    mit dem Team-Durchsatz. jetzt: Uhr für die Restzeit (Vorgabe: jetzt, mit gedachtem heute dessen Mittag UTC)."""
     echt = heute is None                               # die Pause durch das Wochenlimit gilt ab jetzt – nicht für ein gedachtes Heute
     heute = heute or datetime.date.today()
+    if jetzt is None:
+        jetzt = (datetime.datetime.now(datetime.timezone.utc) if echt
+                 else datetime.datetime.combine(heute, datetime.time(12), datetime.timezone.utc))
     zufall = zufall or random.Random(42)
     offen = con.execute(
         "SELECT a.id, a.agent, a.bogen_id, a.status FROM aufgabe a LEFT JOIN bogen b ON b.id = a.bogen_id WHERE a.projekt_id = ?"
@@ -678,37 +758,73 @@ def prognose(con, pid, laeufe=1000, heute=None, zufall=None):
     from . import reihenfolge                            # A1941 (K5): Warteschlangen in der berechneten Reihenfolge
     platz = reihenfolge.plaetze(con, pid)
     offen = sorted(offen, key=lambda a: (platz.get(a["id"], 10 ** 9), a["id"]))
+    laufend = {a["id"] for a in offen if a["status"] == "laeuft"}
+    gebaut = {a["id"]: g for a in offen if a["status"] != "laeuft" and (g := gebaut_wartet(con, a["id"]))}   # A2161
+    restzeit = {}
+    if gebaut:
+        median = auslieferung_s(con, pid, jetzt)
+        for i, g in gebaut.items():
+            try:
+                seit = (jetzt - db.utc_lesen(g["seit_utc"])).total_seconds() if g["seit_utc"] else 0
+            except ValueError:
+                seit = 0
+            restzeit[i] = max(1, -(-int(max(0.0, median - max(0.0, seit))) // 86400))     # ganze Tage, frühestens morgen
+    pool = [a["id"] for a in offen if not a["agent"] and a["id"] not in gebaut and a["id"] not in laufend]
+    coder = _coder(con, pid) if pool else []
+    if not coder:
+        pool = []                                        # niemand, der übernimmt: der Team-Durchsatz wie bisher
     schlangen = {}
     for a in offen:
-        schlangen.setdefault(a["agent"] or "", []).append(a["id"])
+        if a["id"] not in gebaut and a["id"] not in pool:
+            schlangen.setdefault(a["agent"] or "", []).append(a["id"])
     from . import tokenprognose                        # Tage ohne Kontingent zählen nicht – die Pause steht eigens am Datum
     ohne = tokenprognose.pausentage_aus(con)
-    raten = {b: durchsatz(con, pid, b or None, heute=heute, ohne=ohne) for b in schlangen}
+    raten = {b: durchsatz(con, pid, b or None, heute=heute, ohne=ohne) for b in [*schlangen, *(c for c in coder if c not in schlangen)]}
     ids = [a["id"] for a in offen]
     vor = {i: [v for v in vorgaenger(con, i) if v in set(ids)] for i in ids}
     ende = {i: [] for i in ids}
     beginn = {i: [] for i in ids}
     from . import zeitplan                             # A2138: Tage bis zum Ende der Pause – davor beginnt kein Schritt
-    laufend = {a["id"] for a in offen if a["status"] == "laeuft"}
     pause_an, pause_ende = zeitplan.pause_lage(con, pid)
     pause = max(0, (pause_ende.astimezone().date() - heute).days) if pause_ende else 0
     letzter = pause + 3650
     spaeter = lambda i, v: pause if i in laufend and v not in laufend else 0   # die Pause hält den Vorgänger auf, nicht das Laufende dahinter
     for _ in range(laeufe):
-        tag, ab = {}, {}
+        tag, ab, stand = {}, {}, {}
         for b, schlange in schlangen.items():
-            d, rest, frei = 0, list(schlange), 0
+            d, rest, frei, uebrig = 0, list(schlange), 0, 0
             while rest and d < letzter:
                 if d < pause and laufend.isdisjoint(rest):
                     d = pause                                     # nichts läuft mehr: weiter geht es nach der Pause
                 d += 1
-                for _ in range(zufall.choice(raten[b])):
+                n = zufall.choice(raten[b])
+                for k in range(n):
                     x = next((y for y in rest if d > pause or y in laufend), None)
                     if x is not None:
                         rest.remove(x)
                         tag[x], ab[x], frei = d, frei if x in laufend else max(frei, pause), d   # beginnt, wenn der Bearbeiter frei wird
+                    elif not rest:
+                        uebrig = n - k                            # A2161: was an diesem Tag noch ginge, nimmt ein freies Paket
+                        break
             for x in rest:
                 tag[x], ab[x] = letzter, letzter
+            stand[b] = (letzter, 0) if rest else (frei, uebrig)
+        frueh = lambda k: (lambda f, u: f if u and f > pause else max(f, pause) + 1)(*stand.get(k, (0, 0)))   # frühester Tag, an dem k eins abschließt
+        for x in pool:                                   # A2161: der nächste freie Coder übernimmt – nicht pauschal morgen
+            c = min(coder, key=frueh)
+            f, u = stand.get(c, (0, 0))
+            if u and f > pause:
+                tag[x], ab[x], stand[c] = f, f, (f, u - 1)
+                continue
+            d, n = max(f, pause), 0
+            while d < letzter:
+                d += 1
+                n = zufall.choice(raten[c])
+                if n:
+                    break
+            tag[x], ab[x], stand[c] = d, max(f, pause), (d, max(0, n - 1))
+        for x, t in restzeit.items():                    # A2161: gebaut – nur noch die Auslieferung
+            tag[x], ab[x] = t, 0
         for i in ids:                                    # Vorgänger: nie vor ihnen fertig (Reihenfolge der Liste genügt meist)
             for _ in range(2):
                 if vor[i]:
@@ -720,7 +836,8 @@ def prognose(con, pid, laeufe=1000, heute=None, zufall=None):
             beginn[i].append(ab[i])
     datum = lambda d: (heute + datetime.timedelta(days=d)).isoformat()
     schritte = {i: {"p50": datum(_quantil(ende[i], .5)), "p85": datum(_quantil(ende[i], .85)),
-                    "bearbeiter": next(a["agent"] for a in offen if a["id"] == i) or ""} for i in ids}
+                    "bearbeiter": next(a["agent"] for a in offen if a["id"] == i) or ""} | ({"gebaut": gebaut[i]["art"]} if i in gebaut else {})
+                for i in ids}
     boegen_p = {}
     for a in offen:
         boegen_p.setdefault(a["bogen_id"], []).append(a["id"])
