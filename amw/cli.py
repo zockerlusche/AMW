@@ -1222,7 +1222,10 @@ def cmd_aufgabe(a, con):
         if not a.id:
             raise kern.AmwFehler("Aufgaben-Nummer fehlt")
         wissen.einstufen(con, pid, _von(a), a.id, "geparkt" if a.aktion == "parken" else a.aktion)
-        print(f"A{a.id} → {'geparkt' if a.aktion == 'parken' else a.aktion}")
+        if a.aktion == "parken":                     # A2291: der Grund steht in „Für dich“ unter „Geparkt“
+            from . import parken
+            parken.aufgabe_grund(con, pid, _von(a), a.id, a.grund)
+        print(f"A{a.id} → {'geparkt' if a.aktion == 'parken' else a.aktion}" + (f" – {' '.join(a.grund.split())}" if a.aktion == "parken" and a.grund else ""))
     else:
         if not a.id:
             raise kern.AmwFehler("Aufgaben-Nummer fehlt")
@@ -1274,6 +1277,11 @@ def cmd_leitbild(a, con):
         print(f"Prinzip: {p['text']}" + (f"  (Prüffrage: {p['pruefung']})" if p.get("pruefung") else ""))
 
 
+def cmd_empfehlen(a, con):
+    from . import empfehlungen
+    print(empfehlungen.setzen(con, _projekt(con, a), _von(a), a.bezug, a.text, a.folge))
+
+
 def cmd_bogen(a, con):
     from . import meilensteine, planung
     pid = _projekt(con, a)
@@ -1302,6 +1310,11 @@ def cmd_bogen(a, con):
             gestartet = r.get("gestartet") or {}
             print(f"{ms} ({a.art}): " + ("freigegeben" if r.get("frei") else "dein Ja steht – fehlt noch: " + ", ".join(fehlt))
                   + (f" · gestartet, {len(gestartet.get('startklar') or [])} Pakete startklar" if gestartet else ""))
+    elif a.aktion in ("parken", "aufnehmen"):         # A2291: bewusst liegen lassen – in „Für dich“ unter „Geparkt“ mit Grund
+        from . import parken
+        if not a.id:
+            raise kern.AmwFehler(f"amw bogen {a.aktion} <Nummer des Meilensteins>" + (" --grund „bis nach M17“" if a.aktion == "parken" else ""))
+        print(parken.bogen_parken(con, pid, _von(a), a.id, a.grund, an=a.aktion == "parken"))
     elif a.aktion == "nacharbeit":                    # A2029: „Nacharbeit anfordern“ – neue Pakete im selben Meilenstein, starten gleich
         from . import abschluss
         _nicht_als_mensch_aus_sitzung(a, "bogen nacharbeit")
@@ -4107,7 +4120,8 @@ def parser():
     x.add_argument("--kurz", action="store_true", help="zeige: nur Status, Agent, Titel und Wartegründe")
     x.add_argument("--federfuehrend", help="aendern: wer diese Aufgabe führt (Lead/Entwickler; leer = weg)")
     x.add_argument("--pool", action="store_true", help="neu: in den Eingang (noch in keiner Arbeitsliste)")
-    x.add_argument("--grund", help="dazwischen: warum diese Aufgabe vor das laufende Stück muss (Pflicht); frueher|spaeter: warum (Pflicht für den Lead)")
+    x.add_argument("--grund", help="dazwischen: warum diese Aufgabe vor das laufende Stück muss (Pflicht); frueher|spaeter: warum (Pflicht für den Lead);"
+                   " parken: bis wann oder unter welcher Bedingung (steht in „Für dich“ unter „Geparkt“)")
     x.add_argument("--hinweis", help="fertig|hinweis: ein Satz für die Versionshinweise, in der Sprache der Nutzer (ohne: die AMW leitet"
                    " ihn ab – aus Commit-Betreff, Thema oder Titel)")
     x.add_argument("--gruppe", choices=["neu", "verbessert", "behoben", "intern"], help="fertig|hinweis: Gruppe in den Versionshinweisen"
@@ -4447,10 +4461,11 @@ def parser():
                                    " zeitplan [N] (geplante Start- und Endzeit je Paket, gleichzeitig, +n min – A2045) |"
                                    " laufend N an|aus (Lead/Mensch: Wartung ohne Ende, kommt erst mit vorlegen zur Abnahme) | vorlegen N |"
                                    " pruefung-starten N (Lead/Mensch: Abschlussprüfung nachholen oder nach einem Fehler erneut) |"
-                                   " abnehmen N (nur der Mensch: fertigen Meilenstein abnehmen, danach veröffentlicht die AMW)")
+                                   " abnehmen N (nur der Mensch: fertigen Meilenstein abnehmen, danach veröffentlicht die AMW) |"
+                                   " parken N --grund … | aufnehmen N (bewusst liegen lassen: in „Für dich“ unter „Geparkt“)")
     x.add_argument("aktion", choices=["liste", "neu", "zeigen", "aendern", "status", "abnehmen", "freigeben", "zurueck", "bericht",
                                       "tore", "starten", "reihenfolge", "zeitplan", "feinplanen", "nacharbeit", "laufend", "vorlegen",
-                                      "pruefung-starten"])
+                                      "pruefung-starten", "parken", "aufnehmen"])
     x.add_argument("id", type=meilensteine.typ, nargs="?", help="M<nr> = Projektnummer (M mit einer internen Nummer wird abgelehnt); eine nackte Zahl ist die"
                                                                    " interne Nummer (Skripte)")
     x.add_argument("wert", nargs="?", help="status: aktiv | fertig | geplant | verworfen; laufend: an | aus")
@@ -4460,7 +4475,8 @@ def parser():
     x.add_argument("--zieldatum", help="JJJJ-MM-TT")
     x.add_argument("--federfuehrend", help="aendern: wer den Meilenstein führt (Lead/Entwickler; leer = weg)")
     x.add_argument("--nr", type=int, help="Reihenfolge")
-    x.add_argument("--grund", help="nötig, wenn das Zieldatum nach der Baseline geändert wird")
+    x.add_argument("--grund", help="nötig, wenn das Zieldatum nach der Baseline geändert wird; parken: bis wann oder unter welcher Bedingung"
+                   " (Pflicht, A2291)")
     x.add_argument("--erzwingen", action="store_true", help="status fertig: trotz offener Pakete (Lead) bzw. vor der Auslieferung (nur der Mensch)"
                                                             " abschließen")
     x.add_argument("--art", choices=["grob", "plan", "abschluss"], help="freigeben/zurueck: Meilenstein (grob), sein Plan oder sein"
@@ -4470,6 +4486,13 @@ def parser():
     x.add_argument("--starten", action="store_true", help="freigeben --art plan: Plan freigeben und den Meilenstein gleich starten"
                                                           " (ein Klick wie in der Workbench)")
     x.set_defaults(f=cmd_bogen)
+
+    x = s.add_parser("empfehlen", help="Lead/Co: Empfehlung zu einem Eintrag in „Für dich“ – steht dort in einer Zeile mit ihrer Folge"
+                                       " (A2291), z. B. empfehlen M22 --text „liegen lassen bis nach M17“; leerer Text nimmt sie zurück")
+    x.add_argument("bezug", help="M<nr>, A<nr>, TH<nr>, G<Fassung> (Grobplan), F<nr> …")
+    x.add_argument("--text", required=True, help="die Empfehlung in wenigen Worten (freigeben, liegen lassen bis …); leer = zurücknehmen")
+    x.add_argument("--folge", help="was daraus folgt; ohne: bei Meilensteinen Pakete und Tage aus Plan und Prognose")
+    x.set_defaults(f=cmd_empfehlen)
 
     x = s.add_parser("spec", help="Spezifikation je Meilenstein: zeigen N [teil] | schreiben N teil --text/--datei | vorlegen N teil |"
                                   " frei N teil | zurueck N teil --kommentar  (teil: anforderungen | entwurf | schritte)")

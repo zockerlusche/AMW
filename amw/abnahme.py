@@ -72,6 +72,8 @@ GESPERRT = (
     ("amw/delta_halt.py", "fest", "Pakete anhalten und lösen bei einer Konzeptänderung – wer darf (A2140)"),
     ("amw/entwurf_warten.py", "fest", "Entwurf zurückstellen und freischalten – wer darf, Mensch geht vor Lead (A2118)"),
     ("amw/planhinweis.py", "fest", "Hinweise an den Planer – wer Hinweise gibt und überarbeiten lässt (A2028)"),
+    ("amw/parken.py", "fest", "Meilensteine und Pakete parken – wer parkt und wieder aufnimmt (A2291)"),
+    ("amw/empfehlungen.py", "fest", "Empfehlung von Lead und Co in „Für dich“ – wer empfiehlt (A2291)"),
     ("amw/projektweg_seite.py", "fest", "Seite Projektweg – wer die Abschlussprüfung nachholt (Mensch oder Lead, A2064)"),
     ("amw/feinplanung.py", "fest", "Feinplaner je Meilenstein – startet claude -p (A2031)"),
     ("amw/abschluss.py", "fest", "Prüfer zum Abschluss je Meilenstein – startet claude -p (A2029)"),

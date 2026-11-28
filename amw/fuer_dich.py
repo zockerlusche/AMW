@@ -1,6 +1,6 @@
 """A2142: „Für dich“ – alles, was der Mensch tun muss, genau einmal. Nur lesend; Grundlage der Seite (A2113).
 
-sammeln(con, pid) → {"eintraege": [...], "zahl": n, "fehler": [{"quelle", "text"}]}. Nichts wird hier neu entschieden: ob etwas auf den
+sammeln(con, pid) → {"eintraege": [...], "zahl": n, "geparkt": [...], "ueberarbeitet": [...], "fehler": [{"quelle", "text"}]}. Nichts wird hier neu entschieden: ob etwas auf den
 Menschen wartet, sagen die Module, die den Weg führen; hier kommt es zusammen.
 
 Eintrag: {"art": frage|thema|grob|plan|aenderung|start|abnahme|aufgabe|pruefpunkt|vorschlag|eigene|nachricht,
@@ -9,6 +9,11 @@ Eintrag: {"art": frage|thema|grob|plan|aenderung|start|abnahme|aufgabe|pruefpunk
  "titel", "was": beantworten|freigeben|abnehmen|testen|starten|lesen|erledigen, "seit_utc",
  "ziel": {"sicht", "nr", …} – nr ist die interne Nummer des Dings (Meilenstein: bogen.id, Grobplan: Fassung, Agent: Kennung); sicht
          „aufgabe“ und „agent“ sind die Dialoge, alles andere eine Seite, "blockiert": bool (nur Fragen)}
+
+A2291 (TH156 Regel 6): Bewusst Geparktes (Meilensteine, Pakete – parken.py) steht nicht oben, sondern in "geparkt" mit seinem Grund;
+ein Plan in Überarbeitung (Feinplaner läuft oder hat eine offene Frage) nicht als Freigabe, sondern grau in "ueberarbeitet". Beide zählen
+nicht in "zahl". Jeder Eintrag trägt "empfehlung" von Lead und Co mit ihrer Folge (empfehlungen.py): {"text", "von", "folge",
+"pakete", "tage"} | {"option"} (Frage) | {"liegen": Grund} (geparkt) | None.
 
 Reihenfolge: blockierende Fragen, dann Freigaben und Abnahmen, dann der Rest; innen die ältesten zuerst. Steht ein Ding in zwei Quellen,
 gilt die erste (QUELLEN). Scheitert eine Quelle, stehen die anderen da, und sie steht in "fehler". Nie dabei: was der Lead klärt oder Co
@@ -30,9 +35,9 @@ M_PLAN = re.compile(r"Plan für A(\d+) zur Freigabe")
 M_FRAGE = re.compile(r"Frage F(\d+)\b")
 
 
-def _eintrag(ding, art, kuerzel, titel, was, seit, ziel, blockiert=False):
+def _eintrag(ding, art, kuerzel, titel, was, seit, ziel, blockiert=False, **mehr):
     """ding: woran „genau einmal“ hängt – dasselbe Ding aus zwei Quellen hat denselben Wert (nur intern)."""
-    return ding, {"art": art, "id": str(kuerzel), "titel": titel, "was": was, "seit_utc": seit, "ziel": ziel, "blockiert": bool(blockiert)}
+    return ding, {"art": art, "id": str(kuerzel), "titel": titel, "was": was, "seit_utc": seit, "ziel": ziel, "blockiert": bool(blockiert), **mehr}
 
 
 def _mensch_gibt(con, pid, stufe):
@@ -52,7 +57,25 @@ def _wert(con, sql, *par):
 def _fragen(con, pid, merk):
     from . import fragentopf
     return [_eintrag(f"F{f['id']}", "frage", f"F{f['id']}", f["kurz"], "beantworten", f["zeit_utc"], {"sicht": "fragen", "nr": f["id"]},
-                     fragentopf.blockiert(con, pid, f["id"])) for f in kern.offene_fragen(con, pid, an="entwickler")]
+                     fragentopf.blockiert(con, pid, f["id"]), _option=_option(f)) for f in kern.offene_fragen(con, pid, an="entwickler")]
+
+
+def _option(f):
+    """Die empfohlene Option einer Frage als „A) Text“ – oder None."""
+    import json
+    try:
+        return next((f"{o['kenn']}) {o['text']}" for o in json.loads(f["optionen"] or "[]") if o["kenn"] == f["empfehlung"]), None)
+    except (ValueError, KeyError, TypeError):
+        return None
+
+
+def _planer_fragt(con, pid):
+    """Nummern der Meilensteine, zu denen der Feinplaner noch eine offene Frage hat (Plan in Überarbeitung, A2291)."""
+    aus = set()
+    for f in kern.offene_fragen(con, pid):
+        if f["von"] == "AMW" and f["kurz"].startswith("Feinplan "):
+            aus |= {int(x[1:]) for x in re.findall(r"M\d+", f["kurz"][len("Feinplan "):].split(":", 1)[0])}
+    return aus
 
 
 def _themen(con, pid, merk):
@@ -114,11 +137,12 @@ def _fein(con, pid, merk):
     from . import planansicht, projektweg, projektweg_seite
     f = projektweg_seite.fein(con, pid, projektweg.freigaben(con, pid))
     z = planansicht._zustaende(con, pid)
-    aus = []
+    aus, fragt = [], _planer_fragt(con, pid)
     for m in f["meilensteine"]:
         bid = m["bogen"]
-        if m["status"] != "geplant" or m["laeuft"] or not m["pakete"]:
+        if m["status"] != "geplant" or not m["pakete"]:
             continue
+        ueber = bool(m["laeuft"]) or m["nr"] in fragt                           # A2291: Plan in Überarbeitung – grau, keine Freigabe
         seit, stand = con.execute("SELECT max(angelegt_utc), max(geaendert_utc) FROM aufgabe WHERE bogen_id = ? AND status != 'verworfen'", (bid,)).fetchone()
         ziel = {"sicht": "projektweg", "schritt": "fein", "nr": bid}
         if m["delta_start"]:
@@ -130,8 +154,9 @@ def _fein(con, pid, merk):
         v = z.get((bid, art)) or {}
         zurueck = v.get("notiz") and (stand or "") <= v["zeit_utc"]              # zurückgegeben, seitdem nichts geändert: der Lead ist dran
         if not zurueck and _mensch_gibt(con, pid, art):
-            aus.append(_eintrag(("bogen", bid), art, f"M{m['nr']}", m["titel"], "freigeben", seit,
-                                    ziel if art == "plan" else {"sicht": "projektweg", "schritt": "grob", "ms": bid}))   # A2222: dort steht sein Knopf
+            aus.append(_eintrag(("bogen", bid), art, f"M{m['nr']}", m["titel"], "warten" if ueber else "freigeben", seit,
+                                ziel if art == "plan" else {"sicht": "projektweg", "schritt": "grob", "ms": bid},   # A2222: dort steht sein Knopf
+                                **({"ueberarbeitet": True} if ueber else {})))
     ich = kern.entwickler_name(con, pid)
     for x in f["delta"]:
         if ich in x["wer"]:
@@ -187,10 +212,9 @@ def _planung(con, pid, merk):
                                 {"sicht": "planung", "nr": s["bogen_id"], "teil": s["teil"]}))
     for a in p["plaene"]:
         aus.append(_eintrag(f"A{a['id']}", "plan", f"A{a['id']}", a["titel"], "freigeben", a["geaendert_utc"], {"sicht": "aufgabe", "nr": a["id"]}))
-    for a in p["eigene"]:
-        r = con.execute("SELECT angelegt_utc, einstufung FROM aufgabe WHERE id = ?", (a["id"],)).fetchone()
-        if r["einstufung"] != "geparkt":
-            aus.append(_eintrag(f"A{a['id']}", "eigene", f"A{a['id']}", a["titel"], "erledigen", r["angelegt_utc"], {"sicht": "aufgabe", "nr": a["id"]}))
+    for a in p["eigene"]:                               # geparkte auch: sammeln stellt sie unter „Geparkt“ mit Grund (A2291)
+        r = con.execute("SELECT angelegt_utc FROM aufgabe WHERE id = ?", (a["id"],)).fetchone()
+        aus.append(_eintrag(f"A{a['id']}", "eigene", f"A{a['id']}", a["titel"], "erledigen", r["angelegt_utc"], {"sicht": "aufgabe", "nr": a["id"]}))
     return aus
 
 
@@ -244,8 +268,47 @@ def _rang(e):
     return gruppe, e["seit_utc"] or "9", e["art"], len(e["id"]), e["id"]
 
 
+def _empfehlen(con, pid, alle):
+    """A2291: je Eintrag die Empfehlung von Lead und Co mit ihrer Folge (siehe oben); die Prognose nur, wenn ein Meilenstein sie braucht."""
+    from . import empfehlungen
+    emp, prog = empfehlungen.alle(con, pid), None
+    for ding, e in alle:
+        x = emp.get(e["id"])
+        option, liegen = e.pop("_option", None), (e.get("geparkt") or {}).get("grund")
+        if x:
+            e["empfehlung"] = {"text": x["text"], "von": x["von"], "folge": x["folge"]}
+            if not x["folge"] and isinstance(ding, tuple) and ding[0] == "bogen":
+                if prog is None:
+                    prog = planung.prognose(con, pid, laeufe=200)
+                e["empfehlung"].update(empfehlungen.folge_meilenstein(con, ding[1], prog) or {})
+        elif option:
+            e["empfehlung"] = {"option": option}
+        elif "geparkt" in e:
+            e["empfehlung"] = {"liegen": liegen or ""}
+        else:
+            e["empfehlung"] = None
+
+
+def _trennen(con, pid, paare):
+    """A2291: Geparktes und Pläne in Überarbeitung aus der Liste nehmen – (oben, geparkt, ueberarbeitet) als [(ding, eintrag)]."""
+    from . import parken
+    boegen, aufgaben = parken.geparkte_boegen(con, pid), parken.geparkte_aufgaben(con, pid)
+    oben, geparkt, ueber = [], [], []
+    for ding, e in paare:
+        p = boegen.get(ding[1]) if isinstance(ding, tuple) and ding[0] == "bogen" else (
+            aufgaben.get(int(e["id"][1:])) if re.fullmatch(r"A\d+", e["id"]) else None)
+        if p is not None:
+            e["geparkt"] = p
+            geparkt.append((ding, e))
+        elif e.get("ueberarbeitet"):
+            ueber.append((ding, e))
+        else:
+            oben.append((ding, e))
+    return oben, geparkt, ueber
+
+
 def sammeln(con, pid):
-    eintraege, fehler, dinge = [], [], {}
+    paare, fehler, dinge = [], [], {}
     merk = {"dinge": dinge}
     with einmal.merken(con):
         for name, quelle in QUELLEN:
@@ -259,6 +322,16 @@ def sammeln(con, pid):
             for ding, e in neu:
                 if ding not in dinge:
                     dinge[ding] = e["art"]
-                    eintraege.append(e)
-    eintraege.sort(key=_rang)
-    return {"eintraege": eintraege, "zahl": len(eintraege), "fehler": fehler}
+                    paare.append((ding, e))
+        oben, geparkt, ueber = _trennen(con, pid, paare)
+        try:
+            _empfehlen(con, pid, paare)
+        except Exception as x:                                   # noqa: BLE001 – ohne Empfehlung steht der Eintrag trotzdem da
+            logging.getLogger("amw.fuer_dich").warning("empfehlung: %s", x)
+            fehler.append({"quelle": "empfehlung", "text": f"{type(x).__name__}: {x}"[:300]})
+            for _, e in paare:
+                e.pop("_option", None)
+                e.setdefault("empfehlung", None)
+    liste = lambda p: sorted((e for _, e in p), key=_rang)
+    eintraege = liste(oben)
+    return {"eintraege": eintraege, "zahl": len(eintraege), "geparkt": liste(geparkt), "ueberarbeitet": liste(ueber), "fehler": fehler}

@@ -110,13 +110,46 @@ const fdSeit = z => { const m = Math.max(0, Math.floor((Date.now() - Date.parse(
 /* Je Gruppe: blockierte zuerst, dann die ältesten; höchstens 6 Zeilen, der Rest hinter „n weitere“ (klappt in der Gruppe auf –
    bleibt aufgeklappt, wenn der Leitstand im Takt neu zeichnet: zustand.fdAlle) */
 const FD_ZEILEN = 6;
+/* A2291: die Empfehlung von Lead und Co mit ihrer Folge – eine Zeile unter jedem Eintrag (am 28.11. stand eine Empfehlung nur im Chat,
+   und der Mensch hat sie nicht gesehen). Frage: die empfohlene Option; Geparktes: „liegen lassen“ mit Grund; Freigaben ohne Empfehlung
+   sagen das leise. */
+const FD_FREIGABEN = ["thema", "grob", "plan", "aenderung", "start", "abnahme", "aufgabe", "pruefpunkt"];
+function fdEmpfehlung(e) {
+  const x = e.empfehlung;
+  if (x === undefined) return null;
+  if (!x) return FD_FREIGABEN.includes(e.art) ? el("div", { class: "fd-empf leer" }, t("fd_empf_keine")) : null;
+  let s;
+  if (x.option) s = t("fd_empf", { x: x.option });
+  else if ("liegen" in x) s = x.liegen ? t("fd_empf_liegen", { g: x.liegen }) : t("fd_empf_liegen_ohne");
+  else {
+    const folge = x.folge || (x.pakete ? t(x.tage ? "fd_folge_tage" : "fd_folge", { n: x.pakete, d: x.tage }) : "");
+    s = t("fd_empf_von", { x: folge ? `${x.text} – ${folge}` : x.text, von: x.von || "" });
+  }
+  return el("div", { class: "fd-empf" }, s);
+}
+function fdMitEmpfehlung(e, d, zeile) {
+  const z = zeile || fdZeile(e, d), em = fdEmpfehlung(e);
+  if (!em) return z;
+  const teil = document.createDocumentFragment(); teil.append(z, em); return teil;
+}
+/* A2291: ein Plan in Überarbeitung (der Feinplaner läuft oder hat eine offene Frage) steht grau da, nicht als Freigabe */
+function fdUeberarbeitet(liste, d) {
+  if (!(liste || []).length) return null;
+  return el("div", { class: "ue-gruppe fd-gruppe fd-grau", "data-art": "ueberarbeitet" }, el("h4", {}, t("fd_ueberarbeitet"), el("b", {}, String(liste.length))),
+    liste.map(e => {
+      const z = el("div", { class: "ue-zeile fd-zeile", "data-art": e.art, "data-id": e.id, role: "button", tabindex: "0" },
+        el("span", { class: "ref" }, e.id), el("span", { class: "ue-text" }, e.titel), el("span", { class: "etikett" }, t("fd_wird_ueberarbeitet")));
+      z.addEventListener("click", () => fdOeffnen(e)); z.addEventListener("keydown", x => { if (x.key === "Enter") fdOeffnen(e); });
+      return fdMitEmpfehlung(e, d, z);
+    }));
+}
 function fdGruppe(a, liste, d) {
   const reihe = [...liste].sort((x, y) => (y.blockiert ? 1 : 0) - (x.blockiert ? 1 : 0) || String(x.seit_utc || "").localeCompare(String(y.seit_utc || "")));
   const g = el("div", { class: "ue-gruppe fd-gruppe", "data-art": a }, el("h4", {}, t("fd_art_" + a), el("b", {}, String(liste.length))),
-    reihe.slice(0, (zustand.fdAlle ||= new Set()).has(a) ? reihe.length : FD_ZEILEN).map(e => fdZeile(e, d)));
+    reihe.slice(0, (zustand.fdAlle ||= new Set()).has(a) ? reihe.length : FD_ZEILEN).map(e => fdMitEmpfehlung(e, d)));
   if (reihe.length > FD_ZEILEN && !zustand.fdAlle.has(a)) {
     const mehr = el("a", { class: "verweis ue-mehr", role: "button", tabindex: "0" }, t(a === "frage" ? "uk_mehr_fragen" : "fd_weitere", { n: reihe.length - FD_ZEILEN }));
-    mehr.addEventListener("click", () => { zustand.fdAlle.add(a); mehr.replaceWith(...reihe.slice(FD_ZEILEN).map(e => fdZeile(e, d))); });
+    mehr.addEventListener("click", () => { zustand.fdAlle.add(a); mehr.replaceWith(...reihe.slice(FD_ZEILEN).map(e => fdMitEmpfehlung(e, d))); });
     g.append(mehr);
   }
   return g;
@@ -142,19 +175,28 @@ function fdZeile(e, d) {
    beantwortete nur lesen (mit Antwort und Nachtrag), nur die letzten 30 Tage; ältere findet die Suche. Zählt nie in die Zahl am Menü.
    Lädt nachträglich, damit der Leitstand nicht wartet. */
 const FD_BEANTWORTET_TAGE = 30;
-function fdMehr() {
+/* A2291: dazu bewusst geparkte Meilensteine und Pakete mit ihrem Grund (d.fuer_dich.geparkt) – sie stehen nicht oben */
+function fdGeparktZeile(e, d) {
+  const z = el("div", { class: "ue-zeile fd-zeile fd-geparkt", "data-art": e.art, "data-id": e.id, role: "button", tabindex: "0" },
+    el("span", { class: "ref" }, e.id), el("span", { class: "ue-text" }, e.titel));
+  z.addEventListener("click", () => fdOeffnen(e)); z.addEventListener("keydown", x => { if (x.key === "Enter") fdOeffnen(e); });
+  return fdMitEmpfehlung(e, d, z);
+}
+function fdMehr(d) {
   const sum = el("summary", {}), inhalt = el("div", { class: "fd-mehr-inhalt" });
   const det = el("details", { class: "fd-mehr", hidden: true }, sum, inhalt);
+  const dinge = (d?.fuer_dich?.geparkt) || [];
   (async () => {
     let alle = [], erl = [];
-    try { [alle, erl] = await Promise.all([holen("/api/fragen?alle=1"), holen("/api/fragen?erledigt=1")]); } catch (x) { return; }
+    try { [alle, erl] = await Promise.all([holen("/api/fragen?alle=1"), holen("/api/fragen?erledigt=1")]); } catch (x) { alle = []; erl = []; if (!dinge.length) return; }
     const grenze = Date.now() - FD_BEANTWORTET_TAGE * 864e5;
     const geparkt = (alle || []).filter(f => f.geparkt_utc), beantwortet = (erl || []).filter(f => Date.parse(f.antwort_utc || 0) >= grenze);
     det.dataset.geladen = "1";
-    if (!geparkt.length && !beantwortet.length) return;
-    sum.textContent = t("fd_mehr", { g: geparkt.length, b: beantwortet.length });
+    const g = geparkt.length + dinge.length;
+    if (!g && !beantwortet.length) return;
+    sum.textContent = t("fd_mehr", { g, b: beantwortet.length });
     inhalt.replaceChildren(
-      geparkt.length ? el("h4", {}, t("fd_geparkt", { n: geparkt.length })) : null, ...geparkt.map(frageKarte),
+      g ? el("h4", {}, t("fd_geparkt", { n: g })) : null, ...dinge.map(e => fdGeparktZeile(e, d)), ...geparkt.map(frageKarte),
       beantwortet.length ? el("h4", {}, t("fd_beantwortet", { n: beantwortet.length })) : null, ...beantwortet.map(erledigtKarte),
       el("p", { class: "sehrleise", style: "margin:8px 0 0" }, t("fd_aelter", { n: FD_BEANTWORTET_TAGE })));
     det.hidden = false;
@@ -193,8 +235,9 @@ function uebersichtKarten(d) {
   const fuer = ueKarte("uk_fuer_dich", fd.zahl || 0,
     reihe.length ? reihe.map(a => fdGruppe(a, gruppen[a], d))
       : el("p", { class: "ue-leer" }, t("fd_nichts")),
+    fdUeberarbeitet(fd.ueberarbeitet, d),
     (fd.fehler || []).length ? el("p", { class: "sehrleise fd-fehler" }, t("fd_fehler", { x: fd.fehler.map(f => f.quelle).join(", ") })) : null,
-    fdMehr(),
+    fdMehr(d),
     frisch.length || aelterIds.length ? el("div", { class: "ue-fuss" },
       frisch.length ? el("a", { class: "verweis nr-start", onclick: zuNachrichten }, t(frisch.length === 1 ? "uk_nachricht1" : "uk_nachrichten", { n: frisch.length })) : null,
       aelterIds.length ? el("span", { class: "sehrleise", title: t("an_dich_alt_h") }, t("an_dich_alt", { n: aelterIds.length })) : null,
