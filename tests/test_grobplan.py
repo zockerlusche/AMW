@@ -419,5 +419,55 @@ class Annehmen(Grund):
         self.assertIn("M1 Anmelden · M · 4 Tage", aus)
 
 
+
+class NeueFassungWartet(Grund):
+    """A2194: Wartet eine neuere Fassung eines freigegebenen Themas auf das Ja, bekommen Abschluss-Prüfer, Feinplaner und Grob-Planer
+    weiter den Text der zuletzt freigegebenen Fassung – nicht nur die Überschrift."""
+    ALT = "Wer die Seite öffnet, meldet sich mit dem Firmen-Konto an."
+
+    def setUp(self):
+        super().setUp()
+        self.frei()
+        themen.pflegen(self.con, self.pid, "CC1", self.t1, "Neue Fassung: Anmeldung auch mit Passkey.")   # wartet auf das Ja
+        self.assertNotEqual(themen.status(self.con, self.con.execute("SELECT * FROM thema WHERE id = ?", (self.t1,)).fetchone())["status"],
+                            "frei")
+
+    def test_themen_frei_mit_dem_freigegebenen_text(self):
+        f = grobplan.themen_frei(self.con, self.pid)
+        self.assertIn(self.t1, f)
+        self.assertEqual((f[self.t1]["fassung"], f[self.t1]["text"]), (1, self.ALT))
+        self.assertNotIn("Passkey", f[self.t1]["text"])
+        self.assertEqual(f[self.t1]["neu"]["fassung"], 2)                                 # P898: die wartende dazu, getrennt
+        self.assertIn("Passkey", f[self.t1]["neu"]["text"])
+        self.assertNotIn("neu", f[self.t2])                                               # nichts wartet: kein Entwurf
+
+    def test_abschluss_pruefer_bekommt_den_text(self):
+        from amw import abschluss
+        ordner = os.path.join(self.ordner.name, "abschluss")
+        b = {"id": 0, "nr": 1, "titel": "Anmeldung", "ziel": f"TH{self.t1}", "abnahme": "angemeldet"}
+        abschluss._dateien(self.con, self.pid, b, {}, ordner)
+        with open(os.path.join(ordner, "themen", f"TH{self.t1}.md"), encoding="utf-8") as d:
+            text = d.read()
+        gilt, _, entwurf = text.partition("## NEUE FASSUNG 2 – wartet auf Freigabe, gilt noch nicht")
+        self.assertTrue(entwurf, text)                                                    # P898: als Entwurf gekennzeichnet
+        self.assertIn(self.ALT, gilt)
+        self.assertIn("Fassung 1 (gilt)", gilt)
+        self.assertNotIn("Passkey", gilt)                                                 # klar getrennt
+        self.assertIn("Passkey", entwurf)
+        self.assertNotIn(self.ALT, entwurf)
+
+    def test_feinplaner_und_grob_planer_bekommen_beide(self):
+        from amw import feinplanung
+        frei = grobplan.themen_frei(self.con, self.pid)
+        datei = grobplan.thema_datei(self.t1, frei[self.t1])
+        self.assertIn("NEUE FASSUNG 2", datei)
+        self.assertNotIn("NEUE FASSUNG", grobplan.thema_datei(self.t2, frei[self.t2]))
+        self.assertIn("grobplan.thema_datei", open(feinplanung.__file__, encoding="utf-8").read())   # Feinplaner nimmt dieselbe Datei
+
+    def test_markiert_bleibt_draussen(self):
+        themen.markieren(self.con, self.pid, kern.ENTWICKLER, self.t2)
+        self.assertNotIn(self.t2, grobplan.themen_frei(self.con, self.pid))
+
+
 if __name__ == "__main__":
     unittest.main()

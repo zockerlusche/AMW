@@ -360,7 +360,7 @@ def _dateien(con, pid, zeilen, hinweis, ordner):
     for tid in themen:
         t = con.execute("SELECT name FROM thema WHERE id = ?", (tid,)).fetchone()
         frei = (grobplan.themen_frei(con, pid).get(tid) or {})
-        teile[f"themen/TH{tid}.md"] = f"# TH{tid} {t['name'] if t else ''} – Fassung {frei.get('fassung', '–')}\n\n{frei.get('text', '')}\n"
+        teile[f"themen/TH{tid}.md"] = grobplan.thema_datei(tid, {"name": t["name"] if t else "", **frei})   # A2194: wartende Fassung als Entwurf
     b = con.execute("SELECT id, thema, stichwort, regel FROM beschluss WHERE projekt_id = ? AND status = 'gilt' ORDER BY thema, id",
                     (pid,)).fetchall()
     teile["beschluesse.md"] = "# Geltende Beschlüsse\n\n" + ("\n".join(f"- B{x['id']} [{x['thema'] or '–'}] {x['stichwort']}: {x['regel']}"

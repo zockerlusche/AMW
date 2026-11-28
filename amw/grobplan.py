@@ -95,16 +95,31 @@ def _ereignisse(con, pid, art):
 # --- Themen und Ja ---------------------------------------------------------------------------------------------------------
 
 def themen_frei(con, pid):
-    """Die freigegebenen Themen (ohne Lösch-Markierung): {tid: {"name", "fassung", "text"}} – die freigegebene Fassung."""
+    """Die freigegebenen Themen (ohne Lösch-Markierung): {tid: {"name", "fassung", "text"}} – die zuletzt freigegebene Fassung.
+    A2194: auch wenn eine neuere Fassung noch auf das Ja wartet (oder neu zu prüfen ist) – sonst bekämen Abschluss-Prüfer,
+    Feinplaner und Grob-Planer nur die Überschrift. Ob das Konzept zu ist, entscheidet themen.tor, nicht diese Liste."""
     from . import themen
     aus = {}
     for t in con.execute("SELECT * FROM thema WHERE projekt_id = ? ORDER BY id", (pid,)).fetchall():
         s = themen.status(con, t)
-        if s["status"] != "frei" or s.get("markiert") or not s.get("freigegeben"):
+        if s.get("markiert") or not s.get("freigegeben"):
             continue
         f = con.execute("SELECT text FROM thema_fassung WHERE thema_id = ? AND nr = ?", (t["id"], s["freigegeben"])).fetchone()
         aus[t["id"]] = {"name": t["name"], "fassung": s["freigegeben"], "text": f["text"] if f else ""}
+        if s["status"] == "dich" and s.get("fassung") and s["fassung"] != s["freigegeben"]:   # A2194: die wartende Fassung dazu
+            n = con.execute("SELECT text FROM thema_fassung WHERE thema_id = ? AND nr = ?", (t["id"], s["fassung"])).fetchone()
+            aus[t["id"]]["neu"] = {"fassung": s["fassung"], "text": n["text"] if n else ""}
     return aus
+
+
+def thema_datei(tid, x):
+    """A2194 (P898): Inhalt von themen/TH….md für Grob-Planer, Feinplaner und Abschluss-Prüfer – die geltende (freigegebene) Fassung,
+    darunter klar getrennt eine Fassung, die noch auf das Ja wartet (gilt noch nicht, zeigt aber, was unterwegs ist)."""
+    x = x or {}
+    text = f"# TH{tid} {x.get('name', '')} – Fassung {x.get('fassung', '–')} (gilt)\n\n{x.get('text', '')}\n"
+    if x.get("neu"):
+        text += (f"\n---\n\n## NEUE FASSUNG {x['neu']['fassung']} – wartet auf Freigabe, gilt noch nicht\n\n{x['neu']['text']}\n")
+    return text
 
 
 def _stand(frei):
@@ -264,7 +279,7 @@ def _dateien(con, pid, frei, ordner):
     teile = {"uebersicht.md": "# Freigegebene Themen\n\n" + "\n".join(f"- TH{tid} {x['name']} (Fassung {x['fassung']}) → themen/TH{tid}.md"
                                                                     for tid, x in sorted(frei.items())) + "\n"}
     for tid, x in sorted(frei.items()):
-        teile[f"themen/TH{tid}.md"] = f"# TH{tid} {x['name']} – Fassung {x['fassung']}\n\n{x['text']}\n"
+        teile[f"themen/TH{tid}.md"] = thema_datei(tid, x)                      # A2194: mit wartender Fassung als Entwurf
     b = con.execute("SELECT id, thema, stichwort, regel FROM beschluss WHERE projekt_id = ? AND status = 'gilt' ORDER BY thema, id",
                     (pid,)).fetchall()
     teile["beschluesse.md"] = "# Geltende Beschlüsse\n\n" + ("\n".join(f"- B{x['id']} [{x['thema'] or '–'}] {x['stichwort']}: {x['regel']}"

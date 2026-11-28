@@ -423,7 +423,7 @@ def _dateien(con, pid, b, test, ordner, bef=None):
     frei = grobplan.themen_frei(con, pid)
     for tid in themen:
         t = con.execute("SELECT name FROM thema WHERE id = ?", (tid,)).fetchone()
-        teile[f"themen/TH{tid}.md"] = f"# TH{tid} {t['name'] if t else ''}\n\n{(frei.get(tid) or {}).get('text', '')}\n"
+        teile[f"themen/TH{tid}.md"] = grobplan.thema_datei(tid, {"name": t["name"] if t else "", **(frei.get(tid) or {})})   # A2194
     pk = con.execute("SELECT id, titel, auftrag, status, beleg, zusammenfassung FROM aufgabe WHERE bogen_id = ? ORDER BY id", (b["id"],)).fetchall()
     teile["pakete.md"] = "# Pakete des Meilensteins\n\n" + "\n\n".join(
         f"## A{p['id']} {p['titel']} [{p['status']}]\nAuftrag: {' '.join((p['auftrag'] or '').split())[:1500]}\nBeleg: {p['beleg'] or '–'}\n"
