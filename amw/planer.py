@@ -42,12 +42,10 @@ import functools
 import json
 import os
 import re
-import subprocess
 import sys
-import tempfile
 import time
 
-from . import db, kern, planer_fortschritt
+from . import claude_start, db, kern, planer_fortschritt
 
 ENTWURF, JA, NICHTS = "thema_planentwurf", "thema_plan_ja", "thema_nichts_zu_bauen"
 FERTIG_QUELLEN = ("commit", "release", "thema", "dokument", "frist", "ja")     # K2 (TH155 2/3/6)
@@ -734,8 +732,8 @@ ANGESTOSSEN = "thema_planer"                     # {"thema", "fassung", "modell"
 WARTET = "thema_planer_wartet"                   # A1970 {"thema", "fassung", "tag", "usd", "grenze"} – Tagesgrenze erreicht
 WARTEN_ERLEDIGT = "thema_planer_wartet_erledigt"  # A1970 {"thema", "fassung", "grund"} – Thema nicht mehr frei oder neue Fassung
 TAGESGRENZE_USD = 5.0                            # Vorgabe der Projekt-Einstellung planer_tagesgrenze_usd (0 = keine Grenze)
-EINSTIEG = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "amw-planer.py")
-OHNE_FENSTER = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+EINSTIEG = claude_start.einstieg("planer")          # A2304: Start nur über claude_start (abschluss liest beides noch hier)
+OHNE_FENSTER = claude_start.OHNE_FENSTER
 FRIST_S = 15 * 60
 LAEUFT_H = 6                                     # P462 (6): Warten in der Lauf-Schlange + Frist 15 min, mit Luft
 REGELN_TH161 = (                    # A2262: steht im Auftrag aller drei Planer (je Thema, Grobplan, Feinplan)
@@ -908,11 +906,8 @@ def laeuft(con, pid, tid):
     return None if (datetime.datetime.now(datetime.timezone.utc) - t).total_seconds() > LAEUFT_H * 3600 else an[-1]
 
 
-def _spawn(pid, tid, fassung, umgebung=None):
-    befehl = [sys.executable, "-I", "-X", "utf8", EINSTIEG, "--projekt-id", str(pid), "--thema", str(tid), "--fassung", str(fassung)]
-    flags = (0x00000008 | 0x00000200 | OHNE_FENSTER) if os.name == "nt" else 0        # DETACHED, NEW_GROUP wie der Gegenleser
-    return subprocess.Popen(befehl, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True,
-                            creationflags=flags, env=umgebung, start_new_session=os.name != "nt").pid
+def _spawn(pid, tid, fassung):
+    return claude_start.losgeloest("planer", "--projekt-id", pid, "--thema", tid, "--fassung", fassung)     # A2304
 
 
 STARTER = _spawn             # Tests setzen eine Attrappe; tests/abschotten schaltet das Anstoßen ganz ab (AMW_PLANER_AUS)
@@ -1063,18 +1058,17 @@ def planen_mit_nachbesserung(con, pid, t, fassung, modell, prog=None, zusatz=Non
 
 def planen(con, pid, t, fassung, modell, prog=None, zusatz=None, nachbessern=None):
     """Der Planer selbst, in einem leeren eigenen Ordner (wie ein Platz). Rückgabe {"ergebnis", "usd", "fehler"}."""
-    from . import arbeiter, planer_delta, planhinweis, platz, versionsprobe
-    with tempfile.TemporaryDirectory(prefix="amw-planer-", ignore_cleanup_errors=True) as ordner:
-        p = platz.pfade(os.path.join(ordner, "plaetze"), 1)
-        os.makedirs(p["klon"])
-        subprocess.run(["git", "init", "-q", "-b", "main", p["klon"]], check=True, capture_output=True, creationflags=OHNE_FENSTER)
+    from . import planer_delta, planhinweis
+    delta = None
+
+    def vorbereiten(klon):
+        nonlocal delta
         delta = planer_delta.kontext(con, pid, t["id"])  # A2027: geändertes, schon geplantes Thema → nur die Änderung
-        dateien = _dateien(con, pid, t, fassung, p["klon"], delta, nachbessern)
-        extra = planhinweis.schreiben(con, pid, t["id"], p["klon"])     # A2028: Überarbeiten nach Hinweisen
-        r = arbeiter.laufen(p, AUFTRAG + ("\n\n" + planer_delta.AUFTRAG if delta else "") + ("\n\n" + planhinweis.AUFTRAG if extra else "")
-                            + ("\n\n" + NACHBESSERN if nachbessern else "")
-                            + "\n\nDateien: " + ", ".join(dateien + extra), None, modell=modell, effort="medium", prog=prog,
-                            zusatz=zusatz, nur_lesen=True, geprueft=versionsprobe.geprueft(con), frist_s=FRIST_S)
+        dateien = _dateien(con, pid, t, fassung, klon, delta, nachbessern)
+        extra = planhinweis.schreiben(con, pid, t["id"], klon)     # A2028: Überarbeiten nach Hinweisen
+        return (AUFTRAG + ("\n\n" + planer_delta.AUFTRAG if delta else "") + ("\n\n" + planhinweis.AUFTRAG if extra else "")
+                + ("\n\n" + NACHBESSERN if nachbessern else "") + "\n\nDateien: " + ", ".join(dateien + extra))
+    r = claude_start.zuarbeit(con, "planer", vorbereiten, modell, "medium", prog=prog, zusatz=zusatz, frist_s=FRIST_S)    # A2304
     erg = r.get("ergebnis") or {}
     usd = erg.get("total_cost_usd")
     if r.get("abweichungen"):

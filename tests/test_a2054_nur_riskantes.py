@@ -91,6 +91,9 @@ class Regeln(Grund):
         self.assertIn("aussen", self.regeln({"lib/x.py": "u = 1\n"}, befund={"aussen": [("lib/x.py", "https://x.example")]}, name="z-aussen"))
         self.assertIn("g12", self.regeln({"lib/x.py": "tagesgrenze = 5\n"}, name="z-kosten"))
         self.assertIn("schema", self.regeln({"amw/schema.sql": "CREATE TABLE x (a);\n"}, name="z-schema2"))
+        # A2304: freie Module, die claude -p über claude_start.zuarbeit einen Auftrag geben – der Lead liest; ein freies ohne nicht
+        self.assertIn("claude_p", self.regeln({"amw/neu.py": "r = claude_start.zuarbeit(con, 'neu', f, 'haiku', 'low')\n"}, name="z-zuarbeit"))
+        self.assertNotIn("claude_p", self.regeln({"amw/neu2.py": "X = 1\n"}, name="z-ohne-zuarbeit"))
 
     def test_pruefung_selbst_auch_stufe_arbeiter_rueckmeldung(self):
         """A2070 (Lead #32305): wer pruefstufe.py, arbeiter.py oder rueckmeldung.py ändert, ändert die Prüfung – der Lead liest."""

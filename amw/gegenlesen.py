@@ -25,12 +25,9 @@ import datetime
 import functools
 import json
 import os
-import subprocess
-import sys
-import tempfile
 import time
 
-from . import db, kern, planer_fortschritt
+from . import claude_start, db, kern, planer_fortschritt
 
 ANGESTOSSEN, FERTIG = "thema_gegenlesen", "thema_gegengelesen"
 ERLEDIGT = "thema_einwaende_erledigt"        # A2305: der Pfleger erledigt die Einwände begründet (je Einwand ein Satz)
@@ -39,8 +36,7 @@ WEGGEFALLEN = "thema_gegenlesen_weggefallen" # A2307 (TH163 F4): Prozess weg ohn
 ANLAUF_S = 120                               # A2307: so lange nach dem Anstoßen prüft der Wächter den Prozess noch nicht
 FRIST_S = 30 * 60                            # TH163 F4 (d): so lange liest ein Gegenleser, dann einmal neu, dann ein Fall
 RUNDEN_BIS_MENSCH = 2                        # TH163 F4 (c): nach zwei Runden mit Einwänden entscheidet der Mensch
-EINSTIEG = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "amw-gegenlesen.py")
-OHNE_FENSTER = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+EINSTIEG = claude_start.einstieg("gegenlesen")      # A2304: Start nur über claude_start
 LAEUFT_H = 2                 # so lange gilt ein Gegenleser ohne Ende als laufend; ein weggefallener Prozess fällt früher auf (A2307)
 MODELLE = {"opus": "opus", "haiku": "haiku", "sonnet": "sonnet"}
 EFFORT = {"opus": "high", "haiku": "low", "sonnet": "low"}     # A1930 (TH159, #29978): Gegenlesen Opus high als Vorgabe
@@ -169,11 +165,8 @@ def _schon_in_dieser_runde(con, pid, tid):
     return beantwortet
 
 
-def _spawn(pid, tid, fassung, umgebung=None):
-    befehl = [sys.executable, "-I", "-X", "utf8", EINSTIEG, "--projekt-id", str(pid), "--thema", str(tid), "--fassung", str(fassung)]
-    flags = (0x00000008 | 0x00000200 | OHNE_FENSTER) if os.name == "nt" else 0        # DETACHED, NEW_GROUP wie der Starter
-    return subprocess.Popen(befehl, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True,
-                            creationflags=flags, env=umgebung, start_new_session=os.name != "nt").pid
+def _spawn(pid, tid, fassung):
+    return claude_start.losgeloest("gegenlesen", "--projekt-id", pid, "--thema", tid, "--fassung", fassung)     # A2304
 
 
 STARTER = _spawn             # Tests setzen eine Attrappe; tests/abschotten schaltet das Anstoßen ganz ab (AMW_GEGENLESEN_AUS)
@@ -302,15 +295,9 @@ def _dateien(con, pid, t, fassung, ordner):
 
 def lesen(con, pid, t, fassung, modell, prog=None, zusatz=None):
     """Der Gegenleser selbst, in einem leeren eigenen Ordner (wie ein Platz). Rückgabe {"einwaende", "usd", "fehler", "lauf"}."""
-    from . import arbeiter, platz, versionsprobe
-    with tempfile.TemporaryDirectory(prefix="amw-gegenlesen-", ignore_cleanup_errors=True) as ordner:
-        p = platz.pfade(os.path.join(ordner, "plaetze"), 1)
-        os.makedirs(p["klon"])
-        subprocess.run(["git", "init", "-q", "-b", "main", p["klon"]], check=True, capture_output=True, creationflags=OHNE_FENSTER)
-        dateien = _dateien(con, pid, t, fassung, p["klon"])
-        auftrag = ROLLEN["gegenlesen"]["auftrag"] + "\n\nDateien: " + ", ".join(dateien)
-        r = arbeiter.laufen(p, auftrag, None, modell=modell, effort=EFFORT.get(modell, "low"), prog=prog, zusatz=zusatz, nur_lesen=True,
-                            geprueft=versionsprobe.geprueft(con), frist_s=FRIST_S)
+    r = claude_start.zuarbeit(con, "gegenlesen",
+                              lambda klon: ROLLEN["gegenlesen"]["auftrag"] + "\n\nDateien: " +", ".join(_dateien(con, pid, t, fassung, klon)),
+                              modell, EFFORT.get(modell, "low"), prog=prog, zusatz=zusatz, frist_s=FRIST_S)    # A2304
     erg = r.get("ergebnis") or {}
     usd = erg.get("total_cost_usd")
     if r.get("abweichungen"):

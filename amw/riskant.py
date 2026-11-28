@@ -7,7 +7,7 @@ Regeln (REGELN): aussen · server (web/*.php, immer) · schutz (gesperrte Pfade,
 entfernte Rechte-Prüfung)
 · schema (Schema, Migration, Eingriff in die Live-DB) · g12 (Löschen, Kosten, Außenwirkung – zusätzlich an den Menschen) ·
 lead_liest (Paket als „Lead liest“ markiert) · auffaellig (E2/E4/E6/E8 bei diesem Paket) · pruefung (Änderung an der Prüfung
-selbst) · claude_p (Module, die claude -p starten) · tests_geschwaecht (Test gelöscht, übersprungen, weniger Tests oder Assertions)
+selbst) · claude_p (Module, die claude -p starten oder ihm über claude_start.zuarbeit einen Auftrag geben) · tests_geschwaecht (Test gelöscht, übersprungen, weniger Tests oder Assertions)
 · oberflaeche (sichtbare Änderung: die Stil-Prüfung läuft noch nicht im Autopfad – bis dahin liest der Lead).
 
 Eingabe ist der Diff zwischen Basis und Kopf (aus_git); die Funktion schreibt nichts.
@@ -17,7 +17,7 @@ import json
 import re
 import subprocess
 
-VERSION = "riskant v4 (29.11.2026)"                # v4 (A2300): entfernte Rechte-Prüfung (rechte.…) trifft schutz
+VERSION = "riskant v4 (29.11.2026)"                # v4 (A2300): entfernte Rechte-Prüfung (rechte.…) trifft schutz; claude_p auch für freie Module mit claude_start.zuarbeit (A2304)
 REGELN = ("aussen", "server", "schutz", "schema", "g12", "lead_liest", "auffaellig", "pruefung", "claude_p", "tests_geschwaecht",
           "oberflaeche")
 LEAD_LIEST = "lead_liest"                                   # plan_ereignis: {"an": true|false} – Lead oder Planer setzt es
@@ -136,13 +136,13 @@ def einordnen(con, pid, aid, d, befund=None, typ=None):
     if selbst:
         treffer("pruefung", "ändert die Prüfung selbst: " + ", ".join(selbst[:5]))
     claude = []
-    for p in g:
-        if p.endswith(".py") and any(fnmatch.fnmatchcase(p.lower(), m.lower()) and a_ == "fest" for m, a_, _ in abnahme.GESPERRT):
+    for p in g:                  # A2304: auch freie Module – ein direkter claude -p oder ein Auftrag über claude_start.zuarbeit liest der Lead
+        if p.endswith(".py") and not _test(p):
             try:
                 text = d["lesen"](p)
             except Exception:                                        # noqa: BLE001 – gelöscht oder nicht lesbar: kein Treffer
                 continue
-            if re.search(r"[\"']claude", text) and re.search(r"[\"']-p[\"']", text):
+            if (re.search(r"[\"']claude", text) and re.search(r"[\"']-p[\"']", text)) or "claude_start.zuarbeit(" in text:
                 claude.append(p)
     if claude:
         treffer("claude_p", "startet claude -p: " + ", ".join(claude[:5]))

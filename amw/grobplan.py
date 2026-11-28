@@ -35,12 +35,9 @@ import functools
 import json
 import os
 import re
-import subprocess
-import sys
-import tempfile
 import time
 
-from . import db, kern, planer, planer_fortschritt
+from . import claude_start, db, kern, planer, planer_fortschritt
 
 ABSCHLUSS_JA, ABSCHLUSS = "konzept_abschluss_ja", "konzept_abschluss"
 ANGESTOSSEN, ENTWURF = "grobplan_angestossen", "grobplan_entwurf"
@@ -230,11 +227,8 @@ def heute_usd(con, pid, tag=None):
                      if isinstance(e.get("usd"), (int, float)) and planer._tag(e["zeit_utc"]) == tag), 2)
 
 
-def _spawn(pid, fassung, umgebung=None):
-    befehl = [sys.executable, "-I", "-X", "utf8", planer.EINSTIEG, "--projekt-id", str(pid), "--grob", "--fassung", str(fassung)]
-    flags = (0x00000008 | 0x00000200 | planer.OHNE_FENSTER) if os.name == "nt" else 0
-    return subprocess.Popen(befehl, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True,
-                            creationflags=flags, env=umgebung, start_new_session=os.name != "nt").pid
+def _spawn(pid, fassung):
+    return claude_start.losgeloest("planer", "--projekt-id", pid, "--grob", "--fassung", fassung)     # A2304
 
 
 STARTER = _spawn             # Tests setzen eine Attrappe; tests/abschotten schaltet das Anstoßen ganz ab (AMW_PLANER_AUS)
@@ -303,16 +297,13 @@ def _dateien(con, pid, frei, ordner):
 
 def planen(con, pid, frei, modell, prog=None, zusatz=None):
     """Der Grob-Planer selbst, in einem leeren eigenen Ordner (wie ein Platz). Rückgabe {"ergebnis", "usd", "fehler"}."""
-    from . import arbeiter, planhinweis, platz, versionsprobe
-    with tempfile.TemporaryDirectory(prefix="amw-grobplan-", ignore_cleanup_errors=True) as ordner:
-        p = platz.pfade(os.path.join(ordner, "plaetze"), 1)
-        os.makedirs(p["klon"])
-        subprocess.run(["git", "init", "-q", "-b", "main", p["klon"]], check=True, capture_output=True, creationflags=planer.OHNE_FENSTER)
-        dateien = _dateien(con, pid, frei, p["klon"])
-        extra = planhinweis.schreiben(con, pid, "grob", p["klon"])        # A2028: Überarbeiten nach Hinweisen
-        r = arbeiter.laufen(p, AUFTRAG + ("\n\n" + planhinweis.AUFTRAG if extra else "") + "\n\nDateien: " + ", ".join(dateien + extra),
-                            None, modell=modell, effort=EFFORT, prog=prog,
-                            zusatz=zusatz, nur_lesen=True, geprueft=versionsprobe.geprueft(con), frist_s=FRIST_S)
+    from . import planhinweis
+
+    def vorbereiten(klon):
+        dateien = _dateien(con, pid, frei, klon)
+        extra = planhinweis.schreiben(con, pid, "grob", klon)        # A2028: Überarbeiten nach Hinweisen
+        return AUFTRAG + ("\n\n" + planhinweis.AUFTRAG if extra else "") + "\n\nDateien: " + ", ".join(dateien + extra)
+    r = claude_start.zuarbeit(con, "grobplan", vorbereiten, modell, EFFORT, prog=prog, zusatz=zusatz, frist_s=FRIST_S)    # A2304
     erg = r.get("ergebnis") or {}
     usd = erg.get("total_cost_usd")
     if r.get("abweichungen"):

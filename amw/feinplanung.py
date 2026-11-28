@@ -51,12 +51,9 @@ import functools
 import json
 import os
 import re
-import subprocess
-import sys
-import tempfile
 import time
 
-from . import db, kern, planer
+from . import claude_start, db, kern, planer, rechte
 
 FAELLIG ="feinplan_faellig"        # plan_ereignis.art – {"bogen", "nr", "anlass"}, einmal je Meilenstein
 ANGESTOSSEN, ENTWURF = "feinplan_angestossen", "feinplan_entwurf"
@@ -287,13 +284,9 @@ def _naechste_fassung(con, pid, boegen):
     return 1 + max([e.get("fassung") or 0 for e in _ereignisse(con, pid, ANGESTOSSEN, boegen)] or [0])
 
 
-def _spawn(pid, boegen, fassung, umgebung=None):
-    from . import planer
-    befehl = [sys.executable, "-I", "-X", "utf8", planer.EINSTIEG, "--fein", "--projekt-id", str(pid),
-              "--boegen", ",".join(str(b) for b in boegen), "--fassung", str(fassung)]
-    flags = (0x00000008 | 0x00000200 | planer.OHNE_FENSTER) if os.name == "nt" else 0
-    return subprocess.Popen(befehl, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True,
-                            creationflags=flags, env=umgebung, start_new_session=os.name != "nt").pid
+def _spawn(pid, boegen, fassung):
+    return claude_start.losgeloest("planer", "--fein", "--projekt-id", pid, "--boegen", ",".join(str(b) for b in boegen),
+                                   "--fassung", fassung)     # A2304
 
 
 STARTER = _spawn             # Tests setzen eine Attrappe; tests/abschotten schaltet das Anstoßen ganz ab (AMW_PLANER_AUS)
@@ -337,7 +330,7 @@ def anstossen(con, pid, boegen, von="AMW", hinweis=None, nacharbeit=False) -> di
 def neu_planen(con, pid, von, bid, hinweis=None) -> dict:
     """„Überarbeiten lassen“: eine neue Fassung des Feinplans, mit Hinweis an den Planer – Lead oder Mensch, solange der Plan
     nicht freigegeben ist und der Meilenstein noch nicht läuft."""
-    if not (von == kern.ENTWICKLER or kern.ist_lead(con, pid, von)):
+    if not rechte.mensch_oder_lead(con, pid, von):
         raise kern.AmwFehler("Neu fein planen lassen der Lead oder der Mensch")
     b = _zeilen(con, pid, [bid])[0]
     if b["status"] != "geplant":
@@ -445,14 +438,8 @@ def planen_mit_nachbesserung(con, pid, boegen, zeilen, hinweis, modell, prog=Non
 
 def planen(con, pid, zeilen, hinweis, modell, prog=None, zusatz=None):
     """Der Feinplaner selbst, in einem leeren eigenen Ordner (wie ein Platz). Rückgabe {"ergebnis", "usd", "fehler"}."""
-    from . import arbeiter, planer, platz, versionsprobe
-    with tempfile.TemporaryDirectory(prefix="amw-feinplan-", ignore_cleanup_errors=True) as ordner:
-        p = platz.pfade(os.path.join(ordner, "plaetze"), 1)
-        os.makedirs(p["klon"])
-        subprocess.run(["git", "init", "-q", "-b", "main", p["klon"]], check=True, capture_output=True, creationflags=planer.OHNE_FENSTER)
-        dateien = _dateien(con, pid, zeilen, hinweis, p["klon"])
-        r = arbeiter.laufen(p, AUFTRAG + "\n\nDateien: " + ", ".join(dateien), None, modell=modell, effort=EFFORT, prog=prog,
-                            zusatz=zusatz, nur_lesen=True, geprueft=versionsprobe.geprueft(con), frist_s=FRIST_S)
+    r = claude_start.zuarbeit(con, "feinplan", lambda klon: AUFTRAG + "\n\nDateien: " + ", ".join(_dateien(con, pid, zeilen, hinweis, klon)),
+                              modell, EFFORT, prog=prog, zusatz=zusatz, frist_s=FRIST_S)    # A2304
     erg = r.get("ergebnis") or {}
     usd = erg.get("total_cost_usd")
     if r.get("abweichungen"):

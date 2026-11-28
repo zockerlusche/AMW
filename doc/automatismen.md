@@ -549,9 +549,14 @@ Code; ein anderes Projekt hat eigene heikle Stellen (Zugänge, Sicherheit, Zahlu
 - **Riskant-Regeln** (`amw/riskant.py`, eine Funktion mit Begründung je Treffer): aussen · server (web/*.php) · schutz (gesperrte
   Pfade „fest“ und Projekt-Muster, Prüfstufe hoch, Art sicherheit, Geheimnis-Verdacht, entfernte Rechte-Prüfung `rechte.…` in
   einem Modul außerhalb der Tests – A2300) · schema · g12 (Löschen, Kosten,
-  Außenwirkung) · lead_liest · auffaellig (E2/E4/E6/E8) · pruefung (Änderung an der Prüfung selbst, auch pruefstufe.py, arbeiter.py, rueckmeldung.py – A2070) · claude_p · tests_geschwaecht
+  Außenwirkung) · lead_liest · auffaellig (E2/E4/E6/E8) · pruefung (Änderung an der Prüfung selbst, auch pruefstufe.py, arbeiter.py, rueckmeldung.py – A2070) · claude_p (startet claude -p, auch freie Module, die über
+  `claude_start.zuarbeit` einen Auftrag geben – A2304) · tests_geschwaecht
   (Test gelöscht/übersprungen, weniger Testmethoden oder Assertions) · oberflaeche (sichtbar: die Stil-Prüfung läuft noch nicht im
   Autopfad).
+- **Ein Start für claude -p (A2304):** Planer, Grob- und Feinplaner, Gegenleser, Stil-Leser und Folgen-Prüfer starten claude -p
+  nur über `amw/claude_start.py` (gesperrt): `zuarbeit` (leerer eigener Platz, immer nur lesend, feste Flags von `arbeiter.py`) und
+  `losgeloest` (nur die festen Einstiege `amw-planer.py`, `amw-gegenlesen.py`, `amw-stil.py`, `amw-folgen.py`, Argumente nur Schalter
+  und Zahlen). Die sechs Module selbst sind deshalb frei; Sprachprüfung und Gesamttest (`vorpruefung`, `abschluss`) bleiben gesperrt.
 - **„Lead liest“:** `amw paket lead-liest <nr> [--aus]` (Lead, Mensch) bzw. Planfeld `"lead_liest": true` (Grob- und Feinplaner);
   gespeichert als `plan_ereignis lead_liest` ohne Schemaänderung.
 - **Merge-Tor Versions-Commit:** `release ausliefern` stoppt, wenn ein Commit, der die Versionsdatei ändert, mehr ändert als

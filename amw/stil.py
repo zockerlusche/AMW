@@ -15,16 +15,13 @@ import json
 import os
 import re
 import shutil
-import subprocess
-import sys
 import tempfile
 import time
 
-from . import db, kern
+from . import claude_start, db, kern
 
 ANGESTOSSEN, BEFUND = "stil_angestossen", "stil_befund"
-EINSTIEG = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "amw-stil.py")
-OHNE_FENSTER = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+EINSTIEG = claude_start.einstieg("stil")            # A2304: Start nur über claude_start
 REGELN = 9
 AUFTRAG = ("Du prüfst Bilder einer Oberfläche gegen Stil-Regeln. Lies stil.md (die geltenden Regeln), texte.md (was diese "
            "Prüfbitte ändert – Punkte des Bauers, neue Texte) und alle Bilder in diesem Ordner (bild-*.png; der Name sagt, was es "
@@ -68,11 +65,8 @@ def bilder(con, pid, aufgabe_id):
                        " AND status = 'aktuell' ORDER BY id", (pid, aufgabe_id)).fetchall()
 
 
-def _spawn(pid, prid, umgebung=None):
-    befehl = [sys.executable, "-I", "-X", "utf8", EINSTIEG, "--projekt-id", str(pid), "--pruefung", str(prid)]
-    flags = (0x00000008 | 0x00000200 | OHNE_FENSTER) if os.name == "nt" else 0        # DETACHED, NEW_GROUP wie der Gegenleser
-    return subprocess.Popen(befehl, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True,
-                            creationflags=flags, env=umgebung, start_new_session=os.name != "nt").pid
+def _spawn(pid, prid):
+    return claude_start.losgeloest("stil", "--projekt-id", pid, "--pruefung", prid)     # A2304
 
 
 STARTER = _spawn             # Tests setzen eine Attrappe; tests/abschotten schaltet das Anstoßen ganz ab (AMW_STIL_AUS)
@@ -168,15 +162,9 @@ def _dateien(con, pid, p, ordner):
 
 
 def lesen(con, pid, p, modell, prog=None, zusatz=None):
-    from . import arbeiter, gegenlesen, platz, versionsprobe
-    with tempfile.TemporaryDirectory(prefix="amw-stil-", ignore_cleanup_errors=True) as ordner:
-        pf = platz.pfade(os.path.join(ordner, "plaetze"), 1)
-        os.makedirs(pf["klon"])
-        subprocess.run(["git", "init", "-q", "-b", "main", pf["klon"]], check=True, capture_output=True, creationflags=OHNE_FENSTER)
-        namen = _dateien(con, pid, p, pf["klon"])
-        r = arbeiter.laufen(pf, AUFTRAG + "\n\nBilder: " + ", ".join(namen), None, modell=modell,
-                            effort=gegenlesen.EFFORT.get(modell, "low"), prog=prog, zusatz=zusatz, nur_lesen=True,
-                            geprueft=versionsprobe.geprueft(con))
+    from . import gegenlesen
+    r = claude_start.zuarbeit(con, "stil", lambda klon: AUFTRAG + "\n\nBilder: " + ", ".join(_dateien(con, pid, p, klon)),
+                              modell, gegenlesen.EFFORT.get(modell, "low"), prog=prog, zusatz=zusatz)    # A2304
     erg = r.get("ergebnis") or {}
     usd = erg.get("total_cost_usd")
     if r.get("abweichungen"):

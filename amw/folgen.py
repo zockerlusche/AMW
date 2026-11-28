@@ -15,19 +15,15 @@ Ereignisse (plan_ereignis, ohne Schemaänderung):
 """
 import json
 import os
-import subprocess
-import sys
-import tempfile
 import time
 
-from . import db, kern
+from . import claude_start, db, kern
 
 VORGESCHLAGEN, GEPRUEFT, ENTSCHIEDEN = "aenderung_vorgeschlagen", "aenderung_geprueft", "aenderung_entschieden"
 FELDER = {"meilenstein": ("titel", "ziel", "abnahme", "zieldatum"), "paket": ("titel", "auftrag", "kriterien", "bogen_id")}
 NAMEN = {"titel": "Titel", "ziel": "Ziel", "abnahme": "Abnahme", "zieldatum": "Zieldatum", "auftrag": "Auftrag", "kriterien": "Kriterien",
          "bogen_id": "Meilenstein"}
-EINSTIEG = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "amw-folgen.py")
-OHNE_FENSTER = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+EINSTIEG = claude_start.einstieg("folgen")          # A2304: Start nur über claude_start
 FRIST_S = 10 * 60
 LAEUFT_H = 6                                         # Vorab-Prüfung 1.164.0 (7): Schlange + Frist mit Luft, wie der Planer
 AUFTRAG = (
@@ -152,10 +148,7 @@ def vorschlagen(con, pid, von, ebene, oid, grund=None, **neu):
 
 
 def _spawn(pid, eid):
-    befehl = [sys.executable, "-I", "-X", "utf8", EINSTIEG, "--projekt-id", str(pid), "--aenderung", str(eid)]
-    flags = (0x00000008 | 0x00000200 | OHNE_FENSTER) if os.name == "nt" else 0
-    return subprocess.Popen(befehl, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True,
-                            creationflags=flags, start_new_session=os.name != "nt").pid
+    return claude_start.losgeloest("folgen", "--projekt-id", pid, "--aenderung", eid)     # A2304
 
 
 STARTER = _spawn             # Tests setzen eine Attrappe
@@ -316,14 +309,8 @@ def _dateien(con, pid, v, ordner):
 
 def pruefer(con, pid, v, modell_, prog=None, zusatz=None):
     """Der Prüfer selbst (frischer -p, nur Lesen, Frist). Rückgabe {"ergebnis", "usd", "fehler"}."""
-    from . import arbeiter, platz, versionsprobe
-    with tempfile.TemporaryDirectory(prefix="amw-folgen-", ignore_cleanup_errors=True) as ordner:
-        p = platz.pfade(os.path.join(ordner, "plaetze"), 1)
-        os.makedirs(p["klon"])
-        subprocess.run(["git", "init", "-q", "-b", "main", p["klon"]], check=True, capture_output=True, creationflags=OHNE_FENSTER)
-        dateien = _dateien(con, pid, v, p["klon"])
-        r = arbeiter.laufen(p, AUFTRAG + "\n\nDateien: " + ", ".join(dateien), None, modell=modell_, effort="medium", prog=prog,
-                            zusatz=zusatz, nur_lesen=True, geprueft=versionsprobe.geprueft(con), frist_s=FRIST_S)
+    r = claude_start.zuarbeit(con, "folgen", lambda klon: AUFTRAG + "\n\nDateien: " + ", ".join(_dateien(con, pid, v, klon)),
+                              modell_, "medium", prog=prog, zusatz=zusatz, frist_s=FRIST_S)    # A2304
     erg = r.get("ergebnis") or {}
     usd = erg.get("total_cost_usd")
     if r.get("abweichungen"):
