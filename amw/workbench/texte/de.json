@@ -2711,6 +2711,8 @@
   "fd_art_aufgabe": "Pakete abnehmen",
   "fd_art_pruefpunkt": "Du testest",
   "fd_art_vorschlag": "Agenten starten",
+  "fd_nur_pc_titel": "Nur am PC",
+  "fd_nur_pc": "Freigeben geht nur in der Workbench am PC: {x}",
   "fd_art_eigene": "Deine Aufgaben",
   "fd_art_nachricht": "Nachrichten an dich",
   "fd_was_beantworten": "beantworten",

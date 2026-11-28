@@ -60,8 +60,26 @@ function urteilZeile(x) {
    beantwortet (aufgeklappt, mit Optionen, Empfehlung, Grund und Anhang), Abnahmen und Startvorschläge mit ihrem Knopf, alles andere
    öffnet seinen Ort. Leer: „Nichts für dich.“ Was Agenten untereinander schreiben, zählt nie. */
 const FD_ARTEN = ["frage", "thema", "grob", "plan", "aenderung", "start", "abnahme", "aufgabe", "pruefpunkt", "vorschlag", "eigene", "nachricht"];
+/* A2222 (Marcel 28.11.): jeder Eintrag öffnet genau die Stelle mit seinem Knopf – Grobplan: Projektweg › Grobplanung › Meilensteine mit
+   diesem Meilenstein; Feinplan/Start/Änderung: Projektweg › Feinplanung mit diesem Meilenstein; Abschluss: Projektweg › Abschluss.
+   Online gibt es die Knöpfe nicht (nur am PC): dann statt eines stummen Sprungs der Satz, wo es geht. */
+const FD_NUR_PC = ["grob", "plan", "start", "aenderung"];
+function fdWeg(e) {
+  return e.art === "grob" ? [t("n_projektweg"), t("pjw_s_grob"), t("pm_meilensteine"), e.id, t("th2_h_freigeben")]
+    : [t("n_projektweg"), t("pjw_s_fein"), e.id, e.art === "plan" ? t("pjw_plan_starten", { n: String(e.id).replace(/^M/, "") }) : t("fd_art_" + e.art)];
+}
+function fdProjektweg(e, z) {
+  if (API && FD_NUR_PC.includes(e.art)) {
+    return dialog(t("fd_nur_pc_titel"), el("p", { class: "fd-nur-pc" }, t("fd_nur_pc", { x: fdWeg(e).join(" › ") })));
+  }
+  if (z.schritt === "grob" && z.ms) { zustand.msOffen = z.ms; return pwAdresse("meilensteine"); }
+  zustand.pwSicht = PW_SCHRITTE.indexOf(z.schritt); zustand.pwOffen = true; pwStand = null;
+  if (z.schritt === "fein" && !z.thema || z.schritt === "abschluss") zustand.pwMs = z.nr;     /* bei einer Änderung ist nr die Änderung */
+  return zeige("projektweg");
+}
 function fdOeffnen(e) {
   const z = e.ziel || {};
+  if (z.sicht === "projektweg") return fdProjektweg(e, z);
   if (z.sicht === "aufgabe") return aufgabeDialog(z.nr);
   if (z.sicht === "agent") return agentDialog(z.nr);
   if (z.sicht === "themen" && z.nr) zustand.themaOffen = z.nr;

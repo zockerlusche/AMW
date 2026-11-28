@@ -130,7 +130,8 @@ def _fein(con, pid, merk):
         v = z.get((bid, art)) or {}
         zurueck = v.get("notiz") and (stand or "") <= v["zeit_utc"]              # zurückgegeben, seitdem nichts geändert: der Lead ist dran
         if not zurueck and _mensch_gibt(con, pid, art):
-            aus.append(_eintrag(("bogen", bid), art, f"M{m['nr']}", m["titel"], "freigeben", seit, ziel if art == "plan" else {"sicht": "planung", "nr": bid}))
+            aus.append(_eintrag(("bogen", bid), art, f"M{m['nr']}", m["titel"], "freigeben", seit,
+                                    ziel if art == "plan" else {"sicht": "projektweg", "schritt": "grob", "ms": bid}))   # A2222: dort steht sein Knopf
     ich = kern.entwickler_name(con, pid)
     for x in f["delta"]:
         if ich in x["wer"]:

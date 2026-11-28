@@ -2711,6 +2711,8 @@
   "fd_art_aufgabe": "Accept packages",
   "fd_art_pruefpunkt": "You test",
   "fd_art_vorschlag": "Start agents",
+  "fd_nur_pc_titel": "Only on the PC",
+  "fd_nur_pc": "Approving only works in the workbench on the PC: {x}",
   "fd_art_eigene": "Your tasks",
   "fd_art_nachricht": "Messages for you",
   "fd_was_beantworten": "answer",
