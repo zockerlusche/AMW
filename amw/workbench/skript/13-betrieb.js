@@ -131,7 +131,7 @@ function btVerbrauch(m, d, s) {
   const jeTag = v.tage.map(x => namen.reduce((a, k) => a + (v.agenten[k][x] || 0), 0));
   const heute = jeTag.length ? jeTag[jeTag.length - 1] : 0;
   m.append(el("div", { class: "messer zeile-reveal" },
-    btKarte(t("bt2_woche"), w ? `${Math.round(w.wert)} %` : "–", !w ? t("bt2_woche_leer") : w.knapp ? t("bt2_woche_knapp", { x: tmZeit(w.leer_utc) })
+    btKarte(t("bt2_woche"), w ? `${Math.round(w.wert)} %` : "–", !w ? t("bt2_woche_leer") : w.knapp ? t("bt2_woche_knapp", { x: tmZeit(w.leer_utc), y: tmZeit(w.reset_utc) })   /* A2213: neu am <Reset> */
       : t("bt2_woche_reicht", { x: btTag(w.reset_utc) }), { farbe: w && w.knapp ? "bernstein" : "", balken: w ? w.wert : null, schluessel: "woche" }),
     btKarte(t("bt2_heute"), `${heute.toFixed(0)} $`, t("bt2_listenpreis"), { schluessel: "heute" }),
     ms ? btKarte(t("bt2_meilenstein", { n: ms.nr }), `${ms.bisher.toFixed(0)} $`, t("bt2_prognose", { x: ms.prognose.toFixed(0) }), { schluessel: "meilenstein" }) : null));
@@ -150,7 +150,7 @@ function btRechner(m, d, s) {
   const lw = (r.laufwerke || []).length ? r.laufwerke : [{ laufwerk: "", frei_gb: d.speicher.frei, gesamt_gb: d.speicher.gesamt,
     frei_prozent: d.speicher.frei && d.speicher.gesamt ? d.speicher.frei / d.speicher.gesamt * 100 : null, stufe: d.speicher.frei != null && d.speicher.frei < 8 ? "gelb" : null }];
   m.append(el("div", { class: "messer zeile-reveal" }, lw.map(x => btKarte(x.laufwerk ? t("bt2_laufwerk", { x: x.laufwerk }) : t("speicher_frei"),
-    x.frei_gb == null ? "?" : t("bt2_frei", { n: x.frei_gb }), x.gesamt_gb ? t("bt2_von", { n: x.gesamt_gb }) : "",
+    x.frei_gb == null ? "?" : t("bt2_frei", { n: zahlKurz(x.frei_gb) }), x.gesamt_gb ? t("bt2_von", { n: zahlKurz(x.gesamt_gb) }) : "",   /* A2213: Komma auf Deutsch */
     { farbe: x.stufe === "rot" ? "rot" : x.stufe === "gelb" ? "bernstein" : "", balken: x.frei_prozent == null ? null : 100 - x.frei_prozent, schluessel: "laufwerk" }))));
   if (!API) m.append(el("div", { style: "margin:4px 0 8px" }, el("button", { class: "knopf" + (lw.some(x => x.stufe) ? " haupt" : ""), type: "button", id: "bt-aufraeumen",
     onclick: async () => { zustand.einstGruppe = "pc"; zustand.einstOffen = true; await zeige("einstellungen");   /* „Dieser PC“ (Gruppen ab A2166) */ const x = $("#e-aufraeumen"); if (x) { x.open = true; x.scrollIntoView({ block: "center" }); } } }, t("bt2_aufraeumen"))));
@@ -174,7 +174,8 @@ function btGesundheit(m, d, s) {
   m.append(el("div", { class: "messer zeile-reveal" },
     btKarte(t("bt2_dienst"), steht ? t("bt2_steht") : haengt ? t(haengt === 1 ? "bt2_haengt1" : "bt2_haengt", { n: haengt }) : t("bt2_laeuft"),
       steht ? t("bt2_steht_h") : haengt ? teile.filter(x => x.zustand === "rot" || x.zustand === "gelb").map(x => t("gs_" + x.teil)).join(", ") : t("bt2_laeuft_h"),
-      { farbe: steht ? "rot" : "", schluessel: "dienst", nach: steht ? el("div", { class: "mono sehrleise", style: "margin-top:6px" }, "amw dienst neustart") : null }),
+      { farbe: steht ? "rot" : "", schluessel: "dienst", nach: steht ? el("button", { type: "button", class: "klein-knopf bt-neustart", style: "margin-top:6px",
+        onclick: zurSteuerung }, t("ls_wacht_neu")) : null   /* A2213: Knopf statt Befehl – führt zu Leitstand › Steuerung › Dienst */ }),
     btKarte(t("bt2_datenbank"), !db_ || db_.ok == null ? "–" : db_.ok ? t("bt2_db_ok") : t("bt2_db_fehler"),
       db_ ? t("bt2_geprueft", { x: btUhr(db_.geprueft_utc) }) : "", { schluessel: "datenbank" }),
     btKarte(t("bt2_ausser_haus"), ah && ah.eingerichtet ? (ah.zeit_utc ? zeit(ah.zeit_utc) : "–") : t("bt2_nicht_eingerichtet"),

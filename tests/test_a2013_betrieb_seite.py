@@ -154,8 +154,25 @@ class Seite(Rundgang):
             self.oeffnen("betrieb", "document.querySelector('#inhalt .bt-karte[data-k=letzte]')")
             self.reiter("betrieb:verbrauch", "document.querySelector('.bt-karte[data-k=woche]')")
             self.assertEqual(self.tab.js(FARBIG), ["woche"])
+            woche = self.tab.js("document.querySelector('.bt-karte[data-k=woche]').textContent")
+            self.assertIn("– neu am ", woche)                                                   # A2213: statt „neu danach“
+            self.assertNotIn("neu danach", woche)
 
-    def test_dienst_steht_rot_mit_befehl(self):
+    def test_rechner_zahlen_mit_komma(self):
+        """A2213: auf der deutschen Seite Zahlen mit Komma (GB und MB gleich), auf der englischen mit Punkt."""
+        self.groesse("pc")
+        with mock.patch("amw.platte.laufwerke", return_value=[{"laufwerk": "C:", "frei_gb": 68.5, "gesamt_gb": 931.5, "frei_prozent": 7.4,
+                                                              "stufe": None}]):
+            self.oeffnen("betrieb", "document.querySelector('#inhalt .bt-karte[data-k=letzte]')")
+            self.reiter("betrieb:rechner", "document.querySelector('.bt-karte[data-k=laufwerk]')")
+            text = self.tab.js("document.querySelector('.bt-karte[data-k=laufwerk]').textContent")
+            self.assertIn("68,5 GB frei", text)
+            self.assertNotIn("68.5", text)
+            self.tab.js("sprache_setzen('en')")
+            self.warten("document.querySelector('.bt-karte[data-k=laufwerk]')?.textContent.includes('68.5 GB free')")
+            self.tab.js("sprache_setzen('de')")
+
+    def test_dienst_steht_rot_mit_knopf(self):
         self.groesse("pc")
         with mock.patch.object(herzschlag, "gesundheit", return_value={"quelle": "neu", "teile": [
                 {"teil": "hauptschleife", "name": "x", "zustand": "rot", "grenze_s": 60, "alter_s": 999, "dauer_s": None, "fehler": None,
@@ -164,7 +181,12 @@ class Seite(Rundgang):
             self.reiter("betrieb:gesundheit", "document.querySelector('.bt-karte[data-k=dienst]')")
         self.assertEqual(self.tab.js(FARBIG), ["dienst"])
         self.assertEqual(self.tab.js("document.querySelector('.bt-karte[data-k=dienst] .wert').textContent"), "steht")
-        self.assertIn("amw dienst neustart", self.tab.js("document.querySelector('.bt-karte[data-k=dienst]').textContent"))
+        karte = self.tab.js("document.querySelector('.bt-karte[data-k=dienst]').textContent")
+        self.assertNotIn("amw dienst", karte)                                                  # A2213: kein Befehl für Marcel
+        self.assertNotIn("am PC", karte)                                                       # der Knopf geht auch am Handy (P939)
+        self.assertIn("Neu starten", karte)
+        self.tippen(".bt-karte[data-k=dienst] .bt-neustart")                                   # führt zu Leitstand › Steuerung
+        self.warten("zustand.sicht === 'start' && document.querySelector('#steuerung')")
 
     def test_bilder_je_reiter(self):
         fehler = []
