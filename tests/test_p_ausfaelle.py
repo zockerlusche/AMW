@@ -204,6 +204,15 @@ class Stehenlassen(unittest.TestCase):
         self.assertIsNone(disponent.ausfall_offen(self.con, self.pid, aid))
         self.assertEqual(waechter._letzte_enden(self.con, self.pid, nach=0), [])
 
+    def test_auslieferung_wartet_nicht_auf_ein_stehendes_paket(self):
+        """P941: ein Paket, das nach einem Ausfall steht, hat keinen Prozess – die Auslieferung zählt es nicht als laufend; ein
+        anderes laufendes p-Paket zählt weiter."""
+        aid, p, basis, vid = self.ausfall_lauf("Netz")
+        self.assertEqual(waechter.vor_auslieferung(self.con, frist_s=0, schlafen=lambda s: None), (True, []))
+        b = self.paket("anderes", bereiche="doc/")
+        arbeitspaket.zustand_setzen(self.con, self.pid, "AMW", b, "laeuft")
+        self.assertEqual(waechter.vor_auslieferung(self.con, frist_s=0, schlafen=lambda s: None), (False, [b]))
+
     def test_gewoehnlicher_abbruch_bleibt_e1(self):
         """Gegenprobe: ein Absturz ohne Ausfall-Zeichen ist weiter E1 (zählt zur Fehlserie), keine Regel 17."""
         aid = self.paket()

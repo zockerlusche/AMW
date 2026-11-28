@@ -355,8 +355,11 @@ def vor_auslieferung(con, frist_s=1800, warte_s=15, schlafen=time.sleep):
     angenommenes Paket (merge_reihe) hält sie nie auf, ob es seinen Platz schon abgegeben hat oder nicht: frei wird es erst durch sie
     (1.194.0 wartete am 25.11. auf zwei solche und wäre nie fertig geworden; A2105).
     Rückgabe (fertig: bool, noch_laufend: [A-Nummern]). Ohne laufende p-Pakete sofort fertig."""
-    ids = lambda: [r["aufgabe_id"] for r in con.execute(
-        f"SELECT aufgabe_id FROM paket WHERE art = 'p' AND zustand IN ({','.join('?' * len(ARBEITEND))}) ORDER BY aufgabe_id", ARBEITEND).fetchall()]
+    from . import disponent                              # A2289: ein Paket, das nach einem Ausfall steht, hat keinen Prozess – es
+    ids = lambda: [r["aufgabe_id"] for r in con.execute(  # hält die Auslieferung nicht auf (sie bräche sonst nach der Frist ab)
+        f"SELECT k.aufgabe_id, a.projekt_id FROM paket k JOIN aufgabe a ON a.id = k.aufgabe_id WHERE k.art = 'p'"
+        f" AND k.zustand IN ({','.join('?' * len(ARBEITEND))}) ORDER BY k.aufgabe_id", ARBEITEND).fetchall()
+        if disponent.ausfall_offen(con, r["projekt_id"], r["aufgabe_id"]) is None]
     if not zustand()["wartung"]:
         wartung_an("Auslieferung der AMW")
     ende = time.monotonic() + frist_s
