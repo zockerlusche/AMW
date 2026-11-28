@@ -2,11 +2,12 @@
 Arbeit in der Reihe seines Bauers – es bekommt nur die Restzeit bis zur Auslieferung (Median „abgegeben → gemergt“). Nicht zugeteilte
 Pakete warten auf den nächsten freien Coder statt pauschal auf „morgen“. Feste Uhr."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
+import contextlib
 import datetime
 import unittest
 from unittest import mock
 
-from amw import db, kern, planung
+from amw import db, einmal, kern, planung
 from tests import test_eingriff_verschieben
 
 JETZT = datetime.datetime(2026, 11, 26, 10, 0, tzinfo=datetime.timezone.utc)
@@ -180,6 +181,61 @@ class NichtZugeteilt(Grund):
         with db.schreiben(self.con):
             self.con.execute("UPDATE agent SET soll = 'aus' WHERE projekt_id = ? AND kennung IN ('CC1', 'CC2')", (self.pid,))
         self.assertEqual(self.prognose()["schritte"][self.frei]["p50"], tag(1))
+
+
+class Abfragen(Grund):
+    """A2261 (Gesamtlauf L4283 rot, 593 > 88 Abfragen im Leitstand): gebaut_wartet und auslieferung_s lesen für alle Pakete des
+    Projekts mit festen Abfragen – die Zahl wächst nicht mit den Paketen; das Ergebnis bleibt wie mit den Einzelabfragen."""
+
+    def gebaute(self, n):
+        aus = []
+        for i in range(n):
+            aid = self.paket(f"Gebaut {i}")
+            self.setze(aid, status="wartet")
+            self.pruefbitte(aid, vor_h=1 + i % 3)
+            self.grund(aid, "pruefung:P1")
+            aus.append(aid)
+            self.ausgeliefert(10 + i)
+        return aus
+
+    def zaehlen(self, tun):
+        n = []
+        self.con.set_trace_callback(n.append)
+        try:
+            with einmal.merken(self.con, schnappschuss=True):          # wie der Dienst je Anfrage (Leitstand, A2081)
+                tun()
+        finally:
+            self.con.set_trace_callback(None)
+        return len(n)
+
+    def test_gleich_viele_bei_wenigen_und_vielen(self):
+        self.gebaute(3)
+        wenig = self.zaehlen(lambda: planung.prognose(self.con, self.pid, laeufe=5, heute=HEUTE, jetzt=JETZT))
+        aus_wenig = self.zaehlen(lambda: planung.auslieferung_s(self.con, self.pid, JETZT))
+        self.gebaute(30)
+        viel = self.zaehlen(lambda: planung.prognose(self.con, self.pid, laeufe=5, heute=HEUTE, jetzt=JETZT))
+        self.assertEqual(self.zaehlen(lambda: planung.auslieferung_s(self.con, self.pid, JETZT)), aus_wenig)
+        self.assertLessEqual(viel, wenig + 2, (wenig, viel))
+
+    def test_gleiches_ergebnis_wie_einzeln(self):
+        from amw import messung
+        ids = self.gebaute(4)
+        daten = planung._gebaut_daten(self.con, self.pid)
+        for aid in ids + [self.paket("ohne Beleg")]:
+            zeile = self.con.execute("SELECT status, wartet_auf, geaendert_utc FROM aufgabe WHERE id = ?", (aid,)).fetchone()
+            self.assertEqual(planung.gebaut_wartet(self.con, aid, daten, zeile), planung.gebaut_wartet(self.con, aid))
+        zeilen = self.con.execute("SELECT a.id, a.status, a.wartet_auf, a.geaendert_utc" + planung.GEBAUT_SPALTEN +
+                                  " FROM aufgabe a WHERE a.projekt_id = ?", (self.pid,)).fetchall()
+        for merker in (False, True):                     # wie in prognose: Spalten der Paketabfrage, Gründe aus dem Merker bzw. einzeln
+            with (einmal.merken(self.con, schnappschuss=True) if merker else contextlib.nullcontext()):
+                aus_zeilen = planung._gebaut_daten(self.con, self.pid, zeilen)
+                for z in zeilen:
+                    self.assertEqual(planung.gebaut_wartet(self.con, z["id"], aus_zeilen, z), planung.gebaut_wartet(self.con, z["id"]),
+                                     (merker, z["id"]))
+        fertige = [r[0] for r in self.con.execute("SELECT id FROM aufgabe WHERE status = 'fertig'")]
+        einzeln = sorted(messung.zeiten(self.con, self.pid, a, JETZT)["abgabe_s"] for a in fertige)
+        self.assertEqual(planung.auslieferung_s(self.con, self.pid, JETZT), einzeln[len(einzeln) // 2] if len(einzeln) % 2 else
+                         (einzeln[len(einzeln) // 2 - 1] + einzeln[len(einzeln) // 2]) / 2)
 
 
 if __name__ == "__main__":

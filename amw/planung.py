@@ -669,32 +669,110 @@ def _utc(d):
     return d.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _platz(n):
+    return ",".join("?" * n)
+
+
+def _t(x):
+    try:
+        return db.utc_lesen(x) if x else None
+    except ValueError:
+        return None
+
+
 def auslieferung_s(con, pid, jetzt=None):
-    """A2161: Median „abgegeben → gemergt“ (messung.zeiten, abgabe_s) der zuletzt ausgelieferten Pakete in Sekunden; ohne einen Messwert
-    AUSLIEFERUNG_S."""
-    import statistics
-    from . import messung
+    """A2161: Median „abgegeben → gemergt“ der zuletzt ausgelieferten Pakete in Sekunden (wie messung.zeiten abgabe_s: Ende = gemergt
+    bzw. fertig, Abgabe = abgegeben bzw. erste Prüfbitte, nie vor dem Beginn); ohne einen Messwert AUSLIEFERUNG_S. A2261: mit festen
+    zwei Abfragen für alle diese Pakete statt messung.zeiten je Paket, in einer Anfrage (einmal.merken) nur einmal je Minute."""
     jetzt = jetzt or datetime.datetime.now(datetime.timezone.utc)
+    return einmal.einmal(con, ("auslieferung_s", pid, _utc(jetzt)[:16]), lambda: _auslieferung_s(con, pid, jetzt))
+
+
+def _auslieferung_s(con, pid, jetzt):
+    import statistics
+    rows = con.execute("SELECT id, begonnen_utc, fertig_utc, (SELECT min(angefragt_utc) FROM pruefung p WHERE p.aufgabe_id = aufgabe.id) AS erste"
+                       " FROM aufgabe WHERE projekt_id = ? AND status = 'fertig' AND begonnen_utc IS NOT NULL"
+                       " AND fertig_utc >= ? AND fertig_utc <= ? ORDER BY fertig_utc DESC, id DESC LIMIT ?",
+                       (pid, _utc(jetzt - datetime.timedelta(days=AUSLIEFERUNG_TAGE)), _utc(jetzt), AUSLIEFERUNG_N)).fetchall()
+    if not rows:
+        return AUSLIEFERUNG_S
+    ids = [r["id"] for r in rows]
+    zp = {}                                              # wie arbeitspaket.zeitpunkte: erstes Erreichen eines Zustands (nur p-Pakete)
+    for r in con.execute(f"SELECT e.aufgabe_id, e.zeit_utc, e.text FROM plan_ereignis e WHERE e.art = 'paket_zustand' AND e.aufgabe_id IN"
+                         f" ({_platz(len(ids))}) AND EXISTS (SELECT 1 FROM paket k WHERE k.aufgabe_id = e.aufgabe_id AND k.art = 'p')"
+                         " ORDER BY e.id", ids):
+        neu = (r["text"] or "").partition(": ")[0].partition(" → ")[2]
+        zp.setdefault(r["aufgabe_id"], {}).setdefault(neu, r["zeit_utc"])
+    erste = {r["id"]: r["erste"] for r in rows}
     werte = []
-    for (aid,) in con.execute("SELECT id FROM aufgabe WHERE projekt_id = ? AND status = 'fertig' AND begonnen_utc IS NOT NULL"
-                              " AND fertig_utc >= ? AND fertig_utc <= ? ORDER BY fertig_utc DESC, id DESC LIMIT ?",
-                              (pid, _utc(jetzt - datetime.timedelta(days=AUSLIEFERUNG_TAGE)), _utc(jetzt), AUSLIEFERUNG_N)).fetchall():
-        z = messung.zeiten(con, pid, aid, jetzt)
-        if z and z["abgabe_s"] > 0:
-            werte.append(z["abgabe_s"])
+    for r in rows:
+        z = zp.get(r["id"], {})
+        beginn = _t(z.get("laeuft") or r["begonnen_utc"])
+        ende = _t(z.get("gemergt") or r["fertig_utc"]) or jetzt
+        p = _t(z.get("abgegeben") or erste.get(r["id"]))
+        abgabe = max(p, beginn) if p and beginn else None
+        if abgabe and ende > abgabe and round((ende - abgabe).total_seconds()) > 0:
+            werte.append(round((ende - abgabe).total_seconds()))
     return statistics.median(werte) if werte else AUSLIEFERUNG_S
 
 
-def gebaut_wartet(con, aid):
+GEBAUT_SPALTEN = (", (SELECT p.ergebnis FROM pruefung p WHERE p.aufgabe_id = a.id ORDER BY p.id DESC LIMIT 1) AS p_ergebnis"
+                  ", (SELECT p.angefragt_utc FROM pruefung p WHERE p.aufgabe_id = a.id ORDER BY p.id DESC LIMIT 1) AS p_angefragt"
+                  ", (SELECT group_concat(l.id) FROM lauf l WHERE l.aufgabe_id = a.id AND l.status != 'abgebrochen') AS p_laeufe")
+
+
+def _gebaut_daten(con, pid, zeilen=None):
+    """A2261: was gebaut_wartet je Paket braucht, für alle Pakete des Projekts: offene Wartegründe {aid: [Zeilen]}, jüngste Prüfung
+    {aid: Zeile}, Läufe {(lauf, aid)} (nicht abgebrochen). Mit zeilen (Abfrage der Pakete mit GEBAUT_SPALTEN): Prüfung und Läufe aus
+    diesen Spalten, Wartegründe aus dem Merker der Anfrage (wartegrund._offene_alle) – ohne eigene Abfrage. Sonst drei Abfragen."""
+    if zeilen is None:
+        return einmal.einmal(con, ("gebaut_daten", pid), lambda: _gebaut_lesen(con, pid))
+    from . import wartegrund
+    gruende = wartegrund._offene_alle(con)
+    if gruende is None:
+        gruende = _gebaut_lesen(con, pid, nur_gruende=True)
+    pruefung, laeufe = {}, set()
+    for z in zeilen:
+        if z["p_ergebnis"] is not None or z["p_angefragt"] is not None:
+            pruefung[z["id"]] = {"ergebnis": z["p_ergebnis"], "angefragt_utc": z["p_angefragt"]}
+        laeufe |= {(int(x), z["id"]) for x in str(z["p_laeufe"] or "").split(",") if x}
+    return gruende, pruefung, laeufe
+
+
+def _gebaut_lesen(con, pid, nur_gruende=False):
+    gruende = {}
+    for g in con.execute("SELECT w.* FROM wartegrund w JOIN aufgabe a ON a.id = w.aufgabe_id WHERE a.projekt_id = ? AND w.erledigt_utc IS NULL"
+                         " ORDER BY w.id", (pid,)):
+        gruende.setdefault(g["aufgabe_id"], []).append(g)
+    if nur_gruende:
+        return gruende
+    pruefung = {}
+    for p in con.execute("SELECT aufgabe_id, ergebnis, angefragt_utc FROM pruefung WHERE projekt_id = ? AND aufgabe_id IS NOT NULL"
+                         " ORDER BY id DESC", (pid,)):
+        pruefung.setdefault(p["aufgabe_id"], p)
+    laeufe = {(r[0], r[1]) for r in con.execute("SELECT id, aufgabe_id FROM lauf WHERE projekt_id = ? AND aufgabe_id IS NOT NULL"
+                                                " AND status != 'abgebrochen'", (pid,))}
+    return gruende, pruefung, laeufe
+
+
+def gebaut_wartet(con, aid, daten=None, zeile=None):
     """A2161: Ist das Paket fertig gebaut und wartet nur noch auf Prüfung, Stapel/Bündel oder den Lauf auf seinem Stand? Dann braucht es
     keine Arbeit seines Bauers mehr. Voraussetzung: es läuft nicht, jeder offene Grund gibt den Agenten frei (Prüfung, Stapel, Lauf –
     keine Antwort, kein anderes Paket) und es gibt einen Beleg für den gebauten Stand: ein Grund Prüfung oder Stapel (auch stapel:buendel),
-    die jüngste Prüfbitte offen oder grün, oder ein Lauf dieses Pakets. Rückgabe {"art": pruefung|buendel|lauf, "seit_utc"} oder None."""
+    die jüngste Prüfbitte offen oder grün, oder ein Lauf dieses Pakets. Rückgabe {"art": pruefung|buendel|lauf, "seit_utc"} oder None.
+    A2261: daten (_gebaut_daten) und zeile (status, wartet_auf, geaendert_utc) vorgeladen – dann keine Abfrage je Paket."""
     from . import wartegrund
-    a = con.execute("SELECT status, wartet_auf, geaendert_utc FROM aufgabe WHERE id = ?", (aid,)).fetchone()
+    a = zeile or con.execute("SELECT status, wartet_auf, geaendert_utc, projekt_id FROM aufgabe WHERE id = ?", (aid,)).fetchone()
     if not a or a["status"] not in ("wartet", "blockiert"):
         return None
-    gruende = [(g["art"], g["bezug"], g["angelegt_utc"]) for g in wartegrund.offene(con, aid)]
+    if daten is None:
+        daten = (
+            {aid: wartegrund.offene(con, aid)},
+            {aid: p} if (p := con.execute("SELECT ergebnis, angefragt_utc FROM pruefung WHERE aufgabe_id = ? ORDER BY id DESC LIMIT 1",
+                                          (aid,)).fetchone()) else {},
+            {(r[0], aid) for r in con.execute("SELECT id FROM lauf WHERE aufgabe_id = ? AND status != 'abgebrochen'", (aid,))})
+    offene, pruefungen, laeufe = daten
+    gruende = [(g["art"], g["bezug"], g["angelegt_utc"]) for g in offene.get(aid, ())]
     if not gruende and (a["wartet_auf"] or "").strip():
         gruende = [(None, a["wartet_auf"], a["geaendert_utc"])]
     sorten, eigener_lauf, seit = set(), False, []
@@ -707,11 +785,10 @@ def gebaut_wartet(con, aid):
         sorten.add(s)
         seit.append(angelegt or "")
         m = re.fullmatch(r"L(\d+)", bezug or "") if art == "lauf" else None
-        if m and con.execute("SELECT 1 FROM lauf WHERE id = ? AND aufgabe_id = ? AND status != 'abgebrochen'",
-                             (int(m.group(1)), aid)).fetchone():
+        if m and (int(m.group(1)), aid) in laeufe:
             eigener_lauf = True
-    p = con.execute("SELECT ergebnis, angefragt_utc FROM pruefung WHERE aufgabe_id = ? ORDER BY id DESC LIMIT 1", (aid,)).fetchone()
-    pruefbitte = bool(p) and p["ergebnis"] in ("offen", "gruen")
+    p = pruefungen.get(aid)
+    pruefbitte = p is not None and p["ergebnis"] in ("offen", "gruen")
     if "wartet_stapel" in sorten:
         art = "buendel"
     elif "wartet_pruefung" in sorten or pruefbitte:
@@ -720,17 +797,26 @@ def gebaut_wartet(con, aid):
         art = "lauf"
     else:
         return None
-    zeit = p["angefragt_utc"] if pruefbitte else min((x for x in seit if x), default=None)
+    zeit = p["angefragt_utc"] if p and pruefbitte else min((x for x in seit if x), default=None)
     return {"art": art, "seit_utc": zeit}
 
 
 def _coder(con, pid):
     """A2161: Agenten, die ein nicht zugeteiltes Paket übernehmen können – im Projekt, an, nicht entfernt; nicht Lead, Co-Entwickler
-    oder der Mensch (Reihenfolge wie angelegt)."""
-    weg = {kern.lead(con, pid), kern.co_entwickler(con, pid), MENSCH}
-    return [r["kennung"] for r in con.execute(
-        "SELECT kennung FROM agent WHERE projekt_id = ? AND entfernt_utc IS NULL AND soll = 'an' AND coalesce(rolle, '') != 'lead'"
-        " ORDER BY id", (pid,)) if r["kennung"] not in weg]
+    oder der Mensch (Reihenfolge wie angelegt); in einer Anfrage (einmal.merken) nur einmal gelesen (A2261)."""
+    def lesen():                                         # eine Abfrage: Leads schließt die Rolle aus, den Co-Entwickler die Einstellung
+        zeilen = con.execute(
+            "SELECT kennung, (SELECT einstellungen FROM projekt WHERE id = ?) AS einstellungen FROM agent WHERE projekt_id = ?"
+            " AND entfernt_utc IS NULL AND soll = 'an' AND coalesce(rolle, '') != 'lead' ORDER BY id", (pid, pid)).fetchall()
+        if not zeilen:
+            return []
+        try:                                             # wie kern.co_entwickler
+            co = str(json.loads(zeilen[0]["einstellungen"] or "{}").get("co_entwickler") or "").strip() or None
+        except ValueError:
+            co = None
+        weg = {co, MENSCH}
+        return [r["kennung"] for r in zeilen if r["kennung"] not in weg]
+    return list(einmal.einmal(con, ("coder", pid), lesen))
 
 
 def prognose(con, pid, laeufe=1000, heute=None, zufall=None, jetzt=None):
@@ -750,7 +836,8 @@ def prognose(con, pid, laeufe=1000, heute=None, zufall=None, jetzt=None):
                  else datetime.datetime.combine(heute, datetime.time(12), datetime.timezone.utc))
     zufall = zufall or random.Random(42)
     offen = con.execute(
-        "SELECT a.id, a.agent, a.bogen_id, a.status FROM aufgabe a LEFT JOIN bogen b ON b.id = a.bogen_id WHERE a.projekt_id = ?"
+        "SELECT a.id, a.agent, a.bogen_id, a.status, a.wartet_auf, a.geaendert_utc" + GEBAUT_SPALTEN +
+        " FROM aufgabe a LEFT JOIN bogen b ON b.id = a.bogen_id WHERE a.projekt_id = ?"
         " AND a.status IN ('wartet', 'laeuft', 'blockiert') AND a.einstufung IN ('aktiv', 'keine_prio') AND a.bogen_id IS NOT NULL"
         " AND b.status IN ('geplant', 'aktiv') ORDER BY b.status != 'aktiv', b.nr, a.status != 'laeuft', a.rang, a.id", (pid,)).fetchall()
     if not offen:
@@ -759,7 +846,8 @@ def prognose(con, pid, laeufe=1000, heute=None, zufall=None, jetzt=None):
     platz = reihenfolge.plaetze(con, pid)
     offen = sorted(offen, key=lambda a: (platz.get(a["id"], 10 ** 9), a["id"]))
     laufend = {a["id"] for a in offen if a["status"] == "laeuft"}
-    gebaut = {a["id"]: g for a in offen if a["status"] != "laeuft" and (g := gebaut_wartet(con, a["id"]))}   # A2161
+    daten = _gebaut_daten(con, pid, offen)              # A2261: aus den Spalten dieser Abfrage, keine Abfrage je Paket
+    gebaut = {a["id"]: g for a in offen if a["status"] != "laeuft" and (g := gebaut_wartet(con, a["id"], daten, a))}   # A2161
     restzeit = {}
     if gebaut:
         median = auslieferung_s(con, pid, jetzt)

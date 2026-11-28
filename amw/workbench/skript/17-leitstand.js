@@ -129,13 +129,14 @@ function lsZeitplan(l) {
   if (!z.length) return null;
   const tag = x => Date.parse(x + "T12:00:00Z"), von = Math.min(...z.map(m => tag(m.start || m.p50))),
     bis = Math.max(...z.map(m => Math.max(tag(m.p85 || m.p50), m.ziel ? tag(m.ziel) : 0))), weit = Math.max(1, bis - von);
-  const pos = x => `${Math.round(100 * (tag(x) - von) / weit)}%`;
+  const anteil = x => (tag(x) - von) / weit;          /* A2261: auf die Breite ohne Balken bzw. Strich – am rechten Rand bleibt beides in der Kachel */
+  const pos = (x, rand) => `calc((100% - ${rand}px) * ${anteil(x).toFixed(4)})`;
   return el("section", { class: "ls-block" }, el("h2", { class: "ls-lbl" }, t("lst_zeitplan")),
     el("div", { class: "ls-zeitplan" }, z.map(m => el("div", { class: "ls-zp-zeile" },
       el("span", {}, `M${m.nr} ${m.titel}`),
       el("span", { class: "ls-zp-spur" },
-        el("i", { class: m.verzug_tage > 0 ? "ueber" : "", style: `left:${pos(m.start || m.p50)};width:calc(${pos(m.p50)} - ${pos(m.start || m.p50)} + 4px)` }),
-        m.ziel ? el("b", { title: t("lst_ziel", { x: datumKurz(m.ziel) }), style: `left:${pos(m.ziel)}` }) : null),
+        el("i", { class: m.verzug_tage > 0 ? "ueber" : "", style: `left:${pos(m.start || m.p50, 4)};width:calc((100% - 4px) * ${Math.max(0, anteil(m.p50) - anteil(m.start || m.p50)).toFixed(4)} + 4px)` }),
+        m.ziel ? el("b", { title: t("lst_ziel", { x: datumKurz(m.ziel) }), style: `left:${pos(m.ziel, 2)}` }) : null),
       el("span", { class: "leise" }, m.bereit ? t("lst_bereit") : [datumKurz(m.p50), m.verzug_tage == null ? null : m.verzug_tage > 0
         ? t("lst_spaeter", { n: m.verzug_tage }) : m.verzug_tage < 0 ? t("lst_frueher", { n: -m.verzug_tage }) : t("lst_wie_geplant")].filter(Boolean).join(" · "))))));
 }
