@@ -25,12 +25,22 @@ function lsFenster(titel, felder, ...teile) {
       ...teile)));
 }
 document.addEventListener("keydown", e => { if (e.key === "Escape") document.getElementById("ls-fenster")?.remove(); });
+/* A2214 (W2500): Eck-Information – Zustand in einem Wort, Wochenverbrauch mit Grenze, „voraussichtlich leer am“, „neu am“.
+   Farbe nur, wenn Marcel handeln muss (Dienst gestört, Platte knapp – TH156). */
+function lsEck(e) {
+  if (!e || e.wert == null) return null;
+  const tag = x => x ? new Date(x).toLocaleString(sprache === "en" ? "en-GB" : "de-DE", { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) : null;
+  return el("span", { class: "ls-eck leise" }, [
+    t(e.grenze ? "ls_eck_wert" : "ls_eck_ohne", { w: Math.round(e.wert), g: e.grenze }),
+    e.leer_utc ? t("ls_eck_leer", { x: tag(e.leer_utc) }) : null,
+    e.reset_utc ? t("ls_eck_neu", { x: tag(e.reset_utc) }) : null].filter(Boolean).join(" · "));
+}
 function lsKopfLeiste(d) {
-  const pause = (d.halt || []).length > 0;
+  const pause = (d.halt || []).length > 0, e = d.eck || {}, z = e.zustand || (pause ? "pause" : "laeuft");
   return el("div", { class: "ls-leiste" },
-    el("button", { type: "button", class: "ls-zustand", title: t(pause ? "lst_weiter_h" : "lst_pause_h"), onclick: () => pause ? weiterGeben() : haltDialog() },
-      el("span", { class: "punkt " + (pause ? "bernstein" : "gruen") }), el("b", {}, t(pause ? "lst_pausiert" : "lst_laeuft")),
-      el("span", { class: "leise" }, " · " + t(pause ? "lst_weiter" : "lst_pausieren"))),
+    el("button", { type: "button", class: "ls-zustand", "data-zustand": z, title: t(pause ? "lst_weiter_h" : "lst_pause_h"), onclick: () => pause ? weiterGeben() : haltDialog() },
+      el("span", { class: "punkt " + (e.dringend ? "rot" : z === "laeuft" ? "gruen" : "") }), el("b", {}, t("ls_z_" + z)),
+      el("span", { class: "leise" }, " · " + t(pause ? "lst_weiter" : "lst_pausieren")), lsEck(e)),
     el("button", { type: "button", onclick: () => lsProjektdetails(d) }, t("lst_details")),
     el("button", { type: "button", id: "zur-steuerung", onclick: zurSteuerung }, t("ls_titel")));
 }
@@ -61,12 +71,13 @@ function lsAgenten(d) {
 }
 function lsRessourcen(d, l) {
   const n = art => l ? l.jetzt.filter(j => j.art === art).length : null, s = d.schirm, tk = d.token?.wert, sp = d.speicher?.frei;
+  const laeufe = l ? n("lauf") + l.jetzt.reduce((s, j) => s + (j.hintergrund || []).length, 0) : null;   /* A2214: auch die im Hintergrund */
   const laufen = x => x == null ? "…" : t(x === 1 ? "lst_laeuft1" : "lst_laufen", { n: x });
   const teil = (k, w) => w == null ? null : el("span", {}, el("span", { class: "leise" }, k + " "), el("b", {}, w));
   return el("div", { class: "ls-ressourcen" },
     teil(t("lst_r_fenster"), laufen(n("fenster"))),
     teil(t("lst_r_headless"), laufen(n("headless"))),
-    teil(t("lst_r_lauf"), laufen(n("lauf"))),
+    teil(t("lst_r_lauf"), laufen(laeufe)),
     sp == null ? null : teil(t("lst_r_speicher"), t("uk_gb_frei", { n: zahlKurz(sp) })),
     s ? teil(t("lst_r_schirm"), t(s.frei ? "lst_schirm_frei" : "lst_schirm_dir")) : null,
     tk == null ? null : teil(t("lst_r_woche"), `${Math.round(tk)} %`));
@@ -77,6 +88,14 @@ function lsKarteOeffnen(x) {
   if (/^L\d+$/.test(nr)) return API ? zurSteuerung() : laufAusgabeDialog(+nr.slice(1));
   if (x.wer && (zustand.start?.agenten || []).some(a => a.kennung === x.wer)) return agentDialog(x.wer);
 }
+/* A2214 (8): statt „n gleichzeitig“ Zahlen mit Namen – „3 Coder, 1 Lauf“ (Läufe im Hintergrund zählen mit) */
+function lsJetztZahlen(jetzt) {
+  const n = { fenster: 0, headless: 0, lauf: 0 };
+  for (const j of jetzt) { n[j.art] = (n[j.art] || 0) + 1; n.lauf += (j.hintergrund || []).length; }
+  return [n.fenster ? t(n.fenster === 1 ? "ls_n_coder1" : "ls_n_coder", { n: n.fenster }) : null,
+          n.headless ? t("ls_n_headless", { n: n.headless }) : null,
+          n.lauf ? t(n.lauf === 1 ? "ls_n_lauf1" : "ls_n_laeufe", { n: n.lauf }) : null].filter(Boolean).join(", ");
+}
 function lsJetztKarte(j) {
   const min = lsMin(j.seit_utc), erw = j.erwartet_min, ueber = erw != null && min > erw;
   const anteil = erw ? Math.min(1, min / erw) : 0;
@@ -84,8 +103,10 @@ function lsJetztKarte(j) {
     el("div", { class: "ls-karte-kopf" }, el("b", {}, j.wer || "–"), el("span", { class: "chip" }, t("lst_art_" + j.art))),
     el("div", { class: "ls-titel" }, j.nummer ? el("span", { class: "ref" }, j.nummer + " ") : null, j.titel || ""),
     el("div", { class: "ue-spur ls-spur" + (ueber ? " ueber" : "") }, el("i", { style: `width:${Math.round(anteil * 100)}%` })),
-    el("div", { class: "ls-karte-fuss mono" }, el("span", {}, erw ? `${min} / ≈ ${erw} min` : lsDauer(min)),
-      ueber ? el("span", { class: "bernstein-text" }, `+${min - erw} min`) : null));
+    el("div", { class: "ls-karte-fuss mono" }, el("span", {}, t("lst_ab", { x: lsUhr(j.seit_utc) }) + " · " + (erw ? `${min} / ≈ ${erw} min` : lsDauer(min))),
+      ueber ? el("span", { class: "bernstein-text" }, `+${min - erw} min`) : null),
+    j.still_min ? el("div", { class: "ls-still leise" }, t("lst_still", { x: lsDauer(j.still_min) })) : null,   /* A2214: meldet sich nicht, bleibt stehen */
+    (j.hintergrund || []).map(h => el("div", { class: "ls-hintergrund sehrleise" }, t("lst_hintergrund", { x: `${h.nummer} ${h.titel}` }))));
 }
 function lsZeile(x, unten, warten) {
   return el("button", { type: "button", class: "ls-zeile", "data-ref": x.nummer || "", onclick: () => lsKarteOeffnen(x) },
@@ -99,10 +120,12 @@ function lsWartet(p) {
   const m = /^pruefung:(P\d+)$/i.exec(p.wartet_grund);
   return el("span", { class: "ls-wartet" }, t("lst_wartet_grund", { x: m ? t("lst_pruefung_x", { x: m[1] }) : p.wartet_grund }));
 }
+const LS_EREIGNIS = ["halt_limit", "weiter_limit", "halt", "weiter", "pause_an", "pause_aus", "wartung_an", "wartung_aus"];
 /* Zuletzt: die jüngsten drei direkt vor „Jetzt“ (älteste oben); die früheren hinter einem leisen Link – wie in der Kleinprobe */
 const LS_ZULETZT = 3;
 function lsZuletzt(zuletzt) {
-  const zeile = z => lsZeile(z, [z.wer, seit(z.zeit_utc)].filter(Boolean).join(" · "));
+  const titel = z => LS_EREIGNIS.includes(z.art) ? { ...z, titel: t("ls_e_" + z.art, { x: z.titel }) } : z;   /* A2214: Halt, Pause, Wartung */
+  const zeile = z => lsZeile(titel(z), [z.wer, seit(z.zeit_utc)].filter(Boolean).join(" · "));
   const frueher = zuletzt.slice(0, Math.max(0, zuletzt.length - LS_ZULETZT)), linie = el("div", { class: "ls-linie" });
   const mehr = frueher.length ? el("button", { type: "button", class: "verweis ls-frueher", onclick: () => { mehr.remove(); linie.prepend(...frueher.map(zeile)); } },
     t("lst_frueher_n", { n: frueher.length })) : null;
@@ -114,12 +137,12 @@ function lsAblauf(l) {
   const zuletzt = l.zuletzt || [], jetzt = l.jetzt || [], naechst = l.als_naechstes || [];
   return el("section", { class: "ls-ablauf" },
     zuletzt.length ? el("div", {}, el("h2", { class: "ls-lbl" }, t("lst_zuletzt")), lsZuletzt(zuletzt)) : null,
-    el("h2", { class: "ls-lbl ls-jetzt" }, t("lst_jetzt", { x: lsUhr(new Date().toISOString()), n: jetzt.length })),
+    el("h2", { class: "ls-lbl ls-jetzt" }, [t("lst_jetzt_um", { x: lsUhr(new Date().toISOString()) }), lsJetztZahlen(jetzt)].filter(Boolean).join(" · ")),
     jetzt.length ? el("div", { class: "ls-raster" }, jetzt.map(lsJetztKarte)) : el("p", { class: "leise" }, t("lst_nichts_laeuft")),
     naechst.length ? el("div", {}, el("h2", { class: "ls-lbl" }, t("lst_naechstes")),
       el("div", { class: "ls-linie" }, naechst.map(g => g.pakete.length > 1
-        ? el("div", { class: "ls-gleichzeitig" }, el("div", { class: "leise" }, t("lst_gleichzeitig", { x: lsUhr(g.start_utc) })),
-            el("div", { class: "ls-raster" }, g.pakete.map(p => lsZeile(p, [p.wer || t("lst_frei_paket"), lsDauer(p.dauer_min)].join(" · "), lsWartet(p)))))
+        ? el("div", { class: "ls-gleichzeitig" },      /* A2214 (8): kein „gleichzeitig“ – jede Karte sagt, wer und ab wann */
+            el("div", { class: "ls-raster" }, g.pakete.map(p => lsZeile(p, [p.wer || t("lst_frei_paket"), lsDauer(p.dauer_min), t("lst_ab", { x: lsUhr(g.start_utc) })].join(" · "), lsWartet(p)))))
         : lsZeile(g.pakete[0], [g.pakete[0].wer || t("lst_frei_paket"), lsDauer(g.pakete[0].dauer_min), t("lst_ab", { x: lsUhr(g.start_utc) }),
             g.pakete[0].wartet_auf ? t("lst_nach", { x: g.pakete[0].wartet_auf }) : null].filter(Boolean).join(" · "), lsWartet(g.pakete[0])))),
       el("a", { class: "verweis", href: "#projektweg", onclick: e => { e.preventDefault(); zeige("projektweg"); } }, t("lst_ganze_reihenfolge"))) : null);

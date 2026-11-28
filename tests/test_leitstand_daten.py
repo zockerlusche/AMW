@@ -23,7 +23,8 @@ class Grund(unittest.TestCase):
     def setUp(self):
         self.ordner = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.ordner.cleanup)
-        u = mock.patch.dict(os.environ, {"AMW_DB": os.path.join(self.ordner.name, "amw.db")})
+        u = mock.patch.dict(os.environ, {"AMW_DB": os.path.join(self.ordner.name, "amw.db"),
+                                         "LOCALAPPDATA": os.path.join(self.ordner.name, "lad")})   # A2214: eigener Wächter-Zustand (Wartung)
         u.start()
         self.addCleanup(u.stop)
         self.con = db.anlegen(os.environ["AMW_DB"])
@@ -198,8 +199,8 @@ class Jetzt(Grund):
         self.paket("Anmeldung", "CC1", status="laeuft", begonnen_utc=um(-90))
         b = self.paket("Texte", p=True, begonnen_utc=um(-61))
         self.zustand(b, "laeuft")
-        self.lauf("Kurzsuite", 41, erwartet=40)
-        self.lauf("ohne Erwartung", 500)
+        self.lauf("Kurzsuite", 41, erwartet=40, agent="CC2")                            # A2214: Läufe von CC1 stünden an seiner Karte
+        self.lauf("ohne Erwartung", 500, agent="CC2")
         self.assertEqual([(x["titel"], x["ueber"], x["anteil"]) for x in self.d()["jetzt"]],
                          [("Anmeldung", True, 1.0), ("Texte", True, 1.0), ("Kurzsuite", True, 1.0), ("ohne Erwartung", False, 0.0)])
 
@@ -229,6 +230,104 @@ class Jetzt(Grund):
         self.paket("Zweites", "CC1", status="laeuft", begonnen_utc=um(-9), rang=2)
         self.paket("Ansehen", kern.ENTWICKLER, status="laeuft", begonnen_utc=um(-9))
         self.assertEqual([x["titel"] for x in self.d()["jetzt"]], ["Erstes"])
+
+
+class JetztAlleAktiven(Grund):
+    """A2214 (Marcels Bild 09:10, TL #35088): „Jetzt“ zeigt jeden aktiven Agenten mit Paket – aus derselben Quelle wie die
+    Agentenkarten (Sitzung, Puls, laufende Aufgabe), auch wenn das Paket gerade auf einen Lauf wartet; still bleibt er stehen;
+    sein Lauf steht als „Lauf im Hintergrund“ an seiner Karte."""
+
+    def sitzung(self, agent, puls_min):
+        aid = kern.agent_zeile(self.con, self.pid, agent)["id"]
+        with db.schreiben(self.con):
+            db.einfuegen(self.con, "sitzung", agent_id=aid, claude_sitzung=f"s-{agent}", gestartet_utc=um(-120), letzter_puls_utc=um(puls_min),
+                         schluessel_datei="x.json", zustand="aktiv")
+
+    def test_drei_aktive_einer_still_einer_mit_lauf(self):
+        kern.agent_neu(self.con, self.pid, "CC3")
+        a = self.paket("Anmeldung", "CC1", status="laeuft", begonnen_utc=um(-15))
+        b = self.paket("Schwere Läufe", "CC2", status="laeuft", begonnen_utc=um(-40))
+        self.setzen(b, status="wartet")                                                  # wartet auf seinen Lauf
+        l = self.lauf("Module der Schlange", 12, erwartet=30, agent="CC2", aufgabe=b)
+        c = self.paket("Hilfetexte", "CC3", status="laeuft", begonnen_utc=um(-50))
+        for k, puls in (("CC1", -1), ("CC2", -2), ("CC3", -25)):
+            self.sitzung(k, puls)
+        jetzt = self.d()["jetzt"]
+        je = {x["wer"]: x for x in jetzt}
+        self.assertEqual(sorted(je), ["CC1", "CC2", "CC3"])                              # drei Karten, kein eigener Lauf-Eintrag
+        self.assertEqual({x["art"] for x in jetzt}, {"fenster"})
+        self.assertEqual((je["CC1"]["nummer"], je["CC2"]["nummer"], je["CC3"]["nummer"]), (f"A{a}", f"A{b}", f"A{c}"))
+        self.assertEqual(je["CC2"]["hintergrund"], [{"nummer": f"L{l}", "titel": "Module der Schlange"}])
+        self.assertEqual(je["CC3"]["still_min"], 25)                                      # still, bleibt aber stehen
+        self.assertNotIn("still_min", je["CC1"])
+
+    def test_frei_ohne_paket_nicht_und_ohne_sitzung_wie_bisher(self):
+        self.sitzung("CC2", -1)                                                          # aktiv, aber frei
+        l = self.lauf("fremder Lauf", 5, agent="CC1")                                    # CC1 ohne Karte: Lauf bleibt eigene Karte
+        self.assertEqual([(x["art"], x["wer"], x["nummer"]) for x in self.d()["jetzt"]], [("lauf", "CC1", f"L{l}")])
+
+
+class Betrieb(Grund):
+    """A2214 (W2500): Halt und Weiter (Wochenlimit, von Hand), Pause und Wartung stehen unter „Zuletzt“; die Eck-Information nennt den
+    Zustand in einem Wort und den Wochenverbrauch mit Grenze – Farbe nur, wenn der Mensch handeln muss."""
+
+    def zuletzt(self):
+        return [(x["art"], x["titel"]) for x in self.d()["zuletzt"]]
+
+    def test_halt_weiter_pause_wartung_unter_zuletzt(self):
+        from amw import limithalt, pause, waechter
+        limithalt.runde(self.con, {"wert": 96.0, "letzter_reset_utc": "2026-11-21 07:00:00"})
+        limithalt.runde(self.con, {"wert": 2.0, "letzter_reset_utc": "2026-11-28 07:00:00"})
+        pause.an(self.con, self.pid, kern.ENTWICKLER, grund="Mittag")
+        pause.aus(self.con, self.pid, kern.ENTWICKLER)
+        hid = kern.halt(self.con, self.pid, "TL", "CC1", "Zweig kaputt")
+        with db.schreiben(self.con):                                                     # eigene Sekunde – sonst deckte er den Pause-Halt zu
+            self.con.execute("UPDATE sperre SET seit_utc = ? WHERE id = ?", (um(-300), hid))
+        waechter.wartung_an("Auslieferung der AMW")
+        waechter.wartung_aus()
+        z = self.zuletzt()
+        arten = [a for a, _ in z]
+        for art in ("halt_limit", "weiter_limit", "pause_an", "pause_aus", "halt", "wartung_an", "wartung_aus"):
+            self.assertIn(art, arten)
+        self.assertEqual(arten.count("halt_limit"), 1)                                   # ein Eintrag für alle Coder
+        self.assertEqual(arten.count("halt"), 1)
+        self.assertNotIn(("halt", "Mittag"), z)                                          # der Pause-Halt zählt nicht doppelt (auch in derselben Sekunde)
+        self.assertIn(("halt_limit", "bei 96 % (Schwelle 95 %)"), z)
+        self.assertIn(("pause_an", "Mittag"), z)
+        self.assertIn(("wartung_an", "Auslieferung der AMW"), z)
+
+    def test_aktive_pause_genau_einmal(self):
+        """CCamwTL #35388: Pause aktiv mit ihrem Halt – „Zuletzt“ zeigt sie genau einmal (nicht zusätzlich als Halt), die Eck-Information
+        sagt „Pause“."""
+        from amw import leitstand_daten, pause
+        pause.an(self.con, self.pid, kern.ENTWICKLER, grund="Mittag")
+        z = self.zuletzt()
+        self.assertEqual(z, [("pause_an", "Mittag")])
+        with mock.patch("amw.tokenprognose.lage_gemerkt", return_value=None), mock.patch("amw.platte.laufwerke", return_value=[]):
+            self.assertEqual(leitstand_daten.eck(self.con, self.pid)["zustand"], "pause")
+
+    def test_eck_zustand_und_verbrauch(self):
+        from amw import leitstand_daten, limithalt, pause, waechter
+        lage = {"wert": 96.4, "gemessen_utc": None, "leer_utc": None, "reset_utc": None, "letzter_reset_utc": None}
+        with mock.patch("amw.tokenprognose.lage_gemerkt", return_value=lage), mock.patch("amw.platte.laufwerke", return_value=[]):
+            e = leitstand_daten.eck(self.con, self.pid)
+            self.assertEqual((e["wert"], e["grenze"], e["zustand"], e["dringend"]), (96.4, 95, "laeuft", False))
+            limithalt.runde(self.con, {"wert": 96.0, "letzter_reset_utc": "2026-11-21 07:00:00"})
+            self.assertEqual(leitstand_daten.eck(self.con, self.pid)["zustand"], "wochenlimit")
+            self.assertEqual(leitstand_daten.eck(self.con, self.pid, ["dienst"])["zustand"], "dienst")      # Vorrang: Dienst gestört
+            self.assertTrue(leitstand_daten.eck(self.con, self.pid, ["dienst"])["dringend"])
+        with mock.patch("amw.tokenprognose.lage_gemerkt", return_value=None),                 mock.patch("amw.platte.laufwerke", return_value=[{"laufwerk": "C:", "stufe": "knapp"}]):
+            e = leitstand_daten.eck(self.con, self.pid)
+            self.assertEqual((e["wert"], e["zustand"], e["dringend"]), (None, "platte", True))
+        with mock.patch("amw.tokenprognose.lage_gemerkt", return_value=None), mock.patch("amw.platte.laufwerke", return_value=[]):
+            limithalt.runde(self.con, {"wert": 2.0, "letzter_reset_utc": "2026-11-28 07:00:00"})
+            pause.an(self.con, self.pid, kern.ENTWICKLER, grund="Mittag")
+            self.assertEqual(leitstand_daten.eck(self.con, self.pid)["zustand"], "pause")
+            pause.aus(self.con, self.pid, kern.ENTWICKLER)
+            waechter.wartung_an("von Hand")
+            self.assertEqual(leitstand_daten.eck(self.con, self.pid)["zustand"], "wartung")
+            waechter.wartung_aus()
+            self.assertEqual(leitstand_daten.eck(self.con, self.pid)["zustand"], "laeuft")
 
 
 class AlsNaechstes(Grund):

@@ -66,8 +66,21 @@ def zustand():
     return {"wartung": d.get("wartung"), "pause": pause}
 
 
+def _roh():
+    try:
+        with open(_datei(), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def wartung_verlauf():
+    """A2214 (W2500): die letzten Wechsel des Wartungsmodus [{"zeit", "an", "grund"}] – für „Zuletzt“ im Leitstand."""
+    return list(_roh().get("wartung_verlauf") or [])
+
+
 def _setzen(**werte):
-    d = zustand()
+    d = {**_roh(), **zustand()}                      # A2214: auch was zustand() nicht zeigt (wartung_verlauf) bleibt erhalten
     d.update(werte)
     os.makedirs(os.path.dirname(_datei()), exist_ok=True)
     tmp = _datei() + f".{os.getpid()}.tmp"
@@ -82,7 +95,8 @@ def _jetzt():
 
 def wartung_an(grund, kette=None):
     """kette (A2136): Prozess der Auslieferung, die ihn setzt – bricht sie ab, darf die nächste ihn übernehmen und beenden."""
-    _setzen(wartung={"seit": _jetzt(), "grund": grund, **({"kette": kette} if kette else {})})
+    _setzen(wartung={"seit": _jetzt(), "grund": grund, **({"kette": kette} if kette else {})},
+            wartung_verlauf=(wartung_verlauf() + [{"zeit": _jetzt(), "an": True, "grund": grund}])[-20:])
 
 
 def wartung_von_kette():
@@ -93,7 +107,10 @@ def wartung_von_kette():
 
 
 def wartung_aus():
-    _setzen(wartung=None)
+    if zustand()["wartung"]:                         # A2214: nur ein echter Wechsel kommt in den Verlauf
+        _setzen(wartung=None, wartung_verlauf=(wartung_verlauf() + [{"zeit": _jetzt(), "an": False, "grund": None}])[-20:])
+    else:
+        _setzen(wartung=None)
 
 
 def pause_an(grund, bis=None):

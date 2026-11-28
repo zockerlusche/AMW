@@ -531,6 +531,7 @@ def daten_start(con, pid):
     return {"version": __version__, "sprache_vorgabe": sprache_vorgabe(), "heimnetz": _e.wert("heimnetz") or None, "rechner": betrieb.auslastung(con, pid), "token": _token_lage(con), "agenten": agenten, "fragen": fragen, "fragen_anzahl": fragen_anzahl, "an_dich": an_dich, "eingang": len(arbeitsliste.pool(con, pid)), "halt": halte, "ende": ende, "zaehler": zaehler,
             "unangemeldet": unangemeldet, "warnungen": warnungen, "planung_wartet": planung_wartet, "schirm": sz,
             "dienst_rot": [g["teil"] for g in gesund["teile"] if g["zustand"] == "rot"], "uebersicht": _uebersicht(con, pid, gesund),
+            "eck": _eck(con, pid, [g["teil"] for g in gesund["teile"] if g["zustand"] == "rot"], halte),   # A2214 (W2500): Zustand und Wochenverbrauch
             "naechster_test": _naechster_test(con, pid), "stand": stand_je_sicht(con, pid),
             "startvorschlaege": _startvorschlaege(con, pid),
             "themen_fuer_dich": themen_dich,
@@ -720,6 +721,16 @@ def verbindung_pruefen(was, con=None):
 def _betriebsart_stand():
     from . import betriebsart
     return {"aktuell": betriebsart.aktuell(), "gewaehlt": betriebsart.gewaehlt()}
+
+
+def _eck(con, pid, dienst_rot, halte=None):
+    try:
+        from . import leitstand_daten
+        return leitstand_daten.eck(con, pid, dienst_rot, halte)
+    except Exception:                                    # noqa: BLE001 – der Leitstand zeigt sich trotzdem
+        import logging
+        logging.getLogger("amw.workbench").exception("Eck-Information in Projekt %s", pid)
+        return None
 
 
 def _token_lage(con):

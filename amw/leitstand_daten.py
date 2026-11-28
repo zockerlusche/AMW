@@ -20,6 +20,7 @@ hat, und je Art genau eine – nie eine je Paket.
 Text in Menschensprache; die Nummer (A12, L3, Version) steht nur im Feld nummer, ein Meilenstein hat keine.
 """
 import datetime
+import json
 
 from . import arbeitsliste, db, einmal, kern, paketliste, planung, verlauf_quellen, waechter, zeitplan
 
@@ -45,9 +46,10 @@ def daten(con, pid, jetzt=None):
         prognose = planung.prognose(con, pid, laeufe=LAEUFE, heute=jetzt.date() if jetzt else None)["boegen"]
         plan = zeitplan.berechnen(con, pid, jetzt=uhr)["pakete"]
         headless = _headless(con, pid)
+        roh = _roh(con, pid)                             # A2214: Pause, Halte, aktive Agenten in einer Abfrage
         return {"fortschritt": _fortschritt(boegen, prognose),
-                "zuletzt": _zuletzt(con, pid, boegen, mensch),
-                "jetzt": _jetzt(con, pid, plan, headless, mensch, uhr),
+                "zuletzt": _zuletzt(con, pid, boegen, mensch, roh),
+                "jetzt": _jetzt(con, pid, plan, headless, mensch, uhr, roh),
                 "als_naechstes": _als_naechstes(plan, headless, mensch, _bereit(con, pid, plan)),
                 "entscheidungen": _entscheidungen(con, pid),
                 "haengt": _haengt(con, pid, mensch, uhr),
@@ -106,7 +108,86 @@ def _zeitplan(boegen, prognose):
 
 # --- Zuletzt -----------------------------------------------------------------------------------------------------------------
 
-def _zuletzt(con, pid, boegen, mensch):
+def _roh(con, pid):
+    """A2214: Pause-Ereignisse, Halte und aktive Agenten in EINER Abfrage (Leitstand: höchstens 60 Abfragen je Anfrage, TL #35487) –
+    {"pause": [Zeilen, neueste zuerst], "halte": [Zeilen, neueste zuerst, höchstens 200], "aktiv": {Kennung: Puls}}."""
+    from . import pause
+    aus = {"pause": [], "halte": [], "aktiv": {}}
+    for r in con.execute(
+            "SELECT * FROM (SELECT 'p' AS quelle, id, zeit_utc AS zeit, von, art, text, NULL AS bis FROM plan_ereignis"
+            "  WHERE projekt_id = ? AND art IN (?, ?) ORDER BY id DESC)"
+            " UNION ALL SELECT * FROM (SELECT 'h', id, seit_utc, von, art, text, aufgehoben_utc FROM sperre WHERE projekt_id = ? AND art = 'halt'"
+            "  ORDER BY seit_utc DESC, id DESC LIMIT 200)"
+            " UNION ALL SELECT 'a', s.id, s.letzter_puls_utc, g.kennung, NULL, NULL, NULL FROM agent g"
+            "  JOIN sitzung s ON s.id = (SELECT max(id) FROM sitzung WHERE agent_id = g.id)"
+            "  WHERE g.projekt_id = ? AND g.entfernt_utc IS NULL AND s.zustand = 'aktiv'", (pid, pause.AN, pause.AUS, pid, pid)):
+        if r["quelle"] == "p":
+            aus["pause"].append(r)
+        elif r["quelle"] == "h":
+            aus["halte"].append(r)
+        elif r["von"] != kern.ENTWICKLER:
+            aus["aktiv"][r["von"]] = r["zeit"]
+    for k, sortiert in (("pause", lambda r: r["id"]), ("halte", lambda r: (r["zeit"] or "", r["id"]))):
+        aus[k].sort(key=sortiert, reverse=True)          # UNION ALL hält die Reihenfolge der Teile nicht fest zu
+    return aus
+
+
+def _betrieb_ereignisse(con, pid, roh=None):
+    """A2214 (W2500): Halt und Weiter (Wochenlimit, von Hand), Pause an/aus, Wartung an/aus – je Vorgang ein Eintrag (ein Halt gilt je
+    Coder, ein Eintrag je Zeitpunkt). art: halt_limit · weiter_limit · halt · weiter · pause_an · pause_aus · wartung_an · wartung_aus."""
+    from . import limithalt, pause, waechter
+    roh = roh or _roh(con, pid)
+    aus, pause_halte = [], set()                         # pause_halte: die Halte jeder Pause – sie hat ihren eigenen Eintrag
+    for i, r in enumerate(roh["pause"]):
+        d = json.loads(r["text"] or "{}")
+        if r["art"] == pause.AN:
+            pause_halte.add(d.get("halt"))
+        if i < LETZTE:
+            aus.append({"zeit": r["zeit"], "art": r["art"], "grund": d.get("grund") if r["art"] == pause.AN else None, "wer": r["von"]})
+    gesehen = set()
+    for r in roh["halte"]:                               # zeit = seit_utc, bis = aufgehoben_utc
+        if r["id"] in pause_halte:
+            continue                                     # die Pause hat ihren eigenen Eintrag
+        limit = r["von"] == "AMW" and (r["text"] or "").startswith(limithalt.TEXT)
+        grund = (r["text"] or "")[len(limithalt.TEXT):].strip() if limit else r["text"]   # „bei 95 % (Schwelle 95 %)“
+        for zeit, art, grund in ((r["zeit"], "halt_limit" if limit else "halt", grund),
+                                 (r["bis"], "weiter_limit" if limit else "weiter", None)):
+            if zeit and (zeit, art) not in gesehen:
+                gesehen.add((zeit, art))
+                aus.append({"zeit": zeit, "art": art, "grund": grund, "wer": r["von"] if art in ("halt", "halt_limit") else None})
+    for w in waechter.wartung_verlauf()[-LETZTE:]:       # PC-weit: gilt für alle Projekte auf diesem Rechner
+        aus.append({"zeit": w.get("zeit"), "art": "wartung_an" if w.get("an") else "wartung_aus", "grund": w.get("grund"), "wer": None})
+    return [e for e in aus if e["zeit"]]
+
+
+def eck(con, pid, dienst_rot=None, halte=None):
+    """A2214 (W2500): Eck-Information des Leitstands – nichts neu gerechnet, nur zusammengetragen aus tokenprognose, limithalt, pause,
+    waechter, Dienst-Gesundheit und platte. {"wert", "grenze", "leer_utc", "reset_utc", "zustand", "dringend"}.
+    zustand (ein Wort, Vorrang von oben): dienst · platte · wochenlimit · halt · pause · wartung · laeuft. dringend: nur wenn der Mensch
+    handeln muss (Dienst gestört, Platte knapp) – sonst keine Farbe (TH156)."""
+    from . import limithalt, pause, platte, tokenprognose, waechter
+    try:
+        lage = tokenprognose.als_daten(tokenprognose.lage_gemerkt(con)) or {}
+    except Exception:                                    # noqa: BLE001 – die Messung ist Zusatz
+        lage = {}
+    try:
+        knapp = any(l["stufe"] for l in platte.laufwerke(con))
+    except Exception:                                    # noqa: BLE001
+        knapp = False
+    if halte is None:                                    # /api/start gibt seine schon geladenen Halte mit (höchstens 60 Abfragen)
+        halte = con.execute("SELECT von, text FROM sperre WHERE projekt_id = ? AND art = 'halt' AND aufgehoben_utc IS NULL"
+                            " AND (bis_utc IS NULL OR bis_utc > ?)", (pid, db.jetzt())).fetchall()
+    limit = any(h["von"] == "AMW" and (h["text"] or "").startswith(limithalt.TEXT) for h in halte)
+    zustand = ("dienst" if dienst_rot else "platte" if knapp
+               else "wochenlimit" if limit
+               else "pause" if pause._letzte(con, pid)
+               else "halt" if halte
+               else "wartung" if waechter.zustand()["wartung"] else "laeuft")
+    return {"wert": lage.get("wert"), "grenze": limithalt.schwelle(con, pid), "leer_utc": lage.get("leer_utc"),
+            "reset_utc": lage.get("reset_utc"), "zustand": zustand, "dringend": zustand in ("dienst", "platte")}
+
+
+def _zuletzt(con, pid, boegen, mensch, roh=None):
     aus = []                                             # (Zeit, Rang bei gleicher Sekunde, Aufgabe, Eintrag)
 
     def dazu(zeit, rang, art, titel, nummer, wer, aufgabe=None):
@@ -131,6 +212,8 @@ def _zuletzt(con, pid, boegen, mensch):
                 abgenommen[b["id"]] = e
     for bid, e in abgenommen.items():
         dazu(e["zeit"], e["rang"], "meilenstein", boegen[bid]["titel"], None, e["von"])
+    for e in _betrieb_ereignisse(con, pid, roh):              # A2214 (W2500): Halt und Weiter, Pause, Wartung – wie Pakete und Versionen
+        dazu(e["zeit"], (rang("auslieferung"), 0), e["art"], e["grund"] or "", None, e["wer"])
     aus = sorted(aus, key=lambda x: x[:2])[-LETZTE:]
     ids = [x[2] for x in aus if x[2]]
     p = {r[0] for r in con.execute(f"SELECT aufgabe_id FROM paket WHERE art = 'p' AND aufgabe_id IN ({','.join('?' * len(ids)) or 'NULL'})", ids)}
@@ -160,25 +243,64 @@ def _eintrag(art, wer, titel, nummer, seit, erwartet, uhr):
             "ueber": bool(erwartet and minuten > erwartet), "anteil": round(anteil, 3)}
 
 
-def _jetzt(con, pid, plan, headless, mensch, uhr):
+STILL_MIN = 10        # A2214: so lange ohne Puls, dann „still seit … min“ an der Karte (sie bleibt stehen)
+
+
+def _paket_des(con, pid, agent):
+    """A2214: das Paket, an dem ein aktiver Agent arbeitet – wie seine Karte (gerade.ableiten), sonst das laufende der Arbeitsliste."""
+    from . import gerade
+    g = gerade.ableiten(con, pid, agent) or {}
+    if g.get("aufgabe"):
+        return int(g["aufgabe"]), g.get("seit_utc")
+    stueck = arbeitsliste.laufend(con, pid, agent)
+    return (stueck["id"], None) if stueck else (None, None)
+
+
+def _jetzt(con, pid, plan, headless, mensch, uhr, roh=None):
     je = {x["aid"]: x for x in plan}
     fenster = {}                                         # Agent → seine laufenden Pakete
     for x in plan:
         if x["zustand"] == "laeuft" and x["art"] == "fenster" and x["agent"] and x["agent"] != kern.ENTWICKLER:
             fenster.setdefault(x["agent"], []).append(x)
-    aus = []
+    aktiv = (roh or _roh(con, pid))["aktiv"]          # A2214: dieselbe Quelle wie die Agentenkarten (jüngste Sitzung, Puls)
+    aus, karte = [], {}                                  # karte: Agent → sein Eintrag (für „still“ und „Lauf im Hintergrund“)
     for agent, stuecke in fenster.items():
         stueck = arbeitsliste.laufend(con, pid, agent) if len(stuecke) > 1 else None
         x = next((s for s in stuecke if stueck and s["aid"] == stueck["id"]), stuecke[0])
-        aus.append(_eintrag("fenster", agent, x["titel"], f"A{x['aid']}", x["start_utc"], x["dauer_min"], uhr))
+        karte[agent] = _eintrag("fenster", agent, x["titel"], f"A{x['aid']}", x["start_utc"], x["dauer_min"], uhr)
+        aus.append(karte[agent])
+    for agent in aktiv:                                  # A2214: jeder aktive Agent mit Paket, auch wenn es gerade wartet (Lauf, Prüfung)
+        if agent in karte:
+            continue
+        aid, seit = _paket_des(con, pid, agent)
+        if not aid:
+            continue                                     # frei: steht auf seiner Karte unter „Agenten“, nicht hier
+        a = con.execute("SELECT titel, begonnen_utc FROM aufgabe WHERE id = ? AND projekt_id = ?", (aid, pid)).fetchone()
+        if not a:
+            continue
+        x = je.get(aid)
+        karte[agent] = _eintrag("fenster", agent, a["titel"], f"A{aid}", (x and x["start_utc"]) or seit or a["begonnen_utc"],
+                                x["dauer_min"] if x else None, uhr)
+        aus.append(karte[agent])
+    for agent, e in karte.items():
+        puls = aktiv.get(agent)
+        try:
+            still = int((uhr - db.utc_lesen(puls)).total_seconds() // 60) if puls else None
+        except ValueError:
+            still = None
+        if still is not None and still >= STILL_MIN:
+            e["still_min"] = still                       # A2214: meldet sich nicht – bleibt trotzdem stehen
     for r in headless.values():
         if r["status"] == "laeuft" or r["zustand"] in waechter.ARBEITEND:
             x = je.get(r["id"])
             aus.append(_eintrag("headless", HEADLESS, r["titel"], f"A{r['id']}", r["start_utc"] or r["begonnen_utc"], x["dauer_min"] if x else None, uhr))
     for r in con.execute("SELECT l.id, l.agent, l.beschreibung, l.start_utc, l.angemeldet_utc, l.erwartet_min, a.titel FROM lauf l"
                          " LEFT JOIN aufgabe a ON a.id = l.aufgabe_id WHERE l.projekt_id = ? AND l.status = 'laeuft' ORDER BY l.id", (pid,)):
-        aus.append(_eintrag("lauf", _wer(r["agent"], mensch), r["beschreibung"] or r["titel"] or "Lauf", f"L{r['id']}",
-                            r["start_utc"] or r["angemeldet_utc"], r["erwartet_min"], uhr))
+        titel = r["beschreibung"] or r["titel"] or "Lauf"
+        if r["agent"] in karte:                          # A2214: Lauf im Hintergrund an der Karte seines Agenten (gewollt, A2053)
+            karte[r["agent"]].setdefault("hintergrund", []).append({"nummer": f"L{r['id']}", "titel": titel})
+            continue
+        aus.append(_eintrag("lauf", _wer(r["agent"], mensch), titel, f"L{r['id']}", r["start_utc"] or r["angemeldet_utc"], r["erwartet_min"], uhr))
     return aus
 
 

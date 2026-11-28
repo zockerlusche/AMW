@@ -541,6 +541,9 @@ def _ruhig(inhalt):
     t = d.get("token")
     if isinstance(t, dict):                                           # Wochenlimit: der Messwert zählt, nicht die Hochrechnung
         d["token"] = {k: t.get(k) for k in ("wert", "reset_utc", "unsicher")}
+    e = d.get("eck")
+    if isinstance(e, dict):                                           # A2214 Leitstand-Eck: die Hochrechnung „leer um“ zählt nicht
+        d["eck"] = {k: v for k, v in e.items() if k != "leer_utc"}
     g = d.get("gesundheit")
     if isinstance(g, dict):                                           # Dienst-Gesundheit (A1655): nur die Farbe je Teil zählt
         d["gesundheit"] = [(x.get("teil"), x.get("zustand"), x.get("neustarts")) for x in g.get("teile") or [] if isinstance(x, dict)]
