@@ -272,7 +272,8 @@ def ausfuehren(con, pid, prid, werkzeuge=None):
     aus, lid = None, None
     try:
         lid = betrieb.lauf_start(con, pid, agent, f"Sprachprüfung P{prid} (pyright, A2004, automatisch)", None, False, False,
-                                 p["aufgabe_id"] if p else None, warten=True, waechter=os.getpid(), befehl=None, ordner=None, selbst=True)
+                                 p["aufgabe_id"] if p else None, warten=True, waechter=os.getpid(), befehl=None, ordner=None, selbst=True,
+                                 ohne_klon=True)                                  # A2297: kein Klon des Leads
         belegung.lauf_merken(lid, os.getpid())
         while True:
             l = betrieb.lauf_zeile(con, pid, lid)

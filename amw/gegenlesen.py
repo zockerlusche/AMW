@@ -207,7 +207,8 @@ def ausfuehren(con, pid, tid, fassung, prog=None, zusatz=None):
     t = con.execute("SELECT * FROM thema WHERE id = ? AND projekt_id = ?", (tid, pid)).fetchone()
     agent = kern.lead(con, pid) or kern.ENTWICKLER
     lid = betrieb.lauf_start(con, pid, agent, f"Gegenlesen TH{tid} Fassung {fassung} ({modell}, A1914, automatisch)", None, False, False,
-                             None, warten=True, waechter=os.getpid(), befehl=None, ordner=None, selbst=True)   # A1948: kein Weckruf
+                             None, warten=True, waechter=os.getpid(), befehl=None, ordner=None, selbst=True,
+                             ohne_klon=True)   # A1948: kein Weckruf; A2297: ohne Klon des Leads
     belegung.lauf_merken(lid, os.getpid())
     name = f"TH{tid}" + (f" {t['name']}" if t else "")
     fortschritt = functools.partial(planer_fortschritt.melden_still, con, pid, lid, art="gegenlesen", thema=tid, agent=agent,

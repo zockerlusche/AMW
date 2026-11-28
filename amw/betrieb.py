@@ -485,7 +485,8 @@ def _befehl_von(l):
 
 
 def _plaetze_von(l):
-    return _plaetze(l["schwer"], l["schirm"], l["gpu"], None if l["ki_auftrag"] else l["agent"], l["projekt_id"],
+    ohne = l["ki_auftrag"] or ("ohne_klon" in l.keys() and l["ohne_klon"])
+    return _plaetze(l["schwer"], l["schirm"], l["gpu"], None if ohne else l["agent"], l["projekt_id"],
                     ist_gesamt(_befehl_von(l)))
 
 
@@ -523,7 +524,8 @@ def _besetzt(con, pid, plaetze):
     for p in sorted(x for x in plaetze if x.startswith("agent:")):
         _, agent_pid, agent = p.split(":", 2)
         b = con.execute("SELECT l.id, l.beschreibung FROM lauf l LEFT JOIN ki_auftrag k ON k.lauf_id = l.id WHERE l.projekt_id = ?"
-                        " AND l.agent = ? AND l.status = 'laeuft' AND k.id IS NULL AND NOT coalesce(" + DAUERLAUF + ", 0) AND " + HIER
+                        " AND l.agent = ? AND l.status = 'laeuft' AND k.id IS NULL AND NOT coalesce(" + DAUERLAUF + ", 0) AND NOT "
+                        + OHNE_KLON_SQL + " AND " + HIER
                         + " ORDER BY l.id LIMIT 1", (int(agent_pid), agent, rechner())).fetchone()
         if b:
             return f"L{b['id']} von {agent} läuft noch (ein Agent rechnet nie zwei Läufe zugleich – sein Klon): {b['beschreibung']}", p
@@ -863,7 +865,8 @@ def wartende(con, pid=None):
     eigenen Projekts um (sie tauschen untereinander die Plätze, kein fremder Lauf rückt dadurch nach hinten).
     pid ist nur noch der Betrachter (wer fragt), kein Filter. ki_auftrag: der Lauf ist ein KI-Auftrag (führt der Dienst
     aus, kein Weckruf an den Agenten); nachts: startet erst im KI-Fenster."""
-    zeilen = con.execute("SELECT l.*, r.braucht_speicher_gb, k.id AS ki_auftrag, json_extract(k.parameter, '$.nachts') AS nachts FROM lauf l LEFT JOIN rezept r ON r.id = l.rezept_id"
+    zeilen = con.execute("SELECT l.*, r.braucht_speicher_gb, k.id AS ki_auftrag, json_extract(k.parameter, '$.nachts') AS nachts, "
+                         + OHNE_KLON_SQL + " AS ohne_klon FROM lauf l LEFT JOIN rezept r ON r.id = l.rezept_id"
                          " LEFT JOIN ki_auftrag k ON k.lauf_id = l.id WHERE l.status = 'angemeldet' AND " + HIER + " ORDER BY l.id",
                          (rechner(),)).fetchall()
     oben = sorted((z for z in zeilen if z["rang"] >= MENSCH_RANG), key=lambda z: (-z["rang"], z["id"]))
@@ -885,7 +888,7 @@ def wartende(con, pid=None):
 def lauf_start(con, pid, agent, beschreibung, rezept=None, schwer=True, schirm=False, aufgabe_id=None,
                speicher_frei=None, warten=False, erwartet_min=None, gpu=False, dazu=None, sperre=None,
                braucht_gb=None, braucht_vram_gb=None, braucht_platte_gb=None, befehl=None, ordner=None, ergebnis_datei=None,
-               frist_min=None, waechter=None, dauerlauf=False, selbst=False, leise=False, neben=None):
+               frist_min=None, waechter=None, dauerlauf=False, selbst=False, leise=False, neben=None, ohne_klon=False):
     """Meldet einen Lauf an und startet ihn, wenn er darf. befehl/ordner/ergebnis_datei/frist_min/waechter: von „amw lauf
     ausfuehren“ – stirbt der Warte-Prozess (waechter), startet der Dienst genau diesen Befehl in diesem Ordner (A1640).
     Ohne --braucht-gb (und ohne Rezept) gilt der gelernte Bedarf früherer gleicher Läufe (A1641), sonst die Grenze. Regeln: kein Halt; Schirm und Grafikkarte PC-weit ein Lauf
@@ -896,6 +899,9 @@ def lauf_start(con, pid, agent, beschreibung, rezept=None, schwer=True, schirm=F
     sperre: Grund, warum er jetzt nicht starten darf, obwohl der Platz frei wäre (KI-Auftrag mit --nachts).
     selbst (A1948): die AMW führt den Lauf selbst aus und beendet ihn (Gegenlesen, Planer, Negativprobe, Arbeiter, Bündel …) –
     kommt er aus der Schlange dran, gibt es keine Meldung und keinen Weckruf („jetzt starten“ wäre falsch und kostet Tokens).
+    ohne_klon (A2297): ein automatischer Lauf der AMW, der keinen Klon des Agenten benutzt (Gegenlesen, Sprachprüfung,
+    Prüfung C, Bündel-Gesamtlauf im eigenen Arbeitsbaum) – er steht nur unter dem Namen des Agenten, belegt dessen Platz
+    „ein Agent rechnet nie zwei Läufe zugleich“ nicht und wartet nicht darauf. Alle anderen Regeln gelten.
     leise (A2100): ein Agent startet ihn – leicht wartet er, solange im Projekt ein Gesamtlauf rechnet oder wartet (außer sehr kurz
     ohne Tests). neben: Grund, trotzdem daneben zu rechnen – steht in der Beschreibung und geht als Meldung an den Lead."""
     if kern.halt_gilt(con, pid, agent):
@@ -929,7 +935,7 @@ def lauf_start(con, pid, agent, beschreibung, rezept=None, schwer=True, schirm=F
     grenze = _grenze(con, pid, braucht_gb or (rez["braucht_speicher_gb"] if rez else None), schwer)   # eigene Angabe geht vor
     if speicher_frei is None:
         speicher_frei = speicher_frei_gb()[0]
-    plaetze = _plaetze(schwer, schirm, gpu, None if dazu else agent, pid, ist_g)
+    plaetze = _plaetze(schwer, schirm, gpu, None if dazu or ohne_klon else agent, pid, ist_g)
     sperre = sperre or fenster_sperre(con, pid, schwer, bool(dazu))   # A1924: Zeitfenster des Projekts
     neben = " ".join(neben.split())[:200] if neben is not None else None
     if neben == "":
@@ -972,6 +978,8 @@ def lauf_start(con, pid, agent, beschreibung, rezept=None, schwer=True, schirm=F
                            ergebnis_datei=ergebnis_datei, frist_min=frist_min, waechter=waechter)
         if selbst:                               # A1948: Kennzeichen ohne Schemaänderung – die Schlange meldet ihn nicht
             db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=t, von="AMW", art=SELBST, text=json.dumps({"lauf": lid}))
+        if ohne_klon:                            # A2297: Kennzeichen ohne Schemaänderung, Zeit = angemeldet_utc (Index)
+            db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=t, von="AMW", art=OHNE_KLON, text=json.dumps({"lauf": lid}))
         if leise and grund and not neben:        # wartet er (worauf auch immer): ein Gesamtlauf, der noch kommt, geht vor
             db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=t, von="AMW", art=LEISE, text=json.dumps({"lauf": lid}))
         lead = kern.lead(con, pid)
@@ -1105,6 +1113,15 @@ def warteschlange(con, pid=None, speicher_frei=None):
 SELBST = "lauf_selbst"          # A1948: plan_ereignis {"lauf": n} – die AMW führt diesen Lauf selbst aus
 
 
+OHNE_KLON = "lauf_ohne_klon"     # A2297: plan_ereignis {"lauf": n} mit zeit_utc = angemeldet_utc – belegt den Platz des Agenten nicht
+OHNE_KLON_SQL = ("EXISTS (SELECT 1 FROM plan_ereignis e WHERE e.projekt_id = l.projekt_id AND e.zeit_utc = l.angemeldet_utc"
+                 " AND e.art = '" + OHNE_KLON + "' AND e.text = '{\"lauf\": ' || l.id || '}')")
+
+
+def ohne_klon_gestartet(con, lid):
+    return con.execute("SELECT " + OHNE_KLON_SQL + " FROM lauf l WHERE l.id = ?", (lid,)).fetchone()[0] == 1
+
+
 def selbst_gestartet(con, lid):
     return con.execute("SELECT 1 FROM plan_ereignis WHERE art = ? AND text = ?", (SELBST, json.dumps({"lauf": lid}))).fetchone() is not None
 
@@ -1153,7 +1170,8 @@ def wartegrund(con, pid, l, speicher_frei=None):
     platz = next((i for i, x in enumerate(w, 1) if x["id"] == l["id"]), None)
     ki_auftrag = con.execute("SELECT id, json_extract(parameter, '$.nachts') AS nachts FROM ki_auftrag WHERE lauf_id = ?",
                              (l["id"],)).fetchone()
-    plaetze = _plaetze(l["schwer"], l["schirm"], l["gpu"], None if ki_auftrag else l["agent"], pid, ist_gesamt(_befehl_von(l)))
+    plaetze = _plaetze(l["schwer"], l["schirm"], l["gpu"], None if ki_auftrag or ohne_klon_gestartet(con, l["id"]) else l["agent"], pid,
+                       ist_gesamt(_befehl_von(l)))
     frei = speicher_frei if speicher_frei is not None else speicher_frei_gb()[0]
     gruende = []
     schirm_zu = schirm_mod.sperrgrund(con) if l["schirm"] or any(x["schirm"] for x in w) else None
@@ -1223,7 +1241,8 @@ def warteposition(con, pid, l):
     l = next((x for x in w if x["id"] == l["id"]), l)      # die Zeile der Schlange (mit dem angemeldeten Bedarf)
     namen = dict(con.execute("SELECT id, name FROM projekt"))
     ki = con.execute("SELECT 1 FROM ki_auftrag WHERE lauf_id = ?", (l["id"],)).fetchone()
-    plaetze = _plaetze(l["schwer"], l["schirm"], l["gpu"], None if ki else l["agent"], pid, ist_gesamt(_befehl_von(l)))
+    plaetze = _plaetze(l["schwer"], l["schirm"], l["gpu"], None if ki or ohne_klon_gestartet(con, l["id"]) else l["agent"], pid,
+                       ist_gesamt(_befehl_von(l)))
     schirm_zu = schirm_mod.sperrgrund(con) if l["schirm"] or any(x["schirm"] for x in w) else None
     vor = sorted({x["id"]: x for p in plaetze for x in (_gesperrt(con, pid, w, schirm_zu, bis=l["id"], speicher_frei=speicher_frei_gb()[0]) if platz else {}).get(p, [])}.values(),
                  key=lambda x: x["id"])
