@@ -137,6 +137,9 @@ def nach_lauf(con, pid, lid):
     sha = stand(l)
     if not sha:
         return []
+    m = BUENDEL_LAUF.match(l["beschreibung"] or "")
+    if m and not sha.startswith(m.group(1)):
+        return []                                    # A2294: der Bündel-Lauf hat gar nicht seinen Stand gerechnet – niemand ist gemeint
     nur = buendel_pakete(con, pid, l)
     gehoert = lambda p: nur is None or p["aufgabe_id"] in nur
     if l["rc"] == 0:
