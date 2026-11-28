@@ -4,6 +4,38 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.205.0 – 28.11.2026 · Gebündelte Pakete
+- **Neu:** Sperrliste: vier neue Lese-Module (Leitstand v4, Assistent) als frei einordnen
+- **Neu:** Unter Betrieb › Auslieferungen siehst du, was gerade ausgeliefert wird und wer ein Paket löst, das draußen bleibt; im Verlauf steht jede Auslieferung.
+- **Verbessert:** Tokens Daten: Kosten je Paket und Agent mit Rohwerten
+- **Verbessert:** Leitstand v4 Daten: Statuszeile als ein Satz
+- **Verbessert:** Leitstand v4 Daten: Zeit der letzten Online-Synchronisierung
+- **Verbessert:** Leitstand v4 Daten: Claude-Code-Version
+- **Verbessert:** Leitstand v4 Daten: Worauf wartet die AMW (seit/bis)
+- **Verbessert:** Leitstand v4 Daten: Live-Protokoll vollständig
+- **Verbessert:** Leitstand v4 Daten: Headless-Plätze belegt seit / frei ab mit Grund
+- **Verbessert:** Leitstand v4 Daten: Abschlussprüfungen in 'Zuletzt'
+- **Verbessert:** Leitstand v4 Daten: 'Konzeptänderung läuft'
+- **Verbessert:** Tokens Daten: Limit- und Rate-Limit-Ereignisse aller Sitzungen
+- **Verbessert:** Tokens Daten: Wartezeit je Grund
+- **Verbessert:** Tokens Daten: Eignungstabelle zum Anzeigen
+- **Verbessert:** Stufenwechsel S1 bis S4 nach Fristablauf
+- **Verbessert:** Fristen- und Besitzertabelle mit Projekt-Einstellung
+- **Verbessert:** Regeln für S4: Nachfassen, 72-h-Entscheidung, Lead still
+- **Verbessert:** Fälle schließen und verwerfen mit Rechteprüfung
+- **Verbessert:** Team-Chat am Handy ohne Überlauf
+- **Verbessert:** Ein Eintrag in „Für dich“ öffnet genau die Stelle mit seinem Knopf; online sagt ein Satz, wo es am PC geht.
+- **Behoben:** Fällt ein Headless an Anmeldung, Netz oder Limit aus, bleibt das Paket stehen, keine neuen Starts, du bekommst Bescheid – weiter mit amw waechter weiter.
+- **Behoben:** Die AMW bündelt je Projekt nur noch einmal zur Zeit, und Meldungen zu einem Bündel gehen nur an dessen Pakete.
+- **Behoben:** Pakete, die nach dem Grün schon als fertig galten, kommen jetzt mit dem nächsten Bündel auf main.
+- **Behoben:** Assistent-Gerüst: Schritte 1–10, Zustand speichern und fortsetzen
+- **Neu:** Leitstand v4 Daten: Kosten heute und diese Woche je Projekt und gesamt
+- **Neu:** Limit- und Rate-Limit-Abbrüche der AMW-Sitzungen werden als bleibende Ereignisse aufgezeichnet.
+- **Verbessert:** Betrieb: „reicht bis … – neu am …“, Zahlen mit Komma auf Deutsch, Befehl statt Knopf bei „Dienst steht“.
+- **Behoben:** „Weiter“ beendet eine aktive Pause richtig – wie der Pause-Knopf, mit Eintrag im Verlauf.
+- **Verbessert:** Die Prognose rechnet fertig gebaute Pakete, die nur noch auf Prüfung oder Auslieferung warten, nicht mehr als Arbeit ihres Bauers.
+- **Behoben:** Fragen der AMW (Planer) lassen sich beantworten; der Feinplaner liest die Antworten.
+
 ## 1.204.0 – 28.11.2026 · Einstellungen nach dem Konzept; Bündeln nur noch durch die AMW
 - **Verbessert:** Die Einstellungen folgen dem Konzept: Veraltetes ist weg, Abnahme-Kette und Merge-Dienst sind als alt gekennzeichnet, und es fehlen keine Felder mehr – jedes mit einem Satz Erklärung.
 - **Verbessert:** Mit „Bündeln ohne Agent“ stapelt, nummeriert und liefert nur noch die AMW aus; Agenten bekommen dafür keine Aufträge mehr.
