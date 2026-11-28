@@ -2408,6 +2408,7 @@
   "th2_kosten_unbekannt": "cost unknown",
   "th2_einwand_offen1": "One objection from the cross-reader is open – the maintainer is on it",
   "th2_einwaende_offen": "{n} objections from the cross-reader are open – the maintainer is on it",
+  "th2_einwaende_an_dich": "Objections still open after two rounds ({n}) – your decision",
   "th2_antwort": "Reply from {v}:",
   "th2_unterschied": "Show changes",
   "th2_unterschied_kopf": "Version {a} (approved) → version {n}: removed struck through, new marked",

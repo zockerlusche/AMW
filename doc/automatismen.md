@@ -953,6 +953,13 @@ dass der Pfleger daran denken muss.
   Weiter geht es, wenn der Pfleger eine neue Fassung liefert (sie wird wieder gegengelesen) oder die Einwände begründet erledigt:
   `amw thema einwaende-erledigt TH12 --text-datei …`, je Einwand eine Zeile (Pfleger oder Lead; Ereignis
   `thema_einwaende_erledigt`). Dann wartet das Thema auf den Menschen, Einwände und Antwort stehen auf der Themen-Seite.
+  Solange gilt die bisher freigegebene Fassung. Eine neue Fassung schließt die Einwände der alten, die Freigabe schließt sie
+  ebenfalls. Kommen in der zweiten Runde (seit der letzten Handlung des Menschen) wieder Einwände, wartet das Thema mit den offenen
+  Einwänden und den Antworten auf den Menschen – er entscheidet, ein Ja von Co oder Lead geht dann nicht (TH163 F4).
+- **Hängender Gegenleser (TH163 F4 d):** Ein Gegenleser hat 30 min (`gegenlesen.FRIST_S`). Liefert er nichts, startet die AMW ihn
+  im selben Lauf einmal neu (Ereignis `thema_gegenlesen_neustart`, Kosten zählen zusammen); liefert auch der zweite nichts, endet
+  das Gegenlesen mit Fehler und der Pfleger bekommt eine Meldung – ein Fall für die Problem-Leiter (TH178), solange sie nicht
+  läuft. Fällt der ganze Prozess weg, gilt der Gegenleser nach 2 h als nicht mehr laufend.
 - **Für den Menschen:** solange er liest, Status „in Arbeit“ mit „wird gegengelesen · seit HH:MM“ (Liste und Thema), das Thema
   ist nicht unter „Für dich“; danach „wartet auf dich“ und das Ergebnis zum Aufklappen (bei offenen Einwänden „in Arbeit“ mit
   „Einwände offen – der Pfleger ist dran“ und dem Ergebnis aufgeklappt). Endet ein Gegenleser nicht, zählt er

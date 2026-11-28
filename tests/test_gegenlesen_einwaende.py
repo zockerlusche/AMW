@@ -8,6 +8,7 @@ Bilder (Themen-Seite PC/Handy hell/dunkel, lokal und online) über AMW_RUNDGANG_
 """
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import contextlib
+from unittest import mock
 import io
 
 from amw import db, gegenlesen, kern, themen
@@ -99,6 +100,69 @@ class Einwaende(Basis):
         gegenlesen.abschliessen(self.con, self.pid, self.tid, nr2, {"einwaende": "Keine Einwände.", "usd": 0.01, "modell": "opus"})
         self.assertEqual(self.st()["status"], "dich")
 
+    def test_f4a_bisher_freigegebene_fassung_gilt(self):
+        """TH163 F4 (a): solange Einwände offen sind, gilt die bisher freigegebene Fassung."""
+        self.eingereicht("Keine Einwände.", text="F1")
+        themen.freigeben(self.con, self.pid, kern.ENTWICKLER, self.tid)
+        nr2 = themen.pflegen(self.con, self.pid, "CC1", self.tid, "F2")
+        gegenlesen.abschliessen(self.con, self.pid, self.tid, nr2, {"einwaende": ZWEI, "usd": 0.02, "modell": "opus"})
+        s = self.st()
+        self.assertEqual((s["status"], s["fassung"], s["freigegeben"]), ("arbeit", 2, 1))
+        self.assertNotIn("freigeben", themen.handlungen(s))
+
+    def test_f4b_neue_fassung_schliesst_die_alten_einwaende(self):
+        nr = self.eingereicht()
+        self.assertTrue(gegenlesen.offen(self.con, self.pid, self.tid, nr))
+        themen.pflegen(self.con, self.pid, "CC1", self.tid, "F2")
+        self.assertIsNone(gegenlesen.offen(self.con, self.pid, self.tid, nr))
+        self.assertEqual(len(self.gestartet), 2)                                              # die neue liest er wieder
+
+    def test_f4c_nach_zwei_runden_entscheidet_der_mensch_und_f4e_freigabe_schliesst(self):
+        kern.agent_neu(self.con, self.pid, "CO")
+        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, co_entwickler="CO", thema_freigabe="co+lead")
+        self.eingereicht()
+        self.assertEqual(self.st()["status"], "arbeit")                                       # erste Runde: der Pfleger ist dran
+        nr2 = themen.pflegen(self.con, self.pid, "CC1", self.tid, "F2")
+        gegenlesen.abschliessen(self.con, self.pid, self.tid, nr2, {"einwaende": "- Abschnitt 2 noch unklar.", "usd": 0.02, "modell": "opus"})
+        s = self.st()
+        self.assertEqual((s["status"], s["einwaende_offen"]["an_dich"], s["einwaende_offen"]["anzahl"]), ("dich", True, 1))
+        self.assertIn("freigeben", themen.handlungen(s))
+        self.assertEqual([t["id"] for t in themen.fuer_dich(self.con, self.pid)], [self.tid])
+        self.assertIn("2. Runde mit Einwänden", self.post("CC1", "auftrag")[-1][2])
+        for von in ("TL", "CO"):                                                                 # Co und Lead nicht – der Mensch
+            with self.subTest(von=von), self.assertRaises(kern.AmwFehler) as f:
+                themen.ja_geben(self.con, self.pid, von, self.tid)
+            self.assertIn("entscheidet der Mensch", str(f.exception))
+        self.assertEqual(themen.freigeben(self.con, self.pid, kern.ENTWICKLER, self.tid)["status"], "frei")
+        self.assertIsNone(gegenlesen.offen(self.con, self.pid, self.tid, nr2))                  # F4 (e): mit der Freigabe zu
+        self.assertFalse(themen.seite(self.con, self.pid, self.tid)["gegengelesen"]["offen"])
+
+    def test_f4d_lesen_mit_frist_dreissig_minuten(self):
+        t = themen.finden(self.con, self.pid, self.tid)
+        nr = themen.pflegen(self.con, self.pid, "CC1", self.tid, "F1")
+        r = {"rc": 1, "ergebnis": {"total_cost_usd": 0.3}, "abweichungen": ["Frist 30 min überschritten – beendet"]}
+        with mock.patch("amw.arbeiter.laufen", return_value=r) as laufen, mock.patch("amw.versionsprobe.geprueft", return_value="2.1.0"):
+            aus = gegenlesen.lesen(self.con, self.pid, t, nr, "opus")
+        self.assertEqual(laufen.call_args.kwargs["frist_s"], 30 * 60)
+        self.assertTrue(aus["frist"])
+
+    def test_f4d_einmal_neu_dann_ein_fall(self):
+        t = themen.finden(self.con, self.pid, self.tid)
+        nr = themen.pflegen(self.con, self.pid, "CC1", self.tid, "F1")
+        frist = {"einwaende": None, "usd": 0.3, "fehler": "Frist 30 min überschritten – beendet", "frist": True}
+        gesagt = []
+        with mock.patch.object(gegenlesen, "lesen", side_effect=[{"einwaende": "Keine Einwände.", "usd": 0.2, "fehler": None}]):
+            aus = gegenlesen._neu_lesen(self.con, self.pid, t, nr, "opus", frist, lambda **k: gesagt.append(k["was"]), "TH1")
+        self.assertEqual((aus["einwaende"], aus["usd"], aus.get("haengt")), ("Keine Einwände.", 0.5, None))
+        self.assertIn("neu gestartet", gesagt[-1])
+        self.assertEqual(len(gegenlesen._ereignisse(self.con, self.pid, self.tid, gegenlesen.NEUSTART)), 1)
+        with mock.patch.object(gegenlesen, "lesen", side_effect=[dict(frist)]):
+            aus = gegenlesen._neu_lesen(self.con, self.pid, t, nr, "opus", frist, lambda **k: None, "TH1")
+        self.assertTrue(aus["haengt"])
+        self.assertIn("zweimal 30 min ohne Ergebnis", aus["fehler"])
+        gegenlesen.abschliessen(self.con, self.pid, self.tid, nr, {**aus, "modell": "opus"})
+        self.assertIn("Problem-Leiter (TH178)", self.post("CC1", "meldung")[-1][2])            # bis sie läuft: Meldung an den Pfleger
+
     def test_altfall_freigegeben_bleibt(self):
         """Wie TH164 F7: freigegeben, bevor es die Sperre gab – bleibt freigegeben; die nächste Fassung (F8) gilt."""
         nr = themen.pflegen(self.con, self.pid, "CC1", self.tid, "F7")
@@ -114,7 +178,7 @@ class Einwaende(Basis):
 
 class Bestand:
     def daten(self):
-        """Drei Themen: Einwände offen, Einwände beantwortet (wartet), keine Einwände (wartet)."""
+        """Vier Themen: Einwände offen, Einwände beantwortet (wartet), keine Einwände (wartet), zwei Runden mit Einwänden (wartet)."""
         kern.agent_neu(self.con, self.pid, "CC1")
         self.offen = themen.neu(self.con, self.pid, "TL", "Anmeldung", pfleger="CC1")
         self.beantwortet = themen.neu(self.con, self.pid, "TL", "Nachrichten", pfleger="CC1")
@@ -129,6 +193,15 @@ class Bestand:
             gegenlesen.abschliessen(self.con, self.pid, tid, 1, {"einwaende": einw, "usd": 0.4213, "modell": "opus"}, lauf=7)
         themen.einwaende_erledigt(self.con, self.pid, "CC1", self.beantwortet, "„Mitlesen“ ist in Abschnitt 2 erklärt, der Gegenleser"
                                                                                 " hat nur Abschnitt 1 gesehen.")
+        self.zwei = themen.neu(self.con, self.pid, "TL", "Kopflose Arbeiter", pfleger="CC1")          # TH163 F4 (c)
+        for nr, text, einw in ((1, "Kleine Pakete baut ein Arbeiter ohne Aufsicht.", ZWEI),
+                               (2, "Kleine Pakete baut ein Arbeiter ohne Aufsicht; am Handy sieht man nur den Stand.",
+                                "- Abschnitt 2 widerspricht B1 weiterhin.")):
+            themen.pflegen(self.con, self.pid, "CC1", self.zwei, text)
+            with db.schreiben(self.con):
+                db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc=db.jetzt(), von="AMW", art=gegenlesen.ANGESTOSSEN,
+                             text='{"thema": %d, "fassung": %d, "rolle": "gegenlesen", "modell": "opus"}' % (self.zwei, nr))
+            gegenlesen.abschliessen(self.con, self.pid, self.zwei, nr, {"einwaende": einw, "usd": 0.4213, "modell": "opus"}, lauf=8)
 
 
 ZEILE = "document.querySelector('.th-zeile[data-th=\"%d\"]')"
@@ -163,16 +236,25 @@ class Seite(Bestand, Rundgang):
         self.assertIn("in Abschnitt 2 erklärt", self.tab.js("document.querySelector('.th-antwort').textContent"))
         self.assertFalse(self.tab.js("!!document.querySelector('.th-thema .th-einwaende')"))
 
+    def test_zwei_runden_du_entscheidest(self):
+        self.thema(self.zwei, "Kopflose Arbeiter")
+        self.assertEqual(self.tab.js("document.querySelector('.th-thema .th-einwaende').textContent"),
+                         "Nach zwei Runden noch Einwände offen (1) – du entscheidest")
+        self.assertTrue(self.tab.js("!!document.querySelector('.th-knoepfe button[data-h=freigeben]')"))
+        self.assertTrue(self.tab.js("document.querySelector('.th-gegengelesen').open"))
+
     def test_fuer_dich_nur_die_wartenden(self):
         self.oeffnen("start", f"document.querySelector('#fuer-dich .fd-zeile[data-id=TH{self.beantwortet}]')")
         self.assertTrue(self.tab.js(f"!!document.querySelector('#fuer-dich .fd-zeile[data-id=TH{self.ohne}]')"))
+        self.assertTrue(self.tab.js(f"!!document.querySelector('#fuer-dich .fd-zeile[data-id=TH{self.zwei}]')"))
         self.assertFalse(self.tab.js(f"!!document.querySelector('#fuer-dich .fd-zeile[data-id=TH{self.offen}]')"))
 
     def test_bilder(self):
         for g in ("pc", "handy"):
             for th in ("hell", "dunkel"):
                 for ort, tid, name in (("a2305-themen-einwaende-offen", self.offen, "Anmeldung"),
-                                       ("a2305-themen-einwaende-beantwortet", self.beantwortet, "Nachrichten")):
+                                       ("a2305-themen-einwaende-beantwortet", self.beantwortet, "Nachrichten"),
+                                       ("a2305-themen-zwei-runden", self.zwei, "Kopflose Arbeiter")):
                     tun = (f"{ZEILE % tid}.click()", f"document.querySelector('.th-thema h2')?.textContent === '{name}'"
                                                      " && !!document.querySelector('.th-gegengelesen summary')")
                     self.assertEqual(self.besuchen("themen", ort, bereit=LISTE, tun=tun[0], danach=tun[1], g=g, t=th), [], f"{ort} {g} {th}")

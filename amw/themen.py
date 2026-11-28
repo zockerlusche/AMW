@@ -354,7 +354,10 @@ def _status(con, t):
             if g:
                 st, liest = "arbeit", {"seit_utc": g["zeit_utc"], "modell": g.get("modell"), "fassung": nr}
             elif (o := gegenlesen.offen(con, t["projekt_id"], t["id"], nr)):   # A2305: Einwände offen → der Pfleger ist dran
-                st, einwaende = "arbeit", {"fassung": nr, "anzahl": gegenlesen.anzahl(o["einwaende"]), "zeit_utc": o["zeit_utc"]}
+                einwaende = {"fassung": nr, "anzahl": gegenlesen.anzahl(o["einwaende"]), "zeit_utc": o["zeit_utc"],
+                             "an_dich": gegenlesen.runden(con, t["projekt_id"], t["id"]) >= gegenlesen.RUNDEN_BIS_MENSCH}
+                if not einwaende["an_dich"]:                   # TH163 F4 (c): nach zwei Runden entscheidet der Mensch
+                    st = "arbeit"
     elif letzte_frei and frei_gilt:
         seit = (letzte_frei["zeit_utc"], letzte_frei["id"], None)
         if bleibt_frei:                                # „gilt weiter“ nach der Freigabe: erst ein Beschluss danach zählt
@@ -431,10 +434,14 @@ def _an_pfleger(con, pid, t):
     return k if k and k != kern.ENTWICKLER else None
 
 
-def _einwaende_sperren(t, s):
-    """A2305 (TH164 F7): keine Freigabe und kein Ja, solange der Gegenleser offene Einwände hat."""
+def _einwaende_sperren(t, s, mensch=False):
+    """A2305 (TH164 F7): keine Freigabe und kein Ja, solange der Gegenleser offene Einwände hat – auch nicht für Co und Lead
+    (TH163 F4 a). Nach zwei Runden mit Einwänden entscheidet der Mensch (F4 c): dann darf nur er freigeben."""
     e = s.get("einwaende_offen")
-    if e:
+    if e and e.get("an_dich") and not mensch:
+        raise kern.AmwFehler(f"TH{t['id']} Fassung {e['fassung']}: zwei Runden mit Einwänden – jetzt entscheidet der Mensch, ein Ja"
+                             " von Co oder Lead geht hier nicht")
+    if e and not e.get("an_dich"):
         raise kern.AmwFehler(f"TH{t['id']} Fassung {e['fassung']}: der Gegenleser hat {e['anzahl']} offene Einwände – erst antwortet"
                              f" der Pfleger (neue Fassung oder amw thema einwaende-erledigt TH{t['id']} --text-datei …), dann wartet"
                              " das Thema auf die Freigabe")
@@ -467,7 +474,7 @@ def _handlung(con, pid, von, name, was):
     t = finden(con, pid, name)
     s = status(con, t)
     if was == "freigeben":
-        _einwaende_sperren(t, s)
+        _einwaende_sperren(t, s, mensch=True)
     if was not in handlungen(s):
         raise kern.AmwFehler(f"TH{t['id']} ist „{'zum Löschen markiert' if s['markiert'] else s['text']}“ – das geht gerade nicht"
                              f" (möglich: {', '.join(handlungen(s))})")

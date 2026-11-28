@@ -2408,6 +2408,7 @@
   "th2_kosten_unbekannt": "Kosten unbekannt",
   "th2_einwand_offen1": "Ein Einwand des Gegenlesers offen – der Pfleger ist dran",
   "th2_einwaende_offen": "{n} Einwände des Gegenlesers offen – der Pfleger ist dran",
+  "th2_einwaende_an_dich": "Nach zwei Runden noch Einwände offen ({n}) – du entscheidest",
   "th2_antwort": "Antwort von {v}:",
   "th2_unterschied": "Unterschied anzeigen",
   "th2_unterschied_kopf": "Fassung {a} (freigegeben) → Fassung {n}: entfallen durchgestrichen, neu markiert",

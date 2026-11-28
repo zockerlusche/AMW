@@ -67,7 +67,8 @@ async function sichtThemen() {
   const raster = el("div", { class: "th-raster" + (zustand.themaOffen ? " offen" : "") });
   const links = el("div", { class: "th-liste" }), rechts = el("div", { class: "th-thema" });
   const thLiest = g => t("th2_gegenlesen", { z: new Date(g.seit_utc).toLocaleTimeString(gebiet(), { hour: "2-digit", minute: "2-digit" }) });
-  const thEinw = e => e.anzahl === 1 ? t("th2_einwand_offen1") : t("th2_einwaende_offen", { n: e.anzahl });   /* A2305 */
+  const thEinw = e => e.an_dich ? t("th2_einwaende_an_dich", { n: e.anzahl })                              /* TH163 F4 (c) */
+    : e.anzahl === 1 ? t("th2_einwand_offen1") : t("th2_einwaende_offen", { n: e.anzahl });                 /* A2305 */
   const etikett = z => el("span", { class: "th-status " + (z.markiert ? "loeschen" : z.status) }, z.markiert ? t("th2_markiert") : t("th2_" + z.status));
   const zeichneListe = () => links.replaceChildren(...liste.map(x => el("div", {
     class: "th-zeile" + (x.id === offen ? " gewaehlt" : "") + (x.zustand.markiert ? " markiert" : ""), "data-th": x.id,

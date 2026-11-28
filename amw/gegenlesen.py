@@ -30,6 +30,9 @@ from . import db, kern, planer_fortschritt
 
 ANGESTOSSEN, FERTIG = "thema_gegenlesen", "thema_gegengelesen"
 ERLEDIGT = "thema_einwaende_erledigt"        # A2305: der Pfleger erledigt die Einwände begründet (je Einwand ein Satz)
+NEUSTART = "thema_gegenlesen_neustart"       # A2305 (TH163 F4 d): nach 30 min ohne Ergebnis einmal neu gestartet
+FRIST_S = 30 * 60                            # TH163 F4 (d): so lange liest ein Gegenleser, dann einmal neu, dann ein Fall
+RUNDEN_BIS_MENSCH = 2                        # TH163 F4 (c): nach zwei Runden mit Einwänden entscheidet der Mensch
 EINSTIEG = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "amw-gegenlesen.py")
 OHNE_FENSTER = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 LAEUFT_H = 2                 # so lange gilt ein Gegenleser ohne Ende als laufend (fällt der Prozess weg, sperrt er das Thema nicht)
@@ -100,13 +103,32 @@ def _mit_einwaenden(e):
 
 
 def offen(con, pid, tid, fassung):
-    """A2305 (TH164 F7): offene Einwände zu genau dieser Fassung – das jüngste fertige Gegenlesen mit Einwänden, ohne „erledigt“
-    des Pflegers danach. Rückgabe das Ereignis oder None. Bis dahin bleibt das Thema in Arbeit (themen._status)."""
+    """A2305 (TH164 F7): offene Einwände zu genau dieser Fassung – das jüngste fertige Gegenlesen mit Einwänden. Geschlossen sind
+    sie durch „erledigt“ des Pflegers, eine neuere Fassung (TH163 F4 b) oder die Freigabe dieser Fassung (F4 e). Rückgabe das
+    Ereignis oder None. Solange bleibt das Thema in Arbeit (themen._status)."""
+    from . import themen
     ev = [e for e in _ereignisse(con, pid, tid, (FERTIG, ERLEDIGT)) if e.get("fassung") == fassung]
     fertig = [e for e in ev if e["art"] == FERTIG]
     if not fertig or not _mit_einwaenden(fertig[-1]):
         return None
-    return None if any(e["art"] == ERLEDIGT and e["id"] > fertig[-1]["id"] for e in ev) else fertig[-1]
+    if any(e["art"] == ERLEDIGT and e["id"] > fertig[-1]["id"] for e in ev):
+        return None
+    neueste = con.execute("SELECT max(nr) FROM thema_fassung WHERE thema_id = ?", (tid,)).fetchone()[0]
+    if neueste is not None and fassung != neueste:
+        return None
+    if any(e["art"] == themen.EREIGNIS["freigegeben"] and e.get("fassung") == fassung and e["id"] > fertig[-1]["id"]
+           for e in themen._ereignisse(con, pid, tid)):
+        return None
+    return fertig[-1]
+
+
+def runden(con, pid, tid):
+    """TH163 F4 (c): wie viele Gegenlesen mit Einwänden seit der letzten Handlung des Menschen (freigeben, zurück, bearbeiten)."""
+    from . import themen
+    mensch = [e for e in themen._ereignisse(con, pid, tid) if e["art"] in (themen.EREIGNIS["freigegeben"], themen.EREIGNIS["zurueck"],
+                                                                          themen.EREIGNIS["bearbeitet"])]
+    seit = mensch[-1]["id"] if mensch else 0
+    return sum(1 for e in _ereignisse(con, pid, tid, FERTIG) if e["id"] > seit and _mit_einwaenden(e))
 
 
 def antwort(con, pid, tid, fassung):
@@ -128,7 +150,12 @@ def _schon_in_dieser_runde(con, pid, tid):
     if not an:
         return False
     fertig = [e for e in _ereignisse(con, pid, tid, FERTIG) if e["id"] > an[-1]["id"]]
-    return not (fertig and offen(con, pid, tid, fertig[-1].get("fassung")))
+    if not fertig or not _mit_einwaenden(fertig[-1]):
+        return True
+    # die neue Fassung steht schon (pflegen schreibt sie vor dem Anstoßen) – offen() hieße hier „durch neue Fassung geschlossen“
+    beantwortet = any(e.get("fassung") == fertig[-1].get("fassung") and e["id"] > fertig[-1]["id"]
+                      for e in _ereignisse(con, pid, tid, ERLEDIGT))
+    return beantwortet
 
 
 def _spawn(pid, tid, fassung, umgebung=None):
@@ -203,11 +230,12 @@ def lesen(con, pid, t, fassung, modell, prog=None, zusatz=None):
         dateien = _dateien(con, pid, t, fassung, p["klon"])
         auftrag = ROLLEN["gegenlesen"]["auftrag"] + "\n\nDateien: " + ", ".join(dateien)
         r = arbeiter.laufen(p, auftrag, None, modell=modell, effort=EFFORT.get(modell, "low"), prog=prog, zusatz=zusatz, nur_lesen=True,
-                            geprueft=versionsprobe.geprueft(con))
+                            geprueft=versionsprobe.geprueft(con), frist_s=FRIST_S)
     erg = r.get("ergebnis") or {}
     usd = erg.get("total_cost_usd")
     if r.get("abweichungen"):
-        return {"einwaende": None, "usd": usd, "fehler": "; ".join(r["abweichungen"])[:500], "lauf": r}
+        return {"einwaende": None, "usd": usd, "fehler": "; ".join(r["abweichungen"])[:500], "lauf": r,
+                "frist": any(str(a).startswith("Frist ") for a in r["abweichungen"])}       # TH163 F4 (d)
     text = (erg.get("result") or "").strip()
     if r.get("rc") != 0 or erg.get("is_error") or not text:
         return {"einwaende": None, "usd": usd, "fehler": r.get("fehler") or f"kein Ergebnis (rc {r.get('rc')})", "lauf": r}
@@ -228,17 +256,39 @@ def abschliessen(con, pid, tid, fassung, aus, lauf=None):
             name = t["name"][:60]
             if aus.get("fehler"):
                 kern._posten(con, pid, "AMW", an, "meldung", f"Thema „{name}“: Gegenlesen von Fassung {fassung} ging nicht",
-                             f"TH{tid}: {aus['fehler']}\nDie Fassung wartet trotzdem auf {kern.entwickler_name(con, pid)}.")
+                             f"TH{tid}: {aus['fehler']}\nDie Fassung wartet trotzdem auf {kern.entwickler_name(con, pid)}."
+                             + ("\nEin Fall für die Problem-Leiter (TH178) – bis sie läuft, kommt diese Meldung zu dir: bitte"
+                                " nachsehen, warum der Gegenleser hängt." if aus.get("haengt") else ""))
             else:
                 keine = keine_einwaende(aus["einwaende"])
+                mensch = not keine and runden(con, pid, tid) >= RUNDEN_BIS_MENSCH      # TH163 F4 (c)
                 kern._posten(con, pid, "AMW", an, "meldung" if keine else "auftrag",
                              f"Thema „{name}“: Gegenleser zu Fassung {fassung} – " + ("keine Einwände" if keine else "Einwände"),
                              f"TH{tid} Fassung {fassung}, gegengelesen ({aus.get('modell')}, {kosten}" + (f", L{lauf}" if lauf else "")
                              + f"):\n\n{aus['einwaende']}\n\n"
                              + (f"Die Fassung wartet jetzt auf {kern.entwickler_name(con, pid)}." if keine else
+                                f"Das ist die {RUNDEN_BIS_MENSCH}. Runde mit Einwänden: das Thema geht mit den offenen Einwänden und"
+                                f" deinen Antworten an {kern.entwickler_name(con, pid)}, er entscheidet. Antworten kannst du weiter:"
+                                f" amw thema einwaende-erledigt TH{tid} --text-datei …." if mensch else
                                 f"Das Thema bleibt in Arbeit, bis du antwortest (A2305): neue Fassung – amw thema pflegen TH{tid}"
                                 f" --text-datei … – oder je Einwand ein Satz, warum er erledigt ist – amw thema einwaende-erledigt"
                                 f" TH{tid} --text-datei …. Erst dann wartet sie auf {kern.entwickler_name(con, pid)}."))
+
+
+def _neu_lesen(con, pid, t, fassung, modell, erst, fortschritt, name, prog=None, zusatz=None):
+    """TH163 F4 (d): der erste Gegenleser lieferte in FRIST_S nichts – Ereignis NEUSTART, ein zweiter Versuch; liefert auch er
+    nichts, ist es ein Fall (haengt: Meldung an den Pfleger, solange die Problem-Leiter TH178 nicht läuft). Kosten zählen zusammen."""
+    with db.schreiben(con):
+        db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=NEUSTART,
+                     text=json.dumps({"thema": t["id"], "fassung": fassung, "grund": erst.get("fehler")}, ensure_ascii=False))
+    fortschritt(was=f"{name}: nach {FRIST_S // 60} min ohne Ergebnis – neu gestartet", sofort=True)
+    aus = lesen(con, pid, t, fassung, modell, prog=prog, zusatz=zusatz)
+    usd = [x for x in (erst.get("usd"), aus.get("usd")) if isinstance(x, (int, float))]
+    aus["usd"] = round(sum(usd), 4) if usd else None
+    if aus.get("frist"):
+        aus["haengt"] = True
+        aus["fehler"] = f"zweimal {FRIST_S // 60} min ohne Ergebnis (einmal neu gestartet) – {aus.get('fehler')}"[:500]
+    return aus
 
 
 def ausfuehren(con, pid, tid, fassung, prog=None, zusatz=None):
@@ -271,6 +321,8 @@ def ausfuehren(con, pid, tid, fassung, prog=None, zusatz=None):
             raise kern.AmwFehler(f"TH{tid} gibt es nicht")
         fortschritt(was=f"{name}: Fassung {fassung} wird gegengelesen", sofort=True)
         aus = lesen(con, pid, t, fassung, modell, prog=prog, zusatz=zusatz)
+        if aus.get("frist"):                                  # TH163 F4 (d): nach 30 min ohne Ergebnis einmal neu
+            aus = _neu_lesen(con, pid, t, fassung, modell, aus, fortschritt, name, prog, zusatz)
     except Exception as e:                                    # noqa: BLE001 – niemand sieht die Ausgabe: als Fehler eintragen
         aus = {"einwaende": None, "usd": None, "fehler": f"{type(e).__name__}: {e}"[:300]}
     finally:
