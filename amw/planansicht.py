@@ -533,9 +533,10 @@ def neu_planen(con, pid, von, tid):
 
 
 def jetzt_starten(con, pid, von):
-    """„Jetzt starten“ (TH164): die voll geplanten, freigegebenen Meilensteine gehen in die Umsetzung. Bis K5 (Disponent) live
-    ist: Status „aktiv“. Lead oder Mensch."""
-    from . import planung
+    """„Jetzt starten“ (TH164): die voll geplanten, freigegebenen Meilensteine gehen in die Umsetzung – je Meilenstein derselbe
+    Weg wie „Plan freigeben und starten“ (A2191, reihenfolge.starten): aktiv, Pflichtfelder geprüft, p-Pakete startklar,
+    Plan-Stand gemerkt, Verteil-Runde. Lead oder Mensch. Rückgabe: die Nummern der gestarteten Meilensteine."""
+    from . import reihenfolge
     if not (von == kern.ENTWICKLER or kern.ist_lead(con, pid, von)):   # P461 (4)
         raise kern.AmwFehler("Jetzt starten dürfen der Lead oder der Mensch")
     d = daten(con, pid)
@@ -544,6 +545,6 @@ def jetzt_starten(con, pid, von):
     gestartet = []
     for m in d["meilensteine"]:
         if m["status"] == "geplant" and m["pakete"] and m["plan"]["frei"]:
-            planung.bogen_status(con, pid, von, m["id"], "aktiv")
+            reihenfolge.starten(con, pid, von, m["id"])
             gestartet.append(m["nr"])
     return gestartet
