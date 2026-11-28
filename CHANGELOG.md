@@ -4,6 +4,14 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.204.0 – 28.11.2026 · Einstellungen nach dem Konzept; Bündeln nur noch durch die AMW
+- **Verbessert:** Die Einstellungen folgen dem Konzept: Veraltetes ist weg, Abnahme-Kette und Merge-Dienst sind als alt gekennzeichnet, und es fehlen keine Felder mehr – jedes mit einem Satz Erklärung.
+- **Verbessert:** Mit „Bündeln ohne Agent“ stapelt, nummeriert und liefert nur noch die AMW aus; Agenten bekommen dafür keine Aufträge mehr.
+- **Verbessert:** Im Kasten „Was der Rechner heute gemacht hat“ steht der Rechnername nur noch, wenn mehrere Rechner arbeiten – dann mit „Rechner:“ davor.
+- **Behoben:** Prüfer und Planer bekommen die geltende Fassung eines Themas und, deutlich getrennt, eine neue, die noch auf dein Ja wartet.
+- **Behoben:** „Jetzt starten“ startet einen Plan genauso wie „Plan freigeben und starten“.
+- **Verbessert:** Die Tore 2 bis 5 halten fest, auf welche Themen und Fassungen sie sich beziehen.
+
 ## 1.203.0 – 27.11.2026 · „Für dich“ als ein Ort; Planung, Betrieb und Einstellungen aufgeräumt
 - **Neu:** Der Lead bekommt seine Arbeit jetzt wie ein Coder zugeteilt: Prüfbitten, fällige Vorlagen und Planungs-Weckrufe kommen nacheinander, je eine, bis alle durch sind; die Liste steht im Leitstand.
 - **Neu:** Bei einer Pause zeigt der Leitstand je Agent, ob er steht oder was er noch zu Ende bringt – bis alle stehen.
