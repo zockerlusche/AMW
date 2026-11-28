@@ -72,7 +72,7 @@ function btAuslieferungen(m, d, s) {
     ab ? btAblaufKarte(ab) : btKarte(t("bt2_naechste"), n && n.version ? n.version : "–", !n ? "" : n.automatisch
       ? t("bt2_naechste_auto", { b: n.bereit, n: n.n, x: btUhr(n.spaetestens_utc) }) : t("bt2_naechste_hand", { b: n.bereit }),
       { schluessel: "naechste", nach: n && n.kommt && n.kommt.length ? el("div", { class: "sehrleise" }, n.kommt.map(k => t("bt2_kommt_" + k.art, { a: `A${k.id}` })).join(" · ")) : null }),
-    q ? btKarte(t("bt_p"), q.n ? `${Math.round(q.anteil * 100)} %` : "–", q.n ? t("bt_p_h", { p: q.p, n: q.n, z: Math.round(q.ziel * 100) })
+    q ? btKarte(t("bt_p"), q.n ? `${Math.round(q.anteil * 100)} %` : "–", q.n ? t("bt_p_h", { p: q.p, n: q.n, z: Math.round(q.ziel * 100) })
       : t("bt_p_leer", { z: Math.round(q.ziel * 100) }), { schluessel: "p-quote", farbe: q.n && q.anteil < q.ziel ? "bernstein" : "" }) : null));   /* A2004: unter dem Ziel */
   if (ab) btAblaufHinweise(m, ab);
   const w = a.wartend || [];

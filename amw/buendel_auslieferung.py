@@ -589,7 +589,7 @@ def ablaeufe(con, pid, grenze=20):
     beginn, ende (ausgeliefert|bereit|abgebrochen|nichts, None = läuft noch), ende_utc, version, drin, befunde [{aufgabe, art, an,
     nach, dateien, zeit}], gesamtlaeufe [{lauf, rc, zeit}], geteilt ({status, frei, befunde} oder None), basis_rot (main selbst rot),
     grund (beim Abbruch), lauf (der grüne Gesamtlauf). Befunde gehören zu dem Ablauf, in dessen Zeit sie fallen."""
-    zeilen = con.execute("SELECT id, zeit_utc, art, text FROM plan_ereignis WHERE projekt_id = ? AND art IN (?, ?) ORDER BY id DESC LIMIT ?",
+    zeilen = con.execute("SELECT id, zeit_utc, art, aufgabe_id, text FROM plan_ereignis WHERE projekt_id = ? AND art IN (?, ?) ORDER BY id DESC LIMIT ?",
                          (pid, ART, BEFUND, grenze * 40)).fetchall()
     aus = []
     for r in reversed(zeilen):
@@ -608,7 +608,7 @@ def ablaeufe(con, pid, grenze=20):
             continue
         a = aus[-1]
         if r["art"] == BEFUND:
-            a["befunde"].append({"aufgabe": d.get("aufgabe"), "art": d.get("art"), "an": d.get("an"), "nach": d.get("nach") or [],
+            a["befunde"].append({"aufgabe": d.get("aufgabe") or r["aufgabe_id"], "art": d.get("art"), "an": d.get("an"), "nach": d.get("nach") or [],
                                  "dateien": d.get("dateien") or [], "zeit": r["zeit_utc"]})
             continue
         s = d.get("schritt")
@@ -619,6 +619,8 @@ def ablaeufe(con, pid, grenze=20):
         elif s == "geteilt":
             a["geteilt"] = {"status": d.get("status"), "frei": d.get("frei") or [], "befunde": d.get("befunde") or [], "zeit": r["zeit_utc"]}
             a["basis_rot"] = d.get("status") == "basis_rot"
+            if d.get("status") == "geteilt" and d.get("frei"):
+                a["drin"] = list(d["frei"])                  # nach dem Teilen geht nur der freie Teil weiter
         elif s == "freigabe":
             a.update(freigabe=r["zeit_utc"], drin=list(d.get("aufgaben") or a["drin"]), lauf=d.get("lauf"))
         elif s in ENDE:
