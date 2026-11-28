@@ -7,7 +7,7 @@ import contextlib
 import io
 from unittest import mock
 
-from amw import cli, empfehlungen, fuer_dich, kern, parken, planung
+from amw import cli, db, empfehlungen, fuer_dich, kern, parken, planung
 from tests.rundgang import OnlineRundgang, Rundgang
 
 
@@ -63,7 +63,8 @@ class Daten(Rundgang):
         u = {e["id"]: e for e in fd["ueberarbeitet"]}
         self.assertEqual((u[m]["was"], u[m]["ueberarbeitet"]), ("warten", True))
         f = kern.offene_fragen(self.con, self.pid, an="tl")[0]
-        kern.frage_antworten(self.con, self.pid, f["id"], "option", "A", "cli", von="TL")         # beantwortet: wieder Freigabe
+        with db.schreiben(self.con):                                                               # beantwortet: wieder Freigabe (direkt –
+            self.con.execute("UPDATE frage SET status = 'beantwortet' WHERE id = ?", (f["id"],))  # der Antwortweg dafür kommt mit A2195)
         self.assertIn(m, ids(self.fd()["eintraege"]))
 
     def test_feinplaner_laeuft_ist_in_ueberarbeitung(self):
@@ -126,7 +127,7 @@ class Daten(Rundgang):
         self.assertIn(frei, r["oben"])
         self.assertNotIn(park, r["oben"])
         self.assertNotIn(ueber, r["oben"])
-        self.assertEqual(r["grau"], [f"{ueber}Problem-Leiterwird überarbeitet"])
+        self.assertEqual(r["grau"], [f"{ueber} {ueber}Problem-Leiterwird überarbeitet"])          # data-id, dann der Text der Zeile
         self.assertIn(f"{park} liegen lassen – bis nach M17", r["park"])
         self.assertIn(f"A{self.eigen} liegen lassen – Vorbehalt aus M16", r["park"])
         self.assertRegex(r["empf"], r"^Empfehlung \(TL\): freigeben – 2 Pakete(, ca\. \d+ Tage)?$")

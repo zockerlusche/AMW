@@ -23,9 +23,10 @@ def _darf(con, pid, von):
 def bogen_parken(con, pid, von, bid, grund=None, an=True):
     """Meilenstein parken (an=True, Grund Pflicht) oder wieder aufnehmen. Rückgabe: Satz für die Ausgabe."""
     _darf(con, pid, von)
+    from . import meilensteine
     b = con.execute("SELECT id, nr, titel, status FROM bogen WHERE id = ? AND projekt_id = ?", (bid, pid)).fetchone()
     if not b:
-        raise kern.AmwFehler(f"Meilenstein {bid} gibt es nicht")
+        raise kern.AmwFehler(f"{meilensteine.nennen(con, bid)} gibt es in diesem Projekt nicht")
     grund = " ".join((grund or "").split())[:MAX_GRUND]
     if an and not grund:
         raise kern.AmwFehler("Grund fehlt: bis wann oder unter welcher Bedingung bleibt er liegen? (--grund „bis nach M17“)")

@@ -18,7 +18,8 @@ class Grund(pws.Grund):
         self.assertEqual(d["zahl"], len(d["eintraege"]))
         self.assertEqual(len({(e["art"], e["id"]) for e in d["eintraege"]}), d["zahl"], "jedes Ding genau einmal")
         for e in d["eintraege"]:
-            self.assertEqual(set(e), {"art", "id", "titel", "was", "seit_utc", "ziel", "blockiert"})
+            self.assertEqual(set(e), {"art", "id", "titel", "was", "seit_utc", "ziel", "blockiert", "empfehlung"})   # A2291: empfehlung
+            self.assertTrue(e["empfehlung"] is None or isinstance(e["empfehlung"], dict), e)
             self.assertTrue(e["titel"] and e["was"] and e["seit_utc"] and e["ziel"]["sicht"], e)
             self.assertIs(type(e["blockiert"]), bool)
         return d
