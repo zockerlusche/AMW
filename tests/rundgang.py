@@ -45,9 +45,9 @@ addEventListener('unhandledrejection', e => __rundgang.push('Ablehnung: ' + (e.r
 """
 
 # Prüft den gerade sichtbaren Zustand; Rückgabe: Liste [schwere, was, wo].
-PRUEFEN = r"""
+PRUEFEN_VORLAGE = r"""
 (() => {
-  const erg = [], B = innerWidth, H = innerHeight;
+  const erg = [], B = innerWidth, H = innerHeight, HANDY_MAX = __HANDY_MAX__, AUSNAHMEN = __AUSNAHMEN__;
   const name = e => (e.id ? '#' + e.id : '') + (e.className && typeof e.className === 'string' ? '.' + e.className.trim().split(/\s+/).slice(0, 2).join('.') : '') || e.tagName.toLowerCase();
   const pfad = e => { const t = []; for (let x = e; x && x !== document.body && t.length < 4; x = x.parentElement) t.unshift(x.tagName.toLowerCase() + (x.id ? '#' + x.id : '') + (typeof x.className === 'string' && x.className.trim() ? '.' + x.className.trim().split(/\s+/)[0] : '')); return t.join(' > '); };
   const sichtbar = e => { if (!e.getClientRects().length) return false; const s = getComputedStyle(e); return s.visibility !== 'hidden' && s.display !== 'none' && +s.opacity !== 0; };
@@ -61,6 +61,14 @@ PRUEFEN = r"""
   if (sw > B + 1) erg.push(['fehler', `Seite scrollt seitwärts (${sw} px statt ${B} px)`, '']);
   for (const x of document.querySelectorAll(SEITE)) if (sichtbar(x) && x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).overflowX !== 'hidden')
     erg.push(['fehler', `scrollt seitwärts (${x.scrollWidth} px statt ${x.clientWidth} px)`, pfad(x)]);
+  // 1b. Handy (A2296, TH156 Regel 8): eine Tabelle, die seitwärts scrollt (eigene Hülle mit overflow-x auto/scroll oder die
+  //     Tabelle selbst), ist ein Fund – am PC bleibt sie erlaubt. Bekannte Seiten stehen in AUSNAHME_HANDY_SEITWAERTS.
+  if (B <= HANDY_MAX) for (const e of document.body.querySelectorAll('*')) {
+    if (e.matches(SEITE) || !sichtbar(e) || !['auto', 'scroll'].includes(getComputedStyle(e).overflowX)) continue;
+    if (!(e.matches('table') || e.querySelector('table')) || e.scrollWidth <= e.clientWidth + 1 || e.clientWidth <= 0) continue;
+    if (AUSNAHMEN.some(a => e.matches(a) || e.closest(a))) continue;
+    erg.push(['fehler', `Tabelle scrollt seitwärts am Handy (TH156 Regel 8, ${e.scrollWidth} px in ${e.clientWidth} px)`, pfad(e)]);
+  }
   let n = 0;
   for (const e of document.body.querySelectorAll('*')) {
     if (n > 8) break;
@@ -135,6 +143,21 @@ PRUEFEN = r"""
   return erg;
 })()
 """
+
+# A2296 (TH156 Regel 8): bis zu dieser Breite gilt eine seitwärts scrollende Tabelle als Fund (Handy 390 px; iPad und PC nicht).
+HANDY_MAX = 480
+# Bestehende Stellen, an denen eine Tabelle am Handy noch seitwärts scrollt – nicht geändert, als Befund an den Lead gemeldet.
+# Je Eintrag ein CSS-Selektor der Hülle (oder eines Vorfahren); neue Seiten kommen hier nicht hinein, sondern werden gebaut wie TH156 R8.
+AUSNAHME_HANDY_SEITWAERTS: list[str] = []
+
+
+def pruefen_js(ausnahmen=None):
+    """Das Prüf-Skript mit Handy-Grenze und Ausnahmeliste (sonst AUSNAHME_HANDY_SEITWAERTS)."""
+    liste = AUSNAHME_HANDY_SEITWAERTS if ausnahmen is None else ausnahmen
+    return PRUEFEN_VORLAGE.replace("__HANDY_MAX__", str(HANDY_MAX)).replace("__AUSNAHMEN__", json.dumps(liste))
+
+
+PRUEFEN = pruefen_js()
 
 
 @unittest.skipUnless(EDGE, "Edge nicht installiert")
