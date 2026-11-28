@@ -39,22 +39,32 @@ class HandySeitwaerts(Rundgang):
                         mobile=mobil)
         self.warten(f"innerWidth === {b}")
 
-    def seitwaerts(self, b, mobil, ausnahmen=None):
+    def seitwaerts(self, b, mobil, ausnahmen=None, vorher=""):
+        """Breite setzen, warten, bis die Seite fertig neu gebaut ist, dann die Probe (wieder) einsetzen und prüfen."""
         self.breite(b, mobil)
-        return [f for f in self.tab.js(rundgang.pruefen_js(ausnahmen)) or [] if FUND in f[1] and "probe" in f[2]]   # nur die Probe – die Seite selbst prüft der Rundgang
+        for _ in range(3):                                                         # baut die Seite danach noch neu, ist die Probe weg: noch einmal
+            self.warten("document.querySelector('#inhalt') && !document.getElementById('ladeanzeige')")
+            self.tab.js("document.querySelectorAll('.probe-huelle, .probe-schmal').forEach(e => e.remove())")
+            self.assertTrue(self.tab.js(PROBE))
+            if vorher:
+                self.tab.js(vorher)
+            erg = self.tab.js("(() => { const f = " + rundgang.pruefen_js(ausnahmen).strip().rstrip(";")
+                              + "; return [!!document.querySelector('.probe-huelle'), f]; })()")
+            if erg and erg[0]:
+                return [f for f in erg[1] or [] if FUND in f[1] and "probe" in f[2]]   # nur die Probe – die Seite selbst prüft der Rundgang
+        self.fail("Probe-Tabelle verschwindet immer wieder – die Seite baut ständig neu auf")
 
     def setUp(self):
         super().setUp()
         self.oeffnen("start", bereit="document.querySelector('#inhalt') && !document.getElementById('ladeanzeige')")
-        self.assertTrue(self.tab.js(PROBE))
 
     def test_handy_fund_pc_nicht(self):
         handy = self.seitwaerts(390, True)
         self.assertEqual(len(handy), 1, handy)                                     # nur die breite Tabelle, nicht die schmale
         self.assertEqual(handy[0][0], "fehler")
+        self.assertTrue(self.tab.js("document.querySelector('.probe-huelle').scrollWidth > document.querySelector('.probe-huelle').clientWidth"))
         self.assertIn("div.probe-huelle", handy[0][2])
         self.assertIn("TH156 Regel 8", handy[0][1])
-        self.assertTrue(self.tab.js("document.querySelector('.probe-huelle').scrollWidth > document.querySelector('.probe-huelle').clientWidth"))
         self.assertEqual(self.seitwaerts(1280, False), [])                              # am PC bleibt die Scroll-Hülle erlaubt
         self.assertEqual(self.seitwaerts(820, True), [])                                # iPad: über der Handy-Grenze
 
@@ -64,9 +74,9 @@ class HandySeitwaerts(Rundgang):
 
     def test_tabelle_selbst_scrollt(self):
         """Wie .md table {display:block; overflow-x:auto}: die Tabelle ist ihre eigene Hülle."""
-        self.tab.js("{ const t = document.querySelector('.probe-huelle table'); t.style.display = 'block'; t.style.overflowX = 'auto';"
+        umbau = ("{ const t = document.querySelector('.probe-huelle table'); t.style.display = 'block'; t.style.overflowX = 'auto';"
                     " document.querySelector('.probe-huelle').style.overflowX = 'visible'; document.querySelector('.probe-huelle').style.maxWidth = '100%'; }")
-        handy = self.seitwaerts(390, True)
+        handy = self.seitwaerts(390, True, vorher=umbau)
         self.assertEqual([f[2].split(" > ")[-1] for f in handy], ["table.tab"], handy)
 
 
