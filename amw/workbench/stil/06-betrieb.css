@@ -18,7 +18,7 @@
 /* A2127 (Kleinprobe D1898 v3): Auslieferung im Gang – drei Stufen; Farbe nur, wenn main rot ist (angehalten). */
 .bt-stufen { display: flex; gap: 6px; margin-top: 10px; }
 .bt-stufe { flex: 1 1 0; min-width: 0; border-top: 3px solid var(--linie2); padding-top: 4px; font-size: 12px; color: var(--sehrleise); }
-.bt-stufe > b { display: block; color: var(--leise); font-weight: 600; }
+.bt-stufe > b { display: block; color: var(--leise); font-weight: 600; hyphens: auto; }   /* „Zusammen-setzen“ statt mitten im Wort */
 .bt-stufe.fertig { border-top-color: var(--leise); }
 .bt-stufe.jetzt { border-top-color: var(--tinte); color: var(--leise); }
 .bt-stufe.jetzt > b { color: var(--tinte); }
