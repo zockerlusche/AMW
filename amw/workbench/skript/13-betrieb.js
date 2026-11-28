@@ -63,19 +63,66 @@ async function sichtBetrieb() {
   ({ auslieferungen: btAuslieferungen, verbrauch: btVerbrauch, rechner: btRechner, gesundheit: btGesundheit }[btReiter()])(m, d, s);
 }
 function btAuslieferungen(m, d, s) {
-  const a = s.auslieferungen || {}, l = a.letzte, n = a.naechste;
+  const a = s.auslieferungen || {}, l = a.letzte, n = a.naechste, ab = a.ablauf;
   const q = d.p_quote;                                 /* A2004: Anteil Headless, Ziel ≥ 50 % – hierher aus dem alten Betrieb */
   m.append(el("div", { class: "messer zeile-reveal" },
-    btKarte(t("bt2_letzte"), l ? l.version : "–", l ? [seit(l.zeit_utc), l.pakete ? t("bt2_pakete", { n: l.pakete }) : null].filter(Boolean).join(" · ") : t("bt2_noch_keine"),
-      { schluessel: "letzte" }),
-    btKarte(t("bt2_naechste"), n && n.version ? n.version : "–", !n ? "" : n.automatisch
-      ? t("bt2_naechste_auto", { b: n.bereit, n: n.n, x: btUhr(n.spaetestens_utc) }) : t("bt2_naechste_hand", { b: n.bereit }), { schluessel: "naechste" }),
-    q ? btKarte(t("bt_p"), q.n ? `${Math.round(q.anteil * 100)} %` : "–", q.n ? t("bt_p_h", { p: q.p, n: q.n, z: Math.round(q.ziel * 100) })
+    btKarte(t("bt2_letzte"), l ? l.version : "–", l ? [seit(l.zeit_utc), l.pakete ? t("bt2_pakete", { n: l.pakete }) : null,
+      l.amw ? t("bt2_gesamtlauf_gruen") : null].filter(Boolean).join(" · ") : t("bt2_noch_keine"),
+      { schluessel: "letzte", nach: l && l.amw ? btLetzteMehr(l) : null }),
+    ab ? btAblaufKarte(ab) : btKarte(t("bt2_naechste"), n && n.version ? n.version : "–", !n ? "" : n.automatisch
+      ? t("bt2_naechste_auto", { b: n.bereit, n: n.n, x: btUhr(n.spaetestens_utc) }) : t("bt2_naechste_hand", { b: n.bereit }),
+      { schluessel: "naechste", nach: n && n.kommt && n.kommt.length ? el("div", { class: "sehrleise" }, n.kommt.map(k => t("bt2_kommt_" + k.art, { a: `A${k.id}` })).join(" · ")) : null }),
+    q ? btKarte(t("bt_p"), q.n ? `${Math.round(q.anteil * 100)} %` : "–", q.n ? t("bt_p_h", { p: q.p, n: q.n, z: Math.round(q.ziel * 100) })
       : t("bt_p_leer", { z: Math.round(q.ziel * 100) }), { schluessel: "p-quote", farbe: q.n && q.anteil < q.ziel ? "bernstein" : "" }) : null));   /* A2004: unter dem Ziel */
+  if (ab) btAblaufHinweise(m, ab);
   const w = a.wartend || [];
   m.append(el("h2", {}, t("bt2_wartend", { n: w.length })), w.length
-    ? tabelle(["k_paket", "bt2_k_gebaut", "bt2_k_bereit"], w.map(p => [`A${p.id} ${p.titel}`, p.art === "p" ? t("bt2_headless") : (p.agent || "–"), zeit(p.abgenommen)]))
+    ? tabelle(["k_paket", "bt2_k_gebaut", "bt2_k_bereit", "bt2_k_stand"], w.map(p => [`A${p.id} ${p.titel}`, btGebaut(p), zeit(p.abgenommen), btStand(p)]))
     : el("div", { class: "leer" }, t("bt2_keine_wartend")));
+}
+/* A2127 (Kleinprobe D1898 v3): Auslieferung im Gang – Stufen, wer draußen bleibt und wer es löst; der Mensch muss nichts tun. */
+function btGebaut(p) {
+  const g = p.gebaut_von || {};
+  return g.art === "headless" ? [t("bt2_headless"), g.modell].filter(Boolean).join(" · ") : `${g.wer || p.agent || "–"} · ${t("bt2_fenster")}`;
+}
+function btStand(p) {
+  if (p.stand === "konflikt") return t("bt2_stand_konflikt", { x: p.an || t("bt2_der_bauer") });
+  if (p.stand === "rot") return t("bt2_stand_rot");
+  return t(p.stand === "im_buendel" ? "bt2_stand_im_buendel" : "bt2_stand_bereit");
+}
+function btLetzteMehr(l) {
+  const z = [l.gesamtlauf_min ? t("bt2_gesamtlauf_min", { n: l.gesamtlauf_min }) : null, l.gesamtlaeufe > 1 ? t("bt2_gesamtlaeufe", { n: l.gesamtlaeufe }) : null,
+    ...(l.draussen || []).map(b => t("bt2_draussen_" + b.art, { a: `A${b.aufgabe}` }))].filter(Boolean);
+  return z.length ? el("details", { class: "bt-mehr" }, el("summary", {}, t("bt2_details")), el("div", { class: "sehrleise" }, z.join(" · "))) : null;
+}
+function btStufeText(s, ab) {
+  if (s.name === "zusammensetzen") return s.zustand !== "fertig" ? t("bt2_setzt_zusammen")
+    : ab.drin.length < ab.alle ? t("bt2_von_paketen", { n: ab.drin.length, g: ab.alle }) : t("bt2_pakete", { n: ab.drin.length });
+  if (s.name === "gesamtlauf") {
+    if (s.zustand === "rot") return t("bt2_rot_ohne_pakete");
+    if (s.zustand !== "jetzt") return t(s.zustand === "fertig" ? "bt2_gruen" : "bt2_danach");
+    const min = s.lauf && s.lauf.minuten != null ? (s.etwa_min ? t("bt2_min_von", { n: s.lauf.minuten, g: s.etwa_min }) : t("bt2_min", { n: s.lauf.minuten }))
+      : t("bt2_wartet_auf_platz");
+    return s.noch_einmal ? t("bt2_noch_einmal", { x: min }) : min;
+  }
+  return s.zustand === "jetzt" ? t("bt2_liefert_aus") : ab.zustand === "angehalten" ? t("bt2_erst_gruen") : t("bt2_danach");
+}
+function btAblaufKarte(ab) {
+  const halt = ab.zustand === "angehalten";
+  const unter = halt ? t("bt2_lead_klaert") : ab.befunde.length ? t("bt2_rest_geht_weiter", { n: ab.drin.length })
+    : t("bt2_begonnen", { x: btUhr(ab.beginn), n: ab.drin.length });
+  return btKarte(t(halt ? "bt2_angehalten" : "bt2_laeuft_gerade"), ab.version || "–", unter, { schluessel: "ablauf", farbe: halt ? "bernstein" : "",
+    nach: el("div", { class: "bt-stufen" }, ab.stufen.map(s => el("div", { class: "bt-stufe " + s.zustand, "data-stufe": s.name },
+      el("b", {}, t("bt2_stufe_" + s.name)), el("span", {}, btStufeText(s, ab))))) });
+}
+function btAblaufHinweise(m, ab) {
+  const k = [];
+  if (ab.zustand === "angehalten") k.push(el("div", { class: "bt-hinweis" }, el("b", {}, t("bt2_nicht_ausgeliefert")), " ", t("bt2_nicht_ausgeliefert_h")));
+  for (const b of ab.befunde) k.push(el("div", { class: "bt-hinweis", "data-a": b.aufgabe },
+    el("b", {}, t("bt2_bleibt_draussen", { a: `A${b.aufgabe}`, x: b.titel })), " ",
+    b.art === "konflikt" ? t(b.mit.length === 1 ? "bt2_konflikt_mit_h" : "bt2_konflikt_h", { a: `A${b.mit[0]}`, x: b.an || t("bt2_der_bauer") })
+      : t("bt2_rot_h", { n: ab.drin.length })));
+  if (k.length) m.append(el("div", { class: "bt-hinweise" }, k));
 }
 function btVerbrauch(m, d, s) {
   const w = s.woche, ms = s.meilenstein;

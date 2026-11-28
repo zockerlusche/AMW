@@ -581,6 +581,53 @@ def marke(con, pid, zweig, sha):
     return False
 
 
+ENDE = ("ausgeliefert", "bereit", "abgebrochen", "nichts")
+
+
+def ablaeufe(con, pid, grenze=20):
+    """A2127 (Kleinprobe D1898 v3): die letzten Auslieferungen aus den Ereignissen, jüngste zuerst – nur lesen. Je Ablauf:
+    beginn, ende (ausgeliefert|bereit|abgebrochen|nichts, None = läuft noch), ende_utc, version, drin, befunde [{aufgabe, art, an,
+    nach, dateien, zeit}], gesamtlaeufe [{lauf, rc, zeit}], geteilt ({status, frei, befunde} oder None), basis_rot (main selbst rot),
+    grund (beim Abbruch), lauf (der grüne Gesamtlauf). Befunde gehören zu dem Ablauf, in dessen Zeit sie fallen."""
+    zeilen = con.execute("SELECT id, zeit_utc, art, text FROM plan_ereignis WHERE projekt_id = ? AND art IN (?, ?) ORDER BY id DESC LIMIT ?",
+                         (pid, ART, BEFUND, grenze * 40)).fetchall()
+    aus = []
+    for r in reversed(zeilen):
+        try:
+            d = json.loads(r["text"] or "{}")
+        except ValueError:
+            continue
+        if not isinstance(d, dict):
+            continue
+        if r["art"] == ART and d.get("schritt") == "angestossen":
+            a = {"id": r["id"], "beginn": r["zeit_utc"], "ende": None, "ende_utc": None, "version": None, "drin": [], "befunde": [],
+                 "gesamtlaeufe": [], "geteilt": None, "basis_rot": False, "grund": None, "lauf": None}
+            aus.append(a)
+            continue
+        if not aus:
+            continue
+        a = aus[-1]
+        if r["art"] == BEFUND:
+            a["befunde"].append({"aufgabe": d.get("aufgabe"), "art": d.get("art"), "an": d.get("an"), "nach": d.get("nach") or [],
+                                 "dateien": d.get("dateien") or [], "zeit": r["zeit_utc"]})
+            continue
+        s = d.get("schritt")
+        if s == "zusammengesetzt":
+            a.update(version=d.get("version"), drin=list(d.get("aufgaben") or []), zusammengesetzt=r["zeit_utc"])
+        elif s == "gesamtlauf":
+            a["gesamtlaeufe"].append({"lauf": d.get("lauf"), "rc": d.get("rc"), "zeit": r["zeit_utc"]})
+        elif s == "geteilt":
+            a["geteilt"] = {"status": d.get("status"), "frei": d.get("frei") or [], "befunde": d.get("befunde") or [], "zeit": r["zeit_utc"]}
+            a["basis_rot"] = d.get("status") == "basis_rot"
+        elif s == "freigabe":
+            a.update(freigabe=r["zeit_utc"], drin=list(d.get("aufgaben") or a["drin"]), lauf=d.get("lauf"))
+        elif s in ENDE:
+            a.update(ende=s, ende_utc=r["zeit_utc"], version=d.get("version") or a["version"], grund=d.get("grund"))
+            if d.get("lauf"):
+                a["lauf"] = d["lauf"]
+    return list(reversed(aus))[:grenze]
+
+
 def ausfuehren(con, pid, rechnen=None, kette=None, warte=None):
     """Ein Durchgang mit Aufräumen. Rückgabe: „ausgeliefert“ | „bereit“ | „nichts“ | „abgebrochen“ | „besetzt“ (A2294: ein anderer
     Ablauf dieses Projekts lebt – dann fasst dieser nichts an, auch den Arbeitsbaum nicht)."""

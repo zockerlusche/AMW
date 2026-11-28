@@ -24,7 +24,7 @@ GRENZE = 120                     # so viele Einträge je Schritt zeigt die Seite
 BUENDEL_S = 10 * 60
 TITEL_MAX = 70                   # gekürzt wird der Titel, nicht der Satz – was geschah, bleibt lesbar; ganz auf Klick
 RANG = ("weg", "feinplan_angestossen", "feinplan_entwurf", "delta", "ms_start", "schieben", "schieben_ende", "pruefpunkt", "pruefpunkt_ende", "agent", "pause", "ausfall", "verteilt", "start", "abgabe", "pruefung", "entscheidung", "abschluss",
-        "auslieferung", "ab_angestossen", "ab_bereit", "ab_ergebnis", "ms_fertig")
+        "buendel", "auslieferung", "ab_angestossen", "ab_bereit", "ab_ergebnis", "ms_fertig")
 # Art → (ein Paket, mehrere); {m} Meilenstein, {t} Titel, {n} Anzahl, {x} Zusatz
 TEXTE = {
     "verteilt": ("{m}: „{t}“ an {x} zugeteilt", "{m}: {n} Pakete an {x} zugeteilt"),
@@ -136,6 +136,8 @@ def _auslieferung(con, pid):
     """Eine Zeile je Version – nur mit Aufgaben, die zu einem Meilenstein dieses Projekts gehören; Nummern und Titel auf Klick."""
     titel = {r["id"]: r["titel"] for r in con.execute("SELECT a.id, a.titel FROM aufgabe a JOIN bogen b ON b.id = a.bogen_id AND b.projekt_id = a.projekt_id"
                                                       " WHERE a.projekt_id = ?", (pid,))}
+    from . import buendel_auslieferung
+    amw = {a["version"]: a for a in buendel_auslieferung.ablaeufe(con, pid) if a["ende"] == "ausgeliefert" and a["version"]}
     aus = []
     for r in _neueste(con, "SELECT id, zeit_utc, version, aufgaben, commit_sha, eingetragen_von FROM release WHERE projekt_id = ? AND art = 'version'"
                            " AND aufgaben IS NOT NULL ORDER BY id DESC", (pid,)):
@@ -143,8 +145,55 @@ def _auslieferung(con, pid):
         if ids:
             mehr = " · ".join(f"A{x} {titel[x]}" for x in dict.fromkeys(ids)) + (f" · {r['commit_sha'][:8]}" if r["commit_sha"] else "")
             n = len(set(ids))
+            text = f"Version {r['version']} ausgeliefert: {n} Paket{'e' if n != 1 else ''}"
+            a = amw.get(r["version"])
+            if a:                                         # A2127: von der AMW gebündelt – Gesamtlauf und wer draußen blieb
+                raus = [b for b in a["befunde"] if b.get("aufgabe")]
+                text += " · Gesamtlauf grün" + ("".join(f" · A{b['aufgabe']} bleibt draußen ({BEFUND_KURZ.get(b['art'], b['art'])})" for b in raus)
+                                                if len(raus) <= 2 else f" · {len(raus)} Pakete bleiben draußen")
+                mehr = " · ".join([mehr] + _gesamtlauf_zeilen(a) + [f"A{b['aufgabe']} draußen: {BEFUND_LANG.get(b['art'], b['art'])}" for b in raus])
             aus.append(_eintrag("auslieferung", r["id"], r["zeit_utc"], "amw", "AMW", "auslieferung", "umsetzung", None, None,
-                                text=f"Version {r['version']} ausgeliefert: {n} Paket{'e' if n != 1 else ''}", mehr=mehr))
+                                text=text, mehr=mehr))
+    return aus
+
+
+BEFUND_KURZ = {"konflikt": "Konflikt", "rot": "Test rot"}
+BEFUND_LANG = {"konflikt": "Konflikt, der Bauer löst ihn", "rot": "Test rot, der Arbeiter behebt ihn"}
+
+
+def _uhr(zeit):
+    """HH:MM in Ortszeit des PCs."""
+    import time
+    return time.strftime("%H:%M", time.localtime(db.utc_sek(zeit))) if zeit else ""
+
+
+def _gesamtlauf_zeilen(a):
+    """Die Zwischenschritte einer Auslieferung auf Klick: jeder Gesamtlauf mit Uhrzeit und Ergebnis, dazu das Teilen."""
+    z = [f"{_uhr(g['zeit'])} Gesamtlauf L{g['lauf']} " + ("grün" if g["rc"] == 0 else "rot") for g in a["gesamtlaeufe"]]
+    if a["geteilt"] and a["geteilt"].get("frei"):
+        n = len(a["geteilt"]["frei"])
+        z.append(f"{_uhr(a['geteilt']['zeit'])} geteilt: {n} Paket{'e gehen' if n != 1 else ' geht'} weiter")
+    return z
+
+
+def _buendel(con, pid):
+    """A2127 (D1898 v3): was die AMW beim Bündeln nicht mitnimmt (Konflikt, Test rot – je Befund eine Zeile) und eine Auslieferung, die sie
+    nicht macht, weil main auch ohne die neuen Pakete rot ist. Die gelungene Auslieferung steht in _auslieferung."""
+    from . import buendel_auslieferung
+    aus = []
+    for a in buendel_auslieferung.ablaeufe(con, pid, grenze=ROH // 10):
+        for i, b in enumerate(a["befunde"]):
+            if not b.get("aufgabe"):
+                continue
+            grund = (f"Konflikt beim Zusammensetzen, {b.get('an') or 'der Bauer'} löst ihn" if b["art"] == "konflikt"
+                     else "Test rot, der Arbeiter behebt ihn")
+            aus.append(_eintrag("buendel", a["id"] * 100 + i, b["zeit"], "amw", "AMW", "buendel_befund", "umsetzung", None, None,
+                                text=f"nimmt A{b['aufgabe']} nicht mit: {grund}",
+                                mehr=("Dateien: " + ", ".join(b["dateien"][:5])) if b.get("dateien") else None, aufgabe=b["aufgabe"]))
+        if a["ende"] == "abgebrochen" and a["basis_rot"]:
+            aus.append(_eintrag("buendel", a["id"] * 100 + 99, a["ende_utc"], "amw", "AMW", "buendel_halt", "umsetzung", None, None,
+                                text=f"liefert {a['version'] or 'die Version'} nicht aus: main ist auch ohne die neuen Pakete rot, der Lead klärt es",
+                                mehr=" · ".join(_gesamtlauf_zeilen(a)) or None))
     return aus
 
 
@@ -434,7 +483,7 @@ def gesamt(con, pid, weg, schritt_von, grenze=GRENZE):
     """Der ganze Verlauf: die Einträge aus verlauf.projektweg (`weg`, schon gebündelt) und die abgeleiteten, älteste zuerst, höchstens
     `grenze` je Schritt. schritt_von(eintrag) → Schritt eines Eintrags aus `weg`."""
     alle = [{**e, "schritt": schritt_von(e), "rang": (0, e["id"]), "zusatz": None, "nummer": None, "titel": None, "ms": None} for e in weg]
-    for quelle in (_umsetzung, _auslieferung, _feinplan, _delta, _abschluss, _eingriffe, _pruefpunkte, _agenten, _pausen, _ausfaelle):
+    for quelle in (_umsetzung, _auslieferung, _buendel, _feinplan, _delta, _abschluss, _eingriffe, _pruefpunkte, _agenten, _pausen, _ausfaelle):
         alle += quelle(con, pid)
     alle.sort(key=lambda x: (x["zeit"], x["rang"]))
     je, aus = {}, zusammenfassen(alle)

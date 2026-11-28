@@ -15,3 +15,16 @@
 .bt-protokoll { margin-top: 18px; }
 .bt-protokoll > summary { cursor: pointer; font: 600 12px var(--titel); letter-spacing: .12em; text-transform: uppercase; color: var(--leise); }
 @media (max-width: 760px) { .bt-tage { height: 96px; gap: 4px; } }
+/* A2127 (Kleinprobe D1898 v3): Auslieferung im Gang – drei Stufen; Farbe nur, wenn main rot ist (angehalten). */
+.bt-stufen { display: flex; gap: 6px; margin-top: 10px; }
+.bt-stufe { flex: 1 1 0; min-width: 0; border-top: 3px solid var(--linie2); padding-top: 4px; font-size: 12px; color: var(--sehrleise); }
+.bt-stufe > b { display: block; color: var(--leise); font-weight: 600; }
+.bt-stufe.fertig { border-top-color: var(--leise); }
+.bt-stufe.jetzt { border-top-color: var(--tinte); color: var(--leise); }
+.bt-stufe.jetzt > b { color: var(--tinte); }
+.bt-stufe.rot { border-top-color: var(--bernstein); color: var(--bernstein); }
+.bt-hinweise { display: grid; gap: 8px; margin: 12px 0 4px; }
+.bt-hinweis { border: 1px solid var(--linie2); border-left: 3px solid var(--leise); border-radius: 4px; padding: 8px 12px; font-size: 13px; }
+.bt-mehr { margin-top: 6px; font-size: 12px; }
+.bt-mehr > summary { cursor: pointer; color: var(--leise); }
+@media (max-width: 760px) { .bt-stufen { flex-direction: column; gap: 4px; } }
