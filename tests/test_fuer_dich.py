@@ -60,7 +60,7 @@ class Grund(pws.Grund):
 
 class Leer(Grund):
     def test_leer(self):
-        self.assertEqual(fuer_dich.sammeln(self.con, self.pid), {"eintraege": [], "zahl": 0, "fehler": []})
+        self.assertEqual(fuer_dich.sammeln(self.con, self.pid), {"eintraege": [], "zahl": 0, "geparkt": [], "ueberarbeitet": [], "fehler": []})   # A2291: geparkt, ueberarbeitet
 
     def test_nur_lesend(self):
         pws.demo(self.con, self.pid, "abschluss")
