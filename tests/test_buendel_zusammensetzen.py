@@ -172,6 +172,8 @@ class Zusammensetzen(Grund):
         fertig = self.fenster("fertig", T1, {"lib/d.py": "D = 1\n"})
         with db.schreiben(self.con):
             self.con.execute("UPDATE aufgabe SET status = 'fertig', beleg = 'Test' WHERE id = ?", (fertig,))
+            db.einfuegen(self.con, "release", projekt_id=self.pid, art="version", version="1.0.0", zeit_utc=db.jetzt(), titel="1.0.0",
+                         aufgaben=f"A{fertig}", eingetragen_von="TL")    # A2292: fertig UND ausgeliefert – fertig allein reicht nicht mehr
         self.assertEqual(bz.kandidaten(self.con, self.pid), [])
         r = self.los()
         self.assertEqual((r["ok"], r["drin"], r["sha"]), (True, [], None))

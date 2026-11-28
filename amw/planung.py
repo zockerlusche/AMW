@@ -524,9 +524,27 @@ def plan_entscheiden(con, pid, von, aid, frei, kommentar=None):
                          f"Plan A{aid} {'FREIGEGEBEN – umsetzen' if frei else 'ZURÜCK'}", kommentar, aufgabe_id=aid)
 
 
-def pruefe_status(con, a, neu, zusammenfassung=None, kriterien_sperren=True):
+def fertig_im_buendel(con, a, von):
+    """A2292: Bei Bündeln ohne Agent (buendel_ausliefern = an) schließt die AMW ein Fenster-Paket mit dem Bündel ab. Ein Agent, der
+    es nach dem Grün selbst auf „fertig“ setzt, nähme es aus dem Bündel – abgewiesen, solange der grüne Stand nicht auf main ist.
+    Der Mensch und die AMW selbst dürfen weiter."""
+    from . import arbeitspaket, buendel_auslieferung, buendel_zusammensetzen as bz
+    if von in ("AMW", kern.ENTWICKLER) or not buendel_auslieferung.agenten_aus(con, a["projekt_id"]):
+        return
+    if arbeitspaket.lesen(con, a["id"]).get("art") == "p":
+        return
+    p = bz._gruen(con, a["projekt_id"], a["id"])
+    if p and p["sha"] and bz.auf_main(kern.projekt_ordner(con, a["projekt_id"]), p["sha"]) is False:
+        raise kern.AmwFehler(f"A{a['id']} ist grün (P{p['id']}, {p['zweig']}@{p['sha'][:8]}) und kommt mit dem nächsten Bündel auf main –"
+                             " die AMW schließt es dann selbst ab. Bitte nichts weiter tun (Bündeln ohne Agent).")
+
+
+def pruefe_status(con, a, neu, zusammenfassung=None, kriterien_sperren=True, von=None):
     """Regeln für Bogen-Schritte (von kern.aufgabe_status aufgerufen). Wirft AmwFehler mit dem Grund. Aufgaben ohne Bogen
-    bleiben frei – auch die aus alten Textangaben übernommenen Abhängigkeiten sperren sie nicht."""
+    bleiben frei – auch die aus alten Textangaben übernommenen Abhängigkeiten sperren sie nicht.
+    von (A2292): wer es setzt – bei „fertig“ von einem Agenten gilt fertig_im_buendel (auch ohne Bogen)."""
+    if neu == "fertig" and von is not None and kriterien_sperren:
+        fertig_im_buendel(con, a, von)
     if not a["bogen_id"]:
         return
     if neu == "laeuft":

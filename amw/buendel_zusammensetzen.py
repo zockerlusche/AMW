@@ -42,12 +42,64 @@ TEXT = (".md", ".txt", ".json")                           # Doku nennt Befehle, 
 
 # --- Abgenommene Pakete -------------------------------------------------------------------------------------------------------
 
+def auf_main(repo, sha):
+    """Liegt `sha` auf main im Projekt-Repo? True | False | None (unbekannt: kein Repo, kein Commit dieses Namens)."""
+    if not repo or not sha:
+        return None
+    try:
+        r = subprocess.run(["git", "-C", repo, "merge-base", "--is-ancestor", sha, "main"], capture_output=True, timeout=30,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return {0: True, 1: False}.get(r.returncode)
+
+
+def _in_versionen(con, pid):
+    """A-Nummern, die schon in einer eingetragenen Version stehen (release.aufgaben)."""
+    aus = set()
+    for (t,) in con.execute("SELECT aufgaben FROM release WHERE projekt_id = ? AND aufgaben IS NOT NULL", (pid,)):
+        aus |= {int(x) for x in re.findall(r"A(\d+)", t or "")}
+    return aus
+
+
+def _gruen(con, pid, aid):
+    """Jüngste Prüfung des Pakets (ohne buendel-*: Kopien der Übernahme), wenn sie grün ist – sonst None."""
+    r = con.execute("SELECT * FROM pruefung WHERE projekt_id = ? AND aufgabe_id = ? AND zweig NOT LIKE 'buendel-%'"
+                    " ORDER BY id DESC LIMIT 1", (pid, aid)).fetchone()
+    return r if r and r["ergebnis"] == "gruen" else None
+
+
+def fertig_nicht_ausgeliefert(con, pid, a, repo=None, versionen=None):
+    """A2292: Ein Fenster-Paket, das nach dem Grün auf „fertig“ gesetzt wurde, aber nie auf main kam (A2213, A2288 am 28.11.) – seine
+    letzte grüne Prüfung (Zeile) oder None. Altfälle des früheren Wegs zählen nicht: das Paket steht in einer Version, oder sein Beleg
+    bzw. sein grüner Stand liegt auf main (ein Stapel wurde neu gebaut – der Inhalt ist auf main, die alte SHA nicht)."""
+    p = _gruen(con, pid, a["id"])
+    if not p or not p["sha"]:
+        return None
+    if a["id"] in (versionen if versionen is not None else _in_versionen(con, pid)):
+        return None
+    repo = repo or kern.projekt_ordner(con, pid)
+    beleg = (a["beleg"] or "").strip()
+    if re.fullmatch(r"[0-9a-f]{7,40}", beleg) and auf_main(repo, beleg):
+        return None
+    return p if auf_main(repo, p["sha"]) is False else None
+
+
 def kandidaten(con, pid):
-    """Abgenommene Pakete: [{id, titel, art: p|fenster, zweig, kopf, abgenommen, agent}] (Reihenfolge macht ordnen)."""
+    """Abgenommene Pakete: [{id, titel, art: p|fenster, zweig, kopf, abgenommen, agent}] (Reihenfolge macht ordnen).
+    A2292: dazu fertige Fenster-Pakete, deren grüner Stand nie auf main kam (fertig_nicht_ausgeliefert)."""
     from . import arbeitspaket, mergeliste
     aus = []
-    for a in con.execute("SELECT id, titel, agent FROM aufgabe WHERE projekt_id = ? AND status NOT IN ('fertig', 'verworfen') ORDER BY id",
+    versionen, repo = None, None
+    for a in con.execute("SELECT id, titel, agent, status, beleg FROM aufgabe WHERE projekt_id = ? AND status <> 'verworfen' ORDER BY id",
                          (pid,)).fetchall():
+        if a["status"] == "fertig":
+            if not _gruen(con, pid, a["id"]):                    # schnell: die meisten fertigen haben keine grüne letzte Prüfung
+                continue
+            if versionen is None:
+                versionen, repo = _in_versionen(con, pid), kern.projekt_ordner(con, pid)
+            if arbeitspaket.lesen(con, a["id"]).get("art") == "p" or not fertig_nicht_ausgeliefert(con, pid, a, repo, versionen):
+                continue
         f = arbeitspaket.lesen(con, a["id"])
         if f.get("art") == "p":
             r = con.execute("SELECT zeit_utc, text FROM plan_ereignis WHERE projekt_id = ? AND aufgabe_id = ?"
@@ -111,8 +163,8 @@ def _abnahme(con, pid, repo, p):
     """(wer abnimmt: AMW|Lead, Gründe, Hindernis oder None)."""
     from . import betrieb
     gruende = einordnen(con, pid, repo, p)
-    if any(r == RELEASE_MAIN for r, _ in gruende):
-        markieren(con, pid, p["id"], gruende)
+    if gruende:                                                   # A2292: sonst lehnt freigabe_merge das Merge-OK des Leads ab
+        markieren(con, pid, p["id"], gruende)                     # („nur bei Lead liest“), und das Paket hängt
     letztes = con.execute("SELECT art FROM plan_ereignis WHERE projekt_id = ? AND aufgabe_id = ? AND art IN ('merge_ok', 'merge_ok_zurueck')"
                           " ORDER BY id DESC LIMIT 1", (pid, p["id"])).fetchone()
     hindernis = None

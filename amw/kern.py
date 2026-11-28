@@ -1577,7 +1577,7 @@ def aufgabe_status(con, pid, von, aid, status, beleg=None, wartet_auf=None, beme
             from . import zwischenpruefung           # A2096: ein Prüfpunkt geht nur über das Ja des Menschen bzw. „entfernen“ – auch nicht
             zwischenpruefung.sperre(con, pid, aid, neu)      # mit der Auslieferung oder einem gemergten PR
         from . import planung                       # Regeln der Planung: Vorgänger, Plan-Gate, Kriterien, Zusammenfassung
-        planung.pruefe_status(con, a, neu, zusammenfassung, kriterien_sperren=not automatik)
+        planung.pruefe_status(con, a, neu, zusammenfassung, kriterien_sperren=not automatik, von=von)   # A2292: von
         if erledigt:
             wartegrund.von_hand(con, pid, von, aid, erledigt)
         if neu in ("wartet", "blockiert"):         # „wartet“ mit Freitext weckt niemanden, wenn es weitergeht
