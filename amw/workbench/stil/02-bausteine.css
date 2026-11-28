@@ -236,7 +236,9 @@ table.pm-pakete { width: 100%; border-collapse: collapse; font-size: 14px; margi
 .ue-gruppe .ue-zeile:hover .ue-text { text-decoration: underline; }
 /* A2291: Empfehlung von Lead und Co je Eintrag; Pläne in Überarbeitung grau */
 .fd-empf { font-size: 13px; color: var(--tinte); margin: -4px 0 4px; padding-left: 12px; border-left: 2px solid var(--linie2); overflow-wrap: anywhere; }
-.fd-empf.leer { color: var(--leise); }
+.fd-empf.fd-empf-leer { color: var(--leise); }
+.fd-mehr .fd-geparkt { cursor: pointer; border-bottom: 0; }
+.fd-mehr .fd-geparkt:hover .ue-text { text-decoration: underline; }
 .fd-grau .ue-zeile, .fd-grau .fd-empf { opacity: .6; }
 .ue-frage-zeit { flex: none; font-size: 12px; color: var(--leise); border: 1px solid var(--linie2); border-radius: 10px; padding: 0 8px; white-space: nowrap; }
 .ue-leer { margin: 4px 0; color: var(--leise); }

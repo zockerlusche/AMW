@@ -395,7 +395,9 @@ table.pm-pakete { width: 100%; border-collapse: collapse; font-size: 14px; margi
 .ue-gruppe .ue-zeile:hover .ue-text { text-decoration: underline; }
 /* A2291: Empfehlung von Lead und Co je Eintrag; Pläne in Überarbeitung grau */
 .fd-empf { font-size: 13px; color: var(--tinte); margin: -4px 0 4px; padding-left: 12px; border-left: 2px solid var(--linie2); overflow-wrap: anywhere; }
-.fd-empf.leer { color: var(--leise); }
+.fd-empf.fd-empf-leer { color: var(--leise); }
+.fd-mehr .fd-geparkt { cursor: pointer; border-bottom: 0; }
+.fd-mehr .fd-geparkt:hover .ue-text { text-decoration: underline; }
 .fd-grau .ue-zeile, .fd-grau .fd-empf { opacity: .6; }
 .ue-frage-zeit { flex: none; font-size: 12px; color: var(--leise); border: 1px solid var(--linie2); border-radius: 10px; padding: 0 8px; white-space: nowrap; }
 .ue-leer { margin: 4px 0; color: var(--leise); }
@@ -3489,7 +3491,7 @@ const FD_FREIGABEN = ["thema", "grob", "plan", "aenderung", "start", "abnahme", 
 function fdEmpfehlung(e) {
   const x = e.empfehlung;
   if (x === undefined) return null;
-  if (!x) return FD_FREIGABEN.includes(e.art) ? el("div", { class: "fd-empf leer" }, t("fd_empf_keine")) : null;
+  if (!x) return FD_FREIGABEN.includes(e.art) ? el("div", { class: "fd-empf fd-empf-leer" }, t("fd_empf_keine")) : null;
   let s;
   if (x.option) s = t("fd_empf", { x: x.option });
   else if ("liegen" in x) s = x.liegen ? t("fd_empf_liegen", { g: x.liegen }) : t("fd_empf_liegen_ohne");
@@ -3567,10 +3569,10 @@ function fdMehr(d) {
     const g = geparkt.length + dinge.length;
     if (!g && !beantwortet.length) return;
     sum.textContent = t("fd_mehr", { g, b: beantwortet.length });
-    inhalt.replaceChildren(
+    inhalt.replaceChildren(...[                      /* ohne die leeren Teile – replaceChildren schreibt sonst „null“ hin */
       g ? el("h4", {}, t("fd_geparkt", { n: g })) : null, ...dinge.map(e => fdGeparktZeile(e, d)), ...geparkt.map(frageKarte),
       beantwortet.length ? el("h4", {}, t("fd_beantwortet", { n: beantwortet.length })) : null, ...beantwortet.map(erledigtKarte),
-      el("p", { class: "sehrleise", style: "margin:8px 0 0" }, t("fd_aelter", { n: FD_BEANTWORTET_TAGE })));
+      el("p", { class: "sehrleise", style: "margin:8px 0 0" }, t("fd_aelter", { n: FD_BEANTWORTET_TAGE }))].filter(Boolean));
     det.hidden = false;
   })();
   return det;

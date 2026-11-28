@@ -121,7 +121,10 @@ class Daten(Rundgang):
           const park = [...document.querySelectorAll('#fuer-dich .fd-mehr .fd-geparkt')].map(z => z.dataset.id + ' ' + z.nextElementSibling.textContent);
           const z = document.querySelector('#fuer-dich .fd-gruppe:not(.fd-grau) .fd-zeile[data-id="%s"]');
           return {oben, grau, park, empf: z.nextElementSibling.classList.contains('fd-empf') ? z.nextElementSibling.textContent : null,
-                  sum: document.querySelector('#fuer-dich .fd-mehr summary').textContent};
+                  sum: document.querySelector('#fuer-dich .fd-mehr summary').textContent,
+                  nul: /\bnull\b/.test(document.getElementById('fuer-dich').textContent),
+                  leer: getComputedStyle(document.querySelector('#fuer-dich .fd-empf-leer')).borderTopStyle,
+                  rand: getComputedStyle(document.querySelector('#fuer-dich .fd-geparkt')).borderBottomWidth};
         })()""" % self.ms["frei"][1])
         frei, ueber, park = self.ms["frei"][1], self.ms["ueber"][1], self.ms["park"][1]
         self.assertIn(frei, r["oben"])
@@ -132,6 +135,9 @@ class Daten(Rundgang):
         self.assertIn(f"A{self.eigen} liegen lassen – Vorbehalt aus M16", r["park"])
         self.assertRegex(r["empf"], r"^Empfehlung \(TL\): freigeben – 2 Pakete(, ca\. \d+ Tage)?$")
         self.assertTrue(r["sum"].startswith("Geparkt (2)"))
+        self.assertFalse(r["nul"])                                       # kein „null“ ohne Beantwortete (Bild L4430)
+        self.assertEqual(r["leer"], "none")                              # leise Zeile, kein gestrichelter Leer-Kasten
+        self.assertEqual(r["rand"], "0px")                               # kein Strich zwischen geparkter Zeile und ihrem Grund
 
     def test_bilder(self):
         self.ueberall("start", "a2291-fuer-dich", bereit=ZEILE.format(id=self.ms["frei"][1])

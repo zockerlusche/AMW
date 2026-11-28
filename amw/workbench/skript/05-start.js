@@ -117,7 +117,7 @@ const FD_FREIGABEN = ["thema", "grob", "plan", "aenderung", "start", "abnahme", 
 function fdEmpfehlung(e) {
   const x = e.empfehlung;
   if (x === undefined) return null;
-  if (!x) return FD_FREIGABEN.includes(e.art) ? el("div", { class: "fd-empf leer" }, t("fd_empf_keine")) : null;
+  if (!x) return FD_FREIGABEN.includes(e.art) ? el("div", { class: "fd-empf fd-empf-leer" }, t("fd_empf_keine")) : null;
   let s;
   if (x.option) s = t("fd_empf", { x: x.option });
   else if ("liegen" in x) s = x.liegen ? t("fd_empf_liegen", { g: x.liegen }) : t("fd_empf_liegen_ohne");
@@ -195,10 +195,10 @@ function fdMehr(d) {
     const g = geparkt.length + dinge.length;
     if (!g && !beantwortet.length) return;
     sum.textContent = t("fd_mehr", { g, b: beantwortet.length });
-    inhalt.replaceChildren(
+    inhalt.replaceChildren(...[                      /* ohne die leeren Teile – replaceChildren schreibt sonst „null“ hin */
       g ? el("h4", {}, t("fd_geparkt", { n: g })) : null, ...dinge.map(e => fdGeparktZeile(e, d)), ...geparkt.map(frageKarte),
       beantwortet.length ? el("h4", {}, t("fd_beantwortet", { n: beantwortet.length })) : null, ...beantwortet.map(erledigtKarte),
-      el("p", { class: "sehrleise", style: "margin:8px 0 0" }, t("fd_aelter", { n: FD_BEANTWORTET_TAGE })));
+      el("p", { class: "sehrleise", style: "margin:8px 0 0" }, t("fd_aelter", { n: FD_BEANTWORTET_TAGE }))].filter(Boolean));
     det.hidden = false;
   })();
   return det;
