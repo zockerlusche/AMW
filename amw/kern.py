@@ -1009,6 +1009,14 @@ def halt(con, pid, von, gilt_fuer, text):
 def weiter(con, pid, von, gilt_fuer):
     if not ist_lead(con, pid, von):
         raise AmwFehler("Weiter dürfen nur Entwickler und Lead geben")
+    beendet = 0
+    if gilt_fuer == "alle":
+        # A2221 (M16, D2167): eine aktive Pause endet über denselben Weg wie der Pause-Knopf (pause_aus, Verlauf „Pause aufgehoben“,
+        # Wächter-Pause weg) – sonst blieben Pause-Zustand, Zeitplan und Ausfall-Prüfung bei „Pause“, obwohl der Halt weg ist
+        from . import pause
+        if pause._letzte(con, pid):
+            pause.aus(con, pid, von)
+            beendet = 1
     with db.schreiben(con):
         # „alle“ hebt auch die Wochenlimit-Halte der AMW auf, die je Coder einzeln gesetzt sind (A1888, amw/limithalt.py)
         n = con.execute("UPDATE sperre SET aufgehoben_utc = ? WHERE projekt_id = ? AND art = 'halt' AND aufgehoben_utc IS NULL"
@@ -1016,7 +1024,7 @@ def weiter(con, pid, von, gilt_fuer):
                         (db.jetzt(), pid, gilt_fuer, gilt_fuer)).rowcount
         if n:
             _posten(con, pid, von, gilt_fuer, "freigabe", "WEITER: Halt aufgehoben", f"{n} Halt aufgehoben von {von}.")
-    return n
+    return n + beendet
 
 
 # --- Nachrichten ---------------------------------------------------------------------------------
