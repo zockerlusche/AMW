@@ -8,6 +8,8 @@ from tests import rundgang
 from tests.rundgang import Rundgang
 
 FUND = "Tabelle scrollt seitwärts am Handy"
+# Stand der Erhebung L4434 – die Ausnahmeliste darf nur schrumpfen (Lead #36116, wie FACH_SPERREN in test_sperrliste)
+EINGEFROREN = {"div:has(> table.empf-tabelle)", ".tab-huelle.bt-anlass", ".tab-huelle.bt-teile"}
 PROBE = """(() => {
   const h = document.createElement('div');
   h.className = 'probe-huelle'; h.style.overflowX = 'auto';
@@ -18,6 +20,17 @@ PROBE = """(() => {
   document.querySelector('#inhalt').prepend(h, s);
   return true;
 })()"""
+
+
+class Ausnahmen(unittest.TestCase):
+    def test_nur_schrumpfend(self):
+        """Keine neue Ausnahme: nur Stellen aus der Erhebung, je mit Grund; behobene Stellen werden gestrichen."""
+        self.assertLessEqual(set(rundgang.AUSNAHME_HANDY_SEITWAERTS), EINGEFROREN, "neue Tabelle seitwärts am Handy: bauen wie TH156 R8, "
+                             "nicht in AUSNAHME_HANDY_SEITWAERTS eintragen")
+        for sel, grund in rundgang.AUSNAHME_HANDY_SEITWAERTS.items():
+            with self.subTest(sel=sel):
+                self.assertTrue(grund.strip())
+                self.assertNotIn("body", sel)                                  # genau eine Tabelle, nie eine ganze Seite
 
 
 class HandySeitwaerts(Rundgang):

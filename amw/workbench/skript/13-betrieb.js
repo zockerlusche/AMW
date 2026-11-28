@@ -15,7 +15,7 @@ function anlassTeil(m) {
         el("span", {}, name(r), r.vermeidbar ? el("span", { class: "etikett anl-vermeidbar", style: "margin-left:6px" }, t("anl_vermeidbar")) : null),
         r.usd.toFixed(2) + " $",
         el("span", { class: "anl-anteil" }, el("i", { style: `width:${Math.max(1, Math.round(r.anteil))}%` }), ` ${r.anteil} %`),
-        r.weckrufe || "–", r.je_weckruf == null ? "–" : r.je_weckruf.toFixed(2) + " $"])),
+        r.weckrufe || "–", r.je_weckruf == null ? "–" : r.je_weckruf.toFixed(2) + " $"]), "bt-anlass"),
       nlZeile(d.nachlesen),
       el("p", { class: "sehrleise", style: "font-size:12px" }, t("anl_h")));
   };
@@ -38,7 +38,7 @@ function gesundheitTeil(m, g) {
       x.dauer_s == null ? "–" : (x.dauer_s < 10 ? x.dauer_s.toFixed(2) : Math.round(x.dauer_s)) + " s",
       x.neustarts || "–",
       x.fehler || x.hing ? el("span", { class: "mono sehrleise", style: "overflow-wrap:anywhere" },
-        [x.fehler, x.hing ? t("gs_hing", { x: x.hing }) : null].filter(Boolean).join(" · ")) : "–"]))
+        [x.fehler, x.hing ? t("gs_hing", { x: x.hing }) : null].filter(Boolean).join(" · ")) : "–"]), "bt-teile")
       : el("div", { class: "leer" }, t("gs_aus")),
     el("p", { class: "sehrleise", style: "font-size:12px" }, t("gs_h"))].filter(Boolean));   /* m.append schriebe null als Text */
 }
@@ -212,8 +212,8 @@ function kiTeil(m, k) {
           : el("span", { class: "sehrleise" }, x.fehler || x.fortschritt || "")]))
     : el("div", { class: "leer" }, t("ki_keine_auftraege")));
 }
-function tabelle(kopf, zeilen) {
-  return el("div", { class: "tab-huelle" }, el("table", { class: "tab" }, el("thead", {}, el("tr", {}, kopf.map(k => el("th", {}, k.startsWith("#") ? k.slice(1) : t(k))))),
+function tabelle(kopf, zeilen, art = "") {
+  return el("div", { class: "tab-huelle" + (art ? " " + art : "") }, el("table", { class: "tab" }, el("thead", {}, el("tr", {}, kopf.map(k => el("th", {}, k.startsWith("#") ? k.slice(1) : t(k))))),
     el("tbody", {}, zeilen.map(z => el("tr", {}, z.map(w => el("td", {}, w ?? "")))))));
 }
 

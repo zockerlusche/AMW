@@ -146,18 +146,20 @@ PRUEFEN_VORLAGE = r"""
 
 # A2296 (TH156 Regel 8): bis zu dieser Breite gilt eine seitwärts scrollende Tabelle als Fund (Handy 390 px; iPad und PC nicht).
 HANDY_MAX = 480
-# Bestehende Stellen, an denen eine Tabelle am Handy noch seitwärts scrollt – nicht geändert, als Befund an den Lead gemeldet.
-# Je Eintrag ein CSS-Selektor der Hülle (oder eines Vorfahren); neue Seiten kommen hier nicht hinein, sondern werden gebaut wie TH156 R8.
-AUSNAHME_HANDY_SEITWAERTS: list[str] = [
-    'div:has(> table.empf-tabelle)',                          # Einstellungen › Modelle: Empfehlung je Größe (675 px in 324 px)
-    'body:has(nav a.an[data-sicht="betrieb"]) .tab-huelle',   # Betrieb: Tabellen der Reiter Geld und Dienst (491 px in 362 px)
-]
+# Bestehende Stellen, an denen eine Tabelle am Handy noch seitwärts scrollt – je genau eine Tabelle, als Befund an den Lead gemeldet
+# und dort als Pakete angelegt. Eingefroren: die Liste darf nur schrumpfen (tests/test_rundgang_handy_seitwaerts.py); neue Seiten
+# kommen nicht hinein, sondern werden gebaut wie TH156 R8. Schlüssel: CSS-Selektor der Hülle, Wert: Grund.
+AUSNAHME_HANDY_SEITWAERTS: dict[str, str] = {
+    "div:has(> table.empf-tabelle)": "Einstellungen › Modelle: Empfehlung je Größe (675 px in 324 px) – eigenes Paket",
+    ".tab-huelle.bt-anlass": "Betrieb › Geld: Wofür das Geld geht (491 px in 362 px) – A2240",
+    ".tab-huelle.bt-teile": "Betrieb › Dienst: Teile des Dienstes (491 px in 362 px) – eigenes Paket",
+}
 
 
 def pruefen_js(ausnahmen=None):
     """Das Prüf-Skript mit Handy-Grenze und Ausnahmeliste (sonst AUSNAHME_HANDY_SEITWAERTS)."""
     liste = AUSNAHME_HANDY_SEITWAERTS if ausnahmen is None else ausnahmen
-    return PRUEFEN_VORLAGE.replace("__HANDY_MAX__", str(HANDY_MAX)).replace("__AUSNAHMEN__", json.dumps(liste))
+    return PRUEFEN_VORLAGE.replace("__HANDY_MAX__", str(HANDY_MAX)).replace("__AUSNAHMEN__", json.dumps(list(liste)))
 
 
 PRUEFEN = pruefen_js()
