@@ -108,18 +108,41 @@ def _freigabereif(con, pid, p, lid, sha):
     return kurz
 
 
+BUENDEL_LAUF = re.compile(r"^Gesamtlauf Bündel \S+ @([0-9a-f]{7,40})\b")
+
+
+def buendel_pakete(con, pid, l):
+    """A2294: Gesamtlauf eines Bündels ohne Agent („Gesamtlauf Bündel X @sha“)? Dann die Pakete genau dieses Stands (Ereignis
+    „zusammengesetzt“ bzw. „teil“ mit diesem SHA) als Menge – auch leer, wenn keiner passt; sonst None (kein Bündel-Lauf)."""
+    from . import buendel_auslieferung as ba
+    m = BUENDEL_LAUF.match(l["beschreibung"] or "")
+    if not m:
+        return None
+    for (text,) in con.execute("SELECT text FROM plan_ereignis WHERE projekt_id = ? AND art = ? ORDER BY id DESC", (pid, ba.ART)):
+        try:
+            d = json.loads(text or "{}")
+        except ValueError:
+            continue
+        if isinstance(d, dict) and d.get("schritt") in ("zusammengesetzt", "teil") and str(d.get("sha") or "").startswith(m.group(1)):
+            return set(d.get("aufgaben") or [])
+    return set()
+
+
 def nach_lauf(con, pid, lid):
-    """Nach dem Ende eines Laufs (betrieb.lauf_ende): freigabereif bzw. Gesamtlauf rot. Rückgabe: Texte."""
+    """Nach dem Ende eines Laufs (betrieb.lauf_ende): freigabereif bzw. Gesamtlauf rot. Rückgabe: Texte. A2294: bei einem Bündel-Lauf
+    nur an die Pakete genau dieses Bündels – nie an die einer früheren Auslieferung, auf deren Stand der Baum zufällig stand."""
     l = con.execute("SELECT * FROM lauf WHERE id = ? AND projekt_id = ?", (lid, pid)).fetchone()
     if not l or l["status"] != "fertig" or not ist_gesamtlauf(con, pid, l):
         return []
     sha = stand(l)
     if not sha:
         return []
+    nur = buendel_pakete(con, pid, l)
+    gehoert = lambda p: nur is None or p["aufgabe_id"] in nur
     if l["rc"] == 0:
-        return [t for t in (_freigabereif(con, pid, p, lid, sha) for p in _pruefungen(con, pid, sha)) if t]
+        return [t for t in (_freigabereif(con, pid, p, lid, sha) for p in _pruefungen(con, pid, sha) if gehoert(p)) if t]
     aus = []
-    for p in _pruefungen(con, pid, sha, ("gruen", "offen")):
+    for p in filter(gehoert, _pruefungen(con, pid, sha, ("gruen", "offen"))):
         schluessel = f"P{p['id']}:{sha}:L{lid}"
         if not p["aufgabe_id"] or _schon(con, pid, "gesamtlauf_rot", schluessel):
             continue

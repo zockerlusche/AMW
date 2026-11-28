@@ -19,19 +19,29 @@ der Lead bekommt eine Meldung mit Stand und Zweig. Ende immer mit buendel_ende.
 
 Angestoßen wird sie vom Dienst (runde: nur mit buendel_ausliefern = an und wenn der Auslöser A2119 es sagt) oder von Hand
 (`amw paket ausliefern-buendel`, Lead oder Mensch). Nie, solange ein Bündel offen ist, ein Gesamtlauf läuft oder wartet, ein
-Wartungsmodus, eine Pause oder ein Wochenlimit-Halt gilt.
+Wartungsmodus, eine Pause oder ein Wochenlimit-Halt gilt – und nie, solange ein Ablauf dieses Projekts läuft (A2294).
+
+Ein Ablauf je Projekt (A2294): beim Anstoßen setzt die AMW eine Sperre (Ereignis buendel_ablauf {"prozess", "puls", "frei"}); der
+Ablauf übernimmt sie mit seiner Prozessnummer, schreibt jede Minute einen Herzschlag und löst sie am Ende (fertig oder abgebrochen).
+Ist der Prozess weg oder der Herzschlag älter als PULS_TOT_S (bzw. startet er nicht binnen START_S), gilt die Sperre als tot und wird
+gelöst. Ein Ablauf, der eine fremde lebende Sperre vorfindet, fasst nichts an (auch den Arbeitsbaum nicht).
 
 Ereignisse (plan_ereignis, kein Schema): buendel_auslieferung {"schritt", …} – angestossen, zusammengesetzt, gesamtlauf, freigabe
-(die Marke: zweig, sha, lauf, aufgaben), ausgeliefert, bereit, geteilt, abgebrochen; buendel_befund {"aufgabe", "art": konflikt|rot, …}.
+(die Marke: zweig, sha, lauf, aufgaben), teil (A2294: Stand eines Teil-Laufs mit sha und aufgaben), ausgeliefert, bereit, geteilt,
+abgebrochen; buendel_befund {"aufgabe", "art": konflikt|rot, …}; buendel_ablauf (die Sperre, A2294).
 """
+import calendar
 import json
 import os
 import subprocess
 import sys
+import threading
+import time
 
 from . import db, kern
 
-ART, BEFUND = "buendel_auslieferung", "buendel_befund"
+ART, BEFUND, SPERRE = "buendel_auslieferung", "buendel_befund", "buendel_ablauf"
+PULS_S, PULS_TOT_S, START_S = 60, 15 * 60, 180   # A2294: Herzschlag; ohne ihn so lange gilt ein Ablauf als tot; so lange darf der Start dauern
 SCHALTER = "buendel_ausliefern"
 BUENDEL_GRUND = "stapel:buendel"              # A2124: GRÜN im Bündelbetrieb – die Aufgabe wartet still auf das Bündel
 GEBAUT = ("web/inc/seite.html", "web/hilfe/*.json", "web/inc/VERSION")
@@ -167,11 +177,99 @@ def ist_amw(con, pid):
     return bool(ordner) and os.path.normcase(os.path.abspath(ordner)) == os.path.normcase(os.path.abspath(einrichtung.WURZEL))
 
 
+# --- Ein Ablauf je Projekt (A2294) ----------------------------------------------------------------------------------------------
+
+def _sek(iso):
+    try:
+        return calendar.timegm(time.strptime(iso, "%Y-%m-%dT%H:%M:%SZ"))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _lebt(prozess):
+    from . import steuerung
+    try:
+        return steuerung.lebt(prozess)
+    except Exception:                                                  # noqa: BLE001 – ohne Abfrage zählt allein der Herzschlag
+        return True
+
+
+def _sperre_schreiben(con, sid, **werte):
+    r = con.execute("SELECT text FROM plan_ereignis WHERE id = ?", (sid,)).fetchone()
+    d = {**json.loads((r[0] if r else None) or "{}"), **werte}
+    with db.schreiben(con):
+        con.execute("UPDATE plan_ereignis SET text = ? WHERE id = ?", (json.dumps(d, ensure_ascii=False), sid))
+
+
+def sperre_setzen(con, pid, prozess=None):
+    with db.schreiben(con):
+        return db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=SPERRE,
+                            text=json.dumps({"prozess": prozess, "puls": db.jetzt(), "frei": None}))
+
+
+def sperre_frei(con, sid, grund):
+    _sperre_schreiben(con, sid, frei=db.jetzt(), grund=grund)
+
+
+def ablauf_sperre(con, pid):
+    """Die offene Sperre des Projekts {"id", "seit", "prozess", "puls"} oder None. Eine tote (Prozess weg, Herzschlag älter als
+    PULS_TOT_S, ohne Prozess älter als START_S) wird dabei gelöst – nach einem Absturz hängt nichts für immer."""
+    r = con.execute("SELECT id, zeit_utc, text FROM plan_ereignis WHERE projekt_id = ? AND art = ? ORDER BY id DESC LIMIT 1",
+                    (pid, SPERRE)).fetchone()
+    if not r:
+        return None
+    try:
+        d = json.loads(r["text"] or "{}")
+    except ValueError:
+        d = {}
+    if d.get("frei"):
+        return None
+    alter = time.time() - _sek(d.get("puls") or r["zeit_utc"])
+    tot = (not _lebt(d["prozess"]) or alter > PULS_TOT_S) if d.get("prozess") else alter > START_S
+    if tot:
+        sperre_frei(con, r["id"], "Prozess tot" if d.get("prozess") else "nicht gestartet")
+        return None
+    return {"id": r["id"], "seit": r["zeit_utc"], "prozess": d.get("prozess"), "puls": d.get("puls")}
+
+
+def _uebernehmen(con, pid):
+    """Der Ablauf nimmt die Sperre: die vom Anstoßen (ohne Prozess oder mit dem Starter – unter Windows ist das oft der Elternprozess)
+    oder eine neue. Rückgabe: ihre Nummer, oder None, wenn ein anderer lebender Ablauf sie hält."""
+    s = ablauf_sperre(con, pid)
+    if s and s["prozess"] not in (None, os.getpid(), os.getppid()):
+        return None
+    if not s:
+        return sperre_setzen(con, pid, os.getpid())
+    _sperre_schreiben(con, s["id"], prozess=os.getpid(), puls=db.jetzt())
+    return s["id"]
+
+
+def _herzschlag(pfad, sid, halt):
+    """Eigener Faden mit eigener Verbindung: jede PULS_S Sekunden ein Lebenszeichen in die Sperre."""
+    while not halt.wait(PULS_S):
+        try:
+            c = db.verbinde(pfad)
+            try:
+                _sperre_schreiben(c, sid, puls=db.jetzt())
+            finally:
+                c.close()
+        except Exception:                                              # noqa: BLE001 – der nächste Schlag versucht es wieder
+            pass
+
+
+def _seit(iso):
+    return time.strftime("%H:%M", time.localtime(_sek(iso))) if _sek(iso) else "?"
+
+
 # --- Darf sie jetzt? ------------------------------------------------------------------------------------------------------------
 
-def hindernis(con, pid):
-    """Warum jetzt keine Auslieferung beginnt – Text oder None."""
+def hindernis(con, pid, eigener=False):
+    """Warum jetzt keine Auslieferung beginnt – Text oder None. eigener: der Ablauf selbst fragt (seine eigene Sperre zählt nicht)."""
     from . import buendel, limithalt, pause, waechter
+    if not eigener:
+        s = ablauf_sperre(con, pid)
+        if s:
+            return f"Ablauf läuft (seit {_seit(s['seit'])})"
     offen = buendel.offenes_buendel(con, pid)
     if offen:
         return f"Bündel {offen['zweig']} ist noch offen"
@@ -221,8 +319,16 @@ def anstossen(con, pid, von, grund, starten=None):
     if h:
         raise kern.AmwFehler(f"Jetzt kein Bündel: {h}")
     an = kern.projekt_wahl(con, pid, SCHALTER) == "an"
-    _ereignis(con, pid, ART, schritt="angestossen", von=von, grund=grund, ausliefern=an)
-    return {"starter": (starten or starter_starten)(pid), "ausliefern": an}
+    sid = sperre_setzen(con, pid)                                      # A2294: ab jetzt stößt niemand ein zweites an
+    _ereignis(con, pid, ART, schritt="angestossen", von=von, grund=grund, ausliefern=an, sperre=sid)
+    try:
+        starter = (starten or starter_starten)(pid)
+    except Exception:
+        sperre_frei(con, sid, "Start fehlgeschlagen")
+        raise
+    if starter:
+        _sperre_schreiben(con, sid, prozess=starter, puls=db.jetzt())
+    return {"starter": starter, "ausliefern": an}
 
 
 def _letzte_auslieferung(con, pid):
@@ -408,6 +514,7 @@ class Lauf:
             if [p["id"] for p in rr["drin"]] != ids:
                 return {"ok": False, "meldung": "Teilmenge lässt sich nicht genau so zusammensetzen"}
             s = self.stand(rr)
+            _ereignis(self.con, self.pid, ART, schritt="teil", version=s["version"], sha=s["sha"], aufgaben=s["aufgaben"])   # A2294: wem sein Lauf gehört
             rc, l, grund = self.rechnen(s)
             if grund:
                 return {"ok": None, "meldung": grund}
@@ -428,7 +535,7 @@ class Lauf:
     # Ablauf
     def los(self):
         from . import buendel
-        h = hindernis(self.con, self.pid)
+        h = hindernis(self.con, self.pid, eigener=True)
         if h:
             raise Abbruch(f"jetzt nicht: {h}")
         r, _ = self.zusammensetzen()
@@ -475,17 +582,30 @@ def marke(con, pid, zweig, sha):
 
 
 def ausfuehren(con, pid, rechnen=None, kette=None, warte=None):
-    """Ein Durchgang mit Aufräumen. Rückgabe: „ausgeliefert“ | „bereit“ | „nichts“ | „abgebrochen“."""
+    """Ein Durchgang mit Aufräumen. Rückgabe: „ausgeliefert“ | „bereit“ | „nichts“ | „abgebrochen“ | „besetzt“ (A2294: ein anderer
+    Ablauf dieses Projekts lebt – dann fasst dieser nichts an, auch den Arbeitsbaum nicht)."""
     from . import buendel
-    l = Lauf(con, pid, rechnen, kette, warte)
+    sid = _uebernehmen(con, pid)
+    if sid is None:
+        _ereignis(con, pid, ART, schritt="besetzt", grund="ein anderer Ablauf dieses Projekts läuft", prozess=os.getpid())
+        return "besetzt"
+    halt = threading.Event()
+    threading.Thread(target=_herzschlag, args=(con.execute("PRAGMA database_list").fetchone()[2], sid, halt), daemon=True).start()
+    ende = "abgebrochen"
     try:
-        return l.los()
-    except Exception as x:                                             # noqa: BLE001 – jeder Abbruch wird gemeldet
-        l.aufraeumen(f"{type(x).__name__}: {x}" if not isinstance(x, kern.AmwFehler) else str(x))
-        return "abgebrochen"
+        l = Lauf(con, pid, rechnen, kette, warte)
+        try:
+            ende = l.los()
+            return ende
+        except Exception as x:                                         # noqa: BLE001 – jeder Abbruch wird gemeldet
+            l.aufraeumen(f"{type(x).__name__}: {x}" if not isinstance(x, kern.AmwFehler) else str(x))
+            return "abgebrochen"
+        finally:
+            if l.zweig:
+                buendel._ende(con, pid, l.zweig, {"ohne_agent": True})
     finally:
-        if l.zweig:
-            buendel._ende(con, pid, l.zweig, {"ohne_agent": True})
+        halt.set()
+        sperre_frei(con, sid, ende)
 
 
 def main(argv=None):
