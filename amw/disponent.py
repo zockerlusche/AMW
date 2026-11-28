@@ -335,7 +335,11 @@ def runde(con, prog=None, umgebung=None):
             if not v.get("starter_pid") and _alter_s(v.get("start_utc")) < 60:
                 continue                                          # A1877 (ii): der Start trägt die PID gleich nach (#29048)
             if p and not _lebt(v.get("starter_pid")) and not _job_besteht(p):
-                if not v.get("nachholen") and _lauf_fertig(p, v):  # A1877 (i): Arbeiter fertig, nur der Starter fehlt → einmal nachholen
+                if ausfall_offen(con, pid, aid) is not None:      # A2289: steht nach einem Ausfall – nicht verwaist
+                    t = _nach_ausfall(con, pid, aid, p, v, umgebung)
+                    if t:
+                        aus.append(t)
+                elif not v.get("nachholen") and _lauf_fertig(p, v):  # A1877 (i): Arbeiter fertig, nur der Starter fehlt → einmal nachholen
                     aus.append(_nachholen(con, pid, aid, p, v, umgebung))
                 else:
                     entscheidung.anwenden(con, pid, aid, "E1", "Starter weg", None, None, None, p=p, quelle=quelle)
@@ -535,6 +539,60 @@ def _regel_7_8(con, pid):
     return None
 
 
+AUSFALL = "p_ausfall"            # A2289: {"art", "beleg", "platz"} – ein Lauf fiel an Anmeldung, Netz oder Limit aus
+AUSFALL_WEITER = "p_ausfall_weiter"   # nach `amw waechter weiter`: das stehende Paket läuft auf seinem Platz neu an
+
+
+def _ausfall(con, pid, aid, p, aus):
+    """A2289 (TH166): Paket und Platz bleiben, wie sie sind (laeuft, Klon mit seinen Änderungen) – keine Entscheidung, kein
+    Zurücksetzen, kein Ende aus „laeuft“ (zählt also nicht zur Fehlserie). Keine neuen Starts (Regel 17), der Mensch bekommt Bescheid."""
+    from . import waechter
+    waechter.ausfall_an(aus["art"], aus["beleg"], aid)
+    satz = {"Anmeldung": "Die Anmeldung von Claude Code ist abgelaufen – am PC einmal claude starten und /login ausführen.",
+            "Netz": "Das Netz war weg – prüfen, ob der PC online ist.",
+            "Limit": "Das Limit des Kontos ist erreicht – warten, bis es zurückgesetzt ist."}[aus["art"]]
+    with db.schreiben(con):
+        db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=AUSFALL, aufgabe_id=aid,
+                     text=json.dumps({"art": aus["art"], "beleg": aus["beleg"], "platz": p["nr"]}, ensure_ascii=False))
+        kern._posten(con, pid, "AMW", kern.ENTWICKLER, "meldung", f"Headless angehalten: {aus['art']} (A{aid})"[:140],
+                     f"Der Lauf von A{aid} auf Headless {p['nr']} endete wegen {aus['art']}: {aus['beleg']}\n{satz}\n"
+                     f"Das Paket und sein Platz bleiben stehen, es wird nichts zurückgesetzt, und es starten keine neuen Headless-Läufe. "
+                     f"Zählt nicht als Fehlschlag. Danach: amw waechter weiter – dann läuft A{aid} auf seinem Platz neu an.",
+                     aufgabe_id=aid)
+
+
+def ausfall_offen(con, pid, aid):
+    """A2289: Steht das Paket nach einem Ausfall (seit seinem Start, noch nicht wieder angestoßen)? → {"art", "beleg", "platz"} | None"""
+    r = con.execute("SELECT id, art, text FROM plan_ereignis WHERE projekt_id = ? AND aufgabe_id = ? AND art IN (?, ?, ?)"
+                    " ORDER BY id DESC LIMIT 1", (pid, aid, AUSFALL, AUSFALL_WEITER, VERMERK)).fetchone()
+    if not r or r["art"] != AUSFALL:
+        return None
+    try:
+        return json.loads(r["text"] or "{}")
+    except ValueError:
+        return {}
+
+
+def _nach_ausfall(con, pid, aid, p, v, umgebung=None):
+    """A2289: nach `amw waechter weiter` das stehende Paket auf seinem Platz neu anlaufen lassen – gleicher Vermerk, gleiche Basis,
+    der Klon bleibt, wie er ist. Solange Pause, Wartung oder Wochenlimit gelten, bleibt es stehen."""
+    from . import waechter
+    if waechter.zustand()["pause"] or _regel_7_8(con, pid):
+        return None
+    vid = _vermerk_id(con, pid, aid)
+    befehl = [sys.executable, "-I", "-X", "utf8", EINSTIEG, "--projekt-id", str(pid), "--aufgabe", str(aid), "--platz", str(p["nr"]),
+              "--basis", v["basis"], "--vermerk", str(vid)]
+    flags = (0x00000008 | 0x00000200 | getattr(subprocess, "CREATE_NO_WINDOW", 0)) if os.name == "nt" else 0
+    proc = subprocess.Popen(befehl, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True,
+                            creationflags=flags, env=umgebung, start_new_session=os.name != "nt")
+    with db.schreiben(con):
+        con.execute("UPDATE plan_ereignis SET text = ? WHERE id = ?",           # neuer Startzeitpunkt: das alte Protokoll ist kein Ende
+                    (json.dumps(dict(v, starter_pid=proc.pid, start_utc=db.jetzt(), nachholen=False)), vid))
+        db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=AUSFALL_WEITER, aufgabe_id=aid,
+                     text=f"Headless {p['nr']}: läuft nach dem Ausfall neu an (Starter {proc.pid})")
+    return f"A{aid}: nach dem Ausfall neu angestoßen auf Headless {p['nr']} (Starter {proc.pid})"
+
+
 def _notbremse_seit(con, pid, seit_utc, aid, nr):
     """Zog der Mensch seit dem Start die Notbremse – für diese Aufgabe oder diesen Headless („Platz n:“ ist der Wortlaut bis A2018)?"""
     return bool(con.execute("SELECT 1 FROM plan_ereignis WHERE projekt_id = ? AND art = 'notbremse' AND zeit_utc >= ?"
@@ -569,6 +627,10 @@ def starter(pid, aid, nr, prog=None, pfad=None, lauf_schlange=True, basis=None, 
                                     umgebung_projekt=arbeiter.projekt_werkzeuge(con, pid),      # A1922: Werkzeuge des Projekts
                                     anbieter=_anbieter_von(con, pid, f.get("modell")))          # A1931
             notbremse = _notbremse_seit(con, pid, start_utc, aid, nr)
+            aus = None if notbremse else arbeiter.ausfall(r)
+            if aus:                                               # A2289: liegt nicht am Paket – stehen lassen, nichts entscheiden
+                _ausfall(con, pid, aid, p, aus)
+                return "Ausfall"
             befund = None
             meldung = r.get("meldung")
             if not notbremse and not r.get("abweichungen") and r.get("rc") == 0 and meldung and meldung.get("status") == "erledigt":

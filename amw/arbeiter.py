@@ -48,6 +48,69 @@ VERSION_NEU = "Claude Code"                   # Anfang der Abweichung „ungepr�
 def nur_version(abweichungen):
     """Weicht nur die Claude-Code-Version ab? (A1906: ein Versionswechsel zählt nie zur Fehlserie)"""
     return bool(abweichungen) and all(str(x).startswith(VERSION_NEU + " ") and "ist nicht geprüft" in str(x) for x in abweichungen)
+
+
+# A2289 (TH166): Ausfälle, die nicht am Paket liegen – abgelaufene Anmeldung, kein Netz, erreichtes Limit. Erkannt an dem, was
+# Claude Code selbst meldet: Fehlerfeld eines assistant-Ereignisses, HTTP-Status und Text des result-Ereignisses (nur wenn es ein
+# Fehler ist), Zeilen der Fehlerausgabe (kein JSON). Was der Arbeiter selbst schreibt, zählt nie – sonst hielte ein Paket, das über
+# „rate limit“ spricht, alle Starts an.
+AUSFALL_ARTEN = ("Anmeldung", "Limit", "Netz")
+AUSFALL_FEHLERFELD = {"authentication_failed": "Anmeldung", "oauth_org_not_allowed": "Anmeldung", "rate_limit": "Limit",
+                      "billing_error": "Limit"}
+AUSFALL_STATUS = {401: "Anmeldung", 403: "Anmeldung", 429: "Limit"}
+AUSFALL_MUSTER = (
+    ("Anmeldung", r"invalid api key|please run /login|run /login|not logged in|oauth token (has )?expired|token (has )?(expired|been revoked)"
+                  r"|authentication_error|authentication failed|invalid bearer token|login required"),
+    ("Limit", r"usage limit|limit reached|hit your limit|rate[_ ]limit|credit balance is too low|weekly limit|5-hour limit"),
+    ("Netz", r"enotfound|econnrefused|econnreset|etimedout|eai_again|enetunreach|getaddrinfo|connection error|unable to connect"
+             r"|fetch failed|socket hang up|network (error|is unreachable)|connection (refused|reset|timed out)"),
+)
+
+
+def _ausfall_text(text):
+    import re
+    t = str(text or "").lower()
+    return next((art for art, muster in AUSFALL_MUSTER if re.search(muster, t)), None)
+
+
+def ausfall(lauf, ereignisse=None, roh=None):
+    """A2289: Endete der Lauf an Anmeldung, Netz oder Limit? → {"art", "beleg"} oder None. Nur für einen Lauf, der nicht sauber
+    endete (Exit ≠ 0, Fehler im result-Ereignis oder keins). ereignisse/roh: aus dem Protokoll (sonst gelesen)."""
+    lauf = lauf or {}
+    e = lauf.get("ergebnis") or {}
+    if lauf.get("rc") == 0 and e and not e.get("is_error") and e.get("subtype") in (None, "success") and not lauf.get("abweichungen"):
+        return None
+    if ereignisse is None or roh is None:
+        try:
+            with open(lauf.get("protokoll") or "", encoding="utf-8", errors="replace") as f:
+                roh = f.read().splitlines()
+        except OSError:
+            roh = []
+        ereignisse = []
+        for z in roh:
+            try:
+                ereignisse.append(json.loads(z))
+            except ValueError:
+                pass
+    for x in ereignisse:                                               # 1. Fehlerfeld, das Claude Code selbst setzt
+        if isinstance(x, dict) and x.get("type") == "assistant" and (art := AUSFALL_FEHLERFELD.get(str(x.get("error") or ""))):
+            return {"art": art, "beleg": f"Fehler {x['error']}"}
+    if e and (e.get("is_error") or e.get("subtype") not in (None, "success")):   # 2. result-Ereignis mit Fehler
+        if (s := e.get("api_error_status")) in AUSFALL_STATUS:
+            return {"art": AUSFALL_STATUS[s], "beleg": f"HTTP {s}: {str(e.get('result') or '')[:200]}"}
+        if art := _ausfall_text(e.get("result")):
+            return {"art": art, "beleg": str(e.get("result"))[:200]}
+    for x in ereignisse:                                               # 3. „API Error: …“ – die Meldung von Claude Code im Verlauf
+        inhalt = ((x.get("message") or {}).get("content") if isinstance(x, dict) and x.get("type") == "assistant"
+                  and isinstance(x.get("message"), dict) else None) or []
+        for c in inhalt if isinstance(inhalt, list) else []:
+            text = c.get("text") if isinstance(c, dict) and c.get("type") == "text" else None
+            if text and text.lstrip().lower().startswith(("api error", "invalid api key", "claude ai usage limit")) and (art := _ausfall_text(text)):
+                return {"art": art, "beleg": text.strip()[:200]}
+    for z in roh:                                                      # 4. Fehlerausgabe (kein JSON)
+        if z.strip() and not z.lstrip().startswith("{") and (art := _ausfall_text(z)):
+            return {"art": art, "beleg": z.strip()[:200]}
+    return None
 # Umgebung als Freigabeliste (Gegenlesen Nr. 7): nur diese Variablen des Menschen werden übernommen – keine Token, keine
 # Umleitungen, keine Python-/Git-Steuerung. Das Login liegt im Benutzerordner (USERPROFILE), deshalb bleibt er gesetzt.
 UMGEBUNG_ERLAUBT = ("SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "PATHEXT", "OS", "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE",

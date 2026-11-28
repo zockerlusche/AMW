@@ -36,9 +36,10 @@ REGELN = {
     14: "Anbieter mit dieser Claude-Code-Version noch nicht geprüft – die AMW prüft ihn selbst (Negativprobe)",
     15: "angehalten bis zum Ja zu einer Konzeptänderung",
     16: "wartet auf ein Paket, mit dem es nacheinander laufen soll",      # A2153: nie gleichzeitig / gleiche Ressource
+    17: "ein Headless-Lauf fiel aus (Anmeldung, Netz oder Limit) – keine neuen Starts bis amw waechter weiter",   # A2289
 }
 ARBEITEND = ("laeuft", "abgegeben", "abnahme")   # A1925: zählt für die PC-Grenze (plaetze_pc) – merge_reihe arbeitet nicht mehr
-WARTEN = {2, 4, 7, 8, 9, 11, 14, 15, 16}               # vorübergehend: später erneut prüfen; die anderen: nicht starten, Lead melden
+WARTEN = {2, 4, 7, 8, 9, 11, 14, 15, 16, 17}               # vorübergehend: später erneut prüfen; die anderen: nicht starten, Lead melden
 def limit_grenze(con, pid):
     """A2178 (Marcel 26.11.): die Grenze für Headless ist die Einstellung limit_halt (Vorgabe 95, PC-weit; ein Projekt nur strenger),
     nicht fest 80 %. None = aus (keine Grenze)."""
@@ -98,6 +99,13 @@ def wartung_aus():
 def pause_an(grund, bis=None):
     """bis (A2042): UTC-ISO – danach gilt die Pause nicht mehr (zustand)."""
     _setzen(pause={"seit": _jetzt(), "grund": grund, **({"bis": bis} if bis else {})})
+
+
+def ausfall_an(art, beleg, aid=None):
+    """A2289: ein p-Lauf fiel an Anmeldung, Netz oder Limit aus – das liegt am PC bzw. Konto, nicht am Paket: keine neuen Starts
+    (Regel 17), bis der Lead oder der Mensch `amw waechter weiter` sagt. Gilt wie die Pause für den ganzen PC."""
+    _setzen(pause={"seit": _jetzt(), "grund": f"Ausfall {art}" + (f" bei A{aid}" if aid else "") + f": {beleg}"[:200],
+                   "ausfall": art, **({"aufgabe": aid} if aid else {})})
 
 
 def weiter(con=None, pid=None, von="AMW"):
@@ -206,7 +214,7 @@ def pruefen(con, pid, aid, limit=None):
     if z["wartung"]:
         return _nein(7, z["wartung"].get("grund"))
     if z["pause"]:
-        return _nein(9, z["pause"].get("grund"))
+        return _nein(17 if z["pause"].get("ausfall") else 9, z["pause"].get("grund"))
     from . import versionsprobe
     neu = versionsprobe.sperre(con)                           # A1906: ungeprüfte Version → kein Start, die Probe läuft
     if neu:
