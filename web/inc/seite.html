@@ -802,6 +802,9 @@ main.geteilt-seite { padding-bottom: 16px; }
 .nr-wahl { margin: 0 2px 0 0; } .nr-hinweis { margin: -4px 0 10px; } .nr-sammel { display: flex; gap: 12px; align-items: center; margin: -4px 0 8px; } .nr-sammel:empty { display: none; } .nr-sammel label { display: inline-flex; align-items: center; gap: 4px; }
 .tc-liste { border: 1px solid var(--linie); border-radius: 6px; background: var(--flaeche); }
 .tc-eintrag { padding: 10px 12px; border-bottom: 1px solid var(--linie); display: grid; gap: 4px; } .tc-eintrag:last-child { border-bottom: 0; }
+/* A2223 (TH156 Regel 8): die Spalte des Eintrags wächst nicht mit dem längsten Wort (Grid nimmt sonst dessen Breite, 575 statt 390 px) –
+   so greift der Umbruch aus main (overflow-wrap: break-word, A1707) auch hier, am Handy ragt nichts über den Rand */
+.tc-liste { min-width: 0; } .tc-eintrag { grid-template-columns: minmax(0, 1fr); } .tc-eintrag > *, .tc-eintrag .nr-kopf > * { min-width: 0; }
 .tc-text summary { cursor: pointer; color: var(--leise); font-size: 12.5px; } .nr-eintrag.neu .nr-kurz { font-weight: 650; } .nr-eintrag.weg { opacity: .55; }
 .nr-kopf { display: flex; gap: 6px; align-items: baseline; font-size: 13px; color: var(--leise); flex-wrap: wrap; } .nr-kopf b { color: var(--tinte); }
 .nr-zeit { margin-left: auto; font-size: 12px; color: var(--sehrleise); }
@@ -1513,6 +1516,29 @@ button.pjw-karte:hover { background: var(--flaeche2); }
 .bt-protokoll { margin-top: 18px; }
 .bt-protokoll > summary { cursor: pointer; font: 600 12px var(--titel); letter-spacing: .12em; text-transform: uppercase; color: var(--leise); }
 @media (max-width: 760px) { .bt-tage { height: 96px; gap: 4px; } }
+/* A2127 (Kleinprobe D1898 v3): Auslieferung im Gang – drei Stufen; Farbe nur, wenn main rot ist (angehalten). */
+.bt-stufen { display: flex; gap: 6px; margin-top: 10px; }
+.bt-stufe { flex: 1 1 0; min-width: 0; border-top: 3px solid var(--linie2); padding-top: 4px; font-size: 12px; color: var(--sehrleise); }
+.bt-stufe > b { display: block; color: var(--leise); font-weight: 600; }
+.bt-stufe.fertig { border-top-color: var(--leise); }
+.bt-stufe.jetzt { border-top-color: var(--tinte); color: var(--leise); }
+.bt-stufe.jetzt > b { color: var(--tinte); }
+.bt-stufe.rot { border-top-color: var(--bernstein); color: var(--bernstein); }
+.bt-hinweise { display: grid; gap: 8px; margin: 12px 0 4px; }
+.bt-hinweis { border: 1px solid var(--linie2); border-left: 3px solid var(--leise); border-radius: 4px; padding: 8px 12px; font-size: 13px; }
+.bt-mehr { margin-top: 6px; font-size: 12px; }
+.bt-mehr > summary { cursor: pointer; color: var(--leise); }
+@media (max-width: 760px) {
+  .bt-stufen { flex-direction: column; gap: 4px; }
+  /* P953: wartende Pakete als Zeilenliste – Titel bricht um, darunter Gebaut von · Bereit seit · Stand; nichts scrollt seitwärts */
+  .bt-warte table.tab thead { display: none; }
+  .bt-warte table.tab, .bt-warte table.tab tbody { display: block; }
+  .bt-warte table.tab tr { display: block; padding: 8px 2px; border-bottom: 1px solid var(--linie); }
+  .bt-warte table.tab td { display: inline; padding: 0; border: 0; color: var(--leise); font-size: 13px; }
+  .bt-warte table.tab td:first-child { display: block; color: var(--tinte); font-size: 14px; margin-bottom: 2px; overflow-wrap: anywhere; }
+  .bt-warte table.tab td:nth-child(n+3)::before { content: " · "; color: var(--sehrleise); }
+  .bt-warte table.tab td:empty::before { content: none; }
+}
 /* A2011 (Kleinprobe D1481 v4): Reiter und Unteransichten im Projektweg – Reihenfolge, Zeitplan, Gesamtplan. Ruhig; Bernstein nur bei
    Handlungsbedarf (blockiert, wartet auf dich). */
 .pjw-seg { display: inline-flex; flex-wrap: wrap; max-width: 100%; border: 1px solid var(--linie); border-radius: 8px; overflow: hidden; margin: 4px 0 14px auto; align-self: flex-end; }
@@ -2151,33 +2177,40 @@ const TEXTE = {
     kz_s_beantwortet: "beantwortet", kz_s_freigegeben: "freigegeben", ws_leer_beschluesse: "Noch keine Beschlüsse. Sie entstehen aus deinen Antworten und deinen Worten.", ws_leer_regeln: "Noch keine Regeln für dieses Projekt.", ws_leer_wortlaut: "Noch nichts von dir festgehalten.", ws_leer_notizen: "Keine Notizen.",
     ws_filter: "Filter", ws_filter_n: "Filter ({n} gesetzt)", fd_art_frage: "Fragen", fd_art_thema: "Themen freigeben", fd_art_grob: "Grobplan freigeben", fd_art_plan: "Feinplan freigeben",
     fd_art_aenderung: "Änderungen freigeben", fd_art_start: "Meilenstein starten", fd_art_abnahme: "Meilensteine abnehmen", fd_art_aufgabe: "Pakete abnehmen", fd_art_pruefpunkt: "Du testest", fd_art_vorschlag: "Agenten starten",
-    fd_art_eigene: "Deine Aufgaben", fd_art_nachricht: "Nachrichten an dich", fd_was_beantworten: "beantworten", fd_was_freigeben: "freigeben", fd_was_abnehmen: "abnehmen", fd_was_testen: "testen",
-    fd_was_starten: "starten", fd_was_lesen: "lesen", fd_was_erledigen: "erledigen", fd_nichts: "Nichts für dich.", fd_fehler: "Nicht alles geladen: {x} – die Zahl kann fehlen.", fd_mehr: "Geparkt ({g}) · Beantwortet ({b})",
-    fd_geparkt: "Geparkt ({n})", fd_beantwortet: "Beantwortet ({n})", fd_aelter: "Beantwortete der letzten {n} Tage – ältere findet die Suche.", fd_weitere: "{n} weitere ›", eg_projekt: "Projekt", eg_freigaben: "Freigaben",
-    eg_auslieferung: "Auslieferung", eg_benachrichtigung: "Benachrichtigung", eg_modelle: "Modelle und Kosten", eg_pc: "Dieser PC", eg_benutzer: "Benutzer und Rechte", lst_gebaut_buendel: "gebaut, wartet auf Bündel",
-    lst_gebaut_pruefung: "wartet auf Prüfung", pjw_t_grob: "Grobplan", pjw_t_meilensteine: "Meilensteine", pjw_t_pmpakete: "Pakete", lst_steht: "steht", lst_haelt_an: "hält gerade an",
-    lst_beendet_noch: "beendet noch: {x}", lst_alle_stehen: "Pause: alle stehen", lst_pause_noch: "Pause – noch nicht alle stehen", lst_headless_paket: "Headless-Paket", lst_lauf: "Lauf", lst_lead_aufgaben: "Lead-Aufgaben · {n}",
-    lst_la_zugeteilt: "beim Lead", lst_la_gelesen: "gelesen, wartet auf den Lauf", lst_la_wartet: "kommt danach", lst_la_planung: "Planung", bt2_auslieferungen: "Auslieferungen", bt2_verbrauch: "Verbrauch",
-    bt2_rechner: "Rechner", bt2_gesundheit: "Gesundheit", bt2_letzte: "Letzte", bt2_pakete: "{n} Pakete", bt2_noch_keine: "noch keine Version", bt2_naechste: "Nächste",
-    bt2_naechste_auto: "{b} von {n} Paketen bereit, spätestens um {x}", bt2_naechste_hand: "{b} Pakete bereit · gebündelt wird von Hand", bt2_wartend: "Wartende Pakete ({n})", bt2_k_gebaut: "Gebaut von", bt2_k_bereit: "Bereit seit", bt2_headless: "Headless",
-    bt2_keine_wartend: "Kein Paket wartet auf die nächste Version.", bt2_woche: "Woche", bt2_woche_leer: "noch nicht gemessen", bt2_woche_knapp: "reicht bis etwa {x}, neu danach", bt2_woche_reicht: "reicht bis zum Ende, neu am {x}", bt2_heute: "Heute",
-    bt2_listenpreis: "Schätzung zum Listenpreis", bt2_meilenstein: "Meilenstein {n}", bt2_prognose: "Prognose etwa {x} $", bt2_je_tag: "Je Tag", bt2_heute_kurz: "heute", bt2_laufwerk: "Laufwerk {x}",
-    bt2_frei: "{n} GB frei", bt2_von: "von {n} GB", bt2_aufraeumen: "Aufräumvorschläge ansehen", bt2_sicherungen: "Sicherungen", bt2_k_sicherung: "Sicherung", bt2_k_groesse: "Größe",
-    bt2_k_alter: "Alter", bt2_keine_sicherung: "Noch keine Sicherung.", bt2_dienst: "Dienst", bt2_steht: "steht", bt2_steht_h: "nichts wird verteilt oder benachrichtigt – neu starten am PC:", bt2_haengt1: "1 Teil hängt",
-    bt2_haengt: "{n} Teile hängen", bt2_laeuft: "läuft", bt2_laeuft_h: "alle Teile in Ordnung", bt2_datenbank: "Datenbank", bt2_db_ok: "in Ordnung", bt2_db_fehler: "Prüfung meldet Fehler",
-    bt2_geprueft: "letzte Prüfung {x}", bt2_ausser_haus: "Sicherung außer Haus", bt2_nicht_eingerichtet: "nicht eingerichtet", bt2_ausser_haus_h: "eine Kopie an einem anderen Ort – das entscheidest du", k_paket: "Paket", th2_aenderung_neu: "Geändert: {x}",
-    th2_aenderung_weg: "Gestrichen: {x}", th2_aenderung_mehr: "(und {n} weitere Stellen)", th2_plan_grob: "Grobplan M{m} wartet auf dich ›", th2_plan_fein: "Plan M{m} wartet auf dich ›", th2_aenderung_mehr1: "(und 1 weitere Stelle)", e_alt: "alt",
-    e_alt_h: "Gilt nur noch ohne Bündel ohne Agent", e_alt_gesperrt: "Gilt nicht, solange „Bündel ohne Agent ausliefern“ an ist.", e_verteilen: "Pakete verteilen", e_verteilen_h: "Ob die AMW einem freien Agenten das nächste startklare Paket selbst zuteilt, es dem Lead vorschlägt oder nie.", e_verteilen_vorschlag: "dem Lead vorschlagen", e_verteilen_an: "selbst zuteilen",
-    e_verteilen_aus: "aus", e_veroeffentlichen: "Veröffentlichen", e_veroeffentlichen_h: "Wann eine ausgelieferte Version auch online und auf GitHub erscheint.", e_veroeffentlichen_meilenstein: "nach der Abnahme des Meilensteins", e_veroeffentlichen_sofort: "sofort mit der Auslieferung", e_buendel_ausliefern: "Bündel ohne Agent ausliefern",
-    e_buendel_ausliefern_h: "Ob die AMW ein fertiges Bündel selbst bis live bringt oder bei „bereit“ anhält; stellst nur du.", e_buendel_ausliefern_aus: "bis „bereit“", e_buendel_ausliefern_an: "bis live", e_buendel_n: "Bündel ab Paketen", e_buendel_n_h: "Ein Bündel entsteht, sobald so viele Pakete bereit sind.", e_buendel_x_h: "Bündel spätestens nach (h)",
-    e_buendel_x_h_h: "Spätestens so viele Stunden nach der letzten Auslieferung entsteht ein Bündel, auch mit weniger Paketen.", e_planer_grenze: "Tagesgrenze der Planer ($)", e_planer_grenze_h: "So viel dürfen die Planer dieses Projekts je Tag kosten; 0 = keine Grenze.", e_limit_halt_pc_h: "Ab diesem Anteil des Wochenlimits hält die AMW alle Coder und Headless-Läufe an, in allen Projekten; 0 = aus.", e_plaetze_pc: "Plätze für Headless-Pakete", e_plaetze_pc_h: "So viele Headless-Pakete laufen auf diesem PC über alle Projekte gleichzeitig; 0 = keine gemeinsame Grenze.",
-    e_projekt_rang: "Rangfolge der Projekte", e_projekt_rang_h: "Projektnamen mit Komma, in der Reihenfolge, in der freie Plätze vergeben werden.", e_thema_freigabe: "Themen gibt frei", e_thema_freigabe_h: "Wer eine neue Fassung eines Themas freigibt.", e_grobplan_freigabe: "Grobplan gibt frei", e_grobplan_freigabe_h: "Wer den Grobplan eines Meilensteins freigibt.",
-    e_feinplan_freigabe: "Feinplan gibt frei", e_feinplan_freigabe_h: "Wer die Pakete eines Meilensteins freigibt, bevor sie starten.", e_abschluss_freigabe: "Abschluss gibt frei", e_abschluss_freigabe_h: "Wer den Abschluss eines Meilensteins bestätigt.", e_thema_freigabe_mensch: "du", e_grobplan_freigabe_mensch: "du",
-    e_feinplan_freigabe_mensch: "du", e_abschluss_freigabe_mensch: "du", e_thema_freigabe_colead: "Co-Entwickler und Lead gemeinsam", e_grobplan_freigabe_colead: "Co-Entwickler und Lead gemeinsam", e_feinplan_freigabe_colead: "Co-Entwickler und Lead gemeinsam", e_abschluss_freigabe_colead: "Co-Entwickler und Lead gemeinsam",
-    e_ausfall: "Ausfall nach (min)", e_ausfall_h: "So lange darf die Sitzung eines Agenten beendet sein, dann gilt er als ausgefallen.", e_ruhe: "Nachfragen nach Ruhe (min)", e_ruhe_h: "So lange ohne Aktivität am laufenden Paket, dann fragt die AMW den Agenten.", e_eskalation: "Ungelesen an den Lead (min)", e_eskalation_h: "So lange darf eine Frage oder Prüfbitte ungelesen liegen, dann weckt die AMW den Lead; 0 = nie.",
-    e_fragen_takt: "Fragen an dich gesammelt alle (h)", e_fragen_takt_h: "Fragen an dich kommen gesammelt in diesem Abstand; 0 = sofort.", e_fragen_frist: "Frist für Fragen an dich (h)", e_fragen_frist_h: "Bis dahin sollte eine Frage an dich beantwortet sein, sonst erinnert die AMW.", e_abnahme_frist: "Zeit je Abnahme (min)", e_abnahme_frist_h: "So lange darf eine Abnahme in der Prüfung laufen, dann bricht sie ab.",
-    e_sprachpruefung: "Sprachprüfung", e_sprachpruefung_h: "Ob die Prüfung vor dem Merge den Code mit Pyright prüft.", e_sprachpruefung_auto: "automatisch, wenn eingerichtet", e_sprachpruefung_pyright: "immer", e_sprachpruefung_aus: "aus", e_limit_halt_pc: "Halt beim Wochenlimit, alle Projekte (%)",
-    rh_rechner: "Rechner: {x}",
+    fd_nur_pc_titel: "Nur am PC", fd_nur_pc: "Freigeben geht nur in der Workbench am PC: {x}", fd_art_eigene: "Deine Aufgaben", fd_art_nachricht: "Nachrichten an dich", fd_was_beantworten: "beantworten", fd_was_freigeben: "freigeben",
+    fd_was_abnehmen: "abnehmen", fd_was_testen: "testen", fd_was_starten: "starten", fd_was_lesen: "lesen", fd_was_erledigen: "erledigen", fd_nichts: "Nichts für dich.",
+    fd_fehler: "Nicht alles geladen: {x} – die Zahl kann fehlen.", fd_mehr: "Geparkt ({g}) · Beantwortet ({b})", fd_geparkt: "Geparkt ({n})", fd_beantwortet: "Beantwortet ({n})", fd_aelter: "Beantwortete der letzten {n} Tage – ältere findet die Suche.", fd_weitere: "{n} weitere ›",
+    eg_projekt: "Projekt", eg_freigaben: "Freigaben", eg_auslieferung: "Auslieferung", eg_benachrichtigung: "Benachrichtigung", eg_modelle: "Modelle und Kosten", eg_pc: "Dieser PC",
+    eg_benutzer: "Benutzer und Rechte", lst_gebaut_buendel: "gebaut, wartet auf Bündel", lst_gebaut_pruefung: "wartet auf Prüfung", pjw_t_grob: "Grobplan", pjw_t_meilensteine: "Meilensteine", pjw_t_pmpakete: "Pakete",
+    lst_steht: "steht", lst_haelt_an: "hält gerade an", lst_beendet_noch: "beendet noch: {x}", lst_alle_stehen: "Pause: alle stehen", lst_pause_noch: "Pause – noch nicht alle stehen", lst_headless_paket: "Headless-Paket",
+    lst_lauf: "Lauf", lst_lead_aufgaben: "Lead-Aufgaben · {n}", lst_la_zugeteilt: "beim Lead", lst_la_gelesen: "gelesen, wartet auf den Lauf", lst_la_wartet: "kommt danach", lst_la_planung: "Planung",
+    bt2_auslieferungen: "Auslieferungen", bt2_verbrauch: "Verbrauch", bt2_rechner: "Rechner", bt2_gesundheit: "Gesundheit", bt2_letzte: "Letzte", bt2_pakete: "{n} Pakete",
+    bt2_noch_keine: "noch keine Version", bt2_naechste: "Nächste", bt2_naechste_auto: "{b} von {n} Paketen bereit, spätestens um {x}", bt2_naechste_hand: "{b} Pakete bereit · gebündelt wird von Hand", bt2_wartend: "Wartende Pakete ({n})", bt2_k_gebaut: "Gebaut von",
+    bt2_k_bereit: "Bereit seit", bt2_headless: "Headless", bt2_keine_wartend: "Kein Paket wartet auf die nächste Version.", bt2_woche: "Woche", bt2_woche_leer: "noch nicht gemessen", bt2_woche_knapp: "reicht bis etwa {x}, neu danach",
+    bt2_woche_reicht: "reicht bis zum Ende, neu am {x}", bt2_heute: "Heute", bt2_listenpreis: "Schätzung zum Listenpreis", bt2_meilenstein: "Meilenstein {n}", bt2_prognose: "Prognose etwa {x} $", bt2_je_tag: "Je Tag",
+    bt2_heute_kurz: "heute", bt2_laufwerk: "Laufwerk {x}", bt2_frei: "{n} GB frei", bt2_von: "von {n} GB", bt2_aufraeumen: "Aufräumvorschläge ansehen", bt2_sicherungen: "Sicherungen",
+    bt2_k_sicherung: "Sicherung", bt2_k_groesse: "Größe", bt2_k_alter: "Alter", bt2_keine_sicherung: "Noch keine Sicherung.", bt2_dienst: "Dienst", bt2_steht: "steht",
+    bt2_steht_h: "nichts wird verteilt oder benachrichtigt – neu starten am PC:", bt2_haengt1: "1 Teil hängt", bt2_haengt: "{n} Teile hängen", bt2_laeuft: "läuft", bt2_laeuft_h: "alle Teile in Ordnung", bt2_datenbank: "Datenbank",
+    bt2_db_ok: "in Ordnung", bt2_db_fehler: "Prüfung meldet Fehler", bt2_geprueft: "letzte Prüfung {x}", bt2_ausser_haus: "Sicherung außer Haus", bt2_nicht_eingerichtet: "nicht eingerichtet", bt2_ausser_haus_h: "eine Kopie an einem anderen Ort – das entscheidest du",
+    k_paket: "Paket", th2_aenderung_neu: "Geändert: {x}", th2_aenderung_weg: "Gestrichen: {x}", th2_aenderung_mehr: "(und {n} weitere Stellen)", th2_plan_grob: "Grobplan M{m} wartet auf dich ›", th2_plan_fein: "Plan M{m} wartet auf dich ›",
+    th2_aenderung_mehr1: "(und 1 weitere Stelle)", e_alt: "alt", e_alt_h: "Gilt nur noch ohne Bündel ohne Agent", e_alt_gesperrt: "Gilt nicht, solange „Bündel ohne Agent ausliefern“ an ist.", e_verteilen: "Pakete verteilen", e_verteilen_h: "Ob die AMW einem freien Agenten das nächste startklare Paket selbst zuteilt, es dem Lead vorschlägt oder nie.",
+    e_verteilen_vorschlag: "dem Lead vorschlagen", e_verteilen_an: "selbst zuteilen", e_verteilen_aus: "aus", e_veroeffentlichen: "Veröffentlichen", e_veroeffentlichen_h: "Wann eine ausgelieferte Version auch online und auf GitHub erscheint.", e_veroeffentlichen_meilenstein: "nach der Abnahme des Meilensteins",
+    e_veroeffentlichen_sofort: "sofort mit der Auslieferung", e_buendel_ausliefern: "Bündel ohne Agent ausliefern", e_buendel_ausliefern_h: "Ob die AMW ein fertiges Bündel selbst bis live bringt oder bei „bereit“ anhält; stellst nur du.", e_buendel_ausliefern_aus: "bis „bereit“", e_buendel_ausliefern_an: "bis live", e_buendel_n: "Bündel ab Paketen",
+    e_buendel_n_h: "Ein Bündel entsteht, sobald so viele Pakete bereit sind.", e_buendel_x_h: "Bündel spätestens nach (h)", e_buendel_x_h_h: "Spätestens so viele Stunden nach der letzten Auslieferung entsteht ein Bündel, auch mit weniger Paketen.", e_planer_grenze: "Tagesgrenze der Planer ($)", e_planer_grenze_h: "So viel dürfen die Planer dieses Projekts je Tag kosten; 0 = keine Grenze.", e_limit_halt_pc_h: "Ab diesem Anteil des Wochenlimits hält die AMW alle Coder und Headless-Läufe an, in allen Projekten; 0 = aus.",
+    e_plaetze_pc: "Plätze für Headless-Pakete", e_plaetze_pc_h: "So viele Headless-Pakete laufen auf diesem PC über alle Projekte gleichzeitig; 0 = keine gemeinsame Grenze.", e_projekt_rang: "Rangfolge der Projekte", e_projekt_rang_h: "Projektnamen mit Komma, in der Reihenfolge, in der freie Plätze vergeben werden.", e_thema_freigabe: "Themen gibt frei", e_thema_freigabe_h: "Wer eine neue Fassung eines Themas freigibt.",
+    e_grobplan_freigabe: "Grobplan gibt frei", e_grobplan_freigabe_h: "Wer den Grobplan eines Meilensteins freigibt.", e_feinplan_freigabe: "Feinplan gibt frei", e_feinplan_freigabe_h: "Wer die Pakete eines Meilensteins freigibt, bevor sie starten.", e_abschluss_freigabe: "Abschluss gibt frei", e_abschluss_freigabe_h: "Wer den Abschluss eines Meilensteins bestätigt.",
+    e_thema_freigabe_mensch: "du", e_grobplan_freigabe_mensch: "du", e_feinplan_freigabe_mensch: "du", e_abschluss_freigabe_mensch: "du", e_thema_freigabe_colead: "Co-Entwickler und Lead gemeinsam", e_grobplan_freigabe_colead: "Co-Entwickler und Lead gemeinsam",
+    e_feinplan_freigabe_colead: "Co-Entwickler und Lead gemeinsam", e_abschluss_freigabe_colead: "Co-Entwickler und Lead gemeinsam", e_ausfall: "Ausfall nach (min)", e_ausfall_h: "So lange darf die Sitzung eines Agenten beendet sein, dann gilt er als ausgefallen.", e_ruhe: "Nachfragen nach Ruhe (min)", e_ruhe_h: "So lange ohne Aktivität am laufenden Paket, dann fragt die AMW den Agenten.",
+    e_eskalation: "Ungelesen an den Lead (min)", e_eskalation_h: "So lange darf eine Frage oder Prüfbitte ungelesen liegen, dann weckt die AMW den Lead; 0 = nie.", e_fragen_takt: "Fragen an dich gesammelt alle (h)", e_fragen_takt_h: "Fragen an dich kommen gesammelt in diesem Abstand; 0 = sofort.", e_fragen_frist: "Frist für Fragen an dich (h)", e_fragen_frist_h: "Bis dahin sollte eine Frage an dich beantwortet sein, sonst erinnert die AMW.",
+    e_abnahme_frist: "Zeit je Abnahme (min)", e_abnahme_frist_h: "So lange darf eine Abnahme in der Prüfung laufen, dann bricht sie ab.", e_sprachpruefung: "Sprachprüfung", e_sprachpruefung_h: "Ob die Prüfung vor dem Merge den Code mit Pyright prüft.", e_sprachpruefung_auto: "automatisch, wenn eingerichtet", e_sprachpruefung_pyright: "immer",
+    e_sprachpruefung_aus: "aus", e_limit_halt_pc: "Halt beim Wochenlimit, alle Projekte (%)", rh_rechner: "Rechner: {x}", bt2_gesamtlauf_gruen: "Gesamtlauf grün", bt2_details: "Details", bt2_gesamtlauf_min: "Gesamtlauf {n} min",
+    bt2_gesamtlaeufe: "{n} Gesamtläufe", bt2_draussen_konflikt: "{a} blieb draußen (Konflikt)", bt2_draussen_rot: "{a} blieb draußen (Test rot)", bt2_kommt_konflikt: "{a} kommt, sobald der Konflikt gelöst ist", bt2_kommt_rot: "{a} kommt, sobald sein Test grün ist", bt2_k_stand: "Stand",
+    bt2_fenster: "Fenster", bt2_stand_konflikt: "Konflikt, {x} löst ihn", bt2_stand_rot: "Test rot, der Arbeiter behebt ihn", bt2_stand_im_buendel: "im Bündel", bt2_stand_bereit: "bereit", bt2_der_bauer: "der Bauer",
+    bt2_setzt_zusammen: "setzt zusammen", bt2_von_paketen: "{n} von {g} Paketen", bt2_rot_ohne_pakete: "rot auch ohne die Pakete", bt2_gruen: "grün", bt2_danach: "danach", bt2_min_von: "{n} von etwa {g} min",
+    bt2_min: "seit {n} min", bt2_wartet_auf_platz: "wartet auf einen Platz", bt2_noch_einmal: "läuft noch einmal, {x}", bt2_liefert_aus: "liefert aus", bt2_erst_gruen: "erst nach grünem Gesamtlauf", bt2_lead_klaert: "der Lead klärt es",
+    bt2_rest_geht_weiter: "{n} Pakete gehen weiter", bt2_begonnen: "begonnen {x}, {n} Pakete sind zusammen", bt2_angehalten: "Angehalten", bt2_laeuft_gerade: "Läuft gerade", bt2_stufe_zusammensetzen: "Zusammen­setzen", bt2_stufe_gesamtlauf: "Gesamtlauf",
+    bt2_stufe_ausliefern: "Ausliefern", bt2_nicht_ausgeliefert: "Nicht ausgeliefert:", bt2_nicht_ausgeliefert_h: "Der Gesamtlauf ist auch ohne die neuen Pakete rot. Der Lead klärt es, du musst nichts tun.", bt2_bleibt_draussen: "{a} „{x}“ bleibt draußen:", bt2_konflikt_mit_h: "Es ändert dieselbe Stelle wie {a}. {x} löst es, du musst nichts tun.", bt2_konflikt_h: "Es passt nicht zu den Paketen davor. {x} löst es, du musst nichts tun.",
+    bt2_rot_h: "Ein Test ist rot. Der Arbeiter behebt ihn, die anderen {n} gehen hinaus, du musst nichts tun.",
   },
   en: {
     marke: "Agent Management Workbench", suche: "Search everything", g_fuerdich: "For you", g_arbeit: "Work", g_wissen: "Knowledge", g_betrieb: "Operations",
@@ -2632,33 +2665,40 @@ const TEXTE = {
     kz_s_beantwortet: "answered", kz_s_freigegeben: "approved", ws_leer_beschluesse: "No decisions yet. They come from your answers and your words.", ws_leer_regeln: "No rules for this project yet.", ws_leer_wortlaut: "Nothing of yours recorded yet.", ws_leer_notizen: "No notes.",
     ws_filter: "Filters", ws_filter_n: "Filters ({n} set)", fd_art_frage: "Questions", fd_art_thema: "Approve topics", fd_art_grob: "Approve rough plan", fd_art_plan: "Approve detailed plan",
     fd_art_aenderung: "Approve changes", fd_art_start: "Start milestone", fd_art_abnahme: "Accept milestones", fd_art_aufgabe: "Accept packages", fd_art_pruefpunkt: "You test", fd_art_vorschlag: "Start agents",
-    fd_art_eigene: "Your tasks", fd_art_nachricht: "Messages for you", fd_was_beantworten: "answer", fd_was_freigeben: "approve", fd_was_abnehmen: "accept", fd_was_testen: "test",
-    fd_was_starten: "start", fd_was_lesen: "read", fd_was_erledigen: "do", fd_nichts: "Nothing for you.", fd_fehler: "Not everything loaded: {x} – the count may be incomplete.", fd_mehr: "Parked ({g}) · Answered ({b})",
-    fd_geparkt: "Parked ({n})", fd_beantwortet: "Answered ({n})", fd_aelter: "Answered in the last {n} days – the search finds older ones.", fd_weitere: "{n} more ›", eg_projekt: "Project", eg_freigaben: "Approvals",
-    eg_auslieferung: "Delivery", eg_benachrichtigung: "Notifications", eg_modelle: "Models and costs", eg_pc: "This PC", eg_benutzer: "Users and permissions", lst_gebaut_buendel: "built, waiting for bundle",
-    lst_gebaut_pruefung: "waiting for review", pjw_t_grob: "Rough plan", pjw_t_meilensteine: "Milestones", pjw_t_pmpakete: "Packages", lst_steht: "stopped", lst_haelt_an: "stopping now",
-    lst_beendet_noch: "still finishing: {x}", lst_alle_stehen: "Paused: everyone has stopped", lst_pause_noch: "Paused – not everyone has stopped yet", lst_headless_paket: "headless package", lst_lauf: "run", lst_lead_aufgaben: "Lead tasks · {n}",
-    lst_la_zugeteilt: "with the lead", lst_la_gelesen: "read, waiting for the run", lst_la_wartet: "comes next", lst_la_planung: "Planning", bt2_auslieferungen: "Releases", bt2_verbrauch: "Usage",
-    bt2_rechner: "Computer", bt2_gesundheit: "Health", bt2_letzte: "Last", bt2_pakete: "{n} packages", bt2_noch_keine: "no version yet", bt2_naechste: "Next",
-    bt2_naechste_auto: "{b} of {n} packages ready, at the latest at {x}", bt2_naechste_hand: "{b} packages ready · bundled by hand", bt2_wartend: "Waiting packages ({n})", bt2_k_gebaut: "Built by", bt2_k_bereit: "Ready since", bt2_headless: "Headless",
-    bt2_keine_wartend: "No package is waiting for the next version.", bt2_woche: "Week", bt2_woche_leer: "not measured yet", bt2_woche_knapp: "lasts until about {x}, renews after that", bt2_woche_reicht: "lasts to the end, renews on {x}", bt2_heute: "Today",
-    bt2_listenpreis: "estimate at list price", bt2_meilenstein: "Milestone {n}", bt2_prognose: "forecast about {x} $", bt2_je_tag: "Per day", bt2_heute_kurz: "today", bt2_laufwerk: "Drive {x}",
-    bt2_frei: "{n} GB free", bt2_von: "of {n} GB", bt2_aufraeumen: "See clean-up suggestions", bt2_sicherungen: "Backups", bt2_k_sicherung: "Backup", bt2_k_groesse: "Size",
-    bt2_k_alter: "Age", bt2_keine_sicherung: "No backup yet.", bt2_dienst: "Service", bt2_steht: "stopped", bt2_steht_h: "nothing is assigned or notified – restart on the PC:", bt2_haengt1: "1 part is stuck",
-    bt2_haengt: "{n} parts are stuck", bt2_laeuft: "running", bt2_laeuft_h: "all parts fine", bt2_datenbank: "Database", bt2_db_ok: "fine", bt2_db_fehler: "check reports errors",
-    bt2_geprueft: "last check {x}", bt2_ausser_haus: "Off-site backup", bt2_nicht_eingerichtet: "not set up", bt2_ausser_haus_h: "a copy in another place – your decision", k_paket: "Package", th2_aenderung_neu: "Changed: {x}",
-    th2_aenderung_weg: "Removed: {x}", th2_aenderung_mehr: "(and {n} more places)", th2_plan_grob: "Rough plan M{m} is waiting for you ›", th2_plan_fein: "Plan M{m} is waiting for you ›", th2_aenderung_mehr1: "(and 1 more place)", e_alt: "old",
-    e_alt_h: "Only applies without agent-free bundles", e_alt_gesperrt: "Does not apply while “Deliver bundles without an agent” is on.", e_verteilen: "Assign packages", e_verteilen_h: "Whether the AMW assigns the next ready package to a free agent itself, suggests it to the lead, or never.", e_verteilen_vorschlag: "suggest to the lead", e_verteilen_an: "assign automatically",
-    e_verteilen_aus: "off", e_veroeffentlichen: "Publish", e_veroeffentlichen_h: "When a delivered version also appears online and on GitHub.", e_veroeffentlichen_meilenstein: "after the milestone is accepted", e_veroeffentlichen_sofort: "right with the delivery", e_buendel_ausliefern: "Deliver bundles without an agent",
-    e_buendel_ausliefern_h: "Whether the AMW takes a finished bundle all the way to live or stops at “ready”; only you can change this.", e_buendel_ausliefern_aus: "up to “ready”", e_buendel_ausliefern_an: "up to live", e_buendel_n: "Bundle from packages", e_buendel_n_h: "A bundle is formed as soon as this many packages are ready.", e_buendel_x_h: "Bundle at the latest after (h)",
-    e_buendel_x_h_h: "At the latest this many hours after the last delivery a bundle is formed, even with fewer packages.", e_planer_grenze: "Daily limit for planners ($)", e_planer_grenze_h: "How much this project's planners may cost per day; 0 = no limit.", e_limit_halt_pc_h: "From this share of the weekly limit the AMW stops all coders and headless runs, in every project; 0 = off.", e_plaetze_pc: "Slots for headless packages", e_plaetze_pc_h: "This many headless packages run on this PC at once across all projects; 0 = no shared limit.",
-    e_projekt_rang: "Project ranking", e_projekt_rang_h: "Project names separated by commas, in the order in which free slots are given out.", e_thema_freigabe: "Topics are approved by", e_thema_freigabe_h: "Who approves a new version of a topic.", e_grobplan_freigabe: "Rough plan is approved by", e_grobplan_freigabe_h: "Who approves a milestone's rough plan.",
-    e_feinplan_freigabe: "Detailed plan is approved by", e_feinplan_freigabe_h: "Who approves a milestone's packages before they start.", e_abschluss_freigabe: "Completion is approved by", e_abschluss_freigabe_h: "Who confirms that a milestone is complete.", e_thema_freigabe_mensch: "you", e_grobplan_freigabe_mensch: "you",
-    e_feinplan_freigabe_mensch: "you", e_abschluss_freigabe_mensch: "you", e_thema_freigabe_colead: "co-developer and lead together", e_grobplan_freigabe_colead: "co-developer and lead together", e_feinplan_freigabe_colead: "co-developer and lead together", e_abschluss_freigabe_colead: "co-developer and lead together",
-    e_ausfall: "Outage after (min)", e_ausfall_h: "How long an agent's session may be ended before the agent counts as out.", e_ruhe: "Ask after quiet time (min)", e_ruhe_h: "This long without activity on the running package, then the AMW asks the agent.", e_eskalation: "Unread to the lead (min)", e_eskalation_h: "How long a question or review request may stay unread before the AMW wakes the lead; 0 = never.",
-    e_fragen_takt: "Questions for you collected every (h)", e_fragen_takt_h: "Questions for you arrive collected at this interval; 0 = right away.", e_fragen_frist: "Deadline for questions to you (h)", e_fragen_frist_h: "A question to you should be answered by then, otherwise the AMW reminds you.", e_abnahme_frist: "Time per acceptance check (min)", e_abnahme_frist_h: "How long an acceptance check may run in the review before it stops.",
-    e_sprachpruefung: "Type check", e_sprachpruefung_h: "Whether the review before the merge checks the code with Pyright.", e_sprachpruefung_auto: "automatically, if set up", e_sprachpruefung_pyright: "always", e_sprachpruefung_aus: "off", e_limit_halt_pc: "Stop at weekly limit, all projects (%)",
-    rh_rechner: "Computer: {x}",
+    fd_nur_pc_titel: "Only on the PC", fd_nur_pc: "Approving only works in the workbench on the PC: {x}", fd_art_eigene: "Your tasks", fd_art_nachricht: "Messages for you", fd_was_beantworten: "answer", fd_was_freigeben: "approve",
+    fd_was_abnehmen: "accept", fd_was_testen: "test", fd_was_starten: "start", fd_was_lesen: "read", fd_was_erledigen: "do", fd_nichts: "Nothing for you.",
+    fd_fehler: "Not everything loaded: {x} – the count may be incomplete.", fd_mehr: "Parked ({g}) · Answered ({b})", fd_geparkt: "Parked ({n})", fd_beantwortet: "Answered ({n})", fd_aelter: "Answered in the last {n} days – the search finds older ones.", fd_weitere: "{n} more ›",
+    eg_projekt: "Project", eg_freigaben: "Approvals", eg_auslieferung: "Delivery", eg_benachrichtigung: "Notifications", eg_modelle: "Models and costs", eg_pc: "This PC",
+    eg_benutzer: "Users and permissions", lst_gebaut_buendel: "built, waiting for bundle", lst_gebaut_pruefung: "waiting for review", pjw_t_grob: "Rough plan", pjw_t_meilensteine: "Milestones", pjw_t_pmpakete: "Packages",
+    lst_steht: "stopped", lst_haelt_an: "stopping now", lst_beendet_noch: "still finishing: {x}", lst_alle_stehen: "Paused: everyone has stopped", lst_pause_noch: "Paused – not everyone has stopped yet", lst_headless_paket: "headless package",
+    lst_lauf: "run", lst_lead_aufgaben: "Lead tasks · {n}", lst_la_zugeteilt: "with the lead", lst_la_gelesen: "read, waiting for the run", lst_la_wartet: "comes next", lst_la_planung: "Planning",
+    bt2_auslieferungen: "Releases", bt2_verbrauch: "Usage", bt2_rechner: "Computer", bt2_gesundheit: "Health", bt2_letzte: "Last", bt2_pakete: "{n} packages",
+    bt2_noch_keine: "no version yet", bt2_naechste: "Next", bt2_naechste_auto: "{b} of {n} packages ready, at the latest at {x}", bt2_naechste_hand: "{b} packages ready · bundled by hand", bt2_wartend: "Waiting packages ({n})", bt2_k_gebaut: "Built by",
+    bt2_k_bereit: "Ready since", bt2_headless: "Headless", bt2_keine_wartend: "No package is waiting for the next version.", bt2_woche: "Week", bt2_woche_leer: "not measured yet", bt2_woche_knapp: "lasts until about {x}, renews after that",
+    bt2_woche_reicht: "lasts to the end, renews on {x}", bt2_heute: "Today", bt2_listenpreis: "estimate at list price", bt2_meilenstein: "Milestone {n}", bt2_prognose: "forecast about {x} $", bt2_je_tag: "Per day",
+    bt2_heute_kurz: "today", bt2_laufwerk: "Drive {x}", bt2_frei: "{n} GB free", bt2_von: "of {n} GB", bt2_aufraeumen: "See clean-up suggestions", bt2_sicherungen: "Backups",
+    bt2_k_sicherung: "Backup", bt2_k_groesse: "Size", bt2_k_alter: "Age", bt2_keine_sicherung: "No backup yet.", bt2_dienst: "Service", bt2_steht: "stopped",
+    bt2_steht_h: "nothing is assigned or notified – restart on the PC:", bt2_haengt1: "1 part is stuck", bt2_haengt: "{n} parts are stuck", bt2_laeuft: "running", bt2_laeuft_h: "all parts fine", bt2_datenbank: "Database",
+    bt2_db_ok: "fine", bt2_db_fehler: "check reports errors", bt2_geprueft: "last check {x}", bt2_ausser_haus: "Off-site backup", bt2_nicht_eingerichtet: "not set up", bt2_ausser_haus_h: "a copy in another place – your decision",
+    k_paket: "Package", th2_aenderung_neu: "Changed: {x}", th2_aenderung_weg: "Removed: {x}", th2_aenderung_mehr: "(and {n} more places)", th2_plan_grob: "Rough plan M{m} is waiting for you ›", th2_plan_fein: "Plan M{m} is waiting for you ›",
+    th2_aenderung_mehr1: "(and 1 more place)", e_alt: "old", e_alt_h: "Only applies without agent-free bundles", e_alt_gesperrt: "Does not apply while “Deliver bundles without an agent” is on.", e_verteilen: "Assign packages", e_verteilen_h: "Whether the AMW assigns the next ready package to a free agent itself, suggests it to the lead, or never.",
+    e_verteilen_vorschlag: "suggest to the lead", e_verteilen_an: "assign automatically", e_verteilen_aus: "off", e_veroeffentlichen: "Publish", e_veroeffentlichen_h: "When a delivered version also appears online and on GitHub.", e_veroeffentlichen_meilenstein: "after the milestone is accepted",
+    e_veroeffentlichen_sofort: "right with the delivery", e_buendel_ausliefern: "Deliver bundles without an agent", e_buendel_ausliefern_h: "Whether the AMW takes a finished bundle all the way to live or stops at “ready”; only you can change this.", e_buendel_ausliefern_aus: "up to “ready”", e_buendel_ausliefern_an: "up to live", e_buendel_n: "Bundle from packages",
+    e_buendel_n_h: "A bundle is formed as soon as this many packages are ready.", e_buendel_x_h: "Bundle at the latest after (h)", e_buendel_x_h_h: "At the latest this many hours after the last delivery a bundle is formed, even with fewer packages.", e_planer_grenze: "Daily limit for planners ($)", e_planer_grenze_h: "How much this project's planners may cost per day; 0 = no limit.", e_limit_halt_pc_h: "From this share of the weekly limit the AMW stops all coders and headless runs, in every project; 0 = off.",
+    e_plaetze_pc: "Slots for headless packages", e_plaetze_pc_h: "This many headless packages run on this PC at once across all projects; 0 = no shared limit.", e_projekt_rang: "Project ranking", e_projekt_rang_h: "Project names separated by commas, in the order in which free slots are given out.", e_thema_freigabe: "Topics are approved by", e_thema_freigabe_h: "Who approves a new version of a topic.",
+    e_grobplan_freigabe: "Rough plan is approved by", e_grobplan_freigabe_h: "Who approves a milestone's rough plan.", e_feinplan_freigabe: "Detailed plan is approved by", e_feinplan_freigabe_h: "Who approves a milestone's packages before they start.", e_abschluss_freigabe: "Completion is approved by", e_abschluss_freigabe_h: "Who confirms that a milestone is complete.",
+    e_thema_freigabe_mensch: "you", e_grobplan_freigabe_mensch: "you", e_feinplan_freigabe_mensch: "you", e_abschluss_freigabe_mensch: "you", e_thema_freigabe_colead: "co-developer and lead together", e_grobplan_freigabe_colead: "co-developer and lead together",
+    e_feinplan_freigabe_colead: "co-developer and lead together", e_abschluss_freigabe_colead: "co-developer and lead together", e_ausfall: "Outage after (min)", e_ausfall_h: "How long an agent's session may be ended before the agent counts as out.", e_ruhe: "Ask after quiet time (min)", e_ruhe_h: "This long without activity on the running package, then the AMW asks the agent.",
+    e_eskalation: "Unread to the lead (min)", e_eskalation_h: "How long a question or review request may stay unread before the AMW wakes the lead; 0 = never.", e_fragen_takt: "Questions for you collected every (h)", e_fragen_takt_h: "Questions for you arrive collected at this interval; 0 = right away.", e_fragen_frist: "Deadline for questions to you (h)", e_fragen_frist_h: "A question to you should be answered by then, otherwise the AMW reminds you.",
+    e_abnahme_frist: "Time per acceptance check (min)", e_abnahme_frist_h: "How long an acceptance check may run in the review before it stops.", e_sprachpruefung: "Type check", e_sprachpruefung_h: "Whether the review before the merge checks the code with Pyright.", e_sprachpruefung_auto: "automatically, if set up", e_sprachpruefung_pyright: "always",
+    e_sprachpruefung_aus: "off", e_limit_halt_pc: "Stop at weekly limit, all projects (%)", rh_rechner: "Computer: {x}", bt2_gesamtlauf_gruen: "full test run green", bt2_details: "Details", bt2_gesamtlauf_min: "Full test run {n} min",
+    bt2_gesamtlaeufe: "{n} full test runs", bt2_draussen_konflikt: "{a} was left out (conflict)", bt2_draussen_rot: "{a} was left out (failing test)", bt2_kommt_konflikt: "{a} follows once the conflict is resolved", bt2_kommt_rot: "{a} follows once its test passes", bt2_k_stand: "Status",
+    bt2_fenster: "window", bt2_stand_konflikt: "Conflict, {x} is resolving it", bt2_stand_rot: "Failing test, the worker is fixing it", bt2_stand_im_buendel: "in the bundle", bt2_stand_bereit: "ready", bt2_der_bauer: "the builder",
+    bt2_setzt_zusammen: "merging", bt2_von_paketen: "{n} of {g} packages", bt2_rot_ohne_pakete: "fails even without the packages", bt2_gruen: "green", bt2_danach: "next", bt2_min_von: "{n} of about {g} min",
+    bt2_min: "for {n} min", bt2_wartet_auf_platz: "waiting for a slot", bt2_noch_einmal: "running again, {x}", bt2_liefert_aus: "delivering", bt2_erst_gruen: "only after a green full test run", bt2_lead_klaert: "the lead is looking into it",
+    bt2_rest_geht_weiter: "{n} packages continue", bt2_begonnen: "started {x}, {n} packages merged", bt2_angehalten: "Stopped", bt2_laeuft_gerade: "In progress", bt2_stufe_zusammensetzen: "Merge", bt2_stufe_gesamtlauf: "Full test run",
+    bt2_stufe_ausliefern: "Deliver", bt2_nicht_ausgeliefert: "Not delivered:", bt2_nicht_ausgeliefert_h: "The full test run fails even without the new packages. The lead is looking into it, nothing for you to do.", bt2_bleibt_draussen: "{a} “{x}” is left out:", bt2_konflikt_mit_h: "It changes the same place as {a}. {x} is resolving it, nothing for you to do.", bt2_konflikt_h: "It does not fit the packages before it. {x} is resolving it, nothing for you to do.",
+    bt2_rot_h: "A test fails. The worker is fixing it, the other {n} go out, nothing for you to do.",
   },
 };
 let sprache = "de", spracheGewaehlt = false;      /* gewählt = im Browser gemerkt oder per Adresse – dann gilt die Vorgabe der Installation nicht */
@@ -3376,8 +3416,26 @@ function urteilZeile(x) {
    beantwortet (aufgeklappt, mit Optionen, Empfehlung, Grund und Anhang), Abnahmen und Startvorschläge mit ihrem Knopf, alles andere
    öffnet seinen Ort. Leer: „Nichts für dich.“ Was Agenten untereinander schreiben, zählt nie. */
 const FD_ARTEN = ["frage", "thema", "grob", "plan", "aenderung", "start", "abnahme", "aufgabe", "pruefpunkt", "vorschlag", "eigene", "nachricht"];
+/* A2222 (Marcel 28.11.): jeder Eintrag öffnet genau die Stelle mit seinem Knopf – Grobplan: Projektweg › Grobplanung › Meilensteine mit
+   diesem Meilenstein; Feinplan/Start/Änderung: Projektweg › Feinplanung mit diesem Meilenstein; Abschluss: Projektweg › Abschluss.
+   Online gibt es die Knöpfe nicht (nur am PC): dann statt eines stummen Sprungs der Satz, wo es geht. */
+const FD_NUR_PC = ["grob", "plan", "start", "aenderung"];
+function fdWeg(e) {
+  return e.art === "grob" ? [t("n_projektweg"), t("pjw_s_grob"), t("pm_meilensteine"), e.id, t("th2_h_freigeben")]
+    : [t("n_projektweg"), t("pjw_s_fein"), e.id, e.art === "plan" ? t("pjw_plan_starten", { n: String(e.id).replace(/^M/, "") }) : t("fd_art_" + e.art)];
+}
+function fdProjektweg(e, z) {
+  if (API && FD_NUR_PC.includes(e.art)) {
+    return dialog(t("fd_nur_pc_titel"), el("p", { class: "fd-nur-pc" }, t("fd_nur_pc", { x: fdWeg(e).join(" › ") })));
+  }
+  if (z.schritt === "grob" && z.ms) { zustand.msOffen = z.ms; return pwAdresse("meilensteine"); }
+  zustand.pwSicht = PW_SCHRITTE.indexOf(z.schritt); zustand.pwOffen = true; pwStand = null;
+  if (z.schritt === "fein" && !z.thema || z.schritt === "abschluss") zustand.pwMs = z.nr;     /* bei einer Änderung ist nr die Änderung */
+  return zeige("projektweg");
+}
 function fdOeffnen(e) {
   const z = e.ziel || {};
+  if (z.sicht === "projektweg") return fdProjektweg(e, z);
   if (z.sicht === "aufgabe") return aufgabeDialog(z.nr);
   if (z.sicht === "agent") return agentDialog(z.nr);
   if (z.sicht === "themen" && z.nr) zustand.themaOffen = z.nr;
@@ -7269,19 +7327,67 @@ async function sichtBetrieb() {
   ({ auslieferungen: btAuslieferungen, verbrauch: btVerbrauch, rechner: btRechner, gesundheit: btGesundheit }[btReiter()])(m, d, s);
 }
 function btAuslieferungen(m, d, s) {
-  const a = s.auslieferungen || {}, l = a.letzte, n = a.naechste;
+  const a = s.auslieferungen || {}, l = a.letzte, n = a.naechste, ab = a.ablauf;
   const q = d.p_quote;                                 /* A2004: Anteil Headless, Ziel ≥ 50 % – hierher aus dem alten Betrieb */
   m.append(el("div", { class: "messer zeile-reveal" },
-    btKarte(t("bt2_letzte"), l ? l.version : "–", l ? [seit(l.zeit_utc), l.pakete ? t("bt2_pakete", { n: l.pakete }) : null].filter(Boolean).join(" · ") : t("bt2_noch_keine"),
-      { schluessel: "letzte" }),
-    btKarte(t("bt2_naechste"), n && n.version ? n.version : "–", !n ? "" : n.automatisch
-      ? t("bt2_naechste_auto", { b: n.bereit, n: n.n, x: btUhr(n.spaetestens_utc) }) : t("bt2_naechste_hand", { b: n.bereit }), { schluessel: "naechste" }),
+    btKarte(t("bt2_letzte"), l ? l.version : "–", l ? [seit(l.zeit_utc), l.pakete ? t("bt2_pakete", { n: l.pakete }) : null,
+      l.amw ? t("bt2_gesamtlauf_gruen") : null].filter(Boolean).join(" · ") : t("bt2_noch_keine"),
+      { schluessel: "letzte", nach: l && l.amw ? btLetzteMehr(l) : null }),
+    ab ? btAblaufKarte(ab) : btKarte(t("bt2_naechste"), n && n.version ? n.version : "–", !n ? "" : n.automatisch
+      ? t("bt2_naechste_auto", { b: n.bereit, n: n.n, x: btUhr(n.spaetestens_utc) }) : t("bt2_naechste_hand", { b: n.bereit }),
+      { schluessel: "naechste", nach: n && n.kommt && n.kommt.length ? el("div", { class: "sehrleise" }, n.kommt.map(k => t("bt2_kommt_" + k.art, { a: `A${k.id}` })).join(" · ")) : null }),
     q ? btKarte(t("bt_p"), q.n ? `${Math.round(q.anteil * 100)} %` : "–", q.n ? t("bt_p_h", { p: q.p, n: q.n, z: Math.round(q.ziel * 100) })
       : t("bt_p_leer", { z: Math.round(q.ziel * 100) }), { schluessel: "p-quote", farbe: q.n && q.anteil < q.ziel ? "bernstein" : "" }) : null));   /* A2004: unter dem Ziel */
+  if (ab) btAblaufHinweise(m, ab);
   const w = a.wartend || [];
   m.append(el("h2", {}, t("bt2_wartend", { n: w.length })), w.length
-    ? tabelle(["k_paket", "bt2_k_gebaut", "bt2_k_bereit"], w.map(p => [`A${p.id} ${p.titel}`, p.art === "p" ? t("bt2_headless") : (p.agent || "–"), zeit(p.abgenommen)]))
+    ? el("div", { class: "bt-warte" }, tabelle(["k_paket", "bt2_k_gebaut", "bt2_k_bereit", "bt2_k_stand"],   /* Handy: Zeilenliste (P953) */
+        w.map(p => [`A${p.id} ${p.titel}`, btGebaut(p), zeit(p.abgenommen), btStand(p)])))
     : el("div", { class: "leer" }, t("bt2_keine_wartend")));
+}
+/* A2127 (Kleinprobe D1898 v3): Auslieferung im Gang – Stufen, wer draußen bleibt und wer es löst; der Mensch muss nichts tun. */
+function btGebaut(p) {
+  const g = p.gebaut_von || {};
+  return g.art === "headless" ? [t("bt2_headless"), g.modell].filter(Boolean).join(" · ") : `${g.wer || p.agent || "–"} · ${t("bt2_fenster")}`;
+}
+function btStand(p) {
+  if (p.stand === "konflikt") return t("bt2_stand_konflikt", { x: p.an || t("bt2_der_bauer") });
+  if (p.stand === "rot") return t("bt2_stand_rot");
+  return t(p.stand === "im_buendel" ? "bt2_stand_im_buendel" : "bt2_stand_bereit");
+}
+function btLetzteMehr(l) {
+  const z = [l.gesamtlauf_min ? t("bt2_gesamtlauf_min", { n: l.gesamtlauf_min }) : null, l.gesamtlaeufe > 1 ? t("bt2_gesamtlaeufe", { n: l.gesamtlaeufe }) : null,
+    ...(l.draussen || []).map(b => t("bt2_draussen_" + b.art, { a: `A${b.aufgabe}` }))].filter(Boolean);
+  return z.length ? el("details", { class: "bt-mehr" }, el("summary", {}, t("bt2_details")), el("div", { class: "sehrleise" }, z.join(" · "))) : null;
+}
+function btStufeText(s, ab) {
+  if (s.name === "zusammensetzen") return s.zustand !== "fertig" ? t("bt2_setzt_zusammen")
+    : ab.drin.length < ab.alle ? t("bt2_von_paketen", { n: ab.drin.length, g: ab.alle }) : t("bt2_pakete", { n: ab.drin.length });
+  if (s.name === "gesamtlauf") {
+    if (s.zustand === "rot") return t("bt2_rot_ohne_pakete");
+    if (s.zustand !== "jetzt") return t(s.zustand === "fertig" ? "bt2_gruen" : "bt2_danach");
+    const min = s.lauf && s.lauf.minuten != null ? (s.etwa_min ? t("bt2_min_von", { n: s.lauf.minuten, g: s.etwa_min }) : t("bt2_min", { n: s.lauf.minuten }))
+      : t("bt2_wartet_auf_platz");
+    return s.noch_einmal ? t("bt2_noch_einmal", { x: min }) : min;
+  }
+  return s.zustand === "jetzt" ? t("bt2_liefert_aus") : ab.zustand === "angehalten" ? t("bt2_erst_gruen") : t("bt2_danach");
+}
+function btAblaufKarte(ab) {
+  const halt = ab.zustand === "angehalten";
+  const unter = halt ? t("bt2_lead_klaert") : ab.befunde.length ? t("bt2_rest_geht_weiter", { n: ab.drin.length })
+    : t("bt2_begonnen", { x: btUhr(ab.beginn), n: ab.drin.length });
+  return btKarte(t(halt ? "bt2_angehalten" : "bt2_laeuft_gerade"), ab.version || "–", unter, { schluessel: "ablauf", farbe: halt ? "bernstein" : "",
+    nach: el("div", { class: "bt-stufen" }, ab.stufen.map(s => el("div", { class: "bt-stufe " + s.zustand, "data-stufe": s.name },
+      el("b", {}, t("bt2_stufe_" + s.name)), el("span", {}, btStufeText(s, ab))))) });
+}
+function btAblaufHinweise(m, ab) {
+  const k = [];
+  if (ab.zustand === "angehalten") k.push(el("div", { class: "bt-hinweis" }, el("b", {}, t("bt2_nicht_ausgeliefert")), " ", t("bt2_nicht_ausgeliefert_h")));
+  for (const b of ab.befunde) k.push(el("div", { class: "bt-hinweis", "data-a": b.aufgabe },
+    el("b", {}, t("bt2_bleibt_draussen", { a: `A${b.aufgabe}`, x: b.titel })), " ",
+    b.art === "konflikt" ? t(b.mit.length === 1 ? "bt2_konflikt_mit_h" : "bt2_konflikt_h", { a: `A${b.mit[0]}`, x: b.an || t("bt2_der_bauer") })
+      : t("bt2_rot_h", { n: ab.drin.length })));
+  if (k.length) m.append(el("div", { class: "bt-hinweise" }, k));
 }
 function btVerbrauch(m, d, s) {
   const w = s.woche, ms = s.meilenstein;
