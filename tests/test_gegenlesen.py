@@ -45,7 +45,7 @@ class Ablauf(Basis):
         gegenlesen.abschliessen(self.con, self.pid, self.tid, nr, {"einwaende": "- Abschnitt 2 widerspricht B1.", "usd": 0.0213,
                                                                    "modell": "haiku"}, lauf=77)
         s = self.st()
-        self.assertEqual((s["status"], s["gegenlesen"]), ("dich", None))
+        self.assertEqual((s["status"], s["gegenlesen"], s["einwaende_offen"]["anzahl"]), ("arbeit", None, 1))   # A2305: Einwände halten an
         art, kurz, text = self.post("CC1", "auftrag")[-1]
         self.assertIn("Gegenleser zu Fassung 1 – Einwände", kurz)
         self.assertIn("- Abschnitt 2 widerspricht B1.", text)
@@ -53,8 +53,12 @@ class Ablauf(Basis):
         self.assertIn(f"amw thema pflegen TH{self.tid}", text)
         g = themen.seite(self.con, self.pid, self.tid)["gegengelesen"]
         self.assertEqual((g["fassung"], g["einwaende"], g["usd"], g["lauf"]), (1, "- Abschnitt 2 widerspricht B1.", 0.0213, 77))
-        themen.pflegen(self.con, self.pid, "CC1", self.tid, "Anmeldung mit Firmen-Konto, Abschnitt 2 passt jetzt zu B1.")   # Antwort
-        self.assertEqual(len(self.gestartet), 1)                                              # je Runde ein Gegenleser
+        nr2 = themen.pflegen(self.con, self.pid, "CC1", self.tid, "Anmeldung mit Firmen-Konto, Abschnitt 2 passt jetzt zu B1.")   # Antwort
+        self.assertEqual(self.gestartet[-1], (self.pid, self.tid, nr2))                       # A2305: Antwort auf offene Einwände – wieder gelesen
+        self.assertEqual(self.st()["status"], "arbeit")
+        gegenlesen.abschliessen(self.con, self.pid, self.tid, nr2, {"einwaende": "Keine Einwände.", "usd": 0.01, "modell": "haiku"})
+        themen.pflegen(self.con, self.pid, "CC1", self.tid, "Anmeldung mit Firmen-Konto, Abschnitt 2 passt zu B1.")       # nach „keine“
+        self.assertEqual(len(self.gestartet), 2)                                              # je Runde sonst ein Gegenleser
         self.assertEqual(self.st()["status"], "dich")
         themen.zurueck(self.con, self.pid, kern.ENTWICKLER, self.tid, "Bitte kürzer.")       # neue Runde (Handlung des Menschen)
         nr3 = themen.pflegen(self.con, self.pid, "CC1", self.tid, "Kurz: Firmen-Konto.")

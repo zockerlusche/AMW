@@ -88,7 +88,13 @@ def _gegengelesen(con, pid, tid):
     """A1914: das jüngste Gegenlesen (Fassung, Modell, Einwände oder Fehler, Kosten, Zeit) – oder None."""
     from . import gegenlesen
     e = gegenlesen.letztes(con, pid, tid)
-    return {k: e.get(k) for k in ("fassung", "modell", "einwaende", "fehler", "usd", "lauf", "zeit_utc")} if e else None
+    if not e:
+        return None
+    aus = {k: e.get(k) for k in ("fassung", "modell", "einwaende", "fehler", "usd", "lauf", "zeit_utc")}
+    a = gegenlesen.antwort(con, pid, tid, e.get("fassung"))           # A2305: Antwort des Pflegers und ob noch etwas offen ist
+    aus["antwort"] = {"text": a.get("text"), "von": a["von"], "zeit_utc": a["zeit_utc"]} if a else None
+    aus["offen"] = bool(gegenlesen.offen(con, pid, tid, e.get("fassung")))
+    return aus
 
 
 def neu(con, pid, von, name, pfleger=None, stil=False):
@@ -336,7 +342,7 @@ def _status(con, t):
     if not bleibt_frei:
         vorlagen += [x[:2] for x in bestaetigt]
     letzte_vorlage = max(vorlagen) if vorlagen else None
-    st, grund, liest = "arbeit", None, None
+    st, grund, liest, einwaende = "arbeit", None, None, None
     if letzte_vorlage and (not letzte_mensch or letzte_vorlage > (letzte_mensch["zeit_utc"], letzte_mensch["id"])):
         st = "dich"
         b = _neuer_beschluss(con, t, letzte_vorlage[0])
@@ -347,6 +353,8 @@ def _status(con, t):
             g = gegenlesen.laeuft(con, t["projekt_id"], t["id"], nr)
             if g:
                 st, liest = "arbeit", {"seit_utc": g["zeit_utc"], "modell": g.get("modell"), "fassung": nr}
+            elif (o := gegenlesen.offen(con, t["projekt_id"], t["id"], nr)):   # A2305: Einwände offen → der Pfleger ist dran
+                st, einwaende = "arbeit", {"fassung": nr, "anzahl": gegenlesen.anzahl(o["einwaende"]), "zeit_utc": o["zeit_utc"]}
     elif letzte_frei and frei_gilt:
         seit = (letzte_frei["zeit_utc"], letzte_frei["id"], None)
         if bleibt_frei:                                # „gilt weiter“ nach der Freigabe: erst ein Beschluss danach zählt
@@ -357,7 +365,7 @@ def _status(con, t):
         else:
             st = "frei"
     aus = {"status": st, "text": STATUS_TEXT[st], "grund": grund, "markiert": markiert, "fassung": nr, "freigegeben": frei_nr,
-           "gegenlesen": liest}
+           "gegenlesen": liest, "einwaende_offen": einwaende}
     if freigabe_regel(con, t["projekt_id"]) == "co+lead":          # A1937: wessen Ja fehlt (nur, wo eine Freigabe ansteht)
         aus["nur_mensch"] = nur_mensch(ev)
         if st in ("dich", "pruefen") and nr is not None and not aus["nur_mensch"]:
@@ -423,11 +431,43 @@ def _an_pfleger(con, pid, t):
     return k if k and k != kern.ENTWICKLER else None
 
 
+def _einwaende_sperren(t, s):
+    """A2305 (TH164 F7): keine Freigabe und kein Ja, solange der Gegenleser offene Einwände hat."""
+    e = s.get("einwaende_offen")
+    if e:
+        raise kern.AmwFehler(f"TH{t['id']} Fassung {e['fassung']}: der Gegenleser hat {e['anzahl']} offene Einwände – erst antwortet"
+                             f" der Pfleger (neue Fassung oder amw thema einwaende-erledigt TH{t['id']} --text-datei …), dann wartet"
+                             " das Thema auf die Freigabe")
+
+
+def einwaende_erledigt(con, pid, von, name, text):
+    """A2305: der Pfleger (oder Lead) erledigt die offenen Einwände zur neuesten Fassung begründet – je Einwand ein Satz (eine
+    Zeile). Danach wartet das Thema auf den Menschen; Einwände und Antwort stehen neben dem Knopf."""
+    from . import gegenlesen
+    t = finden(con, pid, name)
+    _lead_oder_pfleger(con, pid, von, t, "Einwände erledigen")
+    f = _fassung(con, t["id"])
+    o = gegenlesen.offen(con, pid, t["id"], f["nr"]) if f else None
+    if not o:
+        raise kern.AmwFehler(f"TH{t['id']}: zur neuesten Fassung gibt es keine offenen Einwände des Gegenlesers")
+    zeilen = [z.strip() for z in (text or "").splitlines() if z.strip()]
+    n = gegenlesen.anzahl(o["einwaende"])
+    if len(zeilen) < n:
+        raise kern.AmwFehler(f"je Einwand ein Satz: {n} Einwände, aber {len(zeilen)} Zeile(n) – eine Zeile je Einwand, warum er erledigt ist")
+    import json
+    with db.schreiben(con):
+        db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=von, art=gegenlesen.ERLEDIGT,
+                     text=json.dumps({"thema": t["id"], "fassung": f["nr"], "text": "\n".join(zeilen)}, ensure_ascii=False))
+    return status(con, finden(con, pid, t["id"]))
+
+
 def _handlung(con, pid, von, name, was):
     _nur_mensch(von, {"freigeben": "Freigeben", "zurueck": "Zurückgeben", "bearbeiten": "Bearbeiten", "markieren": "Löschen markieren",
                       "entmarkieren": "Markierung aufheben"}[was])
     t = finden(con, pid, name)
     s = status(con, t)
+    if was == "freigeben":
+        _einwaende_sperren(t, s)
     if was not in handlungen(s):
         raise kern.AmwFehler(f"TH{t['id']} ist „{'zum Löschen markiert' if s['markiert'] else s['text']}“ – das geht gerade nicht"
                              f" (möglich: {', '.join(handlungen(s))})")
@@ -462,6 +502,7 @@ def ja_geben(con, pid, von, name):
         raise kern.AmwFehler("Ein Ja zur Freigabe geben der Co-Entwickler und der Lead (B2913) – sonst gibt der Mensch frei")
     t = finden(con, pid, name)
     s = status(con, t)
+    _einwaende_sperren(t, s)
     if s.get("nur_mensch"):
         raise kern.AmwFehler(f"TH{t['id']} bleibt beim Menschen (Löschen, Kosten, Schema oder Außenwirkung) – er gibt es frei")
     if "freigeben" not in handlungen(s) or s["fassung"] is None:

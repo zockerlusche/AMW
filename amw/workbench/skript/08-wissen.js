@@ -67,6 +67,7 @@ async function sichtThemen() {
   const raster = el("div", { class: "th-raster" + (zustand.themaOffen ? " offen" : "") });
   const links = el("div", { class: "th-liste" }), rechts = el("div", { class: "th-thema" });
   const thLiest = g => t("th2_gegenlesen", { z: new Date(g.seit_utc).toLocaleTimeString(gebiet(), { hour: "2-digit", minute: "2-digit" }) });
+  const thEinw = e => e.anzahl === 1 ? t("th2_einwand_offen1") : t("th2_einwaende_offen", { n: e.anzahl });   /* A2305 */
   const etikett = z => el("span", { class: "th-status " + (z.markiert ? "loeschen" : z.status) }, z.markiert ? t("th2_markiert") : t("th2_" + z.status));
   const zeichneListe = () => links.replaceChildren(...liste.map(x => el("div", {
     class: "th-zeile" + (x.id === offen ? " gewaehlt" : "") + (x.zustand.markiert ? " markiert" : ""), "data-th": x.id,
@@ -78,7 +79,8 @@ async function sichtThemen() {
         onclick: e => { e.preventDefault(); e.stopPropagation(); zustand.planReiter = "meilensteine"; zeige("planung"); } },
         t(p.was === "grob" ? "th2_plan_grob" : "th2_plan_fein", { m: p.m }))),
       x.zustand.grund ? el("span", { class: "th-grund-zeile" }, t("th2_grund", { x: x.zustand.grund })) : null,   /* P306 (2): Grund auch in der Liste */
-      x.zustand.gegenlesen ? el("span", { class: "th-grund-zeile" }, thLiest(x.zustand.gegenlesen)) : null),          /* A1914: nur der Status als Fakt */
+      x.zustand.gegenlesen ? el("span", { class: "th-grund-zeile" }, thLiest(x.zustand.gegenlesen)) : null,          /* A1914: nur der Status als Fakt */
+      x.zustand.einwaende_offen ? el("span", { class: "th-grund-zeile th-einwaende" }, thEinw(x.zustand.einwaende_offen)) : null),   /* A2305 */
     etikett(x.zustand))));
   async function zeichneThema() {
     if (!offen) { rechts.replaceChildren(el("div", { class: "leer" }, t("th2_waehlen"))); return; }
@@ -118,11 +120,16 @@ async function sichtThemen() {
       (z.ja_fehlt || []).length ? el("div", { class: "th-grund" }, t("th2_ja_fehlt", { x: z.ja_fehlt.join(", ") })) : null,   /* A1937 */
       z.nur_mensch ? el("div", { class: "th-grund" }, t("th2_nur_mensch")) : null,
       z.gegenlesen ? el("div", { class: "th-grund" }, thLiest(z.gegenlesen)) : null,                /* A1914: wer, seit wann */
-      !z.gegenlesen && s.gegengelesen ? el("details", { class: "th-gegengelesen", "data-th-gegen": s.gegengelesen.fassung },   /* A1914: danach das Ergebnis */
+      z.einwaende_offen ? el("div", { class: "th-grund th-einwaende" }, thEinw(z.einwaende_offen)) : null,   /* A2305: kein Knopf, der Pfleger ist dran */
+      !z.gegenlesen && s.gegengelesen ? el("details", { class: "th-gegengelesen", "data-th-gegen": s.gegengelesen.fassung,   /* A1914: danach das Ergebnis */
+        open: s.gegengelesen.offen || s.gegengelesen.antwort ? true : null },                  /* A2305: Einwände offen oder beantwortet – gleich sichtbar */
         el("summary", { class: "sehrleise" }, t("th2_gegengelesen", { n: s.gegengelesen.fassung, m: s.gegengelesen.modell || "–",
           k: typeof s.gegengelesen.usd === "number" ? s.gegengelesen.usd.toFixed(2) + " $" : t("th2_kosten_unbekannt") })),
         s.gegengelesen.fehler ? el("p", { class: "leise" }, t("th2_gegen_fehler", { x: s.gegengelesen.fehler }))
-          : el("div", { class: "md" }, markdown(s.gegengelesen.einwaende || ""))) : null,
+          : el("div", { class: "md" }, markdown(s.gegengelesen.einwaende || "")),
+        s.gegengelesen.antwort ? el("div", { class: "th-antwort", "data-th-antwort": "1" },                /* A2305: Antwort des Pflegers */
+          el("div", { class: "sehrleise" }, t("th2_antwort", { v: s.gegengelesen.antwort.von })),
+          el("div", { class: "md" }, markdown(s.gegengelesen.antwort.text || ""))) : null) : null,
       el("div", { class: "th-knoepfe" }, ...knoepfe), kasten,
       el("div", { class: "th-text md" }, text ? markdown(text) : el("p", { class: "leise" }, t("th2_ohne_text")))].filter(Boolean));
   }

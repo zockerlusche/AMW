@@ -939,7 +939,8 @@ dass der Pfleger daran denken muss.
 
 - **Auslöser:** `thema pflegen` eines Agenten (nicht der Mensch, nicht `bestaetigen`). Je Runde ein Gegenleser: Kam seit der
   letzten Handlung des Menschen (freigeben, zurück, bearbeiten) schon einer, ist die neue Fassung die Antwort darauf und geht
-  ohne zweites Gegenlesen weiter.
+  ohne zweites Gegenlesen weiter – außer das letzte Gegenlesen brachte Einwände, die noch offen sind: dann liest er die neue
+  Fassung wieder (A2305).
 - **Was läuft:** ein losgelöster Prozess (`amw-gegenlesen.py`) meldet sich als leichter Lauf in der Lauf-Schlange an und startet
   einen frischen `claude -p` wie ein Arbeiter, aber nur lesend: Werkzeuge Glob/Grep/Read, `--restricted`, dontAsk, kein Bash,
   kein Schreiben, kein Netz, kein Connector, in einem leeren eigenen Ordner mit genau `thema.md`, `beschluesse.md` und – falls es
@@ -947,8 +948,14 @@ dass der Pfleger daran denken muss.
   Werkzeug außerhalb der Liste beendet den Lauf.
 - **Danach:** Einwände als Auftrag an den Pfleger (ohne Einwände eine Meldung), mit Modell, Kosten und Lauf. Kosten stehen im
   Ergebnis des Laufs und im Ereignis `thema_gegengelesen`. Ein Fehler wird gemeldet und hält das Thema nicht auf.
+- **Einwände halten das Thema an (A2305, TH164 F7):** Ist das Ergebnis nicht genau „Keine Einwände.“, bleibt das Thema „in
+  Arbeit“ – ohne Freigabe-Knopf, nicht unter „Für dich“; `thema freigeben` und das Ja von Co und Lead werden mit Grund abgewiesen.
+  Weiter geht es, wenn der Pfleger eine neue Fassung liefert (sie wird wieder gegengelesen) oder die Einwände begründet erledigt:
+  `amw thema einwaende-erledigt TH12 --text-datei …`, je Einwand eine Zeile (Pfleger oder Lead; Ereignis
+  `thema_einwaende_erledigt`). Dann wartet das Thema auf den Menschen, Einwände und Antwort stehen auf der Themen-Seite.
 - **Für den Menschen:** solange er liest, Status „in Arbeit“ mit „wird gegengelesen · seit HH:MM“ (Liste und Thema), das Thema
-  ist nicht unter „Für dich“; danach „wartet auf dich“ und das Ergebnis zum Aufklappen. Endet ein Gegenleser nicht, zählt er
+  ist nicht unter „Für dich“; danach „wartet auf dich“ und das Ergebnis zum Aufklappen (bei offenen Einwänden „in Arbeit“ mit
+  „Einwände offen – der Pfleger ist dran“ und dem Ergebnis aufgeklappt). Endet ein Gegenleser nicht, zählt er
   nach 2 h nicht mehr.
 - **Einstellung:** `themen_gegenlesen` = opus (Vorgabe seit A1930, Opus/high nach TH159) | haiku | sonnet | aus – Lead oder Mensch. Rollen Gliederung und Machbarkeit
   sind vorbereitet (`gegenlesen.ROLLEN`), aber nicht gebaut. Tests stoßen nie einen echten Gegenleser an (`AMW_GEGENLESEN_AUS`).

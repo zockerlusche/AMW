@@ -4,13 +4,15 @@ Liefert ein Pfleger (Agent) eine neue Fassung eines Themas, stößt die AMW EINE
 nur liest (Glob/Grep/Read im eigenen Ordner, kein Bash, kein Schreiben, --restricted wie die Arbeiter). Er läuft als
 angemeldeter Lauf der Lauf-Schlange (leicht) in einem losgelösten Prozess, bekommt die Fassung, die geltenden Beschlüsse und
 die zuletzt freigegebene Fassung als Dateien und antwortet mit Einwänden als Text. Die gehen als Auftrag an den Pfleger – er
-liefert eine neue Fassung oder lässt sie so. Erst wenn der Gegenleser fertig ist, steht das Thema auf „wartet auf dich“;
+liefert eine neue Fassung (die der Gegenleser wieder liest) oder erledigt sie begründet, je Einwand ein Satz (A2305, Ereignis
+thema_einwaende_erledigt). Erst wenn der Gegenleser fertig ist und keine Einwände offen sind, steht das Thema auf „wartet auf dich“;
 solange er liest, sieht der Mensch „wird gegengelesen · seit …“ (themen.status). Eine Fassung, die nach dem Gegenlesen als
 Antwort darauf kommt (seit der letzten Handlung des Menschen), wird nicht noch einmal gegengelesen – je Runde ein Gegenleser.
 
 Ereignisse (plan_ereignis, ohne Schemaänderung, Text JSON mit "thema" vorn wie alle Themen-Ereignisse):
   thema_gegenlesen    {"thema", "fassung", "rolle", "modell", "prozess"}            – angestoßen
   thema_gegengelesen  {"thema", "fassung", "rolle", "modell", "einwaende", "usd", "lauf", "fehler"} – fertig (auch mit Fehler)
+  thema_einwaende_erledigt {"thema", "fassung", "text"}                              – Antwort des Pflegers (A2305)
 
 Einstellung je Projekt: themen_gegenlesen = haiku (Vorgabe) | sonnet | aus (Lead oder Mensch, amw projekt einstellen).
 Weitere Rollen (Gliederung, Machbarkeit) sind in ROLLEN vorbereitet, aber nicht gebaut.
@@ -27,6 +29,7 @@ import time
 from . import db, kern, planer_fortschritt
 
 ANGESTOSSEN, FERTIG = "thema_gegenlesen", "thema_gegengelesen"
+ERLEDIGT = "thema_einwaende_erledigt"        # A2305: der Pfleger erledigt die Einwände begründet (je Einwand ein Satz)
 EINSTIEG = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "amw-gegenlesen.py")
 OHNE_FENSTER = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 LAEUFT_H = 2                 # so lange gilt ein Gegenleser ohne Ende als laufend (fällt der Prozess weg, sperrt er das Thema nicht)
@@ -51,7 +54,7 @@ def einstellung(con, pid):
 
 
 def _ereignisse(con, pid, tid, art=None):
-    arten = (art,) if art else (ANGESTOSSEN, FERTIG)
+    arten = (art,) if isinstance(art, str) else tuple(art or (ANGESTOSSEN, FERTIG))
     aus = []
     for r in con.execute(f"SELECT id, art, von, zeit_utc, text FROM plan_ereignis WHERE projekt_id = ? AND art IN ({','.join('?' * len(arten))})"
                          " AND text LIKE ? ORDER BY id", (pid, *arten, f'{{"thema": {tid},%')):
@@ -82,13 +85,50 @@ def letztes(con, pid, tid):
     return ev[-1] if ev else None
 
 
+def keine_einwaende(text):
+    """Genau „Keine Einwände.“ (Groß/klein und Schlusspunkt egal) – alles andere sind Einwände."""
+    return (text or "").strip().rstrip(".").lower() == "keine einwände"
+
+
+def anzahl(text):
+    """Wie viele Einwände: Zeilen mit „- “ (mindestens einer, wenn es Einwände sind)."""
+    return max(1, sum(1 for z in (text or "").splitlines() if z.lstrip().startswith(("- ", "* "))))
+
+
+def _mit_einwaenden(e):
+    return bool(e and not e.get("fehler") and e.get("einwaende") and not keine_einwaende(e["einwaende"]))
+
+
+def offen(con, pid, tid, fassung):
+    """A2305 (TH164 F7): offene Einwände zu genau dieser Fassung – das jüngste fertige Gegenlesen mit Einwänden, ohne „erledigt“
+    des Pflegers danach. Rückgabe das Ereignis oder None. Bis dahin bleibt das Thema in Arbeit (themen._status)."""
+    ev = [e for e in _ereignisse(con, pid, tid, (FERTIG, ERLEDIGT)) if e.get("fassung") == fassung]
+    fertig = [e for e in ev if e["art"] == FERTIG]
+    if not fertig or not _mit_einwaenden(fertig[-1]):
+        return None
+    return None if any(e["art"] == ERLEDIGT and e["id"] > fertig[-1]["id"] for e in ev) else fertig[-1]
+
+
+def antwort(con, pid, tid, fassung):
+    """A2305: die Antwort des Pflegers auf die Einwände zu dieser Fassung (Ereignis „erledigt“ nach dem Gegenlesen) oder None."""
+    ev = [e for e in _ereignisse(con, pid, tid, (FERTIG, ERLEDIGT)) if e.get("fassung") == fassung]
+    fertig = [e["id"] for e in ev if e["art"] == FERTIG]
+    erledigt = [e for e in ev if e["art"] == ERLEDIGT and (not fertig or e["id"] > fertig[-1])]
+    return erledigt[-1] if erledigt else None
+
+
 def _schon_in_dieser_runde(con, pid, tid):
-    """Gab es seit der letzten Handlung des Menschen schon ein Gegenlesen? Dann ist die neue Fassung die Antwort darauf."""
+    """Gab es seit der letzten Handlung des Menschen schon ein Gegenlesen? Dann ist die neue Fassung die Antwort darauf – außer
+    das letzte Gegenlesen brachte Einwände, die noch offen sind (A2305): dann liest der Gegenleser die neue Fassung wieder."""
     from . import themen
     mensch = [e for e in themen._ereignisse(con, pid, tid) if e["art"] in (themen.EREIGNIS["freigegeben"], themen.EREIGNIS["zurueck"],
                                                                           themen.EREIGNIS["bearbeitet"])]
     seit = mensch[-1]["id"] if mensch else 0
-    return any(e["id"] > seit for e in _ereignisse(con, pid, tid, ANGESTOSSEN))
+    an = [e for e in _ereignisse(con, pid, tid, ANGESTOSSEN) if e["id"] > seit]
+    if not an:
+        return False
+    fertig = [e for e in _ereignisse(con, pid, tid, FERTIG) if e["id"] > an[-1]["id"]]
+    return not (fertig and offen(con, pid, tid, fertig[-1].get("fassung")))
 
 
 def _spawn(pid, tid, fassung, umgebung=None):
@@ -190,13 +230,15 @@ def abschliessen(con, pid, tid, fassung, aus, lauf=None):
                 kern._posten(con, pid, "AMW", an, "meldung", f"Thema „{name}“: Gegenlesen von Fassung {fassung} ging nicht",
                              f"TH{tid}: {aus['fehler']}\nDie Fassung wartet trotzdem auf {kern.entwickler_name(con, pid)}.")
             else:
-                keine = aus["einwaende"].strip().rstrip(".").lower() == "keine einwände"
+                keine = keine_einwaende(aus["einwaende"])
                 kern._posten(con, pid, "AMW", an, "meldung" if keine else "auftrag",
                              f"Thema „{name}“: Gegenleser zu Fassung {fassung} – " + ("keine Einwände" if keine else "Einwände"),
                              f"TH{tid} Fassung {fassung}, gegengelesen ({aus.get('modell')}, {kosten}" + (f", L{lauf}" if lauf else "")
                              + f"):\n\n{aus['einwaende']}\n\n"
-                             + ("" if keine else f"Neue Fassung: amw thema pflegen TH{tid} --text-datei … – oder so lassen. ")
-                             + f"Die Fassung wartet jetzt auf {kern.entwickler_name(con, pid)}.")
+                             + (f"Die Fassung wartet jetzt auf {kern.entwickler_name(con, pid)}." if keine else
+                                f"Das Thema bleibt in Arbeit, bis du antwortest (A2305): neue Fassung – amw thema pflegen TH{tid}"
+                                f" --text-datei … – oder je Einwand ein Satz, warum er erledigt ist – amw thema einwaende-erledigt"
+                                f" TH{tid} --text-datei …. Erst dann wartet sie auf {kern.entwickler_name(con, pid)}."))
 
 
 def ausfuehren(con, pid, tid, fassung, prog=None, zusatz=None):

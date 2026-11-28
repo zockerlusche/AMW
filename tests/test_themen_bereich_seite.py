@@ -144,7 +144,8 @@ class ThemenTor(Rundgang):
 
 class ThemenGegenlesen(Rundgang):
     """A1914: liest ein Gegenleser, steht in Liste und Thema nur der Status als Fakt („wird gegengelesen · seit …“, in Arbeit);
-    danach das Ergebnis zum Aufklappen (Fassung, Modell, Kosten, Einwände). Bilder über AMW_RUNDGANG_BILDER."""
+    danach das Ergebnis zum Aufklappen (Fassung, Modell, Kosten, Einwände) – mit offenen Einwänden in Arbeit ohne Knopf (A2305).
+    Bilder über AMW_RUNDGANG_BILDER."""
 
     def daten(self):
         from amw import gegenlesen
@@ -174,7 +175,9 @@ class ThemenGegenlesen(Rundgang):
         self.assertEqual(self.tab.js("document.querySelector('.th-gegengelesen summary').textContent"),
                          "Gegengelesen: Fassung 1 · haiku · 0.02 $")
         self.assertIn("nicht erklärt", self.tab.js("document.querySelector('.th-gegengelesen').textContent"))
-        self.assertTrue(self.tab.js("!!document.querySelector('.th-knoepfe button[data-h=freigeben]')"))   # danach: bei dir
+        self.assertFalse(self.tab.js("!!document.querySelector('.th-knoepfe button[data-h=freigeben]')"))  # A2305: Einwände offen – kein Knopf
+        self.assertEqual(self.tab.js("document.querySelector('.th-thema .th-einwaende').textContent"),
+                         "2 Einwände des Gegenlesers offen – der Pfleger ist dran")
 
     def test_bilder(self):
         liste = "document.querySelector('.th-liste .th-zeile')"

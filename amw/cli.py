@@ -2932,7 +2932,7 @@ def cmd_rezept(a, con):
 
 
 # A2087: welche Unterbefehle --text/--text-datei überhaupt nehmen – bei allen anderen ging der Text still verloren
-TEXT_AKTIONEN = {"aufgabe": ("plan", "nachtrag"), "thema": ("hinweis", "pflegen"), "termin": ("bereit",),
+TEXT_AKTIONEN = {"aufgabe": ("plan", "nachtrag"), "thema": ("hinweis", "pflegen", "einwaende-erledigt"), "termin": ("bereit",),
                  "frage": ("antworten", "nachtrag", "weiterleiten"), "runde": ("schreiben",), "spec": ("schreiben",), "hinweis": ("setzen",),
                  "ki": ("vermerk",), "beschluss": ("neu",), "dokument": ("kommentar", "ueberarbeiten"), "notiz": ("setzen",),
                  "regelwerk": ("uebernehmen",), "release": ("merge", "version")}
@@ -3277,6 +3277,9 @@ def cmd_thema(a, con):
         print(f"TH{t['id']}: Pfleger {t['pfleger'] or '–'}" + (" · Projekt-Stil" if t["stil"] else ""))
     elif a.aktion == "pflegen":
         print(f"Fassung {themen.pflegen(con, pid, _von(a), a.name, _text(a))} gespeichert")
+    elif a.aktion == "einwaende-erledigt":                # A2305: danach wartet das Thema auf den Menschen
+        s = themen.einwaende_erledigt(con, pid, _von(a), a.name, _text(a))
+        print(f"Einwände erledigt – das Thema ist jetzt „{s['text']}“")
     elif a.aktion == "bestaetigen":
         themen.bestaetigen(con, pid, _von(a), a.name)
         print("Zusammenfassung bestätigt – gilt weiter")
@@ -4201,12 +4204,14 @@ def parser():
                                    " hinweis grob|TH12 --text … [--zu TH3|M2|P4|A123] (Ergänzung an den Planer) |"
                                    " ueberarbeiten grob|TH12 (Planer legt mit den offenen Hinweisen eine neue Fassung vor; Mensch, Lead, Co) – A2028 |"
                                    " entwurf-warten TH12 --grund … (offenen Entwurf zurückstellen; Lead, Co, Mensch) | entwurf-weiter TH12"
-                                   " (wieder freischalten) – A2118")
+                                   " (wieder freischalten) – A2118 | einwaende-erledigt TH12 --text-datei … (offene Einwände des"
+                                   " Gegenlesers begründet erledigen, je Einwand eine Zeile; Pfleger oder Lead) – A2305")
     x.add_argument("aktion", nargs="?", default="liste", choices=["liste", "zeige", "neu", "einstellen", "pflegen", "bestaetigen",
                                                                   "dokument", "status", "freigeben", "zurueck", "markieren",
                                                                   "entmarkieren", "nur_mensch", "nicht_nur_mensch", "vermerk", "luecken", "planen", "plan", "plan-ja", "anhalten",
                                                                   "uebernehmen", "konzept-abschliessen", "grobplan", "grobplan-ja",
-                                                                  "hinweis", "ueberarbeiten", "entwurf-warten", "entwurf-weiter"])
+                                                                  "hinweis", "ueberarbeiten", "entwurf-warten", "entwurf-weiter",
+                                                                  "einwaende-erledigt"])
     x.add_argument("--zu", help="hinweis: die Karte – TH3, M2, P4 oder A123 (ohne: der ganze Plan) – A2028")
     x.add_argument("--fassung", type=int, help="grobplan, grobplan-ja: diese Fassung des Grobplans statt der neuesten – A2030")
     x.add_argument("--neu", action="store_true", help="grobplan: den Grob-Planer neu planen lassen (neue Fassung) – A2030")
