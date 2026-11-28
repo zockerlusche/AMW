@@ -643,6 +643,9 @@ main.geteilt-seite { padding-bottom: 16px; }
 .nr-wahl { margin: 0 2px 0 0; } .nr-hinweis { margin: -4px 0 10px; } .nr-sammel { display: flex; gap: 12px; align-items: center; margin: -4px 0 8px; } .nr-sammel:empty { display: none; } .nr-sammel label { display: inline-flex; align-items: center; gap: 4px; }
 .tc-liste { border: 1px solid var(--linie); border-radius: 6px; background: var(--flaeche); }
 .tc-eintrag { padding: 10px 12px; border-bottom: 1px solid var(--linie); display: grid; gap: 4px; } .tc-eintrag:last-child { border-bottom: 0; }
+/* A2223 (TH156 Regel 8): die Spalte des Eintrags wächst nicht mit dem längsten Wort (Grid nimmt sonst dessen Breite, 575 statt 390 px) –
+   so greift der Umbruch aus main (overflow-wrap: break-word, A1707) auch hier, am Handy ragt nichts über den Rand */
+.tc-liste { min-width: 0; } .tc-eintrag { grid-template-columns: minmax(0, 1fr); } .tc-eintrag > *, .tc-eintrag .nr-kopf > * { min-width: 0; }
 .tc-text summary { cursor: pointer; color: var(--leise); font-size: 12.5px; } .nr-eintrag.neu .nr-kurz { font-weight: 650; } .nr-eintrag.weg { opacity: .55; }
 .nr-kopf { display: flex; gap: 6px; align-items: baseline; font-size: 13px; color: var(--leise); flex-wrap: wrap; } .nr-kopf b { color: var(--tinte); }
 .nr-zeit { margin-left: auto; font-size: 12px; color: var(--sehrleise); }
