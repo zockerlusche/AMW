@@ -16,7 +16,7 @@ T0 = datetime.datetime(2026, 11, 17, 8, 0, tzinfo=datetime.timezone.utc)
 z = lambda m: (T0 + datetime.timedelta(minutes=m)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-class Messung(unittest.TestCase):
+class Grund(unittest.TestCase):
     def setUp(self):
         self.ordner = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.ordner.cleanup)
@@ -39,6 +39,8 @@ class Messung(unittest.TestCase):
             db.einfuegen(self.con, "wartegrund", projekt_id=self.pid, aufgabe_id=aid, art=art, bezug=bezug, angelegt_utc=z(von),
                          angelegt_von="CC1", erledigt_utc=z(bis) if bis is not None else None, erledigt_durch="x" if bis is not None else None)
 
+
+class Messung(Grund):
     def test_zeiten_nach_d1258_abschnitt_8(self):
         """Wartezeit = vor dem Start (startklar≈angelegt → begonnen) + Wartegründe beim Bauen (Überlappung einmal)
         + nach der Abgabe (erste Prüfbitte → fertig); aktiv = begonnen → Abgabe ohne Wartegründe."""
@@ -126,6 +128,83 @@ class Messung(unittest.TestCase):
         self.assertIn("7 Tage davor", aus.getvalue())
         self.assertIn("messung", bruecke.ERLAUBT)
         self.assertIn("kosten", bruecke.ERLAUBT)
+
+
+class Limits(Grund):
+    """A2288: Limit- und Rate-Limit-Abbrüche der AMW-Sitzungen (Hook) und der p-Läufe bleiben einzeln; andere Projekte erst,
+    wenn der Mensch sie in limit_projekte aufnimmt (Lead 28.11., #35565)."""
+
+    def setUp(self):
+        super().setUp()
+        with db.schreiben(self.con):
+            self.con.execute("UPDATE projekt SET name = 'AMW' WHERE id = ?", (self.pid,))
+            self.pid2 = db.einfuegen(self.con, "projekt", name="GlassWorld", angelegt_utc=db.jetzt())
+        kern.agent_neu(self.con, self.pid2, "X1")
+        for k, s in (("CC1", "s-1"), ("X1", "s-2")):
+            a = self.con.execute("SELECT id FROM agent WHERE kennung = ?", (k,)).fetchone()[0]
+            with db.schreiben(self.con):
+                db.einfuegen(self.con, "sitzung", agent_id=a, claude_sitzung=s, gestartet_utc=db.jetzt())
+        p = mock.patch.dict(os.environ, {"AMW_DB": self.pfad, "LOCALAPPDATA": self.ordner.name})   # Vorgabe limit_projekte = AMW
+        p.start()
+        self.addCleanup(p.stop)
+
+    def hook(self, sitzung, **e):
+        from amw import hook
+        hook.ereignis({"hook_event_name": "StopFailure", "session_id": sitzung, **e})
+
+    def test_zwei_ereignisse_einer_sitzung_bleiben_beide(self):
+        self.hook("s-1", error_type="rate_limit", error_details="429 Too Many Requests")
+        self.hook("s-1", error_type="rate_limit", error_details="You've hit your limit · resets 3pm")
+        ls = messung.limits(self.con, self.pid)
+        self.assertEqual([(e["art"], e["quelle"], e["sitzung"], e["agent"]) for e in ls],
+                         [("rate_limit", "hook", "s-1", "CC1"), ("limit", "hook", "s-1", "CC1")])
+        self.assertEqual(self.con.execute("SELECT ereignis FROM sitzung WHERE claude_sitzung = 's-1'").fetchone()[0], "fehler")
+
+    def test_anderes_projekt_wird_nicht_gespeichert(self):
+        from amw import einstellungen
+        self.assertEqual(einstellungen.wert("limit_projekte"), ["AMW"])
+        self.hook("s-2", error="rate_limit", error_details="429")                  # GlassWorld: nicht gespeichert
+        self.hook("s-1", error_type="server_error", error_details="500")          # kein Limit
+        self.hook("s-9", error_type="rate_limit")                                  # unbekannte Sitzung: Lücke
+        aid2 = self.aufgabe("p", 0, 10)
+        with db.schreiben(self.con):
+            self.con.execute("UPDATE aufgabe SET projekt_id = ? WHERE id = ?", (self.pid2, aid2))
+        abgewiesen = {"type": "rate_limit_event", "rate_limit_info": {"status": "rejected"}}
+        self.assertIsNone(messung.limit_aus_lauf(self.con, self.pid2, aid2, {"ergebnis": None}, ereignisse=[abgewiesen]))
+        self.assertEqual(self.con.execute("SELECT count(*) FROM plan_ereignis WHERE art = ?", (messung.LIMIT_ART,)).fetchone()[0], 0)
+        einstellungen.speichern({"limit_projekte": "AMW, GlassWorld"})            # nach dem Ja des Menschen: dazu
+        self.hook("s-2", error="rate_limit", error_details="429")
+        self.assertEqual([(e["agent"], e["art"]) for e in messung.limits(self.con, self.pid2)], [("X1", "rate_limit")])
+        self.assertEqual(messung.limits(self.con, self.pid), [])
+
+    def test_grenze_erweitert_nur_der_mensch(self):
+        from amw import einstellungen
+        with self.assertRaisesRegex(kern.AmwFehler, "limit_projekte: stellt nur der Mensch"):
+            cli.cmd_pc(cli.argparse.Namespace(aktion="einstellen", wert="limit_projekte=AMW,GlassWorld", von="TL", projekt="AMW"), self.con)
+        self.assertEqual(einstellungen.wert("limit_projekte"), ["AMW"])
+
+    def test_p_lauf_aus_protokoll(self):
+        aid = self.aufgabe("p", 0, 10)
+        warnung = {"type": "rate_limit_event", "rate_limit_info": {"status": "allowed_warning", "rateLimitType": "seven_day"}}
+        abgewiesen = {"type": "rate_limit_event", "rate_limit_info": {"status": "rejected", "rateLimitType": "five_hour",
+                                                                       "resetsAt": 1795842000}}
+        erg = {"type": "result", "subtype": "success", "is_error": True, "result": "Claude AI usage limit reached", "session_id": "p-1"}
+        self.assertIsNone(messung.limit_aus_lauf(self.con, self.pid, aid, {"ergebnis": None}, ereignisse=[warnung]))
+        e = messung.limit_aus_lauf(self.con, self.pid, aid, {"ergebnis": erg, "sitzung": "p-1"}, ereignisse=[warnung, abgewiesen, erg])
+        assert e is not None
+        self.assertEqual((e["art"], e["quelle"], e["fenster"], e["zurueck_utc"]), ("limit", "p", "five_hour", "2026-11-28T05:00:00Z"))
+        messung.limit_aus_lauf(self.con, self.pid, aid, {"ergebnis": None, "sitzung": "p-2"}, ereignisse=[abgewiesen])
+        self.assertEqual([(x["sitzung"], x["aufgabe_id"]) for x in messung.limits(self.con, self.pid)], [("p-1", aid), ("p-2", aid)])
+
+    def test_abruf_mit_luecken(self):
+        self.hook("s-1", error_type="rate_limit", error_details="You've hit your limit")
+        aus = io.StringIO()
+        with contextlib.redirect_stdout(aus):
+            cli.main(["messung", "--limits", "--projekt", "AMW", "--von", "CC1"])
+        t = aus.getvalue()
+        self.assertIn("Limit  Sitzung CC1 · Sitzung s-1", t)
+        self.assertIn("Lücke: Sitzungen ohne AMW-Hook", t)
+        self.assertIn("Lücke: Projekte außerhalb der Einstellung limit_projekte", t)
 
 
 if __name__ == "__main__":

@@ -827,7 +827,7 @@ options:
 ```
 usage: amw messung [-h] [--seit SEIT] [--agent AGENT] [--vergleich] [--hebel7]
                    [--basis] [--p] [--tage TAGE] [--prognose] [--gesamt]
-                   [--kosten] [--anfragen] [--zeilen ZEILEN]
+                   [--kosten] [--anfragen] [--limits] [--zeilen ZEILEN]
                    [--zaehlen {an,aus}] [--von VON] [--projekt PROJEKT]
                    [nr]
 
@@ -860,6 +860,10 @@ options:
   --anfragen          langsame Anfragen der Workbench (ab 1 s) aus dienst.log:
                       je Ansicht und Projekt Median von Dauer, Abfragen,
                       Datenbank, Schreibsperre, Rest – A2144
+  --limits            Limit- und Rate-Limit-Abbrüche der Sitzungen und p-Läufe
+                      (Projekte aus limit_projekte), jeder einzeln (Zeit,
+                      Sitzung, Art); mit --seit, --agent; nennt die Lücken –
+                      A2288
   --zeilen ZEILEN     mit --anfragen: die neuesten n Zeilen je Ansicht
                       (Vorgabe 50)
   --zaehlen {an,aus}  mit --anfragen: die Abfragen je Anfrage zählen (Lead

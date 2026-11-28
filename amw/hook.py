@@ -348,6 +348,9 @@ def ereignis(eingabe):
         with db.schreiben(con):
             con.execute("UPDATE sitzung SET ereignis = ?, ereignis_text = ?, ereignis_utc = ? WHERE claude_sitzung = ?"
                         " AND zustand = 'aktiv'", (z[0], z[1], db.jetzt(), eingabe["session_id"]))
+        if z[0] == "fehler":                        # A2288: Limit-Abbrüche bleiben als eigene Ereignisse (sitzung hält nur den letzten)
+            from . import messung
+            messung.limit_aus_hook(con, eingabe)
     finally:
         con.close()
 

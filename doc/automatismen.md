@@ -644,6 +644,12 @@ Schwelle liegt oder die Einstellung aus ist. Einstellen: Workbench › Einstellu
 im eigenen Terminal. Ein Wert im Projekt gilt nur,
 wenn er strenger (kleiner) ist; abschalten kann ein Projekt den Halt nicht mehr allein.
 
+**Limit-Abbrüche aufzeichnen (A2288):** Bricht eine angemeldete Sitzung am Limit ab (StopFailure-Hook) oder wird ein p-Lauf
+abgewiesen (rate_limit_event „rejected“ oder Ergebnis mit Limit-Fehler), hält die AMW das als eigenes Ereignis fest
+(`plan_ereignis` „limit_ereignis“: Zeit, Projekt, Sitzung, Art Limit oder Rate-Limit). Frühere bleiben stehen. Abruf:
+`amw messung --limits` (mit den Lücken). Aufgezeichnet werden nur Projekte aus `amw pc einstellen limit_projekte=…`
+(Vorgabe AMW; erweitern nur der Mensch im eigenen Terminal). Andere Projekte werden weder gelesen noch gespeichert.
+
 ### Pause für alles (A2042, D1531 §1/§7)
 
 - **Schalter:** `amw pause an [--bis HH:MM|2h|90min] [--grund …]` · `amw pause aus` · `amw pause zeige` (Lead oder Mensch; der
@@ -1345,6 +1351,7 @@ tausende Zeilen auf – und fiel bisher erst im Review auf (P309).
 | `amw pc einstellen` | `projekt_rang` | Rangfolge der Projekte für den Disponenten (nur der Mensch im eigenen Terminal) |
 | `amw pc einstellen` | `plaetze_pc` | höchstens so viele p-Arbeiter gleichzeitig über alle Projekte (0 = keine Grenze) |
 | `amw pc einstellen` | `limit_halt` | Halt beim Wochenlimit für alle Projekte (Vorgabe 95, 0 = aus; ein Projekt nur strenger) |
+| `amw pc einstellen` | `limit_projekte` | Limit-Abbrüche nur aus diesen Projekten aufzeichnen (Vorgabe AMW; nur der Mensch im eigenen Terminal) – A2288 |
 | `amw projekt einstellen` | `sicherung_ziel` | wohin die tägliche Sicherung aller Zweige und Tags geht (Lead oder Mensch, ohne Zugangsdaten) |
 | `amw projekt einstellen` | `thema_freigabe` | `mensch` (Vorgabe) oder `co+lead`: wer Themen freigibt (Lead oder Mensch stellt um, A1951) |
 | `amw projekt einstellen` | `grobplan_freigabe`, `feinplan_freigabe`, `abschluss_freigabe` | `mensch` (Vorgabe) oder `co+lead`: wer Meilensteine, Pläne und Abschlüsse freigibt (Lead oder Mensch stellt um, A2032) |

@@ -1797,6 +1797,22 @@ def cmd_messung(a, con):
     pid = _projekt(con, a)
     if getattr(a, "anfragen", False):                # A2144: langsame Anfragen je Ansicht, aus dienst.log
         return _anfragen(a, con, pid)
+    if getattr(a, "limits", False):                  # A2288: Limit- und Rate-Limit-Abbrüche, jeder einzeln
+        seit = (a.seit.strip() if re.fullmatch(r"\d{4}-\d{2}-\d{2}T[\d:]+Z?", a.seit.strip()) else _datum(a.seit)) if a.seit else None
+        ls = messung.limits(con, pid, seit=seit, agent=a.agent)
+        namen = {"limit": "Limit", "rate_limit": "Rate-Limit"}
+        if not ls:
+            print("Keine Limit-Abbrüche aufgezeichnet" + (" seitdem" if seit else "") + ".")
+        for e in ls:
+            print(f"{_zeit(e['zeit_utc'])}  {namen.get(e.get('art'), e.get('art'))}  " + ("p-Lauf" if e.get("quelle") == "p" else "Sitzung")
+                  + f" {e.get('agent') or '–'}" + (f" A{e['aufgabe_id']}" if e.get("aufgabe_id") else "")
+                  + (f" · Sitzung {e['sitzung'][:8]}" if e.get("sitzung") else "")
+                  + (f" · {e['fenster']}" if e.get("fenster") else "") + (f" · neu ab {_zeit(e['zurueck_utc'])}" if e.get("zurueck_utc") else "")
+                  + (f" – {e['text'][:120]}" if e.get("text") else (f" – {e['fehler']}" if e.get("fehler") else "")))
+        print("Nicht erfasst:")
+        for l in messung.LIMIT_LUECKEN:
+            print(f"  Lücke: {l}")
+        return
     if getattr(a, "kosten", False):                  # A2058: Fensterkosten je Tag und Tätigkeit
         from . import taetigkeit
         tage = a.tage or 7
@@ -1962,7 +1978,7 @@ def cmd_claude(a, con):
     return 0
 
 
-PC_NUR_MENSCH = ("projekt_rang",)                         # A1925 (E1): nur der Mensch im eigenen Terminal
+PC_NUR_MENSCH = ("projekt_rang", "limit_projekte")       # A1925 (E1), A2288: nur der Mensch im eigenen Terminal
 PC_LEAD_ODER_MENSCH = ("plaetze_pc", "limit_halt")        # A1925 (E2, E4): Lead oder Mensch, gesperrt wie RECHTE_EINSTELLUNGEN
 
 
@@ -2065,6 +2081,7 @@ def cmd_pc(a, con):
     print(f"p-Arbeiter: {len(pc['arbeiten'])}" + (f" von {pc['grenze']} (plaetze_pc)" if pc["grenze"] else " (keine gemeinsame Grenze)")
           + "".join(f" · {n} A{x}" for n, x in pc["arbeiten"]))
     print(f"Halt beim Wochenlimit: {einstellungen.wert('limit_halt') or 'aus'} % für alle Projekte (ein Projekt nur strenger)")
+    print(f"Limit-Abbrüche aufzeichnen: {', '.join(einstellungen.wert('limit_projekte')) or 'keins'} (limit_projekte, nur der Mensch)")
     seit = disponent.wochenbeginn()
     for nr, (pid, name) in enumerate(disponent.projekt_reihe(con), 1):
         from . import platz
@@ -4346,6 +4363,8 @@ def parser():
                                                          " lassen, warten, Fehlersuche, sonstiges); mit --tage (Vorgabe 7) – A2058")
     x.add_argument("--anfragen", action="store_true", help="langsame Anfragen der Workbench (ab 1 s) aus dienst.log: je Ansicht und Projekt"
                                                            " Median von Dauer, Abfragen, Datenbank, Schreibsperre, Rest – A2144")
+    x.add_argument("--limits", action="store_true", help="Limit- und Rate-Limit-Abbrüche der Sitzungen und p-Läufe (Projekte aus limit_projekte), jeder einzeln"
+                                                        " (Zeit, Sitzung, Art); mit --seit, --agent; nennt die Lücken – A2288")
     x.add_argument("--zeilen", type=int, default=50, help="mit --anfragen: die neuesten n Zeilen je Ansicht (Vorgabe 50)")
     x.add_argument("--zaehlen", choices=["an", "aus"], help="mit --anfragen: die Abfragen je Anfrage zählen (Lead oder Mensch; wirkt sofort)")
     x.set_defaults(f=cmd_messung)

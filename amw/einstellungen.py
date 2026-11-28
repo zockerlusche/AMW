@@ -241,6 +241,9 @@ FELDER = {
     "ki_leerlauf_min": (30, _ganz(5, 1440)),
     "leichte_laeufe": (max(2, min(8, (os.cpu_count() or 8) // 3)), _ganz(1, 32)),   # A1822: leichte Läufe zugleich (Vorgabe nach Kernen)
     "ki_immer_an": ([], _ki_namen),
+    # A2288: Limit-Abbrüche (Hook, p-Läufe) nur aus diesen Projekten aufzeichnen; andere werden weder gelesen noch gespeichert.
+    # Erweitern nur der Mensch (amw pc einstellen limit_projekte=AMW,GlassWorld) – Lead 28.11.: andere erst nach Marcels Ja
+    "limit_projekte": (["AMW"], _projekt_rang),
     # Sprache der Oberfläche, solange im Browser nichts gewählt ist (auto = wie der Browser)
     "sprache": ("auto", _sprache),
     # Knopf „In Claude öffnen“ auf der Agenten-Seite (Link zu claude.ai für eine laufende Sitzung mit Fernsteuerung)

@@ -477,6 +477,7 @@ def nachbereiten(con, pid, aid, r):
         messung.erfassen(con, pid, "AMW", aid, json_text=json.dumps(r["ergebnis"]), notiz=f"claude -p Platz-Lauf {r.get('sitzung') or ''}".strip())
     else:
         messung.erfassen(con, pid, "AMW", aid, unbekannt=True, notiz="claude -p ohne Ergebnis-Ereignis")
+    messung.limit_aus_lauf(con, pid, aid, r)        # A2288: Limit-Abbruch des p-Laufs als bleibendes Ereignis
 
 
 def uebergabe(p, basis=None):

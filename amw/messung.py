@@ -355,3 +355,114 @@ def projekt_kosten(con, pid):
     return {"bisher": round(bisher, 2), "noch": round(noch, 2), "gesamt": round(bisher + noch, 2), "fenster_usd": round(fenster, 2),
             "erfasst_usd": round(erfasst_usd, 2), "offen": offen, "ohne_schaetzung": ohne,
             "unbekannt": sum(n for _, n in erf.values())}
+
+
+# --- A2288 (TH168): Limit- und Rate-Limit-Abbrüche als bleibende Ereignisse ---------------------------------------------------
+# Jeder Abbruch ist ein eigenes plan_ereignis „limit_ereignis“ (nie überschrieben, anders als sitzung.ereignis, das nur den
+# letzten Zustand hält). text = {"quelle": "hook"|"p", "art": "limit"|"rate_limit", "sitzung", "agent", "fehler", "text",
+# "fenster", "zurueck_utc"}. Quellen: StopFailure-Hook der angemeldeten Sitzungen und das
+# stream-json-Protokoll der p-Läufe auf den Plätzen.
+LIMIT_ART = "limit_ereignis"
+_NUTZUNG = ("usage limit", "hit your limit", "limit reached", "weekly limit", "session limit", "resets")
+LIMIT_LUECKEN = (
+    "Projekte außerhalb der Einstellung limit_projekte (Vorgabe: nur AMW): weder gelesen noch gespeichert.",
+    "Sitzungen ohne AMW-Hook oder ohne Anmeldung in der AMW: nicht erfasst (das Ereignis hat kein Projekt).",
+    "Planer und Prüfer mit claude -p außerhalb der Plätze (Grob-Planer, Feinplaner, Abschluss-Prüfer, Gegenleser): nicht erfasst.",
+    "p-Läufe ohne Protokoll (lauf.jsonl fehlt) und Sitzungen, deren Hook nicht lief (Dienst- oder Python-Fehler): nicht erfasst.",
+    "Warnungen vor dem Limit zählen nicht, nur Abbrüche (abgewiesen bzw. StopFailure).",
+)
+
+
+def limit_art(fehler, text=None):
+    """„limit“ (Nutzungsgrenze: 5 h, Woche), „rate_limit“ (zu viele Anfragen, 429) oder None (kein Limit-Abbruch)."""
+    f, t = str(fehler or "").lower(), str(text or "").lower()
+    if any(w in t for w in _NUTZUNG) or any(w in f for w in _NUTZUNG):
+        return "limit"
+    if f in ("rate_limit", "rate_limit_error", "429") or "rate limit" in t or "rate_limit" in t or "429" in t:
+        return "rate_limit"
+    return None
+
+
+def _utc_aus(sek):
+    try:
+        return datetime.datetime.fromtimestamp(int(sek), datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    except (TypeError, ValueError, OverflowError, OSError):
+        return None
+
+
+def limit_projekt_erlaubt(con, pid):
+    """A2288: Nur Projekte aus der Einstellung limit_projekte (Vorgabe AMW) werden aufgezeichnet – Name ohne Groß/klein."""
+    from . import einstellungen
+    r = con.execute("SELECT name FROM projekt WHERE id = ?", (pid,)).fetchone()
+    return bool(r) and r["name"].lower() in {str(n).lower() for n in einstellungen.wert("limit_projekte") or []}
+
+
+def limit_merken(con, pid, quelle, art, sitzung=None, agent=None, fehler=None, text=None, fenster=None, zurueck_utc=None,
+                 aid=None, zeit_utc=None):
+    """Ein Limit-Ereignis anhängen – immer ein neuer Eintrag, frühere bleiben (A2288)."""
+    e = {"quelle": quelle, "art": art, "sitzung": sitzung, "agent": agent, "fehler": (str(fehler)[:100] if fehler else None),
+         "text": (str(text)[:300] if text else None), "fenster": fenster, "zurueck_utc": zurueck_utc}
+    e = {k: v for k, v in e.items() if v is not None}
+    with db.schreiben(con):
+        db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=zeit_utc or db.jetzt(), von=agent or "AMW", art=LIMIT_ART,
+                     aufgabe_id=aid, text=json.dumps(e, ensure_ascii=False))
+    return e
+
+
+def limit_aus_hook(con, eingabe):
+    """StopFailure einer Sitzung → Limit-Ereignis im Projekt ihres Agenten (jüngste Sitzung mit dieser ID, auch nicht mehr
+    aktiv). Kein Limit-Abbruch, unbekannte Sitzung oder Projekt außerhalb limit_projekte: None – dann wird von der Eingabe
+    nichts weiter gelesen. Gespeichert wird nur die Fehlermeldung, nie Text der Sitzung (last_assistant_message)."""
+    if eingabe.get("hook_event_name") != "StopFailure" or not eingabe.get("session_id"):
+        return None
+    s = con.execute("SELECT a.projekt_id, a.kennung FROM sitzung s JOIN agent a ON a.id = s.agent_id WHERE s.claude_sitzung = ?"
+                    " ORDER BY s.id DESC LIMIT 1", (eingabe["session_id"],)).fetchone()
+    if not s or not limit_projekt_erlaubt(con, s["projekt_id"]):    # andere Projekte: weder lesen noch speichern
+        return None
+    fehler = eingabe.get("error_type") or eingabe.get("error") or eingabe.get("reason")
+    text = eingabe.get("error_details") or eingabe.get("error_message") or eingabe.get("message")
+    art = limit_art(fehler, text)
+    if not art:
+        return None
+    return limit_merken(con, s["projekt_id"], "hook", art, sitzung=eingabe["session_id"], agent=s["kennung"], fehler=fehler, text=text)
+
+
+def limit_aus_lauf(con, pid, aid, r, ereignisse=None):
+    """p-Lauf (arbeiter.laufen / disponent._aus_protokoll): höchstens ein Limit-Ereignis je Lauf – aus dem Ergebnis (Fehler mit
+    Limit-Text oder 429) oder, ohne solches Ergebnis, aus einem abgewiesenen rate_limit_event des Protokolls."""
+    if not limit_projekt_erlaubt(con, pid):
+        return None
+    if ereignisse is None:
+        from . import rueckmeldung
+        ereignisse = rueckmeldung.ereignisse_lesen(r.get("protokoll")) if r.get("protokoll") else []
+    abgewiesen = [e for e in ereignisse if isinstance(e, dict) and e.get("type") == "rate_limit_event"
+                  and (e.get("rate_limit_info") or {}).get("status") == "rejected"]
+    info = (abgewiesen[-1].get("rate_limit_info") or {}) if abgewiesen else {}
+    erg = r.get("ergebnis") or {}
+    art = None
+    if erg.get("is_error"):
+        art = limit_art(erg.get("api_error_status") or erg.get("subtype"), erg.get("result"))
+    if not art and abgewiesen:
+        art = "limit"
+    if not art:
+        return None
+    return limit_merken(con, pid, "p", art, sitzung=r.get("sitzung") or erg.get("session_id"), agent="AMW",
+                        fehler=erg.get("api_error_status") or (erg.get("subtype") if erg.get("is_error") else None) or (
+                            "rejected" if abgewiesen else None),
+                        text=erg.get("result") if erg.get("is_error") else None, fenster=info.get("rateLimitType"),
+                        zurueck_utc=_utc_aus(info.get("resetsAt")), aid=aid)
+
+
+def limits(con, pid, seit=None, agent=None):
+    """Alle Limit-Ereignisse des Projekts, älteste zuerst: [{"zeit_utc", "von", "aufgabe_id", **text}]."""
+    aus = []
+    for r in con.execute("SELECT zeit_utc, von, aufgabe_id, text FROM plan_ereignis WHERE projekt_id = ? AND art = ?"
+                         " AND (? IS NULL OR zeit_utc >= ?) ORDER BY zeit_utc, id", (pid, LIMIT_ART, seit, seit)):
+        try:
+            e = {"zeit_utc": r["zeit_utc"], "von": r["von"], "aufgabe_id": r["aufgabe_id"], **json.loads(r["text"] or "{}")}
+        except ValueError:
+            continue
+        if agent and e.get("agent") != agent:
+            continue
+        aus.append(e)
+    return aus
