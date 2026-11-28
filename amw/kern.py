@@ -9,9 +9,8 @@ import json
 import os
 import re
 
-from . import db
-
-ENTWICKLER = "Entwickler"       # Absender für Eingaben über die Workbench
+from . import db, rechte
+from .rechte import ENTWICKLER, LEAD_GRUND, LEAD_ODER_MENSCH_WAHL, NUR_MENSCH_WAHL, co_entwickler, ist_co, ist_lead  # noqa: F401 – A2300: Rechte nur in rechte.py
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # so ruft ein Agent AMW auf – in jeder Shell (Git Bash kennt amw.cmd nicht)
 BEFEHL = f"python {WURZEL.replace(os.sep, '/')}/amw-cli.py"
@@ -125,32 +124,9 @@ def lead(con, pid):
     return r["kennung"] if r else None
 
 
-def ist_lead(con, pid, kennung):
-    if kennung == ENTWICKLER:
-        return True
-    r = con.execute("SELECT rolle FROM agent WHERE projekt_id = ? AND kennung = ? AND entfernt_utc IS NULL", (pid, kennung)).fetchone()
-    return bool(r) and r["rolle"] == "lead"
-
-
 def _entfernt_hinweis(kennung):
     return (f"{kennung} ist entfernt – erst wieder aufnehmen: amw agent wiederaufnehmen {kennung} --von Entwickler"
             " (oder der Lead auf ein frisches Wort: --wort W<nr>)")
-
-
-def co_entwickler(con, pid):
-    """A1887 (B2904): Kennung des Co-Entwicklers (Projekt-Einstellung co_entwickler) oder None – ein Agent, der mit dem
-    Menschen Konzepte erarbeitet: Wortlaut, Beschlüsse, Fragen direkt an den Menschen, Dokumente, Lesen; er plant nicht,
-    prüft nicht und gibt kein Merge-OK. Über den Dateiaustausch des Projekts handelt er unter seinem Namen."""
-    r = con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (pid,)).fetchone()
-    try:
-        k = str(json.loads((r[0] if r else None) or "{}").get("co_entwickler") or "").strip()
-    except ValueError:
-        return None
-    return k or None
-
-
-def ist_co(con, pid, kennung):
-    return bool(kennung) and kennung == co_entwickler(con, pid)
 
 
 def lead_wechsel(con, pid, von, neu, co=None, zustaendig=None, fasst_nicht_an=None, grund=None, wort=None):
@@ -160,9 +136,9 @@ def lead_wechsel(con, pid, von, neu, co=None, zustaendig=None, fasst_nicht_an=No
     grund = (grund or "").strip()
     if not grund:
         raise AmwFehler("Lead-Wechsel nur mit Grund (--grund, z. B. der Beschluss)")
-    if not (von == ENTWICKLER or ist_lead(con, pid, von)):
+    if not rechte.mensch_oder_lead(con, pid, von):
         raise AmwFehler("Den Lead wechseln darf der Mensch oder der bisherige Lead")
-    if wort and von != ENTWICKLER:                   # A2000: der Lead auf ein frisches Wort des Menschen – steht im Protokoll
+    if wort and not rechte.ist_mensch(von):                   # A2000: der Lead auf ein frisches Wort des Menschen – steht im Protokoll
         from . import steuerung
         grund += f" (auf Wort W{steuerung.wort_pruefen(con, pid, wort, 'einen Lead-Wechsel')['id']})"
     neu = kennung_heute(con, (neu or "").strip(), pid) or (neu or "").strip()
@@ -324,10 +300,7 @@ def neue_projekt_einstellungen():
     return json.dumps(NEUE_PROJEKTE)
 
 
-NUR_MENSCH_WAHL = ("merge_blick", "merge_aussen_pruefung", "buendel_ausliefern")
-# A1951 (Marcel W2460, B2914: „Wir sind Dev und TL“): Lead oder Mensch – nie ein anderer Agent; ändert der Lead, steht es im Protokoll
-LEAD_ODER_MENSCH_WAHL = ("thema_freigabe", "sicherung_ziel", "grobplan_freigabe", "feinplan_freigabe", "abschluss_freigabe")
-LEAD_GRUND = "W2460/B2914"
+# NUR_MENSCH_WAHL, LEAD_ODER_MENSCH_WAHL, LEAD_GRUND: rechte.py (A2300)
 BUENDEL_EINSTELLUNGEN = ("version_datei", "changelog_datei", "buendel_schritt", "gesamtlauf_befehl")   # A1876 (D1306 F2)
 VERSION_FRIST_TAGE = 14            # so lange darf Fertiges ohne Version liegen, bevor der Plan-Check warnt (Projekt: version_frist_tage)
 VERSION_FORM = re.compile(r"(\d+)\.(\d+)\.(\d+)(?:[-+][0-9A-Za-z.-]+)?")
@@ -452,8 +425,8 @@ def projekt_einstellen(con, pid, von, **werte):
                 e[k] = v                                 # nie gesetzt = Vorgabe 95 (amw/limithalt.py)
                 continue
             if k in PROJEKT_WAHL:
-                if k in NUR_MENSCH_WAHL and von != ENTWICKLER and v != projekt_wahl(con, pid, k):
-                    raise AmwFehler(f"{k}: stellt nur der Mensch (Workbench › Einstellungen oder --von Entwickler)")
+                if k in NUR_MENSCH_WAHL and (f := rechte.nur_mensch_wahl(von, k, v, projekt_wahl(con, pid, k))):
+                    raise AmwFehler(f)
                 if v not in PROJEKT_WAHL[k]:
                     raise AmwFehler(f"{k}: {' | '.join(PROJEKT_WAHL[k])}")
                 e[k] = v
@@ -463,7 +436,7 @@ def projekt_einstellen(con, pid, von, **werte):
                 continue
             if k in ("buendel_n", "buendel_x_h"):         # A2184: wann ein Bündel entsteht – Prüfung wie buendel_ausloeser.einstellen
                 from . import buendel_ausloeser
-                if not (von == ENTWICKLER or ist_lead(con, pid, von)):
+                if not rechte.mensch_oder_lead(con, pid, von):
                     raise AmwFehler(f"{k}: setzt der Lead oder der Mensch")
                 try:
                     v = buendel_ausloeser.wert_pruefen(k, v)
@@ -475,7 +448,7 @@ def projekt_einstellen(con, pid, von, **werte):
                     e[k] = v
                 continue
             if k == "planer_tagesgrenze_usd":            # A1970: Kosten der Planer je Projekt und Tag (leer = Vorgabe, 0 = keine)
-                if not (von == ENTWICKLER or ist_lead(con, pid, von)):
+                if not rechte.mensch_oder_lead(con, pid, von):
                     raise AmwFehler(f"{k}: setzt der Lead oder der Mensch")
                 s = str(v if v is not None else "").strip().replace(",", ".")
                 try:
@@ -590,7 +563,7 @@ def projekt_einstellen(con, pid, von, **werte):
                     e.pop(k, None)
                 continue
             if k in ("platz_wurzel", "plaetze", "platz_lfs"):   # A1855: Arbeitsplätze für -p – die Freigabe gibt nur der Mensch
-                if von != ENTWICKLER:
+                if not rechte.ist_mensch(von):
                     raise AmwFehler(f"{k}: Arbeitsplätze gibt nur der Mensch frei (--von Entwickler bzw. Workbench am PC)")
                 if k == "platz_wurzel":
                     v = str(v or "").strip()
@@ -641,7 +614,7 @@ def projekt_einstellen(con, pid, von, **werte):
                 continue
             if k in ("paket_pruefer", "haenge_stille_min", "haenge_runden", "leerlauf_lead", "leerlauf_lead_min",
                      "co_entwickler"):                   # A1849, A1884, A1887
-                if not (von == ENTWICKLER or ist_lead(con, pid, von)):
+                if not rechte.mensch_oder_lead(con, pid, von):
                     raise AmwFehler(f"{k}: setzt der Lead oder der Mensch")
                 if k in ("paket_pruefer", "leerlauf_lead", "co_entwickler"):
                     v = str(v or "").strip()
@@ -664,7 +637,7 @@ def projekt_einstellen(con, pid, von, **werte):
                     e.pop(k, None)
                 continue
             if k in BUENDEL_EINSTELLUNGEN:                # A1876 (D1306 F2): was ein Bündel je Projekt braucht
-                if not (von == ENTWICKLER or ist_lead(con, pid, von)):
+                if not rechte.mensch_oder_lead(con, pid, von):
                     raise AmwFehler(f"{k}: setzt der Lead oder der Mensch")
                 v = str(v or "").strip()
                 if v and k in ("version_datei", "changelog_datei"):
@@ -734,7 +707,7 @@ def projekt_einstellen(con, pid, von, **werte):
             e[k] = int(v) if v == int(v) else v
         con.execute("UPDATE projekt SET einstellungen = ? WHERE id = ?", (json.dumps(e), pid))
         for k in LEAD_ODER_MENSCH_WAHL:                  # A1951: was der Lead statt des Menschen umstellt, steht im Protokoll
-            if k in werte and von != ENTWICKLER and e.get(k) != alt.get(k):
+            if k in werte and rechte.lead_statt_mensch(von, k, e.get(k), alt.get(k)):
                 db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=von, art="einstellung_lead",
                              text=json.dumps({"schluessel": k, "alt": alt.get(k), "neu": e.get(k), "grund": LEAD_GRUND}, ensure_ascii=False))
     return e
@@ -766,7 +739,7 @@ def agent_verlauf(con, pid, kennung):
 def agent_entfernen(con, pid, von, kennung):
     """Nur der Mensch. Stilllegen (Soll aus) und aus allen Listen ausblenden; der Verlauf bleibt mit Namen lesbar. Läuft
     eine Sitzung, wird sie vorher gesichert und beendet (wie „Speichern & beenden“)."""
-    if von != ENTWICKLER:
+    if not rechte.ist_mensch(von):
         raise AmwFehler("Agenten entfernt nur der Mensch")
     a = agent_zeile(con, pid, kennung)
     if a["entfernt_utc"]:
@@ -791,7 +764,7 @@ def agent_wiederaufnehmen(con, pid, von, kennung, wort=None):
     """Der Mensch – oder der Lead auf ein frisches Wort des Menschen (A2000, Marcel 23.11.: --wort W<nr>, gleiche Prüfung wie
     agent profil --wort); dann steht es im Verlauf, und der Mensch bekommt eine Info. Entfernen und Löschen bleiben beim Menschen."""
     w = None
-    if von != ENTWICKLER:
+    if not rechte.ist_mensch(von):
         if not (wort and ist_lead(con, pid, von)):
             raise AmwFehler("Agenten nimmt der Mensch wieder auf – oder der Lead auf ein frisches Wort des Menschen (--wort W<nr>)")
         from . import steuerung
@@ -812,7 +785,7 @@ def agent_wiederaufnehmen(con, pid, von, kennung, wort=None):
 
 def agent_loeschen(con, pid, von, kennung):
     """Endgültig – nur ein Agent ohne jeden Verlauf (sonst bleibt nur Entfernen)."""
-    if von != ENTWICKLER:
+    if not rechte.ist_mensch(von):
         raise AmwFehler("Agenten löscht nur der Mensch")
     a = agent_zeile(con, pid, kennung)
     v = agent_verlauf(con, pid, a["kennung"])
@@ -831,7 +804,7 @@ def agent_einstellen(con, pid, von, kennung, neu=False, **werte):
     if not ist_lead(con, pid, von):
         raise AmwFehler("Agenten dürfen nur Lead und Entwickler einstellen")
     kennung = (kennung or "").strip()
-    if not kennung or len(kennung) > 20 or not all(c.isalnum() or c in "-_" for c in kennung) or kennung.lower() == ENTWICKLER.lower():
+    if not kennung or len(kennung) > 20 or not all(c.isalnum() or c in "-_" for c in kennung) or rechte.ist_mensch_name(kennung):
         raise AmwFehler("Name: bis 20 Zeichen, Buchstaben/Ziffern/-/_, nicht „Entwickler“")
     felder = {}
     for k, v in werte.items():
@@ -876,7 +849,7 @@ def agent_einstellen(con, pid, von, kennung, neu=False, **werte):
         raise AmwFehler(f"Agent {kennung} gibt es nicht")
     einziger_lead = lead(con, pid) == kennung and not con.execute(
         "SELECT 1 FROM agent WHERE projekt_id = ? AND rolle = 'lead' AND kennung != ?", (pid, kennung)).fetchone()
-    if not neu and von != ENTWICKLER and felder.get("rolle", "lead") != "lead" and einziger_lead:
+    if not neu and not rechte.ist_mensch(von) and felder.get("rolle", "lead") != "lead" and einziger_lead:
         raise AmwFehler(f"{kennung} ist der einzige Lead – erst einen anderen Lead anlegen (sonst kann nur noch der Entwickler einstellen)")
     if neu:
         agent_neu(con, pid, kennung)
@@ -1161,7 +1134,7 @@ def _posten(con, pid, von, an, art, kurz, text=None, antwort_auf=None, aufgabe_i
     if not con.execute("SELECT 1 FROM nachricht_art WHERE art = ?", (art,)).fetchone():
         erlaubt = ", ".join(r[0] for r in con.execute("SELECT art FROM nachricht_art ORDER BY art"))
         raise AmwFehler(f"Art „{art}“ gibt es nicht; erlaubt: {erlaubt}")
-    if von not in ("AMW", ENTWICKLER, db.produkt_entwickler()) and not con.execute(
+    if not rechte.ohne_agent(von) and not con.execute(
             "SELECT 1 FROM agent WHERE projekt_id = ? AND kennung = ?", (pid, von)).fetchone():
         raise AmwFehler(f"Absender „{von}“ ist kein Agent dieses Projekts – --von ist dein eigener Name"
                         " (Empfänger stehen in --an)")
@@ -1187,7 +1160,7 @@ def _posten(con, pid, von, an, art, kurz, text=None, antwort_auf=None, aufgabe_i
                          text=(kurz + ("\n" + text if text else "")).strip(), nachricht_id=nid)
     if aufgabe_id and von != "AMW":                    # wer zur Aufgabe schreibt, erledigt „wartet auf <ihn>“ (L1)
         from . import wartegrund
-        if von == ENTWICKLER:
+        if rechte.ist_mensch(von):
             wartegrund.erledige(con, pid, "entwickler", ENTWICKLER, f"{entwickler_name(con, pid)} hat geschrieben (#{nid})",
                                 aufgabe_id)
         else:
@@ -1331,7 +1304,7 @@ def posten(con, pid, von, an, art, kurz, text=None, antwort_auf=None, aufgabe_id
     faden: schreibt ein Agent nur an den Menschen, ohne antwort_auf, hängt sich die Nachricht an dessen letzte offene an ihn."""
     an = _nur_lead_umleiten(con, pid, von, an, art, kurz, hinweise)     # A2021: Fragen/Aufträge an den Menschen stellt der Lead
     bis = bis_pruefen(con, pid, bis)
-    if (faden and not antwort_auf and von not in ("AMW", ENTWICKLER)
+    if (faden and not antwort_auf and not rechte.amw_oder_mensch(von)
             and [t.strip().lower() for t in an.replace(";", ",").split(",") if t.strip()] == [ENTWICKLER.lower()]):
         r = faden_suchen(con, pid, von)
         if r and (bezug or aufgabe_id):                # eigener Bezug: nur anhängen, wenn der Faden dasselbe Thema hat
@@ -1346,7 +1319,7 @@ def posten(con, pid, von, an, art, kurz, text=None, antwort_auf=None, aufgabe_id
     bezug = bezug_pruefen(con, pid, bezug)
     if bezug and bezug[0] == "A" and not aufgabe_id:                 # die alten Felder mit füllen (alte Abfragen laufen weiter)
         aufgabe_id = int(bezug[1:])
-    if art == "info" and von not in ("AMW", ENTWICKLER):
+    if art == "info" and not rechte.amw_oder_mensch(von):
         bitte_als_info_pruefen(con, pid, an, kurz, text, aufgabe_id, von=von)
     with db.schreiben(con):
         a = None
@@ -1402,7 +1375,7 @@ ZURUECKGEZOGEN = "zurückgezogen"
 def zurueckziehen(con, pid, von, nid, benutzer_name=None):
     """Eine Nachricht des Menschen zurückziehen – nur solange kein Empfänger sie gelesen oder erledigt hat. Sie verschwindet
     aus den Listen der Empfänger; beim Menschen bleibt sie als „zurückgezogen“ sichtbar. benutzer_name: online nur die eigene."""
-    if von != ENTWICKLER:
+    if not rechte.ist_mensch(von):
         raise AmwFehler("Zurückziehen kann nur der Mensch seine eigenen Nachrichten")
     n = con.execute("SELECT * FROM nachricht WHERE id = ? AND projekt_id = ?", (nid, pid)).fetchone()
     if not n or n["von"] != ENTWICKLER:
@@ -1452,9 +1425,9 @@ def offene_aller_projekte(con, kennung, grenze=50, neueste_zuerst=False):
 
 def erledigt_fuer(con, pid, von, fuer, nids, grund):
     """Der Lead schließt veraltete Meldungen (info/meldung) an den Entwickler – mit Grund; steht im Verlauf (Planung)."""
-    if fuer != ENTWICKLER:
+    if not rechte.ist_mensch(fuer):
         raise AmwFehler("--fuer: nur „Entwickler“ – jeder Agent erledigt seine Nachrichten selbst")
-    if von == ENTWICKLER or not ist_lead(con, pid, von):
+    if rechte.ist_mensch(von) or not ist_lead(con, pid, von):
         raise AmwFehler("Meldungen an den Entwickler schließt nur der Lead")
     if not (grund or "").strip():
         raise AmwFehler("--bemerkung \"warum erledigt\" ist Pflicht – sie steht im Verlauf")
@@ -1745,7 +1718,7 @@ OPTION_KENN = re.compile(r"[^\s=:)]{1,12}")
 def nur_lead_fragt(con, pid, von):
     """A2021: darf `von` den Menschen nicht direkt fragen oder beauftragen? Alle Agenten außer Lead und Co-Entwickler; der Mensch
     selbst und die AMW nie."""
-    return (von not in (ENTWICKLER, "AMW", db.produkt_entwickler()) and not ist_lead(con, pid, von) and not ist_co(con, pid, von))
+    return (not rechte.ohne_agent(von) and not ist_lead(con, pid, von) and not ist_co(con, pid, von))
 
 
 FRAGE_UEBER = "frage_ueber"          # A2021: plan_ereignis {"frage", "lead", "fragesteller"} – der Lead stellt die Frage dem Menschen
@@ -1793,7 +1766,7 @@ def frage_neu(con, pid, von, an, kurz, optionen, empfehlung=None, grund=None, wo
         an = "tl"
     alte = []
     if buendel:                                      # A2021: der Lead bündelt Fragen der Agenten zu einer an den Menschen
-        if not (von == ENTWICKLER or ist_lead(con, pid, von)) or an != "entwickler":
+        if not rechte.mensch_oder_lead(con, pid, von) or an != "entwickler":
             raise AmwFehler("Bündeln: der Lead stellt eine neue Frage an den Entwickler und nennt die alten (--buendeln F12,F13)")
         for x in buendel:
             n = int(str(x).strip().lstrip("Ff"))
@@ -1839,7 +1812,7 @@ def frage_weiterleiten(con, pid, von, fid, notiz=None, kurz=None, worum=None, op
     """Der Lead gibt eine Frage an den Entwickler weiter – dieselbe Frage (Nummer, Verlauf bleiben). A2021: der Mensch sieht sie als
     Frage des Leads (Ereignis frage_ueber; der Fragesteller steht im Verlauf); der Lead kann vorher Text, Optionen, Empfehlung und
     Grund überarbeiten (je Feld; was er nicht nennt, bleibt)."""
-    if von == ENTWICKLER or not ist_lead(con, pid, von):
+    if rechte.ist_mensch(von) or not ist_lead(con, pid, von):
         raise AmwFehler("Fragen leitet nur der Lead weiter")
     f = con.execute("SELECT * FROM frage WHERE id = ? AND projekt_id = ?", (fid, pid)).fetchone()
     if not f:
@@ -1891,10 +1864,10 @@ def frage_antworten(con, pid, fid, antwort_art, antwort, kanal, von=ENTWICKLER, 
         status = "offen" if antwort_art == "rueckfrage" else "beantwortet"
         con.execute("UPDATE frage SET status = ?, antwort_art = ?, antwort = ?, antwort_utc = ?, antwort_kanal = ?,"
                     " geparkt_utc = NULL, geparkt_von = NULL WHERE id = ?", (status, antwort_art, antwort, t, kanal, fid))
-        if von == ENTWICKLER and antwort_art in ("text", "rueckfrage"):
+        if rechte.ist_mensch(von) and antwort_art in ("text", "rueckfrage"):
             db.einfuegen(con, "wortlaut", projekt_id=pid, zeit_utc=t, text=antwort, kanal=kanal,
                          erfasst_von="amw", erfasst_utc=t, bemerkung=f"Antwort auf F{fid}")
-        if von == ENTWICKLER and anmerkung:
+        if rechte.ist_mensch(von) and anmerkung:
             db.einfuegen(con, "wortlaut", projekt_id=pid, zeit_utc=t, text=anmerkung, kanal=kanal, erfasst_von="amw", erfasst_utc=t,
                          bemerkung=f"Anmerkung zur Antwort auf F{fid} (Option {antwort})")
         art = "frage" if antwort_art == "rueckfrage" else "antwort"
@@ -1921,12 +1894,12 @@ def frage_antworten(con, pid, fid, antwort_art, antwort, kanal, von=ENTWICKLER, 
             from . import wartegrund
             knapp = antwort if len(antwort) <= 60 else antwort[:57] + "…"
             wartegrund.erledige(con, pid, "frage", f"F{fid}", f"F{fid} beantwortet: {knapp}")
-            if von == ENTWICKLER and f["aufgabe_id"]:
+            if rechte.ist_mensch(von) and f["aufgabe_id"]:
                 wartegrund.erledige(con, pid, "entwickler", ENTWICKLER, f"{entwickler_name(con, pid)} hat F{fid} beantwortet",
                                     f["aufgabe_id"])
             v = con.execute("SELECT text FROM plan_ereignis WHERE projekt_id = ? AND art = 'dazwischen_vorschlag' AND text LIKE ?",
                             (pid, f"F{fid}|%")).fetchone()
-            if v and von == ENTWICKLER and antwort_art == "option" and roh == "A":   # „Ja“ zum Vorschlag des Leads
+            if v and rechte.ist_mensch(von) and antwort_art == "option" and roh == "A":   # „Ja“ zum Vorschlag des Leads
                 from . import arbeitsliste
                 a = con.execute("SELECT * FROM aufgabe WHERE id = ?", (f["aufgabe_id"],)).fetchone()
                 if a and a["status"] in ("wartet", "blockiert"):

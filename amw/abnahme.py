@@ -96,7 +96,7 @@ GESPERRT = (
     ("amw/laufdienst.py", "fest", "Lauf-Schlange"),
     ("amw/laufabbruch.py", "fest", "Lauf-Schlange: tote Läufe abschließen, Ersatz einreihen (A2074)"),
     ("amw/belegung.py", "fest", "Lauf-Schlange"),
-    ("amw/kern.py", "fest", "Rechte und Projekt-Einstellungen"),
+    ("amw/rechte.py", "fest", "Rechte: Mensch, Lead, Co-Entwickler, Nur-Mensch-Einstellungen (A2300 – kern.py ist frei)"),
     ("amw/steuerung.py", "fest", "Agenten starten und beenden"),
     ("amw/paketliste.py", "fest", "Eingriffe des Menschen in p-Pakete (Pause, Notbremse)"),
     ("amw/mergeliste.py", "fest", "Merge-Freigabe der p-Pakete"),

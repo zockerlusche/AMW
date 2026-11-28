@@ -55,14 +55,14 @@ class FallM16(Grund):
 
 class Unpassend(Grund):
     def test_wirklich_gesperrt_geht_an_den_lead(self):
-        e = self.laufen(self.antwort(self.p("N1", "amw/kern.py, tests/test_login.py", "Kern ändern"), self.p("N2", "app/sitzung.py", "Sitzung beenden")))
+        e = self.laufen(self.antwort(self.p("N1", "amw/rechte.py, tests/test_login.py", "Kern ändern"), self.p("N2", "app/sitzung.py", "Sitzung beenden")))
         self.assertEqual(len(self.auftraege), 1)
         self.assertIsNone(e.get("fehler"))
         self.assertEqual(self.offen(), ["Sitzung beenden"])
         self.assertEqual([(x["titel"], x["auftrag"]) for x in e["unpassend"]], [("Kern ändern", "Auftrag zu Kern ändern.")])
-        self.assertIn("gesperrte Pfade (amw/kern.py)", e["unpassend"][0]["gruende"][0])       # nur der wirklich gesperrte, nicht die Testdatei
+        self.assertIn("gesperrte Pfade (amw/rechte.py)", e["unpassend"][0]["gruende"][0])       # nur der wirklich gesperrte, nicht die Testdatei
         text = dict(self.an_lead())[EINS]
-        for teil in ("Kern ändern", "Auftrag zu Kern ändern.", "gesperrte Pfade (amw/kern.py)", "Das Urteil der Prüfung gilt", "amw bogen nacharbeit M1"):
+        for teil in ("Kern ändern", "Auftrag zu Kern ändern.", "gesperrte Pfade (amw/rechte.py)", "Das Urteil der Prüfung gilt", "amw bogen nacharbeit M1"):
             self.assertIn(teil, text)
         bericht = tore.bericht_text(self.con, self.pid, self.m)
         self.assertIn(VORBEHALT, bericht)
@@ -70,7 +70,7 @@ class Unpassend(Grund):
         self.assertIn("Nicht angelegt, beim Lead: „Kern ändern“", bericht)
 
     def test_keins_passt_bleibt_nicht_haengen(self):
-        e = self.laufen(self.antwort(self.p("N1", "amw/kern.py", "Kern ändern")))
+        e = self.laufen(self.antwort(self.p("N1", "amw/rechte.py", "Kern ändern")))
         self.assertEqual((e["angelegt"], e["ok"], e.get("fehler")), ({}, False, None))
         self.assertEqual(self.offen(), [])
         self.assertEqual(self.runde(), [(self.m, "bereit")])                                  # gemeldet, nicht still „Nacharbeit läuft“
@@ -80,7 +80,7 @@ class Unpassend(Grund):
 
     def test_nachfolger_eines_unpassenden_wird_nicht_allein_gestartet(self):
         e = self.laufen(self.antwort(self.p("N3", "app/c.py", "Anzeige dazu", nach=["N2"]), self.p("N2", "app/b.py", "Auswertung", nach=["N1"]),
-                                     self.p("N1", "amw/kern.py", "Kern ändern"), self.p("N5", "app/e.py", "Hinweis zeigen", nach=["N4"]), self.p("N4", "app/d.py", "Abmelden")))
+                                     self.p("N1", "amw/rechte.py", "Kern ändern"), self.p("N5", "app/e.py", "Hinweis zeigen", nach=["N4"]), self.p("N4", "app/d.py", "Abmelden")))
         self.assertEqual(sorted(self.offen()), ["Abmelden", "Hinweis zeigen"])                # ein Vorgänger darf später in der Liste stehen
         self.assertEqual(sorted(x["titel"] for x in e["unpassend"]), ["Anzeige dazu", "Auswertung", "Kern ändern"])
         self.assertIn("N1", " ".join(next(x for x in e["unpassend"] if x["titel"] == "Auswertung")["gruende"]))
@@ -99,14 +99,14 @@ class Unpassend(Grund):
     def test_rot_und_keins_passt_ein_paket_fuer_den_test(self):
         self.runde()
         e = abschluss.eintragen(self.con, self.pid, self.m, self.stand(), {"lauf": 9, "rc": 1, "befehl": "x"},
-                                json.dumps(self.urteil((False, True), [self.p("N1", "amw/kern.py", "Kern ändern")])))
+                                json.dumps(self.urteil((False, True), [self.p("N1", "amw/rechte.py", "Kern ändern")])))
         self.assertEqual(self.offen(), ["Gesamttest rot beheben (L9)"])
         self.assertEqual(e["themen"][0]["zustand"], "nicht_erfuellt")                          # das Urteil bleibt
         self.assertEqual([x["titel"] for x in e["unpassend"]], ["Kern ändern"])
 
     def test_grenze_unpassende_gehen_trotzdem_an_den_lead(self):
         with mock.patch.object(abschluss, "MAX_RUNDEN", 0):
-            e = self.laufen(self.antwort(self.p("N1", "amw/kern.py", "Kern ändern"), self.p("N2", "app/b.py", "Auswertung")))
+            e = self.laufen(self.antwort(self.p("N1", "amw/rechte.py", "Kern ändern"), self.p("N2", "app/b.py", "Auswertung")))
         self.assertEqual((e["angelegt"], e.get("grenze")), ({}, True))
         self.assertEqual([x["titel"] for x in e["unpassend"]], ["Kern ändern"])
         self.assertIn(EINS, dict(self.an_lead()))
@@ -116,7 +116,7 @@ class UrteilUngueltig(Grund):
     """Ist das Urteil selbst ungültig, bleibt alles wie bisher: der Fund geht einmal zurück, mit den Funden der Nacharbeit."""
 
     def test_geht_zurueck_mit_allen_funden(self):
-        u = self.urteil((False, True), [self.p("N1", "amw/kern.py", "Kern ändern")])
+        u = self.urteil((False, True), [self.p("N1", "amw/rechte.py", "Kern ändern")])
         u["themen"] = u["themen"][:1]
         e = self.laufen(json.dumps(u), json.dumps(u))
         self.assertEqual(len(self.auftraege), 2)
@@ -146,10 +146,10 @@ class TypTestSchreiben(Grund):
         d = {"nichts_zu_bauen": False, "meilensteine": [{"schluessel": "M1", "bestehend": 1}],
              "pakete": [{k: v for k, v in self.p("P1", "app/a.py, tests/test_a.py", "Firmenkonto anbinden").items() if k != "thema"}]}
         self.assertEqual(planer.pruefen(d, self.con, self.pid)["pakete"][0]["pakettyp"], "test-schreiben")
-        d["pakete"][0]["bereiche"] = "amw/kern.py, tests/test_a.py"
+        d["pakete"][0]["bereiche"] = "amw/rechte.py, tests/test_a.py"
         with self.assertRaises(planer.PlanFehler) as x:
             planer.pruefen(d, self.con, self.pid)
-        self.assertIn("gesperrte Pfade (amw/kern.py)", " ".join(x.exception.fehler))
+        self.assertIn("gesperrte Pfade (amw/rechte.py)", " ".join(x.exception.fehler))
 
     def test_der_text_sagt_es(self):
         for text in (planer.SCHEMA_TEXT, feinplanung.SCHEMA_TEXT, feinplanung.sperrliste_text(self.con, self.pid)):

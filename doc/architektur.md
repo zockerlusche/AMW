@@ -18,6 +18,7 @@
 | `amw/db.py` | einziger Datenbankzugang: Verbindung (WAL, Wartezeit), Anlegen, Umstellen auf neue Schema-Versionen (`migration_<n>.sql` beim ersten Schreibzugriff), Sicherung |
 | `amw/schema.sql` | Datenmodell (§4) |
 | `amw/kern.py` | Nachrichten, Empfänger, Aufgaben, Fragen mit Verlauf, Halt/Hinweise, Pflicht-Kontext |
+| `amw/rechte.py` | Rechte-Kern: wer der Mensch, Lead und Co-Entwickler ist, Nur-Mensch- und Lead-oder-Mensch-Einstellungen – jede Rechte-Entscheidung läuft hierüber (gesperrt) |
 | `amw/wissen.py` | Beschlüsse, Regeln (nur mit Beschluss), Wortlaut, Notizen, Release Notes, Einstufung (geparkt/Pool) – Fragen parken: `kern.frage_parken` |
 | `amw/betrieb.py` | Rechen-Läufe mit Regeln und Warteschlange (zwei Spuren: Grafikkarte/Schirm exklusiv, CPU parallel; je Agent ein schwerer Lauf), Prüfungen, Rezepte |
 | `amw/ki.py` | Lokale KIs: eintragen, Modelle freigeben, Rechte, Aufträge als Lauf, Ausführung im Dienst über HTTP, Herkunft, Nachweis ([plan-lokale-ki.md](plan-lokale-ki.md)) |
