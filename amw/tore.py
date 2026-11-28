@@ -23,7 +23,7 @@ from . import db, kern
 TORE = ("konzept", "grobplanung", "feinplanung", "umsetzung", "abschluss")
 NAMEN = {"konzept": "Konzept", "grobplanung": "Grobplanung", "feinplanung": "Feinplanung", "umsetzung": "Umsetzung",
          "abschluss": "Abschluss"}
-STAND = "tor_stand"                      # {"tor", "zu", "womit"}
+STAND = "tor_stand"                      # {"tor", "zu", "womit", "themen": [{"thema", "fassung"}] beim Schließen (A2192)}
 BERICHT = "abschluss_bericht"            # {"bogen", "dokument"}
 NICHTS_JA = "thema_nichts_ja"            # {"thema"} – der Co bestätigt „nichts zu bauen“
 UEBER = "prognose_ueberschritten"        # {"aufgabe", "usd", "prognose"}
@@ -114,7 +114,10 @@ def stand(con, pid):
     wartet}. n/g: was gezählt wird (Text sagt was)."""
     from . import themen
     k = themen.tor(con, pid)
-    frei = {t["id"]: t["name"] for t in themen.liste(con, pid) if t["zustand"]["status"] == "frei" and not t["zustand"]["markiert"]}
+    frei, fassung = {}, {}
+    for t in themen.liste(con, pid):
+        if t["zustand"]["status"] == "frei" and not t["zustand"]["markiert"]:
+            frei[t["id"]], fassung[t["id"]] = t["name"], t["zustand"]["fassung"]
     nichts = nichts_gilt(con, pid)
     ms = _meilensteine(con, pid)
     in_ms = {tid for m in ms for tid in m["themen"]}
@@ -153,8 +156,13 @@ def stand(con, pid):
         {"tor": "abschluss", "zu": ab_zu, "n": len(ab), "g": len(zu_schliessen),
          "text": f"{len(ab)} von {len(zu_schliessen)} Abschlussberichten bestätigt"},
     ]
+    # A2192: womit die Tore 2–5 schließen – wie das Konzept-Tor (themen._tor_nachher) die Themen mit Fassungsnummern; offen ist
+    # Grobplanung zu, gilt jedes freigegebene Thema als zugeordnet, und die Tore danach bauen auf ihr auf
+    mit = [{"thema": tid, "fassung": fassung[tid]} for tid in sorted(zugeordnet)]
     for x in t:
         x["name"] = NAMEN[x["tor"]]
+        if x["tor"] != "konzept":
+            x["themen"] = [dict(e) for e in mit]
     aktuell = next((x for x in t if not x["zu"]), None)
     # A1972 (TH156 Regel 3/5/6): was der Mensch jetzt tun muss – nur Anzahlen für EINE Zeile mit Sprung. Meilensteine nur, wenn
     # der Mensch freigibt (A2032: je Art grobplan_/feinplan_/abschluss_freigabe = mensch); bei co+lead geben Co und Lead das Ja,
@@ -395,6 +403,7 @@ def runde(con, pid):
         if bool(zuletzt.get(x["tor"])) != x["zu"] and (x["zu"] or x["tor"] in zuletzt):
             with db.schreiben(con):
                 db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=STAND,
-                             text=json.dumps({"tor": x["tor"], "zu": x["zu"], "womit": x["text"]}, ensure_ascii=False))
+                             text=json.dumps({"tor": x["tor"], "zu": x["zu"], "womit": x["text"],
+                                              **({"themen": x["themen"]} if x["zu"] else {})}, ensure_ascii=False))
             aus.append(f"Schritt {x['name']} {'abgeschlossen' if x['zu'] else 'wieder offen'}")
     return aus
