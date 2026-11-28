@@ -45,7 +45,7 @@ class EinAblauf(Grund):
         gestartet = []
         self.assertEqual(len(ba.runde(self.con, starten=gestartet.append)), 1)
         self.assertEqual(gestartet, [self.pid])
-        self.assertTrue(ba.hindernis(self.con, self.pid).startswith("Ablauf läuft"))   # angestoßen, der Prozess startet gerade
+        self.assertTrue((ba.hindernis(self.con, self.pid) or "").startswith("Ablauf läuft"))   # angestoßen, der Prozess startet gerade
         self.assertEqual(ba.runde(self.con, starten=gestartet.append), [])
 
     def test_anstossen_zweimal(self):
@@ -60,7 +60,7 @@ class EinAblauf(Grund):
         self.pakete()
         sid = ba.sperre_setzen(self.con, self.pid, prozess=4711)
         with mock.patch.object(ba, "_lebt", return_value=True):
-            self.assertTrue(ba.hindernis(self.con, self.pid).startswith("Ablauf läuft"))
+            self.assertTrue((ba.hindernis(self.con, self.pid) or "").startswith("Ablauf läuft"))
         with mock.patch.object(ba, "_lebt", return_value=False):                       # Prozess weg
             self.assertIsNone(ba.hindernis(self.con, self.pid))
         self.assertEqual(self.ereignisse(ba.SPERRE)[-1]["grund"], "Prozess tot")
@@ -97,7 +97,7 @@ class EinAblauf(Grund):
 class MeldungNurAnDiePakete(Grund):
     def test_meldung_eines_teil_laufs_nur_an_dessen_pakete(self):
         a, b = self.p_paket("Plus", T1, {"lib/a.py": "A = 1\n"}), self.p_paket("Minus", T2, {"lib/b.py": "B = 1\n"})
-        alt = kern.aufgabe_neu(self.con, self.pid, "TL", "schon live", "CC2")
+        alt = kern.aufgabe_neu(self.con, self.pid, "TL", "schon live", "CC1")
         live, buendel, teil = "e" * 40, "4" * 40, "7" * 40
         self.pruefung(alt, "st81", live, db.jetzt(), pruefer="TL")                   # die letzte Auslieferung, auf deren Stand der Baum stand
         self.pruefung(a, "paket-a", live, db.jetzt(), pruefer="TL")
