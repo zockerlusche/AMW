@@ -52,6 +52,11 @@ FACH_SPERREN = {
     "amw/verlauf.py": "Absender Mensch (Anzeige)",
     "amw/verlauf_quellen.py": "Absender Mensch im Verlauf (Anzeige, liest nur) – wie verlauf.py (A2077)",
 }
+# Eingefroren (Lead, A2300): FACH_SPERREN darf nur schrumpfen – ein neues Fach-Modul mit eigener Rechte-Prüfung ruft rechte.py auf.
+FACH_SPERREN_EINGEFROREN = frozenset({
+    "amw/abschlusslage.py", "amw/arbeitsliste.py", "amw/dokumente.py", "amw/konzept_uebernahme.py", "amw/leitstand_daten.py",
+    "amw/planansicht.py", "amw/planung.py", "amw/runde.py", "amw/takt.py", "amw/themen.py", "amw/tore.py", "amw/verlauf.py",
+    "amw/verlauf_quellen.py"})
 AKTEUR = {"von", "wer", "kennung", "absender", "fuer"}
 RECHTE_NAMEN = {"ist_lead", "ist_co", "ist_mensch", "ist_mensch_name", "mensch_oder_lead", "co_entwickler", "amw_oder_mensch", "ohne_agent",
                 "nur_mensch_wahl", "lead_statt_mensch"}
@@ -147,6 +152,14 @@ class Sperrliste(unittest.TestCase):
             with self.subTest(rel=rel):
                 self.assertEqual(abnahme.gesperrt([rel]), [], rel)
                 self.assertTrue(rechte_funde(dict(_module())[rel]), f"{rel} braucht keinen Eintrag mehr in FACH_SPERREN")
+
+    def test_fach_sperren_eingefroren(self):
+        """FACH_SPERREN wächst nicht: nur Module vom Stand A2300, jedes mit Grund; umgestellte Module werden gestrichen."""
+        self.assertLessEqual(set(FACH_SPERREN), FACH_SPERREN_EINGEFROREN, "neues Fach-Modul mit eigener Rechte-Prüfung: über "
+                             "amw/rechte.py prüfen, nicht in FACH_SPERREN eintragen")
+        for rel, grund in FACH_SPERREN.items():
+            with self.subTest(rel=rel):
+                self.assertTrue(grund.strip())
 
     def test_gegenprobe_rechte_im_fachmodul(self):
         """Ein Fach-Modul, das selbst 'von == ENTWICKLER' für ein Recht prüft, fällt auf – auch über kern.ENTWICKLER, in einer Liste

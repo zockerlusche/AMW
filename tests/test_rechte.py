@@ -69,7 +69,7 @@ class Einstellungen(Grund):
     def test_nur_mensch_wahl(self):
         k = rechte.NUR_MENSCH_WAHL[0]
         self.assertIsNone(rechte.nur_mensch_wahl(kern.ENTWICKLER, k, "an", "aus"))
-        self.assertIn("stellt nur der Mensch", rechte.nur_mensch_wahl("TL", k, "an", "aus"))
+        self.assertIn("stellt nur der Mensch", rechte.nur_mensch_wahl("TL", k, "an", "aus") or "")
         self.assertIsNone(rechte.nur_mensch_wahl("TL", k, "aus", "aus"))            # unverändert: kein Fehler
         self.assertIsNone(rechte.nur_mensch_wahl("TL", "takt_min", 5, 0))           # keine Nur-Mensch-Einstellung
 
