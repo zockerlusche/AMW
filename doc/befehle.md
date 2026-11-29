@@ -1284,11 +1284,10 @@ options:
 usage: amw lauf [-h] [--warten] [--hoechstens HOECHSTENS] [--frist FRIST]
                 [--dauer DAUER] [--braucht-gb GB] [--braucht-vram-gb GB]
                 [--braucht-platte-gb GB] [--beschreibung BESCHREIBUNG]
-                [--rezept REZEPT] [--leicht] [--neben GRUND] [--schwer]
-                [--dauerlauf] [--schirm] [--trotzdem GRUND] [--gpu]
-                [--aufgabe AUFGABE] [--rc RC] [--ergebnis ERGEBNIS]
-                [--abgebrochen] [--grenze GRENZE] [--von VON]
-                [--projekt PROJEKT]
+                [--rezept REZEPT] [--leicht] [--schwer] [--dauerlauf]
+                [--schirm] [--trotzdem GRUND] [--gpu] [--aufgabe AUFGABE]
+                [--rc RC] [--ergebnis ERGEBNIS] [--abgebrochen]
+                [--grenze GRENZE] [--von VON] [--projekt PROJEKT]
                 {start,ende,liste,vorziehen,zeige,warte,ausfuehren,fehlalarm}
                 [id]
 
@@ -1318,14 +1317,11 @@ options:
   --beschreibung BESCHREIBUNG
   --rezept REZEPT
   --leicht              Pflicht (oder --schwer): normales Bauen/Testen – läuft
-                        parallel, wartet nie auf schwere, aber auf einen
-                        Gesamtlauf desselben Projekts (rechnend oder wartend);
-                        ohne Tests mit --dauer bis 2 läuft er daneben
-  --neben GRUND         start/ausfuehren: ein leichter Lauf rechnet trotzdem
-                        neben dem Gesamtlauf – der Grund steht im Lauf und
-                        geht als Meldung an den Lead
+                        parallel, wartet nie auf schwere und nie auf einen
+                        Gesamtlauf
   --schwer              Pflicht (oder --leicht): KI, Grafikkarte, Fenster oder
-                        viel Speicher – läuft einzeln
+                        viel Speicher – läuft einzeln; neben einem Gesamtlauf
+                        nur mit --dauer bis 10
   --dauerlauf           start/ausfuehren: kopflos, ohne KI/GPU/Fenster, mit
                         --braucht-gb als fester Grenze – läuft neben dem
                         schweren Lauf, die Grenze wird vorgemerkt, der Dienst

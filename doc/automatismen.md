@@ -131,18 +131,15 @@ wird, wenn ein Meilenstein fertig ist und der Mensch ihn nach der Vorführung ab
   läuft schon einer (auch aus einem anderen Projekt), wartet der zweite in der Schlange („Gesamtlauf … belegt den Rechner –
   höchstens einer zur Zeit“). Die Workbench schließt ihre Datenbank-Verbindung, bevor sie
   antwortet – ein Client, der sofort aufräumt, findet die Datei nicht mehr gesperrt.
-- **Neben einem Gesamtlauf rechnet kein leichter Lauf eines Agenten (A2100):** `amw lauf start|ausfuehren --leicht` wartet von selbst,
-  solange im selben Projekt ein Gesamtlauf rechnet ODER in der Schlange steht und drankommen kann („wartet auf L…: Gesamtlauf
-  rechnet“). Der Gesamtlauf geht vor, auch wenn er später kam; danach starten die Wartenden in ihrer Reihenfolge, und ein Wartender
-  hält niemanden auf. Nicht betroffen: Läufe der AMW selbst (Sprachprüfung, Gegenleser, Planer, Prüfer, Web-Abzug), andere Projekte,
-  Läufe mit Fenster oder Grafikkarte, Dauerläufe und sehr kurze ohne Tests (`--dauer` bis 2 min); schwere Läufe warten nach A2151
-  auf jeden laufenden Gesamtlauf auf dem Rechner (siehe unten). Trotzdem daneben:
-  `--neben "Grund"` – der Grund steht im Lauf und geht als Meldung an den Lead. Ein wartender Gesamtlauf im Halt, außerhalb seines
-  Zeitfensters oder mit Speicher, der nie reicht, hält niemanden auf.
+- **Neben einem Gesamtlauf (A2324, ersetzt A2100):** leichte Läufe (`--leicht`) rechnen immer, auch neben einem laufenden oder
+  wartenden Gesamtlauf. Ein schwerer Lauf rechnet daneben, wenn er kurz ist (`--dauer` bis `betrieb.NEBEN_MIN` = 10 min – Bilder
+  eines Pakets, Einzeltests mit Browser); ohne `--dauer` oder länger wartet er wie bisher (A2151). Exklusiv bleiben nur Gesamtläufe
+  untereinander (A1979). CPU-Spur, Speicher- und Plattengrenzen gelten unverändert. `--neben` gibt es nicht mehr.
 - **Gesamtlauf und Browser-Tests sind immer schwer (A2151):** Wird ein Gesamtlauf oder ein Lauf mit Browser-Tests (Edge; erkannt wie
   im parallelen Runner, im Befehl oder in einem genannten Testmodul im Ordner des Laufs) als `--leicht` angemeldet, trägt die AMW ihn
   als schwer ein. Ein schwerer Lauf wartet, solange auf dem Rechner ein Gesamtlauf rechnet – auch ein alter, noch als leicht
-  eingetragener („Gesamtlauf … belegt den Rechner – ein schwerer Lauf wartet, bis er fertig ist“). Dauerläufe bleiben leicht.
+  eingetragener („Gesamtlauf … belegt den Rechner – ein schwerer Lauf wartet, bis er fertig ist“); ein kurzer nicht (A2324).
+  Dauerläufe bleiben leicht.
 - **Versionszeile nach dem Schließen (A1985, Befund 23.11.):** die Kette setzt erst die Aufgaben des Stands auf fertig und trägt
   DANN die Versionszeile ein – sie fasst die seit der letzten Version fertigen Aufgaben zusammen. Vorher war es umgekehrt, und jede
   Version trug die Hinweise der vorigen Auslieferung. Die Zusammenfassung, die die AMW selbst schreibt („Ausgeliefert in …“,

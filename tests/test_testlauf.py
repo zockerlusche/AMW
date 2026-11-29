@@ -20,13 +20,39 @@ class Verteilen(unittest.TestCase):
     def test_laengstes_zuerst_an_den_leichtesten_browser_extra(self):
         mods = [(n, f"/x/{n}.py") for n in ("test_a", "test_b", "test_c", "test_d", "test_web1", "test_web2")]
         d = {"test_a": 10, "test_b": 8, "test_c": 3, "test_d": 2, "test_web1": 30, "test_web2": 1}
-        g = testlauf.verteilen(mods, 3, d, {"test_web1", "test_web2"})
-        self.assertEqual(g[0][:2], ["test_web1", "test_web2"])                       # Browser zusammen, Prozess 0
+        g = testlauf.verteilen(mods, 3, d, {"test_web1", "test_web2"}, spuren=1)
+        self.assertEqual(g[0][:2], ["test_web1", "test_web2"])                       # eine Browser-Spur: zusammen, Prozess 0
         self.assertEqual(sorted(g[1] + g[2]), ["test_a", "test_b", "test_c", "test_d"])
         self.assertEqual((g[1], g[2]), (["test_a", "test_d"], ["test_b", "test_c"]))  # 10+2 / 8+3
         self.assertEqual(testlauf.verteilen(mods, 1, d, {"test_web1"})[0][0], "test_web1")   # N = 1: alles in einem
         ohne = testlauf.verteilen(mods[:4], 2, d, set())
         self.assertEqual(ohne, [["test_a", "test_d"], ["test_b", "test_c"]])
+
+    def test_zwei_browser_spuren(self):
+        """A2324: Browser-Module längstes zuerst auf zwei Prozesse; die übrigen an den leichtesten, ein Prozess bleibt ohne Browser."""
+        mods = [(n, f"/x/{n}.py") for n in ("test_a", "test_b", "test_c", "test_d", "test_web1", "test_web2", "test_web3")]
+        d = {"test_a": 10, "test_b": 8, "test_c": 3, "test_d": 2, "test_web1": 30, "test_web2": 20, "test_web3": 5}
+        web = {"test_web1", "test_web2", "test_web3"}
+        g = testlauf.verteilen(mods, 4, d, web)
+        self.assertEqual((g[0], g[1]), (["test_web1"], ["test_web2", "test_web3"]))  # 30 / 20+5
+        self.assertEqual(sorted(g[2] + g[3]), ["test_a", "test_b", "test_c", "test_d"])
+        self.assertEqual([len(set(x) & web) for x in testlauf.verteilen(mods, 2, d, web)], [3, 0])   # N = 2: eine Spur, einer ohne
+        with mock.patch.dict(os.environ, {"AMW_BROWSER_SPUREN": "3"}):
+            self.assertEqual([len(set(x) & web) for x in testlauf.verteilen(mods, 4, d, web)], [1, 1, 1, 0])
+        with mock.patch.dict(os.environ, {"AMW_BROWSER_SPUREN": "kaputt"}):
+            self.assertEqual(testlauf.browser_spuren(), 2)
+
+    def test_jeder_browser_prozess_mit_normaler_prioritaet(self):
+        """A2324: nicht nur p0 – jeder Prozess mit Browser-Tests rechnet ohne BELOW_NORMAL (sie warten auf Zeichnen und Zeitgeber)."""
+        s = testlauf._Steuerung(".", io.StringIO(), {"test_web1", "test_web2"}, 3)
+        flags = []
+        with mock.patch.object(testlauf.subprocess, "Popen", side_effect=lambda *a, **k: flags.append(k["creationflags"]) or mock.Mock()):
+            for nr, namen in ((0, ["test_web1"]), (1, ["test_web2", "test_a"]), (2, ["test_a"])):
+                s.starten(nr, namen)
+        unten = getattr(testlauf.subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
+        self.assertEqual([bool(f & unten) for f in flags], [False, False, bool(unten)])
+        for w in s.laufend:
+            w["logf"].close()
 
     def test_ergebnis_zeile_wie_unittest(self):
         s = {"ran": 5, "failures": 0, "errors": 0, "skipped": 4, "expected_failures": 0, "unexpected_successes": 0}

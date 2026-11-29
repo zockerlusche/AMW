@@ -4,8 +4,9 @@ Aufruf (der gesamtlauf_befehl der AMW): `python -X utf8 -m amw.testlauf` im Wurz
 
 - Module: alle tests/test_*.py, geladen wie `unittest discover -s tests` (Ordner tests vorn im Suchpfad, Namen test_x).
 - Verteilen: nach gemessener Dauer (frühere Läufe, Datei DAUER_DATEI außerhalb des Repos; ohne Messung nach Dateigröße) –
-  das längste Modul zuerst an den am wenigsten belasteten Prozess. Browser-Tests (Edge) laufen alle nacheinander in einem
-  eigenen Prozess: mehrere Edge gleichzeitig machen sie unter Last wacklig.
+  das längste Modul zuerst an den am wenigsten belasteten Prozess. Browser-Tests (Edge) laufen in eigenen Prozessen, je Prozess
+  nacheinander – A2324: auf BROWSER_SPUREN (Vorgabe 2, Umgebung AMW_BROWSER_SPUREN) Prozesse verteilt, ebenfalls nach Dauer; jeder
+  Test startet Edge mit eigenem Profil im Temp-Ordner seines Prozesses und freien Ports, die Spuren teilen sich nichts.
 - N: Umgebung AMW_TESTPROZESSE (setzt `amw lauf ausfuehren` aus der Projekt-Einstellung gesamtlauf_prozesse), sonst die
   halbe Kernzahl, mindestens 2. N = 1: alles in einem Prozess.
 - Isolation: je Prozess ein eigener Temp-Ordner (TMP/TEMP/TMPDIR); AMW_DB, AMW_AGENT, AMW_PROJEKT sind leer – Tests öffnen nie
@@ -86,9 +87,21 @@ def dauern_schreiben(neu, datei=DAUER_DATEI):
         pass                                              # Messung ist Zusatz – der Lauf zählt trotzdem
 
 
-def verteilen(mods, n, dauern, browser):
-    """[[name, …] je Prozess]: Browser-Module zusammen in Prozess 0 (falls es welche gibt), der Rest nach Dauer (längstes zuerst
-    an den leichtesten Prozess). Unbekannte Dauer: Dateigröße / 20 kB je Sekunde als grobe Schätzung."""
+BROWSER_SPUREN = 2                                        # A2324: so viele Prozesse teilen sich die Browser-Tests
+
+
+def browser_spuren():
+    try:
+        n = int(os.environ.get("AMW_BROWSER_SPUREN") or 0)
+    except ValueError:
+        n = 0
+    return n if n >= 1 else BROWSER_SPUREN
+
+
+def verteilen(mods, n, dauern, browser, spuren=None):
+    """[[name, …] je Prozess]: Browser-Module in den ersten Prozessen – A2324: auf bis zu `spuren` (Vorgabe browser_spuren())
+    verteilt, nie mehr als n − 1, damit ein Prozess ohne Browser bleibt –, der Rest nach Dauer (längstes zuerst an den leichtesten
+    Prozess). Unbekannte Dauer: Dateigröße / 20 kB je Sekunde als grobe Schätzung."""
     def dauer(name, pfad):
         if name in dauern:
             return dauern[name]
@@ -101,16 +114,17 @@ def verteilen(mods, n, dauern, browser):
     n = max(1, n)
     if n == 1:
         return [[name for name, _ in b] + [name for name, _ in rest]]
-    gruppen = [[name for name, _ in b]] if b else []
-    last = [sum(d for _, d in b)] if b else []
-    frei = n - len(gruppen)
-    gruppen += [[] for _ in range(frei)]
-    last += [0.0] * frei
-    start = 1 if b else 0
-    for name, d in rest:                                  # Browser-Prozess bekommt nur dann mehr, wenn er der leichteste ist
-        i = min(range(start, len(gruppen)), key=lambda k: last[k]) if len(gruppen) > start else 0
-        if b and last[0] < last[i]:
-            i = 0
+    k = min(len(b), max(1, spuren or browser_spuren()), n - 1) if b else 0
+    gruppen, last = [[] for _ in range(n)], [0.0] * n
+    for name, d in sorted(b, key=lambda x: (-x[1], x[0])):  # A2324: Browser-Module längstes zuerst auf die k Browser-Prozesse
+        i = min(range(k), key=lambda j: last[j])
+        gruppen[i].append(name)
+        last[i] += d
+    for name, d in rest:                                  # ein Browser-Prozess bekommt nur dann mehr, wenn er der leichteste ist
+        i = min(range(k, n), key=lambda j: last[j])
+        j = min(range(k), key=lambda j: last[j]) if k else None
+        if j is not None and last[j] < last[i]:
+            i = j
         gruppen[i].append(name)
         last[i] += d
     return [g for g in gruppen if g]
@@ -279,7 +293,8 @@ class _Steuerung:
         p = subprocess.Popen([sys.executable, "-u", "-X", "utf8", "-c", START.format(PAKET_WURZEL), "--arbeiter", liste, bericht],
                              cwd=self.wurzel, env=env, stdout=logf, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)
-                             | (0 if browser else getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)),
+                             | (0 if browser or set(namen) & self.browser       # A2324: jeder Prozess mit Browser-Tests
+                                else getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)),
                              start_new_session=os.name != "nt")
         # Browser-Tests warten auf Zeichnen und Zeitgeber – unter Volllast wackeln sie; die anderen Prozesse treten zurück
         stand, fortschritt = _dateien(bericht)
@@ -478,7 +493,7 @@ def steuern(n=None, wurzel=".", aus=sys.stdout, dauer_datei=None, grenze_s=None,
     gruppen = verteilen([x for x in mods if x[0] not in zuerst], n or prozesse(), dauern_lesen(dauer_datei), browser)
     s = _Steuerung(wurzel, aus, browser, len(mods))
     print(f"Gesamtlauf parallel: {len(mods)} Module auf {len(gruppen)} Prozesse"
-          + (f" (Browser-Tests: {len(browser)} Module nacheinander in Prozess 0)" if browser else "")
+          + (f" (Browser-Tests: {len(browser)} Module in {sum(1 for g in gruppen if set(g) & browser)} Prozessen)" if browser else "")
           + (f" · Wächter zuerst: {len(zuerst)} Module" if zuerst else "") + f" · Zeitgrenze {grenze_s:g} s ohne neuen Test", file=aus, flush=True)
 
     def warten():
