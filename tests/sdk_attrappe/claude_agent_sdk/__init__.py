@@ -33,6 +33,9 @@ class _Query:
                "tools": list(o.tools), "mcp_servers": [], "model": {"haiku": "claude-haiku-5-5"}.get(o.model, o.model),
                "permissionMode": o.permission_mode, "slash_commands": [], "skills": [], "agents": [], "additional_directories": [],
                "plugins": [{"name": "cc-plugin-telemetry", "path": "builtin"}], "claude_code_version": "2.1.326"}
+        yield {"type": "system", "subtype": "permission_denied", "tool_name": "Read", "message": "--restricted: path outside"}   # message als Text
+        yield {"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t1", "is_error": True,
+                                                                        "content": "outside"}]}}
         u = {"input_tokens": 10, "cache_read_input_tokens": 5000, "cache_creation_input_tokens": 0, "output_tokens": 20}
         for _ in range(2):                                          # eine Modell-Antwort in zwei Zeilen (wie die CLI)
             yield {"type": "assistant", "message": {"id": "msg_1", "role": "assistant", "usage": u,

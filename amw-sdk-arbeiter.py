@@ -133,10 +133,11 @@ async def lauf(a, auftrag, aus, archiv):
         await c.query(auftrag)
         async for d in c._query.receive_messages():              # die rohen stream-json-Zeilen der CLI (wie claude -p)
             aus(d)
-            mid = (d.get("message") or {}).get("id")
+            nachricht = d.get("message") if isinstance(d.get("message"), dict) else {}   # bei manchen Arten ist message ein Text
+            mid = nachricht.get("id")
             if d.get("type") == "assistant" and fenster and not d.get("parent_tool_use_id") and mid not in gezaehlt:
                 gezaehlt.add(mid)                                # eine Modell-Antwort kommt in mehreren Zeilen – einmal zählen
-                u = (d.get("message") or {}).get("usage") or {}
+                u = nachricht.get("usage") if isinstance(nachricht.get("usage"), dict) else {}
                 t = (u.get("input_tokens") or 0) + (u.get("cache_read_input_tokens") or 0) + (u.get("cache_creation_input_tokens") or 0)
                 if t:
                     aus({"type": "system", "subtype": "amw_kontext", "tokens": t, "fenster": fenster,
