@@ -203,9 +203,19 @@ def starten(con, pid, aid, p, quelle, prog=None, umgebung=None, von="AMW"):
 
 
 def _starten(con, pid, aid, p, quelle, prog=None, umgebung=None, von="AMW"):
-    from . import abnahme, arbeitspaket, platz, waechter
+    from . import abnahme, arbeiter, arbeitspaket, platz, waechter
     a = con.execute("SELECT pruefbefehl FROM aufgabe WHERE id = ?", (aid,)).fetchone()
     f = arbeitspaket.lesen(con, aid)
+    if prog is None and arbeiter.motor(con, pid, f) == "sdk":    # A2323: ohne SDK-venv kein Start – vor dem Platz, wie Regel 6
+        try:
+            arbeiter.sdk_programm(con, pid)
+        except arbeiter.ArbeiterFehler as e:
+            arbeitspaket.zustand_setzen(con, pid, "AMW", aid, "zurueckgestellt", grund=str(e)[:200])
+            with db.schreiben(con):
+                kern._posten(con, pid, "AMW", kern.lead(con, pid) or kern.ENTWICKLER, "meldung", f"A{aid} nicht gestartet: Motor sdk",
+                             f"A{aid}: {e} – das Paket ist zurückgestellt; nach dem Einstellen wieder startklar, oder --motor cli.",
+                             aufgabe_id=aid)
+            return f"A{aid} nicht gestartet: {e}"
     zweig = f"paket-A{aid}"
     r = platz.vorbereiten(p, quelle, zweig, aufgabe=aid)
     from . import pruefung_c
@@ -622,7 +632,10 @@ def starter(pid, aid, nr, prog=None, pfad=None, lauf_schlange=True, basis=None, 
             if nachholen and versuch == 1:                        # A1877 (i): der Arbeiter ist schon fertig – nur auswerten
                 r = _aus_protokoll(con, pid, aid, p)
             else:
-                r = arbeiter.laufen(p, auftrag, a["pruefbefehl"], modell=f.get("modell"), effort=f.get("effort"), prog=prog,
+                motor_prog = prog                                # A2323: Motor sdk → amw-sdk-arbeiter.py statt claude -p, sonst alles gleich
+                if motor_prog is None and arbeiter.motor(con, pid, f) == "sdk":
+                    motor_prog = arbeiter.sdk_programm(con, pid)
+                r = arbeiter.laufen(p, auftrag, a["pruefbefehl"], modell=f.get("modell"), effort=f.get("effort"), prog=motor_prog,
                                     con=con, pid=pid, aid=aid, haenge=dict(entscheidung.haenge_werte(con, pid),
                                                                           melden=entscheidung.haenge_melder(pid, aid, pfad)),
                                     umgebung_projekt=arbeiter.projekt_werkzeuge(con, pid),      # A1922: Werkzeuge des Projekts

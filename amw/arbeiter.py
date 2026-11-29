@@ -190,6 +190,30 @@ def freigabe_lesen():
     return {"permissions": {"defaultMode": "dontAsk", "allow": allow, "deny": deny}, "env": {"DISABLE_AUTOUPDATER": "1"}}
 
 
+SDK_EINSTIEG = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "amw-sdk-arbeiter.py")
+SDK_MAX_TURNS = 300           # A2323: Notgrenzen des SDK-Laufs (claude -p hat keine) – der Abnahme-Lauf hat seine eigene Frist
+SDK_BUDGET_USD = 25.0
+
+
+def motor(con, pid, felder):
+    """A2323: Motor eines p-Pakets – das eigene Feld, sonst die Projekt-Vorgabe p_motor (cli)."""
+    if felder.get("motor") and "motor" not in felder.get("standard", ()):
+        return felder["motor"]
+    from . import kern
+    return kern.projekt_wahl(con, pid, "p_motor")
+
+
+def sdk_programm(con, pid):
+    """A2323: Programm für einen SDK-Lauf – [sdk_python, -I, amw-sdk-arbeiter.py, Notgrenzen]; die Argumente danach baut befehl()
+    wie für claude. Ohne eingestelltes sdk_python startet kein SDK-Lauf (klare Meldung statt eines stillen claude -p)."""
+    r = con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (pid,)).fetchone()
+    py = (json.loads((r[0] if r else None) or "{}")).get("sdk_python")
+    if not py or not os.path.isfile(py):
+        raise ArbeiterFehler("Motor sdk: kein Python der SDK-venv eingestellt (amw projekt einstellen sdk_python=<pfad> --von Entwickler)"
+                             if not py else f"Motor sdk: {py} gibt es nicht")
+    return [py, "-I", SDK_EINSTIEG, "--max-turns", str(SDK_MAX_TURNS), "--max-budget-usd", str(SDK_BUDGET_USD)]
+
+
 def programm():
     """claude.exe – nicht der npm-Starter claude.cmd (dort ginge die Befehlszeile durch cmd.exe). AMW_CLAUDE_EXE geht vor."""
     if os.environ.get("AMW_CLAUDE_EXE"):

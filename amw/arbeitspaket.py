@@ -14,9 +14,10 @@ GEWICHTE = ("leicht", "schwer")
 RESSOURCEN = ("gpu", "bildschirm")
 EFFORTS = ("low", "medium", "high")
 PAKETTYPEN = ("normal", "test-schreiben", "test-ergaenzen")   # A1895: test-ergaenzen = nur Tests für bestehenden Code
+MOTOREN = ("cli", "sdk")    # A2323 (D2386): womit ein p-Paket arbeitet – claude -p oder Claude Agent SDK (amw-sdk-arbeiter.py)
 
 STANDARD = {"art": "agent", "gewicht": "leicht", "ressourcen": [], "modell": "claude-opus-5-5", "effort": "high",
-            "pakettyp": "normal", "nie_gleichzeitig": [], "gleiche_ressource": None}
+            "pakettyp": "normal", "nie_gleichzeitig": [], "gleiche_ressource": None, "motor": "cli"}
 
 # Zustände eines p-Pakets: Hauptweg und Nebenzustände (§4, §7)
 HAUPTWEG = ("entwurf", "startklar", "laeuft", "abgegeben", "abnahme", "merge_reihe", "gemergt", "fertig")
@@ -82,6 +83,8 @@ def felder_pruefen(werte):
             raise Ungueltig(f"Effort: {' | '.join(EFFORTS)}")
         elif k == "pakettyp" and v not in PAKETTYPEN:
             raise Ungueltig(f"Pakettyp: {' | '.join(PAKETTYPEN)}")
+        elif k == "motor" and v not in MOTOREN:
+            raise Ungueltig(f"Motor: {' | '.join(MOTOREN)}")
         elif k == "ressourcen":
             v = [r.lower() for r in _liste(v)]
             falsch = [r for r in v if r not in RESSOURCEN]
