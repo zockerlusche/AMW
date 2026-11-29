@@ -37,7 +37,7 @@ import os
 import re
 import time
 
-from . import claude_start, db, kern, planer, planer_fortschritt
+from . import claude_start, db, kern, planer, planer_fortschritt, rechte
 
 ABSCHLUSS_JA, ABSCHLUSS = "konzept_abschluss_ja", "konzept_abschluss"
 ANGESTOSSEN, ENTWURF = "grobplan_angestossen", "grobplan_entwurf"
@@ -129,7 +129,7 @@ def _stimme(con, pid, von, art_stimme, bezug, stufe):
     """Wer Ja sagt: der Mensch allein → ("mensch", [von]). Bei thema_freigabe = co+lead geben Co und Lead je ein Ja zum selben
     Bezug; das zweite macht es gültig → ("co+lead", [co, lead]); vorher ("fehlt", [was fehlt]). In einer Schreib-Transaktion."""
     from . import themen
-    if von == kern.ENTWICKLER:
+    if rechte.ist_mensch(von):
         return "mensch", [von]
     if themen.freigabe_regel(con, pid, stufe) != "co+lead":                 # A2032: konzept → thema_freigabe, grob → grobplan_freigabe
         raise kern.AmwFehler(f"Das Ja gibt in diesem Projekt der Mensch ({themen.FREIGABE_EINSTELLUNG[stufe]} = mensch)")

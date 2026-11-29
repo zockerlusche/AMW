@@ -45,7 +45,7 @@ import re
 import sys
 import time
 
-from . import claude_start, db, kern, planer_fortschritt
+from . import claude_start, db, kern, planer_fortschritt, rechte
 
 ENTWURF, JA, NICHTS = "thema_planentwurf", "thema_plan_ja", "thema_nichts_zu_bauen"
 FERTIG_QUELLEN = ("commit", "release", "thema", "dokument", "frist", "ja")     # K2 (TH155 2/3/6)
@@ -541,7 +541,7 @@ def uebernehmen(con, pid, von, tid, eid=None, geaendert=None):
     from . import delta_start, planer_delta, themen
     e = next((x for x in _ereignisse(con, pid, tid, ENTWURF) if x["id"] == eid), None) if eid else letzter_entwurf(con, pid, tid)
     ist_delta = bool(((e or {}).get("entwurf") or {}).get("delta"))   # A2027: ein Delta gibt der Mensch frei (feinplan_freigabe)
-    if not ist_delta and not (von == kern.ENTWICKLER or kern.ist_lead(con, pid, von)):
+    if not ist_delta and not rechte.mensch_oder_lead(con, pid, von):
         raise kern.AmwFehler("Den Planentwurf nimmt der Lead an (oder der Mensch)")
     if not e:
         raise kern.AmwFehler(f"TH{tid} hat keinen Planentwurf" + (f" Nr. {eid}" if eid else ""))

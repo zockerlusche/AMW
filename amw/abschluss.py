@@ -72,7 +72,6 @@ import os
 import re
 import subprocess
 import sys
-import tempfile
 
 from . import db, kern
 
@@ -459,18 +458,17 @@ def _dateien(con, pid, b, test, ordner, bef=None):
 def pruefer(con, pid, b, test, prog=None, zusatz=None, nachbessern=None, bef=None):
     """Der Prüfer (claude -p, nur Lesen). {"ergebnis", "usd", "fehler", "roh"} – ergebnis ist der JSON-Text der Antwort, roh die
     ganze Antwort. nachbessern (A2072): Funde der ersten Antwort, die der Prüfer genau nachbessern soll."""
-    from . import arbeiter, planer, platz, versionsprobe
+    from . import claude_start, planer
     auftrag = AUFTRAG
     if nachbessern:
         auftrag += ("\n\nDeine erste Antwort passte nicht zum Schema bzw. zu den Regeln. Bessere genau diese Funde nach und antworte "
                     "wieder nur mit dem JSON-Objekt:\n" + "\n".join(f"- {f}" for f in nachbessern[:25]))
-    with tempfile.TemporaryDirectory(prefix="amw-abschluss-", ignore_cleanup_errors=True) as ordner:
-        p = platz.pfade(os.path.join(ordner, "plaetze"), 1)
-        os.makedirs(p["klon"])
-        subprocess.run(["git", "init", "-q", "-b", "main", p["klon"]], check=True, capture_output=True, creationflags=planer.OHNE_FENSTER)
-        dateien = _dateien(con, pid, b, test, p["klon"], bef) + _code(con, pid, bef, p["klon"])
-        r = arbeiter.laufen(p, auftrag + "\n\nDateien: " + ", ".join(dateien), None, modell=MODELL, effort=EFFORT, prog=prog,
-                            zusatz=zusatz, nur_lesen=True, geprueft=versionsprobe.geprueft(con), frist_s=FRIST_S)
+
+    def vorbereiten(klon):
+        dateien = _dateien(con, pid, b, test, klon, bef) + _code(con, pid, bef, klon)
+        return auftrag + "\n\nDateien: " + ", ".join(dateien)
+
+    r = claude_start.zuarbeit(con, "abschluss", vorbereiten, MODELL, EFFORT, prog=prog, zusatz=zusatz, frist_s=FRIST_S)   # A2304
     erg = r.get("ergebnis") or {}
     usd = erg.get("total_cost_usd")
     text = (erg.get("result") or "").strip()

@@ -17,7 +17,7 @@ import json
 import os
 import time
 
-from . import claude_start, db, kern
+from . import claude_start, db, kern, rechte
 
 VORGESCHLAGEN, GEPRUEFT, ENTSCHIEDEN = "aenderung_vorgeschlagen", "aenderung_geprueft", "aenderung_entschieden"
 FELDER = {"meilenstein": ("titel", "ziel", "abnahme", "zieldatum"), "paket": ("titel", "auftrag", "kriterien", "bogen_id")}
@@ -121,7 +121,7 @@ def _entscheiden(con, pid, von, v, gilt, automatisch):
 def vorschlagen(con, pid, von, ebene, oid, grund=None, **neu):
     """Die eigene Änderung des Menschen als Vorschlag (nur geänderte Felder). Rückgabe {"aenderung": eid, "stand": ...}:
     "gilt" (Prüfung aus – sofort angewendet), "prueft" (Prüfer angestoßen) oder "unveraendert"."""
-    if von != kern.ENTWICKLER:
+    if not rechte.ist_mensch(von):
         raise FolgenFehler("Die Folgenprüfung gilt für die eigene Änderung des Menschen")
     if ebene not in FELDER:
         raise FolgenFehler("Ebene: meilenstein | paket")
@@ -246,7 +246,7 @@ def _was(con, pid, v):
 
 def entscheiden(con, pid, von, eid, ja):
     """Ja (die Änderung gilt) oder Verwerfen – nur der Mensch, je Vorschlag einmal."""
-    if von != kern.ENTWICKLER:
+    if not rechte.ist_mensch(von):
         raise FolgenFehler("Über die eigene Änderung entscheidet der Mensch")
     v = vorschlag(con, pid, eid)
     r = _entscheiden(con, pid, von, v, bool(ja), False)
