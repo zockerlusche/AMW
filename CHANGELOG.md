@@ -4,6 +4,22 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.205.3 – 29.11.2026 · Gebündelte Pakete
+- **Verbessert:** P-Quote täglich auch an den Co-Entwickler melden (TH168 ZIEL)
+- **Verbessert:** Die Planer machen Logik mit Abnahmebefehl zu Paketen ohne Agent und planen Pakete parallel statt in Ketten.
+- **Verbessert:** Live-Protokoll: Lauf-Zeile zeigt Rückgabewert '0' als Grund
+- **Verbessert:** Hat der Gegenleser Einwände, bleibt ein Thema in Arbeit, bis der Pfleger antwortet; unter „Für dich“ steht, was der Gegenleser sagt.
+- **Verbessert:** Ein Meilenstein kommt nur noch ohne offenen Vorbehalt zur Abnahme: Vorbehalte werden Nacharbeit oder verweisen auf ein späteres Paket.
+- **Behoben:** Am Handy zeigen Einstellungen › Modelle und Betrieb › Dienst ihre Tabellen als Zeilenliste.
+- **Behoben:** Leitstand_daten (liest tokenprognose) in EINGEORDNET_FREI
+- **Behoben:** „nach“ bleibt wie bisher (Nachfolger wartet), nur sich gegenseitig brauchende Pakete bilden Gruppen
+- **Behoben:** Ein Paket, das auf ein schon gebautes Paket im nächsten Bündel wartet, bekommt jetzt gleich einen Agenten, statt liegen zu bleiben.
+- **Behoben:** Schritt naechster gibt keine p-Pakete und keine Pakete mit offenem Wartegrund an Fenster-Agenten (zweites Auftreten)
+- **Behoben:** Test test_belegung.test_echte_prozessliste_nur_lesen wackelt bei Gesamtläufen über 1 h (Bündel 1.205.3 rot)
+- **Behoben:** Endet ein Paket, schließt die AMW seine Wartegründe, Prüfbitten und Meldungen auf jedem Weg selbst.
+- **Behoben:** Eine fertige oder verworfene Aufgabe lässt sich nicht mehr versehentlich auf wartet, blockiert oder läuft zurücksetzen.
+- **Behoben:** Die AMW erkennt still stehende Agenten an echten Signalen, weckt nach 10–15 Minuten, meldet nach 30 Minuten dem Lead und danach dir; fertige Pakete warten sichtbar aufs Bündel, freie Agenten – auch der Lead – bekommen sofort Arbeit, und die Agentenliste zeigt „arbeitet“ oder „still seit N min“.
+
 ## 1.205.2 – 29.11.2026 · Seitenprüfung am Handy, automatische Läufe ohne Stau
 - **Verbessert:** Die Seitenprüfung meldet am Handy jede Tabelle, die seitwärts scrollt; am PC bleibt das erlaubt.
 - **Behoben:** Automatische Läufe (Gesamtlauf des Bündels, Prüfung C, Sprachprüfung, Gegenlesen) warten nicht mehr hintereinander, nur weil sie unter demselben Namen laufen.
