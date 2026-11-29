@@ -231,7 +231,7 @@ def p_quote(con, pid, tage=7, jetzt=None, kosten=True):
 
 
 def p_quote_melden(con, pid, jetzt=None):
-    """Einmal je Tag (Ortszeit): liegt der Anteil p der letzten 7 Tage unter ZIEL_P, eine Meldung an den Lead. Nur in Projekten
+    """Einmal je Tag (Ortszeit): liegt der Anteil p der letzten 7 Tage unter ZIEL_P, eine Meldung an den Lead und – falls eingetragen – den Co-Entwickler (A2310, dieselbe Person nur einmal). Nur in Projekten
     mit Arbeitsplätzen (ohne Platz kann kein p laufen) und mit mindestens einem fertigen Paket. Rückgabe: Text oder None."""
     from . import platz
     if not platz.einstellung(con, pid)[1]:
@@ -245,15 +245,20 @@ def p_quote_melden(con, pid, jetzt=None):
     lead = kern.lead(con, pid)
     if not q["n"] or q["anteil"] >= ZIEL_P or not lead:
         return None
+    an = [lead]                                  # A2310 (TH168 ZIEL): dieselbe Meldung auch an den Co-Entwickler
+    co = kern.co_entwickler(con, pid)
+    if co and co.lower() != lead.lower() and con.execute(
+            "SELECT 1 FROM agent WHERE projekt_id = ? AND lower(kennung) = lower(?) AND entfernt_utc IS NULL", (pid, co)).fetchone():
+        an.append(co)
     with db.schreiben(con):
         db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=P_MELDUNG,
                      text=json.dumps({"tag": heute, "anteil": q["anteil"], "n": q["n"]}, ensure_ascii=False))
-        kern._posten(con, pid, "AMW", lead, "meldung", f"Anteil Headless {round(q['anteil'] * 100)} % (Ziel ≥ {round(ZIEL_P * 100)} %)",
+        kern._posten(con, pid, "AMW", ", ".join(an), "meldung", f"Anteil Headless {round(q['anteil'] * 100)} % (Ziel ≥ {round(ZIEL_P * 100)} %)",
                      f"In den letzten 7 Tagen liefen {q['p']} von {q['n']} fertigen Paketen als p. p ist die Vorgabe für S und"
                      " M-mechanisch ohne Oberfläche; interaktiv nur mit Grund. Je Tag: "
                      + ", ".join(f"{t['tag'][5:]} {t['p']}/{t['n']}" for t in q["tage"])
                      + ". Kosten p gegen interaktiv: amw messung --p.")
-    return f"Anteil Headless {round(q['anteil'] * 100)} % – Meldung an {lead}"
+    return f"Anteil Headless {round(q['anteil'] * 100)} % – Meldung an {', '.join(an)}"
 
 
 def p_quote_runde(con, jetzt=None):
