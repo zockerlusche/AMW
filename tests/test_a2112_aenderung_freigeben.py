@@ -160,11 +160,11 @@ class SeiteLaufend(Rundgang):
         self.assertNotIn("startet der Lead", self.tab.js("document.body.innerText"))
         self.tab.js(PLANUNG + ".click(); 1")
         self.warten("!document.querySelector('#inhalt .pm-entwurf')")
-        aid = self.con.execute("SELECT id FROM aufgabe WHERE titel = 'Speicherplatz wählen' AND bogen_id = ?", (self.m1,)).fetchone()[0]
         zustand = None
-        for _ in range(50):                    # Gesamtlauf L4218: unter Last war der eigene Lesestand noch der alte – frisch lesen, kurz warten
-            self.con.commit()
-            zustand = arbeitspaket.lesen(self.con, aid)["zustand"]
+        for _ in range(50):                    # Gesamtlauf L4218/L4463: unter Last war der eigene Lesestand noch der alte – auch das Paket
+            self.con.commit()                  # selbst erst nach frischem Lesen suchen, kurz warten
+            r = self.con.execute("SELECT id FROM aufgabe WHERE titel = 'Speicherplatz wählen' AND bogen_id = ?", (self.m1,)).fetchone()
+            zustand = arbeitspaket.lesen(self.con, r[0])["zustand"] if r else None
             if zustand == "startklar":
                 break
             time.sleep(0.1)
