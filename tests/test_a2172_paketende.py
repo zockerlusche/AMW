@@ -11,7 +11,7 @@ from tests.test_a2169_pruefung_veraltet import Grund as PGrund
 class Grund(PGrund):
     def weckruf(self, kurz, aid=None, an="CC1", bezug=None):
         with db.schreiben(self.con):
-            return kern._posten(self.con, self.pid, "AMW", an, "meldung", kurz, aufgabe_id=aid, bezug=bezug)
+            return kern._posten(self.con, self.pid, "AMW", an, "meldung", kurz, aufgabe_id=aid, bezug=bezug)[0]
 
     def offen(self, nid):
         return bool(self.con.execute("SELECT 1 FROM empfang WHERE nachricht_id = ? AND status != 'erledigt'", (nid,)).fetchone())
@@ -88,7 +88,7 @@ class Sammel(Grund):
     def test_fremde_und_eigene_nachrichten_bleiben(self):
         fremd = self.weckruf(f"A{self.andere} läuft", aid=self.andere)
         with db.schreiben(self.con):
-            lead = kern._posten(self.con, self.pid, "TL", "CC1", "auftrag", f"A{self.aid}: bitte noch X", aufgabe_id=self.aid)
+            lead = kern._posten(self.con, self.pid, "TL", "CC1", "auftrag", f"A{self.aid}: bitte noch X", aufgabe_id=self.aid)[0]
         kern.aufgabe_status(self.con, self.pid, "CC1", self.aid, "fertig", beleg="abc1234", zusammenfassung="fertig")
         self.assertTrue(self.offen(fremd))
         self.assertTrue(self.offen(lead))                                                    # nur Weckrufe der AMW
