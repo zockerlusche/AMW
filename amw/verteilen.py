@@ -141,7 +141,7 @@ def kandidaten(con, pid):
     aus = []
     for r in wartegrund.freie_bogen_aufgaben(con, pid):
         a = con.execute("SELECT * FROM aufgabe WHERE id = ?", (r["id"],)).fetchone()
-        if a["status"] != "wartet" or wartegrund.offene(con, a["id"]) or (a["wartet_auf"] or "").strip() \
+        if a["status"] != "wartet" or buendel_nachfolger.offene_gruende(con, a["id"]) or (a["wartet_auf"] or "").strip() \
                 or buendel_nachfolger.offen(con, a["id"]):
             continue
         aus.append((a["rang"] if a["rang"] is not None else 999999, -_tiefe(con, a["id"]), a["id"], a))

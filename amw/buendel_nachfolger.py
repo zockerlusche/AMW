@@ -18,12 +18,14 @@ Ereignisse (plan_ereignis, kein Schema): buendel_basis {"aufgabe", "basis": [{"v
 buendel_basis_halt {"aufgabe", "vor", "grund"} · buendel_basis_frei {"aufgabe", "vor", "zweig", "sha"} · buendel_basis_live {"aufgabe", "vor"}
 """
 import json
+import re
 import time
 
 from . import db, kern
 
 BASIS, HALT, FREI, LIVE = "buendel_basis", "buendel_basis_halt", "buendel_basis_frei", "buendel_basis_live"
 NACHFRIST_MIN = 20          # so lange darf nach einer roten Prüfbitte ein neuer Stand kommen, bevor die AMW anhält
+AUS_WARTEGRUND = "wartegrund"   # A2177: Basis aus einem Wartegrund „A<n>“ statt aus einer Abhängigkeit
 
 
 def stapelzweig(con, pid, zweig):
@@ -88,10 +90,34 @@ def offen(con, aid):
     return [v for v in planung.offene_vorgaenger(con, aid) if not im_buendel(con, v)]
 
 
+def _warte_nr(g):
+    """A2177: die Nummer n eines offenen Wartegrunds „A<n>“ (Art aufgabe) – sonst None."""
+    m = re.fullmatch(r"A(\d+)", g["bezug"] or "") if g["art"] == "aufgabe" else None
+    return int(m.group(1)) if m else None
+
+
+def warte_vorgaenger(con, aid):
+    """A2177: Vorgänger aus offenen Wartegründen „A<n>“ – sie gelten für Kandidaten und Basis wie eine Abhängigkeit."""
+    from . import wartegrund
+    return [n for n in (_warte_nr(g) for g in wartegrund.offene(con, aid)) if n is not None]
+
+
+def offene_gruende(con, aid):
+    """A2177: wartegrund.offene ohne die Gründe „A<n>“, deren A<n> gebaut im Bündel steht (im_buendel) – die zählen als erfüllt wie
+    eine Abhängigkeit. Ist die Basis rot (auch der Halt aus abgleichen), bleibt der Grund offen."""
+    from . import wartegrund
+    return [g for g in wartegrund.offene(con, aid) if (n := _warte_nr(g)) is None or not im_buendel(con, n)]
+
+
 def basis(con, aid):
-    """Die Vorgänger, die offen sind, aber im Bündel stehen – worauf der Nachfolger aufbaut."""
+    """Die Vorgänger, die offen sind, aber im Bündel stehen – worauf der Nachfolger aufbaut. A2177: auch aus Wartegründen „A<n>“."""
     from . import planung
-    return [b for b in (im_buendel(con, v) for v in planung.offene_vorgaenger(con, aid)) if b]
+    kante = planung.offene_vorgaenger(con, aid)
+    aus = [b for b in (im_buendel(con, v) for v in kante) if b]
+    for v in warte_vorgaenger(con, aid):                 # „aus“: der Start schließt den Wartegrund – abgleichen verfolgt sie trotzdem
+        if v not in kante and (b := im_buendel(con, v)):
+            aus.append(dict(b, aus=AUS_WARTEGRUND))
+    return aus
 
 
 def text(liste):
@@ -151,6 +177,8 @@ def abgleichen(con, pid, jetzt=None):
                     merken(con, pid, a["id"], jetzt_basis)
             continue
         offene = set(planung.offene_vorgaenger(con, a["id"]))
+        offene |= {v for v, b in alt.items() if b.get("aus") == AUS_WARTEGRUND and (st := con.execute(   # A2177: bis zum Live-Gang
+            "SELECT status FROM aufgabe WHERE id = ?", (v,)).fetchone()) and st["status"] not in ("fertig", "verworfen")}
         neu_basis, aenderung = dict(alt), False
         for vor, b in alt.items():
             k = a["agent"]
@@ -185,7 +213,7 @@ def abgleichen(con, pid, jetzt=None):
                                  f"{str(b.get('sha'))[:8]}. Deinen Zweig darauf umsetzen (rebase)."
                                  + (f" Die AMW hatte A{a['id']} angehalten – das ist aufgehoben: amw aufgabe start {a['id']}." if halt else ""),
                                  aufgabe_id=a["id"])
-                neu_basis[vor] = {k2: cur[k2] for k2 in ("vor", "pruefung", "zweig", "sha")}
+                neu_basis[vor] = {k2: cur[k2] for k2 in ("vor", "pruefung", "zweig", "sha")} | ({"aus": b["aus"]} if b.get("aus") else {})
                 aenderung = True
                 aus.append(f"A{a['id']}: neue Basis A{vor} {cur['zweig']}" + (" – Halt aufgehoben" if halt else ""))
                 continue
