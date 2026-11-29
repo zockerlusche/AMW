@@ -149,5 +149,55 @@ class Zuarbeit(unittest.TestCase):
         laufen.assert_not_called()
 
 
+class RechteGleich(unittest.TestCase):
+    """A2304 auf main (A2300, Lead #36896): die vier frei gewordenen Module prüfen Rechte über rechte.py statt selbst – mit gleichem
+    Verhalten: gleiche Bedingung für jeden Handelnden, und jede der fünf Sperren hält den Agenten auf und lässt Mensch bzw. Lead durch."""
+
+    def setUp(self):
+        import tempfile
+        from amw import db, kern
+        self.ordner = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(self.ordner.cleanup)
+        u = mock.patch.dict(os.environ, {"AMW_DB": os.path.join(self.ordner.name, "amw.db")})
+        u.start()
+        self.addCleanup(u.stop)
+        self.con = db.anlegen(os.environ["AMW_DB"])
+        self.addCleanup(self.con.close)
+        with db.schreiben(self.con):
+            self.pid = db.einfuegen(self.con, "projekt", name="P", angelegt_utc=db.jetzt())
+        kern.agent_neu(self.con, self.pid, "TL", rolle="lead")
+        kern.agent_neu(self.con, self.pid, "CC1")
+
+    def test_gleiche_bedingung_wie_vorher(self):
+        from amw import kern, rechte
+        for von in (kern.ENTWICKLER, "TL", "CC1", kern.ENTWICKLER.lower(), "", None, "Unbekannt"):
+            with self.subTest(von=von):
+                self.assertEqual(rechte.ist_mensch(von), von == kern.ENTWICKLER)                     # folgen (2×), grobplan
+                self.assertEqual(rechte.mensch_oder_lead(self.con, self.pid, von),                   # feinplanung, planer
+                                 von == kern.ENTWICKLER or kern.ist_lead(self.con, self.pid, von))
+
+    def sperre(self, aufruf, meldung, darf, darf_nicht):
+        """darf_nicht: die Sperre greift mit `meldung`; darf: sie greift nicht (ein späterer Fehler ist egal)."""
+        with self.assertRaisesRegex(Exception, meldung):
+            aufruf(darf_nicht)
+        for von in darf:
+            with self.subTest(von=von):
+                try:
+                    aufruf(von)
+                except Exception as e:                                       # noqa: BLE001 – nur: nicht die Rechte-Sperre
+                    self.assertNotRegex(str(e), meldung)
+
+    def test_die_fuenf_sperren(self):
+        from amw import feinplanung, folgen, grobplan, kern, planer
+        mensch_lead = (kern.ENTWICKLER, "TL")
+        self.sperre(lambda v: feinplanung.neu_planen(self.con, self.pid, v, 999999), "Neu fein planen lassen", mensch_lead, "CC1")
+        self.sperre(lambda v: planer.uebernehmen(self.con, self.pid, v, 999999), "nimmt der Lead an", mensch_lead, "CC1")
+        self.sperre(lambda v: folgen.vorschlagen(self.con, self.pid, v, "keine", 1), "Folgenprüfung gilt", (kern.ENTWICKLER,), "TL")
+        self.sperre(lambda v: folgen.entscheiden(self.con, self.pid, v, 999999, True), "entscheidet der Mensch", (kern.ENTWICKLER,), "TL")
+        self.assertEqual(grobplan._stimme(self.con, self.pid, kern.ENTWICKLER, "x", "b", "konzept"), ("mensch", [kern.ENTWICKLER]))
+        with self.assertRaises(kern.AmwFehler):                               # der Lead allein ist nicht der Mensch
+            grobplan._stimme(self.con, self.pid, "TL", "x", "b", "konzept")
+
+
 if __name__ == "__main__":
     unittest.main()

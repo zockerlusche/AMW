@@ -39,7 +39,7 @@ class Grund(unittest.TestCase):
         with db.schreiben(self.con):
             self.con.execute("UPDATE aufgabe SET status = 'fertig', beleg = 'abc1234', fertig_utc = ? WHERE bogen_id = ?", (db.jetzt(), self.m))
         self.gestartet = []
-        s = mock.patch.object(abschluss, "STARTER", lambda pid, bid, stand: self.gestartet.append((bid, stand)) or 4711)
+        s = mock.patch.object(abschluss, "STARTER", lambda pid, bid, eid: self.gestartet.append((bid, eid)) or 4711)   # A2304: Ereignis
         s.start()
         self.addCleanup(s.stop)
         f = mock.patch.object(feinplanung, "STARTER", lambda _pid, boegen, fassung: self.gestartet.append(("fein", boegen, fassung)) or 1)
@@ -50,7 +50,7 @@ class Grund(unittest.TestCase):
         return planautomatik.meilenstein_projekt(self.con, self.pid)
 
     def stand(self):
-        return self.gestartet[0][1]
+        return abschluss.stand_aus_ereignis(self.con, self.pid, self.gestartet[0][0], self.gestartet[0][1])
 
     def urteil(self, erfuellt=(True, True), nacharbeit=None):
         return {"themen": [{"thema": f"TH{self.t1}", "erfuellt": erfuellt[0], "beleg": "A%d Login" % self.a1, "fehlt": None if erfuellt[0] else "SSO fehlt"},
@@ -218,9 +218,38 @@ class NacharbeitAnfordern(Grund):
             rc = cli.main(["--projekt", "P", "bogen", "nacharbeit", str(self.m), "--hinweis", "SSO fehlt", "--von", "Entwickler"])
         self.assertEqual(rc, 0, aus.getvalue())
         self.assertIn("angestoßen", aus.getvalue())
-        with mock.patch.object(abschluss, "ausfuehren") as a, mock.patch("amw.db.verbinde", return_value=mock.MagicMock()):
-            planer.main(["--abschluss", "--projekt-id", "3", "--bogen", "7", "--stand", "[Stand 1 · x]"])
-        self.assertEqual(a.call_args[0][1:], (3, 7, "[Stand 1 · x]"))
+        with db.schreiben(self.con):                       # A2304 (F5418 A): der Einstieg bekommt die Nummer, liest den Stand selbst
+            eid = abschluss._ereignis(self.con, self.pid, abschluss.ANGESTOSSEN, bogen=self.m, stand="[Stand 1 · x]")
+        with mock.patch.object(abschluss, "ausfuehren") as a, mock.patch("amw.db.verbinde", return_value=self.verbindung()):
+            planer.main(["--abschluss", "--projekt-id", str(self.pid), "--bogen", str(self.m), "--ereignis", str(eid)])
+        self.assertEqual(a.call_args[0][1:], (self.pid, self.m, "[Stand 1 · x]"))
+
+    def verbindung(self):
+        """Eine eigene Verbindung für den Einstieg (er schließt sie am Ende)."""
+        return db.verbinde()
+
+    def test_einstieg_bricht_ab_ohne_passendes_ereignis(self):
+        """A2304 (F5418 A): fehlt das Ereignis, gehört es zu einem anderen Projekt oder Meilenstein oder ist es kein Anstoß, bricht der
+        Einstieg mit klarer Meldung ab – ohne Prüfung."""
+        with db.schreiben(self.con):
+            anderes = db.einfuegen(self.con, "projekt", name="Q", angelegt_utc=db.jetzt())
+            fremd = abschluss._ereignis(self.con, anderes, abschluss.ANGESTOSSEN, bogen=self.m, stand="[Stand 9 · y]")
+            ergebnis = abschluss._ereignis(self.con, self.pid, abschluss.ERGEBNIS, bogen=self.m, stand="[Stand 1 · x]")
+            ohne = abschluss._ereignis(self.con, self.pid, abschluss.ANGESTOSSEN, bogen=self.m)
+        for eid, meldung in ((999999, "gibt es nicht"), (ergebnis, "gibt es nicht"), (fremd, "anderen Projekt oder Meilenstein"),
+                             (ohne, "keinen Stand")):
+            with self.subTest(eid=eid):
+                with self.assertRaisesRegex(kern.AmwFehler, meldung):
+                    abschluss.stand_aus_ereignis(self.con, self.pid, self.m, eid)
+                aus = io.StringIO()
+                with mock.patch.object(abschluss, "ausfuehren") as a, mock.patch("amw.db.verbinde", return_value=self.verbindung()), \
+                        contextlib.redirect_stderr(aus):
+                    rc = planer.main(["--abschluss", "--projekt-id", str(self.pid), "--bogen", str(self.m), "--ereignis", str(eid)])
+                self.assertEqual(rc, 2)
+                self.assertIn(meldung, aus.getvalue())
+                a.assert_not_called()
+        with self.assertRaisesRegex(kern.AmwFehler, "anderen Projekt oder Meilenstein"):        # anderer Meilenstein, gleiches Projekt
+            abschluss.stand_aus_ereignis(self.con, self.pid, self.m + 1000, ohne)
 
 
 class Grenzen(Grund):

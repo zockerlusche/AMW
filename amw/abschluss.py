@@ -180,13 +180,27 @@ def laufende(con, pid):
 
 # --- vor „bereit zur Abnahme“ (aus planautomatik) ----------------------------------------------------------------------------
 
-def _spawn(pid, bid, stand, umgebung=None):
-    from . import planer
-    befehl = [sys.executable, "-I", "-X", "utf8", planer.EINSTIEG, "--abschluss", "--projekt-id", str(pid), "--bogen", str(bid),
-              "--stand", stand]
-    flags = (0x00000008 | 0x00000200 | planer.OHNE_FENSTER) if os.name == "nt" else 0
-    return subprocess.Popen(befehl, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True,
-                            creationflags=flags, env=umgebung, start_new_session=os.name != "nt").pid
+def _spawn(pid, bid, eid):
+    """A2304 (F5418 A): losgelöst über claude_start – nur Schalter und Zahlen; den Stand liest der Einstieg aus dem Ereignis eid."""
+    from . import claude_start
+    return claude_start.losgeloest("planer", "--abschluss", "--projekt-id", pid, "--bogen", bid, "--ereignis", eid)
+
+
+def stand_aus_ereignis(con, pid, bid, eid):
+    """Der Stand aus dem Ereignis abschluss_angestossen eid – fehlt es oder gehört es zu einem anderen Projekt oder Meilenstein,
+    ein kern.AmwFehler mit klarer Meldung (der Einstieg bricht dann ab)."""
+    r = con.execute("SELECT projekt_id, art, bogen_id, text FROM plan_ereignis WHERE id = ?", (eid,)).fetchone()
+    if not r or r["art"] != ANGESTOSSEN:
+        raise kern.AmwFehler(f"Abschlussprüfung: ein angestoßenes Ereignis {eid} gibt es nicht")
+    if r["projekt_id"] != pid or r["bogen_id"] != bid:
+        raise kern.AmwFehler(f"Abschlussprüfung: Ereignis {eid} gehört zu einem anderen Projekt oder Meilenstein")
+    try:
+        stand = json.loads(r["text"] or "{}").get("stand")
+    except ValueError:
+        stand = None
+    if not stand:
+        raise kern.AmwFehler(f"Abschlussprüfung: Ereignis {eid} nennt keinen Stand")
+    return stand
 
 
 STARTER = _spawn             # Tests setzen eine Attrappe; tests/abschotten schaltet das Anstoßen ganz ab (AMW_PLANER_AUS)
@@ -259,7 +273,7 @@ def vor_bereit(con, pid, b, stand, erneut=False):
                                                                " Abschlussprüfung nicht gestartet")
         return "melden"
     try:
-        prozess = STARTER(pid, b["id"], stand)
+        prozess = STARTER(pid, b["id"], eid)
     except OSError as x:
         eintragen(con, pid, b["id"], stand, None, None, fehler=f"Prüfer ließ sich nicht starten: {x}")
         return "melden"
@@ -947,10 +961,15 @@ def main(argv):
     ap = argparse.ArgumentParser(prog="amw-planer --abschluss")
     ap.add_argument("--projekt-id", type=int, required=True)
     ap.add_argument("--bogen", type=int, required=True)
-    ap.add_argument("--stand", required=True)
+    ap.add_argument("--ereignis", type=int, required=True)      # A2304 (F5418 A): abschluss_angestossen, daraus der Stand
     x = ap.parse_args(argv)
     con = db.verbinde()
     try:
-        ausfuehren(con, x.projekt_id, x.bogen, x.stand)
+        try:
+            stand = stand_aus_ereignis(con, x.projekt_id, x.bogen, x.ereignis)
+        except kern.AmwFehler as e:
+            print(f"FEHLER: {e}", file=sys.stderr)
+            return 2
+        ausfuehren(con, x.projekt_id, x.bogen, stand)
     finally:
         con.close()

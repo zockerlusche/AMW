@@ -732,8 +732,7 @@ ANGESTOSSEN = "thema_planer"                     # {"thema", "fassung", "modell"
 WARTET = "thema_planer_wartet"                   # A1970 {"thema", "fassung", "tag", "usd", "grenze"} – Tagesgrenze erreicht
 WARTEN_ERLEDIGT = "thema_planer_wartet_erledigt"  # A1970 {"thema", "fassung", "grund"} – Thema nicht mehr frei oder neue Fassung
 TAGESGRENZE_USD = 5.0                            # Vorgabe der Projekt-Einstellung planer_tagesgrenze_usd (0 = keine Grenze)
-EINSTIEG = claude_start.einstieg("planer")          # A2304: Start nur über claude_start (abschluss liest beides noch hier)
-OHNE_FENSTER = claude_start.OHNE_FENSTER
+EINSTIEG = claude_start.einstieg("planer")          # A2304: Start nur über claude_start (auch für abschluss --abschluss)
 FRIST_S = 15 * 60
 LAEUFT_H = 6                                     # P462 (6): Warten in der Lauf-Schlange + Frist 15 min, mit Luft
 REGELN_TH161 = (                    # A2262: steht im Auftrag aller drei Planer (je Thema, Grobplan, Feinplan)
