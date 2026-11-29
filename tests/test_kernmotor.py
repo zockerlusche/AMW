@@ -312,7 +312,7 @@ class Anzeige(Grund):
         self.assertIn('d.zustand === "aktiv" ? aktivText(d)', js5)                     # Dialog: nicht mehr nur „läuft“
         self.assertIn("aktivText(x)", js17)
         self.assertIn("x.still_lang ? \"bernstein\"", js17)
-        for sprache, arbeitet, still in (("de", "arbeitet", "still seit {x}"), ("en", "working", "idle for {x}")):
+        for sprache, arbeitet, still in (("de", "arbeitet", "still seit {x}"), ("en", "working", "quiet for {x}")):
             t = json.loads(lies("texte", f"{sprache}.json"))
             self.assertEqual((t["lst_arbeitet"], t["lst_still"]), (arbeitet, still))
             self.assertIn("pe_steht", t)
