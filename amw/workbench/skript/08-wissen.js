@@ -216,7 +216,9 @@ function pwKonzept(d) {
     el("div", { class: "npw-weg", "data-weg": "brainstorm" }, el("b", {}, t("npw_weg_brainstorm")), el("p", { class: "leise" }, t("pjw_k_brainstorm_h")),
       el("a", { class: "verweis", href: "#themen", onclick: e => { e.preventDefault(); zeige("themen"); } }, t("pjw_zu_themen"))),
     el("div", { class: "npw-weg", "data-weg": "uebernahme" }, el("b", {}, t("npw_weg_uebernahme")), el("p", { class: "leise" }, t(API ? "ku_nur_pc" : "pjw_k_uebernahme_h")),
-      API ? null : el("div", { class: "aktionen" }, pwKnopf(t("npw_weg_uebernahme"), konzeptUebernahmeDialog))))];
+      API ? null : el("div", { class: "aktionen" }, pwKnopf(t("npw_weg_uebernahme"), konzeptUebernahmeDialog))),
+    el("div", { class: "npw-weg", "data-weg": "bestand" }, el("b", {}, t("bst_weg")), el("p", { class: "leise" }, t(API ? "bst_nur_pc" : "bst_weg_h")),   /* A2110 */
+      API ? null : el("div", { class: "aktionen" }, pwKnopf(t("bst_weg"), bestandDialog))))];
   const teile = [el("div", { class: "pjw-liste" }, k.themen.map(x => el("div", { class: "pjw-zeile", "data-th": x.id, onclick: () => pwOeffne({ art: "thema", id: x.id }) },
     el("span", { class: "pjw-nr" }, `TH${x.id}`), el("span", {}, x.name),
     pwStatus(x.markiert ? t("th2_markiert") : t("th2_" + (x.status || "arbeit")), x.status === "dich" ? "dran" : x.status === "frei" ? "frei" : ""))))];
@@ -272,6 +274,89 @@ function konzeptUebernahmeDialog(vorgabe) {        /* vorgabe: Pfad – dann gle
     feld(t("ku_pfad"), pfad, t("ku_pfad_h")), vorschau,
     el("div", { class: "aktionen" }, vor, anlegen, el("button", { class: "knopf", type: "button", onclick: () => hg.remove() }, t("abbrechen")))));
   if (pfad.value) vor.click(); else pfad.focus();
+}
+/* A2110 (Marcel 29.11.): Neues Projekt aus vorhandenem Bestand – ein Lese-Agent sichtet Projekt- und Arbeitsordner (bestand_lesen).
+   Erst Ordner und geschätzte Kosten, dann der Lese-Lauf (nur lesen), dann Bericht und Vorschlag zum Bestätigen oder Ändern. */
+async function bestandDialog() {
+  const ordner = el("input", { placeholder: t("bst_ordner_ph"), autocomplete: "off", id: "bs-ordner" });
+  const arbeit = el("input", { placeholder: t("bst_arbeit_ph"), autocomplete: "off", id: "bs-arbeit" });
+  const feld = (b, x, h) => el("div", { class: "feld" }, el("label", {}, b), el("div", {}, x, h ? el("div", { class: "sehrleise", style: "font-size:12px;margin-top:2px" }, h) : null));
+  const bereich = el("div", { class: "bs-bereich" });
+  const knoepfe = el("div", { class: "aktionen" });
+  const zu = el("button", { class: "knopf", type: "button", onclick: () => { clearTimeout(uhr); hg.remove(); } }, t("pjw_schliessen"));
+  let vorschau = null, uhr = null;
+  const fehler = e => bereich.append(el("div", { class: "pjw-fehler" }, e.message || String(e)));
+  const kosten = v => v.usd == null ? t("bst_kosten_unbekannt") : t("bst_kosten", { x: v.usd.toFixed(2), g: v.grundlage });
+  const neu = () => { vorschau = null; bereich.replaceChildren(); knoepfe.replaceChildren(ansehen, zu); };
+  const ansehen = el("button", { class: "knopf haupt", type: "button", onclick: async () => {
+    if (!ordner.value.trim()) { ordner.focus(); return; }
+    ansehen.disabled = true;
+    try {
+      vorschau = await schicken("/api/bestand/vorschau", { ordner: ordner.value.trim(), arbeitsordner: arbeit.value.trim() });
+      bereich.replaceChildren(el("div", { class: "pjw-lbl" }, t("bst_vorschau")),
+        el("p", {}, t("bst_vorschau_satz", { t: vorschau.texte, a: vorschau.andere, m: vorschau.modell })),
+        el("p", { class: "bs-kosten" }, el("b", {}, kosten(vorschau))),
+        vorschau.gekuerzt ? el("p", { class: "sehrleise" }, t("bst_gekuerzt")) : null);
+      knoepfe.replaceChildren(starten, el("button", { class: "knopf", type: "button", onclick: neu }, t("bst_anders")), zu);
+    } catch (e) { neu(); fehler(e); }
+    ansehen.disabled = false; } }, t("bst_ansehen"));
+  const starten = el("button", { class: "knopf haupt", type: "button", onclick: async () => {
+    if (!vorschau) return;
+    starten.disabled = true;
+    try {
+      await schicken("/api/bestand/starten", { ordner: ordner.value.trim(), arbeitsordner: arbeit.value.trim(), usd_gesehen: vorschau.usd, gesehen: true });
+      await laden();
+    } catch (e) { fehler(e); starten.disabled = false; } } }, t("bst_starten"));
+  const vorschlag = st => {
+    const b = st.bericht;
+    const themen = b.themen.map(x => ({ x, an: el("input", { type: "checkbox", checked: true }), name: el("input", { value: x.name, class: "bs-name" }),
+      text: el("textarea", { rows: 3, class: "bs-text" }, x.text) }));
+    const bestand = b.bestand.map(x => ({ x, an: el("input", { type: "checkbox", checked: true }) }));
+    const quelle = q => q.datei + (q.abschnitt ? " § " + q.abschnitt : "");
+    bereich.replaceChildren(
+      el("p", { class: "leise" }, t("bst_fertig_satz", { u: st.usd == null ? "–" : st.usd.toFixed(2) })),
+      el("div", { class: "pjw-lbl" }, t("bst_gefunden")),
+      el("div", { class: "pjw-liste" }, b.gefunden.map(g => el("div", { class: "pjw-zeile pjw-zeile-statisch" },
+        el("span", { class: "pjw-nr" }, t("bst_art_" + g.art)), el("span", {}, el("b", {}, g.datei), el("span", { class: "leise" }, " · " + g.kurz))))),
+      el("div", { class: "pjw-lbl" }, t("bst_themen")),
+      el("div", { class: "bs-themen" }, themen.map(z => el("div", { class: "bs-thema" }, el("label", { class: "bs-kopf" }, z.an, z.name), z.text,
+        el("div", { class: "sehrleise" }, t("bst_quellen", { x: z.x.quellen.map(quelle).join("; ") }))))),
+      el("div", { class: "pjw-lbl" }, t("bst_bestand")),
+      b.bestand.length ? el("div", { class: "pjw-liste" }, bestand.map(z => el("label", { class: "pjw-zeile pjw-zeile-statisch" }, z.an,
+        el("span", {}, el("b", {}, z.x.datei), el("span", { class: "leise" }, ` · ${z.x.art} · ${z.x.zweck}`))))) : el("p", { class: "leise" }, "–"),
+      b.fragen.length ? el("div", { class: "pjw-lbl" }, t("bst_fragen")) : null,
+      b.fragen.length ? el("ul", { class: "bs-fragen" }, b.fragen.map(f => el("li", {}, f))) : null,
+      st.verworfen?.length ? el("details", { class: "sehrleise" }, el("summary", {}, t("bst_verworfen", { n: st.verworfen.length })),
+        el("ul", {}, st.verworfen.map(v => el("li", {}, v)))) : null,
+      el("p", { class: "sehrleise" }, t("bst_bestaetigen_h")));
+    const ja = el("button", { class: "knopf haupt", type: "button", onclick: async () => {
+      const auswahl = themen.filter(z => z.an.checked).map(z => ({ name: z.name.value.trim(), text: z.text.value.trim(), quellen: z.x.quellen }));
+      ja.disabled = true;
+      try {
+        const r = await schicken("/api/bestand/bestaetigen", { sichtung: st.sichtung, themen: auswahl, bestand: bestand.filter(z => z.an.checked).map(z => z.x) });
+        hg.remove(); toast(t(r.themen.length === 1 ? "bst_ok1" : "bst_ok", { n: r.themen.length })); zustand.pwFenster = null; zeige("projektweg", true);
+      } catch (e) { fehler(e); ja.disabled = false; } } }, t("bst_bestaetigen"));
+    knoepfe.replaceChildren(ja, el("button", { class: "knopf", type: "button", onclick: neu }, t("bst_neu")), zu);
+  };
+  const laden = async () => {
+    clearTimeout(uhr);
+    let st; try { st = await holen("/api/bestand"); } catch (e) { fehler(e); return; }
+    if (!st || st.zustand === "bestaetigt" || st.zustand === "alt") { neu(); return; }
+    ordner.value = st.ordner || ""; arbeit.value = st.arbeitsordner || "";
+    if (st.zustand === "laeuft") {
+      bereich.replaceChildren(el("div", { class: "leer bs-laeuft" }, t("bst_laeuft", { s: seit(st.seit_utc), m: st.modell })));
+      knoepfe.replaceChildren(zu);
+      uhr = setTimeout(() => { if (document.body.contains(hg)) laden(); }, 10000);
+    } else if (st.zustand === "fehler") {
+      neu(); bereich.append(el("div", { class: "pjw-fehler" }, t("bst_fehler", { x: st.fehler })));
+    } else vorschlag(st);
+  };
+  ordner.addEventListener("input", () => { if (vorschau) neu(); }); arbeit.addEventListener("input", () => { if (vorschau) neu(); });
+  const hg = dialog(t("bst_weg"), el("div", { class: "einst bs" }, el("p", { class: "leise", style: "margin:0" }, t("bst_h")),
+    feld(t("bst_ordner"), ordner, t("bst_ordner_h")), feld(t("bst_arbeit"), arbeit, t("bst_arbeit_h")), bereich, knoepfe));
+  neu();
+  await laden();
+  ordner.focus();
 }
 function pwGrob(d) {
   const g = d.grob, teile = [];

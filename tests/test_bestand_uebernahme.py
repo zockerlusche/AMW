@@ -14,6 +14,7 @@ import unittest
 from unittest import mock
 
 from amw import abnahme, aktionen, bestand_lesen, kern, themen
+from tests.rundgang import Rundgang
 from tests.test_themen_bereich import Grund
 
 ATTRAPPE = [sys.executable, "-X", "utf8", os.path.join(os.path.dirname(os.path.abspath(__file__)), "arbeiter_attrappe.py")]
@@ -268,6 +269,75 @@ class NurLesen(Bestand):
         self.assertEqual(aufruf["dateien"], [".git", "arbeit", "projekt", "verzeichnis.md"])
         self.assertTrue(aufruf["auftrag"].startswith("# Vorlage: Lese-Agent"))
         self.assertEqual(self.summen(), self.vorher)
+
+
+WEG = "document.querySelector('.npw-weg[data-weg=bestand]') && !document.getElementById('ladeanzeige')"
+VORSCHLAG = "document.querySelectorAll('.bs .bs-thema').length === 2"
+
+
+class ImBrowser(Rundgang):
+    """Die Seite: dritter Weg im leeren Konzept, Dialog mit Vorschlag (bestätigen legt die Themen an) und Vorschau mit Kosten."""
+    MIT_SICHTUNG = True
+
+    def daten(self):
+        super().daten()                                              # der Lead TL steht schon in der Grund-Datenbank
+        self.bestand = os.path.join(self.ordner.name, "spiel")
+        for name, inhalt in (("konzept.md", "# Spiel\n\n## Idee\n\nEin Schiff im Glas.\n"), ("notizen/idee.txt", "Wischen lenkt.\n"),
+                             ("arbeit/entwurf.md", "# Steuerung\n\nTippen bremst.\n"), ("modelle/schiff.fbx", "FBX"),
+                             ("bilder/logo.png", "PNG")):
+            pfad = os.path.join(self.bestand, *name.split("/"))
+            os.makedirs(os.path.dirname(pfad), exist_ok=True)
+            with open(pfad, "w", encoding="utf-8", newline="\n") as f:
+                f.write(inhalt)
+        if self.MIT_SICHTUNG:
+            v = bestand_lesen.verzeichnis(self.bestand, "arbeit")
+            from amw import db
+            with db.schreiben(self.con):
+                eid = db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc=db.jetzt(), von=kern.ENTWICKLER,
+                                   art=bestand_lesen.ANGESTOSSEN, text=json.dumps({"ordner": v["ordner"], "arbeitsordner": v["arbeitsordner"],
+                                                                                     "modell": "opus", "zeichen": v["zeichen"]}))
+            aus = bestand_lesen.auswerten(json.dumps(ANTWORT, ensure_ascii=False), v, 0.42)
+            bestand_lesen.abschliessen(self.con, self.pid, eid, aus, lauf=31, zeichen=v["zeichen"])
+
+    def test_weg_im_leeren_konzept(self):
+        for g in ("pc", "handy"):
+            for th in ("hell", "dunkel"):
+                self.assertEqual(self.besuchen("projektweg", "a2110-wege", bereit=WEG, g=g, t=th), [], (g, th))
+        self.assertEqual(self.tab.js("[...document.querySelectorAll('.pjw-k-wege .npw-weg')].map(x => x.dataset.weg)"),
+                         ["brainstorm", "uebernahme", "bestand"])
+
+    def test_vorschlag_zeigen_und_bestaetigen(self):
+        for g in ("pc", "handy"):
+            for th in ("hell", "dunkel"):
+                self.assertEqual(self.besuchen("projektweg", "a2110-vorschlag", bereit=WEG, tun="bestandDialog()", danach=VORSCHLAG,
+                                               g=g, t=th), [], (g, th))
+        self.assertEqual(self.tab.js("[...document.querySelectorAll('.bs .bs-name')].map(x => x.value)"), ["Spielidee", "Steuerung"])
+        self.tab.js("document.querySelector('.bs .bs-name').value = 'Die Idee';"
+                    " document.querySelectorAll('.bs .bs-thema input[type=checkbox]')[1].click();"
+                    " [...document.querySelectorAll('.bs .knopf.haupt')].pop().click()")
+        self.warten("!document.querySelector('.bs')")
+        self.assertEqual([r[0] for r in self.con.execute("SELECT name FROM thema WHERE projekt_id = ? ORDER BY id", (self.pid,))], ["Die Idee"])
+        self.assertEqual(bestand_lesen.stand(self.con, self.pid)["zustand"], "bestaetigt")
+
+
+class ImBrowserVorschau(ImBrowser):
+    MIT_SICHTUNG = False
+
+    def test_weg_im_leeren_konzept(self):
+        pass
+
+    def test_vorschlag_zeigen_und_bestaetigen(self):
+        pass
+
+    def test_vorschau_mit_kosten(self):
+        tun = (f"bestandDialog().then(() => {{ document.getElementById('bs-ordner').value = {json.dumps(self.bestand)};"
+               " document.getElementById('bs-arbeit').value = 'arbeit'; document.querySelector('.bs .knopf.haupt').click(); })")
+        for g in ("pc", "handy"):
+            for th in ("hell", "dunkel"):
+                self.assertEqual(self.besuchen("projektweg", "a2110-vorschau", bereit=WEG, tun=tun, danach="document.querySelector('.bs .bs-kosten')",
+                                               g=g, t=th), [], (g, th))
+        self.assertIn("3", self.tab.js("document.querySelector('.bs .bs-bereich p').textContent"))
+        self.assertEqual(self.tab.js("[...document.querySelectorAll('.bs .aktionen .knopf')].map(x => x.textContent)")[0], "Sichten lassen")
 
 
 if __name__ == "__main__":

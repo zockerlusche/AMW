@@ -110,6 +110,18 @@
 .sgw-status:empty { display: none; }
 .ku-vorschau { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
 .ku-vorschau:empty { display: none; }
+/* A2110: dritter Weg „Aus vorhandenem Bestand“ und sein Dialog (Vorschau mit Kosten, Vorschlag zum Bestätigen) */
+.pjw-k-wege { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.bs-bereich { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
+.bs-bereich:empty { display: none; }
+.bs-bereich p { margin: 0; }
+.bs-themen { display: flex; flex-direction: column; gap: 10px; }
+.bs-thema { border: 1px solid var(--linie); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.bs-kopf { display: flex; gap: 8px; align-items: center; }
+.bs-name { flex: 1; min-width: 0; font-weight: 600; }
+.bs-text { width: 100%; box-sizing: border-box; resize: vertical; }
+.bs-fragen { margin: 0; padding-left: 18px; }
+.bs .pjw-zeile > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 760px) {
   .npw-leiste { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
   .npw-schritt { justify-content: center; padding: 8px 4px; }
