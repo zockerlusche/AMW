@@ -30,7 +30,8 @@ class ModellePc(Rundgang):
     def test_handy_bleibt_zeilenliste(self):
         self.groesse("handy")
         self.oeffnen("einstellungen-modelle", BEREIT)
-        self.assertEqual(self.tab.js("getComputedStyle(document.querySelector('.empf-tabelle tr')).display"), "block")      # A2306
+        zeilen = "document.querySelectorAll('.eg-inhalt[data-g=modelle] .empf-tabelle tr')"
+        self.assertEqual(self.tab.js(f"[...{zeilen}].map(z => getComputedStyle(z).display)"), ["none", "block", "block", "block"])   # A2306: Kopf aus, je Art ein Block
 
     def test_bilder(self):
         for th in ("hell", "dunkel"):
