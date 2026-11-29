@@ -137,16 +137,19 @@ def waechter_fehler(con, pid, lid):
 
 def gruen_ins_buendel(con, pid, p, ergebnis):
     """A2124: GRÜN auf ein Fenster-Paket bei buendel_ausliefern = an weckt nicht – die Aufgabe wartet still auf das Bündel (Grund
-    BUENDEL_GRUND, Sorte wartet_stapel: gibt den Agenten frei, A2053) statt „alle Gründe erledigt – weiter“. Bei aus bleibt alles wie
-    heute. p = Zeile der Prüfung; läuft im Schreibvorgang des Aufrufers. Rückgabe: True = Bündelbetrieb (der Aufrufer weckt nicht)."""
-    if ergebnis != "gruen" or not p["aufgabe_id"] or str(p["zweig"] or "").startswith("buendel-") \
-            or kern.projekt_wahl(con, pid, SCHALTER) != "an":
+    BUENDEL_GRUND, Sorte wartet_stapel: gibt den Agenten frei, A2053) statt „alle Gründe erledigt – weiter“. A2316 (Kernmotor): den
+    Grund bekommt die Aufgabe immer, auch bei aus – sonst wartet sie ohne Grund beim Agenten, er gilt als beschäftigt und bekommt
+    keinen Nachschub (CCamw2, 29.11.); eine noch „laufende“ Aufgabe geht dabei auf „wartet“. Nur das stille Wecken gilt allein bei an.
+    p = Zeile der Prüfung; läuft im Schreibvorgang des Aufrufers. Rückgabe: True = Bündelbetrieb (der Aufrufer weckt nicht)."""
+    if ergebnis != "gruen" or not p["aufgabe_id"] or str(p["zweig"] or "").startswith("buendel-"):
         return False
     a = con.execute("SELECT status FROM aufgabe WHERE id = ?", (p["aufgabe_id"],)).fetchone()
-    if a and a["status"] in ("wartet", "blockiert"):
+    if a and a["status"] in ("wartet", "blockiert", "laeuft"):
         from . import wartegrund
+        if a["status"] == "laeuft":
+            con.execute("UPDATE aufgabe SET status = 'wartet', geaendert_utc = ? WHERE id = ?", (db.jetzt(), p["aufgabe_id"]))
         wartegrund.anlegen(con, pid, "AMW", p["aufgabe_id"], BUENDEL_GRUND)
-    return True
+    return kern.projekt_wahl(con, pid, SCHALTER) == "an"
 
 
 def befund_offen(con, pid, aid, kopf):

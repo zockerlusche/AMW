@@ -96,6 +96,19 @@ def gerade_felder(con, pid, kennung):
             "gerade_veraltet": g.get("veraltet"), "gerade_gebaut": g.get("gebaut")}
 
 
+def aktiv_felder(con, pid, kennung, s):
+    """A2316 (Kernmotor): „arbeitet“ bzw. „still seit“ aus denselben echten Signalen wie verteilen.ruhig (verteilen.aktivitaet_agent;
+    ohne git – zu teuer für den Takt der Seite). s = Zeile mit den Sitzungsfeldern (ereignis, ereignis_text, ereignis_utc, status_utc,
+    letzter_puls_utc, gestartet_utc, zustand). still_lang: länger still als ruhe_min (Handlungsbedarf, Farbe)."""
+    if not s or s["zustand"] != "aktiv":
+        return {"aktiv_arbeitet": None, "aktiv_seit": None, "still_lang": False}
+    from . import verteilen
+    t, _, arbeitet = verteilen.aktivitaet_agent(con, pid, kennung, s)
+    t = max(x for x in (t, s["gestartet_utc"], "") if x is not None) or None
+    lang = bool(not arbeitet and t and (time.time() - verteilen.wartegrund._sek(t)) / 60 >= verteilen._ruhe_min(con, pid))
+    return {"aktiv_arbeitet": arbeitet, "aktiv_seit": None if arbeitet else t, "still_lang": lang}
+
+
 def _naechster_test(con, pid):
     from . import termine
     try:
@@ -443,6 +456,7 @@ def daten_start(con, pid):
         boegen, gefuehrt = kern.fuehrt(con, pid, a["kennung"])          # Federführung auf der Kachel
         a["fuehrt"] = [f"M{b['nr']}" for b in boegen] + [f"A{x['id']}" for x in gefuehrt]
         a.update(gerade_felder(con, pid, a["kennung"]))                  # A1953: abgeleitet, mit Quelle und Alter
+        a.update(aktiv_felder(con, pid, a["kennung"], a))                 # A2316: arbeitet / still seit
         a["wartet"] = [{"aufgabe": r["aufgabe_id"], "auf": r["auf"]} for r in con.execute(   # Wartegründe auf der Kachel
             "SELECT w.aufgabe_id, group_concat(w.bezug, ', ') AS auf FROM wartegrund w JOIN aufgabe x ON x.id = w.aufgabe_id"
             " WHERE x.projekt_id = ? AND x.agent = ? AND x.status IN ('wartet', 'blockiert') AND x.einstufung = 'aktiv'"
@@ -1069,6 +1083,7 @@ def daten_agent(con, pid, kennung):
         steuern["claude_link"] = None
     return {
         **{k: v for k, v in dict(a).items() if k != "claude_sitzung"}, **steuern, **gerade_felder(con, pid, kennung),
+        **aktiv_felder(con, pid, kennung, a),                                # A2316: arbeitet / still seit
         "co": kennung == kern.co_entwickler(con, pid),                       # A2019: angezeigt als „Co-Entwickler“
         "heraus": herausnehmen.stand(con, pid).get(kennung),                # A2159: herausgenommen? (von, seit_utc, laufendes, grund)
         "aufwand": aufwand.je_agent(con, pid, kennung),

@@ -19,7 +19,7 @@ import time
 
 from . import db, kern
 
-LEERLAUF_MIN = 30         # so lange frei, dann Weckruf, wenn Arbeit da ist (L3)
+LEERLAUF_MIN = 10         # so lange frei, dann Weckruf, wenn Arbeit da ist (L3; A2316: 10 statt 30)
 LEER_MIN = 10             # A1884: so lange frei OHNE Arbeit, dann ein Weckruf an den Lead (Projekt: leerlauf_lead_min)
 LEER_FREI_ZEIGEN = 8      # so viele freie Aufgaben der aktiven Meilensteine nennt dieser Weckruf
 ENTWICKLER_ZEILE_H = 6    # wartet alles auf den Entwickler: höchstens so oft eine Zeile an den Lead
@@ -522,8 +522,9 @@ def leerlauf(con, jetzt=None):
             if frei_min < min(LEERLAUF_MIN, leer_min) or kern.halt_gilt(con, pid, k) or herausnehmen.ist(con, pid, k):
                 continue                                # A2095: ein Herausgenommener ist nicht „ohne Arbeit“
             if con.execute("SELECT 1 FROM empfang e JOIN nachricht n ON n.id = e.nachricht_id WHERE n.projekt_id = ?"
-                           " AND e.agent = ? AND e.status = 'offen' LIMIT 1", (pid, k)).fetchone():
-                continue                                # ungelesene Post: dafür gibt es Wecken und Stillstand
+                           " AND e.agent = ? AND e.status = 'offen' AND n.zeit_utc > ? LIMIT 1", (pid, k, s["ereignis_utc"])).fetchone():
+                continue                                # neue Post seit dem Halt: dafür gibt es Wecken und Stillstand – A2316: alte
+                #                                         ungelesene Post zählt nicht (160–370 offene je Agent hielten den Leerlauf stumm)
             arbeit = freie_arbeit(con, pid, k)
             if arbeit:
                 if frei_min < LEERLAUF_MIN:
@@ -537,7 +538,9 @@ def leerlauf(con, jetzt=None):
                     kern._posten(con, pid, "AMW", k, "meldung",
                                  f"Leerlauf: seit {int(frei_min)} min frei, Arbeit liegt vor – {liste}",
                                  text="Weiter mit der ersten – oder, wenn sie wirklich wartet: "
-                                      f"amw aufgabe wartet {arbeit[0]['id']} --auf F…/A…/L…/Agent/Entwickler/Monitor:…",
+                                      f"amw aufgabe wartet {arbeit[0]['id']} --auf F…/A…/L…/Agent/Entwickler/Monitor:… – "
+                                      f"oder, wenn du nicht weiterkommst, eine Übergabe-Notiz an den Lead (amw posten --an "
+                                      f"{kern.lead(con, pid) or kern.ENTWICKLER} --aufgabe {arbeit[0]['id']} …)",
                                  aufgabe_id=arbeit[0]["id"])
                 ereignisse.append(f"{k} benachrichtigt (Leerlauf, A{arbeit[0]['id']})")
             else:

@@ -61,7 +61,8 @@ function lsAgenten(d) {
     el("div", { class: "ls-agenten", id: "team" }, a.map(x => {        /* id/data-k wie die frühere Team-Ansicht: Einstieg der Agenten-Wege */
       const lebt = x.zustand === "aktiv", wartet = (x.wartet_auf || []).length;
       return el("button", { type: "button", class: "ls-agent", "data-k": x.kennung, onclick: () => agentDialog(x.kennung) },
-        el("b", {}, el("span", { class: "punkt " + (lebt ? "gruen" : "") }), x.kennung),
+        el("b", {}, el("span", { class: "punkt " + (lebt ? (x.still_lang ? "bernstein" : "gruen") : "") }), x.kennung,
+          lebt ? el("span", { class: "ls-akt sehrleise" }, aktivText(x)) : null),   /* A2316: arbeitet / still seit – aus echten Signalen */
         el("span", { class: "leise" }, [x.co ? t("co_entwickler") : x.rolle === "lead" ? t("lead") : x.fachgebiet, x.modell].filter(Boolean).join(" · ") || " "),
         el("span", {}, x.gerade_aufgabe && x.gerade_gebaut ? t("lst_gebaut_" + x.gerade_gebaut)   /* A2168: keine Arbeitszeit; die Nummer steht darunter */
           : x.gerade_aufgabe ? `A${x.gerade_aufgabe}` + (x.gerade_seit ? " · " + lsDauer(lsMin(x.gerade_seit)) : "")

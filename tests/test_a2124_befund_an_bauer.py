@@ -172,11 +172,13 @@ class GruenImBuendel(Grund):
         self.assertIsNone(ba.befund(self.con, self.pid, {"aufgabe": aid, "kopf": kopf, "agent": "CC2"}, "konflikt", {"kopf": kopf}))
         self.assertEqual(len([p for p in self.post("CC2") if p[0] != "info"]), 1)
 
-    def test_bei_aus_wie_heute(self):
+    def test_bei_aus_wartet_sichtbar_auf_den_stapel(self):
+        """A2316 (Kernmotor): auch bei aus bekommt die Aufgabe den Grund stapel:buendel – der Agent ist frei; geweckt wird wie bisher."""
         aid, _, prid = self.warten_auf_pruefung()
         betrieb.pruefung_ergebnis(self.con, self.pid, "TL", prid, "gruen")
-        self.assertEqual(wartegrund.offene(self.con, aid), [])
-        weck = [p for p in self.post("CC2") if "alle Gründe erledigt" in p[1]]
+        self.assertEqual([g["bezug"] for g in wartegrund.offene(self.con, aid)], [ba.BUENDEL_GRUND])
+        self.assertFalse([p for p in self.post("CC2") if "alle Gründe erledigt" in p[1]])
+        weck = [p for p in self.post("CC2") if "noch offen: " + ba.BUENDEL_GRUND in p[1]]
         self.assertEqual(len(weck), 1)
         self.assertEqual(weck[0][0], "meldung")
         gruen = [r[0] for r in self.con.execute("SELECT n.art FROM nachricht n WHERE n.von = 'TL' AND n.kurz LIKE ?", (f"P{prid} GRUEN%",))]

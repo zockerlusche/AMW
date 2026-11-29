@@ -4,7 +4,7 @@ Ist ein interaktiver Agent frei, gibt die AMW ihm das nächste passende startkla
 Pfad zuerst. Fällt ein Agent aus, geht sein Paket mit Übergabe-Notiz zurück. Eine neue Sitzung startet nur der Mensch; die AMW
 schlägt sie vor.
 
-- Frei: Agent im Terminal mit aktiver Sitzung, nicht Lead oder Co-Entwickler, kein Halt, ohne Aufgabe in „läuft“ und ohne
+- Frei: Agent im Terminal mit aktiver Sitzung (A2316: auch der Lead), nicht Co-Entwickler, kein Halt, ohne Aufgabe in „läuft“ und ohne
   Aufgabe ohne Wartegrund (wartegrund.freie_arbeit leer). A2053: Warten auf Prüfung, Stapel oder Lauf gibt ihn sofort frei,
   Warten auf eine Antwort oder ein anderes Paket erst nach 10 Minuten (wartegrund.haelt_fest).
 - Kandidaten: offene Aufgaben ohne Bearbeiter in aktiven Meilensteinen, Art agent (keine p-Pakete), startklar: Status wartet,
@@ -26,15 +26,27 @@ import time
 from . import buendel_nachfolger, db, kern, wartegrund
 
 AUSFALL_MIN = 30
-RUHE_MIN = 90             # A2160: Vorgabe für ruhe_min – so lange ohne Commit, Lauf, Nachricht oder Hook-Ereignis am laufenden Paket
+RUHE_MIN = 15             # A2160/A2316: Vorgabe für ruhe_min – so lange ohne Aktivität am Paket je Stufe (Frage, Lead, Push)
 # A2147: eine Nachricht, die ganz im Weckruf stand, gilt beim Wecken als gelesen (gelesen_utc = geweckt_utc) – das ist keine
 # Reaktion des Agenten. Reagiert hat er erst, wenn er selbst liest, etwas sendet oder seine Sitzung ein Hook-Ereignis meldet.
 UNGELESEN_SQL = "(e.status = 'offen' OR e.gelesen_utc <= e.geweckt_utc)"
 
 
 def reagiert(s, geweckt_utc):
-    """Hat die Sitzung seit dem Weckruf ein Hook-Ereignis (Prompt angenommen, Halt …) gemeldet?"""
-    return bool(s["ereignis_utc"] and geweckt_utc and s["ereignis_utc"] > geweckt_utc)
+    """Hat die Sitzung seit dem Weckruf ein Hook-Ereignis (Prompt angenommen, Halt …) gemeldet? A2316: die Leerlauf-Notiz von Claude
+    Code (idle_prompt, 60 s nach dem Halt) ist keine Reaktion."""
+    t = sitzung_aktiv_utc(s)
+    return bool(t and geweckt_utc and t > geweckt_utc)
+
+
+def sitzung_aktiv_utc(s):
+    """A2316: Zeit des letzten Hook-Ereignisses, das Aktivität ist – Prompt angenommen, Halt, Fehler, Rückfrage. Nicht: die
+    Leerlauf-Notiz (Notification idle_prompt → frei mit Text), Statusleiste, Puls und Selbstmeldung (Tätigkeit)."""
+    if s is None or not s["ereignis_utc"]:
+        return None
+    if s["ereignis"] == "frei" and s["ereignis_text"]:
+        return None
+    return s["ereignis_utc"]
 # Vorgabe Art → Fachgebiete (Teilwort, Groß/klein egal); je Projekt überschreibbar (verteilen_fach). Leere Liste = jedes.
 FACH_VORGABE = {"text": ["text", "doku", "code"], "mechanisch": ["code"], "fehlersuche": ["code"], "oberflaeche": ["code", "grafik"],
                 "sicherheit": ["code"], "konzept": ["konzept"]}
@@ -109,14 +121,14 @@ def offene_pakete(con, pid, k):
 def freie_agenten(con, pid):
     """[(kennung, sitzung)] – frei im Sinne von TH157, die am längsten freien zuerst."""
     from . import herausnehmen
-    co, lead = kern.co_entwickler(con, pid), kern.lead(con, pid)
+    co = kern.co_entwickler(con, pid)                       # A2316: der Lead im Terminal bekommt Nachschub wie jeder Coder
     aus = []
     for s in con.execute("SELECT s.*, a.kennung FROM sitzung s JOIN agent a ON a.id = s.agent_id WHERE a.projekt_id = ? AND a.soll = 'an'"
-                         " AND a.entfernt_utc IS NULL AND coalesce(a.arbeitsweise, 'terminal') = 'terminal' AND coalesce(a.rolle, '') != 'lead'"
+                         " AND a.entfernt_utc IS NULL AND coalesce(a.arbeitsweise, 'terminal') = 'terminal'"
                          " AND s.zustand = 'aktiv' AND s.schluessel_datei IS NOT NULL ORDER BY coalesce(s.ereignis_utc, s.gestartet_utc)",
                          (pid,)).fetchall():
         k = s["kennung"]
-        if k in (co, lead) or kern.halt_gilt(con, pid, k) or herausnehmen.ist(con, pid, k) or wartegrund.freie_arbeit(con, pid, k):
+        if k == co or kern.halt_gilt(con, pid, k) or herausnehmen.ist(con, pid, k) or wartegrund.freie_arbeit(con, pid, k):
             continue                                                                        # A2095: ein Herausgenommener bekommt nichts
         if wartegrund.haelt_fest(con, pid, k):                # A2053: Antwort/Paket in den ersten 10 min – Prüfung/Stapel/Lauf nie
             continue
@@ -235,7 +247,7 @@ def verteilen(con, pid):
                                *gruende])
             if ergebnis == "schwach":                            # #29773 (2): nie selbst zuteilen, nur vorschlagen
                 zeichen = f"{k}:{a['id']}"
-                if not _schon(con, pid, "verteil_vorschlag", zeichen) and lead and lead != k:
+                if not _schon(con, pid, "verteil_vorschlag", zeichen) and lead:
                     with db.schreiben(con):
                         db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art="verteil_vorschlag",
                                      aufgabe_id=a["id"], text=zeichen)
@@ -268,7 +280,7 @@ def verteilen(con, pid):
                 aus.append(f"A{a['id']} an {k} ({grund})")
             else:
                 zeichen = f"{k}:{a['id']}"
-                if _schon(con, pid, "verteil_vorschlag", zeichen) or not lead or lead == k:
+                if _schon(con, pid, "verteil_vorschlag", zeichen) or not lead:
                     vergeben.add(a["id"])
                     break                                        # schon vorgeschlagen: nicht jede Runde wieder
                 with db.schreiben(con):
@@ -349,64 +361,120 @@ def _commit_zeit(con, pid, aid):
         return None
 
 
-def letzte_aktivitaet(con, pid, a, s, grenze=None):
-    """A2160: (UTC-ISO, was) der jüngsten Aktivität am laufenden Paket `a` seines Agenten: Beginn, Commit zur Aufgabe, Lauf (Start
-    oder Ende), eigene Nachricht, Hook-Ereignis der Sitzung. Aktivität statt Schätzung (TH157). grenze (UTC-ISO): ist eine der
-    billigen Aktivitäten jünger, fragt es git gar nicht (CCamwTL P788) – ein Commit kann sie dann nicht älter machen."""
-    k = a["agent"]
+def _iso(t):
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
+
+
+def aktivitaet_agent(con, pid, k, s, jetzt=None):
+    """A2316 (Kernmotor): die billigen echten Signale des Agenten `k` mit Sitzung `s` – (UTC-ISO, was, arbeitet). Zählt: eigene
+    Nachricht, Lauf (Anmeldung, Start, Ende), Hook-Ereignis der Sitzung (sitzung_aktiv_utc). Ein angemeldeter oder laufender Lauf
+    ist Aktivität bis jetzt (er wartet auf die Schlange – Fehlalarme vom 29.11.). Nicht: Statusleiste, Puls, Selbstmeldung.
+    arbeitet: die Sitzung ist mitten in einem Arbeitsschritt (dienst.arbeitet_gerade) oder ein Lauf ist angemeldet/läuft."""
+    from .dienst import arbeitet_gerade
+    jetzt = jetzt or time.time()
+    if con.execute("SELECT 1 FROM lauf WHERE projekt_id = ? AND agent = ? AND status IN ('angemeldet', 'laeuft') LIMIT 1",
+                   (pid, k)).fetchone():
+        return _iso(jetzt), "Lauf", True
     n = con.execute("SELECT max(zeit_utc) FROM nachricht WHERE projekt_id = ? AND von = ?", (pid, k)).fetchone()[0]
     l = con.execute("SELECT max(max(coalesce(angemeldet_utc, ''), coalesce(start_utc, ''), coalesce(ende_utc, ''))) FROM lauf"
                     " WHERE projekt_id = ? AND agent = ?", (pid, k)).fetchone()[0]
-    billig = max(((t, w) for t, w in ((a["begonnen_utc"], "Beginn"), (l or None, "Lauf"), (n, "Nachricht"),
-                                      (s["ereignis_utc"] if s is not None else None, "Sitzung")) if t), default=(None, None))
+    t, was = max(((t, w) for t, w in ((l or None, "Lauf"), (n, "Nachricht"), (sitzung_aktiv_utc(s), "Sitzung")) if t),
+                 default=(None, None))
+    return t, was, bool(s is not None and arbeitet_gerade(s, jetzt))
+
+
+def letzte_aktivitaet(con, pid, a, s, grenze=None, jetzt=None):
+    """A2160: (UTC-ISO, was) der jüngsten Aktivität am Paket `a` seines Agenten: Beginn, Commit zur Aufgabe, dazu die echten Signale
+    aus aktivitaet_agent (A2316). Aktivität statt Schätzung (TH157). grenze (UTC-ISO): ist eine der billigen Aktivitäten jünger, fragt
+    es git gar nicht (CCamwTL P788) – ein Commit kann sie dann nicht älter machen."""
+    t, w, _ = aktivitaet_agent(con, pid, a["agent"], s, jetzt)
+    billig = max(((x, y) for x, y in ((a["begonnen_utc"], "Beginn"), (t, w)) if x), default=(None, None))
     if grenze and billig[0] and billig[0] > grenze:
         return billig
     c = _commit_zeit(con, pid, a["id"])
     return max([x for x in (billig, (c, "Commit")) if x[0]], default=(None, None))
 
 
+RUHIG_STUFEN = ("ruhig", "ruhig_lead", "ruhig_push")    # A2316: Frage an den Agenten → Meldung an den Lead → Push an den Menschen
+
+
+def _mit_paket(con, pid):
+    """A2316: je Agent im Terminal (nicht Lead, nicht Entwickler) das Paket, an dem er arbeiten kann (wartegrund.freie_arbeit: läuft,
+    oder wartet ohne Grund) – das laufende zuerst. Ein Paket, das nur auf Prüfung, Stapel oder Lauf wartet, zählt nicht."""
+    lead = kern.lead(con, pid)
+    aus = []
+    for g in con.execute("SELECT kennung FROM agent WHERE projekt_id = ? AND entfernt_utc IS NULL AND coalesce(rolle, '') != 'lead'"
+                         " AND coalesce(arbeitsweise, 'terminal') = 'terminal' ORDER BY id", (pid,)).fetchall():
+        k = g["kennung"]
+        if k in (lead, kern.ENTWICKLER):
+            continue
+        arbeit = wartegrund.freie_arbeit(con, pid, k)
+        if arbeit:
+            aus.append(next((a for a in arbeit if a["status"] == "laeuft"), arbeit[0]))
+    return aus
+
+
 def ruhig(con, pid, jetzt=None):
-    """A2160 (TH157 Ausfälle): Ein Agent (nicht Lead) mit lebender Sitzung und laufendem Paket, der seit `ruhe_min` (Vorgabe 90)
-    weder einen Commit zur Aufgabe noch einen Lauf, eine Nachricht oder ein Hook-Ereignis hat und nicht gerade arbeitet, bekommt
-    eine Frage der AMW („Kommst du voran mit A…?“); der Lead bekommt eine Meldung. Einmal je Paket und Ruhephase (Zeichen mit der
-    letzten Aktivität), nie im Halt oder in der Pause. Danach greift A2147: die Frage weckt, bleibt sie unbeantwortet, weckt der
-    Dienst nach und verteilen.still gibt das Paket zurück bzw. schlägt es vor. Rückgabe: Texte."""
+    """A2160/A2316 (TH157 Ausfälle, Kernmotor): Ein Agent (nicht Lead) mit lebender Sitzung und einem Paket, an dem er arbeiten kann
+    (_mit_paket), der seit `ruhe_min` (Vorgabe 15) keine echte Aktivität hat (letzte_aktivitaet) und nicht gerade arbeitet, wird in
+    drei Stufen gemeldet – je Stufe einmal je Paket und Ruhephase (Zeichen mit der letzten Aktivität), jede Stufe `ruhe_min` nach der
+    vorigen: 1. Frage an den Agenten „weiter oder Übergabe-Notiz?“, 2. Meldung an den Lead, 3. Push an den Menschen „Agent X steht –
+    neu starten?“ (Ereignis ruhig_push, verschickt vom Push-Wächter, push.ereignisse). Nie im Halt oder in der Pause. Rückgabe: Texte."""
     from . import pause
-    from .dienst import arbeitet_gerade
     jetzt = jetzt or time.time()
     if pause._letzte(con, pid):
         return []
     grenze_min = _ruhe_min(con, pid)
     lead = kern.lead(con, pid)
     aus = []
-    for a in _laufende(con, pid):                                # ohne den Lead (Rolle lead)
+    for a in _mit_paket(con, pid):
         k = a["agent"]
-        if k == kern.ENTWICKLER or kern.halt_gilt(con, pid, k):
+        if kern.halt_gilt(con, pid, k):
             continue
         s = con.execute("SELECT s.* FROM sitzung s JOIN agent g ON g.id = s.agent_id WHERE g.projekt_id = ? AND g.kennung = ?"
                         " AND s.zustand = 'aktiv' ORDER BY s.id DESC LIMIT 1", (pid, k)).fetchone()
-        if not s or arbeitet_gerade(s, jetzt):
-            continue                                             # ohne lebende Sitzung greift der Ausfall; wer arbeitet, ist aktiv
-        zuletzt, was = letzte_aktivitaet(con, pid, a, s, time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(jetzt - grenze_min * 60)))
+        if not s:
+            continue                                             # ohne lebende Sitzung greift der Ausfall
+        if aktivitaet_agent(con, pid, k, s, jetzt)[2]:
+            continue                                             # wer arbeitet oder einen Lauf in der Schlange hat, ist aktiv
+        zuletzt, was = letzte_aktivitaet(con, pid, a, s, _iso(jetzt - grenze_min * 60), jetzt)
         if not zuletzt or (jetzt - wartegrund._sek(zuletzt)) / 60 < grenze_min:
             continue
         zeichen = f"ruhig:{k}:{a['id']}:{zuletzt}"
-        if _schon(con, pid, "ruhig", zeichen):
-            continue
-        seit = f"{zuletzt[11:16]} UTC ({was})"
-        with db.schreiben(con):
-            db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art="ruhig", aufgabe_id=a["id"], text=zeichen)
-            kern._posten(con, pid, "AMW", k, "frage", f"Kommst du voran mit A{a['id']}? Kurz antworten oder Wartegrund setzen",
-                         f"Seit {seit} gab es zu A{a['id']} „{a['titel'][:90]}“ keinen Commit, keinen Lauf, keine Nachricht und kein Ereignis"
-                         f" deiner Sitzung (über {grenze_min} min).\nKurz antworten: amw posten --an {lead or kern.ENTWICKLER} --aufgabe {a['id']} …"
-                         f" · oder warten mit Grund: amw aufgabe wartet {a['id']} --auf …", aufgabe_id=a["id"])
-            if lead:
-                kern._posten(con, pid, "AMW", lead, "meldung", f"Ruhig: {k} – A{a['id']} seit {seit} ohne Aktivität, die AMW fragt nach",
-                             f"A{a['id']} „{a['titel'][:90]}“ läuft bei {k}; seit {seit} keine Aktivität (Commit, Lauf, Nachricht, Hook) über"
-                             f" {grenze_min} min. {k} hat die Frage „Kommst du voran?“. Bleibt sie unbeantwortet, weckt der Dienst nach und"
-                             " gibt das Paket nach ausfall_min zurück (verteilen = an) bzw. schlägt es dir vor.", aufgabe_id=a["id"])
-        aus.append(f"Ruhig {k}: A{a['id']} seit {seit}")
+        vorige = None
+        for stufe, art in enumerate(RUHIG_STUFEN, 1):
+            r = con.execute("SELECT zeit_utc FROM plan_ereignis WHERE projekt_id = ? AND art = ? AND text = ?", (pid, art, zeichen)).fetchone()
+            if r:
+                vorige = r[0]
+                continue
+            if vorige and (jetzt - wartegrund._sek(vorige)) / 60 < grenze_min:
+                break                                            # die nächste Stufe erst ruhe_min nach der vorigen
+            aus.append(_ruhig_stufe(con, pid, stufe, art, a, k, lead, zeichen, f"{zuletzt[11:16]} UTC ({was})", grenze_min, jetzt))
+            break
     return aus
+
+
+def _ruhig_stufe(con, pid, stufe, art, a, k, lead, zeichen, seit, grenze_min, jetzt):
+    """Eine Stufe von ruhig(): Zeichen setzen und melden. Ohne Lead geht Stufe 2 still vorbei (Stufe 3 folgt)."""
+    an = lead or kern.ENTWICKLER
+    with db.schreiben(con):
+        db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=_iso(jetzt), von="AMW", art=art, aufgabe_id=a["id"], text=zeichen)
+        if stufe == 1:
+            kern._posten(con, pid, "AMW", k, "frage", f"Weiter mit A{a['id']} oder Übergabe-Notiz? Kurz antworten",
+                         f"Seit {seit} gab es zu A{a['id']} „{a['titel'][:90]}“ keinen Commit, keinen Lauf, keine Nachricht und kein Ereignis"
+                         f" deiner Sitzung (über {grenze_min} min).\nWeiter: arbeite weiter und sag kurz Bescheid: amw posten --an {an}"
+                         f" --aufgabe {a['id']} … · Übergabe: amw posten --an {an} --aufgabe {a['id']} „Übergabe: Stand, offene Punkte“"
+                         f" · oder warten mit Grund: amw aufgabe wartet {a['id']} --auf …", aufgabe_id=a["id"])
+            return f"Ruhig {k}: A{a['id']} seit {seit}"
+        if stufe == 2:
+            if lead:
+                kern._posten(con, pid, "AMW", lead, "meldung", f"Steht: {k} – A{a['id']} seit {seit} ohne Aktivität",
+                             f"A{a['id']} „{a['titel'][:90]}“ liegt bei {k}; seit {seit} keine Aktivität (Commit, Lauf, Nachricht, Hook), auch"
+                             f" nicht auf die Frage „weiter oder Übergabe-Notiz?“. Übergabe: {uebergabe(con, pid, a)}\nNeu zuteilen: amw aufgabe"
+                             f" aendern {a['id']} --agent <Agent>. Nach weiteren {grenze_min} min bekommt {kern.entwickler_name(con, pid)} einen"
+                             " Push „neu starten?“ – die AMW startet nie selbst.", aufgabe_id=a["id"])
+            return f"Steht {k}: A{a['id']} – Meldung an den Lead"
+    return f"Steht {k}: A{a['id']} – Push an den Menschen"
 
 
 def _laufende(con, pid):

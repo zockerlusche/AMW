@@ -27,7 +27,9 @@ EREIGNISSE = {                       # Art → (Vorgabe an, Priorität 1–5, Ü
     "freigabe": (True, 4, "Freigaben für dich"),
     "rueckblick": (True, 2, "Rückblicke"),
     "termin": (True, 4, "Termine"),
+    "steht": (True, 4, "Agenten stehen"),     # A2316: verteilen.ruhig Stufe 3 – „Agent X steht – neu starten?“
 }
+STEHT_H = 6                          # A2316: so lange gilt ein „steht“ als Anlass (danach nicht mehr nachgeschickt)
 ANBIETER = ("ntfy", "pushover", "telegram")
 WIEDERHOLEN_NACH_S = (0, 30, 120)   # 1., 2., 3. Versuch
 ERINNERN_NACH_MIN = 60
@@ -334,6 +336,12 @@ def ereignisse(con, pid, cfg, jetzt=None):
     for a in con.execute("SELECT id, agent, geaendert_utc FROM aufgabe WHERE projekt_id = ? AND plan_status = 'vorgelegt'"
                          " AND verantwortlich = ? AND geaendert_utc >= ?", (pid, kern.ENTWICKLER, seit)):
         aus.append(("freigabe", f"plan:{a['id']}:{a['geaendert_utc']}", f"Plan A{a['id']} zur Freigabe", f"von {a['agent'] or '–'}", "planung"))
+    grenze = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - STEHT_H * 3600))
+    for e in con.execute("SELECT id, aufgabe_id, text FROM plan_ereignis WHERE projekt_id = ? AND art = 'ruhig_push' AND zeit_utc >= ?"
+                         " AND zeit_utc >= ?", (pid, seit, grenze)):
+        k = (e["text"] or "").split(":")[1] if (e["text"] or "").count(":") >= 2 else "?"
+        aus.append(("steht", f"steht:{e['id']}", f"{k} steht – neu starten?",
+                    f"A{e['aufgabe_id']} ohne Aktivität (Frage und Meldung an den Lead blieben ohne Antwort) – Workbench › Agenten", "start"))
     jetzt = jetzt or datetime.datetime.now()
     if jetzt.strftime("%H:%M") >= cfg.get("rueckblick_uhr", "08:00"):    # täglicher Rückblick, einmal je Tag
         from . import verlauf

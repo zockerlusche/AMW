@@ -3,6 +3,10 @@
    „Stand“ (aktive Meilensteine), „Zustand“ (Dienst, Arbeitsspeicher, Platte, Synchronisierung, Kosten). Alles Weitere einen Klick tiefer. */
 /* Zustand des Dienstes – eine Quelle für Kopfzeile und Karte „Zustand“ (TL P226): Störung eines Teils, sonst die
    Hauptschleife aus dem Herzschlag. [Farbe, Wort] */
+function aktivText(x) {                    /* A2316: „arbeitet“ oder „still seit N min“ (verteilen.aktivitaet_agent) statt nur „läuft“ */
+  if (x.aktiv_arbeitet) return t("lst_arbeitet");
+  return x.aktiv_seit ? t("lst_still", { x: lsDauer(lsMin(x.aktiv_seit)) }) : t("laeuft");
+}
 function dienstLage(d) {
   const z = d.uebersicht?.dienst;
   if ((d.dienst_rot || []).length) return ["rot", t("uk_dienst_stoerung")];
@@ -752,7 +756,7 @@ async function agentDialog(kennung, reiter) {
   const hg = el("div", { class: "dialog-hg", onclick: e => { if (e.target === hg) hg.remove(); } },
     el("div", { class: "karte dialog agent-dialog" },
       el("div", { class: "agent-kopf" }, el("h3", {}, agentName(d)),
-        el("span", { class: "leise" }, `${[d.rolle === "lead" ? t("lead") : null, d.fachgebiet].filter(Boolean).join(" · ") || t("agent")} · ${d.zustand === "aktiv" ? t("laeuft") : (d.zustand || t("nie_gestartet"))}` +
+        el("span", { class: "leise" }, `${[d.rolle === "lead" ? t("lead") : null, d.fachgebiet].filter(Boolean).join(" · ") || t("agent")} · ${d.zustand === "aktiv" ? aktivText(d) : (d.zustand || t("nie_gestartet"))}` +
           (d.letzter_puls_utc ? ` · ${t("puls", { t: seit(d.letzter_puls_utc) })}` : "")),
         el("span", { style: "margin-left:auto;display:flex;gap:8px;flex-wrap:wrap" }, ...steuerKnoepfe(d, () => hg.remove()),
           d.claude_link ? el("a", { class: "knopf", href: d.claude_link, target: "_blank", rel: "noopener noreferrer", title: t("g_claude_h") }, t("g_claude")) : null,
