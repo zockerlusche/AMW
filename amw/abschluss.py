@@ -773,9 +773,9 @@ def eintragen(con, pid, bid, stand, test, ergebnis_, usd=None, fehler=None, roh=
         starter = kern.lead(con, pid) or kern.ENTWICKLER
         if b["status"] == "aktiv":                        # A2083: nur diese Pakete, der Plan-Stand bleibt
             fehlt = reihenfolge.neue_startklar(con, pid, starter, bid, [int(v[1:]) for v in angelegt.values()])
-    elif offen_vb and e["ok"] and runden >= MAX_RUNDEN:
+    elif e and offen_vb and e["ok"] and runden >= MAX_RUNDEN:
         grenze = True                                     # A2189 (F6 d): nach zwei Runden entscheidet der Lead
-    elif offen_vb and e["ok"]:                            # A2189: sonst alles erfüllt, aber Vorbehalte ohne Paket und Verweis – der
+    elif e and offen_vb and e["ok"]:                            # A2189: sonst alles erfüllt, aber Vorbehalte ohne Paket und Verweis – der
                                                           # Feinplaner plant die Nacharbeit (ist etwas nicht erfüllt, gilt der Weg dafür,
                                                           # die nächste Runde sieht die Vorbehalte wieder)
         r = feinplanung.anstossen(con, pid, [bid], hinweis="Vorbehalte der Abschlussprüfung ohne Paket – je Punkt Nacharbeit in"
