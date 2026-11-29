@@ -70,8 +70,9 @@ class Seite(unittest.TestCase):
         self.assertIn('schicken("/api/mcp/stand", {}, uid)', self.html)                  # für das neue Projekt, nicht das gewählte
         self.assertIn('schicken("/api/mcp/schluessel", {}, uid)', self.html)
         for x in ("So geht es weiter", "What comes next", "Einstellungen › Entwickler › „Konfiguration bearbeiten“",
-                  "Den Chat direkt in der AMW gibt es später", 'hilfe("mcp")'):
+                  'hilfe("mcp")'):
             self.assertIn(x, self.html)
+        self.assertNotIn("gibt es später", self.html)                                  # Marcel 13:15: kein „kommt später“
 
     def test_jeder_neue_text_in_beiden_sprachen(self):
         de, en = workbench.texte("de"), workbench.texte("en")
@@ -256,6 +257,9 @@ class Verbindung(Uebernahme):
         eintrag = json.loads(d["konfig"])["mcpServers"]["amw-laden"]
         self.assertEqual(eintrag["args"][-4:], ["--projekt", "Laden", "--von", "TL"])
         self.assertFalse([a for a in eintrag["args"] if a.startswith("amw-")])          # kein Schlüssel im Block
+        wurzel = os.path.dirname(os.path.dirname(os.path.abspath(aktionen.__file__))).replace("\\", "/")
+        self.assertEqual(eintrag["args"][0], wurzel + "/amw-mcp.py")                    # die laufende AMW, live F:/amw – nie ein fester Pfad
+        self.assertTrue(os.path.isfile(eintrag["args"][0]))
         for text, ok in (("MCP takt: abgelehnt – falscher oder fehlender Schlüssel", False), ("MCP takt: ok", True)):
             with db.schreiben(self.con):
                 db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc=db.jetzt(), von="TL", art="mcp_aufruf", text=text)

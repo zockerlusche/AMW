@@ -1824,7 +1824,7 @@
   "sgw_ohne_schluessel": "Noch kein Schlüssel – zuerst Schritt 1.",
   "sgw_verbunden": "Verbunden – letzter Aufruf {z}: {x}",
   "sgw_abgelehnt": "Der Chat erreicht die AMW, der Schlüssel passt aber nicht ({z}). Schlüssel in den Projekt-Anweisungen prüfen.",
-  "sgw_spaeter": "Den Chat direkt in der AMW gibt es später. Einrichten geht auch später unter Einstellungen › Projekt › Connector.",
+  "sgw_spaeter": "Einrichten geht auch später unter Einstellungen › Projekt › Connector.",
   "e_ordner": "Projektordner",
   "e_ordner_h": "In diesem Ordner arbeiten die Agenten. Ein Ordner gehört zu genau einem Projekt.",
   "e_ordner_leer": "nicht eingetragen",

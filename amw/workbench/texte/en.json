@@ -1824,7 +1824,7 @@
   "sgw_ohne_schluessel": "No key yet – do step 1 first.",
   "sgw_verbunden": "Connected – last call {z}: {x}",
   "sgw_abgelehnt": "The chat reaches the AMW, but the key does not match ({z}). Check the key in the project instructions.",
-  "sgw_spaeter": "A chat directly in the AMW comes later. You can also set this up later under Settings › Project › Connector.",
+  "sgw_spaeter": "You can also set this up later under Settings › Project › Connector.",
   "e_ordner": "Project folder",
   "e_ordner_h": "The agents work in this folder. A folder belongs to exactly one project.",
   "e_ordner_leer": "not set",
