@@ -18,7 +18,8 @@
 .ls-agenten { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
 .ls-agent { text-align: left; background: var(--flaeche); border: 1px solid var(--linie); border-radius: 8px; padding: 10px 12px; color: var(--text); font: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .ls-agent b { display: flex; align-items: center; gap: 7px; font: 600 14.5px var(--titel); }
-.ls-agent b .ls-akt { margin-left: auto; font: 400 12.5px var(--text); }   /* A2316: arbeitet / still seit */
+.ls-agent b { flex-wrap: wrap; }
+.ls-agent b .ls-akt { margin-left: auto; font: 400 12.5px var(--text); flex-shrink: 0; overflow: visible; }   /* A2316: arbeitet / still seit – nie abgeschnitten, sonst eigene Zeile */
 .ls-agent span { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ls-agent:hover, .ls-karte:hover, .ls-zeile:hover { border-color: var(--linie2); }
 .ls-ressourcen { display: flex; flex-wrap: wrap; gap: 6px 22px; padding: 10px 0; margin: 14px 0 4px; border-top: 1px solid var(--linie); border-bottom: 1px solid var(--linie); font-size: 13.5px; }
