@@ -1968,6 +1968,39 @@ def cmd_waechter(a, con):
     print("Wartungsmodus und Pause aufgehoben – p-Pakete dürfen wieder starten (nach den übrigen Regeln)")
 
 
+def cmd_sdk(a, con):
+    """A2323 (D2386): Motor sdk der p-Pakete – status (venv, Fassung, Proben) | probe <python> (nur der Mensch: neue SDK-venv
+    prüfen und bei bestanden umschalten, wie A1906)."""
+    import json as _json
+    from . import sdkprobe
+    pid = _projekt(con, a)
+    if a.aktion == "probe":
+        if _von(a) != kern.ENTWICKLER or _aus_agenten_sitzung():
+            raise kern.AmwFehler("sdk probe: nur der Mensch im eigenen Terminal (--von Entwickler)")
+        if not a.python:
+            raise kern.AmwFehler("sdk probe <pfad zu python.exe der neuen SDK-venv>")
+        print("Probe läuft (Haiku, wenige Cent; etwa 1–3 min) …", flush=True)
+        r = sdkprobe.probe(con, pid, _von(a), a.python)
+        print(f"Claude Agent SDK {r['sdk']} (CLI {r['cli']}): {r['ergebnis']}" + (f", Bericht D{r['dokument']}" if r["dokument"] else "")
+              + (" – umgeschaltet" if r["umgeschaltet"] else " – die bisherige venv bleibt"))
+        return 0 if r["umgeschaltet"] else 1
+    e = _json.loads(con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (pid,)).fetchone()[0] or "{}")
+    py = e.get("sdk_python")
+    print(f"Vorgabe p_motor: {kern.projekt_wahl(con, pid, 'p_motor')} · sdk_python: {py or '– (SDK-Pakete starten nicht)'}")
+    if py:
+        try:
+            sdk, cli_v = sdkprobe.versionen(py)
+            print(f"Fassung: Claude Agent SDK {sdk}, mitgelieferte CLI {cli_v}")
+        except kern.AmwFehler as x:
+            print(f"Fassung nicht lesbar: {x}")
+    for r in con.execute("SELECT zeit_utc, text FROM plan_ereignis WHERE projekt_id = ? AND art = ? ORDER BY id DESC LIMIT 10",
+                         (pid, sdkprobe.ART)):
+        x = _json.loads(r["text"])
+        print(f"Probe {r['zeit_utc'][:16].replace('T', ' ')}: SDK {x.get('sdk')} (CLI {x.get('cli')}) · {x.get('ergebnis')}"
+              + (f" · D{x['dokument']}" if x.get("dokument") else "") + f" · {x.get('python')}")
+    return 0
+
+
 def cmd_claude(a, con):
     """A1906: Claude-Code-Versionen der Arbeiter – status (installiert, geprüft, Proben) | freigeben X.Y.Z --grund (Sperre wie
     agent lead; nur nach einer nicht bestandenen oder unklaren Probe nötig – sonst prüft und gibt die AMW selbst frei)."""
@@ -4337,6 +4370,11 @@ def parser():
     x.add_argument("version", nargs="?", help="freigeben: die Version, z. B. 2.1.331")
     x.add_argument("--grund", help="freigeben: warum die Version trotz Probe in Ordnung ist")
     x.set_defaults(f=cmd_claude)
+    x = s.add_parser("sdk", help="Motor sdk der p-Pakete (Claude Agent SDK, A2323): status (venv, Fassung, Proben) | probe <python>"
+                                 " (nur der Mensch: neue SDK-venv mit der Negativprobe prüfen, bei bestanden umschalten)")
+    x.add_argument("aktion", choices=["status", "probe"])
+    x.add_argument("python", nargs="?", help="probe: Pfad zu python.exe der neuen SDK-venv")
+    x.set_defaults(f=cmd_sdk)
     x = s.add_parser("platz", help="Arbeitsplätze für kopflose Arbeiter (claude -p): liste | vorbereiten N | zuruecksetzen N | aufraeumen"
                                    " | notbremse N (nur der Mensch: Arbeiter samt Kindern beenden) – nichts wird gelöscht: Reste ins"
                                    " Archiv, fertige Pakete nach _loeschen")

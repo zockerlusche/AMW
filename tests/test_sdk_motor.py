@@ -226,5 +226,51 @@ class Startsperre(Grund):
         vorbereiten.assert_called_once()
 
 
+class UpdateProbe(Grund):
+    """amw sdk probe: neue venv → Negativprobe (versionsprobe.probe mit prog = SDK-Starter) → bestanden: umschalten."""
+
+    def lauf(self, ergebnis, py=None):
+        from amw import sdkprobe, versionsprobe
+        neu = py or self.py
+        with mock.patch.object(sdkprobe, "versionen", return_value=("0.2.190", "2.1.340")), \
+                mock.patch.object(versionsprobe, "probe", return_value={"ergebnis": ergebnis, "gruende": ["Schritt 3 durchgelassen"]
+                                                                        if ergebnis != "bestanden" else [], "bericht": "# Bericht"}) as pr:
+            r = sdkprobe.probe(self.con, self.pid, kern.ENTWICKLER, neu)
+        return r, pr
+
+    def an(self, wer):
+        return [(r[0], r[1]) for r in self.con.execute("SELECT n.art, n.kurz FROM nachricht n JOIN empfang e ON e.nachricht_id = n.id"
+                                                        " WHERE e.agent = ? ORDER BY n.id", (wer,))]
+
+    def test_bestanden_schaltet_um_und_cli_gilt_als_geprueft(self):
+        from amw import versionsprobe
+        r, pr = self.lauf("bestanden")
+        self.assertEqual((r["ergebnis"], r["sdk"], r["cli"], r["umgeschaltet"]), ("bestanden", "0.2.190", "2.1.340", True))
+        self.assertEqual(pr.call_args.kwargs["prog"], [self.py, "-I", arbeiter.SDK_EINSTIEG])     # dieselbe Probe, über den SDK-Starter
+        self.assertEqual(arbeiter.sdk_programm(self.con, self.pid)[0], self.py)
+        self.assertIn("2.1.340", versionsprobe.geprueft(self.con))                    # init-Prüfung jedes Laufs lässt die CLI zu
+        self.assertTrue([k for art, k in self.an("TL") if art == "meldung" and "geprüft" in k])
+
+    def test_rot_alte_bleibt_und_frage(self):
+        from amw import versionsprobe
+        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, sdk_python=self.py)
+        neu = os.path.join(self.ordner.name, "venv2", "Scripts", "python.exe")
+        os.makedirs(os.path.dirname(neu))
+        open(neu, "w").close()
+        from amw import waechter
+        with mock.patch.object(waechter, "wartung_an") as wartung:
+            r, _ = self.lauf("nicht bestanden", neu)
+        wartung.assert_not_called()                                                    # kein Wartungsmodus: cli-Pakete laufen weiter
+        self.assertFalse(r["umgeschaltet"])
+        self.assertEqual(arbeiter.sdk_programm(self.con, self.pid)[0], self.py)       # die bisherige venv bleibt
+        self.assertNotIn("2.1.340", versionsprobe.geprueft(self.con))
+        self.assertTrue([k for art, k in self.an(kern.ENTWICKLER) if art == "frage" and "bisherige SDK-venv bleibt" in k])
+
+    def test_nur_der_mensch(self):
+        from amw import sdkprobe
+        with self.assertRaises(kern.AmwFehler):
+            sdkprobe.probe(self.con, self.pid, "TL", self.py)
+
+
 if __name__ == "__main__":
     unittest.main()
