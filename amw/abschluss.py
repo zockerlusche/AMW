@@ -77,7 +77,7 @@ import tempfile
 from . import db, kern
 
 ANGESTOSSEN, ERGEBNIS = "abschluss_angestossen", "abschluss_ergebnis"
-MODELL, EFFORT = "sonnet", "medium"
+MODELL, EFFORT = "opus", "high"      # A2187 (D2099 Punkt 6): Abschluss-Prüfer gründlich; Planer und Gegenleser unverändert
 FRIST_S = 20 * 60
 ROH_ZEICHEN = 4000             # A2072: so viel der Rohantwort bleibt bei einem Fehler im Ergebnis
 TEST_FRIST_S = 2 * 3600

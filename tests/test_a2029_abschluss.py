@@ -337,6 +337,33 @@ class EchterWeg(Grund):
         self.assertEqual(len(self.auftraege), 1)
         self.assertEqual(self.runde(), [(self.m, "bereit")])
 
+    def test_pruefer_startet_mit_opus_high(self):
+        """A2187 (D2099 Punkt 6): der Startbefehl der Abschlussprüfung trägt opus und high – der echte claude-Aufruf aus arbeiter.laufen."""
+        from amw import arbeiter
+        befehle, echt_laufen, echt_befehl = [], arbeiter.laufen, arbeiter.befehl
+
+        class Halt(Exception):
+            pass
+
+        def befehl(*a, **k):                                               # der echte Befehl, dann Schluss – kein claude starten
+            befehle.append(echt_befehl(*a, **k))
+            raise Halt
+
+        def laufen(p, auftrag, *a, **k):
+            with mock.patch.object(arbeiter, "befehl", befehl):
+                try:
+                    echt_laufen(p, auftrag, *a, **k)
+                except Halt:
+                    pass
+            return {"rc": 0, "abweichungen": [], "ergebnis": {"result": "```json\n" + json.dumps(self.urteil()) + "\n```",
+                                                               "total_cost_usd": 0.1}}
+        self.runde()
+        with mock.patch("amw.arbeiter.laufen", laufen):
+            abschluss.ausfuehren(self.con, self.pid, self.m, self.stand())
+        self.assertEqual(len(befehle), 1, befehle)
+        b = list(befehle[0])
+        self.assertEqual((b[b.index("--model") + 1], b[b.index("--effort") + 1]), ("opus", "high"))
+
     def test_unpassend_dann_nachgebessert(self):
         self.runde()
         halb = self.urteil()

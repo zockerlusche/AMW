@@ -1168,7 +1168,7 @@ die der Lead nur noch bestätigt oder ändert.
   Abnahme“ meldet, stößt sie einmal je Stand (welche Pakete, wann zuletzt fertig) die Abschlussprüfung an
   (`amw-planer.py --abschluss`, Ereignis `abschluss_angestossen`). Ist der Planer aus, meldet sie gleich „bereit“ wie bisher.
 - **Was läuft:** erst der Gesamttest – `gesamtlauf_befehl` des Projekts im Projektordner als schwerer Lauf der Schlange (ohne
-  Befehl: ein Vorbehalt, wenn es einen Code-Stand gibt, sonst nur ein Hinweis) –, dann ein Prüfer (frischer `claude -p`, nur lesend, Sonnet): er bewertet
+  Befehl: ein Vorbehalt, wenn es einen Code-Stand gibt, sonst nur ein Hinweis) –, dann ein Prüfer (frischer `claude -p`, nur lesend, Opus mit hohem Denkaufwand – A2187): er bewertet
   jedes Thema des Meilensteins gegen die fertigen Pakete (erfüllt mit Beleg oder was fehlt), schreibt die Vorführung und
   schlägt bei Lücken oder rotem Test Nacharbeits-Pakete nach dem Feinplan-Schema vor (`abschluss_ergebnis`).
 - **Danach:** Erfüllt und grün → „bereit zur Abnahme“; der Abschlussbericht enthält Gesamttest, Prüfung je Thema und Vorführung.
