@@ -549,7 +549,7 @@ def _vorbehalte(f, daten):
     """[{"text", "nacharbeit", "verweis"}] – ein reiner Text (vor A2189) ist ein Vorbehalt ohne beides."""
     v = daten.get("vorbehalte") or []
     if not isinstance(v, list) or any(not isinstance(x, (str, dict)) for x in v):
-        f.append("vorbehalte ist eine Liste von Objekten {text, nacharbeit, verweis}")
+        f.append("vorbehalte ist eine Liste kurzer Texte bzw. Objekte {text, nacharbeit, verweis}")
         return []
     v = [x if isinstance(x, dict) else {"text": x} for x in v]
     v = [x for x in v if str(x.get("text") or "").strip()]
@@ -773,9 +773,11 @@ def eintragen(con, pid, bid, stand, test, ergebnis_, usd=None, fehler=None, roh=
         starter = kern.lead(con, pid) or kern.ENTWICKLER
         if b["status"] == "aktiv":                        # A2083: nur diese Pakete, der Plan-Stand bleibt
             fehlt = reihenfolge.neue_startklar(con, pid, starter, bid, [int(v[1:]) for v in angelegt.values()])
-    elif offen_vb and runden >= MAX_RUNDEN:
+    elif offen_vb and e["ok"] and runden >= MAX_RUNDEN:
         grenze = True                                     # A2189 (F6 d): nach zwei Runden entscheidet der Lead
-    elif offen_vb:                                        # A2189: Vorbehalte ohne Paket und Verweis – der Feinplaner plant die Nacharbeit
+    elif offen_vb and e["ok"]:                            # A2189: sonst alles erfüllt, aber Vorbehalte ohne Paket und Verweis – der
+                                                          # Feinplaner plant die Nacharbeit (ist etwas nicht erfüllt, gilt der Weg dafür,
+                                                          # die nächste Runde sieht die Vorbehalte wieder)
         r = feinplanung.anstossen(con, pid, [bid], hinweis="Vorbehalte der Abschlussprüfung ohne Paket – je Punkt Nacharbeit in"
                                   f" diesem Meilenstein:\n" + "\n".join(f"- {x}" for x in offen_vb), nacharbeit=True)
         werte["nacharbeit_geplant" if r["gestartet"] else "nacharbeit_nicht"] = True if r["gestartet"] else r["text"]

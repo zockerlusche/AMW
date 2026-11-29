@@ -134,9 +134,9 @@ class Verweis(Grund):
     def test_meilenstein_ohne_feinplan_mit_hinweis_davor(self):
         m2, _ = self.spaeter(fein_geplant=False)
         nr = self.con.execute("SELECT nr FROM bogen WHERE id = ?", (m2,)).fetchone()[0]
-        planhinweis.hinweis(self.con, self.pid, "TL", "grob", "Weitere Anbieter für das Firmenkonto", bezug=f"M{nr}")
-        with db.schreiben(self.con):
-            self.con.execute("UPDATE plan_ereignis SET zeit_utc = ? WHERE art = ?", (FRUEH, planhinweis.ART))
+        with db.schreiben(self.con):                      # ein Hinweis an M2 (planhinweis, wie „amw thema hinweis grob --zu M2“), vor dem Prüfstart
+            db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc=FRUEH, von="TL", art=planhinweis.ART,
+                         text=json.dumps({"plan": "grob", "thema": None, "bezug": f"M{nr}", "text": "Weitere Anbieter für das Firmenkonto"}))
         e = self.pruefen({"text": V, "verweis": f"M{nr}"})
         self.assertEqual(e["verschoben"], [{"text": V, "verweis": f"M{nr}"}])
 
