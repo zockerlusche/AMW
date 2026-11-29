@@ -215,16 +215,66 @@ function pwStufen(pakete, mitStatus) {
 }
 function pwKonzept(d) {
   const k = d.konzept;
-  if (!k.themen.length) return [el("div", { class: "leer" }, t("pjw_k_leer"), " ", el("a", { class: "verweis", href: "#themen", onclick: e => { e.preventDefault(); zeige("themen"); } }, t("pjw_zu_themen")))];
+  if (!k.themen.length) return [el("p", { class: "leise", style: "margin:0" }, t("pjw_k_leer_wege")), el("div", { class: "npw-wege pjw-k-wege" },   /* A2315: zwei Wege ins Konzept */
+    el("div", { class: "npw-weg", "data-weg": "brainstorm" }, el("b", {}, t("npw_weg_brainstorm")), el("p", { class: "leise" }, t("pjw_k_brainstorm_h")),
+      el("a", { class: "verweis", href: "#themen", onclick: e => { e.preventDefault(); zeige("themen"); } }, t("pjw_zu_themen"))),
+    el("div", { class: "npw-weg", "data-weg": "uebernahme" }, el("b", {}, t("npw_weg_uebernahme")), el("p", { class: "leise" }, t(API ? "ku_nur_pc" : "pjw_k_uebernahme_h")),
+      API ? null : el("div", { class: "aktionen" }, pwKnopf(t("npw_weg_uebernahme"), konzeptUebernahmeDialog))))];
   const teile = [el("div", { class: "pjw-liste" }, k.themen.map(x => el("div", { class: "pjw-zeile", "data-th": x.id, onclick: () => pwOeffne({ art: "thema", id: x.id }) },
     el("span", { class: "pjw-nr" }, `TH${x.id}`), el("span", {}, x.name),
     pwStatus(x.markiert ? t("th2_markiert") : t("th2_" + (x.status || "arbeit")), x.status === "dich" ? "dran" : x.status === "frei" ? "frei" : ""))))];
   if (!k.zu) teile.push(el("div", { class: "leise" }, t("pjw_k_erst", { n: k.n, g: k.g }), " ",
     el("a", { class: "verweis", href: "#themen", onclick: e => { e.preventDefault(); zeige("themen"); } }, t("pjw_zu_themen"))));
   else if (k.bestand) teile.push(el("div", { class: "leise" }, pwN("pjw_k_bestand", k.bestand)));   /* A2061: A2030 kennt keine Übernahme */
-  else if (!API && !k.abgeschlossen && !k.grob_angenommen && !k.grob_laeuft)
-    pwHaupt = pwKnopf(t("pjw_k_abschliessen"), () => pwTun("/api/projektweg/konzept-abschliessen", {}, t("pjw_ok_abgeschlossen")), true);
+  else if (!k.abgeschlossen && !k.grob_angenommen && !k.grob_laeuft) {
+    teile.push(pwEinrichten());                                         /* A2315: vor dem Abschließen – was einzustellen ist, mit Sprung dorthin */
+    if (!API) pwHaupt = pwKnopf(t("pjw_k_abschliessen"), () => pwTun("/api/projektweg/konzept-abschliessen", {}, t("pjw_ok_abgeschlossen")), true);
+  }
   return teile;
+}
+/* A2315 (Marcel 29.11.): Prüfliste „Einrichten“ – nur Verweise auf die vorhandenen Stellen, keine eigene Speicherung, keine Sperre */
+function pwEinrichten() {
+  const zu = (g, text) => el("a", { class: "verweis", href: "#einstellungen-" + g, onclick: e => { e.preventDefault(); zustand.einstGruppe = g; zustand.einstOffen = true; zeige("einstellungen"); } },
+    text || t("eg_" + g) + " →");
+  const zeilen = [["git", ["auslieferung"]], ["technik", ["projekt"]], ["agenten", ["projekt"]], ["regeln", ["freigaben"]], ["rang", ["pc", "modelle"]]];
+  return el("div", { class: "pjw-einrichten" }, el("div", { class: "pjw-lbl" }, t("pjw_e_titel")), el("p", { class: "leise" }, t("pjw_e_h")),
+    el("div", { class: "pjw-liste" }, zeilen.map(([k, ziele]) => el("div", { class: "pjw-zeile pjw-zeile-statisch pjw-e-zeile", "data-e": k },
+      el("span", { class: "pjw-nr" }, "○"), el("span", {}, el("b", {}, t("pjw_e_" + k)), el("span", { class: "leise pjw-e-satz" }, t("pjw_e_" + k + "_h"))),
+      el("span", { class: "pjw-rechts pjw-e-wo" }, ziele.map(g => zu(g)))))),
+    el("p", { class: "sehrleise" }, t("pjw_e_danach")));
+}
+/* A2315: vorhandenes Konzept (Markdown im Projektordner) übernehmen – erst Vorschau, dann Themen anlegen (konzept_uebernahme) */
+function konzeptUebernahmeDialog() {
+  const pfad = el("input", { placeholder: t("ku_pfad_ph"), autocomplete: "off", id: "ku-pfad" });
+  const ebene = el("select", { id: "ku-ebene" }, el("option", { value: "" }, t("ku_ebene_auto")), [1, 2, 3, 4, 5, 6].map(n => el("option", { value: n }, "#".repeat(n) + " " + t("ku_ebene_n", { n }))));
+  const vorschau = el("div", { class: "ku-vorschau" });
+  const feld = (b, x, h) => el("div", { class: "feld" }, el("label", {}, b), el("div", {}, x, h ? el("div", { class: "sehrleise", style: "font-size:12px;margin-top:2px" }, h) : null));
+  let stand = null;
+  const daten = anlegen => ({ pfad: pfad.value.trim(), ebene: ebene.value, anlegen });
+  const neu = () => { stand = null; vorschau.replaceChildren(); anlegen.hidden = true; };
+  pfad.addEventListener("input", neu); ebene.addEventListener("change", neu);
+  const zeigen = r => vorschau.replaceChildren(
+    el("div", { class: "pjw-lbl" }, t(r.themen.length === 1 ? "ku_kommen1" : "ku_kommen", { n: r.themen.length, e: r.ebene ? "#".repeat(r.ebene) : "–" })),
+    el("div", { class: "pjw-liste" }, r.themen.map((x, i) => el("div", { class: "pjw-zeile pjw-zeile-statisch" }, el("span", { class: "pjw-nr" }, x.id ? `TH${x.id}` : i + 1),
+      el("span", {}, x.name, x.aehnlich.length ? el("span", { class: "sehrleise" }, " · " + t("ku_aehnlich", { x: x.aehnlich.join(", ") })) : null),
+      el("span", { class: "pjw-rechts" }, t("ku_zeichen", { n: x.zeichen.toLocaleString(gebiet()) }))))),
+    r.rest ? el("div", { class: "sehrleise" }, t("ku_rest", { n: r.rest })) : null);
+  const vor = el("button", { class: "knopf", type: "button", onclick: async () => {
+    if (!pfad.value.trim()) { pfad.focus(); return; }
+    vor.disabled = true;
+    try { stand = await schicken("/api/konzept/uebernehmen", daten(false)); zeigen(stand); anlegen.hidden = !stand.themen.length; }
+    catch (e) { neu(); vorschau.replaceChildren(el("div", { class: "pjw-fehler" }, e.message)); }
+    vor.disabled = false; } }, t("ku_vorschau"));
+  const anlegen = el("button", { class: "knopf haupt", type: "button", hidden: true, onclick: async () => {
+    if (!stand) return;
+    anlegen.disabled = true;
+    try { const r = await schicken("/api/konzept/uebernehmen", daten(true)); hg.remove(); toast(t("ku_ok", { n: r.themen.length })); zustand.pwFenster = null; zeige("projektweg", true); }
+    catch (e) { vorschau.append(el("div", { class: "pjw-fehler" }, e.message)); anlegen.disabled = false; } } }, t("ku_anlegen"));
+  pfad.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); vor.click(); } });
+  const hg = dialog(t("npw_weg_uebernahme"), el("div", { class: "einst ku" }, el("p", { class: "leise", style: "margin:0" }, t("ku_h")),
+    feld(t("ku_pfad"), pfad, t("ku_pfad_h")), feld(t("ku_ebene"), ebene, t("ku_ebene_h")), vorschau,
+    el("div", { class: "aktionen" }, vor, anlegen, el("button", { class: "knopf", type: "button", onclick: () => hg.remove() }, t("abbrechen")))));
+  pfad.focus();
 }
 function pwGrob(d) {
   const g = d.grob, teile = [];

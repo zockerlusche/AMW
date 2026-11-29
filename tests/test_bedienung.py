@@ -127,8 +127,12 @@ class Seite(Wiederholt, Grund):
         felder = json.dumps(["Laden", repo, "TL", "CC1"])
         self.tab.js(f"{{ const w = {felder}; const i = document.querySelectorAll('.dialog-hg .einst input:not([type=checkbox])');"
                     " w.forEach((x, n) => { i[n].value = x; }); }")
+        weiter = "[...document.querySelectorAll('.dialog-hg .aktionen .knopf.haupt')].find(b => !b.hidden).click()"
+        for s in ("A2", "A3", "A4", "A5"):                                            # A2315: Assistent – Weiter bis „Prüfen und anlegen“
+            self.tab.js(weiter)
+            self.warten(f"!document.querySelector('.npw-seite[data-schritt={s}]').hidden")
         with mock.patch.object(assistent, "STARTSKRIPT", os.path.join(self.ordner.name, "agenten-start.bat")):
-            self.tab.js("document.querySelector('.dialog-hg .knopf.haupt').click()")
+            self.tab.js(weiter)                                                         # „Anlegen“
             self.warten("document.querySelector('.np-schritte')")
         self.assertTrue(self.tab.js("[...document.querySelectorAll('.np-schritte li')].some(l => l.textContent.includes('Projekt „Laden“ angelegt'))"))
         pid = db.projekt_id(self.con, "Laden")

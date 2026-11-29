@@ -61,3 +61,40 @@
   .pjw-gs-titel > :nth-child(2), .pjw-gs-titel > :nth-child(3) { display: none; }
   .pjw-gs-fort .pjw-balken { width: 60px; }
 }
+/* A2315: Assistent „Neues Projekt“ (Schritt-Leiste wie im Projektweg), zwei Wege ins Konzept, Prüfliste „Einrichten“ */
+.npw-leiste { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 12px 0 14px; }
+.npw-schritt { display: flex; gap: 5px; align-items: baseline; line-height: 1.3; padding: 8px 10px; border: 1px solid var(--linie); border-radius: 8px; background: transparent; color: var(--tinte); font: 600 13px var(--titel); text-align: left; cursor: pointer; min-width: 0; }
+.npw-schritt:hover { background: var(--flaeche); }
+.npw-schritt.gewaehlt { background: var(--flaeche2); box-shadow: inset 0 -3px 0 var(--leise); }
+.npw-schritt.offen-z { opacity: .62; }
+.npw-schritt.ok-z .npw-zeichen { color: var(--gruen); }
+.npw-name { min-width: 0; overflow-wrap: anywhere; }
+.npw-nr { white-space: nowrap; }
+.npw-satz { margin: 0 0 8px; }
+.npw-kopf { display: none; }
+.npw-seite[hidden] { display: none; }
+.npw-summe { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 6px 14px; margin: 0; }
+.npw-summe dt { color: var(--leise); font-size: 13px; }
+.npw-summe dd { margin: 0; overflow-wrap: anywhere; }
+.npw-wege { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 8px 0 12px; }
+.npw-weg { border: 1px solid var(--linie); border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.npw-weg p { margin: 0; }
+.npw .np-schritte { grid-template-columns: minmax(0, 1fr); } .npw .np-schritte li { overflow-wrap: anywhere; min-width: 0; }
+.npw-weg .aktionen { margin-top: auto; padding-top: 6px; }
+.pjw-einrichten { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.pjw-einrichten > p { margin: 0; }
+.pjw-e-zeile > span:nth-child(2) { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pjw-e-satz { font-size: 13px; overflow-wrap: anywhere; }
+.pjw-e-wo { display: flex; flex-direction: column; gap: 2px; align-items: flex-end; white-space: nowrap; }
+.ku-vorschau { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
+.ku-vorschau:empty { display: none; }
+@media (max-width: 760px) {
+  .npw-leiste { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+  .npw-schritt { justify-content: center; padding: 8px 4px; }
+  .npw-schritt .npw-name { display: none; }
+  .npw-kopf { display: block !important; margin: 0 0 4px; }
+  .npw-summe { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .npw-summe dd { margin-bottom: 6px; }
+  .npw-wege { grid-template-columns: minmax(0, 1fr); }
+  .pjw-e-zeile > .pjw-e-wo { grid-column: 2 / -1; justify-self: start; align-items: flex-start; flex-direction: row; flex-wrap: wrap; gap: 4px 12px; white-space: normal; }
+}

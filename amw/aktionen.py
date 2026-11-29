@@ -275,6 +275,24 @@ def _ausfuehren(con, pid, weg, daten, kanal="seite", speicher=None):
         if kanal != "seite":
             raise Ungueltig("Ein neues Projekt legst du am PC an")
         return projekt_neu(con, daten)
+    if weg == "/api/konzept/uebernehmen":            # A2315: Konzept-Markdown im Projektordner → Vorschau oder Themen (konzept_uebernahme)
+        if kanal != "seite":
+            raise Ungueltig("Ein Konzept übernimmst du am PC")
+        from . import konzept_uebernahme
+        pfad = (daten.get("pfad") or "").strip().strip('"')
+        if not pfad:
+            raise Ungueltig("Pfad der Markdown-Datei fehlt")
+        ordner = kern.projekt_ordner(con, pid)
+        if ordner and not os.path.isabs(pfad):       # relativ: zum Projektordner (nicht zum Ordner des Dienstes)
+            pfad = os.path.join(ordner, pfad)
+        try:
+            ebene = int(daten["ebene"]) if str(daten.get("ebene") or "").strip() else None
+            r = konzept_uebernahme.uebernehmen(con, pid, kern.ENTWICKLER, pfad, ebene, bool(daten.get("anlegen")))
+        except (kern.AmwFehler, ValueError, TypeError, OSError) as e:
+            raise Ungueltig(str(e)) from None
+        return {"ebene": r["ebene"], "angelegt": r["angelegt"], "rest": len(r["rest"]), "datei": r["datei"],
+                "themen": [{k: x.get(k) for k in ("id", "name", "zeichen")} | {"aehnlich": [a["name"] for a in x["aehnlich"]]}
+                           for x in r["themen"]]}
     if weg == "/api/mcp/schluessel":                 # A1826: neuer MCP-Schlüssel – nur der Mensch am PC, Klartext einmal
         if kanal == "netz":
             raise Ungueltig("Den MCP-Schlüssel erzeugst du am PC")

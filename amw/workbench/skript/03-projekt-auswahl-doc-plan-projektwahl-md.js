@@ -142,33 +142,68 @@ function projektNeuDialog() {
   leadChat.addEventListener("change", () => { for (const r of vorl?.vorlage.regeln || []) if (r.chat_lead) haken[r.nr].checked = leadChat.checked; rwZaehlen(); });
   const frb = el("select", {}, Object.keys(FARBEN).map(f => el("option", { value: f }, t("farbe_" + f))));
   frb.value = Object.keys(FARBEN).find(f => !projekte.some(p => p.farbe === f)) || "bernstein";   /* eine noch freie Farbe */
+  /* A2315 (Marcel 29.11.): ein Assistent über denselben Aufruf – fünf Schritte mit Leiste wie im Projektweg; Weiter erst, wenn der Schritt gültig ist */
+  const SCHRITTE = ["grund", "ordner", "team", "regeln", "pruefen"];
+  let s = 0;
+  const grund = () => regeln.value === "grund" && vorl;
+  const gueltig = i => i === 0 ? !!name.value.trim() : i === 1 ? !!ordner.value.trim() : i === 3 ? !(grund() && !gewaehlt().length) : true;
+  const fehlt = i => { if (i === 0) name.focus(); else if (i === 1) ordner.focus(); else if (i === 3) toast(t("np_rw_keine"), true); };
+  const summe = el("dl", { class: "npw-summe" });
+  const summeZeichnen = () => summe.replaceChildren(...[
+    [t("np_name"), name.value.trim()], [t("e_farbe"), t("farbe_" + frb.value)], [t("np_ordner"), ordner.value.trim()],
+    [t("np_lead"), lead.value.trim() ? lead.value.trim() + (leadChat.checked ? " · " + t("np_lead_chat") : "") : t("npw_lead_du")],
+    [t("np_agenten"), agenten.value.trim() || "–"], [t("np_rechte"), rechte.selectedOptions[0]?.textContent || ""],
+    [t("np_regeln"), (regeln.selectedOptions[0]?.textContent || "") + (grund() ? " · " + t("np_rw_zahl", { a: gewaehlt().length, b: vorl.vorlage.regeln.length }).split(" – ")[0] : "")]]
+    .flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]));
+  const inhalt = {
+    grund: [feld(t("np_name"), name), feld(t("e_farbe"), frb)],
+    ordner: [feld(t("np_ordner"), ordner)],
+    team: [feld(t("np_lead"), lead, t("np_lead_h")),
+      feld(t("np_lead_chat"), el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap" },
+        el("label", { style: "display:flex;gap:8px;align-items:center" }, leadChat, t("np_lead_chat_l")), hilfeKnopf("takt-chat-lead", t("np_takt_hilfe"))), t("np_lead_chat_h")),
+      feld(t("np_agenten"), agenten, t("np_agenten_h")), feld(t("np_rechte"), rechte)],
+    regeln: [feld(t("np_regeln"), el("div", {}, el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap" }, regeln, hilfeKnopf("regelwerk")), rw), t("np_regeln_h"))],
+    pruefen: [summe] };
+  const seiten = SCHRITTE.map((k, i) => el("div", { class: "npw-seite", "data-schritt": "A" + (i + 1) },
+    el("h4", { class: "npw-kopf" }, `A${i + 1} · ${t("npw_s_" + k)}`), el("p", { class: "leise npw-satz" }, t("npw_satz_" + k)), ...inhalt[k]));
+  const leiste = el("div", { class: "npw-leiste" });
+  const zurueck = el("button", { class: "knopf", type: "button", onclick: () => zeigen(s - 1) }, t("npw_zurueck"));
+  const weiter = el("button", { class: "knopf haupt", type: "button", onclick: () => zeigen(s + 1) }, t("npw_weiter"));
   const knopf = el("button", { class: "knopf haupt", type: "button", onclick: async () => {
-    if (!name.value.trim()) { name.focus(); return; }
-    if (!ordner.value.trim()) { ordner.focus(); return; }
-    const grund = regeln.value === "grund" && vorl;
-    if (grund && !gewaehlt().length) { toast(t("np_rw_keine"), true); return; }
+    for (let i = 0; i < 4; i++) if (!gueltig(i)) { zeigen(i); fehlt(i); return; }
     knopf.disabled = true;
     try {
+      const g = grund();
       const r = await schicken("/api/projekt/neu", { name: name.value.trim(), ordner: ordner.value.trim(), lead: lead.value.trim(),
         agenten: agenten.value, lead_chat: leadChat.checked, rechte: rechte.value, farbe: frb.value,
         regeln_von: regeln.value.startsWith("kopie:") ? regeln.value.slice(6) : "",
-        ...(grund ? { regelwerk: { sprache, auswahl: gewaehlt().map(x => x.nr),      /* eigener Wortlaut nur, wo er geändert wurde */
+        ...(g ? { regelwerk: { sprache, auswahl: gewaehlt().map(x => x.nr),      /* eigener Wortlaut nur, wo er geändert wurde */
           texte: Object.fromEntries(gewaehlt().filter(x => wortlaut[x.nr].value.trim() !== regeltext(x)).map(x => [x.nr, wortlaut[x.nr].value.trim()])) } } : {}) });
+      const weg = (k, haupt) => el("div", { class: "npw-weg", "data-weg": k }, el("b", {}, t("npw_weg_" + k)), el("p", { class: "leise" }, t("npw_weg_" + k + "_h")),
+        el("div", { class: "aktionen" }, el("button", { class: "knopf" + (haupt ? " haupt" : ""), type: "button", onclick: () => projektWechseln(r.uid) }, t("np_weiter"))));
       kasten.replaceChildren(el("h3", {}, t("np_fertig", { x: name.value.trim() })),
-        el("ul", { class: "np-schritte" }, r.schritte.map(s => el("li", {}, "✓ " + s))), el("p", { class: "leise" }, t("np_danach"), " ", el("button", { class: "klein-knopf", type: "button", onclick: projektAnleitung }, "? " + t("npa_link"))),
-        el("div", { class: "aktionen" }, el("button", { class: "knopf haupt", type: "button", onclick: () => projektWechseln(r.uid) }, t("np_weiter"))));
+        el("ul", { class: "np-schritte" }, r.schritte.map(x => el("li", {}, "✓ " + x))),
+        el("h4", {}, t("npw_steht")), el("div", { class: "npw-wege" }, weg("brainstorm", true), weg("uebernahme")),
+        el("p", { class: "sehrleise" }, t("np_danach"), " ", el("button", { class: "klein-knopf", type: "button", onclick: projektAnleitung }, "? " + t("npa_link"))));
     } catch (e) { toast(t("fehler", { x: e.message }), true); knopf.disabled = false; } } }, t("np_anlegen"));
-  const kasten = el("div", { class: "einst" }, el("p", { class: "leise", style: "margin:0" }, t("np_h"), " ",
+  const zeigen = i => {
+    if (i > s) for (let j = s; j < i; j++) if (!gueltig(j)) { if (j !== s) zeigen(j); fehlt(j); return; }
+    s = Math.max(0, Math.min(SCHRITTE.length - 1, i));
+    if (s === 4) summeZeichnen();
+    seiten.forEach((x, j) => { x.hidden = j !== s; });
+    leiste.replaceChildren(...SCHRITTE.map((k, j) => el("button", { type: "button", class: "npw-schritt" + (j === s ? " gewaehlt" : j < s ? " ok-z" : " offen-z"),
+      "data-schritt": "A" + (j + 1), "aria-current": j === s ? "step" : null, onclick: () => zeigen(j) },
+      el("span", { class: "npw-zeichen" }, j < s ? "✓" : j === s ? "●" : "○"), el("span", { class: "npw-nr" }, `A${j + 1}`), el("span", { class: "npw-name" }, "· " + t("npw_s_" + k)))));
+    zurueck.hidden = s === 0; weiter.hidden = s === 4; knopf.hidden = s !== 4;
+    (seiten[s].querySelector("input:not([type=checkbox]), select") || weiter).focus?.();
+  };
+  [name, ordner].forEach(x => x.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); zeigen(s + 1); } }));
+  const kasten = el("div", { class: "einst npw" }, el("p", { class: "leise", style: "margin:0" }, t("np_h"), " ",
       el("button", { class: "klein-knopf", type: "button", onclick: projektAnleitung }, "? " + t("npa_link"))),
-    feld(t("np_name"), name), feld(t("np_ordner"), ordner), feld(t("np_lead"), lead, t("np_lead_h")),
-    feld(t("np_lead_chat"), el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap" },
-      el("label", { style: "display:flex;gap:8px;align-items:center" }, leadChat, t("np_lead_chat_l")), hilfeKnopf("takt-chat-lead", t("np_takt_hilfe"))), t("np_lead_chat_h")),
-    feld(t("np_agenten"), agenten, t("np_agenten_h")), feld(t("np_rechte"), rechte),
-    feld(t("np_regeln"), el("div", {}, el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap" }, regeln, hilfeKnopf("regelwerk")), rw), t("np_regeln_h")),
-    feld(t("e_farbe"), frb),
-    el("div", { class: "aktionen" }, knopf, el("button", { class: "knopf", type: "button", onclick: () => hg.remove() }, t("abbrechen"))));
+    leiste, ...seiten,
+    el("div", { class: "aktionen" }, zurueck, weiter, knopf, el("button", { class: "knopf", type: "button", onclick: () => hg.remove() }, t("abbrechen"))));
   const hg = dialog(t("np_titel"), kasten);
-  name.focus();
+  zeigen(0);
 }
 function projektWechseln(uid) {
   try { localStorage.setItem("amw-projekt", uid); sessionStorage.setItem("amw-gewechselt", uid); } catch (e) {}
