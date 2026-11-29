@@ -23,6 +23,7 @@ Gemeinsam für alle: `--von <Name>` (wer handelt; sonst `AMW_AGENT`), `--projekt
 | [`taetigkeit`](#taetigkeit) | was ich gerade tue (zeigt die Workbench), z. B. taetigkeit "A12 Login-Formular" |
 | [`waechter`](#waechter) | Wächter für p-Pakete: pruefen A ¦ protokoll [A] ¦ reihenfolge ¦ zustand ¦ wartung an¦aus ¦ weiter |
 | [`claude`](#claude) | Claude-Code-Versionen der Arbeiter: status (installiert, geprüft, Proben) ¦ freigeben X.Y.Z --grund (Lead oder Mensch, nicht aus einer Agenten-Sitzung) – eine neue Version prüft die AMW selbst (A1906) |
+| [`sdk`](#sdk) | Motor sdk der p-Pakete (Claude Agent SDK, A2323): status (venv, Fassung, Proben) ¦ probe <python> (nur der Mensch: neue SDK-venv mit der Negativprobe prüfen, bei bestanden umschalten) |
 | [`platz`](#platz) | Arbeitsplätze für kopflose Arbeiter (claude -p): liste ¦ vorbereiten N ¦ zuruecksetzen N ¦ aufraeumen ¦ notbremse N (nur der Mensch: Arbeiter samt Kindern beenden) – nichts wird gelöscht: Reste ins Archiv, fertige Pakete nach _loeschen |
 | [`sicherung`](#sicherung) | Tägliche Sicherung aller Zweige und Tags an sicherung_ziel (A1929): zeigen ¦ jetzt (Lead oder Mensch) – ohne --force, nie löschen, keine Zugangsdaten |
 | [`empfehlung`](#empfehlung) | Eignungstabelle (A1930, TH159): tabelle – je Zelle und Modell/Effort Anzahl, Anteil ohne Nacharbeit, Median Kosten und Dauer; was die Empfehlung nimmt (nur lesen) |
@@ -286,8 +287,8 @@ usage: amw aufgabe [-h] [--titel TITEL] [--agent AGENT] [--auftrag AUFTRAG]
                    [--effort {low,medium,high}]
                    [--pakettyp {normal,test-schreiben,test-ergaenzen}]
                    [--nie-gleichzeitig NIE_GLEICHZEITIG]
-                   [--gleiche-ressource GLEICHE_RESSOURCE] [--von VON]
-                   [--projekt PROJEKT]
+                   [--gleiche-ressource GLEICHE_RESSOURCE] [--motor {cli,sdk}]
+                   [--von VON] [--projekt PROJEKT]
                    {neu,aendern,liste,zeige,start,blockiert,wartet,fertig,verwerfen,parken,aktiv,keine_prio,pool,kriterium,plan,planfrei,nachtrag,dazwischen,schieben,frueher,spaeter,pruefpunkt,bereit,abnehmen,hinweis}
                    [id] [nr]
 
@@ -420,6 +421,9 @@ options:
   --gleiche-ressource GLEICHE_RESSOURCE
                         Paket: Name einer gemeinsamen Ressource – Pakete mit
                         demselben Namen laufen nacheinander
+  --motor {cli,sdk}     Paket p: womit es arbeitet – cli (claude -p) oder sdk
+                        (Claude Agent SDK); ohne Angabe gilt die Projekt-
+                        Vorgabe p_motor (A2323)
   --von VON
   --projekt PROJEKT
 ```
@@ -736,6 +740,20 @@ positional arguments:
 options:
   -h, --help          show this help message and exit
   --grund GRUND       freigeben: warum die Version trotz Probe in Ordnung ist
+  --von VON
+  --projekt PROJEKT
+```
+
+## sdk
+```
+usage: amw sdk [-h] [--von VON] [--projekt PROJEKT] {status,probe} [python]
+
+positional arguments:
+  {status,probe}
+  python             probe: Pfad zu python.exe der neuen SDK-venv
+
+options:
+  -h, --help         show this help message and exit
   --von VON
   --projekt PROJEKT
 ```

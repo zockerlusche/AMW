@@ -461,6 +461,16 @@ bekommen; fällt ein Agent aus, geht seine Arbeit nicht verloren.
 - Ohne Schemaänderung: Ereignisse `verteilt`, `verteil_vorschlag`, `ausfall`, `ausfall_vorschlag`, `uebergabe`, `ruhig`; A2148:
   `buendel_basis`, `buendel_basis_halt`, `buendel_basis_frei`, `buendel_basis_live`.
 
+## Motor sdk der p-Pakete (A2323, TH159 F6 Motor 3)
+
+**Wozu:** p-Pakete mit dem Claude Agent SDK ausführen statt mit `claude -p` – gleiche Abnahme, dazu Sperren als Code, Verlauf-Archiv vor Komprimierungen und Füllstand je Zug (Probe D2355, Einbau D2386).
+
+- **Wahl:** Paketfeld `motor` (cli | sdk, `amw aufgabe … --motor`), ohne eigene Angabe die Projekt-Vorgabe `p_motor` (cli). Kein neuer Wert in `art`: ein SDK-Paket ist ein p-Paket mit anderem Programm.
+- **Start:** Der Disponent startet wie immer; bei `sdk` läuft statt `claude.exe -p` der Starter `amw-sdk-arbeiter.py` mit dem Python aus `sdk_python` (Projekt-Einstellung, nur der Mensch). Er versteht dieselben Argumente aus `arbeiter.befehl()`, gibt dieselben stream-json-Zeilen aus und bindet den Rückmelde-Connector unverändert ein – init-Prüfung, Werkzeugliste, Job-Objekt (umfasst Starter und CLI), Diff-Tor, Prüfung C und E1–E8 bleiben gleich.
+- **Im Starter:** Systemprompt Claude-Code-Preset (die SDK-Vorgabe wäre leer), keine Dateieinstellungen, PreToolUse-Hook (Edit/Write außerhalb des Platzes oder auf Steuerdateien → abgelehnt, Ereignis `amw_sperre`), PreCompact-Hook (Verlauf nach `verlauf/` im Arbeiter-Ordner, Ereignis `amw_kompakt`), Füllstand je Modell-Antwort (`amw_kontext`), Notgrenzen `--max-turns 300` und `--max-budget-usd 25`, eigenes Protokoll `sdk-lauf.jsonl` unabhängig von stdout.
+- **Ohne `sdk_python`:** Das Paket startet nicht – zurückgestellt vor dem Vorbereiten des Platzes, Meldung an den Lead.
+- **Neue SDK-Fassung:** `amw sdk probe <python> --von Entwickler` – dieselbe Negativprobe wie A1906 über den SDK-Starter; bestanden → `sdk_python` umgestellt, die mitgelieferte CLI-Version gilt als geprüft (Ereignisse `sdk_version_geprueft`, `claude_version_geprueft`), Meldung an den Lead; sonst bleibt die bisherige venv, Frage an Lead und Mensch, kein Wartungsmodus. Wird die venv an Ort und Stelle aktualisiert, beendet die init-Prüfung des nächsten Laufs ihn wegen der ungeprüften CLI-Version (E1n „Version“).
+
 ## Sperrliste je Projekt (A1919, TH160)
 
 **Wozu:** Ein Arbeiter (p-Paket oder interaktives Paket) darf manche Dateien nie ändern. Für die AMW selbst steht das fest im

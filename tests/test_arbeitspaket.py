@@ -292,13 +292,14 @@ class Migration(unittest.TestCase):
         with self.assertRaises(sqlite3.IntegrityError):                                # das Problem live (Befund A1898)
             with db.schreiben(con):
                 con.execute("UPDATE paket SET pakettyp = 'test-ergaenzen' WHERE aufgabe_id = ?", (aids[2],))
-        vorher = [tuple(r) for r in con.execute("SELECT * FROM paket ORDER BY aufgabe_id")]
+        spalten = "aufgabe_id, art, gewicht, ressourcen, modell, effort, pakettyp, nie_gleichzeitig, gleiche_ressource, zustand, zustand_utc, herkunft, geaendert_utc"   # die Spalten von Schema 33 (A2323: Schema 36 hängt motor an)
+        vorher = [tuple(r) for r in con.execute(f"SELECT {spalten} FROM paket ORDER BY aufgabe_id")]
         con.execute("PRAGMA user_version = 33")
         con.close()
         con = db.verbinde(pfad)
         self.addCleanup(con.close)
         self.assertEqual(con.execute("PRAGMA user_version").fetchone()[0], db.SCHEMA_VERSION)
-        self.assertEqual([tuple(r) for r in con.execute("SELECT * FROM paket ORDER BY aufgabe_id")], vorher)   # Zählprobe + Inhalt
+        self.assertEqual([tuple(r) for r in con.execute(f"SELECT {spalten} FROM paket ORDER BY aufgabe_id")], vorher)   # Zählprobe + Inhalt
         self.assertEqual(len(vorher), 3)
         ap.setzen(con, pid, "TL", aids[2], pakettyp="test-ergaenzen")
         self.assertEqual(ap.lesen(con, aids[2])["pakettyp"], "test-ergaenzen")
