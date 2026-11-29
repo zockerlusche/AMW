@@ -31,6 +31,7 @@ EINGEORDNET_FREI = {
     "amw/leitstand_plaetze.py": "liest tokenprognose.lage_gemerkt für 'frei ab' der Plätze – liest nur (A2230)",
     "amw/leitstand_warten.py": "liest tokenprognose.lage_gemerkt für Wartegründe – liest nur (A2229)",
     "amw/leitstand_kosten.py": "Kosten heute und diese Woche aus tokens_kosten für den Leitstand – liest nur (A2234)",
+    "amw/leitstand_daten.py": "liest tokenprognose für die Eck-Information des Leitstands – liest nur (A2214)",
     "amw/projekt_assistent.py": "Muster, das Geheimnis-Schlüssel (token, passwort …) erkennt und abweist (G13) – keine Abschottung/Rechte (A2201)",
     "amw/planung.py": "Wort „tokens“ in der Prognose (Token-Pause)",
 }
