@@ -122,7 +122,7 @@ class Lauf(Basis):
         self.assertEqual(l["beschreibung"], f"Gegenlesen TH{self.tid} Fassung 1 (opus, A1914, automatisch)")
         self.assertIn("0.02 $", l["ergebnis"])
         self.assertEqual(themen.seite(self.con, self.pid, self.tid)["gegengelesen"]["lauf"], l["id"])
-        self.assertEqual(self.st()["status"], "dich")
+        self.assertEqual(self.st()["status"], "arbeit")                    # A2305: Einwände offen → der Pfleger ist dran
         with mock.patch.object(gegenlesen, "lesen", side_effect=RuntimeError("weg")):
             gegenlesen.ausfuehren(self.con, self.pid, self.tid, nr)
         self.assertEqual(self.con.execute("SELECT rc FROM lauf ORDER BY id DESC LIMIT 1").fetchone()[0], 1)

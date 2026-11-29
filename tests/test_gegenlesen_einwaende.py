@@ -10,6 +10,7 @@ import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im 
 import contextlib
 from unittest import mock
 import io
+import sqlite3
 
 from amw import db, gegenlesen, kern, themen
 from tests.rundgang import OnlineRundgang, Rundgang
@@ -177,6 +178,9 @@ class Einwaende(Basis):
 
 
 class Bestand:
+    con: sqlite3.Connection        # aus Rundgang/OnlineRundgang
+    pid: int
+
     def daten(self):
         """Vier Themen: Einwände offen, Einwände beantwortet (wartet), keine Einwände (wartet), zwei Runden mit Einwänden (wartet)."""
         kern.agent_neu(self.con, self.pid, "CC1")
@@ -210,7 +214,7 @@ LISTE = "document.querySelector('.th-liste .th-zeile')"
 
 class Seite(Bestand, Rundgang):
 
-    def thema(self, tid, name):
+    def thema_oeffnen(self, tid, name):   # nicht thema(): das ist Rundgang.thema(t)
         self.oeffnen("themen", LISTE)
         self.tab.js(f"{ZEILE % tid}.click()")
         self.warten(f"document.querySelector('.th-thema h2')?.textContent === '{name}'")
@@ -222,13 +226,13 @@ class Seite(Bestand, Rundgang):
         self.assertEqual(self.tab.js(f"{ZEILE % self.offen}.querySelector('.th-einwaende').textContent"),
                          "2 Einwände des Gegenlesers offen – der Pfleger ist dran")
         self.assertTrue(self.tab.js(f"!!{ZEILE % self.offen}.querySelector('.th-status.arbeit')"))
-        self.thema(self.offen, "Anmeldung")
+        self.thema_oeffnen(self.offen, "Anmeldung")
         self.assertFalse(self.tab.js("!!document.querySelector('.th-knoepfe button[data-h=freigeben]')"))
         self.assertTrue(self.tab.js("document.querySelector('.th-gegengelesen').open"))                  # gleich aufgeklappt
         self.assertIn("Fehlt: was am Handy geschieht", self.tab.js("document.querySelector('.th-gegengelesen').textContent"))
 
     def test_beantwortet_knopf_mit_einwaenden_und_antwort(self):
-        self.thema(self.beantwortet, "Nachrichten")
+        self.thema_oeffnen(self.beantwortet, "Nachrichten")
         self.assertTrue(self.tab.js("!!document.querySelector('.th-knoepfe button[data-h=freigeben]')"))
         self.assertTrue(self.tab.js("document.querySelector('.th-gegengelesen').open"))
         self.assertIn("nicht erklärt", self.tab.js("document.querySelector('.th-gegengelesen').textContent"))
@@ -237,7 +241,7 @@ class Seite(Bestand, Rundgang):
         self.assertFalse(self.tab.js("!!document.querySelector('.th-thema .th-einwaende')"))
 
     def test_zwei_runden_du_entscheidest(self):
-        self.thema(self.zwei, "Kopflose Arbeiter")
+        self.thema_oeffnen(self.zwei, "Kopflose Arbeiter")
         self.assertEqual(self.tab.js("document.querySelector('.th-thema .th-einwaende').textContent"),
                          "Nach zwei Runden noch Einwände offen (1) – du entscheidest")
         self.assertTrue(self.tab.js("!!document.querySelector('.th-knoepfe button[data-h=freigeben]')"))
