@@ -17,6 +17,14 @@ from amw import abnahme, aktionen, bestand_lesen, kern, themen
 from tests.rundgang import Rundgang
 from tests.test_themen_bereich import Grund
 
+
+def _stand(con, pid):
+    """Die jüngste Sichtung – im Test gibt es sie immer."""
+    st = bestand_lesen.stand(con, pid)
+    assert st is not None
+    return st
+
+
 ATTRAPPE = [sys.executable, "-X", "utf8", os.path.join(os.path.dirname(os.path.abspath(__file__)), "arbeiter_attrappe.py")]
 
 ANTWORT = {
@@ -124,7 +132,7 @@ class Starten(Bestand):
         a = bestand_lesen.laeuft(self.con, self.pid)
         assert a is not None
         self.assertEqual((a["prozess"], a["usd_gesehen"], a["arbeitsordner"]), (4712, 0.3, os.path.join(os.path.realpath(self.p), "arbeit")))
-        self.assertEqual(bestand_lesen.stand(self.con, self.pid)["zustand"], "laeuft")
+        self.assertEqual(_stand(self.con, self.pid)["zustand"], "laeuft")
         with self.assertRaisesRegex(kern.AmwFehler, "läuft schon"):
             bestand_lesen.starten(self.con, self.pid, kern.ENTWICKLER, self.p, usd_gesehen=0.3)
         self.assertEqual(len(self.gestartet), 1)
@@ -137,7 +145,7 @@ class Starten(Bestand):
         with mock.patch.object(bestand_lesen, "STARTER", side_effect=OSError("kein python")):
             with self.assertRaisesRegex(kern.AmwFehler, "kein python"):
                 bestand_lesen.starten(self.con, self.pid, kern.ENTWICKLER, self.p, usd_gesehen=0.3)
-        self.assertEqual(bestand_lesen.stand(self.con, self.pid)["zustand"], "fehler")
+        self.assertEqual(_stand(self.con, self.pid)["zustand"], "fehler")
         self.assertIsNone(bestand_lesen.laeuft(self.con, self.pid))
 
     def test_in_tests_ohne_attrappe_nie(self):
@@ -148,7 +156,7 @@ class Starten(Bestand):
 class Antwort(Bestand):
     def test_antwort_als_text_gepruft(self):
         sid = self.gesichtet()
-        st = bestand_lesen.stand(self.con, self.pid)
+        st = _stand(self.con, self.pid)
         self.assertEqual((st["sichtung"], st["zustand"], st["usd"]), (sid, "fertig", 0.42))
         b = st["bericht"]
         self.assertEqual([t["name"] for t in b["themen"]], ["Spielidee", "Steuerung"])               # „Erfunden“ fällt heraus
@@ -188,7 +196,7 @@ class Bestaetigen(Bestand):
         self.assertIn("Quellen: arbeit/entwurf.md; projekt/notizen/idee.txt",
                       themen._fassung(self.con, r["themen"][1]["id"])["text"])
         self.assertIn("Quellen: projekt/konzept.md § Idee", themen._fassung(self.con, r["themen"][0]["id"])["text"])
-        st = bestand_lesen.stand(self.con, self.pid)
+        st = _stand(self.con, self.pid)
         self.assertEqual((st["zustand"], st["dokument"]), ("bestaetigt", r["dokument"]))
         with self.assertRaisesRegex(kern.AmwFehler, "schon bestätigt"):
             bestand_lesen.bestaetigen(self.con, self.pid, kern.ENTWICKLER, sid)
@@ -317,7 +325,7 @@ class ImBrowser(Rundgang):
                     " [...document.querySelectorAll('.bs .knopf.haupt')].pop().click()")
         self.warten("!document.querySelector('.bs')")
         self.assertEqual([r[0] for r in self.con.execute("SELECT name FROM thema WHERE projekt_id = ? ORDER BY id", (self.pid,))], ["Die Idee"])
-        self.assertEqual(bestand_lesen.stand(self.con, self.pid)["zustand"], "bestaetigt")
+        self.assertEqual(_stand(self.con, self.pid)["zustand"], "bestaetigt")
 
 
 class ImBrowserVorschau(ImBrowser):
