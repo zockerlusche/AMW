@@ -569,7 +569,7 @@ def naechster(con, pid, von, nehmen=False):
     nehmen=True übernimmt ihn in derselben Transaktion (Bearbeiter = von, Status läuft)."""
     if nehmen and kern.halt_gilt(con, pid, von):
         raise kern.AmwFehler("HALT gilt – keine neuen Schritte")
-    from . import buendel_nachfolger, delta_halt, herausnehmen   # A2095, A2148
+    from . import arbeitspaket, buendel_nachfolger, delta_halt, herausnehmen, wartegrund   # A2095, A2148, A2318
     if t := herausnehmen.sperrtext(con, pid, von):
         raise kern.AmwFehler(t)
     from . import paket_schieben                         # A2094: dieselbe Auswahl, Handgriffe „früher/später“ gelten auch hier
@@ -581,6 +581,8 @@ def naechster(con, pid, von, nehmen=False):
                 " ORDER BY (b.id IS NULL), b.nr, (a.agent IS NULL), a.rang, a.id", (pid, von)).fetchall()):
             if buendel_nachfolger.offen(con, a["id"]) or delta_halt.haelt(con, a["id"]):      # A2140, A2148
                 continue
+            if arbeitspaket.lesen(con, a["id"])["art"] == "p" or wartegrund.offene(con, a["id"]):
+                continue                                 # A2318: p-Pakete laufen nur headless; ein offener Wartegrund hält das Paket an
             if nehmen:
                 if (a["komplexitaet"] or 0) >= PLAN_AB_KOMPLEXITAET and a["plan_status"] != "frei":
                     con.execute("UPDATE aufgabe SET agent = ?, geaendert_utc = ? WHERE id = ?", (von, db.jetzt(), a["id"]))
