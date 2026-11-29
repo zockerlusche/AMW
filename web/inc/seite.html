@@ -944,7 +944,11 @@ main.geteilt-seite { padding-bottom: 16px; }
 .kachel.aus { opacity: .55; }
 .klickbar { cursor: pointer; } .karte.klickbar:hover, .zeile.klickbar:hover { border-color: var(--leise); }
 .empf-tabelle { border-collapse: collapse; font-size: 13px; } .empf-tabelle th { text-align: left; font-weight: 600; padding: 2px 6px; }
-.empf-tabelle td { padding: 2px 6px; } .empf-tabelle select { font-size: 12px; width: auto; min-width: 9.5em; }
+.empf-tabelle td { padding: 2px 6px; } .empf-tabelle select { font-size: 12px; width: auto; min-width: 9.5em; padding: 6px 4px 6px 7px; }
+/* A2313: am PC stand die Beschriftung links (240 px) neben der Tabelle – XL ragte über die Karte. Die Beschriftung steht über der Tabelle,
+   die Tabelle bekommt die ganze Breite der Karte. */
+.einst .feld:has(.empf-tabelle) { grid-template-columns: minmax(0, 1fr); }
+.einst .feld:has(.empf-tabelle) > label { padding-top: 0; }
 @media (max-width: 760px) {   /* A2306: Empfehlung je Größe als Zeilenliste – Art oben, darunter S/M/L/XL mit ihrer Wahl, nichts scrollt seitwärts */
   .empf-tabelle, .empf-tabelle tbody, .empf-tabelle tr { display: block; }
   .empf-tabelle tr:first-child { display: none; }
