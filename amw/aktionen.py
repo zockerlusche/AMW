@@ -275,6 +275,10 @@ def _ausfuehren(con, pid, weg, daten, kanal="seite", speicher=None):
         if kanal != "seite":
             raise Ungueltig("Ein neues Projekt legst du am PC an")
         return projekt_neu(con, daten)
+    if weg == "/api/konzept/kopf":                   # A2315: Vorschlag Name/Satz aus einer Markdown-Datei – liest nur den Anfang
+        if kanal != "seite":
+            raise Ungueltig("Ein Konzept wählst du am PC")
+        return konzept_kopf(daten.get("pfad"))
     if weg == "/api/konzept/uebernehmen":            # A2315: Konzept-Markdown im Projektordner → Vorschau oder Themen (konzept_uebernahme)
         if kanal != "seite":
             raise Ungueltig("Ein Konzept übernimmst du am PC")
@@ -293,6 +297,10 @@ def _ausfuehren(con, pid, weg, daten, kanal="seite", speicher=None):
         return {"ebene": r["ebene"], "angelegt": r["angelegt"], "rest": len(r["rest"]), "datei": r["datei"],
                 "themen": [{k: x.get(k) for k in ("id", "name", "zeichen")} | {"aehnlich": [a["name"] for a in x["aehnlich"]]}
                            for x in r["themen"]]}
+    if weg == "/api/mcp/stand":                      # A2315: „So geht es weiter“ – Konfig-Block, Anweisung, letzter Aufruf; liest nur
+        if kanal != "seite":
+            raise Ungueltig("Den Connector richtest du am PC ein")
+        return konnektor_stand(con, pid)
     if weg == "/api/mcp/schluessel":                 # A1826: neuer MCP-Schlüssel – nur der Mensch am PC, Klartext einmal
         if kanal == "netz":
             raise Ungueltig("Den MCP-Schlüssel erzeugst du am PC")
@@ -650,6 +658,105 @@ def planen(con, pid, was, d):
     raise LookupError("unbekannt")
 
 
+def konnektor_stand(con, pid):
+    """A2315 (Marcel 13:13): alles für die geführte Einrichtung des Co-Entwicklers als Chat in der Claude-App über den
+    Connector (Hilfe „mcp“) – ohne Schlüssel; die Projekt-Anweisung baut die Seite aus den Texten. letzter: der jüngste
+    Aufruf über den Connector dieses Projekts (Protokoll mcp_aufruf des MCP-Servers), None = noch keiner. Schreibt nichts."""
+    import json
+    from . import mcp_schluessel
+    name = con.execute("SELECT name FROM projekt WHERE id = ?", (pid,)).fetchone()[0]
+    lead = kern.lead(con, pid) or "TL"
+    eintrag = mcp_schluessel.eintrag(name, lead)
+    kennung = eintrag.split('"')[1]
+    r = con.execute("SELECT zeit_utc, text FROM plan_ereignis WHERE projekt_id = ? AND art = 'mcp_aufruf' ORDER BY id DESC LIMIT 1",
+                    (pid,)).fetchone()
+    letzter = None
+    if r:
+        text = str(r[1] or "")
+        letzter = {"zeit_utc": r[0], "text": text, "ok": "abgelehnt" not in text}
+    return {"projekt": name, "lead": lead, "name": kennung, "eintrag": eintrag,
+            "konfig": json.dumps({"mcpServers": json.loads("{" + eintrag + "}")}, ensure_ascii=False, indent=2),
+            **mcp_schluessel.stand(name), "letzter": letzter}
+
+
+KOPF_BYTES = 32768                                  # /api/konzept/kopf liest höchstens so viel vom Anfang der Datei
+
+
+def _konzept_quelle(pfad):
+    """A2315: ganzer Pfad einer vorhandenen Markdown-Datei (Original – wird nur gelesen)."""
+    import os
+    p = str(pfad or "").strip().strip('"')
+    if not p:
+        raise Ungueltig("Pfad der Markdown-Datei fehlt")
+    if not os.path.isabs(p):
+        raise Ungueltig("Bitte den ganzen Pfad der Markdown-Datei angeben (z. B. D:\\Vorarbeit\\konzept.md)")
+    if os.path.splitext(p)[1].lower() not in (".md", ".markdown"):
+        raise Ungueltig("Nur Markdown (.md, .markdown)")
+    if not os.path.isfile(p):
+        raise Ungueltig(f"Datei {p} gibt es nicht")
+    return os.path.realpath(p)
+
+
+def _md_schlicht(text):
+    import re
+    text = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", text)      # Links/Bilder → ihr Text
+    return " ".join(re.sub(r"[*_`]+", "", text).split())
+
+
+def konzept_kopf(pfad):
+    """A2315: Vorschlag aus dem Anfang einer Markdown-Datei – erste Überschrift → Name (bis 60 Zeichen), erster Absatz →
+    ein Satz. Liest nur die ersten KOPF_BYTES, schreibt nichts, gibt nichts sonst zurück."""
+    import os
+    import re
+    p = _konzept_quelle(pfad)
+    with open(p, "rb") as f:
+        text = f.read(KOPF_BYTES).decode("utf-8-sig", errors="replace")
+    name, absatz, zaun = "", [], False
+    for z in text.splitlines():
+        s = z.strip()
+        if s.startswith(("```", "~~~")):
+            zaun = not zaun
+            continue
+        if zaun:
+            continue
+        u = re.match(r"^#{1,6}[ \t]+(.*?)(?:[ \t]+#+)?$", s)
+        if u:
+            if absatz:
+                break
+            name = name or _md_schlicht(u.group(1))
+            continue
+        if not s or s.startswith(("---", "<!--", "|")):
+            if absatz:
+                break
+            continue
+        absatz.append(re.sub(r"^(?:[>*+-]|\d+[.)])\s+", "", s))
+    satz = _md_schlicht(" ".join(absatz))
+    m = re.match(r"(.+?[.!?])(?:\s|$)", satz)
+    satz = (m.group(1) if m else satz)[:200].strip()
+    name = name or os.path.splitext(os.path.basename(p))[0]
+    return {"name": name[:60].strip(), "satz": satz}
+
+
+def _konzept_kopie(quelle, ordner):
+    """A2315: Kopie des Originals nach <Projektordner>/konzept/<Dateiname> – nie überschreiben. Gibt (relativer Pfad oder
+    None, Schritt-Text) zurück; liegt dort schon dieselbe Datei, gilt sie."""
+    import os
+    rel = "konzept/" + os.path.basename(quelle)
+    ziel = os.path.join(ordner, "konzept", os.path.basename(quelle))
+    with open(quelle, "rb") as f:
+        roh = f.read()
+    os.makedirs(os.path.dirname(ziel), exist_ok=True)
+    try:
+        with open(ziel, "xb") as f:                     # x: nur wenn es die Datei noch nicht gibt
+            f.write(roh)
+        return rel, f"Konzept als Kopie abgelegt: {rel} (Original unverändert)"
+    except FileExistsError:
+        with open(ziel, "rb") as f:
+            if f.read() == roh:
+                return rel, f"Konzept liegt schon als {rel} im Projektordner"
+        return None, f"Konzept nicht kopiert – {rel} gibt es schon mit anderem Inhalt (nichts überschrieben)"
+
+
 def projekt_neu(con, d):
     """Workbench „Neues Projekt“ – wie `amw einrichten`: Projekt, Lead, Agenten mit Profil, Projektordner (Hooks,
     AMW_PROJEKT), Startskript je Projekt; auf Wunsch eine Kopie der Arbeitsregeln eines anderen Projekts."""
@@ -664,6 +771,7 @@ def projekt_neu(con, d):
     if not ordner or not os.path.isdir(ordner):
         raise Ungueltig("Projektordner fehlt oder gibt es nicht – lege ihn zuerst an (z. B. im Explorer) und trage den Pfad ein")
     agenten = [x.strip() for x in str(d.get("agenten") or "").split(",") if x.strip()]
+    quelle = _konzept_quelle(d["konzept_pfad"]) if str(d.get("konzept_pfad") or "").strip() else None   # A2315: vorher prüfen
     try:
         schritte = assistent.schnell(name, str(d.get("lead") or "").strip() or None, agenten, os.path.abspath(ordner),
                                      d.get("rechte") or "vorgabe", None, False, startskript=assistent.STARTSKRIPT, ausgabe=lambda *_: None,
@@ -672,7 +780,18 @@ def projekt_neu(con, d):
                                      regelwerk=d.get("regelwerk") if isinstance(d.get("regelwerk"), dict) else None)
     except (kern.AmwFehler, LookupError, ValueError, OSError) as e:
         raise Ungueltig(str(e)) from None
-    return {"uid": con.execute("SELECT uid FROM projekt WHERE name = ?", (name,)).fetchone()[0], "schritte": schritte}
+    aus = {"uid": con.execute("SELECT uid FROM projekt WHERE name = ?", (name,)).fetchone()[0], "schritte": schritte}
+    beschreibung = " ".join(str(d.get("beschreibung") or "").split())[:300]
+    if beschreibung:
+        with db.schreiben(con):
+            con.execute("UPDATE projekt SET beschreibung = ? WHERE name = ?", (beschreibung, name))
+    if quelle:
+        try:
+            aus["konzept"], schritt = _konzept_kopie(quelle, os.path.abspath(ordner))
+        except OSError as e:
+            aus["konzept"], schritt = None, f"Konzept nicht kopiert ({e})"
+        schritte.append(schritt)
+    return aus
 
 
 NUR_AM_PC = ("pc", "turso", "push", "profil")   # Profil: Ordner/Startsatz landen in einem Befehl auf diesem PC

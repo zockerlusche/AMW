@@ -123,7 +123,11 @@ class Seite(Wiederholt, Grund):
         self.tab.js("document.querySelector('#projekt-chip').click()")
         self.warten("[...document.querySelectorAll('.pw-liste button')].some(b => b.textContent.includes('Neues Projekt'))")
         self.tab.js("[...document.querySelectorAll('.pw-liste button')].find(b => b.textContent.includes('Neues Projekt')).click()")
-        self.warten("document.querySelector('.dialog-hg .einst input')")
+        self.warten("document.querySelector('.npw-wahl:not([hidden]) .npw-wahl-k[data-weg=leer]')")   # A2315: Startbild mit zwei Wahlen
+        self.assertEqual(self.tab.js("document.querySelectorAll('.npw-wahl-k').length"), 2)
+        self.assertTrue(self.tab.js("document.querySelector('.npw-seite[data-schritt=A1]').hidden"))
+        self.tab.js("document.querySelector('.npw-wahl-k[data-weg=leer]').click()")
+        self.warten("!document.querySelector('.npw-seite[data-schritt=A1]').hidden")
         felder = json.dumps(["Laden", repo, "TL", "CC1"])
         self.tab.js(f"{{ const w = {felder}; const i = document.querySelectorAll('.dialog-hg .einst input:not([type=checkbox])');"
                     " w.forEach((x, n) => { i[n].value = x; }); }")
@@ -137,6 +141,10 @@ class Seite(Wiederholt, Grund):
         self.assertTrue(self.tab.js("[...document.querySelectorAll('.np-schritte li')].some(l => l.textContent.includes('Projekt „Laden“ angelegt'))"))
         pid = db.projekt_id(self.con, "Laden")
         self.assertEqual(sorted(r[0] for r in self.con.execute("SELECT kennung FROM agent WHERE projekt_id = ?", (pid,))), ["CC1", "TL"])
+        self.warten("document.querySelector('.sgw .sgw-schritt[data-sgw=\"3\"] pre')")       # „So geht es weiter“ mit Konfig-Block
+        self.assertIn('"amw-laden"', self.tab.js("document.querySelector('.sgw-schritt[data-sgw=\"3\"] pre').textContent"))
+        self.tab.js("document.querySelector('.sgw .knopf.haupt').click()")                  # „Weiter“ → Projekt steht
+        self.warten("document.querySelector('.npw-wege')")
         self.tab.js("document.querySelector('.dialog-hg .knopf.haupt').click()")            # „Zum Projekt“
         self.warten("document.querySelector('.pw-name')?.textContent === 'Laden'")
 

@@ -244,8 +244,9 @@ function pwEinrichten() {
     el("p", { class: "sehrleise" }, t("pjw_e_danach")));
 }
 /* A2315: vorhandenes Konzept (Markdown im Projektordner) übernehmen – erst Vorschau, dann Themen anlegen (konzept_uebernahme) */
-function konzeptUebernahmeDialog() {
+function konzeptUebernahmeDialog(vorgabe) {        /* vorgabe: Pfad – dann gleich die Vorschau (A2315: nach „Aus vorhandenem Bestand“) */
   const pfad = el("input", { placeholder: t("ku_pfad_ph"), autocomplete: "off", id: "ku-pfad" });
+  if (typeof vorgabe === "string") pfad.value = vorgabe;
   const ebene = el("select", { id: "ku-ebene" }, el("option", { value: "" }, t("ku_ebene_auto")), [1, 2, 3, 4, 5, 6].map(n => el("option", { value: n }, "#".repeat(n) + " " + t("ku_ebene_n", { n }))));
   const vorschau = el("div", { class: "ku-vorschau" });
   const feld = (b, x, h) => el("div", { class: "feld" }, el("label", {}, b), el("div", {}, x, h ? el("div", { class: "sehrleise", style: "font-size:12px;margin-top:2px" }, h) : null));
@@ -274,7 +275,7 @@ function konzeptUebernahmeDialog() {
   const hg = dialog(t("npw_weg_uebernahme"), el("div", { class: "einst ku" }, el("p", { class: "leise", style: "margin:0" }, t("ku_h")),
     feld(t("ku_pfad"), pfad, t("ku_pfad_h")), feld(t("ku_ebene"), ebene, t("ku_ebene_h")), vorschau,
     el("div", { class: "aktionen" }, vor, anlegen, el("button", { class: "knopf", type: "button", onclick: () => hg.remove() }, t("abbrechen")))));
-  pfad.focus();
+  if (pfad.value) vor.click(); else pfad.focus();
 }
 function pwGrob(d) {
   const g = d.grob, teile = [];

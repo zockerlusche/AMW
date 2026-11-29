@@ -86,6 +86,28 @@
 .pjw-e-zeile > span:nth-child(2) { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .pjw-e-satz { font-size: 13px; overflow-wrap: anywhere; }
 .pjw-e-wo { display: flex; flex-direction: column; gap: 2px; align-items: flex-end; white-space: nowrap; }
+.npw-wahl[hidden], .npw-leiste[hidden] { display: none; }
+.npw-wege-1 { grid-template-columns: minmax(0, 1fr); }
+.npw-wahl-liste { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 8px 0 4px; }
+.npw-wahl-k { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; text-align: left; min-height: 112px; padding: 18px 18px; border: 1px solid var(--linie); border-radius: 10px; background: transparent; color: var(--tinte); font: inherit; cursor: pointer; min-width: 0; }
+.npw-wahl-k:hover, .npw-wahl-k:focus-visible { background: var(--flaeche); }
+.npw-wahl-k b { font: 600 17px var(--titel); }
+.npw-wahl-k span { overflow-wrap: anywhere; }
+.npw-k-kopf { margin: 12px 0 4px; }
+.npw-k-kopie { margin: 6px 0 0; font-size: 13px; color: var(--leise); }
+.npw textarea { width: 100%; box-sizing: border-box; }
+.npw-erledigt { margin: 0 0 6px; } .npw-erledigt summary { cursor: pointer; color: var(--gruen); }
+.npw-erledigt .np-schritte { margin-top: 6px; }
+.sgw-wie { margin: 0 0 8px; }
+.sgw-schritte { list-style: none; padding: 0; margin: 0 0 10px; display: flex; flex-direction: column; gap: 10px; }
+.sgw-schritt { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; align-items: start; }
+.sgw-schritt p { margin: 2px 0 0; }
+.sgw-schritt .aktionen { margin-top: 6px; }
+.sgw-nr { display: inline-grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--linie); border-radius: 50%; font: 600 13px var(--titel); }
+.sgw-block { display: flex; gap: 8px; align-items: flex-start; margin-top: 6px; min-width: 0; }
+.sgw-block pre { flex: 1; min-width: 0; margin: 0; padding: 8px 10px; border: 1px solid var(--linie); border-radius: 6px; background: var(--flaeche); font-size: 12.5px; white-space: pre-wrap; overflow-wrap: anywhere; font-variant-ligatures: none; }
+.sgw-status { margin: 6px 0 0; }
+.sgw-status:empty { display: none; }
 .ku-vorschau { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
 .ku-vorschau:empty { display: none; }
 @media (max-width: 760px) {
@@ -96,5 +118,8 @@
   .npw-summe { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .npw-summe dd { margin-bottom: 6px; }
   .npw-wege { grid-template-columns: minmax(0, 1fr); }
+  .npw-wahl-liste { grid-template-columns: minmax(0, 1fr); }
+  .sgw-block { flex-direction: column; }
+  .npw-wahl-k { min-height: 0; padding: 14px 16px; }
   .pjw-e-zeile > .pjw-e-wo { grid-column: 2 / -1; justify-self: start; align-items: flex-start; flex-direction: row; flex-wrap: wrap; gap: 4px 12px; white-space: normal; }
 }

@@ -17,6 +17,8 @@ async function projekteLaden() {
   document.documentElement.style.setProperty("--projekt-farbe", farbe(p));
   if (ausLink && p.uid !== gewollt && p.name !== gewollt) toast(t("pw_unbekannt", { x: p.name }), true);
   try { if (sessionStorage.getItem("amw-gewechselt") === p.uid) { sessionStorage.removeItem("amw-gewechselt"); toast(t("pw_jetzt", { x: p.name })); } } catch (e) {}
+  try { const k = JSON.parse(sessionStorage.getItem("amw-konzept") || "null");   /* A2315: nach „Aus vorhandenem Bestand“ gleich die Vorschau */
+    if (k && k.uid === p.uid) { sessionStorage.removeItem("amw-konzept"); if (k.pfad && !API) setTimeout(() => konzeptUebernahmeDialog(k.pfad), 0); } } catch (e) {}
   projektwahlZeigen(p);
 }
 function projektwahlZeigen(p) {
@@ -144,19 +146,48 @@ function projektNeuDialog() {
   frb.value = Object.keys(FARBEN).find(f => !projekte.some(p => p.farbe === f)) || "bernstein";   /* eine noch freie Farbe */
   /* A2315 (Marcel 29.11.): ein Assistent über denselben Aufruf – fünf Schritte mit Leiste wie im Projektweg; Weiter erst, wenn der Schritt gültig ist */
   const SCHRITTE = ["grund", "ordner", "team", "regeln", "pruefen"];
-  let s = 0;
+  let s = 0, weg = null;                        /* A2315 (Marcel 13:06): erst die Wahl leer · aus Bestand; s = -1 ist die Konzept-Datei */
+  const kpfad = el("input", { id: "np-konzept", placeholder: t("npw_k_pfad_ph"), autocomplete: "off" });
+  const besch = el("textarea", { id: "np-beschreibung", rows: 2, maxlength: 300 });
+  const kfehler = el("div", {});
+  let kGeholt = "";
+  const kHolen = async () => {                  /* Vorschlag Name/Satz aus dem Anfang der Datei – liest nur, nichts wird verändert */
+    const p = kpfad.value.trim();
+    if (!p) { kpfad.focus(); return; }
+    kWeiter.disabled = true; kfehler.replaceChildren();
+    try {
+      const r = await schicken("/api/konzept/kopf", { pfad: p });
+      if (kGeholt !== p) { name.value = r.name; besch.value = r.satz; kGeholt = p; }
+      zeigen(0);
+    } catch (e) { kfehler.replaceChildren(el("div", { class: "pjw-fehler" }, e.message)); }
+    kWeiter.disabled = false;
+  };
+  const kWeiter = el("button", { class: "knopf haupt", type: "button", onclick: kHolen }, t("npw_weiter"));
+  kpfad.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); kHolen(); } });
+  const kSeite = el("div", { class: "npw-seite npw-k", "data-schritt": "K", hidden: true },
+    el("h4", { class: "npw-k-kopf" }, t("npw_k_titel")), el("p", { class: "leise npw-satz" }, t("npw_k_satz")),
+    feld(t("npw_k_pfad"), kpfad, t("npw_k_pfad_h")), kfehler, el("p", { class: "npw-k-kopie" }, t("npw_k_kopie")));
+  const beschFeld = feld(t("npw_beschreibung"), besch, t("npw_beschreibung_h"));
+  const wahlKnopf = k => el("button", { class: "npw-wahl-k", type: "button", "data-weg": k, onclick: () => waehlen(k) },
+    el("b", {}, t("npw_wahl_" + k)), el("span", { class: "leise" }, t("npw_wahl_" + k + "_h")));
+  const wahl = el("div", { class: "npw-wahl" }, el("p", { class: "npw-satz" }, t("npw_wahl_frage")),
+    el("div", { class: "npw-wahl-liste" }, wahlKnopf("leer"), wahlKnopf("bestand")));
+  const waehlen = k => { weg = k; beschFeld.hidden = k !== "bestand"; zeigen(k === "bestand" ? -1 : 0); };
   const grund = () => regeln.value === "grund" && vorl;
   const gueltig = i => i === 0 ? !!name.value.trim() : i === 1 ? !!ordner.value.trim() : i === 3 ? !(grund() && !gewaehlt().length) : true;
   const fehlt = i => { if (i === 0) name.focus(); else if (i === 1) ordner.focus(); else if (i === 3) toast(t("np_rw_keine"), true); };
   const summe = el("dl", { class: "npw-summe" });
   const summeZeichnen = () => summe.replaceChildren(...[
-    [t("np_name"), name.value.trim()], [t("e_farbe"), t("farbe_" + frb.value)], [t("np_ordner"), ordner.value.trim()],
+    [t("np_name"), name.value.trim()],
+    ...(weg === "bestand" ? [[t("npw_beschreibung"), besch.value.trim() || "–"],
+      [t("npw_konzept"), kpfad.value.trim() + " → konzept/" + kpfad.value.trim().split(/[\\/]/).pop()]] : []),
+    [t("e_farbe"), t("farbe_" + frb.value)], [t("np_ordner"), ordner.value.trim()],
     [t("np_lead"), lead.value.trim() ? lead.value.trim() + (leadChat.checked ? " · " + t("np_lead_chat") : "") : t("npw_lead_du")],
     [t("np_agenten"), agenten.value.trim() || "–"], [t("np_rechte"), rechte.selectedOptions[0]?.textContent || ""],
     [t("np_regeln"), (regeln.selectedOptions[0]?.textContent || "") + (grund() ? " · " + t("np_rw_zahl", { a: gewaehlt().length, b: vorl.vorlage.regeln.length }).split(" – ")[0] : "")]]
     .flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]));
   const inhalt = {
-    grund: [feld(t("np_name"), name), feld(t("e_farbe"), frb)],
+    grund: [feld(t("np_name"), name), beschFeld, feld(t("e_farbe"), frb)],
     ordner: [feld(t("np_ordner"), ordner)],
     team: [feld(t("np_lead"), lead, t("np_lead_h")),
       feld(t("np_lead_chat"), el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap" },
@@ -167,7 +198,7 @@ function projektNeuDialog() {
   const seiten = SCHRITTE.map((k, i) => el("div", { class: "npw-seite", "data-schritt": "A" + (i + 1) },
     el("h4", { class: "npw-kopf" }, `A${i + 1} · ${t("npw_s_" + k)}`), el("p", { class: "leise npw-satz" }, t("npw_satz_" + k)), ...inhalt[k]));
   const leiste = el("div", { class: "npw-leiste" });
-  const zurueck = el("button", { class: "knopf", type: "button", onclick: () => zeigen(s - 1) }, t("npw_zurueck"));
+  const zurueck = el("button", { class: "knopf", type: "button", onclick: () => zeigen(s === 0 && weg === "leer" ? -2 : s - 1) }, t("npw_zurueck"));
   const weiter = el("button", { class: "knopf haupt", type: "button", onclick: () => zeigen(s + 1) }, t("npw_weiter"));
   const knopf = el("button", { class: "knopf haupt", type: "button", onclick: async () => {
     for (let i = 0; i < 4; i++) if (!gueltig(i)) { zeigen(i); fehlt(i); return; }
@@ -176,17 +207,32 @@ function projektNeuDialog() {
       const g = grund();
       const r = await schicken("/api/projekt/neu", { name: name.value.trim(), ordner: ordner.value.trim(), lead: lead.value.trim(),
         agenten: agenten.value, lead_chat: leadChat.checked, rechte: rechte.value, farbe: frb.value,
+        ...(weg === "bestand" ? { konzept_pfad: kpfad.value.trim(), beschreibung: besch.value.trim() } : {}),
         regeln_von: regeln.value.startsWith("kopie:") ? regeln.value.slice(6) : "",
         ...(g ? { regelwerk: { sprache, auswahl: gewaehlt().map(x => x.nr),      /* eigener Wortlaut nur, wo er geändert wurde */
           texte: Object.fromEntries(gewaehlt().filter(x => wortlaut[x.nr].value.trim() !== regeltext(x)).map(x => [x.nr, wortlaut[x.nr].value.trim()])) } } : {}) });
-      const weg = (k, haupt) => el("div", { class: "npw-weg", "data-weg": k }, el("b", {}, t("npw_weg_" + k)), el("p", { class: "leise" }, t("npw_weg_" + k + "_h")),
+      const wegKarte = (k, haupt) => el("div", { class: "npw-weg", "data-weg": k }, el("b", {}, t("npw_weg_" + k)), el("p", { class: "leise" }, t("npw_weg_" + k + "_h")),
         el("div", { class: "aktionen" }, el("button", { class: "knopf" + (haupt ? " haupt" : ""), type: "button", onclick: () => projektWechseln(r.uid) }, t("np_weiter"))));
-      kasten.replaceChildren(el("h3", {}, t("np_fertig", { x: name.value.trim() })),
-        el("ul", { class: "np-schritte" }, r.schritte.map(x => el("li", {}, "✓ " + x))),
-        el("h4", {}, t("npw_steht")), el("div", { class: "npw-wege" }, weg("brainstorm", true), weg("uebernahme")),
-        el("p", { class: "sehrleise" }, t("np_danach"), " ", el("button", { class: "klein-knopf", type: "button", onclick: projektAnleitung }, "? " + t("npa_link"))));
+      /* A2315: aus Bestand – die Kopie liegt im Projektordner; nach dem Wechsel öffnet die Übernahme mit Vorschau (projektwahlZeigen) */
+      const zurVorschau = () => { try { sessionStorage.setItem("amw-konzept", JSON.stringify({ uid: r.uid, pfad: r.konzept })); } catch (e) {} projektWechseln(r.uid, "projektweg"); };
+      const wege = r.konzept ? el("div", { class: "npw-wege npw-wege-1" }, el("div", { class: "npw-weg", "data-weg": "konzept" }, el("b", {}, t("npw_weg_konzept")),
+          el("p", { class: "leise" }, t("npw_weg_konzept_h", { x: r.konzept })),
+          el("div", { class: "aktionen" }, el("button", { class: "knopf haupt", type: "button", onclick: zurVorschau }, t("npw_zur_vorschau")))))
+        : el("div", { class: "npw-wege" }, wegKarte("brainstorm", true), wegKarte("uebernahme"));
+      const fertig = () => [el("h3", {}, t("np_fertig", { x: name.value.trim() })), el("ul", { class: "np-schritte" }, r.schritte.map(x => el("li", {}, "✓ " + x)))];
+      /* A2315 (Marcel 13:13): erst „So geht es weiter“ (Co-Entwickler als Chat über den Connector), dann „Projekt steht“ */
+      kasten.replaceChildren(fertig()[0], el("details", { class: "npw-erledigt" }, el("summary", {}, t("npw_erledigt", { n: r.schritte.length })), fertig()[1]),
+        projektWeiterSeite(r.uid, () => kasten.replaceChildren(...fertig(),
+        el("h4", {}, t("npw_steht")), wege,
+        el("p", { class: "sehrleise" }, t("np_danach"), " ", el("button", { class: "klein-knopf", type: "button", onclick: projektAnleitung }, "? " + t("npa_link"))))));
     } catch (e) { toast(t("fehler", { x: e.message }), true); knopf.disabled = false; } } }, t("np_anlegen"));
   const zeigen = i => {
+    if (weg === null || (i < 0 && weg !== "bestand") || i < -1) {          /* Startbild: zwei Wahlen */
+      weg = null; s = 0; [leiste, kSeite, kWeiter, zurueck, weiter, knopf, ...seiten].forEach(x => { x.hidden = true; }); wahl.hidden = false;
+      wahl.querySelector("button").focus(); return; }
+    wahl.hidden = true; leiste.hidden = i < 0; kSeite.hidden = i >= 0; kWeiter.hidden = i >= 0;
+    if (i < 0) { s = -1; seiten.forEach(x => { x.hidden = true; }); zurueck.hidden = false; weiter.hidden = knopf.hidden = true; kpfad.focus(); return; }
+    if (s < 0) s = 0;
     if (i > s) for (let j = s; j < i; j++) if (!gueltig(j)) { if (j !== s) zeigen(j); fehlt(j); return; }
     s = Math.max(0, Math.min(SCHRITTE.length - 1, i));
     if (s === 4) summeZeichnen();
@@ -194,21 +240,61 @@ function projektNeuDialog() {
     leiste.replaceChildren(...SCHRITTE.map((k, j) => el("button", { type: "button", class: "npw-schritt" + (j === s ? " gewaehlt" : j < s ? " ok-z" : " offen-z"),
       "data-schritt": "A" + (j + 1), "aria-current": j === s ? "step" : null, onclick: () => zeigen(j) },
       el("span", { class: "npw-zeichen" }, j < s ? "✓" : j === s ? "●" : "○"), el("span", { class: "npw-nr" }, `A${j + 1}`), el("span", { class: "npw-name" }, "· " + t("npw_s_" + k)))));
-    zurueck.hidden = s === 0; weiter.hidden = s === 4; knopf.hidden = s !== 4;
+    zurueck.hidden = false; weiter.hidden = s === 4; knopf.hidden = s !== 4;
     (seiten[s].querySelector("input:not([type=checkbox]), select") || weiter).focus?.();
   };
   [name, ordner].forEach(x => x.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); zeigen(s + 1); } }));
   const kasten = el("div", { class: "einst npw" }, el("p", { class: "leise", style: "margin:0" }, t("np_h"), " ",
       el("button", { class: "klein-knopf", type: "button", onclick: projektAnleitung }, "? " + t("npa_link"))),
-    leiste, ...seiten,
-    el("div", { class: "aktionen" }, zurueck, weiter, knopf, el("button", { class: "knopf", type: "button", onclick: () => hg.remove() }, t("abbrechen"))));
+    wahl, leiste, ...seiten, kSeite,
+    el("div", { class: "aktionen" }, zurueck, kWeiter, weiter, knopf, el("button", { class: "knopf", type: "button", onclick: () => hg.remove() }, t("abbrechen"))));
   const hg = dialog(t("np_titel"), kasten);
   zeigen(0);
 }
-function projektWechseln(uid) {
+/* A2315 (Marcel 13:13): „So geht es weiter“ nach dem Anlegen – der Co-Entwickler arbeitet als Chat in der Claude-App über den
+   Connector des Projekts (Hilfe „mcp“). Geführt: Schlüssel (nur hier, einmal), Projekt-Anweisung und Konfig-Block zum Kopieren,
+   „Verbindung prüfen“ liest den letzten Aufruf (/api/mcp/stand). Alles für das neue Projekt uid, nicht das gerade gewählte. */
+function projektWeiterSeite(uid, weiter) {
+  const kopieren = async text => { try { await navigator.clipboard.writeText(text); toast(t("e_mcp_kopiert")); } catch (e) { prompt(t("e_mcp_zeile"), text); } };
+  const block = text => el("div", { class: "sgw-block" }, el("pre", { class: "mono" }, text),
+    el("button", { class: "klein-knopf", type: "button", onclick: () => kopieren(text) }, t("sgw_kopieren")));
+  const schritt = (nr, x, ...rest) => el("li", { class: "sgw-schritt", "data-sgw": nr }, el("span", { class: "sgw-nr" }, nr),
+    el("div", {}, el("b", {}, t("sgw_s" + nr)), el("p", { class: "leise" }, t("sgw_s" + nr + "_h", x)), ...rest));
+  const liste = el("ol", { class: "sgw-schritte" }, el("li", { class: "leise" }, t("lade_text")));
+  const status = el("p", { class: "sgw-status", "aria-live": "polite" });
+  const zeichnen = d => {
+    const schl = el("div", { class: "sgw-schluessel" });
+    const erzeugen = el("button", { class: "knopf", type: "button", onclick: async () => {
+      if ((d.da || schl.childNodes.length) && !confirm(t("e_mcp_neu_frage"))) return;
+      erzeugen.disabled = true;
+      try { const r = await schicken("/api/mcp/schluessel", {}, uid); d.da = true;
+        schl.replaceChildren(el("p", { class: "leise" }, t("e_mcp_neu_h")), block(r.schluessel)); erzeugen.textContent = t("e_mcp_erneuern"); }
+      catch (e) { toast(t("fehler", { x: e.message }), true); }
+      erzeugen.disabled = false; } }, t(d.da ? "e_mcp_erneuern" : "e_mcp_erzeugen"));
+    liste.replaceChildren(
+      schritt(1, {}, el("div", { class: "aktionen" }, erzeugen), schl),
+      schritt(2, {}, block(t("sgw_anweisung", { lead: d.lead, projekt: d.projekt, x: d.name }))),
+      schritt(3, {}, block(d.konfig)),
+      schritt(4, {}),
+      schritt(5, { x: d.name }),
+      schritt(6, {}, el("div", { class: "aktionen" }, el("button", { class: "knopf", type: "button", onclick: pruefen }, t("sgw_pruefen"))), status));
+  };
+  const pruefen = async () => {
+    try { const d = await schicken("/api/mcp/stand", {}, uid), l = d.letzter;
+      status.className = "sgw-status " + (!l ? "leise" : l.ok ? "gruen-text" : "bernstein-text");
+      status.textContent = !l ? t(d.da ? "sgw_noch_keiner" : "sgw_ohne_schluessel", { x: d.name })
+        : t(l.ok ? "sgw_verbunden" : "sgw_abgelehnt", { z: zeit(l.zeit_utc), x: l.text }); }
+    catch (e) { status.className = "sgw-status bernstein-text"; status.textContent = t("fehler", { x: e.message }); }
+  };
+  schicken("/api/mcp/stand", {}, uid).then(zeichnen).catch(e => liste.replaceChildren(el("li", { class: "pjw-fehler" }, e.message)));
+  return el("div", { class: "sgw" }, el("h4", {}, t("sgw_titel")), el("p", { class: "sgw-wie" }, t("sgw_wie")), liste,
+    el("p", { class: "sehrleise" }, t("sgw_spaeter"), " ", el("button", { class: "klein-knopf", type: "button", onclick: () => hilfe("mcp") }, "? " + t("npa_link"))),
+    el("div", { class: "aktionen" }, el("button", { class: "knopf haupt", type: "button", onclick: weiter }, t("npw_weiter"))));
+}
+function projektWechseln(uid, sicht) {
   try { localStorage.setItem("amw-projekt", uid); sessionStorage.setItem("amw-gewechselt", uid); } catch (e) {}
   const u = new URL(location.href); u.searchParams.set("projekt", uid);
   let s = "start"; try { s = localStorage.getItem(`amw-sicht:${uid}`) || "start"; } catch (e) {}
-  u.hash = s; location.href = u.toString();          /* neue Adresse = neu laden: die ganze Oberfläche zeigt das Projekt */
+  u.hash = sicht || s; location.href = u.toString();          /* neue Adresse = neu laden: die ganze Oberfläche zeigt das Projekt */
 }
 
