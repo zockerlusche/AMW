@@ -155,7 +155,7 @@ def lage(con, pid, b):
     if not themen_ok and not rot and all(x.get("erfuellt") or x.get("zustand") == "nicht_pruefbar" for x in [*themen, *([ziel] if ziel else [])]) \
             and any(x.get("zustand") == "nicht_pruefbar" for x in [*themen, *([ziel] if ziel else [])]):
         return "nicht_pruefbar"                           # A2088: sonst ist alles erfüllt – es fehlen Belege
-    if not themen_ok or rot:
+    if not themen_ok or rot or e.get("vorbehalte_offen"):  # A2189 (TH164 F6 d): offene Vorbehalte des Prüfers – der Lead klärt, keine Abnahme
         return "nicht_erfuellt"
     return "abnehmbar" if tore.bericht(con, pid, b["id"]) is not None else "bericht"
 

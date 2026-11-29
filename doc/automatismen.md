@@ -1203,6 +1203,13 @@ die der Lead nur noch bestätigt oder ändert.
   ausgeschaltetem Planer nicht.
   Ergebnisse von vor A2088 heißen „Prüfung von vor dieser Version“ und zählen wie ein Vorbehalt; von selbst prüft die AMW nicht nach, `amw bogen pruefung-starten N`
   geht dann (auch nach „nicht prüfbar“ und wenn der Grund eines Vorbehalts der AMW behoben sein kann; nicht für eine zweite Meinung).
+- **Keine Abnahme unter Vorbehalt (A2189, TH164 F5/F6):** zu jedem Vorbehalt nennt der Prüfer ein Nacharbeits-Paket in diesem
+  Meilenstein oder einen Verweis auf ein Paket eines späteren Meilensteins (bei einem noch nicht fein geplanten: den Meilenstein mit
+  einem Hinweis an ihm). Ein Verweis zählt nur auf etwas, das vor dem Start dieser Prüfung angelegt war; dann ist der Punkt verschoben
+  (im Bericht mit Paketnummer) und kein Vorbehalt mehr. Das Paket legt die AMW an wie jede Nacharbeit. Bleiben Vorbehalte ohne Paket und
+  Verweis, plant der Feinplaner die Nacharbeit in diesem Meilenstein – ohne neues Ja, danach prüft die AMW erneut. Die Runden zählen mit
+  der übrigen Nacharbeit (höchstens zwei); danach entscheidet der Lead, und zum Menschen kommt der Meilenstein mit offenem Vorbehalt
+  nicht als Vorlage zur Abnahme. Ohne Planer und für die Beleg-Vorbehalte der AMW gilt das Bisherige.
 - **Antwort lesen (A2072):** Die Antwort des Prüfers wird als JSON gelesen, auch mit Text drumherum oder im Codeblock. Passt sie
   nicht zum Schema, bekommt der Prüfer die Funde einmal zurück und antwortet neu (Kosten zusammen, die Tagesgrenze gilt auch
   dafür); erst eine zweite unpassende Antwort heißt „Abschlussprüfung ging nicht“ – dann mit dem Anfang der Rohantwort im
