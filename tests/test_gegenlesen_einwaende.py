@@ -210,6 +210,19 @@ class Bestand:
 
 ZEILE = "document.querySelector('.th-zeile[data-th=\"%d\"]')"
 LISTE = "document.querySelector('.th-liste .th-zeile')"
+# A2305 (F5410): die Zeile des Gegenlesers unter der Empfehlung eines Eintrags in „Für dich“ – (Text, steht direkt unter der Empfehlung)
+GEGEN = """(id => { const z = document.querySelector(`#fuer-dich .fd-zeile[data-id="${id}"]`); let x = z && z.nextElementSibling;
+  while (x && !x.classList.contains('fd-zeile')) { if (x.classList.contains('fd-gegen')) { const v = x.previousElementSibling;
+    return [x.textContent, !!v && v.classList.contains('fd-empf') && !v.classList.contains('fd-gegen')]; } x = x.nextElementSibling; }
+  return null; })('TH%d')"""
+FD_BEREIT = "document.querySelector('#fuer-dich .fd-gegen') && !document.getElementById('ladeanzeige')"
+
+
+def gegen_zeilen(test):
+    """Die drei wartenden Themen: keine Einwände, beantwortet, nach zwei Runden offen."""
+    test.assertEqual(test.tab.js(GEGEN % test.ohne), ["Gegenleser: keine Einwände", True])
+    test.assertEqual(test.tab.js(GEGEN % test.beantwortet), ["Gegenleser: ein Einwand – beantwortet von CC1", True])
+    test.assertEqual(test.tab.js(GEGEN % test.zwei), ["Nach zwei Runden noch Einwände offen (1) – du entscheidest", True])
 
 
 class Seite(Bestand, Rundgang):
@@ -252,6 +265,15 @@ class Seite(Bestand, Rundgang):
         self.assertTrue(self.tab.js(f"!!document.querySelector('#fuer-dich .fd-zeile[data-id=TH{self.ohne}]')"))
         self.assertTrue(self.tab.js(f"!!document.querySelector('#fuer-dich .fd-zeile[data-id=TH{self.zwei}]')"))
         self.assertFalse(self.tab.js(f"!!document.querySelector('#fuer-dich .fd-zeile[data-id=TH{self.offen}]')"))
+        gegen_zeilen(self)                                                      # F5410: unter der Empfehlung, was der Gegenleser sagt
+
+    def test_fuer_dich_daten(self):
+        from amw import fuer_dich
+        g = {e["id"]: e.get("gegen") for e in fuer_dich.sammeln(self.con, self.pid)["eintraege"] if e["art"] == "thema"}
+        self.assertEqual(g[f"TH{self.ohne}"], {"keine": True})
+        self.assertEqual(g[f"TH{self.beantwortet}"], {"keine": False, "anzahl": 1, "von": "CC1", "an_dich": False})
+        self.assertEqual(g[f"TH{self.zwei}"], {"keine": False, "anzahl": 1, "von": None, "an_dich": True})
+        self.assertNotIn(f"TH{self.offen}", g)
 
     def test_bilder(self):
         for g in ("pc", "handy"):
@@ -262,11 +284,15 @@ class Seite(Bestand, Rundgang):
                     tun = (f"{ZEILE % tid}.click()", f"document.querySelector('.th-thema h2')?.textContent === '{name}'"
                                                      " && !!document.querySelector('.th-gegengelesen summary')")
                     self.assertEqual(self.besuchen("themen", ort, bereit=LISTE, tun=tun[0], danach=tun[1], g=g, t=th), [], f"{ort} {g} {th}")
-                self.assertEqual(self.besuchen("start", "a2305-fuer-dich", bereit="document.querySelector('#fuer-dich')", g=g, t=th),
-                                 [], f"für dich {g} {th}")
+                self.assertEqual(self.besuchen("start", "a2305-fuer-dich", bereit=FD_BEREIT, g=g, t=th), [], f"für dich {g} {th}")
 
 
 class Online(Bestand, OnlineRundgang):
+
+    def test_online_fuer_dich(self):
+        self.oeffnen("start", FD_BEREIT)
+        gegen_zeilen(self)
+        self.ueberall("start", "a2305-online-fuer-dich", bereit=FD_BEREIT)
 
     def test_online_einwaende_und_antwort(self):
         for g in ("pc", "handy"):

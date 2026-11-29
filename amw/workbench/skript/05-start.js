@@ -127,10 +127,19 @@ function fdEmpfehlung(e) {
   }
   return el("div", { class: "fd-empf" }, s);
 }
+/* A2305 (F5410): unter der Empfehlung, was der Gegenleser zur vorgelegten Fassung sagt – keine Einwände, beantwortet (von wem)
+   oder nach zwei Runden noch offen */
+function fdGegen(e) {
+  const g = e.gegen; if (!g) return null;
+  const s = g.keine ? t("fd_gegen_keine") : g.an_dich ? t("th2_einwaende_an_dich", { n: g.anzahl })
+    : g.von ? t(g.anzahl === 1 ? "fd_gegen_beantwortet1" : "fd_gegen_beantwortet", { n: g.anzahl, v: g.von })
+    : t(g.anzahl === 1 ? "th2_einwand_offen1" : "th2_einwaende_offen", { n: g.anzahl });
+  return el("div", { class: "fd-empf fd-gegen" }, s);
+}
 function fdMitEmpfehlung(e, d, zeile) {
-  const z = zeile || fdZeile(e, d), em = fdEmpfehlung(e);
-  if (!em) return z;
-  const teil = document.createDocumentFragment(); teil.append(z, em); return teil;
+  const z = zeile || fdZeile(e, d), unter = [fdEmpfehlung(e), fdGegen(e)].filter(Boolean);
+  if (!unter.length) return z;
+  const teil = document.createDocumentFragment(); teil.append(z, ...unter); return teil;
 }
 /* A2291: ein Plan in Überarbeitung (der Feinplaner läuft oder hat eine offene Frage) steht grau da, nicht als Freigabe */
 function fdUeberarbeitet(liste, d) {

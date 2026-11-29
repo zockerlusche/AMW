@@ -14,6 +14,7 @@ A2291 (TH156 Regel 6): Bewusst Geparktes (Meilensteine, Pakete – parken.py) st
 ein Plan in Überarbeitung (Feinplaner läuft oder hat eine offene Frage) nicht als Freigabe, sondern grau in "ueberarbeitet". Beide zählen
 nicht in "zahl". Jeder Eintrag trägt "empfehlung" von Lead und Co mit ihrer Folge (empfehlungen.py): {"text", "von", "folge",
 "pakete", "tage"} | {"option"} (Frage) | {"liegen": Grund} (geparkt) | None.
+A2305: Themen tragen "gegen" – was der Gegenleser zur vorgelegten Fassung sagt (_gegen).
 
 Reihenfolge: blockierende Fragen, dann Freigaben und Abnahmen, dann der Rest; innen die ältesten zuerst. Steht ein Ding in zwei Quellen,
 gilt die erste (QUELLEN). Scheitert eine Quelle, stehen die anderen da, und sie steht in "fehler". Nie dabei: was der Lead klärt oder Co
@@ -86,8 +87,23 @@ def _themen(con, pid, merk):
             continue
         seit = _wert(con, "SELECT max(f.zeit_utc, coalesce(t.bestaetigt_utc, '')) FROM thema t JOIN thema_fassung f ON f.thema_id = t.id"
                           " WHERE t.id = ? ORDER BY f.nr DESC LIMIT 1", t["id"])
-        aus.append(_eintrag(f"TH{t['id']}", "thema", f"TH{t['id']}", t["name"], "freigeben", seit, {"sicht": "themen", "nr": t["id"]}))
+        aus.append(_eintrag(f"TH{t['id']}", "thema", f"TH{t['id']}", t["name"], "freigeben", seit, {"sicht": "themen", "nr": t["id"]},
+                            gegen=_gegen(con, pid, t)))
     return aus
+
+
+def _gegen(con, pid, t):
+    """A2305 (F5410): was der Gegenleser zur vorgelegten Fassung sagt – eine Zeile unter der Empfehlung. {"keine": True} |
+    {"keine": False, "anzahl", "von": wer geantwortet hat oder None, "an_dich": nach zwei Runden noch offen} | None (nicht gegengelesen)."""
+    from . import gegenlesen
+    e = gegenlesen.letztes(con, pid, t["id"])
+    if not e or e.get("fehler") or e.get("fassung") != t.get("fassung"):
+        return None
+    if gegenlesen.keine_einwaende(e.get("einwaende")):
+        return {"keine": True}
+    a = gegenlesen.antwort(con, pid, t["id"], e["fassung"])
+    return {"keine": False, "anzahl": gegenlesen.anzahl(e["einwaende"]), "von": a["von"] if a else None,
+            "an_dich": bool((t.get("einwaende_offen") or {}).get("an_dich"))}
 
 
 def _grob(con, pid, merk):
