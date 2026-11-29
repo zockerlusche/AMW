@@ -60,7 +60,10 @@ class Erkennen(unittest.TestCase):
         self.assertEqual(ich["eltern"], os.getppid())
         self.assertTrue(ich["name"].lower().startswith("python"), ich["name"])
         self.assertTrue(0.001 < ich["gb"] < 4)
-        self.assertLess(abs((datetime.datetime.now(UTC) - ich["seit"]).total_seconds()), 3600)
+        # Startzeit wird gelesen und liegt in der Vergangenheit (wenige Sekunden Spiel für Rundung
+        # der Systemzeit). Kein enges Limit: im parallelen Gesamtlauf leben Test-Prozesse > 1 h.
+        alter = (datetime.datetime.now(UTC) - ich["seit"]).total_seconds()
+        self.assertTrue(-5 <= alter < 86400, alter)
 
 
 class ImBetrieb(unittest.TestCase):
