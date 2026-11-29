@@ -304,12 +304,18 @@ den Coder, der Coder auf das Merge-OK. Und eine Bitte als Info weckte den Lead n
   (nur CHANGELOG, `amw/__init__.py`, `web/inc/VERSION`) zählen dabei nicht. Fehlt im neuen Stand Inhalt des alten, belegt er weiter.
 - **Prüfbitte schließt mit ihrem Paket (A2169):** Wird eine neuere Prüfbitte derselben Aufgabe grün – Urteil des Prüfers, GRÜN
   der AMW nach Prüfung C, Übernahme bei gleichem Inhalt (A1814), Bündel ohne Agent (A2123) oder Prüfung C mit Freigabe –, schließt
-  die AMW die älteren offenen dieser Aufgabe: Ergebnis rot mit „veraltet – ersetzt durch P…“. Wird die Aufgabe fertig (auch über
-  die Release-Kette) oder verworfen, schließt sie alle übrigen offenen: „veraltet – ausgeliefert über P…“ (die jüngste grüne),
+  die AMW die älteren offenen dieser Aufgabe als **ersetzt**: „ersetzt – ersetzt durch P…“. Wird die Aufgabe fertig (auch über
+  die Release-Kette) oder verworfen, schließt sie alle übrigen offenen: „ersetzt – ausgeliefert über P…“ (die jüngste grüne),
   „Paket fertig“ bzw. „Paket verworfen“. Ohne Weckruf: ihr Wartegrund geht still, ein Ereignis `pruefung_veraltet` steht im
   Protokoll. Ist eine Prüfbitte länger als 24 h offen, meldet die AMW das dem Lead einmal je Prüfbitte (eine Meldung je
   Dienst-Runde mit allen neuen, Ereignis `pruefung_alt`). Die Sammel-Prüfung eines Bündels (A1876, am ersten Paket) schließt
   nichts – dessen Prüfbitten gehen spätestens mit „fertig“.
+- **Ersetzt statt ROT (A2219):** Von Hand: `amw pruefung ersetzt P<n> --durch <Zweig@SHA|P<m>>` (Bauer, Prüfer, Lead, Mensch) –
+  eine offene Prüfbitte ist durch einen neueren Stand überholt; Bauer und Prüfer bekommen „P… ersetzt (durch …)“ als Info, ihr
+  Wartegrund geht. Ersetzt ist nie ein Fehler: Meldungen, Halt-Zusammenfassung, `pruefung liste/zeige` und die Aufgabe auf der
+  Seite zeigen „ersetzt“ (grau), keine Rot-Zählung (Startseite, Online-Seite, Qualität, Meilenstein-Lehren, Eignung, Empfehlung)
+  nimmt sie mit, und eine Versionsnummer belegt sie nicht. Technisch bleibt das Ergebnis rot, erkannt an der Bemerkung „ersetzt –“
+  (ältere „veraltet –“ zählen genauso; kein neuer Schema-Wert, Lead #36606).
 
 ## Wartegründe (seit 1.8.0)
 
@@ -491,7 +497,7 @@ Code; ein anderes Projekt hat eigene heikle Stellen (Zugänge, Sicherheit, Zahlu
   erledigt ist. Stopp, Korrektur, Nachrichten des Menschen und alle übrigen Meldungen gehen nicht hier durch, sie kommen wie immer sofort.
   Vorne stehen nur lesbare Nummern (P…, M… = Projektnummer, „Planung“), nie der interne Schlüssel. Nachwecken wie bei jeder Nachricht.
   Nie im Halt oder in der Pause. Dienst-Runde: `verteilen.runde` → `leadaufgaben.runde`.
-- **Arten:** offene Prüfbitte an den Lead (endet mit dem Urteil, mit „veraltet“ aus A2169 oder als *gelesen*, wenn der Lead sie danach in
+- **Arten:** offene Prüfbitte an den Lead (endet mit dem Urteil, mit „ersetzt“ aus A2169/A2219 oder als *gelesen*, wenn der Lead sie danach in
   einer eigenen Nachricht nennt – „P812 gelesen, Grün mit dem Gesamtlauf“, auch Bereiche „P798–P801“); Vorlage an Marcel je Lage der
   Abschlussprüfung eines aktiven Meilensteins (`abschlusslage.lage`: fehlt → Prüfung starten; fehler → neu starten, bei Tagesgrenze erst,
   wenn sie wieder Luft hat; nicht erfüllt/nicht prüfbar → Nacharbeit schneiden oder Ziel klären; bericht → Abschlussbericht ablegen);
