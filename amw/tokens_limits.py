@@ -227,7 +227,7 @@ def zusammenfassen(liste, einheit="tag"):
         z = _zeit(e.get("zeit_utc"))
         if z is None:
             continue
-        g =gruppen.setdefault(_beginn(z, einheit), {"limit": 0, "rate_limit": 0, "fenster": {}, "sitzungen": set(),
+        g = gruppen.setdefault(_beginn(z, einheit), {"limit": 0, "rate_limit": 0, "fenster": {}, "sitzungen": set(),
                                                      "erstes_utc": e["zeit_utc"], "letztes_utc": e["zeit_utc"]})
         g[e["art"]] += 1
         if e.get("fenster"):
