@@ -11,9 +11,11 @@
   Fällen wird nichts freigegeben; schon feststehende Befunde bleiben.
 - Pakete der Release-Kette (Regel release_main aus buendel_zusammensetzen) sind als „Lead liest“ markiert, ebenso Pakete ohne
   Einordnung. Ist eines davon unter den grünen, gibt der Lead die Menge frei, sonst die AMW.
-- Zusammen (A2298): Pakete, die voneinander abhängen (vor, dazu die Paare aus `zusammen` – Wartegrund A<n>, Testdatei nennt ein Modul
-  des anderen), bilden eine Gruppe; halbiert wird nur zwischen Gruppen. Eine schuldige Gruppe geht als Befund je Paket heraus
-  („gruppe“ nennt die anderen) – sonst trennte das Teilen eine Korrektur von dem, was sie korrigiert, und alle Teile wären rot.
+- Zusammen (A2298): „nach“ (vor, dazu ein Wartegrund A<n> auf ein früheres Paket) hält schon die Reihenfolge – nie ein Lauf ohne den
+  Vorgänger, die Nachfolger eines schuldigen Pakets warten. Pakete, die sich gegenseitig brauchen (Paare aus `zusammen`, etwa eine
+  Testdatei, die ein Modul des anderen nennt), bilden eine Gruppe; halbiert wird nur zwischen Gruppen, jeder Lauf in der Reihenfolge des
+  Bündels. Eine schuldige Gruppe geht als Befund je Paket heraus („gruppe“ nennt die anderen) – sonst trennte das Teilen eine
+  Korrektur von dem, was sie korrigiert, und alle Teile wären rot.
 - Wächter (A2298): meldet der Prüfer bei einem roten Lauf „waechter“ (Gesamtlauf nach den Wächter-Modulen abgebrochen), wird nicht
   weiter halbiert – Status WAECHTER, die Meldung nennt die Wächter-Fehler für den Lead, nichts wird frei.
 """
@@ -52,9 +54,11 @@ def _pruefen(reihe, vor):
 
 
 def gruppen(reihe, vor, zusammen=()):
-    """A2298: Pakete in Gruppen, die zusammen bleiben – verbunden über vor (im Bündel) und die Paare aus zusammen. Reihenfolge: nach
-    dem ersten Paket jeder Gruppe, darin wie im Bündel. Jede Abhängigkeit liegt in einer Gruppe, die Reihenfolge der Vorgänger hält also."""
+    """A2298: Pakete in Gruppen, die zusammen bleiben – verbunden über die Paare aus zusammen. Reihenfolge: nach dem ersten Paket jeder
+    Gruppe, darin wie im Bündel. Liegt ein Vorgänger (vor) eines Mitglieds hinter dem ersten Paket der Gruppe, gehört er dazu – sonst
+    liefe die Gruppe ohne ihn."""
     ids = [p["id"] for p in reihe]
+    stelle = {i: n for n, i in enumerate(ids)}
     oben = {i: i for i in ids}
 
     def wurzel(i):
@@ -62,10 +66,18 @@ def gruppen(reihe, vor, zusammen=()):
             oben[i] = oben[oben[i]]
             i = oben[i]
         return i
-    kanten = [(i, v) for i in ids for v in vor.get(i, ())] + [tuple(z) for z in zusammen]
-    for a, b in kanten:
+    for a, b in zusammen:
         if a in oben and b in oben:
             oben[wurzel(a)] = wurzel(b)
+    while True:
+        erstes = {}
+        for i in ids:
+            erstes.setdefault(wurzel(i), stelle[i])
+        dazu = [(i, v) for i in ids for v in vor.get(i, ()) if v in oben and wurzel(v) != wurzel(i) and stelle[v] > erstes[wurzel(i)]]
+        if not dazu:
+            break
+        for i, v in dazu:
+            oben[wurzel(v)] = wurzel(i)
     reihen = {}
     for p in reihe:
         reihen.setdefault(wurzel(p["id"]), []).append(p)
@@ -80,14 +92,15 @@ def teilen(reihe, pruefer, vor=None, zusammen=()):
     Rückgabe {"status", "meldung" (None bei GETEILT), "frei", "freigabe", "befunde", "wartet", "lead_liest", "laeufe"}:
     frei: grüne Pakete, je mit „lead_liest“ · freigabe: wer sie freigibt, AMW|Lead (None = nichts frei) · befunde: je schuldigem
     Paket {"aufgabe", "titel", "art", "zweig", "kopf", "agent", "meldung", "nach" (lief auf diesen grünen Paketen), "lead_liest",
-    "gruppe" (die anderen Pakete seiner Gruppe, sonst leer)} ·
+    "gruppe" (nur bei einer Gruppe: die anderen Pakete darin)} ·
     wartet: der Rest, je mit „grund“ und „lead_liest“ · lead_liest: [{"aufgabe", "gruende"}] zum Markieren · laeufe: was lief,
     [{"pakete", "ok", "meldung"}]. Jedes Paket steht in genau einer der Listen frei, befunde, wartet."""
     reihe, vor = list(reihe), {k: list(v) for k, v in (vor or {}).items()}
     _pruefen(reihe, vor)
     gruende = {p["id"]: lead_gruende(p) for p in reihe}
     laeufe, befunde, wartet = [], [], []
-    flach = lambda gs: [p for g in gs for p in g]
+    stelle = {p["id"]: n for n, p in enumerate(reihe)}
+    flach = lambda gs: sorted((p for g in gs for p in g), key=lambda p: stelle[p["id"]])   # jeder Lauf in der Reihenfolge des Bündels
 
     def lauf(gs):
         teil = flach(gs)
@@ -144,7 +157,7 @@ def teilen(reihe, pruefer, vor=None, zusammen=()):
             for p in g:
                 befunde.append({"aufgabe": p["id"], **{k: p.get(k) for k in ("titel", "art", "zweig", "kopf", "agent")},
                                 "meldung": meldung, "nach": [x["id"] for x in flach(gruen)], "lead_liest": bool(gruende[p["id"]]),
-                                "gruppe": [i for i in schuld if i != p["id"]]})
+                                **({"gruppe": [i for i in schuld if i != p["id"]]} if len(schuld) > 1 else {})})
             fertig, draussen, neu = {x["id"] for x in flach(gruen)}, set(schuld) | {x["id"] for x in wartet}, []
             for x in rest:
                 if x is g or x[0]["id"] in fertig:

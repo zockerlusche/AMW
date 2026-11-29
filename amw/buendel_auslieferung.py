@@ -86,19 +86,24 @@ def _melden(con, pid, kurz, text):
 
 
 def zusammen(con, pid, repo, drin):
-    """A2298: Paare (a, b) aus dem Bündel, die beim Teilen zusammen bleiben (dazu kommt „nach“ aus buendel._vor):
-    - a wartet (oder wartete) auf A<b> (wartegrund, Art aufgabe);
+    """A2298: was beim Teilen zusammenhängt, außer „nach“ aus buendel._vor → {"vor": {a: [b]}, "paare": [(a, b)]}:
+    - a wartet (oder wartete) auf A<b> (wartegrund, Art aufgabe): steht b im Bündel vor a, zählt es wie „nach“ (vor), sonst als Paar;
     - eine Testdatei, die a ändert, nennt in einer neuen Zeile ein Modul amw/<name>.py, das b ändert oder anlegt – etwa die
-      Einordnung neuer Module in test_sperrliste. Lässt sich ein Paket nicht lesen (git), fehlt nur sein Paar."""
+      Einordnung neuer Module in test_sperrliste: Paar. Lässt sich ein Paket nicht lesen (git), fehlt nur sein Paar."""
     from . import riskant
     ids = [p["id"] for p in drin]
-    paare = set()
+    stelle = {i: n for n, i in enumerate(ids)}
+    paare, vor = set(), {}
     if ids:
         for a, bezug in con.execute(f"SELECT aufgabe_id, bezug FROM wartegrund WHERE art = 'aufgabe' AND aufgabe_id IN "
                                     f"({','.join('?' * len(ids))})", ids):
             m = re.fullmatch(r"A(\d+)", (bezug or "").strip())
-            if m and int(m.group(1)) in ids and int(m.group(1)) != a:
-                paare.add((a, int(m.group(1))))
+            b = int(m.group(1)) if m else None
+            if b in stelle and b != a:
+                if stelle[b] < stelle[a]:
+                    vor.setdefault(a, set()).add(b)
+                else:
+                    paare.add((a, b))
     module, tests = {}, {}
     for p in drin:
         try:
@@ -113,7 +118,7 @@ def zusammen(con, pid, repo, drin):
         for b, namen in module.items():
             if a != b and any(re.search(rf"\bamw\b.*\b{re.escape(n)}\b", z) for n in namen for z in zeilen):
                 paare.add((a, b))
-    return sorted(paare)
+    return {"vor": {a: sorted(v) for a, v in vor.items()}, "paare": sorted(paare)}
 
 
 def waechter_fehler(con, pid, lid):
@@ -571,7 +576,10 @@ class Lauf:
             buendel.baum_auf(self.repo, self.ziel, self.daten, "main")
             return {"ok": rc == 0, "meldung": f"Gesamtlauf L{l} rc {rc}", "waechter": self.waechter(l) if rc else ""}
         vor = {p["id"]: buendel._vor(self.con, p["id"]) for p in r["drin"]}
-        paare = zusammen(self.con, self.pid, self.repo, r["drin"])                               # A2298
+        z = zusammen(self.con, self.pid, self.repo, r["drin"])                                   # A2298
+        for a, v in z["vor"].items():
+            vor[a] = sorted(set(vor.get(a, [])) | set(v))
+        paare = z["paare"]
         t = buendel_teilen.teilen(r["drin"], pruefer, vor, paare)
         for b in t["befunde"]:
             befund(self.con, self.pid, b, "rot", {k: b.get(k) for k in ("agent", "zweig", "kopf", "meldung", "nach")})

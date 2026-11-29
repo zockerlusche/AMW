@@ -30,9 +30,17 @@ class Bedingt:
 
 
 class Gruppen(unittest.TestCase):
-    def test_paare_und_vor_verbinden_reihenfolge_bleibt(self):
+    def test_paare_verbinden_vor_nur_wenn_noetig(self):
         g = bt.gruppen(pakete(6), {4: [2]}, [(6, 1)])
-        self.assertEqual([[p["id"] for p in x] for x in g], [[1, 6], [2, 4], [3], [5]])
+        self.assertEqual([[p["id"] for p in x] for x in g], [[1, 6], [2], [3], [4], [5]])           # „nach“ allein trennt nicht
+        g = bt.gruppen(pakete(6), {6: [3]}, [(6, 1)])                                           # 6 braucht 3, die Gruppe steht bei 1
+        self.assertEqual([[p["id"] for p in x] for x in g], [[1, 3, 6], [2], [4], [5]])
+
+    def test_lauf_in_reihenfolge_des_buendels(self):
+        p = Bedingt(schuldig=[4])
+        bt.teilen(pakete(6), p, zusammen=[(6, 1)])
+        for ids in p.laeufe:
+            self.assertEqual(ids, sorted(ids))
 
     def test_abhaengige_nie_getrennt(self):
         """Fall A2293: das Korrektur-Paket (5) muss mit dem Modul-Paket (1) laufen; schuldig ist 3. Jede Lage von Modul und Korrektur."""
@@ -45,15 +53,18 @@ class Gruppen(unittest.TestCase):
                 self.assertEqual([b["aufgabe"] for b in r["befunde"]], [schuld])
                 self.assertEqual({modul, fix} - {x["id"] for x in r["frei"]}, set())
 
-    def test_vor_haelt_beide_zusammen(self):
-        p = Bedingt(ohne=[(1, 4)], schuldig=[2])
+    def test_nach_nachfolger_wartet_wie_a2122(self):
+        """„nach“ bleibt wie A2122: nie ein Lauf ohne den Vorgänger; ist er schuldig, wartet der Nachfolger (nicht mitschuldig)."""
+        p = Bedingt(schuldig=[1])
         r = bt.teilen(pakete(4), p, vor={4: [1]})
-        self.assertTrue(all((1 in ids) == (4 in ids) for ids in p.laeufe), p.laeufe)
-        self.assertEqual([b["aufgabe"] for b in r["befunde"]], [2])
+        self.assertTrue(all(1 in ids for ids in p.laeufe if 4 in ids), p.laeufe)
+        self.assertEqual(([b["aufgabe"] for b in r["befunde"]], [x["id"] for x in r["wartet"]]), ([1], [4]))
 
     def test_befund_nennt_gruppe(self):
         r = bt.teilen(pakete(3), Bedingt(schuldig=[3]), zusammen=[(3, 1)])
         self.assertEqual({b["aufgabe"]: b["gruppe"] for b in r["befunde"]}, {1: [3], 3: [1]})
+        einzeln = bt.teilen(pakete(3), Bedingt(schuldig=[3]))
+        self.assertNotIn("gruppe", einzeln["befunde"][0])                                       # Befund wie A2122
         self.assertEqual([x["id"] for x in r["frei"]], [2])
 
     def test_gegenprobe_ohne_zusammen_trennt(self):
@@ -104,7 +115,7 @@ class Echt(AGrund):
         b = self.p_paket("Böse", T2, {"lib/boese.py": "B = 1\n"})
         f = self.p_paket("Sperrliste kennt neu", T3, {"tests/test_liste.py": 'NEU = ("amw/neu.py",)\n'})
         self.assertEqual(ba.zusammen(self.con, self.pid, self.repo, [{"id": i, "kopf": self.git("rev-parse", f"paket-A{i}")}
-                                                                      for i in (m, b, f)]), [(f, m)])
+                                                                      for i in (m, b, f)]), {"vor": {}, "paare": [(f, m)]})
         self.los()
         g = next(e for e in self.ereignisse() if e["schritt"] == "geteilt")
         self.assertEqual((sorted(g["frei"]), g["befunde"]), (sorted([m, f]), [b]), g)
@@ -116,7 +127,9 @@ class Echt(AGrund):
         with db.schreiben(self.con):
             db.einfuegen(self.con, "wartegrund", projekt_id=self.pid, aufgabe_id=b, art="aufgabe", bezug=f"A{a}", angelegt_utc=db.jetzt(),
                          angelegt_von="TL", erledigt_utc=db.jetzt())
-        self.assertEqual(ba.zusammen(self.con, self.pid, self.repo, [{"id": a, "kopf": "kaputt"}, {"id": b, "kopf": "kaputt"}]), [(b, a)])
+        drin = [{"id": a, "kopf": "kaputt"}, {"id": b, "kopf": "kaputt"}]
+        self.assertEqual(ba.zusammen(self.con, self.pid, self.repo, drin), {"vor": {b: [a]}, "paare": []})          # wie „nach“
+        self.assertEqual(ba.zusammen(self.con, self.pid, self.repo, drin[::-1]), {"vor": {}, "paare": [(b, a)]})   # auf ein späteres
 
     def test_waechter_rot_befund_an_lead_kein_weiterer_lauf(self):
         self.befehl(True)
