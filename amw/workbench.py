@@ -434,6 +434,13 @@ def daten_leitstand(con, pid):
     return leitstand_daten.daten(con, pid)
 
 
+def daten_leitstand_system(con, pid):
+    """A2235 (Leitstand v4): die neuen Bausteine (Statuszeile, Sync, Version, Protokoll, Warten, Plätze, Abschluss, Konzeptänderung,
+    Kosten) – eigener Abruf mit eigener Obergrenze, damit /api/leitstand bei höchstens 60 Abfragen bleibt (leitstand.system)."""
+    from . import leitstand
+    return leitstand.system(con, pid)
+
+
 def daten_start(con, pid):
     gesund = herzschlag.gesundheit()
     alt = altbestand_bis(con, pid)
@@ -1781,6 +1788,7 @@ def baue_handler(port, token, netz=None):
                     "/api/lauf/ausgabe": lambda c, p: daten_lauf_ausgabe(c, p, q),
                     "/api/zeitplan": lambda c, p: daten_zeitplan(c, p),
                     "/api/leitstand": lambda c, p: daten_leitstand(c, p),
+                    "/api/leitstand_system": lambda c, p: daten_leitstand_system(c, p),   # A2235
                     "/api/gesamtsicht": lambda c, p: daten_gesamtsicht(c, p),
                     "/api/projektweg": lambda c, p: daten_projektweg(c, p),
                     "/api/agent/ende-stand": lambda c, p: daten_ende_stand(c, p),

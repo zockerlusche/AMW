@@ -93,16 +93,21 @@ def _fortschritt(boegen, prognose):
 
 
 def _zeitplan(boegen, prognose):
-    """A2006: Meilensteine, die noch nicht fertig sind und eine Prognose haben – Ziel gegen voraussichtlich, nach Nummer."""
+    """A2006: Meilensteine, die noch nicht fertig sind – Ziel gegen voraussichtlich, nach Nummer. A2235 (Vorgabe 1): jeder aktive
+    Meilenstein steht drin, auch ohne Prognose (dann ohne Datum); ein geplanter, noch nicht freigegebener (status „geplant“) steht
+    mit "wartet_freigabe" und ohne Datum da – er hat noch keinen Termin."""
     aus = []
     for b in sorted(boegen.values(), key=lambda b: (b["nr"] or 0, b["id"])):
         p = prognose.get(b["id"])
-        if not p or b["status"] in ("fertig", "verworfen"):
+        if b["status"] in ("fertig", "verworfen"):
             continue
-        p50, p85 = p.get("p50_mit") or p["p50"], p.get("p85_mit") or p["p85"]
+        frei = b["status"] == "aktiv"
+        p50, p85 = (p.get("p50_mit") or p["p50"], p.get("p85_mit") or p["p85"]) if p and frei else (None, None)
         verzug = (datetime.date.fromisoformat(p50) - datetime.date.fromisoformat(b["zieldatum"])).days if b["zieldatum"] and p50 else None
-        aus.append({"nr": b["nr"], "titel": b["titel"], "status": b["status"], "ziel": b["zieldatum"], "start": p.get("start"),
-                    "p50": p50, "p85": p85, "verzug_tage": verzug, "bereit": b["gesamt"] > 0 and b["fertig"] == b["gesamt"]})
+        aus.append({"nr": b["nr"], "titel": b["titel"], "status": b["status"], "ziel": b["zieldatum"] if frei else None,
+                    "start": p.get("start") if p and frei else None, "p50": p50, "p85": p85, "verzug_tage": verzug,
+                    "bereit": b["gesamt"] > 0 and b["fertig"] == b["gesamt"], "wartet_freigabe": not frei,
+                    "fertig": b["fertig"], "gesamt": b["gesamt"]})
     return aus
 
 

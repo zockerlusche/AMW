@@ -77,3 +77,48 @@
 .ls-lead .ls-titel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ls-lead .ls-zeile.an { border-color: var(--text); }
 @media (max-width: 760px) { .ls-lead .ls-zeile { grid-template-columns: auto minmax(0, 1fr); } .ls-lead .ls-zeile > :last-child { grid-column: 2; } }
+/* A2235 (Leitstand v4, Kleinprobe D2178): Statuszeile, Systemzustand, Protokoll, Wartegründe, Plätze. Ruhig; Bernstein nur bei Handlungsbedarf. */
+.ls-status { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 11px 14px; margin: 4px 0 14px; border: 1px solid var(--linie); border-radius: 10px; background: var(--flaeche); font: 500 16px var(--titel); min-height: 46px; }
+.ls-status b { font-weight: 600; min-width: 0; }
+.ls-status.platz { grid-template-columns: auto minmax(0, 1fr); }
+.ls-status .leise { font-weight: 400; font-size: 13.5px; }
+.ls-status[data-zustand="wartet_mensch"] b { color: var(--bernstein); }
+.ls-status-platz { min-height: 60px; }
+.ls-kacheln { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.ls-kz { text-align: left; background: var(--flaeche); border: 1px solid var(--linie); border-radius: 8px; padding: 8px 10px; color: var(--text); font: inherit; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+button.ls-kz { cursor: pointer; }
+button.ls-kz:hover { border-color: var(--linie2); }
+.ls-kz b { font: 600 15px var(--titel); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ls-kz span { font-size: 12.5px; color: var(--leise); }
+.ls-kz.warn { border-color: var(--bernstein); }
+.ls-kz.warn b { color: var(--bernstein); }
+.ls-sys-platz { min-height: 96px; }
+.ls-zwei { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 0 16px; align-items: start; }
+.ls-box .ls-liste { display: flex; flex-direction: column; }
+.ls-pz-zeile { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: start; text-align: left; background: none; border: 0; border-top: 1px solid var(--linie); padding: 6px 0; color: var(--text); font: inherit; font-size: 13.5px; cursor: pointer; width: 100%; min-width: 0; }
+.ls-pz-zeile:first-child { border-top: 0; }
+.ls-pz-zeile.mit-uhr { grid-template-columns: auto auto minmax(0, 1fr); }   /* Protokoll: Uhr · Nummer · Text; sonst Nummer · Text · Zeit */
+.ls-pz-zeile .ref { white-space: nowrap; }
+.ls-p-text { min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.ls-p-grund { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
+.ls-p-zeit { white-space: nowrap; font-size: 12.5px; }
+.ls-luecke { margin: 6px 0 0; font-size: 13px; }
+.ls-zp-zeile.wartet .ls-zp-titel { color: var(--leise); }
+/* P1001 (1): mehrere Gründe eines Pakets – eine Zeile, Klick klappt auf */
+.ls-w-gruppe { border-top: 1px solid var(--linie); }
+.ls-liste > .ls-w-gruppe:first-child { border-top: 0; }
+.ls-w-gruppe > summary { list-style: none; }
+.ls-w-gruppe > summary::-webkit-details-marker { display: none; }
+.ls-w-gruppe > summary .ls-p-text::after { content: " ›"; color: var(--leise); }
+.ls-w-gruppe[open] > summary .ls-p-text::after { content: " ⌄"; }
+.ls-w-teile { padding: 0 0 4px 16px; }
+@media (max-width: 760px) {
+  .ls-status { font-size: 15px; grid-template-columns: auto minmax(0, 1fr); }
+  .ls-status > .leise { grid-column: 2; }
+  .ls-kacheln { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ls-zwei { grid-template-columns: minmax(0, 1fr); }
+  .ls-pz-zeile { grid-template-columns: auto minmax(0, 1fr); }
+  .ls-pz-zeile > .ls-p-zeit { grid-column: 1 / -1; }
+  .ls-pz-zeile.mit-uhr { gap: 8px; }   /* P1001 (3): Uhrzeit in der Zeile der Nummer – das Raster oben gilt auch hier */
+  .ls-zp-zeile > .ls-zp-titel, .ls-titel, .ls-karte .ls-titel { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+}

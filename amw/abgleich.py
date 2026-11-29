@@ -344,6 +344,14 @@ def _leitstand_online(d, con, pid):
     return {**d, "entscheidungen": [e for e in d.get("entscheidungen") or [] if e.get("projekt") == eigen]}
 
 
+def _leitstand_system_online(d, pid):
+    """A2235: online wie am PC – nur belegte Headless-Plätze anderer Projekte nennen weder Projekt noch Paket (B2691)."""
+    for x in d.get("plaetze") or []:
+        if x.get("projekt_id") != pid:
+            x.update(projekt=None, aufgabe=None, nummer=None, titel=None)
+    return d
+
+
 def ansichten(con, pid, speicher=None, fehler=None):
     """Dieselben Antworten wie die lokale Workbench, Schlüssel = Weg, wie ihn die Seite anfragt. fehler (A2001): Liste, in die
     gescheiterte Ansichten kommen – sie fehlen dann im Ergebnis (online bleibt der alte Stand), der Rest geht hoch."""
@@ -366,6 +374,7 @@ def ansichten(con, pid, speicher=None, fehler=None):
              "/api/planung": lambda: workbench.daten_planung(con, pid),
              "/api/projektweg": lambda: workbench.daten_projektweg(con, pid),   # A2033: online nur lesen
              "/api/leitstand": lambda: _leitstand_online(workbench.daten_leitstand(con, pid), con, pid),   # A2006
+             "/api/leitstand_system": lambda: _leitstand_system_online(workbench.daten_leitstand_system(con, pid), pid),   # A2235
              "/api/zeitplan": lambda: workbench.daten_zeitplan(con, pid),     # A2011: Reihenfolge und Zeitplan im Projektweg, online nur lesen
              "/api/pakete": lambda: paketliste.daten(con, pid, am_pc=False),   # A1850: online nur lesen – ohne Platz-Abfrage, ohne Mitlesen
              "/api/verlauf": lambda: workbench.daten_verlauf(con, pid, {"tage": ["3"]}),
@@ -541,6 +550,9 @@ def _ruhig(inhalt):
     t = d.get("token")
     if isinstance(t, dict):                                           # Wochenlimit: der Messwert zählt, nicht die Hochrechnung
         d["token"] = {k: t.get(k) for k in ("wert", "reset_utc", "unsicher")}
+    y = d.get("sync")
+    if isinstance(y, dict) and "alter_s" in y:                         # A2235 Leitstand v4: Alter der letzten Runde wächst mit der Uhr
+        d["sync"] = y.get("zustand")
     e = d.get("eck")
     if isinstance(e, dict):                                           # A2214 Leitstand-Eck: die Hochrechnung „leer um“ zählt nicht
         d["eck"] = {k: v for k, v in e.items() if k != "leer_utc"}

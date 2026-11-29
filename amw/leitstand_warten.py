@@ -23,6 +23,7 @@ Arten (die AMW leitet jede selbst ab, nichts wird von Hand gepflegt):
 Reihenfolge: die Gründe für alle zuerst (wie oben), dann je Paket nach Nummer.
 """
 import datetime
+import json
 import re
 
 from . import db
@@ -67,13 +68,21 @@ def _startklar(con, pid):
         " AND k.zustand = 'startklar' ORDER BY a.id", (pid,)).fetchall()]
 
 
+def _ids(aids):
+    return json.dumps([int(a) for a in aids])
+
+
 def _protokoll_regel(con, pid, aids):
-    """{Regel: [zeit_utc …]} aus dem jeweils letzten Wächter-Eintrag je Paket – nur Pakete, deren letzter Eintrag „nicht gestartet“ ist."""
+    """{Regel: [zeit_utc …]} aus dem jeweils letzten Wächter-Eintrag je Paket – nur Pakete, deren letzter Eintrag „nicht gestartet“ ist.
+    A2235: eine Abfrage für alle Pakete (vorher eine je Paket)."""
     aus = {}
-    for aid in aids:
-        r = con.execute("SELECT zeit_utc, text FROM plan_ereignis WHERE projekt_id = ? AND art = 'waechter' AND aufgabe_id = ?"
-                        " ORDER BY id DESC LIMIT 1", (pid, aid)).fetchone()
-        m = re.search(r"nicht gestartet, Regel (\d+)", (r["text"] if r else "") or "")
+    if not aids:
+        return aus
+    for r in con.execute(
+            "SELECT zeit_utc, text FROM (SELECT e.zeit_utc, e.text, row_number() OVER (PARTITION BY e.aufgabe_id ORDER BY e.id DESC) AS n"
+            " FROM plan_ereignis e WHERE e.aufgabe_id IN (SELECT value FROM json_each(?)) AND e.art = 'waechter' AND e.projekt_id = ?)"
+            " WHERE n = 1", (_ids(aids), pid)):
+        m = re.search(r"nicht gestartet, Regel (\d+)", r["text"] or "")
         if m:
             aus.setdefault(int(m.group(1)), []).append(r["zeit_utc"])
     return aus
@@ -152,36 +161,78 @@ def _platz(con, pid, plaetze, startklar):
     return _grund("platz", _spaetestes(*zeiten), bezug=",".join(f"A{i}" for i in ids) or None)
 
 
-def _je_paket(con, pid, p):
-    """Gründe eines startklaren Pakets: Vorgänger, Nebenläufer, überschneidende Bereiche, Konzeptänderung."""
+def _je_paket_alle(con, pid, startklar):
+    """Gründe aller startklaren Pakete: Vorgänger, Nebenläufer, überschneidende Bereiche, Konzeptänderung – nach Paketnummer.
+    A2235: gemeinsame Abfragen für alle Pakete (vorher mehrere je Paket – 39 → 603 Abfragen bei 20 → 400 Paketen). Die Regeln sind
+    dieselben wie arbeitspaket.nebenlaeufer (A2153) und waechter._ueberschneiden (A2105)."""
     from . import arbeitspaket, delta_halt, waechter
-    aid, ab = p["id"], p["zustand_utc"]
-    aus = []
+    if not startklar:
+        return []
+    ids = _ids(p["id"] for p in startklar)
+    vor, monitor, eigen = {}, {}, {}
     for r in con.execute(
-            "SELECT v.id, d.geaendert_utc FROM abhaengigkeit d JOIN aufgabe v ON v.id = d.vor LEFT JOIN paket pv ON pv.aufgabe_id = v.id"
-            " WHERE d.nach = ? AND d.extern IS NULL AND NOT (v.status IN ('fertig', 'verworfen') OR coalesce(pv.zustand, '') IN ('gemergt', 'fertig'))"
-            " ORDER BY v.id", (aid,)):
-        aus.append(_grund("wartet_paket", _spaetestes(ab, r["geaendert_utc"]), bezug=f"A{r['id']}", aid=aid))
-    for r in con.execute("SELECT bezug, angelegt_utc FROM wartegrund WHERE aufgabe_id = ? AND erledigt_utc IS NULL AND art = 'monitor'"
-                         " ORDER BY id", (aid,)):
-        if delta_halt.ist("monitor", r["bezug"]):
-            aus.append(_grund("konzeptaenderung", _spaetestes(ab, r["angelegt_utc"]), bezug=r["bezug"], aid=aid))
-            break
-    andere = []
-    n = arbeitspaket.nebenlaeufer(con, pid, aid)
-    if n:
-        andere.append(n[0])
-    eigen = waechter.bereiche(con.execute("SELECT dateibereich FROM aufgabe WHERE id = ?", (aid,)).fetchone()[0])
-    for x in waechter.offene_bereiche(con, pid):
-        if x["id"] != aid and x["id"] not in andere and waechter._ueberschneiden(eigen, x["bereiche"]):
-            andere.append(x["id"])
-    vorhanden = {g["bezug"] for g in aus}
-    for o in andere:
-        if f"A{o}" in vorhanden:
-            continue
-        r = con.execute("SELECT zustand_utc FROM paket WHERE aufgabe_id = ?", (o,)).fetchone()
-        aus.append(_grund("wartet_paket", _spaetestes(ab, r[0] if r else None), bezug=f"A{o}", aid=aid))
+            "SELECT d.nach, v.id, d.geaendert_utc FROM abhaengigkeit d JOIN aufgabe v ON v.id = d.vor LEFT JOIN paket pv ON pv.aufgabe_id = v.id"
+            " WHERE d.nach IN (SELECT value FROM json_each(?)) AND d.extern IS NULL"
+            " AND NOT (v.status IN ('fertig', 'verworfen') OR coalesce(pv.zustand, '') IN ('gemergt', 'fertig')) ORDER BY d.nach, v.id", (ids,)):
+        vor.setdefault(r["nach"], []).append(r)
+    for r in con.execute("SELECT aufgabe_id, bezug, angelegt_utc FROM wartegrund WHERE aufgabe_id IN (SELECT value FROM json_each(?))"
+                         " AND erledigt_utc IS NULL AND art = 'monitor' ORDER BY id", (ids,)):
+        monitor.setdefault(r["aufgabe_id"], []).append(r)
+    for r in con.execute("SELECT a.id, a.dateibereich, k.nie_gleichzeitig, k.gleiche_ressource FROM aufgabe a LEFT JOIN paket k"
+                         " ON k.aufgabe_id = a.id WHERE a.id IN (SELECT value FROM json_each(?))", (ids,)):
+        eigen[r["id"]] = r
+    arbeiten = con.execute("SELECT a.id, k.nie_gleichzeitig, k.gleiche_ressource FROM aufgabe a LEFT JOIN paket k ON k.aufgabe_id = a.id"
+                           " WHERE a.projekt_id = ? AND (CASE WHEN k.art = 'p' THEN k.zustand IN (?, ?, ?) ELSE a.status = 'laeuft' END)"
+                           " ORDER BY a.id", (pid, *arbeitspaket.ARBEITET_P)).fetchall()
+    offen = waechter.offene_bereiche(con, pid)
+    seit_von = dict(con.execute("SELECT k.aufgabe_id, k.zustand_utc FROM paket k JOIN aufgabe a ON a.id = k.aufgabe_id WHERE a.projekt_id = ?",
+                                (pid,)).fetchall())
+    aus = []
+    for p in startklar:
+        aid, ab = p["id"], p["zustand_utc"]
+        e = eigen.get(aid)
+        gruende = [_grund("wartet_paket", _spaetestes(ab, r["geaendert_utc"]), bezug=f"A{r['id']}", aid=aid) for r in vor.get(aid, [])]
+        for r in monitor.get(aid, []):
+            if delta_halt.ist("monitor", r["bezug"]):
+                gruende.append(_grund("konzeptaenderung", _spaetestes(ab, r["angelegt_utc"]), bezug=r["bezug"], aid=aid))
+                break
+        andere = []
+        n = _nebenlaeufer(aid, e, arbeiten)
+        if n:
+            andere.append(n)
+        bereich = waechter.bereiche(e["dateibereich"] if e else None)
+        for x in offen:
+            if x["id"] != aid and x["id"] not in andere and waechter._ueberschneiden(bereich, x["bereiche"]):
+                andere.append(x["id"])
+        vorhanden = {g["bezug"] for g in gruende}
+        for o in andere:
+            if f"A{o}" not in vorhanden:
+                gruende.append(_grund("wartet_paket", _spaetestes(ab, seit_von.get(o)), bezug=f"A{o}", aid=aid))
+        aus += gruende
     return aus
+
+
+def _liste(text):
+    try:
+        x = json.loads(text or "[]")
+    except ValueError:
+        return []
+    return x if isinstance(x, list) else []
+
+
+def _nebenlaeufer(aid, eigen, arbeiten):
+    """Wie arbeitspaket.nebenlaeufer, auf schon gelesenen Zeilen: die Nummer des ersten arbeitenden Pakets, das nie gleichzeitig mit
+    `aid` laufen soll (in einer der beiden Listen) oder dieselbe Ressource nennt – sonst None."""
+    nie = _liste(eigen["nie_gleichzeitig"]) if eigen else []
+    res = ((eigen["gleiche_ressource"] if eigen else None) or "").strip().casefold()
+    for r in arbeiten:
+        if r["id"] == aid:
+            continue
+        if r["id"] in nie or aid in _liste(r["nie_gleichzeitig"]):
+            return r["id"]
+        if res and (r["gleiche_ressource"] or "").strip().casefold() == res:
+            return r["id"]
+    return None
 
 
 def daten(con, pid, jetzt=None, lage=None) -> dict:
@@ -206,6 +257,5 @@ def daten(con, pid, jetzt=None, lage=None) -> dict:
         gruende.append(v)
     if plaetze and (pl := _platz(con, pid, plaetze, startklar)):
         gruende.append(pl)
-    for k in startklar:
-        gruende += _je_paket(con, pid, k)
+    gruende += _je_paket_alle(con, pid, startklar)
     return {"aktiv": plaetze > 0, "gruende": gruende}
