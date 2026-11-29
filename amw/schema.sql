@@ -1014,6 +1014,7 @@ CREATE TABLE paket (
   pakettyp          TEXT CHECK (pakettyp IN ('normal', 'test-schreiben', 'test-ergaenzen')),   -- Schema 34: test-ergaenzen (A1898)
   nie_gleichzeitig  TEXT,                          -- JSON [Aufgaben-Nummern]
   gleiche_ressource TEXT,
+  motor             TEXT CHECK (motor IN ('cli', 'sdk')),   -- Schema 36 (A2323): leer = Vorgabe p_motor des Projekts
   zustand           TEXT CHECK (zustand IN ('entwurf', 'startklar', 'laeuft', 'abgegeben', 'abnahme', 'merge_reihe', 'gemergt',
                                             'fertig', 'blockiert', 'unklar', 'wartet_interaktiv', 'abgebrochen', 'zurueckgestellt')),
   zustand_utc       TEXT,

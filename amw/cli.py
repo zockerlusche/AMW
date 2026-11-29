@@ -695,7 +695,7 @@ def _ohne(a):
 
 
 PAKET_OPTIONEN = {"art": "paket", "gewicht": "gewicht", "ressourcen": "ressourcen", "modell": "modell", "effort": "effort",
-                  "pakettyp": "pakettyp", "nie_gleichzeitig": "nie_gleichzeitig", "gleiche_ressource": "gleiche_ressource"}
+                  "pakettyp": "pakettyp", "nie_gleichzeitig": "nie_gleichzeitig", "gleiche_ressource": "gleiche_ressource", "motor": "motor"}
 
 
 def _fertig_wenn(con, pid, a, aid):
@@ -844,7 +844,8 @@ def _paket_zeilen(f, a):
                                           " · Zustände: keine (es gilt der Status der Aufgabe)"),
          f"Abnahme-Befehl: {a['pruefbefehl'] or '–'}", f"Bereiche: {a['dateibereich'] or '–'}",
          f"Gewicht: {f['gewicht']}{std('gewicht')} · Ressourcen: {', '.join(f['ressourcen']) or 'keine'}{std('ressourcen')}",
-         f"Modell: {f['modell']}{std('modell')} · Effort: {f['effort']}{std('effort')} · Pakettyp: {f['pakettyp']}{std('pakettyp')}",
+         f"Modell: {f['modell']}{std('modell')} · Effort: {f['effort']}{std('effort')} · Pakettyp: {f['pakettyp']}{std('pakettyp')}"
+         + (f" · Motor: {f['motor'] if 'motor' not in f['standard'] else 'Vorgabe des Projekts (p_motor)'}" if f["art"] == "p" else ""),
          f"Rang: {a['rang']} · nie gleichzeitig mit: {', '.join(f'A{n}' for n in f['nie_gleichzeitig']) or '–'}"
          f" · gleiche Ressource: {f['gleiche_ressource'] or '–'}"]
     return z
@@ -4142,6 +4143,8 @@ def parser():
     x.add_argument("--pakettyp", choices=["normal", "test-schreiben", "test-ergaenzen"], help="Paket: normal (Vorgabe), test-schreiben (Test + Änderung, rot gegen alt) oder test-ergaenzen (nur Tests für bestehenden Code, grün; Lead liest)")
     x.add_argument("--nie-gleichzeitig", help="Paket: nie gleichzeitig mit diesen Aufgaben, z. B. A12,A13")
     x.add_argument("--gleiche-ressource", help="Paket: Name einer gemeinsamen Ressource – Pakete mit demselben Namen laufen nacheinander")
+    x.add_argument("--motor", choices=["cli", "sdk"], help="Paket p: womit es arbeitet – cli (claude -p) oder sdk (Claude Agent SDK);"
+                                                       " ohne Angabe gilt die Projekt-Vorgabe p_motor (A2323)")
     x.set_defaults(f=cmd_aufgabe)
 
     x = s.add_parser("paket", help="Arbeitspakete (Mischbetrieb): zeigen N | zustand N <zustand> [--grund … --beleg …] | liste"

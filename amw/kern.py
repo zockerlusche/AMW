@@ -289,7 +289,10 @@ PROJEKT_WAHL = {"dateien_online": ("wunsch", "bilder", "alle"),
                 "verteilen": ("vorschlag", "an", "aus"),
                 # Releases in drei Ebenen (A1928, TH158): meilenstein = release ausliefern ist lokal live (ohne Push und GitHub-
                 # Release); veröffentlicht wird nach der Abnahme des Meilensteins durch den Menschen; sofort = wie früher.
-                "veroeffentlichen": ("meilenstein", "sofort")}
+                "veroeffentlichen": ("meilenstein", "sofort"),
+                # A2323 (D2386, TH159 F6 Motor 3): womit p-Pakete ohne eigenen Motor arbeiten – cli = claude -p (Vorgabe),
+                # sdk = Claude Agent SDK über amw-sdk-arbeiter.py mit dem Python aus sdk_python. Lead oder Mensch.
+                "p_motor": ("cli", "sdk")}
 # A2152 (M14 D1974, TH155/TH164): neue Projekte – alle Anlegewege – schließen Meilensteine ohne Urteil selbst und verteilen selbst;
 # bestehende Projekte ohne Eintrag behalten die Vorgabe oben (erster Wert).
 NEUE_PROJEKTE = {"meilenstein_fertig": "automatisch", "verteilen": "an"}
@@ -683,6 +686,17 @@ def projekt_einstellen(con, pid, von, **werte):
                 v = str(v or "").strip()
                 if v:
                     e[k] = agent_zeile(con, pid, v)["kennung"]
+                else:
+                    e.pop(k, None)
+                continue
+            if k == "sdk_python":                        # A2323: Python der SDK-venv – führt Code aus, also nur der Mensch
+                if von != ENTWICKLER:
+                    raise AmwFehler("sdk_python: stellt nur der Mensch (--von Entwickler)")
+                v = str(v or "").strip().strip('"')
+                if v and not (os.path.isfile(v) and os.path.basename(v).lower() in ("python.exe", "python", "python3")):
+                    raise AmwFehler(f"sdk_python: {v} ist kein Python (Pfad zu python.exe der SDK-venv, leer = aus)")
+                if v:
+                    e[k] = v
                 else:
                     e.pop(k, None)
                 continue
