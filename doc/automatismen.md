@@ -967,7 +967,12 @@ dass der Pfleger daran denken muss.
 - **Hängender Gegenleser (TH163 F4 d):** Ein Gegenleser hat 30 min (`gegenlesen.FRIST_S`). Liefert er nichts, startet die AMW ihn
   im selben Lauf einmal neu (Ereignis `thema_gegenlesen_neustart`, Kosten zählen zusammen); liefert auch der zweite nichts, endet
   das Gegenlesen mit Fehler und der Pfleger bekommt eine Meldung – ein Fall für die Problem-Leiter (TH178), solange sie nicht
-  läuft. Fällt der ganze Prozess weg, gilt der Gegenleser nach 2 h als nicht mehr laufend.
+  läuft. Fällt der ganze Prozess weg (kein Ergebnis, Prozess tot), merkt es der Dienst in seiner nächsten Runde und stößt den
+  Gegenleser einmal neu an (Ereignis `thema_gegenlesen_weggefallen`, A2307); fällt auch der zweite weg, endet das Gegenlesen mit
+  Fehler und der Pfleger bekommt dieselbe Meldung. Nur ein Anstoßen der neuesten Fassung aus den letzten 2 h zählt.
+- **Nur Blocker (A2307, TH163 F6):** Der Gegenleser nennt nur Widersprüche (auch zu einem Beschluss), Abweichungen von einem
+  Beschluss, fehlenden Endzustand oder fehlendes Aufräumen und Entscheidungen, die nur der Mensch trifft (Löschen, Daten, Kosten,
+  Außenwirkung) – ohne Höchstzahl, aber keine Randfälle, Formulierungen oder Stilfragen. Sonst genau „Keine Einwände.“
 - **Für den Menschen:** solange er liest, Status „in Arbeit“ mit „wird gegengelesen · seit HH:MM“ (Liste und Thema), das Thema
   ist nicht unter „Für dich“; danach „wartet auf dich“ und das Ergebnis zum Aufklappen (bei offenen Einwänden „in Arbeit“ mit
   „Einwände offen – der Pfleger ist dran“ und dem Ergebnis aufgeklappt). Endet ein Gegenleser nicht, zählt er

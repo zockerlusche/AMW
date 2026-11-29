@@ -13,6 +13,10 @@ Ereignisse (plan_ereignis, ohne Schemaänderung, Text JSON mit "thema" vorn wie 
   thema_gegenlesen    {"thema", "fassung", "rolle", "modell", "prozess"}            – angestoßen
   thema_gegengelesen  {"thema", "fassung", "rolle", "modell", "einwaende", "usd", "lauf", "fehler"} – fertig (auch mit Fehler)
   thema_einwaende_erledigt {"thema", "fassung", "text"}                              – Antwort des Pflegers (A2305)
+  thema_gegenlesen_weggefallen {"thema", "fassung", "prozess", "neu"}               – Prozess weg ohne Ergebnis (A2307)
+
+Wächter (A2307, TH163 F4, im Dienst je Runde): Ist der Prozess eines Gegenlesers ganz weggefallen (kein Ergebnis, Prozess tot),
+stößt die AMW ihn einmal neu an; fällt auch der zweite weg, endet das Gegenlesen mit Fehler (Meldung wie beim Hänger, A2305).
 
 Einstellung je Projekt: themen_gegenlesen = haiku (Vorgabe) | sonnet | aus (Lead oder Mensch, amw projekt einstellen).
 Weitere Rollen (Gliederung, Machbarkeit) sind in ROLLEN vorbereitet, aber nicht gebaut.
@@ -31,21 +35,28 @@ from . import db, kern, planer_fortschritt
 ANGESTOSSEN, FERTIG = "thema_gegenlesen", "thema_gegengelesen"
 ERLEDIGT = "thema_einwaende_erledigt"        # A2305: der Pfleger erledigt die Einwände begründet (je Einwand ein Satz)
 NEUSTART = "thema_gegenlesen_neustart"       # A2305 (TH163 F4 d): nach 30 min ohne Ergebnis einmal neu gestartet
+WEGGEFALLEN = "thema_gegenlesen_weggefallen" # A2307 (TH163 F4): Prozess weg ohne Ergebnis – einmal neu angestoßen, dann ein Fall
+ANLAUF_S = 120                               # A2307: so lange nach dem Anstoßen prüft der Wächter den Prozess noch nicht
 FRIST_S = 30 * 60                            # TH163 F4 (d): so lange liest ein Gegenleser, dann einmal neu, dann ein Fall
 RUNDEN_BIS_MENSCH = 2                        # TH163 F4 (c): nach zwei Runden mit Einwänden entscheidet der Mensch
 EINSTIEG = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "amw-gegenlesen.py")
 OHNE_FENSTER = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-LAEUFT_H = 2                 # so lange gilt ein Gegenleser ohne Ende als laufend (fällt der Prozess weg, sperrt er das Thema nicht)
+LAEUFT_H = 2                 # so lange gilt ein Gegenleser ohne Ende als laufend; ein weggefallener Prozess fällt früher auf (A2307)
 MODELLE = {"opus": "opus", "haiku": "haiku", "sonnet": "sonnet"}
 EFFORT = {"opus": "high", "haiku": "low", "sonnet": "low"}     # A1930 (TH159, #29978): Gegenlesen Opus high als Vorgabe
 # D1304 v12 §4: Rollen der Zuarbeit. Gebaut ist nur das Gegenlesen; die anderen sind vorbereitet (gebaut: False).
+# A2307 (TH163 F6, gegen Overengineering): der Gegenleser nennt nur Blocker – ohne Zahlengrenze, damit keiner wegfällt.
 ROLLEN = {
     "gegenlesen": {"gebaut": True, "titel": "Gegenlesen",
                    "auftrag": "Du liest eine neue Fassung eines Konzept-Themas gegen. Lies thema.md (die neue Fassung), "
                               "beschluesse.md (die geltenden Beschlüsse dazu) und, falls vorhanden, freigegeben.md (die zuletzt "
-                              "freigegebene Fassung). Nenne Einwände: Widersprüche zu einem Beschluss, Lücken, Unklares, "
-                              "Behauptungen ohne Grundlage, Stellen, die sich gegenüber freigegeben.md verschlechtert haben. Je "
-                              "Einwand eine Zeile mit „- “, kurz, mit der Stelle. Keine Einwände: antworte genau „Keine Einwände.“ "
+                              "freigegebene Fassung). Nenne nur Blocker – das sind genau diese Arten: (1) ein Widerspruch, in der "
+                              "Fassung selbst oder zu einem Beschluss; (2) eine Abweichung von einem geltenden Beschluss; (3) ein "
+                              "fehlender Endzustand oder fehlendes Aufräumen; (4) eine Entscheidung, die nur der Mensch trifft "
+                              "(Löschen, Daten, Kosten, Außenwirkung), ohne dass sie ihm vorgelegt wird. Nenne jeden echten Blocker, "
+                              "es gibt keine Höchstzahl. Keine Randfälle, keine Formulierungen, keine Stilfragen, keine "
+                              "Verbesserungsvorschläge. Je Blocker eine Zeile mit „- “, kurz, mit der Stelle und der Art. Kein "
+                              "Blocker: antworte genau „Keine Einwände.“ "
                               "Du änderst nichts, du schreibst keine Dateien, du führst nichts aus."},
     "gliederung": {"gebaut": False, "titel": "Gliederung", "auftrag": None},
     "machbarkeit": {"gebaut": False, "titel": "Machbarkeit", "auftrag": None},
@@ -194,6 +205,75 @@ def anstossen(con, pid, tid, fassung, rolle="gegenlesen", von="AMW"):
                     (json.dumps({"thema": tid, "fassung": fassung, "rolle": rolle, "modell": modell, "prozess": prozess, **wer},
                                 ensure_ascii=False), eid))
     return f"TH{tid} Fassung {fassung}: Gegenleser ({modell}) angestoßen"
+
+
+def _lebt(prozess):
+    from . import steuerung
+    try:
+        return steuerung.lebt(prozess)
+    except Exception:                                         # noqa: BLE001 – ohne Abfrage bleibt es bei LAEUFT_H
+        return True
+
+
+LEBT = _lebt                 # Tests setzen eine Attrappe
+
+
+def waechter(con, jetzt=None):
+    """A2307 (TH163 F4), im Dienst je Runde: ein Gegenleser, dessen Prozess ganz weggefallen ist (angestoßen, kein Ergebnis,
+    Prozess tot, älter als ANLAUF_S, jünger als LAEUFT_H, neueste Fassung), wird einmal neu angestoßen (Ereignis WEGGEFALLEN mit
+    neu, ein neues „angestoßen“); fällt er wieder weg, endet das Gegenlesen mit Fehler – Meldung an den Pfleger wie beim Hänger
+    (A2305), bis die Problem-Leiter (TH178) läuft. Ist das Gegenlesen inzwischen aus, endet es gleich mit Fehler. Rückgabe: Texte."""
+    jetzt = jetzt or datetime.datetime.now(datetime.timezone.utc)
+    seit = (jetzt - datetime.timedelta(hours=LAEUFT_H)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    juengste = {}
+    for r in con.execute("SELECT id, projekt_id, zeit_utc, text FROM plan_ereignis WHERE art = ? AND zeit_utc >= ? ORDER BY id",
+                         (ANGESTOSSEN, seit)).fetchall():
+        try:
+            d = json.loads(r["text"])
+        except ValueError:
+            continue
+        if isinstance(d, dict) and d.get("thema") is not None:
+            juengste[(r["projekt_id"], d["thema"], d.get("fassung"))] = (r, d)
+    aus = []
+    for (pid, tid, fassung), (r, d) in juengste.items():
+        l = laeuft(con, pid, tid, fassung)
+        if not l or l["id"] != r["id"] or (jetzt - db.utc_lesen(r["zeit_utc"])).total_seconds() < ANLAUF_S:
+            continue
+        neueste = con.execute("SELECT max(nr) FROM thema_fassung WHERE thema_id = ?", (tid,)).fetchone()[0]
+        if neueste is not None and fassung != neueste:
+            continue                                          # überholt: zählt wie bisher nach LAEUFT_H nicht mehr
+        if d.get("prozess") and LEBT(d["prozess"]):
+            continue
+        fertig = [e["id"] for e in _ereignisse(con, pid, tid, FERTIG) if e.get("fassung") == fassung]
+        schon = [e for e in _ereignisse(con, pid, tid, WEGGEFALLEN) if e.get("fassung") == fassung and e["id"] > (fertig[-1] if fertig else 0)]
+        an = not (os.environ.get("AMW_GEGENLESEN_AUS") or einstellung(con, pid) == "aus" or kern.projekt_schalter(con, pid) != "an")
+        neu = an and not schon
+        with db.schreiben(con):
+            db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=WEGGEFALLEN,
+                         text=json.dumps({"thema": tid, "fassung": fassung, "prozess": d.get("prozess"), "neu": neu}, ensure_ascii=False))
+            if neu:
+                text = {k: v for k, v in d.items() if k != "prozess"}
+                eid = db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=ANGESTOSSEN,
+                                   text=json.dumps({**text, "neustart": True}, ensure_ascii=False))
+        if neu:
+            try:
+                prozess = STARTER(pid, tid, fassung)
+            except OSError as e:
+                abschliessen(con, pid, tid, fassung, {"einwaende": None, "usd": None, "modell": d.get("modell"), "haengt": True,
+                                                      "fehler": f"Gegenleser-Prozess weggefallen, Neustart ging nicht: {e}"[:500]})
+                aus.append(f"TH{tid} Fassung {fassung}: Gegenleser weggefallen, Neustart ging nicht ({e})")
+                continue
+            with db.schreiben(con):
+                con.execute("UPDATE plan_ereignis SET text = ? WHERE id = ?",
+                            (json.dumps({**text, "neustart": True, "prozess": prozess}, ensure_ascii=False), eid))
+            aus.append(f"TH{tid} Fassung {fassung}: Gegenleser-Prozess {d.get('prozess')} weggefallen – einmal neu angestoßen")
+        else:
+            grund = ("Gegenleser-Prozess zweimal weggefallen (einmal neu angestoßen), ohne Ergebnis" if schon else
+                     "Gegenleser-Prozess weggefallen, ohne Ergebnis – das Gegenlesen ist inzwischen aus")
+            abschliessen(con, pid, tid, fassung, {"einwaende": None, "usd": None, "modell": d.get("modell"), "fehler": grund,
+                                                  "haengt": bool(schon)})
+            aus.append(f"TH{tid} Fassung {fassung}: {grund}")
+    return aus
 
 
 # --- der Lauf -------------------------------------------------------------------------------------------------------------

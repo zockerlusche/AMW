@@ -469,6 +469,12 @@ class Dienst:
                 log.info("Laufdienst: %s", e)
         except Exception as e:
             log.warning("Laufdienst: %s: %s", type(e).__name__, e)
+        try:                                                                 # A2307: Gegenleser-Prozess weggefallen → einmal neu
+            from . import gegenlesen
+            for e in gegenlesen.waechter(self.con):
+                log.info("Gegenlesen: %s", e)
+        except Exception as e:
+            log.warning("Gegenlesen: %s: %s", type(e).__name__, e)
         try:                                                                 # Vorrang-Lauf wartet zu lange → Mensch
             for e in betrieb.vorrang_meldungen(self.con):
                 log.info("Vorrang: %s", e)
