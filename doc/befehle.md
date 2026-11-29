@@ -399,9 +399,12 @@ options:
                         einplanen statt in den Eingang (ohne laufendes Stück:
                         wie bisher in die Liste)
   --paket {agent,sitzung,p}
-                        Paket: wer ausführt – agent (interaktiver Agent,
-                        Vorgabe), sitzung (neue Sitzung), p (frischer claude
-                        -p-Arbeiter)
+                        Paket: wer ausführt – agent (interaktiver Agent),
+                        sitzung (neue Sitzung), p (frischer claude
+                        -p-Arbeiter). Ohne: in einem Meilenstein stuft aufgabe
+                        neu selbst ein (p mit --pruefbefehl und --dateien,
+                        sonst agent mit „Interaktiv, Grund: …“ im Auftrag –
+                        A2197)
   --gewicht {leicht,schwer}
                         Paket: leicht (Vorgabe) oder schwer
   --ressourcen RESSOURCEN
