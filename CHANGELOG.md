@@ -4,6 +4,11 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.205.2 – 29.11.2026 · Seitenprüfung am Handy, automatische Läufe ohne Stau
+- **Verbessert:** Die Seitenprüfung meldet am Handy jede Tabelle, die seitwärts scrollt; am PC bleibt das erlaubt.
+- **Behoben:** Automatische Läufe (Gesamtlauf des Bündels, Prüfung C, Sprachprüfung, Gegenlesen) warten nicht mehr hintereinander, nur weil sie unter demselben Namen laufen.
+- **Behoben:** Die Auswertung der Token-Grenzen bricht nicht mehr ab, wenn ein Ereignis eine unlesbare Zeit hat; es wird übersprungen.
+
 ## 1.205.1 – 28.11.2026 · Leitstand und „Für dich“ aufgeräumt
 - **Verbessert:** Im Leitstand steht unter „Jetzt“ jeder aktive Agent, oben rechts Zustand und Wochenverbrauch; Halt, Pause und Wartung erscheinen unter „Zuletzt“.
 - **Verbessert:** „Für dich“ zeigt Geparktes unter „Geparkt“ mit Grund, einen Plan in Überarbeitung grau und bei jeder Empfehlung, was daraus folgt.
