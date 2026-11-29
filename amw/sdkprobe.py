@@ -42,8 +42,8 @@ def versionen(python):
 def probe(con, pid, von, python, prog=None, zusatz=None):
     """Probe einer neuen SDK-venv, Ergebnis eintragen, bei bestanden umschalten. prog/zusatz nur für Tests (Attrappe).
     Rückgabe {"ergebnis", "sdk", "cli", "dokument", "umgeschaltet"}."""
-    from . import arbeiter, kern, versionsprobe
-    if von != kern.ENTWICKLER:
+    from . import arbeiter, kern, rechte, versionsprobe
+    if not rechte.ist_mensch(von):
         raise kern.AmwFehler("SDK-Fassung freigeben: nur der Mensch (--von Entwickler) – danach arbeitet ein anderes Programm im p-Lauf")
     sdk, cli = versionen(python)
     with tempfile.TemporaryDirectory(prefix="amw-sdkprobe-", ignore_cleanup_errors=True) as ordner:

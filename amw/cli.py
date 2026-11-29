@@ -1975,7 +1975,8 @@ def cmd_sdk(a, con):
     from . import sdkprobe
     pid = _projekt(con, a)
     if a.aktion == "probe":
-        if _von(a) != kern.ENTWICKLER or _aus_agenten_sitzung():
+        from . import rechte
+        if not rechte.ist_mensch(_von(a)) or _aus_agenten_sitzung():
             raise kern.AmwFehler("sdk probe: nur der Mensch im eigenen Terminal (--von Entwickler)")
         if not a.python:
             raise kern.AmwFehler("sdk probe <pfad zu python.exe der neuen SDK-venv>")
