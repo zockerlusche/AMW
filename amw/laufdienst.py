@@ -35,6 +35,19 @@ def umgebung():
 
 
 FRIST_GESAMTLAUF_MIN = 60
+SHELLS = ("sh", "bash")
+
+
+def mit_pipefail(befehl):
+    """A2182: Ein Lauf über sh -c '… | grep …' meldete den Rückgabewert des letzten Gliedes (grep, cut) – ein roter Test wurde
+    so zu rc 0. Vor das Skript einer sh/bash -c-Zeile kommt deshalb „set -o pipefail;“: das rc ist dann das letzte, das nicht 0 ist.
+    Andere Befehle bleiben, wie sie sind."""
+    if len(befehl) < 3 or befehl[1] != "-c":
+        return befehl
+    name = os.path.basename(str(befehl[0])).lower()
+    if (name[:-4] if name.endswith(".exe") else name) not in SHELLS or "pipefail" in befehl[2]:
+        return befehl
+    return [befehl[0], befehl[1], "set -o pipefail; " + befehl[2], *befehl[3:]]
 
 
 def ist_gesamtlauf(con, pid, befehl, beschreibung=""):
@@ -177,7 +190,7 @@ def rechnen(lid):
     con = db.verbinde()
     try:
         l = con.execute("SELECT * FROM lauf WHERE id = ?", (lid,)).fetchone()
-        befehl = json.loads(l["befehl"])
+        befehl = mit_pipefail(json.loads(l["befehl"]))      # A2182: eine Pipe verschluckt kein rot mehr
         pfad = ergebnis_pfad(l)
         stand = betrieb.stand_text(betrieb.pruefstand(befehl, l["ordner"]))   # was beim Start wirklich dort liegt (TL #24259)
         with open(pfad, "w", encoding="utf-8", errors="replace") as f:

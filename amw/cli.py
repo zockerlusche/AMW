@@ -2442,6 +2442,7 @@ def _lauf_ausfuehren(con, pid, a):
     if not betrieb.lauf_uebernehmen(con, lid, "agent"):    # der Dienst war schneller (dieser Prozess galt als tot) – A1640
         belegung.lauf_vergessen(lid)
         return _lauf_vom_dienst(con, pid, lid)
+    befehl = laufdienst.mit_pipefail(befehl)         # A2182: sh -c '… | grep …' meldet kein rc 0 mehr bei rotem Test
     stand = betrieb.stand_text(betrieb.pruefstand(befehl, os.getcwd()))   # was beim Start wirklich im Ordner liegt (TL #24259)
     # A1904: die ganze Ausgabe immer auch in eine Datei – ohne --ergebnis nach daten/laeufe/L<nr>.txt (laufdienst.ergebnis_pfad),
     # damit sie nicht verloren geht, wenn jemand stdout kürzt, und der Prüfer sie dort findet
