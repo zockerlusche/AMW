@@ -9,7 +9,7 @@ from tests.rundgang import Rundgang
 
 FUND = "Tabelle scrollt seitwärts am Handy"
 # Stand der Erhebung L4434 – die Ausnahmeliste darf nur schrumpfen (Lead #36116, wie FACH_SPERREN in test_sperrliste)
-EINGEFROREN = {"div:has(> table.empf-tabelle)", ".tab-huelle.bt-anlass", ".tab-huelle.bt-teile"}
+EINGEFROREN = {".tab-huelle.bt-anlass"}                                    # A2306: Modelle und Dienst behoben
 PROBE = """(() => {
   const h = document.createElement('div');
   h.className = 'probe-huelle'; h.style.overflowX = 'auto';

@@ -150,9 +150,7 @@ HANDY_MAX = 480
 # und dort als Pakete angelegt. Eingefroren: die Liste darf nur schrumpfen (tests/test_rundgang_handy_seitwaerts.py); neue Seiten
 # kommen nicht hinein, sondern werden gebaut wie TH156 R8. Schlüssel: CSS-Selektor der Hülle, Wert: Grund.
 AUSNAHME_HANDY_SEITWAERTS: dict[str, str] = {
-    "div:has(> table.empf-tabelle)": "Einstellungen › Modelle: Empfehlung je Größe (675 px in 324 px) – eigenes Paket",
     ".tab-huelle.bt-anlass": "Betrieb › Geld: Wofür das Geld geht (491 px in 362 px) – A2240",
-    ".tab-huelle.bt-teile": "Betrieb › Dienst: Teile des Dienstes (491 px in 362 px) – eigenes Paket",
 }
 
 

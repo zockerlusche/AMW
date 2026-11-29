@@ -945,6 +945,14 @@ main.geteilt-seite { padding-bottom: 16px; }
 .klickbar { cursor: pointer; } .karte.klickbar:hover, .zeile.klickbar:hover { border-color: var(--leise); }
 .empf-tabelle { border-collapse: collapse; font-size: 13px; } .empf-tabelle th { text-align: left; font-weight: 600; padding: 2px 6px; }
 .empf-tabelle td { padding: 2px 6px; } .empf-tabelle select { font-size: 12px; width: auto; min-width: 9.5em; }
+@media (max-width: 760px) {   /* A2306: Empfehlung je Größe als Zeilenliste – Art oben, darunter S/M/L/XL mit ihrer Wahl, nichts scrollt seitwärts */
+  .empf-tabelle, .empf-tabelle tbody, .empf-tabelle tr { display: block; }
+  .empf-tabelle tr:first-child { display: none; }
+  .empf-tabelle tr { padding: 6px 0; border-bottom: 1px solid var(--linie); }
+  .empf-tabelle td { display: inline-block; padding: 2px 8px 2px 0; }
+  .empf-tabelle td:first-child { display: block; padding: 0 0 2px; }
+  .empf-tabelle td[data-k]::before { content: attr(data-k) " "; color: var(--leise); font-size: 12px; display: inline-block; min-width: 1.8em; }
+}
 .au-block { margin-top: 16px; } .au-block h4 { margin: 0 0 6px; } .au-zeile { padding: 4px 0; border-bottom: 1px solid var(--linie); }
 .au-auftrag { margin: 10px 0; }
 .kachel.klickbar { cursor: pointer; } .kachel.klickbar:hover { border-color: var(--leise); }
@@ -1544,6 +1552,14 @@ button.pjw-karte:hover { background: var(--flaeche2); }
   .bt-warte table.tab td:first-child { display: block; color: var(--tinte); font-size: 14px; margin-bottom: 2px; overflow-wrap: anywhere; }
   .bt-warte table.tab td:nth-child(n+3)::before { content: " · "; color: var(--sehrleise); }
   .bt-warte table.tab td:empty::before { content: none; }
+  /* A2306: Teile des Dienstes als Zeilenliste – Teil und Zustand oben, darunter die Werte mit ihrer Spalte */
+  .bt-teile table.tab thead { display: none; }
+  .bt-teile table.tab, .bt-teile table.tab tbody { display: block; }
+  .bt-teile table.tab tr { display: block; padding: 8px 2px; border-bottom: 1px solid var(--linie); }
+  .bt-teile table.tab td { display: inline; padding: 0; border: 0; color: var(--leise); font-size: 13px; overflow-wrap: anywhere; }
+  .bt-teile table.tab td:first-child { color: var(--tinte); font-size: 14px; margin-right: 8px; }
+  .bt-teile table.tab td:nth-child(3)::before { content: "\A" attr(data-k) ": "; white-space: pre; }
+  .bt-teile table.tab td:nth-child(n+4)::before { content: " · " attr(data-k) ": "; }
 }
 /* A2011 (Kleinprobe D1481 v4): Reiter und Unteransichten im Projektweg – Reihenfolge, Zeitplan, Gesamtplan. Ruhig; Bernstein nur bei
    Handlungsbedarf (blockiert, wartet auf dich). */
@@ -7538,8 +7554,9 @@ function kiTeil(m, k) {
     : el("div", { class: "leer" }, t("ki_keine_auftraege")));
 }
 function tabelle(kopf, zeilen, art = "") {
-  return el("div", { class: "tab-huelle" + (art ? " " + art : "") }, el("table", { class: "tab" }, el("thead", {}, el("tr", {}, kopf.map(k => el("th", {}, k.startsWith("#") ? k.slice(1) : t(k))))),
-    el("tbody", {}, zeilen.map(z => el("tr", {}, z.map(w => el("td", {}, w ?? "")))))));
+  const namen = kopf.map(k => k.startsWith("#") ? k.slice(1) : t(k));                  /* A2306: data-k – Handy-Zeilenliste nennt die Spalte */
+  return el("div", { class: "tab-huelle" + (art ? " " + art : "") }, el("table", { class: "tab" }, el("thead", {}, el("tr", {}, namen.map(n => el("th", {}, n)))),
+    el("tbody", {}, zeilen.map(z => el("tr", {}, z.map((w, i) => el("td", { "data-k": namen[i] || "" }, w ?? "")))))));
 }
 
 /* --- Release Notes ------------------------------------------------------------------------- */
@@ -7870,7 +7887,7 @@ async function sichtEinstellungen() {
       const std = d.projekt.empfehlung_standard?.[gr]?.[g];
       const w = el("select", { "aria-label": `${t("gg_" + gr)} ${g}`, title: `${t("e_empf_std")}: ${std}` }, EMPF_WERTE.map(v => el("option", { value: v }, v)));
       w.value = d.projekt.empfehlung?.[gr]?.[g] || d.projekt.empfehlung_standard?.[gr]?.[g] || "opus/high";
-      (empfWahl[gr] ||= {})[g] = w; return el("td", {}, w); }))));
+      (empfWahl[gr] ||= {})[g] = w; return el("td", { "data-k": g }, w); }))));                   /* A2306: Handy nennt die Größe */
   pf.version_frist_tage = zahl(d.projekt.version_frist_tage, 1, 365);
   pf.ende_frist_min = zahl(d.projekt.ende_frist_min, 1, 60);
   pf.merge_dienst = el("select", {}, el("option", { value: "" }, t("e_merge_dienst_keiner")),

@@ -116,7 +116,7 @@ async function sichtEinstellungen() {
       const std = d.projekt.empfehlung_standard?.[gr]?.[g];
       const w = el("select", { "aria-label": `${t("gg_" + gr)} ${g}`, title: `${t("e_empf_std")}: ${std}` }, EMPF_WERTE.map(v => el("option", { value: v }, v)));
       w.value = d.projekt.empfehlung?.[gr]?.[g] || d.projekt.empfehlung_standard?.[gr]?.[g] || "opus/high";
-      (empfWahl[gr] ||= {})[g] = w; return el("td", {}, w); }))));
+      (empfWahl[gr] ||= {})[g] = w; return el("td", { "data-k": g }, w); }))));                   /* A2306: Handy nennt die Größe */
   pf.version_frist_tage = zahl(d.projekt.version_frist_tage, 1, 365);
   pf.ende_frist_min = zahl(d.projekt.ende_frist_min, 1, 60);
   pf.merge_dienst = el("select", {}, el("option", { value: "" }, t("e_merge_dienst_keiner")),

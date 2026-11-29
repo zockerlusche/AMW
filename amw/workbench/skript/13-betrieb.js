@@ -213,7 +213,8 @@ function kiTeil(m, k) {
     : el("div", { class: "leer" }, t("ki_keine_auftraege")));
 }
 function tabelle(kopf, zeilen, art = "") {
-  return el("div", { class: "tab-huelle" + (art ? " " + art : "") }, el("table", { class: "tab" }, el("thead", {}, el("tr", {}, kopf.map(k => el("th", {}, k.startsWith("#") ? k.slice(1) : t(k))))),
-    el("tbody", {}, zeilen.map(z => el("tr", {}, z.map(w => el("td", {}, w ?? "")))))));
+  const namen = kopf.map(k => k.startsWith("#") ? k.slice(1) : t(k));                  /* A2306: data-k – Handy-Zeilenliste nennt die Spalte */
+  return el("div", { class: "tab-huelle" + (art ? " " + art : "") }, el("table", { class: "tab" }, el("thead", {}, el("tr", {}, namen.map(n => el("th", {}, n)))),
+    el("tbody", {}, zeilen.map(z => el("tr", {}, z.map((w, i) => el("td", { "data-k": namen[i] || "" }, w ?? "")))))));
 }
 
