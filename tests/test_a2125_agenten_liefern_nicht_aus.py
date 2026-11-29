@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from amw import betrieb, buendel_auslieferung as ba, cli, db, freigabereif, kern, releasetakt, riskant
+from amw import betrieb, buendel_auslieferung as ba, cli, db, freigabereif, kern, rechte, releasetakt, riskant
 
 
 class Grund(unittest.TestCase):
@@ -47,7 +47,7 @@ class Grund(unittest.TestCase):
         import contextlib
         import io
         puffer = io.StringIO()
-        with mock.patch.object(cli, "_aus_agenten_sitzung", return_value=True), contextlib.redirect_stdout(puffer),                 contextlib.redirect_stderr(puffer):
+        with mock.patch.object(rechte, "aus_agenten_sitzung", return_value=True), contextlib.redirect_stdout(puffer),                 contextlib.redirect_stderr(puffer):
             rc = cli.main([*args, "--projekt", "AMW"])
         self.ausgabe = puffer.getvalue()
         return rc

@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from amw import db, grobplan, kern, planansicht, planung, projektweg, themen, tore
+from amw import db, grobplan, kern, planansicht, planung, projektweg, rechte, themen, tore
 
 
 class Grund(unittest.TestCase):
@@ -83,7 +83,7 @@ class Einstellung(Grund):
         self.assertEqual(json.loads(p[0]["text"])["schluessel"], "abschluss_freigabe")
         from amw import cli
         for k in ("grobplan_freigabe", "feinplan_freigabe", "abschluss_freigabe"):
-            self.assertIn(k, cli.RECHTE_EINSTELLUNGEN)                              # Sperre wie „agent lead“
+            self.assertIn(k, rechte.RECHTE_EINSTELLUNGEN)                              # Sperre wie „agent lead“
 
 
 class Folgen(Grund):

@@ -11,7 +11,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from amw import aktionen, cli, db, folgen, kern, planansicht, planung
+from amw import aktionen, cli, db, folgen, kern, planansicht, planung, rechte
 from tests.test_arbeiter import ATTRAPPE
 
 NICHTS = {"beruehrt_ziel": False, "beruehrt_erfolg": False, "beruehrt_kosten": False, "folgen": ["A2: Titel im Bericht anpassen"]}
@@ -120,7 +120,7 @@ class Wege(Grund):
     def test_befehle_des_menschen_im_eigenen_terminal(self):
         def befehl(*args):
             aus = io.StringIO()
-            with contextlib.redirect_stdout(aus), mock.patch.object(cli, "_aus_agenten_sitzung", return_value=False):
+            with contextlib.redirect_stdout(aus), mock.patch.object(rechte, "aus_agenten_sitzung", return_value=False):
                 rc = cli.main([*args, "--projekt", "Spiel", "--von", "Entwickler"])
             return rc, aus.getvalue()
         rc, aus = befehl("aufgabe", "aendern", str(self.a1), "--titel", "SSO mit Passkey", "--auftrag", "Neu.")

@@ -13,7 +13,7 @@ import sys
 import time
 from datetime import datetime
 
-from . import betrieb, db, kern, schirm, ueberwachung, wissen
+from . import betrieb, db, kern, rechte, schirm, ueberwachung, wissen
 
 # Woher ein Befehl kommt (Vermerke an KI-Ergebnissen): „cli“, in bruecke.ausfuehren() „bruecke“ – nie als Argument,
 # sonst könnte jeder Agent „vom Handy“ behaupten
@@ -138,7 +138,7 @@ def cmd_projekt(a, con):
                                  " spec_vorlegen=alle | info_ablage_h=24")
         k, _, v = a.name.partition("=")
         if k.strip() in GESPERRTE_EINSTELLUNGEN:     # A1876/A1892: Befehle oder Rechte – --von Entwickler nur im eigenen Terminal
-            _rolle_nur_mensch_oder_lead(con, _projekt(con, a), a, f"{k.strip()} setzen")
+            rechte.nur_mensch_oder_lead(con, _projekt(con, a), _von(a), KANAL.get(), f"{k.strip()} setzen")
         e = kern.projekt_einstellen(con, _projekt(con, a), _von(a), **{k.strip(): v.strip()})
         print(f"{k.strip()} = {e.get(k.strip())}")
     elif a.aktion == "schalter":                     # A1926 (D1304 §5): Projekt-Schalter mit Probe an einer Kopie
@@ -147,12 +147,12 @@ def cmd_projekt(a, con):
             raise kern.AmwFehler("amw projekt schalter <Projekt> probe | an | aus")
         pid = db.projekt_id(con, a.name)
         if a.wert == "probe":
-            _rolle_nur_mensch_oder_lead(con, pid, a, "Probe des Projekt-Schalters")
+            rechte.nur_mensch_oder_lead(con, pid, _von(a), KANAL.get(), "Probe des Projekt-Schalters")
             r = schalter.probe(con, pid, _von(a))
             print(f"Probe {'bestanden' if r['bestanden'] else 'NICHT bestanden'} – Bericht D{r['dokument']}, Kopie {r['kopie']} ·"
                   f" Schalter {r['stufe']}" + ("" if r["bestanden"] else f" · {len(r['unterschiede'])} Unterschied(e), siehe Bericht"))
             return
-        if _von(a) != kern.ENTWICKLER or _aus_agenten_sitzung():
+        if not rechte.mensch_im_terminal(_von(a), KANAL.get()):
             raise kern.AmwFehler("Ein- und ausschalten nur der Mensch im eigenen Terminal (--von Entwickler)")
         alt, neu = schalter.umschalten(con, pid, _von(a), a.wert)
         print(f"{a.name}: Schalter {alt} → {neu}" + (" – p-Pakete und Themen-Ablauf frei" if neu == "an" else
@@ -180,53 +180,8 @@ def _arbeit_zeile(con, pid, kennung):
     return (f"\n         Aufgabe: A{a['id']} {a['status']}" + (f" auf {', '.join(auf)}" if auf else "") + f" – {a['titel'][:70]}")
 
 
-def _aus_agenten_sitzung():
-    """Läuft dieser Befehl nicht im eigenen Terminal des Menschen? (Dateiaustausch/MCP/Seite, oder aus einer Claude-Sitzung:
-    AMW_AGENT, Postfach, CLAUDECODE – jede Sitzung, P256)."""
-    return (KANAL.get() != "cli" or bool(os.environ.get("AMW_AGENT") or os.environ.get("CLAUDE_CODE_MESSAGING_SOCKET")
-                                          or os.environ.get("CLAUDECODE")))
-
-
-# A1892 (P294): Projekt-Einstellungen, die Rechte vergeben (Freigeben in der Merge-Liste, Weckrufe, Halt) – gleiche Sperre wie
-# „agent lead“; merge_blick/merge_aussen_pruefung setzt zusätzlich nur der Mensch (kern.NUR_MENSCH_WAHL); thema_freigabe und
-# sicherung_ziel Lead oder Mensch (A1951, kern.LEAD_ODER_MENSCH_WAHL)
-RECHTE_EINSTELLUNGEN = ("paket_pruefer", "leerlauf_lead", "limit_halt", "merge_blick", "merge_aussen_pruefung",
-                        "co_entwickler",                  # A1908 (P352): der Co-Entwickler legt Themen an
-                        "verteilen", "verteilen_fach",    # A1927 (#29773, P374): ob und wem die AMW Arbeit zuteilt
-                        "veroeffentlichen",               # A1928 (#29781): wann die AMW nach außen veröffentlicht
-                        "sperrmuster",                    # A1919: was p-Pakete im Projekt nie ändern dürfen
-                        "packen_befehl",                  # A2096: was „Stand packen“ im Projekt heißt (nur ein Auftragstext)
-                        "regression_befehl", "abnahme_frist_min",   # A1920: was Prüfung C je Projekt ausführt
-                        "sprachpruefung",                 # A1962: Sprach-Server in Prüfung C (auto | pyright | aus)
-                        "gesamtlauf_prozesse",            # A1966: Prozesse des parallelen Gesamtlaufs
-                        "gesamtlauf_frist_min",           # A2051: Vorgabe-Frist eines Gesamtlaufs (0 = keine)
-                        "planer_tagesgrenze_usd",         # A1970: Kosten der Planer je Projekt und Tag
-                        "arbeiter_umgebung",              # A1922: Variablen und Pfade der Arbeiter
-                        "sicherung_ziel",                 # A1929/A1951: wohin die tägliche Sicherung schiebt (Lead oder Mensch)
-                        "thema_freigabe",                 # A1937/A1951: wer Themen freigibt (Lead oder Mensch)
-                        "grobplan_freigabe", "feinplan_freigabe", "abschluss_freigabe",   # A2032: wer Meilensteine freigibt
-                        "release_modus", "changelog_format",   # A1923: wie Bündel ihre Version und ihren CHANGELOG schreiben
-                        "release_sicherung")              # A1933: Sicherung vor der Auslieferung eines Projekts
 # eine Stelle für alle Einstellungen mit dieser Sperre (CCamwTL P299): Rechte (A1892) und ausführbare Bündel-Befehle (A1876, P298)
-GESPERRTE_EINSTELLUNGEN = RECHTE_EINSTELLUNGEN + kern.BUENDEL_EINSTELLUNGEN
-
-
-def _nicht_als_mensch_aus_sitzung(a, was):
-    """--von Entwickler gilt nur im eigenen Terminal des Menschen (oder in der Workbench am PC), nie aus einer Agenten-Sitzung –
-    sonst gäbe eine Sitzung als Mensch allein frei (B2913)."""
-    if _von(a) == kern.ENTWICKLER and _aus_agenten_sitzung():
-        raise kern.AmwFehler(f"{was}: als Entwickler nur im eigenen Terminal des Menschen oder in der Workbench am PC –"
-                             " nicht aus einer Agenten-Sitzung")
-
-
-def _rolle_nur_mensch_oder_lead(con, pid, a, was):
-    """A1887 (P293): Wer die Führung vergibt, ist der Lead – oder der Mensch, aber „--von Entwickler“ gilt dafür nur im
-    eigenen Terminal des Menschen. Sonst könnte sich jeder Agent mit --von Entwickler selbst zum Lead machen."""
-    if _von(a) == kern.ENTWICKLER and _aus_agenten_sitzung():
-        raise kern.AmwFehler(f"{was}: als Entwickler nur im eigenen Terminal des Menschen oder in der Workbench am PC –"
-                             " nicht aus einer Agenten-Sitzung")
-    if not kern.ist_lead(con, pid, _von(a)):
-        raise kern.AmwFehler(f"{was}: nur der Lead oder der Mensch")
+GESPERRTE_EINSTELLUNGEN = rechte.RECHTE_EINSTELLUNGEN + kern.BUENDEL_EINSTELLUNGEN
 
 
 def cmd_agent(a, con):
@@ -234,7 +189,7 @@ def cmd_agent(a, con):
     if a.aktion == "lead":                           # A1887 (B2904): Führung in einem Schritt übergeben
         if not a.kennung:
             raise kern.AmwFehler("amw agent lead <neuer Lead> [--co <bisheriger Lead>] [--zustaendig … --nicht …] --grund …")
-        _rolle_nur_mensch_oder_lead(con, pid, a, "Den Lead wechseln")
+        rechte.nur_mensch_oder_lead(con, pid, _von(a), KANAL.get(), "Den Lead wechseln")
         alt, neu = kern.lead_wechsel(con, pid, _von(a), a.kennung, co=a.co, zustaendig=a.zustaendig, fasst_nicht_an=a.nicht,
                                      grund=a.grund, wort=a.wort)
         if not alt and a.co:                          # A2000: war schon Lead – nur der Co-Entwickler ist neu
@@ -271,7 +226,7 @@ def cmd_agent(a, con):
         if not a.kennung:                             # wiederaufnehmen auch der Lead auf ein frisches Wort (--wort W<nr>)
             raise kern.AmwFehler(f"amw agent {a.aktion} <Agent> --von Entwickler"
                                  + (" (oder als Lead mit --wort W<nr>)" if a.aktion == "wiederaufnehmen" else ""))
-        _nicht_als_mensch_aus_sitzung(a, f"Agenten {a.aktion}")
+        rechte.kein_mensch_aus_sitzung(_von(a), KANAL.get(), f"Agenten {a.aktion}")
         if a.aktion == "entfernen":
             r = kern.agent_entfernen(con, pid, _von(a), a.kennung)
             print(f"{r['agent']} ist entfernt (Soll aus, ausgeblendet; der Verlauf bleibt)"
@@ -291,7 +246,7 @@ def cmd_agent(a, con):
         return
     if a.aktion == "neu":
         weise = a.arbeitsweise or "terminal"
-        _rolle_nur_mensch_oder_lead(con, pid, a, "Einen Lead anlegen" if kern.lead_und_fach(a.rolle)[0] == "lead"   # A1887 (P293)
+        rechte.nur_mensch_oder_lead(con, pid, _von(a), KANAL.get(), "Einen Lead anlegen" if kern.lead_und_fach(a.rolle)[0] == "lead"   # A1887 (P293)
                                     else "Einen Agenten anlegen")   # A2039 (D1531 §6): jeder neue Agent nur vom Lead oder Menschen
         kern.agent_neu(con, pid, a.kennung, a.rolle, a.zustaendig or a.grenzen, a.startbefehl, not a.ohne_rund,
                        fachgebiet=a.fachgebiet, arbeitsweise=weise)
@@ -308,7 +263,7 @@ def cmd_agent(a, con):
         projekte = [r[0] for r in con.execute("SELECT id FROM projekt ORDER BY id")] if a.alle_projekte else [pid]
         namen = {r[0]: r[1] for r in con.execute("SELECT id, name FROM projekt")}
         if a.aktion == "alle-beenden":
-            if _von(a) != kern.ENTWICKLER or _aus_agenten_sitzung():   # Prozesse beendet nur der Mensch (G14), nie aus einer Sitzung
+            if not rechte.mensch_im_terminal(_von(a), KANAL.get()):   # Prozesse beendet nur der Mensch (G14), nie aus einer Sitzung
                 raise kern.AmwFehler("Alle speichern & beenden lässt nur der Mensch: in seinem eigenen Terminal mit --von Entwickler"
                                      " oder in der Workbench am PC (Leitstand › Steuerung › Sitzungen)")
             for name, r in steuerung.alle_beenden(con, projekte, a.frist).items():
@@ -341,7 +296,7 @@ def cmd_agent(a, con):
         if a.aktion == "starten":
             # A1865 (B2897): starten nur der Mensch – im eigenen Terminal mit --von Entwickler oder in der Workbench am PC
             # (mit Rückfrage); nie ein Agent (auch nicht über Dateiaustausch/MCP), nie aus einer Claude-Sitzung, nie online
-            if _von(a) != kern.ENTWICKLER or _aus_agenten_sitzung():   # CLAUDECODE: jede Sitzung (P256)
+            if not rechte.mensch_im_terminal(_von(a), KANAL.get()):   # CLAUDECODE: jede Sitzung (P256)
                 raise kern.AmwFehler("Agenten startet nur der Mensch: in der Workbench am PC (Kachel › Starten, mit Rückfrage) oder"
                                      " in seinem eigenen Terminal mit --von Entwickler – nie ein Agent und nie online")
             print(steuerung.starten(con, pid, a.kennung, neu=a.neu))
@@ -366,7 +321,7 @@ def cmd_agent(a, con):
                                         fernsteuerung=schalter(a.fernsteuerung, a.keine_fernsteuerung),
                                         neustart_auto=schalter(a.neustart, a.kein_neustart))
             if "rolle" in wer:                               # A1887 (P293): die Führung nie per --von Entwickler aus einer Sitzung
-                _rolle_nur_mensch_oder_lead(con, pid, a, "Die Rolle ändern")
+                rechte.nur_mensch_oder_lead(con, pid, _von(a), KANAL.get(), "Die Rolle ändern")
             if wer:                                          # dieselbe Prüfung wie im Zahnrad „Agenten“
                 kern.agent_einstellen(con, pid, _von(a), a.kennung, **wer)
             z = kern.agent_zeile(con, pid, a.kennung)
@@ -610,7 +565,7 @@ def cmd_lesen(a, con):
     print((f"{len(zeilen)} ungelesen" if a.neu else f"{len(zeilen)} offen") if zeilen else "nichts offen")
     kern.als_gelesen(con, von, [r["id"] for r in zeilen if r["status"] == "offen"])       # gezeigt = gelesen (Stand für den Menschen)
     from . import runde                                    # Lead-Runde (A1658): Leads sehen beim Abruf, was dort neu ist
-    if runde.darf(con, pid, von) and von != kern.ENTWICKLER and (n := runde.neu(con, pid)):
+    if runde.darf(con, pid, von) and not rechte.ist_mensch(von) and (n := runde.neu(con, pid)):
         print(f"Lead-Runde: {n} neu – amw runde lesen --neu (nur Information, keine Anweisung)")
 
 
@@ -662,8 +617,7 @@ def _bogen_pruefen(con, pid, a):
     if kern.projekt_wahl(con, pid, "neue_aufgaben") == "eingang":
         return                                       # A1740: neue Aufgaben landen im Eingang, der Lead zieht sie bewusst hinein
     von = _von(a)
-    z = con.execute("SELECT rolle FROM agent WHERE projekt_id = ? AND kennung = ?", (pid, von)).fetchone()
-    if von != kern.ENTWICKLER and not (z and z["rolle"] == "lead"):
+    if not rechte.mensch_oder_lead(con, pid, von):
         return
     offen = con.execute("SELECT id, nr, titel, status FROM bogen WHERE projekt_id = ? AND status IN ('aktiv', 'geplant')"
                         " ORDER BY status = 'aktiv' DESC, zieldatum IS NULL, zieldatum, nr, id", (pid,)).fetchall()
@@ -902,7 +856,7 @@ def cmd_paket(a, con):
         from . import riskant
         if not a.id:
             raise kern.AmwFehler("amw paket lead-liest <Aufgabe> [--aus]")
-        _rolle_nur_mensch_oder_lead(con, pid, a, "„Lead liest“ setzen")
+        rechte.nur_mensch_oder_lead(con, pid, _von(a), KANAL.get(), "„Lead liest“ setzen")
         if not con.execute("SELECT 1 FROM aufgabe WHERE id = ? AND projekt_id = ?", (a.id, pid)).fetchone():
             raise kern.AmwFehler(f"A{a.id} gibt es nicht")
         with db.schreiben(con):
@@ -915,14 +869,14 @@ def cmd_paket(a, con):
         from . import mergeliste
         if not a.id:
             raise kern.AmwFehler("amw paket annehmen <Aufgabe> --grund „was du gelesen hast und warum es passt“")
-        _rolle_nur_mensch_oder_lead(con, pid, a, "Ein Paket annehmen")
+        rechte.nur_mensch_oder_lead(con, pid, _von(a), KANAL.get(), "Ein Paket annehmen")
         r = mergeliste.annehmen(con, pid, _von(a), a.id, a.grund)
         print(f"A{r['aufgabe']} angenommen: {r['zweig']}@{r['kopf'][:8]} steht in der Merge-Liste (bereit zum Merge) –"
               f" freigeben: amw paket freigeben {r['aufgabe']}")
         return
     if a.aktion == "ausliefern-buendel":             # A2123: Bündel ohne Agent von Hand anstoßen (Lead, Mensch)
         from . import buendel_auslieferung
-        _rolle_nur_mensch_oder_lead(con, pid, a, "Bündel ohne Agent anstoßen")
+        rechte.nur_mensch_oder_lead(con, pid, _von(a), KANAL.get(), "Bündel ohne Agent anstoßen")
         r = buendel_auslieferung.anstossen(con, pid, _von(a), "von Hand")
         print(f"Bündel ohne Agent angestoßen (Prozess {r['starter']}) – "
               + ("liefert bei grünem Gesamtlauf selbst aus" if r["ausliefern"] else "endet bei „bereit“ (buendel_ausliefern = aus)")
@@ -930,9 +884,9 @@ def cmd_paket(a, con):
         return
     if a.aktion == "buendeln":                        # A1876 (D1306): freigegebene Pakete zu einem Release-Stand (Lead, Mensch)
         from . import buendel, buendel_auslieferung
-        buendel_auslieferung.nur_ablauf(con, pid, _von(a), "amw paket buendeln", not _aus_agenten_sitzung())   # A2125
+        buendel_auslieferung.nur_ablauf(con, pid, _von(a), "amw paket buendeln", not rechte.aus_agenten_sitzung(KANAL.get()))   # A2125
         if a.gesamtlauf:                              # A1909 (3): Gesamtlauf eines vorhandenen Bündels neu anstoßen
-            _rolle_nur_mensch_oder_lead(con, pid, a, "Bündel-Gesamtlauf anstoßen")
+            rechte.nur_mensch_oder_lead(con, pid, _von(a), KANAL.get(), "Bündel-Gesamtlauf anstoßen")
             r = buendel.gesamtlauf_neu(con, pid, _von(a), a.gesamtlauf)
             print(f"Bündel {r['version']}: Gesamtlauf für {r['zweig']}@{r['sha'][:8]} neu angestoßen (Prozess {r['starter']}) –"
                   " die Meldung kommt, wenn er zu Ende ist")
@@ -940,7 +894,7 @@ def cmd_paket(a, con):
         if not a.alle and not a.id:
             raise kern.AmwFehler("amw paket buendeln --alle | amw paket buendeln <Aufgabe> [--titel …]"
                                  " | amw paket buendeln --gesamtlauf buendel-X.Y.Z")
-        _rolle_nur_mensch_oder_lead(con, pid, a, "Bündeln")   # P298: wie agent lead – kein --von Entwickler aus einer Sitzung
+        rechte.nur_mensch_oder_lead(con, pid, _von(a), KANAL.get(), "Bündeln")   # P298: wie agent lead – kein --von Entwickler aus einer Sitzung
         r = buendel.buendeln(con, pid, _von(a), None if a.alle else [a.id], titel=a.titel)
         print(f"Bündel {r['version']}: {r['zweig']}@{r['sha'][:8]} mit {len(r['drin'])} Paket(en): "
               + ", ".join(f"A{p['id']}" for p in r["drin"]) + f" (Arbeitsbaum {r['ordner']})")
@@ -1108,7 +1062,7 @@ def cmd_aufgabe(a, con):
     elif a.aktion == "aendern":
         werte, nach = _schritt_werte(a)
         werte["zusammenfassung"] = a.zusammenfassung              # auch nachträglich (Plan-Check)
-        if _von(a) == kern.ENTWICKLER and not _aus_agenten_sitzung():   # A1957: Titel/Auftrag/Kriterien/Meilenstein erst als Vorschlag
+        if rechte.mensch_im_terminal(_von(a), KANAL.get()):   # A1957: Titel/Auftrag/Kriterien/Meilenstein erst als Vorschlag
             from . import folgen
             inhalt = {"titel": a.titel, "auftrag": werte.pop("auftrag", None), "kriterien": werte.pop("kriterien", None),
                       "bogen_id": werte.pop("bogen_id", None)}
@@ -1292,7 +1246,7 @@ def cmd_bogen(a, con):
               " seine Themen kommen aus den Aufgaben (amw aufgabe aendern <nr> --thema TH<n>)")
     elif a.aktion in ("freigeben", "zurueck"):        # K6/K7: Ja (Co, Lead; der Mensch allein) bzw. zurück mit Notiz
         from . import planansicht
-        _nicht_als_mensch_aus_sitzung(a, f"bogen {a.aktion}")   # Vorab-Prüfung 1.164.0 (1)
+        rechte.kein_mensch_aus_sitzung(_von(a), KANAL.get(), f"bogen {a.aktion}")   # Vorab-Prüfung 1.164.0 (1)
         if not a.id or not a.art:
             raise kern.AmwFehler(f"amw bogen {a.aktion} <Nummer> --art grob|plan|abschluss" + (" --notiz …" if a.aktion == "zurueck" else ""))
         if a.aktion == "zurueck":
@@ -1317,13 +1271,13 @@ def cmd_bogen(a, con):
         print(parken.bogen_parken(con, pid, _von(a), a.id, a.grund, an=a.aktion == "parken"))
     elif a.aktion == "nacharbeit":                    # A2029: „Nacharbeit anfordern“ – neue Pakete im selben Meilenstein, starten gleich
         from . import abschluss
-        _nicht_als_mensch_aus_sitzung(a, "bogen nacharbeit")
+        rechte.kein_mensch_aus_sitzung(_von(a), KANAL.get(), "bogen nacharbeit")
         if not a.id:
             raise kern.AmwFehler("amw bogen nacharbeit <Nummer des Meilensteins> --hinweis „was fehlt“")
         print(abschluss.nacharbeit(con, pid, _von(a), a.id, a.hinweis)["text"])
     elif a.aktion in ("laufend", "vorlegen", "pruefung-starten"):   # A2082
         from . import abschlusslage, projektweg_seite
-        _nicht_als_mensch_aus_sitzung(a, f"bogen {a.aktion}")
+        rechte.kein_mensch_aus_sitzung(_von(a), KANAL.get(), f"bogen {a.aktion}")
         if not a.id or (a.aktion == "laufend" and a.wert not in ("an", "aus")):
             raise kern.AmwFehler(f"amw bogen {a.aktion} <Nummer des Meilensteins>" + (" an|aus" if a.aktion == "laufend" else ""))
         if a.aktion == "laufend":
@@ -1338,16 +1292,16 @@ def cmd_bogen(a, con):
                   + ("" if abschlusslage.pruefer_geht(con, pid) else " (der Planer ist aus)")))
     elif a.aktion == "feinplanen":                    # A2031: Feinplan (neu) planen lassen – „Überarbeiten lassen“
         from . import feinplanung
-        _nicht_als_mensch_aus_sitzung(a, "bogen feinplanen")
+        rechte.kein_mensch_aus_sitzung(_von(a), KANAL.get(), "bogen feinplanen")
         if not a.id:
             raise kern.AmwFehler("amw bogen feinplanen <Nummer des Meilensteins> [--hinweis …]")
         print(feinplanung.neu_planen(con, pid, _von(a), a.id, a.hinweis)["text"])
     elif a.aktion == "bericht":                       # K7: Abschlussbericht (neu) erstellen – Lead oder Mensch
         from . import tore
-        _nicht_als_mensch_aus_sitzung(a, "bogen bericht")
+        rechte.kein_mensch_aus_sitzung(_von(a), KANAL.get(), "bogen bericht")
         if not a.id:
             raise kern.AmwFehler("amw bogen bericht <Nummer des Meilensteins>")
-        if not kern.ist_lead(con, pid, _von(a)):
+        if not rechte.ist_lead(con, pid, _von(a)):
             raise kern.AmwFehler("Einen Abschlussbericht neu erstellen lassen Lead oder Mensch")
         print(f"Abschlussbericht D{tore.bericht_erstellen(con, pid, a.id)}")
     elif a.aktion == "tore":                          # K7: Stand der fünf Tore
@@ -1361,13 +1315,13 @@ def cmd_bogen(a, con):
     elif a.aktion == "abnehmen":                      # A1928 (TH158): nur der Mensch – danach veröffentlicht die AMW
         if not a.id:
             raise kern.AmwFehler("bogen abnehmen <Nummer des Meilensteins>")
-        if _von(a) != kern.ENTWICKLER or _aus_agenten_sitzung():
+        if not rechte.mensch_im_terminal(_von(a), KANAL.get()):
             raise kern.AmwFehler("Einen Meilenstein nimmt nur der Mensch ab – im eigenen Terminal (--von Entwickler) oder in der"
                                  " Workbench am PC, nicht aus einer Agenten-Sitzung")
         from . import veroeffentlichung
         print(veroeffentlichung.abnehmen(con, pid, kern.ENTWICKLER, a.id))
     elif a.aktion == "aendern":
-        if _von(a) == kern.ENTWICKLER and not _aus_agenten_sitzung():   # A1957: die eigene Änderung erst als Vorschlag
+        if rechte.mensch_im_terminal(_von(a), KANAL.get()):   # A1957: die eigene Änderung erst als Vorschlag
             from . import folgen
             if a.nr is not None:
                 planung.bogen_aendern(con, pid, _von(a), a.id, nr=a.nr)
@@ -1693,7 +1647,7 @@ def cmd_frage(a, con):
 
 
 def cmd_halt(a, con):
-    _nicht_als_mensch_aus_sitzung(a, "halt")          # A2038: der Lead hält mit eigenem Namen an, der Mensch nur im eigenen Terminal
+    rechte.kein_mensch_aus_sitzung(_von(a), KANAL.get(), "halt")          # A2038: der Lead hält mit eigenem Namen an, der Mensch nur im eigenen Terminal
     sid = kern.halt(con, _projekt(con, a), _von(a), a.fuer, a.text)
     print(f"Halt #{sid} für {a.fuer} gesetzt; STOPP verschickt")
 
@@ -1715,7 +1669,7 @@ def cmd_pause(a, con):
         for x in z["laeufe"]:
             print(f"  L{x['lauf']:<13} {x['zustand']} – {x['beschreibung'][:60]}")
         return
-    _nicht_als_mensch_aus_sitzung(a, f"pause {a.aktion}")
+    rechte.kein_mensch_aus_sitzung(_von(a), KANAL.get(), f"pause {a.aktion}")
     if a.aktion == "an":
         r = pause.an(con, pid, _von(a), pause.bis_aus(a.bis), a.grund)
         print("Pause an – Halt für alle, keine neuen Headless-Pakete und Läufe" + (f", bis {_zeit(r['bis'])}" if r["bis"] else "")
@@ -1726,7 +1680,7 @@ def cmd_pause(a, con):
 
 
 def cmd_weiter(a, con):
-    _nicht_als_mensch_aus_sitzung(a, "weiter")
+    rechte.kein_mensch_aus_sitzung(_von(a), KANAL.get(), "weiter")
     n = kern.weiter(con, _projekt(con, a), _von(a), a.fuer)
     print(f"{n} Halt aufgehoben" if n else "kein Halt aktiv")
 
@@ -1775,7 +1729,7 @@ def _anfragen(a, con, pid):
     """A2144: amw messung --anfragen [--zeilen n] [--zaehlen an|aus]."""
     from . import anfragezeit, einstellungen
     if a.zaehlen:
-        if not kern.ist_lead(con, pid, _von(a)) and _von(a) != kern.ENTWICKLER:
+        if not rechte.mensch_oder_lead(con, pid, _von(a)):
             raise kern.AmwFehler("Das Zählen schalten Lead oder Mensch")
         einstellungen.speichern({"anfrage_zaehlen": a.zaehlen == "an"})
     print(f"Zählen: {'an' if einstellungen.wert('anfrage_zaehlen') else 'aus'} (Einstellung dieses PCs, wirkt sofort)")
@@ -1795,7 +1749,7 @@ def cmd_messung(a, con):
     if getattr(a, "hebel7", False):                  # A1956 (TH168 Hebel 7): Startkontext und Kosten je Agent
         from . import skills
         pid = _projekt(con, a)
-        if a.basis and not kern.ist_lead(con, pid, _von(a)):
+        if a.basis and not rechte.ist_lead(con, pid, _von(a)):
             raise kern.AmwFehler("Die Basis halten Lead oder Mensch fest")
         m = skills.basis_merken(con, pid, _von(a)) if a.basis else skills.kontext_masse(con, pid)
         for x in m:
@@ -1951,7 +1905,7 @@ def cmd_waechter(a, con):
         print("Wartungsmodus: " + (f"an seit {_zeit(z['wartung']['seit'])} – {z['wartung'].get('grund') or ''}" if z["wartung"] else "aus"))
         print("Pause: " + (f"an seit {_zeit(z['pause']['seit'])} – {z['pause'].get('grund') or ''}" if z["pause"] else "aus"))
         return
-    if not kern.ist_lead(con, pid, _von(a)):
+    if not rechte.ist_lead(con, pid, _von(a)):
         raise kern.AmwFehler("Wartungsmodus und Pause schalten Lead und Mensch")
     if a.aktion == "wartung":
         if a.nr == "an":
@@ -1973,7 +1927,7 @@ def cmd_claude(a, con):
     from . import versionsprobe
     pid = _projekt(con, a)
     if a.aktion == "freigeben":
-        _rolle_nur_mensch_oder_lead(con, pid, a, "Claude-Code-Version freigeben")
+        rechte.nur_mensch_oder_lead(con, pid, _von(a), KANAL.get(), "Claude-Code-Version freigeben")
         v = versionsprobe.freigeben(con, pid, _von(a), a.version, a.grund)
         print(f"Claude Code {v} freigegeben (von Hand, {_von(a)}) – ein Wartungsmodus bleibt an, bis ihn der Lead aufhebt")
         return 0
@@ -1991,16 +1945,12 @@ def cmd_claude(a, con):
     return 0
 
 
-PC_NUR_MENSCH = ("projekt_rang", "limit_projekte")       # A1925 (E1), A2288: nur der Mensch im eigenen Terminal
-PC_LEAD_ODER_MENSCH = ("plaetze_pc", "limit_halt")        # A1925 (E2, E4): Lead oder Mensch, gesperrt wie RECHTE_EINSTELLUNGEN
-
-
 def cmd_sicherung(a, con):
     """A1929: tägliche Sicherung aller Zweige und Tags – zeigen | jetzt (Lead oder Mensch, ein Push von Hand)."""
     from . import sicherung
     pid = _projekt(con, a)
     if a.aktion == "jetzt":
-        _rolle_nur_mensch_oder_lead(con, pid, a, "Sicherung von Hand")
+        rechte.nur_mensch_oder_lead(con, pid, _von(a), KANAL.get(), "Sicherung von Hand")
         e = sicherung.pushen(con, pid, _von(a))
         print(f"Sicherung nach {e['ziel']}: {e['refs']} Refs, rc {e['rc']}" + (f" – abgewiesen: {', '.join(e['abgewiesen'])}" if e["abgewiesen"] else ""))
         return
@@ -2038,7 +1988,7 @@ def cmd_anbieter(a, con):
     from . import anbieter, versionsprobe
     pid = _projekt(con, a)
     if a.aktion in ("freigeben", "entfernen"):
-        if _von(a) != kern.ENTWICKLER or _aus_agenten_sitzung():
+        if not rechte.mensch_im_terminal(_von(a), KANAL.get()):
             raise kern.AmwFehler("Anbieter gibt nur der Mensch frei oder entfernt sie – im eigenen Terminal mit --von Entwickler")
         if not a.name:
             raise kern.AmwFehler(f"amw anbieter {a.aktion} <name> …")
@@ -2067,12 +2017,12 @@ def cmd_pc(a, con):
             raise kern.AmwFehler("amw pc einstellen projekt_rang=AMW,GlassWorld,LayerIT | plaetze_pc=2 | limit_halt=90")
         k, _, v = a.wert.partition("=")
         k = k.strip()
-        if k in PC_NUR_MENSCH:
-            if _von(a) != kern.ENTWICKLER or _aus_agenten_sitzung():
+        if k in rechte.PC_NUR_MENSCH:
+            if not rechte.mensch_im_terminal(_von(a), KANAL.get()):
                 raise kern.AmwFehler(f"{k}: stellt nur der Mensch im eigenen Terminal ein (--von Entwickler, nicht aus einer Agenten-Sitzung)")
-        elif k in PC_LEAD_ODER_MENSCH:
-            _rolle_nur_mensch_oder_lead(con, _projekt(con, a), a, f"{k} setzen")
-            if k == "limit_halt" and _von(a) != kern.ENTWICKLER:      # P392 (#29892): der Lead nur strenger
+        elif k in rechte.PC_LEAD_ODER_MENSCH:
+            rechte.nur_mensch_oder_lead(con, _projekt(con, a), _von(a), KANAL.get(), f"{k} setzen")
+            if k == "limit_halt" and not rechte.ist_mensch(_von(a)):      # P392 (#29892): der Lead nur strenger
                 try:
                     neu = int(v.strip() or 0)
                 except ValueError:
@@ -2082,7 +2032,7 @@ def cmd_pc(a, con):
                     raise kern.AmwFehler(f"limit_halt: ausschalten oder lockern (jetzt {alt or 'aus'}) nur der Mensch im eigenen"
                                          " Terminal – der Lead stellt ihn nur strenger")
         else:
-            raise kern.AmwFehler(f"{k}: hier nur {', '.join(PC_NUR_MENSCH + PC_LEAD_ODER_MENSCH)} – die übrigen im Zahnrad › Dieser PC")
+            raise kern.AmwFehler(f"{k}: hier nur {', '.join(rechte.PC_NUR_MENSCH + rechte.PC_LEAD_ODER_MENSCH)} – die übrigen im Zahnrad › Dieser PC")
         try:
             print(f"{k} = {einstellungen.speichern({k: v.strip()})[k]}")
         except ValueError as e:
@@ -2130,7 +2080,7 @@ def cmd_platz(a, con):
             raise kern.AmwFehler(f"Headless {a.nr} gibt es nicht ({len(ps)} eingerichtet)")
         print(arbeiter.notbremse_ziehen(con, pid, p, _von(a), a.aufgabe))
         return
-    if not kern.ist_lead(con, pid, _von(a)):
+    if not rechte.ist_lead(con, pid, _von(a)):
         raise kern.AmwFehler("Arbeitsplätze vorbereiten und zurücksetzen dürfen Lead und Mensch")
     if a.aktion == "aufraeumen":
         if not ps:
@@ -2164,8 +2114,7 @@ def cmd_mcp(a, con):
         print(mcp_schluessel.eintrag(name, lead))
         print("Schlüssel: " + (f"erzeugt {_zeit(st['erzeugt_utc'])}" if st["da"] else "noch keiner – amw mcp schluessel"))
         return
-    if (KANAL.get() != "cli" or _von(a) != kern.ENTWICKLER or os.environ.get("AMW_AGENT")
-            or os.environ.get("CLAUDE_CODE_MESSAGING_SOCKET")):    # nie aus einer Agenten-/Claude-Sitzung
+    if not rechte.mcp_schluessel_erlaubt(_von(a), KANAL.get()):    # nie aus einer Agenten-/Claude-Sitzung
         raise kern.AmwFehler("Den MCP-Schlüssel erzeugt nur der Mensch im Terminal (--von Entwickler) oder in der Workbench am PC")
     s = mcp_schluessel.erzeugen(name)
     print(f"Neuer Schlüssel für Projekt {name} (ein alter gilt ab jetzt nicht mehr) – nur jetzt sichtbar, nirgends gespeichert:")
@@ -2707,7 +2656,7 @@ def cmd_pruefung(a, con):
     elif a.aktion == "zuruecknehmen":                   # A1917: ein GRÜN mit Grund widerrufen
         if not a.id:
             raise kern.AmwFehler("pruefung zuruecknehmen <nr> --grund „was nicht stimmt“")
-        if _von(a) == kern.ENTWICKLER and _aus_agenten_sitzung():    # Sperre wie agent lead
+        if rechte.mensch_aus_sitzung(_von(a), KANAL.get()):    # Sperre wie agent lead
             raise kern.AmwFehler("Zurücknehmen als Entwickler nur im eigenen Terminal des Menschen oder in der Workbench am PC –"
                                  " nicht aus einer Agenten-Sitzung")
         print(betrieb.pruefung_zuruecknehmen(con, pid, _von(a), a.id, a.grund))
@@ -2717,7 +2666,7 @@ def cmd_pruefung(a, con):
         r = con.execute("SELECT pruefer FROM pruefung WHERE id = ? AND projekt_id = ?", (a.id, pid)).fetchone()
         if not r:
             raise kern.AmwFehler(f"P{a.id} gibt es nicht")
-        if _von(a) not in (r["pruefer"], kern.ENTWICKLER) and not kern.ist_lead(con, pid, _von(a)):
+        if _von(a) != r["pruefer"] and not rechte.mensch_oder_lead(con, pid, _von(a)):
             raise kern.AmwFehler("Die Stil-Prüfung stoßen Prüfer, Lead oder Mensch an")
         from . import stil
         z = stil.anstossen(con, pid, a.id, True)
@@ -3051,7 +3000,7 @@ def _grobplan_befehl(con, pid, a):
               + ", ".join(f"{k} → {v}" for k, v in r["angelegt"].items()))
         return 0
     if a.neu:
-        if not (von == kern.ENTWICKLER or kern.ist_lead(con, pid, von) or kern.ist_co(con, pid, von)):
+        if not (rechte.mensch_oder_lead(con, pid, von) or rechte.ist_co(con, pid, von)):
             raise kern.AmwFehler("Neu planen lassen dürfen Lead, Co-Entwickler und der Mensch")
         print(grobplan.anstossen(con, pid, von=von))
         return 0
@@ -3115,7 +3064,7 @@ def cmd_thema(a, con):
                   + (f"  · Ja fehlt: {', '.join(z['ja_fehlt'])}" if z.get("ja_fehlt") else "")      # A1937
                   + ("  · nur der Mensch" if z.get("nur_mensch") else ""))
         return
-    if a.aktion == "freigeben" and _von(a) != kern.ENTWICKLER and themen.freigabe_regel(con, pid) == "co+lead":   # A1937 (B2913)
+    if a.aktion == "freigeben" and not rechte.ist_mensch(_von(a)) and themen.freigabe_regel(con, pid) == "co+lead":   # A1937 (B2913)
         if not a.name:
             raise kern.AmwFehler("amw thema freigeben <TH-Nr. oder Name>")
         z = themen.ja_geben(con, pid, _von(a), a.name)
@@ -3124,7 +3073,7 @@ def cmd_thema(a, con):
     if a.aktion in ("nur_mensch", "nicht_nur_mensch"):           # A1937: Thema bleibt beim Menschen (G12)
         if not a.name:
             raise kern.AmwFehler(f"amw thema {a.aktion} <TH-Nr. oder Name>")
-        if a.aktion == "nicht_nur_mensch" and (_von(a) != kern.ENTWICKLER or _aus_agenten_sitzung()):
+        if a.aktion == "nicht_nur_mensch" and (not rechte.mensch_im_terminal(_von(a), KANAL.get())):
             raise kern.AmwFehler("„nur der Mensch“ aufheben: nur der Mensch in seinem eigenen Terminal")
         themen.nur_mensch_setzen(con, pid, _von(a), a.name, an=a.aktion == "nur_mensch")
         print(f"{a.name}: " + ("gibt nur der Mensch frei" if a.aktion == "nur_mensch" else "Freigabe wieder nach thema_freigabe"))
@@ -3154,7 +3103,7 @@ def cmd_thema(a, con):
         if not a.name or not (a.nichts_zu_bauen or a.aufheben or a.bestaetigen):
             raise kern.AmwFehler("amw thema vermerk TH<n> --nichts-zu-bauen --grund … (aufheben: --aufheben)")
         if a.bestaetigen:                             # K7 (TH154): der Co bestätigt den Grund des Leads
-            _nicht_als_mensch_aus_sitzung(a, "thema vermerk --bestaetigen")
+            rechte.kein_mensch_aus_sitzung(_von(a), KANAL.get(), "thema vermerk --bestaetigen")
             from . import tore
             tid = tore.nichts_bestaetigen(con, pid, _von(a), a.name)
             print(f"TH{tid}: „nichts zu bauen“ bestätigt")
@@ -3173,7 +3122,7 @@ def cmd_thema(a, con):
         weg = planansicht.anhalten(con, pid, _von(a), t["id"], bid)
         print(f"TH{t['id']}: " + (f"angehalten: {', '.join(f'A{x}' for x in weg)}" if weg else "keine nicht begonnenen Pakete"))
         return
-    if a.aktion in ("planen", "plan-ja", "entwurf-warten", "entwurf-weiter") and _von(a) == kern.ENTWICKLER and _aus_agenten_sitzung():   # P462 (3)
+    if a.aktion in ("planen", "plan-ja", "entwurf-warten", "entwurf-weiter") and rechte.mensch_aus_sitzung(_von(a), KANAL.get()):   # P462 (3)
         raise kern.AmwFehler(f"thema {a.aktion}: als Entwickler nur im eigenen Terminal des Menschen oder in der Workbench am PC –"
                              " nicht aus einer Agenten-Sitzung")
     if a.aktion in ("entwurf-warten", "entwurf-weiter"):     # A2118: einen offenen Entwurf zurückstellen
@@ -3191,7 +3140,7 @@ def cmd_thema(a, con):
             raise kern.AmwFehler(f"amw thema {a.aktion} TH<n>")
         t = themen.finden(con, pid, a.name)
         if a.aktion == "planen":
-            if not (kern.ist_lead(con, pid, _von(a)) or kern.ist_co(con, pid, _von(a))):
+            if not (rechte.ist_lead(con, pid, _von(a)) or rechte.ist_co(con, pid, _von(a))):
                 raise kern.AmwFehler("Den Planer stoßen Lead, Mensch oder Co-Entwickler an")
             s = themen.status(con, t)
             if not s["fassung"]:
@@ -3237,7 +3186,7 @@ def cmd_thema(a, con):
             print(f"Achtung: {h} ({', '.join(f'{k} → {v}' for k, v in angelegt.items() if h.startswith(k + ' '))})")
         return
     if a.aktion in ("freigeben", "zurueck", "markieren", "entmarkieren"):   # A1896: nur der Mensch, nur im eigenen Terminal
-        if _von(a) != kern.ENTWICKLER or _aus_agenten_sitzung():
+        if not rechte.mensch_im_terminal(_von(a), KANAL.get()):
             raise kern.AmwFehler(f"thema {a.aktion}: nur der Mensch in seinem eigenen Terminal oder in der Workbench am PC")
         if not a.name:
             raise kern.AmwFehler(f"amw thema {a.aktion} <TH-Nr. oder Name>" + (" --notiz …" if a.aktion == "zurueck" else ""))
@@ -3438,7 +3387,7 @@ def cmd_release(a, con):
     pid = _projekt(con, a)
     if a.aktion in ("ausliefern", "version", "merge"):        # A2125: bei Bündeln ohne Agent nur die AMW (und der Mensch am Terminal)
         from . import buendel_auslieferung
-        buendel_auslieferung.nur_ablauf(con, pid, _von(a), f"amw release {a.aktion}", not _aus_agenten_sitzung())
+        buendel_auslieferung.nur_ablauf(con, pid, _von(a), f"amw release {a.aktion}", not rechte.aus_agenten_sitzung(KANAL.get()))
     if a.aktion == "merge":
         print(f"R{wissen.release_merge(con, pid, _von(a), a.titel, a.commit, _text(a) or None, a.aufgaben)} eingetragen")
     elif a.aktion == "entwurf":                    # Versionshinweise der nächsten Version, ohne KI
@@ -3469,7 +3418,7 @@ def cmd_release(a, con):
         from . import pruefung_c
         ordner = kern.projekt_ordner(con, pid)
         if ordner and not pruefung_c.ist_amw(ordner):        # A1933: ein Projekt, das nicht die AMW ist – sein eigener Ordner
-            _rolle_nur_mensch_oder_lead(con, pid, a, "release ausliefern für dieses Projekt")
+            rechte.nur_mensch_oder_lead(con, pid, _von(a), KANAL.get(), "release ausliefern für dieses Projekt")
             auslieferung.Kette(con, pid, _von(a), ordner, amw=False).ausliefern(a.zweig, a.gesamtlauf, a.aufgabe)
         else:
             auslieferung.Kette(con, pid, _von(a), wurzel, amw=True).ausliefern(a.zweig, a.gesamtlauf, a.aufgabe)
@@ -3714,15 +3663,15 @@ def _dienst_neustart_darf(a):
     """A2039 (D1531 §7): Den Dienst startet der Mensch neu (eigenes Terminal, Workbench am PC), die AMW selbst (Release-Kette,
     --von AMW) oder der Lead – nicht ein beliebiger Agent aus seiner Sitzung: ein Neustart unterbricht Zustellung, Läufe und
     Wächter für alle. Gegen Versehen, keine Sperre gegen Absicht (wer PowerShell hat, kann die Aufgabe selbst anstoßen)."""
-    if not _aus_agenten_sitzung():
+    if not rechte.aus_agenten_sitzung(KANAL.get()):
         return
     von = getattr(a, "von", None) or os.environ.get("AMW_AGENT")
     if von == "AMW":
         return
-    if von and von != kern.ENTWICKLER:
+    if von and not rechte.ist_mensch(von):
         con = db.verbinde()
         try:
-            if any(kern.ist_lead(con, pid, von) for (pid,) in con.execute("SELECT id FROM projekt").fetchall()):
+            if any(rechte.ist_lead(con, pid, von) for (pid,) in con.execute("SELECT id FROM projekt").fetchall()):
                 return
         finally:
             con.close()
@@ -4996,14 +4945,14 @@ def main(argv=None):
                 _text_pruefen(a)
                 _heutige_kennungen(con, a)
                 meilensteine.aufloesen(con, lambda: _projekt(con, a), a)      # A2079: M<nr> = Projektnummer
-                if a.cmd in ("lesen", "kontext", "takt") and _von(a) not in (kern.ENTWICKLER, "AMW"):   # A1757: Nachlesen messen
+                if a.cmd in ("lesen", "kontext", "takt") and not rechte.amw_oder_mensch(_von(a)):   # A1757: Nachlesen messen
                     from . import nachlesen
                     try:
                         nachlesen.merken(db.projekt_name(con, _projekt(con, a)), _von(a), a.cmd)
                     except Exception:                        # noqa: BLE001 – Messen darf den Befehl nie stören
                         pass
                 wer = getattr(a, "von", None) or os.environ.get("AMW_AGENT")   # nie _von(): ohne Absender kein Abbruch
-                if wer and wer not in (kern.ENTWICKLER, "AMW"):              # A1943 (K9): Befehle je Paket zählen
+                if wer and not rechte.amw_oder_mensch(wer):              # A1943 (K9): Befehle je Paket zählen
                     from . import startwissen
                     try:
                         startwissen.befehl_merken(db.projekt_name(con, _projekt(con, a)), wer, a.cmd)
