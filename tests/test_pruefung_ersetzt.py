@@ -9,7 +9,7 @@ import io
 import os
 import unittest
 
-from amw import betrieb, cli, db, dienst, kern, verlauf, wartegrund, workbench
+from amw import betrieb, cli, db, dienst, kern, leitstand_protokoll, verlauf, wartegrund, workbench
 from tests.test_a2169_pruefung_veraltet import Grund
 
 
@@ -89,6 +89,17 @@ class Ersetzt(Grund):
         self.assertEqual([p["ergebnis"] for p in a["pruefungen"]], ["ersetzt"])
         b = workbench.daten_aufgabe(self.con, self.pid, self.andere)
         self.assertEqual([p["ergebnis"] for p in b["pruefungen"]], ["rot"])                # echtes Rot bleibt rot
+
+    def test_leitstand_protokoll_zeigt_ersetzt(self):
+        """P1022: das Live-Protokoll des Leitstands erkannte nur „veraltet – …“ – neue ersetzte Bitten standen dort als rot."""
+        per_befehl, per_a2169, echt = self.bitte(), self.bitte(), self.bitte(aid=self.andere, zweig="b1")
+        betrieb.pruefung_ersetzt(self.con, self.pid, "CC1", per_befehl, "a1-b@" + "2" * 40)
+        neu = self.bitte(zweig="a1-c", sha="3" * 40)
+        betrieb.pruefung_ergebnis(self.con, self.pid, "TL", neu, "gruen")                 # A2169 schließt per_a2169 als „ersetzt – …“
+        betrieb.pruefung_ergebnis(self.con, self.pid, "TL", echt, "rot", "Test fehlt")
+        ende = {e["gegenstand"]: e["was"] for e in leitstand_protokoll.strom(self.con, self.pid) if e["art"] == "pruefung"
+                and e["was"] != "gestellt"}
+        self.assertEqual(ende, {f"P{per_befehl}": "ersetzt", f"P{per_a2169}": "ersetzt", f"P{neu}": "gruen", f"P{echt}": "rot"})
 
     def test_versionsnummer_frei(self):
         alt = self.bitte()

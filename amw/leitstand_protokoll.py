@@ -5,7 +5,7 @@ strom(con, pid, grenze=GRENZE) → [{"id", "zeit_utc", "art", "was", "projekt", 
 Arten (ARTEN) und was darin vorkommt:
 - entscheidung: Entscheidungen der Verteilung – verteilt (an wen), headless_start (von Hand oder von der AMW); wie
   leitstand_daten.entscheidungen, aber ohne Satz und ohne Wächter (der steht als eigene Art).
-- pruefung: Prüfbitte gestellt, gruen, rot, ersetzt (rot mit „veraltet – …“, betrieb.pruefungen_veraltet); grund = Bemerkung.
+- pruefung: Prüfbitte gestellt, gruen, rot, ersetzt (rot mit „ersetzt – …“ oder alt „veraltet – …“, betrieb.ist_ersetzt – A2219); grund = Bemerkung.
 - rueckmeldung: paket_ergebnis (was = Status der Meldung, Feld herkunft: p | agent) und die E-Zeile der Entscheidung (was = Zeile, z. B. E7).
 - waechter: Absage des Wächters (Text „A… nicht gestartet, Regel N: …“), Feld regel, grund = Text der Regel.
 - lauf: gestartet, fertig (auch abgebrochen, Feld status) mit rc; gegenstand L-Nummer; grund nur bei rot
@@ -24,7 +24,6 @@ from . import abschluss as _abschluss, paketliste, pause, verlauf_quellen, waech
 GRENZE = 100
 ARTEN = ("entscheidung", "pruefung", "rueckmeldung", "waechter", "lauf", "halt", "abschluss")
 HEADLESS = "Headless"
-VERALTET = "veraltet – "                        # so beginnt die Bemerkung einer überholten Prüfbitte (betrieb.pruefungen_veraltet)
 EREIGNISSE = {"verteilt": "entscheidung", "headless_start": "entscheidung", "paket_ergebnis": "rueckmeldung",
               "paket_entscheidung": "rueckmeldung", "waechter": "waechter", pause.AN: "halt", pause.AUS: "halt",
               "waechter_weiter": "halt", "abschluss_ergebnis": "abschluss", "abschluss_bericht": "abschluss"}
@@ -100,6 +99,7 @@ def _ereignisse(con, pid, projekt, grenze):
 
 
 def _pruefungen(con, pid, projekt, grenze):
+    from .betrieb import ist_ersetzt                  # A2219: eine Stelle für „ersetzt“ (betrieb lädt viel – erst hier)
     aus = []
     for r in con.execute("SELECT id, aufgabe_id, bauer, pruefer, ergebnis, bemerkung, angefragt_utc, ergebnis_utc FROM pruefung WHERE projekt_id = ?"
                          " ORDER BY max(angefragt_utc, coalesce(ergebnis_utc, '')) DESC, id DESC LIMIT ?", (pid, grenze)):
@@ -107,7 +107,7 @@ def _pruefungen(con, pid, projekt, grenze):
         aus.append(_eintrag("p", r["id"], r["angefragt_utc"], "pruefung", "gestellt", projekt, f"P{r['id']}", paket, r["bauer"]))
         if r["ergebnis"] in ("gruen", "rot") and r["ergebnis_utc"]:
             bem = r["bemerkung"] or ""
-            was = "ersetzt" if r["ergebnis"] == "rot" and bem.startswith(VERALTET) else r["ergebnis"]
+            was = "ersetzt" if ist_ersetzt(r) else r["ergebnis"]          # A2219: „ersetzt – …“ und die alten „veraltet – …“
             aus.append(_eintrag("p", r["id"], r["ergebnis_utc"], "pruefung", was, projekt, f"P{r['id']}", paket, r["pruefer"], _kurz(bem), ende=True))
     return aus
 
