@@ -43,7 +43,7 @@ class Wege(Grund):
 
     def test_aufgabe_verworfen(self):
         teile = self.alles_offen()
-        kern.aufgabe_status(self.con, self.pid, "TL", self.aid, "verworfen", bemerkung="doppelt")
+        kern.aufgabe_status(self.con, self.pid, "TL", self.aid, "verworfen", beleg="abc1234", bemerkung="doppelt")
         self.pruefe_zu(*teile)
 
     def test_feinplan_fassung_ersetzt(self):
@@ -77,7 +77,7 @@ class Sammel(Grund):
         sammel = self.weckruf(f"Bündel: A{self.aid}, A{self.andere} bereit", aid=self.aid, an="TL")
         kern.aufgabe_status(self.con, self.pid, "CC1", self.aid, "fertig", beleg="abc1234", zusammenfassung="fertig")
         self.assertTrue(self.offen(sammel))
-        kern.aufgabe_status(self.con, self.pid, "TL", self.andere, "verworfen", bemerkung="doppelt")
+        kern.aufgabe_status(self.con, self.pid, "TL", self.andere, "verworfen", beleg="abc1234", bemerkung="doppelt")
         self.assertFalse(self.offen(sammel))                                                 # mit dem letzten genannten Paket zu
 
     def test_nur_genau_die_nummer(self):
@@ -109,13 +109,13 @@ class Luecken(Grund):
         nid = self.frage()
         kern.aufgabe_status(self.con, self.pid, "CC1", self.aid, "fertig", beleg="abc1234", zusammenfassung="fertig")
         self.assertTrue(self.offen(nid))                                                     # A{andere} noch ohne Thema
-        kern.aufgabe_status(self.con, self.pid, "TL", self.andere, "verworfen", bemerkung="doppelt")
+        kern.aufgabe_status(self.con, self.pid, "TL", self.andere, "verworfen", beleg="abc1234", bemerkung="doppelt")
         self.assertFalse(self.offen(nid))
 
     def test_thema_seite_in_der_dienstrunde(self):
         themen.freigeben(self.con, self.pid, kern.ENTWICKLER, self.tid)
         for a in (self.aid, self.andere):
-            kern.aufgabe_status(self.con, self.pid, "TL", a, "verworfen", bemerkung="weg")
+            kern.aufgabe_status(self.con, self.pid, "TL", a, "verworfen", beleg="abc1234", bemerkung="weg")
         themen.luecken_melden(self.con, self.pid)                                            # nur: Thema ohne Paket
         nid = self.frage()
         self.assertTrue(self.offen(nid))
