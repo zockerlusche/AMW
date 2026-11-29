@@ -60,6 +60,8 @@ GESPERRT = (
     ("amw/herausnehmen.py", "fest", "Agent herausnehmen und freigeben – wer darf, Mensch geht vor Lead (A2095)"),
     ("amw/anbieter_schluessel.py", "fest", "apiKeyHelper – gibt nur freigegebene Schlüsseldateien aus (A1931)"),
     ("amw-anbieter-schluessel.py", "fest", "apiKeyHelper (A1931)"),
+    ("amw/bestand_lesen.py", "fest", "Lese-Agent für den Bestand eines neuen Projekts – startet claude -p (A2110)"),
+    ("amw/vorlagen/bestand-sichten.md", "fest", "Vorlage des Lese-Agenten: Rolle, Ziel, Grenzen, Schema (A2110)"),
     ("amw/fragentopf.py", "fest", "Fragen-Topf – Push-Takt, Frist, weckt Lead und Agenten (A1945)"),
     ("amw-stil.py", "fest", "Stil-Leser (A1973)"),
     ("amw/vorpruefung.py", "fest", "Sprachprüfung jeder Prüfbitte – startet einen losgelösten Lauf (A2004)"),

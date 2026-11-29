@@ -2126,6 +2126,8 @@ def kontext(con, pid, kennung):
     if tz:
         z.append(tz)
     z += themen.kontext_zeilen(con, pid, kennung)
+    from . import bestand_lesen                      # A2110: bestätigter Bestand (nicht umgewandelt, nur lesen)
+    z += bestand_lesen.kontext_zeilen(con, pid)
     boegen, gefuehrt = fuehrt(con, pid, kennung)
     if boegen or gefuehrt:
         z.append("Du führst (federführend – Prüfergebnisse, Merge-Bitten, Fragen dazu kommen zu dir): " + "; ".join(

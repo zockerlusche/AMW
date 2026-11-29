@@ -320,6 +320,21 @@ def _ausfuehren(con, pid, weg, daten, kanal="seite", speicher=None):
         if kanal != "seite":
             raise Ungueltig("Den Connector richtest du am PC ein")
         return konnektor_stand(con, pid)
+    if weg in ("/api/bestand/vorschau", "/api/bestand/starten", "/api/bestand/bestaetigen"):   # A2110: Bestand sichten lassen
+        if kanal != "seite":
+            raise Ungueltig("Einen Bestand sichten lässt du am PC")
+        from . import bestand_lesen
+        try:
+            if weg == "/api/bestand/bestaetigen":
+                return bestand_lesen.bestaetigen(con, pid, kern.ENTWICKLER, int(daten.get("sichtung") or 0),
+                                                 daten.get("themen"), daten.get("bestand"))
+            if weg == "/api/bestand/vorschau":
+                return bestand_lesen.vorschau(con, pid, kern.ENTWICKLER, daten.get("ordner"), daten.get("arbeitsordner"))
+            usd = daten.get("usd_gesehen")
+            return bestand_lesen.starten(con, pid, kern.ENTWICKLER, daten.get("ordner"), daten.get("arbeitsordner"),
+                                         usd if usd is not None else ("unbekannt" if daten.get("gesehen") else None))
+        except (kern.AmwFehler, ValueError, TypeError, OSError) as e:
+            raise Ungueltig(str(e)) from None
     if weg == "/api/mcp/schluessel":                 # A1826: neuer MCP-Schlüssel – nur der Mensch am PC, Klartext einmal
         if kanal == "netz":
             raise Ungueltig("Den MCP-Schlüssel erzeugst du am PC")
