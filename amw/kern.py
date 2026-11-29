@@ -1554,6 +1554,9 @@ def aufgabe_status(con, pid, von, aid, status, beleg=None, wartet_auf=None, beme
              else _aufgabe_fuer_aenderung(con, pid, von, aid))
         if not a:
             raise AmwFehler(f"Aufgabe A{aid} gibt es nicht")
+        if a["status"] in ("fertig", "verworfen") and neu in ("laeuft", "wartet", "blockiert"):   # A2175 (TH163 F2): Endzustand
+            raise AmwFehler(f"A{aid} ist {a['status']} – Folgearbeit: amw aufgabe nachtrag {aid} --titel … --auftrag …"
+                            " (neue Aufgabe mit Bezug)")
         if automatik != "pruefpunkt" and neu in ("fertig", "verworfen"):
             from . import zwischenpruefung           # A2096: ein Prüfpunkt geht nur über das Ja des Menschen bzw. „entfernen“ – auch nicht
             zwischenpruefung.sperre(con, pid, aid, neu)      # mit der Auslieferung oder einem gemergten PR

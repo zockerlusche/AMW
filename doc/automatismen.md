@@ -317,6 +317,8 @@ den Coder, der Coder auf das Merge-OK. Und eine Bitte als Info weckte den Lead n
 
 - `amw aufgabe wartet|blockiert <nr> --auf <Verweise>`. Ohne `--auf` lehnt die AMW ab, Freitext allein (`--wartet-auf`)
   reicht nicht. Eine neue, noch nicht begonnene Aufgabe steht ohne Grund auf „wartet“ (= zu tun).
+- **Endzustand (A2175, TH163 F2):** `wartet`, `blockiert` und `start` auf einer fertigen oder verworfenen Aufgabe lehnt die AMW
+  mit einem Satz ab („A… ist fertig – Folgearbeit: amw aufgabe nachtrag …“), auch für den Lead – wie beim Posten mit `--aufgabe`.
 
   | Verweis | erledigt, wenn … |
   |---|---|
