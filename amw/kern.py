@@ -690,7 +690,7 @@ def projekt_einstellen(con, pid, von, **werte):
                     e.pop(k, None)
                 continue
             if k == "sdk_python":                        # A2323: Python der SDK-venv – führt Code aus, also nur der Mensch
-                if von != ENTWICKLER:
+                if not rechte.ist_mensch(von):
                     raise AmwFehler("sdk_python: stellt nur der Mensch (--von Entwickler)")
                 v = str(v or "").strip().strip('"')
                 if v and not (os.path.isfile(v) and os.path.basename(v).lower() in ("python.exe", "python", "python3")):
