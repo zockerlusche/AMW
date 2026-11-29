@@ -13,6 +13,8 @@ Ein losgelöster Prozess (`python -m amw.buendel_auslieferung <projekt>`, der Di
    Prüfer, Meldung mit den Befehlen).
 5. Rot → teilen (A2122): jede Teilmenge wird mit Versions-Commit als losgelöster Commit (ohne Zweig) gebaut und gerechnet, höchstens
    TEILUNGEN_MAX Teilungsläufe. Die grün gelaufene Menge geht weiter wie in 4 – genau dieser Stand bekommt den Zweig.
+   A2298: Pakete, die voneinander abhängen (nach, Wartegrund A<n>, Testdatei nennt ein Modul des anderen – zusammen()), bleiben in
+   einem Teil. Ist ein Teil im Wächter rot (waechter_fehler), wird nicht weiter geteilt: der Lead bekommt die Wächter-Fehler.
 Nach jedem Schritt: gilt eine Pause oder ein Wartungsmodus, den nicht diese Auslieferung gesetzt hat, endet sie. Bricht sie ab, wo auch
 immer: der Arbeitsbaum steht wieder auf main, main bewegt nur die Kette, ein Wartungsmodus dieser Auslieferung wird aufgehoben, und
 der Lead bekommt eine Meldung mit Stand und Zweig. Ende immer mit buendel_ende.
@@ -33,6 +35,7 @@ abgebrochen; buendel_befund {"aufgabe", "art": konflikt|rot, …}; buendel_ablau
 import calendar
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -80,6 +83,51 @@ def _melden(con, pid, kurz, text):
     lead = kern.lead(con, pid) or kern.ENTWICKLER
     with db.schreiben(con):
         kern._posten(con, pid, "AMW", lead, "meldung", kurz[:200], text)
+
+
+def zusammen(con, pid, repo, drin):
+    """A2298: Paare (a, b) aus dem Bündel, die beim Teilen zusammen bleiben (dazu kommt „nach“ aus buendel._vor):
+    - a wartet (oder wartete) auf A<b> (wartegrund, Art aufgabe);
+    - eine Testdatei, die a ändert, nennt in einer neuen Zeile ein Modul amw/<name>.py, das b ändert oder anlegt – etwa die
+      Einordnung neuer Module in test_sperrliste. Lässt sich ein Paket nicht lesen (git), fehlt nur sein Paar."""
+    from . import riskant
+    ids = [p["id"] for p in drin]
+    paare = set()
+    if ids:
+        for a, bezug in con.execute(f"SELECT aufgabe_id, bezug FROM wartegrund WHERE art = 'aufgabe' AND aufgabe_id IN "
+                                    f"({','.join('?' * len(ids))})", ids):
+            m = re.fullmatch(r"A(\d+)", (bezug or "").strip())
+            if m and int(m.group(1)) in ids and int(m.group(1)) != a:
+                paare.add((a, int(m.group(1))))
+    module, tests = {}, {}
+    for p in drin:
+        try:
+            basis = subprocess.run(["git", "-C", repo, "merge-base", "main", p["kopf"]], capture_output=True, text=True, timeout=120,
+                                   stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout.strip()
+            d = riskant.aus_git(["git", "-C", repo], basis, p["kopf"])
+        except Exception:                                              # noqa: BLE001 – ohne Diff kein Paar, das Teilen geht trotzdem
+            continue
+        module[p["id"]] = {f[4:-3] for f in d["geaendert"] if f.startswith("amw/") and f.endswith(".py") and "/" not in f[4:]}
+        tests[p["id"]] = [z for f, z in d["plus"] if f.startswith("tests/") and f.endswith(".py")]
+    for a, zeilen in tests.items():
+        for b, namen in module.items():
+            if a != b and any(re.search(rf"\bamw\b.*\b{re.escape(n)}\b", z) for n in namen for z in zeilen):
+                paare.add((a, b))
+    return sorted(paare)
+
+
+def waechter_fehler(con, pid, lid):
+    """A2298: brach der Gesamtlauf L<lid> nach den Wächtern ab (testlauf: „!! Wächter rot“), die Fehlerzeilen daraus – sonst ""."""
+    from . import betrieb, laufdienst
+    try:
+        with open(laufdienst.ergebnis_pfad(betrieb.lauf_zeile(con, pid, lid)), encoding="utf-8", errors="replace") as f:
+            text = f.read()
+    except Exception:                                                  # noqa: BLE001 – ohne Ausgabe kein Wächter-Befund
+        return ""
+    if "!! Wächter rot" not in text:
+        return ""
+    zeilen = [z.strip() for z in text.splitlines() if re.match(r"(FAIL|ERROR): ", z.strip())]
+    return "; ".join(zeilen[:8]) or "Wächter rot (ohne Fehlerzeile)"
 
 
 def gruen_ins_buendel(con, pid, p, ergebnis):
@@ -362,7 +410,7 @@ def runde(con, jetzt=None, starten=None):
 class Lauf:
     """Ein Durchgang. rechnen(stand) → (rc, lauf, Grund) ist der Gesamtlauf (Tests: eine Attrappe); kette(zweig, lauf) liefert aus."""
 
-    def __init__(self, con, pid, rechnen=None, kette=None, warte=None):
+    def __init__(self, con, pid, rechnen=None, kette=None, warte=None, waechter=None):
         from . import buendel
         self.con, self.pid = con, pid
         self.e = buendel.einstellungen(con, pid)
@@ -373,6 +421,7 @@ class Lauf:
         self.rechnen = rechnen or self._rechnen
         self.kette = kette or self._kette
         self.warte = warte
+        self.waechter = waechter or (lambda lid: waechter_fehler(con, pid, lid))       # A2298: Wächter-Fehler eines Teil-Laufs
         self.ausliefern = kern.projekt_wahl(con, pid, SCHALTER) == "an" and ist_amw(con, pid)   # andere Projekte: bis „bereit“
         self.zweig = None
         self.erledigt = []
@@ -520,13 +569,20 @@ class Lauf:
                 return {"ok": None, "meldung": grund}
             gelaufen[tuple(ids)] = (s, l)
             buendel.baum_auf(self.repo, self.ziel, self.daten, "main")
-            return {"ok": rc == 0, "meldung": f"Gesamtlauf L{l} rc {rc}"}
+            return {"ok": rc == 0, "meldung": f"Gesamtlauf L{l} rc {rc}", "waechter": self.waechter(l) if rc else ""}
         vor = {p["id"]: buendel._vor(self.con, p["id"]) for p in r["drin"]}
-        t = buendel_teilen.teilen(r["drin"], pruefer, vor)
+        paare = zusammen(self.con, self.pid, self.repo, r["drin"])                               # A2298
+        t = buendel_teilen.teilen(r["drin"], pruefer, vor, paare)
         for b in t["befunde"]:
             befund(self.con, self.pid, b, "rot", {k: b.get(k) for k in ("agent", "zweig", "kopf", "meldung", "nach")})
         self.schritt("geteilt", schritt="geteilt", status=t["status"], frei=[p["id"] for p in t["frei"]],
-                     befunde=[b["aufgabe"] for b in t["befunde"]], wartet=[p["id"] for p in t["wartet"]], laeufe=t["laeufe"], lauf=lid)
+                     befunde=[b["aufgabe"] for b in t["befunde"]], wartet=[p["id"] for p in t["wartet"]], laeufe=t["laeufe"], lauf=lid,
+                     zusammen=paare)
+        if t["status"] == buendel_teilen.WAECHTER:                                              # A2298: Befund an den Lead
+            drin = ", ".join("A" + str(p["id"]) for p in r["drin"])
+            _melden(self.con, self.pid, "Bündel: Teil im Wächter rot – nicht weiter geteilt",
+                    f"{t['meldung']}\nIm Bündel: {drin} · Teil-Läufe: {len(t['laeufe'])}\n"
+                    "Die Wächter-Fehler gelten für jeden Teil mit diesen Paketen – bitte das Paket mit dem Fehler zurückgeben.")
         if t["status"] != buendel_teilen.GETEILT or not t["frei"]:
             raise Abbruch(f"Bündel rot, Teilen ohne grünes Ergebnis ({t['status']}: {t['meldung'] or 'kein Paket grün'})")
         s, l = gelaufen[tuple(p["id"] for p in t["frei"])]

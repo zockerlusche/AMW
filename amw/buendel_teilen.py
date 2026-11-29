@@ -11,12 +11,17 @@
   Fällen wird nichts freigegeben; schon feststehende Befunde bleiben.
 - Pakete der Release-Kette (Regel release_main aus buendel_zusammensetzen) sind als „Lead liest“ markiert, ebenso Pakete ohne
   Einordnung. Ist eines davon unter den grünen, gibt der Lead die Menge frei, sonst die AMW.
+- Zusammen (A2298): Pakete, die voneinander abhängen (vor, dazu die Paare aus `zusammen` – Wartegrund A<n>, Testdatei nennt ein Modul
+  des anderen), bilden eine Gruppe; halbiert wird nur zwischen Gruppen. Eine schuldige Gruppe geht als Befund je Paket heraus
+  („gruppe“ nennt die anderen) – sonst trennte das Teilen eine Korrektur von dem, was sie korrigiert, und alle Teile wären rot.
+- Wächter (A2298): meldet der Prüfer bei einem roten Lauf „waechter“ (Gesamtlauf nach den Wächter-Modulen abgebrochen), wird nicht
+  weiter halbiert – Status WAECHTER, die Meldung nennt die Wächter-Fehler für den Lead, nichts wird frei.
 """
 import copy
 
 from .buendel_zusammensetzen import RELEASE_MAIN
 
-GETEILT, BASIS_ROT, WACKELIG, UNKLAR = "geteilt", "basis_rot", "wackelig", "unklar"
+GETEILT, BASIS_ROT, WACKELIG, UNKLAR, WAECHTER = "geteilt", "basis_rot", "wackelig", "unklar", "waechter"
 EINORDNUNG = "einordnung"                                         # Regel aus buendel_zusammensetzen: Einordnung nicht möglich
 
 
@@ -46,21 +51,46 @@ def _pruefen(reihe, vor):
                 raise ValueError(f"A{i} steht vor seinem Vorgänger A{v}")
 
 
-def teilen(reihe, pruefer, vor=None):
+def gruppen(reihe, vor, zusammen=()):
+    """A2298: Pakete in Gruppen, die zusammen bleiben – verbunden über vor (im Bündel) und die Paare aus zusammen. Reihenfolge: nach
+    dem ersten Paket jeder Gruppe, darin wie im Bündel. Jede Abhängigkeit liegt in einer Gruppe, die Reihenfolge der Vorgänger hält also."""
+    ids = [p["id"] for p in reihe]
+    oben = {i: i for i in ids}
+
+    def wurzel(i):
+        while oben[i] != i:
+            oben[i] = oben[oben[i]]
+            i = oben[i]
+        return i
+    kanten = [(i, v) for i in ids for v in vor.get(i, ())] + [tuple(z) for z in zusammen]
+    for a, b in kanten:
+        if a in oben and b in oben:
+            oben[wurzel(a)] = wurzel(b)
+    reihen = {}
+    for p in reihe:
+        reihen.setdefault(wurzel(p["id"]), []).append(p)
+    return list(reihen.values())
+
+
+def teilen(reihe, pruefer, vor=None, zusammen=()):
     """reihe: Pakete des roten Bündels in seiner Reihenfolge (wie „drin“ von buendel_zusammensetzen, je mit „id“ und „gruende“) ·
-    pruefer(pakete): Gesamtlauf über main + genau diese Pakete (leer = nur main) → {"ok": True|False, "meldung"}; jedes andere ok
-    und jeder Fehler heißt: kein Ergebnis. Lässt sich die Menge nicht zusammensetzen, ist das rot · vor: {id: [Vorgänger]}.
+    pruefer(pakete): Gesamtlauf über main + genau diese Pakete (leer = nur main) → {"ok": True|False, "meldung", "waechter"}; jedes
+    andere ok und jeder Fehler heißt: kein Ergebnis; „waechter“ (Text) bei rot: nur die Wächter liefen, sie waren rot → WAECHTER. Lässt
+    sich die Menge nicht zusammensetzen, ist das rot · vor: {id: [Vorgänger]} · zusammen: weitere Paare (a, b), die zusammen bleiben.
     Rückgabe {"status", "meldung" (None bei GETEILT), "frei", "freigabe", "befunde", "wartet", "lead_liest", "laeufe"}:
     frei: grüne Pakete, je mit „lead_liest“ · freigabe: wer sie freigibt, AMW|Lead (None = nichts frei) · befunde: je schuldigem
-    Paket {"aufgabe", "titel", "art", "zweig", "kopf", "agent", "meldung", "nach" (lief auf diesen grünen Paketen), "lead_liest"} ·
+    Paket {"aufgabe", "titel", "art", "zweig", "kopf", "agent", "meldung", "nach" (lief auf diesen grünen Paketen), "lead_liest",
+    "gruppe" (die anderen Pakete seiner Gruppe, sonst leer)} ·
     wartet: der Rest, je mit „grund“ und „lead_liest“ · lead_liest: [{"aufgabe", "gruende"}] zum Markieren · laeufe: was lief,
     [{"pakete", "ok", "meldung"}]. Jedes Paket steht in genau einer der Listen frei, befunde, wartet."""
     reihe, vor = list(reihe), {k: list(v) for k, v in (vor or {}).items()}
     _pruefen(reihe, vor)
     gruende = {p["id"]: lead_gruende(p) for p in reihe}
     laeufe, befunde, wartet = [], [], []
+    flach = lambda gs: [p for g in gs for p in g]
 
-    def lauf(teil):
+    def lauf(gs):
+        teil = flach(gs)
         ids = [p["id"] for p in teil]
         try:
             a = pruefer(copy.deepcopy(teil))
@@ -70,6 +100,9 @@ def teilen(reihe, pruefer, vor=None):
         ok, meldung = a.get("ok"), str(a.get("meldung") or "").strip()
         ok = ok if isinstance(ok, bool) else None
         laeufe.append({"pakete": ids, "ok": ok, "meldung": meldung})
+        w = str(a.get("waechter") or "").strip()
+        if ok is False and w:                                     # A2298: nur die Wächter liefen – Halbieren fände nur dieselben Fehler
+            raise _Halt(WAECHTER, "Wächter rot (" + (", ".join(f"A{i}" for i in ids) or "main") + ") – nicht weiter geteilt: " + w[:1500])
         if ok is None:
             raise _Halt(UNKLAR, "Gesamtlauf ohne Ergebnis (" + (", ".join(f"A{i}" for i in ids) or "main") + ")" + (f": {meldung}" if meldung else ""))
         return ok, meldung or "Gesamtlauf rot (ohne Meldung)"
@@ -102,21 +135,24 @@ def teilen(reihe, pruefer, vor=None):
                 "befunde": befunde, "wartet": [marke(p) for p in wartet],
                 "lead_liest": [{"aufgabe": i, "gruende": g} for i, g in gruende.items() if g], "laeufe": laeufe}
 
-    gruen, rest, meldung, basis_gruen = [], reihe, "", False
+    gruen, rest, meldung, basis_gruen = [], gruppen(reihe, vor, zusammen), "", False
     try:
         while rest:
-            gruen, p, meldung = suchen(gruen, rest, meldung, basis_gruen)
+            gruen, g, meldung = suchen(gruen, rest, meldung, basis_gruen)
             basis_gruen = True                                    # main lief allein oder unter grünen Paketen
-            befunde.append({"aufgabe": p["id"], **{k: p.get(k) for k in ("titel", "art", "zweig", "kopf", "agent")},
-                            "meldung": meldung, "nach": [x["id"] for x in gruen], "lead_liest": bool(gruende[p["id"]])})
-            fertig, draussen, neu = {x["id"] for x in gruen}, {p["id"]} | {x["id"] for x in wartet}, []
+            schuld = [p["id"] for p in g]
+            for p in g:
+                befunde.append({"aufgabe": p["id"], **{k: p.get(k) for k in ("titel", "art", "zweig", "kopf", "agent")},
+                                "meldung": meldung, "nach": [x["id"] for x in flach(gruen)], "lead_liest": bool(gruende[p["id"]]),
+                                "gruppe": [i for i in schuld if i != p["id"]]})
+            fertig, draussen, neu = {x["id"] for x in flach(gruen)}, set(schuld) | {x["id"] for x in wartet}, []
             for x in rest:
-                if x["id"] in fertig or x["id"] == p["id"]:
+                if x is g or x[0]["id"] in fertig:
                     continue
-                fehlt = [v for v in vor.get(x["id"], ()) if v in draussen]
+                fehlt = sorted({v for y in x for v in vor.get(y["id"], ()) if v in draussen})
                 if fehlt:
-                    draussen.add(x["id"])
-                    wartet.append({**x, "grund": "kommt nach " + ", ".join(f"A{v}" for v in fehlt) + " (schuldig oder wartet selbst)"})
+                    draussen |= {y["id"] for y in x}
+                    wartet += [{**y, "grund": "kommt nach " + ", ".join(f"A{v}" for v in fehlt) + " (schuldig oder wartet selbst)"} for y in x]
                 else:
                     neu.append(x)
             rest = neu
@@ -128,4 +164,4 @@ def teilen(reihe, pruefer, vor=None):
         weg = {b["aufgabe"] for b in befunde} | {x["id"] for x in wartet}
         wartet += [{**x, "grund": h.meldung} for x in reihe if x["id"] not in weg]
         return ergebnis(h.status, h.meldung, [])
-    return ergebnis(GETEILT, None, gruen)
+    return ergebnis(GETEILT, None, flach(gruen))
