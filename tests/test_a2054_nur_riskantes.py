@@ -183,7 +183,8 @@ class Fenster(Grund):
         self.assertEqual((p["pruefer"], p["ergebnis"], p["sha"], p["bauer"]), ("AMW", "gruen", kopf, "CC1"))
         for teil in ("Lauf L77", "Abnahme grün (3 Tests)", "Sprachprüfung", "keine Regel getroffen", riskant.VERSION):
             self.assertIn(teil, p["bemerkung"])
-        self.assertEqual(wartegrund.offene(self.con, self.aid), [])                               # Grund pruefung:C-A… erledigt
+        offen = [g["bezug"] for g in wartegrund.offene(self.con, self.aid)]
+        self.assertEqual([b for b in offen if not str(b).startswith("stapel")], [], offen)      # Grund pruefung:C-A… erledigt; A2316: nach GRÜN wartet es sichtbar auf den Stapel
 
     def test_e7_riskant_pruefbitte_an_den_lead(self):
         kopf = self.zweig("a1", {"lib/x.py": "import shutil\nshutil.rmtree(p)\n"})

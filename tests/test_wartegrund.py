@@ -194,7 +194,7 @@ class Leerlauf(Grund):
         self.assertEqual(wartegrund.leerlauf(self.con, self.jetzt + 600), [])              # gleiche Ruhephase
 
     def test_nicht_bei_kurzer_pause_post_oder_wartender_arbeit(self):
-        self.assertEqual(wartegrund.leerlauf(self.con, self.jetzt - 15 * 60), [])          # erst 25 min frei
+        self.assertEqual(wartegrund.leerlauf(self.con, self.jetzt - 35 * 60), [])          # erst 5 min frei (A2316: Grenze 10 min)
         kern.posten(self.con, self.pid, "TL", "CC1", "info", "lies das")
         self.assertEqual(wartegrund.leerlauf(self.con, self.jetzt), [])                    # ungelesene Post
         kern.erledigt(self.con, self.pid, "CC1", [r["id"] for r in kern.offene(self.con, self.pid, "CC1")])
