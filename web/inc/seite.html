@@ -7169,7 +7169,7 @@ async function aufgabeDialog(id) {
       el("span", { class: "ref" }, `B${b.id}`), " ", el("b", {}, b.stichwort), b.status === "gilt" ? "" : ` (${b.status})`, el("div", { class: "leise" }, b.regel)))),
     block(t("au_laeufe", { n: a.laeufe.length }), a.laeufe.length, a.laeufe.map(l => el("div", { class: "au-zeile" },
       `L${l.id} · ${l.agent} · ${l.status}` + (l.rc != null ? ` · rc ${l.rc}` : "") + ` · ${l.beschreibung}`))),
-    block(t("au_pruefungen", { n: a.pruefungen.length }), a.pruefungen.length, a.pruefungen.map(p => el("div", { class: "au-zeile" },
+    block(t("au_pruefungen", { n: a.pruefungen.length }), a.pruefungen.length, a.pruefungen.map(p => el("div", { class: "au-zeile" + (p.ergebnis === "ersetzt" ? " leise" : "") },   /* A2219: ersetzt grau */
       `P${p.id} · ${p.pruefer} · ${p.ergebnis}` + (p.bemerkung ? ` · ${p.bemerkung}` : "")))),
     a.messung && (a.messung.usd || a.messung.aktiv_s || a.messung.warten_s) ? block(t("au_verbrauch"), 1, el("div", {},   /* A1844 */
       el("b", { class: "mono" }, t("au_verbrauch_x", { x: dollar(a.messung.usd) })),

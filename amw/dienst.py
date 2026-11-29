@@ -67,9 +67,10 @@ def seit_halt(con, pid, agent, seit):
     for l in con.execute("SELECT id, status, rc, beschreibung FROM lauf WHERE projekt_id = ? AND agent = ? AND ende_utc > ?"
                          " AND status IN ('fertig', 'abgebrochen') ORDER BY ende_utc", (pid, agent, seit)):
         aus.append(f"L{l['id']} {l['status']}" + (f" rc {l['rc']}" if l["rc"] is not None else "") + f" – {(l['beschreibung'] or '')[:100]}")
-    for p in con.execute("SELECT id, ergebnis, pruefer, zweig, sha FROM pruefung WHERE projekt_id = ? AND bauer = ? AND ergebnis != 'offen'"
-                         " AND ergebnis_utc > ? ORDER BY ergebnis_utc", (pid, agent, seit)):
-        aus.append(f"P{p['id']} {p['ergebnis'].upper().replace('GRUEN', 'GRÜN')} ({p['pruefer']}) – {p['zweig']}@{p['sha'][:7]}")
+    from .betrieb import ergebnis_text               # A2219: ersetzte Prüfbitten stehen als „ersetzt“, nicht als ROT
+    for p in con.execute("SELECT id, ergebnis, bemerkung, pruefer, zweig, sha FROM pruefung WHERE projekt_id = ? AND bauer = ?"
+                         " AND ergebnis != 'offen' AND ergebnis_utc > ? ORDER BY ergebnis_utc", (pid, agent, seit)):
+        aus.append(f"P{p['id']} {ergebnis_text(p)} ({p['pruefer']}) – {p['zweig']}@{p['sha'][:7]}")
     if len(aus) > NEU_MAX:
         aus = aus[:NEU_MAX - 1] + [f"… und {len(aus) - NEU_MAX + 1} weitere"]
     return aus

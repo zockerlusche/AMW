@@ -109,7 +109,9 @@ def _zellen(con, pid):
                                   " AND art IS NOT NULL AND begonnen_utc IS NOT NULL AND agent IS NOT NULL", (pid,)).fetchall():
         werte.update({aid: e["usd"] for aid, e in aufwand.je_agent_alle(con, pid, kennung).items()})
     aus = {}
-    for a in con.execute("SELECT a.id, a.groesse, a.art, EXISTS (SELECT 1 FROM pruefung p WHERE p.aufgabe_id = a.id AND p.ergebnis = 'rot')"
+    from .betrieb import rot_echt_sql                 # A2219: ersetzte Prüfbitten zählen nicht als rot
+    for a in con.execute("SELECT a.id, a.groesse, a.art, EXISTS (SELECT 1 FROM pruefung p WHERE p.aufgabe_id = a.id AND "
+                         + rot_echt_sql("p.ergebnis", "p.bemerkung") + ")"
                          " AS rot FROM aufgabe a WHERE a.projekt_id = ? AND a.status = 'fertig' AND a.groesse IS NOT NULL AND a.art IS NOT NULL",
                          (pid,)).fetchall():
         if werte.get(a["id"], 0) > 0:

@@ -239,7 +239,8 @@ def bericht_text(con, pid, bid):
     lehren = [f"{r['art']}: {r['text']}" for r in con.execute(
         "SELECT art, text FROM rueckblick WHERE projekt_id = ? AND bogen_id = ? ORDER BY id", (pid, bid))]
     lehren += [f"über Prognose: {u}" for u in ueber]
-    rot = con.execute("SELECT count(*) FROM pruefung WHERE aufgabe_id IN (SELECT id FROM aufgabe WHERE bogen_id = ?) AND ergebnis = 'rot'",
+    from .betrieb import rot_echt_sql                 # A2219: ersetzte zählen nicht als rot
+    rot = con.execute("SELECT count(*) FROM pruefung WHERE aufgabe_id IN (SELECT id FROM aufgabe WHERE bogen_id = ?) AND " + rot_echt_sql(),
                       (bid,)).fetchone()[0]
     if rot:
         lehren.append(f"{rot} Prüfung(en) rot unterwegs")

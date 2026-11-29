@@ -251,6 +251,10 @@ def daten_aufgabe(con, pid, aid):
                                      " ORDER BY id DESC LIMIT 10", (a["id"],)))
     a["pruefungen"] = zeilen(con.execute("SELECT id, pruefer, ergebnis, sha, bemerkung, ergebnis_utc FROM pruefung WHERE aufgabe_id = ?"
                                          " ORDER BY id DESC LIMIT 10", (a["id"],)))
+    from .betrieb import ist_ersetzt                  # A2219: ersetzt ist ein eigener Anzeige-Zustand (grau), kein „rot“
+    for p in a["pruefungen"]:
+        if ist_ersetzt(p):
+            p["ergebnis"] = "ersetzt"
     a["fuer_dich"] = a["agent"] == kern.ENTWICKLER
     from . import arbeitsliste                        # läuft beim Agenten gerade ein anderes Stück? (Knopf „Dazwischenschieben“)
     x = arbeitsliste.laufend(con, pid, a["agent"]) if a["status"] in ("wartet", "blockiert") else None

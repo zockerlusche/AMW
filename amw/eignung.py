@@ -17,6 +17,12 @@ import statistics
 
 from . import kern
 
+
+def _rot_echt(*a):
+    """A2219: „wirklich rot“ ohne ersetzte Prüfbitten (betrieb.rot_echt_sql) – lokal importiert, betrieb lädt viel."""
+    from .betrieb import rot_echt_sql
+    return rot_echt_sql(*a)
+
 MIN_N = 5
 ANNAHME = "lead_nach_e4"                 # mergeliste.annehmen: E7 nach E4, vom Lead ohne Änderung angenommen (A1894)
 TESTTYPEN = ("test-schreiben", "test-ergaenzen")
@@ -113,7 +119,7 @@ def _zeilen(con, pid):
     agenten = [k for (k,) in con.execute("SELECT DISTINCT agent FROM aufgabe WHERE projekt_id = ? AND status = 'fertig' AND agent IS NOT NULL"
                                          " AND agent != ? AND begonnen_utc IS NOT NULL", (pid, kern.ENTWICKLER)).fetchall()]
     rote = {x for (x,) in con.execute("SELECT DISTINCT p.aufgabe_id FROM pruefung p JOIN aufgabe a ON a.id = p.aufgabe_id"
-                                      " WHERE a.projekt_id = ? AND p.ergebnis = 'rot'", (pid,))}     # A2145: einmal statt je Aufgabe
+                                      " WHERE a.projekt_id = ? AND " + _rot_echt("p.ergebnis", "p.bemerkung"), (pid,))}   # A2145; A2219 ohne ersetzte
     for kennung in agenten:
         gemessen = aufwand.je_agent_alle(con, pid, kennung)
         for a in con.execute("SELECT id, art, groesse FROM aufgabe WHERE projekt_id = ? AND agent = ? AND status = 'fertig'"

@@ -1463,7 +1463,7 @@ def pruefung_ergebnis(con, pid, pruefer, prid, ergebnis, bemerkung=None):
         if p["pruefer"] != pruefer and not kern.ist_lead(con, pid, pruefer):
             raise kern.AmwFehler(f"P{prid} prüft {p['pruefer']}")
         if p["ergebnis"] != "offen":
-            raise kern.AmwFehler(f"P{prid} ist schon {p['ergebnis']} – neue Prüfbitte für einen neuen Stand")
+            raise kern.AmwFehler(f"P{prid} ist schon {ergebnis_text(p)} – neue Prüfbitte für einen neuen Stand")
         bemerkung = (bemerkung or "").strip() or None
         if ergebnis == "rot" and not bemerkung:      # A1991: ein Rot ohne Grund hilft dem Bauer nicht
             raise kern.AmwFehler(f"ROT nur mit Begründung: amw pruefung rot {prid} --bemerkung „was fehlt oder falsch ist“")
@@ -1516,6 +1516,67 @@ def pruefung_ergebnis(con, pid, pruefer, prid, ergebnis, bemerkung=None):
 
 
 VERALTET_ART = "pruefung_veraltet"            # A2169: {"pruefung", "grund", "neu"} – die AMW schloss eine Prüfbitte, deren Stand überholt ist
+
+# A2219 (TL #35213, Weg B #36606): „ersetzt“ ohne Schemaänderung – technisch rot, die Bemerkung beginnt mit ERSETZT. Die älteren
+# Bemerkungen „veraltet – …“ aus A2169 gelten genauso. Ersetzt ist kein Fehler: Meldung ohne ROT, grau in lesen/Halt und auf der
+# Seite, zählt in keiner Rot-Statistik (rot_echt_sql) und belegt keine Versionsnummer (die zählt nur grüne).
+ERSETZT = "ersetzt –"
+_ERSETZT_ANFAENGE = (ERSETZT, "veraltet –")
+
+
+def ist_ersetzt(p):
+    """Prüfbitte (Zeile oder dict mit ergebnis, bemerkung) ist ersetzt – kein Fehler, nur überholt."""
+    return p["ergebnis"] == "rot" and (p["bemerkung"] or "").startswith(_ERSETZT_ANFAENGE)
+
+
+def ergebnis_text(p):
+    """GRÜN | ROT | ersetzt | offen – so steht das Ergebnis in Meldungen, lesen/Halt und Listen."""
+    if ist_ersetzt(p):
+        return "ersetzt"
+    return {"gruen": "GRÜN", "rot": "ROT"}.get(p["ergebnis"], p["ergebnis"])
+
+
+def rot_echt_sql(spalte="ergebnis", bemerkung="bemerkung"):
+    """SQL-Bedingung „wirklich rot“ (ohne ersetzte) – für jede Rot-Zählung; spalte/bemerkung mit Tabellen-Kürzel, z. B. p.ergebnis."""
+    return (f"({spalte} = 'rot' AND " + " AND ".join(f"coalesce({bemerkung}, '') NOT LIKE '{a} %'" for a in _ERSETZT_ANFAENGE) + ")")
+
+
+def pruefung_ersetzt(con, pid, von, prid, durch):
+    """amw pruefung ersetzt P<n> --durch <Zweig@SHA oder P<m>>: eine offene Prüfbitte ist durch einen neueren Stand überholt.
+    Bauer, Prüfer, Lead oder Mensch. Kein Fehler: Meldung „P… ersetzt (durch …)“ an Bauer und Prüfer (info, weckt nicht), der
+    Wartegrund auf sie ist erledigt. Rückgabe: Text."""
+    durch = (durch or "").strip()
+    if not durch:
+        raise kern.AmwFehler("ersetzt nur mit --durch <Zweig@SHA oder P<nr>> – wodurch ist die Prüfbitte überholt?")
+    m = re.fullmatch(r"[Pp](\d+)", durch)
+    if not m and "@" not in durch:
+        raise kern.AmwFehler(f"--durch „{durch}“: Zweig@SHA oder P<nr>")
+    with db.schreiben(con):
+        p = con.execute("SELECT * FROM pruefung WHERE id = ? AND projekt_id = ?", (prid, pid)).fetchone()
+        if not p:
+            raise kern.AmwFehler(f"Prüfung P{prid} gibt es nicht")
+        if von not in (p["bauer"], p["pruefer"]) and not kern.ist_lead(con, pid, von):
+            raise kern.AmwFehler(f"P{prid} ersetzen Bauer ({p['bauer']}), Prüfer ({p['pruefer']}), Lead oder Mensch")
+        if p["ergebnis"] != "offen":
+            raise kern.AmwFehler(f"P{prid} ist schon {ergebnis_text(p)} – ersetzt wird nur eine offene Prüfbitte")
+        if m:
+            durch = f"P{int(m.group(1))}"
+            if int(m.group(1)) == prid or not con.execute("SELECT 1 FROM pruefung WHERE id = ? AND projekt_id = ?",
+                                                          (int(m.group(1)), pid)).fetchone():
+                raise kern.AmwFehler(f"--durch {durch}: " + ("ist diese Prüfbitte selbst" if int(m.group(1)) == prid else "gibt es nicht"))
+        jetzt = db.jetzt()
+        con.execute("UPDATE pruefung SET ergebnis = 'rot', ergebnis_utc = ?, bemerkung = ? WHERE id = ? AND ergebnis = 'offen'",
+                    (jetzt, f"{ERSETZT} durch {durch} (von {von})"[:500], prid))
+        from . import wartegrund
+        wartegrund.erledige(con, pid, *wartegrund.stichwort("wartet_pruefung", f"P{prid}"), f"P{prid} ersetzt", leise=True)
+        db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=jetzt, von=von, art=VERALTET_ART, aufgabe_id=p["aufgabe_id"],
+                     text=json.dumps({"pruefung": prid, "grund": f"ersetzt durch {durch}", "neu": durch}, ensure_ascii=False))
+        an = [k for k in dict.fromkeys((p["bauer"], p["pruefer"])) if k and k != von and k != "AMW"]
+        kurz = f"P{prid} ersetzt (durch {durch}): {p['zweig']}@{p['sha'][:8]}"
+        if an:
+            kern._posten(con, pid, von, ",".join(an), "info", kurz, "Kein Fehler – die Prüfbitte ist durch einen neueren Stand"
+                         " überholt und muss nicht mehr geprüft werden.", aufgabe_id=p["aufgabe_id"])
+    return kurz
 ALT_ART = "pruefung_alt"                      # A2169: Text = P-Nummer – einmal dem Lead gemeldet, dass sie länger als ALT_H offen ist
 ALT_H = 24
 
@@ -1523,7 +1584,8 @@ ALT_H = 24
 def pruefungen_veraltet(con, pid, aid, grund, neu=None):
     """A2169 (Marcel über TL #34255): Die übrigen offenen Prüfbitten der Aufgabe `aid` schließen – sie sind überholt, weil die Aufgabe
     fertig oder verworfen ist (neu=None: alle offenen) oder weil eine neuere Prüfbitte `neu` grün wurde (nur die älteren, id < neu).
-    Ohne Weckruf: Ergebnis rot mit Bemerkung „veraltet – <grund>“, ihr Wartegrund still erledigt, ein Eintrag im Protokoll.
+    Ohne Weckruf: Ergebnis rot mit Bemerkung „ersetzt – <grund>“ (A2219: gilt als „ersetzt“, nicht als Fehler – ist_ersetzt), ihr
+    Wartegrund still erledigt, ein Eintrag im Protokoll.
     Läuft im Schreibvorgang des Aufrufers. Rückgabe: die geschlossenen Nummern."""
     if not aid:
         return []
@@ -1538,8 +1600,8 @@ def pruefungen_veraltet(con, pid, aid, grund, neu=None):
     jetzt = db.jetzt()
     for prid in ids:
         con.execute("UPDATE pruefung SET ergebnis = 'rot', ergebnis_utc = ?, bemerkung = ? WHERE id = ? AND ergebnis = 'offen'",
-                    (jetzt, f"veraltet – {grund}"[:500], prid))
-        wartegrund.erledige(con, pid, *wartegrund.stichwort("wartet_pruefung", f"P{prid}"), f"P{prid} veraltet", leise=True)
+                    (jetzt, f"{ERSETZT} {grund}"[:500], prid))
+        wartegrund.erledige(con, pid, *wartegrund.stichwort("wartet_pruefung", f"P{prid}"), f"P{prid} ersetzt", leise=True)
         db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=jetzt, von="AMW", art=VERALTET_ART, aufgabe_id=aid,
                      text=json.dumps({"pruefung": prid, "grund": grund[:300], "neu": neu}, ensure_ascii=False))
     return ids

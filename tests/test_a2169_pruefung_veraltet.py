@@ -50,7 +50,7 @@ class Neuere(Grund):
         spaeter = self.bitte(zweig="a1-c", sha="3" * 40)
         vorher = len(self.an_cc1())
         betrieb.pruefung_ergebnis(self.con, self.pid, "TL", neu, "gruen")
-        self.assertEqual(tuple(self.p(alt)), ("rot", f"veraltet – ersetzt durch P{neu} (grün)"))
+        self.assertEqual(tuple(self.p(alt)), ("rot", f"ersetzt – ersetzt durch P{neu} (grün)"))
         self.assertEqual(self.p(spaeter)["ergebnis"], "offen")                                    # nur die älteren
         self.assertEqual(self.p(fremd)["ergebnis"], "offen")                                      # nur dieselbe Aufgabe
         self.assertEqual(self.protokoll(), [{"pruefung": alt, "grund": f"ersetzt durch P{neu} (grün)", "neu": neu}])
@@ -80,19 +80,19 @@ class Abschluss(Grund):
         noch = self.bitte(zweig="st65", sha="6" * 40)
         kern.aufgabe_status(self.con, self.pid, "AMW", self.aid, "fertig", beleg="abc1234", automatik=True)   # wie die Release-Kette
         for prid in (alt, noch):
-            self.assertEqual(tuple(self.p(prid)), ("rot", f"veraltet – ausgeliefert über P{gruen}"))
+            self.assertEqual(tuple(self.p(prid)), ("rot", f"ersetzt – ausgeliefert über P{gruen}"))
         self.assertEqual(self.p(gruen)["ergebnis"], "gruen")
         self.assertEqual([x["pruefung"] for x in self.protokoll()], [alt, noch])                   # nur die offenen, nie die grüne
 
     def test_verworfen(self):
         alt = self.bitte()
         kern.aufgabe_status(self.con, self.pid, "TL", self.aid, "verwerfen", beleg="A99")
-        self.assertEqual(tuple(self.p(alt)), ("rot", "veraltet – Paket verworfen"))
+        self.assertEqual(tuple(self.p(alt)), ("rot", "ersetzt – Paket verworfen"))
 
     def test_fertig_ohne_gruene(self):
         alt = self.bitte()
         kern.aufgabe_status(self.con, self.pid, "AMW", self.aid, "fertig", beleg="abc1234", automatik=True)
-        self.assertEqual(self.p(alt)["bemerkung"], "veraltet – Paket fertig")
+        self.assertEqual(self.p(alt)["bemerkung"], "ersetzt – Paket fertig")
 
 
 class Alt(Grund):

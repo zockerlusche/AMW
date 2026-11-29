@@ -16,6 +16,12 @@ import re
 
 from . import db, kern
 
+
+def _rot_echt(*a):
+    """A2219: „wirklich rot“ ohne ersetzte Prüfbitten (betrieb.rot_echt_sql) – lokal importiert, betrieb lädt viel."""
+    from .betrieb import rot_echt_sql
+    return rot_echt_sql(*a)
+
 ARTEN = ("gut", "schlecht", "massnahme", "gelernt")
 VERLAUF_ARTEN = ("nachricht", "erledigt", "lauf", "pruefung", "frage", "beschluss", "plan", "sitzung", "dokument")
 
@@ -307,7 +313,7 @@ def zusammenfassung(con, pid, seit_utc):
         "erledigt": z("SELECT count(*) FROM aufgabe WHERE projekt_id = ? AND status = 'fertig' AND fertig_utc >= ?"),
         "laeufe": z("SELECT count(*) FROM lauf WHERE projekt_id = ? AND ende_utc >= ?"),
         "gruen": z("SELECT count(*) FROM pruefung WHERE projekt_id = ? AND ergebnis_utc >= ? AND ergebnis = 'gruen'"),
-        "rot": z("SELECT count(*) FROM pruefung WHERE projekt_id = ? AND ergebnis_utc >= ? AND ergebnis = 'rot'"),
+        "rot": z("SELECT count(*) FROM pruefung WHERE projekt_id = ? AND ergebnis_utc >= ? AND " + _rot_echt()),   # A2219: ohne ersetzte
         "fragen_neu": z("SELECT count(*) FROM frage WHERE projekt_id = ? AND zeit_utc >= ? AND an = 'entwickler'"),
         "beschluesse": z("SELECT count(*) FROM beschluss WHERE projekt_id = ? AND angelegt_utc >= ?"),
         "boegen_fertig": z("SELECT count(*) FROM plan_ereignis WHERE projekt_id = ? AND zeit_utc >= ? AND art = 'bogen_status'"
@@ -335,7 +341,7 @@ def seit_daten(con, pid, tage=7):
          "erledigt": ("SELECT fertig_utc FROM aufgabe WHERE projekt_id = ? AND status = 'fertig' AND fertig_utc >= ?", ()),
          "laeufe": ("SELECT ende_utc FROM lauf WHERE projekt_id = ? AND ende_utc >= ?", ()),
          "gruen": ("SELECT ergebnis_utc FROM pruefung WHERE projekt_id = ? AND ergebnis_utc >= ? AND ergebnis = 'gruen'", ()),
-         "rot": ("SELECT ergebnis_utc FROM pruefung WHERE projekt_id = ? AND ergebnis_utc >= ? AND ergebnis = 'rot'", ()),
+         "rot": ("SELECT ergebnis_utc FROM pruefung WHERE projekt_id = ? AND ergebnis_utc >= ? AND " + _rot_echt(), ()),
          "fragen_neu": ("SELECT zeit_utc FROM frage WHERE projekt_id = ? AND zeit_utc >= ? AND an = 'entwickler'", ()),
          "beschluesse": ("SELECT angelegt_utc FROM beschluss WHERE projekt_id = ? AND angelegt_utc >= ?", ()),
          "boegen_fertig": ("SELECT zeit_utc FROM plan_ereignis WHERE projekt_id = ? AND zeit_utc >= ? AND art = 'bogen_status'"

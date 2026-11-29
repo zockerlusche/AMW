@@ -221,7 +221,8 @@ def frist_fehler(con, pid, a, seit):
     for r in con.execute("SELECT id FROM aufgabe WHERE projekt_id = ? AND hinweis_gruppe = 'behoben' AND angelegt_utc >= ? AND id != ?"
                          " AND (titel LIKE ? OR auftrag LIKE ?)", (pid, seit, aid, f"%A{aid}%", f"%A{aid}%")).fetchall():
         aus.append(f"A{r['id']} behebt einen Fehler darin")
-    for r in con.execute("SELECT id FROM pruefung WHERE aufgabe_id = ? AND ergebnis = 'rot' AND COALESCE(ergebnis_utc, angefragt_utc) >= ?",
+    from .betrieb import rot_echt_sql                 # A2219: ersetzte Prüfbitten sind kein Befund
+    for r in con.execute(f"SELECT id FROM pruefung WHERE aufgabe_id = ? AND {rot_echt_sql()} AND COALESCE(ergebnis_utc, angefragt_utc) >= ?",
                          (aid, seit)).fetchall():
         aus.append(f"P{r['id']} rot")
     return aus

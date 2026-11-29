@@ -2704,6 +2704,10 @@ def cmd_pruefung(a, con):
             raise kern.AmwFehler(f"pruefung {a.aktion}: --bemerkung oder --grund, nicht beides")
         kette = betrieb.pruefung_ergebnis(con, pid, _von(a), a.id, a.aktion, a.bemerkung or a.grund)
         print(f"P{a.id} → {a.aktion}" + (f" · {kette}" if kette else ""))
+    elif a.aktion == "ersetzt":                         # A2219: überholt durch einen neueren Stand – kein Fehler
+        if not a.id:
+            raise kern.AmwFehler("pruefung ersetzt <nr> --durch <Zweig@SHA oder P<nr>>")
+        print(betrieb.pruefung_ersetzt(con, pid, _von(a), a.id, a.durch))
     elif a.aktion == "zuruecknehmen":                   # A1917: ein GRÜN mit Grund widerrufen
         if not a.id:
             raise kern.AmwFehler("pruefung zuruecknehmen <nr> --grund „was nicht stimmt“")
@@ -2729,7 +2733,8 @@ def cmd_pruefung(a, con):
         if not r:
             raise kern.AmwFehler(f"P{a.id} gibt es nicht")
         z = betrieb.zurueckgenommen(con, pid, r["id"])     # A1917: im Verlauf sichtbar, dass es GRÜN war
-        erg = f"{r['ergebnis']} · zurückgenommen (war GRÜN) am {_zeit(z['zeit_utc'])} von {z['von']}" if z else r["ergebnis"]
+        erg = (f"{r['ergebnis']} · zurückgenommen (war GRÜN) am {_zeit(z['zeit_utc'])} von {z['von']}" if z
+               else "ersetzt" if betrieb.ist_ersetzt(r) else r["ergebnis"])
         print(f"P{r['id']} [{erg}] {r['zweig']}@{r['sha']} {r['bauer']} → {r['pruefer']}"
               + (f" · A{r['aufgabe_id']}" if r["aufgabe_id"] else "") + f" · angefragt {_zeit(r['angefragt_utc'])}"
               + (f" · Ergebnis {_zeit(r['ergebnis_utc'])}" if r["ergebnis_utc"] else ""))
@@ -2748,7 +2753,8 @@ def cmd_pruefung(a, con):
     else:
         for r in con.execute("SELECT * FROM pruefung WHERE projekt_id = ? AND (? OR ergebnis = 'offen') ORDER BY id DESC LIMIT 50",
                              (pid, int(a.alle))):
-            erg = "rot · zurückgenommen" if r["ergebnis"] == "rot" and betrieb.zurueckgenommen(con, pid, r["id"]) else r["ergebnis"]
+            erg = ("ersetzt" if betrieb.ist_ersetzt(r) else "rot · zurückgenommen"
+                   if r["ergebnis"] == "rot" and betrieb.zurueckgenommen(con, pid, r["id"]) else r["ergebnis"])
             print(f"P{r['id']:<5} [{erg}] {r['zweig']}@{r['sha'][:8]} {r['bauer']} → {r['pruefer']}"
                   + (f" A{r['aufgabe_id']}" if r["aufgabe_id"] else ""))
 
@@ -4628,10 +4634,11 @@ def parser():
     x.add_argument("--zustaendig", help="wer bei Ausfall benachrichtigt wird (Vorgabe: du)")
     x.set_defaults(f=cmd_server)
 
-    x = s.add_parser("pruefung", help="Prüfbitte je Stand (SHA), Ergebnis grün/rot; zuruecknehmen N --grund … (ein GRÜN widerrufen:"
+    x = s.add_parser("pruefung", help="Prüfbitte je Stand (SHA), Ergebnis grün/rot; ersetzt N --durch Zweig@SHA|P<nr> (überholt, kein"
+                                      " Fehler: Bauer, Prüfer, Lead, Mensch); zuruecknehmen N --grund … (ein GRÜN widerrufen:"
                                       " Prüfer, Lead, Mensch); stil N (Stil-Prüfung der Bilder nach dem Stil-Thema neu anstoßen:"
                                       " Prüfer, Lead, Mensch)")
-    x.add_argument("aktion", choices=["bitte", "gruen", "rot", "zuruecknehmen", "ist-gruen", "liste", "zeige", "stil"])
+    x.add_argument("aktion", choices=["bitte", "gruen", "rot", "ersetzt", "zuruecknehmen", "ist-gruen", "liste", "zeige", "stil"])
     x.add_argument("id", type=nummer, nargs="?")
     x.add_argument("--pruefer")
     x.add_argument("--zweig")
@@ -4641,6 +4648,7 @@ def parser():
     x.add_argument("--bemerkung", help="gruen/rot: Befund (bei rot Pflicht)")
     x.add_argument("--grund", help="zuruecknehmen: was nicht stimmt (Pflicht) · gruen/rot: wie --bemerkung")
     x.add_argument("--alle", action="store_true")
+    x.add_argument("--durch", help="ersetzt: wodurch überholt – Zweig@SHA oder P<nr>")
     x.add_argument("--stufe", choices=["niedrig", "mittel", "hoch"], help="Prüfstufe höher einstufen als die geänderten Dateien ergeben (nie niedriger)")
     x.add_argument("--gruppe", choices=["neu", "verbessert", "behoben"], help="bitte: Versionshinweis der Aufgabe (setzt sie die Release-Kette fertig, gilt er)")
     x.add_argument("--hinweis", help="bitte: ein Satz für Nutzer zu den Versionshinweisen")

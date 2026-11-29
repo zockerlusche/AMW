@@ -1245,7 +1245,8 @@ def status(con, pid, prog=None):
     rs = [r for r in risiken(con, pid) if r["status"] != "erledigt"]
     risiko = "rot" if any(r["wert"] >= 15 or r["status"] == "eingetreten" for r in rs) else "gelb" if any(r["wert"] >= 9 for r in rs) else "gruen"
     ab = (datetime.date.today() - datetime.timedelta(days=7)).isoformat()
-    q = con.execute("SELECT sum(ergebnis = 'rot'), sum(ergebnis = 'gruen') FROM pruefung WHERE projekt_id = ? AND ergebnis_utc >= ?",
+    from .betrieb import rot_echt_sql                 # A2219: ersetzte Prüfbitten sind kein Qualitätsproblem
+    q = con.execute(f"SELECT sum({rot_echt_sql()}), sum(ergebnis = 'gruen') FROM pruefung WHERE projekt_id = ? AND ergebnis_utc >= ?",
                     (pid, ab)).fetchone()
     rot, gruen = q[0] or 0, q[1] or 0
     qualitaet = None if rot + gruen == 0 else "rot" if rot > gruen else "gelb" if rot else "gruen"
