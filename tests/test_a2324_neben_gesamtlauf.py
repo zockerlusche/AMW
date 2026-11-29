@@ -135,7 +135,8 @@ class UeberDieBefehlszeile(Grund):
 
     def test_ausfuehren_rechnet_neben_dem_gesamtlauf(self):
         g = self.gesamt()
-        rc, aus = self.cli("lauf", "ausfuehren", "--leicht", "--beschreibung", "Teil", "--", sys.executable, "-c", "print('gerechnet')")
+        rc, aus = self.cli("lauf", "ausfuehren", "--leicht", "--hoechstens", "0.05", "--beschreibung", "Teil",   # wartet er: rc 200 statt hängen
+                           "--", sys.executable, "-c", "print('gerechnet')")
         self.assertEqual(rc, 0, aus)
         self.assertIn("gerechnet", aus)
         self.assertEqual(self.status(g), "laeuft")
