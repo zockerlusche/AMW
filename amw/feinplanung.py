@@ -36,11 +36,13 @@ Schema des Feinplans (JSON):
    "grund": "warum dieser Schnitt und diese Reihenfolge"}
 
   "meilenstein" ist die Nummer eines der zu planenden Meilensteine (M7), "thema" eines seiner Themen. Jeder dieser Meilensteine
-  bekommt mindestens ein Paket. p ist die Vorgabe (A2004): ein Paket der Größe S – oder M bei Art mechanisch –, das keine
-  Oberfläche ist, läuft mit "ausfuehrung": "p", mit "abnahme_befehl" und engen "bereiche"; "agent" nur mit "interaktiv_grund".
+  bekommt mindestens ein Paket. p ist die Vorgabe (A2004, TH161, A2262): jedes Paket, das keine Oberfläche ist und einen
+  Abnahme-Befehl hat – gleich welcher Größe und Art –, läuft mit "ausfuehrung": "p", mit "abnahme_befehl" und engen "bereiche";
+  "agent" nur mit "interaktiv_grund".
   "lead_liest": true bei Urteils-Arbeit (Konzepttexte, Architektur) – das Paket nimmt die AMW nie selbst ab (A2054).
   Ein p-Paket mit Testdatei in "bereiche" setzt die AMW selbst auf test-schreiben, wenn kein Testtyp angegeben ist (A2139).
-  "nach": erst wenn das andere Paket gemergt ist. Die Arbeitsschritte im Paket plant niemand vorher.
+  "nach": erst wenn das andere Paket gemergt ist – nur, wenn ein Paket dessen Ergebnis braucht; sonst laufen sie parallel und
+  gemeinsame Dateien regelt "nie_gleichzeitig" (TH161). Die Arbeitsschritte im Paket plant niemand vorher.
   "nie_gleichzeitig": diese Pakete arbeiten nie zur selben Zeit, auch mit getrennten Dateien (z. B. dieselbe Testumgebung);
   "gleiche_ressource": Pakete mit demselben Namen laufen nacheinander (A2153, TH165). Eine Reihenfolge legt erst "nach" fest.
 """
@@ -54,9 +56,9 @@ import sys
 import tempfile
 import time
 
-from . import db, kern
+from . import db, kern, planer
 
-FAELLIG = "feinplan_faellig"        # plan_ereignis.art – {"bogen", "nr", "anlass"}, einmal je Meilenstein
+FAELLIG ="feinplan_faellig"        # plan_ereignis.art – {"bogen", "nr", "anlass"}, einmal je Meilenstein
 ANGESTOSSEN, ENTWURF = "feinplan_angestossen", "feinplan_entwurf"
 FORTSCHRITT = "feinplaner"          # planer_fortschritt.art
 MODELL, EFFORT = "opus", "high"     # TH164: gründliches Modell (Einstellung je Projekt kommt mit den Freigaben, A2032)
@@ -73,13 +75,14 @@ AUFTRAG = (
     "diesen Themen – nichts davon noch einmal planen), hinweise.md (Hinweise des Menschen, falls vorhanden), sperrliste.md (Pfade, "
     "die ein p-Paket nie ändern darf), befehle.md (Befehle, die als Abnahme-Befehl gesperrt sind – kein python -c, nichts Verkettetes) und schema.md (das Antwort-Format). Zerlege jeden Meilenstein in Arbeitspakete: je Paket Ziel (auftrag), Thema, Dateien (bereiche), Abnahme "
     "mit Prüfbefehl, Abhängigkeiten (nach), Größe und Art, und die Entscheidung, wer es ausführt: p (headless) ist die Vorgabe "
-    "für kleine Pakete ohne Oberfläche, sonst ein Agent im Fenster mit Grund; Modell und Denkstufe nur, wenn sie von der "
+    "für jedes Paket ohne Oberfläche mit Abnahme-Befehl, sonst ein Agent im Fenster mit Grund (Regeln unten); Modell und Denkstufe nur, wenn sie von der "
     "Empfehlung abweichen sollen. Ein p-Paket nennt in bereiche nie einen Pfad aus sperrliste.md: Testdateien (tests/…) nur mit "
     "pakettyp test-schreiben oder test-ergaenzen; braucht ein Paket andere gesperrte Pfade, läuft es als agent mit interaktiv_grund "
-    "„gesperrter Bereich“ (A2067). Pakete, die gleichzeitig laufen, ändern nie dieselben Dateien. Die Arbeitsschritte im Paket "
+    "„gesperrter Bereich“ (A2067). Pakete, die gleichzeitig laufen, ändern nie dieselben Dateien – teilen sie Dateien, bekommen "
+    "sie nie_gleichzeitig, keine Kette. Die Arbeitsschritte im Paket "
     "planst du nicht. Unklares, das den Schnitt ändert, stellst du als Frage mit Optionen, Empfehlung und Grund. Antworte NUR "
     "mit dem JSON-Objekt nach schema.md – kein Text davor oder danach. Du änderst nichts, du schreibst keine Dateien, du führst "
-    "nichts aus.")
+    "nichts aus.\n\n" + planer.REGELN_TH161)
 
 
 # --- Wann fein planen ------------------------------------------------------------------------------------------------------

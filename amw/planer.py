@@ -23,13 +23,15 @@ Schema des Planer-Ergebnisses (JSON):
                "nie_gleichzeitig": ["P2", "A1234"] | [], "gleiche_ressource": "Testdatenbank" | null}]}
   oder {"nichts_zu_bauen": true, "grund": "…"}
 
-  p ist die Vorgabe (A2004, TH164/TH166): ein Paket der Größe S – oder M bei Art mechanisch –, das keine Oberfläche ist, läuft
-  mit "ausfuehrung": "p", mit "abnahme_befehl" (vor dem Bau rot: ein neuer Test im Paket, "pakettyp": "test-schreiben", oder ein
+  p ist die Vorgabe (A2004, TH161/TH164/TH166, A2262): jedes Paket, das keine Oberfläche ist und einen Abnahme-Befehl hat – gleich
+  welcher Größe und Art, auch fehlersuche und sicherheit –, läuft mit "ausfuehrung": "p", mit "abnahme_befehl" (vor dem Bau rot: ein neuer Test im Paket, "pakettyp": "test-schreiben", oder ein
   vorgezogenes Test-Paket als Vorgänger) und engen "bereiche" (Dateien/Ordner, die es ändern darf). "modell"/"effort" weglassen
-  heißt: nach der Empfehlung des Projekts. "ausfuehrung": "agent" für so ein Paket nur mit "interaktiv_grund" (Optik, Erkundung,
-  gesperrter Bereich, Marcels Auge) – sonst meldet die AMW beim Ja „Achtung“. "lead_liest": true bei Urteils-Arbeit (Konzepttexte,
-  Architektur): dieses Paket nimmt die AMW nie selbst ab, der Lead liest es (A2054, TH167 F4). Pakete, die gleichzeitig laufen können
-  (ohne "nach" dazwischen, auch mittelbar), ändern nie dieselben Dateien: legt sie hintereinander oder trennt die Bereiche (A2133).
+  heißt: nach der Empfehlung des Projekts. "ausfuehrung": "agent" für so ein Paket nur mit "interaktiv_grund" (Oberfläche,
+  Bildschirm- oder Fenster-Lauf, Konzepttext, Vorführung, gesperrter Bereich) – sonst meldet die AMW beim Ja „Achtung“. "lead_liest": true bei Urteils-Arbeit (Konzepttexte,
+  Architektur): dieses Paket nimmt die AMW nie selbst ab, der Lead liest es (A2054, TH167 F4). "nach" nur, wenn ein Paket das
+  Ergebnis des anderen braucht – sonst laufen sie parallel (TH161). Pakete, die gleichzeitig laufen können (ohne "nach" dazwischen,
+  auch mittelbar, und ohne "nie_gleichzeitig"), ändern nie dieselben Dateien: trennt die Bereiche oder setzt "nie_gleichzeitig" –
+  gemeinsame Dateien sind kein Grund für "nach" (A2133, A2262).
   Ein p-Paket mit Testdatei in "bereiche" setzt die AMW selbst auf test-schreiben, wenn kein Testtyp angegeben ist (A2139).
   "nie_gleichzeitig": Pakete, die nie zur selben Zeit arbeiten dürfen, obwohl sie andere Dateien ändern (z. B. dieselbe
   Testumgebung); "gleiche_ressource": Pakete mit demselben Namen laufen nacheinander (A2153, TH165). Das zweite wartet, bis das
@@ -59,8 +61,13 @@ PAKETTYPEN = ("normal", "test-schreiben", "test-ergaenzen")
 
 
 def p_vorgabe(p):
-    """A2004 (TH164/TH166, TL #31229): soll dieses Paket als p laufen? S – oder M bei Art mechanisch –, keine Oberfläche."""
-    return p.get("art") != "oberflaeche" and (p.get("groesse") == "S" or (p.get("groesse") == "M" and p.get("art") == "mechanisch"))
+    """A2004 (TH164/TH166, TL #31229), A2262 (TH161): soll dieses Paket als p laufen? Keine Oberfläche und – S, M bei Art mechanisch,
+    oder ein Abnahme-Befehl oder Bereiche, gleich welcher Größe und Art (auch fehlersuche und sicherheit)."""
+    if p.get("art") == "oberflaeche":
+        return False
+    if p.get("abnahme_befehl") or p.get("bereiche"):
+        return True
+    return p.get("groesse") == "S" or (p.get("groesse") == "M" and p.get("art") == "mechanisch")
 
 
 def achtung(entwurf):
@@ -339,16 +346,17 @@ def _dateikonflikte(pakete):
                 offen += nach.get(v, ())
         return alle
     vor = {k: davor(k) for k in nach}
+    nie = {p["schluessel"]: set(p.get("nie_gleichzeitig") or ()) for p in pakete}    # A2262 (TH161): nie_gleichzeitig statt Kette
     mit = [(p["schluessel"], waechter.bereiche(p["bereiche"])) for p in pakete if p["schluessel"] and p["bereiche"]]
     aus = []
     for i, (a, ba) in enumerate(mit):
         for b, bb in mit[i + 1:]:
-            if a == b or a in vor[b] or b in vor[a]:
+            if a == b or a in vor[b] or b in vor[a] or b in nie.get(a, ()) or a in nie.get(b, ()):
                 continue
             dateien = list(dict.fromkeys(max(x, y, key=len) for x in ba for y in bb if waechter._ueberschneiden([x], [y])))
             if dateien:
                 aus.append(f"Pakete {a} und {b} können gleichzeitig laufen und ändern beide {', '.join(dateien[:3])}"
-                           " – hintereinander legen (nach) oder die Bereiche trennen")
+                           " – nie_gleichzeitig setzen oder die Bereiche trennen (nach nur, wenn eins das Ergebnis des anderen braucht)")
     return aus
 
 
@@ -730,6 +738,16 @@ EINSTIEG = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__
 OHNE_FENSTER = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 FRIST_S = 15 * 60
 LAEUFT_H = 6                                     # P462 (6): Warten in der Lauf-Schlange + Frist 15 min, mit Luft
+REGELN_TH161 = (                    # A2262: steht im Auftrag aller drei Planer (je Thema, Grobplan, Feinplan)
+    "Regeln für Ausführung und Reihenfolge (TH161, Maß nach TH164 Fassung 8):\n"
+    "1. Logik mit Abnahme-Befehl ist p – unabhängig von Größe und Art. Auch fehlersuche und sicherheit sind kein Grund für agent.\n"
+    "2. agent nur mit interaktiv_grund, und nur aus einem dieser Gründe: Oberfläche, Bildschirm- oder Fenster-Lauf, Konzepttext, "
+    "Vorführung, gesperrter Bereich.\n"
+    "3. nach nur, wenn ein Paket das Ergebnis eines anderen braucht – sonst laufen die Pakete parallel. Gemeinsame Dateien sind "
+    "kein Grund für eine Kette: solche Pakete bekommen nie_gleichzeitig, nicht nach.\n"
+    "4. Ziel: mindestens 50 % der geplanten Agentenzeit eines Meilensteins laufen als p (headless) – gemessen an der Zeit, nicht an "
+    "der Zahl der Pakete; kleines Zerteilen schönt nichts.")
+
 AUFTRAG = (
     "Du bist der Planer eines Software-Projekts. Lies thema.md (ein vom Menschen freigegebenes Konzept-Thema), beschluesse.md, "
     "meilensteine.md und pakete.md (was es schon gibt) sowie schema.md (das Antwort-Format). Entwirf, was gebaut werden muss, "
@@ -741,13 +759,14 @@ AUFTRAG = (
     "Steht in meilensteine.md ein offener Meilenstein, dessen Ziel auf dieses Thema verweist (★), hängst du die Pakete dort an "
     "(\"bestehend\": Nummer), statt einen neuen anzulegen. Oberflächen-Pakete (art oberflaeche) laufen immer mit ausfuehrung "
     "agent, das erste davon ist eine Kleinprobe zum Ansehen; ausfuehrung p nur mit einem Abnahme-Befehl, den die AMW selbst "
-    "ausführen kann – befehle.md nennt, welche gesperrt sind (kein python -c, nichts Verkettetes). p ist die Vorgabe: jedes Paket der Größe S – und M bei Art mechanisch –, das keine Oberfläche ist, keinen "
-    "gesperrten Bereich braucht und weder Bildschirm noch Grafikkarte, schneidest du als ausfuehrung p, mit abnahme_befehl (vor "
+    "ausführen kann – befehle.md nennt, welche gesperrt sind (kein python -c, nichts Verkettetes). p ist die Vorgabe: jedes Paket, "
+    "das keine Oberfläche ist und sich mit einem Befehl abnehmen lässt – gleich welcher Größe und Art –, keinen gesperrten Bereich "
+    "braucht und weder Bildschirm noch Grafikkarte, schneidest du als ausfuehrung p, mit abnahme_befehl (vor "
     "dem Bau rot: ein neuer Test im Paket mit pakettyp test-schreiben oder ein vorgezogenes Test-Paket als Vorgänger) und engen "
     "bereiche; modell/effort lässt du weg (dann gilt die Empfehlung des Projekts). Interaktiv (ausfuehrung agent) so ein Paket "
-    "nur mit interaktiv_grund (Optik, Erkundung, gesperrter Bereich, Marcels Auge). Braucht das Thema nichts (schon gebaut, nur ein Begriff), antworte mit "
+    "nur mit interaktiv_grund nach Regel 2 unten. Braucht das Thema nichts (schon gebaut, nur ein Begriff), antworte mit "
     "nichts_zu_bauen und Grund. Antworte NUR mit dem JSON-Objekt nach schema.md – kein Text davor oder danach. "
-    "Du änderst nichts, du schreibst keine Dateien, du führst nichts aus.")
+    "Du änderst nichts, du schreibst keine Dateien, du führst nichts aus.\n\n" + REGELN_TH161)
 
 
 def einstellung(con, pid):

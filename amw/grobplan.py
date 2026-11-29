@@ -65,11 +65,13 @@ AUFTRAG = (
     "(als Frage mit Optionen, Empfehlung und Grund, wenn die Antwort den Schnitt ändert), Widersprüche zwischen Themen und die "
     "Abdeckung – jedes Thema gehört in mindestens einen Meilenstein, sonst nennst du es in einem Befund „abdeckung“ mit Grund. "
     "Dann schneidest du Meilensteine: je ein vorführbares Stück mit Ziel (Verweis auf die Themen, z. B. „TH12 Anmeldung“), "
-    "„fertig, wenn“, Ende mit Vorführung oder Bericht, Reihenfolge und Abhängigkeiten (nach = erst wenn der andere fertig ist, "
-    "gleichzeitig = darf parallel laufen), grobem Aufwand (S, M, L, XL), Tagen und Kosten in Dollar. Richtwert: 20 Themen ergeben "
+    "„fertig, wenn“, Ende mit Vorführung oder Bericht, Reihenfolge und Abhängigkeiten (nach = erst wenn der andere fertig ist – "
+    "nur, wenn ein Meilenstein das Ergebnis des anderen braucht; gleichzeitig = darf parallel laufen, das ist der Normalfall), grobem Aufwand (S, M, L, XL), Tagen und Kosten in Dollar. Richtwert: 20 Themen ergeben "
     "5 bis 10 Meilensteine. Pakete planst du nicht – die kommen später je Meilenstein. Was in meilensteine.md schon offen ist, "
     "planst du nicht doppelt. Antworte NUR mit dem JSON-Objekt nach schema.md – kein Text davor oder danach. "
-    "Du änderst nichts, du schreibst keine Dateien, du führst nichts aus.")
+    "Du änderst nichts, du schreibst keine Dateien, du führst nichts aus.\n\n"
+    "Für den Schnitt und für Aufwand und Kosten gelten schon jetzt die Regeln, nach denen die Pakete deiner Meilensteine später "
+    "geplant werden – schneide so, dass sie erfüllbar sind:\n" + planer.REGELN_TH161)
 
 
 # --- Ereignisse ------------------------------------------------------------------------------------------------------------
