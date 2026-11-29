@@ -82,7 +82,7 @@ class Protokoll(Grund):
         e = self.art("lauf")
         self.assertEqual([(x["was"], x["gegenstand"], x["agent"]) for x in e],
                          [("fertig", f"L{l1}", "CC1"), ("gestartet", f"L{l2}", "CC2"), ("gestartet", f"L{l1}", "CC1")])
-        self.assertEqual((e[0]["rc"], e[0]["grund"], e[0]["status"], e[0]["paket"]), (1, "1", "fertig", f"A{a}"))
+        self.assertEqual((e[0]["rc"], e[0]["grund"], e[0]["status"], e[0]["paket"]), (1, "Rückgabewert 1", "fertig", f"A{a}"))   # A2311
 
     def test_6_halt_weiter_pause_wartung(self):
         self.sperre(-50, aufgehoben=-40)

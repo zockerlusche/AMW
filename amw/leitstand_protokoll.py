@@ -8,7 +8,8 @@ Arten (ARTEN) und was darin vorkommt:
 - pruefung: Prüfbitte gestellt, gruen, rot, ersetzt (rot mit „veraltet – …“, betrieb.pruefungen_veraltet); grund = Bemerkung.
 - rueckmeldung: paket_ergebnis (was = Status der Meldung, Feld herkunft: p | agent) und die E-Zeile der Entscheidung (was = Zeile, z. B. E7).
 - waechter: Absage des Wächters (Text „A… nicht gestartet, Regel N: …“), Feld regel, grund = Text der Regel.
-- lauf: gestartet, fertig (auch abgebrochen, Feld status) mit rc; gegenstand L-Nummer.
+- lauf: gestartet, fertig (auch abgebrochen, Feld status) mit rc; gegenstand L-Nummer; grund nur bei rot
+  („Rückgabewert N“ bzw. „abgebrochen“), bei rc 0 keiner (A2311).
 - halt: halt / weiter (Sperre der Art halt gesetzt und aufgehoben; agent = für wen), pause / pause_aus (pause.AN/AUS),
   weiter (waechter_weiter), wartung (Wartungsmodus an, aus waechter.zustand – nur der gerade geltende, er steht nicht in der DB).
 - abschluss: abschluss_ergebnis (was = erfuellt | nicht_erfuellt | nicht_pruefbar | nacharbeit | fehler) und abschluss_bericht;
@@ -119,8 +120,15 @@ def _laeufe(con, pid, projekt, grenze):
         aus.append(_eintrag("l", r["id"], r["start_utc"], "lauf", "gestartet", projekt, f"L{r['id']}", paket, r["agent"]))
         if r["ende_utc"] and r["status"] in ("fertig", "abgebrochen"):
             aus.append(_eintrag("l", r["id"], r["ende_utc"], "lauf", "fertig", projekt, f"L{r['id']}", paket, r["agent"],
-                                None if r["rc"] is None else str(r["rc"]), ende=True, rc=r["rc"], status=r["status"]))
+                                _lauf_grund(r["status"], r["rc"]), ende=True, rc=r["rc"], status=r["status"]))
     return aus
+
+
+def _lauf_grund(status, rc):
+    """A2311: nur bei rot ein lesbarer Grund – grün (rc 0) und ohne rc kein Grund, abgebrochen geht vor."""
+    if status == "abgebrochen":
+        return "abgebrochen"
+    return None if rc in (None, 0) else f"Rückgabewert {rc}"
 
 
 def _halte(con, pid, projekt, grenze):
