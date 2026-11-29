@@ -98,7 +98,7 @@ class Regeln(Grund):
             with self.subTest(pfad=pfad):
                 self.assertIn("pruefung", self.regeln({pfad: "X = 1\n"}, name="z-" + pfad.split("/")[1][:-3]))
         self.assertNotIn("pruefung", self.regeln({"lib/stufe.py": "X = 1\n"}, name="z-gegen"))          # Gegenprobe
-        self.assertIn("v2", riskant.VERSION)
+        self.assertIn("v4", riskant.VERSION)                       # v2 A2070, v4 A2300
 
     def test_tests_geschwaecht(self):
         self.assertIn("tests_geschwaecht", self.regeln({}, weg=("tests/test_x.py",), name="z-weg"))
@@ -122,6 +122,41 @@ class Regeln(Grund):
         r = self.regeln({"lib/x.py": "Z = 2\n"}, name="z-ll")
         self.assertIn("lead_liest", r)
         self.assertIn("auffaellig", r)
+
+
+class RechteEntfernt(Grund):
+    """A2300 (P997): kern.py und die Fach-Module sind frei – wer dort eine Rechte-Prüfung über rechte.py löscht, trifft „schutz“,
+    sonst gäbe Prüfung C das selbst grün."""
+    KERN = ("from . import rechte\n\n\ndef f(von):\n    if not rechte.ist_mensch(von):\n        raise ValueError(von)\n"
+            "    return 1\n")
+
+    def setUp(self):
+        super().setUp()
+        self.schreiben({"amw/frei.py": self.KERN})
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "frei")
+        self.basis = self.git("rev-parse", "HEAD").strip()
+
+    def test_pruefung_geloescht_trifft_schutz(self):
+        d = {"amw/frei.py": "from . import rechte\n\n\ndef f(von):\n    return 1\n"}
+        self.assertIn("schutz", self.regeln(d, name="r-weg"))
+        kopf = self.zweig("r-weg2", d)
+        gruende = dict(riskant.einordnen(self.con, self.pid, self.aid, riskant.aus_git(["git", "-C", self.repo], self.basis, kopf)))
+        self.assertIn("Rechte-Prüfung entfernt: amw/frei.py", gruende["schutz"])
+
+    def test_import_weg_und_ganzes_modul(self):
+        self.assertIn("schutz", self.regeln({"amw/frei.py": "def f(von):\n    if not rechte.ist_mensch(von):\n        raise ValueError(von)\n"
+                                                           "    return 1\n"}, name="r-import"))
+        self.assertIn("schutz", self.regeln({}, weg=("amw/frei.py",), name="r-modul"))
+
+    def test_gegenprobe(self):
+        """Verschoben, nur daneben geändert oder in einem Test: kein Treffer."""
+        verschoben = ("from . import rechte\n\n\ndef g():\n    return 2\n\n\ndef f(von):\n    if not rechte.ist_mensch(von):\n"
+                      "        raise ValueError(von)\n    return 1\n")
+        self.assertNotIn("schutz", self.regeln({"amw/frei.py": verschoben}, name="r-verschoben"))
+        self.assertNotIn("schutz", self.regeln({"amw/frei.py": self.KERN.replace("return 1", "return 2")}, name="r-daneben"))
+        self.assertEqual(riskant.rechte_entfernt({"minus": [("tests/test_x.py", "rechte.ist_mensch(v)"), ("doc/a.md", "rechte.x")],
+                                                  "plus": []}), [])
 
 
 class Fenster(Grund):

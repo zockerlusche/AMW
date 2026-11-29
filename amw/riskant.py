@@ -3,7 +3,8 @@
 Der Lead prüft ein Paket nur, wenn mindestens eine Regel trifft – sonst nimmt die AMW bei Grün der Prüfung C selbst ab (E7).
 Jede Regel liefert ihre Begründung; das Auto-GRÜN nennt „keine Regel getroffen“ und VERSION, damit der Lead jedes nachprüfen kann.
 
-Regeln (REGELN): aussen · server (web/*.php, immer) · schutz (gesperrte Pfade, Prüfstufe „hoch“, Art sicherheit, Geheimnis-Verdacht)
+Regeln (REGELN): aussen · server (web/*.php, immer) · schutz (gesperrte Pfade, Prüfstufe „hoch“, Art sicherheit, Geheimnis-Verdacht,
+entfernte Rechte-Prüfung)
 · schema (Schema, Migration, Eingriff in die Live-DB) · g12 (Löschen, Kosten, Außenwirkung – zusätzlich an den Menschen) ·
 lead_liest (Paket als „Lead liest“ markiert) · auffaellig (E2/E4/E6/E8 bei diesem Paket) · pruefung (Änderung an der Prüfung
 selbst) · claude_p (Module, die claude -p starten) · tests_geschwaecht (Test gelöscht, übersprungen, weniger Tests oder Assertions)
@@ -16,7 +17,7 @@ import json
 import re
 import subprocess
 
-VERSION = "riskant v2 (24.11.2026)"
+VERSION = "riskant v4 (29.11.2026)"                # v4 (A2300): entfernte Rechte-Prüfung (rechte.…) trifft schutz
 REGELN = ("aussen", "server", "schutz", "schema", "g12", "lead_liest", "auffaellig", "pruefung", "claude_p", "tests_geschwaecht",
           "oberflaeche")
 LEAD_LIEST = "lead_liest"                                   # plan_ereignis: {"an": true|false} – Lead oder Planer setzt es
@@ -34,6 +35,16 @@ SKIP = re.compile(r"(@unittest\.skip|\.skipTest\(|@skip\b|unittest\.expectedFail
 ASSERT = re.compile(r"\bassert\w*\b|\bself\.fail\(")
 TESTDEF = re.compile(r"^\s*def test_\w*\(")
 SCHEMA_ZEILE = re.compile(r"(ALTER\s+TABLE|CREATE\s+TABLE|PRAGMA\s+user_version)", re.I)
+RECHTE_ZEILE = re.compile(r"\brechte\.\w|\bfrom\s+\.?rechte\s+import\b|\bfrom\s+\.\s+import\b.*\brechte\b")
+
+
+def rechte_entfernt(d):
+    """A2300: Module außerhalb der Tests, aus denen eine Zeile mit einer Rechte-Prüfung (rechte.…) verschwindet – kern.py und die
+    Fach-Module sind frei, also fiele das Löschen einer Prüfung sonst durch. Steht dieselbe Zeile im selben Modul neu da
+    (verschoben), zählt sie nicht."""
+    neu = {(p, z.strip()) for p, z in d["plus"]}
+    return sorted({p for p, z in d["minus"] if p.endswith(".py") and not _test(p) and RECHTE_ZEILE.search(z)
+                   and (p, z.strip()) not in neu})
 
 
 def aus_git(git, basis, kopf):
@@ -99,9 +110,11 @@ def einordnen(con, pid, aid, d, befund=None, typ=None):
     gesperrt = abnahme.gesperrt(g, abnahme.fenster_typ(typ), abnahme.projekt_muster(con, pid))   # „fest“ und Projekt-Muster; Tests nicht
     hoch_stufe, hoch = pruefstufe.einstufen(g, pruefstufe.muster(con, pid))
     art = (con.execute("SELECT art FROM aufgabe WHERE id = ?", (aid,)).fetchone() or [None])[0]
-    if gesperrt or hoch_stufe == "hoch" or art == "sicherheit" or b.get("geheim"):
+    rechte_weg = rechte_entfernt(d)
+    if gesperrt or hoch_stufe == "hoch" or art == "sicherheit" or b.get("geheim") or rechte_weg:
         treffer("schutz", _teile((gesperrt, "gesperrt: " + ", ".join(p for p, _ in gesperrt[:5])),
                                  (hoch_stufe == "hoch", "Prüfstufe hoch: " + ", ".join(hoch[:5])),
+                                 (rechte_weg, "Rechte-Prüfung entfernt: " + ", ".join(rechte_weg[:5])),
                                  (art == "sicherheit", "Art sicherheit"), (b.get("geheim"), "Geheimnis-Verdacht")))
     schema = [p for p in g if _passt(p, SCHEMA)] + sorted({p for p, z in d["plus"] if p.endswith(".py") and SCHEMA_ZEILE.search(z)})
     if schema:

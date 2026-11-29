@@ -515,7 +515,8 @@ Code; ein anderes Projekt hat eigene heikle Stellen (Zugänge, Sicherheit, Zahlu
 - **p-Pakete:** E7 mit einer Riskant-Regel wird E4 (Lead liest); test-schreiben/test-ergaenzen mit erfüllter Probe und ohne
   Riskantes werden E7. Der Beleg steht in `paket_entscheidung` („riskant“).
 - **Riskant-Regeln** (`amw/riskant.py`, eine Funktion mit Begründung je Treffer): aussen · server (web/*.php) · schutz (gesperrte
-  Pfade „fest“ und Projekt-Muster, Prüfstufe hoch, Art sicherheit, Geheimnis-Verdacht) · schema · g12 (Löschen, Kosten,
+  Pfade „fest“ und Projekt-Muster, Prüfstufe hoch, Art sicherheit, Geheimnis-Verdacht, entfernte Rechte-Prüfung `rechte.…` in
+  einem Modul außerhalb der Tests – A2300) · schema · g12 (Löschen, Kosten,
   Außenwirkung) · lead_liest · auffaellig (E2/E4/E6/E8) · pruefung (Änderung an der Prüfung selbst, auch pruefstufe.py, arbeiter.py, rueckmeldung.py – A2070) · claude_p · tests_geschwaecht
   (Test gelöscht/übersprungen, weniger Testmethoden oder Assertions) · oberflaeche (sichtbar: die Stil-Prüfung läuft noch nicht im
   Autopfad).
