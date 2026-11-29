@@ -87,7 +87,8 @@ class Aufloesen(Grund):
 class Befehle(Grund):
     def test_aufgabe_anlegen_und_umhaengen(self):
         for angabe, bogen in (("M3", 6), ("6", 6)):
-            t = self.ok("aufgabe", "neu", "--titel", "T " + angabe, "--auftrag", "x", "--agent", "CC1", "--bogen", angabe, "--ohne-thema-grund", "Test")
+            t = self.ok("aufgabe", "neu", "--titel", "T " + angabe, "--auftrag", "x", "--agent", "CC1", "--bogen", angabe, "--ohne-thema-grund", "Test",
+                        "--art", "text")                                          # A2197: Art text – ohne Abnahme-Befehl und Grund
             self.assertEqual(self.bogen_von(int(t.split("A", 1)[1].split()[0])), bogen)
         a = planung.schritt_setzen(self.con, self.pid["Neu"], "TL", titel="X", bogen_id=4, agent="CC1")
         self.ok("aufgabe", "aendern", str(a), "--bogen", "M2")

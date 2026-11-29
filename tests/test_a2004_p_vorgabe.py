@@ -83,10 +83,10 @@ class Planer(Grund):
         for feld in ("bereiche", "pakettyp", "interaktiv_grund"):
             self.assertIn(feld, planer.SCHEMA_TEXT)
 
-    def test_aufgabe_neu_hinweis(self):
+    def test_aufgabe_neu_ohne_hinweis(self):                  # A2197: der Hinweis entfällt – im Meilenstein stuft aufgabe neu selbst ein
         rc, aus = self.befehl("aufgabe", "neu", "--titel", "Kleinigkeit", "--groesse", "S", "--art", "mechanisch", "--von", "TL")
         self.assertEqual(rc, 0, aus)
-        self.assertIn("p möglich: amw aufgabe aendern", aus)
+        self.assertNotIn("p möglich", aus)
         for extra in (["--paket", "p"], ["--auftrag", "Interaktiv, Grund: Erkundung"], []):
             groesse = ["--groesse", "L"] if not extra else ["--groesse", "S"]
             rc, aus = self.befehl("aufgabe", "neu", "--titel", "Noch was", *groesse, "--art", "mechanisch", *extra, "--von", "TL")

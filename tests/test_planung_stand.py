@@ -104,7 +104,7 @@ class Eingang(Grund):
         from amw import arbeitsliste
         self.assertIn(idee["id"], [x["id"] for x in arbeitsliste.pool(self.con, self.pid)])        # derselbe Eingang
         rc, aus = self.cli("aufgabe", "neu", "--titel", "Für die Abnahme", "--agent", "CC1", "--bogen", str(bid), "--von", "TL",
-                           "--projekt", "Eins")
+                           "--projekt", "Eins", "--art", "text")                  # A2197: Art text – ohne Abnahme-Befehl und Grund
         self.assertEqual(rc, 0, aus)
         abn = self.con.execute("SELECT * FROM aufgabe WHERE titel = 'Für die Abnahme'").fetchone()
         self.assertEqual((abn["einstufung"], abn["bogen_id"]), ("aktiv", bid))
@@ -128,7 +128,8 @@ class NeueAufgabe(Grund):
         self.assertEqual(rc, 0, aus)                                                # bewusst ohne
         rc, aus = self.cli("aufgabe", "neu", "--titel", "Vom Coder", "--von", "CC1", "--projekt", "Eins")
         self.assertEqual(rc, 0, aus)                     # ein Coder darf keinen Meilenstein setzen: steht unter „Ohne Meilenstein“
-        rc, aus = self.cli("aufgabe", "neu", "--titel", "Zugeordnet", "--von", "TL", "--projekt", "Eins", "--bogen", str(bid))
+        rc, aus = self.cli("aufgabe", "neu", "--titel", "Zugeordnet", "--von", "TL", "--projekt", "Eins", "--bogen", str(bid),
+                           "--art", "text")                                       # A2197: Art text – ohne Abnahme-Befehl und Grund
         self.assertEqual(rc, 0, aus)
         self.assertEqual(self.con.execute("SELECT bogen_id FROM aufgabe WHERE titel = 'Zugeordnet'").fetchone()[0], bid)
         planung.bogen_status(self.con, self.pid, "TL", bid, "aktiv")

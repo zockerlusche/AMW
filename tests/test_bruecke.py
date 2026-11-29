@@ -123,7 +123,8 @@ class Bruecke(unittest.TestCase):
         self.einwerfen("6.json", {"befehl": "spec", "aktion": "schreiben", "bogen": 1, "teil": "entwurf", "datei": geheim})
         self.einwerfen("7.json", {"befehl": "spec", "aktion": "schreiben", "bogen": 1, "teil": "entwurf", "datei": "../geheim.json"})
         self.einwerfen("8.json", {"befehl": "aufgabe", "aktion": "neu", "titel": "Login bauen", "bogen": 1, "agent": "CC1",
-                                  "pruefer": "TL"})
+                                  "pruefer": "TL", "pruefbefehl": "python -m unittest tests.test_login",   # A2197: Einstufung
+                                  "auftrag": "Interaktiv, Grund: Vorführung"})
         bruecke.befehle(self.eingang)
         for n in "1234":
             self.assertEqual(self.ergebnis(n)["rc"], 0, self.ergebnis(n))

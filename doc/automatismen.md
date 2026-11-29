@@ -1034,7 +1034,12 @@ die der Lead nur noch bestätigt oder ändert.
 - **p als Vorgabe (A2004):** S – und M bei Art mechanisch –, keine Oberfläche: der Planer schneidet es als p mit
   Abnahme-Befehl, `bereiche` (Pflicht für p, keine gesperrten Pfade) und `pakettyp`; ohne Modell/Effort gilt die Empfehlung des
   Projekts. Interaktiv nur mit `interaktiv_grund` (steht dann im Auftrag). Fehlt er, meldet das Ja „Achtung“ an den Lead
-  (auch `plan-ja` im Terminal); `amw aufgabe neu` sagt bei S/M-mechanisch ohne `--paket` „p möglich – oder Grund“.
+  (auch `plan-ja` im Terminal).
+- **aufgabe neu stuft selbst ein (A2197, TH161):** Jede neue Aufgabe in einem Meilenstein bekommt eine Paketzeile. Ohne
+  `--paket` wird sie p, wenn die Vorgabe oben erfüllt ist und `--pruefbefehl` und `--dateien` da sind, sonst agent; p im
+  laufenden Meilenstein ist gleich startklar (fehlt Thema oder Fertig-Quelle, sagt die Ausgabe es). Abgelehnt – nichts angelegt –
+  wird eine Aufgabe ohne Abnahme-Befehl (außer Art text/konzept) und agent ohne „Interaktiv, Grund: …“ im Auftrag (außer Art
+  oberflaeche/konzept/text). Ohne Meilenstein (Eingang) bleibt alles wie bisher.
 - **Anteil p (A2004):** Je Aufsichtsrunde prüft der Dienst den Anteil p an den fertigen Paketen der letzten 7 Tage; liegt
   er unter 50 %, bekommt der Lead einmal je Tag eine Meldung (Ereignis `p_quote_meldung`) – nur in Projekten mit
   Arbeitsplätzen. Zahlen: `amw messung --p` (je Tag, Kosten und Wartezeiten p gegen interaktiv), Betrieb › „Anteil Headless“.

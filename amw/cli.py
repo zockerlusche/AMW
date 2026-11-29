@@ -825,6 +825,46 @@ def _fenster_pruefung(con, pid, von, aid, r, zweig, sha):
     return fensterpruefung.anmelden(con, pid, aid, zweig, von)
 
 
+OHNE_ABNAHME_BEFEHL = ("text", "konzept", "antwort")                 # A2197 (TH161 f): ohne --pruefbefehl erlaubt
+GRUND_DURCH_ART = ("oberflaeche", "konzept", "text", "pruefung")      # A2197 (TH161 a): die Art ist schon der Grund für agent
+
+
+def _einstufung(a):
+    """A2197 (TH161, Lead+Co #34944 a/f): Paket einer neuen Aufgabe in einem Meilenstein – vor dem Anlegen. Ohne --paket wird sie p,
+    wenn planer.p_vorgabe erfüllt ist und Abnahme-Befehl und Bereiche da sind, sonst agent. Abgelehnt (nichts angelegt): ohne
+    Abnahme-Befehl (außer Art text/konzept/antwort) und agent/sitzung ohne „Interaktiv, Grund: …“ im Auftrag (außer Art
+    oberflaeche/konzept/text/pruefung). Ohne Meilenstein (Eingang): None – unverändert."""
+    if not a.bogen or a.pool:
+        return None
+    from . import planer
+    if not (a.pruefbefehl or "").strip() and a.art not in OHNE_ABNAHME_BEFEHL:
+        raise kern.AmwFehler("Eine Aufgabe in einem Meilenstein braucht einen Abnahme-Befehl: --pruefbefehl \"python -m unittest tests.…\""
+                             f" – ohne nur bei --art {'/'.join(OHNE_ABNAHME_BEFEHL)}. Nichts angelegt.")
+    art = getattr(a, "paket", None) or ("p" if planer.p_vorgabe({"groesse": a.groesse, "art": a.art, "abnahme_befehl": a.pruefbefehl,
+                                                "bereiche": a.dateien}) and (a.dateien or "").strip() else "agent")
+    if art != "p" and a.art not in GRUND_DURCH_ART and "interaktiv, grund:" not in (a.auftrag or "").lower():
+        raise kern.AmwFehler(f"Die Aufgabe würde {art} (interaktiv), aber der Auftrag nennt keinen Grund. Entweder p: --paket p mit"
+                             " --pruefbefehl … und --dateien … (Bereiche) – oder den Grund in den Auftrag schreiben („Interaktiv, Grund: …“,"
+                             f" z. B. gesperrter Bereich, Bildschirm-Lauf, Vorführung) – ohne Grund nur bei --art {'/'.join(GRUND_DURCH_ART)}."
+                             " Nichts angelegt.")
+    return art
+
+
+def _einstufen(con, pid, a, aid, art):
+    """A2197: Paketzeile setzen (die AMW stuft ein, auch wenn ein Coder anlegt); p in einem laufenden Meilenstein gleich startklar."""
+    from . import arbeitspaket, reihenfolge
+    if not getattr(a, "paket", None):                        # mit --paket hat _paket_setzen sie schon gesetzt
+        arbeitspaket.setzen(con, pid, "AMW", aid, art=art)
+    r = con.execute("SELECT b.id, b.nr, b.status FROM aufgabe a JOIN bogen b ON b.id = a.bogen_id WHERE a.id = ?", (aid,)).fetchone()
+    if art != "p":
+        print(f"A{aid}: Paket {art}")
+        return
+    fehlt = reihenfolge.neue_startklar(con, pid, "AMW", r["id"], [aid]).get(aid) if r and r["status"] == "aktiv" else None
+    z = arbeitspaket.lesen(con, aid)["zustand"]
+    print(f"A{aid}: Paket p · {arbeitspaket.TEXT.get(z, z or '–')}"
+          + (f" – es fehlt: {', '.join(fehlt)}" if fehlt else "" if z == "startklar" else f" – startklar, sobald M{r['nr']} startet" if r else ""))
+
+
 def _paket_setzen(con, pid, a, aid):
     """Paketfelder aus aufgabe neu/aendern (A1845) – nur, wenn eine Paket-Option angegeben ist; Warnungen ausgeben."""
     werte = {feld: getattr(a, opt, None) for feld, opt in PAKET_OPTIONEN.items()}
@@ -1063,6 +1103,7 @@ def cmd_aufgabe(a, con):
     if a.aktion == "neu":
         _bogen_pruefen(con, pid, a)
         thema_hinweis = _thema_pruefen(con, pid, a)          # A1947: kein Paket ohne Thema
+        einstufung = _einstufung(a)                          # A2197: kein Paket ohne Einstufung – vor dem Anlegen prüfen
         werte, nach = _schritt_werte(a)
         if any(v is not None for k, v in werte.items() if k not in ("agent", "auftrag", "pruefer", "groesse", "art")) or nach:
             aid = planung.schritt_setzen(con, pid, _von(a), titel=a.titel, nach=nach, rang=a.rang, **werte)
@@ -1090,11 +1131,6 @@ def cmd_aufgabe(a, con):
             print(f"A{aid} angelegt" + (" (Eingang – der Lead plant ein: amw liste ordnen <Agent> …)" if a.pool else ""))
         _paket_setzen(con, pid, a, aid)
         _fertig_wenn(con, pid, a, aid)
-        from . import planer                                 # A2004: p ist die Vorgabe für S und M-mechanisch
-        if not getattr(a, "paket", None) and planer.p_vorgabe({"groesse": a.groesse, "art": a.art}) \
-                and "interaktiv, grund" not in (a.auftrag or "").lower():
-            print(f"Hinweis: A{aid} ({a.groesse} · {a.art}) – p möglich: amw aufgabe aendern {aid} --paket p --pruefbefehl … --dateien …"
-                  " – oder den Grund in den Auftrag („Interaktiv, Grund: …“)")
         if a.thema:                                          # A1947: gleich beim Anlegen mit dem Thema verknüpfen (A1915)
             from . import themen
             print("Thema: " + ", ".join(f"TH{t}" for t in themen.verweise_setzen(con, pid, _von(a), aid, a.thema.split(","))))
@@ -1103,6 +1139,8 @@ def cmd_aufgabe(a, con):
             themen.ohne_thema_vermerken(con, pid, _von(a), aid, a.ohne_thema_grund)
         elif thema_hinweis:
             print(thema_hinweis)
+        if einstufung:                                       # A2197: nach Thema und Fertig-Quelle – die zählen für startklar
+            _einstufen(con, pid, a, aid, einstufung)
         if not (a.groesse and a.art):
             print("Tipp: --groesse S|M|L|XL und --art … geben eine Empfehlung für Modell und Denkaufwand (amw aufgabe aendern"
                   f" {aid} --groesse M --art oberflaeche)")
@@ -4174,8 +4212,10 @@ def parser():
     x.add_argument("--sofort", action="store_true", help="neu: direkt hinter das laufende Stück des Agenten einplanen statt in den"
                                                           " Eingang (ohne laufendes Stück: wie bisher in die Liste)")
     # Paketfelder (A1845, AMW 2.0 Mischbetrieb) – Abnahme-Befehl = --pruefbefehl, Bereiche = --dateien, Rang = --rang, nach X = --nach
-    x.add_argument("--paket", choices=["agent", "sitzung", "p"], help="Paket: wer ausführt – agent (interaktiver Agent, Vorgabe),"
-                                                                    " sitzung (neue Sitzung), p (frischer claude -p-Arbeiter)")
+    x.add_argument("--paket", choices=["agent", "sitzung", "p"], help="Paket: wer ausführt – agent (interaktiver Agent),"
+                                                                    " sitzung (neue Sitzung), p (frischer claude -p-Arbeiter). Ohne: in einem"
+                                                                    " Meilenstein stuft aufgabe neu selbst ein (p mit --pruefbefehl und"
+                                                                    " --dateien, sonst agent mit „Interaktiv, Grund: …“ im Auftrag – A2197)")
     x.add_argument("--gewicht", choices=["leicht", "schwer"], help="Paket: leicht (Vorgabe) oder schwer")
     x.add_argument("--ressourcen", help="Paket: gpu,bildschirm (Vorgabe: keine)")
     x.add_argument("--modell", help="Paket: wie claude --model (Vorgabe claude-opus-5-5); bei einem freigegebenen Anbieter"
