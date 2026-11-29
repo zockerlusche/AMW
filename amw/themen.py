@@ -939,6 +939,28 @@ def luecken(con, pid):
 status_ = status                                 # luecken() hat eine lokale Variable „status“
 
 
+LUECKE_KURZ = "Lücken Thema ↔ Paket: "
+
+
+def luecken_erledigen(con, pid):
+    """A2172: offene Lücken-Fragen (A1947) schließen, wenn keine der darin genannten Lücken mehr offen ist (Paket fertig, verworfen
+    oder verknüpft; Thema mit Paket oder „nichts zu bauen“). Gekürzte Fragen („… und n weitere“) bleiben offen. In der Transaktion
+    des Aufrufers. Rückgabe: geschlossene Nachrichten."""
+    import re
+    offen = con.execute("SELECT DISTINCT n.id, n.text FROM nachricht n JOIN empfang e ON e.nachricht_id = n.id WHERE n.projekt_id = ?"
+                        " AND n.von = 'AMW' AND n.kurz LIKE ? AND e.status != 'erledigt'", (pid, LUECKE_KURZ + "%")).fetchall()
+    if not offen:
+        return []
+    l = luecken(con, pid)
+    noch = {f"TH{x['id']}" for x in l["thema_ohne_paket"]} | {f"A{x['id']}" for x in l["paket_ohne_thema"]}
+    zu = [n["id"] for n in offen if "… und " not in (n["text"] or "")
+          and not set(re.findall(r"^- ((?:TH|A)\d+) ", n["text"] or "", re.M)) & noch]
+    if zu:
+        con.execute(f"UPDATE empfang SET status = 'erledigt', erledigt_utc = ?, bemerkung = coalesce(bemerkung, ?) WHERE status != 'erledigt'"
+                    f" AND nachricht_id IN ({','.join('?' * len(zu))})", (db.jetzt(), "von der AMW geschlossen: keine Lücke mehr offen", *zu))
+    return zu
+
+
 def luecken_melden(con, pid):
     """Dienst-Runde: neue Lücken (noch nie gemeldet) einmal als Frage an den Lead – nicht täglich wiederholt. Rückgabe: Texte."""
     lead = kern.lead(con, pid)
@@ -948,6 +970,8 @@ def luecken_melden(con, pid):
     schon = {(d.get("art"), d.get("id")) for d in _json_zeilen(con, pid, LUECKE_GEMELDET)}
     neu_t = [x for x in l["thema_ohne_paket"] if ("thema", x["id"]) not in schon]
     neu_p = [x for x in l["paket_ohne_thema"] if ("paket", x["id"]) not in schon]
+    with db.schreiben(con):                          # A2172: auch Lücken schließen, die über Themen wegfielen
+        luecken_erledigen(con, pid)
     if not neu_t and not neu_p:
         return []
     teile = ([f"{len(neu_t)} freigegebene(s) Thema/Themen ohne Paket"] if neu_t else []) + ([f"{len(neu_p)} Paket(e) ohne Thema"] if neu_p else [])
@@ -959,7 +983,7 @@ def luecken_melden(con, pid):
               " (amw thema vermerk TH… --nichts-zu-bauen --grund …) oder die Aufgabe ist interne Pflege (beim Anlegen"
               " --ohne-thema-grund …). Jede Lücke meldet die AMW nur einmal; offen stehen sie in der Planung.")
     with db.schreiben(con):
-        kern._posten(con, pid, "AMW", lead, "frage", "Lücken Thema ↔ Paket: " + " · ".join(teile), text)
+        kern._posten(con, pid, "AMW", lead, "frage", LUECKE_KURZ + " · ".join(teile), text)
         for x in neu_t:
             _ereignis_frei(con, pid, "AMW", LUECKE_GEMELDET, {"art": "thema", "id": x["id"]})
         for x in neu_p:

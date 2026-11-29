@@ -593,6 +593,7 @@ def _verwerfen_alt(con, pid, boegen, fassung):
         for aid in weg:
             con.execute("UPDATE aufgabe SET status = 'verworfen', beleg = ?, geaendert_utc = ? WHERE id = ?",
                         (f"Feinplan Fassung {fassung} ersetzt", db.jetzt(), aid))
+            kern.paketende(con, pid, con.execute("SELECT * FROM aufgabe WHERE id = ?", (aid,)).fetchone())   # A2172
     return weg
 
 

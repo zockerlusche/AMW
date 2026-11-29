@@ -1639,22 +1639,64 @@ def aufgabe_status(con, pid, von, aid, status, beleg=None, wartet_auf=None, beme
             taetigkeit.merken(con, pid, a["agent"] or von, taetigkeit.beim_warten(con, aid), aid)
         elif neu in ("fertig", "verworfen"):
             taetigkeit.merken(con, pid, a["agent"] or von, "sonstiges", None)
-        if neu in ("laeuft", "fertig", "verworfen"):
+        if neu == "laeuft":
             wartegrund.schliessen(con, aid, f"A{aid} {neu}")
-        if neu in ("fertig", "verworfen"):            # A2169: übrige offene Prüfbitten sind überholt – die AMW schließt sie mit Grund
-            from . import betrieb
-            betrieb.pruefungen_veraltet(con, pid, aid, betrieb.abschluss_grund(con, pid, aid, neu))
         if neu == "laeuft":                          # „alle Gründe erledigt – weiter“ ist damit abgearbeitet
             con.execute("UPDATE empfang SET status = 'erledigt', erledigt_utc = ? WHERE agent = ? AND status != 'erledigt'"
                         " AND nachricht_id IN (SELECT id FROM nachricht WHERE projekt_id = ? AND von = 'AMW'"
                         " AND aufgabe_id = ? AND art IN ('meldung', 'info'))", (t, von, pid, aid))
             if a["agent"] in (None, "", von):
                 taetigkeit_auto(con, pid, von, f"A{aid} · {a['titel']}", aid)
-        if neu in ("fertig", "verworfen"):            # wer auf diese Aufgabe gewartet hat, wird geweckt (L2)
-            geweckt = wartegrund.erledige(con, pid, "aufgabe", f"A{aid}", f"A{aid} {neu}")
-            from . import arbeitsliste                # … und der Besitzer mit der nächsten seiner Liste
-            arbeitsliste.beim_abschluss(con, pid, {**dict(a), "status": neu}, geweckt)
+        if neu in ("fertig", "verworfen"):            # A2172: eine Aufräum-Stelle für jedes Paketende
+            paketende(con, pid, {**dict(a), "status": neu})
     return neu
+
+
+SAMMEL_A = re.compile(r"\bA(\d+)\b")
+
+
+def weckrufe_schliessen(con, pid, aid, durch):
+    """A2172: offene Weckrufe der AMW zu Aufgabe aid erledigen – über nachricht.aufgabe_id, bezug A<aid> oder als Sammel-Eintrag, dessen
+    Kurztext A<aid> nennt. Ein Eintrag schließt erst, wenn alle Aufgaben, die er betrifft (aufgabe_id, bezug, jedes A<n> im Kurztext),
+    geendet haben – ein Sammel-Eintrag also mit dem letzten Paket. Rückgabe: geschlossene Nachrichten."""
+    zu = []
+    for n in con.execute("SELECT DISTINCT n.id, n.kurz, n.aufgabe_id, n.bezug FROM nachricht n JOIN empfang e ON e.nachricht_id = n.id"
+                         " WHERE n.projekt_id = ? AND n.von = 'AMW' AND e.status != 'erledigt'"
+                         " AND (n.aufgabe_id = ? OR n.bezug = ? OR n.kurz LIKE ?)", (pid, aid, f"A{aid}", f"%A{aid}%")):
+        betrifft = {int(x) for x in SAMMEL_A.findall(" ".join(str(x or "") for x in (n["kurz"], n["bezug"])))}
+        if n["aufgabe_id"]:
+            betrifft.add(n["aufgabe_id"])
+        if aid not in betrifft:                                   # Kurztext traf nur zufällig (A12 in A123)
+            continue
+        andere = betrifft - {aid}
+        if andere and con.execute(f"SELECT 1 FROM aufgabe WHERE id IN ({','.join('?' * len(andere))}) AND status NOT IN"
+                                  " ('fertig', 'verworfen') LIMIT 1", sorted(andere)).fetchone():
+            continue
+        zu.append(n["id"])
+    if zu:
+        con.execute(f"UPDATE empfang SET status = 'erledigt', erledigt_utc = ?, bemerkung = coalesce(bemerkung, ?) WHERE status != 'erledigt'"
+                    f" AND nachricht_id IN ({','.join('?' * len(zu))})", (db.jetzt(), f"von der AMW geschlossen: {durch}", *zu))
+    return zu
+
+
+def paketende(con, pid, a):
+    """A2172 (TH163 F2 Endzustand und Aufräumen): die eine Aufräum-Stelle, wenn ein Paket endet (fertig oder verworfen) – auf jedem
+    Weg: aufgabe_status (Befehl, Workbench, Auslieferung/Bündel, Prüfpunkt, Fertig-Quelle, Konzeptänderung), Feinplan-Fassung
+    ersetzt (feinplanung._verwerfen_alt), p-Paket von Hand fertig (arbeitspaket.zustand_setzen). Läuft in der Transaktion des
+    Aufrufers. a: Zeile der Aufgabe mit dem neuen Status. Schließt mit Grund: offene Wartegründe des Pakets (auch den Halt bei
+    Konzeptänderung, A2140), offene Prüfbitten (A2169), offene Weckrufe der AMW zum Paket (Sammel-Einträge erst mit dem letzten
+    Paket) und Lücken-Fragen ohne offene Lücke (A1947); weckt, wer auf das Paket wartete, und den Besitzer mit der nächsten
+    seiner Liste. Rückgabe: geweckte Aufgaben."""
+    from . import arbeitsliste, betrieb, themen, wartegrund
+    aid, neu = a["id"], a["status"]
+    durch = f"A{aid} {neu}"
+    wartegrund.schliessen(con, aid, durch)
+    betrieb.pruefungen_veraltet(con, pid, aid, betrieb.abschluss_grund(con, pid, aid, neu))   # A2169
+    weckrufe_schliessen(con, pid, aid, durch)
+    themen.luecken_erledigen(con, pid)
+    geweckt = wartegrund.erledige(con, pid, "aufgabe", f"A{aid}", durch)                    # wer auf dieses Paket wartete (L2)
+    arbeitsliste.beim_abschluss(con, pid, a, geweckt)                                        # … und der Besitzer
+    return geweckt
 
 
 def federfuehrung_setzen(con, pid, von, art, nr, kennung):

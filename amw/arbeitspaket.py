@@ -314,6 +314,8 @@ def zustand_setzen(con, pid, von, aid, neu, grund=None, beleg=None, annahme=Fals
             felder["fertig_utc"] = jetzt
         con.execute(f"UPDATE aufgabe SET {', '.join(k + ' = ?' for k in felder)} WHERE id = ?", (*felder.values(), aid))
         _log(con, pid, von, aid, f["zustand"], neu, grund)
+        if status == "fertig" and a["status"] != "fertig":                   # A2172: endet hier (von Hand) – sonst hat aufgabe_status es schon
+            kern.paketende(con, pid, con.execute("SELECT * FROM aufgabe WHERE id = ?", (aid,)).fetchone())
     return f["zustand"], neu, status
 
 
