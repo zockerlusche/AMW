@@ -7,9 +7,11 @@ schlägt sie vor.
 - Frei: Agent im Terminal mit aktiver Sitzung (A2316: auch der Lead), nicht Co-Entwickler, kein Halt, ohne Aufgabe in „läuft“ und ohne
   Aufgabe ohne Wartegrund (wartegrund.freie_arbeit leer). A2053: Warten auf Prüfung, Stapel oder Lauf gibt ihn sofort frei,
   Warten auf eine Antwort oder ein anderes Paket erst nach 10 Minuten (wartegrund.haelt_fest).
-- Kandidaten: offene Aufgaben ohne Bearbeiter in aktiven Meilensteinen, Art agent (keine p-Pakete), startklar: Status wartet,
+- Kandidaten: offene Aufgaben ohne Bearbeiter in aktiven Meilensteinen, Art agent, startklar: Status wartet,
   kein offener Wartegrund, kein Wartetext, kein offener Vorgänger. Reihenfolge: Rang, dann kritischer Pfad (die längere
-  Kette offener Nachfolger zuerst), dann Nummer.
+  Kette offener Nachfolger zuerst), dann Nummer. p-Pakete gehen nur an Headless (Disponent); nur wenn die Headless gesperrt
+  sind (Wächter-Regel 8, 9, 10, 17: Wochenlimit, Pause, keine Plätze, Ausfall), darf ein startklares p-Paket an einen freien
+  Fenster-Coder – es wird dann Art agent, und der Lead bekommt eine Meldung mit dem Grund (A2198).
 - Passt: passt() – Größe gegen das Profil (empfehlung) und Fachgebiet gegen die Art (Projekt-Einstellung verteilen_fach).
 - Projekt-Einstellung verteilen = vorschlag (Vorgabe: der Lead bekommt die Zuteilung als Frage) | an (die AMW teilt zu: Auftrag
   an den Agenten mit Begründung, Meldung an den Lead) | aus.
@@ -147,12 +149,30 @@ def _tiefe(con, aid, gesehen=None):
     return 1 + max((_tiefe(con, n, gesehen) for n in nach), default=0) if nach else 0
 
 
-def kandidaten(con, pid):
+HEADLESS_GESPERRT = (8, 9, 10, 17)      # A2198: Wächter-Regeln, die alle Headless sperren (Wochenlimit, Pause, keine Plätze, Ausfall)
+
+
+def p_ausweich(con, pid):
+    """A2198 (TH161, #34944 d): p-Pakete gehen nur an Headless (Disponent). Nur wenn die Headless gesperrt sind, darf ein startklares
+    p-Paket ohne Bearbeiter an einen freien Fenster-Coder – {aid: Grund des Wächters}. Sonst leer: das p-Paket wartet auf den Platz."""
+    from . import waechter
+    aus = {}
+    for r in con.execute("SELECT a.id FROM aufgabe a JOIN bogen b ON b.id = a.bogen_id JOIN paket k ON k.aufgabe_id = a.id"
+                         " WHERE a.projekt_id = ? AND b.status = 'aktiv' AND coalesce(a.agent, '') = '' AND a.status = 'wartet'"
+                         " AND a.einstufung = 'aktiv' AND k.art = 'p' AND k.zustand = 'startklar' ORDER BY a.id", (pid,)).fetchall():
+        w = waechter.pruefen(con, pid, r["id"])
+        if w.get("regel") in HEADLESS_GESPERRT:
+            aus[r["id"]] = w["grund"]
+    return aus
+
+
+def kandidaten(con, pid, p_ids=()):
     """Startklare Aufgaben ohne Bearbeiter in aktiven Meilensteinen, Art agent – in der Reihenfolge der Zuteilung. A2148: ein Vorgänger,
-    der gebaut im Bündel steht (Prüfbitte auf einem Bündel-/Stapelzweig, nicht rot), zählt als erfüllt."""
+    der gebaut im Bündel steht (Prüfbitte auf einem Bündel-/Stapelzweig, nicht rot), zählt als erfüllt. p_ids (A2198): p-Pakete, die
+    wegen gesperrter Headless mit in die Reihe dürfen (p_ausweich)."""
     aus = []
-    for r in wartegrund.freie_bogen_aufgaben(con, pid):
-        a = con.execute("SELECT * FROM aufgabe WHERE id = ?", (r["id"],)).fetchone()
+    for aid in [r["id"] for r in wartegrund.freie_bogen_aufgaben(con, pid)] + list(p_ids):
+        a = con.execute("SELECT * FROM aufgabe WHERE id = ?", (aid,)).fetchone()
         if a["status"] != "wartet" or buendel_nachfolger.offene_gruende(con, a["id"]) or (a["wartet_auf"] or "").strip() \
                 or buendel_nachfolger.offen(con, a["id"]):
             continue
@@ -230,7 +250,8 @@ def verteilen(con, pid):
     if not frei:
         return []
     vergeben, aus = set(), []
-    liste = kandidaten(con, pid)
+    ausweich = p_ausweich(con, pid)                              # A2198: p nur, wenn die Headless gesperrt sind
+    liste = kandidaten(con, pid, ausweich)
     for k, _ in frei:
         for a, tiefe in liste:
             if a["id"] in vergeben:
@@ -243,8 +264,9 @@ def verteilen(con, pid):
             ergebnis, gruende = passt(con, pid, k, a)
             if ergebnis == "nein":
                 continue
+            p = ausweich.get(a["id"])                                # A2198: p-Paket, weil die Headless gesperrt sind
             grund = "; ".join([f"Rang {a['rang']}", f"kritischer Pfad: {tiefe} offene Nachfolger" if tiefe else "ohne Nachfolger",
-                               *gruende])
+                               *gruende, *([f"p-Paket, Headless gesperrt: {p}"] if p else [])])
             if ergebnis == "schwach":                            # #29773 (2): nie selbst zuteilen, nur vorschlagen
                 zeichen = f"{k}:{a['id']}"
                 if not _schon(con, pid, "verteil_vorschlag", zeichen) and lead:
@@ -273,10 +295,17 @@ def verteilen(con, pid):
                                  f"Du warst frei, und A{a['id']} ist das nächste passende startklare Paket nach dem Plan ({grund}).\n"
                                  f"Starten: amw aufgabe start {a['id']} · ganz lesen: amw aufgabe zeige {a['id']}" + auf, aufgabe_id=a["id"])
                     buendel_nachfolger.merken(con, pid, a["id"], basis)
-                    if lead and lead != k:
+                    if lead and lead != k and p:                 # A2198: immer melden, auch ohne Verteilt-Meldung
+                        kern._posten(con, pid, "AMW", lead, "meldung", f"p-Paket A{a['id']} an {k}, weil Headless gesperrt: {p}"[:200],
+                                     f"A{a['id']} „{a['titel'][:90]}“ ist ein p-Paket und läuft sonst nur headless. Die Headless sind gesperrt"
+                                     f" ({p}), {k} war frei – deshalb bekommt {k} es interaktiv (Paket jetzt Art agent). {grund}.\nZurück"
+                                     f" an die Headless: amw aufgabe aendern {a['id']} --paket p und den Bearbeiter zurücknehmen", aufgabe_id=a["id"])
+                    elif lead and lead != k:
                         kern._posten(con, pid, "AMW", lead, "meldung", f"Verteilt: A{a['id']} an {k}",
                                      f"{k} war frei. A{a['id']} „{a['titel'][:90]}“ – {grund}. Zurück: amw aufgabe aendern {a['id']}"
                                      " --agent <andere> · abschalten: amw projekt einstellen verteilen=vorschlag|aus", aufgabe_id=a["id"])
+                if p:                                            # sonst startete der Disponent es zusätzlich, sobald ein Platz frei wird
+                    arbeitspaket.setzen(con, pid, "AMW", a["id"], art="agent")
                 aus.append(f"A{a['id']} an {k} ({grund})")
             else:
                 zeichen = f"{k}:{a['id']}"
@@ -288,7 +317,8 @@ def verteilen(con, pid):
                                  aufgabe_id=a["id"], text=zeichen)
                     kern._posten(con, pid, "AMW", lead, "frage", f"Vorschlag: A{a['id']} an {k}? ({a['titel'][:70]})",
                                  f"{k} ist frei. Nächstes passendes startklares Paket nach deinem Plan: A{a['id']} „{a['titel'][:90]}“ –"
-                                 f" {grund}.\nZuteilen: amw aufgabe aendern {a['id']} --agent {k} · die AMW selbst zuteilen lassen:"
+                                 f" {grund}.\nZuteilen: amw aufgabe aendern {a['id']} --agent {k}" + (" --paket agent" if p else "")
+                                 + " · die AMW selbst zuteilen lassen:"
                                  " amw projekt einstellen verteilen=an" + auf, aufgabe_id=a["id"])
                 aus.append(f"Vorschlag A{a['id']} an {k} ({grund})")
             vergeben.add(a["id"])
@@ -437,6 +467,9 @@ def ruhig(con, pid, jetzt=None):
             continue                                             # ohne lebende Sitzung greift der Ausfall
         if aktivitaet_agent(con, pid, k, s, jetzt)[2]:
             continue                                             # wer arbeitet oder einen Lauf in der Schlange hat, ist aktiv
+        if con.execute("SELECT 1 FROM lauf WHERE projekt_id = ? AND aufgabe_id = ? AND status IN ('angemeldet', 'laeuft') LIMIT 1",
+                       (pid, a["id"])).fetchone():
+            continue                                             # A2198 (A2309): auch ein Lauf zum Paket von anderen (z. B. Prüflauf)
         zuletzt, was = letzte_aktivitaet(con, pid, a, s, _iso(jetzt - grenze_min * 60), jetzt)
         if not zuletzt or (jetzt - wartegrund._sek(zuletzt)) / 60 < grenze_min:
             continue

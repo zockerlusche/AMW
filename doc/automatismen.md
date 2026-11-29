@@ -414,6 +414,10 @@ bekommen; fällt ein Agent aus, geht seine Arbeit nicht verloren.
 - **Kandidaten:** offene Aufgaben ohne Bearbeiter in aktiven Meilensteinen, Art agent (keine p-Pakete), startklar (wartet,
   kein offener Wartegrund, kein Wartetext, kein offener Vorgänger – einer, der gebaut im Bündel steht, zählt als erfüllt, siehe unten). Reihenfolge: Rang, dann kritischer Pfad (die längere
   Kette offener Nachfolger zuerst).
+- **p-Pakete nur an Headless (A2198, TH161):** ein startklares p-Paket startet der Disponent headless. Nur wenn die Headless
+  gesperrt sind (Wächter-Regel 8 Wochenlimit, 9/17 Pause, 10 keine Plätze), darf es an einen freien Fenster-Coder: das Paket wird
+  Art agent (sonst startete der Disponent es zusätzlich), und der Lead bekommt „p-Paket A… an CC1, weil Headless gesperrt: …“;
+  der Vorschlag nennt dazu `--paket agent`. Andere Sperren halten das p-Paket zurück.
 - **Passt (Option A, #29773):** Fachgebiet – ein Wort aus der Tabelle der Art steht im Fachgebiet des Agenten (Vorgabe: text →
   text/doku/code; mechanisch, fehlersuche, sicherheit → code; oberflaeche → code/grafik; konzept → konzept; je Projekt
   `verteilen_fach`, nur Lead oder Mensch, nicht aus einer Agenten-Sitzung). Größe – Modell und Denkaufwand im Profil nicht
