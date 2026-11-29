@@ -457,6 +457,9 @@ def projekt_einstellen(con, pid, von, **werte):
                     raise AmwFehler(f"{k}: Dollar 0–1000 (leer = Vorgabe 5, 0 = keine Grenze)") from None
                 if v is not None and not 0 <= v <= 1000:
                     raise AmwFehler(f"{k}: Dollar 0–1000 (leer = Vorgabe 5, 0 = keine Grenze)")
+                from . import planer
+                if f := rechte.nur_mensch_lockern(von, k, v, alt.get(k), planer.TAGESGRENZE_USD):   # A2186: lockern nur der Mensch
+                    raise AmwFehler(f)
                 if v is None:
                     e.pop(k, None)
                 else:

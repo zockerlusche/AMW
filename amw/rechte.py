@@ -14,6 +14,8 @@ NUR_MENSCH_WAHL = ("merge_blick", "merge_aussen_pruefung", "buendel_ausliefern")
 # A1951 (Marcel W2460, B2914: „Wir sind Dev und TL“): Lead oder Mensch – nie ein anderer Agent; ändert der Lead, steht es im Protokoll
 LEAD_ODER_MENSCH_WAHL = ("thema_freigabe", "sicherung_ziel", "grobplan_freigabe", "feinplan_freigabe", "abschluss_freigabe")
 LEAD_GRUND = "W2460/B2914"
+# A2186 (D2099, G12): Kosten-Grenzen – senken darf der Lead, lockern nur der Mensch (nur_mensch_lockern)
+NUR_MENSCH_LOCKERN = ("planer_tagesgrenze_usd",)
 
 
 def ist_mensch(von):
@@ -69,6 +71,21 @@ def nur_mensch_wahl(von, schluessel, neu, alt):
     """Fehlertext, wenn jemand anderes als der Mensch eine Nur-Mensch-Einstellung ändern will (sonst None)."""
     if schluessel in NUR_MENSCH_WAHL and not ist_mensch(von) and neu != alt:
         return f"{schluessel}: stellt nur der Mensch (Workbench › Einstellungen oder --von Entwickler)"
+    return None
+
+
+def _grenze(v, vorgabe):
+    """Eine Kosten-Grenze, wie sie gilt: leer = Vorgabe, 0 = keine Grenze (unendlich)."""
+    v = vorgabe if v is None or str(v).strip() == "" else float(v)
+    return float("inf") if v == 0 else v
+
+
+def nur_mensch_lockern(von, schluessel, neu, alt, vorgabe):
+    """A2186 (D2099, G12): ein Kostenrahmen – senken darf der Lead, lockern (höher; 0 = keine Grenze; leer, wenn die Vorgabe darüber
+    liegt) nur der Mensch. Fehlertext oder None."""
+    if schluessel in NUR_MENSCH_LOCKERN and not ist_mensch(von) and _grenze(neu, vorgabe) > _grenze(alt, vorgabe):
+        return (f"{schluessel}: lockern (höher, 0 = keine Grenze oder leer über der Vorgabe) stellt nur der Mensch"
+                " (Workbench › Einstellungen oder --von Entwickler) – senken darf der Lead")
     return None
 
 

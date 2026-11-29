@@ -351,7 +351,7 @@ class Anstossen(Grund):
         self.assertEqual(sorted(self.gestartet), sorted([(self.tid, 1), (zweites, 1)]))
         self.assertEqual(planer._wartet(self.con, self.pid), {})
         self.assertEqual(planer.nachholen(self.con, self.pid), [])                               # erledigt: kommt nie wieder
-        kern.projekt_einstellen(self.con, self.pid, "TL", planer_tagesgrenze_usd="0")              # 0 = keine Grenze
+        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, planer_tagesgrenze_usd="0")   # 0 = keine Grenze (A2186: lockern nur der Mensch)
         self.assertIsNone(planer.tagesgrenze(self.con, self.pid))
         planer.entwurf_eintragen(self.con, self.pid, self.tid, 2, ERGEBNIS, usd=9.0)
         self.assertIn("angestoßen", planer.anstossen(self.con, self.pid, self.tid, 3))
