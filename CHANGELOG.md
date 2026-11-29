@@ -4,6 +4,10 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.205.1 – 28.11.2026 · Leitstand und „Für dich“ aufgeräumt
+- **Verbessert:** Im Leitstand steht unter „Jetzt“ jeder aktive Agent, oben rechts Zustand und Wochenverbrauch; Halt, Pause und Wartung erscheinen unter „Zuletzt“.
+- **Verbessert:** „Für dich“ zeigt Geparktes unter „Geparkt“ mit Grund, einen Plan in Überarbeitung grau und bei jeder Empfehlung, was daraus folgt.
+
 ## 1.205.0 – 28.11.2026 · Gebündelte Pakete
 - **Neu:** Sperrliste: vier neue Lese-Module (Leitstand v4, Assistent) als frei einordnen
 - **Neu:** Unter Betrieb › Auslieferungen siehst du, was gerade ausgeliefert wird und wer ein Paket löst, das draußen bleibt; im Verlauf steht jede Auslieferung.
