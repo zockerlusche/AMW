@@ -272,8 +272,15 @@ def rechnen(lid):
                     pass
                 break
         belegung.lauf_vergessen(lid)
-        _abschliessen(con, l, rc_grund if grund else proc.returncode, pfad, grund, stand=stand)
-        if gesamt and (rc_grund if grund else proc.returncode) == RC_FRIST and not frist_neu_einreihen(con, l):
+        rc = rc_grund if grund else proc.returncode
+        neu = None
+        if gesamt and rc == RC_FRIST:                   # A2279: vor dem Abschluss einreihen – sonst sind die Gründe auf L<lid> schon erledigt
+            try:
+                neu = frist_neu_einreihen(con, l)
+            except Exception as e:                      # noqa: BLE001 – der Lauf muss trotzdem abgeschlossen werden
+                log.warning("L%s: nach der Frist nicht neu eingereiht: %s: %s", lid, type(e).__name__, e)
+        _abschliessen(con, l, rc, pfad, grund, stand=stand)
+        if gesamt and rc == RC_FRIST and not neu:
             frist_melden(con, l["projekt_id"], lid, l["agent"], l["beschreibung"], pfad, l["aufgabe_id"])
     except Exception as e:                              # nie den Dienst stören – aber den Lauf nicht hängen lassen
         log.warning("L%s: %s: %s", lid, type(e).__name__, e)
