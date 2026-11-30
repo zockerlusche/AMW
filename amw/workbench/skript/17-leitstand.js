@@ -447,6 +447,10 @@ async function sichtLeitstand(d, m) {
    Behälter werden innen weiter verglichen). Was gleich bleibt, bleibt dasselbe Element: Scroll-Stelle, aufgeklappte Abschnitte,
    ein offenes Seitenfenster und der Fokus bleiben. Spät nachgeladene Teile (z. B. „Seit du weg warst“) wartet sie kurz ab. */
 const LS_RUHE_MS = 150, LS_HOECHSTENS_MS = 2000, LS_TIEFE = 8;
+/* Einheiten werden nur als Ganzes getauscht, nie innen: ihre Knöpfe greifen auf die eigene Karte bzw. Zeile zu (L4761: ein neuer
+   „Parken“-Knopf in einer alten Karte versteckte die neue, unsichtbare Karte) – Karten, Zeilen von „Für dich“, Knöpfe, Links. */
+const LS_EINHEIT_TAG = new Set(["BUTTON", "A", "LABEL", "SUMMARY", "INPUT", "SELECT", "TEXTAREA", "FORM"]);
+const lsEinheit = x => LS_EINHEIT_TAG.has(x.nodeName) || [...x.classList].some(k => k === "karte" || k.endsWith("-karte") || k === "ls-linie" || k.startsWith("fd-"));
 function lsSchatten() {
   const echt = $("#inhalt"), s = document.createElement("main");
   s.className = echt.className; s.setAttribute("aria-hidden", "true");
@@ -473,7 +477,7 @@ function lsAbgleich(alt, neu, tiefe = 0) {
     if (a.isEqualNode(n)) continue;
     const gleicheHuelle = a.nodeType === 1 && n.nodeType === 1 && a.nodeName === n.nodeName && a.attributes.length === n.attributes.length
       && [...a.attributes].every(x => n.getAttribute(x.name) === x.value) && a.childNodes.length && n.childNodes.length;
-    if (gleicheHuelle && tiefe < LS_TIEFE) lsAbgleich(a, n, tiefe + 1); else a.replaceWith(n);
+    if (gleicheHuelle && tiefe < LS_TIEFE && !lsEinheit(a)) lsAbgleich(a, n, tiefe + 1); else a.replaceWith(n);
   }
 }
 let lsTausch = null;                                     /* der laufende stille Neubau – ein Wechsel der Seite bricht ihn ab */
