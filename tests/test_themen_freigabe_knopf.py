@@ -127,6 +127,63 @@ class Projektweg(Rundgang):
                 self.assertEqual(self.pruefen("a2331-projektweg-ja-fehlt-knopf", g, th), [], f"{g} {th}")
 
 
+def runde(con, pid, tid, text, einw):
+    """Eine neue Fassung des Pflegers (TL) mit Gegenleser: einw=None – er liest noch; sonst seine Einwände."""
+    nr = themen.pflegen(con, pid, "TL", tid, text)
+    with db.schreiben(con):
+        db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=gegenlesen.ANGESTOSSEN,
+                     text=json.dumps({"thema": tid, "fassung": nr, "rolle": "gegenlesen", "modell": "opus"}))
+    if einw is not None:
+        gegenlesen.abschliessen(con, pid, tid, nr, {"einwaende": einw, "usd": 0.4, "modell": "opus"}, lauf=8)
+    return nr
+
+
+class ProjektwegGrund(Rundgang):
+    """A2345 (TL #37359: Marcel stand zweimal ohne Knopf da): ohne Freigeben-Knopf steht im Projektweg-Fenster der Grund in einem
+    Satz – dieselben Texte und Daten wie die Themen-Seite. Nach zwei Runden entscheidet der Mensch: Satz und Knopf."""
+    def daten(self):
+        con, pid = self.con, self.pid
+        self.liest = themen.neu(con, pid, "TL", "Liest", pfleger="TL")
+        runde(con, pid, self.liest, "Erste Fassung.", None)
+        self.einw = themen.neu(con, pid, "TL", "Einwand", pfleger="TL")
+        runde(con, pid, self.einw, "Erste Fassung.", "- Z. 1 gegen B1.")
+        self.zwei = themen.neu(con, pid, "TL", "Zwei Runden", pfleger="TL")
+        runde(con, pid, self.zwei, "Erste Fassung.", "- Z. 1 gegen B1.")
+        runde(con, pid, self.zwei, "Zweite Fassung.", "- Z. 1 gegen B1.\n- Z. 2 unklar.")
+
+    def fenster(self, tid):
+        return Projektweg.fenster(self, tid)
+
+    def test_grund_in_einem_satz(self):
+        text = self.fenster(self.liest)
+        self.assertIn("wird gegengelesen · seit", text)
+        self.assertFalse(self.tab.js(f"!!({PW_KNOPF})"))
+        text = self.fenster(self.einw)
+        self.assertIn("Ein Einwand des Gegenlesers offen – der Pfleger ist dran", text)
+        self.assertFalse(self.tab.js(f"!!({PW_KNOPF})"))
+        text = self.fenster(self.zwei)
+        self.assertIn("Nach zwei Runden noch Einwände offen (2) – du entscheidest", text)
+        self.assertTrue(self.tab.js(f"!!({PW_KNOPF})"))                                  # dann ist der Knopf da
+
+    def test_gleich_wie_die_themen_seite(self):
+        for tid in (self.liest, self.einw, self.zwei):
+            pw = self.fenster(tid)
+            self.oeffnen("themen", LISTE)
+            self.tab.js(f"document.querySelector('.th-zeile[data-th=\"{tid}\"]').click()")
+            self.warten(f"document.querySelector('.th-zeile.gewaehlt[data-th=\"{tid}\"]') && document.querySelector('.th-thema .th-grund')")
+            th = self.tab.js("[...document.querySelectorAll('.th-thema .th-grund')].map(x => x.textContent)")
+            self.assertTrue(th and all(x in pw for x in th), (tid, th, pw))
+
+    def test_bilder(self):
+        for g in ("pc", "handy"):
+            for th in ("hell", "dunkel"):
+                for tid, ort in ((self.einw, "a2345-projektweg-einwand"), (self.zwei, "a2345-projektweg-zwei-runden")):
+                    self.groesse(g)
+                    self.fenster(tid)
+                    self.thema(th)
+                    self.assertEqual(self.pruefen(ort, g, th), [], f"{ort} {g} {th}")
+
+
 if __name__ == "__main__":
     import unittest
     unittest.main()
