@@ -98,9 +98,11 @@ function zeige(sicht, still = false) {
   if (sicht === "fragen") return zuFuerDich();                          /* A2113: der EINE Ort – alte Adressen (Nachrichten, Push, online) führen hin */
   if (sicht.startsWith("einstellungen-")) { zustand.einstGruppe = sicht.slice(14); zustand.einstOffen = true; return zeige("einstellungen", still); }   /* A2166: #einstellungen-pc … */
   if (sicht === "verlauf") { zustand.pwVerlaufAlle = true; zustand.pwOffen = true; return zeige("projektweg", still); }   /* A2084: der Verlauf steht im Projektweg (alle Schritte) */
+  lsTauschAbbrechen();                                                  /* A2217: ein laufender stiller Neubau zählt nicht mehr */
   if (!still) { wechselNr++; seitenNr++; }                              /* A1907: was die vorige Seite noch lädt, zeichnet nicht mehr */
   ruhig = still;
   const pos = [$("#inhalt").scrollTop, window.scrollY];
+  const tauschen = still && zustand.sicht === sicht && sicht === "start";   /* A2217: Leitstand still – nur Geändertes tauschen */
   const offen = still && zustand.sicht === sicht        /* still neu gezeichnet: aufgeklappte Abschnitte bleiben offen */
     ? new Set([...$("#inhalt").querySelectorAll("details[open] > summary")].map(s => s.textContent)) : null;
   zustand.sicht = sicht;
@@ -112,7 +114,8 @@ function zeige(sicht, still = false) {
   try { localStorage.setItem(ablage("amw-sicht"), sicht); } catch (e) {}
   if (location.hash !== "#" + sicht) history[still ? "replaceState" : "pushState"](null, "", "#" + sicht);   /* Zurück-Knopf */
   kzKnopf();                                                            /* A2014: „Alle Projekte“ im Kopf nur in der Gesamtsicht */
-  const fertig = ({ projekte: sichtProjekte, start: sichtStart, nachrichten: sichtNachrichten, fragen: sichtFragen, planung: sichtPlanung, projektweg: sichtProjektweg, verlauf: sichtVerlauf, arbeit: sichtArbeit, teamchat: sichtTeamchat, runde: sichtRunde, wissen: sichtWissen, themen: sichtThemen, termine: sichtTermine, dokumente: sichtDokumente, ergebnisse: sichtDokumente, betrieb: sichtBetrieb, releases: sichtReleases, einstellungen: sichtEinstellungen }[sicht] || sichtStart)();
+  const sichtFn = ({ projekte: sichtProjekte, start: sichtStart, nachrichten: sichtNachrichten, fragen: sichtFragen, planung: sichtPlanung, projektweg: sichtProjektweg, verlauf: sichtVerlauf, arbeit: sichtArbeit, teamchat: sichtTeamchat, runde: sichtRunde, wissen: sichtWissen, themen: sichtThemen, termine: sichtTermine, dokumente: sichtDokumente, ergebnisse: sichtDokumente, betrieb: sichtBetrieb, releases: sichtReleases, einstellungen: sichtEinstellungen }[sicht] || sichtStart);
+  const fertig = tauschen ? lsStillTauschen(sichtFn) : sichtFn();
   if (!still) { $("#inhalt").scrollTop = 0; return fertig; }
   return Promise.resolve(fertig).then(() => {
     if (offen?.size) for (const s of $("#inhalt").querySelectorAll("details > summary")) if (offen.has(s.textContent)) s.parentElement.open = true;

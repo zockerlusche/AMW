@@ -2914,6 +2914,8 @@
   "lst_themen_frei": "{n} von {g} freigegeben",
   "lst_wartet_dich": "wartet auf dich",
   "lst_wartet_grund": "wartet: {x}",
+  "lst_gesperrt": "Headless gesperrt (Regel {n})",
+  "lst_gesperrt_bis": "Headless gesperrt (Regel {n}) bis {x}",
   "lst_pruefung_x": "Prüfung {x}",
   "pjw_t_feinplan": "Feinplan",
   "pjw_t_gesamtplan": "Gesamtplan",

@@ -2914,6 +2914,8 @@
   "lst_themen_frei": "{n} of {g} approved",
   "lst_wartet_dich": "waiting for you",
   "lst_wartet_grund": "waiting: {x}",
+  "lst_gesperrt": "headless blocked (rule {n})",
+  "lst_gesperrt_bis": "headless blocked (rule {n}) until {x}",
   "lst_pruefung_x": "review {x}",
   "pjw_t_feinplan": "Detailed plan",
   "pjw_t_gesamtplan": "Overall plan",

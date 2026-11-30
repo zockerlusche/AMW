@@ -128,6 +128,9 @@ function lsZeile(x, unten, warten) {
 /* A2162: „wartet auf dich“ nur bei Gründen beim Menschen (Bernstein – Handlungsbedarf); sonst ruhig „wartet: <Grund kurz>“ */
 function lsWartet(p) {
   if (p.wartet_mensch) return el("span", { class: "bernstein-text ls-wartet-dich" }, t("lst_wartet_dich"));
+  const g = p.gesperrt;                                /* A2217: der Wächter hat den Start abgewiesen – sein Grund, nichts neu gerechnet */
+  if (!p.wartet_grund && g) return el("span", { class: "ls-wartet" }, t("lst_wartet_grund", { x: g.bis
+    ? t("lst_gesperrt_bis", { n: g.regel, x: lsUhr(g.bis) }) : t("lst_gesperrt", { n: g.regel }) }));
   if (!p.wartet_grund) return null;
   const m = /^pruefung:(P\d+)$/i.exec(p.wartet_grund);
   return el("span", { class: "ls-wartet" }, t("lst_wartet_grund", { x: m ? t("lst_pruefung_x", { x: m[1] }) : p.wartet_grund }));
@@ -250,7 +253,7 @@ function lsPause(p) {
 function lsPauseKacheln(p) {
   if (!p?.an) return;
   for (const a of p.agenten) {
-    const k = document.querySelector(`.ls-agent[data-k="${CSS.escape(a.kennung)}"]`);
+    const k = $("#inhalt").querySelector(`.ls-agent[data-k="${CSS.escape(a.kennung)}"]`);   /* A2217: im stillen Neubau die unsichtbare Kopie */
     if (!k) continue;
     k.querySelector(".ls-pz")?.remove();
     k.append(el("span", { class: "ls-pz" + (a.zustand === "pausiert" ? " leise" : " bernstein-text") }, lsPauseText(a)));
@@ -438,4 +441,57 @@ async function sichtLeitstand(d, m) {
   ress.replaceChildren(lsRessourcen(d, l));
   ablauf.replaceChildren(lsAblauf(l));
   rest.replaceChildren(...[lsLeadAufgaben(l), lsZeitplan(l), sOk?.protokoll ? null : lsEntscheidungen(l)].filter(Boolean));   /* A2235: das Protokoll enthält die Entscheidungen */
+}
+/* A2217: Nachladen ohne Springen – der stille Neubau des Leitstands (15-s-Takt, nach Aktionen) zeichnet in eine unsichtbare
+   Kopie von #inhalt; danach wandern nur die geänderten Teile in die sichtbare Seite (Vergleich je Knoten mit isEqualNode, gleiche
+   Behälter werden innen weiter verglichen). Was gleich bleibt, bleibt dasselbe Element: Scroll-Stelle, aufgeklappte Abschnitte,
+   ein offenes Seitenfenster und der Fokus bleiben. Spät nachgeladene Teile (z. B. „Seit du weg warst“) wartet sie kurz ab. */
+const LS_RUHE_MS = 150, LS_HOECHSTENS_MS = 2000, LS_TIEFE = 8;
+function lsSchatten() {
+  const echt = $("#inhalt"), s = document.createElement("main");
+  s.className = echt.className; s.setAttribute("aria-hidden", "true");
+  s.style.cssText = `position:fixed;left:-20000px;top:0;visibility:hidden;pointer-events:none;width:${echt.clientWidth}px;height:${echt.clientHeight}px;overflow:auto`;
+  echt.removeAttribute("id"); s.id = "inhalt"; echt.after(s);
+  return { echt, s };
+}
+function lsRuhig(s) {                                   /* fertig, wenn LS_RUHE_MS nichts mehr dazukam – höchstens LS_HOECHSTENS_MS */
+  return new Promise(fertig => {
+    let uhr = setTimeout(ende, LS_RUHE_MS); const grenze = setTimeout(ende, LS_HOECHSTENS_MS);
+    const b = new MutationObserver(() => { clearTimeout(uhr); uhr = setTimeout(ende, LS_RUHE_MS); });
+    b.observe(s, { childList: true, subtree: true, attributes: true, characterData: true });
+    function ende() { b.disconnect(); clearTimeout(uhr); clearTimeout(grenze); fertig(); }
+  });
+}
+function lsAbgleich(alt, neu, tiefe = 0) {
+  const bleibt = [...alt.children].filter(x => x.id === "ls-fenster");          /* offenes Seitenfenster gehört nicht zum Neubau */
+  const A = [...alt.childNodes].filter(x => !bleibt.includes(x)), N = [...neu.childNodes];
+  for (let i = 0; i < Math.max(A.length, N.length); i++) {
+    const a = A[i], n = N[i];
+    if (!n) { a.remove(); continue; }
+    if (!a) { bleibt.length ? bleibt[0].before(n) : alt.append(n); continue; }
+    if (a.nodeName === "DETAILS" && n.nodeName === "DETAILS") n.open = a.open;    /* aufgeklappt bleibt aufgeklappt */
+    if (a.isEqualNode(n)) continue;
+    const gleicheHuelle = a.nodeType === 1 && n.nodeType === 1 && a.nodeName === n.nodeName && a.attributes.length === n.attributes.length
+      && [...a.attributes].every(x => n.getAttribute(x.name) === x.value) && a.childNodes.length && n.childNodes.length;
+    if (gleicheHuelle && tiefe < LS_TIEFE) lsAbgleich(a, n, tiefe + 1); else a.replaceWith(n);
+  }
+}
+let lsTausch = null;                                     /* der laufende stille Neubau – ein Wechsel der Seite bricht ihn ab */
+function lsTauschAbbrechen() {
+  if (!lsTausch) return;
+  const { echt, s } = lsTausch; lsTausch = null;
+  s.removeAttribute("id"); s.remove(); echt.id = "inhalt";
+}
+async function lsStillTauschen(zeichnen) {
+  lsTauschAbbrechen();
+  const t0 = lsTausch = lsSchatten(), { echt, s } = t0;
+  try { await zeichnen(); await lsRuhig(s); }
+  finally {
+    if (lsTausch === t0) {
+      lsTausch = null; s.removeAttribute("id"); echt.id = "inhalt"; echt.className = s.className;
+      lsAbgleich(echt, s); s.remove();
+    const k = echt.querySelector(":scope > .seitenkopf");                      /* die Größe des Seitenkopfs wieder am sichtbaren messen */
+      if (k) { kopfStand.groesse.disconnect(); kopfStand.groesse.observe(k); }
+    }
+  }
 }

@@ -1,0 +1,131 @@
+"""A2217 (Marcels Bild 12:29, TL #35204, CCamwTL #37288): (1) Der Leitstand springt beim stillen Nachladen nicht – die Scroll-Stelle
+bleibt, nur geänderte Karten werden ausgetauscht (gleiche bleiben dasselbe Element). (2) „Als Nächstes“ nennt bei einem Paket,
+dessen Start der Wächter abgewiesen hat, den Grund: „wartet: Headless gesperrt (Regel 8)“, bei einer Pause mit Ende „bis …“."""
+import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
+import time
+import unittest
+from unittest import mock
+
+from amw import db
+from tests import test_leitstand_daten as daten_test
+from tests.test_a2214_jetzt_seite import Jetzt
+
+FERTIG = "document.querySelector('.ls-status:not(.platz)') && document.querySelector('.ls-protokoll')"
+KARTE = "[...document.querySelectorAll('.ls-ablauf .ls-raster .ls-karte')].find(k => k.innerText.includes({titel!r}))"
+MERKEN = """(() => { for (const e of document.querySelectorAll('#inhalt *')) e.__alt = true;
+  window.__lagen = []; const merk = () => window.__lagen.push([document.querySelector('#inhalt').scrollTop, Math.round(scrollY)]);
+  addEventListener('scroll', merk, true); window.__merk = merk; return true; })()"""
+
+
+class Nachladen(Jetzt):
+    def setUp(self):
+        super().setUp()
+        p = mock.patch("amw.platte.laufwerke", return_value=[])                  # nicht das echte Laufwerk dieses PCs
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_alle_drei_still_und_hintergrund(self):
+        self.skipTest("geerbt – läuft in test_a2214_jetzt_seite")
+
+    def lage(self):
+        return self.tab.js("[document.querySelector('#inhalt').scrollTop, Math.round(scrollY)]")
+
+    def test_gescrollt_eine_karte_geaendert(self):
+        for g, titel in (("pc", "Anmeldung"), ("handy", "Anmeldung neu")):
+            with self.subTest(g=g):
+                self.groesse(g)
+                self.oeffnen("start", FERTIG)
+                self.stabil(FERTIG)
+                self.tab.js("document.querySelector('.ls-ablauf').scrollIntoView({ block: 'start' }); true")
+                vorher = self.lage()
+                self.assertGreater(max(vorher), 0, g)                                   # wirklich gescrollt
+                self.assertTrue(self.tab.js(MERKEN))
+                with db.schreiben(self.con):
+                    self.con.execute("UPDATE aufgabe SET titel = ? WHERE id = ?", (titel + " 2", self.a["CC1"]))
+                self.tab.js("zeige('start', true); true")
+                self.warten(f"!!{KARTE.format(titel=titel + ' 2')} && !document.querySelector('main[aria-hidden]')", 15)
+                self.assertEqual(self.lage(), vorher, g)                                # Scroll-Stelle unverändert …
+                self.assertEqual(self.tab.js("window.__lagen.filter(l => l[0] !== %d || l[1] !== %d).length" % tuple(vorher)), 0, g)   # … auch zwischendurch
+                self.assertFalse(self.tab.js(f"{KARTE.format(titel=titel + ' 2')}.__alt === true"), g)    # die geänderte Karte ist neu
+                gleich = [self.tab.js(f"{KARTE.format(titel=k)}.__alt === true") for k in ("Schwere Läufe", "Hilfetexte")]
+                self.assertTrue(any(gleich), (g, gleich))           # die anderen bleiben dieselben Elemente (eine kann über die Minutengrenze „seit …“ ändern)
+                self.assertTrue(self.tab.js("document.querySelector('.ls-status-platz').__alt === true"), g)   # der Platz der Statuszeile bleibt
+
+    def test_offenes_seitenfenster_bleibt(self):
+        self.groesse("pc")
+        self.oeffnen("start", FERTIG)
+        self.stabil(FERTIG)
+        self.tab.js("lsFenster('Probe', []); true")
+        self.tab.js("zeige('start', true); true")
+        time.sleep(1)
+        self.warten("!document.querySelector('main[aria-hidden]')", 10)
+        self.assertTrue(self.tab.js("!!document.getElementById('ls-fenster')"))
+        self.assertEqual(self.tab.js("document.querySelectorAll('#inhalt').length"), 1)
+
+
+class Gesperrt(daten_test.Grund):
+    """„Als Nächstes“: der jüngste Wächter-Eintrag des Pakets ist eine Abweisung → gesperrt mit Regel (und bis bei einer Pause)."""
+
+    def setUp(self):
+        super().setUp()
+        self.m = self.meilenstein("Bauen")
+        self.h = self.paket("Headless jetzt", p=True, bogen=self.m)
+
+    def paket_daten(self):
+        return {p["nummer"]: p for g in self.d()["als_naechstes"] for p in g["pakete"]}[f"A{self.h}"]
+
+    def test_regel_8(self):
+        self.assertIsNone(self.paket_daten()["gesperrt"])
+        self.ereignis("waechter", daten_test.um(-5), f"A{self.h} nicht gestartet, Regel 8: Wochenlimit 96 %", aufgabe=self.h)
+        self.assertEqual(self.paket_daten()["gesperrt"], {"regel": 8, "bis": None})
+
+    def test_pause_mit_ende(self):
+        self.ereignis("waechter", daten_test.um(-5), f"A{self.h} nicht gestartet, Regel 9: Pause", aufgabe=self.h)
+        with mock.patch("amw.waechter.zustand", return_value={"wartung": None, "pause": {"grund": "x", "bis": "2030-01-01T18:00:00Z"}}):
+            self.assertEqual(self.paket_daten()["gesperrt"], {"regel": 9, "bis": "2030-01-01T18:00:00Z"})
+
+    def test_danach_darf_starten_nicht_mehr_gesperrt(self):
+        self.ereignis("waechter", daten_test.um(-9), f"A{self.h} nicht gestartet, Regel 8: Wochenlimit", aufgabe=self.h)
+        self.ereignis("waechter", daten_test.um(-2), f"A{self.h} darf starten – Wochenwechsel", aufgabe=self.h)
+        self.assertIsNone(self.paket_daten()["gesperrt"])
+
+    def test_offener_grund_geht_vor(self):
+        self.ereignis("waechter", daten_test.um(-5), f"A{self.h} nicht gestartet, Regel 8: Wochenlimit", aufgabe=self.h)
+        with db.schreiben(self.con):
+            db.einfuegen(self.con, "wartegrund", projekt_id=self.pid, aufgabe_id=self.h, art="lauf", bezug="L7", angelegt_utc=db.jetzt(),
+                         angelegt_von="TL")
+        p = self.paket_daten()
+        self.assertEqual((p["wartet_grund"], p["gesperrt"]), ("L7", None))
+
+
+class GesperrtSeite(Jetzt):
+    def setUp(self):
+        super().setUp()
+        p = mock.patch("amw.platte.laufwerke", return_value=[])
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_alle_drei_still_und_hintergrund(self):
+        self.skipTest("geerbt – läuft in test_a2214_jetzt_seite")
+
+    def daten(self):
+        super().daten()
+        from amw import arbeitspaket, planung
+        b = self.con.execute("SELECT id FROM bogen WHERE projekt_id = ? ORDER BY id LIMIT 1", (self.pid,)).fetchone()[0]
+        self.h = planung.schritt_setzen(self.con, self.pid, "TL", titel="Headless gesperrt", groesse="S", art="mechanisch", bogen_id=b)
+        arbeitspaket.setzen(self.con, self.pid, "TL", self.h, art="p")
+        with db.schreiben(self.con):
+            db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc=db.jetzt(), von="AMW", art="waechter", aufgabe_id=self.h,
+                         text=f"A{self.h} nicht gestartet, Regel 8: Wochenlimit 96 %")
+
+    def test_als_naechstes_nennt_den_grund(self):
+        for g in ("pc", "handy"):
+            with self.subTest(g=g):
+                self.groesse(g)
+                self.oeffnen("start", FERTIG)
+                self.warten("document.querySelector('.ls-ablauf').innerText.includes('Headless gesperrt (Regel 8)')", 10)
+                self.assertIn("wartet: Headless gesperrt (Regel 8)", self.tab.js("document.querySelector('.ls-ablauf').innerText"), g)
+
+
+if __name__ == "__main__":
+    unittest.main()

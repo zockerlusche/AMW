@@ -11,7 +11,9 @@ hat, und je Art genau eine – nie eine je Paket.
 - jetzt: der Mensch fehlt (seine Aufgaben bleiben frei). Headless vom Start bis zum Ende der Abnahme; gezählt ab dem letzten Start.
 - als_naechstes: ohne Headless-Pakete, die schon abgegeben oder bereit zum Merge sind (ihre Aufgabe steht dann wieder auf „wartet“);
   nur Pakete aus aktiven Meilensteinen (A2006, Lead #34119); wartet_mensch: ein offener Grund beim Menschen (Entwickler, offene Frage an
-  ihn), sonst wartet_grund: der erste andere offene Grund kurz (Monitor ohne „Monitor:“, Prüfung, Agent, Lauf; A2162).
+  ihn), sonst wartet_grund: der erste andere offene Grund kurz (Monitor ohne „Monitor:“, Prüfung, Agent, Lauf; A2162). Ohne offenen
+  Grund, wenn der Wächter den Start zuletzt abgewiesen hat: gesperrt = {"regel", "bis"} aus seinem Protokoll (A2217; bis nur
+  bei einer Pause mit Ende) – nichts neu gerechnet.
 - entscheidungen: neueste zuerst, nur das eigene Projekt (A2006, Lead #34119 – über alle Projekte zeigt die Gesamtsicht, A2014).
 - haengt (A2149): Pakete, die seit mehr als 24 h nur mit einem Wartetext von Hand warten, ohne offenen Grund – „hängt ohne Grund“.
 - zeitplan (A2006): je offenem Meilenstein mit Prognose – Ziel gegen voraussichtlich (start, p50, p85 mit Token-Pause), verzug_tage
@@ -312,8 +314,9 @@ def _jetzt(con, pid, plan, headless, mensch, uhr, roh=None):
 # --- Als Nächstes ------------------------------------------------------------------------------------------------------------
 
 def _bereit(con, pid, plan):
-    """A2006/A2162: {Aufgabe: (wartet auf den Menschen?, anderer Grund kurz oder None)} – nur Pakete aus aktiven Meilensteinen (fehlt eines,
-    kommt es nicht gleich). Gründe der Art „aufgabe“ zählen nicht (die zeigt „nach A…“). Zwei Abfragen, gleich viele bei jeder Menge."""
+    """A2006/A2162: {Aufgabe: (wartet auf den Menschen?, anderer Grund kurz oder None, gesperrt oder None)} – nur Pakete aus aktiven
+    Meilensteinen (fehlt eines, kommt es nicht gleich). Gründe der Art „aufgabe“ zählen nicht (die zeigt „nach A…“). gesperrt (A2217):
+    der jüngste Wächter-Eintrag des Pakets ist eine Abweisung. Drei Abfragen, gleich viele bei jeder Menge."""
     ids = [x["aid"] for x in plan if x["zustand"] != "laeuft"]
     if not ids:
         return {}
@@ -328,7 +331,17 @@ def _bereit(con, pid, plan):
             mensch.add(r["aufgabe_id"])
         elif r["art"] != "frage":                        # eine Frage an einen Agenten nennt der Agent selbst
             grund.setdefault(r["aufgabe_id"], _grund_kurz(r["bezug"]))
-    return {a: (a in mensch, None if a in mensch else grund.get(a)) for a in aktiv}
+    letzt = {}                                           # A2217: jüngster Wächter-Eintrag je Paket (Abweisung oder „darf starten“)
+    for r in con.execute(f"SELECT aufgabe_id, text FROM plan_ereignis WHERE projekt_id = ? AND art = 'waechter' AND aufgabe_id IN ({marken})"
+                         " ORDER BY id", (pid, *ids)):
+        letzt[r["aufgabe_id"]] = r["text"]
+    pause = waechter.zustand()["pause"] or {}
+    gesperrt = {}
+    for a, text in letzt.items():
+        if m := paketliste._REGEL.match(text or ""):
+            regel = int(m.group(1))
+            gesperrt[a] = {"regel": regel, "bis": pause.get("bis") if regel == 9 else None}
+    return {a: (a in mensch, None if a in mensch else grund.get(a), None if a in mensch or a in grund else gesperrt.get(a)) for a in aktiv}
 
 
 def _grund_kurz(bezug):
@@ -345,7 +358,8 @@ def _als_naechstes(plan, headless, mensch, bereit):
     return [{"start_utc": min(x["start_utc"] for x in gruppen[g]),
              "pakete": [{"titel": x["titel"], "nummer": f"A{x['aid']}", "wer": HEADLESS if x["art"] == "headless" else _wer(x["agent"], mensch),
                          "dauer_min": x["dauer_min"], "wartet_auf": x["wartet_auf"],
-                         "wartet_mensch": bereit[x["aid"]][0], "wartet_grund": bereit[x["aid"]][1]} for x in gruppen[g]]}
+                         "wartet_mensch": bereit[x["aid"]][0], "wartet_grund": bereit[x["aid"]][1], "gesperrt": bereit[x["aid"]][2]}
+                        for x in gruppen[g]]}
             for g in sorted(gruppen)[:GRUPPEN]]
 
 
