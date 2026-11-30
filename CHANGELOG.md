@@ -4,6 +4,19 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.208.0 – 30.11.2026 · Gebündelte Pakete
+- **Neu:** Schritt 3: Git-Schritt (neues Repo oder vorhandenes einbinden, Release-Modus, CHANGELOG, Sicherungsziel)
+- **Neu:** Der Projekt-Assistent legt den Projekt-Schlüssel nur lokal an und trägt den Connector für die Desktop-App ein; ein vorhandener Schlüssel bleibt, außer du willst ausdrücklich einen neuen.
+- **Neu:** Der Projekt-Assistent schlägt Technik und Agenten aus dem angelegten Projektordner vor und erzeugt Startprofile und Startskripte.
+- **Neu:** Kleinprobe Nummern je Projekt
+- **Verbessert:** Schritt 1 und 2: Grunddaten prüfen, Ordner vorschlagen, prüfen und anlegen
+- **Verbessert:** Der Leitstand zeigt oben, wie es der AMW geht, darunter Live-Protokoll, worauf die AMW wartet (je Paket eine Zeile) und die Plätze, im Zeitplan auch fertige oder offene Pakete.
+- **Verbessert:** amw messung --p zeigt die Kosten der Headless-Läufe getrennt nach Motor (claude -p oder Agent SDK) mit dem Anteil, der sofort grün war.
+- **Verbessert:** Kurze Läufe warten nicht mehr auf einen Gesamtlauf, und ein Gesamtlauf ist rund ein Viertel schneller, weil die Seitentests auf zwei Browser-Prozesse verteilt sind.
+- **Verbessert:** Kleinprobe Onboarding-Agent (SDK, nur Assistent-Werkzeuge)
+- **Verbessert:** Hängende oder immer wieder scheiternde Headless-Läufe beendet bzw. stellt die AMW selbst zurück und meldet es; Pausen nach Fehlserien haben ein Ende, eine volle Platte hält neue Starts an.
+- **Behoben:** Unter Projektweg › Konzept kannst du ein Thema, das auf dich wartet, jetzt direkt freigeben, auch wenn das Ja von Co-Entwickler oder Lead noch fehlt.
+
 ## 1.207.0 – 30.11.2026 · Gebündelte Pakete
 - **Neu:** Wartegründe haben einen Besitzer und eine Frist; offene Fragen an dich melden sich nach 24 Stunden ein zweites Mal.
 - **Verbessert:** p-Pakete laufen nur headless; sind die Headless gesperrt, bekommt ein freier Coder das Paket und der Lead eine Meldung.
