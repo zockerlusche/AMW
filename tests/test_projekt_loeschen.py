@@ -272,12 +272,15 @@ class Seite(Rundgang):
         name = self.vorschau("pc")
         los = f"document.querySelector('{KARTE} .pl-inhalt .klein-knopf.rot')"
         self.assertTrue(self.tab.js(los + ".disabled"))                                       # erst mit dem genauen Namen
+        self.assertTrue(self.tab.js(f"!!document.querySelector('{KARTE} details summary')"))       # Einträge je Tabelle aufklappbar
+        self.assertNotIn("<pre", self.tab.js(f"document.querySelector('{KARTE}').innerHTML"))
         self.tab.js(f"(() => {{ const f = document.querySelector('{VORSCHAU}'); f.value = {name!r}; f.dispatchEvent(new Event('input')); }})()")
         self.assertFalse(self.tab.js(los + ".disabled"))
         self.assertEqual(self.pruefen("a2336-loeschen-vorschau", "pc", "dunkel"), [])
         self.tab.js(los + ".click()")
         self.warten(f"document.querySelector('{KARTE} .pl-meldung')", 15)
         self.assertIn("Sicherung", self.tab.js(f"document.querySelector('{KARTE} .pl-meldung').textContent"))
+        self.assertGreater(self.tab.js(f"document.querySelectorAll('{KARTE} .pl-meldung p').length"), 1)   # Zeilen als Text, kein Block
         self.assertEqual(self.pruefen("a2336-loeschen-fertig", "pc", "dunkel"), [])
         self.assertEqual(self.con.execute("SELECT count(*) FROM projekt WHERE name = ?", (name,)).fetchone()[0], 0)
 

@@ -358,13 +358,18 @@ async function sichtEinstellungen() {
           const r = await schicken("/api/projekt/loeschen", { bestaetigung: eingabe.value.trim() });
           try { localStorage.removeItem("amw-projekt"); } catch (e) {}
           toast(t("plo_ok", { x: r.projekt }));
-          inhalt.replaceChildren(el("pre", { class: "pl-meldung", style: "white-space:pre-wrap;font-size:12px" }, r.text),
+          inhalt.replaceChildren(el("div", { class: "pl-meldung" }, ...String(r.text || "").split("\n").filter(z => z.trim())
+            .map(z => el("p", { style: "margin:0 0 4px;overflow-wrap:anywhere" }, z))),
             el("button", { class: "klein-knopf", type: "button", onclick: () => { location.href = location.pathname; } }, t("plo_weiter")));
         } catch (e) { toast(t("fehler", { x: e.message }), true); los.disabled = false; eingabe.disabled = false; } }));
       inhalt.replaceChildren(
         el("p", { style: "margin:0 0 6px" }, t("plo_umfang", { n, x: Object.keys(v.zeilen || {}).length })),
+        el("details", { style: "margin:0 0 8px;font-size:12px" }, el("summary", { class: "leise" }, t("plo_einzeln")),
+          ...Object.entries(v.zeilen || {}).sort((a, b) => b[1] - a[1]).map(([tab, z]) => el("div", { class: "sehrleise" }, `${tab}: ${z}`))),
+        ...(Object.keys(v.geleert || {}).length ? [el("p", { class: "leise", style: "margin:0 0 6px;font-size:12px" },
+          t("plo_geleert", { n: Object.values(v.geleert).reduce((a, b) => a + b, 0) }))] : []),
         ...(v.ordner || []).map(o => el("div", { class: "sehrleise", style: "font-size:12px" },
-          t(o.was === "mcp_schluessel" ? "plo_schluessel" : "plo_bleibt", { x: o.pfad }))),
+          t({ mcp_schluessel: "plo_schluessel", projektordner: "plo_projektordner", dokumente: "plo_dokumente" }[o.was] || "plo_bleibt", { x: o.pfad }))),
         el("p", { class: "leise", style: "margin:8px 0" }, t("plo_sicherung")),
         feld(t("plo_eintippen", { x: v.projekt }), eingabe),
         el("div", { style: "margin-top:8px" }, los));
