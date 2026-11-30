@@ -1630,6 +1630,68 @@ button.pjw-karte:hover { background: var(--flaeche2); }
   .pjw-gs-titel > :nth-child(2), .pjw-gs-titel > :nth-child(3) { display: none; }
   .pjw-gs-fort .pjw-balken { width: 60px; }
 }
+/* A2315: Assistent „Neues Projekt“ (Schritt-Leiste wie im Projektweg), zwei Wege ins Konzept, Prüfliste „Einrichten“ */
+.npw-leiste { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 12px 0 14px; }
+.npw-schritt { display: flex; gap: 5px; align-items: baseline; line-height: 1.3; padding: 8px 10px; border: 1px solid var(--linie); border-radius: 8px; background: transparent; color: var(--tinte); font: 600 13px var(--titel); text-align: left; cursor: pointer; min-width: 0; }
+.npw-schritt:hover { background: var(--flaeche); }
+.npw-schritt.gewaehlt { background: var(--flaeche2); box-shadow: inset 0 -3px 0 var(--leise); }
+.npw-schritt.offen-z { opacity: .62; }
+.npw-schritt.ok-z .npw-zeichen { color: var(--gruen); }
+.npw-name { min-width: 0; overflow-wrap: anywhere; }
+.npw-nr { white-space: nowrap; }
+.npw-satz { margin: 0 0 8px; }
+.npw-kopf { display: none; }
+.npw-seite[hidden] { display: none; }
+.npw-summe { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 6px 14px; margin: 0; }
+.npw-summe dt { color: var(--leise); font-size: 13px; }
+.npw-summe dd { margin: 0; overflow-wrap: anywhere; }
+.npw-wege { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 8px 0 12px; }
+.npw-weg { border: 1px solid var(--linie); border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.npw-weg p { margin: 0; }
+.npw .np-schritte { grid-template-columns: minmax(0, 1fr); } .npw .np-schritte li { overflow-wrap: anywhere; min-width: 0; }
+.npw-weg .aktionen { margin-top: auto; padding-top: 6px; }
+.pjw-einrichten { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.pjw-einrichten > p { margin: 0; }
+.pjw-e-zeile > span:nth-child(2) { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pjw-e-satz { font-size: 13px; overflow-wrap: anywhere; }
+.pjw-e-wo { display: flex; flex-direction: column; gap: 2px; align-items: flex-end; white-space: nowrap; }
+.npw-wahl[hidden], .npw-leiste[hidden] { display: none; }
+.npw-wege-1 { grid-template-columns: minmax(0, 1fr); }
+.npw-wahl-liste { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 8px 0 4px; }
+.npw-wahl-k { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; text-align: left; min-height: 112px; padding: 18px 18px; border: 1px solid var(--linie); border-radius: 10px; background: transparent; color: var(--tinte); font: inherit; cursor: pointer; min-width: 0; }
+.npw-wahl-k:hover, .npw-wahl-k:focus-visible { background: var(--flaeche); }
+.npw-wahl-k b { font: 600 17px var(--titel); }
+.npw-wahl-k span { overflow-wrap: anywhere; }
+.npw-k-kopf { margin: 12px 0 4px; }
+.npw-k-kopie { margin: 6px 0 0; font-size: 13px; color: var(--leise); }
+.npw textarea { width: 100%; box-sizing: border-box; }
+.npw-erledigt { margin: 0 0 6px; } .npw-erledigt summary { cursor: pointer; color: var(--gruen); }
+.npw-erledigt .np-schritte { margin-top: 6px; }
+.sgw-wie { margin: 0 0 8px; }
+.sgw-schritte { list-style: none; padding: 0; margin: 0 0 10px; display: flex; flex-direction: column; gap: 10px; }
+.sgw-schritt { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; align-items: start; }
+.sgw-schritt p { margin: 2px 0 0; }
+.sgw-schritt .aktionen { margin-top: 6px; }
+.sgw-nr { display: inline-grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--linie); border-radius: 50%; font: 600 13px var(--titel); }
+.sgw-block { display: flex; gap: 8px; align-items: flex-start; margin-top: 6px; min-width: 0; }
+.sgw-block pre { flex: 1; min-width: 0; margin: 0; padding: 8px 10px; border: 1px solid var(--linie); border-radius: 6px; background: var(--flaeche); font-size: 12.5px; white-space: pre-wrap; overflow-wrap: anywhere; font-variant-ligatures: none; }
+.sgw-status { margin: 6px 0 0; }
+.sgw-status:empty { display: none; }
+.ku-vorschau { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
+.ku-vorschau:empty { display: none; }
+@media (max-width: 760px) {
+  .npw-leiste { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+  .npw-schritt { justify-content: center; padding: 8px 4px; }
+  .npw-schritt .npw-name { display: none; }
+  .npw-kopf { display: block !important; margin: 0 0 4px; }
+  .npw-summe { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .npw-summe dd { margin-bottom: 6px; }
+  .npw-wege { grid-template-columns: minmax(0, 1fr); }
+  .npw-wahl-liste { grid-template-columns: minmax(0, 1fr); }
+  .sgw-block { flex-direction: column; }
+  .npw-wahl-k { min-height: 0; padding: 14px 16px; }
+  .pjw-e-zeile > .pjw-e-wo { grid-column: 2 / -1; justify-self: start; align-items: flex-start; flex-direction: row; flex-wrap: wrap; gap: 4px 12px; white-space: normal; }
+}
 /* A2014 (Kleinprobe A2010, D1904): Kopfzeile – Projektknopf neben der Marke, Projektliste mit „für dich“, Gesamtsicht als Karten,
    Treffer der Suche unter dem Feld. Farbe nur am Zähler „für dich“. */
 #projektwahl { display: none; }
@@ -2047,62 +2109,77 @@ const TEXTE = {
     np_rechte_umgehen: "Alles erlauben", np_regeln: "Regelwerk", np_takt_hilfe: "Rhythmus einrichten", np_regeln_grund: "Grund-Regelwerk (Standard)", np_regeln_h: "Die gewählten Regeln werden Arbeitsregeln dieses Projekts; der Lead kann sie später per Beschluss ändern.", np_rw_zahl: "{a} von {b} Regeln gewählt – ansehen und anpassen",
     np_rw_dod: "Definition of Done", np_rw_version: "erste Version {v} (Schema {s})", np_rw_keine: "Keine Regel gewählt – „ohne“ wählen oder mindestens eine anhaken.", gr_warum: "Warum:", gr_erfahrung: "Erfahrung:", gr_gruppe: "Grundregeln ({n})",
     gr_eigene: "Regeln dieses Projekts ({n})", gr_angepasst: "angepasst", gr_angepasst_h: "Der Text in diesem Projekt weicht von der Vorlage ab.", gr_marke_h: "aus dem Grund-Regelwerk, Fassung {n}", np_regeln_keine: "ohne – eigene Regeln später", np_regeln_von: "Kopie von {x} (danach getrennt)",
-    np_anlegen: "Anlegen", np_fertig: "Projekt „{x}“ ist angelegt", np_weiter: "Zum Projekt", np_danach: "Vor dem ersten Start: Fülle unter Planung › Leitbild das Projektziel aus und lege eine erste Aufgabe an. Starte dann auf der Startseite einen Agenten.", e_ordner: "Projektordner", e_ordner_h: "In diesem Ordner arbeiten die Agenten. Ein Ordner gehört zu genau einem Projekt.",
-    e_ordner_leer: "nicht eingetragen", pw_jetzt: "Jetzt im Projekt „{x}“", pw_unbekannt: "Das Projekt aus dem Link gibt es hier nicht – gezeigt wird „{x}“.", pw_nur_ansicht: "Umschalten ändert nur die Ansicht – alle Projekte arbeiten weiter.", pw_weg: "seit über 7 Tagen nicht gemeldet", pw_fern_ohne_link: "Dieses Projekt läuft auf einem anderen Rechner. Öffnen geht über die Online-Seite – trage ihre Adresse unter Einstellungen › Push › Link ein.",
-    pc_marke: "dieser PC", pc_marke_h: "gehört zu diesem Rechner, egal welches Projekt gewählt ist", fremd_projekt: "Projekt „{x}“", fremd_gpu: "belegt die Grafikkarte seit {x}", fremd_schirm: "belegt den Bildschirm seit {x}", e_farbe: "Farbe",
-    e_farbe_h: "Streifen oben und Marke in der Projekt-Auswahl", e_rechner: "Name dieses Rechners", e_rechner_h: "steht in der Projekt-Auswahl, wenn Projekte auf mehreren Rechnern laufen", farbe_bernstein: "Bernstein", farbe_gruen: "Grün", farbe_blau: "Blau",
-    farbe_violett: "Violett", farbe_tuerkis: "Türkis", farbe_rot: "Rot", farbe_grau: "Grau", k_nr: "#", k_art: "Art",
-    ref_bogen: "M{b}", zitat: "„{x}“", k_fuer: "Für", k_von: "Von", k_text: "Text", k_seit: "Seit",
-    k_agent: "Agent", k_zustand: "Zustand", k_gestartet: "Gestartet", k_puls: "Zuletzt aktiv", k_beendet: "Beendet", k_lauf: "Lauf",
-    k_status: "Status", k_start: "Start", k_ende: "Ende", k_rc: "Ergebnis", releases: "Versionshinweise", vh_alle: "Für alle",
-    vh_mit: "Mit Aufgaben", vh_entwurf: "Nächste Version – Entwurf", vh_entwurf_h: "aus den fertigen Aufgaben seit der letzten Version; gilt, sobald der Lead die Version einträgt", vh_neu: "Neu", vh_verbessert: "Verbessert", vh_behoben: "Behoben",
-    vh_vorschlag: "Vorschlag", vh_vorschlag_h: "Beim Abschließen fehlte ein Satz für Nutzer – der Text stammt aus der Zusammenfassung. Der Lead kann ihn vor dem Eintragen ändern.", keine_releases: "Noch keine Versionshinweise.", merge: "Merge", oeffentlich: "öffentlich", intern: "intern",
-    aufgaben_x: "Aufgaben: {x}", suche_titel: "Suche", halt_setzen: "Anhalten", halt_erkl: "Laufende Agenten bekommen sofort die Anweisung, ihre Arbeit sauber zu beenden. Danach bekommen sie nur noch Stopp und Freigaben – bis „Fortsetzen“. Gilt auch nach einem Neustart.", grund_ph: "Grund (erscheint bei den Agenten)", abbrechen: "Abbrechen",
-    halt_gesetzt: "Angehalten", halt_aufgehoben: "{n} fortgesetzt", halt_band: "alle Agenten", halt_vom: "Angehalten in der Workbench", s_schirm_frei: "Bildschirm: frei für Agenten", s_schirm_zu: "Bildschirm: belegt",
-    schirm: "Bildschirm", schirm_frei: "BILDSCHIRM FREI FÜR AGENTEN", schirm_zu_b: "BILDSCHIRM BELEGT", schirm_seit: "seit {x}", schirm_bis: "bis {x}", schirm_von: "von {x}",
-    schirm_wartet: "Läufe mit Fenster in der Warteschlange: {n}", schirm_laeuft: "läuft am Bildschirm: {x}", schirm_freigeben: "Für Agenten freigeben …", schirm_zumachen: "Freigabe beenden", schirm_titel: "Bildschirm für Agenten", schirm_bis_titel: "Frei bis",
-    schirm_bis_plus: "+1 Stunde", schirm_bis_abend: "bis 22:00", schirm_bis_offen: "ohne Ende", schirm_bis_setzen: "Übernehmen", schirm_bis_knopf: "Bis ändern", schirm_bis_h: "Ändert nur, bis wann der Bildschirm frei bleibt – die Freigabe läuft weiter.",
-    schirm_erkl: "Frei heißt: Agenten dürfen Läufe mit Fenster starten (immer nur einer zur Zeit, über die Warteschlange). Die AMW nimmt die Freigabe von selbst zurück, sobald du wieder am PC bist: Eingabe an diesem PC (ab 2 Minuten nach dem Freigeben, auch über eine Fernsitzung), eine neue Fernsitzung (wenn unter „Dieser PC“ eingestellt), eine Eingabe in der Workbench an diesem PC – oder zur gewählten Uhrzeit. Was du vom Handy schreibst, lässt ihn frei.", schirm_zu_erkl: "Belegt heißt: Keine neuen Läufe mit Fenster. Läuft gerade einer, bekommt der Agent die Bitte, ihn sofort zu beenden.", schirm_grund_ph: "Grund, z. B. „weg bis morgen, Monitor an“", schirm_bis_l: "Frei höchstens bis (optional)", schirm_grund_l: "Grund", schirm_nur_pc: "Freigeben geht nur am PC. Wieder belegen geht auch von hier.",
-    schirm_ist_frei: "Bildschirm ist frei für Agenten", schirm_ist_zu: "Bildschirm ist belegt", schirm_grund_fehlt: "Bitte einen Grund angeben", nachricht: "Nachricht", nachricht_an: "Nachricht an {x}", n_kurz_ph: "Kurz: worum geht es (eine Zeile)",
-    n_text_ph: "Text (optional)", senden: "Senden", gesendet: "Gesendet an {x} – wird benachrichtigt, wenn die Sitzung läuft.", art_auftrag: "Auftrag", art_frage: "Frage", art_info: "Info (ohne Benachrichtigung)",
-    art_korrektur: "Korrektur", gerade: "gerade eben", vor_min: "vor {n} min", vor_h: "vor {n} h", vor_t: "vor {n} Tagen", vor_t1: "gestern",
-    nie: "nie", mk_verantwortlich: "Verantwortlich:", mk_lead: "{x} (Lead)", mk_ziel: "Ziel {x}", mk_prog: "Prognose {a}–{b}", mk_beginn: "Beginn {x}",
-    mk_fertig_am: "fertig {x}", mk_schiene_h: "Zeitschiene: Beginn {a}, Ziel {b}", mk_vorziehen: "Vorziehen", mk_vorziehen_h: "Diesen Meilenstein eins nach vorn ziehen – der Lead bekommt eine Meldung.", mk_vorziehen_frage: "Meilenstein {b} „{x}“ eins nach vorn ziehen? Der Lead bekommt eine Meldung und richtet die Aufgaben danach aus.", mk_vorgezogen: "Vorgezogen – der Lead ist informiert.",
-    mk_mehr: "Mehr …", mk_fuer_lead: "Für den Lead", mk_satz_fertig: "{f} von {g} Aufgaben fertig", mk_satz_laeuft1: "1 läuft", mk_satz_laeuft: "{n} laufen", mk_satz_dich1: "1 wartet auf dich",
-    mk_satz_dich: "{n} warten auf dich", mk_satz_blockiert: "{n} blockiert", mk_satz_pruefung: "{n} bei der Prüfung", mk_satz_offen: "{n} noch nicht dran", mk_l_laeuft1: "1 läuft:", mk_l_laeuft: "{n} laufen:",
-    mk_l_dich1: "1 wartet auf dich:", mk_l_dich: "{n} warten auf dich:", mk_l_lauf: "{n} blockiert durch Lauf {l}", mk_l_pruefung1: "1 bei der Prüfung:", mk_l_pruefung: "{n} bei der Prüfung:", mk_l_auf1: "1 wartet auf {x}",
-    mk_l_auf: "{n} warten auf {x}", mk_unbekannt: "etwas ohne Angabe", mk_lauf_laeuft: "der Lauf läuft gerade", mk_lauf_platz: "Platz {p} von {v} in der Schlange", mk_lauf_fremd1: "davor 1 Lauf eines anderen Projekts", mk_lauf_fremd: "davor {n} Läufe anderer Projekte",
-    mk_betrifft: "betrifft", mk_und_weitere: "und {n} weitere", mk_seit: "seit {x}", mk_frage: "Frage {f} „{x}“", mk_dich_seit: "wartet auf deine Antwort seit {x}", mk_dich_aufgabe: "deine Aufgabe",
-    mk_pruefbitte: "Prüfbitte {p} bei {x} seit {z}", mk_k_frage: "Frage beantworten", mk_k_ansehen: "Ansehen", mk_k_lauf: "Lauf vorziehen", mk_k_lead: "Lead anschreiben", mk_st_laeuft: "läuft",
-    mk_st_dich: "wartet auf dich", mk_st_dich_f: "wartet auf dich ({f})", mk_st_lauf: "wartet auf Lauf {l}", mk_st_pruefung: "bei der Prüfung ({p})", mk_st_auf: "wartet auf {x}", grund_aenderung: "das Ja zur Änderung {x}",
-    mk_st_offen: "noch nicht begonnen", mk_st_pause: "angefangen, ruht", mk_st_fertig: "fertig {x}", mk_st_verworfen: "verworfen", mk_offen: "Offen ({n})", mk_fertig: "Fertig ({n})",
-    mk_weg: "Weggezogen ({n})", mk_verschoben_aus: "verschoben aus Meilenstein {b} am {x}", mk_verschoben_nach: "nach Meilenstein {b} verschoben am {x}", mk_herausgenommen: "aus dem Meilenstein genommen am {x}", mk_angelegt: "angelegt {x}", mk_begonnen: "begonnen {x}",
-    mk_wartet_seit: "wartet seit {x}", mk_details: "Details", mk_hinzu: "Hinzugekommen", mk_dokumente: "Dokumente", mk_klaerungen: "Klärungen", mk_wellen: "Reihenfolge der Schritte",
-    lg_knapp: "knapp", t_pakete: "Pakete", pk_aus: "Mischbetrieb ist aus – keine Headless-Agenten eingerichtet (Einstellungen › Projekt). Die AMW arbeitet wie bisher.", pk_wartung: "Wartungsmodus: keine neuen Starts ({x})", pk_pausiert: "Pausiert seit {x} – keine neuen Starts", pk_laeuft_frei: "Neue Pakete dürfen starten",
-    pk_pause: "Pause", pk_weiter: "Weiter", pk_pause_frage: "Pause: keine neuen Headless-Pakete mehr starten? Was läuft, läuft zu Ende.", pk_pause_ok: "Pausiert – keine neuen Starts", pk_weiter_frage: "Pause aufheben – neue Pakete dürfen wieder starten?", pk_weiter_ok: "Pause aufgehoben",
-    pk_platz: "Headless {n}", pk_arbeitet: "arbeitet", pk_frei: "frei", pk_mitlesen: "Mitlesen", pk_notbremse: "Notbremse", pk_notbremse_frage: "Notbremse: Headless {n} samt allen Unterprozessen sofort beenden?",
-    pk_nur_pc: "Steuern nur am PC", pk_leer: "Noch keine Pakete der Art p oder sitzung.", pk_startet_nicht: "Startet nicht: {x}", pk_regel: "Regel {n}", pk_dran_du: "Du bist dran", pk_dran_lead: "Der Lead ist dran",
-    pk_art_p: "Headless", pk_art_sitzung: "Fenster", pk_vorziehen: "Vorziehen", pk_zurueckstellen: "Zurückstellen", pk_vorgezogen: "A{x} vorgezogen", pk_zurueck_frage: "A{x} zurückstellen? Es startet dann nicht, bis es wieder freigegeben wird.",
-    pk_zurueckgestellt: "A{x} zurückgestellt", pk_s_titel: "Paket", pk_s_art: "Art", pk_s_zustand: "Zustand", pk_s_kosten: "Kosten", pk_spanne: "{k} $ · {d} min",
-    pk_spanne_h: "Erwartet {k} $ und {d} min – aus {n} gemessenen Paketen derselben Größe und Art mit diesem Modell: meist (P50) bis fast immer (P85)", pk_s_grund: "Grund", pk_s_gruppe: "zählt als", pk_zuordnung: "Was bedeuten die Zustände?", pk_g_fertig: "fertig", pk_g_laeuft: "läuft",
-    pk_g_wartet: "wartet", pk_g_blockiert: "blockiert", pk_z_entwurf: "Entwurf", pk_z_startklar: "startklar", pk_z_laeuft: "läuft", pk_z_abgegeben: "abgegeben",
-    pk_z_abnahme: "in der Abnahme", pk_z_merge_reihe: "bereit zum Merge", pk_z_gemergt: "gemergt", pk_z_fertig: "fertig", pk_z_blockiert: "Frage offen", pk_z_unklar: "unklar",
-    pk_z_wartet_interaktiv: "wartet auf Lead", pk_z_wartet_dich: "wartet auf dich", pk_z_abgebrochen: "abgebrochen", pk_z_zurueckgestellt: "zurückgestellt", pk_ml_titel: "Mitlesen – Headless {n}", pk_ml_h: "Was der Arbeiter zuletzt getan hat (nur lesen) – aktualisiert sich alle 3 s.",
-    la_titel: "Ausgabe – L{l}", la_h: "Die letzten Zeilen der Ausgabe – aktualisiert sich alle 3 s, solange der Lauf läuft.", la_klick: "Klick: Ausgabe ansehen", la_laeuft: "läuft", la_ende: "{x} · rc {rc}", la_fertig: "fertig",
-    la_abgebrochen: "abgebrochen", la_gekuerzt: "die letzten {n} Zeilen", la_leer: "Noch keine Ausgabe.", la_ohne: "Dieser Lauf schreibt keine Ausgabedatei.", pk_ml_leer: "Hier lief noch nichts.", pk_ml_start: "Start",
-    pk_ml_text: "Arbeiter", pk_ml_werkzeug: "Werkzeug", pk_ml_ergebnis: "Ergebnis", pk_ml_ende: "Ende", sv_frage: "{x} starten?", sv_sitzung: "Paket A{a} „{x}“ (neue Sitzung) ist dran",
-    sv_absturz: "abgestürzt – A{a} „{x}“ wartet auf ihn", sv_arbeit: "läuft nicht, hat aber Arbeit: A{a} „{x}“", sv_starten: "Starten", sv_nicht_jetzt: "Nicht jetzt", sv_bestaetigen_frage: "{x} jetzt starten? Grund: {g}. Die AMW startet aus dem Startprofil (erst fortsetzen, sonst neu) und prüft vorher Ordner und Zwilling.", sv_nein_ok: "Kein Start – {x} wird die nächsten 12 Stunden nicht wieder vorgeschlagen",
-    sv_nur_pc: "starten am PC", mg_titel: "Bereit zum Merge ({n})", mg_freigegeben: "freigegeben", mg_server: "Server-Code", mg_blick: "erst ansehen", mg_aussen: "Nach außen (nur Hinweis): {x}",
-    mg_ohne_regression: "Ohne Rückschritt-Tests geprüft – für dieses Projekt sind keine eingestellt.", mg_diff: "Änderungen ansehen", mg_diff_gekuerzt: "Änderungen ansehen (gekürzt)", mg_erklaerung_server: "Die AMW hat jedes Paket selbst geprüft. Pakete mit Online-Server-Code siehst du dir vor der Freigabe an.", mg_erklaerung_alle: "Die AMW hat jedes Paket selbst geprüft. Laut Einstellung siehst du dir jedes Paket vor der Freigabe an.", mg_erklaerung_aus: "Die AMW hat jedes Paket selbst geprüft. Laut Einstellung gibt es keinen Blick vor der Freigabe.",
-    mg_aussen_aus: "Die Prüfung auf Adressen nach außen ist aus – Treffer stehen nur als Hinweis da.", mg_alle: "Alle freigeben ({n})", mg_alle_frage: "{n} Pakete freigeben? Die AMW holt je Paket genau seinen Stand als eigenen Zweig ins Projekt und vermerkt Prüfung und Merge-OK – ausgeliefert wird danach wie immer über die Kette.", mg_blick_freigeben: "Angesehen – freigeben", mg_blick_frage: "Hast du dir die Änderungen von A{x} angesehen? Prüfliste: {l}. Dann gibt die AMW dieses Paket frei.", mg_nur_pc: "freigeben am PC",
-    e_merge_blick: "Blick vor der Merge-Freigabe", e_merge_blick_server: "nur bei Server-Code", e_merge_blick_alle: "bei jedem Paket", e_merge_blick_aus: "kein Blick", e_merge_blick_h: "Für Pakete der kopflosen Arbeiter. „Nur bei Server-Code“: Wer freigibt, sieht sich Änderungen am Online-Server (web/*.php) vorher an. „Kein Blick“ spart Zeit, aber ein Fehler im Server-Code ginge ungesehen online. Stellst nur du ein.", e_merge_aussen_pruefung: "Prüfung auf Aufrufe nach außen",
-    e_merge_aussen_pruefung_an: "an (hält das Paket an)", e_merge_aussen_pruefung_aus: "aus (nur Hinweis)", e_merge_aussen_pruefung_h: "An: Neue Adressen fremder Server oder gefährliche Aufrufe (Shell, eval …) halten ein Paket an, der Lead sieht es sich an. Aus: Sie stehen nur als Hinweis in der Liste – so könnte Code, der Daten nach außen schickt, ohne Halt durchgehen. Stellst nur du ein.", e_limit_halt: "Halt beim Wochenlimit (%)", e_limit_halt_h: "Ab diesem Verbrauch des Wochenlimits hält die AMW alle Coder an (sauber, mit Zwischenstand) und startet keine Headless-Läufe und Nachbesserungen mehr und sagt dir und dem Lead Bescheid; nach dem Wochenwechsel geht es von selbst weiter. Leer = es gilt der Wert für den ganzen PC (Vorgabe 95); hier zählt nur ein strengerer.", n_projektweg: "Projektweg",
-    pjw_s_konzept: "Konzept", pjw_s_grob: "Grobplanung", pjw_s_fein: "Feinplanung", pjw_s_umsetzung: "Umsetzung", pjw_s_abschluss: "Abschluss", pjw_wartet_dich: "wartet auf dich",
-    pjw_in_arbeit: "in Arbeit", pjw_w_konzept: "{n} von {g} Themen freigegeben", pjw_w_grob_ok: "{n} Meilensteine · freigegeben", pjw_w_grob_ok1: "1 Meilenstein · freigegeben", pjw_fassung: "Fassung {n}", pjw_w_fein: "{m} · {p}",
-    pjw_freigegeben: "freigegeben", pjw_w_ums: "{m} · {f} von {n} fertig", pjw_f_von_n: "{f} von {n} fertig", pjw_frage1: "1 Frage", pjw_fragen: "{n} Fragen", pjw_bereit: "bereit zur Abnahme",
-    pjw_abgenommen: "abgenommen", pjw_zurueck: "‹ Projektweg", pjw_wie: "So läuft dieser Schritt", pjw_noch_nicht: "noch nicht dran", pjw_nichts: "Nichts für dich.", pjw_verlauf: "Verlauf",
-    pjw_verlauf_n: "Verlauf · {n}", pjw_r_mensch: "Du", pjw_r_amw: "AMW", pjw_r_planer: "Planer", pjw_r_pruefer: "Prüfer", pjw_r_agent: "Agent",
-    pjw_wie_0: "Du denkst mit dem Co-Entwickler im Chat; er legt die Themen in der AMW an.|Je Thema liest ein Gegenleser gegen; du klärst Einwände und gibst jedes Thema frei.|„Konzept abschließen“ startet die Grobplanung.", pjw_wie_1: "Die AMW startet einen Planer (Headless, gründliches Modell) mit allen freigegebenen Themen.|Er sucht Doppeltes, zu Großes und Unklares und schlägt Meilensteine vor.|Du schreibst Hinweise, er überarbeitet – jede Fassung bleibt sichtbar.|Dein Ja macht den Grobplan fest und legt die Meilensteine an.", pjw_wie_2: "Die AMW startet den Planer für den nächsten Meilenstein.|Er zerlegt ihn in Pakete und wählt, wer sie ausführt.|Du gibst den Plan als Block frei – das startet die Umsetzung.", pjw_wie_3: "Die AMW verteilt die Pakete, Agenten arbeiten, jedes Paket wird automatisch geprüft.|Du beantwortest nur echte Fragen – der Lead stellt sie dir mit Empfehlung.|Was gerade läuft, zeigt das Lagebild.", pjw_wie_4: "Gesamttest, dann gleicht ein Prüfer den Meilenstein gegen das Konzept ab und bereitet die Vorführung vor.|Du nimmst ab oder forderst Nacharbeit an.|Danach plant die AMW den nächsten Meilenstein fein; Schritt 3 bis 5 wiederholen sich.", pjw_k_leer: "Noch keine Themen – der Co-Entwickler legt sie im Gespräch mit dir an.",
+    np_anlegen: "Anlegen", np_fertig: "Projekt „{x}“ ist angelegt", np_weiter: "Zum Projekt", np_danach: "Vor dem ersten Start: Fülle unter Planung › Leitbild das Projektziel aus und lege eine erste Aufgabe an. Starte dann auf der Startseite einen Agenten.", npw_s_grund: "Grunddaten", npw_s_ordner: "Ordner",
+    npw_s_team: "Team", npw_s_regeln: "Regelwerk", npw_s_pruefen: "Prüfen und anlegen", npw_satz_grund: "Wie das Projekt heißt und in welcher Farbe es überall erscheint.", npw_satz_ordner: "Der Ordner auf diesem PC, in dem die Agenten arbeiten – er muss schon bestehen.", npw_satz_team: "Wer das Projekt plant (Lead) und welche Agenten mitarbeiten; später änderbar unter Einstellungen › Projekt.",
+    npw_satz_regeln: "Mit welchen Arbeitsregeln das Projekt startet.", npw_satz_pruefen: "Alles auf einen Blick – mit „Anlegen“ richtet die AMW das Projekt ein.", npw_lead_du: "du selbst", npw_zurueck: "‹ Zurück", npw_weiter: "Weiter ›", npw_steht: "Projekt steht – Konzept beginnen",
+    npw_weg_brainstorm: "Brainstorming mit dem Co-Entwickler", npw_weg_brainstorm_h: "Erzähl dem Co-Entwickler, was entstehen soll – er legt daraus die Themen an.", npw_weg_uebernahme: "Vorhandenes Konzept übernehmen", npw_weg_uebernahme_h: "Lege das Konzept als Markdown-Datei in den Projektordner; die Übernahme steht im Projektweg unter Konzept.", npw_wahl_frage: "Wie soll das Projekt beginnen?", npw_wahl_leer: "Leer starten",
+    npw_wahl_leer_h: "Die AMW fragt dich Schritt für Schritt, danach Brainstorming mit dem Co.", npw_wahl_bestand: "Aus vorhandenem Bestand", npw_wahl_bestand_h: "Du zeigst auf deine Vorarbeit; die AMW liest nur, nichts wird verändert.", npw_k_titel: "Konzept-Datei", npw_k_satz: "Wähle die Markdown-Datei mit deinem Konzept. Die AMW schlägt daraus Name und Beschreibung vor.", npw_k_pfad: "Markdown-Datei",
+    npw_k_pfad_ph: "z. B. D:\\Vorarbeit\\konzept.md", npw_k_pfad_h: "ganzer Pfad, .md oder .markdown", npw_k_kopie: "Die AMW legt eine Kopie in den Projektordner, dein Original bleibt, wie es ist.", npw_beschreibung: "Beschreibung", npw_beschreibung_h: "ein Satz – vorgeschlagen aus dem ersten Absatz, änderbar", npw_konzept: "Konzept",
+    npw_weg_konzept: "Themen aus deinem Konzept", npw_weg_konzept_h: "Die Kopie liegt im Projektordner unter {x}. Die AMW zeigt dir gleich die Vorschau – mit „Themen anlegen“ werden daraus Themen.", npw_erledigt: "✓ {n} Schritte erledigt", npw_zur_vorschau: "Zur Vorschau", sgw_titel: "So geht es weiter", sgw_wie: "Mit dem Co-Entwickler arbeitest du heute als Chat in der Claude-App für Windows. Er erreicht die AMW über den Connector dieses Projekts. Einmal je Projekt einrichten:",
+    sgw_kopieren: "Kopieren", sgw_s1: "Schlüssel erzeugen", sgw_s1_h: "Er erscheint nur jetzt – kopieren. Gespeichert wird auf diesem PC nur ein Prüfwert, nie im Repository.", sgw_s2: "Projekt-Anweisung in den Chat", sgw_s2_h: "In der Claude-App im Claude-Projekt des Co-Entwicklers die Projekt-Anweisungen öffnen, diesen Text einfügen und den Schlüssel einsetzen. Nur dort, nie in einen anderen Chat.", sgw_s3: "Konfiguration ergänzen",
+    sgw_s3_h: "In der Claude-App: Einstellungen › Entwickler › „Konfiguration bearbeiten“. Steht unter mcpServers schon etwas, nur den inneren Eintrag mit Komma dazuschreiben.", sgw_s4: "Claude-App neu starten", sgw_s4_h: "Ganz beenden, auch im Infobereich der Taskleiste, und wieder öffnen.", sgw_s5: "Im Chat einschalten", sgw_s5_h: "Im Chat unter „Suche und Werkzeuge“ den Eintrag {x} einschalten – nur diesen. Dann den Co bitten: „Ruf takt auf.“", sgw_s6: "Verbindung prüfen",
+    sgw_s6_h: "Zeigt, ob über den Connector dieses Projekts schon ein Aufruf kam.", sgw_anweisung: "Du bist {lead}, der Co-Entwickler im Projekt {projekt}. Mit der AMW arbeitest du über den Connector {x}: jedes Werkzeug mit dem Schlüssel unten. Fang jeden Durchgang mit takt an.\nAMW-Schlüssel: <hier den Schlüssel einsetzen>", sgw_pruefen: "Verbindung prüfen", sgw_noch_keiner: "Noch kein Aufruf über {x}. Schritte 2–5 erledigt? Dann im Chat „Ruf takt auf.“ und noch einmal prüfen.", sgw_ohne_schluessel: "Noch kein Schlüssel – zuerst Schritt 1.", sgw_verbunden: "Verbunden – letzter Aufruf {z}: {x}",
+    sgw_abgelehnt: "Der Chat erreicht die AMW, der Schlüssel passt aber nicht ({z}). Schlüssel in den Projekt-Anweisungen prüfen.", sgw_spaeter: "Einrichten geht auch später unter Einstellungen › Projekt › Connector.", e_ordner: "Projektordner", e_ordner_h: "In diesem Ordner arbeiten die Agenten. Ein Ordner gehört zu genau einem Projekt.", e_ordner_leer: "nicht eingetragen", pw_jetzt: "Jetzt im Projekt „{x}“",
+    pw_unbekannt: "Das Projekt aus dem Link gibt es hier nicht – gezeigt wird „{x}“.", pw_nur_ansicht: "Umschalten ändert nur die Ansicht – alle Projekte arbeiten weiter.", pw_weg: "seit über 7 Tagen nicht gemeldet", pw_fern_ohne_link: "Dieses Projekt läuft auf einem anderen Rechner. Öffnen geht über die Online-Seite – trage ihre Adresse unter Einstellungen › Push › Link ein.", pc_marke: "dieser PC", pc_marke_h: "gehört zu diesem Rechner, egal welches Projekt gewählt ist",
+    fremd_projekt: "Projekt „{x}“", fremd_gpu: "belegt die Grafikkarte seit {x}", fremd_schirm: "belegt den Bildschirm seit {x}", e_farbe: "Farbe", e_farbe_h: "Streifen oben und Marke in der Projekt-Auswahl", e_rechner: "Name dieses Rechners",
+    e_rechner_h: "steht in der Projekt-Auswahl, wenn Projekte auf mehreren Rechnern laufen", farbe_bernstein: "Bernstein", farbe_gruen: "Grün", farbe_blau: "Blau", farbe_violett: "Violett", farbe_tuerkis: "Türkis",
+    farbe_rot: "Rot", farbe_grau: "Grau", k_nr: "#", k_art: "Art", ref_bogen: "M{b}", zitat: "„{x}“",
+    k_fuer: "Für", k_von: "Von", k_text: "Text", k_seit: "Seit", k_agent: "Agent", k_zustand: "Zustand",
+    k_gestartet: "Gestartet", k_puls: "Zuletzt aktiv", k_beendet: "Beendet", k_lauf: "Lauf", k_status: "Status", k_start: "Start",
+    k_ende: "Ende", k_rc: "Ergebnis", releases: "Versionshinweise", vh_alle: "Für alle", vh_mit: "Mit Aufgaben", vh_entwurf: "Nächste Version – Entwurf",
+    vh_entwurf_h: "aus den fertigen Aufgaben seit der letzten Version; gilt, sobald der Lead die Version einträgt", vh_neu: "Neu", vh_verbessert: "Verbessert", vh_behoben: "Behoben", vh_vorschlag: "Vorschlag", vh_vorschlag_h: "Beim Abschließen fehlte ein Satz für Nutzer – der Text stammt aus der Zusammenfassung. Der Lead kann ihn vor dem Eintragen ändern.",
+    keine_releases: "Noch keine Versionshinweise.", merge: "Merge", oeffentlich: "öffentlich", intern: "intern", aufgaben_x: "Aufgaben: {x}", suche_titel: "Suche",
+    halt_setzen: "Anhalten", halt_erkl: "Laufende Agenten bekommen sofort die Anweisung, ihre Arbeit sauber zu beenden. Danach bekommen sie nur noch Stopp und Freigaben – bis „Fortsetzen“. Gilt auch nach einem Neustart.", grund_ph: "Grund (erscheint bei den Agenten)", abbrechen: "Abbrechen", halt_gesetzt: "Angehalten", halt_aufgehoben: "{n} fortgesetzt",
+    halt_band: "alle Agenten", halt_vom: "Angehalten in der Workbench", s_schirm_frei: "Bildschirm: frei für Agenten", s_schirm_zu: "Bildschirm: belegt", schirm: "Bildschirm", schirm_frei: "BILDSCHIRM FREI FÜR AGENTEN",
+    schirm_zu_b: "BILDSCHIRM BELEGT", schirm_seit: "seit {x}", schirm_bis: "bis {x}", schirm_von: "von {x}", schirm_wartet: "Läufe mit Fenster in der Warteschlange: {n}", schirm_laeuft: "läuft am Bildschirm: {x}",
+    schirm_freigeben: "Für Agenten freigeben …", schirm_zumachen: "Freigabe beenden", schirm_titel: "Bildschirm für Agenten", schirm_bis_titel: "Frei bis", schirm_bis_plus: "+1 Stunde", schirm_bis_abend: "bis 22:00",
+    schirm_bis_offen: "ohne Ende", schirm_bis_setzen: "Übernehmen", schirm_bis_knopf: "Bis ändern", schirm_bis_h: "Ändert nur, bis wann der Bildschirm frei bleibt – die Freigabe läuft weiter.", schirm_erkl: "Frei heißt: Agenten dürfen Läufe mit Fenster starten (immer nur einer zur Zeit, über die Warteschlange). Die AMW nimmt die Freigabe von selbst zurück, sobald du wieder am PC bist: Eingabe an diesem PC (ab 2 Minuten nach dem Freigeben, auch über eine Fernsitzung), eine neue Fernsitzung (wenn unter „Dieser PC“ eingestellt), eine Eingabe in der Workbench an diesem PC – oder zur gewählten Uhrzeit. Was du vom Handy schreibst, lässt ihn frei.", schirm_zu_erkl: "Belegt heißt: Keine neuen Läufe mit Fenster. Läuft gerade einer, bekommt der Agent die Bitte, ihn sofort zu beenden.",
+    schirm_grund_ph: "Grund, z. B. „weg bis morgen, Monitor an“", schirm_bis_l: "Frei höchstens bis (optional)", schirm_grund_l: "Grund", schirm_nur_pc: "Freigeben geht nur am PC. Wieder belegen geht auch von hier.", schirm_ist_frei: "Bildschirm ist frei für Agenten", schirm_ist_zu: "Bildschirm ist belegt",
+    schirm_grund_fehlt: "Bitte einen Grund angeben", nachricht: "Nachricht", nachricht_an: "Nachricht an {x}", n_kurz_ph: "Kurz: worum geht es (eine Zeile)", n_text_ph: "Text (optional)", senden: "Senden",
+    gesendet: "Gesendet an {x} – wird benachrichtigt, wenn die Sitzung läuft.", art_auftrag: "Auftrag", art_frage: "Frage", art_info: "Info (ohne Benachrichtigung)", art_korrektur: "Korrektur", gerade: "gerade eben",
+    vor_min: "vor {n} min", vor_h: "vor {n} h", vor_t: "vor {n} Tagen", vor_t1: "gestern", nie: "nie", mk_verantwortlich: "Verantwortlich:",
+    mk_lead: "{x} (Lead)", mk_ziel: "Ziel {x}", mk_prog: "Prognose {a}–{b}", mk_beginn: "Beginn {x}", mk_fertig_am: "fertig {x}", mk_schiene_h: "Zeitschiene: Beginn {a}, Ziel {b}",
+    mk_vorziehen: "Vorziehen", mk_vorziehen_h: "Diesen Meilenstein eins nach vorn ziehen – der Lead bekommt eine Meldung.", mk_vorziehen_frage: "Meilenstein {b} „{x}“ eins nach vorn ziehen? Der Lead bekommt eine Meldung und richtet die Aufgaben danach aus.", mk_vorgezogen: "Vorgezogen – der Lead ist informiert.", mk_mehr: "Mehr …", mk_fuer_lead: "Für den Lead",
+    mk_satz_fertig: "{f} von {g} Aufgaben fertig", mk_satz_laeuft1: "1 läuft", mk_satz_laeuft: "{n} laufen", mk_satz_dich1: "1 wartet auf dich", mk_satz_dich: "{n} warten auf dich", mk_satz_blockiert: "{n} blockiert",
+    mk_satz_pruefung: "{n} bei der Prüfung", mk_satz_offen: "{n} noch nicht dran", mk_l_laeuft1: "1 läuft:", mk_l_laeuft: "{n} laufen:", mk_l_dich1: "1 wartet auf dich:", mk_l_dich: "{n} warten auf dich:",
+    mk_l_lauf: "{n} blockiert durch Lauf {l}", mk_l_pruefung1: "1 bei der Prüfung:", mk_l_pruefung: "{n} bei der Prüfung:", mk_l_auf1: "1 wartet auf {x}", mk_l_auf: "{n} warten auf {x}", mk_unbekannt: "etwas ohne Angabe",
+    mk_lauf_laeuft: "der Lauf läuft gerade", mk_lauf_platz: "Platz {p} von {v} in der Schlange", mk_lauf_fremd1: "davor 1 Lauf eines anderen Projekts", mk_lauf_fremd: "davor {n} Läufe anderer Projekte", mk_betrifft: "betrifft", mk_und_weitere: "und {n} weitere",
+    mk_seit: "seit {x}", mk_frage: "Frage {f} „{x}“", mk_dich_seit: "wartet auf deine Antwort seit {x}", mk_dich_aufgabe: "deine Aufgabe", mk_pruefbitte: "Prüfbitte {p} bei {x} seit {z}", mk_k_frage: "Frage beantworten",
+    mk_k_ansehen: "Ansehen", mk_k_lauf: "Lauf vorziehen", mk_k_lead: "Lead anschreiben", mk_st_laeuft: "läuft", mk_st_dich: "wartet auf dich", mk_st_dich_f: "wartet auf dich ({f})",
+    mk_st_lauf: "wartet auf Lauf {l}", mk_st_pruefung: "bei der Prüfung ({p})", mk_st_auf: "wartet auf {x}", grund_aenderung: "das Ja zur Änderung {x}", mk_st_offen: "noch nicht begonnen", mk_st_pause: "angefangen, ruht",
+    mk_st_fertig: "fertig {x}", mk_st_verworfen: "verworfen", mk_offen: "Offen ({n})", mk_fertig: "Fertig ({n})", mk_weg: "Weggezogen ({n})", mk_verschoben_aus: "verschoben aus Meilenstein {b} am {x}",
+    mk_verschoben_nach: "nach Meilenstein {b} verschoben am {x}", mk_herausgenommen: "aus dem Meilenstein genommen am {x}", mk_angelegt: "angelegt {x}", mk_begonnen: "begonnen {x}", mk_wartet_seit: "wartet seit {x}", mk_details: "Details",
+    mk_hinzu: "Hinzugekommen", mk_dokumente: "Dokumente", mk_klaerungen: "Klärungen", mk_wellen: "Reihenfolge der Schritte", lg_knapp: "knapp", t_pakete: "Pakete",
+    pk_aus: "Mischbetrieb ist aus – keine Headless-Agenten eingerichtet (Einstellungen › Projekt). Die AMW arbeitet wie bisher.", pk_wartung: "Wartungsmodus: keine neuen Starts ({x})", pk_pausiert: "Pausiert seit {x} – keine neuen Starts", pk_laeuft_frei: "Neue Pakete dürfen starten", pk_pause: "Pause", pk_weiter: "Weiter",
+    pk_pause_frage: "Pause: keine neuen Headless-Pakete mehr starten? Was läuft, läuft zu Ende.", pk_pause_ok: "Pausiert – keine neuen Starts", pk_weiter_frage: "Pause aufheben – neue Pakete dürfen wieder starten?", pk_weiter_ok: "Pause aufgehoben", pk_platz: "Headless {n}", pk_arbeitet: "arbeitet",
+    pk_frei: "frei", pk_mitlesen: "Mitlesen", pk_notbremse: "Notbremse", pk_notbremse_frage: "Notbremse: Headless {n} samt allen Unterprozessen sofort beenden?", pk_nur_pc: "Steuern nur am PC", pk_leer: "Noch keine Pakete der Art p oder sitzung.",
+    pk_startet_nicht: "Startet nicht: {x}", pk_regel: "Regel {n}", pk_dran_du: "Du bist dran", pk_dran_lead: "Der Lead ist dran", pk_art_p: "Headless", pk_art_sitzung: "Fenster",
+    pk_vorziehen: "Vorziehen", pk_zurueckstellen: "Zurückstellen", pk_vorgezogen: "A{x} vorgezogen", pk_zurueck_frage: "A{x} zurückstellen? Es startet dann nicht, bis es wieder freigegeben wird.", pk_zurueckgestellt: "A{x} zurückgestellt", pk_s_titel: "Paket",
+    pk_s_art: "Art", pk_s_zustand: "Zustand", pk_s_kosten: "Kosten", pk_spanne: "{k} $ · {d} min", pk_spanne_h: "Erwartet {k} $ und {d} min – aus {n} gemessenen Paketen derselben Größe und Art mit diesem Modell: meist (P50) bis fast immer (P85)", pk_s_grund: "Grund",
+    pk_s_gruppe: "zählt als", pk_zuordnung: "Was bedeuten die Zustände?", pk_g_fertig: "fertig", pk_g_laeuft: "läuft", pk_g_wartet: "wartet", pk_g_blockiert: "blockiert",
+    pk_z_entwurf: "Entwurf", pk_z_startklar: "startklar", pk_z_laeuft: "läuft", pk_z_abgegeben: "abgegeben", pk_z_abnahme: "in der Abnahme", pk_z_merge_reihe: "bereit zum Merge",
+    pk_z_gemergt: "gemergt", pk_z_fertig: "fertig", pk_z_blockiert: "Frage offen", pk_z_unklar: "unklar", pk_z_wartet_interaktiv: "wartet auf Lead", pk_z_wartet_dich: "wartet auf dich",
+    pk_z_abgebrochen: "abgebrochen", pk_z_zurueckgestellt: "zurückgestellt", pk_ml_titel: "Mitlesen – Headless {n}", pk_ml_h: "Was der Arbeiter zuletzt getan hat (nur lesen) – aktualisiert sich alle 3 s.", la_titel: "Ausgabe – L{l}", la_h: "Die letzten Zeilen der Ausgabe – aktualisiert sich alle 3 s, solange der Lauf läuft.",
+    la_klick: "Klick: Ausgabe ansehen", la_laeuft: "läuft", la_ende: "{x} · rc {rc}", la_fertig: "fertig", la_abgebrochen: "abgebrochen", la_gekuerzt: "die letzten {n} Zeilen",
+    la_leer: "Noch keine Ausgabe.", la_ohne: "Dieser Lauf schreibt keine Ausgabedatei.", pk_ml_leer: "Hier lief noch nichts.", pk_ml_start: "Start", pk_ml_text: "Arbeiter", pk_ml_werkzeug: "Werkzeug",
+    pk_ml_ergebnis: "Ergebnis", pk_ml_ende: "Ende", sv_frage: "{x} starten?", sv_sitzung: "Paket A{a} „{x}“ (neue Sitzung) ist dran", sv_absturz: "abgestürzt – A{a} „{x}“ wartet auf ihn", sv_arbeit: "läuft nicht, hat aber Arbeit: A{a} „{x}“",
+    sv_starten: "Starten", sv_nicht_jetzt: "Nicht jetzt", sv_bestaetigen_frage: "{x} jetzt starten? Grund: {g}. Die AMW startet aus dem Startprofil (erst fortsetzen, sonst neu) und prüft vorher Ordner und Zwilling.", sv_nein_ok: "Kein Start – {x} wird die nächsten 12 Stunden nicht wieder vorgeschlagen", sv_nur_pc: "starten am PC", mg_titel: "Bereit zum Merge ({n})",
+    mg_freigegeben: "freigegeben", mg_server: "Server-Code", mg_blick: "erst ansehen", mg_aussen: "Nach außen (nur Hinweis): {x}", mg_ohne_regression: "Ohne Rückschritt-Tests geprüft – für dieses Projekt sind keine eingestellt.", mg_diff: "Änderungen ansehen",
+    mg_diff_gekuerzt: "Änderungen ansehen (gekürzt)", mg_erklaerung_server: "Die AMW hat jedes Paket selbst geprüft. Pakete mit Online-Server-Code siehst du dir vor der Freigabe an.", mg_erklaerung_alle: "Die AMW hat jedes Paket selbst geprüft. Laut Einstellung siehst du dir jedes Paket vor der Freigabe an.", mg_erklaerung_aus: "Die AMW hat jedes Paket selbst geprüft. Laut Einstellung gibt es keinen Blick vor der Freigabe.", mg_aussen_aus: "Die Prüfung auf Adressen nach außen ist aus – Treffer stehen nur als Hinweis da.", mg_alle: "Alle freigeben ({n})",
+    mg_alle_frage: "{n} Pakete freigeben? Die AMW holt je Paket genau seinen Stand als eigenen Zweig ins Projekt und vermerkt Prüfung und Merge-OK – ausgeliefert wird danach wie immer über die Kette.", mg_blick_freigeben: "Angesehen – freigeben", mg_blick_frage: "Hast du dir die Änderungen von A{x} angesehen? Prüfliste: {l}. Dann gibt die AMW dieses Paket frei.", mg_nur_pc: "freigeben am PC", e_merge_blick: "Blick vor der Merge-Freigabe", e_merge_blick_server: "nur bei Server-Code",
+    e_merge_blick_alle: "bei jedem Paket", e_merge_blick_aus: "kein Blick", e_merge_blick_h: "Für Pakete der kopflosen Arbeiter. „Nur bei Server-Code“: Wer freigibt, sieht sich Änderungen am Online-Server (web/*.php) vorher an. „Kein Blick“ spart Zeit, aber ein Fehler im Server-Code ginge ungesehen online. Stellst nur du ein.", e_merge_aussen_pruefung: "Prüfung auf Aufrufe nach außen", e_merge_aussen_pruefung_an: "an (hält das Paket an)", e_merge_aussen_pruefung_aus: "aus (nur Hinweis)",
+    e_merge_aussen_pruefung_h: "An: Neue Adressen fremder Server oder gefährliche Aufrufe (Shell, eval …) halten ein Paket an, der Lead sieht es sich an. Aus: Sie stehen nur als Hinweis in der Liste – so könnte Code, der Daten nach außen schickt, ohne Halt durchgehen. Stellst nur du ein.", e_limit_halt: "Halt beim Wochenlimit (%)", e_limit_halt_h: "Ab diesem Verbrauch des Wochenlimits hält die AMW alle Coder an (sauber, mit Zwischenstand) und startet keine Headless-Läufe und Nachbesserungen mehr und sagt dir und dem Lead Bescheid; nach dem Wochenwechsel geht es von selbst weiter. Leer = es gilt der Wert für den ganzen PC (Vorgabe 95); hier zählt nur ein strengerer.", n_projektweg: "Projektweg", pjw_s_konzept: "Konzept", pjw_s_grob: "Grobplanung",
+    pjw_s_fein: "Feinplanung", pjw_s_umsetzung: "Umsetzung", pjw_s_abschluss: "Abschluss", pjw_wartet_dich: "wartet auf dich", pjw_in_arbeit: "in Arbeit", pjw_w_konzept: "{n} von {g} Themen freigegeben",
+    pjw_w_grob_ok: "{n} Meilensteine · freigegeben", pjw_w_grob_ok1: "1 Meilenstein · freigegeben", pjw_fassung: "Fassung {n}", pjw_w_fein: "{m} · {p}", pjw_freigegeben: "freigegeben", pjw_w_ums: "{m} · {f} von {n} fertig",
+    pjw_f_von_n: "{f} von {n} fertig", pjw_frage1: "1 Frage", pjw_fragen: "{n} Fragen", pjw_bereit: "bereit zur Abnahme", pjw_abgenommen: "abgenommen", pjw_zurueck: "‹ Projektweg",
+    pjw_wie: "So läuft dieser Schritt", pjw_noch_nicht: "noch nicht dran", pjw_nichts: "Nichts für dich.", pjw_verlauf: "Verlauf", pjw_verlauf_n: "Verlauf · {n}", pjw_r_mensch: "Du",
+    pjw_r_amw: "AMW", pjw_r_planer: "Planer", pjw_r_pruefer: "Prüfer", pjw_r_agent: "Agent", pjw_wie_0: "Du denkst mit dem Co-Entwickler im Chat; er legt die Themen in der AMW an.|Je Thema liest ein Gegenleser gegen; du klärst Einwände und gibst jedes Thema frei.|„Konzept abschließen“ startet die Grobplanung.", pjw_wie_1: "Die AMW startet einen Planer (Headless, gründliches Modell) mit allen freigegebenen Themen.|Er sucht Doppeltes, zu Großes und Unklares und schlägt Meilensteine vor.|Du schreibst Hinweise, er überarbeitet – jede Fassung bleibt sichtbar.|Dein Ja macht den Grobplan fest und legt die Meilensteine an.",
+    pjw_wie_2: "Die AMW startet den Planer für den nächsten Meilenstein.|Er zerlegt ihn in Pakete und wählt, wer sie ausführt.|Du gibst den Plan als Block frei – das startet die Umsetzung.", pjw_wie_3: "Die AMW verteilt die Pakete, Agenten arbeiten, jedes Paket wird automatisch geprüft.|Du beantwortest nur echte Fragen – der Lead stellt sie dir mit Empfehlung.|Was gerade läuft, zeigt das Lagebild.", pjw_wie_4: "Gesamttest, dann gleicht ein Prüfer den Meilenstein gegen das Konzept ab und bereitet die Vorführung vor.|Du nimmst ab oder forderst Nacharbeit an.|Danach plant die AMW den nächsten Meilenstein fein; Schritt 3 bis 5 wiederholen sich.", pjw_k_leer_wege: "Noch keine Themen. Zwei Wege ins Konzept:", pjw_k_brainstorm_h: "Im Gespräch mit dir legt der Co-Entwickler die Themen an.", pjw_k_uebernahme_h: "Eine Markdown-Datei im Projektordner wird zu Themen – erst Vorschau, dann anlegen.",
+    ku_nur_pc: "Die Übernahme startest du am PC.", ku_h: "Jede Überschrift der gewählten Ebene wird ein Thema, der Text darunter seine erste Fassung. Freigegeben wird nichts; die Datei bleibt unverändert.", ku_pfad: "Markdown-Datei", ku_pfad_ph: "z. B. konzept.md", ku_pfad_h: "im Projektordner – relativ zu ihm oder als ganzer Pfad", ku_ebene: "Überschriften-Ebene",
+    ku_ebene_auto: "automatisch", ku_ebene_n: "Ebene {n}", ku_ebene_h: "automatisch: die oberste Ebene, unter einem einzelnen Titel die nächste", ku_vorschau: "Vorschau", ku_anlegen: "Themen anlegen", ku_kommen1: "1 Thema · Ebene {e}",
+    ku_kommen: "{n} Themen · Ebene {e}", ku_zeichen: "{n} Zeichen", ku_aehnlich: "ähnlich: {x}", ku_rest: "{n} Stellen ohne Thema (vor der ersten Überschrift)", ku_ok: "{n} Themen angelegt", pjw_e_titel: "Einrichten",
+    pjw_e_h: "Bevor die Grobplanung startet: diese fünf Stellen einmal ansehen.", pjw_e_git: "Git und Auslieferung", pjw_e_git_h: "Wie fertige Pakete gebündelt, versioniert und veröffentlicht werden.", pjw_e_technik: "Technik", pjw_e_technik_h: "Gesamtlauf- und Kurztest-Befehl – im Terminal: amw projekt einstellen gesamtlauf_befehl=… bzw. buendel_schritt=…; schwere Befehle unter Projekt.", pjw_e_agenten: "Agenten und Startskripte",
+    pjw_e_agenten_h: "Wer mitarbeitet, Fachgebiet und Arbeitsweise; das Startskript schrieb die AMW beim Anlegen.", pjw_e_regeln: "Regeln und Freigaben", pjw_e_regeln_h: "Was du selbst freigibst (Themen, Grob- und Feinplan, Abnahme) und wie gemergt wird.", pjw_e_rang: "Rang und Kosten", pjw_e_rang_h: "Rang des Projekts unter allen auf diesem PC, Modelle und Tagesgrenze.", pjw_e_danach: "Ist alles eingestellt: oben „Konzept abschließen und Grobplanung starten“.",
     pjw_k_abschliessen: "Konzept abschließen und Grobplanung starten", pjw_k_erst: "Erst alle Themen freigeben – {n} von {g} freigegeben.", pjw_zu_themen: "Zu den Themen →", pjw_ok_abgeschlossen: "Konzept abgeschlossen – der Planer startet.", pjw_ja_fehlt: "Gespeichert – es fehlt noch das Ja von {x}.", pjw_g_leer: "Noch kein Grobplan – er entsteht nach „Konzept abschließen“.",
     pjw_g_laeuft: "Der Planer arbeitet am Grobplan …", pjw_aenderungen: "● {n} Änderungen", pjw_aenderung1: "● 1 Änderung", pjw_geaendert: "● geändert", pjw_neu: "● neu", pjw_entfallen: "entfallen: {x}",
     pjw_th_ms: "Thema → Meilenstein", pjw_meilensteine: "Meilensteine", pjw_tage: "≈ {n} Tage", pjw_tag1: "≈ 1 Tag", pjw_fertig_wenn: "fertig, wenn ", pjw_fertig_wenn_k: "Fertig, wenn",
@@ -2542,62 +2619,77 @@ const TEXTE = {
     np_rechte_umgehen: "Allow everything", np_regeln: "Rule set", np_takt_hilfe: "Set up rhythm", np_regeln_grund: "Base rule set (default)", np_regeln_h: "The chosen rules become this project’s working rules; the lead can change them later by a decision.", np_rw_zahl: "{a} of {b} rules chosen – view and adjust",
     np_rw_dod: "Definition of done", np_rw_version: "first version {v} (scheme {s})", np_rw_keine: "No rule chosen – pick “none” or tick at least one.", gr_warum: "Why:", gr_erfahrung: "Experience:", gr_gruppe: "Base rules ({n})",
     gr_eigene: "Rules of this project ({n})", gr_angepasst: "adjusted", gr_angepasst_h: "The wording in this project differs from the template.", gr_marke_h: "from the base rule set, edition {n}", np_regeln_keine: "none – own rules later", np_regeln_von: "copy of {x} (separate afterwards)",
-    np_anlegen: "Create", np_fertig: "Project “{x}” has been created", np_weiter: "Go to project", np_danach: "Before the first start: fill in the project goal under Planning › Guiding principles and create a first task. Then start an agent on the home page.", e_ordner: "Project folder", e_ordner_h: "The agents work in this folder. A folder belongs to exactly one project.",
-    e_ordner_leer: "not set", pw_jetzt: "Now in project “{x}”", pw_unbekannt: "The project from the link does not exist here – showing “{x}”.", pw_nur_ansicht: "Switching only changes the view – all projects keep working.", pw_weg: "not reported for over 7 days", pw_fern_ohne_link: "This project runs on another computer. It opens via the online page – enter its address under Settings › Push › Link.",
-    pc_marke: "this PC", pc_marke_h: "belongs to this computer, whichever project is selected", fremd_projekt: "Project “{x}”", fremd_gpu: "has had the GPU since {x}", fremd_schirm: "has had the screen since {x}", e_farbe: "Colour",
-    e_farbe_h: "Stripe at the top and mark in the project switcher", e_rechner: "Name of this computer", e_rechner_h: "shown in the project switcher when projects run on several computers", farbe_bernstein: "Amber", farbe_gruen: "Green", farbe_blau: "Blue",
-    farbe_violett: "Violet", farbe_tuerkis: "Turquoise", farbe_rot: "Red", farbe_grau: "Grey", k_nr: "#", k_art: "Type",
-    ref_bogen: "M{b}", zitat: "“{x}”", k_fuer: "For", k_von: "By", k_text: "Text", k_seit: "Since",
-    k_agent: "Agent", k_zustand: "State", k_gestartet: "Started", k_puls: "Last active", k_beendet: "Ended", k_lauf: "Run",
-    k_status: "Status", k_start: "Start", k_ende: "End", k_rc: "Result", releases: "Release notes", vh_alle: "For everyone",
-    vh_mit: "With tasks", vh_entwurf: "Next version – draft", vh_entwurf_h: "from the tasks finished since the last version; applies once the lead records the version", vh_neu: "New", vh_verbessert: "Improved", vh_behoben: "Fixed",
-    vh_vorschlag: "Suggestion", vh_vorschlag_h: "No sentence for users was given when the task was finished – the text comes from the summary. The lead can change it before recording.", keine_releases: "No release notes yet.", merge: "Merge", oeffentlich: "public", intern: "internal",
-    aufgaben_x: "Tasks: {x}", suche_titel: "Search", halt_setzen: "Pause", halt_erkl: "Running agents are told at once to finish their work cleanly. After that they only receive stop and approvals – until “Resume”. Also applies after a restart.", grund_ph: "Reason (shown to the agents)", abbrechen: "Cancel",
-    halt_gesetzt: "Paused", halt_aufgehoben: "{n} resumed", halt_band: "all agents", halt_vom: "Paused in the Workbench", s_schirm_frei: "Screen: free for agents", s_schirm_zu: "Screen: in use",
-    schirm: "Screen", schirm_frei: "SCREEN FREE FOR AGENTS", schirm_zu_b: "SCREEN IN USE", schirm_seit: "since {x}", schirm_bis: "until {x}", schirm_von: "by {x}",
-    schirm_wartet: "Windowed runs in the queue: {n}", schirm_laeuft: "on screen: {x}", schirm_freigeben: "Free for agents …", schirm_zumachen: "End sharing", schirm_titel: "Screen for agents", schirm_bis_titel: "Free until",
-    schirm_bis_plus: "+1 hour", schirm_bis_abend: "until 22:00", schirm_bis_offen: "no end", schirm_bis_setzen: "Apply", schirm_bis_knopf: "Change until", schirm_bis_h: "Only changes until when the screen stays free – the release continues.",
-    schirm_erkl: "Free means: agents may start runs that open windows (one at a time, through the queue). The AMW takes the screen back by itself as soon as you are at the PC again: input on this PC (from 2 minutes after freeing, also via a remote session), a new remote session (if set under “This PC”), input in the workbench on this PC – or at the chosen time. Writing from your phone leaves it free.", schirm_zu_erkl: "In use means: no new windowed runs. If one is running, its agent is asked to end it right away.", schirm_grund_ph: "Reason, e.g. “away until tomorrow, monitor on”", schirm_bis_l: "Free until at the latest (optional)", schirm_grund_l: "Reason", schirm_nur_pc: "Freeing only works on the PC. Taking it back works from here too.",
-    schirm_ist_frei: "Screen is free for agents", schirm_ist_zu: "Screen is in use", schirm_grund_fehlt: "Please give a reason", nachricht: "Message", nachricht_an: "Message to {x}", n_kurz_ph: "Short: what is it about (one line)",
-    n_text_ph: "Text (optional)", senden: "Send", gesendet: "Sent to {x} – will be notified if the session is running.", art_auftrag: "Task", art_frage: "Question", art_info: "Info (no notification)",
-    art_korrektur: "Correction", gerade: "just now", vor_min: "{n} min ago", vor_h: "{n} h ago", vor_t: "{n} days ago", vor_t1: "yesterday",
-    nie: "never", mk_verantwortlich: "Owner:", mk_lead: "{x} (lead)", mk_ziel: "Target {x}", mk_prog: "forecast {a}–{b}", mk_beginn: "Start {x}",
-    mk_fertig_am: "done {x}", mk_schiene_h: "Timeline: start {a}, target {b}", mk_vorziehen: "Move up", mk_vorziehen_h: "Move this milestone up by one – the lead gets a message.", mk_vorziehen_frage: "Move milestone {b} “{x}” up by one? The lead gets a message and reorders the tasks.", mk_vorgezogen: "Moved up – the lead has been told.",
-    mk_mehr: "More …", mk_fuer_lead: "For the lead", mk_satz_fertig: "{f} of {g} tasks done", mk_satz_laeuft1: "1 running", mk_satz_laeuft: "{n} running", mk_satz_dich1: "1 waiting for you",
-    mk_satz_dich: "{n} waiting for you", mk_satz_blockiert: "{n} blocked", mk_satz_pruefung: "{n} in review", mk_satz_offen: "{n} not up yet", mk_l_laeuft1: "1 running:", mk_l_laeuft: "{n} running:",
-    mk_l_dich1: "1 waiting for you:", mk_l_dich: "{n} waiting for you:", mk_l_lauf: "{n} blocked by run {l}", mk_l_pruefung1: "1 in review:", mk_l_pruefung: "{n} in review:", mk_l_auf1: "1 waiting for {x}",
-    mk_l_auf: "{n} waiting for {x}", mk_unbekannt: "something unspecified", mk_lauf_laeuft: "the run is running now", mk_lauf_platz: "position {p} of {v} in the queue", mk_lauf_fremd1: "1 run of another project ahead", mk_lauf_fremd: "{n} runs of other projects ahead",
-    mk_betrifft: "affects", mk_und_weitere: "and {n} more", mk_seit: "since {x}", mk_frage: "Question {f} “{x}”", mk_dich_seit: "waiting for your answer since {x}", mk_dich_aufgabe: "your task",
-    mk_pruefbitte: "Review request {p} with {x} since {z}", mk_k_frage: "Answer question", mk_k_ansehen: "Open", mk_k_lauf: "Move run up", mk_k_lead: "Write to lead", mk_st_laeuft: "running",
-    mk_st_dich: "waiting for you", mk_st_dich_f: "waiting for you ({f})", mk_st_lauf: "waiting for run {l}", mk_st_pruefung: "in review ({p})", mk_st_auf: "waiting for {x}", grund_aenderung: "the yes to the change of {x}",
-    mk_st_offen: "not started", mk_st_pause: "started, on hold", mk_st_fertig: "done {x}", mk_st_verworfen: "discarded", mk_offen: "Open ({n})", mk_fertig: "Done ({n})",
-    mk_weg: "Moved away ({n})", mk_verschoben_aus: "moved here from milestone {b} on {x}", mk_verschoben_nach: "moved to milestone {b} on {x}", mk_herausgenommen: "taken out of the milestone on {x}", mk_angelegt: "created {x}", mk_begonnen: "started {x}",
-    mk_wartet_seit: "waiting since {x}", mk_details: "Details", mk_hinzu: "Added", mk_dokumente: "Documents", mk_klaerungen: "Open points", mk_wellen: "Order of the steps",
-    lg_knapp: "tight", t_pakete: "Packages", pk_aus: "Mixed mode is off – no headless agents set up (Settings › Project). The AMW works as before.", pk_wartung: "Maintenance mode: no new starts ({x})", pk_pausiert: "Paused since {x} – no new starts", pk_laeuft_frei: "New packages may start",
-    pk_pause: "Pause", pk_weiter: "Resume", pk_pause_frage: "Pause: stop starting new headless packages? Whatever is running finishes.", pk_pause_ok: "Paused – no new starts", pk_weiter_frage: "Lift the pause – new packages may start again?", pk_weiter_ok: "Pause lifted",
-    pk_platz: "Headless {n}", pk_arbeitet: "working", pk_frei: "free", pk_mitlesen: "Follow along", pk_notbremse: "Emergency stop", pk_notbremse_frage: "Emergency stop: end headless {n} and all its sub-processes right now?",
-    pk_nur_pc: "Control only on the PC", pk_leer: "No packages of type p or session yet.", pk_startet_nicht: "Does not start: {x}", pk_regel: "rule {n}", pk_dran_du: "Your turn", pk_dran_lead: "The lead's turn",
-    pk_art_p: "Headless", pk_art_sitzung: "window", pk_vorziehen: "Move up", pk_zurueckstellen: "Defer", pk_vorgezogen: "A{x} moved up", pk_zurueck_frage: "Defer A{x}? It will not start until it is released again.",
-    pk_zurueckgestellt: "A{x} deferred", pk_s_titel: "Package", pk_s_art: "Type", pk_s_zustand: "State", pk_s_kosten: "Cost", pk_spanne: "{k} $ · {d} min",
-    pk_spanne_h: "Expected {k} $ and {d} min – from {n} measured packages of the same size and kind with this model: usually (P50) to almost always (P85)", pk_s_grund: "Reason", pk_s_gruppe: "counts as", pk_zuordnung: "What do the states mean?", pk_g_fertig: "done", pk_g_laeuft: "running",
-    pk_g_wartet: "waiting", pk_g_blockiert: "blocked", pk_z_entwurf: "draft", pk_z_startklar: "ready to start", pk_z_laeuft: "running", pk_z_abgegeben: "handed in",
-    pk_z_abnahme: "in acceptance", pk_z_merge_reihe: "ready to merge", pk_z_gemergt: "merged", pk_z_fertig: "done", pk_z_blockiert: "question open", pk_z_unklar: "unclear",
-    pk_z_wartet_interaktiv: "waiting for lead", pk_z_wartet_dich: "waiting for you", pk_z_abgebrochen: "aborted", pk_z_zurueckgestellt: "deferred", pk_ml_titel: "Follow along – headless {n}", pk_ml_h: "What the worker did last (read only) – updates every 3 s.",
-    la_titel: "Output – L{l}", la_h: "The last lines of the output – updates every 3 s while the run is going.", la_klick: "Click: view output", la_laeuft: "running", la_ende: "{x} · rc {rc}", la_fertig: "done",
-    la_abgebrochen: "aborted", la_gekuerzt: "last {n} lines", la_leer: "No output yet.", la_ohne: "This run writes no output file.", pk_ml_leer: "Nothing has run here yet.", pk_ml_start: "Start",
-    pk_ml_text: "Worker", pk_ml_werkzeug: "Tool", pk_ml_ergebnis: "Result", pk_ml_ende: "End", sv_frage: "Start {x}?", sv_sitzung: "package A{a} “{x}” (new session) is due",
-    sv_absturz: "crashed – A{a} “{x}” is waiting for it", sv_arbeit: "not running but has work: A{a} “{x}”", sv_starten: "Start", sv_nicht_jetzt: "Not now", sv_bestaetigen_frage: "Start {x} now? Reason: {g}. The AMW starts it from the start profile (resume first, otherwise new) and checks folder and twin first.", sv_nein_ok: "Not started – {x} will not be suggested again for 12 hours",
-    sv_nur_pc: "start on the PC", mg_titel: "Ready to merge ({n})", mg_freigegeben: "approved", mg_server: "server code", mg_blick: "review first", mg_aussen: "Outbound (note only): {x}",
-    mg_ohne_regression: "Checked without regression tests – none are set for this project.", mg_diff: "View changes", mg_diff_gekuerzt: "View changes (shortened)", mg_erklaerung_server: "AMW has checked every package itself. Look at packages with online server code before you approve them.", mg_erklaerung_alle: "AMW has checked every package itself. Per your setting, you look at every package before you approve it.", mg_erklaerung_aus: "AMW has checked every package itself. Per your setting, there is no review before approval.",
-    mg_aussen_aus: "The check for outbound addresses is off – hits are shown as a note only.", mg_alle: "Approve all ({n})", mg_alle_frage: "Approve {n} packages? For each package AMW fetches exactly its state as its own branch into the project and records review and merge OK – delivery then runs through the chain as always.", mg_blick_freigeben: "Reviewed – approve", mg_blick_frage: "Have you looked at the changes of A{x}? Checklist: {l}. Then AMW approves this package.", mg_nur_pc: "approve on the PC",
-    e_merge_blick: "Review before merge approval", e_merge_blick_server: "server code only", e_merge_blick_alle: "every package", e_merge_blick_aus: "no review", e_merge_blick_h: "For packages of headless workers. “Server code only”: whoever approves looks at changes to the online server (web/*.php) first. “No review” saves time, but a mistake in server code would go online unseen. Only you can set this.", e_merge_aussen_pruefung: "Check for outbound calls",
-    e_merge_aussen_pruefung_an: "on (stops the package)", e_merge_aussen_pruefung_aus: "off (note only)", e_merge_aussen_pruefung_h: "On: new addresses of other servers or dangerous calls (shell, eval …) stop a package, and the lead looks at it. Off: they only show as a note in the list – code that sends data out could pass without a stop. Only you can set this.", e_limit_halt: "Stop at weekly limit (%)", e_limit_halt_h: "From this share of the weekly limit, AMW stops all coders (cleanly, with a saved state) and starts no more headless runs or rework and tells you and the lead; after the weekly reset work resumes by itself. Empty = the value for the whole PC applies (default 95); only a stricter value counts here.", n_projektweg: "Project path",
-    pjw_s_konzept: "Concept", pjw_s_grob: "Rough planning", pjw_s_fein: "Detailed planning", pjw_s_umsetzung: "Delivery", pjw_s_abschluss: "Closing", pjw_wartet_dich: "waiting for you",
-    pjw_in_arbeit: "in progress", pjw_w_konzept: "{n} of {g} topics approved", pjw_w_grob_ok: "{n} milestones · approved", pjw_w_grob_ok1: "1 milestone · approved", pjw_fassung: "Version {n}", pjw_w_fein: "{m} · {p}",
-    pjw_freigegeben: "approved", pjw_w_ums: "{m} · {f} of {n} done", pjw_f_von_n: "{f} of {n} done", pjw_frage1: "1 question", pjw_fragen: "{n} questions", pjw_bereit: "ready for acceptance",
-    pjw_abgenommen: "accepted", pjw_zurueck: "‹ Project path", pjw_wie: "How this step works", pjw_noch_nicht: "not yet", pjw_nichts: "Nothing for you.", pjw_verlauf: "History",
-    pjw_verlauf_n: "History · {n}", pjw_r_mensch: "You", pjw_r_amw: "AMW", pjw_r_planer: "Planner", pjw_r_pruefer: "Checker", pjw_r_agent: "Agent",
-    pjw_wie_0: "You think it through with the co-developer in chat; they create the topics in the AMW.|A reviewer reads each topic; you settle objections and approve each topic.|“Complete concept” starts the rough planning.", pjw_wie_1: "The AMW starts a planner (headless, thorough model) with all approved topics.|It looks for duplicates, oversized and unclear topics and proposes milestones.|You write notes, it revises – every version stays visible.|Your yes fixes the rough plan and creates the milestones.", pjw_wie_2: "The AMW starts the planner for the next milestone.|It splits it into packages and picks who carries them out.|You approve the plan as one block – that starts the delivery.", pjw_wie_3: "The AMW hands out the packages, agents work, every package is checked automatically.|You only answer real questions – the lead asks them with a recommendation.|What is running right now is shown on the overview.", pjw_wie_4: "Full test, then a checker compares the milestone with the concept and prepares the demo.|You accept or request rework.|Then the AMW plans the next milestone in detail; steps 3 to 5 repeat.", pjw_k_leer: "No topics yet – the co-developer creates them while talking with you.",
+    np_anlegen: "Create", np_fertig: "Project “{x}” has been created", np_weiter: "Go to project", np_danach: "Before the first start: fill in the project goal under Planning › Guiding principles and create a first task. Then start an agent on the home page.", npw_s_grund: "Basics", npw_s_ordner: "Folder",
+    npw_s_team: "Team", npw_s_regeln: "Rules", npw_s_pruefen: "Check and create", npw_satz_grund: "What the project is called and the colour it shows everywhere.", npw_satz_ordner: "The folder on this PC where the agents work – it must already exist.", npw_satz_team: "Who plans the project (lead) and which agents work on it; changeable later under Settings › Project.",
+    npw_satz_regeln: "Which working rules the project starts with.", npw_satz_pruefen: "Everything at a glance – “Create” sets up the project.", npw_lead_du: "you", npw_zurueck: "‹ Back", npw_weiter: "Next ›", npw_steht: "Project is ready – start the concept",
+    npw_weg_brainstorm: "Brainstorming with the co-developer", npw_weg_brainstorm_h: "Tell the co-developer what you want to build – they turn it into topics.", npw_weg_uebernahme: "Import an existing concept", npw_weg_uebernahme_h: "Put the concept as a Markdown file into the project folder; the import is in Project path under Concept.", npw_wahl_frage: "How should the project start?", npw_wahl_leer: "Start empty",
+    npw_wahl_leer_h: "The AMW asks you step by step, then brainstorming with the co.", npw_wahl_bestand: "From existing material", npw_wahl_bestand_h: "You point to your prior work; the AMW only reads, nothing is changed.", npw_k_titel: "Concept file", npw_k_satz: "Choose the Markdown file with your concept. The AMW suggests a name and description from it.", npw_k_pfad: "Markdown file",
+    npw_k_pfad_ph: "e.g. D:\\PriorWork\\concept.md", npw_k_pfad_h: "full path, .md or .markdown", npw_k_kopie: "The AMW puts a copy into the project folder; your original stays as it is.", npw_beschreibung: "Description", npw_beschreibung_h: "one sentence – suggested from the first paragraph, editable", npw_konzept: "Concept",
+    npw_weg_konzept: "Topics from your concept", npw_weg_konzept_h: "The copy is in the project folder at {x}. The AMW shows you the preview next – “Create topics” turns it into topics.", npw_erledigt: "✓ {n} steps done", npw_zur_vorschau: "To the preview", sgw_titel: "What comes next", sgw_wie: "Today you work with the co-developer as a chat in the Claude app for Windows. It reaches the AMW through this project's connector. Set it up once per project:",
+    sgw_kopieren: "Copy", sgw_s1: "Create key", sgw_s1_h: "It appears only now – copy it. This PC stores only a check value, never in the repository.", sgw_s2: "Project instructions for the chat", sgw_s2_h: "In the Claude app, open the project instructions of the co-developer's Claude project, paste this text and insert the key. Only there, never in another chat.", sgw_s3: "Extend the configuration",
+    sgw_s3_h: "In the Claude app: Settings › Developer › “Edit config”. If mcpServers already has entries, add only the inner entry with a comma.", sgw_s4: "Restart the Claude app", sgw_s4_h: "Quit it completely, also in the taskbar notification area, and open it again.", sgw_s5: "Turn it on in the chat", sgw_s5_h: "In the chat under “Search and tools”, turn on the entry {x} – only this one. Then ask the co: “Call takt.”", sgw_s6: "Check connection",
+    sgw_s6_h: "Shows whether a call has already come in through this project's connector.", sgw_anweisung: "You are {lead}, the co-developer in project {projekt}. You work with the AMW through the connector {x}: every tool with the key below. Start every round with takt.\nAMW key: <insert the key here>", sgw_pruefen: "Check connection", sgw_noch_keiner: "No call through {x} yet. Steps 2–5 done? Then say “Call takt.” in the chat and check again.", sgw_ohne_schluessel: "No key yet – do step 1 first.", sgw_verbunden: "Connected – last call {z}: {x}",
+    sgw_abgelehnt: "The chat reaches the AMW, but the key does not match ({z}). Check the key in the project instructions.", sgw_spaeter: "You can also set this up later under Settings › Project › Connector.", e_ordner: "Project folder", e_ordner_h: "The agents work in this folder. A folder belongs to exactly one project.", e_ordner_leer: "not set", pw_jetzt: "Now in project “{x}”",
+    pw_unbekannt: "The project from the link does not exist here – showing “{x}”.", pw_nur_ansicht: "Switching only changes the view – all projects keep working.", pw_weg: "not reported for over 7 days", pw_fern_ohne_link: "This project runs on another computer. It opens via the online page – enter its address under Settings › Push › Link.", pc_marke: "this PC", pc_marke_h: "belongs to this computer, whichever project is selected",
+    fremd_projekt: "Project “{x}”", fremd_gpu: "has had the GPU since {x}", fremd_schirm: "has had the screen since {x}", e_farbe: "Colour", e_farbe_h: "Stripe at the top and mark in the project switcher", e_rechner: "Name of this computer",
+    e_rechner_h: "shown in the project switcher when projects run on several computers", farbe_bernstein: "Amber", farbe_gruen: "Green", farbe_blau: "Blue", farbe_violett: "Violet", farbe_tuerkis: "Turquoise",
+    farbe_rot: "Red", farbe_grau: "Grey", k_nr: "#", k_art: "Type", ref_bogen: "M{b}", zitat: "“{x}”",
+    k_fuer: "For", k_von: "By", k_text: "Text", k_seit: "Since", k_agent: "Agent", k_zustand: "State",
+    k_gestartet: "Started", k_puls: "Last active", k_beendet: "Ended", k_lauf: "Run", k_status: "Status", k_start: "Start",
+    k_ende: "End", k_rc: "Result", releases: "Release notes", vh_alle: "For everyone", vh_mit: "With tasks", vh_entwurf: "Next version – draft",
+    vh_entwurf_h: "from the tasks finished since the last version; applies once the lead records the version", vh_neu: "New", vh_verbessert: "Improved", vh_behoben: "Fixed", vh_vorschlag: "Suggestion", vh_vorschlag_h: "No sentence for users was given when the task was finished – the text comes from the summary. The lead can change it before recording.",
+    keine_releases: "No release notes yet.", merge: "Merge", oeffentlich: "public", intern: "internal", aufgaben_x: "Tasks: {x}", suche_titel: "Search",
+    halt_setzen: "Pause", halt_erkl: "Running agents are told at once to finish their work cleanly. After that they only receive stop and approvals – until “Resume”. Also applies after a restart.", grund_ph: "Reason (shown to the agents)", abbrechen: "Cancel", halt_gesetzt: "Paused", halt_aufgehoben: "{n} resumed",
+    halt_band: "all agents", halt_vom: "Paused in the Workbench", s_schirm_frei: "Screen: free for agents", s_schirm_zu: "Screen: in use", schirm: "Screen", schirm_frei: "SCREEN FREE FOR AGENTS",
+    schirm_zu_b: "SCREEN IN USE", schirm_seit: "since {x}", schirm_bis: "until {x}", schirm_von: "by {x}", schirm_wartet: "Windowed runs in the queue: {n}", schirm_laeuft: "on screen: {x}",
+    schirm_freigeben: "Free for agents …", schirm_zumachen: "End sharing", schirm_titel: "Screen for agents", schirm_bis_titel: "Free until", schirm_bis_plus: "+1 hour", schirm_bis_abend: "until 22:00",
+    schirm_bis_offen: "no end", schirm_bis_setzen: "Apply", schirm_bis_knopf: "Change until", schirm_bis_h: "Only changes until when the screen stays free – the release continues.", schirm_erkl: "Free means: agents may start runs that open windows (one at a time, through the queue). The AMW takes the screen back by itself as soon as you are at the PC again: input on this PC (from 2 minutes after freeing, also via a remote session), a new remote session (if set under “This PC”), input in the workbench on this PC – or at the chosen time. Writing from your phone leaves it free.", schirm_zu_erkl: "In use means: no new windowed runs. If one is running, its agent is asked to end it right away.",
+    schirm_grund_ph: "Reason, e.g. “away until tomorrow, monitor on”", schirm_bis_l: "Free until at the latest (optional)", schirm_grund_l: "Reason", schirm_nur_pc: "Freeing only works on the PC. Taking it back works from here too.", schirm_ist_frei: "Screen is free for agents", schirm_ist_zu: "Screen is in use",
+    schirm_grund_fehlt: "Please give a reason", nachricht: "Message", nachricht_an: "Message to {x}", n_kurz_ph: "Short: what is it about (one line)", n_text_ph: "Text (optional)", senden: "Send",
+    gesendet: "Sent to {x} – will be notified if the session is running.", art_auftrag: "Task", art_frage: "Question", art_info: "Info (no notification)", art_korrektur: "Correction", gerade: "just now",
+    vor_min: "{n} min ago", vor_h: "{n} h ago", vor_t: "{n} days ago", vor_t1: "yesterday", nie: "never", mk_verantwortlich: "Owner:",
+    mk_lead: "{x} (lead)", mk_ziel: "Target {x}", mk_prog: "forecast {a}–{b}", mk_beginn: "Start {x}", mk_fertig_am: "done {x}", mk_schiene_h: "Timeline: start {a}, target {b}",
+    mk_vorziehen: "Move up", mk_vorziehen_h: "Move this milestone up by one – the lead gets a message.", mk_vorziehen_frage: "Move milestone {b} “{x}” up by one? The lead gets a message and reorders the tasks.", mk_vorgezogen: "Moved up – the lead has been told.", mk_mehr: "More …", mk_fuer_lead: "For the lead",
+    mk_satz_fertig: "{f} of {g} tasks done", mk_satz_laeuft1: "1 running", mk_satz_laeuft: "{n} running", mk_satz_dich1: "1 waiting for you", mk_satz_dich: "{n} waiting for you", mk_satz_blockiert: "{n} blocked",
+    mk_satz_pruefung: "{n} in review", mk_satz_offen: "{n} not up yet", mk_l_laeuft1: "1 running:", mk_l_laeuft: "{n} running:", mk_l_dich1: "1 waiting for you:", mk_l_dich: "{n} waiting for you:",
+    mk_l_lauf: "{n} blocked by run {l}", mk_l_pruefung1: "1 in review:", mk_l_pruefung: "{n} in review:", mk_l_auf1: "1 waiting for {x}", mk_l_auf: "{n} waiting for {x}", mk_unbekannt: "something unspecified",
+    mk_lauf_laeuft: "the run is running now", mk_lauf_platz: "position {p} of {v} in the queue", mk_lauf_fremd1: "1 run of another project ahead", mk_lauf_fremd: "{n} runs of other projects ahead", mk_betrifft: "affects", mk_und_weitere: "and {n} more",
+    mk_seit: "since {x}", mk_frage: "Question {f} “{x}”", mk_dich_seit: "waiting for your answer since {x}", mk_dich_aufgabe: "your task", mk_pruefbitte: "Review request {p} with {x} since {z}", mk_k_frage: "Answer question",
+    mk_k_ansehen: "Open", mk_k_lauf: "Move run up", mk_k_lead: "Write to lead", mk_st_laeuft: "running", mk_st_dich: "waiting for you", mk_st_dich_f: "waiting for you ({f})",
+    mk_st_lauf: "waiting for run {l}", mk_st_pruefung: "in review ({p})", mk_st_auf: "waiting for {x}", grund_aenderung: "the yes to the change of {x}", mk_st_offen: "not started", mk_st_pause: "started, on hold",
+    mk_st_fertig: "done {x}", mk_st_verworfen: "discarded", mk_offen: "Open ({n})", mk_fertig: "Done ({n})", mk_weg: "Moved away ({n})", mk_verschoben_aus: "moved here from milestone {b} on {x}",
+    mk_verschoben_nach: "moved to milestone {b} on {x}", mk_herausgenommen: "taken out of the milestone on {x}", mk_angelegt: "created {x}", mk_begonnen: "started {x}", mk_wartet_seit: "waiting since {x}", mk_details: "Details",
+    mk_hinzu: "Added", mk_dokumente: "Documents", mk_klaerungen: "Open points", mk_wellen: "Order of the steps", lg_knapp: "tight", t_pakete: "Packages",
+    pk_aus: "Mixed mode is off – no headless agents set up (Settings › Project). The AMW works as before.", pk_wartung: "Maintenance mode: no new starts ({x})", pk_pausiert: "Paused since {x} – no new starts", pk_laeuft_frei: "New packages may start", pk_pause: "Pause", pk_weiter: "Resume",
+    pk_pause_frage: "Pause: stop starting new headless packages? Whatever is running finishes.", pk_pause_ok: "Paused – no new starts", pk_weiter_frage: "Lift the pause – new packages may start again?", pk_weiter_ok: "Pause lifted", pk_platz: "Headless {n}", pk_arbeitet: "working",
+    pk_frei: "free", pk_mitlesen: "Follow along", pk_notbremse: "Emergency stop", pk_notbremse_frage: "Emergency stop: end headless {n} and all its sub-processes right now?", pk_nur_pc: "Control only on the PC", pk_leer: "No packages of type p or session yet.",
+    pk_startet_nicht: "Does not start: {x}", pk_regel: "rule {n}", pk_dran_du: "Your turn", pk_dran_lead: "The lead's turn", pk_art_p: "Headless", pk_art_sitzung: "window",
+    pk_vorziehen: "Move up", pk_zurueckstellen: "Defer", pk_vorgezogen: "A{x} moved up", pk_zurueck_frage: "Defer A{x}? It will not start until it is released again.", pk_zurueckgestellt: "A{x} deferred", pk_s_titel: "Package",
+    pk_s_art: "Type", pk_s_zustand: "State", pk_s_kosten: "Cost", pk_spanne: "{k} $ · {d} min", pk_spanne_h: "Expected {k} $ and {d} min – from {n} measured packages of the same size and kind with this model: usually (P50) to almost always (P85)", pk_s_grund: "Reason",
+    pk_s_gruppe: "counts as", pk_zuordnung: "What do the states mean?", pk_g_fertig: "done", pk_g_laeuft: "running", pk_g_wartet: "waiting", pk_g_blockiert: "blocked",
+    pk_z_entwurf: "draft", pk_z_startklar: "ready to start", pk_z_laeuft: "running", pk_z_abgegeben: "handed in", pk_z_abnahme: "in acceptance", pk_z_merge_reihe: "ready to merge",
+    pk_z_gemergt: "merged", pk_z_fertig: "done", pk_z_blockiert: "question open", pk_z_unklar: "unclear", pk_z_wartet_interaktiv: "waiting for lead", pk_z_wartet_dich: "waiting for you",
+    pk_z_abgebrochen: "aborted", pk_z_zurueckgestellt: "deferred", pk_ml_titel: "Follow along – headless {n}", pk_ml_h: "What the worker did last (read only) – updates every 3 s.", la_titel: "Output – L{l}", la_h: "The last lines of the output – updates every 3 s while the run is going.",
+    la_klick: "Click: view output", la_laeuft: "running", la_ende: "{x} · rc {rc}", la_fertig: "done", la_abgebrochen: "aborted", la_gekuerzt: "last {n} lines",
+    la_leer: "No output yet.", la_ohne: "This run writes no output file.", pk_ml_leer: "Nothing has run here yet.", pk_ml_start: "Start", pk_ml_text: "Worker", pk_ml_werkzeug: "Tool",
+    pk_ml_ergebnis: "Result", pk_ml_ende: "End", sv_frage: "Start {x}?", sv_sitzung: "package A{a} “{x}” (new session) is due", sv_absturz: "crashed – A{a} “{x}” is waiting for it", sv_arbeit: "not running but has work: A{a} “{x}”",
+    sv_starten: "Start", sv_nicht_jetzt: "Not now", sv_bestaetigen_frage: "Start {x} now? Reason: {g}. The AMW starts it from the start profile (resume first, otherwise new) and checks folder and twin first.", sv_nein_ok: "Not started – {x} will not be suggested again for 12 hours", sv_nur_pc: "start on the PC", mg_titel: "Ready to merge ({n})",
+    mg_freigegeben: "approved", mg_server: "server code", mg_blick: "review first", mg_aussen: "Outbound (note only): {x}", mg_ohne_regression: "Checked without regression tests – none are set for this project.", mg_diff: "View changes",
+    mg_diff_gekuerzt: "View changes (shortened)", mg_erklaerung_server: "AMW has checked every package itself. Look at packages with online server code before you approve them.", mg_erklaerung_alle: "AMW has checked every package itself. Per your setting, you look at every package before you approve it.", mg_erklaerung_aus: "AMW has checked every package itself. Per your setting, there is no review before approval.", mg_aussen_aus: "The check for outbound addresses is off – hits are shown as a note only.", mg_alle: "Approve all ({n})",
+    mg_alle_frage: "Approve {n} packages? For each package AMW fetches exactly its state as its own branch into the project and records review and merge OK – delivery then runs through the chain as always.", mg_blick_freigeben: "Reviewed – approve", mg_blick_frage: "Have you looked at the changes of A{x}? Checklist: {l}. Then AMW approves this package.", mg_nur_pc: "approve on the PC", e_merge_blick: "Review before merge approval", e_merge_blick_server: "server code only",
+    e_merge_blick_alle: "every package", e_merge_blick_aus: "no review", e_merge_blick_h: "For packages of headless workers. “Server code only”: whoever approves looks at changes to the online server (web/*.php) first. “No review” saves time, but a mistake in server code would go online unseen. Only you can set this.", e_merge_aussen_pruefung: "Check for outbound calls", e_merge_aussen_pruefung_an: "on (stops the package)", e_merge_aussen_pruefung_aus: "off (note only)",
+    e_merge_aussen_pruefung_h: "On: new addresses of other servers or dangerous calls (shell, eval …) stop a package, and the lead looks at it. Off: they only show as a note in the list – code that sends data out could pass without a stop. Only you can set this.", e_limit_halt: "Stop at weekly limit (%)", e_limit_halt_h: "From this share of the weekly limit, AMW stops all coders (cleanly, with a saved state) and starts no more headless runs or rework and tells you and the lead; after the weekly reset work resumes by itself. Empty = the value for the whole PC applies (default 95); only a stricter value counts here.", n_projektweg: "Project path", pjw_s_konzept: "Concept", pjw_s_grob: "Rough planning",
+    pjw_s_fein: "Detailed planning", pjw_s_umsetzung: "Delivery", pjw_s_abschluss: "Closing", pjw_wartet_dich: "waiting for you", pjw_in_arbeit: "in progress", pjw_w_konzept: "{n} of {g} topics approved",
+    pjw_w_grob_ok: "{n} milestones · approved", pjw_w_grob_ok1: "1 milestone · approved", pjw_fassung: "Version {n}", pjw_w_fein: "{m} · {p}", pjw_freigegeben: "approved", pjw_w_ums: "{m} · {f} of {n} done",
+    pjw_f_von_n: "{f} of {n} done", pjw_frage1: "1 question", pjw_fragen: "{n} questions", pjw_bereit: "ready for acceptance", pjw_abgenommen: "accepted", pjw_zurueck: "‹ Project path",
+    pjw_wie: "How this step works", pjw_noch_nicht: "not yet", pjw_nichts: "Nothing for you.", pjw_verlauf: "History", pjw_verlauf_n: "History · {n}", pjw_r_mensch: "You",
+    pjw_r_amw: "AMW", pjw_r_planer: "Planner", pjw_r_pruefer: "Checker", pjw_r_agent: "Agent", pjw_wie_0: "You think it through with the co-developer in chat; they create the topics in the AMW.|A reviewer reads each topic; you settle objections and approve each topic.|“Complete concept” starts the rough planning.", pjw_wie_1: "The AMW starts a planner (headless, thorough model) with all approved topics.|It looks for duplicates, oversized and unclear topics and proposes milestones.|You write notes, it revises – every version stays visible.|Your yes fixes the rough plan and creates the milestones.",
+    pjw_wie_2: "The AMW starts the planner for the next milestone.|It splits it into packages and picks who carries them out.|You approve the plan as one block – that starts the delivery.", pjw_wie_3: "The AMW hands out the packages, agents work, every package is checked automatically.|You only answer real questions – the lead asks them with a recommendation.|What is running right now is shown on the overview.", pjw_wie_4: "Full test, then a checker compares the milestone with the concept and prepares the demo.|You accept or request rework.|Then the AMW plans the next milestone in detail; steps 3 to 5 repeat.", pjw_k_leer_wege: "No topics yet. Two ways into the concept:", pjw_k_brainstorm_h: "The co-developer creates the topics while talking with you.", pjw_k_uebernahme_h: "A Markdown file in the project folder becomes topics – preview first, then create.",
+    ku_nur_pc: "You start the import on the PC.", ku_h: "Each heading of the chosen level becomes a topic, the text below it its first version. Nothing is approved; the file stays unchanged.", ku_pfad: "Markdown file", ku_pfad_ph: "e.g. concept.md", ku_pfad_h: "inside the project folder – relative to it or as a full path", ku_ebene: "Heading level",
+    ku_ebene_auto: "automatic", ku_ebene_n: "level {n}", ku_ebene_h: "automatic: the top level, below a single title the next one", ku_vorschau: "Preview", ku_anlegen: "Create topics", ku_kommen1: "1 topic · level {e}",
+    ku_kommen: "{n} topics · level {e}", ku_zeichen: "{n} characters", ku_aehnlich: "similar: {x}", ku_rest: "{n} passages without a topic (before the first heading)", ku_ok: "{n} topics created", pjw_e_titel: "Set up",
+    pjw_e_h: "Before rough planning starts: look at these five places once.", pjw_e_git: "Git and delivery", pjw_e_git_h: "How finished packages are bundled, versioned and published.", pjw_e_technik: "Technology", pjw_e_technik_h: "Full-run and quick-test command – in the terminal: amw projekt einstellen gesamtlauf_befehl=… or buendel_schritt=…; heavy commands under Project.", pjw_e_agenten: "Agents and start scripts",
+    pjw_e_agenten_h: "Who works on it, field and way of working; the AMW wrote the start script on creation.", pjw_e_regeln: "Rules and approvals", pjw_e_regeln_h: "What you approve yourself (topics, rough and detailed plan, acceptance) and how merging works.", pjw_e_rang: "Rank and costs", pjw_e_rang_h: "Rank of the project among all on this PC, models and daily limit.", pjw_e_danach: "Once everything is set: “Close concept and start rough planning” at the top.",
     pjw_k_abschliessen: "Complete concept and start rough planning", pjw_k_erst: "Approve all topics first – {n} of {g} approved.", pjw_zu_themen: "Go to topics →", pjw_ok_abgeschlossen: "Concept completed – the planner starts.", pjw_ja_fehlt: "Saved – still waiting for the yes from {x}.", pjw_g_leer: "No rough plan yet – it is made after “Complete concept”.",
     pjw_g_laeuft: "The planner is working on the rough plan …", pjw_aenderungen: "● {n} changes", pjw_aenderung1: "● 1 change", pjw_geaendert: "● changed", pjw_neu: "● new", pjw_entfallen: "dropped: {x}",
     pjw_th_ms: "Topic → milestone", pjw_meilensteine: "Milestones", pjw_tage: "≈ {n} days", pjw_tag1: "≈ 1 day", pjw_fertig_wenn: "done when ", pjw_fertig_wenn_k: "Done when",
@@ -2989,6 +3081,8 @@ async function projekteLaden() {
   document.documentElement.style.setProperty("--projekt-farbe", farbe(p));
   if (ausLink && p.uid !== gewollt && p.name !== gewollt) toast(t("pw_unbekannt", { x: p.name }), true);
   try { if (sessionStorage.getItem("amw-gewechselt") === p.uid) { sessionStorage.removeItem("amw-gewechselt"); toast(t("pw_jetzt", { x: p.name })); } } catch (e) {}
+  try { const k = JSON.parse(sessionStorage.getItem("amw-konzept") || "null");   /* A2315: nach „Aus vorhandenem Bestand“ gleich die Vorschau */
+    if (k && k.uid === p.uid) { sessionStorage.removeItem("amw-konzept"); if (k.pfad && !API) setTimeout(() => konzeptUebernahmeDialog(k.pfad), 0); } } catch (e) {}
   projektwahlZeigen(p);
 }
 function projektwahlZeigen(p) {
@@ -3114,39 +3208,158 @@ function projektNeuDialog() {
   leadChat.addEventListener("change", () => { for (const r of vorl?.vorlage.regeln || []) if (r.chat_lead) haken[r.nr].checked = leadChat.checked; rwZaehlen(); });
   const frb = el("select", {}, Object.keys(FARBEN).map(f => el("option", { value: f }, t("farbe_" + f))));
   frb.value = Object.keys(FARBEN).find(f => !projekte.some(p => p.farbe === f)) || "bernstein";   /* eine noch freie Farbe */
+  /* A2315 (Marcel 29.11.): ein Assistent über denselben Aufruf – fünf Schritte mit Leiste wie im Projektweg; Weiter erst, wenn der Schritt gültig ist */
+  const SCHRITTE = ["grund", "ordner", "team", "regeln", "pruefen"];
+  let s = 0, weg = null;                        /* A2315 (Marcel 13:06): erst die Wahl leer · aus Bestand; s = -1 ist die Konzept-Datei */
+  const kpfad = el("input", { id: "np-konzept", placeholder: t("npw_k_pfad_ph"), autocomplete: "off" });
+  const besch = el("textarea", { id: "np-beschreibung", rows: 2, maxlength: 300 });
+  const kfehler = el("div", {});
+  let kGeholt = "";
+  const kHolen = async () => {                  /* Vorschlag Name/Satz aus dem Anfang der Datei – liest nur, nichts wird verändert */
+    const p = kpfad.value.trim();
+    if (!p) { kpfad.focus(); return; }
+    kWeiter.disabled = true; kfehler.replaceChildren();
+    try {
+      const r = await schicken("/api/konzept/kopf", { pfad: p });
+      if (kGeholt !== p) { name.value = r.name; besch.value = r.satz; kGeholt = p; }
+      zeigen(0);
+    } catch (e) { kfehler.replaceChildren(el("div", { class: "pjw-fehler" }, e.message)); }
+    kWeiter.disabled = false;
+  };
+  const kWeiter = el("button", { class: "knopf haupt", type: "button", onclick: kHolen }, t("npw_weiter"));
+  kpfad.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); kHolen(); } });
+  const kSeite = el("div", { class: "npw-seite npw-k", "data-schritt": "K", hidden: true },
+    el("h4", { class: "npw-k-kopf" }, t("npw_k_titel")), el("p", { class: "leise npw-satz" }, t("npw_k_satz")),
+    feld(t("npw_k_pfad"), kpfad, t("npw_k_pfad_h")), kfehler, el("p", { class: "npw-k-kopie" }, t("npw_k_kopie")));
+  const beschFeld = feld(t("npw_beschreibung"), besch, t("npw_beschreibung_h"));
+  const wahlKnopf = k => el("button", { class: "npw-wahl-k", type: "button", "data-weg": k, onclick: () => waehlen(k) },
+    el("b", {}, t("npw_wahl_" + k)), el("span", { class: "leise" }, t("npw_wahl_" + k + "_h")));
+  const wahl = el("div", { class: "npw-wahl" }, el("p", { class: "npw-satz" }, t("npw_wahl_frage")),
+    el("div", { class: "npw-wahl-liste" }, wahlKnopf("leer"), wahlKnopf("bestand")));
+  const waehlen = k => { weg = k; beschFeld.hidden = k !== "bestand"; zeigen(k === "bestand" ? -1 : 0); };
+  const grund = () => regeln.value === "grund" && vorl;
+  const gueltig = i => i === 0 ? !!name.value.trim() : i === 1 ? !!ordner.value.trim() : i === 3 ? !(grund() && !gewaehlt().length) : true;
+  const fehlt = i => { if (i === 0) name.focus(); else if (i === 1) ordner.focus(); else if (i === 3) toast(t("np_rw_keine"), true); };
+  const summe = el("dl", { class: "npw-summe" });
+  const summeZeichnen = () => summe.replaceChildren(...[
+    [t("np_name"), name.value.trim()],
+    ...(weg === "bestand" ? [[t("npw_beschreibung"), besch.value.trim() || "–"],
+      [t("npw_konzept"), kpfad.value.trim() + " → konzept/" + kpfad.value.trim().split(/[\\/]/).pop()]] : []),
+    [t("e_farbe"), t("farbe_" + frb.value)], [t("np_ordner"), ordner.value.trim()],
+    [t("np_lead"), lead.value.trim() ? lead.value.trim() + (leadChat.checked ? " · " + t("np_lead_chat") : "") : t("npw_lead_du")],
+    [t("np_agenten"), agenten.value.trim() || "–"], [t("np_rechte"), rechte.selectedOptions[0]?.textContent || ""],
+    [t("np_regeln"), (regeln.selectedOptions[0]?.textContent || "") + (grund() ? " · " + t("np_rw_zahl", { a: gewaehlt().length, b: vorl.vorlage.regeln.length }).split(" – ")[0] : "")]]
+    .flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]));
+  const inhalt = {
+    grund: [feld(t("np_name"), name), beschFeld, feld(t("e_farbe"), frb)],
+    ordner: [feld(t("np_ordner"), ordner)],
+    team: [feld(t("np_lead"), lead, t("np_lead_h")),
+      feld(t("np_lead_chat"), el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap" },
+        el("label", { style: "display:flex;gap:8px;align-items:center" }, leadChat, t("np_lead_chat_l")), hilfeKnopf("takt-chat-lead", t("np_takt_hilfe"))), t("np_lead_chat_h")),
+      feld(t("np_agenten"), agenten, t("np_agenten_h")), feld(t("np_rechte"), rechte)],
+    regeln: [feld(t("np_regeln"), el("div", {}, el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap" }, regeln, hilfeKnopf("regelwerk")), rw), t("np_regeln_h"))],
+    pruefen: [summe] };
+  const seiten = SCHRITTE.map((k, i) => el("div", { class: "npw-seite", "data-schritt": "A" + (i + 1) },
+    el("h4", { class: "npw-kopf" }, `A${i + 1} · ${t("npw_s_" + k)}`), el("p", { class: "leise npw-satz" }, t("npw_satz_" + k)), ...inhalt[k]));
+  const leiste = el("div", { class: "npw-leiste" });
+  const zurueck = el("button", { class: "knopf", type: "button", onclick: () => zeigen(s === 0 && weg === "leer" ? -2 : s - 1) }, t("npw_zurueck"));
+  const weiter = el("button", { class: "knopf haupt", type: "button", onclick: () => zeigen(s + 1) }, t("npw_weiter"));
   const knopf = el("button", { class: "knopf haupt", type: "button", onclick: async () => {
-    if (!name.value.trim()) { name.focus(); return; }
-    if (!ordner.value.trim()) { ordner.focus(); return; }
-    const grund = regeln.value === "grund" && vorl;
-    if (grund && !gewaehlt().length) { toast(t("np_rw_keine"), true); return; }
+    for (let i = 0; i < 4; i++) if (!gueltig(i)) { zeigen(i); fehlt(i); return; }
     knopf.disabled = true;
     try {
+      const g = grund();
       const r = await schicken("/api/projekt/neu", { name: name.value.trim(), ordner: ordner.value.trim(), lead: lead.value.trim(),
         agenten: agenten.value, lead_chat: leadChat.checked, rechte: rechte.value, farbe: frb.value,
+        ...(weg === "bestand" ? { konzept_pfad: kpfad.value.trim(), beschreibung: besch.value.trim() } : {}),
         regeln_von: regeln.value.startsWith("kopie:") ? regeln.value.slice(6) : "",
-        ...(grund ? { regelwerk: { sprache, auswahl: gewaehlt().map(x => x.nr),      /* eigener Wortlaut nur, wo er geändert wurde */
+        ...(g ? { regelwerk: { sprache, auswahl: gewaehlt().map(x => x.nr),      /* eigener Wortlaut nur, wo er geändert wurde */
           texte: Object.fromEntries(gewaehlt().filter(x => wortlaut[x.nr].value.trim() !== regeltext(x)).map(x => [x.nr, wortlaut[x.nr].value.trim()])) } } : {}) });
-      kasten.replaceChildren(el("h3", {}, t("np_fertig", { x: name.value.trim() })),
-        el("ul", { class: "np-schritte" }, r.schritte.map(s => el("li", {}, "✓ " + s))), el("p", { class: "leise" }, t("np_danach"), " ", el("button", { class: "klein-knopf", type: "button", onclick: projektAnleitung }, "? " + t("npa_link"))),
-        el("div", { class: "aktionen" }, el("button", { class: "knopf haupt", type: "button", onclick: () => projektWechseln(r.uid) }, t("np_weiter"))));
+      const wegKarte = (k, haupt) => el("div", { class: "npw-weg", "data-weg": k }, el("b", {}, t("npw_weg_" + k)), el("p", { class: "leise" }, t("npw_weg_" + k + "_h")),
+        el("div", { class: "aktionen" }, el("button", { class: "knopf" + (haupt ? " haupt" : ""), type: "button", onclick: () => projektWechseln(r.uid) }, t("np_weiter"))));
+      /* A2315: aus Bestand – die Kopie liegt im Projektordner; nach dem Wechsel öffnet die Übernahme mit Vorschau (projektwahlZeigen) */
+      const zurVorschau = () => { try { sessionStorage.setItem("amw-konzept", JSON.stringify({ uid: r.uid, pfad: r.konzept })); } catch (e) {} projektWechseln(r.uid, "projektweg"); };
+      const wege = r.konzept ? el("div", { class: "npw-wege npw-wege-1" }, el("div", { class: "npw-weg", "data-weg": "konzept" }, el("b", {}, t("npw_weg_konzept")),
+          el("p", { class: "leise" }, t("npw_weg_konzept_h", { x: r.konzept })),
+          el("div", { class: "aktionen" }, el("button", { class: "knopf haupt", type: "button", onclick: zurVorschau }, t("npw_zur_vorschau")))))
+        : el("div", { class: "npw-wege" }, wegKarte("brainstorm", true), wegKarte("uebernahme"));
+      const fertig = () => [el("h3", {}, t("np_fertig", { x: name.value.trim() })), el("ul", { class: "np-schritte" }, r.schritte.map(x => el("li", {}, "✓ " + x)))];
+      /* A2315 (Marcel 13:13): erst „So geht es weiter“ (Co-Entwickler als Chat über den Connector), dann „Projekt steht“ */
+      kasten.replaceChildren(fertig()[0], el("details", { class: "npw-erledigt" }, el("summary", {}, t("npw_erledigt", { n: r.schritte.length })), fertig()[1]),
+        projektWeiterSeite(r.uid, () => kasten.replaceChildren(...fertig(),
+        el("h4", {}, t("npw_steht")), wege,
+        el("p", { class: "sehrleise" }, t("np_danach"), " ", el("button", { class: "klein-knopf", type: "button", onclick: projektAnleitung }, "? " + t("npa_link"))))));
     } catch (e) { toast(t("fehler", { x: e.message }), true); knopf.disabled = false; } } }, t("np_anlegen"));
-  const kasten = el("div", { class: "einst" }, el("p", { class: "leise", style: "margin:0" }, t("np_h"), " ",
+  const zeigen = i => {
+    if (weg === null || (i < 0 && weg !== "bestand") || i < -1) {          /* Startbild: zwei Wahlen */
+      weg = null; s = 0; [leiste, kSeite, kWeiter, zurueck, weiter, knopf, ...seiten].forEach(x => { x.hidden = true; }); wahl.hidden = false;
+      wahl.querySelector("button").focus(); return; }
+    wahl.hidden = true; leiste.hidden = i < 0; kSeite.hidden = i >= 0; kWeiter.hidden = i >= 0;
+    if (i < 0) { s = -1; seiten.forEach(x => { x.hidden = true; }); zurueck.hidden = false; weiter.hidden = knopf.hidden = true; kpfad.focus(); return; }
+    if (s < 0) s = 0;
+    if (i > s) for (let j = s; j < i; j++) if (!gueltig(j)) { if (j !== s) zeigen(j); fehlt(j); return; }
+    s = Math.max(0, Math.min(SCHRITTE.length - 1, i));
+    if (s === 4) summeZeichnen();
+    seiten.forEach((x, j) => { x.hidden = j !== s; });
+    leiste.replaceChildren(...SCHRITTE.map((k, j) => el("button", { type: "button", class: "npw-schritt" + (j === s ? " gewaehlt" : j < s ? " ok-z" : " offen-z"),
+      "data-schritt": "A" + (j + 1), "aria-current": j === s ? "step" : null, onclick: () => zeigen(j) },
+      el("span", { class: "npw-zeichen" }, j < s ? "✓" : j === s ? "●" : "○"), el("span", { class: "npw-nr" }, `A${j + 1}`), el("span", { class: "npw-name" }, "· " + t("npw_s_" + k)))));
+    zurueck.hidden = false; weiter.hidden = s === 4; knopf.hidden = s !== 4;
+    (seiten[s].querySelector("input:not([type=checkbox]), select") || weiter).focus?.();
+  };
+  [name, ordner].forEach(x => x.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); zeigen(s + 1); } }));
+  const kasten = el("div", { class: "einst npw" }, el("p", { class: "leise", style: "margin:0" }, t("np_h"), " ",
       el("button", { class: "klein-knopf", type: "button", onclick: projektAnleitung }, "? " + t("npa_link"))),
-    feld(t("np_name"), name), feld(t("np_ordner"), ordner), feld(t("np_lead"), lead, t("np_lead_h")),
-    feld(t("np_lead_chat"), el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap" },
-      el("label", { style: "display:flex;gap:8px;align-items:center" }, leadChat, t("np_lead_chat_l")), hilfeKnopf("takt-chat-lead", t("np_takt_hilfe"))), t("np_lead_chat_h")),
-    feld(t("np_agenten"), agenten, t("np_agenten_h")), feld(t("np_rechte"), rechte),
-    feld(t("np_regeln"), el("div", {}, el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap" }, regeln, hilfeKnopf("regelwerk")), rw), t("np_regeln_h")),
-    feld(t("e_farbe"), frb),
-    el("div", { class: "aktionen" }, knopf, el("button", { class: "knopf", type: "button", onclick: () => hg.remove() }, t("abbrechen"))));
+    wahl, leiste, ...seiten, kSeite,
+    el("div", { class: "aktionen" }, zurueck, kWeiter, weiter, knopf, el("button", { class: "knopf", type: "button", onclick: () => hg.remove() }, t("abbrechen"))));
   const hg = dialog(t("np_titel"), kasten);
-  name.focus();
+  zeigen(0);
 }
-function projektWechseln(uid) {
+/* A2315 (Marcel 13:13): „So geht es weiter“ nach dem Anlegen – der Co-Entwickler arbeitet als Chat in der Claude-App über den
+   Connector des Projekts (Hilfe „mcp“). Geführt: Schlüssel (nur hier, einmal), Projekt-Anweisung und Konfig-Block zum Kopieren,
+   „Verbindung prüfen“ liest den letzten Aufruf (/api/mcp/stand). Alles für das neue Projekt uid, nicht das gerade gewählte. */
+function projektWeiterSeite(uid, weiter) {
+  const kopieren = async text => { try { await navigator.clipboard.writeText(text); toast(t("e_mcp_kopiert")); } catch (e) { prompt(t("e_mcp_zeile"), text); } };
+  const block = text => el("div", { class: "sgw-block" }, el("pre", { class: "mono" }, text),
+    el("button", { class: "klein-knopf", type: "button", onclick: () => kopieren(text) }, t("sgw_kopieren")));
+  const schritt = (nr, x, ...rest) => el("li", { class: "sgw-schritt", "data-sgw": nr }, el("span", { class: "sgw-nr" }, nr),
+    el("div", {}, el("b", {}, t("sgw_s" + nr)), el("p", { class: "leise" }, t("sgw_s" + nr + "_h", x)), ...rest));
+  const liste = el("ol", { class: "sgw-schritte" }, el("li", { class: "leise" }, t("lade_text")));
+  const status = el("p", { class: "sgw-status", "aria-live": "polite" });
+  const zeichnen = d => {
+    const schl = el("div", { class: "sgw-schluessel" });
+    const erzeugen = el("button", { class: "knopf", type: "button", onclick: async () => {
+      if ((d.da || schl.childNodes.length) && !confirm(t("e_mcp_neu_frage"))) return;
+      erzeugen.disabled = true;
+      try { const r = await schicken("/api/mcp/schluessel", {}, uid); d.da = true;
+        schl.replaceChildren(el("p", { class: "leise" }, t("e_mcp_neu_h")), block(r.schluessel)); erzeugen.textContent = t("e_mcp_erneuern"); }
+      catch (e) { toast(t("fehler", { x: e.message }), true); }
+      erzeugen.disabled = false; } }, t(d.da ? "e_mcp_erneuern" : "e_mcp_erzeugen"));
+    liste.replaceChildren(
+      schritt(1, {}, el("div", { class: "aktionen" }, erzeugen), schl),
+      schritt(2, {}, block(t("sgw_anweisung", { lead: d.lead, projekt: d.projekt, x: d.name }))),
+      schritt(3, {}, block(d.konfig)),
+      schritt(4, {}),
+      schritt(5, { x: d.name }),
+      schritt(6, {}, el("div", { class: "aktionen" }, el("button", { class: "knopf", type: "button", onclick: pruefen }, t("sgw_pruefen"))), status));
+  };
+  const pruefen = async () => {
+    try { const d = await schicken("/api/mcp/stand", {}, uid), l = d.letzter;
+      status.className = "sgw-status " + (!l ? "leise" : l.ok ? "gruen-text" : "bernstein-text");
+      status.textContent = !l ? t(d.da ? "sgw_noch_keiner" : "sgw_ohne_schluessel", { x: d.name })
+        : t(l.ok ? "sgw_verbunden" : "sgw_abgelehnt", { z: zeit(l.zeit_utc), x: l.text }); }
+    catch (e) { status.className = "sgw-status bernstein-text"; status.textContent = t("fehler", { x: e.message }); }
+  };
+  schicken("/api/mcp/stand", {}, uid).then(zeichnen).catch(e => liste.replaceChildren(el("li", { class: "pjw-fehler" }, e.message)));
+  return el("div", { class: "sgw" }, el("h4", {}, t("sgw_titel")), el("p", { class: "sgw-wie" }, t("sgw_wie")), liste,
+    el("p", { class: "sehrleise" }, t("sgw_spaeter"), " ", el("button", { class: "klein-knopf", type: "button", onclick: () => hilfe("mcp") }, "? " + t("npa_link"))),
+    el("div", { class: "aktionen" }, el("button", { class: "knopf haupt", type: "button", onclick: weiter }, t("npw_weiter"))));
+}
+function projektWechseln(uid, sicht) {
   try { localStorage.setItem("amw-projekt", uid); sessionStorage.setItem("amw-gewechselt", uid); } catch (e) {}
   const u = new URL(location.href); u.searchParams.set("projekt", uid);
   let s = "start"; try { s = localStorage.getItem(`amw-sicht:${uid}`) || "start"; } catch (e) {}
-  u.hash = s; location.href = u.toString();          /* neue Adresse = neu laden: die ganze Oberfläche zeigt das Projekt */
+  u.hash = sicht || s; location.href = u.toString();          /* neue Adresse = neu laden: die ganze Oberfläche zeigt das Projekt */
 }
 
 /* --- Kopf, Navigation ---------------------------------------------------------------------- */
@@ -5036,16 +5249,67 @@ function pwStufen(pakete, mitStatus) {
 }
 function pwKonzept(d) {
   const k = d.konzept;
-  if (!k.themen.length) return [el("div", { class: "leer" }, t("pjw_k_leer"), " ", el("a", { class: "verweis", href: "#themen", onclick: e => { e.preventDefault(); zeige("themen"); } }, t("pjw_zu_themen")))];
+  if (!k.themen.length) return [el("p", { class: "leise", style: "margin:0" }, t("pjw_k_leer_wege")), el("div", { class: "npw-wege pjw-k-wege" },   /* A2315: zwei Wege ins Konzept */
+    el("div", { class: "npw-weg", "data-weg": "brainstorm" }, el("b", {}, t("npw_weg_brainstorm")), el("p", { class: "leise" }, t("pjw_k_brainstorm_h")),
+      el("a", { class: "verweis", href: "#themen", onclick: e => { e.preventDefault(); zeige("themen"); } }, t("pjw_zu_themen"))),
+    el("div", { class: "npw-weg", "data-weg": "uebernahme" }, el("b", {}, t("npw_weg_uebernahme")), el("p", { class: "leise" }, t(API ? "ku_nur_pc" : "pjw_k_uebernahme_h")),
+      API ? null : el("div", { class: "aktionen" }, pwKnopf(t("npw_weg_uebernahme"), konzeptUebernahmeDialog))))];
   const teile = [el("div", { class: "pjw-liste" }, k.themen.map(x => el("div", { class: "pjw-zeile", "data-th": x.id, onclick: () => pwOeffne({ art: "thema", id: x.id }) },
     el("span", { class: "pjw-nr" }, `TH${x.id}`), el("span", {}, x.name),
     pwStatus(x.markiert ? t("th2_markiert") : t("th2_" + (x.status || "arbeit")), x.status === "dich" ? "dran" : x.status === "frei" ? "frei" : ""))))];
   if (!k.zu) teile.push(el("div", { class: "leise" }, t("pjw_k_erst", { n: k.n, g: k.g }), " ",
     el("a", { class: "verweis", href: "#themen", onclick: e => { e.preventDefault(); zeige("themen"); } }, t("pjw_zu_themen"))));
   else if (k.bestand) teile.push(el("div", { class: "leise" }, pwN("pjw_k_bestand", k.bestand)));   /* A2061: A2030 kennt keine Übernahme */
-  else if (!API && !k.abgeschlossen && !k.grob_angenommen && !k.grob_laeuft)
-    pwHaupt = pwKnopf(t("pjw_k_abschliessen"), () => pwTun("/api/projektweg/konzept-abschliessen", {}, t("pjw_ok_abgeschlossen")), true);
+  else if (!k.abgeschlossen && !k.grob_angenommen && !k.grob_laeuft) {
+    teile.push(pwEinrichten());                                         /* A2315: vor dem Abschließen – was einzustellen ist, mit Sprung dorthin */
+    if (!API) pwHaupt = pwKnopf(t("pjw_k_abschliessen"), () => pwTun("/api/projektweg/konzept-abschliessen", {}, t("pjw_ok_abgeschlossen")), true);
+  }
   return teile;
+}
+/* A2315 (Marcel 29.11.): Prüfliste „Einrichten“ – nur Verweise auf die vorhandenen Stellen, keine eigene Speicherung, keine Sperre */
+function pwEinrichten() {
+  const zu = (g, text) => el("a", { class: "verweis", href: "#einstellungen-" + g, onclick: e => { e.preventDefault(); zustand.einstGruppe = g; zustand.einstOffen = true; zeige("einstellungen"); } },
+    text || t("eg_" + g) + " →");
+  const zeilen = [["git", ["auslieferung"]], ["technik", ["projekt"]], ["agenten", ["projekt"]], ["regeln", ["freigaben"]], ["rang", ["pc", "modelle"]]];
+  return el("div", { class: "pjw-einrichten" }, el("div", { class: "pjw-lbl" }, t("pjw_e_titel")), el("p", { class: "leise" }, t("pjw_e_h")),
+    el("div", { class: "pjw-liste" }, zeilen.map(([k, ziele]) => el("div", { class: "pjw-zeile pjw-zeile-statisch pjw-e-zeile", "data-e": k },
+      el("span", { class: "pjw-nr" }, "○"), el("span", {}, el("b", {}, t("pjw_e_" + k)), el("span", { class: "leise pjw-e-satz" }, t("pjw_e_" + k + "_h"))),
+      el("span", { class: "pjw-rechts pjw-e-wo" }, ziele.map(g => zu(g)))))),
+    el("p", { class: "sehrleise" }, t("pjw_e_danach")));
+}
+/* A2315: vorhandenes Konzept (Markdown im Projektordner) übernehmen – erst Vorschau, dann Themen anlegen (konzept_uebernahme) */
+function konzeptUebernahmeDialog(vorgabe) {        /* vorgabe: Pfad – dann gleich die Vorschau (A2315: nach „Aus vorhandenem Bestand“) */
+  const pfad = el("input", { placeholder: t("ku_pfad_ph"), autocomplete: "off", id: "ku-pfad" });
+  if (typeof vorgabe === "string") pfad.value = vorgabe;
+  const ebene = el("select", { id: "ku-ebene" }, el("option", { value: "" }, t("ku_ebene_auto")), [1, 2, 3, 4, 5, 6].map(n => el("option", { value: n }, "#".repeat(n) + " " + t("ku_ebene_n", { n }))));
+  const vorschau = el("div", { class: "ku-vorschau" });
+  const feld = (b, x, h) => el("div", { class: "feld" }, el("label", {}, b), el("div", {}, x, h ? el("div", { class: "sehrleise", style: "font-size:12px;margin-top:2px" }, h) : null));
+  let stand = null;
+  const daten = anlegen => ({ pfad: pfad.value.trim(), ebene: ebene.value, anlegen });
+  const neu = () => { stand = null; vorschau.replaceChildren(); anlegen.hidden = true; };
+  pfad.addEventListener("input", neu); ebene.addEventListener("change", neu);
+  const zeigen = r => vorschau.replaceChildren(
+    el("div", { class: "pjw-lbl" }, t(r.themen.length === 1 ? "ku_kommen1" : "ku_kommen", { n: r.themen.length, e: r.ebene ? "#".repeat(r.ebene) : "–" })),
+    el("div", { class: "pjw-liste" }, r.themen.map((x, i) => el("div", { class: "pjw-zeile pjw-zeile-statisch" }, el("span", { class: "pjw-nr" }, x.id ? `TH${x.id}` : i + 1),
+      el("span", {}, x.name, x.aehnlich.length ? el("span", { class: "sehrleise" }, " · " + t("ku_aehnlich", { x: x.aehnlich.join(", ") })) : null),
+      el("span", { class: "pjw-rechts" }, t("ku_zeichen", { n: x.zeichen.toLocaleString(gebiet()) }))))),
+    r.rest ? el("div", { class: "sehrleise" }, t("ku_rest", { n: r.rest })) : null);
+  const vor = el("button", { class: "knopf", type: "button", onclick: async () => {
+    if (!pfad.value.trim()) { pfad.focus(); return; }
+    vor.disabled = true;
+    try { stand = await schicken("/api/konzept/uebernehmen", daten(false)); zeigen(stand); anlegen.hidden = !stand.themen.length; }
+    catch (e) { neu(); vorschau.replaceChildren(el("div", { class: "pjw-fehler" }, e.message)); }
+    vor.disabled = false; } }, t("ku_vorschau"));
+  const anlegen = el("button", { class: "knopf haupt", type: "button", hidden: true, onclick: async () => {
+    if (!stand) return;
+    anlegen.disabled = true;
+    try { const r = await schicken("/api/konzept/uebernehmen", daten(true)); hg.remove(); toast(t("ku_ok", { n: r.themen.length })); zustand.pwFenster = null; zeige("projektweg", true); }
+    catch (e) { vorschau.append(el("div", { class: "pjw-fehler" }, e.message)); anlegen.disabled = false; } } }, t("ku_anlegen"));
+  pfad.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); vor.click(); } });
+  const hg = dialog(t("npw_weg_uebernahme"), el("div", { class: "einst ku" }, el("p", { class: "leise", style: "margin:0" }, t("ku_h")),
+    feld(t("ku_pfad"), pfad, t("ku_pfad_h")), feld(t("ku_ebene"), ebene, t("ku_ebene_h")), vorschau,
+    el("div", { class: "aktionen" }, vor, anlegen, el("button", { class: "knopf", type: "button", onclick: () => hg.remove() }, t("abbrechen")))));
+  if (pfad.value) vor.click(); else pfad.focus();
 }
 function pwGrob(d) {
   const g = d.grob, teile = [];
