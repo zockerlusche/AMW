@@ -446,7 +446,9 @@ def abgewiesen(con, pid, aid, antwort):
         kern.frage_neu(con, pid, "AMW", "entwickler", f"Anbieter {name} für A{aid} freigeben?",
                        [("A", f"freigeben: amw anbieter freigeben {name} --url … --schluessel-datei … --von Entwickler"),
                         ("B", f"nicht freigeben – A{aid} bleibt stehen, der Lead stellt das Modell um")],
-                       grund=f"A{aid} „{titel[:80]}“ soll mit {name} laufen; Anbieter gibt nur der Mensch frei (G12). Bis dahin startet nichts.",
+                       empfehlung="B",                     # ein Anbieter wird erst nach eigener Prüfung freigegeben, nie nebenbei
+                       grund=f"A{aid} „{titel[:80]}“ soll mit {name} laufen; Anbieter gibt nur der Mensch frei (G12). Bis dahin startet"
+                             " nichts. Empfehlung B, solange der Anbieter nicht bewusst geprüft ist.",
                        aufgabe_id=aid, pruefen=False)
         return f"A{aid}: Anbieter {name} nicht freigegeben – Frage an den Menschen"
     an = schneider(con, pid, aid)
