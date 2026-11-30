@@ -51,8 +51,7 @@ class Einstufung(Grund):
         self.assertIn("Paket agent", aus)
 
     def test_agent_ohne_grund_wird_abgelehnt(self):
-        for titel, args in (("Groß", ["--groesse", "L", "--art", "mechanisch", "--dateien", "amw/x.py"]),    # p_vorgabe nicht erfüllt
-                            ("Ohne Bereiche", ["--groesse", "S", "--art", "mechanisch"]),                    # p ginge, Bereiche fehlen
+        for titel, args in (("Ohne Bereiche", ["--groesse", "S", "--art", "mechanisch"]),                    # p ginge, Bereiche fehlen
                             ("Bewusst agent", ["--groesse", "S", "--art", "mechanisch", "--paket", "agent"])):
             with self.subTest(titel):
                 rc, aus = self.neu(titel, *args, *PRUEF)
@@ -60,6 +59,9 @@ class Einstufung(Grund):
                 self.assertIn("Interaktiv, Grund: …", aus)
                 self.assertIn("Nichts angelegt", aus)
                 self.assertIsNone(self.zeile(titel))                                 # nichts angelegt
+        rc, aus = self.neu("Groß", "--groesse", "L", "--art", "mechanisch", "--dateien", "amw/x.py", *PRUEF)
+        self.assertEqual(rc, 0, aus)                                                 # seit A2262: Abnahme-Befehl + Bereiche → p, gleich welche Größe
+        self.assertEqual(self.zeile("Groß")["art"], "p", aus)
         rc, aus = self.neu("Mit Grund", "--groesse", "L", "--art", "mechanisch", "--auftrag", "Ziel\n\nInteraktiv, Grund: Bildschirm-Lauf",
                            *PRUEF)
         self.assertEqual(rc, 0, aus)
