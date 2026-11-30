@@ -10,7 +10,7 @@ schlägt sie vor.
 - Kandidaten: offene Aufgaben ohne Bearbeiter in aktiven Meilensteinen, Art agent, startklar: Status wartet,
   kein offener Wartegrund, kein Wartetext, kein offener Vorgänger. Reihenfolge: Rang, dann kritischer Pfad (die längere
   Kette offener Nachfolger zuerst), dann Nummer. p-Pakete gehen nur an Headless (Disponent); nur wenn die Headless gesperrt
-  sind (Wächter-Regel 8, 9, 10, 17: Wochenlimit, Pause, keine Plätze, Ausfall), darf ein startklares p-Paket an einen freien
+  sind (Wächter-Regel 9, 10, 17: Pause, keine Plätze, Ausfall), darf ein startklares p-Paket an einen freien
   Fenster-Coder – es wird dann Art agent, und der Lead bekommt eine Meldung mit dem Grund (A2198).
 - Passt: passt() – Größe gegen das Profil (empfehlung) und Fachgebiet gegen die Art (Projekt-Einstellung verteilen_fach).
 - Projekt-Einstellung verteilen = vorschlag (Vorgabe: der Lead bekommt die Zuteilung als Frage) | an (die AMW teilt zu: Auftrag
@@ -149,7 +149,8 @@ def _tiefe(con, aid, gesehen=None):
     return 1 + max((_tiefe(con, n, gesehen) for n in nach), default=0) if nach else 0
 
 
-HEADLESS_GESPERRT = (8, 9, 10, 17)      # A2198: Wächter-Regeln, die alle Headless sperren (Wochenlimit, Pause, keine Plätze, Ausfall)
+HEADLESS_GESPERRT = (9, 10, 17)         # A2198: Wächter-Regeln, die alle Headless sperren (Pause, keine Plätze, Ausfall) – nicht 8:
+#                                         das Wochenlimit ist ein Kostenhalt für alle, kein Fenster-Coder überbrückt ihn (P1048, G12)
 
 
 def p_ausweich(con, pid):

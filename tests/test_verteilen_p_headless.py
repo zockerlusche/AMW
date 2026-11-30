@@ -1,5 +1,5 @@
 """A2198 (TH161, #34944 d): p-Pakete gehen nur an Headless (Disponent). Nur wenn die Headless gesperrt sind (Wächter-Regel 8
-Wochenlimit, 9/17 Pause, 10 keine Plätze), darf ein startklares p-Paket an einen freien Fenster-Coder – das Paket wird Art agent
+9/17 Pause, 10 keine Plätze), darf ein startklares p-Paket an einen freien Fenster-Coder – das Paket wird Art agent
 (sonst startete der Disponent es zusätzlich), der Lead bekommt „p-Paket A… an <Coder>, weil Headless gesperrt: <Grund>“.
 agent-Pakete unverändert. Dazu der Haltepunkt aus A2309: ein angemeldeter oder laufender Lauf des Agenten ist Aktivität – keine
 Ruhig-Meldung, die Stille zählt ab dem Lauf-Ende (seit A2316 in aktivitaet_agent); A2198 ergänzt den Lauf eines anderen zum Paket."""
@@ -57,9 +57,19 @@ class PNurHeadless(Grund):
         self.assertEqual(kurz, [f"p-Paket A{a} an CC1, weil Headless gesperrt: {waechter.REGELN[10]}"])
         self.assertIn(f"p-Paket, Headless gesperrt: {waechter.REGELN[10]}", self.post("CC1", "auftrag")[-1][2])
 
-    def test_wochenlimit_und_pause_sperren_die_headless(self):
+    def test_wochenlimit_haelt_das_p_paket_zurueck(self):
+        """P1048: Regel 8 ist ein Kostenhalt für alle – kein Fenster-Coder und kein Lead (den limithalt nicht anhält) überbrückt ihn."""
         kern.projekt_einstellen(self.con, self.pid, "TL", verteilen="an")
-        for regel, zusatz in ((8, "96 % verbraucht, Grenze 95 %"), (9, None), (17, "Ausfall anmeldung")):
+        a = self.p_paket()
+        with mock.patch.object(waechter, "pruefen", return_value=waechter._nein(8, "96 % verbraucht, Grenze 95 %")):
+            verteilen.verteilen(self.con, self.pid)
+        self.assertIsNone(self.agent_von(a))
+        self.assertEqual(arbeitspaket.lesen(self.con, a)["art"], "p")
+        self.assertFalse([k for _, k, _ in self.post("TL", "meldung") if k.startswith("p-Paket")])
+
+    def test_pause_sperrt_die_headless(self):
+        kern.projekt_einstellen(self.con, self.pid, "TL", verteilen="an")
+        for regel, zusatz in ((9, None), (17, "Ausfall anmeldung")):
             with self.subTest(regel=regel):
                 a = self.p_paket(f"Paket Regel {regel}")
                 with mock.patch.object(waechter, "pruefen", return_value=waechter._nein(regel, zusatz)):
@@ -72,7 +82,7 @@ class PNurHeadless(Grund):
 
     def test_vorschlag_nennt_paket_agent(self):
         a = self.p_paket()
-        with mock.patch.object(waechter, "pruefen", return_value=waechter._nein(8, "96 %")):
+        with mock.patch.object(waechter, "pruefen", return_value=waechter._nein(10)):     # keine Plätze (8 sperrt seit P1048 nicht mehr)
             self.assertIn(f"Vorschlag A{a} an CC1", verteilen.verteilen(self.con, self.pid)[0])
         _, kurz, text = self.post("TL", "frage")[-1]
         self.assertIn(f"amw aufgabe aendern {a} --agent CC1 --paket agent", text)
