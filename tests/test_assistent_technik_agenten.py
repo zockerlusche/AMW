@@ -188,12 +188,41 @@ class AgentenPruefen(Ordner):
         run.assert_not_called()
 
 
+def schritt_2(a, basis):
+    """Schritt 1 und 2 wie im echten Assistenten (A2202 schritt_grunddaten/schritt_ordner). Liegt A2202 nicht im selben Stand
+    (eigener Paket-Zweig), dieselben Eingaben, wie schritt_ordner sie setzt (refs/amw/paket-A2202 ea6da3fd) – CCamwTL #37251:
+    kein handgebautes Feld, das es im Assistenten nicht gibt. Rückgabe: der Projektordner, den Schritt 2 angelegt hat."""
+    try:
+        from amw import projekt_assistent_grunddaten as g
+    except ImportError:
+        g = None
+    if g is not None:
+        g.schritt_grunddaten(a, {"name": "Spiel", "kennung": "spiel", "beschreibung": "Ein Test.", "sprache": "de"})
+        g.schritt_ordner(a, basis, agenten=["lead"], headless_plaetze=1, min_frei=1)
+        return a.eingaben["ordner"]["vorschlag"]["projekt"]
+    a.eingabe_setzen("grunddaten", {"name": "Spiel", "kennung": "spiel", "beschreibung": "Ein Test.", "sprache": "de"})
+    stamm = os.path.join(os.path.abspath(basis), "spiel-arbeit")
+    vorschlag = {"projekt": os.path.join(os.path.abspath(basis), "spiel"), "arbeit_stamm": stamm,
+                 "arbeit": {"lead": os.path.join(stamm, "lead"), "platz1": os.path.join(stamm, "platz1")}}
+    for d in (vorschlag["projekt"], *vorschlag["arbeit"].values()):
+        os.makedirs(d)
+    a.eingabe_setzen("ordner", {"basis": os.path.abspath(basis), "agenten": ["lead"], "headless_plaetze": 1, "vorschlag": vorschlag,
+                                "angelegt": True})
+    return vorschlag["projekt"]
+
+
 class ImAssistenten(Ordner):
-    def test_schritte_4_und_5_pruefen_und_merken(self):
-        _datei(self.ordner, "pyproject.toml")
+    def test_projektordner_aus_schritt_2(self):
         a = ProjektAssistent()
-        a.eingabe_setzen("grunddaten", {"name": "Spiel"})
-        a.eingabe_setzen("ordner", {"projektordner": self.ordner})
+        self.assertIsNone(t.projektordner(a))
+        ordner = schritt_2(a, self.ordner)
+        self.assertTrue(os.path.isdir(ordner))
+        self.assertEqual(t.projektordner(a), ordner)
+
+    def test_schritte_4_und_5_pruefen_und_merken(self):
+        a = ProjektAssistent()
+        self.ordner = schritt_2(a, self.ordner)
+        _datei(self.ordner, "pyproject.toml")
         self.assertEqual(t.projektordner(a), self.ordner)
         v = t.technik_vorschlag(t.projektordner(a))
         v.pop("erkannt")

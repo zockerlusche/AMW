@@ -73,13 +73,9 @@ def _liegt_da(ordner, merkmal):
 
 
 def projektordner(assistent):
-    """Der Projektordner aus Schritt 2 (ordner) – oder None."""
-    e = assistent.eingaben.get("ordner") or {}
-    for k in ("projektordner", "ordner", "pfad"):
-        v = str(e.get(k) or "").strip()
-        if v:
-            return v
-    return None
+    """Der Projektordner aus Schritt 2 (ordner, A2202 schritt_ordner: eingaben["ordner"]["vorschlag"]["projekt"]) – oder None."""
+    v = ((assistent.eingaben.get("ordner") or {}).get("vorschlag") or {}).get("projekt")
+    return (str(v).strip() or None) if v else None
 
 
 # --- Schritt 4: Technik ---------------------------------------------------------------------------------------------
