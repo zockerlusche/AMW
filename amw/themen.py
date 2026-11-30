@@ -20,6 +20,9 @@ def finden(con, pid, name):
     if not n:
         raise kern.AmwFehler("welches Thema? amw thema liste")
     nr = n[2:] if n.upper().startswith("TH") and n[2:].isdigit() else n if n.isdigit() else None
+    if nr and n[:1].isalpha():                       # A2338: „TH1“ in Projekten mit nummern=je_projekt = erstes Thema dort
+        from . import nummern
+        nr = nummern.zu_id(con, pid, "TH", int(nr))
     if nr:
         t = con.execute("SELECT * FROM thema WHERE projekt_id = ? AND id = ?", (pid, int(nr))).fetchone()
         if t:

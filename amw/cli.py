@@ -13,7 +13,7 @@ import sys
 import time
 from datetime import datetime
 
-from . import betrieb, db, kern, schirm, ueberwachung, wissen
+from . import betrieb, db, kern, nummern, schirm, ueberwachung, wissen
 
 # Woher ein Befehl kommt (Vermerke an KI-Ergebnissen): „cli“, in bruecke.ausfuehren() „bruecke“ – nie als Argument,
 # sonst könnte jeder Agent „vom Handy“ behaupten
@@ -4123,8 +4123,8 @@ def parser():
     x.add_argument("--kurz", required=True)
     x.add_argument("--text")
     x.add_argument("--text-datei")
-    x.add_argument("--antwort-auf", type=nummer)
-    x.add_argument("--aufgabe", type=nummer)
+    x.add_argument("--antwort-auf", type=nummern.typ)
+    x.add_argument("--aufgabe", type=nummern.typ)
     x.add_argument("--bis", help="die Meldung erledigt sich von selbst, sobald das erfüllt ist: leitbild | aufgabe (du hast eine)"
                                  " | A<nr> (fertig) | F<nr> (beantwortet)")
     x.add_argument("--bezug", help="worum es geht: A<nr> Aufgabe, F<nr> Frage, D<nr> Dokument, M<nr> Meilenstein (Projektnummer), P<nr> Prüfung,"
@@ -4135,14 +4135,14 @@ def parser():
     x.set_defaults(f=cmd_posten)
 
     x = s.add_parser("lesen", help="ohne Nummer: offene Liste; mit Nummern: ganze Nachrichten (lesen 16707 16589)")
-    x.add_argument("id", type=nummer, nargs="*")
+    x.add_argument("id", type=nummern.typ, nargs="*")
     x.add_argument("--grenze", type=int, default=50)
     x.add_argument("--neu", action="store_true", help="nur Ungelesenes, neueste zuerst")
     x.add_argument("--verlauf", action="store_true", help="die letzten Nachrichten an mich, auch gelesene und erledigte")
     x.set_defaults(f=cmd_lesen)
 
     x = s.add_parser("erledigt", help="Nachrichten als erledigt markieren: amw erledigt 12 13 | --info [--vor 04.11.]")
-    x.add_argument("ids", type=nummer, nargs="*")
+    x.add_argument("ids", type=nummern.typ, nargs="*")
     x.add_argument("--bemerkung")
     x.add_argument("--info", action="store_true", help="alle offenen info-Nachrichten an mich erledigen")
     x.add_argument("--vor", help="mit --info: nur ältere als dieses Datum (04.11. oder 2026-11-04)")
@@ -4158,7 +4158,7 @@ def parser():
     x.add_argument("aktion", choices=["neu", "aendern", "liste", "zeige", "start", "blockiert", "wartet", "fertig", "verwerfen",
                                        "parken", "aktiv", "keine_prio", "pool", "kriterium", "plan", "planfrei", "nachtrag",
                                        "dazwischen", "schieben", "frueher", "spaeter", "pruefpunkt", "bereit", "abnehmen", "hinweis"])
-    x.add_argument("id", type=nummer, nargs="?")
+    x.add_argument("id", type=nummern.typ, nargs="?")
     x.add_argument("nr", type=int, nargs="?", help="kriterium: Nummer des Kriteriums")
     x.add_argument("--titel")
     x.add_argument("--agent", help="Bearbeiter (auch „Entwickler“ für Schritte des Menschen)")
@@ -4253,7 +4253,7 @@ def parser():
                                    " – Felder setzen: amw aufgabe neu|aendern … --paket p …")
     x.add_argument("aktion", choices=["zeigen", "zustand", "liste", "ergebnis", "starten", "mergeliste", "freigeben", "buendeln", "ausliefern-buendel", "annehmen",
                                       "holen", "fertig", "lead-liest"])
-    x.add_argument("id", type=nummer, nargs="?")
+    x.add_argument("id", type=nummern.typ, nargs="?")
     x.add_argument("--aus", action="store_true", help="lead-liest: die Markierung wieder aufheben")
     x.add_argument("zustand", nargs="?", help="zustand: entwurf, startklar, laeuft, abgegeben, abnahme, merge_reihe, gemergt, fertig,"
                                               " blockiert, unklar, wartet_interaktiv, abgebrochen, zurueckgestellt")
@@ -4335,7 +4335,7 @@ def parser():
                                     " [--woechentlich --bis 2026-12-31] [--vorlauf 4] [--bogen N] | liste [--tage 21] | aendern N |"
                                     " absagen N [--am …] | bereit N --text \"was testen\" | kurzliste N (Planen: Lead/Entwickler)")
     x.add_argument("aktion", nargs="?", default="liste", choices=["neu", "liste", "aendern", "absagen", "bereit", "kurzliste"])
-    x.add_argument("id", type=nummer, nargs="?")
+    x.add_argument("id", type=nummern.typ, nargs="?")
     x.add_argument("--titel")
     x.add_argument("--art", choices=["test", "frist", "schirm", "sonstig"])
     x.add_argument("--am", help="Ortszeit: JJJJ-MM-TT HH:MM oder TT.MM. HH:MM (absagen/bereit: dieses Vorkommen)")
@@ -4354,8 +4354,8 @@ def parser():
                                    " Reihenfolge rechnet sonst die AMW)")
     x.add_argument("wer", nargs="?", help="Agent, pool, ordnen oder schieben")
     x.add_argument("rest", nargs="*", help="ordnen: Agent und Aufgaben-Nummern · schieben: die Aufgabe")
-    x.add_argument("--vor", type=nummer)
-    x.add_argument("--nach", type=nummer)
+    x.add_argument("--vor", type=nummern.typ)
+    x.add_argument("--nach", type=nummern.typ)
     x.add_argument("--pos", type=int)
     x.add_argument("--oben", action="store_true")
     x.add_argument("--unten", action="store_true")
@@ -4365,7 +4365,7 @@ def parser():
     x = s.add_parser("frage", help="Fragen an den Entwickler oder Lead: neu | liste [--geparkt] | antworten | nachtrag | verlauf |"
                                     " parken N [--grund] | aufnehmen N | weiterleiten N [--text] (Lead → Entwickler)")
     x.add_argument("aktion", choices=["neu", "liste", "zeige", "antworten", "nachtrag", "verlauf", "parken", "aufnehmen", "weiterleiten"])
-    x.add_argument("id", type=nummer, nargs="?")
+    x.add_argument("id", type=nummern.typ, nargs="?")
     x.add_argument("--an", choices=["entwickler", "tl", "zustaendig"],
                    help="zustaendig: an die Federführung der --aufgabe (sonst Meilenstein, sonst Lead)")
     x.add_argument("--kurz")
@@ -4375,7 +4375,7 @@ def parser():
     x.add_argument("--fundstellen")
     x.add_argument("--geprueft", help="neu: was du vorher in der AMW geprüft hast (Beschlüsse, Fragen, Regeln) – Pflicht bei"
                                       " Fragen an den Entwickler; findet die AMW Treffer, nenne mindestens einen")
-    x.add_argument("--aufgabe", type=nummer)
+    x.add_argument("--aufgabe", type=nummern.typ)
     x.add_argument("--blockiert", action="store_true")
     x.add_argument("--text", help="antworten: die Antwort – oder neben --option die Begründung; nachtrag, weiterleiten: der Text")
     x.add_argument("--text-datei", help="wie --text, aus einer Datei (UTF-8)")
@@ -4405,7 +4405,7 @@ def parser():
 
     x = s.add_parser("taetigkeit", help="was ich gerade tue (zeigt die Workbench), z. B. taetigkeit \"A12 Login-Formular\"")
     x.add_argument("text", nargs="*")
-    x.add_argument("--aufgabe", type=nummer)
+    x.add_argument("--aufgabe", type=nummern.typ)
     x.set_defaults(f=cmd_taetigkeit)
 
     x = s.add_parser("waechter", help="Wächter für p-Pakete: pruefen A | protokoll [A] | reihenfolge | zustand | wartung an|aus | weiter")
@@ -4614,7 +4614,7 @@ def parser():
 
     x = s.add_parser("risiko", help="liste | neu --titel … | setzen N --status …")
     x.add_argument("aktion", choices=["liste", "neu", "setzen"])
-    x.add_argument("id", type=nummer, nargs="?")
+    x.add_argument("id", type=nummern.typ, nargs="?")
     x.add_argument("--titel")
     x.add_argument("--ursache")
     x.add_argument("--wirkung")
@@ -4660,7 +4660,7 @@ def parser():
                                   " ausfuehren --beschreibung … [--schirm] [--ergebnis datei] -- <befehl …> (einreihen, warten,"
                                   " starten, rc durchreichen, Ende melden; bei Bildschirm zu den eigenen Befehl beenden)")
     x.add_argument("aktion", choices=["start", "ende", "liste", "vorziehen", "zeige", "warte", "ausfuehren", "fehlalarm"])
-    x.add_argument("id", type=nummer, nargs="?")
+    x.add_argument("id", type=nummern.typ, nargs="?")
     x.add_argument("--warten", action="store_true", help="ist der Platz belegt: NUR einreihen (noch nicht rechnen!) statt"
                                                          " ablehnen; Freigabe benachrichtigt dich – oder danach: amw lauf warte <nr>")
     x.add_argument("--hoechstens", type=float, help="warte: nach so vielen Minuten aufgeben (rc 3), Lauf bleibt eingereiht ·"
@@ -4684,7 +4684,7 @@ def parser():
     x.add_argument("--trotzdem", metavar="GRUND", help="start/ausfuehren: Gesamtlauf auch auf einem Stand, dessen Versions-Commit die Release-Kette nicht ausliefert")
     x.add_argument("--gpu", action="store_true", help="belegt die Grafikkarte: PC-weit nur ein GPU-Lauf zur Zeit"
                                                      " (auch KI-Aufträge; ein Lauf mit Fenster wartet ebenfalls)")
-    x.add_argument("--aufgabe", type=nummer)
+    x.add_argument("--aufgabe", type=nummern.typ)
     x.add_argument("--rc", type=int)
     x.add_argument("--ergebnis", help="ende: Ergebnis-Text · ausfuehren: Datei für die Ausgabe des Befehls (ohne: laeufe/L<nr>.txt neben der Datenbank)")
     x.add_argument("--abgebrochen", action="store_true")
@@ -4730,12 +4730,12 @@ def parser():
                                       " Prüfer, Lead, Mensch); stil N (Stil-Prüfung der Bilder nach dem Stil-Thema neu anstoßen:"
                                       " Prüfer, Lead, Mensch)")
     x.add_argument("aktion", choices=["bitte", "gruen", "rot", "ersetzt", "zuruecknehmen", "ist-gruen", "liste", "zeige", "stil"])
-    x.add_argument("id", type=nummer, nargs="?")
+    x.add_argument("id", type=nummern.typ, nargs="?")
     x.add_argument("--pruefer")
     x.add_argument("--zweig")
     x.add_argument("--sha")
     x.add_argument("--punkte")
-    x.add_argument("--aufgabe", type=nummer)
+    x.add_argument("--aufgabe", type=nummern.typ)
     x.add_argument("--bemerkung", help="gruen/rot: Befund (bei rot Pflicht)")
     x.add_argument("--grund", help="zuruecknehmen: was nicht stimmt (Pflicht) · gruen/rot: wie --bemerkung")
     x.add_argument("--alle", action="store_true")
@@ -4749,7 +4749,7 @@ def parser():
     x = s.add_parser("freigabe", help="Merge-OK (Lead/Entwickler oder der Prüfer der jüngsten grünen Prüfung): freigabe merge A<nr> [--zweig z] [--zurueck] – Abnahme-Kette:"
                                       " nach grüner Prüfung geht die Merge-Bitte von selbst an den Merge-Dienst")
     x.add_argument("was", choices=["merge"])
-    x.add_argument("aufgabe", type=nummer)
+    x.add_argument("aufgabe", type=nummern.typ)
     x.add_argument("--zweig", help="nur für diesen Zweig – muss zu einer grünen oder offenen Prüfung der Aufgabe passen;"
                                    " ohne: der Zweig der jüngsten grünen Prüfung (vor der ersten Prüfung: jeder Zweig)")
     x.add_argument("--zurueck", action="store_true", help="OK zurücknehmen")
@@ -4758,7 +4758,7 @@ def parser():
 
     x = s.add_parser("hinweis", help="Anweisung an einen Agenten oder alle (z. B. „keine Rechen-Jobs“)")
     x.add_argument("aktion", choices=["setzen", "aufheben"])
-    x.add_argument("id", type=nummer, nargs="?")
+    x.add_argument("id", type=nummern.typ, nargs="?")
     x.add_argument("--fuer", default="alle")
     x.add_argument("--text")
     x.add_argument("--bis", help="UTC, z. B. 2026-11-02T06:00:00Z")
@@ -4828,7 +4828,7 @@ def parser():
     x.add_argument("--bild", help="auftrag: Eingabebild als Dokument, z. B. D96")
     x.add_argument("--parameter", help="auftrag: JSON, z. B. {\"temperature\": 0.2, \"system\": \"…\"}")
     x.add_argument("--titel")
-    x.add_argument("--aufgabe", type=nummer)
+    x.add_argument("--aufgabe", type=nummern.typ)
     x.add_argument("--bogen", type=meilensteine.typ)
     x.add_argument("--frist", type=float, help="auftrag: höchstens so viele Minuten rechnen (Vorgabe 60)")
     x.add_argument("--nachts", action="store_true", help="auftrag: erst im KI-Fenster starten (Vorgabe 22–06 Uhr), nie vor einem"
@@ -4854,8 +4854,8 @@ def parser():
         elif name == "beschluss":
             x.add_argument("aktion", nargs="?", default="neu", choices=["neu", "ueberholt", "unklar", "gilt", "thema"],
                            help="neu (Vorgabe) | ueberholt B12 [--durch B30] | unklar B12 | gilt B12 | thema B12 --thema …")
-            x.add_argument("nr", type=nummer, nargs="?")
-            x.add_argument("--durch", type=nummer, help="ueberholt: ersetzt durch diesen Beschluss")
+            x.add_argument("nr", type=nummern.typ, nargs="?")
+            x.add_argument("--durch", type=nummern.typ, help="ueberholt: ersetzt durch diesen Beschluss")
             x.add_argument("--stichwort")
             x.add_argument("--quelle")
             x.add_argument("--thema", help="Pflicht, sobald es Themen gibt: TH-Nr. oder Name (eindeutiger Anfang reicht)")
@@ -4867,7 +4867,7 @@ def parser():
             x.add_argument("--wortlaut-kanal", default="chat-tl")
             x.add_argument("--wortlaut-zeit", help="UTC der Aussage")
             x.add_argument("--aufgaben")
-            x.add_argument("--ersetzt", type=nummer)
+            x.add_argument("--ersetzt", type=nummern.typ)
         else:
             x.add_argument("--ebene", choices=["arbeit", "projekt"], required=True)
             x.add_argument("--nr", type=int, required=True)
@@ -5017,7 +5017,7 @@ def parser():
                    help="berichtigen: Text aus dem Abschnitt der Version im CHANGELOG auf main")
     x.add_argument("--zweig", help="ausliefern: Zweig oder Stand, der live gehen soll")
     x.add_argument("--gesamtlauf", help="ausliefern: grüner Gesamtlauf L<nr> (sonst sucht die AMW den Lauf, der genau diesen Stand sauber geprüft hat)")
-    x.add_argument("--aufgabe", type=nummer, help="ausliefern ohne Prüfbitte (Prüfstufe niedrig, nur Doku/Tests): die Aufgabe mit dem Merge-OK")
+    x.add_argument("--aufgabe", type=nummern.typ, help="ausliefern ohne Prüfbitte (Prüfstufe niedrig, nur Doku/Tests): die Aufgabe mit dem Merge-OK")
     x.add_argument("--oeffentlich-datei", help="version: eigener Text für alle statt des Entwurfs (Markdown)")
     x.add_argument("--titel")
     x.add_argument("--commit")
@@ -5095,6 +5095,7 @@ def main(argv=None):
                 _text_pruefen(a)
                 _heutige_kennungen(con, a)
                 meilensteine.aufloesen(con, lambda: _projekt(con, a), a)      # A2079: M<nr> = Projektnummer
+                nummern.aufloesen(con, lambda: _projekt(con, a), a)           # A2338: A3/TH1/F2/B1/D4 im Projekt (nummern=je_projekt)
                 if a.cmd in ("lesen", "kontext", "takt") and _von(a) not in (kern.ENTWICKLER, "AMW"):   # A1757: Nachlesen messen
                     from . import nachlesen
                     try:

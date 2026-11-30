@@ -292,10 +292,13 @@ PROJEKT_WAHL = {"dateien_online": ("wunsch", "bilder", "alle"),
                 "veroeffentlichen": ("meilenstein", "sofort"),
                 # A2323 (D2386, TH159 F6 Motor 3): womit p-Pakete ohne eigenen Motor arbeiten – cli = claude -p (Vorgabe),
                 # sdk = Claude Agent SDK über amw-sdk-arbeiter.py mit dem Python aus sdk_python. Lead oder Mensch.
-                "p_motor": ("cli", "sdk")}
+                "p_motor": ("cli", "sdk"),
+                # A2338 (TH177 F6, D2429): Nummern A/TH/F/B/D – intern = die interne Nummer (bestehende Projekte, auch AMW);
+                # je_projekt = jedes Projekt zählt ab 1 (Reihenfolge der id im Projekt). Nur beim Anlegen gesetzt (NEUE_PROJEKTE).
+                "nummern": ("intern", "je_projekt")}
 # A2152 (M14 D1974, TH155/TH164): neue Projekte – alle Anlegewege – schließen Meilensteine ohne Urteil selbst und verteilen selbst;
 # bestehende Projekte ohne Eintrag behalten die Vorgabe oben (erster Wert).
-NEUE_PROJEKTE = {"meilenstein_fertig": "automatisch", "verteilen": "an"}
+NEUE_PROJEKTE = {"meilenstein_fertig": "automatisch", "verteilen": "an", "nummern": "je_projekt"}
 
 
 def neue_projekt_einstellungen():
@@ -427,6 +430,8 @@ def projekt_einstellen(con, pid, von, **werte):
                     raise AmwFehler("limit_halt: Prozent 1–100 (0 oder leer = aus)")
                 e[k] = v                                 # nie gesetzt = Vorgabe 95 (amw/limithalt.py)
                 continue
+            if k == "nummern" and v != e.get("nummern", PROJEKT_WAHL["nummern"][0]):   # A2338: sonst verschieben sich alle Nummern
+                raise AmwFehler("nummern: legt die AMW beim Anlegen eines Projekts fest – bestehende Projekte behalten ihre Nummern")
             if k in PROJEKT_WAHL:
                 if k in NUR_MENSCH_WAHL and (f := rechte.nur_mensch_wahl(von, k, v, projekt_wahl(con, pid, k))):
                     raise AmwFehler(f)
