@@ -2,6 +2,7 @@
 Sperrliste, Werkzeug-Umgebung) und Agenten (Lead, Fenster-Agenten, Headless-Plätze, lokale KI). Startprofile und
 Startskript über den Weg aus A1865 – für interaktive Agenten nur der Startbefehl zum Kopieren, gestartet wird nichts."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
+import importlib
 import json
 import os
 import re
@@ -193,7 +194,7 @@ def schritt_2(a, basis):
     (eigener Paket-Zweig), dieselben Eingaben, wie schritt_ordner sie setzt (refs/amw/paket-A2202 ea6da3fd) – CCamwTL #37251:
     kein handgebautes Feld, das es im Assistenten nicht gibt. Rückgabe: der Projektordner, den Schritt 2 angelegt hat."""
     try:
-        from amw import projekt_assistent_grunddaten as g
+        g = importlib.import_module("amw.projekt_assistent_grunddaten")
     except ImportError:
         g = None
     if g is not None:
