@@ -71,6 +71,9 @@ class Waehlen(unittest.TestCase):
         compile(ordnerdialog.KIND, "kind", "exec")
         self.assertIn("askdirectory", ordnerdialog.KIND)
         self.assertIn("'-topmost', True", ordnerdialog.KIND)
+        self.assertIn("FlashWindowEx", ordnerdialog.KIND)                     # Lead #37336: Taskleiste blinkt
+        self.assertNotIn("SetForegroundWindow", ordnerdialog.KIND)            # kein Fokus-Trick
+        self.assertNotIn("AttachThreadInput", ordnerdialog.KIND)
         with mock.patch.object(ordnerdialog.subprocess, "run") as run:
             ordnerdialog._starten("T", "", "z.txt", 5)
         befehl, k = run.call_args.args[0], run.call_args.kwargs
@@ -119,8 +122,8 @@ class Seite(unittest.TestCase):
         self.assertIn("if (r.pfad) { ordner.value = r.pfad;", html)                       # Abbrechen: Feld bleibt, wie es war
         self.assertIn("np-ordner-wahl", html)
         self.assertIn("ordner.replaceWith(wahl);", html)                                    # neben das Feld, das Textfeld bleibt
-        for x in ("Ordner wählen …", "Fenster „Ordner auswählen“ ist offen – einmal hineinklicken",
-                  "Choose folder …", "The “Select folder” window is open – click into it once"):
+        for x in ("Ordner wählen …", "Der Ordnerdialog ist offen – einmal anklicken",
+                  "Choose folder …", "The folder dialog is open – click it once"):
             self.assertIn(x, html)
 
     def test_gesperrt(self):

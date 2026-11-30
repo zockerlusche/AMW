@@ -3,7 +3,8 @@ keinen Pfad – deshalb öffnet der AMW-Dienst den Dialog auf dem PC; nur am PC,
 
 Der Dialog läuft in einem eigenen Prozess (pythonw, ohne Konsole): tkinter gehört nicht in die Threads des Servers, und ein
 hängender Dialog hält den Dienst nicht auf. Er liegt über allen Fenstern (topmost); den Fokus gibt Windows einem
-Hintergrundprozess nicht – ein Klick in den Dialog (Kleinprobe L4760, D2430). Abbrechen oder Schließen: leerer Pfad, das Feld
+Hintergrundprozess nicht – ein Klick in den Dialog (Kleinprobe L4760, D2430; Lead #37336: kein Fokus-Trick). Bis dahin blinkt er
+in der Taskleiste (FlashWindowEx), und die Workbench sagt, dass er offen ist. Abbrechen oder Schließen: leerer Pfad, das Feld
 bleibt, wie es war. Das Textfeld bleibt die Alternative. Ein Dialog zur Zeit; nach FRIST_S schließt die AMW ihn (= Abbrechen).
 """
 import os
@@ -17,9 +18,29 @@ FRIST_S = 600
 _OFFEN = threading.Lock()
 
 KIND = (
-    "import sys, tkinter\n"
+    "import ctypes, ctypes.wintypes as wt, os, sys, threading, time, tkinter\n"
     "from tkinter import filedialog\n"
     "titel, start, ziel = sys.argv[1], sys.argv[2], sys.argv[3]\n"
+    "class FLASHWINFO(ctypes.Structure):\n"
+    "    _fields_ = [('cbSize', wt.UINT), ('hwnd', wt.HWND), ('dwFlags', wt.DWORD), ('uCount', wt.UINT), ('dwTimeout', wt.DWORD)]\n"
+    "def blinken():\n"
+    "    # Taskleiste blinken, bis der Mensch den Dialog anklickt (FLASHW_ALL | FLASHW_TIMERNOFG) - kein Fokus-Trick\n"
+    "    u, ich, cb = ctypes.windll.user32, os.getpid(), ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)\n"
+    "    for _ in range(100):\n"
+    "        gefunden = []\n"
+    "        def je(h, _):\n"
+    "            p, k = wt.DWORD(), ctypes.create_unicode_buffer(16)\n"
+    "            u.GetWindowThreadProcessId(h, ctypes.byref(p))\n"
+    "            u.GetClassNameW(h, k, 16)\n"
+    "            if p.value == ich and k.value == '#32770' and u.IsWindowVisible(h):\n"
+    "                gefunden.append(h)\n"
+    "            return True\n"
+    "        u.EnumWindows(cb(je), 0)\n"
+    "        if gefunden:\n"
+    "            u.FlashWindowEx(ctypes.byref(FLASHWINFO(ctypes.sizeof(FLASHWINFO), gefunden[0], 3 | 12, 0, 0)))\n"
+    "            return\n"
+    "        time.sleep(0.1)\n"
+    "threading.Thread(target=blinken, daemon=True).start()\n"
     "root = tkinter.Tk()\n"
     "root.withdraw()\n"
     "root.attributes('-topmost', True)\n"
