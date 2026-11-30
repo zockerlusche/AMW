@@ -151,7 +151,8 @@ class DienstFrist(FristGrund):
                                  befehl=[self.befehl], ordner=self.ordner.name, ergebnis_datei=os.path.join(self.ordner.name, "aus.txt"),
                                  waechter=TOT)
         with db.schreiben(self.con):
-            aid = db.einfuegen(self.con, "aufgabe", projekt_id=self.pid, titel="X", agent="CC1", status="wartet", angelegt_utc=db.jetzt())
+            aid = db.einfuegen(self.con, "aufgabe", projekt_id=self.pid, titel="X", agent="CC1", status="wartet", angelegt_utc=db.jetzt(),
+                                   angelegt_von="TL")
             wartegrund.anlegen(self.con, self.pid, "CC1", aid, f"L{lid}")
         laufdienst.Laufdienst(self.con, starten=lambda ziel, *args: ziel(*args)).runde()
         neu = self.con.execute("SELECT id FROM lauf WHERE id > ?", (lid,)).fetchone()[0]
