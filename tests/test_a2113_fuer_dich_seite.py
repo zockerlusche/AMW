@@ -2,6 +2,8 @@
 (A2142), dieselbe Zahl am Menüpunkt Leitstand. Eine Frage wird dort beantwortet (geklickt); Geparkt und Beantwortet zugeklappt darunter
 (F5400); der Menüpunkt „Fragen“ ist weg, #fragen und F-Treffer der Suche führen hin. Dazu Rundgang in allen Größen und Themen."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
+import json
+import time
 
 from amw import db, fuer_dich, kern
 from tests.rundgang import Rundgang
@@ -38,9 +40,52 @@ class FuerDich(Rundgang):
         self.warten("document.querySelector('#fuer-dich .fd-frage .option.empfohlen')")
         self.tab.js("document.querySelector('#fuer-dich .fd-frage .option.empfohlen').scrollIntoView({block: 'center'})")
         self.tippen("#fuer-dich .fd-frage .option.empfohlen")
-        self.warten("!document.querySelector('#fuer-dich .fd-frage .karte.frage:not(.weg)')")      # beantwortet: die Karte geht weg (nicht die geparkte unten)
-        self.con.commit()
-        self.assertEqual(self.con.execute("SELECT status, antwort FROM frage WHERE id = ?", (self.f1,)).fetchone()[:], ("beantwortet", "A"))
+        self.assertEqual(self.beantwortet(self.f1), ("beantwortet", "A"))      # A2235: auf die Datenbank warten, nicht aufs Fehlen der Karte
+
+    def beantwortet(self, fid, sekunden=10):
+        """Status und Antwort der Frage, sobald sie beantwortet ist (höchstens `sekunden`) – das Fehlen der Karte allein war leer-wahr,
+        wenn der Takt sie gerade neu zeichnete (L4605/L4617/L4689)."""
+        for _ in range(sekunden * 10):
+            self.con.commit()
+            r = self.con.execute("SELECT status, antwort FROM frage WHERE id = ?", (fid,)).fetchone()
+            if r["status"] == "beantwortet":
+                break
+            time.sleep(0.1)
+        return tuple(r)
+
+    def mitte(self, selektor):
+        return self.tab.js(f"(() => {{ const r = document.querySelector({json.dumps(selektor)}).getBoundingClientRect();"
+                           " return [r.left + r.width / 2, r.top + r.height / 2]; }})()")
+
+    def maus(self, typ, xy):
+        self.tab.senden("Input.dispatchMouseEvent", type=typ, x=xy[0], y=xy[1], button="left" if typ != "mouseMoved" else "none",
+                        clickCount=1 if typ != "mouseMoved" else 0)
+
+    def test_takt_zeichnet_nach_zeigerarbeit_nicht_neu(self):
+        """A2235 (TL #37104): der 15-s-Takt baut die Startseite neu – nicht, solange gerade mit Maus oder Finger gearbeitet wird
+        (~3 s). Sonst ist der Knopf zwischen Zielen und Klick ein anderer und der Klick verloren."""
+        knopf = "#fuer-dich .fd-frage .option.empfohlen"
+        self.groesse("pc")
+        self.oeffnen("start", "document.querySelector('#fuer-dich .fd-gruppe')")
+        self.tippen(f"#fuer-dich .fd-zeile[data-id=F{self.f1}]")
+        self.warten(f"document.querySelector('{knopf}')")
+        self.tab.js(f"document.querySelector('{knopf}').scrollIntoView({{block: 'center'}})")
+        time.sleep(0.3)
+        self.tab.js(f"document.querySelector('{knopf}').dataset.alt = '1'")
+        self.maus("mouseMoved", self.mitte(knopf))                               # zeigt auf den Knopf
+        self.tab.js("void taktRunde()")
+        time.sleep(2)
+        self.assertTrue(self.tab.js(f"document.querySelector('{knopf}')?.dataset.alt === '1'"))     # nicht neu gezeichnet
+        self.tab.js("bedient = 0; void taktRunde()")                             # ohne Zeigerarbeit zeichnet der Takt neu …
+        self.warten(f"document.querySelector('{knopf}') && !document.querySelector('{knopf}').dataset.alt")
+        self.tab.js(f"document.querySelector('{knopf}').scrollIntoView({{block: 'center'}})")      # … und die Frage bleibt offen
+        time.sleep(0.3)
+        xy = self.mitte(knopf)
+        self.maus("mousePressed", xy)                                            # Takt zwischen Drücken und Klick
+        self.tab.js("void taktRunde()")
+        time.sleep(0.5)
+        self.maus("mouseReleased", xy)
+        self.assertEqual(self.beantwortet(self.f1), ("beantwortet", "A"))       # die Antwort kommt an
 
     def test_geparkt_und_beantwortet_zugeklappt(self):
         self.groesse("pc")

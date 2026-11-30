@@ -59,6 +59,11 @@ let gedrueckt = 0;
 window.addEventListener("pointerdown", () => { gedrueckt = Date.now(); }, true);
 for (const art of ["pointerup", "pointercancel"]) window.addEventListener(art, () => { setTimeout(() => { gedrueckt = 0; }, 0); }, true);
 const haeltGedrueckt = () => gedrueckt > 0 && Date.now() - gedrueckt < 3000;
+/* A2235 (TL #37104): mit Maus oder Finger in der Seite gearbeitet (zeigen, drücken) – der Takt zeichnet dann ~3 s nicht neu,
+   sonst ersetzt er den Knopf zwischen Zielen und Klick und der Klick geht verloren (test_a2113, L4605/L4617/L4689) */
+let bedient = 0;
+for (const art of ["pointerdown", "pointermove"]) window.addEventListener(art, e => { if (e.target?.closest?.("#inhalt")) bedient = Date.now(); }, true);
+const kurzBedient = () => Date.now() - bedient < 3000;
 async function holen(weg, p = projekt) {
   const nr = wechselNr;
   let d;

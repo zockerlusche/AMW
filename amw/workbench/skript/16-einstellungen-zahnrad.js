@@ -515,13 +515,15 @@ async function pushBlock(feld, text, zahl, schalter, wert, speichern) {
     el("h4", { style: "margin-top:18px" }, t("p_protokoll")), el("div", { style: "overflow-x:auto" }, protokoll));
 }
 
-/* Takt (15 s): Start und Betrieb neu laden, sonst Kopf + Stempel der offenen Sicht (siehe standPruefen); Projektliste frisch. */
-setInterval(async () => {
+/* Takt (15 s): Start und Betrieb neu laden, sonst Kopf + Stempel der offenen Sicht (siehe standPruefen); Projektliste frisch.
+   A2235: nicht neu zeichnen, solange gerade mit Maus oder Finger gearbeitet wird (kurzBedient) – dann nur der Kopf. */
+async function taktRunde() {
   if (document.hidden) return;
   holen("/api/projekte").then(d => { projekte = d.projekte || projekte; }).catch(() => {});
-  if (zustand.sicht === "start" || zustand.sicht === "betrieb") { if (stoerfrei()) zeige(zustand.sicht, true); else kopfAktualisieren(); return; }
+  if (zustand.sicht === "start" || zustand.sicht === "betrieb") { if (stoerfrei() && !kurzBedient()) zeige(zustand.sicht, true); else kopfAktualisieren(); return; }
   await kopfAktualisieren(); standPruefen();
-}, 15000);
+}
+setInterval(taktRunde, 15000);
 window.addEventListener("popstate", () => { const s = location.hash.slice(1); if (s && s !== zustand.sicht) zeige(s); });
 window.addEventListener("hashchange", () => { const s = location.hash.slice(1); if (s && s !== zustand.sicht) zeige(s); });
 projekteLaden().then(() => {
