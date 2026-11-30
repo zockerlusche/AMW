@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import json
 
-from . import kern
+from . import kern, rechte
 from .projekt_assistent import GEPRUEFT, OFFEN, UEBERSPRUNGEN, AssistentFehler
 
 FREIGABEN = ("thema_freigabe", "grobplan_freigabe", "feinplan_freigabe", "abschluss_freigabe")   # A2032 (+ A1937)
@@ -52,7 +52,7 @@ def vorgaben_neu():
 
 
 def _nur_mensch(von, was):
-    if von != kern.ENTWICKLER:
+    if not rechte.ist_mensch(von):
         raise kern.AmwFehler(f"{was}: setzt nur der Mensch (Workbench › Einstellungen oder --von Entwickler) – A2186")
 
 
