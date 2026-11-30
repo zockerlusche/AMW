@@ -59,15 +59,19 @@ class LeitstandV4(Jetzt):
             time.sleep(2.5)
             return echt(con, pid)
 
+        lage = ("[document.querySelector('.ls-status-platz').getBoundingClientRect().height,"
+                " document.querySelector('.ls-fort-platz').getBoundingClientRect().top,"
+                " !!document.querySelector('.ls-status > .leise')]")
         with mock.patch("amw.leitstand.system", side_effect=langsam):
-            self.groesse("pc")
-            self.oeffnen("start", "document.querySelector('.ls-status.platz')")
-            vorher = self.tab.js("[document.querySelector('.ls-status-platz').getBoundingClientRect().height,"
-                                 " document.querySelector('.ls-fort-platz').getBoundingClientRect().top]")
-            self.warten(FERTIG, 20)
-            nachher = self.tab.js("[document.querySelector('.ls-status-platz').getBoundingClientRect().height,"
-                                  " document.querySelector('.ls-fort-platz').getBoundingClientRect().top]")
-        self.assertEqual(vorher, nachher)
+            for g in ("pc", "handy"):                                   # am Handy steht der Zusatz in Zeile 2 (L4663: 13 px Sprung)
+                with self.subTest(g=g):
+                    self.groesse(g)
+                    self.oeffnen("start", "document.querySelector('.ls-status.platz')")
+                    vorher = self.tab.js(lage)
+                    self.warten(FERTIG, 20)
+                    nachher = self.tab.js(lage)
+                    self.assertTrue(nachher[2], g)                     # mit Zusatz („seit …“) – der höhere Fall
+                    self.assertEqual(vorher[:2], nachher[:2], g)
 
     def test_kosten_heute_ohne_posten_ist_null(self):
         def s(n, usd):
