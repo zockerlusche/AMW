@@ -9,7 +9,8 @@ und meldet das Ergebnis über `regel6`.
 
 Wartungsmodus und Pause sind ein Zustand dieses PCs (%LOCALAPPDATA%\\amw\\waechter.json): eine Auslieferung der AMW setzt
 den Wartungsmodus und wartet, bis laufende p-Pakete enden; zweimal hintereinander „unklar“/„abgebrochen“ setzt die Pause.
-Beides hebt der Lead oder der Mensch auf (amw waechter weiter).
+Beides hebt der Lead oder der Mensch auf (amw waechter weiter); die Pause nach einer Fehlserie endet seit A2280 auch von selbst
+(FEHLSERIE_PAUSE_MIN), danach zählen nur neue Enden.
 """
 import datetime
 import json
@@ -37,9 +38,10 @@ REGELN = {
     15: "angehalten bis zum Ja zu einer Konzeptänderung",
     16: "wartet auf ein Paket, mit dem es nacheinander laufen soll",      # A2153: nie gleichzeitig / gleiche Ressource
     17: "ein Headless-Lauf fiel aus (Anmeldung, Netz oder Limit) – keine neuen Starts bis amw waechter weiter",   # A2289
+    18: "Festplatte fast voll (rot) – kein neuer Headless-Start",                                       # A2280
 }
 ARBEITEND = ("laeuft", "abgegeben", "abnahme")   # A1925: zählt für die PC-Grenze (plaetze_pc) – merge_reihe arbeitet nicht mehr
-WARTEN = {2, 4, 7, 8, 9, 11, 14, 15, 16, 17}               # vorübergehend: später erneut prüfen; die anderen: nicht starten, Lead melden
+WARTEN = {2, 4, 7, 8, 9, 11, 14, 15, 16, 17, 18}               # vorübergehend: später erneut prüfen; die anderen: nicht starten, Lead melden
 def limit_grenze(con, pid):
     """A2178 (Marcel 26.11.): die Grenze für Headless ist die Einstellung limit_halt (Vorgabe 95, PC-weit; ein Projekt nur strenger),
     nicht fest 80 %. None = aus (keine Grenze)."""
@@ -135,6 +137,36 @@ def weiter(con=None, pid=None, von="AMW"):
             db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=von, art="waechter_weiter",
                          text="Wartungsmodus und Pause aufgehoben")
     _setzen(wartung=None, pause=None)
+
+
+FEHLSERIE = "waechter_fehlserie"   # A2280: Pause nach einer Fehlserie gesetzt – gezählt werden danach nur neue Enden
+FEHLSERIE_PAUSE_MIN = 60           # so lange hält die Pause nach einer Fehlserie, dann startet die AMW wieder
+
+
+def fehlserie_pause(con, pid, minuten=None):
+    """A2280: Pause nach „zweimal hintereinander unklar oder abgebrochen“ – immer mit Ende (bis), danach geht es weiter. Ein Ereignis
+    merkt den Stand: nach dem Ende zählt _letzte_enden nur neue Enden (sonst setzte dieselbe Folge die Pause sofort wieder). Text."""
+    minuten = minuten or FEHLSERIE_PAUSE_MIN
+    bis = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=minuten)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    with db.schreiben(con):
+        db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=FEHLSERIE, text=f"Pause bis {bis}")
+    pause_an(f"zweimal hintereinander unklar oder abgebrochen – Pause bis {bis}", bis=bis)
+    return f"Pause bis {bis}, danach weiter (amw waechter weiter hebt sie früher auf)"
+
+
+def _fehlserie_nach(con):
+    """Ereignis-Nummer der letzten Fehlserien-Pause (alle Projekte, wie _weiter_nach)."""
+    return con.execute("SELECT coalesce(max(id), 0) FROM plan_ereignis WHERE art = ?", (FEHLSERIE,)).fetchone()[0] or 0
+
+
+def platte_rot(con, pid):
+    """A2280: Laufwerk der Datenbank oder des Projekts rot (platte.stufe)? Text mit dem knappsten, sonst None."""
+    from . import platte
+    try:
+        rot = [x for x in platte.laufwerke(con) if x["stufe"] == "rot" and (x["daten"] or pid in x["projekte"])]
+    except Exception:                                     # noqa: BLE001 – ohne Messung entscheidet die Platte nichts
+        return None
+    return f"{rot[0]['laufwerk']} {rot[0]['frei_prozent']:g} % frei ({rot[0]['frei_gb']:g} GB)" if rot else None
 
 
 def _weiter_nach(con):
@@ -236,20 +268,19 @@ def pruefen(con, pid, aid, limit=None):
     neu = versionsprobe.sperre(con)                           # A1906: ungeprüfte Version → kein Start, die Probe läuft
     if neu:
         return dict(_nein(11, f"Claude Code {neu}"), version=neu)
-    enden = _letzte_enden(con, pid, nach=_weiter_nach(con))
+    enden = _letzte_enden(con, pid, nach=max(_weiter_nach(con), _fehlserie_nach(con)))
     if len(enden) == 2 and all(e in ("unklar", "abgebrochen") for e in enden):
-        pause_an("zweimal hintereinander unklar oder abgebrochen")
-        return _nein(9)
+        return _nein(9, fehlserie_pause(con, pid))
+    if rot := platte_rot(con, pid):                       # A2280: kein neuer Start, der die Platte weiter füllt
+        return _nein(18, rot)
     hinweis = None
     if limit is None:
-        try:
-            from . import tokenprognose
-            lage = tokenprognose.lage_gemerkt(con)
-            limit = lage.get("wert") if lage else None
-        except Exception:
-            limit = None
+        from . import limithalt
+        limit, alt = limithalt.wert_fuer_start(con)       # A2280: nach dem Wochenwechsel gilt die alte Messung nicht mehr
+        if alt:
+            hinweis = "Wochenwechsel – alte Messung überholt, Start erlaubt"
     if limit is None:
-        hinweis = "Wochenlimit unbekannt – Start erlaubt"         # P245: Marcel will nicht 100 % überwachen, aber es steht im Protokoll
+        hinweis = hinweis or "Wochenlimit unbekannt – Start erlaubt"   # P245: Marcel will nicht 100 % überwachen, aber es steht im Protokoll
     elif (grenze := limit_grenze(con, pid)) is not None and limit >= grenze:
         return _nein(8, f"{limit:.0f} % verbraucht, Grenze {grenze} %")
     b = bereiche(a["dateibereich"])

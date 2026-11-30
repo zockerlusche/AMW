@@ -78,6 +78,24 @@ def ueberholt(lage, jetzt=None):
     return bool(gemessen and reset and gemessen < reset <= jetzt)
 
 
+def wert_fuer_start(con, lage=None, jetzt=None):
+    """A2280: Wochenlimit in Prozent für die Startregel der Headless (waechter Regel 8, Nachbesserungslauf) – (wert, überholt).
+    Ist der Wochenwechsel vorbei und die Messung von davor (ueberholt), gilt sie nicht mehr: (None, True) – der Halt hebt sich
+    nach dem Reset selbst auf, auch ohne neue Messung. Ohne Messung (None, False)."""
+    lage = dict(_lage(con) if lage is None else lage)
+    if not lage:
+        return None, False
+    if "angekuendigt_utc" not in lage:
+        try:
+            from . import tokenprognose
+            lage["angekuendigt_utc"] = tokenprognose.reset_angekuendigt(con)
+        except Exception:                            # noqa: BLE001 – ohne Ankündigung gilt der beobachtete Reset + 7 Tage
+            pass
+    if ueberholt(lage, jetzt):
+        return None, True
+    return lage.get("wert"), False
+
+
 def _an_lead_und_mensch(con, pid):
     return ",".join(dict.fromkeys([k for k in (kern.lead(con, pid), kern.ENTWICKLER) if k]))
 

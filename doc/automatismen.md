@@ -670,6 +670,27 @@ Negativprobe an (`amw-versionsprobe.py`, losgelöst, angemeldet in der Lauf-Schl
 Bricht ein Lauf trotzdem wegen der Version ab (Update zwischen Prüfung und Start), ist das E1n „Version“ – es zählt nicht zur
 Fehlserie (Regel 9). Stand: `amw claude status`.
 
+## Ausfälle der Headless (A2280)
+
+Was bei einem Headless schiefgeht, regelt die AMW selbst – niemand muss danebensitzen:
+
+- **Hänger:** Bleibt ein Arbeiter still, meldet die AMW das nach der Stille-Grenze (`haenge_stille_min`, Vorgabe 20 min) an
+  Prüfer und Lead. Nach der doppelten Zeit beendet sie den Lauf: E1n „Hänger“, das Paket ist abgebrochen, der Prüfer des Pakets
+  (`paket_pruefer`, sonst der Lead) bekommt eine Meldung. Ein Hänger zählt nicht zur Fehlserie.
+- **Start scheitert:** Lässt sich ein Paket nicht starten (Platz, Projektordner …), versucht die AMW es in den nächsten Runden
+  wieder. Beim dritten Fehlschlag seit dem letzten „startklar“ stellt sie es zurück (der Grund steht am Zustand) und meldet es
+  dem, der das Paket geschnitten hat; ist das kein Agent des Projekts, dem Lead.
+- **Der Wächter weist ab:** Kann ein startklares Paket nach einer festen Regel nicht starten (etwa ohne Abnahme-Befehl,
+  gesperrter Bereich, Grafikkarte), bekommt der, der es geschnitten hat, einmal eine Meldung mit der Regel. Vorübergehende
+  Regeln (belegt, Pause, Wochenlimit, Platte …) melden nichts – das Paket startet von selbst, sobald es darf.
+- **Anbieter nicht freigegeben (Regel 13):** Die AMW startet nichts und fragt den Menschen (G12: Anbieter gibt nur er frei).
+- **Fehlserie:** Die Pause nach zweimal „unklar“ oder „abgebrochen“ hat immer ein Ende (`waechter.FEHLSERIE_PAUSE_MIN`,
+  60 min); danach startet die AMW wieder und zählt nur neue Enden. `amw waechter weiter` hebt sie früher auf.
+- **Wochenlimit:** Ist der Wochenwechsel vorbei und die letzte Messung von davor, gilt sie für die Startregel 8 nicht mehr –
+  auch ohne neue Messung startet die AMW wieder.
+- **Platte rot (Regel 18):** Ist das Laufwerk der Datenbank oder des Projekts rot (`platte_rot_prozent`), startet kein
+  neues Paket; sobald wieder Platz ist, geht es weiter.
+
 ## Halt beim Wochenlimit (seit 1.149.0)
 
 Erreicht der Verbrauch des Wochenlimits die Schwelle `limit_halt` (Prozent, Vorgabe 95; 0 oder leer = aus), hält die AMW

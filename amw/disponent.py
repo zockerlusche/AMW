@@ -360,7 +360,10 @@ def runde(con, prog=None, umgebung=None):
         gestartet = False
         for kand in waechter.reihenfolge(con, pid):
             antwort = waechter.pruefen(con, pid, kand["id"])
-            waechter.protokollieren(con, pid, kand["id"], antwort)
+            if waechter.protokollieren(con, pid, kand["id"], antwort) and not antwort["ok"]:   # neu abgewiesen (nur bei Änderung)
+                t = abgewiesen(con, pid, kand["id"], antwort)
+                if t:
+                    aus.append(t)
             if antwort.get("regel") == 11:                       # A1906: neue Claude-Code-Version – einmal je Version prüfen
                 from . import versionsprobe
                 t = versionsprobe.anstossen(con, pid, antwort["version"], umgebung)
@@ -379,7 +382,7 @@ def runde(con, prog=None, umgebung=None):
                 except PlatzBelegt as e:
                     aus.append(f"A{kand['id']}: {e} – nächste Runde")
                 except Exception as e:                            # noqa: BLE001 – ein Fehler beim Start hält den Dienst nicht an
-                    aus.append(f"A{kand['id']}: Start fehlgeschlagen ({type(e).__name__}: {e})")
+                    aus.append(start_fehler(con, pid, kand["id"], e))
                 gestartet = True
                 break
         # 3. Planungs-Weckruf
@@ -388,6 +391,70 @@ def runde(con, prog=None, umgebung=None):
             if t:
                 aus.append(t)
     return aus
+
+
+START_FEHLER = "p_start_fehler"   # A2280: ein Start scheiterte (Text: Fehler) – nach START_VERSUCHE zurückgestellt
+START_VERSUCHE = 3
+
+
+def schneider(con, pid, aid):
+    """Wer das Paket geschnitten hat (aufgabe.angelegt_von) – ist das kein Agent des Projekts (AMW, Planer), der Lead."""
+    r = con.execute("SELECT angelegt_von FROM aufgabe WHERE id = ?", (aid,)).fetchone()
+    von = (r["angelegt_von"] if r else None) or ""
+    if von == kern.ENTWICKLER or con.execute("SELECT 1 FROM agent WHERE projekt_id = ? AND kennung = ? AND entfernt_utc IS NULL",
+                                             (pid, von)).fetchone():
+        return von
+    return kern.lead(con, pid) or kern.ENTWICKLER
+
+
+def start_fehler(con, pid, aid, fehler):
+    """A2280: ein Start scheiterte (Platz vorbereiten, Starter …). Mitzählen seit dem letzten „→ startklar“; beim dritten Mal das Paket
+    zurückstellen (der Grund steht am Zustand) und den melden, der es geschnitten hat. Rückgabe: Text fürs Protokoll."""
+    from . import arbeitspaket
+    text = f"{type(fehler).__name__}: {fehler}"[:300]
+    with db.schreiben(con):
+        db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=START_FEHLER, aufgabe_id=aid, text=text)
+    seit = con.execute("SELECT coalesce(max(id), 0) FROM plan_ereignis WHERE aufgabe_id = ? AND art = 'paket_zustand'"
+                       " AND text LIKE '%→ startklar%'", (aid,)).fetchone()[0]
+    n = con.execute("SELECT count(*) FROM plan_ereignis WHERE aufgabe_id = ? AND art = ? AND id > ?", (aid, START_FEHLER, seit)).fetchone()[0]
+    if n < START_VERSUCHE or arbeitspaket.lesen(con, aid)["zustand"] != "startklar":
+        return f"A{aid}: Start fehlgeschlagen ({text}) – Versuch {n} von {START_VERSUCHE}"
+    grund = f"Start {START_VERSUCHE}× fehlgeschlagen, zuletzt: {text}"
+    arbeitspaket.zustand_setzen(con, pid, "AMW", aid, "zurueckgestellt", grund=grund[:200])
+    an = schneider(con, pid, aid)
+    with db.schreiben(con):
+        kern._posten(con, pid, "AMW", an, "meldung", f"A{aid} zurückgestellt: Start {START_VERSUCHE}× fehlgeschlagen"[:140],
+                     f"A{aid}: {grund}. Das Paket ist zurückgestellt. Weiter: Ursache beheben (Platz, Projektordner, Abnahme-Befehl),"
+                     f" dann wieder startklar: amw paket zustand {aid} startklar --grund „…“.", aufgabe_id=aid)
+    return f"A{aid} zurückgestellt: {grund} – Meldung an {an}"
+
+
+def abgewiesen(con, pid, aid, antwort):
+    """A2280: der Wächter weist ein startklares Paket neu ab (protokollieren meldete eine Änderung). Vorübergehende Regeln (WARTEN)
+    melden nichts – das Paket startet von selbst, wenn es darf. Regel 13 (Anbieter nicht freigegeben): eine Frage an den Menschen
+    (G12 – freigeben darf nur er), sonst eine Meldung an den, der das Paket geschnitten hat, mit der Regel. Rückgabe: Text oder None."""
+    from . import arbeitspaket, waechter
+    regel = antwort.get("regel")
+    if not regel or regel in waechter.WARTEN:
+        return None
+    titel = (con.execute("SELECT titel FROM aufgabe WHERE id = ?", (aid,)).fetchone() or [""])[0]
+    if regel == 13:
+        name = arbeitspaket.lesen(con, aid).get("anbieter") or "?"
+        if con.execute("SELECT 1 FROM frage WHERE projekt_id = ? AND aufgabe_id = ? AND status = 'offen' AND kurz LIKE ?",
+                       (pid, aid, f"Anbieter {name} %")).fetchone():
+            return None
+        kern.frage_neu(con, pid, "AMW", "entwickler", f"Anbieter {name} für A{aid} freigeben?",
+                       [("A", f"freigeben: amw anbieter freigeben {name} --url … --schluessel-datei … --von Entwickler"),
+                        ("B", f"nicht freigeben – A{aid} bleibt stehen, der Lead stellt das Modell um")],
+                       grund=f"A{aid} „{titel[:80]}“ soll mit {name} laufen; Anbieter gibt nur der Mensch frei (G12). Bis dahin startet nichts.",
+                       aufgabe_id=aid, pruefen=False)
+        return f"A{aid}: Anbieter {name} nicht freigegeben – Frage an den Menschen"
+    an = schneider(con, pid, aid)
+    with db.schreiben(con):
+        kern._posten(con, pid, "AMW", an, "meldung", f"A{aid} nicht gestartet, Regel {regel}"[:140],
+                     f"A{aid} „{titel[:90]}“ ist startklar, der Wächter startet es nicht – Regel {regel}: {antwort.get('grund')}."
+                     " Das Paket bleibt startklar und startet, sobald die Regel erfüllt ist.", aufgabe_id=aid)
+    return f"A{aid} abgewiesen, Regel {regel} – Meldung an {an}"
 
 
 def weckruf_anlass(con, pid, platz_frei):
@@ -538,10 +605,9 @@ def _regel_7_8(con, pid):
     from . import waechter
     if waechter.zustand()["wartung"]:
         return 7, waechter.REGELN[7]
+    from . import limithalt
     try:
-        from . import tokenprognose
-        lage = tokenprognose.lage_gemerkt(con)
-        wert = lage.get("wert") if lage else None
+        wert = limithalt.wert_fuer_start(con)[0]                    # A2280: nach dem Wochenwechsel gilt die alte Messung nicht
     except Exception:                                             # noqa: BLE001
         wert = None
     grenze = waechter.limit_grenze(con, pid)                       # A2178: limit_halt statt fest 80 %
@@ -610,6 +676,13 @@ def _notbremse_seit(con, pid, seit_utc, aid, nr):
                             " AND (aufgabe_id = ? OR text LIKE ? OR text LIKE ?)", (pid, seit_utc, aid, f"Headless {nr}:%", f"Platz {nr}:%")).fetchone())
 
 
+def _haenge(con, pid, aid, pfad=None):
+    """Hänge-Erkennung für arbeiter.laufen: still → melden (A1849); A2280: nach der doppelten Stille-Grenze beenden (Hänger, E1n)."""
+    from . import entscheidung
+    w = entscheidung.haenge_werte(con, pid)
+    return dict(w, melden=entscheidung.haenge_melder(pid, aid, pfad), beenden_s=2 * w["stille_s"])
+
+
 def starter(pid, aid, nr, prog=None, pfad=None, lauf_schlange=True, basis=None, vid=None, nachholen=False):
     """Ablauf eines Pakets im eigenen Prozess: Arbeiter → Prüfung C → Entscheidung (E5: ein Nachbesserungslauf)."""
     from . import arbeiter, arbeitspaket, entscheidung, kern, platz, pruefung_c, rueckmeldung, waechter
@@ -636,12 +709,11 @@ def starter(pid, aid, nr, prog=None, pfad=None, lauf_schlange=True, basis=None, 
                 if motor_prog is None and arbeiter.motor(con, pid, f) == "sdk":
                     motor_prog = arbeiter.sdk_programm(con, pid)
                 r = arbeiter.laufen(p, auftrag, a["pruefbefehl"], modell=f.get("modell"), effort=f.get("effort"), prog=motor_prog,
-                                    con=con, pid=pid, aid=aid, haenge=dict(entscheidung.haenge_werte(con, pid),
-                                                                          melden=entscheidung.haenge_melder(pid, aid, pfad)),
+                                    con=con, pid=pid, aid=aid, haenge=_haenge(con, pid, aid, pfad),
                                     umgebung_projekt=arbeiter.projekt_werkzeuge(con, pid),      # A1922: Werkzeuge des Projekts
                                     anbieter=_anbieter_von(con, pid, f.get("modell")))          # A1931
             notbremse = _notbremse_seit(con, pid, start_utc, aid, nr)
-            aus = None if notbremse else arbeiter.ausfall(r)
+            aus = None if notbremse or r.get("haenger") else arbeiter.ausfall(r)     # A2280: ein Hänger ist kein Ausfall des PCs
             if aus:                                               # A2289: liegt nicht am Paket – stehen lassen, nichts entscheiden
                 _ausfall(con, pid, aid, p, aus)
                 return "Ausfall"

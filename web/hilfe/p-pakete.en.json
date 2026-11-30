@@ -150,6 +150,10 @@
    "That is not the package's fault, so AMW leaves everything as it is: the package stays “running”, its workspace with the work so far stays taken, nothing is reset, and the run does not count as a failure. No new workers start (reason in the list: “a headless run dropped out”, rule 17), and you get a message with the reason. Fix the cause: for the login, start `claude` once on the PC and run `/login`; for the network, check the connection; for the limit, wait until it resets. Then allow starts again: `amw waechter weiter` (you or the lead). The waiting package then starts again in its workspace, with what is already there."
   ],
   [
+   "A worker hangs, a start fails or the disk is full – do I have to step in?",
+   "Usually not. If a worker goes silent, AMW reports it after the silence limit (default 20 min) and ends the run after twice that time; this does not count as a failure, and the package's reviewer is told. If a start fails three times, AMW sets the package back and tells whoever cut it. After two failures in a row it pauses for an hour and then starts again by itself. If the drive is almost full (red), no new package starts until there is space again. After the weekly reset, an old measurement of the weekly limit no longer counts – workers start again, even before a new measurement. If a package is to run with a provider you have not approved yet, AMW asks you and starts nothing until then."
+  ],
+  [
    "Why do I have to look at some packages before I approve them?",
    "If a package changes code that runs online on the server (`web/*.php`), it shows “review first” in the list. “Approve all” skips it; you approve it on its own with “Reviewed – approve” (in the terminal `amw paket freigeben <number> --blick`). Check: new endpoints and their sign-in, outbound calls, shell calls, file and database access, and which data is output. Under Settings › Project only you decide whether a review is needed for server code only, for every package or never, and whether outbound calls stop a package or only show as a note. If a delivery changes server code, the release notes say “Server-Code geändert” (server code changed)."
   ],

@@ -7,6 +7,7 @@ Kosten, Sitzung). Die Meldung des Arbeiters steuert nur, wohin das Paket geht; o
 | Nr  | Befund                                        | Zustand            | Wer bekommt es           | Fehlserie |
 | E1  | Absturz, Exit ≠ 0, Fehler-Ereignis, C/technik | abgebrochen        | Prüfer                   | ja        |
 | E1n | Notbremse, Limit-Abbruch, neue Claude-Version | abgebrochen        | Lead (Info)              | nein      |
+|     | (A2280: Hänger – doppelte Stille-Grenze, die AMW beendet den Lauf; Meldung an den Prüfer)                     |
 | E2  | keine gültige Meldung                         | unklar             | Prüfer                   | ja        |
 | E3  | blockiert / aufgegeben                        | wartet_interaktiv  | Prüfer bzw. Mensch       | –         |
 | E4  | C/leer, C/diff, C/aussen, test-*             | wartet_interaktiv  | Prüfer                   | –         |
@@ -23,7 +24,7 @@ import json
 ZEILEN = {
     "E1": {"zustand": "abgebrochen", "an": "pruefer", "fehlserie": True, "archiv": True,
            "text": "Lauf abgebrochen (Absturz, Exit ≠ 0, Fehler-Ereignis oder Prüfung technisch nicht möglich)"},
-    "E1n": {"zustand": "abgebrochen", "an": "lead", "fehlserie": False, "archiv": True, "text": "Notbremse, Limit-Abbruch oder neue Claude-Code-Version"},
+    "E1n": {"zustand": "abgebrochen", "an": "lead", "fehlserie": False, "archiv": True, "text": "Notbremse, Limit-Abbruch, neue Claude-Code-Version oder Hänger"},
     "E2": {"zustand": "unklar", "an": "pruefer", "fehlserie": True, "archiv": True, "text": "keine gültige Meldung des Arbeiters"},
     "E3": {"zustand": "wartet_interaktiv", "an": "pruefer", "fehlserie": False, "archiv": True,
            "text": "Arbeiter meldet blockiert/aufgegeben"},
@@ -48,6 +49,8 @@ def entscheiden(lauf, meldung=None, befund=None, nachgebessert=False, notbremse=
         return "E8", nach_merge
     if notbremse or limit:
         return "E1n", "Notbremse" if notbremse else "Limit"
+    if (lauf or {}).get("haenger"):                               # A2280: liegt nicht am Paket-Inhalt – keine Fehlserie
+        return "E1n", "Hänger"
     e = (lauf or {}).get("ergebnis") or {}
     from . import arbeiter
     if arbeiter.nur_version((lauf or {}).get("abweichungen")):   # A1906: Versionswechsel – die AMW prüft selbst, keine Fehlserie
@@ -149,7 +152,8 @@ def anwenden(con, pid, aid, zeile, code, lauf=None, meldung=None, befund=None, p
             archiv = platz.zuruecksetzen(p, projektordner=quelle, aufgabe=aid).get("archiv")
         except Exception as e:                                   # noqa: BLE001 – die Entscheidung gilt trotzdem; Befund melden
             notiz = (notiz or "") + f" · Platz nicht zurückgesetzt: {type(e).__name__}: {e}"
-    an = empfaenger(con, pid, z["an"], meldung if zeile == "E3" else None)
+    haenger = (zeile, code) == ("E1n", "Hänger")                  # A2280: der Prüfer des Pakets entscheidet, wie es weitergeht
+    an = empfaenger(con, pid, "pruefer" if haenger else z["an"], meldung if zeile == "E3" else None)
     text = nachricht(zeile, code, aid, titel, lauf, meldung, befund, notiz)
     with db.schreiben(con):
         db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art="paket_entscheidung", aufgabe_id=aid,
@@ -161,7 +165,7 @@ def anwenden(con, pid, aid, zeile, code, lauf=None, meldung=None, befund=None, p
                                       **({"riskant": (befund or {})["riskant_beleg"]} if (befund or {}).get("riskant_beleg") else {})},   # A2054
                                      ensure_ascii=False))
         if an:
-            kern._posten(con, pid, "AMW", an, "info" if zeile == "E1n" else "meldung", f"{zeile} {code}: A{aid} {titel}"[:140], text,
+            kern._posten(con, pid, "AMW", an, "info" if zeile == "E1n" and not haenger else "meldung", f"{zeile} {code}: A{aid} {titel}"[:140], text,
                          aufgabe_id=aid)
         elif zeile == "E7" and p is not None and notiz and (lead := kern.lead(con, pid)):            # A2105: nur der Fehlerfall – sonst sagt E7 nichts
             kern._posten(con, pid, "AMW", lead, "meldung", f"A{aid} angenommen, Headless {p['nr']} bleibt belegt"[:140],
@@ -195,7 +199,7 @@ def haenge_werte(con, pid):
 
 def haenge_melder(pid, aid, pfad=None):
     """Rückruf für arbeiter.laufen(haenge=…): meldet „hängt“ an Prüfer und Lead (A2108; ohne Lead an den Menschen) – eigene Datenbank-Verbindung (läuft in einem
-    eigenen Faden), protokolliert, beendet nichts (Notbremse bleibt beim Menschen)."""
+    eigenen Faden), protokolliert. Beenden: A2280 – nach der doppelten Stille-Grenze beendet arbeiter.laufen den Lauf (E1n Hänger)."""
     def melden(art, text):
         from . import db, kern
         con = db.verbinde(pfad)
@@ -207,7 +211,8 @@ def haenge_melder(pid, aid, pfad=None):
                              text=f"{art}: {text}")
                 for x in sorted(an):
                     kern._posten(con, pid, "AMW", x, "info", f"A{aid} hängt? {text}"[:140],
-                                 f"A{aid} {titel}: {text}. Die AMW beendet nichts – Notbremse: amw platz notbremse <Platz> --von Entwickler.",
+                                 f"A{aid} {titel}: {text}. Bleibt der Arbeiter doppelt so lange still, beendet die AMW den Lauf (Hänger, zählt nicht"
+                                 " in die Fehlserie) – sofort: amw platz notbremse <Platz> --von Entwickler.",
                                  aufgabe_id=aid)
         finally:
             con.close()

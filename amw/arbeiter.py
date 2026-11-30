@@ -637,7 +637,7 @@ def laufen(p, auftrag, pruefbefehl, modell=None, effort=None, mcp=None, mcp_name
         import threading
         leser = threading.Thread(target=lesen, daemon=True)
         leser.start()
-        if haenge:                                                # A1849 (§7): hängt → einmal melden, nie beenden
+        if haenge:                                                # A1849 (§7): hängt → einmal melden; A2280: mit beenden_s danach beenden
             def wachen():
                 gemeldet = set()
                 while proc.poll() is None:
@@ -649,6 +649,11 @@ def laufen(p, auftrag, pruefbefehl, modell=None, effort=None, mcp=None, mcp_name
                     if "runden" not in gemeldet and z["runden"] >= haenge["runden"]:
                         gemeldet.add("runden")
                         haenge["melden"]("runden", f"{z['runden']} Runden ohne Dateiänderung")
+                    if haenge.get("beenden_s") and still > haenge["beenden_s"]:   # A2280: doppelte Stille-Grenze → Hänger, beenden
+                        z["haenger"] = f"seit {round(still / 60, 1)} min keine Ausgabe – die AMW hat den Lauf beendet"
+                        z["abweichungen"] = list(z["abweichungen"]) + [f"Hänger: {z['haenger']}"]
+                        k.TerminateJobObject(wintypes.HANDLE(job), 1)
+                        return
             threading.Thread(target=wachen, daemon=True).start()
         if frist_s:                                               # A1940: Zuarbeit mit fester Frist – danach hart beenden
             def frist():
@@ -678,7 +683,7 @@ def laufen(p, auftrag, pruefbefehl, modell=None, effort=None, mcp=None, mcp_name
         meldung, versuche = rm.auswerten(rm.ereignisse_lesen(protokoll)) if rueckmeldung else (None, 0)
         r = {"rc": None if abweichungen else proc.returncode, "abweichungen": abweichungen, "init": init, "ergebnis": ergebnis,
              "sitzung": (init or {}).get("session_id"), "protokoll": protokoll, "dauer_s": round(time.monotonic() - t0, 1),
-             "fehler": None, "meldung": meldung, "meldeversuche": versuche}
+             "fehler": None, "meldung": meldung, "meldeversuche": versuche, "haenger": z.get("haenger")}
         if con is not None and pid is not None and aid is not None:
             nachbereiten(con, pid, aid, r)
         return r
