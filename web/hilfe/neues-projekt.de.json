@@ -86,6 +86,10 @@
    "Nur den Projektordner (und, wenn du willst, eine CLAUDE.md darin). Projekt, Agenten, Profile, Hooks und Startskript legt die AMW an."
   ],
   [
+   "Wie wähle ich den Projektordner?",
+   "Mit „Ordner wählen …“ neben dem Feld: Die AMW öffnet auf dem PC das normale Windows-Fenster „Ordner auswählen“ – einmal hineinklicken, Ordner wählen. Abbrechen ändert nichts; den Pfad kannst du auch eintippen."
+  ],
+  [
    "Brauche ich ein Git-Repository?",
    "Für die AMW nicht. Für Code empfohlen: Aufgaben schließt ein Agent mit einem Beleg ab – Commit, Datei:Zeile oder Folgeaufgabe."
   ],

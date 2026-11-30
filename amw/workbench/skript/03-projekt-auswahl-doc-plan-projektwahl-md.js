@@ -111,6 +111,15 @@ function projektNeuDialog() {
   const feld = (b, x, h) => el("div", { class: "feld" }, el("label", {}, b), el("div", {}, x, h ? el("div", { class: "sehrleise", style: "font-size:12px;margin-top:2px" }, h) : null));
   const name = el("input", { maxlength: 60, autocomplete: "off" }), ordner = el("input", { placeholder: t("np_ordner_ph"), autocomplete: "off" });
   const lead = el("input", { value: "TL", maxlength: 30 }), agenten = el("input", { value: "CC1,CC2" });
+  /* A2335: den Windows-Dialog „Ordner auswählen“ öffnet der Dienst auf dem PC; Abbrechen ändert nichts, das Feld bleibt die Alternative */
+  const ordnerOffen = el("div", { class: "sehrleise np-ordner-offen", hidden: true }, t("np_ordner_offen"));
+  const ordnerKnopf = el("button", { class: "knopf", type: "button", id: "np-ordner-waehlen", onclick: async () => {
+    ordnerKnopf.disabled = true; ordnerOffen.hidden = false;
+    try {
+      const r = await schicken("/api/ordner/waehlen", { titel: t("np_ordner"), start: ordner.value.trim() });
+      if (r.pfad) { ordner.value = r.pfad; ordner.focus(); }
+    } catch (e) { toast(t("fehler", { x: e.message }), true); }
+    ordnerKnopf.disabled = false; ordnerOffen.hidden = true; } }, t("np_ordner_waehlen"));
   const leadChat = el("input", { type: "checkbox" });
   const rechte = el("select", {}, ["vorgabe", "auto", "umgehen"].map(r => el("option", { value: r }, t("np_rechte_" + r))));
   /* Regelwerk: das mitgelieferte Grund-Regelwerk (Vorgabe) · Kopie der Arbeitsregeln eines anderen Projekts · ohne */
@@ -196,6 +205,12 @@ function projektNeuDialog() {
     pruefen: [summe] };
   const seiten = SCHRITTE.map((k, i) => el("div", { class: "npw-seite", "data-schritt": "A" + (i + 1) },
     el("h4", { class: "npw-kopf" }, `A${i + 1} · ${t("npw_s_" + k)}`), el("p", { class: "leise npw-satz" }, t("npw_satz_" + k)), ...inhalt[k]));
+  { /* A2335: Knopf „Ordner wählen …“ neben das Feld Projektordner, der Satz darunter – das Textfeld bleibt */
+    const wahl = el("div", { class: "np-ordner-wahl", style: "display:flex;gap:8px;align-items:center" });
+    ordner.replaceWith(wahl);
+    ordner.style.flex = "1";
+    wahl.append(ordner, ordnerKnopf);
+    wahl.after(ordnerOffen); }
   const leiste = el("div", { class: "npw-leiste" });
   const zurueck = el("button", { class: "knopf", type: "button", onclick: () => zeigen(s === 0 && weg === "leer" ? -2 : s - 1) }, t("npw_zurueck"));
   const weiter = el("button", { class: "knopf haupt", type: "button", onclick: () => zeigen(s + 1) }, t("npw_weiter"));

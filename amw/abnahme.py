@@ -117,6 +117,7 @@ GESPERRT = (
     ("amw/assistent.py", "fest", "Einrichtung (Startskripte, Leads)"),
     ("amw/pruefstufe.py", "fest", "Prüfkette (wer prüft)"),
     ("amw/schirm.py", "fest", "Bildschirm-Freigabe des Menschen"),
+    ("amw/ordnerdialog.py", "fest", "Fenster am PC (Ordnerdialog des Menschen)"),
     ("amw/ki.py", "fest", "Rechte der lokalen KIs"),
     ("amw/pipe.py", "fest", "Nachrichten an Sitzungen (Zugangsschlüssel)"),
     ("amw/tray.py", "fest", "Einstieg (Infobereich, Bildschirm-Freigabe)"),

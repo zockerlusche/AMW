@@ -1846,6 +1846,8 @@
   "np_name": "Name",
   "np_ordner": "Projektordner",
   "np_ordner_ph": "z. B. F:\\webshop – muss es schon geben",
+  "np_ordner_waehlen": "Ordner wählen …",
+  "np_ordner_offen": "Fenster „Ordner auswählen“ ist offen – einmal hineinklicken",
   "np_lead": "Lead (Name)",
   "np_lead_h": "leer, wenn du selbst leitest",
   "np_lead_chat": "Lead als Chat",

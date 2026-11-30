@@ -279,6 +279,14 @@ def _ausfuehren(con, pid, weg, daten, kanal="seite", speicher=None):
         if kanal != "seite":
             raise Ungueltig("Ein Konzept wählst du am PC")
         return konzept_kopf(daten.get("pfad"))
+    if weg == "/api/ordner/waehlen":                 # A2335: Windows-Dialog „Ordner auswählen“ auf dem PC – nur der Mensch davor
+        if kanal != "seite":
+            raise Ungueltig("Einen Ordner wählst du am PC")
+        from . import ordnerdialog
+        try:
+            return ordnerdialog.waehlen(daten.get("titel"), daten.get("start"))
+        except kern.AmwFehler as e:
+            raise Ungueltig(str(e)) from None
     if weg == "/api/konzept/uebernehmen":            # A2315: Konzept-Markdown im Projektordner → Vorschau oder Themen (konzept_uebernahme)
         if kanal != "seite":
             raise Ungueltig("Ein Konzept übernimmst du am PC")

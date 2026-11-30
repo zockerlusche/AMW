@@ -26,6 +26,9 @@ No. One service per PC notifies the agents of each project separately. Do not cr
 ### What do I create by hand?
 Only the project folder (and, if you like, a CLAUDE.md in it). AMW creates project, agents, profiles, hooks and start script.
 
+### How do I pick the project folder?
+With “Choose folder …” next to the field: the AMW opens the normal Windows “Select folder” window on this PC – click into it once, pick the folder. Cancel changes nothing; you can also type the path.
+
 ### Do I need a Git repository?
 Not for AMW. Recommended for code: an agent closes tasks with evidence – a commit, file:line or a follow-up task.
 

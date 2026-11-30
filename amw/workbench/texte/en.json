@@ -1846,6 +1846,8 @@
   "np_name": "Name",
   "np_ordner": "Project folder",
   "np_ordner_ph": "e.g. F:\\webshop – must already exist",
+  "np_ordner_waehlen": "Choose folder …",
+  "np_ordner_offen": "The “Select folder” window is open – click into it once",
   "np_lead": "Lead (name)",
   "np_lead_h": "empty if you lead yourself",
   "np_lead_chat": "Lead as a chat",
