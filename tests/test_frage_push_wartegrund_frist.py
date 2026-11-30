@@ -134,6 +134,28 @@ class Frist(Grund):
         self.assertIn(f"auf A{b} (CC2)", self.frist_meldungen("TL")[0])
         self.assertEqual(self.frist_meldungen("CC1"), [])                    # der Wartende ist nicht der Besitzer
 
+    def test_drei_abgelaufene_eine_meldung_je_empfaenger(self):
+        """P1052: beim ersten Durchgang nach Live wären es Dutzende Meldungen – je Empfänger und Runde EINE mit der Liste."""
+        pakete = [kern.aufgabe_neu(self.con, self.pid, "TL", f"Paket {n}", agent="CC2") for n in range(3)]
+        wartende = [kern.aufgabe_neu(self.con, self.pid, "TL", f"Wartet {n}", agent="CC1") for n in range(3)]
+        with db.schreiben(self.con):                                          # wie self.a: in Arbeit
+            self.con.execute(f"UPDATE aufgabe SET status = 'laeuft' WHERE id IN ({','.join('?' * 3)})", wartende)
+        for w, p in zip(wartende, pakete):
+            self.warten(f"A{p}", aid=w)
+        self.runde(25)
+        for an in ("CC2", "TL"):
+            with self.subTest(an=an):
+                m = [r for r in kern.offene(self.con, self.pid, an) if r["kurz"].startswith("Frist abgelaufen")]
+                self.assertEqual([r["kurz"] for r in m], ["Frist abgelaufen: 3 Wartegründe"])
+                zeilen = m[0]["text"].splitlines()
+                self.assertEqual(len(zeilen), 3, zeilen)
+                for w, p, z in zip(wartende, pakete, zeilen):
+                    self.assertIn(f"A{w} „Wartet", z)
+                    self.assertIn(f"auf A{p}", z)
+                    self.assertIn(f"amw aufgabe wartet {w} --auf", z)
+        self.runde(30)
+        self.assertEqual(len(self.frist_meldungen("CC2")), 1)                # gemerkt je Grund: kein zweites Mal
+
     def test_frage_an_den_menschen_nach_24_h(self):
         fid = self.frage()
         self.warten(f"F{fid}")

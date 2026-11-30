@@ -198,10 +198,11 @@ def besitzer(con, pid, art, bezug, aid=None):
 
 def fristen(con, pid, jetzt=None):
     """Dienst-Runde (aus leerlauf): offene Gründe wartender Aufgaben, deren Frist (FRIST_MIN je Rolle des Besitzers) abgelaufen ist,
-    einmal je Grund an den Besitzer und den Lead melden. Gründe auf einen Agenten meldet schon warten_agent (A1997) – hier nicht."""
+    einmal je Grund an den Besitzer und den Lead melden – je Empfänger und Runde eine Meldung mit der Liste (P1052). Gründe auf einen Agenten meldet schon warten_agent (A1997) – hier nicht."""
     jetzt = jetzt or time.time()
     lead = kern.lead(con, pid)
     aus = []
+    je_empfaenger = {}
     for g in con.execute("SELECT w.*, a.titel, a.agent AS bearbeiter FROM wartegrund w JOIN aufgabe a ON a.id = w.aufgabe_id"
                          " WHERE w.projekt_id = ? AND w.erledigt_utc IS NULL AND w.art != 'agent' AND a.status IN ('wartet', 'blockiert')"
                          " AND NOT EXISTS (SELECT 1 FROM plan_ereignis e WHERE e.projekt_id = w.projekt_id AND e.art = ?"
@@ -224,15 +225,23 @@ def fristen(con, pid, jetzt=None):
                                                        (pid, k)).fetchone())]
         with db.schreiben(con):
             db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=AMW, art=FRIST_ART, aufgabe_id=g["aufgabe_id"],
-                         text=str(g["id"]))
-            if an:
-                kern._posten(con, pid, AMW, ",".join(an), "meldung",
-                             f"Frist abgelaufen: A{g['aufgabe_id']} wartet seit über {frist} auf {anzeige(con, pid, g)} ({wer})"[:200],
-                             f"A{g['aufgabe_id']} „{(g['titel'] or '')[:90]}“ ({g['bearbeiter'] or '–'}) wartet seit {g['angelegt_utc']} auf"
-                             f" {anzeige(con, pid, g)}. Zuständig: {wer} – Frist {frist}. Weiter: lösen, den Grund ändern"
-                             f" (amw aufgabe wartet {g['aufgabe_id']} --auf …) oder abhaken (--erledigt {g['bezug']}).",
-                             aufgabe_id=g["aufgabe_id"])
+                         text=str(g["id"]))                # gemerkt je Grund: jeder Grund wird nur einmal gemeldet
+        kurz = f"A{g['aufgabe_id']} wartet seit über {frist} auf {anzeige(con, pid, g)} ({wer})"
+        zeile = (f"A{g['aufgabe_id']} „{(g['titel'] or '')[:90]}“ ({g['bearbeiter'] or '–'}) wartet seit {g['angelegt_utc']} auf"
+                 f" {anzeige(con, pid, g)}. Zuständig: {wer} – Frist {frist}. Weiter: lösen, den Grund ändern"
+                 f" (amw aufgabe wartet {g['aufgabe_id']} --auf …) oder abhaken (--erledigt {g['bezug']}).")
+        for k in an:
+            je_empfaenger.setdefault(k, []).append((g["aufgabe_id"], kurz, zeile))
         aus.append(f"Frist: A{g['aufgabe_id']} wartet auf {g['bezug']} ({wer}, {frist})")
+    for k, liste in je_empfaenger.items():                 # P1052: je Empfänger und Runde EINE Meldung mit der Liste
+        if len(liste) == 1:
+            aid, kurz, zeile = liste[0]
+            kopf, text = f"Frist abgelaufen: {kurz}", zeile
+        else:
+            aid, kopf = None, f"Frist abgelaufen: {len(liste)} Wartegründe"
+            text = "\n".join(f"- {zeile}" for _, _, zeile in liste)
+        with db.schreiben(con):
+            kern._posten(con, pid, AMW, k, "meldung", kopf[:200], text, aufgabe_id=aid)
     return aus
 
 
