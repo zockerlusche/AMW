@@ -24,7 +24,8 @@ class Attrappe:
                              "wurzel": w.wurzel, "modell": modell, "budget": budget})
         if self.handlung:
             self.handlung(w)
-        return {"antwort": self.antwort, "kosten_usd": self.kosten, "sdk_sitzung": sitzung, "abgelehnt": [], "fehler": None}
+        return {"antwort": self.antwort, "kosten_usd": round(self.kosten * len(self.aufrufe), 4), "sdk_sitzung": sitzung,   # wie das SDK:
+                "abgelehnt": [], "fehler": None}                                         # Summe seit Beginn der Sitzung
 
     def laeufer(self):
         return lambda py, z, text: oa.zug_rechnen({"zustand": z, "text": text}, self)
@@ -112,6 +113,7 @@ class Verlauf(Grund):
         self.frage("1", a)
         z = self.frage("2", a)
         self.assertEqual(oa.sicht(z)["kosten_usd"], 0.028)
+        self.assertEqual([v.get("kosten_usd") for v in z["verlauf"] if v["wer"] == "agent"], [0.014, 0.014])   # je Zug, nicht die Summe
         self.assertAlmostEqual(a.aufrufe[1]["budget"], oa.SITZUNG_GRENZE_USD, places=6)   # Attrappe: Vorgabe ohne Prozess
         z["kosten_usd"] = oa.SITZUNG_GRENZE_USD
         oa.speichern(z)

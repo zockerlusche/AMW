@@ -474,7 +474,7 @@ def neu():
     """Neue Sitzung (noch ohne SDK-Lauf – der erste Zug legt sie an)."""
     import uuid
     z = {"id": uuid.uuid4().hex, "angelegt_utc": _jetzt(), "felder": {k: "" for k in FELDER}, "vorschlaege": {},
-         "ordner": None, "ordner_neu": False, "sdk_sitzung": None, "verlauf": [], "kosten_usd": 0.0}
+         "ordner": None, "ordner_neu": False, "sdk_sitzung": None, "sdk_kosten": 0.0, "verlauf": [], "kosten_usd": 0.0}
     speichern(z)
     return z
 
@@ -562,7 +562,7 @@ def _zug_im_prozess(py, z, text):
     ein, aus = os.path.join(arbeit, "zug-ein.json"), os.path.join(arbeit, "zug-aus.json")
     with open(ein, "w", encoding="utf-8", newline="\n") as f:
         json.dump({"zustand": z, "text": text, "modell": MODELL, "effort": EFFORT, "arbeit": arbeit,
-                   "budget": max(SITZUNG_GRENZE_USD - z["kosten_usd"], 0.05)}, f, ensure_ascii=False)
+                   "budget": SITZUNG_GRENZE_USD}, f, ensure_ascii=False)   # Notgrenze; die Sitzungsgrenze prüft frage() vor jedem Zug
     if os.path.exists(aus):
         os.replace(aus, aus + ".vorher")             # nie ein altes Ergebnis lesen
     r = subprocess.run([py, "-I", "-c", STARTER, db.CODE, "zug", ein, aus], cwd=arbeit, capture_output=True, text=True,
@@ -591,16 +591,21 @@ def frage(con, pid, sid, text, laeufer=None):
         anfrage = (f"Ich habe den Ordner mit dem Bestand gewählt: {z['ordner']}\n\n" if z["ordner_neu"] else "") + text
         t0 = time.monotonic()
         e: dict = (laeufer or _zug_im_prozess)(None if laeufer else _sdk_python(con, pid), z, anfrage)
+        gesamt = float(e.get("kosten_usd") or 0.0)   # das SDK meldet die Summe seit Beginn der Sitzung, auch nach resume (L4802)
+        bisher = float(z.get("sdk_kosten") or 0.0)
+        kosten = round(gesamt - bisher if gesamt >= bisher else gesamt, 4)
+        if gesamt:
+            z["sdk_kosten"] = gesamt
         z["verlauf"].append({"wer": "mensch", "text": text, "zeit_utc": _jetzt()})
         if e.get("fehler"):
             z["verlauf"].append({"wer": "amw", "text": e["fehler"], "zeit_utc": _jetzt()})
         else:
             z["verlauf"].append({"wer": "agent", "text": e.get("antwort") or "", "zeit_utc": _jetzt(),
-                                 "kosten_usd": e.get("kosten_usd") or 0.0, "dauer_s": round(time.monotonic() - t0, 1)})
+                                 "kosten_usd": kosten, "dauer_s": round(time.monotonic() - t0, 1)})
             z["vorschlaege"] = {k: v for k, v in (e.get("vorschlaege") or {}).items() if k in FELDER}
             z["sdk_sitzung"] = e.get("sdk_sitzung") or z["sdk_sitzung"]
             z["ordner_neu"] = False
-        z["kosten_usd"] = round(z["kosten_usd"] + float(e.get("kosten_usd") or 0.0), 4)
+        z["kosten_usd"] = round(z["kosten_usd"] + kosten, 4)
         speichern(z)
         return z
     finally:
