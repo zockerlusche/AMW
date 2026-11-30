@@ -24,7 +24,7 @@ class Grund(unittest.TestCase):
         self.addCleanup(self.con.close)
         with db.schreiben(self.con):
             self.amw = db.einfuegen(self.con, "projekt", name="AMW", angelegt_utc=db.jetzt())
-            self.neu = db.einfuegen(self.con, "projekt", name="Sweep", angelegt_utc=db.jetzt(), einstellungen=kern.neue_projekt_einstellungen())
+            self.neu = db.einfuegen(self.con, "projekt", name="Sweep", angelegt_utc=db.jetzt(), einstellungen=json.dumps({"nummern": "je_projekt"}))
         for pid in (self.amw, self.neu):
             kern.agent_neu(self.con, pid, "TL", rolle="lead")
         self.a = {self.amw: [], self.neu: []}
@@ -37,8 +37,8 @@ class Grund(unittest.TestCase):
 
 
 class Einstellung(Grund):
-    def test_nur_neue_projekte_zaehlen_je_projekt(self):
-        self.assertEqual(json.loads(kern.neue_projekt_einstellungen())["nummern"], "je_projekt")
+    def test_nur_projekte_mit_je_projekt(self):
+        self.assertNotIn("nummern", json.loads(kern.neue_projekt_einstellungen()))   # Lead #37459: kommt erst mit A2344 (Ausgabe)
         self.assertTrue(nummern.je_projekt(self.con, self.neu))
         self.assertFalse(nummern.je_projekt(self.con, self.amw))
 
@@ -66,6 +66,7 @@ class Aufloesen(Grund):
         for text, art, zahl in (("A3", "A", 3), ("a3", "A", 3), ("TH1", "TH", 1), ("th12", "TH", 12), ("F2", "F", 2),
                                 ("B1", "B", 1), ("D4", "D", 4)):
             v = nummern.typ(text)
+            assert isinstance(v, nummern.Angabe), text
             self.assertEqual((v.art, v.zahl), (art, zahl), text)
         for text, zahl in (("57", 57), ("L12", 12), ("#16000", 16000), ("P5", 5)):       # L, P, # bleiben PC-weit
             self.assertEqual(nummern.typ(text), zahl)

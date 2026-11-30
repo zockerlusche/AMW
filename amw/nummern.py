@@ -1,6 +1,7 @@
 """A2338 (TH177 F6 P4b-1, Bericht D2429): Nummern je Projekt – Befehle verstehen A3, TH1, F2, B1, D4 im Projekt.
 
-Projekte mit der Einstellung nummern=je_projekt (nur neue Projekte, kern.NEUE_PROJEKTE) zählen Aufgaben, Themen, Fragen,
+Projekte mit der Einstellung nummern=je_projekt (nur neue Projekte; in kern.NEUE_PROJEKTE erst mit der Ausgabe P4b-2/A2344,
+Lead #37459 – kein Stand, in dem Eingabe und Ausgabe verschiedene Nummern zeigen) zählen Aufgaben, Themen, Fragen,
 Beschlüsse und Dokumente ab 1: die Nummer ist die Stelle der Zeile im Projekt nach der Reihenfolge der id. Nichts löscht einzelne
 Zeilen, neue bekommen immer die größte id – keine Nummer verschiebt sich (D2429). Gespeichert wird weiter die interne id.
 
