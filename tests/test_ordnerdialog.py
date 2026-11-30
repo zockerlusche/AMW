@@ -126,6 +126,10 @@ class Seite(unittest.TestCase):
                   "Choose folder …", "The folder dialog is open – click it once"):
             self.assertIn(x, html)
 
+    def test_warten_auf_den_menschen_ist_keine_langsame_anfrage(self):
+        import inspect
+        self.assertIn('"/api/ordner/waehlen" else 1e9)', inspect.getsource(workbench))
+
     def test_gesperrt(self):
         self.assertIn("amw/ordnerdialog.py", [m for m, _, _ in abnahme.GESPERRT])
 

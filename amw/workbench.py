@@ -1733,8 +1733,8 @@ def baue_handler(port, token, netz=None):
             anfragezeit.start("POST " + self.path.split("?", 1)[0])
             try:
                 self._post()
-            finally:
-                anfragezeit.ende(getattr(self, "_code", None))
+            finally:                                         # A2335: der Ordnerdialog wartet auf den Menschen – keine langsame Anfrage
+                anfragezeit.ende(getattr(self, "_code", None), None if self.path.split("?", 1)[0] != "/api/ordner/waehlen" else 1e9)
 
         def _get(self):
             if not zugelassen(self.client_address[0], netz) or not host_ok(self.headers.get("Host"), port, netz):
