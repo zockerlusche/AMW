@@ -131,13 +131,18 @@ async def lauf(a, auftrag, aus, archiv):
         except Exception:                                        # noqa: BLE001 – Füllstand ist Zugabe, kein Grund zum Abbruch
             fenster = None
         await c.query(auftrag)
-        async for d in c._query.receive_messages():              # die rohen stream-json-Zeilen der CLI (wie claude -p)
+        roh = c._query                                           # nach dem Verbinden gesetzt; None nur ohne Verbindung
+        if roh is None:
+            raise RuntimeError("SDK nicht verbunden")
+        async for d in roh.receive_messages():                   # die rohen stream-json-Zeilen der CLI (wie claude -p)
             aus(d)
-            nachricht = d.get("message") if isinstance(d.get("message"), dict) else {}   # bei manchen Arten ist message ein Text
+            m = d.get("message")
+            nachricht = m if isinstance(m, dict) else {}         # bei manchen Arten ist message ein Text
             mid = nachricht.get("id")
             if d.get("type") == "assistant" and fenster and not d.get("parent_tool_use_id") and mid not in gezaehlt:
                 gezaehlt.add(mid)                                # eine Modell-Antwort kommt in mehreren Zeilen – einmal zählen
-                u = nachricht.get("usage") if isinstance(nachricht.get("usage"), dict) else {}
+                u = nachricht.get("usage")
+                u = u if isinstance(u, dict) else {}
                 t = (u.get("input_tokens") or 0) + (u.get("cache_read_input_tokens") or 0) + (u.get("cache_creation_input_tokens") or 0)
                 if t:
                     aus({"type": "system", "subtype": "amw_kontext", "tokens": t, "fenster": fenster,
