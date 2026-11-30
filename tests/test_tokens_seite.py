@@ -136,7 +136,7 @@ class Seite(Rundgang):
         self.assertEqual(self.zum_verbrauch(), [])
         reihe = self.tab.js("[...document.querySelectorAll('.bereich-reihe [data-s]')].map(x => x.dataset.s)")
         self.assertNotIn("betrieb:tokens", reihe)
-        self.assertEqual(self.tab.js("document.querySelector('.bt-karte[data-k=p-quote] .wert').textContent.replace(/\s/g, ' ')"), "25 %")   # eine Karte, hier
+        self.assertEqual(self.tab.js("document.querySelector('.bt-karte[data-k=p-quote] .wert').textContent.split(String.fromCharCode(160)).join(' ')"), "25 %")   # eine Karte, hier
         self.assertEqual(self.tab.js("document.querySelector('.bt-karte[data-k=vt-headless] .wert').textContent"),
                          "2,04 $")
         self.assertEqual(self.tab.js("document.querySelector('.bt-karte[data-k=vt-limits] .wert').textContent"), "1")
@@ -144,8 +144,10 @@ class Seite(Rundgang):
         je = {z[0].split(" ")[0]: z for z in zeilen}
         self.assertEqual(je[f"A{self.hl}"][1:6], ["Headless", "Opus", "2,04 $", "41", "96 %"])
         self.assertEqual(je[f"A{self.fe}"][3:6], ["6,12 $", "Lücke", "Lücke"])                  # Fenster: Lücke statt 0
-        self.tab.js("document.querySelector('#vt .vt-paket summary').click()")
-        self.assertIn("Cache lesen 2.405.167", self.tab.js("document.querySelector('#vt .vt-paket .vt-roh').textContent"))
+        hl = f"[...document.querySelectorAll('#vt .vt-paket')].find(d => d.querySelector('.ref').textContent === 'A{self.hl}')"
+        self.tab.js(f"{hl}.querySelector('summary').click()")
+        self.assertTrue(self.tab.js(f"{hl}.open"))
+        self.assertIn("Cache lesen 2.405.167", self.tab.js(f"{hl}.querySelector('.vt-roh').textContent"))
         self.tab.js("document.querySelector('#vt .vt-teile [data-teil=limits]').click()")
         self.warten("document.querySelector('#vt .vt-limits')")
         self.assertIn("Rate-Limit", self.tab.js("document.querySelector('#vt .vt-limits tbody').textContent"))

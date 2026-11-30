@@ -152,7 +152,7 @@ def daten(con, pid, tage=7, jetzt=None):
     """Alles für Betrieb › Verbrauch in einem Zeitraum von 7 oder 30 Tagen. Ein Teil, der scheitert, steht als None da."""
     tage = tage if tage in TAGE else TAGE[0]
     j, seit = _zeitraum(tage, jetzt)
-    aus = {"tage": tage, "seit_utc": seit}
+    aus = {"tage": tage}                  # ohne Zeitpunkt: online wird nur hochgeladen, was sich geändert hat
 
     def teil(name, f):
         try:
