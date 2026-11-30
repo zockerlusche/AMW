@@ -355,7 +355,7 @@ def abschliessen(con, pid, eid, aus, lauf=None, zeichen=None):
             kern._posten(con, pid, "AMW", wer, "meldung",
                          "Bestand gesichtet" if b else "Sichtung des Bestands ging nicht",
                          (f"Sichtung {eid}: {len(b['themen'])} Themen vorgeschlagen, {len(b['bestand'])} Bestand, {len(b['fragen'])} Fragen"
-                          f" ({kosten}). Bestätigen oder ändern: Neues Projekt › Aus vorhandenem Bestand." if b else
+                          f" ({kosten}). Bestätigen oder ändern: Projektweg › Konzept › Ordner sichten lassen." if b else
                           f"Sichtung {eid}: {aus.get('fehler')} ({kosten})."))
 
 

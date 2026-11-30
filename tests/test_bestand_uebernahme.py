@@ -242,6 +242,19 @@ class Seite(Bestand):
         self.assertEqual(self.gestartet, [(self.pid, r["sichtung"])])
 
 
+class Name(unittest.TestCase):
+    def test_eigener_name_neben_der_startwahl(self):
+        """F5421 B: die Startwahl aus A2315 heißt „Aus vorhandenem Bestand“ – dieser Weg hat einen eigenen Namen, die Zahl der Wege stimmt."""
+        wurzel = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "amw", "workbench", "texte")
+        for sprache, name, wege in (("de", "Ordner sichten lassen", "Drei Wege"), ("en", "Let the AMW read your folders", "Three ways")):
+            with open(os.path.join(wurzel, f"{sprache}.json"), encoding="utf-8") as f:
+                t = json.load(f)
+            with self.subTest(sprache=sprache):
+                self.assertEqual(t["bst_weg"], name)
+                self.assertNotEqual(t["bst_weg"], t["npw_wahl_bestand"])
+                self.assertIn(wege, t["pjw_k_leer_wege"])
+
+
 class Sperrliste(unittest.TestCase):
     def test_gesperrt(self):
         gesperrt = {x[0] for x in abnahme.GESPERRT}
