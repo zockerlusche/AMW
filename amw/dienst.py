@@ -104,7 +104,8 @@ def weckruf(con, pid, agent, zeilen, halt, projekt=None, seit=None):
         teile.append("\nSeit deinem letzten Halt neu:\n" + "\n".join("  " + x for x in neu))
     nummern = " ".join(str(z["nachricht_id"]) for z in zeilen[:10])
     teile.append(f"\nAbhaken: amw erledigt {nummern} · ganz lesen: amw lesen <Nr>")
-    return "\n".join(teile), ganz
+    from . import nummern as nr_je_projekt          # A2344: A/TH/F/B/D als Nummer im Projekt (nur nummern=je_projekt)
+    return nr_je_projekt.text(con, pid, "\n".join(teile)), ganz
 
 
 def weckzeile(agent, zeilen, halt, projekt=None):

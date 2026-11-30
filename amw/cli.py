@@ -5109,7 +5109,16 @@ def main(argv=None):
                         startwissen.befehl_merken(db.projekt_name(con, _projekt(con, a)), wer, a.cmd)
                     except Exception:                        # noqa: BLE001 – Messen darf den Befehl nie stören
                         pass
-                rc = a.f(a, con)
+                um = nummern.befehl_umleiten(con, lambda: _projekt(con, a), a)   # A2344: Ein- und Ausgabe je Projekt
+                try:
+                    rc = a.f(a, con)
+                except kern.AmwFehler as e:
+                    neu = um.text(str(e))
+                    if neu == str(e):
+                        raise
+                    raise kern.AmwFehler(neu) from None
+                finally:
+                    um.zurueck()
             finally:
                 con.close()
             return rc or 0

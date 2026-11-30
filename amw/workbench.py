@@ -563,7 +563,15 @@ def daten_start(con, pid):
             "fuer_dich": _fuer_dich(con, pid),                          # A2113: der EINE Ort (fuer_dich.sammeln, A2142) – Karte und Zahl
             "zur_abnahme": _zur_abnahme(con, pid), "aufgaben_zur_abnahme": _aufgaben_zur_abnahme(con, pid), "pruefpunkte": _pruefpunkte(con, pid),
             "bogen_nr": {str(r[0]): r[1] for r in con.execute("SELECT id, nr FROM bogen WHERE projekt_id = ?", (pid,))},   # A2089: intern → Projektnummer
+            **_nummern_karte(con, pid),
             "speicher": {"frei": frei, "gesamt": gesamt}, "zeit": db.jetzt()}
+
+
+def _nummern_karte(con, pid):
+    """A2344 (P4b-2): Projekte mit nummern=je_projekt bekommen die Karte intern → Nummer im Projekt je Art (A, TH, F, B, D) –
+    wie bogen_nr für M; die Anzeige im JS folgt in P4b-3. Andere Projekte (AMW …): kein Eintrag, die Antwort bleibt gleich."""
+    from . import nummern
+    return {"nummern": nummern.karte(con, pid)} if nummern.je_projekt(con, pid) else {}
 
 
 def _verschoben(text):
