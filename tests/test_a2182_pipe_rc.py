@@ -15,7 +15,36 @@ from unittest import mock
 from amw import betrieb, db, kern, laufdienst
 
 TOT = 2 ** 22 + 7
-SH = shutil.which("sh") or shutil.which("bash")
+
+
+def _ist_wsl(pfad):
+    """A2332: C:\\WINDOWS\\system32\\bash.exe (und der Store-Starter unter WindowsApps) ist WSL – dort läuft der Windows-Python-Pfad
+    nicht, auch der grüne Fall endet mit rc ≠ 0. Solche Shells nimmt der Test nie."""
+    teile = str(pfad).replace("/", "\\").lower().split("\\")
+    return any(t in ("system32", "sysnative", "windowsapps") for t in teile)
+
+
+def git_sh():
+    """A2332: Git-sh suchen – sh (bzw. bash) im PATH, sofern nicht WSL; sonst neben git: <Git>\\usr\\bin\\sh.exe bzw. <Git>\\bin\\sh.exe
+    (git liegt in <Git>\\cmd, <Git>\\bin oder <Git>\\mingw64\\bin). Ohne Git-sh: None."""
+    for name in ("sh", "bash"):
+        pfad = shutil.which(name)
+        if pfad and not _ist_wsl(pfad):
+            return pfad
+    git = shutil.which("git")
+    if not git:
+        return None
+    ordner = os.path.dirname(os.path.realpath(git))
+    for _ in range(3):
+        ordner = os.path.dirname(ordner)
+        for kandidat in (os.path.join(ordner, "usr", "bin", "sh.exe"), os.path.join(ordner, "bin", "sh.exe"),
+                         os.path.join(ordner, "usr", "bin", "sh"), os.path.join(ordner, "bin", "sh")):
+            if os.path.isfile(kandidat) and not _ist_wsl(kandidat):
+                return kandidat
+    return None
+
+
+SH = git_sh()
 SKRIPT = """import sys
 print("Ran 3 tests")
 print("FAILED (failures=1)" if sys.argv[1] == "1" else "OK")
@@ -35,12 +64,80 @@ class Umschreiben(unittest.TestCase):
             self.assertEqual(laufdienst.mit_pipefail(b), b)
 
 
-@unittest.skipUnless(SH, "keine sh/bash auf diesem Rechner")
-class EchterWeg(unittest.TestCase):
+def _pfad_ohne_sh():
+    """PATH wie nach dem Dienst-Neustart (A2332): ohne jeden Ordner, in dem ein sh liegt (also ohne Git\\usr\\bin)."""
+    return os.pathsep.join(o for o in os.environ.get("PATH", "").split(os.pathsep)
+                           if o and not (os.path.isfile(os.path.join(o, "sh.exe")) or os.path.isfile(os.path.join(o, "sh"))))
+
+
+class ShSuche(unittest.TestCase):
+    """A2332: Fehlt Git\\usr\\bin im PATH, nahm der Test system32\\bash (WSL) – auch der grüne Fall wurde rot."""
+
     def setUp(self):
         self.ordner = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.ordner.cleanup)
-        u = mock.patch.dict(os.environ, {"AMW_DB": os.path.join(self.ordner.name, "amw.db"), "LOCALAPPDATA": os.path.join(self.ordner.name, "lad")})
+
+    def git_baum(self, basis, git_unter, sh_unter):
+        git = os.path.join(basis, "Git", *git_unter, "git.exe")
+        sh = os.path.join(basis, "Git", *sh_unter, "sh.exe")
+        for datei in (git, sh):
+            os.makedirs(os.path.dirname(datei), exist_ok=True)
+            open(datei, "wb").close()
+        return git, sh
+
+    def test_wsl_bash_wird_erkannt(self):
+        self.assertTrue(_ist_wsl(r"C:\WINDOWS\system32\bash.EXE"))
+        self.assertTrue(_ist_wsl(r"C:\Users\x\AppData\Local\Microsoft\WindowsApps\bash.exe"))
+        self.assertFalse(_ist_wsl(r"C:\Program Files\Git\usr\bin\sh.exe"))
+        self.assertFalse(_ist_wsl("/usr/bin/sh"))
+
+    def test_ohne_sh_im_pfad_git_sh_neben_git_statt_wsl(self):
+        for nr, (git_unter, sh_unter) in enumerate(((["cmd"], ["usr", "bin"]), (["cmd"], ["bin"]), (["mingw64", "bin"], ["usr", "bin"]))):
+            with self.subTest(git=git_unter, sh=sh_unter):
+                git, sh = self.git_baum(os.path.join(self.ordner.name, str(nr)), git_unter, sh_unter)
+                wege = {"sh": None, "bash": r"C:\WINDOWS\system32\bash.EXE", "git": git}
+                with mock.patch.object(shutil, "which", side_effect=lambda n, *a, **k: wege.get(n)):
+                    self.assertEqual(os.path.normcase(os.path.realpath(git_sh())), os.path.normcase(os.path.realpath(sh)))
+
+    def test_nur_wsl_und_kein_git_heisst_ueberspringen(self):
+        wege = {"sh": None, "bash": r"C:\WINDOWS\system32\bash.EXE", "git": None}
+        with mock.patch.object(shutil, "which", side_effect=lambda n, *a, **k: wege.get(n)):
+            self.assertIsNone(git_sh())
+
+    def test_sh_im_pfad_hat_vorrang(self):
+        wege = {"sh": r"C:\Program Files\Git\usr\bin\sh.EXE", "bash": r"C:\WINDOWS\system32\bash.EXE", "git": None}
+        with mock.patch.object(shutil, "which", side_effect=lambda n, *a, **k: wege.get(n)):
+            self.assertEqual(git_sh(), wege["sh"])
+
+    @unittest.skipUnless(shutil.which("git"), "kein git auf diesem Rechner")
+    def test_echter_pfad_ohne_git_usr_bin(self):
+        with mock.patch.dict(os.environ, {"PATH": _pfad_ohne_sh()}):
+            if not shutil.which("git"):
+                self.skipTest("git liegt nur neben sh im PATH")
+            sh = git_sh()
+        if sh is None:
+            self.skipTest("kein Git-sh neben git")
+        self.assertFalse(_ist_wsl(sh), sh)
+        self.assertTrue(os.path.isfile(sh), sh)
+
+
+@unittest.skipUnless(SH, "keine Git-sh auf diesem Rechner")
+class EchterWeg(unittest.TestCase):
+    @staticmethod
+    def sh_ordner():
+        """A2332: Ordner der Git-sh (und Git\\usr\\bin) vorn in den PATH – sonst findet die sh grep/cut nicht, wenn Git\\usr\\bin fehlt."""
+        ordner = os.path.dirname(SH)
+        wege = [ordner]
+        usr_bin = os.path.join(os.path.dirname(ordner), "usr", "bin")
+        if os.path.basename(ordner).lower() == "bin" and os.path.isdir(usr_bin):
+            wege.append(usr_bin)
+        return wege
+
+    def setUp(self):
+        self.ordner = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(self.ordner.cleanup)
+        u = mock.patch.dict(os.environ, {"AMW_DB": os.path.join(self.ordner.name, "amw.db"), "LOCALAPPDATA": os.path.join(self.ordner.name, "lad"),
+                                         "PATH": os.pathsep.join([*self.sh_ordner(), os.environ.get("PATH", "")])})
         u.start()
         self.addCleanup(u.stop)
         self.con = db.anlegen(os.environ["AMW_DB"])
