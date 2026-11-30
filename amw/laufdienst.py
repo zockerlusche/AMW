@@ -13,6 +13,8 @@
 - Frist eines Gesamtlaufs (A2051): ohne --frist gilt die Projekt-Einstellung gesamtlauf_frist_min (Vorgabe 60, 0 = keine); das
   Ende geht als AMW_LAUF_ENDE an den Befehl (amw.testlauf hört kurz vorher auf und hält fest, was gerade läuft). Endet ein
   Gesamtlauf mit rc 124, bekommt der Lead eine Meldung mit dem zuletzt laufenden Modul.
+- Frist zählt nicht als rot (A2279): steht ein vom Dienst gerechneter Gesamtlauf an der Frist, reiht der Dienst denselben Befehl
+  einmal neu ein (Ereignis lauf_frist_neu, Wartegründe gehen mit, der Agent erfährt es); erst die zweite Frist meldet er dem Lead.
 """
 import json
 import logging
@@ -86,6 +88,45 @@ def frist_melden(con, pid, lid, agent, beschreibung, pfad, aufgabe_id=None):
             kern._posten(con, pid, "AMW", an, "meldung", kurz[:200], text, aufgabe_id=aufgabe_id)
     except kern.AmwFehler as e:
         log.warning("L%s: Frist-Meldung ging nicht: %s", lid, e)
+
+
+FRIST_NEU = "lauf_frist_neu"            # A2279: plan_ereignis {alt, neu} – ein Gesamtlauf an der Frist, einmal neu eingereiht
+
+
+def frist_neu_einreihen(con, l):
+    """A2279 (Lead F5419 A): ein vom Dienst gerechneter Gesamtlauf an der Frist zählt nicht als rot – einmal mit demselben Befehl im
+    selben Ordner neu einreihen (wer auf ihn wartete, wartet auf den neuen), der Agent erfährt es. Ist er selbst schon so ein
+    neuer Lauf, None: dann bekommt der Lead die Frist-Meldung. Rückgabe: Nummer des neuen Laufs oder None."""
+    from . import wartegrund
+    pid, lid = l["projekt_id"], l["id"]
+    for r in con.execute("SELECT text FROM plan_ereignis WHERE projekt_id = ? AND art = ?", (pid, FRIST_NEU)):
+        try:
+            if json.loads(r["text"] or "{}").get("neu") == lid:
+                return None                             # schon die Wiederholung – zweite Frist
+        except ValueError:
+            continue
+    try:
+        befehl = json.loads(l["befehl"] or "[]")
+    except ValueError:
+        befehl = []
+    if not befehl or not l["ordner"] or darf_ausfuehren(con, l):
+        return None
+    try:
+        neu = betrieb.lauf_start(con, pid, l["agent"], f"{l['beschreibung']} (neu nach der Frist von L{lid})"[:500], None, bool(l["schwer"]),
+                                 False, l["aufgabe_id"], warten=True, erwartet_min=l["erwartet_min"], braucht_gb=l["braucht_gb"],
+                                 befehl=befehl, ordner=l["ordner"], frist_min=l["frist_min"])
+    except kern.AmwFehler as e:
+        log.info("L%s: nach der Frist nicht neu eingereiht: %s", lid, e)
+        return None
+    with db.schreiben(con):
+        db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=FRIST_NEU, aufgabe_id=l["aufgabe_id"],
+                     text=json.dumps({"alt": lid, "neu": neu}))
+        wartegrund.lauf_ersetzen(con, pid, lid, neu)
+        kern._posten(con, pid, "AMW", l["agent"], "meldung", f"L{lid} an der Frist – als L{neu} einmal neu eingereiht"[:200],
+                     f"{betrieb.kurzfassung(l['beschreibung'], 160)}\nEin Gesamtlauf an der Frist zählt nicht als rot (A2279). L{neu} rechnet "
+                     "denselben Befehl im selben Ordner – nicht selbst starten. Steht auch er an der Frist, bekommt der Lead eine Meldung.",
+                     aufgabe_id=l["aufgabe_id"])
+    return neu
 
 
 def ergebnis_pfad(l):
@@ -232,7 +273,7 @@ def rechnen(lid):
                 break
         belegung.lauf_vergessen(lid)
         _abschliessen(con, l, rc_grund if grund else proc.returncode, pfad, grund, stand=stand)
-        if gesamt and (rc_grund if grund else proc.returncode) == RC_FRIST:
+        if gesamt and (rc_grund if grund else proc.returncode) == RC_FRIST and not frist_neu_einreihen(con, l):
             frist_melden(con, l["projekt_id"], lid, l["agent"], l["beschreibung"], pfad, l["aufgabe_id"])
     except Exception as e:                              # nie den Dienst stören – aber den Lauf nicht hängen lassen
         log.warning("L%s: %s: %s", lid, type(e).__name__, e)

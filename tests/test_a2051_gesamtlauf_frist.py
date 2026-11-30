@@ -79,8 +79,11 @@ class Frist(Grund):
         self.assertFalse(laufdienst.ist_gesamtlauf(self.con, self.pid, [f"{self.befehl} -k nur"], "x"))   # Teil-Lauf
 
     def test_dienst_gibt_das_ende_mit_und_meldet_rc_124_dem_lead(self):
-        lid = self.dienst_lauf(124)
+        erst = self.dienst_lauf(124)
         self.assertGreater(float(self.ende()), 0)                                             # AMW_LAUF_ENDE gesetzt (Vorgabe 60 min)
+        self.assertFalse([k for k in self.an_tl() if "an der Frist" in k[0]])                 # A2279: die erste Frist reiht einmal neu ein
+        lid = self.con.execute("SELECT id FROM lauf WHERE id > ?", (erst,)).fetchone()[0]
+        laufdienst.Laufdienst(self.con, starten=lambda ziel, *args: ziel(*args)).runde()
         m = [k for k in self.an_tl() if f"L{lid} Gesamtlauf an der Frist" in k[0]]
         self.assertEqual(len(m), 1, self.an_tl())
         self.assertIn("Läuft gerade: p0 test_rundgang", m[0][0])

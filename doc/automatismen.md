@@ -104,6 +104,15 @@ wird, wenn ein Meilenstein fertig ist und der Mensch ihn nach der Vorführung ab
   Projekt-Einstellung `gesamtlauf_frist_min` (Vorgabe 60, 0 = keine); ihr Ende geht als `AMW_LAUF_ENDE` an den Befehl, der
   45 s vorher selbst aufhört, je Prozess „Läuft gerade: …“ mit Modul, Test und Ausgabe schreibt und mit rc 124 endet. Bei rc 124
   bekommt der Lead eine Meldung mit dem zuletzt laufenden Modul – auch wenn der Dienst den Lauf rechnet.
+- **Wackelnde Tests (A2279):** Jedes rote Modul eines Gesamtlaufs läuft danach einmal im selben Lauf noch einmal, allein in einem
+  Prozess. Das gilt auch für ein Modul, das an der Zeitgrenze beendet wurde. Ist es dabei grün, zählt die Wiederholung: die
+  Ausgabe nennt das Modul mit „~~ wackelt: …“, und der Lauf kann grün sein. Ist es wieder rot, bleibt der Lauf rot. Ein roter
+  Lauf wird nie durch ein Grün in einem anderen Lauf grün. Nicht wiederholt werden die Wächter, ein Lauf an der Frist und ein
+  geänderter Baum. Je wackelndem Modul eines grünen Laufs merkt sich die AMW das Ereignis `test_wackelt`. Wackelt dasselbe
+  Modul zum zweiten Mal, bekommt der Lead eine Meldung; ein Paket legt die AMW nicht an. Ein Gesamtlauf an der Frist zählt nicht
+  als rot: das Bündel und der Dienst reihen ihn einmal neu ein, und erst die zweite Frist geht an den Lead (beim Bündel als
+  Abbruch ohne Release). Läufe, auf die ein Agent mit `amw lauf ausfuehren` selbst wartet, bleiben wie bisher. Ausgeliefert wird
+  nur rc 0. Hatte der grüne Bündel-Lauf wackelnde Module, nennt die Meldung an den Lead sie.
 - **Baum unverändert (A2055):** `amw.testlauf` merkt sich am Anfang HEAD und die geänderten und neuen Dateien des Repos (git
   status, ohne `daten/`, mit Größe und Zeit) und vergleicht am Ende. Weicht etwas ab, steht „!! Baum während des Laufs geändert:
   …“ in der Ausgabe, das Ergebnis ist „FAILED (baum geaendert …)“ und rc 3 – der Lauf ist kein Beleg (freigabereif und Kette

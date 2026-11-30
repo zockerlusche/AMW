@@ -49,6 +49,7 @@ SCHALTER = "buendel_ausliefern"
 BUENDEL_GRUND = "stapel:buendel"              # A2124: GRÜN im Bündelbetrieb – die Aufgabe wartet still auf das Bündel
 GEBAUT = ("web/inc/seite.html", "web/hilfe/*.json", "web/inc/VERSION")
 TEILUNGEN_MAX = 3
+RC_FRIST = 124                                            # A2279: Gesamtlauf an der Frist – wie laufdienst.RC_FRIST
 ZUSAMMENSETZEN_MAX = 20                       # Konflikte hintereinander, dann Halt (je Runde fällt ein Paket heraus)
 
 
@@ -504,6 +505,32 @@ class Lauf:
         return buendel.gesamtlauf_rechnen(self.con, self.pid, self.ziel, stand["sha"], f"Gesamtlauf Bündel {stand['version']} @{stand['sha'][:8]}",
                                           stand["aufgaben"][0], self.warte)
 
+    def gesamtlauf(self, stand):
+        """A2279 (Lead F5419 A): wie rechnen – ein Gesamtlauf an der Frist (rc 124) zählt aber nicht als rot: einmal neu über die
+        Schlange. Steht auch der zweite an der Frist, (None, Lauf, Grund) – der Ablauf bricht ab, der Lead bekommt die Meldung."""
+        rc, lid, grund = self.rechnen(stand)
+        if grund or rc != RC_FRIST:
+            return rc, lid, grund
+        self.schritt(f"Gesamtlauf L{lid} an der Frist – neu eingereiht", schritt="gesamtlauf", lauf=lid, rc=rc, sha=stand["sha"], neu_eingereiht=True)
+        rc2, lid2, grund2 = self.rechnen(stand)
+        if grund2 or rc2 != RC_FRIST:
+            return rc2, lid2, grund2
+        return None, lid2, f"Gesamtlauf {stand['version']} zweimal an der Frist (L{lid}, L{lid2}) – kein Release"
+
+    def wackler_melden(self, stand, lid, wie):
+        """A2279: der grüne Gesamtlauf hatte wackelnde Module (erst rot, bei der Wiederholung grün) – der Lead erfährt sie mit dem Bündel."""
+        from . import betrieb, laufdienst, testlauf
+        try:
+            with open(laufdienst.ergebnis_pfad(betrieb.lauf_zeile(self.con, self.pid, lid)), encoding="utf-8", errors="replace") as f:
+                module = list(dict.fromkeys(testlauf.wackler(f.read())))
+        except (OSError, TypeError, kern.AmwFehler):
+            return []
+        if module:
+            _melden(self.con, self.pid, f"Bündel {stand['version']} {wie} – wackelt: {', '.join(module)}"[:200],
+                    f"Gesamtlauf L{lid} grün auf {stand['sha'][:8]}; erst rot, bei der Wiederholung im selben Lauf grün: {', '.join(module)}.\n"
+                    "Der Lauf zählt als grün. Wackelt ein Modul zum zweiten Mal, kommt eine eigene Meldung.")
+        return module
+
     # Grün: Freigabe und Kette
     def freigeben(self, stand, lid):
         """GRÜN und Merge-OK der AMW je Paket auf den Bündel-Stand, dazu die Marke. Nur hier – kein Befehl, keine Seite."""
@@ -545,11 +572,13 @@ class Lauf:
             v = {"version": stand["version"], "sha": stand["sha"], "drin": stand["aufgaben"]}
             buendel.bereit_melden(self.con, self.pid, self.zweig, v, 0, lid, self.e["gesamtlauf_befehl"])
             self.schritt(f"bereit {stand['version']}", schritt="bereit", zweig=self.zweig, version=stand["version"], lauf=lid)
+            self.wackler_melden(stand, lid, "bereit")
             return "bereit"
         self.freigeben(stand, lid)
         self.kette(self.zweig, lid)
         self.schritt(f"ausgeliefert {stand['version']}", schritt="ausgeliefert", zweig=self.zweig, version=stand["version"], lauf=lid,
                      aufgaben=stand["aufgaben"])
+        self.wackler_melden(stand, lid, "ausgeliefert")
         return "ausgeliefert"
 
     def stand(self, r):
@@ -572,7 +601,7 @@ class Lauf:
                 return {"ok": False, "meldung": "Teilmenge lässt sich nicht genau so zusammensetzen"}
             s = self.stand(rr)
             _ereignis(self.con, self.pid, ART, schritt="teil", version=s["version"], sha=s["sha"], aufgaben=s["aufgaben"])   # A2294: wem sein Lauf gehört
-            rc, l, grund = self.rechnen(s)
+            rc, l, grund = self.gesamtlauf(s)                                            # A2279: Frist zählt nicht als rot
             if grund:
                 return {"ok": None, "meldung": grund}
             gelaufen[tuple(ids)] = (s, l)
@@ -612,7 +641,7 @@ class Lauf:
         s = self.stand(r)
         self.schritt(f"zusammengesetzt {s['version']}", schritt="zusammengesetzt", version=s["version"], sha=s["sha"], aufgaben=s["aufgaben"],
                      raus=s["raus"])
-        rc, lid, grund = self.rechnen(s)
+        rc, lid, grund = self.gesamtlauf(s)                                              # A2279: Frist einmal neu eingereiht
         if grund:
             raise Abbruch(f"Gesamtlauf: {grund}")
         self.schritt(f"Gesamtlauf L{lid} rc {rc}", schritt="gesamtlauf", lauf=lid, rc=rc, sha=s["sha"])

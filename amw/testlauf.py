@@ -24,6 +24,10 @@ Aufruf (der gesamtlauf_befehl der AMW): `python -X utf8 -m amw.testlauf` im Wurz
   ist FAILED und rc 3 – der Lauf gilt nicht als Beleg. Kein Git-Repo: keine Prüfung.
 - Wächter zuerst (A2103): die schnellen Module WAECHTER (Sperrliste, Zeilenenden, Texte, Hilfe, Befehlsreferenz …) laufen vor allen
   anderen in einem Prozess, zusammen unter 30 s. Ist einer rot, endet der Lauf sofort (FAILED, rc 1) – nicht erst nach 50 Minuten.
+- Wiederholung (A2279): jedes rote Modul (Fehlschlag, Fehler, lädt nicht, an der Zeitgrenze beendet) läuft nach allen anderen
+  einmal im selben Lauf, nacheinander in einem Prozess. Grün dabei: es zählt die Wiederholung, die Ausgabe nennt das Modul in
+  einer Zeile „~~ wackelt: modul …“, der Lauf kann grün sein. Rot auch dabei: rot wie bisher. Nicht wiederholt: die Wächter
+  (Sofort-Ende), ein Lauf an der Frist (rc 124), ein geänderter Baum (rc 3 – die Wiederholung ändert daran nichts).
 """
 import json
 import os
@@ -153,7 +157,7 @@ def arbeiter(namen, bericht):
 
     loader = unittest.TestLoader()
     runner = unittest.TextTestRunner(stream=sys.stdout, verbosity=1, resultclass=typing.cast(typing.Any, Ergebnis))
-    summe = {**{k: 0 for k in ZAEHLER}, "dauer": {}}
+    summe = {**{k: 0 for k in ZAEHLER}, "dauer": {}, "module": {}}
     for name in namen:
         modul[0] = name
         _stand_schreiben(stand, name)
@@ -176,6 +180,7 @@ def arbeiter(namen, bericht):
         summe["dauer"][name] = time.monotonic() - t0
         sys.stdout.flush()
         rot = any(summe[k] > vorher[k] for k in ("failures", "errors", "unexpected_successes"))
+        summe["module"][name] = {k: summe[k] - vorher[k] for k in ZAEHLER}     # A2279: je Modul – eine Wiederholung ersetzt sie
         _json_ersetzen(bericht, summe)
         with open(fortschritt, "a", encoding="utf-8") as f:
             f.write(json.dumps({"modul": name, "dauer": round(summe["dauer"][name], 1), "rot": rot}) + "\n")
@@ -250,6 +255,13 @@ class _Steuerung:
         self.basis = tempfile.mkdtemp(prefix="gl-")        # kurz und neutral: Tests suchen Texte wie „amw-test“ in Pfaden
         self.summe = {k: 0 for k in ZAEHLER}
         self.dauern, self.berichte, self.fertig, self.laufend = {}, [], 0, []
+        self.je_modul, self.rote = {}, []                  # A2279: Zähler je Modul und die roten Module (Reihenfolge des Endes)
+
+    def _rot(self, modul, zaehler=None):
+        if modul and modul not in self.rote:
+            self.rote.append(modul)
+        if modul and zaehler is not None:
+            self.je_modul[modul] = {**{k: 0 for k in ZAEHLER}, **zaehler}
 
     def starten(self, nr, namen, versuch=0):
         ordner = os.path.join(self.basis, f"p{nr}" + (f"-{versuch}" if versuch else ""))
@@ -261,7 +273,7 @@ class _Steuerung:
         env.update(TMP=os.path.join(ordner, "tmp"), TEMP=os.path.join(ordner, "tmp"), TMPDIR=os.path.join(ordner, "tmp"),
                    PYTHONIOENCODING="utf-8")
         logf = open(log, "w", encoding="utf-8", errors="replace")
-        browser = nr == 0 and bool(self.browser)
+        browser = (nr == 0 and bool(self.browser)) or nr == "r"      # A2279: die Wiederholung rechnet allein – normale Priorität
         # kein PYTHONPATH: Tests, die selbst Python in einem anderen Repo starten, fänden sonst dieses Paket tests (test_abnahme).
         # -u (A2051): die Ausgabe steht sofort in der Datei – auch wenn der Arbeiter an der Zeitgrenze beendet wird
         p = subprocess.Popen([sys.executable, "-u", "-X", "utf8", "-c", START.format(PAKET_WURZEL), "--arbeiter", liste, bericht],
@@ -290,6 +302,8 @@ class _Steuerung:
                 continue
             self.fertig += 1
             w["erledigt"].append(d["modul"])
+            if d.get("rot"):
+                self._rot(d["modul"])
             print(f"[{self.fertig}/{self.gesamt}] {d['modul']} {'ROT' if d.get('rot') else 'ok'} {d.get('dauer', 0):.1f}s (p{w['nr']})",
                   file=self.aus, flush=True)
 
@@ -322,6 +336,7 @@ class _Steuerung:
         for k in ZAEHLER:
             self.summe[k] += b[k]
         self.dauern.update(b["dauer"])
+        self.je_modul.update(b.get("module") or {})
         if b["failures"] or b["errors"] or b["unexpected_successes"]:   # die Fehlerberichte (=== FAIL/ERROR …) wie unittest
             self.berichte.append(f"\n=== Prozess {w['nr']}: {ergebnis_zeile(b)}\n" + "\n".join(_berichte(self._text(w))))
         return True
@@ -331,6 +346,9 @@ class _Steuerung:
         self._fortschritt(w)
         if not self._zaehlen(w) and w["namen"]:              # der Prozess starb ohne Bericht: zählt als Fehler, Ausgabe zeigen
             self.summe["errors"] += 1
+            offen = [m for m in w["namen"] if m not in w["erledigt"]] or list(w["namen"])
+            for i, m in enumerate(offen):                    # A2279: der Fehler gehört dem ersten offenen Modul, alle offenen wiederholen
+                self._rot(m, {"errors": 1} if i == 0 else None)
             self.berichte.append(f"\n=== Prozess {w['nr']} endete ohne Bericht (rc {w['proc'].returncode}) – Module: "
                                  f"{', '.join(w['namen'])}\n{self._text(w)[-20000:]}")
 
@@ -344,6 +362,7 @@ class _Steuerung:
         self._zaehlen(w)
         self.summe["errors"] += 1
         self.summe["ran"] += 1
+        self._rot(modul, {"errors": 1, "ran": 1})          # A2279: auch ein Modul an der Zeitgrenze wird wiederholt
         self.berichte.append("=" * 70 + f"\nERROR: {test or modul} ({warum}: Prozess p{w['nr']} seit {still:.0f} s still – beendet)\n"
                              + "-" * 70 + f"\nModul {modul}. Bisherige Ausgabe des Arbeiters:\n{self._text(w)[-8000:]}\n")
         rest = [m for m in w["namen"] if m not in w["erledigt"] and m != modul]
@@ -418,6 +437,35 @@ def baum_unterschied(vorher, nachher):
     return aus
 
 
+WACKELT = "~~ wackelt:"                                   # A2279: Zeile je Modul, das erst rot, bei der Wiederholung grün war
+
+
+def wiederholen(s, warten):
+    """A2279 (Marcel 00:42, Lead F5419 A): die roten Module des ersten Durchgangs einmal im selben Lauf, nacheinander in einem
+    Prozess. Ihre Zähler aus dem ersten Durchgang fallen weg, die der Wiederholung zählen – grün bei der Wiederholung heißt
+    „wackelt“, rot bleibt rot. Die Fehlerberichte beider Durchgänge bleiben stehen. Rückgabe (Frist erreicht, [wackelnde Module])."""
+    rote, erst, berichte = list(s.rote), dict(s.summe), s.berichte
+    alt = {m: s.je_modul.get(m) or {} for m in rote}
+    s.summe, s.berichte, s.rote = {k: 0 for k in ZAEHLER}, [], []
+    s.gesamt += len(rote)
+    print(f"=== Wiederholung: {len(rote)} rote{'s' if len(rote) == 1 else ''} Modul{'e' if len(rote) != 1 else ''} einmal im selben Lauf:"
+          f" {', '.join(rote)}", file=s.aus, flush=True)
+    s.starten("r", rote)
+    frist = warten()
+    noch = set(s.rote)
+    zweite = s.summe
+    s.summe = {k: erst[k] - sum(alt[m].get(k, 0) for m in rote) + zweite[k] for k in ZAEHLER}
+    s.berichte = ([f"\n=== Erster Durchgang (die roten Module liefen danach noch einmal: {', '.join(rote)})"] + berichte
+                  + ([f"\n=== Wiederholung – noch rot: {', '.join(m for m in rote if m in noch)}"] + s.berichte if s.berichte else []))
+    s.rote = [m for m in rote if m in noch]
+    return frist, ([] if frist else [m for m in rote if m not in noch])
+
+
+def wackler(text):
+    """A2279: die Module, die in diesem Lauf wackelten (Zeilen „~~ wackelt: modul …“ der Ausgabe) – für Meldungen."""
+    return [z[len(WACKELT):].split()[0] for z in (text or "").splitlines() if z.startswith(WACKELT) and z[len(WACKELT):].split()]
+
+
 def steuern(n=None, wurzel=".", aus=sys.stdout, dauer_datei=None, grenze_s=None, ende=None):
     t0 = time.monotonic()
     baum = baum_stand(wurzel)                             # A2055
@@ -448,10 +496,13 @@ def steuern(n=None, wurzel=".", aus=sys.stdout, dauer_datei=None, grenze_s=None,
     rot = bool(s.summe["failures"] or s.summe["errors"] or s.summe["unexpected_successes"])
     if rot and not frist:
         print(f"!! Wächter rot – Gesamtlauf nach {time.monotonic() - t0:.0f} s abgebrochen, {sum(len(g) for g in gruppen)} Module nicht gelaufen", file=aus, flush=True)
+    wackler = []
     if not rot and not frist:
         for i, namen in enumerate(gruppen):
             s.starten(i, namen)
         frist = warten()
+        if s.rote and not frist:                          # A2279: jedes rote Modul einmal im selben Lauf, nacheinander
+            frist, wackler = wiederholen(s, warten)
     for b in s.berichte:
         print(b, file=aus)
     dauern_schreiben(s.dauern, dauer_datei)
@@ -461,6 +512,8 @@ def steuern(n=None, wurzel=".", aus=sys.stdout, dauer_datei=None, grenze_s=None,
     if geaendert:                                         # A2055: der geprüfte Stand ist nicht mehr der, der im Baum liegt
         print(f"!! Baum während des Laufs geändert: {', '.join(geaendert[:20])}" + (f" … und {len(geaendert) - 20} weitere"
               if len(geaendert) > 20 else "") + " – dieser Lauf gilt nicht als Beleg", file=aus)
+    for m in wackler:
+        print(f"{WACKELT} {m} – im ersten Durchgang rot, bei der Wiederholung grün", file=aus)
     print(f"Ran {s.summe['ran']} tests in {time.monotonic() - t0:.3f}s\n", file=aus)
     zeile = ergebnis_zeile(s.summe)
     if geaendert:

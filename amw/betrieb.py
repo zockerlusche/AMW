@@ -1326,7 +1326,55 @@ def lauf_ende(con, pid, agent, lid, rc, ergebnis=None, abgebrochen=False, speich
         freigabereif.nach_lauf(con, pid, lid)
     except Exception:                                # noqa: BLE001 – eine Meldung darf das Lauf-Ende nie aufhalten
         pass
+    try:                                             # A2279: wackelnde Module merken, beim zweiten Mal erfährt es der Lead
+        wackeln_merken(con, pid, lid)
+    except Exception:                                # noqa: BLE001 – wie oben: nie das Lauf-Ende aufhalten
+        import logging
+        logging.getLogger("amw.betrieb").warning("L%s: wackelnde Tests nicht gemerkt", lid, exc_info=True)
     return warteschlange(con, pid, speicher_frei)
+
+
+WACKELT = "test_wackelt"                              # A2279: plan_ereignis je Modul, das im Gesamtlauf erst rot, dann grün war
+
+
+def wackeln_merken(con, pid, lid):
+    """A2279 (B2942): nennt die Ausgabe eines grünen Laufs (rc 0) Module mit „wackelt“ (amw.testlauf), je Modul ein Ereignis
+    test_wackelt {modul, lauf}. Wackelt dasselbe Modul nicht zum ersten Mal, bekommt der Lead eine Meldung – kein Paket.
+    Rückgabe: [(modul, [frühere Läufe])] der Module, die schon einmal wackelten."""
+    from . import laufdienst, testlauf
+    l = con.execute("SELECT * FROM lauf WHERE id = ? AND projekt_id = ?", (lid, pid)).fetchone()
+    if not l or l["status"] != "fertig" or l["rc"] != 0:
+        return []
+    try:
+        with open(laufdienst.ergebnis_pfad(l), encoding="utf-8", errors="replace") as f:
+            module = list(dict.fromkeys(testlauf.wackler(f.read())))
+    except OSError:
+        return []
+    wieder = []
+    with db.schreiben(con):
+        for m in module:
+            frueher = []
+            for r in con.execute("SELECT text FROM plan_ereignis WHERE projekt_id = ? AND art = ? ORDER BY id", (pid, WACKELT)):
+                try:
+                    d = json.loads(r["text"] or "{}")
+                except ValueError:
+                    continue
+                if d.get("modul") == m and d.get("lauf") != lid:
+                    frueher.append(d.get("lauf"))
+            db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=WACKELT, aufgabe_id=l["aufgabe_id"],
+                         text=json.dumps({"modul": m, "lauf": lid}, ensure_ascii=False))
+            if frueher:
+                wieder.append((m, frueher))
+        an = kern.lead(con, pid)
+        for m, frueher in wieder:
+            if not an:
+                break
+            laeufe = ", ".join(f"L{x}" for x in [*frueher, lid])
+            kern._posten(con, pid, "AMW", an, "meldung", f"Test {m} wackelt zum {len(frueher) + 1}. Mal ({laeufe})"[:200],
+                         f"Im Gesamtlauf L{lid} war {m} erst rot und bei der Wiederholung grün – das ist schon das {len(frueher) + 1}. Mal "
+                         f"({laeufe}). Der Lauf zählt als grün; ob der Test stabilisiert werden soll, entscheidet der Lead (kein Paket angelegt).",
+                         aufgabe_id=l["aufgabe_id"])
+    return wieder
 
 
 # --- Prüfungen -----------------------------------------------------------------------------------
