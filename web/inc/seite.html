@@ -5180,9 +5180,6 @@ async function sichtThemen() {
   let offen = zustand.themaOffen ?? (schmal ? null : liste[0].id);                     /* Auflage (a): am Handy zuerst die Liste */
   const raster = el("div", { class: "th-raster" + (zustand.themaOffen ? " offen" : "") });
   const links = el("div", { class: "th-liste" }), rechts = el("div", { class: "th-thema" });
-  const thLiest = g => t("th2_gegenlesen", { z: new Date(g.seit_utc).toLocaleTimeString(gebiet(), { hour: "2-digit", minute: "2-digit" }) });
-  const thEinw = e => e.an_dich ? t("th2_einwaende_an_dich", { n: e.anzahl })                              /* TH163 F4 (c) */
-    : e.anzahl === 1 ? t("th2_einwand_offen1") : t("th2_einwaende_offen", { n: e.anzahl });                 /* A2305 */
   const etikett = z => el("span", { class: "th-status " + (z.markiert ? "loeschen" : z.status) }, z.markiert ? t("th2_markiert") : t("th2_" + z.status));
   const zeichneListe = () => links.replaceChildren(...liste.map(x => el("div", {
     class: "th-zeile" + (x.id === offen ? " gewaehlt" : "") + (x.zustand.markiert ? " markiert" : ""), "data-th": x.id,
@@ -5646,6 +5643,12 @@ function pwAuftragMehr(p) {
   return text;
 }
 function pwOeffne(was) { zustand.pwFenster = was; pwFensterZeichnen(); }
+/* Grund ohne Freigeben-Knopf in einem Satz – Themen-Seite und Projektweg (A2345) zeigen dieselben Texte */
+function thLiest(g) { return t("th2_gegenlesen", { z: new Date(g.seit_utc).toLocaleTimeString(gebiet(), { hour: "2-digit", minute: "2-digit" }) }); }
+function thEinw(e) {
+  return e.an_dich ? t("th2_einwaende_an_dich", { n: e.anzahl })                                           /* TH163 F4 (c) */
+    : e.anzahl === 1 ? t("th2_einwand_offen1") : t("th2_einwaende_offen", { n: e.anzahl });                 /* A2305 */
+}
 function pwFensterZeichnen() {
   document.getElementById("pjw-fenster")?.remove();
   const w = zustand.pwFenster, d = zustand.pwDaten; if (!w || !d || zustand.sicht !== "projektweg") return;
@@ -5697,6 +5700,8 @@ function pwFensterZeichnen() {
   if (w.art === "thema") {
     const x = d.konzept.themen.find(y => y.id === w.id) || {};
     if ((x.ja_fehlt || []).length) teile.push(el("div", { class: "th-grund" }, t("th2_ja_fehlt", { x: x.ja_fehlt.join(", ") })));   /* A2331: nur angezeigt */
+    if (x.gegenlesen) teile.push(el("div", { class: "th-grund" }, thLiest(x.gegenlesen)));                  /* A2345: warum (noch) kein Knopf */
+    if (x.einwaende_offen) teile.push(el("div", { class: "th-grund th-einwaende" }, thEinw(x.einwaende_offen)));
     if (x.freigeben && !API) teile.push(pwHandlungen(pwKnopf(t("th2_h_freigeben"), async () => {   /* A2331: der Mensch gibt auch im Projektweg frei */
       const s = await holen(`/api/thema?id=${x.id}`).catch(() => null);                      /* wie auf der Themen-Seite: Hinweis, wenn es das Konzept schließt */
       if ((s?.tor?.schliesst || []).includes("freigeben") && !await rueckfrage(t("th2_tor_frage"), { ja: t("th2_h_freigeben") })) return;
