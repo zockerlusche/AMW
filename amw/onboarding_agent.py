@@ -1,4 +1,7 @@
-"""Onboarding-Agent – Kleinprobe (A2339, TH177 F6/F7, W2515/W2516/W2518; KR4).
+"""Onboarding-Agent (A2339 Kleinprobe, A2340 Sitzung je Assistent; TH177 F6/F7, W2515/W2516/W2518; KR4).
+
+A2340 (unten „Sitzung je Assistent“): Zustand je Sitzung als Datei, jede Frage ein Zug der SDK-Sitzung in einem eigenen
+Prozess mit dem Python der SDK-venv, Aufrufe POST /api/onboarding/… der Workbench am PC (api()).
 
 Ein SDK-Agent (Claude Agent SDK, A2323: läuft nur mit dem Python der SDK-venv, Projekt-Einstellung sdk_python) mit festem
 Auftrag aus amw/vorlagen/onboarding-agent.md und NUR den Werkzeugen des Assistenten:
@@ -267,7 +270,9 @@ def server(w):
     return create_sdk_mcp_server(SERVER, tools=werkzeuge)
 
 
-def optionen(w, modell, effort, abgelehnt):
+def optionen(w, modell, effort, abgelehnt, sitzung=None, fortsetzen=False, cwd=None, budget=3.0):
+    """sitzung/fortsetzen (A2340): neue SDK-Sitzung mit fester Kennung oder die bisherige fortsetzen (Verlauf bleibt);
+    cwd fest je Sitzung – das SDK legt den Verlauf je Arbeitsordner ab, der Bestand-Ordner darf sich dazwischen ändern."""
     from claude_agent_sdk import ClaudeAgentOptions, HookMatcher, PermissionResultAllow, PermissionResultDeny  # pyright: ignore[reportMissingImports]
 
     async def darf(name, eingabe, _ctx):
@@ -287,8 +292,8 @@ def optionen(w, modell, effort, abgelehnt):
     return ClaudeAgentOptions(
         model=modell, effort=effort, system_prompt=prompt_laden(), tools=[], allowed_tools=list(ERLAUBT),
         mcp_servers={SERVER: server(w)}, strict_mcp_config=True, setting_sources=[], can_use_tool=darf,
-        hooks={"PreToolUse": [HookMatcher(hooks=[zweite_linie])]}, cwd=w.wurzel or os.getcwd(), max_turns=30,
-        max_budget_usd=3.0)
+        hooks={"PreToolUse": [HookMatcher(hooks=[zweite_linie])]}, cwd=cwd or w.wurzel or os.getcwd(), max_turns=30,
+        max_budget_usd=budget, **({"resume": sitzung} if sitzung and fortsetzen else {"session_id": sitzung} if sitzung else {}))
 
 
 async def gespraech(w, schritte, modell="claude-opus-5-5", effort="low", mensch=None):
@@ -432,8 +437,251 @@ def protokoll_md(e):
     return "\n".join(z)
 
 
+# --- Sitzung je Assistent (A2340, TH177 F7 ONBOARDING-AGENT) -----------------------------------------------------------
+# Der Dienst (AMW-Python) hält je Assistent einen Zustand als Datei unter <Datenordner>/onboarding/<id>.json: Felder (was der
+# Mensch eingetragen oder übernommen hat), Vorschläge des Agenten, gewählter Bestand-Ordner, Verlauf, Kosten und die Kennung
+# der SDK-Sitzung. Jede Frage rechnet ein eigener Prozess mit dem Python der SDK-venv (Projekt-Einstellung sdk_python) als
+# ein Zug der SDK-Sitzung (resume) – der Verlauf bleibt bei Abbruch, „pausiert“ und nach einem Neustart des Dienstes.
+# Antworten im Chat und Eingaben im Feld füllen denselben Zustand. Der Agent liest und schlägt vor; übernehmen, anlegen,
+# Schlüssel, einschalten, starten und löschen klickt der Mensch – dafür hat der Agent kein Werkzeug.
+MODELL, EFFORT = "claude-opus-5-5", "low"            # Probe A2339: Opus hält „eine Frage mit Vorschlag“ am besten
+SITZUNG_GRENZE_USD = 3.0                             # Notgrenze je Sitzung (wie in der Probe)
+ZUG_FRIST_S = 300
+FELD_NAMEN = {"name": "Name", "kennung": "Kennung", "beschreibung": "Beschreibung", "sprache": "Sprache",
+              "projektordner": "Projektordner"}
+_SID = re.compile(r"^[0-9a-f]{32}$")
+_SPERREN = {}
+
+
+def _ordner_sitzungen():
+    from . import db
+    return os.path.join(os.path.dirname(os.path.abspath(db.db_pfad())), "onboarding")
+
+
+def _datei(sid):
+    from . import kern
+    if not isinstance(sid, str) or not _SID.match(sid):
+        raise kern.AmwFehler("Diese Onboarding-Sitzung gibt es nicht")
+    return os.path.join(_ordner_sitzungen(), sid + ".json")
+
+
+def _jetzt():
+    import datetime
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def neu():
+    """Neue Sitzung (noch ohne SDK-Lauf – der erste Zug legt sie an)."""
+    import uuid
+    z = {"id": uuid.uuid4().hex, "angelegt_utc": _jetzt(), "felder": {k: "" for k in FELDER}, "vorschlaege": {},
+         "ordner": None, "ordner_neu": False, "sdk_sitzung": None, "verlauf": [], "kosten_usd": 0.0}
+    speichern(z)
+    return z
+
+
+def laden(sid):
+    from . import kern
+    try:
+        with open(_datei(sid), encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        raise kern.AmwFehler("Diese Onboarding-Sitzung gibt es nicht") from None
+
+
+def speichern(z):
+    os.makedirs(_ordner_sitzungen(), exist_ok=True)
+    ziel = _datei(z["id"])
+    with open(ziel + ".neu", "w", encoding="utf-8", newline="\n") as f:
+        json.dump(z, f, ensure_ascii=False, indent=1)
+    os.replace(ziel + ".neu", ziel)                   # nie halb geschrieben
+
+
+def sicht(z):
+    """Was die Oberfläche bekommt."""
+    return {"id": z["id"], "felder": z["felder"], "vorschlaege": z["vorschlaege"], "ordner": z["ordner"],
+            "verlauf": z["verlauf"], "kosten_usd": round(z["kosten_usd"], 4), "grenze_usd": SITZUNG_GRENZE_USD,
+            "laeuft": z["id"] in _SPERREN and _SPERREN[z["id"]].locked()}
+
+
+def _feld(feld):
+    from . import kern
+    if feld not in FELDER:
+        raise kern.AmwFehler(f"Unbekanntes Feld {feld} – Felder: {', '.join(FELDER)}")
+    return feld
+
+
+def feld_setzen(z, feld, wert):
+    """Der Mensch trägt direkt ins Feld ein – gilt vor jedem Vorschlag; ein gleicher Vorschlag ist damit erledigt."""
+    wert = str(wert or "").strip()
+    if _GEHEIM.search(wert):
+        from . import kern
+        raise kern.AmwFehler("Das sieht nach einem Schlüssel aus – so etwas gehört in kein Feld")
+    z["felder"][_feld(feld)] = wert
+    if (z["vorschlaege"].get(feld) or {}).get("wert") == wert:
+        z["vorschlaege"].pop(feld)
+    return z
+
+
+def uebernehmen(z, feld):
+    """Klick des Menschen auf „Übernehmen“ am Vorschlag."""
+    from . import kern
+    v = z["vorschlaege"].get(_feld(feld))
+    if not v:
+        raise kern.AmwFehler(f"Zu {FELD_NAMEN[feld]} gibt es keinen Vorschlag")
+    return feld_setzen(z, feld, v["wert"])
+
+
+def ordner_setzen(z, ordner):
+    """Den Bestand-Ordner wählt der Mensch (Ordnerdialog oder Feld) – erst dann kann der Agent sichten."""
+    from . import kern
+    p = os.path.realpath((ordner or "").strip().strip('"'))
+    if not ordner or not os.path.isdir(p):
+        raise kern.AmwFehler(f"Den Ordner gibt es nicht: {ordner}")
+    z["ordner"], z["ordner_neu"] = p, True
+    return z
+
+
+def _sdk_python(con, pid):
+    from . import kern
+    r = con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (pid,)).fetchone()
+    py = json.loads((r[0] if r else None) or "{}").get("sdk_python")
+    if not py or not os.path.isfile(py):
+        raise kern.AmwFehler("Für den Onboarding-Agenten fehlt das Python der SDK-venv (Einstellung sdk_python)")
+    return py
+
+
+STARTER = "import sys; sys.path.insert(0, sys.argv[1]); from amw import onboarding_agent as o; sys.exit(o.main(sys.argv[2:]))"
+
+
+def _zug_im_prozess(py, z, text):
+    """Ein Zug in einem eigenen Prozess mit dem Python der SDK-venv (der Dienst kann das SDK nicht laden)."""
+    import subprocess
+    from . import db
+    arbeit = os.path.join(_ordner_sitzungen(), z["id"])                 # fester Arbeitsordner der SDK-Sitzung
+    os.makedirs(arbeit, exist_ok=True)
+    ein, aus = os.path.join(arbeit, "zug-ein.json"), os.path.join(arbeit, "zug-aus.json")
+    with open(ein, "w", encoding="utf-8", newline="\n") as f:
+        json.dump({"zustand": z, "text": text, "modell": MODELL, "effort": EFFORT, "arbeit": arbeit,
+                   "budget": max(SITZUNG_GRENZE_USD - z["kosten_usd"], 0.05)}, f, ensure_ascii=False)
+    if os.path.exists(aus):
+        os.replace(aus, aus + ".vorher")             # nie ein altes Ergebnis lesen
+    r = subprocess.run([py, "-I", "-c", STARTER, db.CODE, "zug", ein, aus], cwd=arbeit, capture_output=True, text=True,
+                       encoding="utf-8", errors="replace", timeout=ZUG_FRIST_S, stdin=subprocess.DEVNULL,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    if not os.path.exists(aus):
+        return {"fehler": f"Der Agent hat nicht geantwortet (rc {r.returncode}): {(r.stderr or r.stdout or '').strip()[-300:]}"}
+    with open(aus, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def frage(con, pid, sid, text, laeufer=None):
+    """Der Mensch schreibt im Chat (oder klickt „?“). Ein Zug zur Zeit je Sitzung; Kosten zählen zusammen."""
+    import threading
+    from . import kern
+    text = str(text or "").strip()
+    if not text:
+        raise kern.AmwFehler("Leere Nachricht")
+    sperre = _SPERREN.setdefault(sid, threading.Lock())
+    if not sperre.acquire(blocking=False):
+        raise kern.AmwFehler("Der Agent antwortet noch – einen Moment")
+    try:
+        z = laden(sid)
+        if z["kosten_usd"] >= SITZUNG_GRENZE_USD:
+            raise kern.AmwFehler(f"Diese Sitzung hat ihre Grenze von {SITZUNG_GRENZE_USD:g} $ erreicht – Felder selbst ausfüllen")
+        anfrage = (f"Ich habe den Ordner mit dem Bestand gewählt: {z['ordner']}\n\n" if z["ordner_neu"] else "") + text
+        t0 = time.monotonic()
+        e: dict = (laeufer or _zug_im_prozess)(None if laeufer else _sdk_python(con, pid), z, anfrage)
+        z["verlauf"].append({"wer": "mensch", "text": text, "zeit_utc": _jetzt()})
+        if e.get("fehler"):
+            z["verlauf"].append({"wer": "amw", "text": e["fehler"], "zeit_utc": _jetzt()})
+        else:
+            z["verlauf"].append({"wer": "agent", "text": e.get("antwort") or "", "zeit_utc": _jetzt(),
+                                 "kosten_usd": e.get("kosten_usd") or 0.0, "dauer_s": round(time.monotonic() - t0, 1)})
+            z["vorschlaege"] = {k: v for k, v in (e.get("vorschlaege") or {}).items() if k in FELDER}
+            z["sdk_sitzung"] = e.get("sdk_sitzung") or z["sdk_sitzung"]
+            z["ordner_neu"] = False
+        z["kosten_usd"] = round(z["kosten_usd"] + float(e.get("kosten_usd") or 0.0), 4)
+        speichern(z)
+        return z
+    finally:
+        sperre.release()
+
+
+def erklaeren(con, pid, sid, feld, laeufer=None):
+    """„?“ am Feld: der Agent erklärt genau dieses Feld, kurz und auf das Projekt bezogen."""
+    return frage(con, pid, sid, f"Was bedeutet das Feld {FELD_NAMEN[_feld(feld)]}?", laeufer)
+
+
+def api(con, pid, weg, daten):
+    """POST /api/onboarding/<aktion> der Workbench am PC: neu | zeigen | frage | erklaeren | feld | uebernehmen | ordner."""
+    aktion = weg.rsplit("/", 1)[-1]
+    if aktion == "neu":
+        return sicht(neu())
+    sid = daten.get("id")
+    if aktion == "frage":
+        return sicht(frage(con, pid, sid, daten.get("text")))
+    if aktion == "erklaeren":
+        return sicht(erklaeren(con, pid, sid, daten.get("feld")))
+    z = laden(sid)
+    if aktion == "zeigen":
+        return sicht(z)
+    if aktion in ("feld", "uebernehmen", "ordner"):
+        if z["id"] in _SPERREN and _SPERREN[z["id"]].locked():
+            from . import kern
+            raise kern.AmwFehler("Der Agent antwortet noch – einen Moment")
+        {"feld": lambda: feld_setzen(z, daten.get("feld"), daten.get("wert")),
+         "uebernehmen": lambda: uebernehmen(z, daten.get("feld")),
+         "ordner": lambda: ordner_setzen(z, daten.get("ordner"))}[aktion]()
+        speichern(z)
+        return sicht(z)
+    raise LookupError(weg)
+
+
+# --- ein Zug in der SDK-venv -------------------------------------------------------------------------------------------
+async def _ein_zug(w, text, modell, effort, sitzung, fortsetzen, cwd, budget):
+    from claude_agent_sdk import AssistantMessage, ClaudeSDKClient, ResultMessage, TextBlock  # pyright: ignore[reportMissingImports]
+    abgelehnt, antwort, r = [], [], None
+    async with ClaudeSDKClient(optionen(w, modell, effort, abgelehnt, sitzung, fortsetzen, cwd, budget)) as c:
+        await c.query(text)
+        async for m in c.receive_response():
+            if isinstance(m, AssistantMessage):
+                antwort += [b.text for b in m.content if isinstance(b, TextBlock)]
+            elif isinstance(m, ResultMessage):
+                r = m
+    return {"antwort": "\n".join(antwort).strip(), "kosten_usd": round((r.total_cost_usd or 0.0) if r else 0.0, 4),
+            "sdk_sitzung": (getattr(r, "session_id", None) if r else None) or sitzung, "abgelehnt": abgelehnt,
+            "fehler": "Der Agent hat abgebrochen" if r is not None and r.is_error and not antwort else None}
+
+
+def zug_rechnen(eingabe, gespraech=None):
+    """Ein Zug aus dem Zustand: Werkzeuge mit Feldern/Vorschlägen/Ordner der Sitzung, Antwort und neue Vorschläge zurück.
+    gespraech(w, text, modell, effort, sitzung, fortsetzen, cwd, budget) – Vorgabe: das SDK (Tests: eine Attrappe)."""
+    import asyncio
+    import uuid
+    z = eingabe["zustand"]
+    w = Werkzeuge(z.get("ordner"), z.get("felder"))
+    w.vorschlaege = dict(z.get("vorschlaege") or {})
+    sitzung = z.get("sdk_sitzung") or str(uuid.uuid4())
+    lauf = (gespraech or _ein_zug)(w, eingabe["text"], eingabe.get("modell") or MODELL, eingabe.get("effort") or EFFORT,
+                                   sitzung, bool(z.get("sdk_sitzung")), eingabe.get("arbeit"), eingabe.get("budget") or SITZUNG_GRENZE_USD)
+    e = asyncio.run(lauf) if asyncio.iscoroutine(lauf) else lauf
+    return {**e, "vorschlaege": w.vorschlaege, "aufrufe": w.aufrufe}
+
+
 def main(argv=None):
     import argparse
+    argv = list(argv if argv is not None else __import__("sys").argv[1:])
+    if argv[:1] == ["zug"]:                          # A2340: python -I -c STARTER <code> zug <ein.json> <aus.json>
+        with open(argv[1], encoding="utf-8") as f:
+            eingabe = json.load(f)
+        try:
+            e = zug_rechnen(eingabe)
+        except Exception as x:                       # noqa: BLE001 – der Dienst bekommt den Fehler als Text
+            e = {"fehler": f"{type(x).__name__}: {x}"}
+        with open(argv[2] + ".neu", "w", encoding="utf-8", newline="\n") as f:
+            json.dump(e, f, ensure_ascii=False)
+        os.replace(argv[2] + ".neu", argv[2])
+        return 0 if not e.get("fehler") else 1
     p = argparse.ArgumentParser(prog="onboarding_agent")
     p.add_argument("aktion", choices=["probe"])
     p.add_argument("--bestand", required=True, help="Ordner des Bestands; mit --beispiel wird dort der Beispiel-Bestand angelegt")

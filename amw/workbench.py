@@ -1849,7 +1849,11 @@ def baue_handler(port, token, netz=None):
             try:
                 con = db.verbinde()
                 try:                                  # A1979: erst die Verbindung schließen, dann antworten – sonst hält der
-                    code, aus = 200, aktionen.ausfuehren(con, self._projekt(con, q), u.path, daten)   # Thread die Datei noch,
+                    if u.path.startswith("/api/onboarding/"):   # A2340: Onboarding-Agent – nur hier am PC, nie über den Abgleich
+                        from . import onboarding_agent
+                        code, aus = 200, onboarding_agent.api(con, self._projekt(con, q), u.path, daten)
+                    else:
+                        code, aus = 200, aktionen.ausfuehren(con, self._projekt(con, q), u.path, daten)   # Thread die Datei noch,
                 except aktionen.Ungueltig as e:       # wenn der Client schon weitermacht (Tests: WinError 32 beim Aufräumen)
                     code, aus = 400, {"fehler": str(e)}
                 except LookupError:
