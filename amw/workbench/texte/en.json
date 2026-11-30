@@ -2271,7 +2271,7 @@
   "ku_kommen": "{n} topics",
   "ku_zeichen": "{n} characters",
   "ku_aehnlich": "similar: {x}",
-  "ku_rest": "{n} passages without a topic (before the first heading)",
+  "ku_rest": "{n} sections without a new topic (title, already there or text before)",
   "ku_ok": "{n} topics created",
   "pjw_e_titel": "Set up",
   "pjw_e_h": "Before rough planning starts: look at these five places once.",

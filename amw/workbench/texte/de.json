@@ -2271,7 +2271,7 @@
   "ku_kommen": "{n} Themen",
   "ku_zeichen": "{n} Zeichen",
   "ku_aehnlich": "ähnlich: {x}",
-  "ku_rest": "{n} Stellen ohne Thema (vor der ersten Überschrift)",
+  "ku_rest": "{n} Abschnitte ohne neues Thema (Titel, schon vorhanden oder Text davor)",
   "ku_ok": "{n} Themen angelegt",
   "pjw_e_titel": "Einrichten",
   "pjw_e_h": "Bevor die Grobplanung startet: diese fünf Stellen einmal ansehen.",

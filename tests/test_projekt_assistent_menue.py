@@ -342,8 +342,8 @@ class Ablauf(Rundgang):
         self.dialog_auf()
         self.tab.js("document.querySelector('#inhalt').firstElementChild.dataset.a2334 = 'alt'")
         self.tab.js("frischZeichnen(true); standPruefen()")
-        self.tab.js("laden.eingabe = Date.now(); window.a2334 = abrufen('/api/start')")    # wie nach einem Klick: im Ablauf ohne Logo
-        self.assertEqual(self.tab.js("laden.offen"), 0)
+        offen = "(() => { laden.eingabe = Date.now(); abrufen('/api/start'); return laden.offen; })()"   # im selben Schritt: der Abruf ist schnell
+        self.assertEqual(self.tab.js(offen), 0)                                          # wie nach einem Klick: im Ablauf ohne Logo
         self.tab.js("frischesZeichen = 'veraltet'")                                        # wie nach einem Neustart des Dienstes
         self.tab.js("schicken('/api/konzept/kopf', { pfad: '' }).catch(e => { window.a2334f = e.message; })")
         self.warten("window.a2334f !== undefined")
@@ -351,8 +351,8 @@ class Ablauf(Rundgang):
         time.sleep(1.2)
         self.assertEqual(self.tab.js("document.querySelector('#inhalt').firstElementChild.dataset.a2334"), "alt")   # nichts neu gezeichnet
         self.assertFalse(self.tab.js("!!document.querySelector('#neu-laden, #neuer-stand, #ladeanzeige')"))
-        self.tab.js("document.querySelector('.dialog-hg').remove(); laden.eingabe = Date.now(); window.a2334 = abrufen('/api/start')")
-        self.assertEqual(self.tab.js("laden.offen"), 1)                                    # ohne Ablauf wie bisher
+        self.tab.js("document.querySelector('.dialog-hg').remove()")
+        self.assertEqual(self.tab.js(offen), 1)                                          # ohne Ablauf wie bisher
 
     def test_regel_je_zeile(self):
         self.dialog_auf()
