@@ -150,7 +150,7 @@ GUELTIG = ("F<nr> (Frage), A<nr> (Paket), L<nr> (Lauf), P<nr> (Prüfung), stapel
 
 def besitzer(con, pid, art, bezug, aid=None):
     """(Kennung, Rolle) dessen, der den Grund lösen muss – oder (None, None), wenn er sich nicht bestimmen lässt. Rolle ist ein
-    Schlüssel von FRIST_MIN. aid: die wartende Aufgabe (Monitor:<was> gehört ihrem Bearbeiter)."""
+    Schlüssel von FRIST_MIN. aid: die wartende Aufgabe (Monitor:<was> gehört ihrem Bearbeiter, ohne Bearbeiter dem Lead)."""
     lead = kern.lead(con, pid) or kern.ENTWICKLER        # ohne Lead plant der Mensch selbst
     if art == "frage":
         r = con.execute("SELECT an FROM frage WHERE id = ? AND projekt_id = ?", (int(bezug[1:]), pid)).fetchone()
@@ -192,7 +192,7 @@ def besitzer(con, pid, art, bezug, aid=None):
         if bezug == "Monitor" or not aid:                # ohne <was> beobachtet niemand etwas Bestimmtes
             return None, None
         r = con.execute("SELECT agent FROM aufgabe WHERE id = ?", (aid,)).fetchone()
-        return (r["agent"], "monitor") if r and r["agent"] else (None, None)
+        return (r["agent"], "monitor") if r and r["agent"] else (lead, "monitor")     # Paket ohne Bearbeiter: der Lead (L4687)
     return None, None
 
 

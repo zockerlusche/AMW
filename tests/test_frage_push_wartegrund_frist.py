@@ -3,6 +3,8 @@ plant die AMW um – nur der Gegenstand der Frage wartet, der Agent ist nach HAL
 bestimmbaren Besitzer wird nicht angenommen (die Meldung nennt die Möglichkeiten, B2793); jeder Grund hat eine Frist je Rolle des
 Besitzers (wartegrund.FRIST_MIN), nach Ablauf geht einmal eine Meldung an Besitzer und Lead – über die echte Dienst-Runde."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
+import contextlib
+import io
 import time
 from unittest import mock
 
@@ -87,7 +89,10 @@ class Besitzer(Grund):
         self.assertEqual(self.con.execute("SELECT status FROM aufgabe WHERE id = ?", (self.a,)).fetchone()[0], "laeuft")
 
     def test_ohne_besitzer_auch_ueber_die_befehlszeile(self):
-        rc, aus = self.cli("--von", "CC1", "aufgabe", "wartet", str(self.a), "--auf", "Monitor")
+        fehler = io.StringIO()
+        with contextlib.redirect_stderr(fehler):                            # die Fehlermeldung steht auf stderr (L4687)
+            rc, aus = self.cli("--von", "CC1", "aufgabe", "wartet", str(self.a), "--auf", "Monitor")
+        aus += fehler.getvalue()
         self.assertNotEqual(rc, 0)
         self.assertIn("auf wen wird gewartet", aus)
 
@@ -106,6 +111,8 @@ class Besitzer(Grund):
                 art, bezug = wartegrund.bezug_lesen(self.con, self.pid, auf)
                 self.assertEqual(wartegrund.besitzer(self.con, self.pid, art, bezug, self.a), (wer, rolle))
                 self.assertIn(rolle, wartegrund.FRIST_MIN)
+        art, bezug = wartegrund.bezug_lesen(self.con, self.pid, "Monitor: Endbewertung")
+        self.assertEqual(wartegrund.besitzer(self.con, self.pid, art, bezug, ohne), ("TL", "monitor"))   # ohne Bearbeiter: Lead (L4687)
         self.warten(",".join(erwartet))                                     # alle zusammen angenommen
         self.assertEqual(len(wartegrund.offene(self.con, self.a)), len(erwartet))
 

@@ -106,7 +106,8 @@ class Push(Grund):
         self.assertEqual(len(self.gesendet), 1)
         self.assertEqual(self.gesendet[0][0], f"AMW: Neue Frage F{f3}")         # nicht „4 neue Fragen“
         weg = self.con.execute("SELECT schluessel, fehler FROM push_versand WHERE ergebnis = 'unterdrueckt' ORDER BY id").fetchall()
-        self.assertEqual([w["schluessel"] for w in weg], [f"frage:{f1}", f"frage:{f2}", f"frage:{f3}:erinnerung"])
+        self.assertEqual([w["schluessel"] for w in weg], [f"frage:{f1}", f"frage:{f2}", f"frage:{f3}:erinnerung",
+                                                       f"frage:{f3}:24h"])                    # A2277: über 24 h alt – auch der zweite Push
         self.assertIn("überholt", weg[0]["fehler"])
 
     def test_vorlaeufiger_fehler_wird_wiederholt_endgueltiger_nicht(self):

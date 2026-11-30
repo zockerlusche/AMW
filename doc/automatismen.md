@@ -365,7 +365,7 @@ den Coder, der Coder auf das Merge-OK. Und eine Bitte als Info weckte den Lead n
   ihn auf; auf einen abgebrochenen Lauf neu zu warten lehnt die AMW ab. Nach der Frist von `warten_agent` einmal „Grund noch aktuell?“.
 - **Besitzer und Frist (A2277, TH178):** jeder Grund hat einen Besitzer, den die AMW aus dem Verweis ableitet – `F…` wem die Frage
   gestellt ist (Mensch, Lead oder Agent), `A…` Bearbeiter des Pakets, `L…` Besitzer des Laufs, `P…` Prüfer, Agent, Entwickler,
-  `stapel:…` die AMW, `Monitor:<was>` der Wartende selbst, ein angehaltenes Paket (Änderung TH…) der Lead; ohne Lead der Mensch.
+  `stapel:…` die AMW, `Monitor:<was>` der Wartende selbst (ein Paket ohne Bearbeiter: der Lead), ein angehaltenes Paket (Änderung TH…) der Lead; ohne Lead der Mensch.
   Lässt sich keiner bestimmen (ein nacktes `Monitor`), nimmt die AMW den Grund nicht an und nennt die Möglichkeiten. Frist je Rolle:
   Agent, Monitor und Lauf 60 min (der Lauf erst ab seinem Ende), Prüfer und Lead 4 h, Mensch, Paket, Bündel und angehaltenes Paket
   24 h. Ist sie um, geht einmal je Grund „Frist abgelaufen: A… wartet seit über … auf … (Besitzer)“ an Besitzer und Lead. Gründe auf
