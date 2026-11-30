@@ -2285,7 +2285,7 @@
   "bst_ordner": "Project folder",
   "bst_ordner_ph": "e.g. D:\\Games\\Glassship",
   "bst_ordner_h": "Code, assets and texts of the project.",
-  "bst_arbeit": "Working folder (optional)",
+  "bst_arbeit": "Notes folder (optional)",
   "bst_arbeit_ph": "leave empty or e.g. notes",
   "bst_arbeit_h": "Notes, drafts, write-ups – may be inside the project folder or missing.",
   "bst_ansehen": "See the cost",

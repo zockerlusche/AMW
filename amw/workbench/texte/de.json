@@ -2285,7 +2285,7 @@
   "bst_ordner": "Projektordner",
   "bst_ordner_ph": "z. B. D:\\Spiele\\Glasschiff",
   "bst_ordner_h": "Code, Assets und Texte des Projekts.",
-  "bst_arbeit": "Arbeitsordner (frei)",
+  "bst_arbeit": "Notizordner (optional)",
   "bst_arbeit_ph": "leer lassen oder z. B. notizen",
   "bst_arbeit_h": "Notizen, Entwürfe, Ausarbeitungen – darf im Projektordner liegen oder fehlen.",
   "bst_ansehen": "Kosten ansehen",
