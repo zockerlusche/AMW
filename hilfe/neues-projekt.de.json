@@ -22,7 +22,7 @@
   },
   {
    "titel": "Ausfüllen und anlegen",
-   "text": "Name, Projektordner, Lead (leer, wenn du selbst leitest), Agenten, Rechte, Regelwerk (das mitgelieferte Grund-Regelwerk – Regeln einzeln abhaken und anpassen –, die Kopie eines anderen Projekts oder ohne) und Farbe. „Anlegen“ richtet den Ordner ein (Hooks, Projekt-Name, amw-Befehl ohne Rückfrage), legt Lead und Agenten mit Profil und Startanweisung an und schreibt ein eigenes Startskript.",
+   "text": "Name, Projektordner, Lead (leer, wenn du selbst leitest), Agenten, Rechte, Regelwerk (das mitgelieferte Grund-Regelwerk – Regeln einzeln abhaken und anpassen –, die Kopie eines anderen Projekts oder ohne) und Farbe. „Anlegen“ richtet den Ordner ein (Hooks, Projekt-Name, amw-Befehl ohne Rückfrage), legt Lead und Agenten mit Profil und Startanweisung an und schreibt ein eigenes Startskript. Das neue Projekt steht danach pausiert (Projekt-Schalter aus): kein Agent, kein Paket, bis du es nach dem Einrichten einschaltest.",
    "bilder": [
     {
      "name": "np-dialog",
@@ -36,7 +36,7 @@
   },
   {
    "titel": "Vor dem ersten Start: Leitbild und erste Aufgabe",
-   "text": "„Zum Projekt“ › Planung › Leitbild: Ziel, Nicht-Ziele, Prinzipien. Dann eine erste Aufgabe (Arbeit) oder einen Meilenstein (Planung) – sonst findet der Agent nichts zu tun. Projektwissen (Technik, Build, Stil) schreibst du in eine CLAUDE.md im Projektordner; die legt die AMW nicht an.",
+   "text": "„Konzept mit dem Co durchgehen“ wechselt ins Projekt; Planung › Leitbild: Ziel, Nicht-Ziele, Prinzipien. Dann eine erste Aufgabe (Arbeit) oder einen Meilenstein (Planung) – sonst findet der Agent nichts zu tun. Projektwissen (Technik, Build, Stil) schreibst du in eine CLAUDE.md im Projektordner; die legt die AMW nicht an.",
    "bilder": [
     {
      "name": "np-leitbild",
