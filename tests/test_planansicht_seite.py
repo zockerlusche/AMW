@@ -68,7 +68,7 @@ class PlanAnsicht(Rundgang):
         planer.entwurf_eintragen(self.con, self.pid, th, 1, {"meilensteine": [{"schluessel": "M1", "titel": "Online anmelden",
                                                                                 "endet_mit": "vorfuehrung"}],
                                                              "pakete": [{"schluessel": "P1", "meilenstein": "M1", "titel": "Login-Maske",
-                                                                         "auftrag": "Bauen.", "groesse": "S", "art": "oberflaeche",
+                                                                         "auftrag": "Bauen.", "groesse": "S", "art": "oberflaeche", "interaktiv_grund": "Oberfläche",
                                                                          "fertig_quelle": "release"}]}, modell="sonnet", usd=0.21)
         self.groesse("pc")
         self.oeffnen("meilensteine", "document.querySelector('#inhalt .pm-entwurf')")
@@ -182,7 +182,7 @@ class PlanAnsicht(Rundgang):
         planer.entwurf_eintragen(self.con, self.pid, th, 1, {"meilensteine": [{"schluessel": "M1", "titel": "Online anmelden",
                                                                                 "endet_mit": "vorfuehrung"}],
                                                              "pakete": [{"schluessel": "P1", "meilenstein": "M1", "titel": "Login-Maske",
-                                                                         "auftrag": "Bauen.", "groesse": "S", "art": "oberflaeche",
+                                                                         "auftrag": "Bauen.", "groesse": "S", "art": "oberflaeche", "interaktiv_grund": "Oberfläche",
                                                                          "fertig_quelle": "release"},
                                                                         {"schluessel": "P2", "meilenstein": "M1", "titel": "Tests",
                                                                          "auftrag": "Tests.", "groesse": "S", "art": "mechanisch",
