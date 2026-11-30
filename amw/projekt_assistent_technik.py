@@ -133,7 +133,8 @@ def technik_pruefen(daten, ordner=None):
     abn = _befehl_pruefen("abnahme_befehl", daten.get("abnahme_befehl"), fehler)
     kurz = _befehl_pruefen("kurzsuite", daten.get("kurzsuite"), fehler)
     try:
-        zeit = int(daten.get("zeitlimit_min") if daten.get("zeitlimit_min") not in (None, "") else ZEITLIMIT_VORGABE)
+        roh = daten.get("zeitlimit_min")
+        zeit = int(ZEITLIMIT_VORGABE if roh is None or roh == "" else roh)
         if not ZEITLIMIT_MIN[0] <= zeit <= ZEITLIMIT_MIN[1]:
             raise ValueError
     except (TypeError, ValueError):
