@@ -46,3 +46,28 @@
   .bt-teile table.tab td:nth-child(3)::before { content: "\A" attr(data-k) ": "; white-space: pre; }
   .bt-teile table.tab td:nth-child(n+4)::before { content: " · " attr(data-k) ": "; }
 }
+/* A2240 (Kleinprobe A2239 D2230 v2, Variante A): Kosten je Paket, Wartezeit, Limits und Eignung unter Verbrauch. Zahlen rechtsbündig,
+   „Lücke“ gestrichelt und grau (fehlt – keine 0), Farbe nur wie oben. */
+.vt > .messer { margin-bottom: 18px; }
+.vt-teile { margin-top: 4px; }
+.vt-filter { margin: 0 0 10px; }
+.vt-tab table.tab td:nth-child(n+4), .vt-tab table.tab th:nth-child(n+4) { text-align: right; white-space: nowrap; }
+.vt-warten table.tab td:nth-child(n+2), .vt-warten table.tab th:nth-child(n+2) { text-align: right; white-space: nowrap; }
+.vt-limits table.tab td:nth-child(n+4), .vt-limits table.tab th:nth-child(n+4) { text-align: left; white-space: normal; }
+.vt-eignung table.tab td:nth-child(n+3), .vt-eignung table.tab th:nth-child(n+3) { text-align: right; white-space: nowrap; }
+.vt-luecke { border-style: dashed; color: var(--sehrleise); font-size: 10px; }
+.vt-paket > summary { cursor: pointer; }
+.vt-paket .ref { font: 600 12px var(--mono); color: var(--leise); }
+.vt-roh { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 6px 0 2px; font-size: 12.5px; }
+.vt-fehler { overflow-wrap: anywhere; font-size: 12px; }
+.vt-luecken { font-size: 12px; margin: 8px 0 0; }
+@media (max-width: 760px) {
+  /* wie P953/A2306: Zeilenliste – die erste Spalte oben, darunter die Werte mit ihrer Spalte; nichts scrollt seitwärts */
+  .vt-tab table.tab thead { display: none; }
+  .vt-tab table.tab, .vt-tab table.tab tbody { display: block; }
+  .vt-tab table.tab tr { display: block; padding: 8px 2px; border-bottom: 1px solid var(--linie); }
+  .vt-tab table.tab td { display: inline; padding: 0; border: 0; color: var(--leise); font-size: 13px; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+  .vt-tab table.tab td:first-child { display: block; color: var(--tinte); font-size: 14px; margin-bottom: 2px; }
+  .vt-tab table.tab td:nth-child(2)::before { content: attr(data-k) ": "; color: var(--sehrleise); }
+  .vt-tab table.tab td:nth-child(n+3)::before { content: " · " attr(data-k) ": "; color: var(--sehrleise); }
+}

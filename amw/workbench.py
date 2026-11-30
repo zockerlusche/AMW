@@ -892,6 +892,16 @@ def daten_anlass(con, pid, q):
             "nachlesen": nachlesen.auswertung(con, pid, anlass.zeitraum(tage))}
 
 
+def daten_tokens(con, pid, q):
+    """Betrieb › Verbrauch (A2240, TH168): Kosten je Paket und Agent, Wartezeit, Limits, Eignung – 7 oder 30 Tage."""
+    from . import tokens_seite
+    try:
+        tage = int(q.get("tage", ["7"])[0])
+    except ValueError:
+        tage = 7
+    return tokens_seite.daten(con, pid, tage)
+
+
 def daten_benutzer(con, speicher=None):
     """Benutzer der Online-Seite für die Verwaltung am PC – mit Stand aus dem Online-Speicher (nie hochgeladen)."""
     from . import abgleich, benutzer
@@ -1786,6 +1796,7 @@ def baue_handler(port, token, netz=None):
                     "/api/suche": lambda c, p: daten_suche(c, p, q),
                     "/api/betrieb": lambda c, p: daten_betrieb(c, p),
                     "/api/verbrauch/anlass": lambda c, p: daten_anlass(c, p, q),
+                    "/api/verbrauch/tokens": lambda c, p: daten_tokens(c, p, q),     # A2240
                     "/api/releases": lambda c, p: daten_releases(c, p),
                     "/api/versionshinweise": lambda c, p: daten_versionshinweise(c, p),
                     "/api/einstellungen": lambda c, p: daten_einstellungen(c, p),

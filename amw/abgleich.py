@@ -352,6 +352,18 @@ def _leitstand_system_online(d, pid):
     return d
 
 
+def _tokens_online(d, pid):
+    """A2240: online nennen Limit-Ereignisse anderer Projekte und die nicht freigeschalteten Projekte keinen Namen (B2691)."""
+    l = d.get("limits")
+    if isinstance(l, dict):
+        for z in l.get("zeilen") or []:
+            if z.get("projekt_id") != pid:
+                z.update(projekt=None, agent=None, fehler=None)
+        l["freigeschaltet"] = len(l.get("freigeschaltet") or [])
+        l["nicht_freigeschaltet"] = len(l.get("nicht_freigeschaltet") or [])
+    return d
+
+
 def ansichten(con, pid, speicher=None, fehler=None):
     """Dieselben Antworten wie die lokale Workbench, Schlüssel = Weg, wie ihn die Seite anfragt. fehler (A2001): Liste, in die
     gescheiterte Ansichten kommen – sie fehlen dann im Ergebnis (online bleibt der alte Stand), der Rest geht hoch."""
@@ -366,6 +378,8 @@ def ansichten(con, pid, speicher=None, fehler=None):
              "/api/fragen?erledigt=1": lambda: workbench.daten_fragen_erledigt(con, pid),   # A1657
              "/api/wissen": lambda: workbench.daten_wissen(con, pid, {"q": [""]}),
              "/api/betrieb": lambda: _betrieb_ohne_namen(workbench.daten_betrieb(con, pid)),
+             "/api/verbrauch/tokens?tage=7": lambda: _tokens_online(workbench.daten_tokens(con, pid, {"tage": ["7"]}), pid),   # A2240
+             "/api/verbrauch/tokens?tage=30": lambda: _tokens_online(workbench.daten_tokens(con, pid, {"tage": ["30"]}), pid),
              "/api/releases": lambda: workbench.daten_releases(con, pid),
              "/api/versionshinweise": lambda: workbench.daten_versionshinweise(con, pid),
              "/api/projekte": lambda: workbench.daten_projekte(con, pid, fuer_dich=False),   # A2014: „für dich“ aller Projekte nicht je Runde (online: Fragen)

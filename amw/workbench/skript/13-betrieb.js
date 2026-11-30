@@ -64,16 +64,13 @@ async function sichtBetrieb() {
 }
 function btAuslieferungen(m, d, s) {
   const a = s.auslieferungen || {}, l = a.letzte, n = a.naechste, ab = a.ablauf;
-  const q = d.p_quote;                                 /* A2004: Anteil Headless, Ziel ≥ 50 % – hierher aus dem alten Betrieb */
   m.append(el("div", { class: "messer zeile-reveal" },
     btKarte(t("bt2_letzte"), l ? l.version : "–", l ? [seit(l.zeit_utc), l.pakete ? t("bt2_pakete", { n: l.pakete }) : null,
       l.amw ? t("bt2_gesamtlauf_gruen") : null].filter(Boolean).join(" · ") : t("bt2_noch_keine"),
       { schluessel: "letzte", nach: l && l.amw ? btLetzteMehr(l) : null }),
     ab ? btAblaufKarte(ab) : btKarte(t("bt2_naechste"), n && n.version ? n.version : "–", !n ? "" : n.automatisch
       ? t("bt2_naechste_auto", { b: n.bereit, n: n.n, x: btUhr(n.spaetestens_utc) }) : t("bt2_naechste_hand", { b: n.bereit }),
-      { schluessel: "naechste", nach: n && n.kommt && n.kommt.length ? el("div", { class: "sehrleise" }, n.kommt.map(k => t("bt2_kommt_" + k.art, { a: `A${k.id}` })).join(" · ")) : null }),
-    q ? btKarte(t("bt_p"), q.n ? `${Math.round(q.anteil * 100)} %` : "–", q.n ? t("bt_p_h", { p: q.p, n: q.n, z: Math.round(q.ziel * 100) })
-      : t("bt_p_leer", { z: Math.round(q.ziel * 100) }), { schluessel: "p-quote", farbe: q.n && q.anteil < q.ziel ? "bernstein" : "" }) : null));   /* A2004: unter dem Ziel */
+      { schluessel: "naechste", nach: n && n.kommt && n.kommt.length ? el("div", { class: "sehrleise" }, n.kommt.map(k => t("bt2_kommt_" + k.art, { a: `A${k.id}` })).join(" · ")) : null })));
   if (ab) btAblaufHinweise(m, ab);
   const w = a.wartend || [];
   m.append(el("h2", {}, t("bt2_wartend", { n: w.length })), w.length
@@ -125,6 +122,11 @@ function btAblaufHinweise(m, ab) {
       : t("bt2_rot_h", { n: ab.drin.length })));
   if (k.length) m.append(el("div", { class: "bt-hinweise" }, k));
 }
+/* A2004: Anteil Headless (7 Tage), Ziel ≥ 50 %, unter dem Ziel Bernstein. A2240: dieselbe Karte, jetzt nur unter Verbrauch. */
+function btQuote(q) {
+  return q ? btKarte(t("bt_p"), q.n ? `${Math.round(q.anteil * 100)} %` : "–", q.n ? t("bt_p_h", { p: q.p, n: q.n, z: Math.round(q.ziel * 100) })
+    : t("bt_p_leer", { z: Math.round(q.ziel * 100) }), { schluessel: "p-quote", farbe: q.n && q.anteil < q.ziel ? "bernstein" : "" }) : null;
+}
 function btVerbrauch(m, d, s) {
   const w = s.woche, ms = s.meilenstein;
   const v = d.verbrauch || { tage: [], agenten: {} }, namen = Object.keys(v.agenten);
@@ -134,7 +136,8 @@ function btVerbrauch(m, d, s) {
     btKarte(t("bt2_woche"), w ? `${Math.round(w.wert)} %` : "–", !w ? t("bt2_woche_leer") : w.knapp ? t("bt2_woche_knapp", { x: tmZeit(w.leer_utc), y: tmZeit(w.reset_utc) })   /* A2213: neu am <Reset> */
       : t("bt2_woche_reicht", { x: btTag(w.reset_utc) }), { farbe: w && w.knapp ? "bernstein" : "", balken: w ? w.wert : null, schluessel: "woche" }),
     btKarte(t("bt2_heute"), `${heute.toFixed(0)} $`, t("bt2_listenpreis"), { schluessel: "heute" }),
-    ms ? btKarte(t("bt2_meilenstein", { n: ms.nr }), `${ms.bisher.toFixed(0)} $`, t("bt2_prognose", { x: ms.prognose.toFixed(0) }), { schluessel: "meilenstein" }) : null));
+    ms ? btKarte(t("bt2_meilenstein", { n: ms.nr }), `${ms.bisher.toFixed(0)} $`, t("bt2_prognose", { x: ms.prognose.toFixed(0) }), { schluessel: "meilenstein" }) : null,
+    btQuote(d.p_quote)));
   const hoch = Math.max(1, ...jeTag);
   m.append(el("h2", {}, t("bt2_je_tag")), jeTag.length ? el("div", { class: "bt-tage", role: "img", "aria-label": t("bt2_je_tag") },
     v.tage.map((x, i) => el("div", { class: "bt-tag" + (i === v.tage.length - 1 ? " heute" : ""), title: `${jeTag[i].toFixed(2)} $` },
@@ -144,6 +147,122 @@ function btVerbrauch(m, d, s) {
   if (!API) anlassTeil(m);                           /* Wofür das Geld geht (A1642) – nur am PC */
   else if (namen.length) m.append(el("h2", {}, t("verbrauch")), tabelle(["k_agent", "k_summe"],
     namen.sort().map(k => [k, Object.values(v.agenten[k]).reduce((a, b) => a + b, 0).toFixed(2) + " $"])));
+  vtTeil(m);                                         /* A2240: Tokens gehen hier auf – kein eigener Reiter */
+}
+/* A2240 (Kleinprobe A2239 D2230 v2, Variante A, TH168): alles Messbare unter Verbrauch – Kosten je Paket und Agent mit Rohwerten,
+   Wartezeit je Grund, Limit-Ereignisse der freigeschalteten Projekte und die gemessene Eignung. Was fehlt, heißt „Lücke“, nie 0. */
+const VT_TEILE = ["pakete", "agenten", "warten", "limits", "eignung"];
+const vtGeld = x => x == null ? "–" : x.toLocaleString(gebiet(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " $";
+const vtZahl = x => x == null ? "–" : x.toLocaleString(gebiet());
+const vtProzent = x => x == null ? null : `${Math.round(x * 100)} %`;
+function vtDauer(s) {
+  if (s == null) return "–";
+  const min = Math.round(s / 60);
+  return min >= 60 ? t("vt_dauer_h", { h: Math.floor(min / 60), m: String(min % 60).padStart(2, "0") }) : t("vt_dauer_min", { m: min });
+}
+const vtLuecke = () => el("span", { class: "etikett vt-luecke" }, t("vt_luecke"));
+function vtModell(m) {                                 /* „opus/medium“ → „Opus · medium“, „haiku,opus“ → „Haiku, Opus“ */
+  if (!m) return "–";
+  return m.split(",").map(x => { const [n, s] = x.split("/"); const g = n ? n[0].toUpperCase() + n.slice(1) : "?"; return s ? `${g} · ${s}` : g; }).join(", ");
+}
+function vtLimitArt(z) {
+  const f = String(z.fenster || "").toLowerCase();
+  if (z.art === "rate_limit") return t("vt_l_rate");
+  return t(f.includes("five") || f === "5h" ? "vt_l_fuenf" : f.includes("seven") || f === "7t" ? "vt_l_woche" : "vt_l_limit");
+}
+const vtZeit = utc => utc ? new Date(utc).toLocaleString(gebiet(), { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) : "–";
+const vtFuss = (...x) => el("p", { class: "sehrleise vt-luecken" }, x.filter(Boolean).join(" · "));
+function vtTeil(m) {
+  const tage = zustand.vtTage === 30 ? 30 : 7;
+  const ziel = el("div", { class: "vt", id: "vt" }, el("div", { class: "sehrleise" }, "…"));
+  const wahl = el("div", { class: "reiter anl-tage vt-tage" }, [7, 30].map(n => el("button", { type: "button", class: n === tage ? "an" : "", "data-tage": n,
+    onclick: () => { zustand.vtTage = n; zeige("betrieb", true); } }, t("anl_tage", { n }))));
+  m.append(el("h2", {}, t("vt_titel"), hilfeKnopf("verbrauch")), wahl, ziel);
+  holen("/api/verbrauch/tokens?tage=" + tage).then(d => vtZeichnen(ziel, d))
+    .catch(e => ziel.replaceChildren(el("div", { class: "leer" }, String(e.message || e))));
+}
+function vtZeichnen(ziel, d) {
+  const k = d.kosten || {}, w = d.warten, l = d.limits;
+  const karte = (art) => { const x = k[art] || {}; return btKarte(t("vt_k_" + art), x.n ? vtGeld(x.median) : "–",
+    x.n ? t("vt_k_median_n", { n: x.n }) : t("vt_k_keine"), { schluessel: "vt-" + art }); };
+  const lz = l ? l.zeilen : [];
+  ziel.replaceChildren(el("div", { class: "messer zeile-reveal" }, karte("headless"), karte("fenster"),
+    btKarte(t("vt_k_warten"), w && w.pakete ? vtDauer(w.median_s) : "–", w && w.pakete
+      ? t("vt_k_warten_u", { n: w.pakete, a: vtDauer(w.phasen.vor_start), b: vtDauer(w.phasen.nach_abgabe) }) : t("vt_k_keine"), { schluessel: "vt-warten" }),
+    btKarte(t("vt_k_limits"), l ? String(lz.length) : "–", lz.length ? t("vt_k_limits_u", { x: vtZeit(lz[0].zeit_utc) }) : t("vt_k_limits_keine"),
+      { schluessel: "vt-limits" })));
+  const teil = VT_TEILE.includes(zustand.vtTeil) ? zustand.vtTeil : "pakete";
+  const inhalt = el("div", { class: "vt-inhalt" });
+  const reiter = el("div", { class: "reiter vt-teile" }, VT_TEILE.map(x => el("button", { type: "button", class: x === teil ? "an" : "", "data-teil": x,
+    onclick: ev => { zustand.vtTeil = x; reiter.querySelectorAll("button").forEach(b => b.classList.toggle("an", b === ev.currentTarget)); vtInhalt(inhalt, d, x); } },
+    t("vt_t_" + x))));
+  ziel.append(reiter, inhalt);
+  vtInhalt(inhalt, d, teil);
+}
+function vtInhalt(ziel, d, teil) {
+  const fehlt = d[teil === "agenten" ? "agenten" : teil] == null;
+  if (fehlt) { ziel.replaceChildren(el("div", { class: "leer" }, t("vt_fehlt"))); return; }
+  ({ pakete: vtPakete, agenten: vtAgenten, warten: vtWarten, limits: vtLimits, eignung: vtEignung }[teil])(ziel, d);
+}
+function vtRoh(z) {
+  const roh = ["eingabe", "cache_schreiben", "cache_lesen", "ausgabe", "denken"];
+  if (!z.headless && roh.every(r => z[r] == null)) return el("div", { class: "sehrleise vt-roh" }, t("vt_roh_luecke"));
+  return el("div", { class: "vt-roh" }, roh.map(r => el("span", {}, el("span", { class: "sehrleise" }, t("vt_roh_" + r)), " ",
+    z[r] == null ? vtLuecke() : el("b", {}, vtZahl(z[r])))));
+}
+function vtPakete(ziel, d) {
+  const alle = d.pakete;
+  if (!alle.length) { ziel.replaceChildren(el("div", { class: "leer" }, t("vt_leer"))); return; }
+  const wer = z => z.headless ? t("vt_headless") : (z.agent || "–");
+  const namen = [...new Set(alle.map(wer))].sort();
+  const auswahl = el("select", { class: "vt-wahl", "aria-label": t("vt_s_agent") }, el("option", { value: "" }, t("vt_alle_agenten")),
+    namen.map(n => el("option", { value: n }, n)));
+  auswahl.value = namen.includes(zustand.vtAgent) ? zustand.vtAgent : "";
+  const tab = el("div");
+  const fuellen = () => {
+    const zs = alle.filter(z => !auswahl.value || wer(z) === auswahl.value);
+    tab.replaceChildren(tabelle(["vt_s_paket", "vt_s_agent", "vt_s_modell", "vt_s_kosten", "vt_s_runden", "vt_s_cache"], zs.map(z => [
+      el("details", { class: "vt-paket" }, el("summary", {}, el("span", { class: "ref" }, `A${z.aufgabe_id}`), " ", z.titel), vtRoh(z)),
+      wer(z), vtModell(z.modell), vtGeld(z.usd), z.runden == null ? vtLuecke() : vtZahl(z.runden),
+      z.cache_anteil == null ? vtLuecke() : vtProzent(z.cache_anteil)]), "vt-tab vt-pakete"));
+  };
+  auswahl.onchange = () => { zustand.vtAgent = auswahl.value; fuellen(); };
+  fuellen();
+  ziel.replaceChildren(el("div", { class: "vt-filter" }, auswahl), tab, vtFuss(t("vt_lk_pakete")));
+}
+function vtAgenten(ziel, d) {
+  if (!d.agenten.length) { ziel.replaceChildren(el("div", { class: "leer" }, t("vt_leer"))); return; }
+  ziel.replaceChildren(tabelle(["vt_s_agent", "vt_s_art", "vt_s_pakete", "vt_s_median", "vt_s_summe", "vt_s_cache"], d.agenten.map(a => [
+    a.art === "headless" ? t("vt_headless") : a.agent, t("vt_art_" + a.art), vtZahl(a.pakete), vtGeld(a.median), vtGeld(a.summe),
+    a.cache_anteil == null ? vtLuecke() : vtProzent(a.cache_anteil)]), "vt-tab vt-agenten"), vtFuss(t("vt_lk_agenten")));
+}
+function vtWarten(ziel, d) {
+  const w = d.warten;
+  if (!w.gruende.length) { ziel.replaceChildren(el("div", { class: "leer" }, t("vt_leer_warten"))); return; }
+  const ges = w.summe_s || 1;
+  ziel.replaceChildren(
+    el("p", { class: "leise" }, t("vt_warten_summe", { x: vtDauer(w.summe_s), n: w.pakete, a: vtDauer(w.phasen.vor_start), b: vtDauer(w.phasen.nach_abgabe) })),
+    tabelle(["vt_s_grund", "vt_s_summe", "vt_s_anteil"], w.gruende.map(g => [t("vt_g_" + g.grund), vtDauer(g.s),
+      el("span", { class: "anl-anteil" }, el("i", { style: `width:${Math.max(1, Math.round(g.s / ges * 100))}%` }), ` ${Math.round(g.s / ges * 100)} %`)]), "vt-tab vt-warten"),
+    vtFuss(t("vt_lk_warten")));
+}
+function vtLimits(ziel, d) {
+  const l = d.limits, aus = l.nicht_freigeschaltet;
+  const gesperrt = typeof aus === "number" ? (aus ? t("vt_lk_limits_n", { n: aus }) : null)
+    : aus.length ? t("vt_lk_limits_namen", { x: aus.join(", ") }) : null;
+  ziel.replaceChildren(l.zeilen.length
+    ? tabelle(["vt_s_zeit", "vt_s_projekt", "vt_s_agent", "vt_s_was", "vt_s_fehler"], l.zeilen.map(z => [vtZeit(z.zeit_utc),
+        z.projekt || t("vt_anderes_projekt"), z.agent || "–", vtLimitArt(z), z.fehler ? el("span", { class: "mono sehrleise vt-fehler" }, z.fehler) : "–"]), "vt-tab vt-limits")
+    : el("div", { class: "leer" }, t("vt_leer_limits")),
+    vtFuss(gesperrt, t("vt_lk_limits")));
+}
+function vtEignung(ziel, d) {
+  const e = d.eignung;
+  if (!e.zeilen.length) { ziel.replaceChildren(el("div", { class: "leer" }, t("vt_leer"))); return; }
+  const typ = x => { const k = "vt_typ_" + String(x).replace(/-/g, "_"); const s = t(k); return s === k ? x : s; };
+  ziel.replaceChildren(tabelle(["vt_s_modell", "vt_s_typ", "vt_s_n", "vt_s_ohne", "vt_s_kosten_med", "vt_s_dauer_med"], e.zeilen.map(z => [
+    vtModell(z.modell), typ(z.pakettyp), vtZahl(z.n), z.genug ? (vtProzent(z.ohne_anteil) || "–") : el("span", { class: "sehrleise" }, t("vt_zu_wenige")),
+    vtGeld(z.kosten_median), vtDauer(z.dauer_median_s)]), "vt-tab vt-eignung"), vtFuss(t("vt_lk_eignung", { n: e.min_n })));
 }
 function btRechner(m, d, s) {
   const r = s.rechner || {};
