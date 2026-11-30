@@ -49,8 +49,9 @@ class Grund(unittest.TestCase):
     def runde(self):
         return planautomatik.meilenstein_projekt(self.con, self.pid)
 
-    def stand(self):
-        return abschluss.stand_aus_ereignis(self.con, self.pid, self.gestartet[0][0], self.gestartet[0][1])
+    def stand(self, i=0):
+        """Der Stand des i-ten losgelösten Starts – der Starter bekommt die Ereignisnummer (A2304, F5418 A)."""
+        return abschluss.stand_aus_ereignis(self.con, self.pid, self.gestartet[i][0], self.gestartet[i][1])
 
     def urteil(self, erfuellt=(True, True), nacharbeit=None):
         return {"themen": [{"thema": f"TH{self.t1}", "erfuellt": erfuellt[0], "beleg": "A%d Login" % self.a1, "fehlt": None if erfuellt[0] else "SSO fehlt"},
@@ -278,12 +279,12 @@ class Grenzen(Grund):
         titel = {1: "Firmenkonto anbinden", 2: "Fehlermeldung beim Anmelden verbessern", 3: "Sitzung nach Abmeldung beenden"}
         for i in (1, 2):
             self.runde()
-            stand = self.gestartet[-1][1]
+            stand = self.stand(-1)
             e = abschluss.eintragen(self.con, self.pid, self.m, stand, {"befehl": None, "rc": None}, self.urteil((False, True), self.n(titel[i])))
             self.assertTrue(e["angelegt"], i)
             self.alle_fertig()
         self.runde()
-        e = abschluss.eintragen(self.con, self.pid, self.m, self.gestartet[-1][1], {"befehl": None, "rc": None},
+        e = abschluss.eintragen(self.con, self.pid, self.m, self.stand(-1), {"befehl": None, "rc": None},
                                 self.urteil((False, True), self.n(titel[3])))
         self.assertEqual((e["angelegt"], e.get("grenze")), ({}, True))                    # keine dritte Runde
         self.assertEqual(self.offen(), [])
