@@ -48,7 +48,7 @@ async function lesenMitWiederholung(url) {
   }
 }
 async function abrufen(weg, p = projekt) {               /* p: anderes Projekt (A1889: Nachrichten über alle Projekte) */
-  const fuerDich = Date.now() - laden.eingabe < 1500;   /* A1676: nur Abrufe, die du ausgelöst hast – nie der Takt im Hintergrund */
+  const fuerDich = Date.now() - laden.eingabe < 1500 && !imAblauf();   /* A1676: nur Abrufe, die du ausgelöst hast – nie der Takt im Hintergrund; A2334: nie im Ablauf */
   if (fuerDich) laden.an();
   try { const r = await lesenMitWiederholung(ziel(weg, p)); if (!r.ok) { const j = await r.json().catch(() => ({})); throw Object.assign(new Error(j.leer ? t(j.leer) : (j.fehler || r.status)), { leer: j.leer || null }); }   /* A1998 */
         return await r.json(); }
@@ -89,6 +89,9 @@ function ladeLogo(text = t("lade_text")) {
   x.append(el("span", {}, text));
   return x;
 }
+/* A2334 (TH177, W2514): während „Neues Projekt“ oder der Konzept-Übernahme zeichnet die Seite nicht neu – keine Ladeanzeige,
+   kein Neuzeichnen dahinter, keine Leiste „neu laden“, solange es weitergeht */
+function imAblauf() { return !!document.querySelector(".npw, .ku"); }
 const laden = {
   eingabe: Date.now(), offen: 0, uhr: null,         /* Start der Seite zählt wie eine Eingabe */
   an() { if (this.offen++ === 0) this.uhr = setTimeout(() => {
@@ -147,7 +150,7 @@ async function schicken(weg, daten, p = projekt) {      /* p: Projekt, an das es
   if (j.neu_laden && !API) {
     const neu = await zeichenHolen();
     if (neu && neu !== (frischesZeichen || TOKEN)) { frischesZeichen = neu; r = await ab(); j = await r.json().catch(() => ({})); }
-    neuLadenLeiste();
+    if (!imAblauf()) neuLadenLeiste();                 /* A2334: im Ablauf nur, wenn es auch mit dem neuen Zeichen nicht ging (unten) */
   }
   if (j.neu_laden) { neuLadenLeiste(); throw new Error(t("neu_laden")); }
   if (!r.ok) throw new Error(j.fehler || r.status);

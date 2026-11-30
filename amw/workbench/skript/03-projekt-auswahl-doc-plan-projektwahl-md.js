@@ -127,8 +127,8 @@ function projektNeuDialog() {
     const v = vorl.vorlage;
     rw.replaceChildren(el("details", {}, el("summary", {}, rwZahl),
         Object.entries(v.gruppen).map(([k, name]) => el("div", { class: "np-rw-gruppe" }, el("h4", {}, name),
-          v.regeln.filter(r => r.gruppe === k).map(r => el("div", { class: "np-rw-regel", "data-nr": r.nr },
-            el("label", {}, haken[r.nr], el("span", { class: "ref" }, r.nr), el("b", {}, r.titel)), wortlaut[r.nr],
+          v.regeln.filter(r => r.gruppe === k).map(r => el("details", { class: "np-rw-regel", "data-nr": r.nr },   /* A2334: je Regel eine Zeile, Wortlaut aufklappbar */
+            el("summary", { title: r.erfahrung || r.warum }, el("label", { onclick: e => e.stopPropagation() }, haken[r.nr]), el("span", { class: "ref" }, r.nr), el("b", {}, r.titel)), wortlaut[r.nr],
             el("div", { class: "gr-warum" }, el("b", {}, t(r.erfahrung ? "gr_erfahrung" : "gr_warum") + " "), r.erfahrung || r.warum)))))),
       el("div", { class: "sehrleise", style: "font-size:12px;margin-top:6px" },
         t("np_rw_dod") + ": " + v.dod.join(" · ") + " — " + t("np_rw_version", { v: v.versionen.erste, s: v.versionen.schema })));
@@ -166,7 +166,7 @@ function projektNeuDialog() {
   kpfad.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); kHolen(); } });
   const kSeite = el("div", { class: "npw-seite npw-k", "data-schritt": "K", hidden: true },
     el("h4", { class: "npw-k-kopf" }, t("npw_k_titel")), el("p", { class: "leise npw-satz" }, t("npw_k_satz")),
-    feld(t("npw_k_pfad"), kpfad, t("npw_k_pfad_h")), kfehler, el("p", { class: "npw-k-kopie" }, t("npw_k_kopie")));
+    feld(t("npw_k_pfad"), kpfad, el("span", { class: "npw-k-kopie" }, t("npw_k_kopie"))), kfehler);
   const beschFeld = feld(t("npw_beschreibung"), besch, t("npw_beschreibung_h"));
   const wahlKnopf = k => el("button", { class: "npw-wahl-k", type: "button", "data-weg": k, onclick: () => waehlen(k) },
     el("b", {}, t("npw_wahl_" + k)), el("span", { class: "leise" }, t("npw_wahl_" + k + "_h")));
@@ -189,11 +189,10 @@ function projektNeuDialog() {
   const inhalt = {
     grund: [feld(t("np_name"), name), beschFeld, feld(t("e_farbe"), frb)],
     ordner: [feld(t("np_ordner"), ordner)],
-    team: [feld(t("np_lead"), lead, t("np_lead_h")),
-      feld(t("np_lead_chat"), el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap" },
-        el("label", { style: "display:flex;gap:8px;align-items:center" }, leadChat, t("np_lead_chat_l")), hilfeKnopf("takt-chat-lead", t("np_takt_hilfe"))), t("np_lead_chat_h")),
+    team: [feld(t("np_lead"), lead, t("np_lead_h")),                /* A2334 (W2514): ohne Textblöcke und interne Begriffe */
+      feld(t("np_lead_chat"), el("label", { style: "display:flex;gap:8px;align-items:center" }, leadChat, t("np_lead_chat_l"))),
       feld(t("np_agenten"), agenten, t("np_agenten_h")), feld(t("np_rechte"), rechte)],
-    regeln: [feld(t("np_regeln"), el("div", {}, el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap" }, regeln, hilfeKnopf("regelwerk")), rw), t("np_regeln_h"))],
+    regeln: [feld(t("np_regeln"), el("div", {}, el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap" }, regeln, hilfeKnopf("regelwerk")), rw))],
     pruefen: [summe] };
   const seiten = SCHRITTE.map((k, i) => el("div", { class: "npw-seite", "data-schritt": "A" + (i + 1) },
     el("h4", { class: "npw-kopf" }, `A${i + 1} · ${t("npw_s_" + k)}`), el("p", { class: "leise npw-satz" }, t("npw_satz_" + k)), ...inhalt[k]));
@@ -211,20 +210,16 @@ function projektNeuDialog() {
         regeln_von: regeln.value.startsWith("kopie:") ? regeln.value.slice(6) : "",
         ...(g ? { regelwerk: { sprache, auswahl: gewaehlt().map(x => x.nr),      /* eigener Wortlaut nur, wo er geändert wurde */
           texte: Object.fromEntries(gewaehlt().filter(x => wortlaut[x.nr].value.trim() !== regeltext(x)).map(x => [x.nr, wortlaut[x.nr].value.trim()])) } } : {}) });
-      const wegKarte = (k, haupt) => el("div", { class: "npw-weg", "data-weg": k }, el("b", {}, t("npw_weg_" + k)), el("p", { class: "leise" }, t("npw_weg_" + k + "_h")),
-        el("div", { class: "aktionen" }, el("button", { class: "knopf" + (haupt ? " haupt" : ""), type: "button", onclick: () => projektWechseln(r.uid) }, t("np_weiter"))));
       /* A2315: aus Bestand – die Kopie liegt im Projektordner; nach dem Wechsel öffnet die Übernahme mit Vorschau (projektwahlZeigen) */
-      const zurVorschau = () => { try { sessionStorage.setItem("amw-konzept", JSON.stringify({ uid: r.uid, pfad: r.konzept })); } catch (e) {} projektWechseln(r.uid, "projektweg"); };
-      const wege = r.konzept ? el("div", { class: "npw-wege npw-wege-1" }, el("div", { class: "npw-weg", "data-weg": "konzept" }, el("b", {}, t("npw_weg_konzept")),
-          el("p", { class: "leise" }, t("npw_weg_konzept_h", { x: r.konzept })),
-          el("div", { class: "aktionen" }, el("button", { class: "knopf haupt", type: "button", onclick: zurVorschau }, t("npw_zur_vorschau")))))
-        : el("div", { class: "npw-wege" }, wegKarte("brainstorm", true), wegKarte("uebernahme"));
-      const fertig = () => [el("h3", {}, t("np_fertig", { x: name.value.trim() })), el("ul", { class: "np-schritte" }, r.schritte.map(x => el("li", {}, "✓ " + x)))];
-      /* A2315 (Marcel 13:13): erst „So geht es weiter“ (Co-Entwickler als Chat über den Connector), dann „Projekt steht“ */
-      kasten.replaceChildren(fertig()[0], el("details", { class: "npw-erledigt" }, el("summary", {}, t("npw_erledigt", { n: r.schritte.length })), fertig()[1]),
-        projektWeiterSeite(r.uid, () => kasten.replaceChildren(...fertig(),
-        el("h4", {}, t("npw_steht")), wege,
-        el("p", { class: "sehrleise" }, t("np_danach"), " ", el("button", { class: "klein-knopf", type: "button", onclick: projektAnleitung }, "? " + t("npa_link"))))));
+      const zumKonzept = () => { if (r.konzept) try { sessionStorage.setItem("amw-konzept", JSON.stringify({ uid: r.uid, pfad: r.konzept })); } catch (e) {}
+        projektWechseln(r.uid, "projektweg"); };
+      const fertig = () => [el("h3", {}, t("np_fertig", { x: name.value.trim() })),
+        el("details", { class: "npw-erledigt" }, el("summary", {}, t("npw_erledigt", { n: r.schritte.length })), el("ul", { class: "np-schritte" }, r.schritte.map(x => el("li", {}, "✓ " + x))))];
+      /* A2315 (Marcel 13:13): erst „So geht es weiter“ (Co-Entwickler als Chat über den Connector), dann der Abschluss von Teil A.
+         A2334 (TH177 A6): das Projekt ist pausiert (Schalter aus, beim Anlegen gesetzt) – ein Satz, ein Knopf */
+      kasten.replaceChildren(...fertig(), projektWeiterSeite(r.uid, () => kasten.replaceChildren(...fertig(),
+        el("p", { class: "npw-satz npw-pausiert" }, t("npw_pausiert")),
+        el("div", { class: "aktionen" }, el("button", { class: "knopf haupt", type: "button", onclick: zumKonzept }, t("npw_konzept_co"))))));
     } catch (e) { toast(t("fehler", { x: e.message }), true); knopf.disabled = false; } } }, t("np_anlegen"));
   const zeigen = i => {
     if (weg === null || (i < 0 && weg !== "bestand") || i < -1) {          /* Startbild: zwei Wahlen */
@@ -260,7 +255,7 @@ function projektWeiterSeite(uid, weiter) {
     el("button", { class: "klein-knopf", type: "button", onclick: () => kopieren(text) }, t("sgw_kopieren")));
   const schritt = (nr, x, ...rest) => el("li", { class: "sgw-schritt", "data-sgw": nr }, el("span", { class: "sgw-nr" }, nr),
     el("div", {}, el("b", {}, t("sgw_s" + nr)), el("p", { class: "leise" }, t("sgw_s" + nr + "_h", x)), ...rest));
-  const liste = el("ol", { class: "sgw-schritte" }, el("li", { class: "leise" }, t("lade_text")));
+  const liste = el("ol", { class: "sgw-schritte" });          /* A2334: keine Ladeanzeige im Ablauf – die Schritte kommen gleich */
   const status = el("p", { class: "sgw-status", "aria-live": "polite" });
   const zeichnen = d => {
     const schl = el("div", { class: "sgw-schluessel" });

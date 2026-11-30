@@ -61,7 +61,7 @@ async function sichtThemen() {
     name.focus();
   }
   if (!liste.length) { m.append(el("div", { class: "leer" }, t("th2_leer"))); return; }
-  liste.sort((a, b) => (thRang(a.zustand) - thRang(b.zustand)) || a.name.localeCompare(b.name));
+  liste.sort((a, b) => (thRang(a.zustand) - thRang(b.zustand)) || a.name.localeCompare(b.name, gebiet(), { numeric: true }));   /* A2334: 1, 2, … 10 */
   const schmal = matchMedia("(max-width: 760px)").matches;
   let offen = zustand.themaOffen ?? (schmal ? null : liste[0].id);                     /* Auflage (a): am Handy zuerst die Liste */
   const raster = el("div", { class: "th-raster" + (zustand.themaOffen ? " offen" : "") });
@@ -214,7 +214,7 @@ function pwStufen(pakete, mitStatus) {
         : el("span", { class: "pjw-rechts" }, p.groesse || ""))))))));
 }
 function pwKonzept(d) {
-  const k = d.konzept;
+  const k = d.konzept; k.themen.sort((a, b) => a.name.localeCompare(b.name, gebiet(), { numeric: true }));   /* A2334: Konzept-Reihenfolge 1, 2, … 10 */
   if (!k.themen.length) return [el("p", { class: "leise", style: "margin:0" }, t("pjw_k_leer_wege")), el("div", { class: "npw-wege pjw-k-wege" },   /* A2315: zwei Wege ins Konzept */
     el("div", { class: "npw-weg", "data-weg": "brainstorm" }, el("b", {}, t("npw_weg_brainstorm")), el("p", { class: "leise" }, t("pjw_k_brainstorm_h")),
       el("a", { class: "verweis", href: "#themen", onclick: e => { e.preventDefault(); zeige("themen"); } }, t("pjw_zu_themen"))),
@@ -247,15 +247,14 @@ function pwEinrichten() {
 function konzeptUebernahmeDialog(vorgabe) {        /* vorgabe: Pfad – dann gleich die Vorschau (A2315: nach „Aus vorhandenem Bestand“) */
   const pfad = el("input", { placeholder: t("ku_pfad_ph"), autocomplete: "off", id: "ku-pfad" });
   if (typeof vorgabe === "string") pfad.value = vorgabe;
-  const ebene = el("select", { id: "ku-ebene" }, el("option", { value: "" }, t("ku_ebene_auto")), [1, 2, 3, 4, 5, 6].map(n => el("option", { value: n }, "#".repeat(n) + " " + t("ku_ebene_n", { n }))));
   const vorschau = el("div", { class: "ku-vorschau" });
   const feld = (b, x, h) => el("div", { class: "feld" }, el("label", {}, b), el("div", {}, x, h ? el("div", { class: "sehrleise", style: "font-size:12px;margin-top:2px" }, h) : null));
   let stand = null;
-  const daten = anlegen => ({ pfad: pfad.value.trim(), ebene: ebene.value, anlegen });
+  const daten = anlegen => ({ pfad: pfad.value.trim(), anlegen });          /* A2334 (W2514): keine Überschriften-Ebene – die AMW erkennt sie selbst */
   const neu = () => { stand = null; vorschau.replaceChildren(); anlegen.hidden = true; };
-  pfad.addEventListener("input", neu); ebene.addEventListener("change", neu);
+  pfad.addEventListener("input", neu);
   const zeigen = r => vorschau.replaceChildren(
-    el("div", { class: "pjw-lbl" }, t(r.themen.length === 1 ? "ku_kommen1" : "ku_kommen", { n: r.themen.length, e: r.ebene ? "#".repeat(r.ebene) : "–" })),
+    el("div", { class: "pjw-lbl" }, t(r.themen.length === 1 ? "ku_kommen1" : "ku_kommen", { n: r.themen.length })),
     el("div", { class: "pjw-liste" }, r.themen.map((x, i) => el("div", { class: "pjw-zeile pjw-zeile-statisch" }, el("span", { class: "pjw-nr" }, x.id ? `TH${x.id}` : i + 1),
       el("span", {}, x.name, x.aehnlich.length ? el("span", { class: "sehrleise" }, " · " + t("ku_aehnlich", { x: x.aehnlich.join(", ") })) : null),
       el("span", { class: "pjw-rechts" }, t("ku_zeichen", { n: x.zeichen.toLocaleString(gebiet()) }))))),
@@ -273,7 +272,7 @@ function konzeptUebernahmeDialog(vorgabe) {        /* vorgabe: Pfad – dann gle
     catch (e) { vorschau.append(el("div", { class: "pjw-fehler" }, e.message)); anlegen.disabled = false; } } }, t("ku_anlegen"));
   pfad.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); vor.click(); } });
   const hg = dialog(t("npw_weg_uebernahme"), el("div", { class: "einst ku" }, el("p", { class: "leise", style: "margin:0" }, t("ku_h")),
-    feld(t("ku_pfad"), pfad, t("ku_pfad_h")), feld(t("ku_ebene"), ebene, t("ku_ebene_h")), vorschau,
+    feld(t("ku_pfad"), pfad, t("ku_pfad_h")), vorschau,
     el("div", { class: "aktionen" }, vor, anlegen, el("button", { class: "knopf", type: "button", onclick: () => hg.remove() }, t("abbrechen")))));
   if (pfad.value) vor.click(); else pfad.focus();
 }

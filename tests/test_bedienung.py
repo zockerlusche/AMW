@@ -143,9 +143,10 @@ class Seite(Wiederholt, Grund):
         self.assertEqual(sorted(r[0] for r in self.con.execute("SELECT kennung FROM agent WHERE projekt_id = ?", (pid,))), ["CC1", "TL"])
         self.warten("document.querySelector('.sgw .sgw-schritt[data-sgw=\"3\"] pre')")       # „So geht es weiter“ mit Konfig-Block
         self.assertIn('"amw-laden"', self.tab.js("document.querySelector('.sgw-schritt[data-sgw=\"3\"] pre').textContent"))
-        self.tab.js("document.querySelector('.sgw .knopf.haupt').click()")                  # „Weiter“ → Projekt steht
-        self.warten("document.querySelector('.npw-wege')")
-        self.tab.js("document.querySelector('.dialog-hg .knopf.haupt').click()")            # „Zum Projekt“
+        self.tab.js("document.querySelector('.sgw .knopf.haupt').click()")                  # „Weiter“ → Abschluss Teil A
+        self.warten("document.querySelector('.npw-pausiert')")                              # A2334: ein Satz, ein Knopf, pausiert
+        self.assertEqual(kern.projekt_schalter(self.con, pid), "aus")
+        self.tab.js("document.querySelector('.dialog-hg .knopf.haupt').click()")            # „Konzept mit dem Co durchgehen“
         self.warten("document.querySelector('.pw-name')?.textContent === 'Laden'")
 
     def test_handy_unten_fuenf_eintraege_und_mehr(self):

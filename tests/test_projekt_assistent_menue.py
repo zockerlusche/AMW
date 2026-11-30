@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -34,14 +35,14 @@ class Seite(unittest.TestCase):
     def test_assistent_mit_fuenf_schritten_und_zwei_wegen(self):
         for k in ("npw_s_grund", "npw_s_ordner", "npw_s_team", "npw_s_regeln", "npw_s_pruefen",
                   "npw_satz_grund", "npw_satz_ordner", "npw_satz_team", "npw_satz_regeln", "npw_satz_pruefen",
-                  "npw_steht", "npw_weg_brainstorm", "npw_weg_uebernahme"):
+                  "npw_pausiert", "npw_konzept_co", "npw_weg_brainstorm", "npw_weg_uebernahme"):
             self.assertIn(k, self.html)
         self.assertIn('"data-schritt": "A" + (i + 1)', self.html)                       # Schritte A1–A5 in der Leiste und je Seite
         self.assertIn('const SCHRITTE = ["grund", "ordner", "team", "regeln", "pruefen"]', self.html)
         self.assertIn('schicken("/api/projekt/neu"', self.html)                          # derselbe Aufruf wie bisher
-        self.assertIn("projektWechseln(r.uid)", self.html)
-        self.assertIn("Projekt steht – Konzept beginnen", self.html)
-        self.assertIn("Project is ready – start the concept", self.html)
+        self.assertIn('projektWechseln(r.uid, "projektweg")', self.html)
+        self.assertIn("Konzept mit dem Co durchgehen", self.html)                    # A2334: Abschluss Teil A
+        self.assertIn("Go through the concept with the co", self.html)
 
     def test_projektweg_wege_uebernahme_und_einrichten(self):
         self.assertIn("konzeptUebernahmeDialog", self.html)
@@ -64,6 +65,7 @@ class Seite(unittest.TestCase):
         self.assertIn("konzept_pfad: kpfad.value.trim()", self.html)
         self.assertIn('sessionStorage.setItem("amw-konzept"', self.html)                 # nach dem Wechsel gleich die Vorschau
         self.assertIn("konzeptUebernahmeDialog(k.pfad)", self.html)
+        self.assertIn("if (r.konzept) try { sessionStorage", self.html)              # A2334: ein Knopf für beide Wege
 
     def test_so_geht_es_weiter(self):
         self.assertIn("function projektWeiterSeite(uid, weiter)", self.html)
@@ -77,7 +79,7 @@ class Seite(unittest.TestCase):
     def test_jeder_neue_text_in_beiden_sprachen(self):
         de, en = workbench.texte("de"), workbench.texte("en")
         neu = [k for k in de if k.startswith(("npw_", "ku_", "pjw_e_", "sgw_")) or k in ("pjw_k_leer_wege", "pjw_k_brainstorm_h", "pjw_k_uebernahme_h")]
-        self.assertGreaterEqual(len(neu), 40)
+        self.assertGreaterEqual(len(neu), 30)
         for k in neu:
             self.assertTrue(en.get(k), k)
 
@@ -267,6 +269,160 @@ class Verbindung(Uebernahme):
         for kanal in ("netz", "mcp"):
             with self.subTest(kanal=kanal), self.assertRaises(aktionen.Ungueltig):
                 self.stand(kanal)
+
+
+class Pausiert(KopieBeimAnlegen):
+    """A2334 (TH177 A6): Abschluss Teil A – das neue Projekt steht pausiert (Schalter aus), kein Agent, kein Paket bis Teil B."""
+    def test_nach_dem_anlegen_aus(self):
+        ziel = os.path.join(self.ordner.name, "hof")
+        os.makedirs(ziel)
+        r = self.neu("Hof", ziel)
+        pid = db.projekt_id(self.con, "Hof")
+        self.assertEqual(kern.projekt_schalter(self.con, pid), "aus")
+        self.assertEqual(kern.projekt_schalter(self.con, self.pid), "an")                # das Projekt, aus dem angelegt wurde, bleibt
+        e = self.con.execute("SELECT von, text FROM plan_ereignis WHERE projekt_id = ? AND art = 'projekt_schalter'", (pid,)).fetchone()
+        self.assertEqual((e[0], json.loads(e[1])["nachher"]), (kern.ENTWICKLER, "aus"))   # angelegt und pausiert per Klick des Menschen
+        self.assertTrue(any("pausiert" in x for x in r["schritte"]), r["schritte"])
+
+
+class Begriffe(unittest.TestCase):
+    """A2334 (Marcel W2514): je Schritt höchstens ein kurzer Satz, keine internen Begriffe, „Claude Desktop-App“."""
+    SAETZE = ("np_h", "npw_satz_grund", "npw_satz_ordner", "npw_satz_team", "npw_satz_regeln", "npw_satz_pruefen", "npw_k_satz",
+              "npw_pausiert", "sgw_wie", "ku_h")
+
+    def test_ein_kurzer_satz(self):
+        import re
+        for sp in ("de", "en"):
+            tx = workbench.texte(sp)
+            for k in self.SAETZE:
+                with self.subTest(sp=sp, k=k):
+                    self.assertLessEqual(len(re.findall(r"[.!?:](\s|$)", tx[k].strip())), 1, tx[k])
+                    self.assertLessEqual(len(tx[k]), 100, tx[k])
+
+    def test_keine_internen_begriffe(self):
+        for sp, verboten in (("de", ("Rhythmus", "Ebene", "Claude-App", "Cowork")), ("en", ("rhythm", "level", "Claude app", "Cowork"))):
+            tx = workbench.texte(sp)
+            for k, v in tx.items():
+                if k.startswith(("np_", "npw_", "sgw_", "ku_")):
+                    for w in verboten:
+                        self.assertNotIn(w, v, f"{sp} {k}")
+        self.assertIn("Claude Desktop-App", workbench.texte("de")["sgw_wie"])
+        self.assertIn("Claude desktop app", workbench.texte("en")["sgw_wie"])
+        self.assertIn("Projektordner mit Code und Repository", workbench.texte("de")["npw_satz_ordner"])
+
+    def test_keine_ebene_kein_neuzeichnen(self):
+        html = workbench.seite()
+        for weg in ('id: "ku-ebene"', "ebene: ebene.value", 'hilfeKnopf("takt-chat-lead"', 't("lade_text")));\n  const status'):
+            self.assertNotIn(weg, html)
+        self.assertIn('function imAblauf() { return !!document.querySelector(".npw, .ku"); }', html)
+
+
+from tests.rundgang import Rundgang  # noqa: E402 – erst hier: die Klassen oben brauchen keinen Browser
+from amw import themen  # noqa: E402
+
+
+def sweep_themen(con, pid):
+    """Konzept-Reihenfolge wie im Testprojekt Sweep: „1. …“ bis „10. …“ – nach Namen sortiert stand 10 hinter 1."""
+    for n in (10, 2, 1, 9):
+        themen.neu(con, pid, "TL", f"{n}. Abschnitt {n}", pfleger="TL")
+
+
+class Ablauf(Rundgang):
+    """A2334: während „Neues Projekt“ kein Neuzeichnen, keine Ladeanzeige, keine Leiste „neu laden“; Abschluss pausiert; Bilder."""
+    def daten(self):
+        kern.agent_neu(self.con, self.pid, "CC1")
+        sweep_themen(self.con, self.pid)
+
+    def dialog_auf(self):
+        self.oeffnen("start", "typeof projektNeuDialog === 'function' && document.querySelector('#team')")
+        self.tab.js("projektNeuDialog()")
+        self.warten("document.querySelector('.npw-wahl:not([hidden])')")
+
+    def test_im_ablauf_bleibt_die_seite_ruhig(self):
+        self.dialog_auf()
+        self.tab.js("document.querySelector('#inhalt').firstElementChild.dataset.a2334 = 'alt'")
+        self.tab.js("frischZeichnen(true); standPruefen()")
+        self.tab.js("laden.eingabe = Date.now(); window.a2334 = abrufen('/api/start')")    # wie nach einem Klick: im Ablauf ohne Logo
+        self.assertEqual(self.tab.js("laden.offen"), 0)
+        self.tab.js("frischesZeichen = 'veraltet'")                                        # wie nach einem Neustart des Dienstes
+        self.tab.js("schicken('/api/konzept/kopf', { pfad: '' }).catch(e => { window.a2334f = e.message; })")
+        self.warten("window.a2334f !== undefined")
+        self.assertIn("fehlt", self.tab.js("window.a2334f"))                               # mit dem neuen Zeichen beantwortet
+        time.sleep(1.2)
+        self.assertEqual(self.tab.js("document.querySelector('#inhalt').firstElementChild.dataset.a2334"), "alt")   # nichts neu gezeichnet
+        self.assertFalse(self.tab.js("!!document.querySelector('#neu-laden, #neuer-stand, #ladeanzeige')"))
+        self.tab.js("document.querySelector('.dialog-hg').remove(); laden.eingabe = Date.now(); window.a2334 = abrufen('/api/start')")
+        self.assertEqual(self.tab.js("laden.offen"), 1)                                    # ohne Ablauf wie bisher
+
+    def test_regel_je_zeile(self):
+        self.dialog_auf()
+        self.tab.js("document.querySelector('.npw-wahl-k[data-weg=leer]').click()")
+        self.warten("document.querySelectorAll('.np-rw-regel').length === 25")
+        self.assertTrue(self.tab.js("[...document.querySelectorAll('.np-rw-regel')].every(d => d.tagName === 'DETAILS' && !d.open"
+                                    " && d.querySelector('summary input[type=checkbox]'))"))
+        self.tab.js("document.querySelector('.np-rw-regel[data-nr=W1] summary input').click()")   # Haken setzen klappt nicht auf
+        self.assertTrue(self.tab.js("document.querySelector('.np-rw-regel[data-nr=W1] input').checked"))
+        self.assertFalse(self.tab.js("document.querySelector('.np-rw-regel[data-nr=W1]').open"))
+
+    def anlegen(self, name, g, th):
+        from unittest import mock
+        from amw import assistent
+        repo = os.path.join(self.ordner.name, name.lower())
+        os.makedirs(repo, exist_ok=True)
+        self.groesse(g)
+        self.dialog_auf()
+        self.thema(th)
+        self.tab.js("document.querySelector('.npw-wahl-k[data-weg=leer]').click()")
+        self.warten("!document.querySelector('.npw-seite[data-schritt=A1]').hidden")
+        felder = json.dumps([name, repo, "TL", "CC1"])
+        self.tab.js(f"{{ const w = {felder}; const i = document.querySelectorAll('.dialog-hg .einst input:not([type=checkbox])');"
+                    " w.forEach((x, n) => { i[n].value = x; }); }")
+        weiter = "[...document.querySelectorAll('.dialog-hg .aktionen .knopf.haupt')].find(b => !b.hidden).click()"
+        bilder = {"A3": "a2334-schritt-team", "A4": "a2334-schritt-regelwerk"}
+        for s in ("A2", "A3", "A4", "A5"):
+            self.tab.js(weiter)
+            self.warten(f"!document.querySelector('.npw-seite[data-schritt={s}]').hidden")
+            if s in bilder:
+                self.assertEqual(self.pruefen(bilder[s], g, th), [], (s, g, th))
+        with mock.patch.object(assistent, "STARTSKRIPT", os.path.join(self.ordner.name, "agenten-start.bat")):
+            self.tab.js(weiter)
+            self.warten("document.querySelector('.sgw .sgw-schritt[data-sgw=\"3\"] pre')")
+        self.assertEqual(self.pruefen("a2334-zugang", g, th), [], (g, th))
+        self.tab.js("document.querySelector('.sgw .knopf.haupt').click()")
+        self.warten("document.querySelector('.npw-pausiert')")
+        self.assertEqual(kern.projekt_schalter(self.con, db.projekt_id(self.con, name)), "aus")
+        return self.tab.js("document.querySelector('.dialog-hg .npw').innerText")
+
+    def test_abschluss_ein_satz_ein_knopf(self):
+        text = self.anlegen("Laden", "pc", "dunkel")
+        self.assertIn("Das Projekt ist angelegt und pausiert", text)
+        self.assertEqual(self.tab.js("[...document.querySelectorAll('.dialog-hg .npw button')].filter(b => !b.closest('details')).map(b => b.textContent)"),
+                         ["Konzept mit dem Co durchgehen"])
+        self.tab.js("document.querySelector('.dialog-hg .knopf.haupt').click()")
+        self.warten("document.querySelector('.pw-name')?.textContent === 'Laden' && zustand.sicht === 'projektweg'")
+
+    def test_bilder(self):
+        n = 0
+        for g in ("pc", "handy"):
+            for th in ("hell", "dunkel"):
+                n += 1
+                self.anlegen(f"Laden{n}", g, th)
+                self.assertEqual(self.pruefen("a2334-abschluss", g, th), [], (g, th))
+
+
+class Reihenfolge(Rundgang):
+    """A2334: Themen in Konzept-Reihenfolge 1, 2, … 10 – im Projektweg › Konzept und auf der Themen-Seite."""
+    def daten(self):
+        sweep_themen(self.con, self.pid)
+
+    def test_numerisch(self):
+        erwartet = ["1. Abschnitt 1", "2. Abschnitt 2", "9. Abschnitt 9", "10. Abschnitt 10"]
+        self.oeffnen("projektweg", "document.querySelector('.pjw-schritt')")
+        self.tab.js("zustand.pwSicht = 0; zeige('projektweg', true)")
+        self.warten("document.querySelectorAll('.pjw-zeile[data-th]').length === 4")
+        self.assertEqual(self.tab.js("[...document.querySelectorAll('.pjw-zeile[data-th]')].map(z => z.children[1].textContent)"), erwartet)
+        self.oeffnen("themen", "document.querySelectorAll('.th-liste .th-zeile').length === 4")
+        self.assertEqual(self.tab.js("[...document.querySelectorAll('.th-liste .th-zeile .th-name')].map(z => z.childNodes[1].textContent)"), erwartet)
 
 
 if __name__ == "__main__":

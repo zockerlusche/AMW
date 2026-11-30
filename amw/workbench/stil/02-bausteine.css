@@ -603,8 +603,12 @@ details > summary.mk-gruppe { cursor: pointer; }
 /* Grund-Regelwerk: im Assistenten „Neues Projekt“ und in Wissen › Regeln */
 .np-regelwerk { margin-top: 8px; } .np-regelwerk summary { cursor: pointer; font-size: 13px; padding: 4px 0; }
 .np-rw-gruppe h4, .gr-titel { margin: 14px 0 6px; font: 600 12px var(--titel); letter-spacing: .14em; text-transform: uppercase; color: var(--bernstein); display: flex; gap: 10px; align-items: center; }
-.np-rw-regel { border-left: 2px solid var(--linie); padding: 4px 0 8px 10px; margin-bottom: 6px; }
-.np-rw-regel label { display: flex; gap: 8px; align-items: center; cursor: pointer; } .np-rw-regel textarea { width: 100%; margin: 4px 0 2px; font-size: 13px; }
+.np-rw-regel { border-left: 2px solid var(--linie); padding: 3px 0 3px 10px; margin-bottom: 2px; }   /* A2334: je Regel eine Zeile */
+.np-rw-regel[open] { padding-bottom: 8px; }
+.np-rw-regel > summary { display: flex; gap: 8px; align-items: center; cursor: pointer; list-style: none; min-width: 0; }
+.np-rw-regel > summary::-webkit-details-marker { display: none; }
+.np-rw-regel > summary b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.np-rw-regel label { display: flex; align-items: center; cursor: pointer; } .np-rw-regel textarea { width: 100%; margin: 4px 0 2px; font-size: 13px; }
 .gr-warum { font-size: 12.5px; color: var(--leise); margin-top: 6px; } .gr-warum b { font-weight: 600; color: var(--sehrleise); letter-spacing: .04em; }
 .gr-marke { border-color: var(--bernstein); color: var(--bernstein); } .wissen-eintrag.grundregel { border-left: 2px solid var(--bernstein); }
 /* Einstellungen › Betriebsart: drei Karten, darunter die Liste der Verbindungen */

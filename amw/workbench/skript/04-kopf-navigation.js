@@ -148,7 +148,7 @@ function neuerStandLeiste() {
 }
 function frischZeichnen(dialogErlaubt = false) {
   if (haeltGedrueckt()) { setTimeout(() => frischZeichnen(dialogErlaubt), 200); return; }
-  if (zustand.sicht === "einstellungen") return;
+  if (zustand.sicht === "einstellungen" || imAblauf()) return;      /* A2334: im Ablauf „Neues Projekt“ nichts neu zeichnen */
   if (stoerfrei(dialogErlaubt)) zeige(zustand.sicht, true); else neuerStandLeiste();
 }
 function nachAktion() {             /* mehrere schicken hintereinander (z. B. Hochladen in Teilen): nur das letzte zählt */

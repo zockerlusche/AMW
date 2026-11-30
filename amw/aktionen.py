@@ -781,6 +781,10 @@ def projekt_neu(con, d):
     except (kern.AmwFehler, LookupError, ValueError, OSError) as e:
         raise Ungueltig(str(e)) from None
     aus = {"uid": con.execute("SELECT uid FROM projekt WHERE name = ?", (name,)).fetchone()[0], "schritte": schritte}
+    from . import schalter                           # A2334 (TH177 A6): nach Teil A pausiert – kein Agent, kein Paket bis Teil B;
+    neu_pid = con.execute("SELECT id FROM projekt WHERE name = ?", (name,)).fetchone()[0]    # angelegt hat der Mensch per Klick
+    schalter.umschalten(con, neu_pid, kern.ENTWICKLER, "aus")
+    schritte.append("Projekt pausiert (Schalter aus) – einschalten erst nach dem Einrichten")
     beschreibung = " ".join(str(d.get("beschreibung") or "").split())[:300]
     if beschreibung:
         with db.schreiben(con):
