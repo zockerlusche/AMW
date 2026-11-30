@@ -6,7 +6,7 @@ Gemeinsam für alle: `--von <Name>` (wer handelt; sonst `AMW_AGENT`), `--projekt
 | Befehl | Zweck |
 |---|---|
 | [`init`](#init) | neue Datenbank anlegen |
-| [`projekt`](#projekt) | Projekte: neu <name> ¦ liste ¦ ordner [<name>] – jedes Projekt ist für sich (eigene Agenten, Regeln, Daten); bequemer: Workbench › Projekt-Auswahl › Neues Projekt |
+| [`projekt`](#projekt) | Projekte: neu <name> ¦ liste ¦ ordner [<name>] ¦ loeschen <name> (nur der Mensch, Sicherung vorher, Name eintippen) – jedes Projekt ist für sich (eigene Agenten, Regeln, Daten); bequemer: Workbench › Projekt-Auswahl › Neues Projekt |
 | [`agent`](#agent) | neu ¦ liste ¦ profil ¦ starten ¦ beenden ¦ startskript ¦ umbenennen ALT NEU ¦ lead NEU --co ALT --grund … ¦ folgen ¦ herausnehmen ¦ freigeben AGENT (Mensch und Lead: bekommt nichts Neues, wartende Pakete in den Pool) ¦ entfernen ¦ wiederaufnehmen AGENT (der Mensch; wiederaufnehmen auch der Lead mit --wort W<nr>) ¦ alle-beenden [--alle-projekte] [--frist N] (alle Fenster-Agenten sichern und beenden lassen; nur der Mensch) ¦ ende-stand [--alle-projekte] (Rückmeldung: sichert, abgemeldet, beendet) – A2048 |
 | [`posten`](#posten) | Nachricht schicken: --an CC2 (oder alle, Entwickler) --art auftrag¦frage¦info¦… --kurz … |
 | [`lesen`](#lesen) | ohne Nummer: offene Liste; mit Nummern: ganze Nachrichten (lesen 16707 16589) |
@@ -92,11 +92,13 @@ options:
 ```
 usage: amw projekt [-h] [--beschreibung BESCHREIBUNG] [--regeln-von PROJEKT]
                    [--ordner ORDNER] [--von VON] [--projekt PROJEKT]
-                   {neu,liste,ordner,einstellen,schalter} [name] [wert]
+                   {neu,liste,ordner,einstellen,schalter,loeschen} [name]
+                   [wert]
 
 positional arguments:
-  {neu,liste,ordner,einstellen,schalter}
-  name                  einstellen: schluessel=wert · schalter: Projektname
+  {neu,liste,ordner,einstellen,schalter,loeschen}
+  name                  einstellen: schluessel=wert · schalter, loeschen:
+                        Projektname
   wert                  schalter: probe (Lead oder Mensch) | an | aus (nur der
                         Mensch im eigenen Terminal)
 

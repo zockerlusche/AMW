@@ -337,7 +337,42 @@ async function sichtEinstellungen() {
   if (benutzerKarte) benutzerZeichnen(benutzerKarte.querySelector(".bn-inhalt"));
   /* A2166 (Kleinprobe A2009, D1902 v2): links die Gruppen, rechts der Inhalt; am Handy erst die Liste, dann der Inhalt mit Zurück.
      Die Blöcke sind dieselben wie bisher (block/speichern), nur einsortiert. */
-  const gruppen = [["projekt", [projektKarte, agentenEinstellungen(d, { text, zahl, schalter, wert, feld })]],
+  /* A2336 (TH177 F6, G12): Projekt löschen – nur am PC. Erst die Vorschau (was weg geht, was auf der Platte bleibt), dann den
+     Projektnamen eintippen; die AMW sichert vorher die ganze Datenbank und nennt den Pfad. Das Projekt AMW ist gesperrt. */
+  const loeschenKarte = API ? null : (() => {
+    const pname = (projekte.find(x => x.uid === projekt) || {}).name || "";
+    const inhalt = el("div", { class: "pl-inhalt", style: "margin-top:10px" });
+    const start = el("button", { class: "klein-knopf rot", type: "button" }, t("plo_knopf"));
+    start.addEventListener("click", async () => {
+      start.disabled = true;
+      let v; try { v = await schicken("/api/projekt/loeschen-vorschau", {}); }
+      catch (e) { toast(t("fehler", { x: e.message }), true); start.disabled = false; return; }
+      if (v.sperre) { inhalt.replaceChildren(el("p", { class: "leise" }, v.sperre)); start.disabled = false; return; }
+      const n = Object.values(v.zeilen || {}).reduce((a, b) => a + b, 0);
+      const eingabe = el("input", { type: "text", autocomplete: "off", spellcheck: "false", placeholder: v.projekt, "aria-label": t("plo_eintippen", { x: v.projekt }) });
+      const los = el("button", { class: "klein-knopf rot", type: "button", disabled: true }, t("plo_los", { x: v.projekt }));
+      eingabe.addEventListener("input", () => { los.disabled = eingabe.value.trim() !== v.projekt; });
+      los.addEventListener("click", () => einmalTun("projekt-loeschen", async () => {
+        los.disabled = true; eingabe.disabled = true;
+        try {
+          const r = await schicken("/api/projekt/loeschen", { bestaetigung: eingabe.value.trim() });
+          try { localStorage.removeItem("amw-projekt"); } catch (e) {}
+          toast(t("plo_ok", { x: r.projekt }));
+          inhalt.replaceChildren(el("pre", { class: "pl-meldung", style: "white-space:pre-wrap;font-size:12px" }, r.text),
+            el("button", { class: "klein-knopf", type: "button", onclick: () => { location.href = location.pathname; } }, t("plo_weiter")));
+        } catch (e) { toast(t("fehler", { x: e.message }), true); los.disabled = false; eingabe.disabled = false; } }));
+      inhalt.replaceChildren(
+        el("p", { style: "margin:0 0 6px" }, t("plo_umfang", { n, x: Object.keys(v.zeilen || {}).length })),
+        ...(v.ordner || []).map(o => el("div", { class: "sehrleise", style: "font-size:12px" },
+          t(o.was === "mcp_schluessel" ? "plo_schluessel" : "plo_bleibt", { x: o.pfad }))),
+        el("p", { class: "leise", style: "margin:8px 0" }, t("plo_sicherung")),
+        feld(t("plo_eintippen", { x: v.projekt }), eingabe),
+        el("div", { style: "margin-top:8px" }, los));
+    });
+    return el("div", { class: "karte", id: "e-projekt-loeschen" }, el("h3", {}, t("plo_titel")),
+      el("p", { class: "leise", style: "margin:0 0 12px" }, t("plo_h", { x: pname })), start, inhalt);
+  })();
+  const gruppen = [["projekt", [projektKarte, agentenEinstellungen(d, { text, zahl, schalter, wert, feld }), loeschenKarte]],
     ["freigaben", [freigabenKarte]], ["auslieferung", [auslieferungKarte]], ["benachrichtigung", [pushKarte]], ["modelle", [modelleKarte]],
     ["pc", [baKarte, pcKarte, speicherKarte]], ["benutzer", [benutzerKarte, seiteKarte]]]
     .map(([k, karten]) => [k, karten.filter(Boolean)]).filter(([, karten]) => karten.length);

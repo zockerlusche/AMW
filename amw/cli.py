@@ -157,6 +157,29 @@ def cmd_projekt(a, con):
         alt, neu = schalter.umschalten(con, pid, _von(a), a.wert)
         print(f"{a.name}: Schalter {alt} → {neu}" + (" – p-Pakete und Themen-Ablauf frei" if neu == "an" else
                                                     " – keine p-Starts, kein automatisches Gegenlesen"))
+    elif a.aktion == "loeschen":                     # A2336 (TH177 F6, G12): nur der Mensch im eigenen Terminal, Name eintippen
+        from . import projekt_loeschen
+        if _von(a) != kern.ENTWICKLER or _aus_agenten_sitzung():
+            raise kern.AmwFehler("Ein Projekt löscht nur der Mensch im eigenen Terminal (--von Entwickler) oder in der Workbench am PC")
+        if not a.name:
+            raise kern.AmwFehler("amw projekt loeschen <Projektname> --von Entwickler")
+        try:
+            pid = db.projekt_id(con, a.name)
+        except LookupError as f:
+            raise kern.AmwFehler(str(f)) from None
+        v = projekt_loeschen.vorschau(con, pid)
+        if v["sperre"]:
+            raise kern.AmwFehler(v["sperre"])
+        print(f"Projekt {v['projekt']} löschen: {sum(v['zeilen'].values())} Zeilen in {len(v['zeilen'])} Tabellen"
+              + (f", Verweise anderer Projekte geleert: {', '.join(f'{k} {n}' for k, n in v['geleert'].items())}" if v["geleert"] else ""))
+        for o in v["ordner"]:
+            print(f"  bleibt auf der Platte: {o['pfad']}" if o["was"] != "mcp_schluessel" else f"  MCP-Schlüssel fällt weg: {o['pfad']}")
+        print("Vorher wird die ganze Datenbank gesichert. Das Löschen geht nicht rückgängig (nur über die Sicherung).")
+        try:
+            eingabe = input(f"Zum Löschen den Projektnamen eintippen ({v['projekt']}): ")
+        except EOFError:
+            eingabe = ""
+        print(projekt_loeschen.meldung(projekt_loeschen.loeschen(con, pid, _von(a), eingabe)))
     elif a.aktion == "ordner":
         pid = db.projekt_id(con, a.name) if a.name else _projekt(con, a)
         if a.ordner:
@@ -4063,10 +4086,11 @@ def parser():
     x.add_argument("--projekt", dest="projekt_init", help="gleich ein erstes Projekt anlegen")
     x.set_defaults(f=cmd_init, ohne_db=True)
 
-    x = s.add_parser("projekt", help="Projekte: neu <name> | liste | ordner [<name>] – jedes Projekt ist für sich (eigene Agenten,"
-                                     " Regeln, Daten); bequemer: Workbench › Projekt-Auswahl › Neues Projekt")
-    x.add_argument("aktion", choices=["neu", "liste", "ordner", "einstellen", "schalter"])
-    x.add_argument("name", nargs="?", help="einstellen: schluessel=wert · schalter: Projektname")
+    x = s.add_parser("projekt", help="Projekte: neu <name> | liste | ordner [<name>] | loeschen <name> (nur der Mensch, Sicherung vorher,"
+                                     " Name eintippen) – jedes Projekt ist für sich (eigene Agenten, Regeln, Daten); bequemer: Workbench ›"
+                                     " Projekt-Auswahl › Neues Projekt")
+    x.add_argument("aktion", choices=["neu", "liste", "ordner", "einstellen", "schalter", "loeschen"])
+    x.add_argument("name", nargs="?", help="einstellen: schluessel=wert · schalter, loeschen: Projektname")
     x.add_argument("wert", nargs="?", help="schalter: probe (Lead oder Mensch) | an | aus (nur der Mensch im eigenen Terminal)")
     x.add_argument("--beschreibung")
     x.add_argument("--regeln-von", dest="regeln_von", metavar="PROJEKT",

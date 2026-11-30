@@ -102,6 +102,23 @@ Umziehen auf einen neuen Rechner: dort AMW installieren, die Sicherung als `date
 `…-dokumente` als `daten\dokumente` hineinlegen, dann `amw einrichten` (Projektordner und Wächter). Danach das Projekt
 auf dem alten Rechner nicht mehr betreiben – ein Projekt lebt auf genau einem Rechner.
 
+## Ein Projekt löschen
+
+Nur du selbst: in der Workbench am PC unter **Einstellungen › Projekt › Projekt löschen** oder im eigenen Terminal mit
+`amw projekt loeschen <name> --von Entwickler` (aus einer Agenten-Sitzung oder online geht es nicht). Erst zeigt die AMW,
+was wegfällt (Einträge je Tabelle) und was auf der Platte bleibt; zum Bestätigen tippst du den Projektnamen ein.
+
+- **Vorher** sichert die AMW die ganze Datenbank (`daten\sicherung-<Datum>.db`); der Pfad steht in der Meldung. Zurück geht
+  es nur über diese Sicherung.
+- Entfernt wird alles des Projekts aus der Datenbank – Themen und Fassungen, Meilensteine, Pakete, Nachrichten und Empfang,
+  Läufe, Fragen, Beschlüsse, Dokument-Verweise, Einstellungen, Regeln, Termine, Planverlauf – auch was nur über eine Aufgabe,
+  einen Lauf oder ein Thema daran hängt; nichts bleibt verwaist. Einträge der Lead-Runde von ihm oder nur an ihn fallen mit
+  weg.
+- Andere Projekte bleiben vollständig; zeigte dort etwas nebenbei auf das gelöschte Projekt (z. B. eine Sitzung auf eine
+  seiner Aufgaben), bleibt der Eintrag und verliert nur den Verweis.
+- Auf der Platte bleibt alles: Projektordner und Dokument-Ablage. Nur der MCP-Schlüssel des Projekts fällt weg.
+- Das Projekt **AMW** lässt sich nicht löschen, ebenso wenig das einzige Projekt oder eines, dessen Lauf gerade läuft.
+
 ## Datei-Brücke je Projekt
 
 Für einen Lead, der die Datenbank nicht direkt öffnen kann (z. B. in einer VM; Einstellung `bruecke_an`), hat jedes

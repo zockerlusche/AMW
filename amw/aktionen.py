@@ -275,6 +275,17 @@ def _ausfuehren(con, pid, weg, daten, kanal="seite", speicher=None):
         if kanal != "seite":
             raise Ungueltig("Ein neues Projekt legst du am PC an")
         return projekt_neu(con, daten)
+    if weg in ("/api/projekt/loeschen", "/api/projekt/loeschen-vorschau"):   # A2336 (TH177 F6, G12): nur der Mensch am PC
+        if kanal != "seite":
+            raise Ungueltig("Ein Projekt löschst du am PC (Workbench › Einstellungen › Projekt)")
+        from . import projekt_loeschen
+        try:
+            if weg.endswith("-vorschau"):
+                return projekt_loeschen.vorschau(con, pid)
+            r = projekt_loeschen.loeschen(con, pid, kern.ENTWICKLER, daten.get("bestaetigung"))
+        except (kern.AmwFehler, OSError) as e:
+            raise Ungueltig(str(e)) from None
+        return r | {"text": projekt_loeschen.meldung(r)}
     if weg == "/api/konzept/kopf":                   # A2315: Vorschlag Name/Satz aus einer Markdown-Datei – liest nur den Anfang
         if kanal != "seite":
             raise Ungueltig("Ein Konzept wählst du am PC")
