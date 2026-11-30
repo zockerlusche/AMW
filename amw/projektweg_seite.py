@@ -28,7 +28,9 @@ def _themen(con, pid):
     aus = []
     for t in themen.liste(con, pid):
         z = t.get("zustand") or {}
-        aus.append({"id": t["id"], "name": t["name"], "status": z.get("status"), "markiert": bool(z.get("markiert"))})
+        aus.append({"id": t["id"], "name": t["name"], "status": z.get("status"), "markiert": bool(z.get("markiert")),
+                    "freigeben": "freigeben" in themen.handlungen(z),          # A2331: der Mensch gibt auch hier frei
+                    "ja_fehlt": z.get("ja_fehlt") or []})                       # A2331: fehlendes Ja von Co/Lead nur angezeigt
     return aus
 
 

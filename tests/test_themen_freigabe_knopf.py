@@ -1,0 +1,132 @@
+"""A2331 (B2942, TL #37190, F5422 B): wartet ein Thema auf den Menschen und fehlt noch das Ja von Co-Entwickler oder Lead
+(thema_freigabe = co+lead), hat der Mensch trotzdem den Knopf „Freigeben“ – das fehlende Ja wird nur angezeigt.
+Fehler: Projektweg › Konzept zeigte im Fenster eines Themas nur Status und Meilensteine, keinen Knopf (Marcel sah TH157 dort);
+die Themen-Seite hatte ihn schon (Absicherung bleibt).
+Nachgestellt wie TH157 am 30.11.: freigegebene Fassung, zwei neue Fassungen des Pflegers (Lead), beide mit Einwänden des
+Gegenlesers, die zweite Runde beantwortet, dann das Ja des Leads; der Mensch gibt über die Aktion der Seite frei."""
+import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
+import json
+
+from amw import db, gegenlesen, kern, themen
+from tests.rundgang import Rundgang
+from tests.test_aktualisieren import Grund
+
+KNOPF = "document.querySelector('.th-knoepfe button[data-h=freigeben]')"
+PW_KNOPF = "[...document.querySelectorAll('.pjw-fenster .pjw-handlungen button')].find(b => b.textContent === 'Freigeben')"
+LISTE = "document.querySelector('.th-liste .th-zeile')"
+
+
+def wie_th157(test):
+    """Thema „Wecken“ (Pfleger TL = Lead) im Stand von TH157 vor dem Lead-Ja; dazu ein zweites, offenes Thema (das Tor bleibt offen)."""
+    con, pid = test.con, test.pid
+    kern.agent_neu(con, pid, "CO")
+    kern.projekt_einstellen(con, pid, kern.ENTWICKLER, co_entwickler="CO", thema_freigabe="co+lead")
+    tid = themen.neu(con, pid, "TL", "Wecken", pfleger="TL")
+    themen.pflegen(con, pid, "TL", tid, "Die AMW weckt mit Inhalt.")
+    themen.freigeben(con, pid, kern.ENTWICKLER, tid)                                # Fassung 1 freigegeben (wie F7 am 26.11.)
+    for text, einw in (("Die AMW weckt mit Inhalt; kein Loop.", "- Z. 2 gegen B1."),
+                       ("Die AMW weckt mit Inhalt; kein Loop, nur der Dienst zählt die Zeit.", "- Z. 3 gegen B1 (Stufen).")):
+        nr = themen.pflegen(con, pid, "TL", tid, text)
+        with db.schreiben(con):
+            db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=gegenlesen.ANGESTOSSEN,
+                         text=json.dumps({"thema": tid, "fassung": nr, "rolle": "gegenlesen", "modell": "opus"}))
+        gegenlesen.abschliessen(con, pid, tid, nr, {"einwaende": einw, "usd": 0.4, "modell": "opus"}, lauf=8)
+    themen.einwaende_erledigt(con, pid, "TL", tid, "Kein Blocker: die Stufen stehen in B1.")
+    offen = themen.neu(con, pid, "TL", "Verteilen", pfleger="TL")
+    themen.pflegen(con, pid, "TL", offen, "Ein Agent baut ein Paket.")
+    return tid, nr
+
+
+class Daten(Grund):                                                                 # ohne Browser
+    def setUp(self):
+        super().setUp()
+        self.tid, self.nr = wie_th157(self)
+
+    def test_wartet_auf_dich_mit_knopf(self):
+        s = themen.status(self.con, themen.finden(self.con, self.pid, self.tid))
+        self.assertEqual((s["status"], s["fassung"], s["ja_fehlt"], s["einwaende_offen"]), ("dich", self.nr, ["Co-Entwickler", "Lead"], None))
+        self.assertIn("freigeben", themen.seite(self.con, self.pid, self.tid)["handlungen"])
+        themen.ja_geben(self.con, self.pid, "TL", self.tid)                         # Lead-Ja – es fehlt nur noch das Co-Ja
+        d = themen.seite(self.con, self.pid, self.tid)
+        self.assertEqual((d["zustand"]["status"], d["zustand"]["ja_fehlt"]), ("dich", ["Co-Entwickler"]))
+        self.assertIn("freigeben", d["handlungen"])
+
+
+class Seite(Rundgang):
+    def daten(self):
+        self.tid, self.nr = wie_th157(self)
+
+    def thema_oeffnen(self):
+        self.oeffnen("themen", LISTE)
+        self.tab.js(f"document.querySelector('.th-zeile[data-th=\"{self.tid}\"]').click()")
+        self.warten("document.querySelector('.th-thema h2')?.textContent === 'Wecken'")
+
+    def test_knopf_trotz_fehlendem_ja_freigabe_klappt(self):
+        self.thema_oeffnen()
+        self.assertIn("Ja fehlt noch: Co-Entwickler, Lead", self.tab.js("document.querySelector('.th-thema').innerText"))
+        self.assertTrue(self.tab.js(f"!!{KNOPF}"))
+        themen.ja_geben(self.con, self.pid, "TL", self.tid)
+        self.thema_oeffnen()
+        self.assertIn("Ja fehlt noch: Co-Entwickler", self.tab.js("document.querySelector('.th-thema').innerText"))
+        self.tab.js(f"{KNOPF}.click()")
+        self.warten("document.querySelector('.th-thema h2')?.textContent === 'Wecken' && !document.querySelector('.th-knoepfe button[data-h=freigeben]')")
+        s = themen.status(self.con, themen.finden(self.con, self.pid, self.tid))
+        self.assertEqual((s["status"], s["freigegeben"]), ("frei", self.nr))
+
+    def test_bilder(self):
+        for g in ("pc", "handy"):
+            for th in ("hell", "dunkel"):
+                tun = (f"document.querySelector('.th-zeile[data-th=\"{self.tid}\"]').click()",
+                       f"document.querySelector('.th-thema h2')?.textContent === 'Wecken' && !!{KNOPF}")
+                self.assertEqual(self.besuchen("themen", "a2331-thema-ja-fehlt-knopf", bereit=LISTE, tun=tun[0], danach=tun[1], g=g, t=th),
+                                 [], f"{g} {th}")
+
+
+class Projektweg(Rundgang):
+    """F5422 B: Marcel sah TH157 unter Projektweg › Konzept – dort fehlte der Knopf ganz."""
+    def daten(self):
+        self.tid, self.nr = wie_th157(self)
+        self.leer = themen.neu(self.con, self.pid, "TL", "Ohne Fassung", pfleger="TL")     # in Arbeit: kein Knopf
+
+    def fenster(self, tid):
+        self.oeffnen("projektweg", "document.querySelector('.pjw-schritt')")
+        self.tab.js("zustand.pwSicht = 0; zeige('projektweg', true)")
+        self.warten(f"document.querySelector('.pjw-zeile[data-th=\"{tid}\"]')")
+        self.tab.js(f"document.querySelector('.pjw-zeile[data-th=\"{tid}\"]').click()")
+        self.warten(f"document.querySelector('.pjw-fenster h3')?.textContent.startsWith('TH{tid} ')")
+        return self.tab.js("document.querySelector('.pjw-fenster').innerText")
+
+    def test_knopf_im_projektweg_freigabe_klappt(self):
+        text = self.fenster(self.tid)
+        self.assertIn("Ja fehlt noch: Co-Entwickler, Lead", text)
+        self.assertTrue(self.tab.js(f"!!({PW_KNOPF})"))
+        self.assertNotIn("Ja fehlt", self.fenster(self.leer))
+        self.assertFalse(self.tab.js(f"!!({PW_KNOPF})"))
+        themen.ja_geben(self.con, self.pid, "TL", self.tid)
+        self.assertIn("Ja fehlt noch: Co-Entwickler", self.fenster(self.tid))
+        self.tab.js(f"({PW_KNOPF}).click()")
+        self.warten("!document.getElementById('pjw-fenster')")
+        s = themen.status(self.con, themen.finden(self.con, self.pid, self.tid))
+        self.assertEqual((s["status"], s["freigegeben"]), ("frei", self.nr))
+
+    def test_letztes_thema_fragt_vorher(self):
+        themen.pflegen(self.con, self.pid, "TL", self.leer, "Jetzt mit Text.")
+        for tid in ("Verteilen", self.leer):                                        # alle anderen frei: Wecken schließt das Konzept
+            themen.freigeben(self.con, self.pid, kern.ENTWICKLER, tid)
+        self.fenster(self.tid)
+        self.tab.js(f"({PW_KNOPF}).click()")
+        self.rueckfrage(False)                                                      # Abbrechen: nichts geschieht
+        self.assertEqual(themen.status(self.con, themen.finden(self.con, self.pid, self.tid))["status"], "dich")
+
+    def test_bilder(self):
+        for g in ("pc", "handy"):
+            for th in ("hell", "dunkel"):
+                self.groesse(g)
+                self.fenster(self.tid)
+                self.thema(th)
+                self.assertEqual(self.pruefen("a2331-projektweg-ja-fehlt-knopf", g, th), [], f"{g} {th}")
+
+
+if __name__ == "__main__":
+    import unittest
+    unittest.main()
