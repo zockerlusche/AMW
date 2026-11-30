@@ -4,6 +4,12 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.209.0 – 30.11.2026 · Gebündelte Pakete
+- **Neu:** Je_projekt noch nicht als Vorgabe neuer Projekte
+- **Neu:** Schritt 6, 7 und 9: Regeln, Freigaben, Rang/Kosten, Benutzer und Rechte
+- **Verbessert:** Der Assistent für neue Projekte zeigt je Schritt einen Satz, sortiert Themen numerisch und legt das Projekt pausiert an – danach geht es direkt ins Konzept mit dem Co.
+- **Verbessert:** Kosten je Zug aus der Sitzungssumme des SDK (resume meldet die Summe seit Beginn)
+
 ## 1.208.0 – 30.11.2026 · Gebündelte Pakete
 - **Neu:** Schritt 3: Git-Schritt (neues Repo oder vorhandenes einbinden, Release-Modus, CHANGELOG, Sicherungsziel)
 - **Neu:** Der Projekt-Assistent legt den Projekt-Schlüssel nur lokal an und trägt den Connector für die Desktop-App ein; ein vorhandener Schlüssel bleibt, außer du willst ausdrücklich einen neuen.
