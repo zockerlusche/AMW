@@ -4,6 +4,20 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.207.0 – 30.11.2026 · Gebündelte Pakete
+- **Neu:** Wartegründe haben einen Besitzer und eine Frist; offene Fragen an dich melden sich nach 24 Stunden ein zweites Mal.
+- **Verbessert:** p-Pakete laufen nur headless; sind die Headless gesperrt, bekommt ein freier Coder das Paket und der Lead eine Meldung.
+- **Verbessert:** Feste Regeln Gesamtlauf: Wiederholen, wackelnde Tests, Zeitgrenze
+- **Verbessert:** Ein Test, der im Gesamtlauf nur einmal rot ist und bei der Wiederholung grün, hält das Release nicht mehr auf und wird als wackelnd gemeldet.
+- **Verbessert:** Hintergrund-Agenten der AMW starten nur noch über eine geprüfte Stelle; Planer und Prüfer lassen sich dadurch leichter ändern.
+- **Verbessert:** Tests ergänzen: meilensteine (typ, typ_projektnummer, zu_id, unbekannt)
+- **Verbessert:** Tests ergänzen: anlass (art_mit_kennung, zeitraum)
+- **Verbessert:** Tests ergänzen: betriebsart (host, netz, http_im_netz)
+- **Verbessert:** Tests ergänzen: leitstand_abschluss (ergebnis_wert, test_wert)
+- **Verbessert:** Tests ergänzen: termine (naechster_test, kontext_zeile, kurzliste)
+- **Behoben:** Ein verworfenes Paket hält seine Nachfolger nicht mehr aus dem Bündel.
+- **Behoben:** Fehler: test_a2182_pipe_rc nimmt WSL-bash statt Git-sh, wenn Git\usr\bin nicht im PATH ist
+
 ## 1.206.0 – 30.11.2026 · Gebündelte Pakete
 - **Neu:** Neues Projekt: Assistent mit zwei Wegen – leer starten oder ein vorhandenes Konzept übernehmen, danach Schritt für Schritt die Verbindung zum Chat einrichten.
 - **Neu:** Pakete können statt mit claude -p über das Claude Agent SDK laufen (Paketfeld motor, Projekt-Vorgabe p_motor).
