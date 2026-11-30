@@ -1914,6 +1914,13 @@ def cmd_messung(a, con):
             print(f"  Kosten {name}: " + (f"Median {w['median']:.2f} $ · Summe {w['summe']:.2f} $ · n = {w['n']}" if w["n"] else "–")
                   + "".join(f" · {txt} Median {messung.dauer(w[s])}" for s, txt in (("vor_start_median_s", "vor dem Start"),
                                                                                     ("nach_abgabe_median_s", "nach der Abgabe")) if w.get(s)))
+        for name, w in q["motoren"].items():          # A2333: p-Läufe je Motor nebeneinander – alte Notizen zählen als cli
+            if not w["laeufe"]:
+                print(f"  p-Läufe {name}: –")
+                continue
+            print(f"  p-Läufe {name}: " + (f"Median {w['median']:.2f} $/Lauf · n = {w['n']}" if w["n"] else "keine Kostenangabe")
+                  + (f" · {w['unbekannt']} ohne Kostenangabe" if w["unbekannt"] and w["n"] else "")
+                  + f" · sofort grün (E7) {w['sofort_gruen']} von {w['laeufe']} ({round(w['anteil_gruen'] * 100)} %)")
         return
     if a.nr:
         m = messung.je_aufgabe(con, pid, int(str(a.nr).lstrip("Aa")))
@@ -4461,7 +4468,7 @@ def parser():
                                                         " letzten 10) – A1956, TH168 Hebel 7")
     x.add_argument("--basis", action="store_true", help="mit --hebel7: als Basis festhalten (Ereignis basis_hebel7; Lead oder Mensch)")
     x.add_argument("--p", action="store_true", help="Anteil p an fertigen Paketen je Tag (Ziel ≥ 50 %%) und Kosten p gegen interaktiv"
-                                                   " (Median, Summe) – A2004")
+                                                   " (Median, Summe) – A2004; p-Läufe je Motor cli/sdk mit Anteil sofort grün – A2333")
     x.add_argument("--tage", type=int, help="mit --p: so viele Tage zurück (Vorgabe 7)")
     x.add_argument("--prognose", action="store_true", help="Prognose messen: Schätzung (P50) gegen Ist je fertigem Paket, Trefferquote"
                                                           " im Rahmen 0,67–1,5× und Median-Faktor, je Quelle; mit --seit – A2046")

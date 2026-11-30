@@ -869,7 +869,8 @@ options:
   --basis             mit --hebel7: als Basis festhalten (Ereignis
                       basis_hebel7; Lead oder Mensch)
   --p                 Anteil p an fertigen Paketen je Tag (Ziel ≥ 50 %) und
-                      Kosten p gegen interaktiv (Median, Summe) – A2004
+                      Kosten p gegen interaktiv (Median, Summe) – A2004;
+                      p-Läufe je Motor cli/sdk mit Anteil sofort grün – A2333
   --tage TAGE         mit --p: so viele Tage zurück (Vorgabe 7)
   --prognose          Prognose messen: Schätzung (P50) gegen Ist je fertigem
                       Paket, Trefferquote im Rahmen 0,67–1,5× und Median-

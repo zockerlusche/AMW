@@ -227,7 +227,51 @@ def p_quote(con, pid, tage=7, jetzt=None, kosten=True):
         aus["kosten"] = {k: {"n": len(v), "median": round(statistics.median(v), 2) if v else None, "summe": round(sum(v), 2),
                              **{f"{w}_median_s": round(statistics.median(x)) if x else None for w, x in warten[k].items()}}
                          for k, v in usd.items()}
+        aus["motoren"] = p_motoren(con, pid, seit)
     return aus
+
+
+MOTOREN = ("cli", "sdk")
+
+
+def motor_aus_notiz(notiz):
+    """A2333: Motor eines erfassten p-Laufs aus seiner Notiz – „p sdk …“ / „p cli …“; alte Notizen („claude -p …“, vor A2333) zählen
+    als cli. None: kein p-Lauf (von Hand erfasst)."""
+    n = notiz or ""
+    if n.startswith("p sdk "):
+        return "sdk"
+    return "cli" if n.startswith(("p cli ", "claude -p ")) else None
+
+
+def p_motoren(con, pid, seit):
+    """A2333: p-Läufe seit `seit` (Kosten-Ereignisse der Arbeiter) je Motor: Median $/Lauf, Summe, n mit Messwert, Läufe ohne
+    Kostenangabe und Anteil sofort grün – die nächste Entscheidung des Pakets nach dem Lauf ist E7."""
+    import statistics
+    je = {m: {"usd": [], "unbekannt": 0, "laeufe": 0, "e7": 0} for m in MOTOREN}
+    for r in con.execute("SELECT id, aufgabe_id, text FROM plan_ereignis WHERE projekt_id = ? AND art = 'kosten' AND zeit_utc >= ?"
+                         " ORDER BY id", (pid, seit)).fetchall():
+        try:
+            e = json.loads(r["text"])
+        except ValueError:
+            continue
+        m = motor_aus_notiz(e.get("notiz"))
+        if m is None:
+            continue
+        d = je[m]
+        d["laeufe"] += 1
+        if e.get("unbekannt") or e.get("usd") is None:
+            d["unbekannt"] += 1
+        else:
+            d["usd"].append(e["usd"])
+        nach = con.execute("SELECT text FROM plan_ereignis WHERE aufgabe_id = ? AND art = 'paket_entscheidung' AND id > ? ORDER BY id"
+                           " LIMIT 1", (r["aufgabe_id"], r["id"])).fetchone()
+        try:
+            d["e7"] += bool(nach) and json.loads(nach["text"]).get("zeile") == "E7"
+        except ValueError:
+            pass
+    return {m: {"laeufe": d["laeufe"], "n": len(d["usd"]), "median": round(statistics.median(d["usd"]), 2) if d["usd"] else None,
+                "summe": round(sum(d["usd"]), 2), "unbekannt": d["unbekannt"], "sofort_gruen": d["e7"],
+                "anteil_gruen": round(d["e7"] / d["laeufe"], 2) if d["laeufe"] else None} for m, d in je.items()}
 
 
 def p_quote_melden(con, pid, jetzt=None):

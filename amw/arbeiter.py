@@ -493,14 +493,16 @@ def notbremse_ziehen(con, pid, p, von, aufgabe=None):
 
 def nachbereiten(con, pid, aid, r):
     """Nach dem Lauf (S5b): gültige Meldung als ungeprüfte Angabe speichern, Kosten automatisch erfassen (A1844 messung) – ohne
-    result-Ereignis als Lücke („unbekannt“), nie geschätzt."""
-    from . import messung, rueckmeldung as rm
+    result-Ereignis als Lücke („unbekannt“), nie geschätzt. A2333: die Notiz nennt den Motor („p sdk …“/„p cli …“) – amw messung --p
+    trennt danach."""
+    from . import arbeitspaket, messung, rueckmeldung as rm
     if r.get("meldung"):
         rm.speichern(con, pid, "AMW", aid, r["meldung"], "p")
+    m = motor(con, pid, arbeitspaket.lesen(con, aid))
     if r.get("ergebnis") and r["ergebnis"].get("total_cost_usd") is not None:
-        messung.erfassen(con, pid, "AMW", aid, json_text=json.dumps(r["ergebnis"]), notiz=f"claude -p Platz-Lauf {r.get('sitzung') or ''}".strip())
+        messung.erfassen(con, pid, "AMW", aid, json_text=json.dumps(r["ergebnis"]), notiz=f"p {m} Platz-Lauf {r.get('sitzung') or ''}".strip())
     else:
-        messung.erfassen(con, pid, "AMW", aid, unbekannt=True, notiz="claude -p ohne Ergebnis-Ereignis")
+        messung.erfassen(con, pid, "AMW", aid, unbekannt=True, notiz=f"p {m} ohne Ergebnis-Ereignis")
     messung.limit_aus_lauf(con, pid, aid, r)        # A2288: Limit-Abbruch des p-Laufs als bleibendes Ereignis
 
 

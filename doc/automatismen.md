@@ -1071,7 +1071,7 @@ die der Lead nur noch bestätigt oder ändert.
   oberflaeche/konzept/text). Ohne Meilenstein (Eingang) bleibt alles wie bisher.
 - **Anteil p (A2004):** Je Aufsichtsrunde prüft der Dienst den Anteil p an den fertigen Paketen der letzten 7 Tage; liegt
   er unter 50 %, bekommt der Lead einmal je Tag eine Meldung (Ereignis `p_quote_meldung`) – nur in Projekten mit
-  Arbeitsplätzen. Zahlen: `amw messung --p` (je Tag, Kosten und Wartezeiten p gegen interaktiv), Betrieb › „Anteil Headless“.
+  Arbeitsplätzen. Zahlen: `amw messung --p` (je Tag, Kosten und Wartezeiten p gegen interaktiv; dazu die p-Läufe je Motor cli/sdk nebeneinander: Median $/Lauf, n, Anteil sofort grün E7 – die Kosten-Notiz nennt seit A2333 den Motor, ältere zählen als cli), Betrieb › „Anteil Headless“.
 - **Projekt-Schalter (A1999):** wie der Gegenleser nur bei eingeschaltetem Projekt – steht `amw projekt schalter` auf aus
   oder probe, stößt weder die Freigabe noch die Dienst-Runde einen Planer an; `amw thema planen` antwortet „Projekt ist
   ausgeschaltet – Planer läuft erst nach dem Einschalten“ (bzw. „Projekt steht auf Probe – …“). Ein Thema, das an der
