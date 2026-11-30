@@ -4,7 +4,7 @@ import copy
 import json
 import os
 import unittest
-from typing import Any
+from typing import Any, cast
 from unittest import mock
 
 from amw import db, feinplanung, kern, planansicht, planer, planpruefung
@@ -196,7 +196,8 @@ class NichtInFuerDich(tfd.Grund):
         self.m = self.bogen("Welt sichtbar")
 
     def test_durchgefallen_nicht_in_fuer_dich(self):
-        plan = fp.Feinplaner.plan(self, m=f"M{self.m['nr']}")
+        thema = feinplanung.themen_der(self.con, self.pid, self.m)[0]
+        plan = fp.Feinplaner.plan(cast(Any, self), m=f"M{self.m['nr']}", th=f"TH{thema}")
         self.assertEqual(len(self.art("plan")), 1)
         schlecht = copy.deepcopy(plan)
         del schlecht["pakete"][0]["interaktiv_grund"]
@@ -216,7 +217,7 @@ class ThemaPlaner(unittest.TestCase):
     setUp = tp.Grund.setUp
     post = tp.Grund.post
 
-    def ergebnis(self, grund="Oberfläche"):
+    def ergebnis(self, grund: "str | None" = "Oberfläche"):
         e = copy.deepcopy(tp.ERGEBNIS)
         e["pakete"][0]["interaktiv_grund"] = grund
         if not grund:
@@ -225,7 +226,7 @@ class ThemaPlaner(unittest.TestCase):
 
     def test_faellt_durch(self):
         eid = planer.entwurf_eintragen(self.con, self.pid, self.tid, 1, self.ergebnis(None))
-        e = planer.letzter_entwurf(self.con, self.pid, self.tid)
+        e = planer.letzter_entwurf(self.con, self.pid, self.tid) or {}
         self.assertEqual((e["id"], e["durchgefallen"]), (eid, [{"regel": "fenster_ohne_grund", "paket": "P1"}]))
         self.assertNotIn("entwurf", e)
         self.assertEqual(self.post("TL")[-1][0], "meldung")

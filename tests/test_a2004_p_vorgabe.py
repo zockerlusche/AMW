@@ -53,7 +53,7 @@ class Planer(Grund):
         self.assertIn("Interaktiv, Grund: Marcels Auge", planer.zusammenfassung(e))
         planer.entwurf_eintragen(self.con, self.pid, self.tid, 1, d)                         # A2263: so fällt er durch die Plan-Prüfung
         self.assertIsNone((planer.letzter_entwurf(self.con, self.pid, self.tid) or {}).get("entwurf"))
-        planer.entwurf_eintragen(self.con, self.pid, self.tid, 2, ERGEBNIS)
+        planer.entwurf_eintragen(self.con, self.pid, self.tid, 1, ERGEBNIS)                  # neuer Entwurf zur selben Fassung
         a = planer.uebernehmen(self.con, self.pid, "TL", self.tid, geaendert=d)               # zum Ja nur noch vom Lead geändert
         m = [k for art, k in self.post("TL") if art == "meldung" and "Achtung" in k]
         self.assertEqual(m, [f"TH{self.tid}: Achtung – 1 Paket(e) interaktiv ohne Grund"])

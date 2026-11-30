@@ -449,9 +449,9 @@ def entwurf_eintragen(con, pid, tid, fassung, ergebnis, modell=None, usd=None, l
         if lead and lead != kern.ENTWICKLER:
             if fehler or entwurf is None:
                 kern._posten(con, pid, "AMW", lead, "meldung", f"Planentwurf TH{tid} „{t['name'][:50]}“ "
-                             + ("ging nicht" if fehler[0].startswith("Planer-Lauf:") else
+                             + ("ging nicht" if (fehler or [""])[0].startswith("Planer-Lauf:") else
                                 "fällt durch die Plan-Prüfung" if durch else "passt nicht zum Schema"),
-                             "Funde:\n" + "\n".join(f"- {x}" for x in fehler[:20]) + (f"\n\n{nachgebessert}" if nachgebessert else "")
+                             "Funde:\n" + "\n".join(f"- {x}" for x in (fehler or [])[:20]) + (f"\n\n{nachgebessert}" if nachgebessert else "")
                              + f"\n\n({modell or '–'}, {kosten})")
             elif entwurf["nichts_zu_bauen"]:
                 kern._posten(con, pid, "AMW", lead, "auftrag", f"Planentwurf TH{tid} „{t['name'][:50]}“: nichts zu bauen – stimmt das?",
