@@ -145,7 +145,8 @@ class Frist(Grund):
         self.runde(25)
         for an in ("CC2", "TL"):
             with self.subTest(an=an):
-                m = [r for r in kern.offene(self.con, self.pid, an) if r["kurz"].startswith("Frist abgelaufen")]
+                m = self.con.execute("SELECT n.kurz, n.text FROM nachricht n JOIN empfang e ON e.nachricht_id = n.id"
+                                     " WHERE e.agent = ? AND n.kurz LIKE 'Frist abgelaufen%' ORDER BY n.id", (an,)).fetchall()
                 self.assertEqual([r["kurz"] for r in m], ["Frist abgelaufen: 3 Wartegründe"])
                 zeilen = m[0]["text"].splitlines()
                 self.assertEqual(len(zeilen), 3, zeilen)
