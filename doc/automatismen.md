@@ -133,7 +133,8 @@ wird, wenn ein Meilenstein fertig ist und der Mensch ihn nach der Vorführung ab
   antwortet – ein Client, der sofort aufräumt, findet die Datei nicht mehr gesperrt.
 - **Neben einem Gesamtlauf (A2324, ersetzt A2100):** leichte Läufe (`--leicht`) rechnen immer, auch neben einem laufenden oder
   wartenden Gesamtlauf. Ein schwerer Lauf rechnet daneben, wenn er kurz ist (`--dauer` bis `betrieb.NEBEN_MIN` = 10 min – Bilder
-  eines Pakets, Einzeltests mit Browser); ohne `--dauer` oder länger wartet er wie bisher (A2151). Exklusiv bleiben nur Gesamtläufe
+  eines Pakets, Einzeltests mit Browser) und spätestens nach `NEBEN_FRIST_MIN` = 20 min endet – `lauf ausfuehren` setzt diese
+  Frist selbst, wenn `--frist` fehlt; ohne `--dauer`, mit längerer Frist oder von Hand gestartet wartet er wie bisher (A2151). Exklusiv bleiben nur Gesamtläufe
   untereinander (A1979). CPU-Spur, Speicher- und Plattengrenzen gelten unverändert. `--neben` gibt es nicht mehr.
 - **Gesamtlauf und Browser-Tests sind immer schwer (A2151):** Wird ein Gesamtlauf oder ein Lauf mit Browser-Tests (Edge; erkannt wie
   im parallelen Runner, im Befehl oder in einem genannten Testmodul im Ordner des Laufs) als `--leicht` angemeldet, trägt die AMW ihn

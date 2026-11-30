@@ -1,6 +1,6 @@
 """A2324 (Gesamtlauf entstauen, ersetzt A2100): neben einem Gesamtlauf rechnen leichte Läufe immer und schwere, wenn sie kurz sind
 (--dauer bis NEBEN_MIN – Bilder eines Pakets, Einzeltests mit Browser). Nur Gesamtläufe untereinander bleiben exklusiv (A1979),
-längere schwere Läufe warten weiter (A2151). Speicher- und Plattengrenzen gelten unverändert."""
+längere schwere Läufe warten weiter (A2151). P1042: kurz zählt nur mit Frist bis NEBEN_FRIST_MIN – lauf ausfuehren setzt sie. Speicher- und Plattengrenzen gelten unverändert."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import contextlib
 import io
@@ -31,8 +31,8 @@ class Grund(test_rechner_schlange.Grund):
     def leicht(self, agent="B", projekt="Eins", **k):
         return self.start(projekt, agent, "Teil", **{"schwer": False, "befehl": TESTS, **k})
 
-    def schwer(self, agent="B", dauer=None, befehl=None, **k):
-        return self.start("Eins", agent, "Bilder", schwer=True, befehl=befehl or TESTS, erwartet_min=dauer, **k)
+    def schwer(self, agent="B", dauer=None, befehl=None, frist=betrieb.NEBEN_FRIST_MIN, **k):
+        return self.start("Eins", agent, "Bilder", schwer=True, befehl=befehl or TESTS, erwartet_min=dauer, frist_min=frist, **k)
 
     def grund(self, lid):
         return betrieb.wartegrund(self.con, self.p["Eins"], self.con.execute(
@@ -79,9 +79,28 @@ class Schwer(Grund):
         self.ende(g)
         self.assertEqual(self.status(lid), "laeuft")
 
+    def test_kurz_nur_mit_begrenzter_frist(self):
+        """P1042: --dauer ist eine Selbstangabe – kurz zählt nur, wenn die AMW den Lauf spätestens nach NEBEN_FRIST_MIN beendet."""
+        self.gesamt()
+        for agent, frist in (("B", None), ("C", betrieb.NEBEN_FRIST_MIN + 1)):
+            lid = self.schwer(agent, 5, frist=frist)
+            self.assertEqual(self.status(lid), "angemeldet", frist)
+            self.assertIn("ein schwerer Lauf wartet", self.grund(lid))
+
+    def test_wartender_kurzer_rechnet_nach_dem_wechsel(self):
+        """Der eingereihte kurze Lauf wird über die Zeile der Schlange (frist_min aus der Datenbank) neu bewertet."""
+        with mock.patch.object(betrieb, "cpu_laeufe", return_value=1):
+            g = self.gesamt()
+            lid = self.schwer(dauer=5)
+            self.assertEqual(self.status(lid), "angemeldet")
+            self.assertNotIn("ein schwerer Lauf wartet", self.grund(lid))
+        self.ende(g)
+        self.assertEqual(self.status(lid), "laeuft")
+
     def test_bilder_mit_browser_kurz_daneben(self):
         g = self.gesamt()
-        lid = self.start("Eins", "B", "Bilder A1", schwer=False, befehl=BILDER, erwartet_min=5)   # als leicht angemeldet
+        lid = self.start("Eins", "B", "Bilder A1", schwer=False, befehl=BILDER, erwartet_min=5,
+                         frist_min=betrieb.NEBEN_FRIST_MIN)                                    # als leicht angemeldet
         self.assertEqual(self.con.execute("SELECT schwer FROM lauf WHERE id = ?", (lid,)).fetchone()[0], 1)    # A2151 bleibt
         self.assertEqual((self.status(g), self.status(lid)), ("laeuft", "laeuft"))
 
@@ -140,6 +159,24 @@ class UeberDieBefehlszeile(Grund):
         self.assertEqual(rc, 0, aus)
         self.assertIn("gerechnet", aus)
         self.assertEqual(self.status(g), "laeuft")
+
+    def test_ausfuehren_setzt_die_frist_fuer_kurze_schwere(self):
+        """P1042: lauf ausfuehren --schwer --dauer bis NEBEN_MIN ohne --frist bekommt NEBEN_FRIST_MIN – und rechnet daneben."""
+        g = self.gesamt()
+        rc, aus = self.cli("lauf", "ausfuehren", "--schwer", "--dauer", "5", "--hoechstens", "0.05", "--beschreibung", "Bilder",
+                           "--", sys.executable, "-c", "print('gerechnet')")
+        self.assertEqual(rc, 0, aus)
+        self.assertIn("gerechnet", aus)
+        self.assertEqual(self.status(g), "laeuft")
+        self.assertEqual(self.con.execute("SELECT frist_min FROM lauf WHERE beschreibung = 'Bilder'").fetchone()[0],
+                         betrieb.NEBEN_FRIST_MIN)
+
+    def test_ausfuehren_laengere_frist_wartet(self):
+        self.gesamt()
+        rc, aus = self.cli("lauf", "ausfuehren", "--schwer", "--dauer", "5", "--frist", "60", "--hoechstens", "0.05",
+                           "--beschreibung", "Bilder", "--", sys.executable, "-c", "print('gerechnet')")
+        self.assertNotEqual(rc, 0, aus)
+        self.assertNotIn("gerechnet", aus)
 
     def test_neben_gibt_es_nicht_mehr(self):
         rc, aus = self.cli("lauf", "start", "--leicht", "--neben", "Ausfall", "--beschreibung", "Teil")

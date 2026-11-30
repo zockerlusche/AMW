@@ -384,11 +384,18 @@ def ist_gesamt(befehl):
 # --- Neben einem Gesamtlauf (A2324, ersetzt A2100) ------------------------------------------------------------------------
 NEBEN_MIN = 10                   # A2324: ein schwerer Lauf mit --dauer bis hier (Bilder eines Pakets, Einzeltests mit Browser)
                                  # rechnet neben dem Gesamtlauf; längere warten wie bisher (A2151). Leichte warten nie auf ihn.
+NEBEN_FRIST_MIN = 2 * NEBEN_MIN  # --dauer ist eine Selbstangabe: als kurz gilt nur ein Lauf, den die AMW spätestens hier beendet
+                                 # (lauf ausfuehren setzt diese Frist selbst, wenn --frist fehlt)
 
 
-def kurz_genug(erwartet_min):
-    """A2324: kurz genug, um neben einem Gesamtlauf zu rechnen? Ohne Angabe nicht."""
-    return bool(erwartet_min) and erwartet_min <= NEBEN_MIN
+def kurz_genug(erwartet_min, frist_min=None):
+    """A2324: kurz genug, um neben einem Gesamtlauf zu rechnen? Nur mit --dauer bis NEBEN_MIN und einer Frist bis NEBEN_FRIST_MIN –
+    ein Lauf, der länger rechnet als angegeben, wird beendet und hält den Gesamtlauf nicht auf. Ohne Angabe oder Frist nicht."""
+    return bool(erwartet_min) and erwartet_min <= NEBEN_MIN and bool(frist_min) and frist_min <= NEBEN_FRIST_MIN
+
+
+def _frist_von(l):
+    return l["frist_min"] if "frist_min" in l.keys() else None
 
 
 def _gesamt(con, l):
@@ -454,7 +461,7 @@ def _befehl_von(l):
 def _plaetze_von(l):
     ohne = l["ki_auftrag"] or ("ohne_klon" in l.keys() and l["ohne_klon"])
     return _plaetze(l["schwer"], l["schirm"], l["gpu"], None if ohne else l["agent"], l["projekt_id"],
-                    ist_gesamt(_befehl_von(l)), kurz_genug(l["erwartet_min"]))
+                    ist_gesamt(_befehl_von(l)), kurz_genug(l["erwartet_min"], _frist_von(l)))
 
 
 MENSCH_RANG = 1000            # ab hier: vom Menschen vorgezogen – gilt über alle Projekte; darunter sortiert ein Lead nur
@@ -868,7 +875,7 @@ def lauf_start(con, pid, agent, beschreibung, rezept=None, schwer=True, schirm=F
     Prüfung C, Bündel-Gesamtlauf im eigenen Arbeitsbaum) – er steht nur unter dem Namen des Agenten, belegt dessen Platz
     „ein Agent rechnet nie zwei Läufe zugleich“ nicht und wartet nicht darauf. Alle anderen Regeln gelten.
     Neben einem Gesamtlauf (A2324, ersetzt A2100): ein leichter Lauf rechnet immer, ein schwerer mit erwartet_min bis NEBEN_MIN
-    auch; nur Gesamtläufe untereinander und längere schwere Läufe warten auf ihn."""
+    und frist_min bis NEBEN_FRIST_MIN auch; nur Gesamtläufe untereinander und längere schwere Läufe warten auf ihn."""
     if kern.halt_gilt(con, pid, agent):
         raise kern.AmwFehler("HALT gilt – keine Läufe starten")
     if dauerlauf:                                # A1759: kopflos, ohne KI/GPU/Fenster, feste Grenze
@@ -900,7 +907,7 @@ def lauf_start(con, pid, agent, beschreibung, rezept=None, schwer=True, schirm=F
     grenze = _grenze(con, pid, braucht_gb or (rez["braucht_speicher_gb"] if rez else None), schwer)   # eigene Angabe geht vor
     if speicher_frei is None:
         speicher_frei = speicher_frei_gb()[0]
-    plaetze = _plaetze(schwer, schirm, gpu, None if dazu or ohne_klon else agent, pid, ist_g, kurz_genug(erwartet_min))
+    plaetze = _plaetze(schwer, schirm, gpu, None if dazu or ohne_klon else agent, pid, ist_g, kurz_genug(erwartet_min, frist_min))
     sperre = sperre or fenster_sperre(con, pid, schwer, bool(dazu))   # A1924: Zeitfenster des Projekts
     with db.schreiben(con):
         w = wartende(con, pid)
@@ -1120,7 +1127,7 @@ def wartegrund(con, pid, l, speicher_frei=None):
     ki_auftrag = con.execute("SELECT id, json_extract(parameter, '$.nachts') AS nachts FROM ki_auftrag WHERE lauf_id = ?",
                              (l["id"],)).fetchone()
     plaetze = _plaetze(l["schwer"], l["schirm"], l["gpu"], None if ki_auftrag or ohne_klon_gestartet(con, l["id"]) else l["agent"], pid,
-                       ist_gesamt(_befehl_von(l)), kurz_genug(l["erwartet_min"]))
+                       ist_gesamt(_befehl_von(l)), kurz_genug(l["erwartet_min"], _frist_von(l)))
     frei = speicher_frei if speicher_frei is not None else speicher_frei_gb()[0]
     gruende = []
     schirm_zu = schirm_mod.sperrgrund(con) if l["schirm"] or any(x["schirm"] for x in w) else None
@@ -1188,7 +1195,7 @@ def warteposition(con, pid, l):
     namen = dict(con.execute("SELECT id, name FROM projekt"))
     ki = con.execute("SELECT 1 FROM ki_auftrag WHERE lauf_id = ?", (l["id"],)).fetchone()
     plaetze = _plaetze(l["schwer"], l["schirm"], l["gpu"], None if ki or ohne_klon_gestartet(con, l["id"]) else l["agent"], pid,
-                       ist_gesamt(_befehl_von(l)), kurz_genug(l["erwartet_min"]))
+                       ist_gesamt(_befehl_von(l)), kurz_genug(l["erwartet_min"], _frist_von(l)))
     schirm_zu = schirm_mod.sperrgrund(con) if l["schirm"] or any(x["schirm"] for x in w) else None
     vor = sorted({x["id"]: x for p in plaetze for x in (_gesperrt(con, pid, w, schirm_zu, bis=l["id"], speicher_frei=speicher_frei_gb()[0]) if platz else {}).get(p, [])}.values(),
                  key=lambda x: x["id"])

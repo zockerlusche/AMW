@@ -1321,7 +1321,8 @@ options:
                         Gesamtlauf
   --schwer              Pflicht (oder --leicht): KI, Grafikkarte, Fenster oder
                         viel Speicher – läuft einzeln; neben einem Gesamtlauf
-                        nur mit --dauer bis 10
+                        nur mit --dauer bis 10 (ausfuehren beendet ihn dann
+                        nach 20 min)
   --dauerlauf           start/ausfuehren: kopflos, ohne KI/GPU/Fenster, mit
                         --braucht-gb als fester Grenze – läuft neben dem
                         schweren Lauf, die Grenze wird vorgemerkt, der Dienst

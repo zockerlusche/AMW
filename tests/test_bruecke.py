@@ -180,7 +180,9 @@ class Bruecke(unittest.TestCase):
         self.einwerfen("a.json", {"befehl": "posten", "an": "CC1", "art": "info", "kurz": "haengt"})
         self.einwerfen("b.json", {"befehl": "posten", "an": "CC1", "art": "info", "kurz": "danach"})
         t = time.time()
-        with mock.patch.object(bruecke, "ausfuehren", side_effect=haengt_beim_ersten), mock.patch.object(bruecke, "BEFEHL_FRIST_S", 0.5):
+        # Frist 3 s: der zweite, echte Befehl (posten mit Datenbank) braucht unter der Last eines Gesamtlaufs mit allen Prozessen
+        # mehr als 0,5 s (L4643, A2324) – der hängende Befehl wartet 30 s, die Probe bleibt also eindeutig.
+        with mock.patch.object(bruecke, "ausfuehren", side_effect=haengt_beim_ersten), mock.patch.object(bruecke, "BEFEHL_FRIST_S", 3):
             self.assertEqual(bruecke.befehle(self.eingang), 2)
         self.assertLess(time.time() - t, 15)
         a = self.ergebnis("a")

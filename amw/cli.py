@@ -2499,6 +2499,8 @@ def _lauf_ausfuehren(con, pid, a):
     gesamt = laufdienst.ist_gesamtlauf(con, pid, befehl, beschreibung)
     if gesamt and not a.frist:                       # A2051: ein Gesamtlauf hat immer eine Frist (Projekt-Einstellung)
         a.frist = laufdienst.gesamtlauf_frist(con, pid) or None
+    if not gesamt and a.schwer and not a.frist and betrieb.kurz_genug(a.dauer, betrieb.NEBEN_FRIST_MIN):
+        a.frist = betrieb.NEBEN_FRIST_MIN            # A2324: kurz angegeben → spätestens nach der doppelten Grenze beendet
     lid = betrieb.lauf_start(con, pid, von, beschreibung, a.rezept, _schwer(a, a.rezept, getattr(a, "dauerlauf", False)), a.schirm, a.aufgabe, warten=True,
                              erwartet_min=a.dauer, gpu=a.gpu, braucht_gb=a.braucht_gb, braucht_vram_gb=a.braucht_vram_gb,
                              braucht_platte_gb=a.braucht_platte_gb, befehl=befehl, ordner=os.getcwd(),
@@ -4675,7 +4677,7 @@ def parser():
     x.add_argument("--leicht", action="store_true", help="Pflicht (oder --schwer): normales Bauen/Testen – läuft parallel, wartet nie auf schwere"
                    " und nie auf einen Gesamtlauf")
     x.add_argument("--schwer", action="store_true", help="Pflicht (oder --leicht): KI, Grafikkarte, Fenster oder viel Speicher – läuft einzeln;"
-                   " neben einem Gesamtlauf nur mit --dauer bis 10")
+                   " neben einem Gesamtlauf nur mit --dauer bis 10 (ausfuehren beendet ihn dann nach 20 min)")
     x.add_argument("--dauerlauf", action="store_true", help="start/ausfuehren: kopflos, ohne KI/GPU/Fenster, mit --braucht-gb als"
                    " fester Grenze – läuft neben dem schweren Lauf, die Grenze wird vorgemerkt, der Dienst passt auf, dass er sie hält")
     x.add_argument("--schirm", action="store_true")
