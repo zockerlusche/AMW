@@ -46,7 +46,7 @@ Projekt“ und unter Einstellungen › Projekt; online nur zum Lesen – angeleg
    Statusline, Sperr-Regeln, der amw-Befehl ohne Rückfrage und die Projekt-Kennung `AMW_PROJEKT` in
    `.claude\settings.local.json`) und schreibt ein eigenes Startskript `agenten-start-<projekt>.bat` (lesbar, Doppelklick). Das Startskript
    des ersten Projekts bleibt unverändert.
-4. **Vor dem ersten Start:** mit **Konzept mit dem Co durchgehen** ins Projekt wechseln (es steht pausiert, Projekt-Schalter aus) › Planung › **Leitbild** ausfüllen (Ziel, Nicht-Ziele, Prinzipien)
+4. **Vor dem ersten Start:** **Zum Projekt** wechseln › Planung › **Leitbild** ausfüllen (Ziel, Nicht-Ziele, Prinzipien)
    und eine **erste Aufgabe** oder einen Bogen anlegen ([Planung](anleitung-planung.md)). Projektwissen (Technik, Build,
    Stil) gehört in eine `CLAUDE.md` im Projektordner – die legt die AMW nicht an. Regeln erst als Beschluss, dann als
    Regel ([Installation](installation.md), Abschnitt 5).
