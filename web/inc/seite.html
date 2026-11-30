@@ -5615,7 +5615,15 @@ function pwFensterZeichnen() {
   const zu = () => { zustand.pwFenster = null; document.getElementById("pjw-fenster")?.remove(); };
   const teile = [el("div", { class: "pjw-kopf" }, el("h3", {}, titel), el("button", { class: "knopf still pjw-zu", type: "button", onclick: zu, "aria-label": t("pjw_schliessen") }, "✕")),
     el("div", { class: "pjw-felder" }, felder.flatMap(([k, v]) => [el("span", {}, k), el("span", {}, v)]))];
-  if (w.art === "thema") teile.push(el("a", { class: "verweis", href: "#themen", onclick: e => { e.preventDefault(); zustand.themaOffen = w.id; zu(); zeige("themen"); } }, t("pjw_thema_oeffnen")));
+  if (w.art === "thema") {
+    const x = d.konzept.themen.find(y => y.id === w.id) || {};
+    if ((x.ja_fehlt || []).length) teile.push(el("div", { class: "th-grund" }, t("th2_ja_fehlt", { x: x.ja_fehlt.join(", ") })));   /* A2331: nur angezeigt */
+    if (x.freigeben && !API) teile.push(pwHandlungen(pwKnopf(t("th2_h_freigeben"), async () => {   /* A2331: der Mensch gibt auch im Projektweg frei */
+      const s = await holen(`/api/thema?id=${x.id}`).catch(() => null);                      /* wie auf der Themen-Seite: Hinweis, wenn es das Konzept schließt */
+      if ((s?.tor?.schliesst || []).includes("freigeben") && !await rueckfrage(t("th2_tor_frage"), { ja: t("th2_h_freigeben") })) return;
+      pwTun("/api/thema/freigeben", { thema: x.id }, t("th2_ok_freigeben")); }, true)));
+    teile.push(el("a", { class: "verweis", href: "#themen", onclick: e => { e.preventDefault(); zustand.themaOffen = w.id; zu(); zeige("themen"); } }, t("pjw_thema_oeffnen")));
+  }
   if (hinweis) {
     teile.push(el("div", {}, el("label", { class: "pjw-lbl", for: "pjw-erg" }, t("pjw_ergaenzen")), el("textarea", { id: "pjw-erg", class: "pjw-hinweis", placeholder: t("pjw_ergaenzen_ph") })));
     teile.push(pwHandlungen(hinweis.bogen
