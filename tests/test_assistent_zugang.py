@@ -1,4 +1,5 @@
 """A2206: Schritt 8 des Projekt-Assistenten – Projekt-Schlüssel nur lokal, Connector-Eintrag für die Desktop-App."""
+import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import json
 import os
 import tempfile
@@ -133,6 +134,39 @@ class ConnectorEintrag(Basis):
         self.assertIn("anleitung", r["eintrag"])
         self.assertNotIn(r["schluessel"], r["eintrag"]["anleitung"])
         self.assertFalse(a.eingaben["zugang"]["eingetragen"])
+
+
+
+class ErneuterLauf(Basis):
+    """CCamwTL #37251: ein zweiter Lauf von Schritt 8 ersetzt den Schlüssel nicht still – der eingetragene Connector bricht sonst."""
+
+    def test_zweiter_lauf_behaelt_den_schluessel(self):
+        a = ProjektAssistent()
+        alt = zugang.schritt_ausfuehren(a, "P3", "Lead", konfig_pfad=self.konfig, wurzel=REPO)["schluessel"]
+        r = zugang.schritt_ausfuehren(a, "P3", "Lead", konfig_pfad=self.konfig, wurzel=REPO)
+        self.assertIsNone(r["schluessel"])
+        self.assertEqual(r["hinweis"], zugang.BLEIBT)
+        self.assertTrue(mcp_schluessel.pruefen("P3", alt))
+        self.assertTrue(r["eintrag"]["eingetragen"])
+        self.assertEqual(a.status["zugang"], GEPRUEFT)
+
+    def test_neu_ersetzt_mit_hinweis(self):
+        a = ProjektAssistent()
+        alt = zugang.schritt_ausfuehren(a, "P4", "Lead", konfig_pfad=self.konfig, wurzel=REPO)
+        self.assertIsNone(alt["hinweis"])                                      # erster Schlüssel: nichts zu ersetzen
+        r = zugang.schritt_ausfuehren(a, "P4", "Lead", konfig_pfad=self.konfig, wurzel=REPO, neu=True)
+        self.assertNotEqual(r["schluessel"], alt["schluessel"])
+        self.assertEqual(r["hinweis"], zugang.ERSETZT)
+        self.assertFalse(mcp_schluessel.pruefen("P4", alt["schluessel"]))
+        self.assertTrue(mcp_schluessel.pruefen("P4", r["schluessel"]))
+
+    def test_erzeugen_ohne_neu_abgewiesen(self):
+        s = zugang.schluessel_erzeugen("P5", wurzel=REPO)
+        with self.assertRaises(ValueError) as f:
+            zugang.schluessel_erzeugen("P5", wurzel=REPO)
+        self.assertIn("--neu", str(f.exception))
+        self.assertTrue(mcp_schluessel.pruefen("P5", s))
+        self.assertTrue(mcp_schluessel.pruefen("P5", zugang.schluessel_erzeugen("P5", wurzel=REPO, neu=True)))
 
 
 if __name__ == "__main__":

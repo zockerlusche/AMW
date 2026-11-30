@@ -37,12 +37,20 @@ def _im_ordner(pfad, ordner):
 
 
 # --- Schlüssel -----------------------------------------------------------------
-def schluessel_erzeugen(projekt, wurzel=None):
-    """Neuer Projekt-Schlüssel (ein alter gilt nicht mehr). Rückgabe: der Klartext – einmal, nirgends gespeichert.
+ERSETZT = "Der alte Projekt-Schlüssel gilt nicht mehr – den neuen Schlüssel im Connector der Desktop-App neu eintragen."
+BLEIBT = ("Den Projekt-Schlüssel gibt es schon, er bleibt (der eingetragene Connector arbeitet weiter). Neuer Schlüssel nur"
+          " ausdrücklich mit --neu – das ersetzt den Schlüssel, danach den Connector neu eintragen.")
 
+
+def schluessel_erzeugen(projekt, wurzel=None, neu=False):
+    """Neuer Projekt-Schlüssel. Rückgabe: der Klartext – einmal, nirgends gespeichert.
+
+    Gibt es schon einen, wird er nur mit neu=True (--neu) ersetzt – sonst bricht der laufende Connector still (CCamwTL #37251).
     Liegt der lokale Ablageort im Repository, wird abgebrochen: Der Schlüssel (auch sein Hash) gehört nie ins Repo."""
     if not str(projekt or "").strip():
         raise ValueError("Projektname fehlt")
+    if not neu and mcp_schluessel.stand(projekt)["da"]:
+        raise ValueError(BLEIBT)
     wurzel = wurzel or _wurzel_standard()
     if _im_ordner(mcp_schluessel.ordner(), wurzel):
         raise ValueError(f"Ablage {mcp_schluessel.ordner()} liegt im Repository {wurzel} – Schlüssel nur lokal außerhalb")
@@ -174,16 +182,20 @@ def zustand_eingaben(projekt, ergebnis=None):
     return d
 
 
-def schritt_ausfuehren(assistent, projekt, lead, konfig_pfad=None, wurzel=None):
+def schritt_ausfuehren(assistent, projekt, lead, konfig_pfad=None, wurzel=None, neu=False):
     """Schritt 8: Schlüssel erzeugen, Connector eintragen (oder Anleitung), Zustand ohne Schlüssel setzen.
 
-    Rückgabe: {"schluessel": Klartext (nur hier, einmal), "eintrag": Ergebnis von eintragen}."""
-    schluessel = schluessel_erzeugen(projekt, wurzel)
+    Gibt es den Schlüssel schon, bleibt er (erneuter Lauf bricht den Connector nicht); neu=True ersetzt ihn mit Hinweis.
+    Rückgabe: {"schluessel": Klartext (nur hier, einmal) oder None, wenn der alte bleibt, "eintrag": Ergebnis von eintragen,
+    "hinweis": Text oder None}."""
+    da =mcp_schluessel.stand(projekt)["da"]
+    schluessel = schluessel_erzeugen(projekt, wurzel, neu=True) if neu or not da else None
+    hinweis = (ERSETZT if da else None) if schluessel else BLEIBT
     ergebnis = eintragen(projekt, lead, konfig_pfad, wurzel)
     eingaben = zustand_eingaben(projekt, ergebnis)
-    if schluessel in json.dumps(eingaben, ensure_ascii=False):
+    if schluessel and schluessel in json.dumps(eingaben, ensure_ascii=False):
         raise ValueError("Schlüssel im Zustand – abgebrochen")
     assistent.eingabe_setzen(SCHRITT, eingaben)
-    if mcp_schluessel.pruefen(projekt, schluessel):
+    if mcp_schluessel.pruefen(projekt, schluessel) if schluessel else mcp_schluessel.stand(projekt)["da"]:
         assistent.pruefen(SCHRITT)
-    return {"schluessel": schluessel, "eintrag": ergebnis}
+    return {"schluessel": schluessel, "eintrag": ergebnis, "hinweis": hinweis}
