@@ -33,6 +33,7 @@ STEHT_H = 6                          # A2316: so lange gilt ein „steht“ als 
 ANBIETER = ("ntfy", "pushover", "telegram")
 WIEDERHOLEN_NACH_S = (0, 30, 120)   # 1., 2., 3. Versuch
 ERINNERN_NACH_MIN = 60
+ZWEITER_PUSH_H = 24                  # A2277 (TH178 S4): ist eine Frage an den Menschen so lange offen, ein zweiter Push
 EINGABE_NACH_MIN = 5
 ZEITGRENZE_S = 10
 
@@ -309,6 +310,9 @@ def ereignisse(con, pid, cfg, jetzt=None):
         if _minuten_alt(f["zeit_utc"]) >= ERINNERN_NACH_MIN:
             aus.append(("frage", f"frage:{f['id']}:erinnerung", f"Frage F{f['id']} wartet seit {ERINNERN_NACH_MIN} min",
                         f"von {f['von']}", "fragen"))
+        if _minuten_alt(f["zeit_utc"]) >= ZWEITER_PUSH_H * 60:       # A2277: zweiter Push nach 24 h ohne Antwort
+            aus.append(("frage", f"frage:{f['id']}:{ZWEITER_PUSH_H}h", f"Frage F{f['id']} seit {ZWEITER_PUSH_H} h offen",
+                        f"von {f['von']} – noch ohne Antwort; die AMW plant drumherum, nur der Gegenstand der Frage wartet", "fragen"))
     for n in con.execute("SELECT n.id, n.von, n.art FROM empfang e JOIN nachricht n ON n.id = e.nachricht_id"
                          " WHERE n.projekt_id = ? AND e.agent = ? AND e.status = 'offen' AND n.zeit_utc >= ?",
                          (pid, kern.ENTWICKLER, seit)):
@@ -388,7 +392,7 @@ def runde(con, pid, cfg=None, jetzt=None):
         else:
             faellig.append(p)
     schon = {p["schluessel"] for p in faellig}         # neue Frage + Erinnerung an dieselbe: nur einmal zählen
-    for p in [p for p in faellig if p["schluessel"].endswith(":erinnerung")
+    for p in [p for p in faellig if p["schluessel"].endswith((":erinnerung", f":{ZWEITER_PUSH_H}h"))
               and p["schluessel"].rsplit(":", 1)[0] in schon]:
         faellig.remove(p)
         ueberholt.append((p["id"], "doppelt: Frage ist schon im Bündel"))

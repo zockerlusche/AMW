@@ -136,14 +136,118 @@ def _offene_alle(con):
     return einmal.einmal(con, ("wartegrund_offen",), lesen)
 
 
+# --- Besitzer und Frist (A2277, TH178) -------------------------------------------------------------
+# Wer einen Grund lösen muss, ergibt sich aus dem Verweis selbst (B2793: ableiten statt abfragen). Rolle → Frist in Minuten
+# (Vorgaben aus TH178: Bauer/Agent 60 min, Prüfer und Lead 4 h; der Mensch 24 h wie der zweite Push; ein Paket oder das Bündel
+# braucht Bauzeit – 24 h). Ein Lauf zählt erst ab seinem Ende (in der Schlange und beim Rechnen ist nichts zu tun).
+FRIST_MIN = {"agent": 60, "monitor": 60, "lauf": 60, "pruefung": 240, "lead": 240, "entwickler": 24 * 60, "paket": 24 * 60,
+             "stapel": 24 * 60, "delta": 24 * 60}
+FRIST_ART = "wartegrund_frist"   # plan_ereignis: Frist eines Grundes abgelaufen und gemeldet (Text: Grund-Nummer) – einmal je Grund
+AMW = "AMW"
+GUELTIG = ("F<nr> (Frage), A<nr> (Paket), L<nr> (Lauf), P<nr> (Prüfung), stapel:<zweig>, Name eines Agenten, Entwickler,"
+           " Monitor:<was> (du beobachtest selbst)")
+
+
+def besitzer(con, pid, art, bezug, aid=None):
+    """(Kennung, Rolle) dessen, der den Grund lösen muss – oder (None, None), wenn er sich nicht bestimmen lässt. Rolle ist ein
+    Schlüssel von FRIST_MIN. aid: die wartende Aufgabe (Monitor:<was> gehört ihrem Bearbeiter)."""
+    lead = kern.lead(con, pid) or kern.ENTWICKLER        # ohne Lead plant der Mensch selbst
+    if art == "frage":
+        r = con.execute("SELECT an FROM frage WHERE id = ? AND projekt_id = ?", (int(bezug[1:]), pid)).fetchone()
+        an = (r["an"] if r else "") or ""
+        if an == "entwickler":
+            return kern.ENTWICKLER, "entwickler"
+        if an == "tl":
+            return lead, "lead"
+        return (an, "agent") if an else (None, None)
+    if art == "aufgabe":
+        r = con.execute("SELECT agent FROM aufgabe WHERE id = ? AND projekt_id = ?", (int(bezug[1:]), pid)).fetchone()
+        return (r["agent"] if r else None) or lead, "paket"
+    if art == "lauf":
+        r = con.execute("SELECT agent FROM lauf WHERE id = ? AND projekt_id = ?", (int(bezug[1:]), pid)).fetchone()
+        return (r["agent"], "lauf") if r and r["agent"] else (None, None)
+    if art == "entwickler":
+        return kern.ENTWICKLER, "entwickler"
+    if art == "agent":
+        return bezug, "agent"
+    if art == "monitor":
+        from . import delta_halt
+        if delta_halt.ist(art, bezug):                   # A2140: angehalten von der AMW – freigeben Lead oder Co (TH178: 24 h)
+            return lead, "delta"
+        m = re.fullmatch(r"(pruefung|stapel|lauf|antwort|paket):(.+)", bezug or "")
+        if m:
+            sorte_, ref = m.groups()
+            if sorte_ == "stapel":
+                return AMW, "stapel"
+            p = re.fullmatch(r"P(\d+)", ref)
+            if p:
+                r = con.execute("SELECT pruefer FROM pruefung WHERE id = ? AND projekt_id = ?", (int(p.group(1)), pid)).fetchone()
+                return (r["pruefer"] if r else None) or lead, "pruefung"
+            try:
+                a2, b2 = _bezug_alt(con, pid, ref)
+            except kern.AmwFehler:
+                return None, None
+            wer, rolle = besitzer(con, pid, a2, b2, aid)
+            return wer, ("pruefung" if sorte_ == "pruefung" and wer else rolle)
+        if bezug == "Monitor" or not aid:                # ohne <was> beobachtet niemand etwas Bestimmtes
+            return None, None
+        r = con.execute("SELECT agent FROM aufgabe WHERE id = ?", (aid,)).fetchone()
+        return (r["agent"], "monitor") if r and r["agent"] else (None, None)
+    return None, None
+
+
+def fristen(con, pid, jetzt=None):
+    """Dienst-Runde (aus leerlauf): offene Gründe wartender Aufgaben, deren Frist (FRIST_MIN je Rolle des Besitzers) abgelaufen ist,
+    einmal je Grund an den Besitzer und den Lead melden. Gründe auf einen Agenten meldet schon warten_agent (A1997) – hier nicht."""
+    jetzt = jetzt or time.time()
+    lead = kern.lead(con, pid)
+    aus = []
+    for g in con.execute("SELECT w.*, a.titel, a.agent AS bearbeiter FROM wartegrund w JOIN aufgabe a ON a.id = w.aufgabe_id"
+                         " WHERE w.projekt_id = ? AND w.erledigt_utc IS NULL AND w.art != 'agent' AND a.status IN ('wartet', 'blockiert')"
+                         " AND NOT EXISTS (SELECT 1 FROM plan_ereignis e WHERE e.projekt_id = w.projekt_id AND e.art = ?"
+                         " AND e.text = CAST(w.id AS TEXT)) ORDER BY w.id", (pid, FRIST_ART)).fetchall():
+        wer, rolle = besitzer(con, pid, g["art"], g["bezug"], g["aufgabe_id"])
+        if not rolle:
+            continue
+        ab = g["angelegt_utc"]
+        if g["art"] == "lauf":
+            r = con.execute("SELECT status, ende_utc FROM lauf WHERE id = ?", (int(g["bezug"][1:]),)).fetchone()
+            if not r or r["status"] in ("angemeldet", "laeuft"):
+                continue                                 # wartet auf die Schlange oder rechnet: nichts zu tun
+            ab = r["ende_utc"] or ab
+        minuten = FRIST_MIN[rolle]
+        if not ab or jetzt - _sek(ab) < minuten * 60:
+            continue
+        frist = f"{minuten // 60} h" if minuten >= 60 else f"{minuten} min"
+        an = [k for k in dict.fromkeys([wer, lead]) if k and k != AMW
+              and (k == kern.ENTWICKLER or con.execute("SELECT 1 FROM agent WHERE projekt_id = ? AND kennung = ? AND entfernt_utc IS NULL",
+                                                       (pid, k)).fetchone())]
+        with db.schreiben(con):
+            db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=AMW, art=FRIST_ART, aufgabe_id=g["aufgabe_id"],
+                         text=str(g["id"]))
+            if an:
+                kern._posten(con, pid, AMW, ",".join(an), "meldung",
+                             f"Frist abgelaufen: A{g['aufgabe_id']} wartet seit über {frist} auf {anzeige(con, pid, g)} ({wer})"[:200],
+                             f"A{g['aufgabe_id']} „{(g['titel'] or '')[:90]}“ ({g['bearbeiter'] or '–'}) wartet seit {g['angelegt_utc']} auf"
+                             f" {anzeige(con, pid, g)}. Zuständig: {wer} – Frist {frist}. Weiter: lösen, den Grund ändern"
+                             f" (amw aufgabe wartet {g['aufgabe_id']} --auf …) oder abhaken (--erledigt {g['bezug']}).",
+                             aufgabe_id=g["aufgabe_id"])
+        aus.append(f"Frist: A{g['aufgabe_id']} wartet auf {g['bezug']} ({wer}, {frist})")
+    return aus
+
+
 def anlegen(con, pid, von, aid, auf, art=None):
-    """Neue Gründe zu einer Aufgabe (doppelte offene werden nicht noch einmal angelegt). Gibt die Bezüge zurück."""
+    """Neue Gründe zu einer Aufgabe (doppelte offene werden nicht noch einmal angelegt). Gibt die Bezüge zurück. A2277: jeder Grund
+    braucht einen Besitzer (besitzer) – sonst wird er nicht angenommen, die Meldung nennt die gültigen Möglichkeiten."""
     neu = []
     schon = {r["bezug"] for r in offene(con, aid)}
     for t in teile(auf):
         art_db, bezug = bezug_lesen(con, pid, t, art)
         if art_db == "aufgabe" and bezug == f"A{aid}":
             raise kern.AmwFehler(f"A{aid} kann nicht auf sich selbst warten")
+        if not besitzer(con, pid, art_db, bezug, aid)[0]:
+            raise kern.AmwFehler(f"„{t.strip()}“: auf wen wird gewartet? Ohne Besitzer nimmt die AMW keinen Wartegrund an –"
+                                 f" erlaubt: {GUELTIG}")
         if bezug in schon or bezug in neu:
             continue
         if art_db == "lauf" and lauf_tot(con, pid, bezug):      # A2074: ein abgebrochener Lauf endet nicht mehr
@@ -507,6 +611,7 @@ def leerlauf(con, jetzt=None):
     for p in con.execute("SELECT id FROM projekt").fetchall():
         pid = p["id"]
         ereignisse += startklar_wecken(con, pid)        # A2053 (4)
+        ereignisse += fristen(con, pid, jetzt)          # A2277: Frist je Grund abgelaufen → Besitzer und Lead
         entwickler, leere = [], []
         leer_an = leer_lead(con, pid)                   # A1884: nur mit einem Lead im Terminal
         try:

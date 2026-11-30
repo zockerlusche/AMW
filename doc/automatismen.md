@@ -363,6 +363,13 @@ den Coder, der Coder auf das Merge-OK. Und eine Bitte als Info weckte den Lead n
   Rückgabewert verloren), bleibt der Grund offen; die Liste zeigt „L7 (abgebrochen)“. Besitzer des Laufs, Besitzer der wartenden
   Aufgaben und Lead bekommen je eine Nachricht mit der Liste. Ein genannter Ersatz (`--auf L9`) löst ihn ab, `--erledigt L7` hebt
   ihn auf; auf einen abgebrochenen Lauf neu zu warten lehnt die AMW ab. Nach der Frist von `warten_agent` einmal „Grund noch aktuell?“.
+- **Besitzer und Frist (A2277, TH178):** jeder Grund hat einen Besitzer, den die AMW aus dem Verweis ableitet – `F…` wem die Frage
+  gestellt ist (Mensch, Lead oder Agent), `A…` Bearbeiter des Pakets, `L…` Besitzer des Laufs, `P…` Prüfer, Agent, Entwickler,
+  `stapel:…` die AMW, `Monitor:<was>` der Wartende selbst, ein angehaltenes Paket (Änderung TH…) der Lead; ohne Lead der Mensch.
+  Lässt sich keiner bestimmen (ein nacktes `Monitor`), nimmt die AMW den Grund nicht an und nennt die Möglichkeiten. Frist je Rolle:
+  Agent, Monitor und Lauf 60 min (der Lauf erst ab seinem Ende), Prüfer und Lead 4 h, Mensch, Paket, Bündel und angehaltenes Paket
+  24 h. Ist sie um, geht einmal je Grund „Frist abgelaufen: A… wartet seit über … auf … (Besitzer)“ an Besitzer und Lead. Gründe auf
+  einen Agenten meldet weiter `warten_agent` (A1997), nicht doppelt.
 - **Startklar ohne Grund (A2053):** steht eine Aufgabe mit Bearbeiter auf „wartet“, ohne offenen Grund und mit fertigen
   Vorgängern, und hat er nichts in „läuft“, bekommt er einmal „A… ist startklar – weiter: amw aufgabe start N“.
 
@@ -911,6 +918,9 @@ Prüfung C der p-Pakete; interaktive Prüfbitten bekamen keine Sprachprüfung.
 - **Bündeln:** Fragen an den Menschen gehen höchstens alle `fragen_takt_h` Stunden (Projekt-Einstellung, Vorgabe 4; 0 = sofort)
   als ein Push „n neue Fragen an dich“. Sofort geht es, wenn eine Frage blockiert: als blockierend gestellt, oder ein Agent, der
   an ihr hängt, hat sonst nichts Startklares – dann gehen alle wartenden mit.
+- **Zweiter Push nach 24 h (A2277, TH178):** ist eine Frage an den Menschen 24 h ohne Antwort, kommt einmal „Frage F… seit 24 h
+  offen“ (wie der erste ohne Inhalt der Frage). Bis zur Antwort plant die AMW um: der Grund `F…` hält den Agenten nur die ersten
+  10 Minuten fest, danach bekommt er anderes – stehen bleibt nur das Paket, das auf die Frage wartet.
 - **Was hängt:** `amw frage liste` zeigt je Frage „hängt: A12 (CC1), …“ – die Aufgaben mit offenem Wartegrund F<n>.
 - **Frist:** ist eine Frage länger als `fragen_frist_h` (Vorgabe 24) offen, meldet die Dienst-Runde das einmal dem Lead („F…
   seit 25 h ohne Antwort“, mit allem, was hängt) und sagt jedem hängenden Agenten, womit er weitermacht (seine nächste startklare
