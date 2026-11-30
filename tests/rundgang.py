@@ -326,9 +326,19 @@ class Rundgang(Wiederholt, Grund):
         self.tab.senden("Input.dispatchKeyEvent", type="keyUp", key="Escape", code="Escape", windowsVirtualKeyCode=27)
 
     def tippen(self, selektor):
-        """Echter Klick/Tipp in die Mitte des Elements (trifft, was dort oben liegt – wie ein Finger)."""
-        r = self.tab.js(f"(() => {{ const e = document.querySelector({json.dumps(selektor)}); if (!e) return null;"
-                        " const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()")
+        """Echter Klick/Tipp in die Mitte des Elements (trifft, was dort oben liegt – wie ein Finger). A2235: liegt es nicht ganz im
+        Fenster, erst hinscrollen; getippt wird, wenn es zwei Messungen (100 ms) am selben Ort steht – sonst traf der Tipp nach einem
+        späten Nachladen darüber die Zeile daneben (Standardfenster 754×487, L4663)."""
+        lage = (f"(() => {{ const e = document.querySelector({json.dumps(selektor)}); if (!e) return null;"
+                " let r = e.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) { e.scrollIntoView({ block: 'center' });"
+                " r = e.getBoundingClientRect(); } return [r.left + r.width / 2, r.top + r.height / 2]; })()")
+        r = self.tab.js(lage)
+        for _ in range(15):
+            time.sleep(0.1)
+            jetzt = self.tab.js(lage)
+            if jetzt == r:
+                break
+            r = jetzt
         self.assertIsNotNone(r, f"nicht da: {selektor}")
         for typ in ("mousePressed", "mouseReleased"):
             self.tab.senden("Input.dispatchMouseEvent", type=typ, x=r[0], y=r[1], button="left", clickCount=1)
