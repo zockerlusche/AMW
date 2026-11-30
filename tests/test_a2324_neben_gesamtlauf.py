@@ -31,7 +31,7 @@ class Grund(test_rechner_schlange.Grund):
     def leicht(self, agent="B", projekt="Eins", **k):
         return self.start(projekt, agent, "Teil", **{"schwer": False, "befehl": TESTS, **k})
 
-    def schwer(self, agent="B", dauer=None, befehl=None, frist: "int | None" = betrieb.NEBEN_FRIST_MIN, **k):
+    def schwer(self, agent="B", dauer=None, befehl=None, frist: "int | None" = getattr(betrieb, "NEBEN_FRIST_MIN", 20), **k):
         return self.start("Eins", agent, "Bilder", schwer=True, befehl=befehl or TESTS, erwartet_min=dauer, frist_min=frist, **k)
 
     def grund(self, lid):
