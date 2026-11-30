@@ -4,6 +4,17 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.206.0 – 30.11.2026 · Gebündelte Pakete
+- **Neu:** Neues Projekt: Assistent mit zwei Wegen – leer starten oder ein vorhandenes Konzept übernehmen, danach Schritt für Schritt die Verbindung zum Chat einrichten.
+- **Neu:** Pakete können statt mit claude -p über das Claude Agent SDK laufen (Paketfeld motor, Projekt-Vorgabe p_motor).
+- **Neu:** Eine neue Aufgabe in einem Meilenstein wird gleich eingestuft: p mit Abnahme-Befehl oder interaktiv mit Grund.
+- **Verbessert:** Durch einen neueren Stand überholte Prüfbitten heißen jetzt „ersetzt“ (grau) statt ROT.
+- **Verbessert:** Der Abschluss-Prüfer eines Meilensteins arbeitet jetzt mit dem stärkeren Modell und gründlicherer Prüfung.
+- **Verbessert:** Die Tagesgrenze des Planers darf der Lead senken; erhöhen oder aufheben darfst nur du.
+- **Behoben:** Ein Testlauf über sh -c mit einem Filter wie | grep meldet nicht mehr grün, wenn die Tests rot sind.
+- **Behoben:** Fällt ein Gegenleser ganz weg, startet die AMW ihn einmal neu und meldet sonst einen Fall; der Gegenleser nennt nur noch echte Blocker.
+- **Behoben:** Am PC passt die Modelle-Tabelle in den Einstellungen wieder ganz in die Karte.
+
 ## 1.205.3 – 29.11.2026 · Gebündelte Pakete
 - **Verbessert:** P-Quote täglich auch an den Co-Entwickler melden (TH168 ZIEL)
 - **Verbessert:** Die Planer machen Logik mit Abnahmebefehl zu Paketen ohne Agent und planen Pakete parallel statt in Ketten.
