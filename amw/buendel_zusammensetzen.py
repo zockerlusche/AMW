@@ -178,7 +178,7 @@ def _abnahme(con, pid, repo, p):
 # --- Reihenfolge --------------------------------------------------------------------------------------------------------------
 
 def ordnen(pakete, vor, erledigt):
-    """Abhängigkeit, dann Abnahmezeit, dann Nummer. vor: {id: [Vorgänger]}; erledigt: fertige Aufgaben. Rückgabe (reihe, raus) –
+    """Abhängigkeit, dann Abnahmezeit, dann Nummer. vor: {id: [Vorgänger]}; erledigt: fertige oder verworfene Aufgaben (A2325). Rückgabe (reihe, raus) –
     raus: Pakete mit einem Vorgänger, der weder fertig noch dabei ist (auch mittelbar), oder im Kreis."""
     dabei = {p["id"]: p for p in pakete}
     offen = {i: {v for v in vor.get(i, ()) if v not in erledigt} for i in dabei}
@@ -275,7 +275,7 @@ def zusammensetzen(con, pid, ohne=(), gebaut=(), nur=None):
     if offen:
         raise buendel.BuendelFehler(f"Bündel {offen['zweig']} ist noch offen (Gesamtlauf nicht zu Ende) – erst abwarten")
     _, basis, _ = _lauf(repo, daten, "rev-parse", "--verify", "refs/heads/main^{commit}")
-    erledigt = {r[0] for r in con.execute("SELECT id FROM aufgabe WHERE status = 'fertig'")}
+    erledigt = {r[0] for r in con.execute("SELECT id FROM aufgabe WHERE status IN ('fertig', 'verworfen')")}   # A2325: verworfen hält nicht auf
     raus, bereit = [], []
     ohne = set(ohne)
     for p in kandidaten(con, pid):
