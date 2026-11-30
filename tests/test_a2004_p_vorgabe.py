@@ -8,6 +8,7 @@ import copy
 import datetime
 import io
 import json
+import os
 
 from amw import arbeitspaket, cli, db, kern, messung, planer, themen, workbench
 from tests.test_planer import ERGEBNIS, Grund
@@ -50,8 +51,10 @@ class Planer(Grund):
         self.assertEqual(planer.achtung(e), ["P3 „Hilfetext anpassen“ (S · mechanisch) läuft interaktiv ohne Grund – p wäre die Vorgabe"])
         self.assertIn("Achtung (p ist die Vorgabe):", planer.zusammenfassung(e))
         self.assertIn("Interaktiv, Grund: Marcels Auge", planer.zusammenfassung(e))
-        planer.entwurf_eintragen(self.con, self.pid, self.tid, 1, d)
-        a = planer.uebernehmen(self.con, self.pid, "TL", self.tid)
+        planer.entwurf_eintragen(self.con, self.pid, self.tid, 1, d)                         # A2263: so fällt er durch die Plan-Prüfung
+        self.assertIsNone((planer.letzter_entwurf(self.con, self.pid, self.tid) or {}).get("entwurf"))
+        planer.entwurf_eintragen(self.con, self.pid, self.tid, 2, ERGEBNIS)
+        a = planer.uebernehmen(self.con, self.pid, "TL", self.tid, geaendert=d)               # zum Ja nur noch vom Lead geändert
         m = [k for art, k in self.post("TL") if art == "meldung" and "Achtung" in k]
         self.assertEqual(m, [f"TH{self.tid}: Achtung – 1 Paket(e) interaktiv ohne Grund"])
         p4 = self.con.execute("SELECT auftrag FROM aufgabe WHERE id = ?", (int(a["P4"][1:]),)).fetchone()[0]
@@ -73,8 +76,11 @@ class Planer(Grund):
     def test_plan_ja_im_terminal_nennt_achtung(self):
         d = copy.deepcopy(ERGEBNIS)
         d["pakete"].append(dict(S_AGENT))
-        planer.entwurf_eintragen(self.con, self.pid, self.tid, 1, d)
-        rc, aus = self.befehl("thema", "plan-ja", f"TH{self.tid}", "--von", "TL")
+        planer.entwurf_eintragen(self.con, self.pid, self.tid, 1, ERGEBNIS)
+        datei = os.path.join(self.ordner.name, "geaendert.json")          # A2263: ohne Grund nur vom Lead geändert
+        with open(datei, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(d, f, ensure_ascii=False)
+        rc, aus = self.befehl("thema", "plan-ja", f"TH{self.tid}", "--datei", datei, "--von", "TL")
         self.assertEqual(rc, 0, aus)
         self.assertIn("Achtung: P3 „Hilfetext anpassen“ (S · mechanisch) läuft interaktiv ohne Grund – p wäre die Vorgabe (P3 → A", aus)
 

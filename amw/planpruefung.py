@@ -10,7 +10,9 @@ Regeln:
   kette               eine Kette aus "nach" mit mehr als KETTE_MAX Gliedern, in der zwei aufeinanderfolgende Glieder keine
                       gemeinsame Datei haben – ein Glied, das das Ergebnis des anderen braucht, teilt fast immer eine Datei
   kleinprobe          ein eigenes Kleinprobe- oder Vorführungs-Paket (Fassung 10: Haltepunkte im Bau-Paket, keine Pakete)
-  prognose            die Prognose liegt über PROGNOSE_FAKTOR × Summe der Paketdauern (nur mit prognose_h)
+Regel 3 aus TH164 (Prognose gegen die Summe der Paketdauern) entfällt (Lead #37172 → A): die Prognose rechnet in Kalendertagen,
+die Paketdauern in Agentenstunden – ein Vergleich wäre geraten. Unnötiges Warten fängt die Regel kette ab; die längste Kette
+steht als Information in der Summe (anteil_text).
 
 Agentenzeit je Paket: Mitte der gemessenen Spanne P50–P85 seiner Zelle (Art-Gruppe × Größe, Modell/Effort des Pakets) ab
 eignung.MIN_N Messungen, sonst die Dauer der Reihenfolge (gemessen, sonst Vorgabe je Größe).
@@ -18,7 +20,6 @@ eignung.MIN_N Messungen, sonst die Dauer der Reihenfolge (gemessen, sonst Vorgab
 import re
 
 KETTE_MAX = 3
-PROGNOSE_FAKTOR = 2.0
 P_ZIEL = 0.5
 KLEINPROBE = re.compile(r"^\W*(kleinprobe|vorf(?:ü|ue)hrung|vorf(?:ü|ue)hren)\b", re.IGNORECASE)   # das Paket IST eine – nicht „… mit Kleinprobe“
 
@@ -82,6 +83,9 @@ def anteil_text(con, pid, entwurf, messwerte=None):
         unter = " – unter 50 %, du entscheidest mit der Freigabe" if m["anteil"] < P_ZIEL else ""
         zeilen.append(f"{name}: Headless {m['anteil']:.0%} der geplanten Agentenzeit ({m['p_h']:g} von {m['gesamt_h']:g} h){unter}")
         zeilen += [f"  {s} „{t}“ im Fenster: {g}" for s, t, g in m["gruende"]]
+    lang = max(ketten((entwurf or {}).get("pakete") or []), key=len, default=[])
+    if len(lang) > 1:                                    # Information: die längste Kette aus "nach" – sie bestimmt das Warten
+        zeilen.append(f"Längste Kette: {' → '.join(lang)} ({len(lang)} Pakete nacheinander)")
     return zeilen
 
 
@@ -103,8 +107,8 @@ def ketten(pakete):
     return [weg(s) for s in namen if not vor[s]]
 
 
-def pruefen(con, pid, entwurf, prognose_h=None, messwerte=None):
-    """Befunde des Entwurfs; leer = der Plan besteht. prognose_h: Prognose des Plans in Stunden (sonst ohne Regel prognose)."""
+def pruefen(con, pid, entwurf):
+    """Befunde des Entwurfs; leer = der Plan besteht. con/pid für spätere Regeln mit Messwerten – heute ohne Zugriff."""
     pakete = (entwurf or {}).get("pakete") or []
     befunde = []
     for p in pakete:
@@ -129,13 +133,6 @@ def pruefen(con, pid, entwurf, prognose_h=None, messwerte=None):
             befunde.append({"regel": "kette", "paket": b,
                             "text": f"Kette {' → '.join(k)} ({len(k)} Glieder): {b} wartet auf {a}, ohne eine gemeinsame Datei – braucht {b}"
                                     f" das Ergebnis von {a} nicht, laufen sie parallel (nach streichen)"})
-    if prognose_h is not None and pakete:
-        tab, gem = messwerte or _messwerte(con, pid)
-        summe = sum(agentenzeit_h(p, tab, gem) for p in pakete)
-        if summe and prognose_h > PROGNOSE_FAKTOR * summe:
-            befunde.append({"regel": "prognose", "paket": None,
-                            "text": f"Prognose {prognose_h:g} h liegt über dem Doppelten der Summe der Paketdauern ({summe:g} h) –"
-                                    " zu viel Warten zwischen den Paketen; Ketten lösen, parallel schneiden"})
     return befunde
 
 

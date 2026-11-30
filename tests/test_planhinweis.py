@@ -14,9 +14,9 @@ from amw import arbeiter, db, grobplan, kern, planer, planhinweis, themen, verla
 
 PLAN = {"meilensteine": [{"schluessel": "M1", "titel": "Anmelden online", "endet_mit": "vorfuehrung"}],
         "pakete": [{"schluessel": "P1", "meilenstein": "M1", "titel": "Anmeldung mit Firmen-Konto", "auftrag": "SSO bauen.",
-                    "groesse": "M", "art": "sicherheit", "ausfuehrung": "agent", "fertig_quelle": "release"},
+                    "groesse": "M", "art": "sicherheit", "ausfuehrung": "agent", "interaktiv_grund": "gesperrter Bereich", "fertig_quelle": "release"},
                    {"schluessel": "P2", "meilenstein": "M1", "titel": "Abmelden", "auftrag": "Knopf.",
-                    "groesse": "S", "art": "oberflaeche", "ausfuehrung": "agent", "fertig_quelle": "commit"}]}
+                    "groesse": "S", "art": "oberflaeche", "ausfuehrung": "agent", "interaktiv_grund": "Oberfläche", "fertig_quelle": "commit"}]}
 
 
 def grob(tid, **mehr):

@@ -447,7 +447,7 @@ def entwurf_eintragen(con, pid, tid, fassung, ergebnis, modell=None, usd=None, l
                         **({"entwurf": entwurf} if entwurf else {"fehler": fehler, **_delta_kurz(delta),
                                                                 **({"durchgefallen": durch} if durch else {})}))
         if lead and lead != kern.ENTWICKLER:
-            if fehler:
+            if fehler or entwurf is None:
                 kern._posten(con, pid, "AMW", lead, "meldung", f"Planentwurf TH{tid} „{t['name'][:50]}“ "
                              + ("ging nicht" if fehler[0].startswith("Planer-Lauf:") else
                                 "fällt durch die Plan-Prüfung" if durch else "passt nicht zum Schema"),
@@ -560,7 +560,8 @@ def uebernehmen(con, pid, von, tid, eid=None, geaendert=None):
         raise kern.AmwFehler(f"Der Planentwurf zu TH{tid} ist schon angenommen")
     entwurf = pruefen(geaendert, con, pid, tid) if geaendert is not None else e.get("entwurf")
     if not entwurf:
-        raise kern.AmwFehler(f"Der Planentwurf zu TH{tid} passte nicht zum Schema – neu planen lassen oder geändert übergeben")
+        raise kern.AmwFehler(f"Der Planentwurf zu TH{tid} " + ("fiel durch die Plan-Prüfung" if (e or {}).get("durchgefallen")
+                             else "passte nicht zum Schema") + " – neu planen lassen oder geändert übergeben")
     s = themen.status(con, themen.finden(con, pid, tid))     # P462 (4): nur für die freigegebene Fassung, die er gelesen hat
     if s["status"] != "frei":
         raise kern.AmwFehler(f"TH{tid} ist nicht freigegeben ({s['text']}) – erst freigeben, dann planen lassen")

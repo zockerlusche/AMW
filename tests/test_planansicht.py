@@ -137,7 +137,7 @@ class Entwuerfe(Grund):
     """A1940 (K4) in der Ansicht: offene Entwürfe des Planers zum Ja/Neu-planen, laufende Planer als Fakt."""
     ERGEBNIS = {"meilensteine": [{"schluessel": "M1", "titel": "Online anmelden", "endet_mit": "vorfuehrung"}],
                 "pakete": [{"schluessel": "P1", "meilenstein": "M1", "titel": "Login-Maske", "auftrag": "Bauen.", "groesse": "S",
-                            "art": "oberflaeche", "fertig_quelle": "release"}]}
+                            "art": "oberflaeche", "interaktiv_grund": "Oberfläche", "fertig_quelle": "release"}]}
 
     def test_entwurf_erscheint_und_ja_legt_an(self):
         from amw import planer

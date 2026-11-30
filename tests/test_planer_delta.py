@@ -16,11 +16,11 @@ PLAN = {
     "meilensteine": [{"schluessel": "M1", "titel": "Anmelden online", "endet_mit": "vorfuehrung"}],
     "pakete": [
         {"schluessel": "P1", "meilenstein": "M1", "titel": "Anmeldung mit Firmen-Konto", "auftrag": "SSO-Anmeldung bauen.",
-         "groesse": "M", "art": "sicherheit", "ausfuehrung": "agent", "fertig_quelle": "release"},
+         "groesse": "M", "art": "sicherheit", "ausfuehrung": "agent", "interaktiv_grund": "gesperrter Bereich", "fertig_quelle": "release"},
         {"schluessel": "P2", "meilenstein": "M1", "titel": "Abmelden", "auftrag": "Abmelden-Knopf.",
-         "groesse": "S", "art": "oberflaeche", "ausfuehrung": "agent", "fertig_quelle": "commit"},
+         "groesse": "S", "art": "oberflaeche", "ausfuehrung": "agent", "interaktiv_grund": "Oberfläche", "fertig_quelle": "commit"},
         {"schluessel": "P3", "meilenstein": "M1", "titel": "Passwort vergessen", "auftrag": "Mail mit Link.",
-         "groesse": "S", "art": "oberflaeche", "ausfuehrung": "agent", "fertig_quelle": "commit"}]}
+         "groesse": "S", "art": "oberflaeche", "ausfuehrung": "agent", "interaktiv_grund": "Oberfläche", "fertig_quelle": "commit"}]}
 
 
 class Grund(unittest.TestCase):
@@ -54,7 +54,7 @@ class Grund(unittest.TestCase):
     def delta_plan(self, **mehr):
         d = {"meilensteine": [{"schluessel": "M1", "bestehend": 1}],
              "pakete": [{"schluessel": "N1", "meilenstein": "M1", "titel": "Passkey nachrüsten", "auftrag": "Passkey zur Anmeldung.",
-                         "groesse": "S", "art": "sicherheit", "ausfuehrung": "agent", "fertig_quelle": "commit"}],
+                         "groesse": "S", "art": "sicherheit", "ausfuehrung": "agent", "interaktiv_grund": "gesperrter Bereich", "fertig_quelle": "commit"}],
              "verwerfen": [{"paket": f"A{self.p3}", "grund": "Passwort vergessen entfällt"}]}
         d.update(mehr)
         return d
