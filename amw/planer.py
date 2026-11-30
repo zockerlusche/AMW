@@ -427,6 +427,8 @@ def entwurf_eintragen(con, pid, tid, fassung, ergebnis, modell=None, usd=None, l
     t = con.execute("SELECT * FROM thema WHERE id = ? AND projekt_id = ?", (tid, pid)).fetchone()
     if not t:
         raise kern.AmwFehler(f"TH{tid} gibt es nicht")
+    from . import planpruefung
+    durch = None
     if fehler:
         entwurf, fehler = None, [f"Planer-Lauf: {fehler}", *(vorher or [])]
     else:
@@ -434,15 +436,21 @@ def entwurf_eintragen(con, pid, tid, fassung, ergebnis, modell=None, usd=None, l
             entwurf, fehler = pruefen(ergebnis, con, pid, tid, delta=delta), None
         except PlanFehler as e:
             entwurf, fehler = None, e.fehler
+    if entwurf and not entwurf["nichts_zu_bauen"]:
+        befunde = planpruefung.pruefen(con, pid, entwurf)                  # A2263: fällt durch → nicht zum Ja, Meldung mit Befund
+        if befunde:
+            entwurf, fehler, durch = None, [b["text"] for b in befunde], planpruefung.regeln(befunde)
     lead = kern.lead(con, pid)
     kosten = f"{usd:.2f} $" if isinstance(usd, (int, float)) else "Kosten unbekannt"
     with db.schreiben(con):
         eid = _ereignis(con, pid, "AMW", ENTWURF, tid, fassung=fassung, modell=modell, usd=usd, lauf=lauf,
-                        **({"entwurf": entwurf} if entwurf else {"fehler": fehler, **_delta_kurz(delta)}))
+                        **({"entwurf": entwurf} if entwurf else {"fehler": fehler, **_delta_kurz(delta),
+                                                                **({"durchgefallen": durch} if durch else {})}))
         if lead and lead != kern.ENTWICKLER:
             if fehler:
                 kern._posten(con, pid, "AMW", lead, "meldung", f"Planentwurf TH{tid} „{t['name'][:50]}“ "
-                             + ("ging nicht" if fehler[0].startswith("Planer-Lauf:") else "passt nicht zum Schema"),
+                             + ("ging nicht" if fehler[0].startswith("Planer-Lauf:") else
+                                "fällt durch die Plan-Prüfung" if durch else "passt nicht zum Schema"),
                              "Funde:\n" + "\n".join(f"- {x}" for x in fehler[:20]) + (f"\n\n{nachgebessert}" if nachgebessert else "")
                              + f"\n\n({modell or '–'}, {kosten})")
             elif entwurf["nichts_zu_bauen"]:
@@ -453,7 +461,8 @@ def entwurf_eintragen(con, pid, tid, fassung, ergebnis, modell=None, usd=None, l
             else:
                 kern._posten(con, pid, "AMW", lead, "auftrag",
                              f"Planentwurf TH{tid} „{t['name'][:50]}“: {len(entwurf['meilensteine'])} Meilenstein(e), "
-                             f"{len(entwurf['pakete'])} Pakete – Ja oder ändern", zusammenfassung(entwurf) + f"\n\n({modell or '–'}, {kosten})")
+                             f"{len(entwurf['pakete'])} Pakete – Ja oder ändern", zusammenfassung(entwurf)
+                             + "\n\n" + "\n".join(planpruefung.anteil_text(con, pid, entwurf)) + f"\n\n({modell or '–'}, {kosten})")
     from . import delta_halt                             # A2140: was der Entwurf ändert oder verwirft, steht bis zum Ja
     delta_halt.abgleichen(con, pid, tid)
     return eid
@@ -743,7 +752,10 @@ REGELN_TH161 = (                    # A2262: steht im Auftrag aller drei Planer 
     "3. nach nur, wenn ein Paket das Ergebnis eines anderen braucht – sonst laufen die Pakete parallel. Gemeinsame Dateien sind "
     "kein Grund für eine Kette: solche Pakete bekommen nie_gleichzeitig, nicht nach.\n"
     "4. Ziel: mindestens 50 % der geplanten Agentenzeit eines Meilensteins laufen als p (headless) – gemessen an der Zeit, nicht an "
-    "der Zahl der Pakete; kleines Zerteilen schönt nichts.")
+    "der Zahl der Pakete; kleines Zerteilen schönt nichts.\n"
+    "5. Kleinprobe und Vorführung sind Haltepunkte im Bau-Paket, keine eigenen Pakete (kein Paket, dessen Titel mit Kleinprobe oder "
+    "Vorführung beginnt). Eine Kette aus nach mit mehr als 3 Gliedern braucht zwischen aufeinanderfolgenden Gliedern eine gemeinsame "
+    "Datei in bereiche. Die AMW prüft 2, 3 und 5 vor der Freigabe; ein Plan, der durchfällt, kommt einmal zu dir zurück.")
 
 AUFTRAG = (
     "Du bist der Planer eines Software-Projekts. Lies thema.md (ein vom Menschen freigegebenes Konzept-Thema), beschluesse.md, "
@@ -755,7 +767,7 @@ AUFTRAG = (
     "Vorgänger, nennst du es als \"A1234\". Was in pakete.md zu diesem Thema als [fertig] steht, schlägst du nie neu vor. "
     "Steht in meilensteine.md ein offener Meilenstein, dessen Ziel auf dieses Thema verweist (★), hängst du die Pakete dort an "
     "(\"bestehend\": Nummer), statt einen neuen anzulegen. Oberflächen-Pakete (art oberflaeche) laufen immer mit ausfuehrung "
-    "agent, das erste davon ist eine Kleinprobe zum Ansehen; ausfuehrung p nur mit einem Abnahme-Befehl, den die AMW selbst "
+    "agent, das erste davon hat eine Kleinprobe zum Ansehen als Haltepunkt (Regel 5); ausfuehrung p nur mit einem Abnahme-Befehl, den die AMW selbst "
     "ausführen kann – befehle.md nennt, welche gesperrt sind (kein python -c, nichts Verkettetes). p ist die Vorgabe: jedes Paket, "
     "das keine Oberfläche ist und sich mit einem Befehl abnehmen lässt – gleich welcher Größe und Art –, keinen gesperrten Bereich "
     "braucht und weder Bildschirm noch Grafikkarte, schneidest du als ausfuehrung p, mit abnahme_befehl (vor "
@@ -1025,22 +1037,32 @@ NACHBESSERN = (
     "Antwort), bessere genau diese Funde nach und antworte wieder nur mit dem vollständigen JSON.")
 
 
+def nachbessern_geht_nicht(con, pid, usd_bisher=None):
+    """Darf ein Planer noch einmal laufen (Nachbesserung, Rücklauf der Plan-Prüfung)? Grund, warum nicht – sonst None.
+    Tagesgrenze samt den Kosten des ersten Laufs, Projekt-Schalter, Einstellung."""
+    grenze = tagesgrenze(con, pid)
+    stand = heute_usd(con, pid) + (usd_bisher if isinstance(usd_bisher, (int, float)) else 0)
+    return ("die Tagesgrenze der Planer ist erreicht" if grenze is not None and stand >= grenze
+            else schalter_text(con, pid) or ("der Planer ist aus" if os.environ.get("AMW_PLANER_AUS") or einstellung(con, pid) == "aus" else None))
+
+
 def planen_mit_nachbesserung(con, pid, t, fassung, modell, prog=None, zusatz=None, melden=None):
     """A2076 (Muster A2067): planen; passt die Antwort nicht (pruefen), gehen die Funde EINMAL zurück an den Planer. Vorher wird
     noch einmal geprüft, ob er darf: Tagesgrenze (samt dem ersten Lauf), Projekt-Schalter, Einstellung. Kosten zählen zusammen.
     Rückgabe wie planen, dazu "nachgebessert" (Text für den Lead) und "vorher" (Funde der ersten Antwort), wenn die erste nicht passte."""
+    from . import planpruefung
     aus = planen(con, pid, t, fassung, modell, prog=prog, zusatz=zusatz)
     if aus.get("fehler") or aus.get("ergebnis") is None:
         return aus
     try:
-        pruefen(aus["ergebnis"], con, pid, t["id"], delta=aus.get("delta"))
-        return aus
-    except PlanFehler as e:
-        funde = e.fehler
-    grenze = tagesgrenze(con, pid)
-    stand = heute_usd(con, pid) + (aus["usd"] if isinstance(aus.get("usd"), (int, float)) else 0)
-    warum = ("die Tagesgrenze der Planer ist erreicht" if grenze is not None and stand >= grenze
-             else schalter_text(con, pid) or ("der Planer ist aus" if os.environ.get("AMW_PLANER_AUS") or einstellung(con, pid) == "aus" else None))
+        e = pruefen(aus["ergebnis"], con, pid, t["id"], delta=aus.get("delta"))
+        befunde = [] if e["nichts_zu_bauen"] else planpruefung.pruefen(con, pid, e)          # A2263: Plan-Prüfung
+        if not befunde:
+            return aus
+        funde = [b["text"] for b in befunde]
+    except PlanFehler as x:
+        funde = x.fehler
+    warum = nachbessern_geht_nicht(con, pid, aus.get("usd"))
     if warum:
         return {**aus, "nachgebessert": f"Nicht nachgebessert: {warum}."}
     if melden:

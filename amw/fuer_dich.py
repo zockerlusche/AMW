@@ -150,7 +150,7 @@ def _veroeffentlichung(con, pid, merk):
 
 def _fein(con, pid, merk):
     """Feinpläne (vorher ihr Meilenstein, wenn er noch nicht frei ist), Änderungen und was aus einer Änderung noch zu starten ist."""
-    from . import planansicht, projektweg, projektweg_seite
+    from . import planansicht, planpruefung, projektweg, projektweg_seite
     f = projektweg_seite.fein(con, pid, projektweg.freigaben(con, pid))
     z = planansicht._zustaende(con, pid)
     aus, fragt = [], _planer_fragt(con, pid)
@@ -167,6 +167,8 @@ def _fein(con, pid, merk):
         if m["frei"]:
             continue
         art = "plan" if (z.get((bid, "grob")) or {}).get("an") else "grob"       # erst der Meilenstein, dann sein Plan
+        if art == "plan" and planpruefung.durchgefallen(con, pid, bid):          # A2263: durchgefallen – der Lead ist dran
+            continue
         v = z.get((bid, art)) or {}
         zurueck = v.get("notiz") and (stand or "") <= v["zeit_utc"]              # zurückgegeben, seitdem nichts geändert: der Lead ist dran
         if not zurueck and _mensch_gibt(con, pid, art):

@@ -1,8 +1,15 @@
 """A2263 (TH178 S1, TH164 F8–F10): Plan-Prüfung vor Marcel – je Regel ein durchfallender und ein bestehender Plan."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
+import copy
+import json
 import unittest
+from typing import Any
+from unittest import mock
 
+from amw import db, feinplanung, fuer_dich, kern, planansicht, planer, planpruefung
 from amw import planpruefung as pp
+from tests import test_a2031_feinplanung as fp      # als Modul: ihre Testklassen laufen hier nicht ein zweites Mal
+from tests import test_planer as tp
 
 OHNE_MESSUNG = (None, {})
 
@@ -75,8 +82,9 @@ class Kleinprobe(unittest.TestCase):
             self.assertEqual(regeln(e), [("kleinprobe", "P2")], titel)
 
     def test_im_bau_paket_besteht(self):
-        e = {"pakete": [paket("P1", titel="Knopf bauen und vorzeigen")]}
-        self.assertEqual(regeln(e), [])
+        for titel in ("Knopf bauen und vorzeigen", "Login-Seite bauen, Kleinprobe als Haltepunkt", "Seite mit Vorführung am Ende"):
+            e = {"pakete": [paket("P1", titel=titel)]}
+            self.assertEqual(regeln(e), [], titel)
 
 
 class Anteil(unittest.TestCase):
@@ -106,6 +114,124 @@ class Anteil(unittest.TestCase):
         p = {**paket("P1"), "modell": "opus", "effort": "medium"}
         self.assertEqual(pp.agentenzeit_h(p, tab, {}), 1.5)
         self.assertEqual(pp.agentenzeit_h({**p, "effort": "high"}, tab, {}), 3.0)        # keine Messung → Vorgabe M
+
+
+class Einhaengen(unittest.TestCase):
+    """Feinplan: durchgefallen → einmal zurück an den Planer (Tagesgrenze), dann Meldung an den Lead, keine Pakete, nicht in Für dich."""
+    con: Any
+    pid: int
+    m1: int
+    setUp = fp.Feinplaner.setUp
+    plan = fp.Feinplaner.plan
+    post = fp.Feinplaner.post
+    pakete = fp.Feinplaner.pakete
+
+    def schlecht(self):
+        p = self.plan()
+        del p["pakete"][0]["interaktiv_grund"]                                   # Fenster-Paket ohne Grund
+        return p
+
+    def zeilen(self):
+        return feinplanung._zeilen(self.con, self.pid, [self.m1])
+
+    def test_ein_ruecklauf_mit_den_befunden(self):
+        laeufe, hinweise = [], []
+
+        def planen(con, pid, zeilen, hinweis, modell, prog=None, zusatz=None):
+            laeufe.append(1)
+            hinweise.append(hinweis)
+            return {"ergebnis": json.dumps(self.schlecht() if len(laeufe) == 1 else self.plan()), "usd": 0.1, "fehler": None}
+        with mock.patch.object(feinplanung, "planen", planen):
+            aus = feinplanung.planen_mit_nachbesserung(self.con, self.pid, [self.m1], self.zeilen(), "erst die Seite", "sonnet")
+        self.assertEqual(len(laeufe), 2)
+        self.assertIn("Plan-Prüfung", hinweise[1])
+        self.assertIn("P1 „Login-Seite bauen“ läuft im Fenster ohne Grund", hinweise[1])
+        self.assertIn("erst die Seite", hinweise[1])
+        self.assertEqual(len(aus["nachgebessert"]), 1)
+
+    def test_ohne_tagesgrenze_kein_ruecklauf(self):
+        kern.projekt_einstellen(self.con, self.pid, "TL", planer_tagesgrenze_usd="0.5")
+        laeufe = []
+        with mock.patch.object(feinplanung, "planen", lambda *a, **k: (laeufe.append(1), {"ergebnis": json.dumps(self.schlecht()),
+                                                                                         "usd": 0.7, "fehler": None})[1]):
+            aus = feinplanung.planen_mit_nachbesserung(self.con, self.pid, [self.m1], self.zeilen(), None, "sonnet")
+        self.assertEqual(len(laeufe), 1)
+        self.assertIn("Tagesgrenze", aus["nicht_nachgebessert"])
+
+    def test_zweites_durchfallen_meldung_keine_pakete_nicht_in_fuer_dich(self):
+        planansicht.freigeben(self.con, self.pid, kern.ENTWICKLER, self.m1, "grob")
+        e = feinplanung.entwurf_eintragen(self.con, self.pid, [self.m1], 1, self.plan())                # besteht
+        self.assertEqual(sorted(e["angelegt"]), ["P1", "P2"])
+        self.assertIn("Headless", self.nachricht())
+        nr = self.con.execute("SELECT nr FROM bogen WHERE id = ?", (self.m1,)).fetchone()[0]
+        self.assertIn(f"M{nr}", self.fuer_dich())
+        e = feinplanung.entwurf_eintragen(self.con, self.pid, [self.m1], 2, self.schlecht())            # fällt durch
+        self.assertEqual(e["durchgefallen"], [{"regel": "fenster_ohne_grund", "paket": "P1"}])
+        self.assertEqual(self.post()[-1], ("meldung", "Feinplan M1 Fassung 2: fällt durch die Plan-Prüfung"))
+        self.assertIn("läuft im Fenster ohne Grund", self.nachricht())
+        self.assertEqual(len(self.pakete(self.m1, "wartet")), 2)                                       # nichts Neues angelegt
+        self.assertTrue(planpruefung.durchgefallen(self.con, self.pid, self.m1))
+        self.assertNotIn(f"M{nr}", self.fuer_dich())
+        feinplanung.entwurf_eintragen(self.con, self.pid, [self.m1], 3, self.plan())                    # neue Fassung besteht
+        self.assertFalse(planpruefung.durchgefallen(self.con, self.pid, self.m1))
+        self.assertIn(f"M{nr}", self.fuer_dich())
+
+    def test_nacharbeit_wird_nicht_geprueft(self):
+        """A2029: Pakete in einem laufenden Meilenstein starten gleich – sie stehen nie in Für dich."""
+        with db.schreiben(self.con):
+            self.con.execute("UPDATE bogen SET status = 'aktiv' WHERE id = ?", (self.m1,))
+        feinplanung.anstossen(self.con, self.pid, [self.m1], nacharbeit=True)
+        e = feinplanung.entwurf_eintragen(self.con, self.pid, [self.m1], 1, self.schlecht())
+        self.assertEqual(sorted(e["angelegt"]), ["P1", "P2"])
+
+    def nachricht(self):
+        return self.con.execute("SELECT text FROM nachricht WHERE von = 'AMW' ORDER BY id DESC LIMIT 1").fetchone()[0]
+
+    def fuer_dich(self):
+        return [d["id"] for _, d in fuer_dich._fein(self.con, self.pid, {}) if d["art"] == "plan"]
+
+
+class ThemaPlaner(unittest.TestCase):
+    """Planer je Thema: durchgefallen → kein Ja-Auftrag, Meldung mit Befund (wie ein Entwurf mit Funden); bestanden → Anteil in der Summe."""
+    con: Any
+    pid: int
+    tid: int
+    setUp = tp.Grund.setUp
+    post = tp.Grund.post
+
+    def ergebnis(self, grund="Oberfläche"):
+        e = copy.deepcopy(tp.ERGEBNIS)
+        if grund:
+            e["pakete"][0]["interaktiv_grund"] = grund
+        return e
+
+    def test_faellt_durch(self):
+        eid = planer.entwurf_eintragen(self.con, self.pid, self.tid, 1, self.ergebnis(None))
+        e = planer.letzter_entwurf(self.con, self.pid, self.tid)
+        self.assertEqual((e["id"], e["durchgefallen"]), (eid, [{"regel": "fenster_ohne_grund", "paket": "P1"}]))
+        self.assertNotIn("entwurf", e)
+        self.assertEqual(self.post("TL")[-1][0], "meldung")
+        self.assertIn("fällt durch die Plan-Prüfung", self.post("TL")[-1][1])
+
+    def test_besteht_mit_anteil(self):
+        planer.entwurf_eintragen(self.con, self.pid, self.tid, 1, self.ergebnis())
+        self.assertEqual(self.post("TL")[-1][0], "auftrag")
+        text = self.con.execute("SELECT text FROM nachricht WHERE von = 'AMW' ORDER BY id DESC LIMIT 1").fetchone()[0]
+        self.assertIn("Headless", text)
+        self.assertIn("im Fenster: Oberfläche", text)
+
+    def test_ruecklauf_beim_planer(self):
+        t = self.con.execute("SELECT * FROM thema WHERE id = ?", (self.tid,)).fetchone()
+        laeufe, nach = [], []
+
+        def planen(con, pid, t, fassung, modell, prog=None, zusatz=None, nachbessern=None):
+            laeufe.append(1)
+            nach.append(nachbessern)
+            return {"ergebnis": json.dumps(self.ergebnis(None if len(laeufe) == 1 else "Oberfläche")), "usd": 0.1, "fehler": None, "delta": None}
+        with mock.patch.object(planer, "planen", planen):
+            planer.planen_mit_nachbesserung(self.con, self.pid, t, 1, "sonnet")
+        self.assertEqual(len(laeufe), 2)
+        self.assertIn("läuft im Fenster ohne Grund", nach[1]["funde"][0])
 
 
 if __name__ == "__main__":

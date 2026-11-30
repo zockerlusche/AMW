@@ -20,7 +20,7 @@ import re
 KETTE_MAX = 3
 PROGNOSE_FAKTOR = 2.0
 P_ZIEL = 0.5
-KLEINPROBE = re.compile(r"\b(kleinprobe|vorf(?:ü|ue)hrung|vorf(?:ü|ue)hren)\b", re.IGNORECASE)
+KLEINPROBE = re.compile(r"^\W*(kleinprobe|vorf(?:ü|ue)hrung|vorf(?:ü|ue)hren)\b", re.IGNORECASE)   # das Paket IST eine – nicht „… mit Kleinprobe“
 
 
 def _bereiche(p):
@@ -141,4 +141,16 @@ def pruefen(con, pid, entwurf, prognose_h=None, messwerte=None):
 
 def hinweis(befunde):
     """Text für den Rücklauf an den Planer (wie bogen feinplanen --hinweis)."""
-    return "Plan-Prüfung (A2263): der Entwurf fällt durch – bitte so neu schneiden:\n" + "\n".join(f"- {b['text']}" for b in befunde)
+    return "Plan-Prüfung: der Entwurf fällt durch – bitte so neu schneiden:\n" + "\n".join(f"- {b['text']}" for b in befunde)
+
+
+def regeln(befunde):
+    """Kurzform für das Ereignis (welche Regeln, an welchen Paketen)."""
+    return [{"regel": b["regel"], "paket": b["paket"]} for b in befunde]
+
+
+def durchgefallen(con, pid, bid):
+    """Ist der jüngste Feinplan-Entwurf dieses Meilensteins durch die Plan-Prüfung gefallen? Dann steht er nicht in „Für dich“."""
+    from . import feinplanung
+    ev = [e for e in feinplanung._ereignisse(con, pid, feinplanung.ENTWURF) if bid in (e.get("boegen") or [])]
+    return bool(ev and ev[-1].get("durchgefallen"))

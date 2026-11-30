@@ -417,23 +417,30 @@ def sperrliste_text(con, pid):
 def planen_mit_nachbesserung(con, pid, boegen, zeilen, hinweis, modell, prog=None, zusatz=None, melden=None):
     """A2067: planen; passt die Antwort nicht zum Schema (pruefen), geht der Fund EINMAL automatisch zurück an den Planer – erst
     eine zweite Antwort, die nicht passt, sieht der Mensch als „Plan passte nicht“. Kosten beider Läufe zählen zusammen."""
-    from . import planer
+    from . import planer, planpruefung
     aus = planen(con, pid, zeilen, hinweis, modell, prog=prog, zusatz=zusatz)
     if aus.get("fehler") or aus.get("ergebnis") is None:
         return aus
     try:
-        pruefen(aus["ergebnis"], con, pid, boegen)
-        return aus
+        befunde = planpruefung.pruefen(con, pid, pruefen(aus["ergebnis"], con, pid, boegen))   # A2263: Plan-Prüfung
+        if not befunde:
+            return aus
+        warum = planer.nachbessern_geht_nicht(con, pid, aus.get("usd"))   # Rücklauf nur innerhalb der Tagesgrenze
+        if warum:
+            return {**aus, "nicht_nachgebessert": warum}
+        text = planpruefung.hinweis(befunde)
     except planer.PlanFehler as e:
-        funde = e.fehler
+        text = ("Deine erste Antwort passte nicht zum Schema bzw. zu den Regeln. Bessere genau diese Funde nach und antworte wieder nur "
+                "mit dem JSON:\n" + "\n".join(f"- {f}" for f in e.fehler[:25]))
+        befunde = e.fehler
     if melden:
-        melden(f"Antwort passte nicht ({len(funde)} Funde) – eine Nachbesserung")
-    zweiter = ((hinweis or "").strip() + "\n\n" if (hinweis or "").strip() else "") + (
-        "Deine erste Antwort passte nicht zum Schema bzw. zu den Regeln. Bessere genau diese Funde nach und antworte wieder nur mit "
-        "dem JSON:\n" + "\n".join(f"- {f}" for f in funde[:25]))
+        melden(f"Antwort passte nicht ({len(befunde)} Funde) – eine Nachbesserung")
+    zweiter = ((hinweis or "").strip() + "\n\n" if (hinweis or "").strip() else "") + text + (
+        "" if text.startswith("Deine") else "\nAntworte wieder nur mit dem JSON.")
     neu = planen(con, pid, zeilen, zweiter, modell, prog=prog, zusatz=zusatz)
     usd = [x for x in (aus.get("usd"), neu.get("usd")) if isinstance(x, (int, float))]
-    return {**neu, "usd": round(sum(usd), 4) if usd else None, "nachgebessert": funde}
+    return {**neu, "usd": round(sum(usd), 4) if usd else None,
+            "nachgebessert": [x["text"] if isinstance(x, dict) else x for x in befunde]}
 
 
 def planen(con, pid, zeilen, hinweis, modell, prog=None, zusatz=None):
@@ -644,6 +651,14 @@ def entwurf_eintragen(con, pid, boegen, fassung, ergebnis, modell=None, usd=None
     elif entwurf:
         if any(b["status"] != "geplant" for b in zeilen) or any((_zustaende(con, pid).get((b["id"], "plan")) or {}).get("an") for b in zeilen):
             entwurf, funde = None, [f"{namen} läuft schon oder der Plan ist freigegeben – Entwurf nicht angelegt"]
+    durch, anteil = None, []
+    if entwurf and not nacharbeit:                        # A2263: Plan-Prüfung – durchgefallen kommt nicht zum Ja und nicht in Für dich
+        from . import planpruefung
+        befunde = planpruefung.pruefen(con, pid, entwurf)
+        if befunde:
+            entwurf, funde, durch = None, [b["text"] for b in befunde], planpruefung.regeln(befunde)
+        else:
+            anteil = planpruefung.anteil_text(con, pid, entwurf)
     if entwurf:
         verworfen = [] if nacharbeit else _verwerfen_alt(con, pid, boegen, fassung)
         angelegt = _anlegen(con, pid, zeilen, entwurf)
@@ -653,14 +668,16 @@ def entwurf_eintragen(con, pid, boegen, fassung, ergebnis, modell=None, usd=None
                 fehlt.update(reihenfolge.neue_startklar(con, pid, kern.lead(con, pid) or kern.ENTWICKLER, b["id"],
                                                         [int(v[1:]) for v in angelegt.values()]))
     werte = {"boegen": boegen, "fassung": fassung, "modell": modell, "usd": usd, "lauf": lauf, **({"nacharbeit": True} if nacharbeit else {})}
-    werte.update({"entwurf": entwurf, "angelegt": angelegt} if entwurf else {"fehler": funde})
+    werte.update({"entwurf": entwurf, "angelegt": angelegt} if entwurf else {"fehler": funde, **({"durchgefallen": durch} if durch else {})})
     lead = kern.lead(con, pid) or kern.ENTWICKLER
     kosten = f"{usd:.2f} $" if isinstance(usd, (int, float)) else "Kosten unbekannt"
     with db.schreiben(con):
         eid = _ereignis(con, pid, "AMW", ENTWURF, **werte)
         if not entwurf:
-            kern._posten(con, pid, "AMW", lead, "meldung", f"Feinplan {namen} Fassung {fassung}: Planer-Ergebnis passt nicht"[:140],
-                         "Funde:\n" + "\n".join(f"- {x}" for x in (funde or ["kein Entwurf"])[:20]) + f"\n\n({modell or '–'}, {kosten})\n"
+            kern._posten(con, pid, "AMW", lead, "meldung", (f"Feinplan {namen} Fassung {fassung}: "
+                                                            + ("fällt durch die Plan-Prüfung" if durch else "Planer-Ergebnis passt nicht"))[:140],
+                         ("Befunde (nicht in Für dich):\n" if durch else "Funde:\n") + "\n".join(f"- {x}" for x in (funde or ["kein Entwurf"])[:20])
+                         + f"\n\n({modell or '–'}, {kosten})\n"
                          f"Neu planen lassen: amw bogen feinplanen {boegen[0]} [--hinweis …]")
         else:
             kern._posten(con, pid, "AMW", lead, "meldung",
@@ -668,6 +685,7 @@ def entwurf_eintragen(con, pid, boegen, fassung, ergebnis, modell=None, usd=None
                           f"Feinplan {namen} Fassung {fassung}: {len(angelegt)} Pakete angelegt – wartet auf das Ja")[:140],
                          planer.zusammenfassung({"nichts_zu_bauen": False, "pakete": entwurf["pakete"],
                                                  "meilensteine": [{"schluessel": f"M{b['nr']}", "bestehend": b["nr"]} for b in zeilen]})
+                         + ("\n\n" + "\n".join(anteil) if anteil else "")
                          + (reihenfolge_fehlt(con, fehlt) if fehlt else "")
                          + (f"\n\nVerworfen (vorige Fassung, nicht begonnen): {', '.join(f'A{x}' for x in verworfen)}" if verworfen else "")
                          + f"\n\n({modell or '–'}, {kosten})\n"
