@@ -26,6 +26,7 @@ auseinander.
 | [reihenfolge.md](reihenfolge.md) | Reihenfolge der Arbeit: eins nach dem anderen | Planung › Aufgaben › Listen |
 | [lead-runde.md](lead-runde.md) | Lead-Runde: die Leads aller Projekte im Gespräch | Nachrichten › Lead-Runde |
 | [mcp.md](mcp.md) | AMW mit Claude verbinden (MCP) | Hilfe „Rhythmus für einen Lead, der als Chat arbeitet“ |
+| [projekt-loeschen.md](projekt-loeschen.md) | Ein Projekt löschen | Einstellungen › Projekt („Projekt löschen“) |
 
 Englisch liegt unter [en/](en/) mit denselben Dateinamen.
 

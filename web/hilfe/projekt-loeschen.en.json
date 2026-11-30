@@ -1,0 +1,68 @@
+{
+ "titel": "Delete a project",
+ "kurz": "Removes a project and everything that belongs to it from the AMW – other projects stay complete.",
+ "brauchst": [
+  "The workbench on the PC or your own terminal. It does not work online or from an agent session.",
+  "At least one other project. The project **AMW** cannot be deleted."
+ ],
+ "schritte": [
+  {
+   "titel": "Open the card",
+   "text": "Settings › Project › \"Delete project\" – in the terminal: `amw projekt loeschen <name> --von Entwickler`.",
+   "bilder": []
+  },
+  {
+   "titel": "Read the preview",
+   "text": "The AMW shows how many entries go away and what stays on disk.",
+   "bilder": []
+  },
+  {
+   "titel": "Type the name",
+   "text": "To confirm, type the exact project name; only then does the red button unlock.",
+   "bilder": []
+  },
+  {
+   "titel": "Delete",
+   "text": "First the AMW backs up the whole database; the path of the backup is in the message.",
+   "bilder": []
+  },
+  {
+   "titel": "Continue",
+   "text": "The workbench reloads and shows another project.",
+   "bilder": []
+  }
+ ],
+ "werte": [],
+ "fehler": [
+  [
+   "\"Das Projekt AMW lässt sich nicht löschen\"",
+   "Intended: the AMW itself always stays."
+  ],
+  [
+   "\"Das einzige Projekt lässt sich nicht löschen\"",
+   "(the only project) – Create another project first."
+  ],
+  [
+   "\"… angemeldet oder laufend\"",
+   "A run of the project is queued or running; try again afterwards."
+  ],
+  [
+   "\"Löschen abgebrochen, nichts geändert\"",
+   "The final check found something orphaned; the database is unchanged. Pass the message to the lead."
+  ],
+  [
+   "The button stays grey",
+   "The typed name differs (case matters)."
+  ]
+ ],
+ "danach": [
+  "The only way back is the backup named in the message.",
+  "Everything of the project in the database is gone: topics, milestones, packages, messages, runs, questions, decisions, document references, settings, appointments, plan history – including what only hung on it via a task, a run or a topic. Nothing is left orphaned.",
+  "Lead-round entries addressed only to this project go too.",
+  "If something in another project pointed at the deleted one (e.g. a session at one of its tasks), the entry stays and only loses the reference.",
+  "Everything on disk stays: project folder and document storage. Only the project's MCP key is removed."
+ ],
+ "fragen": [],
+ "thema": "projekt-loeschen",
+ "sprache": "en"
+}

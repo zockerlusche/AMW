@@ -14,6 +14,7 @@ import unittest
 from unittest import mock
 
 from amw import aktionen, cli, db, kern, mcp_schluessel, projekt_loeschen
+from tests.rundgang import Rundgang
 
 HIER = os.path.dirname(os.path.abspath(__file__))
 SKRIPT = os.path.join(HIER, "..", "amw", "workbench", "skript", "16-einstellungen-zahnrad.js")
@@ -242,6 +243,47 @@ class Wege(Basis):
                 texte = json.load(f)
             for k in re.findall(r't\("(plo_[a-z_]+)"', js):
                 self.assertIn(k, texte, f"{sprache}: {k}")
+
+
+KARTE = "#e-projekt-loeschen"
+VORSCHAU = KARTE + " .pl-inhalt input"
+
+
+class Seite(Rundgang):
+    """Die Karte in Einstellungen › Projekt im Test-Browser: Vorschau, Name eintippen, löschen – am PC; am Handy ohne Fehler
+    (Bilder PC und Handy 390 px über AMW_RUNDGANG_BILDER)."""
+
+    def daten(self):
+        super().daten()
+        with db.schreiben(self.con):
+            db.einfuegen(self.con, "projekt", name="Q", angelegt_utc=db.jetzt())
+
+    def vorschau(self, g, t="dunkel"):
+        self.groesse(g)
+        self.oeffnen("einstellungen-projekt", f"document.querySelector('{KARTE} .klein-knopf.rot')")
+        self.thema(t)
+        self.tab.js(f"document.querySelector('{KARTE} .klein-knopf.rot').click()")
+        self.warten(f"document.querySelector('{VORSCHAU}')")
+        name = self.tab.js(f"document.querySelector('{VORSCHAU}').placeholder")
+        self.tab.js(f"document.querySelector('{KARTE}').scrollIntoView({{block: 'start'}})")
+        return name
+
+    def test_pc_vorschau_name_loeschen(self):
+        name = self.vorschau("pc")
+        los = f"document.querySelector('{KARTE} .pl-inhalt .klein-knopf.rot')"
+        self.assertTrue(self.tab.js(los + ".disabled"))                                       # erst mit dem genauen Namen
+        self.tab.js(f"(() => {{ const f = document.querySelector('{VORSCHAU}'); f.value = {name!r}; f.dispatchEvent(new Event('input')); }})()")
+        self.assertFalse(self.tab.js(los + ".disabled"))
+        self.assertEqual(self.pruefen("a2336-loeschen-vorschau", "pc", "dunkel"), [])
+        self.tab.js(los + ".click()")
+        self.warten(f"document.querySelector('{KARTE} .pl-meldung')", 15)
+        self.assertIn("Sicherung", self.tab.js(f"document.querySelector('{KARTE} .pl-meldung').textContent"))
+        self.assertEqual(self.pruefen("a2336-loeschen-fertig", "pc", "dunkel"), [])
+        self.assertEqual(self.con.execute("SELECT count(*) FROM projekt WHERE name = ?", (name,)).fetchone()[0], 0)
+
+    def test_handy_vorschau(self):
+        self.vorschau("handy")
+        self.assertEqual(self.pruefen("a2336-loeschen-vorschau", "handy", "dunkel"), [])
 
 
 if __name__ == "__main__":

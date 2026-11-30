@@ -369,8 +369,8 @@ async function sichtEinstellungen() {
         feld(t("plo_eintippen", { x: v.projekt }), eingabe),
         el("div", { style: "margin-top:8px" }, los));
     });
-    return el("div", { class: "karte", id: "e-projekt-loeschen" }, el("h3", {}, t("plo_titel")),
-      el("p", { class: "leise", style: "margin:0 0 12px" }, t("plo_h", { x: pname })), start, inhalt);
+    return mitHilfe("projekt-loeschen", el("div", { class: "karte", id: "e-projekt-loeschen" }, el("h3", {}, t("plo_titel")),
+      el("p", { class: "leise", style: "margin:0 0 12px" }, t("plo_h", { x: pname })), start, inhalt));
   })();
   const gruppen = [["projekt", [projektKarte, agentenEinstellungen(d, { text, zahl, schalter, wert, feld }), loeschenKarte]],
     ["freigaben", [freigabenKarte]], ["auslieferung", [auslieferungKarte]], ["benachrichtigung", [pushKarte]], ["modelle", [modelleKarte]],
