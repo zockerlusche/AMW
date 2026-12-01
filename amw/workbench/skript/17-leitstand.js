@@ -55,6 +55,56 @@ function lsKopfLeiste(d) {
     el("button", { type: "button", onclick: () => lsProjektdetails(d) }, t("lst_details")),
     el("button", { type: "button", id: "zur-steuerung", onclick: zurSteuerung }, t("ls_titel")));
 }
+/* A2371 (Leitstand neu 1/4, Mockup D2646 Fassung 6, Marcel B2954): oben nur die drei Knöpfe; ein Zustandswort nur, wenn die AMW
+   nicht normal läuft (Pause, Wartung, Wochenlimit, aus, Halt) – im Normalbetrieb steht dort nichts (B2953: keine Erklärprosa). */
+const LS_WORT = { pause: "lst_w_pause", wartung: "lst_w_wartung", limit: "lst_w_limit", aus: "lst_w_aus" };
+function lsWort(d, s) {
+  const k = (d.halt || []).length ? "lst_w_halt" : LS_WORT[s?.zustand];
+  return k ? el("span", { class: "ls-wort", "data-zustand": s?.zustand || "halt" }, t(k)) : null;
+}
+function lsKopf(d) {
+  return el("div", { class: "ls-kopf" }, el("span", { class: "ls-wort-platz" }),
+    el("div", { class: "ls-knoepfe" },
+      el("button", { type: "button", "data-eg": "pause", onclick: () => pauseDialog() }, t("lst_k_pausieren")),
+      el("button", { type: "button", "data-eg": "schirm", onclick: () => schirmDialog() }, t(d.schirm?.frei ? "lst_k_schirm_zu" : "lst_k_schirm_frei")),
+      el("button", { type: "button", class: "ls-not", "data-eg": "halt", onclick: () => haltDialog() }, t("lst_k_notbremse"))));
+}
+/* Warnungen als Werte statt Sätze („C: 39 GB frei (8,4 %)“); keine Warnung = kein Kasten */
+const lsProzent = x => Number(x).toLocaleString(gebiet(), { maximumFractionDigits: 1 });
+function lsWarnungen(d, s) {
+  const w = [];
+  for (const x of (d.rechner || {}).platte || []) w.push(t("lst_w_platte", { x: x.laufwerk, n: zahlKurz(x.frei_gb), p: lsProzent(x.frei_prozent) }));
+  for (const a of d.agenten || []) {
+    if (a.zustand === "aktiv" && (a.kontext_prozent || 0) >= 90) w.push(t("lst_w_gedaechtnis", { x: a.kennung, n: Math.round(a.kontext_prozent) }));
+    if (a.zustand === "aktiv" && a.still_lang) w.push(`${a.kennung} · ${aktivText(a)}`);
+  }
+  for (const g of (s?.warten?.gruende || []).filter(g => g.art === "fehlserie")) w.push(t("lst_w_fehlserie", { x: g.bis ? zeit(g.bis) : "–" }));
+  for (const x of d.warnungen || []) w.push(x.text);
+  return w.length ? el("section", { class: "karte ls-warnungen" }, el("span", { class: "ls-lbl" }, t("lst_warnungen"), el("b", {}, String(w.length))),
+    w.map(x => el("div", { class: "ls-w" }, x))) : null;
+}
+/* „Für dich“ im Leitstand nur als eine Zeile; die Einzelheiten stehen auf der eigenen Seite (TH179 F3 Seitenkarte) */
+function lsFuerZeile(d) {
+  const fd = d.fuer_dich || {}, n = fd.zahl || 0, geparkt = (fd.geparkt || []).length;
+  return el("section", { class: "karte ls-fuer-zeile" }, el("span", { class: "ls-lbl" }, t("uk_fuer_dich"), el("b", {}, String(n))),
+    el("span", { class: "leise" }, [n ? t(n === 1 ? "lst_fd_eins" : "lst_fd_n", { n }) : t("lst_fd_nichts"), geparkt ? t("lst_fd_geparkt", { n: geparkt }) : null].filter(Boolean).join(" · ")),
+    el("a", { class: "verweis", onclick: () => zeige("fuerdich") }, t("lst_fd_oeffnen")));
+}
+/* Zahlen-Zeile mit 5 Werten (W2547): Fortschritt · fertig etwa · Versionen heute · Woche (reicht bis / Reset) · Kosten heute (Woche) */
+function lsZahlen(d, l, s) {
+  if (!l) return el("section", { class: "karte ls-zahlen platz" }, [0, 1, 2, 3, 4].map(() => el("div", {}, el("b", {}, "…"), el("span", {}, " "))));
+  const f = l.fortschritt || {}, e = d.eck || {}, k = s?.kosten ? (s.kosten.projekt || s.kosten.gesamt) : null;
+  const heute = new Date().toDateString(), versionen = (l.zuletzt || []).filter(z => z.art === "version" && new Date(z.zeit_utc).toDateString() === heute).length;
+  const tag = x => x ? new Date(x).toLocaleString(gebiet(), { weekday: "short", day: "numeric", month: "numeric" }) : null;
+  const wert = (b, u) => el("div", {}, el("b", {}, b), el("span", {}, u || " "));
+  return el("section", { class: "karte ls-zahlen" },
+    wert(f.gesamt ? `${f.prozent} %` : "–", f.gesamt ? t("lst_von_paketen", { f: f.fertig, g: f.gesamt }) : null),
+    wert(f.p50 ? datumKurz(f.p50) : "–", f.p85 ? t("lst_z_spaetestens", { x: datumKurz(f.p85) }) : t("lst_z_fertig")),
+    wert(t(versionen === 1 ? "lst_z_version1" : "lst_z_versionen", { n: versionen }), t("lst_z_heute")),
+    wert(e.wert == null ? "–" : t("lst_z_woche", { n: Math.round(e.wert) }), [e.leer_utc ? (e.reset_utc && e.leer_utc > e.reset_utc ? t("lst_z_reicht_reset") : t("lst_z_reicht", { x: tag(e.leer_utc) })) : null,
+      e.reset_utc ? t("lst_z_reset", { x: tag(e.reset_utc) }) : null].filter(Boolean).join(" · ")),
+    wert(k ? t("lst_z_kosten_heute", { x: lsDollar(k.heute) }) : "–", k ? t("lst_z_kosten_woche", { x: lsDollar(k.woche) }) : null));
+}
 function lsFortschritt(f) {
   if (!f) return el("div", { class: "ls-fort platz" }, el("div", { class: "ls-zahl" }, "…"), el("div", { class: "ue-spur" }, el("i")));
   const v = f.verzug_tage;
@@ -413,12 +463,13 @@ function lsSystemLuecke(fehlt) {
 }
 /* Bänder (Halt, Dienst, Bildschirm, nächster Test, nicht angemeldet, Achtung): nur bei Anlass – wie bisher, aus startBaender */
 async function sichtLeitstand(d, m) {
-  const fort = el("div", { class: "ls-fort-platz" }, lsFortschritt(null)), leer = el("div"), ress = el("div", {}, lsRessourcen(d, null));
+  const leer = el("div"), ress = el("div", {}, lsRessourcen(d, null));
   const ablauf = el("div", {}, lsAblauf(null)), rest = el("div"), pz = el("div");
-  /* A2235: feste Plätze für die neuen Bausteine – beim Nachladen springt nichts (A2217) */
-  const st = el("div", { class: "ls-status-platz" }, lsStatus(undefined)), sys = el("div", { class: "ls-sys-platz" }, lsSystem(d, null));
+  /* A2371 (D2646 F6): Warnungen als Werte · „Für dich“ als Zeile · Zahlen-Zeile – feste Plätze, beim Nachladen springt nichts (A2217);
+     Statuszeile, Fortschritt, „Für dich“-Karte und Systemkacheln stehen nicht mehr hier (Seitenkarte TH179 F3: Für dich, Betrieb) */
+  const warn = el("div", { class: "ls-warn-platz" }, lsWarnungen(d, null) || ""), zahlen = el("div", { class: "ls-zahlen-platz" }, lsZahlen(d, null, null));
   const zwei = el("div", { class: "ls-zwei" }), luecke = el("div");
-  m.append(pz, st, fort, leer, uebersichtKarten(d), lsAgenten(d) || "", ress, sys, ablauf, zwei, luecke, rest);
+  m.append(pz, warn, lsFuerZeile(d), zahlen, leer, lsAgenten(d) || "", ress, ablauf, zwei, luecke, rest);
   const sysHolen = lsSystemDaten().catch(e => ({ fehler: e.message || String(e) }));   /* gleichzeitig mit /api/leitstand */
   if ((d.halt || []).length) holen("/api/pause").then(p => { if (zustand.sicht !== "start") return; pz.replaceChildren(...[lsPause(p)].filter(Boolean)); lsPauseKacheln(p); })
     .catch(() => {});                                /* A2190: nur bei Halt fragen – ohne Pause ändert sich nichts */
@@ -428,15 +479,15 @@ async function sichtLeitstand(d, m) {
   const s = await sysHolen;
   if (zustand.sicht !== "start") return;
   const sOk = s && !s.fehler ? s : null, fehlt = sOk ? sOk.fehlt || [] : ["alles"];
-  st.replaceChildren(...[lsStatus(sOk ? sOk.status : null)].filter(Boolean));
-  sys.replaceChildren(lsSystem(d, sOk));
+  document.querySelector(".ls-wort-platz")?.replaceChildren(...[lsWort(d, sOk?.status)].filter(Boolean));
+  warn.replaceChildren(...[lsWarnungen(d, sOk)].filter(Boolean));
   zwei.replaceChildren(...[lsProtokoll(sOk?.protokoll), lsWarten(sOk?.warten), lsPlaetze(sOk?.plaetze)].filter(Boolean));
   luecke.replaceChildren(...(fehlt.length ? [lsSystemLuecke(fehlt)] : []));
   if (sOk?.abschluss?.length) l = { ...l, zuletzt: lsMitAbschluss(l.zuletzt || [], sOk.abschluss) };
   let pw = null;                                    /* nur ohne Pakete: der Projektweg nennt die Themen (x von y) */
   if (!l.fortschritt?.gesamt) { try { pw = await holen("/api/projektweg"); } catch (e) {} }
   if (zustand.sicht !== "start") return;
-  fort.replaceChildren(...(l.fortschritt?.gesamt ? [lsFortschritt(l.fortschritt)] : []));
+  zahlen.replaceChildren(lsZahlen(d, l, sOk));
   leer.replaceChildren(...[lsLeer(l, pw)].filter(Boolean));
   ress.replaceChildren(lsRessourcen(d, l));
   ablauf.replaceChildren(lsAblauf(l));

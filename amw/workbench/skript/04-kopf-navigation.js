@@ -89,9 +89,8 @@ function wissenReiter(aktiv) {
     ["teamchat", t("n_teamchat"), () => zeige("teamchat")]], an);
 }
 /* A2113: „Für dich“ im Leitstand statt einer eigenen Fragen-Seite – zum Leitstand und zur Karte scrollen */
-async function zuFuerDich() {
-  await zeige("start");
-  document.getElementById("fuer-dich")?.scrollIntoView({ block: "start" });
+async function zuFuerDich() {                                          /* A2371: eigene Seite (TH179 F3) */
+  await zeige("fuerdich");
 }
 function zeige(sicht, still = false) {
   if (sicht === "steuerung") return zurSteuerung();                     /* A2018: Adresse #steuerung */
@@ -117,7 +116,7 @@ function zeige(sicht, still = false) {
   try { localStorage.setItem(ablage("amw-sicht"), sicht); } catch (e) {}
   if (location.hash !== "#" + sicht) history[still ? "replaceState" : "pushState"](null, "", "#" + sicht);   /* Zurück-Knopf */
   kzKnopf();                                                            /* A2014: „Alle Projekte“ im Kopf nur in der Gesamtsicht */
-  const sichten = ({ projekte: sichtProjekte, start: sichtStart, nachrichten: sichtNachrichten, fragen: sichtFragen, planung: sichtPlanung, projektweg: sichtProjektweg, verlauf: sichtVerlauf, arbeit: sichtArbeit, teamchat: sichtTeamchat, runde: sichtRunde, wissen: sichtWissen, themen: sichtThemen, termine: sichtTermine, dokumente: sichtDokumente, ergebnisse: sichtDokumente, betrieb: sichtBetrieb, releases: sichtReleases, einstellungen: sichtEinstellungen });
+  const sichten = ({ projekte: sichtProjekte, start: sichtStart, fuerdich: sichtFuerDich, nachrichten: sichtNachrichten, fragen: sichtFragen, planung: sichtPlanung, projektweg: sichtProjektweg, verlauf: sichtVerlauf, arbeit: sichtArbeit, teamchat: sichtTeamchat, runde: sichtRunde, wissen: sichtWissen, themen: sichtThemen, termine: sichtTermine, dokumente: sichtDokumente, ergebnisse: sichtDokumente, betrieb: sichtBetrieb, releases: sichtReleases, einstellungen: sichtEinstellungen });
   const sichtFn = sichten[sicht] || sichtStart;
   const fertig = tauschen ? lsStillTauschen(sichtFn) : sichtFn();
   if (!still) { $("#inhalt").scrollTop = 0; return fertig; }

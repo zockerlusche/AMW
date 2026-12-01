@@ -306,12 +306,20 @@ function uebersichtKarten(d) {
         t("an_dich_alt_weg")) : null) : null);
   return el("div", { class: "ue-raster ls-fuer", id: "fuer-dich" }, fuer);                /* A2006: im Leitstand nur noch „Für dich“ */
 }
+/* A2371 (TH179 F3 Seitenkarte): „Für dich“ als eigene Seite – im Leitstand steht nur noch eine Zeile mit Zahl */
+async function sichtFuerDich() {
+  await kopfAktualisieren(); const d = zustand.start;
+  if (zustand.fdOffen?.size) { try { zustand.fdFragen = await holen("/api/fragen"); } catch (x) { zustand.fdOffen.clear(); } }
+  const m = rahmen(t("uk_fuer_dich"));
+  if (!d) { if (zustand.startFehler) m.append(el("div", { class: "leer" }, zustand.startFehler)); return; }
+  m.append(uebersichtKarten(d));
+}
 async function sichtStart() {
   await kopfAktualisieren(); const d = zustand.start;
   if (zustand.fdOffen?.size) { try { zustand.fdFragen = await holen("/api/fragen"); } catch (x) { zustand.fdOffen.clear(); } }   /* A2113 */
   if (!d) { if (zustand.startFehler) rahmen(t("n_start")).append(el("div", { class: "leer" }, zustand.startFehler)); return; }   /* A1998 */
   const m = rahmen(t("n_start"), el("span", { class: "leise" }, t("stand", { t: zeit(d.zeit) })),
-    lsKopfLeiste(d));                                       /* A2006: Zustand · Projektdetails · Steuerung (A2018: Eingriffe über „Steuerung“) */
+    lsKopf(d));                                             /* A2371: drei Knöpfe, Zustandswort nur bei Störung (D2646 F6) */
   /* „Seit du weg warst“: letzter Besuch je Gerät (localStorage); in dieser Sitzung bleibt der Wert stehen */
   let seitBesuch = null;
   try {

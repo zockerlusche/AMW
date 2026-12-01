@@ -123,3 +123,25 @@ button.ls-kz:hover { border-color: var(--linie2); }
   .ls-pz-zeile.mit-uhr { gap: 8px; }   /* P1001 (3): Uhrzeit in der Zeile der Nummer – das Raster oben gilt auch hier */
   .ls-zp-zeile > .ls-zp-titel, .ls-titel, .ls-karte .ls-titel { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 }
+/* A2371 (Leitstand neu 1/4, D2646 Fassung 6): Kopf mit drei Knöpfen und Zustandswort nur bei Störung; Warnungen als Werte;
+   „Für dich“ als Zeile; Zahlen-Zeile mit 5 Werten – kompakt, jede Zeile mit fester Höhe (TH156 Regel 10) */
+.ls-kopf { display: flex; align-items: center; gap: 10px; margin-left: auto; flex-wrap: wrap; }
+.ls-wort { font: 600 13px var(--titel); letter-spacing: .06em; color: var(--rot); }
+.ls-wort[data-zustand="pause"], .ls-wort[data-zustand="wartung"] { color: var(--bernstein); }
+.ls-knoepfe { display: flex; gap: 6px; flex-wrap: wrap; }
+.ls-knoepfe button { background: none; border: 1px solid var(--linie2); color: var(--tinte); border-radius: 3px; padding: 6px 12px; font: 600 12.5px var(--titel); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
+.ls-knoepfe .ls-not { border-color: var(--rot); color: var(--rot); }
+.ls-warnungen, .ls-fuer-zeile, .ls-zahlen { padding: 10px 14px; margin: 0 0 10px; }
+.ls-warnungen { border-color: var(--bernstein); }
+.ls-warnungen .ls-lbl, .ls-fuer-zeile .ls-lbl { margin: 0; }
+.ls-warnungen .ls-lbl b, .ls-fuer-zeile .ls-lbl b { color: var(--tinte); margin-left: 6px; }
+.ls-w { margin-top: 4px; }
+.ls-fuer-zeile { display: flex; align-items: center; gap: 12px; }
+.ls-fuer-zeile a { margin-left: auto; }
+.ls-zahlen { display: flex; flex-wrap: wrap; gap: 8px 32px; }
+.ls-zahlen b { display: block; font: 600 17px var(--titel); }
+.ls-zahlen span { font-size: 12.5px; color: var(--leise); }
+@media (max-width: 760px) {
+  .ls-kopf { margin-left: 0; width: 100%; } .ls-knoepfe { width: 100%; } .ls-knoepfe button { flex: 1; padding: 7px 4px; }
+  .ls-zahlen { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 14px; }
+}
