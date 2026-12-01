@@ -1669,7 +1669,8 @@ def host_ok(host, port, netz):
 
 def baue_handler(port, token, netz=None):
     anfragezeit.einhaengen()                          # A2035: externe Aufrufe je Anfrage mitzählen
-    seite_ = seite().replace("__AMW_TOKEN__", token).encode("utf-8")   # A2005: aus den Bausteinen
+    from . import __version__
+    seite_ = seite().replace("__AMW_TOKEN__", token).replace("__AMW_VERSION__", __version__).encode("utf-8")   # A2005: aus den Bausteinen; A2366: mit Version
 
     class Handler(BaseHTTPRequestHandler):
         server_version = "amw-workbench"

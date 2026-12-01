@@ -7,6 +7,7 @@ async function kopfAktualisieren() {                    /* A1907: Kopfzeile imme
 async function kopfLaden() {
   try {
     const d = await abrufen("/api/start"); zustand.start = d; zustand.startFehler = null;
+    versionPruefen(d.version);
     if (!spracheGewaehlt && ["de", "en"].includes(d.sprache_vorgabe) && d.sprache_vorgabe !== sprache) {   /* Vorgabe der Installation */
       spracheGewaehlt = true; sprache = d.sprache_vorgabe; feste_texte(); if (zustand.sicht) zeige(zustand.sicht, true); }   /* A1907: neu zeichnen, kein Wechsel */
     const wv = d.online?.web_version;
@@ -149,6 +150,22 @@ function neuerStandLeiste() {
   if (document.getElementById("neuer-stand")) return;
   const k = el("button", { class: "knopf haupt", type: "button", onclick: () => zeige(zustand.sicht, true) }, t("neuer_stand_knopf"));
   document.body.append(el("div", { class: "karte neuer-stand", id: "neuer-stand", role: "status" }, el("span", { class: "leise", style: "flex:1;min-width:0" }, t("neuer_stand")), k));
+}
+/* A2366 (Marcel 18:30, D2624): ein Tab von vor dem Release lief mit dem alten Skript weiter – „v1.211.1“ kam vom Dienst, die Seite
+   zeichnete aber noch nach dem alten Weg. Weicht die Version des Dienstes von der dieser Seite ab: still neu laden, wenn nichts stört
+   (kein Fokus in einem Feld, nichts bearbeitet, kein Dialog, nichts markiert); sonst eine ruhige Leiste oben, die nichts verschiebt.
+   Nur am PC – die Online-Seite wird eigens ausgeliefert und hat ihre eigene Version (Web v…). */
+function versionPruefen(v) {
+  if (API || !v || SEITE_VERSION === "__AMW_" + "VERSION__" || v === SEITE_VERSION) return;
+  let schonEinmal = false;                               /* höchstens einmal je Version still neu laden – nie eine Schleife */
+  try { schonEinmal = sessionStorage.getItem("amw-neu-geladen") === v; } catch (e) {}
+  if (!schonEinmal && stoerfrei() && !imAblauf() && !haeltGedrueckt()) {
+    try { sessionStorage.setItem("amw-neu-geladen", v); } catch (e) {}
+    location.reload(); return;
+  }
+  if (document.getElementById("neue-version")) return;
+  const k = el("button", { class: "knopf haupt", type: "button", onclick: () => location.reload() }, t("neu_laden_knopf"));
+  document.body.append(el("div", { class: "karte neu-laden", id: "neue-version", role: "status" }, el("span", {}, t("neue_version", { x: v })), k));
 }
 function frischZeichnen(dialogErlaubt = false) {
   if (haeltGedrueckt()) { setTimeout(() => frischZeichnen(dialogErlaubt), 200); return; }

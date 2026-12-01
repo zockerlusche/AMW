@@ -1081,6 +1081,7 @@
   "unterwegs": "Übermittelt – der PC übernimmt es bei der nächsten Synchronisierung (meist unter 1 Minute).",
   "neu_laden": "Die Workbench wurde neu gestartet. Bitte lade die Seite neu.",
   "neu_laden_knopf": "Neu laden",
+  "neue_version": "Neue Version {x} – bitte neu laden.",
   "p_probe_laeuft": "Testnachricht wird gesendet …",
   "p_probe_gespeichert": "Änderungen gespeichert, dann Testnachricht gesendet.",
   "p_probe_ok": "verschickt – kommt sie nicht an, den Kanal am Handy und hier vergleichen",

@@ -5,13 +5,14 @@ Abrufe fertig sind (TH156 Regel 10)."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 from unittest import mock
 
-from amw import db
+from amw import db, kern
 from tests.test_a2214_jetzt_seite import Jetzt
 from tests.test_leitstand_scroll import FERTIG
 
+# Reihenfolge wie mit echten Daten (L4999): die Fragen-Liste kommt zuletzt – sie wird ohne await geholt (fdMehr)
 LANGSAM = """{ const f = window.__fetchEcht ||= window.fetch;
-  window.fetch = function (u, ...r) { return String(u).includes('/api/') ? new Promise(ok => setTimeout(ok, 2500)).then(() => f.call(this, u, ...r))
-    : f.call(this, u, ...r); }; } true"""
+  window.fetch = function (u, ...r) { const s = String(u), w = s.includes('/api/fragen') ? 4000 : s.includes('/api/') ? 1000 : 0;
+    return w ? new Promise(ok => setTimeout(ok, w)).then(() => f.call(this, u, ...r)) : f.call(this, u, ...r); }; } true"""
 MESSEN = """(() => { const sicht = () => document.querySelector('main:not([aria-hidden])');
   window.__proben = []; clearInterval(window.__messUhr);
   window.__messUhr = setInterval(() => { const m = sicht();
@@ -31,6 +32,13 @@ class Zucken(Jetzt):
         p.start()
         self.addCleanup(p.stop)
 
+    def daten(self):
+        super().daten()
+        # eine beantwortete Frage: „Geparkt · Beantwortet“ steht unten in „Für dich“ – fdMehr holt sie ohne await (L4999: 5261 → 5233 px)
+        fid = kern.frage_neu(self.con, self.pid, "TL", "entwickler", "Schon beantwortet?", [("A", "ja"), ("B", "nein")], "A", "weil",
+                             geprueft="keine Treffer")
+        kern.frage_antworten(self.con, self.pid, fid, "option", "A", "seite")
+
     def test_alle_drei_still_und_hintergrund(self):
         self.skipTest("geerbt – läuft in test_a2214_jetzt_seite")
 
@@ -42,6 +50,7 @@ class Zucken(Jetzt):
                 self.stabil(FERTIG)
                 self.tab.js("document.querySelector('.ls-ablauf').scrollIntoView({ block: 'start' }); true")
                 self.assertFalse(self.tab.js("!!document.querySelector('#inhalt .platz, #inhalt .ls-platz')"), g)   # nach dem ersten Laden gefüllt
+                self.warten("document.querySelector('#fuer-dich .fd-mehr:not([hidden])')", 15)   # „Geparkt · Beantwortet“ steht
                 self.tab.js(LANGSAM)
                 self.tab.js("window.__stoerfreiEcht ||= stoerfrei; stoerfrei = () => false; true")   # nur unsere Runden, nicht der 15-s-Takt
                 try:
