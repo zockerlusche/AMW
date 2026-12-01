@@ -316,12 +316,18 @@ def _jetzt(con, pid, plan, headless, mensch, uhr, roh=None):
 def _bereit(con, pid, plan):
     """A2006/A2162: {Aufgabe: (wartet auf den Menschen?, anderer Grund kurz oder None, gesperrt oder None)} – nur Pakete aus aktiven
     Meilensteinen (fehlt eines, kommt es nicht gleich). Gründe der Art „aufgabe“ zählen nicht (die zeigt „nach A…“). gesperrt (A2217):
-    der jüngste Wächter-Eintrag des Pakets ist eine Abweisung. Drei Abfragen, gleich viele bei jeder Menge."""
+    der jüngste Wächter-Eintrag des Pakets ist eine Abweisung (in derselben Abfrage wie die aktiven Pakete). Zwei Abfragen, gleich viele
+    bei jeder Menge."""
     ids = [x["aid"] for x in plan if x["zustand"] != "laeuft"]
     if not ids:
         return {}
     marken = ",".join("?" * len(ids))
-    aktiv = {r[0] for r in con.execute(f"SELECT a.id FROM aufgabe a JOIN bogen b ON b.id = a.bogen_id WHERE a.id IN ({marken}) AND b.status = 'aktiv'", ids)}
+    letzt = {}                                           # A2217: jüngster Wächter-Eintrag je Paket (Abweisung oder „darf starten“)
+    for r in con.execute(f"SELECT a.id, (SELECT e.text FROM plan_ereignis e WHERE e.aufgabe_id = a.id AND e.art = 'waechter' AND e.projekt_id = ?"
+                         f" ORDER BY e.id DESC LIMIT 1) AS waechter FROM aufgabe a JOIN bogen b ON b.id = a.bogen_id"
+                         f" WHERE a.id IN ({marken}) AND b.status = 'aktiv'", (pid, *ids)):
+        letzt[r["id"]] = r["waechter"]
+    aktiv = set(letzt)
     mensch, grund = set(), {}
     for r in con.execute(
             f"SELECT w.aufgabe_id, w.art, w.bezug, (w.art = 'entwickler' OR (w.art = 'frage' AND EXISTS (SELECT 1 FROM frage f WHERE 'F' || f.id = w.bezug"
@@ -331,10 +337,6 @@ def _bereit(con, pid, plan):
             mensch.add(r["aufgabe_id"])
         elif r["art"] != "frage":                        # eine Frage an einen Agenten nennt der Agent selbst
             grund.setdefault(r["aufgabe_id"], _grund_kurz(r["bezug"]))
-    letzt = {}                                           # A2217: jüngster Wächter-Eintrag je Paket (Abweisung oder „darf starten“)
-    for r in con.execute(f"SELECT aufgabe_id, text FROM plan_ereignis WHERE projekt_id = ? AND art = 'waechter' AND aufgabe_id IN ({marken})"
-                         " ORDER BY id", (pid, *ids)):
-        letzt[r["aufgabe_id"]] = r["text"]
     pause = waechter.zustand()["pause"] or {}
     gesperrt = {}
     for a, text in letzt.items():
