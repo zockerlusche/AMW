@@ -109,7 +109,6 @@ nav .fuss { margin-top: auto; padding: 14px 18px; display: flex; gap: 8px; flex-
 .pw-eintrag.an { background: var(--bernstein-weich); }
 .pw-eintrag b { font: 600 15px var(--titel); letter-spacing: .03em; }
 .pw-eintrag small { display: block; color: var(--leise); font-size: 12px; }
-.pw-eintrag .pw-rest-k { justify-self: end; padding: 4px 8px; color: var(--tinte); }   /* A2363: Rest entfernen – als Knopf erkennbar */
 .pw-zahl { font: 600 12px var(--titel); color: var(--bernstein); white-space: nowrap; }
 .pw-fuss { border-top: 1px solid var(--linie); margin-top: 6px; padding: 8px 10px 4px; display: grid; gap: 4px; }
 .pc-marke { display: inline-block; font: 10.5px var(--titel); letter-spacing: .08em; text-transform: uppercase; padding: 1px 6px; border: 1px solid var(--blau);
@@ -153,9 +152,6 @@ main { overflow-wrap: break-word; }   /* lange Pfade/Adressen brechen um statt �
   border: 1px solid var(--linie); border-radius: 3px; font: inherit; font-size: 14px; }
 .einst input[type=checkbox] { width: 18px; height: 18px; margin-top: 8px; accent-color: var(--bernstein); }
 .einst table.tab input:not([type=checkbox]), .einst table.tab select { min-width: 70px; }
-/* A2363: Wahl „1 = nur hier / 2 = überall“ – Kreis direkt vor dem Text, nicht als breites Eingabefeld */
-.einst .pl-wahl label { justify-content: flex-start; }
-.einst .pl-wahl input[type=radio] { width: 18px; height: 18px; max-width: none; flex: none; margin: 0; padding: 0; accent-color: var(--bernstein); }
 .einst table.tab td { vertical-align: middle; }
 .einst .gesperrt { opacity: .65; }
 @keyframes auf { from { opacity: 0; transform: translateY(6px); } }
@@ -1621,6 +1617,32 @@ button.ls-kz:hover { border-color: var(--linie2); }
   .bt-teile table.tab td:nth-child(3)::before { content: "\A" attr(data-k) ": "; white-space: pre; }
   .bt-teile table.tab td:nth-child(n+4)::before { content: " · " attr(data-k) ": "; }
 }
+/* A2240 (Kleinprobe A2239 D2230 v2, Variante A): Kosten je Paket, Wartezeit, Limits und Eignung unter Verbrauch. Zahlen rechtsbündig,
+   „Lücke“ gestrichelt und grau (fehlt – keine 0), Farbe nur wie oben. */
+.vt > .messer { margin-bottom: 18px; }
+.vt-teile { margin-top: 4px; }
+.vt-filter { margin: 0 0 10px; }
+.vt-wahl { background: var(--flaeche); border: 1px solid var(--linie); border-radius: 3px; padding: 5px 8px; color: var(--tinte); max-width: 100%; }
+.vt-tab table.tab td:nth-child(n+4), .vt-tab table.tab th:nth-child(n+4) { text-align: right; white-space: nowrap; }
+.vt-warten table.tab td:nth-child(n+2), .vt-warten table.tab th:nth-child(n+2) { text-align: right; white-space: nowrap; }
+.vt-limits table.tab td:nth-child(n+4), .vt-limits table.tab th:nth-child(n+4) { text-align: left; white-space: normal; }
+.vt-eignung table.tab td:nth-child(n+3), .vt-eignung table.tab th:nth-child(n+3) { text-align: right; white-space: nowrap; }
+.vt-luecke { border-style: dashed; color: var(--sehrleise); font-size: 10px; }
+.vt-paket > summary { cursor: pointer; }
+.vt-paket .ref { font: 600 12px var(--mono); color: var(--leise); }
+.vt-roh { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 6px 0 2px; font-size: 12.5px; }
+.vt-fehler { overflow-wrap: anywhere; font-size: 12px; }
+.vt-luecken { font-size: 12px; margin: 8px 0 0; }
+@media (max-width: 760px) {
+  /* wie P953/A2306: Zeilenliste – die erste Spalte oben, darunter die Werte mit ihrer Spalte; nichts scrollt seitwärts */
+  .vt-tab table.tab thead { display: none; }
+  .vt-tab table.tab, .vt-tab table.tab tbody { display: block; }
+  .vt-tab table.tab tr { display: block; padding: 8px 2px; border-bottom: 1px solid var(--linie); }
+  .vt-tab table.tab td { display: inline; padding: 0; border: 0; color: var(--leise); font-size: 13px; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+  .vt-tab table.tab td:first-child { display: block; color: var(--tinte); font-size: 14px; margin-bottom: 2px; }
+  .vt-tab table.tab td:nth-child(2)::before { content: attr(data-k) ": "; color: var(--sehrleise); }
+  .vt-tab table.tab td:nth-child(n+3)::before { content: " · " attr(data-k) ": "; color: var(--sehrleise); }
+}
 /* A2011 (Kleinprobe D1481 v4): Reiter und Unteransichten im Projektweg – Reihenfolge, Zeitplan, Gesamtplan. Ruhig; Bernstein nur bei
    Handlungsbedarf (blockiert, wartet auf dich). */
 .pjw-seg { display: inline-flex; flex-wrap: wrap; max-width: 100%; border: 1px solid var(--linie); border-radius: 8px; overflow: hidden; margin: 4px 0 14px auto; align-self: flex-end; }
@@ -2188,9 +2210,7 @@ const TEXTE = {
     kif_offen: "offen", kif_gesperrt: "gesperrt", kia_wartet: "wartet", kia_laeuft: "läuft", kia_fertig: "fertig", kia_fehler: "Fehler",
     kia_abgebrochen: "abgebrochen", k_ki: "KI", k_modell: "Modell", k_lizenz: "Lizenz", k_kommerziell: "Kommerziell", k_freigabe: "Freigabe",
     k_auftraggeber: "Von", k_auftrag: "Auftrag", protokoll: "Protokoll des Dienstes", leer: "(leer)", pw_projekt: "Projekt", pw_waehlen: "Projekt wählen",
-    pw_fragen: "{n} offene Fragen an dich", pw_agenten: "{n} Agenten", pw_agent1: "1 Agent", pw_halt: "angehalten", pw_rest: "Rest eines gelöschten Projekts – nur noch online", pw_rest_k: "Entfernen",
-    pw_rest_pc: "Reste entfernst du am PC (Projektwahl der Workbench)", pw_rest_titel: "Reste von {x} entfernen", pw_rest_h: "Das Projekt gibt es auf diesem PC nicht mehr, im Online-Speicher steht aber noch sein Eintrag (Verzeichnis, Ansichten, Briefkasten). Vorher wird alles davon als Datei neben der Datenbank gesichert.", pw_rest_los: "Reste entfernen", pw_rest_ok: "Reste von {x} entfernt", plo_online: "Auch online: Verzeichnis-Eintrag, {n} Datensätze",
-    plo_online_fehler: "Online-Speicher nicht erreichbar ({x}) – lokal wird gelöscht, der Rest online erscheint danach in der Projektwahl zum Entfernen", plo_wahl: "Wo löschen?", plo_wahl_1: "1 = nur auf diesem Rechner", plo_wahl_2: "2 = überall", pw_neu: "Neues Projekt", pw_neu_pc: "Neue Projekte legst du am PC an.",
+    pw_fragen: "{n} offene Fragen an dich", pw_agenten: "{n} Agenten", pw_agent1: "1 Agent", pw_halt: "angehalten", pw_neu: "Neues Projekt", pw_neu_pc: "Neue Projekte legst du am PC an.",
     npa_link: "Anleitung", h_knopf_h: "Schritt für Schritt erklärt", h_brauchst: "Du brauchst", h_werte: "Diese Werte trägst du ein", h_fehler: "Typische Fehler", h_danach: "Danach",
     h_fragen: "Häufige Fragen", h_fehlt: "Die Hilfe „{x}“ lässt sich gerade nicht laden.", h_nur_de: "Diese Hilfe gibt es bisher nur auf Deutsch.", np_titel: "Neues Projekt", np_h: "Ein Projekt hat eigene Agenten, Regeln, Aufgaben und Dokumente.", np_name: "Name",
     np_ordner: "Projektordner", np_ordner_ph: "z. B. F:\\webshop – muss es schon geben", np_ordner_waehlen: "Ordner wählen …", np_ordner_offen: "Der Ordnerdialog ist offen – einmal anklicken", np_lead: "Lead (Name)", np_lead_h: "leer, wenn du selbst leitest",
@@ -2318,8 +2338,8 @@ const TEXTE = {
     pjw_ergaenzen_ph: "geht als Hinweis an den Planer", pjw_als_hinweis: "Als Hinweis an den Planer", pjw_ok_hinweis: "Hinweis gemerkt – „Überarbeiten lassen“ gibt ihn an den Planer.", pjw_mit_hinweis: "Überarbeiten lassen mit diesem Hinweis", pjw_schliessen: "Schließen", pjw_lt_gegenlesen: "Gegenleser prüft {th} Fassung {f}",
     pjw_lt_grobplaner: "Grob-Planer plant Fassung {f}", pjw_lt_feinplaner: "Feinplaner zerlegt {z} in Pakete", pjw_lt_planer: "Planer der Änderung plant {th} Fassung {f}", pjw_lt_abschluss: "Prüfer gleicht {z} gegen das Konzept ab", pjw_lt_sonst: "Planer arbeitet", pjw_laeuft_gerade: "läuft gerade: {x}",
     pjw_rolle_lead: "Lead", pjw_rolle_co: "Co-Entwickler", pjw_lauf_was: "Gerade", pjw_lauf_dauer: "Dauer", pjw_l_hintergrund: "Im Hintergrund weiterlaufen lassen", n_themen: "Themen",
-    th2_leer: "Noch keine Themen.", th2_waehlen: "Thema wählen.", th2_dich: "wartet auf dich", th2_ja: "wartet auf Ja: {x}", th2_pruefen: "neu prüfen", th2_arbeit: "in Arbeit",
-    th2_frei: "freigegeben", th2_markiert: "zum Löschen markiert", th2_grund: "wegen: {x}", th2_nur_mensch: "Gibst nur du frei (Löschen, Kosten, Schema oder Außenwirkung)", ua_pruefpunkt: "Stand ist gepackt – testen", ua_pruefpunkt_nach: "Stand ist gepackt – testen: „{x}“",
+    th2_leer: "Noch keine Themen.", th2_waehlen: "Thema wählen.", th2_dich: "wartet auf dich", th2_pruefen: "neu prüfen", th2_arbeit: "in Arbeit", th2_frei: "freigegeben",
+    th2_markiert: "zum Löschen markiert", th2_grund: "wegen: {x}", th2_ja_fehlt: "Ja fehlt noch: {x}", th2_nur_mensch: "Gibst nur du frei (Löschen, Kosten, Schema oder Außenwirkung)", ua_pruefpunkt: "Stand ist gepackt – testen", ua_pruefpunkt_nach: "Stand ist gepackt – testen: „{x}“",
     pp_wartet_auf: "wartet auf {x}", ua_bereit: "„{x}“ ist bereit zur Abnahme", ua_gemeldet: "gemeldet von {r}", ua_pruefung: "Prüfung {r} grün", ua_dokument: "Ergebnis {r} abgelegt", ua_offen: "{n} offene Kriterien hakt dein Ja ab",
     ua_offen1: "1 offenes Kriterium hakt dein Ja ab", ua_ja: "Ja", ua_zurueck: "Zurück", ua_nur_pc: "abnehmen am PC", ua_frage: "A{a} „{x}“ abnehmen? Die AMW setzt sie auf fertig.", ua_zurueck_frage: "A{a} zurück – was fehlt noch?",
     ua_ok: "A{a} abgenommen – fertig", ua_ok_zurueck: "A{a} zurück an den Bearbeiter", mk_themen: "Themen", mk_fassung: "Fassung {n}", mk_verweis_fehlt: "{r} gibt es nicht", ab_fertig: "„{x}“ ist fertig – abnehmen",
@@ -2368,54 +2388,67 @@ const TEXTE = {
     lst_wann: "Wann", lst_leer_neu: "Noch nichts zu tun – das Konzept ist in Arbeit.", lst_leer_fertig: "Alles fertig – keine offenen Pakete.", lst_zum_konzept: "Zum Konzept im Projektweg →", lst_erledigt: "Erledigt", lst_voraus: "Voraussichtlich fertig",
     lst_ziel_k: "Ziel", lst_fragen_offen: "Offene Fragen an dich", lst_kosten_heute: "Kosten heute", lst_termine: "Termine je Meilenstein", lst_zum_projektweg: "Zum Projektweg →", lst_min: "{n} min",
     lst_arbeitet: "arbeitet", lst_h: "{n} h", lst_laeuft1: "1 läuft", lst_dich: "dich", lst_frueher_n: "{n} frühere zeigen", lst_themen_n: "({n} von {g} Themen freigegeben)",
-    lst_schritt: "Schritt jetzt", lst_themen: "Themen", lst_themen_frei: "{n} von {g} freigegeben", lst_wartet_dich: "wartet auf dich", lst_wartet_grund: "wartet: {x}", lst_gesperrt: "Headless gesperrt (Regel {n})",
-    lst_gesperrt_bis: "Headless gesperrt (Regel {n}) bis {x}", lst_pruefung_x: "Prüfung {x}", pjw_t_feinplan: "Feinplan", pjw_t_gesamtplan: "Gesamtplan", pjw_t_pakete: "Pakete", pjw_t_reihenfolge: "Reihenfolge",
-    pjw_t_zeitplan: "Zeitplan", pjw_laedt: "Lädt …", pjw_ohne_agent: "noch ohne Agent", pjw_bis: "bis {x}", pjw_ab: "ab {x}", pjw_rf_leer: "Nichts geplant – keine offenen Pakete in aktiven Meilensteinen.",
-    pjw_n_weitere: "{n} weitere", pjw_rf_laeuft: "Läuft · {n}", pjw_rf_naechstes: "Als Nächstes · {n}", pjw_ohne_zeit: "ohne Zeit", pjw_gs_arbeit: "in Arbeit", pjw_gs_geplant: "geplant",
-    pjw_gs_fertig: "abgenommen", pjw_gs_offen: "offen", pjw_gs_meilenstein: "Meilenstein", pjw_gs_status: "Status", pjw_gs_fortschritt: "Fortschritt", pjw_gs_prognose: "Prognose",
-    pjw_gs_abgenommen: "{n} abgenommene Meilensteine", pjw_gs_pakete: "{n} Pakete", pjw_gs_nach_freigabe: "nach Freigabe", kz_alle: "Alle Projekte", kz_fuer_dich: "{n} für dich", kz_keine: "Noch kein Projekt.",
-    kz_fern: "auf einem anderen Rechner", kz_ms_keiner: "kein Meilenstein", kz_ms1: "Meilenstein {m} · {a} von {b} Paketen", kz_ms_n: "{n} Meilensteine · {a} von {b} Paketen", kz_ms1_alle: "Meilenstein {m} · alle {b} Pakete fertig", kz_ms_n_alle: "{n} Meilensteine · alle {b} Pakete fertig",
-    kz_fertig_etwa: "fertig etwa {d}", kz_spaeter: ", {n} Tage später als geplant", kz_bereit: "bereit zur Abnahme", kz_arbeiten: "{n} Agenten arbeiten", kz_arbeitet1: "1 Agent arbeitet", kz_nichts_laeuft: "nichts läuft",
-    kz_in: "In {x}", kz_andere: "Andere Projekte", kz_zuletzt: "Zuletzt gesucht", kz_s_laeuft: "läuft", kz_s_wartet: "wartet", kz_s_blockiert: "blockiert",
-    kz_s_fertig: "fertig", kz_s_verworfen: "verworfen", kz_s_aktiv: "in Arbeit", kz_s_geplant: "geplant", kz_s_offen: "offen", kz_s_beantwortet: "beantwortet",
-    kz_s_freigegeben: "freigegeben", ws_leer_beschluesse: "Noch keine Beschlüsse. Sie entstehen aus deinen Antworten und deinen Worten.", ws_leer_regeln: "Noch keine Regeln für dieses Projekt.", ws_leer_wortlaut: "Noch nichts von dir festgehalten.", ws_leer_notizen: "Keine Notizen.", ws_filter: "Filter",
-    ws_filter_n: "Filter ({n} gesetzt)", fd_art_frage: "Fragen", fd_art_thema: "Themen freigeben", fd_art_grob: "Grobplan freigeben", fd_art_plan: "Feinplan freigeben", fd_art_aenderung: "Änderungen freigeben",
-    fd_art_start: "Meilenstein starten", fd_art_abnahme: "Meilensteine abnehmen", fd_art_aufgabe: "Pakete abnehmen", fd_art_pruefpunkt: "Du testest", fd_art_vorschlag: "Agenten starten", fd_nur_pc_titel: "Nur am PC",
-    fd_nur_pc: "Freigeben geht nur in der Workbench am PC: {x}", fd_art_eigene: "Deine Aufgaben", fd_art_nachricht: "Nachrichten an dich", fd_was_beantworten: "beantworten", fd_was_freigeben: "freigeben", fd_was_abnehmen: "abnehmen",
-    fd_was_testen: "testen", fd_was_starten: "starten", fd_was_lesen: "lesen", fd_was_erledigen: "erledigen", fd_nichts: "Nichts für dich.", fd_fehler: "Nicht alles geladen: {x} – die Zahl kann fehlen.",
-    fd_mehr: "Geparkt ({g}) · Beantwortet ({b})", fd_geparkt: "Geparkt ({n})", fd_beantwortet: "Beantwortet ({n})", fd_aelter: "Beantwortete der letzten {n} Tage – ältere findet die Suche.", fd_weitere: "{n} weitere ›", fd_empf: "Empfehlung: {x}",
-    fd_empf_von: "Empfehlung ({von}): {x}", fd_empf_keine: "Noch keine Empfehlung von Lead oder Co", fd_empf_liegen: "liegen lassen – {g}", fd_empf_liegen_ohne: "liegen lassen", fd_gegen_keine: "Gegenleser: keine Einwände", fd_gegen_beantwortet1: "Gegenleser: ein Einwand – beantwortet von {v}",
-    fd_gegen_beantwortet: "Gegenleser: {n} Einwände – beantwortet von {v}", fd_folge: "{n} Pakete", fd_folge_tage: "{n} Pakete, ca. {d} Tage", fd_ueberarbeitet: "Wird überarbeitet", fd_wird_ueberarbeitet: "wird überarbeitet", eg_projekt: "Projekt",
-    eg_freigaben: "Freigaben", eg_auslieferung: "Auslieferung", eg_benachrichtigung: "Benachrichtigung", eg_modelle: "Modelle und Kosten", eg_pc: "Dieser PC", eg_benutzer: "Benutzer und Rechte",
-    lst_gebaut_buendel: "gebaut, wartet auf Bündel", lst_gebaut_pruefung: "wartet auf Prüfung", pjw_t_grob: "Grobplan", pjw_t_meilensteine: "Meilensteine", pjw_t_pmpakete: "Pakete", lst_steht: "steht",
-    lst_haelt_an: "hält gerade an", lst_beendet_noch: "beendet noch: {x}", lst_alle_stehen: "Pause: alle stehen", lst_pause_noch: "Pause – noch nicht alle stehen", lst_headless_paket: "Headless-Paket", lst_lauf: "Lauf",
-    lst_lead_aufgaben: "Lead-Aufgaben · {n}", lst_la_zugeteilt: "beim Lead", lst_la_gelesen: "gelesen, wartet auf den Lauf", lst_la_wartet: "kommt danach", lst_la_planung: "Planung", bt2_auslieferungen: "Auslieferungen",
-    bt2_verbrauch: "Verbrauch", bt2_rechner: "Rechner", bt2_gesundheit: "Gesundheit", bt2_letzte: "Letzte", bt2_pakete: "{n} Pakete", bt2_noch_keine: "noch keine Version",
-    bt2_naechste: "Nächste", bt2_naechste_auto: "{b} von {n} Paketen bereit, spätestens um {x}", bt2_naechste_hand: "{b} Pakete bereit · gebündelt wird von Hand", bt2_wartend: "Wartende Pakete ({n})", bt2_k_gebaut: "Gebaut von", bt2_k_bereit: "Bereit seit",
-    bt2_headless: "Headless", bt2_keine_wartend: "Kein Paket wartet auf die nächste Version.", bt2_woche: "Woche", bt2_woche_leer: "noch nicht gemessen", bt2_woche_knapp: "reicht bis etwa {x} – neu am {y}", bt2_woche_reicht: "reicht bis zum Ende, neu am {x}",
-    bt2_heute: "Heute", bt2_listenpreis: "Schätzung zum Listenpreis", bt2_meilenstein: "Meilenstein {n}", bt2_prognose: "Prognose etwa {x} $", bt2_je_tag: "Je Tag", bt2_heute_kurz: "heute",
-    bt2_laufwerk: "Laufwerk {x}", bt2_frei: "{n} GB frei", bt2_von: "von {n} GB", bt2_aufraeumen: "Aufräumvorschläge ansehen", bt2_sicherungen: "Sicherungen", bt2_k_sicherung: "Sicherung",
-    bt2_k_groesse: "Größe", bt2_k_alter: "Alter", bt2_keine_sicherung: "Noch keine Sicherung.", bt2_dienst: "Dienst", bt2_steht: "steht", bt2_steht_h: "nichts wird verteilt oder benachrichtigt",
-    bt2_haengt1: "1 Teil hängt", bt2_haengt: "{n} Teile hängen", bt2_laeuft: "läuft", bt2_laeuft_h: "alle Teile in Ordnung", bt2_datenbank: "Datenbank", bt2_db_ok: "in Ordnung",
-    bt2_db_fehler: "Prüfung meldet Fehler", bt2_geprueft: "letzte Prüfung {x}", bt2_ausser_haus: "Sicherung außer Haus", bt2_nicht_eingerichtet: "nicht eingerichtet", bt2_ausser_haus_h: "eine Kopie an einem anderen Ort – das entscheidest du", k_paket: "Paket",
-    th2_aenderung_neu: "Geändert: {x}", th2_aenderung_weg: "Gestrichen: {x}", th2_aenderung_mehr: "(und {n} weitere Stellen)", th2_plan_grob: "Grobplan M{m} wartet auf dich ›", th2_plan_fein: "Plan M{m} wartet auf dich ›", th2_aenderung_mehr1: "(und 1 weitere Stelle)",
-    e_alt: "alt", e_alt_h: "Gilt nur noch ohne Bündel ohne Agent", e_alt_gesperrt: "Gilt nicht, solange „Bündel ohne Agent ausliefern“ an ist.", e_verteilen: "Pakete verteilen", e_verteilen_h: "Ob die AMW einem freien Agenten das nächste startklare Paket selbst zuteilt, es dem Lead vorschlägt oder nie.", e_verteilen_vorschlag: "dem Lead vorschlagen",
-    e_verteilen_an: "selbst zuteilen", e_verteilen_aus: "aus", e_veroeffentlichen: "Veröffentlichen", e_veroeffentlichen_h: "Wann eine ausgelieferte Version auch online und auf GitHub erscheint.", e_veroeffentlichen_meilenstein: "nach der Abnahme des Meilensteins", e_veroeffentlichen_sofort: "sofort mit der Auslieferung",
-    e_buendel_ausliefern: "Bündel ohne Agent ausliefern", e_buendel_ausliefern_h: "Ob die AMW ein fertiges Bündel selbst bis live bringt oder bei „bereit“ anhält; stellst nur du.", e_buendel_ausliefern_aus: "bis „bereit“", e_buendel_ausliefern_an: "bis live", e_buendel_n: "Bündel ab Paketen", e_buendel_n_h: "Ein Bündel entsteht, sobald so viele Pakete bereit sind.",
-    e_buendel_x_h: "Bündel spätestens nach (h)", e_buendel_x_h_h: "Spätestens so viele Stunden nach der letzten Auslieferung entsteht ein Bündel, auch mit weniger Paketen.", e_planer_grenze: "Tagesgrenze der Planer ($)", e_planer_grenze_h: "So viel dürfen die Planer dieses Projekts je Tag kosten; 0 = keine Grenze.", e_limit_halt_pc_h: "Ab diesem Anteil des Wochenlimits hält die AMW alle Coder und Headless-Läufe an, in allen Projekten; 0 = aus.", e_plaetze_pc: "Plätze für Headless-Pakete",
-    e_plaetze_pc_h: "So viele Headless-Pakete laufen auf diesem PC über alle Projekte gleichzeitig; 0 = keine gemeinsame Grenze.", e_projekt_rang: "Rangfolge der Projekte", e_projekt_rang_h: "Projektnamen mit Komma, in der Reihenfolge, in der freie Plätze vergeben werden.", e_thema_freigabe: "Themen gibt frei", e_thema_freigabe_h: "Wer eine neue Fassung eines Themas freigibt.", e_grobplan_freigabe: "Grobplan gibt frei",
-    e_grobplan_freigabe_h: "Wer den Grobplan eines Meilensteins freigibt.", e_feinplan_freigabe: "Feinplan gibt frei", e_feinplan_freigabe_h: "Wer die Pakete eines Meilensteins freigibt, bevor sie starten.", e_abschluss_freigabe: "Abschluss gibt frei", e_abschluss_freigabe_h: "Wer den Abschluss eines Meilensteins bestätigt.", e_thema_freigabe_mensch: "du",
-    e_grobplan_freigabe_mensch: "du", e_feinplan_freigabe_mensch: "du", e_abschluss_freigabe_mensch: "du", e_thema_freigabe_colead: "Co-Entwickler und Lead gemeinsam", e_grobplan_freigabe_colead: "Co-Entwickler und Lead gemeinsam", e_feinplan_freigabe_colead: "Co-Entwickler und Lead gemeinsam",
-    e_abschluss_freigabe_colead: "Co-Entwickler und Lead gemeinsam", e_ausfall: "Ausfall nach (min)", e_ausfall_h: "So lange darf die Sitzung eines Agenten beendet sein, dann gilt er als ausgefallen.", e_ruhe: "Nachfragen nach Ruhe (min)", e_ruhe_h: "So lange ohne Aktivität am laufenden Paket, dann fragt die AMW den Agenten.", e_eskalation: "Ungelesen an den Lead (min)",
-    e_eskalation_h: "So lange darf eine Frage oder Prüfbitte ungelesen liegen, dann weckt die AMW den Lead; 0 = nie.", e_fragen_takt: "Fragen an dich gesammelt alle (h)", e_fragen_takt_h: "Fragen an dich kommen gesammelt in diesem Abstand; 0 = sofort.", e_fragen_frist: "Frist für Fragen an dich (h)", e_fragen_frist_h: "Bis dahin sollte eine Frage an dich beantwortet sein, sonst erinnert die AMW.", e_abnahme_frist: "Zeit je Abnahme (min)",
-    e_abnahme_frist_h: "So lange darf eine Abnahme in der Prüfung laufen, dann bricht sie ab.", e_sprachpruefung: "Sprachprüfung", e_sprachpruefung_h: "Ob die Prüfung vor dem Merge den Code mit Pyright prüft.", e_sprachpruefung_auto: "automatisch, wenn eingerichtet", e_sprachpruefung_pyright: "immer", e_sprachpruefung_aus: "aus",
-    e_limit_halt_pc: "Halt beim Wochenlimit, alle Projekte (%)", rh_rechner: "Rechner: {x}", bt2_gesamtlauf_gruen: "Gesamtlauf grün", bt2_details: "Details", bt2_gesamtlauf_min: "Gesamtlauf {n} min", bt2_gesamtlaeufe: "{n} Gesamtläufe",
-    bt2_draussen_konflikt: "{a} blieb draußen (Konflikt)", bt2_draussen_rot: "{a} blieb draußen (Test rot)", bt2_kommt_konflikt: "{a} kommt, sobald der Konflikt gelöst ist", bt2_kommt_rot: "{a} kommt, sobald sein Test grün ist", bt2_k_stand: "Stand", bt2_fenster: "Fenster",
-    bt2_stand_konflikt: "Konflikt, {x} löst ihn", bt2_stand_rot: "Test rot, der Arbeiter behebt ihn", bt2_stand_im_buendel: "im Bündel", bt2_stand_bereit: "bereit", bt2_der_bauer: "der Bauer", bt2_setzt_zusammen: "setzt zusammen",
-    bt2_von_paketen: "{n} von {g} Paketen", bt2_rot_ohne_pakete: "rot auch ohne die Pakete", bt2_gruen: "grün", bt2_danach: "danach", bt2_min_von: "{n} von etwa {g} min", bt2_min: "seit {n} min",
-    bt2_wartet_auf_platz: "wartet auf einen Platz", bt2_noch_einmal: "läuft noch einmal, {x}", bt2_liefert_aus: "liefert aus", bt2_erst_gruen: "erst nach grünem Gesamtlauf", bt2_lead_klaert: "der Lead klärt es", bt2_rest_geht_weiter: "{n} Pakete gehen weiter",
-    bt2_begonnen: "begonnen {x}, {n} Pakete sind zusammen", bt2_angehalten: "Angehalten", bt2_laeuft_gerade: "Läuft gerade", bt2_stufe_zusammensetzen: "Zusammen­setzen", bt2_stufe_gesamtlauf: "Gesamtlauf", bt2_stufe_ausliefern: "Ausliefern",
-    bt2_nicht_ausgeliefert: "Nicht ausgeliefert:", bt2_nicht_ausgeliefert_h: "Der Gesamtlauf ist auch ohne die neuen Pakete rot. Der Lead klärt es, du musst nichts tun.", bt2_bleibt_draussen: "{a} „{x}“ bleibt draußen:", bt2_konflikt_mit_h: "Es ändert dieselbe Stelle wie {a}. {x} löst es, du musst nichts tun.", bt2_konflikt_h: "Es passt nicht zu den Paketen davor. {x} löst es, du musst nichts tun.", bt2_rot_h: "Ein Test ist rot. Der Arbeiter behebt ihn, die anderen {n} gehen hinaus, du musst nichts tun.",
+    lst_schritt: "Schritt jetzt", lst_themen: "Themen", lst_themen_frei: "{n} von {g} freigegeben", lst_wartet_dich: "wartet auf dich", lst_wartet_grund: "wartet: {x}", lst_pruefung_x: "Prüfung {x}",
+    pjw_t_feinplan: "Feinplan", pjw_t_gesamtplan: "Gesamtplan", pjw_t_pakete: "Pakete", pjw_t_reihenfolge: "Reihenfolge", pjw_t_zeitplan: "Zeitplan", pjw_laedt: "Lädt …",
+    pjw_ohne_agent: "noch ohne Agent", pjw_bis: "bis {x}", pjw_ab: "ab {x}", pjw_rf_leer: "Nichts geplant – keine offenen Pakete in aktiven Meilensteinen.", pjw_n_weitere: "{n} weitere", pjw_rf_laeuft: "Läuft · {n}",
+    pjw_rf_naechstes: "Als Nächstes · {n}", pjw_ohne_zeit: "ohne Zeit", pjw_gs_arbeit: "in Arbeit", pjw_gs_geplant: "geplant", pjw_gs_fertig: "abgenommen", pjw_gs_offen: "offen",
+    pjw_gs_meilenstein: "Meilenstein", pjw_gs_status: "Status", pjw_gs_fortschritt: "Fortschritt", pjw_gs_prognose: "Prognose", pjw_gs_abgenommen: "{n} abgenommene Meilensteine", pjw_gs_pakete: "{n} Pakete",
+    pjw_gs_nach_freigabe: "nach Freigabe", kz_alle: "Alle Projekte", kz_fuer_dich: "{n} für dich", kz_keine: "Noch kein Projekt.", kz_fern: "auf einem anderen Rechner", kz_ms_keiner: "kein Meilenstein",
+    kz_ms1: "Meilenstein {m} · {a} von {b} Paketen", kz_ms_n: "{n} Meilensteine · {a} von {b} Paketen", kz_ms1_alle: "Meilenstein {m} · alle {b} Pakete fertig", kz_ms_n_alle: "{n} Meilensteine · alle {b} Pakete fertig", kz_fertig_etwa: "fertig etwa {d}", kz_spaeter: ", {n} Tage später als geplant",
+    kz_bereit: "bereit zur Abnahme", kz_arbeiten: "{n} Agenten arbeiten", kz_arbeitet1: "1 Agent arbeitet", kz_nichts_laeuft: "nichts läuft", kz_in: "In {x}", kz_andere: "Andere Projekte",
+    kz_zuletzt: "Zuletzt gesucht", kz_s_laeuft: "läuft", kz_s_wartet: "wartet", kz_s_blockiert: "blockiert", kz_s_fertig: "fertig", kz_s_verworfen: "verworfen",
+    kz_s_aktiv: "in Arbeit", kz_s_geplant: "geplant", kz_s_offen: "offen", kz_s_beantwortet: "beantwortet", kz_s_freigegeben: "freigegeben", ws_leer_beschluesse: "Noch keine Beschlüsse. Sie entstehen aus deinen Antworten und deinen Worten.",
+    ws_leer_regeln: "Noch keine Regeln für dieses Projekt.", ws_leer_wortlaut: "Noch nichts von dir festgehalten.", ws_leer_notizen: "Keine Notizen.", ws_filter: "Filter", ws_filter_n: "Filter ({n} gesetzt)", fd_art_frage: "Fragen",
+    fd_art_thema: "Themen freigeben", fd_art_grob: "Grobplan freigeben", fd_art_plan: "Feinplan freigeben", fd_art_aenderung: "Änderungen freigeben", fd_art_start: "Meilenstein starten", fd_art_abnahme: "Meilensteine abnehmen",
+    fd_art_aufgabe: "Pakete abnehmen", fd_art_pruefpunkt: "Du testest", fd_art_vorschlag: "Agenten starten", fd_nur_pc_titel: "Nur am PC", fd_nur_pc: "Freigeben geht nur in der Workbench am PC: {x}", fd_art_eigene: "Deine Aufgaben",
+    fd_art_nachricht: "Nachrichten an dich", fd_was_beantworten: "beantworten", fd_was_freigeben: "freigeben", fd_was_abnehmen: "abnehmen", fd_was_testen: "testen", fd_was_starten: "starten",
+    fd_was_lesen: "lesen", fd_was_erledigen: "erledigen", fd_nichts: "Nichts für dich.", fd_fehler: "Nicht alles geladen: {x} – die Zahl kann fehlen.", fd_mehr: "Geparkt ({g}) · Beantwortet ({b})", fd_geparkt: "Geparkt ({n})",
+    fd_beantwortet: "Beantwortet ({n})", fd_aelter: "Beantwortete der letzten {n} Tage – ältere findet die Suche.", fd_weitere: "{n} weitere ›", fd_empf: "Empfehlung: {x}", fd_empf_von: "Empfehlung ({von}): {x}", fd_empf_keine: "Noch keine Empfehlung von Lead oder Co",
+    fd_empf_liegen: "liegen lassen – {g}", fd_empf_liegen_ohne: "liegen lassen", fd_gegen_keine: "Gegenleser: keine Einwände", fd_gegen_beantwortet1: "Gegenleser: ein Einwand – beantwortet von {v}", fd_gegen_beantwortet: "Gegenleser: {n} Einwände – beantwortet von {v}", fd_folge: "{n} Pakete",
+    fd_folge_tage: "{n} Pakete, ca. {d} Tage", fd_ueberarbeitet: "Wird überarbeitet", fd_wird_ueberarbeitet: "wird überarbeitet", eg_projekt: "Projekt", eg_freigaben: "Freigaben", eg_auslieferung: "Auslieferung",
+    eg_benachrichtigung: "Benachrichtigung", eg_modelle: "Modelle und Kosten", eg_pc: "Dieser PC", eg_benutzer: "Benutzer und Rechte", lst_gebaut_buendel: "gebaut, wartet auf Bündel", lst_gebaut_pruefung: "wartet auf Prüfung",
+    pjw_t_grob: "Grobplan", pjw_t_meilensteine: "Meilensteine", pjw_t_pmpakete: "Pakete", lst_steht: "steht", lst_haelt_an: "hält gerade an", lst_beendet_noch: "beendet noch: {x}",
+    lst_alle_stehen: "Pause: alle stehen", lst_pause_noch: "Pause – noch nicht alle stehen", lst_headless_paket: "Headless-Paket", lst_lauf: "Lauf", lst_lead_aufgaben: "Lead-Aufgaben · {n}", lst_la_zugeteilt: "beim Lead",
+    lst_la_gelesen: "gelesen, wartet auf den Lauf", lst_la_wartet: "kommt danach", lst_la_planung: "Planung", bt2_auslieferungen: "Auslieferungen", bt2_verbrauch: "Verbrauch", bt2_rechner: "Rechner",
+    bt2_gesundheit: "Gesundheit", bt2_letzte: "Letzte", bt2_pakete: "{n} Pakete", bt2_noch_keine: "noch keine Version", bt2_naechste: "Nächste", bt2_naechste_auto: "{b} von {n} Paketen bereit, spätestens um {x}",
+    bt2_naechste_hand: "{b} Pakete bereit · gebündelt wird von Hand", bt2_wartend: "Wartende Pakete ({n})", bt2_k_gebaut: "Gebaut von", bt2_k_bereit: "Bereit seit", bt2_headless: "Headless", bt2_keine_wartend: "Kein Paket wartet auf die nächste Version.",
+    bt2_woche: "Woche", bt2_woche_leer: "noch nicht gemessen", bt2_woche_knapp: "reicht bis etwa {x} – neu am {y}", bt2_woche_reicht: "reicht bis zum Ende, neu am {x}", bt2_heute: "Heute", bt2_listenpreis: "Schätzung zum Listenpreis",
+    bt2_meilenstein: "Meilenstein {n}", bt2_prognose: "Prognose etwa {x} $", bt2_je_tag: "Je Tag", bt2_heute_kurz: "heute", bt2_laufwerk: "Laufwerk {x}", bt2_frei: "{n} GB frei",
+    bt2_von: "von {n} GB", bt2_aufraeumen: "Aufräumvorschläge ansehen", bt2_sicherungen: "Sicherungen", bt2_k_sicherung: "Sicherung", bt2_k_groesse: "Größe", bt2_k_alter: "Alter",
+    bt2_keine_sicherung: "Noch keine Sicherung.", bt2_dienst: "Dienst", bt2_steht: "steht", bt2_steht_h: "nichts wird verteilt oder benachrichtigt", bt2_haengt1: "1 Teil hängt", bt2_haengt: "{n} Teile hängen",
+    bt2_laeuft: "läuft", bt2_laeuft_h: "alle Teile in Ordnung", bt2_datenbank: "Datenbank", bt2_db_ok: "in Ordnung", bt2_db_fehler: "Prüfung meldet Fehler", bt2_geprueft: "letzte Prüfung {x}",
+    bt2_ausser_haus: "Sicherung außer Haus", bt2_nicht_eingerichtet: "nicht eingerichtet", bt2_ausser_haus_h: "eine Kopie an einem anderen Ort – das entscheidest du", k_paket: "Paket", th2_aenderung_neu: "Geändert: {x}", th2_aenderung_weg: "Gestrichen: {x}",
+    th2_aenderung_mehr: "(und {n} weitere Stellen)", th2_plan_grob: "Grobplan M{m} wartet auf dich ›", th2_plan_fein: "Plan M{m} wartet auf dich ›", th2_aenderung_mehr1: "(und 1 weitere Stelle)", e_alt: "alt", e_alt_h: "Gilt nur noch ohne Bündel ohne Agent",
+    e_alt_gesperrt: "Gilt nicht, solange „Bündel ohne Agent ausliefern“ an ist.", e_verteilen: "Pakete verteilen", e_verteilen_h: "Ob die AMW einem freien Agenten das nächste startklare Paket selbst zuteilt, es dem Lead vorschlägt oder nie.", e_verteilen_vorschlag: "dem Lead vorschlagen", e_verteilen_an: "selbst zuteilen", e_verteilen_aus: "aus",
+    e_veroeffentlichen: "Veröffentlichen", e_veroeffentlichen_h: "Wann eine ausgelieferte Version auch online und auf GitHub erscheint.", e_veroeffentlichen_meilenstein: "nach der Abnahme des Meilensteins", e_veroeffentlichen_sofort: "sofort mit der Auslieferung", e_buendel_ausliefern: "Bündel ohne Agent ausliefern", e_buendel_ausliefern_h: "Ob die AMW ein fertiges Bündel selbst bis live bringt oder bei „bereit“ anhält; stellst nur du.",
+    e_buendel_ausliefern_aus: "bis „bereit“", e_buendel_ausliefern_an: "bis live", e_buendel_n: "Bündel ab Paketen", e_buendel_n_h: "Ein Bündel entsteht, sobald so viele Pakete bereit sind.", e_buendel_x_h: "Bündel spätestens nach (h)", e_buendel_x_h_h: "Spätestens so viele Stunden nach der letzten Auslieferung entsteht ein Bündel, auch mit weniger Paketen.",
+    e_planer_grenze: "Tagesgrenze der Planer ($)", e_planer_grenze_h: "So viel dürfen die Planer dieses Projekts je Tag kosten; 0 = keine Grenze.", e_limit_halt_pc_h: "Ab diesem Anteil des Wochenlimits hält die AMW alle Coder und Headless-Läufe an, in allen Projekten; 0 = aus.", e_plaetze_pc: "Plätze für Headless-Pakete", e_plaetze_pc_h: "So viele Headless-Pakete laufen auf diesem PC über alle Projekte gleichzeitig; 0 = keine gemeinsame Grenze.", e_projekt_rang: "Rangfolge der Projekte",
+    e_projekt_rang_h: "Projektnamen mit Komma, in der Reihenfolge, in der freie Plätze vergeben werden.", e_thema_freigabe: "Themen gibt frei", e_thema_freigabe_h: "Wer eine neue Fassung eines Themas freigibt.", e_grobplan_freigabe: "Grobplan gibt frei", e_grobplan_freigabe_h: "Wer den Grobplan eines Meilensteins freigibt.", e_feinplan_freigabe: "Feinplan gibt frei",
+    e_feinplan_freigabe_h: "Wer die Pakete eines Meilensteins freigibt, bevor sie starten.", e_abschluss_freigabe: "Abschluss gibt frei", e_abschluss_freigabe_h: "Wer den Abschluss eines Meilensteins bestätigt.", e_thema_freigabe_mensch: "du", e_grobplan_freigabe_mensch: "du", e_feinplan_freigabe_mensch: "du",
+    e_abschluss_freigabe_mensch: "du", e_thema_freigabe_colead: "Co-Entwickler und Lead gemeinsam", e_grobplan_freigabe_colead: "Co-Entwickler und Lead gemeinsam", e_feinplan_freigabe_colead: "Co-Entwickler und Lead gemeinsam", e_abschluss_freigabe_colead: "Co-Entwickler und Lead gemeinsam", e_ausfall: "Ausfall nach (min)",
+    e_ausfall_h: "So lange darf die Sitzung eines Agenten beendet sein, dann gilt er als ausgefallen.", e_ruhe: "Nachfragen nach Ruhe (min)", e_ruhe_h: "So lange ohne Aktivität am laufenden Paket, dann fragt die AMW den Agenten.", e_eskalation: "Ungelesen an den Lead (min)", e_eskalation_h: "So lange darf eine Frage oder Prüfbitte ungelesen liegen, dann weckt die AMW den Lead; 0 = nie.", e_fragen_takt: "Fragen an dich gesammelt alle (h)",
+    e_fragen_takt_h: "Fragen an dich kommen gesammelt in diesem Abstand; 0 = sofort.", e_fragen_frist: "Frist für Fragen an dich (h)", e_fragen_frist_h: "Bis dahin sollte eine Frage an dich beantwortet sein, sonst erinnert die AMW.", e_abnahme_frist: "Zeit je Abnahme (min)", e_abnahme_frist_h: "So lange darf eine Abnahme in der Prüfung laufen, dann bricht sie ab.", e_sprachpruefung: "Sprachprüfung",
+    e_sprachpruefung_h: "Ob die Prüfung vor dem Merge den Code mit Pyright prüft.", e_sprachpruefung_auto: "automatisch, wenn eingerichtet", e_sprachpruefung_pyright: "immer", e_sprachpruefung_aus: "aus", e_limit_halt_pc: "Halt beim Wochenlimit, alle Projekte (%)", rh_rechner: "Rechner: {x}",
+    bt2_gesamtlauf_gruen: "Gesamtlauf grün", bt2_details: "Details", bt2_gesamtlauf_min: "Gesamtlauf {n} min", bt2_gesamtlaeufe: "{n} Gesamtläufe", bt2_draussen_konflikt: "{a} blieb draußen (Konflikt)", bt2_draussen_rot: "{a} blieb draußen (Test rot)",
+    bt2_kommt_konflikt: "{a} kommt, sobald der Konflikt gelöst ist", bt2_kommt_rot: "{a} kommt, sobald sein Test grün ist", bt2_k_stand: "Stand", bt2_fenster: "Fenster", bt2_stand_konflikt: "Konflikt, {x} löst ihn", bt2_stand_rot: "Test rot, der Arbeiter behebt ihn",
+    bt2_stand_im_buendel: "im Bündel", bt2_stand_bereit: "bereit", bt2_der_bauer: "der Bauer", bt2_setzt_zusammen: "setzt zusammen", bt2_von_paketen: "{n} von {g} Paketen", bt2_rot_ohne_pakete: "rot auch ohne die Pakete",
+    bt2_gruen: "grün", bt2_danach: "danach", bt2_min_von: "{n} von etwa {g} min", bt2_min: "seit {n} min", bt2_wartet_auf_platz: "wartet auf einen Platz", bt2_noch_einmal: "läuft noch einmal, {x}",
+    bt2_liefert_aus: "liefert aus", bt2_erst_gruen: "erst nach grünem Gesamtlauf", bt2_lead_klaert: "der Lead klärt es", bt2_rest_geht_weiter: "{n} Pakete gehen weiter", bt2_begonnen: "begonnen {x}, {n} Pakete sind zusammen", bt2_angehalten: "Angehalten",
+    bt2_laeuft_gerade: "Läuft gerade", bt2_stufe_zusammensetzen: "Zusammen­setzen", bt2_stufe_gesamtlauf: "Gesamtlauf", bt2_stufe_ausliefern: "Ausliefern", bt2_nicht_ausgeliefert: "Nicht ausgeliefert:", bt2_nicht_ausgeliefert_h: "Der Gesamtlauf ist auch ohne die neuen Pakete rot. Der Lead klärt es, du musst nichts tun.",
+    bt2_bleibt_draussen: "{a} „{x}“ bleibt draußen:", bt2_konflikt_mit_h: "Es ändert dieselbe Stelle wie {a}. {x} löst es, du musst nichts tun.", bt2_konflikt_h: "Es passt nicht zu den Paketen davor. {x} löst es, du musst nichts tun.", bt2_rot_h: "Ein Test ist rot. Der Arbeiter behebt ihn, die anderen {n} gehen hinaus, du musst nichts tun.", vt_titel: "Kosten je Paket, Wartezeit und Limits", vt_k_headless: "Je Paket · Headless",
+    vt_k_fenster: "Je Paket · Fenster", vt_k_median_n: "Median · {n} Pakete", vt_k_keine: "noch nichts gemessen", vt_k_warten: "Wartezeit je Paket", vt_k_warten_u: "Median aus {n} Paketen · insgesamt {a} vor dem Start, {b} nach der Abgabe", vt_k_limits: "Limit-Ereignisse",
+    vt_k_limits_u: "zuletzt {x}", vt_k_limits_keine: "keine", vt_t_pakete: "Pakete", vt_t_agenten: "Agenten", vt_t_warten: "Wartezeit", vt_t_limits: "Limits",
+    vt_t_eignung: "Eignung", vt_s_paket: "Paket", vt_s_agent: "Agent", vt_s_modell: "Modell", vt_s_kosten: "Kosten", vt_s_runden: "Runden",
+    vt_s_cache: "Cache lesen", vt_s_art: "Art", vt_s_pakete: "Pakete", vt_s_median: "Median", vt_s_summe: "Summe", vt_s_grund: "Grund",
+    vt_s_anteil: "Anteil", vt_s_zeit: "Zeit", vt_s_projekt: "Projekt", vt_s_was: "Was", vt_s_fehler: "Fehlermeldung", vt_s_typ: "Pakettyp",
+    vt_s_n: "Anzahl", vt_s_ohne: "ohne Nacharbeit", vt_s_kosten_med: "Kosten (Median)", vt_s_dauer_med: "Dauer (Median)", vt_headless: "Headless", vt_art_headless: "Headless",
+    vt_art_fenster: "Fenster", vt_alle_agenten: "alle Agenten", vt_luecke: "Lücke", vt_zu_wenige: "zu wenige", vt_anderes_projekt: "anderes Projekt", vt_roh_eingabe: "Eingabe",
+    vt_roh_cache_schreiben: "Cache schreiben", vt_roh_cache_lesen: "Cache lesen", vt_roh_ausgabe: "Ausgabe", vt_roh_denken: "Denken", vt_roh_luecke: "Tokens: Lücke – ein Fenster meldet nur seinen Kosten-Zähler", vt_dauer_h: "{h} h {m} min",
+    vt_dauer_min: "{m} min", vt_g_wartet_pruefung: "Prüfung", vt_g_wartet_stapel: "Bündel und Auslieferung", vt_g_wartet_lauf: "Testlauf", vt_g_wartet_antwort: "Antwort auf eine Frage", vt_g_wartet_paket: "anderes Paket",
+    vt_g_ohne_grund: "ohne eingetragenen Grund", vt_l_limit: "Nutzungslimit", vt_l_fuenf: "5-Stunden-Limit", vt_l_woche: "Wochenlimit", vt_l_rate: "Rate-Limit", vt_typ_normal: "Headless",
+    vt_typ_test_schreiben: "Headless · Tests schreiben", vt_typ_test_ergaenzen: "Headless · Tests ergänzen", vt_typ_interaktiv: "Fenster", vt_warten_summe: "Insgesamt {x} Wartezeit über {n} Pakete: {a} vor dem Start, {b} nach der Abgabe bis zur Auslieferung.", vt_leer: "Noch nichts gemessen.", vt_leer_warten: "Keine Wartezeit in diesem Zeitraum.",
+    vt_leer_limits: "Keine Limit-Ereignisse in diesem Zeitraum.", vt_fehlt: "Dieser Teil ließ sich gerade nicht lesen – beim nächsten Laden kommt er wieder.", vt_lk_pakete: "Lücken: Fenster melden nur ihren Kosten-Zähler, ohne Tokens und Runden · Arbeit des Leads an einem Paket zählt nicht mit · sind in einem Fenster zwei Pakete zugleich offen, sind ihre Kosten genähert.", vt_lk_agenten: "Lücken: Cache-Anteil nur, wo Tokens gemessen sind (Headless) · Fenster ohne Runden.", vt_lk_warten: "Gezählt wird bei Headless-Paketen die Zeit von „startklar“ bis zum Start und von der Abgabe bis zur Auslieferung · Nacharbeit ist keine Wartezeit.", vt_lk_limits: "Gezählt werden Abbrüche, keine Warnungen vorher · Sitzungen ohne Anmeldung in der AMW fehlen.",
+    vt_lk_limits_namen: "Nicht freigeschaltet: {x} – freischalten kannst nur du (Einstellung limit_projekte).", vt_lk_limits_n: "{n} weitere Projekte nicht freigeschaltet – freischalten kannst nur du.", vt_lk_eignung: "Gemessen, nicht geschätzt · ab {n} Paketen zählt eine Zeile · ohne Nacharbeit = ohne zweiten Lauf und ohne rote Prüfung.",
   },
   en: {
     marke: "Agent Management Workbench", suche: "Search everything", g_fuerdich: "For you", g_arbeit: "Work", g_wissen: "Knowledge", g_betrieb: "Operations",
@@ -2725,9 +2758,7 @@ const TEXTE = {
     kif_offen: "open", kif_gesperrt: "blocked", kia_wartet: "waiting", kia_laeuft: "running", kia_fertig: "done", kia_fehler: "error",
     kia_abgebrochen: "cancelled", k_ki: "AI", k_modell: "Model", k_lizenz: "License", k_kommerziell: "Commercial", k_freigabe: "Approval",
     k_auftraggeber: "By", k_auftrag: "Job", protokoll: "Service log", leer: "(empty)", pw_projekt: "Project", pw_waehlen: "Choose project",
-    pw_fragen: "{n} open questions for you", pw_agenten: "{n} agents", pw_agent1: "1 agent", pw_halt: "halted", pw_rest: "Leftover of a deleted project – online only", pw_rest_k: "Remove",
-    pw_rest_pc: "Remove leftovers on the PC (workbench project picker)", pw_rest_titel: "Remove leftovers of {x}", pw_rest_h: "This project no longer exists on this PC, but the online store still holds its entry (directory, views, mailbox). Everything of it is first saved as a file next to the database.", pw_rest_los: "Remove leftovers", pw_rest_ok: "Leftovers of {x} removed", plo_online: "Online too: directory entry, {n} records",
-    plo_online_fehler: "Online store unreachable ({x}) – deleted locally; the online leftover then appears in the project picker for removal", plo_wahl: "Delete where?", plo_wahl_1: "1 = only on this computer", plo_wahl_2: "2 = everywhere", pw_neu: "New project", pw_neu_pc: "New projects are created at the PC.",
+    pw_fragen: "{n} open questions for you", pw_agenten: "{n} agents", pw_agent1: "1 agent", pw_halt: "halted", pw_neu: "New project", pw_neu_pc: "New projects are created at the PC.",
     npa_link: "Guide", h_knopf_h: "Explained step by step", h_brauchst: "You need", h_werte: "Values to enter", h_fehler: "Common problems", h_danach: "Next",
     h_fragen: "Questions", h_fehlt: "The help “{x}” cannot be loaded right now.", h_nur_de: "This help is available in German only so far.", np_titel: "New project", np_h: "A project has its own agents, rules, tasks and documents.", np_name: "Name",
     np_ordner: "Project folder", np_ordner_ph: "e.g. F:\\webshop – must already exist", np_ordner_waehlen: "Choose folder …", np_ordner_offen: "The folder dialog is open – click it once", np_lead: "Lead (name)", np_lead_h: "empty if you lead yourself",
@@ -2855,8 +2886,8 @@ const TEXTE = {
     pjw_ergaenzen_ph: "goes to the planner as a note", pjw_als_hinweis: "Send as note to the planner", pjw_ok_hinweis: "Note kept – “Have it revised” passes it to the planner.", pjw_mit_hinweis: "Have it revised with this note", pjw_schliessen: "Close", pjw_lt_gegenlesen: "Reviewer checks {th} version {f}",
     pjw_lt_grobplaner: "Rough planner plans version {f}", pjw_lt_feinplaner: "Detail planner splits {z} into packages", pjw_lt_planer: "Change planner plans {th} version {f}", pjw_lt_abschluss: "Checker compares {z} with the concept", pjw_lt_sonst: "Planner is working", pjw_laeuft_gerade: "running now: {x}",
     pjw_rolle_lead: "lead", pjw_rolle_co: "co-developer", pjw_lauf_was: "Now", pjw_lauf_dauer: "Duration", pjw_l_hintergrund: "Let it run in the background", n_themen: "Topics",
-    th2_leer: "No topics yet.", th2_waehlen: "Pick a topic.", th2_dich: "waiting for you", th2_ja: "waiting for a yes from: {x}", th2_pruefen: "check again", th2_arbeit: "in progress",
-    th2_frei: "approved", th2_markiert: "marked for deletion", th2_grund: "because of: {x}", th2_nur_mensch: "Only you approve this (deletion, cost, schema or external effect)", ua_pruefpunkt: "Build is packed – please test", ua_pruefpunkt_nach: "Build is packed – please test: “{x}”",
+    th2_leer: "No topics yet.", th2_waehlen: "Pick a topic.", th2_dich: "waiting for you", th2_pruefen: "check again", th2_arbeit: "in progress", th2_frei: "approved",
+    th2_markiert: "marked for deletion", th2_grund: "because of: {x}", th2_ja_fehlt: "Still missing a yes from: {x}", th2_nur_mensch: "Only you approve this (deletion, cost, schema or external effect)", ua_pruefpunkt: "Build is packed – please test", ua_pruefpunkt_nach: "Build is packed – please test: “{x}”",
     pp_wartet_auf: "waiting for {x}", ua_bereit: "“{x}” is ready for your acceptance", ua_gemeldet: "reported by {r}", ua_pruefung: "review {r} green", ua_dokument: "result {r} filed", ua_offen: "your yes ticks {n} open criteria",
     ua_offen1: "your yes ticks 1 open criterion", ua_ja: "Yes", ua_zurueck: "Send back", ua_nur_pc: "accept on the PC", ua_frage: "Accept A{a} “{x}”? AMW sets it to done.", ua_zurueck_frage: "Send A{a} back – what is still missing?",
     ua_ok: "A{a} accepted – done", ua_ok_zurueck: "A{a} sent back to the assignee", mk_themen: "Topics", mk_fassung: "version {n}", mk_verweis_fehlt: "{r} does not exist", ab_fertig: "“{x}” is done – accept",
@@ -2905,54 +2936,67 @@ const TEXTE = {
     lst_wann: "When", lst_leer_neu: "Nothing to do yet – the concept is being worked on.", lst_leer_fertig: "All done – no open packages.", lst_zum_konzept: "To the concept in the project path →", lst_erledigt: "Done", lst_voraus: "Expected to finish",
     lst_ziel_k: "Target", lst_fragen_offen: "Open questions for you", lst_kosten_heute: "Costs today", lst_termine: "Dates per milestone", lst_zum_projektweg: "To the project path →", lst_min: "{n} min",
     lst_arbeitet: "working", lst_h: "{n} h", lst_laeuft1: "1 running", lst_dich: "you", lst_frueher_n: "show {n} earlier", lst_themen_n: "({n} of {g} topics approved)",
-    lst_schritt: "Current step", lst_themen: "Topics", lst_themen_frei: "{n} of {g} approved", lst_wartet_dich: "waiting for you", lst_wartet_grund: "waiting: {x}", lst_gesperrt: "headless blocked (rule {n})",
-    lst_gesperrt_bis: "headless blocked (rule {n}) until {x}", lst_pruefung_x: "review {x}", pjw_t_feinplan: "Detailed plan", pjw_t_gesamtplan: "Overall plan", pjw_t_pakete: "Packages", pjw_t_reihenfolge: "Order",
-    pjw_t_zeitplan: "Schedule", pjw_laedt: "Loading …", pjw_ohne_agent: "no agent yet", pjw_bis: "until {x}", pjw_ab: "from {x}", pjw_rf_leer: "Nothing planned – no open packages in active milestones.",
-    pjw_n_weitere: "{n} more", pjw_rf_laeuft: "Running · {n}", pjw_rf_naechstes: "Next · {n}", pjw_ohne_zeit: "no time", pjw_gs_arbeit: "in progress", pjw_gs_geplant: "planned",
-    pjw_gs_fertig: "accepted", pjw_gs_offen: "open", pjw_gs_meilenstein: "Milestone", pjw_gs_status: "Status", pjw_gs_fortschritt: "Progress", pjw_gs_prognose: "Forecast",
-    pjw_gs_abgenommen: "{n} accepted milestones", pjw_gs_pakete: "{n} packages", pjw_gs_nach_freigabe: "after approval", kz_alle: "All projects", kz_fuer_dich: "{n} for you", kz_keine: "No project yet.",
-    kz_fern: "on another computer", kz_ms_keiner: "no milestone", kz_ms1: "Milestone {m} · {a} of {b} packages", kz_ms_n: "{n} milestones · {a} of {b} packages", kz_ms1_alle: "Milestone {m} · all {b} packages done", kz_ms_n_alle: "{n} milestones · all {b} packages done",
-    kz_fertig_etwa: "done around {d}", kz_spaeter: ", {n} days later than planned", kz_bereit: "ready for acceptance", kz_arbeiten: "{n} agents working", kz_arbeitet1: "1 agent working", kz_nichts_laeuft: "nothing running",
-    kz_in: "In {x}", kz_andere: "Other projects", kz_zuletzt: "Recent searches", kz_s_laeuft: "running", kz_s_wartet: "waiting", kz_s_blockiert: "blocked",
-    kz_s_fertig: "done", kz_s_verworfen: "dropped", kz_s_aktiv: "in progress", kz_s_geplant: "planned", kz_s_offen: "open", kz_s_beantwortet: "answered",
-    kz_s_freigegeben: "approved", ws_leer_beschluesse: "No decisions yet. They come from your answers and your words.", ws_leer_regeln: "No rules for this project yet.", ws_leer_wortlaut: "Nothing of yours recorded yet.", ws_leer_notizen: "No notes.", ws_filter: "Filters",
-    ws_filter_n: "Filters ({n} set)", fd_art_frage: "Questions", fd_art_thema: "Approve topics", fd_art_grob: "Approve rough plan", fd_art_plan: "Approve detailed plan", fd_art_aenderung: "Approve changes",
-    fd_art_start: "Start milestone", fd_art_abnahme: "Accept milestones", fd_art_aufgabe: "Accept packages", fd_art_pruefpunkt: "You test", fd_art_vorschlag: "Start agents", fd_nur_pc_titel: "Only on the PC",
-    fd_nur_pc: "Approving only works in the workbench on the PC: {x}", fd_art_eigene: "Your tasks", fd_art_nachricht: "Messages for you", fd_was_beantworten: "answer", fd_was_freigeben: "approve", fd_was_abnehmen: "accept",
-    fd_was_testen: "test", fd_was_starten: "start", fd_was_lesen: "read", fd_was_erledigen: "do", fd_nichts: "Nothing for you.", fd_fehler: "Not everything loaded: {x} – the count may be incomplete.",
-    fd_mehr: "Parked ({g}) · Answered ({b})", fd_geparkt: "Parked ({n})", fd_beantwortet: "Answered ({n})", fd_aelter: "Answered in the last {n} days – the search finds older ones.", fd_weitere: "{n} more ›", fd_empf: "Recommendation: {x}",
-    fd_empf_von: "Recommendation ({von}): {x}", fd_empf_keine: "No recommendation from the lead or co yet", fd_empf_liegen: "leave for now – {g}", fd_empf_liegen_ohne: "leave for now", fd_gegen_keine: "Cross-reader: no objections", fd_gegen_beantwortet1: "Cross-reader: one objection – answered by {v}",
-    fd_gegen_beantwortet: "Cross-reader: {n} objections – answered by {v}", fd_folge: "{n} packages", fd_folge_tage: "{n} packages, about {d} days", fd_ueberarbeitet: "Being revised", fd_wird_ueberarbeitet: "being revised", eg_projekt: "Project",
-    eg_freigaben: "Approvals", eg_auslieferung: "Delivery", eg_benachrichtigung: "Notifications", eg_modelle: "Models and costs", eg_pc: "This PC", eg_benutzer: "Users and permissions",
-    lst_gebaut_buendel: "built, waiting for bundle", lst_gebaut_pruefung: "waiting for review", pjw_t_grob: "Rough plan", pjw_t_meilensteine: "Milestones", pjw_t_pmpakete: "Packages", lst_steht: "stopped",
-    lst_haelt_an: "stopping now", lst_beendet_noch: "still finishing: {x}", lst_alle_stehen: "Paused: everyone has stopped", lst_pause_noch: "Paused – not everyone has stopped yet", lst_headless_paket: "headless package", lst_lauf: "run",
-    lst_lead_aufgaben: "Lead tasks · {n}", lst_la_zugeteilt: "with the lead", lst_la_gelesen: "read, waiting for the run", lst_la_wartet: "comes next", lst_la_planung: "Planning", bt2_auslieferungen: "Releases",
-    bt2_verbrauch: "Usage", bt2_rechner: "Computer", bt2_gesundheit: "Health", bt2_letzte: "Last", bt2_pakete: "{n} packages", bt2_noch_keine: "no version yet",
-    bt2_naechste: "Next", bt2_naechste_auto: "{b} of {n} packages ready, at the latest at {x}", bt2_naechste_hand: "{b} packages ready · bundled by hand", bt2_wartend: "Waiting packages ({n})", bt2_k_gebaut: "Built by", bt2_k_bereit: "Ready since",
-    bt2_headless: "Headless", bt2_keine_wartend: "No package is waiting for the next version.", bt2_woche: "Week", bt2_woche_leer: "not measured yet", bt2_woche_knapp: "lasts until about {x} – renews on {y}", bt2_woche_reicht: "lasts to the end, renews on {x}",
-    bt2_heute: "Today", bt2_listenpreis: "estimate at list price", bt2_meilenstein: "Milestone {n}", bt2_prognose: "forecast about {x} $", bt2_je_tag: "Per day", bt2_heute_kurz: "today",
-    bt2_laufwerk: "Drive {x}", bt2_frei: "{n} GB free", bt2_von: "of {n} GB", bt2_aufraeumen: "See clean-up suggestions", bt2_sicherungen: "Backups", bt2_k_sicherung: "Backup",
-    bt2_k_groesse: "Size", bt2_k_alter: "Age", bt2_keine_sicherung: "No backup yet.", bt2_dienst: "Service", bt2_steht: "stopped", bt2_steht_h: "nothing is assigned or notified",
-    bt2_haengt1: "1 part is stuck", bt2_haengt: "{n} parts are stuck", bt2_laeuft: "running", bt2_laeuft_h: "all parts fine", bt2_datenbank: "Database", bt2_db_ok: "fine",
-    bt2_db_fehler: "check reports errors", bt2_geprueft: "last check {x}", bt2_ausser_haus: "Off-site backup", bt2_nicht_eingerichtet: "not set up", bt2_ausser_haus_h: "a copy in another place – your decision", k_paket: "Package",
-    th2_aenderung_neu: "Changed: {x}", th2_aenderung_weg: "Removed: {x}", th2_aenderung_mehr: "(and {n} more places)", th2_plan_grob: "Rough plan M{m} is waiting for you ›", th2_plan_fein: "Plan M{m} is waiting for you ›", th2_aenderung_mehr1: "(and 1 more place)",
-    e_alt: "old", e_alt_h: "Only applies without agent-free bundles", e_alt_gesperrt: "Does not apply while “Deliver bundles without an agent” is on.", e_verteilen: "Assign packages", e_verteilen_h: "Whether the AMW assigns the next ready package to a free agent itself, suggests it to the lead, or never.", e_verteilen_vorschlag: "suggest to the lead",
-    e_verteilen_an: "assign automatically", e_verteilen_aus: "off", e_veroeffentlichen: "Publish", e_veroeffentlichen_h: "When a delivered version also appears online and on GitHub.", e_veroeffentlichen_meilenstein: "after the milestone is accepted", e_veroeffentlichen_sofort: "right with the delivery",
-    e_buendel_ausliefern: "Deliver bundles without an agent", e_buendel_ausliefern_h: "Whether the AMW takes a finished bundle all the way to live or stops at “ready”; only you can change this.", e_buendel_ausliefern_aus: "up to “ready”", e_buendel_ausliefern_an: "up to live", e_buendel_n: "Bundle from packages", e_buendel_n_h: "A bundle is formed as soon as this many packages are ready.",
-    e_buendel_x_h: "Bundle at the latest after (h)", e_buendel_x_h_h: "At the latest this many hours after the last delivery a bundle is formed, even with fewer packages.", e_planer_grenze: "Daily limit for planners ($)", e_planer_grenze_h: "How much this project's planners may cost per day; 0 = no limit.", e_limit_halt_pc_h: "From this share of the weekly limit the AMW stops all coders and headless runs, in every project; 0 = off.", e_plaetze_pc: "Slots for headless packages",
-    e_plaetze_pc_h: "This many headless packages run on this PC at once across all projects; 0 = no shared limit.", e_projekt_rang: "Project ranking", e_projekt_rang_h: "Project names separated by commas, in the order in which free slots are given out.", e_thema_freigabe: "Topics are approved by", e_thema_freigabe_h: "Who approves a new version of a topic.", e_grobplan_freigabe: "Rough plan is approved by",
-    e_grobplan_freigabe_h: "Who approves a milestone's rough plan.", e_feinplan_freigabe: "Detailed plan is approved by", e_feinplan_freigabe_h: "Who approves a milestone's packages before they start.", e_abschluss_freigabe: "Completion is approved by", e_abschluss_freigabe_h: "Who confirms that a milestone is complete.", e_thema_freigabe_mensch: "you",
-    e_grobplan_freigabe_mensch: "you", e_feinplan_freigabe_mensch: "you", e_abschluss_freigabe_mensch: "you", e_thema_freigabe_colead: "co-developer and lead together", e_grobplan_freigabe_colead: "co-developer and lead together", e_feinplan_freigabe_colead: "co-developer and lead together",
-    e_abschluss_freigabe_colead: "co-developer and lead together", e_ausfall: "Outage after (min)", e_ausfall_h: "How long an agent's session may be ended before the agent counts as out.", e_ruhe: "Ask after quiet time (min)", e_ruhe_h: "This long without activity on the running package, then the AMW asks the agent.", e_eskalation: "Unread to the lead (min)",
-    e_eskalation_h: "How long a question or review request may stay unread before the AMW wakes the lead; 0 = never.", e_fragen_takt: "Questions for you collected every (h)", e_fragen_takt_h: "Questions for you arrive collected at this interval; 0 = right away.", e_fragen_frist: "Deadline for questions to you (h)", e_fragen_frist_h: "A question to you should be answered by then, otherwise the AMW reminds you.", e_abnahme_frist: "Time per acceptance check (min)",
-    e_abnahme_frist_h: "How long an acceptance check may run in the review before it stops.", e_sprachpruefung: "Type check", e_sprachpruefung_h: "Whether the review before the merge checks the code with Pyright.", e_sprachpruefung_auto: "automatically, if set up", e_sprachpruefung_pyright: "always", e_sprachpruefung_aus: "off",
-    e_limit_halt_pc: "Stop at weekly limit, all projects (%)", rh_rechner: "Computer: {x}", bt2_gesamtlauf_gruen: "full test run green", bt2_details: "Details", bt2_gesamtlauf_min: "Full test run {n} min", bt2_gesamtlaeufe: "{n} full test runs",
-    bt2_draussen_konflikt: "{a} was left out (conflict)", bt2_draussen_rot: "{a} was left out (failing test)", bt2_kommt_konflikt: "{a} follows once the conflict is resolved", bt2_kommt_rot: "{a} follows once its test passes", bt2_k_stand: "Status", bt2_fenster: "window",
-    bt2_stand_konflikt: "Conflict, {x} is resolving it", bt2_stand_rot: "Failing test, the worker is fixing it", bt2_stand_im_buendel: "in the bundle", bt2_stand_bereit: "ready", bt2_der_bauer: "the builder", bt2_setzt_zusammen: "merging",
-    bt2_von_paketen: "{n} of {g} packages", bt2_rot_ohne_pakete: "fails even without the packages", bt2_gruen: "green", bt2_danach: "next", bt2_min_von: "{n} of about {g} min", bt2_min: "for {n} min",
-    bt2_wartet_auf_platz: "waiting for a slot", bt2_noch_einmal: "running again, {x}", bt2_liefert_aus: "delivering", bt2_erst_gruen: "only after a green full test run", bt2_lead_klaert: "the lead is looking into it", bt2_rest_geht_weiter: "{n} packages continue",
-    bt2_begonnen: "started {x}, {n} packages merged", bt2_angehalten: "Stopped", bt2_laeuft_gerade: "In progress", bt2_stufe_zusammensetzen: "Merge", bt2_stufe_gesamtlauf: "Full test run", bt2_stufe_ausliefern: "Deliver",
-    bt2_nicht_ausgeliefert: "Not delivered:", bt2_nicht_ausgeliefert_h: "The full test run fails even without the new packages. The lead is looking into it, nothing for you to do.", bt2_bleibt_draussen: "{a} “{x}” is left out:", bt2_konflikt_mit_h: "It changes the same place as {a}. {x} is resolving it, nothing for you to do.", bt2_konflikt_h: "It does not fit the packages before it. {x} is resolving it, nothing for you to do.", bt2_rot_h: "A test fails. The worker is fixing it, the other {n} go out, nothing for you to do.",
+    lst_schritt: "Current step", lst_themen: "Topics", lst_themen_frei: "{n} of {g} approved", lst_wartet_dich: "waiting for you", lst_wartet_grund: "waiting: {x}", lst_pruefung_x: "review {x}",
+    pjw_t_feinplan: "Detailed plan", pjw_t_gesamtplan: "Overall plan", pjw_t_pakete: "Packages", pjw_t_reihenfolge: "Order", pjw_t_zeitplan: "Schedule", pjw_laedt: "Loading …",
+    pjw_ohne_agent: "no agent yet", pjw_bis: "until {x}", pjw_ab: "from {x}", pjw_rf_leer: "Nothing planned – no open packages in active milestones.", pjw_n_weitere: "{n} more", pjw_rf_laeuft: "Running · {n}",
+    pjw_rf_naechstes: "Next · {n}", pjw_ohne_zeit: "no time", pjw_gs_arbeit: "in progress", pjw_gs_geplant: "planned", pjw_gs_fertig: "accepted", pjw_gs_offen: "open",
+    pjw_gs_meilenstein: "Milestone", pjw_gs_status: "Status", pjw_gs_fortschritt: "Progress", pjw_gs_prognose: "Forecast", pjw_gs_abgenommen: "{n} accepted milestones", pjw_gs_pakete: "{n} packages",
+    pjw_gs_nach_freigabe: "after approval", kz_alle: "All projects", kz_fuer_dich: "{n} for you", kz_keine: "No project yet.", kz_fern: "on another computer", kz_ms_keiner: "no milestone",
+    kz_ms1: "Milestone {m} · {a} of {b} packages", kz_ms_n: "{n} milestones · {a} of {b} packages", kz_ms1_alle: "Milestone {m} · all {b} packages done", kz_ms_n_alle: "{n} milestones · all {b} packages done", kz_fertig_etwa: "done around {d}", kz_spaeter: ", {n} days later than planned",
+    kz_bereit: "ready for acceptance", kz_arbeiten: "{n} agents working", kz_arbeitet1: "1 agent working", kz_nichts_laeuft: "nothing running", kz_in: "In {x}", kz_andere: "Other projects",
+    kz_zuletzt: "Recent searches", kz_s_laeuft: "running", kz_s_wartet: "waiting", kz_s_blockiert: "blocked", kz_s_fertig: "done", kz_s_verworfen: "dropped",
+    kz_s_aktiv: "in progress", kz_s_geplant: "planned", kz_s_offen: "open", kz_s_beantwortet: "answered", kz_s_freigegeben: "approved", ws_leer_beschluesse: "No decisions yet. They come from your answers and your words.",
+    ws_leer_regeln: "No rules for this project yet.", ws_leer_wortlaut: "Nothing of yours recorded yet.", ws_leer_notizen: "No notes.", ws_filter: "Filters", ws_filter_n: "Filters ({n} set)", fd_art_frage: "Questions",
+    fd_art_thema: "Approve topics", fd_art_grob: "Approve rough plan", fd_art_plan: "Approve detailed plan", fd_art_aenderung: "Approve changes", fd_art_start: "Start milestone", fd_art_abnahme: "Accept milestones",
+    fd_art_aufgabe: "Accept packages", fd_art_pruefpunkt: "You test", fd_art_vorschlag: "Start agents", fd_nur_pc_titel: "Only on the PC", fd_nur_pc: "Approving only works in the workbench on the PC: {x}", fd_art_eigene: "Your tasks",
+    fd_art_nachricht: "Messages for you", fd_was_beantworten: "answer", fd_was_freigeben: "approve", fd_was_abnehmen: "accept", fd_was_testen: "test", fd_was_starten: "start",
+    fd_was_lesen: "read", fd_was_erledigen: "do", fd_nichts: "Nothing for you.", fd_fehler: "Not everything loaded: {x} – the count may be incomplete.", fd_mehr: "Parked ({g}) · Answered ({b})", fd_geparkt: "Parked ({n})",
+    fd_beantwortet: "Answered ({n})", fd_aelter: "Answered in the last {n} days – the search finds older ones.", fd_weitere: "{n} more ›", fd_empf: "Recommendation: {x}", fd_empf_von: "Recommendation ({von}): {x}", fd_empf_keine: "No recommendation from the lead or co yet",
+    fd_empf_liegen: "leave for now – {g}", fd_empf_liegen_ohne: "leave for now", fd_gegen_keine: "Cross-reader: no objections", fd_gegen_beantwortet1: "Cross-reader: one objection – answered by {v}", fd_gegen_beantwortet: "Cross-reader: {n} objections – answered by {v}", fd_folge: "{n} packages",
+    fd_folge_tage: "{n} packages, about {d} days", fd_ueberarbeitet: "Being revised", fd_wird_ueberarbeitet: "being revised", eg_projekt: "Project", eg_freigaben: "Approvals", eg_auslieferung: "Delivery",
+    eg_benachrichtigung: "Notifications", eg_modelle: "Models and costs", eg_pc: "This PC", eg_benutzer: "Users and permissions", lst_gebaut_buendel: "built, waiting for bundle", lst_gebaut_pruefung: "waiting for review",
+    pjw_t_grob: "Rough plan", pjw_t_meilensteine: "Milestones", pjw_t_pmpakete: "Packages", lst_steht: "stopped", lst_haelt_an: "stopping now", lst_beendet_noch: "still finishing: {x}",
+    lst_alle_stehen: "Paused: everyone has stopped", lst_pause_noch: "Paused – not everyone has stopped yet", lst_headless_paket: "headless package", lst_lauf: "run", lst_lead_aufgaben: "Lead tasks · {n}", lst_la_zugeteilt: "with the lead",
+    lst_la_gelesen: "read, waiting for the run", lst_la_wartet: "comes next", lst_la_planung: "Planning", bt2_auslieferungen: "Releases", bt2_verbrauch: "Usage", bt2_rechner: "Computer",
+    bt2_gesundheit: "Health", bt2_letzte: "Last", bt2_pakete: "{n} packages", bt2_noch_keine: "no version yet", bt2_naechste: "Next", bt2_naechste_auto: "{b} of {n} packages ready, at the latest at {x}",
+    bt2_naechste_hand: "{b} packages ready · bundled by hand", bt2_wartend: "Waiting packages ({n})", bt2_k_gebaut: "Built by", bt2_k_bereit: "Ready since", bt2_headless: "Headless", bt2_keine_wartend: "No package is waiting for the next version.",
+    bt2_woche: "Week", bt2_woche_leer: "not measured yet", bt2_woche_knapp: "lasts until about {x} – renews on {y}", bt2_woche_reicht: "lasts to the end, renews on {x}", bt2_heute: "Today", bt2_listenpreis: "estimate at list price",
+    bt2_meilenstein: "Milestone {n}", bt2_prognose: "forecast about {x} $", bt2_je_tag: "Per day", bt2_heute_kurz: "today", bt2_laufwerk: "Drive {x}", bt2_frei: "{n} GB free",
+    bt2_von: "of {n} GB", bt2_aufraeumen: "See clean-up suggestions", bt2_sicherungen: "Backups", bt2_k_sicherung: "Backup", bt2_k_groesse: "Size", bt2_k_alter: "Age",
+    bt2_keine_sicherung: "No backup yet.", bt2_dienst: "Service", bt2_steht: "stopped", bt2_steht_h: "nothing is assigned or notified", bt2_haengt1: "1 part is stuck", bt2_haengt: "{n} parts are stuck",
+    bt2_laeuft: "running", bt2_laeuft_h: "all parts fine", bt2_datenbank: "Database", bt2_db_ok: "fine", bt2_db_fehler: "check reports errors", bt2_geprueft: "last check {x}",
+    bt2_ausser_haus: "Off-site backup", bt2_nicht_eingerichtet: "not set up", bt2_ausser_haus_h: "a copy in another place – your decision", k_paket: "Package", th2_aenderung_neu: "Changed: {x}", th2_aenderung_weg: "Removed: {x}",
+    th2_aenderung_mehr: "(and {n} more places)", th2_plan_grob: "Rough plan M{m} is waiting for you ›", th2_plan_fein: "Plan M{m} is waiting for you ›", th2_aenderung_mehr1: "(and 1 more place)", e_alt: "old", e_alt_h: "Only applies without agent-free bundles",
+    e_alt_gesperrt: "Does not apply while “Deliver bundles without an agent” is on.", e_verteilen: "Assign packages", e_verteilen_h: "Whether the AMW assigns the next ready package to a free agent itself, suggests it to the lead, or never.", e_verteilen_vorschlag: "suggest to the lead", e_verteilen_an: "assign automatically", e_verteilen_aus: "off",
+    e_veroeffentlichen: "Publish", e_veroeffentlichen_h: "When a delivered version also appears online and on GitHub.", e_veroeffentlichen_meilenstein: "after the milestone is accepted", e_veroeffentlichen_sofort: "right with the delivery", e_buendel_ausliefern: "Deliver bundles without an agent", e_buendel_ausliefern_h: "Whether the AMW takes a finished bundle all the way to live or stops at “ready”; only you can change this.",
+    e_buendel_ausliefern_aus: "up to “ready”", e_buendel_ausliefern_an: "up to live", e_buendel_n: "Bundle from packages", e_buendel_n_h: "A bundle is formed as soon as this many packages are ready.", e_buendel_x_h: "Bundle at the latest after (h)", e_buendel_x_h_h: "At the latest this many hours after the last delivery a bundle is formed, even with fewer packages.",
+    e_planer_grenze: "Daily limit for planners ($)", e_planer_grenze_h: "How much this project's planners may cost per day; 0 = no limit.", e_limit_halt_pc_h: "From this share of the weekly limit the AMW stops all coders and headless runs, in every project; 0 = off.", e_plaetze_pc: "Slots for headless packages", e_plaetze_pc_h: "This many headless packages run on this PC at once across all projects; 0 = no shared limit.", e_projekt_rang: "Project ranking",
+    e_projekt_rang_h: "Project names separated by commas, in the order in which free slots are given out.", e_thema_freigabe: "Topics are approved by", e_thema_freigabe_h: "Who approves a new version of a topic.", e_grobplan_freigabe: "Rough plan is approved by", e_grobplan_freigabe_h: "Who approves a milestone's rough plan.", e_feinplan_freigabe: "Detailed plan is approved by",
+    e_feinplan_freigabe_h: "Who approves a milestone's packages before they start.", e_abschluss_freigabe: "Completion is approved by", e_abschluss_freigabe_h: "Who confirms that a milestone is complete.", e_thema_freigabe_mensch: "you", e_grobplan_freigabe_mensch: "you", e_feinplan_freigabe_mensch: "you",
+    e_abschluss_freigabe_mensch: "you", e_thema_freigabe_colead: "co-developer and lead together", e_grobplan_freigabe_colead: "co-developer and lead together", e_feinplan_freigabe_colead: "co-developer and lead together", e_abschluss_freigabe_colead: "co-developer and lead together", e_ausfall: "Outage after (min)",
+    e_ausfall_h: "How long an agent's session may be ended before the agent counts as out.", e_ruhe: "Ask after quiet time (min)", e_ruhe_h: "This long without activity on the running package, then the AMW asks the agent.", e_eskalation: "Unread to the lead (min)", e_eskalation_h: "How long a question or review request may stay unread before the AMW wakes the lead; 0 = never.", e_fragen_takt: "Questions for you collected every (h)",
+    e_fragen_takt_h: "Questions for you arrive collected at this interval; 0 = right away.", e_fragen_frist: "Deadline for questions to you (h)", e_fragen_frist_h: "A question to you should be answered by then, otherwise the AMW reminds you.", e_abnahme_frist: "Time per acceptance check (min)", e_abnahme_frist_h: "How long an acceptance check may run in the review before it stops.", e_sprachpruefung: "Type check",
+    e_sprachpruefung_h: "Whether the review before the merge checks the code with Pyright.", e_sprachpruefung_auto: "automatically, if set up", e_sprachpruefung_pyright: "always", e_sprachpruefung_aus: "off", e_limit_halt_pc: "Stop at weekly limit, all projects (%)", rh_rechner: "Computer: {x}",
+    bt2_gesamtlauf_gruen: "full test run green", bt2_details: "Details", bt2_gesamtlauf_min: "Full test run {n} min", bt2_gesamtlaeufe: "{n} full test runs", bt2_draussen_konflikt: "{a} was left out (conflict)", bt2_draussen_rot: "{a} was left out (failing test)",
+    bt2_kommt_konflikt: "{a} follows once the conflict is resolved", bt2_kommt_rot: "{a} follows once its test passes", bt2_k_stand: "Status", bt2_fenster: "window", bt2_stand_konflikt: "Conflict, {x} is resolving it", bt2_stand_rot: "Failing test, the worker is fixing it",
+    bt2_stand_im_buendel: "in the bundle", bt2_stand_bereit: "ready", bt2_der_bauer: "the builder", bt2_setzt_zusammen: "merging", bt2_von_paketen: "{n} of {g} packages", bt2_rot_ohne_pakete: "fails even without the packages",
+    bt2_gruen: "green", bt2_danach: "next", bt2_min_von: "{n} of about {g} min", bt2_min: "for {n} min", bt2_wartet_auf_platz: "waiting for a slot", bt2_noch_einmal: "running again, {x}",
+    bt2_liefert_aus: "delivering", bt2_erst_gruen: "only after a green full test run", bt2_lead_klaert: "the lead is looking into it", bt2_rest_geht_weiter: "{n} packages continue", bt2_begonnen: "started {x}, {n} packages merged", bt2_angehalten: "Stopped",
+    bt2_laeuft_gerade: "In progress", bt2_stufe_zusammensetzen: "Merge", bt2_stufe_gesamtlauf: "Full test run", bt2_stufe_ausliefern: "Deliver", bt2_nicht_ausgeliefert: "Not delivered:", bt2_nicht_ausgeliefert_h: "The full test run fails even without the new packages. The lead is looking into it, nothing for you to do.",
+    bt2_bleibt_draussen: "{a} “{x}” is left out:", bt2_konflikt_mit_h: "It changes the same place as {a}. {x} is resolving it, nothing for you to do.", bt2_konflikt_h: "It does not fit the packages before it. {x} is resolving it, nothing for you to do.", bt2_rot_h: "A test fails. The worker is fixing it, the other {n} go out, nothing for you to do.", vt_titel: "Cost per package, waiting and limits", vt_k_headless: "Per package · headless",
+    vt_k_fenster: "Per package · window", vt_k_median_n: "median · {n} packages", vt_k_keine: "nothing measured yet", vt_k_warten: "Waiting per package", vt_k_warten_u: "median of {n} packages · in total {a} before start, {b} after hand-in", vt_k_limits: "Limit events",
+    vt_k_limits_u: "last {x}", vt_k_limits_keine: "none", vt_t_pakete: "Packages", vt_t_agenten: "Agents", vt_t_warten: "Waiting", vt_t_limits: "Limits",
+    vt_t_eignung: "Fit", vt_s_paket: "Package", vt_s_agent: "Agent", vt_s_modell: "Model", vt_s_kosten: "Cost", vt_s_runden: "Turns",
+    vt_s_cache: "Cache read", vt_s_art: "Kind", vt_s_pakete: "Packages", vt_s_median: "Median", vt_s_summe: "Total", vt_s_grund: "Reason",
+    vt_s_anteil: "Share", vt_s_zeit: "Time", vt_s_projekt: "Project", vt_s_was: "What", vt_s_fehler: "Error message", vt_s_typ: "Package type",
+    vt_s_n: "Count", vt_s_ohne: "no rework", vt_s_kosten_med: "Cost (median)", vt_s_dauer_med: "Duration (median)", vt_headless: "Headless", vt_art_headless: "Headless",
+    vt_art_fenster: "Window", vt_alle_agenten: "all agents", vt_luecke: "gap", vt_zu_wenige: "too few", vt_anderes_projekt: "other project", vt_roh_eingabe: "Input",
+    vt_roh_cache_schreiben: "Cache write", vt_roh_cache_lesen: "Cache read", vt_roh_ausgabe: "Output", vt_roh_denken: "Thinking", vt_roh_luecke: "Tokens: gap – a window only reports its cost counter", vt_dauer_h: "{h} h {m} min",
+    vt_dauer_min: "{m} min", vt_g_wartet_pruefung: "Review", vt_g_wartet_stapel: "Bundle and delivery", vt_g_wartet_lauf: "Test run", vt_g_wartet_antwort: "Answer to a question", vt_g_wartet_paket: "Other package",
+    vt_g_ohne_grund: "No reason recorded", vt_l_limit: "Usage limit", vt_l_fuenf: "5-hour limit", vt_l_woche: "Weekly limit", vt_l_rate: "Rate limit", vt_typ_normal: "Headless",
+    vt_typ_test_schreiben: "Headless · write tests", vt_typ_test_ergaenzen: "Headless · add tests", vt_typ_interaktiv: "Window", vt_warten_summe: "{x} of waiting in total across {n} packages: {a} before start, {b} after hand-in until delivery.", vt_leer: "Nothing measured yet.", vt_leer_warten: "No waiting in this period.",
+    vt_leer_limits: "No limit events in this period.", vt_fehlt: "This part could not be read just now – it will be back on the next load.", vt_lk_pakete: "Gaps: windows only report their cost counter, without tokens and turns · lead work on a package is not counted · when two packages are open in one window at once, their cost is approximate.", vt_lk_agenten: "Gaps: cache share only where tokens are measured (headless) · windows without turns.", vt_lk_warten: "For headless packages, the time from “ready” to start and from hand-in to delivery is counted · rework is not waiting.", vt_lk_limits: "Only stops are counted, not warnings before · sessions not signed in to the AMW are missing.",
+    vt_lk_limits_namen: "Not enabled: {x} – only you can enable them (setting limit_projekte).", vt_lk_limits_n: "{n} more projects not enabled – only you can enable them.", vt_lk_eignung: "Measured, not estimated · a row counts from {n} packages · no rework = no second run and no failed review.",
   },
 };
 let sprache = "de", spracheGewaehlt = false;      /* gewählt = im Browser gemerkt oder per Adresse – dann gilt die Vorgabe der Installation nicht */
@@ -3227,7 +3271,6 @@ function projektListe(anker) {
   const mehrRechner = new Set(projekte.map(x => x.rechner).filter(Boolean)).size > 1;
   /* fremd = Projekt eines anderen Rechners: am PC über die Online-Seite (dort auch dirigierbar), online wie jedes andere */
   const oeffnen = p => { hg.remove(); if (p.uid === projekt) { if (zustand.sicht === "projekte") zeige("start"); return; }
-    if (p.rest) { if (API) toast(t("pw_rest_pc"), true); else restDialog(p); return; }   /* A2363: Rest eines gelöschten Projekts */
     if (!p.fern) projektWechseln(p.uid);
     else if (p.online) window.open(p.online, "_blank", "noopener");
     else toast(t("pw_fern_ohne_link"), true); };
@@ -3238,12 +3281,10 @@ function projektListe(anker) {
   const eintrag = p => el("button", { class: "pw-eintrag" + (p.uid === projekt && zustand.sicht !== "projekte" ? " an" : ""), type: "button",
       "data-uid": p.uid, onclick: () => oeffnen(p) },
     el("span", { class: "pw-farbe", style: `background:${farbe(p)}` }),
-    el("span", {}, el("b", {}, p.name, p.fern && !p.rest ? " ↗" : ""), p.rest ? el("small", {}, t("pw_rest")) :
-      [mehrRechner ? p.rechner : null, p.halt ? t("pw_halt") : null,
+    el("span", {}, el("b", {}, p.name, p.fern ? " ↗" : ""), [mehrRechner ? p.rechner : null, p.halt ? t("pw_halt") : null,
       p.erreichbar === false ? t("pw_weg") : null].some(Boolean) ? el("small", {}, [mehrRechner ? p.rechner : null, p.halt ? t("pw_halt") : null,
       p.erreichbar === false ? t("pw_weg") : null].filter(Boolean).join(" · ")) : null),
-    /* A2363 (TL P1138): „Entfernen“ als kleiner Knopf erkennbar – nur am PC, online entfernt man Reste nicht */
-    p.rest ? (API ? el("span") : el("span", { class: "klein-knopf pw-rest-k" }, t("pw_rest_k"))) : zahl(fuer(p)));
+    zahl(fuer(p)));
   const alleZeile = projekte.length > 1 ? el("button", { class: "pw-eintrag kz-alle" + (zustand.sicht === "projekte" ? " an" : ""), type: "button",
       onclick: () => { hg.remove(); zeige("projekte"); } },
     el("span", { class: "pw-farbe", style: "background:var(--leise)" }), el("span", {}, el("b", {}, t("kz_alle"))),
@@ -3259,25 +3300,6 @@ function projektListe(anker) {
   const hg = el("div", { class: "dialog-hg pw-hg", onclick: e => { if (e.target === hg) hg.remove(); } }, liste);
   document.body.append(hg);
   (liste.querySelector(".pw-eintrag.an") || liste.querySelector(".pw-eintrag"))?.focus();
-}
-/* A2363: Reste eines gelöschten Projekts im Online-Speicher entfernen – dieselbe Abfrage mit dem Namen wie beim Löschen; der
-   Mensch klickt, vorher wird gesichert (KR17). */
-function restDialog(p) {
-  const eingabe = el("input", { type: "text", autocomplete: "off", spellcheck: "false", placeholder: p.name, "aria-label": t("plo_eintippen", { x: p.name }) });
-  const meldung = el("div", { class: "pl-meldung" });
-  const los = el("button", { class: "klein-knopf rot", type: "button", disabled: true, onclick: async () => {
-    los.disabled = true; eingabe.disabled = true;
-    try {
-      const r = await schicken("/api/projekt/rest-entfernen", { uid: p.uid, bestaetigung: eingabe.value.trim() });
-      meldung.replaceChildren(...String(r.text || "").split("\n").filter(z => z.trim()).map(z => el("p", { style: "margin:0 0 4px;overflow-wrap:anywhere" }, z)));
-      toast(t("pw_rest_ok", { x: p.name }));
-      projekte = projekte.filter(x => x.uid !== p.uid);
-    } catch (e) { toast(t("fehler", { x: e.message }), true); eingabe.disabled = false; los.disabled = eingabe.value.trim() !== p.name; }
-  } }, t("pw_rest_los"));
-  eingabe.addEventListener("input", () => { los.disabled = eingabe.value.trim() !== p.name; });
-  dialog(t("pw_rest_titel", { x: p.name }), el("div", { class: "pw-rest" }, el("p", { class: "leise" }, t("pw_rest_h")),
-    el("label", {}, t("plo_eintippen", { x: p.name })), eingabe, el("div", { class: "aktionen" }, los), meldung));
-  eingabe.focus();
 }
 /* Schritt-für-Schritt-Hilfe – ein Baustein für alle Themen. Inhalt: doc/hilfe/<thema>.md (Deutsch) und doc/hilfe/en/
    (Englisch) in festem Aufbau; am PC und online unter derselben Adresse hilfe/<thema>.<sprache>.json (→ amw/hilfen.py,
@@ -3617,11 +3639,9 @@ function zeige(sicht, still = false) {
   if (sicht === "fragen") return zuFuerDich();                          /* A2113: der EINE Ort – alte Adressen (Nachrichten, Push, online) führen hin */
   if (sicht.startsWith("einstellungen-")) { zustand.einstGruppe = sicht.slice(14); zustand.einstOffen = true; return zeige("einstellungen", still); }   /* A2166: #einstellungen-pc … */
   if (sicht === "verlauf") { zustand.pwVerlaufAlle = true; zustand.pwOffen = true; return zeige("projektweg", still); }   /* A2084: der Verlauf steht im Projektweg (alle Schritte) */
-  lsTauschAbbrechen();                                                  /* A2217: ein laufender stiller Neubau zählt nicht mehr */
   if (!still) { wechselNr++; seitenNr++; }                              /* A1907: was die vorige Seite noch lädt, zeichnet nicht mehr */
   ruhig = still;
   const pos = [$("#inhalt").scrollTop, window.scrollY];
-  const tauschen = still && zustand.sicht === sicht && sicht === "start";   /* A2217: Leitstand still – nur Geändertes tauschen */
   const offen = still && zustand.sicht === sicht        /* still neu gezeichnet: aufgeklappte Abschnitte bleiben offen */
     ? new Set([...$("#inhalt").querySelectorAll("details[open] > summary")].map(s => s.textContent)) : null;
   zustand.sicht = sicht;
@@ -3633,9 +3653,7 @@ function zeige(sicht, still = false) {
   try { localStorage.setItem(ablage("amw-sicht"), sicht); } catch (e) {}
   if (location.hash !== "#" + sicht) history[still ? "replaceState" : "pushState"](null, "", "#" + sicht);   /* Zurück-Knopf */
   kzKnopf();                                                            /* A2014: „Alle Projekte“ im Kopf nur in der Gesamtsicht */
-  const sichten = ({ projekte: sichtProjekte, start: sichtStart, nachrichten: sichtNachrichten, fragen: sichtFragen, planung: sichtPlanung, projektweg: sichtProjektweg, verlauf: sichtVerlauf, arbeit: sichtArbeit, teamchat: sichtTeamchat, runde: sichtRunde, wissen: sichtWissen, themen: sichtThemen, termine: sichtTermine, dokumente: sichtDokumente, ergebnisse: sichtDokumente, betrieb: sichtBetrieb, releases: sichtReleases, einstellungen: sichtEinstellungen });
-  const sichtFn = sichten[sicht] || sichtStart;
-  const fertig = tauschen ? lsStillTauschen(sichtFn) : sichtFn();
+  const fertig = ({ projekte: sichtProjekte, start: sichtStart, nachrichten: sichtNachrichten, fragen: sichtFragen, planung: sichtPlanung, projektweg: sichtProjektweg, verlauf: sichtVerlauf, arbeit: sichtArbeit, teamchat: sichtTeamchat, runde: sichtRunde, wissen: sichtWissen, themen: sichtThemen, termine: sichtTermine, dokumente: sichtDokumente, ergebnisse: sichtDokumente, betrieb: sichtBetrieb, releases: sichtReleases, einstellungen: sichtEinstellungen }[sicht] || sichtStart)();
   if (!still) { $("#inhalt").scrollTop = 0; return fertig; }
   return Promise.resolve(fertig).then(() => {
     if (offen?.size) for (const s of $("#inhalt").querySelectorAll("details > summary")) if (offen.has(s.textContent)) s.parentElement.open = true;
@@ -5226,7 +5244,7 @@ async function themaDialog(id) {
 }
 /* A1896 (D1319, W2429–W2431): Themen – ein Status je Thema, der Text als Ganzes, nur die gerade möglichen Handlungen.
    Was intern zwischen AMW und Agenten läuft (Beschlüsse, Gegenlesen, Fassungen), zeigt diese Ansicht nicht. Handy: erst die Liste. */
-const TH_VORRANG = ["markiert", "dich", "ja", "pruefen", "frei", "arbeit"];   /* A2351: „ja“ = wartet auf das Ja des Prüfers */          /* D1326 A16: die Sortierung folgt dem Vorrang */
+const TH_VORRANG = ["markiert", "dich", "pruefen", "frei", "arbeit"];          /* D1326 A16: die Sortierung folgt dem Vorrang */
 const thRang = z => TH_VORRANG.indexOf(z.markiert ? "markiert" : z.status);
 async function sichtThemen() {
   const m = rahmen(t("n_themen"));
@@ -5259,7 +5277,7 @@ async function sichtThemen() {
   let offen = zustand.themaOffen ?? (schmal ? null : liste[0].id);                     /* Auflage (a): am Handy zuerst die Liste */
   const raster = el("div", { class: "th-raster" + (zustand.themaOffen ? " offen" : "") });
   const links = el("div", { class: "th-liste" }), rechts = el("div", { class: "th-thema" });
-  const etikett = z => el("span", { class: "th-status " + (z.markiert ? "loeschen" : z.status) }, z.markiert ? t("th2_markiert") : thStatus(z));
+  const etikett = z => el("span", { class: "th-status " + (z.markiert ? "loeschen" : z.status) }, z.markiert ? t("th2_markiert") : t("th2_" + z.status));
   const zeichneListe = () => links.replaceChildren(...liste.map(x => el("div", {
     class: "th-zeile" + (x.id === offen ? " gewaehlt" : "") + (x.zustand.markiert ? " markiert" : ""), "data-th": x.id,
     onclick: () => { offen = x.id; zustand.themaOffen = x.id; raster.classList.add("offen"); zeichneListe(); zeichneThema(); } },
@@ -5307,13 +5325,13 @@ async function sichtThemen() {
       el("div", { class: "th-kopf" }, el("button", { class: "klein-knopf th-zur-liste", type: "button",
         onclick: () => { zustand.themaOffen = null; offen = null; raster.classList.remove("offen"); zeichneListe(); } }, "‹ " + t("n_themen")),
         el("h2", {}, s.name), etikett(z)),
-      el("div", { class: "th-knoepfe" }, ...knoepfe), kasten,                                  /* A2351: Knöpfe gleich unter der Statuszeile, am Handy vor allem anderen */
       z.grund ? el("div", { class: "th-grund" }, t("th2_grund", { x: z.grund })) : null,           /* Auflage (c): Grund als Fakt */
+      (z.ja_fehlt || []).length ? el("div", { class: "th-grund" }, t("th2_ja_fehlt", { x: z.ja_fehlt.join(", ") })) : null,   /* A1937 */
       z.nur_mensch ? el("div", { class: "th-grund" }, t("th2_nur_mensch")) : null,
       z.gegenlesen ? el("div", { class: "th-grund" }, thLiest(z.gegenlesen)) : null,                /* A1914: wer, seit wann */
       z.einwaende_offen ? el("div", { class: "th-grund th-einwaende" }, thEinw(z.einwaende_offen)) : null,   /* A2305: kein Knopf, der Pfleger ist dran */
       !z.gegenlesen && s.gegengelesen ? el("details", { class: "th-gegengelesen", "data-th-gegen": s.gegengelesen.fassung,   /* A1914: danach das Ergebnis */
-        open: s.gegengelesen.offen ? true : null },                                            /* A2305, A2351: offene Einwände gleich sichtbar, beantwortete zugeklappt */
+        open: s.gegengelesen.offen || s.gegengelesen.antwort ? true : null },                  /* A2305: Einwände offen oder beantwortet – gleich sichtbar */
         el("summary", { class: "sehrleise" }, t("th2_gegengelesen", { n: s.gegengelesen.fassung, m: s.gegengelesen.modell || "–",
           k: typeof s.gegengelesen.usd === "number" ? s.gegengelesen.usd.toFixed(2) + " $" : t("th2_kosten_unbekannt") })),
         s.gegengelesen.fehler ? el("p", { class: "leise" }, t("th2_gegen_fehler", { x: s.gegengelesen.fehler }))
@@ -5321,6 +5339,7 @@ async function sichtThemen() {
         s.gegengelesen.antwort ? el("div", { class: "th-antwort", "data-th-antwort": "1" },                /* A2305: Antwort des Pflegers */
           el("div", { class: "sehrleise" }, t("th2_antwort", { v: s.gegengelesen.antwort.von })),
           el("div", { class: "md" }, markdown(s.gegengelesen.antwort.text || ""))) : null) : null,
+      el("div", { class: "th-knoepfe" }, ...knoepfe), kasten,
       el("div", { class: "th-text md" }, text ? markdown(text) : el("p", { class: "leise" }, t("th2_ohne_text")))].filter(Boolean));
   }
   zeichneListe(); zeichneThema();
@@ -5413,7 +5432,7 @@ function pwKonzept(d) {
       API ? null : el("div", { class: "aktionen" }, pwKnopf(t("bst_weg"), bestandDialog))))];
   const teile = [el("div", { class: "pjw-liste" }, k.themen.map(x => el("div", { class: "pjw-zeile", "data-th": x.id, onclick: () => pwOeffne({ art: "thema", id: x.id }) },
     el("span", { class: "pjw-nr" }, `TH${x.id}`), el("span", {}, x.name),
-    pwStatus(x.markiert ? t("th2_markiert") : thStatus({ ...x, status: x.status || "arbeit" }), x.status === "dich" ? "dran" : x.status === "frei" ? "frei" : ""))))];
+    pwStatus(x.markiert ? t("th2_markiert") : t("th2_" + (x.status || "arbeit")), x.status === "dich" ? "dran" : x.status === "frei" ? "frei" : ""))))];
   if (!k.zu) teile.push(el("div", { class: "leise" }, t("pjw_k_erst", { n: k.n, g: k.g }), " ",
     el("a", { class: "verweis", href: "#themen", onclick: e => { e.preventDefault(); zeige("themen"); } }, t("pjw_zu_themen"))));
   else if (k.bestand) teile.push(el("div", { class: "leise" }, pwN("pjw_k_bestand", k.bestand)));   /* A2061: A2030 kennt keine Übernahme */
@@ -5807,10 +5826,6 @@ function pwAuftragMehr(p) {
 }
 function pwOeffne(was) { zustand.pwFenster = was; pwFensterZeichnen(); }
 /* Grund ohne Freigeben-Knopf in einem Satz – Themen-Seite und Projektweg (A2345) zeigen dieselben Texte */
-/* A2351 (W2527): Status eines Themas als Wort – „wartet auf Ja: Lead“ nennt, wessen Ja vor dem Menschen fehlt (kein Knopf bis dahin) */
-function thStatus(z) {
-  return z.status === "ja" ? t("th2_ja", { x: (z.ja_warten || []).map(r => r === "co" ? t("co_entwickler") : "Lead").join(", ") }) : t("th2_" + z.status);
-}
 function thLiest(g) { return t("th2_gegenlesen", { z: new Date(g.seit_utc).toLocaleTimeString(gebiet(), { hour: "2-digit", minute: "2-digit" }) }); }
 function thEinw(e) {
   return e.an_dich ? t("th2_einwaende_an_dich", { n: e.anzahl })                                           /* TH163 F4 (c) */
@@ -5866,7 +5881,7 @@ function pwFensterZeichnen() {
     el("div", { class: "pjw-felder" }, felder.flatMap(([k, v]) => [el("span", {}, k), el("span", {}, v)]))];
   if (w.art === "thema") {
     const x = d.konzept.themen.find(y => y.id === w.id) || {};
-    if (x.status === "ja") teile.push(el("div", { class: "th-grund" }, thStatus(x)));          /* A2351 (W2527, ersetzt A2331): wer vor dem Menschen dran ist */
+    if ((x.ja_fehlt || []).length) teile.push(el("div", { class: "th-grund" }, t("th2_ja_fehlt", { x: x.ja_fehlt.join(", ") })));   /* A2331: nur angezeigt */
     if (x.gegenlesen) teile.push(el("div", { class: "th-grund" }, thLiest(x.gegenlesen)));                  /* A2345: warum (noch) kein Knopf */
     if (x.einwaende_offen) teile.push(el("div", { class: "th-grund th-einwaende" }, thEinw(x.einwaende_offen)));
     if (x.freigeben && !API) teile.push(pwHandlungen(pwKnopf(t("th2_h_freigeben"), async () => {   /* A2331: der Mensch gibt auch im Projektweg frei */
@@ -7957,16 +7972,13 @@ async function sichtBetrieb() {
 }
 function btAuslieferungen(m, d, s) {
   const a = s.auslieferungen || {}, l = a.letzte, n = a.naechste, ab = a.ablauf;
-  const q = d.p_quote;                                 /* A2004: Anteil Headless, Ziel ≥ 50 % – hierher aus dem alten Betrieb */
   m.append(el("div", { class: "messer zeile-reveal" },
     btKarte(t("bt2_letzte"), l ? l.version : "–", l ? [seit(l.zeit_utc), l.pakete ? t("bt2_pakete", { n: l.pakete }) : null,
       l.amw ? t("bt2_gesamtlauf_gruen") : null].filter(Boolean).join(" · ") : t("bt2_noch_keine"),
       { schluessel: "letzte", nach: l && l.amw ? btLetzteMehr(l) : null }),
     ab ? btAblaufKarte(ab) : btKarte(t("bt2_naechste"), n && n.version ? n.version : "–", !n ? "" : n.automatisch
       ? t("bt2_naechste_auto", { b: n.bereit, n: n.n, x: btUhr(n.spaetestens_utc) }) : t("bt2_naechste_hand", { b: n.bereit }),
-      { schluessel: "naechste", nach: n && n.kommt && n.kommt.length ? el("div", { class: "sehrleise" }, n.kommt.map(k => t("bt2_kommt_" + k.art, { a: `A${k.id}` })).join(" · ")) : null }),
-    q ? btKarte(t("bt_p"), q.n ? `${Math.round(q.anteil * 100)} %` : "–", q.n ? t("bt_p_h", { p: q.p, n: q.n, z: Math.round(q.ziel * 100) })
-      : t("bt_p_leer", { z: Math.round(q.ziel * 100) }), { schluessel: "p-quote", farbe: q.n && q.anteil < q.ziel ? "bernstein" : "" }) : null));   /* A2004: unter dem Ziel */
+      { schluessel: "naechste", nach: n && n.kommt && n.kommt.length ? el("div", { class: "sehrleise" }, n.kommt.map(k => t("bt2_kommt_" + k.art, { a: `A${k.id}` })).join(" · ")) : null })));
   if (ab) btAblaufHinweise(m, ab);
   const w = a.wartend || [];
   m.append(el("h2", {}, t("bt2_wartend", { n: w.length })), w.length
@@ -8018,6 +8030,11 @@ function btAblaufHinweise(m, ab) {
       : t("bt2_rot_h", { n: ab.drin.length })));
   if (k.length) m.append(el("div", { class: "bt-hinweise" }, k));
 }
+/* A2004: Anteil Headless (7 Tage), Ziel ≥ 50 %, unter dem Ziel Bernstein. A2240: dieselbe Karte, jetzt nur unter Verbrauch. */
+function btQuote(q) {
+  return q ? btKarte(t("bt_p"), q.n ? `${Math.round(q.anteil * 100)} %` : "–", q.n ? t("bt_p_h", { p: q.p, n: q.n, z: Math.round(q.ziel * 100) })
+    : t("bt_p_leer", { z: Math.round(q.ziel * 100) }), { schluessel: "p-quote", farbe: q.n && q.anteil < q.ziel ? "bernstein" : "" }) : null;
+}
 function btVerbrauch(m, d, s) {
   const w = s.woche, ms = s.meilenstein;
   const v = d.verbrauch || { tage: [], agenten: {} }, namen = Object.keys(v.agenten);
@@ -8027,7 +8044,8 @@ function btVerbrauch(m, d, s) {
     btKarte(t("bt2_woche"), w ? `${Math.round(w.wert)} %` : "–", !w ? t("bt2_woche_leer") : w.knapp ? t("bt2_woche_knapp", { x: tmZeit(w.leer_utc), y: tmZeit(w.reset_utc) })   /* A2213: neu am <Reset> */
       : t("bt2_woche_reicht", { x: btTag(w.reset_utc) }), { farbe: w && w.knapp ? "bernstein" : "", balken: w ? w.wert : null, schluessel: "woche" }),
     btKarte(t("bt2_heute"), `${heute.toFixed(0)} $`, t("bt2_listenpreis"), { schluessel: "heute" }),
-    ms ? btKarte(t("bt2_meilenstein", { n: ms.nr }), `${ms.bisher.toFixed(0)} $`, t("bt2_prognose", { x: ms.prognose.toFixed(0) }), { schluessel: "meilenstein" }) : null));
+    ms ? btKarte(t("bt2_meilenstein", { n: ms.nr }), `${ms.bisher.toFixed(0)} $`, t("bt2_prognose", { x: ms.prognose.toFixed(0) }), { schluessel: "meilenstein" }) : null,
+    btQuote(d.p_quote)));
   const hoch = Math.max(1, ...jeTag);
   m.append(el("h2", {}, t("bt2_je_tag")), jeTag.length ? el("div", { class: "bt-tage", role: "img", "aria-label": t("bt2_je_tag") },
     v.tage.map((x, i) => el("div", { class: "bt-tag" + (i === v.tage.length - 1 ? " heute" : ""), title: `${jeTag[i].toFixed(2)} $` },
@@ -8037,6 +8055,122 @@ function btVerbrauch(m, d, s) {
   if (!API) anlassTeil(m);                           /* Wofür das Geld geht (A1642) – nur am PC */
   else if (namen.length) m.append(el("h2", {}, t("verbrauch")), tabelle(["k_agent", "k_summe"],
     namen.sort().map(k => [k, Object.values(v.agenten[k]).reduce((a, b) => a + b, 0).toFixed(2) + " $"])));
+  vtTeil(m);                                         /* A2240: Tokens gehen hier auf – kein eigener Reiter */
+}
+/* A2240 (Kleinprobe A2239 D2230 v2, Variante A, TH168): alles Messbare unter Verbrauch – Kosten je Paket und Agent mit Rohwerten,
+   Wartezeit je Grund, Limit-Ereignisse der freigeschalteten Projekte und die gemessene Eignung. Was fehlt, heißt „Lücke“, nie 0. */
+const VT_TEILE = ["pakete", "agenten", "warten", "limits", "eignung"];
+const vtGeld = x => x == null ? "–" : x.toLocaleString(gebiet(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " $";
+const vtZahl = x => x == null ? "–" : x.toLocaleString(gebiet());
+const vtProzent = x => x == null ? null : `${Math.round(x * 100)} %`;
+function vtDauer(s) {
+  if (s == null) return "–";
+  const min = Math.round(s / 60);
+  return min >= 60 ? t("vt_dauer_h", { h: Math.floor(min / 60), m: String(min % 60).padStart(2, "0") }) : t("vt_dauer_min", { m: min });
+}
+const vtLuecke = () => el("span", { class: "etikett vt-luecke" }, t("vt_luecke"));
+function vtModell(m) {                                 /* „opus/medium“ → „Opus · medium“, „haiku,opus“ → „Haiku, Opus“ */
+  if (!m) return "–";
+  return m.split(",").map(x => { const [n, s] = x.split("/"); const g = n ? n[0].toUpperCase() + n.slice(1) : "?"; return s ? `${g} · ${s}` : g; }).join(", ");
+}
+function vtLimitArt(z) {
+  const f = String(z.fenster || "").toLowerCase();
+  if (z.art === "rate_limit") return t("vt_l_rate");
+  return t(f.includes("five") || f === "5h" ? "vt_l_fuenf" : f.includes("seven") || f === "7t" ? "vt_l_woche" : "vt_l_limit");
+}
+const vtZeit = utc => utc ? new Date(utc).toLocaleString(gebiet(), { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) : "–";
+const vtFuss = (...x) => el("p", { class: "sehrleise vt-luecken" }, x.filter(Boolean).join(" · "));
+function vtTeil(m) {
+  const tage = zustand.vtTage === 30 ? 30 : 7;
+  const ziel = el("div", { class: "vt", id: "vt" }, el("div", { class: "sehrleise" }, "…"));
+  const wahl = el("div", { class: "reiter anl-tage vt-tage" }, [7, 30].map(n => el("button", { type: "button", class: n === tage ? "an" : "", "data-tage": n,
+    onclick: () => { zustand.vtTage = n; zeige("betrieb", true); } }, t("anl_tage", { n }))));
+  m.append(el("h2", {}, t("vt_titel"), hilfeKnopf("verbrauch")), wahl, ziel);
+  holen("/api/verbrauch/tokens?tage=" + tage).then(d => vtZeichnen(ziel, d))
+    .catch(e => ziel.replaceChildren(el("div", { class: "leer" }, String(e.message || e))));
+}
+function vtZeichnen(ziel, d) {
+  const k = d.kosten || {}, w = d.warten, l = d.limits;
+  const karte = (art) => { const x = k[art] || {}; return btKarte(t("vt_k_" + art), x.n ? vtGeld(x.median) : "–",
+    x.n ? t("vt_k_median_n", { n: x.n }) : t("vt_k_keine"), { schluessel: "vt-" + art }); };
+  const lz = l ? l.zeilen : [];
+  ziel.replaceChildren(el("div", { class: "messer zeile-reveal" }, karte("headless"), karte("fenster"),
+    btKarte(t("vt_k_warten"), w && w.pakete ? vtDauer(w.median_s) : "–", w && w.pakete
+      ? t("vt_k_warten_u", { n: w.pakete, a: vtDauer(w.phasen.vor_start), b: vtDauer(w.phasen.nach_abgabe) }) : t("vt_k_keine"), { schluessel: "vt-warten" }),
+    btKarte(t("vt_k_limits"), l ? String(lz.length) : "–", lz.length ? t("vt_k_limits_u", { x: vtZeit(lz[0].zeit_utc) }) : t("vt_k_limits_keine"),
+      { schluessel: "vt-limits" })));
+  const teil = VT_TEILE.includes(zustand.vtTeil) ? zustand.vtTeil : "pakete";
+  const inhalt = el("div", { class: "vt-inhalt" });
+  const reiter = el("div", { class: "reiter vt-teile" }, VT_TEILE.map(x => el("button", { type: "button", class: x === teil ? "an" : "", "data-teil": x,
+    onclick: ev => { zustand.vtTeil = x; reiter.querySelectorAll("button").forEach(b => b.classList.toggle("an", b === ev.currentTarget)); vtInhalt(inhalt, d, x); } },
+    t("vt_t_" + x))));
+  ziel.append(reiter, inhalt);
+  vtInhalt(inhalt, d, teil);
+}
+function vtInhalt(ziel, d, teil) {
+  const fehlt = d[teil === "agenten" ? "agenten" : teil] == null;
+  if (fehlt) { ziel.replaceChildren(el("div", { class: "leer" }, t("vt_fehlt"))); return; }
+  ({ pakete: vtPakete, agenten: vtAgenten, warten: vtWarten, limits: vtLimits, eignung: vtEignung }[teil])(ziel, d);
+}
+function vtRoh(z) {
+  const roh = ["eingabe", "cache_schreiben", "cache_lesen", "ausgabe", "denken"];
+  if (!z.headless && roh.every(r => z[r] == null)) return el("div", { class: "sehrleise vt-roh" }, t("vt_roh_luecke"));
+  return el("div", { class: "vt-roh" }, roh.map(r => el("span", {}, el("span", { class: "sehrleise" }, t("vt_roh_" + r)), " ",
+    z[r] == null ? vtLuecke() : el("b", {}, vtZahl(z[r])))));
+}
+function vtPakete(ziel, d) {
+  const alle = d.pakete;
+  if (!alle.length) { ziel.replaceChildren(el("div", { class: "leer" }, t("vt_leer"))); return; }
+  const wer = z => z.headless ? t("vt_headless") : (z.agent || "–");
+  const namen = [...new Set(alle.map(wer))].sort();
+  const auswahl = el("select", { class: "vt-wahl", "aria-label": t("vt_s_agent") }, el("option", { value: "" }, t("vt_alle_agenten")),
+    namen.map(n => el("option", { value: n }, n)));
+  auswahl.value = namen.includes(zustand.vtAgent) ? zustand.vtAgent : "";
+  const tab = el("div");
+  const fuellen = () => {
+    const zs = alle.filter(z => !auswahl.value || wer(z) === auswahl.value);
+    tab.replaceChildren(tabelle(["vt_s_paket", "vt_s_agent", "vt_s_modell", "vt_s_kosten", "vt_s_runden", "vt_s_cache"], zs.map(z => [
+      el("details", { class: "vt-paket" }, el("summary", {}, el("span", { class: "ref" }, `A${z.aufgabe_id}`), " ", z.titel), vtRoh(z)),
+      wer(z), vtModell(z.modell), vtGeld(z.usd), z.runden == null ? vtLuecke() : vtZahl(z.runden),
+      z.cache_anteil == null ? vtLuecke() : vtProzent(z.cache_anteil)]), "vt-tab vt-pakete"));
+  };
+  auswahl.onchange = () => { zustand.vtAgent = auswahl.value; fuellen(); };
+  fuellen();
+  ziel.replaceChildren(el("div", { class: "vt-filter" }, auswahl), tab, vtFuss(t("vt_lk_pakete")));
+}
+function vtAgenten(ziel, d) {
+  if (!d.agenten.length) { ziel.replaceChildren(el("div", { class: "leer" }, t("vt_leer"))); return; }
+  ziel.replaceChildren(tabelle(["vt_s_agent", "vt_s_art", "vt_s_pakete", "vt_s_median", "vt_s_summe", "vt_s_cache"], d.agenten.map(a => [
+    a.art === "headless" ? t("vt_headless") : a.agent, t("vt_art_" + a.art), vtZahl(a.pakete), vtGeld(a.median), vtGeld(a.summe),
+    a.cache_anteil == null ? vtLuecke() : vtProzent(a.cache_anteil)]), "vt-tab vt-agenten"), vtFuss(t("vt_lk_agenten")));
+}
+function vtWarten(ziel, d) {
+  const w = d.warten;
+  if (!w.gruende.length) { ziel.replaceChildren(el("div", { class: "leer" }, t("vt_leer_warten"))); return; }
+  const ges = w.summe_s || 1;
+  ziel.replaceChildren(
+    el("p", { class: "leise" }, t("vt_warten_summe", { x: vtDauer(w.summe_s), n: w.pakete, a: vtDauer(w.phasen.vor_start), b: vtDauer(w.phasen.nach_abgabe) })),
+    tabelle(["vt_s_grund", "vt_s_summe", "vt_s_anteil"], w.gruende.map(g => [t("vt_g_" + g.grund), vtDauer(g.s),
+      el("span", { class: "anl-anteil" }, el("i", { style: `width:${Math.max(1, Math.round(g.s / ges * 100))}%` }), ` ${Math.round(g.s / ges * 100)} %`)]), "vt-tab vt-warten"),
+    vtFuss(t("vt_lk_warten")));
+}
+function vtLimits(ziel, d) {
+  const l = d.limits, aus = l.nicht_freigeschaltet;
+  const gesperrt = typeof aus === "number" ? (aus ? t("vt_lk_limits_n", { n: aus }) : null)
+    : aus.length ? t("vt_lk_limits_namen", { x: aus.join(", ") }) : null;
+  ziel.replaceChildren(l.zeilen.length
+    ? tabelle(["vt_s_zeit", "vt_s_projekt", "vt_s_agent", "vt_s_was", "vt_s_fehler"], l.zeilen.map(z => [vtZeit(z.zeit_utc),
+        z.projekt || t("vt_anderes_projekt"), z.agent || "–", vtLimitArt(z), z.fehler ? el("span", { class: "mono sehrleise vt-fehler" }, z.fehler) : "–"]), "vt-tab vt-limits")
+    : el("div", { class: "leer" }, t("vt_leer_limits")),
+    vtFuss(gesperrt, t("vt_lk_limits")));
+}
+function vtEignung(ziel, d) {
+  const e = d.eignung;
+  if (!e.zeilen.length) { ziel.replaceChildren(el("div", { class: "leer" }, t("vt_leer"))); return; }
+  const typ = x => { const k = "vt_typ_" + String(x).replace(/-/g, "_"); const s = t(k); return s === k ? x : s; };
+  ziel.replaceChildren(tabelle(["vt_s_modell", "vt_s_typ", "vt_s_n", "vt_s_ohne", "vt_s_kosten_med", "vt_s_dauer_med"], e.zeilen.map(z => [
+    vtModell(z.modell), typ(z.pakettyp), vtZahl(z.n), z.genug ? (vtProzent(z.ohne_anteil) || "–") : el("span", { class: "sehrleise" }, t("vt_zu_wenige")),
+    vtGeld(z.kosten_median), vtDauer(z.dauer_median_s)]), "vt-tab vt-eignung"), vtFuss(t("vt_lk_eignung", { n: e.min_n })));
 }
 function btRechner(m, d, s) {
   const r = s.rechner || {};
@@ -8674,21 +8808,11 @@ async function sichtEinstellungen() {
       const n = Object.values(v.zeilen || {}).reduce((a, b) => a + b, 0);
       const eingabe = el("input", { type: "text", autocomplete: "off", spellcheck: "false", placeholder: v.projekt, "aria-label": t("plo_eintippen", { x: v.projekt }) });
       const los = el("button", { class: "klein-knopf rot", type: "button", disabled: true }, t("plo_los", { x: v.projekt }));
-      /* A2363 Punkt 5 (Marcel 15:56): „1 = nur auf diesem Rechner“ / „2 = überall“ – nur, wenn online etwas liegt; bei einem Rechner 2 */
-      const mitOnline = !!(v.online && !v.online.fehler && Object.keys(v.online.zeilen || {}).length);
-      const wahl = mitOnline ? el("div", { class: "pl-wahl", role: "radiogroup", "aria-label": t("plo_wahl") },
-        ...[["hier", "plo_wahl_1", v.vorgabe_ueberall === false], ["ueberall", "plo_wahl_2", v.vorgabe_ueberall === true]].map(([w, k, an]) =>
-          el("label", { style: "display:flex;gap:8px;align-items:center;margin:2px 0" },
-            el("input", { type: "radio", name: "pl-wo", value: w, ...(an ? { checked: true } : {}) }), t(k)))) : null;
-      /* Rechner-Zahl unbekannt (vorgabe_ueberall null): nichts vorgewählt – erst wählen, dann löschen */
-      const pruefen = () => { los.disabled = eingabe.value.trim() !== v.projekt || !!(wahl && !wahl.querySelector("input:checked")); };
-      eingabe.addEventListener("input", pruefen);
-      wahl?.addEventListener("change", pruefen);
+      eingabe.addEventListener("input", () => { los.disabled = eingabe.value.trim() !== v.projekt; });
       los.addEventListener("click", () => einmalTun("projekt-loeschen", async () => {
         los.disabled = true; eingabe.disabled = true;
         try {
-          const wo = wahl?.querySelector("input:checked")?.value;
-          const r = await schicken("/api/projekt/loeschen", { bestaetigung: eingabe.value.trim(), ...(wo ? { ueberall: wo === "ueberall" } : {}) });
+          const r = await schicken("/api/projekt/loeschen", { bestaetigung: eingabe.value.trim() });
           try { localStorage.removeItem("amw-projekt"); } catch (e) {}
           toast(t("plo_ok", { x: r.projekt }));
           inhalt.replaceChildren(el("div", { class: "pl-meldung" }, ...String(r.text || "").split("\n").filter(z => z.trim())
@@ -8701,10 +8825,6 @@ async function sichtEinstellungen() {
           ...Object.entries(v.zeilen || {}).sort((a, b) => b[1] - a[1]).map(([tab, z]) => el("div", { class: "sehrleise" }, `${tab}: ${z}`))),
         ...(Object.keys(v.geleert || {}).length ? [el("p", { class: "leise", style: "margin:0 0 6px;font-size:12px" },
           t("plo_geleert", { n: Object.values(v.geleert).reduce((a, b) => a + b, 0) }))] : []),
-        /* A2363: was online zum Projekt liegt, gehört zum selben Löschen */
-        ...(v.online?.fehler ? [el("p", { class: "leise", style: "margin:0 0 6px;font-size:12px" }, t("plo_online_fehler", { x: v.online.fehler }))]
-          : v.online && Object.keys(v.online.zeilen || {}).length ? [el("p", { class: "pl-online", style: "margin:0 0 6px" },
-            t("plo_online", { n: Object.values(v.online.zeilen).reduce((a, b) => a + b, 0) })), wahl] : []),
         ...(v.ordner || []).map(o => el("div", { class: "sehrleise", style: "font-size:12px" },
           t({ mcp_schluessel: "plo_schluessel", projektordner: "plo_projektordner", dokumente: "plo_dokumente" }[o.was] || "plo_bleibt", { x: o.pfad }))),
         el("p", { class: "leise", style: "margin:8px 0" }, t("plo_sicherung")),
@@ -9037,9 +9157,6 @@ function lsZeile(x, unten, warten) {
 /* A2162: „wartet auf dich“ nur bei Gründen beim Menschen (Bernstein – Handlungsbedarf); sonst ruhig „wartet: <Grund kurz>“ */
 function lsWartet(p) {
   if (p.wartet_mensch) return el("span", { class: "bernstein-text ls-wartet-dich" }, t("lst_wartet_dich"));
-  const g = p.gesperrt;                                /* A2217: der Wächter hat den Start abgewiesen – sein Grund, nichts neu gerechnet */
-  if (!p.wartet_grund && g) return el("span", { class: "ls-wartet" }, t("lst_wartet_grund", { x: g.bis
-    ? t("lst_gesperrt_bis", { n: g.regel, x: lsUhr(g.bis) }) : t("lst_gesperrt", { n: g.regel }) }));
   if (!p.wartet_grund) return null;
   const m = /^pruefung:(P\d+)$/i.exec(p.wartet_grund);
   return el("span", { class: "ls-wartet" }, t("lst_wartet_grund", { x: m ? t("lst_pruefung_x", { x: m[1] }) : p.wartet_grund }));
@@ -9097,7 +9214,7 @@ function lsZeitplan(l) {
 /* A2170 (TH157 F7): die Lead-Aufgaben – was der Lead nacheinander abarbeitet; die zugeteilte vorn, gelesene warten auf den Lauf */
 /* vorne nur die Nummer, die ein Mensch kennt: P… bzw. M…; der Planungs-Weckruf heißt „Planung“ (sein Schlüssel ist intern) */
 function lsLeadRef(x) {
-  return x.art === "planung" ? t("lst_la_planung") : x.art === "meilenstein" || x.art === "thema_ja" ? x.schluessel.split("-")[0] : x.schluessel;   /* A2351: TH…, nicht TH…-F8 */
+  return x.art === "planung" ? t("lst_la_planung") : x.art === "meilenstein" ? x.schluessel.split("-")[0] : x.schluessel;
 }
 const LS_LEAD_ERST = 6;                              /* wie „Für dich“ (A2113): höchstens 6, die übrigen hinter „n weitere ›“ (Lead #34945) */
 function lsLeadAufgaben(l) {
@@ -9162,7 +9279,7 @@ function lsPause(p) {
 function lsPauseKacheln(p) {
   if (!p?.an) return;
   for (const a of p.agenten) {
-    const k = $("#inhalt").querySelector(`.ls-agent[data-k="${CSS.escape(a.kennung)}"]`);   /* A2217: im stillen Neubau die unsichtbare Kopie */
+    const k = document.querySelector(`.ls-agent[data-k="${CSS.escape(a.kennung)}"]`);
     if (!k) continue;
     k.querySelector(".ls-pz")?.remove();
     k.append(el("span", { class: "ls-pz" + (a.zustand === "pausiert" ? " leise" : " bernstein-text") }, lsPauseText(a)));
@@ -9350,88 +9467,6 @@ async function sichtLeitstand(d, m) {
   ress.replaceChildren(lsRessourcen(d, l));
   ablauf.replaceChildren(lsAblauf(l));
   rest.replaceChildren(...[lsLeadAufgaben(l), lsZeitplan(l), sOk?.protokoll ? null : lsEntscheidungen(l)].filter(Boolean));   /* A2235: das Protokoll enthält die Entscheidungen */
-}
-/* A2217: Nachladen ohne Springen – der stille Neubau des Leitstands (15-s-Takt, nach Aktionen) zeichnet in eine unsichtbare
-   Kopie von #inhalt; danach wandern nur die geänderten Teile in die sichtbare Seite (Vergleich je Knoten mit isEqualNode, gleiche
-   Behälter werden innen weiter verglichen). Was gleich bleibt, bleibt dasselbe Element: Scroll-Stelle, aufgeklappte Abschnitte,
-   ein offenes Seitenfenster und der Fokus bleiben. Spät nachgeladene Teile (z. B. „Seit du weg warst“) wartet sie kurz ab. */
-const LS_RUHE_MS = 150, LS_HOECHSTENS_MS = 2000, LS_TIEFE = 8;
-/* Einheiten werden nur als Ganzes getauscht, nie innen: ihre Knöpfe greifen auf die eigene Karte bzw. Zeile zu (L4761: ein neuer
-   „Parken“-Knopf in einer alten Karte versteckte die neue, unsichtbare Karte) – Karten, Zeilen von „Für dich“, Knöpfe, Links. */
-const LS_EINHEIT_TAG = new Set(["BUTTON", "A", "LABEL", "SUMMARY", "INPUT", "SELECT", "TEXTAREA", "FORM"]);
-const lsEinheit = x => LS_EINHEIT_TAG.has(x.nodeName) || [...x.classList].some(k => k === "karte" || k.endsWith("-karte") || k === "ls-linie" || k.startsWith("fd-"));
-/* TH156 Regel 10 (W2530): was der Mensch bearbeitet, bleibt stehen, bis er fertig ist – ein Teil mit Fokus in einem Feld oder mit
-   geänderter Eingabe (Text, Auswahl, Haken; el() setzt Startwerte als Attribut) wird im Takt nicht getauscht – gesperrte Felder zählen
-   nicht (schon abgeschickt, z. B. eine Rückfrage: die Karte muss frisch kommen, damit „Parken“ wieder frei wird). Wird ein Teil getauscht,
-   bleiben seine aufgeklappten Abschnitte offen. */
-const LS_FELD = "input, textarea, select, [contenteditable]";
-function lsBearbeitet(a) {
-  if (a.nodeType !== 1) return false;
-  const f = document.activeElement;
-  if (f && f !== document.body && a.contains(f) && f.matches(LS_FELD)) return true;
-  return [a, ...a.querySelectorAll("input, textarea, select")].filter(x => x.matches?.("input, textarea, select") && !x.disabled).some(x =>
-    x.type === "checkbox" || x.type === "radio" ? x.checked !== x.defaultChecked
-      : x.nodeName === "SELECT" ? [...x.options].some(o => o.selected !== o.defaultSelected) : x.value !== x.defaultValue);
-}
-function lsOffenLassen(a, n) {
-  if (a.nodeType !== 1 || n.nodeType !== 1) return;
-  const da = [...a.querySelectorAll("details")], dn = [...n.querySelectorAll("details")];
-  if (da.length === dn.length) dn.forEach((d, i) => { d.open = da[i].open; });
-}
-function lsSchatten() {
-  const echt = $("#inhalt"), s = document.createElement("main");
-  s.className = echt.className; s.setAttribute("aria-hidden", "true");
-  s.style.cssText = `position:fixed;left:-20000px;top:0;visibility:hidden;pointer-events:none;width:${echt.clientWidth}px;height:${echt.clientHeight}px;overflow:auto`;
-  echt.removeAttribute("id"); s.id = "inhalt"; echt.after(s);
-  return { echt, s };
-}
-function lsRuhig(s) {                                   /* fertig, wenn LS_RUHE_MS nichts mehr dazukam – höchstens LS_HOECHSTENS_MS */
-  return new Promise(fertig => {
-    let uhr = setTimeout(ende, LS_RUHE_MS); const grenze = setTimeout(ende, LS_HOECHSTENS_MS);
-    const b = new MutationObserver(() => { clearTimeout(uhr); uhr = setTimeout(ende, LS_RUHE_MS); });
-    b.observe(s, { childList: true, subtree: true, attributes: true, characterData: true });
-    function ende() { b.disconnect(); clearTimeout(uhr); clearTimeout(grenze); fertig(); }
-  });
-}
-function lsAbgleich(alt, neu, tiefe = 0) {
-  const bleibt = [...alt.children].filter(x => x.id === "ls-fenster");          /* offenes Seitenfenster gehört nicht zum Neubau */
-  const A = [...alt.childNodes].filter(x => !bleibt.includes(x)), N = [...neu.childNodes];
-  for (let i = 0; i < Math.max(A.length, N.length); i++) {
-    const a = A[i], n = N[i];
-    if (!n) { if (!lsBearbeitet(a)) a.remove(); continue; }
-    if (!a) { bleibt.length ? bleibt[0].before(n) : alt.append(n); continue; }
-    if (a.nodeName === "DETAILS" && n.nodeName === "DETAILS") n.open = a.open;    /* aufgeklappt bleibt aufgeklappt */
-    if (a.isEqualNode(n)) continue;
-    const gleicheHuelle = a.nodeType === 1 && n.nodeType === 1 && a.nodeName === n.nodeName && a.attributes.length === n.attributes.length
-      && [...a.attributes].every(x => n.getAttribute(x.name) === x.value) && a.childNodes.length && n.childNodes.length;
-    if (gleicheHuelle && tiefe < LS_TIEFE && !lsEinheit(a)) lsAbgleich(a, n, tiefe + 1);
-    else if (!lsBearbeitet(a)) { lsOffenLassen(a, n); a.replaceWith(n); }
-  }
-}
-/* Ein abgebrochener Neubau zeichnet nicht weiter: wechselNr hochzählen – seine noch offenen Abrufe enden still (veraltet), sonst
-   zählte sein rahmen() später hoch und der nächste Neubau wartete ewig (L4885: echte Daten, Abrufe ~3 s, zwei Neubauten überlappen).
-   Und nie ein hängender Schatten: endet das Zeichnen nicht binnen LS_GRENZE_MS, bleibt die sichtbare Seite, wie sie ist. */
-let LS_GRENZE_MS = 30000;
-let lsTausch = null;                                     /* der laufende stille Neubau – ein Wechsel der Seite bricht ihn ab */
-function lsTauschAbbrechen() {
-  if (!lsTausch) return;
-  const { echt, s } = lsTausch; lsTausch = null; wechselNr++;
-  s.removeAttribute("id"); s.remove(); echt.id = "inhalt";
-}
-async function lsStillTauschen(zeichnen) {
-  lsTauschAbbrechen();
-  const t0 = lsTausch = lsSchatten(), { echt, s } = t0;
-  const wache = setTimeout(() => { if (lsTausch === t0) lsTauschAbbrechen(); }, LS_GRENZE_MS);
-  try { await zeichnen(); clearTimeout(wache); await lsRuhig(s); }
-  finally {
-    clearTimeout(wache);
-    if (lsTausch === t0) {
-      lsTausch = null; s.removeAttribute("id"); echt.id = "inhalt"; echt.className = s.className;
-      lsAbgleich(echt, s); s.remove();
-    const k = echt.querySelector(":scope > .seitenkopf");                      /* die Größe des Seitenkopfs wieder am sichtbaren messen */
-      if (k) { kopfStand.groesse.disconnect(); kopfStand.groesse.observe(k); }
-    }
-  }
 }
 /* A2159 (Abschlussprüfung M16, D1994; Probe D1481 v4): die vorhandenen Eingriffe als Knöpfe – ohne neue Logik, die Grenzen rechnet
    die AMW (paket_schieben, herausnehmen, zwischenpruefung, pause). Paket: Früher/Später mit der gesperrten Stelle und ihrem Grund,
