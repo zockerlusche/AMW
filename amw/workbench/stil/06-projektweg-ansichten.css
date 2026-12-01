@@ -177,7 +177,6 @@
 .ob-stand { padding: 6px 12px; border-bottom: 1px solid var(--linie); font-size: 12px; color: var(--leise); }
 .ob-stand[hidden] { display: none; }
 .ob-stand b { color: var(--tinte); font-weight: 600; }
-.ob-b-stand { font-size: 11px; margin-bottom: 2px; }
 /* A2341 nach Bildern aus der Echt-DB-Kopie: Felder untereinander (nicht im Raster der Einstellungen), Senden behält seine Breite,
    die Schritt-Knöpfe des Assistenten verschwinden, solange die Onboarding-Ansicht offen ist */
 .einst .ob-feld { display: block; padding: 0 0 12px; }

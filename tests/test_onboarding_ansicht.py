@@ -159,6 +159,7 @@ class Ansicht(Rundgang):
         self.assertEqual(self.tab.js(f"document.querySelector('{OB} .ob-stand').textContent"), "Frage 1 · noch etwa 4 offen")
         letzte = f"[...document.querySelectorAll('{OB} .ob-agent:not(.ob-denkt)')].pop()"
         self.assertIn("1 = leeres Projekt", self.tab.js(f"{letzte}.textContent"))                                # Wahl bleibt Text (Knöpfe: A2347)
+        self.assertNotIn("noch etwa", self.tab.js(f"{letzte}.textContent"))                                     # TL P1140: Stand nur im Kopf
         self.assertIsNone(self.tab.js(f"document.querySelector('{OB} .ob-wahl-k')"))
         self.assertEqual(self.pruefen("a2341-stand", "pc", "dunkel"), [])
         self.senden("1")

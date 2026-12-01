@@ -70,8 +70,8 @@ function onboardingAnsicht(weg, { zurueck, weiter, abbrechen }) {
       standZeile.hidden = !f.stand;
       if (f.stand) standZeile.replaceChildren(el("b", {}, t("ob_stand_frage", { n: f.stand.frage })), " · ", t("ob_stand_offen", { m: f.stand.offen }));
     }
-    return el("div", { class: "ob-nachricht ob-agent" },
-      f.stand ? el("div", { class: "sehrleise ob-b-stand" }, t("ob_stand", { n: f.stand.frage, m: f.stand.offen })) : null, mitAuszeichnung(f.text));
+    /* TL P1140 (TH156 Regel 1/6): der Stand steht nur einmal – im Kopf des Chats, nicht noch in der Sprechblase */
+    return el("div", { class: "ob-nachricht ob-agent" }, mitAuszeichnung(f.text));
   };
   function zeichnen(neu) {
     z = neu;
