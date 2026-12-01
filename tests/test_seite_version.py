@@ -9,6 +9,8 @@ from tests.rundgang import Rundgang
 
 # Lage des Inhalts im Fenster: die Leiste überlagert, nichts darunter rückt (die Höhe selbst ändert der Takt mit frischen Zahlen)
 LAGE = "[Math.round(document.querySelector('#inhalt').getBoundingClientRect().top), Math.round(scrollY)]"
+# Erst wenn der Leitstand sichtbar steht und kein stiller Neubau läuft (allein gestartet ist der erste Aufbau langsamer)
+BEREIT = "!!document.querySelector('#inhalt > .seitenkopf') && !document.querySelector('main[aria-hidden]')"
 # Ein halb ausgefülltes Feld im Seitenkopf: als bearbeiteter Teil bleibt er beim stillen Tausch stehen (A2217), die Reihenfolge
 # der übrigen Teile bleibt gleich
 FELD = """try { sessionStorage.removeItem('amw-neu-geladen'); } catch (e) {} window.__alt = true;
@@ -48,7 +50,7 @@ class SeiteVersion(Rundgang):
         for g in ("pc", "handy"):
             with self.subTest(g=g):
                 self.groesse(g)
-                self.oeffnen("start")
+                self.oeffnen("start", BEREIT)
                 self.tab.js(FELD)
                 lage = self.tab.js(LAGE)
                 with mock.patch("amw.__version__", "999.0.0"):        # nur in diesem Durchgang – sonst lädt das nächste Öffnen still neu

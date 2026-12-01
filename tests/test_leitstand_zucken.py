@@ -71,27 +71,26 @@ class Zucken(Jetzt):
                 finally:
                     self.tab.js("clearInterval(window.__messUhr); stoerfrei = window.__stoerfreiEcht; window.fetch = window.__fetchEcht; true")
 
-    def test_erstes_laden_mit_sprachvorgabe_nicht_leer(self):
-        """L5015: neuer Tab, die Installation gibt die andere Sprache vor – kopfLaden zeichnet sofort still neu. Der stille Tausch
-        darf nicht auf der noch leeren Seite laufen: sie bliebe leer, bis die langsame Fragen-Liste da ist (echte Daten: 15 s)."""
-        from amw import einstellungen
+    def test_erstes_laden_takt_nicht_leer(self):
+        """L5015 (echter Bestand: 15 s leer): der erste Aufbau wartet noch auf /api/start, da zeichnet der 15-s-Takt den Leitstand
+        still (zustand.sicht ist von Anfang an „start“). Der stille Tausch darf nicht auf der noch leeren Seite laufen – sie bliebe
+        leer, bis auch die langsame Fragen-Liste da ist. Hier: /api/start 3 s, der Takt kommt, während der erste Aufbau wartet."""
         self.groesse("pc")
         self.oeffnen("start", FERTIG)
-        andere = "en" if self.tab.js("sprache") == "de" else "de"
-        einstellungen.speichern({"sprache": andere})
-        self.addCleanup(einstellungen.speichern, {"sprache": "auto"})     # die übrigen Tests prüfen deutsche Texte („Lädt“)
-        self.tab.js("try { localStorage.removeItem('amw-sprache'); } catch (e) {} true")
-        frueh = LANGSAM.replace("window.fetch = function (u, ...r) {", """window.__t0 = performance.now(); window.fetch = function (u, ...r) {
-    if (String(u).includes('/api/fragen')) return Promise.resolve().then(() => new Promise(ok => setTimeout(ok, 4000))).then(() => f.call(this, u, ...r))
-      .then(x => { window.__fragenDa ??= performance.now() - window.__t0; return x; });""") + """;
-  window.__rahmenDa = null; new MutationObserver(() => { const m = document.querySelector('main:not([aria-hidden])');
+        frueh = """window.__t0 = performance.now(); window.__rahmenDa = null; window.__fragenDa = null; window.__starts = 0;
+  { const f = window.fetch;
+    window.fetch = function (u, ...r) { const s = String(u), w = s.includes('/api/fragen') ? 4000 : s.includes('/api/start') ? 3000 : s.includes('/api/') ? 1000 : 0;
+      if (s.includes('/api/start') && ++window.__starts === 2) setTimeout(() => zeige('start', true), 300);   // der Takt mitten im ersten Aufbau
+      const x = w ? new Promise(ok => setTimeout(ok, w)).then(() => f.call(this, u, ...r)) : f.call(this, u, ...r);
+      return s.includes('/api/fragen') ? x.then(y => { window.__fragenDa ??= performance.now() - window.__t0; return y; }) : x; }; }
+  new MutationObserver(() => { const m = document.querySelector('main:not([aria-hidden])');
     if (window.__rahmenDa === null && m && m.querySelector(':scope > .seitenkopf h1')) window.__rahmenDa = performance.now() - window.__t0; })
     .observe(document, { childList: true, subtree: true });"""
         kennung = self.tab.senden("Page.addScriptToEvaluateOnNewDocument", source=frueh)
         try:
             self.besuche = getattr(self, "besuche", 0) + 1
-            self.tab.senden("Page.navigate", url=f"{self.basis}?r=s{self.besuche}#start")
-            self.warten("window.__fragenDa != null && window.__rahmenDa != null && sprache === '" + andere + "'", 40)
+            self.tab.senden("Page.navigate", url=f"{self.basis}?r=t{self.besuche}#start")
+            self.warten("window.__fragenDa != null && window.__rahmenDa != null && window.__starts >= 2", 40)
             rahmen, fragen = self.tab.js("[window.__rahmenDa, window.__fragenDa]")
             self.assertLess(rahmen, fragen, (rahmen, fragen))                # der Leitstand steht, bevor die Fragen-Liste da ist
         finally:
