@@ -199,17 +199,42 @@ function projektNeuDialog() {
     el("h4", { class: "npw-k-kopf" }, t("npw_k_titel")), el("p", { class: "leise npw-satz" }, t("npw_k_satz")),
     feld(t("npw_k_pfad"), kpfad, el("span", { class: "npw-k-kopie" }, t("npw_k_kopie"))), kfehler);
   const beschFeld = feld(t("npw_beschreibung"), besch, t("npw_beschreibung_h"));
-  const wahlKnopf = k => el("button", { class: "npw-wahl-k", type: "button", "data-weg": k, onclick: () => waehlen(k) },
-    el("b", {}, t("npw_wahl_" + k)), el("span", { class: "leise" }, t("npw_wahl_" + k + "_h")));
+  /* A2341: am PC beginnen beide Wege mit dem Onboarding-Agenten (links Chat, rechts Felder); „ohne Agent ausfüllen“ führt wie
+     bisher durch die Schritte. Online gibt es den Agenten nicht (er läuft im Dienst auf dem PC). */
+  let mitAgent = !API;
+  const wahlH = k => t("npw_wahl_" + k + "_h" + (mitAgent ? "_agent" : ""));
+  const wahlKnopf = k => el("button", { class: "npw-wahl-k", type: "button", "data-weg": k, onclick: () => mitAgent ? agentStarten(k) : waehlen(k) },
+    el("b", {}, t("npw_wahl_" + k)), el("span", { class: "leise" }, wahlH(k)));
+  const ohneAgent = el("button", { class: "klein-knopf npw-ohne-agent", type: "button", hidden: !!API, onclick: () => {
+    mitAgent = !mitAgent; ohneAgent.textContent = t(mitAgent ? "npw_ohne_agent" : "npw_mit_agent");
+    wahl.querySelectorAll(".npw-wahl-k").forEach(b => { b.querySelector("span").textContent = wahlH(b.dataset.weg); }); } }, t("npw_ohne_agent"));
   const wahl = el("div", { class: "npw-wahl" }, el("p", { class: "npw-satz" }, t("npw_wahl_frage")),
-    el("div", { class: "npw-wahl-liste" }, wahlKnopf("leer"), wahlKnopf("bestand")));
+    el("div", { class: "npw-wahl-liste" }, wahlKnopf("leer"), wahlKnopf("bestand")), el("div", { class: "npw-wahl-unten" }, ohneAgent));
   const waehlen = k => { weg = k; beschFeld.hidden = k !== "bestand"; zeigen(k === "bestand" ? -1 : 0); };
+  let ob = null;
+  const agentStarten = k => {
+    ob = onboardingAnsicht(k, {
+      zurueck: () => { agentZu(); zeigen(-2); },
+      abbrechen: () => hg.remove(),
+      weiter: (f, fertig) => {                                     /* was in den Feldern steht, geht in die Schritte – vorschlagen allein reicht nicht */
+        if (f.name) name.value = f.name;
+        if (f.beschreibung) besch.value = f.beschreibung;
+        if (f.projektordner) ordner.value = f.projektordner;
+        agentZu(); weg = "agent"; beschFeld.hidden = false; zeigen(0);
+        agentFertig = fertig; } });
+    wahl.hidden = true; unten.hidden = true;
+    hg.querySelector(".dialog").classList.add("npw-breit");
+    kasten.append(ob);
+  };
+  let agentFertig = null;
+  const agentZu = () => { ob?.remove(); ob = null; unten.hidden = false; hg.querySelector(".dialog").classList.remove("npw-breit"); };
   const grund = () => regeln.value === "grund" && vorl;
   const gueltig = i => i === 0 ? !!name.value.trim() : i === 1 ? !!ordner.value.trim() : i === 3 ? !(grund() && !gewaehlt().length) : true;
   const fehlt = i => { if (i === 0) name.focus(); else if (i === 1) ordner.focus(); else if (i === 3) toast(t("np_rw_keine"), true); };
   const summe = el("dl", { class: "npw-summe" });
   const summeZeichnen = () => summe.replaceChildren(...[
     [t("np_name"), name.value.trim()],
+    ...(weg === "agent" && besch.value.trim() ? [[t("npw_beschreibung"), besch.value.trim()]] : []),
     ...(weg === "bestand" ? [[t("npw_beschreibung"), besch.value.trim() || "–"],
       [t("npw_konzept"), kpfad.value.trim() + " → konzept/" + kpfad.value.trim().split(/[\\/]/).pop()]] : []),
     [t("e_farbe"), t("farbe_" + frb.value)], [t("np_ordner"), ordner.value.trim()],
@@ -243,11 +268,12 @@ function projektNeuDialog() {
       const g = grund();
       const r = await schicken("/api/projekt/neu", { name: name.value.trim(), ordner: ordner.value.trim(), lead: lead.value.trim(),
         agenten: agenten.value, lead_chat: leadChat.checked, rechte: rechte.value, farbe: frb.value,
-        ...(weg === "bestand" ? { konzept_pfad: kpfad.value.trim(), beschreibung: besch.value.trim() } : {}),
+        ...(weg === "bestand" ? { konzept_pfad: kpfad.value.trim() } : {}), beschreibung: besch.value.trim(),
         regeln_von: regeln.value.startsWith("kopie:") ? regeln.value.slice(6) : "",
         ...(g ? { regelwerk: { sprache, auswahl: gewaehlt().map(x => x.nr),      /* eigener Wortlaut nur, wo er geändert wurde */
           texte: Object.fromEntries(gewaehlt().filter(x => wortlaut[x.nr].value.trim() !== regeltext(x)).map(x => [x.nr, wortlaut[x.nr].value.trim()])) } } : {}) });
       /* A2315: aus Bestand – die Kopie liegt im Projektordner; nach dem Wechsel öffnet die Übernahme mit Vorschau (projektwahlZeigen) */
+      agentFertig?.();                                            /* A2341: angelegt – die Onboarding-Sitzung ist erledigt */
       const zumKonzept = () => { if (r.konzept) try { sessionStorage.setItem("amw-konzept", JSON.stringify({ uid: r.uid, pfad: r.konzept })); } catch (e) {}
         projektWechseln(r.uid, "projektweg"); };
       const fertig = () => [el("h3", {}, t("np_fertig", { x: name.value.trim() })),
@@ -276,10 +302,10 @@ function projektNeuDialog() {
     (seiten[s].querySelector("input:not([type=checkbox]), select") || weiter).focus?.();
   };
   [name, ordner].forEach(x => x.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); zeigen(s + 1); } }));
+  const unten = el("div", { class: "aktionen" }, zurueck, kWeiter, weiter, knopf, el("button", { class: "knopf", type: "button", onclick: () => hg.remove() }, t("abbrechen")));
   const kasten = el("div", { class: "einst npw" }, el("p", { class: "leise", style: "margin:0" }, t("np_h"), " ",
       el("button", { class: "klein-knopf", type: "button", onclick: projektAnleitung }, "? " + t("npa_link"))),
-    wahl, leiste, ...seiten, kSeite,
-    el("div", { class: "aktionen" }, zurueck, kWeiter, weiter, knopf, el("button", { class: "knopf", type: "button", onclick: () => hg.remove() }, t("abbrechen"))));
+    wahl, leiste, ...seiten, kSeite, unten);
   const hg = dialog(t("np_titel"), kasten);
   zeigen(0);
 }
