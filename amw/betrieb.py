@@ -416,6 +416,11 @@ def _gesamt(con, l):
         return False
 
 
+# A2354: Befehle, die Tests ausführen – nur dann zählen genannte Testmodule (unittest, pytest, testlauf, „python [-opt …] tests/…“)
+_PY_OPT = r"(?:\s+-(?!m\b)\w+(?:\s+(?!tests[./\\])[^\s\-&|;]\S*)?)*"          # Optionen wie -X utf8, nicht -m (das nennt ein Modul)
+FUEHRT_TESTS = re.compile(r"\bunittest\b|\bpytest\b|\btestlauf\b|\bpython\S*" + _PY_OPT + r"\s+(?:-m\s+)?tests[./\\]", re.I)
+
+
 def mit_browser(befehl, ordner=None):
     """A2151: rechnet dieser Befehl Browser-Tests (Edge)? Erkennung wie der parallele Runner (testlauf.BROWSER) – im Befehl selbst
     oder in einem genannten Testmodul (tests.test_x, tests/test_x.py, test_x) im Ordner des Laufs („cd <pfad> &&“ oder ordner)."""
@@ -426,6 +431,8 @@ def mit_browser(befehl, ordner=None):
         return False
     if testlauf.BROWSER.search(text):
         return True
+    if not FUEHRT_TESTS.search(text):                 # A2354: pyright, node --check, git, grep … mit Testdateien führen keine Tests aus
+        return False
     m = re.match(r'\s*cd\s+(?:/d\s+)?("?)([^"&]+?)\1\s*&&', text, re.I)
     wurzel = (m.group(2).strip() if m else ordner) or ordner
     if not wurzel:
