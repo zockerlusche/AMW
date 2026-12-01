@@ -141,10 +141,16 @@ class Ueberlappen(Nachladen):
                   window.fetch = function (u, ...r) { const w = String(u).includes('/api/start') ? [300, 1500][n++] : 0;
                     if (n >= 2) window.fetch = f;
                     return w ? new Promise(ok => setTimeout(ok, w)).then(() => f.call(this, u, ...r)) : f.call(this, u, ...r); }; } true""")
-                self.tab.js("zeige('start', true); zeige('start', true); true")       # der zweite bricht den ersten ab
-                self.warten(f"!!{KARTE.format(titel=f'Anmeldung {g} 3')} && !document.querySelector('main[aria-hidden]')", 15)
-                self.assertEqual(self.tab.js("document.querySelectorAll('#inhalt').length"), 1, g)
-                self.assertEqual(self.tab.js("document.querySelectorAll('main').length"), 1, g)
+                # der 15-s-Takt baut sonst selbst neu und rettet die Seite (L4909: Gegenprobe blieb grün) – hier zählt der zweite Neubau
+                self.tab.js("window.__stoerfreiEcht ||= stoerfrei; stoerfrei = () => false; true")
+                try:
+                    self.tab.js("window.__fertig2 = false; zeige('start', true); zeige('start', true).then(() => { window.__fertig2 = true; }); true")   # der zweite bricht den ersten ab
+                    self.warten("window.__fertig2 === true", 15)                    # … und kommt selbst an
+                    self.assertTrue(self.tab.js(f"!!{KARTE.format(titel=f'Anmeldung {g} 3')} && !document.querySelector('main[aria-hidden]')"), g)
+                    self.assertEqual(self.tab.js("document.querySelectorAll('#inhalt').length"), 1, g)
+                    self.assertEqual(self.tab.js("document.querySelectorAll('main').length"), 1, g)
+                finally:
+                    self.tab.js("stoerfrei = window.__stoerfreiEcht; true")
 
     def test_zeichnen_endet_nie(self):
         self.groesse("pc")
