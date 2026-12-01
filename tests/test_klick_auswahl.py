@@ -36,7 +36,7 @@ class Auswahl(tt.LaufGrund):
     def test_nur_ein_amw_modul_keine_fremden_klick_tests(self):
         self.assertEqual(self.wahl("amw/x.py"), set())
         self.assertEqual(self.wahl("amw/fuer_dich.py"), {"test_fuer_dich_seite"})
-        self.assertEqual(self.wahl("doc/hilfe/planung.md", "amw/workbench/texte/de.json"), set())
+        self.assertEqual(self.wahl("doc/hilfe/planung.md"), set())
 
     def test_workbench_datei_nimmt_ihre_seite_mit(self):
         self.assertEqual(self.wahl("amw/workbench/skript/13-betrieb.js"), {"test_betrieb_seite"})
@@ -45,7 +45,8 @@ class Auswahl(tt.LaufGrund):
 
     def test_testlauf_mechanik_und_gemeinsame_bausteine_nehmen_alle(self):
         for d in ("tests/rundgang.py", "tests/test_aktualisieren.py", "amw/testlauf.py", "amw/workbench/skript/00-anfang.js",
-                  "amw/workbench/stil/02-bausteine.css", "amw/workbench.py"):
+                  "amw/workbench/stil/02-bausteine.css", "amw/workbench.py", "amw/workbench/seite.html",
+                  "amw/workbench/texte/de.json", "amw/workbench/texte/en.json", "amw/workbench/bild/logo.svg"):   # Texte: Klick-Tests lesen textContent
             namen, grund = testlauf.klick_auswahl([d], self.ordner.name)
             self.assertIsNone(namen, d)
             self.assertIn(d, grund)

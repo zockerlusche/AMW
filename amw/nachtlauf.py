@@ -19,6 +19,7 @@ from . import db, kern
 
 ART = "klick_nacht"
 NACHT, MORGEN = "02:00", "07:00"
+LIEGEN_H = 3                                             # ein Nachtlauf ohne Ergebnis, älter als das und ohne Faden: Dienst starb dabei
 _FADEN: dict = {"faden": None}
 FEHLER = re.compile(r"^(?:FAIL|ERROR): (\w+) \((?:[\w.]*?\.)?(test_\w+)\.")
 
@@ -44,9 +45,9 @@ def _nacht(jetzt):
 
 def _ereignisse(con, pid):
     aus = []
-    for i, t in con.execute("SELECT id, text FROM plan_ereignis WHERE projekt_id = ? AND art = ? ORDER BY id", (pid, ART)):
+    for i, t, z in con.execute("SELECT id, text, zeit_utc FROM plan_ereignis WHERE projekt_id = ? AND art = ? ORDER BY id", (pid, ART)):
         try:
-            aus.append(dict(json.loads(t or "{}"), id=i))
+            aus.append(dict(json.loads(t or "{}"), id=i, zeit_utc=z))
         except ValueError:
             continue
     return aus
@@ -138,9 +139,37 @@ def melden(con, pid, jetzt=None):
         with db.schreiben(con):
             kern._posten(con, pid, "AMW", lead, "meldung", kurz[:140], text)
             con.execute("UPDATE plan_ereignis SET text = ? WHERE id = ?",
-                        (json.dumps(dict({k: v for k, v in e.items() if k != "id"}, gemeldet=True), ensure_ascii=False), e["id"]))
+                        (json.dumps(dict(_ohne(e), gemeldet=True), ensure_ascii=False), e["id"]))
         return kurz
     return None
+
+
+def _ohne(e):
+    return {k: v for k, v in e.items() if k not in ("id", "zeit_utc")}
+
+
+def liegen_geblieben(con, pid, jetzt=None):
+    """Starb der Dienst während eines Nachtlaufs, bliebe dessen Ereignis ohne rc und ohne Fehler – melden() schwiege für immer.
+    Ein solches Ereignis, älter als LIEGEN_H Stunden und ohne laufenden Faden in diesem Prozess, bekommt den Fehler
+    „abgebrochen (Dienst neu)“; dann meldet melden() „lief nicht“. Rückgabe: Zahl der gesetzten Ereignisse."""
+    f = _FADEN["faden"]
+    if f and f.is_alive():
+        return 0
+    jetzt = jetzt or datetime.datetime.now().astimezone()
+    n = 0
+    for e in _ereignisse(con, pid):
+        if e.get("rc") is not None or e.get("fehler") or e.get("gemeldet"):
+            continue
+        try:
+            alt = (jetzt - db.utc_lesen(e.get("zeit_utc"))).total_seconds() > LIEGEN_H * 3600
+        except ValueError:
+            alt = True
+        if alt:
+            with db.schreiben(con):
+                con.execute("UPDATE plan_ereignis SET text = ? WHERE id = ?",
+                            (json.dumps(dict(_ohne(e), fehler="abgebrochen (Dienst neu)"), ensure_ascii=False), e["id"]))
+            n += 1
+    return n
 
 
 def runde(con, pfad=None, jetzt=None):
@@ -148,6 +177,7 @@ def runde(con, pfad=None, jetzt=None):
     aus = []
     for (pid,) in con.execute("SELECT id FROM projekt").fetchall():
         try:
+            liegen_geblieben(con, pid, jetzt)
             z = melden(con, pid, jetzt)
             if z:
                 aus.append(z)

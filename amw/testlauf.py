@@ -70,11 +70,13 @@ def ist_browser(pfad):
 # eine seit der Basis geänderte Datei berühren. Der Befehl bleibt derselbe – der Lauf zählt weiter als Gesamtlauf. Zuordnung ohne
 # Handliste: ein amw-Modul über seinen Namen im Testmodul (Import), eine Workbench-Datei über die Seiten, die sie zeichnet
 # (function sichtX; ohne eigene Seite über den Dateinamen) und die das Testmodul besucht („betrieb“, #betrieb). Die Testlauf-Mechanik
-# und gemeinsame Seiten-Bausteine (Skript ohne eigene Seite, Stil, Seitenbau) nehmen alle Klick-Module mit.
+# und gemeinsame Seiten-Bausteine (Skript ohne eigene Seite, Stil, Seitenbau, seite.html, Texte – Klick-Tests prüfen Texte) und jede
+# andere Datei unter amw/workbench/ nehmen alle Klick-Module mit.
 KLICK_BASIS = "AMW_KLICK_BASIS"
 KLICK_DATEIEN = "AMW_KLICK_DATEIEN"                       # statt einer Basis: die geänderten Dateien, mit „;“ getrennt (Prüfung C)
 ALLE_KLICK = ("amw/testlauf.py", "tests/rundgang.py", "tests/test_aktualisieren.py", "tests/abschotten.py", "amw/workbench.py",
-              "amw/dienst.py", "amw/workbench/stil/")
+              "amw/dienst.py", "amw/workbench/stil/", "amw/workbench/seite.html", "amw/workbench/texte/")
+WORKBENCH = "amw/workbench/"                              # jede andere Datei darunter ohne Zuordnung → alle (lieber zu viel)
 SKRIPT = "amw/workbench/skript/"
 SICHT = re.compile(r"function\s+sicht([A-Z]\w*)")
 
@@ -115,6 +117,8 @@ def klick_auswahl(geaendert, wurzel="."):
                 return None, f"{d} (gemeinsamer Baustein ohne eigene Seite)"
             muster = re.compile(r"""["'#](?:%s)["'\s]""" % "|".join(map(re.escape, sorted(seiten))))
             namen |= {n for n, t in texte.items() if muster.search(t)}
+        elif d.startswith(WORKBENCH):
+            return None, f"{d} (Datei der Workbench ohne eigene Seite)"
         elif d.startswith("tests/") and d.endswith(".py"):
             name = os.path.basename(d)[:-3]
             if name in texte:

@@ -129,7 +129,7 @@
   ],
   [
    "Rechnet der Gesamtlauf beim Bündel alle Klick-Tests?",
-   "Nein. Beim Bündel rechnet er die schnellen Tests ganz und von den Klick-Tests (Tests im Browser) nur die, die die geänderten Bereiche der Pakete berühren. Welche das sind, sieht die AMW selbst: ein Modul der AMW über seinen Namen im Test, eine Seite der Workbench über die Seiten, die der Test besucht. Ändert ein Paket gemeinsame Bausteine der Seiten (Stil, Grundgerüst) oder die Testläufe selbst, laufen alle Klick-Tests. Welche nicht liefen, steht oben in der Ausgabe („Klick-Tests nur für geänderte Bereiche“). Alle Klick-Tests laufen einmal in der Nacht; was dabei rot ist, bekommt der Lead am Morgen als eine Meldung."
+   "Nein. Beim Bündel rechnet er die schnellen Tests ganz und von den Klick-Tests (Tests im Browser) nur die, die die geänderten Bereiche der Pakete berühren. Welche das sind, sieht die AMW selbst: ein Modul der AMW über seinen Namen im Test, eine Seite der Workbench über die Seiten, die der Test besucht. Ändert ein Paket gemeinsame Bausteine der Seiten (Stil, Grundgerüst, Texte) oder die Testläufe selbst, laufen alle Klick-Tests. Welche nicht liefen, steht oben in der Ausgabe („Klick-Tests nur für geänderte Bereiche“). Alle Klick-Tests laufen einmal in der Nacht; was dabei rot ist, bekommt der Lead am Morgen als eine Meldung."
   ],
   [
    "Muss ein Agent die Warteschlange beobachten?",

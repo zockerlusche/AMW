@@ -97,6 +97,30 @@ class Nacht(unittest.TestCase):
         self.assertIsNone(nachtlauf.melden(self.con, self.pid, zeit(8)))
         self.assertEqual(self.meldungen(), [])
 
+    def test_dienst_starb_im_lauf_meldet_lief_nicht(self):
+        d = {"datum": "2026-12-01", "sha": None, "lauf": None, "rc": None, "rot": [], "wackler": [], "fehler": None, "gemeldet": False}
+        for z in ("2026-12-02T01:30:00Z", "2026-12-02T05:30:00Z"):                       # 4,5 h und 30 min vor jetzt (06:00 UTC)
+            with db.schreiben(self.con):
+                db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc=z, von="AMW", art=nachtlauf.ART, text=json.dumps(d))
+        jetzt = datetime.datetime(2026, 12, 2, 6, 0, tzinfo=datetime.timezone.utc)
+        with mock.patch.dict(nachtlauf._FADEN, {"faden": mock.Mock(is_alive=lambda: True)}):
+            self.assertEqual(nachtlauf.liegen_geblieben(self.con, self.pid, jetzt), 0)   # Faden lebt: der Lauf rechnet noch
+        self.assertEqual(nachtlauf.liegen_geblieben(self.con, self.pid, jetzt), 1)       # nur das alte
+        ereignisse = nachtlauf._ereignisse(self.con, self.pid)
+        self.assertEqual([e["fehler"] for e in ereignisse], ["abgebrochen (Dienst neu)", None])
+        self.assertNotIn("zeit_utc", json.loads(self.con.execute("SELECT text FROM plan_ereignis WHERE id = ?",
+                                                                 (ereignisse[0]["id"],)).fetchone()[0]))
+
+    def test_nach_neustart_kommt_lief_nicht_an_den_lead(self):
+        d = {"datum": "2026-12-01", "sha": None, "lauf": None, "rc": None, "rot": [], "wackler": [], "fehler": None, "gemeldet": False}
+        with db.schreiben(self.con):
+            db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc="2026-12-02T01:10:00Z", von="AMW", art=nachtlauf.ART,
+                         text=json.dumps(d))
+        with mock.patch.object(nachtlauf, "faellig", return_value=False):
+            zeilen = nachtlauf.runde(self.con, None, datetime.datetime(2026, 12, 2, 7, 5, tzinfo=datetime.timezone.utc))
+        self.assertEqual(zeilen, ["Klick-Test der Nacht lief nicht"])
+        self.assertEqual(self.meldungen(), ["Klick-Test der Nacht lief nicht"])
+
     def test_rechnen_im_eigenen_arbeitsbaum_mit_allen_klick_tests(self):
         aufrufe = []
         with mock.patch.object(nachtlauf.kern, "projekt_ordner", return_value=self.ordner.name), \
