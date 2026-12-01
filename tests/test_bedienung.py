@@ -126,6 +126,7 @@ class Seite(Wiederholt, Grund):
         self.warten("document.querySelector('.npw-wahl:not([hidden]) .npw-wahl-k[data-weg=leer]')")   # A2315: Startbild mit zwei Wahlen
         self.assertEqual(self.tab.js("document.querySelectorAll('.npw-wahl-k').length"), 2)
         self.assertTrue(self.tab.js("document.querySelector('.npw-seite[data-schritt=A1]').hidden"))
+        self.tab.js("document.querySelector('.npw-ohne-agent').click()")    # A2341: am PC startet „leer“ sonst den Onboarding-Agenten
         self.tab.js("document.querySelector('.npw-wahl-k[data-weg=leer]').click()")
         self.warten("!document.querySelector('.npw-seite[data-schritt=A1]').hidden")
         felder = json.dumps(["Laden", repo, "TL", "CC1"])
