@@ -201,7 +201,7 @@ def fristen(con, pid, jetzt=None):
     einmal je Grund an den Besitzer und den Lead melden – je Empfänger und Runde eine Meldung mit der Liste (P1052). Gründe auf einen Agenten meldet schon warten_agent (A1997) – hier nicht."""
     jetzt = jetzt or time.time()
     lead = kern.lead(con, pid)
-    aus = []
+    aus = frist_meldungen_schliessen(con, pid)             # A2352: erst aufräumen, was die AMW früher gemeldet hat
     je_empfaenger = {}
     for g in con.execute("SELECT w.*, a.titel, a.agent AS bearbeiter FROM wartegrund w JOIN aufgabe a ON a.id = w.aufgabe_id"
                          " WHERE w.projekt_id = ? AND w.erledigt_utc IS NULL AND w.art != 'agent' AND a.status IN ('wartet', 'blockiert')"
@@ -242,6 +242,66 @@ def fristen(con, pid, jetzt=None):
             text = "\n".join(f"- {zeile}" for _, _, zeile in liste)
         with db.schreiben(con):
             kern._posten(con, pid, AMW, k, "meldung", kopf[:200], text, aufgabe_id=aid)
+    return aus
+
+
+# A2352 (TH163 ENDZUSTAND): eine Frist-Meldung an den Entwickler schließt die AMW selbst, sobald ihr Gegenstand weg ist. Die Gründe
+# einer Meldung stehen in ihren Zeilen („A<nr> „…“ … (--erledigt <bezug>).“) und im Ereignis wartegrund_frist (Text: Grund-Nummer),
+# das dieselbe Runde vor der Meldung schreibt; ohne lesbare Zeile gilt die aufgabe_id der Meldung (Einzelmeldung).
+_FRIST_ZEILE = re.compile(r"^(?:- )?A(\d+) „.*\(--erledigt (.+)\)\.\s*$")
+FRIST_GESCHLOSSEN = "Grund erledigt – von der AMW geschlossen"
+
+
+def _frist_gruende(con, pid, n):
+    """[(Aufgabe, Grund-Nummer oder None)] einer Frist-Meldung – leer, wenn sich nichts zuordnen lässt."""
+    paare = []
+    for zeile in (n["text"] or "").splitlines():
+        m = _FRIST_ZEILE.match(zeile.strip())
+        if not m:
+            continue
+        aid, bezug = int(m.group(1)), m.group(2).strip()
+        r = con.execute("SELECT w.id FROM wartegrund w JOIN plan_ereignis e ON e.projekt_id = w.projekt_id AND e.art = ?"
+                        " AND e.text = CAST(w.id AS TEXT) WHERE w.projekt_id = ? AND w.aufgabe_id = ? AND w.bezug = ? AND e.zeit_utc <= ?"
+                        " ORDER BY w.id DESC LIMIT 1", (FRIST_ART, pid, aid, bezug, n["zeit_utc"])).fetchone()
+        paare.append((aid, r["id"] if r else None))
+    if not paare and n["aufgabe_id"]:
+        paare = [(n["aufgabe_id"], int(e["text"])) for e in con.execute(
+            "SELECT text FROM plan_ereignis WHERE projekt_id = ? AND art = ? AND aufgabe_id = ? AND zeit_utc <= ?",
+            (pid, FRIST_ART, n["aufgabe_id"], n["zeit_utc"])) if (e["text"] or "").isdigit()]
+        paare = paare or [(n["aufgabe_id"], None)]
+    return paare
+
+
+def _frist_weg(con, aid, gid):
+    """Gegenstand weg: die Aufgabe wartet nicht mehr (fertig, verworfen, läuft …) oder ihr Grund ist erledigt."""
+    a = con.execute("SELECT status FROM aufgabe WHERE id = ?", (aid,)).fetchone()
+    if not a or a["status"] not in ("wartet", "blockiert"):
+        return True
+    if gid is None:
+        return False                                         # Grund unbekannt: offen lassen, solange die Aufgabe wartet
+    g = con.execute("SELECT erledigt_utc FROM wartegrund WHERE id = ?", (gid,)).fetchone()
+    return bool(g and g["erledigt_utc"])
+
+
+def frist_meldungen_schliessen(con, pid):
+    """Dienst-Runde (aus fristen): offene Frist-Meldungen an den Entwickler, deren Gründe alle weg sind, schließen – wie „erledigt für
+    Entwickler“ (Bemerkung, Verlauf info_geschlossen), Absender AMW. Meldungen an Agenten bleiben, wie sie sind. Rückgabe: Texte."""
+    aus = []
+    for n in con.execute("SELECT DISTINCT n.id, n.zeit_utc, n.text, n.aufgabe_id FROM nachricht n JOIN empfang e ON e.nachricht_id = n.id"
+                         " WHERE n.projekt_id = ? AND n.von = ? AND n.art = 'meldung' AND n.kurz LIKE 'Frist abgelaufen:%'"
+                         " AND e.agent = ? AND e.status != 'erledigt' ORDER BY n.id", (pid, AMW, kern.ENTWICKLER)).fetchall():
+        paare = _frist_gruende(con, pid, n)
+        if not paare or not all(_frist_weg(con, aid, gid) for aid, gid in paare):
+            continue
+        with db.schreiben(con):
+            k = con.execute("UPDATE empfang SET status = 'erledigt', erledigt_utc = ?, bemerkung = ? WHERE nachricht_id = ? AND agent = ?"
+                            " AND status != 'erledigt'", (db.jetzt(), f"geschlossen von {AMW}: {FRIST_GESCHLOSSEN}", n["id"],
+                                                          kern.ENTWICKLER)).rowcount
+            if k:
+                db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=AMW, art="info_geschlossen",
+                             text=f"#{n['id']} für {kern.entwickler_name(con, pid)} geschlossen: {FRIST_GESCHLOSSEN}")
+        if k:
+            aus.append(f"Frist-Meldung #{n['id']} für {kern.ENTWICKLER} geschlossen (Gegenstand weg)")
     return aus
 
 
