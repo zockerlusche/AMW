@@ -82,7 +82,7 @@ class Nacht(unittest.TestCase):
     def test_morgens_eine_meldung_an_den_lead(self):
         self.ereignis(rot=[{"modul": "test_betrieb_seite", "zeile": "test_knopf: AssertionError: …"}], wackler=["test_wissen_seite"])
         self.assertIsNone(nachtlauf.melden(self.con, self.pid, zeit(6, 59)))
-        kurz = nachtlauf.melden(self.con, self.pid, zeit(7, 0))
+        kurz = nachtlauf.melden(self.con, self.pid, zeit(7, 0)) or ""
         self.assertIn("1 Modul rot", kurz)
         self.assertIsNone(nachtlauf.melden(self.con, self.pid, zeit(9, 0)))                # nur einmal
         self.assertEqual(len(self.meldungen()), 1)
