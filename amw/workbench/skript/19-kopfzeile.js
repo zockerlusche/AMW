@@ -80,12 +80,12 @@ async function kzSuchen() {
     return;
   }
   let l;
-  try { l = await abrufen("/api/suche?alle=1&q=" + encodeURIComponent(q)); } catch (e) { if (nr === kzSuchNr) k.replaceChildren(el("div", { class: "kz-leer" }, String(e.message || e))); return; }
+  try { l = await abrufen("/api/suche?alle=1&q=" + encodeURIComponent(refEin(q))); } catch (e) { if (nr === kzSuchNr) k.replaceChildren(el("div", { class: "kz-leer" }, String(e.message || e))); return; }
   if (nr !== kzSuchNr || !$("#kz-treffer")) return;                             /* inzwischen weitergetippt oder geschlossen */
   if (!l.length) { k.replaceChildren(el("div", { class: "kz-leer" }, t("nichts_gefunden"))); return; }
   const name = projekte.find(x => x.uid === projekt)?.name || "";
   const zeile = (x, fremd) => el("button", { class: "kz-tr", type: "button", role: "option", "data-ref": x.ref, onclick: () => kzOeffnen(x, q) },
-    el("span", { class: "ref" }, ...kzMark(x.ref, q)), el("span", { class: "kz-titel" }, ...kzMark(x.titel, q)),
+    el("span", { class: "ref" }, ...kzMark(refZeigen(x.ref), q)), el("span", { class: "kz-titel" }, ...kzMark(x.titel, q)),
     el("span", { class: "kz-wo" }, [t("sa_" + x.art), kzWort(x.zusatz), fremd ? x.projekt_name : ""].filter(Boolean).join(" · ")));
   const eigen = l.filter(x => !x.projekt), andere = l.filter(x => x.projekt);
   k.replaceChildren(...(eigen.length ? [el("div", { class: "kz-gr" }, t("kz_in", { x: name })), ...eigen.slice(0, 12).map(x => zeile(x, false))] : []),

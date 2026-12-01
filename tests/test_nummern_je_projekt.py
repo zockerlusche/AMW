@@ -38,7 +38,7 @@ class Grund(unittest.TestCase):
 
 class Einstellung(Grund):
     def test_nur_projekte_mit_je_projekt(self):
-        self.assertNotIn("nummern", json.loads(kern.neue_projekt_einstellungen()))   # Lead #37459: kommt erst mit A2344 (Ausgabe)
+        self.assertEqual(json.loads(kern.neue_projekt_einstellungen())["nummern"], "je_projekt")   # A2350 (Lead F5423 A): mit der Anzeige
         self.assertTrue(nummern.je_projekt(self.con, self.neu))
         self.assertFalse(nummern.je_projekt(self.con, self.amw))
 

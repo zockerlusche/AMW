@@ -88,7 +88,7 @@ function pwZeitplan(d, z) {
   for (let h = Math.ceil(von / 7200e3) * 7200e3; h < bis; h += 7200e3) stunden.push(h);
   const achse = el("div", { class: "pjw-zp-achse" }, stunden.map(h => el("span", { style: `left:${100 * (h - von) / (bis - von)}%` },
     new Date(h).toLocaleTimeString(gebiet(), { hour: "2-digit" }))), el("i", { class: "pjw-zp-jetzt", style: `left:${pos(z.jetzt)}%` }));
-  const balken = p => el("button", { type: "button", class: "pjw-zp-balken" + (p.zustand === "laeuft" ? " laeuft" : ""), title: `A${p.aid} ${p.titel}`,
+  const balken = p => el("button", { type: "button", class: "pjw-zp-balken" + (p.zustand === "laeuft" ? " laeuft" : ""), title: `${kennung("A", p.aid)} ${p.titel}`,
     "data-ref": `A${p.aid}`, style: `left:${pos(p.start_utc)}%;width:${Math.max(0.6, pos(p.ende_utc) - pos(p.start_utc))}%`, onclick: () => aufgabeDialog(p.aid) },
     el("span", {}, p.titel));
   const zeilen = Object.entries(spuren).map(([wer, ps]) => {           /* Headless: so viele Reihen wie gleichzeitig laufen */

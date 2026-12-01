@@ -1,12 +1,12 @@
 /* --- Suche, Halt, Thema, Sprache ----------------------------------------------------------- */
 async function suchen(q) {
-  const m = rahmen(t("suche_titel"), el("span", { class: "leise" }, t("zitat", { x: q }))); let l; try { l = await holen("/api/suche?q=" + encodeURIComponent(q)); } catch (e) { m.append(el("div", { class: "leer" }, String(e))); return; }
+  const m = rahmen(t("suche_titel"), el("span", { class: "leise" }, t("zitat", { x: q }))); let l; try { l = await holen("/api/suche?q=" + encodeURIComponent(refEin(q))); } catch (e) { m.append(el("div", { class: "leer" }, String(e))); return; }
   for (const a of document.querySelectorAll("nav a")) a.classList.remove("an");
   if (!l.length) { m.append(el("div", { class: "leer" }, t("nichts_gefunden"))); return; }
   const liste = (k, xs) => xs.length ? el("div", { class: k }, xs.map(x => { const auf = () => refOeffnen(x.ref, x.aufgabe);
     return el("div", { class: "zeile klickbar", role: "button", tabindex: "0", "data-ref": x.ref, onclick: auf,
         onkeydown: e => { if (e.key === "Enter") { e.preventDefault(); auf(); } } },
-      el("span", { class: "ref" }, x.ref), el("span", { class: "leise" }, t("sa_" + x.art)),
+      el("span", { class: "ref" }, refZeigen(x.ref)), el("span", { class: "leise" }, t("sa_" + x.art)),
       el("span", {}, x.titel || ""), el("span", { class: "sehrleise mono" }, x.zeit ? zeit(x.zeit) : "")); })) : null;
   m.append(...[liste("liste suche-genau", l.filter(x => x.genau)), liste("liste", l.filter(x => !x.genau))].filter(Boolean));
 }
@@ -21,14 +21,14 @@ function dialogeZu() {
 }
 /* Den Eintrag mit dieser Nummer auf der gezeigten Seite ins Bild holen; false = er steht nicht dort */
 function refInsBild(ref) {
-  const z = [...document.querySelectorAll("#inhalt .karte .ref")].find(e => e.textContent === ref)?.closest(".karte")
+  const z = [...document.querySelectorAll("#inhalt .karte .ref")].find(e => e.textContent === refZeigen(ref))?.closest(".karte")
     || document.querySelector(`#inhalt .tc-eintrag[data-ref="${ref}"]`) || document.querySelector(`#inhalt .ws-zeile[data-s="${ref}"]`);   /* A2012: Zeile im Wissen */
   if (!z) return false;
   z.scrollIntoView({ block: "center" });
   z.classList.remove("blink"); void z.offsetWidth; z.classList.add("blink");
   return true;
 }
-const refFehlt = ref => toast(t("rf_nicht_da", { x: ref }), true);
+const refFehlt = ref => toast(t("rf_nicht_da", { x: refZeigen(ref) }), true);
 async function refOeffnen(ref, aufgabe) {
   const m = /^(TH|[DAFBWMLP#])(\d+)$/.exec(ref); if (!m) return;
   const [, art, zahl] = m, nr = +zahl;
@@ -61,7 +61,7 @@ async function refOeffnen(ref, aufgabe) {
       const r = art === "B" ? "beschluesse" : "wortlaut";
       if (!(await abrufen("/api/wissen?q=" + ref))[r].some(x => x.id === nr)) return refFehlt(ref);
       if (!dialogeZu()) return;
-      zustand.wissenReiter = r; zustand.wissenQ = ref; zustand.wissenWahl = ref; await zeige("wissen");   /* A2012: gleich rechts offen */
+      zustand.wissenReiter = r; zustand.wissenQ = refZeigen(ref); zustand.wissenWahl = ref; await zeige("wissen");   /* A2012: gleich rechts offen */
       return refInsBild(ref);
     }
     const d = await abrufen("/api/nachrichten");         /* „#“: an dich oder von dir – sonst zwischen Agenten (Team-Chat) */
@@ -76,16 +76,23 @@ async function refOeffnen(ref, aufgabe) {
 }
 /* Nummern in einem Text als Verweise: [Text, Verweis, Text …]. Ab zwei Ziffern (F5, A4, M2 sind meist etwas anderes), nie
    mitten in Wörtern, Pfaden und Versionsnummern; ein „/“ davor nur zwischen zwei Nummern („TH163/TH164“). Ohne Lookbehind (ältere iPads). */
+/* A2350: ein Verweis im Text ist die interne id; nur wenn es sie im Projekt nicht gibt, aber die Nummer im Projekt, ist er diese */
+function refIntern(ref) {
+  const m = /^(TH|[AFBD])(\d+)$/.exec(ref), k = m && nrKarte(m[1]);
+  if (!k || k[m[2]] !== undefined) return ref;
+  const id = nrId(m[1], m[2]); return id ? m[1] + id : ref;
+}
 function mitRefs(s) {
   if (typeof s !== "string") return [s];
   const aus = [], re = /(^|[^\p{L}\d_#&.-])((?:TH|[DAFBWMLP]|#)[1-9]\d{1,6})(?![\p{L}\d_]|[.,]\d)/gu;
   let pos = 0, m;
   while ((m = re.exec(s))) {
-    const von = m.index + m[1].length, ref = m[2];
+    const von = m.index + m[1].length, roh = m[2];
     if (m[1] === "/" && !/\d/.test(s[m.index - 1] || "")) continue;      /* /A1234 in einem Pfad */
     if (von > pos) aus.push(s.slice(pos, von));
-    aus.push(el("a", { href: "#", class: "verweis", "data-ref": ref, onclick: e => { e.preventDefault(); e.stopPropagation(); refOeffnen(ref); } }, ref));
-    pos = von + ref.length;
+    const ref = refIntern(roh), zeig = refZeigen(ref);                    /* A2350: Nummer im Projekt zeigen, die id öffnen */
+    aus.push(el("a", { href: "#", class: "verweis", "data-ref": ref, onclick: e => { e.preventDefault(); e.stopPropagation(); refOeffnen(ref); } }, zeig));
+    pos = von + roh.length;
   }
   if (pos < s.length) aus.push(s.slice(pos));
   return aus;

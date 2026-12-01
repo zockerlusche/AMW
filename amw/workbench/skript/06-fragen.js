@@ -9,7 +9,7 @@ function freigabenListe() {
       el("p", { class: "leise", style: "margin:0;font-size:12.5px" }, specWer({ ...s, status: "vorgelegt" }).slice(3)),
       el("div", { class: "sehrleise", style: "margin-top:6px" }, t("f_freigabe_weg")))),
     ...pw.plaene.map(p => el("div", { class: "karte klickbar", onclick: () => zuSchritt(p.id, null) },
-      el("div", { class: "meta" }, el("span", { class: "ref" }, `A${p.id}`), el("span", { class: "etikett bernstein" }, t("pl_freigabe_noetig"))),
+      el("div", { class: "meta" }, el("span", { class: "ref" }, kennung("A", p.id)), el("span", { class: "etikett bernstein" }, t("pl_freigabe_noetig"))),
       el("p", {}, t("pl_plan_frei", { a: p.id, x: p.titel, ag: p.agent || "–" })),
       el("div", { class: "sehrleise", style: "margin-top:6px" }, t("f_freigabe_weg"))))];
   return karten;
@@ -17,7 +17,7 @@ function freigabenListe() {
 function erledigtKarte(f) {
   const antwort = f.status === "verworfen" ? t("f_verworfen") : f.antwort_art === "option"
     ? `${f.antwort}${f.option_text ? " – " + f.option_text : ""}` : (f.antwort || "–");
-  return el("div", { class: "karte" }, el("div", { class: "meta", style: "display:flex;gap:8px;flex-wrap:wrap" }, el("span", { class: "ref" }, `F${f.id}`), el("span", {}, t("von", { x: f.von })),
+  return el("div", { class: "karte" }, el("div", { class: "meta", style: "display:flex;gap:8px;flex-wrap:wrap" }, el("span", { class: "ref" }, kennung("F", f.id)), el("span", {}, t("von", { x: f.von })),
       f.antwort_utc ? el("span", { class: "sehrleise" }, t("f_beantwortet_am", { x: zeit(f.antwort_utc) })) : null),
     el("p", { style: "margin:4px 0" }, el("b", {}, f.kurz)), el("p", { class: "leise", style: "margin:0" }, el("b", {}, t("f_antwort") + " "), antwort));
 }
@@ -78,18 +78,18 @@ function frageKarte(f) {
       karte.classList.add("weg"); setTimeout(() => karte.remove(), 320); });
   }
   karte.append(...[                                                        // DOM-append schriebe null als Text
-    el("div", { class: "meta" }, el("span", { class: "ref" }, `F${f.id}`), t("von", { x: f.von }), el("span", { class: "sehrleise" }, `${zeit(f.zeit_utc)} · ${seit(f.zeit_utc)}`),
+    el("div", { class: "meta" }, el("span", { class: "ref" }, kennung("F", f.id)), t("von", { x: f.von }), el("span", { class: "sehrleise" }, `${zeit(f.zeit_utc)} · ${seit(f.zeit_utc)}`),
       f.blockiert ? el("span", { class: "etikett rot" }, t("blockiert_arbeit")) : null,
-      f.aufgabe_id ? el("span", { class: "etikett" }, `A${f.aufgabe_id}`) : null,
+      f.aufgabe_id ? el("span", { class: "etikett" }, kennung("A", f.aufgabe_id)) : null,
       f.wartet_auf_fragesteller ? el("span", { class: "etikett bernstein" }, t("wartet_auf_x", { x: f.von })) : null,
       f.geparkt_utc ? el("span", { class: "etikett" }, t("f_geparkt_etikett", { z: zeit(f.geparkt_utc), x: f.geparkt_von === "Entwickler" ? t("du") : f.geparkt_von })) : null),
     el("h3", {}, f.kurz),
     (f.haelt || []).length ? el("div", { class: "haelt" }, f.haelt.map(x => el("span", { class: "etikett rot", title: x.titel },
-      t("f_haelt", { a: `A${x.id}`, x: x.agent || "–", z: zeit(x.seit) })))) : null,
+      t("f_haelt", { a: kennung("A", x.id), x: x.agent || "–", z: zeit(x.seit) })))) : null,
     f.worum ? el("p", { class: "worum" }, f.worum) : null,
     (f.dokumente || []).length ? el("div", { class: "dk-anhaenge" }, f.dokumente.map(x => el("button", { class: "dk-anhang", type: "button", onclick: () => dokumentDialog(x.id) },
       [".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"].includes(x.endung) && (!API || x.online) ? el("img", { src: dokUrl(x.id), alt: "", loading: "lazy", onerror: e => e.target.remove() }) : null,
-      `D${x.id} · ${x.titel}`))) : null].filter(Boolean));
+      `${kennung("D", x.id)} · ${x.titel}`))) : null].filter(Boolean));
   /* Varianten (amw frage neu --anhang A=…): groß ansehen per Klick, gewählt wird unten wie immer */
   const varianten = echteOptionen.filter(o => o.anhang);
   if (varianten.length) {
@@ -130,7 +130,7 @@ function frageKarte(f) {
       : el("button", { class: "knopf", type: "button", "data-h": "parken", title: t("f_parken_tipp"), onclick: () => parken(true) }, t("f_parken")),
     meldung));
   if (f.vorgeschichte.length) karte.append(el("details", { class: "vor" }, el("summary", {}, t("vorgeschichte", { n: f.vorgeschichte.length })),
-    f.vorgeschichte.map(v => el("div", { class: "vor-eintrag" }, el("div", {}, el("span", { class: "ref" }, v.ref), " ", el("span", { class: "sehrleise" }, v.art)),
+    f.vorgeschichte.map(v => el("div", { class: "vor-eintrag" }, el("div", {}, el("span", { class: "ref" }, refZeigen(v.ref)), " ", el("span", { class: "sehrleise" }, v.art)),
       el("div", {}, el("div", {}, v.titel, v.zusatz ? el("span", { class: "sehrleise" }, `  · ${v.zusatz}`) : null, v.zeit ? el("span", { class: "sehrleise" }, `  · ${zeit(v.zeit)}`) : null),
         v.text ? el("div", { class: "text" }, v.text) : null)))));
   /* A2165: gesperrt bleibt die Karte, solange die eigene Antwort noch nicht im Verlauf steht, im Briefkasten unterwegs ist (online)

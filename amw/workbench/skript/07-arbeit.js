@@ -2,14 +2,14 @@
 /* Arbeitsliste je Agent (von oben nach unten, eins nach dem anderen) und der Eingang – ordnen tut der Lead (amw liste) */
 async function arbeitslisten(m, a) {
   let d; try { d = await holen("/api/listen"); } catch (e) { m.append(el("div", { class: "leer" }, String(e))); return; }
-  const q = (a.q || "").toLowerCase(), passt = x => !q || `A${x.id} ${x.titel}`.toLowerCase().includes(q);
+  const q = (a.q || "").toLowerCase(), passt = x => !q || `${kennung("A", x.id)} ${x.titel}`.toLowerCase().includes(q);
   const agenten = d.agenten.filter(g => !a.agent || g.kennung === a.agent);
   m.append(el("p", { class: "leise kurztext", style: "margin:0 0 12px", title: t("aufklappen"), onclick: e => e.currentTarget.classList.toggle("auf") }, t("li_erkl")));
   if (!agenten.length) m.append(el("div", { class: "leer" }, t("li_leer")));
   m.append(el("div", { class: "board listen" }, agenten.map(g => el("div", { class: "spalte" },
     el("h4", {}, g.rolle === "entwickler" ? t("li_deine", { x: g.name || g.kennung }) : g.kennung, el("span", { class: "sehrleise mono" }, g.liste.length)),
     g.liste.filter(passt).map(x => el("div", { class: "karte aufgabe klickbar" + (x.status === "laeuft" ? " in-arbeit" : ""), onclick: () => aufgabeDialog(x.id) },
-      el("div", {}, el("span", { class: "mono sehrleise" }, `${x.pos}.`), " ", el("span", { class: "ref" }, `A${x.id}`),
+      el("div", {}, el("span", { class: "mono sehrleise" }, `${x.pos}.`), " ", el("span", { class: "ref" }, kennung("A", x.id)),
         x.status === "laeuft" ? el("span", { class: "etikett gruen", style: "margin-left:6px" }, t("li_in_arbeit"))
           : x.status === "blockiert" ? el("span", { class: "etikett", style: "margin-left:6px" }, t("sp_blockiert")) : null),
       el("div", { class: "t" }, x.titel.length > 160 ? x.titel.slice(0, 160) + " …" : x.titel),
@@ -17,7 +17,7 @@ async function arbeitslisten(m, a) {
         : x.wartet_auf && x.status !== "laeuft" ? el("div", { class: "w" }, "⇢ " + x.wartet_auf.slice(0, 120)) : null))))));
   const pool = d.pool.filter(passt);
   m.append(el("h3", { style: "margin:22px 0 8px" }, t("li_pool"), " ", el("span", { class: "sehrleise mono" }, pool.length), " ", hilfeKnopf("reihenfolge")),
-    pool.length ? el("div", { class: "liste" }, pool.map(x => el("div", { class: "zeile klickbar", onclick: () => aufgabeDialog(x.id) }, el("span", { class: "ref" }, `A${x.id}`),
+    pool.length ? el("div", { class: "liste" }, pool.map(x => el("div", { class: "zeile klickbar", onclick: () => aufgabeDialog(x.id) }, el("span", { class: "ref" }, kennung("A", x.id)),
       el("span", { class: "leise" }, x.agent || "–"), el("span", {}, x.titel)))) : el("div", { class: "leer" }, t("li_pool_leer")));
 }
 async function sichtArbeit() {
@@ -41,7 +41,7 @@ async function sichtArbeit() {
     m.append(el("div", { class: "board" }, [["laeuft", "sp_laeuft"], ["wartet", "sp_wartet"], ["blockiert", "sp_blockiert"]].map(([k, titel]) =>
       el("div", { class: "spalte" }, el("h4", {}, t(titel), el("span", { class: "sehrleise mono" }, sp[k].length)),
         sp[k].slice(0, 120).map(x => el("div", { class: "karte aufgabe klickbar", onclick: () => aufgabeDialog(x.id) },
-          el("div", {}, el("span", { class: "ref" }, `A${x.id}`), " ", el("span", { class: "leise" }, x.agent || "–"),
+          el("div", {}, el("span", { class: "ref" }, kennung("A", x.id)), " ", el("span", { class: "leise" }, x.agent || "–"),
             x.einstufung === "keine_prio" ? el("span", { class: "etikett", style: "margin-left:6px" }, t("keine_prio")) : null,
             x.jetzt ? el("span", { class: "etikett gruen", style: "margin-left:6px" }, t("jetzt_bei", { x: x.jetzt })) : null,
             el("span", { class: "sehrleise", style: "float:right;font-size:12px", title: t("geaendert") + " " + zeit(x.geaendert_utc) },
@@ -49,7 +49,7 @@ async function sichtArbeit() {
           el("div", { class: "t" }, x.titel.length > 200 ? x.titel.slice(0, 200) + " …" : x.titel),
           x.wartet_auf ? el("div", { class: "w" }, "⇢ " + x.wartet_auf.slice(0, 160)) : null))))));
   } else {
-    m.append(el("div", { class: "liste" }, liste.map(x => el("div", { class: "zeile klickbar", onclick: () => aufgabeDialog(x.id) }, el("span", { class: "ref" }, `A${x.id}`),
+    m.append(el("div", { class: "liste" }, liste.map(x => el("div", { class: "zeile klickbar", onclick: () => aufgabeDialog(x.id) }, el("span", { class: "ref" }, kennung("A", x.id)),
       el("span", { class: "leise" }, x.agent || "–"), el("span", {}, x.titel), el("span", { class: "sehrleise mono" }, zeit(x.fertig_utc || x.angelegt_utc))))));
   }
 }
@@ -64,7 +64,7 @@ function pkMerge(m, mg, tun) {
   const offen = mg.pakete.filter(e => !e.freigegeben && !e.fehler);
   const ohneBlick = offen.filter(e => !e.blick);
   const karte = e => el("div", { class: "pk-merge-paket", "data-a": e.aufgabe },
-    el("div", { class: "pk-merge-kopf" }, el("a", { class: "ref", onclick: () => aufgabeDialog(e.aufgabe) }, `A${e.aufgabe}`),
+    el("div", { class: "pk-merge-kopf" }, el("a", { class: "ref", onclick: () => aufgabeDialog(e.aufgabe) }, kennung("A", e.aufgabe)),
       el("b", { class: "pk-titel" }, e.titel), el("span", { class: "mono sehrleise" }, `${e.zweig}@${(e.kopf || "–").slice(0, 8)}`),
       e.freigegeben ? el("span", { class: "etikett gruen" }, t("mg_freigegeben")) : null,
       e.server.length ? el("span", { class: "etikett bernstein", title: e.server.join(", ") }, t("mg_server")) : null,
@@ -115,7 +115,7 @@ async function arbeitPakete(m) {
     if (["blockiert", "unklar", "abgebrochen"].includes(x.zustand) && x.letzter_grund) return el("span", { class: "sehrleise" }, x.letzter_grund);
     return null; };
   const zeile = x => el("div", { class: `pk-zeile gruppe-${x.gruppe}`, "data-a": x.id },
-    el("a", { class: "ref", onclick: () => aufgabeDialog(x.id) }, `A${x.id}`),
+    el("a", { class: "ref", onclick: () => aufgabeDialog(x.id) }, kennung("A", x.id)),
     el("span", { class: "pk-titel" }, x.titel),
     el("span", { class: "etikett" }, x.art === "p" ? t("pk_art_p") : t("pk_art_sitzung")),
     el("span", { class: "pk-zustand" }, el("span", { class: "etikett " + PK_GRUPPE[x.gruppe] }, t("pk_g_" + x.gruppe)), " ",

@@ -17,7 +17,8 @@ function el(tag, attr, ...kinder) {
     else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
     else e.setAttribute(k, v === true ? "" : v);
   }
-  for (const k of kinder.flat()) if (k != null && k !== false) e.append(k instanceof Node ? k : document.createTextNode(String(k)));
+  const roh = tag === "textarea";              /* A2350: Text zum Bearbeiten bleibt, wie er gespeichert ist; sonst Nummern im Projekt */
+  for (const k of kinder.flat()) if (k != null && k !== false) e.append(k instanceof Node ? k : document.createTextNode(roh ? String(k) : nrText(String(k))));
   return e;
 }
 const gebiet = () => (sprache === "en" ? "en-GB" : "de-DE");

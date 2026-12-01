@@ -59,8 +59,8 @@ async function herausnehmenDialog(d, neu) {
     catch (e) { toast(fehlerSatz(e), true); return; }
     laufend = !!f.laufend; wahl.hidden = !laufend;
     const zeilen = [f.laufend ? t("egr_ag_laufend_" + art, { a: f.laufend.id, x: f.laufend.titel }) : t("egr_ag_nichts_laeuft"),
-      f.wartend.length ? t("egr_ag_pool", { n: f.wartend.length, x: f.wartend.slice(0, 4).map(w => "A" + w.id).join(", ") + (f.wartend.length > 4 ? " …" : "") }) : t("egr_ag_kein_pool"),
-      f.bleibt.length ? t("egr_ag_bleibt", { x: f.bleibt.map(x => "A" + x).join(", ") }) : null, ...(f.hinweise || [])].filter(Boolean);
+      f.wartend.length ? t("egr_ag_pool", { n: f.wartend.length, x: f.wartend.slice(0, 4).map(w => kennung("A", w.id)).join(", ") + (f.wartend.length > 4 ? " …" : "") }) : t("egr_ag_kein_pool"),
+      f.bleibt.length ? t("egr_ag_bleibt", { x: f.bleibt.map(x => kennung("A", x)).join(", ") }) : null, ...(f.hinweise || [])].filter(Boolean);
     vorschau.replaceChildren(...zeilen.map(z => el("div", { class: "au-zeile" }, "• " + z)));
   }
   await zeigen();

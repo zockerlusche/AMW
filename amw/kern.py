@@ -294,13 +294,14 @@ PROJEKT_WAHL = {"dateien_online": ("wunsch", "bilder", "alle"),
                 # sdk = Claude Agent SDK über amw-sdk-arbeiter.py mit dem Python aus sdk_python. Lead oder Mensch.
                 "p_motor": ("cli", "sdk"),
                 # A2338 (TH177 F6, D2429): Nummern A/TH/F/B/D – intern = die interne Nummer (bestehende Projekte, auch AMW);
-                # je_projekt = jedes Projekt zählt ab 1 (Reihenfolge der id im Projekt). Nur beim Anlegen gesetzt (ab A2344 in NEUE_PROJEKTE).
+                # je_projekt = jedes Projekt zählt ab 1 (Reihenfolge der id im Projekt). Nur beim Anlegen gesetzt (seit A2350 in NEUE_PROJEKTE).
                 "nummern": ("intern", "je_projekt")}
 # A2152 (M14 D1974, TH155/TH164): neue Projekte – alle Anlegewege – schließen Meilensteine ohne Urteil selbst und verteilen selbst;
 # bestehende Projekte ohne Eintrag behalten die Vorgabe oben (erster Wert). A2319 (D2099): dazu takt_min 0 (aus),
 # thema_pflicht an, versionen pflicht. Einzige Quelle – auch der Projekt-Assistent (TH177) liest nur diese Konstante.
 NEUE_PROJEKTE = {"takt_min": 0, "thema_pflicht": "an", "versionen": "pflicht", "verteilen": "an",
-                 "meilenstein_fertig": "automatisch"}   # A2338: nummern=je_projekt kommt mit A2344 (Ausgabe) dazu
+                 "meilenstein_fertig": "automatisch",
+                 "nummern": "je_projekt"}   # A2350 (Lead F5423 A): erst mit der Anzeige in der Workbench – Eingabe, Ausgabe, Anzeige gleich
 
 
 def neue_projekt_einstellungen():

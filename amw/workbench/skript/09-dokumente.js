@@ -67,10 +67,10 @@ async function sichtDokumente() {
   const meta = x => [t("dka_" + x.art), x.angelegt_von, seit(x.version_utc), x.version > 1 ? "v" + x.version : null, bezugText(x), x.ki ? t("kvm_" + x.ki) : null,
     x.status !== "aktuell" ? t("dks_" + x.status) : null].filter(Boolean).join(" · ");
   if (f.liste) m.append(el("div", { class: "liste dk-liste" }, d.dokumente.map(x => el("div", { class: "zeile", onclick: () => dokumentDialog(x.id) },
-    el("span", { class: "ref" }, "D" + x.id), el("span", {}, x.titel), el("span", { class: "leise" }, meta(x)),
+    el("span", { class: "ref" }, kennung("D", x.id)), el("span", {}, x.titel), el("span", { class: "leise" }, meta(x)),
     el("span", { class: "sehrleise mono" }, `${x.endung} · ${Math.max(1, Math.round(x.groesse / 1024))} KB`)))));
   else m.append(el("div", { class: "dk-raster" }, d.dokumente.map(x => el("button", { class: "dk-karte" + (x.ki === "verworfen" ? " verworfen" : ""), type: "button", title: x.titel, onclick: () => dokumentDialog(x.id) },
-    el("div", { class: "dk-bild" }, dokSymbol(x), x.ki ? el("span", { class: "kv-marke " + x.ki }, t("kvm_" + x.ki)) : null), el("div", { class: "dk-text" }, el("b", {}, x.titel), el("span", {}, `D${x.id} · ${meta(x)}`))))));
+    el("div", { class: "dk-bild" }, dokSymbol(x), x.ki ? el("span", { class: "kv-marke " + x.ki }, t("kvm_" + x.ki)) : null), el("div", { class: "dk-text" }, el("b", {}, x.titel), el("span", {}, `${kennung("D", x.id)} · ${meta(x)}`))))));
 }
 /* KI-Ergebnis: ausgewählt / verworfen / nachbearbeitet (Schema 21) – es gilt der jüngste Entscheid, Nachbearbeitung mit Text */
 function kiVermerkBlock(d, knopf, tun) {
@@ -118,7 +118,7 @@ async function dokumentDialog(id, v) {
     catch (e) { toast(t("fehler", { x: e.message }), true); } };
   const bezug = d.bezug_art ? el("a", { class: "verweis", onclick: () => { hg.remove(); dokBezugOeffnen(d); } },
     bezugRef(d.bezug_art, d.bezug_id) + (d.bezug_titel ? ` · ${d.bezug_titel}` : "")) : el("span", { class: "sehrleise" }, t("dk_ohne_bezug"));
-  const hg = dialog(`D${d.id} · ${d.titel}`,
+  const hg = dialog(`${kennung("D", d.id)} · ${d.titel}`,
     el("p", { class: "leise", style: "margin-top:0" }, [t("dka_" + d.art), t("von", { x: d.angelegt_von }), zeit(d.angelegt_utc), t("dks_" + d.status),
       ver.vorschau === "text" ? null : d.online ? t("dk_online_an") : t("dk_online_aus")].filter(Boolean).join(" · ")),
     el("div", { class: "dk-detail" },
@@ -148,7 +148,7 @@ async function dokumentDialog(id, v) {
           ver.vorschau === "text" ? knopf(t(ver.nr === d.versionen[d.versionen.length - 1].nr ? "dk_bearbeiten" : "dk_als_neue"), () => { hg.remove(); dokBearbeiten(d, ver); }, true) : null,
           ["bild", "mockup", "pdf"].includes(ver.vorschau) && !nurPc ? knopf(t("vb_vollbild"), () => dokVollbild(d, ver, vorschau), true) : null,
           !nurPc && !(API && ver.vorschau === "text") ? el("a", { class: "klein-knopf", href: url, target: "_blank", rel: "noopener" }, t("dk_oeffnen")) : null,
-          !nurPc ? el("a", { class: "klein-knopf", href: url, download: `D${d.id}-v${ver.nr}${ver.endung}` }, t("dk_herunterladen")) : null,
+          !nurPc ? el("a", { class: "klein-knopf", href: url, download: `${kennung("D", d.id)}-v${ver.nr}${ver.endung}` }, t("dk_herunterladen")) : null,
           knopf(t("dk_zuordnen"), () => dokZuordnen(d, hg)),
           d.status === "aktuell" ? knopf(t("dk_archivieren"), () => tun("/api/dokument/status", { status: "archiviert" }, t("dk_archiviert")))
             : knopf(t("dk_wiederherstellen"), () => tun("/api/dokument/status", { status: "aktuell" })),
@@ -202,7 +202,7 @@ function bildVollbild(bilder, i) {
     nochmal = 0;
     passt = Math.max(Math.min(r.width / w, r.height / h), 0.01); z = Math.min(passt, 1); x = (r.width - w * z) / 2; y = (r.height - h * z) / 2; zeigen(); };
   const laden = n => { i = (n + bilder.length) % bilder.length; const b = bilder[i];
-    titel.textContent = `D${b.id} · ${b.titel}` + (bilder.length > 1 ? `  (${i + 1}/${bilder.length})` : ""); img.onload = einpassen; img.src = dokUrl(b.id, b.nr); };
+    titel.textContent = `${kennung("D", b.id)} · ${b.titel}` + (bilder.length > 1 ? `  (${i + 1}/${bilder.length})` : ""); img.onload = einpassen; img.src = dokUrl(b.id, b.nr); };
   const hg = el("div", { class: "vb", role: "dialog", "aria-modal": "true", "aria-label": t("vb_vollbild") }, buehne,
     el("div", { class: "vb-leiste" }, titel, el("span", { class: "vb-hilfe" }, t("vb_hilfe")), stufe,
       knopf("−", t("vb_kleiner"), () => setzen(z / 1.25, ...mitte())), knopf("+", t("vb_groesser"), () => setzen(z * 1.25, ...mitte())),
@@ -256,7 +256,7 @@ async function dokVollbild(d, ver, rahmen) {
   if (ver.vorschau !== "bild") {             // Mockup, PDF: eigene Hülle mit ✕ (der Rahmen allein im Vollbild hatte am Handy keinen Ausweg)
     const r = rahmen && rahmen.tagName === "IFRAME" ? rahmen.cloneNode(false) : el("iframe", { src: dokUrl(d.id, ver.nr), title: d.titel });
     vollbildHuelle(el("div", { class: "vb vb-rahmen", role: "dialog", "aria-modal": "true", "aria-label": t("vb_vollbild") }, r,
-      el("div", { class: "vb-leiste" }, el("span", { class: "vb-titel" }, `D${d.id} · ${d.titel}`),
+      el("div", { class: "vb-leiste" }, el("span", { class: "vb-titel" }, `${kennung("D", d.id)} · ${d.titel}`),
         el("a", { class: "vb-knopf", href: dokUrl(d.id, ver.nr), target: "_blank", rel: "noopener" }, t("dk_oeffnen")))));
     return;
   }
@@ -278,7 +278,7 @@ function dokZuordnen(d, alt) {
   const typ = el("select", {}, ["", "bogen", "aufgabe", "frage", "beschluss"].map(a => el("option", { value: a, ...(a === (d.bezug_art || "") ? { selected: true } : {}) }, a ? t("dkb_" + a) : t("dk_ohne_bezug"))));
   const nr = el("input", { type: "number", min: 1, value: d.bezug_id || "", placeholder: "Nr." });
   const titel = el("input", { value: d.titel });
-  const hg = dialog(t("dk_zuordnen") + ` · D${d.id}`,
+  const hg = dialog(t("dk_zuordnen") + ` · ${kennung("D", d.id)}`,
     ...[[t("pl_titel"), titel], [t("k_art"), art], [t("dk_gehoert_zu"), el("div", { style: "display:flex;gap:6px" }, typ, nr)]].map(([l, x]) =>
       el("div", { class: "feld" }, el("label", {}, l), el("div", {}, x))),
     el("div", { class: "aktionen" }, el("button", { class: "knopf haupt", type: "button", onclick: async () => {

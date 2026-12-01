@@ -88,7 +88,7 @@ async function dokVergleich(d, a, b) {
   const wahl = (wert, fn) => el("select", { onchange: e => fn(+e.target.value) }, d.versionen.map(x =>
     el("option", { value: x.nr, ...(x.nr === wert ? { selected: true } : {}) }, `v${x.nr} · ${x.von} · ${zeit(x.zeit_utc)}`)));
   const inhalt = el("div", {}, ladeLogo(t("dk_laedt")));
-  const hg = dialog(`${t("dk_vergleich")} · D${d.id} · ${d.titel}`,
+  const hg = dialog(`${t("dk_vergleich")} · ${kennung("D", d.id)} · ${d.titel}`,
     el("div", { class: "dk-filter" }, wahl(a, n => { hg.remove(); dokVergleich(d, n, b); }), el("span", { class: "leise" }, "→"),
       wahl(b, n => { hg.remove(); dokVergleich(d, a, n); })), inhalt);
   hg.querySelector(".dialog").style.width = "min(1280px,96vw)";
@@ -153,7 +153,7 @@ function dokBearbeiten(d, ver) {
         t("dk_trotzdem", { n: neu.gezeigt + 1 }))));
     k.querySelector(".dialog").style.width = "min(1280px,96vw)";
   }
-  const hg = dialog(`${t("dk_bearbeiten")} · D${d.id} · ${d.titel}`,
+  const hg = dialog(`${t("dk_bearbeiten")} · ${kennung("D", d.id)} · ${d.titel}`,
     el("p", { class: "leise", style: "margin-top:0" }, t("dk_ed_basis", { v: ver.nr, n: letzte.nr + 1 })
       + (matchMedia("(pointer: coarse)").matches ? "" : " · " + t("dk_ed_hilfe"))),
     el("div", { class: "reiter", style: "margin-bottom:8px" }, reiterS, reiterV, el("div", { class: "rechts" }, zaehler)),
@@ -216,7 +216,7 @@ async function hochladenTeile(blob, name, fortschritt) {
 }
 const bogenNr = id => zustand.start?.bogen_nr?.[id] ?? "?";                 /* A2089: gespeichert ist die interne Nummer, gezeigt die Projektnummer */
 const bogenRef = id => t("ref_bogen", { b: bogenNr(id) });
-const bezugRef = (art, id) => art === "bogen" ? bogenRef(id) : { aufgabe: "A", frage: "F", beschluss: "B" }[art] + id;
+const bezugRef = (art, id) => art === "bogen" ? bogenRef(id) : kennung({ aufgabe: "A", frage: "F", beschluss: "B" }[art], id);
 const bezugKurz = b => !b ? "" : bezugRef(b.slice(0, b.indexOf(":")), b.slice(b.indexOf(":") + 1));
 function bezugLesen(s) {
   s = (s || "").trim();

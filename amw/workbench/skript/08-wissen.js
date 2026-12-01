@@ -7,7 +7,7 @@ function themenAnsicht(th, q) {
     : x.stand === "aktuell" ? el("span", { class: "etikett gruen" }, t("th_aktuell")) : el("span", { class: "etikett" }, t("th_ohne"));
   return el("div", {}, el("p", { class: "leise", style: "margin:0 0 12px" }, t("th_erkl"), " ", hilfeKnopf("themen")),
     el("div", { class: "themen-raster" }, l.map(x => el("div", { class: "karte thema klickbar", onclick: () => themaDialog(x.id) },
-      el("div", { class: "kopfzeile" }, el("span", { class: "ref" }, `TH${x.id}`), x.stil ? el("span", { class: "etikett gruen" }, t("th_stil")) : null, stand(x)),
+      el("div", { class: "kopfzeile" }, el("span", { class: "ref" }, kennung("TH", x.id)), x.stil ? el("span", { class: "etikett gruen" }, t("th_stil")) : null, stand(x)),
       el("b", {}, x.name),
       el("div", { class: "sehrleise", style: "margin-top:6px" }, t("th_zahlen", { g: x.gilt, p: x.pfleger || "–" })
         + (x.unklar ? " · " + t("th_unklar", { n: x.unklar }) : ""))))));
@@ -16,7 +16,7 @@ async function themaDialog(id) {
   let s; try { s = await abrufen("/api/thema?id=" + id); } catch (e) { toast(t("fehler", { x: e.message }), true); return; }
   const z = s.zusammenfassung;
   const bilder = s.dokumente.filter(d => d.vorschau === "bild" && (!API || d.online));
-  dialog(`TH${s.id} · ${s.name}`, el("div", { class: "thema-seite" },
+  dialog(`${kennung("TH", s.id)} · ${s.name}`, el("div", { class: "thema-seite" },
     el("div", { class: "sehrleise" }, (s.stil ? t("th_stil") + " · " : "") + t("th_pfleger", { p: s.pfleger || "–" })),
     el("h3", {}, t("th_gilt_jetzt"), s.stand === "veraltet" ? el("span", { class: "etikett bernstein", style: "margin-left:8px" }, t("th_veraltet", { b: s.veraltet_seit })) : null),
     z ? el("div", {}, el("div", { class: "sehrleise" }, t("th_fassung", { n: z.nr, v: z.von, x: zeit(z.zeit_utc) })), el("div", { class: "md" }, markdown(z.text)))
@@ -24,11 +24,11 @@ async function themaDialog(id) {
     bilder.length ? el("div", { class: "thema-bilder" }, bilder.map((d, i) => el("img", { src: dokUrl(d.id), alt: d.titel, title: d.titel,
       onclick: () => bildVollbild(bilder.map(b => ({ id: b.id, titel: b.titel })), i) }))) : null,
     el("h3", {}, t("th_beschluesse", { n: s.gilt.length })),
-    s.gilt.map(b => el("div", { class: "karte wissen-eintrag" }, el("div", { class: "kopfzeile" }, el("span", { class: "ref" }, `B${b.id}`),
+    s.gilt.map(b => el("div", { class: "karte wissen-eintrag" }, el("div", { class: "kopfzeile" }, el("span", { class: "ref" }, kennung("B", b.id)),
       el("b", {}, b.stichwort), el("span", { class: "sehrleise" }, `${zeit(b.zeit_utc)} · ${b.quelle}`), postKnopf(`B${b.id}`, `B${b.id} ${b.stichwort}`)), el("div", { class: "inhalt" }, b.regel))),
-    s.unklar.length ? el("p", { class: "bernstein-text" }, t("th_unklar", { n: s.unklar.length }) + ": " + s.unklar.map(b => `B${b.id}`).join(", ")) : null,
+    s.unklar.length ? el("p", { class: "bernstein-text" }, t("th_unklar", { n: s.unklar.length }) + ": " + s.unklar.map(b => kennung("B", b.id)).join(", ")) : null,
     s.ueberholt.length ? el("details", {}, el("summary", {}, t("th_ueberholt", { n: s.ueberholt.length })),
-      s.ueberholt.map(b => el("div", { class: "sehrleise" }, `B${b.id} ${b.stichwort}` + (b.ersetzt_durch ? ` → B${b.ersetzt_durch}` : "")))) : null,
+      s.ueberholt.map(b => el("div", { class: "sehrleise" }, `${kennung("B", b.id)} ${b.stichwort}` + (b.ersetzt_durch ? ` → ${kennung("B", b.ersetzt_durch)}` : "")))) : null,
     gespraechZu(`T${s.id}`, `T${s.id} ${s.name}`, s.pfleger)));
 }
 /* A1896 (D1319, W2429–W2431): Themen – ein Status je Thema, der Text als Ganzes, nur die gerade möglichen Handlungen.
@@ -70,7 +70,7 @@ async function sichtThemen() {
   const zeichneListe = () => links.replaceChildren(...liste.map(x => el("div", {
     class: "th-zeile" + (x.id === offen ? " gewaehlt" : "") + (x.zustand.markiert ? " markiert" : ""), "data-th": x.id,
     onclick: () => { offen = x.id; zustand.themaOffen = x.id; raster.classList.add("offen"); zeichneListe(); zeichneThema(); } },
-    el("span", { class: "th-name" }, el("span", { class: "th-nr" }, `TH${x.id}`), x.name,                          /* A2200: die Nummer, nach der Marcel sucht */
+    el("span", { class: "th-name" }, el("span", { class: "th-nr" }, kennung("TH", x.id)), x.name,                          /* A2200: die Nummer, nach der Marcel sucht */
       x.aenderung ? el("span", { class: "th-aenderung" }, t("th2_aenderung_" + x.aenderung.art, { x: x.aenderung.zeile })
         + (x.aenderung.mehr ? " " + (x.aenderung.mehr === 1 ? t("th2_aenderung_mehr1") : t("th2_aenderung_mehr", { n: x.aenderung.mehr })) : "")) : null,
       ...(x.plan_wartet || []).map(p => el("a", { href: "#", class: "verweis th-plan", "data-m": p.m,                      /* A2200: wartender Plan mit Weg */
@@ -168,8 +168,8 @@ function pwWert(d, i) {
     const od = pwDeltaOffen(f);                                                                        /* A2118 */
     if (f.delta_fehler.length && !od.length) { const n = f.delta_fehler.length, teil = f.delta_fehler.filter(x => x.teilweise).length;   /* A2076; A2086: teilweise umgesetzt */
       const wort = teil === n ? "pjw_w_delta_teil" : teil ? "pjw_w_delta_klaeren" : "pjw_w_delta_fehler";
-      return n === 1 ? t(wort + "1", { t: `TH${f.delta_fehler[0].thema}` }) : t(wort + "_n", { n }); }
-    if (od.length) return od.length === 1 ? t("pjw_w_delta1", { t: `TH${od[0].thema}`, p: pwPakete(od[0].karten.length) })   /* A2068 */
+      return n === 1 ? t(wort + "1", { t: kennung("TH", f.delta_fehler[0].thema) }) : t(wort + "_n", { n }); }
+    if (od.length) return od.length === 1 ? t("pjw_w_delta1", { t: kennung("TH", od[0].thema), p: pwPakete(od[0].karten.length) })   /* A2068 */
       : t("pjw_w_delta_n", { n: od.length });
     const z = f.meilensteine.filter(m => m.frei && m.status !== "fertig").at(-1); if (z) return `${pwM(z)} · ${t("pjw_freigegeben")}`;
     return f.naechster ? t("pjw_w_naechster", { m: pwM(f.naechster) }) : "–"; }                     /* A2086: nach der Abnahme steht da, was als Nächstes geplant wird */
@@ -183,7 +183,7 @@ function pwWert(d, i) {
   const z = a.filter(x => x.frei).at(-1); return z ? `${pwM(z)} · ${t("pjw_abgenommen")}` : "–";
 }
 /* A2116: die Lage vor der Abnahme in Worten; wartet sie auf die Auslieferung, stehen die Pakete im langen Satz und in der Leiste. */
-const pwPaketListe = x => (x.auslieferung || []).slice(0, 4).map(a => "A" + a).join(", ") + ((x.auslieferung || []).length > 4 ? ` +${x.auslieferung.length - 4}` : "");
+const pwPaketListe = x => (x.auslieferung || []).slice(0, 4).map(a => kennung("A", a)).join(", ") + ((x.auslieferung || []).length > 4 ? ` +${x.auslieferung.length - 4}` : "");
 const pwLage = x => t("pjw_l_" + x.lage);
 const pwLageLang = x => t("pjw_ll_" + x.lage, { x: pwPaketListe(x) });
 const pwStatus = (text, art) => el("span", { class: "pjw-status" + (art ? " " + art : "") }, text);
@@ -219,7 +219,7 @@ function pwKonzept(d) {
     el("div", { class: "npw-weg", "data-weg": "bestand" }, el("b", {}, t("bst_weg")), el("p", { class: "leise" }, t(API ? "bst_nur_pc" : "bst_weg_h")),   /* A2110 */
       API ? null : el("div", { class: "aktionen" }, pwKnopf(t("bst_weg"), bestandDialog))))];
   const teile = [el("div", { class: "pjw-liste" }, k.themen.map(x => el("div", { class: "pjw-zeile", "data-th": x.id, onclick: () => pwOeffne({ art: "thema", id: x.id }) },
-    el("span", { class: "pjw-nr" }, `TH${x.id}`), el("span", {}, x.name),
+    el("span", { class: "pjw-nr" }, kennung("TH", x.id)), el("span", {}, x.name),
     pwStatus(x.markiert ? t("th2_markiert") : thStatus({ ...x, status: x.status || "arbeit" }), x.status === "dich" ? "dran" : x.status === "frei" ? "frei" : ""))))];
   if (!k.zu) teile.push(el("div", { class: "leise" }, t("pjw_k_erst", { n: k.n, g: k.g }), " ",
     el("a", { class: "verweis", href: "#themen", onclick: e => { e.preventDefault(); zeige("themen"); } }, t("pjw_zu_themen"))));
@@ -253,7 +253,7 @@ function konzeptUebernahmeDialog(vorgabe) {        /* vorgabe: Pfad – dann gle
   pfad.addEventListener("input", neu);
   const zeigen = r => vorschau.replaceChildren(
     el("div", { class: "pjw-lbl" }, t(r.themen.length === 1 ? "ku_kommen1" : "ku_kommen", { n: r.themen.length })),
-    el("div", { class: "pjw-liste" }, r.themen.map((x, i) => el("div", { class: "pjw-zeile pjw-zeile-statisch" }, el("span", { class: "pjw-nr" }, x.id ? `TH${x.id}` : i + 1),
+    el("div", { class: "pjw-liste" }, r.themen.map((x, i) => el("div", { class: "pjw-zeile pjw-zeile-statisch" }, el("span", { class: "pjw-nr" }, x.id ? kennung("TH", x.id) : i + 1),
       el("span", {}, x.name, x.aehnlich.length ? el("span", { class: "sehrleise" }, " · " + t("ku_aehnlich", { x: x.aehnlich.join(", ") })) : null),
       el("span", { class: "pjw-rechts" }, t("ku_zeichen", { n: x.zeichen.toLocaleString(gebiet()) }))))),
     r.rest ? el("div", { class: "sehrleise" }, t("ku_rest", { n: r.rest })) : null);
@@ -378,21 +378,21 @@ function pwGrob(d) {
     const msVon = id => f.meilensteine.filter(m => (m.themen || []).includes(id)).map(m => m.schluessel);
     teile.push(el("div", { class: "pjw-zwei" },
       el("div", {}, el("div", { class: "pjw-lbl" }, t("pjw_th_ms")), el("div", { class: "pjw-liste" }, d.konzept.themen.filter(x => x.status === "frei").map(x =>
-        el("div", { class: "pjw-zeile", onclick: () => pwOeffne({ art: "thema", id: x.id }) }, el("span", { class: "pjw-nr" }, `TH${x.id}`), el("span", {}, x.name),
+        el("div", { class: "pjw-zeile", onclick: () => pwOeffne({ art: "thema", id: x.id }) }, el("span", { class: "pjw-nr" }, kennung("TH", x.id)), el("span", {}, x.name),
           el("span", { class: "pjw-rechts" }, msVon(x.id).join(" · ") || "–"))))),
       el("div", {}, el("div", { class: "pjw-lbl" }, t("pjw_meilensteine")), el("div", { class: "pjw-karten" }, f.meilensteine.map(m => { const mk = markiert(m.titel);
         return el("button", { class: "pjw-karte" + (mk ? " geaendert" : ""), type: "button", "data-ms": m.schluessel, onclick: () => pwOeffne({ art: "ms", id: m.schluessel, fassung: f.fassung }) },
           el("span", { class: "pjw-oben" }, el("b", {}, `${m.schluessel} ${m.titel}`), m.tage ? el("span", { class: "pjw-rechts" }, m.tage === 1 ? t("pjw_tag1") : t("pjw_tage", { n: m.tage })) : null),
           m.fertig_wenn ? el("span", {}, el("span", { class: "leise" }, t("pjw_fertig_wenn")), m.fertig_wenn) : null,
-          el("span", { class: "sehrleise" }, [(m.themen || []).map(n => `TH${n}`).join(" · "), (m.nach || []).length ? t("pjw_nach", { x: m.nach.join(", ") }) : null,
+          el("span", { class: "sehrleise" }, [(m.themen || []).map(n => kennung("TH", n)).join(" · "), (m.nach || []).length ? t("pjw_nach", { x: m.nach.join(", ") }) : null,
             (m.gleichzeitig || []).length ? t("pjw_gleichzeitig", { x: m.gleichzeitig.join(", ") }) : null].filter(Boolean).join(" · ")),
           mk ? el("span", { class: "pjw-marke" }, t(mk === "neu" ? "pjw_neu" : "pjw_geaendert")) : null); }),
         ae && ae.entfallen.length ? el("div", { class: "sehrleise" }, t("pjw_entfallen", { x: ae.entfallen.join(", ") })) : null))));
     if (f.befunde.length) teile.push(el("div", {}, el("div", { class: "pjw-lbl" }, t("pjw_funde")), f.befunde.map(b => el("div", { class: "pjw-fund" },
-      el("span", { class: "pjw-art" }, t("pjw_b_" + b.art)), el("span", {}, [(b.themen || []).map(n => `TH${n}`).join(", "), b.text].filter(Boolean).join(": "),
+      el("span", { class: "pjw-art" }, t("pjw_b_" + b.art)), el("span", {}, [(b.themen || []).map(n => kennung("TH", n)).join(", "), b.text].filter(Boolean).join(": "),
         b.vorschlag ? el("span", { class: "leise" }, " → " + b.vorschlag) : null)))));
     if (f.fragen.length) teile.push(el("div", {}, el("div", { class: "pjw-lbl" }, t("pjw_planer_fragen")), f.fragen.map(q => el("div", { class: "pjw-fund" },
-      el("span", { class: "pjw-art" }, (q.themen || []).map(n => `TH${n}`).join(", ") || "–"), el("span", {}, q.frage,
+      el("span", { class: "pjw-art" }, (q.themen || []).map(n => kennung("TH", n)).join(", ") || "–"), el("span", {}, q.frage,
         q.empfehlung && q.optionen?.[q.empfehlung] ? el("span", { class: "leise" }, " · " + t("pjw_empfehlung", { x: q.optionen[q.empfehlung] })) : null)))));
   }
   teile.push(...pwFragenIn(d, 1).map(pwFrage));
@@ -441,7 +441,7 @@ function pwFein(d) {
   if (!API && (!gew.frei || gew.delta_start) && !gew.laeuft && gew.pakete.length && gew.status === "geplant") {
     if (!gew.delta_start) teile.push(pwHinweisFeld(t("pjw_f_hinweis_ph")));
     pwHaupt = gew.delta_start                                           /* A2080 (5): aus einer freigegebenen Änderung – grob und fein frei, starten */
-      ? pwKnopf(t("pjw_delta_nachholen", { n: gew.nr, t: `TH${gew.delta_start.thema}` }), () => pwTun("/api/projektweg/delta-starten", { bogen: gew.bogen }, t("pjw_ok_plan")), true)
+      ? pwKnopf(t("pjw_delta_nachholen", { n: gew.nr, t: kennung("TH", gew.delta_start.thema) }), () => pwTun("/api/projektweg/delta-starten", { bogen: gew.bogen }, t("pjw_ok_plan")), true)
       : pwKnopf(t("pjw_plan_starten", { n: gew.nr }), () => pwTun("/api/meilenstein/plan-starten", { bogen: gew.bogen }, t("pjw_ok_plan")), true);
     if (!gew.delta_start) teile.push(pwHandlungen(pwKnopf(t("pjw_ueberarbeiten"), () => { const x = pwHinweisText(); if (!x) { toast(t("pjw_text_fehlt"), true); return; }
         pwTun("/api/meilenstein/fein-neu", { bogen: gew.bogen, hinweis: x }, t("pjw_ok_ueberarbeiten")); })));
@@ -452,7 +452,7 @@ const pwZielText = z => z.neu ? t("pjw_neuer_ms", { x: z.titel }) : `M${z.nr}`;
 function pwDeltaFehler(x, haupt, lead) {
   /* A2076: eine gescheiterte Konzeptänderung – Grund in Menschensprache, Hinweis und „Überarbeiten lassen“ (wie beim Feinplan, A2056). */
   const karte = el("div", { class: "pjw-karte pjw-delta pjw-delta-fehler", "data-thema": x.thema },
-    el("div", { class: "pjw-kopf" }, el("h3", {}, t("pjw_delta", { x: `TH${x.thema} ${x.name}` })), lead ? pwStatus(t("pjw_lead_klaert", { x: lead })) : pwStatus(t("pjw_wartet_dich"), "dran")),
+    el("div", { class: "pjw-kopf" }, el("h3", {}, t("pjw_delta", { x: `${kennung("TH", x.thema)} ${x.name}` })), lead ? pwStatus(t("pjw_lead_klaert", { x: lead })) : pwStatus(t("pjw_wartet_dich"), "dran")),
     el("div", { class: "pjw-fehler" + (lead ? " ruhig" : "") }, el("b", {}, t(x.teilweise ? "pjw_delta_teilweise" : "pjw_delta_fehler")), el("ul", {}, x.gruende.slice(0, 8).map(g => el("li", {}, t("pjw_fx_" + g.art, g.x))))));
   if (x.hinweise.length) karte.append(el("div", { class: "pjw-hinweise" }, el("div", { class: "pjw-lbl" }, t("pjw_hinweise")), x.hinweise.map(h => el("div", {}, h.text))));
   if (API) return karte;
@@ -466,7 +466,7 @@ function pwDeltaFehler(x, haupt, lead) {
 function pwDeltaKnopfText(thema, ja) {
   const ziele = ja.ziele.map(pwZielText).join(", ");
   const wohin = ja.neuer_ms ? t("pjw_delta_neu") : ziele ? t("pjw_delta_in", { m: ziele }) : "";     /* A2080: kurz – der Titel steht in der Karte */
-  return t(ja.startet ? "pjw_delta_start_n" : "pjw_delta_ja_n", { t: `TH${thema}`, p: pwPakete(ja.pakete), m: wohin })
+  return t(ja.startet ? "pjw_delta_start_n" : "pjw_delta_ja_n", { t: kennung("TH", thema), p: pwPakete(ja.pakete), m: wohin })
     + (ja.aendern ? " · " + t("pjw_n_geaendert", { n: ja.aendern }) : "") + (ja.verwerfen ? " · " + t("pjw_n_verworfen", { n: ja.verwerfen }) : "");
 }
 const pwDeltaOk = ja => t(ja.startet ? "pjw_ok_delta_start" : "pjw_ok_delta");
@@ -478,7 +478,7 @@ const pwDeltaOffen = f => f.delta.filter(x => !x.wartet);
 function pwDeltaKarte(x, einzig, haupt) {
   /* A2065 (Marcel 24.11.): die Änderung als Karten in Stufen wie der Feinplan; was der Knopf freigibt, steht auf dem Knopf. */
   const karte = el("div", { class: "pjw-karte pjw-delta", "data-thema": x.thema },
-    el("div", { class: "pjw-kopf" }, el("h3", {}, t("pjw_delta", { x: `TH${x.thema} ${x.name}` })), x.wartet ? pwStatus(t("pjw_wartet")) : pwStatus(t("pjw_wartet_dich"), "dran")),
+    el("div", { class: "pjw-kopf" }, el("h3", {}, t("pjw_delta", { x: `${kennung("TH", x.thema)} ${x.name}` })), x.wartet ? pwStatus(t("pjw_wartet")) : pwStatus(t("pjw_wartet_dich"), "dran")),
     el("div", { class: "pjw-werte" }, el("span", {}, el("b", {}, x.karten.length), " ", t(x.karten.length === 1 ? "pjw_paket_w" : "pjw_pakete_w")),
       el("span", {}, el("b", {}, x.karten.filter(k => k.wer.startsWith("Headless")).length), " Headless"), x.ziele.length ? el("span", {}, t("pjw_in_x", { x: x.ziele.map(z => z.neu ? t("pjw_neuem_ms", { x: z.titel }) : `M${z.nr}`).join(", ") })) : null));
   if (x.karten.length) {
@@ -489,11 +489,11 @@ function pwDeltaKarte(x, einzig, haupt) {
         el("span", { class: "pjw-t" }, k.titel), el("span", { class: "pjw-u" }, el("span", {}, k.wer), el("span", { class: "pjw-rechts" }, k.groesse || "")))))))));
   }
   if (x.aendern.length) karte.append(el("div", { class: "pjw-hinweise" }, el("div", { class: "pjw-lbl" }, t("pjw_geaendert_lbl")),
-    x.aendern.map(y => el("div", {}, `A${y.aufgabe} ${y.alt || ""}`, y.titel ? el("span", { class: "leise" }, ` → ${y.titel}`) : null))));
+    x.aendern.map(y => el("div", {}, `${kennung("A", y.aufgabe)} ${y.alt || ""}`, y.titel ? el("span", { class: "leise" }, ` → ${y.titel}`) : null))));
   if (x.verwerfen.length) karte.append(el("div", { class: "pjw-hinweise" }, el("div", { class: "pjw-lbl" }, t("pjw_verworfen_lbl")),
-    x.verwerfen.map(y => el("div", {}, `A${y.aufgabe} ${y.alt || ""}`, y.grund ? el("span", { class: "leise" }, ` – ${y.grund}`) : null))));
+    x.verwerfen.map(y => el("div", {}, `${kennung("A", y.aufgabe)} ${y.alt || ""}`, y.grund ? el("span", { class: "leise" }, ` – ${y.grund}`) : null))));
   if ((x.nacharbeit || []).length) karte.append(el("div", { class: "pjw-hinweise" }, el("div", { class: "pjw-lbl" }, t("pjw_nacharbeit_lbl")),   /* A2059 */
-    x.nacharbeit.map(y => el("div", {}, `A${y.aufgabe} ${y.alt || ""}`, y.grund ? el("span", { class: "leise" }, ` – ${y.grund}`) : null))));
+    x.nacharbeit.map(y => el("div", {}, `${kennung("A", y.aufgabe)} ${y.alt || ""}`, y.grund ? el("span", { class: "leise" }, ` – ${y.grund}`) : null))));
   if (x.wer && x.wer.length) karte.append(el("div", { class: "leise" }, t("pjw_delta_wer", { x: x.wer.join(", ") })));   /* A2080 (2) */
   const frei = () => pwTun("/api/meilenstein/plan-ja", { thema: x.thema, eid: x.eid }, pwDeltaOk(x.ja));
   if (x.wartet) { karte.append(pwZurueckgestellt(x.wartet, frei)); return karte; }                     /* A2118 */
@@ -631,14 +631,14 @@ function pwFensterZeichnen() {
   if (w.art === "thema") {
     const x = d.konzept.themen.find(y => y.id === w.id) || { id: w.id, name: "" };
     const f = d.grob.fassungen.find(y => y.fassung === (zustand.pwFassung ?? d.grob.angenommen?.fassung)) || d.grob.fassungen.at(-1);
-    titel = `TH${x.id} ${x.name}`;
+    titel = `${kennung("TH", x.id)} ${x.name}`;
     felder = [[t("pjw_status"), x.status ? t("th2_" + x.status) : "–"], [t("pjw_meilensteine"), f ? f.meilensteine.filter(m => (m.themen || []).includes(x.id)).map(m => `${m.schluessel} ${m.titel}`).join(" · ") || "–" : "–"]];
     if (grobOffen) hinweis = { plan: "grob", zu: `TH${x.id}` };
   } else if (w.art === "ms") {
     const f = d.grob.fassungen.find(y => y.fassung === w.fassung) || d.grob.fassungen.at(-1), m = f.meilensteine.find(y => y.schluessel === w.id);
     if (!m) return;
     titel = `${m.schluessel} ${m.titel}`;
-    felder = [[t("pjw_ziel"), m.ziel || "–"], [t("pjw_fertig_wenn_k"), m.fertig_wenn || "–"], [t("pjw_themen"), (m.themen || []).map(n => `TH${n} ${pwThemaName(d, n)}`).join(" · ") || "–"],
+    felder = [[t("pjw_ziel"), m.ziel || "–"], [t("pjw_fertig_wenn_k"), m.fertig_wenn || "–"], [t("pjw_themen"), (m.themen || []).map(n => `${kennung("TH", n)} ${pwThemaName(d, n)}`).join(" · ") || "–"],
       [t("pjw_reihenfolge"), [(m.nach || []).length ? t("pjw_nach", { x: m.nach.join(", ") }) : t("pjw_ohne_vorgaenger"), (m.gleichzeitig || []).length ? t("pjw_gleichzeitig", { x: m.gleichzeitig.join(", ") }) : null].filter(Boolean).join(" · ")],
       [t("pjw_aufwand"), [m.aufwand, m.tage ? (m.tage === 1 ? t("pjw_tag1") : t("pjw_tage", { n: m.tage })) : null].filter(Boolean).join(" · ") || "–"],
       [t("pjw_kosten"), typeof m.usd === "number" ? `≈ ${m.usd.toFixed(2)} $` : "–"]];
@@ -646,7 +646,7 @@ function pwFensterZeichnen() {
   } else if (w.art === "paket") {
     const ms = d.fein.meilensteine.find(y => y.pakete.some(p => p.id === w.id)), p = ms?.pakete.find(y => y.id === w.id);
     if (!p) return;
-    const titelVon = id => { const q = ms.pakete.find(y => y.id === id); return q ? q.titel : `A${id}`; };
+    const titelVon = id => { const q = ms.pakete.find(y => y.id === id); return q ? q.titel : kennung("A", id); };
     titel = p.titel;
     felder = [[t("pjw_status"), t("pjw_p_" + (["laeuft", "fertig", "blockiert", "wartet"].includes(p.status) ? p.status : "offen"))], [t("pjw_wer"), p.wer],
       [t("pjw_modell"), [p.modell, p.effort].filter(Boolean).join(" · ") || "–"], [t("pjw_groesse"), p.groesse || "–"], [t("pjw_dateien"), p.dateibereich || "–"],
@@ -692,7 +692,7 @@ function pwFensterZeichnen() {
 }
 /* A2078: was läuft, in Worten; wer es ausgelöst hat, mit Rolle. Modell, Dauer und Kosten nur im Seitenfenster. */
 const pwLaufTitel = l => t("pjw_lt_" + (["gegenlesen", "grobplaner", "feinplaner", "planer", "abschluss"].includes(l.art) ? l.art : "sonst"),
-  { th: l.thema ? `TH${l.thema}` : "", f: l.fassung ?? "", z: l.ziel || "" }).trim();
+  { th: l.thema ? kennung("TH", l.thema) : "", f: l.fassung ?? "", z: l.ziel || "" }).trim();
 const pwLaufWer = l => l.rolle === "mensch" ? t("du") : l.rolle === "amw" ? "AMW" : l.rolle === "lead" || l.rolle === "co" ? `${l.ausloeser} (${t("pjw_rolle_" + l.rolle)})` : l.ausloeser || "";
 function pwLaufZeilen(d, schritt) {
   return d.laeufe.filter(l => l.schritt === schritt).map(l => el("button", { class: "pjw-laeuft", type: "button", onclick: () => pwOeffne({ art: "lauf", id: l.lauf }) },
@@ -774,7 +774,7 @@ async function sichtWissen() {
   m.append(wissenReiter("beschluesse"));
   const such = el("input", { placeholder: t("wissen_ph"), value: zustand.wissenQ, style: "width:300px;max-width:100%",
     onkeydown: e => { if (e.key === "Enter") { zustand.wissenQ = e.target.value; zustand.wissenWahl = null; sichtWissen(); } } });
-  let d; try { d = await holen("/api/wissen?q=" + encodeURIComponent(zustand.wissenQ)); } catch (e) { m.append(el("div", { class: "leer" }, String(e))); return; }
+  let d; try { d = await holen("/api/wissen?q=" + encodeURIComponent(refEin(zustand.wissenQ))); } catch (e) { m.append(el("div", { class: "leer" }, String(e))); return; }
   const r = zustand.wissenReiter;
   const anzahl = { beschluesse: d.anzahl?.beschluesse ?? d.beschluesse.length, regeln: d.regeln.length, wortlaut: d.anzahl?.wortlaut ?? d.wortlaut.length,
     notizen: (d.notizen || []).length };
@@ -807,9 +807,9 @@ async function sichtWissen() {
 function wsEintraege(d, r) {
   const erste = (x, n = 90) => { const z = String(x || "").split("\n")[0].trim(); return z.length > n ? z.slice(0, n - 1) + "…" : z; };
   const werte = (...w) => el("div", { class: "sehrleise ws-werte" }, w.filter(Boolean).join(" · "));
-  if (r === "beschluesse") return d.beschluesse.map(b => ({ schluessel: "B" + b.id, ref: `B${b.id}`, titel: b.stichwort,
+  if (r === "beschluesse") return d.beschluesse.map(b => ({ schluessel: "B" + b.id, ref: kennung("B", b.id), titel: b.stichwort,
     unter: [zeit(b.zeit_utc), b.status !== "gilt" ? b.status : null],
-    inhalt: () => [el("h3", {}, b.stichwort), el("div", { class: "kopfzeile" }, el("span", { class: "ref" }, `B${b.id}`),
+    inhalt: () => [el("h3", {}, b.stichwort), el("div", { class: "kopfzeile" }, el("span", { class: "ref" }, kennung("B", b.id)),
       el("span", { class: "etikett " + (b.status === "gilt" ? "" : b.status === "unklar" ? "bernstein" : "") }, b.status),
       el("span", { class: "sehrleise" }, `${zeit(b.zeit_utc)} · ${b.quelle}`), postKnopf(`B${b.id}`, `B${b.id} ${b.stichwort}`)),
       el("div", { class: "inhalt ws-text" }, b.regel)] }));
@@ -844,8 +844,8 @@ function wsAbgleichZeile(x) {
     el("span", { class: "gr-zeichen", title: t("gra_" + (x.status === "neue_fassung" ? "neu_uebernehmen" : x.status)), style: `color:var(${{ drin: "--gruen", aehnlich: "--leise", fehlt: "--bernstein", neue_fassung: "--bernstein" }[x.status]})` },
       { drin: "✓", aehnlich: "≈", fehlt: "–", neue_fassung: "↻" }[x.status]),
     el("span", { class: "etikett gr-nr" }, x.nr), el("span", { class: "gr-titel-text", title: x.text[sprache] || x.text.de }, x.titel[sprache] || x.titel.de),
-    x.status === "aehnlich" ? el("span", { class: "sehrleise", title: x.gemeinsam.join(", ") }, t("gra_wie", { r: x.ref }))
-      : x.status === "neue_fassung" ? el("span", { class: "bernstein-text" }, t("gra_neue_fassung", { r: x.ref, f: x.fassung })) : x.ref ? el("span", { class: "sehrleise" }, x.ref) : null,
+    x.status === "aehnlich" ? el("span", { class: "sehrleise", title: x.gemeinsam.join(", ") }, t("gra_wie", { r: refZeigen(x.ref) }))
+      : x.status === "neue_fassung" ? el("span", { class: "bernstein-text" }, t("gra_neue_fassung", { r: refZeigen(x.ref), f: x.fassung })) : x.ref ? el("span", { class: "sehrleise" }, refZeigen(x.ref)) : null,
     x.status !== "drin" ? el("button", { class: "klein-knopf", type: "button", style: "margin-left:auto", title: x.text[sprache] || x.text.de,
       onclick: async () => { if (!confirm(t("gra_frage", { x: `${x.nr} ${x.titel[sprache] || x.titel.de}` }))) return;
         try { const r = await schicken("/api/regelwerk/uebernehmen", { nr: x.nr }); if (!r.unterwegs) toast(t("gra_ok", { x: x.nr, r: r.regel })); zeige("wissen", true); }

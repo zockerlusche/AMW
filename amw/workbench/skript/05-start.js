@@ -78,7 +78,7 @@ function deltaZeile(e) {
   const offen = (zustand.fdDeltaOffen ||= new Set());                /* TH156 Regel 10: bleibt im Takt aufgeklappt */
   const mehr = el("div", { class: "fd-delta-mehr", hidden: !offen.has(e.id) },
     ...liste(t("fd_delta_neu"), d.neu), ...liste(t("fd_delta_aendern"), d.aendern), ...liste(t("fd_delta_verwerfen"), d.verwerfen),
-    ...liste(t("fd_delta_nacharbeit"), d.nacharbeit.map(x => (x.aufgabe ? `A${x.aufgabe} ` : "") + x.titel + (x.grund ? " – " + x.grund : ""))),
+    ...liste(t("fd_delta_nacharbeit"), d.nacharbeit.map(x => (x.aufgabe ? kennung("A", x.aufgabe) + " " : "") + x.titel + (x.grund ? " – " + x.grund : ""))),
     el("a", { class: "verweis", onclick: () => fdOeffnen(e) }, t("fd_delta_ansehen")));
   const z = el("div", { class: "ue-zeile fd-zeile fd-delta-zeile", "data-art": e.art, "data-id": e.id, role: "button", tabindex: "0", "aria-expanded": String(offen.has(e.id)) },
     el("span", { class: "ref" }, e.id), el("span", { class: "ue-text" }, el("b", {}, titel), mehr),
@@ -97,7 +97,7 @@ function urteilZeile(x) {
     await einmalTun("urteil/" + x.id, async () => { const r = await schicken("/api/aufgabe/abnehmen", { aufgabe: x.id, ja, grund }); toast(t(r.text === "fertig" ? "ua_ok" : "ua_ok_zurueck", { a: x.id }));
       zeige(zustand.sicht, true); }); };
   const g = t("ua_" + x.grund_art, { r: x.grund_ref }) + (x.offen.length ? " · " + t(x.offen.length === 1 ? "ua_offen1" : "ua_offen", { n: x.offen.length }) : "");
-  return el("div", { class: "ue-zeile ua-zeile", "data-aufgabe": x.id }, el("span", { class: "ref" }, `A${x.id}`),
+  return el("div", { class: "ue-zeile ua-zeile", "data-aufgabe": x.id }, el("span", { class: "ref" }, kennung("A", x.id)),
     el("span", { class: "ue-text" }, el("b", {}, x.pruefpunkt && x.davor ? t("ua_pruefpunkt_nach", { x: x.davor }) : t(x.pruefpunkt ? "ua_pruefpunkt" : "ua_bereit", { x: x.titel })), " ", el("span", { class: "leise" }, g)),   /* A2096 */
     API ? el("span", { class: "sehrleise" }, t("ua_nur_pc")) : el("span", { class: "sv-knoepfe" },
       el("button", { class: "klein-knopf ue-knopf", type: "button", onclick: () => tun(true) }, t("ua_ja")),
@@ -196,7 +196,7 @@ function fdUeberarbeitet(liste, d) {
   return el("div", { class: "ue-gruppe fd-gruppe fd-grau", "data-art": "ueberarbeitet" }, el("h4", {}, t("fd_ueberarbeitet"), el("b", {}, String(liste.length))),
     liste.map(e => {
       const z = el("div", { class: "ue-zeile fd-zeile", "data-art": e.art, "data-id": e.id, role: "button", tabindex: "0" },
-        el("span", { class: "ref" }, e.id), el("span", { class: "ue-text" }, e.titel), el("span", { class: "etikett" }, t("fd_wird_ueberarbeitet")));
+        el("span", { class: "ref" }, refZeigen(e.id)), el("span", { class: "ue-text" }, e.titel), el("span", { class: "etikett" }, t("fd_wird_ueberarbeitet")));
       z.addEventListener("click", () => fdOeffnen(e)); z.addEventListener("keydown", x => { if (x.key === "Enter") fdOeffnen(e); });
       return fdMitEmpfehlung(e, d, z);
     }));
@@ -219,7 +219,7 @@ function fdZeile(e, d) {
   if (e.art === "plan" && e.start && e.was === "starten") return msStartZeile(e);                 /* A2353 */
   if (e.art === "aenderung" && e.delta) return deltaZeile(e);                                       /* A2353 Punkt 7 */
   const z =el("div", { class: "ue-zeile fd-zeile", "data-art": e.art, "data-id": e.id, role: "button", tabindex: "0" },
-    el("span", { class: "ref" }, e.id), el("span", { class: "ue-text" }, e.titel),
+    el("span", { class: "ref" }, refZeigen(e.id)), el("span", { class: "ue-text" }, e.titel),
     e.blockiert ? el("span", { class: "etikett bernstein" }, t("blockiert"))                       /* wie Kleinprobe D1413: blockiert oder seit wann */
       : el("span", { class: "ue-frage-zeit", title: t("fd_was_" + e.was) === "fd_was_" + e.was ? "" : t("fd_was_" + e.was) }, e.seit_utc ? fdSeit(e.seit_utc) : ""));
   const tun = () => e.art === "frage" ? fdFrage(e, z) : fdOeffnen(e);
@@ -238,7 +238,7 @@ const FD_BEANTWORTET_TAGE = 30;
 /* A2291: dazu bewusst geparkte Meilensteine und Pakete mit ihrem Grund (d.fuer_dich.geparkt) – sie stehen nicht oben */
 function fdGeparktZeile(e, d) {
   const z = el("div", { class: "ue-zeile fd-zeile fd-geparkt", "data-art": e.art, "data-id": e.id, role: "button", tabindex: "0" },
-    el("span", { class: "ref" }, e.id), el("span", { class: "ue-text" }, e.titel));
+    el("span", { class: "ref" }, refZeigen(e.id)), el("span", { class: "ue-text" }, e.titel));
   z.addEventListener("click", () => fdOeffnen(e)); z.addEventListener("keydown", x => { if (x.key === "Enter") fdOeffnen(e); });
   return fdMitEmpfehlung(e, d, z);
 }
@@ -280,7 +280,7 @@ async function fdZeigen(ref, offen) {
   const det = document.querySelector("#fuer-dich .fd-mehr");
   if (!det) return refInsBild(ref);
   det.open = true;
-  const k = [...det.querySelectorAll(".karte .ref")].find(x => x.textContent === ref)?.closest(".karte");
+  const k = [...det.querySelectorAll(".karte .ref")].find(x => x.textContent === refZeigen(ref))?.closest(".karte");
   if (!k) return refInsBild(ref);
   k.scrollIntoView({ block: "center" }); k.classList.remove("blink"); void k.offsetWidth; k.classList.add("blink");
   return true;
@@ -333,7 +333,7 @@ async function sichtStart() {
         el("div", {}, [z.boegen_fertig ? t("seit_boegen", { n: z.boegen_fertig }) : null, t("seit_erledigt", { n: z.erledigt }),
           t("seit_laeufe", { n: z.laeufe }), t("seit_pruefungen", { g: z.gruen, r: z.rot }), t("seit_fragen", { n: z.fragen_neu }),
           z.beschluesse ? t("seit_beschluesse", { n: z.beschluesse }) : null].filter(Boolean).join(" · ")),
-        z.highlights.length ? el("div", { class: "sehrleise" }, z.highlights.slice(0, 3).map(h => `A${h.id} ` + (h.titel.length > 60 ? h.titel.slice(0, 60) + " …" : h.titel)).join(" · ")) : null,
+        z.highlights.length ? el("div", { class: "sehrleise" }, z.highlights.slice(0, 3).map(h => `${kennung("A", h.id)} ` + (h.titel.length > 60 ? h.titel.slice(0, 60) + " …" : h.titel)).join(" · ")) : null,
         el("span", { style: "display:flex;gap:8px;margin-top:4px" },
           el("button", { class: "klein-knopf", type: "button", onclick: () => zeige("verlauf") }, t("seit_verlauf")),
           el("button", { class: "klein-knopf", type: "button", onclick: () => { try { sessionStorage.setItem("amw-seit", ""); } catch (e) {} band.remove(); } }, t("seit_weg"))));
@@ -592,7 +592,7 @@ function aufwandAbschnitt(d) {
   const kopf = el("h4", {}, t("k_aufwand_titel"));
   if (!w) return el("section", { class: "abschnitt" }, kopf, el("div", { class: "sehrleise leer-klein" }, t("k_aufwand_leer"),
     eingestellt ? el("div", {}, eingestellt) : null), empfehlungZeile(d));
-  const zeile = x => el("div", { class: "au-zeile" }, el("a", { class: "verweis", onclick: () => aufgabeDialog(x.id) }, `A${x.id}`), " ",
+  const zeile = x => el("div", { class: "au-zeile" }, el("a", { class: "verweis", onclick: () => aufgabeDialog(x.id) }, kennung("A", x.id)), " ",
     el("b", { class: "mono" }, dollar(x.usd)), el("span", { class: "sehrleise" }, x.modelle.length ? ` · ${x.modelle.join(", ")}` : ""), " ", x.titel);
   return el("section", { class: "abschnitt" }, kopf,
     el("div", {}, [w.median != null ? t("k_aufwand_median", { x: dollar(w.median), n: w.n }) : null, eingestellt].filter(Boolean).join(" · ")),
@@ -755,7 +755,7 @@ async function agentDialog(kennung, reiter) {
   let d; try { d = await abrufen("/api/agent?kennung=" + encodeURIComponent(kennung)); } catch (e) { toast(t("fehler", { x: e.message }), true); return; }
   /* Ein Eintrag = eigener Block: Kopfzeile (Nummer, Kennzeichen, Zeit), darunter der Text; farbiger Rand nach Art/Status */
   const eintrag = (art, ref, etikett, meta, text, zusatz, post) => el("div", { class: "eintrag " + art },
-    el("div", { class: "eintrag-kopf" }, el("span", { class: "ref" }, ref), etikett ? el("span", { class: "etikett" }, etikett) : null,
+    el("div", { class: "eintrag-kopf" }, el("span", { class: "ref" }, refZeigen(ref)), etikett ? el("span", { class: "etikett" }, etikett) : null,
       meta ? el("span", { class: "sehrleise eintrag-meta" }, meta) : null, post ? postKnopf(ref, `${ref} ${String(text).slice(0, 50)}`, d.kennung) : null),
     el("div", { class: "eintrag-text" }, text), zusatz ? el("div", { class: "sehrleise eintrag-zusatz" }, zusatz) : null);
   const abschnitt = (titel, liste, bauen, leer) => el("section", { class: "abschnitt" },
@@ -901,7 +901,7 @@ async function sichtNachrichten() {
   const bezuege = [...new Map([...d.gesendet, ...d.eingang].filter(x => x.bezug).map(x => [x.bezug.kuerzel, x.bezug.text])).entries()].sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }));
   const filter = el("div", { class: "nr-filter" },
     bezuege.length ? el("select", { "data-filter": "1", onchange: e => { bezugWahl = e.target.value; zeichnen(); } }, el("option", { value: "" }, t("nr_alle_bezuege")),
-      bezuege.map(([k, txt]) => el("option", { value: k }, txt.length > 48 ? txt.slice(0, 47) + "…" : txt))) : null,
+      bezuege.map(([k, txt]) => el("option", { value: k }, (txt = nrText(txt)).length > 48 ? txt.slice(0, 47) + "…" : txt))) : null,
     el("select", { "data-filter": "1", onchange: e => { agent = e.target.value; zeichnen(); } }, el("option", { value: "" }, t("nr_alle_agenten")), agenten.map(a => el("option", { value: a }, wer(a)))),
     el("label", { class: "leise" }, el("input", { type: "checkbox", "data-filter": "1", class: "nr-nur-offen", onchange: e => { nurOffen[reiter] = e.target.checked; zeichnen(); } }), " ", el("span", { class: "nr-nur-text" }, t("nr_nur_offen"))),
     el("input", { "data-filter": "1", placeholder: t("nr_suchen"), oninput: e => { such = e.target.value.toLowerCase(); zeichnen(); } }),
@@ -1069,7 +1069,7 @@ async function sichtTeamchat() {
       el("div", { class: "nr-kopf" }, mehrere ? projektMarke(x.projekt) : null, el("span", { class: "etikett" }, t("art_" + x.art) || x.art), el("b", {}, x.von), " → ", el("b", {}, x.an.join(", ") || "–"),
         x.bezug ? el("button", { class: "nr-chip", type: "button", title: t("nr_bezug_h"), onclick: () => {
           if (x.projekt && x.projekt !== projekt) { try { localStorage.setItem(`amw-sicht:${x.projekt}`, "teamchat"); } catch (_) {} projektWechseln(x.projekt); return; }   /* Bezug aus einem anderen Projekt: dorthin */
-          bezugOeffnen(x.bezug); } }, x.bezug.text) : null,
+          bezugOeffnen(x.bezug); } }, nrText(x.bezug.text)) : null,
         el("span", { class: "nr-zeit" }, zeit(x.zeit_utc))),
       el("div", { class: "nr-kurz" }, refs(x, x.kurz)),
       x.text ? el("details", { class: "tc-text" }, el("summary", {}, t("tc_mehr")), el("div", { style: "white-space:pre-wrap" }, refs(x, x.text))) : null))
@@ -1120,7 +1120,7 @@ function nachrichtDialog(an, mit = {}) {
     el("div", { class: "karte dialog" }, el("h3", {}, an ? t("nachricht_an", { x: an }) : t("nr_schreiben")),
       mit.projekt && mit.projekt !== projekt ? el("div", { class: "leise" }, projektMarke(mit.projekt)) : null,
       wahl ? el("div", { class: "feld" }, el("label", {}, t("nr_an")), el("div", {}, wahl)) : null,
-      mit.bezug ? el("div", { class: "nr-bezug-zeile" }, el("span", { class: "leise" }, t("nr_bezug") + " "), el("span", { class: "nr-chip" }, mit.bezugText || mit.bezug)) : null, art, kurz, text,
+      mit.bezug ? el("div", { class: "nr-bezug-zeile" }, el("span", { class: "leise" }, t("nr_bezug") + " "), el("span", { class: "nr-chip" }, nrText(mit.bezugText) || refZeigen(mit.bezug))) : null, art, kurz, text,
       el("div", { class: "aktionen" }, el("button", { class: "knopf haupt", type: "button", onclick: async () => {
         if (!kurz.value.trim()) { toast(t("text_fehlt"), true); return; }
         try { const r = await schicken("/api/nachricht", { an: an || wahl.value, art: art.value, kurz: kurz.value.trim(), text: text.value.trim(),

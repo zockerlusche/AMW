@@ -41,7 +41,7 @@ class Vorgaben(unittest.TestCase):
             self.assertEqual(kern.NEUE_PROJEKTE.get(k), wert, k)
         for k in WAHLEN:                                          # Schreibweise wie in den erlaubten Wahlen
             self.assertIn(kern.NEUE_PROJEKTE[k], kern.PROJEKT_WAHL[k])
-        self.assertNotIn("nummern", kern.NEUE_PROJEKTE)          # kommt erst mit A2344
+        self.assertEqual(kern.NEUE_PROJEKTE["nummern"], "je_projekt")   # A2350: mit der Anzeige in der Workbench
 
     def test_neues_projekt_ueber_cli_hat_alle_fuenf(self):
         a = argparse.Namespace(aktion="neu", name="Neu", beschreibung=None, regeln_von=None, ordner=None)

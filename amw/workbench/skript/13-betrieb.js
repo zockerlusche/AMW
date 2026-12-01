@@ -71,12 +71,12 @@ function btAuslieferungen(m, d, s) {
       { schluessel: "letzte", nach: l && l.amw ? btLetzteMehr(l) : null }),
     ab ? btAblaufKarte(ab) : btKarte(t("bt2_naechste"), n && n.version ? n.version : "–", !n ? "" : n.automatisch
       ? t("bt2_naechste_auto", { b: n.bereit, n: n.n, x: btUhr(n.spaetestens_utc) }) : t("bt2_naechste_hand", { b: n.bereit }),
-      { schluessel: "naechste", nach: n && n.kommt && n.kommt.length ? el("div", { class: "sehrleise" }, n.kommt.map(k => t("bt2_kommt_" + k.art, { a: `A${k.id}` })).join(" · ")) : null })));
+      { schluessel: "naechste", nach: n && n.kommt && n.kommt.length ? el("div", { class: "sehrleise" }, n.kommt.map(k => t("bt2_kommt_" + k.art, { a: kennung("A", k.id) })).join(" · ")) : null })));
   if (ab) btAblaufHinweise(m, ab);
   const w = a.wartend || [];
   m.append(el("h2", {}, t("bt2_wartend", { n: w.length })), w.length
     ? el("div", { class: "bt-warte" }, tabelle(["k_paket", "bt2_k_gebaut", "bt2_k_bereit", "bt2_k_stand"],   /* Handy: Zeilenliste (P953) */
-        w.map(p => [`A${p.id} ${p.titel}`, btGebaut(p), zeit(p.abgenommen), btStand(p)])))
+        w.map(p => [`${kennung("A", p.id)} ${p.titel}`, btGebaut(p), zeit(p.abgenommen), btStand(p)])))
     : el("div", { class: "leer" }, t("bt2_keine_wartend")));
 }
 /* A2127 (Kleinprobe D1898 v3): Auslieferung im Gang – Stufen, wer draußen bleibt und wer es löst; der Mensch muss nichts tun. */
@@ -91,7 +91,7 @@ function btStand(p) {
 }
 function btLetzteMehr(l) {
   const z = [l.gesamtlauf_min ? t("bt2_gesamtlauf_min", { n: l.gesamtlauf_min }) : null, l.gesamtlaeufe > 1 ? t("bt2_gesamtlaeufe", { n: l.gesamtlaeufe }) : null,
-    ...(l.draussen || []).map(b => t("bt2_draussen_" + b.art, { a: `A${b.aufgabe}` }))].filter(Boolean);
+    ...(l.draussen || []).map(b => t("bt2_draussen_" + b.art, { a: kennung("A", b.aufgabe) }))].filter(Boolean);
   return z.length ? el("details", { class: "bt-mehr" }, el("summary", {}, t("bt2_details")), el("div", { class: "sehrleise" }, z.join(" · "))) : null;
 }
 function btStufeText(s, ab) {
@@ -118,8 +118,8 @@ function btAblaufHinweise(m, ab) {
   const k = [];
   if (ab.zustand === "angehalten") k.push(el("div", { class: "bt-hinweis" }, el("b", {}, t("bt2_nicht_ausgeliefert")), " ", t("bt2_nicht_ausgeliefert_h")));
   for (const b of ab.befunde) k.push(el("div", { class: "bt-hinweis", "data-a": b.aufgabe },
-    el("b", {}, t("bt2_bleibt_draussen", { a: `A${b.aufgabe}`, x: b.titel })), " ",
-    b.art === "konflikt" ? t(b.mit.length === 1 ? "bt2_konflikt_mit_h" : "bt2_konflikt_h", { a: `A${b.mit[0]}`, x: b.an || t("bt2_der_bauer") })
+    el("b", {}, t("bt2_bleibt_draussen", { a: kennung("A", b.aufgabe), x: b.titel })), " ",
+    b.art === "konflikt" ? t(b.mit.length === 1 ? "bt2_konflikt_mit_h" : "bt2_konflikt_h", { a: kennung("A", b.mit[0]), x: b.an || t("bt2_der_bauer") })
       : t("bt2_rot_h", { n: ab.drin.length })));
   if (k.length) m.append(el("div", { class: "bt-hinweise" }, k));
 }
@@ -225,7 +225,7 @@ function vtPakete(ziel, d) {
   const fuellen = () => {
     const zs = alle.filter(z => !auswahl.value || wer(z) === auswahl.value);
     tab.replaceChildren(tabelle(["vt_s_paket", "vt_s_agent", "vt_s_modell", "vt_s_kosten", "vt_s_runden", "vt_s_cache"], zs.map(z => [
-      el("details", { class: "vt-paket" }, el("summary", {}, el("span", { class: "ref" }, `A${z.aufgabe_id}`), " ", z.titel), vtRoh(z)),
+      el("details", { class: "vt-paket" }, el("summary", {}, el("span", { class: "ref" }, kennung("A", z.aufgabe_id)), " ", z.titel), vtRoh(z)),
       wer(z), vtModell(z.modell), vtGeld(z.usd), z.runden == null ? vtLuecke() : vtZahl(z.runden),
       z.cache_anteil == null ? vtLuecke() : vtProzent(z.cache_anteil)]), "vt-tab vt-pakete"));
   };
@@ -352,7 +352,7 @@ function kiTeil(m, k) {
   m.append(el("h3", { class: "ki-kopf" }, t("ki_auftraege")), k.auftraege.length
     ? tabelle(["k_lauf", "k_ki", "k_auftraggeber", "k_auftrag", "k_zustand", "k_ergebnis"], k.auftraege.map(x => [`L${x.lauf_id}`,
         `${x.ki} · ${x.modell || x.vorlage || ""}`, x.auftraggeber, x.titel || x.prompt, zustandEt(x),
-        x.dokumente.length ? el("span", {}, x.dokumente.map(n => el("a", { class: "verweis", style: "margin-right:6px", onclick: () => dokumentDialog(n) }, `D${n}`)))
+        x.dokumente.length ? el("span", {}, x.dokumente.map(n => el("a", { class: "verweis", style: "margin-right:6px", onclick: () => dokumentDialog(n) }, kennung("D", n))))
           : el("span", { class: "sehrleise" }, x.fehler || x.fortschritt || "")]))
     : el("div", { class: "leer" }, t("ki_keine_auftraege")));
 }

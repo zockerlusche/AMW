@@ -25,7 +25,7 @@ async function sichtVerlauf() {
       el("span", { class: "mono sehrleise" }, new Date(x.zeit).toLocaleTimeString(gebiet(), { hour: "2-digit", minute: "2-digit" })),
       el("span", { class: "punkt " + farbe(x) }),
       el("span", { class: "vl-wer" }, wer(x.wer) || "–"),
-      el("span", { class: "vl-text" }, x.art === "dokument" ? el("a", { class: "ref verweis", onclick: () => dokumentDialog(+x.ref.slice(1)) }, x.ref) : el("span", { class: "ref" }, x.ref), " ", x.text,
+      el("span", { class: "vl-text" }, x.art === "dokument" ? el("a", { class: "ref verweis", onclick: () => dokumentDialog(+x.ref.slice(1)) }, refZeigen(x.ref)) : el("span", { class: "ref" }, refZeigen(x.ref)), " ", x.text,
         x.zusatz && !["nachricht"].includes(x.art) ? el("span", { class: "etikett", style: "margin-left:6px" }, t("vz_" + x.zusatz) !== "vz_" + x.zusatz ? t("vz_" + x.zusatz) : x.zusatz) : null))))))));
   if (liste.length >= 2500) m.append(el("p", { class: "sehrleise" }, t("vl_grenze")));
 }
