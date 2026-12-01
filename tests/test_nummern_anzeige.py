@@ -43,8 +43,7 @@ class Seite(Rundgang):
             for i in range(30):
                 db.einfuegen(self.con, "thema", projekt_id=self.fremd, name=f"Fremdthema {i}", angelegt_von="TL", angelegt_utc=db.jetzt())
             self.con.execute("UPDATE projekt SET einstellungen = ? WHERE id = ?", (json.dumps({"nummern": "je_projekt"}), self.pid))
-        kern.agent_neu(self.con, self.pid, "TL", rolle="lead")
-        kern.agent_neu(self.con, self.pid, "CC1")
+        kern.agent_neu(self.con, self.pid, "CC1")                                   # TL legt Grund schon an
         self.a1 = kern.aufgabe_neu(self.con, self.pid, "TL", "Grundgerüst bauen", agent="CC1")
         self.a2 = kern.aufgabe_neu(self.con, self.pid, "TL", f"Folgt auf A{self.a1}", agent="CC1")                     # id im Titel
         self.a3 = kern.aufgabe_neu(self.con, self.pid, "TL", "Feinschliff", agent="CC1", auftrag=f"Erst nach A{self.a2} anfangen.")
