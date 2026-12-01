@@ -1535,8 +1535,13 @@ def daten_projekte(con, pid, fuer_dich=True):
     link = (push.laden().get("link") or "").rstrip("/")
     eigene = {e["uid"] for e in aus}
     grenze = time.time() - 7 * 86400
+    from .projekt_loeschen import ist_rest
     for f in abgleich.VERZEICHNIS["projekte"]:
         if f["uid"] in eigene:
+            continue
+        if ist_rest(f, rechner):                      # A2363: dieser Rechner, kein lokales Projekt, nicht mehr aufgefrischt –
+            aus.append({"uid": f["uid"], "name": f["name"], "farbe": "grau", "fragen": 0, "agenten": 0, "halt": False,   # kein
+                        "aktiv": False, "fern": True, "rest": True, "rechner": f["rechner"], "online": ""})   # fremdes Projekt
             continue
         try:
             gesehen = db.utc_lesen(f["gesehen_utc"]).timestamp()
@@ -1858,7 +1863,14 @@ def baue_handler(port, token, netz=None):
             try:
                 con = db.verbinde()
                 try:                                  # A1979: erst die Verbindung schließen, dann antworten – sonst hält der
-                    if u.path.startswith("/api/onboarding/"):   # A2340: Onboarding-Agent – nur hier am PC, nie über den Abgleich
+                    if u.path == "/api/projekt/rest-entfernen":   # A2363: Reste eines gelöschten Projekts online – nur hier am PC
+                        from . import projekt_loeschen
+                        try:
+                            code, aus = 200, projekt_loeschen.rest_entfernen(con, str(daten.get("uid") or ""), kern.ENTWICKLER,
+                                                                             daten.get("bestaetigung"))
+                        except (OSError, ValueError, KeyError) as e:
+                            code, aus = 400, {"fehler": str(e)}
+                    elif u.path.startswith("/api/onboarding/"):   # A2340: Onboarding-Agent – nur hier am PC, nie über den Abgleich
                         from . import onboarding_agent
                         code, aus = 200, onboarding_agent.api(con, self._projekt(con, q), u.path, daten)
                     else:

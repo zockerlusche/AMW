@@ -15,8 +15,13 @@ keine neue Verletzung entstanden ist – sonst wird nichts geändert.
 Auf der Platte bleibt alles: Projektordner und Dokument-Ablage werden nur angezeigt. Nur die Schlüsseldatei des MCP-Servers
 (%LOCALAPPDATA%\\amw\\mcp\\<projekt>.schluessel) fällt weg – sonst nähme ein späteres Projekt gleichen Namens den alten
 Schlüssel an.
+
+Online (A2363): Zum selben Löschen gehört, was im Online-Speicher zum Projekt liegt (Verzeichnis-Eintrag, Ansichten, Briefkasten,
+Datei-Zuordnung) – vorher als JSON neben der DB-Sicherung gesichert. Ist der Speicher nicht erreichbar, bleibt der Eintrag online
+stehen; die Projektwahl zeigt ihn dann als Rest dieses Rechners und bietet „Reste entfernen“ an (gleiche Abfrage mit dem Namen).
 """
 import os
+import sqlite3
 
 from . import db, kern, rechte
 
@@ -45,7 +50,7 @@ def _verweise(con, tabellen):
 
 
 def _projekt(con, pid):
-    r = con.execute("SELECT id, name FROM projekt WHERE id = ?", (pid,)).fetchone()
+    r = con.execute("SELECT id, name, uid FROM projekt WHERE id = ?", (pid,)).fetchone()
     if not r:
         raise kern.AmwFehler(f"Projekt {pid} gibt es nicht")
     return r
@@ -120,7 +125,14 @@ def vorschau(con, pid):
     weg, leer = _plan(con, pid)
     return {"projekt": p["name"], "id": p["id"], "zeilen": {t: len(v) for t, v in sorted(weg.items())},
             "geleert": {f"{t}.{s}": len(v) for (t, s), v in sorted(leer.items())}, "ordner": ordner(con, pid),
-            "sperre": sperre(con, pid)}
+            "sperre": sperre(con, pid), "online": online_vorschau(p["uid"]), "rechner": rechner_anzahl(),
+            "vorgabe_ueberall": rechner_anzahl() <= 1}
+
+
+def rechner_anzahl():
+    """A2363 Punkt 5: wie viele Rechner Projekte online führen (dieser mitgezählt) – bei einem ist „2 = überall“ vorgewählt."""
+    from . import abgleich, einstellungen
+    return len({x.get("rechner") for x in abgleich.VERZEICHNIS["projekte"] if x.get("rechner")} | {einstellungen.wert("rechner") or "?"})
 
 
 def ordner(con, pid):
@@ -156,10 +168,11 @@ def _datei(con):
     return next((x[2] for x in r if x[1] == "main"), None) or db.db_pfad()
 
 
-def loeschen(con, pid, von, bestaetigung, ziel=None):
+def loeschen(con, pid, von, bestaetigung, ziel=None, ueberall=None):
     """Löscht das Projekt pid ganz aus der Datenbank. bestaetigung: der eingetippte Projektname (genau). ziel: Ort der
     Sicherung (Vorgabe: neben der Datenbank). Rückgabe: Projekt, Sicherung, gelöschte Zeilen je Tabelle, geleerte Verweise,
-    Ordner (bleiben), ob der MCP-Schlüssel entfernt wurde."""
+    Ordner (bleiben), ob der MCP-Schlüssel entfernt wurde. ueberall (A2363 Punkt 5): True = „2 = überall“ (lokal und online),
+    False = „1 = nur auf diesem Rechner“ (der Online-Eintrag bleibt); None = Vorgabe – überall, solange es nur einen Rechner gibt."""
     if not rechte.ist_mensch(von):
         raise kern.AmwFehler("Ein Projekt löscht nur der Mensch (Workbench am PC oder --von Entwickler im eigenen Terminal)")
     p = _projekt(con, pid)
@@ -188,6 +201,12 @@ def loeschen(con, pid, von, bestaetigung, ziel=None):
         kaputt = sorted({tuple(r) for r in con.execute("PRAGMA foreign_key_check")} - vorher)
         if kaputt:
             raise kern.AmwFehler(f"Löschen abgebrochen, nichts geändert – Fremdschlüssel verletzt {kaputt[:3]}")
+    if ueberall is None:
+        ueberall = rechner_anzahl() <= 1
+    try:                                                              # A2363: auch online – gesichert neben der DB-Sicherung
+        online = online_loeschen(p["uid"], _online_ziel(sicherung, p["uid"])) if ueberall else {"nur_hier": True}
+    except (OSError, ValueError, KeyError, sqlite3.Error) as e:        # lokal ist es weg; was online bleibt, ist ein Rest
+        online = {"fehler": str(e)}
     schluessel = False
     for o in bleibt:
         if o["was"] == "mcp_schluessel":
@@ -198,7 +217,118 @@ def loeschen(con, pid, von, bestaetigung, ziel=None):
                 pass
     return {"projekt": p["name"], "id": p["id"], "sicherung": sicherung,
             "zeilen": {t: len(v) for t, v in sorted(weg.items())}, "geleert": {f"{t}.{s}": len(v) for (t, s), v in sorted(leer.items())},
-            "ordner": [o for o in bleibt if o["was"] != "mcp_schluessel"], "mcp_schluessel_entfernt": schluessel}
+            "ordner": [o for o in bleibt if o["was"] != "mcp_schluessel"], "mcp_schluessel_entfernt": schluessel,
+            "online": online}
+
+
+# --- Online (A2363) -------------------------------------------------------------------------------------------------------
+# Was im Online-Speicher zu einem Projekt gehört: der Verzeichnis-Eintrag, seine Ansichten („<uid>:/api/…“, auch Gespräche),
+# „zuletzt gesehen“ und Gesprächs-Wünsche, die Zuordnung der Dateien (die Dateien selbst räumt der Abgleich weg, sobald kein
+# Projekt sie mehr nennt) und der Briefkasten des Projekts. Gelöscht wird erst, wenn alles davon als Datei gesichert ist.
+REST_ALT_S = 900        # so lange ohne Auffrischung (der Abgleich frischt alle PULS_S = 300 s auf), dann ist ein Eintrag ein Rest
+
+
+def _online_teile(uid):
+    return [("projekt", "uid = ?", [uid]),
+            ("ansicht", "substr(weg, 1, ?) = ?", [len(uid) + 1, uid + ":"]),
+            ("zustand", "schluessel = ? OR substr(schluessel, 1, ?) = ?", [f"pc_gesehen_utc:{uid}", len(uid) + 11, f"gespraech:{uid}:"]),
+            ("datei_projekt", "projekt = ?", [uid]),
+            ("eingang", "projekt = ?", [uid])]
+
+
+def _speicher():
+    from . import abgleich
+    return abgleich.speicher_aus_zugang()
+
+
+def online_vorschau(uid, sp=None):
+    """Was online zum Projekt liegt: {"verzeichnis": bool, "zeilen": {tabelle: n}} – None ohne Online-Speicher,
+    {"fehler": …}, wenn er nicht erreichbar ist (lokal löschen geht trotzdem; was online bleibt, zeigt die Projektwahl als Rest)."""
+    sp = sp or _speicher()
+    if not sp or not uid:
+        return None
+    try:
+        r = sp.ausfuehren([(f"SELECT count(*) FROM {t} WHERE {w}", a) for t, w, a in _online_teile(uid)])
+    except (OSError, ValueError, KeyError, sqlite3.Error) as e:
+        return {"fehler": str(e)}
+    zeilen = {t: int(x[0][0]) for (t, _, _), x in zip(_online_teile(uid), r) if int(x[0][0])}
+    return {"verzeichnis": bool(zeilen.get("projekt")), "zeilen": zeilen}
+
+
+def online_loeschen(uid, ziel, sp=None):
+    """Sichert alles des Projekts aus dem Online-Speicher als JSON-Datei ziel und löscht es dann dort. Ohne Speicher: None.
+    Schlägt die Sicherung fehl, bleibt online alles stehen (Ausnahme geht an den Aufrufer)."""
+    sp = sp or _speicher()
+    if not sp or not uid:
+        return None
+    teile = _online_teile(uid)
+    spalten = sp.ausfuehren([("SELECT name FROM pragma_table_info(?)", [t]) for t, _, _ in teile])
+    namen = {t: [z[0] for z in s] for (t, _, _), s in zip(teile, spalten)}
+    daten = sp.ausfuehren([(f"SELECT {', '.join(namen[t])} FROM {t} WHERE {w}", a) for t, w, a in teile if namen[t]])
+    tabellen, i = {}, 0
+    for t, _, _ in teile:
+        if namen[t]:
+            tabellen[t] = {"spalten": namen[t], "zeilen": daten[i]}
+            i += 1
+    import json
+    with open(ziel, "x", encoding="utf-8") as f:                         # KR17: erst gesichert, dann gelöscht
+        json.dump({"uid": uid, "zeit_utc": db.jetzt(), "tabellen": tabellen}, f, ensure_ascii=False)
+    sp.ausfuehren([(f"DELETE FROM {t} WHERE {w}", a) for t, w, a in teile if namen[t]])
+    from . import abgleich
+    abgleich.VERZEICHNIS["projekte"] = [x for x in abgleich.VERZEICHNIS["projekte"] if x.get("uid") != uid]
+    return {"sicherung": ziel, "zeilen": {t: len(v["zeilen"]) for t, v in tabellen.items() if v["zeilen"]}}
+
+
+def _online_ziel(neben, uid, con=None):
+    """Datei für die Online-Sicherung: neben der DB-Sicherung, sonst neben der Datenbank (eine freie Nummer – nie überschreiben)."""
+    from datetime import datetime
+    if neben:
+        return os.path.splitext(neben)[0] + "-online.json"
+    basis = os.path.join(os.path.dirname(_datei(con)), f"sicherung-online-{uid[:12]}-{datetime.now().strftime('%Y-%m-%d-%H%M')}")
+    ziel, n = basis + ".json", 1
+    while os.path.exists(ziel):
+        n += 1
+        ziel = f"{basis}-{n}.json"
+    return ziel
+
+
+def ist_rest(eintrag, rechner, jetzt=None):
+    """Ein Verzeichnis-Eintrag dieses Rechners ohne lokales Projekt, der nicht mehr aufgefrischt wird: ein Rest (A2363).
+    Wird er noch aufgefrischt, hält ihn eine andere AMW auf demselben PC – dann ist er kein Rest und wird nie angeboten."""
+    import time
+    if not rechner or eintrag.get("rechner") != rechner:
+        return False
+    try:
+        gesehen = db.utc_lesen(eintrag.get("gesehen_utc")).timestamp()
+    except (TypeError, ValueError):
+        gesehen = 0
+    return (jetzt or time.time()) - gesehen > REST_ALT_S
+
+
+def rest_entfernen(con, uid, von, bestaetigung, sp=None):
+    """Reste eines gelöschten Projekts aus dem Online-Speicher entfernen – nur der Mensch, mit dem Projektnamen bestätigt,
+    nur für einen Eintrag dieses Rechners ohne lokales Projekt, der nicht mehr aufgefrischt wird; vorher gesichert."""
+    from . import einstellungen
+    if not rechte.ist_mensch(von):
+        raise kern.AmwFehler("Reste eines Projekts entfernt nur der Mensch (Workbench am PC)")
+    sp = sp or _speicher()
+    if not sp:
+        raise kern.AmwFehler("Kein Online-Speicher eingerichtet")
+    if con.execute("SELECT 1 FROM projekt WHERE uid = ?", (uid,)).fetchone():
+        raise kern.AmwFehler("Das Projekt gibt es hier noch – löschen über Einstellungen › Projekt")
+    spalten = ("uid", "name", "farbe", "rechner", "gesehen_utc")
+    z = sp.ausfuehren([(f"SELECT {', '.join(spalten)} FROM projekt WHERE uid = ?", [uid])])[0]
+    if not z:
+        raise kern.AmwFehler("Diesen Eintrag gibt es online nicht mehr")
+    e = dict(zip(spalten, z[0]))
+    if not ist_rest(e, einstellungen.wert("rechner")):
+        raise kern.AmwFehler(f"{e['name']} ist kein Rest dieses Rechners – nichts entfernt")
+    if (bestaetigung or "").strip() != e["name"]:
+        raise kern.AmwFehler(f"Zur Bestätigung den Projektnamen genau eintippen: {e['name']}")
+    r = online_loeschen(uid, _online_ziel(None, uid, con), sp)
+    assert r is not None                                              # Speicher ist da
+    return {"projekt": e["name"], "uid": uid, "online": r,
+            "text": f"Reste von {e['name']} online entfernt – {sum(r['zeilen'].values())} Zeilen\nSicherung vorher: {r['sicherung']}"}
 
 
 def _je_teil(con, sql, rowids):
@@ -219,4 +349,11 @@ def meldung(r):
         teile.append(f"{was}: {o['pfad']}")
     if r["mcp_schluessel_entfernt"]:
         teile.append("MCP-Schlüssel des Projekts entfernt")
+    o = r.get("online")
+    if o and o.get("nur_hier"):
+        teile.append("Nur auf diesem Rechner gelöscht – der Online-Eintrag bleibt")
+    elif o and o.get("fehler"):
+        teile.append(f"Online nicht entfernt ({o['fehler']}) – die Projektwahl bietet den Rest zum Entfernen an")
+    elif o:
+        teile.append(f"Auch online entfernt: {sum(o['zeilen'].values())} Zeilen · Sicherung: {o['sicherung']}")
     return "\n".join(teile)

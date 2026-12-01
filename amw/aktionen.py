@@ -282,7 +282,8 @@ def _ausfuehren(con, pid, weg, daten, kanal="seite", speicher=None):
         try:
             if weg.endswith("-vorschau"):
                 return projekt_loeschen.vorschau(con, pid)
-            r = projekt_loeschen.loeschen(con, pid, kern.ENTWICKLER, daten.get("bestaetigung"))
+            r = projekt_loeschen.loeschen(con, pid, kern.ENTWICKLER, daten.get("bestaetigung"),   # A2363: „1 = nur hier“ / „2 = überall“
+                                          ueberall=None if daten.get("ueberall") is None else bool(daten.get("ueberall")))
         except (kern.AmwFehler, OSError) as e:
             raise Ungueltig(str(e)) from None
         return r | {"text": projekt_loeschen.meldung(r)}

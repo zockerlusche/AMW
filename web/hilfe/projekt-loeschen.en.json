@@ -13,17 +13,17 @@
   },
   {
    "titel": "Read the preview",
-   "text": "The AMW shows how many entries go away and what stays on disk.",
+   "text": "The AMW shows how many entries go away, what goes online too (\"Online too: directory entry, n records\") and what stays on disk.",
    "bilder": []
   },
   {
    "titel": "Type the name",
-   "text": "To confirm, type the exact project name; only then does the red button unlock.",
+   "text": "To confirm, type the exact project name; only then does the red button unlock. If the project is also online, choose \"1 = only on this computer\" (the online entry stays, e.g. because another computer runs the project) or \"2 = everywhere\" – with only one computer, 2 is preselected.",
    "bilder": []
   },
   {
    "titel": "Delete",
-   "text": "First the AMW backs up the whole database; the path of the backup is in the message.",
+   "text": "First the AMW backs up the whole database and, as a file next to it, what lies online for the project; the paths are in the message.",
    "bilder": []
   },
   {
@@ -53,6 +53,10 @@
   [
    "The button stays grey",
    "The typed name differs (case matters)."
+  ],
+  [
+   "\"Online nicht entfernt …\"",
+   "(not removed online) – The online store was unreachable. The project is deleted locally; the leftover then appears in the project picker as \"Leftover of a deleted project – remove\". Click it, type the name, \"Remove leftovers\"."
   ]
  ],
  "danach": [
@@ -60,6 +64,8 @@
   "Everything of the project in the database is gone: topics, milestones, packages, messages, runs, questions, decisions, document references, settings, appointments, plan history – including what only hung on it via a task, a run or a topic. Nothing is left orphaned.",
   "Lead-round entries addressed only to this project go too.",
   "If something in another project pointed at the deleted one (e.g. a session at one of its tasks), the entry stays and only loses the reference.",
+  "Online, these go too: the entry in the project directory, its views, its mailbox and the assignment of its files.",
+  "If the project picker shows a project of this PC that no longer exists here (no ↗, \"Leftover … remove\"), it is an earlier leftover – removing works like deleting: type the name, a backup is made first.",
   "Everything on disk stays: project folder and document storage. Only the project's MCP key is removed."
  ],
  "fragen": [],

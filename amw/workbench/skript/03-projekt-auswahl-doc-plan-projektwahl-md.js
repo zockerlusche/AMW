@@ -40,6 +40,7 @@ function projektListe(anker) {
   const mehrRechner = new Set(projekte.map(x => x.rechner).filter(Boolean)).size > 1;
   /* fremd = Projekt eines anderen Rechners: am PC über die Online-Seite (dort auch dirigierbar), online wie jedes andere */
   const oeffnen = p => { hg.remove(); if (p.uid === projekt) { if (zustand.sicht === "projekte") zeige("start"); return; }
+    if (p.rest) { if (API) toast(t("pw_rest_pc"), true); else restDialog(p); return; }   /* A2363: Rest eines gelöschten Projekts */
     if (!p.fern) projektWechseln(p.uid);
     else if (p.online) window.open(p.online, "_blank", "noopener");
     else toast(t("pw_fern_ohne_link"), true); };
@@ -50,7 +51,8 @@ function projektListe(anker) {
   const eintrag = p => el("button", { class: "pw-eintrag" + (p.uid === projekt && zustand.sicht !== "projekte" ? " an" : ""), type: "button",
       "data-uid": p.uid, onclick: () => oeffnen(p) },
     el("span", { class: "pw-farbe", style: `background:${farbe(p)}` }),
-    el("span", {}, el("b", {}, p.name, p.fern ? " ↗" : ""), [mehrRechner ? p.rechner : null, p.halt ? t("pw_halt") : null,
+    el("span", {}, el("b", {}, p.name, p.fern && !p.rest ? " ↗" : ""), p.rest ? el("small", {}, t("pw_rest")) :
+      [mehrRechner ? p.rechner : null, p.halt ? t("pw_halt") : null,
       p.erreichbar === false ? t("pw_weg") : null].some(Boolean) ? el("small", {}, [mehrRechner ? p.rechner : null, p.halt ? t("pw_halt") : null,
       p.erreichbar === false ? t("pw_weg") : null].filter(Boolean).join(" · ")) : null),
     zahl(fuer(p)));
@@ -69,6 +71,25 @@ function projektListe(anker) {
   const hg = el("div", { class: "dialog-hg pw-hg", onclick: e => { if (e.target === hg) hg.remove(); } }, liste);
   document.body.append(hg);
   (liste.querySelector(".pw-eintrag.an") || liste.querySelector(".pw-eintrag"))?.focus();
+}
+/* A2363: Reste eines gelöschten Projekts im Online-Speicher entfernen – dieselbe Abfrage mit dem Namen wie beim Löschen; der
+   Mensch klickt, vorher wird gesichert (KR17). */
+function restDialog(p) {
+  const eingabe = el("input", { type: "text", autocomplete: "off", spellcheck: "false", placeholder: p.name, "aria-label": t("plo_eintippen", { x: p.name }) });
+  const meldung = el("div", { class: "pl-meldung" });
+  const los = el("button", { class: "klein-knopf rot", type: "button", disabled: true, onclick: async () => {
+    los.disabled = true; eingabe.disabled = true;
+    try {
+      const r = await schicken("/api/projekt/rest-entfernen", { uid: p.uid, bestaetigung: eingabe.value.trim() });
+      meldung.replaceChildren(...String(r.text || "").split("\n").filter(z => z.trim()).map(z => el("p", { style: "margin:0 0 4px;overflow-wrap:anywhere" }, z)));
+      toast(t("pw_rest_ok", { x: p.name }));
+      projekte = projekte.filter(x => x.uid !== p.uid);
+    } catch (e) { toast(t("fehler", { x: e.message }), true); eingabe.disabled = false; los.disabled = eingabe.value.trim() !== p.name; }
+  } }, t("pw_rest_los"));
+  eingabe.addEventListener("input", () => { los.disabled = eingabe.value.trim() !== p.name; });
+  dialog(t("pw_rest_titel", { x: p.name }), el("div", { class: "pw-rest" }, el("p", { class: "leise" }, t("pw_rest_h")),
+    el("label", {}, t("plo_eintippen", { x: p.name })), eingabe, el("div", { class: "aktionen" }, los), meldung));
+  eingabe.focus();
 }
 /* Schritt-für-Schritt-Hilfe – ein Baustein für alle Themen. Inhalt: doc/hilfe/<thema>.md (Deutsch) und doc/hilfe/en/
    (Englisch) in festem Aufbau; am PC und online unter derselben Adresse hilfe/<thema>.<sprache>.json (→ amw/hilfen.py,

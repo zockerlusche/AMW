@@ -351,11 +351,18 @@ async function sichtEinstellungen() {
       const n = Object.values(v.zeilen || {}).reduce((a, b) => a + b, 0);
       const eingabe = el("input", { type: "text", autocomplete: "off", spellcheck: "false", placeholder: v.projekt, "aria-label": t("plo_eintippen", { x: v.projekt }) });
       const los = el("button", { class: "klein-knopf rot", type: "button", disabled: true }, t("plo_los", { x: v.projekt }));
+      /* A2363 Punkt 5 (Marcel 15:56): „1 = nur auf diesem Rechner“ / „2 = überall“ – nur, wenn online etwas liegt; bei einem Rechner 2 */
+      const mitOnline = !!(v.online && !v.online.fehler && Object.keys(v.online.zeilen || {}).length);
+      const wahl = mitOnline ? el("div", { class: "pl-wahl", role: "radiogroup", "aria-label": t("plo_wahl") },
+        ...[["hier", "plo_wahl_1", !v.vorgabe_ueberall], ["ueberall", "plo_wahl_2", !!v.vorgabe_ueberall]].map(([w, k, an]) =>
+          el("label", { style: "display:flex;gap:8px;align-items:center;margin:2px 0" },
+            el("input", { type: "radio", name: "pl-wo", value: w, ...(an ? { checked: true } : {}) }), t(k)))) : null;
       eingabe.addEventListener("input", () => { los.disabled = eingabe.value.trim() !== v.projekt; });
       los.addEventListener("click", () => einmalTun("projekt-loeschen", async () => {
         los.disabled = true; eingabe.disabled = true;
         try {
-          const r = await schicken("/api/projekt/loeschen", { bestaetigung: eingabe.value.trim() });
+          const wo = wahl?.querySelector("input:checked")?.value;
+          const r = await schicken("/api/projekt/loeschen", { bestaetigung: eingabe.value.trim(), ...(wo ? { ueberall: wo === "ueberall" } : {}) });
           try { localStorage.removeItem("amw-projekt"); } catch (e) {}
           toast(t("plo_ok", { x: r.projekt }));
           inhalt.replaceChildren(el("div", { class: "pl-meldung" }, ...String(r.text || "").split("\n").filter(z => z.trim())
@@ -368,6 +375,10 @@ async function sichtEinstellungen() {
           ...Object.entries(v.zeilen || {}).sort((a, b) => b[1] - a[1]).map(([tab, z]) => el("div", { class: "sehrleise" }, `${tab}: ${z}`))),
         ...(Object.keys(v.geleert || {}).length ? [el("p", { class: "leise", style: "margin:0 0 6px;font-size:12px" },
           t("plo_geleert", { n: Object.values(v.geleert).reduce((a, b) => a + b, 0) }))] : []),
+        /* A2363: was online zum Projekt liegt, gehört zum selben Löschen */
+        ...(v.online?.fehler ? [el("p", { class: "leise", style: "margin:0 0 6px;font-size:12px" }, t("plo_online_fehler", { x: v.online.fehler }))]
+          : v.online && Object.keys(v.online.zeilen || {}).length ? [el("p", { class: "pl-online", style: "margin:0 0 6px" },
+            t("plo_online", { n: Object.values(v.online.zeilen).reduce((a, b) => a + b, 0) })), wahl] : []),
         ...(v.ordner || []).map(o => el("div", { class: "sehrleise", style: "font-size:12px" },
           t({ mcp_schluessel: "plo_schluessel", projektordner: "plo_projektordner", dokumente: "plo_dokumente" }[o.was] || "plo_bleibt", { x: o.pfad }))),
         el("p", { class: "leise", style: "margin:8px 0" }, t("plo_sicherung")),

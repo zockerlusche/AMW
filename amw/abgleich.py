@@ -729,6 +729,11 @@ class Abgleich:
                                 " DO UPDATE SET wert = excluded.wert", [f"pc_gesehen_utc:{uid}", t]))
         if index:
             self.letzt_index = time.time()
+        # A2363: ein Projekt, das während dieser Runde gelöscht wurde (samt Online-Eintrag), nicht wieder hochladen
+        geloescht = {uid for _, uid, _, _ in runde} - {r[0] for r in self.con.execute("SELECT uid FROM projekt")}
+        if geloescht:
+            neu = [x for x in neu if x[0].split(":", 1)[0] not in geloescht]
+            verzeichnis = [x for x in verzeichnis if str(x[1][0]).split(":", 1)[-1] not in geloescht]
         for i in range(0, len(neu), 40):             # nicht alles in eine Anfrage (viele Projekte, große Ansichten)
             stueck = neu[i:i + 40]
             self.sp.ausfuehren([("INSERT INTO ansicht (weg, inhalt, pruef, stand_utc) VALUES (?, ?, ?, ?) ON CONFLICT(weg) DO UPDATE"

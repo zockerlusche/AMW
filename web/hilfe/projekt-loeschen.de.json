@@ -13,17 +13,17 @@
   },
   {
    "titel": "Vorschau lesen",
-   "text": "Die AMW zeigt, wie viele Einträge wegfallen und was auf der Platte bleibt.",
+   "text": "Die AMW zeigt, wie viele Einträge wegfallen, was online mit wegfällt („auch online: Verzeichnis-Eintrag, n Datensätze“) und was auf der Platte bleibt.",
    "bilder": []
   },
   {
    "titel": "Namen eintippen",
-   "text": "Zum Bestätigen tippst du den Projektnamen genau ein; erst dann wird der rote Knopf frei.",
+   "text": "Zum Bestätigen tippst du den Projektnamen genau ein; erst dann wird der rote Knopf frei. Liegt das Projekt auch online, wählst du dabei „1 = nur auf diesem Rechner“ (der Online-Eintrag bleibt, etwa weil ein anderer Rechner das Projekt führt) oder „2 = überall“ – bei nur einem Rechner ist 2 vorgewählt.",
    "bilder": []
   },
   {
    "titel": "Löschen",
-   "text": "Vorher sichert die AMW die ganze Datenbank; der Pfad der Sicherung steht in der Meldung.",
+   "text": "Vorher sichert die AMW die ganze Datenbank und, was online zum Projekt liegt, als Datei daneben; die Pfade stehen in der Meldung.",
    "bilder": []
   },
   {
@@ -53,6 +53,10 @@
   [
    "Der Knopf bleibt grau",
    "Der eingetippte Name weicht ab (Groß- und Kleinschreibung zählt)."
+  ],
+  [
+   "„Online nicht entfernt …“",
+   "Der Online-Speicher war nicht erreichbar. Lokal ist das Projekt gelöscht; der Rest steht danach in der Projektwahl als „Rest eines gelöschten Projekts – entfernen“. Draufklicken, Namen eintippen, „Reste entfernen“."
   ]
  ],
  "danach": [
@@ -60,6 +64,8 @@
   "Weg ist alles des Projekts in der Datenbank: Themen, Meilensteine, Pakete, Nachrichten, Läufe, Fragen, Beschlüsse, Dokument-Verweise, Einstellungen, Termine, Planverlauf – auch was nur über eine Aufgabe, einen Lauf oder ein Thema daran hing. Nichts bleibt verwaist.",
   "Einträge der Lead-Runde, die nur an dieses Projekt gingen, fallen mit weg.",
   "Zeigte in einem anderen Projekt etwas auf das gelöschte (z. B. eine Sitzung auf eine seiner Aufgaben), bleibt der Eintrag und verliert nur den Verweis.",
+  "Online fällt mit weg: der Eintrag im Verzeichnis der Projekte, seine Ansichten, sein Briefkasten und die Zuordnung seiner Dateien.",
+  "Steht in der Projektwahl ein Projekt dieses Rechners, das es hier nicht mehr gibt (ohne ↗, „Rest … entfernen“), ist es ein Rest von früher – entfernen geht wie Löschen: Namen eintippen, vorher wird gesichert.",
   "Auf der Platte bleibt alles: Projektordner und Dokument-Ablage. Nur der MCP-Schlüssel des Projekts fällt weg."
  ],
  "fragen": [],
