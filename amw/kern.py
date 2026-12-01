@@ -678,6 +678,17 @@ def projekt_einstellen(con, pid, von, **werte):
                 else:
                     e.pop(k, None)
                 continue
+            if k == "klick_nacht":                       # A2360: voller Klick-Test in der Nacht ab HH:MM (Ortszeit), „aus“, leer = 02:00
+                v = str(v or "").strip()
+                if v and v != "aus" and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", v):
+                    raise AmwFehler("klick_nacht: HH:MM vor 07:00, z. B. 02:00, oder aus")
+                if v and v != "aus" and v >= "07:00":
+                    raise AmwFehler("klick_nacht: vor 07:00 – um 07:00 geht die Meldung an den Lead")
+                if v:
+                    e[k] = v
+                else:
+                    e.pop(k, None)
+                continue
             if k == "pruef_muster":                      # Prüfstufen (A1656): {"hoch": [...], "mittel": [...], "niedrig": [...]}, leer = Vorgabe
                 if isinstance(v, str) and v.strip():         # Befehlszeile: amw projekt einstellen 'pruef_muster={"hoch": [...]}'
                     try:

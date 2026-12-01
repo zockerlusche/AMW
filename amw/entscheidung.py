@@ -73,6 +73,8 @@ def entscheiden(lauf, meldung=None, befund=None, nachgebessert=False, notbremse=
         return ("E6" if nachgebessert else "E5"), code
     if typ in ("test-schreiben", "test-ergaenzen"):            # A1895: beide Testtypen liest immer der Lead
         return "E4", typ
+    if (befund or {}).get("wackler"):                           # A2360: erst rot, bei der Wiederholung grün – angenommen mit Notiz
+        return "E7", "grün (Wackler)"
     return "E7", "grün"
 
 

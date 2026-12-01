@@ -296,9 +296,10 @@ NICHT_GEFUNDEN = re.compile(r"(konnte nicht gefunden werden|ist entweder falsch 
                             r"|command not found)", re.I)
 
 
-def _laufen(q, befehl, frist, werkzeuge=None):
+def _laufen(q, befehl, frist, werkzeuge=None, extra=None):
     from . import arbeiter
-    r = abnahme.ausfuehren(befehl, q["klon"], arbeiter.umgebung(q, werkzeuge=werkzeuge), frist)   # dieselbe Umgebung wie der Arbeiter
+    umgebung = dict(arbeiter.umgebung(q, werkzeuge=werkzeuge), **(extra or {}))
+    r = abnahme.ausfuehren(befehl, q["klon"], umgebung, frist)   # dieselbe Umgebung wie der Arbeiter
     nicht_da = r["rc"] not in (0, None) and NICHT_GEFUNDEN.search((r.get("ausgabe") or "")[:600])
     if r.get("fehler") or r["zeitlimit"] or r["rc"] in TECHNIK_RC or r["rc"] is None or nicht_da:
         r["befund"] = "C/technik"
@@ -307,6 +308,16 @@ def _laufen(q, befehl, frist, werkzeuge=None):
     else:
         r["befund"] = None
     return r
+
+
+def _nochmal(b, schritt, erst, neu):
+    """A2360: rot beim ersten Mal – derselbe Befehl einmal neu. Grün → Wackler merken (mit dem Ende der ersten Ausgabe)."""
+    zweit = neu()
+    if zweit["befund"] is None:
+        b.setdefault("wackler", []).append({"schritt": schritt, "erst": (erst.get("ausgabe") or "")[-1500:]})
+        return zweit
+    zweit["erst_rot"] = True
+    return zweit
 
 
 def _tests_gelaufen(ausgabe):
@@ -368,9 +379,13 @@ def zweig_befund(quelle, zweig, bereiche, typ=None, haupt="main", aussen=True, s
 
 
 def pruefen(p, quelle, basis, aid, pruefbefehl, bereiche, typ=None, frist=abnahme.FRIST_S, nachricht=None, regression=REGRESSION,
-           aussen=True, sperrmuster=None, ohne_regression=None, werkzeuge=None, sprache="aus"):
+           aussen=True, sperrmuster=None, ohne_regression=None, werkzeuge=None, sprache="aus", wiederholen=False):
     """Prüfung C für Paket `aid` im Platz `p`. Rückgabe: Befund mit "code" (None = alles grün) und allen Einzelheiten.
-    sprache (A1962): auto | pyright | aus – Schritt 7 nach Abnahme und Kurzsuite (auch wenn die Abnahme rot ist)."""
+    sprache (A1962): auto | pyright | aus – Schritt 7 nach Abnahme und Kurzsuite (auch wenn die Abnahme rot ist).
+    wiederholen (A2360, TH167 F5): ist Abnahme oder Kurzsuite rot, läuft derselbe Befehl auf demselben Stand einmal neu; grün
+    dabei → Wackler (b["wackler"], Notiz im Grund), es zählt die Wiederholung. Rot auch dabei → rot wie bisher.
+    Ist die Kurzsuite der Gesamtlauf (amw.testlauf), rechnet sie die schnellen Tests ganz und die Klick-Tests nur für die
+    geänderten Dateien des Pakets (A2360 Punkt 6, AMW_KLICK_DATEIEN)."""
     b = {"code": None, "kopf": None, "geaendert": [], "ausserhalb": [], "gesperrt": [], "autogeladen": [], "geheim": [], "aussen": [],
          "abnahme": None, "regression": None, "test_schreiben": None, "sprache": None, "grund": None}
     p = dict(p, autocrlf=autocrlf_klon(p["klon"]))               # A1911: einsammeln, wie der Klon ausgecheckt ist
@@ -410,6 +425,8 @@ def pruefen(p, quelle, basis, aid, pruefbefehl, bereiche, typ=None, frist=abnahm
     except (PruefFehler, subprocess.SubprocessError, OSError) as e:
         return dict(b, code="C/technik", grund=f"frischer Checkout: {e}")
     b["abnahme"] = _laufen(q, pruefbefehl, frist, werkzeuge)
+    if wiederholen and b["abnahme"]["befund"] == "C/rot":
+        b["abnahme"] = _nochmal(b, "Abnahme", b["abnahme"], lambda: _laufen(q, pruefbefehl, frist, werkzeuge))
     sprache_an_ = sprache_an(sprache, q["klon"])
 
     def mit_sprache(code, grund):                     # A1962: Schritt 7 läuft auch, wenn die Abnahme rot ist
@@ -435,12 +452,19 @@ def pruefen(p, quelle, basis, aid, pruefbefehl, bereiche, typ=None, frist=abnahm
         if n - weg < 1:
             return mit_sprache("C/rot", "test-ergaenzen: kein Test ausgeführt" + (f" ({weg} übersprungen)" if weg else ""))
     if regression:
-        b["regression"] = _laufen(q, regression, frist, werkzeuge)
+        from . import testlauf
+        klick = {testlauf.KLICK_DATEIEN: ";".join(g)} if "amw.testlauf" in regression else None   # A2360 Punkt 6
+        b["regression"] = _laufen(q, regression, frist, werkzeuge, extra=klick)
+        if wiederholen and b["regression"]["befund"] == "C/rot":
+            b["regression"] = _nochmal(b, "Kurzsuite", b["regression"], lambda: _laufen(q, regression, frist, werkzeuge, extra=klick))
         if b["regression"]["befund"]:
             return mit_sprache(b["regression"]["befund"], "Regressions-Kurzsuite " + ("rot" if b["regression"]["befund"] == "C/rot" else "nicht ausführbar"))
     elif ohne_regression:                             # A1920: klar gemeldet – im Befund, in der Entscheidung und in der Merge-Liste
         b["ohne_regression"] = ohne_regression
         b["grund"] = "; ".join(x for x in (b["grund"], ohne_regression) if x)
+    if b.get("wackler"):                              # A2360: Notiz am Paket – angenommen, aber sichtbar
+        b["grund"] = "; ".join(x for x in (b["grund"], "Wackler: " + ", ".join(w["schritt"] for w in b["wackler"])
+                                            + " erst rot, bei der Wiederholung grün (gleicher Stand, gleicher Befehl)") if x)
     if sprache_an_:                                   # A1962: Schritt 7 – neue Fehler des Sprach-Servers
         b["sprache"] = sprachpruefung(p, q, basis, werkzeuge=werkzeuge)
         if b["sprache"]["befund"]:

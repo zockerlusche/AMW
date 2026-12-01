@@ -65,6 +65,82 @@ def ist_browser(pfad):
         return False
 
 
+# --- A2360 (Marcel 01.12. 13:40, B2949): Klick-Tests nur für die geänderten Bereiche -------------------------------------------
+# Mit AMW_KLICK_BASIS (ein Commit oder Zweig) rechnet der Lauf die schnellen Tests ganz und von den Klick-Tests (Browser) nur die, die
+# eine seit der Basis geänderte Datei berühren. Der Befehl bleibt derselbe – der Lauf zählt weiter als Gesamtlauf. Zuordnung ohne
+# Handliste: ein amw-Modul über seinen Namen im Testmodul (Import), eine Workbench-Datei über die Seiten, die sie zeichnet
+# (function sichtX; ohne eigene Seite über den Dateinamen) und die das Testmodul besucht („betrieb“, #betrieb). Die Testlauf-Mechanik
+# und gemeinsame Seiten-Bausteine (Skript ohne eigene Seite, Stil, Seitenbau) nehmen alle Klick-Module mit.
+KLICK_BASIS = "AMW_KLICK_BASIS"
+KLICK_DATEIEN = "AMW_KLICK_DATEIEN"                       # statt einer Basis: die geänderten Dateien, mit „;“ getrennt (Prüfung C)
+ALLE_KLICK = ("amw/testlauf.py", "tests/rundgang.py", "tests/test_aktualisieren.py", "tests/abschotten.py", "amw/workbench.py",
+              "amw/dienst.py", "amw/workbench/stil/")
+SKRIPT = "amw/workbench/skript/"
+SICHT = re.compile(r"function\s+sicht([A-Z]\w*)")
+
+
+def _lesen(pfad):
+    try:
+        with open(pfad, encoding="utf-8", errors="replace") as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+def _seiten(wurzel, datei, alle_seiten):
+    """Die Seiten, die eine Workbench-Skriptdatei zeichnet – leer: gemeinsamer Baustein."""
+    eigene = {s.lower() for s in SICHT.findall(_lesen(os.path.join(wurzel, datei)))}
+    if eigene:
+        return eigene
+    worte = set(re.findall(r"[a-z]+", os.path.basename(datei).lower()))
+    return worte & alle_seiten
+
+
+def klick_auswahl(geaendert, wurzel="."):
+    """Welche Klick-Module berühren diese geänderten Dateien? (Namen, Grund) – Namen None heißt: alle (Grund nennt die Datei)."""
+    mods = [(n, p) for n, p in module(wurzel) if ist_browser(p)]
+    texte = {n: _lesen(p) for n, p in mods}
+    ordner = os.path.join(wurzel, *SKRIPT.strip("/").split("/"))
+    alle_seiten = set()
+    if os.path.isdir(ordner):
+        for f in os.listdir(ordner):
+            alle_seiten |= {s.lower() for s in SICHT.findall(_lesen(os.path.join(ordner, f)))}
+    namen = set()
+    for d in (x.replace("\\", "/") for x in geaendert):
+        if any(d == a or (a.endswith("/") and d.startswith(a)) for a in ALLE_KLICK):
+            return None, f"{d} (Testlauf-Mechanik oder gemeinsamer Baustein)"
+        if d.startswith(SKRIPT) and d.endswith(".js"):
+            seiten = _seiten(wurzel, d, alle_seiten)
+            if not seiten:
+                return None, f"{d} (gemeinsamer Baustein ohne eigene Seite)"
+            muster = re.compile(r"""["'#](?:%s)["'\s]""" % "|".join(map(re.escape, sorted(seiten))))
+            namen |= {n for n, t in texte.items() if muster.search(t)}
+        elif d.startswith("tests/") and d.endswith(".py"):
+            name = os.path.basename(d)[:-3]
+            if name in texte:
+                namen.add(name)
+            elif not name.startswith("test_"):                  # Hilfe für Tests: die Klick-Module, die sie laden
+                namen |= {n for n, t in texte.items() if re.search(r"\b%s\b" % re.escape(name), t)}
+        elif d.startswith("amw/") and d.endswith(".py") and d.count("/") == 1:
+            name = os.path.basename(d)[:-3]
+            namen |= {n for n, t in texte.items() if re.search(r"\b%s\b" % re.escape(name), t)}
+    return namen, ""
+
+
+def geaendert_seit(basis, wurzel="."):
+    """Dateien, die seit der gemeinsamen Basis mit `basis` geändert sind (git) – None, wenn git es nicht sagen kann."""
+    try:
+        mb = subprocess.run(["git", "-C", wurzel, "merge-base", basis, "HEAD"], capture_output=True, text=True, timeout=60,
+                            stdin=subprocess.DEVNULL)
+        if mb.returncode != 0 or not mb.stdout.strip():
+            return None
+        r = subprocess.run(["git", "-C", wurzel, "diff", "--name-only", mb.stdout.strip(), "HEAD"], capture_output=True, text=True,
+                           timeout=60, stdin=subprocess.DEVNULL, encoding="utf-8", errors="replace")
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return [z.strip() for z in r.stdout.splitlines() if z.strip()] if r.returncode == 0 else None
+
+
 def dauern_lesen(datei=DAUER_DATEI):
     try:
         with open(datei, encoding="utf-8") as f:
@@ -489,12 +565,29 @@ def steuern(n=None, wurzel=".", aus=sys.stdout, dauer_datei=None, grenze_s=None,
     ende = ende if ende is not None else lauf_ende()
     mods = module(wurzel)
     browser = {name for name, p in mods if ist_browser(p)}
+    klick_zeile = ""
+    basis = (os.environ.get(KLICK_BASIS) or "").strip()
+    liste = [x.strip() for x in (os.environ.get(KLICK_DATEIEN) or "").split(";") if x.strip()]
+    if (basis or liste) and browser:                      # A2360: Klick-Tests nur für die geänderten Bereiche
+        g = liste or geaendert_seit(basis, wurzel)
+        basis = basis or "Paket"
+        namen, grund = klick_auswahl(g, wurzel) if g is not None else (None, f"Basis {basis} nicht lesbar")
+        if namen is None:
+            klick_zeile = f"Klick-Tests alle (Basis {basis[:12]}): {grund}"
+        else:
+            weg = sorted(browser - namen)
+            klick_zeile = (f"Klick-Tests nur für geänderte Bereiche: {len(namen & browser)} von {len(browser)} (Basis {basis[:12]},"
+                           f" {len(g or [])} Dateien geändert)" + (f" – nicht gelaufen: {', '.join(weg)}" if weg else ""))
+            mods = [x for x in mods if x[0] not in weg]
+            browser &= namen
     zuerst = [name for name, _ in mods if name in WAECHTER and name not in browser]
     gruppen = verteilen([x for x in mods if x[0] not in zuerst], n or prozesse(), dauern_lesen(dauer_datei), browser)
     s = _Steuerung(wurzel, aus, browser, len(mods))
     print(f"Gesamtlauf parallel: {len(mods)} Module auf {len(gruppen)} Prozesse"
           + (f" (Browser-Tests: {len(browser)} Module in {sum(1 for g in gruppen if set(g) & browser)} Prozessen)" if browser else "")
           + (f" · Wächter zuerst: {len(zuerst)} Module" if zuerst else "") + f" · Zeitgrenze {grenze_s:g} s ohne neuen Test", file=aus, flush=True)
+    if klick_zeile:
+        print(klick_zeile, file=aus, flush=True)
 
     def warten():
         while s.laufend:

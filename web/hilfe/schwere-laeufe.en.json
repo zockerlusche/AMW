@@ -85,6 +85,10 @@
    "If a test makes no progress for more than 5 minutes, the full run stops that one test process together with its browser, shows the module and the test as failed (“Zeitgrenze”, time limit) and continues with the remaining modules. A full run ends at the latest after its deadline (default 60 minutes, project setting `gesamtlauf_frist_min`); before that it writes under “Läuft gerade” (running now) which test ran last, and the lead gets a message."
   ],
   [
+   "A test fails",
+   "Run it once more before you fix anything. If it passes then, it was flaky: note it, don't rebuild. The full run repeats failed modules once by itself and lists them under “~~ wackelt” (flaky). For a headless package the AMW also repeats a failed acceptance check once; passing then means accepted, with the note “Wackler” (flaky)."
+  ],
+  [
    "“!! Baum während des Laufs geändert” (tree changed during the run)",
    "Something changed in the checked folder during the full run (a new commit or changed files, except `daten/`), for example because someone built there. The run then ends with FAILED and does not count as evidence. Build in another folder and start the run again."
   ],
@@ -122,6 +126,10 @@
   [
    "What happens to runs when the computer restarts?",
    "At the next start the AMW detects which runs were cut off, frees their slot and tells the agent and the lead how far they got – with the ready-made command to start again. The output so far is kept. The AMW restarts a full test run once by itself if the folder is clean and on the same state; the agent starts everything else. If a task is waiting for an aborted run, it keeps waiting until a replacement is named. The AMW does not end any programs."
+  ],
+  [
+   "Does the full run for a bundle run all click tests?",
+   "No. For a bundle it runs all fast tests and only those click tests (tests in the browser) that touch the areas the packages changed. The AMW works this out by itself: an AMW module by its name in the test, a Workbench page by the pages the test visits. If a package changes shared building blocks of the pages (style, page frame) or the test runs themselves, all click tests run. The top of the output lists the ones that did not run (“Klick-Tests nur für geänderte Bereiche”). All click tests run once at night; the lead gets one message in the morning about any that fail."
   ],
   [
    "Does an agent have to watch the queue?",

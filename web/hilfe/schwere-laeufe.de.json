@@ -85,6 +85,10 @@
    "Steht ein Test länger als 5 Minuten still, beendet der Gesamtlauf diesen einen Testprozess samt Browser, zeigt das Modul mit dem Test als rot („Zeitgrenze“) und läuft mit den übrigen Modulen weiter. Ein Gesamtlauf endet spätestens nach der Frist (Vorgabe 60 Minuten, Projekt-Einstellung `gesamtlauf_frist_min`); vorher schreibt er unter „Läuft gerade“, welcher Test zuletzt lief, und der Lead bekommt eine Meldung."
   ],
   [
+   "Ein Test ist rot",
+   "Lass ihn einmal neu laufen, bevor du nachbesserst. Ist er dabei grün, war es ein Wackler: notieren, nicht umbauen. Der Gesamtlauf wiederholt rote Module selbst einmal und nennt sie unter „~~ wackelt“. Bei einem Headless-Paket wiederholt die AMW eine rote Abnahme ebenso einmal; grün dabei heißt angenommen, mit der Notiz „Wackler“."
+  ],
+  [
    "„!! Baum während des Laufs geändert“",
    "Während des Gesamtlaufs hat sich im geprüften Ordner etwas geändert (ein neuer Commit oder geänderte Dateien, ohne `daten/`), zum Beispiel weil dort gebaut wurde. Der Lauf endet dann mit FAILED und gilt nicht als Beleg. Baue in einem anderen Ordner und starte den Lauf neu."
   ],
@@ -122,6 +126,10 @@
   [
    "Was passiert mit Läufen, wenn der Rechner neu startet?",
    "Die AMW erkennt beim nächsten Start, welche Läufe dabei abgebrochen wurden, gibt ihren Platz frei und sagt dem Agenten und dem Lead, wie weit sie waren – mit dem fertigen Befehl zum Neustart. Die bisherige Ausgabe bleibt erhalten. Einen Gesamtlauf startet die AMW einmal selbst neu, wenn der Ordner sauber auf demselben Stand steht; alles andere startet der Agent. Wartet eine Aufgabe auf einen abgebrochenen Lauf, bleibt sie wartend, bis ein Ersatz genannt ist. Programme beendet die AMW dabei nicht."
+  ],
+  [
+   "Rechnet der Gesamtlauf beim Bündel alle Klick-Tests?",
+   "Nein. Beim Bündel rechnet er die schnellen Tests ganz und von den Klick-Tests (Tests im Browser) nur die, die die geänderten Bereiche der Pakete berühren. Welche das sind, sieht die AMW selbst: ein Modul der AMW über seinen Namen im Test, eine Seite der Workbench über die Seiten, die der Test besucht. Ändert ein Paket gemeinsame Bausteine der Seiten (Stil, Grundgerüst) oder die Testläufe selbst, laufen alle Klick-Tests. Welche nicht liefen, steht oben in der Ausgabe („Klick-Tests nur für geänderte Bereiche“). Alle Klick-Tests laufen einmal in der Nacht; was dabei rot ist, bekommt der Lead am Morgen als eine Meldung."
   ],
   [
    "Muss ein Agent die Warteschlange beobachten?",

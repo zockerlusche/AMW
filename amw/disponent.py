@@ -729,7 +729,8 @@ def starter(pid, aid, nr, prog=None, pfad=None, lauf_schlange=True, basis=None, 
                 pruefen = lambda: pruefung_c.pruefen(p, quelle, v["basis"], aid, a["pruefbefehl"], bereiche, f.get("pakettyp"),
                                                      frist=ab["frist_s"], regression=ab["regression"], aussen=aussen,
                                                      sperrmuster=sperr, ohne_regression=ab["hinweis"],
-                                                     werkzeuge=arbeiter.projekt_werkzeuge(con, pid), sprache=ab["sprache"])
+                                                     werkzeuge=arbeiter.projekt_werkzeuge(con, pid), sprache=ab["sprache"],
+                                                     wiederholen=not entscheidung.nachgebessert(con, pid, aid))   # A2360: rot → einmal neu
                 befund = _im_lauf(con, pid, aid, f"Prüfung C A{aid}", pruefen) if lauf_schlange else pruefen()
             zeile, code = entscheidung.entscheiden(r, meldung, befund, entscheidung.nachgebessert(con, pid, aid), notbremse,
                                                    typ=f.get("pakettyp"))

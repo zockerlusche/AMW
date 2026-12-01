@@ -102,6 +102,7 @@ GESPERRT = (
     ("amw/buendel_auslieferung.py", "fest", "Bündel ohne Agent ausliefern: Freigabe der AMW, Kette, Wartung (A2123)"),
     ("amw/buendel_ausloeser.py", "fest", "Wann ein Bündel gebildet wird und wer das einstellt (A2119)"),
     ("amw/buendel_zusammensetzen.py", "fest", "Setzt abgenommene Pakete per git zusammen (A2120)"),
+    ("amw/nachtlauf.py", "fest", "Voller Klick-Test in der Nacht auf main, Meldung roter Module an den Lead (A2360)"),
     ("amw/buendel_version.py", "fest", "Vergibt Nummer, CHANGELOG und Versionshinweis eines Bündels (A2121)"),
     ("amw/buendel_nachfolger.py", "fest", "Nachfolger eines Pakets im Bündel: startklar, angehalten bei Rot (A2148)"),
     ("amw/cli.py", "fest", "Befehle mit ihren Sperren"),

@@ -57,6 +57,7 @@ def vorgaben_amw():
 
 # A1966: die ganze Suite parallel (amw/testlauf.py); der serielle Befehl zählt weiter als Gesamtlauf (freigabereif.ist_gesamtlauf)
 GESAMTLAUF_PARALLEL = "python -X utf8 -m amw.testlauf"
+KLICK_BASIS = "main"                 # A2360: der Bündel-Arbeitsbaum steht auf main + Pakete – Klick-Tests nur für deren Bereiche
 GESAMTLAUF_SERIELL = "python -X utf8 -m unittest discover -s tests"
 
 
@@ -492,11 +493,13 @@ def lauf_und_meldung(con, pid, zweig, warte=None, frist_s=7200):
         _ende(con, pid, zweig, {"rc": rc, "lauf": lid})
 
 
-def gesamtlauf_rechnen(con, pid, ziel, sha, titel, aufgabe, warte=None, frist_s=7200):
+def gesamtlauf_rechnen(con, pid, ziel, sha, titel, aufgabe, warte=None, frist_s=7200, klick_basis: "str | None" = KLICK_BASIS):
     """A2123 (aus _lauf_und_meldung): der Gesamtlauf (gesamtlauf_befehl) über die Lauf-Schlange auf genau `sha` im Bündel-Arbeitsbaum
-    `ziel`. Rückgabe (rc, lauf, None) – oder (None, lauf, Grund), wenn er nicht rechnete (vorher beendet, Arbeitsbaum verschoben)."""
+    `ziel`. Rückgabe (rc, lauf, None) – oder (None, lauf, Grund), wenn er nicht rechnete (vorher beendet, Arbeitsbaum verschoben).
+    A2360 (B2949): klick_basis (Vorgabe main) – schnelle Tests ganz, Klick-Tests nur für die seit main geänderten Bereiche
+    (amw.testlauf, AMW_KLICK_BASIS); None = alle Klick-Tests. Der Befehl bleibt derselbe, der Lauf zählt als Gesamtlauf."""
     import time
-    from . import belegung, betrieb, laufdienst
+    from . import belegung, betrieb, laufdienst, testlauf
     warte = warte or time.sleep
     e = einstellungen(con, pid)
     lead = kern.lead(con, pid)
@@ -525,10 +528,12 @@ def gesamtlauf_rechnen(con, pid, ziel, sha, titel, aufgabe, warte=None, frist_s=
             betrieb.lauf_ende(con, pid, agent, lid, 1, f"nicht gerechnet: Bündel-Arbeitsbaum steht nicht sauber auf {sha[:8]} ({stand})")
             return None, lid, f"Arbeitsbaum {ziel} steht auf {stand}, erwartet {sha}"
         with open(pfad, "w", encoding="utf-8", errors="replace") as aus:
-            aus.write(f"# AMW L{lid} · {agent} · {titel}\n# Befehl: {befehl[0]}\n# Ordner: {ziel}\n# {stand}\n")
+            aus.write(f"# AMW L{lid} · {agent} · {titel}\n# Befehl: {befehl[0]}\n# Ordner: {ziel}\n# {stand}\n"
+                      + (f"# Klick-Tests nur für die seit {klick_basis} geänderten Bereiche ({testlauf.KLICK_BASIS})\n" if klick_basis else ""))
             aus.flush()
             try:
-                rc = subprocess.run(befehl[0], shell=True, cwd=ziel, env=laufdienst.umgebung(), stdout=aus, stderr=subprocess.STDOUT,
+                env = dict(laufdienst.umgebung(), **({testlauf.KLICK_BASIS: klick_basis} if klick_basis else {}))
+                rc = subprocess.run(befehl[0], shell=True, cwd=ziel, env=env, stdout=aus, stderr=subprocess.STDOUT,
                                     stdin=subprocess.DEVNULL, timeout=frist_s, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).returncode
             except subprocess.TimeoutExpired:
                 rc = 124

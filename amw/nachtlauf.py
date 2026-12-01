@@ -1,0 +1,179 @@
+"""Voller Klick-Test in der Nacht (A2360 Punkt 2, Marcel 01.12. 13:40, B2949).
+
+Beim Bündel rechnet der Gesamtlauf die Klick-Tests nur für die geänderten Bereiche (amw.testlauf, AMW_KLICK_BASIS). Damit nichts
+unbemerkt bricht, rechnet die AMW einmal je Nacht den ganzen Gesamtlauf auf main – mit allen Klick-Tests:
+- Projekte: Auslieferung durch die AMW (buendel_ausliefern = an) mit Ordner der Arbeitsplätze (platz_wurzel).
+- Zeit: ab NACHT (Ortszeit, Projekt-Einstellung klick_nacht HH:MM, „aus“ schaltet ab) bis MORGEN, höchstens einmal je Nacht.
+- Ort: eigener Arbeitsbaum <platz_wurzel>/nachtlauf auf main (wie der Bündel-Arbeitsbaum, nie der Live-Ordner), über die
+  Lauf-Schlange wie jeder Gesamtlauf (buendel.gesamtlauf_rechnen ohne Klick-Basis), in einem eigenen Faden – die Dienst-Runde wartet nie.
+- Ergebnis: Ereignis klick_nacht {datum, sha, lauf, rc, rot: [{modul, zeile}], wackler}. Rote Module gehen ab MORGEN als EINE
+  Meldung an den Lead – Module mit ihrer Fehlerzeile, als Fix-Paket zu planen. Grün: nur das Ereignis.
+"""
+import datetime
+import json
+import os
+import re
+import threading
+
+from . import db, kern
+
+ART = "klick_nacht"
+NACHT, MORGEN = "02:00", "07:00"
+_FADEN: dict = {"faden": None}
+FEHLER = re.compile(r"^(?:FAIL|ERROR): (\w+) \((?:[\w.]*?\.)?(test_\w+)\.")
+
+
+def _wahl(con, pid, schluessel):
+    r = con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (pid,)).fetchone()
+    try:
+        return json.loads((r[0] if r else None) or "{}").get(schluessel)
+    except ValueError:
+        return None
+
+
+def an(con, pid):
+    """Rechnet das Projekt nachts den vollen Klick-Test? (Auslieferung durch die AMW, platz_wurzel, nicht „aus“)"""
+    return (str(_wahl(con, pid, "buendel_ausliefern") or "") == "an" and bool(str(_wahl(con, pid, "platz_wurzel") or "").strip())
+            and str(_wahl(con, pid, "klick_nacht") or "").strip() != "aus")
+
+
+def _nacht(jetzt):
+    """Die Nacht, zu der `jetzt` gehört (Datum des Abends davor ab Mitternacht) – damit ein Lauf über Mitternacht einer bleibt."""
+    return (jetzt - datetime.timedelta(hours=12)).strftime("%Y-%m-%d")
+
+
+def _ereignisse(con, pid):
+    aus = []
+    for i, t in con.execute("SELECT id, text FROM plan_ereignis WHERE projekt_id = ? AND art = ? ORDER BY id", (pid, ART)):
+        try:
+            aus.append(dict(json.loads(t or "{}"), id=i))
+        except ValueError:
+            continue
+    return aus
+
+
+def faellig(con, pid, jetzt=None):
+    """Ist jetzt der Nachtlauf dran? (an, Uhrzeit zwischen NACHT und MORGEN, in dieser Nacht noch keiner)"""
+    jetzt = jetzt or datetime.datetime.now().astimezone()
+    if not an(con, pid):
+        return False
+    uhr, start = jetzt.strftime("%H:%M"), str(_wahl(con, pid, "klick_nacht") or NACHT)
+    if not (start <= uhr < MORGEN):
+        return False
+    return not any(e.get("datum") == _nacht(jetzt) for e in _ereignisse(con, pid))
+
+
+def rote_module(text):
+    """Aus der Ausgabe des Gesamtlaufs: [{modul, zeile}] je rotem Modul (erste Fehlerzeile seines ersten Berichts)."""
+    aus, zeilen = {}, (text or "").splitlines()
+    noch_rot = None
+    for z in zeilen:                                     # nach einer Wiederholung zählt, was dort noch rot ist
+        if z.startswith("=== Wiederholung – noch rot:"):
+            noch_rot = {m.strip() for m in z.split(":", 1)[1].split(",") if m.strip()}
+    for i, z in enumerate(zeilen):
+        m = FEHLER.match(z)
+        if not m or m.group(2) in aus or (noch_rot is not None and m.group(2) not in noch_rot):
+            continue
+        rest = [x.strip() for x in zeilen[i + 1:i + 40] if x.strip() and not x.startswith(("-" * 20, "=" * 20, "Traceback", "  File"))]
+        fehler = next((x for x in rest if re.match(r"^\w*(Error|Exception|Fehler)\b", x)), rest[0] if rest else "")
+        aus[m.group(2)] = {"modul": m.group(2), "zeile": f"{m.group(1)}: {fehler}"[:240]}
+    return list(aus.values())
+
+
+def rechnen(con, pid, jetzt=None, warte=None):
+    """Den Nachtlauf rechnen (blockiert bis zum Ende). Rückgabe: das Ereignis."""
+    from . import buendel, laufdienst, testlauf
+    jetzt = jetzt or datetime.datetime.now().astimezone()
+    repo = kern.projekt_ordner(con, pid)
+    wurzel = str(_wahl(con, pid, "platz_wurzel")).strip()
+    ziel, daten = os.path.join(wurzel, "nachtlauf"), os.path.join(wurzel, "nachtlauf-daten")
+    e = {"datum": _nacht(jetzt), "sha": None, "lauf": None, "rc": None, "rot": [], "wackler": [], "fehler": None, "gemeldet": False}
+    with db.schreiben(con):                              # gleich vormerken: eine Nacht, ein Versuch
+        eid = db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=ART, text=json.dumps(e, ensure_ascii=False))
+    try:
+        os.makedirs(daten, exist_ok=True)
+        buendel.baum_auf(repo, ziel, daten, "main")
+        _, sha = buendel._git(ziel, daten, "rev-parse", "HEAD")
+        e["sha"] = sha.strip()
+        rc, lid, grund = buendel.gesamtlauf_rechnen(con, pid, ziel, e["sha"], f"Klick-Test der Nacht (voll) main@{e['sha'][:8]}", None,
+                                                    warte, klick_basis=None)
+        e.update(rc=rc, lauf=lid, fehler=grund)
+        if lid and rc not in (None, 0):
+            l = con.execute("SELECT * FROM lauf WHERE id = ?", (lid,)).fetchone()
+            try:
+                with open(laufdienst.ergebnis_pfad(l), encoding="utf-8", errors="replace") as f:
+                    text = f.read()
+                e["rot"], e["wackler"] = rote_module(text), testlauf.wackler(text)
+            except OSError as x:
+                e["fehler"] = f"Ausgabe nicht lesbar: {x}"
+    except Exception as x:                               # noqa: BLE001 – im Ereignis, der Lead sieht es morgens
+        e["fehler"] = f"{type(x).__name__}: {x}"[:300]
+    with db.schreiben(con):
+        con.execute("UPDATE plan_ereignis SET text = ? WHERE id = ?", (json.dumps(e, ensure_ascii=False), eid))
+    return e
+
+
+def melden(con, pid, jetzt=None):
+    """Ab MORGEN: rote Module (oder ein Fehler) des letzten Nachtlaufs als EINE Meldung an den Lead. Rückgabe: Kurztext oder None."""
+    jetzt = jetzt or datetime.datetime.now().astimezone()
+    if jetzt.strftime("%H:%M") < MORGEN:
+        return None
+    for e in reversed(_ereignisse(con, pid)):
+        if e.get("gemeldet") or e.get("rc") is None and not e.get("fehler"):
+            return None                                  # schon gemeldet oder rechnet noch
+        if not e.get("rot") and not e.get("fehler"):
+            return None                                  # grün: kein Wort
+        lead = kern.lead(con, pid)
+        if not lead:
+            return None
+        if e.get("rot"):
+            kurz = f"Klick-Test der Nacht: {len(e['rot'])} Modul{'e' if len(e['rot']) != 1 else ''} rot – bitte als Fix-Paket planen"
+            text = (f"Voller Klick-Test auf main@{(e.get('sha') or '')[:8]} (L{e.get('lauf')}): diese Module sind rot – auch bei der"
+                    " Wiederholung im selben Lauf:\n" + "\n".join(f"- {r['modul']}: {r['zeile']}" for r in e["rot"])
+                    + (f"\n\nWackelten (erst rot, dann grün): {', '.join(e['wackler'])}" if e.get("wackler") else "")
+                    + f"\n\nAusgabe beim Lauf L{e.get('lauf')}.")
+        else:
+            kurz = "Klick-Test der Nacht lief nicht"
+            text = f"{e['fehler']}"
+        with db.schreiben(con):
+            kern._posten(con, pid, "AMW", lead, "meldung", kurz[:140], text)
+            con.execute("UPDATE plan_ereignis SET text = ? WHERE id = ?",
+                        (json.dumps(dict({k: v for k, v in e.items() if k != "id"}, gemeldet=True), ensure_ascii=False), e["id"]))
+        return kurz
+    return None
+
+
+def runde(con, pfad=None, jetzt=None):
+    """Vom Dienst je Aufsicht: fällige Nachtläufe in einem eigenen Faden starten, morgens melden. Rückgabe: Zeilen fürs Protokoll."""
+    aus = []
+    for (pid,) in con.execute("SELECT id FROM projekt").fetchall():
+        try:
+            z = melden(con, pid, jetzt)
+            if z:
+                aus.append(z)
+            if faellig(con, pid, jetzt) and pfad and im_hintergrund(pfad, pid):
+                aus.append(f"Klick-Test der Nacht gestartet (Projekt {pid})")
+        except Exception as x:                           # noqa: BLE001 – ein Projekt hält die anderen nie auf
+            aus.append(f"Klick-Test der Nacht, Projekt {pid}: {type(x).__name__}: {x}")
+    return aus
+
+
+def im_hintergrund(pfad, pid):
+    """rechnen() in einem eigenen Faden mit eigener Verbindung; höchstens einer zur Zeit. Rückgabe: True, wenn gestartet."""
+    f = _FADEN["faden"]
+    if f and f.is_alive():
+        return False
+
+    def lauf():
+        import logging
+        c = db.verbinde(pfad)
+        try:
+            e = rechnen(c, pid)
+            logging.getLogger("amw.dienst").info("Klick-Test der Nacht: rc %s, rot %s", e.get("rc"), len(e.get("rot") or []))
+        except Exception as x:                           # noqa: BLE001 – der Faden meldet, er bricht nichts ab
+            logging.getLogger("amw.dienst").warning("Klick-Test der Nacht: %s: %s", type(x).__name__, x)
+        finally:
+            c.close()
+    _FADEN["faden"] = threading.Thread(target=lauf, name="nachtlauf", daemon=True)
+    _FADEN["faden"].start()
+    return True

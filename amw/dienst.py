@@ -798,6 +798,9 @@ def main(argv=None):
                 from . import releasetakt           # A1656: bereit zum Ausliefern anstoßen (pusht nie selbst)
                 for z in releasetakt.runde(con):
                     log.info("Release-Takt: %s", z)
+                from . import nachtlauf             # A2360: voller Klick-Test in der Nacht (eigener Faden), morgens Meldung
+                for z in nachtlauf.runde(con, con.execute("PRAGMA database_list").fetchone()[2]):
+                    log.info("Nachtlauf: %s", z)
                 from . import regelwerk             # A1782: Projektregeln, die G21 „Nur über die Schnittstelle“ widersprechen
                 if (n := regelwerk.widersprueche_melden(con)):
                     log.info("Regeln gegen G21: %s Meldung(en) an Leads", n)
