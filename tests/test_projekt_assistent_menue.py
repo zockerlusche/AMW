@@ -372,6 +372,7 @@ class Ablauf(Rundgang):
         self.groesse(g)
         self.dialog_auf()
         self.thema(th)
+        self.tab.js("document.querySelector('.npw-ohne-agent').click()")    # A2341: am PC startet „leer“ sonst den Onboarding-Agenten
         self.tab.js("document.querySelector('.npw-wahl-k[data-weg=leer]').click()")
         self.warten("!document.querySelector('.npw-seite[data-schritt=A1]').hidden")
         felder = json.dumps([name, repo, "TL", "CC1"])
