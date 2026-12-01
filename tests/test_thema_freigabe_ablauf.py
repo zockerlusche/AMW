@@ -167,6 +167,33 @@ class Wecken(Grund):
         self.assertIn("Abschnitt 2 widerspricht B1", text)
 
 
+class Abfragen(Grund):
+    """Lead #37756 (L4886): /api/leitstand fragt gleich oft wie vorher – die Lead-Aufgabe „Ja als Prüfer“ kostet ohne co+lead keine
+    Abfrage, mit co+lead keine Einzelabfrage je Thema."""
+    def zaehlen(self):
+        n = []
+        self.con.set_trace_callback(n.append)
+        try:
+            x = leadaufgaben.liste(self.con, self.pid)
+        finally:
+            self.con.set_trace_callback(None)
+        return n, x
+
+    def test_projekt_mensch_ohne_abfrage_auf_themen(self):
+        self.thema("CO")
+        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, thema_freigabe="mensch")
+        n, x = self.zaehlen()
+        self.assertEqual([s for s in n if "thema" in s], [])
+        self.assertEqual([y for y in x if y["art"] == "thema_ja"], [])
+
+    def test_co_lead_ohne_einzelabfrage_der_fassung(self):
+        tid = self.thema("CO")
+        f = self.con.execute("SELECT zeit_utc FROM thema_fassung WHERE thema_id = ? AND nr = 1", (tid,)).fetchone()[0]
+        n, x = self.zaehlen()
+        self.assertEqual([y["seit_utc"] for y in x if y["art"] == "thema_ja"], [f])
+        self.assertEqual([s for s in n if "FROM thema_fassung WHERE thema_id" in s and "nr =" in s], [])
+
+
 class Befehlszeile(Grund):
     def cli(self, *argv):
         aus = io.StringIO()

@@ -386,7 +386,8 @@ def _status(con, t):
             if st == "dich" and f is not None and not (einwaende and einwaende.get("an_dich")):
                 warten = [r for r in ja_noetig(con, t["projekt_id"], f["von"]) if not j.get(r)]
                 if warten:
-                    aus.update(status="ja", text=STATUS_TEXT["ja"] + ": " + ", ".join(ROLLEN_JA[r] for r in warten), ja_warten=warten)
+                    aus.update(status="ja", text=STATUS_TEXT["ja"] + ": " + ", ".join(ROLLEN_JA[r] for r in warten), ja_warten=warten,
+                               ja_seit=f["zeit_utc"])
     return aus
 
 
@@ -401,10 +402,19 @@ def ja_noetig(con, pid, autor):
     return [rolle] if wer and wer != autor else []
 
 
-def warten_auf_ja(con, pid):
-    """A2351: [(Thema, Status, Rolle, Kennung)] – Themen, die auf das Ja eines Prüfers warten, je fehlender Rolle mit der Kennung."""
+def regel_aus(einstellungen, stufe="thema"):
+    """A2351 (Lead #37756): freigabe_regel aus dem schon gelesenen projekt.einstellungen – ohne eigene Abfrage (/api/leitstand)."""
+    import json
+    k = FREIGABE_EINSTELLUNG[stufe]
+    v = json.loads(einstellungen or "{}").get(k)
+    return v if v in kern.PROJEKT_WAHL[k] else kern.PROJEKT_WAHL[k][0]
+
+
+def warten_auf_ja(con, pid, regel=None):
+    """A2351: [(Thema, Status, Rolle, Kennung)] – Themen, die auf das Ja eines Prüfers warten, je fehlender Rolle mit der Kennung.
+    regel: schon bekannte freigabe_regel (spart die Abfrage)."""
     aus = []
-    if freigabe_regel(con, pid) != "co+lead":
+    if (regel or freigabe_regel(con, pid)) != "co+lead":
         return aus
     for t in con.execute("SELECT * FROM thema WHERE projekt_id = ? ORDER BY id", (pid,)).fetchall():
         s = status(con, t)

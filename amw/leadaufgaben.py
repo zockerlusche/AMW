@@ -31,7 +31,10 @@ def _stapel(con, pid, zweig):
 
 def liste(con, pid):
     """[{schluessel, art, titel, befehl, seit_utc, kritisch, aufgabe_id}] in der Reihenfolge der Zuteilung."""
-    lead = kern.lead(con, pid)
+    from . import themen
+    r = con.execute("SELECT (SELECT kennung FROM agent WHERE projekt_id = ? AND rolle = 'lead' AND entfernt_utc IS NULL ORDER BY id LIMIT 1),"
+                    " (SELECT einstellungen FROM projekt WHERE id = ?)", (pid, pid)).fetchone()   # = kern.lead + die Freigabe-Regel in
+    lead, regel = r[0], themen.regel_aus(r[1])                                                      # einer Abfrage (A2351, Lead #37756)
     if not lead:
         return []
     aktiv = {r[0] for r in con.execute("SELECT id FROM bogen WHERE projekt_id = ? AND status = 'aktiv'", (pid,))}
@@ -49,7 +52,7 @@ def liste(con, pid):
                     "befehl": f"amw pruefung zeige {p['id']} · Urteil: amw pruefung gruen|rot {p['id']} --bemerkung …",
                     "seit_utc": p["angefragt_utc"], "kritisch": (0 if auf_weg else 1, 0 if stapel else 1), "aufgabe_id": p["aufgabe_id"],
                     "gelesen": gelesen.get(p["id"], "") >= (p["angefragt_utc"] or "")})
-    aus += _themen_ja(con, pid) + _meilensteine(con, pid) + _planung(con, pid)
+    aus += _themen_ja(con, pid, regel) + _meilensteine(con, pid) + _planung(con, pid)
     aus.sort(key=lambda x: (x["kritisch"], x["seit_utc"] or "", x["schluessel"]))
     return aus
 
@@ -86,18 +89,20 @@ def _meilensteine(con, pid):
     return aus
 
 
-def _themen_ja(con, pid):
-    """A2351 (W2527): ein Thema wartet auf das Ja des Leads als Prüfer (Autor der Fassung ist nicht er) – Ja oder mit Grund zurück."""
+def _themen_ja(con, pid, regel):
+    """A2351 (W2527): ein Thema wartet auf das Ja des Leads als Prüfer (Autor der Fassung ist nicht er) – Ja oder mit Grund zurück.
+    Nur bei der Regel co+lead; sonst keine Abfrage (Lead #37756: /api/leitstand fragt gleich oft wie vorher)."""
     from . import themen
     aus = []
-    for t, s, r, _wer in themen.warten_auf_ja(con, pid):
+    if regel != "co+lead":
+        return aus
+    for t, s, r, _wer in themen.warten_auf_ja(con, pid, regel):
         if r != "lead":
             continue
-        seit = con.execute("SELECT zeit_utc FROM thema_fassung WHERE thema_id = ? AND nr = ?", (t["id"], s["fassung"])).fetchone()
         aus.append({"schluessel": f"TH{t['id']}-F{s['fassung']}", "art": "thema_ja",
                     "titel": f"TH{t['id']} „{t['name']}“ Fassung {s['fassung']}: dein Ja als Prüfer", "kurz": f"TH{t['id']} {t['name']} · Ja",
                     "befehl": f"amw thema freigeben TH{t['id']} · nicht einverstanden: amw thema zurueck TH{t['id']} --notiz „Grund“",
-                    "seit_utc": seit[0] if seit else db.jetzt(), "kritisch": (0, 0), "aufgabe_id": None})
+                    "seit_utc": s.get("ja_seit") or db.jetzt(), "kritisch": (0, 0), "aufgabe_id": None})
     return aus
 
 
