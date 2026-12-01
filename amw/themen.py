@@ -235,14 +235,15 @@ def nach_beschluss(con, pid, von, bid, thema):
 # --- Themen-Bereich für den Menschen (A1896, D1319, W2429–W2431, Einordnung D1326 Teil A): ein Status je Thema (B2907) -------
 # Fakten: Fassungen (thema_fassung.nr), Beschlüsse im Thema und feste Ereignisse je Handlung (plan_ereignis, Text JSON mit
 # "thema" vorn) – ohne Schemaänderung. Den Status setzt niemand von Hand.
-STATUS_TEXT = {"dich": "wartet auf dich", "pruefen": "neu prüfen", "arbeit": "in Arbeit", "frei": "freigegeben"}
-VORRANG = ("markiert", "dich", "pruefen", "frei", "arbeit")        # D1326 A16: fester Vorrang, die Sortierung folgt ihm
+STATUS_TEXT = {"dich": "wartet auf dich", "ja": "wartet auf Ja", "pruefen": "neu prüfen", "arbeit": "in Arbeit", "frei": "freigegeben"}
+VORRANG = ("markiert", "dich", "ja", "pruefen", "frei", "arbeit")   # A2351: „ja“ = wartet auf das Ja des Prüfers (W2527)        # D1326 A16: fester Vorrang, die Sortierung folgt ihm
 EREIGNIS = {"vorgelegt": "thema_vorgelegt", "freigegeben": "thema_freigegeben", "zurueck": "thema_zurueck",
             "bearbeitet": "thema_bearbeitet", "markiert": "thema_loeschen_markiert", "entmarkiert": "thema_markierung_aufgehoben",
             "ja": "thema_ja", "nur_mensch": "thema_nur_mensch"}                    # A1937 (B2913): Ja von Co/Lead, nur der Mensch
 ROLLEN_JA = {"co": "Co-Entwickler", "lead": "Lead"}
 NUR_MENSCH = ("freigegeben", "zurueck", "bearbeitet", "markiert", "entmarkiert")
 HANDLUNGEN = {"dich": ("freigeben", "zurueck", "bearbeiten", "markieren"), "pruefen": ("freigeben", "zurueck", "bearbeiten", "markieren"),
+              "ja": ("zurueck", "bearbeiten", "markieren"),                    # A2351 (W2527): kein Freigeben vor dem Ja des Prüfers
               "frei": ("zurueck", "bearbeiten", "markieren"), "arbeit": ("bearbeiten", "markieren")}
 # Marcels offene Antworten (D1326 B) – je eine Stelle; bis zur Antwort gilt die Empfehlung A des Leads
 BEARBEITEN_GIBT_FREI = True      # F5358 A: deine eigene Bearbeitung gilt als von dir freigegeben (B: zurück auf „in Arbeit“)
@@ -378,7 +379,78 @@ def _status(con, t):
             j = jas(ev, nr)
             aus["ja"] = j
             aus["ja_fehlt"] = [ROLLEN_JA[r] for r in ROLLEN_JA if not j.get(r)]
+            # A2351 (W2527, ersetzt A2331): vor dem Menschen das Ja des Prüfers, der nicht Autor der Fassung ist – nicht nach zwei
+            # Runden Einwänden (dann entscheidet der Mensch, TH163 F4 c; ein Ja geht da nicht)
+            if st == "dich" and f is not None and not (einwaende and einwaende.get("an_dich")):
+                warten = [r for r in ja_noetig(con, t["projekt_id"], f["von"]) if not j.get(r)]
+                if warten:
+                    aus.update(status="ja", text=STATUS_TEXT["ja"] + ": " + ", ".join(ROLLEN_JA[r] for r in warten), ja_warten=warten)
     return aus
+
+
+def ja_noetig(con, pid, autor):
+    """A2351 (W2527, TH163 F7 FREIGABE-ABLAUF): wessen Ja eine Fassung braucht, bevor der Mensch sie freigeben kann – das des Prüfers,
+    der NICHT Autor ist: Text vom Co-Entwickler → Lead; vom Lead → Co-Entwickler; vom Menschen → keins. Text eines anderen Agenten
+    (Pfleger ohne Rolle) → Lead. Das Ja des Autors wird nie verlangt; gibt es die Rolle im Projekt nicht, ist kein Ja nötig."""
+    if not autor or autor == kern.ENTWICKLER:
+        return []
+    rolle = "co" if kern.ist_lead(con, pid, autor) and not kern.ist_co(con, pid, autor) else "lead"
+    wer = kern.co_entwickler(con, pid) if rolle == "co" else kern.lead(con, pid)
+    return [rolle] if wer and wer != autor else []
+
+
+def warten_auf_ja(con, pid):
+    """A2351: [(Thema, Status, Rolle, Kennung)] – Themen, die auf das Ja eines Prüfers warten, je fehlender Rolle mit der Kennung."""
+    aus = []
+    if freigabe_regel(con, pid) != "co+lead":
+        return aus
+    for t in con.execute("SELECT * FROM thema WHERE projekt_id = ? ORDER BY id", (pid,)).fetchall():
+        s = status(con, t)
+        for r in (s.get("ja_warten") or []) if s["status"] == "ja" and not s["markiert"] else []:
+            wer = kern.co_entwickler(con, pid) if r == "co" else kern.lead(con, pid)
+            if wer:
+                aus.append((t, s, r, wer))
+    return aus
+
+
+JA_AUFTRAG = "thema_ja_auftrag"
+
+
+def ja_runde(con):
+    """A2351 (W2527 Schritt 5): das fehlende Ja ist eine Aufgabe des Prüfers. Der Lead bekommt sie als Lead-Aufgabe (leadaufgaben,
+    nacheinander wie Prüfbitten); den Co-Entwickler weckt die AMW hier mit einem Auftrag – einmal je Thema und Fassung (Ereignis
+    thema_ja_auftrag), nie im Halt. Rückgabe: Texte fürs Protokoll."""
+    import json
+    aus = []
+    for p in con.execute("SELECT id FROM projekt").fetchall():
+        pid = p["id"]
+        for t, s, r, wer in warten_auf_ja(con, pid):
+            if r != "co" or kern.halt_gilt(con, pid, wer):
+                continue
+            schluessel = json.dumps({"thema": t["id"], "fassung": s["fassung"], "an": wer}, ensure_ascii=False)
+            if con.execute("SELECT 1 FROM plan_ereignis WHERE projekt_id = ? AND art = ? AND text = ?", (pid, JA_AUFTRAG, schluessel)).fetchone():
+                continue
+            with db.schreiben(con):
+                db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=JA_AUFTRAG, text=schluessel)
+                kern._posten(con, pid, "AMW", wer, "auftrag", f"TH{t['id']} „{t['name'][:60]}“ Fassung {s['fassung']}: dein Ja als Prüfer",
+                             ja_auftrag_text(t, s))
+            aus.append(f"Ja-Auftrag an {wer}: TH{t['id']} Fassung {s['fassung']}")
+    return aus
+
+
+def ja_auftrag_text(t, s):
+    return (f"TH{t['id']} „{t['name']}“ Fassung {s['fassung']} wartet auf dein Ja (du bist der Prüfer, nicht der Autor – W2527). "
+            f"Erst danach kann der Mensch freigeben.\n"
+            f"Einverstanden: amw thema freigeben TH{t['id']}\n"
+            f"Nicht einverstanden: amw thema zurueck TH{t['id']} --notiz „Grund“ (geht als Auftrag an den Pfleger)")
+
+
+def ist_pruefer(con, pid, von, s):
+    """A2351: von ist der Prüfer, auf dessen Ja das Thema wartet (Status „ja“) – er darf Ja geben oder mit Grund zurückgeben."""
+    w = s.get("ja_warten") or []
+    if s.get("status") != "ja" or not von or von == kern.ENTWICKLER:
+        return False
+    return ("co" in w and kern.ist_co(con, pid, von)) or ("lead" in w and kern.ist_lead(con, pid, von) and not kern.ist_co(con, pid, von))
 
 
 FREIGABE_EINSTELLUNG = {"thema": "thema_freigabe", "konzept": "thema_freigabe", "grob": "grobplan_freigabe",
@@ -472,10 +544,11 @@ def einwaende_erledigt(con, pid, von, name, text):
 
 
 def _handlung(con, pid, von, name, was):
-    _nur_mensch(von, {"freigeben": "Freigeben", "zurueck": "Zurückgeben", "bearbeiten": "Bearbeiten", "markieren": "Löschen markieren",
-                      "entmarkieren": "Markierung aufheben"}[was])
     t = finden(con, pid, name)
     s = status(con, t)
+    if not (was == "zurueck" and ist_pruefer(con, pid, von, s)):       # A2351: der Prüfer, auf dessen Ja es wartet, gibt mit Grund zurück
+        _nur_mensch(von, {"freigeben": "Freigeben", "zurueck": "Zurückgeben", "bearbeiten": "Bearbeiten", "markieren": "Löschen markieren",
+                          "entmarkieren": "Markierung aufheben"}[was])
     if was == "freigeben":
         _einwaende_sperren(t, s, mensch=True)
     if was not in handlungen(s):
@@ -515,7 +588,7 @@ def ja_geben(con, pid, von, name):
     _einwaende_sperren(t, s)
     if s.get("nur_mensch"):
         raise kern.AmwFehler(f"TH{t['id']} bleibt beim Menschen (Löschen, Kosten, Schema oder Außenwirkung) – er gibt es frei")
-    if "freigeben" not in handlungen(s) or s["fassung"] is None:
+    if s["markiert"] or s["status"] not in ("dich", "ja", "pruefen") or s["fassung"] is None:     # A2351: „ja“ wartet gerade auf dieses Ja
         raise kern.AmwFehler(f"TH{t['id']} ist „{s['text']}“ – da steht keine Freigabe an")
     an = _an_pfleger(con, pid, t)
     vorher = tor(con, pid)
@@ -552,13 +625,14 @@ def zurueck(con, pid, von, name, notiz):
     if not (notiz or "").strip():
         raise kern.AmwFehler("Zurück nur mit Notiz: was soll anders werden?")
     t, s = _handlung(con, pid, von, name, "zurueck")
+    pruefer = von != kern.ENTWICKLER                  # A2351: nur der Prüfer kommt als Agent bis hier (_handlung)
     an = _an_pfleger(con, pid, t)
     with db.schreiben(con):
-        _ereignis(con, pid, von, "zurueck", t["id"], fassung=s["fassung"], notiz=notiz.strip()[:2000])
+        _ereignis(con, pid, von, "zurueck", t["id"], regel=pruefer, fassung=s["fassung"], notiz=notiz.strip()[:2000])
         zurueck_bei = s["freigegeben"]
-        if an:
+        if an and an != von:
             kern._posten(con, pid, "AMW", an, "auftrag", f"Thema „{t['name'][:60]}“ zurück: {notiz.strip()[:80]}",
-                         f"TH{t['id']} (Fassung {s['fassung']}) – Notiz von {kern.entwickler_name(con, pid)}:\n{notiz.strip()}\n\n"
+                         f"TH{t['id']} (Fassung {s['fassung']}) – Notiz von {von if pruefer else kern.entwickler_name(con, pid)}:\n{notiz.strip()}\n\n"
                          f"Neue Fassung: amw thema pflegen TH{t['id']} --text-datei …")
     if zurueck_bei:                                   # K8 (A1942): ein freigegebenes Thema zurück → Meilensteine prüfen
         from . import planansicht

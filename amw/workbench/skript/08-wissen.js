@@ -33,7 +33,7 @@ async function themaDialog(id) {
 }
 /* A1896 (D1319, W2429–W2431): Themen – ein Status je Thema, der Text als Ganzes, nur die gerade möglichen Handlungen.
    Was intern zwischen AMW und Agenten läuft (Beschlüsse, Gegenlesen, Fassungen), zeigt diese Ansicht nicht. Handy: erst die Liste. */
-const TH_VORRANG = ["markiert", "dich", "pruefen", "frei", "arbeit"];          /* D1326 A16: die Sortierung folgt dem Vorrang */
+const TH_VORRANG = ["markiert", "dich", "ja", "pruefen", "frei", "arbeit"];   /* A2351: „ja“ = wartet auf das Ja des Prüfers */          /* D1326 A16: die Sortierung folgt dem Vorrang */
 const thRang = z => TH_VORRANG.indexOf(z.markiert ? "markiert" : z.status);
 async function sichtThemen() {
   const m = rahmen(t("n_themen"));
@@ -66,7 +66,7 @@ async function sichtThemen() {
   let offen = zustand.themaOffen ?? (schmal ? null : liste[0].id);                     /* Auflage (a): am Handy zuerst die Liste */
   const raster = el("div", { class: "th-raster" + (zustand.themaOffen ? " offen" : "") });
   const links = el("div", { class: "th-liste" }), rechts = el("div", { class: "th-thema" });
-  const etikett = z => el("span", { class: "th-status " + (z.markiert ? "loeschen" : z.status) }, z.markiert ? t("th2_markiert") : t("th2_" + z.status));
+  const etikett = z => el("span", { class: "th-status " + (z.markiert ? "loeschen" : z.status) }, z.markiert ? t("th2_markiert") : thStatus(z));
   const zeichneListe = () => links.replaceChildren(...liste.map(x => el("div", {
     class: "th-zeile" + (x.id === offen ? " gewaehlt" : "") + (x.zustand.markiert ? " markiert" : ""), "data-th": x.id,
     onclick: () => { offen = x.id; zustand.themaOffen = x.id; raster.classList.add("offen"); zeichneListe(); zeichneThema(); } },
@@ -114,13 +114,13 @@ async function sichtThemen() {
       el("div", { class: "th-kopf" }, el("button", { class: "klein-knopf th-zur-liste", type: "button",
         onclick: () => { zustand.themaOffen = null; offen = null; raster.classList.remove("offen"); zeichneListe(); } }, "‹ " + t("n_themen")),
         el("h2", {}, s.name), etikett(z)),
+      el("div", { class: "th-knoepfe" }, ...knoepfe), kasten,                                  /* A2351: Knöpfe gleich unter der Statuszeile, am Handy vor allem anderen */
       z.grund ? el("div", { class: "th-grund" }, t("th2_grund", { x: z.grund })) : null,           /* Auflage (c): Grund als Fakt */
-      (z.ja_fehlt || []).length ? el("div", { class: "th-grund" }, t("th2_ja_fehlt", { x: z.ja_fehlt.join(", ") })) : null,   /* A1937 */
       z.nur_mensch ? el("div", { class: "th-grund" }, t("th2_nur_mensch")) : null,
       z.gegenlesen ? el("div", { class: "th-grund" }, thLiest(z.gegenlesen)) : null,                /* A1914: wer, seit wann */
       z.einwaende_offen ? el("div", { class: "th-grund th-einwaende" }, thEinw(z.einwaende_offen)) : null,   /* A2305: kein Knopf, der Pfleger ist dran */
       !z.gegenlesen && s.gegengelesen ? el("details", { class: "th-gegengelesen", "data-th-gegen": s.gegengelesen.fassung,   /* A1914: danach das Ergebnis */
-        open: s.gegengelesen.offen || s.gegengelesen.antwort ? true : null },                  /* A2305: Einwände offen oder beantwortet – gleich sichtbar */
+        open: s.gegengelesen.offen ? true : null },                                            /* A2305, A2351: offene Einwände gleich sichtbar, beantwortete zugeklappt */
         el("summary", { class: "sehrleise" }, t("th2_gegengelesen", { n: s.gegengelesen.fassung, m: s.gegengelesen.modell || "–",
           k: typeof s.gegengelesen.usd === "number" ? s.gegengelesen.usd.toFixed(2) + " $" : t("th2_kosten_unbekannt") })),
         s.gegengelesen.fehler ? el("p", { class: "leise" }, t("th2_gegen_fehler", { x: s.gegengelesen.fehler }))
@@ -128,7 +128,6 @@ async function sichtThemen() {
         s.gegengelesen.antwort ? el("div", { class: "th-antwort", "data-th-antwort": "1" },                /* A2305: Antwort des Pflegers */
           el("div", { class: "sehrleise" }, t("th2_antwort", { v: s.gegengelesen.antwort.von })),
           el("div", { class: "md" }, markdown(s.gegengelesen.antwort.text || ""))) : null) : null,
-      el("div", { class: "th-knoepfe" }, ...knoepfe), kasten,
       el("div", { class: "th-text md" }, text ? markdown(text) : el("p", { class: "leise" }, t("th2_ohne_text")))].filter(Boolean));
   }
   zeichneListe(); zeichneThema();
@@ -221,7 +220,7 @@ function pwKonzept(d) {
       API ? null : el("div", { class: "aktionen" }, pwKnopf(t("bst_weg"), bestandDialog))))];
   const teile = [el("div", { class: "pjw-liste" }, k.themen.map(x => el("div", { class: "pjw-zeile", "data-th": x.id, onclick: () => pwOeffne({ art: "thema", id: x.id }) },
     el("span", { class: "pjw-nr" }, `TH${x.id}`), el("span", {}, x.name),
-    pwStatus(x.markiert ? t("th2_markiert") : t("th2_" + (x.status || "arbeit")), x.status === "dich" ? "dran" : x.status === "frei" ? "frei" : ""))))];
+    pwStatus(x.markiert ? t("th2_markiert") : thStatus({ ...x, status: x.status || "arbeit" }), x.status === "dich" ? "dran" : x.status === "frei" ? "frei" : ""))))];
   if (!k.zu) teile.push(el("div", { class: "leise" }, t("pjw_k_erst", { n: k.n, g: k.g }), " ",
     el("a", { class: "verweis", href: "#themen", onclick: e => { e.preventDefault(); zeige("themen"); } }, t("pjw_zu_themen"))));
   else if (k.bestand) teile.push(el("div", { class: "leise" }, pwN("pjw_k_bestand", k.bestand)));   /* A2061: A2030 kennt keine Übernahme */
@@ -615,6 +614,10 @@ function pwAuftragMehr(p) {
 }
 function pwOeffne(was) { zustand.pwFenster = was; pwFensterZeichnen(); }
 /* Grund ohne Freigeben-Knopf in einem Satz – Themen-Seite und Projektweg (A2345) zeigen dieselben Texte */
+/* A2351 (W2527): Status eines Themas als Wort – „wartet auf Ja: Lead“ nennt, wessen Ja vor dem Menschen fehlt (kein Knopf bis dahin) */
+function thStatus(z) {
+  return z.status === "ja" ? t("th2_ja", { x: (z.ja_warten || []).map(r => r === "co" ? t("co_entwickler") : "Lead").join(", ") }) : t("th2_" + z.status);
+}
 function thLiest(g) { return t("th2_gegenlesen", { z: new Date(g.seit_utc).toLocaleTimeString(gebiet(), { hour: "2-digit", minute: "2-digit" }) }); }
 function thEinw(e) {
   return e.an_dich ? t("th2_einwaende_an_dich", { n: e.anzahl })                                           /* TH163 F4 (c) */
@@ -670,7 +673,7 @@ function pwFensterZeichnen() {
     el("div", { class: "pjw-felder" }, felder.flatMap(([k, v]) => [el("span", {}, k), el("span", {}, v)]))];
   if (w.art === "thema") {
     const x = d.konzept.themen.find(y => y.id === w.id) || {};
-    if ((x.ja_fehlt || []).length) teile.push(el("div", { class: "th-grund" }, t("th2_ja_fehlt", { x: x.ja_fehlt.join(", ") })));   /* A2331: nur angezeigt */
+    if (x.status === "ja") teile.push(el("div", { class: "th-grund" }, thStatus(x)));          /* A2351 (W2527, ersetzt A2331): wer vor dem Menschen dran ist */
     if (x.gegenlesen) teile.push(el("div", { class: "th-grund" }, thLiest(x.gegenlesen)));                  /* A2345: warum (noch) kein Knopf */
     if (x.einwaende_offen) teile.push(el("div", { class: "th-grund th-einwaende" }, thEinw(x.einwaende_offen)));
     if (x.freigeben && !API) teile.push(pwHandlungen(pwKnopf(t("th2_h_freigeben"), async () => {   /* A2331: der Mensch gibt auch im Projektweg frei */

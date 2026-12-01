@@ -52,7 +52,7 @@ class Freigabe(unittest.TestCase):
         vorher = themen.tor(self.con, self.pid)["n"]
         self.assertEqual(self.st()["ja_fehlt"], ["Co-Entwickler", "Lead"])
         z = themen.ja_geben(self.con, self.pid, "CO", "Anmeldung")
-        self.assertEqual((z["status"], z["ja_fehlt"]), ("dich", ["Lead"]))
+        self.assertEqual((z["status"], z["ja_fehlt"], z["ja_warten"]), ("ja", ["Lead"], ["lead"]))   # A2351: Autor CC1 → Ja des Leads nötig
         with self.assertRaisesRegex(kern.AmwFehler, "Co-Entwickler und der Lead"):
             themen.ja_geben(self.con, self.pid, "CC1", "Anmeldung")                                 # der Pfleger allein nicht
         z = themen.ja_geben(self.con, self.pid, "TL", "Anmeldung")
@@ -74,8 +74,12 @@ class Freigabe(unittest.TestCase):
         themen.ja_geben(self.con, self.pid, "TL", "Anmeldung")
         self.assertEqual(self.st()["status"], "dich")
 
-    def test_mensch_gibt_weiter_selbst_frei(self):
+    def test_mensch_gibt_nach_dem_ja_des_pruefers_frei(self):
+        """A2351 (W2527): der Mensch gibt selbst frei – aber erst nach dem Ja des Prüfers, der nicht Autor ist (hier der Lead)."""
         self.co_lead()
+        with self.assertRaisesRegex(kern.AmwFehler, "wartet auf Ja: Lead"):
+            themen.freigeben(self.con, self.pid, kern.ENTWICKLER, "Anmeldung")
+        themen.ja_geben(self.con, self.pid, "TL", "Anmeldung")
         self.assertEqual(themen.freigeben(self.con, self.pid, kern.ENTWICKLER, "Anmeldung")["status"], "frei")
 
     def test_nur_der_mensch(self):

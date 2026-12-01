@@ -188,7 +188,7 @@ function lsZeitplan(l) {
 /* A2170 (TH157 F7): die Lead-Aufgaben – was der Lead nacheinander abarbeitet; die zugeteilte vorn, gelesene warten auf den Lauf */
 /* vorne nur die Nummer, die ein Mensch kennt: P… bzw. M…; der Planungs-Weckruf heißt „Planung“ (sein Schlüssel ist intern) */
 function lsLeadRef(x) {
-  return x.art === "planung" ? t("lst_la_planung") : x.art === "meilenstein" ? x.schluessel.split("-")[0] : x.schluessel;
+  return x.art === "planung" ? t("lst_la_planung") : x.art === "meilenstein" || x.art === "thema_ja" ? x.schluessel.split("-")[0] : x.schluessel;   /* A2351: TH…, nicht TH…-F8 */
 }
 const LS_LEAD_ERST = 6;                              /* wie „Für dich“ (A2113): höchstens 6, die übrigen hinter „n weitere ›“ (Lead #34945) */
 function lsLeadAufgaben(l) {

@@ -122,6 +122,7 @@ class Ableitung(Basis):
 
     def test_co_und_lead_bestaetigen_den_bericht(self):
         kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, thema_freigabe="co+lead", grobplan_freigabe="co+lead", feinplan_freigabe="co+lead", abschluss_freigabe="co+lead")
+        themen.ja_geben(self.con, self.pid, "TL", self.th)                       # A2351 (W2527): erst das Ja des Prüfers (Autor CC1 → Lead)
         self.bis_umsetzung()
         with db.schreiben(self.con):
             self.con.execute("UPDATE aufgabe SET status = 'fertig', fertig_utc = ?, beleg = 'abc1234' WHERE bogen_id = ?", (db.jetzt(), self.m1))

@@ -3224,7 +3224,7 @@ def cmd_thema(a, con):
             z = t["zustand"]
             print(f"TH{t['id']:<4} {('zum Löschen markiert' if z['markiert'] else z['text']):<18} {t['name'][:70]}"
                   + (f"  · Grund: {z['grund']}" if z["grund"] else "") + (f"  · Fassung {z['fassung']}" if z["fassung"] else "")
-                  + (f"  · Ja fehlt: {', '.join(z['ja_fehlt'])}" if z.get("ja_fehlt") else "")      # A1937
+                  + (f"  · Ja fehlt: {', '.join(z['ja_fehlt'])}" if z.get("ja_fehlt") and z["status"] != "ja" else "")   # A1937; A2351: „wartet auf Ja: …“ steht vorn
                   + ("  · nur der Mensch" if z.get("nur_mensch") else ""))
         return
     if a.aktion == "freigeben" and _von(a) != kern.ENTWICKLER and themen.freigabe_regel(con, pid) == "co+lead":   # A1937 (B2913)
@@ -3347,6 +3347,12 @@ def cmd_thema(a, con):
             ent = None
         for h in planer.achtung(ent):                     # A2004: p ist die Vorgabe
             print(f"Achtung: {h} ({', '.join(f'{k} → {v}' for k, v in angelegt.items() if h.startswith(k + ' '))})")
+        return
+    if a.aktion == "zurueck" and _von(a) != kern.ENTWICKLER:      # A2351 (W2527): der Prüfer, auf dessen Ja das Thema wartet, gibt mit Grund zurück
+        if not a.name:
+            raise kern.AmwFehler("amw thema zurueck <TH-Nr. oder Name> --notiz …")
+        z = themen.zurueck(con, pid, _von(a), a.name, a.notiz)
+        print(f"{a.name}: {z['text']} – der Pfleger hat deine Notiz als Auftrag")
         return
     if a.aktion in ("freigeben", "zurueck", "markieren", "entmarkieren"):   # A1896: nur der Mensch, nur im eigenen Terminal
         if _von(a) != kern.ENTWICKLER or _aus_agenten_sitzung():

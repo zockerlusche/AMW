@@ -26,12 +26,12 @@ class ThemaFreigabeSeite(Rundgang):
         self.oeffnen("themen", self.LISTE)
         self.tab.js(self.oeffne(self.tid))
         self.warten("document.querySelector('.th-thema h2')?.textContent === 'Anmeldung'")
-        self.assertIn("Ja fehlt noch: Lead", self.tab.js("document.querySelector('.th-thema').innerText"))
+        self.assertEqual(self.tab.js("document.querySelector('.th-thema .th-status').textContent"), "wartet auf Ja: Lead")   # A2351
         self.tab.js(self.oeffne(self.mensch))
         self.warten("document.querySelector('.th-thema h2')?.textContent === 'Alte Daten löschen'")
         text = self.tab.js("document.querySelector('.th-thema').innerText")
         self.assertIn("Gibst nur du frei (Löschen, Kosten, Schema oder Außenwirkung)", text)
-        self.assertNotIn("Ja fehlt noch", text)
+        self.assertNotIn("wartet auf Ja", text)
 
     def test_rundgang(self):
         for g in ("pc", "handy"):

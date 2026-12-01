@@ -49,7 +49,7 @@ def liste(con, pid):
                     "befehl": f"amw pruefung zeige {p['id']} · Urteil: amw pruefung gruen|rot {p['id']} --bemerkung …",
                     "seit_utc": p["angefragt_utc"], "kritisch": (0 if auf_weg else 1, 0 if stapel else 1), "aufgabe_id": p["aufgabe_id"],
                     "gelesen": gelesen.get(p["id"], "") >= (p["angefragt_utc"] or "")})
-    aus += _meilensteine(con, pid) + _planung(con, pid)
+    aus += _themen_ja(con, pid) + _meilensteine(con, pid) + _planung(con, pid)
     aus.sort(key=lambda x: (x["kritisch"], x["seit_utc"] or "", x["schluessel"]))
     return aus
 
@@ -83,6 +83,21 @@ def _meilensteine(con, pid):
         seit = con.execute("SELECT max(zeit_utc) FROM plan_ereignis WHERE bogen_id = ?", (b["id"],)).fetchone()[0]
         aus.append({"schluessel": f"M{b['nr']}-{lage}", "art": "meilenstein", "titel": f"M{b['nr']} „{b['titel']}“: {was}",
                     "befehl": befehl.format(nr=b["nr"]), "seit_utc": seit or b["angelegt_utc"], "kritisch": (0, 0), "aufgabe_id": None})
+    return aus
+
+
+def _themen_ja(con, pid):
+    """A2351 (W2527): ein Thema wartet auf das Ja des Leads als Prüfer (Autor der Fassung ist nicht er) – Ja oder mit Grund zurück."""
+    from . import themen
+    aus = []
+    for t, s, r, _wer in themen.warten_auf_ja(con, pid):
+        if r != "lead":
+            continue
+        seit = con.execute("SELECT zeit_utc FROM thema_fassung WHERE thema_id = ? AND nr = ?", (t["id"], s["fassung"])).fetchone()
+        aus.append({"schluessel": f"TH{t['id']}-F{s['fassung']}", "art": "thema_ja",
+                    "titel": f"TH{t['id']} „{t['name']}“ Fassung {s['fassung']}: dein Ja als Prüfer", "kurz": f"TH{t['id']} {t['name']} · Ja",
+                    "befehl": f"amw thema freigeben TH{t['id']} · nicht einverstanden: amw thema zurueck TH{t['id']} --notiz „Grund“",
+                    "seit_utc": seit[0] if seit else db.jetzt(), "kritisch": (0, 0), "aufgabe_id": None})
     return aus
 
 
@@ -159,7 +174,7 @@ def zuteilen(con, pid):
 
 def _ref(x):
     """Lesbare Nummer: P…, M… (Projektnummer), „Planung“ – nie der interne Schlüssel."""
-    return "Planung" if x["art"] == "planung" else x["schluessel"].split("-")[0] if x["art"] == "meilenstein" else x["schluessel"]
+    return "Planung" if x["art"] == "planung" else x["schluessel"].split("-")[0] if x["art"] in ("meilenstein", "thema_ja") else x["schluessel"]
 
 
 def runde(con):

@@ -247,7 +247,7 @@ class Seite(Bestand, Rundgang):
     def test_beantwortet_knopf_mit_einwaenden_und_antwort(self):
         self.thema_oeffnen(self.beantwortet, "Nachrichten")
         self.assertTrue(self.tab.js("!!document.querySelector('.th-knoepfe button[data-h=freigeben]')"))
-        self.assertTrue(self.tab.js("document.querySelector('.th-gegengelesen').open"))
+        self.assertFalse(self.tab.js("document.querySelector('.th-gegengelesen').open"))                  # A2351: beantwortet – zugeklappt
         self.assertIn("nicht erklärt", self.tab.js("document.querySelector('.th-gegengelesen').textContent"))
         self.assertEqual(self.tab.js("document.querySelector('.th-antwort .sehrleise').textContent"), "Antwort von CC1:")
         self.assertIn("in Abschnitt 2 erklärt", self.tab.js("document.querySelector('.th-antwort').textContent"))

@@ -639,4 +639,6 @@ def runde(con, jetzt=None):
         aus += verteilen(con, p["id"])
     from . import leadaufgaben
     aus += leadaufgaben.runde(con)                                       # A2170: Lead-Aufgaben nacheinander zuteilen
+    from . import themen
+    aus += themen.ja_runde(con)                                          # A2351 (W2527): das fehlende Ja des Co-Entwicklers als Auftrag
     return aus
