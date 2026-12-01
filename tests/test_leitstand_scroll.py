@@ -104,14 +104,17 @@ class FuerDichTakt(Nachladen):
                 vorher = self.lage()
                 self.assertTrue(self.tab.js(MERKEN))
                 self.assertTrue(self.tab.js(LADER))
-                self.takt("Welche Farbe bekommt das Warnsymbol jetzt?")              # die Frage ändert sich, während du schreibst
+                self.takt(f"Welche Farbe bekommt das Warnsymbol jetzt {g}?")         # die Frage ändert sich, während du schreibst
                 self.assertTrue(self.tab.js(f"{FRAGE}.__alt === true"), g)           # dieselbe Karte, offen …
                 self.assertEqual(self.tab.js(f"{FRAGE}.querySelector('textarea').value"), "mein Text", g)   # … mit deinem Text
                 self.assertEqual(self.lage(), vorher, g)                            # kein Springen
                 self.assertEqual(self.tab.js("window.__lader"), 0, g)               # keine Ladeanzeige im Takt
                 self.tab.js(f"{{ const n = {FRAGE}.querySelector('textarea'); n.value = ''; n.blur(); }} true")   # fertig geschrieben (leer)
-                self.takt("Welche Farbe bekommt das Warnsymbol am Ende?")
-                self.warten(f"{FRAGE} && {FRAGE}.innerText.includes('am Ende')", 10)   # jetzt kommt die Änderung – weiter aufgeklappt
+                self.assertNotIn(f"jetzt {g}", self.tab.js(f"{FRAGE}.querySelector('h3').textContent"), g)   # bis hierhin die alte Frage
+                ende = f"Welche Farbe bekommt das Warnsymbol am Ende {g}?"          # je Größe eigener Text: die Runde Handy belegt die Änderung selbst
+                self.takt(ende)
+                # jetzt kommt die Änderung – weiter aufgeklappt; textContent, nicht innerText: die Überschrift steht in Großbuchstaben (CSS)
+                self.warten(f"{FRAGE} && {FRAGE}.querySelector('h3').textContent === {ende!r}", 10)
                 self.assertTrue(self.tab.js(f"document.querySelector('#fuer-dich .fd-zeile[data-id=F{self.fid}]').classList.contains('an')"), g)
                 self.assertEqual(self.tab.js("window.__lader"), 0, g)
 
@@ -133,6 +136,11 @@ class Ueberlappen(Nachladen):
                 self.stabil(FERTIG)
                 with db.schreiben(self.con):
                     self.con.execute("UPDATE aufgabe SET titel = ? WHERE id = ?", (f"Anmeldung {g} 3", self.a["CC1"]))
+                # feste Reihenfolge wie bei echten Daten (L4885): die Antwort des abgebrochenen Neubaus kommt, während der zweite noch wartet
+                self.tab.js("""{ const f = window.__fetchEcht ||= window.fetch; let n = 0;
+                  window.fetch = function (u, ...r) { const w = String(u).includes('/api/start') ? [300, 1500][n++] : 0;
+                    if (n >= 2) window.fetch = f;
+                    return w ? new Promise(ok => setTimeout(ok, w)).then(() => f.call(this, u, ...r)) : f.call(this, u, ...r); }; } true""")
                 self.tab.js("zeige('start', true); zeige('start', true); true")       # der zweite bricht den ersten ab
                 self.warten(f"!!{KARTE.format(titel=f'Anmeldung {g} 3')} && !document.querySelector('main[aria-hidden]')", 15)
                 self.assertEqual(self.tab.js("document.querySelectorAll('#inhalt').length"), 1, g)
