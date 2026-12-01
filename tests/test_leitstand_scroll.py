@@ -6,7 +6,7 @@ import time
 import unittest
 from unittest import mock
 
-from amw import db
+from amw import db, kern
 from tests import test_leitstand_daten as daten_test
 from tests.test_a2214_jetzt_seite import Jetzt
 
@@ -61,6 +61,59 @@ class Nachladen(Jetzt):
         self.warten("!document.querySelector('main[aria-hidden]')", 10)
         self.assertTrue(self.tab.js("!!document.getElementById('ls-fenster')"))
         self.assertEqual(self.tab.js("document.querySelectorAll('#inhalt').length"), 1)
+
+
+FRAGE = "document.querySelector('#fuer-dich .fd-frage')"
+LADER = """(() => { window.__lader = 0; new MutationObserver(() => { if (document.getElementById('ladeanzeige')) window.__lader++; })
+  .observe(document.body, { childList: true }); return true; })()"""
+
+
+class FuerDichTakt(Nachladen):
+    """TH156 Regel 10 (W2530, CCamwTL #37740): eine Takt-Runde mit aufgeklappter Frage in „Für dich“ – sie bleibt offen, ohne Ladeanzeige
+    und ohne Springen; was der Mensch gerade schreibt, bleibt stehen, auch wenn sich die Frage geändert hat; danach kommt die Änderung."""
+    def test_gescrollt_eine_karte_geaendert(self):
+        self.skipTest("geerbt – läuft in Nachladen")
+
+    def test_offenes_seitenfenster_bleibt(self):
+        self.skipTest("geerbt – läuft in Nachladen")
+
+    def daten(self):
+        super().daten()
+        self.fid = kern.frage_neu(self.con, self.pid, "CC1", "entwickler", "Welche Farbe bekommt das Warnsymbol?", [("A", "rot"), ("B", "gelb")],
+                                  "A", "weil", geprueft="keine Treffer")
+        with db.schreiben(self.con):
+            self.con.execute("UPDATE frage SET an = 'entwickler' WHERE id = ?", (self.fid,))
+
+    def takt(self, kurz):
+        with db.schreiben(self.con):
+            self.con.execute("UPDATE frage SET kurz = ? WHERE id = ?", (kurz, self.fid))
+        self.tab.js("zeige('start', true); true")
+        time.sleep(1)
+        self.warten("!document.querySelector('main[aria-hidden]')", 15)
+
+    def test_aufgeklappte_frage_bleibt(self):
+        for g in ("pc", "handy"):
+            with self.subTest(g=g):
+                self.groesse(g)
+                self.oeffnen("start", f"{FERTIG} && document.querySelector('#fuer-dich .fd-zeile[data-id=F{self.fid}]')")
+                self.stabil(FERTIG)
+                self.tab.js(f"document.querySelector('#fuer-dich .fd-zeile[data-id=F{self.fid}]').click(); true")
+                self.warten(f"{FRAGE} && {FRAGE}.querySelector('textarea')")
+                self.tab.js(f"{FRAGE}.scrollIntoView({{ block: 'center' }}); const n = {FRAGE}.querySelector('textarea'); n.focus(); n.value = 'mein Text';"
+                            " true")
+                vorher = self.lage()
+                self.assertTrue(self.tab.js(MERKEN))
+                self.assertTrue(self.tab.js(LADER))
+                self.takt("Welche Farbe bekommt das Warnsymbol jetzt?")              # die Frage ändert sich, während du schreibst
+                self.assertTrue(self.tab.js(f"{FRAGE}.__alt === true"), g)           # dieselbe Karte, offen …
+                self.assertEqual(self.tab.js(f"{FRAGE}.querySelector('textarea').value"), "mein Text", g)   # … mit deinem Text
+                self.assertEqual(self.lage(), vorher, g)                            # kein Springen
+                self.assertEqual(self.tab.js("window.__lader"), 0, g)               # keine Ladeanzeige im Takt
+                self.tab.js(f"const n = {FRAGE}.querySelector('textarea'); n.value = ''; n.blur(); true")   # fertig geschrieben (leer)
+                self.takt("Welche Farbe bekommt das Warnsymbol am Ende?")
+                self.warten(f"{FRAGE} && {FRAGE}.innerText.includes('am Ende')", 10)   # jetzt kommt die Änderung – weiter aufgeklappt
+                self.assertTrue(self.tab.js(f"document.querySelector('#fuer-dich .fd-zeile[data-id=F{self.fid}]').classList.contains('an')"), g)
+                self.assertEqual(self.tab.js("window.__lader"), 0, g)
 
 
 class Gesperrt(daten_test.Grund):

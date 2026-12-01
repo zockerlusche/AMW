@@ -451,6 +451,23 @@ const LS_RUHE_MS = 150, LS_HOECHSTENS_MS = 2000, LS_TIEFE = 8;
    „Parken“-Knopf in einer alten Karte versteckte die neue, unsichtbare Karte) – Karten, Zeilen von „Für dich“, Knöpfe, Links. */
 const LS_EINHEIT_TAG = new Set(["BUTTON", "A", "LABEL", "SUMMARY", "INPUT", "SELECT", "TEXTAREA", "FORM"]);
 const lsEinheit = x => LS_EINHEIT_TAG.has(x.nodeName) || [...x.classList].some(k => k === "karte" || k.endsWith("-karte") || k === "ls-linie" || k.startsWith("fd-"));
+/* TH156 Regel 10 (W2530): was der Mensch bearbeitet, bleibt stehen, bis er fertig ist – ein Teil mit Fokus in einem Feld oder mit
+   geänderter Eingabe (Text, Auswahl, Haken; el() setzt Startwerte als Attribut) wird im Takt nicht getauscht. Wird ein Teil getauscht,
+   bleiben seine aufgeklappten Abschnitte offen. */
+const LS_FELD = "input, textarea, select, [contenteditable]";
+function lsBearbeitet(a) {
+  if (a.nodeType !== 1) return false;
+  const f = document.activeElement;
+  if (f && f !== document.body && a.contains(f) && f.matches(LS_FELD)) return true;
+  return [a, ...a.querySelectorAll("input, textarea, select")].filter(x => x.matches?.("input, textarea, select")).some(x =>
+    x.type === "checkbox" || x.type === "radio" ? x.checked !== x.defaultChecked
+      : x.nodeName === "SELECT" ? [...x.options].some(o => o.selected !== o.defaultSelected) : x.value !== x.defaultValue);
+}
+function lsOffenLassen(a, n) {
+  if (a.nodeType !== 1 || n.nodeType !== 1) return;
+  const da = [...a.querySelectorAll("details")], dn = [...n.querySelectorAll("details")];
+  if (da.length === dn.length) dn.forEach((d, i) => { d.open = da[i].open; });
+}
 function lsSchatten() {
   const echt = $("#inhalt"), s = document.createElement("main");
   s.className = echt.className; s.setAttribute("aria-hidden", "true");
@@ -471,13 +488,14 @@ function lsAbgleich(alt, neu, tiefe = 0) {
   const A = [...alt.childNodes].filter(x => !bleibt.includes(x)), N = [...neu.childNodes];
   for (let i = 0; i < Math.max(A.length, N.length); i++) {
     const a = A[i], n = N[i];
-    if (!n) { a.remove(); continue; }
+    if (!n) { if (!lsBearbeitet(a)) a.remove(); continue; }
     if (!a) { bleibt.length ? bleibt[0].before(n) : alt.append(n); continue; }
     if (a.nodeName === "DETAILS" && n.nodeName === "DETAILS") n.open = a.open;    /* aufgeklappt bleibt aufgeklappt */
     if (a.isEqualNode(n)) continue;
     const gleicheHuelle = a.nodeType === 1 && n.nodeType === 1 && a.nodeName === n.nodeName && a.attributes.length === n.attributes.length
       && [...a.attributes].every(x => n.getAttribute(x.name) === x.value) && a.childNodes.length && n.childNodes.length;
-    if (gleicheHuelle && tiefe < LS_TIEFE && !lsEinheit(a)) lsAbgleich(a, n, tiefe + 1); else a.replaceWith(n);
+    if (gleicheHuelle && tiefe < LS_TIEFE && !lsEinheit(a)) lsAbgleich(a, n, tiefe + 1);
+    else if (!lsBearbeitet(a)) { lsOffenLassen(a, n); a.replaceWith(n); }
   }
 }
 let lsTausch = null;                                     /* der laufende stille Neubau – ein Wechsel der Seite bricht ihn ab */
