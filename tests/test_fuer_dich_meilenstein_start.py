@@ -139,13 +139,14 @@ DELTA = "document.querySelector('#fuer-dich .fd-delta-zeile')"
 
 class DeltaSeite(Rundgang):
     def daten(self):
+        kern.agent_neu(self.con, self.pid, "CC1")              # die Demo legt Themen mit Pfleger CC1 an
         self.t = delta(self, 4)
 
     def test_titel_sagt_was_startet_paketnamen_auf_klick(self):
         self.oeffnen("start", DELTA)
         th = f"TH{self.t[2]}"
         self.assertIn(f"4 neue Pakete aus {th} (Speichern und Laden) – starten?", self.tab.js(DELTA + ".innerText"))
-        self.assertNotIn("Änderungen freigeben", self.tab.js("document.getElementById('fuer-dich').innerText"))
+        self.assertNotIn("Änderungen freigeben", self.tab.js("document.getElementById('fuer-dich').textContent"))   # Überschriften per CSS groß
         self.assertEqual(self.tab.js(DELTA + ".querySelector('.fd-delta-mehr').hidden"), True)
         self.tab.js(DELTA + ".click()")
         mehr = self.tab.js(DELTA + ".querySelector('.fd-delta-mehr').innerText")
@@ -177,7 +178,7 @@ class Seite(Rundgang):
 
     def test_eine_zeile_mit_werten_und_knopf(self):
         self.oeffnen("start", ZEILE.format(id=self.m))
-        text = self.tab.js(ZEILE.format(id=self.m) + ".innerText")
+        text = self.tab.js(ZEILE.format(id=self.m) + ".textContent")       # Knöpfe stehen per CSS in Großbuchstaben (innerText)
         for teil in (f"{self.m} starten?", "Anmelden", "Ziel: Man kann sich anmelden", "2 Pakete", "Starten", "Zurück mit Grund"):
             self.assertIn(teil, text)
         self.assertEqual(self.tab.js("document.querySelectorAll('#fuer-dich .fd-gruppe[data-art=grob]').length"), 0)
