@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.211.1 – 01.12.2026 · Der Leitstand springt beim Nachladen nicht mehr, was du gera
+- **Verbessert:** Der Leitstand springt beim Nachladen nicht mehr, was du gerade bearbeitest, bleibt stehen, und Als Nächstes nennt den Wartegrund
+
 ## 1.211.0 – 01.12.2026 · Gebündelte Pakete
 - **Neu:** Ein neues Projekt kann aus einem vorhandenen Ordner starten: ein Lese-Agent sichtet Projekt- und Notizordner und schlägt Themen vor, die du bestätigst.
 - **Verbessert:** F6 P3: Projekt löschen
