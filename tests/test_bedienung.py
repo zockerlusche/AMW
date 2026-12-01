@@ -476,7 +476,7 @@ class Seite(Wiederholt, Grund):
                          ["Projekt", "Freigaben", "Auslieferung", "Benachrichtigung", "Modelle und Kosten", "Dieser PC", "Benutzer und Rechte"])
         bloecke = lambda: self.tab.js("[...document.querySelectorAll('.einst > .karte > h3')].map(h => [[...h.childNodes].filter(n => n.nodeType === 3)"
                                       ".map(n => n.textContent).join('').trim(), h.querySelector('.wirkt')?.textContent || null])")
-        erwartet = {"projekt": [["Projekt", "Gilt für dieses Projekt"], ["Agenten", None]],
+        erwartet = {"projekt": [["Projekt", "Gilt für dieses Projekt"], ["Agenten", None], ["Projekt löschen", None]],   # A2336: nur am PC
                     "freigaben": [["Freigaben", "Gilt für dieses Projekt"]], "auslieferung": [["Auslieferung", "Gilt für dieses Projekt"]],
                     "benachrichtigung": [["Benachrichtigungen aufs Handy", "Gilt für diesen PC"]],
                     "modelle": [["Modelle und Kosten", "Gilt für dieses Projekt"]],

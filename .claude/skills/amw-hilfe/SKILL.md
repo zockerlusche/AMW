@@ -23,6 +23,7 @@ Lies die passende Seite mit dem Read-Werkzeug, bevor du handelst (Pfade vom Repo
 - Online-Speicher bei Turso anlegen: steht in `doc/hilfe/online-speicher-turso.md`
 - p-Pakete schreiben (für den Lead): steht in `doc/hilfe/p-pakete.md`
 - Planung: Wo stehen wir?: steht in `doc/hilfe/planung.md`
+- Ein Projekt löschen: steht in `doc/hilfe/projekt-loeschen.md`
 - Grund-Regelwerk für ein neues Projekt: steht in `doc/hilfe/regelwerk.md`
 - Reihenfolge der Arbeit: eins nach dem anderen: steht in `doc/hilfe/reihenfolge.md`
 - Release-Takt und Prüfstufen: steht in `doc/hilfe/release-takt.md`
