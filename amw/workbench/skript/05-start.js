@@ -75,14 +75,16 @@ function deltaZeile(e) {
   const titel = n ? t(n === 1 ? "fd_delta_titel1" : "fd_delta_titel", { n, th: e.id, x: d.name })
     : t("fd_delta_titel0", { n: k, th: e.id, x: d.name });
   const liste = (kopf, dinge) => dinge.length ? [el("div", { class: "fd-delta-kopf" }, kopf), el("ul", {}, ...dinge.map(x => el("li", {}, x)))] : [];
-  const mehr = el("div", { class: "fd-delta-mehr", hidden: true },
+  const offen = (zustand.fdDeltaOffen ||= new Set());                /* TH156 Regel 10: bleibt im Takt aufgeklappt */
+  const mehr = el("div", { class: "fd-delta-mehr", hidden: !offen.has(e.id) },
     ...liste(t("fd_delta_neu"), d.neu), ...liste(t("fd_delta_aendern"), d.aendern), ...liste(t("fd_delta_verwerfen"), d.verwerfen),
     ...liste(t("fd_delta_nacharbeit"), d.nacharbeit.map(x => (x.aufgabe ? `A${x.aufgabe} ` : "") + x.titel + (x.grund ? " – " + x.grund : ""))),
     el("a", { class: "verweis", onclick: () => fdOeffnen(e) }, t("fd_delta_ansehen")));
-  const z = el("div", { class: "ue-zeile fd-zeile fd-delta-zeile", "data-art": e.art, "data-id": e.id, role: "button", tabindex: "0", "aria-expanded": "false" },
+  const z = el("div", { class: "ue-zeile fd-zeile fd-delta-zeile", "data-art": e.art, "data-id": e.id, role: "button", tabindex: "0", "aria-expanded": String(offen.has(e.id)) },
     el("span", { class: "ref" }, e.id), el("span", { class: "ue-text" }, el("b", {}, titel), mehr),
     el("span", { class: "ue-frage-zeit" }, e.seit_utc ? fdSeit(e.seit_utc) : ""));
-  const klappen = () => { mehr.hidden = !mehr.hidden; z.setAttribute("aria-expanded", String(!mehr.hidden)); };
+  const klappen = () => { mehr.hidden = !mehr.hidden; z.setAttribute("aria-expanded", String(!mehr.hidden));
+    if (mehr.hidden) offen.delete(e.id); else offen.add(e.id); };
   z.addEventListener("click", x => { if (!x.target.closest("a")) klappen(); });
   z.addEventListener("keydown", x => { if (x.key === "Enter" && x.target === z) klappen(); });
   return z;

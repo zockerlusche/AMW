@@ -152,6 +152,9 @@ class DeltaSeite(Rundgang):
         mehr = self.tab.js(DELTA + ".querySelector('.fd-delta-mehr').innerText")
         for teil in ("Neue Pakete", "Speicherplatz 1", "Speicherplatz 4", "Im Projektweg ansehen"):
             self.assertIn(teil, mehr)
+        self.tab.js(DELTA + ".dataset.alt = '1'; void zeige('start', true)")                       # stiller Neubau wie im Takt
+        self.warten(DELTA + " && !" + DELTA + ".dataset.alt")
+        self.assertEqual(self.tab.js(DELTA + ".querySelector('.fd-delta-mehr').hidden"), False)        # TH156 Regel 10: bleibt offen
         self.tab.js(DELTA + ".querySelector('.fd-delta-mehr a').click()")
         self.warten("zustand.sicht === 'projektweg'")
 
