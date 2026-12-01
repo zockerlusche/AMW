@@ -67,6 +67,26 @@ function msStartZeile(e) {
   z.addEventListener("keydown", x => { if (x.key === "Enter" && x.target === z) fdOeffnen(e); });
   return z;
 }
+/* A2353 Punkt 7 (Marcel 01.12.: „TH156 ist doch frei, wieso noch mal freigeben?“): ein Plan-Delta sagt, was es startet –
+   „4 neue Pakete aus TH156 (Stil) – starten?“. Ein Klick klappt Paketnamen und Nacharbeiten auf; „Im Projektweg ansehen“ führt
+   wie bisher zum Knopf. */
+function deltaZeile(e) {
+  const d = e.delta, n = d.neu.length, k = d.aendern.length + d.verwerfen.length;
+  const titel = n ? t(n === 1 ? "fd_delta_titel1" : "fd_delta_titel", { n, th: e.id, x: d.name })
+    : t("fd_delta_titel0", { n: k, th: e.id, x: d.name });
+  const liste = (kopf, dinge) => dinge.length ? [el("div", { class: "fd-delta-kopf" }, kopf), el("ul", {}, ...dinge.map(x => el("li", {}, x)))] : [];
+  const mehr = el("div", { class: "fd-delta-mehr", hidden: true },
+    ...liste(t("fd_delta_neu"), d.neu), ...liste(t("fd_delta_aendern"), d.aendern), ...liste(t("fd_delta_verwerfen"), d.verwerfen),
+    ...liste(t("fd_delta_nacharbeit"), d.nacharbeit.map(x => (x.aufgabe ? `A${x.aufgabe} ` : "") + x.titel + (x.grund ? " – " + x.grund : ""))),
+    el("a", { class: "verweis", onclick: () => fdOeffnen(e) }, t("fd_delta_ansehen")));
+  const z = el("div", { class: "ue-zeile fd-zeile fd-delta-zeile", "data-art": e.art, "data-id": e.id, role: "button", tabindex: "0", "aria-expanded": "false" },
+    el("span", { class: "ref" }, e.id), el("span", { class: "ue-text" }, el("b", {}, titel), mehr),
+    el("span", { class: "ue-frage-zeit" }, e.seit_utc ? fdSeit(e.seit_utc) : ""));
+  const klappen = () => { mehr.hidden = !mehr.hidden; z.setAttribute("aria-expanded", String(!mehr.hidden)); };
+  z.addEventListener("click", x => { if (!x.target.closest("a")) klappen(); });
+  z.addEventListener("keydown", x => { if (x.key === "Enter" && x.target === z) klappen(); });
+  return z;
+}
 /* A1939 (K3): eine Aufgabe hängt an einem Urteil und ist bereit – ein Ja genügt, den Status setzt die AMW */
 function urteilZeile(x) {
   const tun = async ja => { let grund = null;
@@ -195,6 +215,7 @@ function fdZeile(e, d) {
   if (e.art === "abnahme") { const b = (d.zur_abnahme || []).find(x => String(x.bogen_id ?? x.id) === String(e.ziel?.nr)); if (b) return abnahmeZeile(b); }
   if (e.art === "aufgabe" || e.art === "pruefpunkt") { const x = (d.aufgaben_zur_abnahme || []).find(y => `A${y.id}` === e.id); if (x) return urteilZeile(x); }
   if (e.art === "plan" && e.start && e.was === "starten") return msStartZeile(e);                 /* A2353 */
+  if (e.art === "aenderung" && e.delta) return deltaZeile(e);                                       /* A2353 Punkt 7 */
   const z =el("div", { class: "ue-zeile fd-zeile", "data-art": e.art, "data-id": e.id, role: "button", tabindex: "0" },
     el("span", { class: "ref" }, e.id), el("span", { class: "ue-text" }, e.titel),
     e.blockiert ? el("span", { class: "etikett bernstein" }, t("blockiert"))                       /* wie Kleinprobe D1413: blockiert oder seit wann */

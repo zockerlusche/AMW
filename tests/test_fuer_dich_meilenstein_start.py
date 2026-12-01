@@ -105,6 +105,61 @@ class Start(tfd.Grund):
         kern.frage_neu(self.con, self.pid, "AMW", "tl", f"Feinplan M{self.m1['nr']}: welche Reihenfolge?", [("A", "so")], "A", "weil", pruefen=False)
 
 
+def delta(test, n):
+    """A2353 Punkt 7: ein Plan-Delta zu „Speichern und Laden“ mit n neuen Paketen (neue Fassung des Planers nach pws.wartende_aenderung)."""
+    from amw import planer, planer_delta
+    t = pws.wartende_aenderung(test.con, test.pid)
+    plan = {"meilensteine": [{"schluessel": "M9", "titel": "Drei Speicherplätze", "endet_mit": "vorfuehrung"}],
+            "pakete": [{"schluessel": f"P{i}", "meilenstein": "M9", "titel": f"Speicherplatz {i}", "auftrag": "Einen Platz anbieten.",
+                        "groesse": "S", "art": "mechanisch", "ausfuehrung": "p", "fertig_quelle": "commit",
+                        "abnahme_befehl": "python -m unittest tests.test_platz", "bereiche": f"scripts/platz{i}.gd"} for i in range(1, n + 1)]}
+    planer.entwurf_eintragen(test.con, test.pid, t[2], 3, plan, modell="sonnet", usd=0.05, delta=planer_delta.kontext(test.con, test.pid, t[2]))
+    return t
+
+
+class Delta(tfd.Grund):
+    """Punkt 7 (Marcel 01.12.: „TH156 ist doch frei, wieso noch mal freigeben?“): das Delta sagt, was es startet."""
+
+    def test_delta_traegt_die_neuen_pakete(self):
+        t = delta(self, 4)
+        e, = self.art("aenderung")
+        self.assertEqual((e["id"], e["titel"], e["delta"]["thema"], e["delta"]["name"]), (f"TH{t[2]}", "Speichern und Laden", t[2], "Speichern und Laden"))
+        self.assertEqual(e["delta"]["neu"], [f"Speicherplatz {i}" for i in range(1, 5)])
+        self.assertEqual((e["delta"]["aendern"], e["delta"]["verwerfen"], e["delta"]["nacharbeit"]), ([], [], []))
+
+    def test_nacharbeit_mit_paket_und_grund(self):
+        x = {"thema": 5, "name": "Stil", "karten": [{"titel": "Neu"}], "aendern": [{"aufgabe": 7, "alt": "Alt", "titel": "Neu 7"}],
+             "verwerfen": [{"aufgabe": 8, "alt": None}], "nacharbeit": [{"aufgabe": 9, "alt": "Knöpfe", "grund": "neue Farben"}]}
+        self.assertEqual(fuer_dich._delta_werte(x), {"thema": 5, "name": "Stil", "neu": ["Neu"], "aendern": ["Alt"], "verwerfen": ["A8"],
+                                                     "nacharbeit": [{"aufgabe": 9, "titel": "Knöpfe", "grund": "neue Farben"}]})
+
+
+DELTA = "document.querySelector('#fuer-dich .fd-delta-zeile')"
+
+
+class DeltaSeite(Rundgang):
+    def daten(self):
+        self.t = delta(self, 4)
+
+    def test_titel_sagt_was_startet_paketnamen_auf_klick(self):
+        self.oeffnen("start", DELTA)
+        th = f"TH{self.t[2]}"
+        self.assertIn(f"4 neue Pakete aus {th} (Speichern und Laden) – starten?", self.tab.js(DELTA + ".innerText"))
+        self.assertNotIn("Änderungen freigeben", self.tab.js("document.getElementById('fuer-dich').innerText"))
+        self.assertEqual(self.tab.js(DELTA + ".querySelector('.fd-delta-mehr').hidden"), True)
+        self.tab.js(DELTA + ".click()")
+        mehr = self.tab.js(DELTA + ".querySelector('.fd-delta-mehr').innerText")
+        for teil in ("Neue Pakete", "Speicherplatz 1", "Speicherplatz 4", "Im Projektweg ansehen"):
+            self.assertIn(teil, mehr)
+        self.tab.js(DELTA + ".querySelector('.fd-delta-mehr a').click()")
+        self.warten("zustand.sicht === 'projektweg'")
+
+    def test_bilder(self):
+        if not os.environ.get("AMW_RUNDGANG_BILDER"):
+            self.skipTest("Bilder nur mit AMW_RUNDGANG_BILDER")
+        self.ueberall("start", "a2353-delta", bereit=DELTA + " && !document.getElementById('ladeanzeige')")
+
+
 def lage(test):
     kern.agent_neu(test.con, test.pid, "CC1")
     b = planung.bogen_neu(test.con, test.pid, "TL", "Anmelden", ziel="Man kann sich anmelden", abnahme="Vorführung")

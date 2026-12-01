@@ -20,7 +20,8 @@ class Grund(pws.Grund):
         for e in d["eintraege"]:
             self.assertEqual(set(e), {"art", "id", "titel", "was", "seit_utc", "ziel", "blockiert", "empfehlung"}
                              | ({"gegen"} if e["art"] == "thema" else set())    # A2291: empfehlung · A2305: Themen sagen, was der Gegenleser meint
-                             | ({"start"} if e["art"] == "plan" and e["was"] == "starten" else set()))   # A2353: „M<n> starten?“ mit Werten
+                             | ({"start"} if e["art"] == "plan" and e["was"] == "starten" else set())    # A2353: „M<n> starten?“ mit Werten
+                             | ({"delta"} if e["art"] == "aenderung" else set()))   # A2353 Punkt 7: was das Delta startet
             self.assertTrue(e["empfehlung"] is None or isinstance(e["empfehlung"], dict), e)
             self.assertTrue(e["titel"] and e["was"] and e["seit_utc"] and e["ziel"]["sicht"], e)
             self.assertIs(type(e["blockiert"]), bool)

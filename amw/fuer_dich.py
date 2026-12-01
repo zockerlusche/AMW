@@ -181,8 +181,17 @@ def _fein(con, pid, merk):
     for x in f["delta"]:
         if ich in x["wer"]:
             aus.append(_eintrag(f"E{x['eid']}", "aenderung", f"TH{x['thema']}", x["name"], "freigeben", x["zeit_utc"],
-                                {"sicht": "projektweg", "schritt": "fein", "nr": x["eid"], "thema": x["thema"]}))
+                                {"sicht": "projektweg", "schritt": "fein", "nr": x["eid"], "thema": x["thema"]}, delta=_delta_werte(x)))
     return aus
+
+
+def _delta_werte(x):
+    """A2353 Punkt 7 (Marcel 01.12.: „TH156 ist doch frei, wieso noch mal freigeben?“): ein Plan-Delta sagt, was es startet –
+    „4 neue Pakete aus TH156 (Stil) – starten?“; Paketnamen und Nacharbeiten stehen auf Klick (aus projektweg_seite._entwurf_karten)."""
+    alt = lambda y: y.get("alt") or y.get("titel") or (f"A{y['aufgabe']}" if y.get("aufgabe") else "")
+    return {"thema": x["thema"], "name": x["name"], "neu": [k["titel"] for k in x.get("karten") or []],
+            "aendern": [alt(y) for y in x.get("aendern") or []], "verwerfen": [alt(y) for y in x.get("verwerfen") or []],
+            "nacharbeit": [{"aufgabe": y.get("aufgabe"), "titel": alt(y), "grund": y.get("grund") or ""} for y in x.get("nacharbeit") or []]}
 
 
 def _start_werte(con, pid, m):
