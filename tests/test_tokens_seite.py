@@ -165,6 +165,23 @@ class Seite(Rundgang):
         self.warten("document.querySelector('.vt-tage .an')?.dataset.tage === '30' && document.querySelector('#vt .vt-teile')")
         self.assertEqual(self.tab.js("zustand.vtTeil"), "pakete")
 
+    def test_agentenwahl_lesbar_hell_und_dunkel(self):
+        """P1131 (TH156 Kontrast): die Agenten-Auswahl im Teil Pakete hat Farben der Seite – keine helle Schrift auf weißem Grund."""
+        for t in ("hell", "dunkel"):
+            with self.subTest(t=t):
+                self.zum_verbrauch(t=t)
+                self.warten("document.querySelector('#vt select.vt-wahl')")
+                kontrast = self.tab.js("""(() => {
+                  const s = getComputedStyle(document.querySelector('#vt select.vt-wahl'));
+                  const hell = c => { const [r, g, b] = c.match(/[0-9.]+/g).slice(0, 3).map(x => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
+                    return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+                  const a = hell(s.color), b = hell(s.backgroundColor);
+                  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); })()""")
+                self.assertGreaterEqual(kontrast, 4.5, t)
+                self.assertEqual(self.tab.js("getComputedStyle(document.querySelector('#vt select.vt-wahl')).backgroundColor"),
+                                 self.tab.js("(() => { const p = document.createElement('div'); p.style.background = 'var(--flaeche)'; document.body.append(p);"
+                                             " const c = getComputedStyle(p).backgroundColor; p.remove(); return c; })()"), t)
+
     def test_bilder_pc_handy_hell_dunkel(self):
         fehler = []
         for g in ("pc", "handy"):
