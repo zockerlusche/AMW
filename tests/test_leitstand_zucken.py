@@ -71,6 +71,32 @@ class Zucken(Jetzt):
                 finally:
                     self.tab.js("clearInterval(window.__messUhr); stoerfrei = window.__stoerfreiEcht; window.fetch = window.__fetchEcht; true")
 
+    def test_erstes_laden_mit_sprachvorgabe_nicht_leer(self):
+        """L5015: neuer Tab, die Installation gibt die andere Sprache vor – kopfLaden zeichnet sofort still neu. Der stille Tausch
+        darf nicht auf der noch leeren Seite laufen: sie bliebe leer, bis die langsame Fragen-Liste da ist (echte Daten: 15 s)."""
+        from amw import einstellungen
+        self.groesse("pc")
+        self.oeffnen("start", FERTIG)
+        andere = "en" if self.tab.js("sprache") == "de" else "de"
+        einstellungen.speichern({"sprache": andere})
+        self.addCleanup(einstellungen.speichern, {"sprache": "auto"})     # die übrigen Tests prüfen deutsche Texte („Lädt“)
+        self.tab.js("try { localStorage.removeItem('amw-sprache'); } catch (e) {} true")
+        frueh = LANGSAM.replace("window.fetch = function (u, ...r) {", """window.__t0 = performance.now(); window.fetch = function (u, ...r) {
+    if (String(u).includes('/api/fragen')) return Promise.resolve().then(() => new Promise(ok => setTimeout(ok, 4000))).then(() => f.call(this, u, ...r))
+      .then(x => { window.__fragenDa ??= performance.now() - window.__t0; return x; });""") + """;
+  window.__rahmenDa = null; new MutationObserver(() => { const m = document.querySelector('main:not([aria-hidden])');
+    if (window.__rahmenDa === null && m && m.querySelector(':scope > .seitenkopf h1')) window.__rahmenDa = performance.now() - window.__t0; })
+    .observe(document, { childList: true, subtree: true });"""
+        kennung = self.tab.senden("Page.addScriptToEvaluateOnNewDocument", source=frueh)
+        try:
+            self.besuche = getattr(self, "besuche", 0) + 1
+            self.tab.senden("Page.navigate", url=f"{self.basis}?r=s{self.besuche}#start")
+            self.warten("window.__fragenDa != null && window.__rahmenDa != null && sprache === '" + andere + "'", 40)
+            rahmen, fragen = self.tab.js("[window.__rahmenDa, window.__fragenDa]")
+            self.assertLess(rahmen, fragen, (rahmen, fragen))                # der Leitstand steht, bevor die Fragen-Liste da ist
+        finally:
+            self.tab.senden("Page.removeScriptToEvaluateOnNewDocument", identifier=(kennung or {}).get("identifier", ""))
+
 
 if __name__ == "__main__":
     import unittest

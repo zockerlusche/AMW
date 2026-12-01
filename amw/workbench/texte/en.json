@@ -1081,7 +1081,7 @@
   "unterwegs": "Sent – the PC picks it up with the next sync (usually under 1 minute).",
   "neu_laden": "The Workbench was restarted. Please reload the page.",
   "neu_laden_knopf": "Reload",
-  "neue_version": "New version {x} – please reload.",
+  "neue_version": "New version {x}",
   "p_probe_laeuft": "Sending test message …",
   "p_probe_gespeichert": "Changes saved, then test message sent.",
   "p_probe_ok": "sent – if it does not arrive, compare the topic on your phone and here",

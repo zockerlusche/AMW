@@ -7,7 +7,13 @@ from unittest import mock
 from amw import __version__, kern
 from tests.rundgang import Rundgang
 
-HOEHE = "document.querySelector('#inhalt').scrollHeight"
+# Lage des Inhalts im Fenster: die Leiste überlagert, nichts darunter rückt (die Höhe selbst ändert der Takt mit frischen Zahlen)
+LAGE = "[Math.round(document.querySelector('#inhalt').getBoundingClientRect().top), Math.round(scrollY)]"
+# Ein halb ausgefülltes Feld im Seitenkopf: als bearbeiteter Teil bleibt er beim stillen Tausch stehen (A2217), die Reihenfolge
+# der übrigen Teile bleibt gleich
+FELD = """try { sessionStorage.removeItem('amw-neu-geladen'); } catch (e) {} window.__alt = true;
+  { const i = el('input', { value: '' }); i.className = 'probe-feld'; document.querySelector('#inhalt > .seitenkopf').append(i);
+    i.value = 'halb'; i.focus(); } true"""
 
 
 class SeiteVersion(Rundgang):
@@ -43,17 +49,16 @@ class SeiteVersion(Rundgang):
             with self.subTest(g=g):
                 self.groesse(g)
                 self.oeffnen("start")
-                self.tab.js("""try { sessionStorage.removeItem('amw-neu-geladen'); } catch (e) {} window.__alt = true;
-                  { const i = el('input', { value: '' }); i.className = 'probe-feld'; document.querySelector('#inhalt').prepend(i); i.value = 'halb'; } true""")
-                hoehe = self.tab.js(HOEHE)
-                self.neue_version()
-                self.tab.js("kopfAktualisieren(); true")
-                self.warten("!!document.getElementById('neue-version')", 10)
-                self.assertTrue(self.tab.js("window.__alt === true"), g)                                   # nicht neu geladen
-                self.assertEqual(self.tab.js("document.querySelector('.probe-feld').value"), "halb", g)     # die Eingabe bleibt
-                self.assertIn("999.0.0", self.tab.js("document.getElementById('neue-version').textContent"), g)
-                self.assertEqual(self.tab.js("getComputedStyle(document.getElementById('neue-version')).position"), "fixed", g)
-                self.assertEqual(self.tab.js(HOEHE), hoehe, g)                                              # nichts verschoben
+                self.tab.js(FELD)
+                lage = self.tab.js(LAGE)
+                with mock.patch("amw.__version__", "999.0.0"):        # nur in diesem Durchgang – sonst lädt das nächste Öffnen still neu
+                    self.tab.js("kopfAktualisieren(); true")
+                    self.warten("!!document.getElementById('neue-version')", 10)
+                    self.assertTrue(self.tab.js("window.__alt === true"), g)                               # nicht neu geladen
+                    self.assertEqual(self.tab.js("document.querySelector('.probe-feld').value"), "halb", g)  # die Eingabe bleibt
+                    self.assertIn("999.0.0", self.tab.js("document.getElementById('neue-version').textContent"), g)
+                    self.assertEqual(self.tab.js("getComputedStyle(document.getElementById('neue-version')).position"), "fixed", g)
+                    self.assertEqual(self.tab.js(LAGE), lage, g)                                            # nichts verschoben
 
 
 if __name__ == "__main__":

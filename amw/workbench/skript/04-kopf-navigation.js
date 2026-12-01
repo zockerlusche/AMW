@@ -103,7 +103,9 @@ function zeige(sicht, still = false) {
   if (!still) { wechselNr++; seitenNr++; }                              /* A1907: was die vorige Seite noch lädt, zeichnet nicht mehr */
   ruhig = still;
   const pos = [$("#inhalt").scrollTop, window.scrollY];
-  const tauschen = still && zustand.sicht === sicht && sicht === "start";   /* A2217: Leitstand still – nur Geändertes tauschen */
+  /* A2217: Leitstand still – nur Geändertes tauschen. A2366: nur, wenn sichtbar schon ein Leitstand steht – beim ersten Laden
+     (z. B. die Sprach-Vorgabe der Installation zeichnet gleich neu) bliebe die Seite sonst leer, bis alle Abrufe fertig sind */
+  const tauschen = still && zustand.sicht === sicht && sicht === "start" && !!$("#inhalt > .seitenkopf");
   const offen = still && zustand.sicht === sicht        /* still neu gezeichnet: aufgeklappte Abschnitte bleiben offen */
     ? new Set([...$("#inhalt").querySelectorAll("details[open] > summary")].map(s => s.textContent)) : null;
   zustand.sicht = sicht;
