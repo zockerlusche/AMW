@@ -189,6 +189,12 @@ class Seite(Rundgang):
         self.warten(f"!{ZEILE.format(id=self.m)}")
         self.assertEqual(self.con.execute("SELECT status FROM bogen WHERE id = ?", (self.b,)).fetchone()[0], "aktiv")
 
+    def test_handy_text_volle_breite(self):
+        self.groesse("handy")                                                      # L4952: ohne Umbruch stand der Text einen Buchstaben breit
+        self.oeffnen("start", ZEILE.format(id=self.m))
+        breite = self.tab.js(ZEILE.format(id=self.m) + ".querySelector('.ue-text').getBoundingClientRect().width")
+        self.assertGreater(breite, 200)
+
     def test_zeile_oeffnet_den_plan(self):
         self.oeffnen("start", ZEILE.format(id=self.m))
         self.tab.js(ZEILE.format(id=self.m) + ".querySelector('.ue-text').click()")

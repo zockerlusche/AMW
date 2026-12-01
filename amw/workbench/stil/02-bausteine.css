@@ -155,7 +155,7 @@
 .ue-zahl { background: var(--bernstein); color: var(--grund); border-radius: 9px; padding: 0 7px; font-size: 12px; letter-spacing: 0; }
 .ue-liste { display: grid; }
 .sv-knoepfe { display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-.sv-zeile, .ua-zeile { flex-wrap: wrap; } .sv-zeile .ue-text, .ua-zeile .ue-text { flex: 1 1 220px; }
+.sv-zeile, .ua-zeile, .ms-start-zeile { flex-wrap: wrap; } .sv-zeile .ue-text, .ua-zeile .ue-text, .ms-start-zeile .ue-text { flex: 1 1 220px; }
 @media (max-width: 760px) { .sv-zeile .sv-knoepfe, .ua-zeile .sv-knoepfe, .ms-start-zeile .sv-knoepfe { flex-basis: 100%; } }   /* Handy: Knöpfe unter den Text */
 .ms-start-werte { display: block; margin-top: 2px; font-size: .92em; }   /* A2353: Ziel · Pakete · Kosten unter dem Titel */
 .fd-delta-mehr { display: block; margin-top: 4px; font-size: .92em; }   /* A2353 Punkt 7: Paketnamen und Nacharbeiten auf Klick */
