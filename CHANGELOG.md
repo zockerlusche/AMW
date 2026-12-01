@@ -4,6 +4,15 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.210.0 – 01.12.2026 · Gebündelte Pakete
+- **Neu:** Im Assistenten „Neues Projekt“ wählst du den Projektordner jetzt im normalen Windows-Fenster „Ordner auswählen“.
+- **Neu:** Vorgaben neuer Projekte nach D2099: takt_min 0, thema_pflicht an, versionen pflicht, verteilen an, meilenstein_fertig automatisch
+- **Verbessert:** Im Projektweg nennt das Fenster eines Themas ohne Freigeben-Knopf jetzt den Grund in einem Satz – wie auf der Themen-Seite.
+- **Verbessert:** Tests ergänzen: onboarding_agent (Pfadschutz, Feld-Vorschlag, Kosten je Zug)
+- **Verbessert:** Tests ergänzen: nummern (typ, zu_id, nr, aufloesen)
+- **Verbessert:** Tests an die Plan-Prüfung angepasst (Fassung im p-Vorgabe-Test, Thema im Für-dich-Test, Typen)
+- **Verbessert:** Projekte, die je Projekt ab 1 zählen, zeigen Nummern in Befehlen und Meldungen als Nummer im Projekt.
+
 ## 1.209.0 – 30.11.2026 · Gebündelte Pakete
 - **Neu:** Je_projekt noch nicht als Vorgabe neuer Projekte
 - **Neu:** Schritt 6, 7 und 9: Regeln, Freigaben, Rang/Kosten, Benutzer und Rechte
