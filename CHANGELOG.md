@@ -4,6 +4,11 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.211.0 – 01.12.2026 · Gebündelte Pakete
+- **Neu:** Ein neues Projekt kann aus einem vorhandenen Ordner starten: ein Lese-Agent sichtet Projekt- und Notizordner und schlägt Themen vor, die du bestätigst.
+- **Verbessert:** F6 P3: Projekt löschen
+- **Behoben:** Fehler: AMW-Meldungen an den Menschen schließen sich selbst, wenn ihr Gegenstand weg ist (Frist-Meldung blieb in „Für dich“)
+
 ## 1.210.0 – 01.12.2026 · Gebündelte Pakete
 - **Neu:** Im Assistenten „Neues Projekt“ wählst du den Projektordner jetzt im normalen Windows-Fenster „Ordner auswählen“.
 - **Neu:** Vorgaben neuer Projekte nach D2099: takt_min 0, thema_pflicht an, versionen pflicht, verteilen an, meilenstein_fertig automatisch
