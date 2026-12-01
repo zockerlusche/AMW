@@ -11,6 +11,8 @@ from tests.test_themen_bereich import Grund as Basis, T
 
 class Grund(Basis):
     def frei(self, i):
+        for r in self.st().get("ja_warten") or []:                     # A2351 (W2527): bei co+lead erst das Ja des Prüfers
+            themen.ja_geben(self.con, self.pid, "TL" if r == "lead" else "CO", self.tid)
         themen.freigeben(self.con, self.pid, kern.ENTWICKLER, self.tid)
         self.um(i)
 
@@ -160,7 +162,7 @@ class Rechte(Grund):                                                            
     def test_mensch_gibt_bei_co_lead_frei(self):
         self.co_lead()
         self.neu_pruefen()
-        self.assertEqual(self.st()["ja_fehlt"], ["Co-Entwickler", "Lead"])
+        self.assertEqual(self.st()["ja_fehlt"], ["Co-Entwickler"])          # A2351: das Ja des Leads zu Fassung 1 kam vor der Freigabe
         self.gilt_weiter(3)
         s = self.st()
         self.assertEqual(s["status"], "frei")

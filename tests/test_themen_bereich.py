@@ -116,7 +116,7 @@ class Vorrang(Grund):
 
     def test_rang_folgt_dem_vorrang(self):
         r = lambda st, m=False: themen.rang({"status": st, "markiert": m})
-        self.assertEqual([r("arbeit", True), r("dich"), r("pruefen"), r("frei"), r("arbeit")], [0, 1, 2, 3, 4])
+        self.assertEqual([r("arbeit", True), r("dich"), r("ja"), r("pruefen"), r("frei"), r("arbeit")], [0, 1, 2, 3, 4, 5])   # A2351: „ja“
 
 
 class Handlungen(Grund):

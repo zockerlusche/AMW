@@ -124,7 +124,7 @@ class Wecken(Grund):
         self.assertEqual(themen.ja_runde(self.con), [])                                   # nicht doppelt
         self.assertEqual([y for y in leadaufgaben.liste(self.con, self.pid) if y["art"] == "thema_ja"], [])   # nicht beim Lead
         themen.pflegen(self.con, self.pid, "TL", tid, "Fassung zwei.")
-        self.assertEqual(themen.ja_runde(self.con), [f"Ja-Auftrag an CO: TH{tid} Fassung 2"])
+        self.assertEqual(themen.ja_runde(self.con), ["Ja-Aufträge von selbst beendet: 1", f"Ja-Auftrag an CO: TH{tid} Fassung 2"])
 
     def offen(self, an):
         return [r[0] for r in self.con.execute("SELECT n.kurz FROM nachricht n JOIN empfang e ON e.nachricht_id = n.id WHERE e.agent = ?"
