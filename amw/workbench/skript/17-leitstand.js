@@ -452,14 +452,15 @@ const LS_RUHE_MS = 150, LS_HOECHSTENS_MS = 2000, LS_TIEFE = 8;
 const LS_EINHEIT_TAG = new Set(["BUTTON", "A", "LABEL", "SUMMARY", "INPUT", "SELECT", "TEXTAREA", "FORM"]);
 const lsEinheit = x => LS_EINHEIT_TAG.has(x.nodeName) || [...x.classList].some(k => k === "karte" || k.endsWith("-karte") || k === "ls-linie" || k.startsWith("fd-"));
 /* TH156 Regel 10 (W2530): was der Mensch bearbeitet, bleibt stehen, bis er fertig ist – ein Teil mit Fokus in einem Feld oder mit
-   geänderter Eingabe (Text, Auswahl, Haken; el() setzt Startwerte als Attribut) wird im Takt nicht getauscht. Wird ein Teil getauscht,
+   geänderter Eingabe (Text, Auswahl, Haken; el() setzt Startwerte als Attribut) wird im Takt nicht getauscht – gesperrte Felder zählen
+   nicht (schon abgeschickt, z. B. eine Rückfrage: die Karte muss frisch kommen, damit „Parken“ wieder frei wird). Wird ein Teil getauscht,
    bleiben seine aufgeklappten Abschnitte offen. */
 const LS_FELD = "input, textarea, select, [contenteditable]";
 function lsBearbeitet(a) {
   if (a.nodeType !== 1) return false;
   const f = document.activeElement;
   if (f && f !== document.body && a.contains(f) && f.matches(LS_FELD)) return true;
-  return [a, ...a.querySelectorAll("input, textarea, select")].filter(x => x.matches?.("input, textarea, select")).some(x =>
+  return [a, ...a.querySelectorAll("input, textarea, select")].filter(x => x.matches?.("input, textarea, select") && !x.disabled).some(x =>
     x.type === "checkbox" || x.type === "radio" ? x.checked !== x.defaultChecked
       : x.nodeName === "SELECT" ? [...x.options].some(o => o.selected !== o.defaultSelected) : x.value !== x.defaultValue);
 }
@@ -498,17 +499,23 @@ function lsAbgleich(alt, neu, tiefe = 0) {
     else if (!lsBearbeitet(a)) { lsOffenLassen(a, n); a.replaceWith(n); }
   }
 }
+/* Ein abgebrochener Neubau zeichnet nicht weiter: wechselNr hochzählen – seine noch offenen Abrufe enden still (veraltet), sonst
+   zählte sein rahmen() später hoch und der nächste Neubau wartete ewig (L4885: echte Daten, Abrufe ~3 s, zwei Neubauten überlappen).
+   Und nie ein hängender Schatten: endet das Zeichnen nicht binnen LS_GRENZE_MS, bleibt die sichtbare Seite, wie sie ist. */
+let LS_GRENZE_MS = 30000;
 let lsTausch = null;                                     /* der laufende stille Neubau – ein Wechsel der Seite bricht ihn ab */
 function lsTauschAbbrechen() {
   if (!lsTausch) return;
-  const { echt, s } = lsTausch; lsTausch = null;
+  const { echt, s } = lsTausch; lsTausch = null; wechselNr++;
   s.removeAttribute("id"); s.remove(); echt.id = "inhalt";
 }
 async function lsStillTauschen(zeichnen) {
   lsTauschAbbrechen();
   const t0 = lsTausch = lsSchatten(), { echt, s } = t0;
-  try { await zeichnen(); await lsRuhig(s); }
+  const wache = setTimeout(() => { if (lsTausch === t0) lsTauschAbbrechen(); }, LS_GRENZE_MS);
+  try { await zeichnen(); clearTimeout(wache); await lsRuhig(s); }
   finally {
+    clearTimeout(wache);
     if (lsTausch === t0) {
       lsTausch = null; s.removeAttribute("id"); echt.id = "inhalt"; echt.className = s.className;
       lsAbgleich(echt, s); s.remove();

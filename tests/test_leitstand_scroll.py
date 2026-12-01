@@ -99,7 +99,7 @@ class FuerDichTakt(Nachladen):
                 self.stabil(FERTIG)
                 self.tab.js(f"document.querySelector('#fuer-dich .fd-zeile[data-id=F{self.fid}]').click(); true")
                 self.warten(f"{FRAGE} && {FRAGE}.querySelector('textarea')")
-                self.tab.js(f"{FRAGE}.scrollIntoView({{ block: 'center' }}); const n = {FRAGE}.querySelector('textarea'); n.focus(); n.value = 'mein Text';"
+                self.tab.js(f"{{ {FRAGE}.scrollIntoView({{ block: 'center' }}); const n = {FRAGE}.querySelector('textarea'); n.focus(); n.value = 'mein Text'; }}"
                             " true")
                 vorher = self.lage()
                 self.assertTrue(self.tab.js(MERKEN))
@@ -109,11 +109,46 @@ class FuerDichTakt(Nachladen):
                 self.assertEqual(self.tab.js(f"{FRAGE}.querySelector('textarea').value"), "mein Text", g)   # … mit deinem Text
                 self.assertEqual(self.lage(), vorher, g)                            # kein Springen
                 self.assertEqual(self.tab.js("window.__lader"), 0, g)               # keine Ladeanzeige im Takt
-                self.tab.js(f"const n = {FRAGE}.querySelector('textarea'); n.value = ''; n.blur(); true")   # fertig geschrieben (leer)
+                self.tab.js(f"{{ const n = {FRAGE}.querySelector('textarea'); n.value = ''; n.blur(); }} true")   # fertig geschrieben (leer)
                 self.takt("Welche Farbe bekommt das Warnsymbol am Ende?")
                 self.warten(f"{FRAGE} && {FRAGE}.innerText.includes('am Ende')", 10)   # jetzt kommt die Änderung – weiter aufgeklappt
                 self.assertTrue(self.tab.js(f"document.querySelector('#fuer-dich .fd-zeile[data-id=F{self.fid}]').classList.contains('an')"), g)
                 self.assertEqual(self.tab.js("window.__lader"), 0, g)
+
+
+class Ueberlappen(Nachladen):
+    """L4885 (echte Daten, Abrufe ~3 s): zwei stille Neubauten hintereinander – der abgebrochene zeichnet nicht weiter, der zweite
+    kommt an; und endet ein Zeichnen nie, hängt kein unsichtbarer Schatten: die sichtbare Seite bleibt #inhalt."""
+    def test_gescrollt_eine_karte_geaendert(self):
+        self.skipTest("geerbt – läuft in Nachladen")
+
+    def test_offenes_seitenfenster_bleibt(self):
+        self.skipTest("geerbt – läuft in Nachladen")
+
+    def test_zwei_neubauten_hintereinander(self):
+        for g in ("pc", "handy"):
+            with self.subTest(g=g):
+                self.groesse(g)
+                self.oeffnen("start", FERTIG)
+                self.stabil(FERTIG)
+                with db.schreiben(self.con):
+                    self.con.execute("UPDATE aufgabe SET titel = ? WHERE id = ?", (f"Anmeldung {g} 3", self.a["CC1"]))
+                self.tab.js("zeige('start', true); zeige('start', true); true")       # der zweite bricht den ersten ab
+                self.warten(f"!!{KARTE.format(titel=f'Anmeldung {g} 3')} && !document.querySelector('main[aria-hidden]')", 15)
+                self.assertEqual(self.tab.js("document.querySelectorAll('#inhalt').length"), 1, g)
+                self.assertEqual(self.tab.js("document.querySelectorAll('main').length"), 1, g)
+
+    def test_zeichnen_endet_nie(self):
+        self.groesse("pc")
+        self.oeffnen("start", FERTIG)
+        self.stabil(FERTIG)
+        self.tab.js("document.querySelector('#inhalt').__alt = true; LS_GRENZE_MS = 800; lsStillTauschen(veraltet); true")
+        self.assertTrue(self.tab.js("!!document.querySelector('main[aria-hidden]')"))       # der Schatten steht …
+        time.sleep(1.5)
+        self.assertFalse(self.tab.js("!!document.querySelector('main[aria-hidden]')"))      # … und ist nach der Grenze weg
+        self.assertTrue(self.tab.js("document.querySelector('#inhalt').__alt === true"))     # die sichtbare Seite ist wieder #inhalt
+        self.assertEqual(self.tab.js("document.querySelectorAll('main').length"), 1)
+        self.tab.js("LS_GRENZE_MS = 30000; true")
 
 
 class Gesperrt(daten_test.Grund):
