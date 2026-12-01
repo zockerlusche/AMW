@@ -209,6 +209,7 @@ class Dienst:
         from . import laufdienst
         self.laufdienst = laufdienst.Laufdienst(con)   # verwaiste Läufe rechnen, Spitzen messen (A1640/A1641)
         self.messung = None               # Ordnergrößen: eigener Faden, einmal am Tag
+        self.sicherung = None             # A2369: Tagessicherung, eigener Faden
         self.seit = db.jetzt()    # Start des Dienstes (Infos wecken seit A1645 gar nicht mehr)
 
     def takt(self):
@@ -256,6 +257,30 @@ class Dienst:
                 con.close()
         self.messung = threading.Thread(target=lauf, name="ordner-messen", daemon=True)
         self.messung.start()
+        return True
+
+    def tagessichern(self, jetzt=None):
+        """A2369 (B2951): einmal am Tag ab 03:00 eine Sicherung der Datenbank samt Ablage, in einem eigenen Faden mit eigener
+        Verbindung – nicht während eines schweren Laufs oder Bündel-Gesamtlaufs (dann beim nächsten Takt). 7 bleiben, ältere
+        verschiebt platte.tagessichern in den Archiv-Ordner. Rückgabe: True, wenn eine gestartet wurde."""
+        import threading
+        from . import platte
+        if (self.sicherung and self.sicherung.is_alive()) or platte.tages_faellig(self.con, jetzt) is not True:
+            return False
+        pfad = self.con.execute("PRAGMA database_list").fetchone()[2]
+
+        def lauf():
+            con = db.verbinde(pfad)
+            try:
+                erg = platte.tagessichern(con)
+                log.info("Tagessicherung: %s (%d ins Archiv)%s", erg["sicherung"], len(erg["archiviert"]),
+                         f" – {erg['warnung']}" if erg["warnung"] else "")
+            except Exception as e:
+                log.warning("Tagessicherung: %s: %s", type(e).__name__, e)
+            finally:
+                con.close()
+        self.sicherung = threading.Thread(target=lauf, name="tagessicherung", daemon=True)
+        self.sicherung.start()
         return True
 
     def zustellen(self):
@@ -780,6 +805,7 @@ def main(argv=None):
     if a.einmal:
         return 0
     d.ordner_messen()                               # Ordnergrößen: einmal am Tag im Hintergrund (nur im laufenden Dienst)
+    d.tagessichern()                                # A2369: einmal am Tag ab 03:00 (eigener Faden)
     stand, letzte_aufsicht = None, time.time()
     from . import herzschlag
     gh_faden = None
@@ -815,6 +841,7 @@ def main(argv=None):
                 for z in d.nachwecken():             # A1897 (c): Lead geweckt, aber still → einmal nachwecken
                     log.info("Nachgeweckt: %s", z)
                 d.ordner_messen()
+                d.tagessichern()
         except Exception as x:                      # nie sterben; Fehler protokollieren und weiter
             log.exception("Fehler im Durchgang")
             fehler = x

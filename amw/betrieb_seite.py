@@ -225,7 +225,7 @@ def rechner(con):
     from . import platte
     lw = [{k: x[k] for k in ("laufwerk", "frei_gb", "gesamt_gb", "frei_prozent", "stufe")} for x in platte.laufwerke(con)]
     si = [{"name": s["name"], "zeit": s["zeit"].strftime("%Y-%m-%dT%H:%M:%S"), "bytes": s["bytes"]} for s in platte.sicherungen(hoechstens=8)]
-    return {"laufwerke": lw, "sicherungen": si}
+    return {"laufwerke": lw, "sicherungen": si, "tagessicherung": platte.tages_stand()}   # A2369: Takt der Tagessicherung
 
 
 def daten(con, pid):

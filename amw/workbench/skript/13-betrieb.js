@@ -274,7 +274,16 @@ function btRechner(m, d, s) {
   if (!API) m.append(el("div", { style: "margin:4px 0 8px" }, el("button", { class: "knopf" + (lw.some(x => x.stufe) ? " haupt" : ""), type: "button", id: "bt-aufraeumen",
     onclick: async () => { zustand.einstGruppe = "pc"; zustand.einstOffen = true; await zeige("einstellungen");   /* „Dieser PC“ (Gruppen ab A2166) */ const x = $("#e-aufraeumen"); if (x) { x.open = true; x.scrollIntoView({ block: "center" }); } } }, t("bt2_aufraeumen"))));
   const si = r.sicherungen || [];
-  m.append(el("h2", {}, t("bt2_sicherungen")), si.length
+  /* A2369 (B2951): Tagessicherung im Dienst – „zuletzt heute 03:00 · nächste morgen 03:00 · 7 behalten“ */
+  const ts = r.tagessicherung;
+  const tagUhr = z => { const x = new Date(z), h = new Date(); h.setHours(0, 0, 0, 0);
+    const d = Math.round((new Date(x).setHours(0, 0, 0, 0) - h) / 864e5);
+    const uhr = x.toLocaleTimeString(gebiet(), { hour: "2-digit", minute: "2-digit" });
+    return d === 0 ? t("bt2_ts_heute", { x: uhr }) : d === 1 ? t("bt2_ts_morgen", { x: uhr }) : d === -1 ? t("bt2_ts_gestern", { x: uhr })
+      : x.toLocaleString(gebiet(), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); };
+  const tsZeile = ts ? el("p", { class: "leise", id: "bt-tagessicherung" }, [ts.zuletzt ? t("bt2_ts_zuletzt", { x: tagUhr(ts.zuletzt) }) : t("bt2_ts_noch_keine"),
+    t("bt2_ts_naechste", { x: tagUhr(ts.naechste) }), t("bt2_ts_behalten", { n: ts.behalten })].join(" · ")) : null;
+  m.append(el("h2", {}, t("bt2_sicherungen")), tsZeile, si.length
     ? tabelle(["bt2_k_sicherung", "bt2_k_groesse", "bt2_k_alter"], si.map(x => [new Date(x.zeit).toLocaleString(gebiet(), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }),
       `${zahlKurz(x.bytes / 2 ** 20)} MB`, seit(new Date(x.zeit).toISOString())]))
     : el("div", { class: "leer" }, t("bt2_keine_sicherung")));

@@ -158,8 +158,13 @@ def archivieren(con, namen):
     falsch = [n for n in namen if n not in erlaubt]
     if falsch:
         raise kern.AmwFehler(f"Nicht in den Aufräumvorschlägen: {', '.join(falsch)}")
-    quelle, aus = os.path.dirname(db.db_pfad()), []
-    zeit = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
+    return _ins_archiv(os.path.dirname(db.db_pfad()), namen, ziel)
+
+
+def _ins_archiv(quelle, namen, ziel):
+    """Verschiebt Sicherungen (samt „…-dokumente“) aus quelle nach ziel – nie überschreiben, jede Verschiebung im Protokoll
+    archiv-protokoll.txt. Rückgabe: [(alt, neu), …]."""
+    aus, zeit = [], datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
     for n in namen:
         for teil in (n, os.path.splitext(n)[0] + "-dokumente"):
             alt = os.path.join(quelle, teil)
@@ -176,6 +181,105 @@ def archivieren(con, namen):
             with open(os.path.join(ziel, "archiv-protokoll.txt"), "a", encoding="utf-8") as f:
                 f.write(f"{zeit} | {alt} → {neu}\n")
     return aus
+
+
+# --- Tagessicherung (A2369, B2951): einmal am Tag im Dienst, 7 behalten, ältere ins Archiv (verschoben, nie gelöscht) ----
+
+TAGES_ORDNER = "tagessicherungen"   # eigener Ordner neben der Datenbank – Sicherungen vor Änderungen (KR17) bleiben unberührt
+TAGES_UHR = 3                       # ab 03:00 Ortszeit ist die Sicherung des Tages fällig (lief der Dienst nicht: beim nächsten Takt)
+TAGES_BEHALTEN = 7
+
+
+def tages_ordner():
+    return os.path.join(os.path.dirname(db.db_pfad()), TAGES_ORDNER)
+
+
+def _tages_grenze(jetzt):
+    """Beginn des Sicherungstags: heute 03:00, vor 03:00 gestern 03:00 (Ortszeit)."""
+    g = jetzt.replace(hour=TAGES_UHR, minute=0, second=0, microsecond=0)
+    return g if jetzt >= g else g - datetime.timedelta(days=1)
+
+
+def lauf_beschaeftigt(con):
+    """Läuft gerade ein schwerer Lauf oder ein Gesamtlauf (freigabereif.ist_gesamtlauf – auch der Bündel-Gesamtlauf, der als
+    leichter Lauf angemeldet ist)? Dann wartet die Tagessicherung – sie liest die ganze Datenbank und die Ablage."""
+    from . import freigabereif
+    for l in con.execute("SELECT * FROM lauf WHERE status = 'laeuft'").fetchall():
+        if l["schwer"]:
+            return True
+        try:
+            if freigabereif.ist_gesamtlauf(con, l["projekt_id"], l):
+                return True
+        except Exception:                                    # noqa: BLE001 – ohne Einstellungen zählt er nicht als Gesamtlauf
+            continue
+    return False
+
+
+def tages_faellig(con, jetzt=None):
+    """True, wenn es seit dem Beginn des Sicherungstags (03:00) keine Tagessicherung gibt und kein schwerer Lauf bzw.
+    Gesamtlauf läuft; "spaeter", wenn sie fällig ist, aber ein solcher Lauf läuft; sonst False."""
+    jetzt = jetzt or datetime.datetime.now()
+    neueste = sicherungen(tages_ordner(), hoechstens=1)
+    if neueste and neueste[0]["zeit"] >= _tages_grenze(jetzt):
+        return False
+    return "spaeter" if lauf_beschaeftigt(con) else True
+
+
+def tagessichern(con, jetzt=None, warnen=None):
+    """Legt die Tagessicherung an (wie `amw sichern`: Datenbank plus Dokumente-Ablage daneben) und verschiebt die Tagessicherungen
+    über TAGES_BEHALTEN in den Archiv-Ordner (Einstellung archiv_ordner). Fehlt er oder ist er zu voll: nichts verschieben,
+    Warnung (warnen(con, text), sonst an Lead und Mensch). Rückgabe: {"sicherung", "archiviert": [(alt, neu)], "warnung"}."""
+    from . import dokumente
+    jetzt = jetzt or datetime.datetime.now()
+    ordner = tages_ordner()
+    os.makedirs(ordner, exist_ok=True)
+    pfad = db.sichern(os.path.join(ordner, f"sicherung-{jetzt.strftime('%Y-%m-%d-%H%M')}.db"))
+    dokumente.sichern(os.path.splitext(pfad)[0] + "-dokumente")
+    alt = sicherungen(ordner)[TAGES_BEHALTEN:]                          # neueste zuerst – alles ab der achten
+    erg = {"sicherung": pfad, "archiviert": [], "warnung": None}
+    if alt:
+        archiv = einstellungen.wert("archiv_ordner")
+        if not archiv or not os.path.isdir(archiv):
+            erg["warnung"] = (f"Tagessicherung: {len(alt)} alte Sicherung(en) nicht ins Archiv verschoben – der Archiv-Ordner "
+                              + (f"{archiv} fehlt" if archiv else "ist nicht eingestellt (Einstellungen › Dieser PC)")
+                              + ". Gelöscht wird nichts.")
+        else:
+            braucht = sum(x["bytes"] for x in alt)
+            try:
+                frei = shutil.disk_usage(archiv).free
+            except OSError:
+                frei = 0
+            if frei < braucht * 1.1:
+                erg["warnung"] = (f"Tagessicherung: {len(alt)} alte Sicherung(en) nicht ins Archiv verschoben – in {archiv} sind nur "
+                                  f"{frei / 2 ** 30:.1f} GB frei, gebraucht {braucht / 2 ** 30:.1f} GB. Gelöscht wird nichts.")
+            else:
+                erg["archiviert"] = _ins_archiv(ordner, [x["name"] for x in alt], archiv)
+    if erg["warnung"]:
+        (warnen or _warnen)(con, erg["warnung"])
+    return erg
+
+
+def _warnen(con, text):
+    """Warnung an den Lead des ersten Projekts (der AMW) und an den Menschen."""
+    r = con.execute("SELECT id FROM projekt ORDER BY id LIMIT 1").fetchone()
+    if not r:
+        return
+    with db.schreiben(con):
+        lead = kern.lead(con, r[0])
+        if lead:
+            kern._posten(con, r[0], "AMW", lead, "meldung", text)
+        kern._posten(con, r[0], "AMW", kern.ENTWICKLER, "meldung", text)
+
+
+def tages_stand(jetzt=None):
+    """Für Betrieb › Sicherung: {"zuletzt": Ortszeit|None, "naechste": Ortszeit, "behalten", "anzahl"}."""
+    jetzt = jetzt or datetime.datetime.now()
+    liste = sicherungen(tages_ordner())
+    grenze = _tages_grenze(jetzt)
+    naechste = grenze + datetime.timedelta(days=1) if liste and liste[0]["zeit"] >= grenze else jetzt
+    fmt = "%Y-%m-%dT%H:%M:%S"
+    return {"zuletzt": liste[0]["zeit"].strftime(fmt) if liste else None, "naechste": naechste.strftime(fmt),
+            "behalten": TAGES_BEHALTEN, "anzahl": len(liste)}
 
 
 # --- Ordnergrößen: einmal am Tag messen, Zuwächse und Ablagerungen zeigen (nur Anzeige) --------------------------------

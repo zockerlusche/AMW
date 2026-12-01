@@ -22,6 +22,11 @@
    "titel": "Only step in for the main loop",
    "text": "The main loop cannot replace itself. If it stalls you get a message; then restart the service: `amw dienst neustart`.",
    "bilder": []
+  },
+  {
+   "titel": "Daily backup",
+   "text": "Once a day from 03:00 the service backs up the database and the document store into the folder *tagessicherungen* next to the database – not while a heavy run or a full test run is going (then afterwards). The last 7 are kept; older ones are moved to the archive folder (Settings › This PC), nothing is deleted. If the archive folder is missing or too full, nothing is moved and you and the lead get a message. Operations › Backups shows “last … · next … · 7 kept”. Backups made before changes are not affected.",
+   "bilder": []
   }
  ],
  "werte": [
