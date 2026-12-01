@@ -98,6 +98,7 @@ class Start(tfd.Grund):
         with self.assertRaises(kern.AmwFehler) as f:
             frage(self.nr)
         self.assertIn("steht schon in Für dich", str(f.exception))
+        self.assertIn(f"amw empfehlen M{self.nr} --text", str(f.exception))           # der Befehl, wie er wirklich heißt
         self.assertTrue(fuer_dich.meilenstein_steht(self.con, self.pid, self.nr))
         feinplanung.meilenstein_starten(self.con, self.pid, MENSCH, self.zusatz)
         self.assertFalse(fuer_dich.meilenstein_steht(self.con, self.pid, self.nr))
