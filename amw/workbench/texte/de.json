@@ -2279,7 +2279,7 @@
   "pjw_k_uebernahme_h": "Eine Markdown-Datei im Projektordner wird zu Themen – erst Vorschau, dann anlegen.",
   "ku_nur_pc": "Die Übernahme startest du am PC.",
   "bst_weg": "Ordner sichten lassen",
-  "bst_weg_h": "Ein Lese-Agent sichtet deinen Projekt- und Arbeitsordner und schlägt Themen vor – du bestätigst, erst dann entstehen sie.",
+  "bst_weg_h": "Ein Lese-Agent sichtet deinen Projekt- und Notizordner und schlägt Themen vor – du bestätigst, erst dann entstehen sie.",
   "bst_nur_pc": "Einen Bestand sichten lässt du am PC.",
   "bst_h": "Die AMW liest nur: nichts wird verschoben, geändert oder gelöscht. Die Arbeitsordner der Agenten legt sie getrennt an.",
   "bst_ordner": "Projektordner",

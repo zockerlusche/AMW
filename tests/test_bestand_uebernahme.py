@@ -99,7 +99,7 @@ class Vorschau(Bestand):
         self.assertIn("projekt/arbeit/entwurf.md", [d["pfad"] for d in ohne["dateien"]])
         with self.assertRaisesRegex(kern.AmwFehler, "Projektordner fehlt"):
             bestand_lesen.verzeichnis("")
-        with self.assertRaisesRegex(kern.AmwFehler, "Arbeitsordner .* gibt es nicht"):
+        with self.assertRaisesRegex(kern.AmwFehler, "Notizordner .* gibt es nicht"):
             bestand_lesen.verzeichnis(self.p, "fehlt")
 
     def test_vorschau_kosten_und_nichts_geschrieben(self):

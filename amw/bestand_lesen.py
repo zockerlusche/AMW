@@ -62,7 +62,7 @@ def _ordner(projektordner, arbeitsordner=None):
     if a:
         a = os.path.realpath(os.path.abspath(a if os.path.isabs(a) else os.path.join(p, a)))
         if not os.path.isdir(a):
-            raise kern.AmwFehler(f"Arbeitsordner {arbeitsordner} gibt es nicht")
+            raise kern.AmwFehler(f"Notizordner {arbeitsordner} gibt es nicht")
         if os.path.normcase(a) == os.path.normcase(p):
             a = None
     return p, a or None
@@ -422,7 +422,7 @@ def _quellen_zeile(t):
 def _bestand_text(st, bestand, themen):
     b = st["bericht"]
     z = [f"# Bestand des Projekts (Sichtung {st['sichtung']}, A2110)", "",
-         f"Projektordner: {st['ordner']}" + (f" · Arbeitsordner: {st['arbeitsordner']}" if st.get("arbeitsordner") else ""),
+         f"Projektordner: {st['ordner']}" + (f" · Notizordner: {st['arbeitsordner']}" if st.get("arbeitsordner") else ""),
          "Nur lesen – nichts davon wurde umgewandelt, verschoben oder geändert.", "", "## Bestand"]
     z += [f"- {x['datei']} ({x['art']}): {x['zweck']}" for x in bestand] or ["- (nichts)"]
     z += ["", "## Gefunden"] + ([f"- {g['datei']} ({g['art']}): {g['kurz']}" for g in b["gefunden"]] or ["- (nichts)"])

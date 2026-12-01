@@ -2279,7 +2279,7 @@
   "pjw_k_uebernahme_h": "A Markdown file in the project folder becomes topics – preview first, then create.",
   "ku_nur_pc": "You start the import on the PC.",
   "bst_weg": "Let the AMW read your folders",
-  "bst_weg_h": "A reading agent goes through your project and working folders and suggests topics – you confirm, only then are they created.",
+  "bst_weg_h": "A reading agent goes through your project and notes folders and suggests topics – you confirm, only then are they created.",
   "bst_nur_pc": "You can have existing material reviewed on the PC.",
   "bst_h": "The AMW only reads: nothing is moved, changed or deleted. It creates the agents' working folders separately.",
   "bst_ordner": "Project folder",
