@@ -126,6 +126,34 @@ class Wecken(Grund):
         themen.pflegen(self.con, self.pid, "TL", tid, "Fassung zwei.")
         self.assertEqual(themen.ja_runde(self.con), [f"Ja-Auftrag an CO: TH{tid} Fassung 2"])
 
+    def offen(self, an):
+        return [r[0] for r in self.con.execute("SELECT n.kurz FROM nachricht n JOIN empfang e ON e.nachricht_id = n.id WHERE e.agent = ?"
+                                               " AND n.art = 'auftrag' AND e.status != 'erledigt' AND n.kurz LIKE '%dein Ja als Prüfer%'", (an,))]
+
+    def test_alte_ja_auftraege_enden_von_selbst(self):
+        """Lead #37701 (Einwand 5): neue Fassung oder Zurück beendet den offenen Ja-Auftrag bzw. Weckruf der alten Fassung selbst."""
+        tid = self.thema("TL")                                                              # Co ist Prüfer
+        themen.ja_runde(self.con)
+        self.assertEqual(len(self.offen("CO")), 1)
+        themen.pflegen(self.con, self.pid, "TL", tid, "Fassung zwei.")
+        self.assertIn("Ja-Aufträge von selbst beendet: 1", themen.ja_runde(self.con))
+        self.assertEqual(self.offen("CO"), [f"TH{tid} „Anmeldung“ Fassung 2: dein Ja als Prüfer"])   # nur die neue
+        themen.zurueck(self.con, self.pid, kern.ENTWICKLER, tid, "anders")
+        themen.ja_runde(self.con)
+        self.assertEqual(self.offen("CO"), [])
+        t2 = self.thema("CO", name="Abmelden")                                              # Lead ist Prüfer: Lead-Aufgabe
+        leadaufgaben.zuteilen(self.con, self.pid)
+        self.assertEqual(len(self.offen("TL")), 1)
+        themen.pflegen(self.con, self.pid, "CO", t2, "Fassung zwei.")
+        themen.ja_runde(self.con)
+        self.assertEqual(self.offen("TL"), [])                                              # der alte Weckruf ist beendet
+        self.assertEqual([y["schluessel"] for y in leadaufgaben.liste(self.con, self.pid) if y["art"] == "thema_ja"], [f"TH{t2}-F2"])
+        leadaufgaben.zuteilen(self.con, self.pid)                                           # … und die neue Fassung kommt neu
+        self.assertEqual(self.offen("TL"), [f"Lead-Aufgabe: TH{t2} „Abmelden“ Fassung 2: dein Ja als Prüfer"])
+        themen.ja_geben(self.con, self.pid, "TL", t2)                                       # Ja gegeben: auch erledigt
+        themen.ja_runde(self.con)
+        self.assertEqual(self.offen("TL"), [])
+
     def test_pruefer_gibt_mit_grund_zurueck(self):
         tid = self.thema("CO")
         for von in ("CC1", "CO"):                                                          # weder ein anderer noch der Autor

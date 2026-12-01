@@ -6,6 +6,8 @@ Zusammenfassung „veraltet seit B…“ und weckt den Pfleger, bis er sie anpas
 (`thema bestaetigen`). Alte Beschlüsse werden nicht gelöscht, sondern „ueberholt“ (ersetzt durch B…) oder „unklar“.
 Ein Thema kann der Projekt-Stil sein (stil): Grafik-Arbeit richtet sich danach, Bilder hängen als Dokumente daran.
 """
+import re
+
 from . import db, einmal, kern
 
 
@@ -424,6 +426,9 @@ def ja_runde(con):
     aus = []
     for p in con.execute("SELECT id FROM projekt").fetchall():
         pid = p["id"]
+        n = ja_auftraege_schliessen(con, pid)
+        if n:
+            aus.append(f"Ja-Aufträge von selbst beendet: {n}")
         for t, s, r, wer in warten_auf_ja(con, pid):
             if r != "co" or kern.halt_gilt(con, pid, wer):
                 continue
@@ -436,6 +441,31 @@ def ja_runde(con):
                              ja_auftrag_text(t, s))
             aus.append(f"Ja-Auftrag an {wer}: TH{t['id']} Fassung {s['fassung']}")
     return aus
+
+
+JA_KURZ = re.compile(r"TH(\d+) „.*“ Fassung (\d+): dein Ja als Prüfer")
+
+
+def ja_auftraege_schliessen(con, pid):
+    """A2351 (Lead #37701, Gegenleser-Einwand 5 zu TH163 F7): kommt eine neue Fassung, geht das Thema zurück oder ist das Ja gegeben,
+    beendet die AMW die offenen Ja-Aufträge (an den Co) und Lead-Aufgaben-Weckrufe (an den Lead) der alten Lage selbst – bei allen
+    Empfängern. Erkannt am Kurztext „TH<n> „…“ Fassung <f>: dein Ja als Prüfer“. Anzahl der beendeten Empfänge."""
+    offen = con.execute("SELECT e.rowid AS rid, n.kurz FROM empfang e JOIN nachricht n ON n.id = e.nachricht_id WHERE n.projekt_id = ?"
+                        " AND n.von = 'AMW' AND n.art = 'auftrag' AND e.status != 'erledigt' AND n.kurz LIKE '%: dein Ja als Prüfer%'",
+                        (pid,)).fetchall()
+    if not offen:
+        return 0
+    warten = {(t["id"], s["fassung"]) for t, s, _r, _w in warten_auf_ja(con, pid)}
+    weg = []
+    for o in offen:
+        m = JA_KURZ.search(o["kurz"])
+        if m and (int(m.group(1)), int(m.group(2))) not in warten:
+            weg.append(o["rid"])
+    if weg:
+        with db.schreiben(con):
+            con.executemany("UPDATE empfang SET status = 'erledigt', erledigt_utc = ?, bemerkung = coalesce(bemerkung, ?) WHERE rowid = ?",
+                            [(db.jetzt(), "von selbst beendet: neue Fassung, zurück oder Ja gegeben", r) for r in weg])
+    return len(weg)
 
 
 def ja_auftrag_text(t, s):
