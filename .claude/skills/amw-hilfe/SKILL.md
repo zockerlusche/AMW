@@ -32,5 +32,6 @@ Lies die passende Seite mit dem Read-Werkzeug, bevor du handelst (Pfade vom Repo
 - Rhythmus für einen Lead, der als Chat arbeitet: steht in `doc/hilfe/takt-chat-lead.md`
 - Testtermine und Fristen: steht in `doc/hilfe/termine.md`
 - Themen: was gerade gilt: steht in `doc/hilfe/themen.md`
+- Verbrauch: Kosten, Wartezeit und Limits: steht in `doc/hilfe/verbrauch.md`
 - Versionen eintragen: steht in `doc/hilfe/versionen.md`
 - Zweiter Faktor: neues oder verlorenes Handy: steht in `doc/hilfe/zweiter-faktor.md`
