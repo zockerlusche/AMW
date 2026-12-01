@@ -166,21 +166,35 @@ def _fein(con, pid, merk):
             continue
         if m["frei"]:
             continue
-        art = "plan" if (z.get((bid, "grob")) or {}).get("an") else "grob"       # erst der Meilenstein, dann sein Plan
-        if art == "plan" and planpruefung.durchgefallen(con, pid, bid):          # A2263: durchgefallen – der Lead ist dran
+        # A2353 (TH156 Regel 6, Marcel 01.12.): EIN Eintrag „M<n> starten?“ – ein Klick gibt Meilenstein und Plan frei und startet
+        # ihn (feinplanung.meilenstein_starten). Er steht erst da, wenn der Plan da ist (Pakete); was noch frei werden muss, gibt der
+        # Mensch frei (sonst sind Co und Lead dran); andere Meilensteine spielen keine Rolle.
+        offen = [a for a in ("grob", "plan") if not (z.get((bid, a)) or {}).get("an")]
+        if planpruefung.durchgefallen(con, pid, bid):                             # A2263: durchgefallen – der Lead ist dran
             continue
-        v = z.get((bid, art)) or {}
-        zurueck = v.get("notiz") and (stand or "") <= v["zeit_utc"]              # zurückgegeben, seitdem nichts geändert: der Lead ist dran
-        if not zurueck and _mensch_gibt(con, pid, art):
-            aus.append(_eintrag(("bogen", bid), art, f"M{m['nr']}", m["titel"], "warten" if ueber else "freigeben", seit,
-                                ziel if art == "plan" else {"sicht": "projektweg", "schritt": "grob", "ms": bid},   # A2222: dort steht sein Knopf
-                                **({"ueberarbeitet": True} if ueber else {})))
+        if any((v := z.get((bid, a)) or {}).get("notiz") and (stand or "") <= v["zeit_utc"] for a in ("grob", "plan")):
+            continue                                                             # zurückgegeben, seitdem nichts geändert: der Lead ist dran
+        if all(_mensch_gibt(con, pid, a) for a in offen):
+            aus.append(_eintrag(("bogen", bid), "plan", f"M{m['nr']}", m["titel"], "warten" if ueber else "starten", seit, ziel,
+                                start=_start_werte(con, pid, m), **({"ueberarbeitet": True} if ueber else {})))
     ich = kern.entwickler_name(con, pid)
     for x in f["delta"]:
         if ich in x["wer"]:
             aus.append(_eintrag(f"E{x['eid']}", "aenderung", f"TH{x['thema']}", x["name"], "freigeben", x["zeit_utc"],
                                 {"sicht": "projektweg", "schritt": "fein", "nr": x["eid"], "thema": x["thema"]}))
     return aus
+
+
+def _start_werte(con, pid, m):
+    """A2353: was am Eintrag „M<n> starten?“ steht – Ziel, Paketzahl, geschätzte Kosten (wie Planung › Meilensteine)."""
+    from . import planansicht
+    n = con.execute("SELECT count(*) FROM aufgabe WHERE bogen_id = ? AND status != 'verworfen'", (m["bogen"],)).fetchone()[0]
+    return {"bogen": m["bogen"], "nr": m["nr"], "ziel": m["ziel"] or "", "pakete": n, "usd": planansicht.schaetzung(con, pid, m["bogen"])}
+
+
+def meilenstein_steht(con, pid, nr):
+    """A2353 (6): steht „M<nr> starten?“ gerade in „Für dich“? Dann stellt der Lead dazu keine eigene Frage."""
+    return any(e["art"] == "plan" and e.get("start") and e["id"] == f"M{nr}" for _, e in _fein(con, pid, {}))
 
 
 def _kleinprobe(con, pid, a):

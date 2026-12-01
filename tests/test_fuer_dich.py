@@ -19,7 +19,8 @@ class Grund(pws.Grund):
         self.assertEqual(len({(e["art"], e["id"]) for e in d["eintraege"]}), d["zahl"], "jedes Ding genau einmal")
         for e in d["eintraege"]:
             self.assertEqual(set(e), {"art", "id", "titel", "was", "seit_utc", "ziel", "blockiert", "empfehlung"}
-                             | ({"gegen"} if e["art"] == "thema" else set()))   # A2291: empfehlung · A2305: Themen sagen, was der Gegenleser meint
+                             | ({"gegen"} if e["art"] == "thema" else set())    # A2291: empfehlung · A2305: Themen sagen, was der Gegenleser meint
+                             | ({"start"} if e["art"] == "plan" and e["was"] == "starten" else set()))   # A2353: „M<n> starten?“ mit Werten
             self.assertTrue(e["empfehlung"] is None or isinstance(e["empfehlung"], dict), e)
             self.assertTrue(e["titel"] and e["was"] and e["seit_utc"] and e["ziel"]["sicht"], e)
             self.assertIs(type(e["blockiert"]), bool)
@@ -168,7 +169,7 @@ class Plan(Grund):
     def test_feinplan_wartet(self):
         e, = self.art("plan", "start", "grob")
         self.assertEqual((e["art"], e["id"], e["titel"], e["was"], e["ziel"]["sicht"], e["ziel"]["nr"]),
-                         ("plan", f"M{self.m['nr']}", "Welt sichtbar", "freigeben", "projektweg", self.m["id"]))
+                         ("plan", f"M{self.m['nr']}", "Welt sichtbar", "starten", "projektweg", self.m["id"]))      # A2353: ein Klick startet
 
     def test_freigegeben_nicht(self):
         feinplanung.plan_starten(self.con, self.pid, MENSCH, self.m["id"])
@@ -195,11 +196,11 @@ class Plan(Grund):
         self.post(kurz=f"Feinplan M{self.m['nr']} Fassung 1: 5 Pakete angelegt – wartet auf das Ja")
         self.assertEqual([e["art"] for e in self.sammeln()["eintraege"]], ["plan"])
 
-    def test_erst_der_meilenstein_dann_sein_plan(self):
+    def test_ein_eintrag_je_meilenstein_erst_mit_plan(self):
         b = planung.bogen_neu(self.con, self.pid, "TL", "Zusatz")
-        self.assertEqual(self.art("grob"), [])                                                  # noch ohne Pakete
+        self.assertEqual([e["titel"] for e in self.art("grob", "plan")], ["Welt sichtbar"])     # noch ohne Pakete: nicht da
         planung.schritt_setzen(self.con, self.pid, "TL", titel="Schritt", bogen_id=b, agent="CC1")
-        self.assertEqual([e["titel"] for e in self.art("grob")], ["Zusatz"])
+        self.assertEqual((self.art("grob"), sorted(e["titel"] for e in self.art("plan"))), ([], ["Welt sichtbar", "Zusatz"]))   # A2353: Meilenstein und Plan in einem
         planansicht.freigeben(self.con, self.pid, MENSCH, b, "grob")
         self.assertEqual((self.art("grob"), sorted(e["titel"] for e in self.art("plan"))), ([], ["Welt sichtbar", "Zusatz"]))
 

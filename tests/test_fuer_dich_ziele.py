@@ -1,7 +1,8 @@
 """A2222 (Marcel 28.11.): jeder Eintrag in „Für dich“ öffnet genau die Stelle mit seinem Knopf – Grobplan: Projektweg › Grobplanung ›
 Meilensteine mit diesem Meilenstein und „Freigeben“; Feinplan: Projektweg › Feinplanung mit diesem Meilenstein und „Plan … freigeben und
-starten“. Überschriften: „Grobplan freigeben“ nur, solange der Grobplan offen ist, sonst „Feinplan freigeben“. Online gibt es die Knöpfe
-nicht – dort steht statt eines stummen Sprungs der Satz, wo es geht."""
+starten“. Überschriften: „Grobplan freigeben“ nur, solange der Grobplan offen ist. Online gibt es die Knöpfe nicht – dort steht statt
+eines stummen Sprungs der Satz, wo es geht. A2353: ein Meilenstein mit Plan ist EIN Eintrag „M<n> starten?“ (Meilenstein und Plan in
+einem Klick) – auch der, dessen Meilenstein noch nicht frei ist; er öffnet die Feinplanung."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 from amw import fuer_dich, kern, planansicht, planung
 from tests.rundgang import OnlineRundgang, Rundgang
@@ -34,22 +35,21 @@ class Daten(Rundgang):
 
     def test_art_und_ziel_je_meilenstein(self):
         e = {x["id"]: x for x in fuer_dich.sammeln(self.con, self.pid)["eintraege"] if x["art"] in ("grob", "plan")}
-        self.assertEqual((e[self.m_grob]["art"], e[self.m_grob]["ziel"]), ("grob", {"sicht": "projektweg", "schritt": "grob", "ms": self.grob}))
+        self.assertEqual((e[self.m_grob]["art"], e[self.m_grob]["ziel"]), ("plan", {"sicht": "projektweg", "schritt": "fein", "nr": self.grob}))
         self.assertEqual((e[self.m_fein]["art"], e[self.m_fein]["ziel"]), ("plan", {"sicht": "projektweg", "schritt": "fein", "nr": self.fein}))
 
     def test_ueberschriften(self):
         self.oeffnen("start", "document.querySelector('#fuer-dich .fd-gruppe[data-art=plan]')")
         h = self.tab.js("Object.fromEntries([...document.querySelectorAll('#fuer-dich .fd-gruppe')].map(g => [g.dataset.art, g.textContent]))")
-        self.assertIn("Grobplan freigeben", h["grob"])
-        self.assertIn(self.m_grob, h["grob"])
-        self.assertIn("Feinplan freigeben", h["plan"])
+        self.assertNotIn("grob", h)                                                      # A2353: kein eigener Schritt für den Meilenstein
+        self.assertIn("Pläne freigeben und starten", h["plan"])
+        self.assertIn(self.m_grob, h["plan"])
         self.assertIn(self.m_fein, h["plan"])
-        self.assertNotIn(self.m_fein, h["grob"])
 
-    def test_grobplan_oeffnet_den_meilenstein_mit_knopf(self):
+    def test_meilenstein_noch_nicht_frei_oeffnet_die_feinplanung(self):
         self.oeffnen("start", ZEILE.format(id=self.m_grob))
         tippe(self, self.m_grob)
-        self.warten(f"zustand.sicht === 'projektweg' && zustand.msOffen === {self.grob} && document.querySelector('.pm-ansicht [data-h=freigeben]')")
+        self.warten(f"zustand.sicht === 'projektweg' && zustand.pwSicht === 2 && zustand.pwMs === {self.grob}")
 
     def test_feinplan_oeffnet_den_meilenstein_mit_knopf(self):
         self.oeffnen("start", ZEILE.format(id=self.m_fein))

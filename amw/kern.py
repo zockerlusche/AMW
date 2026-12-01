@@ -1825,6 +1825,11 @@ def frage_neu(con, pid, von, an, kurz, optionen, empfehlung=None, grund=None, wo
         raise AmwFehler("Fragen an den Entwickler brauchen Empfehlung und Grund")
     if aufgabe_id:
         aufgabe_bezug(con, pid, von, aufgabe_id)
+    if an == "entwickler" and pruefen and (m := re.search(r"\bFeinplan\s+M(\d+)\b", kurz or "", re.IGNORECASE)):
+        from . import fuer_dich                      # A2353 (6): steht der Meilenstein als „M<n> starten?“ in „Für dich“, keine zweite Stelle
+        if fuer_dich.meilenstein_steht(con, pid, int(m.group(1))):
+            raise AmwFehler(f"Feinplan M{m.group(1)} steht schon in Für dich („M{m.group(1)} starten?“) – keine eigene Frage."
+                            f" Was du dazu rätst, steht dort als Empfehlung: amw empfehlen --bezug M{m.group(1)} --text …")
     if an == "entwickler" and pruefen:
         from . import wissen
         wissen.pruefung_verlangen(con, pid, f"{kurz} {worum or ''}", geprueft)

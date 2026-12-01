@@ -156,7 +156,8 @@
 .ue-liste { display: grid; }
 .sv-knoepfe { display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .sv-zeile, .ua-zeile { flex-wrap: wrap; } .sv-zeile .ue-text, .ua-zeile .ue-text { flex: 1 1 220px; }
-@media (max-width: 760px) { .sv-zeile .sv-knoepfe, .ua-zeile .sv-knoepfe { flex-basis: 100%; } }   /* Handy: Knöpfe unter den Text */
+@media (max-width: 760px) { .sv-zeile .sv-knoepfe, .ua-zeile .sv-knoepfe, .ms-start-zeile .sv-knoepfe { flex-basis: 100%; } }
+.ms-start-werte { display: block; margin-top: 2px; font-size: .92em; }   /* A2353: Ziel · Pakete · Kosten unter dem Titel */   /* Handy: Knöpfe unter den Text */
 .pm-stand { margin: 0 0 10px; }
 .pm-geaendert { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; border-left: 3px solid var(--bernstein); padding-left: 10px; }
 .pm-geaendert-knoepfe { display: inline-flex; gap: 6px; flex-wrap: wrap; }

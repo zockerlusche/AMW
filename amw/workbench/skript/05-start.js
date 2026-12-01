@@ -44,6 +44,29 @@ function abnahmeZeile(b) {
     el("span", { class: "ue-text" }, el("b", {}, t("ab_fertig", { x: b.titel })), " ", el("span", { class: "leise" }, t("ab_grund"))),
     API ? el("span", { class: "sehrleise" }, t("ab_nur_pc")) : el("button", { class: "klein-knopf ue-knopf", type: "button", onclick: tun }, t("ab_knopf")));
 }
+/* A2353 (TH156 Regel 6, Marcel 01.12.): ein geplanter Meilenstein mit fertigem Plan ist EIN Eintrag „M<n> starten?“ – Ziel, Pakete und
+   Kosten als Werte. „Starten“ gibt Meilenstein und Plan frei und startet ihn (ein Klick, hängt nicht an anderen Meilensteinen);
+   „Zurück mit Grund“ gibt den Plan mit Notiz an den Lead. Online nur lesen, wie jede Freigabe. */
+function msStartZeile(e) {
+  const s = e.start;
+  const tun = async (weg, daten, ok) => einmalTun("ms-start/" + s.bogen, async () => {
+    try { await schicken(weg, daten); toast(ok); zeige("start", true); } catch (x) { toast(t("fehler", { x: x.message }), true); } });
+  const zurueck = async () => { const grund = await rueckfrage(t("fd_ms_zurueck_frage", { m: e.id }), { ja: t("th2_zurueckgeben"), eingabe: "" });
+    if (grund) await tun("/api/meilenstein/zurueck", { bogen: s.bogen, art: "plan", notiz: grund }, t("fd_ms_zurueck_ok", { m: e.id })); };
+  const z = el("div", { class: "ue-zeile fd-zeile ms-start-zeile", "data-art": e.art, "data-id": e.id, "data-bogen": s.bogen, role: "button", tabindex: "0" },
+    el("span", { class: "ref" }, e.id),
+    el("span", { class: "ue-text" }, el("b", {}, t("fd_ms_starten", { m: e.id })), " ", e.titel,
+      el("span", { class: "ms-start-werte leise" }, [s.ziel ? t("pjw_ziel") + ": " + (s.ziel.length > 140 ? s.ziel.slice(0, 140) + " …" : s.ziel) : null,
+        t("pm_pakete_n", { n: s.pakete }), s.usd != null ? t("pm_ca", { k: pmGeld(s.usd) }) : null].filter(Boolean).join(" · "))),
+    API ? el("span", { class: "sehrleise" }, t("fd_ms_nur_pc")) : el("span", { class: "sv-knoepfe" },
+      el("button", { class: "klein-knopf ue-knopf", type: "button", onclick: () => tun("/api/meilenstein/ms-starten", { bogen: s.bogen }, t("fd_ms_ok", { m: e.id })) },
+        t("fd_ms_knopf")),
+      el("button", { class: "klein-knopf", type: "button", onclick: zurueck }, t("fd_ms_zurueck"))));
+  /* die Zeile selbst öffnet wie bisher den Plan (Projektweg › Feinplanung; online der Satz, wo es geht) – die Knöpfe nicht */
+  z.addEventListener("click", x => { if (!x.target.closest("button")) fdOeffnen(e); });
+  z.addEventListener("keydown", x => { if (x.key === "Enter" && x.target === z) fdOeffnen(e); });
+  return z;
+}
 /* A1939 (K3): eine Aufgabe hängt an einem Urteil und ist bereit – ein Ja genügt, den Status setzt die AMW */
 function urteilZeile(x) {
   const tun = async ja => { let grund = null;
@@ -171,7 +194,8 @@ function fdZeile(e, d) {
   if (e.art === "vorschlag") { const v = (d.startvorschlaege || []).find(x => x.kennung === e.id || x.kennung === e.ziel?.nr); if (v) return startvorschlagZeile(v); }   /* Agent starten */
   if (e.art === "abnahme") { const b = (d.zur_abnahme || []).find(x => String(x.bogen_id ?? x.id) === String(e.ziel?.nr)); if (b) return abnahmeZeile(b); }
   if (e.art === "aufgabe" || e.art === "pruefpunkt") { const x = (d.aufgaben_zur_abnahme || []).find(y => `A${y.id}` === e.id); if (x) return urteilZeile(x); }
-  const z = el("div", { class: "ue-zeile fd-zeile", "data-art": e.art, "data-id": e.id, role: "button", tabindex: "0" },
+  if (e.art === "plan" && e.start && e.was === "starten") return msStartZeile(e);                 /* A2353 */
+  const z =el("div", { class: "ue-zeile fd-zeile", "data-art": e.art, "data-id": e.id, role: "button", tabindex: "0" },
     el("span", { class: "ref" }, e.id), el("span", { class: "ue-text" }, e.titel),
     e.blockiert ? el("span", { class: "etikett bernstein" }, t("blockiert"))                       /* wie Kleinprobe D1413: blockiert oder seit wann */
       : el("span", { class: "ue-frage-zeit", title: t("fd_was_" + e.was) === "fd_was_" + e.was ? "" : t("fd_was_" + e.was) }, e.seit_utc ? fdSeit(e.seit_utc) : ""));

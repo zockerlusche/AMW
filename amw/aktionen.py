@@ -368,6 +368,9 @@ def _ausfuehren(con, pid, weg, daten, kanal="seite", speicher=None):
             if was == "plan-starten":                 # A2031: „Plan freigeben und starten“ – das Feinplan-Ja ist der Start
                 from . import feinplanung
                 return feinplanung.plan_starten(con, pid, kern.ENTWICKLER, bid)
+            if was == "ms-starten":                   # A2353: „M<n> starten?“ in „Für dich“ – Meilenstein und Plan frei, gestartet
+                from . import feinplanung
+                return feinplanung.meilenstein_starten(con, pid, kern.ENTWICKLER, bid)
             if was == "nacharbeit":                   # A2029: „Nacharbeit anfordern“ – neue Pakete im selben Meilenstein
                 from . import abschluss
                 return abschluss.nacharbeit(con, pid, kern.ENTWICKLER, bid, daten.get("hinweis"))

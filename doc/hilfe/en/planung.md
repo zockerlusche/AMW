@@ -67,6 +67,9 @@ One without a natural end, for example maintenance. The lead or the human switch
 ### Why is a milestone no longer at the top of “For you”?
 Only what you really need to do is at the top. If the lead or the co-developer has parked a milestone on purpose (`amw bogen parken M22 --grund "until after M17"`, back with `amw bogen aufnehmen M22`), it sits collapsed under “Parked” with its reason – as does a package parked with `amw aufgabe parken <nr> --grund …`. A plan the planner is still working on, or still has an open question about, is shown in grey under “Being revised” and not as an approval; once it is done, it is back at the top.
 
+### How do I start a milestone?
+As soon as its plan is ready, it appears under “For you” as one entry “Start M22?” with its goal, number of packages and estimated cost. One click on “Start” approves the milestone and its plan and starts it – other milestones do not need to be approved for this. “Send back with reason” returns the plan to the lead with your note. Before that, without a finished plan, the milestone is not under “For you”. In the project path you can still approve step by step; once everything is done there, the entry disappears by itself.
+
 ### Where does the “Recommendation” line under an entry come from?
 Under every entry you see what the lead and co recommend and what follows from it, e.g. “Recommendation (lead): approve – 23 packages, about 5 days”. AMW works out packages and days from the plan and the forecast. The lead and co give it with `amw empfehlen M22 --text "approve"` (their own consequence with `--folge …`; an empty text withdraws it). For a question you see its recommended option, for parked items “leave for now” with the reason. If there is no recommendation, a quiet note says so.
 

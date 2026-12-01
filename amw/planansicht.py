@@ -249,6 +249,17 @@ def _kosten(con, pid, a, zellen):
     return None, False
 
 
+def schaetzung(con, pid, bid):
+    """A2353: Kosten eines Meilensteins wie in daten() „summe“ – gemessen oder Median je Paket; ohne Wert None."""
+    from . import empfehlung
+    try:
+        zellen = empfehlung.zellen(con, pid)
+    except Exception:                                    # noqa: BLE001 – eine Schätzung darf „Für dich“ nie verhindern
+        zellen = {}
+    werte = [u for a in _pakete(con, pid, bid) if (u := _kosten(con, pid, a, zellen)[0])]
+    return round(sum(werte), 2) if werte else None
+
+
 def _wer(a, paket):
     if paket.get("art") == "p":
         return f"-p {paket.get('modell') or ''}".strip()

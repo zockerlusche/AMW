@@ -67,6 +67,9 @@ Einer ohne natürliches Ende, zum Beispiel Wartung. Lead oder Mensch schaltet ih
 ### Warum steht ein Meilenstein nicht mehr oben unter „Für dich“?
 Oben steht nur, was du wirklich tun sollst. Hat der Lead oder der Co-Entwickler einen Meilenstein bewusst geparkt (`amw bogen parken M22 --grund „bis nach M17“`, zurück mit `amw bogen aufnehmen M22`), steht er zugeklappt unter „Geparkt“ mit dem Grund – ebenso ein Paket, das mit `amw aufgabe parken <nr> --grund …` geparkt wurde. Ein Plan, an dem der Planer noch arbeitet oder zu dem er noch eine Frage offen hat, steht grau unter „Wird überarbeitet“ und nicht als Freigabe; sobald er fertig ist, steht er wieder oben.
 
+### Wie starte ich einen Meilenstein?
+Sobald sein Plan fertig ist, steht er unter „Für dich“ als ein Eintrag „M22 starten?“ mit Ziel, Zahl der Pakete und geschätzten Kosten. Ein Klick auf „Starten“ gibt den Meilenstein und seinen Plan frei und startet ihn – andere Meilensteine müssen dafür nicht frei sein. „Zurück mit Grund“ gibt den Plan mit deiner Notiz an den Lead. Vorher, ohne fertigen Plan, steht der Meilenstein nicht unter „Für dich“. Im Projektweg kannst du weiter Schritt für Schritt freigeben; ist dort alles erledigt, verschwindet der Eintrag von selbst.
+
 ### Woher kommt die Zeile „Empfehlung“ unter einem Eintrag?
 Unter jedem Eintrag steht, was Lead und Co empfehlen und was daraus folgt, z. B. „Empfehlung (Lead): freigeben – 23 Pakete, ca. 5 Tage“. Pakete und Tage rechnet die AMW aus dem Plan und der Prognose. Lead und Co geben sie mit `amw empfehlen M22 --text „freigeben“` (eigene Folge mit `--folge …`, ein leerer Text nimmt sie zurück). Bei einer Frage steht ihre empfohlene Option, bei Geparktem „liegen lassen“ mit dem Grund. Fehlt eine Empfehlung, steht das leise da.
 

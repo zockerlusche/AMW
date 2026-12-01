@@ -227,6 +227,27 @@ def plan_starten(con, pid, von, bid) -> dict:
     return {**r, "gestartet": reihenfolge.starten(con, pid, starter, bid)}
 
 
+def meilenstein_starten(con, pid, von, bid) -> dict:
+    """A2353 („M<n> starten?“ in „Für dich“, TH156 Regel 6): ein Klick – Meilenstein (grob) freigeben, falls noch nicht, dann
+    „Plan freigeben und starten“ (plan_starten); ist der Plan schon frei, nur starten. Hängt nicht an anderen Meilensteinen.
+    Vorher geprüft, damit nicht nur die Hälfte frei wird: geplant, mit Paketen. {"frei", "ja_fehlt"?, "gestartet"?}"""
+    from . import planansicht, reihenfolge
+    b = planansicht._bogen(con, pid, bid)
+    if b["status"] != "geplant":
+        raise kern.AmwFehler(f"Meilenstein {b['nr']} ist {b['status']}")
+    if not planansicht._pakete(con, pid, bid):
+        raise kern.AmwFehler(f"Meilenstein {b['nr']} hat noch keinen Plan")
+    z = planansicht._zustaende(con, pid)
+    if not (z.get((bid, "grob")) or {}).get("an"):
+        r = planansicht.freigeben(con, pid, von, bid, "grob")
+        if not r.get("frei"):
+            return r
+    if not (z.get((bid, "plan")) or {}).get("an"):
+        return plan_starten(con, pid, von, bid)
+    starter = von if kern.ist_lead(con, pid, von) else (kern.lead(con, pid) or kern.ENTWICKLER)
+    return {"frei": True, "gestartet": reihenfolge.starten(con, pid, starter, bid)}
+
+
 # --- Ereignisse ------------------------------------------------------------------------------------------------------------
 
 def _ereignis(con, pid, von, art, **werte):
