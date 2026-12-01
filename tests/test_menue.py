@@ -26,7 +26,7 @@ class Menue(unittest.TestCase):
         self.assertEqual(bereich, {"planung": "projektweg", "themen": "projektweg", "arbeit": "projektweg", "verlauf": "projektweg", "nachrichten": "wissen",
                                    "teamchat": "wissen", "runde": "wissen", "dokumente": "wissen", "ergebnisse": "wissen", "releases": "projektweg",
                                    "termine": "betrieb", "fragen": "start"})   # A2012: Versionshinweise beim Projektweg, #ergebnisse alte Adresse · A2113: Fragen in „Für dich“
-        sichten = self.html.split("const fertig = ({")[1].split("}[sicht]")[0]
+        sichten = self.html.split("const sichten = ({")[1].split("});")[0]
         for s in ("planung", "themen", "nachrichten", "arbeit", "verlauf", "teamchat", "runde", "dokumente", "releases", "termine"):   # alte Adressen gehen weiter
             self.assertIn(f"{s}: sicht", sichten)
         self.assertIn('m.append(planReiter("arbeit"))', self.html)

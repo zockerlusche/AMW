@@ -108,7 +108,7 @@ class Push(unittest.TestCase):
         ziele = set(re.findall(r'"(start|fragen|planung|themen|nachrichten|projektweg|arbeit|wissen|betrieb|termine)"\)\)?', quelle))
         self.assertTrue({"start", "fragen", "planung"} <= ziele, ziele)
         html = workbench.seite()
-        sichten = html.split("const fertig = ({")[1].split("}[sicht]")[0]
+        sichten = html.split("const sichten = ({")[1].split("});")[0]
         bereich = dict(re.findall(r'(\w+): "(\w+)"', html.split("const BEREICH = {")[1].split("};")[0]))
         for z in ziele:
             self.assertIn(f"{z}: sicht", sichten)
