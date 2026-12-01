@@ -44,7 +44,10 @@ class Seite(Rundgang):
         self.liste("pc")
         self.assertNotIn("↗", self.tab.js("document.querySelector('.pw-liste [data-uid=rest1] b').textContent"))
         self.assertIn("↗", self.tab.js("document.querySelector('.pw-liste [data-uid=fremd1] b').textContent"))
-        self.assertIn("entfernen", self.tab.js("document.querySelector('.pw-liste [data-uid=rest1]').textContent"))
+        k = "document.querySelector('.pw-liste [data-uid=rest1] .pw-rest-k')"                # TL P1138: als Knopf erkennbar
+        self.assertEqual(self.tab.js(f"{k}.textContent"), "Entfernen")
+        self.assertNotEqual(self.tab.js(f"getComputedStyle({k}).borderTopStyle"), "none")
+        self.assertIsNone(self.tab.js("document.querySelector('.pw-liste [data-uid=fremd1] .pw-rest-k')"))
         self.assertEqual(self.pruefen("a2363-wahl", "pc", "dunkel"), [])
         self.tab.js("document.querySelector('.pw-liste [data-uid=rest1]').click()")
         self.warten("document.querySelector('.pw-rest input')")
@@ -84,6 +87,10 @@ class Seite(Rundgang):
         self.assertEqual(self.tab.js(f"[...document.querySelectorAll('{karte} .pl-wahl label')].map(l => l.textContent)"),
                          ["1 = nur auf diesem Rechner", "2 = überall"])
         self.assertEqual(self.tab.js(f"document.querySelector('{karte} .pl-wahl input:checked').value"), "hier")
+        abstand = self.tab.js(f"[...document.querySelectorAll('{karte} .pl-wahl label')].map(l => {{ const r = l.querySelector('input')"
+                              ".getBoundingClientRect(); const t = document.createRange(); t.selectNodeContents(l.lastChild);"
+                              " return Math.round(t.getBoundingClientRect().left - r.right); })")
+        self.assertTrue(all(0 <= a <= 16 for a in abstand), abstand)                         # Kreis direkt vor dem Text
         self.assertIn("Auch online", self.tab.js(f"document.querySelector('{karte} .pl-online').textContent"))
         self.tab.js(f"document.querySelector('{karte}').scrollIntoView({{block: 'start'}})")
         self.assertEqual(self.pruefen("a2363-loeschen-wahl", "pc", "dunkel"), [])
@@ -98,6 +105,27 @@ class Seite(Rundgang):
         finally:
             o.close()
         self.assertIn("Nur auf diesem Rechner", self.tab.js(f"document.querySelector('{karte} .pl-meldung').textContent"))
+
+    def test_loeschen_rechnerzahl_unbekannt_nichts_vorgewaehlt(self):
+        """TL P1138: ist die Zahl der Rechner unbekannt, ist nichts vorgewählt – Löschen erst nach einer Wahl."""
+        sp = projekt_loeschen._speicher()
+        abgleich.Abgleich(self.con, sp, self.pid).hochladen(alle=True)
+        p = mock.patch.object(projekt_loeschen, "rechner_anzahl", lambda sp=None: None)
+        p.start()
+        self.addCleanup(p.stop)
+        karte = "#e-projekt-loeschen"
+        self.groesse("pc")
+        self.oeffnen("einstellungen-projekt", f"document.querySelector('{karte} .klein-knopf.rot')")
+        self.tab.js(f"document.querySelector('{karte} .klein-knopf.rot').click()")
+        self.warten(f"document.querySelector('{karte} .pl-wahl')")
+        self.assertIsNone(self.tab.js(f"document.querySelector('{karte} .pl-wahl input:checked')"))
+        self.tab.js(f"(() => {{ const x = document.querySelector('{karte} .pl-inhalt input[type=text]'); x.value = 'P';"
+                    " x.dispatchEvent(new Event('input')); })()")
+        los = f"[...document.querySelectorAll('{karte} .pl-inhalt .klein-knopf.rot')].pop()"
+        self.assertTrue(self.tab.js(f"{los}.disabled"))
+        self.tab.js(f"(() => {{ const r = document.querySelector('{karte} .pl-wahl input[value=hier]'); r.checked = true;"
+                    " r.dispatchEvent(new Event('change', {bubbles: true})); })()")
+        self.assertFalse(self.tab.js(f"{los}.disabled"))
 
 
 if __name__ == "__main__":

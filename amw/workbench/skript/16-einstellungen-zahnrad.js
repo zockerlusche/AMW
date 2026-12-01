@@ -354,10 +354,13 @@ async function sichtEinstellungen() {
       /* A2363 Punkt 5 (Marcel 15:56): „1 = nur auf diesem Rechner“ / „2 = überall“ – nur, wenn online etwas liegt; bei einem Rechner 2 */
       const mitOnline = !!(v.online && !v.online.fehler && Object.keys(v.online.zeilen || {}).length);
       const wahl = mitOnline ? el("div", { class: "pl-wahl", role: "radiogroup", "aria-label": t("plo_wahl") },
-        ...[["hier", "plo_wahl_1", !v.vorgabe_ueberall], ["ueberall", "plo_wahl_2", !!v.vorgabe_ueberall]].map(([w, k, an]) =>
+        ...[["hier", "plo_wahl_1", v.vorgabe_ueberall === false], ["ueberall", "plo_wahl_2", v.vorgabe_ueberall === true]].map(([w, k, an]) =>
           el("label", { style: "display:flex;gap:8px;align-items:center;margin:2px 0" },
             el("input", { type: "radio", name: "pl-wo", value: w, ...(an ? { checked: true } : {}) }), t(k)))) : null;
-      eingabe.addEventListener("input", () => { los.disabled = eingabe.value.trim() !== v.projekt; });
+      /* Rechner-Zahl unbekannt (vorgabe_ueberall null): nichts vorgewählt – erst wählen, dann löschen */
+      const pruefen = () => { los.disabled = eingabe.value.trim() !== v.projekt || !!(wahl && !wahl.querySelector("input:checked")); };
+      eingabe.addEventListener("input", pruefen);
+      wahl?.addEventListener("change", pruefen);
       los.addEventListener("click", () => einmalTun("projekt-loeschen", async () => {
         los.disabled = true; eingabe.disabled = true;
         try {

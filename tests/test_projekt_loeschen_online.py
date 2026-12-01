@@ -24,9 +24,9 @@ def _mit_rechner(k):
 
 class Online(unittest.TestCase):
     def setUp(self):
-        alt = abgleich.VERZEICHNIS["projekte"]
+        alt = dict(abgleich.VERZEICHNIS)
         abgleich.VERZEICHNIS["projekte"] = []
-        self.addCleanup(abgleich.VERZEICHNIS.__setitem__, "projekte", alt)
+        self.addCleanup(abgleich.VERZEICHNIS.update, alt)
         self.ordner = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.ordner.cleanup)
         self.con = db.anlegen(os.path.join(self.ordner.name, "amw.db"))
@@ -172,6 +172,27 @@ class Online(unittest.TestCase):
         self.assertEqual((v["rechner"], v["vorgabe_ueberall"]), (2, False))
         projekt_loeschen.loeschen(self.con, self.pid, kern.ENTWICKLER, "Sternenfall")       # ohne Wahl (CLI): Vorgabe gilt
         self.assertEqual(self.zaehlen(self.uid)["projekt"], 1)                                # zwei Rechner → nur hier
+
+    def test_nach_neustart_zaehlt_der_speicher_nicht_das_leere_verzeichnis(self):
+        """TL P1138: nach einem Neustart ist das Verzeichnis leer – die Zahl der Rechner kommt aus dem Speicher selbst."""
+        o = sqlite3.connect(self.online)
+        o.execute("INSERT INTO projekt (uid, name, rechner, gesehen_utc) VALUES ('fremd1', 'Laptop-Projekt', 'LAPTOP', '2026-11-30T10:00:00Z')")
+        o.commit()
+        o.close()
+        abgleich.VERZEICHNIS.update(projekte=[], stand=0.0)
+        v = projekt_loeschen.vorschau(self.con, self.pid)
+        self.assertEqual((v["rechner"], v["vorgabe_ueberall"]), (2, False))
+
+    def test_rechnerzahl_unbekannt_keine_vorwahl_und_ohne_wahl_nur_hier(self):
+        abgleich.VERZEICHNIS.update(projekte=[], stand=0.0)
+        kaputt = mock.Mock()
+        kaputt.ausfuehren.side_effect = OSError("nicht erreichbar")
+        self.assertIsNone(projekt_loeschen.rechner_anzahl(kaputt))
+        with mock.patch.object(projekt_loeschen, "rechner_anzahl", lambda sp=None: None):
+            self.assertIsNone(projekt_loeschen.vorschau(self.con, self.pid)["vorgabe_ueberall"])
+            r = projekt_loeschen.loeschen(self.con, self.pid, kern.ENTWICKLER, "Sternenfall")   # CLI ohne Wahl
+        self.assertTrue(r["online"]["nur_hier"])
+        self.assertEqual(self.zaehlen(self.uid)["projekt"], 1)
 
     def test_ohne_online_speicher_wie_bisher(self):
         with mock.patch.object(projekt_loeschen, "_speicher", lambda: None):

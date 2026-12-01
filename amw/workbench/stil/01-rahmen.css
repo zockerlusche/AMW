@@ -64,6 +64,7 @@ nav .fuss { margin-top: auto; padding: 14px 18px; display: flex; gap: 8px; flex-
 .pw-eintrag.an { background: var(--bernstein-weich); }
 .pw-eintrag b { font: 600 15px var(--titel); letter-spacing: .03em; }
 .pw-eintrag small { display: block; color: var(--leise); font-size: 12px; }
+.pw-eintrag .pw-rest-k { justify-self: end; padding: 4px 8px; color: var(--tinte); }   /* A2363: Rest entfernen – als Knopf erkennbar */
 .pw-zahl { font: 600 12px var(--titel); color: var(--bernstein); white-space: nowrap; }
 .pw-fuss { border-top: 1px solid var(--linie); margin-top: 6px; padding: 8px 10px 4px; display: grid; gap: 4px; }
 .pc-marke { display: inline-block; font: 10.5px var(--titel); letter-spacing: .08em; text-transform: uppercase; padding: 1px 6px; border: 1px solid var(--blau);
@@ -107,6 +108,9 @@ main { overflow-wrap: break-word; }   /* lange Pfade/Adressen brechen um statt �
   border: 1px solid var(--linie); border-radius: 3px; font: inherit; font-size: 14px; }
 .einst input[type=checkbox] { width: 18px; height: 18px; margin-top: 8px; accent-color: var(--bernstein); }
 .einst table.tab input:not([type=checkbox]), .einst table.tab select { min-width: 70px; }
+/* A2363: Wahl „1 = nur hier / 2 = überall“ – Kreis direkt vor dem Text, nicht als breites Eingabefeld */
+.einst .pl-wahl label { justify-content: flex-start; }
+.einst .pl-wahl input[type=radio] { width: 18px; height: 18px; max-width: none; flex: none; margin: 0; padding: 0; accent-color: var(--bernstein); }
 .einst table.tab td { vertical-align: middle; }
 .einst .gesperrt { opacity: .65; }
 @keyframes auf { from { opacity: 0; transform: translateY(6px); } }

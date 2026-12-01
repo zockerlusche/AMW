@@ -125,14 +125,29 @@ def vorschau(con, pid):
     weg, leer = _plan(con, pid)
     return {"projekt": p["name"], "id": p["id"], "zeilen": {t: len(v) for t, v in sorted(weg.items())},
             "geleert": {f"{t}.{s}": len(v) for (t, s), v in sorted(leer.items())}, "ordner": ordner(con, pid),
-            "sperre": sperre(con, pid), "online": online_vorschau(p["uid"]), "rechner": rechner_anzahl(),
-            "vorgabe_ueberall": rechner_anzahl() <= 1}
+            "sperre": sperre(con, pid), "online": online_vorschau(p["uid"]), "rechner": (n := rechner_anzahl()),
+            "vorgabe_ueberall": vorgabe_ueberall(n)}
 
 
-def rechner_anzahl():
-    """A2363 Punkt 5: wie viele Rechner Projekte online führen (dieser mitgezählt) – bei einem ist „2 = überall“ vorgewählt."""
+def rechner_anzahl(sp=None):
+    """A2363 Punkt 5: wie viele Rechner Projekte online führen (dieser mitgezählt) – bei einem ist „2 = überall“ vorgewählt.
+    Fragt den Online-Speicher selbst (das Verzeichnis ist nach einem Neustart noch leer). None = unbekannt (Speicher nicht
+    erreichbar und Verzeichnis noch nie gelesen) – dann wird nichts vorgewählt."""
     from . import abgleich, einstellungen
-    return len({x.get("rechner") for x in abgleich.VERZEICHNIS["projekte"] if x.get("rechner")} | {einstellungen.wert("rechner") or "?"})
+    namen = {x.get("rechner") for x in abgleich.VERZEICHNIS["projekte"] if x.get("rechner")}
+    sp = sp or _speicher()
+    if sp:
+        try:
+            namen |= {z[0] for z in sp.ausfuehren([("SELECT DISTINCT rechner FROM projekt WHERE rechner IS NOT NULL", [])])[0] if z[0]}
+        except (OSError, ValueError, KeyError, sqlite3.Error):
+            if not abgleich.VERZEICHNIS["stand"]:
+                return None
+    return len(namen | {einstellungen.wert("rechner") or "?"})
+
+
+def vorgabe_ueberall(anzahl):
+    """True/False nur bei bekannter Zahl der Rechner; None (unbekannt) → keine Vorwahl, ohne Wahl (CLI) nur hier."""
+    return None if anzahl is None else anzahl <= 1
 
 
 def ordner(con, pid):
@@ -172,7 +187,7 @@ def loeschen(con, pid, von, bestaetigung, ziel=None, ueberall=None):
     """Löscht das Projekt pid ganz aus der Datenbank. bestaetigung: der eingetippte Projektname (genau). ziel: Ort der
     Sicherung (Vorgabe: neben der Datenbank). Rückgabe: Projekt, Sicherung, gelöschte Zeilen je Tabelle, geleerte Verweise,
     Ordner (bleiben), ob der MCP-Schlüssel entfernt wurde. ueberall (A2363 Punkt 5): True = „2 = überall“ (lokal und online),
-    False = „1 = nur auf diesem Rechner“ (der Online-Eintrag bleibt); None = Vorgabe – überall, solange es nur einen Rechner gibt."""
+    False = „1 = nur auf diesem Rechner“ (der Online-Eintrag bleibt); None = Vorgabe – überall, solange es nachweislich nur einen Rechner gibt, sonst nur hier."""
     if not rechte.ist_mensch(von):
         raise kern.AmwFehler("Ein Projekt löscht nur der Mensch (Workbench am PC oder --von Entwickler im eigenen Terminal)")
     p = _projekt(con, pid)
@@ -202,7 +217,7 @@ def loeschen(con, pid, von, bestaetigung, ziel=None, ueberall=None):
         if kaputt:
             raise kern.AmwFehler(f"Löschen abgebrochen, nichts geändert – Fremdschlüssel verletzt {kaputt[:3]}")
     if ueberall is None:
-        ueberall = rechner_anzahl() <= 1
+        ueberall = bool(vorgabe_ueberall(rechner_anzahl()))
     try:                                                              # A2363: auch online – gesichert neben der DB-Sicherung
         online = online_loeschen(p["uid"], _online_ziel(sicherung, p["uid"])) if ueberall else {"nur_hier": True}
     except (OSError, ValueError, KeyError, sqlite3.Error) as e:        # lokal ist es weg; was online bleibt, ist ein Rest

@@ -55,7 +55,8 @@ function projektListe(anker) {
       [mehrRechner ? p.rechner : null, p.halt ? t("pw_halt") : null,
       p.erreichbar === false ? t("pw_weg") : null].some(Boolean) ? el("small", {}, [mehrRechner ? p.rechner : null, p.halt ? t("pw_halt") : null,
       p.erreichbar === false ? t("pw_weg") : null].filter(Boolean).join(" · ")) : null),
-    zahl(fuer(p)));
+    /* A2363 (TL P1138): „Entfernen“ als kleiner Knopf erkennbar – nur am PC, online entfernt man Reste nicht */
+    p.rest ? (API ? el("span") : el("span", { class: "klein-knopf pw-rest-k" }, t("pw_rest_k"))) : zahl(fuer(p)));
   const alleZeile = projekte.length > 1 ? el("button", { class: "pw-eintrag kz-alle" + (zustand.sicht === "projekte" ? " an" : ""), type: "button",
       onclick: () => { hg.remove(); zeige("projekte"); } },
     el("span", { class: "pw-farbe", style: "background:var(--leise)" }), el("span", {}, el("b", {}, t("kz_alle"))),
