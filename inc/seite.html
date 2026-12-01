@@ -109,6 +109,7 @@ nav .fuss { margin-top: auto; padding: 14px 18px; display: flex; gap: 8px; flex-
 .pw-eintrag.an { background: var(--bernstein-weich); }
 .pw-eintrag b { font: 600 15px var(--titel); letter-spacing: .03em; }
 .pw-eintrag small { display: block; color: var(--leise); font-size: 12px; }
+.pw-eintrag .pw-rest-k { justify-self: end; padding: 4px 8px; color: var(--tinte); }   /* A2363: Rest entfernen – als Knopf erkennbar */
 .pw-zahl { font: 600 12px var(--titel); color: var(--bernstein); white-space: nowrap; }
 .pw-fuss { border-top: 1px solid var(--linie); margin-top: 6px; padding: 8px 10px 4px; display: grid; gap: 4px; }
 .pc-marke { display: inline-block; font: 10.5px var(--titel); letter-spacing: .08em; text-transform: uppercase; padding: 1px 6px; border: 1px solid var(--blau);
@@ -152,6 +153,9 @@ main { overflow-wrap: break-word; }   /* lange Pfade/Adressen brechen um statt �
   border: 1px solid var(--linie); border-radius: 3px; font: inherit; font-size: 14px; }
 .einst input[type=checkbox] { width: 18px; height: 18px; margin-top: 8px; accent-color: var(--bernstein); }
 .einst table.tab input:not([type=checkbox]), .einst table.tab select { min-width: 70px; }
+/* A2363: Wahl „1 = nur hier / 2 = überall“ – Kreis direkt vor dem Text, nicht als breites Eingabefeld */
+.einst .pl-wahl label { justify-content: flex-start; }
+.einst .pl-wahl input[type=radio] { width: 18px; height: 18px; max-width: none; flex: none; margin: 0; padding: 0; accent-color: var(--bernstein); }
 .einst table.tab td { vertical-align: middle; }
 .einst .gesperrt { opacity: .65; }
 @keyframes auf { from { opacity: 0; transform: translateY(6px); } }
@@ -2184,7 +2188,9 @@ const TEXTE = {
     kif_offen: "offen", kif_gesperrt: "gesperrt", kia_wartet: "wartet", kia_laeuft: "läuft", kia_fertig: "fertig", kia_fehler: "Fehler",
     kia_abgebrochen: "abgebrochen", k_ki: "KI", k_modell: "Modell", k_lizenz: "Lizenz", k_kommerziell: "Kommerziell", k_freigabe: "Freigabe",
     k_auftraggeber: "Von", k_auftrag: "Auftrag", protokoll: "Protokoll des Dienstes", leer: "(leer)", pw_projekt: "Projekt", pw_waehlen: "Projekt wählen",
-    pw_fragen: "{n} offene Fragen an dich", pw_agenten: "{n} Agenten", pw_agent1: "1 Agent", pw_halt: "angehalten", pw_neu: "Neues Projekt", pw_neu_pc: "Neue Projekte legst du am PC an.",
+    pw_fragen: "{n} offene Fragen an dich", pw_agenten: "{n} Agenten", pw_agent1: "1 Agent", pw_halt: "angehalten", pw_rest: "Rest eines gelöschten Projekts – nur noch online", pw_rest_k: "Entfernen",
+    pw_rest_pc: "Reste entfernst du am PC (Projektwahl der Workbench)", pw_rest_titel: "Reste von {x} entfernen", pw_rest_h: "Das Projekt gibt es auf diesem PC nicht mehr, im Online-Speicher steht aber noch sein Eintrag (Verzeichnis, Ansichten, Briefkasten). Vorher wird alles davon als Datei neben der Datenbank gesichert.", pw_rest_los: "Reste entfernen", pw_rest_ok: "Reste von {x} entfernt", plo_online: "Auch online: Verzeichnis-Eintrag, {n} Datensätze",
+    plo_online_fehler: "Online-Speicher nicht erreichbar ({x}) – lokal wird gelöscht, der Rest online erscheint danach in der Projektwahl zum Entfernen", plo_wahl: "Wo löschen?", plo_wahl_1: "1 = nur auf diesem Rechner", plo_wahl_2: "2 = überall", pw_neu: "Neues Projekt", pw_neu_pc: "Neue Projekte legst du am PC an.",
     npa_link: "Anleitung", h_knopf_h: "Schritt für Schritt erklärt", h_brauchst: "Du brauchst", h_werte: "Diese Werte trägst du ein", h_fehler: "Typische Fehler", h_danach: "Danach",
     h_fragen: "Häufige Fragen", h_fehlt: "Die Hilfe „{x}“ lässt sich gerade nicht laden.", h_nur_de: "Diese Hilfe gibt es bisher nur auf Deutsch.", np_titel: "Neues Projekt", np_h: "Ein Projekt hat eigene Agenten, Regeln, Aufgaben und Dokumente.", np_name: "Name",
     np_ordner: "Projektordner", np_ordner_ph: "z. B. F:\\webshop – muss es schon geben", np_ordner_waehlen: "Ordner wählen …", np_ordner_offen: "Der Ordnerdialog ist offen – einmal anklicken", np_lead: "Lead (Name)", np_lead_h: "leer, wenn du selbst leitest",
@@ -2312,8 +2318,8 @@ const TEXTE = {
     pjw_ergaenzen_ph: "geht als Hinweis an den Planer", pjw_als_hinweis: "Als Hinweis an den Planer", pjw_ok_hinweis: "Hinweis gemerkt – „Überarbeiten lassen“ gibt ihn an den Planer.", pjw_mit_hinweis: "Überarbeiten lassen mit diesem Hinweis", pjw_schliessen: "Schließen", pjw_lt_gegenlesen: "Gegenleser prüft {th} Fassung {f}",
     pjw_lt_grobplaner: "Grob-Planer plant Fassung {f}", pjw_lt_feinplaner: "Feinplaner zerlegt {z} in Pakete", pjw_lt_planer: "Planer der Änderung plant {th} Fassung {f}", pjw_lt_abschluss: "Prüfer gleicht {z} gegen das Konzept ab", pjw_lt_sonst: "Planer arbeitet", pjw_laeuft_gerade: "läuft gerade: {x}",
     pjw_rolle_lead: "Lead", pjw_rolle_co: "Co-Entwickler", pjw_lauf_was: "Gerade", pjw_lauf_dauer: "Dauer", pjw_l_hintergrund: "Im Hintergrund weiterlaufen lassen", n_themen: "Themen",
-    th2_leer: "Noch keine Themen.", th2_waehlen: "Thema wählen.", th2_dich: "wartet auf dich", th2_pruefen: "neu prüfen", th2_arbeit: "in Arbeit", th2_frei: "freigegeben",
-    th2_markiert: "zum Löschen markiert", th2_grund: "wegen: {x}", th2_ja_fehlt: "Ja fehlt noch: {x}", th2_nur_mensch: "Gibst nur du frei (Löschen, Kosten, Schema oder Außenwirkung)", ua_pruefpunkt: "Stand ist gepackt – testen", ua_pruefpunkt_nach: "Stand ist gepackt – testen: „{x}“",
+    th2_leer: "Noch keine Themen.", th2_waehlen: "Thema wählen.", th2_dich: "wartet auf dich", th2_ja: "wartet auf Ja: {x}", th2_pruefen: "neu prüfen", th2_arbeit: "in Arbeit",
+    th2_frei: "freigegeben", th2_markiert: "zum Löschen markiert", th2_grund: "wegen: {x}", th2_nur_mensch: "Gibst nur du frei (Löschen, Kosten, Schema oder Außenwirkung)", ua_pruefpunkt: "Stand ist gepackt – testen", ua_pruefpunkt_nach: "Stand ist gepackt – testen: „{x}“",
     pp_wartet_auf: "wartet auf {x}", ua_bereit: "„{x}“ ist bereit zur Abnahme", ua_gemeldet: "gemeldet von {r}", ua_pruefung: "Prüfung {r} grün", ua_dokument: "Ergebnis {r} abgelegt", ua_offen: "{n} offene Kriterien hakt dein Ja ab",
     ua_offen1: "1 offenes Kriterium hakt dein Ja ab", ua_ja: "Ja", ua_zurueck: "Zurück", ua_nur_pc: "abnehmen am PC", ua_frage: "A{a} „{x}“ abnehmen? Die AMW setzt sie auf fertig.", ua_zurueck_frage: "A{a} zurück – was fehlt noch?",
     ua_ok: "A{a} abgenommen – fertig", ua_ok_zurueck: "A{a} zurück an den Bearbeiter", mk_themen: "Themen", mk_fassung: "Fassung {n}", mk_verweis_fehlt: "{r} gibt es nicht", ab_fertig: "„{x}“ ist fertig – abnehmen",
@@ -2719,7 +2725,9 @@ const TEXTE = {
     kif_offen: "open", kif_gesperrt: "blocked", kia_wartet: "waiting", kia_laeuft: "running", kia_fertig: "done", kia_fehler: "error",
     kia_abgebrochen: "cancelled", k_ki: "AI", k_modell: "Model", k_lizenz: "License", k_kommerziell: "Commercial", k_freigabe: "Approval",
     k_auftraggeber: "By", k_auftrag: "Job", protokoll: "Service log", leer: "(empty)", pw_projekt: "Project", pw_waehlen: "Choose project",
-    pw_fragen: "{n} open questions for you", pw_agenten: "{n} agents", pw_agent1: "1 agent", pw_halt: "halted", pw_neu: "New project", pw_neu_pc: "New projects are created at the PC.",
+    pw_fragen: "{n} open questions for you", pw_agenten: "{n} agents", pw_agent1: "1 agent", pw_halt: "halted", pw_rest: "Leftover of a deleted project – online only", pw_rest_k: "Remove",
+    pw_rest_pc: "Remove leftovers on the PC (workbench project picker)", pw_rest_titel: "Remove leftovers of {x}", pw_rest_h: "This project no longer exists on this PC, but the online store still holds its entry (directory, views, mailbox). Everything of it is first saved as a file next to the database.", pw_rest_los: "Remove leftovers", pw_rest_ok: "Leftovers of {x} removed", plo_online: "Online too: directory entry, {n} records",
+    plo_online_fehler: "Online store unreachable ({x}) – deleted locally; the online leftover then appears in the project picker for removal", plo_wahl: "Delete where?", plo_wahl_1: "1 = only on this computer", plo_wahl_2: "2 = everywhere", pw_neu: "New project", pw_neu_pc: "New projects are created at the PC.",
     npa_link: "Guide", h_knopf_h: "Explained step by step", h_brauchst: "You need", h_werte: "Values to enter", h_fehler: "Common problems", h_danach: "Next",
     h_fragen: "Questions", h_fehlt: "The help “{x}” cannot be loaded right now.", h_nur_de: "This help is available in German only so far.", np_titel: "New project", np_h: "A project has its own agents, rules, tasks and documents.", np_name: "Name",
     np_ordner: "Project folder", np_ordner_ph: "e.g. F:\\webshop – must already exist", np_ordner_waehlen: "Choose folder …", np_ordner_offen: "The folder dialog is open – click it once", np_lead: "Lead (name)", np_lead_h: "empty if you lead yourself",
@@ -2847,8 +2855,8 @@ const TEXTE = {
     pjw_ergaenzen_ph: "goes to the planner as a note", pjw_als_hinweis: "Send as note to the planner", pjw_ok_hinweis: "Note kept – “Have it revised” passes it to the planner.", pjw_mit_hinweis: "Have it revised with this note", pjw_schliessen: "Close", pjw_lt_gegenlesen: "Reviewer checks {th} version {f}",
     pjw_lt_grobplaner: "Rough planner plans version {f}", pjw_lt_feinplaner: "Detail planner splits {z} into packages", pjw_lt_planer: "Change planner plans {th} version {f}", pjw_lt_abschluss: "Checker compares {z} with the concept", pjw_lt_sonst: "Planner is working", pjw_laeuft_gerade: "running now: {x}",
     pjw_rolle_lead: "lead", pjw_rolle_co: "co-developer", pjw_lauf_was: "Now", pjw_lauf_dauer: "Duration", pjw_l_hintergrund: "Let it run in the background", n_themen: "Topics",
-    th2_leer: "No topics yet.", th2_waehlen: "Pick a topic.", th2_dich: "waiting for you", th2_pruefen: "check again", th2_arbeit: "in progress", th2_frei: "approved",
-    th2_markiert: "marked for deletion", th2_grund: "because of: {x}", th2_ja_fehlt: "Still missing a yes from: {x}", th2_nur_mensch: "Only you approve this (deletion, cost, schema or external effect)", ua_pruefpunkt: "Build is packed – please test", ua_pruefpunkt_nach: "Build is packed – please test: “{x}”",
+    th2_leer: "No topics yet.", th2_waehlen: "Pick a topic.", th2_dich: "waiting for you", th2_ja: "waiting for a yes from: {x}", th2_pruefen: "check again", th2_arbeit: "in progress",
+    th2_frei: "approved", th2_markiert: "marked for deletion", th2_grund: "because of: {x}", th2_nur_mensch: "Only you approve this (deletion, cost, schema or external effect)", ua_pruefpunkt: "Build is packed – please test", ua_pruefpunkt_nach: "Build is packed – please test: “{x}”",
     pp_wartet_auf: "waiting for {x}", ua_bereit: "“{x}” is ready for your acceptance", ua_gemeldet: "reported by {r}", ua_pruefung: "review {r} green", ua_dokument: "result {r} filed", ua_offen: "your yes ticks {n} open criteria",
     ua_offen1: "your yes ticks 1 open criterion", ua_ja: "Yes", ua_zurueck: "Send back", ua_nur_pc: "accept on the PC", ua_frage: "Accept A{a} “{x}”? AMW sets it to done.", ua_zurueck_frage: "Send A{a} back – what is still missing?",
     ua_ok: "A{a} accepted – done", ua_ok_zurueck: "A{a} sent back to the assignee", mk_themen: "Topics", mk_fassung: "version {n}", mk_verweis_fehlt: "{r} does not exist", ab_fertig: "“{x}” is done – accept",
@@ -3219,6 +3227,7 @@ function projektListe(anker) {
   const mehrRechner = new Set(projekte.map(x => x.rechner).filter(Boolean)).size > 1;
   /* fremd = Projekt eines anderen Rechners: am PC über die Online-Seite (dort auch dirigierbar), online wie jedes andere */
   const oeffnen = p => { hg.remove(); if (p.uid === projekt) { if (zustand.sicht === "projekte") zeige("start"); return; }
+    if (p.rest) { if (API) toast(t("pw_rest_pc"), true); else restDialog(p); return; }   /* A2363: Rest eines gelöschten Projekts */
     if (!p.fern) projektWechseln(p.uid);
     else if (p.online) window.open(p.online, "_blank", "noopener");
     else toast(t("pw_fern_ohne_link"), true); };
@@ -3229,10 +3238,12 @@ function projektListe(anker) {
   const eintrag = p => el("button", { class: "pw-eintrag" + (p.uid === projekt && zustand.sicht !== "projekte" ? " an" : ""), type: "button",
       "data-uid": p.uid, onclick: () => oeffnen(p) },
     el("span", { class: "pw-farbe", style: `background:${farbe(p)}` }),
-    el("span", {}, el("b", {}, p.name, p.fern ? " ↗" : ""), [mehrRechner ? p.rechner : null, p.halt ? t("pw_halt") : null,
+    el("span", {}, el("b", {}, p.name, p.fern && !p.rest ? " ↗" : ""), p.rest ? el("small", {}, t("pw_rest")) :
+      [mehrRechner ? p.rechner : null, p.halt ? t("pw_halt") : null,
       p.erreichbar === false ? t("pw_weg") : null].some(Boolean) ? el("small", {}, [mehrRechner ? p.rechner : null, p.halt ? t("pw_halt") : null,
       p.erreichbar === false ? t("pw_weg") : null].filter(Boolean).join(" · ")) : null),
-    zahl(fuer(p)));
+    /* A2363 (TL P1138): „Entfernen“ als kleiner Knopf erkennbar – nur am PC, online entfernt man Reste nicht */
+    p.rest ? (API ? el("span") : el("span", { class: "klein-knopf pw-rest-k" }, t("pw_rest_k"))) : zahl(fuer(p)));
   const alleZeile = projekte.length > 1 ? el("button", { class: "pw-eintrag kz-alle" + (zustand.sicht === "projekte" ? " an" : ""), type: "button",
       onclick: () => { hg.remove(); zeige("projekte"); } },
     el("span", { class: "pw-farbe", style: "background:var(--leise)" }), el("span", {}, el("b", {}, t("kz_alle"))),
@@ -3248,6 +3259,25 @@ function projektListe(anker) {
   const hg = el("div", { class: "dialog-hg pw-hg", onclick: e => { if (e.target === hg) hg.remove(); } }, liste);
   document.body.append(hg);
   (liste.querySelector(".pw-eintrag.an") || liste.querySelector(".pw-eintrag"))?.focus();
+}
+/* A2363: Reste eines gelöschten Projekts im Online-Speicher entfernen – dieselbe Abfrage mit dem Namen wie beim Löschen; der
+   Mensch klickt, vorher wird gesichert (KR17). */
+function restDialog(p) {
+  const eingabe = el("input", { type: "text", autocomplete: "off", spellcheck: "false", placeholder: p.name, "aria-label": t("plo_eintippen", { x: p.name }) });
+  const meldung = el("div", { class: "pl-meldung" });
+  const los = el("button", { class: "klein-knopf rot", type: "button", disabled: true, onclick: async () => {
+    los.disabled = true; eingabe.disabled = true;
+    try {
+      const r = await schicken("/api/projekt/rest-entfernen", { uid: p.uid, bestaetigung: eingabe.value.trim() });
+      meldung.replaceChildren(...String(r.text || "").split("\n").filter(z => z.trim()).map(z => el("p", { style: "margin:0 0 4px;overflow-wrap:anywhere" }, z)));
+      toast(t("pw_rest_ok", { x: p.name }));
+      projekte = projekte.filter(x => x.uid !== p.uid);
+    } catch (e) { toast(t("fehler", { x: e.message }), true); eingabe.disabled = false; los.disabled = eingabe.value.trim() !== p.name; }
+  } }, t("pw_rest_los"));
+  eingabe.addEventListener("input", () => { los.disabled = eingabe.value.trim() !== p.name; });
+  dialog(t("pw_rest_titel", { x: p.name }), el("div", { class: "pw-rest" }, el("p", { class: "leise" }, t("pw_rest_h")),
+    el("label", {}, t("plo_eintippen", { x: p.name })), eingabe, el("div", { class: "aktionen" }, los), meldung));
+  eingabe.focus();
 }
 /* Schritt-für-Schritt-Hilfe – ein Baustein für alle Themen. Inhalt: doc/hilfe/<thema>.md (Deutsch) und doc/hilfe/en/
    (Englisch) in festem Aufbau; am PC und online unter derselben Adresse hilfe/<thema>.<sprache>.json (→ amw/hilfen.py,
@@ -5196,7 +5226,7 @@ async function themaDialog(id) {
 }
 /* A1896 (D1319, W2429–W2431): Themen – ein Status je Thema, der Text als Ganzes, nur die gerade möglichen Handlungen.
    Was intern zwischen AMW und Agenten läuft (Beschlüsse, Gegenlesen, Fassungen), zeigt diese Ansicht nicht. Handy: erst die Liste. */
-const TH_VORRANG = ["markiert", "dich", "pruefen", "frei", "arbeit"];          /* D1326 A16: die Sortierung folgt dem Vorrang */
+const TH_VORRANG = ["markiert", "dich", "ja", "pruefen", "frei", "arbeit"];   /* A2351: „ja“ = wartet auf das Ja des Prüfers */          /* D1326 A16: die Sortierung folgt dem Vorrang */
 const thRang = z => TH_VORRANG.indexOf(z.markiert ? "markiert" : z.status);
 async function sichtThemen() {
   const m = rahmen(t("n_themen"));
@@ -5229,7 +5259,7 @@ async function sichtThemen() {
   let offen = zustand.themaOffen ?? (schmal ? null : liste[0].id);                     /* Auflage (a): am Handy zuerst die Liste */
   const raster = el("div", { class: "th-raster" + (zustand.themaOffen ? " offen" : "") });
   const links = el("div", { class: "th-liste" }), rechts = el("div", { class: "th-thema" });
-  const etikett = z => el("span", { class: "th-status " + (z.markiert ? "loeschen" : z.status) }, z.markiert ? t("th2_markiert") : t("th2_" + z.status));
+  const etikett = z => el("span", { class: "th-status " + (z.markiert ? "loeschen" : z.status) }, z.markiert ? t("th2_markiert") : thStatus(z));
   const zeichneListe = () => links.replaceChildren(...liste.map(x => el("div", {
     class: "th-zeile" + (x.id === offen ? " gewaehlt" : "") + (x.zustand.markiert ? " markiert" : ""), "data-th": x.id,
     onclick: () => { offen = x.id; zustand.themaOffen = x.id; raster.classList.add("offen"); zeichneListe(); zeichneThema(); } },
@@ -5277,13 +5307,13 @@ async function sichtThemen() {
       el("div", { class: "th-kopf" }, el("button", { class: "klein-knopf th-zur-liste", type: "button",
         onclick: () => { zustand.themaOffen = null; offen = null; raster.classList.remove("offen"); zeichneListe(); } }, "‹ " + t("n_themen")),
         el("h2", {}, s.name), etikett(z)),
+      el("div", { class: "th-knoepfe" }, ...knoepfe), kasten,                                  /* A2351: Knöpfe gleich unter der Statuszeile, am Handy vor allem anderen */
       z.grund ? el("div", { class: "th-grund" }, t("th2_grund", { x: z.grund })) : null,           /* Auflage (c): Grund als Fakt */
-      (z.ja_fehlt || []).length ? el("div", { class: "th-grund" }, t("th2_ja_fehlt", { x: z.ja_fehlt.join(", ") })) : null,   /* A1937 */
       z.nur_mensch ? el("div", { class: "th-grund" }, t("th2_nur_mensch")) : null,
       z.gegenlesen ? el("div", { class: "th-grund" }, thLiest(z.gegenlesen)) : null,                /* A1914: wer, seit wann */
       z.einwaende_offen ? el("div", { class: "th-grund th-einwaende" }, thEinw(z.einwaende_offen)) : null,   /* A2305: kein Knopf, der Pfleger ist dran */
       !z.gegenlesen && s.gegengelesen ? el("details", { class: "th-gegengelesen", "data-th-gegen": s.gegengelesen.fassung,   /* A1914: danach das Ergebnis */
-        open: s.gegengelesen.offen || s.gegengelesen.antwort ? true : null },                  /* A2305: Einwände offen oder beantwortet – gleich sichtbar */
+        open: s.gegengelesen.offen ? true : null },                                            /* A2305, A2351: offene Einwände gleich sichtbar, beantwortete zugeklappt */
         el("summary", { class: "sehrleise" }, t("th2_gegengelesen", { n: s.gegengelesen.fassung, m: s.gegengelesen.modell || "–",
           k: typeof s.gegengelesen.usd === "number" ? s.gegengelesen.usd.toFixed(2) + " $" : t("th2_kosten_unbekannt") })),
         s.gegengelesen.fehler ? el("p", { class: "leise" }, t("th2_gegen_fehler", { x: s.gegengelesen.fehler }))
@@ -5291,7 +5321,6 @@ async function sichtThemen() {
         s.gegengelesen.antwort ? el("div", { class: "th-antwort", "data-th-antwort": "1" },                /* A2305: Antwort des Pflegers */
           el("div", { class: "sehrleise" }, t("th2_antwort", { v: s.gegengelesen.antwort.von })),
           el("div", { class: "md" }, markdown(s.gegengelesen.antwort.text || ""))) : null) : null,
-      el("div", { class: "th-knoepfe" }, ...knoepfe), kasten,
       el("div", { class: "th-text md" }, text ? markdown(text) : el("p", { class: "leise" }, t("th2_ohne_text")))].filter(Boolean));
   }
   zeichneListe(); zeichneThema();
@@ -5384,7 +5413,7 @@ function pwKonzept(d) {
       API ? null : el("div", { class: "aktionen" }, pwKnopf(t("bst_weg"), bestandDialog))))];
   const teile = [el("div", { class: "pjw-liste" }, k.themen.map(x => el("div", { class: "pjw-zeile", "data-th": x.id, onclick: () => pwOeffne({ art: "thema", id: x.id }) },
     el("span", { class: "pjw-nr" }, `TH${x.id}`), el("span", {}, x.name),
-    pwStatus(x.markiert ? t("th2_markiert") : t("th2_" + (x.status || "arbeit")), x.status === "dich" ? "dran" : x.status === "frei" ? "frei" : ""))))];
+    pwStatus(x.markiert ? t("th2_markiert") : thStatus({ ...x, status: x.status || "arbeit" }), x.status === "dich" ? "dran" : x.status === "frei" ? "frei" : ""))))];
   if (!k.zu) teile.push(el("div", { class: "leise" }, t("pjw_k_erst", { n: k.n, g: k.g }), " ",
     el("a", { class: "verweis", href: "#themen", onclick: e => { e.preventDefault(); zeige("themen"); } }, t("pjw_zu_themen"))));
   else if (k.bestand) teile.push(el("div", { class: "leise" }, pwN("pjw_k_bestand", k.bestand)));   /* A2061: A2030 kennt keine Übernahme */
@@ -5778,6 +5807,10 @@ function pwAuftragMehr(p) {
 }
 function pwOeffne(was) { zustand.pwFenster = was; pwFensterZeichnen(); }
 /* Grund ohne Freigeben-Knopf in einem Satz – Themen-Seite und Projektweg (A2345) zeigen dieselben Texte */
+/* A2351 (W2527): Status eines Themas als Wort – „wartet auf Ja: Lead“ nennt, wessen Ja vor dem Menschen fehlt (kein Knopf bis dahin) */
+function thStatus(z) {
+  return z.status === "ja" ? t("th2_ja", { x: (z.ja_warten || []).map(r => r === "co" ? t("co_entwickler") : "Lead").join(", ") }) : t("th2_" + z.status);
+}
 function thLiest(g) { return t("th2_gegenlesen", { z: new Date(g.seit_utc).toLocaleTimeString(gebiet(), { hour: "2-digit", minute: "2-digit" }) }); }
 function thEinw(e) {
   return e.an_dich ? t("th2_einwaende_an_dich", { n: e.anzahl })                                           /* TH163 F4 (c) */
@@ -5833,7 +5866,7 @@ function pwFensterZeichnen() {
     el("div", { class: "pjw-felder" }, felder.flatMap(([k, v]) => [el("span", {}, k), el("span", {}, v)]))];
   if (w.art === "thema") {
     const x = d.konzept.themen.find(y => y.id === w.id) || {};
-    if ((x.ja_fehlt || []).length) teile.push(el("div", { class: "th-grund" }, t("th2_ja_fehlt", { x: x.ja_fehlt.join(", ") })));   /* A2331: nur angezeigt */
+    if (x.status === "ja") teile.push(el("div", { class: "th-grund" }, thStatus(x)));          /* A2351 (W2527, ersetzt A2331): wer vor dem Menschen dran ist */
     if (x.gegenlesen) teile.push(el("div", { class: "th-grund" }, thLiest(x.gegenlesen)));                  /* A2345: warum (noch) kein Knopf */
     if (x.einwaende_offen) teile.push(el("div", { class: "th-grund th-einwaende" }, thEinw(x.einwaende_offen)));
     if (x.freigeben && !API) teile.push(pwHandlungen(pwKnopf(t("th2_h_freigeben"), async () => {   /* A2331: der Mensch gibt auch im Projektweg frei */
@@ -8641,11 +8674,21 @@ async function sichtEinstellungen() {
       const n = Object.values(v.zeilen || {}).reduce((a, b) => a + b, 0);
       const eingabe = el("input", { type: "text", autocomplete: "off", spellcheck: "false", placeholder: v.projekt, "aria-label": t("plo_eintippen", { x: v.projekt }) });
       const los = el("button", { class: "klein-knopf rot", type: "button", disabled: true }, t("plo_los", { x: v.projekt }));
-      eingabe.addEventListener("input", () => { los.disabled = eingabe.value.trim() !== v.projekt; });
+      /* A2363 Punkt 5 (Marcel 15:56): „1 = nur auf diesem Rechner“ / „2 = überall“ – nur, wenn online etwas liegt; bei einem Rechner 2 */
+      const mitOnline = !!(v.online && !v.online.fehler && Object.keys(v.online.zeilen || {}).length);
+      const wahl = mitOnline ? el("div", { class: "pl-wahl", role: "radiogroup", "aria-label": t("plo_wahl") },
+        ...[["hier", "plo_wahl_1", v.vorgabe_ueberall === false], ["ueberall", "plo_wahl_2", v.vorgabe_ueberall === true]].map(([w, k, an]) =>
+          el("label", { style: "display:flex;gap:8px;align-items:center;margin:2px 0" },
+            el("input", { type: "radio", name: "pl-wo", value: w, ...(an ? { checked: true } : {}) }), t(k)))) : null;
+      /* Rechner-Zahl unbekannt (vorgabe_ueberall null): nichts vorgewählt – erst wählen, dann löschen */
+      const pruefen = () => { los.disabled = eingabe.value.trim() !== v.projekt || !!(wahl && !wahl.querySelector("input:checked")); };
+      eingabe.addEventListener("input", pruefen);
+      wahl?.addEventListener("change", pruefen);
       los.addEventListener("click", () => einmalTun("projekt-loeschen", async () => {
         los.disabled = true; eingabe.disabled = true;
         try {
-          const r = await schicken("/api/projekt/loeschen", { bestaetigung: eingabe.value.trim() });
+          const wo = wahl?.querySelector("input:checked")?.value;
+          const r = await schicken("/api/projekt/loeschen", { bestaetigung: eingabe.value.trim(), ...(wo ? { ueberall: wo === "ueberall" } : {}) });
           try { localStorage.removeItem("amw-projekt"); } catch (e) {}
           toast(t("plo_ok", { x: r.projekt }));
           inhalt.replaceChildren(el("div", { class: "pl-meldung" }, ...String(r.text || "").split("\n").filter(z => z.trim())
@@ -8658,6 +8701,10 @@ async function sichtEinstellungen() {
           ...Object.entries(v.zeilen || {}).sort((a, b) => b[1] - a[1]).map(([tab, z]) => el("div", { class: "sehrleise" }, `${tab}: ${z}`))),
         ...(Object.keys(v.geleert || {}).length ? [el("p", { class: "leise", style: "margin:0 0 6px;font-size:12px" },
           t("plo_geleert", { n: Object.values(v.geleert).reduce((a, b) => a + b, 0) }))] : []),
+        /* A2363: was online zum Projekt liegt, gehört zum selben Löschen */
+        ...(v.online?.fehler ? [el("p", { class: "leise", style: "margin:0 0 6px;font-size:12px" }, t("plo_online_fehler", { x: v.online.fehler }))]
+          : v.online && Object.keys(v.online.zeilen || {}).length ? [el("p", { class: "pl-online", style: "margin:0 0 6px" },
+            t("plo_online", { n: Object.values(v.online.zeilen).reduce((a, b) => a + b, 0) })), wahl] : []),
         ...(v.ordner || []).map(o => el("div", { class: "sehrleise", style: "font-size:12px" },
           t({ mcp_schluessel: "plo_schluessel", projektordner: "plo_projektordner", dokumente: "plo_dokumente" }[o.was] || "plo_bleibt", { x: o.pfad }))),
         el("p", { class: "leise", style: "margin:8px 0" }, t("plo_sicherung")),
@@ -9050,7 +9097,7 @@ function lsZeitplan(l) {
 /* A2170 (TH157 F7): die Lead-Aufgaben – was der Lead nacheinander abarbeitet; die zugeteilte vorn, gelesene warten auf den Lauf */
 /* vorne nur die Nummer, die ein Mensch kennt: P… bzw. M…; der Planungs-Weckruf heißt „Planung“ (sein Schlüssel ist intern) */
 function lsLeadRef(x) {
-  return x.art === "planung" ? t("lst_la_planung") : x.art === "meilenstein" ? x.schluessel.split("-")[0] : x.schluessel;
+  return x.art === "planung" ? t("lst_la_planung") : x.art === "meilenstein" || x.art === "thema_ja" ? x.schluessel.split("-")[0] : x.schluessel;   /* A2351: TH…, nicht TH…-F8 */
 }
 const LS_LEAD_ERST = 6;                              /* wie „Für dich“ (A2113): höchstens 6, die übrigen hinter „n weitere ›“ (Lead #34945) */
 function lsLeadAufgaben(l) {
