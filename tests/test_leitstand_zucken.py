@@ -1,0 +1,68 @@
+"""A2366 (Nachtrag A2217, Marcel 18:30, Fotos D2623–D2626): der Leitstand zuckt im Takt nicht. Mit langsamen Abrufen (2,5 s je
+/api/…, wie echte Daten 1–4 s) drei stille Takt-Runden: alle 100 ms an der sichtbaren Seite messen – nie ein Platzhalter („Lädt …“,
+„…“: Klasse platz/ls-platz), die Seitenhöhe bleibt gleich, die Scroll-Stelle auch. Der stille Neubau ist erst fertig, wenn seine
+Abrufe fertig sind (TH156 Regel 10)."""
+import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
+from unittest import mock
+
+from amw import db
+from tests.test_a2214_jetzt_seite import Jetzt
+from tests.test_leitstand_scroll import FERTIG
+
+LANGSAM = """{ const f = window.__fetchEcht ||= window.fetch;
+  window.fetch = function (u, ...r) { return String(u).includes('/api/') ? new Promise(ok => setTimeout(ok, 2500)).then(() => f.call(this, u, ...r))
+    : f.call(this, u, ...r); }; } true"""
+MESSEN = """(() => { const sicht = () => document.querySelector('main:not([aria-hidden])');
+  window.__proben = []; clearInterval(window.__messUhr);
+  window.__messUhr = setInterval(() => { const m = sicht();
+    window.__proben.push({ platz: [...m.querySelectorAll('.platz, .ls-platz')].map(e => e.className + ': ' + e.textContent.trim().slice(0, 30)),
+      laedt: m.innerText.includes('Lädt'), hoehe: m.scrollHeight, lage: [m.scrollTop, Math.round(scrollY)] }); }, 100);
+  return true; })()"""
+RUNDEN = """(async () => { window.__runden = 0;
+  for (let i = 0; i < 3; i++) { zustand.leitstand = null; zustand.leitstandSystem = null;   // jede Runde holt wie bei neuem Stempel
+    await zeige('start', true); window.__runden = i + 1; }
+  })(); true"""
+
+
+class Zucken(Jetzt):
+    def setUp(self):
+        super().setUp()
+        p = mock.patch("amw.platte.laufwerke", return_value=[])                  # nicht das echte Laufwerk dieses PCs
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_alle_drei_still_und_hintergrund(self):
+        self.skipTest("geerbt – läuft in test_a2214_jetzt_seite")
+
+    def test_langsame_abrufe_kein_platzhalter_keine_hoehe(self):
+        for g in ("pc", "handy"):
+            with self.subTest(g=g):
+                self.groesse(g)
+                self.oeffnen("start", FERTIG)
+                self.stabil(FERTIG)
+                self.tab.js("document.querySelector('.ls-ablauf').scrollIntoView({ block: 'start' }); true")
+                self.assertFalse(self.tab.js("!!document.querySelector('#inhalt .platz, #inhalt .ls-platz')"), g)   # nach dem ersten Laden gefüllt
+                self.tab.js(LANGSAM)
+                self.tab.js("window.__stoerfreiEcht ||= stoerfrei; stoerfrei = () => false; true")   # nur unsere Runden, nicht der 15-s-Takt
+                try:
+                    self.assertTrue(self.tab.js(MESSEN))
+                    for i in range(3):
+                        with db.schreiben(self.con):
+                            self.con.execute("UPDATE aufgabe SET titel = ? WHERE id = ?", (f"Anmeldung {g} {i}", self.a["CC1"]))
+                    self.tab.js(RUNDEN)
+                    self.warten("window.__runden === 3", 90)
+                    self.tab.js("clearInterval(window.__messUhr); true")
+                    proben = self.tab.js("window.__proben")
+                    self.assertGreater(len(proben), 50, g)                                  # wirklich über alle Runden gemessen
+                    mit_platz = [p for p in proben if p["platz"] or p["laedt"]]
+                    self.assertEqual(mit_platz[:3], [], g)                                  # nie ein Platzhalter sichtbar
+                    self.assertEqual(sorted({p["hoehe"] for p in proben}), [proben[0]["hoehe"]], g)     # Höhe gleich
+                    self.assertEqual({tuple(p["lage"]) for p in proben}, {tuple(proben[0]["lage"])}, g)   # Scroll-Stelle gleich
+                    self.assertFalse(self.tab.js("!!document.querySelector('main[aria-hidden]')"), g)
+                finally:
+                    self.tab.js("clearInterval(window.__messUhr); stoerfrei = window.__stoerfreiEcht; window.fetch = window.__fetchEcht; true")
+
+
+if __name__ == "__main__":
+    import unittest
+    unittest.main()

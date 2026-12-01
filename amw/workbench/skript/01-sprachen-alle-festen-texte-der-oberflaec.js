@@ -59,12 +59,20 @@ let gedrueckt = 0;
 window.addEventListener("pointerdown", () => { gedrueckt = Date.now(); }, true);
 for (const art of ["pointerup", "pointercancel"]) window.addEventListener(art, () => { setTimeout(() => { gedrueckt = 0; }, 0); }, true);
 const haeltGedrueckt = () => gedrueckt > 0 && Date.now() - gedrueckt < 3000;
+/* A2366: offene Abrufe je Lade-Nummer – der stille Neubau (lsRuhig) ist erst fertig, wenn seine Abrufe fertig sind */
+const holenOffen = new Map();
 async function holen(weg, p = projekt) {
   const nr = wechselNr;
-  let d;
-  try { d = await abrufen(weg, p); } catch (e) { if (nr === wechselNr) throw e; return veraltet(); }   /* auch Fehler der alten Seite nicht zeigen */
-  while (haeltGedrueckt()) await new Promise(r => setTimeout(r, 60));     /* A2117: die Antwort kam mitten im Drücken */
-  return nr === wechselNr ? d : veraltet();
+  holenOffen.set(nr, (holenOffen.get(nr) || 0) + 1);
+  try {
+    let d;
+    try { d = await abrufen(weg, p); } catch (e) { if (nr === wechselNr) throw e; return veraltet(); }   /* auch Fehler der alten Seite nicht zeigen */
+    while (haeltGedrueckt()) await new Promise(r => setTimeout(r, 60));     /* A2117: die Antwort kam mitten im Drücken */
+    return nr === wechselNr ? d : veraltet();
+  } finally {
+    const n = holenOffen.get(nr) - 1;
+    if (n > 0) holenOffen.set(nr, n); else holenOffen.delete(nr);
+  }
 }
 /* Ladeanzeige (A1676, Marcel W2076, F5341 A): das AMW-Logo, die zwei Kreise wandern auf den Linien des Schriftzugs, der
    Farbverlauf zieht mit. Erscheint erst nach 0,3 s (kurze Abrufe flackern nicht); bei „Bewegung reduzieren“ nur sanftes

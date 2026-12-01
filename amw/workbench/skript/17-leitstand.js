@@ -446,7 +446,7 @@ async function sichtLeitstand(d, m) {
    Kopie von #inhalt; danach wandern nur die geänderten Teile in die sichtbare Seite (Vergleich je Knoten mit isEqualNode, gleiche
    Behälter werden innen weiter verglichen). Was gleich bleibt, bleibt dasselbe Element: Scroll-Stelle, aufgeklappte Abschnitte,
    ein offenes Seitenfenster und der Fokus bleiben. Spät nachgeladene Teile (z. B. „Seit du weg warst“) wartet sie kurz ab. */
-const LS_RUHE_MS = 150, LS_HOECHSTENS_MS = 2000, LS_TIEFE = 8;
+const LS_RUHE_MS = 150, LS_TIEFE = 8;
 /* Einheiten werden nur als Ganzes getauscht, nie innen: ihre Knöpfe greifen auf die eigene Karte bzw. Zeile zu (L4761: ein neuer
    „Parken“-Knopf in einer alten Karte versteckte die neue, unsichtbare Karte) – Karten, Zeilen von „Für dich“, Knöpfe, Links. */
 const LS_EINHEIT_TAG = new Set(["BUTTON", "A", "LABEL", "SUMMARY", "INPUT", "SELECT", "TEXTAREA", "FORM"]);
@@ -476,14 +476,22 @@ function lsSchatten() {
   echt.removeAttribute("id"); s.id = "inhalt"; echt.after(s);
   return { echt, s };
 }
-function lsRuhig(s) {                                   /* fertig, wenn LS_RUHE_MS nichts mehr dazukam – höchstens LS_HOECHSTENS_MS */
+/* A2366 (Marcel 18:30, D2623–D2626): fertig erst, wenn keine Abrufe des Neubaus (Lade-Nummer nr) mehr offen sind und danach LS_RUHE_MS
+   nichts mehr dazukam. Vorher galt „150 ms ruhig“ schon während langsamer Abrufe – dann wanderten die Platzhalter („Lädt …“) in die
+   sichtbare Seite. Keine eigene Obergrenze mehr: endet der Neubau nie, bricht die Wache (LS_GRENZE_MS) ab und die Seite bleibt, wie sie ist. */
+function lsRuhig(s, nr, gilt) {
   return new Promise(fertig => {
-    let uhr = setTimeout(ende, LS_RUHE_MS); const grenze = setTimeout(ende, LS_HOECHSTENS_MS);
-    const b = new MutationObserver(() => { clearTimeout(uhr); uhr = setTimeout(ende, LS_RUHE_MS); });
+    let zuletzt = Date.now();
+    const b = new MutationObserver(() => { zuletzt = Date.now(); });
     b.observe(s, { childList: true, subtree: true, attributes: true, characterData: true });
-    function ende() { b.disconnect(); clearTimeout(uhr); clearTimeout(grenze); fertig(); }
+    const uhr = setInterval(() => {
+      if (gilt() && (holenOffen.get(nr) || Date.now() - zuletzt < LS_RUHE_MS)) return;
+      clearInterval(uhr); b.disconnect(); fertig();
+    }, 50);
   });
 }
+/* A2366: nie einen gefüllten Teil gegen einen Platzhalter tauschen (Schutz, falls ein Block doch noch leer ist) */
+const lsPlatz = x => x.nodeType === 1 && x.matches(".platz, .ls-platz");
 function lsAbgleich(alt, neu, tiefe = 0) {
   const bleibt = [...alt.children].filter(x => x.id === "ls-fenster");          /* offenes Seitenfenster gehört nicht zum Neubau */
   const A = [...alt.childNodes].filter(x => !bleibt.includes(x)), N = [...neu.childNodes];
@@ -492,7 +500,7 @@ function lsAbgleich(alt, neu, tiefe = 0) {
     if (!n) { if (!lsBearbeitet(a)) a.remove(); continue; }
     if (!a) { bleibt.length ? bleibt[0].before(n) : alt.append(n); continue; }
     if (a.nodeName === "DETAILS" && n.nodeName === "DETAILS") n.open = a.open;    /* aufgeklappt bleibt aufgeklappt */
-    if (a.isEqualNode(n)) continue;
+    if (a.isEqualNode(n) || (lsPlatz(n) && !lsPlatz(a))) continue;
     const gleicheHuelle = a.nodeType === 1 && n.nodeType === 1 && a.nodeName === n.nodeName && a.attributes.length === n.attributes.length
       && [...a.attributes].every(x => n.getAttribute(x.name) === x.value) && a.childNodes.length && n.childNodes.length;
     if (gleicheHuelle && tiefe < LS_TIEFE && !lsEinheit(a)) lsAbgleich(a, n, tiefe + 1);
@@ -513,10 +521,12 @@ async function lsStillTauschen(zeichnen) {
   lsTauschAbbrechen();
   const t0 = lsTausch = lsSchatten(), { echt, s } = t0;
   const wache = setTimeout(() => { if (lsTausch === t0) lsTauschAbbrechen(); }, LS_GRENZE_MS);
-  try { await zeichnen(); clearTimeout(wache); await lsRuhig(s); }
+  let gut = false;                                       /* A2366: wirft der Neubau, wird nichts getauscht – die Seite bleibt */
+  try { await zeichnen(); await lsRuhig(s, wechselNr, () => lsTausch === t0); gut = true; }
   finally {
     clearTimeout(wache);
-    if (lsTausch === t0) {
+    if (lsTausch === t0 && !gut) lsTauschAbbrechen();
+    else if (lsTausch === t0) {
       lsTausch = null; s.removeAttribute("id"); echt.id = "inhalt"; echt.className = s.className;
       lsAbgleich(echt, s); s.remove();
     const k = echt.querySelector(":scope > .seitenkopf");                      /* die Größe des Seitenkopfs wieder am sichtbaren messen */
