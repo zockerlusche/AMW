@@ -135,7 +135,7 @@ class Abrufe(Grund):
     # Werte nur aus der Datenbank – die übrigen hängen an Uhr, Arbeitsspeicher oder Platte und dürfen um eine Sekunde abweichen
     NUR_DB = {"/api/start": ("fragen", "fragen_anzahl", "an_dich", "eingang", "zaehler", "planung_wartet", "stand", "fuer_dich",
                              "themen_fuer_dich", "bogen_nr", "halt", "ende", "zur_abnahme", "aufgaben_zur_abnahme", "pruefpunkte"),
-              "/api/leitstand": ("entscheidungen", "lead_aufgaben"),
+              "/api/leitstand": ("zuletzt",),                                   # A2374: entscheidungen, lead_aufgaben entfallen
               "/api/leitstand_system": ("abschluss", "konzept", "fehlt")}
 
     def setUp(self):
