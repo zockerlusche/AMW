@@ -70,18 +70,22 @@ def ist_browser(pfad):
 # eine seit der Basis geänderte Datei berühren. Der Befehl bleibt derselbe – der Lauf zählt weiter als Gesamtlauf. Zuordnung ohne
 # Handliste: ein amw-Modul über seinen Namen im Testmodul (Import), eine Workbench-Datei über die Seiten, die sie zeichnet
 # (function sichtX; ohne eigene Seite über den Dateinamen) und die das Testmodul besucht („betrieb“, #betrieb). Die Testlauf-Mechanik
-# und gemeinsame Seiten-Bausteine (Skript ohne eigene Seite, Stil, Seitenbau, seite.html, Texte – Klick-Tests prüfen Texte) und jede
-# andere Datei unter amw/workbench/ nehmen alle Klick-Module mit.
+# und gemeinsame Seiten-Bausteine (Skript ohne eigene Seite, Stil, Seitenbau, seite.html) und jede andere Datei unter amw/workbench/
+# nehmen alle Klick-Module mit. Texte (A2379): die Seiten der Skripte, die einen geänderten Schlüssel nutzen; nicht bestimmbar → alle.
 KLICK_BASIS = "AMW_KLICK_BASIS"
 KLICK_DATEIEN = "AMW_KLICK_DATEIEN"                       # statt einer Basis: die geänderten Dateien, mit „;“ getrennt (Prüfung C)
 # Marcel 02.12. 06:56 (TH167): nach einem roten Gesamtlauf und der Nachbesserung nur die roten Klick-Module (mit „,“ getrennt) und die
 # der seit dem roten Stand (AMW_KLICK_BASIS = dieser Stand, direkt verglichen – das Bündel wird neu zusammengesetzt) geänderten Dateien
 KLICK_ROT = "AMW_KLICK_ROT"
+# A2379: amw/dienst.py ist ein normales Modul (kein Klick-Test startet den Dienst); texte/*.json über die geänderten Schlüssel
 ALLE_KLICK = ("amw/testlauf.py", "tests/rundgang.py", "tests/test_aktualisieren.py", "tests/abschotten.py", "amw/workbench.py",
-              "amw/dienst.py", "amw/workbench/stil/", "amw/workbench/seite.html", "amw/workbench/texte/")
+              "amw/workbench/stil/", "amw/workbench/seite.html", "amw/workbench/texte/")
 WORKBENCH = "amw/workbench/"                              # jede andere Datei darunter ohne Zuordnung → alle (lieber zu viel)
 SKRIPT = "amw/workbench/skript/"
+TEXTE = "amw/workbench/texte/"                            # Sprachdateien: nur die Seiten der geänderten Schlüssel (sonst alle)
 SICHT = re.compile(r"function\s+sicht([A-Z]\w*)")
+WORT = re.compile(r"""["'`]([A-Za-z0-9_]+)["'`]""")       # ein Schlüssel als Zeichenkette im Skript oder in seite.html (data-t="k")
+PRAEFIX = re.compile(r"""["']([A-Za-z0-9_]*_)["']\s*\+|`([A-Za-z0-9_]*_)\$\{""")   # Präfix-Aufbau: "k_" + x, `k_${x}`
 
 
 def _lesen(pfad):
@@ -101,8 +105,56 @@ def _seiten(wurzel, datei, alle_seiten):
     return worte & alle_seiten
 
 
-def klick_auswahl(geaendert, wurzel="."):
-    """Welche Klick-Module berühren diese geänderten Dateien? (Namen, Grund) – Namen None heißt: alle (Grund nennt die Datei)."""
+def _schluessel(roh):
+    """Die Texte einer Sprachdatei als {Schlüssel: Text} – None, wenn sie keine solche ist (kaputtes JSON)."""
+    try:
+        d = json.loads(roh)
+    except (TypeError, ValueError):
+        return None
+    return d if isinstance(d, dict) else None
+
+
+def _schluessel_nutzer(wurzel, geaendert_s):
+    """A2379: welche Skriptdateien nutzen diese Schlüssel? {Schlüssel: {Datei}} – als Zeichenkette ("k", 'k', `k`) oder über einen
+    Präfix-Aufbau ("k_" + x, `k_${x}`). seite.html zählt als Nutzer (data-t)."""
+    ordner = os.path.join(wurzel, *SKRIPT.strip("/").split("/"))
+    dateien = [SKRIPT + f for f in (sorted(os.listdir(ordner)) if os.path.isdir(ordner) else []) if f.endswith(".js")]
+    dateien.append(WORKBENCH + "seite.html")
+    nutzer = {k: set() for k in geaendert_s}
+    for d in dateien:
+        t = _lesen(os.path.join(wurzel, *d.split("/")))
+        worte = set(WORT.findall(t))
+        praefixe = {a or b for a, b in PRAEFIX.findall(t)}
+        for k in geaendert_s:
+            if k in worte or any(k.startswith(p) for p in praefixe):
+                nutzer[k].add(d)
+    return nutzer
+
+
+def _texte_klick(wurzel, d, vorher, alle_seiten, klick_fuer):
+    """A2379: Klick-Module einer geänderten Sprachdatei über ihre geänderten Schlüssel – (Namen, Grund), Namen None heißt alle."""
+    alt = _schluessel(vorher(d)) if vorher else None
+    neu = _schluessel(_lesen(os.path.join(wurzel, *d.split("/"))))
+    if alt is None or neu is None:
+        return None, f"{d} (Schlüssel nicht bestimmbar)"
+    geaendert_s = {k for k in set(alt) | set(neu) if alt.get(k) != neu.get(k)}
+    namen = set()
+    for k, wo in sorted(_schluessel_nutzer(wurzel, geaendert_s).items()):
+        if not wo:
+            if k in alt:                                   # vorhandener Schlüssel ohne Fundstelle: wird anders gebaut → alle
+                return None, f"{d}: Schlüssel {k} ohne Fundstelle in den Skripten"
+            continue                                       # neu und noch von keinem Skript genutzt
+        for datei in sorted(wo):
+            n = klick_fuer(datei, alle_seiten)
+            if n is None:
+                return None, f"{d}: Schlüssel {k} in {datei} (gemeinsamer Baustein)"
+            namen |= n
+    return namen, ""
+
+
+def klick_auswahl(geaendert, wurzel=".", vorher=None):
+    """Welche Klick-Module berühren diese geänderten Dateien? (Namen, Grund) – Namen None heißt: alle (Grund nennt die Datei).
+    vorher(datei) liefert den Inhalt einer Datei im Basis-Stand (None: unbekannt) – für die geänderten Schlüssel der Texte."""
     mods = [(n, p) for n, p in module(wurzel) if ist_browser(p)]
     texte = {n: _lesen(p) for n, p in mods}
     ordner = os.path.join(wurzel, *SKRIPT.strip("/").split("/"))
@@ -110,16 +162,29 @@ def klick_auswahl(geaendert, wurzel="."):
     if os.path.isdir(ordner):
         for f in os.listdir(ordner):
             alle_seiten |= {s.lower() for s in SICHT.findall(_lesen(os.path.join(ordner, f)))}
+
+    def skript_klick(d, alle_seiten):
+        """Klick-Module der Seiten einer Skriptdatei – None: gemeinsamer Baustein ohne eigene Seite (oder seite.html)."""
+        seiten = _seiten(wurzel, d, alle_seiten) if d.startswith(SKRIPT) else set()
+        if not seiten:
+            return None
+        muster = re.compile(r"""["'#](?:%s)["'\s]""" % "|".join(map(re.escape, sorted(seiten))))
+        return {n for n, t in texte.items() if muster.search(t)}
     namen = set()
     for d in (x.replace("\\", "/") for x in geaendert):
+        if d.startswith(TEXTE) and d.endswith(".json"):
+            n, grund = _texte_klick(wurzel, d, vorher, alle_seiten, skript_klick)
+            if n is None:
+                return None, grund
+            namen |= n
+            continue
         if any(d == a or (a.endswith("/") and d.startswith(a)) for a in ALLE_KLICK):
             return None, f"{d} (Testlauf-Mechanik oder gemeinsamer Baustein)"
         if d.startswith(SKRIPT) and d.endswith(".js"):
-            seiten = _seiten(wurzel, d, alle_seiten)
-            if not seiten:
+            n = skript_klick(d, alle_seiten)
+            if n is None:
                 return None, f"{d} (gemeinsamer Baustein ohne eigene Seite)"
-            muster = re.compile(r"""["'#](?:%s)["'\s]""" % "|".join(map(re.escape, sorted(seiten))))
-            namen |= {n for n, t in texte.items() if muster.search(t)}
+            namen |= n
         elif d.startswith(WORKBENCH):
             return None, f"{d} (Datei der Workbench ohne eigene Seite)"
         elif d.startswith("tests/") and d.endswith(".py"):
@@ -134,9 +199,22 @@ def klick_auswahl(geaendert, wurzel="."):
     return namen, ""
 
 
-def geaendert_seit(basis, wurzel=".", direkt=False):
+def stand_lesen(stand, wurzel="."):
+    """A2379: vorher(datei) für klick_auswahl – der Inhalt einer Datei im Stand `stand` (git show), None, wenn git ihn nicht liefert."""
+    def vorher(datei):
+        try:
+            r = subprocess.run(["git", "-C", wurzel, "show", f"{stand}:{datei}"], capture_output=True, text=True, timeout=60,
+                               stdin=subprocess.DEVNULL, encoding="utf-8", errors="replace",
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        except (OSError, subprocess.SubprocessError):
+            return None
+        return r.stdout if r.returncode == 0 else None
+    return vorher
+
+
+def geaendert_seit(basis, wurzel=".", direkt=False, stand=None):
     """Dateien, die seit der gemeinsamen Basis mit `basis` geändert sind (git) – direkt: gegen `basis` selbst (Stand eines roten
-    Laufs, kein Vorfahr). None, wenn git es nicht sagen kann."""
+    Laufs, kein Vorfahr). None, wenn git es nicht sagen kann. stand (Liste): bekommt den verglichenen Commit (A2379)."""
     try:
         mb = subprocess.run(["git", "-C", wurzel, "rev-parse", "--verify", "--quiet", f"{basis}^{{commit}}"] if direkt
                             else ["git", "-C", wurzel, "merge-base", basis, "HEAD"], capture_output=True, text=True, timeout=60,
@@ -148,6 +226,8 @@ def geaendert_seit(basis, wurzel=".", direkt=False):
                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except (OSError, subprocess.SubprocessError):
         return None
+    if stand is not None:
+        stand.append(mb.stdout.strip())
     return [z.strip() for z in r.stdout.splitlines() if z.strip()] if r.returncode == 0 else None
 
 
@@ -580,9 +660,11 @@ def steuern(n=None, wurzel=".", aus=sys.stdout, dauer_datei=None, grenze_s=None,
     liste = [x.strip() for x in (os.environ.get(KLICK_DATEIEN) or "").split(";") if x.strip()]
     rot = sorted({x.strip() for x in (os.environ.get(KLICK_ROT) or "").split(",") if x.strip()} & browser) if basis else []
     if (basis or liste) and browser:                      # A2360: Klick-Tests nur für die geänderten Bereiche
-        g = liste or geaendert_seit(basis, wurzel, direkt=bool(os.environ.get(KLICK_ROT)))
+        stand = []
+        g = liste or geaendert_seit(basis, wurzel, direkt=bool(os.environ.get(KLICK_ROT)), stand=stand)
         basis = basis or "Paket"
-        namen, grund = klick_auswahl(g, wurzel) if g is not None else (None, f"Basis {basis} nicht lesbar")
+        namen, grund = (klick_auswahl(g, wurzel, vorher=stand_lesen(stand[0], wurzel) if stand else None) if g is not None
+                        else (None, f"Basis {basis} nicht lesbar"))
         if namen is None:
             klick_zeile = f"Klick-Tests alle (Basis {basis[:12]}): {grund}"
         else:
