@@ -169,7 +169,7 @@ class BuendelNachRot(tt.LaufGrund):
         lid = self.lauf_rot(1)
         self.assertEqual(buendel.nach_rot(self.con, self.pid, self.befehl), {"lauf": lid, "sha": "a" * 40, "rot": ["test_betrieb_seite"]})
         self.lauf_rot(1, titel="Klick-Test der Nacht (voll) main@aaaaaaaa")                # Nachtlauf zählt nicht
-        self.assertEqual(buendel.nach_rot(self.con, self.pid, self.befehl)["lauf"], lid)
+        self.assertEqual((buendel.nach_rot(self.con, self.pid, self.befehl) or {}).get("lauf"), lid)
 
     def test_gruen_frist_oder_ohne_rote_module_heisst_alle(self):
         from amw import buendel
