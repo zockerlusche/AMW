@@ -186,7 +186,7 @@ def _frisch_rechnen(pid, bausteine) -> tuple[dict, list]:
         con.close()
 
 
-def _eintrag(pid, ansicht, klasse, bausteine, warten=False) -> tuple["Eintrag", str]:
+def _eintrag(pid, ansicht, klasse, bausteine, warten=False, ruhe_s=None) -> tuple["Eintrag", str]:
     """Der Eintrag (Projekt, Ansicht, Zeitklasse). warten=True (der Wächter des Stroms): selbst rechnen, wenn er nicht mehr gilt.
     Ein Leser wartet nur, wenn es keinen Eintrag gibt oder nach einer eigenen Handlung; ist nur die Minute neu, bekommt er sofort den
     letzten Eintrag und gerechnet wird im Hintergrund (A2156, Hinweis aus P1165: vorher wartete einmal je Minute ein Abruf)."""
@@ -198,7 +198,7 @@ def _eintrag(pid, ansicht, klasse, bausteine, warten=False) -> tuple["Eintrag", 
     if e is not None and e.fassung == fassung and e.minute == minute and e.handlung == h:
         return e, "stand"
     if e is not None and e.handlung == h:
-        if e.minute == minute and time.time() - e.gerechnet < _ruhe_s():
+        if e.minute == minute and time.time() - e.gerechnet < (_ruhe_s() if ruhe_s is None else ruhe_s):
             return e, "stand"                                     # nur „irgendwas“ geändert: der letzte Eintrag, sofort
         if not schl.acquire(blocking=False):
             return e, "stand"                                     # ein anderer Abruf rechnet gerade
@@ -244,7 +244,7 @@ def hintergrund_warten(grenze_s: float = 10) -> None:
         time.sleep(0.01)
 
 
-def auffrischen(pid, ansicht: str) -> Optional[tuple[int, str]]:
+def auffrischen(pid, ansicht: str, ruhe_s=None) -> Optional[tuple[int, str]]:
     """A2156 (Wächter des Stroms): die Einträge der Ansicht auf den neuesten Stand bringen – gerechnet wird höchstens alle RUHE_S,
     bei neuer Minute oder nach einer eigenen Handlung, wie für Leser; nur rechnet hier der Wächter, nicht der Abruf der Seite. Rückgabe
     (höchste nr, Merkmal des Inhalts ohne „abruf“); None, wenn der Stand aus ist."""
@@ -257,9 +257,22 @@ def auffrischen(pid, ansicht: str) -> Optional[tuple[int, str]]:
     for klasse in ("fest", "minute"):
         bs = [b for b in teil.values() if b.zeit == klasse]
         if bs:
-            e, _ = _eintrag(pid, ansicht, klasse, bs, warten=True)
+            e, _ = _eintrag(pid, ansicht, klasse, bs, warten=True, ruhe_s=ruhe_s)
             nr, merkmale = max(nr, e.nr), merkmale + [e.merkmal]
     return nr, "|".join(merkmale)
+
+
+def inhalt(pid, ansicht: str) -> dict[str, Any]:
+    """A2156: der gespeicherte Inhalt der Ansicht (fest + minute, wie in der Antwort zusammengesetzt, ohne „abruf“) – ohne Rechnung, ohne
+    Kopie (nur lesen). Leer, wenn noch nichts gerechnet ist."""
+    teil = BAUSTEINE.get(ansicht) or {}
+    with _schloss:
+        daten = {}
+        for klasse in ("fest", "minute"):
+            e = _speicher.get((pid, ansicht, klasse))
+            if e is not None:
+                daten.update(e.daten)
+    return _zusammensetzen({k: b for k, b in teil.items() if b.name in daten}, daten)
 
 
 def lesen(con, pid, ansicht: str) -> dict[str, Any]:

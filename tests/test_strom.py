@@ -24,7 +24,8 @@ class Strom(unittest.TestCase):
         self.addCleanup(self.ordner.cleanup)
         self.pfad = os.path.join(self.ordner.name, "amw.db")
         u = mock.patch.dict(os.environ, {"AMW_DB": self.pfad, "AMW_STAND_RUHE_S": "0", "AMW_STAND_WACHE": "an",
-                                         "AMW_STROM_PULS_S": "0.4", "AMW_STROM_PRUEF_S": "0.1", "AMW_STROM": "an"})
+                                         "AMW_STROM_PULS_S": "0.4", "AMW_STROM_PRUEF_S": "0.1", "AMW_STROM": "an",
+                                         "AMW_STROM_RUHE_S": "0"})
         u.start()
         self.addCleanup(u.stop)
         self.con = db.anlegen(self.pfad)
@@ -85,7 +86,7 @@ class Strom(unittest.TestCase):
                 a, d = aus.get(timeout=max(0.01, ende - time.time()))
             except queue.Empty:
                 break
-            if a == art and (ansicht is None or d.get("ansicht") == ansicht):
+            if a == art and (ansicht is None or ansicht in d.get("ansichten", [])):
                 return d
         self.fail(f"kein Ereignis {art} {ansicht or ''} in {grenze} s")
 
@@ -143,6 +144,34 @@ class Strom(unittest.TestCase):
         while strom.verbindungen() and time.time() < ende:
             time.sleep(0.05)
         self.assertEqual(strom.verbindungen(), 0)
+
+    def test_nur_puls_ist_keine_aenderung(self):
+        gid = kern.agent_zeile(self.con, self.pid, "TL")["id"]
+        with db.schreiben(self.con):
+            sid = db.einfuegen(self.con, "sitzung", agent_id=gid, claude_sitzung="s1", gestartet_utc=db.jetzt(), letzter_puls_utc=db.jetzt())
+        _, aus, _ = self.oeffnen()
+        self.warten_auf(aus, "hallo")
+        time.sleep(0.6)
+        while not aus.empty():
+            aus.get()
+        for _ in range(3):                                                      # wie der Puls laufender Sitzungen (L5240)
+            time.sleep(0.5)
+            with db.schreiben(self.con):
+                self.con.execute("UPDATE sitzung SET letzter_puls_utc = ? WHERE id = ?", (db.jetzt(), sid))
+        time.sleep(1)
+        arten = []
+        while not aus.empty():
+            arten.append(aus.get()[0])
+        self.assertNotIn("stand", arten)
+
+    def test_merkmal_ohne_fluechtiges(self):
+        a = {"jetzt": [{"nummer": "A1", "seit_utc": "x", "anteil": 0.1}], "als_naechstes": [{"nummer": "A2", "start_utc": "x"}]}
+        b = {"jetzt": [{"nummer": "A1", "seit_utc": "y", "anteil": 0.2}], "als_naechstes": [{"nummer": "A2", "start_utc": "y"}]}
+        self.assertEqual(strom.merkmal("leitstand", a), strom.merkmal("leitstand", b))
+        b["jetzt"][0]["nummer"] = "A3"
+        self.assertNotEqual(strom.merkmal("leitstand", a), strom.merkmal("leitstand", b))
+        self.assertEqual(strom.merkmal("start", {"rechner": {"frei_gb": 1}, "agenten": [{"kennung": "TL", "letzter_puls_utc": "x"}]}),
+                         strom.merkmal("start", {"rechner": {"frei_gb": 2}, "agenten": [{"kennung": "TL", "letzter_puls_utc": "y"}]}))
 
     def ereignis(self, aid, platz="p1"):
         with db.schreiben(self.con):

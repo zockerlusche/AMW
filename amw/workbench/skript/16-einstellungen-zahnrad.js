@@ -587,7 +587,7 @@ async function taktSchlag() {
    Rechner-Werte und bleibt beim 15-s-Takt. Verdeckt: Strom zu (je Fenster höchstens eine Verbindung, D1834 §5), beim Zeigen neu
    und sofort ein Takt. Antwortet der Dienst 204 (Schalter seite_push aus, Obergrenze), fragt die Seite wie bisher und versucht
    es erst nach 5 min wieder. Was gezeichnet wird, bleibt zeige(sicht, still) aus dem Stand. */
-const STROM = { netz: 60000, still: 20000, alt: 15000, wieder: 300000, quelle: null, projekt: null, pid: null, zuletzt: 0, um: 0, zu_um: 0 };
+const STROM = { netz: 60000, still: 20000, alt: 15000, wieder: 300000, quelle: null, projekt: null, pid: null, bald: 0, zuletzt: 0, um: 0, zu_um: 0 };
 const stromSteht = () => !!STROM.quelle && Date.now() - STROM.zuletzt < STROM.still;
 function stromZu() { STROM.quelle?.close(); STROM.quelle = null; }
 function stromAuf() {
@@ -606,10 +606,10 @@ function stromAuf() {
     window.dispatchEvent(new CustomEvent("amw-strom", { detail: { art, daten: d, pid: STROM.pid } }));
   });
   q.addEventListener("puls", lebt);
-  q.addEventListener("stand", e => {
+  q.addEventListener("stand", () => {                      /* {projekt, ansichten, nr}: die Verbindung gilt nur diesem Projekt */
     lebt();
-    let d = {}; try { d = JSON.parse(e.data); } catch (x) {}
-    if (STROM.projekt === p && ["start", "leitstand", "leitstand_system"].includes(d.ansicht)) taktSchlag();
+    if (STROM.projekt !== p || STROM.bald) return;            /* L5240: kurz hintereinander nur ein Takt */
+    STROM.bald = setTimeout(() => { STROM.bald = 0; taktSchlag(); }, 400);
   });
   q.onerror = () => { if (q.readyState === EventSource.CLOSED && STROM.quelle === q) { STROM.quelle = null; STROM.zu_um = Date.now(); } };   /* 204 */
 }

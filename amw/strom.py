@@ -29,11 +29,18 @@ ANSICHTEN = ("start", "leitstand", "leitstand_system")      # was die Seite im T
 PRUEF_S = 1.0                                                # so oft sieht der Wächter nach (je Ansicht: eine Fassungs-Abfrage)
 PULS_S = 10.0                                                # die Seite gilt nach 20 s Stille als getrennt (zwei verpasste Pulse)
 HOECHSTENS = 60
+RUHE_S = 15.0                                                # der Wächter rechnet eine Ansicht höchstens so oft (wie der alte Takt)
+# Werte, die sich mit der Uhr oder dem Puls ändern, ohne dass etwas geschehen ist (Probe zu L5240) – sie zählen nicht als Änderung;
+# die Seite holt sie mit dem Netz alle 60 s. Ansicht → Schlüssel → None (ganz) oder Felder der Einträge
+FLUECHTIG = {"start": {"rechner": None, "agenten": {"letzter_puls_utc", "gerade_puls"}},
+             "leitstand": {"als_naechstes": {"start_utc"}, "jetzt": {"seit_utc", "anteil", "ueber", "still_min"}},
+             "leitstand_system": {"plaetze": {"frei_ab_utc"}}}
 _ENDE = object()
 
 _schloss = threading.Lock()
 _hoerer: dict[int, list[queue.Queue]] = {}                   # Projekt -> Warteschlangen der offenen Verbindungen
 _merkmal: dict[tuple, str] = {}                              # (Projekt, Ansicht) -> zuletzt gemeldeter Inhalt
+_gesehen: dict[tuple, int] = {}                              # (Projekt, Ansicht) -> nr des Eintrags, dessen Merkmal schon gerechnet ist
 _waechter: Optional[threading.Thread] = None
 
 
@@ -83,6 +90,8 @@ def abmelden(pid: int, q: queue.Queue) -> None:
         if not liste:
             _hoerer.pop(pid, None)
             _herz_id.pop(pid, None)
+            for k in [k for k in _gesehen if k[0] == pid]:
+                del _gesehen[k]
             for k in [k for k in _merkmal if k[0] == pid]:
                 del _merkmal[k]
 
@@ -103,29 +112,32 @@ def _legen(q: queue.Queue, x) -> None:
 
 
 def runde() -> int:
-    """Eine Runde des Wächters: je Projekt mit Zuhörern und je Ansicht auffrischen; geänderter Inhalt → Meldung. Rückgabe: Zahl der
-    Meldungen. Die erste Runde für ein Projekt merkt sich nur den Inhalt (die Seite holt beim Verbinden ohnehin einmal)."""
+    """Eine Runde des Wächters: je Projekt mit Zuhörern und je Ansicht auffrischen; hat sich der Inhalt einer oder mehrerer Ansichten
+    geändert, geht EINE Meldung {projekt, ansichten, nr} an das Projekt (die Seite holt dann einmal – L5240: drei Meldungen je
+    Änderung lösten drei volle Takte aus). Die erste Runde für ein Projekt merkt sich nur den Inhalt. Rückgabe: Zahl der Meldungen."""
     with _schloss:
         pids = list(_hoerer)
     gemeldet = 0
     for pid in pids:
+        neu, nr = [], 0
         for ansicht in ANSICHTEN:
             try:
-                x = stand.auffrischen(pid, ansicht)
+                x = stand.auffrischen(pid, ansicht, ruhe_s=_zahl("AMW_STROM_RUHE_S", RUHE_S))
             except Exception:
                 continue                                     # ein Fehler im Baustein steht in `fehlt`; hier nur nicht stehen bleiben
-            if x is None:
-                continue
-            nr, merkmal = x
+            if x is None or _gesehen.get((pid, ansicht)) == x[0]:
+                continue                                     # nichts neu gerechnet
+            _gesehen[(pid, ansicht)] = x[0]
+            m = merkmal(ansicht, stand.inhalt(pid, ansicht))
             with _schloss:
                 alt = _merkmal.get((pid, ansicht))
-                if pid not in _hoerer:
-                    continue
-                _merkmal[(pid, ansicht)] = merkmal
-                ziele = list(_hoerer[pid]) if alt is not None and alt != merkmal else []
-            for q in ziele:
-                _legen(q, ("stand", {"projekt": pid, "ansicht": ansicht, "nr": nr}))
-            gemeldet += bool(ziele)
+                _merkmal[(pid, ansicht)] = m
+            if alt is not None and alt != m:
+                neu.append(ansicht)
+                nr = max(nr, x[0])
+        if neu:
+            melden("stand", {"projekt": pid, "ansichten": neu, "nr": nr}, pid)
+            gemeldet += 1
     return gemeldet + _herzschlag(pids)
 
 
@@ -218,6 +230,22 @@ def aufsicht_ende(con) -> None:
 def _takt_s() -> float:
     from . import dienst
     return float(getattr(dienst, "AUFSICHT_S", 30) or 30)
+
+
+def merkmal(ansicht: str, d: dict) -> str:
+    """Merkmal des Inhalts ohne die flüchtigen Werte (FLUECHTIG)."""
+    import hashlib
+    aus = dict(d)
+    for k, felder in FLUECHTIG.get(ansicht, {}).items():
+        if k not in aus:
+            continue
+        if felder is None:
+            del aus[k]
+            continue
+        v = aus[k]
+        weg = (lambda e: {x: y for x, y in e.items() if x not in felder} if isinstance(e, dict) else e)
+        aus[k] = [weg(e) for e in v] if isinstance(v, list) else weg(v)
+    return hashlib.sha1(json.dumps(aus, sort_keys=True, default=str).encode("utf-8")).hexdigest()
 
 
 def _wachen() -> None:
