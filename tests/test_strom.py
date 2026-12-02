@@ -193,9 +193,11 @@ class Minute(unittest.TestCase):
 
     def test_auffrischen_rechnet_selbst(self):
         with mock.patch.object(stand, "_minute", return_value="209901010000"):
-            nr1, m1 = stand.auffrischen(self.pid, "probe")
+            a = stand.auffrischen(self.pid, "probe")
         with mock.patch.object(stand, "_minute", return_value="209901010001"):
-            nr2, m2 = stand.auffrischen(self.pid, "probe")                      # der Wächter wartet auf die Rechnung
+            b = stand.auffrischen(self.pid, "probe")                            # der Wächter wartet auf die Rechnung
+        assert a is not None and b is not None                                   # Stand an
+        (nr1, m1), (nr2, m2) = a, b
         self.assertEqual(self.n, 2)
         self.assertGreater(nr2, nr1)
         self.assertNotEqual(m1, m2)
