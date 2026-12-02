@@ -301,13 +301,17 @@ def _jetzt(con, pid, plan, headless, mensch, uhr, roh=None):
         if r["status"] == "laeuft" or r["zustand"] in waechter.ARBEITEND:
             x = je.get(r["id"])
             aus.append(_eintrag("headless", HEADLESS, r["titel"], f"A{r['id']}", r["start_utc"] or r["begonnen_utc"], x["dauer_min"] if x else None, uhr))
-    for r in con.execute("SELECT l.id, l.agent, l.beschreibung, l.start_utc, l.angemeldet_utc, l.erwartet_min, a.titel FROM lauf l"
+    from .betrieb import VON_AMW_SQL
+    for r in con.execute("SELECT l.id, l.agent, l.beschreibung, l.start_utc, l.angemeldet_utc, l.erwartet_min, a.titel,"
+                         f" {VON_AMW_SQL} AS von_amw FROM lauf l"
                          " LEFT JOIN aufgabe a ON a.id = l.aufgabe_id WHERE l.projekt_id = ? AND l.status = 'laeuft' ORDER BY l.id", (pid,)):
         titel = r["beschreibung"] or r["titel"] or "Lauf"
         if r["agent"] in karte:                          # A2214: Lauf im Hintergrund an der Karte seines Agenten (gewollt, A2053)
-            karte[r["agent"]].setdefault("hintergrund", []).append({"nummer": f"L{r['id']}", "titel": titel})
+            karte[r["agent"]].setdefault("hintergrund", []).append({"nummer": f"L{r['id']}", "titel": titel, "von_amw": bool(r["von_amw"])})
             continue
-        aus.append(_eintrag("lauf", _wer(r["agent"], mensch), titel, f"L{r['id']}", r["start_utc"] or r["angemeldet_utc"], r["erwartet_min"], uhr))
+        e = _eintrag("lauf", _wer(r["agent"], mensch), titel, f"L{r['id']}", r["start_utc"] or r["angemeldet_utc"], r["erwartet_min"], uhr)
+        e["von_amw"] = bool(r["von_amw"])                # A2362: von der AMW angelegt – wo es steht, folgt dem Mockup v2 (TH179)
+        aus.append(e)
     return aus
 
 

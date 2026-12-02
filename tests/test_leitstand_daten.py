@@ -194,7 +194,7 @@ class Jetzt(Grund):
         self.assertEqual(self.d()["jetzt"], [
             {"art": "fenster", "wer": "CC1", "titel": "Anmeldung", "nummer": f"A{a}", "seit_utc": um(-15), "erwartet_min": 60, "ueber": False, "anteil": 0.25},
             {"art": "headless", "wer": "Headless", "titel": "Texte", "nummer": f"A{b}", "seit_utc": um(-30), "erwartet_min": 60, "ueber": False, "anteil": 0.5},
-            {"art": "lauf", "wer": "CC2", "titel": "Kurzsuite", "nummer": f"L{l}", "seit_utc": um(-10), "erwartet_min": 40, "ueber": False, "anteil": 0.25}])
+            {"art": "lauf", "wer": "CC2", "titel": "Kurzsuite", "nummer": f"L{l}", "seit_utc": um(-10), "erwartet_min": 40, "ueber": False, "anteil": 0.25, "von_amw": False}])
 
     def test_ueber_der_zeit(self):
         self.paket("Anmeldung", "CC1", status="laeuft", begonnen_utc=um(-90))
@@ -258,7 +258,7 @@ class JetztAlleAktiven(Grund):
         self.assertEqual(sorted(je), ["CC1", "CC2", "CC3"])                              # drei Karten, kein eigener Lauf-Eintrag
         self.assertEqual({x["art"] for x in jetzt}, {"fenster"})
         self.assertEqual((je["CC1"]["nummer"], je["CC2"]["nummer"], je["CC3"]["nummer"]), (f"A{a}", f"A{b}", f"A{c}"))
-        self.assertEqual(je["CC2"]["hintergrund"], [{"nummer": f"L{l}", "titel": "Module der Schlange"}])
+        self.assertEqual(je["CC2"]["hintergrund"], [{"nummer": f"L{l}", "titel": "Module der Schlange", "von_amw": False}])
         self.assertEqual(je["CC3"]["still_min"], 25)                                      # still, bleibt aber stehen
         self.assertNotIn("still_min", je["CC1"])
 

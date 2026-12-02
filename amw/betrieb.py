@@ -953,7 +953,7 @@ def lauf_start(con, pid, agent, beschreibung, rezept=None, schwer=True, schirm=F
             db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=t, von="AMW", art=OHNE_KLON, text=json.dumps({"lauf": lid}))
         if dazu:
             dazu(lid)
-        else:                                    # ein KI-Auftrag rechnet nicht im Namen des Agenten
+        elif not selbst:                         # ein KI-Auftrag rechnet nicht im Namen des Agenten; A2362: ein Lauf der AMW auch nicht
             kern.taetigkeit_auto(con, pid, agent, f"L{lid} {beschreibung or ''}".strip(), aufgabe_id)
         if not selbst and not dazu:              # A2058: eigener Lauf – die Kosten bis dahin waren Arbeit, danach „warten“
             from . import taetigkeit
@@ -1074,6 +1074,10 @@ def warteschlange(con, pid=None, speicher_frei=None):
 
 
 SELBST = "lauf_selbst"          # A1948: plan_ereignis {"lauf": n} – die AMW führt diesen Lauf selbst aus
+# A2362: Merkmal „von der AMW angelegt“ (Bündel-Gesamtlauf, Teilungslauf, Sprachprüfung, Gegenlesen, Planer, Prüfung C …) = SELBST.
+# Für Abfragen über `lauf l`: der Eintrag entsteht in derselben Übergabe mit zeit_utc = angemeldet_utc (Index projekt_id, zeit_utc).
+VON_AMW_SQL = ("EXISTS (SELECT 1 FROM plan_ereignis e WHERE e.projekt_id = l.projekt_id AND e.zeit_utc = l.angemeldet_utc"
+               " AND e.art = '" + SELBST + "' AND e.text = '{\"lauf\": ' || l.id || '}')")
 
 
 OHNE_KLON = "lauf_ohne_klon"     # A2297: plan_ereignis {"lauf": n} mit zeit_utc = angemeldet_utc – belegt den Platz des Agenten nicht
@@ -1087,6 +1091,9 @@ def ohne_klon_gestartet(con, lid):
 
 def selbst_gestartet(con, lid):
     return con.execute("SELECT 1 FROM plan_ereignis WHERE art = ? AND text = ?", (SELBST, json.dumps({"lauf": lid}))).fetchone() is not None
+
+
+von_amw = selbst_gestartet          # A2362: „von der AMW angelegt“
 
 
 AUSGABE_BYTES = 64 * 1024            # A2044: so viel liest die Ansicht höchstens vom Ende der Ausgabedatei

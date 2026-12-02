@@ -1,8 +1,11 @@
 """„Macht gerade“ – von der AMW abgeleitet, nicht vom Agenten behauptet (A1953, TH155 Pkt 7, Entwurf #30624, Ja #30625).
 
 Reihenfolge der Quellen (die erste, die es gibt):
-1. Lauf: ein Lauf des Agenten mit Status „läuft“ (nie ein beendeter oder abgebrochener) – Zeit = Start des Laufs.
+1. Lauf: ein Lauf des Agenten mit Status „läuft“ (nie ein beendeter oder abgebrochener) – Zeit = Start des Laufs. Läufe, die die
+   AMW selbst angelegt hat (A2362: Bündel-Gesamtlauf, Sprachprüfung …), zählen nicht als seine Tätigkeit.
 2. Aufgabe: seine zuletzt begonnene laufende Aufgabe – Zeit = Beginn.
+2b. Lauf der AMW (A2362): läuft oder wartet ein solcher Lauf unter seinem Namen, wartet er auf ihn – „wartet auf Lauf L…“ (Quelle
+   „lauf_amw“, ohne Aufgabe).
 3. Meldung: die Aufgabe aus seiner letzten eigenen Nachricht (Nummer oder A1234 im Text) – Zeit = Nachricht; nur, wenn die
    Aufgabe nicht fertig oder verworfen ist (A1989) und ihm gehört (A2019: wer über die Aufgabe eines anderen schreibt, arbeitet
    nicht an ihr).
@@ -43,8 +46,9 @@ def ableiten(con, pid, kennung):
     if not chat and s and s["zustand"] != "aktiv":
         return None                                    # beendet, ruht oder tot: er macht gerade nichts (ohne Sitzung: abgeleitet)
     aus = None
-    l = con.execute("SELECT * FROM lauf WHERE projekt_id = ? AND agent = ? AND status = 'laeuft' ORDER BY id DESC LIMIT 1",
-                    (pid, kennung)).fetchone()
+    from .betrieb import VON_AMW_SQL
+    l = con.execute(f"SELECT * FROM lauf l WHERE projekt_id = ? AND agent = ? AND status = 'laeuft' AND NOT {VON_AMW_SQL}"
+                    " ORDER BY id DESC LIMIT 1", (pid, kennung)).fetchone()
     a = con.execute("SELECT id, titel, begonnen_utc FROM aufgabe WHERE projekt_id = ? AND agent = ? AND status = 'laeuft'"
                     " ORDER BY begonnen_utc DESC LIMIT 1", (pid, kennung)).fetchone()
     if l:
@@ -55,7 +59,14 @@ def ableiten(con, pid, kennung):
                "seit_utc": l["start_utc"] or l["angemeldet_utc"]}
     elif a:
         aus = {"text": f"A{a['id']} · {a['titel']}", "aufgabe": a["id"], "quelle": "aufgabe", "seit_utc": a["begonnen_utc"]}
-    else:
+    if aus is None:
+        w = con.execute(f"SELECT id, beschreibung, start_utc, angemeldet_utc FROM lauf l WHERE projekt_id = ? AND agent = ?"
+                        f" AND status IN ('laeuft', 'angemeldet') AND {VON_AMW_SQL} ORDER BY status = 'laeuft' DESC, id DESC LIMIT 1",
+                        (pid, kennung)).fetchone()
+        if w:
+            aus = {"text": f"wartet auf Lauf L{w['id']}" + (f": {w['beschreibung'][:80]}" if w["beschreibung"] else ""),
+                   "aufgabe": None, "quelle": "lauf_amw", "seit_utc": w["start_utc"] or w["angemeldet_utc"]}
+    if aus is None:
         m = con.execute("SELECT aufgabe_id, kurz, zeit_utc FROM nachricht WHERE projekt_id = ? AND von = ? ORDER BY id DESC LIMIT 1",
                         (pid, kennung)).fetchone()
         if m:
@@ -67,8 +78,8 @@ def ableiten(con, pid, kennung):
             if t and t["status"] not in ("fertig", "verworfen") and t["agent"] == kennung:
                 aus = {"text": f"A{aid} · {t['titel']}", "aufgabe": aid, "quelle": "meldung", "seit_utc": m["zeit_utc"]}
     angabe = (s["taetigkeit"] or "").strip() if s and s["zustand"] == "aktiv" else ""
-    if angabe and _nennt_beendeten_lauf(con, pid, angabe):
-        angabe = ""                                    # A1989: „L3096 Planer …“, aber L3096 ist längst fertig
+    if angabe and (_nennt_beendeten_lauf(con, pid, angabe) or _nennt_lauf_der_amw(con, pid, angabe)):
+        angabe = ""                                    # A1989: „L3096 Planer …“, aber L3096 ist längst fertig; A2362: Lauf der AMW
     angabe_utc = s["taetigkeit_utc"] if angabe else None
     if aus is None:
         if not angabe:
@@ -107,6 +118,16 @@ def _nennt_beendeten_lauf(con, pid, text):
     return False
 
 
+def _nennt_lauf_der_amw(con, pid, text):
+    """A2362: nennt die eigene Angabe einen Lauf, den die AMW angelegt hat (ältere Angaben setzte der Laufstart auch dafür)?"""
+    from .betrieb import VON_AMW_SQL
+    nummern = sorted({int(x) for x in LAUF_IN_TEXT.findall(text)})
+    if not nummern:
+        return False
+    return con.execute(f"SELECT 1 FROM lauf l WHERE projekt_id = ? AND id IN ({','.join('?' * len(nummern))}) AND {VON_AMW_SQL} LIMIT 1",
+                       (pid, *nummern)).fetchone() is not None
+
+
 def _nennt_andere(text, aid):
     """Nennt die eigene Angabe eine andere Aufgabe als die abgeleitete? („A1955 …“, während A1966 läuft)"""
     nummern = {int(x) for x in AUFGABE_IN_TEXT.findall(text)}
@@ -117,7 +138,7 @@ def zeile(g):
     """Eine Zeile für die Befehlszeile: „A12 · Titel – L34 läuft (Lauf, seit 5 min)“ + „ – veraltet?“."""
     if not g:
         return None
-    q = {"lauf": "Lauf", "aufgabe": "Aufgabe", "meldung": "letzte Meldung", "angabe": "eigene Angabe"}[g["quelle"]]
+    q = {"lauf": "Lauf", "aufgabe": "Aufgabe", "meldung": "letzte Meldung", "angabe": "eigene Angabe", "lauf_amw": "Lauf der AMW"}[g["quelle"]]
     alter = _alter(g["seit_utc"])
     return (g["text"][:110] + (f" · {g['ergaenzung'][:60]}" if g["ergaenzung"] else "") + f" ({q}{', ' + alter if alter else ''})"
             + (" – veraltet? (seit 30 min kein Lebenszeichen)" if g["veraltet"] else ""))
