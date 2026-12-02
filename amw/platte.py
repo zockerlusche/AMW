@@ -425,7 +425,7 @@ def _schnell(pfad):
     return summe
 
 
-def _groesse(e):
+def _eintrag_groesse(e):
     try:
         return _schnell(e.path) if e.is_dir(follow_symlinks=False) else e.stat(follow_symlinks=False).st_size
     except OSError:
@@ -512,7 +512,7 @@ def altlast_raeumen(con=None, basis=None, jetzt=None, log=None):
             (fremd if neu else weg).append(e)
         elif any(fnmatch.fnmatch(e.name.lower(), m.lower()) for m in TEMP_MUSTER):
             fremd.append(e)
-    groessen = {e.name: _groesse(e) for e in weg + fremd}
+    groessen = {e.name: _eintrag_groesse(e) for e in weg + fremd}
     vorher = _schnell(basis)
     stempel = datetime.datetime.fromtimestamp(jetzt_s).strftime("%Y-%m-%d-%H%M")
     liste = _amw_datei(f"temp-altlast-{stempel}.md")
