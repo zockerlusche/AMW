@@ -135,7 +135,8 @@ button.ls-kz:hover { border-color: var(--linie2); }
 .ls-warnungen { border-color: var(--bernstein); }
 .ls-warnungen .ls-lbl, .ls-fuer-zeile .ls-lbl { margin: 0; }
 .ls-warnungen .ls-lbl b, .ls-fuer-zeile .ls-lbl b { color: var(--tinte); margin-left: 6px; }
-.ls-w { margin-top: 4px; }
+.ls-w-zeile { margin-top: 4px; line-height: 1.7; }                          /* P1173: Warnungen als EINE Zeile mit Werten */
+.ls-w-trenner { color: var(--sehrleise); }
 .ls-fuer-zeile { display: flex; align-items: center; gap: 12px; }
 .ls-fuer-zeile a { margin-left: auto; }
 .ls-zahlen { display: flex; flex-wrap: wrap; gap: 8px 32px; }

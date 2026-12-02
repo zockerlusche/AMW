@@ -104,23 +104,30 @@ class LeitstandV4(Jetzt):
             self.assertIn(teil, w)
 
     def test_fenster_und_achtung_als_werte_nicht_als_karten(self):
-        """Lead #38562 (D2646 F6, Warnungen als Werte): „Zwei Fenster“, „Nicht verbunden“ und die Achtung-Warnungen standen je als Karte über
-        dem Leitstand und drängten Zahlen, AMW, Team und Pakete aus dem ersten Bildschirm. Jetzt ein Wert je Fall in den Warnungen; ein Klick
-        öffnet den Agenten; die Zahlen-Zeile steht auch mit fünf solchen Fällen am PC im ersten Bildschirm."""
+        """Lead #38562, P1173 (B2954 Auflage 1, D2646 F6): „Zwei Fenster“, „Nicht verbunden“ und die Achtung-Warnungen standen je als Karte
+        über dem Leitstand und drängten Zahlen, AMW, Team und Pakete aus dem ersten Bildschirm. Jetzt EINE Zeile mit Werten: gleiche Art
+        zusammengefasst, ohne PID und Lauf-Titel (die stehen im Tooltip), jeder Name ein Link zum Agenten. Mit fünf Fenster-Fällen und einem
+        überfälligen Lauf steht am PC die Zahlen-Zeile, am Handy die AMW-Karte im ersten Bildschirm."""
         u = [{"kennung": f"CC{i}", "pid": 7000 + i, "sitzung": f"alt{i}", "ordner": "C:/p", "doppelt": True} for i in (1, 2, 3)]
         u += [{"kennung": None, "pid": 9001, "sitzung": "lose", "ordner": "C:/p", "doppelt": False},
               {"kennung": "CC9", "pid": 9002, "sitzung": "lose2", "ordner": "C:/p", "doppelt": False}]
-        with mock.patch("amw.hook.unangemeldet", return_value=u):
-            self.groesse("pc")
-            self.oeffnen("start", FERTIG + " && document.querySelector('.ls-warnungen')")
-            self.assertEqual(self.tab.js("document.querySelectorAll('.zwei-fenster, .band-warn, .band-halt').length"), 0)   # kein Kartenstapel
-            w = self.tab.js("[...document.querySelectorAll('.ls-warnungen .ls-w')].map(e => e.innerText)")
-            for x in ("CC1: zwei Fenster, älteres PID 7001", "CC3: zwei Fenster, älteres PID 7003", "?: nicht verbunden, PID 9001",
-                      "CC9: nicht verbunden, PID 9002"):
-                self.assertIn(x, w)
-            self.assertTrue(self.tab.js("!!document.querySelector('.ls-warnungen .ls-w a.verweis')"))       # bekannter Agent: Klick öffnet ihn
-            self.assertLess(self.tab.js("document.querySelector('.ls-zahlen').getBoundingClientRect().top"), self.tab.js("innerHeight"))
-            self.tab.js("document.querySelector('.ls-warnungen .ls-w a.verweis').click()")
+        lauf = [{"art": "lauf", "schluessel": "lauf:5104", "an": "CC1", "lauf": 5104, "min": 438, "erwartet": 10,
+                 "text": "Lauf L5104 von CC1 läuft seit 438 min (erwartet 10): Ein langer Titel des Laufs, der nicht in die Zeile gehört"}]
+        with mock.patch("amw.hook.unangemeldet", return_value=u), mock.patch("amw.ueberwachung.warnungen", return_value=lauf):
+            for g in ("pc", "handy"):
+                self.groesse(g)
+                self.oeffnen("start", FERTIG + " && document.querySelector('.ls-warnungen')")
+                self.assertEqual(self.tab.js("document.querySelectorAll('.zwei-fenster, .band-warn, .band-halt').length"), 0, g)   # kein Kartenstapel
+                self.assertEqual(self.tab.js("document.querySelectorAll('.ls-warnungen .ls-w-zeile').length"), 1, g)               # eine Zeile
+                w = " ".join(self.tab.js("document.querySelector('.ls-warnungen .ls-w-zeile').innerText").split())
+                for x in ("Zwei Fenster 3 (CC1, CC2, CC3)", "Nicht verbunden 2 (?, CC9)", "L5104 438 min (erwartet 10)"):
+                    self.assertIn(x, w, g)
+                for x in ("PID", "7001", "langer Titel"):
+                    self.assertNotIn(x, w, g)                                                              # steht hinter dem Link
+                self.assertGreaterEqual(self.tab.js("document.querySelectorAll('.ls-warnungen a.verweis').length"), 4, g)   # CC1–CC3, L5104
+                unten = ".ls-zahlen" if g == "pc" else ".ls-amw"
+                self.assertLess(self.tab.js(f"document.querySelector('{unten}').getBoundingClientRect().top"), self.tab.js("innerHeight"), g)
+            self.tab.js("document.querySelector('.ls-warnungen a.verweis').click()")
             self.warten("document.querySelector('.agent-dialog')", 10)
 
     def test_zeitplan_steht_im_projektweg(self):

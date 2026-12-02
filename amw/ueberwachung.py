@@ -204,7 +204,8 @@ def warnungen(con, pid, jetzt=None):
         soll = (l["erwartet_min"] * 2) if l["erwartet_min"] else ohne
         dauer = (jetzt - _sek(l["start_utc"])) / 60
         if dauer >= soll:
-            aus.append({"art": "lauf", "schluessel": f"lauf:{l['id']}", "an": l["agent"],
+            aus.append({"art": "lauf", "schluessel": f"lauf:{l['id']}", "an": l["agent"],    # lauf/min/erwartet: Wert im Leitstand (A2374)
+                        "lauf": l["id"], "min": int(dauer), "erwartet": l["erwartet_min"],
                         "text": f"Lauf L{l['id']} von {l['agent']} läuft seit {int(dauer)} min"
                                 + (f" (erwartet {l['erwartet_min']:g})" if l["erwartet_min"] else "") + f": {l['beschreibung'][:80]}"})
     return aus

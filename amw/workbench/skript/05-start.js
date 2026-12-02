@@ -294,7 +294,7 @@ function uebersichtKarten(d) {
   const zuNachrichten = () => { try { localStorage.setItem(ablage("amw-nr"), "eingang"); } catch (e) {} zeige("nachrichten"); };
   const fuer = ueKarte("uk_fuer_dich", fd.zahl || 0,
     reihe.length ? reihe.map(a => fdGruppe(a, gruppen[a], d))
-      : el("p", { class: "ue-leer" }, t("fd_nichts")),
+      : null,                                                                            /* P1173 (B2953): leer bleibt leer */
     fdUeberarbeitet(fd.ueberarbeitet, d),
     (fd.fehler || []).length ? el("p", { class: "sehrleise fd-fehler" }, t("fd_fehler", { x: fd.fehler.map(f => f.quelle).join(", ") })) : null,
     fdMehr(d),

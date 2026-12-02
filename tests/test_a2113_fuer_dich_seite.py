@@ -76,5 +76,6 @@ class Leer(Rundgang):
     def test_nichts_fuer_dich(self):
         self.groesse("pc")
         self.oeffnen("fuerdich", "document.querySelector('#fuer-dich')")
-        self.assertEqual(self.tab.js("document.querySelector('#fuer-dich .ue-leer')?.textContent"), "Nichts für dich.")
+        self.assertFalse(self.tab.js("!!document.querySelector('#fuer-dich .ue-leer')"))              # P1173 (B2953): leer bleibt leer
+        self.assertNotIn("Nichts", self.tab.js("document.querySelector('#fuer-dich').innerText"))
         self.assertEqual(self.tab.js("document.querySelector('nav a[data-sicht=fuerdich] [data-zahl=fuer_dich]').textContent"), "")

@@ -56,7 +56,7 @@ function lsWarnungen(d, s) {
   for (const x of (d.rechner || {}).platte || []) w.push(t("lst_w_platte", { x: x.laufwerk, n: zahlKurz(x.frei_gb), p: lsProzent(x.frei_prozent) }));
   for (const a of d.agenten || []) {
     if (a.zustand === "aktiv" && (a.kontext_prozent || 0) >= 90) w.push(t("lst_w_gedaechtnis", { x: a.kennung, n: Math.round(a.kontext_prozent) }));
-    if (a.zustand === "aktiv" && a.still_lang) w.push(`${a.kennung} · ${aktivText(a)}`);
+    if (a.zustand === "aktiv" && a.still_lang) w.push({ text: `${a.kennung} ${aktivText(a)}`, an: a.kennung });
   }
   for (const g of (s?.warten?.gruende || []).filter(g => g.art === "fehlserie")) w.push(t("lst_w_fehlserie", { x: g.bis ? zeit(g.bis) : "–" }));
   /* A2374 (F5430 A): was früher eine Kachel war, steht nur noch bei Störung hier – als Wert */
@@ -67,14 +67,24 @@ function lsWarnungen(d, s) {
   if (s?.konzept?.laeuft) w.push(t("lst_w_konzept", { x: (s.konzept.themen || []).map(x => x.nummer).join(", ") || "–" }));
   if (r.warten && !r.laufen) w.push(t("lst_w_schlange", { n: r.warten }));
   if (e.dringend && e.wert != null) w.push(t("lst_w_woche", { n: Math.round(e.wert) }));
-  /* A2374 (Lead #38562): früher je eine Karte über dem Leitstand – jetzt ein Wert; betrifft er einen Agenten, öffnet ein Klick ihn */
-  for (const u of d.unangemeldet || []) w.push(u.doppelt ? { text: t("lst_w_zwei_fenster", { x: u.kennung, p: u.pid }), an: u.kennung, title: t("zf_h") }
-    : { text: t("lst_w_nicht_verbunden", { x: u.kennung || "?", p: u.pid }), an: u.kennung, title: t("nicht_angemeldet_h") });
-  for (const x of d.warnungen || []) w.push({ text: x.text, an: x.an });
+  /* A2374 (Lead #38562, P1173): früher je eine Karte über dem Leitstand – jetzt EINE Zeile mit Werten; gleiche Art zusammengefasst
+     („Zwei Fenster 5 (…)“), ohne PID und Lauf-Titel (die stehen im Tooltip); betrifft ein Wert einen Agenten, öffnet ein Klick ihn */
+  const fall = (liste, k, h) => { if (liste.length) w.push({ text: t(k, { n: liste.length }), title: t(h),
+    namen: liste.map(u => ({ k: u.kennung || "?", an: u.kennung, title: `${t("sitzung_pid", { s: u.sitzung, p: u.pid })} · ${u.ordner}` })) }); };
+  fall((d.unangemeldet || []).filter(u => u.doppelt), "lst_w_zwei_fenster", "zf_h");
+  fall((d.unangemeldet || []).filter(u => !u.doppelt), "lst_w_nicht_verbunden", "nicht_angemeldet_h");
+  for (const x of d.warnungen || []) w.push(x.art === "lauf" && x.lauf
+    ? { text: t(x.erwartet ? "lst_w_lauf" : "lst_w_lauf_ohne", { l: "L" + x.lauf, n: x.min, e: x.erwartet }), an: x.an, title: x.text }
+    : { text: x.text, an: x.an });
+  if (!w.length) return null;
   const bekannt = k => !!k && (d.agenten || []).some(a => a.kennung === k);
-  return w.length ? el("section", { class: "karte ls-warnungen" }, el("span", { class: "ls-lbl" }, t("lst_warnungen"), el("b", {}, String(w.length))),
-    w.map(x => typeof x === "string" ? el("div", { class: "ls-w" }, x)
-      : el("div", { class: "ls-w", title: x.title || null }, bekannt(x.an) ? el("a", { class: "verweis", onclick: () => agentDialog(x.an) }, x.text) : x.text))) : null;
+  const verweis = (text, an, title) => bekannt(an) ? el("a", { class: "verweis", title: title || null, onclick: () => agentDialog(an) }, text)
+    : el("span", { title: title || null }, text);
+  const werte = w.map(x => typeof x === "string" ? el("span", { class: "ls-w" }, x)
+    : x.namen ? el("span", { class: "ls-w", title: x.title }, x.text, " (", ...x.namen.flatMap((n, i) => [i ? ", " : "", verweis(n.k, n.an, n.title)]), ")")
+    : el("span", { class: "ls-w" }, verweis(x.text, x.an, x.title)));
+  return el("section", { class: "karte ls-warnungen" }, el("span", { class: "ls-lbl" }, t("lst_warnungen"), el("b", {}, String(w.length))),
+    el("div", { class: "ls-w-zeile" }, ...werte.flatMap((e, i) => [i ? el("span", { class: "ls-w-trenner" }, " · ") : "", e])));
 }
 /* „Für dich“ im Leitstand nur als eine Zeile; die Einzelheiten stehen auf der eigenen Seite (TH179 F3 Seitenkarte) */
 function lsFuerZeile(d) {
@@ -94,8 +104,9 @@ function lsZahlen(d, l, s) {
     wert(f.gesamt ? `${f.prozent} %` : "–", f.gesamt ? t("lst_von_paketen", { f: f.fertig, g: f.gesamt }) : null),
     wert(f.p50 ? datumKurz(f.p50) : "–", f.p85 ? t("lst_z_spaetestens", { x: datumKurz(f.p85) }) : t("lst_z_fertig")),
     wert(t(versionen === 1 ? "lst_z_version1" : "lst_z_versionen", { n: versionen }), t("lst_z_heute")),
-    wert(e.wert == null ? "–" : t("lst_z_woche", { n: Math.round(e.wert) }), [e.leer_utc ? (e.reset_utc && e.leer_utc > e.reset_utc ? t("lst_z_reicht_reset") : t("lst_z_reicht", { x: tag(e.leer_utc) })) : null,
-      e.reset_utc ? t("lst_z_reset", { x: tag(e.reset_utc) }) : null].filter(Boolean).join(" · ")),
+    wert(e.wert == null ? "–" : t("lst_z_woche", { n: Math.round(e.wert) }),           /* P1173: „reicht bis“ nur, wenn es vor dem Reset leer wird */
+      [e.leer_utc && !(e.reset_utc && e.leer_utc > e.reset_utc) ? t("lst_z_reicht", { x: tag(e.leer_utc) }) : null,
+        e.reset_utc ? t("lst_z_reset", { x: tag(e.reset_utc) }) : null].filter(Boolean).join(" · ")),
     wert(k ? t("lst_z_kosten_heute", { x: lsDollar(k.heute) }) : "–", k ? t("lst_z_kosten_woche", { x: lsDollar(k.woche) }) : null));
 }
 /* A2372 (D2646 F6, W2546): die AMW-Karte – Ziel, Kette Start › Bündeln › Test › Freigabe › Live, Runden-Leiste, Herzschlag (Ich-Sätze
