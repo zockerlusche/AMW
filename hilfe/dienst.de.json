@@ -22,6 +22,11 @@
    "titel": "Nur bei der Hauptschleife eingreifen",
    "text": "Die Hauptschleife kann sich nicht selbst ersetzen. Steht sie, kommt eine Nachricht; dann den Dienst neu starten: `amw dienst neustart`.",
    "bilder": []
+  },
+  {
+   "titel": "Tägliche Sicherung",
+   "text": "Einmal am Tag ab 03:00 sichert der Dienst die Datenbank samt Dokumenten-Ablage in den Ordner *tagessicherungen* neben der Datenbank – nicht, solange ein schwerer Lauf oder ein Gesamtlauf läuft (dann danach). Die letzten 7 bleiben; ältere verschiebt er in den Archiv-Ordner (Einstellungen › Dieser PC), gelöscht wird nichts. Fehlt der Archiv-Ordner oder ist er zu voll, verschiebt er nichts und schickt dir und dem Lead eine Nachricht. Betrieb › Sicherungen zeigt „zuletzt … · nächste … · 7 behalten“. Sicherungen vor Änderungen bleiben davon unberührt.",
+   "bilder": []
   }
  ],
  "werte": [
