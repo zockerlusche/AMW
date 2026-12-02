@@ -250,6 +250,9 @@ FELDER = {
     "claude_link": (True, _wahr),
     # A2144: je Anfrage der Workbench die Datenbank-Abfragen zählen (Zeile „Langsame Anfrage“ in dienst.log); wirkt sofort
     "anfrage_zaehlen": (False, _wahr),
+    # A2154 (D1834 §7): Seiten lesen den fertigen Stand (amw/stand.py); aus = jeder Abruf rechnet wie bisher. Wirkt sofort
+    # (amw pc einstellen stand=aus) – Rückweg, bis Meilenstein 22 abgenommen ist
+    "stand": (True, _wahr),
     # Betriebsart (amw/betriebsart.py): pc | server | cloud; leer = nicht gewählt, dann gilt, was bisher lief
     "betriebsart": ("", _betriebsart),
 }

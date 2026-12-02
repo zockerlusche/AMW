@@ -21,7 +21,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from . import aktionen, anfragezeit, db, einmal, herzschlag, kern
+from . import aktionen, anfragezeit, db, einmal, herzschlag, kern, stand
 from .betrieb import speicher_frei_gb, speicher_grenze
 
 STANDARD_PORT = 8780
@@ -441,7 +441,8 @@ def daten_leitstand_system(con, pid):
     return leitstand.system(con, pid)
 
 
-def daten_start(con, pid):
+def _start_rechnen(con, pid):
+    """A2154: der rechnende Teil von /api/start (Zeitklasse „minute“) – alles aus der Datenbank, dazu Uhr, Dateien, Prozesse."""
     gesund = herzschlag.gesundheit()
     alt = altbestand_bis(con, pid)
     agenten = zeilen(con.execute(
@@ -521,7 +522,6 @@ def daten_start(con, pid):
         " (SELECT count(*) FROM beschluss WHERE projekt_id = :p AND status = 'gilt') AS beschluesse,"
         " (SELECT count(*) FROM regel WHERE projekt_id = :p) AS regeln,"
         " (SELECT count(*) FROM release WHERE projekt_id = :p) AS releases", {"p": pid}).fetchone())
-    frei, gesamt = speicher_frei_gb()
     zaehler["an_dich"] = sum(1 for n in an_dich if n["zaehlt"])          # A2108
     zaehler["nachrichten"] = an_dich_zahl(con, pid)       # Menü: nur das oben gewählte Projekt (Marcel 13.11., B2691)
     from . import planung
@@ -535,7 +535,7 @@ def daten_start(con, pid):
         planung_wartet = {"spezifikationen": [], "plaene": [], "eigene": []}
     themen_dich = _themen_fuer_dich(con, pid)
     zaehler["projektweg"] = _projektweg_zahl(con, pid, planung_wartet, themen_dich)          # A2018: Menüzahl (Freigaben und Themen)
-    from . import __version__, hook, ueberwachung
+    from . import hook, ueberwachung
     try:
         unangemeldet = hook.unangemeldet(con, pid)     # laufende Agenten-Sitzungen, die der Wächter nicht wecken kann
     except Exception:
@@ -552,10 +552,9 @@ def daten_start(con, pid):
                                       " AND status IN ('laeuft', 'angemeldet') ORDER BY id", (pid,)))
     ende = [{"kennung": e["kennung"], "bis_utc": e["bis_utc"]} for e in steuerung.ende_offen(con, pid)]   # „Sichern & beenden“ läuft
     from . import arbeitsliste, betrieb                # Auslastung des Rechners: Läufe aller Projekte, nur als Zahlen; Eingang
-    from . import einstellungen as _e
-    return {"version": __version__, "sprache_vorgabe": sprache_vorgabe(), "heimnetz": _e.wert("heimnetz") or None, "rechner": betrieb.auslastung(con, pid), "token": _token_lage(con), "agenten": agenten, "fragen": fragen, "fragen_anzahl": fragen_anzahl, "an_dich": an_dich, "eingang": len(arbeitsliste.pool(con, pid)), "halt": halte, "ende": ende, "zaehler": zaehler,
+    return {"rechner": betrieb.auslastung(con, pid), "agenten": agenten, "fragen": fragen, "fragen_anzahl": fragen_anzahl, "an_dich": an_dich, "eingang": len(arbeitsliste.pool(con, pid)), "halt": halte, "ende": ende, "zaehler": zaehler,
             "unangemeldet": unangemeldet, "warnungen": warnungen, "planung_wartet": planung_wartet, "schirm": sz,
-            "dienst_rot": [g["teil"] for g in gesund["teile"] if g["zustand"] == "rot"], "uebersicht": _uebersicht(con, pid, gesund),
+            "uebersicht": _uebersicht(con, pid, gesund),
             "eck": _eck(con, pid, [g["teil"] for g in gesund["teile"] if g["zustand"] == "rot"], halte),   # A2214 (W2500): Zustand und Wochenverbrauch
             "naechster_test": _naechster_test(con, pid), "stand": stand_je_sicht(con, pid),
             "startvorschlaege": _startvorschlaege(con, pid),
@@ -563,8 +562,31 @@ def daten_start(con, pid):
             "fuer_dich": _fuer_dich(con, pid),                          # A2113: der EINE Ort (fuer_dich.sammeln, A2142) – Karte und Zahl
             "zur_abnahme": _zur_abnahme(con, pid), "aufgaben_zur_abnahme": _aufgaben_zur_abnahme(con, pid), "pruefpunkte": _pruefpunkte(con, pid),
             "bogen_nr": {str(r[0]): r[1] for r in con.execute("SELECT id, nr FROM bogen WHERE projekt_id = ?", (pid,))},   # A2089: intern → Projektnummer
-            **_nummern_karte(con, pid),
+            **_nummern_karte(con, pid)}
+
+
+def _start_jetzt(con, pid):
+    """A2154: was /api/start bei jedem Abruf frisch liest (Zeitklasse „abruf“, ohne Rechnung): Version, Einstellungen, Kontingent
+    (eigener 60-s-Merker), Zustand des Dienstes, Arbeitsspeicher, Uhr."""
+    from . import __version__
+    from . import einstellungen as _e
+    gesund = herzschlag.gesundheit()
+    frei, gesamt = speicher_frei_gb()
+    return {"version": __version__, "sprache_vorgabe": sprache_vorgabe(), "heimnetz": _e.wert("heimnetz") or None,
+            "token": _token_lage(con), "dienst_rot": [g["teil"] for g in gesund["teile"] if g["zustand"] == "rot"],
             "speicher": {"frei": frei, "gesamt": gesamt}, "zeit": db.jetzt()}
+
+
+def daten_start(con, pid):
+    """/api/start, frisch gerechnet (Schalter „Stand: aus“, Synchronisierung). Über die Route liest die Seite den fertigen Stand."""
+    return {**_start_rechnen(con, pid), **_start_jetzt(con, pid)}
+
+
+# A2154: die Ansichten aus Bausteinen (amw/stand.py, Format D2667). Feiner geschnitten wird in A2158 (Zeitabhängiges je Ansicht).
+stand.baustein("start", "rechnen", zeit="minute", teil=True)(lambda con, pid: _start_rechnen(con, pid))
+stand.baustein("start", "jetzt", zeit="abruf", teil=True)(lambda con, pid: _start_jetzt(con, pid))
+stand.baustein("leitstand", "daten", zeit="minute", teil=True)(lambda con, pid: daten_leitstand(con, pid))
+stand.baustein("leitstand_system", "system", zeit="minute", teil=True)(lambda con, pid: daten_leitstand_system(con, pid))
 
 
 def _nummern_karte(con, pid):
@@ -1758,6 +1780,7 @@ def baue_handler(port, token, netz=None):
             try:
                 self._post()
             finally:                                         # A2335: der Ordnerdialog wartet auf den Menschen – keine langsame Anfrage
+                stand.handlung()                             # A2154: der nächste Abruf jeder Ansicht rechnet neu
                 anfragezeit.ende(getattr(self, "_code", None), None if self.path.split("?", 1)[0] != "/api/ordner/waehlen" else 1e9)
 
         def _get(self):
@@ -1783,7 +1806,7 @@ def baue_handler(port, token, netz=None):
                     return self._senden(404, {"fehler": "unbekannt"})
                 with open(pfad, "rb") as f:
                     return self._senden(200, f.read(), "image/webp")
-            wege = {"/api/start": lambda c, p: daten_start(c, p),
+            wege = {"/api/start": lambda c, p: stand.lesen(c, p, "start"),
                     "/api/fragen": lambda c, p: (daten_fragen_erledigt(c, p) if q.get("erledigt", ["0"])[0] == "1"
                                                  else daten_fragen(c, p, q.get("alle", ["0"])[0] == "1")),
                     "/api/aufgaben": lambda c, p: daten_aufgaben(c, p, q),
@@ -1813,8 +1836,8 @@ def baue_handler(port, token, netz=None):
                     "/api/pause": lambda c, p: daten_pause(c, p),
                     "/api/lauf/ausgabe": lambda c, p: daten_lauf_ausgabe(c, p, q),
                     "/api/zeitplan": lambda c, p: daten_zeitplan(c, p),
-                    "/api/leitstand": lambda c, p: daten_leitstand(c, p),
-                    "/api/leitstand_system": lambda c, p: daten_leitstand_system(c, p),   # A2235
+                    "/api/leitstand": lambda c, p: stand.lesen(c, p, "leitstand"),
+                    "/api/leitstand_system": lambda c, p: stand.lesen(c, p, "leitstand_system"),   # A2235
                     "/api/gesamtsicht": lambda c, p: daten_gesamtsicht(c, p),
                     "/api/projektweg": lambda c, p: daten_projektweg(c, p),
                     "/api/agent/ende-stand": lambda c, p: daten_ende_stand(c, p),

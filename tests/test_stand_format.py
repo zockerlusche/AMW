@@ -26,6 +26,8 @@ class Format(unittest.TestCase):
         b = mock.patch.dict(stand.BAUSTEINE, {}, clear=True)       # Probe-Ansichten nur in diesem Test
         b.start()
         self.addCleanup(b.stop)
+        stand.leeren()
+        self.addCleanup(stand.leeren)
 
     def test_antwort_je_baustein_ein_schluessel_und_stand(self):
         @stand.baustein("probe", "agenten", tabellen=("agent",))
@@ -43,7 +45,6 @@ class Format(unittest.TestCase):
         self.assertIn(d["_stand"]["quelle"], stand.QUELLEN)
         self.assertTrue(d["_stand"]["gerechnet_utc"].endswith("Z"))
         json.dumps(d)                                                       # die Antwort geht als JSON zur Seite
-        self.assertNotEqual(stand.lesen(self.con, self.pid, "probe")["_stand"]["nr"], d["_stand"]["nr"])
 
     def test_fehler_im_baustein_nur_sein_schluessel(self):
         @stand.baustein("probe", "gut")
@@ -66,6 +67,14 @@ class Format(unittest.TestCase):
         stand.baustein("probe", "doppelt")(lambda con, pid: 1)
         with self.assertRaises(ValueError):
             stand.baustein("probe", "doppelt")(lambda con, pid: 2)          # zwei Bausteine, ein Schlüssel – nie still überschreiben
+
+    def test_teil_baustein_gibt_seine_schluessel_dazu(self):
+        stand.baustein("probe", "erst")(lambda con, pid: 1)
+        stand.baustein("probe", "mehrere", teil=True)(lambda con, pid: {"b": 2, "c": 3})
+        stand.baustein("probe", "kein_dict", teil=True)(lambda con, pid: [1])
+        d = stand.lesen(self.con, self.pid, "probe")
+        self.assertEqual([k for k in d if k != "_stand"], ["erst", "b", "c", "fehlt"])
+        self.assertEqual(d["fehlt"], ["kein_dict"])                          # teil=True ohne dict: Fehler des Bausteins
 
     def test_unbekannte_ansicht(self):
         with self.assertRaises(LookupError):                                 # die Route antwortet dann 404
