@@ -8556,7 +8556,7 @@ function btRechner(m, d, s) {
   m.append(el("h2", {}, t("bt2_sicherungen")), tsZeile, si.length
     ? tabelle(["bt2_k_sicherung", "bt2_k_groesse", "bt2_k_alter"], si.map(x => [new Date(x.zeit).toLocaleString(gebiet(), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }),
       `${zahlKurz(x.bytes / 2 ** 20)} MB`, seit(new Date(x.zeit).toISOString())]))
-    : el("div", { class: "leer" }, t("bt2_keine_sicherung")));
+    : ts ? null : el("div", { class: "leer" }, t("bt2_keine_sicherung")));   /* A2369 (P1161): mit Tagessicherungs-Zeile kein „keine Sicherung“ darunter */
   const punkt = z => el("span", {}, el("span", { class: "punkt " + (z === "laeuft" ? "gruen" : z === "aus" ? "rot" : "") }), " ", t("sz_" + z));
   m.append(el("h2", {}, t("server"), hilfeKnopf("server")), (d.server || []).length
     ? tabelle(["k_name", "k_port", "k_zustand", "k_seit", "k_zustaendig", "k_neustart", "k_ausfaelle"],
