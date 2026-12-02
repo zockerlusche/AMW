@@ -139,9 +139,9 @@ function lsAmwKette(a) {
 function lsAmwListe(a, art, n) {
   const quelle = art === "schritte" ? (a.schritte || []) : (a.herzschlag || []);
   return [...Array(n).keys()].map(i => { const z = quelle[i];
-    if (!z) return el("li", { class: "leer" }, " ");
+    if (!z) return el("li", { class: "ls-hl-leer" }, " ");          /* nicht „leer“/„schritt“: die gibt es seitenweit mit Rand */
     const s = lsAmwSatz(z);
-    return el("li", { class: z.schritt ? "schritt" : "" }, el("span", { class: "zeit" }, lsUhr(z.zeit)), el("span", { class: "bezug", title: z.bezug || "" }, z.bezug || ""),
+    return el("li", { class: z.schritt ? "ls-hl-schritt" : "" }, el("span", { class: "zeit" }, lsUhr(z.zeit)), el("span", { class: "bezug", title: z.bezug || "" }, z.bezug || ""),
       el("span", { class: "satz", title: s }, s), el("span", { class: "art" }, t("amw_g_" + z.gruppe))); });
 }
 function lsAmw(d, a, status) {

@@ -438,7 +438,7 @@ class Sprache(Grund):
             if isinstance(x, dict):
                 return [t for k, v in x.items() if k != "nummer" for t in texte(v)]
             return [t for v in x for t in texte(v)] if isinstance(x, list) else [x] if isinstance(x, str) else []
-        for t in texte(d):
+        for t in texte({k: v for k, v in d.items() if k != "amw"}):     # A2372: die AMW-Karte trägt Textschlüssel und den Bezug „M › TH › A“ (Mockup)
             self.assertNotRegex(t, r"\bM\d|\bA\d|[Pp]latz|[{}]|Regel")
 
 

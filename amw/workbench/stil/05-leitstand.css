@@ -150,6 +150,7 @@ button.ls-kz:hover { border-color: var(--linie2); }
 /* A2372 (D2646 F6): AMW-Karte – jede Zeile einzeilig mit fester Höhe, nichts rückt; links die AMW, rechts das Team */
 .ls-amw-reihe { display: grid; grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); gap: 14px; align-items: start; margin: 0 0 10px; }
 .ls-amw-reihe > .ls-block { margin: 0; }
+.ls-amw-reihe > * { min-width: 0; }
 .ls-amw { padding: 14px 16px; margin: 0; border-color: color-mix(in srgb, var(--bernstein) 40%, var(--linie)); }
 .ls-amw, .ls-amw.platz { height: 484px; box-sizing: border-box; overflow: hidden; }   /* fest: Platzhalter und Karte gleich hoch (8 Zeilen) */
 .ls-amw-kopf { display: flex; align-items: center; gap: 10px; height: 22px; }
@@ -181,7 +182,7 @@ button.ls-kz:hover { border-color: var(--linie2); }
 .ls-herz-liste .bezug { font: 11px var(--mono); color: var(--bernstein); overflow: hidden; text-overflow: ellipsis; }
 .ls-herz-liste .satz { overflow: hidden; text-overflow: ellipsis; }
 .ls-herz-liste .art { font: 500 10.5px var(--titel); letter-spacing: .08em; text-transform: uppercase; color: var(--sehrleise); }
-.ls-herz-liste li.schritt .satz { color: var(--sehrleise); }
+.ls-herz-liste li.ls-hl-schritt .satz { color: var(--sehrleise); }
 .ls-amw-unter { display: flex; margin-top: 10px; height: 20px; align-items: center; }
 .ls-maschinenraum { margin-left: auto; color: var(--bernstein); font: 600 13px var(--titel); background: none; border: 0; cursor: pointer; padding: 0; }
 .ls-bahnen { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
@@ -190,7 +191,7 @@ button.ls-kz:hover { border-color: var(--linie2); }
 .ls-bahn small { display: block; color: var(--leise); font-size: 12px; margin-top: 4px; }
 .ls-mr-log { font-size: 12.5px; line-height: 1.7; max-height: 50vh; overflow: auto; }
 @media (max-width: 760px) {
-  .ls-amw-reihe { grid-template-columns: 1fr; }
+  .ls-amw-reihe { grid-template-columns: minmax(0, 1fr); }                    /* nicht 1fr: sonst schiebt die einzeilige Kette die Spalte breiter als das Handy */
   .ls-amw, .ls-amw.platz { height: 394px; }                                    /* 5 Zeilen */
   .ls-herz-liste li { grid-template-columns: 44px minmax(0, 1fr); } .ls-herz-liste .bezug, .ls-herz-liste .art { display: none; }
   .ls-bahnen { grid-template-columns: 1fr 1fr; }
