@@ -109,6 +109,7 @@ class Erreichbar(Grund):
 
     def test_wahl_knoepfe_mit_den_woertern_der_beschreibung(self):
         f = oa.feld_beschreibung("lage")
+        assert f is not None
         z = self.frage("Hallo", Attrappe(lambda w: w.bedienelement_anbieten("wahl", "lage", "Sag mir kurz, wie es steht.")))
         a = z["verlauf"][-1]["angebot"]
         self.assertEqual((a["art"], a["feld"], a["hinweis"]), ("wahl", "lage", "Sag mir kurz, wie es steht."))

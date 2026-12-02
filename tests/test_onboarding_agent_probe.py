@@ -86,7 +86,9 @@ class Felder(unittest.TestCase):
 
     def test_hilfe_je_feld(self):
         for f in oa.FELDER:
-            h = oa.feld_beschreibung(f)["hilfe"]                                              # A2347: aus der Feld-Beschreibung
+            b = oa.feld_beschreibung(f)
+            assert b is not None, f
+            h = b["hilfe"]                                              # A2347: aus der Feld-Beschreibung
             for sp in ("de", "en"):
                 self.assertGreater(len(h[sp]), 20)
                 self.assertLess(len(h[sp]), 160)                                           # kurz: höchstens ein, zwei Sätze
