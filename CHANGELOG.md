@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.213.1 – 02.12.2026 · Seite, Texte und jede andere Workbench-Datei nehmen alle Kli
+- **Verbessert:** Seite, Texte und jede andere Workbench-Datei nehmen alle Klick-Tests mit
+
 ## 1.213.0 – 02.12.2026 · Gebündelte Pakete
 - **Neu:** Betrieb › Verbrauch zeigt Kosten je Paket und Agent, Wartezeit, Limits und Eignung
 - **Neu:** Neues Projekt: links Chat mit dem Onboarding-Agenten, rechts die Felder – oder ‚ohne Agent ausfüllen‘.
