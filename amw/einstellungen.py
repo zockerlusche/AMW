@@ -256,6 +256,9 @@ FELDER = {
     # A2156 (D1834 §7): die Seite bekommt Änderungen geschickt (amw/strom.py); aus = sie fragt alle 15 s wie bisher. Wirkt beim
     # nächsten Verbinden der Seite (amw pc einstellen seite_push=aus) – Rückweg, bis Meilenstein 22 abgenommen ist
     "seite_push": (True, _wahr),
+    # A2157 (D1834 §6–7): die Online-Synchronisierung liest start/leitstand/… aus demselben Stand und filtert eine Kopie;
+    # aus = sie rechnet jede Ansicht wie bisher selbst (amw pc einstellen stand_abgleich=aus). Wirkt sofort, Rückweg bis M22
+    "stand_abgleich": (True, _wahr),
     # Betriebsart (amw/betriebsart.py): pc | server | cloud; leer = nicht gewählt, dann gilt, was bisher lief
     "betriebsart": ("", _betriebsart),
 }

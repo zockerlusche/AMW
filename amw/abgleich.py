@@ -366,6 +366,69 @@ def _tokens_online(d, pid):
     return d
 
 
+# A2157 (D1834 §6, Umbau 6): Ansichten, die es als fertigen Stand gibt (amw/stand.py), liest die Synchronisierung von dort statt
+# selbst zu rechnen – dieselbe Rechnung wie die Seite am PC. Weg → Ansicht im Stand; was (noch) nicht angemeldet ist, rechnet wie bisher.
+STAND_WEGE = {"/api/start": "start", "/api/leitstand": "leitstand", "/api/leitstand_system": "leitstand_system",
+              "/api/planung": "planung", "/api/projektweg": "projektweg"}
+_online = {}             # (pid, weg) → (Schlüssel des Stands, gefilterte Fassung) – eigener Schlüssel, nie der PC-Stand selbst
+_online_schloss = threading.Lock()
+_runde = threading.local()   # .veraltet: in dieser Runde kam mindestens eine Ansicht aus einem Eintrag, der älter ist als die Datenbank
+
+
+def stand_an():
+    """Schalter „stand_abgleich“ (und „stand“): aus = jede Ansicht rechnet wie bisher (D1834 §7, Rückweg)."""
+    from . import einstellungen, stand
+    try:
+        return bool(einstellungen.wert("stand_abgleich")) and stand.an()
+    except (KeyError, ValueError):
+        return True
+
+
+def _gleiche_db(con):
+    """Der Stand rechnet auf der Datenbank des Dienstes (db.db_pfad()) – nur dann darf eine Verbindung auf eine andere Datei
+    (Werkzeuge, Tests) aus ihm lesen."""
+    try:
+        datei = next((r[2] for r in con.execute("PRAGMA database_list") if r[1] == "main"), "")
+        return bool(datei) and os.path.normcase(os.path.abspath(datei)) == os.path.normcase(os.path.abspath(db.db_pfad()))
+    except (sqlite3.Error, OSError):
+        return False
+
+
+def _aus_dem_stand(con, pid, weg, filtern):
+    """Eine Ansicht aus dem Stand für online: eine eigene Kopie, gefiltert (fremde Namen entfernt), `_stand` weg. War der Eintrag
+    älter als die Datenbank (Ruhezeit des Stands), merkt sich die Runde das – die Änderung gilt dann nicht als hochgeladen. Hängt die Ansicht
+    nur an der Datenbank (keine „abruf“-Bausteine), bleibt die gefilterte Fassung unter ihrem eigenen Schlüssel liegen, bis der
+    Stand eine neue Nummer hat – dann wird weder kopiert noch gefiltert. Fehlt ein Baustein, fliegt ein Fehler wie bei der
+    frischen Rechnung (online bleibt der alte Stand, A2001) – nie eine halbe Ansicht."""
+    from . import stand
+    ansicht = STAND_WEGE[weg]
+    teil = stand.BAUSTEINE[ansicht]
+    zustand = {}
+    d = stand.lesen(con, pid, ansicht, zustand)                   # wie die Seite: höchstens RUHE_S alt, geteilt mit ihr
+    if zustand.get("veraltet"):
+        _runde.veraltet = True                                    # … dann holt die nächste Runde nach (Abgleich.schritt)
+    info = d.pop("_stand")
+    kaputt = [n for n in d.get("fehlt") or [] if n in teil]
+    if kaputt:
+        raise RuntimeError(f"Stand {ansicht}: {', '.join(kaputt)} fehlt")
+    nur_db = all(b.zeit != "abruf" for b in teil.values())
+    with _online_schloss:
+        alt = _online.get((pid, weg))
+    if nur_db and alt is not None and alt[0] == info["nr"]:
+        return alt[1]
+    aus = filtern(d) if filtern else d
+    if nur_db:
+        with _online_schloss:
+            _online[(pid, weg)] = (info["nr"], aus)
+    return aus
+
+
+def online_leeren():
+    """Gefilterte Fassungen vergessen (Tests, Wechsel der Datenbank) – stand.leeren() leert den PC-Stand."""
+    with _online_schloss:
+        _online.clear()
+
+
 def ansichten(con, pid, speicher=None, fehler=None):
     """Dieselben Antworten wie die lokale Workbench, Schlüssel = Weg, wie ihn die Seite anfragt. fehler (A2001): Liste, in die
     gescheiterte Ansichten kommen – sie fehlen dann im Ergebnis (online bleibt der alte Stand), der Rest geht hoch."""
@@ -397,6 +460,14 @@ def ansichten(con, pid, speicher=None, fehler=None):
              "/api/seit": lambda: verlauf.seit_daten(con, pid),
              "/api/listen": lambda: workbench.daten_listen(con, pid),
              "/api/themen": lambda: workbench.daten_themen(con, pid)}
+    from . import stand
+    if stand_an() and _gleiche_db(con):               # A2157: aus dem Stand, gefiltert wie die frische Rechnung
+        filter_ = {"/api/start": lambda d: _fremde_ohne_namen(d, pid, con),
+                   "/api/leitstand": lambda d: _leitstand_online(d, con, pid),
+                   "/api/leitstand_system": lambda d: _leitstand_system_online(d, pid)}
+        for weg, ansicht in STAND_WEGE.items():
+            if weg in bauen and ansicht in stand.BAUSTEINE:
+                bauen[weg] = (lambda w: lambda: _aus_dem_stand(con, pid, w, filter_.get(w)))(weg)
     a = {}
     for weg, f in bauen.items():
         x = _sicher(fehler, weg, f)
@@ -604,6 +675,7 @@ class Abgleich:
         self.alt_weg = False                   # Ansichten aus der Zeit vor den Projekt-Kennungen sind gelöscht
         self.fehler = {}                       # A2001: (pid, weg, text) → (Runden in Folge, gemeldet)
         self.letzt_hoch = self.letzt_puls = self.letzt_index = self.letzt_oben = 0.0
+        self.nachholen = False                 # A2157: die letzte Runde las einen veralteten Stand – die Änderung bleibt offen
         self.oben = {}                         # sha → Status der Dateien im Speicher (unterwegs | abgelegt)
         self.paare = set()                     # (sha, uid): welche Datei zu welchem Projekt gehört
         self.con.execute("CREATE TABLE IF NOT EXISTS netz_eingang (id INTEGER PRIMARY KEY, ergebnis TEXT,"
@@ -715,9 +787,12 @@ class Abgleich:
         verzeichnis = []
         fehler_runde = {}                             # A2001: (pid, weg) → Fehlertext dieser Runde
         runde, zahl = [], {}
+        from . import stand
+        _runde.veraltet = False
         for pid, uid in self.projekte():
             fehler = []
-            with einmal.merken(self.con, schnappschuss=True):              # A2081: alle Ansichten eines Projekts rechnen dasselbe nur einmal
+            fassung = stand.fassung()                                     # A2157: vor dem festen Stand – der Stand rechnet auf dieser Verbindung
+            with einmal.merken(self.con, schnappschuss=True), stand.leihen(self.con, fassung):   # A2081: alles je Projekt nur einmal
                 alle_ansichten = ansichten(self.con, pid, self.sp, fehler)
                 zahl[uid] = workbench._fuer_dich_zahl(self.con, pid)      # A2181: einmal je Runde und Projekt, im selben Merker wie die Startdaten
             runde.append((pid, uid, alle_ansichten, fehler))
@@ -771,6 +846,7 @@ class Abgleich:
         self.sp.ausfuehren(verzeichnis)
         self.verzeichnis_lesen()
         self.fehler_zaehlen(fehler_runde)
+        self.nachholen = bool(getattr(_runde, "veraltet", False))   # A2157: ein Stand-Eintrag war älter als die Datenbank
         return n
 
     def fehler_zaehlen(self, fehler_runde):
@@ -894,7 +970,8 @@ class Abgleich:
             self.sp.ausfuehren([("DELETE FROM hoch_teil WHERE id = ?", [hid]), ("DELETE FROM hoch WHERE id = ?", [hid])])
 
     def schritt(self, geaendert):
-        """Ein Durchgang der Schleife; `geaendert`: die lokale Datenbank hat sich seit dem letzten Mal geändert."""
+        """Ein Durchgang der Schleife; `geaendert`: die lokale Datenbank hat sich seit dem letzten Mal geändert. True = die
+        Änderung ist oben (False auch, wenn eine Ansicht aus einem veralteten Stand kam – dann bleibt sie offen)."""
         jetzt = time.time()
         sofort = bool(self.eingang())               # der Mensch wartet online auf das Ergebnis: nicht auf den Takt warten
         if sofort:
@@ -906,7 +983,7 @@ class Abgleich:
         if (geaendert and (sofort or jetzt - self.letzt_hoch >= HOCH_S)) or jetzt - self.letzt_puls >= PULS_S:
             self.hochladen()
             self.letzt_hoch = self.letzt_puls = jetzt
-            return True
+            return not self.nachholen                # A2157: veralteter Stand → offen bleiben, nach HOCH_S noch einmal
         return False
 
 

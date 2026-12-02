@@ -17,6 +17,7 @@ eigenen Handlung der Seite (handlung(), jede Schreib-Anfrage) wartet der nächst
 Eintrag ein Faden; wer währenddessen kommt, bekommt den letzten Eintrag – oder wartet, wenn es keinen gibt.
 Schalter „stand“ (Einstellungen) aus: jeder Abruf rechnet wie bisher, quelle „frisch“.
 """
+import contextlib
 import copy
 import hashlib
 import json
@@ -154,6 +155,27 @@ def _fassung() -> int:
         return _wache.execute("PRAGMA data_version").fetchone()[0]
 
 
+_leihe = threading.local()                     # A2157: Verbindung und Fassung, die ein Faden dem Stand leiht (leihen())
+
+
+@contextlib.contextmanager
+def leihen(con, fassung: int):
+    """A2157: in diesem Faden rechnet der Stand auf `con` (im Merker mit festem Stand, einmal.merken(schnappschuss=True)) statt
+    auf einer eigenen Verbindung – so rechnet die Synchronisierung je Projekt alles nur einmal, auch über Ansichten hinweg.
+    fassung: _fassung(), gelesen BEVOR der feste Stand von con begann (nie alte Daten unter neuer Fassung)."""
+    alt = getattr(_leihe, "wert", None)
+    _leihe.wert = (con, fassung)
+    try:
+        yield
+    finally:
+        _leihe.wert = alt
+
+
+def fassung() -> int:
+    """Die Fassung der Datenbank jetzt – für leihen()."""
+    return _fassung()
+
+
 def _minute() -> str:
     return time.strftime("%Y%m%d%H%M", time.gmtime())
 
@@ -178,6 +200,10 @@ def _frisch_rechnen(pid, bausteine) -> tuple[dict, list]:
     Eintrag neuere Daten als seine Fassung sagt – der nächste Abruf rechnet dann noch einmal (nie umgekehrt: nie alte Daten unter
     neuer Fassung, wie auf der Verbindung der Anfrage, deren Stand schon vorher begann)."""
     from . import einmal
+    geliehen = getattr(_leihe, "wert", None)
+    if geliehen is not None:                                      # A2157: die Verbindung der Synchronisierung, ihr Merker gilt weiter
+        with einmal.merken(geliehen[0], schnappschuss=True):
+            return _rechnen(geliehen[0], pid, bausteine)
     con = db.verbinde(nur_lesen=True)
     try:
         with einmal.merken(con, schnappschuss=True):
@@ -186,34 +212,41 @@ def _frisch_rechnen(pid, bausteine) -> tuple[dict, list]:
         con.close()
 
 
-def _eintrag(pid, ansicht, klasse, bausteine, warten=False, ruhe_s=None) -> tuple["Eintrag", str]:
-    """Der Eintrag (Projekt, Ansicht, Zeitklasse). warten=True (der Wächter des Stroms): selbst rechnen, wenn er nicht mehr gilt.
-    Ein Leser wartet nur, wenn es keinen Eintrag gibt oder nach einer eigenen Handlung; ist nur die Minute neu, bekommt er sofort den
-    letzten Eintrag und gerechnet wird im Hintergrund (A2156, Hinweis aus P1165: vorher wartete einmal je Minute ein Abruf)."""
+def _eintrag(pid, ansicht, klasse, bausteine, warten=False, ruhe_s=None) -> tuple["Eintrag", str, bool]:
+    """(Eintrag, Quelle, veraltet) für (Projekt, Ansicht, Zeitklasse). warten=True (der Wächter des Stroms): selbst rechnen, wenn er
+    nicht mehr gilt. Ein Leser wartet nur, wenn es keinen Eintrag gibt oder nach einer eigenen Handlung; ist nur die Minute neu, bekommt
+    er sofort den letzten Eintrag und gerechnet wird im Hintergrund (A2156, Hinweis aus P1165: vorher wartete einmal je Minute ein Abruf).
+    Mit geliehener Verbindung (A2157, Synchronisierung) rechnet der Leser selbst, auf ihr. veraltet = der Eintrag ist älter als die
+    Datenbank jetzt (Ruhezeit, oder ein anderer rechnet)."""
     schluessel = (pid, ansicht, klasse)
-    fassung, minute = _fassung(), (_minute() if klasse == "minute" else "")
+    geliehen = getattr(_leihe, "wert", None)
+    fassung, minute = (geliehen[1] if geliehen else _fassung()), (_minute() if klasse == "minute" else "")
     with _schloss:
         e, h = _speicher.get(schluessel), _handlung
         schl = _schloesser.setdefault(schluessel, threading.Lock())
-    if e is not None and e.fassung == fassung and e.minute == minute and e.handlung == h:
-        return e, "stand"
+        wache = _wache is not None
+
+    def frisch(x):                                                # neuer: seit Beginn der geliehenen Rechnung schon frisch gerechnet
+        return x.fassung == fassung or (geliehen is not None and wache and x.fassung > fassung)
+    if e is not None and frisch(e) and e.minute == minute and e.handlung == h:
+        return e, "stand", False
     if e is not None and e.handlung == h:
         if e.minute == minute and time.time() - e.gerechnet < (_ruhe_s() if ruhe_s is None else ruhe_s):
-            return e, "stand"                                     # nur „irgendwas“ geändert: der letzte Eintrag, sofort
+            return e, "stand", True                               # nur „irgendwas“ geändert: der letzte Eintrag, sofort
         if not schl.acquire(blocking=False):
-            return e, "stand"                                     # ein anderer Abruf rechnet gerade
-        if e.minute != minute and e.fassung == fassung and not warten:
+            return e, "stand", not frisch(e)                      # ein anderer Abruf rechnet gerade
+        if e.minute != minute and frisch(e) and not warten and geliehen is None:
             threading.Thread(target=_im_hintergrund, args=(schluessel, pid, bausteine, fassung, minute, h, schl), daemon=True,
                              name="stand-minute").start()        # das Schloss gibt der Faden frei
-            return e, "stand"
+            return e, "stand", False
     else:
         schl.acquire()                                            # kein Eintrag oder eigene Handlung: auf eine Rechnung warten
     try:
         with _schloss:
             neu = _speicher.get(schluessel)
         if neu is not e and neu is not None and neu.handlung == h and neu.minute == minute:
-            return neu, "stand"                                   # während des Wartens gerechnet
-        return _ablegen(schluessel, pid, bausteine, fassung, minute, h), "gerechnet"
+            return neu, "stand", not frisch(neu)                  # während des Wartens gerechnet
+        return _ablegen(schluessel, pid, bausteine, fassung, minute, h), "gerechnet", False
     finally:
         schl.release()
 
@@ -257,7 +290,7 @@ def auffrischen(pid, ansicht: str, ruhe_s=None) -> Optional[tuple[int, str]]:
     for klasse in ("fest", "minute"):
         bs = [b for b in teil.values() if b.zeit == klasse]
         if bs:
-            e, _ = _eintrag(pid, ansicht, klasse, bs, warten=True, ruhe_s=ruhe_s)
+            e, _, _ = _eintrag(pid, ansicht, klasse, bs, warten=True, ruhe_s=ruhe_s)
             nr, merkmale = max(nr, e.nr), merkmale + [e.merkmal]
     return nr, "|".join(merkmale)
 
@@ -275,9 +308,11 @@ def inhalt(pid, ansicht: str) -> dict[str, Any]:
     return _zusammensetzen({k: b for k, b in teil.items() if b.name in daten}, daten)
 
 
-def lesen(con, pid, ansicht: str) -> dict[str, Any]:
+def lesen(con, pid, ansicht: str, zustand: Optional[dict] = None) -> dict[str, Any]:
     """Die Antwort der Ansicht: Ergebnisse aller Bausteine (Reihenfolge der Anmeldung), `fehlt` (nur wenn etwas fehlt), `_stand`.
-    Die Antwort ist eine eigene Kopie – der Leser darf sie verändern (die Online-Fassung filtert)."""
+    Die Antwort ist eine eigene Kopie – der Leser darf sie verändern (die Online-Fassung filtert).
+    zustand (A2157, Synchronisierung): bekommt "veraltet" – True, wenn ein Eintrag älter ist als die Datenbank jetzt (Ruhezeit
+    RUHE_S, oder ein anderer Faden rechnet gerade); dann holt der Leser später nach, statt die Änderung für erledigt zu halten."""
     global _nr
     teil = BAUSTEINE.get(ansicht)
     if teil is None:
@@ -288,13 +323,16 @@ def lesen(con, pid, ansicht: str) -> dict[str, Any]:
             _nr += 1
             nr = _nr
         info = {"nr": nr, "gerechnet_utc": db.jetzt(), "quelle": "frisch"}
+        if zustand is not None:
+            zustand["veraltet"] = False
     else:
-        aus, fehlt, info = {}, [], {"nr": 0, "gerechnet_utc": "", "quelle": "stand"}
+        aus, fehlt, info, veraltet = {}, [], {"nr": 0, "gerechnet_utc": "", "quelle": "stand"}, False
         for klasse in ("fest", "minute"):
             bs = [b for b in teil.values() if b.zeit == klasse]
             if not bs:
                 continue
-            e, quelle = _eintrag(pid, ansicht, klasse, bs)
+            e, quelle, alt = _eintrag(pid, ansicht, klasse, bs)
+            veraltet = veraltet or alt
             aus.update(copy.deepcopy(e.daten))
             fehlt += e.fehlt
             if e.nr > info["nr"]:
@@ -306,6 +344,8 @@ def lesen(con, pid, ansicht: str) -> dict[str, Any]:
         fehlt += f
         if not info["gerechnet_utc"]:                             # nur „abruf“-Bausteine
             info["gerechnet_utc"] = db.jetzt()
+        if zustand is not None:
+            zustand["veraltet"] = veraltet
     geordnet = _zusammensetzen(teil, aus)
     if fehlt:                                                     # ein teil-Baustein kann schon eine eigene Liste mitbringen
         geordnet["fehlt"] = list(geordnet.get("fehlt") or []) + [b.name for b in teil.values() if b.name in fehlt]
