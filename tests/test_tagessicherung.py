@@ -135,5 +135,11 @@ class Tagessicherung(unittest.TestCase):
         self.assertNotIn("sicherung-2026-12-02-0305.db", [x["name"] for x in platte.vorschlaege(self.con)["sicherungen"]])
 
 
+class Anzeige(unittest.TestCase):                  # P1161: der Abschnitt widerspricht sich nicht
+    def test_kein_leerer_hinweis_unter_der_tagessicherung(self):
+        js = open(os.path.join(os.path.dirname(__file__), "..", "amw", "workbench", "skript", "13-betrieb.js"), encoding="utf-8").read()
+        self.assertIn(': ts ? null : el("div", { class: "leer" }, t("bt2_keine_sicherung"))', js)
+
+
 if __name__ == "__main__":
     unittest.main()
