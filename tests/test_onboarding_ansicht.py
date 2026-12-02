@@ -27,6 +27,17 @@ class Attrappe:
         self.anfragen.append(text)
         if text == "Frag mich etwas.":
             return {"antwort": FRAGE, "kosten_usd": 0.01, "vorschlaege": z["vorschlaege"], "sdk_sitzung": "s1"}
+        if text == "Wie steht es?":                                                      # A2347: Wahl-Knöpfe unter der Frage
+            zeilen = onboarding_agent.wahl_zeilen("lage", "de")
+            return {"antwort": "Wie steht es?\n" + "\n".join(zeilen), "kosten_usd": 0.01, "vorschlaege": z["vorschlaege"],
+                    "angebot": {"art": "wahl", "feld": "lage", "hinweis": "Ein Klick genügt."}, "sdk_sitzung": "s1"}
+        if text == onboarding_agent.wahl_zeilen("lage", "de")[1]:                       # Klick auf 2 → Knopf „Ordner wählen“
+            return {"antwort": "Dann wähl den Ordner mit dem Bestand.", "kosten_usd": 0.01, "vorschlaege": z["vorschlaege"],
+                    "angebot": {"art": "ordner", "feld": "bestandsordner", "hinweis": "Ich lese dort nur."}, "sdk_sitzung": "s1"}
+        if text == "Name?":
+            return {"antwort": "Als Namen schlage ich „Sternenfall“ vor.", "kosten_usd": 0.01, "sdk_sitzung": "s1",
+                    "vorschlaege": {"name": {"wert": "Sternenfall", "grund": "Titel in idee.md"}},
+                    "angebot": {"art": "bestaetigen", "feld": "name", "hinweis": "Passt der Name?"}}
         if "Projektordner" in text:
             return {"antwort": "Der **Ordner** mit dem Code. Vorschlag: `F:/Sternenfall` – passt das?", "kosten_usd": 0.02 * len(self.anfragen),
                     "vorschlaege": {**z["vorschlaege"], "projektordner": {"wert": "F:/Sternenfall", "grund": "neben den anderen Projekten"},
@@ -74,8 +85,10 @@ class Ansicht(Rundgang):
     def test_leer_chat_vorschlag_uebernehmen_ohne_neuzeichnen(self):
         self.dialog()
         self.agent_starten("leer")
-        self.assertEqual(self.tab.js(f"document.querySelectorAll('{OB} .ob-feld').length"), 3)
-        self.assertEqual(self.tab.js(f"document.querySelectorAll('{OB} .ob-feld .ob-frage').length"), 3)     # „?“ hinter jedem Feld
+        sichtbar = [f["feld"] for s in onboarding_agent.MASKE for f in s["felder"] if not f.get("nur_wenn")]
+        self.assertEqual(self.tab.js(f"[...document.querySelectorAll('{OB} .ob-feld:not([hidden])')].map(f => f.dataset.feld)"), sichtbar)  # A2347: aus der Beschreibung
+        self.assertEqual(self.tab.js(f"document.querySelectorAll('{OB} .ob-feld:not([hidden]) .ob-frage').length"), len(sichtbar))     # „?“ hinter jedem Feld
+        self.assertEqual(self.tab.js(f"document.querySelector('{OB} [data-feld=lage] .ob-wahl-f.gewaehlt').dataset.wert"), "neu")   # Lage aus dem Startbild
         self.assertEqual(self.tab.js(f"[...document.querySelectorAll('{DIALOG} > .aktionen')].filter(a => a.offsetParent).length"), 0)  # kein zweites Abbrechen
         lage = self.tab.js("(() => { const x = document.getElementById('ob-f-projektordner'), l = x.closest('.ob-feld').querySelector('label');"
                            " return {feld_oben: x.getBoundingClientRect().top, label_unten: l.getBoundingClientRect().bottom,"
@@ -124,9 +137,8 @@ class Ansicht(Rundgang):
         ordner = tempfile.mkdtemp(dir=self.ordner.name)
         self.dialog()
         self.agent_starten("bestand")
-        self.assertFalse(self.tab.js(f"document.querySelector('{OB} .ob-ordner').hidden"))
-        self.tab.js(f"document.querySelector('{OB} .ob-ordner input').value = {ordner!r}")
-        self.tab.js(f"document.querySelector('{OB} .ob-ordner .knopf').click()")
+        self.assertFalse(self.tab.js(f"document.querySelector('{OB} [data-feld=bestandsordner]').hidden"))    # A2347: ein Feld der Beschreibung
+        self.tab.js(f"(() => {{ const x = document.getElementById('ob-f-bestandsordner'); x.value = {ordner!r}; x.dispatchEvent(new Event('change')); }})()")
         self.warten(f"document.querySelector('{OB} .ob-denkt').hidden && document.querySelectorAll('{OB} .ob-agent:not(.ob-denkt)').length >= 2")
         self.assertEqual(len(self.agent.anfragen), 1)
         self.assertIn(os.path.realpath(ordner), self.agent.anfragen[0])                                     # der Agent erfährt den Ordner
@@ -158,7 +170,7 @@ class Ansicht(Rundgang):
         self.senden("Frag mich etwas.")
         self.assertEqual(self.tab.js(f"document.querySelector('{OB} .ob-stand').textContent"), "Frage 1 · noch etwa 4 offen")
         letzte = f"[...document.querySelectorAll('{OB} .ob-agent:not(.ob-denkt)')].pop()"
-        self.assertIn("1 = leeres Projekt", self.tab.js(f"{letzte}.textContent"))                                # Wahl bleibt Text (Knöpfe: A2347)
+        self.assertIn("1 = leeres Projekt", self.tab.js(f"{letzte}.textContent"))                                # ohne Angebot: Wahl bleibt Text
         self.assertNotIn("noch etwa", self.tab.js(f"{letzte}.textContent"))                                     # TL P1140: Stand nur im Kopf
         self.assertIsNone(self.tab.js(f"document.querySelector('{OB} .ob-wahl-k')"))
         self.assertEqual(self.pruefen("a2341-stand", "pc", "dunkel"), [])
@@ -191,11 +203,60 @@ class Ansicht(Rundgang):
         self.assertEqual(self.pruefen("a2341-chat", "pc", "hell"), [])
 
 
+class Bedienelement(Ansicht):                 # A2347: das Bedienelement unter der Frage, Wörter aus der Feld-Beschreibung
+    def test_wahl_knoepfe_unter_der_frage_klick_geht_an_den_agenten(self):
+        self.dialog()
+        self.agent_starten("leer")
+        self.senden("Wie steht es?")
+        zeilen = onboarding_agent.wahl_zeilen("lage", "de")
+        knoepfe = f"[...document.querySelectorAll('{OB} .ob-angebot .ob-wahl-k')].map(b => b.textContent)"
+        self.assertEqual(self.tab.js(knoepfe), zeilen)                                               # Wörter wie in der Beschreibung
+        letzte = f"[...document.querySelectorAll('{OB} .ob-agent:not(.ob-denkt)')].pop().textContent"
+        self.assertTrue(all(z in self.tab.js(letzte) for z in zeilen))                               # … und wie in der Frage
+        self.assertEqual(self.tab.js(f"document.querySelector('{OB} .ob-angebot').dataset.gleich"), "ja")
+        self.assertEqual(self.tab.js(f"document.querySelector('{OB} .ob-angebot-h').textContent"), "Ein Klick genügt.")
+        self.assertEqual(self.pruefen("a2347-wahl", "pc", "dunkel"), [])
+        self.tab.js(f"document.querySelectorAll('{OB} .ob-angebot .ob-wahl-k')[1].click()")
+        self.warten(f"document.querySelector('{OB} .ob-angebot[data-art=ordner]')")
+        self.assertEqual(self.agent.anfragen[-1], zeilen[1])                                         # als Antwort an den Agenten
+        self.assertEqual(self.tab.js(f"[...document.querySelectorAll('{OB} .ob-mensch')].pop().textContent"), zeilen[1])
+        self.assertEqual(self.tab.js(f"document.querySelectorAll('{OB} .ob-angebot').length"), 1)        # das alte Angebot ist weg
+        self.assertEqual(self.tab.js(f"document.querySelector('{OB} [data-feld=lage] .ob-wahl-f.gewaehlt').dataset.wert"), "bestand")
+        self.assertFalse(self.tab.js(f"document.querySelector('{OB} [data-feld=bestandsordner]').hidden"))
+        self.assertTrue(self.tab.js(f"!!document.querySelector('{OB} .ob-angebot .ob-ordner-k')"))   # „Ordner wählen“ unter der Frage
+        self.assertEqual(self.pruefen("a2347-ordner", "pc", "dunkel"), [])
+
+    def test_freie_antwort_bleibt_moeglich(self):
+        self.dialog()
+        self.agent_starten("leer")
+        self.senden("Wie steht es?")
+        self.senden("Ich habe schon Skizzen.")
+        self.assertEqual(self.agent.anfragen[-1], "Ich habe schon Skizzen.")
+        self.assertIsNone(self.tab.js(f"document.querySelector('{OB} .ob-angebot')"))
+
+    def test_bestaetigen_uebernimmt_den_vorschlag(self):
+        self.dialog()
+        self.agent_starten("leer")
+        self.senden("Name?")
+        self.assertIn("Sternenfall", self.tab.js(f"document.querySelector('{OB} .ob-angebot .ob-bestaetigen-k').textContent"))
+        self.tab.js(f"document.querySelector('{OB} .ob-angebot .ob-bestaetigen-k').click()")
+        self.warten("document.getElementById('ob-f-name').value === 'Sternenfall'")
+        self.assertIn("Sternenfall", self.agent.anfragen[-1])
+
+    def test_bilder_handy_und_hell(self):
+        for g, th in (("handy", "dunkel"), ("pc", "hell"), ("handy", "hell")):
+            with self.subTest(g=g, th=th):
+                self.dialog(g, th)
+                self.agent_starten("leer")
+                self.senden("Wie steht es?")
+                self.assertEqual(self.pruefen("a2347-wahl", g, th), [])
+
+
 class Seite(unittest.TestCase):                # ohne Browser: Texte und Verdrahtung
     def test_texte_in_beiden_sprachen(self):
         de, en = workbench.texte("de"), workbench.texte("en")
         neu = [k for k in de if k.startswith("ob_") or k in ("npw_ohne_agent", "npw_mit_agent", "npw_wahl_leer_h_agent", "npw_wahl_bestand_h_agent")]
-        self.assertGreaterEqual(len(neu), 30)
+        self.assertGreaterEqual(len(neu), 20)                                   # A2347: Feldnamen aus der Feld-Beschreibung
         for k in neu:
             self.assertTrue(en.get(k), k)
 
@@ -203,7 +264,7 @@ class Seite(unittest.TestCase):                # ohne Browser: Texte und Verdrah
         html = workbench.seite()
         self.assertIn("let mitAgent = !API;", html)                                                          # online: ohne Agent
         for x in ('schicken("/api/onboarding/neu"', 'schicken("/api/onboarding/zeigen"', 'api("uebernehmen"', 'api("feld"',
-                  'api("ordner"', 'fragen("erklaeren"', 'schicken("/api/onboarding/" + aktion'):
+                  'fragen("antwort"', 'fragen("erklaeren"', 'schicken("/api/onboarding/" + aktion'):
             self.assertIn(x, html)
 
 

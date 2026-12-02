@@ -31,7 +31,6 @@ import time
 HIER = os.path.dirname(os.path.abspath(__file__))
 PROMPT = os.path.join(HIER, "vorlagen", "onboarding-agent.md")
 SERVER = "onboarding"
-FELDER = ("name", "kennung", "beschreibung", "sprache", "projektordner")
 ARTEN = {
     "texte": {".md", ".txt", ".pdf", ".docx", ".doc", ".odt", ".rtf"},
     "bilder": {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".psd", ".svg", ".tga"},
@@ -46,14 +45,52 @@ BILD_TYPEN = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", 
 MAX_DATEIEN = 20000                                   # bestand_sichten zählt höchstens so viele (dann „mindestens“)
 MAX_TEXT = 6000                                      # Zeichen je datei_lesen
 MAX_BILD = 1_500_000                                 # Bytes je Bild
-HILFE = {
-    "name": "So heißt das Projekt überall in der AMW. Darf Leerzeichen und Umlaute haben, bis 80 Zeichen.",
-    "kennung": "Kurzname für Ordner und Befehle: Kleinbuchstaben, Ziffern, einzelne Bindestriche. Wird aus dem Namen "
-               "vorgeschlagen.",
-    "beschreibung": "Ein bis zwei Sätze, worum es geht. Die Agenten lesen sie zu Beginn jeder Sitzung.",
-    "sprache": "In welcher Sprache die AMW und die Agenten mit dir sprechen: de oder en.",
-    "projektordner": "Der Ordner mit Code und Repository. Die Arbeitsordner der Agenten liegen getrennt daneben.",
-}
+# A2347 (Marcel W2526): die Feld-Beschreibung je Schritt ist die EINZIGE Quelle für Chat und Maske. Daraus kommen die Felder
+# rechts in der Ansicht, die Wahl-Knöpfe mit ihren Wörtern, felder_lesen und die Prüfung von feld_vorschlagen und
+# bedienelement_anbieten. Was hier nicht steht, gibt es weder im Chat noch in der Maske.
+#   art: text | wahl | ordner · element: Bedienelement der Ansicht · pflicht · hilfe (ein Satz) · werte (nur wahl, feste Wörter)
+#   max (Zeichen) · nur_wenn (Feld sichtbar nur bei diesem Wert eines anderen Felds)
+ELEMENTE = ("feld", "wahl", "ordner", "bestaetigen")
+MASKE = (
+    {"schritt": "lage", "titel": {"de": "Lage", "en": "Situation"}, "felder": (
+        {"feld": "lage", "art": "wahl", "element": "wahl", "pflicht": True, "name": {"de": "Lage", "en": "Situation"},
+         "hilfe": {"de": "Ob du neu anfängst oder schon etwas hast (Texte, Bilder, Code).",
+                   "en": "Whether you start from scratch or already have something (texts, images, code)."},
+         "werte": ({"wert": "neu", "wort": {"de": "das Projekt ist neu", "en": "the project is new"}},
+                   {"wert": "bestand", "wort": {"de": "es besteht schon ein Projekt", "en": "a project already exists"}})},
+        {"feld": "bestandsordner", "art": "ordner", "element": "ordner", "pflicht": False, "nur_wenn": {"lage": "bestand"},
+         "name": {"de": "Ordner mit dem Bestand", "en": "Folder with existing material"},
+         "hilfe": {"de": "Hier liest der Agent nur – er ändert nichts. Nicht dasselbe wie der Projektordner.",
+                   "en": "The agent only reads here and changes nothing. Not the same as the project folder."}},
+    )},
+    {"schritt": "grund", "titel": {"de": "Projekt", "en": "Project"}, "felder": (
+        {"feld": "name", "art": "text", "element": "feld", "pflicht": True, "max": 60, "name": {"de": "Name", "en": "Name"},
+         "hilfe": {"de": "So heißt das Projekt überall in der AMW.", "en": "What the project is called everywhere in the AMW."}},
+        {"feld": "beschreibung", "art": "text", "element": "feld", "pflicht": False, "max": 300,
+         "name": {"de": "Beschreibung", "en": "Description"},
+         "hilfe": {"de": "Ein bis zwei Sätze, worum es geht. Die Agenten lesen sie zu Beginn jeder Sitzung.",
+                   "en": "One or two sentences on what it is about. The agents read it at the start of every session."}},
+    )},
+    {"schritt": "ordner", "titel": {"de": "Projektordner", "en": "Project folder"}, "felder": (
+        {"feld": "projektordner", "art": "ordner", "element": "ordner", "pflicht": True, "max": 260,
+         "name": {"de": "Projektordner", "en": "Project folder"},
+         "hilfe": {"de": "Der Ordner mit Code und Repository. Die Arbeitsordner der Agenten liegen getrennt daneben.",
+                   "en": "The folder with code and repository. The agents' working folders sit next to it."}},
+    )},
+)
+_BESCHREIBUNG = {f["feld"]: f for s in MASKE for f in s["felder"]}
+FELDER = tuple(_BESCHREIBUNG)
+
+
+def feld_beschreibung(feld):
+    return _BESCHREIBUNG.get(feld)
+
+
+def wahl_zeilen(feld, sprache="de"):
+    """Die Zeilen „1 = …“ eines Wahl-Felds – dieselben Wörter in der Frage des Agenten und auf den Knöpfen der Ansicht."""
+    return [f"{n} = {w['wort'][sprache]}" for n, w in enumerate(_BESCHREIBUNG[feld]["werte"], 1)]
+
+
 _KENNUNG = re.compile(r"^[a-z][a-z0-9]*(-[a-z0-9]+)*$")
 _GEHEIM = re.compile(r"(?i)-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:sk-(?:ant-)?[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{30,})")
 
@@ -95,6 +132,7 @@ class Werkzeuge:
         self.wurzel = os.path.realpath(wurzel) if wurzel else None     # nur hier wird gelesen (der Mensch nennt ihn)
         self.felder = {k: "" for k in FELDER} | dict(felder or {})
         self.vorschlaege = {}
+        self.angebot = None                                             # A2347: Bedienelement unter der nächsten Antwort
         self.aufrufe = []                                               # (werkzeug, kurz, ok) – für das Protokoll
 
     # --- Pfade -------------------------------------------------------------------------------------------------------
@@ -112,29 +150,55 @@ class Werkzeuge:
 
     # --- Felder ------------------------------------------------------------------------------------------------------
     def felder_lesen(self):
-        return {"felder": self.felder, "vorschlaege": self.vorschlaege, "ordner_gewaehlt": self.wurzel}
+        """A2347: genau die Feld-Beschreibung (MASKE) plus die aktuellen Werte, Vorschläge und den gewählten Bestand-Ordner."""
+        return {"maske": MASKE, "werte": dict(self.felder), "vorschlaege": self.vorschlaege, "ordner_gewaehlt": self.wurzel}
 
     def feld_vorschlagen(self, feld, wert, grund=""):
-        if feld not in FELDER:
-            return {"ok": False, "fehler": f"unbekanntes Feld {feld} – Felder: {', '.join(FELDER)}"}
+        b = feld_beschreibung(feld)
+        if not b:
+            return {"ok": False, "fehler": f"unbekanntes Feld {feld} – Felder der Maske: {', '.join(FELDER)}"}
         wert = str(wert or "").strip()
         if _GEHEIM.search(wert):
             return {"ok": False, "fehler": "Sieht nach einem Schlüssel aus – so etwas gehört in kein Feld"}
-        if feld == "projektordner":
+        if b["art"] == "wahl":
+            erlaubt = [w["wert"] for w in b["werte"]]
+            if wert not in erlaubt:
+                return {"ok": False, "fehler": f"{feld}: nur {', '.join(erlaubt)} (siehe felder_lesen)"}
+        elif b["art"] == "ordner":
             if not os.path.isabs(wert):
-                return {"ok": False, "fehler": "Projektordner: ganzer Pfad, z. B. F:\\projekte\\sternenfall"}
-        else:
-            probe = {k: self.vorschlaege.get(k, {}).get("wert") or self.felder.get(k) or "" for k in FELDER} | {feld: wert}
-            probe["sprache"] = probe.get("sprache") or "de"
-            probe["name"] = probe.get("name") or "x"
-            f = _grunddaten_pruefen(probe).get("fehler", {}).get(feld)
-            if f:
-                return {"ok": False, "fehler": f}
+                return {"ok": False, "fehler": f"{b['name']['de']}: ganzer Pfad, z. B. F:\\projekte\\sternenfall"}
+        elif not wert and b["pflicht"]:
+            return {"ok": False, "fehler": f"{b['name']['de']} fehlt"}
+        elif len(wert) > b.get("max", 2000):
+            return {"ok": False, "fehler": f"{b['name']['de']}: höchstens {b['max']} Zeichen"}
         self.vorschlaege[feld] = {"wert": wert, "grund": str(grund or "")[:300]}
         return {"ok": True, "feld": feld, "wert": wert, "hinweis": "Vorschlag steht rechts – übernehmen klickt der Mensch"}
 
+    def bedienelement_anbieten(self, art, feld, hinweis, **sonst):
+        """A2347: ein Bedienelement unter der nächsten Antwort anbieten – Wahl-Knöpfe, Ordner wählen oder Feld bestätigen.
+        Knöpfe und Wörter baut die Ansicht aus der Feld-Beschreibung; geklickt wird vom Menschen. Ändert nichts."""
+        b = feld_beschreibung(feld)
+        hinweis = str(hinweis or "").strip()
+        fehler = (f"Unbekannte Art {art} – nur {', '.join(ELEMENTE[1:])}" if art not in ELEMENTE[1:] else
+                  f"Unbekanntes Feld {feld} – Felder der Maske: {', '.join(FELDER)}" if not b else
+                  "Knöpfe und Wörter kommen aus der Feld-Beschreibung (felder_lesen) – eigene gibt es nicht" if sonst else
+                  "Ein Satz Hinweis gehört dazu (höchstens 300 Zeichen)" if not hinweis or len(hinweis) > 300 else
+                  f"{feld} ist kein Wahl-Feld" if art == "wahl" and b["art"] != "wahl" else
+                  f"{feld} ist kein Ordner-Feld" if art == "ordner" and b["art"] != "ordner" else
+                  f"Zu {feld} gibt es keinen Vorschlag – erst feld_vorschlagen" if art == "bestaetigen" and feld not in self.vorschlaege
+                  else None)
+        if fehler:
+            return {"ok": False, "fehler": fehler}
+        self.angebot = {"art": art, "feld": feld, "hinweis": hinweis}
+        r = {"ok": True, "hinweis": "Steht unter deiner Antwort – geklickt wird vom Menschen, das Ergebnis kommt als Antwort"}
+        if art == "wahl":
+            r["zeilen"] = {sp: wahl_zeilen(feld, sp) for sp in ("de", "en")}
+            r["hinweis"] += ". Schreib die Wahl in deiner Frage genau mit diesen Zeilen."
+        return r
+
     def hilfe(self, feld):
-        return {"feld": feld, "text": HILFE.get(feld, f"Kein Hilfe-Text zu {feld}")}
+        b = feld_beschreibung(feld)
+        return {"feld": feld, "text": b["hilfe"]["de"] if b else f"Kein Feld {feld} in der Maske"}
 
     # --- Bestand (nur lesen) -----------------------------------------------------------------------------------------
     def ordner_waehlen(self, ordner):
@@ -213,7 +277,7 @@ class Werkzeuge:
 
 
 # --- Wächter ---------------------------------------------------------------------------------------------------------
-WERKZEUGE = ("felder_lesen", "feld_vorschlagen", "bestand_sichten", "suchen", "datei_lesen", "hilfe")
+WERKZEUGE = ("felder_lesen", "feld_vorschlagen", "bedienelement_anbieten", "bestand_sichten", "suchen", "datei_lesen", "hilfe")
 ERLAUBT = tuple(f"mcp__{SERVER}__{w}" for w in WERKZEUGE)
 
 
@@ -247,12 +311,21 @@ def server(w):
 
     leer = {"type": "object", "properties": {}}
     werkzeuge = [
-        eintrag("felder_lesen", "Was in den Feldern rechts steht und welche Vorschläge es gibt.", leer, lambda a: w.felder_lesen()),
-        eintrag("feld_vorschlagen", "Einen Wert für ein Feld vorschlagen (name, kennung, beschreibung, sprache, projektordner). "
-                "Wird geprüft; übernehmen klickt der Mensch.",
+        eintrag("felder_lesen", "Die Feld-Beschreibung der Maske (Schritte, Felder, erlaubte Werte mit festen Wörtern, Pflicht, "
+                "Hilfe, Bedienelement) mit den aktuellen Werten und deinen Vorschlägen.", leer, lambda a: w.felder_lesen()),
+        eintrag("feld_vorschlagen", "Einen Wert für ein Feld der Maske vorschlagen. Wird gegen die Feld-Beschreibung geprüft; "
+                "übernehmen klickt der Mensch.",
                 {"type": "object", "properties": {"feld": {"type": "string", "enum": list(FELDER)}, "wert": {"type": "string"},
                                                   "grund": {"type": "string"}}, "required": ["feld", "wert"]},
                 lambda a: w.feld_vorschlagen(a.get("feld"), a.get("wert"), a.get("grund"))),
+        eintrag("bedienelement_anbieten", "Unter deiner Antwort ein Bedienelement anbieten: wahl (Wahl-Knöpfe eines Wahl-Felds), "
+                "ordner (Knopf „Ordner wählen“ eines Ordner-Felds) oder bestaetigen (deinen Vorschlag für ein Feld übernehmen). "
+                "Knöpfe und Wörter kommen aus der Feld-Beschreibung; der Mensch klickt, das Ergebnis kommt als Antwort.",
+                {"type": "object", "properties": {"art": {"type": "string", "enum": list(ELEMENTE[1:])},
+                                                  "feld": {"type": "string", "enum": list(FELDER)}, "hinweis": {"type": "string"}},
+                 "required": ["art", "feld", "hinweis"]},
+                lambda a: w.bedienelement_anbieten(a.get("art"), a.get("feld"), a.get("hinweis"),
+                                                   **{k: v for k, v in a.items() if k not in ("art", "feld", "hinweis")})),
         eintrag("bestand_sichten", "Überblick über den gewählten Ordner (oder einen Unterordner): Anzahl je Art, Unterordner, "
                 "Beispiele. Nur lesen.", {"type": "object", "properties": {"pfad": {"type": "string"}}},
                 lambda a: w.bestand_sichten(a.get("pfad") or ".")),
@@ -447,8 +520,7 @@ def protokoll_md(e):
 MODELL, EFFORT = "claude-opus-5-5", "low"            # Probe A2339: Opus hält „eine Frage mit Vorschlag“ am besten
 SITZUNG_GRENZE_USD = 3.0                             # Notgrenze je Sitzung (wie in der Probe)
 ZUG_FRIST_S = 300
-FELD_NAMEN = {"name": "Name", "kennung": "Kennung", "beschreibung": "Beschreibung", "sprache": "Sprache",
-              "projektordner": "Projektordner"}
+FELD_NAMEN = {k: b["name"]["de"] for k, b in _BESCHREIBUNG.items()}
 _SID = re.compile(r"^[0-9a-f]{32}$")
 _SPERREN = {}
 
@@ -470,10 +542,12 @@ def _jetzt():
     return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def neu():
-    """Neue Sitzung (noch ohne SDK-Lauf – der erste Zug legt sie an)."""
+def neu(weg=None):
+    """Neue Sitzung (noch ohne SDK-Lauf – der erste Zug legt sie an). weg (A2347): die Wahl im Startbild, leer | bestand –
+    setzt das Feld Lage."""
     import uuid
-    z = {"id": uuid.uuid4().hex, "angelegt_utc": _jetzt(), "felder": {k: "" for k in FELDER}, "vorschlaege": {},
+    felder = {k: "" for k in FELDER} | ({"lage": {"leer": "neu", "bestand": "bestand"}[weg]} if weg in ("leer", "bestand") else {})
+    z = {"id": uuid.uuid4().hex, "angelegt_utc": _jetzt(), "felder": felder, "vorschlaege": {},
          "ordner": None, "ordner_neu": False, "sdk_sitzung": None, "sdk_kosten": 0.0, "verlauf": [], "kosten_usd": 0.0}
     speichern(z)
     return z
@@ -498,7 +572,8 @@ def speichern(z):
 
 def sicht(z):
     """Was die Oberfläche bekommt."""
-    return {"id": z["id"], "felder": z["felder"], "vorschlaege": z["vorschlaege"], "ordner": z["ordner"],
+    return {"id": z["id"], "maske": MASKE, "felder": {k: z["felder"].get(k, "") for k in FELDER}, "vorschlaege": z["vorschlaege"],
+            "ordner": z["ordner"],
             "verlauf": z["verlauf"], "kosten_usd": round(z["kosten_usd"], 4), "grenze_usd": SITZUNG_GRENZE_USD,
             "laeuft": z["id"] in _SPERREN and _SPERREN[z["id"]].locked()}
 
@@ -511,12 +586,18 @@ def _feld(feld):
 
 
 def feld_setzen(z, feld, wert):
-    """Der Mensch trägt direkt ins Feld ein – gilt vor jedem Vorschlag; ein gleicher Vorschlag ist damit erledigt."""
+    """Der Mensch trägt direkt ins Feld ein – gilt vor jedem Vorschlag; ein gleicher Vorschlag ist damit erledigt.
+    A2347: geprüft gegen die Feld-Beschreibung (Wahl nur mit ihren Werten; der Bestand-Ordner wird gewählt wie im Chat)."""
+    from . import kern
     wert = str(wert or "").strip()
     if _GEHEIM.search(wert):
-        from . import kern
         raise kern.AmwFehler("Das sieht nach einem Schlüssel aus – so etwas gehört in kein Feld")
-    z["felder"][_feld(feld)] = wert
+    b = _BESCHREIBUNG[_feld(feld)]
+    if b["art"] == "wahl" and wert not in [w["wert"] for w in b["werte"]]:
+        raise kern.AmwFehler(f"{b['name']['de']}: diesen Wert gibt es nicht ({wert})")
+    if feld == "bestandsordner":
+        return ordner_setzen(z, wert)
+    z["felder"][feld] = wert
     if (z["vorschlaege"].get(feld) or {}).get("wert") == wert:
         z["vorschlaege"].pop(feld)
     return z
@@ -538,6 +619,7 @@ def ordner_setzen(z, ordner):
     if not ordner or not os.path.isdir(p):
         raise kern.AmwFehler(f"Den Ordner gibt es nicht: {ordner}")
     z["ordner"], z["ordner_neu"] = p, True
+    z["felder"]["bestandsordner"] = p
     return z
 
 
@@ -603,6 +685,9 @@ def frage(con, pid, sid, text, laeufer=None):
             z["verlauf"].append({"wer": "agent", "text": e.get("antwort") or "", "zeit_utc": _jetzt(),
                                  "kosten_usd": kosten, "dauer_s": round(time.monotonic() - t0, 1)})
             z["vorschlaege"] = {k: v for k, v in (e.get("vorschlaege") or {}).items() if k in FELDER}
+            angebot = _angebot_pruefen(e.get("angebot"), z, e.get("antwort") or "")     # nach den Vorschlägen (bestätigen)
+            if angebot:
+                z["verlauf"][-1]["angebot"] = angebot
             z["sdk_sitzung"] = e.get("sdk_sitzung") or z["sdk_sitzung"]
             z["ordner_neu"] = False
         z["kosten_usd"] = round(z["kosten_usd"] + kosten, 4)
@@ -612,21 +697,72 @@ def frage(con, pid, sid, text, laeufer=None):
         sperre.release()
 
 
+def _angebot_pruefen(a, z, antwort):
+    """A2347: nur ein Angebot, das die Feld-Beschreibung kennt, kommt in den Verlauf; gleich = alle Knopf-Wörter stehen so in
+    der Frage (in einer der beiden Sprachen) – sonst merkt es die Ansicht."""
+    if not isinstance(a, dict) or a.get("art") not in ELEMENTE[1:] or a.get("feld") not in FELDER:
+        return None
+    b = _BESCHREIBUNG[a["feld"]]
+    if (a["art"] == "wahl") != (b["art"] == "wahl") or (a["art"] == "ordner" and b["art"] != "ordner"):
+        return None
+    if a["art"] == "bestaetigen" and a["feld"] not in z["vorschlaege"]:
+        return None
+    a = {"art": a["art"], "feld": a["feld"], "hinweis": str(a.get("hinweis") or "")[:300]}
+    if a["art"] == "wahl":
+        a["gleich"] = any(all(zeile in antwort for zeile in wahl_zeilen(a["feld"], sp)) for sp in ("de", "en"))
+    return a
+
+
+def antwort(con, pid, sid, daten, laeufer=None):
+    """A2347: Klick auf ein Bedienelement unter der Frage. Setzt das Feld (Wahl, Ordner) oder übernimmt den Vorschlag
+    (bestätigen) und schickt das Ergebnis als Antwort an den Agenten – im Chat steht es wie getippt."""
+    from . import kern
+    z = laden(sid)
+    if z["id"] in _SPERREN and _SPERREN[z["id"]].locked():
+        raise kern.AmwFehler("Der Agent antwortet noch – einen Moment")
+    feld = _feld(daten.get("feld"))
+    b = _BESCHREIBUNG[feld]
+    if daten.get("bestaetigen"):
+        uebernehmen(z, feld)
+        text = f"{b['name']['de']} übernommen: {z['felder'][feld]}"
+    elif b["art"] == "wahl":
+        feld_setzen(z, feld, daten.get("wert"))
+        n = [w["wert"] for w in b["werte"]].index(z["felder"][feld])
+        text = wahl_zeilen(feld, daten.get("sprache") if daten.get("sprache") in ("de", "en") else "de")[n]
+    elif b["art"] == "ordner":
+        if feld == "bestandsordner":
+            ordner_setzen(z, daten.get("wert"))
+            z["ordner_neu"] = False                    # der Satz unten sagt es schon
+            text = f"Ich habe den Ordner mit dem Bestand gewählt: {z['ordner']}"
+        else:
+            p = os.path.realpath(str(daten.get("wert") or "").strip().strip('"'))
+            if not daten.get("wert") or not os.path.isabs(str(daten.get("wert")).strip().strip('"')):
+                raise kern.AmwFehler(f"{b['name']['de']}: ganzer Pfad")
+            feld_setzen(z, feld, p)
+            text = f"{b['name']['de']}: {p}"
+    else:
+        raise kern.AmwFehler(f"{b['name']['de']}: dafür gibt es kein Bedienelement")
+    speichern(z)
+    return frage(con, pid, sid, text, laeufer)
+
+
 def erklaeren(con, pid, sid, feld, laeufer=None):
     """„?“ am Feld: der Agent erklärt genau dieses Feld, kurz und auf das Projekt bezogen."""
     return frage(con, pid, sid, f"Was bedeutet das Feld {FELD_NAMEN[_feld(feld)]}?", laeufer)
 
 
 def api(con, pid, weg, daten):
-    """POST /api/onboarding/<aktion> der Workbench am PC: neu | zeigen | frage | erklaeren | feld | uebernehmen | ordner."""
+    """POST /api/onboarding/<aktion> der Workbench am PC: neu | zeigen | frage | erklaeren | antwort | feld | uebernehmen | ordner."""
     aktion = weg.rsplit("/", 1)[-1]
     if aktion == "neu":
-        return sicht(neu())
+        return sicht(neu(daten.get("weg")))
     sid = daten.get("id")
     if aktion == "frage":
         return sicht(frage(con, pid, sid, daten.get("text")))
     if aktion == "erklaeren":
         return sicht(erklaeren(con, pid, sid, daten.get("feld")))
+    if aktion == "antwort":
+        return sicht(antwort(con, pid, sid, daten))
     z = laden(sid)
     if aktion == "zeigen":
         return sicht(z)
@@ -670,7 +806,7 @@ def zug_rechnen(eingabe, gespraech=None):
     lauf = (gespraech or _ein_zug)(w, eingabe["text"], eingabe.get("modell") or MODELL, eingabe.get("effort") or EFFORT,
                                    sitzung, bool(z.get("sdk_sitzung")), eingabe.get("arbeit"), eingabe.get("budget") or SITZUNG_GRENZE_USD)
     e = asyncio.run(lauf) if asyncio.iscoroutine(lauf) else lauf
-    return {**e, "vorschlaege": w.vorschlaege, "aufrufe": w.aufrufe}
+    return {**e, "vorschlaege": w.vorschlaege, "angebot": w.angebot, "aufrufe": w.aufrufe}
 
 
 def main(argv=None):

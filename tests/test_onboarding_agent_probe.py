@@ -72,10 +72,10 @@ class Felder(unittest.TestCase):
         self.w = oa.Werkzeuge()
 
     def test_vorschlag_geprueft_und_nicht_uebernommen(self):
-        self.assertTrue(self.w.feld_vorschlagen("kennung", "sternenfall", "aus dem Namen")["ok"])
-        self.assertEqual(self.w.felder["kennung"], "")                                       # übernehmen klickt der Mensch
-        self.assertEqual(self.w.felder_lesen()["vorschlaege"]["kennung"]["wert"], "sternenfall")
-        for feld, wert in (("kennung", "Sternen Fall"), ("kennung", "1abc"), ("sprache", "fr"), ("gibtsnicht", "x"),
+        self.assertTrue(self.w.feld_vorschlagen("name", "Sternenfall", "aus idee.md")["ok"])
+        self.assertEqual(self.w.felder["name"], "")                                          # übernehmen klickt der Mensch
+        self.assertEqual(self.w.felder_lesen()["vorschlaege"]["name"]["wert"], "Sternenfall")
+        for feld, wert in (("kennung", "sternenfall"), ("name", ""), ("lage", "fr"), ("gibtsnicht", "x"),   # A2347: nur die Maske
                            ("projektordner", "relativ\\ordner")):
             self.assertFalse(self.w.feld_vorschlagen(feld, wert)["ok"], f"{feld}={wert}")
 
@@ -86,8 +86,10 @@ class Felder(unittest.TestCase):
 
     def test_hilfe_je_feld(self):
         for f in oa.FELDER:
-            self.assertGreater(len(oa.HILFE[f]), 20)
-            self.assertLess(len(oa.HILFE[f]), 160)                                           # kurz: höchstens ein, zwei Sätze
+            h = oa.feld_beschreibung(f)["hilfe"]                                              # A2347: aus der Feld-Beschreibung
+            for sp in ("de", "en"):
+                self.assertGreater(len(h[sp]), 20)
+                self.assertLess(len(h[sp]), 160)                                           # kurz: höchstens ein, zwei Sätze
 
 
 class Waechter(unittest.TestCase):

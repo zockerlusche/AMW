@@ -114,7 +114,7 @@ class FeldVorschlag(unittest.TestCase):
         muster = ("sk-ant-" + "a" * 30, "sk-" + "B1_-" * 6, "ghp_" + "x" * 36, "gho_" + "Y" * 30,
                   "-----BEGIN RSA PRIVATE KEY-----\nabc", "-----BEGIN PRIVATE KEY-----",
                   "Mein Schlüssel ist sk-ant-api03-" + "z" * 24 + " bitte merken")
-        for feld in ("beschreibung", "name", "kennung", "projektordner"):
+        for feld in ("beschreibung", "name", "projektordner"):
             for wert in muster:
                 with self.subTest(feld=feld, wert=wert[:20]):
                     r = self.w.feld_vorschlagen(feld, wert)
@@ -126,18 +126,18 @@ class FeldVorschlag(unittest.TestCase):
         r = self.w.feld_vorschlagen("beschreibung", "Ein Spiel über sk-Fahrer und gh-Gärten (kurz).")
         self.assertTrue(r["ok"], r)
 
-    def test_ungueltige_kennung(self):
-        for wert in ("Stern Fall", "Sternenfall", "1stern", "stern--fall", "stern-", "-stern", "s", "a" * 41, "stern_fall", "stérn"):
+    def test_ungueltiger_name(self):                                            # A2347: Regeln aus der Feld-Beschreibung
+        for wert in ("", "   ", "a" * 61):
             with self.subTest(wert=wert):
-                r = self.w.feld_vorschlagen("kennung", wert)
+                r = self.w.feld_vorschlagen("name", wert)
                 self.assertFalse(r["ok"], r)
                 self.assertTrue(r["fehler"])
-        self.assertNotIn("kennung", self.w.vorschlaege)
+        self.assertNotIn("name", self.w.vorschlaege)
 
-    def test_gueltige_kennung_bleibt_bei_spaeterem_fehler(self):
-        self.assertTrue(self.w.feld_vorschlagen("kennung", "  sternen-fall2 ", "aus idee.md")["ok"])
-        self.assertFalse(self.w.feld_vorschlagen("kennung", "Stern Fall")["ok"])
-        self.assertEqual(self.w.vorschlaege["kennung"], {"wert": "sternen-fall2", "grund": "aus idee.md"})
+    def test_gueltiger_name_bleibt_bei_spaeterem_fehler(self):
+        self.assertTrue(self.w.feld_vorschlagen("name", "  Sternenfall ", "aus idee.md")["ok"])
+        self.assertFalse(self.w.feld_vorschlagen("name", "a" * 61)["ok"])
+        self.assertEqual(self.w.vorschlaege["name"], {"wert": "Sternenfall", "grund": "aus idee.md"})
 
     def test_relativer_projektordner(self):
         for wert in ("projekte/sternenfall", "sternenfall", ".\\sternenfall", "..\\sternenfall", ""):
@@ -153,12 +153,12 @@ class FeldVorschlag(unittest.TestCase):
         self.assertFalse(os.path.exists(absolut))                           # nur Vorschlag, nichts angelegt
 
     def test_vorschlag_aendert_kein_feld_und_kuerzt_grund(self):
-        r = self.w.feld_vorschlagen("sprache", "en", "g" * 500)
+        r = self.w.feld_vorschlagen("lage", "bestand", "g" * 500)
         self.assertTrue(r["ok"])
-        self.assertEqual(self.w.felder["sprache"], "")
-        self.assertEqual(len(self.w.vorschlaege["sprache"]["grund"]), 300)
-        self.assertFalse(self.w.feld_vorschlagen("sprache", "fr")["ok"])
-        self.assertEqual(self.w.vorschlaege["sprache"]["wert"], "en")
+        self.assertEqual(self.w.felder["lage"], "")
+        self.assertEqual(len(self.w.vorschlaege["lage"]["grund"]), 300)
+        self.assertFalse(self.w.feld_vorschlagen("lage", "vielleicht")["ok"])
+        self.assertEqual(self.w.vorschlaege["lage"]["wert"], "bestand")
 
 
 class DateiLesen(Temp):

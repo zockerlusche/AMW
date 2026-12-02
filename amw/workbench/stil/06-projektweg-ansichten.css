@@ -152,9 +152,8 @@
 .ob-unten { border-top: 1px solid var(--linie); padding: 10px 12px; display: grid; gap: 8px; }
 .ob-eingabe { display: flex; gap: 8px; align-items: flex-end; }
 .ob-eingabe textarea { flex: 1; min-width: 0; resize: vertical; }
-.ob-ordner label { display: block; font-size: 12px; color: var(--leise); margin-bottom: 4px; }
 .ob-ordner-zeile { display: flex; gap: 8px; } .ob-ordner-zeile input { flex: 1; min-width: 0; }
-.ob-ordner-h { font-size: 12px; margin-top: 3px; }
+.ob-ordner-zeile .knopf { flex: none; width: auto; }
 .ob-kosten { font-size: 11px; min-height: 1em; }
 .ob-felder h4 { margin: 0 0 2px; }
 .ob-satz { margin: 0 0 12px; font-size: 13px; }
@@ -183,3 +182,16 @@
 .einst .ob-feld > label { padding-top: 0; margin-bottom: 4px; }
 .ob-eingabe .knopf { flex: none; width: auto; }
 .npw > .aktionen[hidden] { display: none; }
+/* A2347: Wahl-Knöpfe am Feld und das Bedienelement unter der Frage – Wörter aus der Feld-Beschreibung */
+.ob-wahl-zeile { display: flex; flex-wrap: wrap; gap: 6px; }
+.ob-wahl-f { padding: 5px 10px; }
+.ob-wahl-f.gewaehlt { border-color: var(--bernstein); color: var(--tinte); box-shadow: inset 0 0 0 1px var(--bernstein); }
+.ob-pflicht { color: var(--bernstein); }
+.ob-felder h4 + .ob-feld { margin-top: 6px; }
+.ob-felder .ob-feld + h4 { margin-top: 6px; }
+.ob-feld[hidden] { display: none; }
+.ob-angebot { align-self: flex-start; max-width: 88%; display: grid; gap: 6px; padding: 2px 0 4px; }
+.ob-angebot-h { font-size: 12px; }
+.ob-angebot-k { display: flex; flex-wrap: wrap; gap: 6px; }
+.ob-angebot-k .knopf { width: auto; text-align: left; white-space: normal; }
+@media (max-width: 760px) { .ob-angebot { max-width: 100%; } .ob-angebot-k .knopf { flex: 1 1 100%; } }

@@ -3,11 +3,14 @@
    A2340 (/api/onboarding/{neu,zeigen,frage,erklaeren,feld,uebernehmen,ordner}, nur am PC). Der Agent schlägt nur vor; was in
    einem Feld steht, entscheidet der Mensch. Kein Neuzeichnen (A2217): Chat wächst nur nach unten, Felder werden an Ort und
    Stelle geändert, nie neu aufgebaut. „Weiter im Assistenten“ trägt Name, Beschreibung und Projektordner in die Schritte ein. */
-/* Nur Felder, die beim Anlegen ankommen (TL #37523); Kennung und Sprache folgen, sobald /api/projekt/neu sie nimmt (A2342). */
-const OB_FELDER = ["name", "beschreibung", "projektordner"];
+/* A2347 (Marcel W2526): Felder, Wahl-Knöpfe und ihre Wörter kommen nur aus der Feld-Beschreibung der Rückseite (z.maske,
+   onboarding_agent.MASKE) – hier steht kein Feldname und kein Wert. Unter der jüngsten Antwort zeigt die Ansicht das
+   Bedienelement, das der Agent angeboten hat (Wahl-Knöpfe, Ordner wählen, Feld bestätigen); der Klick geht als Antwort an ihn. */
+const obWort = x => (x && (x[sprache] || x.de)) || "";
+const obZeilen = b => b.werte.map((w, i) => `${i + 1} = ${obWort(w.wort)}`);
 /* Marcel W2524: beginnt eine Antwort des Agenten mit der Stand-Zeile „Frage 3 · noch etwa 5 offen“ (Skill „Bestand sichten“,
    D2491), zeigt die Ansicht sie als Zeile über dem Chat. Nur genau diese erste Zeile zählt, sonst nichts (kein Raten aus Freitext).
-   Wahl-Knöpfe 1/2/3 kommen mit A2347 (Werkzeug bedienelement_anbieten); bis dahin steht die Wahl als nummerierter Text im Chat. */
+   Wahl-Knöpfe 1/2/3 kommen seit A2347 nur über das Werkzeug bedienelement_anbieten, nie aus dem Freitext. */
 const OB_STAND = /^(?:Frage|Question) (\d{1,3}) · (?:noch etwa|about) (\d{1,3}) (?:offen|left)$/;
 function obStandLesen(text) {
   const z = String(text || "").replace(/\r/g, "").split("\n");
@@ -26,41 +29,82 @@ function onboardingAnsicht(weg, { zurueck, weiter, abbrechen }) {
   const eingabe = el("textarea", { rows: 2, placeholder: t("ob_eingabe_ph"), "aria-label": t("ob_eingabe_ph") });
   const senden = el("button", { class: "knopf haupt", type: "button", onclick: () => fragen("frage", { text: eingabe.value.trim() }, eingabe.value.trim()) }, t("ob_senden"));
   eingabe.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); senden.click(); } });
-  const ordnerFeld = el("input", { placeholder: t("ob_ordner_ph"), autocomplete: "off", "aria-label": t("ob_ordner") });
-  const ordnerKnopf = el("button", { class: "knopf", type: "button", onclick: () => ordnerSetzen() }, t("ob_ordner_setzen"));
-  ordnerFeld.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); ordnerSetzen(); } });
-  const ordnerZeile = el("div", { class: "ob-ordner" }, el("label", {}, t("ob_ordner")),
-    el("div", { class: "ob-ordner-zeile" }, ordnerFeld, ordnerKnopf), el("div", { class: "sehrleise ob-ordner-h" }, t("ob_ordner_h")));
-  ordnerZeile.hidden = weg !== "bestand";
   const kosten = el("div", { class: "sehrleise ob-kosten" });
   const standZeile = el("div", { class: "ob-stand", hidden: true, "aria-live": "polite" });
   const chat = el("section", { class: "ob-chat", "aria-label": t("ob_chat") }, standZeile, verlauf,
-    el("div", { class: "ob-unten" }, ordnerZeile, el("div", { class: "ob-eingabe" }, eingabe, senden), kosten));
+    el("div", { class: "ob-unten" }, el("div", { class: "ob-eingabe" }, eingabe, senden), kosten));
   verlauf.append(denkt);
 
-  /* --- rechts: Felder ----------------------------------------------------------------------------------------------- */
+  /* --- rechts: Felder aus der Feld-Beschreibung (einmal gebaut, danach nur an Ort und Stelle geändert) ------------------- */
   const felder = {};
-  const feldBauen = f => {
-    const x = f === "beschreibung" ? el("textarea", { rows: 3, maxlength: 300 })
-      : el("input", { autocomplete: "off", maxlength: f === "projektordner" ? 260 : 60, ...(f === "projektordner" ? { placeholder: t("np_ordner_ph") } : {}) });
+  let maske = [];
+  const setzen = async (f, wert) => {
+    try {
+      zeichnen(await api("feld", { feld: f, wert }));
+      if (felder[f].b.art === "ordner" && felder[f].b.nur_wenn && wert) fragen("frage", { text: t("ob_ordner_gewaehlt") }, t("ob_ordner_gewaehlt"));
+    } catch (e) { toast(t("fehler", { x: e.message }), true); zeichnen(z); }
+  };
+  const ordnerDialog = async (b, start) => {                      /* A2335: Windows „Ordner auswählen“ über den Dienst */
+    try { return (await schicken("/api/ordner/waehlen", { titel: obWort(b.name), start: start || "" })).pfad || ""; }
+    catch (e) { toast(t("fehler", { x: e.message }), true); return ""; }
+  };
+  const feldBauen = b => {
+    const f = b.feld, name = obWort(b.name);
+    let x, knoepfe = null;
+    if (b.art === "wahl") {
+      knoepfe = b.werte.map((w, i) => el("button", { class: "klein-knopf ob-wahl-f", type: "button", "data-wert": w.wert,
+        onclick: () => setzen(f, w.wert) }, `${i + 1} = ${obWort(w.wort)}`));
+      x = el("div", { class: "ob-wahl-zeile", role: "group", "aria-label": name }, ...knoepfe);
+    } else {
+      x = (b.max || 0) > 100 && b.art === "text" ? el("textarea", { rows: 3, maxlength: b.max })
+        : el("input", { autocomplete: "off", maxlength: b.max || 260, ...(b.art === "ordner" ? { placeholder: t("np_ordner_ph") } : {}) });
+      x.addEventListener("change", () => { if (z) setzen(f, x.value); });
+    }
     x.id = "ob-f-" + f;
-    x.addEventListener("change", async () => {
-      if (!z) return;
-      try { zeichnen(await api("feld", { feld: f, wert: x.value })); }
-      catch (e) { toast(t("fehler", { x: e.message }), true); x.value = z.felder[f] || ""; }
-    });
+    const zeile = b.art === "ordner" ? el("div", { class: "ob-ordner-zeile" }, x,
+      el("button", { class: "knopf ob-ordner-k", type: "button", onclick: async () => { const p = await ordnerDialog(b, x.value.trim()); if (p) { x.value = p; setzen(f, p); } } },
+        t("np_ordner_waehlen"))) : x;
     const was = el("span", { class: "ob-v-wert" }), grund = el("span", { class: "sehrleise ob-v-grund" });
     const nehmen = el("button", { class: "klein-knopf", type: "button", onclick: async () => {
       try { const r = await api("uebernehmen", { feld: f }); zeichnen(r); x.classList.remove("ob-neu"); void x.offsetWidth; x.classList.add("ob-neu"); }
       catch (e) { toast(t("fehler", { x: e.message }), true); } } }, t("ob_uebernehmen"));
     const vorschlag = el("div", { class: "ob-vorschlag", hidden: true }, el("span", {}, t("ob_vorschlag")), was, nehmen, grund);
-    const frage = el("button", { class: "klein-knopf hilfe-knopf ob-frage", type: "button", title: t("ob_frage_h"), "aria-label": t("ob_frage_h") + ": " + t("ob_f_" + f),
-      onclick: () => fragen("erklaeren", { feld: f }, t("ob_was_heisst", { x: t("ob_f_" + f) })) }, "?");
-    felder[f] = { x, was, grund, vorschlag };
-    return el("div", { class: "feld ob-feld", "data-feld": f }, el("label", { for: x.id }, t("ob_f_" + f), " ", frage), el("div", {}, x, vorschlag));
+    const frage = el("button", { class: "klein-knopf hilfe-knopf ob-frage", type: "button", title: obWort(b.hilfe), "aria-label": t("ob_frage_h") + ": " + name,
+      onclick: () => fragen("erklaeren", { feld: f }, t("ob_was_heisst", { x: name })) }, "?");
+    const kasten = el("div", { class: "feld ob-feld", "data-feld": f, "data-art": b.art },
+      el("label", b.art === "wahl" ? {} : { for: x.id }, name, b.pflicht ? el("span", { class: "ob-pflicht", "aria-hidden": "true" }, " *") : null, " ", frage),
+      el("div", {}, zeile, vorschlag));
+    felder[f] = { b, x, knoepfe, was, grund, vorschlag, kasten };
+    return kasten;
   };
-  const rechts = el("section", { class: "ob-felder", "aria-label": t("ob_felder") },
-    el("h4", {}, t("ob_projekt")), el("p", { class: "leise ob-satz" }, t("ob_felder_h")), ...OB_FELDER.map(feldBauen));
+  const rechts = el("section", { class: "ob-felder", "aria-label": t("ob_felder") });
+  const felderBauen = m => {
+    maske = m;
+    rechts.replaceChildren(...m.flatMap(s => [el("h4", {}, obWort(s.titel)), ...s.felder.map(feldBauen)]));
+  };
+  const beschreibung = f => felder[f]?.b;
+
+  /* --- unter der Frage: das angebotene Bedienelement (nur unter der jüngsten Antwort, solange nichts danach kam) ---------- */
+  let angebotKasten = null;
+  const angebotBauen = a => {
+    const b = beschreibung(a.feld);
+    if (!b) return null;
+    const name = obWort(b.name);
+    let teile = [];
+    if (a.art === "wahl") teile = obZeilen(b).map((zeile, i) => el("button", { class: "knopf ob-wahl-k", type: "button", "data-wert": b.werte[i].wert,
+      onclick: () => fragen("antwort", { feld: a.feld, wert: b.werte[i].wert, sprache }, zeile) }, zeile));
+    else if (a.art === "ordner") teile = [el("button", { class: "knopf ob-ordner-k", type: "button", onclick: async () => {
+      const p = await ordnerDialog(b, z.felder[a.feld]);
+      if (p) fragen("antwort", { feld: a.feld, wert: p }, `${name}: ${p}`); } }, t("np_ordner_waehlen"))];
+    else if (a.art === "bestaetigen") {
+      const v = z.vorschlaege[a.feld];
+      if (!v) return null;
+      teile = [el("button", { class: "knopf ob-bestaetigen-k", type: "button",
+        onclick: () => fragen("antwort", { feld: a.feld, bestaetigen: true }, t("ob_uebernommen", { x: name, w: v.wert })) }, t("ob_uebernehmen_w", { w: v.wert }))];
+    }
+    return el("div", { class: "ob-angebot", "data-art": a.art, "data-feld": a.feld, ...(a.art === "wahl" ? { "data-gleich": a.gleich ? "ja" : "nein" } : {}) },
+      a.hinweis ? el("div", { class: "leise ob-angebot-h" }, a.hinweis) : null, el("div", { class: "ob-angebot-k" }, ...teile));
+  };
 
   /* --- Zeichnen: nur was sich geändert hat ------------------------------------------------------------------------- */
   const blase = (n, juengste) => {
@@ -75,24 +119,31 @@ function onboardingAnsicht(weg, { zurueck, weiter, abbrechen }) {
   };
   function zeichnen(neu) {
     z = neu;
+    if (z.maske && !maske.length) felderBauen(z.maske);
     if (offen) { offen.remove(); offen = null; }
     const unten = verlauf.scrollHeight - verlauf.scrollTop - verlauf.clientHeight < 40;
     if (gezeigt < z.verlauf.length) {
+      if (angebotKasten) { angebotKasten.remove(); angebotKasten = null; }          /* etwas Neues kam: das alte Angebot gilt nicht mehr */
       const juengste = z.verlauf.map(n => n.wer).lastIndexOf("agent");
       for (; gezeigt < z.verlauf.length; gezeigt++) denkt.before(blase(z.verlauf[gezeigt], gezeigt === juengste));
+      const letzte = z.verlauf[z.verlauf.length - 1];
+      if (letzte?.wer === "agent" && letzte.angebot) { angebotKasten = angebotBauen(letzte.angebot); if (angebotKasten) denkt.before(angebotKasten); }
     }
-    for (const f of OB_FELDER) {
-      const { x, was, grund, vorschlag } = felder[f], wert = z.felder[f] || "";
-      if (document.activeElement !== x && x.value !== wert) {
+    for (const s of maske) for (const { feld: f } of s.felder) {
+      const { b, x, knoepfe, was, grund, vorschlag, kasten } = felder[f], wert = z.felder[f] || "";
+      if (b.nur_wenn) { const sichtbar = Object.entries(b.nur_wenn).every(([k, w]) => z.felder[k] === w); if (kasten.hidden === sichtbar) kasten.hidden = !sichtbar; }
+      if (knoepfe) knoepfe.forEach(k => { const an = k.dataset.wert === wert; if (k.classList.contains("gewaehlt") !== an) { k.classList.toggle("gewaehlt", an); k.setAttribute("aria-pressed", an); } });
+      else if (document.activeElement !== x && x.value !== wert) {
         x.value = wert;
         if (wert) { x.classList.remove("ob-neu"); void x.offsetWidth; x.classList.add("ob-neu"); }  /* füllt sich sichtbar */
       }
       const v = z.vorschlaege[f];
       const zeigen = !!v && v.wert !== wert;
       if (vorschlag.hidden === zeigen) vorschlag.hidden = !zeigen;
-      if (zeigen && was.textContent !== v.wert) { was.textContent = v.wert; grund.textContent = v.grund ? "· " + v.grund : ""; }
+      if (zeigen && was.textContent !== v.wert) {
+        const w = b.art === "wahl" ? b.werte.find(x => x.wert === v.wert) : null;
+        was.textContent = w ? obWort(w.wort) : v.wert; grund.textContent = v.grund ? "· " + v.grund : ""; }
     }
-    if (z.ordner && document.activeElement !== ordnerFeld) ordnerFeld.value = z.ordner;
     kosten.textContent = z.kosten_usd ? t("ob_kosten", { x: z.kosten_usd.toFixed(2), g: z.grenze_usd }) : "";
     laeuft(warten || !!z.laeuft);
     if (unten) verlauf.scrollTop = verlauf.scrollHeight;
@@ -101,8 +152,9 @@ function onboardingAnsicht(weg, { zurueck, weiter, abbrechen }) {
   }
   function laeuft(an) {
     denkt.hidden = !an;
-    senden.disabled = an; ordnerKnopf.disabled = an;
-    rechts.querySelectorAll(".ob-frage, .ob-vorschlag button").forEach(b => { b.disabled = an; });
+    senden.disabled = an;
+    rechts.querySelectorAll(".ob-frage, .ob-vorschlag button, .ob-wahl-f, .ob-ordner-k").forEach(b => { b.disabled = an; });
+    angebotKasten?.querySelectorAll("button").forEach(b => { b.disabled = an; });
     if (an) verlauf.scrollTop = verlauf.scrollHeight;
   }
   async function fragen(aktion, daten, text) {
@@ -121,25 +173,16 @@ function onboardingAnsicht(weg, { zurueck, weiter, abbrechen }) {
       laeuft(false);
     }
   }
-  async function ordnerSetzen() {
-    const p = ordnerFeld.value.trim();
-    if (!p) { ordnerFeld.focus(); return; }
-    try {
-      zeichnen(await api("ordner", { ordner: p }));
-      fragen("frage", { text: t("ob_ordner_gewaehlt") }, t("ob_ordner_gewaehlt"));
-    } catch (e) { toast(t("fehler", { x: e.message }), true); }
-  }
-
   /* --- Start: vorhandene Sitzung weiter, sonst neu ------------------------------------------------------------------ */
   (async () => {
     let sid = null; try { sid = sessionStorage.getItem(SPEICHER); } catch (e) {}
     try {
       let r = null;
       if (sid) { try { r = await schicken("/api/onboarding/zeigen", { id: sid }); } catch (e) { r = null; } }
-      if (!r) r = await schicken("/api/onboarding/neu", {});
+      if (!r) r = await schicken("/api/onboarding/neu", { weg });
       try { sessionStorage.setItem(SPEICHER, r.id); } catch (e) {}
       zeichnen(r);
-      (weg === "bestand" && !r.ordner ? ordnerFeld : eingabe).focus();
+      eingabe.focus();
     } catch (e) { denkt.before(el("div", { class: "ob-nachricht ob-amw" }, e.message)); }
   })();
 

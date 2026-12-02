@@ -50,13 +50,13 @@ class Grund(unittest.TestCase):
 
 class Felder(Grund):
     def test_vorschlag_landet_im_richtigen_feld_und_wird_erst_mit_klick_uebernommen(self):
-        a = Attrappe(lambda w: (w.feld_vorschlagen("kennung", "sternenfall", "Titel aus idee.md"),
-                                w.feld_vorschlagen("kennung", "Stern Fall")))          # ungültig: bleibt beim gültigen
-        z = self.frage("Schlag mir eine Kennung vor.", a)
-        self.assertEqual(z["vorschlaege"], {"kennung": {"wert": "sternenfall", "grund": "Titel aus idee.md"}})
-        self.assertEqual(z["felder"]["kennung"], "")                                   # nichts selbst eingetragen
-        s = oa.api(self.con, self.pid, "/api/onboarding/uebernehmen", {"id": z["id"], "feld": "kennung"})
-        self.assertEqual((s["felder"]["kennung"], s["vorschlaege"]), ("sternenfall", {}))
+        a = Attrappe(lambda w: (w.feld_vorschlagen("name", "Sternenfall", "Titel aus idee.md"),
+                                w.feld_vorschlagen("name", "x" * 61)))                 # ungültig: bleibt beim gültigen
+        z = self.frage("Schlag mir einen Namen vor.", a)
+        self.assertEqual(z["vorschlaege"], {"name": {"wert": "Sternenfall", "grund": "Titel aus idee.md"}})
+        self.assertEqual(z["felder"]["name"], "")                                      # nichts selbst eingetragen
+        s = oa.api(self.con, self.pid, "/api/onboarding/uebernehmen", {"id": z["id"], "feld": "name"})
+        self.assertEqual((s["felder"]["name"], s["vorschlaege"]), ("Sternenfall", {}))
 
     def test_eingabe_im_feld_gilt_und_der_agent_sieht_sie(self):
         oa.api(self.con, self.pid, "/api/onboarding/feld", {"id": self.z["id"], "feld": "name", "wert": "Sternenfall"})
@@ -70,9 +70,9 @@ class Felder(Grund):
                                                                 "wert": "sk-ant-" + "x" * 30})
 
     def test_fragezeichen_erklaert_genau_dieses_feld(self):
-        a = Attrappe(lambda w: w.hilfe("kennung"))
-        z = oa.erklaeren(self.con, self.pid, self.z["id"], "kennung", a.laeufer())
-        self.assertEqual(a.aufrufe[0]["text"], "Was bedeutet das Feld Kennung?")
+        a = Attrappe(lambda w: w.hilfe("projektordner"))
+        z = oa.erklaeren(self.con, self.pid, self.z["id"], "projektordner", a.laeufer())
+        self.assertEqual(a.aufrufe[0]["text"], "Was bedeutet das Feld Projektordner?")
         self.assertEqual([v["wer"] for v in z["verlauf"]], ["mensch", "agent"])
 
     def test_ordner_waehlt_der_mensch(self):
@@ -207,12 +207,12 @@ class Prozess(Grund):
         ein, aus = os.path.join(self.tmp.name, "ein.json"), os.path.join(self.tmp.name, "aus.json")
         with open(ein, "w", encoding="utf-8") as f:
             json.dump({"zustand": self.z, "text": "x"}, f)
-        a = Attrappe(lambda w: w.feld_vorschlagen("sprache", "de"))
+        a = Attrappe(lambda w: w.feld_vorschlagen("lage", "neu"))
         with mock.patch.object(oa, "_ein_zug", a):
             self.assertEqual(oa.main(["zug", ein, aus]), 0)
         with open(aus, encoding="utf-8") as f:
             e = json.load(f)
-        self.assertEqual((e["antwort"], e["vorschlaege"]["sprache"]["wert"]), ("Passt das?", "de"))
+        self.assertEqual((e["antwort"], e["vorschlaege"]["lage"]["wert"]), ("Passt das?", "neu"))
         self.assertFalse(a.aufrufe[0]["fortsetzen"])
 
     def test_starter_laedt_ohne_sdk(self):
