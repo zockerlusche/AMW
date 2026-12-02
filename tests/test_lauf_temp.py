@@ -262,7 +262,8 @@ class AlteReste(unittest.TestCase):
         self.anlegen("msedge_url_fetcher_10012_2044653909", 30, 4000)
         self.anlegen("scoped_dir10308_1748041113", 30, 500)
         self.anlegen("HeadlessEdge123", 30, 100)
-        self.anlegen("tmpab12cd_x", 2, 2000)                                      # jung, aber eindeutig – kein Lauf läuft
+        self.anlegen("tmpab12cd_x", 7, 2000)                                      # älter als das Mindestalter, eindeutig
+        self.anlegen("tmpjung2345", 2, 700)                                        # P1172: jünger als das Mindestalter – bleibt
         self.anlegen("amw-test-lokal-k3j4h5g6", 30)
         self.anlegen("tmpneu12345", -0.01)                                         # gerade eben: nach dem Start des laufenden Laufs
         self.anlegen("tmp_installer_setup", 30)                                    # fremd: anderer Name
@@ -282,15 +283,20 @@ class AlteReste(unittest.TestCase):
         self.assertTrue(platte.altlast_offen())
         erg = platte.altlast_raeumen(con, self.basis, jetzt=self.jetzt)
         self.assertEqual(sorted(os.listdir(self.basis)), ["Programm", "scoped_dir_fremd", "tmp12345678.txt", "tmp_installer_setup",
-                                                          "tmpneu12345"])
+                                                          "tmpjung2345", "tmpneu12345"])
         self.assertEqual((erg["anzahl"], erg["entfernt"], erg["bytes"]), (6, 6, 3000 + 4000 + 500 + 100 + 2000 + 1000))
+        self.assertEqual(erg["jung"], 2)
         self.assertGreater(erg["vorher"], erg["nachher"])
         with open(erg["liste"], encoding="utf-8") as f:
             liste = f.read()
-        von_laeufen, fremd = liste.split("## Fremd (bleibt liegen)")
+        von_laeufen, rest = liste.split("## Fremd (bleibt liegen)")
+        fremd, jung = rest.split("## Zu jung (bleibt liegen)")
         self.assertIn("msedge_chrome_Unpacker_BeginUnzipping1234_5678", von_laeufen)
-        for n in ("tmpneu12345", "tmp_installer_setup", "scoped_dir_fremd", "tmp12345678.txt"):
+        for n in ("tmp_installer_setup", "scoped_dir_fremd", "tmp12345678.txt"):
             self.assertIn(n, fremd)
+        for n in ("tmpneu12345", "tmpjung2345"):
+            self.assertIn(n, jung)
+            self.assertNotIn(n, von_laeufen + fremd)
         self.assertNotIn("Programm", liste)
         self.assertEqual(len(erg["dokumente"]), 1)
         self.assertEqual(con.execute("SELECT art FROM dokument WHERE id = ?", (erg["dokumente"][0],)).fetchone()[0], "bericht")
@@ -305,6 +311,36 @@ class AlteReste(unittest.TestCase):
         self.anlegen("tmpzz99yy88", 30)
         erg = platte.altlast_raeumen(None, self.basis, jetzt=self.jetzt)
         self.assertEqual((erg["entfernt"], erg["dokumente"]), (1, []))
+        self.assertEqual(os.listdir(self.basis), [])
+
+    def tief(self, name, minuten):
+        """P1172: ein alter Ordner (mtime oben von gestern), tief darin eine Datei, die vor <minuten> geändert wurde – ein fremder
+        Prozess schreibt gerade hinein; das mtime oben ändert sich dabei nicht."""
+        p = self.anlegen(name, 30)
+        unten = os.path.join(p, "a", "b")
+        os.makedirs(unten)
+        datei = os.path.join(unten, "offen.bin")
+        with open(datei, "wb") as f:
+            f.write(b"1" * 50)
+        t = self.jetzt - minuten * 60
+        os.utime(datei, (t, t))
+        alt = self.jetzt - 30 * 3600
+        for d in (unten, os.path.dirname(unten), p):
+            os.utime(d, (alt, alt))
+        return p
+
+    def test_ohne_laufenden_lauf_bleibt_was_tief_drin_jung_ist(self):
+        """P1172 (KR14): kein Lauf läuft – ein Ordner mit Inhalt von vor 10 min bleibt (jüngstes mtime im ganzen Baum), auch wenn
+        sein Name eindeutig nach Lauf aussieht und er oben alt ist."""
+        self.tief("tmpabcdefgh", 10)
+        erg = platte.altlast_raeumen(None, self.basis, jetzt=self.jetzt)
+        self.assertEqual((erg["anzahl"], erg["entfernt"], erg["jung"]), (0, 0, 1))
+        self.assertEqual(os.listdir(self.basis), ["tmpabcdefgh"])
+
+    def test_ohne_laufenden_lauf_geht_was_ganz_alt_ist(self):
+        self.tief("tmpabcdefgh", 24 * 60)
+        erg = platte.altlast_raeumen(None, self.basis, jetzt=self.jetzt)
+        self.assertEqual((erg["anzahl"], erg["entfernt"], erg["jung"]), (1, 1, 0))
         self.assertEqual(os.listdir(self.basis), [])
 
 
