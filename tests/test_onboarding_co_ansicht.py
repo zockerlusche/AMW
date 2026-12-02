@@ -100,7 +100,9 @@ class CoAnsicht(Rundgang):
         self.tab.js(f"document.querySelector('{OB} .ob-co-wahl button[data-wahl=\"3\"]').click()")
         self.warten(f"document.querySelector('{OB} .ob-themen-liste li') && !document.querySelector('{OB} .ob-co-wahl')"
                     f" && document.querySelector('{OB} .ob-denkt').hidden", 20)
-        self.assertEqual(self.agent.anfragen[-1], ("co", onboarding_agent.CO_WAHL_ZEILEN["en"][2]))      # Sprache des Projekts
+        rolle, text = self.agent.anfragen[-1]
+        self.assertEqual(rolle, "co")
+        self.assertTrue(text.endswith("\n\n" + onboarding_agent.CO_WAHL_ZEILEN["en"][2]), text)           # Sprache des Projekts
         self.assertEqual(themen.finden(self.con, r["id"], "Raumschiff")["name"], "Raumschiff")          # über die AMW angelegt
         self.assertTrue(self.tab.js(f"document.querySelector('{OB} .ob-felder').classList.contains('ob-co')"))
         self.assertTrue(self.tab.js("document.getElementById('ob-f-name').readOnly"))                  # rechts nur lesen
