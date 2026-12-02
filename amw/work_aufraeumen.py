@@ -138,7 +138,9 @@ def lage(pfad):
     if zweig:
         l["gesichert"] = True                              # der Zweig bleibt nach worktree remove – seine Commits auch
     else:
-        l["gesichert"] = bool(_aus(pfad, "branch", "--all", "--contains", "HEAD", "--format=%(refname)"))
+        # nicht „git branch --contains“: losgelöst listet es „(no branch)“ und wäre nie leer (L5242)
+        l["gesichert"] = bool(_aus(pfad, "for-each-ref", "--contains", "HEAD", "--format=%(refname)",
+                                   "refs/heads", "refs/remotes"))
     return l
 
 
