@@ -144,19 +144,20 @@ function lsAmwListe(a, art, n) {
     return el("li", { class: z.schritt ? "ls-hl-schritt" : "" }, el("span", { class: "zeit" }, lsUhr(z.zeit)), el("span", { class: "bezug", title: z.bezug || "" }, z.bezug || ""),
       el("span", { class: "satz", title: s }, s), el("span", { class: "art" }, t("amw_g_" + z.gruppe))); });
 }
-function lsAmw(d, a, status) {
+function lsAmw(d, a, status, teamHoehe) {
   if (!a) return el("section", { class: "karte ls-amw platz" });
+  const handy = matchMedia("(max-width: 760px)").matches, hoch = handy ? null : Math.max(484, teamHoehe || 0);   /* B2954: so hoch wie das Team */
   const ziel = a.offen ? el("div", { class: "ls-ziel" }, t("amw_ziel", { v: a.ziel?.version || "" }))
     : el("div", { class: "ls-ziel" }, t("amw_ziel_naechste"), a.ziel?.letzte_utc ? el("small", {}, t("amw_spaetestens", { x: lsUhr(Date.parse(a.ziel.letzte_utc) + (a.ziel.x_h || 3) * 3600000) })) : null);
   const namen = t("amw_runden").split("|"), taten = new Set((a.herzschlag || []).filter(z => Date.now() - Date.parse(z.zeit) <= 1800000).map(z => LS_AMW_RUNDE[z.gruppe]));
-  const art = zustand.amwArt || "herz", n = LS_AMW_ZEILEN();
+  const art = zustand.amwArt || "herz", n = hoch ? Math.floor((hoch - LS_AMW_FEST) / 30) : LS_AMW_ZEILEN();   /* wächst das Team: mehr Herzschlag-Zeilen */
   const liste = el("ul", { class: "ls-herz-liste", style: `height:${n * 30}px` }, ...lsAmwListe(a, art, n));
   const knopf = (k, text) => el("button", { type: "button", class: art === k ? "an" : "", onclick: e => {
     zustand.amwArt = k; [...e.target.parentNode.children].forEach(b => b.classList.toggle("an", b === e.target)); liste.replaceChildren(...lsAmwListe(a, k, n)); } }, text);
   const neu = a.herzschlag?.[0]?.zeit, schlag = !!neu && zustand.amwHerz && zustand.amwHerz !== neu;
   zustand.amwHerz = neu || zustand.amwHerz;
   const wort = lsWort(d, status);
-  return el("section", { class: "karte ls-amw" },
+  return el("section", { class: "karte ls-amw", style: hoch ? `height:${hoch}px` : null },
     el("div", { class: "ls-amw-kopf" }, el("span", { class: "ls-herz" + (schlag ? " schlag" : "") }), el("span", { class: "ls-lbl" }, t("amw_titel")), wort,
       el("span", { class: "ls-takt" }, t("amw_stand", { x: lsUhr(new Date()) }))),
     ziel, lsAmwKette(a),
@@ -175,6 +176,73 @@ function lsMaschinenraum(a) {
     el("div", { class: "ls-bahnen" }, bahn("sekunde", B.sekunde), bahn("aufsicht", null), bahn("zehn", B.zehn), bahn("faeden", B.faeden)),
     el("div", { class: "ls-mr-log" }, ...(a.schritte || []).map(z => el("div", {}, el("span", { class: "zeit" }, `${lsUhr(z.zeit)}  ${z.bezug ? z.bezug + "  " : ""}`),
       el("span", { class: z.schritt ? "leise" : "" }, lsAmwSatz(z))))));
+}
+/* A2373 (D2646 F6, Variante B): das Team in EINEM Rahmen neben der AMW – mit Fenster, ohne Fenster (SDK), belegte Plätze, laufende
+   Arbeiter der AMW; je Zeile ein Fakten-Status (B2907) und der Bezug M › TH › A. Daten: d.agenten (/api/start), l.amw.team und
+   sOk.plaetze – geholt über lsTeamDaten, damit A2154/A2156 später nur die Quelle tauschen. B2954: AMW und Team gleich hoch. */
+const LS_TEAM_ZEILE = 58, LS_TEAM_KURZ = 58, LS_TEAM_KOPF = 52, LS_TEAM_GRUPPE = 26, LS_AMW_FEST = 244;   /* feste Höhen (px), siehe CSS */
+function lsTeamDaten(d, l, s) {
+  return { agenten: (d.agenten || []).filter(a => a.soll !== "aus" || a.zustand === "aktiv"), team: l?.amw?.team || { laeufe: [], kurz: [], pakete: {} },
+           plaetze: s?.plaetze || [], halt: (d.halt || []).length > 0, wartend: d.rechner?.eigene_wartend || [] };
+}
+function lsTeamStatus(a, x) {
+  const T = x.team, P = T.pakete || {}, min = z => Math.max(0, Math.round((Date.now() - Date.parse(z)) / 60000));
+  if (a.zustand !== "aktiv") return a.soll === "an" ? { s: t("beendet_soll"), f: "b" } : { s: t(a.arbeitsweise === "chat" ? "lt_s_chat_zu" : "lt_s_aus"), f: "" };
+  if (x.halt) return { s: t("lt_s_pausiert"), f: "b" };
+  if (!a.aktiv_arbeitet && a.aktiv_seit && min(a.aktiv_seit) >= (T.ruhe_min || 15)) return { s: t("lt_s_still", { x: lsDauer(min(a.aktiv_seit)) }), f: "b" };
+  const m = (a.taetigkeit || "").match(/^L(\d+)\b/), lf = m ? (T.laeufe || []).find(y => y.id === +m[1]) : null;
+  const paket = lf?.aufgabe ? `A${lf.aufgabe}` : a.gerade_aufgabe ? `A${a.gerade_aufgabe}` : null;
+  if (lf && lf.gesamt) return a.ereignis === "arbeitet" ? { s: t("lt_s_arbeitet"), f: "g" } : { s: t("lt_s_frei"), f: "" };   /* den Gesamtlauf führt die AMW (A2362) */
+  if (lf && lf.status === "angemeldet") {
+    const w = x.wartend.find(y => y.id === lf.id);
+    return { s: t("lt_s_wartet_lauf", { l: lf.id }), f: "b", paket, neben: w?.platz ? t("lt_platz_von", { n: w.platz, m: x.wartend.length }) : null };
+  }
+  if (lf) return { s: t("lt_s_lauf", { l: lf.id }), f: "g", paket };
+  if (a.gerade_aufgabe && a.gerade_gebaut) return { s: t("lst_gebaut_" + a.gerade_gebaut), f: "", paket };   /* A2168: gebaut, wartet auf … */
+  if (paket && P[paket]?.buendel) return { s: t("lt_s_buendel"), f: "", paket };
+  const wartet = a.wartet_auf || [];
+  if (!paket && wartet.length) return { s: t("lst_wartet_auf", { x: wartet.map(w => w === "Entwickler" ? t("lst_dich") : w).join(", ") }), f: "b" };
+  if (a.ereignis === "arbeitet" || a.aktiv_arbeitet) return { s: paket ? t("lt_s_baut", { a: paket }) : t("lt_s_arbeitet"), f: "g", paket };
+  if (paket && P[paket]?.status === "laeuft") return { s: t("lt_s_frei_offen", { a: paket }), f: "", paket };
+  if (a.arbeitsweise === "chat") return { s: t("lt_s_chat"), f: "" };
+  return { s: t("lt_s_frei"), f: "", paket };
+}
+function lsTeamZeilen(x) {
+  const P = x.team.pakete || {}, kurzSatz = (s, n = 60) => !s ? "" : s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s;
+  const zeile = (k, name, st, bz, neben, kl, klick) => el(klick ? "button" : "div", { type: klick ? "button" : null, class: "ls-ag" + (klick ? " ls-agent" : "") + (kl ? " " + kl : ""),
+      "data-k": klick ? k : null, "data-platz": klick ? null : k,
+      onclick: klick || null },
+    el("span", { class: "p " + (st.f || "") }), el("b", {}, name), el("span", { class: "st" + (st.f === "b" ? " b" : "") }, st.s),
+    el("span", { class: "bz", title: bz || "" }, bz || " "), el("span", { class: "neben", title: neben || "" }, neben || " "));
+  const ag = a => { const st = lsTeamStatus(a, x), p = st.paket ? P[st.paket] : null;
+    const auf = a.gerade || a.zustaendig;                                    /* was der Agent sagt bzw. wofür er zuständig ist (wie die frühere Kachel) */
+    const neben = [p ? `„${kurzSatz(p.satz)}“` : null, st.neben, p && a.gerade && a.gerade_veraltet ? t("k_veraltet") : null,
+      a.zustand === "aktiv" && a.kontext_prozent != null ? t("lt_gedaechtnis", { n: Math.round(a.kontext_prozent) }) : null].filter(Boolean).join(" · ");
+    const r = zeile(a.kennung, a.co ? [a.kennung, " ", el("small", { class: "leise" }, t("co_entwickler"))] : a.kennung, st, p ? p.bezug || st.paket : st.paket, neben, "", () => agentDialog(a.kennung));
+    if (auf && !p) r.querySelector(".neben").replaceChildren(...[neben ? neben + " · " : null, el("span", { class: "ls-auf" }, auf + (a.gerade && a.gerade_veraltet ? " · " + t("k_veraltet") : ""))].filter(Boolean));
+    return r; };
+  const sdk = a => /SDK/.test(a.kennung) || a.arbeitsweise === "sdk";
+  const gruppen = [];
+  const mit = x.agenten.filter(a => !sdk(a)), ohne = x.agenten.filter(sdk);
+  gruppen.push([t("lt_mit_fenster"), mit.map(ag)]);
+  const belegt = x.plaetze.filter(p => p.belegt), frei = x.plaetze.filter(p => !p.belegt);
+  const ohneZeilen = [...ohne.map(ag), ...belegt.map(p => zeile("platz" + p.nr, t("lt_platz", { n: p.nr }), { s: t("lt_s_baut", { a: p.nummer }), f: "g" },
+      P[p.nummer]?.bezug || p.nummer, P[p.nummer] ? `„${kurzSatz(P[p.nummer].satz)}“` : kurzSatz(p.titel || "")))];
+  if (frei.length) { const g = frei[0].grund;
+    ohneZeilen.push(zeile("plaetze", t("lt_plaetze", { n: frei.length }), g ? { s: frei[0].frei_ab_utc ? t("lt_s_gesperrt_bis", { x: lsUhr(frei[0].frei_ab_utc) }) : t("lt_s_gesperrt"), f: "b" }
+      : { s: t("lt_s_frei"), f: "" }, "", g ? t("lt_grund_" + (frei[0].art || g)) : "")); }
+  ohneZeilen.push(...(x.team.kurz || []).map(k => zeile("L" + k.id, k.was.split(" ")[0], { s: t("lt_s_laeuft_seit", { x: lsUhr(k.start_utc) }), f: "g" }, k.bezug, kurzSatz(k.was), "kurz")));
+  gruppen.push([t("lt_ohne_fenster"), ohneZeilen]);
+  return gruppen;
+}
+function lsTeamHoehe(gruppen) {
+  return LS_TEAM_KOPF + gruppen.reduce((s, [, z]) => s + LS_TEAM_GRUPPE + z.reduce((h, e) => h + (e.classList.contains("kurz") ? LS_TEAM_KURZ : LS_TEAM_ZEILE), 0), 0);
+}
+function lsTeam(x, hoehe) {
+  if (!x) return el("section", { class: "karte ls-team platz" });
+  const gruppen = lsTeamZeilen(x), n = gruppen.reduce((s, [, z]) => s + z.length, 0), handy = matchMedia("(max-width: 760px)").matches;
+  return el("section", { class: "karte ls-team", style: handy ? null : `height:${Math.max(484, hoehe || 0)}px` }, el("div", { class: "ls-team-kopf" }, el("span", { class: "ls-lbl" }, t("lt_titel"), el("b", {}, String(n)))),
+    el("div", { id: "team", class: "ls-agenten" }, ...gruppen.flatMap(([g, z]) => [el("div", { class: "ls-grp" }, g), ...z])));
 }
 function lsFortschritt(f) {
   if (!f) return el("div", { class: "ls-fort platz" }, el("div", { class: "ls-zahl" }, "…"), el("div", { class: "ue-spur" }, el("i")));
@@ -377,7 +445,9 @@ function lsPauseKacheln(p) {
     const k = $("#inhalt").querySelector(`.ls-agent[data-k="${CSS.escape(a.kennung)}"]`);   /* A2217: im stillen Neubau die unsichtbare Kopie */
     if (!k) continue;
     k.querySelector(".ls-pz")?.remove();
-    k.append(el("span", { class: "ls-pz" + (a.zustand === "pausiert" ? " leise" : " bernstein-text") }, lsPauseText(a)));
+    const pz = el("span", { class: "ls-pz" + (a.zustand === "pausiert" ? " leise" : " bernstein-text") }, lsPauseText(a));
+    const st = k.querySelector(".st");                                       /* A2373: im Team steht die Pause als Status der Zeile */
+    if (st) st.replaceChildren(pz); else k.append(pz);
   }
 }
 /* ---- A2235: Leitstand v4 – Statuszeile, Systemzustand, Live-Protokoll, Worauf die AMW wartet, Headless-Plätze ---- */
@@ -542,9 +612,11 @@ async function sichtLeitstand(d, m) {
   const sys = el("div", { class: "ls-sys-platz" }, lsSystem(d, null));
   const zwei = el("div", { class: "ls-zwei" }), luecke = el("div");
   const amw = el("div", { class: "ls-amw-platz" }, lsAmw(d, null, null));            /* A2372: AMW-Karte neben dem Team */
-  m.append(pz, warn, lsFuerZeile(d), zahlen, el("div", { class: "ls-amw-reihe" }, amw, lsAgenten(d) || ""), leer, ress, sys, ablauf, zwei, luecke, rest);
+  const team = el("div", { class: "ls-team-platz" }, lsTeam(null));                    /* A2373: das Team in einem Rahmen */
+  m.append(pz, warn, lsFuerZeile(d), zahlen, el("div", { class: "ls-amw-reihe" }, amw, team), leer, ress, sys, ablauf, zwei, luecke, rest);
   const sysHolen = lsSystemDaten().catch(e => ({ fehler: e.message || String(e) }));   /* gleichzeitig mit /api/leitstand */
-  if ((d.halt || []).length) holen("/api/pause").then(p => { if (zustand.sicht !== "start") return; pz.replaceChildren(...[lsPause(p)].filter(Boolean)); lsPauseKacheln(p); })
+  let pause = null;                                  /* A2373: das Team kommt später – die Pause dann auch dort eintragen */
+  if ((d.halt || []).length) holen("/api/pause").then(p => { if (zustand.sicht !== "start") return; pause = p; pz.replaceChildren(...[lsPause(p)].filter(Boolean)); lsPauseKacheln(p); })
     .catch(() => {});                                /* A2190: nur bei Halt fragen – ohne Pause ändert sich nichts */
   let l = null;
   try { l = await lsDaten(d); } catch (e) { ablauf.replaceChildren(el("p", { class: "leise" }, t("fehler", { x: e.message || e }))); return; }
@@ -562,7 +634,10 @@ async function sichtLeitstand(d, m) {
   if (!l.fortschritt?.gesamt) { try { pw = await holen("/api/projektweg"); } catch (e) {} }
   if (zustand.sicht !== "start") return;
   zahlen.replaceChildren(lsZahlen(d, l, sOk));
-  amw.replaceChildren(lsAmw(d, l.amw, sOk?.status));
+  const tx = lsTeamDaten(d, l, sOk), th = lsTeamHoehe(lsTeamZeilen(tx));
+  amw.replaceChildren(lsAmw(d, l.amw, sOk?.status, th));
+  team.replaceChildren(lsTeam(tx, th));
+  if (pause) lsPauseKacheln(pause);
   leer.replaceChildren(...[lsLeer(l, pw)].filter(Boolean));
   ress.replaceChildren(lsRessourcen(d, l));
   ablauf.replaceChildren(lsAblauf(l));

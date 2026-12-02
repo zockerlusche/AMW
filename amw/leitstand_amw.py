@@ -11,6 +11,7 @@ karte(con, pid) liefert, was die Karte zeigt, ohne eigenen Abruf der Seite (Schl
   Je Zeile {"zeit", "gruppe", "art", "w", "bezug", "schritt"} – art ist der Textschlüssel der Seite (amw_s_<art>), w die Werte;
   bezug immer „M › TH › A“ (fehlende Stelle „–“, ohne jeden Bezug leer; TL #38182).
 - bahnen: je Bahn des Maschinenraums der letzte gespeicherte Zeitpunkt (die 30-s-Aufsicht schreibt keinen – Lücke).
+- team (A2373): Läufe, kurzlebige Arbeiter der AMW und je Paket Bezug und Satz für das Team – Aufbau: team().
 
 Abfragen: eine feste Zahl je Aufruf, unabhängig von der Zahl der Ereignisse (Bezüge gesammelt in je einer Abfrage).
 """
@@ -251,6 +252,30 @@ def _bahnen(con, pid):
     }
 
 
+def team(con, pid, bezug):
+    """A2373: was das Team neben den Agenten aus /api/start braucht – Fakten, kein Text.
+    laeufe: laufende und wartende Läufe des Projekts {"id", "agent", "aufgabe", "status", "gesamt"} (gesamt: ein Gesamtlauf – der gehört
+    der AMW, A2362); kurz: laufende Arbeiter der AMW (Gegenlesen, Planer, Prüfung C, Sprachprüfung) {"id", "was", "start_utc", "bezug"};
+    pakete: je laufendem oder wartendem Paket {"bezug", "satz" (hinweis, sonst Titel), "status", "buendel" (wartet auf das Bündel)};
+    ruhe_min: ab so vielen Minuten ohne Signal ist ein Agent still (verteilen)."""
+    from . import verteilen
+    laeufe, kurz = [], []
+    for r in con.execute("SELECT id, agent, aufgabe_id, beschreibung, status, start_utc FROM lauf WHERE projekt_id = ? AND status IN ('laeuft', 'angemeldet')"
+                         " ORDER BY id", (pid,)).fetchall():
+        b = r["beschreibung"] or ""
+        if r["status"] == "laeuft" and b.startswith(("Gegenlesen", "Planer", "Prüfung C", "Sprachprüfung")):
+            th = re.search(r"TH(\d+)", b)
+            kurz.append({"id": r["id"], "was": b.split(" (")[0][:60], "start_utc": r["start_utc"],
+                         "bezug": bezug(r["aufgabe_id"]) if r["aufgabe_id"] else bezug(thema=th.group(1)) if th else ""})
+        laeufe.append({"id": r["id"], "agent": r["agent"], "aufgabe": r["aufgabe_id"], "status": r["status"], "gesamt": b.startswith("Gesamtlauf")})
+    buendel = {r[0] for r in con.execute("SELECT DISTINCT aufgabe_id FROM wartegrund WHERE projekt_id = ? AND erledigt_utc IS NULL"
+                                         " AND bezug LIKE '%stapel:%'", (pid,))}
+    pakete = {}
+    for r in con.execute("SELECT id, titel, hinweis, status FROM aufgabe WHERE projekt_id = ? AND status IN ('laeuft', 'wartet')", (pid,)).fetchall():
+        pakete[f"A{r['id']}"] = {"bezug": bezug(r["id"]), "satz": (r["hinweis"] or "").strip() or r["titel"], "status": r["status"], "buendel": r["id"] in buendel}
+    return {"laeufe": laeufe, "kurz": kurz, "pakete": pakete, "ruhe_min": verteilen._ruhe_min(con, pid)}
+
+
 def karte(con, pid):
     """Daten der AMW-Karte – Aufbau: Kopf dieses Moduls."""
     from . import buendel_ausloeser
@@ -264,4 +289,4 @@ def karte(con, pid):
         schritte = sorted(herz + _laeufe(con, pid, bezug) + _weckrufe(con, pid, bezug), key=lambda z: z["zeit"] or "", reverse=True)[:SCHRITTE]
         return {"kette": k, "offen": offen, "wartet": _wartet(con, pid), "test": _test(con, pid),
                 "ziel": {"version": version} if offen else {"letzte_utc": letzte, "x_h": buendel_ausloeser.einstellung(con, pid)["x_h"]},
-                "herzschlag": herz, "schritte": schritte, "bahnen": _bahnen(con, pid)}
+                "herzschlag": herz, "schritte": schritte, "bahnen": _bahnen(con, pid), "team": team(con, pid, bezug)}

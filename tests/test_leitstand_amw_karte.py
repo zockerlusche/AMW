@@ -102,7 +102,7 @@ class Daten(Grund):
 
     def test_in_den_leitstand_daten(self):
         self.assertEqual(set(leitstand_daten.daten(self.con, self.pid)["amw"]),
-                         {"kette", "offen", "wartet", "test", "ziel", "herzschlag", "schritte", "bahnen"})
+                         {"kette", "offen", "wartet", "test", "ziel", "herzschlag", "schritte", "bahnen", "team"})   # team: A2373
 
     def zaehlen(self):
         eigene = []

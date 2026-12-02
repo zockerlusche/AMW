@@ -9,8 +9,8 @@ class TeamZustaendig(Rundgang):
     def daten(self):                                                     # TL (Lead) legt schon das Gerüst an
         kern.agent_neu(self.con, self.pid, "Maler", rolle="Grafik", zustaendig="Karten-Look und Sprites")
         kern.agent_neu(self.con, self.pid, "Leer")
-        with db.schreiben(self.con):
-            self.con.execute("UPDATE agent SET soll = 'aus' WHERE projekt_id = ? AND kennung IN ('Maler', 'Leer')", (self.pid,))
+        with db.schreiben(self.con):                       # A2373: das Team zeigt nur Agenten, die laufen sollen (soll = aus fehlt dort)
+            self.con.execute("UPDATE agent SET soll = 'an' WHERE projekt_id = ? AND kennung IN ('Maler', 'Leer')", (self.pid,))
 
     def test_daten_ohne_altnamen(self):
         a = {x["kennung"]: x for x in workbench.daten_start(self.con, self.pid)["agenten"]}
@@ -26,5 +26,4 @@ class TeamZustaendig(Rundgang):
                 self.groesse(g)
                 self.oeffnen("start", "document.querySelector('#team [data-k=Maler] .ls-auf')")
                 self.assertEqual(self.tab.js("document.querySelector('#team [data-k=Maler] .ls-auf').textContent"), "Karten-Look und Sprites")
-                self.assertEqual(self.tab.js("document.querySelector('#team [data-k=Leer] .ls-auf').textContent"),
-                                 self.tab.js("TEXTE[sprache].tm_keine"))                # ohne Angabe: wie vorher „keine“
+                self.assertFalse(self.tab.js("!!document.querySelector('#team [data-k=Leer] .ls-auf')"))   # A2373: ohne Angabe bleibt leer (#38189)

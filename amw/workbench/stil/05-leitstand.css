@@ -198,3 +198,21 @@ button.ls-kz:hover { border-color: var(--linie2); }
   .ls-kette { gap: 3px; } .ls-kette .ls-pfeil { display: none; }               /* Bilder L5173: am Handy „Bün…“, „Fre…“ – ganze Wörter statt Pfeilen */
   .ls-glied { padding: 4px 7px; letter-spacing: 0; font-size: 12px; }
 }
+/* A2373 (D2646 F6, Variante B): das Team in EINEM Rahmen, Agenten nur durch Linien getrennt; jede Zeile fest 58 px (Höhe rechnet lsTeamHoehe) */
+.ls-amw-reihe { align-items: stretch; }
+.ls-team, .ls-team.platz { box-sizing: border-box; padding: 14px 16px; margin: 0; overflow: hidden; min-height: 484px; }
+.ls-team-kopf { height: 22px; display: flex; align-items: center; }
+.ls-team-kopf .ls-lbl { margin: 0; } .ls-team-kopf .ls-lbl b { color: var(--tinte); margin-left: 6px; }
+.ls-team .ls-agenten { display: block; }
+.ls-grp { box-sizing: border-box; height: 26px; padding-top: 10px; font: 600 11px var(--titel); letter-spacing: .12em; text-transform: uppercase; color: var(--sehrleise); }
+.ls-team .ls-ag { box-sizing: border-box; height: 58px; width: 100%; display: grid; grid-template-columns: 14px 92px minmax(0, 1fr); grid-template-rows: 20px 16px 16px;
+  gap: 0 8px; padding: 3px 0; border: 0; border-bottom: 1px solid var(--linie); border-radius: 0; background: none; color: var(--tinte); font: 13.5px var(--text); text-align: left; }
+.ls-team button.ls-ag { cursor: pointer; } .ls-team button.ls-ag:hover { background: var(--flaeche2); }
+.ls-team .ls-ag .p { width: 9px; height: 9px; border-radius: 50%; background: var(--sehrleise); margin-top: 5px; }
+.ls-team .ls-ag .p.g { background: var(--gruen); } .ls-team .ls-ag .p.b { background: var(--bernstein); }
+.ls-team .ls-ag b { display: block; font: 600 14px var(--titel); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ls-team .ls-ag .st { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ls-team .ls-ag .st.b { color: var(--bernstein); }
+.ls-team .ls-ag .bz { grid-column: 3; font: 11.5px var(--mono); color: var(--bernstein); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ls-team .ls-ag .neben { grid-column: 3; font-size: 12px; color: var(--leise); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ls-team .ls-ag.kurz { opacity: .85; } .ls-team .ls-ag.kurz b { font-weight: 500; }
+@media (max-width: 760px) { .ls-team, .ls-team.platz { min-height: 0; } .ls-team.platz { height: 200px; } }
