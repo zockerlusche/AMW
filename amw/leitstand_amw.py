@@ -9,7 +9,7 @@ karte(con, pid) liefert, was die Karte zeigt, ohne eigenen Abruf der Seite (Schl
 - ziel: {"version"} während eines Ablaufs, sonst {"bis_utc"} = letzte Auslieferung + x Stunden (Bündel-Auslöser).
 - herzschlag: die letzten Ich-Sätze der AMW, neueste zuerst; schritte: dazu jeder zugestellte Weckruf und die eigenen Läufe.
   Je Zeile {"zeit", "gruppe", "art", "w", "bezug", "schritt"} – art ist der Textschlüssel der Seite (amw_s_<art>), w die Werte;
-  bezug immer „M › TH › A“ (fehlende Stelle „–“, ohne jeden Bezug leer; TL #38182).
+  bezug „M › TH › A“ – eine fehlende Stelle fällt weg („M18 › A2370“), ohne jeden Bezug leer (A2381, F5436; vorher „–“, TL #38182).
 - bahnen: je Bahn des Maschinenraums der letzte gespeicherte Zeitpunkt (die 30-s-Aufsicht schreibt keinen – Lücke).
 - team (A2373): Läufe, kurzlebige Arbeiter der AMW und je Paket Bezug und Satz für das Team – Aufbau: team().
 - saetze (A2374): je Paket der Satz für den Menschen (hinweis), für „Als Nächstes“ und „Heute fertig“.
@@ -21,7 +21,9 @@ import re
 
 from . import einmal
 
-GRUPPEN = ("buendel", "pruefen", "verteilen", "schlange", "wecken", "planen", "waechter")
+GRUPPEN = ("buendel", "pruefen", "verteilen", "schlange", "wecken", "planen", "waechter", "zehn", "faeden", "takt")   # A2381: dazu Runden, Fäden, Takt
+ZEHN = ("tor_stand", "prognose_ist", "luecke_gemeldet", "delta_angehalten", "delta_frei", "pruefung_alt")   # die langsame 10-min-Runde
+FAEDEN = ("sicherung_push", "auto_fertig", "buendel_ablauf")                                           # eigene Fäden des Dienstes
 ARTEN = ("buendel_auslieferung", "buendel_wartet", "headless_start", "paket_entscheidung", "sprache_befund", "fenster_pruefung_ergebnis",
          "verteilt", "verteil_vorschlag", "lead_aufgabe", "startklar_geweckt", "nachgeweckt", "ruhig", "ruhig_lead", "ruhig_push",
          "feinplan_faellig", "feinplan_angestossen", "thema_gegenlesen", "thema_gegengelesen", "waechter", "limit_halt", "test_wackelt")
@@ -145,7 +147,7 @@ class _Bezug:
             thema = th[0] if th else thema
         if thema and m is None:
             m = th_ms.get(thema)
-        return " › ".join((f"M{m}" if m is not None else "–", f"TH{thema}" if thema else "–", f"A{aid}" if aid else "–"))
+        return " › ".join(x for x in (f"M{m}" if m is not None else "", f"TH{thema}" if thema else "", f"A{aid}" if aid else "") if x)
 
 
 def _ereignisse(con, pid, bezug, n):
@@ -188,15 +190,27 @@ def _laeufe(con, pid, bezug):
 
 
 def _weckrufe(con, pid, bezug):
+    """A2381 (Punkt 10, B2953): ein Weckruf je Agent und Zeitpunkt mit der Zahl der Nachrichten – „Ich wecke CC1 (2 Nachrichten)“, kein Zitat.
+    Bezug nur, wenn alle Nachrichten dieses Weckrufs denselben haben."""
     aus = []
-    for r in con.execute("SELECT e.geweckt_utc, e.agent, n.id, n.kurz, n.bezug FROM empfang e JOIN nachricht n ON n.id = e.nachricht_id"
-                         " WHERE n.projekt_id = ? AND e.geweckt_utc IS NOT NULL ORDER BY e.geweckt_utc DESC LIMIT 40", (pid,)).fetchall():
-        b = (r["bezug"] or "").strip()
+    for r in con.execute("SELECT e.geweckt_utc, e.agent, count(*) AS n, count(DISTINCT coalesce(n.bezug, '')) AS nb, max(n.bezug) AS bezug"
+                         " FROM empfang e JOIN nachricht n ON n.id = e.nachricht_id WHERE n.projekt_id = ? AND e.geweckt_utc IS NOT NULL"
+                         " GROUP BY e.geweckt_utc, e.agent ORDER BY e.geweckt_utc DESC LIMIT 40", (pid,)).fetchall():
+        b = (r["bezug"] or "").strip() if r["nb"] == 1 else ""
         bz = (bezug(aid=b[1:]) if b[:1] == "A" else bezug(thema=b[2:]) if b[:2] == "TH" else
               bezug(meilenstein=int(b[1:])) if b[:1] == "M" and b[1:].isdigit() else "")
         aus.append({"zeit": r["geweckt_utc"], "gruppe": "wecken", "art": "weckruf", "bezug": bz, "schritt": True,
-                    "w": {"agent": r["agent"], "nr": r["id"], "kurz": (r["kurz"] or "")[:50]}})
+                    "w": {"agent": r["agent"], "n": r["n"]}})
     return aus
+
+
+def _runden(con, pid):
+    """A2381 (Punkt 10): die langsame 10-min-Runde und die eigenen Fäden als Schritte – je Ereignis eine Zeile, das Stichwort aus der Art."""
+    arten = ZEHN + FAEDEN
+    return [{"zeit": r[0], "gruppe": "zehn" if r[1] in ZEHN else "faeden", "art": "runde_zehn" if r[1] in ZEHN else "faden",
+             "w": {"was": r[1]}, "bezug": "", "schritt": True}
+            for r in con.execute(f"SELECT zeit_utc, art FROM plan_ereignis WHERE projekt_id = ? AND art IN ({','.join('?' * len(arten))})"
+                                 " ORDER BY id DESC LIMIT 30", (pid, *arten))]
 
 
 def kette(con, pid):
@@ -255,9 +269,8 @@ def _bahnen(con, pid):
         return (con.execute(sql, a).fetchone() or [None])[0]
     return {
         "sekunde": zuletzt("SELECT max(e.geweckt_utc) FROM empfang e JOIN nachricht n ON n.id = e.nachricht_id WHERE n.projekt_id = ?", pid),
-        "zehn": zuletzt("SELECT max(zeit_utc) FROM plan_ereignis WHERE projekt_id = ? AND art IN ('tor_stand','prognose_ist','luecke_gemeldet',"
-                        "'delta_angehalten','delta_frei','pruefung_alt')", pid),
-        "faeden": zuletzt("SELECT max(zeit_utc) FROM plan_ereignis WHERE projekt_id = ? AND art IN ('sicherung_push','auto_fertig','buendel_ablauf')", pid),
+        "zehn": zuletzt(f"SELECT max(zeit_utc) FROM plan_ereignis WHERE projekt_id = ? AND art IN ({','.join('?' * len(ZEHN))})", pid, *ZEHN),
+        "faeden": zuletzt(f"SELECT max(zeit_utc) FROM plan_ereignis WHERE projekt_id = ? AND art IN ({','.join('?' * len(FAEDEN))})", pid, *FAEDEN),
     }
 
 
@@ -302,7 +315,8 @@ def karte(con, pid):
         offen = bool(k) and k[-1].get("schritt") not in ("ausgeliefert", "abgebrochen", "nichts", "bereit")
         version = next((s.get("version") for s in k if s.get("version")), None)
         herz = sorted(_ereignisse(con, pid, bezug, HERZ) + _limit_weiter(con, pid), key=lambda z: z["zeit"] or "", reverse=True)[:HERZ]
-        schritte = sorted(herz + _laeufe(con, pid, bezug) + _weckrufe(con, pid, bezug), key=lambda z: z["zeit"] or "", reverse=True)[:SCHRITTE]
+        schritte = sorted(herz + _laeufe(con, pid, bezug) + _weckrufe(con, pid, bezug) + _runden(con, pid),   # A2381: alles dazwischen
+                          key=lambda z: z["zeit"] or "", reverse=True)[:SCHRITTE]
         return {"kette": k, "offen": offen, "wartet": _wartet(con, pid), "test": _test(con, pid),
                 "ziel": {"version": version} if offen else {"letzte_utc": letzte, "x_h": buendel_ausloeser.einstellung(con, pid)["x_h"]},
                 "herzschlag": herz, "schritte": schritte, "bahnen": _bahnen(con, pid), "team": team(con, pid, bezug),

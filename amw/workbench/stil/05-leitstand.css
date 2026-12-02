@@ -159,7 +159,9 @@ button.ls-kz:hover { border-color: var(--linie2); }
 .ls-herz { width: 11px; height: 11px; border-radius: 50%; background: var(--gruen); flex: 0 0 auto; }
 .ls-herz.schlag { animation: ls-schlag .6s ease-out; }
 @keyframes ls-schlag { 0% { transform: scale(1.6); box-shadow: 0 0 0 0 color-mix(in srgb, var(--gruen) 60%, transparent); } 100% { transform: scale(1); box-shadow: 0 0 0 10px transparent; } }
-.ls-takt { margin-left: auto; font-size: 12.5px; color: var(--leise); white-space: nowrap; }
+.ls-takt { margin-left: auto; font-size: 12.5px; color: var(--leise); white-space: nowrap; display: flex; align-items: center; gap: 7px; }
+.ls-ring { width: 18px; height: 18px; transform: rotate(-90deg); flex: 0 0 auto; }                 /* A2381: „nächster Takt in n s“ */
+.ls-ring circle { fill: none; stroke-width: 3; } .ls-ring .grund { stroke: var(--linie2); } .ls-ring .rest { stroke: var(--gruen); transition: stroke-dashoffset 1s linear; }
 .ls-ziel { margin: 8px 0 2px; font: 600 18px var(--titel); letter-spacing: .02em; height: 26px; line-height: 26px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ls-ziel small { font: 400 13px var(--text); color: var(--leise); margin-left: 8px; }
 .ls-kette { display: flex; flex-wrap: nowrap; gap: 6px; align-items: center; margin: 8px 0 2px; height: 28px; overflow: hidden; }
@@ -184,17 +186,20 @@ button.ls-kz:hover { border-color: var(--linie2); }
 .ls-herz-liste .satz { overflow: hidden; text-overflow: ellipsis; }
 .ls-herz-liste .art { font: 500 10.5px var(--titel); letter-spacing: .08em; text-transform: uppercase; color: var(--sehrleise); }
 .ls-herz-liste li.ls-hl-schritt .satz { color: var(--sehrleise); }
+.ls-herz-liste.sek li { grid-template-columns: 62px 156px minmax(0, 1fr) auto; }                       /* A2381: Schritte mit Sekunden */
 .ls-amw-unter { display: flex; margin-top: 10px; height: 20px; align-items: center; }
 .ls-maschinenraum { margin-left: auto; color: var(--bernstein); font: 600 13px var(--titel); background: none; border: 0; cursor: pointer; padding: 0; }
 .ls-bahnen { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
 .ls-bahn { padding: 10px; border: 1px solid var(--linie); border-radius: 6px; background: var(--grund); }
-.ls-bahn b { display: block; font: 600 13px var(--titel); }
+.ls-bahn b { display: flex; align-items: center; gap: 6px; font: 600 13px var(--titel); }
+.ls-bahn .p { width: 8px; height: 8px; border-radius: 50%; background: var(--sehrleise); flex: 0 0 auto; } .ls-bahn .p.g { background: var(--gruen); }   /* A2381: Lämpchen */
 .ls-bahn small { display: block; color: var(--leise); font-size: 12px; margin-top: 4px; }
 .ls-mr-log { font-size: 12.5px; line-height: 1.7; max-height: 50vh; overflow: auto; }
 @media (max-width: 760px) {
   .ls-amw-reihe { grid-template-columns: minmax(0, 1fr); }                    /* nicht 1fr: sonst schiebt die einzeilige Kette die Spalte breiter als das Handy */
   .ls-amw, .ls-amw.platz { height: 394px; }                                    /* 5 Zeilen */
   .ls-herz-liste li { grid-template-columns: 44px minmax(0, 1fr); } .ls-herz-liste .bezug, .ls-herz-liste .art { display: none; }
+  .ls-herz-liste.sek li { grid-template-columns: 62px minmax(0, 1fr); }
   .ls-bahnen { grid-template-columns: 1fr 1fr; }
   .ls-kette { gap: 3px; } .ls-kette .ls-pfeil { display: none; }               /* Bilder L5173: am Handy „Bün…“, „Fre…“ – ganze Wörter statt Pfeilen */
   .ls-glied { padding: 4px 7px; letter-spacing: 0; font-size: 12px; }
@@ -224,5 +229,6 @@ button.ls-kz:hover { border-color: var(--linie2); }
 .ls-pk .r { color: var(--leise); font-size: 13px; }
 .ls-pakete .ref { font: 12px var(--mono); color: var(--sehrleise); }
 .ls-luecke-marke { color: var(--bernstein); cursor: help; }
-.ls-heute { font-size: 12.5px; color: var(--leise); line-height: 1.7; }
+.ls-heute { font-size: 12.5px; color: var(--leise); line-height: 1.7; list-style: none; margin: 0; padding: 0; }   /* A2381: je Zeile Satz + A-Nr. */
+.ls-heute li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 760px) { .ls-pk { grid-template-columns: 1fr; gap: 2px; } }

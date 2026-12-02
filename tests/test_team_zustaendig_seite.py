@@ -20,10 +20,12 @@ class TeamZustaendig(Rundgang):
         self.assertEqual(e["Maler"]["zustaendig"], "Karten-Look und Sprites")
         self.assertNotIn("grenzen", e["Maler"])
 
-    def test_team_zeigt_zustaendigkeit_wie_vorher(self):
+    def test_team_zeigt_keine_rollen(self):
+        """A2381 (Mockup v5, B2953): im Team je Agent nur Fakten-Status, Bezug und Gedächtnis – die Zuständigkeit (Rollentext) steht in den
+        Einstellungen des Agenten, nicht mehr in der Zeile (vorher A2373: test_team_zeigt_zustaendigkeit_wie_vorher)."""
         for g in ("pc", "handy"):
             with self.subTest(g=g):
                 self.groesse(g)
-                self.oeffnen("start", "document.querySelector('#team [data-k=Maler] .ls-auf')")
-                self.assertEqual(self.tab.js("document.querySelector('#team [data-k=Maler] .ls-auf').textContent"), "Karten-Look und Sprites")
-                self.assertFalse(self.tab.js("!!document.querySelector('#team [data-k=Leer] .ls-auf')"))   # A2373: ohne Angabe bleibt leer (#38189)
+                self.oeffnen("start", "document.querySelector('#team [data-k=Maler]')")
+                self.assertNotIn("Karten-Look und Sprites", self.tab.js("document.querySelector('#team [data-k=Maler]').innerText"))
+                self.assertFalse(self.tab.js("!!document.querySelector('#team .ls-auf')"))

@@ -292,6 +292,7 @@ async function sichtEinstellungen() {
     [t("e_bs_titel"), el("div", { class: "sehrleise", style: "padding-top:7px;font-size:13px" }, t("e_bs_h"), " ", hilfeKnopf("bildschirm"))],
     pcFeld("schirm_zu_eingabe", t("e_bs_eingabe"), t("e_bs_eingabe_h")), pcFeld("schirm_zu_fernsitzung", t("e_bs_fern"), t("e_bs_fern_h")),
     pcFeld("schirm_zu_workbench", t("e_bs_wb"), t("e_bs_wb_h")),
+    ...(zustand.start?.schirm ? [[t("ls_schirm"), el("div", { class: "steuerung", id: "e-schirm-dauer" }, ...steuerungTeil(zustand.start, ["schirm"]))]] : []),   /* A2381: Bildschirm-Dauer aus der früheren Steuerung */
     ...(API || !d.rechner ? [] : [[t("e_laufwerke"), el("div", { id: "e-laufwerke", style: "padding-top:7px;font-size:13px" }, ...d.rechner.laufwerke.map(l =>
         el("div", { class: l.stufe === "rot" ? "rot" : l.stufe === "gelb" ? "bernstein" : "" }, t("e_laufwerk", { x: l.laufwerk, n: zahlKurz(l.frei_gb), g: zahlKurz(l.gesamt_gb), p: zahlKurz(l.frei_prozent) }))))],
       [t("e_aufr"), aufraeumListe(d.rechner.aufraeumen), t("e_aufr_h", { x: d.rechner.aufraeumen.ordner })],

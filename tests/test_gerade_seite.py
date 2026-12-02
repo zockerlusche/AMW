@@ -33,8 +33,9 @@ class GeradeSeite(Rundgang):
     def test_kachel_und_uebersicht(self):
         self.oeffnen("start", self.BEREIT)
         team = self.tab.js("document.querySelector('#team').innerText")
-        self.assertIn("Gesamtlauf parallel", team)
-        self.assertIn("veraltet?", team)                                                      # CCamw2: seit 45 min kein Puls
+        # A2381 (Mockup v5): im Team je Zeile Fakten-Status, Bezug, Gedächtnis – kein Satz zum Paket, kein „veraltet?“-Text; Quelle,
+        # Alter und Ergänzung stehen in der Übersicht des Agenten (unten)
+        self.assertIn(f"A{self.a1}", team)                                                   # der Bezug seines Pakets
         self.assertNotIn("A1900 alte Sache", team)                                           # andere Aufgabe: keine Ergänzung
         self.tab.js("agentDialog('CCamw')")
         self.warten("document.querySelector('.abschnitt.macht .eintrag')")

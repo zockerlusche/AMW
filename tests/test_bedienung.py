@@ -210,11 +210,14 @@ class Seite(Wiederholt, Grund):
         self.warten("zustand.sicht === 'fuerdich' && document.querySelector('#fuer-dich') && !document.querySelector('.nr-reiter')")
 
     def test_leitstand_und_aktionsmenue(self):
-        self.oeffnen("start", "document.querySelector('#steuerung') && document.querySelector('#team [data-k=CC1]')")
+        self.oeffnen("start", "document.querySelector('#team [data-k=CC1]')")
         # A2006: statt Baum und Liste die Agenten-Leiste des Leitstands, eine Kachel je Agent
         self.assertEqual(self.tab.js("[...document.querySelectorAll('#team [data-k]')].map(k => k.dataset.k)"), ["TL", "CC1"])
-        self.assertEqual(self.tab.js("document.querySelectorAll('#steuerung > div').length"), 5)       # Arbeit, Bildschirm, Sitzungen, Dienst, Rechner
-        self.assertNotIn("im Eingang", self.tab.js("document.querySelector('#steuerung').innerText"))   # leerer Eingang: kein Hinweis
+        self.assertTrue(self.tab.js("!!document.querySelector('.ls-kopf [data-eg=halt]')"))            # A2381: Anhalten oben im Leitstand (Notbremse)
+        self.tab.js("zumBetrieb('rechner')")                                                             # A2381: die frühere Steuerung unter Betrieb › Rechner
+        self.warten("document.querySelector('#bt-steuerung #ls-rechner')")
+        self.assertEqual(self.tab.js("document.querySelectorAll('#bt-steuerung > div').length"), 2)    # Rechner, Sitzungen
+        self.assertNotIn("im Eingang", self.tab.js("document.querySelector('#bt-steuerung').innerText"))
         rechner = self.tab.js("document.querySelector('#ls-rechner').innerText")
         self.assertIn("Frei", rechner)                                                                 # kein Lauf angemeldet
         self.assertIn("gemeinsamen Warteschlange", rechner)
@@ -226,8 +229,8 @@ class Seite(Wiederholt, Grund):
         seit = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(minutes=40)
         with mock.patch.object(belegung, "prozesse", lambda: [{"pid": 5, "eltern": 1, "name": "llama-server", "gb": 16.4, "seit": seit}]), \
                 mock.patch.object(belegung, "_gemerkt", [0.0, None, []]):
-            self.tab.js("zeige('start', true)")
-            self.warten("document.querySelector('#ls-rechner').innerText.includes('dauerhaft belegt')")
+            self.tab.js("zeige('betrieb', true)")
+            self.warten("document.querySelector('#ls-rechner')?.innerText.includes('dauerhaft belegt')")
             rechner = self.tab.js("document.querySelector('#ls-rechner').innerText")
             self.assertIn("Frei · 16,4 GB dauerhaft belegt", rechner)
             self.assertRegex(rechner, r"Außerhalb der Warteschlange belegt: llama-server \(lokale KI\) 16,4 GB seit [\d., ]*\d\d:\d\d\. Beenden kannst nur du")
@@ -237,8 +240,8 @@ class Seite(Wiederholt, Grund):
         from amw import platte
         Platz = collections.namedtuple("Platz", "total used free")
         with mock.patch.object(platte.shutil, "disk_usage", lambda pfad: Platz(500 * 2 ** 30, 480 * 2 ** 30, 20 * 2 ** 30)):
-            self.tab.js("zeige('start', true)")
-            self.warten("document.querySelector('#ls-rechner').innerText.includes('fast voll')")
+            self.tab.js("zeige('betrieb', true)")
+            self.warten("document.querySelector('#ls-rechner')?.innerText.includes('fast voll')")
             rechner = self.tab.js("document.querySelector('#ls-rechner').innerText")
             self.assertRegex(rechner, r"Frei · Laufwerk \S+ fast voll")
             self.assertRegex(rechner, r"Laufwerk \S+ noch 20 GB frei \(4 %\)\.")
@@ -248,11 +251,10 @@ class Seite(Wiederholt, Grund):
             zeile = self.tab.js("[...document.querySelectorAll('.feld')].find(f => f.querySelector('label')?.textContent === 'Aufräumvorschläge').innerText")
             self.assertIn("Keine", zeile)
             self.assertIn("Die AMW löscht nichts", zeile)
-        self.tab.js("zeige('start', true)")                                                            # zurück zur Startseite
-        self.warten("document.querySelector('#ls-rechner') && document.querySelector('#steuerung button')")
+        self.tab.js("zeige('start')")                                                                  # zurück zur Startseite
+        self.warten("document.querySelector('#team [data-k=CC1]') && document.querySelector('.ls-kopf [data-eg=halt]')")
         self.assertFalse(self.tab.js("document.querySelector('header').innerText.includes('null')"))   # leere Hinweise sind keine Texte
-        self.assertFalse(self.tab.js("!!document.querySelector('#halt-knopf')"))                       # Anhalten steht im Leitstand
-        self.assertTrue(self.tab.js("[...document.querySelectorAll('#steuerung button')].some(b => b.textContent === 'Alle anhalten')"))
+        self.assertFalse(self.tab.js("!!document.querySelector('#halt-knopf')"))                       # Anhalten steht im Leitstand (Notbremse oben)
         self.tab.js("document.querySelector('#team [data-k=CC1]').click()")                              # A2006: Menü im Agenten-Dialog
         self.warten("document.querySelector('.agent-dialog .mehr-knopf')")
         self.tab.js("document.querySelector('.agent-dialog .mehr-knopf').click()")
@@ -323,7 +325,7 @@ class Seite(Wiederholt, Grund):
         self.assertIn("ANGEPASST", karten[1].upper())
 
     def test_token_pause_als_eigenes_stueck_in_der_planung(self):
-        """Meilenstein-Karte: am Datum das Stück Token-Pause „+n T →“ mit Rechenweg; Wochenlimit im Leitstand. Die Balken-Übersicht der
+        """Meilenstein-Karte: am Datum das Stück Token-Pause „+n T →“ mit Rechenweg; Wochenlimit unter Betrieb › Verbrauch (A2381). Die Balken-Übersicht der
         Planung gibt es seit A2084 nicht mehr (Gesamtplan und Zeitplan im Projektweg)."""
         from tests.test_tokenprognose import plan_mit_verbrauch
         plan_mit_verbrauch(self.con, self.pid)
@@ -333,10 +335,11 @@ class Seite(Wiederholt, Grund):
         self.assertRegex(stueck, r"^ ⧗ \+\d+ T → ≈ \d\d\.\d\d\.$")
         for teil in ("Verbrauch je Tag:", "Ein Reset zählt nicht als Verbrauch"):
             self.assertIn(teil, self.tab.js("document.querySelector('.tk-stueck').title"))
-        self.oeffnen("start", "document.querySelector('#ls-token')")
+        self.oeffnen("start", "document.querySelector('.ls-kopf')")
+        self.tab.js("zumBetrieb('verbrauch')")
+        self.warten("document.querySelector('#bt-token #ls-token')")
         self.assertIn("88 % verbraucht", self.tab.js("document.querySelector('#ls-token').innerText"))
         self.assertIn("Wochenlimit", self.tab.js("document.querySelector('#ls-token').textContent"))   # (in der Anzeige groß geschrieben)
-        self.assertEqual(self.tab.js("document.querySelectorAll('#steuerung > div').length"), 6)       # … dazu Rechner und Wochenlimit
         # Ampel mit Pause: hält der Termin nur ohne Pause, steht „(mit Pause)“ am Datum
         from amw import db, planung
         bid = self.con.execute("SELECT id FROM bogen WHERE projekt_id = ? ORDER BY id DESC", (self.pid,)).fetchone()[0]

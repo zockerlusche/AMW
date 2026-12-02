@@ -57,6 +57,7 @@ function btKarte(titel, wert, unter, { farbe = "", balken = null, schluessel = "
 const btUhr = utc => utc ? new Date(utc).toLocaleTimeString(gebiet(), { hour: "2-digit", minute: "2-digit" }) : "–";
 const btTag = utc => utc ? new Date(utc).toLocaleDateString(gebiet(), { weekday: "long" }) : "–";
 async function sichtBetrieb() {
+  try { await kopfAktualisieren(); } catch (e) {}                         /* A2381: Rechner, Sitzungen, Dienst, Wochenlimit kommen aus /api/start */
   let d; try { d = await holen("/api/betrieb"); } catch (e) { rahmen(t("betrieb")).append(el("div", { class: "leer" }, String(e))); return; }
   const m = rahmen(t("betrieb"));     /* erst laden, dann ersetzen – sonst steht kurz eine leere Seite da */
   const s = d.seite || {};
@@ -128,6 +129,8 @@ function btQuote(q) {
     : t("bt_p_leer", { z: Math.round(q.ziel * 100) }), { schluessel: "p-quote", farbe: q.n && q.anteil < q.ziel ? "bernstein" : "" }) : null;
 }
 function btVerbrauch(m, d, s) {
+  const tk = btSteuerung(["token"], "bt-token");                        /* A2381: Wochenlimit hier statt im Leitstand */
+  if (tk) m.append(tk);
   const w = s.woche, ms = s.meilenstein;
   const v = d.verbrauch || { tage: [], agenten: {} }, namen = Object.keys(v.agenten);
   const jeTag = v.tage.map(x => namen.reduce((a, k) => a + (v.agenten[k][x] || 0), 0));
@@ -264,7 +267,16 @@ function vtEignung(ziel, d) {
     vtModell(z.modell), typ(z.pakettyp), vtZahl(z.n), z.genug ? (vtProzent(z.ohne_anteil) || "–") : el("span", { class: "sehrleise" }, t("vt_zu_wenige")),
     vtGeld(z.kosten_median), vtDauer(z.dauer_median_s)]), "vt-tab vt-eignung"), vtFuss(t("vt_lk_eignung", { n: e.min_n })));
 }
+/* A2381 (Punkt 1): was früher unten im Leitstand stand – Rechner/Warteschlange/Vorziehen und Sitzungen hier, Dienst unter Gesundheit,
+   Wochenlimit unter Verbrauch. Die Werte kommen aus /api/start (zustand.start), wie vorher im Leitstand. */
+function btSteuerung(teile, id) {
+  const d = zustand.start; if (!d) return null;
+  const f = steuerungTeil(d, teile);
+  return f.length ? el("section", { class: "steuerung bt-steuerung", id }, ...f) : null;
+}
 function btRechner(m, d, s) {
+  const st = btSteuerung(["rechner", "sitz"], "bt-steuerung");
+  if (st) m.append(st);
   const r = s.rechner || {};
   const lw = (r.laufwerke || []).length ? r.laufwerke : [{ laufwerk: "", frei_gb: d.speicher.frei, gesamt_gb: d.speicher.gesamt,
     frei_prozent: d.speicher.frei && d.speicher.gesamt ? d.speicher.frei / d.speicher.gesamt * 100 : null, stufe: d.speicher.frei != null && d.speicher.frei < 8 ? "gelb" : null }];
@@ -302,12 +314,13 @@ function btGesundheit(m, d, s) {
   m.append(el("div", { class: "messer zeile-reveal" },
     btKarte(t("bt2_dienst"), steht ? t("bt2_steht") : haengt ? t(haengt === 1 ? "bt2_haengt1" : "bt2_haengt", { n: haengt }) : t("bt2_laeuft"),
       steht ? t("bt2_steht_h") : haengt ? teile.filter(x => x.zustand === "rot" || x.zustand === "gelb").map(x => t("gs_" + x.teil)).join(", ") : t("bt2_laeuft_h"),
-      { farbe: steht ? "rot" : "", schluessel: "dienst", nach: steht ? el("button", { type: "button", class: "klein-knopf bt-neustart", style: "margin-top:6px",
-        onclick: zurSteuerung }, t("ls_wacht_neu")) : null   /* A2213: Knopf statt Befehl – führt zu Leitstand › Steuerung › Dienst */ }),
+      { farbe: steht ? "rot" : "", schluessel: "dienst" }),
     btKarte(t("bt2_datenbank"), !db_ || db_.ok == null ? "–" : db_.ok ? t("bt2_db_ok") : t("bt2_db_fehler"),
       db_ ? t("bt2_geprueft", { x: btUhr(db_.geprueft_utc) }) : "", { schluessel: "datenbank" }),
     btKarte(t("bt2_ausser_haus"), ah && ah.eingerichtet ? (ah.zeit_utc ? zeit(ah.zeit_utc) : "–") : t("bt2_nicht_eingerichtet"),
       ah && ah.eingerichtet ? "" : t("bt2_ausser_haus_h"), { schluessel: "ausser-haus" })));
+  const dienst = btSteuerung(["wacht"], "bt-dienst-feld");             /* A2381: „Dienst neu starten“ hier statt im Leitstand */
+  if (dienst) m.append(dienst);
   gesundheitTeil(m, d.gesundheit);                    /* Teile des Dienstes: Herzschlag je Teil (A1655) */
   m.append(el("details", { class: "bt-protokoll" }, el("summary", {}, t("protokoll")),   /* zugeklappt (TL #34210) */
     el("pre", { class: "log" }, (d.log || []).join("\n") || t("leer"))));

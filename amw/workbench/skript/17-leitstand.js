@@ -67,6 +67,7 @@ function lsWarnungen(d, s) {
   if (s?.konzept?.laeuft) w.push(t("lst_w_konzept", { x: (s.konzept.themen || []).map(x => x.nummer).join(", ") || "–" }));
   if (r.warten && !r.laufen) w.push(t("lst_w_schlange", { n: r.warten }));
   if (e.dringend && e.wert != null) w.push(t("lst_w_woche", { n: Math.round(e.wert) }));
+  if (d.heimnetz) w.push(t("lst_w_heimnetz", { x: d.heimnetz }));       /* A2381 (Punkt 2): offen fürs Heimnetz – ein Risiko, solange es an ist */
   /* A2374 (Lead #38562, P1173): früher je eine Karte über dem Leitstand – jetzt EINE Zeile mit Werten; gleiche Art zusammengefasst
      („Zwei Fenster 5 (…)“), ohne PID und Lauf-Titel (die stehen im Tooltip); betrifft ein Wert einen Agenten, öffnet ein Klick ihn */
   const fall = (liste, k, h) => { if (liste.length) w.push({ text: t(k, { n: liste.length }), title: t(h),
@@ -117,10 +118,12 @@ const LS_AMW_RUNDE = { verteilen: 9, pruefen: 7, buendel: 21, schlange: 5, wecke
 function lsAmwSatz(z) {
   const w = { ...(z.w || {}) };
   if (w.bis) w.bis = lsUhr(w.bis);
-  return t("amw_s_" + z.art, w);
+  if (z.art === "runde_zehn" || z.art === "faden") w.was = t("amw_was_" + w.was);      /* A2381: Stichwort aus der Art */
+  return t("amw_s_" + z.art + (z.art === "weckruf" && w.n === 1 ? "1" : ""), w);
 }
+const lsUhrSek = iso => new Date(iso).toLocaleTimeString(gebiet(), { hour: "2-digit", minute: "2-digit", second: "2-digit" });   /* A2381: Schritte mit Sekunden */
 function lsAmwKette(a) {
-  const K = a.kette || [], hat = s => K.find(x => x.schritt === s), anstoss = hat("angestossen"), zus = hat("zusammengesetzt");
+  const K = a.offen ? (a.kette || []) : [], hat = s => K.find(x => x.schritt === s), anstoss = hat("angestossen"), zus = hat("zusammengesetzt");   /* A2381: nur das aktuelle Bündel */
   const g = (k, text, tip) => el("span", { class: "ls-glied " + k, title: tip || "" }, text), pf = () => el("span", { class: "ls-pfeil" }, "›");
   const ok = (s, text) => (hat(s) ? "✓ " : "") + text, w = a.wartet;
   const start = a.offen || anstoss && !w ? g(anstoss ? "fertig" : "jetzt", ok("angestossen", t("amw_k_start")), anstoss?.grund)
@@ -145,7 +148,8 @@ function lsAmwListe(a, art, n) {
   return [...Array(n).keys()].map(i => { const z = quelle[i];
     if (!z) return el("li", { class: "ls-hl-leer" }, " ");          /* nicht „leer“/„schritt“: die gibt es seitenweit mit Rand */
     const s = lsAmwSatz(z);
-    return el("li", { class: z.schritt ? "ls-hl-schritt" : "" }, el("span", { class: "zeit" }, lsUhr(z.zeit)), el("span", { class: "bezug", title: z.bezug || "" }, z.bezug || ""),
+    return el("li", { class: z.schritt ? "ls-hl-schritt" : "" }, el("span", { class: "zeit" }, art === "schritte" ? lsUhrSek(z.zeit) : lsUhr(z.zeit)),
+      el("span", { class: "bezug", title: z.bezug || "" }, z.bezug || ""),
       el("span", { class: "satz", title: s }, s), el("span", { class: "art" }, t("amw_g_" + z.gruppe))); });
 }
 function lsAmw(d, a, status, teamHoehe) {
@@ -155,15 +159,17 @@ function lsAmw(d, a, status, teamHoehe) {
     : el("div", { class: "ls-ziel" }, t("amw_ziel_naechste"), a.ziel?.letzte_utc ? el("small", {}, t("amw_spaetestens", { x: lsUhr(Date.parse(a.ziel.letzte_utc) + (a.ziel.x_h || 3) * 3600000) })) : null);
   const namen = t("amw_runden").split("|"), taten = new Set((a.herzschlag || []).filter(z => Date.now() - Date.parse(z.zeit) <= 1800000).map(z => LS_AMW_RUNDE[z.gruppe]));
   const art = zustand.amwArt || "herz", n = hoch ? Math.floor((hoch - LS_AMW_FEST) / 30) : LS_AMW_ZEILEN();   /* wächst das Team: mehr Herzschlag-Zeilen */
-  const liste = el("ul", { class: "ls-herz-liste", style: `height:${n * 30}px` }, ...lsAmwListe(a, art, n));
+  const liste = el("ul", { class: "ls-herz-liste" + (art === "schritte" ? " sek" : ""), style: `height:${n * 30}px` }, ...lsAmwListe(a, art, n));
   const knopf = (k, text) => el("button", { type: "button", class: art === k ? "an" : "", onclick: e => {
-    zustand.amwArt = k; [...e.target.parentNode.children].forEach(b => b.classList.toggle("an", b === e.target)); liste.replaceChildren(...lsAmwListe(a, k, n)); } }, text);
+    zustand.amwArt = k; [...e.target.parentNode.children].forEach(b => b.classList.toggle("an", b === e.target)); liste.classList.toggle("sek", k === "schritte");
+    liste.replaceChildren(...lsAmwListe(a, k, n)); } }, text);
   const neu = a.herzschlag?.[0]?.zeit, schlag = !!neu && zustand.amwHerz && zustand.amwHerz !== neu;
   zustand.amwHerz = neu || zustand.amwHerz;
+  zustand.lsAmw = { a, n, liste };                                                  /* A2381: für die Ereignisse aus dem Strom (A2156) */
   const wort = lsWort(d, status);
   return el("section", { class: "karte ls-amw", style: hoch ? `height:${hoch}px` : null },
     el("div", { class: "ls-amw-kopf" }, el("span", { class: "ls-herz" + (schlag ? " schlag" : "") }), el("span", { class: "ls-lbl" }, t("amw_titel")), wort,
-      el("span", { class: "ls-takt" }, t("amw_stand", { x: lsUhr(new Date()) }))),
+      el("span", { class: "ls-takt" }, lsRing(), el("span", { class: "ls-takt-txt" }, lsTaktText()))),
     ziel, lsAmwKette(a),
     el("div", { class: "ls-runden" }, ...namen.map((x, i) => el("i", { class: taten.has(i) ? "akt" : "", title: x }))),
     el("div", { class: "ls-runden-txt" }, el("span", {}, t("amw_aufsicht", { n: taten.size })), el("span", {}, "")),
@@ -172,15 +178,67 @@ function lsAmw(d, a, status, teamHoehe) {
     liste,
     el("div", { class: "ls-amw-unter" }, el("button", { type: "button", class: "ls-maschinenraum", onclick: () => lsMaschinenraum(a) }, t("amw_maschinenraum"))));
 }
+/* A2381 (Punkt 8): je Bahn ein Lämpchen (grün, solange der letzte Zeitpunkt in ihrem Takt liegt), „zuletzt hh:mm“ und ein Stichwort –
+   keine Erklärsätze. Die Aufsicht hat ihren Zeitpunkt nur aus dem Strom (A2156); der Mitschnitt sind alle Schritte, mit Sekunden. */
+const LS_BAHN_MIN = { sekunde: 2, aufsicht: 2, zehn: 15, faeden: 90 };
 function lsMaschinenraum(a) {
-  const B = a.bahnen || {};
-  const bahn = (k, z) => el("div", { class: "ls-bahn" }, el("b", {}, t("amw_mr_" + k)), el("small", {}, t("amw_mr_" + k + "_txt")),
-    el("small", {}, z ? t("amw_mr_zuletzt", { x: lsUhr(z) }) : z === null ? t("amw_mr_luecke") : null));
+  const B = { ...(a.bahnen || {}), aufsicht: zustand.lsTakt?.zeit || null };
+  const bahn = k => { const z = B[k], frisch = z && Date.now() - Date.parse(z) <= LS_BAHN_MIN[k] * 60000;
+    return el("div", { class: "ls-bahn", "data-bahn": k }, el("b", {}, el("span", { class: "p " + (frisch ? "g" : "") }), t("amw_mr_" + k)),
+      el("small", {}, t("amw_mr_" + k + "_wort")), el("small", {}, z ? t("amw_mr_zuletzt", { x: lsUhr(z) }) : t("amw_mr_luecke"))); };
   lsFenster(t("amw_mr_titel"), [],
-    el("div", { class: "ls-bahnen" }, bahn("sekunde", B.sekunde), bahn("aufsicht", null), bahn("zehn", B.zehn), bahn("faeden", B.faeden)),
-    el("div", { class: "ls-mr-log" }, ...(a.schritte || []).map(z => el("div", {}, el("span", { class: "zeit" }, `${lsUhr(z.zeit)}  ${z.bezug ? z.bezug + "  " : ""}`),
+    el("div", { class: "ls-bahnen" }, ...["sekunde", "aufsicht", "zehn", "faeden"].map(bahn)),
+    el("div", { class: "ls-mr-log" }, ...(a.schritte || []).map(z => el("div", {}, el("span", { class: "zeit" }, `${lsUhrSek(z.zeit)}  ${z.bezug ? z.bezug + "  " : ""}`),
       el("span", { class: z.schritt ? "leise" : "" }, lsAmwSatz(z))))));
 }
+/* A2381 (Punkt 7): Herzschlag-Kopf – Herz-Punkt je Aufsicht und Ring „nächster Takt in n s“. Ohne Strom (Online-Seite, Schalter
+   seite_push aus) bleibt „Stand hh:mm“. Die Ereignisse schickt A2156 als window-Event „amw-strom“ {art, daten, pid}. */
+function lsRing() {
+  const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("class", "ls-ring"); svg.setAttribute("viewBox", "0 0 20 20"); svg.setAttribute("aria-hidden", "true");
+  for (const k of ["grund", "rest"]) { const c = document.createElementNS(ns, "circle");
+    c.setAttribute("cx", "10"); c.setAttribute("cy", "10"); c.setAttribute("r", "8"); c.setAttribute("class", k); svg.append(c); }
+  lsRingStellen(svg);
+  return svg;
+}
+function lsRingStellen(svg) {
+  const T = zustand.lsTakt, rest = svg.querySelector(".rest"), u = 2 * Math.PI * 8;
+  const anteil = T ? Math.max(0, Math.min(1, (T.bis - Date.now()) / (T.s * 1000))) : 0;
+  rest.setAttribute("stroke-dasharray", String(u)); rest.setAttribute("stroke-dashoffset", String(u * (1 - anteil)));
+}
+function lsTaktText() {
+  const T = zustand.lsTakt;
+  return T ? t("amw_naechster_takt", { n: Math.max(0, Math.ceil((T.bis - Date.now()) / 1000)) }) : t("amw_stand", { x: lsUhr(new Date()) });
+}
+function lsHerzSchlag(zeit, takt_s) {
+  zustand.lsTakt = { zeit, s: takt_s || 30, bis: Date.now() + (takt_s || 30) * 1000 };
+  const herz = document.querySelector(".ls-amw-kopf .ls-herz");
+  if (herz) { herz.classList.remove("schlag"); void herz.offsetWidth; herz.classList.add("schlag"); }
+  lsTaktZeichnen();
+}
+function lsTaktZeichnen() {
+  const txt = document.querySelector(".ls-amw-kopf .ls-takt-txt"), ring = document.querySelector(".ls-amw-kopf .ls-ring");
+  if (txt) txt.textContent = lsTaktText();
+  if (ring) lsRingStellen(ring);
+}
+function lsZeileVorn(z) {
+  const L = zustand.lsAmw; if (!L || !L.liste?.isConnected) return;
+  const art = zustand.amwArt || "herz";
+  if (!z.schritt) L.a.herzschlag = [z, ...(L.a.herzschlag || [])];
+  L.a.schritte = [z, ...(L.a.schritte || [])];
+  if (z.schritt && art !== "schritte") return;
+  L.liste.replaceChildren(...lsAmwListe(L.a, art, L.n));
+}
+setInterval(() => { if (zustand.lsTakt) lsTaktZeichnen(); }, 1000);
+window.addEventListener("amw-strom", e => {
+  const { art, daten } = e.detail || {};
+  if (!daten) return;
+  if (art === "aufsicht_start") lsHerzSchlag(daten.zeit, daten.takt_s);
+  else if (art === "aufsicht_ende") {
+    const n = (daten.taten || {})[String(e.detail.pid)] || 0;
+    lsZeileVorn({ zeit: daten.zeit, gruppe: "takt", art: "takt", w: { nr: daten.nr, n }, bezug: "", schritt: true });   /* Punkt 10: Takt-Zeile */
+  } else if (art === "herzschlag" && daten.zeile) lsZeileVorn(daten.zeile);
+});
 /* A2373 (D2646 F6, Variante B): das Team in EINEM Rahmen neben der AMW – mit Fenster, ohne Fenster (SDK), belegte Plätze, laufende
    Arbeiter der AMW; je Zeile ein Fakten-Status (B2907) und der Bezug M › TH › A. Daten: d.agenten (/api/start), l.amw.team und
    sOk.plaetze – geholt über lsTeamDaten, damit A2154/A2156 später nur die Quelle tauschen. B2954: AMW und Team gleich hoch. */
@@ -199,7 +257,9 @@ function lsTeamStatus(a, x) {
   const m = (a.taetigkeit || "").match(/^L(\d+)\b/), lf = m ? (T.laeufe || []).find(y => y.id === +m[1])
     : (T.laeufe || []).find(y => y.agent === a.kennung && y.status === "laeuft" && !y.gesamt) || null;   /* A2374: sein laufender Lauf (früher „Lauf im Hintergrund“) */
   const paket = lf?.aufgabe ? `A${lf.aufgabe}` : a.gerade_aufgabe ? `A${a.gerade_aufgabe}` : null;
-  if (lf && lf.gesamt) return a.ereignis === "arbeitet" ? { s: t("lt_s_arbeitet"), f: "g" } : { s: t("lt_s_frei"), f: "" };   /* den Gesamtlauf führt die AMW (A2362) */
+  const woran = ((a.gerade && !a.gerade_veraltet ? a.gerade : null)                  /* A2381: „arbeitet“ nur mit Woran – was er selbst sagt, */
+    || (a.taetigkeit && !/^L\d+\b/.test(a.taetigkeit) ? a.taetigkeit : null) || "").slice(0, 48) || null;   /* sonst seine Tätigkeit */
+  if (lf && lf.gesamt) return a.ereignis === "arbeitet" && woran ? { s: woran, f: "g" } : { s: t("lt_s_frei"), f: "" };   /* den Gesamtlauf führt die AMW (A2362) */
   if (lf && lf.status === "angemeldet") {
     const w = x.wartend.find(y => y.id === lf.id);
     return { s: t("lt_s_wartet_lauf", { l: lf.id }), f: "b", paket, neben: w?.platz ? t("lt_platz_von", { n: w.platz, m: x.wartend.length }) : null };
@@ -208,10 +268,10 @@ function lsTeamStatus(a, x) {
   if (a.gerade_aufgabe && a.gerade_gebaut) return { s: t("lst_gebaut_" + a.gerade_gebaut), f: "", paket };   /* A2168: gebaut, wartet auf … */
   if (paket && P[paket]?.buendel) return { s: t("lt_s_buendel"), f: "", paket };
   if (!paket && wartetText) return { s: wartetText, f: "b" };
-  if (a.ereignis === "arbeitet" || a.aktiv_arbeitet) return { s: paket ? t("lt_s_baut", { a: paket }) : t("lt_s_arbeitet"), f: "g", paket };
+  if (a.ereignis === "arbeitet" || a.aktiv_arbeitet) return paket ? { s: t("lt_s_baut", { a: paket }), f: "g", paket } : woran ? { s: woran, f: "g" } : { s: t("lt_s_frei"), f: "" };
   if (paket && P[paket]?.status === "laeuft") return { s: t("lt_s_frei_offen", { a: paket }), f: "", paket };
   if (a.arbeitsweise === "chat") return { s: t("lt_s_chat"), f: "" };
-  return { s: t("lt_s_frei"), f: "", paket };
+  return { s: t("lt_s_frei"), f: "", paket: P[paket] ? paket : null };          /* A2381: ein geparktes Paket ist kein Bezug */
 }
 function lsTeamZeilen(x) {
   const P = x.team.pakete || {}, kurzSatz = (s, n = 60) => !s ? "" : s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s;
@@ -220,20 +280,17 @@ function lsTeamZeilen(x) {
       onclick: klick || null },
     el("span", { class: "p " + (st.f || "") }), el("b", {}, name), el("span", { class: "st" + (st.f === "b" ? " b" : "") }, st.s),
     el("span", { class: "bz", title: bz || "" }, bz || " "), el("span", { class: "neben", title: neben || "" }, neben || " "));
+  /* A2381 (Punkt 3, Mockup v5): Name | Fakten-Status, darunter Bezug | Gedächtnis – keine Rollentexte, kein Satz zum Paket */
   const ag = a => { const st = lsTeamStatus(a, x), p = st.paket ? P[st.paket] : null;
-    const auf = a.gerade || a.zustaendig;                                    /* was der Agent sagt bzw. wofür er zuständig ist (wie die frühere Kachel) */
-    const neben = [p ? `„${kurzSatz(p.satz)}“` : null, st.neben, p && a.gerade && a.gerade_veraltet ? t("k_veraltet") : null,
-      a.zustand === "aktiv" && a.kontext_prozent != null ? t("lt_gedaechtnis", { n: Math.round(a.kontext_prozent) }) : null].filter(Boolean).join(" · ");
-    const r = zeile(a.kennung, a.co ? [a.kennung, " ", el("small", { class: "leise" }, t("co_entwickler"))] : a.kennung, st, p ? p.bezug || st.paket : st.paket, neben, "", () => agentDialog(a.kennung));
-    if (auf && !p) r.querySelector(".neben").replaceChildren(...[neben ? neben + " · " : null, el("span", { class: "ls-auf" }, auf + (a.gerade && a.gerade_veraltet ? " · " + t("k_veraltet") : ""))].filter(Boolean));
-    return r; };
+    const neben = [st.neben, a.zustand === "aktiv" && a.kontext_prozent != null ? t("lt_gedaechtnis", { n: Math.round(a.kontext_prozent) }) : null].filter(Boolean).join(" · ");
+    return zeile(a.kennung, a.co ? [a.kennung, " ", el("small", { class: "leise" }, t("co_entwickler"))] : a.kennung, st, p ? p.bezug || st.paket : st.paket, neben, "", () => agentDialog(a.kennung)); };
   const sdk = a => /SDK/.test(a.kennung) || a.arbeitsweise === "sdk";
   const gruppen = [];
   const mit = x.agenten.filter(a => !sdk(a)), ohne = x.agenten.filter(sdk);
   gruppen.push([t("lt_mit_fenster"), mit.map(ag)]);
   const belegt = x.plaetze.filter(p => p.belegt), frei = x.plaetze.filter(p => !p.belegt);
   const ohneZeilen = [...ohne.map(ag), ...belegt.map(p => zeile("platz" + p.nr, t("lt_platz", { n: p.nr }), { s: t("lt_s_baut", { a: p.nummer }), f: "g" },
-      P[p.nummer]?.bezug || p.nummer, P[p.nummer] ? `„${kurzSatz(P[p.nummer].satz)}“` : kurzSatz(p.titel || "")))];
+      P[p.nummer]?.bezug || p.nummer, ""))];
   if (frei.length) { const g = frei[0].grund;
     ohneZeilen.push(zeile("plaetze", t("lt_plaetze", { n: frei.length }), g ? { s: frei[0].frei_ab_utc ? t("lt_s_gesperrt_bis", { x: lsUhr(frei[0].frei_ab_utc) }) : t("lt_s_gesperrt"), f: "b" }
       : { s: t("lt_s_frei"), f: "" }, "", g ? t("lt_grund_" + (frei[0].art || g)) : "")); }
@@ -277,8 +334,8 @@ function lsPakete(l) {
   return el("section", { class: "karte ls-pakete" }, el("span", { class: "ls-lbl" }, t("lp_titel")),
     el("div", { class: "ls-grp" }, t("lp_naechstes")), naechst.length ? naechst : el("div", { class: "sehrleise" }, t("lp_nichts")),
     el("div", { class: "ls-grp" }, t("lp_heute", { n: fertig.length })),
-    el("div", { class: "ls-heute" }, ...fertig.flatMap((z, i) => [i ? " · " : "", z.art === "version" ? t("lp_version", { v: z.nummer }) : el("span", {},
-      ...lsPaketSatz(z.nummer, z.titel, a, 90), " ", el("span", { class: "ref" }, z.nummer))])));
+    el("ul", { class: "ls-heute" }, ...fertig.map(z => el("li", {}, z.art === "version" ? t("lp_version", { v: z.nummer })      /* A2381: je Zeile Satz + A-Nr. */
+      : [...lsPaketSatz(z.nummer, z.titel, a, 90), " ", el("span", { class: "ref" }, z.nummer)]))));
 }
 /* A2190 (TH164 „Rückmeldung je Agent, bis alle stehen“, Marcel W2499): bei einer Pause je Agent, Headless-Paket und Lauf, wo er steht –
    oben im Pause-Kopf und auf der Agenten-Kachel; bis alle stehen, dann ein Satz. Daten nur aus /api/pause (pause.zustand). */

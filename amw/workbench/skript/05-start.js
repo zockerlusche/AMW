@@ -354,7 +354,7 @@ async function sichtStart() {
         sz.grund, laeuft.length ? t("schirm_laeuft", { x: laeuft.map(l => `L${l.id} ${l.agent}`).join(", ") }) : null,
         wartet.length ? t("schirm_wartet", { n: wartet.length }) : null].filter(Boolean).join(" · ")),
       el("button", { class: "klein-knopf", type: "button", title: t("schirm_zur_steuerung_h"),
-        onclick: () => zurSteuerung() }, t("schirm_zur_steuerung"))));
+        onclick: () => zumSchirm() }, t("schirm_zur_steuerung"))));
   }
   const nt = d.naechster_test;                              /* Terminplaner: nächster Testtermin mit Frist und Ampel */
   if (nt) m.append(el("div", { class: "band-termin" + (nt.ampel === "rot" ? " rot" : "") }, el("b", {}, t("tm_naechster").toUpperCase()),
@@ -363,11 +363,8 @@ async function sichtStart() {
       nt.bereit ? t("tm_bereit") : null].filter(Boolean).join(" · ")),
     el("button", { class: "klein-knopf", type: "button", onclick: () => zeige("termine") }, t("tm_alle"))));
   /* A2374 (Lead #38562): Nicht verbunden, Zwei Fenster und die Warnungen stehen als Werte in den Warnungen des Leitstands (lsWarnungen) */
-  const unten = el("div");                                /* A2006: Leitstand; die Steuerung bleibt darunter (Knopf „Steuerung“) */
-  m.append(unten);
-  unten.append(el("h2", { id: "steuerung-titel" }, t("ls_titel")), steuerung(d));
-  const oben = el("div", { class: "ls-seite" });
-  unten.before(oben);
+  const oben = el("div", { class: "ls-seite" });          /* A2381 (Punkt 1): kein Block „Steuerung“ mehr – Betrieb und Einstellungen */
+  m.append(oben);
   await sichtLeitstand(d, oben);
 
 }
@@ -454,7 +451,9 @@ function agentMenue(a, knopf) {
     "-", { text: t("m_profil"), tun: () => { zustand.einstGruppe = "projekt"; zustand.einstOffen = true; zeige("einstellungen"); } }]);   /* A2166: Agenten stehen in „Projekt“ */
 }
 /* Steuerung (bis A2018 „Leitstand“): alles Steuerbare an einer Stelle – Arbeit anhalten, Bildschirm, Sitzungen (nur am PC), Wächter (nur am PC) */
-function steuerung(d) {
+/* A2381 (Punkt 1): die Felder der früheren Steuerung, je Seite ein Teil – rechner, sitz (Betrieb › Rechner), wacht (Betrieb › Gesundheit),
+   token (Betrieb › Verbrauch), schirm (Einstellungen › Dieser PC). Halt/Weiter stehen oben im Leitstand (Notbremse, Pausieren). */
+function steuerungTeil(d, teile) {
   const feld = (titel, farbe, stand, erkl, ...knoepfe) => el("div", {}, el("div", { class: "lt" }, titel),
     el("div", { class: "stand" }, el("span", { class: "punkt " + farbe }), stand), el("div", { class: "erkl" }, erkl), el("div", { class: "zeile" }, knoepfe));
   const kn = (text, tun, klasse, gesperrt) => el("button", { class: "knopf " + (klasse || ""), type: "button", onclick: tun,
@@ -470,28 +469,26 @@ function steuerung(d) {
   const sitzStand = ende.length ? t("ls_sitz_ende", { n: ende.length, x: zeit(ende[0].bis_utc) })
     : [t(laufen.length === 1 ? "ls_sitz_laufen1" : "ls_sitz_laufen", { n: laufen.length }), ruhen.length ? t("ls_sitz_ruhen", { n: ruhen.length }) : null,
        fehlen.length ? t(fehlen.length === 1 ? "ls_sitz_fehlen1" : "ls_sitz_fehlen", { n: fehlen.length }) : null].filter(Boolean).join(" · ");
-  return el("div", { class: "steuerung", id: "steuerung" },
-    feld(t("ls_arbeit"), halt ? "rot" : "gruen", t(halt ? "ls_steht" : "ls_laeuft") + (d.eingang ? " · " + t(d.eingang === 1 ? "ls_eingang1" : "ls_eingang", { n: d.eingang }) : ""),
-      [t("ls_arbeit_e"), d.eingang ? t("ls_eingang_e") : null].filter(Boolean).join(" "),
-      halt ? kn(t("weiter"), () => weiterGeben(), "haupt") : kn(t("halt"), () => haltDialog(), "warn")),
-    sz ? feld(t("ls_schirm"), sz.frei ? "bernstein" : "", sz.frei ? t("ls_schirm_frei") + (sz.bis_utc ? " " + t("schirm_bis", { x: zeit(sz.bis_utc) }) : "") : t("ls_schirm_belegt"),
+  const will = new Set(teile);
+  return [
+    will.has("schirm") && sz ? feld(t("ls_schirm"), sz.frei ? "bernstein" : "", sz.frei ? t("ls_schirm_frei") + (sz.bis_utc ? " " + t("schirm_bis", { x: zeit(sz.bis_utc) }) : "") : t("ls_schirm_belegt"),
       [sz.kurz_da_bis_utc ? t("ls_schirm_kurz", { x: zeit(sz.kurz_da_bis_utc) }) : null, sz.grund, t("ls_schirm_e")].filter(Boolean).join(" – "),
       kn(t(sz.frei ? "schirm_zumachen" : "schirm_freigeben"), () => schirmDialog(), "", !sz.frei && !darfFreigeben() ? t("schirm_nur_admin_kurz") : null),
       sz.frei ? kn(t("schirm_bis_knopf"), () => schirmDialog(true), "", !darfFreigeben() ? t("schirm_nur_admin_kurz") : null) : null) : null,
-    feld(t("ls_sitz"), ende.length || fehlen.length ? "bernstein" : laufen.length ? "gruen" : "", sitzStand, t(API ? "ls_sitz_e_netz" : "ls_sitz_e"),
+    !will.has("sitz") ? null : feld(t("ls_sitz"), ende.length || fehlen.length ? "bernstein" : laufen.length ? "gruen" : "", sitzStand, t(API ? "ls_sitz_e_netz" : "ls_sitz_e"),
       kn(t("ls_sichern"), () => pcTun("/api/agent/ende", t("ls_sichern_frage", { n: laufen.length + ruhen.length }),
         r => r.agenten.length ? t("ls_sichern_ok", { n: r.agenten.length, x: zeit(r.bis_utc) }) : t("ls_sichern_keiner")), "", API ? nurPc : null),
       !fehlen.length ? null : kn(t("ls_starten"), () => pcTun("/api/agent/start-fehlende", t("ls_starten_frage", { x: fehlen.map(a => a.kennung).join(", ") }),
         r => t("ls_starten_ok", { n: r.agenten.length, s: r.abstand_s })), "", API ? nurPc : null)),
-    feld(t("ls_wacht"), API && !d.online?.pc_frisch ? "bernstein" : "gruen", API ? t(d.online?.pc_frisch ? "s_pc" : "s_pc_weg", { x: seit(d.online?.pc_gesehen_utc) }) : t("ls_wacht_laeuft", { v: d.version }),
+    !will.has("wacht") ? null : feld(t("ls_wacht"), API && !d.online?.pc_frisch ? "bernstein" : "gruen", API ? t(d.online?.pc_frisch ? "s_pc" : "s_pc_weg", { x: seit(d.online?.pc_gesehen_utc) }) : t("ls_wacht_laeuft", { v: d.version }),
       t(API ? "ls_wacht_e_netz" : "ls_wacht_e"), kn(t("ls_wacht_neu"), () => pcTun("/api/dienst/neustart", t("ls_wacht_frage"), () => t("ls_wacht_ok")), "", API ? nurPc : null)),
-    rechnerFeld(d.rechner, feld),
-    d.token ? (() => { const k = d.token, f = feld(TKZ + " " + t("tk_woche"), k.pause_tage > 0 ? "bernstein" : k.wert >= 90 ? "rot" : "gruen", t("tk_wert", { w: Math.round(k.wert) }),
+    will.has("rechner") ? rechnerFeld(d.rechner, feld) : null,
+    will.has("token") && d.token ? (() => { const k = d.token, f = feld(TKZ + " " + t("tk_woche"), k.pause_tage > 0 ? "bernstein" : k.wert >= 90 ? "rot" : "gruen", t("tk_wert", { w: Math.round(k.wert) }),
         [k.tempo ? (k.pause_tage > 0 ? t("tk_leer", { x: tagZeit(k.leer_utc) }) + " \u2013 " + t("tk_pause", { n: zahlKurz(k.pause_tage) }) : t("tk_reicht")) : null,
          k.reset_utc ? t("tk_reset", { x: tagZeit(k.reset_utc) }) : null, k.unsicher ? t("tk_u_" + k.unsicher, { n: k.arbeitstage }) : null, t("tk_konto")].filter(Boolean).join(" · "));
       f.id = "ls-token"; f.title = tokenRechenweg(k);
       f.querySelector(".stand").after(el("div", { class: "tk-balken" }, el("i", { style: `width:${Math.min(100, Math.max(0, k.wert))}%` })));
-      return f; })() : null);
+      return f; })() : null].filter(Boolean);
 }
 /* Steuerung › Rechner: schwere Läufe aller Projekte auf diesem PC teilen sich eine Warteschlange. Gezeigt werden nur
    Zahlen – wie viele laufen und warten, wie viele davon aus diesem Projekt, wann der Rechner voraussichtlich frei ist. */
@@ -518,8 +515,10 @@ function rechnerFeld(r, feld) {
         catch (e) { toast(t("fehler", { x: e.message }), true); } } }, t("re_vorziehen"))))));
   return f;
 }
-function zurSteuerung() { Promise.resolve(zustand.sicht === "start" && $("#steuerung-titel") ? null : zeige("start"))   /* A2018: auch beim frischen Laden mit #steuerung */
-  .then(() => setTimeout(() => $("#steuerung-titel")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60)); }
+/* A2381: #steuerung und „Zur Steuerung“ führen nach Betrieb › Rechner (dort Warteschlange und Sitzungen); der Bildschirm steht in den Einstellungen */
+function zumSchirm() { zustand.einstGruppe = "pc"; zustand.einstOffen = true;
+  Promise.resolve(zeige("einstellungen")).then(() => setTimeout(() => $("#e-schirm-dauer")?.scrollIntoView({ behavior: "smooth", block: "center" }), 60)); }
+function zurSteuerung() { zumBetrieb("rechner"); }
 /* Kleine Zeichen der Team-Ansicht (als Elemente gebaut, nicht als Text eingesetzt) */
 const TM_ZEICHEN = { sitzung: [["rect", { x: 1.5, y: 2.5, width: 13, height: 11, rx: 1.5 }], ["path", { d: "M4.5 6l2.5 2-2.5 2M8.500 10.500h3" }]],
   chat: [["path", { d: "M2 3.5h12v7.5H7l-3 2.5V11H2z" }]], desktop: [["rect", { x: 1.5, y: 2.5, width: 13, height: 8.5, rx: 1.5 }], ["path", { d: "M5.5 14h5M8 11v3" }]], mensch: [["circle", { cx: 8, cy: 5, r: 2.6 }], ["path", { d: "M2.800 14c.6-3 2.600-4.400 5.200-4.400s4.600 1.400 5.200 4.400" }]] };

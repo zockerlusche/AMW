@@ -41,7 +41,7 @@ class Seite(Daten, Rundgang):
 
     def test_menue_pc_und_handy(self):
         self.groesse("pc")
-        self.oeffnen("start", "document.querySelector('#steuerung')")
+        self.oeffnen("start", "document.querySelector('.ls-kopf')")
         self.assertEqual(self.tab.js("[...document.querySelectorAll('nav a[data-sicht]')].map(a => a.dataset.sicht)"), MENUE)
         self.assertEqual(self.tab.js("[...document.querySelectorAll('nav a[data-sicht] [data-t]')].filter(x => !x.hidden).map(x => x.textContent)"),
                          ["Leitstand", "Für dich", "Projektweg", "Wissen", "Betrieb", "Einstellungen"])
@@ -51,19 +51,19 @@ class Seite(Daten, Rundgang):
                          ["Control room", "For you", "Project path", "Knowledge", "Operations", "Settings"])
         self.tab.js("sprache_setzen('de')")
         self.groesse("handy")
-        self.oeffnen("start", "document.querySelector('#steuerung')")
+        self.oeffnen("start", "document.querySelector('.ls-kopf')")
         self.assertEqual(self.tab.js("[...document.querySelectorAll('nav a')].filter(a => a.offsetParent !== null).map(a => a.dataset.sicht || a.id)"),
                          ["start", "fuerdich", "projektweg", "wissen", "mehr"])
 
     def test_steuerung_knopf_und_adresse(self):
+        """A2381 (Mockup v5): die Steuerung ist kein Block im Leitstand mehr – „Zur Steuerung“ und die Adresse #steuerung führen nach
+        Betrieb › Rechner (Warteschlange, Sitzungen)."""
         self.groesse("pc")
-        self.oeffnen("start", "document.querySelector('.ls-kopf') && document.querySelector('#steuerung button')")
-        self.assertEqual(self.tab.js("document.querySelector('#steuerung-titel').textContent"), "Steuerung")
-        oben = "document.querySelector('#steuerung-titel').getBoundingClientRect().top"
+        self.oeffnen("start", "document.querySelector('.ls-kopf')")
+        self.assertFalse(self.tab.js("!!document.querySelector('#steuerung, #steuerung-titel')"))
         self.tab.js("zurSteuerung()")
-        self.warten(f"{oben} < innerHeight - 40")
-        self.oeffnen("steuerung", "zustand.sicht === 'start' && document.querySelector('#steuerung')")      # Adresse #steuerung
-        self.warten(f"{oben} < innerHeight - 40")
+        self.warten("zustand.sicht === 'betrieb' && document.querySelector('#bt-steuerung')")
+        self.oeffnen("steuerung", "zustand.sicht === 'betrieb' && document.querySelector('#bt-steuerung')")      # Adresse #steuerung
         self.assertNotIn("zum Leitstand", self.tab.js("document.body.innerText"))
 
     def test_reihe_ohne_zahl_und_umschalten(self):
@@ -80,15 +80,15 @@ class Seite(Daten, Rundgang):
         self.assertFalse(self.tab.js("[...document.querySelectorAll('#inhalt .bereich-reiter button')].some(b => b.textContent === 'Termine')"))   # ein Ort
 
     def test_bilder(self):
-        for sicht, ort, bereit in (("start", "leitstand", "document.querySelector('#steuerung')"), ("projektweg", "projektweg", "document.querySelector('.pjw-seite')"),
+        for sicht, ort, bereit in (("start", "leitstand", "document.querySelector('.ls-kopf')"), ("projektweg", "projektweg", "document.querySelector('.pjw-seite')"),
                                    ("themen", "themen", "document.querySelector('#inhalt .bereich-reihe')"), ("planung", "planung", "document.querySelector('#inhalt .bereich-reiter')"),
                                    ("nachrichten", "nachrichten", "document.querySelector('.nr-reiter')"), ("termine", "termine", "document.querySelector('.bereich-reihe')")):
             for g in ("pc", "handy"):
                 for t in ("hell", "dunkel"):
                     self.assertEqual(self.besuchen(sicht, "a2018-" + ort, bereit=bereit, g=g, t=t), [], f"{ort} {g} {t}")
         for t in ("hell", "dunkel"):
-            self.assertEqual(self.besuchen("start", "a2018-steuerung", bereit="document.querySelector('#steuerung')", tun="zurSteuerung()",
-                                           danach="document.querySelector('#steuerung-titel').getBoundingClientRect().top < innerHeight - 40", g="pc", t=t), [], t)
+            self.assertEqual(self.besuchen("start", "a2018-steuerung", bereit="document.querySelector('.ls-kopf')", tun="zurSteuerung()",
+                                           danach="zustand.sicht === 'betrieb' && document.querySelector('#bt-steuerung')", g="pc", t=t), [], t)
             self.assertEqual(self.besuchen("start", "a2018-mehr", bereit="document.querySelector('#mehr')", tun="document.getElementById('mehr').click()",
                                            danach="document.querySelector('.mehr-liste')", g="handy", t=t), [], t)
 

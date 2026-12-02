@@ -776,6 +776,10 @@ main.geteilt-seite { padding-bottom: 16px; }
 .steuerung .erkl { font-size: 12px; color: var(--leise); flex: 1; }
 .steuerung .zeile { display: flex; gap: 8px; flex-wrap: wrap; }
 .steuerung .knopf.warn { border-color: var(--rot); color: var(--rot); }
+/* A2381: die frühere Steuerung auf Betrieb (je Reiter ein Teil) und in den Einstellungen (Bildschirm) – so viele Spalten, wie Felder da sind */
+.bt-steuerung { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin: 0 0 14px; }
+.bt-steuerung > #ls-token { grid-column: 1 / -1; }
+#e-schirm-dauer { grid-template-columns: minmax(0, 1fr); margin-top: 0; }
 .steuerung .erkl, .steuerung .stand { overflow-wrap: anywhere; }
 .schirm-schnell { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .schirm-schnell { margin: 2px 0 6px; } .re-wartend { display: grid; gap: 6px; } .laden { display: grid; place-items: center; gap: 10px; padding: 34px 0 28px; color: var(--leise); font-size: 13px; } .laden svg { width: 110px; height: auto; overflow: visible; } .laden.ruhig svg { animation: lade-atmen 2.4s ease-in-out infinite; } @keyframes lade-atmen { 50% { opacity: .5; } } #ladeanzeige { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 60; } #ladeanzeige .laden { background: var(--flaeche); border: 1px solid var(--linie); border-radius: 12px; padding: 22px 34px 18px; box-shadow: var(--schatten); animation: lade-ein .2s ease-out; } @keyframes lade-ein { from { opacity: 0; } } .cl-sitzung { padding: 6px 0; border-top: 1px solid var(--linie); } .cl-kopie { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin-top: 4px; font-size: 12.5px; } .cl-kopie .klein-knopf { flex: none; } .re-w { display: flex; gap: 8px; align-items: center; justify-content: space-between; font-size: 12.5px; } .re-w-text { min-width: 0; overflow-wrap: anywhere; color: var(--leise); } .re-w .klein-knopf { flex: none; } .tl-alle-fertig { color: var(--gruen); font-weight: 600; }

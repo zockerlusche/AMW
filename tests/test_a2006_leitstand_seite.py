@@ -31,7 +31,7 @@ class Seite(Rundgang):
         for g in ("pc", "handy"):
             self.groesse(g)
             self.oeffnen("start", FERTIG)
-            reihe = self.tab.js("['.ls-kopf', '.ls-fuer-zeile', '.ls-zahlen', '.ls-amw', '.ls-pakete', '#steuerung-titel']"
+            reihe = self.tab.js("['.ls-kopf', '.ls-fuer-zeile', '.ls-zahlen', '.ls-amw', '.ls-pakete']"       # A2381: keine Steuerung mehr darunter
                                 ".map(s => document.querySelector(s)).map(e => e && Math.round(e.getBoundingClientRect().top + scrollY))")
             self.assertNotIn(None, reihe, g)
             self.assertEqual(reihe, sorted(reihe), g)                                                 # A2371/A2374: Kopf, Für dich, Zahlen, AMW|Team, Pakete
@@ -46,11 +46,12 @@ class Seite(Rundgang):
         self.warten("document.querySelector('.agent-dialog')")
 
     def test_kopf_und_steuerung(self):
-        """A2371: oben nur Pausieren, Bildschirm, Notbremse; die Steuerung steht weiter unten (Adresse #steuerung, Signale im Kopf)."""
+        """A2371: oben nur Pausieren, Bildschirm, Notbremse. A2381: die frühere Steuerung steht unter Betrieb › Rechner (Adresse #steuerung)."""
         self.oeffnen("start", FERTIG)
         self.assertEqual(self.tab.js("document.querySelectorAll('.ls-kopf .ls-knoepfe button').length"), 3)
+        self.assertFalse(self.tab.js("!!document.querySelector('#steuerung, #steuerung-titel')"))
         self.tab.js("zurSteuerung()")
-        self.warten("document.querySelector('#steuerung-titel').getBoundingClientRect().top < innerHeight")
+        self.warten("zustand.sicht === 'betrieb' && document.querySelector('#bt-steuerung')")
 
     def test_nachladen_springt_nicht(self):
         """Die Plätze für Zahlen, AMW, Team und Pakete stehen schon vor /api/leitstand; im 15-s-Takt kommt er nur bei neuem Stempel neu."""

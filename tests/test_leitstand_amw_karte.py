@@ -135,7 +135,7 @@ class Daten(Grund):
         gross = self.zaehlen()
         self.assertGreater(klein, 3)
         self.assertEqual(klein, gross)
-        self.assertLessEqual(gross, 18)                 # gemessen 18 (L5129): fest, wächst nicht mit den Paketen
+        self.assertLessEqual(gross, 19)                 # gemessen 18 (L5129), A2381: +1 für Runden und Fäden – fest, wächst nicht mit den Paketen
 
 
 class Seite(Rundgang):
