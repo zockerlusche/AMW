@@ -4159,7 +4159,7 @@ function ueZeile(ref, text, knopf, tun, extra) {
 function startvorschlagZeile(v) {
   const grund = t("sv_" + v.grund, { a: v.aufgabe, x: v.text.length > 80 ? v.text.slice(0, 80) + " …" : v.text });
   const tun = async (weg, daten, frage, ok) => { if (frage && !confirm(frage)) return;
-    try { const r = await schicken(weg, daten); toast(ok ? ok(r) : r.text); zeige("start", true); } catch (e) { toast(t("fehler", { x: e.message }), true); } };
+    try { const r = await schicken(weg, daten); toast(ok ? ok(r) : r.text); zeige(zustand.sicht, true); } catch (e) { toast(t("fehler", { x: e.message }), true); } };
   return el("div", { class: "ue-zeile sv-zeile", "data-k": v.kennung }, el("span", { class: "ref" }, v.kennung),
     el("span", { class: "ue-text" }, el("b", {}, t("sv_frage", { x: v.kennung })), " ", el("span", { class: "leise" }, grund)),
     API ? el("span", { class: "sehrleise" }, t("sv_nur_pc")) : el("span", { class: "sv-knoepfe" },
@@ -4171,7 +4171,7 @@ function startvorschlagZeile(v) {
 /* A1928 (TH158): ein fertiger Meilenstein wartet auf deine Abnahme – danach veröffentlicht die AMW (Push, GitHub-Release) */
 function abnahmeZeile(b) {
   const tun = async () => { if (!await rueckfrage(t("ab_frage", { m: b.nr, x: b.titel }), { ja: t("ab_knopf") })) return;   /* A2146 */
-    await einmalTun("abnehmen/" + b.id, async () => { const r = await schicken("/api/bogen/abnehmen", { bogen: b.id }); toast(r.text); zeige("start", true); }); };
+    await einmalTun("abnehmen/" + b.id, async () => { const r = await schicken("/api/bogen/abnehmen", { bogen: b.id }); toast(r.text); zeige(zustand.sicht, true); }); };
   return el("div", { class: "ue-zeile ab-zeile", "data-bogen": b.id }, el("span", { class: "ref" }, `M${b.nr}`),
     el("span", { class: "ue-text" }, el("b", {}, t("ab_fertig", { x: b.titel })), " ", el("span", { class: "leise" }, t("ab_grund"))),
     API ? el("span", { class: "sehrleise" }, t("ab_nur_pc")) : el("button", { class: "klein-knopf ue-knopf", type: "button", onclick: tun }, t("ab_knopf")));
@@ -4182,7 +4182,7 @@ function abnahmeZeile(b) {
 function msStartZeile(e) {
   const s = e.start;
   const tun = async (weg, daten, ok) => einmalTun("ms-start/" + s.bogen, async () => {
-    try { await schicken(weg, daten); toast(ok); zeige("start", true); } catch (x) { toast(t("fehler", { x: x.message }), true); } });
+    try { await schicken(weg, daten); toast(ok); zeige(zustand.sicht, true); } catch (x) { toast(t("fehler", { x: x.message }), true); } });
   const zurueck = async () => { const grund = await rueckfrage(t("fd_ms_zurueck_frage", { m: e.id }), { ja: t("th2_zurueckgeben"), eingabe: "" });
     if (grund) await tun("/api/meilenstein/zurueck", { bogen: s.bogen, art: "plan", notiz: grund }, t("fd_ms_zurueck_ok", { m: e.id })); };
   const z = el("div", { class: "ue-zeile fd-zeile ms-start-zeile", "data-art": e.art, "data-id": e.id, "data-bogen": s.bogen, role: "button", tabindex: "0" },
@@ -4227,7 +4227,7 @@ function urteilZeile(x) {
     if (ja) { if (!await rueckfrage(t("ua_frage", { a: x.id, x: x.titel }), { ja: t("ua_ja") })) return; }   /* A2146 */
     else { grund = await rueckfrage(t("ua_zurueck_frage", { a: x.id }), { ja: t("ua_zurueck"), eingabe: "" }); if (!grund) return; }
     await einmalTun("urteil/" + x.id, async () => { const r = await schicken("/api/aufgabe/abnehmen", { aufgabe: x.id, ja, grund }); toast(t(r.text === "fertig" ? "ua_ok" : "ua_ok_zurueck", { a: x.id }));
-      zeige("start", true); }); };
+      zeige(zustand.sicht, true); }); };
   const g = t("ua_" + x.grund_art, { r: x.grund_ref }) + (x.offen.length ? " · " + t(x.offen.length === 1 ? "ua_offen1" : "ua_offen", { n: x.offen.length }) : "");
   return el("div", { class: "ue-zeile ua-zeile", "data-aufgabe": x.id }, el("span", { class: "ref" }, `A${x.id}`),
     el("span", { class: "ue-text" }, el("b", {}, x.pruefpunkt && x.davor ? t("ua_pruefpunkt_nach", { x: x.davor }) : t(x.pruefpunkt ? "ua_pruefpunkt" : "ua_bereit", { x: x.titel })), " ", el("span", { class: "leise" }, g)),   /* A2096 */
@@ -4434,7 +4434,7 @@ function uebersichtKarten(d) {
       frisch.length ? el("a", { class: "verweis nr-start", onclick: zuNachrichten }, t(frisch.length === 1 ? "uk_nachricht1" : "uk_nachrichten", { n: frisch.length })) : null,
       aelterIds.length ? el("span", { class: "sehrleise", title: t("an_dich_alt_h") }, t("an_dich_alt", { n: aelterIds.length })) : null,
       aelterIds.length ? el("button", { class: "klein-knopf", type: "button", onclick: async () => {
-        try { await schicken("/api/gelesen", { ids: aelterIds }); kopfAktualisieren(); zeige("start", true); } catch (x) { toast(t("fehler", { x: x.message }), true); } } },
+        try { await schicken("/api/gelesen", { ids: aelterIds }); kopfAktualisieren(); zeige(zustand.sicht, true); } catch (x) { toast(t("fehler", { x: x.message }), true); } } },
         t("an_dich_alt_weg")) : null) : null);
   return el("div", { class: "ue-raster ls-fuer", id: "fuer-dich" }, fuer);                /* A2006: im Leitstand nur noch „Für dich“ */
 }

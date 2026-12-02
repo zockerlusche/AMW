@@ -144,7 +144,7 @@ class DeltaSeite(Rundgang):
         self.t = delta(self, 4)
 
     def test_titel_sagt_was_startet_paketnamen_auf_klick(self):
-        self.oeffnen("start", DELTA)
+        self.oeffnen("fuerdich", DELTA)
         th = f"TH{self.t[2]}"
         self.assertIn(f"4 neue Pakete aus {th} (Speichern und Laden) – starten?", self.tab.js(DELTA + ".innerText"))
         self.assertNotIn("Änderungen freigeben", self.tab.js("document.getElementById('fuer-dich').textContent"))   # Überschriften per CSS groß
@@ -153,7 +153,7 @@ class DeltaSeite(Rundgang):
         mehr = self.tab.js(DELTA + ".querySelector('.fd-delta-mehr').innerText")
         for teil in ("Neue Pakete", "Speicherplatz 1", "Speicherplatz 4", "Im Projektweg ansehen"):
             self.assertIn(teil, mehr)
-        self.tab.js(DELTA + ".dataset.alt = '1'; void zeige('start', true)")                       # stiller Neubau wie im Takt
+        self.tab.js(DELTA + ".dataset.alt = '1'; void zeige('fuerdich', true)")                       # stiller Neubau wie im Takt
         self.warten(DELTA + " && !" + DELTA + ".dataset.alt")
         self.assertEqual(self.tab.js(DELTA + ".querySelector('.fd-delta-mehr').hidden"), False)        # TH156 Regel 10: bleibt offen
         self.tab.js(DELTA + ".querySelector('.fd-delta-mehr a').click()")
@@ -181,7 +181,7 @@ class Seite(Rundgang):
         self.b, self.m = lage(self)
 
     def test_eine_zeile_mit_werten_und_knopf(self):
-        self.oeffnen("start", ZEILE.format(id=self.m))
+        self.oeffnen("fuerdich", ZEILE.format(id=self.m))
         text = self.tab.js(ZEILE.format(id=self.m) + ".textContent")       # Knöpfe stehen per CSS in Großbuchstaben (innerText)
         for teil in (f"{self.m} starten?", "Anmelden", "Ziel: Man kann sich anmelden", "2 Pakete", "Starten", "Zurück mit Grund"):
             self.assertIn(teil, text)
@@ -192,12 +192,12 @@ class Seite(Rundgang):
 
     def test_handy_text_volle_breite(self):
         self.groesse("handy")                                                      # L4952: ohne Umbruch stand der Text einen Buchstaben breit
-        self.oeffnen("start", ZEILE.format(id=self.m))
+        self.oeffnen("fuerdich", ZEILE.format(id=self.m))
         breite = self.tab.js(ZEILE.format(id=self.m) + ".querySelector('.ue-text').getBoundingClientRect().width")
         self.assertGreater(breite, 200)
 
     def test_zeile_oeffnet_den_plan(self):
-        self.oeffnen("start", ZEILE.format(id=self.m))
+        self.oeffnen("fuerdich", ZEILE.format(id=self.m))
         self.tab.js(ZEILE.format(id=self.m) + ".querySelector('.ue-text').click()")
         self.warten(f"zustand.sicht === 'projektweg' && zustand.pwMs === {self.b}")
 
@@ -212,6 +212,6 @@ class Online(OnlineRundgang):
         self.b, self.m = lage(self)
 
     def test_online_ohne_knopf(self):
-        self.oeffnen("start", ZEILE.format(id=self.m))
+        self.oeffnen("fuerdich", ZEILE.format(id=self.m))
         self.assertEqual(self.tab.js(ZEILE.format(id=self.m) + ".querySelectorAll('button').length"), 0)
         self.assertIn("starten am PC", self.tab.js(ZEILE.format(id=self.m) + ".innerText"))

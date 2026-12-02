@@ -1,7 +1,8 @@
 """A2366 (Nachtrag A2217, Marcel 18:30, Fotos D2623–D2626): der Leitstand zuckt im Takt nicht. Mit langsamen Abrufen (2,5 s je
 /api/…, wie echte Daten 1–4 s) drei stille Takt-Runden: alle 100 ms an der sichtbaren Seite messen – nie ein Platzhalter („Lädt …“,
 „…“: Klasse platz/ls-platz), die Seitenhöhe bleibt gleich, die Scroll-Stelle auch. Der stille Neubau ist erst fertig, wenn seine
-Abrufe fertig sind (TH156 Regel 10)."""
+Abrufe fertig sind (TH156 Regel 10). A2371: „Für dich“ ist eine eigene Seite – dort kommt die Fragen-Liste zuletzt;
+beide Seiten werden gemessen."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 from unittest import mock
 
@@ -21,8 +22,11 @@ MESSEN = """(() => { const sicht = () => document.querySelector('main:not([aria-
   return true; })()"""
 RUNDEN = """(async () => { window.__runden = 0;
   for (let i = 0; i < 3; i++) { zustand.leitstand = null; zustand.leitstandSystem = null;   // jede Runde holt wie bei neuem Stempel
-    await zeige('start', true); window.__runden = i + 1; }
+    await zeige(zustand.sicht, true); window.__runden = i + 1; }
   })(); true"""
+# A2371: je Seite, woran sie fertig ist und wohin gescrollt wird (unten, damit ein Höhensprung die Lage verschiebt)
+SEITEN = (("start", FERTIG, "document.querySelector('.ls-ablauf')"),
+          ("fuerdich", "document.querySelector('#fuer-dich .fd-mehr:not([hidden])')", "document.querySelector('#fuer-dich .fd-mehr')"))
 
 
 class Zucken(Jetzt):
@@ -43,14 +47,14 @@ class Zucken(Jetzt):
         self.skipTest("geerbt – läuft in test_a2214_jetzt_seite")
 
     def test_langsame_abrufe_kein_platzhalter_keine_hoehe(self):
-        for g in ("pc", "handy"):
-            with self.subTest(g=g):
-                self.groesse(g)
-                self.oeffnen("start", FERTIG)
-                self.stabil(FERTIG)
-                self.tab.js("document.querySelector('.ls-ablauf').scrollIntoView({ block: 'start' }); true")
+        for (sicht, bereit, ziel), g in ((s, g) for s in SEITEN for g in ("pc", "handy")):
+            with self.subTest(sicht=sicht, g=g):
+                g = f"{sicht} {g}"
+                self.groesse(g.split()[1])
+                self.oeffnen(sicht, bereit)
+                self.stabil(bereit)
+                self.tab.js(ziel + ".scrollIntoView({ block: 'start' }); true")
                 self.assertFalse(self.tab.js("!!document.querySelector('#inhalt .platz, #inhalt .ls-platz')"), g)   # nach dem ersten Laden gefüllt
-                self.warten("document.querySelector('#fuer-dich .fd-mehr:not([hidden])')", 15)   # „Geparkt · Beantwortet“ steht
                 self.tab.js(LANGSAM)
                 self.tab.js("window.__stoerfreiEcht ||= stoerfrei; stoerfrei = () => false; true")   # nur unsere Runden, nicht der 15-s-Takt
                 try:
@@ -72,15 +76,16 @@ class Zucken(Jetzt):
                     self.tab.js("clearInterval(window.__messUhr); stoerfrei = window.__stoerfreiEcht; window.fetch = window.__fetchEcht; true")
 
     def test_erstes_laden_takt_nicht_leer(self):
-        """L5015 (echter Bestand: 15 s leer): der erste Aufbau wartet noch auf /api/start, da zeichnet der 15-s-Takt den Leitstand
-        still (zustand.sicht ist von Anfang an „start“). Der stille Tausch darf nicht auf der noch leeren Seite laufen – sie bliebe
-        leer, bis auch die langsame Fragen-Liste da ist. Hier: /api/start 3 s, der Takt kommt, während der erste Aufbau wartet."""
+        """L5015 (echter Bestand: 15 s leer): der erste Aufbau wartet noch auf /api/start, da zeichnet der 15-s-Takt die Seite
+        still (zustand.sicht ist von Anfang an gesetzt). Der stille Tausch darf nicht auf der noch leeren Seite laufen – sie bliebe
+        leer, bis auch die langsame Fragen-Liste da ist. Hier: /api/start 3 s, der Takt kommt, während der erste Aufbau wartet.
+        A2371: die Fragen-Liste holt nur noch die eigene Seite „Für dich“."""
         self.groesse("pc")
-        self.oeffnen("start", FERTIG)
+        self.oeffnen("fuerdich", "document.querySelector('#fuer-dich')")
         frueh = """window.__t0 = performance.now(); window.__rahmenDa = null; window.__fragenDa = null; window.__starts = 0;
   { const f = window.fetch;
     window.fetch = function (u, ...r) { const s = String(u), w = s.includes('/api/fragen') ? 4000 : s.includes('/api/start') ? 3000 : s.includes('/api/') ? 1000 : 0;
-      if (s.includes('/api/start') && ++window.__starts === 2) setTimeout(() => zeige('start', true), 300);   // der Takt mitten im ersten Aufbau
+      if (s.includes('/api/start') && ++window.__starts === 2) setTimeout(() => zeige('fuerdich', true), 300);   // der Takt mitten im ersten Aufbau
       const x = w ? new Promise(ok => setTimeout(ok, w)).then(() => f.call(this, u, ...r)) : f.call(this, u, ...r);
       return s.includes('/api/fragen') ? x.then(y => { window.__fragenDa ??= performance.now() - window.__t0; return y; }) : x; }; }
   new MutationObserver(() => { const m = document.querySelector('main:not([aria-hidden])');
@@ -89,10 +94,10 @@ class Zucken(Jetzt):
         kennung = self.tab.senden("Page.addScriptToEvaluateOnNewDocument", source=frueh)
         try:
             self.besuche = getattr(self, "besuche", 0) + 1
-            self.tab.senden("Page.navigate", url=f"{self.basis}?r=t{self.besuche}#start")
+            self.tab.senden("Page.navigate", url=f"{self.basis}?r=t{self.besuche}#fuerdich")
             self.warten("window.__fragenDa != null && window.__rahmenDa != null && window.__starts >= 2", 40)
             rahmen, fragen = self.tab.js("[window.__rahmenDa, window.__fragenDa]")
-            self.assertLess(rahmen, fragen, (rahmen, fragen))                # der Leitstand steht, bevor die Fragen-Liste da ist
+            self.assertLess(rahmen, fragen, (rahmen, fragen))                # die Seite steht, bevor die Fragen-Liste da ist
         finally:
             self.tab.senden("Page.removeScriptToEvaluateOnNewDocument", identifier=(kennung or {}).get("identifier", ""))
 
