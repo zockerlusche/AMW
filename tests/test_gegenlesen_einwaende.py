@@ -261,7 +261,7 @@ class Seite(Bestand, Rundgang):
         self.assertTrue(self.tab.js("document.querySelector('.th-gegengelesen').open"))
 
     def test_fuer_dich_nur_die_wartenden(self):
-        self.oeffnen("start", f"document.querySelector('#fuer-dich .fd-zeile[data-id=TH{self.beantwortet}]')")
+        self.oeffnen("fuerdich", f"document.querySelector('#fuer-dich .fd-zeile[data-id=TH{self.beantwortet}]')")
         self.assertTrue(self.tab.js(f"!!document.querySelector('#fuer-dich .fd-zeile[data-id=TH{self.ohne}]')"))
         self.assertTrue(self.tab.js(f"!!document.querySelector('#fuer-dich .fd-zeile[data-id=TH{self.zwei}]')"))
         self.assertFalse(self.tab.js(f"!!document.querySelector('#fuer-dich .fd-zeile[data-id=TH{self.offen}]')"))
@@ -284,15 +284,15 @@ class Seite(Bestand, Rundgang):
                     tun = (f"{ZEILE % tid}.click()", f"document.querySelector('.th-thema h2')?.textContent === '{name}'"
                                                      " && !!document.querySelector('.th-gegengelesen summary')")
                     self.assertEqual(self.besuchen("themen", ort, bereit=LISTE, tun=tun[0], danach=tun[1], g=g, t=th), [], f"{ort} {g} {th}")
-                self.assertEqual(self.besuchen("start", "a2305-fuer-dich", bereit=FD_BEREIT, g=g, t=th), [], f"für dich {g} {th}")
+                self.assertEqual(self.besuchen("fuerdich", "a2305-fuer-dich", bereit=FD_BEREIT, g=g, t=th), [], f"für dich {g} {th}")
 
 
 class Online(Bestand, OnlineRundgang):
 
     def test_online_fuer_dich(self):
-        self.oeffnen("start", FD_BEREIT)
+        self.oeffnen("fuerdich", FD_BEREIT)
         gegen_zeilen(self)
-        self.ueberall("start", "a2305-online-fuer-dich", bereit=FD_BEREIT)
+        self.ueberall("fuerdich", "a2305-online-fuer-dich", bereit=FD_BEREIT)
 
     def test_online_einwaende_und_antwort(self):
         for g in ("pc", "handy"):

@@ -28,7 +28,7 @@ class FuerDichFragen(Rundgang):
 
     def test_gruppe_und_zeilen(self):
         from amw import fuer_dich
-        self.oeffnen("start", self.GRUPPE)
+        self.oeffnen("fuerdich", self.GRUPPE)
         text = self.tab.js(f"{self.GRUPPE}.innerText").lower()                                     # Etikett in Großbuchstaben (CSS)
         offen = len([e for e in fuer_dich.sammeln(self.con, self.pid)["eintraege"] if e["art"] == "frage"])   # die Grundlage bringt eigene mit
         self.assertTrue(self.tab.js(f"{self.GRUPPE}.querySelector('h4').innerText").endswith(str(offen)))
@@ -53,17 +53,17 @@ class FuerDichFragen(Rundgang):
                 self.con.execute("UPDATE frage SET an = 'entwickler' WHERE id = ?", (fid,))
         offen = len([e for e in fuer_dich.sammeln(self.con, self.pid)["eintraege"] if e["art"] == "frage"])
         self.assertGreaterEqual(offen, 25)
-        self.oeffnen("start", self.GRUPPE)
+        self.oeffnen("fuerdich", self.GRUPPE)
         self.assertTrue(self.tab.js(f"{self.GRUPPE}.querySelector('h4').innerText").endswith(str(offen)))
         self.assertEqual(self.tab.js(f"{self.GRUPPE}.querySelectorAll('.fd-zeile').length"), 6)
         self.assertIn(str(offen - 6), self.tab.js(f"{self.GRUPPE}.querySelector('.ue-mehr').innerText"))
         self.tab.js(f"{self.GRUPPE}.querySelector('.ue-mehr').scrollIntoView({{block: 'center'}})")   # tippen trifft nur, was im Bild ist
         self.tippen("#fuer-dich .fd-gruppe[data-art=frage] .ue-mehr")
         self.warten(f"{self.GRUPPE}.querySelectorAll('.fd-zeile').length === {offen}")
-        self.tab.js("zeige('start', true)")                                                       # Takt zeichnet neu: bleibt aufgeklappt
+        self.tab.js("zeige('fuerdich', true)")                                                       # Takt zeichnet neu: bleibt aufgeklappt
         self.warten(f"{self.GRUPPE}.querySelectorAll('.fd-zeile').length === {offen} && !{self.GRUPPE}.querySelector('.ue-mehr')")
 
     def test_rundgang(self):
         for g in ("pc", "handy"):
             for th in ("hell", "dunkel"):
-                self.assertEqual(self.besuchen("start", "fuer-dich-fragen", bereit=self.GRUPPE, g=g, t=th), [], f"{g} {th}")
+                self.assertEqual(self.besuchen("fuerdich", "fuer-dich-fragen", bereit=self.GRUPPE, g=g, t=th), [], f"{g} {th}")

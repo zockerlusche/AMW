@@ -52,7 +52,7 @@ class Abnahme(Rundgang):
 
     def auf(self, g="pc"):
         self.groesse(g)
-        self.oeffnen("start", self.ZEILE)
+        self.oeffnen("fuerdich", self.ZEILE)
         self.tab.js(ZAEHLEN)
 
     def test_esc_kreuz_und_daneben_brechen_ab_ja_schickt_einmal(self):
@@ -102,7 +102,7 @@ class Zurueck(Rundgang):
         return f"[...{self.zeile()}.querySelectorAll('button')].find(b => b.textContent === {text!r})"
 
     def test_grund_im_dialog_leer_geht_nicht_enter_schickt(self):
-        self.oeffnen("start", self.zeile())
+        self.oeffnen("fuerdich", self.zeile())
         self.tab.js(ZAEHLEN)
         self.tab.js(self.knopf("Zurück") + ".click()")
         self.warten("document.querySelector('.rueckfrage input')")
@@ -116,7 +116,7 @@ class Zurueck(Rundgang):
         self.assertNotEqual(self.con.execute("SELECT status FROM aufgabe WHERE id = ?", (self.aid,)).fetchone()[0], "fertig")
 
     def test_ja_doppelklick_schickt_einmal(self):
-        self.oeffnen("start", self.zeile())
+        self.oeffnen("fuerdich", self.zeile())
         self.tab.js(ZAEHLEN)
         self.tab.js(f"const b = {self.knopf('Ja')}; b.click(); b.click()")
         self.assertEqual(self.tab.js(OFFEN), 1)
@@ -145,7 +145,7 @@ class Einmal(Rundgang):
 
     def frage_auf(self):
         """A2113: Fragen beantwortet man in „Für dich“ im Leitstand – die Zeile aufklappen, dann steht die Karte da."""
-        self.oeffnen("start", f"document.querySelector('#fuer-dich .fd-zeile[data-id=F{self.fid}]')")
+        self.oeffnen("fuerdich", f"document.querySelector('#fuer-dich .fd-zeile[data-id=F{self.fid}]')")
         self.tippen(f"#fuer-dich .fd-zeile[data-id=F{self.fid}]")
         self.warten("document.querySelector('#fuer-dich .karte.frage .optionen button')")
 
@@ -204,14 +204,14 @@ class Einmal(Rundgang):
         self.tab.js(f"const k = {karte}; k.querySelector('textarea').value = 'Was heißt grün genau?';"
                     " [...k.querySelectorAll('button')].find(b => b.textContent === t('rueckfrage')).click()")
         self.warten(f"{karte}.querySelector('.rueckmeldung').textContent === t('rueckfrage_gesendet')")
-        self.tab.js("void zeige('start', true)")                                                # neu gezeichnet: frische Karte
+        self.tab.js("void zeige('fuerdich', true)")                                                # neu gezeichnet: frische Karte
         self.warten(f"{karte} && {karte}.querySelector('.rueckmeldung').textContent === t('rueckfrage_gesendet')")
         self.assertTrue(self.tab.js(f"[...{karte}.querySelectorAll('.aktionen button:not([data-h=parken]), .optionen button')].every(b => b.disabled)"))
         self.warten(f"!{karte}.querySelector('button[data-h=parken]').disabled")                # Lead #34421: Parken geht (nach der 1,5-s-Sperre)
         nid = self.con.execute("SELECT nachricht_id FROM frage_verlauf WHERE frage_id = ? AND art = 'rueckfrage' ORDER BY id DESC",
                                (self.fid,)).fetchone()[0]
         kern.posten(self.con, self.pid, "CC1", kern.ENTWICKLER, "antwort", "grün wie Gras", antwort_auf=nid)   # der Fragesteller antwortet
-        self.tab.js("void zeige('start', true)")
+        self.tab.js("void zeige('fuerdich', true)")
         self.warten(f"{karte} && [...{karte}.querySelectorAll('.optionen button')].every(b => !b.disabled)")
 
     def test_waehrend_der_rueckfrage_parken_ja_option_nein(self):
@@ -221,7 +221,7 @@ class Einmal(Rundgang):
         self.tab.js(f"const k = {karte}; k.querySelector('textarea').value = 'Welches Grün?';"
                     " [...k.querySelectorAll('button')].find(b => b.textContent === t('rueckfrage')).click()")
         self.warten(f"{karte}.querySelector('.rueckmeldung').textContent === t('rueckfrage_gesendet')")
-        self.tab.js("void zeige('start', true)")
+        self.tab.js("void zeige('fuerdich', true)")
         self.warten(f"{karte} && !{karte}.querySelector('button[data-h=parken]').disabled")
         self.assertTrue(self.tab.js(f"[...{karte}.querySelectorAll('.optionen button')].every(b => b.disabled)"))
         self.assertTrue(self.tab.js(f"[...{karte}.querySelectorAll('.aktionen button')].find(b => b.textContent === t('dk_anhaengen')).disabled"))

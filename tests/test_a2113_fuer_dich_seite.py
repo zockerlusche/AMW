@@ -22,7 +22,7 @@ class FuerDich(Rundgang):
 
     def test_eine_quelle_eine_zahl_und_beantworten_mit_klick(self):
         self.groesse("pc")
-        self.oeffnen("start", "document.querySelector('#fuer-dich .fd-gruppe')")
+        self.oeffnen("fuerdich", "document.querySelector('#fuer-dich .fd-gruppe')")
         fd = fuer_dich.sammeln(self.con, self.pid)
         n, ids = fd["zahl"], [e["id"] for e in fd["eintraege"]]
         self.assertIn(f"F{self.f1}", ids)
@@ -44,7 +44,7 @@ class FuerDich(Rundgang):
 
     def test_geparkt_und_beantwortet_zugeklappt(self):
         self.groesse("pc")
-        self.oeffnen("start", "document.querySelector('#fuer-dich .fd-mehr:not([hidden])')")
+        self.oeffnen("fuerdich", "document.querySelector('#fuer-dich .fd-mehr:not([hidden])')")
         self.assertEqual(self.tab.js("document.querySelector('#fuer-dich .fd-mehr > summary').textContent"), "Geparkt (1) · Beantwortet (1)")
         self.assertFalse(self.tab.js("document.querySelector('#fuer-dich .fd-mehr').open"))
         self.tab.js("document.querySelector('#fuer-dich .fd-mehr > summary').scrollIntoView({block: 'center'})")
@@ -56,14 +56,14 @@ class FuerDich(Rundgang):
 
     def test_alte_adresse_und_sprung_aus_der_suche(self):
         self.groesse("pc")
-        self.oeffnen("fragen", "zustand.sicht === 'start' && document.querySelector('#fuer-dich')")
+        self.oeffnen("fragen", "zustand.sicht === 'fuerdich' && document.querySelector('#fuer-dich')")
         self.tab.js(f"refOeffnen('F{self.f1}')")
         self.warten(f"document.querySelector('#fuer-dich .fd-zeile[data-id=F{self.f1}]')?.classList.contains('an') && document.querySelector('#fuer-dich .fd-frage')")
         self.tab.js(f"refOeffnen('F{self.f2}')")                                                    # geparkt: im zugeklappten Teil
         self.warten("document.querySelector('#fuer-dich .fd-mehr')?.open && document.querySelector('#fuer-dich .karte.blink')")
 
     def test_rundgang(self):
-        self.ueberall("start", "fuer-dich", bereit="document.querySelector('#fuer-dich .fd-gruppe')")
+        self.ueberall("fuerdich", "fuer-dich", bereit="document.querySelector('#fuer-dich .fd-gruppe')")
 
 
 class Leer(Rundgang):
@@ -75,6 +75,6 @@ class Leer(Rundgang):
 
     def test_nichts_fuer_dich(self):
         self.groesse("pc")
-        self.oeffnen("start", "document.querySelector('#fuer-dich')")
+        self.oeffnen("fuerdich", "document.querySelector('#fuer-dich')")
         self.assertEqual(self.tab.js("document.querySelector('#fuer-dich .ue-leer')?.textContent"), "Nichts für dich.")
         self.assertEqual(self.tab.js("document.querySelector('nav a[data-sicht=start] [data-zahl=fuer_dich]').textContent"), "")

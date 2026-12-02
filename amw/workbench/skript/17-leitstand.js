@@ -87,7 +87,7 @@ function lsWarnungen(d, s) {
 function lsFuerZeile(d) {
   const fd = d.fuer_dich || {}, n = fd.zahl || 0, geparkt = (fd.geparkt || []).length;
   return el("section", { class: "karte ls-fuer-zeile" }, el("span", { class: "ls-lbl" }, t("uk_fuer_dich"), el("b", {}, String(n))),
-    el("span", { class: "leise" }, [n ? t(n === 1 ? "lst_fd_eins" : "lst_fd_n", { n }) : t("lst_fd_nichts"), geparkt ? t("lst_fd_geparkt", { n: geparkt }) : null].filter(Boolean).join(" · ")),
+    geparkt ? el("span", { class: "leise" }, t("lst_fd_geparkt", { n: geparkt })) : null,                 // die Zahl steht schon am Namen (#38189)
     el("a", { class: "verweis", onclick: () => zeige("fuerdich") }, t("lst_fd_oeffnen")));
 }
 /* Zahlen-Zeile mit 5 Werten (W2547): Fortschritt · fertig etwa · Versionen heute · Woche (reicht bis / Reset) · Kosten heute (Woche) */
@@ -466,10 +466,11 @@ async function sichtLeitstand(d, m) {
   const leer = el("div"), ress = el("div", {}, lsRessourcen(d, null));
   const ablauf = el("div", {}, lsAblauf(null)), rest = el("div"), pz = el("div");
   /* A2371 (D2646 F6): Warnungen als Werte · „Für dich“ als Zeile · Zahlen-Zeile – feste Plätze, beim Nachladen springt nichts (A2217);
-     Statuszeile, Fortschritt, „Für dich“-Karte und Systemkacheln stehen nicht mehr hier (Seitenkarte TH179 F3: Für dich, Betrieb) */
+     Statuszeile, Fortschritt und „Für dich“-Karte stehen nicht mehr hier (Seitenkarte TH179 F3: „Für dich“ eigene Seite) */
   const warn = el("div", { class: "ls-warn-platz" }, lsWarnungen(d, null) || ""), zahlen = el("div", { class: "ls-zahlen-platz" }, lsZahlen(d, null, null));
+  const sys = el("div", { class: "ls-sys-platz" }, lsSystem(d, null));
   const zwei = el("div", { class: "ls-zwei" }), luecke = el("div");
-  m.append(pz, warn, lsFuerZeile(d), zahlen, leer, lsAgenten(d) || "", ress, ablauf, zwei, luecke, rest);
+  m.append(pz, warn, lsFuerZeile(d), zahlen, leer, lsAgenten(d) || "", ress, sys, ablauf, zwei, luecke, rest);
   const sysHolen = lsSystemDaten().catch(e => ({ fehler: e.message || String(e) }));   /* gleichzeitig mit /api/leitstand */
   if ((d.halt || []).length) holen("/api/pause").then(p => { if (zustand.sicht !== "start") return; pz.replaceChildren(...[lsPause(p)].filter(Boolean)); lsPauseKacheln(p); })
     .catch(() => {});                                /* A2190: nur bei Halt fragen – ohne Pause ändert sich nichts */
@@ -481,6 +482,7 @@ async function sichtLeitstand(d, m) {
   const sOk = s && !s.fehler ? s : null, fehlt = sOk ? sOk.fehlt || [] : ["alles"];
   document.querySelector(".ls-wort-platz")?.replaceChildren(...[lsWort(d, sOk?.status)].filter(Boolean));
   warn.replaceChildren(...[lsWarnungen(d, sOk)].filter(Boolean));
+  sys.replaceChildren(lsSystem(d, sOk));
   zwei.replaceChildren(...[lsProtokoll(sOk?.protokoll), lsWarten(sOk?.warten), lsPlaetze(sOk?.plaetze)].filter(Boolean));
   luecke.replaceChildren(...(fehlt.length ? [lsSystemLuecke(fehlt)] : []));
   if (sOk?.abschluss?.length) l = { ...l, zuletzt: lsMitAbschluss(l.zuletzt || [], sOk.abschluss) };

@@ -269,20 +269,20 @@ class Seite(Wiederholt, Grund):
     def test_antwort_nimmt_die_frage_sofort_aus_der_liste(self):
         self.tab.js("document.querySelector('.karte.frage .option.empfohlen').click()")
         self.warten("document.querySelectorAll('.karte.frage').length === 0", 3)
-        self.tab.js("zeige('start', true)")                                      # nächster Takt: die Zeile ist weg
+        self.tab.js("zeige('fuerdich', true)")                                      # nächster Takt: die Zeile ist weg
         self.warten("!document.querySelector('#fuer-dich .fd-zeile[data-art=frage]')", 4)
         self.assertEqual(self.con.execute("SELECT status FROM frage WHERE id = ?", (self.fid,)).fetchone()[0], "beantwortet")
 
     def test_neue_frage_von_aussen_erscheint_ohne_klick(self):
         time.sleep(1.05)
         self.frage("Zweite Frage von außen?")
-        self.tab.js("zeige('start', true)")                                      # A2113: der Leitstand lädt im Takt (16-einstellungen)
+        self.tab.js("zeige('fuerdich', true)")                                      # A2113: der Leitstand lädt im Takt (16-einstellungen)
         self.warten("document.querySelectorAll('#fuer-dich .fd-zeile[data-art=frage]').length === 2")
         self.assertEqual(self.tab.js("document.querySelectorAll('.karte.frage').length"), 1)    # die aufgeklappte bleibt offen
         self.assertIsNone(self.tab.js("document.getElementById('neuer-stand')"))
 
     def test_ungespeicherte_eingabe_bleibt(self):
-        takt = "stoerfrei() ? zeige('start', true) : kopfAktualisieren()"          # genau der Takt des Leitstands (16-einstellungen)
+        takt = "stoerfrei() ? zeige('fuerdich', true) : kopfAktualisieren()"          # genau der Takt des Leitstands (16-einstellungen)
         self.tab.js("document.querySelector('.karte.frage textarea').value = 'halb geschrieben'")
         time.sleep(1.05)
         self.frage("Dritte Frage?")

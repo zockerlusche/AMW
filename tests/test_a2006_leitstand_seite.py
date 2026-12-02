@@ -6,7 +6,7 @@ import unittest
 from amw import arbeitspaket, db, kern, planung
 from tests.rundgang import OnlineRundgang, Rundgang
 
-FERTIG = "document.querySelector('.ls-fort:not(.platz) .ls-zahl') && document.querySelector('.ls-ablauf')"
+FERTIG = "document.querySelector('.ls-zahlen:not(.platz)') && document.querySelector('.ls-ablauf')"
 
 
 def bestand(con, pid):
@@ -31,10 +31,11 @@ class Seite(Rundgang):
         for g in ("pc", "handy"):
             self.groesse(g)
             self.oeffnen("start", FERTIG)
-            reihe = self.tab.js("[...document.querySelectorAll('.ls-fort, .ls-fuer, .ls-agenten, .ls-ressourcen, .ls-ablauf, #steuerung-titel')]"
-                                ".map(e => e.className || e.id)")
-            self.assertEqual([r.split()[0] for r in reihe], ["ls-fort", "ue-raster", "ls-agenten", "ls-ressourcen", "ls-ablauf", "steuerung-titel"], g)
-            self.assertIn("1 von 3", self.tab.js("document.querySelector('.ls-fort').textContent"))
+            reihe = self.tab.js("['.ls-kopf', '.ls-fuer-zeile', '.ls-zahlen', '.ls-agenten', '.ls-ressourcen', '.ls-ablauf', '#steuerung-titel']"
+                                ".map(s => document.querySelector(s)).map(e => e && Math.round(e.getBoundingClientRect().top + scrollY))")
+            self.assertNotIn(None, reihe, g)
+            self.assertEqual(reihe, sorted(reihe), g)                                                 # A2371: Kopf, Für dich, Zahlen, Team …
+            self.assertIn("1 von 3", self.tab.js("document.querySelector('.ls-zahlen').textContent"))
             self.assertEqual(self.tab.js("document.querySelectorAll('.ue-kachel, .tm-baum, .tm-liste, .ue-bogen').length"), 0)   # alte Karten weg
 
     def test_jetzt_karte_oeffnet_ihr_paket(self):
@@ -43,13 +44,11 @@ class Seite(Rundgang):
         self.tab.js("document.querySelector('.ls-karte').click()")
         self.warten("[...document.querySelectorAll('.dialog')].some(d => d.textContent.includes('Spielstand anlegen'))")
 
-    def test_projektdetails_und_steuerung(self):
+    def test_kopf_und_steuerung(self):
+        """A2371: oben nur Pausieren, Bildschirm, Notbremse; die Steuerung steht weiter unten (Adresse #steuerung, Signale im Kopf)."""
         self.oeffnen("start", FERTIG)
-        self.tab.js("[...document.querySelectorAll('.ls-leiste button')][1].click()")
-        self.warten("document.querySelector('#ls-fenster .pjw-fenster') && document.querySelector('#ls-fenster').textContent.includes('M')")
-        self.esc()
-        self.warten("!document.querySelector('#ls-fenster')")
-        self.tab.js("document.querySelector('#zur-steuerung').click()")
+        self.assertEqual(self.tab.js("document.querySelectorAll('.ls-kopf .ls-knoepfe button').length"), 3)
+        self.tab.js("zurSteuerung()")
         self.warten("document.querySelector('#steuerung-titel').getBoundingClientRect().top < innerHeight")
 
     def test_nachladen_springt_nicht(self):
@@ -80,7 +79,7 @@ class Online(OnlineRundgang):
 
     def test_online_derselbe_leitstand(self):
         self.oeffnen("start", FERTIG)
-        self.assertIn("1 von 3", self.tab.js("document.querySelector('.ls-fort').textContent"))
+        self.assertIn("1 von 3", self.tab.js("document.querySelector('.ls-zahlen').textContent"))
 
 
 if __name__ == "__main__":

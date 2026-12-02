@@ -108,7 +108,7 @@ class Wege(Rundgang):
     OK = {"D": DIALOG.format("Bericht zum Speichern"), "A": DIALOG.format("Speichern bauen"), "P": DIALOG.format("Speichern bauen"),
           "M": "zustand.sicht === 'planung' && document.querySelector('.tl-bogen.blink')",
           "TH": "zustand.sicht === 'themen' && document.querySelector('.th-thema')?.textContent.includes('Spielstände')",
-          "F": "zustand.sicht === 'start' && document.querySelector('#fuer-dich .karte.blink')?.textContent.includes('Wie viele')",   # A2113: in „Für dich“
+          "F": "zustand.sicht === 'fuerdich' && document.querySelector('#fuer-dich .karte.blink')?.textContent.includes('Wie viele')",   # A2113: in „Für dich“
           "B": "zustand.sicht === 'wissen' && document.querySelector('.ws-zeile.blink') && document.querySelector('.ws-eintrag')?.textContent.includes('Es gibt drei')",   # A2012
           "W": "zustand.sicht === 'wissen' && document.querySelector('.ws-zeile.blink') && document.querySelector('.ws-eintrag')?.textContent.includes('Drei Plätze')",
           "#": "zustand.sicht === 'nachrichten' && document.querySelector('.nr-blase.diese')?.textContent.includes('Fertig, siehe')",

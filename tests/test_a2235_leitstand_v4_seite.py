@@ -8,7 +8,7 @@ from unittest import mock
 
 from tests.test_a2214_jetzt_seite import Jetzt
 
-FERTIG = "document.querySelector('.ls-status:not(.platz)') && document.querySelector('.ls-protokoll')"
+FERTIG = "document.querySelector('.ls-zahlen:not(.platz)') && document.querySelector('.ls-protokoll')"
 
 
 class LeitstandV4(Jetzt):
@@ -25,12 +25,11 @@ class LeitstandV4(Jetzt):
         for g in ("pc", "handy"):
             self.groesse(g)
             self.oeffnen("start", FERTIG)
-            st = self.tab.js("document.querySelector('.ls-status').innerText")
-            self.assertIn("Die AMW arbeitet", st, g)
-            folge = ".ls-status, .ls-fort, .ue-raster, .ls-agenten, .ls-ressourcen, .ls-system, .ls-ablauf, .ls-protokoll"
+            self.assertFalse(self.tab.js("!!document.querySelector('.ls-kopf .ls-wort')"), g)          # A2371: läuft – kein Zustandswort
+            folge = ".ls-kopf, .ls-fuer-zeile, .ls-zahlen, .ls-agenten, .ls-ressourcen, .ls-system, .ls-ablauf, .ls-protokoll"
             oben = self.tab.js(f"[...document.querySelectorAll('{folge}')].map(e => Math.round(e.getBoundingClientRect().top + scrollY))")
             self.assertEqual(len(oben), 8, g)
-            self.assertEqual(oben, sorted(oben), g)                                                # Statuszeile zuerst – auch am Handy
+            self.assertEqual(oben, sorted(oben), g)                                                # Kopf zuerst – auch am Handy
             sys_text = " ".join(self.tab.js("document.querySelector('.ls-system').innerText").split())
             for w in ("Laufwerk", "genug Platz", "Warteschlange des Rechners", "Online-Abgleich", "Gegenwert heute · diese Woche", "Konzeptänderung läuft"):
                 self.assertIn(w, sys_text, g)
@@ -51,7 +50,7 @@ class LeitstandV4(Jetzt):
             kacheln = self.tab.js("[...document.querySelectorAll('.ls-system .ls-kz b')].map(b => b.textContent)")
             self.assertTrue(kacheln and all(k.strip() and k != "–" for k in kacheln), kacheln)       # keine leeren Kacheln
 
-    def test_statuszeile_springt_nicht(self):
+    def test_zahlen_zeile_springt_nicht(self):
         from amw import leitstand
         echt = leitstand.system
 
@@ -59,19 +58,16 @@ class LeitstandV4(Jetzt):
             time.sleep(2.5)
             return echt(con, pid)
 
-        lage = ("[document.querySelector('.ls-status-platz').getBoundingClientRect().height,"
-                " document.querySelector('.ls-fort-platz').getBoundingClientRect().top,"
-                " !!document.querySelector('.ls-status > .leise')]")
+        lage = ("[document.querySelector('.ls-zahlen-platz').getBoundingClientRect().height,"
+                " document.querySelector('.ls-sys-platz').getBoundingClientRect().top]")
         with mock.patch("amw.leitstand.system", side_effect=langsam):
             for g in ("pc", "handy"):                                   # am Handy steht der Zusatz in Zeile 2 (L4663: 13 px Sprung)
                 with self.subTest(g=g):
                     self.groesse(g)
-                    self.oeffnen("start", "document.querySelector('.ls-status.platz')")
+                    self.oeffnen("start", "document.querySelector('.ls-zahlen.platz')")
                     vorher = self.tab.js(lage)
                     self.warten(FERTIG, 20)
-                    nachher = self.tab.js(lage)
-                    self.assertTrue(nachher[2], g)                     # mit Zusatz („seit …“) – der höhere Fall
-                    self.assertEqual(vorher[:2], nachher[:2], g)
+                    self.assertEqual(vorher, self.tab.js(lage), g)     # A2371: der Platz der Zahlen-Zeile hält seine Höhe
 
     def test_kosten_heute_ohne_posten_ist_null(self):
         def s(n, usd):

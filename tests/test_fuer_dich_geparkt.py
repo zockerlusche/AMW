@@ -113,7 +113,7 @@ class Daten(Rundgang):
         self.assertIn(self.ms["frei"][1], ids(self.fd()["geparkt"]))
 
     def test_seite(self):
-        self.oeffnen("start", ZEILE.format(id=self.ms["frei"][1]) + " && document.querySelector('#fuer-dich .fd-mehr[data-geladen]')")
+        self.oeffnen("fuerdich", ZEILE.format(id=self.ms["frei"][1]) + " && document.querySelector('#fuer-dich .fd-mehr[data-geladen]')")
         self.tab.js("document.querySelector('#fuer-dich .fd-mehr').open = true")
         r = self.tab.js("""(() => {
           const oben = [...document.querySelectorAll('#fuer-dich .fd-gruppe:not(.fd-grau) .fd-zeile')].map(z => z.dataset.id);
@@ -140,7 +140,7 @@ class Daten(Rundgang):
         self.assertEqual(r["rand"], "0px")                               # kein Strich zwischen geparkter Zeile und ihrem Grund
 
     def test_bilder(self):
-        self.ueberall("start", "a2291-fuer-dich", bereit=ZEILE.format(id=self.ms["frei"][1])
+        self.ueberall("fuerdich", "a2291-fuer-dich", bereit=ZEILE.format(id=self.ms["frei"][1])
                       + " && document.querySelector('#fuer-dich .fd-mehr[data-geladen]') && !document.getElementById('ladeanzeige')",
                       tun="document.querySelector('#fuer-dich .fd-mehr').open = true", danach="document.querySelector('#fuer-dich .fd-mehr[open]')")
 
@@ -150,14 +150,14 @@ class Online(OnlineRundgang):
         self.ms, self.eigen = lage(self)
 
     def test_online_gleich(self):
-        self.oeffnen("start", ZEILE.format(id=self.ms["frei"][1]))
+        self.oeffnen("fuerdich", ZEILE.format(id=self.ms["frei"][1]))
         r = self.tab.js("""(() => ({grau: !!document.querySelector('#fuer-dich .fd-grau .fd-zeile[data-id="%s"]'),
           empf: [...document.querySelectorAll('#fuer-dich .fd-empf')].map(x => x.textContent)}))()""" % self.ms["ueber"][1])
         self.assertTrue(r["grau"])
         self.assertTrue(any(x.startswith("Empfehlung (TL): freigeben – 2 Pakete") for x in r["empf"]), r["empf"])
 
     def test_bilder_online(self):
-        self.ueberall("start", "a2291-online", bereit=ZEILE.format(id=self.ms["frei"][1])
+        self.ueberall("fuerdich", "a2291-online", bereit=ZEILE.format(id=self.ms["frei"][1])
                       + " && document.querySelector('#fuer-dich .fd-mehr[data-geladen]') && !document.getElementById('ladeanzeige')",
                       tun="document.querySelector('#fuer-dich .fd-mehr').open = true", danach="document.querySelector('#fuer-dich .fd-mehr[open]')")
 

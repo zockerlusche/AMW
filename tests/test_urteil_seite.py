@@ -27,7 +27,7 @@ class UrteilSeite(Rundgang):
         return f"document.querySelector('.ua-zeile[data-aufgabe=\"{self.aid}\"]')"
 
     def test_fuer_dich(self):
-        self.oeffnen("start", self.zeile())
+        self.oeffnen("fuerdich", self.zeile())
         text = self.tab.js(self.zeile() + ".innerText")
         for teil in ("„Marktübersicht schreiben“ ist bereit zur Abnahme", "gemeldet von CC1", "1 offenes Kriterium hakt dein Ja ab"):
             self.assertIn(teil, text)
@@ -44,7 +44,7 @@ class UrteilSeite(Rundgang):
     def test_rundgang(self):
         for g in ("pc", "handy"):
             for th in ("hell", "dunkel"):
-                self.assertEqual(self.besuchen("start", "fuer-dich-abnahme", bereit=self.zeile(), g=g, t=th), [], f"{g} {th}")
+                self.assertEqual(self.besuchen("fuerdich", "fuer-dich-abnahme", bereit=self.zeile(), g=g, t=th), [], f"{g} {th}")
                 self.assertEqual(self.besuchen("planung", "meilenstein-themen", bereit=f"document.querySelector('#bogen-{self.b} .mk-details')",
                                                tun=f"document.querySelector('#bogen-{self.b} .mk-details').open = true;"
                                                    f" document.querySelector('#bogen-{self.b} .mk-details').scrollIntoView()",

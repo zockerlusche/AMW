@@ -180,7 +180,7 @@ class SeiteOnline(OnlineRundgang):
 
     def test_hinweis_auf_beiden_seiten(self):
         # A2216: erst, wenn der Leitstand fertig gezeichnet ist – sonst setzt sein später Abschluss die Sicht zurück (1 von 10 rot, L4236)
-        self.oeffnen("start", "zustand.sicht === 'start' && document.querySelector('#inhalt .ls-leiste') && !document.getElementById('ladeanzeige')")
+        self.oeffnen("start", "zustand.sicht === 'start' && document.querySelector('#inhalt .ls-kopf') && !document.getElementById('ladeanzeige')")
         self.tab.js("zustand.pwSicht = 2; zustand.pwOffen = true; void zeige('projektweg', true)")
         self.warten("zustand.sicht === 'projektweg' && document.querySelector('.pjw-delta .pjw-nur-pc')")
         self.assertEqual(self.tab.js("document.querySelector('.pjw-delta .pjw-nur-pc').textContent"), "freigeben am PC")

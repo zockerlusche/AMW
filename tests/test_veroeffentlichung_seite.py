@@ -19,7 +19,7 @@ class Abnahme(Rundgang):
     ZEILE = "document.querySelector('.ab-zeile')"
 
     def test_fuer_dich_mit_knopf(self):
-        self.oeffnen("start", self.ZEILE)
+        self.oeffnen("fuerdich", self.ZEILE)
         text = self.tab.js(f"{self.ZEILE}.textContent")
         self.assertIn("„AMW 2.0 Stufe 1 – Mischbetrieb“ ist fertig – abnehmen", text)
         self.assertNotEqual(self.bogen, 50)                                  # A2089: die Projektnummer, nicht die interne
@@ -31,4 +31,4 @@ class Abnahme(Rundgang):
     def test_bilder(self):
         for g in ("pc", "handy"):
             for th in ("hell", "dunkel"):
-                self.assertEqual(self.besuchen("start", "fuer-dich-abnehmen", bereit=self.ZEILE, g=g, t=th), [], f"{g} {th}")
+                self.assertEqual(self.besuchen("fuerdich", "fuer-dich-abnehmen", bereit=self.ZEILE, g=g, t=th), [], f"{g} {th}")

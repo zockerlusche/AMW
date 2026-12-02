@@ -10,7 +10,7 @@ from amw import db, kern
 from tests import test_leitstand_daten as daten_test
 from tests.test_a2214_jetzt_seite import Jetzt
 
-FERTIG = "document.querySelector('.ls-status:not(.platz)') && document.querySelector('.ls-protokoll')"
+FERTIG = "document.querySelector('.ls-zahlen:not(.platz)') && document.querySelector('.ls-protokoll')"
 KARTE = "[...document.querySelectorAll('.ls-ablauf .ls-raster .ls-karte')].find(k => k.innerText.includes({titel!r}))"
 MERKEN = """(() => { for (const e of document.querySelectorAll('#inhalt *')) e.__alt = true;
   window.__lagen = []; const merk = () => window.__lagen.push([document.querySelector('#inhalt').scrollTop, Math.round(scrollY)]);
@@ -49,7 +49,7 @@ class Nachladen(Jetzt):
                 self.assertFalse(self.tab.js(f"{KARTE.format(titel=titel + ' 2')}.__alt === true"), g)    # die geänderte Karte ist neu
                 gleich = [self.tab.js(f"{KARTE.format(titel=k)}.__alt === true") for k in ("Schwere Läufe", "Hilfetexte")]
                 self.assertTrue(any(gleich), (g, gleich))           # die anderen bleiben dieselben Elemente (eine kann über die Minutengrenze „seit …“ ändern)
-                self.assertTrue(self.tab.js("document.querySelector('.ls-status-platz').__alt === true"), g)   # der Platz der Statuszeile bleibt
+                self.assertTrue(self.tab.js("document.querySelector('.ls-zahlen-platz').__alt === true"), g)   # der Platz der Zahlen-Zeile bleibt
 
     def test_offenes_seitenfenster_bleibt(self):
         self.groesse("pc")
@@ -87,7 +87,7 @@ class FuerDichTakt(Nachladen):
     def takt(self, kurz):
         with db.schreiben(self.con):
             self.con.execute("UPDATE frage SET kurz = ? WHERE id = ?", (kurz, self.fid))
-        self.tab.js("zeige('start', true); true")
+        self.tab.js("zeige(zustand.sicht, true); true")
         time.sleep(1)
         self.warten("!document.querySelector('main[aria-hidden]')", 15)
 
@@ -95,8 +95,9 @@ class FuerDichTakt(Nachladen):
         for g in ("pc", "handy"):
             with self.subTest(g=g):
                 self.groesse(g)
-                self.oeffnen("start", f"{FERTIG} && document.querySelector('#fuer-dich .fd-zeile[data-id=F{self.fid}]')")
-                self.stabil(FERTIG)
+                zeile = f"document.querySelector('#fuer-dich .fd-zeile[data-id=F{self.fid}]')"
+                self.oeffnen("fuerdich", zeile)
+                self.stabil(zeile)
                 self.tab.js(f"document.querySelector('#fuer-dich .fd-zeile[data-id=F{self.fid}]').click(); true")
                 self.warten(f"{FRAGE} && {FRAGE}.querySelector('textarea')")
                 self.tab.js(f"{{ {FRAGE}.scrollIntoView({{ block: 'center' }}); const n = {FRAGE}.querySelector('textarea'); n.focus(); n.value = 'mein Text'; }}"

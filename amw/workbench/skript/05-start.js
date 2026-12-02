@@ -265,7 +265,7 @@ function fdMehr(d) {
 }
 /* Sprung aus der Suche (F…): offene Frage in „Für dich“ aufklappen, geparkte/beantwortete im zugeklappten Teil – jeweils ins Bild */
 async function fdZeigen(ref, offen) {
-  await zeige("start");
+  await zeige("fuerdich");                                              /* A2371: eigene Seite */
   if (offen) {
     const z = document.querySelector(`#fuer-dich .fd-zeile[data-id="${ref}"]`);
     if (z) {

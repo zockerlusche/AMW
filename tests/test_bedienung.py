@@ -154,7 +154,7 @@ class Seite(Wiederholt, Grund):
         self.tab.senden("Emulation.setDeviceMetricsOverride", width=390, height=844, deviceScaleFactor=1, mobile=True)
         self.oeffnen("arbeit", "document.querySelector('#mehr') && document.querySelector('.reiter')")
         sichtbar = "[...document.querySelectorAll('nav a')].filter(a => a.offsetParent !== null).map(a => a.dataset.sicht || a.id)"
-        self.assertEqual(self.tab.js(sichtbar), ["start", "projektweg", "wissen", "mehr"])   # TH156 (A2018), A2113: Fragen in „Für dich“
+        self.assertEqual(self.tab.js(sichtbar), ["start", "fuerdich", "projektweg", "wissen", "mehr"])   # TH156 (A2018), A2371: „Für dich“ eigene Seite
         self.assertTrue(self.tab.js("document.querySelector('nav a[data-sicht=projektweg]').classList.contains('an')"))   # Aufgaben gehören zum Projektweg
         breite = self.tab.js("Math.min(...[...document.querySelectorAll('nav a')].filter(a => a.offsetParent !== null).map(a => a.getBoundingClientRect().width))")
         self.assertGreaterEqual(breite, 48)                                          # Daumen-Ziel
@@ -181,7 +181,7 @@ class Seite(Wiederholt, Grund):
         self.con.commit()
         n1 = kern.posten(self.con, self.pid, kern.ENTWICKLER, "CC1", "auftrag", "Bitte Linien aufräumen", aufgabe_id=aid)[0]
         kern.posten(self.con, self.pid, "CC1", kern.ENTWICKLER, "antwort", "Mache ich")           # A2108: eine Info zählt nie
-        self.oeffnen("start", "document.querySelector('.nr-start')")
+        self.oeffnen("fuerdich", "document.querySelector('.nr-start')")
         self.assertIn("1 neue Nachricht an dich", self.tab.js("document.querySelector('#ue-fuer_dich .nr-start').innerText"))   # A1657: Karte „Für dich“
         self.tab.js("document.querySelector('.nr-start').click()")
         self.warten("zustand.sicht === 'nachrichten' && document.querySelector('.nr-reiter button.an')")
@@ -207,7 +207,7 @@ class Seite(Wiederholt, Grund):
         self.warten("document.querySelector('.nr-eintrag.weg')")
         self.assertEqual(self.con.execute("SELECT bemerkung FROM empfang WHERE nachricht_id = ?", (n1,)).fetchone()[0], kern.ZURUECKGEZOGEN)
         self.tab.js("zeige('fragen')")                                                   # A2113: führt zu „Für dich“ im Leitstand
-        self.warten("zustand.sicht === 'start' && document.querySelector('#fuer-dich') && !document.querySelector('.nr-reiter')")
+        self.warten("zustand.sicht === 'fuerdich' && document.querySelector('#fuer-dich') && !document.querySelector('.nr-reiter')")
 
     def test_leitstand_und_aktionsmenue(self):
         self.oeffnen("start", "document.querySelector('#steuerung') && document.querySelector('#team [data-k=CC1]')")

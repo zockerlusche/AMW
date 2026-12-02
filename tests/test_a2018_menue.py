@@ -16,7 +16,7 @@ ALT = {"start": ("start", None), "projektweg": ("projektweg", "projektweg"), "th
        "arbeit": ("projektweg", "planung"), "verlauf": ("projektweg", "projektweg"), "fragen": ("start", None), "wissen": ("wissen", None),
        "nachrichten": ("wissen", "Nachrichten"), "teamchat": ("wissen", "Mitlesen"), "dokumente": ("wissen", None), "releases": ("projektweg", "releases"),   # A2012
        "betrieb": ("betrieb", "betrieb:auslieferungen"), "termine": ("betrieb", "termine"), "einstellungen": ("einstellungen", None)}
-MENUE = ["start", "projektweg", "wissen", "betrieb", "einstellungen"]
+MENUE = ["start", "fuerdich", "projektweg", "wissen", "betrieb", "einstellungen"]
 KENNT = "document.querySelector('#inhalt .seitenkopf h1') && zustand.sicht === '%s'"
 LANDET = {"fragen": "start", "verlauf": "projektweg"}                        # A2113: #fragen → „Für dich“ im Leitstand; A2084: #verlauf im Projektweg
 
@@ -44,23 +44,23 @@ class Seite(Daten, Rundgang):
         self.oeffnen("start", "document.querySelector('#steuerung')")
         self.assertEqual(self.tab.js("[...document.querySelectorAll('nav a[data-sicht]')].map(a => a.dataset.sicht)"), MENUE)
         self.assertEqual(self.tab.js("[...document.querySelectorAll('nav a[data-sicht] [data-t]')].filter(x => !x.hidden).map(x => x.textContent)"),
-                         ["Leitstand", "Projektweg", "Wissen", "Betrieb", "Einstellungen"])
+                         ["Leitstand", "Für dich", "Projektweg", "Wissen", "Betrieb", "Einstellungen"])
         self.tab.js("sprache_setzen('en')")
         self.warten("document.querySelector('#inhalt h1')?.textContent === 'Control room'")
         self.assertEqual(self.tab.js("[...document.querySelectorAll('nav a[data-sicht] [data-t]')].filter(x => !x.hidden).map(x => x.textContent)"),
-                         ["Control room", "Project path", "Knowledge", "Operations", "Settings"])
+                         ["Control room", "For you", "Project path", "Knowledge", "Operations", "Settings"])
         self.tab.js("sprache_setzen('de')")
         self.groesse("handy")
         self.oeffnen("start", "document.querySelector('#steuerung')")
         self.assertEqual(self.tab.js("[...document.querySelectorAll('nav a')].filter(a => a.offsetParent !== null).map(a => a.dataset.sicht || a.id)"),
-                         ["start", "projektweg", "wissen", "mehr"])
+                         ["start", "fuerdich", "projektweg", "wissen", "mehr"])
 
     def test_steuerung_knopf_und_adresse(self):
         self.groesse("pc")
-        self.oeffnen("start", "document.querySelector('#zur-steuerung') && document.querySelector('#steuerung button')")
+        self.oeffnen("start", "document.querySelector('.ls-kopf') && document.querySelector('#steuerung button')")
         self.assertEqual(self.tab.js("document.querySelector('#steuerung-titel').textContent"), "Steuerung")
         oben = "document.querySelector('#steuerung-titel').getBoundingClientRect().top"
-        self.tab.js("document.querySelector('#zur-steuerung').click()")
+        self.tab.js("zurSteuerung()")
         self.warten(f"{oben} < innerHeight - 40")
         self.oeffnen("steuerung", "zustand.sicht === 'start' && document.querySelector('#steuerung')")      # Adresse #steuerung
         self.warten(f"{oben} < innerHeight - 40")
@@ -87,7 +87,7 @@ class Seite(Daten, Rundgang):
                 for t in ("hell", "dunkel"):
                     self.assertEqual(self.besuchen(sicht, "a2018-" + ort, bereit=bereit, g=g, t=t), [], f"{ort} {g} {t}")
         for t in ("hell", "dunkel"):
-            self.assertEqual(self.besuchen("start", "a2018-steuerung", bereit="document.querySelector('#zur-steuerung')", tun="zurSteuerung()",
+            self.assertEqual(self.besuchen("start", "a2018-steuerung", bereit="document.querySelector('#steuerung')", tun="zurSteuerung()",
                                            danach="document.querySelector('#steuerung-titel').getBoundingClientRect().top < innerHeight - 40", g="pc", t=t), [], t)
             self.assertEqual(self.besuchen("start", "a2018-mehr", bereit="document.querySelector('#mehr')", tun="document.getElementById('mehr').click()",
                                            danach="document.querySelector('.mehr-liste')", g="handy", t=t), [], t)

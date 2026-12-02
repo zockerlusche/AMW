@@ -5,21 +5,26 @@ oben nach unten wie im Mockup. Rundgang PC/Handy."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 from unittest import mock
 
-from tests.test_a2214_jetzt_seite import Jetzt
+from amw import planung
+from tests.rundgang import Rundgang
 
 FERTIG = "document.querySelector('.ls-zahlen:not(.platz)') && document.querySelector('.ls-kopf')"
 KNAPP = [{"laufwerk": "C:", "frei_gb": 39.0, "gesamt_gb": 464.7, "frei_prozent": 8.4, "stufe": "gelb", "projekte": [], "daten": True}]
+ECK = {"wert": 42.0, "grenze": 95, "leer_utc": None, "reset_utc": "2030-01-07T07:00:00Z", "zustand": "laeuft", "dringend": False}
 
 
-class Kopf(Jetzt):
+class Kopf(Rundgang):
+    def daten(self):
+        b = planung.bogen_neu(self.con, self.pid, "TL", "Laden", ziel="Z", abnahme="Vorführung")      # ohne Agenten: keine stille Warnung
+        planung.bogen_status(self.con, self.pid, "TL", b, "aktiv")
+        planung.schritt_setzen(self.con, self.pid, "TL", titel="Anmeldung", groesse="S", art="mechanisch", bogen_id=b)
+
     def setUp(self):
         super().setUp()
-        self.platte = mock.patch("amw.platte.laufwerke", return_value=[])             # nicht das echte Laufwerk dieses PCs
-        self.platte.start()
-        self.addCleanup(self.platte.stop)
-
-    def test_alle_drei_still_und_hintergrund(self):
-        self.skipTest("geerbt – läuft in test_a2214_jetzt_seite")
+        for ziel, wert in (("amw.platte.laufwerke", []), ("amw.workbench._eck", ECK)):                 # nicht das echte Laufwerk/Konto
+            p = mock.patch(ziel, return_value=wert)
+            p.start()
+            self.addCleanup(p.stop)
 
     def test_knoepfe_oben_ohne_zustandswort_im_normalbetrieb(self):
         for g in ("pc", "handy"):
@@ -33,8 +38,7 @@ class Kopf(Jetzt):
             self.assertFalse(self.tab.js("!!document.querySelector('.ls-kopf .ls-wort')"), g)            # läuft normal: kein Wort
 
     def test_zustandswort_bei_pause(self):
-        from amw import leitstand
-        echt = leitstand.system
+        from amw.leitstand import system as echt
 
         def pause(con, pid):
             s = echt(con, pid)
@@ -49,20 +53,19 @@ class Kopf(Jetzt):
         self.groesse("pc")
         self.oeffnen("start", FERTIG)
         self.assertFalse(self.tab.js("!!document.querySelector('.ls-warnungen')"))                    # keine Warnung: kein Kasten
-        self.platte.stop()
         with mock.patch("amw.platte.laufwerke", return_value=KNAPP):
             self.oeffnen("start", FERTIG + " && document.querySelector('.ls-warnungen')")
-            w = " ".join(self.tab.js("document.querySelector('.ls-warnungen').innerText").split())
+            w = " ".join(self.tab.js("document.querySelector('.ls-warnungen').textContent").split())
             self.assertIn("C: 39 GB frei (8,4 %)", w)                                                  # Wert, kein Satz
             self.assertNotIn("wird knapp", w)
-        self.platte.start()
 
     def test_fuer_dich_eine_zeile_und_eigene_seite(self):
         self.groesse("pc")
         self.oeffnen("start", FERTIG)
-        zeile = " ".join(self.tab.js("document.querySelector('.ls-fuer-zeile').innerText").split())
-        self.assertRegex(zeile, r"Für dich\s*\d+")
+        zeile = " ".join(self.tab.js("document.querySelector('.ls-fuer-zeile').textContent").split())
+        self.assertRegex(zeile, r"^Für dich\s*\d+")                                                    # Name und Zahl, kein Satz dazu
         self.assertIn("Öffnen ›", zeile)
+        self.assertNotIn("wartet", zeile)
         self.assertFalse(self.tab.js("!!document.querySelector('#inhalt #fuer-dich')"))                 # die Einzelheiten nicht im Leitstand
         self.tab.js("document.querySelector('.ls-fuer-zeile a').click()")
         self.warten("document.querySelector('#fuer-dich')", 10)                                        # eigene Seite mit allem, was zu tun ist
@@ -76,9 +79,9 @@ class Kopf(Jetzt):
             self.assertEqual(len(werte), 5, (g, werte))
             self.assertTrue(werte[0].endswith("%"), werte)                                             # Fortschritt
             self.assertIn("Version", werte[2], werte)                                                  # Versionen heute
-            self.assertIn("% Woche", werte[3], werte)                                                  # Wochenlimit
+            self.assertEqual(werte[3], "42 % Woche", werte)                                            # Wochenlimit
             self.assertIn("$", werte[4], werte)                                                        # Kosten heute
-            self.assertNotIn("Zahlen", self.tab.js("document.querySelector('.ls-zahlen').innerText"))  # keine Überschrift
+            self.assertNotIn("Zahlen", self.tab.js("document.querySelector('.ls-zahlen').textContent"))  # keine Überschrift
 
     def test_reihenfolge_von_oben_nach_unten(self):
         with mock.patch("amw.platte.laufwerke", return_value=KNAPP):

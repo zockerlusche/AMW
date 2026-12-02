@@ -39,7 +39,7 @@ class Daten(Rundgang):
         self.assertEqual((e[self.m_fein]["art"], e[self.m_fein]["ziel"]), ("plan", {"sicht": "projektweg", "schritt": "fein", "nr": self.fein}))
 
     def test_ueberschriften(self):
-        self.oeffnen("start", "document.querySelector('#fuer-dich .fd-gruppe[data-art=plan]')")
+        self.oeffnen("fuerdich", "document.querySelector('#fuer-dich .fd-gruppe[data-art=plan]')")
         h = self.tab.js("Object.fromEntries([...document.querySelectorAll('#fuer-dich .fd-gruppe')].map(g => [g.dataset.art, g.textContent]))")
         self.assertNotIn("grob", h)                                                      # A2353: kein eigener Schritt für den Meilenstein
         self.assertIn("Pläne freigeben und starten", h["plan"])
@@ -47,18 +47,18 @@ class Daten(Rundgang):
         self.assertIn(self.m_fein, h["plan"])
 
     def test_meilenstein_noch_nicht_frei_oeffnet_die_feinplanung(self):
-        self.oeffnen("start", ZEILE.format(id=self.m_grob))
+        self.oeffnen("fuerdich", ZEILE.format(id=self.m_grob))
         tippe(self, self.m_grob)
         self.warten(f"zustand.sicht === 'projektweg' && zustand.pwSicht === 2 && zustand.pwMs === {self.grob}")
 
     def test_feinplan_oeffnet_den_meilenstein_mit_knopf(self):
-        self.oeffnen("start", ZEILE.format(id=self.m_fein))
+        self.oeffnen("fuerdich", ZEILE.format(id=self.m_fein))
         tippe(self, self.m_fein)
         self.warten(f"zustand.sicht === 'projektweg' && zustand.pwSicht === 2 && zustand.pwMs === {self.fein}"
                     f" && [...document.querySelectorAll('#inhalt button')].some(b => b.textContent === t('pjw_plan_starten', {{ n: '{self.m_fein[1:]}' }}))")
 
     def test_bilder(self):
-        self.ueberall("start", "a2222-fuer-dich", bereit=ZEILE.format(id=self.m_fein) + " && !document.getElementById('ladeanzeige')")
+        self.ueberall("fuerdich", "a2222-fuer-dich", bereit=ZEILE.format(id=self.m_fein) + " && !document.getElementById('ladeanzeige')")
 
 
 class Online(OnlineRundgang):
@@ -66,13 +66,13 @@ class Online(OnlineRundgang):
         self.grob, self.fein, self.m_grob, self.m_fein = lage(self)
 
     def test_online_der_satz_statt_sprung(self):
-        self.oeffnen("start", ZEILE.format(id=self.m_fein))
+        self.oeffnen("fuerdich", ZEILE.format(id=self.m_fein))
         tippe(self, self.m_fein)
         self.warten("document.querySelector('.fd-nur-pc')")
         satz = self.tab.js("document.querySelector('.fd-nur-pc').textContent")
         self.assertEqual(satz, f"Freigeben geht nur in der Workbench am PC: Projektweg › Feinplanung › {self.m_fein} › Plan {self.m_fein} freigeben und starten")
-        self.assertEqual(self.tab.js("zustand.sicht"), "start")                                  # kein stummer Sprung
+        self.assertEqual(self.tab.js("zustand.sicht"), "fuerdich")                                  # kein stummer Sprung
 
     def test_bilder_online(self):
-        self.ueberall("start", "a2222-online", bereit=ZEILE.format(id=self.m_fein) + " && !document.getElementById('ladeanzeige')",
+        self.ueberall("fuerdich", "a2222-online", bereit=ZEILE.format(id=self.m_fein) + " && !document.getElementById('ladeanzeige')",
                       tun=f"document.querySelector('#fuer-dich .fd-zeile[data-id=\"{self.m_fein}\"]').click()", danach="document.querySelector('.fd-nur-pc')")

@@ -16,7 +16,7 @@ class Menue(unittest.TestCase):
     def test_punkte_und_namen(self):
         nav = self.html.split('<nav id="nav">')[1].split("</nav>")[0]
         self.assertEqual(re.findall(r'<a data-sicht="(\w+)"', nav),
-                         ["start", "projektweg", "wissen", "betrieb", "einstellungen"])   # A2113: − Fragen; A1896: + Themen (W2429/W2431); A2033: + Projektweg (TL #31935, bis A2018)
+                         ["start", "fuerdich", "projektweg", "wissen", "betrieb", "einstellungen"])   # A2113: − Fragen; A1896: + Themen (W2429/W2431); A2033: + Projektweg (TL #31935, bis A2018)
         self.assertEqual(re.findall(r'<a data-sicht="(\w+)" class="im-mehr"', nav), ["betrieb", "einstellungen"])   # am Handy unter „Mehr“
         for x in ('n_start: "Leitstand"', 'n_start: "Control room"', 'n_projektweg: "Project path"', 'n_fragen: "Fragen"', 'n_planung: "Planung"', 'n_nachrichten: "Nachrichten"'):
             self.assertIn(x, self.html)

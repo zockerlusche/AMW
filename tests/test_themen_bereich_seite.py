@@ -71,7 +71,7 @@ class ThemenSeite(Rundgang):
         self.assertNotEqual(self.tab.js(f"({farbe})('dich')"), self.tab.js(f"({farbe})('arbeit')"))
 
     def test_fuer_dich_springt_zum_thema(self):
-        self.oeffnen("start", f"document.querySelector('#fuer-dich .fd-zeile[data-id=TH{self.warte}]')")      # A2113: die Zeile selbst führt hin
+        self.oeffnen("fuerdich", f"document.querySelector('#fuer-dich .fd-zeile[data-id=TH{self.warte}]')")      # A2113: die Zeile selbst führt hin
         self.tab.js(f"document.querySelector('#fuer-dich .fd-zeile[data-id=TH{self.warte}]').click()")
         self.warten("document.querySelector('.th-thema h2')?.textContent === 'Anmeldung'")
 

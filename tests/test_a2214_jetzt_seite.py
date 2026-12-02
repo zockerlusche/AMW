@@ -56,7 +56,7 @@ class Jetzt(Rundgang):
         self.assertIn("still seit 25 min", text)
         self.assertEqual(text.count("ab "), 3)                                                       # (8) jede Karte: ab wann
         self.assertIn("Halt beim Wochenlimit aufgehoben", self.tab.js("document.querySelector('.ls-ablauf').innerText"))   # (6)
-        self.assertEqual(self.tab.js("document.querySelector('.ls-zustand').dataset.zustand"), "laeuft")             # (5)
+        self.assertFalse(self.tab.js("!!document.querySelector('.ls-kopf .ls-wort')"))                              # (5) A2371: läuft – kein Wort
         leiste = self.tab.js("document.querySelector('.ls-ressourcen').innerText")
         self.assertIn("Fenster 3 laufen", " ".join(leiste.split()))
         self.assertIn("Lauf 1 läuft", " ".join(leiste.split()))
