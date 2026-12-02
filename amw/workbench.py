@@ -1772,8 +1772,8 @@ def baue_handler(port, token, netz=None):
             anfragezeit.start("GET " + self.path.split("?", 1)[0])     # A2035: ab 1 s eine Zeile in dienst.log
             try:
                 self._get()
-            finally:
-                anfragezeit.ende(getattr(self, "_code", None))
+            finally:                                         # A2156: der Strom bleibt offen – keine langsame Anfrage
+                anfragezeit.ende(getattr(self, "_code", None), None if self.path.split("?", 1)[0] != "/api/strom" else 1e9)
 
         def do_POST(self):
             anfragezeit.start("POST " + self.path.split("?", 1)[0])
@@ -1792,6 +1792,17 @@ def baue_handler(port, token, netz=None):
                 return self._senden(200, seite_, "text/html; charset=utf-8")
             if u.path == "/api/dokument/datei":
                 return self._datei(q)
+            if u.path == "/api/strom":                     # A2156: Änderungen geschickt statt alle 15 s gefragt (amw/strom.py)
+                from . import strom
+                try:
+                    con = db.verbinde(nur_lesen=True)
+                    try:
+                        pid = self._projekt(con, q)
+                    finally:
+                        con.close()
+                except kern.AmwFehler as e:
+                    return self._senden(409, {"fehler": str(e)})
+                return strom.senden(self, pid)
             if u.path.startswith("/hilfe/"):               # Bilder der Anleitungen (online: web/hilfe/, → amw web bauen)
                 name = u.path[len("/hilfe/"):]
                 m = re.fullmatch(r"([a-z0-9-]+)\.(de|en)\.json", name)      # Schritt-für-Schritt-Hilfe (doc/hilfe/, → amw/hilfen.py)

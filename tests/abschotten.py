@@ -27,6 +27,7 @@ if not os.environ.get("AMW_TEST_LOKAL"):
     os.environ["AMW_PLANER_AUS"] = "1"             # A1940: thema freigeben stößt in Tests nie einen echten Planer an
     os.environ["AMW_STAND_RUHE_S"] = "0"           # A2154: Tests schreiben und lesen sofort – die 10-s-Ruhe prüft test_stand eigens
     os.environ["AMW_STAND_WACHE"] = "aus"          # A2154: keine dauerhafte Verbindung auf die Probe-DB (Windows löscht sie sonst nicht)
+    os.environ["AMW_STROM"] = "aus"                # A2156: Seiten fragen alle 15 s wie bisher – den Strom prüfen test_strom, test_strom_seite
     os.environ["AMW_SYSTEMLAUFWERK"] = "-"         # A1921: Test-Ordner liegen auf dem Systemlaufwerk – die Sperre prüft test_platz
     atexit.register(shutil.rmtree, ORDNER, True)
 else:

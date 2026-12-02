@@ -253,6 +253,9 @@ FELDER = {
     # A2154 (D1834 §7): Seiten lesen den fertigen Stand (amw/stand.py); aus = jeder Abruf rechnet wie bisher. Wirkt sofort
     # (amw pc einstellen stand=aus) – Rückweg, bis Meilenstein 22 abgenommen ist
     "stand": (True, _wahr),
+    # A2156 (D1834 §7): die Seite bekommt Änderungen geschickt (amw/strom.py); aus = sie fragt alle 15 s wie bisher. Wirkt beim
+    # nächsten Verbinden der Seite (amw pc einstellen seite_push=aus) – Rückweg, bis Meilenstein 22 abgenommen ist
+    "seite_push": (True, _wahr),
     # Betriebsart (amw/betriebsart.py): pc | server | cloud; leer = nicht gewählt, dann gilt, was bisher lief
     "betriebsart": ("", _betriebsart),
 }
