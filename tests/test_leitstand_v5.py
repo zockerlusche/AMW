@@ -88,7 +88,7 @@ class Seite(Rundgang):
         self.assertEqual(self.tab.js("document.querySelectorAll('.ls-kopf .ls-knoepfe button').length"), 3)     # oben nur die drei Knöpfe
         self.tab.js("zeige('steuerung')")
         self.warten("zustand.sicht === 'betrieb' && document.querySelector('#bt-steuerung')")
-        rechner = self.tab.js("document.querySelector('#bt-steuerung').innerText")
+        rechner = self.tab.js("document.querySelector('#bt-steuerung').textContent")
         for teil in ("Rechner", "Sitzungen"):
             self.assertIn(teil, rechner)
         self.tab.js("zumBetrieb('gesundheit')")
