@@ -4,6 +4,12 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.214.0 – 02.12.2026 · Gebündelte Pakete
+- **Neu:** Der Dienst sichert die Datenbank einmal am Tag ab 03:00, behält 7 Sicherungen und verschiebt ältere ins Archiv.
+- **Verbessert:** Tests erben AMW_KLICK_* nicht vom umgebenden Bündel-Lauf
+- **Verbessert:** Startseite und Leitstand laden schneller: der Dienst rechnet sie nur noch einmal je Änderung.
+- **Behoben:** Ein Paket mit GRÜN des Leads fällt nicht mehr still aus dem Bündel; fehlt das Merge-OK, meldet die AMW es mit dem Befehl.
+
 ## 1.213.1 – 02.12.2026 · Seite, Texte und jede andere Workbench-Datei nehmen alle Kli
 - **Verbessert:** Seite, Texte und jede andere Workbench-Datei nehmen alle Klick-Tests mit
 
