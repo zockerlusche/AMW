@@ -210,12 +210,12 @@ const uebertragung = (() => {
     setTimeout(anbringen, 1200);                               /* die Aktion zeichnet meist neu – Marke wieder anbringen */
     clearTimeout(uhr); uhr = setTimeout(nachsehen, 2500); } };
 })();
-function neuLadenLeiste() {          // bleibt stehen, bis neu geladen wird – Eingaben auf der Seite bleiben bis dahin
-  if (document.getElementById("neu-laden")) return;
+function neuLadenLeiste(text = t("neu_laden")) {   // bleibt stehen, bis neu geladen wird – Eingaben auf der Seite bleiben bis dahin
+  if (document.getElementById("neu-laden")) return;   /* A2366: eine Leiste für beides – Neustart (A2146) und neue Version */
   const k = el("button", { class: "knopf haupt", type: "button" }, t("neu_laden_knopf"));
   k.addEventListener("click", () => location.reload());
   document.body.append(el("div", { class: "karte neu-laden", id: "neu-laden", role: "alert" },
-    el("span", {}, t("neu_laden")), k));
+    el("span", {}, text), k));
 }
 function toast(text, fehler, stand) {
   if (text.includes(t("neu_laden")) && document.getElementById("neu-laden")) return;   // steht schon oben

@@ -31,7 +31,7 @@ class SeiteVersion(Rundgang):
         self.groesse("pc")
         self.oeffnen("start")
         self.assertEqual(self.tab.js("SEITE_VERSION"), __version__)
-        self.assertIsNone(self.tab.js("document.getElementById('neue-version')"))   # gleiche Version: nichts
+        self.assertIsNone(self.tab.js("document.getElementById('neu-laden')"))   # gleiche Version: nichts
 
     def test_ruhig_laedt_still_neu_und_nur_einmal(self):
         self.groesse("pc")
@@ -40,10 +40,10 @@ class SeiteVersion(Rundgang):
         self.neue_version()
         self.tab.js("kopfAktualisieren(); true")
         self.warten("window.__alt !== true && document.readyState === 'complete' && typeof zeige === 'function'", 15)   # neu geladen
-        self.warten("!!document.getElementById('neue-version')", 20)   # die Seite trägt (im Test) weiter die alte Version: einmal, dann Leiste
+        self.warten("!!document.getElementById('neu-laden')", 20)   # die Seite trägt (im Test) weiter die alte Version: einmal, dann Leiste
         self.tab.js("window.__alt2 = true; true")
         self.tab.js("kopfAktualisieren(); true")
-        self.stabil("!!document.getElementById('neue-version')")
+        self.stabil("!!document.getElementById('neu-laden')")
         self.assertTrue(self.tab.js("window.__alt2 === true"))                       # keine Schleife
 
     def test_bearbeitet_kein_neuladen_nur_leiste(self):
@@ -55,11 +55,11 @@ class SeiteVersion(Rundgang):
                 lage = self.tab.js(LAGE)
                 with mock.patch("amw.__version__", "999.0.0"):        # nur in diesem Durchgang – sonst lädt das nächste Öffnen still neu
                     self.tab.js("kopfAktualisieren(); true")
-                    self.warten("!!document.getElementById('neue-version')", 10)
+                    self.warten("!!document.getElementById('neu-laden')", 10)
                     self.assertTrue(self.tab.js("window.__alt === true"), g)                               # nicht neu geladen
                     self.assertEqual(self.tab.js("document.querySelector('.probe-feld').value"), "halb", g)  # die Eingabe bleibt
-                    self.assertIn("999.0.0", self.tab.js("document.getElementById('neue-version').textContent"), g)
-                    self.assertEqual(self.tab.js("getComputedStyle(document.getElementById('neue-version')).position"), "fixed", g)
+                    self.assertIn("999.0.0", self.tab.js("document.getElementById('neu-laden').textContent"), g)
+                    self.assertEqual(self.tab.js("getComputedStyle(document.getElementById('neu-laden')).position"), "fixed", g)
                     self.assertEqual(self.tab.js(LAGE), lage, g)                                            # nichts verschoben
 
 

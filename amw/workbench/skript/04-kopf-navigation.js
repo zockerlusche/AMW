@@ -155,19 +155,19 @@ function neuerStandLeiste() {
 }
 /* A2366 (Marcel 18:30, D2624): ein Tab von vor dem Release lief mit dem alten Skript weiter – „v1.211.1“ kam vom Dienst, die Seite
    zeichnete aber noch nach dem alten Weg. Weicht die Version des Dienstes von der dieser Seite ab: still neu laden, wenn nichts stört
-   (kein Fokus in einem Feld, nichts bearbeitet, kein Dialog, nichts markiert); sonst eine ruhige Leiste oben, die nichts verschiebt.
+   (kein Fokus in einem Feld, nichts bearbeitet, kein Dialog, nichts markiert); sonst die Leiste „Neu laden“ (dieselbe wie A2146).
+   Steht diese Leiste schon, hat der Nutzer die Wahl – dann kein stilles Neuladen.
    Nur am PC – die Online-Seite wird eigens ausgeliefert und hat ihre eigene Version (Web v…). */
 function versionPruefen(v) {
   if (API || !v || SEITE_VERSION === "__AMW_" + "VERSION__" || v === SEITE_VERSION) return;
+  if (document.getElementById("neu-laden")) return;
   let schonEinmal = false;                               /* höchstens einmal je Version still neu laden – nie eine Schleife */
   try { schonEinmal = sessionStorage.getItem("amw-neu-geladen") === v; } catch (e) {}
   if (!schonEinmal && stoerfrei() && !imAblauf() && !haeltGedrueckt()) {
     try { sessionStorage.setItem("amw-neu-geladen", v); } catch (e) {}
     location.reload(); return;
   }
-  if (document.getElementById("neue-version")) return;
-  const k = el("button", { class: "knopf haupt", type: "button", onclick: () => location.reload() }, t("neu_laden_knopf"));
-  document.body.append(el("div", { class: "karte neu-laden", id: "neue-version", role: "status" }, el("span", {}, t("neue_version", { x: v })), k));
+  neuLadenLeiste(t("neue_version", { x: v }));
 }
 function frischZeichnen(dialogErlaubt = false) {
   if (haeltGedrueckt()) { setTimeout(() => frischZeichnen(dialogErlaubt), 200); return; }
