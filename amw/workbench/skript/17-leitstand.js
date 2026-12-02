@@ -105,6 +105,77 @@ function lsZahlen(d, l, s) {
       e.reset_utc ? t("lst_z_reset", { x: tag(e.reset_utc) }) : null].filter(Boolean).join(" · ")),
     wert(k ? t("lst_z_kosten_heute", { x: lsDollar(k.heute) }) : "–", k ? t("lst_z_kosten_woche", { x: lsDollar(k.woche) }) : null));
 }
+/* A2372 (D2646 F6, W2546): die AMW-Karte – Ziel, Kette Start › Bündeln › Test › Freigabe › Live, Runden-Leiste, Herzschlag (Ich-Sätze
+   mit Bezug M › TH › A, feste Höhe), Entscheidungen · Schritte, Maschinenraum. Daten: l.amw aus /api/leitstand (leitstand_amw.karte).
+   Die 30-s-Aufsicht schreibt keinen Zeitpunkt: kein Countdown, das Herz schlägt bei einem neuen Satz (F5429 A). */
+const LS_AMW_ZEILEN = () => (matchMedia("(max-width: 760px)").matches ? 5 : 8);
+const LS_AMW_RUNDE = { verteilen: 9, pruefen: 7, buendel: 21, schlange: 5, wecken: 11, planen: 26, waechter: 19 };   /* Gruppe → Runde (0-basiert) */
+function lsAmwSatz(z) {
+  const w = { ...(z.w || {}) };
+  if (w.bis) w.bis = lsUhr(w.bis);
+  return t("amw_s_" + z.art, w);
+}
+function lsAmwKette(a) {
+  const K = a.kette || [], hat = s => K.find(x => x.schritt === s), anstoss = hat("angestossen"), zus = hat("zusammengesetzt");
+  const g = (k, text, tip) => el("span", { class: "ls-glied " + k, title: tip || "" }, text), pf = () => el("span", { class: "ls-pfeil" }, "›");
+  const ok = (s, text) => (hat(s) ? "✓ " : "") + text, w = a.wartet;
+  const start = a.offen || anstoss && !w ? g(anstoss ? "fertig" : "jetzt", ok("angestossen", t("amw_k_start")), anstoss?.grund)
+    : g("", t("amw_k_start") + (w ? ` ${w.bereit}/${w.n}` : ""), w ? t("amw_tip_wartet", { k: w.bereit, n: w.n }) : "");
+  let test;
+  const gl = hat("gesamtlauf"), tl = a.test || {};
+  if (gl) test = g(gl.rc === 0 ? "fertig" : "rot", (gl.rc === 0 ? "✓ " : "") + t("amw_k_test"), `L${gl.lauf} · ${lsUhr(gl.zeit)}`);
+  else if (tl.lauf) {
+    const lief = Math.max(0, Math.round((Date.now() - Date.parse(tl.start_utc)) / 60000));
+    test = g("jetzt", tl.gesamt ? t("amw_k_test_n", { n: tl.n, g: tl.gesamt }) : tl.ueblich_min && lief < tl.ueblich_min ? t("amw_k_test_rest", { x: lsDauer(tl.ueblich_min - lief) })
+      : t("amw_k_test_lief", { x: lsDauer(lief) }), `L${tl.lauf} · ${lsUhr(tl.start_utc)}` + (tl.ueblich_min ? " · " + t("amw_tip_ueblich", { x: lsDauer(tl.ueblich_min) }) : ""));
+  } else test = g(a.offen && zus ? "jetzt" : "", t("amw_k_test"));
+  const teilen = hat("teil") || hat("geteilt") ? [g(hat("geteilt") ? "fertig" : "rot", ok("geteilt", t("amw_k_teilen"))), pf()] : [];
+  return el("div", { class: "ls-kette" },
+    start, pf(), g(zus ? "fertig" : "", ok("zusammengesetzt", t("amw_k_buendeln")) + (zus ? ` ${(zus.aufgaben || []).length}` : ""),
+      zus ? `${zus.version}: ${(zus.aufgaben || []).map(x => "A" + x).join(", ")}` : ""), pf(),
+    test, pf(), ...teilen, g(hat("freigabe") ? "fertig" : "", ok("freigabe", t("amw_k_freigabe"))), pf(),
+    g(hat("ausgeliefert") ? "fertig" : "", ok("ausgeliefert", t("amw_k_live")), hat("ausgeliefert") ? lsUhr(hat("ausgeliefert").zeit) : ""));
+}
+function lsAmwListe(a, art, n) {
+  const quelle = art === "schritte" ? (a.schritte || []) : (a.herzschlag || []);
+  return [...Array(n).keys()].map(i => { const z = quelle[i];
+    if (!z) return el("li", { class: "leer" }, " ");
+    const s = lsAmwSatz(z);
+    return el("li", { class: z.schritt ? "schritt" : "" }, el("span", { class: "zeit" }, lsUhr(z.zeit)), el("span", { class: "bezug", title: z.bezug || "" }, z.bezug || ""),
+      el("span", { class: "satz", title: s }, s), el("span", { class: "art" }, t("amw_g_" + z.gruppe))); });
+}
+function lsAmw(d, a, status) {
+  if (!a) return el("section", { class: "karte ls-amw platz" });
+  const ziel = a.offen ? el("div", { class: "ls-ziel" }, t("amw_ziel", { v: a.ziel?.version || "" }))
+    : el("div", { class: "ls-ziel" }, t("amw_ziel_naechste"), a.ziel?.letzte_utc ? el("small", {}, t("amw_spaetestens", { x: lsUhr(Date.parse(a.ziel.letzte_utc) + (a.ziel.x_h || 3) * 3600000) })) : null);
+  const namen = t("amw_runden").split("|"), taten = new Set((a.herzschlag || []).filter(z => Date.now() - Date.parse(z.zeit) <= 1800000).map(z => LS_AMW_RUNDE[z.gruppe]));
+  const art = zustand.amwArt || "herz", n = LS_AMW_ZEILEN();
+  const liste = el("ul", { class: "ls-herz-liste", style: `height:${n * 30}px` }, ...lsAmwListe(a, art, n));
+  const knopf = (k, text) => el("button", { type: "button", class: art === k ? "an" : "", onclick: e => {
+    zustand.amwArt = k; [...e.target.parentNode.children].forEach(b => b.classList.toggle("an", b === e.target)); liste.replaceChildren(...lsAmwListe(a, k, n)); } }, text);
+  const neu = a.herzschlag?.[0]?.zeit, schlag = !!neu && zustand.amwHerz && zustand.amwHerz !== neu;
+  zustand.amwHerz = neu || zustand.amwHerz;
+  const wort = lsWort(d, status);
+  return el("section", { class: "karte ls-amw" },
+    el("div", { class: "ls-amw-kopf" }, el("span", { class: "ls-herz" + (schlag ? " schlag" : "") }), el("span", { class: "ls-lbl" }, t("amw_titel")), wort,
+      el("span", { class: "ls-takt" }, t("amw_stand", { x: lsUhr(new Date()) }))),
+    ziel, lsAmwKette(a),
+    el("div", { class: "ls-runden" }, ...namen.map((x, i) => el("i", { class: taten.has(i) ? "akt" : "", title: x }))),
+    el("div", { class: "ls-runden-txt" }, el("span", {}, t("amw_aufsicht", { n: taten.size })), el("span", {}, "")),
+    el("div", { class: "ls-live-kopf" }, el("span", { class: "ls-lbl" }, t("amw_herzschlag")),
+      el("span", { class: "ls-schalter" }, knopf("herz", t("amw_entscheidungen")), knopf("schritte", t("amw_schritte")))),
+    liste,
+    el("div", { class: "ls-amw-unter" }, el("button", { type: "button", class: "ls-maschinenraum", onclick: () => lsMaschinenraum(a) }, t("amw_maschinenraum"))));
+}
+function lsMaschinenraum(a) {
+  const B = a.bahnen || {};
+  const bahn = (k, z) => el("div", { class: "ls-bahn" }, el("b", {}, t("amw_mr_" + k)), el("small", {}, t("amw_mr_" + k + "_txt")),
+    el("small", {}, z ? t("amw_mr_zuletzt", { x: lsUhr(z) }) : z === null ? t("amw_mr_luecke") : null));
+  lsFenster(t("amw_mr_titel"), [],
+    el("div", { class: "ls-bahnen" }, bahn("sekunde", B.sekunde), bahn("aufsicht", null), bahn("zehn", B.zehn), bahn("faeden", B.faeden)),
+    el("div", { class: "ls-mr-log" }, ...(a.schritte || []).map(z => el("div", {}, el("span", { class: "zeit" }, `${lsUhr(z.zeit)}  ${z.bezug ? z.bezug + "  " : ""}`),
+      el("span", { class: z.schritt ? "leise" : "" }, lsAmwSatz(z))))));
+}
 function lsFortschritt(f) {
   if (!f) return el("div", { class: "ls-fort platz" }, el("div", { class: "ls-zahl" }, "…"), el("div", { class: "ue-spur" }, el("i")));
   const v = f.verzug_tage;
@@ -470,7 +541,8 @@ async function sichtLeitstand(d, m) {
   const warn = el("div", { class: "ls-warn-platz" }, lsWarnungen(d, null) || ""), zahlen = el("div", { class: "ls-zahlen-platz" }, lsZahlen(d, null, null));
   const sys = el("div", { class: "ls-sys-platz" }, lsSystem(d, null));
   const zwei = el("div", { class: "ls-zwei" }), luecke = el("div");
-  m.append(pz, warn, lsFuerZeile(d), zahlen, leer, lsAgenten(d) || "", ress, sys, ablauf, zwei, luecke, rest);
+  const amw = el("div", { class: "ls-amw-platz" }, lsAmw(d, null, null));            /* A2372: AMW-Karte neben dem Team */
+  m.append(pz, warn, lsFuerZeile(d), zahlen, el("div", { class: "ls-amw-reihe" }, amw, lsAgenten(d) || ""), leer, ress, sys, ablauf, zwei, luecke, rest);
   const sysHolen = lsSystemDaten().catch(e => ({ fehler: e.message || String(e) }));   /* gleichzeitig mit /api/leitstand */
   if ((d.halt || []).length) holen("/api/pause").then(p => { if (zustand.sicht !== "start") return; pz.replaceChildren(...[lsPause(p)].filter(Boolean)); lsPauseKacheln(p); })
     .catch(() => {});                                /* A2190: nur bei Halt fragen – ohne Pause ändert sich nichts */
@@ -490,6 +562,7 @@ async function sichtLeitstand(d, m) {
   if (!l.fortschritt?.gesamt) { try { pw = await holen("/api/projektweg"); } catch (e) {} }
   if (zustand.sicht !== "start") return;
   zahlen.replaceChildren(lsZahlen(d, l, sOk));
+  amw.replaceChildren(lsAmw(d, l.amw, sOk?.status));
   leer.replaceChildren(...[lsLeer(l, pw)].filter(Boolean));
   ress.replaceChildren(lsRessourcen(d, l));
   ablauf.replaceChildren(lsAblauf(l));

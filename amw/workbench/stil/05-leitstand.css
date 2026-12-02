@@ -147,3 +147,51 @@ button.ls-kz:hover { border-color: var(--linie2); }
   .ls-zahlen b { font-size: 15px; }
   .ls-zahlen span { white-space: normal; min-height: 2.9em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 }
+/* A2372 (D2646 F6): AMW-Karte – jede Zeile einzeilig mit fester Höhe, nichts rückt; links die AMW, rechts das Team */
+.ls-amw-reihe { display: grid; grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); gap: 14px; align-items: start; margin: 0 0 10px; }
+.ls-amw-reihe > .ls-block { margin: 0; }
+.ls-amw { padding: 14px 16px; margin: 0; border-color: color-mix(in srgb, var(--bernstein) 40%, var(--linie)); }
+.ls-amw, .ls-amw.platz { height: 484px; box-sizing: border-box; overflow: hidden; }   /* fest: Platzhalter und Karte gleich hoch (8 Zeilen) */
+.ls-amw-kopf { display: flex; align-items: center; gap: 10px; height: 22px; }
+.ls-amw-kopf .ls-lbl { margin: 0; }
+.ls-herz { width: 11px; height: 11px; border-radius: 50%; background: var(--gruen); flex: 0 0 auto; }
+.ls-herz.schlag { animation: ls-schlag .6s ease-out; }
+@keyframes ls-schlag { 0% { transform: scale(1.6); box-shadow: 0 0 0 0 color-mix(in srgb, var(--gruen) 60%, transparent); } 100% { transform: scale(1); box-shadow: 0 0 0 10px transparent; } }
+.ls-takt { margin-left: auto; font-size: 12.5px; color: var(--leise); white-space: nowrap; }
+.ls-ziel { margin: 8px 0 2px; font: 600 18px var(--titel); letter-spacing: .02em; height: 26px; line-height: 26px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ls-ziel small { font: 400 13px var(--text); color: var(--leise); margin-left: 8px; }
+.ls-kette { display: flex; flex-wrap: nowrap; gap: 6px; align-items: center; margin: 8px 0 2px; height: 28px; overflow: hidden; }
+.ls-glied { padding: 4px 10px; border: 1px solid var(--linie2); border-radius: 999px; font: 500 12.5px var(--titel); letter-spacing: .03em; color: var(--leise); white-space: nowrap; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+.ls-glied.fertig { color: var(--gruen); border-color: color-mix(in srgb, var(--gruen) 55%, var(--linie)); }
+.ls-glied.jetzt { color: var(--tinte); border-color: var(--bernstein); background: var(--bernstein-weich); }
+.ls-glied.rot { color: var(--rot); border-color: var(--rot); }
+.ls-pfeil { color: var(--sehrleise); }
+.ls-runden { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; margin: 12px 0 4px; height: 9px; }
+.ls-runden i { display: block; background: var(--linie); border-radius: 1px; }
+.ls-runden i.akt { background: var(--bernstein); }
+.ls-runden-txt { display: flex; justify-content: space-between; font-size: 12px; color: var(--sehrleise); height: 18px; line-height: 18px; white-space: nowrap; overflow: hidden; }
+.ls-live-kopf { display: flex; align-items: center; gap: 10px; margin: 14px 0 6px; height: 24px; }
+.ls-live-kopf .ls-lbl { margin: 0; }
+.ls-schalter { display: inline-flex; border: 1px solid var(--linie2); border-radius: 4px; overflow: hidden; margin-left: auto; }
+.ls-schalter button { background: none; border: 0; color: var(--leise); padding: 3px 10px; font: 600 12px var(--titel); letter-spacing: .04em; cursor: pointer; }
+.ls-schalter button.an { background: var(--flaeche2); color: var(--tinte); }
+.ls-herz-liste { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--linie); overflow: hidden; }
+.ls-herz-liste li { height: 30px; box-sizing: border-box; display: grid; grid-template-columns: 44px 156px minmax(0, 1fr) auto; gap: 8px; align-items: center; border-bottom: 1px solid var(--linie); font-size: 13.5px; white-space: nowrap; overflow: hidden; }
+.ls-herz-liste .zeit, .ls-mr-log .zeit { font: 12px var(--mono); color: var(--sehrleise); }
+.ls-herz-liste .bezug { font: 11px var(--mono); color: var(--bernstein); overflow: hidden; text-overflow: ellipsis; }
+.ls-herz-liste .satz { overflow: hidden; text-overflow: ellipsis; }
+.ls-herz-liste .art { font: 500 10.5px var(--titel); letter-spacing: .08em; text-transform: uppercase; color: var(--sehrleise); }
+.ls-herz-liste li.schritt .satz { color: var(--sehrleise); }
+.ls-amw-unter { display: flex; margin-top: 10px; height: 20px; align-items: center; }
+.ls-maschinenraum { margin-left: auto; color: var(--bernstein); font: 600 13px var(--titel); background: none; border: 0; cursor: pointer; padding: 0; }
+.ls-bahnen { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+.ls-bahn { padding: 10px; border: 1px solid var(--linie); border-radius: 6px; background: var(--grund); }
+.ls-bahn b { display: block; font: 600 13px var(--titel); }
+.ls-bahn small { display: block; color: var(--leise); font-size: 12px; margin-top: 4px; }
+.ls-mr-log { font-size: 12.5px; line-height: 1.7; max-height: 50vh; overflow: auto; }
+@media (max-width: 760px) {
+  .ls-amw-reihe { grid-template-columns: 1fr; }
+  .ls-amw, .ls-amw.platz { height: 394px; }                                    /* 5 Zeilen */
+  .ls-herz-liste li { grid-template-columns: 44px minmax(0, 1fr); } .ls-herz-liste .bezug, .ls-herz-liste .art { display: none; }
+  .ls-bahnen { grid-template-columns: 1fr 1fr; }
+}

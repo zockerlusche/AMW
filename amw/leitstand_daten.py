@@ -39,8 +39,8 @@ WARUM_SONST = "gesperrt"
 
 
 def daten(con, pid, jetzt=None):
-    """{"fortschritt", "zuletzt", "jetzt", "als_naechstes", "entscheidungen", "haengt", "lead_aufgaben", "zeitplan"} eines Projekts – Aufbau: Kopf dieses Moduls."""
-    from . import leadaufgaben
+    """{"fortschritt", "zuletzt", "jetzt", "als_naechstes", "entscheidungen", "haengt", "lead_aufgaben", "zeitplan", "amw"} eines Projekts – Aufbau: Kopf dieses Moduls."""
+    from . import leadaufgaben, leitstand_amw
     uhr = jetzt or datetime.datetime.now(UTC)
     with einmal.merken(con):                             # Zeitplan und Prognose rechnen dieselbe Reihenfolge nur einmal
         mensch = kern.entwickler_name(con, pid)
@@ -56,7 +56,8 @@ def daten(con, pid, jetzt=None):
                 "entscheidungen": _entscheidungen(con, pid),
                 "haengt": _haengt(con, pid, mensch, uhr),
                 "lead_aufgaben": leadaufgaben.fuer_seite(con, pid),      # A2170: was der Lead nacheinander abarbeitet
-                "zeitplan": _zeitplan(boegen, prognose)}
+                "zeitplan": _zeitplan(boegen, prognose),
+                "amw": leitstand_amw.karte(con, pid)}                    # A2372: die AMW-Karte (eigenes Modul, eigene feste Abfragen)
 
 
 def _haengt(con, pid, mensch, uhr):

@@ -30,7 +30,8 @@ gelöst. Ein Ablauf, der eine fremde lebende Sperre vorfindet, fasst nichts an (
 
 Ereignisse (plan_ereignis, kein Schema): buendel_auslieferung {"schritt", …} – angestossen, zusammengesetzt, gesamtlauf, freigabe
 (die Marke: zweig, sha, lauf, aufgaben), teil (A2294: Stand eines Teil-Laufs mit sha und aufgaben), ausgeliefert, bereit, geteilt,
-abgebrochen; buendel_befund {"aufgabe", "art": konflikt|rot, …}; buendel_ablauf (die Sperre, A2294).
+abgebrochen; buendel_befund {"aufgabe", "art": konflikt|rot, …}; buendel_ablauf (die Sperre, A2294); buendel_wartet {"bereit", "n"}
+(A2372: eine Runde ohne Anstoß, nur wenn sich die Zahl geändert hat).
 """
 import calendar
 import json
@@ -44,6 +45,7 @@ import time
 from . import db, kern
 
 ART, BEFUND, SPERRE = "buendel_auslieferung", "buendel_befund", "buendel_ablauf"
+WARTET = "buendel_wartet"                       # A2372 (L2): Runde ohne Anstoß, {"bereit", "n"} – nur bei Änderung
 PULS_S, PULS_TOT_S, START_S = 60, 15 * 60, 180   # A2294: Herzschlag; ohne ihn so lange gilt ein Ablauf als tot; so lange darf der Start dauern
 SCHALTER = "buendel_ausliefern"
 BUENDEL_GRUND = "stapel:buendel"              # A2124: GRÜN im Bündelbetrieb – die Aufgabe wartet still auf das Bündel
@@ -402,6 +404,7 @@ def runde(con, jetzt=None, starten=None):
             continue
         bereit = [p["id"] for p in buendel_zusammensetzen.kandidaten(con, pid) if not p.get("befund")]   # A2124: Befund offen zählt nicht
         if not bereit:
+            wartet_merken(con, pid, 0)
             continue
         startklar = {z["agent"] for z in reihenfolge.berechnen(con, pid) if z["zustand"] == "startklar" and z["agent"]}
         blockierend = [r[0] for r in con.execute("SELECT DISTINCT d.vor FROM abhaengigkeit d JOIN aufgabe n ON n.id = d.nach"
@@ -411,7 +414,25 @@ def runde(con, jetzt=None, starten=None):
         if e["buendeln"]:
             anstossen(con, pid, "AMW", e["text"], starten)
             aus.append(f"P{pid}: Bündel angestoßen – {e['text']}")
+        else:
+            wartet_merken(con, pid, len(bereit))
     return aus
+
+
+def wartet_merken(con, pid, bereit):
+    """A2372 (Lücke L2): eine Runde ohne Anstoß als Ereignis buendel_wartet {"bereit", "n"} – nur, wenn sich „k von n bereit“ seit dem
+    letzten geändert hat (die Runde läuft oft; die AMW-Karte zeigt „wartet, k von n Paketen bereit“)."""
+    from . import buendel_ausloeser
+    n = buendel_ausloeser.einstellung(con, pid)["n"]
+    r = con.execute("SELECT text FROM plan_ereignis WHERE projekt_id = ? AND art = ? ORDER BY id DESC LIMIT 1", (pid, WARTET)).fetchone()
+    try:
+        alt = json.loads(r[0]) if r else None
+    except ValueError:
+        alt = None
+    if alt == {"bereit": bereit, "n": n}:
+        return False
+    _ereignis(con, pid, WARTET, bereit=bereit, n=n)
+    return True
 
 
 # --- Der Ablauf (eigener Prozess) -----------------------------------------------------------------------------------------------
