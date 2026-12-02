@@ -90,3 +90,120 @@ class Lauf(tt.LaufGrund):
         self.assertEqual(rc, 0, aus)
         self.assertIn("Ran 5 tests", aus)
         self.assertNotIn("Klick-Tests nur", aus)
+
+
+class NachRot(Lauf):
+    """Marcel 02.12. 06:56 (TH167): nach rotem Gesamtlauf und Nachbesserung rechnet der nächste Lauf die schnellen Tests ganz und
+    von den Klick-Tests nur die roten Module und die der seit dem roten Stand geänderten Dateien (AMW_KLICK_ROT; Vergleich direkt
+    mit dem roten Stand – das Bündel wird neu zusammengesetzt, der rote Stand ist kein Vorfahr)."""
+
+    def test_rote_und_seit_dem_roten_stand_geaenderte(self):
+        self.datei("test_schnell.py", tt.GRUEN)
+        for name, sicht in (("betrieb", "betrieb"), ("start", "start"), ("projektweg", "projektweg")):
+            self.datei(f"test_{name}_seite.py", KLICK.replace("pass", f"open('lief-{name}', 'w').close()") + f"# '{sicht}'\n")
+        skript = os.path.join(self.ordner.name, "amw", "workbench", "skript")
+        os.makedirs(skript)
+        for name, text in (("13-betrieb.js", "function sichtBetrieb() {}\n"), ("08-wissen.js", "function sichtProjektweg() {}\n")):
+            with open(os.path.join(skript, name), "w", encoding="utf-8") as f:
+                f.write(text)
+        with open(os.path.join(self.ordner.name, ".gitignore"), "w", encoding="utf-8") as f:
+            f.write("dauer.json\nlief-*\n__pycache__/\n")
+        self.git("init", "-q")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "main")
+        kopf = lambda: subprocess.run(["git", "-C", self.ordner.name, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+        main = kopf()
+        with open(os.path.join(skript, "13-betrieb.js"), "a", encoding="utf-8") as f:
+            f.write("// Paket\n")
+        self.git("commit", "-qam", "Bündel (rot)")
+        rot = kopf()
+        self.git("checkout", "-q", main)                                                   # neu zusammengesetzt: gleiches Paket …
+        with open(os.path.join(skript, "13-betrieb.js"), "a", encoding="utf-8") as f:
+            f.write("// Paket\n")
+        with open(os.path.join(skript, "08-wissen.js"), "a", encoding="utf-8") as f:   # … plus Nachbesserung
+            f.write("// Nachbesserung\n")
+        self.git("commit", "-qam", "Bündel (nachgebessert)")
+        with mock.patch.dict(os.environ, {"AMW_KLICK_BASIS": rot, "AMW_KLICK_ROT": "test_start_seite"}):
+            rc, aus = self.lauf(2)
+        self.assertEqual(rc, 0, aus)
+        lief = {n for n in ("betrieb", "start", "projektweg") if os.path.exists(os.path.join(self.ordner.name, f"lief-{n}"))}
+        self.assertEqual(lief, {"start", "projektweg"}, aus)                               # rot + nachgebessert, nicht das Unveränderte
+        self.assertIn("rot im letzten Lauf: test_start_seite", aus)
+        self.assertIn("Ran 5 tests", aus)                                                  # 3 schnelle + 2 Klick
+
+
+class BuendelNachRot(tt.LaufGrund):
+    """Das Bündel findet den roten Vorgänger selbst: letzter Gesamtlauf eines Bündels, rot (nicht Frist), mit Stand und Ausgabe."""
+
+    def setUp(self):
+        super().setUp()
+        from amw import db, kern
+        self.db, self.kern = db, kern
+        u = mock.patch.dict(os.environ, {"AMW_DB": os.path.join(self.ordner.name, "amw.db")})
+        u.start()
+        self.addCleanup(u.stop)
+        self.con = db.anlegen(os.environ["AMW_DB"])
+        self.addCleanup(self.con.close)
+        with db.schreiben(self.con):
+            self.pid = db.einfuegen(self.con, "projekt", name="P", angelegt_utc=db.jetzt(), einstellungen="{}")
+        kern.agent_neu(self.con, self.pid, "TL", rolle="lead")
+        self.befehl = ["python -X utf8 -m amw.testlauf"]
+
+    def lauf_rot(self, rc, titel="Gesamtlauf Bündel 1.2.3 buendel-1.2.3@aaaaaaaa", ausgabe=None, befehl=None):
+        from amw import betrieb
+        pfad = os.path.join(self.ordner.name, f"aus-{rc}-{len(os.listdir(self.ordner.name))}.txt")
+        with open(pfad, "w", encoding="utf-8") as f:
+            f.write(ausgabe if ausgabe is not None else
+                    "======\nFAIL: test_knopf (test_betrieb_seite.S.test_knopf)\n------\nAssertionError: x\n\n"
+                    "=== Wiederholung – noch rot: test_betrieb_seite\nFAILED (failures=1)\n")
+        lid = betrieb.lauf_start(self.con, self.pid, "TL", titel, warten=True, speicher_frei=32.0, braucht_gb=1, befehl=befehl or self.befehl,
+                                 ordner=self.ordner.name, ergebnis_datei=pfad, waechter=2 ** 22 + 7)
+        with self.db.schreiben(self.con):
+            self.con.execute("UPDATE lauf SET status = 'fertig', rc = ?, ergebnis = ? WHERE id = ?",
+                             (rc, f"rc {rc} · Stand {'a' * 40} sauber · Ausgabe: {pfad}", lid))
+        return lid
+
+    def test_letzter_roter_gesamtlauf_des_buendels(self):
+        from amw import buendel
+        self.assertIsNone(buendel.nach_rot(self.con, self.pid, self.befehl))
+        lid = self.lauf_rot(1)
+        self.assertEqual(buendel.nach_rot(self.con, self.pid, self.befehl), {"lauf": lid, "sha": "a" * 40, "rot": ["test_betrieb_seite"]})
+        self.lauf_rot(1, titel="Klick-Test der Nacht (voll) main@aaaaaaaa")                # Nachtlauf zählt nicht
+        self.assertEqual(buendel.nach_rot(self.con, self.pid, self.befehl)["lauf"], lid)
+
+    def test_gruen_frist_oder_ohne_rote_module_heisst_alle(self):
+        from amw import buendel
+        self.lauf_rot(1)
+        self.lauf_rot(0)
+        self.assertIsNone(buendel.nach_rot(self.con, self.pid, self.befehl))               # danach grün
+        self.lauf_rot(124)
+        self.assertIsNone(buendel.nach_rot(self.con, self.pid, self.befehl))               # Frist: Stand unklar
+        self.lauf_rot(1, ausgabe="Traceback …\nImportError: kaputt\n")
+        self.assertIsNone(buendel.nach_rot(self.con, self.pid, self.befehl))               # rot ohne erkennbares Modul
+
+    def test_gesamtlauf_rechnet_nach_rot_mit_rotem_stand_als_basis(self):
+        from amw import betrieb, buendel
+        self.lauf_rot(1)
+        sah = {}
+
+        def run(befehl, **k):
+            sah.update({x: k["env"].get(x) for x in ("AMW_KLICK_BASIS", "AMW_KLICK_ROT")})
+            return mock.Mock(returncode=0)
+        baum = os.path.join(self.ordner.name, "baum")
+        os.makedirs(baum)
+        lid = betrieb.lauf_start(self.con, self.pid, "TL", "x", warten=True, speicher_frei=32.0, braucht_gb=1, waechter=2 ** 22 + 7)
+        with self.db.schreiben(self.con):
+            self.con.execute("UPDATE lauf SET status = 'laeuft' WHERE id = ?", (lid,))
+        with mock.patch.object(buendel, "einstellungen", return_value={"gesamtlauf_befehl": self.befehl[0]}), \
+                mock.patch.object(betrieb, "pruefstand", return_value=("main", "c" * 40, True)), \
+                mock.patch.object(betrieb, "lauf_uebernehmen", return_value=True), \
+                mock.patch.object(betrieb, "lauf_start", return_value=lid), mock.patch.object(buendel.subprocess, "run", run):
+            buendel.gesamtlauf_rechnen(self.con, self.pid, baum, "c" * 40, "Gesamtlauf Bündel 1.2.4 x@cccccccc", None, lambda s: None)
+        self.assertEqual(sah, {"AMW_KLICK_BASIS": "a" * 40, "AMW_KLICK_ROT": "test_betrieb_seite"})
+        sah.clear()
+        with mock.patch.object(buendel, "einstellungen", return_value={"gesamtlauf_befehl": self.befehl[0]}), \
+                mock.patch.object(betrieb, "pruefstand", return_value=("main", "c" * 40, True)), \
+                mock.patch.object(betrieb, "lauf_uebernehmen", return_value=True), \
+                mock.patch.object(betrieb, "lauf_start", return_value=lid), mock.patch.object(buendel.subprocess, "run", run):
+            buendel.gesamtlauf_rechnen(self.con, self.pid, baum, "c" * 40, "Klick-Test der Nacht", None, lambda s: None, klick_basis=None)
+        self.assertEqual(sah, {"AMW_KLICK_BASIS": None, "AMW_KLICK_ROT": None})               # Nachtlauf: alle Klick-Tests
