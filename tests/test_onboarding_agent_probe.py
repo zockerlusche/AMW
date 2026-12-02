@@ -75,7 +75,7 @@ class Felder(unittest.TestCase):
         self.assertTrue(self.w.feld_vorschlagen("name", "Sternenfall", "aus idee.md")["ok"])
         self.assertEqual(self.w.felder["name"], "")                                          # übernehmen klickt der Mensch
         self.assertEqual(self.w.felder_lesen()["vorschlaege"]["name"]["wert"], "Sternenfall")
-        for feld, wert in (("kennung", "sternenfall"), ("name", ""), ("lage", "fr"), ("gibtsnicht", "x"),   # A2347: nur die Maske
+        for feld, wert in (("kennung", "Stern Fall"), ("name", ""), ("lage", "fr"), ("gibtsnicht", "x"),   # A2347: nur die Maske
                            ("projektordner", "relativ\\ordner")):
             self.assertFalse(self.w.feld_vorschlagen(feld, wert)["ok"], f"{feld}={wert}")
 
