@@ -17,9 +17,13 @@ function obStandLesen(text) {
   const s = z.length ? z[0].trim().match(OB_STAND) : null;
   return s ? { stand: { frage: +s[1], offen: +s[2] }, text: z.slice(1).join("\n").trim() } : { stand: null, text: String(text || "") };
 }
-function onboardingAnsicht(weg, { zurueck, weiter, abbrechen }) {
+/* A2342 (TH177 F6 P5d, F8): nach dem Anlegen öffnet der Assistent dieselbe Ansicht mit co = { uid, wahl, app, fertig } – derselbe
+   Chat, darunter die Wahl 1/2/3 (Wörter von der Rückseite, co_wahl_zeilen) und die Claude Desktop-App als zweiter Weg. Bei 3 ist
+   der Agent der Co für das Konzept: rechts stehen Projekt (nur lesen) und die Themen, die er über die AMW anlegt. */
+function onboardingAnsicht(weg, { zurueck, weiter, abbrechen, co = null }) {
   const SPEICHER = "amw-onboarding-" + weg;                       /* dieselbe Sitzung nach Schließen und Wiederöffnen (Verlauf bleibt) */
-  let z = null, warten = false, gezeigt = 0, offen = null, nachsehen = null;
+  let z = null, warten = false, gezeigt = 0, offen = null, nachsehen = null, coWahlKasten = null;
+  const alsCo = () => z?.rolle === "co";
   const api = (aktion, daten = {}) => schicken("/api/onboarding/" + aktion, { id: z?.id, ...daten });
 
   /* --- links: Chat ------------------------------------------------------------------------------------------------- */
@@ -78,9 +82,31 @@ function onboardingAnsicht(weg, { zurueck, weiter, abbrechen }) {
     return kasten;
   };
   const rechts = el("section", { class: "ob-felder", "aria-label": t("ob_felder") });
+  const themenListe = el("ul", { class: "ob-themen-liste" });
+  const themenKasten = el("div", { class: "ob-themen", hidden: true }, el("h4", {}, t("ob_themen")), themenListe);
   const felderBauen = m => {
     maske = m;
-    rechts.replaceChildren(...m.flatMap(s => [el("h4", {}, obWort(s.titel)), ...s.felder.map(feldBauen)]));
+    rechts.replaceChildren(...m.flatMap(s => [el("h4", {}, obWort(s.titel)), ...s.felder.map(feldBauen)]), themenKasten);
+  };
+  const themenZeichnen = l => {                                   /* A2342: an Ort und Stelle – je Thema eine Zeile, nie neu aufgebaut */
+    if (themenKasten.hidden === !!l.length) themenKasten.hidden = !l.length;
+    for (const x of l) {
+      const id = String(x.nr ?? x.name);
+      let li = themenListe.querySelector(`[data-nr="${CSS.escape(id)}"]`);
+      if (!li) { li = el("li", { "data-nr": id }, el("b", {}), el("span", { class: "sehrleise" })); themenListe.append(li); li.classList.add("ob-neu"); }
+      const zeile = (x.text || "").split("\n")[0];
+      if (li.firstChild.textContent !== x.name) li.firstChild.textContent = x.name;
+      if (li.lastChild.textContent !== zeile) { li.lastChild.textContent = zeile; li.classList.remove("ob-neu"); void li.offsetWidth; li.classList.add("ob-neu"); }
+    }
+  };
+  const coWahlBauen = () => {                                     /* TH177 F8: 1/2/3 unter dem Chat, dazu die Claude Desktop-App */
+    const zeilen = (z.co_wahl_zeilen || {})[sprache] || (z.co_wahl_zeilen || {}).de || [];
+    return el("div", { class: "ob-angebot ob-co-wahl", "data-art": "co" }, el("div", { class: "ob-angebot-k" },
+      ...zeilen.map((zeile, i) => el("button", { class: "knopf ob-wahl-k", type: "button", "data-wahl": String(i + 1), onclick: async () => {
+        const w = String(i + 1);
+        if (w === "3") return fragen("co", { uid: co.uid, wahl: w }, zeile);
+        try { await api("co", { uid: co.uid, wahl: w }); co.wahl(w); } catch (e) { toast(t("fehler", { x: e.message }), true); } } }, zeile)),
+      el("button", { class: "knopf ob-co-app", type: "button", onclick: () => co.app() }, t("ob_co_app"))));
   };
   const beschreibung = f => felder[f]?.b;
 
@@ -144,6 +170,13 @@ function onboardingAnsicht(weg, { zurueck, weiter, abbrechen }) {
         const w = b.art === "wahl" ? b.werte.find(x => x.wert === v.wert) : null;
         was.textContent = w ? obWort(w.wort) : v.wert; grund.textContent = v.grund ? "· " + v.grund : ""; }
     }
+    if (co) {                                                     /* A2342: Wahl zeigen, bis der Co im Chat weitermacht */
+      const offenWahl = !(alsCo() && z.co_wahl === "3");
+      if (offenWahl && !coWahlKasten) { coWahlKasten = coWahlBauen(); denkt.before(coWahlKasten); }
+      else if (!offenWahl && coWahlKasten) { coWahlKasten.remove(); coWahlKasten = null; }
+    }
+    if (rechts.classList.contains("ob-co") !== alsCo()) rechts.classList.toggle("ob-co", alsCo());
+    themenZeichnen(z.themen || []);
     kosten.textContent = z.kosten_usd ? t("ob_kosten", { x: z.kosten_usd.toFixed(2), g: z.grenze_usd }) : "";
     laeuft(warten || !!z.laeuft);
     if (unten) verlauf.scrollTop = verlauf.scrollHeight;
@@ -153,7 +186,9 @@ function onboardingAnsicht(weg, { zurueck, weiter, abbrechen }) {
   function laeuft(an) {
     denkt.hidden = !an;
     senden.disabled = an;
-    rechts.querySelectorAll(".ob-frage, .ob-vorschlag button, .ob-wahl-f, .ob-ordner-k").forEach(b => { b.disabled = an; });
+    rechts.querySelectorAll(".ob-frage, .ob-vorschlag button, .ob-wahl-f, .ob-ordner-k").forEach(b => { b.disabled = an || alsCo(); });
+    rechts.querySelectorAll("input, textarea").forEach(x => { x.readOnly = alsCo(); });   /* als Co: das Projekt steht, rechts nur lesen */
+    coWahlKasten?.querySelectorAll("button").forEach(b => { b.disabled = an; });
     angebotKasten?.querySelectorAll("button").forEach(b => { b.disabled = an; });
     if (an) verlauf.scrollTop = verlauf.scrollHeight;
   }
@@ -187,7 +222,10 @@ function onboardingAnsicht(weg, { zurueck, weiter, abbrechen }) {
   })();
 
   const neuBeginnen = () => { try { sessionStorage.removeItem(SPEICHER); } catch (e) {} };
-  const aktionen = el("div", { class: "aktionen ob-aktionen" },
+  const aktionen = co ? el("div", { class: "aktionen ob-aktionen" },
+    el("button", { class: "knopf haupt", type: "button", onclick: () => co.fertig() }, t("ob_fertig")),
+    el("button", { class: "knopf", type: "button", onclick: abbrechen }, t("abbrechen")))
+  : el("div", { class: "aktionen ob-aktionen" },
     el("button", { class: "knopf", type: "button", onclick: zurueck }, t("npw_zurueck")),
     el("button", { class: "knopf haupt", type: "button", onclick: () => weiter(z ? z.felder : {}, neuBeginnen) }, t("ob_weiter")),
     el("button", { class: "knopf", type: "button", onclick: abbrechen }, t("abbrechen")));

@@ -30,7 +30,10 @@ import time
 
 HIER = os.path.dirname(os.path.abspath(__file__))
 PROMPT = os.path.join(HIER, "vorlagen", "onboarding-agent.md")
+PROMPT_CO = os.path.join(HIER, "vorlagen", "co-konzept.md")     # A2342: nach Teil A – derselbe Chat als Co für das Konzept
 SERVER = "onboarding"
+ROLLEN = ("assistent", "co")
+CO_WAHL = ("1", "2", "3")                             # TH177 F8: 1 = Themen selbst · 2 = Übernommenes selbst · 3 = mit dem Agenten
 ARTEN = {
     "texte": {".md", ".txt", ".pdf", ".docx", ".doc", ".odt", ".rtf"},
     "bilder": {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".psd", ".svg", ".tga"},
@@ -66,6 +69,14 @@ MASKE = (
     {"schritt": "grund", "titel": {"de": "Projekt", "en": "Project"}, "felder": (
         {"feld": "name", "art": "text", "element": "feld", "pflicht": True, "max": 60, "name": {"de": "Name", "en": "Name"},
          "hilfe": {"de": "So heißt das Projekt überall in der AMW.", "en": "What the project is called everywhere in the AMW."}},
+        {"feld": "kennung", "art": "text", "element": "feld", "pflicht": False, "max": 40, "name": {"de": "Kennung", "en": "Identifier"},
+         "hilfe": {"de": "Kurzname für Ordner und Dateien: Kleinbuchstaben, Ziffern, einzelne Bindestriche.",
+                   "en": "Short name for folders and files: lowercase letters, digits, single hyphens."}},
+        {"feld": "sprache", "art": "wahl", "element": "wahl", "pflicht": False, "name": {"de": "Sprache", "en": "Language"},
+         "hilfe": {"de": "In dieser Sprache schreiben die Agenten Themen und Texte des Projekts.",
+                   "en": "The language the agents write the project's topics and texts in."},
+         "werte": ({"wert": "de", "wort": {"de": "Deutsch", "en": "German"}},
+                   {"wert": "en", "wort": {"de": "Englisch", "en": "English"}})},
         {"feld": "beschreibung", "art": "text", "element": "feld", "pflicht": False, "max": 300,
          "name": {"de": "Beschreibung", "en": "Description"},
          "hilfe": {"de": "Ein bis zwei Sätze, worum es geht. Die Agenten lesen sie zu Beginn jeder Sitzung.",
@@ -95,9 +106,17 @@ _KENNUNG = re.compile(r"^[a-z][a-z0-9]*(-[a-z0-9]+)*$")
 _GEHEIM = re.compile(r"(?i)-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:sk-(?:ant-)?[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{30,})")
 
 
-def prompt_laden():
-    with open(PROMPT, encoding="utf-8") as f:
+def prompt_laden(rolle="assistent"):
+    """Auftrag des Agenten: Assistent (Teil A) oder – nach dem Anlegen – die Projekt-Anweisung des Co (A2342)."""
+    with open(PROMPT_CO if rolle == "co" else PROMPT, encoding="utf-8") as f:
         return f.read()
+
+
+def kennung_fehler(k):
+    k = str(k or "").strip()
+    if k and (not 2 <= len(k) <= 40 or not _KENNUNG.match(k)):
+        return "Kennung: 2–40 Zeichen, Kleinbuchstaben, Ziffern, einzelne Bindestriche, beginnt mit Buchstaben"
+    return None
 
 
 def _art(pfad):
@@ -115,9 +134,8 @@ def _grunddaten_pruefen(daten):
     fehler = {}
     if not (daten.get("name") or "").strip() or len(daten["name"]) > 80:
         fehler["name"] = "Name fehlt oder ist länger als 80 Zeichen"
-    k = (daten.get("kennung") or "").strip()
-    if k and (not 2 <= len(k) <= 40 or not _KENNUNG.match(k)):
-        fehler["kennung"] = "Kennung: 2–40 Zeichen, Kleinbuchstaben, Ziffern, einzelne Bindestriche, beginnt mit Buchstaben"
+    if kennung_fehler(daten.get("kennung")):
+        fehler["kennung"] = kennung_fehler(daten.get("kennung"))
     if (daten.get("sprache") or "de") not in ("de", "en"):
         fehler["sprache"] = "Sprache: de oder en"
     if len(daten.get("beschreibung") or "") > 2000:
@@ -128,12 +146,60 @@ def _grunddaten_pruefen(daten):
 class Werkzeuge:
     """Zustand und Werkzeuge einer Sitzung. Nichts hier schreibt auf die Platte."""
 
-    def __init__(self, wurzel=None, felder=None):
+    def __init__(self, wurzel=None, felder=None, rolle="assistent", projekt=None, themen=None):
         self.wurzel = os.path.realpath(wurzel) if wurzel else None     # nur hier wird gelesen (der Mensch nennt ihn)
         self.felder = {k: "" for k in FELDER} | dict(felder or {})
         self.vorschlaege = {}
         self.angebot = None                                             # A2347: Bedienelement unter der nächsten Antwort
         self.aufrufe = []                                               # (werkzeug, kurz, ok) – für das Protokoll
+        self.rolle = rolle if rolle in ROLLEN else "assistent"          # A2342: nach dem Anlegen „co“
+        self.projekt = dict(projekt or {})
+        self.themen = [dict(t) for t in themen or ()]                   # Stand beim Zug (der Dienst liest ihn aus der AMW)
+        self.auftraege = []                                             # A2342: Themen anlegen/ändern – der Dienst führt sie aus
+
+    # --- Co (A2342): Themen über die AMW --------------------------------------------------------------------------------
+    def projekt_lesen(self):
+        return {"projekt": self.projekt, "felder": dict(self.felder)}
+
+    def themen_lesen(self):
+        return {"themen": self.themen}
+
+    def _thema(self, name):
+        n = str(name or "").strip()
+        nr = n[2:] if n.upper().startswith("TH") and n[2:].isdigit() else n if n.isdigit() else None
+        return next((t for t in self.themen if (nr and str(t.get("nr")) == nr) or t["name"].casefold() == n.casefold()), None)
+
+    def _text_pruefen(self, text):
+        text = str(text or "").strip()
+        if not text:
+            return None, "Text fehlt"
+        if _GEHEIM.search(text):
+            return None, "Sieht nach einem Schlüssel aus – so etwas gehört in kein Thema"
+        return text[:20000], None
+
+    def thema_anlegen(self, name, text):
+        name = " ".join(str(name or "").split())
+        text, fehler = self._text_pruefen(text)
+        if not name or len(name) > 120:
+            fehler = "Name des Themas: 1–120 Zeichen"
+        elif self._thema(name):
+            fehler = f"Thema „{name}“ gibt es schon – thema_aendern"
+        if fehler:
+            return {"ok": False, "fehler": fehler}
+        self.auftraege.append({"art": "anlegen", "name": name, "text": text})
+        self.themen.append({"nr": None, "name": name, "text": text})
+        return {"ok": True, "name": name, "hinweis": "Die AMW legt das Thema nach deiner Antwort an; freigeben tut der Mensch"}
+
+    def thema_aendern(self, name, text):
+        t = self._thema(name)
+        if not t:
+            return {"ok": False, "fehler": f"Thema „{name}“ gibt es nicht – themen_lesen"}
+        text, fehler = self._text_pruefen(text)
+        if fehler:
+            return {"ok": False, "fehler": fehler}
+        self.auftraege.append({"art": "aendern", "name": t["name"], "text": text})
+        t["text"] = text
+        return {"ok": True, "name": t["name"], "hinweis": "Neue Fassung nach deiner Antwort; freigeben tut der Mensch"}
 
     # --- Pfade -------------------------------------------------------------------------------------------------------
     def _pfad(self, pfad):
@@ -171,6 +237,8 @@ class Werkzeuge:
             return {"ok": False, "fehler": f"{b['name']['de']} fehlt"}
         elif len(wert) > b.get("max", 2000):
             return {"ok": False, "fehler": f"{b['name']['de']}: höchstens {b['max']} Zeichen"}
+        elif feld == "kennung" and kennung_fehler(wert):
+            return {"ok": False, "fehler": kennung_fehler(wert)}
         self.vorschlaege[feld] = {"wert": wert, "grund": str(grund or "")[:300]}
         return {"ok": True, "feld": feld, "wert": wert, "hinweis": "Vorschlag steht rechts – übernehmen klickt der Mensch"}
 
@@ -279,11 +347,14 @@ class Werkzeuge:
 # --- Wächter ---------------------------------------------------------------------------------------------------------
 WERKZEUGE = ("felder_lesen", "feld_vorschlagen", "bedienelement_anbieten", "bestand_sichten", "suchen", "datei_lesen", "hilfe")
 ERLAUBT = tuple(f"mcp__{SERVER}__{w}" for w in WERKZEUGE)
+WERKZEUGE_CO = ("projekt_lesen", "themen_lesen", "thema_anlegen", "thema_aendern", "hilfe")    # A2342: statt der Assistent-Werkzeuge
+ERLAUBT_CO = tuple(f"mcp__{SERVER}__{w}" for w in WERKZEUGE_CO)
 
 
-def erlaubt(werkzeug):
-    """Darf der Agent dieses Werkzeug benutzen? Nur die eigenen, sonst nichts (auch kein Read, Bash, Write, Web)."""
-    return werkzeug in ERLAUBT
+def erlaubt(werkzeug, rolle="assistent"):
+    """Darf der Agent dieses Werkzeug benutzen? Nur die eigenen seiner Rolle, sonst nichts (auch kein Read, Bash, Write, Web).
+    A2342: als Co keine Felder und kein Bestand mehr, als Assistent keine Themen."""
+    return werkzeug in (ERLAUBT_CO if rolle == "co" else ERLAUBT)
 
 
 # --- SDK-Teil (nur in der SDK-venv) ------------------------------------------------------------------------------------
@@ -340,6 +411,18 @@ def server(w):
                 {"type": "object", "properties": {"feld": {"type": "string"}}, "required": ["feld"]},
                 lambda a: w.hilfe(a.get("feld"))),
     ]
+    if w.rolle == "co":                              # A2342: der Co legt Themen an und ändert sie – über die AMW
+        text = {"type": "object", "properties": {"name": {"type": "string"}, "text": {"type": "string"}}, "required": ["name", "text"]}
+        werkzeuge = [
+            eintrag("projekt_lesen", "Das angelegte Projekt: Name, Kennung, Sprache, Beschreibung, Projektordner.", leer,
+                    lambda a: w.projekt_lesen()),
+            eintrag("themen_lesen", "Die Themen des Projekts mit ihrem jüngsten Text.", leer, lambda a: w.themen_lesen()),
+            eintrag("thema_anlegen", "Ein Thema des Konzepts anlegen (Name bis 120 Zeichen, Text in der Sprache des Projekts). "
+                    "Die AMW legt es an; freigeben tut der Mensch.", text, lambda a: w.thema_anlegen(a.get("name"), a.get("text"))),
+            eintrag("thema_aendern", "Den Text eines Themas neu fassen (Name oder TH-Nummer). Freigeben tut der Mensch.", text,
+                    lambda a: w.thema_aendern(a.get("name"), a.get("text"))),
+            werkzeuge[-1],                           # hilfe
+        ]
     return create_sdk_mcp_server(SERVER, tools=werkzeuge)
 
 
@@ -349,21 +432,21 @@ def optionen(w, modell, effort, abgelehnt, sitzung=None, fortsetzen=False, cwd=N
     from claude_agent_sdk import ClaudeAgentOptions, HookMatcher, PermissionResultAllow, PermissionResultDeny  # pyright: ignore[reportMissingImports]
 
     async def darf(name, eingabe, _ctx):
-        if erlaubt(name):
+        if erlaubt(name, w.rolle):
             return PermissionResultAllow()
         abgelehnt.append(name)
         return PermissionResultDeny(message=f"Gesperrt (AMW): {name} – der Onboarding-Agent liest und schlägt nur vor")
 
     async def zweite_linie(eingabe, _id, _ctx):
         name = eingabe.get("tool_name")
-        if erlaubt(name):
+        if erlaubt(name, w.rolle):
             return {}
         abgelehnt.append(name)
         return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
                                        "permissionDecisionReason": f"Gesperrt (AMW): {name}"}}
 
     return ClaudeAgentOptions(
-        model=modell, effort=effort, system_prompt=prompt_laden(), tools=[], allowed_tools=list(ERLAUBT),
+        model=modell, effort=effort, system_prompt=prompt_laden(w.rolle), tools=[], allowed_tools=list(ERLAUBT_CO if w.rolle == "co" else ERLAUBT),
         mcp_servers={SERVER: server(w)}, strict_mcp_config=True, setting_sources=[], can_use_tool=darf,
         hooks={"PreToolUse": [HookMatcher(hooks=[zweite_linie])]}, cwd=cwd or w.wurzel or os.getcwd(), max_turns=30,
         max_budget_usd=budget, **({"resume": sitzung} if sitzung and fortsetzen else {"session_id": sitzung} if sitzung else {}))
@@ -548,7 +631,8 @@ def neu(weg=None):
     import uuid
     felder = {k: "" for k in FELDER} | ({"lage": {"leer": "neu", "bestand": "bestand"}[weg]} if weg in ("leer", "bestand") else {})
     z = {"id": uuid.uuid4().hex, "angelegt_utc": _jetzt(), "felder": felder, "vorschlaege": {},
-         "ordner": None, "ordner_neu": False, "sdk_sitzung": None, "sdk_kosten": 0.0, "verlauf": [], "kosten_usd": 0.0}
+         "ordner": None, "ordner_neu": False, "sdk_sitzung": None, "sdk_kosten": 0.0, "verlauf": [], "kosten_usd": 0.0,
+         "rolle": "assistent", "projekt": None, "themen": []}
     speichern(z)
     return z
 
@@ -573,7 +657,8 @@ def speichern(z):
 def sicht(z):
     """Was die Oberfläche bekommt."""
     return {"id": z["id"], "maske": MASKE, "felder": {k: z["felder"].get(k, "") for k in FELDER}, "vorschlaege": z["vorschlaege"],
-            "ordner": z["ordner"],
+            "ordner": z["ordner"], "rolle": z.get("rolle") or "assistent", "projekt": z.get("projekt"), "themen": z.get("themen") or [],
+            "co_wahl": z.get("co_wahl"), "co_wahl_zeilen": CO_WAHL_ZEILEN,
             "verlauf": z["verlauf"], "kosten_usd": round(z["kosten_usd"], 4), "grenze_usd": SITZUNG_GRENZE_USD,
             "laeuft": z["id"] in _SPERREN and _SPERREN[z["id"]].locked()}
 
@@ -595,6 +680,8 @@ def feld_setzen(z, feld, wert):
     b = _BESCHREIBUNG[_feld(feld)]
     if b["art"] == "wahl" and wert not in [w["wert"] for w in b["werte"]]:
         raise kern.AmwFehler(f"{b['name']['de']}: diesen Wert gibt es nicht ({wert})")
+    if feld == "kennung" and kennung_fehler(wert):
+        raise kern.AmwFehler(kennung_fehler(wert))
     if feld == "bestandsordner":
         return ordner_setzen(z, wert)
     z["felder"][feld] = wert
@@ -671,6 +758,13 @@ def frage(con, pid, sid, text, laeufer=None):
         if z["kosten_usd"] >= SITZUNG_GRENZE_USD:
             raise kern.AmwFehler(f"Diese Sitzung hat ihre Grenze von {SITZUNG_GRENZE_USD:g} $ erreicht – Felder selbst ausfüllen")
         anfrage = (f"Ich habe den Ordner mit dem Bestand gewählt: {z['ordner']}\n\n" if z["ordner_neu"] else "") + text
+        if z.get("co_neu"):                              # A2342: der erste Zug als Co – das Projekt steht jetzt in der AMW
+            p = z["projekt"]
+            anfrage = (f"Das Projekt „{p['name']}“ ist angelegt (Kennung {p.get('kennung') or '–'}, Sprache {p.get('sprache') or '–'})."
+                       " Ab jetzt bist du der Co für das Konzept.\n\n" + anfrage)
+        co = z.get("rolle") == "co"
+        if co:
+            z["themen"] = _themen_stand(con, z)          # der Co sieht den Stand der AMW, nicht den vom letzten Zug
         t0 = time.monotonic()
         e: dict = (laeufer or _zug_im_prozess)(None if laeufer else _sdk_python(con, pid), z, anfrage)
         gesamt = float(e.get("kosten_usd") or 0.0)   # das SDK meldet die Summe seit Beginn der Sitzung, auch nach resume (L4802)
@@ -688,8 +782,11 @@ def frage(con, pid, sid, text, laeufer=None):
             angebot = _angebot_pruefen(e.get("angebot"), z, e.get("antwort") or "")     # nach den Vorschlägen (bestätigen)
             if angebot:
                 z["verlauf"][-1]["angebot"] = angebot
+            if co and e.get("auftraege"):
+                z["verlauf"][-1]["themen"] = _auftraege_ausfuehren(con, z, e["auftraege"])
+                z["themen"] = _themen_stand(con, z)
             z["sdk_sitzung"] = e.get("sdk_sitzung") or z["sdk_sitzung"]
-            z["ordner_neu"] = False
+            z["ordner_neu"] = z["co_neu"] = False
         z["kosten_usd"] = round(z["kosten_usd"] + kosten, 4)
         speichern(z)
         return z
@@ -713,6 +810,91 @@ def _angebot_pruefen(a, z, antwort):
     return a
 
 
+# --- A2342: nach Teil A derselbe Chat als Co für das Konzept ------------------------------------------------------------
+# Angelegt hat der Mensch per Klick. Danach wählt er (TH177 F8) 1 = Themen selbst schreiben · 2 = Übernommenes selbst bearbeiten ·
+# 3 = mit dem Agenten Frage für Frage; die Claude Desktop-App über den Connector bleibt der zweite Weg. Bei 3 läuft dieselbe
+# SDK-Sitzung weiter (Verlauf bleibt) – mit der Projekt-Anweisung des Co und nur seinen Werkzeugen. Themen legt der Dienst nach
+# dem Zug über themen.neu/pflegen an, unter dem Lead des neuen Projekts (wie der Connector); freigeben tut der Mensch.
+CO_WAHL_ZEILEN = {"de": ("1 = Themen selbst schreiben", "2 = Übernommenes selbst bearbeiten", "3 = mit dem Agenten Frage für Frage Lücken füllen"),
+                  "en": ("1 = write the topics myself", "2 = edit what was taken over myself", "3 = fill the gaps with the agent, question by question")}
+
+
+def _projekt_pid(con, z):
+    from . import kern
+    r = con.execute("SELECT id FROM projekt WHERE uid = ?", ((z.get("projekt") or {}).get("uid"),)).fetchone()
+    if not r:
+        raise kern.AmwFehler("Das Projekt dieser Sitzung gibt es nicht mehr")
+    return r[0]
+
+
+def _co_von(con, npid):
+    from . import kern
+    return kern.lead(con, npid) or kern.ENTWICKLER
+
+
+def _themen_stand(con, z):
+    """Themen des neuen Projekts mit dem jüngsten Text (für themen_lesen und rechts in der Ansicht)."""
+    from . import themen
+    npid = _projekt_pid(con, z)
+    aus = []
+    for t in con.execute("SELECT * FROM thema WHERE projekt_id = ? ORDER BY id", (npid,)).fetchall():
+        f = themen._fassung(con, t["id"])
+        aus.append({"nr": t["id"], "name": t["name"], "text": f["text"] if f else "", "fassung": f["nr"] if f else 0})
+    return aus
+
+
+def _auftraege_ausfuehren(con, z, auftraege):
+    """Was der Co im Zug angelegt/geändert hat, über die AMW – je Auftrag mit Ergebnis (ein Fehler hält die anderen nicht auf)."""
+    from . import kern, themen
+    npid, aus = _projekt_pid(con, z), []
+    von = _co_von(con, npid)
+    for a in auftraege[:20]:
+        r = {"art": a.get("art"), "name": a.get("name")}
+        try:
+            if a.get("art") == "anlegen":
+                r["nr"] = themen.neu(con, npid, von, a["name"])
+            elif a.get("art") != "aendern":
+                raise kern.AmwFehler(f"unbekannter Auftrag {a.get('art')}")
+            r["fassung"] = themen.pflegen(con, npid, von, r.get("nr") or a["name"], a["text"])
+            r["ok"] = True
+        except (kern.AmwFehler, KeyError) as x:
+            r.update(ok=False, fehler=str(x))
+        aus.append(r)
+    return aus
+
+
+def co_beginnen(con, pid, sid, uid, wahl, laeufer=None):
+    """Teil A ist fertig (das Projekt uid ist angelegt): die Sitzung wird zum Co. Bei 3 geht die Wahl als Antwort an ihn."""
+    from . import kern
+    z = laden(sid)
+    if z["id"] in _SPERREN and _SPERREN[z["id"]].locked():
+        raise kern.AmwFehler("Der Agent antwortet noch – einen Moment")
+    wahl = str(wahl or "").strip()
+    if wahl not in CO_WAHL:
+        raise kern.AmwFehler("Wahl: 1, 2 oder 3")
+    r = con.execute("SELECT name, beschreibung, pfad_repo, einstellungen FROM projekt WHERE uid = ?", (str(uid or ""),)).fetchone()
+    if not r:
+        raise kern.AmwFehler("Dieses Projekt gibt es nicht")
+    e = json.loads(r["einstellungen"] or "{}")
+    p = {"uid": uid, "name": r["name"], "kennung": e.get("kennung") or "", "sprache": e.get("sprache") or "",
+         "beschreibung": r["beschreibung"] or "", "projektordner": r["pfad_repo"] or ""}
+    erster = z.get("rolle") != "co"
+    z.update(rolle="co", projekt=p, co_wahl=wahl, vorschlaege={}, co_neu=erster or bool(z.get("co_neu")))
+    z["felder"] |= {k: p[k] for k in ("name", "kennung", "sprache", "beschreibung", "projektordner") if p[k]}
+    z["themen"] = _themen_stand(con, z)
+    speichern(z)
+    if wahl != "3":
+        return z
+    sprache = p["sprache"] if p["sprache"] in CO_WAHL_ZEILEN else "de"
+    return frage(con, pid, sid, CO_WAHL_ZEILEN[sprache][2], laeufer)
+
+
+def _nur_assistent(z):
+    from . import kern
+    if z.get("rolle") == "co":
+        raise kern.AmwFehler("Das Projekt ist angelegt – die Felder ändern sich jetzt in den Einstellungen des Projekts")
+
+
 def antwort(con, pid, sid, daten, laeufer=None):
     """A2347: Klick auf ein Bedienelement unter der Frage. Setzt das Feld (Wahl, Ordner) oder übernimmt den Vorschlag
     (bestätigen) und schickt das Ergebnis als Antwort an den Agenten – im Chat steht es wie getippt."""
@@ -720,6 +902,7 @@ def antwort(con, pid, sid, daten, laeufer=None):
     z = laden(sid)
     if z["id"] in _SPERREN and _SPERREN[z["id"]].locked():
         raise kern.AmwFehler("Der Agent antwortet noch – einen Moment")
+    _nur_assistent(z)
     feld = _feld(daten.get("feld"))
     b = _BESCHREIBUNG[feld]
     if daten.get("bestaetigen"):
@@ -752,7 +935,8 @@ def erklaeren(con, pid, sid, feld, laeufer=None):
 
 
 def api(con, pid, weg, daten):
-    """POST /api/onboarding/<aktion> der Workbench am PC: neu | zeigen | frage | erklaeren | antwort | feld | uebernehmen | ordner."""
+    """POST /api/onboarding/<aktion> der Workbench am PC: neu | zeigen | frage | erklaeren | antwort | feld | uebernehmen | ordner
+    | co (A2342)."""
     aktion = weg.rsplit("/", 1)[-1]
     if aktion == "neu":
         return sicht(neu(daten.get("weg")))
@@ -763,6 +947,8 @@ def api(con, pid, weg, daten):
         return sicht(erklaeren(con, pid, sid, daten.get("feld")))
     if aktion == "antwort":
         return sicht(antwort(con, pid, sid, daten))
+    if aktion == "co":                               # A2342: nach dem Anlegen – Wahl 1/2/3, bei 3 weiter als Co
+        return sicht(co_beginnen(con, pid, sid, daten.get("uid"), daten.get("wahl")))
     z = laden(sid)
     if aktion == "zeigen":
         return sicht(z)
@@ -770,6 +956,7 @@ def api(con, pid, weg, daten):
         if z["id"] in _SPERREN and _SPERREN[z["id"]].locked():
             from . import kern
             raise kern.AmwFehler("Der Agent antwortet noch – einen Moment")
+        _nur_assistent(z)
         {"feld": lambda: feld_setzen(z, daten.get("feld"), daten.get("wert")),
          "uebernehmen": lambda: uebernehmen(z, daten.get("feld")),
          "ordner": lambda: ordner_setzen(z, daten.get("ordner"))}[aktion]()
@@ -800,13 +987,13 @@ def zug_rechnen(eingabe, gespraech=None):
     import asyncio
     import uuid
     z = eingabe["zustand"]
-    w = Werkzeuge(z.get("ordner"), z.get("felder"))
+    w = Werkzeuge(z.get("ordner"), z.get("felder"), z.get("rolle") or "assistent", z.get("projekt"), z.get("themen"))
     w.vorschlaege = dict(z.get("vorschlaege") or {})
     sitzung = z.get("sdk_sitzung") or str(uuid.uuid4())
     lauf = (gespraech or _ein_zug)(w, eingabe["text"], eingabe.get("modell") or MODELL, eingabe.get("effort") or EFFORT,
                                    sitzung, bool(z.get("sdk_sitzung")), eingabe.get("arbeit"), eingabe.get("budget") or SITZUNG_GRENZE_USD)
     e = asyncio.run(lauf) if asyncio.iscoroutine(lauf) else lauf
-    return {**e, "vorschlaege": w.vorschlaege, "angebot": w.angebot, "aufrufe": w.aufrufe}
+    return {**e, "vorschlaege": w.vorschlaege, "angebot": w.angebot, "aufrufe": w.aufrufe, "auftraege": w.auftraege}
 
 
 def main(argv=None):

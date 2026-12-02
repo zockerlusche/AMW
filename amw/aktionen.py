@@ -795,6 +795,21 @@ def _konzept_kopie(quelle, ordner):
         return None, f"Konzept nicht kopiert – {rel} gibt es schon mit anderem Inhalt (nichts überschrieben)"
 
 
+def _kennung_sprache(con, d):
+    """A2342: Kennung (Regeln aus Schritt 1, A2202; eindeutig unter den Projekten) und Sprache (de/en) – leer bleibt leer."""
+    import json
+    from . import projekt_assistent_grunddaten as g
+    kennung = str(d.get("kennung") or "").strip()
+    sprache = str(d.get("sprache") or "").strip().lower()
+    vorhanden = [json.loads(r[0] or "{}").get("kennung") for r in con.execute("SELECT einstellungen FROM projekt")]
+    fehler = g.kennung_fehler(kennung, [v for v in vorhanden if v]) if kennung else None
+    if fehler:
+        raise Ungueltig(fehler)
+    if sprache and sprache not in g.SPRACHEN:
+        raise Ungueltig("Sprache: de oder en")
+    return kennung, sprache
+
+
 def projekt_neu(con, d):
     """Workbench „Neues Projekt“ – wie `amw einrichten`: Projekt, Lead, Agenten mit Profil, Projektordner (Hooks,
     AMW_PROJEKT), Startskript je Projekt; auf Wunsch eine Kopie der Arbeitsregeln eines anderen Projekts."""
@@ -810,6 +825,7 @@ def projekt_neu(con, d):
         raise Ungueltig("Projektordner fehlt oder gibt es nicht – lege ihn zuerst an (z. B. im Explorer) und trage den Pfad ein")
     agenten = [x.strip() for x in str(d.get("agenten") or "").split(",") if x.strip()]
     quelle = _konzept_quelle(d["konzept_pfad"]) if str(d.get("konzept_pfad") or "").strip() else None   # A2315: vorher prüfen
+    kennung, sprache = _kennung_sprache(con, d)      # A2342: aus dem Onboarding – vorher prüfen, dann in die Einstellungen
     try:
         schritte = assistent.schnell(name, str(d.get("lead") or "").strip() or None, agenten, os.path.abspath(ordner),
                                      d.get("rechte") or "vorgabe", None, False, startskript=assistent.STARTSKRIPT, ausgabe=lambda *_: None,
@@ -827,6 +843,12 @@ def projekt_neu(con, d):
     if beschreibung:
         with db.schreiben(con):
             con.execute("UPDATE projekt SET beschreibung = ? WHERE name = ?", (beschreibung, name))
+    if kennung or sprache:
+        import json
+        with db.schreiben(con):
+            e = json.loads(con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (neu_pid,)).fetchone()[0] or "{}")
+            e |= {k: v for k, v in (("kennung", kennung), ("sprache", sprache)) if v}
+            con.execute("UPDATE projekt SET einstellungen = ? WHERE id = ?", (json.dumps(e, ensure_ascii=False), neu_pid))
     if quelle:
         try:
             aus["konzept"], schritt = _konzept_kopie(quelle, os.path.abspath(ordner))

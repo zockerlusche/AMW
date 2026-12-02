@@ -195,3 +195,8 @@
 .ob-angebot-k { display: flex; flex-wrap: wrap; gap: 6px; }
 .ob-angebot-k .knopf { width: auto; text-align: left; white-space: normal; }
 @media (max-width: 760px) { .ob-angebot { max-width: 100%; } .ob-angebot-k .knopf { flex: 1 1 100%; } }
+/* A2342: als Co – rechts nur lesen, darunter die Themen, die er über die AMW anlegt */
+.ob-co input, .ob-co textarea { background: transparent; }
+.ob-themen-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ob-themen-liste li { display: grid; gap: 2px; padding: 6px 8px; border: 1px solid var(--linie); border-radius: 6px; }
+.ob-themen-liste li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
