@@ -4,6 +4,12 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.214.1 – 02.12.2026 · Gebündelte Pakete
+- **Verbessert:** Der Leitstand zeigt oben nur noch drei Knöpfe, Warnungen als Werte, „Für dich“ als eine Zeile und eine Zahlen-Zeile mit fünf Werten.
+- **Verbessert:** Die AMW-Karte im Leitstand zeigt das Ziel, die Kette von Start bis Live, die aktiven Runden und jeden Schritt der AMW im Herzschlag.
+- **Verbessert:** Das Team steht in einem Rahmen neben der AMW – alle Agenten mit und ohne Fenster, je Zeile ein Satz, was gerade los ist.
+- **Verbessert:** Die Pakete im Leitstand zeigen „Als Nächstes“ und „Heute fertig“ mit je einem Satz; die alten Blöcke sind entfallen.
+
 ## 1.214.0 – 02.12.2026 · Gebündelte Pakete
 - **Neu:** Der Dienst sichert die Datenbank einmal am Tag ab 03:00, behält 7 Sicherungen und verschiebt ältere ins Archiv.
 - **Verbessert:** Tests erben AMW_KLICK_* nicht vom umgebenden Bündel-Lauf
