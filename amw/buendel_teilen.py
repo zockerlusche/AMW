@@ -21,9 +21,9 @@
 - Eine Gruppe auflösen (A2377, Marcel 02.12.: Teilen soll das Hinterherrennen verhindern – Schuldigen raus, Rest ausliefern): Nie
   läuft dieselbe Menge zweimal – was schon lief (auch der rote Bündel-Lauf, `rot`), gilt mit seinem Ergebnis. Ist nur noch eine
   Gruppe übrig, deren Lauf rot war, ordnet das Teilen die roten Module den Paketen zu (`beruehrt`: welche Testmodule ein Paket
-  berühren kann). Gehören alle roten Module zu genau einem Paket, ist es schuldig, ohne eigenen Lauf; der Rest läuft ohne es.
+  berühren kann). Gehören alle roten Module zu genau einem Paket mit bekannter Zuordnung, ist es schuldig, ohne eigenen Lauf; der Rest läuft ohne es.
   Sonst läuft die Gruppe je Kandidat einmal ohne ihn (Paare sind kein Zwang, nur ein Konfliktrisiko), höchstens KANDIDATEN_MAX
-  Läufe: Kandidaten sind die Pakete mit den meisten roten Modulen (ohne Zuordnung alle), spätere zuerst. Der erste grüne Lauf
+  Läufe: zuerst die Pakete mit den meisten roten Modulen, dann die übrigen, jeweils spätere zuerst. Der erste grüne Lauf
   ohne einen Kandidaten belegt ihn als schuldig; bleibt jeder rot → UNKLAR.
 """
 import copy
@@ -160,11 +160,11 @@ def teilen(reihe, pruefer, vor=None, zusammen=(), rot=None, beruehrt=None):
                 raise _Halt(BASIS_ROT, f"main ist schon ohne Pakete rot: {m}")
         zug = {p["id"]: zugeordnet(p, module) for p in g}
         ganz = [p for p in g if module and zug[p["id"]] == set(module)]
-        if len(ganz) == 1:
+        if len(ganz) == 1 and ganz[0]["id"] in (beruehrt or {}):     # ohne Angabe nur Kandidat – nie allein aus der Zuordnung schuldig
             p = ganz[0]
             return gruen, p, f"{meldung} – rote Module gehören nur zu A{p['id']}: {', '.join(sorted(module))}", sorted(module)
-        kandidaten = sorted((p for p in g if zug[p["id"]]), key=lambda p: (-len(zug[p["id"]]), -stelle[p["id"]])) or \
-            sorted(g, key=lambda p: -stelle[p["id"]])
+        zuerst = sorted((p for p in g if zug[p["id"]]), key=lambda p: (-len(zug[p["id"]]), -stelle[p["id"]]))
+        kandidaten = zuerst + sorted((p for p in g if not zug[p["id"]]), key=lambda p: -stelle[p["id"]])   # danach die übrigen
         versuche = 0
         for c in kandidaten:
             weg = ohne_ihn(g, c)

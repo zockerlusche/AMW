@@ -319,6 +319,13 @@ class GruppeAufloesen(Grund):
         self.assertEqual(p.laeufe, [[1, 2]])                                         # 2 und 3 Kandidaten, 3 zuerst – ohne 3 grün
         self.assertEqual((self.schuldig(r), "zuordnung" in r["befunde"][0]), ([3], False))
 
+    def test_ohne_angabe_allein_nie_ohne_lauf_schuldig(self):
+        """L5131: Paket 5 ohne Angabe „berührt alles“ – hat sonst keines das rote Modul, ist es nur Kandidat, nicht schuldig."""
+        p = Rot({1: "test_x"})
+        r = self.teilen(5, p, [(i, i + 1) for i in range(1, 5)], ["test_x"])
+        self.assertEqual(p.laeufe[0], [1, 2, 3, 4])                                   # ohne 5 gelaufen – rot, also nicht 5
+        self.assertNotIn(5, self.schuldig(r))
+
     def test_jede_stelle_nie_doppelt(self):
         for n in range(2, 7):
             for schuld in range(1, n + 1):
