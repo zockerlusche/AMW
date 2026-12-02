@@ -143,7 +143,7 @@ class Seiten(Daten, Rundgang):
                       danach="true")
 
     def test_fragen(self):
-        self.ueberall("fragen", bereit="document.querySelector('#inhalt h2, #inhalt .karte')")
+        self.ueberall("fragen", bereit="document.querySelector('#fuer-dich')")   # A2371: #fragen führt auf die eigene Seite „Für dich“
 
     def test_betrieb(self):
         self.ueberall("betrieb", bereit="document.querySelector('#inhalt .karte[data-k=letzte]')")                   # A2013: Reiter Auslieferungen
@@ -252,7 +252,7 @@ class Online(Daten, OnlineRundgang):
     def test_seiten(self):
         self.ueberall("start", "online-start", bereit=self.START)
         self.ueberall("nachrichten", "online-nachrichten", bereit="document.querySelector('.nr-liste')")
-        self.ueberall("fragen", "online-fragen", bereit="document.querySelector('#inhalt h2, #inhalt .karte')")
+        self.ueberall("fragen", "online-fragen", bereit="document.querySelector('#fuer-dich')")   # A2371: eigene Seite „Für dich“
         self.ueberall("einstellungen", "online-einstellungen", bereit="document.querySelector('#inhalt .einst, #inhalt .karte')")
 
     def test_lead_runde_online_lesen(self):
