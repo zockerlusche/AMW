@@ -212,6 +212,32 @@ def stand_lesen(stand, wurzel="."):
     return vorher
 
 
+# A2377: welche Testmodule eine Änderung berühren kann – für das Teilen eines roten Bündels (rote Module den Paketen zuordnen). Lieber
+# zu viel: ein Modul zu viel macht nur keinen Schuldigen eindeutig, eines zu wenig beschuldigte den Falschen. Module, die den
+# Quelltext durchgehen (Zeilenenden, Fenster, Sperrliste …), kann jede Änderung rot machen – sie gehören zu jedem Paket.
+DURCHSUCHT = re.compile(r"os\.walk\(|os\.listdir\(|os\.scandir\(|glob\.i?glob\(|\.r?glob\(|ls-files")
+
+
+def betroffene(geaendert, wurzel="."):
+    """Testmodule (Namen), die die geänderten Dateien berühren können: Klick-Module wie klick_auswahl (alle bei gemeinsamen
+    Bausteinen), dazu jedes Modul, das den Namen eines geänderten Moduls oder einer geänderten Datei nennt, ein geändertes oder neues
+    Testmodul selbst und die Module, die den Quelltext durchgehen."""
+    texte = {n: _lesen(p) for n, p in module(wurzel)}
+    klick, _ = klick_auswahl(geaendert, wurzel)
+    namen = {n for n, t in texte.items() if BROWSER.search(t)} if klick is None else set(klick)
+    namen |= {n for n, t in texte.items() if DURCHSUCHT.search(t)}
+    for d in (x.replace("\\", "/") for x in geaendert):
+        datei = os.path.basename(d)
+        stamm = datei.rsplit(".", 1)[0]
+        if d.startswith("tests/") and MUSTER.match(datei):
+            namen.add(stamm)                                  # auch ein neues Testmodul, das es auf main noch nicht gibt
+        elif d.endswith(".py"):
+            namen |= {n for n, t in texte.items() if re.search(r"\b%s\b" % re.escape(stamm), t)}
+        else:
+            namen |= {n for n, t in texte.items() if datei in t}
+    return namen
+
+
 def geaendert_seit(basis, wurzel=".", direkt=False, stand=None):
     """Dateien, die seit der gemeinsamen Basis mit `basis` geändert sind (git) – direkt: gegen `basis` selbst (Stand eines roten
     Laufs, kein Vorfahr). None, wenn git es nicht sagen kann. stand (Liste): bekommt den verglichenen Commit (A2379)."""

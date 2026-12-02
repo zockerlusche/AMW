@@ -18,6 +18,13 @@
   Korrektur von dem, was sie korrigiert, und alle Teile wären rot.
 - Wächter (A2298): meldet der Prüfer bei einem roten Lauf „waechter“ (Gesamtlauf nach den Wächter-Modulen abgebrochen), wird nicht
   weiter halbiert – Status WAECHTER, die Meldung nennt die Wächter-Fehler für den Lead, nichts wird frei.
+- Eine Gruppe auflösen (A2377, Marcel 02.12.: Teilen soll das Hinterherrennen verhindern – Schuldigen raus, Rest ausliefern): Nie
+  läuft dieselbe Menge zweimal – was schon lief (auch der rote Bündel-Lauf, `rot`), gilt mit seinem Ergebnis. Ist nur noch eine
+  Gruppe übrig, deren Lauf rot war, ordnet das Teilen die roten Module den Paketen zu (`beruehrt`: welche Testmodule ein Paket
+  berühren kann). Gehören alle roten Module zu genau einem Paket, ist es schuldig, ohne eigenen Lauf; der Rest läuft ohne es.
+  Sonst läuft die Gruppe je Kandidat einmal ohne ihn (Paare sind kein Zwang, nur ein Konfliktrisiko), höchstens KANDIDATEN_MAX
+  Läufe: Kandidaten sind die Pakete mit den meisten roten Modulen (ohne Zuordnung alle), spätere zuerst. Der erste grüne Lauf
+  ohne einen Kandidaten belegt ihn als schuldig; bleibt jeder rot → UNKLAR.
 """
 import copy
 
@@ -25,6 +32,7 @@ from .buendel_zusammensetzen import RELEASE_MAIN
 
 GETEILT, BASIS_ROT, WACKELIG, UNKLAR, WAECHTER = "geteilt", "basis_rot", "wackelig", "unklar", "waechter"
 EINORDNUNG = "einordnung"                                         # Regel aus buendel_zusammensetzen: Einordnung nicht möglich
+KANDIDATEN_MAX = 3                                                # A2377: Läufe je Gruppe ohne je einen Kandidaten
 
 
 class _Halt(Exception):
@@ -84,7 +92,7 @@ def gruppen(reihe, vor, zusammen=()):
     return list(reihen.values())
 
 
-def teilen(reihe, pruefer, vor=None, zusammen=()):
+def teilen(reihe, pruefer, vor=None, zusammen=(), rot=None, beruehrt=None):
     """reihe: Pakete des roten Bündels in seiner Reihenfolge (wie „drin“ von buendel_zusammensetzen, je mit „id“ und „gruende“) ·
     pruefer(pakete): Gesamtlauf über main + genau diese Pakete (leer = nur main) → {"ok": True|False, "meldung", "waechter"}; jedes
     andere ok und jeder Fehler heißt: kein Ergebnis; „waechter“ (Text) bei rot: nur die Wächter liefen, sie waren rot → WAECHTER. Lässt
@@ -94,17 +102,26 @@ def teilen(reihe, pruefer, vor=None, zusammen=()):
     Paket {"aufgabe", "titel", "art", "zweig", "kopf", "agent", "meldung", "nach" (lief auf diesen grünen Paketen), "lead_liest",
     "gruppe" (nur bei einer Gruppe: die anderen Pakete darin)} ·
     wartet: der Rest, je mit „grund“ und „lead_liest“ · lead_liest: [{"aufgabe", "gruende"}] zum Markieren · laeufe: was lief,
-    [{"pakete", "ok", "meldung"}]. Jedes Paket steht in genau einer der Listen frei, befunde, wartet."""
+    [{"pakete", "ok", "meldung"}]. Jedes Paket steht in genau einer der Listen frei, befunde, wartet.
+    A2377: rot = der rote Bündel-Lauf über die ganze reihe {"meldung", "module": [rote Testmodule]} – diese Menge läuft dann nicht
+    noch einmal; der Prüfer darf „rot“ (Liste der roten Module) mitgeben · beruehrt: {id: Testmodule, die das Paket berühren kann}
+    (fehlt ein Paket, berührt es alle). Ein Befund aus der Zuordnung trägt „zuordnung“ (seine roten Module)."""
     reihe, vor = list(reihe), {k: list(v) for k, v in (vor or {}).items()}
     _pruefen(reihe, vor)
     gruende = {p["id"]: lead_gruende(p) for p in reihe}
     laeufe, befunde, wartet = [], [], []
     stelle = {p["id"]: n for n, p in enumerate(reihe)}
     flach = lambda gs: sorted((p for g in gs for p in g), key=lambda p: stelle[p["id"]])   # jeder Lauf in der Reihenfolge des Bündels
+    schluessel = lambda gs: tuple(p["id"] for p in flach(gs))
+    gelaufen = {}                                                 # A2377: (ids) → (ok, Meldung, rote Module) – nie zweimal dieselbe Menge
+    if rot is not None:
+        gelaufen[schluessel([reihe])] = (False, str(rot.get("meldung") or "Bündel rot").strip(), list(rot.get("module") or []))
 
     def lauf(gs):
         teil = flach(gs)
         ids = [p["id"] for p in teil]
+        if tuple(ids) in gelaufen:
+            return gelaufen[tuple(ids)][:2]
         try:
             a = pruefer(copy.deepcopy(teil))
         except Exception as x:                                    # noqa: BLE001 – ohne Ergebnis wird niemand beschuldigt
@@ -118,7 +135,49 @@ def teilen(reihe, pruefer, vor=None, zusammen=()):
             raise _Halt(WAECHTER, "Wächter rot (" + (", ".join(f"A{i}" for i in ids) or "main") + ") – nicht weiter geteilt: " + w[:1500])
         if ok is None:
             raise _Halt(UNKLAR, "Gesamtlauf ohne Ergebnis (" + (", ".join(f"A{i}" for i in ids) or "main") + ")" + (f": {meldung}" if meldung else ""))
-        return ok, meldung or "Gesamtlauf rot (ohne Meldung)"
+        r = a.get("rot")
+        gelaufen[tuple(ids)] = (ok, meldung or "Gesamtlauf rot (ohne Meldung)", [str(m) for m in r] if isinstance(r, (list, tuple)) else [])
+        return gelaufen[tuple(ids)][:2]
+
+    def zugeordnet(p, module):
+        b = (beruehrt or {}).get(p["id"])
+        return set(module) if b is None else set(module) & set(b)
+
+    def ohne_ihn(g, c):
+        """c und alles in g, das (über vor) nach ihm kommt."""
+        weg, neu = {c["id"]}, True
+        while neu:
+            neu = {p["id"] for p in g if p["id"] not in weg and set(vor.get(p["id"], ())) & weg}
+            weg |= neu
+        return weg
+
+    def aufloesen(gruen, g, unbelegt):
+        """A2377: die einzige übrige Gruppe g, deren Lauf (gruen + g) rot war → (Grünes, schuldiges Paket, Meldung, Zuordnung oder None)."""
+        _, meldung, module = gelaufen[schluessel(gruen + [g])]
+        if unbelegt and not gruen:                                # schon einmal ohne Lauf beschuldigt, Rest wieder rot: erst main allein
+            ok, m = lauf([])
+            if not ok:
+                raise _Halt(BASIS_ROT, f"main ist schon ohne Pakete rot: {m}")
+        zug = {p["id"]: zugeordnet(p, module) for p in g}
+        ganz = [p for p in g if module and zug[p["id"]] == set(module)]
+        if len(ganz) == 1:
+            p = ganz[0]
+            return gruen, p, f"{meldung} – rote Module gehören nur zu A{p['id']}: {', '.join(sorted(module))}", sorted(module)
+        kandidaten = sorted((p for p in g if zug[p["id"]]), key=lambda p: (-len(zug[p["id"]]), -stelle[p["id"]])) or \
+            sorted(g, key=lambda p: -stelle[p["id"]])
+        versuche = 0
+        for c in kandidaten:
+            weg = ohne_ihn(g, c)
+            teil = [p for p in g if p["id"] not in weg]
+            if not teil or schluessel(gruen + [teil]) in gelaufen:
+                continue
+            if versuche >= KANDIDATEN_MAX:
+                break
+            versuche += 1
+            if lauf(gruen + [teil])[0]:
+                return gruen + [teil], c, f"{meldung} – ohne A{c['id']} grün", None
+        raise _Halt(UNKLAR, "Gruppe " + ", ".join(f"A{p['id']}" for p in g) + " rot, kein einzelnes Paket schuldig (" +
+                    (f"je ohne {', '.join('A' + str(c['id']) for c in kandidaten[:KANDIDATEN_MAX])} weiter rot" if versuche else "kein Lauf möglich") + ")")
 
     def suchen(gruen, rest, meldung, basis_gruen):
         """Das schuldige Paket in rest (gruen + rest ist rot) → (Grünes davor, Paket, Meldung seines roten Laufs)."""
@@ -148,16 +207,28 @@ def teilen(reihe, pruefer, vor=None, zusammen=()):
                 "befunde": befunde, "wartet": [marke(p) for p in wartet],
                 "lead_liest": [{"aufgabe": i, "gruende": g} for i, g in gruende.items() if g], "laeufe": laeufe}
 
-    gruen, rest, meldung, basis_gruen = [], gruppen(reihe, vor, zusammen), "", False
+    gruen, rest, meldung, basis_gruen, unbelegt = [], gruppen(reihe, vor, zusammen), "", False, False
     try:
         while rest:
-            gruen, g, meldung = suchen(gruen, rest, meldung, basis_gruen)
-            basis_gruen = True                                    # main lief allein oder unter grünen Paketen
+            zuordnung = None
+            schl = schluessel(gruen + rest)
+            if len(rest) == 1 and len(rest[0]) > 1 and schl in gelaufen and not gelaufen[schl][0]:   # A2377: einzige Gruppe, schon rot
+                gruen, p, meldung, zuordnung = aufloesen(gruen, rest[0], unbelegt)
+                g, fertig = [p], {x["id"] for x in flach(gruen)}
+                rest = gruppen([x for x in rest[0] if x is not p and x["id"] not in fertig], vor, zusammen)
+                if zuordnung is None:
+                    basis_gruen = True                            # ohne den Schuldigen lief es grün
+                else:
+                    unbelegt = True
+            else:
+                gruen, g, meldung = suchen(gruen, rest, meldung, basis_gruen)
+                basis_gruen = True                                # main lief allein oder unter grünen Paketen
             schuld = [p["id"] for p in g]
             for p in g:
                 befunde.append({"aufgabe": p["id"], **{k: p.get(k) for k in ("titel", "art", "zweig", "kopf", "agent")},
                                 "meldung": meldung, "nach": [x["id"] for x in flach(gruen)], "lead_liest": bool(gruende[p["id"]]),
-                                **({"gruppe": [i for i in schuld if i != p["id"]]} if len(schuld) > 1 else {})})
+                                **({"gruppe": [i for i in schuld if i != p["id"]]} if len(schuld) > 1 else {}),
+                                **({"zuordnung": zuordnung} if zuordnung is not None else {})})
             fertig, draussen, neu = {x["id"] for x in flach(gruen)}, set(schuld) | {x["id"] for x in wartet}, []
             for x in rest:
                 if x is g or x[0]["id"] in fertig:

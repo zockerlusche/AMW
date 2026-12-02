@@ -124,6 +124,31 @@ def zusammen(con, pid, repo, drin):
     return {"vor": {a: sorted(v) for a, v in vor.items()}, "paare": sorted(paare)}
 
 
+def rote_module(con, pid, lid):
+    """A2377: die roten Testmodule des Gesamtlaufs L<lid> (aus seiner Ausgabe, nach der Wiederholung) – [] ohne Ausgabe."""
+    from . import betrieb, laufdienst, nachtlauf
+    try:
+        with open(laufdienst.ergebnis_pfad(betrieb.lauf_zeile(con, pid, lid)), encoding="utf-8", errors="replace") as f:
+            return [m["modul"] for m in nachtlauf.rote_module(f.read())]
+    except Exception:                                                  # noqa: BLE001 – ohne Ausgabe keine Zuordnung, das Teilen geht trotzdem
+        return []
+
+
+def beruehrt(repo, drin, wurzel):
+    """A2377: je Paket die Testmodule, die seine Änderungen (seit main) berühren können – testlauf.betroffene über die Testmodule in
+    wurzel. Lässt sich ein Paket nicht lesen (git), fehlt es: es berührt dann alles."""
+    from . import riskant, testlauf
+    aus = {}
+    for p in drin:
+        try:
+            basis = subprocess.run(["git", "-C", repo, "merge-base", "main", p["kopf"]], capture_output=True, text=True, timeout=120,
+                                   stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout.strip()
+            aus[p["id"]] = sorted(testlauf.betroffene(riskant.aus_git(["git", "-C", repo], basis, p["kopf"])["geaendert"], wurzel))
+        except Exception:                                              # noqa: BLE001 – ohne Diff berührt das Paket alles
+            continue
+    return aus
+
+
 def waechter_fehler(con, pid, lid):
     """A2298: brach der Gesamtlauf L<lid> nach den Wächtern ab (testlauf: „!! Wächter rot“), die Fehlerzeilen daraus – sonst ""."""
     from . import betrieb, laufdienst
@@ -627,13 +652,16 @@ class Lauf:
                 return {"ok": None, "meldung": grund}
             gelaufen[tuple(ids)] = (s, l)
             buendel.baum_auf(self.repo, self.ziel, self.daten, "main")
-            return {"ok": rc == 0, "meldung": f"Gesamtlauf L{l} rc {rc}", "waechter": self.waechter(l) if rc else ""}
+            return {"ok": rc == 0, "meldung": f"Gesamtlauf L{l} rc {rc}", "waechter": self.waechter(l) if rc else "",
+                    "rot": rote_module(self.con, self.pid, l) if rc else []}                   # A2377
         vor = {p["id"]: buendel._vor(self.con, p["id"]) for p in r["drin"]}
         z = zusammen(self.con, self.pid, self.repo, r["drin"])                                   # A2298
         for a, v in z["vor"].items():
             vor[a] = sorted(set(vor.get(a, [])) | set(v))
         paare = z["paare"]
-        t = buendel_teilen.teilen(r["drin"], pruefer, vor, paare)
+        rot = {"meldung": f"Gesamtlauf L{lid} (Bündel) rot", "module": rote_module(self.con, self.pid, lid)}   # A2377: läuft nicht noch einmal
+        t = buendel_teilen.teilen(r["drin"], pruefer, vor, paare, rot=rot,
+                                  beruehrt=beruehrt(self.repo, r["drin"], self.ziel) if rot["module"] else None)
         for b in t["befunde"]:
             befund(self.con, self.pid, b, "rot", {k: b.get(k) for k in ("agent", "zweig", "kopf", "meldung", "nach")})
         self.schritt("geteilt", schritt="geteilt", status=t["status"], frei=[p["id"] for p in t["frei"]],
