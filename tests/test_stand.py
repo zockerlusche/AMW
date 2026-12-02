@@ -87,7 +87,8 @@ class Speicher(Grund):
     def test_minute_gilt_bis_zur_naechsten_minute(self):
         self.lesen()
         with mock.patch.object(stand, "_minute", return_value="209912312359"):
-            self.lesen()
+            self.lesen()                                                      # A2156: der letzte Eintrag sofort, gerechnet im Hintergrund
+            stand.hintergrund_warten()
         self.assertEqual((self.rechnungen["fest"], self.rechnungen["minute"]), (1, 2))
 
     def test_schalter_aus_rechnet_jedes_mal(self):

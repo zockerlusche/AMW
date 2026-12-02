@@ -18,6 +18,8 @@ Eintrag ein Faden; wer währenddessen kommt, bekommt den letzten Eintrag – ode
 Schalter „stand“ (Einstellungen) aus: jeder Abruf rechnet wie bisher, quelle „frisch“.
 """
 import copy
+import hashlib
+import json
 import os
 import sqlite3
 import threading
@@ -98,11 +100,13 @@ _wache_pfad: Optional[str] = None
 
 
 class Eintrag:
-    __slots__ = ("nr", "fassung", "minute", "handlung", "gerechnet", "gerechnet_utc", "daten", "fehlt")
+    __slots__ = ("nr", "fassung", "minute", "handlung", "gerechnet", "gerechnet_utc", "daten", "fehlt", "merkmal")
 
     def __init__(self, nr, fassung, minute, handlung, daten, fehlt):
         self.nr, self.fassung, self.minute, self.handlung = nr, fassung, minute, handlung
         self.gerechnet, self.gerechnet_utc, self.daten, self.fehlt = time.time(), db.jetzt(), daten, fehlt
+        # A2156: Merkmal des Inhalts – der Strom der Seite (amw/strom.py) meldet nur, wenn sich der Inhalt wirklich geändert hat
+        self.merkmal = hashlib.sha1(json.dumps([daten, fehlt], sort_keys=True, default=str).encode("utf-8")).hexdigest()
 
 
 def handlung() -> None:
@@ -182,8 +186,10 @@ def _frisch_rechnen(pid, bausteine) -> tuple[dict, list]:
         con.close()
 
 
-def _eintrag(pid, ansicht, klasse, bausteine) -> tuple["Eintrag", str]:
-    global _nr
+def _eintrag(pid, ansicht, klasse, bausteine, warten=False) -> tuple["Eintrag", str]:
+    """Der Eintrag (Projekt, Ansicht, Zeitklasse). warten=True (der Wächter des Stroms): selbst rechnen, wenn er nicht mehr gilt.
+    Ein Leser wartet nur, wenn es keinen Eintrag gibt oder nach einer eigenen Handlung; ist nur die Minute neu, bekommt er sofort den
+    letzten Eintrag und gerechnet wird im Hintergrund (A2156, Hinweis aus P1165: vorher wartete einmal je Minute ein Abruf)."""
     schluessel = (pid, ansicht, klasse)
     fassung, minute = _fassung(), (_minute() if klasse == "minute" else "")
     with _schloss:
@@ -191,26 +197,69 @@ def _eintrag(pid, ansicht, klasse, bausteine) -> tuple["Eintrag", str]:
         schl = _schloesser.setdefault(schluessel, threading.Lock())
     if e is not None and e.fassung == fassung and e.minute == minute and e.handlung == h:
         return e, "stand"
-    if e is not None and e.handlung == h and e.minute == minute:
-        if time.time() - e.gerechnet < _ruhe_s():
+    if e is not None and e.handlung == h:
+        if e.minute == minute and time.time() - e.gerechnet < _ruhe_s():
             return e, "stand"                                     # nur „irgendwas“ geändert: der letzte Eintrag, sofort
         if not schl.acquire(blocking=False):
             return e, "stand"                                     # ein anderer Abruf rechnet gerade
+        if e.minute != minute and e.fassung == fassung and not warten:
+            threading.Thread(target=_im_hintergrund, args=(schluessel, pid, bausteine, fassung, minute, h, schl), daemon=True,
+                             name="stand-minute").start()        # das Schloss gibt der Faden frei
+            return e, "stand"
     else:
-        schl.acquire()                                            # kein Eintrag, neue Minute oder eigene Handlung: auf eine Rechnung warten
+        schl.acquire()                                            # kein Eintrag oder eigene Handlung: auf eine Rechnung warten
     try:
         with _schloss:
             neu = _speicher.get(schluessel)
         if neu is not e and neu is not None and neu.handlung == h and neu.minute == minute:
             return neu, "stand"                                   # während des Wartens gerechnet
-        daten, fehlt = _frisch_rechnen(pid, bausteine)
-        with _schloss:
-            _nr += 1
-            e = Eintrag(_nr, fassung, minute, h, daten, fehlt)    # Fassung von vor der Rechnung: kam etwas dazu, rechnet der nächste
-            _speicher[schluessel] = e
-        return e, "gerechnet"
+        return _ablegen(schluessel, pid, bausteine, fassung, minute, h), "gerechnet"
     finally:
         schl.release()
+
+
+def _ablegen(schluessel, pid, bausteine, fassung, minute, h) -> "Eintrag":
+    global _nr
+    daten, fehlt = _frisch_rechnen(pid, bausteine)
+    with _schloss:
+        _nr += 1
+        e = Eintrag(_nr, fassung, minute, h, daten, fehlt)        # Fassung von vor der Rechnung: kam etwas dazu, rechnet der nächste
+        _speicher[schluessel] = e
+    return e
+
+
+def _im_hintergrund(schluessel, pid, bausteine, fassung, minute, h, schl) -> None:
+    try:
+        _ablegen(schluessel, pid, bausteine, fassung, minute, h)
+    except Exception:
+        pass                                                      # der nächste Abruf versucht es wieder
+    finally:
+        schl.release()
+
+
+def hintergrund_warten(grenze_s: float = 10) -> None:
+    """Tests: bis keine Rechnung im Hintergrund mehr läuft."""
+    ende = time.time() + grenze_s
+    while time.time() < ende and any(f.name == "stand-minute" for f in threading.enumerate()):
+        time.sleep(0.01)
+
+
+def auffrischen(pid, ansicht: str) -> Optional[tuple[int, str]]:
+    """A2156 (Wächter des Stroms): die Einträge der Ansicht auf den neuesten Stand bringen – gerechnet wird höchstens alle RUHE_S,
+    bei neuer Minute oder nach einer eigenen Handlung, wie für Leser; nur rechnet hier der Wächter, nicht der Abruf der Seite. Rückgabe
+    (höchste nr, Merkmal des Inhalts ohne „abruf“); None, wenn der Stand aus ist."""
+    teil = BAUSTEINE.get(ansicht)
+    if teil is None:
+        raise LookupError(ansicht)
+    if not an():
+        return None
+    nr, merkmale = 0, []
+    for klasse in ("fest", "minute"):
+        bs = [b for b in teil.values() if b.zeit == klasse]
+        if bs:
+            e, _ = _eintrag(pid, ansicht, klasse, bs, warten=True)
+            nr, merkmale = max(nr, e.nr), merkmale + [e.merkmal]
+    return nr, "|".join(merkmale)
 
 
 def lesen(con, pid, ansicht: str) -> dict[str, Any]:
