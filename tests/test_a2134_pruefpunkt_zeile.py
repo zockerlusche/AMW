@@ -25,16 +25,16 @@ class Zeile(Rundgang):
         return f"document.querySelector('.ua-zeile[data-aufgabe=\"{self.p}\"]')"
 
     def test_titel_davor(self):
-        self.oeffnen("start", self.zeile())
+        self.oeffnen("fuerdich", self.zeile())
         self.assertIn("Stand ist gepackt – testen: „Speichern und Laden mit drei Speicherplätzen“", self.tab.js(self.zeile() + ".innerText"))
         self.tab.js("localStorage.setItem('amw-sprache', 'en')")
-        self.oeffnen("start", self.zeile())
+        self.oeffnen("fuerdich", self.zeile())
         self.assertIn("Build is packed – please test: “Speichern und Laden", self.tab.js(self.zeile() + ".innerText"))
 
     def test_rundgang(self):
         for g in ("pc", "handy"):
             for th in ("hell", "dunkel"):
-                self.assertEqual(self.besuchen("start", "a2134-zeile", bereit=self.zeile(), tun=self.zeile() + ".scrollIntoView({block: 'center'})",
+                self.assertEqual(self.besuchen("fuerdich", "a2134-zeile", bereit=self.zeile(), tun=self.zeile() + ".scrollIntoView({block: 'center'})",
                                                g=g, t=th), [], f"{g} {th}")
 
 

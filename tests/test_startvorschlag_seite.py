@@ -15,7 +15,7 @@ class Startvorschlag(Rundgang):
     ZEILE = "document.querySelector('.sv-zeile[data-k=CC1]')"
 
     def test_vorschlag_und_nicht_jetzt(self):
-        self.oeffnen("start", self.ZEILE)
+        self.oeffnen("fuerdich", self.ZEILE)
         text = self.tab.js(f"{self.ZEILE}.innerText").lower()
         for teil in ("cc1 starten?", "läuft nicht, hat aber arbeit", "statuszeile kürzer", "starten", "nicht jetzt"):
             self.assertIn(teil, text)
@@ -26,4 +26,4 @@ class Startvorschlag(Rundgang):
     def test_rundgang(self):
         for g in ("pc", "handy"):
             for th in ("hell", "dunkel"):
-                self.assertEqual(self.besuchen("start", "startvorschlag", bereit=self.ZEILE, g=g, t=th), [], f"{g} {th}")
+                self.assertEqual(self.besuchen("fuerdich", "startvorschlag", bereit=self.ZEILE, g=g, t=th), [], f"{g} {th}")
