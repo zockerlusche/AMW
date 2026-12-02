@@ -391,6 +391,9 @@ TEMP_MUSTER = ("msedge*", "HeadlessEdge*", "HeadlessChrome*", "tmp*", "gl-*", "s
 ALTLAST = (re.compile(r"msedge_chrome_Unpacker_BeginUnzipping\d+_\d+"), re.compile(r"msedge_url_fetcher_\d+_\d+"),
            re.compile(r"scoped_dir\d+_\d+"), re.compile(r"HeadlessEdge\d+"),
            re.compile(r"tmp[a-z0-9_]{8}"), re.compile(r"amw-test-lokal-[a-z0-9_]{8}"))
+# P1172 (KR14): tmp* legt jedes Python-Programm an, msedge_url_fetcher*/scoped_dir* auch das Edge des Menschen – gelöscht wird nur, was
+# im ganzen Baum älter ist als 6 h (und älter als der Start des ältesten laufenden Laufs); Jüngeres steht als „zu jung“ in der Liste
+MINDESTALTER_S = 6 * 3600
 
 
 def temp_basis():
@@ -405,31 +408,46 @@ def _sekunden(jetzt):
     return jetzt.timestamp() if isinstance(jetzt, datetime.datetime) else float(jetzt)
 
 
-def _schnell(pfad):
-    """Bytes eines Ordners über os.scandir – unter Windows kommt die Größe aus dem Verzeichnis-Eintrag, ohne stat je Datei
-    (02.12.: %TEMP% mit 57 GB in Minuten statt über 30 min)."""
+def _messen(pfad):
+    """(Bytes, jüngstes mtime) eines Ordners über os.scandir – unter Windows kommen Größe und Zeit aus dem Verzeichnis-Eintrag,
+    ohne stat je Datei (02.12.: %TEMP% mit 57 GB in Minuten statt über 30 min). Das jüngste mtime zählt jeden Eintrag im ganzen
+    Baum: wer tief drin schreibt, ändert das mtime oben nicht (P1172)."""
     summe, offen = 0, [pfad]
+    try:
+        juengst = os.stat(pfad, follow_symlinks=False).st_mtime
+    except OSError:
+        juengst = 0.0
     while offen:
         try:
             with os.scandir(offen.pop()) as it:
                 for e in it:
                     try:
+                        st = e.stat(follow_symlinks=False)
+                        juengst = max(juengst, st.st_mtime)
                         if e.is_dir(follow_symlinks=False):
                             offen.append(e.path)
                         elif not e.is_symlink():
-                            summe += e.stat(follow_symlinks=False).st_size
+                            summe += st.st_size
                     except OSError:
                         continue
         except OSError:
             continue
-    return summe
+    return summe, juengst
 
 
-def _eintrag_groesse(e):
+def _schnell(pfad):
+    return _messen(pfad)[0]
+
+
+def _eintrag_messen(e):
+    """(Bytes, jüngstes mtime) eines Eintrags in %TEMP% – Ordner über den ganzen Baum."""
     try:
-        return _schnell(e.path) if e.is_dir(follow_symlinks=False) else e.stat(follow_symlinks=False).st_size
+        if e.is_dir(follow_symlinks=False):
+            return _messen(e.path)
+        st = e.stat(follow_symlinks=False)
+        return st.st_size, st.st_mtime
     except OSError:
-        return 0
+        return 0, float("inf")
 
 
 def _amw_datei(name):
@@ -473,22 +491,23 @@ def _laufend_seit(con):
     return min(starts) if starts else None
 
 
-def _liste_md(basis, vorher, weg, fremd, groessen):
+def _liste_md(basis, vorher, weg, fremd, jung, groessen):
     gb = lambda b: f"{b / 2 ** 30:.2f}".replace(".", ",")
     zeilen = [f"# Altlast der Testläufe in %TEMP% ({basis})", "",
               f"- %TEMP% vorher: {gb(vorher)} GB",
               f"- von Läufen (wird gelöscht): {len(weg)} Ordner, {gb(sum(groessen[e.name] for e in weg))} GB",
               f"- fremd (bleibt liegen – nicht eindeutig von Läufen): {len(fremd)} Einträge, {gb(sum(groessen[e.name] for e in fremd))} GB",
-              "", "## Von Läufen", ""]
-    zeilen += [f"- {e.name} – {groessen[e.name]:,} B".replace(",", ".") for e in sorted(weg, key=lambda x: -groessen[x.name])]
-    zeilen += ["", "## Fremd (bleibt liegen)", ""]
-    zeilen += [f"- {e.name} – {groessen[e.name]:,} B".replace(",", ".") for e in sorted(fremd, key=lambda x: -groessen[x.name])]
+              f"- zu jung (bleibt liegen – jünger als 6 h oder von einem laufenden Lauf): {len(jung)} Ordner, "
+              f"{gb(sum(groessen[e.name] for e in jung))} GB"]
+    for titel, teil in (("Von Läufen", weg), ("Fremd (bleibt liegen)", fremd), ("Zu jung (bleibt liegen)", jung)):
+        zeilen += ["", f"## {titel}", ""]
+        zeilen += [f"- {e.name} – {groessen[e.name]:,} B".replace(",", ".") for e in sorted(teil, key=lambda x: -groessen[x.name])]
     return "\n".join(zeilen) + "\n"
 
 
 def altlast_raeumen(con=None, basis=None, jetzt=None, log=None):
     """EINMAL je PC (B2955, Marcel 02.12. 06:05): die Altlast der Läufe in %TEMP% komplett löschen – alle Ordner, die eindeutig von
-    Läufen stammen (ALTLAST), jedes Alter; ausgenommen, was ein gerade laufender Lauf benutzt (geändert nach dem Start des ältesten
+    Läufen stammen (ALTLAST), jedes Alter ab 6 h; ausgenommen, was ein gerade laufender Lauf benutzt (geändert nach dem Start des ältesten
     laufenden Laufs). Fremdes (TEMP_MUSTER, aber nicht eindeutig) bleibt liegen und steht getrennt in der Liste. Vorher die Liste mit
     Summe als Dokument (bericht) in jedes Projekt mit Lead, danach „vorher X GB, nachher Y GB“ an die Leads. Der Merker steht vor dem
     Löschen: ein Abbruch mittendrin wiederholt nichts. Rückgabe: Ergebnis – {} wenn schon gelaufen."""
@@ -497,34 +516,31 @@ def altlast_raeumen(con=None, basis=None, jetzt=None, log=None):
     if not altlast_offen():
         return {}
     basis, jetzt_s = basis or temp_basis(), _sekunden(jetzt)
-    grenze = min(x for x in (_laufend_seit(con), jetzt_s) if x is not None)
+    grenze = min(x for x in (_laufend_seit(con), jetzt_s - MINDESTALTER_S) if x is not None)
     try:
         alle = [e for e in os.scandir(basis) if not e.is_symlink()]
     except OSError:
         alle = []
-    weg, fremd = [], []
+    weg, fremd, jung, groessen = [], [], [], {}
     for e in alle:
-        try:
-            neu = e.stat(follow_symlinks=False).st_mtime >= grenze
-        except OSError:
-            continue
         if any(m.fullmatch(e.name) for m in ALTLAST) and e.is_dir(follow_symlinks=False):
-            (fremd if neu else weg).append(e)
+            groessen[e.name], juengst = _eintrag_messen(e)
+            (jung if juengst >= grenze else weg).append(e)
         elif any(fnmatch.fnmatch(e.name.lower(), m.lower()) for m in TEMP_MUSTER):
+            groessen[e.name] = _eintrag_messen(e)[0]
             fremd.append(e)
-    groessen = {e.name: _eintrag_groesse(e) for e in weg + fremd}
     vorher = _schnell(basis)
     stempel = datetime.datetime.fromtimestamp(jetzt_s).strftime("%Y-%m-%d-%H%M")
     liste = _amw_datei(f"temp-altlast-{stempel}.md")
     try:
         os.makedirs(os.path.dirname(liste), exist_ok=True)
         with open(liste, "w", encoding="utf-8", newline="\n") as f:
-            f.write(_liste_md(basis, vorher, weg, fremd, groessen))
+            f.write(_liste_md(basis, vorher, weg, fremd, jung, groessen))
     except OSError as x:
         log.warning("TEMP-Altlast: Liste %s nicht schreibbar (%s) – nichts gelöscht", liste, x)
         return {}
     erg = {"zeit_utc": datetime.datetime.fromtimestamp(jetzt_s, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "basis": basis,
-           "anzahl": len(weg), "bytes": sum(groessen[e.name] for e in weg), "fremd": len(fremd), "vorher": vorher, "nachher": None,
+           "anzahl": len(weg), "bytes": sum(groessen[e.name] for e in weg), "fremd": len(fremd), "jung": len(jung), "vorher": vorher, "nachher": None,
            "entfernt": 0, "liste": liste, "dokumente": []}
     leads = []
     if con is not None:
@@ -550,7 +566,7 @@ def altlast_raeumen(con=None, basis=None, jetzt=None, log=None):
     gb = lambda b: f"{b / 2 ** 30:.1f}".replace(".", ",")
     kurz = f"TEMP-Altlast weggeräumt: vorher {gb(vorher)} GB, nachher {gb(erg['nachher'])} GB"
     text = (f"{kurz} ({basis}). Gelöscht: {erg['entfernt']} von {len(weg)} Ordnern, die eindeutig von Läufen stammen. "
-            f"Liegen gelassen: {len(fremd)} fremde Einträge (Liste im Dokument, Abschnitt „Fremd“).")
+            f"Liegen gelassen: {len(fremd)} fremde Einträge und {len(jung)} zu junge Ordner (Liste im Dokument, Abschnitte „Fremd“ und „Zu jung“).")
     log.info("%s", text)
     for pid, lead in leads:
         try:
