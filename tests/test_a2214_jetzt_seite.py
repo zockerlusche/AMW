@@ -49,7 +49,7 @@ class Jetzt(Rundgang):
         # A2374 (F5430 A): „Jetzt“, Status-Leiste und „Zuletzt“ sind weg – dieselben Fakten stehen im Team und im Herzschlag
         zeile = lambda k: " ".join(self.tab.js(f"document.querySelector('#team [data-k={k}]').innerText").split())   # noqa: E731
         self.assertIn(f"Testlauf L{self.l} läuft", zeile("CC2"))                                    # früher „Lauf im Hintergrund“
-        self.assertIn("still seit 25 min", zeile("CC3"))
+        self.assertIn("still seit", zeile("CC3"))                       # seit A2316 aus echten Signalen (wie die Team-Seite), der Puls allein zählt nicht
         self.assertIn(f"A{self.a['CC2']}", zeile("CC2"))                                             # jede Zeile mit Paket
         herz = self.tab.js("document.querySelector('.ls-herz-liste').innerText")
         self.assertIn("Wochenlimit ist erreicht", herz)                                            # (6) Halt beim Wochenlimit …
