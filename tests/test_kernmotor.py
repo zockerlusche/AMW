@@ -310,8 +310,10 @@ class Anzeige(Grund):
         js5, js17 = lies("skript", "05-start.js"), lies("skript", "17-leitstand.js")
         self.assertIn("function aktivText(x)", js5)
         self.assertIn('d.zustand === "aktiv" ? aktivText(d)', js5)                     # Dialog: nicht mehr nur „läuft“
-        self.assertIn("aktivText(x)", js17)
-        self.assertIn("x.still_lang ? \"bernstein\"", js17)
+        # A2374 (Leitstand neu): die Agenten-Kacheln sind entfallen – das Team zeigt „still seit …“ bernsteinfarben ab ruhe_min (lt_s_still,
+        # f: "b"), die Warnungen nennen still_lang-Agenten mit aktivText; vorher: aktivText(x) und x.still_lang ? "bernstein" in den Kacheln
+        self.assertIn("a.still_lang) w.push({ text: `${a.kennung} ${aktivText(a)}`", js17)
+        self.assertTrue(any("lt_s_still" in z and 'f: "b"' in z for z in js17.splitlines()))
         for sprache, arbeitet, still in (("de", "arbeitet", "still seit {x}"), ("en", "working", "quiet for {x}")):
             t = json.loads(lies("texte", f"{sprache}.json"))
             self.assertEqual((t["lst_arbeitet"], t["lst_still"]), (arbeitet, still))
