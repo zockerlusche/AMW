@@ -147,8 +147,11 @@ class Karte(Grund):
         from amw import workbench
         self.assertEqual(workbench._nummern_karte(self.con, self.neu), {"nummern": nummern.karte(self.con, self.neu)})
         self.assertEqual(workbench._nummern_karte(self.con, self.amw), {})                  # AMW: Antwort ohne neuen Eintrag
-        import inspect
-        self.assertIn("**_nummern_karte(con, pid)", inspect.getsource(workbench.daten_start))
+        from amw import stand                                                               # A2154: Verhalten statt Quelltext –
+        for d in (workbench.daten_start(self.con, self.neu), stand.lesen(self.con, self.neu, "start")):   # frisch und aus dem Stand
+            self.assertEqual(d["nummern"], nummern.karte(self.con, self.neu))
+        for d in (workbench.daten_start(self.con, self.amw), stand.lesen(self.con, self.amw, "start")):
+            self.assertNotIn("nummern", d)
 
 
 class Weckruf(Grund):
