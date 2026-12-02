@@ -5,7 +5,8 @@ zusammensetzen(con, pid):
    jüngste Prüfung grün ist (Stand: genau ihr SHA – was danach auf dem Zweig liegt, kommt nicht mit).
 2. Kennzeichnung (einordnen): die Riskant-Regeln nach TH167 F4 (riskant.einordnen) plus „release_main“ – das Paket berührt die
    Release-Kette oder git auf main. Trifft eine, liest der Lead: das Paket wird als „Lead liest“ markiert (plan_ereignis lead_liest)
-   und kommt erst mit seinem Merge-OK ins Bündel. Alles andere nimmt die AMW selbst ab. Ein zurückgenommenes Merge-OK hält jedes
+   und kommt erst mit seinem Merge-OK ins Bündel – A2375: das GRÜN des Leads auf genau dem Stand ist dieses OK; die Einstufung läuft
+   schon beim GRÜN (einstufen), und fehlt das OK, bekommt der Lead eine Meldung mit dem Befehl. Alles andere nimmt die AMW selbst ab. Ein zurückgenommenes Merge-OK hält jedes
    Paket draußen. Lässt sich ein Paket nicht einordnen, liest der Lead.
 3. Reihenfolge (ordnen): zuerst nach Abhängigkeiten („nach X“), dann nach Abnahmezeit. Kommt ein Vorgänger nicht mit, bleibt auch
    der Nachfolger draußen.
@@ -149,14 +150,71 @@ def einordnen(con, pid, repo, p):
     return gruende + ([(RELEASE_MAIN, grund)] if grund else [])
 
 
-def markieren(con, pid, aid, gruende):
-    """„Lead liest“ setzen – nur beim ersten Mal; eine spätere Entscheidung des Leads (auch das Aufheben) bleibt stehen."""
+def markieren(con, pid, aid, gruende, offen=False):
+    """„Lead liest“ setzen – nur beim ersten Mal; eine spätere Entscheidung des Leads (auch das Aufheben) bleibt stehen.
+    offen: der Aufrufer hält schon eine Schreib-Transaktion (A2375: beim GRÜN in pruefung_ergebnis)."""
     from . import riskant
     if con.execute("SELECT 1 FROM plan_ereignis WHERE aufgabe_id = ? AND art = ?", (aid, riskant.LEAD_LIEST)).fetchone():
         return
+    eintrag = lambda: db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=riskant.LEAD_LIEST,
+                                   aufgabe_id=aid, text=json.dumps({"an": True, "grund": "; ".join(f"{r}: {g}" for r, g in gruende)[:500]},
+                                                                   ensure_ascii=False))
+    if offen:
+        eintrag()
+        return
     with db.schreiben(con):
-        db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=riskant.LEAD_LIEST, aufgabe_id=aid,
-                     text=json.dumps({"an": True, "grund": "; ".join(f"{r}: {g}" for r, g in gruende)[:500]}, ensure_ascii=False))
+        eintrag()
+
+
+def einstufen(con, pid, aid, kopf=None, offen=False):
+    """A2375 (1): die Einstufung des Bündels schon beim GRÜN bzw. bei freigabe merge – sonst lehnte freigabe merge das OK des Leads ab
+    („nur bei Lead liest“), und das Bündel stufte erst beim Zusammensetzen ein (Henne-Ei). kopf: der Stand (Vorgabe: die jüngste
+    grüne Prüfung). Markiert „Lead liest“, wenn eine Regel trifft; lässt sich nicht einordnen, bleibt es beim Zusammensetzen.
+    Rückgabe: die Gründe ([] = harmlos oder nicht einzuordnen)."""
+    from . import arbeitspaket
+    g = _gruen(con, pid, aid)
+    kopf = kopf or (g["sha"] if g else None)
+    repo = kern.projekt_ordner(con, pid)
+    if not kopf or not repo:
+        return []
+    gruende = einordnen(con, pid, repo, {"id": aid, "kopf": kopf, "pakettyp": arbeitspaket.lesen(con, aid).get("pakettyp")})
+    if [r for r, _ in gruende] == ["einordnung"]:
+        return []
+    if gruende:
+        markieren(con, pid, aid, gruende, offen=offen)
+    return gruende
+
+
+def _gleich(a, b):
+    """Derselbe Commit – kurz oder lang geschrieben."""
+    a, b = (a or "").lower(), (b or "").lower()
+    return min(len(a), len(b)) >= 7 and (a.startswith(b) or b.startswith(a))
+
+
+def lead_gruen(con, pid, p):
+    """A2375 (2): GRÜN des Leads auf genau dem Stand, der ins Bündel geht (die jüngste Prüfung des Pakets) – gilt als Merge-OK.
+    Ein GRÜN eines anderen Prüfers oder auf einem älteren Stand zählt nicht. Rückgabe: die Prüfung oder None."""
+    g = _gruen(con, pid, p["id"])
+    return g if g and kern.ist_lead(con, pid, g["pruefer"]) and _gleich(g["sha"], p["kopf"]) else None
+
+
+MELDUNG_FEHLT = "merge_ok_fehlt"
+
+
+def _fehlt_melden(con, pid, p, grund):
+    """A2375 (3): Bleibt ein Paket wegen des Merge-OK draußen, erfährt es der Lead mit dem Befehl – einmal je Stand und Grund,
+    nicht bei jedem Anlauf."""
+    lead = kern.lead(con, pid)
+    if not lead:
+        return
+    marke = f"{p['kopf']}|{grund.split(' – ')[0]}"
+    if con.execute("SELECT 1 FROM plan_ereignis WHERE projekt_id = ? AND aufgabe_id = ? AND art = ? AND text = ?",
+                   (pid, p["id"], MELDUNG_FEHLT, marke)).fetchone():
+        return
+    with db.schreiben(con):
+        db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=MELDUNG_FEHLT, aufgabe_id=p["id"], text=marke)
+        kern._posten(con, pid, "AMW", lead, "meldung", f"A{p['id']} bleibt draußen aus dem Bündel – {grund.split(' – ')[0]}:"
+                     f" amw freigabe merge A{p['id']}", f"{grund}\nStand {p.get('zweig') or ''}@{p['kopf'][:8]}.", aufgabe_id=p["id"])
 
 
 def _abnahme(con, pid, repo, p):
@@ -170,8 +228,10 @@ def _abnahme(con, pid, repo, p):
     hindernis = None
     if letztes and letztes["art"] == "merge_ok_zurueck":
         hindernis = "Merge-OK zurückgenommen"
-    elif gruende and not betrieb.merge_ok(con, pid, p["id"], p["zweig"]):
+    elif gruende and not betrieb.merge_ok(con, pid, p["id"], p["zweig"]) and not lead_gruen(con, pid, p):   # A2375: GRÜN des Leads = OK
         hindernis = "Lead liest, Merge-OK fehlt – " + "; ".join(f"{r}: {g}" for r, g in gruende)
+    if hindernis:
+        _fehlt_melden(con, pid, p, hindernis)                     # A2375: nie still weglassen
     return ("Lead" if gruende else "AMW"), gruende, hindernis
 
 

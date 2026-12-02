@@ -1492,8 +1492,11 @@ def pruefung_ergebnis(con, pid, pruefer, prid, ergebnis, bemerkung=None):
         rueck = None
         from . import riskant
         agenten_aus = buendel_auslieferung.agenten_aus(con, pid)    # A2125: dann liefert die AMW aus – kein Auftrag an Agenten
+        if ergebnis == "gruen" and p["aufgabe_id"] and agenten_aus:  # A2375: die Einstufung des Bündels schon jetzt, auf genau diesem Stand
+            from . import buendel_zusammensetzen
+            buendel_zusammensetzen.einstufen(con, pid, p["aufgabe_id"], p["sha"], offen=True)
         if ergebnis == "gruen" and p["aufgabe_id"] and agenten_aus and riskant.lead_liest(con, p["aufgabe_id"]) \
-                and not merge_ok(con, pid, p["aufgabe_id"], p["zweig"]):
+                and not kern.ist_lead(con, pid, pruefer) and not merge_ok(con, pid, p["aufgabe_id"], p["zweig"]):   # A2375: GRÜN des Leads = OK
             lead = kern.lead(con, pid)
             if lead and lead != pruefer:
                 kern._posten(con, pid, "AMW", lead, "meldung", f"A{p['aufgabe_id']} GRÜN (P{prid}), „Lead liest“ – Merge-OK?"
@@ -1828,6 +1831,9 @@ def freigabe_merge(con, pid, von, aufgabe_id, zweig=None, zurueck=False, ausnahm
         _pruefer_recht(con, pid, von, aufgabe_id, zweig, ausnahme)
     if not zurueck and von not in ("AMW", kern.ENTWICKLER):     # A2125: bei Bündeln ohne Agent gibt das Merge-OK die AMW –
         from . import buendel_auslieferung, riskant              # der Lead nur noch für „Lead liest“ (Riskantes, TH167 F4)
+        if buendel_auslieferung.agenten_aus(con, pid) and kern.ist_lead(con, pid, von) and not riskant.lead_liest(con, aufgabe_id):
+            from . import buendel_zusammensetzen                 # A2375: noch nicht eingestuft → jetzt, statt das OK abzulehnen
+            buendel_zusammensetzen.einstufen(con, pid, aufgabe_id)
         if buendel_auslieferung.agenten_aus(con, pid) and not (kern.ist_lead(con, pid, von) and riskant.lead_liest(con, aufgabe_id)):
             raise kern.AmwFehler(f"Merge-OK A{aufgabe_id}: {buendel_auslieferung.AGENTEN_AUS} – der Lead gibt es nur bei „Lead liest“")
     if ausnahme and zurueck:
