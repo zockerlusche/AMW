@@ -201,6 +201,8 @@ class BuendelNachRot(tt.LaufGrund):
             buendel.gesamtlauf_rechnen(self.con, self.pid, baum, "c" * 40, "Gesamtlauf Bündel 1.2.4 x@cccccccc", None, lambda s: None)
         self.assertEqual(sah, {"AMW_KLICK_BASIS": "a" * 40, "AMW_KLICK_ROT": "test_betrieb_seite"})
         sah.clear()
+        with self.db.schreiben(self.con):                                                   # derselbe Lauf noch einmal
+            self.con.execute("UPDATE lauf SET status = 'laeuft' WHERE id = ?", (lid,))
         with mock.patch.object(buendel, "einstellungen", return_value={"gesamtlauf_befehl": self.befehl[0]}), \
                 mock.patch.object(betrieb, "pruefstand", return_value=("main", "c" * 40, True)), \
                 mock.patch.object(betrieb, "lauf_uebernehmen", return_value=True), \
