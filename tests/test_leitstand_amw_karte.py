@@ -161,6 +161,8 @@ class Seite(Rundgang):
             for gl, wort in zip(glieder, ("Start", "Bündeln", "Test", "Freigabe", "Live")):
                 self.assertIn(wort, gl, (g, glieder))
             self.assertIn("✓", glieder[0])                                                       # angestoßen: erledigt
+            gekuerzt = self.tab.js(f"[...document.querySelectorAll('{k} .ls-glied')].filter(x => x.scrollWidth > x.clientWidth).map(x => x.textContent)")
+            self.assertEqual(gekuerzt, [], g)                                                    # Bilder L5173: am Handy kein „Bün…“
             self.assertTrue(self.tab.js(f"document.querySelectorAll('{k} .ls-glied')[2].classList.contains('jetzt')"), g)   # Test läuft
             self.assertGreater(self.tab.js(f"document.querySelectorAll('{k} .ls-runden i').length"), 20, g)
             zeilen = self.tab.js(f"[...document.querySelectorAll('{k} .ls-herz-liste li')].map(x => x.textContent)")
