@@ -362,20 +362,7 @@ async function sichtStart() {
       nt.ampel ? t("tm_ampel", { b: bogenNr(nt.bogen_id), a: t("ampel_" + nt.ampel) }) : null,
       nt.bereit ? t("tm_bereit") : null].filter(Boolean).join(" · ")),
     el("button", { class: "klein-knopf", type: "button", onclick: () => zeige("termine") }, t("tm_alle"))));
-  const ohne = (d.unangemeldet || []).filter(u => !u.doppelt);
-  if (ohne.length) m.append(el("div", { class: "band-halt" }, el("b", {}, t("nicht_angemeldet")),
-    el("div", {}, ohne.map(u => `${u.kennung || "?"} · ${t("sitzung_pid", { s: u.sitzung, p: u.pid })} · ${u.ordner}`).join(" | ")),
-    el("span", { class: "leise" }, t("nicht_angemeldet_h")), hilfeKnopf("agenten")));
-  /* Neustart per Startskript, das alte Fenster ist noch offen: kein „anmelden“-Rat (das holte die Sitzung zurück) */
-  for (const u of (d.unangemeldet || []).filter(u => u.doppelt)) m.append(el("div", { class: "band-halt zwei-fenster" },
-    el("b", {}, t("zf_titel", { x: u.kennung })), el("div", {}, `${t("zf_alt")}: ${t("sitzung_pid", { s: u.sitzung, p: u.pid })} · ${u.ordner}`),
-    el("span", { class: "leise" }, t("zf_h")), (d.agenten || []).some(a => a.kennung === u.kennung)
-      ? el("button", { class: "klein-knopf", type: "button", title: t("band_ansehen_h", { x: u.kennung }), onclick: () => agentDialog(u.kennung) }, t("band_ansehen", { x: u.kennung })) : null));
-  /* Reihenfolge nach Dringlichkeit: Warnungen → Fragen an dich → Agenten → Nachrichten (gekürzt) */
-  if ((d.warnungen || []).length) m.append(el("div", { class: "band-warn" }, el("b", {}, t("achtung").toUpperCase()),
-    d.warnungen.map(w => el("div", { class: "band-zeile" }, el("span", {}, w.text),     /* je Warnung ein Sprung zu dem, den sie betrifft */
-      w.an && (d.agenten || []).some(a => a.kennung === w.an)
-        ? el("button", { class: "klein-knopf", type: "button", title: t("band_ansehen_h", { x: w.an }), onclick: () => agentDialog(w.an) }, t("band_ansehen", { x: w.an })) : null))));
+  /* A2374 (Lead #38562): Nicht verbunden, Zwei Fenster und die Warnungen stehen als Werte in den Warnungen des Leitstands (lsWarnungen) */
   const unten = el("div");                                /* A2006: Leitstand; die Steuerung bleibt darunter (Knopf „Steuerung“) */
   m.append(unten);
   unten.append(el("h2", { id: "steuerung-titel" }, t("ls_titel")), steuerung(d));

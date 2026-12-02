@@ -3050,6 +3050,8 @@
   "lst_w_konzept": "Concept change {x}",
   "lst_w_schlange": "Queue: {n} waiting, nothing running",
   "lst_w_woche": "Week {n} %",
+  "lst_w_zwei_fenster": "{x}: two windows, older PID {p}",
+  "lst_w_nicht_verbunden": "{x}: not connected, PID {p}",
   "amw_s_limit_weiter": "I'm lifting the weekly-limit stop.",
   "lp_gesperrt": "blocked (rule {n})",
   "lp_gesperrt_bis": "blocked until {x} (rule {n})",

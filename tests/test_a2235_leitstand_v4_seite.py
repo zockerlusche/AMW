@@ -103,6 +103,26 @@ class LeitstandV4(Jetzt):
         for teil in ("Online-Abgleich Fehler seit", "Claude Code 2.9.0 gesperrt", "Konzeptänderung TH9"):
             self.assertIn(teil, w)
 
+    def test_fenster_und_achtung_als_werte_nicht_als_karten(self):
+        """Lead #38562 (D2646 F6, Warnungen als Werte): „Zwei Fenster“, „Nicht verbunden“ und die Achtung-Warnungen standen je als Karte über
+        dem Leitstand und drängten Zahlen, AMW, Team und Pakete aus dem ersten Bildschirm. Jetzt ein Wert je Fall in den Warnungen; ein Klick
+        öffnet den Agenten; die Zahlen-Zeile steht auch mit fünf solchen Fällen am PC im ersten Bildschirm."""
+        u = [{"kennung": f"CC{i}", "pid": 7000 + i, "sitzung": f"alt{i}", "ordner": "C:/p", "doppelt": True} for i in (1, 2, 3)]
+        u += [{"kennung": None, "pid": 9001, "sitzung": "lose", "ordner": "C:/p", "doppelt": False},
+              {"kennung": "CC9", "pid": 9002, "sitzung": "lose2", "ordner": "C:/p", "doppelt": False}]
+        with mock.patch("amw.hook.unangemeldet", return_value=u):
+            self.groesse("pc")
+            self.oeffnen("start", FERTIG + " && document.querySelector('.ls-warnungen')")
+            self.assertEqual(self.tab.js("document.querySelectorAll('.zwei-fenster, .band-warn, .band-halt').length"), 0)   # kein Kartenstapel
+            w = self.tab.js("[...document.querySelectorAll('.ls-warnungen .ls-w')].map(e => e.innerText)")
+            for x in ("CC1: zwei Fenster, älteres PID 7001", "CC3: zwei Fenster, älteres PID 7003", "?: nicht verbunden, PID 9001",
+                      "CC9: nicht verbunden, PID 9002"):
+                self.assertIn(x, w)
+            self.assertTrue(self.tab.js("!!document.querySelector('.ls-warnungen .ls-w a.verweis')"))       # bekannter Agent: Klick öffnet ihn
+            self.assertLess(self.tab.js("document.querySelector('.ls-zahlen').getBoundingClientRect().top"), self.tab.js("innerHeight"))
+            self.tab.js("document.querySelector('.ls-warnungen .ls-w a.verweis').click()")
+            self.warten("document.querySelector('.agent-dialog')", 10)
+
     def test_zeitplan_steht_im_projektweg(self):
         """Ersetzt test_zeitplan_bereit_und_offen_statt_ohne_prognose: der Zeitplan der Meilensteine steht nicht mehr im Leitstand
         (F5430 A: Zeitplan → Projektweg); „bereit zur Abnahme“ und „n Pakete offen“ prüfen die Projektweg-Tests."""

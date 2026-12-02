@@ -67,9 +67,14 @@ function lsWarnungen(d, s) {
   if (s?.konzept?.laeuft) w.push(t("lst_w_konzept", { x: (s.konzept.themen || []).map(x => x.nummer).join(", ") || "–" }));
   if (r.warten && !r.laufen) w.push(t("lst_w_schlange", { n: r.warten }));
   if (e.dringend && e.wert != null) w.push(t("lst_w_woche", { n: Math.round(e.wert) }));
-  for (const x of d.warnungen || []) w.push(x.text);
+  /* A2374 (Lead #38562): früher je eine Karte über dem Leitstand – jetzt ein Wert; betrifft er einen Agenten, öffnet ein Klick ihn */
+  for (const u of d.unangemeldet || []) w.push(u.doppelt ? { text: t("lst_w_zwei_fenster", { x: u.kennung, p: u.pid }), an: u.kennung, title: t("zf_h") }
+    : { text: t("lst_w_nicht_verbunden", { x: u.kennung || "?", p: u.pid }), an: u.kennung, title: t("nicht_angemeldet_h") });
+  for (const x of d.warnungen || []) w.push({ text: x.text, an: x.an });
+  const bekannt = k => !!k && (d.agenten || []).some(a => a.kennung === k);
   return w.length ? el("section", { class: "karte ls-warnungen" }, el("span", { class: "ls-lbl" }, t("lst_warnungen"), el("b", {}, String(w.length))),
-    w.map(x => el("div", { class: "ls-w" }, x))) : null;
+    w.map(x => typeof x === "string" ? el("div", { class: "ls-w" }, x)
+      : el("div", { class: "ls-w", title: x.title || null }, bekannt(x.an) ? el("a", { class: "verweis", onclick: () => agentDialog(x.an) }, x.text) : x.text))) : null;
 }
 /* „Für dich“ im Leitstand nur als eine Zeile; die Einzelheiten stehen auf der eigenen Seite (TH179 F3 Seitenkarte) */
 function lsFuerZeile(d) {
