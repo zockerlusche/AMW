@@ -30,7 +30,7 @@ class FuerDich(Rundgang):
         self.assertNotIn(f"F{self.f2}", ids)                                                       # geparkt zählt nicht
         self.assertNotIn(f"F{self.f3}", ids)                                                       # beantwortet zählt nicht
         self.assertEqual(n, len(ids))
-        self.assertEqual(self.tab.js("document.querySelector('nav a[data-sicht=start] [data-zahl=fuer_dich]').textContent"), str(n))
+        self.assertEqual(self.tab.js("document.querySelector('nav a[data-sicht=fuerdich] [data-zahl=fuer_dich]').textContent"), str(n))
         self.assertFalse(self.tab.js("!!document.querySelector('nav a[data-sicht=fragen]')"))       # Menüpunkt „Fragen“ ist weg
         self.assertEqual(self.tab.js("[...document.querySelectorAll('#fuer-dich .fd-gruppe')].map(g => g.dataset.art)"), ["frage", "eigene"])
         self.assertEqual(self.tab.js("document.querySelectorAll('#fuer-dich .fd-zeile, #fuer-dich .ue-zeile').length"), n)   # eine Zeile je Ding
@@ -77,4 +77,4 @@ class Leer(Rundgang):
         self.groesse("pc")
         self.oeffnen("fuerdich", "document.querySelector('#fuer-dich')")
         self.assertEqual(self.tab.js("document.querySelector('#fuer-dich .ue-leer')?.textContent"), "Nichts für dich.")
-        self.assertEqual(self.tab.js("document.querySelector('nav a[data-sicht=start] [data-zahl=fuer_dich]').textContent"), "")
+        self.assertEqual(self.tab.js("document.querySelector('nav a[data-sicht=fuerdich] [data-zahl=fuer_dich]').textContent"), "")

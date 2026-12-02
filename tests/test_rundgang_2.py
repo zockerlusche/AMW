@@ -111,7 +111,7 @@ class Postfach(Daten, Rundgang):
         self.oeffnen("teamchat", "document.querySelector('.tc-eintrag')")
         self.assertIn("Bitte die Hilfe ergänzen", self.tab.js("document.querySelector('.tc-liste').innerText"))
         self.oeffnen("fragen", "zustand.sicht === 'fuerdich' && document.querySelector('#fuer-dich')")   # A2113: alte Adresse → „Für dich“
-        self.assertEqual(self.tab.js("document.querySelector('#inhalt h1').textContent"), "Leitstand")
+        self.assertEqual(self.tab.js("document.querySelector('#inhalt h1').textContent"), "Für dich")   # A2371: eigene Seite
 
 
 class Kante(Daten, Rundgang):

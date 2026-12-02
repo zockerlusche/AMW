@@ -18,7 +18,7 @@ ALT = {"start": ("start", None), "projektweg": ("projektweg", "projektweg"), "th
        "betrieb": ("betrieb", "betrieb:auslieferungen"), "termine": ("betrieb", "termine"), "einstellungen": ("einstellungen", None)}
 MENUE = ["start", "fuerdich", "projektweg", "wissen", "betrieb", "einstellungen"]
 KENNT = "document.querySelector('#inhalt .seitenkopf h1') && zustand.sicht === '%s'"
-LANDET = {"fragen": "start", "verlauf": "projektweg"}                        # A2113: #fragen → „Für dich“ im Leitstand; A2084: #verlauf im Projektweg
+LANDET = {"fragen": "fuerdich", "verlauf": "projektweg"}                     # A2371: #fragen → eigene Seite „Für dich“; A2084: #verlauf im Projektweg
 
 
 def alle_adressen(test, sichten, g):
