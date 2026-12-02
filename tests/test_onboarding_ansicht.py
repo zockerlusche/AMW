@@ -48,7 +48,7 @@ class Attrappe:
                 "sdk_sitzung": "s1"}
 
 
-class Ansicht(Rundgang):
+class _Basis(Rundgang):                        # Helfer ohne Tests (A2347: Bedienelement erbt sie, nicht die Tests von Ansicht)
     def setUp(self):
         self.agent = Attrappe()
         for p in (mock.patch.object(onboarding_agent, "_zug_im_prozess", self.agent),
@@ -76,6 +76,8 @@ class Ansicht(Rundgang):
     def wert(self, feld):
         return self.tab.js(f"document.getElementById('ob-f-{feld}').value")
 
+
+class Ansicht(_Basis):
     def test_startbild_drei_wege(self):
         self.dialog()
         self.assertEqual(self.tab.js(f"[...document.querySelectorAll('{DIALOG} .npw-wahl-k')].map(b => b.dataset.weg)"), ["leer", "bestand"])
@@ -90,11 +92,13 @@ class Ansicht(Rundgang):
         self.assertEqual(self.tab.js(f"document.querySelectorAll('{OB} .ob-feld:not([hidden]) .ob-frage').length"), len(sichtbar))     # „?“ hinter jedem Feld
         self.assertEqual(self.tab.js(f"document.querySelector('{OB} [data-feld=lage] .ob-wahl-f.gewaehlt').dataset.wert"), "neu")   # Lage aus dem Startbild
         self.assertEqual(self.tab.js(f"[...document.querySelectorAll('{DIALOG} > .aktionen')].filter(a => a.offsetParent).length"), 0)  # kein zweites Abbrechen
-        lage = self.tab.js("(() => { const x = document.getElementById('ob-f-projektordner'), l = x.closest('.ob-feld').querySelector('label');"
+        lage = self.tab.js("(() => { const x = document.getElementById('ob-f-projektordner'), l = x.closest('.ob-feld').querySelector('label'),"
+                           " z = x.closest('.ob-ordner-zeile'), k = z.querySelector('.ob-ordner-k');"
                            " return {feld_oben: x.getBoundingClientRect().top, label_unten: l.getBoundingClientRect().bottom,"
-                           " breite: x.offsetWidth, spalte: x.closest('.ob-feld').offsetWidth}; })()")
+                           " zeile: z.offsetWidth, breite: x.offsetWidth, knopf: k.offsetWidth, spalte: x.closest('.ob-feld').offsetWidth}; })()")
         self.assertGreaterEqual(lage["feld_oben"], lage["label_unten"] - 1, lage)                                # Feld unter der Beschriftung
-        self.assertGreaterEqual(lage["breite"], 0.9 * lage["spalte"], lage)                                     # … in voller Breite
+        self.assertGreaterEqual(lage["zeile"], 0.9 * lage["spalte"], lage)                                      # … in voller Breite,
+        self.assertGreaterEqual(lage["breite"] + lage["knopf"], 0.9 * lage["zeile"], lage)                      # A2347: Feld + „Ordner wählen“ füllen sie
         self.tab.js(f"window.__erste = document.querySelector('{OB} .ob-nachricht'); window.__feld = document.getElementById('ob-f-name')")
         self.senden("Ein ruhiges Weltraumspiel.")
         self.assertEqual(self.agent.anfragen, ["Ein ruhiges Weltraumspiel."])
@@ -203,7 +207,7 @@ class Ansicht(Rundgang):
         self.assertEqual(self.pruefen("a2341-chat", "pc", "hell"), [])
 
 
-class Bedienelement(Ansicht):                 # A2347: das Bedienelement unter der Frage, Wörter aus der Feld-Beschreibung
+class Bedienelement(_Basis):                 # A2347: das Bedienelement unter der Frage, Wörter aus der Feld-Beschreibung
     def test_wahl_knoepfe_unter_der_frage_klick_geht_an_den_agenten(self):
         self.dialog()
         self.agent_starten("leer")
