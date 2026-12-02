@@ -184,7 +184,7 @@ class Seite(Rundgang):
         karte = self.tab.js("document.querySelector('.bt-karte[data-k=dienst]').textContent")
         self.assertNotIn("amw dienst", karte)                                                  # A2213: kein Befehl für Marcel
         self.assertNotIn("am PC", karte)                                                       # der Knopf geht auch am Handy (P939)
-        self.assertIn("Neu starten", self.tab.js("document.querySelector('#bt-dienst-feld').innerText"))   # A2381: der Knopf steht hier, nicht im Leitstand
+        self.assertIn("Neu starten", self.tab.js("document.querySelector('#bt-dienst-feld').textContent"))   # A2381: der Knopf steht hier, nicht im Leitstand
         self.assertFalse(self.tab.js("!!document.querySelector('.bt-karte[data-k=dienst] .bt-neustart')"))
 
     def test_bilder_je_reiter(self):

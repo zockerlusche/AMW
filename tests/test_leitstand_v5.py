@@ -30,7 +30,7 @@ SATZ = r"[a-zäöüß]{3,}[.!?](\s|$)"                    # ein Satzende im Flie
 def wecken(con, pid, agent, n, zeit):
     """n Nachrichten an agent, alle mit einem Weckruf zur selben Zeit."""
     for i in range(n):
-        nid = kern.posten(con, pid, "TL", agent, "info", "Nachricht %d mit langem Text, der nicht im Weckruf stehen soll" % i)
+        nid, _ = kern.posten(con, pid, "TL", agent, "info", "Nachricht %d mit langem Text, der nicht im Weckruf stehen soll" % i)
         with db.schreiben(con):
             con.execute("UPDATE empfang SET geweckt_utc = ? WHERE nachricht_id = ?", (zeit, nid))
 

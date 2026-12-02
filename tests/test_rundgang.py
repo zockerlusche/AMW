@@ -128,7 +128,7 @@ class Seiten(Daten, Rundgang):
         from tests.test_tokenprognose import plan_mit_verbrauch
         plan_mit_verbrauch(self.con, self.pid)
         bereit = "document.querySelector('#bt-token #ls-token')"
-        self.ueberall("betrieb", "betrieb-wochenlimit", bereit=bereit, tun="zumBetrieb('verbrauch')", danach=bereit)
+        self.ueberall("betrieb", "betrieb-wochenlimit", bereit="document.querySelector('.bereich-reihe')", tun="zumBetrieb('verbrauch')", danach=bereit)
         for g in ("handy", "ipad", "pc"):
             self.besuchen("betrieb", "betrieb-wochenlimit", bereit="document.querySelector('.bereich-reihe')", tun="zumBetrieb('verbrauch')", danach=bereit, g=g)
             self.assertEqual(self.tab.js("Math.round(document.querySelector('#ls-token').getBoundingClientRect().right)"),

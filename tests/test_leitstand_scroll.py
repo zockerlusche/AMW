@@ -11,7 +11,14 @@ from tests import test_leitstand_daten as daten_test
 from tests.test_a2214_jetzt_seite import Jetzt
 
 FERTIG = "document.querySelector('.ls-zahlen:not(.platz)') && document.querySelector('.ls-pakete:not(.platz)')"   # A2374: Endzustand
-KARTE = "[...document.querySelectorAll('#team .ls-agent')].find(k => k.innerText.includes({titel!r}))"   # A2374: Team-Zeile statt Jetzt-Karte
+KARTE = "document.querySelector('#team [data-k={k}]')"   # A2374: Team-Zeile statt Jetzt-Karte; A2381: je Agent (der Paket-Titel steht nicht mehr darin)
+GEAENDERT = "[...document.querySelectorAll('#team [data-k=CC1]')].find(k => k.innerText.includes('Gedächtnis {n} %'))"
+
+
+def gedaechtnis(con, k, n):
+    """A2381 (Mockup v5): die Team-Zeile zeigt Fakten – geändert wird hier das Gedächtnis des Agenten statt des Paket-Titels."""
+    with db.schreiben(con):
+        con.execute("UPDATE sitzung SET kontext_prozent = ? WHERE agent_id = (SELECT id FROM agent WHERE kennung = ?)", (n, k))
 MERKEN = """(() => { for (const e of document.querySelectorAll('#inhalt *')) e.__alt = true;
   window.__lagen = []; const merk = () => window.__lagen.push([document.querySelector('#inhalt').scrollTop, Math.round(scrollY)]);
   addEventListener('scroll', merk, true); window.__merk = merk; return true; })()"""
@@ -31,7 +38,7 @@ class Nachladen(Jetzt):
         return self.tab.js("[document.querySelector('#inhalt').scrollTop, Math.round(scrollY)]")
 
     def test_gescrollt_eine_karte_geaendert(self):
-        for g, titel in (("pc", "Anmeldung"), ("handy", "Anmeldung neu")):
+        for g, n in (("pc", 41), ("handy", 42)):
             with self.subTest(g=g):
                 self.groesse(g)
                 self.oeffnen("start", FERTIG)
@@ -40,14 +47,13 @@ class Nachladen(Jetzt):
                 vorher = self.lage()
                 self.assertGreater(max(vorher), 0, g)                                   # wirklich gescrollt
                 self.assertTrue(self.tab.js(MERKEN))
-                with db.schreiben(self.con):
-                    self.con.execute("UPDATE aufgabe SET titel = ? WHERE id = ?", (titel + " 2", self.a["CC1"]))
+                gedaechtnis(self.con, "CC1", n)
                 self.tab.js("zeige('start', true); true")
-                self.warten(f"!!{KARTE.format(titel=titel + ' 2')} && !document.querySelector('main[aria-hidden]')", 15)
+                self.warten(f"!!{GEAENDERT.format(n=n)} && !document.querySelector('main[aria-hidden]')", 15)
                 self.assertEqual(self.lage(), vorher, g)                                # Scroll-Stelle unverändert …
                 self.assertEqual(self.tab.js("window.__lagen.filter(l => l[0] !== %d || l[1] !== %d).length" % tuple(vorher)), 0, g)   # … auch zwischendurch
-                self.assertFalse(self.tab.js(f"{KARTE.format(titel=titel + ' 2')}.__alt === true"), g)    # die geänderte Karte ist neu
-                gleich = [self.tab.js(f"{KARTE.format(titel=k)}.__alt === true") for k in ("Schwere Läufe", "Hilfetexte")]
+                self.assertFalse(self.tab.js(f"{KARTE.format(k='CC1')}.__alt === true"), g)    # die geänderte Karte ist neu
+                gleich = [self.tab.js(f"{KARTE.format(k=k)}.__alt === true") for k in ("CC2", "CC3")]
                 self.assertTrue(any(gleich), (g, gleich))           # die anderen bleiben dieselben Elemente (eine kann über die Minutengrenze „seit …“ ändern)
                 self.assertTrue(self.tab.js("document.querySelector('.ls-zahlen-platz').__alt === true"), g)   # der Platz der Zahlen-Zeile bleibt
 
@@ -135,8 +141,8 @@ class Ueberlappen(Nachladen):
                 self.groesse(g)
                 self.oeffnen("start", FERTIG)
                 self.stabil(FERTIG)
-                with db.schreiben(self.con):
-                    self.con.execute("UPDATE aufgabe SET titel = ? WHERE id = ?", (f"Anmeldung {g} 3", self.a["CC1"]))
+                n = 43 if g == "pc" else 44
+                gedaechtnis(self.con, "CC1", n)
                 # feste Reihenfolge wie bei echten Daten (L4885): die Antwort des abgebrochenen Neubaus kommt, während der zweite noch wartet
                 self.tab.js("""{ const f = window.__fetchEcht ||= window.fetch; let n = 0;
                   window.fetch = function (u, ...r) { const w = String(u).includes('/api/start') ? [300, 1500][n++] : 0;
@@ -147,7 +153,7 @@ class Ueberlappen(Nachladen):
                 try:
                     self.tab.js("window.__fertig2 = false; zeige('start', true); zeige('start', true).then(() => { window.__fertig2 = true; }); true")   # der zweite bricht den ersten ab
                     self.warten("window.__fertig2 === true", 15)                    # … und kommt selbst an
-                    self.assertTrue(self.tab.js(f"!!{KARTE.format(titel=f'Anmeldung {g} 3')} && !document.querySelector('main[aria-hidden]')"), g)
+                    self.assertTrue(self.tab.js(f"!!{GEAENDERT.format(n=n)} && !document.querySelector('main[aria-hidden]')"), g)
                     self.assertEqual(self.tab.js("document.querySelectorAll('#inhalt').length"), 1, g)
                     self.assertEqual(self.tab.js("document.querySelectorAll('main').length"), 1, g)
                 finally:
