@@ -71,7 +71,7 @@ class Ausfall(Grund):
 
 class Wege(Grund):
     def test_am_pc_und_online(self):
-        self.assertIn('"/api/leitstand_system": lambda c, p: daten_leitstand_system(c, p)', inspect.getsource(workbench))   # am PC
+        self.assertIn('"/api/leitstand_system": lambda c, p: stand.lesen(c, p, "leitstand_system")', inspect.getsource(workbench))   # am PC (A2154: aus dem fertigen Stand)
         a = abgleich.ansichten(self.con, self.pid)
         self.assertEqual(set(a["/api/leitstand_system"]) - {"fehlt"}, BAUSTEINE)
 

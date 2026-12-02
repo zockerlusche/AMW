@@ -22,7 +22,7 @@ class Grund(unittest.TestCase):
         self.ordner = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.ordner.cleanup)
         self.pfad = os.path.join(self.ordner.name, "amw.db")
-        u = mock.patch.dict(os.environ, {"AMW_DB": self.pfad, "AMW_STAND_RUHE_S": "0"})
+        u = mock.patch.dict(os.environ, {"AMW_DB": self.pfad, "AMW_STAND_RUHE_S": "0", "AMW_STAND_WACHE": "an"})
         u.start()
         self.addCleanup(u.stop)
         self.con = db.anlegen(self.pfad)

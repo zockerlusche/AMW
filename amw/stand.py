@@ -127,9 +127,18 @@ def leeren() -> None:
         _wache, _wache_pfad = None, None
 
 
+_ohne_wache = 0
+
+
 def _fassung() -> int:
-    """Zähler der fremden Übergaben an die Datenbank (PRAGMA data_version an einer eigenen Verbindung), ohne Abfrage am Abruf."""
-    global _wache, _wache_pfad
+    """Zähler der fremden Übergaben an die Datenbank (PRAGMA data_version an einer eigenen Verbindung), ohne Abfrage am Abruf.
+    AMW_STAND_WACHE=aus (Tests): keine dauerhafte Verbindung – jede Fassung ist neu, jeder Abruf rechnet wie bisher (sonst hielte
+    sie die Probe-Datenbank offen, und Windows könnte sie am Ende des Tests nicht löschen); test_stand schaltet die Wache an."""
+    global _wache, _wache_pfad, _ohne_wache
+    if os.environ.get("AMW_STAND_WACHE") == "aus":
+        with _schloss:
+            _ohne_wache -= 1
+            return _ohne_wache
     pfad = db.db_pfad()
     with _schloss:
         if _wache is None or _wache_pfad != pfad:
