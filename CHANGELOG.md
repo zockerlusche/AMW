@@ -4,6 +4,13 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.213.0 – 02.12.2026 · Gebündelte Pakete
+- **Neu:** Betrieb › Verbrauch zeigt Kosten je Paket und Agent, Wartezeit, Limits und Eignung
+- **Neu:** Neues Projekt: links Chat mit dem Onboarding-Agenten, rechts die Felder – oder ‚ohne Agent ausfüllen‘.
+- **Verbessert:** Hinweis bei doppelter Feinplan-Frage nennt den Befehl richtig (amw empfehlen M<n> --text)
+- **Behoben:** Prüfläufe wie pyright mit einer Testdatei als Argument werden nicht mehr als schwerer Browser-Lauf eingereiht.
+- **Behoben:** Der Leitstand bleibt im Takt ruhig: keine Ladeanzeige, kein Höhensprung; nach einem Update lädt die Seite still neu.
+
 ## 1.212.0 – 01.12.2026 · Gebündelte Pakete
 - **Neu:** Ein Thema lässt sich erst freigeben, wenn der Prüfer, der nicht Autor ist, Ja gesagt hat; die Knöpfe stehen oben, beantwortete Einwände sind zugeklappt.
 - **Behoben:** Ein gelöschtes Projekt verschwindet jetzt auch online; man kann wählen, ob nur auf diesem Rechner oder überall gelöscht wird.
