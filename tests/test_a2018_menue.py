@@ -13,7 +13,7 @@ from tests.test_wege import Grund
 
 # alte Adresse → (leuchtender Menüpunkt, gewählter Reiter der Reihe)
 ALT = {"start": ("start", None), "projektweg": ("projektweg", "projektweg"), "themen": ("projektweg", "themen"), "planung": ("projektweg", "planung"),
-       "arbeit": ("projektweg", "planung"), "verlauf": ("projektweg", "projektweg"), "fragen": ("start", None), "wissen": ("wissen", None),
+       "arbeit": ("projektweg", "planung"), "verlauf": ("projektweg", "projektweg"), "fragen": ("fuerdich", None), "wissen": ("wissen", None),
        "nachrichten": ("wissen", "Nachrichten"), "teamchat": ("wissen", "Mitlesen"), "dokumente": ("wissen", None), "releases": ("projektweg", "releases"),   # A2012
        "betrieb": ("betrieb", "betrieb:auslieferungen"), "termine": ("betrieb", "termine"), "einstellungen": ("einstellungen", None)}
 MENUE = ["start", "fuerdich", "projektweg", "wissen", "betrieb", "einstellungen"]
