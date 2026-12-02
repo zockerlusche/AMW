@@ -144,6 +144,44 @@ class Strom(unittest.TestCase):
             time.sleep(0.05)
         self.assertEqual(strom.verbindungen(), 0)
 
+    def ereignis(self, aid, platz="p1"):
+        with db.schreiben(self.con):
+            return db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc=db.jetzt(), von="AMW", art="headless_start",
+                                aufgabe_id=aid, text=json.dumps({"platz": platz}))
+
+    def test_herzschlag_zeile_kommt_sofort(self):
+        aid = kern.aufgabe_neu(self.con, self.pid, "TL", "Paket")
+        _, aus, _ = self.oeffnen()
+        self.warten_auf(aus, "hallo")
+        time.sleep(0.5)                                                         # erste Runde merkt sich die Stelle
+        self.ereignis(aid)
+        d = self.warten_auf(aus, "herzschlag", 5)
+        self.assertEqual(d["projekt"], self.pid)
+        self.assertEqual((d["zeile"]["gruppe"], d["zeile"]["art"], d["zeile"]["w"]), ("pruefen", "headless_start", {"a": f"A{aid}", "platz": "p1"}))
+        self.assertEqual(set(d["zeile"]), {"zeit", "gruppe", "art", "w", "bezug", "schritt"})   # wie die Zeilen der AMW-Karte
+
+    def test_aufsicht_start_und_ende_mit_taten(self):
+        aid = kern.aufgabe_neu(self.con, self.pid, "TL", "Paket")
+        _, aus, _ = self.oeffnen()
+        self.warten_auf(aus, "hallo")
+        time.sleep(0.5)
+        strom.aufsicht_start(self.con)
+        a = self.warten_auf(aus, "aufsicht_start", 3)
+        self.ereignis(aid)                                                      # eine Tat in der Runde
+        strom.aufsicht_ende(self.con)
+        e = self.warten_auf(aus, "aufsicht_ende", 3)
+        self.assertEqual(a["nr"], e["nr"])
+        self.assertGreater(a["takt_s"], 0)
+        self.assertEqual(e["taten"], {str(self.pid): 1})
+        self.assertGreaterEqual(e["dauer_ms"], 0)
+        self.warten_auf(aus, "herzschlag", 3)
+
+    def test_aufsicht_ohne_zuhoerer_ohne_abfrage(self):
+        con = mock.Mock()
+        strom.aufsicht_start(con)
+        strom.aufsicht_ende(con)
+        con.execute.assert_not_called()
+
     def test_trennen_beendet_den_strom(self):
         _, aus, _ = self.oeffnen()
         self.warten_auf(aus, "hallo")

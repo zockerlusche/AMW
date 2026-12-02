@@ -587,14 +587,24 @@ async function taktSchlag() {
    Rechner-Werte und bleibt beim 15-s-Takt. Verdeckt: Strom zu (je Fenster höchstens eine Verbindung, D1834 §5), beim Zeigen neu
    und sofort ein Takt. Antwortet der Dienst 204 (Schalter seite_push aus, Obergrenze), fragt die Seite wie bisher und versucht
    es erst nach 5 min wieder. Was gezeichnet wird, bleibt zeige(sicht, still) aus dem Stand. */
-const STROM = { netz: 60000, still: 20000, alt: 15000, wieder: 300000, quelle: null, projekt: null, zuletzt: 0, um: 0, zu_um: 0 };
+const STROM = { netz: 60000, still: 20000, alt: 15000, wieder: 300000, quelle: null, projekt: null, pid: null, zuletzt: 0, um: 0, zu_um: 0 };
 const stromSteht = () => !!STROM.quelle && Date.now() - STROM.zuletzt < STROM.still;
 function stromZu() { STROM.quelle?.close(); STROM.quelle = null; }
 function stromAuf() {
   if (API || STROM.quelle || document.hidden || !window.EventSource || Date.now() - STROM.zu_um < STROM.wieder) return;
   const q = STROM.quelle = new EventSource(ziel("/api/strom")), p = STROM.projekt = projekt;
   const lebt = () => { if (STROM.quelle === q) STROM.zuletzt = Date.now(); };
-  q.addEventListener("hallo", () => { lebt(); if (Date.now() - STROM.um > 2000) taktSchlag(); });   /* nach Abriss/Neustart: einmal abgleichen */
+  q.addEventListener("hallo", e => {                                       /* nach Abriss/Neustart: einmal abgleichen */
+    lebt(); try { STROM.pid = JSON.parse(e.data).projekt; } catch (x) {}
+    if (Date.now() - STROM.um > 2000) taktSchlag();
+  });
+  /* Herzschlag der AMW (Marcel 21:34): Aufsicht Start/Ende und neue Herzschlag-Zeilen gehen als „amw-strom“ an die Anzeige
+     (window, detail {art, daten, pid}) – sie zeichnet selbst, ohne Abfrage */
+  for (const art of ["aufsicht_start", "aufsicht_ende", "herzschlag"]) q.addEventListener(art, e => {
+    lebt();
+    let d = {}; try { d = JSON.parse(e.data); } catch (x) {}
+    window.dispatchEvent(new CustomEvent("amw-strom", { detail: { art, daten: d, pid: STROM.pid } }));
+  });
   q.addEventListener("puls", lebt);
   q.addEventListener("stand", e => {
     lebt();

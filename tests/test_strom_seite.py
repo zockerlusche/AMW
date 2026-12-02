@@ -89,6 +89,15 @@ class StromSeite(Rundgang):
                     " document.dispatchEvent(new Event('visibilitychange')); true")
         self.assertTrue(self.warte_bis(lambda: strom.verbindungen() == 1 and self.takte() >= 1, 8), self.abrufe)
 
+    def test_herzschlag_geht_an_die_anzeige(self):
+        self.bereit()
+        self.tab.js("window.__herz = []; window.addEventListener('amw-strom', e => window.__herz.push(e.detail)); true")
+        strom.aufsicht_start(self.con)
+        strom.aufsicht_ende(self.con)
+        self.warten("window.__herz.map(x => x.art).join() === 'aufsicht_start,aufsicht_ende'", 5)
+        self.assertEqual(self.tab.js("window.__herz[1].pid"), self.pid)
+        self.assertEqual(self.takte(), 0, self.abrufe)                        # kein Abruf dafür
+
     def test_schalter_aus_alter_takt(self):
         with mock.patch.object(einstellungen, "wert", side_effect=lambda k: False if k == "seite_push" else einstellungen.laden()[k]):
             self.groesse("pc")

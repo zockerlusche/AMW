@@ -818,6 +818,7 @@ def main(argv=None):
                 d.zustellen()
             if time.time() - letzte_aufsicht >= AUFSICHT_S:
                 letzte_aufsicht = time.time()
+                strom_aufsicht(con, True)           # A2156: Herzschlag der Seite – die Runde beginnt
                 with einmal.merken(con):            # A2081: in einer Runde dasselbe nur einmal rechnen
                     d.aufsicht()
                 d.takt()
@@ -842,11 +843,21 @@ def main(argv=None):
                     log.info("Nachgeweckt: %s", z)
                 d.ordner_messen()
                 d.tagessichern()
+                strom_aufsicht(con, False)          # A2156: … und ist fertig (Zahl der Taten, neue Herzschlag-Zeilen)
         except Exception as x:                      # nie sterben; Fehler protokollieren und weiter
             log.exception("Fehler im Durchgang")
             fehler = x
         herzschlag.schlag("hauptschleife", time.time() - t0, fehler)   # A1655: die Dauer je Runde zeigt die Last (A1648)
         time.sleep(a.takt)
+
+
+def strom_aufsicht(con, beginn):
+    """A2156 (Marcel 21:34): Beginn und Ende einer Runde der Aufsicht an die offenen Seiten (amw/strom.py) – nie die Runde aufhalten."""
+    try:
+        from . import strom
+        (strom.aufsicht_start if beginn else strom.aufsicht_ende)(con)
+    except Exception as x:
+        log.warning("Strom (Aufsicht): %s: %s", type(x).__name__, x)
 
 
 if __name__ == "__main__":

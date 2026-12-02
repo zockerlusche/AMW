@@ -7,6 +7,11 @@ einer Ansicht geändert (Merkmal), geht an alle Zuhörer des Projekts eine Zeile
 dann wie bisher. Sonst alle PULS_S ein `event: puls` – daran merkt die Seite, dass der Strom steht, und der Dienst, dass sie noch da ist
 (abgerissene Verbindungen fallen beim nächsten Schreiben auf).
 
+Herzschlag der AMW (Zusatz Marcel 21:34, Anzeige CCamw3): `event: aufsicht_start` {zeit, nr, takt_s} und `event: aufsicht_ende`
+{zeit, nr, dauer_ms, takt_s, taten: {Projekt: Zahl neuer Herzschlag-Zeilen}} je Runde der Aufsicht (der Dienst ruft aufsicht_start/
+aufsicht_ende); `event: herzschlag` {projekt, zeile} je neuer Zeile der AMW-Karte (Format leitstand_amw), höchstens 1 s später, am
+Ende einer Runde sofort. Die Seite gibt sie als „amw-strom“ an die Anzeige weiter.
+
 Grenzen und Rückweg (D1834 §7): höchstens HOECHSTENS Verbindungen; wer darüber kommt, bekommt 204 und fragt wie bisher. Schalter
 „seite_push“ (amw pc einstellen seite_push=aus) oder Stand aus: 204, die Seite fragt alle 15 s wie bisher. Die Online-Seite fragt
 weiter ab (D1834 §5). Liest nur, schreibt nichts.
@@ -77,6 +82,7 @@ def abmelden(pid: int, q: queue.Queue) -> None:
             liste.remove(q)
         if not liste:
             _hoerer.pop(pid, None)
+            _herz_id.pop(pid, None)
             for k in [k for k in _merkmal if k[0] == pid]:
                 del _merkmal[k]
 
@@ -118,9 +124,100 @@ def runde() -> int:
                 _merkmal[(pid, ansicht)] = merkmal
                 ziele = list(_hoerer[pid]) if alt is not None and alt != merkmal else []
             for q in ziele:
-                _legen(q, {"projekt": pid, "ansicht": ansicht, "nr": nr})
+                _legen(q, ("stand", {"projekt": pid, "ansicht": ansicht, "nr": nr}))
             gemeldet += bool(ziele)
+    return gemeldet + _herzschlag(pids)
+
+
+# --- Herzschlag der AMW (A2156 Zusatz, Marcel 21:34): Aufsicht Start/Ende und jede neue Herzschlag-Zeile, ohne Abfrage der Seite ----
+_herz_id: dict[int, int] = {}                                # Projekt -> höchste schon gemeldete id in plan_ereignis
+_herz_schloss = threading.Lock()                             # Wächter und Ende der Aufsicht melden dieselbe Zeile nie zweimal
+_aufsicht = {"nr": 0, "start": 0.0, "id": 0}
+
+
+def _arten():
+    from . import leitstand_amw
+    return leitstand_amw.ARTEN
+
+
+def _herzschlag(pids) -> int:
+    """Neue Herzschlag-Zeilen (plan_ereignis der Arten der AMW-Karte) je Projekt mit Zuhörern – als `event: herzschlag`
+    {projekt, zeile} im Format der Karte (leitstand_amw: zeit, gruppe, art, w, bezug). Die erste Runde für ein Projekt merkt sich nur
+    die Stelle. Eine Abfrage je Projekt (nur Zeilen hinter der Stelle)."""
+    if not pids:
+        return 0
+    from . import db
+    with _herz_schloss:
+        con = db.verbinde(nur_lesen=True)
+        try:
+            return sum(_herz_projekt(con, pid) for pid in pids)
+        finally:
+            con.close()
+
+
+def _herz_projekt(con, pid) -> int:
+    from . import leitstand_amw
+    arten = leitstand_amw.ARTEN
+    ab = _herz_id.get(pid)
+    if ab is None:
+        _herz_id[pid] = con.execute("SELECT coalesce(max(id), 0) FROM plan_ereignis").fetchone()[0]
+        return 0
+    zeilen = con.execute(f"SELECT id, zeit_utc, art, text, aufgabe_id FROM plan_ereignis WHERE id > ? AND projekt_id = ?"
+                         f" AND art IN ({','.join('?' * len(arten))}) ORDER BY id LIMIT 50", (ab, pid, *arten)).fetchall()
+    if not zeilen:
+        return 0
+    _herz_id[pid] = zeilen[-1]["id"]
+    bezug, gemeldet = leitstand_amw._Bezug(con, pid), 0
+    for r in zeilen:
+        s = leitstand_amw.satz(r["art"], r["text"], r["aufgabe_id"])
+        if not s:
+            continue
+        j = leitstand_amw._j(r["text"]) if (r["text"] or "").startswith("{") else {}
+        aid = r["aufgabe_id"] or j.get("aufgabe")
+        melden("herzschlag", {"projekt": pid, "zeile": {"zeit": r["zeit_utc"], "gruppe": s[0], "art": s[1], "w": s[2],
+                                                         "bezug": bezug(aid, j.get("thema")), "schritt": False}}, pid)
+        gemeldet += 1
     return gemeldet
+
+
+def melden(art: str, daten: dict, pid: Optional[int] = None) -> None:
+    """Ein Ereignis an alle Zuhörer (pid: nur die dieses Projekts)."""
+    with _schloss:
+        ziele = [q for p, liste in _hoerer.items() if pid is None or p == pid for q in liste]
+    for q in ziele:
+        _legen(q, (art, daten))
+
+
+def aufsicht_start(con) -> None:
+    """Der Dienst beginnt eine Runde der Aufsicht (alle aufsicht_s): `event: aufsicht_start` {zeit, nr, takt_s}."""
+    _aufsicht["nr"] += 1
+    _aufsicht["start"] = time.time()
+    if not verbindungen():
+        return
+    from . import db
+    _aufsicht["id"] = con.execute("SELECT coalesce(max(id), 0) FROM plan_ereignis").fetchone()[0]
+    melden("aufsicht_start", {"zeit": db.jetzt(), "nr": _aufsicht["nr"], "takt_s": _takt_s()})
+
+
+def aufsicht_ende(con) -> None:
+    """Die Runde ist fertig: `event: aufsicht_ende` {zeit, nr, dauer_ms, takt_s, taten: {Projekt: Zahl neuer Herzschlag-Zeilen}};
+    danach gleich die neuen Zeilen selbst (nicht erst in der nächsten Runde des Wächters)."""
+    if not verbindungen() or not _aufsicht["start"]:
+        return
+    from . import db
+    arten = _arten()
+    taten = {str(r[0]): r[1] for r in con.execute(f"SELECT projekt_id, count(*) FROM plan_ereignis WHERE id > ?"
+                                                  f" AND art IN ({','.join('?' * len(arten))}) GROUP BY projekt_id", (_aufsicht["id"], *arten))}
+    melden("aufsicht_ende", {"zeit": db.jetzt(), "nr": _aufsicht["nr"], "dauer_ms": round((time.time() - _aufsicht["start"]) * 1000),
+                             "takt_s": _takt_s(), "taten": taten})
+    with _schloss:
+        pids = list(_hoerer)
+    _herzschlag(pids)
+
+
+def _takt_s() -> float:
+    from . import dienst
+    return float(getattr(dienst, "AUFSICHT_S", 30) or 30)
 
 
 def _wachen() -> None:
@@ -168,7 +265,8 @@ def senden(h, pid: int) -> None:
                 x = None
             if x is _ENDE:
                 break
-            _schreiben(h, "stand" if x else "puls", x or {})
+            art, daten = x if x else ("puls", {})
+            _schreiben(h, art, daten)
     except OSError:
         pass                                                 # die Seite ist weg (Tab zu, Rechner im Schlaf, Netz)
     finally:
