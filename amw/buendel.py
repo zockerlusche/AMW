@@ -493,6 +493,35 @@ def lauf_und_meldung(con, pid, zweig, warte=None, frist_s=7200):
         _ende(con, pid, zweig, {"rc": rc, "lauf": lid})
 
 
+NACH_ROT_TITEL = "Gesamtlauf Bündel"
+
+
+def nach_rot(con, pid, befehl, ohne=None):
+    """Marcel 02.12. 06:56 (TH167): War der letzte Gesamtlauf eines Bündels rot (nicht Frist, nicht Abbruch) und nennt seine Ausgabe die
+    roten Module, rechnet der nächste nach der Nachbesserung die schnellen Tests ganz und von den Klick-Tests nur die roten und die der
+    seit dem roten Stand geänderten Dateien. Rückgabe {lauf, sha, rot} oder None (dann wie bisher: seit main)."""
+    from . import laufdienst, nachtlauf
+    for l in con.execute("SELECT * FROM lauf WHERE projekt_id = ? AND status = 'fertig' AND beschreibung LIKE ? AND id != ? ORDER BY id DESC",
+                         (pid, NACH_ROT_TITEL + "%", ohne or 0)):
+        try:
+            if json.loads(l["befehl"] or "[]") != list(befehl):
+                continue
+        except ValueError:
+            continue
+        if l["rc"] in (None, 0, 124):
+            return None
+        m = re.search(r"Stand ([0-9a-f]{40}) sauber", l["ergebnis"] or "")
+        if not m:
+            return None
+        try:
+            with open(laufdienst.ergebnis_pfad(l), encoding="utf-8", errors="replace") as f:
+                rot = [r["modul"] for r in nachtlauf.rote_module(f.read())]
+        except OSError:
+            return None
+        return {"lauf": l["id"], "sha": m.group(1), "rot": rot} if rot else None
+    return None
+
+
 def gesamtlauf_rechnen(con, pid, ziel, sha, titel, aufgabe, warte=None, frist_s=7200, klick_basis: "str | None" = KLICK_BASIS):
     """A2123 (aus _lauf_und_meldung): der Gesamtlauf (gesamtlauf_befehl) über die Lauf-Schlange auf genau `sha` im Bündel-Arbeitsbaum
     `ziel`. Rückgabe (rc, lauf, None) – oder (None, lauf, Grund), wenn er nicht rechnete (vorher beendet, Arbeitsbaum verschoben).
@@ -527,12 +556,17 @@ def gesamtlauf_rechnen(con, pid, ziel, sha, titel, aufgabe, warte=None, frist_s=
         if not s or s[1] != sha or not s[2]:
             betrieb.lauf_ende(con, pid, agent, lid, 1, f"nicht gerechnet: Bündel-Arbeitsbaum steht nicht sauber auf {sha[:8]} ({stand})")
             return None, lid, f"Arbeitsbaum {ziel} steht auf {stand}, erwartet {sha}"
+        vorher = nach_rot(con, pid, befehl, ohne=lid) if klick_basis else None
+        klick = ({testlauf.KLICK_BASIS: vorher["sha"], testlauf.KLICK_ROT: ",".join(vorher["rot"])} if vorher
+                 else {testlauf.KLICK_BASIS: klick_basis} if klick_basis else {})
         with open(pfad, "w", encoding="utf-8", errors="replace") as aus:
             aus.write(f"# AMW L{lid} · {agent} · {titel}\n# Befehl: {befehl[0]}\n# Ordner: {ziel}\n# {stand}\n"
-                      + (f"# Klick-Tests nur für die seit {klick_basis} geänderten Bereiche ({testlauf.KLICK_BASIS})\n" if klick_basis else ""))
+                      + (f"# Nach rotem Gesamtlauf L{vorher['lauf']}: Klick-Tests nur die roten ({', '.join(vorher['rot'])}) und die seit"
+                         f" {vorher['sha'][:8]} geänderten Bereiche ({testlauf.KLICK_ROT})\n" if vorher
+                         else f"# Klick-Tests nur für die seit {klick_basis} geänderten Bereiche ({testlauf.KLICK_BASIS})\n" if klick_basis else ""))
             aus.flush()
             try:
-                env = dict(laufdienst.umgebung(), **({testlauf.KLICK_BASIS: klick_basis} if klick_basis else {}))
+                env = dict(laufdienst.umgebung(), **klick)
                 rc = subprocess.run(befehl[0], shell=True, cwd=ziel, env=env, stdout=aus, stderr=subprocess.STDOUT,
                                     stdin=subprocess.DEVNULL, timeout=frist_s, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).returncode
             except subprocess.TimeoutExpired:

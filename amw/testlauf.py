@@ -74,6 +74,9 @@ def ist_browser(pfad):
 # andere Datei unter amw/workbench/ nehmen alle Klick-Module mit.
 KLICK_BASIS = "AMW_KLICK_BASIS"
 KLICK_DATEIEN = "AMW_KLICK_DATEIEN"                       # statt einer Basis: die geänderten Dateien, mit „;“ getrennt (Prüfung C)
+# Marcel 02.12. 06:56 (TH167): nach einem roten Gesamtlauf und der Nachbesserung nur die roten Klick-Module (mit „,“ getrennt) und die
+# der seit dem roten Stand (AMW_KLICK_BASIS = dieser Stand, direkt verglichen – das Bündel wird neu zusammengesetzt) geänderten Dateien
+KLICK_ROT = "AMW_KLICK_ROT"
 ALLE_KLICK = ("amw/testlauf.py", "tests/rundgang.py", "tests/test_aktualisieren.py", "tests/abschotten.py", "amw/workbench.py",
               "amw/dienst.py", "amw/workbench/stil/", "amw/workbench/seite.html", "amw/workbench/texte/")
 WORKBENCH = "amw/workbench/"                              # jede andere Datei darunter ohne Zuordnung → alle (lieber zu viel)
@@ -131,10 +134,12 @@ def klick_auswahl(geaendert, wurzel="."):
     return namen, ""
 
 
-def geaendert_seit(basis, wurzel="."):
-    """Dateien, die seit der gemeinsamen Basis mit `basis` geändert sind (git) – None, wenn git es nicht sagen kann."""
+def geaendert_seit(basis, wurzel=".", direkt=False):
+    """Dateien, die seit der gemeinsamen Basis mit `basis` geändert sind (git) – direkt: gegen `basis` selbst (Stand eines roten
+    Laufs, kein Vorfahr). None, wenn git es nicht sagen kann."""
     try:
-        mb = subprocess.run(["git", "-C", wurzel, "merge-base", basis, "HEAD"], capture_output=True, text=True, timeout=60,
+        mb = subprocess.run(["git", "-C", wurzel, "rev-parse", "--verify", "--quiet", f"{basis}^{{commit}}"] if direkt
+                            else ["git", "-C", wurzel, "merge-base", basis, "HEAD"], capture_output=True, text=True, timeout=60,
                             stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         if mb.returncode != 0 or not mb.stdout.strip():
             return None
@@ -573,16 +578,19 @@ def steuern(n=None, wurzel=".", aus=sys.stdout, dauer_datei=None, grenze_s=None,
     klick_zeile = ""
     basis = (os.environ.get(KLICK_BASIS) or "").strip()
     liste = [x.strip() for x in (os.environ.get(KLICK_DATEIEN) or "").split(";") if x.strip()]
+    rot = sorted({x.strip() for x in (os.environ.get(KLICK_ROT) or "").split(",") if x.strip()} & browser) if basis else []
     if (basis or liste) and browser:                      # A2360: Klick-Tests nur für die geänderten Bereiche
-        g = liste or geaendert_seit(basis, wurzel)
+        g = liste or geaendert_seit(basis, wurzel, direkt=bool(os.environ.get(KLICK_ROT)))
         basis = basis or "Paket"
         namen, grund = klick_auswahl(g, wurzel) if g is not None else (None, f"Basis {basis} nicht lesbar")
         if namen is None:
             klick_zeile = f"Klick-Tests alle (Basis {basis[:12]}): {grund}"
         else:
+            namen |= set(rot)                             # nach rotem Lauf: die roten Klick-Module laufen wieder
             weg = sorted(browser - namen)
             klick_zeile = (f"Klick-Tests nur für geänderte Bereiche: {len(namen & browser)} von {len(browser)} (Basis {basis[:12]},"
-                           f" {len(g or [])} Dateien geändert)" + (f" – nicht gelaufen: {', '.join(weg)}" if weg else ""))
+                           f" {len(g or [])} Dateien geändert)" + (f" · rot im letzten Lauf: {', '.join(rot)}" if rot else "")
+                           + (f" – nicht gelaufen: {', '.join(weg)}" if weg else ""))
             mods = [x for x in mods if x[0] not in weg]
             browser &= namen
     zuerst = [name for name, _ in mods if name in WAECHTER and name not in browser]

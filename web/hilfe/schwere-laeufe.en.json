@@ -129,7 +129,7 @@
   ],
   [
    "Does the full run for a bundle run all click tests?",
-   "No. For a bundle it runs all fast tests and only those click tests (tests in the browser) that touch the areas the packages changed. The AMW works this out by itself: an AMW module by its name in the test, a Workbench page by the pages the test visits. If a package changes shared building blocks of the pages (style, page frame, texts) or the test runs themselves, all click tests run. The top of the output lists the ones that did not run (“Klick-Tests nur für geänderte Bereiche”). All click tests run once at night; the lead gets one message in the morning about any that fail."
+   "No. For a bundle it runs all fast tests and only those click tests (tests in the browser) that touch the areas the packages changed. The AMW works this out by itself: an AMW module by its name in the test, a Workbench page by the pages the test visits. If a package changes shared building blocks of the pages (style, page frame, texts) or the test runs themselves, all click tests run. The top of the output lists the ones that did not run (“Klick-Tests nur für geänderte Bereiche”). After a failed full run and the fix, the next run repeats only the failed click tests and those for areas changed since the failed state. All click tests run once at night; the lead gets one message in the morning about any that fail."
   ],
   [
    "Does an agent have to watch the queue?",
