@@ -242,8 +242,9 @@ class Dienst:
         """Startet die Messung der Ordnergrößen in einem eigenen Faden mit eigener Verbindung, wenn sie fällig ist und
         gerade kein schwerer Lauf läuft (sie liest viel von der Platte). Läuft schon eine, passiert nichts."""
         import threading
-        from . import platte
-        if (self.messung and self.messung.is_alive()) or not (platte.faellig(self.con) or platte.altlast_offen()):
+        from . import platte, work_aufraeumen
+        if (self.messung and self.messung.is_alive()) or not (platte.faellig(self.con) or platte.altlast_offen()
+                                                              or any(work_aufraeumen.altlast_offen(p) for p, _ in work_aufraeumen.wurzeln(self.con))):
             return False
         pfad = self.con.execute("PRAGMA database_list").fetchone()[2]
 
@@ -254,6 +255,10 @@ class Dienst:
                     platte.altlast_raeumen(con, log=log)
                 except Exception as e:                   # noqa: BLE001 – die Messung geht trotzdem
                     log.warning("TEMP-Altlast: %s: %s", type(e).__name__, e)
+                try:                                     # A2376: Arbeitsordner fertiger Pakete wegräumen (erste Runde: Altlast mit Liste)
+                    work_aufraeumen.runde(con, log=log)
+                except Exception as e:                   # noqa: BLE001 – die Messung geht trotzdem
+                    log.warning("Arbeitsordner: %s: %s", type(e).__name__, e)
                 log.info("Ordnergrößen: %d Ordner gemessen", platte.messen(con))
             except Exception as e:
                 log.warning("Ordnergrößen: %s: %s", type(e).__name__, e)

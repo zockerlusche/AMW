@@ -92,6 +92,7 @@ GESPERRT = (
     ("amw/betrieb.py", "fest", "Läufe, Prüfungen, Merge-OK"),
     ("amw/laufdienst.py", "fest", "Lauf-Schlange"),
     ("amw/laufabbruch.py", "fest", "Lauf-Schlange: tote Läufe abschließen, Ersatz einreihen (A2074)"),
+    ("amw/work_aufraeumen.py", "fest", "Entfernt Arbeitsordner fertiger Pakete (git worktree remove, A2376)"),
     ("amw/belegung.py", "fest", "Lauf-Schlange"),
     ("amw/rechte.py", "fest", "Rechte: Mensch, Lead, Co-Entwickler, Nur-Mensch-Einstellungen (A2300 – kern.py ist frei)"),
     ("amw/steuerung.py", "fest", "Agenten starten und beenden"),
