@@ -57,12 +57,12 @@ class Grund(unittest.TestCase):
         kern.agent_neu(self.con, self.pid, "CC1")
         self.fertig = self.aufgabe("fertig")
         self.verworfen = self.aufgabe("verworfen")
-        self.offen = self.aufgabe("offen")
+        self.offen = self.aufgabe("laeuft")
 
     def aufgabe(self, status):
         nr = kern.aufgabe_neu(self.con, self.pid, "TL", f"Paket {status}", agent="CC1")
         with db.schreiben(self.con):
-            self.con.execute("UPDATE aufgabe SET status = ? WHERE id = ?", (status, nr))
+            self.con.execute("UPDATE aufgabe SET status = ?, beleg = 'abc1234' WHERE id = ?", (status, nr))
         return nr
 
     def baum(self, name, zweig=None, detached=False):
