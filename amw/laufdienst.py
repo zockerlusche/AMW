@@ -38,22 +38,28 @@ def umgebung():
             if k not in ("AMW_AGENT", "AMW_PROJEKT") and not k.startswith("CLAUDE_CODE_") and k != "CLAUDECODE"}
 
 
-# A2370: Testläufe hinterließen ~60 GB in %TEMP% auf C: (Edge entpackt bei jedem Start nach msedge_chrome_Unpacker_*, tempfile der
-# Tests, gl-*, scoped_dir*). Jeder Lauf bekommt einen eigenen TEMP-Ordner <platz_wurzel>/tmp/L<nr> (ohne platz_wurzel: neben der
-# Datenbank) – Edge und die Tests erben TEMP/TMP –, und nach dem Lauf räumt die AMW genau diesen Ordner weg: nur Ordner, die sie selbst
-# angelegt hat (Name L<nr> und Marke darin). Ordner abgebrochener Läufe räumt die Runde des Laufdienstes nach.
-TEMP_ORDNER, TEMP_MARKE = "tmp", ".amw-lauf-temp"
+# A2370 (Marcel 02.12. 06:03–06:06, B2955, W2550): Testläufe hinterließen ~60 GB in %TEMP% auf C: (Edge entpackt bei jedem Start
+# nach msedge_chrome_Unpacker_*, tempfile der Tests). Wer TEMP anlegt, räumt es weg: jeder Lauf bekommt einen eigenen TEMP-Ordner an
+# EINEM festen Ort je Projekt im Work-Verzeichnis – <Work>/<projekt-kurzname>/temp/L<nr> (heute F:\amw-work\amw\temp\L<nr>) –,
+# Edge und die Tests erben TEMP/TMP, und nach dem Lauf (grün, rot, Abbruch) löscht die AMW genau diesen Ordner: nur Ordner, die sie
+# selbst angelegt hat (Name L<nr> und Marke darin). Was ein Abbruch liegen lässt, räumt die Runde des Laufdienstes (auch gleich nach
+# dem Dienststart) nach. Das Work-Verzeichnis ist fest: „amw-work“ neben dem Ordner der AMW (AMW_WORK nur für Tests).
+TEMP_ORDNER, TEMP_MARKE = "temp", ".amw-lauf-temp"
 TEMP_NAME = re.compile(r"L\d+|lauf-temp")              # L<nr>: Lauf der Schlange; lauf-temp: im Prüfordner der Prüfung C
 
 
+def work_ordner():
+    """Das Work-Verzeichnis: „amw-work“ neben dem Ordner der AMW (der Ordner über daten/ der Datenbank) – heute F:/amw-work."""
+    if os.environ.get("AMW_WORK"):
+        return os.environ["AMW_WORK"]
+    amw = os.path.dirname(os.path.dirname(os.path.abspath(db.db_pfad())))     # F:\amw\daten\amw.db → F:\amw
+    return os.path.join(os.path.dirname(amw), "amw-work")
+
+
 def temp_wurzel(con, pid):
-    """Wo die TEMP-Ordner der Läufe eines Projekts liegen: <platz_wurzel>/tmp, sonst <Ordner der Datenbank>/tmp."""
-    try:
-        r = con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (pid,)).fetchone()
-        wurzel = str(json.loads((r[0] if r else None) or "{}").get("platz_wurzel") or "").strip()
-    except (ValueError, TypeError):
-        wurzel = ""
-    return os.path.join(wurzel or os.path.dirname(os.path.abspath(db.db_pfad())), TEMP_ORDNER)
+    """Der feste TEMP-Ort eines Projekts: <Work>/<projekt-kurzname>/temp."""
+    r = con.execute("SELECT name FROM projekt WHERE id = ?", (pid,)).fetchone()
+    return os.path.join(work_ordner(), db.kurzname(r[0] if r else "", f"projekt-{pid}"), TEMP_ORDNER)
 
 
 def temp_an(con, pid, lid, env=None):

@@ -6,6 +6,7 @@ Farbe nur in drei Fällen (D1902 v2): Platte knapp (platte.stufe), Woche reicht 
 (gesundheit, im Browser) – alles andere grau.
 """
 import json
+import os
 import time
 
 from . import db, kern
@@ -220,24 +221,22 @@ def ausser_haus(con):
     return {"eingerichtet": True, "zeit_utc": r[0] if r else None}
 
 
-def rechner(con):
-    """Laufwerke (knappstes zuerst) und Sicherungen (neueste zuerst, höchstens 8) – nur Anzeige."""
+def rechner(con, pid=None):
+    """Laufwerke (knappstes zuerst), Sicherungen (neueste zuerst, höchstens 8) und die Größe des TEMP-Orts des Projekts – nur Anzeige."""
     from . import platte
     lw = [{k: x[k] for k in ("laufwerk", "frei_gb", "gesamt_gb", "frei_prozent", "stufe")} for x in platte.laufwerke(con)]
     si = [{"name": s["name"], "zeit": s["zeit"].strftime("%Y-%m-%dT%H:%M:%S"), "bytes": s["bytes"]} for s in platte.sicherungen(hoechstens=8)]
-    return {"laufwerke": lw, "sicherungen": si, "tagessicherung": platte.tages_stand(), "temp_reste": temp_kurz(platte.temp_stand())}
+    return {"laufwerke": lw, "sicherungen": si, "tagessicherung": platte.tages_stand(), "temp_reste": temp_kurz(con, pid) if pid else None}
 
 
-def temp_kurz(t):
-    """A2370: Reste der Testläufe in %TEMP% (letzte Zählung der Ordner-Messung) – Summe und die größten Einträge für die Vorschau
-    vor dem Entfernen. None vor der ersten Zählung."""
-    from . import platte
-    if not t:
-        return None
-    return {"bytes": t.get("bytes") or 0, "anzahl": t.get("anzahl") or 0, "zeit_utc": t.get("zeit_utc"), "basis": t.get("basis"),
-            "alt_tage": platte.TEMP_ALT_TAGE, "beispiele": [{"name": x["name"], "bytes": x["bytes"]} for x in (t.get("eintraege") or [])[:8]]}
+def temp_kurz(con, pid):
+    """A2370: Größe des TEMP-Orts des Projekts (<Work>/<projekt>/temp – nur die Ordner der laufenden Läufe und Reste von Abbrüchen
+    bis zur nächsten Runde des Laufdienstes). Nur der Wert: die AMW räumt selbst."""
+    from . import laufdienst, platte
+    ordner = laufdienst.temp_wurzel(con, pid)
+    return {"bytes": platte._ordnergroesse(ordner)[0] if os.path.isdir(ordner) else 0, "ordner": ordner}
 
 
 def daten(con, pid):
     return {"auslieferungen": _sicher(auslieferungen, con, pid), "woche": _sicher(woche, con), "meilenstein": _sicher(meilenstein, con, pid),
-            "rechner": _sicher(rechner, con), "datenbank": _sicher(datenbank), "ausser_haus": _sicher(ausser_haus, con)}
+            "rechner": _sicher(rechner, con, pid), "datenbank": _sicher(datenbank), "ausser_haus": _sicher(ausser_haus, con)}

@@ -1,7 +1,8 @@
-"""A2370: Testläufe hinterließen ~60 GB Reste in %TEMP% auf C: (Edge-Entpackordner msedge_chrome_Unpacker_*, tmp* der Tests, gl-*,
-scoped_dir*). Jetzt bekommt jeder Lauf (amw lauf ausfuehren, vom Dienst gerechnet) einen eigenen TEMP-Ordner <platz_wurzel>/tmp/L<nr>
-auf F: – Edge und tempfile der Tests schreiben dorthin – und der Laufdienst räumt genau diesen Ordner nach dem Lauf weg. Alte Reste
-löscht die AMW nie selbst: Betrieb › Rechner zeigt sie, entfernen nur der Mensch per Knopf (Muster oben, älter als 2 Tage)."""
+"""A2370 (Marcel 02.12. 06:03–06:06, B2955, W2550): Testläufe hinterließen ~60 GB Reste in %TEMP% auf C: (Edge-Entpackordner
+msedge_chrome_Unpacker_*, tmp* der Tests). Wer TEMP anlegt, räumt es weg: jeder Lauf (amw lauf ausfuehren, vom Dienst gerechnet,
+Gesamtlauf des Bündels, Prüfung C) bekommt einen eigenen TEMP-Ordner am festen Ort <Work>/<projekt>/temp/L<nr> – Edge und tempfile
+der Tests schreiben dorthin – und nach dem Lauf löscht die AMW genau diesen Ordner; Reste von Abbrüchen gleich in der nächsten Runde
+(auch nach dem Dienststart). Die Altlast in %TEMP% räumt die AMW einmal komplett (nur was eindeutig von Läufen stammt, mit Liste)."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import contextlib
 import datetime
@@ -48,14 +49,15 @@ class Grund(unittest.TestCase):
         self.plaetze = os.path.join(self.ordner.name, "plaetze")
         self.benutzer_temp = os.path.join(self.ordner.name, "benutzer-temp")      # steht für %LOCALAPPDATA%\Temp
         os.makedirs(self.benutzer_temp)
+        self.work = os.path.join(self.ordner.name, "work")
         u = mock.patch.dict(os.environ, {"AMW_DB": os.path.join(self.ordner.name, "amw.db"), "TEMP": self.benutzer_temp,
-                                         "TMP": self.benutzer_temp, "TMPDIR": self.benutzer_temp})
+                                         "TMP": self.benutzer_temp, "TMPDIR": self.benutzer_temp, "AMW_WORK": self.work})
         u.start()
         self.addCleanup(u.stop)
         self.con = db.anlegen(os.environ["AMW_DB"])
         self.addCleanup(self.con.close)
         with db.schreiben(self.con):
-            self.pid = db.einfuegen(self.con, "projekt", name="P", angelegt_utc=db.jetzt(),
+            self.pid = db.einfuegen(self.con, "projekt", name="Mein Spiel", angelegt_utc=db.jetzt(),
                                     einstellungen=json.dumps({"platz_wurzel": self.plaetze}))
         kern.agent_neu(self.con, self.pid, "TL", rolle="lead")
         kern.agent_neu(self.con, self.pid, "CC1")
@@ -67,7 +69,7 @@ class Grund(unittest.TestCase):
         self.addCleanup(mock.patch.stopall)
 
     def wurzel(self):
-        return os.path.join(self.plaetze, "tmp")
+        return os.path.join(self.work, "mein-spiel", "temp")
 
     def an(self, lid, env=None):
         env, ordner = laufdienst.temp_an(self.con, self.pid, lid, env)
@@ -82,11 +84,10 @@ class Laufordner(Grund):
         self.assertTrue(os.path.isdir(ordner))
         self.assertEqual((env["TEMP"], env["TMP"], env["TMPDIR"], env["PATH"]), (ordner, ordner, ordner, "x"))
 
-    def test_ohne_platz_wurzel_neben_der_datenbank(self):
-        with db.schreiben(self.con):
-            self.con.execute("UPDATE projekt SET einstellungen = '{}' WHERE id = ?", (self.pid,))
-        _, ordner = self.an(8)
-        self.assertEqual(ordner, os.path.join(self.ordner.name, "tmp", "L8"))
+    def test_fester_ort_im_work_verzeichnis_neben_der_amw(self):
+        with mock.patch.dict(os.environ, {"AMW_WORK": "", "AMW_DB": os.path.join("F:\\", "amw", "daten", "amw.db")}):
+            self.assertEqual(laufdienst.work_ordner(), os.path.join("F:\\", "amw-work"))
+            self.assertEqual(laufdienst.temp_wurzel(self.con, self.pid), os.path.join("F:\\", "amw-work", "mein-spiel", "temp"))
 
     def test_weg_raeumt_nur_den_selbst_angelegten_ordner(self):
         _, ordner = self.an(9)
@@ -181,7 +182,7 @@ class EchterLauf(Grund):
         os.chdir(self.ordner.name)
         self.addCleanup(os.chdir, alt)
         with mock.patch.dict(os.environ, {"AMW_AGENT": "", "AMW_PROJEKT": ""}), contextlib.redirect_stdout(io.StringIO()):
-            rc = cli.main(["lauf", "ausfuehren", "--leicht", "--beschreibung", "Probe", "--projekt", "P", "--von", "CC1", "--",
+            rc = cli.main(["lauf", "ausfuehren", "--leicht", "--beschreibung", "Probe", "--projekt", "Mein Spiel", "--von", "CC1", "--",
                            *self.befehl(info)])
         self.assertEqual(rc, 0)
         lid = self.con.execute("SELECT MAX(id) FROM lauf").fetchone()[0]
@@ -197,16 +198,51 @@ class EchterLauf(Grund):
         self.pruefen(info, lid)
 
 
+class Abbruch(Grund):
+    def test_abgebrochener_lauf_raeumt_seinen_ordner(self):
+        import threading
+        info = os.path.join(self.ordner.name, "info.json")
+        with open(os.path.join(self.ordner.name, "lang.py"), "w", encoding="utf-8") as f:
+            f.write("import os, sys, tempfile, time\nos.makedirs(os.path.join(tempfile.gettempdir(), 'tmpxyz12345'))\n"
+                    "open(sys.argv[1], 'w').write(tempfile.gettempdir())\ntime.sleep(60)\n")
+        lid = betrieb.lauf_start(self.con, self.pid, "CC1", "lang", warten=True, speicher_frei=32.0, braucht_gb=1,
+                                 befehl=[sys.executable, "lang.py", info], ordner=self.ordner.name,
+                                 ergebnis_datei=os.path.join(self.ordner.name, "aus.txt"), waechter=TOT)
+
+        def abbrechen():
+            for _ in range(200):
+                if os.path.exists(info):
+                    break
+                time.sleep(0.1)
+            c = db.verbinde(os.environ["AMW_DB"])
+            with db.schreiben(c):
+                c.execute("UPDATE lauf SET status = 'abgebrochen' WHERE id = ?", (lid,))
+            c.close()
+        t = threading.Thread(target=abbrechen)
+        t.start()
+        laufdienst.Laufdienst(self.con, starten=lambda ziel, *args: ziel(*args)).runde()
+        t.join()
+        with open(info, encoding="utf-8") as f:
+            self.assertEqual(os.path.normcase(f.read()), os.path.normcase(os.path.join(self.wurzel(), f"L{lid}")))
+        self.assertFalse(os.path.exists(os.path.join(self.wurzel(), f"L{lid}")))
+        self.assertEqual(os.listdir(self.benutzer_temp), [])
+
+
 class AlteReste(unittest.TestCase):
-    """Punkt 4: Reste zeigen; entfernen nur Einträge mit den Mustern, älter als 2 Tage – auf Knopfdruck des Menschen."""
+    """Altlast in %TEMP%: einmal komplett weg, was eindeutig von Läufen stammt; Fremdes bleibt; was ein laufender Lauf benutzt,
+    bleibt; vorher Liste als Dokument, danach „vorher/nachher“ an den Lead."""
 
     def setUp(self):
         self.ordner = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.ordner.cleanup)
-        self.basis = self.ordner.name
+        self.basis = os.path.join(self.ordner.name, "temp")
+        os.makedirs(self.basis)
+        u = mock.patch.dict(os.environ, {"LOCALAPPDATA": os.path.join(self.ordner.name, "lad"), "AMW_DB": os.path.join(self.ordner.name, "amw.db")})
+        u.start()
+        self.addCleanup(u.stop)
         self.jetzt = time.time()
 
-    def anlegen(self, name, tage, groesse=1000, ordner=True):
+    def anlegen(self, name, stunden, groesse=1000, ordner=True):
         p = os.path.join(self.basis, name)
         if ordner:
             os.makedirs(p)
@@ -215,68 +251,71 @@ class AlteReste(unittest.TestCase):
             datei = p
         with open(datei, "wb") as f:
             f.write(b"0" * groesse)
-        t = self.jetzt - tage * 86400
+        t = self.jetzt - stunden * 3600
         os.utime(datei, (t, t))
         if ordner:
             os.utime(p, (t, t))
         return p
 
-    def test_zaehlen_nach_muster_und_alter(self):
-        self.anlegen("msedge_chrome_Unpacker_BeginUnzipping1234_1", 5, 3000)
-        self.anlegen("tmpab12cd", 3, 2000)
-        self.anlegen("gl-9f8e", 10)
-        self.anlegen("scoped_dir123_456", 4)
-        self.anlegen("tmpneu", 0.5)                                                   # zu jung
-        self.anlegen("claude", 30)                                                    # kein Muster
-        self.anlegen("Programm-Setup", 30)
-        r = platte.temp_reste(self.basis, jetzt=self.jetzt)
-        self.assertEqual(sorted(x["name"] for x in r["eintraege"]),
-                         ["gl-9f8e", "msedge_chrome_Unpacker_BeginUnzipping1234_1", "scoped_dir123_456", "tmpab12cd"])
-        self.assertEqual(r["bytes"], 3000 + 2000 + 1000 + 1000)
-        self.assertEqual(r["anzahl"], 4)
-        self.assertEqual(r["basis"], self.basis)
+    def test_komplett_mit_liste_ohne_fremdes_und_ohne_laufendes(self):
+        self.anlegen("msedge_chrome_Unpacker_BeginUnzipping1234_5678", 50, 3000)
+        self.anlegen("tmpab12cd_x", 2, 2000)                                      # jung, aber eindeutig – kein Lauf läuft
+        self.anlegen("amw-test-lokal-k3j4h5g6", 30)
+        self.anlegen("tmpneu12345", -0.01)                                         # gerade eben: nach dem Start des laufenden Laufs
+        self.anlegen("tmp_installer_setup", 30)                                    # fremd: anderer Name
+        self.anlegen("scoped_dir123_456", 30)                                      # fremd: nicht eindeutig
+        self.anlegen("tmp12345678.txt", 30, ordner=False)                          # fremd: Datei
+        self.anlegen("Programm", 30)                                               # gar nicht nach Lauf
+        con = db.anlegen(os.environ["AMW_DB"])
+        self.addCleanup(con.close)
+        with db.schreiben(con):
+            pid = db.einfuegen(con, "projekt", name="P", angelegt_utc=db.jetzt(), einstellungen="{}")
+        kern.agent_neu(con, pid, "TL", rolle="lead")
+        kern.agent_neu(con, pid, "CC1")
+        lid = betrieb.lauf_start(con, pid, "CC1", "läuft", warten=True, speicher_frei=32.0, braucht_gb=1, waechter=TOT)
+        start = datetime.datetime.fromtimestamp(self.jetzt - 60, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        with db.schreiben(con):
+            con.execute("UPDATE lauf SET status = 'laeuft', start_utc = ? WHERE id = ?", (start, lid))
+        self.assertTrue(platte.altlast_offen())
+        erg = platte.altlast_raeumen(con, self.basis, jetzt=self.jetzt)
+        self.assertEqual(sorted(os.listdir(self.basis)), ["Programm", "scoped_dir123_456", "tmp12345678.txt", "tmp_installer_setup",
+                                                          "tmpneu12345"])
+        self.assertEqual((erg["anzahl"], erg["entfernt"], erg["bytes"]), (3, 3, 3000 + 2000 + 1000))
+        self.assertGreater(erg["vorher"], erg["nachher"])
+        with open(erg["liste"], encoding="utf-8") as f:
+            liste = f.read()
+        von_laeufen, fremd = liste.split("## Fremd (bleibt liegen)")
+        self.assertIn("msedge_chrome_Unpacker_BeginUnzipping1234_5678", von_laeufen)
+        for n in ("tmpneu12345", "tmp_installer_setup", "scoped_dir123_456", "tmp12345678.txt"):
+            self.assertIn(n, fremd)
+        self.assertNotIn("Programm", liste)
+        self.assertEqual(len(erg["dokumente"]), 1)
+        self.assertEqual(con.execute("SELECT art FROM dokument WHERE id = ?", (erg["dokumente"][0],)).fetchone()[0], "bericht")
+        kurz = con.execute("SELECT n.kurz FROM nachricht n JOIN empfang x ON x.nachricht_id = n.id WHERE x.agent = 'TL'").fetchall()
+        self.assertEqual(len(kurz), 1)
+        self.assertRegex(kurz[0][0], r"^TEMP-Altlast weggeräumt: vorher \d+,\d GB, nachher \d+,\d GB$")
+        self.assertFalse(platte.altlast_offen())
+        self.assertEqual(platte.altlast_raeumen(con, self.basis, jetzt=self.jetzt), {})          # einmalig
+        self.assertEqual(len(con.execute("SELECT id FROM dokument").fetchall()), 1)
 
-    def test_entfernen_nur_was_die_vorschau_zeigt(self):
-        self.anlegen("tmpalt", 3)
-        self.anlegen("tmpdatei.tmp", 3, ordner=False)
-        self.anlegen("tmpjung", 0.5)
-        self.anlegen("Wichtig", 30)
-        r = platte.temp_entfernen(self.basis, ["tmpalt", "tmpdatei.tmp", "tmpjung", "Wichtig", "..", "../x"], jetzt=self.jetzt)
-        self.assertEqual(r["entfernt"], 2)
-        self.assertEqual(sorted(os.listdir(self.basis)), ["Wichtig", "tmpjung"])
-
-    def test_messen_schreibt_die_zahl_fuer_die_seite(self):
-        self.anlegen("tmpalt", 3, 5000)
-        with mock.patch.dict(os.environ, {"LOCALAPPDATA": os.path.join(self.ordner.name, "lad")}):
-            platte.temp_messen(self.basis, jetzt=self.jetzt)
-            self.assertEqual(platte.temp_stand()["bytes"], 5000)
-            platte.temp_entfernen(self.basis, ["tmpalt"], jetzt=self.jetzt)
-            self.assertEqual(platte.temp_stand()["bytes"], 0)                       # nach dem Entfernen gleich neu gezählt
+    def test_ohne_datenbank_nur_liste_und_loeschen(self):
+        self.anlegen("tmpzz99yy88", 30)
+        erg = platte.altlast_raeumen(None, self.basis, jetzt=self.jetzt)
+        self.assertEqual((erg["entfernt"], erg["dokumente"]), (1, []))
+        self.assertEqual(os.listdir(self.basis), [])
 
 
-class Knopf(unittest.TestCase):
-    def test_nur_der_mensch_am_pc(self):
-        from amw import aktionen, benutzer
-        self.assertEqual(benutzer.klasse("/api/temp_reste/entfernen"), "system")                 # wie /api/archivieren
-        with mock.patch.object(platte, "temp_entfernen") as weg:
-            with self.assertRaises(aktionen.Ungueltig):
-                aktionen._ausfuehren(None, 1, "/api/temp_reste/entfernen", {}, kanal="netz")
-            self.assertEqual(aktionen._ausfuehren(None, 1, "/api/temp_reste/entfernen", {}, kanal="seite"), {"unterwegs": True})
-            for _ in range(50):
-                if weg.called:
-                    break
-                time.sleep(0.05)
-            weg.assert_called_once_with()
-
-    def test_betrieb_rechner_zeigt_summe_und_vorschau(self):
+class Rechner(Grund):
+    def test_betrieb_zeigt_nur_die_groesse_des_temp_orts(self):
         from amw import betrieb_seite
-        self.assertIsNone(betrieb_seite.temp_kurz({}))
-        t = {"bytes": 3 * 2 ** 30, "anzahl": 12, "zeit_utc": "2026-12-02T05:00:00Z", "basis": "C:\\\\T",
-             "eintraege": [{"name": f"tmp{i}", "bytes": 100 - i, "tage": 3} for i in range(12)]}
-        k = betrieb_seite.temp_kurz(t)
-        assert k is not None
-        self.assertEqual((k["bytes"], k["anzahl"], k["alt_tage"], len(k["beispiele"])), (3 * 2 ** 30, 12, 2, 8))
-        self.assertEqual(k["beispiele"][0], {"name": "tmp0", "bytes": 100})
+        self.assertEqual(betrieb_seite.temp_kurz(self.con, self.pid)["bytes"], 0)
+        _, ordner = self.an(5)
+        with open(os.path.join(ordner, "x.bin"), "wb") as f:
+            f.write(b"0" * 5000)
+        k = betrieb_seite.temp_kurz(self.con, self.pid)
+        self.assertGreaterEqual(k["bytes"], 5000)
+        self.assertEqual(k["ordner"], self.wurzel())
+        self.assertEqual(set(betrieb_seite.rechner(self.con, self.pid)), {"laufwerke", "sicherungen", "temp_reste"})
 
 
 if __name__ == "__main__":

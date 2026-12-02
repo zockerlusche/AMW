@@ -377,18 +377,18 @@ def messen(con, jetzt=None):
         claude_messen(con, jetzt=jetzt)                   # A1779: Claude-Ablagen gleich mit
     except Exception:                                     # nie die Messung der Projektordner stören
         pass
-    try:
-        temp_messen(jetzt=jetzt)                          # A2370: Reste der Testläufe in %TEMP%
-    except Exception:                                     # nie die Messung der Projektordner stören
-        pass
     return n + 1
 
 
-# A2370: Reste früherer Testläufe in %TEMP% des Benutzers (vor A2370 schrieben Edge und die Tests dorthin). Die AMW zeigt sie unter
-# Betrieb › Rechner; entfernen nur der Mensch per Knopf mit Vorschau – nur Einträge mit diesen Mustern, älter als TEMP_ALT_TAGE.
-TEMP_MUSTER = ("msedge_chrome_Unpacker_BeginUnzipping*", "tmp*", "gl-*", "scoped_dir*")
-TEMP_ALT_TAGE = 2
-TEMP_VORSCHAU = 200                                       # so viele Einträge (die größten) gehen in die Vorschau
+# A2370 (Marcel 02.12. 06:03–06:06, B2955 – Ausnahme zu KR14 NUR für diese selbst angelegten Zwischenablagen): Wer TEMP anlegt,
+# räumt es weg. Seit A2370 rechnet jeder Lauf in einem eigenen TEMP-Ordner <Work>/<projekt>/temp/L<nr>, den die AMW nach dem Lauf
+# löscht (laufdienst.temp_weg). Die Altlast aus der Zeit davor in %TEMP% des Benutzers räumt die AMW EINMAL selbst und komplett:
+# alle Ordner, die eindeutig von Läufen stammen (ALTLAST); Fremdes bleibt liegen. Betrieb › Rechner zeigt nur die Größe des
+# TEMP-Orts des Projekts.
+TEMP_MUSTER = ("msedge_chrome_Unpacker_BeginUnzipping*", "tmp*", "gl-*", "scoped_dir*", "amw-test-lokal-*")   # sieht nach Lauf aus
+ALTLAST = (re.compile(r"msedge_chrome_Unpacker_BeginUnzipping\d+_\d+"),     # Edge entpackt bei jedem Start der Klick-Tests
+           re.compile(r"tmp[a-z0-9_]{8}"),                                    # tempfile der Tests (mkdtemp ohne Vorsilbe)
+           re.compile(r"amw-test-lokal-[a-z0-9_]{8}"))                        # tests/abschotten.py
 
 
 def temp_basis():
@@ -403,97 +403,140 @@ def _sekunden(jetzt):
     return jetzt.timestamp() if isinstance(jetzt, datetime.datetime) else float(jetzt)
 
 
-def _temp_rest(e, jetzt_s):
-    """(Bytes, Tage) eines Eintrags in %TEMP%, wenn er einem Muster folgt und alt genug ist – sonst None."""
-    if not any(fnmatch.fnmatch(e.name.lower(), m.lower()) for m in TEMP_MUSTER):
-        return None
+def _groesse(e):
     try:
-        st = e.stat(follow_symlinks=False)
+        return _ordnergroesse(e.path)[0] if e.is_dir(follow_symlinks=False) else e.stat(follow_symlinks=False).st_size
     except OSError:
-        return None
-    tage = (jetzt_s - st.st_mtime) / 86400
-    if tage < TEMP_ALT_TAGE or e.is_symlink():
-        return None
-    groesse = _ordnergroesse(e.path)[0] if e.is_dir(follow_symlinks=False) else st.st_size
-    return groesse, int(tage)
+        return 0
 
 
-def temp_reste(basis=None, jetzt=None):
-    """Was sich in %TEMP% entfernen ließe: {basis, bytes, anzahl, eintraege: [{name, bytes, tage}] (die größten zuerst), zeit_utc}."""
-    basis, jetzt_s = basis or temp_basis(), _sekunden(jetzt)
-    eintraege = []
+def _amw_datei(name):
+    return os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "amw", name)
+
+
+def _json_schreiben(pfad, erg):
     try:
-        liste = list(os.scandir(basis))
-    except OSError:
-        liste = []
-    for e in liste:
-        r = _temp_rest(e, jetzt_s)
-        if r:
-            eintraege.append({"name": e.name, "bytes": r[0], "tage": r[1]})
-    eintraege.sort(key=lambda x: (-x["bytes"], x["name"]))
-    return {"basis": basis, "bytes": sum(x["bytes"] for x in eintraege), "anzahl": len(eintraege), "eintraege": eintraege,
-            "zeit_utc": datetime.datetime.fromtimestamp(jetzt_s, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
-
-
-def _temp_datei():
-    return os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "amw", "temp_reste.json")
-
-
-def _temp_schreiben(erg):
-    try:
-        os.makedirs(os.path.dirname(_temp_datei()), exist_ok=True)
-        tmp = f"{_temp_datei()}.{os.getpid()}.tmp"
+        os.makedirs(os.path.dirname(pfad), exist_ok=True)
+        tmp = f"{pfad}.{os.getpid()}.tmp"
         with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(dict(erg, eintraege=erg["eintraege"][:TEMP_VORSCHAU]), f, ensure_ascii=False)
-        os.replace(tmp, _temp_datei())
+            json.dump(erg, f, ensure_ascii=False)
+        os.replace(tmp, pfad)
     except OSError:
         pass
 
 
-def temp_messen(basis=None, jetzt=None):
-    """Zählt die Reste (dauert bei vielen Ordnern: im Faden der Ordner-Messung) und merkt sie für die Seite. Rückgabe: das Ergebnis."""
-    erg = temp_reste(basis, jetzt)
-    _temp_schreiben(erg)
-    return erg
-
-
-def temp_stand():
-    """Letztes Ergebnis von temp_messen() ({} vor der ersten Messung) – das zeigt Betrieb › Rechner."""
+def _json_lesen(pfad):
     try:
-        with open(_temp_datei(), encoding="utf-8") as f:
+        with open(pfad, encoding="utf-8") as f:
             return json.load(f)
     except (OSError, ValueError):
         return {}
 
 
-def temp_entfernen(basis=None, namen=None, jetzt=None):
-    """Der Mensch hat auf „Entfernen“ gedrückt (nach der Vorschau): diese Einträge – None: alle, die die Vorschau zählt – aus %TEMP%
-    entfernen. Jeder wird jetzt noch einmal geprüft (Name ohne Pfad, Muster, älter als TEMP_ALT_TAGE). Danach neu zählen.
-    Läuft im Faden (viele Ordner dauern). Rückgabe: {entfernt, bytes, uebrig}."""
-    basis, jetzt_s = basis or temp_basis(), _sekunden(jetzt)
-    try:
-        da = {e.name: e for e in os.scandir(basis)}
-    except OSError:
-        da = {}
-    wahl = da.keys() if namen is None else [n for n in dict.fromkeys(namen) if isinstance(n, str) and n in da]
-    entfernt = frei = 0
-    for name in list(wahl):
-        e = da[name]
-        r = _temp_rest(e, jetzt_s)
-        if not r:
+def altlast_offen():
+    """Ist die einmalige Räumung der Altlast auf diesem PC noch nicht gelaufen?"""
+    return not _json_lesen(_amw_datei("temp_altlast.json"))
+
+
+def _laufend_seit(con):
+    """Start des ältesten gerade laufenden Laufs (Sekunden) – was danach in %TEMP% geändert wurde, kann er noch benutzen."""
+    if con is None:
+        return None
+    starts = []
+    for (s,) in con.execute("SELECT start_utc FROM lauf WHERE status = 'laeuft' AND start_utc IS NOT NULL"):
+        try:
+            starts.append(db.utc_sek(s))
+        except ValueError:
             continue
-        if e.is_dir(follow_symlinks=False):
-            shutil.rmtree(e.path, ignore_errors=True)
-        else:
+    return min(starts) if starts else None
+
+
+def _liste_md(basis, vorher, weg, fremd, groessen):
+    gb = lambda b: f"{b / 2 ** 30:.2f}".replace(".", ",")
+    zeilen = [f"# Altlast der Testläufe in %TEMP% ({basis})", "",
+              f"- %TEMP% vorher: {gb(vorher)} GB",
+              f"- von Läufen (wird gelöscht): {len(weg)} Ordner, {gb(sum(groessen[e.name] for e in weg))} GB",
+              f"- fremd (bleibt liegen – nicht eindeutig von Läufen): {len(fremd)} Einträge, {gb(sum(groessen[e.name] for e in fremd))} GB",
+              "", "## Von Läufen", ""]
+    zeilen += [f"- {e.name} – {groessen[e.name]:,} B".replace(",", ".") for e in sorted(weg, key=lambda x: -groessen[x.name])]
+    zeilen += ["", "## Fremd (bleibt liegen)", ""]
+    zeilen += [f"- {e.name} – {groessen[e.name]:,} B".replace(",", ".") for e in sorted(fremd, key=lambda x: -groessen[x.name])]
+    return "\n".join(zeilen) + "\n"
+
+
+def altlast_raeumen(con=None, basis=None, jetzt=None, log=None):
+    """EINMAL je PC (B2955, Marcel 02.12. 06:05): die Altlast der Läufe in %TEMP% komplett löschen – alle Ordner, die eindeutig von
+    Läufen stammen (ALTLAST), jedes Alter; ausgenommen, was ein gerade laufender Lauf benutzt (geändert nach dem Start des ältesten
+    laufenden Laufs). Fremdes (TEMP_MUSTER, aber nicht eindeutig) bleibt liegen und steht getrennt in der Liste. Vorher die Liste mit
+    Summe als Dokument (bericht) in jedes Projekt mit Lead, danach „vorher X GB, nachher Y GB“ an die Leads. Der Merker steht vor dem
+    Löschen: ein Abbruch mittendrin wiederholt nichts. Rückgabe: Ergebnis – {} wenn schon gelaufen."""
+    import logging
+    log = log or logging.getLogger("amw.dienst")
+    if not altlast_offen():
+        return {}
+    basis, jetzt_s = basis or temp_basis(), _sekunden(jetzt)
+    grenze = min(x for x in (_laufend_seit(con), jetzt_s) if x is not None)
+    try:
+        alle = [e for e in os.scandir(basis) if not e.is_symlink()]
+    except OSError:
+        alle = []
+    weg, fremd = [], []
+    for e in alle:
+        try:
+            neu = e.stat(follow_symlinks=False).st_mtime >= grenze
+        except OSError:
+            continue
+        if any(m.fullmatch(e.name) for m in ALTLAST) and e.is_dir(follow_symlinks=False):
+            (fremd if neu else weg).append(e)
+        elif any(fnmatch.fnmatch(e.name.lower(), m.lower()) for m in TEMP_MUSTER):
+            fremd.append(e)
+    groessen = {e.name: _groesse(e) for e in weg + fremd}
+    vorher = _ordnergroesse(basis)[0]
+    stempel = datetime.datetime.fromtimestamp(jetzt_s).strftime("%Y-%m-%d-%H%M")
+    liste = _amw_datei(f"temp-altlast-{stempel}.md")
+    try:
+        os.makedirs(os.path.dirname(liste), exist_ok=True)
+        with open(liste, "w", encoding="utf-8", newline="\n") as f:
+            f.write(_liste_md(basis, vorher, weg, fremd, groessen))
+    except OSError as x:
+        log.warning("TEMP-Altlast: Liste %s nicht schreibbar (%s) – nichts gelöscht", liste, x)
+        return {}
+    erg = {"zeit_utc": datetime.datetime.fromtimestamp(jetzt_s, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "basis": basis,
+           "anzahl": len(weg), "bytes": sum(groessen[e.name] for e in weg), "fremd": len(fremd), "vorher": vorher, "nachher": None,
+           "entfernt": 0, "liste": liste, "dokumente": []}
+    leads = []
+    if con is not None:
+        from . import dokumente
+        for (pid,) in con.execute("SELECT id FROM projekt ORDER BY id").fetchall():
+            lead = kern.lead(con, pid)
+            if not lead:
+                continue
+            leads.append((pid, lead))
             try:
-                os.remove(e.path)
-            except OSError:
-                pass
+                d = dokumente.ablegen(con, pid, "AMW", liste, titel="Altlast der Testläufe in %TEMP% (A2370)", art="bericht")
+                erg["dokumente"].append(d)
+            except Exception as x:                        # noqa: BLE001 – die Liste liegt trotzdem als Datei
+                log.warning("TEMP-Altlast: Dokument in Projekt %s: %s", pid, x)
+    log.info("TEMP-Altlast: %d Ordner von Läufen (%.1f GB), %d fremd – Liste: %s", len(weg), erg["bytes"] / 2 ** 30, len(fremd), liste)
+    _json_schreiben(_amw_datei("temp_altlast.json"), erg)        # Merker vor dem Löschen: einmalig
+    for e in weg:
+        shutil.rmtree(e.path, ignore_errors=True)
         if not os.path.lexists(e.path):
-            entfernt += 1
-            frei += r[0]
-    erg = temp_messen(basis, jetzt)
-    return {"entfernt": entfernt, "bytes": frei, "uebrig": erg["anzahl"]}
+            erg["entfernt"] += 1
+    erg["nachher"] = _ordnergroesse(basis)[0]
+    _json_schreiben(_amw_datei("temp_altlast.json"), erg)
+    gb = lambda b: f"{b / 2 ** 30:.1f}".replace(".", ",")
+    kurz = f"TEMP-Altlast weggeräumt: vorher {gb(vorher)} GB, nachher {gb(erg['nachher'])} GB"
+    text = (f"{kurz} ({basis}). Gelöscht: {erg['entfernt']} von {len(weg)} Ordnern, die eindeutig von Läufen stammen. "
+            f"Liegen gelassen: {len(fremd)} fremde Einträge (Liste im Dokument, Abschnitt „Fremd“).")
+    log.info("%s", text)
+    for pid, lead in leads:
+        try:
+            with db.schreiben(con):
+                kern._posten(con, pid, "AMW", lead, "meldung", kurz, text)
+        except Exception as x:                            # noqa: BLE001
+            log.warning("TEMP-Altlast: Meldung an %s: %s", lead, x)
+    return erg
 
 
 def faellig(con, jetzt=None):

@@ -285,15 +285,9 @@ function btRechner(m, d, s) {
     { farbe: x.stufe === "rot" ? "rot" : x.stufe === "gelb" ? "bernstein" : "", balken: x.frei_prozent == null ? null : 100 - x.frei_prozent, schluessel: "laufwerk" }))));
   if (!API) m.append(el("div", { style: "margin:4px 0 8px" }, el("button", { class: "knopf" + (lw.some(x => x.stufe) ? " haupt" : ""), type: "button", id: "bt-aufraeumen",
     onclick: async () => { zustand.einstGruppe = "pc"; zustand.einstOffen = true; await zeige("einstellungen");   /* „Dieser PC“ (Gruppen ab A2166) */ const x = $("#e-aufraeumen"); if (x) { x.open = true; x.scrollIntoView({ block: "center" }); } } }, t("bt2_aufraeumen"))));
-  const tr = r.temp_reste;                            /* A2370: Reste der Testläufe in %TEMP% – entfernen nur der Mensch am PC, mit Vorschau */
-  if (tr && !API) m.append(el("div", { class: "bt-temp", id: "bt-temp", style: "margin:4px 0 8px;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center" },
-    el("span", { class: "leise" }, t("bt2_temp")), el("b", {}, `${zahlKurz(tr.bytes / 2 ** 30)} GB`),
-    tr.anzahl ? el("button", { class: "klein-knopf", type: "button", id: "bt-temp-weg", onclick: async () => {
-      const liste = (tr.beispiele || []).map(x => `${x.name} · ${zahlKurz(x.bytes / 2 ** 20)} MB`).join("\n");
-      if (!confirm(t("bt2_temp_frage", { n: tr.anzahl.toLocaleString(gebiet()), x: tr.basis || "%TEMP%", g: zahlKurz(tr.bytes / 2 ** 30), tage: tr.alt_tage })
-        + (liste ? "\n\n" + liste + (tr.anzahl > (tr.beispiele || []).length ? "\n…" : "") : ""))) return;
-      try { await schicken("/api/temp_reste/entfernen", {}); toast(t("bt2_temp_ok")); }
-      catch (e) { toast(t("fehler", { x: e.message }), true); } } }, t("bt2_temp_weg")) : null));
+  const tr = r.temp_reste;                            /* A2370: nur der Wert – die AMW räumt selbst (B2955) */
+  if (tr && !API) m.append(el("div", { class: "bt-temp", id: "bt-temp", title: tr.ordner || "", style: "margin:4px 0 8px;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline" },
+    el("span", { class: "leise" }, t("bt2_temp")), el("b", {}, `${zahlKurz(tr.bytes / 2 ** 30)} GB`)));
   const si = r.sicherungen || [];
   /* A2369 (B2951): Tagessicherung im Dienst – „zuletzt heute 03:00 · nächste morgen 03:00 · 7 behalten“ */
   const ts = r.tagessicherung;

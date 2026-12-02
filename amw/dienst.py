@@ -243,13 +243,17 @@ class Dienst:
         gerade kein schwerer Lauf läuft (sie liest viel von der Platte). Läuft schon eine, passiert nichts."""
         import threading
         from . import platte
-        if (self.messung and self.messung.is_alive()) or not platte.faellig(self.con):
+        if (self.messung and self.messung.is_alive()) or not (platte.faellig(self.con) or platte.altlast_offen()):
             return False
         pfad = self.con.execute("PRAGMA database_list").fetchone()[2]
 
         def lauf():
             con = db.verbinde(pfad)
             try:
+                try:                                     # A2370: einmal je PC die Altlast der Läufe in %TEMP% (B2955)
+                    platte.altlast_raeumen(con, log=log)
+                except Exception as e:                   # noqa: BLE001 – die Messung geht trotzdem
+                    log.warning("TEMP-Altlast: %s: %s", type(e).__name__, e)
                 log.info("Ordnergrößen: %d Ordner gemessen", platte.messen(con))
             except Exception as e:
                 log.warning("Ordnergrößen: %s: %s", type(e).__name__, e)

@@ -488,12 +488,6 @@ def _ausfuehren(con, pid, weg, daten, kanal="seite", speicher=None):
         except OSError as e:
             raise Ungueltig(f"Verschieben ging nicht: {e}") from None
         return {"verschoben": len(erg), "ziel": os.path.dirname(erg[0][1]) if erg else ""}
-    if weg == "/api/temp_reste/entfernen":           # A2370: Reste der Testläufe in %TEMP% – nur der Mensch am PC, nach der Vorschau
-        if kanal != "seite":
-            raise Ungueltig("Entfernen geht nur am PC")
-        from . import platte
-        threading.Thread(target=platte.temp_entfernen, name="temp-reste", daemon=True).start()   # viele Ordner dauern
-        return {"unterwegs": True}
     if weg == "/api/push/probe":                     # nur am PC: verschickt wirklich
         if kanal != "seite":
             raise Ungueltig("Die Probe geht nur am PC")
