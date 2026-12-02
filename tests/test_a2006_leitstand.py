@@ -7,7 +7,8 @@ from amw import abgleich, db, einmal, workbench
 from tests import test_leitstand_daten as _tld
 from tests.test_leitstand_daten import Grund, um
 
-OBERGRENZE = 60                 # Abfragen je Abruf am festen Bestand der Leistungsprobe (gemessen 46–47, mit Luft)
+OBERGRENZE = 80                 # Abfragen je Abruf am festen Bestand der Leistungsprobe (gemessen 46–47; A2374 mit AMW-Karte, ohne lead_aufgaben und
+                                # entscheidungen ~69 – F5431 B)
 
 
 class Zeitplan(Grund):
@@ -44,20 +45,19 @@ class Abruf(Grund):
     def test_eigener_weg_und_json(self):
         self.paket("Anmeldung", "CC1", bogen=self.meilenstein("Laden"))
         d = workbench.daten_leitstand(self.con, self.pid)
-        self.assertEqual(set(d), {"fortschritt", "zuletzt", "jetzt", "als_naechstes", "entscheidungen", "haengt", "lead_aufgaben", "zeitplan", "amw"})   # haengt: A2149, lead_aufgaben: A2170, amw: A2372
+        self.assertEqual(set(d), {"fortschritt", "zuletzt", "jetzt", "als_naechstes", "haengt", "zeitplan", "amw"})   # haengt: A2149, amw: A2372; A2374: ohne lead_aufgaben, entscheidungen
         json.dumps(d)
         self.assertNotIn("leitstand", workbench.daten_start(self.con, self.pid))                  # nicht im 15-s-Takt
 
     def test_online_nur_eigene_entscheidungen(self):
+        """A2374 (F5431 B): am PC und online keine Entscheidungen mehr im Abruf – und nichts aus dem fremden Projekt."""
         fremd = self.projekt("Geheim")
         a = self.paket("Eigen", "CC1")
         b = self.paket("Fremd", "CC1", pid=fremd)
         self.ereignis("verteilt", um(-2), {"aufgabe": a, "agent": "CC1", "grund": "Rang"}, aufgabe=a)
         self.ereignis("verteilt", um(-1), {"aufgabe": b, "agent": "CC1", "grund": "Rang"}, aufgabe=b, pid=fremd)
-        pc = workbench.daten_leitstand(self.con, self.pid)["entscheidungen"]
-        self.assertEqual({e["projekt"] for e in pc}, {"Laden"})                                    # Lead #34119: auch am PC nur das eigene
-        online = abgleich.ansichten(self.con, self.pid)["/api/leitstand"]["entscheidungen"]
-        self.assertEqual({e["projekt"] for e in online}, {"Laden"})
+        self.assertNotIn("entscheidungen", workbench.daten_leitstand(self.con, self.pid))
+        self.assertNotIn("entscheidungen", abgleich.ansichten(self.con, self.pid)["/api/leitstand"])
         self.assertNotIn("Geheim", json.dumps(abgleich.ansichten(self.con, self.pid)["/api/leitstand"], ensure_ascii=False))
 
 

@@ -39,8 +39,9 @@ WARUM_SONST = "gesperrt"
 
 
 def daten(con, pid, jetzt=None):
-    """{"fortschritt", "zuletzt", "jetzt", "als_naechstes", "entscheidungen", "haengt", "lead_aufgaben", "zeitplan", "amw"} eines Projekts – Aufbau: Kopf dieses Moduls."""
-    from . import leadaufgaben, leitstand_amw
+    """{"fortschritt", "zuletzt", "jetzt", "als_naechstes", "haengt", "zeitplan", "amw"} eines Projekts – Aufbau: Kopf dieses Moduls. A2374 (F5431 B):
+    lead_aufgaben und entscheidungen holt der Abruf nicht mehr – der Leitstand zeigt sie nicht (Entscheidungen stehen im Herzschlag der Karte)."""
+    from . import leitstand_amw
     uhr = jetzt or datetime.datetime.now(UTC)
     with einmal.merken(con):                             # Zeitplan und Prognose rechnen dieselbe Reihenfolge nur einmal
         mensch = kern.entwickler_name(con, pid)
@@ -53,9 +54,7 @@ def daten(con, pid, jetzt=None):
                 "zuletzt": _zuletzt(con, pid, boegen, mensch, roh),
                 "jetzt": _jetzt(con, pid, plan, headless, mensch, uhr, roh),
                 "als_naechstes": _als_naechstes(plan, headless, mensch, _bereit(con, pid, plan)),
-                "entscheidungen": _entscheidungen(con, pid),
                 "haengt": _haengt(con, pid, mensch, uhr),
-                "lead_aufgaben": leadaufgaben.fuer_seite(con, pid),      # A2170: was der Lead nacheinander abarbeitet
                 "zeitplan": _zeitplan(boegen, prognose),
                 "amw": leitstand_amw.karte(con, pid)}                    # A2372: die AMW-Karte (eigenes Modul, eigene feste Abfragen)
 

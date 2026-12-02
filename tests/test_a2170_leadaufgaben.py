@@ -126,9 +126,12 @@ class LeadAufgaben(Grund):
         self.assertEqual(len(self.auftraege()), 1)
 
     def test_liste_im_leitstand(self):
+        """A2374 (F5431 B): /api/leitstand holt die Liste nicht mehr – geprüft wird leadaufgaben.fuer_seite direkt."""
+        from amw import leadaufgaben
         p1 = self.bitte("Eins", "2026-11-26T10:00:00Z")
         self.runde()
-        la = leitstand_daten.daten(self.con, self.pid)["lead_aufgaben"]
+        self.assertNotIn("lead_aufgaben", leitstand_daten.daten(self.con, self.pid))
+        la = leadaufgaben.fuer_seite(self.con, self.pid)
         self.assertEqual([(x["schluessel"], x["zugeteilt"]) for x in la], [(f"P{p1}", True)])
 
 

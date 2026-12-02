@@ -340,6 +340,8 @@ def _sicher(fehler, weg, f, *args, **kw):
 
 def _leitstand_online(d, con, pid):
     """A2006: online nur die Entscheidungen des eigenen Projekts – fremde Projekte erscheinen dort nie mit Namen."""
+    if "entscheidungen" not in d:                         # A2374 (F5431 B): der Abruf liefert sie nicht mehr – nichts dazuerfinden
+        return d
     eigen = con.execute("SELECT name FROM projekt WHERE id = ?", (pid,)).fetchone()["name"]
     return {**d, "entscheidungen": [e for e in d.get("entscheidungen") or [] if e.get("projekt") == eigen]}
 

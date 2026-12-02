@@ -12,7 +12,7 @@ from unittest import mock
 from amw import arbeitspaket as ap, db, kern, leitstand_daten, planung, waechter
 
 JETZT = datetime.datetime(2026, 11, 24, 10, 0, tzinfo=datetime.timezone.utc)
-SCHLUESSEL = {"fortschritt", "zuletzt", "jetzt", "als_naechstes", "entscheidungen", "haengt", "zeitplan"}
+SCHLUESSEL = {"fortschritt", "zuletzt", "jetzt", "als_naechstes", "haengt", "zeitplan"}   # A2374 (F5431 B): ohne entscheidungen, lead_aufgaben
 
 
 def um(minuten):
@@ -92,9 +92,10 @@ class Grund(unittest.TestCase):
 class Leer(Grund):
     def test_leeres_projekt(self):
         d = self.d()
-        self.assertEqual(set(d), SCHLUESSEL | {"lead_aufgaben", "amw"})                 # A2170 (darf leer sein), A2372 AMW-Karte
+        self.assertEqual(set(d), SCHLUESSEL | {"amw"})                                  # A2372 AMW-Karte; A2374: lead_aufgaben, entscheidungen entfallen
         self.assertEqual(d["fortschritt"], {"fertig": 0, "gesamt": 0, "prozent": 0, "p50": None, "p85": None, "ziel": None, "verzug_tage": None})
-        self.assertEqual([d[k] for k in ("zuletzt", "jetzt", "als_naechstes", "entscheidungen")], [[], [], [], []])
+        self.assertEqual([d[k] for k in ("zuletzt", "jetzt", "als_naechstes")], [[], [], []])
+        self.assertEqual(leitstand_daten._entscheidungen(self.con, self.pid), [])
 
     def test_ohne_jetzt_und_als_json(self):
         self.paket("Anmeldung", "CC1")
@@ -360,6 +361,10 @@ class AlsNaechstes(Grund):
 
 
 class Entscheidungen(Grund):
+    """A2374 (F5431 B): /api/leitstand holt die Entscheidungen nicht mehr – die Regeln der Funktion bleiben geprüft, direkt aufgerufen."""
+    def e(self, pid=None):
+        return leitstand_daten._entscheidungen(self.con, pid or self.pid)
+
     def test_nur_das_eigene_projekt_als_satz(self):
         """A2006 (Lead #34119): je Projekt nur seine Entscheidungen – über alle Projekte zeigt die Gesamtsicht (A2014)."""
         q = self.projekt("Schule")
@@ -367,7 +372,7 @@ class Entscheidungen(Grund):
         self.ereignis("headless_start", um(-30), {"aufgabe": a, "platz": 1, "grund": "Platz 1", "von": "AMW"}, a)
         self.ereignis("verteilt", um(-20), {"aufgabe": b, "agent": "CC2", "grund": "Rang 5"}, b, q)
         self.ereignis("waechter", um(-10), f"A{c} nicht gestartet, Regel 4: alle Arbeitsplätze belegt – 1 von 1 belegt", c)
-        zeilen = lambda pid: [(x["zeit_utc"], x["projekt"], x["text"], x["nummer"]) for x in self.d(pid)["entscheidungen"]]
+        zeilen = lambda pid: [(x["zeit_utc"], x["projekt"], x["text"], x["nummer"]) for x in self.e(pid)]
         self.assertEqual(zeilen(self.pid), [(um(-10), "Laden", "Laden: „Kasse“ nicht gestartet – belegt", f"A{c}"),
                                             (um(-30), "Laden", "Laden: „Anmeldung“ als Headless gestartet", f"A{a}")])
         self.assertEqual(zeilen(q), [(um(-20), "Schule", "Schule: „Texte“ an CC2 verteilt", f"A{b}")])
@@ -376,22 +381,22 @@ class Entscheidungen(Grund):
         a = self.paket("Anmeldung")
         for i in range(13):
             self.ereignis("verteilt", um(-100 + i), {"agent": f"CC{i}"}, a)
-        self.assertEqual([x["text"] for x in self.d()["entscheidungen"]], [f"Laden: „Anmeldung“ an CC{i} verteilt" for i in range(12, 2, -1)])
+        self.assertEqual([x["text"] for x in self.e()], [f"Laden: „Anmeldung“ an CC{i} verteilt" for i in range(12, 2, -1)])
 
     def test_darf_starten_und_anderes_zaehlt_nicht(self):
         a = self.paket("Anmeldung")
         self.ereignis("waechter", um(-5), f"A{a} darf starten – Wochenlimit unbekannt – Start erlaubt", a)
         self.ereignis("verteil_vorschlag", um(-4), f"CC1:{a}", a)
-        self.assertEqual(self.d()["entscheidungen"], [])
+        self.assertEqual(self.e(), [])
 
     def test_von_hand_kaputtes_json_und_ohne_paket(self):
         a = self.paket("Anmeldung")
         self.ereignis("headless_start", um(-5), {"aufgabe": a, "von": "TL"}, a)
         self.ereignis("verteilt", um(-4), "{kaputt", a)
         self.ereignis("waechter", um(-3), "A9 nicht gestartet, Regel 99: {\"x\": 1}")
-        self.assertEqual([x["text"] for x in self.d()["entscheidungen"]],
+        self.assertEqual([x["text"] for x in self.e()],
                          ["Laden: ein Paket nicht gestartet – gesperrt", "Laden: „Anmeldung“ verteilt", "Laden: „Anmeldung“ von Hand als Headless gestartet"])
-        self.assertIsNone(self.d()["entscheidungen"][0]["nummer"])
+        self.assertIsNone(self.e()[0]["nummer"])
 
     def test_je_regel_ein_wort(self):
         self.assertEqual(set(leitstand_daten.WARUM), set(waechter.REGELN))
@@ -412,7 +417,8 @@ class Getrennt(Grund):
         self.lauf("Fremder Lauf", 3, pid=q)
         d = self.d()
         self.assertEqual(d["fortschritt"]["gesamt"], 0)
-        self.assertEqual([d[k] for k in ("zuletzt", "jetzt", "als_naechstes", "entscheidungen")], [[], [], [], []])   # A2006: auch keine Entscheidungen
+        self.assertEqual([d[k] for k in ("zuletzt", "jetzt", "als_naechstes")], [[], [], []])
+        self.assertEqual(leitstand_daten._entscheidungen(self.con, self.pid), [])                     # A2006: auch keine Entscheidungen
         fremd = self.d(q)
         self.assertEqual((len(fremd["zuletzt"]), len(fremd["jetzt"]), len(fremd["als_naechstes"])), (3, 3, 1))
 
@@ -484,7 +490,8 @@ class Leistung(Grund):
         _, klein, alle_klein = self.zaehlen()
         self.fuellen(380)
         d, gross, alle_gross = self.zaehlen()
-        self.assertEqual((len(d["zuletzt"]), len(d["als_naechstes"]), len(d["entscheidungen"])), (10, 8, 10))
+        self.assertEqual((len(d["zuletzt"]), len(d["als_naechstes"])), (10, 8))
+        self.assertNotIn("entscheidungen", d)                                           # A2374 (F5431 B): nicht mehr geholt
         self.assertGreater(len(klein), 3)                                               # die Zählung greift wirklich
         self.assertGreater(len(alle_gross), len(alle_klein))                            # die aufgerufenen Funktionen zählen nicht mit
         self.assertLessEqual(len(gross), 12)
