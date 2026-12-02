@@ -23,6 +23,13 @@ LANGSAM = ("(() => { const f = window.fetch; window.fetch = (u, ...r) => ((/\\/a
 TAKT = ("(() => { const f = window.fetch; window.fetch = (u, ...r) => { if (location.search.includes('takt') && !window.__taktGeplant"
         " && String(u).includes('/api/start')) { window.__taktGeplant = true;"
         " setTimeout(() => { window.__takt = String(zustand.sicht); void zeige('start', true); }, 300); } return f(u, ...r); }; })()")
+# A2359 (L5137, Spur): der Takt schon während /api/projekte – vor dem Lesen der Adresse. Das erste /api/projekte antwortet langsam,
+# 300 ms danach schlägt der Takt (taktSchlag; ein Stand ohne ihn: was der alte Takt tat – still „start“ zeichnen)
+TAKT_VOR_ADRESSE = ("(() => { const f = window.fetch; window.fetch = (u, ...r) => { if (location.search.includes('vorher')"
+                    " && !window.__taktGeplant && String(u).includes('/api/projekte')) { window.__taktGeplant = true;"
+                    " setTimeout(() => { window.__takt = String(zustand.sicht); typeof taktSchlag === 'function' ? void taktSchlag()"
+                    " : void zeige('start', true); }, 300);"
+                    f" return new Promise(ok => setTimeout(ok, {LANGSAM_MS})).then(() => f(u, ...r)); }} return f(u, ...r); }}; }})()")
 
 
 class Seitenwechsel(Rundgang):
@@ -68,6 +75,20 @@ class Seitenwechsel(Rundgang):
                 self.tab.senden("Page.navigate", url=f"{self.basis}?nurerst=1&takt={g}#themen")
                 self.warten("document.readyState === 'complete' && typeof zeige === 'function' && window.__takt !== undefined")
                 self.assertNotEqual(self.tab.js("window.__takt"), "themen")   # der Takt kam, bevor das erste Laden die Themen zeigte
+                self.warten("document.querySelector('.th-liste .th-zeile')", 10)
+                self.bleibt("Themen", ".th-liste .th-zeile")
+
+    def test_takt_vor_dem_lesen_der_adresse_ersetzt_sie_nicht(self):
+        """A2359 (L5137: 15,9 s nach dem Laden ersetzte der Takt #einstellungen-freigaben durch #start, das erste Laden las danach
+        #start): vor der ersten Sicht zeichnet der Takt nichts – die Seite aus der Adresse kommt."""
+        self.tab.senden("Page.addScriptToEvaluateOnNewDocument", source=TAKT_VOR_ADRESSE)
+        for g in ("pc", "handy"):
+            with self.subTest(g=g):
+                self.groesse(g)
+                self.tab.senden("Page.navigate", url=f"{self.basis}?vorher={g}#themen")
+                self.warten("document.readyState === 'complete' && typeof zeige === 'function' && window.__takt !== undefined")
+                self.assertEqual(self.tab.js("window.__takt"), "start")                        # Takt kam vor der ersten Sicht
+                self.assertEqual(self.tab.js("location.hash"), "#themen", seitenzustand(self))
                 self.warten("document.querySelector('.th-liste .th-zeile')", 10)
                 self.bleibt("Themen", ".th-liste .th-zeile")
 
