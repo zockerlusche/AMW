@@ -67,10 +67,23 @@ class Verteilen(unittest.TestCase):
             self.assertGreaterEqual(testlauf.prozesse(), 2)
 
 
+KLICK_UMGEBUNG = ("AMW_KLICK_BASIS", "AMW_KLICK_ROT", "AMW_KLICK_DATEIEN")
+
+
+def ohne_klick_umgebung(test):
+    """A2379 (L5150 rot): im Bündel-Lauf setzt die AMW AMW_KLICK_* – Tests dürfen sie nicht vom umgebenden Lauf erben."""
+    u = mock.patch.dict(os.environ)
+    u.start()
+    test.addCleanup(u.stop)
+    for k in KLICK_UMGEBUNG:
+        os.environ.pop(k, None)
+
+
 class LaufGrund(unittest.TestCase):
     """Hilfen für Läufe in einem eigenen Ordner – ohne eigene Tests."""
 
     def setUp(self):
+        ohne_klick_umgebung(self)
         self.ordner = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.ordner.cleanup)
         self.tests = os.path.join(self.ordner.name, "tests")

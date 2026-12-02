@@ -9,6 +9,7 @@ import unittest
 from unittest import mock
 
 from amw import db, entscheidung, kern, nachtlauf, pruefung_c
+from tests.test_testlauf import ohne_klick_umgebung
 
 AUSGABE = """Gesamtlauf parallel: 3 Module auf 2 Prozesse
 ======================================================================
@@ -40,6 +41,7 @@ def zeit(h, m=0, tag=2):
 
 class Nacht(unittest.TestCase):
     def setUp(self):
+        ohne_klick_umgebung(self)                                    # A2379: nichts vom umgebenden Bündel-Lauf erben
         self.ordner = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.ordner.cleanup)
         self.con = db.anlegen(os.path.join(self.ordner.name, "amw.db"))
