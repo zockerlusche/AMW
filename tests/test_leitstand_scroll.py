@@ -10,8 +10,8 @@ from amw import db, kern
 from tests import test_leitstand_daten as daten_test
 from tests.test_a2214_jetzt_seite import Jetzt
 
-FERTIG = "document.querySelector('.ls-zahlen:not(.platz)') && document.querySelector('.ls-protokoll')"
-KARTE = "[...document.querySelectorAll('.ls-ablauf .ls-raster .ls-karte')].find(k => k.innerText.includes({titel!r}))"
+FERTIG = "document.querySelector('.ls-zahlen:not(.platz)') && document.querySelector('.ls-pakete:not(.platz)')"   # A2374: Endzustand
+KARTE = "[...document.querySelectorAll('#team .ls-agent')].find(k => k.innerText.includes({titel!r}))"   # A2374: Team-Zeile statt Jetzt-Karte
 MERKEN = """(() => { for (const e of document.querySelectorAll('#inhalt *')) e.__alt = true;
   window.__lagen = []; const merk = () => window.__lagen.push([document.querySelector('#inhalt').scrollTop, Math.round(scrollY)]);
   addEventListener('scroll', merk, true); window.__merk = merk; return true; })()"""
@@ -36,7 +36,7 @@ class Nachladen(Jetzt):
                 self.groesse(g)
                 self.oeffnen("start", FERTIG)
                 self.stabil(FERTIG)
-                self.tab.js("document.querySelector('.ls-ablauf').scrollIntoView({ block: 'start' }); true")
+                self.tab.js("document.querySelector('.ls-pakete').scrollIntoView({ block: 'start' }); true")
                 vorher = self.lage()
                 self.assertGreater(max(vorher), 0, g)                                   # wirklich gescrollt
                 self.assertTrue(self.tab.js(MERKEN))
@@ -226,8 +226,9 @@ class GesperrtSeite(Jetzt):
             with self.subTest(g=g):
                 self.groesse(g)
                 self.oeffnen("start", FERTIG)
-                self.warten("document.querySelector('.ls-ablauf').innerText.includes('Headless gesperrt (Regel 8)')", 10)
-                self.assertIn("wartet: Headless gesperrt (Regel 8)", self.tab.js("document.querySelector('.ls-ablauf').innerText"), g)
+                zeile = f"document.querySelector('.ls-pakete .ls-pk[data-nr=A{self.h}]')"          # A2374: Pakete statt Ablauf
+                self.warten(f"{zeile} && {zeile}.innerText.includes('gesperrt (Regel 8)')", 10)
+                self.assertIn("Headless gesperrt", self.tab.js(f"{zeile}.innerText"), g)
 
 
 if __name__ == "__main__":

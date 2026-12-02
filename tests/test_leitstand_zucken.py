@@ -25,7 +25,7 @@ RUNDEN = """(async () => { window.__runden = 0;
     await zeige(zustand.sicht, true); window.__runden = i + 1; }
   })(); true"""
 # A2371: je Seite, woran sie fertig ist und wohin gescrollt wird (unten, damit ein Höhensprung die Lage verschiebt)
-SEITEN = (("start", FERTIG, "document.querySelector('.ls-ablauf')"),
+SEITEN = (("start", FERTIG, "document.querySelector('.ls-pakete')"),                       # A2374: Pakete statt Ablauf
           ("fuerdich", "document.querySelector('#fuer-dich .fd-mehr:not([hidden])')", "document.querySelector('#fuer-dich .fd-mehr')"))
 
 

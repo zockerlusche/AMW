@@ -12,6 +12,7 @@ karte(con, pid) liefert, was die Karte zeigt, ohne eigenen Abruf der Seite (Schl
   bezug immer „M › TH › A“ (fehlende Stelle „–“, ohne jeden Bezug leer; TL #38182).
 - bahnen: je Bahn des Maschinenraums der letzte gespeicherte Zeitpunkt (die 30-s-Aufsicht schreibt keinen – Lücke).
 - team (A2373): Läufe, kurzlebige Arbeiter der AMW und je Paket Bezug und Satz für das Team – Aufbau: team().
+- saetze (A2374): je Paket der Satz für den Menschen (hinweis), für „Als Nächstes“ und „Heute fertig“.
 
 Abfragen: eine feste Zahl je Aufruf, unabhängig von der Zahl der Ereignisse (Bezüge gesammelt in je einer Abfrage).
 """
@@ -163,6 +164,14 @@ def _ereignisse(con, pid, bezug, n):
     return zeilen
 
 
+def _limit_weiter(con, pid):
+    """A2374 (vorher „Zuletzt“, A2214 (6)): die AMW hebt ihren Halt beim Wochenlimit auf – je Aufhebung ein Satz."""
+    from . import limithalt
+    return [{"zeit": r[0], "gruppe": "waechter", "art": "limit_weiter", "w": {}, "bezug": "", "schritt": False} for r in con.execute(
+        "SELECT aufgehoben_utc FROM sperre WHERE projekt_id = ? AND art = 'halt' AND von = 'AMW' AND text LIKE ? AND aufgehoben_utc IS NOT NULL"
+        " ORDER BY aufgehoben_utc DESC LIMIT 5", (pid, limithalt.TEXT + "%"))]
+
+
 def _laeufe(con, pid, bezug):
     """Start und Ende der AMW-eigenen Läufe (Gesamtlauf, automatische Läufe, Prüfung C) als Schritte."""
     aus = []
@@ -276,6 +285,13 @@ def team(con, pid, bezug):
     return {"laeufe": laeufe, "kurz": kurz, "pakete": pakete, "ruhe_min": verteilen._ruhe_min(con, pid)}
 
 
+def saetze(con, pid):
+    """A2374: je Paket der Satz für den Menschen (aufgabe.hinweis) – offene und heute fertige; fehlt er, kommt das Paket nicht vor."""
+    return {f"A{r[0]}": r[1].strip() for r in con.execute(
+        "SELECT id, hinweis FROM aufgabe WHERE projekt_id = ? AND trim(coalesce(hinweis, '')) != ''"
+        " AND (status IN ('laeuft', 'wartet') OR substr(coalesce(fertig_utc, ''), 1, 10) >= date('now', '-1 day'))", (pid,))}
+
+
 def karte(con, pid):
     """Daten der AMW-Karte – Aufbau: Kopf dieses Moduls."""
     from . import buendel_ausloeser
@@ -285,8 +301,9 @@ def karte(con, pid):
         letzte = (con.execute("SELECT max(zeit_utc) FROM release WHERE projekt_id = ? AND art = 'version'", (pid,)).fetchone() or [None])[0]
         offen = bool(k) and k[-1].get("schritt") not in ("ausgeliefert", "abgebrochen", "nichts", "bereit")
         version = next((s.get("version") for s in k if s.get("version")), None)
-        herz = _ereignisse(con, pid, bezug, HERZ)
+        herz = sorted(_ereignisse(con, pid, bezug, HERZ) + _limit_weiter(con, pid), key=lambda z: z["zeit"] or "", reverse=True)[:HERZ]
         schritte = sorted(herz + _laeufe(con, pid, bezug) + _weckrufe(con, pid, bezug), key=lambda z: z["zeit"] or "", reverse=True)[:SCHRITTE]
         return {"kette": k, "offen": offen, "wartet": _wartet(con, pid), "test": _test(con, pid),
                 "ziel": {"version": version} if offen else {"letzte_utc": letzte, "x_h": buendel_ausloeser.einstellung(con, pid)["x_h"]},
-                "herzschlag": herz, "schritte": schritte, "bahnen": _bahnen(con, pid), "team": team(con, pid, bezug)}
+                "herzschlag": herz, "schritte": schritte, "bahnen": _bahnen(con, pid), "team": team(con, pid, bezug),
+                "saetze": saetze(con, pid)}

@@ -21,7 +21,6 @@ async function lsSystemDaten() {
   zustand.leitstandSystem = { projekt, um: Date.now(), daten };
   return daten;
 }
-const lsEigenesProjekt = () => (projekte.find(p => p.uid === projekt) || {}).name;
 const lsMin = iso => Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
 const lsDauer = m => m == null ? "–" : m < 90 ? t("lst_min", { n: m }) : t("lst_h", { n: zahlKurz(m / 60) });
 const lsUhr = iso => new Date(iso).toLocaleTimeString(gebiet(), { hour: "2-digit", minute: "2-digit" });
@@ -36,25 +35,6 @@ function lsFenster(titel, felder, ...teile) {
       ...teile)));
 }
 document.addEventListener("keydown", e => { if (e.key === "Escape") document.getElementById("ls-fenster")?.remove(); });
-/* A2214 (W2500): Eck-Information – Zustand in einem Wort, Wochenverbrauch mit Grenze, „voraussichtlich leer am“, „neu am“.
-   Farbe nur, wenn Marcel handeln muss (Dienst gestört, Platte knapp – TH156). */
-function lsEck(e) {
-  if (!e || e.wert == null) return null;
-  const tag = x => x ? new Date(x).toLocaleString(sprache === "en" ? "en-GB" : "de-DE", { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) : null;
-  return el("span", { class: "ls-eck leise" }, [
-    t(e.grenze ? "ls_eck_wert" : "ls_eck_ohne", { w: Math.round(e.wert), g: e.grenze }),
-    e.leer_utc ? t("ls_eck_leer", { x: tag(e.leer_utc) }) : null,
-    e.reset_utc ? t("ls_eck_neu", { x: tag(e.reset_utc) }) : null].filter(Boolean).join(" · "));
-}
-function lsKopfLeiste(d) {
-  const pause = (d.halt || []).length > 0, e = d.eck || {}, z = e.zustand || (pause ? "pause" : "laeuft");
-  return el("div", { class: "ls-leiste" },
-    el("button", { type: "button", class: "ls-zustand", "data-zustand": z, title: t(pause ? "lst_weiter_h" : "lst_pause_h"), onclick: () => pause ? weiterGeben() : haltDialog() },
-      el("span", { class: "punkt " + (e.dringend ? "rot" : z === "laeuft" ? "gruen" : "") }), el("b", {}, t("ls_z_" + z)),
-      el("span", { class: "leise" }, " · " + t(pause ? "lst_weiter" : "lst_pausieren")), lsEck(e)),
-    el("button", { type: "button", onclick: () => lsProjektdetails(d) }, t("lst_details")),
-    el("button", { type: "button", id: "zur-steuerung", onclick: zurSteuerung }, t("ls_titel")));
-}
 /* A2371 (Leitstand neu 1/4, Mockup D2646 Fassung 6, Marcel B2954): oben nur die drei Knöpfe; ein Zustandswort nur, wenn die AMW
    nicht normal läuft (Pause, Wartung, Wochenlimit, aus, Halt) – im Normalbetrieb steht dort nichts (B2953: keine Erklärprosa). */
 const LS_WORT = { pause: "lst_w_pause", wartung: "lst_w_wartung", limit: "lst_w_limit", aus: "lst_w_aus" };
@@ -79,6 +59,14 @@ function lsWarnungen(d, s) {
     if (a.zustand === "aktiv" && a.still_lang) w.push(`${a.kennung} · ${aktivText(a)}`);
   }
   for (const g of (s?.warten?.gruende || []).filter(g => g.art === "fehlserie")) w.push(t("lst_w_fehlserie", { x: g.bis ? zeit(g.bis) : "–" }));
+  /* A2374 (F5430 A): was früher eine Kachel war, steht nur noch bei Störung hier – als Wert */
+  const y = s?.sync, v = s?.version, r = d.rechner || {}, e = d.eck || {};
+  if (y && y.zustand === "fehler") w.push(t("lst_w_sync_fehler", { x: zeit(y.fehler_seit_utc) }));
+  else if (y && y.zustand === "verspaetet") w.push(t("lst_w_sync_spaet", { x: y.alter_s == null ? "–" : lsDauer(Math.round(y.alter_s / 60)) }));
+  if (v && v.gesperrt && v.probe?.zustand !== "laeuft") w.push(t("lst_w_cc", { v: v.version || "–" }));
+  if (s?.konzept?.laeuft) w.push(t("lst_w_konzept", { x: (s.konzept.themen || []).map(x => x.nummer).join(", ") || "–" }));
+  if (r.warten && !r.laufen) w.push(t("lst_w_schlange", { n: r.warten }));
+  if (e.dringend && e.wert != null) w.push(t("lst_w_woche", { n: Math.round(e.wert) }));
   for (const x of d.warnungen || []) w.push(x.text);
   return w.length ? el("section", { class: "karte ls-warnungen" }, el("span", { class: "ls-lbl" }, t("lst_warnungen"), el("b", {}, String(w.length))),
     w.map(x => el("div", { class: "ls-w" }, x))) : null;
@@ -192,7 +180,8 @@ function lsTeamStatus(a, x) {
     : { s: t(a.arbeitsweise === "chat" ? "lt_s_chat_zu" : "lt_s_aus"), f: "", neben: wartetText };
   if (x.halt) return { s: t("lt_s_pausiert"), f: "b" };
   if (!a.aktiv_arbeitet && a.aktiv_seit && min(a.aktiv_seit) >= (T.ruhe_min || 15)) return { s: t("lt_s_still", { x: lsDauer(min(a.aktiv_seit)) }), f: "b" };
-  const m = (a.taetigkeit || "").match(/^L(\d+)\b/), lf = m ? (T.laeufe || []).find(y => y.id === +m[1]) : null;
+  const m = (a.taetigkeit || "").match(/^L(\d+)\b/), lf = m ? (T.laeufe || []).find(y => y.id === +m[1])
+    : (T.laeufe || []).find(y => y.agent === a.kennung && y.status === "laeuft" && !y.gesamt) || null;   /* A2374: sein laufender Lauf (früher „Lauf im Hintergrund“) */
   const paket = lf?.aufgabe ? `A${lf.aufgabe}` : a.gerade_aufgabe ? `A${a.gerade_aufgabe}` : null;
   if (lf && lf.gesamt) return a.ereignis === "arbeitet" ? { s: t("lt_s_arbeitet"), f: "g" } : { s: t("lt_s_frei"), f: "" };   /* den Gesamtlauf führt die AMW (A2362) */
   if (lf && lf.status === "angemeldet") {
@@ -245,184 +234,35 @@ function lsTeam(x, hoehe) {
   return el("section", { class: "karte ls-team ls-innen", style: handy ? null : `height:${Math.max(484, hoehe || 0)}px` }, el("div", { class: "ls-team-kopf" }, el("span", { class: "ls-lbl" }, t("lt_titel"), el("b", {}, String(n)))),
     el("div", { id: "team", class: "ls-agenten" }, ...gruppen.flatMap(([g, z]) => [el("div", { class: "ls-grp" }, g), ...z])));
 }
-function lsFortschritt(f) {
-  if (!f) return el("div", { class: "ls-fort platz" }, el("div", { class: "ls-zahl" }, "…"), el("div", { class: "ue-spur" }, el("i")));
-  const v = f.verzug_tage;
-  return el("div", { class: "ls-fort" },
-    el("div", { class: "ls-fort-zeile" }, el("span", { class: "ls-zahl" }, `${f.prozent} %`),
-      el("span", { class: "leise" }, t("lst_von_paketen", { f: f.fertig, g: f.gesamt })),
-      f.p50 ? el("span", { class: "ls-prognose leise" }, t("lst_fertig_vor", { x: datumKurz(f.p50) }),
-        v == null ? null : el("span", { class: v > 0 ? "bernstein-text" : "" }, " · " + (v > 0 ? t("lst_spaeter", { n: v }) : v < 0 ? t("lst_frueher", { n: -v }) : t("lst_wie_geplant")))) : null),
-    el("div", { class: "ue-spur ls-spur" + (v > 0 ? " ueber" : "") }, el("i", { style: `width:${f.prozent}%` })));
+/* A2374 (D2646 F6, B2954): Pakete – „Als Nächstes“ und „Heute fertig“ (ohne „In Arbeit“: das steht im Team). Je Paket der Satz für den
+   Menschen (hinweis), fehlt er: der Titel gekürzt mit Lücken-Marke; rechts der Zustand als Wert. Daten: l.als_naechstes, l.zuletzt, l.amw. */
+function lsPaketZustand(p, a) {
+  const nr = +String(p.nummer).slice(1), T = a?.team || {}, lf = (T.laeufe || []).find(x => x.aufgabe === nr && !x.gesamt);
+  const imTest = a?.offen && (a.kette || []).some(s => s.schritt === "zusammengesetzt" && (s.aufgaben || []).includes(nr));
+  if (imTest) return t("lp_im_gesamttest");
+  if (lf) return t(lf.status === "laeuft" ? "lp_lauf" : "lp_wartet_lauf", { l: lf.id });
+  if (p.wartet_mensch) return t("lp_wartet_dich");
+  if (p.gesperrt) return p.gesperrt.bis ? t("lp_gesperrt_bis", { n: p.gesperrt.regel, x: lsUhr(p.gesperrt.bis) }) : t("lp_gesperrt", { n: p.gesperrt.regel });   /* A2217: Wächter */
+  if (p.wartet_grund) return t("lst_wartet_auf", { x: p.wartet_grund });
+  return p.wer ? t("lp_bei", { x: p.wer }) : t("lp_naechster");
 }
-function lsAgenten(d) {
-  const a = d.agenten || [];
-  if (!a.length) return null;
-  return el("section", { class: "ls-block" }, el("h2", { class: "ls-lbl" }, t("lst_agenten")),
-    el("div", { class: "ls-agenten", id: "team" }, a.map(x => {        /* id/data-k wie die frühere Team-Ansicht: Einstieg der Agenten-Wege */
-      const lebt = x.zustand === "aktiv", wartet = (x.wartet_auf || []).length;
-      return el("button", { type: "button", class: "ls-agent", "data-k": x.kennung, onclick: () => agentDialog(x.kennung) },
-        el("b", {}, el("span", { class: "punkt " + (lebt ? (x.still_lang ? "bernstein" : "gruen") : "") }), x.kennung,
-          lebt ? el("span", { class: "ls-akt sehrleise" }, aktivText(x)) : null),   /* A2316: arbeitet / still seit – aus echten Signalen */
-        el("span", { class: "leise" }, [x.co ? t("co_entwickler") : x.rolle === "lead" ? t("lead") : x.fachgebiet, x.modell].filter(Boolean).join(" · ") || " "),
-        el("span", {}, x.gerade_aufgabe && x.gerade_gebaut ? t("lst_gebaut_" + x.gerade_gebaut)   /* A2168: keine Arbeitszeit; die Nummer steht darunter */
-          : x.gerade_aufgabe ? `A${x.gerade_aufgabe}` + (x.gerade_seit ? " · " + lsDauer(lsMin(x.gerade_seit)) : "")
-          : wartet ? t("lst_wartet_auf", { x: x.wartet_auf.map(w => w === "Entwickler" ? t("lst_dich") : w).join(", ") }) : t(lebt ? "lst_frei" : x.soll === "an" ? "beendet_soll" : "lst_aus")),
-        el("span", { class: "ls-auf sehrleise", title: x.gerade || x.zustaendig || "" }, (x.gerade || x.zustaendig || t("tm_keine")) + (x.gerade && x.gerade_veraltet ? " · " + t("k_veraltet") : "")));   /* wie die frühere Kachel */
-    })));
+function lsPaketSatz(nummer, titel, a, n) {
+  const satz = a?.saetze?.[nummer];
+  if (satz) return [satz.length > n ? satz.slice(0, n - 1).trimEnd() + "…" : satz];
+  const k = (titel || nummer).length > 48 ? (titel || nummer).slice(0, 47).trimEnd() + "…" : (titel || nummer);
+  return [k, " ", el("span", { class: "ls-luecke-marke", title: t("lp_luecke") }, "◌")];
 }
-function lsRessourcen(d, l) {
-  const n = art => l ? l.jetzt.filter(j => j.art === art).length : null, s = d.schirm, tk = d.token?.wert, sp = d.speicher?.frei;
-  const laeufe = l ? n("lauf") + l.jetzt.reduce((s, j) => s + (j.hintergrund || []).length, 0) : null;   /* A2214: auch die im Hintergrund */
-  const laufen = x => x == null ? "…" : t(x === 1 ? "lst_laeuft1" : "lst_laufen", { n: x });
-  const teil = (k, w) => w == null ? null : el("span", {}, el("span", { class: "leise" }, k + " "), el("b", {}, w));
-  return el("div", { class: "ls-ressourcen" },
-    teil(t("lst_r_fenster"), laufen(n("fenster"))),
-    teil(t("lst_r_headless"), laufen(n("headless"))),
-    teil(t("lst_r_lauf"), laufen(laeufe)),
-    sp == null ? null : teil(t("lst_r_speicher"), t("uk_gb_frei", { n: zahlKurz(sp) })),
-    s ? teil(t("lst_r_schirm"), t(s.frei ? "lst_schirm_frei" : "lst_schirm_dir")) : null,
-    tk == null ? null : teil(t("lst_r_woche"), `${Math.round(tk)} %`));
-}
-function lsKarteOeffnen(x) {
-  const nr = x.nummer || "";
-  if (/^A\d+$/.test(nr)) return aufgabeDialog(+nr.slice(1));
-  if (/^L\d+$/.test(nr)) return API ? zurSteuerung() : laufAusgabeDialog(+nr.slice(1));
-  if (x.wer && (zustand.start?.agenten || []).some(a => a.kennung === x.wer)) return agentDialog(x.wer);
-}
-/* A2214 (8): statt „n gleichzeitig“ Zahlen mit Namen – „3 Coder, 1 Lauf“ (Läufe im Hintergrund zählen mit) */
-function lsJetztZahlen(jetzt) {
-  const n = { fenster: 0, headless: 0, lauf: 0 };
-  for (const j of jetzt) { n[j.art] = (n[j.art] || 0) + 1; n.lauf += (j.hintergrund || []).length; }
-  return [n.fenster ? t(n.fenster === 1 ? "ls_n_coder1" : "ls_n_coder", { n: n.fenster }) : null,
-          n.headless ? t("ls_n_headless", { n: n.headless }) : null,
-          n.lauf ? t(n.lauf === 1 ? "ls_n_lauf1" : "ls_n_laeufe", { n: n.lauf }) : null].filter(Boolean).join(", ");
-}
-function lsJetztKarte(j) {
-  const min = lsMin(j.seit_utc), erw = j.erwartet_min, ueber = erw != null && min > erw;
-  const anteil = erw ? Math.min(1, min / erw) : 0;
-  return el("button", { type: "button", class: "ls-karte" + (ueber ? " ueber" : ""), "data-ref": j.nummer || "", onclick: () => lsKarteOeffnen(j) },
-    el("div", { class: "ls-karte-kopf" }, el("b", {}, j.wer || "–"), el("span", { class: "chip" }, t("lst_art_" + j.art))),
-    el("div", { class: "ls-titel" }, j.nummer ? el("span", { class: "ref" }, j.nummer + " ") : null, j.titel || ""),
-    el("div", { class: "ue-spur ls-spur" + (ueber ? " ueber" : "") }, el("i", { style: `width:${Math.round(anteil * 100)}%` })),
-    el("div", { class: "ls-karte-fuss mono" }, el("span", {}, t("lst_ab", { x: lsUhr(j.seit_utc) }) + " · " + (erw ? `${min} / ≈ ${erw} min` : lsDauer(min))),
-      ueber ? el("span", { class: "bernstein-text" }, `+${min - erw} min`) : null),
-    j.still_min ? el("div", { class: "ls-still leise" }, t("lst_still", { x: lsDauer(j.still_min) })) : null,   /* A2214: meldet sich nicht, bleibt stehen */
-    (j.hintergrund || []).map(h => el("div", { class: "ls-hintergrund sehrleise" }, t("lst_hintergrund", { x: `${h.nummer} ${h.titel}` }))));
-}
-function lsZeile(x, unten, warten) {
-  return el("button", { type: "button", class: "ls-zeile", "data-ref": x.nummer || "", onclick: () => lsKarteOeffnen(x) },
-    el("div", {}, x.nummer ? el("span", { class: "ref" }, x.nummer + " ") : null, x.titel || ""),
-    el("div", { class: "leise" }, unten, warten ? [" · ", warten] : null));
-}
-/* A2162: „wartet auf dich“ nur bei Gründen beim Menschen (Bernstein – Handlungsbedarf); sonst ruhig „wartet: <Grund kurz>“ */
-function lsWartet(p) {
-  if (p.wartet_mensch) return el("span", { class: "bernstein-text ls-wartet-dich" }, t("lst_wartet_dich"));
-  const g = p.gesperrt;                                /* A2217: der Wächter hat den Start abgewiesen – sein Grund, nichts neu gerechnet */
-  if (!p.wartet_grund && g) return el("span", { class: "ls-wartet" }, t("lst_wartet_grund", { x: g.bis
-    ? t("lst_gesperrt_bis", { n: g.regel, x: lsUhr(g.bis) }) : t("lst_gesperrt", { n: g.regel }) }));
-  if (!p.wartet_grund) return null;
-  const m = /^pruefung:(P\d+)$/i.exec(p.wartet_grund);
-  return el("span", { class: "ls-wartet" }, t("lst_wartet_grund", { x: m ? t("lst_pruefung_x", { x: m[1] }) : p.wartet_grund }));
-}
-const LS_EREIGNIS = ["halt_limit", "weiter_limit", "halt", "weiter", "pause_an", "pause_aus", "wartung_an", "wartung_aus"];
-/* Zuletzt: die jüngsten drei direkt vor „Jetzt“ (älteste oben); die früheren hinter einem leisen Link – wie in der Kleinprobe */
-const LS_ZULETZT = 3;
-function lsZuletzt(zuletzt) {
-  const titel = z => LS_EREIGNIS.includes(z.art) ? { ...z, titel: t("ls_e_" + z.art, { x: z.titel }) } : z;   /* A2214: Halt, Pause, Wartung */
-  const zeile = z => lsZeile(titel(z), [z.wer, seit(z.zeit_utc)].filter(Boolean).join(" · "));
-  const frueher = zuletzt.slice(0, Math.max(0, zuletzt.length - LS_ZULETZT)), linie = el("div", { class: "ls-linie" });
-  const mehr = frueher.length ? el("button", { type: "button", class: "verweis ls-frueher", onclick: () => { mehr.remove(); linie.prepend(...frueher.map(zeile)); } },
-    t("lst_frueher_n", { n: frueher.length })) : null;
-  linie.append(...[mehr, ...zuletzt.slice(-LS_ZULETZT).map(zeile)].filter(Boolean));
-  return linie;
-}
-function lsAblauf(l) {
-  if (!l) return el("section", { class: "ls-block ls-platz" }, el("div", { class: "leise" }, t("lst_laedt")));
-  const zuletzt = l.zuletzt || [], jetzt = l.jetzt || [], naechst = l.als_naechstes || [];
-  return el("section", { class: "ls-ablauf" },
-    zuletzt.length ? el("div", {}, el("h2", { class: "ls-lbl" }, t("lst_zuletzt")), lsZuletzt(zuletzt)) : null,
-    el("h2", { class: "ls-lbl ls-jetzt" }, [t("lst_jetzt_um", { x: lsUhr(new Date().toISOString()) }), lsJetztZahlen(jetzt)].filter(Boolean).join(" · ")),
-    jetzt.length ? el("div", { class: "ls-raster" }, jetzt.map(lsJetztKarte)) : el("p", { class: "leise" }, t("lst_nichts_laeuft")),
-    naechst.length ? el("div", {}, el("h2", { class: "ls-lbl" }, t("lst_naechstes")),
-      el("div", { class: "ls-linie" }, naechst.map(g => g.pakete.length > 1
-        ? el("div", { class: "ls-gleichzeitig" },      /* A2214 (8): kein „gleichzeitig“ – jede Karte sagt, wer und ab wann */
-            el("div", { class: "ls-raster" }, g.pakete.map(p => lsZeile(p, [p.wer || t("lst_frei_paket"), lsDauer(p.dauer_min), t("lst_ab", { x: lsUhr(g.start_utc) })].join(" · "), lsWartet(p)))))
-        : lsZeile(g.pakete[0], [g.pakete[0].wer || t("lst_frei_paket"), lsDauer(g.pakete[0].dauer_min), t("lst_ab", { x: lsUhr(g.start_utc) }),
-            g.pakete[0].wartet_auf ? t("lst_nach", { x: g.pakete[0].wartet_auf }) : null].filter(Boolean).join(" · "), lsWartet(g.pakete[0])))),
-      el("a", { class: "verweis", href: "#projektweg", onclick: e => { e.preventDefault(); zeige("projektweg"); } }, t("lst_ganze_reihenfolge"))) : null);
-}
-/* P1001 (2): ohne Prognose sagen, was noch offen ist – „1 Paket offen“; nur ohne Pakete „noch ohne Prognose“ */
-function lsOffen(m) {
-  const n = (m.gesamt || 0) - (m.fertig || 0);
-  return n > 0 ? t(n === 1 ? "lst_n_offen1" : "lst_n_offen", { n }) : t("lst_ohne_prognose");
-}
-function lsZeitplan(l) {
-  const z = l?.zeitplan || [];
-  if (!z.length) return null;
-  const mit = z.filter(m => m.p50);                   /* A2235 (1): ohne Prognose bzw. vor der Freigabe ohne Balken und ohne Datum */
-  const tag = x => Date.parse(x + "T12:00:00Z"), von = mit.length ? Math.min(...mit.map(m => tag(m.start || m.p50))) : 0,
-    bis = mit.length ? Math.max(...mit.map(m => Math.max(tag(m.p85 || m.p50), m.ziel ? tag(m.ziel) : 0))) : 1, weit = Math.max(1, bis - von);
-  const anteil = x => (tag(x) - von) / weit;          /* A2261: auf die Breite ohne Balken bzw. Strich – am rechten Rand bleibt beides in der Kachel */
-  const pos = (x, rand) => `calc((100% - ${rand}px) * ${anteil(x).toFixed(4)})`;
-  return el("section", { class: "ls-block" }, el("h2", { class: "ls-lbl" }, t("lst_zeitplan")),
-    el("div", { class: "ls-zeitplan" }, z.map(m => el("div", { class: "ls-zp-zeile" + (m.wartet_freigabe ? " wartet" : "") },
-      el("span", { class: "ls-zp-titel", title: `M${m.nr} ${m.titel}` }, `M${m.nr} ${m.titel}`),
-      !m.p50 ? el("span", { class: "ls-zp-spur" }) : el("span", { class: "ls-zp-spur" },
-        el("i", { class: m.verzug_tage > 0 ? "ueber" : "", style: `left:${pos(m.start || m.p50, 4)};width:calc((100% - 4px) * ${Math.max(0, anteil(m.p50) - anteil(m.start || m.p50)).toFixed(4)} + 4px)` }),
-        m.ziel ? el("b", { title: t("lst_ziel", { x: datumKurz(m.ziel) }), style: `left:${pos(m.ziel, 2)}` }) : null),
-      el("span", { class: "leise" }, m.wartet_freigabe ? t("lst_wartet_freigabe") : m.bereit ? t("lst_bereit") : !m.p50 ? lsOffen(m)
-        : [datumKurz(m.p50), m.verzug_tage == null ? null : m.verzug_tage > 0
-        ? t("lst_spaeter", { n: m.verzug_tage }) : m.verzug_tage < 0 ? t("lst_frueher", { n: -m.verzug_tage }) : t("lst_wie_geplant")].filter(Boolean).join(" · "))))));
-}
-/* A2170 (TH157 F7): die Lead-Aufgaben – was der Lead nacheinander abarbeitet; die zugeteilte vorn, gelesene warten auf den Lauf */
-/* vorne nur die Nummer, die ein Mensch kennt: P… bzw. M…; der Planungs-Weckruf heißt „Planung“ (sein Schlüssel ist intern) */
-function lsLeadRef(x) {
-  return x.art === "planung" ? t("lst_la_planung") : x.art === "meilenstein" || x.art === "thema_ja" ? x.schluessel.split("-")[0] : x.schluessel;   /* A2351: TH…, nicht TH…-F8 */
-}
-const LS_LEAD_ERST = 6;                              /* wie „Für dich“ (A2113): höchstens 6, die übrigen hinter „n weitere ›“ (Lead #34945) */
-function lsLeadAufgaben(l) {
-  const a = l.lead_aufgaben || [];
-  if (!a.length) return null;
-  const reihe = [...a.filter(x => x.zugeteilt), ...a.filter(x => !x.zugeteilt)];          /* die zugeteilte und die gebündelten vorn */
-  const zeile = x => el("button", { type: "button", class: "ls-zeile" + (x.zugeteilt ? " an" : ""), "data-ref": x.schluessel, title: x.stand || "",
-      onclick: () => x.aufgabe_id ? aufgabeDialog(x.aufgabe_id) : null },
-    el("span", { class: "ref" }, lsLeadRef(x)), el("span", { class: "ls-titel" }, x.kurz || x.titel),
-    el("span", { class: "sehrleise" }, x.zugeteilt ? t("lst_la_zugeteilt") : x.gelesen ? t("lst_la_gelesen") : t("lst_la_wartet")));
-  const rest = reihe.slice(LS_LEAD_ERST);
-  return el("section", { class: "ls-block ls-lead" }, el("h2", { class: "ls-lbl" }, t("lst_lead_aufgaben", { n: a.length })),
-    el("div", { class: "ls-liste" }, reihe.slice(0, LS_LEAD_ERST).map(zeile)),
-    rest.length ? el("details", { class: "ls-lead-mehr" }, el("summary", { class: "verweis" }, t("pjw_n_weitere", { n: rest.length }) + " ›"),
-      el("div", { class: "ls-liste" }, rest.map(zeile))) : null);
-}
-function lsEntscheidungen(l) {
-  const e = l?.entscheidungen || [];
-  if (!e.length) return null;
-  return el("section", { class: "ls-block" }, el("h2", { class: "ls-lbl" }, t("lst_entscheidungen")),
-    el("div", { class: "ls-entscheidungen" }, e.map(x => el("button", { type: "button", class: "ls-ent", "data-ref": x.nummer || "",
-      onclick: () => x.projekt === (projekte.find(p => p.uid === projekt) || {}).name ? lsKarteOeffnen(x) : lsFenster(x.projekt, [[t("lst_wann"), zeit(x.zeit_utc)]], el("p", {}, x.text)) },
-      el("span", { class: "mono leise" }, lsUhr(x.zeit_utc)), el("span", { class: "leise" }, x.projekt), el("span", {}, x.text)))));
-}
-function lsLeer(l, pw) {                            /* neues Projekt ohne Pakete (Themen aus dem Projektweg) · alles fertig */
-  const f = l?.fortschritt;
-  if (!f || f.gesamt) return null;
-  const fertig = (l.zeitplan || []).length === 0 && (l.zuletzt || []).length > 0, k = pw?.konzept;
-  return el("div", { class: "ls-leer" }, el("b", {}, t(fertig ? "lst_leer_fertig" : "lst_leer_neu")
-      + (!fertig && k?.g ? " " + t("lst_themen_n", { n: k.n, g: k.g }) : "")),
-    fertig ? null : el("a", { class: "verweis", href: "#projektweg", onclick: e => { e.preventDefault(); zeige("projektweg"); } }, t("lst_zum_konzept")));
-}
-async function lsProjektdetails(d) {
-  const l = zustand.leitstand?.daten, f = l?.fortschritt, u = d.uebersicht || {};
-  const felder = [[t("lst_erledigt"), f ? t("lst_von_paketen", { f: f.fertig, g: f.gesamt }) : null],
-    [t("lst_voraus"), f?.p50 ? `${datumKurz(f.p50)} – ${datumKurz(f.p85)}` : null], [t("lst_ziel_k"), f?.ziel ? datumKurz(f.ziel) : null],
-    [t("lst_fragen_offen"), String(d.fragen_anzahl ?? 0)], u.kosten_heute != null ? [t("lst_kosten_heute"), dollar(u.kosten_heute)] : null];
-  let pw = null; try { pw = await holen("/api/projektweg"); } catch (e) {}   /* nur beim Öffnen – kostet die Startseite nichts */
-  const schritt = pw?.schritte?.find(s => s.schritt === pw.dran), k = pw?.konzept;
-  felder.push(schritt ? [t("lst_schritt"), t("pjw_s_" + schritt.schritt)] : null, k?.g ? [t("lst_themen"), t("lst_themen_frei", { n: k.n, g: k.g })] : null);
-  const termine = (l?.zeitplan || []).filter(m => m.p50).map(m => [`M${m.nr} ${m.titel}`, (m.ziel ? t("lst_ziel", { x: datumKurz(m.ziel) }) + " · " : "") + t("lst_fertig_vor", { x: datumKurz(m.p50) })]);
-  lsFenster(t("lst_details"), felder, termine.length ? el("div", {}, el("h4", {}, t("lst_termine")),
-    el("div", { class: "pjw-felder" }, termine.flatMap(([k, v]) => [el("span", {}, k), el("span", {}, v)]))) : null,
-    el("a", { class: "verweis", href: "#projektweg", onclick: e => { e.preventDefault(); document.getElementById("ls-fenster")?.remove(); zeige("projektweg"); } }, t("lst_zum_projektweg")));
+function lsPakete(l) {
+  if (!l) return el("section", { class: "karte ls-pakete platz" });
+  const a = l.amw, heute = new Date().toDateString();
+  const naechst = (l.als_naechstes || []).flatMap(g => g.pakete).slice(0, 5).map(p => el("div", { class: "ls-pk", "data-nr": p.nummer },
+    el("div", {}, ...lsPaketSatz(p.nummer, p.titel, a, 90), " ", el("span", { class: "ref" }, p.nummer)), el("span", { class: "r" }, lsPaketZustand(p, a))));
+  const fertig = (l.zuletzt || []).filter(z => ["paket", "version"].includes(z.art) && new Date(z.zeit_utc).toDateString() === heute);
+  return el("section", { class: "karte ls-pakete" }, el("span", { class: "ls-lbl" }, t("lp_titel")),
+    el("div", { class: "ls-grp" }, t("lp_naechstes")), naechst.length ? naechst : el("div", { class: "sehrleise" }, t("lp_nichts")),
+    el("div", { class: "ls-grp" }, t("lp_heute", { n: fertig.length })),
+    el("div", { class: "ls-heute" }, ...fertig.flatMap((z, i) => [i ? " · " : "", z.art === "version" ? t("lp_version", { v: z.nummer }) : el("span", {},
+      ...lsPaketSatz(z.nummer, z.titel, a, 90), " ", el("span", { class: "ref" }, z.nummer))])));
 }
 /* A2190 (TH164 „Rückmeldung je Agent, bis alle stehen“, Marcel W2499): bei einer Pause je Agent, Headless-Paket und Lauf, wo er steht –
    oben im Pause-Kopf und auf der Agenten-Kachel; bis alle stehen, dann ein Satz. Daten nur aus /api/pause (pause.zustand). */
@@ -451,153 +291,8 @@ function lsPauseKacheln(p) {
     if (st) st.replaceChildren(pz); else k.append(pz);
   }
 }
-/* ---- A2235: Leitstand v4 – Statuszeile, Systemzustand, Live-Protokoll, Worauf die AMW wartet, Headless-Plätze ---- */
-const LS_ST_FARBE = { arbeitet: "gruen", wartet_mensch: "bernstein" };    /* Farbe nur bei Handlungsbedarf (TH156) */
-/* Statuszeile: ein Satz, was die AMW gerade tut (A2225) – am Handy ganz oben. undefined: lädt noch (fester Platz) */
-function lsStatus(s) {
-  if (s === undefined) return el("div", { class: "ls-status platz" }, el("span", { class: "punkt" }), el("span", { class: "leise" }, t("lst_laedt")));
-  if (!s) return null;
-  const n = s.anzahl || 0, z = s.zustand;
-  const satz = z === "aus" ? t("lst_st_aus")
-    : z === "wartung" ? t(s.grund === "auslieferung" ? "lst_st_wartung_auslieferung" : "lst_st_wartung")
-    : z === "pause" ? t(s.grund === "unklar" ? "lst_st_pause_unklar" : "lst_st_pause")
-    : z === "limit" ? t(n === 1 ? "lst_st_limit1" : "lst_st_limit", { n })
-    : z === "arbeitet" ? t(n === 1 ? "lst_st_arbeitet1" : "lst_st_arbeitet", { n })
-    : z === "wartet_mensch" ? t(n === 1 ? "lst_st_frage1" : "lst_st_fragen", { n }) : t("lst_st_ruhig");
-  const zusatz = [s.seit_utc ? t("lst_st_seit", { x: zeit(s.seit_utc) }) : null, s.bis_utc ? t("lst_st_bis", { x: zeit(s.bis_utc) }) : null,
-    z !== "wartet_mensch" && s.fragen_offen ? t(s.fragen_offen === 1 ? "lst_st_auch_frage1" : "lst_st_auch_fragen", { n: s.fragen_offen }) : null].filter(Boolean);
-  return el("div", { class: "ls-status", "data-zustand": z, title: s.grund_text || "" },
-    el("span", { class: "punkt " + (LS_ST_FARBE[z] || "") }), el("b", {}, satz), zusatz.length ? el("span", { class: "leise" }, zusatz.join(" · ")) : null);
-}
-function lsKachel(wert, was, warn, auf) {
-  return el(auf ? "button" : "div", { class: "ls-kz" + (warn ? " warn" : ""), type: auf ? "button" : null, onclick: auf || null },
-    el("b", { title: wert }, wert), el("span", {}, was));
-}
 /* Summe ohne einen einzigen Posten (n = 0) heißt: nichts verbraucht – 0 $, kein „–“; ein „–“ nur, wenn Posten den Betrag nicht kennen */
 const lsDollar = s => s.usd != null ? dollar(s.usd) : s.n === 0 ? dollar(0) : "–";
-/* Systemzustand: was die Ressourcen-Zeile (A2214) nicht schon zeigt – Laufwerk, Warteschlange, Online-Sync, Claude Code, Heimnetz,
-   Kosten heute · Woche, Konzeptänderung. Ohne /api/leitstand_system nur die Kacheln aus /api/start (keine leeren). */
-function lsSystem(d, s) {
-  const r = d.rechner || {}, knapp = r.platte || [], k = [];
-  k.push(lsKachel(knapp.length ? knapp.map(x => t("lst_kz_platte_frei", { x: x.laufwerk, n: zahlKurz(x.frei_gb) })).join(" · ") : t("lst_kz_platte_ok"),
-    t("lst_kz_platte"), knapp.length > 0, () => zeige("betrieb")));
-  k.push(lsKachel(!r.laufen && !r.warten ? t("re_frei") : [r.laufen ? t(r.laufen === 1 ? "re_laeuft1" : "re_laeuft", { n: r.laufen }) : null,
-    r.warten ? t(r.warten === 1 ? "re_wartet1" : "re_wartet", { n: r.warten }) : null].filter(Boolean).join(" · "), t("lst_kz_schlange"), false, zurSteuerung));
-  if (s?.sync) {
-    const y = s.sync, vor = y.alter_s == null ? null : lsDauer(Math.round(y.alter_s / 60));
-    k.push(lsKachel(y.zustand === "aus" ? t("lst_kz_sync_aus") : y.zustand === "fehler" ? t("lst_kz_sync_fehler", { x: zeit(y.fehler_seit_utc) })
-      : vor ? t("lst_kz_vor", { x: vor }) : "–", t("lst_kz_sync"), y.zustand === "fehler" || y.zustand === "verspaetet"));
-  }
-  if (s?.version) {
-    const v = s.version, p = v.probe?.zustand;
-    k.push(lsKachel(v.version || "–", v.gesperrt ? t(p === "laeuft" ? "lst_kz_cc_probe" : "lst_kz_cc_gesperrt") : v.geprueft ? t("lst_kz_cc_geprueft") : t("lst_kz_cc"),
-      v.gesperrt && p !== "laeuft"));
-  }
-  k.push(lsKachel(t(d.heimnetz ? "lst_kz_heim_an" : "lst_kz_heim_aus"), t("lst_kz_heim"), false));
-  if (s?.kosten) {
-    const p = s.kosten.projekt || s.kosten.gesamt, g = s.kosten.gesamt;
-    k.push(lsKachel(p.woche.usd == null ? t("lst_kz_kosten_keine") : `${lsDollar(p.heute)} · ${lsDollar(p.woche)}`,
-      t(s.kosten.projekt ? "lst_kz_kosten" : "lst_kz_kosten_alle"), false, () => zeige("betrieb")));
-    if (s.kosten.projekt && (g.woche.usd || 0) !== (p.woche.usd || 0))
-      k.push(lsKachel(`${lsDollar(g.heute)} · ${lsDollar(g.woche)}`, t("lst_kz_kosten_alle"), false, () => zeige("betrieb")));
-  }
-  if (s?.konzept) {
-    const th = s.konzept.themen || [];
-    k.push(lsKachel(s.konzept.laeuft ? th.map(x => x.nummer).join(", ") : t("lst_kz_konzept_keine"), t("lst_kz_konzept"), false,
-      s.konzept.laeuft ? () => zeige("projektweg") : null));
-  }
-  return el("section", { class: "ls-block ls-system" }, el("h2", { class: "ls-lbl" }, t("lst_systemzustand")), el("div", { class: "ls-kacheln" }, k));
-}
-/* Live-Protokoll (A2228): neueste zuerst; Uhrzeit, Nummer, was passiert ist und – wenn es einen gibt – der Grund */
-const LS_P_ZEIGEN = 8;
-const LSP = ["entscheidung_headless_start", "pruefung_gestellt", "pruefung_gruen", "pruefung_rot", "pruefung_ersetzt", "lauf_gestartet",
-  "halt_halt", "halt_weiter", "halt_pause", "halt_pause_aus", "halt_wartung", "abschluss_erfuellt", "abschluss_nicht_erfuellt",
-  "abschluss_nicht_pruefbar", "abschluss_nacharbeit", "abschluss_fehler", "abschluss_bericht"];
-function lsProtokollText(x) {
-  if (x.art === "lauf" && x.was === "fertig") return t(x.status === "abgebrochen" ? "lsp_lauf_abgebrochen" : x.rc === 0 ? "lsp_lauf_gruen" : "lsp_lauf_rot", { n: x.rc ?? "?" });
-  if (x.art === "rueckmeldung") return t("lsp_rueckmeldung", { x: x.was });
-  if (x.art === "waechter") return t("lsp_waechter", { n: x.regel ?? "?" });
-  if (x.art === "entscheidung" && x.was === "verteilt") return t("lsp_entscheidung_verteilt", { x: x.agent || "–" });
-  const k = `${x.art}_${x.was}`;
-  return LSP.includes(k) ? t("lsp_" + k) : t("lsp_sonst", { x: `${x.art} ${x.was}` });
-}
-function lsProtokollZeile(x) {
-  const ref = x.art === "lauf" ? x.gegenstand : x.paket || x.gegenstand;     /* ein Lauf heißt L…, sonst das Paket */
-  return el("button", { type: "button", class: "ls-pz-zeile mit-uhr", "data-ref": ref || "", title: x.grund || "", onclick: () => ref ? lsKarteOeffnen({ nummer: ref }) : null },
-    el("span", { class: "mono leise" }, lsUhr(x.zeit_utc)), el("span", { class: "ref" }, ref || ""),
-    el("span", { class: "ls-p-text" }, lsProtokollText(x), x.agent && x.art !== "entscheidung" ? el("span", { class: "leise" }, " · " + x.agent) : null,
-      x.grund ? el("span", { class: "ls-p-grund sehrleise" }, x.grund) : null));
-}
-function lsMehr(rest, zeile) {
-  return rest.length ? el("details", { class: "ls-lead-mehr" }, el("summary", { class: "verweis" }, t("pjw_n_weitere", { n: rest.length }) + " ›"),
-    el("div", { class: "ls-liste" }, rest.map(zeile))) : null;
-}
-function lsProtokoll(p) {
-  if (!p) return null;
-  return el("section", { class: "ls-block ls-box ls-protokoll" }, el("h2", { class: "ls-lbl" }, t("lst_protokoll")),
-    p.length ? el("div", { class: "ls-liste" }, p.slice(0, LS_P_ZEIGEN).map(lsProtokollZeile)) : el("p", { class: "leise" }, t("lst_protokoll_leer")),
-    lsMehr(p.slice(LS_P_ZEIGEN), lsProtokollZeile));
-}
-/* Worauf die AMW wartet (A2229): je Grund seit wann und – wenn bekannt – bis wann */
-function lsWartenText(g) {
-  return g.art === "headless_gesperrt" ? t(g.bezug === "probe" ? "lsw_headless_probe" : "lsw_headless_aus") : t("lsw_" + g.art, { x: g.bezug || "" });
-}
-function lsSeitBis(seit, bis) {
-  return [seit ? t("lst_st_seit", { x: zeit(seit) }) : null, bis ? t("lst_st_bis", { x: zeit(bis) }) : null].filter(Boolean).join(" · ");
-}
-/* P1001 (1): je Paket EINE Zeile – mehrere Gründe eines Pakets werden zusammengefasst („wartet auf 9 Pakete: A2172, A2225 …“,
-   seit dem frühesten), ein Klick klappt die einzelnen auf. Gründe ohne Paket (Pause, Wartung …) bleiben je eine Zeile. */
-function lsWartenGruppen(g) {
-  const gruppen = [], je = new Map();
-  for (const x of g) {
-    if (!x.aid) { gruppen.push([x]); continue; }
-    if (!je.has(x.aid)) { je.set(x.aid, []); gruppen.push(je.get(x.aid)); }
-    je.get(x.aid).push(x);
-  }
-  return gruppen;
-}
-function lsWartenSammel(l) {
-  const pakete = l.every(x => x.art === "wartet_paket"), namen = l.map(x => pakete ? x.bezug : lsWartenText(x)).filter(Boolean);
-  return t(pakete ? "lsw_wartet_n_pakete" : "lsw_n_gruende", { n: l.length, x: namen.slice(0, 3).join(pakete ? ", " : " · ") + (namen.length > 3 ? " …" : "") });
-}
-function lsWarten(w) {
-  if (!w) return null;
-  const teile = (x, text, seit, bis) => [el("span", { class: "ref" }, x.aid ? `A${x.aid}` : ""), el("span", { class: "ls-p-text" }, text),
-    el("span", { class: "leise ls-p-zeit" }, lsSeitBis(seit, bis))];
-  const einzel = x => el("button", { type: "button", class: "ls-pz-zeile", "data-ref": x.aid ? `A${x.aid}` : "", onclick: () => x.aid ? aufgabeDialog(x.aid) : null },
-    ...teile(x, lsWartenText(x), x.seit, x.bis));
-  const zeile = l => {
-    if (l.length === 1) return einzel(l[0]);
-    const seit = l.map(x => x.seit).filter(Boolean).sort()[0], bis = l.every(x => x.bis) ? l.map(x => x.bis).sort().pop() : null;
-    return el("details", { class: "ls-w-gruppe", "data-ref": `A${l[0].aid}` }, el("summary", { class: "ls-pz-zeile" }, ...teile(l[0], lsWartenSammel(l), seit, bis)),
-      el("div", { class: "ls-liste ls-w-teile" }, l.map(einzel)));
-  };
-  const g = lsWartenGruppen(w.gruende || []);
-  return el("section", { class: "ls-block ls-box ls-warten" }, el("h2", { class: "ls-lbl" }, t("lst_warten")),
-    !w.aktiv ? el("p", { class: "leise" }, t("lsw_keine_plaetze")) : g.length ? el("div", { class: "ls-liste" }, g.slice(0, LS_P_ZEIGEN).map(zeile))
-      : el("p", { class: "leise" }, t("lsw_nichts")), lsMehr(g.slice(LS_P_ZEIGEN), zeile));
-}
-/* Headless-Plätze (A2230): belegt seit bzw. frei ab, mit Grund. Pakete anderer Projekte: online ohne Namen (abgleich) */
-function lsPlaetze(p) {
-  if (!p) return null;
-  const eigen = lsEigenesProjekt();
-  const zeile = x => {
-    const text = x.belegt ? (x.nummer ? [x.titel, x.projekt && x.projekt !== eigen ? x.projekt : null].filter(Boolean).join(" · ") : t("lsh_anderes_projekt"))
-      : x.grund ? t("lsh_gesperrt_" + x.grund) + (x.art ? " · " + t("lsh_art_" + x.art) : "") : t("lsh_frei");
-    const wann = x.belegt ? (x.seit_utc ? t("lst_st_seit", { x: zeit(x.seit_utc) }) : "") : x.frei_ab_utc ? t("lsh_frei_ab", { x: zeit(x.frei_ab_utc) }) : "";
-    return el("button", { type: "button", class: "ls-pz-zeile", "data-ref": x.nummer || "", onclick: () => x.nummer ? lsKarteOeffnen({ nummer: x.nummer }) : null },
-      el("span", { class: "ref" }, x.nummer || t("lsh_platz", { n: x.nr })), el("span", { class: "ls-p-text" }, text), el("span", { class: "leise ls-p-zeit" }, wann));
-  };
-  return el("section", { class: "ls-block ls-box ls-plaetze" }, el("h2", { class: "ls-lbl" }, t("lst_plaetze")),
-    p.length ? el("div", { class: "ls-liste" }, p.map(zeile)) : el("p", { class: "leise" }, t("lsw_keine_plaetze")));
-}
-/* Abschlussprüfungen (A2231) gehen in „Zuletzt“ ein – nach der Zeit einsortiert, kein eigener Block */
-function lsMitAbschluss(zuletzt, a) {
-  if (!a?.length) return zuletzt;
-  const neu = a.map(x => ({ zeit_utc: x.zeit_utc, art: "abschluss", nummer: `M${x.nr}`, wer: t("lst_pruefer"),
-    titel: t("lsa_" + x.ergebnis, { x: x.titel || "" }) + (x.nacharbeit ? " · " + t("lsa_nacharbeit", { n: x.nacharbeit }) : "") }));
-  return [...zuletzt, ...neu].sort((p, q) => Date.parse(p.zeit_utc) - Date.parse(q.zeit_utc));
-}
 const LS_SYS_TEILE = ["status", "sync", "version", "protokoll", "warten", "plaetze", "abschluss", "konzept", "kosten"];
 function lsSystemLuecke(fehlt) {
   const namen = fehlt.includes("alles") ? t("lst_sys_alles") : fehlt.filter(f => LS_SYS_TEILE.includes(f)).map(f => t("lst_sys_" + f)).join(", ");
@@ -605,44 +300,34 @@ function lsSystemLuecke(fehlt) {
 }
 /* Bänder (Halt, Dienst, Bildschirm, nächster Test, nicht angemeldet, Achtung): nur bei Anlass – wie bisher, aus startBaender */
 async function sichtLeitstand(d, m) {
-  const leer = el("div"), ress = el("div", {}, lsRessourcen(d, null));
-  const ablauf = el("div", {}, lsAblauf(null)), rest = el("div"), pz = el("div");
-  /* A2371 (D2646 F6): Warnungen als Werte · „Für dich“ als Zeile · Zahlen-Zeile – feste Plätze, beim Nachladen springt nichts (A2217);
-     Statuszeile, Fortschritt und „Für dich“-Karte stehen nicht mehr hier (Seitenkarte TH179 F3: „Für dich“ eigene Seite) */
+  /* TH179 Endzustand (Mockup D2646 F6, F5430 A): Kopf · Warnungen · Für dich · Zahlen · AMW | Team · Pakete – feste Plätze, beim Nachladen
+     springt nichts (A2217). Die früheren Blöcke (Ressourcen, Systemkacheln, Ablauf, Protokoll, Warten, Plätze, Lead-Aufgaben, Zeitplan,
+     Entscheidungen) stehen als Wert in den Warnungen, sobald gestört, oder anderswo (Steuerung, Projektweg, Betrieb, Maschinenraum). */
+  const pz = el("div"), luecke = el("div");
   const warn = el("div", { class: "ls-warn-platz" }, lsWarnungen(d, null) || ""), zahlen = el("div", { class: "ls-zahlen-platz" }, lsZahlen(d, null, null));
-  const sys = el("div", { class: "ls-sys-platz" }, lsSystem(d, null));
-  const zwei = el("div", { class: "ls-zwei" }), luecke = el("div");
   const amw = el("div", { class: "ls-amw-platz" }, lsAmw(d, null, null));            /* A2372: AMW-Karte neben dem Team */
   const team = el("div", { class: "ls-team-platz" }, lsTeam(null));                    /* A2373: das Team in einem Rahmen */
-  m.append(pz, warn, lsFuerZeile(d), zahlen, el("div", { class: "ls-amw-reihe" }, amw, team), leer, ress, sys, ablauf, zwei, luecke, rest);
+  const pakete = el("div", { class: "ls-pakete-platz" }, lsPakete(null));            /* A2374: Als Nächstes · Heute fertig */
+  m.append(pz, warn, lsFuerZeile(d), zahlen, el("div", { class: "ls-amw-reihe" }, amw, team), pakete, luecke);
   const sysHolen = lsSystemDaten().catch(e => ({ fehler: e.message || String(e) }));   /* gleichzeitig mit /api/leitstand */
   let pause = null;                                  /* A2373: das Team kommt später – die Pause dann auch dort eintragen */
   if ((d.halt || []).length) holen("/api/pause").then(p => { if (zustand.sicht !== "start") return; pause = p; pz.replaceChildren(...[lsPause(p)].filter(Boolean)); lsPauseKacheln(p); })
     .catch(() => {});                                /* A2190: nur bei Halt fragen – ohne Pause ändert sich nichts */
   let l = null;
-  try { l = await lsDaten(d); } catch (e) { ablauf.replaceChildren(el("p", { class: "leise" }, t("fehler", { x: e.message || e }))); return; }
+  try { l = await lsDaten(d); } catch (e) { luecke.replaceChildren(el("p", { class: "leise" }, t("fehler", { x: e.message || e }))); return; }
   if (zustand.sicht !== "start") return;
   const s = await sysHolen;
   if (zustand.sicht !== "start") return;
   const sOk = s && !s.fehler ? s : null, fehlt = sOk ? sOk.fehlt || [] : ["alles"];
   document.querySelector(".ls-wort-platz")?.replaceChildren(...[lsWort(d, sOk?.status)].filter(Boolean));
   warn.replaceChildren(...[lsWarnungen(d, sOk)].filter(Boolean));
-  sys.replaceChildren(lsSystem(d, sOk));
-  zwei.replaceChildren(...[lsProtokoll(sOk?.protokoll), lsWarten(sOk?.warten), lsPlaetze(sOk?.plaetze)].filter(Boolean));
   luecke.replaceChildren(...(fehlt.length ? [lsSystemLuecke(fehlt)] : []));
-  if (sOk?.abschluss?.length) l = { ...l, zuletzt: lsMitAbschluss(l.zuletzt || [], sOk.abschluss) };
-  let pw = null;                                    /* nur ohne Pakete: der Projektweg nennt die Themen (x von y) */
-  if (!l.fortschritt?.gesamt) { try { pw = await holen("/api/projektweg"); } catch (e) {} }
-  if (zustand.sicht !== "start") return;
   zahlen.replaceChildren(lsZahlen(d, l, sOk));
   const tx = lsTeamDaten(d, l, sOk), th = lsTeamHoehe(lsTeamZeilen(tx));
   amw.replaceChildren(lsAmw(d, l.amw, sOk?.status, th));
   team.replaceChildren(lsTeam(tx, th));
   if (pause) lsPauseKacheln(pause);
-  leer.replaceChildren(...[lsLeer(l, pw)].filter(Boolean));
-  ress.replaceChildren(lsRessourcen(d, l));
-  ablauf.replaceChildren(lsAblauf(l));
-  rest.replaceChildren(...[lsLeadAufgaben(l), lsZeitplan(l), sOk?.protokoll ? null : lsEntscheidungen(l)].filter(Boolean));   /* A2235: das Protokoll enthält die Entscheidungen */
+  pakete.replaceChildren(lsPakete(l));
 }
 /* A2217: Nachladen ohne Springen – der stille Neubau des Leitstands (15-s-Takt, nach Aktionen) zeichnet in eine unsichtbare
    Kopie von #inhalt; danach wandern nur die geänderten Teile in die sichtbare Seite (Vergleich je Knoten mit isEqualNode, gleiche

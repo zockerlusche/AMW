@@ -2,7 +2,8 @@
 („still seit …“), sein Lauf steht als „Lauf im Hintergrund“ an seiner Karte; „n gleichzeitig“ und „Fenster n laufen“ stimmen mit den
 Karten überein (9: „Fenster 0“ bei drei arbeitenden Codern). W2500: Eck-Information (Zustand, Wochenverbrauch mit Grenze), Halt beim
 Wochenlimit und sein Aufheben unter „Zuletzt“; statt „gleichzeitig“ nennt die Überschrift Zahlen mit Namen, jede Karte sagt ab wann.
-Rundgang PC/Handy × hell/dunkel."""
+Rundgang PC/Handy × hell/dunkel. A2374: „Jetzt“, Status-Leiste und „Zuletzt“ sind entfallen – geprüft wird, dass dieselben Fakten im
+Team (Lauf, still seit, Paket) und im Herzschlag (Halt beim Wochenlimit und sein Aufheben) stehen."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import datetime
 
@@ -15,7 +16,7 @@ def vor(minuten):
 
 
 class Jetzt(Rundgang):
-    JETZT = "document.querySelectorAll('.ls-ablauf .ls-raster .ls-karte').length === 3"
+    JETZT = "document.querySelectorAll('.ls-team:not(.platz) #team .ls-agent').length >= 3 && document.querySelector('.ls-amw:not(.platz)')"   # A2374: Team statt Jetzt-Karten
 
     def daten(self):
         b = planung.bogen_neu(self.con, self.pid, "TL", "Laden", ziel="Z", abnahme="Vorführung")
@@ -45,21 +46,16 @@ class Jetzt(Rundgang):
         p.start()
         self.addCleanup(p.stop)
         self.oeffnen("start", self.JETZT)
-        kopf = self.tab.js("document.querySelector('.ls-ablauf .ls-jetzt').textContent")
-        self.assertIn("3 Coder, 1 Lauf", kopf)                                                     # (8) statt „gleichzeitig“
-        self.assertNotIn("gleichzeitig", self.tab.js("document.querySelector('.ls-ablauf').innerText"))
-        karten = self.tab.js("[...document.querySelectorAll('.ls-ablauf .ls-raster .ls-karte')].map(k => k.innerText)")
-        text = "\n".join(karten)
-        for k in ("CC1", "CC2", "CC3"):
-            self.assertIn(k, text)
-        self.assertIn(f"Lauf im Hintergrund: L{self.l} Module der Schlange", text)
-        self.assertIn("still seit 25 min", text)
-        self.assertEqual(text.count("ab "), 3)                                                       # (8) jede Karte: ab wann
-        self.assertIn("Halt beim Wochenlimit aufgehoben", self.tab.js("document.querySelector('.ls-ablauf').innerText"))   # (6)
+        # A2374 (F5430 A): „Jetzt“, Status-Leiste und „Zuletzt“ sind weg – dieselben Fakten stehen im Team und im Herzschlag
+        zeile = lambda k: " ".join(self.tab.js(f"document.querySelector('#team [data-k={k}]').innerText").split())   # noqa: E731
+        self.assertIn(f"Testlauf L{self.l} läuft", zeile("CC2"))                                    # früher „Lauf im Hintergrund“
+        self.assertIn("still seit 25 min", zeile("CC3"))
+        self.assertIn(f"A{self.a['CC2']}", zeile("CC2"))                                             # jede Zeile mit Paket
+        herz = self.tab.js("document.querySelector('.ls-herz-liste').innerText")
+        self.assertIn("Wochenlimit ist erreicht", herz)                                            # (6) Halt beim Wochenlimit …
+        self.assertIn("Halt beim Wochenlimit auf", herz)                                           # … und aufgehoben
         self.assertFalse(self.tab.js("!!document.querySelector('.ls-kopf .ls-wort')"))                              # (5) A2371: läuft – kein Wort
-        leiste = self.tab.js("document.querySelector('.ls-ressourcen').innerText")
-        self.assertIn("Fenster 3 laufen", " ".join(leiste.split()))
-        self.assertIn("Lauf 1 läuft", " ".join(leiste.split()))
+        self.assertEqual(self.tab.js("document.querySelectorAll('.ls-ablauf, .ls-ressourcen').length"), 0)
 
     def test_rundgang(self):
         self.ueberall("start", "a2214-jetzt", bereit=self.JETZT)

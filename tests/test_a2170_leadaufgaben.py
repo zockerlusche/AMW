@@ -183,7 +183,7 @@ if __name__ == "__main__":
 
 
 class Seite(Rundgang):
-    """Die Liste der Lead-Aufgaben im Leitstand – Lead und Marcel sehen sie; die zugeteilte vorn."""
+    """Die Lead-Aufgaben stehen nicht mehr im Leitstand (A2374) – die Zuteilung selbst prüfen LeadAufgaben und Meilensteine."""
     def daten(self):
         kern.agent_neu(self.con, self.pid, "CC1")
         m = planung.bogen_neu(self.con, self.pid, "TL", "Bauen", ziel="Z", abnahme="Vorführung")
@@ -198,21 +198,9 @@ class Seite(Rundgang):
                                            bauer="CC1", pruefer="TL", angefragt_utc=f"2026-11-26T10:0{i}:00Z"))
         leadaufgaben.zuteilen(self.con, self.pid)
 
-    def test_liste_im_leitstand(self):
-        self.oeffnen("start", "document.querySelector('.ls-lead .ls-zeile')")
-        zeilen = "[...document.querySelectorAll('.ls-lead > .ls-liste .ls-zeile')]"
-        self.assertEqual(self.tab.js(f"{zeilen}.map(z => z.dataset.ref)"), [f"P{n}" for n in self.p[:6]])   # höchstens 6 (Lead #34945)
-        self.assertEqual(self.tab.js("document.querySelector('.ls-lead-mehr > summary').textContent"), "2 weitere ›")
-        self.assertEqual(self.tab.js("document.querySelectorAll('.ls-lead-mehr .ls-zeile').length"), 2)
-        # die Zeile ohne Zweig@Stand: „A… Titel · Bauer“, der Stand nur als Hinweis
-        self.assertEqual(self.tab.js(f"{zeilen}[0].querySelector('.ls-titel').textContent"), f"A{self.aid[0]} Spielstand speichern · CC1")
-        self.assertEqual(self.tab.js(f"{zeilen}[0].title"), f"a{self.aid[0]}@abc1234d")
-        self.assertTrue(self.tab.js("document.querySelector('.ls-lead .ls-zeile').classList.contains('an')"))   # die zugeteilte vorn
-        self.assertIn("beim Lead", self.tab.js("document.querySelector('.ls-lead .ls-zeile').innerText"))
-        # vorne nur Nummern, die ein Mensch kennt – der Schlüssel des Planungs-Weckrufs ist intern (Bild mit Bestand, Lead #34857)
-        self.assertEqual(self.tab.js("lsLeadRef({art: 'planung', schluessel: 'planung:bogen_fertig:50:1868=fertig'})"), "Planung")
-        self.assertEqual(self.tab.js("lsLeadRef({art: 'meilenstein', schluessel: 'M50-fehlt'})"), "M50")
-
-    def test_bilder(self):
-        self.ueberall("start", "a2170-lead-aufgaben", bereit="document.querySelector('.ls-lead .ls-zeile') && !document.getElementById('ladeanzeige')",
-                      tun="document.querySelector('.ls-lead').scrollIntoView({block: 'start'})", danach="true")
+    def test_liste_nicht_mehr_im_leitstand(self):
+        """A2374 (F5430, TL #38450): die Liste der Lead-Aufgaben entfällt im Leitstand – der Lead arbeitet über Meldungen; die Daten
+        (leitstand_daten lead_aufgaben, Klasse LeadAufgaben) bleiben. Ersetzt test_liste_im_leitstand und test_bilder (Liste mit 6 + „2 weitere“)."""
+        self.oeffnen("start", "document.querySelector('.ls-pakete:not(.platz)')")
+        self.assertFalse(self.tab.js("!!document.querySelector('.ls-lead')"))
+        self.assertNotIn("beim Lead", self.tab.js("document.querySelector('#inhalt').innerText"))

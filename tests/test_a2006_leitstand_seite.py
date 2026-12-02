@@ -6,7 +6,7 @@ import unittest
 from amw import arbeitspaket, db, kern, planung
 from tests.rundgang import OnlineRundgang, Rundgang
 
-FERTIG = "document.querySelector('.ls-zahlen:not(.platz)') && document.querySelector('.ls-ablauf')"
+FERTIG = "document.querySelector('.ls-zahlen:not(.platz)') && document.querySelector('.ls-pakete:not(.platz)')"   # A2374: Pakete statt Ablauf
 
 
 def bestand(con, pid):
@@ -31,18 +31,19 @@ class Seite(Rundgang):
         for g in ("pc", "handy"):
             self.groesse(g)
             self.oeffnen("start", FERTIG)
-            reihe = self.tab.js("['.ls-kopf', '.ls-fuer-zeile', '.ls-zahlen', '.ls-agenten', '.ls-ressourcen', '.ls-ablauf', '#steuerung-titel']"
+            reihe = self.tab.js("['.ls-kopf', '.ls-fuer-zeile', '.ls-zahlen', '.ls-amw', '.ls-pakete', '#steuerung-titel']"
                                 ".map(s => document.querySelector(s)).map(e => e && Math.round(e.getBoundingClientRect().top + scrollY))")
             self.assertNotIn(None, reihe, g)
-            self.assertEqual(reihe, sorted(reihe), g)                                                 # A2371: Kopf, Für dich, Zahlen, Team …
+            self.assertEqual(reihe, sorted(reihe), g)                                                 # A2371/A2374: Kopf, Für dich, Zahlen, AMW|Team, Pakete
+            self.assertEqual(self.tab.js("document.querySelectorAll('.ls-ressourcen, .ls-ablauf, .ls-system, .ls-protokoll, .ls-zeitplan').length"), 0)   # A2374: alte Blöcke weg
             self.assertIn("1 von 3", self.tab.js("document.querySelector('.ls-zahlen').textContent"))
             self.assertEqual(self.tab.js("document.querySelectorAll('.ue-kachel, .tm-baum, .tm-liste, .ue-bogen').length"), 0)   # alte Karten weg
 
-    def test_jetzt_karte_oeffnet_ihr_paket(self):
-        self.oeffnen("start", FERTIG + " && document.querySelector('.ls-karte')")
-        self.assertEqual(self.tab.js("document.querySelector('.ls-karte').dataset.ref"), f"A{self.nr['a']}")
-        self.tab.js("document.querySelector('.ls-karte').click()")
-        self.warten("[...document.querySelectorAll('.dialog')].some(d => d.textContent.includes('Spielstand anlegen'))")
+    def test_team_zeile_oeffnet_den_agenten(self):
+        """A2374: statt der Jetzt-Karte (Ablauf) steht das laufende Paket im Team; die Zeile öffnet den Agenten mit seinem Paket."""
+        self.oeffnen("start", FERTIG + " && document.querySelector('#team [data-k=CC1]')")
+        self.tab.js("document.querySelector('#team [data-k=CC1]').click()")
+        self.warten("document.querySelector('.agent-dialog')")
 
     def test_kopf_und_steuerung(self):
         """A2371: oben nur Pausieren, Bildschirm, Notbremse; die Steuerung steht weiter unten (Adresse #steuerung, Signale im Kopf)."""
@@ -52,7 +53,7 @@ class Seite(Rundgang):
         self.warten("document.querySelector('#steuerung-titel').getBoundingClientRect().top < innerHeight")
 
     def test_nachladen_springt_nicht(self):
-        """Die Plätze für Fortschritt und Ablauf stehen schon vor /api/leitstand; im 15-s-Takt kommt er nur bei neuem Stempel neu."""
+        """Die Plätze für Zahlen, AMW, Team und Pakete stehen schon vor /api/leitstand; im 15-s-Takt kommt er nur bei neuem Stempel neu."""
         self.oeffnen("start", FERTIG)
         n = self.tab.js("performance.getEntriesByType('resource').filter(r => r.name.includes('/api/leitstand')).length")
         self.tab.js("void zeige('start', true)")
@@ -68,9 +69,13 @@ class Leer(Rundgang):
         pass
 
     def test_neues_projekt(self):
-        self.oeffnen("start", "document.querySelector('.ls-leer')")
-        self.assertIn("Konzept", self.tab.js("document.querySelector('.ls-leer').textContent"))
-        self.ueberall("start", "a2006-leer", bereit="document.querySelector('.ls-leer')")
+        """A2374 (F5430 A, #38189 leer bleibt leer): ohne Pakete kein Hinweis-Block mehr – die Pakete sagen „nichts“, der Weg zum Konzept
+        steht im Projektweg."""
+        bereit = "document.querySelector('.ls-pakete:not(.platz)')"
+        self.oeffnen("start", bereit)
+        self.assertIn("nichts", self.tab.js("document.querySelector('.ls-pakete').textContent"))
+        self.assertFalse(self.tab.js("!!document.querySelector('.ls-leer')"))
+        self.ueberall("start", "a2006-leer", bereit=bereit)
 
 
 class Online(OnlineRundgang):
