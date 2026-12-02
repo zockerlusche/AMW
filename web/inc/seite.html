@@ -9547,21 +9547,29 @@ async function pushBlock(feld, text, zahl, schalter, wert, speichern) {
     el("h4", { style: "margin-top:18px" }, t("p_protokoll")), el("div", { style: "overflow-x:auto" }, protokoll));
 }
 
-/* Takt (15 s): Start, Für dich und Betrieb neu laden, sonst Kopf + Stempel der offenen Sicht (siehe standPruefen); Projektliste frisch. */
-setInterval(async () => {
+/* Takt (15 s): Start, Für dich und Betrieb neu laden, sonst Kopf + Stempel der offenen Sicht (siehe standPruefen); Projektliste frisch.
+   A2359 (L5137): erst nach der ersten Sicht – vorher ist zustand.sicht nur die Vorgabe „start“; ein stilles „start“ ersetzte die
+   Adresse (#einstellungen-… → #start), bevor das erste Laden sie las, und die Seite blieb auf dem Leitstand. */
+let ersteSichtDa = false;
+async function taktSchlag() {
   if (document.hidden) return;
   holen("/api/projekte").then(d => { projekte = d.projekte || projekte; }).catch(() => {});
+  if (!ersteSichtDa) return;
   if (["start", "betrieb", "fuerdich"].includes(zustand.sicht)) { if (stoerfrei()) zeige(zustand.sicht, true); else kopfAktualisieren(); return; }
   await kopfAktualisieren(); standPruefen();
-}, 15000);
+}
+setInterval(taktSchlag, 15000);
 window.addEventListener("popstate", () => { const s = location.hash.slice(1); if (s && s !== zustand.sicht) zeige(s); });
 window.addEventListener("hashchange", () => { const s = location.hash.slice(1); if (s && s !== zustand.sicht) zeige(s); });
 projekteLaden().then(() => {
   let startSicht = gemerkt("amw-sicht") || "start";
   if (location.hash.length > 1) startSicht = location.hash.slice(1);
   const s = seitenNr;                                    /* A1907: nur einem echten Wechsel weichen – nicht dem Takt, der still „start“ zeichnet */
-  return kopfLaden().then(() => { if (s === seitenNr) return Promise.resolve(zeige(startSicht)).then(kzNachWechsel); });   /* A2014: Treffer aus einem anderen Projekt */
-});
+  return kopfLaden().then(() => {
+    ersteSichtDa = true;                                 /* A2359: zeige setzt zustand.sicht sofort; nicht auf das Zeichnen warten (veraltet() endet nie) */
+    if (s === seitenNr) return Promise.resolve(zeige(startSicht)).then(kzNachWechsel);   /* A2014: Treffer aus einem anderen Projekt */
+  });
+}).finally(() => { ersteSichtDa = true; });
 /* A2006 (TH156 F10, Kleinprobe D1534 v4): der Leitstand – die Startseite. Von oben nach unten: Kopf (Zustand · Projektdetails ·
    Steuerung), Bänder nur bei Anlass, Fortschritt, Für dich, Agenten, Ressourcen, Zuletzt · Jetzt · Als Nächstes, Zeitplan,
    Entscheidungen der AMW, darunter die Steuerung. Sofort aus /api/start; was /api/leitstand liefert (Prognose, Zeitplan …), kommt
