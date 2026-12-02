@@ -4,6 +4,7 @@ Testmodul (Import), eine Workbench-Datei über die Seiten, die sie zeichnet (fun
 Bausteine und die Testlauf-Mechanik nehmen alle Klick-Module mit. Gesteuert über AMW_KLICK_BASIS – der Befehl bleibt derselbe, damit
 der Lauf weiter als Gesamtlauf zählt."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
+import json
 import os
 import subprocess
 from unittest import mock
@@ -54,6 +55,62 @@ class Auswahl(tt.LaufGrund):
     def test_geaendertes_klick_modul_und_seine_hilfe(self):
         self.assertEqual(self.wahl("tests/test_betrieb_seite.py"), {"test_betrieb_seite"})
         self.assertEqual(self.wahl("tests/test_schnell.py"), set())                   # schnelle Tests laufen ohnehin ganz
+
+
+TEXTE = "amw/workbench/texte/de.json"
+
+
+class TexteSchluessel(Auswahl):
+    """A2379 (Anlass L5150: ein Paket mit sieben neuen Schlüsseln rechnete alle 88 Klick-Module): bei texte/*.json zählen die
+    geänderten Schlüssel – je Schlüssel die Skriptdateien, die ihn (oder seinen Präfix) nutzen, deren Seiten, deren Klick-Module.
+    Ein neuer Schlüssel ohne Nutzer nimmt keine mit; nicht bestimmbar (kein alter Stand, kaputtes JSON, Schlüssel ohne Fundstelle,
+    gemeinsamer Baustein, seite.html) → alle wie bisher. amw/dienst.py ist ein normales Modul."""
+
+    ALT = {"marke": "AMW", "bt2_alt": "Alt", "st_titel": "Start", "kopf": "Kopf", "html": "Suche", "frei": "Frei"}
+
+    def setUp(self):
+        super().setUp()
+        skript = os.path.join(self.ordner.name, "amw", "workbench", "skript")
+        for name, text in (("13-betrieb.js", 'async function sichtBetrieb() { t("bt2_alt"); t("bt2_ts_neu"); t(`bt2_kommt_${x}`); }\n'),
+                           ("05-start.js", "function sichtStart() { t('st_titel'); }\n"),
+                           ("00-anfang.js", 'const API = ""; t("kopf");\n')):
+            with open(os.path.join(skript, name), "w", encoding="utf-8") as f:
+                f.write(text)
+        with open(os.path.join(self.ordner.name, "amw", "workbench", "seite.html"), "w", encoding="utf-8") as f:
+            f.write('<input data-t-ph="html">\n')
+
+    def texte(self, neu, alt=None, roh=None):
+        with open(os.path.join(self.ordner.name, *TEXTE.split("/")), "w", encoding="utf-8") as f:
+            f.write(roh if roh is not None else json.dumps(neu))
+        vorher = json.dumps(self.ALT if alt is None else alt)
+        namen, grund = testlauf.klick_auswahl([TEXTE], self.ordner.name, vorher=lambda d: vorher if d == TEXTE else None)
+        return namen, grund
+
+    def test_neuer_schluessel_nur_die_seite_die_ihn_nutzt(self):
+        os.makedirs(os.path.join(self.ordner.name, "amw", "workbench", "texte"))
+        self.assertEqual(self.texte({**self.ALT, "bt2_ts_neu": "Tagessicherung"})[0], {"test_betrieb_seite"})
+        self.assertEqual(self.texte({**self.ALT, "bt2_kommt_x": "kommt"})[0], {"test_betrieb_seite"})   # Präfix-Aufbau `bt2_kommt_${x}`
+        self.assertEqual(self.texte({**self.ALT, "ungenutzt_neu": "x"})[0], set())                       # noch kein Nutzer
+        self.assertEqual(self.texte({**self.ALT, "st_titel": "Leitstand"})[0], {"test_fuer_dich_seite"})  # geänderter Text
+        self.assertEqual(self.texte({k: v for k, v in self.ALT.items() if k != "bt2_alt"})[0], {"test_betrieb_seite"})   # gelöscht
+        self.assertEqual(self.texte(dict(self.ALT))[0], set())                                           # nur umsortiert / gleich
+
+    def test_nicht_bestimmbar_alle(self):
+        os.makedirs(os.path.join(self.ordner.name, "amw", "workbench", "texte"))
+        for neu, roh, wo in (({**self.ALT, "kopf": "neu"}, None, "kopf"), ({**self.ALT, "html": "neu"}, None, "html"),
+                             ({**self.ALT, "frei": "neu"}, None, "frei"), (None, "{kaputt", TEXTE)):
+            namen, grund = self.texte(neu, roh=roh)
+            self.assertIsNone(namen, wo)
+            self.assertIn(wo, grund)
+        with open(os.path.join(self.ordner.name, *TEXTE.split("/")), "w", encoding="utf-8") as f:
+            f.write(json.dumps(self.ALT))
+        namen, grund = testlauf.klick_auswahl([TEXTE], self.ordner.name)                                  # ohne alten Stand
+        self.assertIsNone(namen)
+        self.assertIn(TEXTE, grund)
+
+    def test_dienst_ist_ein_normales_modul(self):
+        self.datei("test_dienst_seite.py", KLICK.replace("import unittest", "import unittest\nfrom amw import dienst") + "# 'betrieb'\n")
+        self.assertEqual(self.wahl("amw/dienst.py"), {"test_dienst_seite"})
 
 
 class Lauf(tt.LaufGrund):
@@ -130,6 +187,41 @@ class NachRot(Lauf):
         self.assertEqual(lief, {"start", "projektweg"}, aus)                               # rot + nachgebessert, nicht das Unveränderte
         self.assertIn("rot im letzten Lauf: test_start_seite", aus)
         self.assertIn("Ran 5 tests", aus)                                                  # 3 schnelle + 2 Klick
+
+
+class TexteLauf(Lauf):
+    """A2379: im Lauf liest die Auswahl die alten Texte aus dem Basis-Stand (git) – ein neuer Schlüssel der Betrieb-Seite rechnet nur
+    deren Klick-Modul."""
+
+    def test_neuer_schluessel_nur_betrieb(self):
+        self.datei("test_schnell.py", tt.GRUEN)
+        for name in ("betrieb", "start"):
+            self.datei(f"test_{name}_seite.py", KLICK.replace("pass", f"open('lief-{name}', 'w').close()") + f"# '{name}'\n")
+        wb = os.path.join(self.ordner.name, "amw", "workbench")
+        os.makedirs(os.path.join(wb, "skript"))
+        os.makedirs(os.path.join(wb, "texte"))
+        for name, text in (("13-betrieb.js", 'function sichtBetrieb() { t("bt2_ts_neu"); }\n'),
+                           ("05-start.js", 'function sichtStart() { t("st_titel"); }\n')):
+            with open(os.path.join(wb, "skript", name), "w", encoding="utf-8") as f:
+                f.write(text)
+        texte = os.path.join(wb, "texte", "de.json")
+        with open(texte, "w", encoding="utf-8") as f:
+            json.dump({"st_titel": "Start"}, f)
+        with open(os.path.join(self.ordner.name, ".gitignore"), "w", encoding="utf-8") as f:
+            f.write("dauer.json\nlief-*\n__pycache__/\n")
+        self.git("init", "-q")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "main")
+        basis = subprocess.run(["git", "-C", self.ordner.name, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+        with open(texte, "w", encoding="utf-8") as f:
+            json.dump({"st_titel": "Start", "bt2_ts_neu": "Tagessicherung"}, f)
+        self.git("commit", "-qam", "paket")
+        with mock.patch.dict(os.environ, {"AMW_KLICK_BASIS": basis}):
+            rc, aus = self.lauf(2)
+        self.assertEqual(rc, 0, aus)
+        self.assertIn("Klick-Tests nur für geänderte Bereiche: 1 von 2", aus)
+        self.assertTrue(os.path.exists(os.path.join(self.ordner.name, "lief-betrieb")))
+        self.assertFalse(os.path.exists(os.path.join(self.ordner.name, "lief-start")))
 
 
 class BuendelNachRot(tt.LaufGrund):
