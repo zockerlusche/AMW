@@ -7,6 +7,7 @@ import http.client
 import json
 import os
 import queue
+import socket
 import tempfile
 import threading
 import time
@@ -51,6 +52,8 @@ class Strom(unittest.TestCase):
     def oeffnen(self):
         """Verbindung zum Strom: (Status, Warteschlange der Ereignisse (art, daten), Verbindung); ein Faden liest mit."""
         c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
+        c.connect()
+        self.sockel = c.sock                                                    # HTTP/1.0: getresponse gibt die Verbindung ab
         c.request("GET", "/api/strom?projekt=P")
         r = c.getresponse()
         aus: queue.Queue = queue.Queue()
@@ -131,11 +134,11 @@ class Strom(unittest.TestCase):
         self.assertEqual(strom.verbindungen(), 0)
 
     def test_abriss_wird_abgeraeumt(self):
-        _, aus, c = self.oeffnen()
+        _, aus, _ = self.oeffnen()
         self.warten_auf(aus, "hallo")
         self.assertEqual(strom.verbindungen(), 1)
-        c.sock.close()                                                          # Tab zu, Netz weg
-        c.close()
+        self.sockel.shutdown(socket.SHUT_RDWR)                                  # Tab zu, Netz weg
+        self.sockel.close()
         ende = time.time() + 5
         while strom.verbindungen() and time.time() < ende:
             time.sleep(0.05)

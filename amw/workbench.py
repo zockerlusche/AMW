@@ -1800,6 +1800,8 @@ def baue_handler(port, token, netz=None):
                         pid = self._projekt(con, q)
                     finally:
                         con.close()
+                except LookupError:
+                    return self._senden(404, {"fehler": "unbekannt"})   # Projekt gibt es nicht (mehr)
                 except kern.AmwFehler as e:
                     return self._senden(409, {"fehler": str(e)})
                 return strom.senden(self, pid)
