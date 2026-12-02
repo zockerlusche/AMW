@@ -225,7 +225,17 @@ def rechner(con):
     from . import platte
     lw = [{k: x[k] for k in ("laufwerk", "frei_gb", "gesamt_gb", "frei_prozent", "stufe")} for x in platte.laufwerke(con)]
     si = [{"name": s["name"], "zeit": s["zeit"].strftime("%Y-%m-%dT%H:%M:%S"), "bytes": s["bytes"]} for s in platte.sicherungen(hoechstens=8)]
-    return {"laufwerke": lw, "sicherungen": si, "tagessicherung": platte.tages_stand()}   # A2369: Takt der Tagessicherung
+    return {"laufwerke": lw, "sicherungen": si, "tagessicherung": platte.tages_stand(), "temp_reste": temp_kurz(platte.temp_stand())}
+
+
+def temp_kurz(t):
+    """A2370: Reste der Testläufe in %TEMP% (letzte Zählung der Ordner-Messung) – Summe und die größten Einträge für die Vorschau
+    vor dem Entfernen. None vor der ersten Zählung."""
+    from . import platte
+    if not t:
+        return None
+    return {"bytes": t.get("bytes") or 0, "anzahl": t.get("anzahl") or 0, "zeit_utc": t.get("zeit_utc"), "basis": t.get("basis"),
+            "alt_tage": platte.TEMP_ALT_TAGE, "beispiele": [{"name": x["name"], "bytes": x["bytes"]} for x in (t.get("eintraege") or [])[:8]]}
 
 
 def daten(con, pid):

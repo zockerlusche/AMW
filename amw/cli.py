@@ -2572,12 +2572,14 @@ def _lauf_ausfuehren(con, pid, a):
     frist = time.time() + a.frist * 60 if a.frist else None
     if frist:                                        # A2051: der Gesamtlauf hört kurz vorher selbst auf und hält den Stand fest
         umgebung = {**(umgebung or os.environ), "AMW_LAUF_ENDE": str(int(frist))}
+    umgebung, temp = laufdienst.temp_an(con, pid, lid, umgebung)   # A2370: eigener TEMP auf dem Platz-Laufwerk, danach weg
     try:
         # FENSTER_GEWOLLT (A1783): läuft im Terminal des Agenten und erbt dessen Konsole – ohne Konsole öffnete jedes Kind
         # (z. B. Godot_*_console.exe) ein eigenes Fenster
         proc = subprocess.Popen(befehl[0] if eins else befehl, shell=eins, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 stdin=subprocess.DEVNULL, start_new_session=os.name != "nt", env=umgebung)
     except OSError as e:
+        laufdienst.temp_weg(temp)
         betrieb.lauf_ende(con, pid, von, lid, 127, f"Start fehlgeschlagen: {e}")
         raise kern.AmwFehler(f"L{lid}: Befehl ließ sich nicht starten ({e}) – Lauf beendet")
     belegung.lauf_merken(lid, proc.pid)              # die Prozesse dieses Laufs sind angemeldet – keine Dauer-Belegung
@@ -2620,6 +2622,7 @@ def _lauf_ausfuehren(con, pid, a):
         _baum_beenden(proc)
     leser.join(timeout=10)
     belegung.lauf_vergessen(lid)
+    laufdienst.temp_weg(temp)
     rc = proc.returncode
     if ausgabe:
         ausgabe.write(f"# Ende: {time.strftime('%Y-%m-%d %H:%M:%S')} · rc {rc_grund if grund else rc}"

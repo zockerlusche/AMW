@@ -19,6 +19,8 @@
 import json
 import logging
 import os
+import re
+import shutil
 import subprocess
 import threading
 import time
@@ -34,6 +36,73 @@ def umgebung():
     """Umgebung für einen Dienst-Lauf: die des Dienstes, ohne Kennung des Agenten und ohne alles von Claude Code."""
     return {k: v for k, v in os.environ.items()
             if k not in ("AMW_AGENT", "AMW_PROJEKT") and not k.startswith("CLAUDE_CODE_") and k != "CLAUDECODE"}
+
+
+# A2370: Testläufe hinterließen ~60 GB in %TEMP% auf C: (Edge entpackt bei jedem Start nach msedge_chrome_Unpacker_*, tempfile der
+# Tests, gl-*, scoped_dir*). Jeder Lauf bekommt einen eigenen TEMP-Ordner <platz_wurzel>/tmp/L<nr> (ohne platz_wurzel: neben der
+# Datenbank) – Edge und die Tests erben TEMP/TMP –, und nach dem Lauf räumt die AMW genau diesen Ordner weg: nur Ordner, die sie selbst
+# angelegt hat (Name L<nr> und Marke darin). Ordner abgebrochener Läufe räumt die Runde des Laufdienstes nach.
+TEMP_ORDNER, TEMP_MARKE = "tmp", ".amw-lauf-temp"
+TEMP_NAME = re.compile(r"L\d+")
+
+
+def temp_wurzel(con, pid):
+    """Wo die TEMP-Ordner der Läufe eines Projekts liegen: <platz_wurzel>/tmp, sonst <Ordner der Datenbank>/tmp."""
+    try:
+        r = con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (pid,)).fetchone()
+        wurzel = str(json.loads((r[0] if r else None) or "{}").get("platz_wurzel") or "").strip()
+    except (ValueError, TypeError):
+        wurzel = ""
+    return os.path.join(wurzel or os.path.dirname(os.path.abspath(db.db_pfad())), TEMP_ORDNER)
+
+
+def temp_an(con, pid, lid, env=None):
+    """Eigener TEMP-Ordner für Lauf `lid`: anlegen (mit Marke), TEMP/TMP/TMPDIR in die Umgebung. Rückgabe (Umgebung, Ordner) –
+    geht der Ordner nicht anzulegen, bleibt die Umgebung, wie sie war (Ordner None): der Lauf rechnet trotzdem."""
+    env = dict(os.environ if env is None else env)
+    ordner = os.path.join(temp_wurzel(con, pid), f"L{lid}")
+    try:
+        os.makedirs(ordner, exist_ok=True)
+        with open(os.path.join(ordner, TEMP_MARKE), "w", encoding="utf-8") as f:
+            f.write(f"L{lid}\n")
+    except OSError as e:
+        log.warning("L%s: eigener TEMP-Ordner %s geht nicht anzulegen: %s", lid, ordner, e)
+        return env, None
+    for k in ("TEMP", "TMP", "TMPDIR"):
+        env[k] = ordner
+    return env, ordner
+
+
+def temp_weg(ordner, versuche=5):
+    """Den TEMP-Ordner eines Laufs wegräumen – nur einen, den die AMW selbst angelegt hat (Name L<nr>, Marke darin). Ein Browser
+    gibt seine Dateien manchmal erst kurz nach dem Ende frei: einige Versuche. Rückgabe: True, wenn er weg ist."""
+    if not ordner or not TEMP_NAME.fullmatch(os.path.basename(os.path.normpath(ordner))) \
+            or not os.path.isfile(os.path.join(ordner, TEMP_MARKE)):
+        return False
+    for i in range(versuche):
+        shutil.rmtree(ordner, ignore_errors=True)
+        if not os.path.exists(ordner):
+            return True
+        if i + 1 < versuche:
+            time.sleep(min(2, 0.2 * (i + 1)))
+    log.info("TEMP-Ordner %s noch nicht ganz weg (Dateien belegt) – die Runde des Laufdienstes räumt ihn nach", ordner)
+    return False
+
+
+def temp_aufraeumen(con):
+    """Liegengebliebene TEMP-Ordner beendeter Läufe (Dienst neu, Abbruch, Datei belegt) wegräumen. Rückgabe: Zahl der Ordner."""
+    offen = {r[0] for r in con.execute("SELECT id FROM lauf WHERE status IN ('angemeldet', 'laeuft')")}
+    wurzeln = {temp_wurzel(con, pid) for (pid,) in con.execute("SELECT id FROM projekt").fetchall()}
+    n = 0
+    for w in sorted(wurzeln):
+        try:
+            eintraege = list(os.scandir(w))
+        except OSError:
+            continue
+        for e in eintraege:
+            if e.is_dir(follow_symlinks=False) and TEMP_NAME.fullmatch(e.name) and int(e.name[1:]) not in offen and temp_weg(e.path, 1):
+                n += 1
+    return n
 
 
 FRIST_GESAMTLAUF_MIN = 60
@@ -241,7 +310,7 @@ def rechnen(lid):
         gesamt = ist_gesamtlauf(con, l["projekt_id"], befehl, l["beschreibung"])
         frist_min = l["frist_min"] or (gesamtlauf_frist(con, l["projekt_id"]) if gesamt else None)
         frist = time.time() + frist_min * 60 if frist_min else None
-        env = umgebung()
+        env, temp = temp_an(con, l["projekt_id"], lid, umgebung())   # A2370: eigener TEMP auf dem Platz-Laufwerk
         if frist:                                       # A2051: der Gesamtlauf hört kurz vorher selbst auf
             env["AMW_LAUF_ENDE"] = str(int(frist))
         try:
@@ -250,6 +319,7 @@ def rechnen(lid):
                                         stdout=aus, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
                                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), start_new_session=os.name != "nt")
         except OSError as e:
+            temp_weg(temp)
             _abschliessen(con, l, 127, pfad, f"Start fehlgeschlagen: {e}")
             return
         belegung.lauf_merken(lid, proc.pid)
@@ -272,6 +342,7 @@ def rechnen(lid):
                     pass
                 break
         belegung.lauf_vergessen(lid)
+        temp_weg(temp)
         rc = rc_grund if grund else proc.returncode
         neu = None
         if gesamt and rc == RC_FRIST:                   # A2279: vor dem Abschluss einreihen – sonst sind die Gründe auf L<lid> schon erledigt
@@ -307,6 +378,7 @@ def aufpassen(lid, prozess_id):
             time.sleep(PRUEF_S)
         l = con.execute("SELECT * FROM lauf WHERE id = ?", (lid,)).fetchone()
         belegung.lauf_vergessen(lid)
+        temp_weg(os.path.join(temp_wurzel(con, l["projekt_id"]), f"L{lid}"))   # A2370
         if l["status"] == "laeuft":
             _abschliessen(con, l, None, ergebnis_pfad(l), rc_bekannt=False)
     finally:
@@ -371,4 +443,10 @@ class Laufdienst:
                     pfad = ergebnis_pfad(l)
                     _abschliessen(self.con, l, None, pfad, "Dienst neu gestartet, der Befehl lief nicht mehr", rc_bekannt=False)
                     ereignisse.append(f"L{lid}: nach Neustart beendet (Befehl lief nicht mehr)")
+        try:                                             # A2370: TEMP-Ordner beendeter Läufe, die beim Ende noch belegt waren
+            n = temp_aufraeumen(self.con)
+            if n:
+                ereignisse.append(f"{n} TEMP-Ordner beendeter Läufe weggeräumt")
+        except Exception as e:                           # noqa: BLE001 – nie die Übernahme aufhalten
+            log.warning("TEMP-Ordner: %s: %s", type(e).__name__, e)
         return ereignisse

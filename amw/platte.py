@@ -6,6 +6,7 @@ werden nach der Regel die neuesten Sicherungen (Einstellung sicherungen_behalten
 letzte Sicherung davor; alles andere ist ein Vorschlag.
 """
 import datetime
+import fnmatch
 import json
 import os
 import re
@@ -376,7 +377,123 @@ def messen(con, jetzt=None):
         claude_messen(con, jetzt=jetzt)                   # A1779: Claude-Ablagen gleich mit
     except Exception:                                     # nie die Messung der Projektordner stören
         pass
+    try:
+        temp_messen(jetzt=jetzt)                          # A2370: Reste der Testläufe in %TEMP%
+    except Exception:                                     # nie die Messung der Projektordner stören
+        pass
     return n + 1
+
+
+# A2370: Reste früherer Testläufe in %TEMP% des Benutzers (vor A2370 schrieben Edge und die Tests dorthin). Die AMW zeigt sie unter
+# Betrieb › Rechner; entfernen nur der Mensch per Knopf mit Vorschau – nur Einträge mit diesen Mustern, älter als TEMP_ALT_TAGE.
+TEMP_MUSTER = ("msedge_chrome_Unpacker_BeginUnzipping*", "tmp*", "gl-*", "scoped_dir*")
+TEMP_ALT_TAGE = 2
+TEMP_VORSCHAU = 200                                       # so viele Einträge (die größten) gehen in die Vorschau
+
+
+def temp_basis():
+    """%TEMP% des Benutzers (AMW_TEMP_BASIS: Tests, tests/abschotten.py – nie das echte)."""
+    import tempfile
+    return os.environ.get("AMW_TEMP_BASIS") or tempfile.gettempdir()
+
+
+def _sekunden(jetzt):
+    if jetzt is None:
+        return time.time()
+    return jetzt.timestamp() if isinstance(jetzt, datetime.datetime) else float(jetzt)
+
+
+def _temp_rest(e, jetzt_s):
+    """(Bytes, Tage) eines Eintrags in %TEMP%, wenn er einem Muster folgt und alt genug ist – sonst None."""
+    if not any(fnmatch.fnmatch(e.name.lower(), m.lower()) for m in TEMP_MUSTER):
+        return None
+    try:
+        st = e.stat(follow_symlinks=False)
+    except OSError:
+        return None
+    tage = (jetzt_s - st.st_mtime) / 86400
+    if tage < TEMP_ALT_TAGE or e.is_symlink():
+        return None
+    groesse = _ordnergroesse(e.path)[0] if e.is_dir(follow_symlinks=False) else st.st_size
+    return groesse, int(tage)
+
+
+def temp_reste(basis=None, jetzt=None):
+    """Was sich in %TEMP% entfernen ließe: {basis, bytes, anzahl, eintraege: [{name, bytes, tage}] (die größten zuerst), zeit_utc}."""
+    basis, jetzt_s = basis or temp_basis(), _sekunden(jetzt)
+    eintraege = []
+    try:
+        liste = list(os.scandir(basis))
+    except OSError:
+        liste = []
+    for e in liste:
+        r = _temp_rest(e, jetzt_s)
+        if r:
+            eintraege.append({"name": e.name, "bytes": r[0], "tage": r[1]})
+    eintraege.sort(key=lambda x: (-x["bytes"], x["name"]))
+    return {"basis": basis, "bytes": sum(x["bytes"] for x in eintraege), "anzahl": len(eintraege), "eintraege": eintraege,
+            "zeit_utc": datetime.datetime.fromtimestamp(jetzt_s, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+
+
+def _temp_datei():
+    return os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "amw", "temp_reste.json")
+
+
+def _temp_schreiben(erg):
+    try:
+        os.makedirs(os.path.dirname(_temp_datei()), exist_ok=True)
+        tmp = f"{_temp_datei()}.{os.getpid()}.tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(dict(erg, eintraege=erg["eintraege"][:TEMP_VORSCHAU]), f, ensure_ascii=False)
+        os.replace(tmp, _temp_datei())
+    except OSError:
+        pass
+
+
+def temp_messen(basis=None, jetzt=None):
+    """Zählt die Reste (dauert bei vielen Ordnern: im Faden der Ordner-Messung) und merkt sie für die Seite. Rückgabe: das Ergebnis."""
+    erg = temp_reste(basis, jetzt)
+    _temp_schreiben(erg)
+    return erg
+
+
+def temp_stand():
+    """Letztes Ergebnis von temp_messen() ({} vor der ersten Messung) – das zeigt Betrieb › Rechner."""
+    try:
+        with open(_temp_datei(), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def temp_entfernen(basis=None, namen=None, jetzt=None):
+    """Der Mensch hat auf „Entfernen“ gedrückt (nach der Vorschau): diese Einträge – None: alle, die die Vorschau zählt – aus %TEMP%
+    entfernen. Jeder wird jetzt noch einmal geprüft (Name ohne Pfad, Muster, älter als TEMP_ALT_TAGE). Danach neu zählen.
+    Läuft im Faden (viele Ordner dauern). Rückgabe: {entfernt, bytes, uebrig}."""
+    basis, jetzt_s = basis or temp_basis(), _sekunden(jetzt)
+    try:
+        da = {e.name: e for e in os.scandir(basis)}
+    except OSError:
+        da = {}
+    wahl = da.keys() if namen is None else [n for n in dict.fromkeys(namen) if isinstance(n, str) and n in da]
+    entfernt = frei = 0
+    for name in list(wahl):
+        e = da[name]
+        r = _temp_rest(e, jetzt_s)
+        if not r:
+            continue
+        if e.is_dir(follow_symlinks=False):
+            shutil.rmtree(e.path, ignore_errors=True)
+        else:
+            try:
+                os.remove(e.path)
+            except OSError:
+                pass
+        if not os.path.lexists(e.path):
+            entfernt += 1
+            frei += r[0]
+    erg = temp_messen(basis, jetzt)
+    return {"entfernt": entfernt, "bytes": frei, "uebrig": erg["anzahl"]}
 
 
 def faellig(con, jetzt=None):

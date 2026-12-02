@@ -206,8 +206,26 @@ class AlteReste(unittest.TestCase):
 
 class Knopf(unittest.TestCase):
     def test_nur_der_mensch_am_pc(self):
-        from amw import benutzer
+        from amw import aktionen, benutzer
         self.assertEqual(benutzer.klasse("/api/temp_reste/entfernen"), "system")                 # wie /api/archivieren
+        with mock.patch.object(platte, "temp_entfernen") as weg:
+            with self.assertRaises(aktionen.Ungueltig):
+                aktionen._ausfuehren(None, 1, "/api/temp_reste/entfernen", {}, kanal="netz")
+            self.assertEqual(aktionen._ausfuehren(None, 1, "/api/temp_reste/entfernen", {}, kanal="seite"), {"unterwegs": True})
+            for _ in range(50):
+                if weg.called:
+                    break
+                time.sleep(0.05)
+            weg.assert_called_once_with()
+
+    def test_betrieb_rechner_zeigt_summe_und_vorschau(self):
+        from amw import betrieb_seite
+        self.assertIsNone(betrieb_seite.temp_kurz({}))
+        t = {"bytes": 3 * 2 ** 30, "anzahl": 12, "zeit_utc": "2026-12-02T05:00:00Z", "basis": "C:\\\\T",
+             "eintraege": [{"name": f"tmp{i}", "bytes": 100 - i, "tage": 3} for i in range(12)]}
+        k = betrieb_seite.temp_kurz(t)
+        self.assertEqual((k["bytes"], k["anzahl"], k["alt_tage"], len(k["beispiele"])), (3 * 2 ** 30, 12, 2, 8))
+        self.assertEqual(k["beispiele"][0], {"name": "tmp0", "bytes": 100})
 
 
 if __name__ == "__main__":
