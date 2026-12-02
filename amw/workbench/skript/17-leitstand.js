@@ -187,7 +187,9 @@ function lsTeamDaten(d, l, s) {
 }
 function lsTeamStatus(a, x) {
   const T = x.team, P = T.pakete || {}, min = z => Math.max(0, Math.round((Date.now() - Date.parse(z)) / 60000));
-  if (a.zustand !== "aktiv") return a.soll === "an" ? { s: t("beendet_soll"), f: "b" } : { s: t(a.arbeitsweise === "chat" ? "lt_s_chat_zu" : "lt_s_aus"), f: "" };
+  const wartet = a.wartet_auf || [], wartetText = wartet.length ? t("lst_wartet_auf", { x: wartet.map(w => w === "Entwickler" ? t("lst_dich") : w).join(", ") }) : null;
+  if (a.zustand !== "aktiv") return a.soll === "an" ? { s: t("beendet_soll"), f: "b", neben: wartetText }   /* A2006: auf wen er wartet, auch ohne Sitzung */
+    : { s: t(a.arbeitsweise === "chat" ? "lt_s_chat_zu" : "lt_s_aus"), f: "", neben: wartetText };
   if (x.halt) return { s: t("lt_s_pausiert"), f: "b" };
   if (!a.aktiv_arbeitet && a.aktiv_seit && min(a.aktiv_seit) >= (T.ruhe_min || 15)) return { s: t("lt_s_still", { x: lsDauer(min(a.aktiv_seit)) }), f: "b" };
   const m = (a.taetigkeit || "").match(/^L(\d+)\b/), lf = m ? (T.laeufe || []).find(y => y.id === +m[1]) : null;
@@ -200,8 +202,7 @@ function lsTeamStatus(a, x) {
   if (lf) return { s: t("lt_s_lauf", { l: lf.id }), f: "g", paket };
   if (a.gerade_aufgabe && a.gerade_gebaut) return { s: t("lst_gebaut_" + a.gerade_gebaut), f: "", paket };   /* A2168: gebaut, wartet auf … */
   if (paket && P[paket]?.buendel) return { s: t("lt_s_buendel"), f: "", paket };
-  const wartet = a.wartet_auf || [];
-  if (!paket && wartet.length) return { s: t("lst_wartet_auf", { x: wartet.map(w => w === "Entwickler" ? t("lst_dich") : w).join(", ") }), f: "b" };
+  if (!paket && wartetText) return { s: wartetText, f: "b" };
   if (a.ereignis === "arbeitet" || a.aktiv_arbeitet) return { s: paket ? t("lt_s_baut", { a: paket }) : t("lt_s_arbeitet"), f: "g", paket };
   if (paket && P[paket]?.status === "laeuft") return { s: t("lt_s_frei_offen", { a: paket }), f: "", paket };
   if (a.arbeitsweise === "chat") return { s: t("lt_s_chat"), f: "" };
@@ -241,7 +242,7 @@ function lsTeamHoehe(gruppen) {
 function lsTeam(x, hoehe) {
   if (!x) return el("section", { class: "karte ls-team platz" });
   const gruppen = lsTeamZeilen(x), n = gruppen.reduce((s, [, z]) => s + z.length, 0), handy = matchMedia("(max-width: 760px)").matches;
-  return el("section", { class: "karte ls-team", style: handy ? null : `height:${Math.max(484, hoehe || 0)}px` }, el("div", { class: "ls-team-kopf" }, el("span", { class: "ls-lbl" }, t("lt_titel"), el("b", {}, String(n)))),
+  return el("section", { class: "karte ls-team ls-innen", style: handy ? null : `height:${Math.max(484, hoehe || 0)}px` }, el("div", { class: "ls-team-kopf" }, el("span", { class: "ls-lbl" }, t("lt_titel"), el("b", {}, String(n)))),
     el("div", { id: "team", class: "ls-agenten" }, ...gruppen.flatMap(([g, z]) => [el("div", { class: "ls-grp" }, g), ...z])));
 }
 function lsFortschritt(f) {
@@ -651,7 +652,8 @@ const LS_RUHE_MS = 150, LS_TIEFE = 8;
 /* Einheiten werden nur als Ganzes getauscht, nie innen: ihre Knöpfe greifen auf die eigene Karte bzw. Zeile zu (L4761: ein neuer
    „Parken“-Knopf in einer alten Karte versteckte die neue, unsichtbare Karte) – Karten, Zeilen von „Für dich“, Knöpfe, Links. */
 const LS_EINHEIT_TAG = new Set(["BUTTON", "A", "LABEL", "SUMMARY", "INPUT", "SELECT", "TEXTAREA", "FORM"]);
-const lsEinheit = x => LS_EINHEIT_TAG.has(x.nodeName) || [...x.classList].some(k => k === "karte" || k.endsWith("-karte") || k === "ls-linie" || k.startsWith("fd-"));
+const lsEinheit = x => LS_EINHEIT_TAG.has(x.nodeName) || (!x.classList.contains("ls-innen")    /* A2373: ein Rahmen aus Einheiten (Team) tauscht innen */
+  && [...x.classList].some(k => k === "karte" || k.endsWith("-karte") || k === "ls-linie" || k.startsWith("fd-")));
 /* TH156 Regel 10 (W2530): was der Mensch bearbeitet, bleibt stehen, bis er fertig ist – ein Teil mit Fokus in einem Feld oder mit
    geänderter Eingabe (Text, Auswahl, Haken; el() setzt Startwerte als Attribut) wird im Takt nicht getauscht – gesperrte Felder zählen
    nicht (schon abgeschickt, z. B. eine Rückfrage: die Karte muss frisch kommen, damit „Parken“ wieder frei wird). Wird ein Teil getauscht,
