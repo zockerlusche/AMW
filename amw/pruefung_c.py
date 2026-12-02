@@ -298,8 +298,13 @@ NICHT_GEFUNDEN = re.compile(r"(konnte nicht gefunden werden|ist entweder falsch 
 
 def _laufen(q, befehl, frist, werkzeuge=None, extra=None):
     from . import arbeiter
+    from . import laufdienst
     umgebung = dict(arbeiter.umgebung(q, werkzeuge=werkzeuge), **(extra or {}))
-    r = abnahme.ausfuehren(befehl, q["klon"], umgebung, frist)   # dieselbe Umgebung wie der Arbeiter
+    umgebung, temp = laufdienst.temp_bei(os.path.dirname(q["klon"]), umgebung)   # A2370: TEMP im Prüfordner, nie %TEMP% auf C:
+    try:
+        r = abnahme.ausfuehren(befehl, q["klon"], umgebung, frist)   # dieselbe Umgebung wie der Arbeiter
+    finally:
+        laufdienst.temp_weg(temp)
     nicht_da = r["rc"] not in (0, None) and NICHT_GEFUNDEN.search((r.get("ausgabe") or "")[:600])
     if r.get("fehler") or r["zeitlimit"] or r["rc"] in TECHNIK_RC or r["rc"] is None or nicht_da:
         r["befund"] = "C/technik"

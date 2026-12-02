@@ -43,7 +43,7 @@ def umgebung():
 # Datenbank) – Edge und die Tests erben TEMP/TMP –, und nach dem Lauf räumt die AMW genau diesen Ordner weg: nur Ordner, die sie selbst
 # angelegt hat (Name L<nr> und Marke darin). Ordner abgebrochener Läufe räumt die Runde des Laufdienstes nach.
 TEMP_ORDNER, TEMP_MARKE = "tmp", ".amw-lauf-temp"
-TEMP_NAME = re.compile(r"L\d+")
+TEMP_NAME = re.compile(r"L\d+|lauf-temp")              # L<nr>: Lauf der Schlange; lauf-temp: im Prüfordner der Prüfung C
 
 
 def temp_wurzel(con, pid):
@@ -59,14 +59,22 @@ def temp_wurzel(con, pid):
 def temp_an(con, pid, lid, env=None):
     """Eigener TEMP-Ordner für Lauf `lid`: anlegen (mit Marke), TEMP/TMP/TMPDIR in die Umgebung. Rückgabe (Umgebung, Ordner) –
     geht der Ordner nicht anzulegen, bleibt die Umgebung, wie sie war (Ordner None): der Lauf rechnet trotzdem."""
+    return _temp_anlegen(os.path.join(temp_wurzel(con, pid), f"L{lid}"), env)
+
+
+def temp_bei(eltern, env=None):
+    """Eigener TEMP-Ordner <eltern>/lauf-temp (Prüfung C: im Prüfordner auf dem Datenlaufwerk). Rückgabe wie temp_an."""
+    return _temp_anlegen(os.path.join(eltern, "lauf-temp"), env)
+
+
+def _temp_anlegen(ordner, env):
     env = dict(os.environ if env is None else env)
-    ordner = os.path.join(temp_wurzel(con, pid), f"L{lid}")
     try:
         os.makedirs(ordner, exist_ok=True)
         with open(os.path.join(ordner, TEMP_MARKE), "w", encoding="utf-8") as f:
-            f.write(f"L{lid}\n")
+            f.write("AMW\n")
     except OSError as e:
-        log.warning("L%s: eigener TEMP-Ordner %s geht nicht anzulegen: %s", lid, ordner, e)
+        log.warning("Eigener TEMP-Ordner %s geht nicht anzulegen: %s", ordner, e)
         return env, None
     for k in ("TEMP", "TMP", "TMPDIR"):
         env[k] = ordner
@@ -100,7 +108,8 @@ def temp_aufraeumen(con):
         except OSError:
             continue
         for e in eintraege:
-            if e.is_dir(follow_symlinks=False) and TEMP_NAME.fullmatch(e.name) and int(e.name[1:]) not in offen and temp_weg(e.path, 1):
+            if e.is_dir(follow_symlinks=False) and re.fullmatch(r"L\d+", e.name) and int(e.name[1:]) not in offen \
+                    and temp_weg(e.path, 1):
                 n += 1
     return n
 

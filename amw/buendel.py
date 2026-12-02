@@ -567,8 +567,12 @@ def gesamtlauf_rechnen(con, pid, ziel, sha, titel, aufgabe, warte=None, frist_s=
             aus.flush()
             try:
                 env = dict(laufdienst.umgebung(), **klick)
-                rc = subprocess.run(befehl[0], shell=True, cwd=ziel, env=env, stdout=aus, stderr=subprocess.STDOUT,
-                                    stdin=subprocess.DEVNULL, timeout=frist_s, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).returncode
+                env, temp = laufdienst.temp_an(con, pid, lid, env)     # A2370: eigener TEMP am festen Ort, danach weg
+                try:
+                    rc = subprocess.run(befehl[0], shell=True, cwd=ziel, env=env, stdout=aus, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                                        timeout=frist_s, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).returncode
+                finally:
+                    laufdienst.temp_weg(temp)
             except subprocess.TimeoutExpired:
                 rc = 124
         betrieb.lauf_ende(con, pid, agent, lid, rc, f"rc {rc} · {stand} · Ausgabe: {pfad}"[:500])

@@ -69,10 +69,15 @@ class Grund(unittest.TestCase):
     def wurzel(self):
         return os.path.join(self.plaetze, "tmp")
 
+    def an(self, lid, env=None):
+        env, ordner = laufdienst.temp_an(self.con, self.pid, lid, env)
+        assert ordner is not None
+        return env, ordner
+
 
 class Laufordner(Grund):
     def test_eigener_temp_je_lauf_auf_dem_platz_laufwerk(self):
-        env, ordner = laufdienst.temp_an(self.con, self.pid, 7, {"PATH": "x"})
+        env, ordner = self.an(7, {"PATH": "x"})
         self.assertEqual(ordner, os.path.join(self.wurzel(), "L7"))
         self.assertTrue(os.path.isdir(ordner))
         self.assertEqual((env["TEMP"], env["TMP"], env["TMPDIR"], env["PATH"]), (ordner, ordner, ordner, "x"))
@@ -80,11 +85,11 @@ class Laufordner(Grund):
     def test_ohne_platz_wurzel_neben_der_datenbank(self):
         with db.schreiben(self.con):
             self.con.execute("UPDATE projekt SET einstellungen = '{}' WHERE id = ?", (self.pid,))
-        _, ordner = laufdienst.temp_an(self.con, self.pid, 8)
+        _, ordner = self.an(8)
         self.assertEqual(ordner, os.path.join(self.ordner.name, "tmp", "L8"))
 
     def test_weg_raeumt_nur_den_selbst_angelegten_ordner(self):
-        _, ordner = laufdienst.temp_an(self.con, self.pid, 9)
+        _, ordner = self.an(9)
         os.makedirs(os.path.join(ordner, "tmpabc", "edge"))
         self.assertTrue(laufdienst.temp_weg(ordner))
         self.assertFalse(os.path.exists(ordner))
@@ -92,7 +97,7 @@ class Laufordner(Grund):
         os.makedirs(fremd)
         self.assertFalse(laufdienst.temp_weg(fremd))
         self.assertTrue(os.path.isdir(fremd))
-        _, ordner = laufdienst.temp_an(self.con, self.pid, 11)
+        _, ordner = self.an(11)
         anders = os.path.join(self.wurzel(), "anders")
         os.rename(ordner, anders)                                                     # Marke da, Name passt nicht
         self.assertFalse(laufdienst.temp_weg(anders))
@@ -104,9 +109,54 @@ class Laufordner(Grund):
         with db.schreiben(self.con):
             self.con.execute("UPDATE lauf SET status = 'fertig' WHERE id = ?", (fertig,))
             self.con.execute("UPDATE lauf SET status = 'laeuft' WHERE id = ?", (laeuft,))
-        a, b = laufdienst.temp_an(self.con, self.pid, fertig)[1], laufdienst.temp_an(self.con, self.pid, laeuft)[1]
+        a, b = self.an(fertig)[1], self.an(laeuft)[1]
         self.assertEqual(laufdienst.temp_aufraeumen(self.con), 1)
         self.assertEqual((os.path.exists(a), os.path.exists(b)), (False, True))
+
+    def test_pruefung_c_temp_im_pruefordner(self):
+        pruef = os.path.join(self.ordner.name, "pruefung", "abnahme", "x")
+        env, ordner = laufdienst.temp_bei(pruef, {})
+        self.assertEqual((ordner, env["TEMP"]), (os.path.join(pruef, "lauf-temp"),) * 2)
+        self.assertTrue(laufdienst.temp_weg(ordner))
+
+    def test_pruefung_c_laeuft_mit_eigenem_temp_und_raeumt_ihn_weg(self):
+        from amw import pruefung_c
+        klon = os.path.join(self.ordner.name, "pruefung", "abnahme", "x", "stand")
+        os.makedirs(klon)
+        sah = {}
+
+        def ausfuehren(befehl, ordner, umgebung, frist):
+            sah["temp"] = umgebung["TEMP"]
+            sah["da"] = os.path.isdir(umgebung["TEMP"])
+            return {"rc": 0, "zeitlimit": False, "ausgabe": "OK"}
+        with mock.patch("amw.arbeiter.umgebung", return_value={"PATH": "x"}), mock.patch.object(pruefung_c.abnahme, "ausfuehren", ausfuehren):
+            r = pruefung_c._laufen({"klon": klon}, "python -m unittest", 60)
+        self.assertIsNone(r["befund"])
+        self.assertEqual((sah["temp"], sah["da"]), (os.path.join(os.path.dirname(klon), "lauf-temp"), True))
+        self.assertFalse(os.path.exists(sah["temp"]))
+
+    def test_buendel_gesamtlauf_mit_eigenem_temp(self):
+        from amw import buendel
+        sah = {}
+
+        def run(befehl, **k):
+            sah["temp"] = k["env"]["TEMP"]
+            sah["da"] = os.path.isdir(k["env"]["TEMP"])
+            return mock.Mock(returncode=0)
+        baum = os.path.join(self.ordner.name, "baum")
+        os.makedirs(baum)
+        with mock.patch.object(buendel, "einstellungen", return_value={"gesamtlauf_befehl": "python -m amw.testlauf"}), \
+                mock.patch.object(betrieb, "pruefstand", return_value=("main", "c" * 40, True)), \
+                mock.patch.object(betrieb, "lauf_uebernehmen", return_value=True), \
+                mock.patch.object(buendel.subprocess, "run", run):
+            lid = betrieb.lauf_start(self.con, self.pid, "TL", "x", warten=True, speicher_frei=32.0, braucht_gb=1, waechter=TOT)
+            with db.schreiben(self.con):
+                self.con.execute("UPDATE lauf SET status = 'laeuft' WHERE id = ?", (lid,))
+            with mock.patch.object(betrieb, "lauf_start", return_value=lid):
+                rc, _, grund = buendel.gesamtlauf_rechnen(self.con, self.pid, baum, "c" * 40, "Bündel", None, lambda s: None)
+        self.assertEqual((rc, grund), (0, None))
+        self.assertEqual((sah["temp"], sah["da"]), (os.path.join(self.wurzel(), f"L{lid}"), True))
+        self.assertFalse(os.path.exists(sah["temp"]))
 
 
 class EchterLauf(Grund):
@@ -224,6 +274,7 @@ class Knopf(unittest.TestCase):
         t = {"bytes": 3 * 2 ** 30, "anzahl": 12, "zeit_utc": "2026-12-02T05:00:00Z", "basis": "C:\\\\T",
              "eintraege": [{"name": f"tmp{i}", "bytes": 100 - i, "tage": 3} for i in range(12)]}
         k = betrieb_seite.temp_kurz(t)
+        assert k is not None
         self.assertEqual((k["bytes"], k["anzahl"], k["alt_tage"], len(k["beispiele"])), (3 * 2 ** 30, 12, 2, 8))
         self.assertEqual(k["beispiele"][0], {"name": "tmp0", "bytes": 100})
 
