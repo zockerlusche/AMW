@@ -1,0 +1,59 @@
+{
+ "titel": "Usage: cost, waiting and limits",
+ "kurz": "Operations › Usage brings together everything the AMW measures: what a package cost, how long packages wait, when a limit hit and which model suits which work.",
+ "brauchst": [],
+ "schritte": [
+  {
+   "titel": "Choose a period",
+   "text": "Pick “7 days” or “30 days” above the overview. Cards and tables count only this period; fit counts all measurements.",
+   "bilder": []
+  },
+  {
+   "titel": "Choose a part",
+   "text": "“Packages” shows cost per package, “Agents” the total per agent, “Waiting” waiting time by reason, “Limits” the limit events and “Fit” the measured models per package type.",
+   "bilder": []
+  },
+  {
+   "titel": "Open a package",
+   "text": "Clicking a package shows its tokens: input, cache write, cache read, output and thinking.",
+   "bilder": []
+  },
+  {
+   "titel": "Enable more projects for limits (optional)",
+   "text": "The AMW shows limits of other projects only once you enable them: `amw pc einstellen limit_projekte=AMW,GlassWorld`. Only you can do this.",
+   "bilder": []
+  }
+ ],
+ "werte": [],
+ "fehler": [
+  [
+   "“gap” instead of a number",
+   "The value was not measured; it is not 0. A window only reports its cost counter, so tokens and turns are missing there."
+  ],
+  [
+   "“too few” under fit",
+   "There are not enough packages for this row yet; it counts from the number given."
+  ],
+  [
+   "A project is missing under limits",
+   "It is not enabled; it is named below the table."
+  ]
+ ],
+ "danach": [],
+ "fragen": [
+  [
+   "What do headless and window mean?",
+   "Headless packages run without a window on an AMW workstation and report every run with all tokens. Windows are agents working in their own window; for them the AMW only knows the cost counter."
+  ],
+  [
+   "What does “cache read” mean?",
+   "The share of input the model read from its cache. A high share is cheaper."
+  ],
+  [
+   "Where is the headless share?",
+   "As a card at the top of Usage, with a target of at least 50 %."
+  ]
+ ],
+ "thema": "verbrauch",
+ "sprache": "en"
+}
