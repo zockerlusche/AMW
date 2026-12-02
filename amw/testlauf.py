@@ -135,11 +135,12 @@ def geaendert_seit(basis, wurzel="."):
     """Dateien, die seit der gemeinsamen Basis mit `basis` geändert sind (git) – None, wenn git es nicht sagen kann."""
     try:
         mb = subprocess.run(["git", "-C", wurzel, "merge-base", basis, "HEAD"], capture_output=True, text=True, timeout=60,
-                            stdin=subprocess.DEVNULL)
+                            stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         if mb.returncode != 0 or not mb.stdout.strip():
             return None
         r = subprocess.run(["git", "-C", wurzel, "diff", "--name-only", mb.stdout.strip(), "HEAD"], capture_output=True, text=True,
-                           timeout=60, stdin=subprocess.DEVNULL, encoding="utf-8", errors="replace")
+                           timeout=60, stdin=subprocess.DEVNULL, encoding="utf-8", errors="replace",
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except (OSError, subprocess.SubprocessError):
         return None
     return [z.strip() for z in r.stdout.splitlines() if z.strip()] if r.returncode == 0 else None
