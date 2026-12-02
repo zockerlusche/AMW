@@ -234,7 +234,7 @@ def temp_kurz(con, pid):
     bis zur nächsten Runde des Laufdienstes). Nur der Wert: die AMW räumt selbst."""
     from . import laufdienst, platte
     ordner = laufdienst.temp_wurzel(con, pid)
-    return {"bytes": platte._ordnergroesse(ordner)[0] if os.path.isdir(ordner) else 0, "ordner": ordner}
+    return {"bytes": platte._schnell(ordner) if os.path.isdir(ordner) else 0, "ordner": ordner}
 
 
 def daten(con, pid):

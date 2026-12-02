@@ -385,10 +385,12 @@ def messen(con, jetzt=None):
 # löscht (laufdienst.temp_weg). Die Altlast aus der Zeit davor in %TEMP% des Benutzers räumt die AMW EINMAL selbst und komplett:
 # alle Ordner, die eindeutig von Läufen stammen (ALTLAST); Fremdes bleibt liegen. Betrieb › Rechner zeigt nur die Größe des
 # TEMP-Orts des Projekts.
-TEMP_MUSTER = ("msedge_chrome_Unpacker_BeginUnzipping*", "tmp*", "gl-*", "scoped_dir*", "amw-test-lokal-*")   # sieht nach Lauf aus
-ALTLAST = (re.compile(r"msedge_chrome_Unpacker_BeginUnzipping\d+_\d+"),     # Edge entpackt bei jedem Start der Klick-Tests
-           re.compile(r"tmp[a-z0-9_]{8}"),                                    # tempfile der Tests (mkdtemp ohne Vorsilbe)
-           re.compile(r"amw-test-lokal-[a-z0-9_]{8}"))                        # tests/abschotten.py
+TEMP_MUSTER = ("msedge*", "HeadlessEdge*", "HeadlessChrome*", "tmp*", "gl-*", "scoped_dir*", "amw-test-lokal-*")   # sieht nach Lauf aus
+# Edge der Klick-Tests (headless, per taskkill beendet – räumt nicht auf): Entpack-, Abruf- und Profilordner (02.12.: 7287
+# msedge_url_fetcher_* mit 20,5 GB, 408 Entpackordner, 683 scoped_dir*, 35 HeadlessEdge*); tempfile der Tests; tests/abschotten.py
+ALTLAST = (re.compile(r"msedge_chrome_Unpacker_BeginUnzipping\d+_\d+"), re.compile(r"msedge_url_fetcher_\d+_\d+"),
+           re.compile(r"scoped_dir\d+_\d+"), re.compile(r"HeadlessEdge\d+"),
+           re.compile(r"tmp[a-z0-9_]{8}"), re.compile(r"amw-test-lokal-[a-z0-9_]{8}"))
 
 
 def temp_basis():
@@ -403,9 +405,29 @@ def _sekunden(jetzt):
     return jetzt.timestamp() if isinstance(jetzt, datetime.datetime) else float(jetzt)
 
 
+def _schnell(pfad):
+    """Bytes eines Ordners über os.scandir – unter Windows kommt die Größe aus dem Verzeichnis-Eintrag, ohne stat je Datei
+    (02.12.: %TEMP% mit 57 GB in Minuten statt über 30 min)."""
+    summe, offen = 0, [pfad]
+    while offen:
+        try:
+            with os.scandir(offen.pop()) as it:
+                for e in it:
+                    try:
+                        if e.is_dir(follow_symlinks=False):
+                            offen.append(e.path)
+                        elif not e.is_symlink():
+                            summe += e.stat(follow_symlinks=False).st_size
+                    except OSError:
+                        continue
+        except OSError:
+            continue
+    return summe
+
+
 def _groesse(e):
     try:
-        return _ordnergroesse(e.path)[0] if e.is_dir(follow_symlinks=False) else e.stat(follow_symlinks=False).st_size
+        return _schnell(e.path) if e.is_dir(follow_symlinks=False) else e.stat(follow_symlinks=False).st_size
     except OSError:
         return 0
 
@@ -491,7 +513,7 @@ def altlast_raeumen(con=None, basis=None, jetzt=None, log=None):
         elif any(fnmatch.fnmatch(e.name.lower(), m.lower()) for m in TEMP_MUSTER):
             fremd.append(e)
     groessen = {e.name: _groesse(e) for e in weg + fremd}
-    vorher = _ordnergroesse(basis)[0]
+    vorher = _schnell(basis)
     stempel = datetime.datetime.fromtimestamp(jetzt_s).strftime("%Y-%m-%d-%H%M")
     liste = _amw_datei(f"temp-altlast-{stempel}.md")
     try:
@@ -523,7 +545,7 @@ def altlast_raeumen(con=None, basis=None, jetzt=None, log=None):
         shutil.rmtree(e.path, ignore_errors=True)
         if not os.path.lexists(e.path):
             erg["entfernt"] += 1
-    erg["nachher"] = _ordnergroesse(basis)[0]
+    erg["nachher"] = _schnell(basis)
     _json_schreiben(_amw_datei("temp_altlast.json"), erg)
     gb = lambda b: f"{b / 2 ** 30:.1f}".replace(".", ",")
     kurz = f"TEMP-Altlast weggeräumt: vorher {gb(vorher)} GB, nachher {gb(erg['nachher'])} GB"

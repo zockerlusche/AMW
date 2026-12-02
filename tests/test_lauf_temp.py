@@ -259,11 +259,14 @@ class AlteReste(unittest.TestCase):
 
     def test_komplett_mit_liste_ohne_fremdes_und_ohne_laufendes(self):
         self.anlegen("msedge_chrome_Unpacker_BeginUnzipping1234_5678", 50, 3000)
+        self.anlegen("msedge_url_fetcher_10012_2044653909", 30, 4000)
+        self.anlegen("scoped_dir10308_1748041113", 30, 500)
+        self.anlegen("HeadlessEdge123", 30, 100)
         self.anlegen("tmpab12cd_x", 2, 2000)                                      # jung, aber eindeutig – kein Lauf läuft
         self.anlegen("amw-test-lokal-k3j4h5g6", 30)
         self.anlegen("tmpneu12345", -0.01)                                         # gerade eben: nach dem Start des laufenden Laufs
         self.anlegen("tmp_installer_setup", 30)                                    # fremd: anderer Name
-        self.anlegen("scoped_dir123_456", 30)                                      # fremd: nicht eindeutig
+        self.anlegen("scoped_dir_fremd", 30)                                      # fremd: nicht eindeutig
         self.anlegen("tmp12345678.txt", 30, ordner=False)                          # fremd: Datei
         self.anlegen("Programm", 30)                                               # gar nicht nach Lauf
         con = db.anlegen(os.environ["AMW_DB"])
@@ -278,15 +281,15 @@ class AlteReste(unittest.TestCase):
             con.execute("UPDATE lauf SET status = 'laeuft', start_utc = ? WHERE id = ?", (start, lid))
         self.assertTrue(platte.altlast_offen())
         erg = platte.altlast_raeumen(con, self.basis, jetzt=self.jetzt)
-        self.assertEqual(sorted(os.listdir(self.basis)), ["Programm", "scoped_dir123_456", "tmp12345678.txt", "tmp_installer_setup",
+        self.assertEqual(sorted(os.listdir(self.basis)), ["Programm", "scoped_dir_fremd", "tmp12345678.txt", "tmp_installer_setup",
                                                           "tmpneu12345"])
-        self.assertEqual((erg["anzahl"], erg["entfernt"], erg["bytes"]), (3, 3, 3000 + 2000 + 1000))
+        self.assertEqual((erg["anzahl"], erg["entfernt"], erg["bytes"]), (6, 6, 3000 + 4000 + 500 + 100 + 2000 + 1000))
         self.assertGreater(erg["vorher"], erg["nachher"])
         with open(erg["liste"], encoding="utf-8") as f:
             liste = f.read()
         von_laeufen, fremd = liste.split("## Fremd (bleibt liegen)")
         self.assertIn("msedge_chrome_Unpacker_BeginUnzipping1234_5678", von_laeufen)
-        for n in ("tmpneu12345", "tmp_installer_setup", "scoped_dir123_456", "tmp12345678.txt"):
+        for n in ("tmpneu12345", "tmp_installer_setup", "scoped_dir_fremd", "tmp12345678.txt"):
             self.assertIn(n, fremd)
         self.assertNotIn("Programm", liste)
         self.assertEqual(len(erg["dokumente"]), 1)
