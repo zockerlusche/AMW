@@ -150,5 +150,64 @@ class Echt(AGrund):
         self.assertEqual(self.git("rev-parse", "main"), self.main)
 
 
+SKRIPT_C = """import os, sys
+c = os.path.exists('tests/test_c.py')
+if c:
+    print('FAIL: test_x (tests.test_c.C.test_x)')
+sys.exit(1 if c else 0)
+"""
+
+
+class EchtZuordnen(AGrund):
+    """A2377 auf dem echten Weg: alle drei Pakete hängen über Testdateien an B (eine Gruppe), das rote Modul gehört zu C."""
+    def test_schuldiger_aus_der_zuordnung_rest_ausgeliefert(self):
+        pfad = os.path.join(self.ordner.name, "gesamtlauf-c.py")
+        with open(pfad, "w", encoding="utf-8", newline="\n") as f:
+            f.write(SKRIPT_C)
+        from amw import kern
+        kern.projekt_einstellen(self.con, self.pid, "TL", gesamtlauf_befehl=f'python -X utf8 "{pfad}"')
+        self.schreiben({"tests/test_alt.py": "X = 1\n"})                                  # main hat Testmodule
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "tests")
+        self.main = self.git("rev-parse", "main")
+        self.an()
+        b = self.p_paket("B", T1, {"amw/b.py": "B = 1\n"})
+        a = self.p_paket("A", T2, {"tests/test_a.py": "from amw import b\n"})
+        c = self.p_paket("C", T3, {"tests/test_c.py": "from amw import b\n"})
+        laeufe = []
+        orig = buendel.gesamtlauf_rechnen
+        with mock.patch.object(buendel, "gesamtlauf_rechnen", lambda *x, **k: laeufe.append(1) or orig(*x, **k)):
+            self.assertEqual(self.los(), "ausgeliefert")
+        self.assertEqual(len(laeufe), 2)                                                     # das Bündel und B+A – nie B+A+C noch einmal
+        g = next(e for e in self.ereignisse() if e["schritt"] == "geteilt")
+        self.assertEqual(sorted(map(sorted, g["zusammen"])), sorted([sorted([a, b]), sorted([c, b])]))
+        self.assertEqual((sorted(g["frei"]), g["befunde"], [x["pakete"] for x in g["laeufe"]]), (sorted([a, b]), [c], [[b, a]]))
+        befund, = self.ereignisse(ba.BEFUND)
+        self.assertEqual((befund["aufgabe"], befund["art"]), (c, "rot"))
+        self.assertIn("test_c", befund["meldung"])
+
+
+class Betroffene(unittest.TestCase):
+    """A2377: welche Testmodule eine Änderung berühren kann (testlauf.betroffene)."""
+    def setUp(self):
+        import tempfile
+        self.ordner = tempfile.TemporaryDirectory()
+        self.addCleanup(self.ordner.cleanup)
+        os.makedirs(os.path.join(self.ordner.name, "tests"))
+        for name, text in (("test_kern", "from amw import kern\n"), ("test_platte", "from amw import platte\n"),
+                           ("test_quelle", "import glob\nglob.glob('amw/*.py')\n"), ("test_seite", "from tests import rundgang\n"),
+                           ("test_hilfe", "x = 'schwere-laeufe.md'\n")):
+            with open(os.path.join(self.ordner.name, "tests", name + ".py"), "w", encoding="utf-8", newline="\n") as f:
+                f.write(text)
+
+    def test_zuordnung(self):
+        from amw import testlauf
+        w = self.ordner.name
+        self.assertEqual(testlauf.betroffene(["amw/kern.py"], w), {"test_kern", "test_quelle"})
+        self.assertEqual(testlauf.betroffene(["tests/test_neu.py"], w), {"test_neu", "test_quelle"})       # neu, auf main noch nicht da
+        self.assertEqual(testlauf.betroffene(["doc/hilfe/schwere-laeufe.md"], w), {"test_hilfe", "test_quelle"})
+        self.assertEqual(testlauf.betroffene(["amw/workbench/seite.html"], w), {"test_seite", "test_quelle"})   # gemeinsamer Baustein
+
+
 if __name__ == "__main__":
     unittest.main()

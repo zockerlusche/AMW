@@ -262,5 +262,110 @@ class Eingaben(Grund):
         self.assertEqual(self.schuldig(bt.teilen((p for p in pakete(3)), Pruefer(3))), [3])
 
 
+class Rot:
+    """A2377: Gesamtlauf, der seine roten Module nennt – rot, wenn ein schuldiges Paket dabei ist; je schuldigem sein Modul."""
+    def __init__(self, module, basis_rot=False):
+        self.module, self.basis_rot, self.laeufe = dict(module), basis_rot, []
+
+    def __call__(self, teil):
+        ids = [p["id"] for p in teil]
+        self.laeufe.append(ids)
+        rot = sorted(m for i, m in self.module.items() if i in ids) + (["test_basis"] if self.basis_rot else [])
+        return {"ok": not rot, "meldung": f"rot {rot}" if rot else "OK", "rot": rot}
+
+
+BERUEHRT = {1: ["test_a"], 2: ["test_b"], 3: ["test_c"], 4: ["test_d"]}
+
+
+class GruppeAufloesen(Grund):
+    """A2377 (Bündel 1.213.0, 02.12.): gemeinsame Dateien machten alles zu einer Gruppe – das Teilen rechnete die rote Menge noch einmal."""
+    def teilen(self, n, pruefer, zusammen, rot, beruehrt=BERUEHRT, **mehr):
+        return bt.teilen(pakete(n), pruefer, zusammen=zusammen, rot={"meldung": "L1 rot", "module": rot}, beruehrt=beruehrt, **mehr)
+
+    def nie_doppelt(self, n, pruefer):
+        self.assertNotIn(list(range(1, n + 1)), pruefer.laeufe)                     # die rote Menge läuft nicht noch einmal
+        self.assertEqual(len(pruefer.laeufe), len({tuple(x) for x in pruefer.laeufe}), pruefer.laeufe)
+
+    def test_rotes_modul_gehoert_zu_c(self):
+        """Test zuerst (Auftrag): A,B,C mit Paaren (A,B),(C,B), rotes Modul gehört zu C → kein Lauf über A+B+C, Befund an C, A+B neu."""
+        p = Rot({3: "test_c"})
+        r = self.teilen(3, p, [(1, 2), (3, 2)], ["test_c"])
+        self.assertEqual(p.laeufe, [[1, 2]])
+        self.assertEqual((r["status"], self.schuldig(r), self.ids(r["frei"])), (bt.GETEILT, [3], [1, 2]))
+        self.assertEqual(r["befunde"][0]["zuordnung"], ["test_c"])
+        self.assertIn("A3", r["befunde"][0]["meldung"])
+
+    def test_ohne_zuordnung_je_einmal_ohne_einen_kandidaten(self):
+        """Eine Gruppe ohne zuordenbares rotes Modul → Läufe ohne je einen Kandidaten (spätere zuerst), keiner über die volle Menge."""
+        for schuld in (1, 2, 3):
+            with self.subTest(schuld=schuld):
+                p = Rot({schuld: "test_x"})
+                r = self.teilen(3, p, [(1, 2), (3, 2)], ["test_x"])
+                self.nie_doppelt(3, p)
+                self.assertEqual(p.laeufe, [[1, 2], [1, 3], [2, 3]][:4 - schuld])
+                self.assertEqual((r["status"], self.schuldig(r)), (bt.GETEILT, [schuld]))
+                self.assertEqual(self.ids(r["frei"]), [i for i in (1, 2, 3) if i != schuld])
+                self.assertNotIn("zuordnung", r["befunde"][0])
+
+    def test_zwei_pakete_mit_allen_roten_modulen_sind_kandidaten(self):
+        p = Rot({2: "test_a"})
+        r = self.teilen(3, p, [(1, 2), (3, 2)], ["test_a"], beruehrt={1: ["test_a"], 2: ["test_a", "test_b"], 3: ["test_c"]})
+        self.assertEqual(p.laeufe, [[1, 3]])                                         # 3 hat keines, 2 vor 1 (später)
+        self.assertEqual(self.schuldig(r), [2])
+
+    def test_paket_ohne_angabe_beruehrt_alles(self):
+        p = Rot({3: "test_c"})
+        r = self.teilen(3, p, [(1, 2), (3, 2)], ["test_c"], beruehrt={1: ["test_a"], 3: ["test_c"]})
+        self.assertEqual(p.laeufe, [[1, 2]])                                         # 2 und 3 Kandidaten, 3 zuerst – ohne 3 grün
+        self.assertEqual((self.schuldig(r), "zuordnung" in r["befunde"][0]), ([3], False))
+
+    def test_jede_stelle_nie_doppelt(self):
+        for n in range(2, 7):
+            for schuld in range(1, n + 1):
+                for rot in (["test_x"], [BERUEHRT.get(schuld, ["test_x"])[0]]):
+                    with self.subTest(n=n, schuld=schuld, rot=rot):
+                        p = Rot({schuld: rot[0]})
+                        r = self.teilen(n, p, [(i, i + 1) for i in range(1, n)], rot)
+                        self.nie_doppelt(n, p)
+                        self.assertLessEqual(len(p.laeufe), bt.KANDIDATEN_MAX + 1)
+                        if r["status"] == bt.GETEILT:
+                            self.assertEqual(self.schuldig(r), [schuld])
+                        else:
+                            self.assertEqual((r["status"], r["frei"]), (bt.UNKLAR, []))
+                        self.jedes_genau_einmal(pakete(n), r)
+
+    def test_zwei_schuldige_ohne_zuordnung_unklar(self):
+        p = Rot({1: "test_x", 4: "test_y"})
+        r = self.teilen(4, p, [(1, 2), (2, 3), (3, 4)], ["test_x", "test_y"])
+        self.assertEqual(p.laeufe, [[1, 2, 3], [1, 2, 4], [1, 3, 4]])                  # höchstens KANDIDATEN_MAX
+        self.assertEqual((r["status"], r["frei"], r["befunde"]), (bt.UNKLAR, [], []))
+        self.assertIn("kein einzelnes Paket", r["meldung"])
+        self.jedes_genau_einmal(pakete(4), r)
+
+    def test_nachfolger_des_schuldigen_wartet(self):
+        p = Rot({2: "test_b"})
+        r = bt.teilen(pakete(3), p, vor={3: [2]}, zusammen=[(1, 2), (3, 2)], rot={"meldung": "L1 rot", "module": ["test_b"]},
+                      beruehrt=BERUEHRT)
+        self.assertEqual(p.laeufe, [[1]])
+        self.assertEqual((self.schuldig(r), self.ids(r["frei"]), self.ids(r["wartet"])), ([2], [1], [3]))
+
+    def test_rest_wieder_rot_erst_main_allein(self):
+        """Beschuldigt ohne eigenen Lauf, der Rest ist wieder rot: vor der nächsten Zuordnung läuft main allein."""
+        p = Rot({3: "test_c", 1: "test_a"})
+        r = self.teilen(3, p, [(1, 2), (3, 2)], ["test_c"])
+        self.assertEqual(p.laeufe, [[1, 2], [], [2]])
+        self.assertEqual((self.schuldig(r), self.ids(r["frei"])), ([3, 1], [2]))
+        p = Rot({3: "test_c"}, basis_rot=True)
+        r = self.teilen(3, p, [(1, 2), (3, 2)], ["test_c"])
+        self.assertEqual((p.laeufe, r["status"], r["frei"]), ([[1, 2], []], bt.BASIS_ROT, []))
+
+    def test_mehrere_gruppen_rote_menge_nicht_noch_einmal(self):
+        """Auch beim Halbieren: sind alle Hälften grün, gilt der rote Bündel-Lauf – keine Wiederholung der ganzen Menge."""
+        p = Rot({4: "test_d"})
+        r = bt.teilen(pakete(4), p, rot={"meldung": "L1 rot", "module": ["test_d"]})
+        self.nie_doppelt(4, p)
+        self.assertEqual((self.schuldig(r), self.ids(r["frei"])), ([4], [1, 2, 3]))
+
+
 if __name__ == "__main__":
     unittest.main()
