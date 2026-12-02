@@ -63,7 +63,9 @@ class Tagessicherung(unittest.TestCase):
         d = object.__new__(dienst.Dienst)
         d.con, d.sicherung = self.con, None
         self.assertTrue(d.tagessichern())
-        d.sicherung.join(60)
+        faden = d.sicherung
+        assert faden is not None                                                         # der Dienst hat den Faden gestartet
+        faden.join(60)
         self.assertEqual(len(self.namen(self.tages)), 1)
         self.assertFalse(d.tagessichern())                                              # gleich danach: nicht noch einmal
         self.assertEqual(len(self.namen(self.tages)), 1)
