@@ -3134,7 +3134,7 @@
   "bt2_ts_zuletzt": "Tagessicherung zuletzt {x}",
   "bt2_ts_noch_keine": "Tagessicherung: noch keine",
   "bt2_ts_naechste": "nächste {x}",
-  "bt2_ts_behalten": "{n} behalten, ältere ins Archiv",
+  "bt2_ts_behalten": "{n} behalten",
   "bt2_ts_heute": "heute {x}",
   "bt2_ts_morgen": "morgen {x}",
   "bt2_ts_gestern": "gestern {x}",
