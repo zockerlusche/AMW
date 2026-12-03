@@ -220,7 +220,7 @@ class Seite(Wiederholt, Grund):
         self.assertNotIn("im Eingang", self.tab.js("document.querySelector('#bt-steuerung').innerText"))
         rechner = self.tab.js("document.querySelector('#ls-rechner').innerText")
         self.assertIn("Frei", rechner)                                                                 # kein Lauf angemeldet
-        self.assertIn("gemeinsamen Warteschlange", rechner)
+        self.assertNotIn("gemeinsamen Warteschlange", rechner)                                         # A2381 (P1198): Wert + Knopf, kein Erklärsatz
         self.assertNotIn("Aus diesem Projekt", rechner)                                                # nichts Eigenes: der Satz entfällt
         # ein Programm außerhalb der Warteschlange belegt lange viel Arbeitsspeicher: Name, Größe, seit wann
         import datetime
