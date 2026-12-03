@@ -189,6 +189,25 @@ def _betriebsart(v):
     return v
 
 
+# A2155: die Ansichten des fertigen Stands (amw/stand.py, angemeldet in workbench.py; test_stand_planung prüft die Gleichheit)
+STAND_ANSICHTEN = ("start", "leitstand", "leitstand_system", "planung", "projektweg")
+
+
+def _stand_ansichten(v):
+    if isinstance(v, str):
+        s = v.strip()
+        v = json.loads(s) if s.startswith("[") else s.split(",")
+    if not isinstance(v, list):
+        raise ValueError(", ".join(STAND_ANSICHTEN))
+    aus = []
+    for name in (str(x).strip().lower() for x in v):
+        if name and name not in STAND_ANSICHTEN:
+            raise ValueError(f"{name}: {', '.join(STAND_ANSICHTEN)}")
+        if name and name not in aus:
+            aus.append(name)
+    return aus
+
+
 FELDER = {
     "db_pfad": (os.path.join(WURZEL, "daten", "amw.db"), _pfad),
     "port": (8780, _ganz(1024, 65535)),
@@ -253,6 +272,9 @@ FELDER = {
     # A2154 (D1834 §7): Seiten lesen den fertigen Stand (amw/stand.py); aus = jeder Abruf rechnet wie bisher. Wirkt sofort
     # (amw pc einstellen stand=aus) – Rückweg, bis Meilenstein 22 abgenommen ist
     "stand": (True, _wahr),
+    # A2155 (D1834 §7: derselbe Schalter je Ansicht): diese Ansichten rechnen bei jedem Abruf wie bisher, z. B.
+    # amw pc einstellen stand_aus=planung,projektweg; leer = alle aus dem Stand. Wirkt sofort
+    "stand_aus": ([], _stand_ansichten),
     # A2156 (D1834 §7): die Seite bekommt Änderungen geschickt (amw/strom.py); aus = sie fragt alle 15 s wie bisher. Wirkt beim
     # nächsten Verbinden der Seite (amw pc einstellen seite_push=aus) – Rückweg, bis Meilenstein 22 abgenommen ist
     "seite_push": (True, _wahr),

@@ -588,6 +588,10 @@ stand.baustein("start", "rechnen", zeit="minute", teil=True)(lambda con, pid: _s
 stand.baustein("start", "jetzt", zeit="abruf", teil=True)(lambda con, pid: _start_jetzt(con, pid))
 stand.baustein("leitstand", "daten", zeit="minute", teil=True)(lambda con, pid: daten_leitstand(con, pid))
 stand.baustein("leitstand_system", "system", zeit="minute", teil=True)(lambda con, pid: daten_leitstand_system(con, pid))
+# A2155 (D1834 §6 Paket 4): Planung und Projektweg aus dem Stand – je eine ganze Ansicht, „minute“ wie der Leitstand (Datum heute,
+# Prognose ab jetzt, Wochenlimit, Zeitfenster der KI, Dauer laufender Planer); feiner geschnitten wird in A2158.
+stand.baustein("planung", "daten", zeit="minute", teil=True)(lambda con, pid: daten_planung(con, pid))
+stand.baustein("projektweg", "daten", zeit="minute", teil=True)(lambda con, pid: daten_projektweg(con, pid))
 
 
 def _nummern_karte(con, pid):
@@ -1844,7 +1848,7 @@ def baue_handler(port, token, netz=None):
                     "/api/pruefen": lambda c, p: verbindung_pruefen(q.get("was", [""])[0], c),
                     "/api/gespraech": lambda c, p: daten_gespraech(c, p, q),
                     "/api/push": lambda c, p: daten_push(c),
-                    "/api/planung": lambda c, p: daten_planung(c, p),
+                    "/api/planung": lambda c, p: stand.lesen(c, p, "planung"),        # A2155
                     "/api/pakete": lambda c, p: daten_pakete(c, p),
                     "/api/paket/mitlesen": lambda c, p: daten_mitlesen(c, p, q),
                     "/api/pause": lambda c, p: daten_pause(c, p),
@@ -1853,7 +1857,7 @@ def baue_handler(port, token, netz=None):
                     "/api/leitstand": lambda c, p: stand.lesen(c, p, "leitstand"),
                     "/api/leitstand_system": lambda c, p: stand.lesen(c, p, "leitstand_system"),   # A2235
                     "/api/gesamtsicht": lambda c, p: daten_gesamtsicht(c, p),
-                    "/api/projektweg": lambda c, p: daten_projektweg(c, p),
+                    "/api/projektweg": lambda c, p: stand.lesen(c, p, "projektweg"),  # A2155
                     "/api/agent/ende-stand": lambda c, p: daten_ende_stand(c, p),
                     "/api/kosten": lambda c, p: daten_kosten(c, p),
                     "/api/verlauf": lambda c, p: daten_verlauf(c, p, q),

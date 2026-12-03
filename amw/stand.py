@@ -15,7 +15,7 @@ jede fremde Übergabe (Agenten, Wächter, die Schreib-Anfragen des Dienstes) –
 gerechnet, höchstens alle RUHE_S je Ansicht (die Puls-Schreiber ändern laufend); bis dahin kommt sofort der letzte Eintrag. Nach einer
 eigenen Handlung der Seite (handlung(), jede Schreib-Anfrage) wartet der nächste Abruf auf genau eine neue Rechnung. Es rechnet je
 Eintrag ein Faden; wer währenddessen kommt, bekommt den letzten Eintrag – oder wartet, wenn es keinen gibt.
-Schalter „stand“ (Einstellungen) aus: jeder Abruf rechnet wie bisher, quelle „frisch“.
+Schalter „stand“ (Einstellungen) aus: jeder Abruf rechnet wie bisher, quelle „frisch“; „stand_aus“ nennt einzelne Ansichten.
 """
 import contextlib
 import copy
@@ -233,10 +233,13 @@ def _minute() -> str:
     return time.strftime("%Y%m%d%H%M", time.gmtime())
 
 
-def an() -> bool:
+def an(ansicht: Optional[str] = None) -> bool:
+    """Schalter „stand“ (alle Ansichten); mit `ansicht` auch „stand_aus“ (A2155, D1834 §7: derselbe Schalter je Ansicht)."""
     from . import einstellungen
     try:
-        return bool(einstellungen.wert("stand"))
+        if not einstellungen.wert("stand"):
+            return False
+        return ansicht is None or ansicht not in (einstellungen.wert("stand_aus") or [])
     except (KeyError, ValueError):
         return True
 
@@ -344,7 +347,7 @@ def auffrischen(pid, ansicht: str, ruhe_s=None) -> Optional[tuple[int, str]]:
     teil = BAUSTEINE.get(ansicht)
     if teil is None:
         raise LookupError(ansicht)
-    if not an():
+    if not an(ansicht):
         return None
     nr, merkmale = 0, []
     for klasse in ("fest", "minute"):
@@ -377,7 +380,7 @@ def lesen(con, pid, ansicht: str, zustand: Optional[dict] = None) -> dict[str, A
     teil = BAUSTEINE.get(ansicht)
     if teil is None:
         raise LookupError(ansicht)
-    if not an():
+    if not an(ansicht):
         aus, fehlt = _rechnen(con, pid, teil.values())
         with _schloss:
             _nr += 1
