@@ -162,8 +162,8 @@ class Werkzeuge:
         self.projekt = dict(projekt or {})
         self.themen = [dict(t) for t in themen or ()]                   # Stand beim Zug (der Dienst liest ihn aus der AMW)
         self.auftraege = []                                             # A2342: Themen anlegen/ändern – der Dienst führt sie aus
-        self.themen_vorschlag = None                                    # A2343: Themen mit Fundstellen (Vorschlag, nichts angelegt)
-        self.arbeit = None                                              # A2343: Arbeitsordner der Sitzung (Skripte von skript_lesend)
+        self.themen_vorschlag: dict | None = None                       # A2343: Themen mit Fundstellen (Vorschlag, nichts angelegt)
+        self.arbeit: str | None = None                                  # A2343: Arbeitsordner der Sitzung (Skripte von skript_lesend)
 
     # --- Co (A2342): Themen über die AMW --------------------------------------------------------------------------------
     def projekt_lesen(self):

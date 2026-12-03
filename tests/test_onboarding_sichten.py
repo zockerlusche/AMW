@@ -96,7 +96,9 @@ class Themen(Grund):
             {"name": "Stadt", "text": "Kuppeln auf Kira", "fundstellen": ["konzept/stadt.txt", "bilder/stadt-kuppel.png", "code/stadt.gd"]}])
         self.assertTrue(r["ok"])
         self.assertEqual(r["themen"], ["TH1 Raumschiff: 4 Fundstellen", "TH2 Stadt: 3 Fundstellen"])
-        self.assertEqual([t["nr"] for t in self.w.themen_vorschlag["themen"]], ["TH1", "TH2"])
+        v = self.w.themen_vorschlag
+        assert v is not None
+        self.assertEqual([t["nr"] for t in v["themen"]], ["TH1", "TH2"])
         self.assertEqual(r["verworfen"], [])
         self.assertGreater(r["offen"], 0)                     # idee.md, main.py, README.txt, mond-kira.png, … noch offen
         self.assertIn("konzept/idee.md", r["offen_beispiele"])
@@ -107,7 +109,9 @@ class Themen(Grund):
             nur_aufgelistet=["modelle", "toene"], ausgelassen=[{"pfad": "README.txt", "grund": "nur Stand-Notiz"}])
         self.assertEqual((r["offen"], r["verworfen"]), (0, []), r)
         self.assertEqual(r["hinweis"].split(";")[0], "Jede Datei ist zugeordnet")
-        self.assertEqual(self.w.themen_vorschlag["ausgelassen"], [{"pfad": "README.txt", "grund": "nur Stand-Notiz"}])
+        v = self.w.themen_vorschlag
+        assert v is not None
+        self.assertEqual(v["ausgelassen"], [{"pfad": "README.txt", "grund": "nur Stand-Notiz"}])
 
     def test_erfundene_fundstellen_und_luecken_verworfen(self):
         r = self.w.themen_vorschlagen([
@@ -127,7 +131,9 @@ class Themen(Grund):
         r = self.w.themen_vorschlagen([{"name": "Wirtschaft", "text": "Vorschlag: Handel zwischen Monden",
                                         "fundstellen": ["Vorschlag des Agenten"]}])
         self.assertTrue(r["ok"])
-        self.assertEqual(self.w.themen_vorschlag["themen"][0]["fundstellen"], [oa.VORSCHLAG])
+        v = self.w.themen_vorschlag
+        assert v is not None
+        self.assertEqual(v["themen"][0]["fundstellen"], [oa.VORSCHLAG])
 
     def test_ohne_ordner_kein_vorschlag(self):
         with self.assertRaises(ValueError):
