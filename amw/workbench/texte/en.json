@@ -2955,7 +2955,6 @@
   "amw_g_waechter": "Guard",
   "amw_mr_titel": "Engine room – every step of the AMW",
   "amw_mr_zuletzt": "last {x}",
-  "amw_mr_luecke": "no time stored",
   "amw_mr_sekunde": "Every second",
   "amw_mr_sekunde_txt": "Database changed? Then deliver and wake agents.",
   "amw_mr_aufsicht": "Every 30 s: supervision",

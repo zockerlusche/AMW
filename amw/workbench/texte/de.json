@@ -2955,7 +2955,6 @@
   "amw_g_waechter": "Wächter",
   "amw_mr_titel": "Maschinenraum – jeder Schritt der AMW",
   "amw_mr_zuletzt": "zuletzt {x}",
-  "amw_mr_luecke": "kein Zeitpunkt gespeichert",
   "amw_mr_sekunde": "Jede Sekunde",
   "amw_mr_sekunde_txt": "Datenbank geändert? Dann zustellen, Agenten wecken.",
   "amw_mr_aufsicht": "Alle 30 s: Aufsicht",

@@ -156,8 +156,9 @@ class Seite(Rundgang):
     def test_8_maschinenraum_bahnen_ohne_saetze(self):
         self.groesse("pc")
         self.oeffnen("start", FERTIG)
-        self.tab.js("document.querySelector('.ls-maschinenraum').click()")
+        self.tab.js("zustand.lsTakt = null; document.querySelector('.ls-maschinenraum').click()")     # ohne Strom: die Aufsicht hat keinen Zeitpunkt
         self.warten("document.querySelector('#ls-fenster .ls-bahn')")
+        self.assertEqual(self.tab.js("document.querySelector('#ls-fenster .ls-bahn[data-bahn=aufsicht] small:last-child').textContent"), "")   # leer bleibt leer
         bahnen = self.tab.js("[...document.querySelectorAll('#ls-fenster .ls-bahn')].map(b => [!!b.querySelector('.p'), b.innerText])")
         self.assertEqual(len(bahnen), 4)
         for lampe, text in bahnen:

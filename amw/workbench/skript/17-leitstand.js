@@ -185,7 +185,7 @@ function lsMaschinenraum(a) {
   const B = { ...(a.bahnen || {}), aufsicht: zustand.lsTakt?.zeit || null };
   const bahn = k => { const z = B[k], frisch = z && Date.now() - Date.parse(z) <= LS_BAHN_MIN[k] * 60000;
     return el("div", { class: "ls-bahn", "data-bahn": k }, el("b", {}, el("span", { class: "p " + (frisch ? "g" : "") }), t("amw_mr_" + k)),
-      el("small", {}, t("amw_mr_" + k + "_wort")), el("small", {}, z ? t("amw_mr_zuletzt", { x: lsUhr(z) }) : t("amw_mr_luecke"))); };
+      el("small", {}, t("amw_mr_" + k + "_wort")), el("small", {}, z ? t("amw_mr_zuletzt", { x: lsUhr(z) }) : "")); };     /* ohne Zeitpunkt leer (B2953) */
   lsFenster(t("amw_mr_titel"), [],
     el("div", { class: "ls-bahnen" }, ...["sekunde", "aufsicht", "zehn", "faeden"].map(bahn)),
     el("div", { class: "ls-mr-log" }, ...(a.schritte || []).map(z => el("div", {}, el("span", { class: "zeit" }, `${lsUhrSek(z.zeit)}  ${z.bezug ? z.bezug + "  " : ""}`),
