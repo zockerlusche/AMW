@@ -140,16 +140,16 @@ class Laufordner(Grund):
         from amw import buendel
         sah = {}
 
-        def run(befehl, **k):
-            sah["temp"] = k["env"]["TEMP"]
-            sah["da"] = os.path.isdir(k["env"]["TEMP"])
-            return mock.Mock(returncode=0)
+        def rechnen(befehl, ordner, env, aus):                      # A2386: das Bündel rechnet über laufdienst.befehl_mit_stille
+            sah["temp"] = env["TEMP"]
+            sah["da"] = os.path.isdir(env["TEMP"])
+            return 0, None
         baum = os.path.join(self.ordner.name, "baum")
         os.makedirs(baum)
         with mock.patch.object(buendel, "einstellungen", return_value={"gesamtlauf_befehl": "python -m amw.testlauf"}), \
                 mock.patch.object(betrieb, "pruefstand", return_value=("main", "c" * 40, True)), \
                 mock.patch.object(betrieb, "lauf_uebernehmen", return_value=True), \
-                mock.patch.object(buendel.subprocess, "run", run):
+                mock.patch.object(laufdienst, "befehl_mit_stille", rechnen):
             lid = betrieb.lauf_start(self.con, self.pid, "TL", "x", warten=True, speicher_frei=32.0, braucht_gb=1, waechter=TOT)
             with db.schreiben(self.con):
                 self.con.execute("UPDATE lauf SET status = 'laeuft' WHERE id = ?", (lid,))
