@@ -177,9 +177,14 @@ class Strom(unittest.TestCase):
                     self.con.execute("UPDATE sitzung SET letzter_puls_utc = ? WHERE id = ?", (db.jetzt(), sid))
                 time.sleep(1)
                 self.assertEqual(leitstand.call_count, 0)                       # nur ein Puls: der Leitstand wartet seine 60 s
+                while not aus.empty():                                          # was die ersten Runden schon gemeldet haben
+                    aus.get()
                 kern.agent_neu(self.con, self.pid, "CC1")                       # „start“ ändert sich wirklich
                 d = self.warten_auf(aus, "stand", 5, ansicht="start")
-            self.assertGreaterEqual(leitstand.call_count, 1)                    # … dann gleich auch der Leitstand
+                ende = time.time() + 5
+                while leitstand.call_count < 1 and time.time() < ende:          # … dann gleich auch der Leitstand
+                    time.sleep(0.05)
+            self.assertGreaterEqual(leitstand.call_count, 1)
             self.assertIn("start", d["ansichten"])
 
     def test_merkmal_ohne_fluechtiges(self):

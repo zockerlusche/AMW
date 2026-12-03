@@ -97,6 +97,9 @@ _handlung = 0
 _speicher: dict[tuple, "Eintrag"] = {}
 _teile: dict[tuple, tuple] = {}                # A2158: (pid, name) -> (fassung, handlung, takt, ergebnis) – teure Teile, teil()
 _schloesser: dict[tuple, threading.Lock] = {}
+# A2156: solange der Strom eine Ansicht frisch hält, lesen Leser mit seiner Ruhe (sonst rechnete der Abruf der Seite nach dem Takt das
+# gerade Gerechnete noch einmal). (Projekt, Ansicht) -> Sekunden; setzt und räumt amw/strom.py.
+ruhe_vorgabe: dict[tuple, float] = {}
 _wache: Optional[sqlite3.Connection] = None
 _wache_pfad: Optional[str] = None
 
@@ -129,6 +132,7 @@ def leeren() -> None:
         _speicher.clear()
         _teile.clear()
         _schloesser.clear()
+        ruhe_vorgabe.clear()
         if _wache is not None:
             _wache.close()
         _wache, _wache_pfad = None, None
@@ -280,7 +284,9 @@ def _eintrag(pid, ansicht, klasse, bausteine, warten=False, ruhe_s=None) -> tupl
     if e is not None and frisch(e) and e.minute == minute and e.handlung == h:
         return e, "stand", False
     if e is not None and e.handlung == h:
-        if e.minute == minute and time.time() - e.gerechnet < (_ruhe_s() if ruhe_s is None else ruhe_s):
+        if ruhe_s is None:                                        # A2155: Leser nehmen die Ruhe des Stroms; die Synchronisierung
+            ruhe_s = _ruhe_s() if geliehen is not None else max(_ruhe_s(), ruhe_vorgabe.get((pid, ansicht), 0.0))   # (A2157) nicht
+        if e.minute == minute and time.time() - e.gerechnet < ruhe_s:
             return e, "stand", True                               # nur „irgendwas“ geändert: der letzte Eintrag, sofort
         if not schl.acquire(blocking=False):
             return e, "stand", not frisch(e)                      # ein anderer Abruf rechnet gerade

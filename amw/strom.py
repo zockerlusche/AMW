@@ -94,6 +94,8 @@ def abmelden(pid: int, q: queue.Queue) -> None:
             _herz_id.pop(pid, None)
             for k in [k for k in _gesehen if k[0] == pid]:
                 del _gesehen[k]
+            for k in [k for k in stand.ruhe_vorgabe if k[0] == pid]:
+                del stand.ruhe_vorgabe[k]
             for k in [k for k in _merkmal if k[0] == pid]:
                 del _merkmal[k]
 
@@ -127,6 +129,7 @@ def runde() -> int:
             ruhe = (_zahl("AMW_STROM_RUHE_S", RUHE_S) if ansicht == "start"
                     else 0.0 if start_neu else _zahl("AMW_STROM_RUHE_LEITSTAND_S", RUHE_LEITSTAND_S))
             try:
+                stand.ruhe_vorgabe[(pid, ansicht)] = max(ruhe, _zahl("AMW_STROM_RUHE_S", RUHE_S))
                 x = stand.auffrischen(pid, ansicht, ruhe_s=ruhe)
             except Exception:
                 continue                                     # ein Fehler im Baustein steht in `fehlt`; hier nur nicht stehen bleiben
