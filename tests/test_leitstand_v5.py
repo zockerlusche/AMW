@@ -82,6 +82,8 @@ class Seite(Rundgang):
         wecken(self.con, self.pid, "CC1", 2, db.jetzt())
 
     def test_1_steuerung_raus_nach_betrieb_und_einstellungen(self):
+        from tests.test_tokenprognose import plan_mit_verbrauch
+        plan_mit_verbrauch(self.con, self.pid)                          # die Wochenlimit-Kachel steht nur mit Verbrauch (leer bleibt leer)
         self.groesse("pc")
         self.oeffnen("start", FERTIG)
         self.assertEqual(self.tab.js("document.querySelectorAll('#steuerung, #steuerung-titel, .steuerung').length"), 0)
@@ -96,7 +98,7 @@ class Seite(Rundgang):
         self.tab.js("zumBetrieb('verbrauch')")
         self.warten("document.querySelector('#ls-token')")
         self.tab.js("zustand.einstGruppe = 'pc'; zustand.einstOffen = true; zeige('einstellungen')")
-        self.warten("document.querySelector('#e-schirm-dauer') && document.querySelector('[name=heimnetz], #e-heimnetz, input[data-k=heimnetz]')")
+        self.warten("document.querySelector('#e-schirm-dauer') && document.querySelector('#inhalt').textContent.includes('Aus dem Heimnetz erreichbar')")
 
     def test_2_heimnetz_offen_als_wert(self):
         echt = einstellungen.wert
