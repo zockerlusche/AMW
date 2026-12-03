@@ -95,6 +95,7 @@ _schloss = threading.Lock()                    # schützt _nr, _handlung, _speic
 _nr = 0
 _handlung = 0
 _speicher: dict[tuple, "Eintrag"] = {}
+_teile: dict[tuple, tuple] = {}                # A2158: (pid, name) -> (fassung, handlung, takt, ergebnis) – teure Teile, teil()
 _schloesser: dict[tuple, threading.Lock] = {}
 _wache: Optional[sqlite3.Connection] = None
 _wache_pfad: Optional[str] = None
@@ -126,6 +127,7 @@ def leeren() -> None:
     global _wache, _wache_pfad
     with _schloss:
         _speicher.clear()
+        _teile.clear()
         _schloesser.clear()
         if _wache is not None:
             _wache.close()
@@ -150,6 +152,7 @@ def _fassung() -> int:
             if _wache is not None:
                 _wache.close()
             _speicher.clear()
+            _teile.clear()
             _wache = sqlite3.connect(f"file:{pfad}?mode=ro", uri=True, check_same_thread=False)
             _wache_pfad = pfad
         return _wache.execute("PRAGMA data_version").fetchone()[0]
@@ -174,6 +177,52 @@ def leihen(con, fassung: int):
 def fassung() -> int:
     """Die Fassung der Datenbank jetzt – für leihen()."""
     return _fassung()
+
+
+# --- A2158: teure Teile einer Ansicht über den Minutentakt hinweg ------------------------------------------------------------
+# Eine Ansicht der Zeitklasse „minute“ rechnet jede Minute neu, auch wenn die Datenbank gleich blieb. Ihre teuren Teile, die nur an
+# der Datenbank hängen (oder an ihr und einer gröberen Uhr), merkt sich der Stand je (Projekt, Name): gültig, solange Fassung und
+# Handlung dieselben sind wie bei der Rechnung, zu der der Eintrag gehört, und der Takt derselbe ist. Nur innerhalb einer Rechnung
+# des Stands; sonst (Schalter „stand“ oder „stand_zeit“ aus, frisch gerechnet) rechnet teil() wie bisher.
+TAKTE = ("fest", "viertel", "tag")
+_rechnung = threading.local()                  # (fassung, handlung) der Stand-Rechnung, die dieser Faden gerade macht
+
+
+def _takt(takt: str) -> str:
+    if takt == "fest":                                            # nur die Datenbank
+        return ""
+    if takt == "viertel":                                         # dazu Uhr-Schwellen in Stunden (läuft seit, Ruhe nach „Nicht jetzt“)
+        return str(int(time.time() // 900))
+    if takt == "tag":                                             # dazu „heute“/„diese Woche“ – Tageswechsel in Ortszeit und UTC
+        return time.strftime("%Y-%m-%d") + "|" + time.strftime("%Y-%m-%d", time.gmtime())
+    raise ValueError(f"Takt {takt!r}: {', '.join(TAKTE)}")
+
+
+def zeit_fein() -> bool:
+    """Schalter „stand_zeit“ (A2158): aus = jede Minute alles neu (Minutentakt für alle Teile, wie A2154)."""
+    from . import einstellungen
+    try:
+        return bool(einstellungen.wert("stand_zeit"))
+    except (KeyError, ValueError):
+        return True
+
+
+def teil(con, pid, name: str, f: Callable, takt: str = "fest"):
+    """Ein teurer Teil f(con, pid) einer Ansicht, gemerkt über den Minutentakt hinweg (Takt: TAKTE). Die Antwort ist eine eigene
+    Kopie (der Aufrufer darf sie verändern). Außerhalb einer Rechnung des Stands oder mit „stand_zeit“ aus: f(con, pid) wie bisher."""
+    r = getattr(_rechnung, "wert", None)
+    t = _takt(takt)
+    if r is None or not zeit_fein():
+        return f(con, pid)
+    schluessel = (pid, name)
+    with _schloss:
+        alt = _teile.get(schluessel)
+    if alt is not None and alt[:3] == (r[0], r[1], t):
+        return copy.deepcopy(alt[3])
+    wert = f(con, pid)                                            # Takt von vor der Rechnung: wechselt er währenddessen, rechnet der nächste
+    with _schloss:
+        _teile[schluessel] = (r[0], r[1], t, copy.deepcopy(wert))
+    return wert
 
 
 def _minute() -> str:
@@ -253,7 +302,12 @@ def _eintrag(pid, ansicht, klasse, bausteine, warten=False, ruhe_s=None) -> tupl
 
 def _ablegen(schluessel, pid, bausteine, fassung, minute, h) -> "Eintrag":
     global _nr
-    daten, fehlt = _frisch_rechnen(pid, bausteine)
+    alt = getattr(_rechnung, "wert", None)
+    _rechnung.wert = (fassung, h)                                 # A2158: teil() merkt unter derselben Fassung wie der Eintrag
+    try:
+        daten, fehlt = _frisch_rechnen(pid, bausteine)
+    finally:
+        _rechnung.wert = alt
     with _schloss:
         _nr += 1
         e = Eintrag(_nr, fassung, minute, h, daten, fehlt)        # Fassung von vor der Rechnung: kam etwas dazu, rechnet der nächste

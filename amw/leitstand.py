@@ -8,7 +8,7 @@ Nur Werte und Schlüssel, keine sichtbaren Texte (die baut 17-leitstand.js). Lie
 """
 import logging
 
-from . import einmal
+from . import einmal, stand
 
 log = logging.getLogger(__name__)
 
@@ -20,12 +20,13 @@ def _bausteine():
         ("status", lambda con, pid: leitstand_statuszeile.statuszeile(con, pid)),                   # A2225
         ("sync", lambda con, pid: leitstand_sync.daten()),                                          # A2226
         ("version", lambda con, pid: leitstand_ccversion.daten(con)),                               # A2227
-        ("protokoll", lambda con, pid: leitstand_protokoll.strom(con, pid, PROTOKOLL)),             # A2228
+        ("protokoll", lambda con, pid: stand.teil(con, pid, "protokoll",                           # A2228; A2158: nur Datenbank
+                                                  lambda c, p: leitstand_protokoll.strom(c, p, PROTOKOLL))),
         ("warten", lambda con, pid: leitstand_warten.daten(con, pid)),                              # A2229
         ("plaetze", lambda con, pid: leitstand_plaetze.plaetze(con, pid)),                          # A2230
         ("abschluss", lambda con, pid: leitstand_abschluss.eintraege(con, pid, ABSCHLUSS)),         # A2231
         ("konzept", lambda con, pid: leitstand_konzeptaenderung.daten(con, pid)),                   # A2232
-        ("kosten", lambda con, pid: leitstand_kosten.kosten(con, pid)),                             # A2234 (aus A2233)
+        ("kosten", lambda con, pid: stand.teil(con, pid, "kosten", leitstand_kosten.kosten, "tag")),   # A2234; A2158: heute/Woche
     )
 
 

@@ -259,6 +259,9 @@ FELDER = {
     # A2157 (D1834 §6–7): die Online-Synchronisierung liest start/leitstand/… aus demselben Stand und filtert eine Kopie;
     # aus = sie rechnet jede Ansicht wie bisher selbst (amw pc einstellen stand_abgleich=aus). Wirkt sofort, Rückweg bis M22
     "stand_abgleich": (True, _wahr),
+    # A2158 (D1834 §6–7): teure Teile einer Ansicht (Arbeitslisten, Für dich, Prognose, Kosten …) gelten über den Minutentakt hinweg,
+    # solange die Datenbank gleich bleibt (stand.teil); aus = Minutentakt für alle Teile (amw pc einstellen stand_zeit=aus). Wirkt sofort
+    "stand_zeit": (True, _wahr),
     # Betriebsart (amw/betriebsart.py): pc | server | cloud; leer = nicht gewählt, dann gilt, was bisher lief
     "betriebsart": ("", _betriebsart),
 }

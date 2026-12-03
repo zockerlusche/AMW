@@ -24,7 +24,7 @@ Text in Menschensprache; die Nummer (A12, L3, Version) steht nur im Feld nummer,
 import datetime
 import json
 
-from . import arbeitsliste, db, einmal, kern, paketliste, planung, verlauf_quellen, waechter, zeitplan
+from . import arbeitsliste, db, einmal, kern, paketliste, planung, stand, verlauf_quellen, waechter, zeitplan
 
 UTC = datetime.timezone.utc
 LETZTE = 10                      # so viele Einträge in zuletzt und entscheidungen
@@ -46,7 +46,10 @@ def daten(con, pid, jetzt=None):
     with einmal.merken(con):                             # Zeitplan und Prognose rechnen dieselbe Reihenfolge nur einmal
         mensch = kern.entwickler_name(con, pid)
         boegen = _boegen(con, pid)
-        prognose = planung.prognose(con, pid, laeufe=LAEUFE, heute=jetzt.date() if jetzt else None)["boegen"]
+        if jetzt:
+            prognose = planung.prognose(con, pid, laeufe=LAEUFE, heute=jetzt.date())["boegen"]
+        else:                                            # A2158: Tage ab heute, Restzeit laufender Pakete – gilt eine Viertelstunde
+            prognose = stand.teil(con, pid, "prognose", lambda c, p: planung.prognose(c, p, laeufe=LAEUFE)["boegen"], "viertel")
         plan = zeitplan.berechnen(con, pid, jetzt=uhr)["pakete"]
         headless = _headless(con, pid)
         roh = _roh(con, pid)                             # A2214: Pause, Halte, aktive Agenten in einer Abfrage

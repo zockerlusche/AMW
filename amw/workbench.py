@@ -463,7 +463,7 @@ def _start_rechnen(con, pid):
     heraus = herausnehmen.stand(con, pid)
     for a in agenten:
         from . import arbeitsliste                                        # Arbeitsliste: Länge und was in Arbeit ist
-        l = arbeitsliste.liste(con, pid, a["kennung"])
+        l = stand.teil(con, pid, f"arbeitsliste:{a['kennung']}", lambda c, p, k=a["kennung"]: arbeitsliste.liste(c, p, k))   # A2158
         a["liste_n"], a["liste_lauf"] = len(l), next((x["pos"] for x in l if x["status"] == "laeuft"), None)
         boegen, gefuehrt = kern.fuehrt(con, pid, a["kennung"])          # Federführung auf der Kachel
         a["fuehrt"] = [f"M{b['nr']}" for b in boegen] + [f"A{x['id']}" for x in gefuehrt]
@@ -533,7 +533,7 @@ def _start_rechnen(con, pid):
             a.pop("auftrag", None)
     except Exception:
         planung_wartet = {"spezifikationen": [], "plaene": [], "eigene": []}
-    themen_dich = _themen_fuer_dich(con, pid)
+    themen_dich = stand.teil(con, pid, "themen_fuer_dich", _themen_fuer_dich)                       # A2158: nur Datenbank
     zaehler["projektweg"] = _projektweg_zahl(con, pid, planung_wartet, themen_dich)          # A2018: Menüzahl (Freigaben und Themen)
     from . import hook, ueberwachung
     try:
@@ -556,10 +556,10 @@ def _start_rechnen(con, pid):
             "unangemeldet": unangemeldet, "warnungen": warnungen, "planung_wartet": planung_wartet, "schirm": sz,
             "uebersicht": _uebersicht(con, pid, gesund),
             "eck": _eck(con, pid, [g["teil"] for g in gesund["teile"] if g["zustand"] == "rot"], halte),   # A2214 (W2500): Zustand und Wochenverbrauch
-            "naechster_test": _naechster_test(con, pid), "stand": stand_je_sicht(con, pid),
-            "startvorschlaege": _startvorschlaege(con, pid),
+            "naechster_test": _naechster_test(con, pid), "stand": stand.teil(con, pid, "stand_je_sicht", stand_je_sicht),
+            "startvorschlaege": stand.teil(con, pid, "startvorschlaege", _startvorschlaege, "viertel"),   # A2158: „Nicht jetzt“ in Stunden
             "themen_fuer_dich": themen_dich,
-            "fuer_dich": _fuer_dich(con, pid),                          # A2113: der EINE Ort (fuer_dich.sammeln, A2142) – Karte und Zahl
+            "fuer_dich": stand.teil(con, pid, "fuer_dich", _fuer_dich, "viertel"),   # A2158: „läuft“ bis LAEUFT_H, git-Stand; A2113: der EINE Ort (fuer_dich.sammeln, A2142) – Karte und Zahl
             "zur_abnahme": _zur_abnahme(con, pid), "aufgaben_zur_abnahme": _aufgaben_zur_abnahme(con, pid), "pruefpunkte": _pruefpunkte(con, pid),
             "bogen_nr": {str(r[0]): r[1] for r in con.execute("SELECT id, nr FROM bogen WHERE projekt_id = ?", (pid,))},   # A2089: intern → Projektnummer
             **_nummern_karte(con, pid)}
@@ -582,7 +582,8 @@ def daten_start(con, pid):
     return {**_start_rechnen(con, pid), **_start_jetzt(con, pid)}
 
 
-# A2154: die Ansichten aus Bausteinen (amw/stand.py, Format D2667). Feiner geschnitten wird in A2158 (Zeitabhängiges je Ansicht).
+# A2154: die Ansichten aus Bausteinen (amw/stand.py, Format D2667). A2158: die Ansichten bleiben im Minutentakt; ihre teuren Teile
+# merkt stand.teil() über die Minute hinweg (fest = nur Datenbank, viertel, tag) – an der Kopie geprüft (Uhr verstellt, Quelltext).
 stand.baustein("start", "rechnen", zeit="minute", teil=True)(lambda con, pid: _start_rechnen(con, pid))
 stand.baustein("start", "jetzt", zeit="abruf", teil=True)(lambda con, pid: _start_jetzt(con, pid))
 stand.baustein("leitstand", "daten", zeit="minute", teil=True)(lambda con, pid: daten_leitstand(con, pid))
