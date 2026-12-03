@@ -114,7 +114,7 @@ class Seite(Rundgang):
         a = {"offen": True, "kette": [{"schritt": "angestossen"}, {"schritt": "zusammengesetzt", "version": "1.300.0", "aufgaben": [1, 2, 3, 4]}],
              "test": {"lauf": 5299, "start_utc": "2026-12-03T06:00:00Z", "n": 12, "gesamt": 429}}
         glieder = self.tab.js(f"[...lsAmwKette({json.dumps(a)}).querySelectorAll('.ls-glied')].map(g => [g.textContent, g.title])")
-        self.assertIn("Bündeln · 4 Pakete", [g for g, _ in glieder])
+        self.assertTrue(any(g.endswith("Bündeln · 4 Pakete") for g, _ in glieder), glieder)   # mit Häkchen davor
         test = next(g for g in glieder if g[0].startswith("Test"))
         self.assertEqual(test[0], "Test 3 %")
         self.assertIn("12/429", test[1])                                                # Module im Tooltip

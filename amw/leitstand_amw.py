@@ -147,7 +147,7 @@ class _Bezug:
             thema = th[0] if th else thema
         if thema and m is None:
             m = th_ms.get(thema)
-        return " › ".join(x for x in (f"M{m}" if m is not None else "", f"TH{thema}" if thema else "", f"A{aid}" if aid else "") if x)
+        return " › ".join((f"M{m}" if m is not None else "–", f"TH{thema}" if thema else "–", f"A{aid}" if aid else "–"))   # A2385: immer dreistellig
 
 
 def _ereignisse(con, pid, bezug, n):
@@ -256,6 +256,11 @@ def _test(con, pid):
     return {"lauf": r["id"], "start_utc": r["start_utc"], "n": n[0] if n else None, "gesamt": n[1] if n else None, "ueblich_min": ueblich}
 
 
+def testlauf(con, pid):
+    """A2385: der laufende Gesamtlauf für /api/testlauf – {"lauf", "start_utc", "n", "gesamt", "ueblich_min"} (lauf None ohne)."""
+    return _test(con, pid)
+
+
 def _wartet(con, pid):
     r = con.execute("SELECT zeit_utc, text FROM plan_ereignis WHERE projekt_id = ? AND art = ? ORDER BY id DESC LIMIT 1", (pid, WARTET)).fetchone()
     if not r:
@@ -285,7 +290,7 @@ def team(con, pid, bezug):
     for r in con.execute("SELECT id, agent, aufgabe_id, beschreibung, status, start_utc FROM lauf WHERE projekt_id = ? AND status IN ('laeuft', 'angemeldet')"
                          " ORDER BY id", (pid,)).fetchall():
         b = r["beschreibung"] or ""
-        if r["status"] == "laeuft" and b.startswith(("Gegenlesen", "Planer", "Prüfung C", "Sprachprüfung")):
+        if r["status"] == "laeuft" and b.startswith(("Gegenlesen", "Planer", "Prüfung C", "Sprachprüfung", "Gesamtlauf")):   # A2385: auch der Gesamtlauf
             th = re.search(r"TH(\d+)", b)
             kurz.append({"id": r["id"], "was": b.split(" (")[0][:60], "start_utc": r["start_utc"],
                          "bezug": bezug(r["aufgabe_id"]) if r["aufgabe_id"] else bezug(thema=th.group(1)) if th else ""})

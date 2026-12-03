@@ -576,7 +576,7 @@ async function pushBlock(feld, text, zahl, schalter, wert, speichern) {
 let ersteSichtDa = false;
 async function taktSchlag() {
   if (document.hidden) return;
-  STROM.um = Date.now();
+  STROM.um = laden.takt = Date.now();                    /* A2385: was der Takt holt, zeigt keine Ladeanzeige */
   holen("/api/projekte").then(d => { projekte = d.projekte || projekte; }).catch(() => {});
   if (!ersteSichtDa) return;
   if (["start", "betrieb", "fuerdich"].includes(zustand.sicht)) { if (stoerfrei()) zeige(zustand.sicht, true); else kopfAktualisieren(); return; }

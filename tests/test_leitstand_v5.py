@@ -43,9 +43,9 @@ class Daten(Grund):
         ereignis(self.con, self.pid, "aufgabe_thema", aufgabe=a, thema=5, an=True)
         bz = leitstand_amw._Bezug(self.con, self.pid)
         self.assertEqual(bz(a), f"M{nr} › TH5 › A{a}")
-        self.assertEqual(bz(b), f"M{nr} › A{b}")                                       # F5436: kein „–“, kein Ersatz
-        self.assertEqual(bz(thema=5), f"M{nr} › TH5")
-        self.assertEqual(bz(thema=9), "TH9")
+        self.assertEqual(bz(b), f"M{nr} › – › A{b}")                                   # A2385 (W2563): immer dreistellig, ersetzt F5436
+        self.assertEqual(bz(thema=5), f"M{nr} › TH5 › –")
+        self.assertEqual(bz(thema=9), "– › TH9 › –")
         self.assertEqual(bz(), "")
 
     def test_5_kette_zu_wenn_der_dienst_die_version_faehrt(self):
@@ -115,7 +115,7 @@ class Seite(Rundgang):
             self.groesse("pc")
             self.oeffnen("start", FERTIG + " && document.querySelector('.ls-warnungen')")
             w = " ".join(self.tab.js("document.querySelector('.ls-warnungen .ls-w-zeile').innerText").split())
-        self.assertIn("Heimnetz offen (192.168.178.0/24)", w)
+        self.assertNotIn("Heimnetz", w)                                                 # A2385 (W2563): eine Einstellung, keine Warnung
 
     def test_3_team_fakten_ohne_rollen(self):
         self.groesse("pc")

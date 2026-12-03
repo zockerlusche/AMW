@@ -441,6 +441,12 @@ def daten_leitstand_system(con, pid):
     return leitstand.system(con, pid)
 
 
+def _testlauf(con, pid):
+    """A2385: nur der laufende Gesamtlauf (Fortschritt aus der Ausgabe) – die Seite fragt das alle 10 s, solange er läuft."""
+    from . import leitstand_amw
+    return leitstand_amw.testlauf(con, pid)
+
+
 def _start_rechnen(con, pid):
     """A2154: der rechnende Teil von /api/start (Zeitklasse „minute“) – alles aus der Datenbank, dazu Uhr, Dateien, Prozesse."""
     gesund = herzschlag.gesundheit()
@@ -469,6 +475,9 @@ def _start_rechnen(con, pid):
         a["fuehrt"] = [f"M{b['nr']}" for b in boegen] + [f"A{x['id']}" for x in gefuehrt]
         a.update(gerade_felder(con, pid, a["kennung"]))                  # A1953: abgeleitet, mit Quelle und Alter
         a.update(aktiv_felder(con, pid, a["kennung"], a))                 # A2316: arbeitet / still seit
+        a["in_arbeit"] = next((x["id"] for x in l if x["status"] == "laeuft"), None)   # A2385: Paket in Arbeit (geparkt/pool zählt nicht)
+        a["still_lang"] = bool(a["still_lang"] and a["in_arbeit"])       # A2385 (W2563): still nur mit Arbeit
+        a["gerade_geparkt"] = bool(a.get("gerade_aufgabe")) and a.get("gerade_aufgabe") not in {x["id"] for x in l}
         a["wartet"] = [{"aufgabe": r["aufgabe_id"], "auf": r["auf"]} for r in con.execute(   # Wartegründe auf der Kachel
             "SELECT w.aufgabe_id, group_concat(w.bezug, ', ') AS auf FROM wartegrund w JOIN aufgabe x ON x.id = w.aufgabe_id"
             " WHERE x.projekt_id = ? AND x.agent = ? AND x.status IN ('wartet', 'blockiert') AND x.einstufung = 'aktiv'"
@@ -1856,6 +1865,7 @@ def baue_handler(port, token, netz=None):
                     "/api/zeitplan": lambda c, p: daten_zeitplan(c, p),
                     "/api/leitstand": lambda c, p: stand.lesen(c, p, "leitstand"),
                     "/api/leitstand_system": lambda c, p: stand.lesen(c, p, "leitstand_system"),   # A2235
+                    "/api/testlauf": lambda c, p: _testlauf(c, p),                                   # A2385: Test-% live
                     "/api/gesamtsicht": lambda c, p: daten_gesamtsicht(c, p),
                     "/api/projektweg": lambda c, p: {k: v for k, v in stand.lesen(c, p, "projektweg").items() if k != "_stand"},   # A2155: ohne
                     # _stand – die Seite vergleicht die ganze Antwort und zeichnet nur bei Änderung neu (A2060, kein Flackern)

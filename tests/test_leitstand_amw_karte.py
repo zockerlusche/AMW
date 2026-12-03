@@ -62,8 +62,8 @@ class Daten(Grund):
         je = {z["art"]: z for z in h}
         self.assertEqual(je["headless_start"]["bezug"], f"M{nr} › TH5 › A{a}")         # Bezug vollständig, wo es ihn gibt
         self.assertEqual(je["headless_start"]["w"], {"a": f"A{a}", "platz": 2})
-        self.assertEqual(je["verteilt"]["bezug"], f"M{nr} › A{b}")                       # A2381 (F5436): fehlende Stelle fällt weg, kein „–“
-        self.assertEqual(je["gegenlesen"]["bezug"], f"M{nr} › TH5")                       # Meilenstein eines Themas über seine Pakete
+        self.assertEqual(je["verteilt"]["bezug"], f"M{nr} › – › A{b}")                   # A2385 (W2563): immer dreistellig
+        self.assertEqual(je["gegenlesen"]["bezug"], f"M{nr} › TH5 › –")                       # Meilenstein eines Themas über seine Pakete
         self.assertEqual(je["limit_halt"]["bezug"], "")                                   # ohne jeden Bezug leer
         self.assertEqual(je["nachgeweckt"]["w"], {"nr": "4711"})
         self.assertTrue(all(z["gruppe"] in leitstand_amw.GRUPPEN for z in h))

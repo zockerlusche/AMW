@@ -56,7 +56,7 @@ function lsWarnungen(d, s) {
   for (const x of (d.rechner || {}).platte || []) w.push(t("lst_w_platte", { x: x.laufwerk, n: zahlKurz(x.frei_gb), p: lsProzent(x.frei_prozent) }));
   for (const a of d.agenten || []) {
     if (a.zustand === "aktiv" && (a.kontext_prozent || 0) >= 90) w.push(t("lst_w_gedaechtnis", { x: a.kennung, n: Math.round(a.kontext_prozent) }));
-    if (a.zustand === "aktiv" && a.still_lang) w.push({ text: `${a.kennung} ${aktivText(a)}`, an: a.kennung });
+    if (a.zustand === "aktiv" && a.still_lang && a.in_arbeit) w.push({ text: `${a.kennung} ${aktivText(a)}`, an: a.kennung });
   }
   for (const g of (s?.warten?.gruende || []).filter(g => g.art === "fehlserie")) w.push(t("lst_w_fehlserie", { x: g.bis ? zeit(g.bis) : "–" }));
   /* A2374 (F5430 A): was früher eine Kachel war, steht nur noch bei Störung hier – als Wert */
@@ -67,7 +67,6 @@ function lsWarnungen(d, s) {
   if (s?.konzept?.laeuft) w.push(t("lst_w_konzept", { x: (s.konzept.themen || []).map(x => x.nummer).join(", ") || "–" }));
   if (r.warten && !r.laufen) w.push(t("lst_w_schlange", { n: r.warten }));
   if (e.dringend && e.wert != null) w.push(t("lst_w_woche", { n: Math.round(e.wert) }));
-  if (d.heimnetz) w.push(t("lst_w_heimnetz", { x: d.heimnetz }));       /* A2381 (Punkt 2): offen fürs Heimnetz – ein Risiko, solange es an ist */
   /* A2374 (Lead #38562, P1173): früher je eine Karte über dem Leitstand – jetzt EINE Zeile mit Werten; gleiche Art zusammengefasst
      („Zwei Fenster 5 (…)“), ohne PID und Lauf-Titel (die stehen im Tooltip); betrifft ein Wert einen Agenten, öffnet ein Klick ihn */
   const fall = (liste, k, h) => { if (liste.length) w.push({ text: t(k, { n: liste.length }), title: t(h),
@@ -128,21 +127,37 @@ function lsAmwKette(a) {
   const ok = (s, text) => (hat(s) ? "✓ " : "") + text, w = a.wartet;
   const start = a.offen || anstoss && !w ? g(anstoss ? "fertig" : "jetzt", ok("angestossen", t("amw_k_start")), anstoss?.grund)
     : g("", t("amw_k_start") + (w ? ` ${w.bereit}/${w.n}` : ""), w ? t("amw_tip_wartet", { k: w.bereit, n: w.n }) : "");
-  let test;
-  const gl = hat("gesamtlauf"), tl = a.test || {};
-  if (gl) test = g(gl.rc === 0 ? "fertig" : "rot", (gl.rc === 0 ? "✓ " : "") + t("amw_k_test"), `L${gl.lauf} · ${lsUhr(gl.zeit)}`);
-  else if (tl.lauf) {
-    const lief = Math.max(0, Math.round((Date.now() - Date.parse(tl.start_utc)) / 60000));
-    test = g("jetzt", tl.gesamt ? t("amw_k_test_n", { n: tl.n, g: tl.gesamt }) : tl.ueblich_min && lief < tl.ueblich_min ? t("amw_k_test_rest", { x: lsDauer(tl.ueblich_min - lief) })
-      : t("amw_k_test_lief", { x: lsDauer(lief) }), `L${tl.lauf} · ${lsUhr(tl.start_utc)}` + (tl.ueblich_min ? " · " + t("amw_tip_ueblich", { x: lsDauer(tl.ueblich_min) }) : ""));
-  } else test = g(a.offen && zus ? "jetzt" : "", t("amw_k_test"));
+  const test = lsTestGlied(hat("gesamtlauf"), a.test || {}, a.offen && zus);
   const teilen = hat("teil") || hat("geteilt") ? [g(hat("geteilt") ? "fertig" : "rot", ok("geteilt", t("amw_k_teilen"))), pf()] : [];
   return el("div", { class: "ls-kette" },
-    start, pf(), g(zus ? "fertig" : "", ok("zusammengesetzt", t("amw_k_buendeln")) + (zus ? ` ${(zus.aufgaben || []).length}` : ""),
+    start, pf(), g(zus ? "fertig" : "", ok("zusammengesetzt", zus ? t((zus.aufgaben || []).length === 1 ? "amw_k_buendeln_1" : "amw_k_buendeln_n", { n: (zus.aufgaben || []).length }) : t("amw_k_buendeln")),
       zus ? `${zus.version}: ${(zus.aufgaben || []).map(x => "A" + x).join(", ")}` : ""), pf(),
     test, pf(), ...teilen, g(hat("freigabe") ? "fertig" : "", ok("freigabe", t("amw_k_freigabe"))), pf(),
     g(hat("ausgeliefert") ? "fertig" : "", ok("ausgeliefert", t("amw_k_live")), hat("ausgeliefert") ? lsUhr(hat("ausgeliefert").zeit) : ""));
 }
+/* A2385 (W2563): Test in Prozent, die Module im Tooltip; läuft ein Gesamtlauf, fragt die Seite alle 10 s nur /api/testlauf und tauscht
+   dieses eine Glied (kein Neubau, keine Ladeanzeige) */
+function lsTestGlied(gl, tl, wartet) {
+  const g = (k, text, tip) => el("span", { class: "ls-glied " + k, title: tip || "", "data-glied": "test" }, text);
+  if (gl) return g(gl.rc === 0 ? "fertig" : "rot", (gl.rc === 0 ? "✓ " : "") + t("amw_k_test"), `L${gl.lauf} · ${lsUhr(gl.zeit)}`);
+  if (!tl.lauf) return g(wartet ? "jetzt" : "", t("amw_k_test"));
+  const lief = Math.max(0, Math.round((Date.now() - Date.parse(tl.start_utc)) / 60000));
+  const tip = `L${tl.lauf} · ${lsUhr(tl.start_utc)}` + (tl.gesamt ? " · " + t("amw_tip_module", { n: tl.n, g: tl.gesamt }) : "")
+    + (tl.ueblich_min ? " · " + t("amw_tip_ueblich", { x: lsDauer(tl.ueblich_min) }) : "");
+  return g("jetzt", tl.gesamt ? t("amw_k_test_p", { p: Math.round(100 * tl.n / tl.gesamt) }) : tl.ueblich_min && lief < tl.ueblich_min
+    ? t("amw_k_test_rest", { x: lsDauer(tl.ueblich_min - lief) }) : t("amw_k_test_lief", { x: lsDauer(lief) }), tip);
+}
+function lsTestZeigen(tl) {
+  const alt = document.querySelector("#inhalt .ls-amw .ls-glied[data-glied=test]");
+  if (!alt || alt.classList.contains("fertig") || alt.classList.contains("rot")) return;
+  if (zustand.lsAmw?.a) zustand.lsAmw.a.test = tl;
+  const neu = lsTestGlied(null, tl || {}, alt.classList.contains("jetzt"));
+  if (!alt.isEqualNode(neu)) alt.replaceWith(neu);
+}
+setInterval(async () => {
+  if (API || document.hidden || zustand.sicht !== "start" || !zustand.lsAmw?.a?.test?.lauf) return;
+  try { const r = await lesenMitWiederholung(ziel("/api/testlauf")); if (r.ok) lsTestZeigen(await r.json()); } catch (e) { /* der nächste Takt zeichnet ohnehin */ }
+}, 10000);
 function lsAmwListe(a, art, n) {
   const quelle = art === "schritte" ? (a.schritte || []) : (a.herzschlag || []);
   return [...Array(n).keys()].map(i => { const z = quelle[i];
@@ -250,13 +265,14 @@ function lsTeamDaten(d, l, s) {
 function lsTeamStatus(a, x) {
   const T = x.team, P = T.pakete || {}, min = z => Math.max(0, Math.round((Date.now() - Date.parse(z)) / 60000));
   const wartet = a.wartet_auf || [], wartetText = wartet.length ? t("lst_wartet_auf", { x: wartet.map(w => w === "Entwickler" ? t("lst_dich") : w).join(", ") }) : null;
-  if (a.zustand !== "aktiv") return a.soll === "an" ? { s: t("beendet_soll"), f: "b", neben: wartetText }   /* A2006: auf wen er wartet, auch ohne Sitzung */
-    : { s: t(a.arbeitsweise === "chat" ? "lt_s_chat_zu" : "lt_s_aus"), f: "", neben: wartetText };
+  if (a.zustand !== "aktiv") return a.arbeitsweise === "chat" || a.chat ? { s: t("lt_s_chat"), f: "", neben: wartetText }   /* A2385: im Chat – keine Sitzung erwartet */
+    : a.soll === "an" ? { s: t("beendet_soll"), f: "b", neben: wartetText }   /* A2006: auf wen er wartet, auch ohne Sitzung */
+    : { s: t("lt_s_aus"), f: "", neben: wartetText };
   if (x.halt) return { s: t("lt_s_pausiert"), f: "b" };
-  if (!a.aktiv_arbeitet && a.aktiv_seit && min(a.aktiv_seit) >= (T.ruhe_min || 15)) return { s: t("lt_s_still", { x: lsDauer(min(a.aktiv_seit)) }), f: "b" };
+  if (a.in_arbeit && !a.aktiv_arbeitet && a.aktiv_seit && min(a.aktiv_seit) >= (T.ruhe_min || 15)) return { s: t("lt_s_still", { x: lsDauer(min(a.aktiv_seit)) }), f: "b" };
   const m = (a.taetigkeit || "").match(/^L(\d+)\b/), lf = m ? (T.laeufe || []).find(y => y.id === +m[1])
     : (T.laeufe || []).find(y => y.agent === a.kennung && y.status === "laeuft" && !y.gesamt) || null;   /* A2374: sein laufender Lauf (früher „Lauf im Hintergrund“) */
-  const paket = lf?.aufgabe ? `A${lf.aufgabe}` : a.gerade_aufgabe ? `A${a.gerade_aufgabe}` : null;
+  const paket = lf?.aufgabe ? `A${lf.aufgabe}` : a.gerade_aufgabe && !a.gerade_geparkt ? `A${a.gerade_aufgabe}` : null;   /* A2385: geparkt ist keine Arbeit */
   const woran = ((a.gerade && !a.gerade_veraltet ? a.gerade : null)                  /* A2381: „arbeitet“ nur mit Woran – was er selbst sagt, */
     || (a.taetigkeit && !/^L\d+\b/.test(a.taetigkeit) ? a.taetigkeit : null) || "").slice(0, 48) || null;   /* sonst seine Tätigkeit */
   if (lf && lf.gesamt) return a.ereignis === "arbeitet" && woran ? { s: woran, f: "g" } : { s: t("lt_s_frei"), f: "" };   /* den Gesamtlauf führt die AMW (A2362) */
@@ -288,12 +304,11 @@ function lsTeamZeilen(x) {
   const gruppen = [];
   const mit = x.agenten.filter(a => !sdk(a)), ohne = x.agenten.filter(sdk);
   gruppen.push([t("lt_mit_fenster"), mit.map(ag)]);
-  const belegt = x.plaetze.filter(p => p.belegt), frei = x.plaetze.filter(p => !p.belegt);
-  const ohneZeilen = [...ohne.map(ag), ...belegt.map(p => zeile("platz" + p.nr, t("lt_platz", { n: p.nr }), { s: t("lt_s_baut", { a: p.nummer }), f: "g" },
-      P[p.nummer]?.bezug || p.nummer, ""))];
-  if (frei.length) { const g = frei[0].grund;
-    ohneZeilen.push(zeile("plaetze", t("lt_plaetze", { n: frei.length }), g ? { s: frei[0].frei_ab_utc ? t("lt_s_gesperrt_bis", { x: lsUhr(frei[0].frei_ab_utc) }) : t("lt_s_gesperrt"), f: "b" }
-      : { s: t("lt_s_frei"), f: "" }, "", g ? t("lt_grund_" + (frei[0].art || g)) : "")); }
+  /* A2385 (Mockup): Platz 1, Platz 2 … einzeln – frei (oder gesperrt mit Grund) bzw. das Paket mit Bezug */
+  const ohneZeilen = [...ohne.map(ag), ...[...x.plaetze].sort((p, q) => p.nr - q.nr).map(p => p.belegt
+    ? zeile("platz" + p.nr, t("lt_platz", { n: p.nr }), { s: t("lt_s_baut", { a: p.nummer }), f: "g" }, P[p.nummer]?.bezug || p.nummer, "")
+    : zeile("platz" + p.nr, t("lt_platz", { n: p.nr }), p.grund ? { s: p.frei_ab_utc ? t("lt_s_gesperrt_bis", { x: lsUhr(p.frei_ab_utc) }) : t("lt_s_gesperrt"), f: "b" }
+      : { s: t("lt_s_frei"), f: "" }, "", p.grund ? t("lt_grund_" + (p.art || p.grund)) : ""))];
   ohneZeilen.push(...(x.team.kurz || []).map(k => zeile("L" + k.id, k.was.split(" ")[0], { s: t("lt_s_laeuft_seit", { x: lsUhr(k.start_utc) }), f: "g" }, k.bezug, kurzSatz(k.was), "kurz")));
   gruppen.push([t("lt_ohne_fenster"), ohneZeilen]);
   return gruppen;

@@ -48,7 +48,8 @@ async function lesenMitWiederholung(url) {
   }
 }
 async function abrufen(weg, p = projekt) {               /* p: anderes Projekt (A1889: Nachrichten über alle Projekte) */
-  const fuerDich = Date.now() - laden.eingabe < 1500 && !imAblauf();   /* A1676: nur Abrufe, die du ausgelöst hast – nie der Takt im Hintergrund; A2334: nie im Ablauf */
+  const fuerDich = Date.now() - laden.eingabe < 1500 && laden.eingabe > laden.takt && !lsTausch && !imAblauf();   /* A1676: nur Abrufe, die du ausgelöst hast – nie der Takt im Hintergrund; A2334: nie im Ablauf;
+     A2385 (W2563, Regel 10): auch nicht, wenn der Takt kurz nach einer Eingabe kommt (Ersatz-Abruf nach Strom-Abriss) oder der Leitstand still neu zeichnet */
   if (fuerDich) laden.an();
   try { const r = await lesenMitWiederholung(ziel(weg, p)); if (!r.ok) { const j = await r.json().catch(() => ({})); throw Object.assign(new Error(j.leer ? t(j.leer) : (j.fehler || r.status)), { leer: j.leer || null }); }   /* A1998 */
         return await r.json(); }
@@ -101,7 +102,7 @@ function ladeLogo(text = t("lade_text")) {
    kein Neuzeichnen dahinter, keine Leiste „neu laden“, solange es weitergeht */
 function imAblauf() { return !!document.querySelector(".npw, .ku"); }
 const laden = {
-  eingabe: Date.now(), offen: 0, uhr: null,         /* Start der Seite zählt wie eine Eingabe */
+  eingabe: Date.now(), takt: 0, offen: 0, uhr: null,         /* Start der Seite zählt wie eine Eingabe */
   an() { if (this.offen++ === 0) this.uhr = setTimeout(() => {
     if (this.offen && !document.getElementById("ladeanzeige")) document.body.append(el("div", { id: "ladeanzeige" }, ladeLogo())); }, 300); },
   aus() { if (--this.offen > 0) return; this.offen = 0; clearTimeout(this.uhr); document.getElementById("ladeanzeige")?.remove(); },

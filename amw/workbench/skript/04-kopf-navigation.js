@@ -104,7 +104,7 @@ function zeige(sicht, still = false) {
   const pos = [$("#inhalt").scrollTop, window.scrollY];
   /* A2217: Leitstand still – nur Geändertes tauschen. A2366: nur, wenn sichtbar schon ein Leitstand steht – beim ersten Laden
      (z. B. die Sprach-Vorgabe der Installation zeichnet gleich neu) bliebe die Seite sonst leer, bis alle Abrufe fertig sind. A2371: auch „Für dich“ */
-  const tauschen = still && zustand.sicht === sicht && (sicht === "start" || sicht === "fuerdich") && !!$("#inhalt > .seitenkopf");
+  const tauschen = (still || sicht === "start") && zustand.sicht === sicht && (sicht === "start" || sicht === "fuerdich") && !!$("#inhalt > .seitenkopf");   /* A2385: Leitstand im Leitstand – nie wieder Platzhalter */
   const offen = still && zustand.sicht === sicht        /* still neu gezeichnet: aufgeklappte Abschnitte bleiben offen */
     ? new Set([...$("#inhalt").querySelectorAll("details[open] > summary")].map(s => s.textContent)) : null;
   zustand.sicht = sicht;

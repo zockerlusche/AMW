@@ -244,7 +244,8 @@ class Seite(Wiederholt, Grund):
             self.warten("document.querySelector('#ls-rechner')?.innerText.includes('fast voll')")
             rechner = self.tab.js("document.querySelector('#ls-rechner').innerText")
             self.assertRegex(rechner, r"Frei · Laufwerk \S+ fast voll")
-            self.assertRegex(rechner, r"Laufwerk \S+ noch 20 GB frei \(4 %\)( · |$)")   # A2381 (P1198): Werte ohne Satzpunkt
+            self.assertRegex(rechner, r"Laufwerk \S+ 20 GB frei \(4 %\)( · |$)")         # A2385: „Laufwerk C: 20 GB frei (4 %)“
+            self.assertNotIn("::", rechner)
             self.oeffnen("einstellungen-pc", "document.querySelector('#e-laufwerke')")
             self.assertRegex(self.tab.js("document.querySelector('#e-laufwerke').innerText"), r"^\S+ 20 von 500 GB frei \(4 %\)$")
             self.assertIn('class="rot"', self.tab.js("document.querySelector('#e-laufwerke').outerHTML"))
