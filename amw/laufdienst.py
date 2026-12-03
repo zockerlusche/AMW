@@ -13,7 +13,8 @@
 - Keine feste Testzeit (A2386, Marcel W2564): ein Gesamtlauf hat keine Frist mehr, es sei denn, jemand wählt sie bewusst (--frist
   oder Projekt-Einstellung gesamtlauf_frist_min, Vorgabe 0 = keine); das Ende geht dann als AMW_LAUF_ENDE an den Befehl. Statt der
   Uhr zählt die Stille: amw.testlauf schreibt spätestens alle 5 min eine Zeile und beendet hängende Arbeiter nach 10 min Stille
-  selbst. Steht die Ausgabe eines Gesamtlaufs STILLE_S (15 min) ganz still, hängt der Lauf selbst – dann endet er mit rc 124.
+  selbst (Einstellungen › Läufe). Steht die Ausgabe eines Gesamtlaufs noch einen Takt länger ganz still (Vorgabe 15 min), hängt der
+  Lauf selbst – dann endet er mit rc 124.
   Endet ein Gesamtlauf mit rc 124, bekommt der Lead eine Meldung mit dem zuletzt laufenden Modul.
 - Frist zählt nicht als rot (A2279): steht ein vom Dienst gerechneter Gesamtlauf an der Frist, reiht der Dienst denselben Befehl
   einmal neu ein (Ereignis lauf_frist_neu, Wartegründe gehen mit, der Agent erfährt es); erst die zweite Frist meldet er dem Lead.
@@ -123,17 +124,25 @@ def temp_aufraeumen(con):
 
 
 FRIST_GESAMTLAUF_MIN = 0                 # A2386: keine Vorgabe-Frist – nur noch als bewusste Wahl (Projekt-Einstellung)
-STILLE_S = 15 * 60                       # A2386: so lange darf die Ausgabe eines Gesamtlaufs ganz still stehen (testlauf: ≤ 5 min je Zeile)
+STILLE_S = 15 * 60                       # A2386: Vorgabe – Lebenszeichen + Gnadenfrist + noch ein Lebenszeichen (5 + 5 + 5 min)
 SHELLS = ("sh", "bash")
 
 
 def stille_s():
-    """Sekunden ohne neue Ausgabe, nach denen ein Gesamtlauf als hängend gilt: AMW_LAUF_STILLE_S (Zeitraffer in Tests), sonst STILLE_S."""
+    """Sekunden ohne neue Ausgabe, nach denen ein Gesamtlauf als hängend gilt: AMW_LAUF_STILLE_S (Zeitraffer in Tests), sonst aus
+    Einstellungen › Läufe: amw.testlauf beendet hängende Arbeiter selbst nach Lebenszeichen + Gnadenfrist und schreibt spätestens nach
+    einem Lebenszeichen-Takt eine Zeile – erst nach noch einem Takt Stille hängt der Lauf selbst (Vorgabe 15 min)."""
     try:
         s = float(os.environ.get("AMW_LAUF_STILLE_S") or 0)
     except ValueError:
         s = 0
-    return s if s > 0 else STILLE_S
+    if s > 0:
+        return s
+    try:
+        from . import einstellungen
+        return (2 * float(einstellungen.wert("lauf_lebenszeichen_min")) + float(einstellungen.wert("lauf_gnadenfrist_min"))) * 60
+    except Exception:                                   # noqa: BLE001 – ohne lesbare Einstellung gilt die Vorgabe
+        return STILLE_S
 
 
 def still_seit(pfad, start):

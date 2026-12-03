@@ -305,6 +305,14 @@ async function sichtEinstellungen() {
       const jetzt = pcWerte(), neu = Object.fromEntries(Object.entries(jetzt).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(pcStart[k])));
       if (await speichern("pc", neu, knopf, pc)) Object.assign(pcStart, neu); }, null, !!API);
 
+  /* A2386 (Marcel W2564): Einstellungen › Läufe – Lebenszeichen und Gnadenfrist in Minuten, für alle Läufe dieses PCs (nur am PC) */
+  const lf = { lauf_lebenszeichen_min: zahl(p.lauf_lebenszeichen_min ?? 5, 1, 60), lauf_gnadenfrist_min: zahl(p.lauf_gnadenfrist_min ?? 5, 1, 60) };
+  lf.lauf_lebenszeichen_min.id = "e-lebenszeichen"; lf.lauf_gnadenfrist_min.id = "e-gnadenfrist";
+  const laeufeKarte = block([t("eg_laeufe"), " ", wirkt("pc")], API ? t("nur_pc") : null, [
+    mitMeta("pc", "lauf_lebenszeichen_min", t("e_lebenszeichen"), lf.lauf_lebenszeichen_min, t("ae_puls_x")),
+    mitMeta("pc", "lauf_gnadenfrist_min", t("e_gnadenfrist"), lf.lauf_gnadenfrist_min, t("ae_puls_x"))],
+    knopf => speichern("pc", Object.fromEntries(Object.entries(lf).map(([k, x]) => [k, wert(x)])), knopf, lf), null, !!API);
+
   // Betriebsart: drei Karten mit ihren Folgen; darunter jede Adresse, zu der diese Installation eine Verbindung aufbaut
   const ba = d.betriebsart || { aktuell: "cloud", gewaehlt: "" };
   let baWahl = ba.aktuell;
@@ -394,7 +402,7 @@ async function sichtEinstellungen() {
   })();
   const gruppen = [["projekt", [projektKarte, agentenEinstellungen(d, { text, zahl, schalter, wert, feld }), loeschenKarte]],
     ["freigaben", [freigabenKarte]], ["auslieferung", [auslieferungKarte]], ["benachrichtigung", [pushKarte]], ["modelle", [modelleKarte]],
-    ["pc", [baKarte, pcKarte, speicherKarte]], ["benutzer", [benutzerKarte, seiteKarte]]]
+    ["laeufe", [laeufeKarte]], ["pc", [baKarte, pcKarte, speicherKarte]], ["benutzer", [benutzerKarte, seiteKarte]]]
     .map(([k, karten]) => [k, karten.filter(Boolean)]).filter(([, karten]) => karten.length);
   const egWahl = gruppen.some(([k]) => k === zustand.einstGruppe) ? zustand.einstGruppe : gruppen[0][0];
   const raster = el("div", { class: "eg-raster" + (zustand.einstOffen ? " offen" : "") });

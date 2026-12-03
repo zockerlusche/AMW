@@ -15,10 +15,11 @@ Aufruf (der gesamtlauf_befehl der AMW): `python -X utf8 -m amw.testlauf` im Wurz
   daran erkennen freigabereif, Kette und fertigquelle den Lauf. rc 0 nur, wenn alles grün ist.
 - Keine neue Abhängigkeit: nur die Standardbibliothek.
 - Lebenszeichen statt Uhr (A2386, Marcel W2564): keine feste Testzeit. Jeder Arbeiter schreibt ein Protokoll – je Testmethode eine
-  Zeile; spätestens 5 min (AMW_LEBENSZEICHEN_S, Zeitraffer in Tests) nach der letzten Zeile ein Lebenszeichen „lebt: Modul Methode
+  Zeile; spätestens 5 min (Einstellungen › Läufe: lauf_lebenszeichen_min; AMW_LEBENSZEICHEN_S als Zeitraffer in Tests) nach der
+  letzten Zeile ein Lebenszeichen „lebt: Modul Methode
   N s“, auch mitten in einer langen Methode und in der Wiederholung. Die Lebenszeichen stehen auch in der Ausgabe des Laufs, und die
   Steuerung selbst schreibt spätestens nach 5 min eine Zeile. Bleibt das fällige Lebenszeichen aus, steht „?? Gnadenfrist: …“ da;
-  erst nach weiteren 5 min ohne jede Zeile (10 min Stille) beendet die Steuerung genau diesen eigenen Prozess samt Kindern (Edge,
+  erst nach der Gnadenfrist (lauf_gnadenfrist_min, Vorgabe 5 min; zusammen 10 min Stille) beendet die Steuerung genau diesen eigenen Prozess samt Kindern (Edge,
   php), meldet das Modul mit Testmethode als rot („Kein Lebenszeichen“, mit den letzten Protokollzeilen und der bisherigen Ausgabe)
   und lässt die restlichen Module dieses Arbeiters in einem neuen Prozess weiterlaufen. Ein langsamer Arbeiter, der lebt, läuft
   weiter. Fortschritt: je fertigem Modul eine Zeile „[n/N] modul ok|ROT Xs (pK)“.
@@ -347,19 +348,37 @@ LEBENSZEICHEN_S = 300                                     # A2386 (Marcel W2564)
 LEBT = "lebt:"
 
 
-def lebenszeichen_s():
-    """Sekunden bis zum fälligen Lebenszeichen: AMW_LEBENSZEICHEN_S (Zeitraffer in Tests), sonst LEBENSZEICHEN_S. Abgebrochen wird
-    erst nach der doppelten Zeit ohne jede Zeile (fälliges Lebenszeichen + gleich lange Gnadenfrist)."""
+GNADENFRIST_S = 300                                       # A2386: so lange wird nach einem fehlenden Lebenszeichen noch gewartet
+
+
+def _sekunden(umgebung, schluessel, vorgabe):
+    """Zeitraffer aus der Umgebung (Sekunden), sonst die PC-Einstellung (Minuten, Einstellungen › Läufe), sonst die Vorgabe."""
     try:
-        s = float(os.environ.get("AMW_LEBENSZEICHEN_S") or 0)
+        s = float(os.environ.get(umgebung) or 0)
     except ValueError:
         s = 0
-    return s if s > 0 else LEBENSZEICHEN_S
+    if s > 0:
+        return s
+    try:
+        from . import einstellungen
+        return float(einstellungen.wert(schluessel)) * 60
+    except Exception:                                     # noqa: BLE001 – ohne lesbare Einstellung gilt die Vorgabe
+        return vorgabe
+
+
+def lebenszeichen_s():
+    """Sekunden bis zum fälligen Lebenszeichen: AMW_LEBENSZEICHEN_S (Zeitraffer in Tests), sonst lauf_lebenszeichen_min (Vorgabe 5)."""
+    return _sekunden("AMW_LEBENSZEICHEN_S", "lauf_lebenszeichen_min", LEBENSZEICHEN_S)
+
+
+def gnadenfrist_s():
+    """Sekunden Gnadenfrist nach dem fehlenden Lebenszeichen: AMW_GNADENFRIST_S, sonst lauf_gnadenfrist_min (Vorgabe 5)."""
+    return _sekunden("AMW_GNADENFRIST_S", "lauf_gnadenfrist_min", GNADENFRIST_S)
 
 
 def stille_grenze():
-    """Sekunden ohne jede Zeile im Protokoll, dann gilt ein Arbeiter als hängend (A2386: 10 min = Lebenszeichen + Gnadenfrist)."""
-    return 2 * lebenszeichen_s()
+    """Sekunden ohne jede Zeile im Protokoll, dann gilt ein Arbeiter als hängend (A2386: Lebenszeichen + Gnadenfrist, Vorgabe 10 min)."""
+    return lebenszeichen_s() + gnadenfrist_s()
 
 
 class _Leben:
@@ -521,7 +540,7 @@ class _Steuerung:
         self.summe = {k: 0 for k in ZAEHLER}
         self.dauern, self.berichte, self.fertig, self.laufend = {}, [], 0, []
         self.je_modul, self.rote = {}, []                  # A2279: Zähler je Modul und die roten Module (Reihenfolge des Endes)
-        self.grenze_s = stille_grenze()                    # A2386: Abbruch nach so viel Stille; Lebenszeichen fällig nach der Hälfte
+        self.leben_s, self.grenze_s = lebenszeichen_s(), stille_grenze()   # A2386: Lebenszeichen fällig nach leben_s, Abbruch nach grenze_s
         self.zuletzt = time.time()                         # letzte eigene Zeile in der Ausgabe – spätestens nach einem Takt eine neue
 
     def _sagen(self, text):
@@ -542,7 +561,7 @@ class _Steuerung:
             json.dump(namen, f)
         env = {k: v for k, v in os.environ.items() if k not in ("AMW_DB", "AMW_AGENT", "AMW_PROJEKT")}
         env.update(TMP=os.path.join(ordner, "tmp"), TEMP=os.path.join(ordner, "tmp"), TMPDIR=os.path.join(ordner, "tmp"),
-                   PYTHONIOENCODING="utf-8", AMW_LEBENSZEICHEN_S=f"{self.grenze_s / 2:g}")
+                   PYTHONIOENCODING="utf-8", AMW_LEBENSZEICHEN_S=f"{self.leben_s:g}")
         logf = open(log, "w", encoding="utf-8", errors="replace")
         browser = (nr == 0 and bool(self.browser)) or nr == "r"      # A2279: die Wiederholung rechnet allein – normale Priorität
         # kein PYTHONPATH: Tests, die selbst Python in einem anderen Repo starten, fänden sonst dieses Paket tests (test_abnahme).
@@ -670,9 +689,10 @@ class _Steuerung:
         return modul, test, still, rest
 
     def runde(self, grenze_s=None):
-        """A2386: Ein Arbeiter, der lebt, läuft weiter – egal wie lange. Fehlt das fällige Lebenszeichen (Hälfte der Grenze ohne Zeile),
-        steht einmal die Gnadenfrist in der Ausgabe; erst nach der ganzen Grenze ohne jede Zeile wird er beendet."""
+        """A2386: Ein Arbeiter, der lebt, läuft weiter – egal wie lange. Fehlt das fällige Lebenszeichen (leben_s ohne Zeile), steht
+        einmal die Gnadenfrist in der Ausgabe; erst nach grenze_s (Lebenszeichen + Gnadenfrist) ohne jede Zeile wird er beendet."""
         grenze_s = grenze_s or self.grenze_s
+        leben_s = min(self.leben_s, grenze_s)
         for w in list(self.laufend):
             self._fortschritt(w)
             self._protokoll(w)
@@ -688,11 +708,11 @@ class _Steuerung:
                             " – Prozess beendet" + (f", weiter mit {len(rest)} Modulen" if rest else ""))
                 if rest:
                     self.starten(w["nr"], rest, w["versuch"] + 1)
-            elif still > grenze_s / 2 and not w["gnade"]:
+            elif still > leben_s and not w["gnade"]:
                 w["gnade"] = True
                 self._sagen(f"?? Gnadenfrist: p{w['nr']} {test or modul} – fälliges Lebenszeichen fehlt (seit {still:.0f} s keine Zeile),"
                             f" Abbruch nach {_zeit(grenze_s)} Stille")
-        if self.laufend and time.time() - self.zuletzt >= grenze_s / 2:   # die Ausgabe des Laufs bleibt nie länger still
+        if self.laufend and time.time() - self.zuletzt >= leben_s:   # die Ausgabe des Laufs bleibt nie länger still
             stand = [self._stand(w) for w in self.laufend]
             self._sagen(f"· {LEBT} " + ", ".join(f"p{w['nr']} {t or m}" for w, (m, t, _) in zip(self.laufend, stand)))
 
@@ -778,11 +798,13 @@ def wackler(text):
     return [z[len(WACKELT):].split()[0] for z in (text or "").splitlines() if z.startswith(WACKELT) and z[len(WACKELT):].split()]
 
 
-def steuern(n=None, wurzel=".", aus=sys.stdout, dauer_datei=None, grenze_s=None, ende=None):
+def steuern(n=None, wurzel=".", aus=sys.stdout, dauer_datei=None, grenze_s=None, ende=None, leben_s=None):
     t0 = time.monotonic()
     baum = baum_stand(wurzel)                             # A2055
     dauer_datei = dauer_datei or DAUER_DATEI
-    grenze_s = grenze_s or stille_grenze()               # A2386: Stille bis zum Abbruch (Lebenszeichen fällig nach der Hälfte)
+    # A2386: Lebenszeichen fällig nach leben_s, Abbruch nach grenze_s Stille; nur grenze_s angegeben (Tests): je die Hälfte
+    leben_s = leben_s or (grenze_s / 2 if grenze_s else lebenszeichen_s())
+    grenze_s = grenze_s or leben_s + gnadenfrist_s()
     ende = ende if ende is not None else lauf_ende()
     mods = module(wurzel)
     browser = {name for name, p in mods if ist_browser(p)}
@@ -809,11 +831,11 @@ def steuern(n=None, wurzel=".", aus=sys.stdout, dauer_datei=None, grenze_s=None,
     zuerst = [name for name, _ in mods if name in WAECHTER and name not in browser]
     gruppen = verteilen([x for x in mods if x[0] not in zuerst], n or prozesse(), dauern_lesen(dauer_datei), browser)
     s = _Steuerung(wurzel, aus, browser, len(mods))
-    s.grenze_s = grenze_s
+    s.leben_s, s.grenze_s = leben_s, grenze_s
     print(f"Gesamtlauf parallel: {len(mods)} Module auf {len(gruppen)} Prozesse"
           + (f" (Browser-Tests: {len(browser)} Module in {sum(1 for g in gruppen if set(g) & browser)} Prozessen)" if browser else "")
           + (f" · Wächter zuerst: {len(zuerst)} Module" if zuerst else "") + f" · Abbruch nach {_zeit(grenze_s)} ohne Lebenszeichen"
-          f" (Lebenszeichen spätestens {_zeit(grenze_s / 2)} nach der letzten Zeile, dann {_zeit(grenze_s / 2)} Gnadenfrist)", file=aus, flush=True)
+          f" (Lebenszeichen spätestens {_zeit(leben_s)} nach der letzten Zeile, dann {_zeit(grenze_s - leben_s)} Gnadenfrist)", file=aus, flush=True)
     if klick_zeile:
         print(klick_zeile, file=aus, flush=True)
 

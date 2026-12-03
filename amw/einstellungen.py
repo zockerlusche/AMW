@@ -259,6 +259,10 @@ FELDER = {
     # keinen hatte – nur, wenn sie sie selbst gestartet hat. Diese KIs dagegen hält sie am Laufen (immer an).
     "ki_leerlauf_min": (30, _ganz(5, 1440)),
     "leichte_laeufe": (max(2, min(8, (os.cpu_count() or 8) // 3)), _ganz(1, 32)),   # A1822: leichte Läufe zugleich (Vorgabe nach Kernen)
+    # A2386 (Marcel W2564): keine feste Testzeit – ein Testprozess meldet sich spätestens nach lauf_lebenszeichen_min; bleibt das aus,
+    # wartet der Lauf noch lauf_gnadenfrist_min, erst dann Abbruch. Gilt für alle Läufe dieses PCs (Gesamtlauf und Bündel); wirkt sofort
+    "lauf_lebenszeichen_min": (5, _ganz(1, 60)),
+    "lauf_gnadenfrist_min": (5, _ganz(1, 60)),
     "ki_immer_an": ([], _ki_namen),
     # A2288: Limit-Abbrüche (Hook, p-Läufe) nur aus diesen Projekten aufzeichnen; andere werden weder gelesen noch gespeichert.
     # Erweitern nur der Mensch (amw pc einstellen limit_projekte=AMW,GlassWorld) – Lead 28.11.: andere erst nach Marcels Ja
