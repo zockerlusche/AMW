@@ -7,7 +7,9 @@
 5. Team ohne Fenster: Platz 1 und Platz 2 einzeln, dazu je laufendem AMW-Lauf eine Zeile (Gesamtlauf Bündel, Prüfung C, …).
 6. Nach dem ersten Laden nie wieder eine Ladeanzeige – auch nicht beim Takt nach einem Abriss des Stroms, kurz nach einer Eingabe.
 7. Bezug immer dreistellig „M22 › – › A2158“ (ersetzt F5436).
-8. „Laufwerk C: 20 GB frei (4 %)“ – kein doppelter Doppelpunkt."""
+8. „Laufwerk C: 20 GB frei (4 %)“ – kein doppelter Doppelpunkt.
+9. Runden-Leiste: bei jedem aufsicht_ende in ~1,5 s von links nach rechts gefüllt, Runden mit Tat orange, das Ergebnis bleibt; keine
+   Textzeile darunter, feste Höhe; bei prefers-reduced-motion ohne Bewegung (Marcel 07:23, TL #39023)."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import json
 import time
@@ -157,6 +159,34 @@ class Seite(Rundgang):
         self.groesse("pc")
         self.oeffnen("start", FERTIG)
         self.assertEqual(self.tab.js("t('re_platte', { x: 'C:', n: '20', p: '4' })"), "Laufwerk C: 20 GB frei (4 %)")
+
+    def test_9_runden_leiste_laeuft_durch(self):
+        self.groesse("pc")
+        self.oeffnen("start", FERTIG)
+        hoch = self.tab.js("document.querySelector('.ls-amw').getBoundingClientRect().height")
+        self.assertEqual(self.tab.js("document.querySelectorAll('.ls-runden-txt').length"), 0)       # keine Textzeile darunter
+        n = self.tab.js("document.querySelectorAll('.ls-amw .ls-runden i').length")
+        zeile = {"zeit": "2026-12-03T07:00:00Z", "gruppe": "pruefen", "art": "limit_halt", "w": {}, "bezug": "", "schritt": False}
+        senden = "window.dispatchEvent(new CustomEvent('amw-strom', { detail: { art: '%s', pid: 1, daten: %s } })); true"
+        self.tab.js(senden % ("aufsicht_start", json.dumps({"zeit": "2026-12-03T07:00:00Z", "nr": 3, "takt_s": 30})))
+        self.tab.js(senden % ("herzschlag", json.dumps({"zeile": zeile})))
+        self.tab.js(senden % ("aufsicht_ende", json.dumps({"zeit": "2026-12-03T07:00:01Z", "nr": 3, "taten": {"1": 1}})))
+        time.sleep(0.6)
+        halb = self.tab.js("document.querySelectorAll('.ls-amw .ls-runden i.voll').length")
+        self.assertTrue(0 < halb < n, (halb, n))                                       # sichtbar im Durchlauf
+        time.sleep(1.5)
+        self.assertEqual(self.tab.js("document.querySelectorAll('.ls-amw .ls-runden i.voll').length"), n)
+        akt = self.tab.js("[...document.querySelectorAll('.ls-amw .ls-runden i')].map((x, i) => x.classList.contains('akt') ? i : -1).filter(i => i >= 0)")
+        self.assertEqual(akt, [7])                                                      # „pruefen“ ist Runde 8 (Index 7)
+        self.assertTrue(self.tab.js("!!document.querySelectorAll('.ls-amw .ls-runden i')[7].title"))   # Hover-Titel bleiben
+        self.assertEqual(self.tab.js("document.querySelector('.ls-amw').getBoundingClientRect().height"), hoch)   # nichts rückt
+        self.tab.js("zeige('start', true); true")                                       # der stille Neubau lässt das Ergebnis stehen
+        time.sleep(3)
+        self.assertEqual(self.tab.js("document.querySelectorAll('.ls-amw .ls-runden i.voll').length"), n)
+        self.tab.senden("Emulation.setEmulatedMedia", features=[{"name": "prefers-reduced-motion", "value": "reduce"}])
+        self.tab.js(senden % ("aufsicht_ende", json.dumps({"zeit": "2026-12-03T07:00:31Z", "nr": 4, "taten": {}})))
+        self.assertEqual(self.tab.js("document.querySelectorAll('.ls-amw .ls-runden i.voll').length"), n)   # ohne Bewegung: sofort
+        self.tab.senden("Emulation.setEmulatedMedia", features=[])
 
 
 if __name__ == "__main__":

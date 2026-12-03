@@ -172,8 +172,8 @@ button.ls-kz:hover { border-color: var(--linie2); }
 .ls-pfeil { color: var(--sehrleise); }
 .ls-runden { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; margin: 12px 0 4px; height: 9px; }
 .ls-runden i { display: block; background: var(--linie); border-radius: 1px; }
+.ls-runden i.voll { background: var(--leise); }                                   /* A2385: im Durchlauf gefüllt */
 .ls-runden i.akt { background: var(--bernstein); }
-.ls-runden-txt { display: flex; justify-content: space-between; font-size: 12px; color: var(--sehrleise); height: 18px; line-height: 18px; white-space: nowrap; overflow: hidden; }
 .ls-live-kopf { display: flex; align-items: center; gap: 10px; margin: 14px 0 6px; height: 24px; }
 .ls-live-kopf .ls-lbl { margin: 0; }
 .ls-schalter { display: inline-flex; border: 1px solid var(--linie2); border-radius: 4px; overflow: hidden; margin-left: auto; }

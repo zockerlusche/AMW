@@ -186,12 +186,39 @@ function lsAmw(d, a, status, teamHoehe) {
     el("div", { class: "ls-amw-kopf" }, el("span", { class: "ls-herz" + (schlag ? " schlag" : "") }), el("span", { class: "ls-lbl" }, t("amw_titel")), wort,
       el("span", { class: "ls-takt" }, lsRing(), el("span", { class: "ls-takt-txt" }, lsTaktText()))),
     ziel, lsAmwKette(a),
-    el("div", { class: "ls-runden" }, ...namen.map((x, i) => el("i", { class: taten.has(i) ? "akt" : "", title: x }))),
-    el("div", { class: "ls-runden-txt" }, el("span", {}, t("amw_aufsicht", { n: taten.size })), el("span", {}, "")),
+    lsRundenLeiste(namen, taten),
     el("div", { class: "ls-live-kopf" }, el("span", { class: "ls-lbl" }, t("amw_herzschlag")),
       el("span", { class: "ls-schalter" }, knopf("herz", t("amw_entscheidungen")), knopf("schritte", t("amw_schritte")))),
     liste,
     el("div", { class: "ls-amw-unter" }, el("button", { type: "button", class: "ls-maschinenraum", onclick: () => lsMaschinenraum(a) }, t("amw_maschinenraum"))));
+}
+/* A2385 Punkt 9 (Marcel 07:23): die Runden-Leiste läuft bei jedem aufsicht_ende (A2156) in ~1,5 s von links nach rechts durch – jedes
+   Kästchen füllt sich, Runden mit Tat (Herzschlag-Zeilen dieser Aufsicht) leuchten orange; das Ergebnis bleibt stehen bis zur nächsten
+   Aufsicht, auch über den stillen Neubau (zustand.lsRunde). Ohne Strom: die Runden mit Tat der letzten 30 min. Keine Textzeile darunter. */
+const LS_DURCHLAUF_MS = 1500;
+function lsRundenLeiste(namen, taten) {
+  const R = zustand.lsRunde;
+  return el("div", { class: "ls-runden" }, ...namen.map((x, i) => el("i", { class: R ? (R.bis > i ? "voll" + (R.taten.has(i) ? " akt" : "") : "")
+    : taten.has(i) ? "akt" : "", title: x })));
+}
+function lsRundenKaestchen() { return [...document.querySelectorAll("#inhalt .ls-amw .ls-runden i")]; }
+function lsRundeStart() { zustand.lsRundeNeu = new Set(); }
+function lsRundeTat(gruppe) {
+  const i = LS_AMW_RUNDE[gruppe]; if (i == null) return;
+  (zustand.lsRundeNeu ||= new Set()).add(i);
+  const R = zustand.lsRunde;                                              /* kommt die Zeile erst nach dem Durchlauf: gleich orange */
+  if (R && R.taten === zustand.lsRundeNeu && R.bis > i) lsRundenKaestchen()[i]?.classList.add("akt");
+}
+function lsRundeDurchlauf() {
+  const k = lsRundenKaestchen(), N = k.length; if (!N) return;
+  const R = zustand.lsRunde = { taten: zustand.lsRundeNeu || new Set(), bis: 0 };
+  zustand.lsRundeNeu = R.taten;
+  k.forEach(x => x.classList.remove("voll", "akt"));
+  const schritt = () => { if (zustand.lsRunde !== R) return;
+    const x = lsRundenKaestchen()[R.bis]; if (x) x.className = "voll" + (R.taten.has(R.bis) ? " akt" : "");
+    if (++R.bis < N) setTimeout(schritt, LS_DURCHLAUF_MS / N); };
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { R.bis = N; k.forEach((x, i) => { x.className = "voll" + (R.taten.has(i) ? " akt" : ""); }); }
+  else schritt();
 }
 /* A2381 (Punkt 8): je Bahn ein Lämpchen (grün, solange der letzte Zeitpunkt in ihrem Takt liegt), „zuletzt hh:mm“ und ein Stichwort –
    keine Erklärsätze. Die Aufsicht hat ihren Zeitpunkt nur aus dem Strom (A2156); der Mitschnitt sind alle Schritte, mit Sekunden. */
@@ -248,16 +275,17 @@ setInterval(() => { if (zustand.lsTakt) lsTaktZeichnen(); }, 1000);
 window.addEventListener("amw-strom", e => {
   const { art, daten } = e.detail || {};
   if (!daten) return;
-  if (art === "aufsicht_start") lsHerzSchlag(daten.zeit, daten.takt_s);
+  if (art === "aufsicht_start") { lsHerzSchlag(daten.zeit, daten.takt_s); lsRundeStart(); }
   else if (art === "aufsicht_ende") {
+    lsRundeDurchlauf();                                                     /* A2385 Punkt 9 */
     const n = (daten.taten || {})[String(e.detail.pid)] || 0;
     lsZeileVorn({ zeit: daten.zeit, gruppe: "takt", art: "takt", w: { nr: daten.nr, n }, bezug: "", schritt: true });   /* Punkt 10: Takt-Zeile */
-  } else if (art === "herzschlag" && daten.zeile) lsZeileVorn(daten.zeile);
+  } else if (art === "herzschlag" && daten.zeile) { lsRundeTat(daten.zeile.gruppe); lsZeileVorn(daten.zeile); }
 });
 /* A2373 (D2646 F6, Variante B): das Team in EINEM Rahmen neben der AMW – mit Fenster, ohne Fenster (SDK), belegte Plätze, laufende
    Arbeiter der AMW; je Zeile ein Fakten-Status (B2907) und der Bezug M › TH › A. Daten: d.agenten (/api/start), l.amw.team und
    sOk.plaetze – geholt über lsTeamDaten, damit A2154/A2156 später nur die Quelle tauschen. B2954: AMW und Team gleich hoch. */
-const LS_TEAM_ZEILE = 58, LS_TEAM_KURZ = 58, LS_TEAM_KOPF = 52, LS_TEAM_GRUPPE = 26, LS_AMW_FEST = 244;   /* feste Höhen (px), siehe CSS */
+const LS_TEAM_ZEILE = 58, LS_TEAM_KURZ = 58, LS_TEAM_KOPF = 52, LS_TEAM_GRUPPE = 26, LS_AMW_FEST = 226;   /* feste Höhen (px), siehe CSS */
 function lsTeamDaten(d, l, s) {
   return { agenten: (d.agenten || []).filter(a => a.soll !== "aus" || a.zustand === "aktiv"), team: l?.amw?.team || { laeufe: [], kurz: [], pakete: {} },
            plaetze: s?.plaetze || [], halt: (d.halt || []).length > 0, wartend: d.rechner?.eigene_wartend || [] };

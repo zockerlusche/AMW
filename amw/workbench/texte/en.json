@@ -2938,7 +2938,6 @@
   "amw_tip_wartet": "waiting: {k} of {n} packages ready",
   "amw_tip_ueblich": "usually {x}",
   "amw_runden": "Delivery|Re-wake|Beat to the lead|Pause and stop|Screen|Test run queue|Run service|Check C|Check window packages|Assign|Lead task|Idle and deadlines|Waiting for agents|Quiet (silence)|Outage|Monitoring|Restarter|Sign-in|Weekly limit|Guard|Type check|Bundle trigger|Bundle successor|Done after merge|Milestone done|Detailed planning|Planner and reviewer|Concept change|Question pool|Push|Escalation",
-  "amw_aufsicht": "Supervision · {n} active",
   "amw_herzschlag": "Heartbeat",
   "amw_entscheidungen": "Decisions",
   "amw_schritte": "Steps",

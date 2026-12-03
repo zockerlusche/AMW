@@ -2938,7 +2938,6 @@
   "amw_tip_wartet": "wartet: {k} von {n} Paketen bereit",
   "amw_tip_ueblich": "üblich {x}",
   "amw_runden": "Zustellen|Nachwecken|Takt an den Lead|Pause und Halt|Bildschirm|Testlauf-Schlange|Laufdienst|Prüfung C|Fenster-Pakete prüfen|Verteilen|Lead-Aufgabe|Leerlauf und Fristen|Warten auf Agenten|Ruhig (Stille)|Ausfall|Überwachung|Neustarter|Anmeldung|Wochenlimit|Wächter|Sprachprüfung|Bündel-Auslöser|Bündel-Nachfolger|Fertig nach Merge|Meilenstein fertig|Feinplanung|Planer und Gegenleser|Konzeptänderung|Fragen-Topf|Push|Eskalation",
-  "amw_aufsicht": "Aufsicht · {n} aktiv",
   "amw_herzschlag": "Herzschlag",
   "amw_entscheidungen": "Entscheidungen",
   "amw_schritte": "Schritte",
