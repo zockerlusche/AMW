@@ -140,8 +140,15 @@ class Abrufe(Grund):
         for ansicht in ANSICHTEN:
             with self.subTest(ansicht=ansicht):
                 d = self.holen(f"/api/{ansicht}")
-                self.assertEqual(set(d["_stand"]), {"nr", "gerechnet_utc", "quelle"})
+                if ansicht == "planung":
+                    self.assertEqual(set(d["_stand"]), {"nr", "gerechnet_utc", "quelle"})
+                else:                                     # die Seite Projektweg vergleicht die ganze Antwort (A2060)
+                    self.assertNotIn("_stand", d)
                 self.assertEqual(ohne_uhr(d), ohne_uhr(self.frisch(ansicht)))
+
+    def test_projektweg_zweimal_gleich(self):
+        """Ohne Änderung zweimal dieselbe Antwort – sonst zeichnet die Seite bei jedem Abruf neu (test_projektweg_seite)."""
+        self.assertEqual(self.holen("/api/projektweg"), self.holen("/api/projektweg"))
 
     def test_aus_dem_stand_hoechstens_drei_abfragen(self):
         for ansicht, name in (("planung", "daten_planung"), ("projektweg", "daten_projektweg")):
@@ -157,7 +164,7 @@ class Abrufe(Grund):
                     return con
                 with mock.patch.object(db, "verbinde", verbinde), mock.patch.object(workbench, name, side_effect=AssertionError("gerechnet")):
                     d = self.holen(f"/api/{ansicht}")
-                self.assertEqual(d["_stand"]["quelle"], "stand")
+                self.assertEqual(d.get("_stand", {"quelle": "stand"})["quelle"], "stand")
                 self.assertLessEqual(zaehler["n"], 3)
 
 
