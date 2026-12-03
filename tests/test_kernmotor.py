@@ -298,7 +298,11 @@ class Anzeige(Grund):
         self.assertTrue(d["TL"]["aktiv_arbeitet"])
         self.assertFalse(d["CC1"]["aktiv_arbeitet"])
         self.assertEqual(d["CC1"]["aktiv_seit"], iso(self.t0 - 25 * 60))
-        self.assertTrue(d["CC1"]["still_lang"])                                         # über ruhe_min: Handlungsbedarf (Farbe)
+        self.assertFalse(d["CC1"]["still_lang"])                                        # A2385 (W2563): still ohne Arbeit ist kein Handlungsbedarf
+        self.paket("CC1")
+        d = {a["kennung"]: a for a in workbench.daten_start(self.con, self.pid)["agenten"]}
+        self.assertTrue(d["CC1"]["in_arbeit"])
+        self.assertTrue(d["CC1"]["still_lang"])                                         # mit Paket in Arbeit über ruhe_min: Handlungsbedarf (Farbe)
         self.assertIsNone(d["CO"]["aktiv_seit"])                                        # ohne Sitzung nichts
         x = workbench.daten_agent(self.con, self.pid, "CC1")
         self.assertEqual((x["aktiv_arbeitet"], x["aktiv_seit"]), (False, iso(self.t0 - 25 * 60)))
@@ -312,7 +316,8 @@ class Anzeige(Grund):
         self.assertIn('d.zustand === "aktiv" ? aktivText(d)', js5)                     # Dialog: nicht mehr nur „läuft“
         # A2374 (Leitstand neu): die Agenten-Kacheln sind entfallen – das Team zeigt „still seit …“ bernsteinfarben ab ruhe_min (lt_s_still,
         # f: "b"), die Warnungen nennen still_lang-Agenten mit aktivText; vorher: aktivText(x) und x.still_lang ? "bernstein" in den Kacheln
-        self.assertIn("a.still_lang) w.push({ text: `${a.kennung} ${aktivText(a)}`", js17)
+        # A2385 (W2563): nur mit einem Paket in Arbeit
+        self.assertIn("a.still_lang && a.in_arbeit) w.push({ text: `${a.kennung} ${aktivText(a)}`", js17)
         self.assertTrue(any("lt_s_still" in z and 'f: "b"' in z for z in js17.splitlines()))
         for sprache, arbeitet, still in (("de", "arbeitet", "still seit {x}"), ("en", "working", "quiet for {x}")):
             t = json.loads(lies("texte", f"{sprache}.json"))
