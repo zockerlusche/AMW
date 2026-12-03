@@ -9848,24 +9848,24 @@ function lsRundenLeiste(namen, taten) {
   return el("div", { class: "ls-runden" }, ...namen.map((x, i) => el("i", { class: R ? (R.bis > i ? "voll" + (R.taten.has(i) ? " akt" : "") : "")
     : taten.has(i) ? "akt" : "", title: x })));
 }
-function lsRundenKaestchen() { return [...document.querySelectorAll("#inhalt .ls-amw .ls-runden i")]; }
+/* L5327: das i-te Kästchen jeder Runden-Leiste auf der Seite – sichtbar und im stillen Neubau */
+const lsRundenKaestchen = i => [...document.querySelectorAll(".ls-amw .ls-runden")].map(r => r.children[i]).filter(Boolean);
 function lsRundeStart() { zustand.lsRundeNeu = new Set(); }
 function lsRundeTat(gruppe) {
   const i = LS_AMW_RUNDE[gruppe]; if (i == null) return;
   (zustand.lsRundeNeu ||= new Set()).add(i);
   const R = zustand.lsRunde;                                              /* kommt die Zeile erst nach dem Durchlauf: gleich orange */
-  if (R && R.taten === zustand.lsRundeNeu && R.bis > i) lsRundenKaestchen()[i]?.classList.add("akt");
+  if (R && R.taten === zustand.lsRundeNeu && R.bis > i) lsRundenKaestchen(i).forEach(x => x.classList.add("akt"));
 }
-function lsRundeDurchlauf() {
-  const k = lsRundenKaestchen(), N = k.length; if (!N) return;
+function lsRundeDurchlauf() {                                               /* L5327: auch ohne Leiste im Moment (stiller Neubau) */
+  const N = t("amw_runden").split("|").length;
   const R = zustand.lsRunde = { taten: zustand.lsRundeNeu || new Set(), bis: 0 };
   zustand.lsRundeNeu = R.taten;
-  k.forEach(x => x.classList.remove("voll", "akt"));
-  const schritt = () => { if (zustand.lsRunde !== R) return;
-    const x = lsRundenKaestchen()[R.bis]; if (x) x.className = "voll" + (R.taten.has(R.bis) ? " akt" : "");
-    if (++R.bis < N) setTimeout(schritt, LS_DURCHLAUF_MS / N); };
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { R.bis = N; k.forEach((x, i) => { x.className = "voll" + (R.taten.has(i) ? " akt" : ""); }); }
-  else schritt();
+  const fuellen = i => lsRundenKaestchen(i).forEach(x => { x.className = "voll" + (R.taten.has(i) ? " akt" : ""); });
+  document.querySelectorAll(".ls-amw .ls-runden i").forEach(x => x.classList.remove("voll", "akt"));
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { R.bis = N; for (let i = 0; i < N; i++) fuellen(i); return; }
+  const schritt = () => { if (zustand.lsRunde !== R) return; fuellen(R.bis); if (++R.bis < N) setTimeout(schritt, LS_DURCHLAUF_MS / N); };
+  schritt();
 }
 /* A2381 (Punkt 8): je Bahn ein Lämpchen (grün, solange der letzte Zeitpunkt in ihrem Takt liegt), „zuletzt hh:mm“ und ein Stichwort –
    keine Erklärsätze. Die Aufsicht hat ihren Zeitpunkt nur aus dem Strom (A2156); der Mitschnitt sind alle Schritte, mit Sekunden. */
