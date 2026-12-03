@@ -9547,18 +9547,58 @@ async function pushBlock(feld, text, zahl, schalter, wert, speichern) {
     el("h4", { style: "margin-top:18px" }, t("p_protokoll")), el("div", { style: "overflow-x:auto" }, protokoll));
 }
 
-/* Takt (15 s): Start, Für dich und Betrieb neu laden, sonst Kopf + Stempel der offenen Sicht (siehe standPruefen); Projektliste frisch.
+/* Takt: Start, Für dich und Betrieb neu laden, sonst Kopf + Stempel der offenen Sicht (siehe standPruefen); Projektliste frisch.
    A2359 (L5137): erst nach der ersten Sicht – vorher ist zustand.sicht nur die Vorgabe „start“; ein stilles „start“ ersetzte die
    Adresse (#einstellungen-… → #start), bevor das erste Laden sie las, und die Seite blieb auf dem Leitstand. */
 let ersteSichtDa = false;
 async function taktSchlag() {
   if (document.hidden) return;
+  STROM.um = Date.now();
   holen("/api/projekte").then(d => { projekte = d.projekte || projekte; }).catch(() => {});
   if (!ersteSichtDa) return;
   if (["start", "betrieb", "fuerdich"].includes(zustand.sicht)) { if (stoerfrei()) zeige(zustand.sicht, true); else kopfAktualisieren(); return; }
   await kopfAktualisieren(); standPruefen();
 }
-setInterval(taktSchlag, 15000);
+/* A2156 (D1834 §5/§7): wann der Takt schlägt – Änderungen kommen geschickt (/api/strom, amw/strom.py) statt alle 15 s gefragt.
+   Meldet der Dienst eine geänderte Ansicht, gleich ein Takt; steht der Strom, sonst nur alle 60 s (Netz). Kommt 20 s nichts, auch
+   kein Puls, gilt wieder der 15-s-Takt, bis der Strom wieder steht (der Browser verbindet von selbst neu). Betrieb zeigt
+   Rechner-Werte und bleibt beim 15-s-Takt. Verdeckt: Strom zu (je Fenster höchstens eine Verbindung, D1834 §5), beim Zeigen neu
+   und sofort ein Takt. Antwortet der Dienst 204 (Schalter seite_push aus, Obergrenze), fragt die Seite wie bisher und versucht
+   es erst nach 5 min wieder. Was gezeichnet wird, bleibt zeige(sicht, still) aus dem Stand. */
+const STROM = { netz: 60000, still: 20000, alt: 15000, wieder: 300000, quelle: null, projekt: null, pid: null, bald: 0, zuletzt: 0, um: 0, zu_um: 0 };
+const stromSteht = () => !!STROM.quelle && Date.now() - STROM.zuletzt < STROM.still;
+function stromZu() { STROM.quelle?.close(); STROM.quelle = null; }
+function stromAuf() {
+  if (API || STROM.quelle || document.hidden || !window.EventSource || Date.now() - STROM.zu_um < STROM.wieder) return;
+  const q = STROM.quelle = new EventSource(ziel("/api/strom")), p = STROM.projekt = projekt;
+  const lebt = () => { if (STROM.quelle === q) STROM.zuletzt = Date.now(); };
+  q.addEventListener("hallo", e => {                                       /* nach Abriss/Neustart: einmal abgleichen */
+    lebt(); try { STROM.pid = JSON.parse(e.data).projekt; } catch (x) {}
+    if (Date.now() - STROM.um > 2000) taktSchlag();
+  });
+  /* Herzschlag der AMW (Marcel 21:34): Aufsicht Start/Ende und neue Herzschlag-Zeilen gehen als „amw-strom“ an die Anzeige
+     (window, detail {art, daten, pid}) – sie zeichnet selbst, ohne Abfrage */
+  for (const art of ["aufsicht_start", "aufsicht_ende", "herzschlag"]) q.addEventListener(art, e => {
+    lebt();
+    let d = {}; try { d = JSON.parse(e.data); } catch (x) {}
+    window.dispatchEvent(new CustomEvent("amw-strom", { detail: { art, daten: d, pid: STROM.pid } }));
+  });
+  q.addEventListener("puls", lebt);
+  q.addEventListener("stand", () => {                      /* {projekt, ansichten, nr}: die Verbindung gilt nur diesem Projekt */
+    lebt();
+    if (STROM.projekt !== p || STROM.bald) return;            /* L5240: kurz hintereinander nur ein Takt */
+    STROM.bald = setTimeout(() => { STROM.bald = 0; taktSchlag(); }, 400);
+  });
+  q.onerror = () => { if (q.readyState === EventSource.CLOSED && STROM.quelle === q) { STROM.quelle = null; STROM.zu_um = Date.now(); } };   /* 204 */
+}
+setInterval(() => {
+  if (document.hidden) return;
+  if (STROM.quelle && STROM.projekt !== projekt) stromZu();                /* anderes Projekt: neu verbinden */
+  stromAuf();
+  if (Date.now() - STROM.um >= (stromSteht() && zustand.sicht !== "betrieb" ? STROM.netz : STROM.alt)) taktSchlag();
+}, 1000);
+document.addEventListener("visibilitychange", () => { if (document.hidden) stromZu(); else { stromAuf(); taktSchlag(); } });
+STROM.um = Date.now();
 window.addEventListener("popstate", () => { const s = location.hash.slice(1); if (s && s !== zustand.sicht) zeige(s); });
 window.addEventListener("hashchange", () => { const s = location.hash.slice(1); if (s && s !== zustand.sicht) zeige(s); });
 projekteLaden().then(() => {
