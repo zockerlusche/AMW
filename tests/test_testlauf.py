@@ -171,12 +171,14 @@ class WaechterZuerst(LaufGrund):
             self.assertFalse(testlauf.ist_browser(da[n]), n)
 
 
-SCHLAEFT = ("import time\nimport unittest\n\nclass S(unittest.TestCase):\n    def test_vorher(self):\n        print('vor dem Hänger')\n\n"
-            "    def test_haengt(self):\n        print('jetzt hänge ich', flush=True)\n        time.sleep(120)\n")
+# A2386: ein Hänger hält den ganzen Prozess fest (PyDLL gibt den Interpreter nicht frei) – sonst schriebe der Arbeiter weiter Lebenszeichen
+STUMM_120 = ("ctypes.PyDLL('kernel32').Sleep(120000) if os.name == 'nt' else ctypes.PyDLL(None).usleep(120000000)")
+SCHLAEFT = ("import ctypes\nimport os\nimport unittest\n\nclass S(unittest.TestCase):\n    def test_vorher(self):\n        print('vor dem Hänger')\n\n"
+            "    def test_haengt(self):\n        print('jetzt hänge ich', flush=True)\n        " + STUMM_120 + "\n")
 
 
 class Zeitgrenze(LaufGrund):
-    """A2051: ein hängender Arbeiter wird beendet, sein Modul rot mit Testmethode gemeldet, die restlichen Module laufen weiter."""
+    """A2051/A2386: ein hängender Arbeiter (ohne Lebenszeichen) wird beendet, sein Modul rot mit Testmethode gemeldet, die restlichen Module laufen weiter."""
 
     def test_haenger_beendet_rest_laeuft_weiter(self):
         self.datei("test_a_schlaeft.py", SCHLAEFT)
@@ -186,9 +188,9 @@ class Zeitgrenze(LaufGrund):
         rc, aus = self.lauf(1, grenze_s=3, ende=0)                                  # ein Prozess: schlaeft zuerst, dann m0–m2
         self.assertLess(time.monotonic() - t0, 60, aus)                              # nicht 120 s gewartet
         self.assertEqual(rc, 1, aus)
-        self.assertIn("!! Zeitgrenze: test_a_schlaeft (test_a_schlaeft.S.test_haengt) in p0", aus)
+        self.assertIn("!! Kein Lebenszeichen: test_a_schlaeft (test_a_schlaeft.S.test_haengt) in p0", aus)
         self.assertIn("weiter mit 3 Modulen", aus)
-        self.assertIn("ERROR: test_a_schlaeft.S.test_haengt (Zeitgrenze: Prozess p0", aus)
+        self.assertIn("ERROR: test_a_schlaeft.S.test_haengt (Kein Lebenszeichen: Prozess p0", aus)
         self.assertIn("jetzt hänge ich", aus)                                        # Ausgabe des Arbeiters gerettet (-u)
         for i in range(3):
             self.assertRegex(aus, rf"\[\d/4\] test_m{i} ok \d+\.\ds \(p0\)")         # Fortschritt je Modul
@@ -201,7 +203,7 @@ class Zeitgrenze(LaufGrund):
         self.datei("test_m0.py", GRUEN)
         rc, aus = self.lauf(2, grenze_s=30, ende=0)
         self.assertEqual(rc, 0, aus)
-        self.assertNotIn("Zeitgrenze:", aus)
+        self.assertNotIn("Kein Lebenszeichen:", aus)
         self.assertIn("[1/1] test_m0 ok", aus)
 
     def test_frist_haelt_stand_fest_rc_124(self):
@@ -217,10 +219,10 @@ class Zeitgrenze(LaufGrund):
         self.assertEqual(testlauf.haenger(aus)[0][:len("Läuft gerade: p")], "Läuft gerade: p")
 
     def test_zeitgrenze_und_frist_aus_der_umgebung(self):
-        with mock.patch.dict(os.environ, {"AMW_TEST_ZEITGRENZE_S": "90", "AMW_LAUF_ENDE": "1700000000"}):
-            self.assertEqual((testlauf.zeitgrenze(), testlauf.lauf_ende()), (90.0, 1700000000.0))
-        with mock.patch.dict(os.environ, {"AMW_TEST_ZEITGRENZE_S": "x", "AMW_LAUF_ENDE": ""}):
-            self.assertEqual((testlauf.zeitgrenze(), testlauf.lauf_ende()), (testlauf.ZEITGRENZE_S, None))
+        with mock.patch.dict(os.environ, {"AMW_LEBENSZEICHEN_S": "45", "AMW_LAUF_ENDE": "1700000000"}):
+            self.assertEqual((testlauf.stille_grenze(), testlauf.lauf_ende()), (90.0, 1700000000.0))
+        with mock.patch.dict(os.environ, {"AMW_LEBENSZEICHEN_S": "x", "AMW_LAUF_ENDE": ""}):
+            self.assertEqual((testlauf.stille_grenze(), testlauf.lauf_ende()), (2 * testlauf.LEBENSZEICHEN_S, None))
         self.assertEqual(testlauf.haenger("[3/9] test_x ok 1.0s (p1)\nRan 3 tests"),["zuletzt fertig: [3/9] test_x ok 1.0s (p1)"])
 
 

@@ -6,7 +6,8 @@ Befehl. Beendet nie einen Prozess; es wird nur nachgesehen und in der Datenbank 
   Anmeldung des Laufs (Warte-Prozess) bzw. als der Vermerk seiner Nummer (Befehl).
 - Lebt der Warte-Prozess oder der Befehl nachweislich, schließt nichts den Lauf – auch nicht „Start vor dem Rechnerstart“ (ein
   Uhrsprung verschiebt den errechneten Rechnerstart). Lebt nur noch der Befehl, bleibt der Lauf „läuft“; der Besitzer erfährt es
-  einmal, nach Ablauf der Frist einmal der Lead. Endet auch der Befehl, ist der Rückgabewert unbekannt: abgebrochen, nie ein Beleg.
+  einmal, nach Ablauf der Frist (ohne Frist: Ausgabe eines Gesamtlaufs zu lange still, A2386) einmal der Lead. Endet auch der
+  Befehl, ist der Rückgabewert unbekannt: abgebrochen, nie ein Beleg.
 - Ohne jede Prozessnummer (von Hand: lauf start/ende) zählt nur der Rechnerstart, nie „Warte-Prozess weg“.
 - Was der Dienst ohnehin übernimmt (dran, aber noch von niemandem gestartet, mit Befehl und ohne Fenster – A1640), bleibt dort.
 - Ersatz nur für Gesamtläufe eines Agenten: derselbe Ordner, sauber auf demselben Stand, kein neuerer Lauf dort, höchstens einmal.
@@ -142,7 +143,8 @@ def runde(con, faeden=(), start=None, prozesse=None):
 
 
 def verwaist(con, l):
-    """Nur noch der Befehl lebt: der Besitzer erfährt es einmal; ist die Frist des Laufs um, einmal der Lead."""
+    """Nur noch der Befehl lebt: der Besitzer erfährt es einmal; ist die Frist des Laufs um – ohne Frist (A2386): steht die Ausgabe
+    eines Gesamtlaufs zu lange still –, einmal der Lead."""
     lid, pid, neu = l["id"], l["projekt_id"], False
     if not _vermerkt(con, VERWAIST, lid):
         with db.schreiben(con):
@@ -151,13 +153,35 @@ def verwaist(con, l):
                 f"{betrieb.kurzfassung(l['beschreibung'], 120)}\nDer Lauf bleibt „läuft“, bis der Befehl endet. Der Rückgabewert ist dann"
                 " unbekannt – als Beleg gilt er nicht. Bitte nicht parallel neu starten.", l["aufgabe_id"])
         neu = True
-    if l["frist_min"] and l["start_utc"] and time.time() > db.utc_sek(l["start_utc"]) + l["frist_min"] * 60 and not _vermerkt(con, FRIST, lid):
+    ueber = None
+    if l["frist_min"] and l["start_utc"] and time.time() > db.utc_sek(l["start_utc"]) + l["frist_min"] * 60:
+        ueber = f"über seine Frist ({l['frist_min']:g} min)"
+    elif l["start_utc"] and _gesamt_still(con, l):       # A2386: ohne Frist zählt die Stille der Ausgabe, nicht die Uhr
+        ueber = f"und seine Ausgabe steht seit über {_stille_min():g} min still"
+    if ueber and not _vermerkt(con, FRIST, lid):
         with db.schreiben(con):
             _vermerken(con, pid, FRIST, {"lauf": lid}, l["aufgabe_id"])
-        _senden(con, pid, kern.lead(con, pid) or l["agent"], "meldung", f"L{lid} läuft ohne Warte-Prozess über seine Frist ({l['frist_min']:g} min)",
+        _senden(con, pid, kern.lead(con, pid) or l["agent"], "meldung", f"L{lid} läuft ohne Warte-Prozess {ueber}"[:200],
                 f"{betrieb.kurzfassung(l['beschreibung'], 120)} · von {l['agent']}\nDie AMW beendet den Befehl nicht; er belegt weiter seinen Platz.")
         neu = True
     return neu
+
+
+def _stille_min():
+    from . import laufdienst
+    return round(laufdienst.stille_s() / 60, 1)
+
+
+def _gesamt_still(con, l):
+    """A2386: ein Gesamtlauf, dessen Ausgabe-Datei länger als laufdienst.stille_s() nicht mehr wuchs."""
+    from . import laufdienst
+    try:
+        befehl = json.loads(l["befehl"] or "[]")
+    except ValueError:
+        return False
+    if not befehl or not laufdienst.ist_gesamtlauf(con, l["projekt_id"], befehl, l["beschreibung"]):
+        return False
+    return laufdienst.still_seit(laufdienst.ergebnis_pfad(l), db.utc_sek(l["start_utc"])) > laufdienst.stille_s()
 
 
 # --- Abschließen und melden --------------------------------------------------------------------------------------------------

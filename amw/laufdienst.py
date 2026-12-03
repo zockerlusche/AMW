@@ -10,9 +10,11 @@
   dann unbekannt); ist er weg, endet der Lauf mit diesem Hinweis. Die Nummer allein zählt nicht – auch die Startzeit (A2074).
 - Tote Läufe (Rechner-Neustart, Warte-Prozess weg): laufabbruch, zu Beginn jeder Runde.
 - Spitze: je laufendem Lauf mit bekanntem Prozess der belegte Speicher des Prozessbaums, das Maximum steht in lauf.spitze_gb.
-- Frist eines Gesamtlaufs (A2051): ohne --frist gilt die Projekt-Einstellung gesamtlauf_frist_min (Vorgabe 60, 0 = keine); das
-  Ende geht als AMW_LAUF_ENDE an den Befehl (amw.testlauf hört kurz vorher auf und hält fest, was gerade läuft). Endet ein
-  Gesamtlauf mit rc 124, bekommt der Lead eine Meldung mit dem zuletzt laufenden Modul.
+- Keine feste Testzeit (A2386, Marcel W2564): ein Gesamtlauf hat keine Frist mehr, es sei denn, jemand wählt sie bewusst (--frist
+  oder Projekt-Einstellung gesamtlauf_frist_min, Vorgabe 0 = keine); das Ende geht dann als AMW_LAUF_ENDE an den Befehl. Statt der
+  Uhr zählt die Stille: amw.testlauf schreibt spätestens alle 5 min eine Zeile und beendet hängende Arbeiter nach 10 min Stille
+  selbst. Steht die Ausgabe eines Gesamtlaufs STILLE_S (15 min) ganz still, hängt der Lauf selbst – dann endet er mit rc 124.
+  Endet ein Gesamtlauf mit rc 124, bekommt der Lead eine Meldung mit dem zuletzt laufenden Modul.
 - Frist zählt nicht als rot (A2279): steht ein vom Dienst gerechneter Gesamtlauf an der Frist, reiht der Dienst denselben Befehl
   einmal neu ein (Ereignis lauf_frist_neu, Wartegründe gehen mit, der Agent erfährt es); erst die zweite Frist meldet er dem Lead.
 """
@@ -120,8 +122,53 @@ def temp_aufraeumen(con):
     return n
 
 
-FRIST_GESAMTLAUF_MIN = 60
+FRIST_GESAMTLAUF_MIN = 0                 # A2386: keine Vorgabe-Frist – nur noch als bewusste Wahl (Projekt-Einstellung)
+STILLE_S = 15 * 60                       # A2386: so lange darf die Ausgabe eines Gesamtlaufs ganz still stehen (testlauf: ≤ 5 min je Zeile)
 SHELLS = ("sh", "bash")
+
+
+def stille_s():
+    """Sekunden ohne neue Ausgabe, nach denen ein Gesamtlauf als hängend gilt: AMW_LAUF_STILLE_S (Zeitraffer in Tests), sonst STILLE_S."""
+    try:
+        s = float(os.environ.get("AMW_LAUF_STILLE_S") or 0)
+    except ValueError:
+        s = 0
+    return s if s > 0 else STILLE_S
+
+
+def still_seit(pfad, start):
+    """Sekunden seit der letzten Änderung der Ausgabe-Datei (frühestens seit `start`, time.time()-Sekunden)."""
+    try:
+        return time.time() - max(os.path.getmtime(pfad), start)
+    except (OSError, TypeError):
+        return time.time() - start
+
+
+def still_grund(sekunden):
+    return f"Ausgabe seit {sekunden / 60:.0f} min still (kein Lebenszeichen)"
+
+
+def befehl_mit_stille(befehl, ordner, env, aus):
+    """A2386: einen Gesamtlauf-Befehl (eine Zeile für die Shell) rechnen, ohne feste Frist. Seine Ausgabe geht in die offene Datei
+    `aus`; steht sie stille_s() Sekunden ganz still, wird der Befehl samt Kindern beendet. Rückgabe (rc, Grund oder None)."""
+    start = time.time()
+    proc = subprocess.Popen(befehl, shell=True, cwd=ordner, env=env, stdout=aus, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), start_new_session=os.name != "nt")
+    grenze = stille_s()
+    while proc.poll() is None:
+        try:
+            proc.wait(timeout=min(PRUEF_S, max(grenze / 10, 0.1)))
+        except subprocess.TimeoutExpired:
+            pass
+        still = still_seit(aus.name, start)
+        if proc.poll() is None and still > grenze:
+            _baum_beenden(proc.pid)
+            try:
+                proc.wait(timeout=30)
+            except subprocess.TimeoutExpired:
+                pass
+            return RC_FRIST, still_grund(still)
+    return proc.returncode, None
 
 
 def mit_pipefail(befehl):
@@ -146,7 +193,7 @@ def ist_gesamtlauf(con, pid, befehl, beschreibung=""):
 
 
 def gesamtlauf_frist(con, pid):
-    """Vorgabe-Frist eines Gesamtlaufs in Minuten (Projekt-Einstellung gesamtlauf_frist_min, sonst 60; 0 = keine)."""
+    """Vorgabe-Frist eines Gesamtlaufs in Minuten (Projekt-Einstellung gesamtlauf_frist_min, sonst 0 = keine – A2386)."""
     try:
         e = json.loads(con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (pid,)).fetchone()[0] or "{}")
         v = e.get("gesamtlauf_frist_min")
@@ -155,8 +202,9 @@ def gesamtlauf_frist(con, pid):
         return FRIST_GESAMTLAUF_MIN
 
 
-def frist_melden(con, pid, lid, agent, beschreibung, pfad, aufgabe_id=None):
-    """Gesamtlauf mit rc 124: Meldung an den Lead (sonst an den Agenten), welches Modul und welcher Test zuletzt liefen."""
+def frist_melden(con, pid, lid, agent, beschreibung, pfad, aufgabe_id=None, grund=None):
+    """Gesamtlauf mit rc 124 (Frist oder – A2386 – Ausgabe zu lange still): Meldung an den Lead (sonst an den Agenten), welches Modul
+    und welcher Test zuletzt liefen."""
     from . import testlauf
     try:
         with open(pfad, encoding="utf-8", errors="replace") as f:
@@ -164,8 +212,10 @@ def frist_melden(con, pid, lid, agent, beschreibung, pfad, aufgabe_id=None):
     except (OSError, TypeError):
         zeilen = []
     an = kern.lead(con, pid) or agent
-    kurz = f"L{lid} Gesamtlauf an der Frist beendet (rc 124): " + (zeilen[0][:90] if zeilen else "Stand unbekannt")
-    text = (f"{betrieb.kurzfassung(beschreibung, 120)} · von {agent}\n" + ("\n".join(zeilen[:8]) or "Keine Zeile „Läuft gerade“ in der Ausgabe.")
+    kurz = f"L{lid} Gesamtlauf {'ohne Lebenszeichen' if grund and 'still' in grund else 'an der Frist'} beendet (rc 124): " \
+        + (zeilen[0][:90] if zeilen else "Stand unbekannt")
+    text = (f"{betrieb.kurzfassung(beschreibung, 120)} · von {agent}\n" + (f"{grund}\n" if grund else "")
+            + ("\n".join(zeilen[:8]) or "Keine Zeile „Läuft gerade“ in der Ausgabe.")
             + f"\nAusgabe: {pfad}")
     try:
         with db.schreiben(con):
@@ -340,6 +390,7 @@ def rechnen(lid):
         belegung.lauf_merken(lid, proc.pid)
         log.info("L%s: Befehl gestartet (PID %s)", lid, proc.pid)
         grund, rc_grund = None, None
+        start = time.time()
         while proc.poll() is None:
             time.sleep(PRUEF_S)
             if proc.poll() is not None:
@@ -349,6 +400,8 @@ def rechnen(lid):
                 grund, rc_grund = f"L{lid} wurde beendet ({s})", RC_BEENDET
             elif frist and time.time() >= frist:
                 grund, rc_grund = f"Frist {frist_min:g} min erreicht", RC_FRIST
+            elif gesamt and still_seit(pfad, start) > stille_s():      # A2386: Stille der Ausgabe statt Uhrzeit
+                grund, rc_grund = still_grund(still_seit(pfad, start)), RC_FRIST
             if grund:
                 _baum_beenden(proc.pid)
                 try:
@@ -367,7 +420,7 @@ def rechnen(lid):
                 log.warning("L%s: nach der Frist nicht neu eingereiht: %s: %s", lid, type(e).__name__, e)
         _abschliessen(con, l, rc, pfad, grund, stand=stand)
         if gesamt and rc == RC_FRIST and not neu:
-            frist_melden(con, l["projekt_id"], lid, l["agent"], l["beschreibung"], pfad, l["aufgabe_id"])
+            frist_melden(con, l["projekt_id"], lid, l["agent"], l["beschreibung"], pfad, l["aufgabe_id"], grund)
     except Exception as e:                              # nie den Dienst stören – aber den Lauf nicht hängen lassen
         log.warning("L%s: %s: %s", lid, type(e).__name__, e)
         try:

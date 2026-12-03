@@ -14,18 +14,22 @@ Aufruf (der gesamtlauf_befehl der AMW): `python -X utf8 -m amw.testlauf` im Wurz
 - Ausgabe: die Fehlerberichte aller Prozesse, dann wie unittest „Ran N tests in X.XXXs“ und „OK (…)“ bzw. „FAILED (…)“ –
   daran erkennen freigabereif, Kette und fertigquelle den Lauf. rc 0 nur, wenn alles grün ist.
 - Keine neue Abhängigkeit: nur die Standardbibliothek.
-- Zeitgrenze (A2051): steht ein Arbeiter länger als AMW_TEST_ZEITGRENZE_S Sekunden (Vorgabe 300) still – kein neuer Test hat
-  begonnen –, beendet die Steuerung genau diesen eigenen Prozess samt Kindern (Edge, php), meldet das Modul mit Testmethode
-  als rot („Zeitgrenze“, mit der bisherigen Ausgabe des Arbeiters) und lässt die restlichen Module dieses Arbeiters in einem
-  neuen Prozess weiterlaufen. Fortschritt: je fertigem Modul eine Zeile „[n/N] modul ok|ROT Xs (pK)“.
-- Frist (A2051): setzt `amw lauf ausfuehren` AMW_LAUF_ENDE (Ende der Frist, Sekunden seit 1970), hört die Steuerung kurz
-  davor selbst auf: je Arbeiter „Läuft gerade: …“ mit Modul, Testmethode und bisheriger Ausgabe, dann FAILED und rc 124.
+- Lebenszeichen statt Uhr (A2386, Marcel W2564): keine feste Testzeit. Jeder Arbeiter schreibt ein Protokoll – je Testmethode eine
+  Zeile; spätestens 5 min (AMW_LEBENSZEICHEN_S, Zeitraffer in Tests) nach der letzten Zeile ein Lebenszeichen „lebt: Modul Methode
+  N s“, auch mitten in einer langen Methode und in der Wiederholung. Die Lebenszeichen stehen auch in der Ausgabe des Laufs, und die
+  Steuerung selbst schreibt spätestens nach 5 min eine Zeile. Bleibt das fällige Lebenszeichen aus, steht „?? Gnadenfrist: …“ da;
+  erst nach weiteren 5 min ohne jede Zeile (10 min Stille) beendet die Steuerung genau diesen eigenen Prozess samt Kindern (Edge,
+  php), meldet das Modul mit Testmethode als rot („Kein Lebenszeichen“, mit den letzten Protokollzeilen und der bisherigen Ausgabe)
+  und lässt die restlichen Module dieses Arbeiters in einem neuen Prozess weiterlaufen. Ein langsamer Arbeiter, der lebt, läuft
+  weiter. Fortschritt: je fertigem Modul eine Zeile „[n/N] modul ok|ROT Xs (pK)“.
+- Frist (A2051) nur noch als bewusste Wahl: setzt `amw lauf ausfuehren --frist` AMW_LAUF_ENDE (Ende, Sekunden seit 1970), hört die
+  Steuerung kurz davor selbst auf: je Arbeiter „Läuft gerade: …“ mit Modul, Testmethode und bisheriger Ausgabe, dann FAILED, rc 124.
 - Baum (A2055): am Anfang und am Ende Stand (HEAD) und geänderte Dateien des Repos (git status, ohne daten/) samt Größe und
   Zeit; hat sich etwas geändert (jemand baut im selben Baum), steht „!! Baum während des Laufs geändert: …“ da, das Ergebnis
   ist FAILED und rc 3 – der Lauf gilt nicht als Beleg. Kein Git-Repo: keine Prüfung.
 - Wächter zuerst (A2103): die schnellen Module WAECHTER (Sperrliste, Zeilenenden, Texte, Hilfe, Befehlsreferenz …) laufen vor allen
   anderen in einem Prozess, zusammen unter 30 s. Ist einer rot, endet der Lauf sofort (FAILED, rc 1) – nicht erst nach 50 Minuten.
-- Wiederholung (A2279): jedes rote Modul (Fehlschlag, Fehler, lädt nicht, an der Zeitgrenze beendet) läuft nach allen anderen
+- Wiederholung (A2279): jedes rote Modul (Fehlschlag, Fehler, lädt nicht, ohne Lebenszeichen beendet) läuft nach allen anderen
   einmal im selben Lauf, nacheinander in einem Prozess. Grün dabei: es zählt die Wiederholung, die Ausgabe nennt das Modul in
   einer Zeile „~~ wackelt: modul …“, der Lauf kann grün sein. Rot auch dabei: rot wie bisher. Nicht wiederholt: die Wächter
   (Sofort-Ende), ein Lauf an der Frist (rc 124), ein geänderter Baum (rc 3 – die Wiederholung ändert daran nichts).
@@ -328,10 +332,68 @@ ZAEHLER = ("ran", "failures", "errors", "skipped", "expected_failures", "unexpec
 
 
 def _dateien(bericht):
-    """Neben dem Bericht: stand.txt (Modul und Test, die gerade laufen – ihre Änderungszeit ist das Lebenszeichen) und
-    fortschritt.jsonl (je fertigem Modul eine Zeile)."""
+    """Neben dem Bericht: stand.txt (Modul und Test, die gerade laufen) und fortschritt.jsonl (je fertigem Modul eine Zeile)."""
     ordner = os.path.dirname(bericht)
     return os.path.join(ordner, "stand.txt"), os.path.join(ordner, "fortschritt.jsonl")
+
+
+def _protokoll_datei(bericht):
+    """A2386: protokoll.txt neben dem Bericht – je Testmethode eine Zeile und die Lebenszeichen; ihre Änderungszeit ist die letzte
+    Meldung des Arbeiters."""
+    return os.path.join(os.path.dirname(bericht), "protokoll.txt")
+
+
+LEBENSZEICHEN_S = 300                                     # A2386 (Marcel W2564): spätestens so lange nach der letzten Zeile ein Lebenszeichen
+LEBT = "lebt:"
+
+
+def lebenszeichen_s():
+    """Sekunden bis zum fälligen Lebenszeichen: AMW_LEBENSZEICHEN_S (Zeitraffer in Tests), sonst LEBENSZEICHEN_S. Abgebrochen wird
+    erst nach der doppelten Zeit ohne jede Zeile (fälliges Lebenszeichen + gleich lange Gnadenfrist)."""
+    try:
+        s = float(os.environ.get("AMW_LEBENSZEICHEN_S") or 0)
+    except ValueError:
+        s = 0
+    return s if s > 0 else LEBENSZEICHEN_S
+
+
+def stille_grenze():
+    """Sekunden ohne jede Zeile im Protokoll, dann gilt ein Arbeiter als hängend (A2386: 10 min = Lebenszeichen + Gnadenfrist)."""
+    return 2 * lebenszeichen_s()
+
+
+class _Leben:
+    """A2386: Protokoll eines Arbeiters. Je Testmethode eine Zeile; ein Faden schreibt spätestens `takt` Sekunden nach der letzten
+    Zeile „lebt: Modul Methode N s“ – auch in langen Methoden. Steht der ganze Prozess (hält den Interpreter fest), kommt nichts mehr."""
+
+    def __init__(self, datei, stand, takt):
+        import threading
+        self.datei, self.stand, self.takt = datei, stand, takt
+        self.modul, self.test, self.seit = "", "", time.monotonic()
+        self.letzte = time.monotonic()
+        self.sperre = threading.Lock()
+        threading.Thread(target=self._wachen, daemon=True).start()
+
+    def _schreiben(self, text):
+        try:
+            with open(self.datei, "a", encoding="utf-8") as f:
+                f.write(f"{time.strftime('%H:%M:%S')} {text}\n")
+        except OSError:
+            pass                                          # Protokoll ist Zusatz – der Test läuft trotzdem
+        self.letzte = time.monotonic()
+
+    def zeile(self, modul, test=""):
+        with self.sperre:
+            self.modul, self.test, self.seit = modul, test, time.monotonic()
+            _stand_schreiben(self.stand, modul, test)
+            self._schreiben(f"{modul} {test}".rstrip())
+
+    def _wachen(self):
+        while True:
+            time.sleep(min(1.0, self.takt / 10))
+            with self.sperre:
+                if time.monotonic() - self.letzte >= self.takt:
+                    self._schreiben(f"{LEBT} {self.modul} {self.test or 'beim Laden'} {time.monotonic() - self.seit:.0f} s")
 
 
 def _stand_schreiben(datei, modul, test=""):
@@ -351,14 +413,15 @@ def _json_ersetzen(datei, daten):
 
 def arbeiter(namen, bericht):
     """Läuft im eigenen Prozess: die Module nacheinander, je Modul die Dauer. Der Bericht (JSON) steht nach jedem Modul
-    aktuell auf der Platte – wird der Prozess an der Zeitgrenze beendet, zählt, was schon fertig war."""
+    aktuell auf der Platte – wird der Prozess ohne Lebenszeichen beendet, zählt, was schon fertig war."""
     sys.path.insert(0, os.path.abspath(TESTS))
     stand, fortschritt = _dateien(bericht)
     modul = [""]
+    leben = _Leben(_protokoll_datei(bericht), stand, lebenszeichen_s())
 
     class Ergebnis(unittest.TextTestResult):
-        def startTest(self, test):                        # A2051: jeder Test ein Lebenszeichen mit Modul und Methode
-            _stand_schreiben(stand, modul[0], test.id())
+        def startTest(self, test):                        # A2386: je Testmethode eine Zeile im Protokoll
+            leben.zeile(modul[0], test.id())
             super().startTest(test)
 
     loader = unittest.TestLoader()
@@ -366,7 +429,7 @@ def arbeiter(namen, bericht):
     summe = {**{k: 0 for k in ZAEHLER}, "dauer": {}, "module": {}}
     for name in namen:
         modul[0] = name
-        _stand_schreiben(stand, name)
+        leben.zeile(name)
         t0 = time.monotonic()
         vorher = {k: summe[k] for k in ZAEHLER}
         try:
@@ -396,8 +459,8 @@ def arbeiter(namen, bericht):
 
 # --- Steuerung -----------------------------------------------------------------------------------------------------------------
 
-ZEITGRENZE_S = 300                                        # A2051: so lange darf ein Arbeiter ohne neuen Test still stehen
-RESERVE_S = 45                                            # vor dem Ende der Frist: Zeit zum Aufschreiben und Beenden
+KEIN_LEBEN = "Kein Lebenszeichen"                         # A2386: ersetzt „Zeitgrenze“ (ohne neuen Test) in Ausgabe und Bericht
+RESERVE_S = 45                                          # vor dem Ende der Frist: Zeit zum Aufschreiben und Beenden
 SCHAU_S = 0.5
 
 
@@ -409,13 +472,9 @@ def prozesse():
     return n if n >= 1 else max(2, (os.cpu_count() or 2) // 2)
 
 
-def zeitgrenze():
-    """Sekunden ohne neuen Test, dann gilt ein Arbeiter als hängend: AMW_TEST_ZEITGRENZE_S, sonst ZEITGRENZE_S."""
-    try:
-        s = float(os.environ.get("AMW_TEST_ZEITGRENZE_S") or 0)
-    except ValueError:
-        s = 0
-    return s if s > 0 else ZEITGRENZE_S
+def _zeit(s):
+    """„10 min“ bzw. „3 s“ (Zeitraffer) für Kopf- und Meldezeilen."""
+    return f"{s / 60:g} min" if s >= 60 else f"{s:g} s"
 
 
 def lauf_ende():
@@ -462,6 +521,12 @@ class _Steuerung:
         self.summe = {k: 0 for k in ZAEHLER}
         self.dauern, self.berichte, self.fertig, self.laufend = {}, [], 0, []
         self.je_modul, self.rote = {}, []                  # A2279: Zähler je Modul und die roten Module (Reihenfolge des Endes)
+        self.grenze_s = stille_grenze()                    # A2386: Abbruch nach so viel Stille; Lebenszeichen fällig nach der Hälfte
+        self.zuletzt = time.time()                         # letzte eigene Zeile in der Ausgabe – spätestens nach einem Takt eine neue
+
+    def _sagen(self, text):
+        print(text, file=self.aus, flush=True)
+        self.zuletzt = time.time()
 
     def _rot(self, modul, zaehler=None):
         if modul and modul not in self.rote:
@@ -477,11 +542,11 @@ class _Steuerung:
             json.dump(namen, f)
         env = {k: v for k, v in os.environ.items() if k not in ("AMW_DB", "AMW_AGENT", "AMW_PROJEKT")}
         env.update(TMP=os.path.join(ordner, "tmp"), TEMP=os.path.join(ordner, "tmp"), TMPDIR=os.path.join(ordner, "tmp"),
-                   PYTHONIOENCODING="utf-8")
+                   PYTHONIOENCODING="utf-8", AMW_LEBENSZEICHEN_S=f"{self.grenze_s / 2:g}")
         logf = open(log, "w", encoding="utf-8", errors="replace")
         browser = (nr == 0 and bool(self.browser)) or nr == "r"      # A2279: die Wiederholung rechnet allein – normale Priorität
         # kein PYTHONPATH: Tests, die selbst Python in einem anderen Repo starten, fänden sonst dieses Paket tests (test_abnahme).
-        # -u (A2051): die Ausgabe steht sofort in der Datei – auch wenn der Arbeiter an der Zeitgrenze beendet wird
+        # -u (A2051): die Ausgabe steht sofort in der Datei – auch wenn der Arbeiter ohne Lebenszeichen beendet wird
         p = subprocess.Popen([sys.executable, "-u", "-X", "utf8", "-c", START.format(PAKET_WURZEL), "--arbeiter", liste, bericht],
                              cwd=self.wurzel, env=env, stdout=logf, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -491,7 +556,33 @@ class _Steuerung:
         # Browser-Tests warten auf Zeichnen und Zeitgeber – unter Volllast wackeln sie; die anderen Prozesse treten zurück
         stand, fortschritt = _dateien(bericht)
         self.laufend.append({"nr": nr, "namen": namen, "proc": p, "log": log, "logf": logf, "bericht": bericht, "stand": stand,
-                             "fortschritt": fortschritt, "gelesen": 0, "erledigt": [], "start": time.time(), "versuch": versuch})
+                             "fortschritt": fortschritt, "gelesen": 0, "erledigt": [], "start": time.time(), "versuch": versuch,
+                             "protokoll": _protokoll_datei(bericht), "p_gelesen": 0, "gnade": False})
+
+    def _protokoll(self, w):
+        """A2386: neue Zeilen im Protokoll des Arbeiters; seine Lebenszeichen („lebt: …“) gehen in die Ausgabe des Laufs."""
+        try:
+            with open(w["protokoll"], encoding="utf-8", errors="replace") as f:
+                f.seek(w["p_gelesen"])
+                neu = f.read()
+        except OSError:
+            return
+        ganz = neu[:neu.rfind("\n") + 1]
+        w["p_gelesen"] += len(ganz.encode("utf-8"))
+        if ganz:
+            w["gnade"] = False
+        for z in ganz.splitlines():
+            zeit, _, rest = z.partition(" ")
+            if rest.startswith(LEBT):
+                self._sagen(f"· {LEBT} p{w['nr']} {rest[len(LEBT):].strip()} ({zeit})")
+
+    @staticmethod
+    def _letzte_zeilen(w, n=15):
+        try:
+            with open(w["protokoll"], encoding="utf-8", errors="replace") as f:
+                return "".join(f.readlines()[-n:])
+        except OSError:
+            return ""
 
     def _fortschritt(self, w):
         try:
@@ -511,18 +602,20 @@ class _Steuerung:
             w["erledigt"].append(d["modul"])
             if d.get("rot"):
                 self._rot(d["modul"])
-            print(f"[{self.fertig}/{self.gesamt}] {d['modul']} {'ROT' if d.get('rot') else 'ok'} {d.get('dauer', 0):.1f}s (p{w['nr']})",
-                  file=self.aus, flush=True)
+            self._sagen(f"[{self.fertig}/{self.gesamt}] {d['modul']} {'ROT' if d.get('rot') else 'ok'} {d.get('dauer', 0):.1f}s (p{w['nr']})")
 
     @staticmethod
     def _stand(w):
-        """(Modul, Test, Sekunden still) des Arbeiters."""
+        """(Modul, Test, Sekunden still) des Arbeiters – still: seit der letzten Zeile in seinem Protokoll (A2386)."""
         try:
             with open(w["stand"], encoding="utf-8") as f:
                 modul, _, test = f.read().strip().partition("\t")
-            seit = os.path.getmtime(w["stand"])
         except OSError:
-            modul, test, seit = (w["namen"][0] if w["namen"] else ""), "", w["start"]
+            modul, test = (w["namen"][0] if w["namen"] else ""), ""
+        try:
+            seit = os.path.getmtime(w["protokoll"])
+        except (OSError, KeyError):
+            seit = w["start"]
         return modul, test, time.time() - max(seit, w["start"])
 
     @staticmethod
@@ -569,27 +662,39 @@ class _Steuerung:
         self._zaehlen(w)
         self.summe["errors"] += 1
         self.summe["ran"] += 1
-        self._rot(modul, {"errors": 1, "ran": 1})          # A2279: auch ein Modul an der Zeitgrenze wird wiederholt
+        self._rot(modul, {"errors": 1, "ran": 1})          # A2279: auch ein Modul ohne Lebenszeichen wird wiederholt
         self.berichte.append("=" * 70 + f"\nERROR: {test or modul} ({warum}: Prozess p{w['nr']} seit {still:.0f} s still – beendet)\n"
-                             + "-" * 70 + f"\nModul {modul}. Bisherige Ausgabe des Arbeiters:\n{self._text(w)[-8000:]}\n")
+                             + "-" * 70 + f"\nModul {modul}. Letzte Zeilen des Protokolls:\n{self._letzte_zeilen(w)}"
+                             + f"Bisherige Ausgabe des Arbeiters:\n{self._text(w)[-8000:]}\n")
         rest = [m for m in w["namen"] if m not in w["erledigt"] and m != modul]
         return modul, test, still, rest
 
-    def runde(self, grenze_s):
+    def runde(self, grenze_s=None):
+        """A2386: Ein Arbeiter, der lebt, läuft weiter – egal wie lange. Fehlt das fällige Lebenszeichen (Hälfte der Grenze ohne Zeile),
+        steht einmal die Gnadenfrist in der Ausgabe; erst nach der ganzen Grenze ohne jede Zeile wird er beendet."""
+        grenze_s = grenze_s or self.grenze_s
         for w in list(self.laufend):
             self._fortschritt(w)
+            self._protokoll(w)
             if w["proc"].poll() is not None:
                 self.laufend.remove(w)
                 self.abschliessen(w)
                 continue
-            _, _, still = self._stand(w)
+            modul, test, still = self._stand(w)
             if still > grenze_s:
                 self.laufend.remove(w)
-                modul, test, still, rest = self.abbrechen(w, "Zeitgrenze")
-                print(f"!! Zeitgrenze: {modul} ({test or 'beim Laden'}) in p{w['nr']} seit {still:.0f} s still – Prozess beendet"
-                      + (f", weiter mit {len(rest)} Modulen" if rest else ""), file=self.aus, flush=True)
+                modul, test, still, rest = self.abbrechen(w, KEIN_LEBEN)
+                self._sagen(f"!! {KEIN_LEBEN}: {modul} ({test or 'beim Laden'}) in p{w['nr']} seit {still:.0f} s still, Gnadenfrist um"
+                            " – Prozess beendet" + (f", weiter mit {len(rest)} Modulen" if rest else ""))
                 if rest:
                     self.starten(w["nr"], rest, w["versuch"] + 1)
+            elif still > grenze_s / 2 and not w["gnade"]:
+                w["gnade"] = True
+                self._sagen(f"?? Gnadenfrist: p{w['nr']} {test or modul} – fälliges Lebenszeichen fehlt (seit {still:.0f} s keine Zeile),"
+                            f" Abbruch nach {_zeit(grenze_s)} Stille")
+        if self.laufend and time.time() - self.zuletzt >= grenze_s / 2:   # die Ausgabe des Laufs bleibt nie länger still
+            stand = [self._stand(w) for w in self.laufend]
+            self._sagen(f"· {LEBT} " + ", ".join(f"p{w['nr']} {t or m}" for w, (m, t, _) in zip(self.laufend, stand)))
 
     def frist(self):
         """Kurz vor dem Ende der Frist: je Arbeiter festhalten, was gerade läuft, dann alle beenden."""
@@ -677,7 +782,7 @@ def steuern(n=None, wurzel=".", aus=sys.stdout, dauer_datei=None, grenze_s=None,
     t0 = time.monotonic()
     baum = baum_stand(wurzel)                             # A2055
     dauer_datei = dauer_datei or DAUER_DATEI
-    grenze_s = grenze_s or zeitgrenze()
+    grenze_s = grenze_s or stille_grenze()               # A2386: Stille bis zum Abbruch (Lebenszeichen fällig nach der Hälfte)
     ende = ende if ende is not None else lauf_ende()
     mods = module(wurzel)
     browser = {name for name, p in mods if ist_browser(p)}
@@ -704,9 +809,11 @@ def steuern(n=None, wurzel=".", aus=sys.stdout, dauer_datei=None, grenze_s=None,
     zuerst = [name for name, _ in mods if name in WAECHTER and name not in browser]
     gruppen = verteilen([x for x in mods if x[0] not in zuerst], n or prozesse(), dauern_lesen(dauer_datei), browser)
     s = _Steuerung(wurzel, aus, browser, len(mods))
+    s.grenze_s = grenze_s
     print(f"Gesamtlauf parallel: {len(mods)} Module auf {len(gruppen)} Prozesse"
           + (f" (Browser-Tests: {len(browser)} Module in {sum(1 for g in gruppen if set(g) & browser)} Prozessen)" if browser else "")
-          + (f" · Wächter zuerst: {len(zuerst)} Module" if zuerst else "") + f" · Zeitgrenze {grenze_s:g} s ohne neuen Test", file=aus, flush=True)
+          + (f" · Wächter zuerst: {len(zuerst)} Module" if zuerst else "") + f" · Abbruch nach {_zeit(grenze_s)} ohne Lebenszeichen"
+          f" (Lebenszeichen spätestens {_zeit(grenze_s / 2)} nach der letzten Zeile, dann {_zeit(grenze_s / 2)} Gnadenfrist)", file=aus, flush=True)
     if klick_zeile:
         print(klick_zeile, file=aus, flush=True)
 
@@ -756,9 +863,9 @@ def steuern(n=None, wurzel=".", aus=sys.stdout, dauer_datei=None, grenze_s=None,
 
 
 def haenger(text):
-    """Für die Meldung an den Lead (A2051): die Zeilen „Läuft gerade: …“ und „!! Zeitgrenze: …“ aus der Ausgabe, sonst die
-    letzte Fortschrittszeile."""
-    z = [x.strip() for x in text.splitlines() if x.startswith(("Läuft gerade:", "!! Zeitgrenze:"))]
+    """Für die Meldung an den Lead (A2051): die Zeilen „Läuft gerade: …“ und „!! Kein Lebenszeichen: …“ (früher „!! Zeitgrenze:“)
+    aus der Ausgabe, sonst die letzte Fortschrittszeile."""
+    z = [x.strip() for x in text.splitlines() if x.startswith(("Läuft gerade:", f"!! {KEIN_LEBEN}:", "!! Zeitgrenze:"))]
     if z:
         return z
     f = [x.strip() for x in text.splitlines() if re.match(r"^\[\d+/\d+\] ", x)]

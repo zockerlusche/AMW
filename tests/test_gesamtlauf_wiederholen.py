@@ -22,8 +22,10 @@ from tests.test_testlauf import GRUEN, ROT, LaufGrund
 
 def wackelt(marke, haengt=False):
     """Ein Modul, das beim ersten Mal rot ist (bzw. hängt) und beim zweiten Mal grün – die Marke liegt außerhalb von tests/."""
-    erst = "time.sleep(120)" if haengt else "self.fail('wackelt')"
-    return (f"import os, time, unittest\n\nM = {marke!r}\n\nclass W(unittest.TestCase):\n    def test_eins(self):\n        pass\n\n"
+    # A2386: ein Hänger hält den ganzen Prozess fest (PyDLL) – mit time.sleep schriebe der Arbeiter weiter Lebenszeichen
+    erst = ("ctypes.PyDLL('kernel32').Sleep(120000) if os.name == 'nt' else ctypes.PyDLL(None).usleep(120000000)" if haengt
+            else "self.fail('wackelt')")
+    return (f"import ctypes, os, time, unittest\n\nM = {marke!r}\n\nclass W(unittest.TestCase):\n    def test_eins(self):\n        pass\n\n"
             f"    def test_zwei(self):\n        if not os.path.exists(M):\n            open(M, 'w').close()\n            {erst}\n")
 
 
@@ -71,14 +73,14 @@ class Wiederholen(LaufGrund):
         self.assertIn("!! Wächter rot", aus)
         self.assertNotIn("Wiederholung", aus)
 
-    def test_modul_an_der_zeitgrenze_wird_wiederholt(self):
+    def test_modul_ohne_lebenszeichen_wird_wiederholt(self):
         self.datei("test_wackel.py", wackelt(self.marke(), haengt=True))
         self.datei("test_gut.py", GRUEN)
         t0 = time.monotonic()
         rc, aus = self.lauf(1, grenze_s=3, ende=0)
         self.assertLess(time.monotonic() - t0, 60, aus)
         self.assertEqual(rc, 0, aus)
-        self.assertIn("!! Zeitgrenze: test_wackel", aus)
+        self.assertIn("!! Kein Lebenszeichen: test_wackel", aus)
         self.assertEqual(testlauf.wackler(aus), ["test_wackel"])
         self.assertEqual(aus.splitlines()[-1], "OK")
 

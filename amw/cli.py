@@ -222,7 +222,7 @@ RECHTE_EINSTELLUNGEN = ("paket_pruefer", "leerlauf_lead", "limit_halt", "merge_b
                         "regression_befehl", "abnahme_frist_min",   # A1920: was Prüfung C je Projekt ausführt
                         "sprachpruefung",                 # A1962: Sprach-Server in Prüfung C (auto | pyright | aus)
                         "gesamtlauf_prozesse",            # A1966: Prozesse des parallelen Gesamtlaufs
-                        "gesamtlauf_frist_min",           # A2051: Vorgabe-Frist eines Gesamtlaufs (0 = keine)
+                        "gesamtlauf_frist_min",           # A2051/A2386: Frist eines Gesamtlaufs nur als bewusste Wahl (0 = keine)
                         "planer_tagesgrenze_usd",         # A1970: Kosten der Planer je Projekt und Tag
                         "arbeiter_umgebung",              # A1922: Variablen und Pfade der Arbeiter
                         "sicherung_ziel",                 # A1929/A1951: wohin die tägliche Sicherung schiebt (Lead oder Mensch)
@@ -2520,7 +2520,7 @@ def _lauf_ausfuehren(con, pid, a):
     von = _von(a)
     from . import laufdienst
     gesamt = laufdienst.ist_gesamtlauf(con, pid, befehl, beschreibung)
-    if gesamt and not a.frist:                       # A2051: ein Gesamtlauf hat immer eine Frist (Projekt-Einstellung)
+    if gesamt and not a.frist:                       # A2386: Frist nur, wenn das Projekt sie bewusst einstellt (Vorgabe 0 = keine)
         a.frist = laufdienst.gesamtlauf_frist(con, pid) or None
     if not gesamt and a.schwer and not a.frist and betrieb.kurz_genug(a.dauer, betrieb.NEBEN_FRIST_MIN):
         a.frist = betrieb.NEBEN_FRIST_MIN            # A2324: kurz angegeben → spätestens nach der doppelten Grenze beendet
@@ -2583,10 +2583,11 @@ def _lauf_ausfuehren(con, pid, a):
         betrieb.lauf_ende(con, pid, von, lid, 127, f"Start fehlgeschlagen: {e}")
         raise kern.AmwFehler(f"L{lid}: Befehl ließ sich nicht starten ({e}) – Lauf beendet")
     belegung.lauf_merken(lid, proc.pid)              # die Prozesse dieses Laufs sind angemeldet – keine Dauer-Belegung
-    letzte = [""]
+    letzte, zuletzt = [""], [time.time()]
 
     def mitschreiben():
         for roh in iter(proc.stdout.readline, b""):
+            zuletzt[0] = time.time()                 # A2386: die letzte Zeile – ein Gesamtlauf endet nur nach langer Stille
             z = roh.decode("utf-8", errors="replace")
             sys.stdout.write(z)
             sys.stdout.flush()
@@ -2613,6 +2614,8 @@ def _lauf_ausfuehren(con, pid, a):
                 grund, rc_grund = f"Bildschirm zu: {schirm.zustand(con)['grund'] or ''}".strip(), RC_SCHIRM
             elif frist and time.time() >= frist:
                 grund, rc_grund = f"Frist {a.frist:g} min erreicht", RC_FRIST
+            elif gesamt and time.time() - zuletzt[0] > laufdienst.stille_s():   # A2386: Stille statt Uhrzeit
+                grund, rc_grund = laufdienst.still_grund(time.time() - zuletzt[0]), RC_FRIST
             if grund:
                 print(f"\n{grund} – beende den Befehl", flush=True)
                 _baum_beenden(proc)
@@ -2630,7 +2633,7 @@ def _lauf_ausfuehren(con, pid, a):
         ausgabe.close()
     wo = f" · Ausgabe: {ziel}" if ziel else ""
     if gesamt and (rc_grund if grund else rc) == RC_FRIST:   # A2051: der Lead erfährt, welches Modul zuletzt lief
-        laufdienst.frist_melden(con, pid, lid, von, beschreibung, ziel, a.aufgabe)
+        laufdienst.frist_melden(con, pid, lid, von, beschreibung, ziel, a.aufgabe, grund)
     if grund:
         if betrieb.lauf_zeile(con, pid, lid)["status"] == "laeuft":
             betrieb.lauf_ende(con, pid, von, lid, rc_grund, f"abgebrochen: {grund}{wo}"[:500], abgebrochen=True)

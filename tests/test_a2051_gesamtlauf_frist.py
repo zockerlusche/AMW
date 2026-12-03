@@ -1,4 +1,5 @@
-"""A2051: ein Gesamtlauf hat immer eine Frist (Projekt-Einstellung gesamtlauf_frist_min, Vorgabe 60, 0 = keine); ihr Ende geht als
+"""A2051: ein Gesamtlauf mit Frist (A2386: nur noch als bewusste Wahl – Projekt-Einstellung gesamtlauf_frist_min, Vorgabe 0 = keine;
+ohne Frist endet er erst, wenn seine Ausgabe zu lange still steht); ihr Ende geht als
 AMW_LAUF_ENDE an den Befehl (amw.testlauf hört kurz vorher auf und schreibt „Läuft gerade: …“); endet er mit rc 124, erfährt der
 Lead, welches Modul und welcher Test zuletzt liefen – über `amw lauf ausfuehren` und wenn der Dienst den Lauf rechnet."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
@@ -70,7 +71,7 @@ class Grund(unittest.TestCase):
 
 class Frist(Grund):
     def test_vorgabe_und_einstellung(self):
-        self.assertEqual(laufdienst.gesamtlauf_frist(self.con, self.pid), 60)
+        self.assertEqual(laufdienst.gesamtlauf_frist(self.con, self.pid), 0)                 # A2386: Vorgabe keine Frist
         kern.projekt_einstellen(self.con, self.pid, "TL", gesamtlauf_frist_min=45)
         self.assertEqual(laufdienst.gesamtlauf_frist(self.con, self.pid), 45)
         kern.projekt_einstellen(self.con, self.pid, "TL", gesamtlauf_frist_min=0)
@@ -79,8 +80,9 @@ class Frist(Grund):
         self.assertFalse(laufdienst.ist_gesamtlauf(self.con, self.pid, [f"{self.befehl} -k nur"], "x"))   # Teil-Lauf
 
     def test_dienst_gibt_das_ende_mit_und_meldet_rc_124_dem_lead(self):
+        kern.projekt_einstellen(self.con, self.pid, "TL", gesamtlauf_frist_min=60)            # A2386: Frist nur als bewusste Wahl
         erst = self.dienst_lauf(124)
-        self.assertGreater(float(self.ende()), 0)                                             # AMW_LAUF_ENDE gesetzt (Vorgabe 60 min)
+        self.assertGreater(float(self.ende()), 0)                                             # AMW_LAUF_ENDE gesetzt (eingestellt 60 min)
         self.assertFalse([k for k in self.an_tl() if "an der Frist" in k[0]])                 # A2279: die erste Frist reiht einmal neu ein
         lid = self.con.execute("SELECT id FROM lauf WHERE id > ?", (erst,)).fetchone()[0]
         laufdienst.Laufdienst(self.con, starten=lambda ziel, *args: ziel(*args)).runde()
@@ -93,8 +95,15 @@ class Frist(Grund):
         self.dienst_lauf(0)
         self.assertFalse([k for k in self.an_tl() if "an der Frist" in k[0]])
 
+    def test_ohne_einstellung_keine_frist(self):
+        """A2386: ohne Projekt-Einstellung bekommt ein Gesamtlauf keine Frist und kein AMW_LAUF_ENDE."""
+        lid = self.dienst_lauf(0)
+        self.assertEqual(self.ende(), "")
+        self.assertIsNone(self.con.execute("SELECT frist_min FROM lauf WHERE id = ?", (lid,)).fetchone()[0])
+
     def test_ausfuehren_im_terminal(self):
         from amw import cli
+        kern.projekt_einstellen(self.con, self.pid, "TL", gesamtlauf_frist_min=60)            # A2386: Frist nur als bewusste Wahl
         self.rc(124)
         aus = io.StringIO()
         alt = os.getcwd()
@@ -105,9 +114,31 @@ class Frist(Grund):
                            self.befehl])
         self.assertEqual(rc, 124, aus.getvalue())
         l = self.con.execute("SELECT * FROM lauf ORDER BY id DESC LIMIT 1").fetchone()
-        self.assertEqual(l["frist_min"], 60)                                                    # Vorgabe-Frist gespeichert
+        self.assertEqual(l["frist_min"], 60)                                                    # eingestellte Frist gespeichert
         self.assertGreater(float(self.ende()), 0)
         self.assertTrue([k for k in self.an_tl() if f"L{l['id']} Gesamtlauf an der Frist" in k[0]], self.an_tl())
+
+
+STILL = """import sys, time
+print("[1/2] test_a ok 0.1s (p1)", flush=True)
+time.sleep(60)
+"""
+
+
+class Stille(Grund):
+    """A2386: ohne Frist beendet der Dienst einen Gesamtlauf erst, wenn seine Ausgabe zu lange ganz still steht – rc 124, kein rot;
+    einmal neu eingereiht wie nach einer Frist."""
+
+    def test_stille_ausgabe_beendet_den_lauf(self):
+        with open(self.skript, "w", encoding="utf-8") as f:
+            f.write(STILL)
+        with mock.patch.dict(os.environ, {"AMW_LAUF_STILLE_S": "1"}):
+            lid = self.dienst_lauf(0)
+        l = self.con.execute("SELECT * FROM lauf WHERE id = ?", (lid,)).fetchone()
+        self.assertEqual(l["rc"], laufdienst.RC_FRIST, dict(l))
+        self.assertIn("still (kein Lebenszeichen)", l["ergebnis"])
+        self.assertIsNone(l["frist_min"])
+        self.assertTrue(self.con.execute("SELECT 1 FROM lauf WHERE id > ?", (lid,)).fetchone())        # einmal neu eingereiht
 
 
 if __name__ == "__main__":

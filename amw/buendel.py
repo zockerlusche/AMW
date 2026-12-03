@@ -480,7 +480,7 @@ def _melden(con, pid, kurz, text):
             kern._posten(con, pid, "AMW", lead, "meldung", kurz[:200], text)
 
 
-def lauf_und_meldung(con, pid, zweig, warte=None, frist_s=7200):
+def lauf_und_meldung(con, pid, zweig, warte=None, frist_s=None):
     """Gesamtlauf (gesamtlauf_befehl) über die Lauf-Schlange auf genau der Bündel-Spitze im Bündel-Arbeitsbaum. Grün → GRÜN auf
     die Spitze mit dem Lead als Prüfer (F3b: nur er gibt Merge-OK und Release) und Meldung „Bündel X.Y.Z bereit“ mit dem
     Versions-Diff, dem benutzten Befehl und den fertigen Befehlen (F3c, P298 a). Rot oder Stand verschoben → Meldung, kein GRÜN.
@@ -522,7 +522,7 @@ def nach_rot(con, pid, befehl, ohne=None):
     return None
 
 
-def gesamtlauf_rechnen(con, pid, ziel, sha, titel, aufgabe, warte=None, frist_s=7200, klick_basis: "str | None" = KLICK_BASIS):
+def gesamtlauf_rechnen(con, pid, ziel, sha, titel, aufgabe, warte=None, frist_s=None, klick_basis: "str | None" = KLICK_BASIS):
     """A2123 (aus _lauf_und_meldung): der Gesamtlauf (gesamtlauf_befehl) über die Lauf-Schlange auf genau `sha` im Bündel-Arbeitsbaum
     `ziel`. Rückgabe (rc, lauf, None) – oder (None, lauf, Grund), wenn er nicht rechnete (vorher beendet, Arbeitsbaum verschoben).
     A2360 (B2949): klick_basis (Vorgabe main) – schnelle Tests ganz, Klick-Tests nur für die seit main geänderten Bereiche
@@ -565,17 +565,15 @@ def gesamtlauf_rechnen(con, pid, ziel, sha, titel, aufgabe, warte=None, frist_s=
                          f" {vorher['sha'][:8]} geänderten Bereiche ({testlauf.KLICK_ROT})\n" if vorher
                          else f"# Klick-Tests nur für die seit {klick_basis} geänderten Bereiche ({testlauf.KLICK_BASIS})\n" if klick_basis else ""))
             aus.flush()
+            env = dict(laufdienst.umgebung(), **klick)
+            if frist_s:                                   # nur als bewusste Wahl (A2386) – das Bündel selbst gibt keine Frist mehr
+                env["AMW_LAUF_ENDE"] = str(int(time.time() + frist_s))
+            env, temp = laufdienst.temp_an(con, pid, lid, env)     # A2370: eigener TEMP am festen Ort, danach weg
             try:
-                env = dict(laufdienst.umgebung(), **klick)
-                env, temp = laufdienst.temp_an(con, pid, lid, env)     # A2370: eigener TEMP am festen Ort, danach weg
-                try:
-                    rc = subprocess.run(befehl[0], shell=True, cwd=ziel, env=env, stdout=aus, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
-                                        timeout=frist_s, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).returncode
-                finally:
-                    laufdienst.temp_weg(temp)
-            except subprocess.TimeoutExpired:
-                rc = 124
-        betrieb.lauf_ende(con, pid, agent, lid, rc, f"rc {rc} · {stand} · Ausgabe: {pfad}"[:500])
+                rc, still = laufdienst.befehl_mit_stille(befehl[0], ziel, env, aus)   # A2386: Abbruch nur, wenn die Ausgabe zu lange still steht
+            finally:
+                laufdienst.temp_weg(temp)
+        betrieb.lauf_ende(con, pid, agent, lid, rc, (f"rc {rc} · {stand} · Ausgabe: {pfad}" + (f" · {still}" if still else ""))[:500])
         return rc, lid, None
     finally:
         belegung.lauf_vergessen(lid)

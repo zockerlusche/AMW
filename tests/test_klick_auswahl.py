@@ -9,7 +9,7 @@ import os
 import subprocess
 from unittest import mock
 
-from amw import testlauf
+from amw import laufdienst, testlauf
 from tests import test_testlauf as tt
 
 KLICK = "# Klick-Test (tests." + "rundgang)\nimport unittest\n\nclass K(unittest.TestCase):\n    def test_k(self):\n        pass\n"   # zusammengesetzt: dieses Modul ist kein Klick-Test
@@ -278,9 +278,9 @@ class BuendelNachRot(tt.LaufGrund):
         self.lauf_rot(1)
         sah = {}
 
-        def run(befehl, **k):
-            sah.update({x: k["env"].get(x) for x in ("AMW_KLICK_BASIS", "AMW_KLICK_ROT")})
-            return mock.Mock(returncode=0)
+        def run(befehl, ordner, env, aus):                                               # A2386: rechnet über die Stille-Prüfung
+            sah.update({x: env.get(x) for x in ("AMW_KLICK_BASIS", "AMW_KLICK_ROT", "AMW_LAUF_ENDE")})
+            return 0, None
         baum = os.path.join(self.ordner.name, "baum")
         os.makedirs(baum)
         lid = betrieb.lauf_start(self.con, self.pid, "TL", "x", warten=True, speicher_frei=32.0, braucht_gb=1, waechter=2 ** 22 + 7)
@@ -289,15 +289,15 @@ class BuendelNachRot(tt.LaufGrund):
         with mock.patch.object(buendel, "einstellungen", return_value={"gesamtlauf_befehl": self.befehl[0]}), \
                 mock.patch.object(betrieb, "pruefstand", return_value=("main", "c" * 40, True)), \
                 mock.patch.object(betrieb, "lauf_uebernehmen", return_value=True), \
-                mock.patch.object(betrieb, "lauf_start", return_value=lid), mock.patch.object(buendel.subprocess, "run", run):
+                mock.patch.object(betrieb, "lauf_start", return_value=lid), mock.patch.object(laufdienst, "befehl_mit_stille", run):
             buendel.gesamtlauf_rechnen(self.con, self.pid, baum, "c" * 40, "Gesamtlauf Bündel 1.2.4 x@cccccccc", None, lambda s: None)
-        self.assertEqual(sah, {"AMW_KLICK_BASIS": "a" * 40, "AMW_KLICK_ROT": "test_betrieb_seite"})
+        self.assertEqual(sah, {"AMW_KLICK_BASIS": "a" * 40, "AMW_KLICK_ROT": "test_betrieb_seite", "AMW_LAUF_ENDE": None})   # A2386: ohne Frist
         sah.clear()
         with self.db.schreiben(self.con):                                                   # derselbe Lauf noch einmal
             self.con.execute("UPDATE lauf SET status = 'laeuft' WHERE id = ?", (lid,))
         with mock.patch.object(buendel, "einstellungen", return_value={"gesamtlauf_befehl": self.befehl[0]}), \
                 mock.patch.object(betrieb, "pruefstand", return_value=("main", "c" * 40, True)), \
                 mock.patch.object(betrieb, "lauf_uebernehmen", return_value=True), \
-                mock.patch.object(betrieb, "lauf_start", return_value=lid), mock.patch.object(buendel.subprocess, "run", run):
+                mock.patch.object(betrieb, "lauf_start", return_value=lid), mock.patch.object(laufdienst, "befehl_mit_stille", run):
             buendel.gesamtlauf_rechnen(self.con, self.pid, baum, "c" * 40, "Klick-Test der Nacht", None, lambda s: None, klick_basis=None)
-        self.assertEqual(sah, {"AMW_KLICK_BASIS": None, "AMW_KLICK_ROT": None})               # Nachtlauf: alle Klick-Tests
+        self.assertEqual(sah, {"AMW_KLICK_BASIS": None, "AMW_KLICK_ROT": None, "AMW_LAUF_ENDE": None})               # Nachtlauf: alle Klick-Tests
