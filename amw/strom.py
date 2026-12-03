@@ -29,7 +29,9 @@ ANSICHTEN = ("start", "leitstand", "leitstand_system")      # was die Seite im T
 PRUEF_S = 1.0                                                # so oft sieht der Wächter nach (je Ansicht: eine Fassungs-Abfrage)
 PULS_S = 10.0                                                # die Seite gilt nach 20 s Stille als getrennt (zwei verpasste Pulse)
 HOECHSTENS = 60
-RUHE_S = 15.0                                                # der Wächter rechnet eine Ansicht höchstens so oft (wie der alte Takt)
+RUHE_S = 15.0                                                # der Wächter rechnet „start“ höchstens so oft (wie der alte Takt) …
+RUHE_LEITSTAND_S = 60.0                                      # … die Leitstand-Ansichten nur so oft – oder gleich, wenn „start“ sich
+                                                             # wirklich geändert hat (Messung nach L5240: sonst mehr Rechnungen als alt)
 # Werte, die sich mit der Uhr oder dem Puls ändern, ohne dass etwas geschehen ist (Probe zu L5240) – sie zählen nicht als Änderung;
 # die Seite holt sie mit dem Netz alle 60 s. Ansicht → Schlüssel → None (ganz) oder Felder der Einträge
 FLUECHTIG = {"start": {"rechner": None, "agenten": {"letzter_puls_utc", "gerade_puls"}},
@@ -120,9 +122,12 @@ def runde() -> int:
     gemeldet = 0
     for pid in pids:
         neu, nr = [], 0
-        for ansicht in ANSICHTEN:
+        start_neu = False
+        for ansicht in ANSICHTEN:                           # „start“ zuerst
+            ruhe = (_zahl("AMW_STROM_RUHE_S", RUHE_S) if ansicht == "start"
+                    else 0.0 if start_neu else _zahl("AMW_STROM_RUHE_LEITSTAND_S", RUHE_LEITSTAND_S))
             try:
-                x = stand.auffrischen(pid, ansicht, ruhe_s=_zahl("AMW_STROM_RUHE_S", RUHE_S))
+                x = stand.auffrischen(pid, ansicht, ruhe_s=ruhe)
             except Exception:
                 continue                                     # ein Fehler im Baustein steht in `fehlt`; hier nur nicht stehen bleiben
             if x is None or _gesehen.get((pid, ansicht)) == x[0]:
@@ -135,6 +140,7 @@ def runde() -> int:
             if alt is not None and alt != m:
                 neu.append(ansicht)
                 nr = max(nr, x[0])
+                start_neu = start_neu or ansicht == "start"
         if neu:
             melden("stand", {"projekt": pid, "ansichten": neu, "nr": nr}, pid)
             gemeldet += 1

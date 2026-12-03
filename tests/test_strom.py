@@ -25,7 +25,7 @@ class Strom(unittest.TestCase):
         self.pfad = os.path.join(self.ordner.name, "amw.db")
         u = mock.patch.dict(os.environ, {"AMW_DB": self.pfad, "AMW_STAND_RUHE_S": "0", "AMW_STAND_WACHE": "an",
                                          "AMW_STROM_PULS_S": "0.4", "AMW_STROM_PRUEF_S": "0.1", "AMW_STROM": "an",
-                                         "AMW_STROM_RUHE_S": "0"})
+                                         "AMW_STROM_RUHE_S": "0", "AMW_STROM_RUHE_LEITSTAND_S": "0"})
         u.start()
         self.addCleanup(u.stop)
         self.con = db.anlegen(self.pfad)
@@ -163,6 +163,24 @@ class Strom(unittest.TestCase):
         while not aus.empty():
             arten.append(aus.get()[0])
         self.assertNotIn("stand", arten)
+
+    def test_leitstand_nur_nach_echter_aenderung_von_start(self):
+        gid = kern.agent_zeile(self.con, self.pid, "TL")["id"]
+        with db.schreiben(self.con):
+            sid = db.einfuegen(self.con, "sitzung", agent_id=gid, claude_sitzung="s1", gestartet_utc=db.jetzt(), letzter_puls_utc=db.jetzt())
+        with mock.patch.dict(os.environ, {"AMW_STROM_RUHE_LEITSTAND_S": "600"}):
+            _, aus, _ = self.oeffnen()
+            self.warten_auf(aus, "hallo")
+            time.sleep(0.6)
+            with mock.patch.object(workbench, "daten_leitstand", wraps=workbench.daten_leitstand) as leitstand:
+                with db.schreiben(self.con):
+                    self.con.execute("UPDATE sitzung SET letzter_puls_utc = ? WHERE id = ?", (db.jetzt(), sid))
+                time.sleep(1)
+                self.assertEqual(leitstand.call_count, 0)                       # nur ein Puls: der Leitstand wartet seine 60 s
+                kern.agent_neu(self.con, self.pid, "CC1")                       # „start“ ändert sich wirklich
+                d = self.warten_auf(aus, "stand", 5, ansicht="start")
+            self.assertGreaterEqual(leitstand.call_count, 1)                    # … dann gleich auch der Leitstand
+            self.assertIn("start", d["ansichten"])
 
     def test_merkmal_ohne_fluechtiges(self):
         a = {"jetzt": [{"nummer": "A1", "seit_utc": "x", "anteil": 0.1}], "als_naechstes": [{"nummer": "A2", "start_utc": "x"}]}

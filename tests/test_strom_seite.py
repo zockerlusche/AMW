@@ -14,7 +14,7 @@ from tests.rundgang import ZEIT, Rundgang
 class StromSeite(Rundgang):
     def setUp(self):
         u = mock.patch.dict(os.environ, {"AMW_STROM": "an", "AMW_STAND_WACHE": "an", "AMW_STROM_PULS_S": "1",
-                                         "AMW_STROM_PRUEF_S": "0.2", "AMW_STROM_RUHE_S": "0"})
+                                         "AMW_STROM_PRUEF_S": "0.2", "AMW_STROM_RUHE_S": "0", "AMW_STROM_RUHE_LEITSTAND_S": "0"})
         u.start()
         self.addCleanup(u.stop)
         stand.leeren()
