@@ -15,7 +15,8 @@ b. Kette: das Test-Glied nimmt den letzten Gesamtlauf des Bündels; ein abgebroc
    Nach der Auslieferung (Version im Release-Verzeichnis) ist das Bündel zu – auch wenn der Dienst noch die alte Version fährt.
 c. Herzschlag nach der angezeigten Zeit: eine ältere Zeile aus dem Strom rutscht nicht nach oben.
 d. Bezug auch ohne Paket dreistellig: „– › – › L5303“, ohne alles „– › – › –“.
-e. Ein Paket, das auf etwas wartet (Lauf, Paket, Prüfung), ist Arbeit: „wartet auf L5316“, nicht „frei“."""
+e. Ein Paket, das auf etwas wartet (Lauf, Paket, Prüfung), ist Arbeit: „wartet auf L5316“, nicht „frei“.
+9b. Die Runden-Leiste läuft auch durch, wenn das Ende der Aufsicht während eines stillen Neubaus kommt (L5327: blieb leer)."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import json
 import time
@@ -268,6 +269,19 @@ class Seite(Rundgang):
         self.assertEqual(st["paket"], "A2155")
         x["team"]["pakete"]["A2155"]["worauf"] = ["pruefung:P1209"]
         self.assertEqual(self.tab.js(f"lsTeamStatus({json.dumps(ag)}, {json.dumps(x)})")["s"], "wartet auf P1209")
+
+
+    def test_9b_durchlauf_ueber_den_neubau(self):
+        self.groesse("pc")
+        self.oeffnen("start", FERTIG)
+        self.tab.senden("Emulation.setEmulatedMedia", features=[{"name": "prefers-reduced-motion", "value": "no-preference"}])
+        n = self.tab.js("document.querySelectorAll('.ls-amw .ls-runden i').length")
+        self.tab.js("window.__leiste = document.querySelector('.ls-amw .ls-runden'); window.__leiste.remove(); true")   # mitten im Neubau: keine Leiste
+        self.tab.js("window.dispatchEvent(new CustomEvent('amw-strom', { detail: { art: 'aufsicht_ende', pid: 1, daten: "
+                    "{ zeit: new Date().toISOString(), nr: 5, taten: {} } } })); true")
+        self.tab.js("zeige('start', true); true")                                       # der Neubau zeichnet die Leiste neu
+        time.sleep(3)
+        self.assertEqual(self.tab.js("document.querySelectorAll('#inhalt .ls-amw .ls-runden i.voll').length"), n)
 
 
 if __name__ == "__main__":
