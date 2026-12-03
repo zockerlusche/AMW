@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.216.0 – 04.12.2026 · Nach dem Anlegen eines Projekts bleibt derselbe Chat offen u
+- **Neu:** Nach dem Anlegen eines Projekts bleibt derselbe Chat offen und hilft als Co beim Konzept; Kennung und Sprache lassen sich schon im Onboarding festlegen.
+
 ## 1.215.3 – 03.12.2026 · Im Assistenten „Neues Projekt“ zeigen Chat und Maske dieselb
 - **Verbessert:** Im Assistenten „Neues Projekt“ zeigen Chat und Maske dieselben Felder mit derselben Beschreibung; Wahl-Knöpfe und „Ordner wählen“ erscheinen direkt unter der Frage des Agenten.
 
