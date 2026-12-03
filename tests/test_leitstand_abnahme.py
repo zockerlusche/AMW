@@ -1,0 +1,163 @@
+"""A2385 (Marcel 03.12. 06:57, W2563 über TL #39015): Abnahme-Funde zum Leitstand nach A2381 – je Punkt ein Test auf den Endzustand:
+1. Keine Warnung „Heimnetz offen“ – das ist eine Einstellung.
+2. „still seit …“ (Warnung und Status) nur mit einem Paket in Arbeit; ohne Arbeit „frei“. Ein geparktes Paket zählt nicht als Arbeit,
+   steht nicht als Bezug und ist nie „baut“ – auch wenn es noch „läuft“.
+3. Ein Agent, der im Chat arbeitet (Co-Entwickler TL), steht als „im Chat“ (grau) – keine Sitzung erwartet.
+4. Kette in Worten: „Bündeln · 4 Pakete“, „Test 3 %“ (Module im Tooltip); der Prozentwert läuft live mit (/api/testlauf).
+5. Team ohne Fenster: Platz 1 und Platz 2 einzeln, dazu je laufendem AMW-Lauf eine Zeile (Gesamtlauf Bündel, Prüfung C, …).
+6. Nach dem ersten Laden nie wieder eine Ladeanzeige – auch nicht beim Takt nach einem Abriss des Stroms, kurz nach einer Eingabe.
+7. Bezug immer dreistellig „M22 › – › A2158“ (ersetzt F5436).
+8. „Laufwerk C: 20 GB frei (4 %)“ – kein doppelter Doppelpunkt."""
+import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
+import json
+import time
+import unittest
+from unittest import mock
+
+from amw import db, einstellungen, kern, leitstand_amw, workbench
+from tests.rundgang import Rundgang
+from tests.test_leitstand_amw_karte import ereignis
+from tests.test_leitstand_daten import Grund
+
+FERTIG = ("document.querySelector('.ls-zahlen:not(.platz)') && document.querySelector('.ls-amw:not(.platz) .ls-herz-liste')"
+          " && document.querySelector('.ls-team:not(.platz) #team') && document.querySelector('.ls-pakete:not(.platz)')")
+
+
+class Daten(Grund):
+    def test_7_bezug_immer_dreistellig(self):
+        m = self.meilenstein("Laden")
+        nr = self.con.execute("SELECT nr FROM bogen WHERE id = ?", (m,)).fetchone()[0]
+        a, b, c = self.paket("Mit Thema", bogen=m), self.paket("Ohne Thema", bogen=m), self.paket("Ohne alles")
+        ereignis(self.con, self.pid, "aufgabe_thema", aufgabe=a, thema=5, an=True)
+        bz = leitstand_amw._Bezug(self.con, self.pid)
+        self.assertEqual(bz(a), f"M{nr} › TH5 › A{a}")
+        self.assertEqual(bz(b), f"M{nr} › – › A{b}")
+        self.assertEqual(bz(c), f"– › – › A{c}")
+        self.assertEqual(bz(thema=5), f"M{nr} › TH5 › –")
+        self.assertEqual(bz(), "")                                                      # ohne Bezug bleibt es leer
+
+    def test_5_amw_laeufe_im_team(self):
+        with db.schreiben(self.con):
+            for b in ("Gesamtlauf Bündel 1.214.4 @531cc063", "Prüfung C P1200", "Sprachprüfung P1201 (pyright, A2004, automatisch)", "Testlauf von Hand"):
+                db.einfuegen(self.con, "lauf", projekt_id=self.pid, agent="CCamwTL", beschreibung=b, status="laeuft", angemeldet_utc=db.jetzt(),
+                             start_utc=db.jetzt())
+        kurz = [k["was"] for k in leitstand_amw.team(self.con, self.pid, leitstand_amw._Bezug(self.con, self.pid))["kurz"]]
+        self.assertIn("Gesamtlauf Bündel 1.214.4 @531cc063", kurz)                     # fehlte (L5299)
+        self.assertIn("Prüfung C P1200", kurz)
+        self.assertIn("Sprachprüfung P1201", kurz)
+        self.assertNotIn("Testlauf von Hand", kurz)                                     # Läufe der Agenten stehen bei ihnen
+
+    def test_4_testlauf_live(self):
+        self.assertIsNone(leitstand_amw.testlauf(self.con, self.pid)["lauf"])         # ohne Gesamtlauf: nichts
+        with db.schreiben(self.con):
+            lid = db.einfuegen(self.con, "lauf", projekt_id=self.pid, agent="CCamwTL", beschreibung="Gesamtlauf Bündel 1.300.0", status="laeuft",
+                               angemeldet_utc=db.jetzt(), start_utc=db.jetzt())
+        self.assertEqual(leitstand_amw.testlauf(self.con, self.pid)["lauf"], lid)      # der kleine Abruf, den die Seite alle 10 s fragt
+        with open(workbench.__file__, encoding="utf-8") as f:
+            self.assertIn('"/api/testlauf"', f.read())
+
+    def test_2_geparkt_ist_keine_arbeit(self):
+        kern.agent_neu(self.con, self.pid, "CC1")
+        a = kern.aufgabe_neu(self.con, self.pid, "TL", "geparkt", agent="CC1")
+        with db.schreiben(self.con):
+            self.con.execute("UPDATE aufgabe SET status = 'laeuft', einstufung = 'geparkt' WHERE id = ?", (a,))
+        ag = next(x for x in workbench.daten_start(self.con, self.pid)["agenten"] if x["kennung"] == "CC1")
+        self.assertIsNone(ag["in_arbeit"])                                              # geparkt + „läuft“ ist keine Arbeit
+        b = kern.aufgabe_neu(self.con, self.pid, "TL", "echt", agent="CC1")
+        with db.schreiben(self.con):
+            self.con.execute("UPDATE aufgabe SET status = 'laeuft' WHERE id = ?", (b,))
+        ag = next(x for x in workbench.daten_start(self.con, self.pid)["agenten"] if x["kennung"] == "CC1")
+        self.assertEqual(ag["in_arbeit"], b)
+
+
+class Seite(Rundgang):
+    def daten(self):
+        kern.agent_neu(self.con, self.pid, "CC1")
+
+    def test_1_kein_heimnetz_in_den_warnungen(self):
+        echt = einstellungen.wert
+        with mock.patch.object(einstellungen, "wert", side_effect=lambda k, *a, **kw: "192.168.178.0/24" if k == "heimnetz" else echt(k, *a, **kw)):
+            self.groesse("pc")
+            self.oeffnen("start", FERTIG)
+            w = self.tab.js("document.querySelector('.ls-warnungen')?.textContent || ''")
+        self.assertNotIn("Heimnetz", w)
+
+    def test_2_still_nur_mit_arbeit(self):
+        self.groesse("pc")
+        self.oeffnen("start", FERTIG)
+        x = {"halt": False, "wartend": [], "team": {"laeufe": [], "pakete": {"A7": {"bezug": "M1 › – › A7", "status": "laeuft"}}, "ruhe_min": 15}}
+        alt = "2026-12-03T00:00:00Z"
+        ohne = {"kennung": "CC1", "zustand": "aktiv", "aktiv_arbeitet": False, "aktiv_seit": alt, "in_arbeit": None}
+        st = self.tab.js(f"lsTeamStatus({json.dumps(ohne)}, {json.dumps(x)})")
+        self.assertEqual(st["s"], "frei")                                               # ohne Arbeit: frei, nicht „still seit“
+        mit = dict(ohne, in_arbeit=7, gerade_aufgabe=7)
+        self.assertTrue(self.tab.js(f"lsTeamStatus({json.dumps(mit)}, {json.dumps(x)})")["s"].startswith("still seit"))
+        geparkt = dict(ohne, ereignis="arbeitet", aktiv_arbeitet=True, gerade_aufgabe=7, gerade_geparkt=True)
+        st = self.tab.js(f"lsTeamStatus({json.dumps(geparkt)}, {json.dumps(x)})")
+        self.assertNotIn("A7", st["s"])                                                 # nie „baut A7“
+        self.assertFalse(st.get("paket"))
+        warn = self.tab.js("(lsWarnungen({ agenten: [{ kennung: 'CC1', zustand: 'aktiv', still_lang: true, in_arbeit: null }] }, null)?.textContent) || ''")
+        self.assertNotIn("CC1", warn)                                                   # keine Warnung ohne Arbeit
+
+    def test_3_chat_agent_im_chat(self):
+        self.groesse("pc")
+        self.oeffnen("start", FERTIG)
+        x = {"halt": False, "wartend": [], "team": {"laeufe": [], "pakete": {}, "ruhe_min": 15}}
+        tl = {"kennung": "TL", "arbeitsweise": "chat", "chat": 1, "soll": "an", "zustand": None, "co": True}
+        st = self.tab.js(f"lsTeamStatus({json.dumps(tl)}, {json.dumps(x)})")
+        self.assertEqual(st["s"], self.tab.js("t('lt_s_chat')"))
+        self.assertEqual(st["f"], "")                                                   # grau, keine Farbe
+
+    def test_4_kette_in_worten_und_prozent(self):
+        self.groesse("pc")
+        self.oeffnen("start", FERTIG)
+        a = {"offen": True, "kette": [{"schritt": "angestossen"}, {"schritt": "zusammengesetzt", "version": "1.300.0", "aufgaben": [1, 2, 3, 4]}],
+             "test": {"lauf": 5299, "start_utc": "2026-12-03T06:00:00Z", "n": 12, "gesamt": 429}}
+        glieder = self.tab.js(f"[...lsAmwKette({json.dumps(a)}).querySelectorAll('.ls-glied')].map(g => [g.textContent, g.title])")
+        self.assertIn("Bündeln · 4 Pakete", [g for g, _ in glieder])
+        test = next(g for g in glieder if g[0].startswith("Test"))
+        self.assertEqual(test[0], "Test 3 %")
+        self.assertIn("12/429", test[1])                                                # Module im Tooltip
+        self.tab.js(f"document.querySelector('.ls-amw .ls-kette').replaceWith(lsAmwKette({json.dumps(a)})); true")
+        self.tab.js("lsTestZeigen({ lauf: 5299, start_utc: '2026-12-03T06:00:00Z', n: 215, gesamt: 429 }); true")   # live, ohne Neubau
+        self.assertEqual(self.tab.js("[...document.querySelectorAll('.ls-amw .ls-glied')].find(g => g.dataset.glied === 'test').textContent"), "Test 50 %")
+
+    def test_5_plaetze_einzeln_und_amw_laeufe(self):
+        self.groesse("pc")
+        self.oeffnen("start", FERTIG)
+        x = {"agenten": [], "halt": False, "wartend": [],
+             "plaetze": [{"nr": 1, "belegt": False}, {"nr": 2, "belegt": True, "nummer": "A2342"}],
+             "team": {"laeufe": [], "pakete": {"A2342": {"bezug": "M24 › TH177 › A2342"}}, "ruhe_min": 15,
+                      "kurz": [{"id": 5299, "was": "Gesamtlauf Bündel 1.214.4 @531cc063", "start_utc": "2026-12-03T06:40:00Z", "bezug": ""}]}}
+        zeilen = self.tab.js(f"lsTeamZeilen({json.dumps(x)})[1][1].map(z => [...z.children].map(c => c.textContent.trim()))")
+        namen = [z[1] for z in zeilen]
+        self.assertIn("Platz 1", namen)
+        self.assertIn("Platz 2", namen)
+        p1 = next(z for z in zeilen if z[1] == "Platz 1")
+        self.assertEqual(p1[2], "frei")
+        p2 = next(z for z in zeilen if z[1] == "Platz 2")
+        self.assertIn("A2342", p2[2])
+        self.assertIn("M24 › TH177 › A2342", p2[3])
+        self.assertIn("Gesamtlauf", namen)
+
+    def test_6_keine_ladeanzeige_nach_dem_ersten_laden(self):
+        self.groesse("pc")
+        self.oeffnen("start", FERTIG)
+        self.tab.js("window.__alt = lesenMitWiederholung; lesenMitWiederholung = async (u) => { await new Promise(r => setTimeout(r, 1500)); return window.__alt(u); };"
+                    " window.__gesehen = []; new MutationObserver(() => { if (document.getElementById('ladeanzeige')) window.__gesehen.push('ladeanzeige');"
+                    " if (document.querySelector('main:not([aria-hidden]) .platz')) window.__gesehen.push('platz'); })"
+                    ".observe(document.body, { childList: true, subtree: true }); true")
+        self.tab.js("stromZu(); STROM.zuletzt = 0; laden.eingabe = Date.now(); taktSchlag(); true")   # Abriss des Stroms, kurz nach einer Eingabe
+        time.sleep(4)
+        self.tab.js("laden.eingabe = Date.now(); zeige('start'); true")                  # auch ein Klick auf „Leitstand“ im Leitstand
+        time.sleep(4)
+        self.assertEqual(self.tab.js("window.__gesehen"), [])
+
+    def test_8_laufwerk_ohne_doppelten_doppelpunkt(self):
+        self.groesse("pc")
+        self.oeffnen("start", FERTIG)
+        self.assertEqual(self.tab.js("t('re_platte', { x: 'C:', n: '20', p: '4' })"), "Laufwerk C: 20 GB frei (4 %)")
+
+
+if __name__ == "__main__":
+    unittest.main()
