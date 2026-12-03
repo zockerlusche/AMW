@@ -313,12 +313,13 @@ function lsTeamStatus(a, x) {
     return { s: t("lt_s_wartet_lauf", { l: lf.id }), f: "b", paket, neben: w?.platz ? t("lt_platz_von", { n: w.platz, m: x.wartend.length }) : null };
   }
   if (lf) return { s: t("lt_s_lauf", { l: lf.id }), f: "g", paket };
-  if (a.gerade_aufgabe && a.gerade_gebaut) return { s: t("lst_gebaut_" + a.gerade_gebaut), f: "", paket };   /* A2168: gebaut, wartet auf … */
+  if (paket && a.gerade_gebaut) return { s: t("lst_gebaut_" + a.gerade_gebaut), f: "", paket };   /* A2168; A2385 (P1214): nur mit eigenem Paket */
   if (paket && P[paket]?.buendel) return { s: t("lt_s_buendel"), f: "", paket };
   if (paket && P[paket]?.status === "wartet" && P[paket].worauf?.length)      /* A2385 (P1209 e): wartet auf Lauf, Paket, Prüfung – Arbeit, nicht „frei“ */
     return { s: t("lst_wartet_auf", { x: P[paket].worauf.map(w => w.split(":").pop()).join(", ") }), f: "", paket };
   if (!paket && wartetText) return { s: wartetText, f: "b" };
-  if (a.ereignis === "arbeitet" || a.aktiv_arbeitet) return paket ? { s: t("lt_s_baut", { a: paket }), f: "g", paket } : woran ? { s: woran, f: "g" } : { s: t("lt_s_frei"), f: "" };
+  const woranPaket = (woran || "").match(/^A(\d+)\b/), wp = woranPaket && P["A" + woranPaket[1]] ? "A" + woranPaket[1] : null;   /* A2385 (P1214): nennt er ein Paket, dann mit Bezug */
+  if (a.ereignis === "arbeitet" || a.aktiv_arbeitet) return paket ? { s: t("lt_s_baut", { a: paket }), f: "g", paket } : woran ? { s: woran, f: "g", paket: wp } : { s: t("lt_s_frei"), f: "" };
   if (paket && P[paket]?.status === "laeuft") return { s: t("lt_s_frei_offen", { a: paket }), f: "", paket };
   if (a.arbeitsweise === "chat") return { s: t("lt_s_chat"), f: "" };
   return { s: t("lt_s_frei"), f: "", paket: P[paket] ? paket : null };          /* A2381: ein geparktes Paket ist kein Bezug */

@@ -283,7 +283,8 @@ def team(con, pid, bezug):
     """A2373: was das Team neben den Agenten aus /api/start braucht – Fakten, kein Text.
     laeufe: laufende und wartende Läufe des Projekts {"id", "agent", "aufgabe", "status", "gesamt"} (gesamt: ein Gesamtlauf – der gehört
     der AMW, A2362); kurz: laufende Arbeiter der AMW (Gegenlesen, Planer, Prüfung C, Sprachprüfung) {"id", "was", "start_utc", "bezug"};
-    pakete: je laufendem oder wartendem Paket {"bezug", "satz" (hinweis, sonst Titel), "status", "buendel" (wartet auf das Bündel),
+    pakete: je laufendem oder wartendem Paket – und je Paket, das die Tätigkeit eines aktiven Agenten nennt (A2385, P1214) –
+    {"bezug", "satz" (hinweis, sonst Titel), "status", "buendel" (wartet auf das Bündel),
     "worauf" (offene Wartegründe außer dem Bündel, z. B. „L5316“)};
     ruhe_min: ab so vielen Minuten ohne Signal ist ein Agent still (verteilen)."""
     from . import verteilen
@@ -302,8 +303,10 @@ def team(con, pid, bezug):
             buendel.add(r[0])
         else:
             worauf.setdefault(r[0], []).append(r[1])                         # A2385 (P1209 e): worauf ein Paket wartet
-    pakete = {}
-    for r in con.execute("SELECT id, titel, hinweis, status FROM aufgabe WHERE projekt_id = ? AND status IN ('laeuft', 'wartet')", (pid,)).fetchall():
+    pakete = {}                                                                  # A2385 (P1214): auch „A2376 · …“ aus der Tätigkeit – in derselben Abfrage
+    for r in con.execute("SELECT id, titel, hinweis, status FROM aufgabe WHERE projekt_id = ? AND (status IN ('laeuft', 'wartet')"
+                         " OR id IN (SELECT CAST(substr(s.taetigkeit, 2) AS INTEGER) FROM agent g JOIN sitzung s ON s.agent_id = g.id"
+                         " AND s.zustand = 'aktiv' WHERE g.projekt_id = ? AND s.taetigkeit GLOB 'A[0-9]*'))", (pid, pid)).fetchall():
         pakete[f"A{r['id']}"] = {"bezug": bezug(r["id"]), "satz": (r["hinweis"] or "").strip() or r["titel"], "status": r["status"], "buendel": r["id"] in buendel,
                                  "worauf": worauf.get(r["id"], [])}
     return {"laeufe": laeufe, "kurz": kurz, "pakete": pakete, "ruhe_min": verteilen._ruhe_min(con, pid)}

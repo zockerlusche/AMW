@@ -16,7 +16,10 @@ b. Kette: das Test-Glied nimmt den letzten Gesamtlauf des Bündels; ein abgebroc
 c. Herzschlag nach der angezeigten Zeit: eine ältere Zeile aus dem Strom rutscht nicht nach oben.
 d. Bezug auch ohne Paket dreistellig: „– › – › L5303“, ohne alles „– › – › –“.
 e. Ein Paket, das auf etwas wartet (Lauf, Paket, Prüfung), ist Arbeit: „wartet auf L5316“, nicht „frei“.
-9b. Die Runden-Leiste läuft auch durch, wenn das Ende der Aufsicht während eines stillen Neubaus kommt (L5327: blieb leer)."""
+9b. Die Runden-Leiste läuft auch durch, wenn das Ende der Aufsicht während eines stillen Neubaus kommt (L5327: blieb leer).
+Nach P1214 ROT (CCamwTL #39159, echte Daten D2741/D2743/D2744):
+2b. „gebaut, wartet auf Bündel“ nur mit einem eigenen Paket (nicht geparkt) – der Lead ohne Paket ist „frei“.
+2c. Ein Status, der ein Paket nennt („A2376 · Arbeitsordner …“), steht immer mit dem Bezug M › TH › A."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import json
 import time
@@ -90,6 +93,16 @@ class Daten(Grund):
         self.assertEqual(leitstand_amw.testlauf(self.con, self.pid)["lauf"], lid)      # der kleine Abruf, den die Seite alle 10 s fragt
         with open(workbench.__file__, encoding="utf-8") as f:
             self.assertIn('"/api/testlauf"', f.read())
+
+    def test_2c_paket_der_taetigkeit_hat_bezug(self):
+        kern.agent_neu(self.con, self.pid, "CC7")
+        a = self.paket("Schon fertig")
+        with db.schreiben(self.con):
+            self.con.execute("UPDATE aufgabe SET status = 'fertig', beleg = 'abc1234' WHERE id = ?", (a,))
+            aid = self.con.execute("SELECT id FROM agent WHERE projekt_id = ? AND kennung = 'CC7'", (self.pid,)).fetchone()[0]
+            db.einfuegen(self.con, "sitzung", agent_id=aid, gestartet_utc=db.jetzt(), zustand="aktiv", taetigkeit=f"A{a} · Arbeitsordner wegräumen")
+        p = leitstand_amw.team(self.con, self.pid, leitstand_amw._Bezug(self.con, self.pid))["pakete"]
+        self.assertEqual(p[f"A{a}"]["bezug"], f"– › – › A{a}")                         # auch ein fertiges Paket, das die Tätigkeit nennt
 
     def test_2_geparkt_ist_keine_arbeit(self):
         kern.agent_neu(self.con, self.pid, "CC8")
@@ -270,6 +283,33 @@ class Seite(Rundgang):
         x["team"]["pakete"]["A2155"]["worauf"] = ["pruefung:P1209"]
         self.assertEqual(self.tab.js(f"lsTeamStatus({json.dumps(ag)}, {json.dumps(x)})")["s"], "wartet auf P1209")
 
+
+    def test_2b_lead_ohne_paket_nicht_gebaut(self):
+        self.groesse("pc")
+        self.oeffnen("start", FERTIG)
+        x = {"halt": False, "wartend": [], "team": {"laeufe": [], "ruhe_min": 15,
+                                                   "pakete": {"A2158": {"bezug": "M22 › – › A2158", "status": "wartet", "buendel": True}}}}
+        tl = {"kennung": "CCamwTL", "zustand": "aktiv", "ereignis": "frei", "aktiv_arbeitet": True, "gerade_aufgabe": 2158, "gerade_geparkt": True,
+              "gerade_gebaut": "buendel", "gerade": "A2158 · Umbau 7", "gerade_veraltet": True, "taetigkeit": "L5308 Sprachprüfung P1204"}
+        st = self.tab.js(f"lsTeamStatus({json.dumps(tl)}, {json.dumps(x)})")
+        self.assertEqual(st["s"], "frei")                                               # D2741: „gebaut, wartet auf Bündel“ ohne Paket
+        self.assertFalse(st.get("paket"))
+        cc2 = dict(tl, kennung="CCamw2", gerade_geparkt=False)                          # mit eigenem Paket bleibt es
+        self.assertEqual(self.tab.js(f"lsTeamStatus({json.dumps(cc2)}, {json.dumps(x)})")["s"], "gebaut, wartet auf Bündel")
+
+    def test_2c_status_mit_paket_hat_bezug(self):
+        self.groesse("pc")
+        self.oeffnen("start", FERTIG)
+        x = {"halt": False, "wartend": [], "team": {"laeufe": [], "ruhe_min": 15,
+                                                   "pakete": {"A2376": {"bezug": "M23 › TH163 › A2376", "status": "fertig"}}}}
+        ag = {"kennung": "CCamw", "zustand": "aktiv", "ereignis": "arbeitet", "aktiv_arbeitet": True, "gerade_aufgabe": 2387, "gerade_geparkt": True,
+              "gerade": "A2387 · Nachtrag", "gerade_veraltet": True, "taetigkeit": "A2376 · Arbeitsordner fertiger Pakete wegräumen"}
+        st = self.tab.js(f"lsTeamStatus({json.dumps(ag)}, {json.dumps(x)})")
+        self.assertTrue(st["s"].startswith("A2376 · Arbeitsordner"))
+        self.assertEqual(st["paket"], "A2376")                                          # D2741: freier Text ohne Bezugszeile
+        bz = self.tab.js(f"lsTeamZeilen({json.dumps(dict(x, agenten=[ag], plaetze=[]))})"
+                         ".flatMap(g => g[1]).map(z => z.querySelector('.bz')?.textContent)")
+        self.assertIn("M23 › TH163 › A2376", bz)
 
     def test_9b_durchlauf_ueber_den_neubau(self):
         self.groesse("pc")
