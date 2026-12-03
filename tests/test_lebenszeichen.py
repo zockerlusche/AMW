@@ -101,7 +101,7 @@ class OhneFesteFrist(unittest.TestCase):
     def test_stille_ausgabe_beendet_mit_rc_124(self):
         rc, grund, dauer = self.rechnen("import time;time.sleep(60)")
         self.assertEqual(rc, laufdienst.RC_FRIST)
-        self.assertIn("still (kein Lebenszeichen)", grund)
+        self.assertIn("still (kein Lebenszeichen)", grund or "")
         self.assertLess(dauer, 30)
 
     def test_buendel_und_vorgabe_ohne_frist(self):
