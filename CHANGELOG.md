@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.215.1 – 03.12.2026 · Der Leitstand zeigt den Bündel-Test in Prozent, laufende AMW
+- **Verbessert:** Der Leitstand zeigt den Bündel-Test in Prozent, laufende AMW-Läufe im Team und wartende Pakete mit ihrem Grund.
+
 ## 1.215.0 – 03.12.2026 · Gebündelte Pakete
 - **Neu:** /api/projektweg ohne _stand
 - **Verbessert:** Die Workbench rechnet Arbeitslisten, Prognose, Kosten und andere teure Teile nicht mehr jede Minute neu, sondern nur, wenn sich Daten ändern, eine Viertelstunde um ist oder ein neuer Tag beginnt.
