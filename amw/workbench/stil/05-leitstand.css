@@ -197,11 +197,12 @@ button.ls-kz:hover { border-color: var(--linie2); }
 .ls-mr-log { font-size: 12.5px; line-height: 1.7; max-height: 50vh; overflow: auto; }
 @media (max-width: 760px) {
   .ls-amw-reihe { grid-template-columns: minmax(0, 1fr); }                    /* nicht 1fr: sonst schiebt die einzeilige Kette die Spalte breiter als das Handy */
-  .ls-amw, .ls-amw.platz { height: 394px; }                                    /* 5 Zeilen */
+  .ls-amw, .ls-amw.platz { height: 408px; }                                    /* 5 Zeilen; A2385: ohne Textzeile, Kette zweizeilig */
   .ls-herz-liste li { grid-template-columns: 44px minmax(0, 1fr); } .ls-herz-liste .bezug, .ls-herz-liste .art { display: none; }
   .ls-herz-liste.sek li { grid-template-columns: 62px minmax(0, 1fr); }
   .ls-bahnen { grid-template-columns: 1fr 1fr; }
   .ls-kette { gap: 3px; } .ls-kette .ls-pfeil { display: none; }               /* Bilder L5173: am Handy „Bün…“, „Fre…“ – ganze Wörter statt Pfeilen */
+  .ls-kette { flex-wrap: wrap; align-content: flex-start; row-gap: 4px; height: 60px; }   /* A2385: „Bündeln · 4 Pakete“ – zwei feste Zeilen, nichts rückt */
   .ls-glied { padding: 4px 7px; letter-spacing: 0; font-size: 12px; }
 }
 /* A2373 (D2646 F6, Variante B): das Team in EINEM Rahmen, Agenten nur durch Linien getrennt; jede Zeile fest 58 px (Höhe rechnet lsTeamHoehe) */

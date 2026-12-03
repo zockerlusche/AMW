@@ -14,9 +14,10 @@ MIN = 60000
 # Fälle: (Agent, Zusatz zum Team, erwarteter Status) – Zeiten relativ zu jetzt (Minuten)
 FAELLE = [
     ({"zustand": "beendet"}, {}, "aus"),
-    ({"zustand": "beendet", "arbeitsweise": "chat"}, {}, "Chat geschlossen"),
+    ({"zustand": "beendet", "arbeitsweise": "chat"}, {}, "im Chat"),                       # A2385 (W2563 Punkt 3): keine Sitzung erwartet
     ({"zustand": "aktiv"}, {"halt": True}, "pausiert"),
-    ({"zustand": "aktiv", "aktiv_seit": -30}, {}, "still seit 30 min"),
+    ({"zustand": "aktiv", "aktiv_seit": -30, "in_arbeit": 12}, {}, "still seit 30 min"),
+    ({"zustand": "aktiv", "aktiv_seit": -30}, {}, "frei"),                                 # A2385 (Punkt 2): still nur mit Paket in Arbeit
     ({"zustand": "aktiv", "taetigkeit": "L7 Gesamtlauf", "ereignis": "frei"}, {"laeufe": [{"id": 7, "status": "laeuft", "gesamt": True}]}, "frei"),
     ({"zustand": "aktiv", "taetigkeit": "L8 Seitentests"}, {"laeufe": [{"id": 8, "status": "angemeldet", "aufgabe": 12}],
                                                            "wartend": [{"id": 5}, {"id": 8, "platz": 2}, {"id": 9}]}, "wartet auf seinen Testlauf L8"),

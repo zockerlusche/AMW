@@ -59,16 +59,16 @@ class Daten(Grund):
             self.assertIn('"/api/testlauf"', f.read())
 
     def test_2_geparkt_ist_keine_arbeit(self):
-        kern.agent_neu(self.con, self.pid, "CC1")
-        a = kern.aufgabe_neu(self.con, self.pid, "TL", "geparkt", agent="CC1")
+        kern.agent_neu(self.con, self.pid, "CC8")
+        a = kern.aufgabe_neu(self.con, self.pid, "TL", "geparkt", agent="CC8")
         with db.schreiben(self.con):
             self.con.execute("UPDATE aufgabe SET status = 'laeuft', einstufung = 'geparkt' WHERE id = ?", (a,))
-        ag = next(x for x in workbench.daten_start(self.con, self.pid)["agenten"] if x["kennung"] == "CC1")
+        ag = next(x for x in workbench.daten_start(self.con, self.pid)["agenten"] if x["kennung"] == "CC8")
         self.assertIsNone(ag["in_arbeit"])                                              # geparkt + „läuft“ ist keine Arbeit
-        b = kern.aufgabe_neu(self.con, self.pid, "TL", "echt", agent="CC1")
+        b = kern.aufgabe_neu(self.con, self.pid, "TL", "echt", agent="CC8")
         with db.schreiben(self.con):
             self.con.execute("UPDATE aufgabe SET status = 'laeuft' WHERE id = ?", (b,))
-        ag = next(x for x in workbench.daten_start(self.con, self.pid)["agenten"] if x["kennung"] == "CC1")
+        ag = next(x for x in workbench.daten_start(self.con, self.pid)["agenten"] if x["kennung"] == "CC8")
         self.assertEqual(ag["in_arbeit"], b)
 
 
@@ -163,6 +163,8 @@ class Seite(Rundgang):
     def test_9_runden_leiste_laeuft_durch(self):
         self.groesse("pc")
         self.oeffnen("start", FERTIG)
+        # Edge übernimmt „Animationen aus“ von Windows (dieser PC, L5304): für den Durchlauf ausdrücklich mit Bewegung
+        self.tab.senden("Emulation.setEmulatedMedia", features=[{"name": "prefers-reduced-motion", "value": "no-preference"}])
         hoch = self.tab.js("document.querySelector('.ls-amw').getBoundingClientRect().height")
         self.assertEqual(self.tab.js("document.querySelectorAll('.ls-runden-txt').length"), 0)       # keine Textzeile darunter
         n = self.tab.js("document.querySelectorAll('.ls-amw .ls-runden i').length")
@@ -184,6 +186,7 @@ class Seite(Rundgang):
         time.sleep(3)
         self.assertEqual(self.tab.js("document.querySelectorAll('.ls-amw .ls-runden i.voll').length"), n)
         self.tab.senden("Emulation.setEmulatedMedia", features=[{"name": "prefers-reduced-motion", "value": "reduce"}])
+        self.assertTrue(self.tab.js("matchMedia('(prefers-reduced-motion: reduce)').matches"))
         self.tab.js(senden % ("aufsicht_ende", json.dumps({"zeit": "2026-12-03T07:00:31Z", "nr": 4, "taten": {}})))
         self.assertEqual(self.tab.js("document.querySelectorAll('.ls-amw .ls-runden i.voll').length"), n)   # ohne Bewegung: sofort
         self.tab.senden("Emulation.setEmulatedMedia", features=[])

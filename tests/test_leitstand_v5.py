@@ -113,8 +113,8 @@ class Seite(Rundgang):
         echt = einstellungen.wert
         with mock.patch.object(einstellungen, "wert", side_effect=lambda k, *a, **kw: "192.168.178.0/24" if k == "heimnetz" else echt(k, *a, **kw)):
             self.groesse("pc")
-            self.oeffnen("start", FERTIG + " && document.querySelector('.ls-warnungen')")
-            w = " ".join(self.tab.js("document.querySelector('.ls-warnungen .ls-w-zeile').innerText").split())
+            self.oeffnen("start", FERTIG)
+            w = " ".join(self.tab.js("document.querySelector('#inhalt .ls-warn-platz').innerText").split())   # A2385: oft gar keine Warnung
         self.assertNotIn("Heimnetz", w)                                                 # A2385 (W2563): eine Einstellung, keine Warnung
 
     def test_3_team_fakten_ohne_rollen(self):

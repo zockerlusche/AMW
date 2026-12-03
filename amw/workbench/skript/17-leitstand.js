@@ -515,7 +515,8 @@ function lsAbgleich(alt, neu, tiefe = 0) {
    zählte sein rahmen() später hoch und der nächste Neubau wartete ewig (L4885: echte Daten, Abrufe ~3 s, zwei Neubauten überlappen).
    Und nie ein hängender Schatten: endet das Zeichnen nicht binnen LS_GRENZE_MS, bleibt die sichtbare Seite, wie sie ist. */
 let LS_GRENZE_MS = 30000;
-let lsTausch = null;                                     /* der laufende stille Neubau – ein Wechsel der Seite bricht ihn ab */
+var lsTausch = null;                                     /* der laufende stille Neubau – ein Wechsel der Seite bricht ihn ab;
+   var: abrufen() fragt ihn schon beim ersten Abruf der Projektliste, vor dieser Zeile (A2385, L5304) */
 function lsTauschAbbrechen() {
   if (!lsTausch) return;
   const { echt, s } = lsTausch; lsTausch = null; wechselNr++;
