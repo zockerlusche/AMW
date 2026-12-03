@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.214.3 – 03.12.2026 · Der Leitstand zeigt nur noch Fakten: Steuerung liegt unter B
+- **Verbessert:** Der Leitstand zeigt nur noch Fakten: Steuerung liegt unter Betrieb und Einstellungen, das Team mit Status und Bezug, alle Schritte in einer Zeitfolge mit Sekunden.
+
 ## 1.214.2 – 03.12.2026 · Die Workbench bekommt Änderungen jetzt vom Dienst geschickt,
 - **Verbessert:** Die Workbench bekommt Änderungen jetzt vom Dienst geschickt, statt alle 15 Sekunden zu fragen – auch den Herzschlag der AMW.
 
