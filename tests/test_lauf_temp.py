@@ -354,7 +354,7 @@ class Rechner(Grund):
         k = betrieb_seite.temp_kurz(self.con, self.pid)
         self.assertGreaterEqual(k["bytes"], 5000)
         self.assertEqual(k["ordner"], self.wurzel())
-        self.assertEqual(set(betrieb_seite.rechner(self.con, self.pid)), {"laufwerke", "sicherungen", "temp_reste"})
+        self.assertEqual(set(betrieb_seite.rechner(self.con, self.pid)), {"laufwerke", "sicherungen", "tagessicherung", "temp_reste"})
 
 
 if __name__ == "__main__":
