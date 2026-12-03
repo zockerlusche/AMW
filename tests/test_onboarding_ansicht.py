@@ -122,7 +122,7 @@ class Ansicht(_Basis):
         self.assertEqual(self.agent.anfragen, ["Was bedeutet das Feld Projektordner?"])
         self.assertTrue(self.tab.js(f"!!document.querySelector('{OB} .ob-agent b')"))                         # **fett** als Text gesetzt
         self.assertFalse(self.tab.js(f"document.querySelector('{OB} [data-feld=projektordner] .ob-vorschlag').hidden"))
-        self.assertIsNone(self.tab.js(f"document.querySelector('{OB} [data-feld=kennung]')"))                    # keine toten Felder
+        self.assertIsNone(self.tab.js(f"document.querySelector('{OB} [data-feld=lead]')"))                       # keine toten Felder
 
     def test_eigener_wert_gilt(self):
         self.dialog()

@@ -100,7 +100,7 @@ class Erreichbar(Grund):
             for f in s["felder"]:
                 w = oa.Werkzeuge()
                 if f["art"] == "text":
-                    r = w.feld_vorschlagen(f["feld"], "Sternenfall")
+                    r = w.feld_vorschlagen(f["feld"], "sternenfall" if f["feld"] == "kennung" else "Sternenfall")   # Kennung: Regeln aus A2202
                 elif f["art"] == "wahl":
                     r = w.bedienelement_anbieten("wahl", f["feld"], "Wie gehen wir vor?")
                 else:
@@ -135,7 +135,7 @@ class Ablehnen(Grund):
         self.assertFalse(w.feld_vorschlagen("lage", "irgendwie")["ok"])                 # nicht unter den erlaubten Werten
         self.assertTrue(w.feld_vorschlagen("lage", "bestand")["ok"])
         self.assertFalse(w.feld_vorschlagen("lead", "TL")["ok"])                        # kein Feld der Maske
-        self.assertFalse(w.feld_vorschlagen("kennung", "sternenfall")["ok"])            # nicht in der Maske, also nicht im Chat
+        self.assertFalse(w.feld_vorschlagen("kennung", "Sternen Fall")["ok"])           # A2342: Kennung nach ihren Regeln geprüft
 
     def test_erfundenes_bedienelement_abgelehnt(self):
         w = oa.Werkzeuge()
