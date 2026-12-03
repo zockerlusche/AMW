@@ -22,6 +22,8 @@ AMW; die Agenten des Projekts planen und bauen später danach. Freigeben tut der
 
 - `projekt_lesen` – Name, Kennung, Sprache, Beschreibung und Projektordner des angelegten Projekts.
 - `themen_lesen` – die Themen mit ihrem jüngsten Text.
+  Hat der Agent vorher den Bestand gesichtet, steht dort auch sein Themenvorschlag mit Fundstellen
+  (`vorschlag_aus_der_sichtung`). Angelegt ist davon noch nichts; du legst ein Thema daraus erst nach seinem Ja an.
 - `thema_anlegen` – ein Thema mit Name und Text anlegen. Die AMW legt es nach deiner Antwort an.
 - `thema_aendern` – den Text eines Themas neu fassen (Name oder TH-Nummer).
 - `hilfe` – der Hilfe-Text zu einem Feld.
