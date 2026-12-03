@@ -351,12 +351,17 @@ LEBT = "lebt:"
 GNADENFRIST_S = 300                                       # A2386: so lange wird nach einem fehlenden Lebenszeichen noch gewartet
 
 
+def _umgebung_s(umgebung):
+    """Sekunden aus der Umgebung (Zeitraffer), 0 wenn nicht gesetzt oder nicht lesbar."""
+    try:
+        return max(float(os.environ.get(umgebung) or 0), 0)
+    except ValueError:
+        return 0
+
+
 def _sekunden(umgebung, schluessel, vorgabe):
     """Zeitraffer aus der Umgebung (Sekunden), sonst die PC-Einstellung (Minuten, Einstellungen › Läufe), sonst die Vorgabe."""
-    try:
-        s = float(os.environ.get(umgebung) or 0)
-    except ValueError:
-        s = 0
+    s = _umgebung_s(umgebung)
     if s > 0:
         return s
     try:
@@ -372,7 +377,10 @@ def lebenszeichen_s():
 
 
 def gnadenfrist_s():
-    """Sekunden Gnadenfrist nach dem fehlenden Lebenszeichen: AMW_GNADENFRIST_S, sonst lauf_gnadenfrist_min (Vorgabe 5)."""
+    """Sekunden Gnadenfrist nach dem fehlenden Lebenszeichen: AMW_GNADENFRIST_S, sonst lauf_gnadenfrist_min (Vorgabe 5). Steht nur
+    AMW_LEBENSZEICHEN_S (Zeitraffer), gilt die Gnadenfrist gleich lang – sonst träfe ein Zeitraffer von Sekunden auf Minuten Gnade."""
+    if not os.environ.get("AMW_GNADENFRIST_S") and _umgebung_s("AMW_LEBENSZEICHEN_S"):
+        return lebenszeichen_s()
     return _sekunden("AMW_GNADENFRIST_S", "lauf_gnadenfrist_min", GNADENFRIST_S)
 
 

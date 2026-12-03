@@ -474,17 +474,17 @@ class Seite(Wiederholt, Grund):
         self.warten("document.getElementById('marke-text').textContent === 'AgentManagementWorkbench'")
 
     def test_gruppen_der_einstellungen(self):
-        """A2166 (Kleinprobe A2009): links sieben Gruppen, rechts ihre Blöcke – dieselben Blöcke wie vorher mit Wirkungsort; jede Gruppe hat
+        """A2166 (Kleinprobe A2009): links acht Gruppen (A2386: Läufe), rechts ihre Blöcke – dieselben Blöcke wie vorher mit Wirkungsort; jede Gruppe hat
         eine Adresse (#einstellungen-pc …), #einstellungen zeigt „Projekt“."""
         self.oeffnen("einstellungen", "document.querySelector('.eg-liste') && document.querySelector('.eg-inhalt .karte')")
         self.assertEqual(self.tab.js("[...document.querySelectorAll('.eg-zeile')].map(a => a.textContent)"),
-                         ["Projekt", "Freigaben", "Auslieferung", "Benachrichtigung", "Modelle und Kosten", "Dieser PC", "Benutzer und Rechte"])
+                         ["Projekt", "Freigaben", "Auslieferung", "Benachrichtigung", "Modelle und Kosten", "Läufe", "Dieser PC", "Benutzer und Rechte"])
         bloecke = lambda: self.tab.js("[...document.querySelectorAll('.einst > .karte > h3')].map(h => [[...h.childNodes].filter(n => n.nodeType === 3)"
                                       ".map(n => n.textContent).join('').trim(), h.querySelector('.wirkt')?.textContent || null])")
         erwartet = {"projekt": [["Projekt", "Gilt für dieses Projekt"], ["Agenten", None], ["Projekt löschen", None]],   # A2336: nur am PC
                     "freigaben": [["Freigaben", "Gilt für dieses Projekt"]], "auslieferung": [["Auslieferung", "Gilt für dieses Projekt"]],
                     "benachrichtigung": [["Benachrichtigungen aufs Handy", "Gilt für diesen PC"]],
-                    "modelle": [["Modelle und Kosten", "Gilt für dieses Projekt"]],
+                    "modelle": [["Modelle und Kosten", "Gilt für dieses Projekt"]], "laeufe": [["Läufe", "Gilt für diesen PC"]],   # A2386
                     "pc": [["Betriebsart", "Gilt für diesen PC"], ["Dieser PC", "Gilt für diesen PC"], ["Speicher und Synchronisierung", "Gilt für PC und Online-Seite"]],
                     "benutzer": [["Benutzer der Online-Seite", "Gilt für die Online-Seite"], ["Online-Seite", "Gilt für die Online-Seite"]]}
         self.assertEqual(bloecke(), erwartet["projekt"])
