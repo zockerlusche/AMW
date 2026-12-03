@@ -57,7 +57,8 @@ class TeamSeite(Rundgang):
             for th in ("hell", "dunkel"):
                 self.assertEqual(self.besuchen("start", "team-a2019", bereit="document.querySelector('#team .ls-agent')", g=g, t=th,
                                                tun="document.querySelector('#team').scrollIntoView()", danach="true"), [], f"{g} {th}")   # Bild zeigt das Team
-                self.assertIn("Co Co-Entwickler", self.tab.js(self.NAME))                    # A2006: Name, darunter die Rolle
+                self.assertIn("Co", self.tab.js(self.NAME).split(" "))                     # A2381 (P1198): im Leitstand nur der Name, keine Rolle
+                self.assertNotIn("Co-Entwickler", self.tab.js(self.NAME))
                 co = "[...document.querySelectorAll('#team [data-k=\"Co\"]')].map(e => e.textContent).join(' ')"
                 self.assertNotIn("Lauf-Schlange", self.tab.js(co))                            # nicht „arbeitet an A…“
                 self.assertNotIn("Plätze", self.tab.js("document.querySelector('#team').innerText"))   # (3) nie als „Plätze 1/1“ lesbar

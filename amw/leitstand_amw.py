@@ -305,6 +305,21 @@ def saetze(con, pid):
         " AND (status IN ('laeuft', 'wartet') OR substr(coalesce(fertig_utc, ''), 1, 10) >= date('now', '-1 day'))", (pid,))}
 
 
+def _vt(v):
+    try:
+        return tuple(int(x) for x in str(v).split("."))
+    except ValueError:
+        return None
+
+
+def schon_live(version):
+    """A2381 (P1198): ein Bündel, dessen Version der Dienst schon fährt, ist ausgeliefert – auch wenn der Schritt „ausgeliefert“ fehlt
+    (Sicherung mitten in der Auslieferung, Kette am Stopp): keine Häkchen eines ausgelieferten Bündels."""
+    from . import __version__
+    a, b = _vt(version), _vt(__version__)
+    return bool(a and b and a <= b)
+
+
 def karte(con, pid):
     """Daten der AMW-Karte – Aufbau: Kopf dieses Moduls."""
     from . import buendel_ausloeser
@@ -312,8 +327,8 @@ def karte(con, pid):
         bezug = _Bezug(con, pid)
         k = kette(con, pid)
         letzte = (con.execute("SELECT max(zeit_utc) FROM release WHERE projekt_id = ? AND art = 'version'", (pid,)).fetchone() or [None])[0]
-        offen = bool(k) and k[-1].get("schritt") not in ("ausgeliefert", "abgebrochen", "nichts", "bereit")
         version = next((s.get("version") for s in k if s.get("version")), None)
+        offen = bool(k) and k[-1].get("schritt") not in ("ausgeliefert", "abgebrochen", "nichts", "bereit") and not schon_live(version)
         herz = sorted(_ereignisse(con, pid, bezug, HERZ) + _limit_weiter(con, pid), key=lambda z: z["zeit"] or "", reverse=True)[:HERZ]
         schritte = sorted(herz + _laeufe(con, pid, bezug) + _weckrufe(con, pid, bezug) + _runden(con, pid),   # A2381: alles dazwischen
                           key=lambda z: z["zeit"] or "", reverse=True)[:SCHRITTE]

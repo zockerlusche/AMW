@@ -48,6 +48,15 @@ class Daten(Grund):
         self.assertEqual(bz(thema=9), "TH9")
         self.assertEqual(bz(), "")
 
+    def test_5_kette_zu_wenn_der_dienst_die_version_faehrt(self):
+        buendel(self.con, self.pid, [{"schritt": "gesamtlauf", "lauf": 7, "rc": 0}, {"schritt": "freigabe"}])   # ohne „ausgeliefert“
+        with mock.patch("amw.__version__", "1.299.9"):
+            self.assertTrue(leitstand_amw.karte(self.con, self.pid)["offen"])          # 1.300.0 läuft noch nicht: das aktuelle Bündel
+        with mock.patch("amw.__version__", "1.300.0"):
+            k = leitstand_amw.karte(self.con, self.pid)
+        self.assertFalse(k["offen"])                                                    # P1198: schon live – keine Häkchen, Ziel nächste Version
+        self.assertNotIn("version", k["ziel"])
+
     def test_10_schritte_alles_in_einer_zeitfolge(self):
         a = self.paket("Anmeldung")
         ereignis(self.con, self.pid, "verteilt", aufgabe=a, agent="CC1", grund="frei", zeit="2026-12-02T08:00:01Z")
@@ -118,6 +127,8 @@ class Seite(Rundgang):
         self.assertEqual(frei["s"], "frei")
         self.assertFalse(frei.get("paket"))                                             # geparkt/nicht laufend: kein Bezug bei „frei“
         self.assertEqual(self.tab.js("document.querySelectorAll('#team .ls-auf').length"), 0)   # keine Rollenbeschreibung
+        co = self.tab.js("lsTeamZeilen(lsTeamDaten({ agenten: [{ kennung: 'TL', co: true, zustand: 'aktiv', soll: 'an' }] }, null, null))[0][1][0].textContent")
+        self.assertNotIn(self.tab.js("t('co_entwickler')"), co)                        # P1198: auch der Co-Entwickler nur mit Name
         zeile = self.tab.js("[...document.querySelectorAll('#team .ls-agent')].map(z => [...z.children].map(c => c.className))")
         self.assertTrue(zeile)
         self.assertTrue(all("bz" in " ".join(z) for z in zeile), zeile)                  # darunter der Bezug
@@ -173,6 +184,22 @@ class Seite(Rundgang):
                                " s.querySelectorAll('.ls-herz-liste, .ls-pakete, .ls-w-zeile').forEach(x => x.remove()); return s.innerText; })()")
             fund = re.search(SATZ, text)
             self.assertIsNone(fund, (g, text[max(0, fund.start() - 60):][:120] if fund else ""))
+
+    def test_9_verschobene_bloecke_ohne_erklaersatz(self):
+        from tests.test_tokenprognose import plan_mit_verbrauch
+        plan_mit_verbrauch(self.con, self.pid)
+        self.groesse("pc")
+        self.oeffnen("start", FERTIG)
+        for reiter, feld in (("rechner", "#bt-steuerung"), ("gesundheit", "#bt-dienst-feld"), ("verbrauch", "#ls-token")):
+            self.tab.js(f"zumBetrieb('{reiter}')")
+            self.warten(f"document.querySelector('{feld} .erkl')")
+            erkl = self.tab.js(f"[...document.querySelectorAll('{feld} .erkl')].map(e => e.textContent).join(' | ')")
+            self.assertIsNone(re.search(SATZ, erkl), (reiter, erkl))                   # P1198: Wert + Knopf, kein Satz (B2953)
+        self.tab.js("zumSchirm()")
+        self.warten("document.querySelector('#e-schirm-dauer')")
+        schirm = self.tab.js("[...document.querySelectorAll('#inhalt .erkl')].map(e => e.textContent).join(' | ')")
+        for weg in ("Nur wenn der Bildschirm frei ist", "Vor einem Update", "Schwere Läufe aller Projekte", "Gilt für das ganze Konto"):
+            self.assertNotIn(weg, schirm)
 
     def test_10_schritte_mit_sekunden_und_kurzem_weckruf(self):
         self.groesse("pc")

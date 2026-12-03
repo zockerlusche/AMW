@@ -472,24 +472,25 @@ function steuerungTeil(d, teile) {
   const will = new Set(teile);
   return [
     will.has("schirm") && sz ? feld(t("ls_schirm"), sz.frei ? "bernstein" : "", sz.frei ? t("ls_schirm_frei") + (sz.bis_utc ? " " + t("schirm_bis", { x: zeit(sz.bis_utc) }) : "") : t("ls_schirm_belegt"),
-      [sz.kurz_da_bis_utc ? t("ls_schirm_kurz", { x: zeit(sz.kurz_da_bis_utc) }) : null, sz.grund, t("ls_schirm_e")].filter(Boolean).join(" – "),
+      [sz.kurz_da_bis_utc ? t("ls_schirm_kurz", { x: zeit(sz.kurz_da_bis_utc) }) : null, sz.grund].filter(Boolean).join(" · "),     /* A2381 (P1198): ohne Erklärsatz */
       kn(t(sz.frei ? "schirm_zumachen" : "schirm_freigeben"), () => schirmDialog(), "", !sz.frei && !darfFreigeben() ? t("schirm_nur_admin_kurz") : null),
       sz.frei ? kn(t("schirm_bis_knopf"), () => schirmDialog(true), "", !darfFreigeben() ? t("schirm_nur_admin_kurz") : null) : null) : null,
-    !will.has("sitz") ? null : feld(t("ls_sitz"), ende.length || fehlen.length ? "bernstein" : laufen.length ? "gruen" : "", sitzStand, t(API ? "ls_sitz_e_netz" : "ls_sitz_e"),
+    !will.has("sitz") ? null : feld(t("ls_sitz"), ende.length || fehlen.length ? "bernstein" : laufen.length ? "gruen" : "", sitzStand, "",
       kn(t("ls_sichern"), () => pcTun("/api/agent/ende", t("ls_sichern_frage", { n: laufen.length + ruhen.length }),
         r => r.agenten.length ? t("ls_sichern_ok", { n: r.agenten.length, x: zeit(r.bis_utc) }) : t("ls_sichern_keiner")), "", API ? nurPc : null),
       !fehlen.length ? null : kn(t("ls_starten"), () => pcTun("/api/agent/start-fehlende", t("ls_starten_frage", { x: fehlen.map(a => a.kennung).join(", ") }),
         r => t("ls_starten_ok", { n: r.agenten.length, s: r.abstand_s })), "", API ? nurPc : null)),
     !will.has("wacht") ? null : feld(t("ls_wacht"), API && !d.online?.pc_frisch ? "bernstein" : "gruen", API ? t(d.online?.pc_frisch ? "s_pc" : "s_pc_weg", { x: seit(d.online?.pc_gesehen_utc) }) : t("ls_wacht_laeuft", { v: d.version }),
-      t(API ? "ls_wacht_e_netz" : "ls_wacht_e"), kn(t("ls_wacht_neu"), () => pcTun("/api/dienst/neustart", t("ls_wacht_frage"), () => t("ls_wacht_ok")), "", API ? nurPc : null)),
+      "", kn(t("ls_wacht_neu"), () => pcTun("/api/dienst/neustart", t("ls_wacht_frage"), () => t("ls_wacht_ok")), "", API ? nurPc : null)),
     will.has("rechner") ? rechnerFeld(d.rechner, feld) : null,
     will.has("token") && d.token ? (() => { const k = d.token, f = feld(TKZ + " " + t("tk_woche"), k.pause_tage > 0 ? "bernstein" : k.wert >= 90 ? "rot" : "gruen", t("tk_wert", { w: Math.round(k.wert) }),
         [k.tempo ? (k.pause_tage > 0 ? t("tk_leer", { x: tagZeit(k.leer_utc) }) + " \u2013 " + t("tk_pause", { n: zahlKurz(k.pause_tage) }) : t("tk_reicht")) : null,
-         k.reset_utc ? t("tk_reset", { x: tagZeit(k.reset_utc) }) : null, k.unsicher ? t("tk_u_" + k.unsicher, { n: k.arbeitstage }) : null, t("tk_konto")].filter(Boolean).join(" · "));
+         k.reset_utc ? t("tk_reset", { x: tagZeit(k.reset_utc) }) : null, k.unsicher ? t("tk_u_" + k.unsicher, { n: k.arbeitstage }) : null].filter(Boolean).map(ohnePunkt).join(" · "));
       f.id = "ls-token"; f.title = tokenRechenweg(k);
       f.querySelector(".stand").after(el("div", { class: "tk-balken" }, el("i", { style: `width:${Math.min(100, Math.max(0, k.wert))}%` })));
       return f; })() : null].filter(Boolean);
 }
+const ohnePunkt = s => s.replace(/\.$/, "");           /* A2381 (P1198): Werte ohne Satzpunkt */
 /* Steuerung › Rechner: schwere Läufe aller Projekte auf diesem PC teilen sich eine Warteschlange. Gezeigt werden nur
    Zahlen – wie viele laufen und warten, wie viele davon aus diesem Projekt, wann der Rechner voraussichtlich frei ist. */
 function rechnerFeld(r, feld) {
@@ -500,9 +501,9 @@ function rechnerFeld(r, feld) {
   const dauer = (r.dauer || []).map(x => t("re_dauer_eintrag", { name: x.name + (x.art === "programm" ? "" : " (" + t("re_art_" + x.art) + ")"), n: zahlKurz(x.gb), x: zeit(x.seit_utc) })).join(", ");
   const knapp = r.platte || [];
   const dl = (r.dauerlaeufe || []).map(x => t((x.eigen ? "re_dl_eigen" : "re_dl_fremd") + (x.ist_gb == null ? "_o" : ""), { l: x.id, a: x.agent, n: zahlKurz(x.ist_gb ?? 0), g: zahlKurz(x.grenze_gb) })).join(", ");   /* A1759 */
-  const erkl = [heim ? t("re_heimnetz", { x: heim }) : null, ...knapp.map(l => t("re_platte", { x: l.laufwerk, n: zahlKurz(l.frei_gb), p: zahlKurz(l.frei_prozent) })), dauer ? t("re_dauer", { x: dauer }) : null, dl ? t("re_dauerlaeufe", { x: dl }) : null, t("re_e"), r.eigene_laufen || r.eigene_warten ? t("re_eigene", { a: r.eigene_laufen, b: r.eigene_warten }) : null,
+  const erkl = [...knapp.map(l => t("re_platte", { x: l.laufwerk, n: zahlKurz(l.frei_gb), p: zahlKurz(l.frei_prozent) })), dauer ? t("re_dauer", { x: dauer }) : null, dl ? t("re_dauerlaeufe", { x: dl }) : null, r.eigene_laufen || r.eigene_warten ? t("re_eigene", { a: r.eigene_laufen, b: r.eigene_warten }) : null,
     r.frei_ab_utc ? t("re_frei_ab", { x: zeit(r.frei_ab_utc) }) : null, r.frei_gb != null ? t("re_speicher", { n: zahlKurz(r.frei_gb) }) : null,
-    (r.vorrang || []).length ? t("re_vorrang", { x: r.vorrang.map(v => `${v.projekt} ${t("vr_" + v.stufe)}`).join(", ") }) : null].filter(Boolean).join(" ");
+    (r.vorrang || []).length ? t("re_vorrang", { x: r.vorrang.map(v => `${v.projekt} ${t("vr_" + v.stufe)}`).join(", ") }) : null].filter(Boolean).map(ohnePunkt).join(" · ");   /* A2381 (P1198): Werte, kein Satz */
   const f = feld(t("re_titel"), knapp.some(l => l.stufe === "rot") ? "rot" : r.warten || knapp.length || heim ? "bernstein" : r.laufen ? "gruen" : "",
     (heim ? t("re_heimnetz", { x: heim }).split(" – ")[0] + " · " : "") + stand + (r.dauer_gb ? " · " + t("re_dauer_kurz", { n: zahlKurz(r.dauer_gb) }) : "") + (knapp.length ? " · " + t("re_platte_kurz", { x: knapp.map(l => l.laufwerk).join(", ") }) : ""), erkl);
   f.id = "ls-rechner";

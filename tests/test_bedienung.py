@@ -233,7 +233,7 @@ class Seite(Wiederholt, Grund):
             self.warten("document.querySelector('#ls-rechner')?.innerText.includes('dauerhaft belegt')")
             rechner = self.tab.js("document.querySelector('#ls-rechner').innerText")
             self.assertIn("Frei · 16,4 GB dauerhaft belegt", rechner)
-            self.assertRegex(rechner, r"Außerhalb der Warteschlange belegt: llama-server \(lokale KI\) 16,4 GB seit [\d., ]*\d\d:\d\d\. Beenden kannst nur du")
+            self.assertRegex(rechner, r"Außerhalb der Warteschlange belegt: llama-server \(lokale KI\) 16,4 GB seit [\d., ]*\d\d:\d\d")   # A2381 (P1198): ohne Erklärsatz
             self.assertRegex(rechner, r"\d+(,\d)? GB Arbeitsspeicher frei")                                # Zahlen mit Komma
         # ein Laufwerk wird knapp: Hauptzeile, Satz mit Zahlen, Feld rot; in den Einstellungen Laufwerke und Aufräumvorschläge
         import collections
