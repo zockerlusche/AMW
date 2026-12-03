@@ -82,7 +82,7 @@
   ],
   [
    "A full run hangs",
-   "If a test makes no progress for more than 5 minutes, the full run stops that one test process together with its browser, shows the module and the test as failed (“Zeitgrenze”, time limit) and continues with the remaining modules. A full run ends at the latest after its deadline (default 60 minutes, project setting `gesamtlauf_frist_min`); before that it writes under “Läuft gerade” (running now) which test ran last, and the lead gets a message."
+   "A full run has no fixed time limit. Every test process reports each test; if a test takes longer, it sends a sign of life (“lebt: …”) at least every 5 minutes. If that is missing, the full run waits another 5 minutes (grace period). You set both times under Settings › Runs (Sign of life, Grace period; they apply to all runs on this PC). Only after the sign-of-life time and the grace period without any line does it stop that one test process together with its browser, show the module and the test as failed (“Kein Lebenszeichen”, no sign of life) and continue with the remaining modules. A slow test that keeps reporting keeps running. A fixed deadline exists only if the project sets one (project setting `gesamtlauf_frist_min`, default 0 = none); then it writes under “Läuft gerade” (running now) which test ran last, and the lead gets a message."
   ],
   [
    "A test fails",

@@ -82,7 +82,7 @@
   ],
   [
    "Ein Gesamtlauf hängt",
-   "Steht ein Test länger als 5 Minuten still, beendet der Gesamtlauf diesen einen Testprozess samt Browser, zeigt das Modul mit dem Test als rot („Zeitgrenze“) und läuft mit den übrigen Modulen weiter. Ein Gesamtlauf endet spätestens nach der Frist (Vorgabe 60 Minuten, Projekt-Einstellung `gesamtlauf_frist_min`); vorher schreibt er unter „Läuft gerade“, welcher Test zuletzt lief, und der Lead bekommt eine Meldung."
+   "Ein Gesamtlauf hat keine feste Zeit. Jeder Testprozess meldet jeden Test; dauert ein Test länger, kommt spätestens alle 5 Minuten ein Lebenszeichen („lebt: …“). Bleibt es aus, wartet der Gesamtlauf noch 5 Minuten (Gnadenfrist). Beide Zeiten stellst du unter Einstellungen › Läufe ein (Lebenszeichen, Gnadenfrist; gelten für alle Läufe dieses PCs). Erst nach Lebenszeichen und Gnadenfrist ohne jede Zeile beendet er diesen einen Testprozess samt Browser, zeigt das Modul mit dem Test als rot („Kein Lebenszeichen“) und läuft mit den übrigen Modulen weiter. Ein langsamer Test, der sich meldet, läuft weiter. Eine feste Frist gibt es nur, wenn das Projekt sie einstellt (Projekt-Einstellung `gesamtlauf_frist_min`, Vorgabe 0 = keine); dann schreibt er vorher unter „Läuft gerade“, welcher Test zuletzt lief, und der Lead bekommt eine Meldung."
   ],
   [
    "Ein Test ist rot",
