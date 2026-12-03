@@ -4,6 +4,12 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.214.4 – 03.12.2026 · Gebündelte Pakete
+- **Verbessert:** Läuft ein Lauf, den die AMW selbst gestartet hat, zeigt der Agent „wartet auf Lauf L…“ statt einer Aufgabe, an der er nicht arbeitet.
+- **Verbessert:** Rechner-Test kennt die Tagessicherung aus 1.214.1 (L5246)
+- **Verbessert:** Die Online-Synchronisierung übernimmt Start und Leitstand aus dem fertigen Stand, statt sie in jeder Runde neu zu rechnen.
+- **Behoben:** Paket ohne Zuordnung nie allein aus der Zuordnung schuldig
+
 ## 1.214.3 – 03.12.2026 · Der Leitstand zeigt nur noch Fakten: Steuerung liegt unter B
 - **Verbessert:** Der Leitstand zeigt nur noch Fakten: Steuerung liegt unter Betrieb und Einstellungen, das Team mit Status und Bezug, alle Schritte in einer Zeitfolge mit Sekunden.
 
