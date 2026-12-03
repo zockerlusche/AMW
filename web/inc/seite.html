@@ -9771,7 +9771,8 @@ function lsAmwKette(a) {
   const ok = (s, text) => (hat(s) ? "✓ " : "") + text, w = a.wartet;
   const start = a.offen || anstoss && !w ? g(anstoss ? "fertig" : "jetzt", ok("angestossen", t("amw_k_start")), anstoss?.grund)
     : g("", t("amw_k_start") + (w ? ` ${w.bereit}/${w.n}` : ""), w ? t("amw_tip_wartet", { k: w.bereit, n: w.n }) : "");
-  const test = lsTestGlied(hat("gesamtlauf"), a.test || {}, a.offen && zus);
+  const gl = K.filter(x => x.schritt === "gesamtlauf").pop();                 /* A2385 (P1209 b): der letzte Gesamtlauf; neu eingereiht ist kein Ergebnis */
+  const test = lsTestGlied(gl && !gl.neu_eingereiht ? gl : null, a.test || {}, a.offen && zus);
   const teilen = hat("teil") || hat("geteilt") ? [g(hat("geteilt") ? "fertig" : "rot", ok("geteilt", t("amw_k_teilen"))), pf()] : [];
   return el("div", { class: "ls-kette" },
     start, pf(), g(zus ? "fertig" : "", ok("zusammengesetzt", zus ? t((zus.aufgaben || []).length === 1 ? "amw_k_buendeln_1" : "amw_k_buendeln_n", { n: (zus.aufgaben || []).length }) : t("amw_k_buendeln")),
@@ -9808,9 +9809,11 @@ function lsAmwListe(a, art, n) {
     if (!z) return el("li", { class: "ls-hl-leer" }, " ");          /* nicht „leer“/„schritt“: die gibt es seitenweit mit Rand */
     const s = lsAmwSatz(z);
     return el("li", { class: z.schritt ? "ls-hl-schritt" : "" }, el("span", { class: "zeit" }, art === "schritte" ? lsUhrSek(z.zeit) : lsUhr(z.zeit)),
-      el("span", { class: "bezug", title: z.bezug || "" }, z.bezug || ""),
+      el("span", { class: "bezug", title: lsZeilenBezug(z) }, lsZeilenBezug(z)),
       el("span", { class: "satz", title: s }, s), el("span", { class: "art" }, t("amw_g_" + z.gruppe))); });
 }
+/* A2385 (P1209 d, Marcel): der Bezug einer Zeile ist immer dreistellig – ohne Paket der Lauf als dritter Teil, sonst „–“ */
+const lsZeilenBezug = z => z.bezug || "– › – › " + (z.w?.lauf ? "L" + z.w.lauf : "–");
 function lsAmw(d, a, status, teamHoehe) {
   if (!a) return el("section", { class: "karte ls-amw platz" });
   const handy = matchMedia("(max-width: 760px)").matches, hoch = handy ? null : Math.max(484, teamHoehe || 0);   /* B2954: so hoch wie das Team */
@@ -9910,8 +9913,9 @@ function lsTaktZeichnen() {
 function lsZeileVorn(z) {
   const L = zustand.lsAmw; if (!L || !L.liste?.isConnected) return;
   const art = zustand.amwArt || "herz";
-  if (!z.schritt) L.a.herzschlag = [z, ...(L.a.herzschlag || [])];
-  L.a.schritte = [z, ...(L.a.schritte || [])];
+  const ein = (liste) => { const i = liste.findIndex(y => (y.zeit || "") <= (z.zeit || "")); return i < 0 ? [...liste, z] : [...liste.slice(0, i), z, ...liste.slice(i)]; };
+  if (!z.schritt) L.a.herzschlag = ein(L.a.herzschlag || []);                 /* A2385 (P1209 c): nach der angezeigten Zeit, nicht nach Ankunft */
+  L.a.schritte = ein(L.a.schritte || []);
   if (z.schritt && art !== "schritte") return;
   L.liste.replaceChildren(...lsAmwListe(L.a, art, L.n));
 }
@@ -9955,6 +9959,8 @@ function lsTeamStatus(a, x) {
   if (lf) return { s: t("lt_s_lauf", { l: lf.id }), f: "g", paket };
   if (a.gerade_aufgabe && a.gerade_gebaut) return { s: t("lst_gebaut_" + a.gerade_gebaut), f: "", paket };   /* A2168: gebaut, wartet auf … */
   if (paket && P[paket]?.buendel) return { s: t("lt_s_buendel"), f: "", paket };
+  if (paket && P[paket]?.status === "wartet" && P[paket].worauf?.length)      /* A2385 (P1209 e): wartet auf Lauf, Paket, Prüfung – Arbeit, nicht „frei“ */
+    return { s: t("lst_wartet_auf", { x: P[paket].worauf.map(w => w.split(":").pop()).join(", ") }), f: "", paket };
   if (!paket && wartetText) return { s: wartetText, f: "b" };
   if (a.ereignis === "arbeitet" || a.aktiv_arbeitet) return paket ? { s: t("lt_s_baut", { a: paket }), f: "g", paket } : woran ? { s: woran, f: "g" } : { s: t("lt_s_frei"), f: "" };
   if (paket && P[paket]?.status === "laeuft") return { s: t("lt_s_frei_offen", { a: paket }), f: "", paket };

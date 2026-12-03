@@ -283,7 +283,8 @@ def team(con, pid, bezug):
     """A2373: was das Team neben den Agenten aus /api/start braucht – Fakten, kein Text.
     laeufe: laufende und wartende Läufe des Projekts {"id", "agent", "aufgabe", "status", "gesamt"} (gesamt: ein Gesamtlauf – der gehört
     der AMW, A2362); kurz: laufende Arbeiter der AMW (Gegenlesen, Planer, Prüfung C, Sprachprüfung) {"id", "was", "start_utc", "bezug"};
-    pakete: je laufendem oder wartendem Paket {"bezug", "satz" (hinweis, sonst Titel), "status", "buendel" (wartet auf das Bündel)};
+    pakete: je laufendem oder wartendem Paket {"bezug", "satz" (hinweis, sonst Titel), "status", "buendel" (wartet auf das Bündel),
+    "worauf" (offene Wartegründe außer dem Bündel, z. B. „L5316“)};
     ruhe_min: ab so vielen Minuten ohne Signal ist ein Agent still (verteilen)."""
     from . import verteilen
     laeufe, kurz = [], []
@@ -295,11 +296,16 @@ def team(con, pid, bezug):
             kurz.append({"id": r["id"], "was": b.split(" (")[0][:60], "start_utc": r["start_utc"],
                          "bezug": bezug(r["aufgabe_id"]) if r["aufgabe_id"] else bezug(thema=th.group(1)) if th else ""})
         laeufe.append({"id": r["id"], "agent": r["agent"], "aufgabe": r["aufgabe_id"], "status": r["status"], "gesamt": b.startswith("Gesamtlauf")})
-    buendel = {r[0] for r in con.execute("SELECT DISTINCT aufgabe_id FROM wartegrund WHERE projekt_id = ? AND erledigt_utc IS NULL"
-                                         " AND bezug LIKE '%stapel:%'", (pid,))}
+    buendel, worauf = set(), {}
+    for r in con.execute("SELECT aufgabe_id, bezug FROM wartegrund WHERE projekt_id = ? AND erledigt_utc IS NULL ORDER BY id", (pid,)):
+        if "stapel:" in r[1]:
+            buendel.add(r[0])
+        else:
+            worauf.setdefault(r[0], []).append(r[1])                         # A2385 (P1209 e): worauf ein Paket wartet
     pakete = {}
     for r in con.execute("SELECT id, titel, hinweis, status FROM aufgabe WHERE projekt_id = ? AND status IN ('laeuft', 'wartet')", (pid,)).fetchall():
-        pakete[f"A{r['id']}"] = {"bezug": bezug(r["id"]), "satz": (r["hinweis"] or "").strip() or r["titel"], "status": r["status"], "buendel": r["id"] in buendel}
+        pakete[f"A{r['id']}"] = {"bezug": bezug(r["id"]), "satz": (r["hinweis"] or "").strip() or r["titel"], "status": r["status"], "buendel": r["id"] in buendel,
+                                 "worauf": worauf.get(r["id"], [])}
     return {"laeufe": laeufe, "kurz": kurz, "pakete": pakete, "ruhe_min": verteilen._ruhe_min(con, pid)}
 
 
@@ -325,6 +331,12 @@ def schon_live(version):
     return bool(a and b and a <= b)
 
 
+def _ausgeliefert(con, pid, version):
+    """A2385 (P1209 b): die Version steht im Release-Verzeichnis – ausgeliefert, auch wenn der Dienst noch die alte fährt."""
+    return bool(version) and con.execute("SELECT 1 FROM release WHERE projekt_id = ? AND art = 'version' AND version = ?",
+                                         (pid, version)).fetchone() is not None
+
+
 def karte(con, pid):
     """Daten der AMW-Karte – Aufbau: Kopf dieses Moduls."""
     from . import buendel_ausloeser
@@ -333,7 +345,8 @@ def karte(con, pid):
         k = kette(con, pid)
         letzte = (con.execute("SELECT max(zeit_utc) FROM release WHERE projekt_id = ? AND art = 'version'", (pid,)).fetchone() or [None])[0]
         version = next((s.get("version") for s in k if s.get("version")), None)
-        offen = bool(k) and k[-1].get("schritt") not in ("ausgeliefert", "abgebrochen", "nichts", "bereit") and not schon_live(version)
+        offen = (bool(k) and k[-1].get("schritt") not in ("ausgeliefert", "abgebrochen", "nichts", "bereit") and not schon_live(version)
+                 and not _ausgeliefert(con, pid, version))
         herz = sorted(_ereignisse(con, pid, bezug, HERZ) + _limit_weiter(con, pid), key=lambda z: z["zeit"] or "", reverse=True)[:HERZ]
         schritte = sorted(herz + _laeufe(con, pid, bezug) + _weckrufe(con, pid, bezug) + _runden(con, pid),   # A2381: alles dazwischen
                           key=lambda z: z["zeit"] or "", reverse=True)[:SCHRITTE]
