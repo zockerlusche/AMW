@@ -4,6 +4,11 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.215.2 – 03.12.2026 · Gebündelte Pakete
+- **Verbessert:** Losgelöster Worktree mit eigenem Commit bleibt
+- **Behoben:** Bündel-TEMP-Test prüft den Lauf über befehl_mit_stille (nach dem Nachziehen auf 1.215.0)
+- **Behoben:** Im Team steht ein Agent ohne eigenes Paket als frei, und jeder Status mit Paket zeigt seinen Bezug.
+
 ## 1.215.1 – 03.12.2026 · Der Leitstand zeigt den Bündel-Test in Prozent, laufende AMW
 - **Verbessert:** Der Leitstand zeigt den Bündel-Test in Prozent, laufende AMW-Läufe im Team und wartende Pakete mit ihrem Grund.
 
