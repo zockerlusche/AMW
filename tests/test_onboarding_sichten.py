@@ -127,6 +127,11 @@ class Themen(Grund):
                      "Text fehlt", "ausgelassen „toene“ – ohne Grund"):
             self.assertIn(teil, v)
 
+    def test_nummer_im_namen_vergibt_die_amw(self):          # Probe L5367: das Modell schrieb „TH1 Sternenfall – Grundidee“
+        r = self.w.themen_vorschlagen([{"name": "TH1 Sternenfall – Grundidee", "text": "x", "fundstellen": ["konzept/idee.md"]},
+                                       {"name": "th 2: Raumschiff", "text": "y", "fundstellen": ["konzept/raumschiff.md"]}])
+        self.assertEqual(r["themen"], ["TH1 Sternenfall – Grundidee: 1 Fundstellen", "TH2 Raumschiff: 1 Fundstellen"])
+
     def test_vorschlag_des_agenten_als_fundstelle(self):
         r = self.w.themen_vorschlagen([{"name": "Wirtschaft", "text": "Vorschlag: Handel zwischen Monden",
                                         "fundstellen": ["Vorschlag des Agenten"]}])

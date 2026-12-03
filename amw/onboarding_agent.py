@@ -384,7 +384,7 @@ class Werkzeuge:
             if not isinstance(t, dict):
                 verworfen.append("Thema: kein Objekt")
                 continue
-            name = str(t.get("name") or "").strip()[:120]
+            name = re.sub(r"^TH\s*\d+\s*[:.–-]?\s*", "", str(t.get("name") or "").strip(), flags=re.I)[:120]   # Nummer vergibt die AMW
             text = str(t.get("text") or "").strip()
             stellen, unbekannt = [], []
             for f in t.get("fundstellen") or []:
