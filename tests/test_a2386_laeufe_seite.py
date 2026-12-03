@@ -16,6 +16,7 @@ FELD = "[...document.querySelectorAll('.eg-inhalt .feld')].find(f => f.querySele
 
 class Seite(Rundgang):
     def test_zwei_felder_ein_wort_und_zahl_gespeichert(self):
+        self.addCleanup(Wirkung.zurueck, einstellungen._datei_zum_schreiben())   # gespeicherte 7 min nicht an spätere Tests weitergeben (L5317)
         self.oeffnen("einstellungen-laeufe", BEREIT)
         self.assertEqual(self.tab.js("[...document.querySelectorAll('.eg-inhalt .feld label')].map(l => l.textContent)"),
                          [self.tab.js("t('e_lebenszeichen')"), self.tab.js("t('e_gnadenfrist')")])

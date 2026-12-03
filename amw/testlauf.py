@@ -390,8 +390,8 @@ def stille_grenze():
 
 
 class _Leben:
-    """A2386: Protokoll eines Arbeiters. Je Testmethode eine Zeile; ein Faden schreibt spätestens `takt` Sekunden nach der letzten
-    Zeile „lebt: Modul Methode N s“ – auch in langen Methoden. Steht der ganze Prozess (hält den Interpreter fest), kommt nichts mehr."""
+    """A2386: Protokoll eines Arbeiters. Je Testmethode eine Zeile; ein Faden schreibt schon nach halbem `takt` (fällig nach `takt`)
+    „lebt: Modul Methode N s“ – auch in langen Methoden. Steht der ganze Prozess (hält den Interpreter fest), kommt nichts mehr."""
 
     def __init__(self, datei, stand, takt):
         import threading
@@ -418,8 +418,8 @@ class _Leben:
     def _wachen(self):
         while True:
             time.sleep(min(1.0, self.takt / 10))
-            with self.sperre:
-                if time.monotonic() - self.letzte >= self.takt:
+            with self.sperre:                             # schon nach halbem Takt: unter Last kommt es trotzdem vor der Fälligkeit (L5317)
+                if time.monotonic() - self.letzte >= self.takt / 2:
                     self._schreiben(f"{LEBT} {self.modul} {self.test or 'beim Laden'} {time.monotonic() - self.seit:.0f} s")
 
 
