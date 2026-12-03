@@ -9,7 +9,13 @@
 7. Bezug immer dreistellig „M22 › – › A2158“ (ersetzt F5436).
 8. „Laufwerk C: 20 GB frei (4 %)“ – kein doppelter Doppelpunkt.
 9. Runden-Leiste: bei jedem aufsicht_ende in ~1,5 s von links nach rechts gefüllt, Runden mit Tat orange, das Ergebnis bleibt; keine
-   Textzeile darunter, feste Höhe; bei prefers-reduced-motion ohne Bewegung (Marcel 07:23, TL #39023)."""
+   Textzeile darunter, feste Höhe; bei prefers-reduced-motion ohne Bewegung (Marcel 07:23, TL #39023).
+Nach P1209 ROT (CCamwTL #39106, echte Daten D2735–D2740):
+b. Kette: das Test-Glied nimmt den letzten Gesamtlauf des Bündels; ein abgebrochener und neu eingereihter (rc 124) ist nicht rot.
+   Nach der Auslieferung (Version im Release-Verzeichnis) ist das Bündel zu – auch wenn der Dienst noch die alte Version fährt.
+c. Herzschlag nach der angezeigten Zeit: eine ältere Zeile aus dem Strom rutscht nicht nach oben.
+d. Bezug auch ohne Paket dreistellig: „– › – › L5303“, ohne alles „– › – › –“.
+e. Ein Paket, das auf etwas wartet (Lauf, Paket, Prüfung), ist Arbeit: „wartet auf L5316“, nicht „frei“."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import json
 import time
@@ -26,6 +32,32 @@ FERTIG = ("document.querySelector('.ls-zahlen:not(.platz)') && document.querySel
 
 
 class Daten(Grund):
+    def schritt(self, **j):
+        with db.schreiben(self.con):
+            db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc=db.jetzt(), von="AMW", art="buendel_auslieferung",
+                         text=json.dumps(j))
+
+    def test_b_kette_zu_nach_der_auslieferung(self):
+        self.schritt(schritt="angestossen", von="AMW", grund="test")
+        self.schritt(schritt="zusammengesetzt", version="9.0.0", sha="abc", aufgaben=[1, 2])
+        self.schritt(schritt="gesamtlauf", lauf=5299, rc=124, sha="abc", neu_eingereiht=True)
+        self.schritt(schritt="gesamtlauf", lauf=5303, rc=0, sha="abc")
+        self.schritt(schritt="freigabe", sha="abc", lauf=5303, aufgaben=[1, 2])
+        self.assertTrue(leitstand_amw.karte(self.con, self.pid)["offen"])               # freigegeben, noch nicht ausgeliefert
+        with db.schreiben(self.con):
+            db.einfuegen(self.con, "release", projekt_id=self.pid, art="version", version="9.0.0", zeit_utc=db.jetzt(), titel="t",
+                         eingetragen_von="AMW")
+        self.assertFalse(leitstand_amw.karte(self.con, self.pid)["offen"])              # ausgeliefert: nächstes Ziel
+
+    def test_e_wartendes_paket_mit_grund(self):
+        a = self.paket("Wartet")
+        with db.schreiben(self.con):
+            self.con.execute("UPDATE aufgabe SET status = 'wartet' WHERE id = ?", (a,))
+            for art, bz in (("lauf", "L5316"), ("aufgabe", "stapel:buendel")):
+                db.einfuegen(self.con, "wartegrund", projekt_id=self.pid, aufgabe_id=a, art=art, bezug=bz, angelegt_utc=db.jetzt(), angelegt_von="CC1")
+        p = leitstand_amw.team(self.con, self.pid, leitstand_amw._Bezug(self.con, self.pid))["pakete"][f"A{a}"]
+        self.assertEqual(p["worauf"], ["L5316"])                                        # das Bündel steht schon als „buendel“
+
     def test_7_bezug_immer_dreistellig(self):
         m = self.meilenstein("Laden")
         nr = self.con.execute("SELECT nr FROM bogen WHERE id = ?", (m,)).fetchone()[0]
@@ -190,6 +222,52 @@ class Seite(Rundgang):
         self.tab.js(senden % ("aufsicht_ende", json.dumps({"zeit": "2026-12-03T07:00:31Z", "nr": 4, "taten": {}})))
         self.assertEqual(self.tab.js("document.querySelectorAll('.ls-amw .ls-runden i.voll').length"), n)   # ohne Bewegung: sofort
         self.tab.senden("Emulation.setEmulatedMedia", features=[])
+
+
+    def test_b_test_glied_nimmt_den_letzten_gesamtlauf(self):
+        self.groesse("pc")
+        self.oeffnen("start", FERTIG)
+        k = [{"schritt": "angestossen"}, {"schritt": "zusammengesetzt", "version": "1.214.4", "aufgaben": [1, 2, 3, 4]},
+             {"schritt": "gesamtlauf", "lauf": 5299, "rc": 124, "neu_eingereiht": True, "zeit": "2026-12-03T07:44:56Z"}]
+        glied = "(a => { const g = [...lsAmwKette(a).querySelectorAll('.ls-glied')].find(x => x.dataset.glied === 'test'); return [g.className, g.textContent, g.title]; })"
+        laeuft = self.tab.js(f"{glied}({json.dumps({'offen': True, 'kette': k, 'test': {'lauf': 5303, 'start_utc': '2026-12-03T08:47:54Z', 'n': 10, 'gesamt': 400}})})")
+        self.assertNotIn("rot", laeuft[0])                                              # rc 124, neu eingereiht: kein Rot
+        self.assertEqual(laeuft[1], "Test 3 %")                                         # der neue Lauf zählt
+        k += [{"schritt": "gesamtlauf", "lauf": 5303, "rc": 0, "zeit": "2026-12-03T10:14:32Z"}, {"schritt": "freigabe"}]
+        fertig = self.tab.js(f"{glied}({json.dumps({'offen': True, 'kette': k, 'test': {'lauf': None}})})")
+        self.assertIn("fertig", fertig[0])
+        self.assertIn("L5303", fertig[2])
+
+    def test_c_herzschlag_nach_der_angezeigten_zeit(self):
+        self.groesse("pc")
+        self.oeffnen("start", FERTIG)
+        neu = {"zeit": "2026-12-03T10:14:00Z", "gruppe": "buendel", "art": "gesamtlauf_gruen", "w": {"lauf": 5303}, "bezug": "", "schritt": False}
+        alt = dict(neu, zeit="2026-12-03T09:00:00Z", w={"lauf": 5299})
+        senden = "window.dispatchEvent(new CustomEvent('amw-strom', { detail: { art: 'herzschlag', pid: 1, daten: %s } })); true"
+        self.tab.js(senden % json.dumps({"zeile": neu}))
+        self.tab.js(senden % json.dumps({"zeile": alt}))                                 # kommt später, ist aber älter
+        self.assertEqual(self.tab.js("zustand.lsAmw.a.herzschlag.slice(0, 2).map(z => z.zeit)"), [neu["zeit"], alt["zeit"]])
+
+    def test_d_bezug_ohne_paket_dreistellig(self):
+        self.groesse("pc")
+        self.oeffnen("start", FERTIG)
+        a = {"herzschlag": [{"zeit": "2026-12-03T10:14:00Z", "gruppe": "buendel", "art": "gesamtlauf_gruen", "w": {"lauf": 5303}, "bezug": ""},
+                            {"zeit": "2026-12-03T05:42:00Z", "gruppe": "buendel", "art": "gesamtlauf_gruen", "w": {}, "bezug": ""},
+                            {"zeit": "2026-12-03T05:40:00Z", "gruppe": "buendel", "art": "gesamtlauf_gruen", "w": {}, "bezug": "M22 › – › A2158"}]}
+        self.assertEqual(self.tab.js(f"lsAmwListe({json.dumps(a)}, 'herz', 3).map(li => li.querySelector('.bezug').textContent)"),
+                         ["– › – › L5303", "– › – › –", "M22 › – › A2158"])
+
+    def test_e_wartendes_paket_ist_arbeit(self):
+        self.groesse("pc")
+        self.oeffnen("start", FERTIG)
+        x = {"halt": False, "wartend": [], "team": {"laeufe": [], "ruhe_min": 15,
+                                                   "pakete": {"A2155": {"bezug": "M22 › – › A2155", "status": "wartet", "worauf": ["L5316"]}}}}
+        ag = {"kennung": "CC1", "zustand": "aktiv", "ereignis": "frei", "gerade_aufgabe": 2155}
+        st = self.tab.js(f"lsTeamStatus({json.dumps(ag)}, {json.dumps(x)})")
+        self.assertEqual(st["s"], "wartet auf L5316")
+        self.assertEqual(st["paket"], "A2155")
+        x["team"]["pakete"]["A2155"]["worauf"] = ["pruefung:P1209"]
+        self.assertEqual(self.tab.js(f"lsTeamStatus({json.dumps(ag)}, {json.dumps(x)})")["s"], "wartet auf P1209")
 
 
 if __name__ == "__main__":
