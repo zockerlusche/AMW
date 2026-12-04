@@ -102,6 +102,19 @@ class Seitenwechsel(Rundgang):
                 self.bleibt("Nachrichten", ".nr-eintrag")
                 self.tab.js("window.__langsam = false")
 
+    def test_stiller_wechsel_waehrend_die_startseite_laedt(self):
+        """A2411 (L5456, test_a2118_entwurf_warten 5×): Der Leitstand lädt noch (/api/start langsam), da wechselt die Seite still
+        zum Projektweg (zeige(…, true) wie aus Wissen/Themen). Der Leitstand zeichnete danach über den Projektweg, und dessen eigener
+        Abruf galt als veraltet – Adresse #projektweg, Inhalt Leitstand. Der Projektweg bleibt."""
+        for g in ("pc", "handy"):
+            with self.subTest(g=g):
+                self.groesse(g)
+                self.oeffnen("start", "document.querySelector('#inhalt h1')?.textContent === 'Leitstand'")
+                self.tab.js("window.__langsam = true; zeige('start'); window.__langsamWeg = '/api/projektweg'; void zeige('projektweg', true)")
+                self.warten("document.querySelector('#inhalt .pjw-seite')")
+                self.bleibt("Projektweg", "#inhalt .pjw-seite")
+                self.tab.js("window.__langsam = false; window.__langsamWeg = null")
+
     def test_oeffnen_wartet_auf_die_erste_sicht(self):
         """A2359 (L5376, test_a2118_entwurf_warten 4×): oeffnen() kam schon bei readyState „complete“ zurück, die erste Sicht
         rief das Laden aber erst nach /api/projekte und dem Kopf. Ein stilles zeige() des Tests in dieser Lücke zählt nicht als

@@ -294,5 +294,51 @@ class Seite(Wiederholt, Grund):
         self.tab.js(takt)
         self.warten("document.querySelectorAll('#fuer-dich .fd-zeile[data-art=frage]').length === 2")
 
+
+class Kanal(unittest.TestCase):
+    """A2411 (L5456, test_leitstand_zucken, test_a2018_menue, test_seitenwechsel, test_leitstand_scroll): Unter Last antwortete
+    der Browser auf ein einzelnes Runtime.evaluate nicht in der Socket-Frist – der Test brach mit TimeoutError ab, obwohl die
+    Wartezeit von warte_auf noch lief. Eine Zeitüberschreitung heißt dort „noch nicht“; ein halb gelesener Rahmen geht dabei
+    nicht verloren, die späte Antwort wird an ihrer id erkannt und verworfen."""
+
+    @staticmethod
+    def rahmen(i, wert):
+        d = json.dumps({"id": i, "result": {"result": {"value": wert}}}).encode()
+        return bytes([0x81, len(d)]) + d
+
+    def kanal(self):
+        a, b = socket.socketpair()
+        self.addCleanup(a.close)
+        self.addCleanup(b.close)
+        a.settimeout(0.3)
+        tab = _Tab.__new__(_Tab)                          # ohne Browser: nur der Lese-Teil
+        tab.s, tab.rest, tab.n, tab.anfragen, tab.netzfehler, tab.unterwegs = a, b"", 0, {}, [], {}
+        return tab, b
+
+    def test_halber_rahmen_bei_zeitueberschreitung_geht_nicht_verloren(self):
+        tab, gegen = self.kanal()
+        with self.assertRaises(TimeoutError):
+            tab.js("1")                                   # Anfrage 1: keine Antwort in der Frist
+        zwei = self.rahmen(2, "zwei")
+        gegen.sendall(self.rahmen(1, "eins, zu spät") + zwei[:2])   # die späte Antwort auf 1, von 2 nur der Kopf
+        with self.assertRaises(TimeoutError):
+            tab.js("2")
+        gegen.sendall(zwei[2:] + self.rahmen(3, "drei"))
+        self.assertEqual(tab.js("3"), "drei")
+
+    def test_zeitueberschreitung_in_warte_auf_heisst_noch_nicht(self):
+        class Tab:
+            n = 0
+
+            def js(self, _):
+                self.n += 1
+                if self.n == 1:
+                    raise TimeoutError("timed out")       # wie socket.recv unter Last
+                return True
+        self.tab = Tab()
+        warte_auf(self, "true", 2)
+        self.assertEqual(self.tab.n, 2)
+
+
 if __name__ == "__main__":
     unittest.main()

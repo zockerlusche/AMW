@@ -11,6 +11,12 @@ from unittest import mock
 from amw import aktionen, betrieb, bruecke, cli, db, kern, schirm
 
 GELADEN = time.time()        # beim Laden des Moduls – der Testprozess lief da schon; Grenze unabhängig von der Laufdauer
+STARTZEIT_VORHER_S = 3600     # so lange darf der Testprozess vor dem Laden des Moduls schon laufen
+
+
+def startzeit_plausibel(start):
+    """Startzeit des eigenen Prozesses: nicht in der Zukunft, nicht 0/Epoche, nicht weit vor dem Laden des Moduls."""
+    return GELADEN - STARTZEIT_VORHER_S < start < time.time() + 5
 
 
 class Grund(unittest.TestCase):
@@ -294,8 +300,15 @@ class Messen(unittest.TestCase):
             eigen = os.getpid()
             start = schirm.startzeit(eigen)                                          # nicht „jünger als 1 h“: ein langer
             assert start is not None
-            self.assertLess(start, time.time() + 5)                                  # Gesamtlauf (L3076, 6896 s) kommt erst
-            self.assertGreater(start, GELADEN - 3600)                                # spät an diesen Test
+            self.assertTrue(startzeit_plausibel(start), (start, GELADEN))            # Gesamtlauf (L3076, 6896 s) kommt erst spät
+                                                                                     # an diesen Test
+
+    def test_startzeit_eines_langen_gesamtlaufs_ist_plausibel(self):
+        """A2411 (L5456, 5. Auftreten): Der Arbeiter-Prozess lebte im Gesamtlauf 77 min vor dem Laden des Moduls – über der
+        1-h-Grenze. Gemeint ist nur: Startzeit plausibel, nicht 0/Epoche und nicht in der Zukunft."""
+        self.assertTrue(startzeit_plausibel(GELADEN - 2 * 3600))
+        self.assertFalse(startzeit_plausibel(0))
+        self.assertFalse(startzeit_plausibel(time.time() + 60))
 
     def test_fernsitzung_zuerst_gesehen_und_nur_wenn_eingestellt(self):
         schirm._gesehen.clear()
