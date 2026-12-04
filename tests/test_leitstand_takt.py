@@ -14,7 +14,8 @@ auf den Endzustand:
 9. Ohne Tat zeigt die Takt-Zeile den laufenden Test („L5352 · Test 62 % · 210/339“); der Maschinenraum zeigt die Testzeilen live.
 10. Kette: ✓ grün, ✗ rot, der aktuelle Schritt blinkt; nur der aktuelle Versuch zählt („Test 75 % · Versuch 4“, alte im Tooltip);
     Teilen nur, wenn jetzt geteilt wird. Fälle: läuft · rot+Teilen läuft · abgebrochen · alles grün (Live hh:mm) · wartet (Start 2/4).
-11. Blinkpunkt und Chips laufen auch bei prefers-reduced-motion."""
+11. Blinkpunkt und Chips laufen auch bei prefers-reduced-motion.
+12. (TL #39446) Kopf-Signal „läuft ungeplant“: Chat-Agenten zählen nicht; sonst mit Namen, Klick öffnet den Agenten."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import json
 import os
@@ -343,6 +344,27 @@ class Seite(Rundgang):
         self.assertAlmostEqual(r[0], r[1], delta=2)                                     # ein Kreis
         self.oeffnen("fuerdich", "document.querySelector('#inhalt h1, #inhalt .seitenkopf h2')")
         self.assertIn("Fragen", self.tab.js("document.querySelector('#inhalt h1, #inhalt .seitenkopf h2').textContent"))
+
+    def test_12_ungeplant_ohne_chat_agenten_mit_namen(self):
+        """TL #39446: Chat-Agent aktiv, Soll aus → kein Signal; ein Terminal-Agent → „CCglass läuft ungeplant“, Klick öffnet ihn."""
+        self.groesse("pc")
+        g = kern.agent_neu(self.con, self.pid, "TLchat", arbeitsweise="chat")
+        with db.schreiben(self.con):
+            self.con.execute("UPDATE agent SET soll = 'aus' WHERE id = ?", (g,))
+            db.einfuegen(self.con, "sitzung", agent_id=g, gestartet_utc=db.jetzt(), letzter_puls_utc=db.jetzt(), zustand="aktiv")
+        self.oeffnen("start", FERTIG)
+        self.assertTrue(self.tab.js("zustand.start.agenten.some(a => a.kennung === 'TLchat' && a.zustand === 'aktiv' && a.soll !== 'an')"))
+        self.assertNotIn("ungeplant", self.tab.js("document.querySelector('#signale').textContent"))
+        self.assertNotIn("außerplanmäßig", self.tab.js("document.querySelector('#signale').textContent"))
+        a = [{"kennung": "TLchat", "chat": 1, "arbeitsweise": "chat", "soll": "aus", "zustand": "aktiv"},
+             {"kennung": "CCglass", "chat": 0, "arbeitsweise": "terminal", "soll": "aus", "zustand": "aktiv"},
+             {"kennung": "CC2", "chat": 0, "arbeitsweise": "terminal", "soll": "an", "zustand": "aktiv"}]
+        r = self.tab.js(f"""(() => {{ const offen = []; const alt = agentDialog; agentDialog = k => offen.push(k);
+            const s = kopfUngeplant({json.dumps(a)}); s.forEach(x => x.click()); agentDialog = alt;
+            return [s.map(x => [x.textContent, x.classList.contains('knopflich')]), offen]; }})()""")
+        self.assertEqual(r, [[["CCglass läuft ungeplant", True]], ["CCglass"]])
+        drei = [dict(a[1], kennung=k) for k in ("CCa", "CCb", "CCc")]
+        self.assertEqual(self.tab.js(f"kopfUngeplant({json.dumps(drei)}).map(x => [x.textContent, x.title])"), [["3 laufen ungeplant", "CCa, CCb, CCc"]])
 
     def test_6_seite_fragen_nur_f_fragen(self):
         self.groesse("pc")
