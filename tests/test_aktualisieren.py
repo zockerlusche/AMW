@@ -37,8 +37,8 @@ def warte_auf(test, bedingung, sekunden):
         try:
             if test.tab.js(f"!!({bedingung})"):
                 return
-        except AssertionError:
-            pass
+        except (AssertionError, TimeoutError):            # A2411: keine Antwort in der Socket-Frist (Browser unter Last) = noch nicht;
+            pass                                          # die späte Antwort verwirft senden() an ihrer id
         time.sleep(0.15)
     test.fail(f"nach {grenze:.0f} s nicht erfüllt: {bedingung}\nSeite: {seitenzustand(test)}")
 
@@ -169,11 +169,26 @@ class _Tab:
         self.anfragen, self.netzfehler = {}, []      # A2016: mit Network.enable – gescheiterte Abrufe samt Fehlercode des Browsers
         self.unterwegs = {}                          # A2016: abgeschickt, noch nicht abgeschlossen
 
-    def _lesen(self, n):
-        while len(self.rest) < n:
-            self.rest += self.s.recv(1 << 20)
-        d, self.rest = self.rest[:n], self.rest[n:]
-        return d
+    def _rahmen(self):
+        """Inhalt des nächsten ganzen Rahmens. A2411: erst entnehmen, wenn er vollständig im Puffer liegt – eine Zeitüberschreitung
+        mitten im Rahmen (Browser unter Last) ließ sonst den schon gelesenen Kopf verloren gehen."""
+        while True:
+            r = self.rest
+            if len(r) >= 2:
+                laenge = r[1] & 0x7F
+                kopf = 4 if laenge == 126 else 10 if laenge == 127 else 2
+                if len(r) >= kopf:
+                    if kopf == 4:
+                        laenge = struct.unpack(">H", r[2:4])[0]
+                    elif kopf == 10:
+                        laenge = struct.unpack(">Q", r[2:10])[0]
+                    if len(r) >= kopf + laenge:
+                        self.rest = r[kopf + laenge:]
+                        return r[kopf:kopf + laenge]
+            neu = self.s.recv(1 << 20)                    # TimeoutError: der Puffer bleibt, wie er war
+            if not neu:
+                raise ConnectionError("DevTools-Verbindung geschlossen")
+            self.rest += neu
 
     def senden(self, methode, **params):
         self.n += 1
@@ -190,13 +205,7 @@ class _Tab:
         maske = os.urandom(4)
         self.s.sendall(bytes(kopf) + maske + bytes(b ^ maske[i % 4] for i, b in enumerate(daten)))
         while True:
-            _, b2 = self._lesen(2)
-            laenge = b2 & 0x7F
-            if laenge == 126:
-                laenge = struct.unpack(">H", self._lesen(2))[0]
-            elif laenge == 127:
-                laenge = struct.unpack(">Q", self._lesen(8))[0]
-            m = json.loads(self._lesen(laenge))
+            m = json.loads(self._rahmen())
             self._ereignis(m)
             if m.get("id") == self.n:
                 return m.get("result", m)

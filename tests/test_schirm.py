@@ -11,7 +11,7 @@ from unittest import mock
 from amw import aktionen, betrieb, bruecke, cli, db, kern, schirm
 
 GELADEN = time.time()        # beim Laden des Moduls – der Testprozess lief da schon; Grenze unabhängig von der Laufdauer
-STARTZEIT_VORHER_S = 3600     # so lange darf der Testprozess vor dem Laden des Moduls schon laufen
+STARTZEIT_VORHER_S = 24 * 3600   # so lange darf der Testprozess vor dem Laden des Moduls schon laufen (A2411: L5456 77 min)
 
 
 def startzeit_plausibel(start):
