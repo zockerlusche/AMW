@@ -377,6 +377,23 @@ class Seite(Rundgang):
         drei = [dict(a[1], kennung=k) for k in ("CCa", "CCb", "CCc")]
         self.assertEqual(self.tab.js(f"kopfUngeplant({json.dumps(drei)}).map(x => [x.textContent, x.title])"), [["3 laufen ungeplant", "CCa, CCb, CCc"]])
 
+    def test_13_seit_du_weg_warst_aus_dem_letzten_besuch(self):
+        """TL #39640 (Marcel 21:46: „vor 29 Tagen“ trotz täglicher Besuche): das Band liest denselben Schlüssel, den es schreibt
+        (ablage, je Projekt) – ein alter Wert unter dem Schlüssel ohne Projekt zählt nicht; „Ausblenden“ gilt für diesen Besuch."""
+        self.groesse("pc")
+        self.oeffnen("start", FERTIG)
+        vor40 = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 40 * 60))
+        vor29t = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 29 * 86400))
+        self.tab.js(f"sessionStorage.clear(); sessionStorage.setItem('amw-seit', '{vor29t}'); localStorage.setItem(ablage('amw-besuch'), '{vor40}'); true")
+        self.oeffnen("start", f"({FERTIG}) && document.querySelector('.band-seit')")
+        soll = self.tab.js(f"t('seit_titel', {{ x: seit('{vor40}') }})")
+        self.assertEqual(self.tab.js("document.querySelector('.band-seit b').textContent"), soll)          # 40 min, nicht 29 Tage
+        self.tab.js("[...document.querySelectorAll('.band-seit button')].at(-1).click(); true")
+        self.assertEqual(self.tab.js("sessionStorage.getItem(ablage('amw-seit'))"), "")
+        self.oeffnen("start", FERTIG)
+        time.sleep(1)
+        self.assertFalse(self.tab.js("!!document.querySelector('.band-seit')"))                         # ausgeblendet bleibt ausgeblendet
+
     def test_6_seite_fragen_nur_f_fragen(self):
         self.groesse("pc")
         self.oeffnen("fuerdich", "document.querySelector('#inhalt h1')")
