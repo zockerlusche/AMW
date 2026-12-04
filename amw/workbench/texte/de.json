@@ -3036,6 +3036,7 @@
   "lst_w_schlange": "Schlange: {n} warten, nichts läuft",
   "lst_w_woche": "Woche {n} %",
   "amw_s_weckruf1": "Weckruf {agent} · 1 Nachricht",
+  "amw_s_gegengelesen1": "TH{th} F{f} gegengelesen · 1 Einwand",
   "amw_s_runde_zehn": "10-min-Runde · {was}",
   "amw_s_faden": "Faden · {was}",
   "amw_was_tor_stand": "Tore",

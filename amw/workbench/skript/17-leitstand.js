@@ -116,7 +116,7 @@ function lsAmwSatz(z) {
   if (w.bis) w.bis = lsUhr(w.bis);
   if (z.art === "runde_zehn" || z.art === "faden") w.was = t("amw_was_" + w.was);      /* A2381: Stichwort aus der Art */
   if (z.art === "angestossen") { const g = lsAnlass(w); return g ? t("amw_s_angestossen", { grund: g }) : t("amw_s_angestossen0"); }
-  const k = z.art === "weckruf" && w.n === 1 ? "weckruf1" : ["gesamtlauf_rot", "lauf_rot"].includes(z.art) && w.module ? z.art + "_m"
+  const k = ["weckruf", "gegengelesen"].includes(z.art) && w.n === 1 ? z.art + "1" : ["gesamtlauf_rot", "lauf_rot"].includes(z.art) && w.module ? z.art + "_m"
     : ["freigabe", "geteilt"].includes(z.art) && !w.v ? z.art + "0" : z.art;
   return t("amw_s_" + k, w);
 }

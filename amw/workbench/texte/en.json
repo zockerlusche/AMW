@@ -3036,6 +3036,7 @@
   "lst_w_schlange": "Queue: {n} waiting, nothing running",
   "lst_w_woche": "Week {n} %",
   "amw_s_weckruf1": "Wake-up {agent} · 1 message",
+  "amw_s_gegengelesen1": "TH{th} v{f} reviewed · 1 objection",
   "amw_s_runde_zehn": "10-min round · {was}",
   "amw_s_faden": "Thread · {was}",
   "amw_was_tor_stand": "Gates",
