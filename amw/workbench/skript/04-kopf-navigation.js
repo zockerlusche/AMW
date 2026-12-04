@@ -31,7 +31,7 @@ async function kopfLaden() {
         t("s_ende", { n: d.ende.length, x: zeit(d.ende[0].bis_utc) })) : null,
     ].filter(Boolean));
     for (const z of document.querySelectorAll("[data-zahl]")) {
-      const n = z.dataset.zahl === "fuer_dich" ? (d.fuer_dich?.zahl ?? "") : (d.zaehler[z.dataset.zahl] ?? "");   /* A2113: Leitstand = „Für dich“ */
+      const n = z.dataset.zahl === "fuer_dich" ? (d.fragen_anzahl ?? "") : (d.zaehler[z.dataset.zahl] ?? "");   /* A2389: Menü „Fragen“ – offene Fragen im Kreis, bei 0 nichts */
       z.textContent = n || ""; z.classList.toggle("heiss", ["fuer_dich", "fragen", "projektweg"].includes(z.dataset.zahl) && n > 0);
     }
   } catch (e) {

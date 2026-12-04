@@ -445,6 +445,8 @@ function pwFein(d) {
       : pwKnopf(t("pjw_plan_starten", { n: gew.nr }), () => pwTun("/api/meilenstein/plan-starten", { bogen: gew.bogen }, t("pjw_ok_plan")), true);
     if (!gew.delta_start) teile.push(pwHandlungen(pwKnopf(t("pjw_ueberarbeiten"), () => { const x = pwHinweisText(); if (!x) { toast(t("pjw_text_fehlt"), true); return; }
         pwTun("/api/meilenstein/fein-neu", { bogen: gew.bogen, hinweis: x }, t("pjw_ok_ueberarbeiten")); })));
+  } else if (!API && gew.frei && !gew.laeuft && gew.pakete.length && gew.status === "geplant") {   /* A2389: Plan frei, noch nicht gestartet – der Start (A2353) steht hier */
+    pwHaupt = pwKnopf(t("pjw_ms_starten", { n: gew.nr }), () => pwTun("/api/meilenstein/ms-starten", { bogen: gew.bogen }, t("fd_ms_ok", { m: pwM(gew) })), true);
   }
   return teile;
 }
@@ -591,6 +593,10 @@ function pwAbschlussKarte(x, einzig, haupt) {
   return karte;
 }
 function pwAbschluss(d) {
+  const oben = (zustand.start?.zur_abnahme || []).map(abnahmeZeile);              /* A2389: Abnahme zur Veröffentlichung (A1928) – vorher in „Für dich“ */
+  return [...oben, ...pwAbschlussListe(d)];
+}
+function pwAbschlussListe(d) {
   /* A2064 (Marcel 24.11.): alle Meilensteine, die auf die Abnahme warten, als Liste – nicht nur einer. */
   const a = d.abschluss;
   const warten = a.filter(x => x.bereit && !x.frei).sort((x, y) => (y.bei_dir - x.bei_dir) || (y.bogen - x.bogen));   /* A2082: zuerst, was der Mensch tun kann */
@@ -720,7 +726,8 @@ async function sichtProjektweg() {
      nichts neu zeichnen, Scroll und Seitenfenster bleiben. Vorher leerte rahmen() die Seite sofort, und der Abruf (1–3 s) ließ
      sie so lange leer; der Takt zeichnete bei jeder Änderung irgendwo im Projekt (Aufgaben, Ereignisse) neu. */
   let d; try { d = await holen("/api/projektweg"); } catch (e) { rahmen(t("n_projektweg")).append(el("div", { class: "leer" }, String(e.message || e))); return; }
-  const stand = JSON.stringify([d, zustand.pwSicht, zustand.pwOffen, zustand.pwMs, zustand.pwFassung, zustand.pwWie, zustand.pwLaufZu, zustand.pwVerlaufAlle, sprache]);
+  if (!zustand.start) await kopfAktualisieren().catch(() => {});                 /* A2389: Abschluss zeigt die Abnahme aus den Startdaten */
+  const stand = JSON.stringify([d, zustand.start?.zur_abnahme || [], zustand.pwSicht, zustand.pwOffen, zustand.pwMs, zustand.pwFassung, zustand.pwWie, zustand.pwLaufZu, zustand.pwVerlaufAlle, sprache]);
   if (stand === pwStand && document.querySelector("#inhalt .pjw-seite")) { pwNachsehen(d); return; }
   pwStand = stand;
   const m = rahmen(t("n_projektweg"));

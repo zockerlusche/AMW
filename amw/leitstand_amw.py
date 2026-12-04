@@ -7,10 +7,13 @@ karte(con, pid) liefert, was die Karte zeigt, ohne eigenen Abruf der Seite (Schl
   letzte Fortschrittszeile „[n/N] …“ aus der Ausgabe des Laufs (testlauf schreibt sie je fertigem Modul), ueblich_min = Mittel der
   letzten fünf grünen Gesamtläufe.
 - ziel: {"version"} während eines Ablaufs, sonst {"bis_utc"} = letzte Auslieferung + x Stunden (Bündel-Auslöser).
-- herzschlag: die letzten Ich-Sätze der AMW, neueste zuerst; schritte: dazu jeder zugestellte Weckruf und die eigenen Läufe.
+- herzschlag: die letzten Taten der AMW als Fakten (A2389: Stichwörter, kein „ich“), neueste zuerst; schritte: dazu jeder zugestellte
+  Weckruf und die eigenen Läufe – das Ergebnis eines Gesamtlaufs nur einmal (Bündel-Schritt oder Lauf), rot mit den roten Modulen.
   Je Zeile {"zeit", "gruppe", "art", "w", "bezug", "schritt"} – art ist der Textschlüssel der Seite (amw_s_<art>), w die Werte;
   bezug „M › TH › A“ – eine fehlende Stelle fällt weg („M18 › A2370“), ohne jeden Bezug leer (A2381, F5436; vorher „–“, TL #38182).
 - bahnen: je Bahn des Maschinenraums der letzte gespeicherte Zeitpunkt (die 30-s-Aufsicht schreibt keinen – Lücke).
+- versuche (A2389): die Gesamtläufe des aktuellen Bündels (dieselbe Version, auch Teil-Läufe und frühere Anstöße), älteste zuerst –
+  {"lauf", "rc", "laeuft"}; der letzte ist der aktuelle Versuch.
 - team (A2373): Läufe, kurzlebige Arbeiter der AMW und je Paket Bezug und Satz für das Team – Aufbau: team().
 - saetze (A2374): je Paket der Satz für den Menschen (hinweis), für „Als Nächstes“ und „Heute fertig“.
 
@@ -31,6 +34,12 @@ WARTET = "buendel_wartet"                  # Lücke L2: je Bündel-Runde ohne An
 HERZ, SCHRITTE = 15, 40                    # so viele Zeilen
 FORTSCHRITT = re.compile(r"^\[(\d+)/(\d+)\] ", re.M)
 SCHLUSS_KB = 64                            # aus der Ausgabe des Gesamtlaufs nur das Ende lesen
+TESTZEILEN = 12                            # A2389 (Punkt 9): so viele Testzeilen des laufenden Laufs für den Maschinenraum
+ZEILE = re.compile(r"^\[\d+/\d+\] .*$", re.M)
+ANZAHL = re.compile(r"(\d+) Pakete? bereit \(ab (\d+)\)")
+STUNDEN = re.compile(r"(\d+(?:\.\d+)?) h seit")
+BLOCKIERT = re.compile(r"wartet auf ((?:A\d+(?:, )?)+)")
+_ROT: dict = {}                            # Lauf -> „modul, modul“ (fertige Läufe ändern sich nicht)
 
 
 def _j(t):
@@ -49,17 +58,18 @@ def satz(art, text, aid):
         sc, v = j.get("schritt"), j.get("version") or ""
         raus = ", ".join(f"A{r['id']}" for r in j.get("raus") or [] if isinstance(r, dict) and r.get("id"))
         if sc == "angestossen":
-            return "buendel", "angestossen", {"grund": j.get("grund") or ""}
+            return "buendel", "angestossen", _anlass(j)
         if sc == "zusammengesetzt":
-            return "buendel", "zusammengesetzt_raus" if raus else "zusammengesetzt", {"v": v, "n": len(j.get("aufgaben") or []), "raus": raus}
+            return "buendel", "zusammengesetzt_raus" if raus else "zusammengesetzt", {"v": v, "n": len(j.get("aufgaben") or []), "raus": raus,
+                                                                                      "liste": ", ".join(f"A{x}" for x in j.get("aufgaben") or [])}
         if sc == "gesamtlauf":
             return "buendel", "gesamtlauf_gruen" if j.get("rc") == 0 else "gesamtlauf_rot", {"lauf": j.get("lauf") or ""}
         if sc == "freigabe":
-            return "buendel", "freigabe", {}
+            return "buendel", "freigabe", {"v": v, "lauf": j.get("lauf") or ""}
         if sc == "ausgeliefert":
             return "buendel", "ausgeliefert", {"v": v}
         if sc in ("teil", "geteilt"):
-            return "buendel", "geteilt", {}
+            return "buendel", "geteilt", {"v": v}
         if sc == "nichts":
             return "buendel", "nichts_raus" if raus else "nichts", {"raus": raus}
         return None
@@ -110,6 +120,28 @@ def satz(art, text, aid):
     return None
 
 
+def _anlass(j):
+    """A2389 (B2967 Punkt 2): der Anlass eines Anstoßes als Werte – „5 bereit (ab 4) · 3,6 h seit Auslieferung“ bzw. „Auslöser: Lead“.
+    Der Auslöser (buendel_ausloeser.entscheiden) schreibt deutsche Sätze; die Seite setzt die Werte in ihrer Sprache zusammen."""
+    from . import kern
+    von, g = j.get("von") or "AMW", j.get("grund") or ""
+    if von != "AMW":
+        return {"wer": "du" if von == kern.ENTWICKLER else "lead"}
+    w = {}
+    m = ANZAHL.search(g)
+    if m:
+        w["bereit"], w["ab"] = int(m.group(1)), int(m.group(2))
+    m = STUNDEN.search(g)
+    if m:
+        w["h"] = float(m.group(1))
+    if "Leerlauf" in g:
+        w["leerlauf"] = True
+    m = BLOCKIERT.search(g)
+    if m:
+        w["blockiert"] = m.group(1).rstrip(", ")
+    return w
+
+
 class _Bezug:
     """„M › TH › A“ je Zeile – mit festen Abfragen: Meilenstein je Aufgabe und Themen je Aufgabe einmal für das ganze Projekt."""
 
@@ -150,12 +182,30 @@ class _Bezug:
         return " › ".join((f"M{m}" if m is not None else "–", f"TH{thema}" if thema else "–", f"A{aid}" if aid else "–"))   # A2385: immer dreistellig
 
 
+def _versionen(reihen):
+    """A2389: je Bündel-Schritt die Version seines Ablaufs (Freigabe und Teilung tragen keine) – über die Reihen in Zeitfolge."""
+    je, v = {}, ""
+    for r in reversed(reihen):
+        if r["art"] != "buendel_auslieferung":
+            continue
+        j = _j(r["text"])
+        if j.get("schritt") == "angestossen":
+            v = ""
+        v = j.get("version") or v
+        je[r["id"]] = v
+    return je
+
+
 def _ereignisse(con, pid, bezug, n):
     zeilen = []
     platz = ",".join("?" * len(ARTEN))
-    for r in con.execute(f"SELECT zeit_utc, art, text, aufgabe_id FROM plan_ereignis WHERE projekt_id = ? AND art IN ({platz})"
-                         " ORDER BY id DESC LIMIT 160", (pid, *ARTEN)).fetchall():
+    reihen = con.execute(f"SELECT id, zeit_utc, art, text, aufgabe_id FROM plan_ereignis WHERE projekt_id = ? AND art IN ({platz})"
+                         " ORDER BY id DESC LIMIT 160", (pid, *ARTEN)).fetchall()
+    version = _versionen(reihen)
+    for r in reihen:
         s = satz(r["art"], r["text"], r["aufgabe_id"])
+        if s and "v" in s[2] and not s[2]["v"]:
+            s[2]["v"] = version.get(r["id"], "")
         if not s or any(z["art"] == s[1] and z["w"] == s[2] for z in zeilen[-6:]):    # dieselbe Meldung kurz hintereinander nur einmal
             continue
         j = _j(r["text"]) if (r["text"] or "").startswith("{") else {}
@@ -174,12 +224,10 @@ def _limit_weiter(con, pid):
         " ORDER BY aufgehoben_utc DESC LIMIT 5", (pid, limithalt.TEXT + "%"))]
 
 
-def _laeufe(con, pid, bezug):
-    """Start und Ende der AMW-eigenen Läufe (Gesamtlauf, automatische Läufe, Prüfung C) als Schritte."""
+def _laeufe(con, pid, bezug, reihen=None):
+    """Start und Ende der AMW-eigenen Läufe (Gesamtlauf, automatische Läufe, Prüfung C) als Schritte. reihen: die Läufe (sonst abgefragt)."""
     aus = []
-    for r in con.execute("SELECT id, beschreibung, start_utc, ende_utc, rc, aufgabe_id FROM lauf WHERE projekt_id = ? AND start_utc IS NOT NULL"
-                         " AND (beschreibung LIKE 'Gesamtlauf%' OR beschreibung LIKE '%automatisch%' OR beschreibung LIKE 'Prüfung C%')"
-                         " ORDER BY id DESC LIMIT 20", (pid,)).fetchall():
+    for r in reihen if reihen is not None else _lauf_reihen(con, pid):
         was = r["beschreibung"].split(" (")[0].split(" @")[0]
         bz = bezug(r["aufgabe_id"])
         aus.append({"zeit": r["start_utc"], "gruppe": "schlange", "art": "lauf_start", "w": {"was": was, "lauf": r["id"]}, "bezug": bz, "schritt": True})
@@ -187,6 +235,44 @@ def _laeufe(con, pid, bezug):
             aus.append({"zeit": r["ende_utc"], "gruppe": "schlange", "art": "lauf_gruen" if r["rc"] == 0 else "lauf_rot",
                         "w": {"was": was, "lauf": r["id"]}, "bezug": bz, "schritt": True})
     return aus
+
+
+def _lauf_reihen(con, pid):
+    return con.execute("SELECT id, beschreibung, start_utc, ende_utc, rc, aufgabe_id, ergebnis_datei FROM lauf WHERE projekt_id = ?"
+                       " AND start_utc IS NOT NULL AND (beschreibung LIKE 'Gesamtlauf%' OR beschreibung LIKE '%automatisch%'"
+                       " OR beschreibung LIKE 'Prüfung C%') ORDER BY id DESC LIMIT 20", (pid,)).fetchall()
+
+
+def rote_module(r):
+    """A2389: die roten Module eines fertigen Laufs („test_a, test_b“) aus seiner Ausgabe – einmal je Lauf gelesen, leer ohne Ausgabe."""
+    from . import laufdienst, nachtlauf
+    if r["id"] not in _ROT:
+        try:
+            with open(laufdienst.ergebnis_pfad(r), encoding="utf-8", errors="replace") as f:
+                m = [x["modul"] for x in nachtlauf.rote_module(f.read())]
+            _ROT[r["id"]] = ", ".join(m[:3]) + (" …" if len(m) > 3 else "")
+        except (OSError, TypeError, ValueError, KeyError, IndexError):
+            return ""
+    return _ROT[r["id"]]
+
+
+def _versuche(reihen, version):
+    """A2389 (Punkt 10): die Gesamtläufe des Bündels dieser Version, älteste zuerst."""
+    if not version:
+        return []
+    return [{"lauf": r["id"], "rc": r["rc"], "laeuft": not r["ende_utc"]} for r in reversed(reihen)
+            if (r["beschreibung"] or "").startswith("Gesamtlauf") and re.search(rf"(?<![\d.]){re.escape(version)}(?![\d.])", r["beschreibung"])]
+
+
+def _einmal_je_lauf(herz, laeufe, reihen):
+    """A2389 (Punkt 2): das Ergebnis eines Gesamtlaufs steht nur einmal – als Bündel-Schritt; rot mit den roten Modulen."""
+    je = {r["id"]: r for r in reihen}
+    schon = {z["w"].get("lauf") for z in herz if z["art"] in ("gesamtlauf_gruen", "gesamtlauf_rot")}
+    for z in herz + laeufe:
+        r = je.get(z["w"].get("lauf"))
+        if z["art"] in ("gesamtlauf_rot", "lauf_rot") and r is not None and r["ende_utc"]:
+            z["w"]["module"] = rote_module(r)
+    return [z for z in laeufe if not (z["art"] in ("lauf_gruen", "lauf_rot") and z["w"].get("lauf") in schon)]
 
 
 def _weckrufe(con, pid, bezug):
@@ -245,19 +331,22 @@ def _test(con, pid):
     ueblich = round(dauern[len(dauern) // 2]) if dauern else None
     if not r:
         return {"lauf": None, "ueblich_min": ueblich}
-    n = None
+    n, zeilen = None, []
     try:
         with open(laufdienst.ergebnis_pfad(r), "rb") as f:
             f.seek(0, 2)
             f.seek(max(0, f.tell() - SCHLUSS_KB * 1024))
-            n = fortschritt(f.read().decode("utf-8", "replace"))
+            text = f.read().decode("utf-8", "replace")
+        n = fortschritt(text)
+        zeilen = [z.rstrip() for z in ZEILE.findall(text)][-TESTZEILEN:]           # A2389 (Punkt 9): die Testzeilen für den Maschinenraum
     except (OSError, TypeError, ValueError, KeyError, IndexError):
         n = None
-    return {"lauf": r["id"], "start_utc": r["start_utc"], "n": n[0] if n else None, "gesamt": n[1] if n else None, "ueblich_min": ueblich}
+    return {"lauf": r["id"], "start_utc": r["start_utc"], "n": n[0] if n else None, "gesamt": n[1] if n else None, "ueblich_min": ueblich,
+            "zeilen": zeilen}
 
 
 def testlauf(con, pid):
-    """A2385: der laufende Gesamtlauf für /api/testlauf – {"lauf", "start_utc", "n", "gesamt", "ueblich_min"} (lauf None ohne)."""
+    """A2385: der laufende Gesamtlauf für /api/testlauf – {"lauf", "start_utc", "n", "gesamt", "ueblich_min", "zeilen"} (lauf None ohne)."""
     return _test(con, pid)
 
 
@@ -284,7 +373,8 @@ def team(con, pid, bezug):
     laeufe: laufende und wartende Läufe des Projekts {"id", "agent", "aufgabe", "status", "gesamt"} (gesamt: ein Gesamtlauf – der gehört
     der AMW, A2362); kurz: laufende Arbeiter der AMW (Gegenlesen, Planer, Prüfung C, Sprachprüfung) {"id", "was", "start_utc", "bezug"};
     pakete: je laufendem oder wartendem Paket – und je Paket, das die Tätigkeit eines aktiven Agenten nennt (A2385, P1214) –
-    {"bezug", "satz" (hinweis, sonst Titel), "status", "buendel" (wartet auf das Bündel),
+    {"bezug", "satz" (hinweis, sonst Titel), "status", "buendel" (wartet auf das Bündel), "motor" (A2389: cli | sdk, ohne eigenen die
+    Vorgabe p_motor des Projekts),
     "worauf" (offene Wartegründe außer dem Bündel, z. B. „L5316“)};
     ruhe_min: ab so vielen Minuten ohne Signal ist ein Agent still (verteilen)."""
     from . import verteilen
@@ -292,7 +382,7 @@ def team(con, pid, bezug):
     for r in con.execute("SELECT id, agent, aufgabe_id, beschreibung, status, start_utc FROM lauf WHERE projekt_id = ? AND status IN ('laeuft', 'angemeldet')"
                          " ORDER BY id", (pid,)).fetchall():
         b = r["beschreibung"] or ""
-        if r["status"] == "laeuft" and b.startswith(("Gegenlesen", "Planer", "Prüfung C", "Sprachprüfung", "Gesamtlauf")):   # A2385: auch der Gesamtlauf
+        if r["status"] == "laeuft" and b.startswith(("Gegenlesen", "Planer", "Prüfung C")):   # A2389: Gesamtlauf, Sprachprüfung in der AMW-Karte
             th = re.search(r"TH(\d+)", b)
             kurz.append({"id": r["id"], "was": b.split(" (")[0][:60], "start_utc": r["start_utc"],
                          "bezug": bezug(r["aufgabe_id"]) if r["aufgabe_id"] else bezug(thema=th.group(1)) if th else ""})
@@ -304,11 +394,13 @@ def team(con, pid, bezug):
         else:
             worauf.setdefault(r[0], []).append(r[1])                         # A2385 (P1209 e): worauf ein Paket wartet
     pakete = {}                                                                  # A2385 (P1214): auch „A2376 · …“ aus der Tätigkeit – in derselben Abfrage
-    for r in con.execute("SELECT id, titel, hinweis, status FROM aufgabe WHERE projekt_id = ? AND (status IN ('laeuft', 'wartet')"
-                         " OR id IN (SELECT CAST(substr(s.taetigkeit, 2) AS INTEGER) FROM agent g JOIN sitzung s ON s.agent_id = g.id"
+    for r in con.execute("SELECT a.id, a.titel, a.hinweis, a.status, coalesce(k.motor, (SELECT CASE WHEN json_valid(p.einstellungen)"
+                         " AND json_extract(p.einstellungen, '$.p_motor') = 'sdk' THEN 'sdk' ELSE 'cli' END FROM projekt p WHERE p.id = a.projekt_id))"
+                         " AS motor FROM aufgabe a LEFT JOIN paket k ON k.aufgabe_id = a.id WHERE a.projekt_id = ? AND (a.status IN ('laeuft', 'wartet')"
+                         " OR a.id IN (SELECT CAST(substr(s.taetigkeit, 2) AS INTEGER) FROM agent g JOIN sitzung s ON s.agent_id = g.id"
                          " AND s.zustand = 'aktiv' WHERE g.projekt_id = ? AND s.taetigkeit GLOB 'A[0-9]*'))", (pid, pid)).fetchall():
         pakete[f"A{r['id']}"] = {"bezug": bezug(r["id"]), "satz": (r["hinweis"] or "").strip() or r["titel"], "status": r["status"], "buendel": r["id"] in buendel,
-                                 "worauf": worauf.get(r["id"], [])}
+                                 "worauf": worauf.get(r["id"], []), "motor": r["motor"]}
     return {"laeufe": laeufe, "kurz": kurz, "pakete": pakete, "ruhe_min": verteilen._ruhe_min(con, pid)}
 
 
@@ -351,9 +443,11 @@ def karte(con, pid):
         offen = (bool(k) and k[-1].get("schritt") not in ("ausgeliefert", "abgebrochen", "nichts", "bereit") and not schon_live(version)
                  and not _ausgeliefert(con, pid, version))
         herz = sorted(_ereignisse(con, pid, bezug, HERZ) + _limit_weiter(con, pid), key=lambda z: z["zeit"] or "", reverse=True)[:HERZ]
-        schritte = sorted(herz + _laeufe(con, pid, bezug) + _weckrufe(con, pid, bezug) + _runden(con, pid),   # A2381: alles dazwischen
+        reihen = _lauf_reihen(con, pid)
+        laeufe = _einmal_je_lauf(herz, _laeufe(con, pid, bezug, reihen), reihen)         # A2389: L5348 rot nur einmal
+        schritte = sorted(herz + laeufe + _weckrufe(con, pid, bezug) + _runden(con, pid),   # A2381: alles dazwischen
                           key=lambda z: z["zeit"] or "", reverse=True)[:SCHRITTE]
-        return {"kette": k, "offen": offen, "wartet": _wartet(con, pid), "test": _test(con, pid),
+        return {"kette": k, "offen": offen, "wartet": _wartet(con, pid), "test": _test(con, pid), "versuche": _versuche(reihen, version),
                 "ziel": {"version": version} if offen else {"letzte_utc": letzte, "x_h": buendel_ausloeser.einstellung(con, pid)["x_h"]},
                 "herzschlag": herz, "schritte": schritte, "bahnen": _bahnen(con, pid), "team": team(con, pid, bezug),
                 "saetze": saetze(con, pid)}

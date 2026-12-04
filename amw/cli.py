@@ -1199,7 +1199,7 @@ def cmd_aufgabe(a, con):
     elif a.aktion == "bereit":                        # A1939 (K3): der Bearbeiter meldet – das Ergebnis steht
         from . import urteil
         urteil.bereit_melden(con, pid, _von(a), a.id)
-        print(f"A{a.id} bereit zur Abnahme – steht unter „Für dich“; ein Ja genügt, den Status setzt die AMW")
+        print(f"A{a.id} bereit zur Abnahme – das Ja steht im Fenster des Pakets; ein Ja genügt, den Status setzt die AMW")
     elif a.aktion == "abnehmen":                      # A1939 (K3): Ja (oder --zurueck --kommentar) – Mensch oder Lead
         from . import urteil
         r = urteil.entscheiden(con, pid, _von(a), a.id, not a.zurueck, a.kommentar)

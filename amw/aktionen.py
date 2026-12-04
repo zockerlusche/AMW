@@ -232,7 +232,7 @@ def _ausfuehren(con, pid, weg, daten, kanal="seite", speicher=None):
         return hochladen(daten)
     if weg == "/api/aufgabe/abnehmen":                # A1939 (K3): Ja oder Zurück – der Mensch am PC, den Status setzt die AMW
         if kanal != "seite":
-            raise Ungueltig("Abnehmen geht am PC (Workbench), online siehst du es unter „Für dich“")
+            raise Ungueltig("Abnehmen geht am PC (Workbench), im Fenster des Pakets")
         from . import urteil
         try:
             r = urteil.entscheiden(con, pid, kern.ENTWICKLER, int(daten.get("aufgabe") or 0), bool(daten.get("ja", True)), daten.get("grund"))
@@ -344,7 +344,7 @@ def _ausfuehren(con, pid, weg, daten, kanal="seite", speicher=None):
         return {"schluessel": mcp_schluessel.erzeugen(name), "projekt": name}
     if weg == "/api/bogen/abnehmen":                  # A1928 (TH158): Meilenstein abnehmen – der Mensch am PC, danach veröffentlichen
         if kanal != "seite":
-            raise Ungueltig("Einen Meilenstein nimmst du am PC ab (Workbench), online siehst du ihn unter „Für dich“")
+            raise Ungueltig("Einen Meilenstein nimmst du am PC ab (Workbench), unter Projektweg › Abschluss")
         from . import veroeffentlichung
         try:
             return {"text": veroeffentlichung.abnehmen(con, pid, kern.ENTWICKLER, int(daten.get("bogen") or 0))}

@@ -245,7 +245,7 @@ function fdGeparktZeile(e, d) {
 function fdMehr(d) {
   const sum = el("summary", {}), inhalt = el("div", { class: "fd-mehr-inhalt" });
   const det = el("details", { class: "fd-mehr", hidden: true }, sum, inhalt);
-  const dinge = (d?.fuer_dich?.geparkt) || [];
+  const dinge = [];                                   /* A2389: nur Fragen – geparkte Meilensteine und Pakete stehen an ihrer Stelle */
   (async () => {
     let alle = [], erl = [];
     try { [alle, erl] = await Promise.all([holen("/api/fragen?alle=1"), holen("/api/fragen?erledigt=1")]); } catch (x) { alle = []; erl = []; if (!dinge.length) return; }
@@ -285,26 +285,17 @@ async function fdZeigen(ref, offen) {
   k.scrollIntoView({ block: "center" }); k.classList.remove("blink"); void k.offsetWidth; k.classList.add("blink");
   return true;
 }
+/* A2389 (B2967 Punkt 6, Marcel 20:19, Lead #39332 Variante A): die Seite „Fragen“ zeigt nur Fragen an den Menschen – offen, darunter
+   zugeklappt geparkt und beantwortet (fdMehr). Alles andere (Freigaben, Abnahmen, Urteile, Startvorschläge) steht an seiner Stelle mit
+   seinem Knopf: Projektweg (Grob-/Feinplanung, Abschluss), Paket-Fenster, Agent. Die Zahl am Menü sind die offenen Fragen. */
 function uebersichtKarten(d) {
   const fd = d.fuer_dich || { eintraege: [], zahl: 0, fehler: [] };
-  const gruppen = {};
-  for (const e of fd.eintraege) (gruppen[e.art] ||= []).push(e);
-  const reihe = Object.keys(gruppen).sort((a, b) => (FD_ARTEN.indexOf(a) + 1 || 99) - (FD_ARTEN.indexOf(b) + 1 || 99));
-  const frisch = (d.an_dich || []).filter(n => n.zaehlt), aelterIds = (d.an_dich || []).filter(n => n.abgelegt).map(n => n.id);
-  const zuNachrichten = () => { try { localStorage.setItem(ablage("amw-nr"), "eingang"); } catch (e) {} zeige("nachrichten"); };
-  const fuer = ueKarte("uk_fuer_dich", fd.zahl || 0,
-    reihe.length ? reihe.map(a => fdGruppe(a, gruppen[a], d))
-      : null,                                                                            /* P1173 (B2953): leer bleibt leer */
-    fdUeberarbeitet(fd.ueberarbeitet, d),
+  const fragen = fd.eintraege.filter(e => e.art === "frage");
+  const fuer = ueKarte("uk_fuer_dich", fragen.length,
+    fragen.length ? fdGruppe("frage", fragen, d) : null,                               /* P1173 (B2953): leer bleibt leer */
     (fd.fehler || []).length ? el("p", { class: "sehrleise fd-fehler" }, t("fd_fehler", { x: fd.fehler.map(f => f.quelle).join(", ") })) : null,
-    fdMehr(d),
-    frisch.length || aelterIds.length ? el("div", { class: "ue-fuss" },
-      frisch.length ? el("a", { class: "verweis nr-start", onclick: zuNachrichten }, t(frisch.length === 1 ? "uk_nachricht1" : "uk_nachrichten", { n: frisch.length })) : null,
-      aelterIds.length ? el("span", { class: "sehrleise", title: t("an_dich_alt_h") }, t("an_dich_alt", { n: aelterIds.length })) : null,
-      aelterIds.length ? el("button", { class: "klein-knopf", type: "button", onclick: async () => {
-        try { await schicken("/api/gelesen", { ids: aelterIds }); kopfAktualisieren(); zeige(zustand.sicht, true); } catch (x) { toast(t("fehler", { x: x.message }), true); } } },
-        t("an_dich_alt_weg")) : null) : null);
-  return el("div", { class: "ue-raster ls-fuer", id: "fuer-dich" }, fuer);                /* A2006: im Leitstand nur noch „Für dich“ */
+    fdMehr(d));
+  return el("div", { class: "ue-raster ls-fuer", id: "fuer-dich" }, fuer);
 }
 /* A2371 (TH179 F3 Seitenkarte): „Für dich“ als eigene Seite – im Leitstand steht nur noch eine Zeile mit Zahl */
 async function sichtFuerDich() {

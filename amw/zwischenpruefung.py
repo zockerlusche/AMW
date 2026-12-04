@@ -147,7 +147,7 @@ def auftrag(con, pid, titel, hinweis=None):
                "Packen: den jetzigen Stand so bauen, dass man ihn starten und ansehen kann, nach den Regeln des Projekts (Version bzw. Build,"
                " Tests grün auf genau dem Stand).\n")
             + "Dann ein Dokument ablegen (amw dokument ablegen … --art ergebnis --aufgabe <diese>): wo der Stand liegt, wie man ihn startet, was neu ist,"
-              " was zu testen ist. Mit dem Dokument steht er unter „Für dich“.\n" + GRENZE + (f"\nHinweis: {hinweis}" if hinweis else ""))
+              " was zu testen ist. Mit dem Dokument wartet er im Fenster des Pakets auf das Ja.\n" + GRENZE + (f"\nHinweis: {hinweis}" if hinweis else ""))
 
 
 def _prognose(con, pid):
@@ -291,5 +291,5 @@ def sperre(con, pid, aid, neu):
     ohne Ja weg."""
     if neu in ("fertig", "verworfen") and ist(con, aid):
         name = kern.entwickler_name(con, pid)
-        raise kern.AmwFehler(f"A{aid} ist ein Prüfpunkt: fertig wird er nur mit dem Ja von {name} („Für dich“)" if neu == "fertig" else
+        raise kern.AmwFehler(f"A{aid} ist ein Prüfpunkt: fertig wird er nur mit dem Ja von {name} (Fenster des Pakets)" if neu == "fertig" else
                              f"A{aid} ist ein Prüfpunkt: wegnehmen mit amw aufgabe pruefpunkt {aid} --entfernen")

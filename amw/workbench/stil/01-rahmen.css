@@ -40,7 +40,8 @@ nav a.nur-handy { display: none; }
 nav a:hover { color: var(--tinte); background: var(--flaeche); }
 nav a.an { color: var(--tinte); border-left-color: var(--bernstein); background: linear-gradient(90deg, var(--bernstein-weich), transparent); }
 nav a .zahl { margin-left: auto; font: 12px var(--mono); color: var(--sehrleise); }
-nav a .zahl.heiss { color: #1b1408; background: var(--bernstein); padding: 0 7px; border-radius: 9px; font-weight: 600; }
+nav a .zahl.heiss { color: #1b1408; background: var(--bernstein); padding: 0 5px; border-radius: 9px; font-weight: 600; min-width: 18px; height: 18px; line-height: 18px; box-sizing: border-box; text-align: center; }   /* A2389: eine Ziffer = ein Kreis */
+nav a .zahl:empty { display: none; }                                       /* A2389: bei 0 nichts */
 nav .fuss { margin-top: auto; padding: 14px 18px; display: flex; gap: 8px; flex-wrap: wrap; }
 /* Projekt-Auswahl: oben in der Navigation, am Handy als Chip im Kopf (doc/plan-projektwahl.md) */
 .pw { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 9px; align-items: center; width: calc(100% - 24px); margin: 0 12px 6px; padding: 7px 10px;

@@ -131,14 +131,12 @@ button.ls-kz:hover { border-color: var(--linie2); }
 .ls-knoepfe { display: flex; gap: 6px; flex-wrap: wrap; }
 .ls-knoepfe button { background: none; border: 1px solid var(--linie2); color: var(--tinte); border-radius: 3px; padding: 6px 12px; font: 600 12.5px var(--titel); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
 .ls-knoepfe .ls-not { border-color: var(--rot); color: var(--rot); }
-.ls-warnungen, .ls-fuer-zeile, .ls-zahlen { padding: 10px 14px; margin: 0 0 10px; }
+.ls-warnungen, .ls-zahlen { padding: 10px 14px; margin: 0 0 10px; }
 .ls-warnungen { border-color: var(--bernstein); }
-.ls-warnungen .ls-lbl, .ls-fuer-zeile .ls-lbl { margin: 0; }
-.ls-warnungen .ls-lbl b, .ls-fuer-zeile .ls-lbl b { color: var(--tinte); margin-left: 6px; }
+.ls-warnungen .ls-lbl { margin: 0; }
+.ls-warnungen .ls-lbl b { color: var(--tinte); margin-left: 6px; }
 .ls-w-zeile { margin-top: 4px; line-height: 1.7; }                          /* P1173: Warnungen als EINE Zeile mit Werten */
 .ls-w-trenner { color: var(--sehrleise); }
-.ls-fuer-zeile { display: flex; align-items: center; gap: 12px; }
-.ls-fuer-zeile a { margin-left: auto; }
 .ls-zahlen { display: flex; flex-wrap: wrap; gap: 8px 32px; }
 .ls-zahlen b { display: block; font: 600 17px var(--titel); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ls-zahlen span { display: block; font-size: 12.5px; line-height: 1.45; min-height: 1.45em; color: var(--leise); white-space: nowrap; }   /* feste Höhe: der Platz springt nicht */
@@ -167,13 +165,25 @@ button.ls-kz:hover { border-color: var(--linie2); }
 .ls-kette { display: flex; flex-wrap: nowrap; gap: 6px; align-items: center; margin: 8px 0 2px; height: 28px; overflow: hidden; }
 .ls-glied { padding: 4px 10px; border: 1px solid var(--linie2); border-radius: 999px; font: 500 12.5px var(--titel); letter-spacing: .03em; color: var(--leise); white-space: nowrap; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
 .ls-glied.fertig { color: var(--gruen); border-color: color-mix(in srgb, var(--gruen) 55%, var(--linie)); }
+.ls-glied { position: relative; }
 .ls-glied.jetzt { color: var(--tinte); border-color: var(--bernstein); background: var(--bernstein-weich); }
+/* A2389 (Punkt 10/11): der aktuelle Schritt – Punkt 1 s an, 1 s aus, der Rahmen glimmt; auf Pseudo-Elementen, damit die
+   Animationssperre bei prefers-reduced-motion (01-rahmen.css, „*“) sie nicht trifft */
+.ls-glied.jetzt::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--bernstein); margin-right: 6px; vertical-align: 1px; animation: ls-blink 2s step-end infinite; }
+.ls-glied.jetzt::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; animation: ls-glimm 2s ease-in-out infinite; }
+@keyframes ls-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+@keyframes ls-glimm { 0%, 100% { box-shadow: inset 0 0 0 0 transparent; } 50% { box-shadow: inset 0 0 7px 1px color-mix(in srgb, var(--bernstein) 70%, transparent); } }
 .ls-glied.rot { color: var(--rot); border-color: var(--rot); }
 .ls-pfeil { color: var(--sehrleise); }
-.ls-runden { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; margin: 12px 0 4px; height: 9px; }
-.ls-runden i { display: block; background: var(--linie); border-radius: 1px; }
-.ls-runden i.voll { background: var(--leise); }                                   /* A2385: im Durchlauf gefüllt */
-.ls-runden i.akt { background: var(--bernstein); }
+/* A2389 (Punkt 1): die Takt-Zeile – feste Höhe, kein Umbruch; die Chips stehen in einem Band, das nach links rutscht, wenn es voll ist */
+.ls-takt-zeile { display: flex; align-items: center; gap: 8px; height: 24px; margin: 10px 0 4px; white-space: nowrap; overflow: hidden; font-size: 12.5px; }
+.ls-takt-zeile .zeit { font: 12px var(--mono); color: var(--sehrleise); flex: 0 0 auto; }
+.ls-takt-leer { color: var(--leise); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.ls-takt-chips { flex: 1 1 auto; min-width: 0; overflow: hidden; }
+.ls-takt-chips.voll { -webkit-mask-image: linear-gradient(to right, transparent, #000 36px); mask-image: linear-gradient(to right, transparent, #000 36px); }
+.ls-takt-band { display: inline-flex; gap: 4px; transition: transform .8s ease; }
+.ls-chip { padding: 2px 7px; border: 1px solid var(--linie2); border-radius: 2px; background: var(--flaeche2); font: 500 11.5px var(--titel); color: var(--tinte); flex: 0 0 auto; }
+@media (prefers-reduced-motion: reduce) { .ls-takt-band { transition: transform .8s ease !important; } }   /* Punkt 11: läuft trotzdem */
 .ls-live-kopf { display: flex; align-items: center; gap: 10px; margin: 14px 0 6px; height: 24px; }
 .ls-live-kopf .ls-lbl { margin: 0; }
 .ls-schalter { display: inline-flex; border: 1px solid var(--linie2); border-radius: 4px; overflow: hidden; margin-left: auto; }
@@ -189,18 +199,23 @@ button.ls-kz:hover { border-color: var(--linie2); }
 .ls-herz-liste.sek li { grid-template-columns: 62px 156px minmax(0, 1fr) auto; }                       /* A2381: Schritte mit Sekunden */
 .ls-amw-unter { display: flex; margin-top: 10px; height: 20px; align-items: center; }
 .ls-maschinenraum { margin-left: auto; color: var(--bernstein); font: 600 13px var(--titel); background: none; border: 0; cursor: pointer; padding: 0; }
-.ls-bahnen { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
-.ls-bahn { padding: 10px; border: 1px solid var(--linie); border-radius: 6px; background: var(--grund); }
-.ls-bahn b { display: flex; align-items: center; gap: 6px; font: 600 13px var(--titel); }
-.ls-bahn .p { width: 8px; height: 8px; border-radius: 50%; background: var(--sehrleise); flex: 0 0 auto; } .ls-bahn .p.g { background: var(--gruen); }   /* A2381: Lämpchen */
-.ls-bahn small { display: block; color: var(--leise); font-size: 12px; margin-top: 4px; }
-.ls-mr-log { font-size: 12.5px; line-height: 1.7; max-height: 50vh; overflow: auto; }
+/* A2389 (Punkt 3): 4 Bahnen untereinander – Lämpchen · Name · Stichwort · zuletzt; das Protokoll nimmt die übrige Höhe des Fensters */
+.ls-bahnen { display: flex; flex-direction: column; border-top: 1px solid var(--linie); flex: 0 0 auto; }
+.ls-bahn { display: grid; grid-template-columns: 8px 140px minmax(0, 1fr) auto; gap: 8px; align-items: center; height: 32px; box-sizing: border-box; border-bottom: 1px solid var(--linie); white-space: nowrap; }
+.ls-bahn b { font: 600 13px var(--titel); overflow: hidden; text-overflow: ellipsis; }
+.ls-bahn .p { width: 8px; height: 8px; border-radius: 50%; background: var(--sehrleise); } .ls-bahn .p.g { background: var(--gruen); }   /* A2381: Lämpchen */
+.ls-bahn .wort { color: var(--leise); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; }
+.ls-bahn small { color: var(--sehrleise); font-size: 12px; }
+.ls-mr-test { flex: 0 0 auto; font: 12px/1.6 var(--mono); color: var(--leise); border: 1px solid var(--linie); border-radius: 4px; padding: 6px 8px; overflow: hidden; }
+.ls-mr-test b { display: block; font: 600 13px var(--titel); color: var(--tinte); margin-bottom: 2px; }
+.ls-mr-test div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ls-mr-log { font-size: 12.5px; line-height: 1.7; flex: 1 1 auto; min-height: 0; overflow: auto; }
 @media (max-width: 760px) {
   .ls-amw-reihe { grid-template-columns: minmax(0, 1fr); }                    /* nicht 1fr: sonst schiebt die einzeilige Kette die Spalte breiter als das Handy */
   .ls-amw, .ls-amw.platz { height: 408px; }                                    /* 5 Zeilen; A2385: ohne Textzeile, Kette zweizeilig */
   .ls-herz-liste li { grid-template-columns: 44px minmax(0, 1fr); } .ls-herz-liste .bezug, .ls-herz-liste .art { display: none; }
   .ls-herz-liste.sek li { grid-template-columns: 62px minmax(0, 1fr); }
-  .ls-bahnen { grid-template-columns: 1fr 1fr; }
+  .ls-bahn { grid-template-columns: 8px 110px minmax(0, 1fr) auto; }
   .ls-kette { gap: 3px; } .ls-kette .ls-pfeil { display: none; }               /* Bilder L5173: am Handy „Bün…“, „Fre…“ – ganze Wörter statt Pfeilen */
   .ls-kette { flex-wrap: wrap; align-content: flex-start; row-gap: 4px; height: 60px; }   /* A2385: „Bündeln · 4 Pakete“ – zwei feste Zeilen, nichts rückt */
   .ls-glied { padding: 4px 7px; letter-spacing: 0; font-size: 12px; }

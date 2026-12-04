@@ -981,6 +981,7 @@ async function aufgabeDialog(id) {
       fragenStand(nOffen, a.fragen.length))) : null,
     a.auftrag ? el("div", { class: "au-auftrag" }, markdown(a.auftrag)) : null,
     a.wartet_auf && offen ? el("p", { class: "bernstein-text" }, "⇢ " + a.wartet_auf) : null,
+    (u => u ? el("div", { class: "au-block au-urteil" }, urteilZeile(u)) : null)((zustand.start?.aufgaben_zur_abnahme || []).find(x => x.id === a.id)),   /* A2389: das Urteil steht hier, nicht in „Fragen“ */
     eingriffePaket(a, () => { hg.remove(); aufgabeDialog(a.id); }),                                               /* A2159 */
     block(t("au_wartegruende"), a.wartegruende.length, a.wartegruende.map(w => el("div", { class: "au-zeile" + (w.erledigt_utc ? " sehrleise" : "") },
       (w.erledigt_utc ? "✓ " : "⇢ ") + grundText(w.bezug) + ` · ${w.angelegt_von} ${zeit(w.angelegt_utc)}` + (w.erledigt_utc ? ` · ${w.erledigt_durch || ""}` : "")))),
