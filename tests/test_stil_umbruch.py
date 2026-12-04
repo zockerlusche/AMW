@@ -7,7 +7,7 @@ import unittest
 from amw import kern
 from tests.rundgang import Rundgang
 
-WORT = "/".join(["COOKING", "HEALING", "MUSIC", "TEACHING", "INVENTING", "READING", "WRITING", "SINGING", "DANCING", "X"])[:80]
+WORT = ("/".join(["COOKING", "HEALING", "MUSIC", "TEACHING", "INVENTING", "READING", "WRITING", "SINGING", "DANCING"]) * 2)[:80]
 DLG = "[...document.querySelectorAll('.dialog-hg .karte')].at(-1)"
 
 
