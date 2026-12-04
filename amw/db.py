@@ -267,7 +267,7 @@ def nur_projekt(pfad, pid):
                     k.execute(f'DELETE FROM "{t}" WHERE projekt_id IS NOT NULL AND projekt_id != ?', (pid,))
             verweise = []
             for t in tabellen:
-                pflicht = {r[1]: bool(r[3]) for r in k.execute(f'PRAGMA table_info("{t}")')}
+                pflicht = {r[1]: bool(r[3] or r[5]) for r in k.execute(f'PRAGMA table_info("{t}")')}   # A2409: Primärschlüssel nie leeren
                 for fk in k.execute(f'PRAGMA foreign_key_list("{t}")').fetchall():
                     verweise.append((t, fk[3], fk[2], fk[4] or "id", pflicht.get(fk[3], False)))
             while True:
