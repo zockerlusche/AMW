@@ -4,6 +4,13 @@ async function kopfAktualisieren() {                    /* A1907: Kopfzeile imme
   await kopfLaden();
   if (nr !== wechselNr) return veraltet();
 }
+function kopfUngeplant(agenten) {
+  /* A2389 (TL #39446): wer läuft, ohne zu sollen – Chat-Agenten nie (im Chat, keine Sitzung erwartet, wie A2385); mit Namen, Klick öffnet den Agenten */
+  const x = (agenten || []).filter(a => a.soll !== "an" && a.zustand === "aktiv" && !a.chat && a.arbeitsweise !== "chat");
+  const zeichen = (text, titel, tun) => el("span", { class: "signal knopflich", title: titel, onclick: tun }, el("span", { class: "punkt bernstein" }), text);
+  if (x.length > 2) return [zeichen(t("s_ungeplant_n", { n: x.length }), x.map(a => a.kennung).join(", "), zurSteuerung)];
+  return x.map(a => zeichen(t("s_ungeplant", { name: a.kennung }), t("s_ungeplant_tip"), () => agentDialog(a.kennung)));
+}
 async function kopfLaden() {
   try {
     const d = await abrufen("/api/start"); zustand.start = d; zustand.startFehler = null;
@@ -12,7 +19,6 @@ async function kopfLaden() {
       spracheGewaehlt = true; sprache = d.sprache_vorgabe; feste_texte(); if (zustand.sicht) zeige(zustand.sicht, true); }   /* A1907: neu zeichnen, kein Wechsel */
     const wv = d.online?.web_version;
     $("#version").textContent = d.version ? `v${d.version}` + (wv && wv !== d.version ? ` · Web v${wv}` : "") : "";
-    const extra = d.agenten.filter(a => a.soll !== "an" && a.zustand === "aktiv").length;     /* laufen, ohne zu sollen */
     const sp = d.speicher.frei;
     $("#signale").replaceChildren(...[
       d.online ? (d.online.pc_frisch && !d.online.briefkasten ? null : el("span", { class: "signal" }, el("span", { class: "punkt " + (d.online.pc_frisch ? "gruen" : "bernstein") }),
@@ -21,7 +27,7 @@ async function kopfLaden() {
             el("span", { class: "punkt " + f }), t({ gruen: "s_dienst", bernstein: "s_dienst", rot: "s_dienst_stoerung", "": "s_dienst_aus" }[f])); })(),
       /* A2014 (Kleinprobe A2010, D1429): keine zweite Statusleiste – Agenten und Speicher stehen im Leitstand (Ressourcen); hier nur,
          was vom Normalfall abweicht */
-      extra ? el("span", { class: "signal" }, el("span", { class: "punkt bernstein" }), t("s_extra", { n: extra })) : null,
+      ...kopfUngeplant(d.agenten),
       sp != null && sp < 8 ? el("span", { class: "signal", title: pcHinweis() }, el("span", { class: "punkt bernstein" }), t("s_speicher", { n: Math.round(sp) })) : null,
       /* Steuern geschieht in der Steuerung (Leitstand, unter den Agenten); hier steht nur, was vom Normalfall abweicht – Klick führt hin */
       d.halt.length ? el("span", { class: "signal knopflich", title: t("ls_hin"), onclick: zurSteuerung }, el("span", { class: "punkt rot" }), t("halt_an")) : null,
