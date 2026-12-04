@@ -102,6 +102,23 @@ class Seitenwechsel(Rundgang):
                 self.bleibt("Nachrichten", ".nr-eintrag")
                 self.tab.js("window.__langsam = false")
 
+    def test_oeffnen_wartet_auf_die_erste_sicht(self):
+        """A2359 (L5376, test_a2118_entwurf_warten 4×): oeffnen() kam schon bei readyState „complete“ zurück, die erste Sicht
+        rief das Laden aber erst nach /api/projekte und dem Kopf. Ein stilles zeige() des Tests in dieser Lücke zählt nicht als
+        Wechsel – das erste Laden zeichnete danach „start“ darüber (Adresse #start, Leitstand statt Projektweg). Hier antwortet
+        /api/projekte beim ersten Laden langsam; die Seite, die der Test danach still zeigt, bleibt."""
+        kennung = self.tab.senden("Page.addScriptToEvaluateOnNewDocument", source="window.__langsamWeg = '/api/projekte'")
+        try:
+            for g in ("pc", "handy"):
+                with self.subTest(g=g):
+                    self.groesse(g)
+                    self.oeffnen("start")
+                    self.tab.js("window.__langsamWeg = null; void zeige('themen', true)")
+                    self.warten("document.querySelector('.th-liste .th-zeile')")
+                    self.bleibt("Themen", ".th-liste .th-zeile")
+        finally:
+            self.tab.senden("Page.removeScriptToEvaluateOnNewDocument", identifier=(kennung or {}).get("identifier", ""))
+
     def test_reiter_wechsel_waehrend_der_vorige_laedt(self):
         """Arbeit: „Listen“ lädt langsam, sofort „Eingang“ (Pool) – das Listen-Ergebnis hängt sich nicht an (A1903-Verdacht)."""
         for g in ("pc", "handy"):
