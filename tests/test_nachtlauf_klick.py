@@ -190,6 +190,24 @@ class Neustart(Basis):
         self.assertEqual(ereignisse[0]["vorher"], [{"sha": "a" * 40, "lauf": lid, "rc": None, "fehler": None}])
         self.assertFalse(nachtlauf.faellig(self.con, self.pid, zeit(3, 30)))
 
+    def test_zweiter_versuch_ueber_den_echten_weg_im_faden(self):
+        """P1230: runde() → im_hintergrund() → rechnen() im Faden – der eigene, lebende Faden ist kein laufender erster Versuch."""
+        lid = self.lauf("abgebrochen")
+        self.abgebrochen()
+        with mock.patch.dict(nachtlauf._FADEN, {"faden": None}), \
+                mock.patch.object(nachtlauf.kern, "projekt_ordner", return_value=self.ordner.name), \
+                mock.patch("amw.buendel.baum_auf"), mock.patch("amw.buendel._git", return_value=(0, "c" * 40)), \
+                mock.patch("amw.buendel.gesamtlauf_rechnen", return_value=(0, 12, None)):
+            zeilen = nachtlauf.runde(self.con, os.path.join(self.ordner.name, "amw.db"), zeit(3))
+            nachtlauf._FADEN["faden"].join(30)
+            self.assertFalse(nachtlauf._FADEN["faden"].is_alive())
+        self.assertEqual(zeilen, [f"Klick-Test der Nacht gestartet (Projekt {self.pid})"])
+        ereignisse = nachtlauf._ereignisse(self.con, self.pid)
+        self.assertEqual(len(ereignisse), 1)                                                  # genau ein Ereignis der Nacht
+        self.assertEqual((ereignisse[0]["rc"], ereignisse[0]["lauf"]), (0, 12))
+        self.assertEqual(ereignisse[0]["vorher"], [{"sha": "a" * 40, "lauf": lid, "rc": None, "fehler": None}])
+        self.assertFalse(nachtlauf.faellig(self.con, self.pid, zeit(3, 30)))
+
     def test_nach_zwei_versuchen_keiner_mehr_und_lief_nicht_nennt_beide(self):
         self.abgebrochen(lauf=5)
         self.rechnen(zeit(3), rc=None, lid=12)                                                # auch der zweite rechnete nicht
