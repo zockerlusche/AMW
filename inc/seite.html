@@ -144,6 +144,7 @@ h2::after { content: ""; flex: 1; height: 1px; background: var(--linie); }
 nav .fuss .version { width: 100%; font: 11px var(--mono); color: var(--sehrleise); letter-spacing: 0; }
 .einst { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; max-width: 980px; }
 main { overflow-wrap: break-word; }   /* lange Pfade/Adressen brechen um statt über den Rand (A1707) */
+:is(.dialog-hg, .karte) :is(h1, h2, h3, h4) { overflow-wrap: anywhere; }   /* A2365: Dialoge hängen außerhalb von main; lange Wörter und Ketten mit „/“ im Titel brechen um */
 .einst > * { min-width: 0; }   /* sonst zieht die breite Agenten-Tabelle alle Karten über den Handy-Rand */
 .einst .karte { padding: 16px 18px; }
 .einst h3, .dialog > h3 { font: 600 15px var(--titel); letter-spacing: .08em; text-transform: uppercase; margin: 0 0 10px; }
@@ -2090,6 +2091,26 @@ const ablage = k => projekt ? `${k}:${projekt}` : k;
 const wer = k => k === "AMW" ? t("absender_system") : k;
 const gemerkt = k => { try { return localStorage.getItem(ablage(k)) ?? localStorage.getItem(k); } catch (e) { return null; } };
 const $ = (s, w = document) => w.querySelector(s);
+/* A2350 (TH177 P4b-3): Kennungen A, TH, F, B, D anzeigen – EINE Stelle. Projekte mit nummern=je_projekt zählen ab 1; die Karte
+   intern → Nummer im Projekt kommt mit /api/start (A2344, wie bogen_nr für M). Gespeichert, gesendet, verglichen und geöffnet
+   wird immer die interne id. Ohne Karte (AMW …) und für Zeilen anderer Projekte bleibt die id stehen – wie bisher. */
+const nrKarte = art => zustand.start?.nummern?.[art];
+const kennung = (art, id) => art + (nrKarte(art)?.[id] ?? id);
+const refZeigen = ref => { const m = /^(TH|[AFBD])(\d+)$/.exec(ref || ""); return m ? kennung(m[1], m[2]) : ref; };
+/* Ein Text vom Server (Titel, Nachricht …): jede interne id dieses Projekts → Nummer im Projekt; ohne Karte unverändert. el()
+   schickt jeden Text hierdurch. Was schon eine Nummer im Projekt ist, bleibt: eine Zahl, die zugleich Nummer einer anderen Zeile
+   ist, wird nie umgeschrieben (nur möglich, wenn die ids eines Projekts klein sind – dann lieber die id als eine falsche Nummer). */
+const nrText = s => {
+  if (typeof s !== "string" || !zustand?.start?.nummern || !/(TH|[AFBD])\d/.test(s)) return s;
+  return s.replace(/(^|[^\p{L}\d_#&./-])(TH|[AFBD])(\d+)(?![\p{L}\d_]|[.,]\d)/gu, (g, v, art, n) => {
+    const k = nrKarte(art), z = k?.[n];
+    return z === undefined || (z !== +n && Object.values(k).includes(+n)) ? g : v + art + z; });
+};
+/* Nummer im Projekt → interne id (null: gibt es nicht); ohne Karte ist die Nummer die id */
+const nrId = (art, nr) => { const k = nrKarte(art); if (!k) return +nr; const id = Object.keys(k).find(i => k[i] === +nr); return id ? +id : null; };
+/* Eingabe (Suche): „A3“ → „A2401“, wenn es A3 im Projekt gibt; alles andere bleibt, wie es ist */
+const refEin = s => { const m = /^\s*(TH|[AFBD])\s*(\d+)\s*$/i.exec(s || ""), art = m && m[1].toUpperCase();
+  if (!m || !nrKarte(art)) return s; const id = nrId(art, m[2]); return id ? art + id : s; };
 
 /* --- Sprachen: alle festen Texte der Oberfläche; Inhalte aus der Datenbank bleiben in ihrer Sprache. --- */
 const TEXTE = {
@@ -3284,7 +3305,8 @@ function el(tag, attr, ...kinder) {
     else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
     else e.setAttribute(k, v === true ? "" : v);
   }
-  for (const k of kinder.flat()) if (k != null && k !== false) e.append(k instanceof Node ? k : document.createTextNode(String(k)));
+  const roh = tag === "textarea";              /* A2350: Text zum Bearbeiten bleibt, wie er gespeichert ist; sonst Nummern im Projekt */
+  for (const k of kinder.flat()) if (k != null && k !== false) e.append(k instanceof Node ? k : document.createTextNode(roh ? String(k) : nrText(String(k))));
   return e;
 }
 const gebiet = () => (sprache === "en" ? "en-GB" : "de-DE");
@@ -4462,7 +4484,7 @@ function deltaZeile(e) {
   const offen = (zustand.fdDeltaOffen ||= new Set());                /* TH156 Regel 10: bleibt im Takt aufgeklappt */
   const mehr = el("div", { class: "fd-delta-mehr", hidden: !offen.has(e.id) },
     ...liste(t("fd_delta_neu"), d.neu), ...liste(t("fd_delta_aendern"), d.aendern), ...liste(t("fd_delta_verwerfen"), d.verwerfen),
-    ...liste(t("fd_delta_nacharbeit"), d.nacharbeit.map(x => (x.aufgabe ? `A${x.aufgabe} ` : "") + x.titel + (x.grund ? " – " + x.grund : ""))),
+    ...liste(t("fd_delta_nacharbeit"), d.nacharbeit.map(x => (x.aufgabe ? kennung("A", x.aufgabe) + " " : "") + x.titel + (x.grund ? " – " + x.grund : ""))),
     el("a", { class: "verweis", onclick: () => fdOeffnen(e) }, t("fd_delta_ansehen")));
   const z = el("div", { class: "ue-zeile fd-zeile fd-delta-zeile", "data-art": e.art, "data-id": e.id, role: "button", tabindex: "0", "aria-expanded": String(offen.has(e.id)) },
     el("span", { class: "ref" }, e.id), el("span", { class: "ue-text" }, el("b", {}, titel), mehr),
@@ -4481,7 +4503,7 @@ function urteilZeile(x) {
     await einmalTun("urteil/" + x.id, async () => { const r = await schicken("/api/aufgabe/abnehmen", { aufgabe: x.id, ja, grund }); toast(t(r.text === "fertig" ? "ua_ok" : "ua_ok_zurueck", { a: x.id }));
       zeige(zustand.sicht, true); }); };
   const g = t("ua_" + x.grund_art, { r: x.grund_ref }) + (x.offen.length ? " · " + t(x.offen.length === 1 ? "ua_offen1" : "ua_offen", { n: x.offen.length }) : "");
-  return el("div", { class: "ue-zeile ua-zeile", "data-aufgabe": x.id }, el("span", { class: "ref" }, `A${x.id}`),
+  return el("div", { class: "ue-zeile ua-zeile", "data-aufgabe": x.id }, el("span", { class: "ref" }, kennung("A", x.id)),
     el("span", { class: "ue-text" }, el("b", {}, x.pruefpunkt && x.davor ? t("ua_pruefpunkt_nach", { x: x.davor }) : t(x.pruefpunkt ? "ua_pruefpunkt" : "ua_bereit", { x: x.titel })), " ", el("span", { class: "leise" }, g)),   /* A2096 */
     API ? el("span", { class: "sehrleise" }, t("ua_nur_pc")) : el("span", { class: "sv-knoepfe" },
       el("button", { class: "klein-knopf ue-knopf", type: "button", onclick: () => tun(true) }, t("ua_ja")),
@@ -4580,7 +4602,7 @@ function fdUeberarbeitet(liste, d) {
   return el("div", { class: "ue-gruppe fd-gruppe fd-grau", "data-art": "ueberarbeitet" }, el("h4", {}, t("fd_ueberarbeitet"), el("b", {}, String(liste.length))),
     liste.map(e => {
       const z = el("div", { class: "ue-zeile fd-zeile", "data-art": e.art, "data-id": e.id, role: "button", tabindex: "0" },
-        el("span", { class: "ref" }, e.id), el("span", { class: "ue-text" }, e.titel), el("span", { class: "etikett" }, t("fd_wird_ueberarbeitet")));
+        el("span", { class: "ref" }, refZeigen(e.id)), el("span", { class: "ue-text" }, e.titel), el("span", { class: "etikett" }, t("fd_wird_ueberarbeitet")));
       z.addEventListener("click", () => fdOeffnen(e)); z.addEventListener("keydown", x => { if (x.key === "Enter") fdOeffnen(e); });
       return fdMitEmpfehlung(e, d, z);
     }));
@@ -4603,7 +4625,7 @@ function fdZeile(e, d) {
   if (e.art === "plan" && e.start && e.was === "starten") return msStartZeile(e);                 /* A2353 */
   if (e.art === "aenderung" && e.delta) return deltaZeile(e);                                       /* A2353 Punkt 7 */
   const z =el("div", { class: "ue-zeile fd-zeile", "data-art": e.art, "data-id": e.id, role: "button", tabindex: "0" },
-    el("span", { class: "ref" }, e.id), el("span", { class: "ue-text" }, e.titel),
+    el("span", { class: "ref" }, refZeigen(e.id)), el("span", { class: "ue-text" }, e.titel),
     e.blockiert ? el("span", { class: "etikett bernstein" }, t("blockiert"))                       /* wie Kleinprobe D1413: blockiert oder seit wann */
       : el("span", { class: "ue-frage-zeit", title: t("fd_was_" + e.was) === "fd_was_" + e.was ? "" : t("fd_was_" + e.was) }, e.seit_utc ? fdSeit(e.seit_utc) : ""));
   const tun = () => e.art === "frage" ? fdFrage(e, z) : fdOeffnen(e);
@@ -4622,7 +4644,7 @@ const FD_BEANTWORTET_TAGE = 30;
 /* A2291: dazu bewusst geparkte Meilensteine und Pakete mit ihrem Grund (d.fuer_dich.geparkt) – sie stehen nicht oben */
 function fdGeparktZeile(e, d) {
   const z = el("div", { class: "ue-zeile fd-zeile fd-geparkt", "data-art": e.art, "data-id": e.id, role: "button", tabindex: "0" },
-    el("span", { class: "ref" }, e.id), el("span", { class: "ue-text" }, e.titel));
+    el("span", { class: "ref" }, refZeigen(e.id)), el("span", { class: "ue-text" }, e.titel));
   z.addEventListener("click", () => fdOeffnen(e)); z.addEventListener("keydown", x => { if (x.key === "Enter") fdOeffnen(e); });
   return fdMitEmpfehlung(e, d, z);
 }
@@ -4664,7 +4686,7 @@ async function fdZeigen(ref, offen) {
   const det = document.querySelector("#fuer-dich .fd-mehr");
   if (!det) return refInsBild(ref);
   det.open = true;
-  const k = [...det.querySelectorAll(".karte .ref")].find(x => x.textContent === ref)?.closest(".karte");
+  const k = [...det.querySelectorAll(".karte .ref")].find(x => x.textContent === refZeigen(ref))?.closest(".karte");
   if (!k) return refInsBild(ref);
   k.scrollIntoView({ block: "center" }); k.classList.remove("blink"); void k.offsetWidth; k.classList.add("blink");
   return true;
@@ -4717,7 +4739,7 @@ async function sichtStart() {
         el("div", {}, [z.boegen_fertig ? t("seit_boegen", { n: z.boegen_fertig }) : null, t("seit_erledigt", { n: z.erledigt }),
           t("seit_laeufe", { n: z.laeufe }), t("seit_pruefungen", { g: z.gruen, r: z.rot }), t("seit_fragen", { n: z.fragen_neu }),
           z.beschluesse ? t("seit_beschluesse", { n: z.beschluesse }) : null].filter(Boolean).join(" · ")),
-        z.highlights.length ? el("div", { class: "sehrleise" }, z.highlights.slice(0, 3).map(h => `A${h.id} ` + (h.titel.length > 60 ? h.titel.slice(0, 60) + " …" : h.titel)).join(" · ")) : null,
+        z.highlights.length ? el("div", { class: "sehrleise" }, z.highlights.slice(0, 3).map(h => `${kennung("A", h.id)} ` + (h.titel.length > 60 ? h.titel.slice(0, 60) + " …" : h.titel)).join(" · ")) : null,
         el("span", { style: "display:flex;gap:8px;margin-top:4px" },
           el("button", { class: "klein-knopf", type: "button", onclick: () => zeige("verlauf") }, t("seit_verlauf")),
           el("button", { class: "klein-knopf", type: "button", onclick: () => { try { sessionStorage.setItem("amw-seit", ""); } catch (e) {} band.remove(); } }, t("seit_weg"))));
@@ -4976,7 +4998,7 @@ function aufwandAbschnitt(d) {
   const kopf = el("h4", {}, t("k_aufwand_titel"));
   if (!w) return el("section", { class: "abschnitt" }, kopf, el("div", { class: "sehrleise leer-klein" }, t("k_aufwand_leer"),
     eingestellt ? el("div", {}, eingestellt) : null), empfehlungZeile(d));
-  const zeile = x => el("div", { class: "au-zeile" }, el("a", { class: "verweis", onclick: () => aufgabeDialog(x.id) }, `A${x.id}`), " ",
+  const zeile = x => el("div", { class: "au-zeile" }, el("a", { class: "verweis", onclick: () => aufgabeDialog(x.id) }, kennung("A", x.id)), " ",
     el("b", { class: "mono" }, dollar(x.usd)), el("span", { class: "sehrleise" }, x.modelle.length ? ` · ${x.modelle.join(", ")}` : ""), " ", x.titel);
   return el("section", { class: "abschnitt" }, kopf,
     el("div", {}, [w.median != null ? t("k_aufwand_median", { x: dollar(w.median), n: w.n }) : null, eingestellt].filter(Boolean).join(" · ")),
@@ -5139,7 +5161,7 @@ async function agentDialog(kennung, reiter) {
   let d; try { d = await abrufen("/api/agent?kennung=" + encodeURIComponent(kennung)); } catch (e) { toast(t("fehler", { x: e.message }), true); return; }
   /* Ein Eintrag = eigener Block: Kopfzeile (Nummer, Kennzeichen, Zeit), darunter der Text; farbiger Rand nach Art/Status */
   const eintrag = (art, ref, etikett, meta, text, zusatz, post) => el("div", { class: "eintrag " + art },
-    el("div", { class: "eintrag-kopf" }, el("span", { class: "ref" }, ref), etikett ? el("span", { class: "etikett" }, etikett) : null,
+    el("div", { class: "eintrag-kopf" }, el("span", { class: "ref" }, refZeigen(ref)), etikett ? el("span", { class: "etikett" }, etikett) : null,
       meta ? el("span", { class: "sehrleise eintrag-meta" }, meta) : null, post ? postKnopf(ref, `${ref} ${String(text).slice(0, 50)}`, d.kennung) : null),
     el("div", { class: "eintrag-text" }, text), zusatz ? el("div", { class: "sehrleise eintrag-zusatz" }, zusatz) : null);
   const abschnitt = (titel, liste, bauen, leer) => el("section", { class: "abschnitt" },
@@ -5285,7 +5307,7 @@ async function sichtNachrichten() {
   const bezuege = [...new Map([...d.gesendet, ...d.eingang].filter(x => x.bezug).map(x => [x.bezug.kuerzel, x.bezug.text])).entries()].sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }));
   const filter = el("div", { class: "nr-filter" },
     bezuege.length ? el("select", { "data-filter": "1", onchange: e => { bezugWahl = e.target.value; zeichnen(); } }, el("option", { value: "" }, t("nr_alle_bezuege")),
-      bezuege.map(([k, txt]) => el("option", { value: k }, txt.length > 48 ? txt.slice(0, 47) + "…" : txt))) : null,
+      bezuege.map(([k, txt]) => el("option", { value: k }, (txt = nrText(txt)).length > 48 ? txt.slice(0, 47) + "…" : txt))) : null,
     el("select", { "data-filter": "1", onchange: e => { agent = e.target.value; zeichnen(); } }, el("option", { value: "" }, t("nr_alle_agenten")), agenten.map(a => el("option", { value: a }, wer(a)))),
     el("label", { class: "leise" }, el("input", { type: "checkbox", "data-filter": "1", class: "nr-nur-offen", onchange: e => { nurOffen[reiter] = e.target.checked; zeichnen(); } }), " ", el("span", { class: "nr-nur-text" }, t("nr_nur_offen"))),
     el("input", { "data-filter": "1", placeholder: t("nr_suchen"), oninput: e => { such = e.target.value.toLowerCase(); zeichnen(); } }),
@@ -5453,7 +5475,7 @@ async function sichtTeamchat() {
       el("div", { class: "nr-kopf" }, mehrere ? projektMarke(x.projekt) : null, el("span", { class: "etikett" }, t("art_" + x.art) || x.art), el("b", {}, x.von), " → ", el("b", {}, x.an.join(", ") || "–"),
         x.bezug ? el("button", { class: "nr-chip", type: "button", title: t("nr_bezug_h"), onclick: () => {
           if (x.projekt && x.projekt !== projekt) { try { localStorage.setItem(`amw-sicht:${x.projekt}`, "teamchat"); } catch (_) {} projektWechseln(x.projekt); return; }   /* Bezug aus einem anderen Projekt: dorthin */
-          bezugOeffnen(x.bezug); } }, x.bezug.text) : null,
+          bezugOeffnen(x.bezug); } }, nrText(x.bezug.text)) : null,
         el("span", { class: "nr-zeit" }, zeit(x.zeit_utc))),
       el("div", { class: "nr-kurz" }, refs(x, x.kurz)),
       x.text ? el("details", { class: "tc-text" }, el("summary", {}, t("tc_mehr")), el("div", { style: "white-space:pre-wrap" }, refs(x, x.text))) : null))
@@ -5504,7 +5526,7 @@ function nachrichtDialog(an, mit = {}) {
     el("div", { class: "karte dialog" }, el("h3", {}, an ? t("nachricht_an", { x: an }) : t("nr_schreiben")),
       mit.projekt && mit.projekt !== projekt ? el("div", { class: "leise" }, projektMarke(mit.projekt)) : null,
       wahl ? el("div", { class: "feld" }, el("label", {}, t("nr_an")), el("div", {}, wahl)) : null,
-      mit.bezug ? el("div", { class: "nr-bezug-zeile" }, el("span", { class: "leise" }, t("nr_bezug") + " "), el("span", { class: "nr-chip" }, mit.bezugText || mit.bezug)) : null, art, kurz, text,
+      mit.bezug ? el("div", { class: "nr-bezug-zeile" }, el("span", { class: "leise" }, t("nr_bezug") + " "), el("span", { class: "nr-chip" }, nrText(mit.bezugText) || refZeigen(mit.bezug))) : null, art, kurz, text,
       el("div", { class: "aktionen" }, el("button", { class: "knopf haupt", type: "button", onclick: async () => {
         if (!kurz.value.trim()) { toast(t("text_fehlt"), true); return; }
         try { const r = await schicken("/api/nachricht", { an: an || wahl.value, art: art.value, kurz: kurz.value.trim(), text: text.value.trim(),
@@ -5526,7 +5548,7 @@ function freigabenListe() {
       el("p", { class: "leise", style: "margin:0;font-size:12.5px" }, specWer({ ...s, status: "vorgelegt" }).slice(3)),
       el("div", { class: "sehrleise", style: "margin-top:6px" }, t("f_freigabe_weg")))),
     ...pw.plaene.map(p => el("div", { class: "karte klickbar", onclick: () => zuSchritt(p.id, null) },
-      el("div", { class: "meta" }, el("span", { class: "ref" }, `A${p.id}`), el("span", { class: "etikett bernstein" }, t("pl_freigabe_noetig"))),
+      el("div", { class: "meta" }, el("span", { class: "ref" }, kennung("A", p.id)), el("span", { class: "etikett bernstein" }, t("pl_freigabe_noetig"))),
       el("p", {}, t("pl_plan_frei", { a: p.id, x: p.titel, ag: p.agent || "–" })),
       el("div", { class: "sehrleise", style: "margin-top:6px" }, t("f_freigabe_weg"))))];
   return karten;
@@ -5534,7 +5556,7 @@ function freigabenListe() {
 function erledigtKarte(f) {
   const antwort = f.status === "verworfen" ? t("f_verworfen") : f.antwort_art === "option"
     ? `${f.antwort}${f.option_text ? " – " + f.option_text : ""}` : (f.antwort || "–");
-  return el("div", { class: "karte" }, el("div", { class: "meta", style: "display:flex;gap:8px;flex-wrap:wrap" }, el("span", { class: "ref" }, `F${f.id}`), el("span", {}, t("von", { x: f.von })),
+  return el("div", { class: "karte" }, el("div", { class: "meta", style: "display:flex;gap:8px;flex-wrap:wrap" }, el("span", { class: "ref" }, kennung("F", f.id)), el("span", {}, t("von", { x: f.von })),
       f.antwort_utc ? el("span", { class: "sehrleise" }, t("f_beantwortet_am", { x: zeit(f.antwort_utc) })) : null),
     el("p", { style: "margin:4px 0" }, el("b", {}, f.kurz)), el("p", { class: "leise", style: "margin:0" }, el("b", {}, t("f_antwort") + " "), antwort));
 }
@@ -5595,18 +5617,18 @@ function frageKarte(f) {
       karte.classList.add("weg"); setTimeout(() => karte.remove(), 320); });
   }
   karte.append(...[                                                        // DOM-append schriebe null als Text
-    el("div", { class: "meta" }, el("span", { class: "ref" }, `F${f.id}`), t("von", { x: f.von }), el("span", { class: "sehrleise" }, `${zeit(f.zeit_utc)} · ${seit(f.zeit_utc)}`),
+    el("div", { class: "meta" }, el("span", { class: "ref" }, kennung("F", f.id)), t("von", { x: f.von }), el("span", { class: "sehrleise" }, `${zeit(f.zeit_utc)} · ${seit(f.zeit_utc)}`),
       f.blockiert ? el("span", { class: "etikett rot" }, t("blockiert_arbeit")) : null,
-      f.aufgabe_id ? el("span", { class: "etikett" }, `A${f.aufgabe_id}`) : null,
+      f.aufgabe_id ? el("span", { class: "etikett" }, kennung("A", f.aufgabe_id)) : null,
       f.wartet_auf_fragesteller ? el("span", { class: "etikett bernstein" }, t("wartet_auf_x", { x: f.von })) : null,
       f.geparkt_utc ? el("span", { class: "etikett" }, t("f_geparkt_etikett", { z: zeit(f.geparkt_utc), x: f.geparkt_von === "Entwickler" ? t("du") : f.geparkt_von })) : null),
     el("h3", {}, f.kurz),
     (f.haelt || []).length ? el("div", { class: "haelt" }, f.haelt.map(x => el("span", { class: "etikett rot", title: x.titel },
-      t("f_haelt", { a: `A${x.id}`, x: x.agent || "–", z: zeit(x.seit) })))) : null,
+      t("f_haelt", { a: kennung("A", x.id), x: x.agent || "–", z: zeit(x.seit) })))) : null,
     f.worum ? el("p", { class: "worum" }, f.worum) : null,
     (f.dokumente || []).length ? el("div", { class: "dk-anhaenge" }, f.dokumente.map(x => el("button", { class: "dk-anhang", type: "button", onclick: () => dokumentDialog(x.id) },
       [".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"].includes(x.endung) && (!API || x.online) ? el("img", { src: dokUrl(x.id), alt: "", loading: "lazy", onerror: e => e.target.remove() }) : null,
-      `D${x.id} · ${x.titel}`))) : null].filter(Boolean));
+      `${kennung("D", x.id)} · ${x.titel}`))) : null].filter(Boolean));
   /* Varianten (amw frage neu --anhang A=…): groß ansehen per Klick, gewählt wird unten wie immer */
   const varianten = echteOptionen.filter(o => o.anhang);
   if (varianten.length) {
@@ -5647,7 +5669,7 @@ function frageKarte(f) {
       : el("button", { class: "knopf", type: "button", "data-h": "parken", title: t("f_parken_tipp"), onclick: () => parken(true) }, t("f_parken")),
     meldung));
   if (f.vorgeschichte.length) karte.append(el("details", { class: "vor" }, el("summary", {}, t("vorgeschichte", { n: f.vorgeschichte.length })),
-    f.vorgeschichte.map(v => el("div", { class: "vor-eintrag" }, el("div", {}, el("span", { class: "ref" }, v.ref), " ", el("span", { class: "sehrleise" }, v.art)),
+    f.vorgeschichte.map(v => el("div", { class: "vor-eintrag" }, el("div", {}, el("span", { class: "ref" }, refZeigen(v.ref)), " ", el("span", { class: "sehrleise" }, v.art)),
       el("div", {}, el("div", {}, v.titel, v.zusatz ? el("span", { class: "sehrleise" }, `  · ${v.zusatz}`) : null, v.zeit ? el("span", { class: "sehrleise" }, `  · ${zeit(v.zeit)}`) : null),
         v.text ? el("div", { class: "text" }, v.text) : null)))));
   /* A2165: gesperrt bleibt die Karte, solange die eigene Antwort noch nicht im Verlauf steht, im Briefkasten unterwegs ist (online)
@@ -5664,14 +5686,14 @@ const FR_GESPERRT = {};                                                   /* Fra
 /* Arbeitsliste je Agent (von oben nach unten, eins nach dem anderen) und der Eingang – ordnen tut der Lead (amw liste) */
 async function arbeitslisten(m, a) {
   let d; try { d = await holen("/api/listen"); } catch (e) { m.append(el("div", { class: "leer" }, String(e))); return; }
-  const q = (a.q || "").toLowerCase(), passt = x => !q || `A${x.id} ${x.titel}`.toLowerCase().includes(q);
+  const q = (a.q || "").toLowerCase(), passt = x => !q || `${kennung("A", x.id)} ${x.titel}`.toLowerCase().includes(q);
   const agenten = d.agenten.filter(g => !a.agent || g.kennung === a.agent);
   m.append(el("p", { class: "leise kurztext", style: "margin:0 0 12px", title: t("aufklappen"), onclick: e => e.currentTarget.classList.toggle("auf") }, t("li_erkl")));
   if (!agenten.length) m.append(el("div", { class: "leer" }, t("li_leer")));
   m.append(el("div", { class: "board listen" }, agenten.map(g => el("div", { class: "spalte" },
     el("h4", {}, g.rolle === "entwickler" ? t("li_deine", { x: g.name || g.kennung }) : g.kennung, el("span", { class: "sehrleise mono" }, g.liste.length)),
     g.liste.filter(passt).map(x => el("div", { class: "karte aufgabe klickbar" + (x.status === "laeuft" ? " in-arbeit" : ""), onclick: () => aufgabeDialog(x.id) },
-      el("div", {}, el("span", { class: "mono sehrleise" }, `${x.pos}.`), " ", el("span", { class: "ref" }, `A${x.id}`),
+      el("div", {}, el("span", { class: "mono sehrleise" }, `${x.pos}.`), " ", el("span", { class: "ref" }, kennung("A", x.id)),
         x.status === "laeuft" ? el("span", { class: "etikett gruen", style: "margin-left:6px" }, t("li_in_arbeit"))
           : x.status === "blockiert" ? el("span", { class: "etikett", style: "margin-left:6px" }, t("sp_blockiert")) : null),
       el("div", { class: "t" }, x.titel.length > 160 ? x.titel.slice(0, 160) + " …" : x.titel),
@@ -5679,7 +5701,7 @@ async function arbeitslisten(m, a) {
         : x.wartet_auf && x.status !== "laeuft" ? el("div", { class: "w" }, "⇢ " + x.wartet_auf.slice(0, 120)) : null))))));
   const pool = d.pool.filter(passt);
   m.append(el("h3", { style: "margin:22px 0 8px" }, t("li_pool"), " ", el("span", { class: "sehrleise mono" }, pool.length), " ", hilfeKnopf("reihenfolge")),
-    pool.length ? el("div", { class: "liste" }, pool.map(x => el("div", { class: "zeile klickbar", onclick: () => aufgabeDialog(x.id) }, el("span", { class: "ref" }, `A${x.id}`),
+    pool.length ? el("div", { class: "liste" }, pool.map(x => el("div", { class: "zeile klickbar", onclick: () => aufgabeDialog(x.id) }, el("span", { class: "ref" }, kennung("A", x.id)),
       el("span", { class: "leise" }, x.agent || "–"), el("span", {}, x.titel)))) : el("div", { class: "leer" }, t("li_pool_leer")));
 }
 async function sichtArbeit() {
@@ -5703,7 +5725,7 @@ async function sichtArbeit() {
     m.append(el("div", { class: "board" }, [["laeuft", "sp_laeuft"], ["wartet", "sp_wartet"], ["blockiert", "sp_blockiert"]].map(([k, titel]) =>
       el("div", { class: "spalte" }, el("h4", {}, t(titel), el("span", { class: "sehrleise mono" }, sp[k].length)),
         sp[k].slice(0, 120).map(x => el("div", { class: "karte aufgabe klickbar", onclick: () => aufgabeDialog(x.id) },
-          el("div", {}, el("span", { class: "ref" }, `A${x.id}`), " ", el("span", { class: "leise" }, x.agent || "–"),
+          el("div", {}, el("span", { class: "ref" }, kennung("A", x.id)), " ", el("span", { class: "leise" }, x.agent || "–"),
             x.einstufung === "keine_prio" ? el("span", { class: "etikett", style: "margin-left:6px" }, t("keine_prio")) : null,
             x.jetzt ? el("span", { class: "etikett gruen", style: "margin-left:6px" }, t("jetzt_bei", { x: x.jetzt })) : null,
             el("span", { class: "sehrleise", style: "float:right;font-size:12px", title: t("geaendert") + " " + zeit(x.geaendert_utc) },
@@ -5711,7 +5733,7 @@ async function sichtArbeit() {
           el("div", { class: "t" }, x.titel.length > 200 ? x.titel.slice(0, 200) + " …" : x.titel),
           x.wartet_auf ? el("div", { class: "w" }, "⇢ " + x.wartet_auf.slice(0, 160)) : null))))));
   } else {
-    m.append(el("div", { class: "liste" }, liste.map(x => el("div", { class: "zeile klickbar", onclick: () => aufgabeDialog(x.id) }, el("span", { class: "ref" }, `A${x.id}`),
+    m.append(el("div", { class: "liste" }, liste.map(x => el("div", { class: "zeile klickbar", onclick: () => aufgabeDialog(x.id) }, el("span", { class: "ref" }, kennung("A", x.id)),
       el("span", { class: "leise" }, x.agent || "–"), el("span", {}, x.titel), el("span", { class: "sehrleise mono" }, zeit(x.fertig_utc || x.angelegt_utc))))));
   }
 }
@@ -5726,7 +5748,7 @@ function pkMerge(m, mg, tun) {
   const offen = mg.pakete.filter(e => !e.freigegeben && !e.fehler);
   const ohneBlick = offen.filter(e => !e.blick);
   const karte = e => el("div", { class: "pk-merge-paket", "data-a": e.aufgabe },
-    el("div", { class: "pk-merge-kopf" }, el("a", { class: "ref", onclick: () => aufgabeDialog(e.aufgabe) }, `A${e.aufgabe}`),
+    el("div", { class: "pk-merge-kopf" }, el("a", { class: "ref", onclick: () => aufgabeDialog(e.aufgabe) }, kennung("A", e.aufgabe)),
       el("b", { class: "pk-titel" }, e.titel), el("span", { class: "mono sehrleise" }, `${e.zweig}@${(e.kopf || "–").slice(0, 8)}`),
       e.freigegeben ? el("span", { class: "etikett gruen" }, t("mg_freigegeben")) : null,
       e.server.length ? el("span", { class: "etikett bernstein", title: e.server.join(", ") }, t("mg_server")) : null,
@@ -5777,7 +5799,7 @@ async function arbeitPakete(m) {
     if (["blockiert", "unklar", "abgebrochen"].includes(x.zustand) && x.letzter_grund) return el("span", { class: "sehrleise" }, x.letzter_grund);
     return null; };
   const zeile = x => el("div", { class: `pk-zeile gruppe-${x.gruppe}`, "data-a": x.id },
-    el("a", { class: "ref", onclick: () => aufgabeDialog(x.id) }, `A${x.id}`),
+    el("a", { class: "ref", onclick: () => aufgabeDialog(x.id) }, kennung("A", x.id)),
     el("span", { class: "pk-titel" }, x.titel),
     el("span", { class: "etikett" }, x.art === "p" ? t("pk_art_p") : t("pk_art_sitzung")),
     el("span", { class: "pk-zustand" }, el("span", { class: "etikett " + PK_GRUPPE[x.gruppe] }, t("pk_g_" + x.gruppe)), " ",
@@ -5856,7 +5878,7 @@ function themenAnsicht(th, q) {
     : x.stand === "aktuell" ? el("span", { class: "etikett gruen" }, t("th_aktuell")) : el("span", { class: "etikett" }, t("th_ohne"));
   return el("div", {}, el("p", { class: "leise", style: "margin:0 0 12px" }, t("th_erkl"), " ", hilfeKnopf("themen")),
     el("div", { class: "themen-raster" }, l.map(x => el("div", { class: "karte thema klickbar", onclick: () => themaDialog(x.id) },
-      el("div", { class: "kopfzeile" }, el("span", { class: "ref" }, `TH${x.id}`), x.stil ? el("span", { class: "etikett gruen" }, t("th_stil")) : null, stand(x)),
+      el("div", { class: "kopfzeile" }, el("span", { class: "ref" }, kennung("TH", x.id)), x.stil ? el("span", { class: "etikett gruen" }, t("th_stil")) : null, stand(x)),
       el("b", {}, x.name),
       el("div", { class: "sehrleise", style: "margin-top:6px" }, t("th_zahlen", { g: x.gilt, p: x.pfleger || "–" })
         + (x.unklar ? " · " + t("th_unklar", { n: x.unklar }) : ""))))));
@@ -5865,7 +5887,7 @@ async function themaDialog(id) {
   let s; try { s = await abrufen("/api/thema?id=" + id); } catch (e) { toast(t("fehler", { x: e.message }), true); return; }
   const z = s.zusammenfassung;
   const bilder = s.dokumente.filter(d => d.vorschau === "bild" && (!API || d.online));
-  dialog(`TH${s.id} · ${s.name}`, el("div", { class: "thema-seite" },
+  dialog(`${kennung("TH", s.id)} · ${s.name}`, el("div", { class: "thema-seite" },
     el("div", { class: "sehrleise" }, (s.stil ? t("th_stil") + " · " : "") + t("th_pfleger", { p: s.pfleger || "–" })),
     el("h3", {}, t("th_gilt_jetzt"), s.stand === "veraltet" ? el("span", { class: "etikett bernstein", style: "margin-left:8px" }, t("th_veraltet", { b: s.veraltet_seit })) : null),
     z ? el("div", {}, el("div", { class: "sehrleise" }, t("th_fassung", { n: z.nr, v: z.von, x: zeit(z.zeit_utc) })), el("div", { class: "md" }, markdown(z.text)))
@@ -5873,11 +5895,11 @@ async function themaDialog(id) {
     bilder.length ? el("div", { class: "thema-bilder" }, bilder.map((d, i) => el("img", { src: dokUrl(d.id), alt: d.titel, title: d.titel,
       onclick: () => bildVollbild(bilder.map(b => ({ id: b.id, titel: b.titel })), i) }))) : null,
     el("h3", {}, t("th_beschluesse", { n: s.gilt.length })),
-    s.gilt.map(b => el("div", { class: "karte wissen-eintrag" }, el("div", { class: "kopfzeile" }, el("span", { class: "ref" }, `B${b.id}`),
+    s.gilt.map(b => el("div", { class: "karte wissen-eintrag" }, el("div", { class: "kopfzeile" }, el("span", { class: "ref" }, kennung("B", b.id)),
       el("b", {}, b.stichwort), el("span", { class: "sehrleise" }, `${zeit(b.zeit_utc)} · ${b.quelle}`), postKnopf(`B${b.id}`, `B${b.id} ${b.stichwort}`)), el("div", { class: "inhalt" }, b.regel))),
-    s.unklar.length ? el("p", { class: "bernstein-text" }, t("th_unklar", { n: s.unklar.length }) + ": " + s.unklar.map(b => `B${b.id}`).join(", ")) : null,
+    s.unklar.length ? el("p", { class: "bernstein-text" }, t("th_unklar", { n: s.unklar.length }) + ": " + s.unklar.map(b => kennung("B", b.id)).join(", ")) : null,
     s.ueberholt.length ? el("details", {}, el("summary", {}, t("th_ueberholt", { n: s.ueberholt.length })),
-      s.ueberholt.map(b => el("div", { class: "sehrleise" }, `B${b.id} ${b.stichwort}` + (b.ersetzt_durch ? ` → B${b.ersetzt_durch}` : "")))) : null,
+      s.ueberholt.map(b => el("div", { class: "sehrleise" }, `${kennung("B", b.id)} ${b.stichwort}` + (b.ersetzt_durch ? ` → ${kennung("B", b.ersetzt_durch)}` : "")))) : null,
     gespraechZu(`T${s.id}`, `T${s.id} ${s.name}`, s.pfleger)));
 }
 /* A1896 (D1319, W2429–W2431): Themen – ein Status je Thema, der Text als Ganzes, nur die gerade möglichen Handlungen.
@@ -5919,7 +5941,7 @@ async function sichtThemen() {
   const zeichneListe = () => links.replaceChildren(...liste.map(x => el("div", {
     class: "th-zeile" + (x.id === offen ? " gewaehlt" : "") + (x.zustand.markiert ? " markiert" : ""), "data-th": x.id,
     onclick: () => { offen = x.id; zustand.themaOffen = x.id; raster.classList.add("offen"); zeichneListe(); zeichneThema(); } },
-    el("span", { class: "th-name" }, el("span", { class: "th-nr" }, `TH${x.id}`), x.name,                          /* A2200: die Nummer, nach der Marcel sucht */
+    el("span", { class: "th-name" }, el("span", { class: "th-nr" }, kennung("TH", x.id)), x.name,                          /* A2200: die Nummer, nach der Marcel sucht */
       x.aenderung ? el("span", { class: "th-aenderung" }, t("th2_aenderung_" + x.aenderung.art, { x: x.aenderung.zeile })
         + (x.aenderung.mehr ? " " + (x.aenderung.mehr === 1 ? t("th2_aenderung_mehr1") : t("th2_aenderung_mehr", { n: x.aenderung.mehr })) : "")) : null,
       ...(x.plan_wartet || []).map(p => el("a", { href: "#", class: "verweis th-plan", "data-m": p.m,                      /* A2200: wartender Plan mit Weg */
@@ -6017,8 +6039,8 @@ function pwWert(d, i) {
     const od = pwDeltaOffen(f);                                                                        /* A2118 */
     if (f.delta_fehler.length && !od.length) { const n = f.delta_fehler.length, teil = f.delta_fehler.filter(x => x.teilweise).length;   /* A2076; A2086: teilweise umgesetzt */
       const wort = teil === n ? "pjw_w_delta_teil" : teil ? "pjw_w_delta_klaeren" : "pjw_w_delta_fehler";
-      return n === 1 ? t(wort + "1", { t: `TH${f.delta_fehler[0].thema}` }) : t(wort + "_n", { n }); }
-    if (od.length) return od.length === 1 ? t("pjw_w_delta1", { t: `TH${od[0].thema}`, p: pwPakete(od[0].karten.length) })   /* A2068 */
+      return n === 1 ? t(wort + "1", { t: kennung("TH", f.delta_fehler[0].thema) }) : t(wort + "_n", { n }); }
+    if (od.length) return od.length === 1 ? t("pjw_w_delta1", { t: kennung("TH", od[0].thema), p: pwPakete(od[0].karten.length) })   /* A2068 */
       : t("pjw_w_delta_n", { n: od.length });
     const z = f.meilensteine.filter(m => m.frei && m.status !== "fertig").at(-1); if (z) return `${pwM(z)} · ${t("pjw_freigegeben")}`;
     return f.naechster ? t("pjw_w_naechster", { m: pwM(f.naechster) }) : "–"; }                     /* A2086: nach der Abnahme steht da, was als Nächstes geplant wird */
@@ -6032,7 +6054,7 @@ function pwWert(d, i) {
   const z = a.filter(x => x.frei).at(-1); return z ? `${pwM(z)} · ${t("pjw_abgenommen")}` : "–";
 }
 /* A2116: die Lage vor der Abnahme in Worten; wartet sie auf die Auslieferung, stehen die Pakete im langen Satz und in der Leiste. */
-const pwPaketListe = x => (x.auslieferung || []).slice(0, 4).map(a => "A" + a).join(", ") + ((x.auslieferung || []).length > 4 ? ` +${x.auslieferung.length - 4}` : "");
+const pwPaketListe = x => (x.auslieferung || []).slice(0, 4).map(a => kennung("A", a)).join(", ") + ((x.auslieferung || []).length > 4 ? ` +${x.auslieferung.length - 4}` : "");
 const pwLage = x => t("pjw_l_" + x.lage);
 const pwLageLang = x => t("pjw_ll_" + x.lage, { x: pwPaketListe(x) });
 const pwStatus = (text, art) => el("span", { class: "pjw-status" + (art ? " " + art : "") }, text);
@@ -6068,7 +6090,7 @@ function pwKonzept(d) {
     el("div", { class: "npw-weg", "data-weg": "bestand" }, el("b", {}, t("bst_weg")), el("p", { class: "leise" }, t(API ? "bst_nur_pc" : "bst_weg_h")),   /* A2110 */
       API ? null : el("div", { class: "aktionen" }, pwKnopf(t("bst_weg"), bestandDialog))))];
   const teile = [el("div", { class: "pjw-liste" }, k.themen.map(x => el("div", { class: "pjw-zeile", "data-th": x.id, onclick: () => pwOeffne({ art: "thema", id: x.id }) },
-    el("span", { class: "pjw-nr" }, `TH${x.id}`), el("span", {}, x.name),
+    el("span", { class: "pjw-nr" }, kennung("TH", x.id)), el("span", {}, x.name),
     pwStatus(x.markiert ? t("th2_markiert") : thStatus({ ...x, status: x.status || "arbeit" }), x.status === "dich" ? "dran" : x.status === "frei" ? "frei" : ""))))];
   if (!k.zu) teile.push(el("div", { class: "leise" }, t("pjw_k_erst", { n: k.n, g: k.g }), " ",
     el("a", { class: "verweis", href: "#themen", onclick: e => { e.preventDefault(); zeige("themen"); } }, t("pjw_zu_themen"))));
@@ -6102,7 +6124,7 @@ function konzeptUebernahmeDialog(vorgabe) {        /* vorgabe: Pfad – dann gle
   pfad.addEventListener("input", neu);
   const zeigen = r => vorschau.replaceChildren(
     el("div", { class: "pjw-lbl" }, t(r.themen.length === 1 ? "ku_kommen1" : "ku_kommen", { n: r.themen.length })),
-    el("div", { class: "pjw-liste" }, r.themen.map((x, i) => el("div", { class: "pjw-zeile pjw-zeile-statisch" }, el("span", { class: "pjw-nr" }, x.id ? `TH${x.id}` : i + 1),
+    el("div", { class: "pjw-liste" }, r.themen.map((x, i) => el("div", { class: "pjw-zeile pjw-zeile-statisch" }, el("span", { class: "pjw-nr" }, x.id ? kennung("TH", x.id) : i + 1),
       el("span", {}, x.name, x.aehnlich.length ? el("span", { class: "sehrleise" }, " · " + t("ku_aehnlich", { x: x.aehnlich.join(", ") })) : null),
       el("span", { class: "pjw-rechts" }, t("ku_zeichen", { n: x.zeichen.toLocaleString(gebiet()) }))))),
     r.rest ? el("div", { class: "sehrleise" }, t("ku_rest", { n: r.rest })) : null);
@@ -6227,21 +6249,21 @@ function pwGrob(d) {
     const msVon = id => f.meilensteine.filter(m => (m.themen || []).includes(id)).map(m => m.schluessel);
     teile.push(el("div", { class: "pjw-zwei" },
       el("div", {}, el("div", { class: "pjw-lbl" }, t("pjw_th_ms")), el("div", { class: "pjw-liste" }, d.konzept.themen.filter(x => x.status === "frei").map(x =>
-        el("div", { class: "pjw-zeile", onclick: () => pwOeffne({ art: "thema", id: x.id }) }, el("span", { class: "pjw-nr" }, `TH${x.id}`), el("span", {}, x.name),
+        el("div", { class: "pjw-zeile", onclick: () => pwOeffne({ art: "thema", id: x.id }) }, el("span", { class: "pjw-nr" }, kennung("TH", x.id)), el("span", {}, x.name),
           el("span", { class: "pjw-rechts" }, msVon(x.id).join(" · ") || "–"))))),
       el("div", {}, el("div", { class: "pjw-lbl" }, t("pjw_meilensteine")), el("div", { class: "pjw-karten" }, f.meilensteine.map(m => { const mk = markiert(m.titel);
         return el("button", { class: "pjw-karte" + (mk ? " geaendert" : ""), type: "button", "data-ms": m.schluessel, onclick: () => pwOeffne({ art: "ms", id: m.schluessel, fassung: f.fassung }) },
           el("span", { class: "pjw-oben" }, el("b", {}, `${m.schluessel} ${m.titel}`), m.tage ? el("span", { class: "pjw-rechts" }, m.tage === 1 ? t("pjw_tag1") : t("pjw_tage", { n: m.tage })) : null),
           m.fertig_wenn ? el("span", {}, el("span", { class: "leise" }, t("pjw_fertig_wenn")), m.fertig_wenn) : null,
-          el("span", { class: "sehrleise" }, [(m.themen || []).map(n => `TH${n}`).join(" · "), (m.nach || []).length ? t("pjw_nach", { x: m.nach.join(", ") }) : null,
+          el("span", { class: "sehrleise" }, [(m.themen || []).map(n => kennung("TH", n)).join(" · "), (m.nach || []).length ? t("pjw_nach", { x: m.nach.join(", ") }) : null,
             (m.gleichzeitig || []).length ? t("pjw_gleichzeitig", { x: m.gleichzeitig.join(", ") }) : null].filter(Boolean).join(" · ")),
           mk ? el("span", { class: "pjw-marke" }, t(mk === "neu" ? "pjw_neu" : "pjw_geaendert")) : null); }),
         ae && ae.entfallen.length ? el("div", { class: "sehrleise" }, t("pjw_entfallen", { x: ae.entfallen.join(", ") })) : null))));
     if (f.befunde.length) teile.push(el("div", {}, el("div", { class: "pjw-lbl" }, t("pjw_funde")), f.befunde.map(b => el("div", { class: "pjw-fund" },
-      el("span", { class: "pjw-art" }, t("pjw_b_" + b.art)), el("span", {}, [(b.themen || []).map(n => `TH${n}`).join(", "), b.text].filter(Boolean).join(": "),
+      el("span", { class: "pjw-art" }, t("pjw_b_" + b.art)), el("span", {}, [(b.themen || []).map(n => kennung("TH", n)).join(", "), b.text].filter(Boolean).join(": "),
         b.vorschlag ? el("span", { class: "leise" }, " → " + b.vorschlag) : null)))));
     if (f.fragen.length) teile.push(el("div", {}, el("div", { class: "pjw-lbl" }, t("pjw_planer_fragen")), f.fragen.map(q => el("div", { class: "pjw-fund" },
-      el("span", { class: "pjw-art" }, (q.themen || []).map(n => `TH${n}`).join(", ") || "–"), el("span", {}, q.frage,
+      el("span", { class: "pjw-art" }, (q.themen || []).map(n => kennung("TH", n)).join(", ") || "–"), el("span", {}, q.frage,
         q.empfehlung && q.optionen?.[q.empfehlung] ? el("span", { class: "leise" }, " · " + t("pjw_empfehlung", { x: q.optionen[q.empfehlung] })) : null)))));
   }
   teile.push(...pwFragenIn(d, 1).map(pwFrage));
@@ -6290,7 +6312,7 @@ function pwFein(d) {
   if (!API && (!gew.frei || gew.delta_start) && !gew.laeuft && gew.pakete.length && gew.status === "geplant") {
     if (!gew.delta_start) teile.push(pwHinweisFeld(t("pjw_f_hinweis_ph")));
     pwHaupt = gew.delta_start                                           /* A2080 (5): aus einer freigegebenen Änderung – grob und fein frei, starten */
-      ? pwKnopf(t("pjw_delta_nachholen", { n: gew.nr, t: `TH${gew.delta_start.thema}` }), () => pwTun("/api/projektweg/delta-starten", { bogen: gew.bogen }, t("pjw_ok_plan")), true)
+      ? pwKnopf(t("pjw_delta_nachholen", { n: gew.nr, t: kennung("TH", gew.delta_start.thema) }), () => pwTun("/api/projektweg/delta-starten", { bogen: gew.bogen }, t("pjw_ok_plan")), true)
       : pwKnopf(t("pjw_plan_starten", { n: gew.nr }), () => pwTun("/api/meilenstein/plan-starten", { bogen: gew.bogen }, t("pjw_ok_plan")), true);
     if (!gew.delta_start) teile.push(pwHandlungen(pwKnopf(t("pjw_ueberarbeiten"), () => { const x = pwHinweisText(); if (!x) { toast(t("pjw_text_fehlt"), true); return; }
         pwTun("/api/meilenstein/fein-neu", { bogen: gew.bogen, hinweis: x }, t("pjw_ok_ueberarbeiten")); })));
@@ -6301,7 +6323,7 @@ const pwZielText = z => z.neu ? t("pjw_neuer_ms", { x: z.titel }) : `M${z.nr}`;
 function pwDeltaFehler(x, haupt, lead) {
   /* A2076: eine gescheiterte Konzeptänderung – Grund in Menschensprache, Hinweis und „Überarbeiten lassen“ (wie beim Feinplan, A2056). */
   const karte = el("div", { class: "pjw-karte pjw-delta pjw-delta-fehler", "data-thema": x.thema },
-    el("div", { class: "pjw-kopf" }, el("h3", {}, t("pjw_delta", { x: `TH${x.thema} ${x.name}` })), lead ? pwStatus(t("pjw_lead_klaert", { x: lead })) : pwStatus(t("pjw_wartet_dich"), "dran")),
+    el("div", { class: "pjw-kopf" }, el("h3", {}, t("pjw_delta", { x: `${kennung("TH", x.thema)} ${x.name}` })), lead ? pwStatus(t("pjw_lead_klaert", { x: lead })) : pwStatus(t("pjw_wartet_dich"), "dran")),
     el("div", { class: "pjw-fehler" + (lead ? " ruhig" : "") }, el("b", {}, t(x.teilweise ? "pjw_delta_teilweise" : "pjw_delta_fehler")), el("ul", {}, x.gruende.slice(0, 8).map(g => el("li", {}, t("pjw_fx_" + g.art, g.x))))));
   if (x.hinweise.length) karte.append(el("div", { class: "pjw-hinweise" }, el("div", { class: "pjw-lbl" }, t("pjw_hinweise")), x.hinweise.map(h => el("div", {}, h.text))));
   if (API) return karte;
@@ -6315,7 +6337,7 @@ function pwDeltaFehler(x, haupt, lead) {
 function pwDeltaKnopfText(thema, ja) {
   const ziele = ja.ziele.map(pwZielText).join(", ");
   const wohin = ja.neuer_ms ? t("pjw_delta_neu") : ziele ? t("pjw_delta_in", { m: ziele }) : "";     /* A2080: kurz – der Titel steht in der Karte */
-  return t(ja.startet ? "pjw_delta_start_n" : "pjw_delta_ja_n", { t: `TH${thema}`, p: pwPakete(ja.pakete), m: wohin })
+  return t(ja.startet ? "pjw_delta_start_n" : "pjw_delta_ja_n", { t: kennung("TH", thema), p: pwPakete(ja.pakete), m: wohin })
     + (ja.aendern ? " · " + t("pjw_n_geaendert", { n: ja.aendern }) : "") + (ja.verwerfen ? " · " + t("pjw_n_verworfen", { n: ja.verwerfen }) : "");
 }
 const pwDeltaOk = ja => t(ja.startet ? "pjw_ok_delta_start" : "pjw_ok_delta");
@@ -6327,7 +6349,7 @@ const pwDeltaOffen = f => f.delta.filter(x => !x.wartet);
 function pwDeltaKarte(x, einzig, haupt) {
   /* A2065 (Marcel 24.11.): die Änderung als Karten in Stufen wie der Feinplan; was der Knopf freigibt, steht auf dem Knopf. */
   const karte = el("div", { class: "pjw-karte pjw-delta", "data-thema": x.thema },
-    el("div", { class: "pjw-kopf" }, el("h3", {}, t("pjw_delta", { x: `TH${x.thema} ${x.name}` })), x.wartet ? pwStatus(t("pjw_wartet")) : pwStatus(t("pjw_wartet_dich"), "dran")),
+    el("div", { class: "pjw-kopf" }, el("h3", {}, t("pjw_delta", { x: `${kennung("TH", x.thema)} ${x.name}` })), x.wartet ? pwStatus(t("pjw_wartet")) : pwStatus(t("pjw_wartet_dich"), "dran")),
     el("div", { class: "pjw-werte" }, el("span", {}, el("b", {}, x.karten.length), " ", t(x.karten.length === 1 ? "pjw_paket_w" : "pjw_pakete_w")),
       el("span", {}, el("b", {}, x.karten.filter(k => k.wer.startsWith("Headless")).length), " Headless"), x.ziele.length ? el("span", {}, t("pjw_in_x", { x: x.ziele.map(z => z.neu ? t("pjw_neuem_ms", { x: z.titel }) : `M${z.nr}`).join(", ") })) : null));
   if (x.karten.length) {
@@ -6338,11 +6360,11 @@ function pwDeltaKarte(x, einzig, haupt) {
         el("span", { class: "pjw-t" }, k.titel), el("span", { class: "pjw-u" }, el("span", {}, k.wer), el("span", { class: "pjw-rechts" }, k.groesse || "")))))))));
   }
   if (x.aendern.length) karte.append(el("div", { class: "pjw-hinweise" }, el("div", { class: "pjw-lbl" }, t("pjw_geaendert_lbl")),
-    x.aendern.map(y => el("div", {}, `A${y.aufgabe} ${y.alt || ""}`, y.titel ? el("span", { class: "leise" }, ` → ${y.titel}`) : null))));
+    x.aendern.map(y => el("div", {}, `${kennung("A", y.aufgabe)} ${y.alt || ""}`, y.titel ? el("span", { class: "leise" }, ` → ${y.titel}`) : null))));
   if (x.verwerfen.length) karte.append(el("div", { class: "pjw-hinweise" }, el("div", { class: "pjw-lbl" }, t("pjw_verworfen_lbl")),
-    x.verwerfen.map(y => el("div", {}, `A${y.aufgabe} ${y.alt || ""}`, y.grund ? el("span", { class: "leise" }, ` – ${y.grund}`) : null))));
+    x.verwerfen.map(y => el("div", {}, `${kennung("A", y.aufgabe)} ${y.alt || ""}`, y.grund ? el("span", { class: "leise" }, ` – ${y.grund}`) : null))));
   if ((x.nacharbeit || []).length) karte.append(el("div", { class: "pjw-hinweise" }, el("div", { class: "pjw-lbl" }, t("pjw_nacharbeit_lbl")),   /* A2059 */
-    x.nacharbeit.map(y => el("div", {}, `A${y.aufgabe} ${y.alt || ""}`, y.grund ? el("span", { class: "leise" }, ` – ${y.grund}`) : null))));
+    x.nacharbeit.map(y => el("div", {}, `${kennung("A", y.aufgabe)} ${y.alt || ""}`, y.grund ? el("span", { class: "leise" }, ` – ${y.grund}`) : null))));
   if (x.wer && x.wer.length) karte.append(el("div", { class: "leise" }, t("pjw_delta_wer", { x: x.wer.join(", ") })));   /* A2080 (2) */
   const frei = () => pwTun("/api/meilenstein/plan-ja", { thema: x.thema, eid: x.eid }, pwDeltaOk(x.ja));
   if (x.wartet) { karte.append(pwZurueckgestellt(x.wartet, frei)); return karte; }                     /* A2118 */
@@ -6480,14 +6502,14 @@ function pwFensterZeichnen() {
   if (w.art === "thema") {
     const x = d.konzept.themen.find(y => y.id === w.id) || { id: w.id, name: "" };
     const f = d.grob.fassungen.find(y => y.fassung === (zustand.pwFassung ?? d.grob.angenommen?.fassung)) || d.grob.fassungen.at(-1);
-    titel = `TH${x.id} ${x.name}`;
+    titel = `${kennung("TH", x.id)} ${x.name}`;
     felder = [[t("pjw_status"), x.status ? t("th2_" + x.status) : "–"], [t("pjw_meilensteine"), f ? f.meilensteine.filter(m => (m.themen || []).includes(x.id)).map(m => `${m.schluessel} ${m.titel}`).join(" · ") || "–" : "–"]];
     if (grobOffen) hinweis = { plan: "grob", zu: `TH${x.id}` };
   } else if (w.art === "ms") {
     const f = d.grob.fassungen.find(y => y.fassung === w.fassung) || d.grob.fassungen.at(-1), m = f.meilensteine.find(y => y.schluessel === w.id);
     if (!m) return;
     titel = `${m.schluessel} ${m.titel}`;
-    felder = [[t("pjw_ziel"), m.ziel || "–"], [t("pjw_fertig_wenn_k"), m.fertig_wenn || "–"], [t("pjw_themen"), (m.themen || []).map(n => `TH${n} ${pwThemaName(d, n)}`).join(" · ") || "–"],
+    felder = [[t("pjw_ziel"), m.ziel || "–"], [t("pjw_fertig_wenn_k"), m.fertig_wenn || "–"], [t("pjw_themen"), (m.themen || []).map(n => `${kennung("TH", n)} ${pwThemaName(d, n)}`).join(" · ") || "–"],
       [t("pjw_reihenfolge"), [(m.nach || []).length ? t("pjw_nach", { x: m.nach.join(", ") }) : t("pjw_ohne_vorgaenger"), (m.gleichzeitig || []).length ? t("pjw_gleichzeitig", { x: m.gleichzeitig.join(", ") }) : null].filter(Boolean).join(" · ")],
       [t("pjw_aufwand"), [m.aufwand, m.tage ? (m.tage === 1 ? t("pjw_tag1") : t("pjw_tage", { n: m.tage })) : null].filter(Boolean).join(" · ") || "–"],
       [t("pjw_kosten"), typeof m.usd === "number" ? `≈ ${m.usd.toFixed(2)} $` : "–"]];
@@ -6495,7 +6517,7 @@ function pwFensterZeichnen() {
   } else if (w.art === "paket") {
     const ms = d.fein.meilensteine.find(y => y.pakete.some(p => p.id === w.id)), p = ms?.pakete.find(y => y.id === w.id);
     if (!p) return;
-    const titelVon = id => { const q = ms.pakete.find(y => y.id === id); return q ? q.titel : `A${id}`; };
+    const titelVon = id => { const q = ms.pakete.find(y => y.id === id); return q ? q.titel : kennung("A", id); };
     titel = p.titel;
     felder = [[t("pjw_status"), t("pjw_p_" + (["laeuft", "fertig", "blockiert", "wartet"].includes(p.status) ? p.status : "offen"))], [t("pjw_wer"), p.wer],
       [t("pjw_modell"), [p.modell, p.effort].filter(Boolean).join(" · ") || "–"], [t("pjw_groesse"), p.groesse || "–"], [t("pjw_dateien"), p.dateibereich || "–"],
@@ -6541,7 +6563,7 @@ function pwFensterZeichnen() {
 }
 /* A2078: was läuft, in Worten; wer es ausgelöst hat, mit Rolle. Modell, Dauer und Kosten nur im Seitenfenster. */
 const pwLaufTitel = l => t("pjw_lt_" + (["gegenlesen", "grobplaner", "feinplaner", "planer", "abschluss"].includes(l.art) ? l.art : "sonst"),
-  { th: l.thema ? `TH${l.thema}` : "", f: l.fassung ?? "", z: l.ziel || "" }).trim();
+  { th: l.thema ? kennung("TH", l.thema) : "", f: l.fassung ?? "", z: l.ziel || "" }).trim();
 const pwLaufWer = l => l.rolle === "mensch" ? t("du") : l.rolle === "amw" ? "AMW" : l.rolle === "lead" || l.rolle === "co" ? `${l.ausloeser} (${t("pjw_rolle_" + l.rolle)})` : l.ausloeser || "";
 function pwLaufZeilen(d, schritt) {
   return d.laeufe.filter(l => l.schritt === schritt).map(l => el("button", { class: "pjw-laeuft", type: "button", onclick: () => pwOeffne({ art: "lauf", id: l.lauf }) },
@@ -6623,7 +6645,7 @@ async function sichtWissen() {
   m.append(wissenReiter("beschluesse"));
   const such = el("input", { placeholder: t("wissen_ph"), value: zustand.wissenQ, style: "width:300px;max-width:100%",
     onkeydown: e => { if (e.key === "Enter") { zustand.wissenQ = e.target.value; zustand.wissenWahl = null; sichtWissen(); } } });
-  let d; try { d = await holen("/api/wissen?q=" + encodeURIComponent(zustand.wissenQ)); } catch (e) { m.append(el("div", { class: "leer" }, String(e))); return; }
+  let d; try { d = await holen("/api/wissen?q=" + encodeURIComponent(refEin(zustand.wissenQ))); } catch (e) { m.append(el("div", { class: "leer" }, String(e))); return; }
   const r = zustand.wissenReiter;
   const anzahl = { beschluesse: d.anzahl?.beschluesse ?? d.beschluesse.length, regeln: d.regeln.length, wortlaut: d.anzahl?.wortlaut ?? d.wortlaut.length,
     notizen: (d.notizen || []).length };
@@ -6656,9 +6678,9 @@ async function sichtWissen() {
 function wsEintraege(d, r) {
   const erste = (x, n = 90) => { const z = String(x || "").split("\n")[0].trim(); return z.length > n ? z.slice(0, n - 1) + "…" : z; };
   const werte = (...w) => el("div", { class: "sehrleise ws-werte" }, w.filter(Boolean).join(" · "));
-  if (r === "beschluesse") return d.beschluesse.map(b => ({ schluessel: "B" + b.id, ref: `B${b.id}`, titel: b.stichwort,
+  if (r === "beschluesse") return d.beschluesse.map(b => ({ schluessel: "B" + b.id, ref: kennung("B", b.id), titel: b.stichwort,
     unter: [zeit(b.zeit_utc), b.status !== "gilt" ? b.status : null],
-    inhalt: () => [el("h3", {}, b.stichwort), el("div", { class: "kopfzeile" }, el("span", { class: "ref" }, `B${b.id}`),
+    inhalt: () => [el("h3", {}, b.stichwort), el("div", { class: "kopfzeile" }, el("span", { class: "ref" }, kennung("B", b.id)),
       el("span", { class: "etikett " + (b.status === "gilt" ? "" : b.status === "unklar" ? "bernstein" : "") }, b.status),
       el("span", { class: "sehrleise" }, `${zeit(b.zeit_utc)} · ${b.quelle}`), postKnopf(`B${b.id}`, `B${b.id} ${b.stichwort}`)),
       el("div", { class: "inhalt ws-text" }, b.regel)] }));
@@ -6693,8 +6715,8 @@ function wsAbgleichZeile(x) {
     el("span", { class: "gr-zeichen", title: t("gra_" + (x.status === "neue_fassung" ? "neu_uebernehmen" : x.status)), style: `color:var(${{ drin: "--gruen", aehnlich: "--leise", fehlt: "--bernstein", neue_fassung: "--bernstein" }[x.status]})` },
       { drin: "✓", aehnlich: "≈", fehlt: "–", neue_fassung: "↻" }[x.status]),
     el("span", { class: "etikett gr-nr" }, x.nr), el("span", { class: "gr-titel-text", title: x.text[sprache] || x.text.de }, x.titel[sprache] || x.titel.de),
-    x.status === "aehnlich" ? el("span", { class: "sehrleise", title: x.gemeinsam.join(", ") }, t("gra_wie", { r: x.ref }))
-      : x.status === "neue_fassung" ? el("span", { class: "bernstein-text" }, t("gra_neue_fassung", { r: x.ref, f: x.fassung })) : x.ref ? el("span", { class: "sehrleise" }, x.ref) : null,
+    x.status === "aehnlich" ? el("span", { class: "sehrleise", title: x.gemeinsam.join(", ") }, t("gra_wie", { r: refZeigen(x.ref) }))
+      : x.status === "neue_fassung" ? el("span", { class: "bernstein-text" }, t("gra_neue_fassung", { r: refZeigen(x.ref), f: x.fassung })) : x.ref ? el("span", { class: "sehrleise" }, refZeigen(x.ref)) : null,
     x.status !== "drin" ? el("button", { class: "klein-knopf", type: "button", style: "margin-left:auto", title: x.text[sprache] || x.text.de,
       onclick: async () => { if (!confirm(t("gra_frage", { x: `${x.nr} ${x.titel[sprache] || x.titel.de}` }))) return;
         try { const r = await schicken("/api/regelwerk/uebernehmen", { nr: x.nr }); if (!r.unterwegs) toast(t("gra_ok", { x: x.nr, r: r.regel })); zeige("wissen", true); }
@@ -6769,10 +6791,10 @@ async function sichtDokumente() {
   const meta = x => [t("dka_" + x.art), x.angelegt_von, seit(x.version_utc), x.version > 1 ? "v" + x.version : null, bezugText(x), x.ki ? t("kvm_" + x.ki) : null,
     x.status !== "aktuell" ? t("dks_" + x.status) : null].filter(Boolean).join(" · ");
   if (f.liste) m.append(el("div", { class: "liste dk-liste" }, d.dokumente.map(x => el("div", { class: "zeile", onclick: () => dokumentDialog(x.id) },
-    el("span", { class: "ref" }, "D" + x.id), el("span", {}, x.titel), el("span", { class: "leise" }, meta(x)),
+    el("span", { class: "ref" }, kennung("D", x.id)), el("span", {}, x.titel), el("span", { class: "leise" }, meta(x)),
     el("span", { class: "sehrleise mono" }, `${x.endung} · ${Math.max(1, Math.round(x.groesse / 1024))} KB`)))));
   else m.append(el("div", { class: "dk-raster" }, d.dokumente.map(x => el("button", { class: "dk-karte" + (x.ki === "verworfen" ? " verworfen" : ""), type: "button", title: x.titel, onclick: () => dokumentDialog(x.id) },
-    el("div", { class: "dk-bild" }, dokSymbol(x), x.ki ? el("span", { class: "kv-marke " + x.ki }, t("kvm_" + x.ki)) : null), el("div", { class: "dk-text" }, el("b", {}, x.titel), el("span", {}, `D${x.id} · ${meta(x)}`))))));
+    el("div", { class: "dk-bild" }, dokSymbol(x), x.ki ? el("span", { class: "kv-marke " + x.ki }, t("kvm_" + x.ki)) : null), el("div", { class: "dk-text" }, el("b", {}, x.titel), el("span", {}, `${kennung("D", x.id)} · ${meta(x)}`))))));
 }
 /* KI-Ergebnis: ausgewählt / verworfen / nachbearbeitet (Schema 21) – es gilt der jüngste Entscheid, Nachbearbeitung mit Text */
 function kiVermerkBlock(d, knopf, tun) {
@@ -6820,7 +6842,7 @@ async function dokumentDialog(id, v) {
     catch (e) { toast(t("fehler", { x: e.message }), true); } };
   const bezug = d.bezug_art ? el("a", { class: "verweis", onclick: () => { hg.remove(); dokBezugOeffnen(d); } },
     bezugRef(d.bezug_art, d.bezug_id) + (d.bezug_titel ? ` · ${d.bezug_titel}` : "")) : el("span", { class: "sehrleise" }, t("dk_ohne_bezug"));
-  const hg = dialog(`D${d.id} · ${d.titel}`,
+  const hg = dialog(`${kennung("D", d.id)} · ${d.titel}`,
     el("p", { class: "leise", style: "margin-top:0" }, [t("dka_" + d.art), t("von", { x: d.angelegt_von }), zeit(d.angelegt_utc), t("dks_" + d.status),
       ver.vorschau === "text" ? null : d.online ? t("dk_online_an") : t("dk_online_aus")].filter(Boolean).join(" · ")),
     el("div", { class: "dk-detail" },
@@ -6850,7 +6872,7 @@ async function dokumentDialog(id, v) {
           ver.vorschau === "text" ? knopf(t(ver.nr === d.versionen[d.versionen.length - 1].nr ? "dk_bearbeiten" : "dk_als_neue"), () => { hg.remove(); dokBearbeiten(d, ver); }, true) : null,
           ["bild", "mockup", "pdf"].includes(ver.vorschau) && !nurPc ? knopf(t("vb_vollbild"), () => dokVollbild(d, ver, vorschau), true) : null,
           !nurPc && !(API && ver.vorschau === "text") ? el("a", { class: "klein-knopf", href: url, target: "_blank", rel: "noopener" }, t("dk_oeffnen")) : null,
-          !nurPc ? el("a", { class: "klein-knopf", href: url, download: `D${d.id}-v${ver.nr}${ver.endung}` }, t("dk_herunterladen")) : null,
+          !nurPc ? el("a", { class: "klein-knopf", href: url, download: `${kennung("D", d.id)}-v${ver.nr}${ver.endung}` }, t("dk_herunterladen")) : null,
           knopf(t("dk_zuordnen"), () => dokZuordnen(d, hg)),
           d.status === "aktuell" ? knopf(t("dk_archivieren"), () => tun("/api/dokument/status", { status: "archiviert" }, t("dk_archiviert")))
             : knopf(t("dk_wiederherstellen"), () => tun("/api/dokument/status", { status: "aktuell" })),
@@ -6904,7 +6926,7 @@ function bildVollbild(bilder, i) {
     nochmal = 0;
     passt = Math.max(Math.min(r.width / w, r.height / h), 0.01); z = Math.min(passt, 1); x = (r.width - w * z) / 2; y = (r.height - h * z) / 2; zeigen(); };
   const laden = n => { i = (n + bilder.length) % bilder.length; const b = bilder[i];
-    titel.textContent = `D${b.id} · ${b.titel}` + (bilder.length > 1 ? `  (${i + 1}/${bilder.length})` : ""); img.onload = einpassen; img.src = dokUrl(b.id, b.nr); };
+    titel.textContent = `${kennung("D", b.id)} · ${b.titel}` + (bilder.length > 1 ? `  (${i + 1}/${bilder.length})` : ""); img.onload = einpassen; img.src = dokUrl(b.id, b.nr); };
   const hg = el("div", { class: "vb", role: "dialog", "aria-modal": "true", "aria-label": t("vb_vollbild") }, buehne,
     el("div", { class: "vb-leiste" }, titel, el("span", { class: "vb-hilfe" }, t("vb_hilfe")), stufe,
       knopf("−", t("vb_kleiner"), () => setzen(z / 1.25, ...mitte())), knopf("+", t("vb_groesser"), () => setzen(z * 1.25, ...mitte())),
@@ -6958,7 +6980,7 @@ async function dokVollbild(d, ver, rahmen) {
   if (ver.vorschau !== "bild") {             // Mockup, PDF: eigene Hülle mit ✕ (der Rahmen allein im Vollbild hatte am Handy keinen Ausweg)
     const r = rahmen && rahmen.tagName === "IFRAME" ? rahmen.cloneNode(false) : el("iframe", { src: dokUrl(d.id, ver.nr), title: d.titel });
     vollbildHuelle(el("div", { class: "vb vb-rahmen", role: "dialog", "aria-modal": "true", "aria-label": t("vb_vollbild") }, r,
-      el("div", { class: "vb-leiste" }, el("span", { class: "vb-titel" }, `D${d.id} · ${d.titel}`),
+      el("div", { class: "vb-leiste" }, el("span", { class: "vb-titel" }, `${kennung("D", d.id)} · ${d.titel}`),
         el("a", { class: "vb-knopf", href: dokUrl(d.id, ver.nr), target: "_blank", rel: "noopener" }, t("dk_oeffnen")))));
     return;
   }
@@ -6980,7 +7002,7 @@ function dokZuordnen(d, alt) {
   const typ = el("select", {}, ["", "bogen", "aufgabe", "frage", "beschluss"].map(a => el("option", { value: a, ...(a === (d.bezug_art || "") ? { selected: true } : {}) }, a ? t("dkb_" + a) : t("dk_ohne_bezug"))));
   const nr = el("input", { type: "number", min: 1, value: d.bezug_id || "", placeholder: "Nr." });
   const titel = el("input", { value: d.titel });
-  const hg = dialog(t("dk_zuordnen") + ` · D${d.id}`,
+  const hg = dialog(t("dk_zuordnen") + ` · ${kennung("D", d.id)}`,
     ...[[t("pl_titel"), titel], [t("k_art"), art], [t("dk_gehoert_zu"), el("div", { style: "display:flex;gap:6px" }, typ, nr)]].map(([l, x]) =>
       el("div", { class: "feld" }, el("label", {}, l), el("div", {}, x))),
     el("div", { class: "aktionen" }, el("button", { class: "knopf haupt", type: "button", onclick: async () => {
@@ -7079,7 +7101,7 @@ async function dokVergleich(d, a, b) {
   const wahl = (wert, fn) => el("select", { onchange: e => fn(+e.target.value) }, d.versionen.map(x =>
     el("option", { value: x.nr, ...(x.nr === wert ? { selected: true } : {}) }, `v${x.nr} · ${x.von} · ${zeit(x.zeit_utc)}`)));
   const inhalt = el("div", {}, ladeLogo(t("dk_laedt")));
-  const hg = dialog(`${t("dk_vergleich")} · D${d.id} · ${d.titel}`,
+  const hg = dialog(`${t("dk_vergleich")} · ${kennung("D", d.id)} · ${d.titel}`,
     el("div", { class: "dk-filter" }, wahl(a, n => { hg.remove(); dokVergleich(d, n, b); }), el("span", { class: "leise" }, "→"),
       wahl(b, n => { hg.remove(); dokVergleich(d, a, n); })), inhalt);
   hg.querySelector(".dialog").style.width = "min(1280px,96vw)";
@@ -7144,7 +7166,7 @@ function dokBearbeiten(d, ver) {
         t("dk_trotzdem", { n: neu.gezeigt + 1 }))));
     k.querySelector(".dialog").style.width = "min(1280px,96vw)";
   }
-  const hg = dialog(`${t("dk_bearbeiten")} · D${d.id} · ${d.titel}`,
+  const hg = dialog(`${t("dk_bearbeiten")} · ${kennung("D", d.id)} · ${d.titel}`,
     el("p", { class: "leise", style: "margin-top:0" }, t("dk_ed_basis", { v: ver.nr, n: letzte.nr + 1 })
       + (matchMedia("(pointer: coarse)").matches ? "" : " · " + t("dk_ed_hilfe"))),
     el("div", { class: "reiter", style: "margin-bottom:8px" }, reiterS, reiterV, el("div", { class: "rechts" }, zaehler)),
@@ -7207,7 +7229,7 @@ async function hochladenTeile(blob, name, fortschritt) {
 }
 const bogenNr = id => zustand.start?.bogen_nr?.[id] ?? "?";                 /* A2089: gespeichert ist die interne Nummer, gezeigt die Projektnummer */
 const bogenRef = id => t("ref_bogen", { b: bogenNr(id) });
-const bezugRef = (art, id) => art === "bogen" ? bogenRef(id) : { aufgabe: "A", frage: "F", beschluss: "B" }[art] + id;
+const bezugRef = (art, id) => art === "bogen" ? bogenRef(id) : kennung({ aufgabe: "A", frage: "F", beschluss: "B" }[art], id);
 const bezugKurz = b => !b ? "" : bezugRef(b.slice(0, b.indexOf(":")), b.slice(b.indexOf(":") + 1));
 function bezugLesen(s) {
   s = (s || "").trim();
@@ -7425,7 +7447,7 @@ function pmAbschluss(x, tun) {                                 /* K7 (A1944): Ab
   const dagegen = pwDagegen(ab.lage, ab.lage_zaehlt, ab.vorbehalte, ab.alt), fragen = dagegen || [];   /* A2088: wie auf Projektweg */
   return el("div", { class: "pm-abschluss", "data-ab": ab.frei ? "frei" : !ab.bericht ? "kommt" : x.bei_dir || !ab.lage ? "wartet" : "ruhig" },   /* A2116: Farbe nur, wenn der Mensch dran ist (TH156 Regel 4) */
     el("div", { class: "pm-entwuerfe-kopf" }, t("pm_ab_kopf")),
-    ab.bericht ? el("div", {}, el("a", { href: "#", class: "ref", onclick: e => { e.preventDefault(); dokumentDialog(ab.bericht); } }, "D" + ab.bericht),
+    ab.bericht ? el("div", {}, el("a", { href: "#", class: "ref", onclick: e => { e.preventDefault(); dokumentDialog(ab.bericht); } }, kennung("D", ab.bericht)),
       " ", t("pm_ab_bericht")) : el("div", { class: "sehrleise" }, t("pm_ab_kommt")),
     ab.frei ? el("div", { class: "sehrleise" }, t("pm_ab_frei", { x: ab.durch ? t("pm_co_lead", { x: ab.durch.join(", ") }) : ab.von === "Entwickler" ? t("pm_du") : ab.von }))
       : ab.ja_fehlt?.length ? el("div", { class: "pm-ja-fehlt sehrleise" }, t("pm_ja_fehlt", { x: ab.ja_fehlt.join(", ") })) : null,
@@ -7478,9 +7500,9 @@ function pmAnsicht(pa, art) {
           await einmalTun("ae/" + x.aenderung, async () => { await schicken("/api/meilenstein/aenderung-verwerfen", { aenderung: x.aenderung }); toast(t("pm_ae_ok_weg")); pmNeu(); }); } }, t("pm_ae_verwerfen"))) : null))));
   if (art === "grob" && ((pa.entwuerfe || []).length || (pa.planer_laeuft || []).length)) m.append(el("div", { class: "pm-entwuerfe" + (pa.entwuerfe.some(e => !e.wartet) ? "" : " ruhig") },   /* A1940: Entwürfe des Planers; A2118: Farbe nur, wenn einer auf das Ja wartet */
     el("div", { class: "pm-entwuerfe-kopf" }, t(pa.entwuerfe.some(e => e.ja) ? "pm_entwuerfe_n" : "pm_entwuerfe", { n: pa.entwuerfe.length })),   /* A2112: eine Änderung gibt man frei */
-    ...pa.planer_laeuft.map(l => el("div", { class: "pm-entwurf sehrleise", "data-th": l.thema }, t("pm_planer_laeuft", { x: `TH${l.thema} ${l.name}`, z: pmZeit(l.seit_utc) }))),
+    ...pa.planer_laeuft.map(l => el("div", { class: "pm-entwurf sehrleise", "data-th": l.thema }, t("pm_planer_laeuft", { x: `${kennung("TH", l.thema)} ${l.name}`, z: pmZeit(l.seit_utc) }))),
     ...pa.entwuerfe.map(e => el("details", { class: "pm-entwurf", "data-th": e.thema },
-      el("summary", {}, el("b", {}, `TH${e.thema} ${e.name}`), " · ",
+      el("summary", {}, el("b", {}, `${kennung("TH", e.thema)} ${e.name}`), " · ",
         e.fehler ? t("pm_entwurf_fehler") : e.wartet ? t("pjw_wartet") : e.nichts ? t("pm_entwurf_nichts") : t("pm_entwurf_umfang", { m: e.meilensteine, p: e.pakete }),
         e.usd != null ? ` · ${pmGeld(e.usd)}` : ""),
       e.fehler ? el("ul", { class: "pm-entwurf-zeilen" }, ...e.fehler.map(f => el("li", {}, f)))
@@ -7505,7 +7527,7 @@ function pmAnsicht(pa, art) {
     el("span", { class: "th-name" }, el("span", { class: "pm-nr" }, x.nr), " ", x.titel, el("span", { class: "th-grund-zeile" }, werte(x))),
     el("span", { class: "th-status " + k }, s)); }),
     art === "grob" && pa.ohne_meilenstein.length ? el("div", { class: "pm-ohne sehrleise" }, t("pm_ohne"), " ",
-      pa.ohne_meilenstein.map(x => `TH${x.id} ${x.name}`).join(", ")) : "");
+      pa.ohne_meilenstein.map(x => `${kennung("TH", x.id)} ${x.name}`).join(", ")) : "");
   function zeichneDetail() {
     const x = liste.find(y => y.id === offen), z = x[art], [k, s] = pmStatus(x, art), kasten = el("div", { class: "th-kasten" });
     const tun = async (was, extra, ok) => { zustand[schluessel] = x.id;   /* vor dem Senden: schicken zeichnet selbst neu */
@@ -7529,8 +7551,8 @@ function pmAnsicht(pa, art) {
     const tabelle_ = () => el("table", { class: "pm-pakete" },
       el("thead", {}, el("tr", {}, ...["#", t("pm_t_paket"), t("pm_t_wer"), t("pm_t_nach"), t("pm_t_pruefung"), t("pm_t_kosten")].map((h, j) => el("th", { class: j === 5 ? "zahl" : "" }, h)))),
       el("tbody", {}, ...x.pakete.map((p, j) => el("tr", { "data-a": p.id, onclick: e => e.currentTarget.classList.toggle("auf") },   /* Handy: Einzelkosten auf Klick */
-        el("td", { class: "pm-nr-z" }, j + 1), el("td", { class: "pm-titel-z" }, el("span", { class: "ref" }, "A" + p.id), " ", p.titel),
-        el("td", { "data-l": t("pm_t_wer") + ":" }, p.wer), el("td", { "data-l": t("pm_t_nach") + ":" }, p.nach.length ? p.nach.map(n => "A" + n).join(", ") : "–"),
+        el("td", { class: "pm-nr-z" }, j + 1), el("td", { class: "pm-titel-z" }, el("span", { class: "ref" }, kennung("A", p.id)), " ", p.titel),
+        el("td", { "data-l": t("pm_t_wer") + ":" }, p.wer), el("td", { "data-l": t("pm_t_nach") + ":" }, p.nach.length ? p.nach.map(n => kennung("A", n)).join(", ") : "–"),
         el("td", { "data-l": t("pm_t_pruefung") + ":" }, p.pruefung),
         el("td", { class: "zahl", title: p.usd == null ? "" : t(p.gemessen ? "pm_gemessen" : "pm_geschaetzt") }, (p.usd != null && !p.gemessen ? "≈ " : "") + pmGeld(p.usd)))),
         el("tr", { class: "pm-summe" }, el("td", { class: "pm-nr-z" }), el("td", { class: "pm-titel-z" }, t("pm_summe")), el("td"), el("td"), el("td"),
@@ -7548,7 +7570,7 @@ function pmAnsicht(pa, art) {
       !z.frei && z.notiz ? el("div", { class: "th-grund" }, t("pm_zurueck_notiz", { x: z.notiz })) : null,
       !z.frei && z.geaendert ? el("div", { class: "th-grund pm-seit-frei" }, t(art === "grob" ? "pm_geaendert_grob" : "pm_geaendert_plan")) : null,   /* P461 (1) */
       ...(x.geaendert || []).map(g => el("div", { class: "th-grund pm-geaendert", "data-th": g.id },   /* K8 (A1942): Thema geändert */
-        t("pm_thema_geaendert", { x: `TH${g.id} ${g.name}`, n: g.fassung }),
+        t("pm_thema_geaendert", { x: `${kennung("TH", g.id)} ${g.name}`, n: g.fassung }),
         API ? null : el("span", { class: "pm-geaendert-knoepfe" },
           el("button", { class: "klein-knopf", type: "button", "data-h": "neu-planen-k8", onclick: async () => {
             try { await schicken("/api/meilenstein/neu-planen", { thema: g.id }); toast(t("pm_ok_neu_planen")); pmNeu(); }
@@ -7560,7 +7582,7 @@ function pmAnsicht(pa, art) {
               pmNeu(); } catch (e) { toast(t("fehler", { x: e.message }), true); } } }, t("pm_anhalten")) : null))),
       el("div", { class: "th-knoepfe" }, ...knoepfe), kasten,
       art === "grob" && x.abschluss ? pmAbschluss(x, tun) : null,
-      art === "grob" ? el("div", { class: "pm-themen" }, x.themen.length ? x.themen.map(th => el("span", { class: "pm-chip" }, el("b", {}, "TH" + th.id), " " + th.name))
+      art === "grob" ? el("div", { class: "pm-themen" }, x.themen.length ? x.themen.map(th => el("span", { class: "pm-chip" }, el("b", {}, kennung("TH", th.id)), " " + th.name))
         : el("span", { class: "sehrleise" }, t("pm_keine_themen")))
         : x.pakete.length ? tabelle_() : el("p", { class: "sehrleise" }, t("pm_spaeter_lang"))].filter(Boolean));
   }
@@ -7600,8 +7622,8 @@ async function sichtPlanung() {
     el("summary", {}, el("b", {}, t("pl_luecken") + ": "), [luT ? t(luT === 1 ? "pl_luecken_t1" : "pl_luecken_t", { n: luT }) : null,
       luP ? t(luP === 1 ? "pl_luecken_p1" : "pl_luecken_p", { n: luP }) : null].filter(Boolean).join(" · ")),
     el("div", { class: "sehrleise" }, t("pl_luecken_h")),
-    ...lu.thema_ohne_paket.map(x => el("div", { class: "pl-luecke" }, el("span", { class: "ref" }, "TH" + x.id), " ", x.name, " – ", t("pl_luecke_t"))),
-    ...lu.paket_ohne_thema.map(x => el("div", { class: "pl-luecke" }, el("span", { class: "ref" }, "A" + x.id), " ", x.titel, " – ", t("pl_luecke_p")))));
+    ...lu.thema_ohne_paket.map(x => el("div", { class: "pl-luecke" }, el("span", { class: "ref" }, kennung("TH", x.id)), " ", x.name, " – ", t("pl_luecke_t"))),
+    ...lu.paket_ohne_thema.map(x => el("div", { class: "pl-luecke" }, el("span", { class: "ref" }, kennung("A", x.id)), " ", x.titel, " – ", t("pl_luecke_p")))));
   /* A2084: die Meilensteine – offene oben, fertige eingeklappt; Stand (Leitstand), Gesamtplan und Zeitplan (Projektweg) nicht doppelt */
   m.append(el("div", { class: "pl-wege sehrleise" }, el("a", { class: "verweis", onclick: () => pwAdresse("gesamtplan") }, t("pjw_t_gesamtplan") + " ›"),
     " · ", el("a", { class: "verweis", onclick: () => pwAdresse("zeitplan") }, t("pjw_t_zeitplan") + " ›")), rechnerHeute(d) || "", zeitleiste(d));   /* Läufe von heute: nur hier */
@@ -7611,7 +7633,7 @@ function planReiterInhalt(m, d, r) {
   if (r === "risiken") m.append(risikoAnsicht(d));
   if (r === "check") m.append(checkAnsicht(d));
   if (r === "protokoll") m.append(d.ereignisse.length ? tabelle(["k_zeit", "k_von", "k_art", "k_text"], d.ereignisse.map(x =>
-    [zeit(x.zeit_utc), x.von, x.art, (x.bogen_id ? `${bogenRef(x.bogen_id)} · ` : "") + (x.aufgabe_id ? `A${x.aufgabe_id} · ` : "") + (x.text || "")]))
+    [zeit(x.zeit_utc), x.von, x.art, (x.bogen_id ? `${bogenRef(x.bogen_id)} · ` : "") + (x.aufgabe_id ? `${kennung("A", x.aufgabe_id)} · ` : "") + (x.text || "")]))
     : el("div", { class: "leer" }, t("leer")));
 }
 /* Plan-Check: je Befund was los ist, was es bedeutet, was zu tun ist, wer; öffnen, an den Lead geben, bewusst akzeptieren */
@@ -7701,7 +7723,7 @@ function standJetzt(d) {
       ohne.length ? el("a", { class: "verweis", onclick: () => { const o = document.getElementById("ohne-bogen"); if (o) { o.open = true; o.scrollIntoView({ behavior: "smooth", block: "start" }); } } },
         ohne.length === 1 ? t("sj_ohne1") : t("sj_ohne", { n: ohne.length })) : null),
     el("div", { class: "sj-dran" }, el("span", { class: "sehrleise" }, t("sj_dran") + ":"),
-      laeuft.length ? laeuft.map(a => el("a", { class: "verweis", title: `A${a.id}`, onclick: () => aufgabeDialog(a.id) },
+      laeuft.length ? laeuft.map(a => el("a", { class: "verweis", title: kennung("A", a.id), onclick: () => aufgabeDialog(a.id) },
         t("sj_an", { a: a.agent === "Entwickler" ? t("pl_du") : (a.agent || "–"), x: a.titel }))) : el("span", { class: "sehrleise" }, t("sj_niemand"))));
 }
 async function zuSchritt(aid, bid) {
@@ -7795,7 +7817,7 @@ function uebersicht(d) {
   /* Läuft die Jetzt-Linie durch den Namen im Balken? Dann beginnt der Name rechts von der Linie */
   const jetztDurch = z => { const off = (tagNr(d.heute) - z.a) * pxTag; return off > -4 && off < Math.min(mass(`${bogenRef(z.b.id)}  ${z.b.titel}`) + 8, (z.e - z.a) * pxTag); };
   const jetztTip = [t("ue_jetzt_tip", { x: `${datumKurz(d.heute)} ${uhrJetzt}` }),
-    ...(d.laeuft || []).map(a => `${a.agent || "–"} → A${a.id} ${a.titel}`)].join("\n");
+    ...(d.laeuft || []).map(a => `${a.agent || "–"} → ${kennung("A", a.id)} ${a.titel}`)].join("\n");
   /* Rechner: je Tag ein Stück auf derselben Achse – so hoch, wie viele Stunden er mit Läufen belegt war (8 Stunden = voll) */
   const rechnerTage = (d.rechner_heute?.tage || []).filter(x => x.stunden > 0 && tagNr(x.tag) > von && tagNr(x.tag) < bis);
   const flaeche = el("div", { class: "ueb-flaeche", style: `height:${spuren.length * H}px` },
@@ -7834,7 +7856,7 @@ function uebersicht(d) {
                 + (b.status !== "fertig" && b.prognose ? ` · ${t("pl_prognose")} ${datumKurz(z.e50)} – ${datumKurz(z.e85)}` : "") + (spaet ? ` · ${t("ue_l_rot")}` : "") }));
       }
       return teile.concat(z.du.map(x => el("i", { class: "ueb-du", style: `left:${pos(tagNr(x.tag))};top:${oben + 16}px`,
-        title: `A${x.id} ${x.titel} – ${t("ck_du")} ≈ ${datumKurz(x.tag)}` })));
+        title: `${kennung("A", x.id)} ${x.titel} – ${t("ck_du")} ≈ ${datumKurz(x.tag)}` })));
     }));
   return el("div", { class: "ueb" },
     d.token ? el("div", { class: "tk-woche", id: "token-woche", title: tokenRechenweg(d.token) }, el("b", {}, TKZ + " " + t("tk_woche")), el("span", {}, tokenStand(d.token)),
@@ -7958,13 +7980,13 @@ function zeitleiste(d) {
     el("summary", { class: "tl-kopf" }, el("b", { class: "tl-titel" }, t("eg_titel", { n: imEingang.length }))),
     el("div", { class: "sehrleise", style: "margin:4px 0 6px" }, t("eg_h")),
     imEingang.map(a => el("div", { class: `schritt status-${a.status}`, id: "schritt-" + a.id, onclick: () => aufgabeDialog(a.id) },
-      el("span", { class: "ref" }, `A${a.id}`), el("span", { class: "schritt-titel" }, a.titel), a.agent ? el("span", { class: "sehrleise" }, a.agent) : null))));
+      el("span", { class: "ref" }, kennung("A", a.id)), el("span", { class: "schritt-titel" }, a.titel), a.agent ? el("span", { class: "sehrleise" }, a.agent) : null))));
   if (ohne.length) liste.append(el("details", { class: "tl-bogen karte ohne-bogen", id: "ohne-bogen", open: zustand.ohneAuf ? "" : null,
       ontoggle: e => { zustand.ohneAuf = e.target.open; } },
     el("summary", { class: "tl-kopf" }, el("b", { class: "tl-titel" }, t("ob_titel", { n: ohne.length }))),
     el("div", { class: "sehrleise", style: "margin:4px 0 6px" }, t("ob_h")),
     ohne.map(a => el("div", { class: `schritt status-${a.status}`, id: "schritt-" + a.id, onclick: () => aufgabeDialog(a.id) },
-      el("span", { class: "ref" }, `A${a.id}`), el("span", { class: "schritt-titel" }, a.titel),
+      el("span", { class: "ref" }, kennung("A", a.id)), el("span", { class: "schritt-titel" }, a.titel),
       el("span", { class: "etikett" + (a.status === "laeuft" ? " gruen" : "") }, t("sp_" + a.status) || a.status),
       el("span", { class: "schritt-meta sehrleise" }, a.agent === "Entwickler" ? t("pl_du") : (a.agent || t("pl_frei")))))));
   return liste;
@@ -8038,7 +8060,7 @@ function bogenKarte(b) {
     n(["laeuft"]) ? t(n(["laeuft"]) === 1 ? "mk_satz_laeuft1" : "mk_satz_laeuft", { n: n(["laeuft"]) }) : null, n(["dich"]) ? t(n(["dich"]) === 1 ? "mk_satz_dich1" : "mk_satz_dich", { n: n(["dich"]) }) : null,
     n(["lauf", "aufgabe", "agent", "sonst"]) ? t("mk_satz_blockiert", { n: n(["lauf", "aufgabe", "agent", "sonst"]) }) : null,
     n(["pruefung"]) ? t("mk_satz_pruefung", { n: n(["pruefung"]) }) : null, n(["offen"]) ? t("mk_satz_offen", { n: n(["offen"]) }) : null].filter(Boolean);
-  const aufLink = (id, text) => el("a", { onclick: () => aufgabeDialog(id) }, text || "A" + id);
+  const aufLink = (id, text) => el("a", { onclick: () => aufgabeDialog(id) }, text || kennung("A", id));
   const zeileA = s => [aufLink(s.id), " " + mkKurz(s.titel, 80)];
   const leadKnopf = (bezug, text) => lead ? el("button", { class: "klein-knopf", type: "button", onclick: () => nachrichtDialog(lead, { bezug, bezugText: text }) }, t("mk_k_lead")) : null;
   const lageZeile = (gr) => {
@@ -8060,7 +8082,7 @@ function bogenKarte(b) {
       if (u.art === "dich") { const g = (x.gruende || []).find(y => y.an_dich);
         return g?.art === "frage" ? el("button", { class: "knopf haupt", type: "button", onclick: () => zeige("fragen") }, t("mk_k_frage"))
           : el("button", { class: "knopf haupt", type: "button", onclick: () => aufgabeDialog(x.id) }, t("mk_k_ansehen")); }
-      if (u.art === "pruefung") return leadKnopf("A" + x.id, `A${x.id} ${x.titel}`);
+      if (u.art === "pruefung") return leadKnopf("A" + x.id, `${kennung("A", x.id)} ${x.titel}`);
       return null; };
     let knopf = null, unten;
     if (einzeln && eins) { knopf = knopfFuer(s); unten = el("div", { class: "mk-wer" }, detail(s)); }
@@ -8078,7 +8100,7 @@ function bogenKarte(b) {
       } else if (u.art === "aufgabe" && u.g.kurz) {
         teile.push(el("span", {}, aufLink(Number(u.g.bezug.slice(1)), u.g.bezug), ` „${mkKurz(u.g.kurz, 70)}“`
           + (u.g.status ? ` · ${t("sp_" + u.g.status) || u.g.status}` : "") + (u.g.agent ? ` · ${u.g.agent === "Entwickler" ? t("pl_du") : u.g.agent}` : "")));
-      } else if (u.art === "agent") knopf = leadKnopf("A" + s.id, `A${s.id} ${s.titel}`);
+      } else if (u.art === "agent") knopf = leadKnopf("A" + s.id, `${kennung("A", s.id)} ${s.titel}`);
       teile.push(el("span", {}, t("mk_betrifft"), " ", ...a.slice(0, 3).flatMap((x, i) => i ? [", ", aufLink(x.id)] : [aufLink(x.id)]),
         eins ? " " + mkKurz(s.titel, 70) : a.length > 3 ? " " + t("mk_und_weitere", { n: a.length - 3 }) : ""));
       unten = el("div", { class: "mk-wer" }, ...teile.flatMap((x, i) => i ? [" · ", x] : [x]));
@@ -8125,7 +8147,7 @@ function bogenKarte(b) {
       f ? stueck("fert", a || s.angelegt_utc, f) : stueck("lief", a, w && w > (a || "") ? w : jetztIso), w ? stueck("wart", w > (a || "") ? w : a || s.angelegt_utc, jetztIso) : null);
   };
   const aufgabeZeile = (s, u) => el("div", { class: "mk-a", id: "schritt-" + s.id, onclick: e => { if (!e.target.closest("a,button")) aufgabeDialog(s.id); } },
-    el("span", { class: "mk-nr" }, "A" + s.id), el("span", { class: "mk-t" }, s.titel),
+    el("span", { class: "mk-nr" }, kennung("A", s.id)), el("span", { class: "mk-t" }, s.titel),
     el("span", { class: "mk-st" }, mkZeichen(s, u), mkStatus(s, u)),
     el("span", { class: "mk-meta" }, [s.agent === "Entwickler" ? t("pl_du") : (s.agent || t("pl_frei")),
       s.status !== "fertig" && s.status !== "verworfen" && mkSeit(s) ? t("mk_seit", { x: zeit(mkSeit(s)) }) : null,
@@ -8139,8 +8161,8 @@ function bogenKarte(b) {
   const erledigt = b.schritte.filter(s => ["fertig", "verworfen"].includes(s.status)).sort((x, y) => (y.fertig_utc || "").localeCompare(x.fertig_utc || ""));
 
   const verweisListe = vs => (vs || []).length ? el("div", { class: "mk-verweise" }, vs.map(v => el("div", { class: "sehrleise" },
-    "→ " + (v.titel ? `${v.ref} ${v.titel} · ` + (v.ref.startsWith("TH") ? t("th2_" + v.stand) + (v.stand === "frei" && v.fassung ? " · " + t("mk_fassung", { n: v.fassung }) : "")
-      : t("mk_fassung", { n: v.fassung })) : t("mk_verweis_fehlt", { r: v.ref }))))) : null;
+    "→ " + (v.titel ? `${refZeigen(v.ref)} ${v.titel} · ` + (v.ref.startsWith("TH") ? t("th2_" + v.stand) + (v.stand === "frei" && v.fassung ? " · " + t("mk_fassung", { n: v.fassung }) : "")
+      : t("mk_fassung", { n: v.fassung })) : t("mk_verweis_fehlt", { r: refZeigen(v.ref) }))))) : null;
   const spec = teil => { const s = b.specs[teil] || { status: "entwurf" };
     return [el("dt", {}, t("teil_" + teil)), el("dd", {}, el("a", { class: "verweis", onclick: () => specDialog(b, teil) }, t("ss_" + s.status)))]; };
   const wellen = {};
@@ -8150,7 +8172,7 @@ function bogenKarte(b) {
       b.ziel ? [el("dt", {}, t("pl_ziel")), el("dd", {}, b.ziel, verweisListe((b.verweise || {}).ziel))] : null,
       el("dt", {}, t("pl_abnahme")), el("dd", {}, b.abnahme ? [b.abnahme, verweisListe((b.verweise || {}).abnahme)] : el("span", { class: "rot-text" }, t("pl_fehlt"))),
       (b.themen || []).length ? [el("dt", {}, t("mk_themen")), el("dd", { class: "mk-themen" }, b.themen.map(x =>
-        el("a", { class: "verweis mk-thema", onclick: () => { zustand.themaOffen = x.id; zeige("themen"); } }, `TH${x.id} ${x.name} `,
+        el("a", { class: "verweis mk-thema", onclick: () => { zustand.themaOffen = x.id; zeige("themen"); } }, `${kennung("TH", x.id)} ${x.name} `,
           el("span", { class: "th-status " + x.status }, t("th2_" + x.status)))))] : null,
       ...(Object.keys(b.specs || {}).length ? ["anforderungen", "entwurf", "schritte"].flatMap(spec) : []),     /* alter Bestand */
       el("dt", {}, t("pl_zieldatum")), el("dd", {}, datumKurz(b.zieldatum),
@@ -8182,7 +8204,7 @@ function bogenKarte(b) {
       erledigt.length ? el("details", { class: "mk-fertige", open: offenSortiert.length ? null : "" }, el("summary", { class: "mk-gruppe" }, t("mk_fertig", { n: erledigt.length })),
         erledigt.map(s => aufgabeZeile(s, { art: "fertig" }))) : null,
       (b.weg || []).length ? el("details", { class: "mk-fertige" }, el("summary", { class: "mk-gruppe" }, t("mk_weg", { n: b.weg.length })),
-        b.weg.map(w => el("div", { class: "mk-a weg", onclick: () => aufgabeDialog(w.id) }, el("span", { class: "mk-nr" }, "A" + w.id), el("span", { class: "mk-t" }, w.titel),
+        b.weg.map(w => el("div", { class: "mk-a weg", onclick: () => aufgabeDialog(w.id) }, el("span", { class: "mk-nr" }, kennung("A", w.id)), el("span", { class: "mk-t" }, w.titel),
           el("span", { class: "mk-verschoben" }, "↪ " + (w.nach ? t("mk_verschoben_nach", { b: bogenNr(w.nach), x: datumKurz(w.am.slice(0, 10)) }) : t("mk_herausgenommen", { x: datumKurz(w.am.slice(0, 10)) })))))) : null)
       : el("div", { class: "sehrleise", style: "margin-top:8px" }, t("pl_keine_schritte")),
     details);
@@ -8190,10 +8212,10 @@ function bogenKarte(b) {
 function schrittZeile(s, ohneId) {         /* ohneId: in den Details der Meilenstein-Karte – die Zeile mit der Kennung steht oben in der Liste */
   const k = s.kriterien || [], erfuellt = k.filter(x => x.erfuellt).length, mensch = s.agent === "Entwickler";
   return el("div", { class: `schritt status-${s.status}${mensch ? " mensch" : ""}`, id: ohneId ? null : "schritt-" + s.id },
-    el("span", { class: "ref" }, `A${s.id}`),
+    el("span", { class: "ref" }, kennung("A", s.id)),
     el("span", { class: "schritt-titel" }, s.titel),
     el("span", { class: "etikett" + (s.status === "laeuft" ? " gruen" : s.blockiert_durch.length ? " rot" : "") },
-      s.blockiert_durch.length ? t("pl_wartet_auf", { x: s.blockiert_durch.map(x => "A" + x).join(", ") }) : t("sp_" + s.status) || s.status),
+      s.blockiert_durch.length ? t("pl_wartet_auf", { x: s.blockiert_durch.map(x => kennung("A", x)).join(", ") }) : t("sp_" + s.status) || s.status),
     el("span", { class: "schritt-meta sehrleise" },
       [mensch ? t("pl_du") : (s.agent || t("pl_frei")), k.length ? `✓ ${erfuellt}/${k.length}` : null,
        s.komplexitaet ? `K${s.komplexitaet}` + (s.komplexitaet >= 7 ? (s.plan_status === "frei" ? " · Plan ✓" : " · " + t("pl_plan_fehlt")) : "") : null,
@@ -8330,11 +8352,11 @@ async function aufgabeDialog(id) {
     catch (e) { toast(t("fehler", { x: e.message }), true); } };
   const block = (titel, n, inhalt) => n ? el("div", { class: "au-block" }, el("h4", {}, titel), inhalt) : null;
   const nOffen = a.fragen.filter(f => f.status === "offen").length;
-  const fr = a.fragen.map(f => el("div", { class: "au-zeile" }, el("span", { class: "ref" }, `F${f.id}`), " ",
+  const fr = a.fragen.map(f => el("div", { class: "au-zeile" }, el("span", { class: "ref" }, kennung("F", f.id)), " ",
     el("span", { class: "etikett " + (f.status === "offen" ? (f.geparkt_utc ? "" : "bernstein") : "gruen") },
       f.status === "offen" ? t(f.geparkt_utc ? "au_geparkt" : "au_offen") : t("au_beantwortet")), " ", f.kurz,
     f.antwort ? el("div", { class: "leise", style: "margin-top:2px" }, "→ " + (f.antwort_art === "option" ? t("au_option", { x: f.antwort }) : f.antwort)) : null));
-  const hg = dialog(`A${a.id} · ${a.titel}`,
+  const hg = dialog(`${kennung("A", a.id)} · ${a.titel}`,
     el("p", { class: "leise", style: "margin-top:0" }, [t("sp_" + a.status) || a.status, a.agent ? t("au_bei", { x: a.agent }) : t("au_ohne"),
       a.angelegt_von ? t("von", { x: a.angelegt_von }) : null, zeit(a.angelegt_utc), a.zustaendig ? t("au_zustaendig", { x: a.zustaendig }) : null,
       a.bogen_id ? bogenRef(a.bogen_id) + (a.bogen_titel ? " " + t("zitat", { x: a.bogen_titel }) : "") : null].filter(Boolean).join(" · ")),
@@ -8347,9 +8369,9 @@ async function aufgabeDialog(id) {
       (w.erledigt_utc ? "✓ " : "⇢ ") + grundText(w.bezug) + ` · ${w.angelegt_von} ${zeit(w.angelegt_utc)}` + (w.erledigt_utc ? ` · ${w.erledigt_durch || ""}` : "")))),
     block(t("au_fragen", { n: a.fragen.length }), a.fragen.length, fr),
     block(t("au_dokumente", { n: a.dokumente.length }), a.dokumente.length, a.dokumente.map(d => el("div", { class: "au-zeile" },
-      el("a", { class: "verweis", onclick: () => dokumentDialog(d.id) }, `D${d.id}`), " ", d.titel, el("span", { class: "sehrleise" }, ` · ${t("dka_" + d.art)}`)))),
+      el("a", { class: "verweis", onclick: () => dokumentDialog(d.id) }, kennung("D", d.id)), " ", d.titel, el("span", { class: "sehrleise" }, ` · ${t("dka_" + d.art)}`)))),
     block(t("au_beschluesse", { n: a.beschluesse.length }), a.beschluesse.length, a.beschluesse.map(b => el("div", { class: "au-zeile" + (b.status === "gilt" ? "" : " sehrleise") },
-      el("span", { class: "ref" }, `B${b.id}`), " ", el("b", {}, b.stichwort), b.status === "gilt" ? "" : ` (${b.status})`, el("div", { class: "leise" }, b.regel)))),
+      el("span", { class: "ref" }, kennung("B", b.id)), " ", el("b", {}, b.stichwort), b.status === "gilt" ? "" : ` (${b.status})`, el("div", { class: "leise" }, b.regel)))),
     block(t("au_laeufe", { n: a.laeufe.length }), a.laeufe.length, a.laeufe.map(l => el("div", { class: "au-zeile" },
       `L${l.id} · ${l.agent} · ${l.status}` + (l.rc != null ? ` · rc ${l.rc}` : "") + ` · ${l.beschreibung}`))),
     block(t("au_pruefungen", { n: a.pruefungen.length }), a.pruefungen.length, a.pruefungen.map(p => el("div", { class: "au-zeile" + (p.ergebnis === "ersetzt" ? " leise" : "") },   /* A2219: ersetzt grau */
@@ -8402,7 +8424,7 @@ function specDialog(b, teil) {
     el("p", { class: "leise", style: "margin-top:0" }, `${t("ss_" + s.status)} · v${s.version || 1}` + specWer(s)
       + (s.geaendert_utc ? ` · ${seit(s.geaendert_utc)}` : "")),
     s.kommentar ? el("div", { class: "band-warn" }, el("b", {}, t("pl_letzter_kommentar")), s.kommentar) : null,
-    klaer.length ? el("div", { class: "sehrleise" }, t("pl_klaerungen_liste") + " " + klaer.map(k => `F${k.id} (${k.status})`).join(", ")) : null,
+    klaer.length ? el("div", { class: "sehrleise" }, t("pl_klaerungen_liste") + " " + klaer.map(k => `${kennung("F", k.id)} (${k.status})`).join(", ")) : null,
     el("pre", { class: "spec-text" }, s.text || t("pl_leer_spec")),
     s.status === "vorgelegt" ? el("div", {}, kommentar, el("div", { class: "aktionen" },
       el("button", { class: "klein-knopf", type: "button", onclick: () => entscheiden(false) }, t("pl_zurueck")),
@@ -8414,7 +8436,7 @@ function planDialog(p) {
   const entscheiden = async frei => {
     try { await schicken("/api/plan/planfrei", { aufgabe: p.id, frei, kommentar: kommentar.value }); hg.remove(); zeige("planung", true); }
     catch (e) { toast(t("fehler", { x: e.message }), true); } };
-  const hg = dialog(`A${p.id} · ${p.titel}`, el("p", { class: "leise" }, t("pl_plan_von", { x: p.agent || "–" })),
+  const hg = dialog(`${kennung("A", p.id)} · ${p.titel}`, el("p", { class: "leise" }, t("pl_plan_von", { x: p.agent || "–" })),
     el("pre", { class: "spec-text" }, p.plan || "…"), kommentar, el("div", { class: "aktionen" },
       el("button", { class: "klein-knopf", type: "button", onclick: () => entscheiden(false) }, t("pl_zurueck")),
       el("button", { class: "knopf haupt", type: "button", onclick: () => entscheiden(true) }, t("pl_freigeben"))));
@@ -8501,7 +8523,7 @@ function rueckblickDialog(b) {
   const spalte = a => el("div", { class: "rb-spalte rb-" + a }, el("h4", {}, t("rb_" + a), el("span", { class: "anzahl" }, liste.filter(r => r.art === a).length)),
     ...liste.filter(r => r.art === a).map(r => el("div", { class: "rb-eintrag" }, el("div", {}, r.text),
       el("div", { class: "sehrleise", style: "font-size:12px" }, `${r.von} · ${seit(r.zeit_utc)}`,
-        r.aufgabe_id ? ` · → A${r.aufgabe_id}` : "", r.beschluss_id ? ` · → B${r.beschluss_id}` : ""),
+        r.aufgabe_id ? ` · → ${kennung("A", r.aufgabe_id)}` : "", r.beschluss_id ? ` · → ${kennung("B", r.beschluss_id)}` : ""),
       a === "massnahme" && !r.aufgabe_id && !r.beschluss_id ? el("div", { style: "display:flex;gap:6px;margin-top:4px;flex-wrap:wrap" },
         el("button", { class: "klein-knopf", type: "button", onclick: () => uebernehmen(r, "aufgabe") }, t("rb_zu_aufgabe")),
         el("button", { class: "klein-knopf", type: "button", onclick: () => uebernehmen(r, "beschluss") }, t("rb_zu_beschluss"))) : null)));
@@ -8542,7 +8564,7 @@ async function sichtVerlauf() {
       el("span", { class: "mono sehrleise" }, new Date(x.zeit).toLocaleTimeString(gebiet(), { hour: "2-digit", minute: "2-digit" })),
       el("span", { class: "punkt " + farbe(x) }),
       el("span", { class: "vl-wer" }, wer(x.wer) || "–"),
-      el("span", { class: "vl-text" }, x.art === "dokument" ? el("a", { class: "ref verweis", onclick: () => dokumentDialog(+x.ref.slice(1)) }, x.ref) : el("span", { class: "ref" }, x.ref), " ", x.text,
+      el("span", { class: "vl-text" }, x.art === "dokument" ? el("a", { class: "ref verweis", onclick: () => dokumentDialog(+x.ref.slice(1)) }, refZeigen(x.ref)) : el("span", { class: "ref" }, refZeigen(x.ref)), " ", x.text,
         x.zusatz && !["nachricht"].includes(x.art) ? el("span", { class: "etikett", style: "margin-left:6px" }, t("vz_" + x.zusatz) !== "vz_" + x.zusatz ? t("vz_" + x.zusatz) : x.zusatz) : null))))))));
   if (liste.length >= 2500) m.append(el("p", { class: "sehrleise" }, t("vl_grenze")));
 }
@@ -8620,12 +8642,12 @@ function btAuslieferungen(m, d, s) {
       { schluessel: "letzte", nach: l && l.amw ? btLetzteMehr(l) : null }),
     ab ? btAblaufKarte(ab) : btKarte(t("bt2_naechste"), n && n.version ? n.version : "–", !n ? "" : n.automatisch
       ? t("bt2_naechste_auto", { b: n.bereit, n: n.n, x: btUhr(n.spaetestens_utc) }) : t("bt2_naechste_hand", { b: n.bereit }),
-      { schluessel: "naechste", nach: n && n.kommt && n.kommt.length ? el("div", { class: "sehrleise" }, n.kommt.map(k => t("bt2_kommt_" + k.art, { a: `A${k.id}` })).join(" · ")) : null })));
+      { schluessel: "naechste", nach: n && n.kommt && n.kommt.length ? el("div", { class: "sehrleise" }, n.kommt.map(k => t("bt2_kommt_" + k.art, { a: kennung("A", k.id) })).join(" · ")) : null })));
   if (ab) btAblaufHinweise(m, ab);
   const w = a.wartend || [];
   m.append(el("h2", {}, t("bt2_wartend", { n: w.length })), w.length
     ? el("div", { class: "bt-warte" }, tabelle(["k_paket", "bt2_k_gebaut", "bt2_k_bereit", "bt2_k_stand"],   /* Handy: Zeilenliste (P953) */
-        w.map(p => [`A${p.id} ${p.titel}`, btGebaut(p), zeit(p.abgenommen), btStand(p)])))
+        w.map(p => [`${kennung("A", p.id)} ${p.titel}`, btGebaut(p), zeit(p.abgenommen), btStand(p)])))
     : el("div", { class: "leer" }, t("bt2_keine_wartend")));
 }
 /* A2127 (Kleinprobe D1898 v3): Auslieferung im Gang – Stufen, wer draußen bleibt und wer es löst; der Mensch muss nichts tun. */
@@ -8640,7 +8662,7 @@ function btStand(p) {
 }
 function btLetzteMehr(l) {
   const z = [l.gesamtlauf_min ? t("bt2_gesamtlauf_min", { n: l.gesamtlauf_min }) : null, l.gesamtlaeufe > 1 ? t("bt2_gesamtlaeufe", { n: l.gesamtlaeufe }) : null,
-    ...(l.draussen || []).map(b => t("bt2_draussen_" + b.art, { a: `A${b.aufgabe}` }))].filter(Boolean);
+    ...(l.draussen || []).map(b => t("bt2_draussen_" + b.art, { a: kennung("A", b.aufgabe) }))].filter(Boolean);
   return z.length ? el("details", { class: "bt-mehr" }, el("summary", {}, t("bt2_details")), el("div", { class: "sehrleise" }, z.join(" · "))) : null;
 }
 function btStufeText(s, ab) {
@@ -8667,8 +8689,8 @@ function btAblaufHinweise(m, ab) {
   const k = [];
   if (ab.zustand === "angehalten") k.push(el("div", { class: "bt-hinweis" }, el("b", {}, t("bt2_nicht_ausgeliefert")), " ", t("bt2_nicht_ausgeliefert_h")));
   for (const b of ab.befunde) k.push(el("div", { class: "bt-hinweis", "data-a": b.aufgabe },
-    el("b", {}, t("bt2_bleibt_draussen", { a: `A${b.aufgabe}`, x: b.titel })), " ",
-    b.art === "konflikt" ? t(b.mit.length === 1 ? "bt2_konflikt_mit_h" : "bt2_konflikt_h", { a: `A${b.mit[0]}`, x: b.an || t("bt2_der_bauer") })
+    el("b", {}, t("bt2_bleibt_draussen", { a: kennung("A", b.aufgabe), x: b.titel })), " ",
+    b.art === "konflikt" ? t(b.mit.length === 1 ? "bt2_konflikt_mit_h" : "bt2_konflikt_h", { a: kennung("A", b.mit[0]), x: b.an || t("bt2_der_bauer") })
       : t("bt2_rot_h", { n: ab.drin.length })));
   if (k.length) m.append(el("div", { class: "bt-hinweise" }, k));
 }
@@ -8774,7 +8796,7 @@ function vtPakete(ziel, d) {
   const fuellen = () => {
     const zs = alle.filter(z => !auswahl.value || wer(z) === auswahl.value);
     tab.replaceChildren(tabelle(["vt_s_paket", "vt_s_agent", "vt_s_modell", "vt_s_kosten", "vt_s_runden", "vt_s_cache"], zs.map(z => [
-      el("details", { class: "vt-paket" }, el("summary", {}, el("span", { class: "ref" }, `A${z.aufgabe_id}`), " ", z.titel), vtRoh(z)),
+      el("details", { class: "vt-paket" }, el("summary", {}, el("span", { class: "ref" }, kennung("A", z.aufgabe_id)), " ", z.titel), vtRoh(z)),
       wer(z), vtModell(z.modell), vtGeld(z.usd), z.runden == null ? vtLuecke() : vtZahl(z.runden),
       z.cache_anteil == null ? vtLuecke() : vtProzent(z.cache_anteil)]), "vt-tab vt-pakete"));
   };
@@ -8901,7 +8923,7 @@ function kiTeil(m, k) {
   m.append(el("h3", { class: "ki-kopf" }, t("ki_auftraege")), k.auftraege.length
     ? tabelle(["k_lauf", "k_ki", "k_auftraggeber", "k_auftrag", "k_zustand", "k_ergebnis"], k.auftraege.map(x => [`L${x.lauf_id}`,
         `${x.ki} · ${x.modell || x.vorlage || ""}`, x.auftraggeber, x.titel || x.prompt, zustandEt(x),
-        x.dokumente.length ? el("span", {}, x.dokumente.map(n => el("a", { class: "verweis", style: "margin-right:6px", onclick: () => dokumentDialog(n) }, `D${n}`)))
+        x.dokumente.length ? el("span", {}, x.dokumente.map(n => el("a", { class: "verweis", style: "margin-right:6px", onclick: () => dokumentDialog(n) }, kennung("D", n))))
           : el("span", { class: "sehrleise" }, x.fehler || x.fortschritt || "")]))
     : el("div", { class: "leer" }, t("ki_keine_auftraege")));
 }
@@ -8924,7 +8946,7 @@ async function sichtReleases() {
   const block = (titel, unter, inhalt) => el("div", { class: "karte vh-version" }, el("div", { class: "vh-kopf" }, el("b", { class: "ver" }, titel), unter ? el("span", { class: "sehrleise" }, unter) : null), inhalt);
   if (nEntwurf) m.append(block(t("vh_entwurf"), t("vh_entwurf_h"), gruppen.filter(g => (e[g] || []).length).map(g => el("div", { class: "vh-gruppe vh-" + g },
     el("h4", {}, t("vh_" + g)), el("ul", {}, e[g].map(x => el("li", {}, x.text, x.vorschlag ? el("span", { class: "etikett", style: "margin-left:6px", title: t("vh_vorschlag_h") }, t("vh_vorschlag")) : null,
-      mit ? el("span", { class: "ref", style: "margin-left:6px" }, "A" + x.id) : null)))))));
+      mit ? el("span", { class: "ref", style: "margin-left:6px" }, kennung("A", x.id)) : null)))))));
   if (!d.versionen.length && !nEntwurf) { m.append(el("div", { class: "leer" }, t("keine_releases"))); return; }
   for (const v of d.versionen) m.append(block(v.version, [zeit(v.zeit_utc), v.titel].filter(Boolean).join(" · "),
     el("div", { class: "vh-text" }, v.text_oeffentlich ? markdown(v.text_oeffentlich) : el("div", { class: "text" }, v.text_intern || "")),
@@ -8933,13 +8955,13 @@ async function sichtReleases() {
 
 /* --- Suche, Halt, Thema, Sprache ----------------------------------------------------------- */
 async function suchen(q) {
-  const m = rahmen(t("suche_titel"), el("span", { class: "leise" }, t("zitat", { x: q }))); let l; try { l = await holen("/api/suche?q=" + encodeURIComponent(q)); } catch (e) { m.append(el("div", { class: "leer" }, String(e))); return; }
+  const m = rahmen(t("suche_titel"), el("span", { class: "leise" }, t("zitat", { x: q }))); let l; try { l = await holen("/api/suche?q=" + encodeURIComponent(refEin(q))); } catch (e) { m.append(el("div", { class: "leer" }, String(e))); return; }
   for (const a of document.querySelectorAll("nav a")) a.classList.remove("an");
   if (!l.length) { m.append(el("div", { class: "leer" }, t("nichts_gefunden"))); return; }
   const liste = (k, xs) => xs.length ? el("div", { class: k }, xs.map(x => { const auf = () => refOeffnen(x.ref, x.aufgabe);
     return el("div", { class: "zeile klickbar", role: "button", tabindex: "0", "data-ref": x.ref, onclick: auf,
         onkeydown: e => { if (e.key === "Enter") { e.preventDefault(); auf(); } } },
-      el("span", { class: "ref" }, x.ref), el("span", { class: "leise" }, t("sa_" + x.art)),
+      el("span", { class: "ref" }, refZeigen(x.ref)), el("span", { class: "leise" }, t("sa_" + x.art)),
       el("span", {}, x.titel || ""), el("span", { class: "sehrleise mono" }, x.zeit ? zeit(x.zeit) : "")); })) : null;
   m.append(...[liste("liste suche-genau", l.filter(x => x.genau)), liste("liste", l.filter(x => !x.genau))].filter(Boolean));
 }
@@ -8954,14 +8976,14 @@ function dialogeZu() {
 }
 /* Den Eintrag mit dieser Nummer auf der gezeigten Seite ins Bild holen; false = er steht nicht dort */
 function refInsBild(ref) {
-  const z = [...document.querySelectorAll("#inhalt .karte .ref")].find(e => e.textContent === ref)?.closest(".karte")
+  const z = [...document.querySelectorAll("#inhalt .karte .ref")].find(e => e.textContent === refZeigen(ref))?.closest(".karte")
     || document.querySelector(`#inhalt .tc-eintrag[data-ref="${ref}"]`) || document.querySelector(`#inhalt .ws-zeile[data-s="${ref}"]`);   /* A2012: Zeile im Wissen */
   if (!z) return false;
   z.scrollIntoView({ block: "center" });
   z.classList.remove("blink"); void z.offsetWidth; z.classList.add("blink");
   return true;
 }
-const refFehlt = ref => toast(t("rf_nicht_da", { x: ref }), true);
+const refFehlt = ref => toast(t("rf_nicht_da", { x: refZeigen(ref) }), true);
 async function refOeffnen(ref, aufgabe) {
   const m = /^(TH|[DAFBWMLP#])(\d+)$/.exec(ref); if (!m) return;
   const [, art, zahl] = m, nr = +zahl;
@@ -8994,7 +9016,7 @@ async function refOeffnen(ref, aufgabe) {
       const r = art === "B" ? "beschluesse" : "wortlaut";
       if (!(await abrufen("/api/wissen?q=" + ref))[r].some(x => x.id === nr)) return refFehlt(ref);
       if (!dialogeZu()) return;
-      zustand.wissenReiter = r; zustand.wissenQ = ref; zustand.wissenWahl = ref; await zeige("wissen");   /* A2012: gleich rechts offen */
+      zustand.wissenReiter = r; zustand.wissenQ = refZeigen(ref); zustand.wissenWahl = ref; await zeige("wissen");   /* A2012: gleich rechts offen */
       return refInsBild(ref);
     }
     const d = await abrufen("/api/nachrichten");         /* „#“: an dich oder von dir – sonst zwischen Agenten (Team-Chat) */
@@ -9009,16 +9031,23 @@ async function refOeffnen(ref, aufgabe) {
 }
 /* Nummern in einem Text als Verweise: [Text, Verweis, Text …]. Ab zwei Ziffern (F5, A4, M2 sind meist etwas anderes), nie
    mitten in Wörtern, Pfaden und Versionsnummern; ein „/“ davor nur zwischen zwei Nummern („TH163/TH164“). Ohne Lookbehind (ältere iPads). */
+/* A2350: ein Verweis im Text ist die interne id; nur wenn es sie im Projekt nicht gibt, aber die Nummer im Projekt, ist er diese */
+function refIntern(ref) {
+  const m = /^(TH|[AFBD])(\d+)$/.exec(ref), k = m && nrKarte(m[1]);
+  if (!k || k[m[2]] !== undefined) return ref;
+  const id = nrId(m[1], m[2]); return id ? m[1] + id : ref;
+}
 function mitRefs(s) {
   if (typeof s !== "string") return [s];
   const aus = [], re = /(^|[^\p{L}\d_#&.-])((?:TH|[DAFBWMLP]|#)[1-9]\d{1,6})(?![\p{L}\d_]|[.,]\d)/gu;
   let pos = 0, m;
   while ((m = re.exec(s))) {
-    const von = m.index + m[1].length, ref = m[2];
+    const von = m.index + m[1].length, roh = m[2];
     if (m[1] === "/" && !/\d/.test(s[m.index - 1] || "")) continue;      /* /A1234 in einem Pfad */
     if (von > pos) aus.push(s.slice(pos, von));
-    aus.push(el("a", { href: "#", class: "verweis", "data-ref": ref, onclick: e => { e.preventDefault(); e.stopPropagation(); refOeffnen(ref); } }, ref));
-    pos = von + ref.length;
+    const ref = refIntern(roh), zeig = refZeigen(ref);                    /* A2350: Nummer im Projekt zeigen, die id öffnen */
+    aus.push(el("a", { href: "#", class: "verweis", "data-ref": ref, onclick: e => { e.preventDefault(); e.stopPropagation(); refOeffnen(ref); } }, zeig));
+    pos = von + roh.length;
   }
   if (pos < s.length) aus.push(s.slice(pos));
   return aus;
@@ -10156,14 +10185,14 @@ function lsPakete(l) {
 /* A2190 (TH164 „Rückmeldung je Agent, bis alle stehen“, Marcel W2499): bei einer Pause je Agent, Headless-Paket und Lauf, wo er steht –
    oben im Pause-Kopf und auf der Agenten-Kachel; bis alle stehen, dann ein Satz. Daten nur aus /api/pause (pause.zustand). */
 function lsPauseText(a) {
-  return a.noch?.length ? t("lst_beendet_noch", { x: a.noch.map(n => n.ref).join(", ") }) : a.zustand === "pausiert" ? t("lst_steht") : t("lst_haelt_an");
+  return a.noch?.length ? t("lst_beendet_noch", { x: a.noch.map(n => refZeigen(n.ref)).join(", ") }) : a.zustand === "pausiert" ? t("lst_steht") : t("lst_haelt_an");
 }
 function lsPause(p) {
   if (!p?.an) return null;
   if (p.alle_stehen) return el("section", { class: "ls-block ls-pause", "data-alle": "1" }, el("b", {}, el("span", { class: "punkt" }), t("lst_alle_stehen")));
   const genannt = new Set(p.agenten.flatMap(a => (a.noch || []).map(n => n.ref)));
   const zeilen = [...p.agenten.filter(a => a.zustand !== "pausiert").map(a => [a.kennung, lsPauseText(a), (a.noch || []).map(n => n.titel).filter(Boolean).join(" · ")]),
-    ...p.pakete.filter(x => !genannt.has(`A${x.aid}`)).map(x => [`A${x.aid}`, t("lst_beendet_noch", { x: t("lst_headless_paket") }), x.titel]),
+    ...p.pakete.filter(x => !genannt.has(`A${x.aid}`)).map(x => [kennung("A", x.aid), t("lst_beendet_noch", { x: t("lst_headless_paket") }), x.titel]),
     ...p.laeufe.filter(x => x.zustand === "läuft zu Ende" && !genannt.has(`L${x.lauf}`)).map(x => [`L${x.lauf}`, t("lst_beendet_noch", { x: t("lst_lauf") }), x.beschreibung || ""])];
   return el("section", { class: "ls-block ls-pause" }, el("h2", { class: "ls-lbl" }, t("lst_pause_noch")),
     el("div", { class: "ls-pause-liste" }, zeilen.map(([wer, was, titel]) => el("div", { class: "ls-pause-zeile", "data-k": wer },
@@ -10373,8 +10402,8 @@ async function herausnehmenDialog(d, neu) {
     catch (e) { toast(fehlerSatz(e), true); return; }
     laufend = !!f.laufend; wahl.hidden = !laufend;
     const zeilen = [f.laufend ? t("egr_ag_laufend_" + art, { a: f.laufend.id, x: f.laufend.titel }) : t("egr_ag_nichts_laeuft"),
-      f.wartend.length ? t("egr_ag_pool", { n: f.wartend.length, x: f.wartend.slice(0, 4).map(w => "A" + w.id).join(", ") + (f.wartend.length > 4 ? " …" : "") }) : t("egr_ag_kein_pool"),
-      f.bleibt.length ? t("egr_ag_bleibt", { x: f.bleibt.map(x => "A" + x).join(", ") }) : null, ...(f.hinweise || [])].filter(Boolean);
+      f.wartend.length ? t("egr_ag_pool", { n: f.wartend.length, x: f.wartend.slice(0, 4).map(w => kennung("A", w.id)).join(", ") + (f.wartend.length > 4 ? " …" : "") }) : t("egr_ag_kein_pool"),
+      f.bleibt.length ? t("egr_ag_bleibt", { x: f.bleibt.map(x => kennung("A", x)).join(", ") }) : null, ...(f.hinweise || [])].filter(Boolean);
     vorschau.replaceChildren(...zeilen.map(z => el("div", { class: "au-zeile" }, "• " + z)));
   }
   await zeigen();
@@ -10501,7 +10530,7 @@ function pwZeitplan(d, z) {
   for (let h = Math.ceil(von / 7200e3) * 7200e3; h < bis; h += 7200e3) stunden.push(h);
   const achse = el("div", { class: "pjw-zp-achse" }, stunden.map(h => el("span", { style: `left:${100 * (h - von) / (bis - von)}%` },
     new Date(h).toLocaleTimeString(gebiet(), { hour: "2-digit" }))), el("i", { class: "pjw-zp-jetzt", style: `left:${pos(z.jetzt)}%` }));
-  const balken = p => el("button", { type: "button", class: "pjw-zp-balken" + (p.zustand === "laeuft" ? " laeuft" : ""), title: `A${p.aid} ${p.titel}`,
+  const balken = p => el("button", { type: "button", class: "pjw-zp-balken" + (p.zustand === "laeuft" ? " laeuft" : ""), title: `${kennung("A", p.aid)} ${p.titel}`,
     "data-ref": `A${p.aid}`, style: `left:${pos(p.start_utc)}%;width:${Math.max(0.6, pos(p.ende_utc) - pos(p.start_utc))}%`, onclick: () => aufgabeDialog(p.aid) },
     el("span", {}, p.titel));
   const zeilen = Object.entries(spuren).map(([wer, ps]) => {           /* Headless: so viele Reihen wie gleichzeitig laufen */
@@ -10630,12 +10659,12 @@ async function kzSuchen() {
     return;
   }
   let l;
-  try { l = await abrufen("/api/suche?alle=1&q=" + encodeURIComponent(q)); } catch (e) { if (nr === kzSuchNr) k.replaceChildren(el("div", { class: "kz-leer" }, String(e.message || e))); return; }
+  try { l = await abrufen("/api/suche?alle=1&q=" + encodeURIComponent(refEin(q))); } catch (e) { if (nr === kzSuchNr) k.replaceChildren(el("div", { class: "kz-leer" }, String(e.message || e))); return; }
   if (nr !== kzSuchNr || !$("#kz-treffer")) return;                             /* inzwischen weitergetippt oder geschlossen */
   if (!l.length) { k.replaceChildren(el("div", { class: "kz-leer" }, t("nichts_gefunden"))); return; }
   const name = projekte.find(x => x.uid === projekt)?.name || "";
   const zeile = (x, fremd) => el("button", { class: "kz-tr", type: "button", role: "option", "data-ref": x.ref, onclick: () => kzOeffnen(x, q) },
-    el("span", { class: "ref" }, ...kzMark(x.ref, q)), el("span", { class: "kz-titel" }, ...kzMark(x.titel, q)),
+    el("span", { class: "ref" }, ...kzMark(refZeigen(x.ref), q)), el("span", { class: "kz-titel" }, ...kzMark(x.titel, q)),
     el("span", { class: "kz-wo" }, [t("sa_" + x.art), kzWort(x.zusatz), fremd ? x.projekt_name : ""].filter(Boolean).join(" · ")));
   const eigen = l.filter(x => !x.projekt), andere = l.filter(x => x.projekt);
   k.replaceChildren(...(eigen.length ? [el("div", { class: "kz-gr" }, t("kz_in", { x: name })), ...eigen.slice(0, 12).map(x => zeile(x, false))] : []),
