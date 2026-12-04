@@ -22,6 +22,7 @@ import re
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 from amw import db, kern, leitstand_amw, workbench
 from tests.rundgang import Rundgang
@@ -111,6 +112,22 @@ class Daten(Grund):
         self.assertEqual((t["lauf"], t["n"], t["gesamt"]), (5352, 210, 339))
         self.assertEqual(len(t["zeilen"]), 12)
         self.assertEqual(t["zeilen"][-1], "[210/339] test_m210 ok 1.0s (p1)")
+
+    def test_6_zahl_am_projektweg_zaehlt_die_freigaben(self):
+        """Lead #39350: was bisher unter „Für dich“ stand (Freigaben, Abnahmen, Meilenstein-Starts), zählt am Menüpunkt Projektweg."""
+        leer = {"spezifikationen": [], "plaene": [], "eigene": [{"id": 9}]}
+        fd = {"eintraege": [{"art": "abnahme", "id": "M3", "ziel": {"sicht": "projektweg", "schritt": "abschluss", "nr": 3}},
+                            {"art": "aufgabe", "id": "A9", "ziel": {"sicht": "aufgabe", "nr": 9}},           # schon als eigene gezählt: einmal
+                            {"art": "pruefpunkt", "id": "A10", "ziel": {"sicht": "aufgabe", "nr": 10}},
+                            {"art": "plan", "id": "M4", "start": {"bogen": 4}, "ziel": {"sicht": "projektweg", "schritt": "fein", "nr": 4}},
+                            {"art": "start", "id": "M5", "ziel": {"sicht": "projektweg", "schritt": "fein", "nr": 5}},
+                            {"art": "grob", "id": "M6", "ziel": {"sicht": "projektweg", "schritt": "grob", "ms": 6}},
+                            {"art": "aenderung", "id": "TH7", "ziel": {"sicht": "projektweg", "schritt": "fein", "nr": 7}},
+                            {"art": "frage", "id": "F1", "ziel": {"sicht": "fragen", "nr": 1}},              # Fragen zählen am Menüpunkt Fragen
+                            {"art": "vorschlag", "id": "CC1", "ziel": {"sicht": "agent", "nr": "CC1"}}]}
+        self.assertEqual(workbench._projektweg_zahl(self.con, self.pid, leer, [], fd), 7)
+        with mock.patch("amw.fuer_dich.sammeln", return_value=dict(fd, zahl=9, fehler=[], geparkt=[], ueberarbeitet=[])):
+            self.assertEqual(workbench.daten_start(self.con, self.pid)["zaehler"]["projektweg"], 7)   # dieselbe Zahl aus den Startdaten
 
     def test_5_texte_ohne_prosa(self):
         for sprache, ich in (("de", r"\b(ich|jetzt)\b"), ("en", r"\b(I|now)\b")):
