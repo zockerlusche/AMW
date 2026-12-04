@@ -1,6 +1,6 @@
 """A2222 (Marcel 28.11.): jeder Eintrag in „Für dich“ öffnet genau die Stelle mit seinem Knopf – Grobplan: Projektweg › Grobplanung ›
 Meilensteine mit diesem Meilenstein und „Freigeben“; Feinplan: Projektweg › Feinplanung mit diesem Meilenstein und „Plan … freigeben und
-starten“. Überschriften: „Grobplan freigeben“ nur, solange der Grobplan offen ist. Online gibt es die Knöpfe nicht – dort steht statt
+starten“ (A2389: die Einträge gibt es in „Fragen“ nicht mehr – die Tests öffnen die Stelle direkt). Überschriften: „Grobplan freigeben“ nur, solange der Grobplan offen ist. Online gibt es die Knöpfe nicht – dort steht statt
 eines stummen Sprungs der Satz, wo es geht. A2353: ein Meilenstein mit Plan ist EIN Eintrag „M<n> starten?“ (Meilenstein und Plan in
 einem Klick) – auch der, dessen Meilenstein noch nicht frei ist; er öffnet die Feinplanung."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
@@ -23,10 +23,13 @@ def lage(test):
 ZEILE = "document.querySelector('#fuer-dich .fd-zeile[data-id=\"{id}\"]')"
 
 
-def tippe(test, mid):
-    """Die Zeile erst in den sichtbaren Bereich holen – tippen trifft die Mitte des Elements auf dem Schirm."""
-    test.tab.js(ZEILE.format(id=mid) + ".scrollIntoView({block: 'center'})")
-    test.tippen(f"#fuer-dich .fd-zeile[data-id=\"{mid}\"]")
+# A2389: Grob-/Feinplan und Start stehen nicht mehr in „Fragen“ – geöffnet wird Projektweg › Feinplanung mit dem Meilenstein
+FEIN = "zustand.pwSicht = PW_SCHRITTE.indexOf('fein'); zustand.pwOffen = true; zustand.pwMs = {b}; pwStand = null; void zeige('projektweg', true)"
+
+
+def feinplanung(test, b):
+    test.oeffnen("projektweg", "document.querySelector('.pjw-schritt')")
+    test.tab.js(FEIN.format(b=b))
 
 
 class Daten(Rundgang):
@@ -39,26 +42,25 @@ class Daten(Rundgang):
         self.assertEqual((e[self.m_fein]["art"], e[self.m_fein]["ziel"]), ("plan", {"sicht": "projektweg", "schritt": "fein", "nr": self.fein}))
 
     def test_ueberschriften(self):
-        self.oeffnen("fuerdich", "document.querySelector('#fuer-dich .fd-gruppe[data-art=plan]')")
-        h = self.tab.js("Object.fromEntries([...document.querySelectorAll('#fuer-dich .fd-gruppe')].map(g => [g.dataset.art, g.textContent]))")
-        self.assertNotIn("grob", h)                                                      # A2353: kein eigener Schritt für den Meilenstein
-        self.assertIn("Pläne freigeben und starten", h["plan"])
-        self.assertIn(self.m_grob, h["plan"])
-        self.assertIn(self.m_fein, h["plan"])
+        """A2389: „Fragen“ zeigt keine Pläne und keine Meilensteine mehr – weder Gruppe noch Zeile."""
+        self.oeffnen("fuerdich", "zustand.start && document.querySelector('#fuer-dich')")
+        self.assertEqual(self.tab.js("[...document.querySelectorAll('#fuer-dich .fd-gruppe')].map(g => g.dataset.art)"), ["frage"])
+        for m in (self.m_grob, self.m_fein):
+            self.assertFalse(self.tab.js(f"!!{ZEILE.format(id=m)}"), m)
 
     def test_meilenstein_noch_nicht_frei_oeffnet_die_feinplanung(self):
-        self.oeffnen("fuerdich", ZEILE.format(id=self.m_grob))
-        tippe(self, self.m_grob)
-        self.warten(f"zustand.sicht === 'projektweg' && zustand.pwSicht === 2 && zustand.pwMs === {self.grob}")
+        feinplanung(self, self.grob)                                                     # A2389: direkt in der Feinplanung
+        self.warten(f"zustand.sicht === 'projektweg' && zustand.pwSicht === 2 && zustand.pwMs === {self.grob}"
+                    f" && [...document.querySelectorAll('#inhalt button')].some(b => b.textContent === t('pjw_plan_starten', {{ n: '{self.m_grob[1:]}' }}))")
 
     def test_feinplan_oeffnet_den_meilenstein_mit_knopf(self):
-        self.oeffnen("fuerdich", ZEILE.format(id=self.m_fein))
-        tippe(self, self.m_fein)
+        feinplanung(self, self.fein)                                                     # A2389: direkt in der Feinplanung
         self.warten(f"zustand.sicht === 'projektweg' && zustand.pwSicht === 2 && zustand.pwMs === {self.fein}"
                     f" && [...document.querySelectorAll('#inhalt button')].some(b => b.textContent === t('pjw_plan_starten', {{ n: '{self.m_fein[1:]}' }}))")
 
     def test_bilder(self):
-        self.ueberall("fuerdich", "a2222-fuer-dich", bereit=ZEILE.format(id=self.m_fein) + " && !document.getElementById('ladeanzeige')")
+        self.ueberall("projektweg", "a2222-fuer-dich", bereit="document.querySelector('.pjw-schritt')", tun=FEIN.format(b=self.fein),   # A2389
+                      danach=f"zustand.pwMs === {self.fein} && document.querySelector('.pjw-ansicht .pjw-kopf h3') && !document.getElementById('ladeanzeige')")
 
 
 class Online(OnlineRundgang):
@@ -66,13 +68,11 @@ class Online(OnlineRundgang):
         self.grob, self.fein, self.m_grob, self.m_fein = lage(self)
 
     def test_online_der_satz_statt_sprung(self):
-        self.oeffnen("fuerdich", ZEILE.format(id=self.m_fein))
-        tippe(self, self.m_fein)
-        self.warten("document.querySelector('.fd-nur-pc')")
-        satz = self.tab.js("document.querySelector('.fd-nur-pc').textContent")
-        self.assertEqual(satz, f"Freigeben geht nur in der Workbench am PC: Projektweg › Feinplanung › {self.m_fein} › Plan {self.m_fein} freigeben und starten")
-        self.assertEqual(self.tab.js("zustand.sicht"), "fuerdich")                                  # kein stummer Sprung
+        """A2389: online steht der Plan in der Feinplanung ohne Knopf (vorher: der Satz „nur am PC“ beim Klick in „Für dich“)."""
+        feinplanung(self, self.fein)
+        self.warten(f"[...document.querySelectorAll('.pjw-ansicht .pjw-kopf h3')].some(h => h.textContent.startsWith('{self.m_fein} '))")
+        self.assertFalse(self.tab.js(f"[...document.querySelectorAll('#inhalt button')].some(b => b.textContent === t('pjw_plan_starten', {{ n: '{self.m_fein[1:]}' }}))"))
 
     def test_bilder_online(self):
-        self.ueberall("fuerdich", "a2222-online", bereit=ZEILE.format(id=self.m_fein) + " && !document.getElementById('ladeanzeige')",
-                      tun=f"document.querySelector('#fuer-dich .fd-zeile[data-id=\"{self.m_fein}\"]').click()", danach="document.querySelector('.fd-nur-pc')")
+        self.ueberall("projektweg", "a2222-online", bereit="document.querySelector('.pjw-schritt')", tun=FEIN.format(b=self.fein),   # A2389
+                      danach=f"zustand.pwMs === {self.fein} && document.querySelector('.pjw-ansicht .pjw-kopf h3') && !document.getElementById('ladeanzeige')")

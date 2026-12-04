@@ -45,14 +45,15 @@ def posts(test, teil):
 
 
 class Abnahme(Rundgang):
-    """„Abnehmen“ eines fertigen Meilensteins unter „Für dich“: die Rückfrage als Dialog."""
+    """„Abnehmen“ eines fertigen Meilensteins im Projektweg › Abschluss (A2389, vorher „Für dich“): die Rückfrage als Dialog."""
     daten = ver.Abnahme.daten
     ZEILE = ver.Abnahme.ZEILE
+    BEREIT, ABSCHLUSS, auf_abschluss = ver.Abnahme.BEREIT, ver.Abnahme.ABSCHLUSS, ver.Abnahme.auf_abschluss   # A2389
     KNOPF = ZEILE + ".querySelector('button')"
 
     def auf(self, g="pc"):
         self.groesse(g)
-        self.oeffnen("fuerdich", self.ZEILE)
+        self.auf_abschluss()                                                  # A2389: Projektweg › Abschluss
         self.tab.js(ZAEHLEN)
 
     def test_esc_kreuz_und_daneben_brechen_ab_ja_schickt_einmal(self):
@@ -93,16 +94,17 @@ class Abnahme(Rundgang):
 
 
 class Zurueck(Rundgang):
-    """„Zurück“ bei einer Aufgabe, die an einem Urteil hängt: der Grund im Dialog statt prompt."""
+    """„Zurück“ bei einer Aufgabe, die an einem Urteil hängt: der Grund im Dialog statt prompt (A2389: im Paket-Fenster)."""
     aid: int
     daten = urt.UrteilSeite.daten
     zeile = urt.UrteilSeite.zeile
+    BEREIT, fenster = urt.UrteilSeite.BEREIT, urt.UrteilSeite.fenster                  # A2389
 
     def knopf(self, text):
         return f"[...{self.zeile()}.querySelectorAll('button')].find(b => b.textContent === {text!r})"
 
     def test_grund_im_dialog_leer_geht_nicht_enter_schickt(self):
-        self.oeffnen("fuerdich", self.zeile())
+        self.fenster()                                                                            # A2389: Paket-Fenster
         self.tab.js(ZAEHLEN)
         self.tab.js(self.knopf("Zurück") + ".click()")
         self.warten("document.querySelector('.rueckfrage input')")
@@ -116,7 +118,7 @@ class Zurueck(Rundgang):
         self.assertNotEqual(self.con.execute("SELECT status FROM aufgabe WHERE id = ?", (self.aid,)).fetchone()[0], "fertig")
 
     def test_ja_doppelklick_schickt_einmal(self):
-        self.oeffnen("fuerdich", self.zeile())
+        self.fenster()                                                                            # A2389: Paket-Fenster
         self.tab.js(ZAEHLEN)
         self.tab.js(f"const b = {self.knopf('Ja')}; b.click(); b.click()")
         self.assertEqual(self.tab.js(OFFEN), 1)

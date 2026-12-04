@@ -38,6 +38,7 @@ def ids(liste):
 
 
 ZEILE = "document.querySelector('#fuer-dich .fd-zeile[data-id=\"{id}\"]')"
+FRAGE = "document.querySelector('#fuer-dich .fd-zeile[data-id=\"F{id}\"]')"     # A2389: „Fragen“ zeigt nur Fragen (hier die Grund-Frage)
 
 
 class Daten(Rundgang):
@@ -113,36 +114,29 @@ class Daten(Rundgang):
         self.assertIn(self.ms["frei"][1], ids(self.fd()["geparkt"]))
 
     def test_seite(self):
-        self.oeffnen("fuerdich", ZEILE.format(id=self.ms["frei"][1]) + " && document.querySelector('#fuer-dich .fd-mehr[data-geladen]')")
-        self.tab.js("document.querySelector('#fuer-dich .fd-mehr').open = true")
+        """A2389: die Seite „Fragen“ zeigt nur Fragen – Meilensteine, Pakete (auch geparkte) und Pläne in Überarbeitung stehen an ihrer
+        Stelle (Projektweg), nicht hier. Unter der Frage ihre empfohlene Option; ohne geparkte/beantwortete Fragen kein „Geparkt“-Teil."""
+        self.oeffnen("fuerdich", FRAGE.format(id=self.fid) + " && document.querySelector('#fuer-dich .fd-mehr[data-geladen]')")
         r = self.tab.js("""(() => {
-          const oben = [...document.querySelectorAll('#fuer-dich .fd-gruppe:not(.fd-grau) .fd-zeile')].map(z => z.dataset.id);
-          const grau = [...document.querySelectorAll('#fuer-dich .fd-grau .fd-zeile')].map(z => z.dataset.id + ' ' + z.textContent);
-          const park = [...document.querySelectorAll('#fuer-dich .fd-mehr .fd-geparkt')].map(z => z.dataset.id + ' ' + z.nextElementSibling.textContent);
-          const z = document.querySelector('#fuer-dich .fd-gruppe:not(.fd-grau) .fd-zeile[data-id="%s"]');
-          return {oben, grau, park, empf: z.nextElementSibling.classList.contains('fd-empf') ? z.nextElementSibling.textContent : null,
-                  sum: document.querySelector('#fuer-dich .fd-mehr summary').textContent,
-                  nul: /\bnull\b/.test(document.getElementById('fuer-dich').textContent),
-                  leer: getComputedStyle(document.querySelector('#fuer-dich .fd-empf-leer')).borderTopStyle,
-                  rand: getComputedStyle(document.querySelector('#fuer-dich .fd-geparkt')).borderBottomWidth};
-        })()""" % self.ms["frei"][1])
-        frei, ueber, park = self.ms["frei"][1], self.ms["ueber"][1], self.ms["park"][1]
-        self.assertIn(frei, r["oben"])
-        self.assertNotIn(park, r["oben"])
-        self.assertNotIn(ueber, r["oben"])
-        self.assertEqual(r["grau"], [f"{ueber} {ueber}Problem-Leiterwird überarbeitet"])          # data-id, dann der Text der Zeile
-        self.assertIn(f"{park} liegen lassen – bis nach M17", r["park"])
-        self.assertIn(f"A{self.eigen} liegen lassen – Vorbehalt aus M16", r["park"])
-        self.assertRegex(r["empf"], r"^Empfehlung \(TL\): freigeben – 2 Pakete(, ca\. \d+ Tage)?$")
-        self.assertTrue(r["sum"].startswith("Geparkt (2)"))
+          const oben = [...document.querySelectorAll('#fuer-dich .fd-zeile')].map(z => z.dataset.art + ' ' + z.dataset.id);
+          const z = document.querySelector('#fuer-dich .fd-zeile[data-id="F%d"]');
+          return {oben, grau: !!document.querySelector('#fuer-dich .fd-grau'), park: !!document.querySelector('#fuer-dich .fd-geparkt'),
+                  empf: z.nextElementSibling?.classList.contains('fd-empf') ? z.nextElementSibling.textContent : null,
+                  mehr: document.querySelector('#fuer-dich .fd-mehr').hidden,
+                  nul: /\\bnull\\b/.test(document.getElementById('fuer-dich').textContent)};
+        })()""" % self.fid)
+        self.assertEqual(r["oben"], [f"frage F{self.fid}"])                                       # A2389: nur die offene Frage an dich
+        for m in (self.ms["frei"][1], self.ms["ueber"][1], self.ms["park"][1], f"A{self.eigen}"):
+            self.assertFalse(self.tab.js(f"!!document.querySelector('#fuer-dich [data-id=\"{m}\"]')"), m)
+        self.assertFalse(r["grau"])                                                                # A2389: kein „wird überarbeitet“
+        self.assertFalse(r["park"])                                                                # A2389: geparkte Nicht-Fragen nicht hier
+        self.assertEqual(r["empf"], "Empfehlung: A) ja")
+        self.assertTrue(r["mehr"])                                                                 # nichts geparkt/beantwortet: zugeklappter Teil fehlt
         self.assertFalse(r["nul"])                                       # kein „null“ ohne Beantwortete (Bild L4430)
-        self.assertEqual(r["leer"], "none")                              # leise Zeile, kein gestrichelter Leer-Kasten
-        self.assertEqual(r["rand"], "0px")                               # kein Strich zwischen geparkter Zeile und ihrem Grund
 
     def test_bilder(self):
-        self.ueberall("fuerdich", "a2291-fuer-dich", bereit=ZEILE.format(id=self.ms["frei"][1])
-                      + " && document.querySelector('#fuer-dich .fd-mehr[data-geladen]') && !document.getElementById('ladeanzeige')",
-                      tun="document.querySelector('#fuer-dich .fd-mehr').open = true", danach="document.querySelector('#fuer-dich .fd-mehr[open]')")
+        self.ueberall("fuerdich", "a2291-fuer-dich", bereit=FRAGE.format(id=self.fid)                # A2389: nur Fragen
+                      + " && document.querySelector('#fuer-dich .fd-mehr[data-geladen]') && !document.getElementById('ladeanzeige')")
 
 
 class Online(OnlineRundgang):
@@ -150,16 +144,17 @@ class Online(OnlineRundgang):
         self.ms, self.eigen = lage(self)
 
     def test_online_gleich(self):
-        self.oeffnen("fuerdich", ZEILE.format(id=self.ms["frei"][1]))
-        r = self.tab.js("""(() => ({grau: !!document.querySelector('#fuer-dich .fd-grau .fd-zeile[data-id="%s"]'),
-          empf: [...document.querySelectorAll('#fuer-dich .fd-empf')].map(x => x.textContent)}))()""" % self.ms["ueber"][1])
-        self.assertTrue(r["grau"])
-        self.assertTrue(any(x.startswith("Empfehlung (TL): freigeben – 2 Pakete") for x in r["empf"]), r["empf"])
+        self.oeffnen("fuerdich", FRAGE.format(id=self.fid))                                           # A2389: nur Fragen, online wie am PC
+        r = self.tab.js("""(() => ({grau: !!document.querySelector('#fuer-dich .fd-grau'),
+          arten: [...document.querySelectorAll('#fuer-dich .fd-zeile')].map(z => z.dataset.art),
+          empf: [...document.querySelectorAll('#fuer-dich .fd-empf')].map(x => x.textContent)}))()""")
+        self.assertFalse(r["grau"])
+        self.assertEqual(set(r["arten"]), {"frage"})
+        self.assertIn("Empfehlung: A) ja", r["empf"])
 
     def test_bilder_online(self):
-        self.ueberall("fuerdich", "a2291-online", bereit=ZEILE.format(id=self.ms["frei"][1])
-                      + " && document.querySelector('#fuer-dich .fd-mehr[data-geladen]') && !document.getElementById('ladeanzeige')",
-                      tun="document.querySelector('#fuer-dich .fd-mehr').open = true", danach="document.querySelector('#fuer-dich .fd-mehr[open]')")
+        self.ueberall("fuerdich", "a2291-online", bereit=FRAGE.format(id=self.fid)                   # A2389: nur Fragen
+                      + " && document.querySelector('#fuer-dich .fd-mehr[data-geladen]') && !document.getElementById('ladeanzeige')")
 
 
 if __name__ == "__main__":

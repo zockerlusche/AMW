@@ -10,7 +10,8 @@ B2954, B2953 keine Prosa). Je Punkt ein Test auf den Endzustand:
 7. Herzschlag-Kopf: Herz-Punkt, Ring „nächster Takt in n s“ – ohne Strom „Stand hh:mm“; mit A2156 schlägt es auf „amw-strom“.
 8. Maschinenraum: vier Bahnen mit Lämpchen, „zuletzt hh:mm“ und einem Stichwort, keine Erklärsätze.
 9. Keine Prosa im Leitstand (B2953).
-10. „Schritte“ = Entscheidungen und alles dazwischen in einer Zeitfolge, Zeit mit Sekunden; Weckruf kurz „Ich wecke X (n Nachrichten)“."""
+10. „Schritte“ = Entscheidungen und alles dazwischen in einer Zeitfolge, Zeit mit Sekunden; Weckruf kurz „Weckruf X · n Nachrichten“
+    (A2389: Fakten statt Ich-Sätze)."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import json
 import re
@@ -209,7 +210,7 @@ class Seite(Rundgang):
         zeilen = self.tab.js("[...document.querySelectorAll('.ls-herz-liste li')].filter(l => l.querySelector('.satz')).map(l => [l.querySelector('.zeit').textContent, l.querySelector('.satz').textContent])")
         self.assertTrue(zeilen)
         self.assertTrue(all(re.fullmatch(r"\d\d:\d\d:\d\d", z) for z, _ in zeilen), zeilen)
-        self.assertIn("Ich wecke CC1 (2 Nachrichten)", [s for _, s in zeilen])
+        self.assertIn("Weckruf CC1 · 2 Nachrichten", [s for _, s in zeilen])                 # A2389: Fakt, kein „ich“
         self.assertFalse(any("„" in s or "Nachricht 0" in s for _, s in zeilen), zeilen)
 
 

@@ -60,7 +60,7 @@ class Team(Rundgang):
         self.groesse("pc")
         self.oeffnen("start", FERTIG)
         self.assertEqual(self.tab.js("document.querySelectorAll('.ls-team').length"), 1)
-        self.assertEqual(self.tab.js("[...document.querySelectorAll('.ls-team .ls-grp')].map(g => g.textContent)"), ["Mit Fenster", "Ohne Fenster"])
+        self.assertEqual(self.tab.js("[...document.querySelectorAll('.ls-team .ls-grp')].map(g => g.textContent)"), ["Agenten"])   # A2389: ohne Plätze keine Gruppe „Im Hintergrund“
         self.assertEqual(self.tab.js("document.querySelector('.ls-team .ls-lbl b').textContent"), str(self.AGENTEN + 1))
         self.tab.js("document.querySelector('#team [data-k=CC1]').click()")
         self.warten("document.querySelector('.agent-dialog')")

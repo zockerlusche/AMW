@@ -59,16 +59,13 @@ class Kopf(Rundgang):
             self.assertIn("C: 39 GB frei (8,4 %)", w)                                                  # Wert, kein Satz
             self.assertNotIn("wird knapp", w)
 
-    def test_fuer_dich_eine_zeile_und_eigene_seite(self):
+    def test_fuer_dich_eigene_seite_ohne_zeile_im_leitstand(self):
         self.groesse("pc")
         self.oeffnen("start", FERTIG)
-        zeile = " ".join(self.tab.js("document.querySelector('.ls-fuer-zeile').textContent").split())
-        self.assertRegex(zeile, r"^Für dich\s*\d+")                                                    # Name und Zahl, kein Satz dazu
-        self.assertIn("Öffnen ›", zeile)
-        self.assertNotIn("wartet", zeile)
+        self.assertFalse(self.tab.js("!!document.querySelector('.ls-fuer-zeile')"))                    # A2389 (B2967 Punkt 6): Zeile raus
         self.assertFalse(self.tab.js("!!document.querySelector('#inhalt #fuer-dich')"))                 # die Einzelheiten nicht im Leitstand
-        self.tab.js("document.querySelector('.ls-fuer-zeile a').click()")
-        self.warten("document.querySelector('#fuer-dich')", 10)                                        # eigene Seite mit allem, was zu tun ist
+        self.tab.js("document.querySelector('nav a[data-sicht=fuerdich]').click()")                    # der Menüpunkt „Fragen“
+        self.warten("document.querySelector('#fuer-dich')", 10)
         self.assertEqual(self.tab.js("zustand.sicht"), "fuerdich")
 
     def test_zahlen_zeile_mit_fuenf_werten(self):
@@ -88,6 +85,6 @@ class Kopf(Rundgang):
             for g in ("pc", "handy"):
                 self.groesse(g)
                 self.oeffnen("start", FERTIG + " && document.querySelector('.ls-warnungen')")
-                oben = self.tab.js("['.ls-kopf', '.ls-warnungen', '.ls-fuer-zeile', '.ls-zahlen']"
+                oben = self.tab.js("['.ls-kopf', '.ls-warnungen', '.ls-zahlen']"
                                    ".map(s => Math.round(document.querySelector(s).getBoundingClientRect().top + scrollY))")
                 self.assertEqual(oben, sorted(oben), g)

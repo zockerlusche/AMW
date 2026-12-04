@@ -181,9 +181,9 @@ class Seite(Wiederholt, Grund):
         self.con.commit()
         n1 = kern.posten(self.con, self.pid, kern.ENTWICKLER, "CC1", "auftrag", "Bitte Linien aufräumen", aufgabe_id=aid)[0]
         kern.posten(self.con, self.pid, "CC1", kern.ENTWICKLER, "antwort", "Mache ich")           # A2108: eine Info zählt nie
-        self.oeffnen("fuerdich", "document.querySelector('.nr-start')")
-        self.assertIn("1 neue Nachricht an dich", self.tab.js("document.querySelector('#ue-fuer_dich .nr-start').innerText"))   # A1657: Karte „Für dich“
-        self.tab.js("document.querySelector('.nr-start').click()")
+        self.oeffnen("fuerdich", "document.querySelector('#fuer-dich .fd-mehr[data-geladen]')")
+        self.assertFalse(self.tab.js("!!document.querySelector('#fuer-dich .nr-start, #fuer-dich .ue-fuss')"))   # A2389: „Fragen“ ohne Nachrichten-Fuß
+        self.tab.js("zeige('nachrichten')")                                              # A2389: Nachrichten über das Menü (Wissen)
         self.warten("zustand.sicht === 'nachrichten' && document.querySelector('.nr-reiter button.an')")
         self.assertEqual(self.tab.js("[...document.querySelectorAll('.nr-reiter button')].map(b => b.classList.contains('an'))"), [True, False, False])   # An dich, Gesendet, Lead-Runde (nur am PC); Mitlesen ist seit A2012 ein Reiter des Wissens
         self.assertEqual(self.tab.js("document.querySelectorAll('.nr-reiter button')[2].textContent"), "Lead-Runde")

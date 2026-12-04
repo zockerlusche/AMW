@@ -30,10 +30,16 @@ class FuerDich(Rundgang):
         self.assertNotIn(f"F{self.f2}", ids)                                                       # geparkt zählt nicht
         self.assertNotIn(f"F{self.f3}", ids)                                                       # beantwortet zählt nicht
         self.assertEqual(n, len(ids))
-        self.assertEqual(self.tab.js("document.querySelector('nav a[data-sicht=fuerdich] [data-zahl=fuer_dich]').textContent"), str(n))
-        self.assertFalse(self.tab.js("!!document.querySelector('nav a[data-sicht=fragen]')"))       # Menüpunkt „Fragen“ ist weg
-        self.assertEqual(self.tab.js("[...document.querySelectorAll('#fuer-dich .fd-gruppe')].map(g => g.dataset.art)"), ["frage", "eigene"])
-        self.assertEqual(self.tab.js("document.querySelectorAll('#fuer-dich .fd-zeile, #fuer-dich .ue-zeile').length"), n)   # eine Zeile je Ding
+        fragen = [i for i in ids if i.startswith("F")]                                             # A2389: die Seite „Fragen“ zeigt nur Fragen
+        offen = self.con.execute("SELECT count(*) FROM frage WHERE projekt_id = ? AND an = 'entwickler' AND status = 'offen'"
+                                 " AND geparkt_utc IS NULL", (self.pid,)).fetchone()[0]
+        self.assertEqual(self.tab.js("document.querySelector('nav a[data-sicht=fuerdich] [data-zahl=fuer_dich]').textContent"), str(offen))   # A2389: offene Fragen (mit der Grund-Frage)
+        self.assertEqual(self.tab.js("document.querySelector('nav a[data-sicht=fuerdich] [data-t=uk_fuer_dich]').textContent"), "Fragen")   # A2389: Menüpunkt heißt „Fragen“
+        self.assertEqual(self.tab.js("document.querySelector('#inhalt h1').textContent"), "Fragen")   # A2389
+        self.assertFalse(self.tab.js("!!document.querySelector('nav a[data-sicht=fragen]')"))       # kein zweiter Menüpunkt (alte Sicht „fragen“)
+        self.assertEqual(self.tab.js("[...document.querySelectorAll('#fuer-dich .fd-gruppe')].map(g => g.dataset.art)"), ["frage"])   # A2389: ohne „eigene“
+        self.assertEqual(self.tab.js("document.querySelectorAll('#fuer-dich .fd-zeile, #fuer-dich .ue-zeile').length"), len(fragen))   # eine Zeile je Frage
+        self.assertFalse(self.tab.js(f"!!document.querySelector('#fuer-dich [data-id=A{self.a}]')"))   # A2389: das eigene Paket steht nicht hier
         self.tippen(f"#fuer-dich .fd-zeile[data-id=F{self.f1}]")
         self.warten("document.querySelector('#fuer-dich .fd-frage .option.empfohlen')")
         self.tab.js("document.querySelector('#fuer-dich .fd-frage .option.empfohlen').scrollIntoView({block: 'center'})")

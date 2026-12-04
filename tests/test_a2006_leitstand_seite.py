@@ -31,10 +31,10 @@ class Seite(Rundgang):
         for g in ("pc", "handy"):
             self.groesse(g)
             self.oeffnen("start", FERTIG)
-            reihe = self.tab.js("['.ls-kopf', '.ls-fuer-zeile', '.ls-zahlen', '.ls-amw', '.ls-pakete']"       # A2381: keine Steuerung mehr darunter
+            reihe = self.tab.js("['.ls-kopf', '.ls-zahlen', '.ls-amw', '.ls-pakete']"       # A2381: keine Steuerung mehr darunter; A2389: „Für dich“ im Menü
                                 ".map(s => document.querySelector(s)).map(e => e && Math.round(e.getBoundingClientRect().top + scrollY))")
             self.assertNotIn(None, reihe, g)
-            self.assertEqual(reihe, sorted(reihe), g)                                                 # A2371/A2374: Kopf, Für dich, Zahlen, AMW|Team, Pakete
+            self.assertEqual(reihe, sorted(reihe), g)                                                 # A2371/A2374: Kopf, Zahlen, AMW|Team, Pakete
             self.assertEqual(self.tab.js("document.querySelectorAll('.ls-ressourcen, .ls-ablauf, .ls-system, .ls-protokoll, .ls-zeitplan').length"), 0)   # A2374: alte Blöcke weg
             self.assertIn("1 von 3", self.tab.js("document.querySelector('.ls-zahlen').textContent"))
             self.assertEqual(self.tab.js("document.querySelectorAll('.ue-kachel, .tm-baum, .tm-liste, .ue-bogen').length"), 0)   # alte Karten weg

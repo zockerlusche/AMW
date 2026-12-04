@@ -1,5 +1,5 @@
 """Themen-Bereich in der Seite (A1896): Liste mit je einem Status, Text als Ganzes, nur mögliche Handlungen; am Handy zuerst die
-Liste (Auflage a); „neu prüfen“ mit Grund (Auflage c); „Für dich“ springt zum Thema; Unterschied zur Freigabe. Bilder
+Liste (Auflage a); „neu prüfen“ mit Grund (Auflage c); das wartende Thema steht unter Themen, nicht in „Fragen“ (A2389); Unterschied zur Freigabe. Bilder
 (Themen) PC/Handy hell/dunkel über AMW_RUNDGANG_BILDER – die Vorher-Bilder (Wissen › Themen) liegen als Dokumente vor."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 from amw import db, kern, themen
@@ -71,9 +71,12 @@ class ThemenSeite(Rundgang):
         self.assertNotEqual(self.tab.js(f"({farbe})('dich')"), self.tab.js(f"({farbe})('arbeit')"))
 
     def test_fuer_dich_springt_zum_thema(self):
-        self.oeffnen("fuerdich", f"document.querySelector('#fuer-dich .fd-zeile[data-id=TH{self.warte}]')")      # A2113: die Zeile selbst führt hin
-        self.tab.js(f"document.querySelector('#fuer-dich .fd-zeile[data-id=TH{self.warte}]').click()")
-        self.warten("document.querySelector('.th-thema h2')?.textContent === 'Anmeldung'")
+        """A2389: das wartende Thema steht nicht mehr in „Fragen“, sondern nur unter Themen – dort mit seinem Knopf."""
+        self.oeffnen("fuerdich", "zustand.start && document.querySelector('#fuer-dich')")
+        self.assertFalse(self.tab.js(f"!!document.querySelector('#fuer-dich [data-id=TH{self.warte}]')"))
+        self.oeffnen("themen", self.LISTE)
+        self.tab.js(f"zustand.themaOffen = {self.warte}; zeige('themen', true)")
+        self.warten("document.querySelector('.th-thema h2')?.textContent === 'Anmeldung' && document.querySelector('.th-knoepfe button[data-h=freigeben]')")
 
     def test_rundgang_vorher_nachher(self):
         for g in ("pc", "handy"):

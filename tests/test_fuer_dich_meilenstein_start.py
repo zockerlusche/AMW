@@ -1,7 +1,9 @@
 """A2353 (TH156 Regel 6, Marcel 01.12.: „hier und da freigeben, dann geht es nicht, weil der Meilenstein nicht frei ist“): ein geplanter
 Meilenstein mit fertigem Plan ist in „Für dich“ EIN Eintrag „M<n> starten?“ mit Ziel, Paketzahl und Kosten. Ein Klick gibt Meilenstein
 (grob) und Plan (fein) frei und startet ihn – andere Meilensteine spielen keine Rolle. Ohne Plan kein Eintrag; schrittweise im
-Projektweg freigegeben, verschwindet er von selbst; eine Frage des Leads zum selben Feinplan wird nicht zusätzlich gestellt."""
+Projektweg freigegeben, verschwindet er von selbst; eine Frage des Leads zum selben Feinplan wird nicht zusätzlich gestellt.
+A2389: in der Seite steht der Start nicht mehr in „Für dich“ (jetzt „Fragen“), sondern im Projektweg › Feinplanung („M<n> starten“);
+die Daten (fuer_dich.sammeln) bleiben."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import os
 from unittest import mock
@@ -97,7 +99,7 @@ class Start(tfd.Grund):
                                           "A", "weil", geprueft="keine Treffer")
         with self.assertRaises(kern.AmwFehler) as f:
             frage(self.nr)
-        self.assertIn("steht schon in Für dich", str(f.exception))
+        self.assertIn("startet der Mensch unter Projektweg › Feinplanung", str(f.exception))   # A2389: der Start steht im Projektweg
         self.assertIn(f"amw empfehlen M{self.nr} --text", str(f.exception))           # der Befehl, wie er wirklich heißt
         self.assertTrue(fuer_dich.meilenstein_steht(self.con, self.pid, self.nr))
         feinplanung.meilenstein_starten(self.con, self.pid, MENSCH, self.zusatz)
@@ -136,6 +138,19 @@ class Delta(tfd.Grund):
 
 
 DELTA = "document.querySelector('#fuer-dich .fd-delta-zeile')"
+# A2389: Plan-Deltas, Plan-Freigabe und Meilenstein-Start stehen im Projektweg › Feinplanung, nicht mehr in „Fragen“
+FEIN = "zustand.pwSicht = PW_SCHRITTE.indexOf('fein'); zustand.pwOffen = true; zustand.pwMs = {b}; pwStand = null; void zeige('projektweg', true)"
+KARTE = "document.querySelector('.pjw-ansicht .pjw-delta[data-thema=\"{th}\"]')"
+KNOPF = "[...document.querySelectorAll('.pjw-ansicht button')].find(b => b.textContent === {text!r})"
+
+
+def feinplanung_oeffnen(test, b="null"):
+    """A2389: erst „Fragen“ (nichts davon steht dort), dann Projektweg › Feinplanung – auf Meilenstein b, wenn angegeben."""
+    test.oeffnen("fuerdich", "zustand.start && document.querySelector('#fuer-dich')")
+    test.assertFalse(test.tab.js("!!document.querySelector('#fuer-dich .fd-delta-zeile, #fuer-dich .ms-start-zeile,"
+                                 " #fuer-dich .fd-zeile:not([data-art=frage])')"))
+    test.tab.js(FEIN.format(b=b))
+    test.warten("zustand.sicht === 'projektweg' && document.querySelector('.pjw-ansicht')")
 
 
 class DeltaSeite(Rundgang):
@@ -144,25 +159,21 @@ class DeltaSeite(Rundgang):
         self.t = delta(self, 4)
 
     def test_titel_sagt_was_startet_paketnamen_auf_klick(self):
-        self.oeffnen("fuerdich", DELTA)
-        th = f"TH{self.t[2]}"
-        self.assertIn(f"4 neue Pakete aus {th} (Speichern und Laden) – starten?", self.tab.js(DELTA + ".innerText"))
-        self.assertNotIn("Änderungen freigeben", self.tab.js("document.getElementById('fuer-dich').textContent"))   # Überschriften per CSS groß
-        self.assertEqual(self.tab.js(DELTA + ".querySelector('.fd-delta-mehr').hidden"), True)
-        self.tab.js(DELTA + ".click()")
-        mehr = self.tab.js(DELTA + ".querySelector('.fd-delta-mehr').innerText")
-        for teil in ("Neue Pakete", "Speicherplatz 1", "Speicherplatz 4", "Im Projektweg ansehen"):
-            self.assertIn(teil, mehr)
-        self.tab.js(DELTA + ".dataset.alt = '1'; void zeige('fuerdich', true)")                       # stiller Neubau wie im Takt
-        self.warten(DELTA + " && !" + DELTA + ".dataset.alt")
-        self.assertEqual(self.tab.js(DELTA + ".querySelector('.fd-delta-mehr').hidden"), False)        # TH156 Regel 10: bleibt offen
-        self.tab.js(DELTA + ".querySelector('.fd-delta-mehr a').click()")
-        self.warten("zustand.sicht === 'projektweg'")
+        """A2389: die Zeile „4 neue Pakete … – starten?“ in „Für dich“ gibt es nicht mehr; die Delta-Karte der Feinplanung zeigt die
+        neuen Pakete und hat den Knopf."""
+        feinplanung_oeffnen(self)
+        karte = KARTE.format(th=self.t[2])
+        self.warten(karte)
+        text = self.tab.js(karte + ".innerText")
+        for teil in (f"TH{self.t[2]}", "Speicherplatz 1", "Speicherplatz 4"):
+            self.assertIn(teil, text)
+        self.assertTrue(self.tab.js(f"[...document.querySelectorAll('.pjw-ansicht button')].some(b => b.textContent.startsWith('Änderung TH{self.t[2]}'))"))
 
     def test_bilder(self):
         if not os.environ.get("AMW_RUNDGANG_BILDER"):
             self.skipTest("Bilder nur mit AMW_RUNDGANG_BILDER")
-        self.ueberall("start", "a2353-delta", bereit=DELTA + " && !document.getElementById('ladeanzeige')")
+        self.ueberall("projektweg", "a2353-delta", bereit="document.querySelector('.pjw-schritt')", tun=FEIN.format(b="null"),   # A2389
+                      danach=KARTE.format(th=self.t[2]) + " && !document.getElementById('ladeanzeige')")
 
 
 def lage(test):
@@ -180,31 +191,47 @@ class Seite(Rundgang):
     def daten(self):
         self.b, self.m = lage(self)
 
+    def plan_knopf(self):
+        return KNOPF.format(text=f"Plan {self.m} freigeben und starten")
+
+    def start_knopf(self):
+        return KNOPF.format(text=f"{self.m} starten")                         # A2389: pjw_ms_starten
+
     def test_eine_zeile_mit_werten_und_knopf(self):
-        self.oeffnen("fuerdich", ZEILE.format(id=self.m))
-        text = self.tab.js(ZEILE.format(id=self.m) + ".textContent")       # Knöpfe stehen per CSS in Großbuchstaben (innerText)
-        for teil in (f"{self.m} starten?", "Anmelden", "Ziel: Man kann sich anmelden", "2 Pakete", "Starten", "Zurück mit Grund"):
-            self.assertIn(teil, text)
-        self.assertEqual(self.tab.js("document.querySelectorAll('#fuer-dich .fd-gruppe[data-art=grob]').length"), 0)
-        self.tab.js(f"[...{ZEILE.format(id=self.m)}.querySelectorAll('button')].find(b => b.textContent === 'Starten').click()")
-        self.warten(f"!{ZEILE.format(id=self.m)}")
+        """A2389: kein Eintrag „M<n> starten?“ mehr in „Fragen“. Projektweg › Feinplanung: solange der Plan nicht frei ist „Plan … freigeben
+        und starten“ (mit „Überarbeiten“ samt Hinweis statt „Zurück mit Grund“); ist er frei, aber nicht gestartet, „M<n> starten“
+        (/api/meilenstein/ms-starten) – ein Klick startet ihn."""
+        feinplanung_oeffnen(self, self.b)
+        self.warten(self.plan_knopf())
+        self.assertTrue(self.tab.js("[...document.querySelectorAll('.pjw-ansicht button')].some(b => b.textContent === t('pjw_ueberarbeiten'))"))
+        self.assertIn("Anmelden", self.tab.js("document.querySelector('.pjw-ansicht').textContent"))
+        planansicht.freigeben(self.con, self.pid, MENSCH, self.b, "grob")       # beide frei, noch nicht gestartet
+        planansicht.freigeben(self.con, self.pid, MENSCH, self.b, "plan")
+        self.tab.js(FEIN.format(b=self.b))
+        self.warten(self.start_knopf())
+        self.assertIsNone(self.tab.js(self.plan_knopf()))
+        self.tab.js(self.start_knopf() + ".click()")
+        self.warten(f"!{self.start_knopf()}")
+        self.con.commit()
         self.assertEqual(self.con.execute("SELECT status FROM bogen WHERE id = ?", (self.b,)).fetchone()[0], "aktiv")
 
     def test_handy_text_volle_breite(self):
         self.groesse("handy")                                                      # L4952: ohne Umbruch stand der Text einen Buchstaben breit
-        self.oeffnen("fuerdich", ZEILE.format(id=self.m))
-        breite = self.tab.js(ZEILE.format(id=self.m) + ".querySelector('.ue-text').getBoundingClientRect().width")
-        self.assertGreater(breite, 200)
+        feinplanung_oeffnen(self, self.b)                                          # A2389: der Knopf im Projektweg
+        self.warten(self.plan_knopf())
+        r = self.tab.js(f"(() => {{ const x = {self.plan_knopf()}.getBoundingClientRect(); return [x.width, x.right, innerWidth]; }})()")
+        self.assertGreater(r[0], 100)
+        self.assertLessEqual(r[1], r[2])
 
     def test_zeile_oeffnet_den_plan(self):
-        self.oeffnen("fuerdich", ZEILE.format(id=self.m))
-        self.tab.js(ZEILE.format(id=self.m) + ".querySelector('.ue-text').click()")
-        self.warten(f"zustand.sicht === 'projektweg' && zustand.pwMs === {self.b}")
+        feinplanung_oeffnen(self, self.b)                                          # A2389: nicht in „Fragen“ – der Plan steht in der Feinplanung
+        self.warten(f"zustand.pwMs === {self.b} && [...document.querySelectorAll('.pjw-ansicht .pjw-kopf h3')].some(h => h.textContent.startsWith('{self.m} '))")
 
     def test_bilder(self):
         if not os.environ.get("AMW_RUNDGANG_BILDER"):
             self.skipTest("Bilder nur mit AMW_RUNDGANG_BILDER")
-        self.ueberall("start", "a2353-fuer-dich", bereit=ZEILE.format(id=self.m) + " && !document.getElementById('ladeanzeige')")
+        self.ueberall("projektweg", "a2353-fuer-dich", bereit="document.querySelector('.pjw-schritt')", tun=FEIN.format(b=self.b),   # A2389
+                      danach=self.plan_knopf() + " && !document.getElementById('ladeanzeige')")
 
 
 class Online(OnlineRundgang):
@@ -212,6 +239,8 @@ class Online(OnlineRundgang):
         self.b, self.m = lage(self)
 
     def test_online_ohne_knopf(self):
-        self.oeffnen("fuerdich", ZEILE.format(id=self.m))
-        self.assertEqual(self.tab.js(ZEILE.format(id=self.m) + ".querySelectorAll('button').length"), 0)
-        self.assertIn("starten am PC", self.tab.js(ZEILE.format(id=self.m) + ".innerText"))
+        """A2389: online weder in „Fragen“ noch in der Feinplanung ein Start-Knopf."""
+        feinplanung_oeffnen(self, self.b)
+        self.warten(f"[...document.querySelectorAll('.pjw-ansicht .pjw-kopf h3')].some(h => h.textContent.startsWith('{self.m} '))")
+        self.assertIsNone(self.tab.js(KNOPF.format(text=f"Plan {self.m} freigeben und starten")))
+        self.assertIsNone(self.tab.js(KNOPF.format(text=f"{self.m} starten")))

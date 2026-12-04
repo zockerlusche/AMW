@@ -1,0 +1,348 @@
+"""A2389 (B2967, Marcel 03.12. 19:49–21:02, TL #39226/#39229/#39230/#39234/#39236): AMW-Karte, Team und Menü – je Punkt ein Test
+auf den Endzustand:
+1. Takt-Zeile statt der 31 Kästchen: Uhrzeit · Taten als eckige Chips, bei aufsicht_ende links → rechts aufgebaut (1 Chip/s, bei vielen
+   auf 25 s verteilt, mind. 0,8 s), volle Zeile rutscht nach links (links weich ausgeblendet), feste Höhe, kein Umbruch, kein Zähler,
+   Hover zeigt alle; ohne Tat „–“ und die letzte Tat mit Uhrzeit.
+2. Herzschlag, Schritte, Maschinenraum: Fakten-Stichwörter, kein „ich“/„jetzt“, keine Sätze; Werte wie „5 bereit (ab 4)“, „Auslöser:
+   Lead“, „Bündel 1.215.2 · A2376, …“, „Test L5348 rot · test_kernmotor“; dasselbe Ergebnis eines Laufs nur einmal.
+3. Maschinenraum: 4 Bahnen untereinander (Lämpchen · Name · Stichwort · zuletzt), das Protokoll nimmt die übrige Höhe.
+4. Team: „Agenten“ (alle, auch CCamwSDK, und der TL im Chat) und „Im Hintergrund · n von m“ – je Arbeiter „Auftrag A… · baut“ bzw.
+   „Sitzung A… · fragt nach“ mit Bezug; ohne Arbeit nur „0 von 2“, gesperrt als Wert; kein Gesamtlauf und keine Sprachprüfung.
+5. Keine Wortprosa (siehe 2, für alle neuen Texte).
+6. Menü „Fragen“ mit der Zahl offener Fragen im Kreis (nur ab 1), Seitentitel „Fragen“; die Zeile „Für dich …“ im Leitstand ist weg.
+8. Keine Takt-Zeilen in der Schritte-Liste; die Liste bleibt nach dem Neubau gleich.
+9. Ohne Tat zeigt die Takt-Zeile den laufenden Test („L5352 · Test 62 % · 210/339“); der Maschinenraum zeigt die Testzeilen live.
+10. Kette: ✓ grün, ✗ rot, der aktuelle Schritt blinkt; nur der aktuelle Versuch zählt („Test 75 % · Versuch 4“, alte im Tooltip);
+    Teilen nur, wenn jetzt geteilt wird. Fälle: läuft · rot+Teilen läuft · abgebrochen · alles grün (Live hh:mm) · wartet (Start 2/4).
+11. Blinkpunkt und Chips laufen auch bei prefers-reduced-motion."""
+import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
+import json
+import os
+import re
+import tempfile
+import time
+import unittest
+
+from amw import db, kern, leitstand_amw, workbench
+from tests.rundgang import Rundgang
+from tests.test_leitstand_abnahme import FERTIG
+from tests.test_leitstand_amw_karte import ereignis
+from tests.test_leitstand_daten import Grund
+
+TEXTE = os.path.join(os.path.dirname(workbench.__file__), "workbench", "texte")
+
+
+def texte(sprache):
+    with open(os.path.join(TEXTE, f"{sprache}.json"), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def schritt(con, pid, zeit, **j):
+    return ereignis(con, pid, "buendel_auslieferung", zeit=zeit, **j)
+
+
+def lauf(con, pid, nr, beschreibung, start, ende=None, rc=None, datei=None):
+    with db.schreiben(con):
+        con.execute("INSERT INTO lauf (id, projekt_id, agent, beschreibung, status, angemeldet_utc, start_utc, ende_utc, rc, ergebnis_datei)"
+                    " VALUES (?, ?, 'AMW', ?, ?, ?, ?, ?, ?, ?)",
+                    (nr, pid, beschreibung, "fertig" if ende else "laeuft", start, start, ende, rc, datei))
+
+
+class Daten(Grund):
+    def test_2_werte_statt_saetze(self):
+        _, art, w = leitstand_amw.satz("buendel_auslieferung", json.dumps(
+            {"schritt": "angestossen", "von": "AMW", "grund": "5 Pakete bereit (ab 4) · 3.6 h seit der letzten Auslieferung (ab 3 h)"}), None)
+        self.assertEqual((art, w["bereit"], w["ab"], w["h"]), ("angestossen", 5, 4, 3.6))
+        _, art, w = leitstand_amw.satz("buendel_auslieferung", json.dumps({"schritt": "angestossen", "von": "CCamwTL", "grund": "von Hand"}), None)
+        self.assertEqual(w.get("wer"), "lead")                                          # „Auslöser: Lead“ statt „von Hand“
+        _, art, w = leitstand_amw.satz("buendel_auslieferung", json.dumps(
+            {"schritt": "zusammengesetzt", "version": "1.215.2", "aufgaben": [2376, 2386, 2388], "raus": [{"id": 2208, "grund": "Merge-OK fehlt"}]}), None)
+        self.assertEqual((art, w["v"], w["liste"], w["raus"]), ("zusammengesetzt_raus", "1.215.2", "A2376, A2386, A2388", "A2208"))
+
+    def test_2_version_und_module_und_nur_einmal(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            aus = os.path.join(d, "L5348.txt")
+            with open(aus, "w", encoding="utf-8") as f:
+                f.write("[1/2] test_a ok\nFAIL: test_x (tests.test_kernmotor.Anzeige.test_x)\n" + "-" * 70 + "\nAssertionError: 1 != 2\n")
+            t0 = "2026-12-03T15:50:18Z"
+            schritt(self.con, self.pid, t0, schritt="angestossen", von="CCamwTL", grund="von Hand")
+            schritt(self.con, self.pid, "2026-12-03T15:50:49Z", schritt="zusammengesetzt", version="1.215.2", aufgaben=[2376], raus=[])
+            lauf(self.con, self.pid, 5348, "Gesamtlauf Bündel 1.215.2 @9903d0de", "2026-12-03T15:50:49Z", "2026-12-03T17:12:53Z", 1, aus)
+            schritt(self.con, self.pid, "2026-12-03T17:12:53Z", schritt="gesamtlauf", lauf=5348, rc=1)
+            schritt(self.con, self.pid, "2026-12-03T17:13:14Z", schritt="teil", version="1.215.2", aufgaben=[2376])
+            k = leitstand_amw.karte(self.con, self.pid)
+        rot = [z for z in k["schritte"] if z["art"] in ("gesamtlauf_rot", "lauf_rot")]
+        self.assertEqual(len(rot), 1, rot)                                              # L5348 rot nur einmal (Schritt und Lauf)
+        self.assertEqual(rot[0]["w"].get("module"), "test_kernmotor")
+        geteilt = next(z for z in k["herzschlag"] if z["art"] in ("geteilt", "teil"))
+        self.assertEqual(geteilt["w"].get("v"), "1.215.2")                              # „Bündel 1.215.2 rot · Teilung“
+
+    def test_10_versuche_des_aktuellen_buendels(self):
+        schritt(self.con, self.pid, "2026-12-03T18:06:41Z", schritt="angestossen", von="AMW", grund="5 Pakete bereit (ab 4)")
+        schritt(self.con, self.pid, "2026-12-03T18:07:19Z", schritt="zusammengesetzt", version="1.215.2", aufgaben=[2376], raus=[])
+        lauf(self.con, self.pid, 5340, "Gesamtlauf Bündel 1.215.1 @aaa", "2026-12-03T14:00:00Z", "2026-12-03T14:30:00Z", 0)   # anderes Bündel
+        lauf(self.con, self.pid, 5348, "Gesamtlauf Bündel 1.215.2 @9903d0de", "2026-12-03T15:50:49Z", "2026-12-03T17:12:53Z", 1)
+        lauf(self.con, self.pid, 5349, "Gesamtlauf Bündel 1.215.2 @8812bada", "2026-12-03T17:13:14Z", "2026-12-03T18:06:21Z", 1)
+        lauf(self.con, self.pid, 5350, "Gesamtlauf Bündel 1.215.2 @5158acb4", "2026-12-03T18:07:19Z", "2026-12-03T19:02:03Z", 1)
+        lauf(self.con, self.pid, 5352, "Gesamtlauf Bündel 1.215.2 @6a1da87d", "2026-12-03T19:06:38Z")
+        v = leitstand_amw.karte(self.con, self.pid)["versuche"]
+        self.assertEqual([(x["lauf"], x["rc"], x["laeuft"]) for x in v], [(5348, 1, False), (5349, 1, False), (5350, 1, False), (5352, None, True)])
+
+    def test_4_team_ohne_gesamtlauf_und_sprachpruefung_mit_motor(self):
+        with db.schreiben(self.con):
+            for b in ("Gesamtlauf Bündel 1.214.4 @531cc063", "Sprachprüfung P1201 (pyright, A2004, automatisch)", "Prüfung C P1200"):
+                db.einfuegen(self.con, "lauf", projekt_id=self.pid, agent="AMW", beschreibung=b, status="laeuft", angemeldet_utc=db.jetzt(),
+                             start_utc=db.jetzt())
+        a = self.paket("Im Hintergrund", p=True)
+        with db.schreiben(self.con):
+            self.con.execute("UPDATE aufgabe SET status = 'laeuft' WHERE id = ?", (a,))
+            self.con.execute("UPDATE paket SET zustand = 'laeuft', motor = 'sdk' WHERE aufgabe_id = ?", (a,))
+        t = leitstand_amw.team(self.con, self.pid, leitstand_amw._Bezug(self.con, self.pid))
+        self.assertEqual([k["was"] for k in t["kurz"]], ["Prüfung C P1200"])          # AMW-Läufe stehen in der AMW-Karte
+        self.assertEqual(t["pakete"][f"A{a}"]["motor"], "sdk")
+
+    def test_9_testzeilen_des_laufenden_laufs(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            aus = os.path.join(d, "L5352.txt")
+            with open(aus, "w", encoding="utf-8") as f:
+                f.write("Start\n" + "".join(f"[{i}/339] test_m{i} ok 1.0s (p1)\n" for i in range(1, 211)))
+            lauf(self.con, self.pid, 5352, "Gesamtlauf Bündel 1.215.2 @6a1da87d", db.jetzt(), datei=aus)
+            t = leitstand_amw.testlauf(self.con, self.pid)
+        self.assertEqual((t["lauf"], t["n"], t["gesamt"]), (5352, 210, 339))
+        self.assertEqual(len(t["zeilen"]), 12)
+        self.assertEqual(t["zeilen"][-1], "[210/339] test_m210 ok 1.0s (p1)")
+
+    def test_5_texte_ohne_prosa(self):
+        for sprache, ich in (("de", r"\b(ich|jetzt)\b"), ("en", r"\b(I|now)\b")):
+            T = texte(sprache)
+            for k, v in T.items():
+                if k.startswith(("amw_s_", "amw_k_", "amw_mr_", "amw_gr_", "amw_takt", "lt_")):
+                    self.assertIsNone(re.search(ich, v, re.I if sprache == "de" else 0), (sprache, k, v))
+                    self.assertFalse(v.rstrip().endswith("."), (sprache, k, v))
+            for weg in ("amw_s_takt", "amw_runden", "amw_mr_sekunde_txt", "amw_mr_aufsicht_txt", "amw_mr_zehn_txt", "amw_mr_faeden_txt",
+                        "lst_fd_geparkt", "lst_fd_oeffnen", "lt_mit_fenster", "lt_ohne_fenster", "lt_platz"):
+                self.assertNotIn(weg, T, (sprache, weg))
+            for k in ("lt_agenten", "lt_hintergrund", "lt_auftrag", "lt_sitzung"):
+                self.assertNotIn("SDK", T[k])
+                self.assertNotIn("-p", T[k])
+        self.assertEqual(texte("de")["uk_fuer_dich"], "Fragen")
+        self.assertEqual(texte("en")["uk_fuer_dich"], "Questions")
+
+
+SENDEN = "window.dispatchEvent(new CustomEvent('amw-strom', { detail: { art: '%s', pid: %d, daten: %s } })); true"
+
+
+class Seite(Rundgang):
+    def daten(self):
+        kern.agent_neu(self.con, self.pid, "CC1")
+
+    def strom(self, art, daten):
+        self.tab.js(SENDEN % (art, self.pid, json.dumps(daten)))
+
+    def zeile(self, art="limit_halt", zeit="2026-12-04T07:00:00Z", **w):
+        return {"zeit": zeit, "gruppe": "waechter", "art": art, "w": w, "bezug": "", "schritt": False}
+
+    def test_1_11_takt_zeile_baut_sich_auf(self):
+        self.groesse("pc")
+        self.oeffnen("start", FERTIG)
+        self.tab.senden("Emulation.setEmulatedMedia", features=[{"name": "prefers-reduced-motion", "value": "reduce"}])   # Punkt 11
+        self.assertEqual(self.tab.js("document.querySelectorAll('.ls-runden').length"), 0)                       # die 31 Kästchen sind weg
+        z = ".ls-amw .ls-takt-zeile"
+        self.assertEqual(self.tab.js(f"getComputedStyle(document.querySelector('{z}')).whiteSpace"), "nowrap")
+        hoch = self.tab.js(f"document.querySelector('{z}').getBoundingClientRect().height")
+        self.assertEqual(self.tab.js("[lsTaktAbstand(3), lsTaktAbstand(28), lsTaktAbstand(40), lsTaktAbstand(0)].map(Math.round)"), [1000, 893, 800, 0])
+        self.strom("aufsicht_start", {"zeit": "2026-12-04T07:00:00Z", "nr": 7, "takt_s": 30})
+        for i, art in enumerate(("limit_halt", "limit_weiter", "nachgeweckt")):
+            self.strom("herzschlag", {"zeile": self.zeile(art, nr="4711", zeit=f"2026-12-04T07:00:0{i}Z")})
+        self.strom("aufsicht_ende", {"zeit": "2026-12-04T07:00:01Z", "nr": 7, "taten": {str(self.pid): 3}})
+        time.sleep(0.4)
+        frueh = self.tab.js(f"document.querySelectorAll('{z} .ls-chip').length")
+        self.assertTrue(0 < frueh < 3, frueh)                                           # baut sich auf, auch bei reduced-motion
+        time.sleep(2.4)
+        chips = self.tab.js(f"[...document.querySelectorAll('{z} .ls-chip')].map(c => [c.textContent, c.title])")
+        self.assertEqual(len(chips), 3)
+        self.assertTrue(all(" · " not in c[0] and c[1].startswith(c[0]) for c in chips), chips)   # Stichwort, ganzer Satz im Tooltip
+        titel = self.tab.js(f"document.querySelector('{z}').title")
+        self.assertTrue(all(c[1] in titel for c in chips), titel)                       # Hover zeigt alle
+        self.assertNotIn("3", self.tab.js(f"document.querySelector('{z}').textContent").replace("07:00:01", ""))   # kein Zähler
+        self.assertEqual(self.tab.js(f"document.querySelector('{z}').getBoundingClientRect().height"), hoch)
+        # ohne Tat: „–“ und die letzte Tat mit Uhrzeit
+        self.strom("aufsicht_start", {"zeit": "2026-12-04T07:00:30Z", "nr": 8, "takt_s": 30})
+        self.strom("aufsicht_ende", {"zeit": "2026-12-04T07:00:31Z", "nr": 8, "taten": {}})
+        time.sleep(0.3)
+        leer = self.tab.js(f"document.querySelector('{z}').textContent")
+        self.assertEqual(self.tab.js(f"document.querySelectorAll('{z} .ls-chip').length"), 0)
+        self.assertIn("–", leer)
+        self.assertRegex(leer, r"\d\d:\d\d")
+        self.tab.senden("Emulation.setEmulatedMedia", features=[])
+
+    def test_1_volle_zeile_rutscht_nach_links(self):
+        self.groesse("handy")
+        self.oeffnen("start", FERTIG)
+        viele = [self.zeile("nachgeweckt", nr=str(4700 + i)) for i in range(40)]
+        self.tab.js(f"zustand.lsTaktZeile = {{ zeit: '2026-12-04T07:00:01Z', zeilen: {json.dumps(viele)}, n: 40, gezeigt: 40 }}; lsTaktZeichnen(); true")
+        time.sleep(1)
+        x = self.tab.js("new DOMMatrix(getComputedStyle(document.querySelector('.ls-amw .ls-takt-band')).transform).m41")
+        self.assertLess(x, 0)                                                           # nach links geschoben
+        self.assertNotEqual(self.tab.js("getComputedStyle(document.querySelector('.ls-amw .ls-takt-chips')).maskImage"), "none")   # weich aus
+
+    def test_9_ohne_tat_der_laufende_test(self):
+        self.groesse("pc")
+        self.oeffnen("start", FERTIG)
+        self.tab.js("zustand.lsAmw.a.test = { lauf: 5352, start_utc: new Date().toISOString(), n: 210, gesamt: 339 };"
+                    " zustand.lsTaktZeile = { zeit: new Date().toISOString(), zeilen: [], n: 0, gezeigt: 0 }; lsTaktZeichnen(); true")
+        self.assertIn("L5352 · Test 62 % · 210/339", self.tab.js("document.querySelector('.ls-amw .ls-takt-zeile').textContent"))
+
+    def test_8_keine_takt_zeilen_in_den_schritten(self):
+        self.groesse("pc")
+        self.oeffnen("start", FERTIG)
+        self.tab.js("document.querySelectorAll('.ls-amw .ls-schalter button')[1].click(); true")                  # Schritte
+        vorher = self.tab.js("[...document.querySelectorAll('.ls-amw .ls-herz-liste li')].map(li => li.textContent)")
+        self.strom("aufsicht_start", {"zeit": "2026-12-04T07:00:00Z", "nr": 9, "takt_s": 30})
+        self.strom("aufsicht_ende", {"zeit": "2026-12-04T07:00:01Z", "nr": 9, "taten": {}})
+        nachher = self.tab.js("[...document.querySelectorAll('.ls-amw .ls-herz-liste li')].map(li => li.textContent)")
+        self.assertEqual(nachher, vorher)
+        self.tab.js("zeige('start', true); true")
+        time.sleep(3)
+        self.assertEqual(self.tab.js("[...document.querySelectorAll('#inhalt .ls-amw .ls-herz-liste li')].map(li => li.textContent)"), vorher)
+
+    def test_2_5_saetze_als_fakten(self):
+        self.groesse("pc")
+        self.oeffnen("start", FERTIG)
+        arten = self.tab.js("Object.keys(TEXTE.de).filter(k => k.startsWith('amw_s_')).map(k => k.slice(6))")
+        w = {"grund": "", "bereit": 5, "ab": 4, "h": 3.6, "v": "1.215.2", "n": 3, "liste": "A1, A2", "raus": "A2208", "lauf": 5348, "module": "test_x",
+             "k": 2, "a": "A7", "platz": 1, "code": "E2", "p": 1219, "agent": "CC1", "was": "tor_stand", "nr": 4711, "ms": 18, "th": 179, "f": 2,
+             "modell": "sonnet", "wer": "A2173", "bis": "2026-12-04T09:00:00Z", "modul": "test_y"}
+        saetze = self.tab.js(f"{json.dumps(arten)}.map(a => lsAmwSatz({{ art: a, w: {json.dumps(w)} }}))")
+        for s in saetze:
+            self.assertIsNone(re.search(r"\b(ich|jetzt)\b", s, re.I), s)
+            self.assertFalse(s.endswith("."), s)
+        ang = self.tab.js(f"lsAmwSatz({{ art: 'angestossen', w: {json.dumps({'bereit': 5, 'ab': 4, 'h': 3.6})} }})")
+        self.assertEqual(ang, "Bündel angestoßen · 5 bereit (ab 4) · 3,6 h seit Auslieferung")
+        self.assertEqual(self.tab.js("lsAmwSatz({ art: 'angestossen', w: { wer: 'lead' } })"), "Bündel angestoßen · Auslöser: Lead")
+
+    def test_3_9_maschinenraum_senkrecht_mit_testzeilen(self):
+        self.groesse("pc")
+        self.oeffnen("start", FERTIG)
+        zeilen = [f"[{i}/339] test_m{i} ok 1.0s (p1)" for i in range(199, 211)]
+        self.tab.js("const a = { ...zustand.lsAmw.a, bahnen: { sekunde: new Date().toISOString() }, "
+                    f"test: {{ lauf: 5352, start_utc: new Date().toISOString(), n: 210, gesamt: 339, zeilen: {json.dumps(zeilen)} }} }};"
+                    " lsMaschinenraum(a); true")
+        b = self.tab.js("[...document.querySelectorAll('#ls-fenster .ls-bahn')].map(x => { const r = x.getBoundingClientRect(); return [r.left, r.top, r.height]; })")
+        self.assertEqual(len(b), 4)
+        self.assertEqual(len({round(x[0]) for x in b}), 1)                              # untereinander
+        self.assertTrue(all(b[i + 1][1] >= b[i][1] + b[i][2] - 1 for i in range(3)), b)
+        self.assertTrue(all(x[2] < 40 for x in b), b)                                   # je Bahn eine Zeile
+        self.assertIn("[210/339] test_m210 ok", self.tab.js("document.querySelector('#ls-fenster .ls-mr-test').textContent"))
+        f, log = self.tab.js("[document.querySelector('#ls-fenster .pjw-fenster').getBoundingClientRect().height,"
+                             " document.querySelector('#ls-fenster .ls-mr-log').getBoundingClientRect().height]")
+        self.assertGreater(log, f * 0.4)                                                # das Protokoll nimmt die übrige Höhe
+
+    def kette(self, a):
+        return self.tab.js(f"[...lsAmwKette({json.dumps(a)}).querySelectorAll('.ls-glied')].map(g => [g.className.replace('ls-glied', '').trim(), g.textContent, g.title])")
+
+    def test_10_kette_nur_der_aktuelle_versuch(self):
+        self.groesse("pc")
+        self.oeffnen("start", FERTIG)
+        self.tab.senden("Emulation.setEmulatedMedia", features=[{"name": "prefers-reduced-motion", "value": "reduce"}])
+        anf = [{"schritt": "angestossen", "zeit": "2026-12-03T18:06:41Z"}, {"schritt": "zusammengesetzt", "version": "1.215.2", "aufgaben": [1, 2, 3], "zeit": "2026-12-03T18:07:19Z"}]
+        alt = [{"lauf": 5348, "rc": 1, "laeuft": False}, {"lauf": 5349, "rc": 1, "laeuft": False}, {"lauf": 5350, "rc": 1, "laeuft": False}]
+        test = {"lauf": 5352, "start_utc": "2026-12-03T19:06:38Z", "n": 254, "gesamt": 339}
+        # läuft: Test mit Prozent und Versuch, alte Versuche im Tooltip, kein Teilen
+        g = self.kette({"offen": True, "kette": anf, "test": test, "versuche": alt + [{"lauf": 5352, "rc": None, "laeuft": True}]})
+        t = next(x for x in g if x[1].startswith("Test"))
+        self.assertEqual((t[0], t[1]), ("jetzt", "Test 75 % · Versuch 4"))
+        self.assertIn("L5348 rot · L5349 rot · L5350 rot", t[2])
+        self.assertFalse(any("Teilen" in x[1] for x in g))
+        self.assertEqual([x[0] for x in g[:2]], ["fertig", "fertig"])
+        # rot + Teilen läuft: Test ✗, Teilen blinkt mit dem laufenden Teil-Lauf
+        k = anf + [{"schritt": "gesamtlauf", "lauf": 5350, "rc": 1, "zeit": "2026-12-03T19:02:03Z"}, {"schritt": "teil", "zeit": "2026-12-03T19:02:42Z"}]
+        g = self.kette({"offen": True, "kette": k, "test": test, "versuche": alt + [{"lauf": 5352, "rc": None, "laeuft": True}]})
+        t, teil = next(x for x in g if "Test" in x[1]), next(x for x in g if "Teilen" in x[1])
+        self.assertEqual((t[0], t[1]), ("rot", "✗ Test"))
+        self.assertEqual(teil[0], "jetzt")
+        self.assertIn("75 %", teil[1])
+        # abgebrochen: ✗ ✗
+        k2 = k + [{"schritt": "geteilt", "status": "unklar", "frei": [], "zeit": "2026-12-03T20:03:45Z"}, {"schritt": "abgebrochen", "zeit": "2026-12-03T20:03:46Z"}]
+        g = self.kette({"offen": False, "kette": k2, "test": {"lauf": None}, "versuche": alt})
+        self.assertEqual([x[0] for x in g if "Test" in x[1] or "Teilen" in x[1]], ["rot", "rot"])
+        self.assertTrue(all(x[1].startswith("✗") for x in g if x[0] == "rot"))
+        # alles grün: Live hh:mm
+        k3 = anf + [{"schritt": "gesamtlauf", "lauf": 5354, "rc": 0, "zeit": "2026-12-03T20:58:09Z"}, {"schritt": "freigabe", "zeit": "2026-12-03T20:58:09Z"},
+                    {"schritt": "ausgeliefert", "version": "1.215.2", "zeit": "2026-12-03T20:58:39Z"}]
+        g = self.kette({"offen": False, "kette": k3, "test": {"lauf": None}, "versuche": [{"lauf": 5354, "rc": 0, "laeuft": False}],
+                        "wartet": {"zeit": "2026-12-03T20:00:00Z", "bereit": 1, "n": 4}})
+        self.assertTrue(all(x[0] == "fertig" and x[1].startswith("✓") for x in g), g)
+        self.assertRegex(g[-1][1], r"Live \d\d:\d\d")
+        # wartet: Start 2/4 blinkt, dahinter leer
+        g = self.kette({"offen": False, "kette": k3, "test": {"lauf": None}, "versuche": [], "wartet": {"zeit": "2026-12-03T21:10:00Z", "bereit": 2, "n": 4}})
+        self.assertEqual((g[0][0], g[0][1]), ("jetzt", "Start 2/4"))
+        self.assertTrue(all(x[0] == "" for x in g[1:]), g)
+        # der Blinkpunkt läuft auch bei reduced-motion (1 s an, 1 s aus)
+        self.tab.js(f"document.querySelector('.ls-amw .ls-kette').replaceWith(lsAmwKette({json.dumps({'offen': False, 'kette': k3, 'versuche': [], 'test': {'lauf': None}, 'wartet': {'zeit': '2026-12-03T21:10:00Z', 'bereit': 2, 'n': 4}})})); true")
+        an = self.tab.js("(s => [s.animationName, s.animationDuration])(getComputedStyle(document.querySelector('.ls-amw .ls-glied.jetzt'), '::before'))")
+        self.assertNotEqual(an[0], "none")
+        self.assertEqual(an[1], "2s")
+        self.tab.senden("Emulation.setEmulatedMedia", features=[])
+
+    def test_4_team_agenten_und_hintergrund(self):
+        self.groesse("pc")
+        self.oeffnen("start", FERTIG)
+        ag = [{"kennung": "CCamwSDK", "arbeitsweise": "terminal", "zustand": "aktiv", "ereignis": "frei"},
+              {"kennung": "TL", "arbeitsweise": "chat", "chat": 1, "soll": "an", "zustand": None}]
+        x = {"agenten": ag, "halt": False, "wartend": [],
+             "plaetze": [{"nr": 1, "belegt": True, "nummer": "A2376", "zustand": "laeuft"}, {"nr": 2, "belegt": True, "nummer": "A2343", "zustand": "unklar"}],
+             "team": {"laeufe": [], "kurz": [], "ruhe_min": 15, "pakete": {"A2376": {"bezug": "M23 › TH163 › A2376", "motor": "cli"},
+                                                                          "A2343": {"bezug": "M24 › TH177 › A2343", "motor": "sdk"}}}}
+        g = self.tab.js(f"lsTeamZeilen({json.dumps(x)}).map(([n, z]) => [n, z.map(e => [...e.children].map(c => c.textContent.trim()))])")
+        self.assertEqual([n for n, _ in g], ["Agenten", "Im Hintergrund · 2 von 2"])
+        self.assertEqual([z[1] for z in g[0][1]], ["CCamwSDK", "TL"])                  # nach Arbeitsweise, nicht nach dem Namen
+        h = {z[1]: z for z in g[1][1]}
+        self.assertEqual(h["Auftrag A2376"][2], "baut")
+        self.assertIn("M23 › TH163 › A2376", h["Auftrag A2376"][3])
+        self.assertEqual(h["Sitzung A2343"][2], "fragt nach")
+        x["plaetze"] = [{"nr": 1, "belegt": False, "grund": "gesperrt", "art": "pause", "frei_ab_utc": "2026-12-04T20:00:00Z"},
+                        {"nr": 2, "belegt": False, "grund": "gesperrt", "art": "pause", "frei_ab_utc": "2026-12-04T20:00:00Z"}]
+        g = self.tab.js(f"lsTeamZeilen({json.dumps(x)}).map(([n, z]) => [n, z.length])")
+        self.assertRegex(g[1][0], r"^Im Hintergrund · 0 von 2 · gesperrt bis \d\d:\d\d$")
+        self.assertEqual(g[1][1], 0)                                                    # ohne Arbeit keine Zeile
+        txt = self.tab.js("document.querySelector('.ls-team').textContent")
+        self.assertNotIn("Platz", txt)
+        self.assertNotIn(" -p", txt)
+
+    def test_6_menue_fragen_mit_zahl(self):
+        self.groesse("pc")
+        self.oeffnen("start", FERTIG)
+        self.assertEqual(self.tab.js("document.querySelectorAll('.ls-fuer-zeile').length"), 0)    # die Zeile im Leitstand ist weg
+        m = "nav a[data-sicht=fuerdich]"
+        self.assertTrue(self.tab.js(f"document.querySelector('{m}').textContent.trim().startsWith('Fragen')"))
+        z = f"{m} .zahl"
+        self.assertEqual(self.tab.js(f"[document.querySelector('{z}').textContent, document.querySelector('{z}').getBoundingClientRect().width]"), ["", 0])
+        with db.schreiben(self.con):
+            db.einfuegen(self.con, "frage", projekt_id=self.pid, an="entwickler", von="CC1", zeit_utc=db.jetzt(), kurz="Welche Farbe?")
+        self.oeffnen("start", FERTIG)
+        self.warten(f"document.querySelector('{z}').textContent === '1'")
+        r = self.tab.js(f"(e => [e.getBoundingClientRect().width, e.getBoundingClientRect().height, getComputedStyle(e).borderRadius])(document.querySelector('{z}'))")
+        self.assertAlmostEqual(r[0], r[1], delta=2)                                     # ein Kreis
+        self.oeffnen("fuerdich", "document.querySelector('#inhalt h1, #inhalt .seitenkopf h2')")
+        self.assertIn("Fragen", self.tab.js("document.querySelector('#inhalt h1, #inhalt .seitenkopf h2').textContent"))
+
+    def test_6_seite_fragen_nur_f_fragen(self):
+        self.groesse("pc")
+        self.oeffnen("fuerdich", "document.querySelector('#inhalt h1')")
+        e = [{"art": "frage", "id": "F7", "titel": "Welche Farbe?", "seit_utc": "2026-12-04T07:00:00Z", "ziel": {"sicht": "fragen", "nr": 7}},
+             {"art": "abnahme", "id": "M3", "titel": "Laden", "ziel": {"sicht": "projektweg", "schritt": "abschluss", "nr": 3}},
+             {"art": "aufgabe", "id": "A9", "titel": "Knopf", "ziel": {"sicht": "aufgabe", "nr": 9}},
+             {"art": "plan", "id": "M4", "titel": "Plan", "start": {"bogen": 4, "pakete": 2}, "was": "starten", "ziel": {"sicht": "projektweg", "schritt": "fein", "nr": 4}}]
+        d = {"fuer_dich": {"eintraege": e, "zahl": 4, "fehler": [], "geparkt": [{"art": "aufgabe", "id": "A11", "titel": "geparkt"}]},
+             "zur_abnahme": [{"id": 3, "nr": 3, "titel": "Laden"}], "aufgaben_zur_abnahme": [{"id": 9, "titel": "Knopf", "grund_art": "kleinprobe", "offen": []}]}
+        ids = self.tab.js(f"[...uebersichtKarten({json.dumps(d)}).querySelectorAll('[data-id]')].map(z => z.dataset.id)")
+        self.assertEqual(ids, ["F7"])                                                   # nur Fragen; die Freigaben stehen an ihrer Stelle
+        knoepfe = self.tab.js(f"uebersichtKarten({json.dumps(d)}).querySelectorAll('button.ue-knopf').length")
+        self.assertEqual(knoepfe, 0)                                                    # keine Freigabe-Knöpfe auf der Seite
+        self.tab.js(f"zustand.start = {{ ...zustand.start, ...{json.dumps({k: d[k] for k in ('zur_abnahme', 'aufgaben_zur_abnahme')})} }}; true")
+        self.assertEqual(self.tab.js("pwAbschluss({ abschluss: [], laufende: [] }).filter(x => x.matches?.('.ab-zeile')).length"), 1)   # Abnahme: Projektweg › Abschluss
+
+
+if __name__ == "__main__":
+    unittest.main()

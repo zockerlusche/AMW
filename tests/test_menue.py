@@ -20,6 +20,9 @@ class Menue(unittest.TestCase):
         self.assertEqual(re.findall(r'<a data-sicht="(\w+)" class="im-mehr"', nav), ["betrieb", "einstellungen"])   # am Handy unter „Mehr“
         for x in ('n_start: "Leitstand"', 'n_start: "Control room"', 'n_projektweg: "Project path"', 'n_fragen: "Fragen"', 'n_planung: "Planung"', 'n_nachrichten: "Nachrichten"'):
             self.assertIn(x, self.html)
+        self.assertIn('<span data-t="uk_fuer_dich"></span>', nav)                              # A2389: der Menüpunkt „fuerdich“ heißt „Fragen“
+        for x in ('uk_fuer_dich: "Fragen"', 'uk_fuer_dich: "Questions"'):
+            self.assertIn(x, self.html)
 
     def test_alte_seiten_sind_reiter_ihres_bereichs(self):
         bereich = dict(re.findall(r'(\w+): "(\w+)"', self.html.split("const BEREICH = {")[1].split("};")[0]))

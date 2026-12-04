@@ -142,7 +142,7 @@ class Urteil(unittest.TestCase):
         self.assertIn("ziel: TH1 gibt es nicht", t)
         self.assertNotIn("Spezifikation", t)
         rc, t = self.befehl("aufgabe", "bereit", str(self.aid), von="CC1")
-        self.assertIn("bereit zur Abnahme – steht unter „Für dich“", t)
+        self.assertIn("bereit zur Abnahme – das Ja steht im Fenster des Pakets", t)   # A2389: nicht mehr in „Fragen“
         rc, t = self.befehl("aufgabe", "abnehmen", str(self.aid), "--zurueck", "--kommentar", "noch nicht")
         self.assertIn("zurück an den Bearbeiter", t)
 

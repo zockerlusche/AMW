@@ -28,7 +28,7 @@ class LeitstandV4(Jetzt):
             self.groesse(g)
             self.oeffnen("start", FERTIG)
             self.assertFalse(self.tab.js("!!document.querySelector('.ls-kopf .ls-wort')"), g)          # A2371: läuft – kein Zustandswort
-            folge = "['.ls-kopf', '.ls-fuer-zeile', '.ls-zahlen', '.ls-amw', '.ls-team', '.ls-pakete']"
+            folge = "['.ls-kopf', '.ls-zahlen', '.ls-amw', '.ls-team', '.ls-pakete']"                    # A2389: „Für dich“ im Menü (Fragen)
             oben = self.tab.js(f"{folge}.map(s => document.querySelector(s)).map(e => e && Math.round(e.getBoundingClientRect().top + scrollY))")
             self.assertNotIn(None, oben, g)
             if g == "handy":

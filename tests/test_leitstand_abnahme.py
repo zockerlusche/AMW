@@ -4,19 +4,19 @@
    steht nicht als Bezug und ist nie „baut“ – auch wenn es noch „läuft“.
 3. Ein Agent, der im Chat arbeitet (Co-Entwickler TL), steht als „im Chat“ (grau) – keine Sitzung erwartet.
 4. Kette in Worten: „Bündeln · 4 Pakete“, „Test 3 %“ (Module im Tooltip); der Prozentwert läuft live mit (/api/testlauf).
-5. Team ohne Fenster: Platz 1 und Platz 2 einzeln, dazu je laufendem AMW-Lauf eine Zeile (Gesamtlauf Bündel, Prüfung C, …).
+5. Team „Im Hintergrund“ (A2389): je belegtem Platz eine Zeile mit Bezug, dazu die Arbeiter der AMW (Prüfung C, …); Gesamtlauf und
+   Sprachprüfung stehen in der AMW-Karte.
 6. Nach dem ersten Laden nie wieder eine Ladeanzeige – auch nicht beim Takt nach einem Abriss des Stroms, kurz nach einer Eingabe.
 7. Bezug immer dreistellig „M22 › – › A2158“ (ersetzt F5436).
 8. „Laufwerk C: 20 GB frei (4 %)“ – kein doppelter Doppelpunkt.
-9. Runden-Leiste: bei jedem aufsicht_ende in ~1,5 s von links nach rechts gefüllt, Runden mit Tat orange, das Ergebnis bleibt; keine
-   Textzeile darunter, feste Höhe; bei prefers-reduced-motion ohne Bewegung (Marcel 07:23, TL #39023).
+9. (Runden-Leiste – A2389 ersetzt sie durch die Takt-Zeile, Tests in test_leitstand_takt.)
 Nach P1209 ROT (CCamwTL #39106, echte Daten D2735–D2740):
 b. Kette: das Test-Glied nimmt den letzten Gesamtlauf des Bündels; ein abgebrochener und neu eingereihter (rc 124) ist nicht rot.
    Nach der Auslieferung (Version im Release-Verzeichnis) ist das Bündel zu – auch wenn der Dienst noch die alte Version fährt.
 c. Herzschlag nach der angezeigten Zeit: eine ältere Zeile aus dem Strom rutscht nicht nach oben.
 d. Bezug auch ohne Paket dreistellig: „– › – › L5303“, ohne alles „– › – › –“.
 e. Ein Paket, das auf etwas wartet (Lauf, Paket, Prüfung), ist Arbeit: „wartet auf L5316“, nicht „frei“.
-9b. Die Runden-Leiste läuft auch durch, wenn das Ende der Aufsicht während eines stillen Neubaus kommt (L5327: blieb leer).
+9b. (Runden-Leiste im stillen Neubau – entfällt mit A2389.)
 Nach P1214 ROT (CCamwTL #39159, echte Daten D2741/D2743/D2744):
 2b. „gebaut, wartet auf Bündel“ nur mit einem eigenen Paket (nicht geparkt) – der Lead ohne Paket ist „frei“.
 2c. Ein Status, der ein Paket nennt („A2376 · Arbeitsordner …“), steht immer mit dem Bezug M › TH › A."""
@@ -80,9 +80,9 @@ class Daten(Grund):
                 db.einfuegen(self.con, "lauf", projekt_id=self.pid, agent="CCamwTL", beschreibung=b, status="laeuft", angemeldet_utc=db.jetzt(),
                              start_utc=db.jetzt())
         kurz = [k["was"] for k in leitstand_amw.team(self.con, self.pid, leitstand_amw._Bezug(self.con, self.pid))["kurz"]]
-        self.assertIn("Gesamtlauf Bündel 1.214.4 @531cc063", kurz)                     # fehlte (L5299)
+        self.assertNotIn("Gesamtlauf Bündel 1.214.4 @531cc063", kurz)                  # A2389: in der AMW-Karte (Kette, Takt-Zeile)
         self.assertIn("Prüfung C P1200", kurz)
-        self.assertIn("Sprachprüfung P1201", kurz)
+        self.assertNotIn("Sprachprüfung P1201", kurz)
         self.assertNotIn("Testlauf von Hand", kurz)                                     # Läufe der Agenten stehen bei ihnen
 
     def test_4_testlauf_live(self):
@@ -166,27 +166,24 @@ class Seite(Rundgang):
         test = next(g for g in glieder if g[0].startswith("Test"))
         self.assertEqual(test[0], "Test 3 %")
         self.assertIn("12/429", test[1])                                                # Module im Tooltip
-        self.tab.js(f"document.querySelector('.ls-amw .ls-kette').replaceWith(lsAmwKette({json.dumps(a)})); true")
+        self.tab.js(f"zustand.lsAmw.a = {json.dumps(a)}; document.querySelector('.ls-amw .ls-kette').replaceWith(lsAmwKette(zustand.lsAmw.a)); true")
         self.tab.js("lsTestZeigen({ lauf: 5299, start_utc: '2026-12-03T06:00:00Z', n: 215, gesamt: 429 }); true")   # live, ohne Neubau
         self.assertEqual(self.tab.js("[...document.querySelectorAll('.ls-amw .ls-glied')].find(g => g.dataset.glied === 'test').textContent"), "Test 50 %")
 
-    def test_5_plaetze_einzeln_und_amw_laeufe(self):
+    def test_5_hintergrund_und_amw_arbeiter(self):
         self.groesse("pc")
         self.oeffnen("start", FERTIG)
         x = {"agenten": [], "halt": False, "wartend": [],
-             "plaetze": [{"nr": 1, "belegt": False}, {"nr": 2, "belegt": True, "nummer": "A2342"}],
-             "team": {"laeufe": [], "pakete": {"A2342": {"bezug": "M24 › TH177 › A2342"}}, "ruhe_min": 15,
-                      "kurz": [{"id": 5299, "was": "Gesamtlauf Bündel 1.214.4 @531cc063", "start_utc": "2026-12-03T06:40:00Z", "bezug": ""}]}}
+             "plaetze": [{"nr": 1, "belegt": False}, {"nr": 2, "belegt": True, "nummer": "A2342", "zustand": "laeuft"}],
+             "team": {"laeufe": [], "pakete": {"A2342": {"bezug": "M24 › TH177 › A2342", "motor": "cli"}}, "ruhe_min": 15,
+                      "kurz": [{"id": 5299, "was": "Prüfung C P1200", "start_utc": "2026-12-03T06:40:00Z", "bezug": ""}]}}
+        g = self.tab.js(f"lsTeamZeilen({json.dumps(x)})[1]")
+        self.assertEqual(g[0], "Im Hintergrund · 1 von 2")                              # A2389: kein „Platz 1 frei“ mehr
         zeilen = self.tab.js(f"lsTeamZeilen({json.dumps(x)})[1][1].map(z => [...z.children].map(c => c.textContent.trim()))")
         namen = [z[1] for z in zeilen]
-        self.assertIn("Platz 1", namen)
-        self.assertIn("Platz 2", namen)
-        p1 = next(z for z in zeilen if z[1] == "Platz 1")
-        self.assertEqual(p1[2], "frei")
-        p2 = next(z for z in zeilen if z[1] == "Platz 2")
-        self.assertIn("A2342", p2[2])
-        self.assertIn("M24 › TH177 › A2342", p2[3])
-        self.assertIn("Gesamtlauf", namen)
+        self.assertEqual(namen, ["Auftrag A2342", "Prüfung"])
+        self.assertEqual(zeilen[0][2], "baut")
+        self.assertIn("M24 › TH177 › A2342", zeilen[0][3])
 
     def test_6_keine_ladeanzeige_nach_dem_ersten_laden(self):
         self.groesse("pc")
@@ -205,38 +202,6 @@ class Seite(Rundgang):
         self.groesse("pc")
         self.oeffnen("start", FERTIG)
         self.assertEqual(self.tab.js("t('re_platte', { x: 'C:', n: '20', p: '4' })"), "Laufwerk C: 20 GB frei (4 %)")
-
-    def test_9_runden_leiste_laeuft_durch(self):
-        self.groesse("pc")
-        self.oeffnen("start", FERTIG)
-        # Edge übernimmt „Animationen aus“ von Windows (dieser PC, L5304): für den Durchlauf ausdrücklich mit Bewegung
-        self.tab.senden("Emulation.setEmulatedMedia", features=[{"name": "prefers-reduced-motion", "value": "no-preference"}])
-        hoch = self.tab.js("document.querySelector('.ls-amw').getBoundingClientRect().height")
-        self.assertEqual(self.tab.js("document.querySelectorAll('.ls-runden-txt').length"), 0)       # keine Textzeile darunter
-        n = self.tab.js("document.querySelectorAll('.ls-amw .ls-runden i').length")
-        zeile = {"zeit": "2026-12-03T07:00:00Z", "gruppe": "pruefen", "art": "limit_halt", "w": {}, "bezug": "", "schritt": False}
-        senden = "window.dispatchEvent(new CustomEvent('amw-strom', { detail: { art: '%s', pid: 1, daten: %s } })); true"
-        self.tab.js(senden % ("aufsicht_start", json.dumps({"zeit": "2026-12-03T07:00:00Z", "nr": 3, "takt_s": 30})))
-        self.tab.js(senden % ("herzschlag", json.dumps({"zeile": zeile})))
-        self.tab.js(senden % ("aufsicht_ende", json.dumps({"zeit": "2026-12-03T07:00:01Z", "nr": 3, "taten": {"1": 1}})))
-        time.sleep(0.6)
-        halb = self.tab.js("document.querySelectorAll('.ls-amw .ls-runden i.voll').length")
-        self.assertTrue(0 < halb < n, (halb, n))                                       # sichtbar im Durchlauf
-        time.sleep(1.5)
-        self.assertEqual(self.tab.js("document.querySelectorAll('.ls-amw .ls-runden i.voll').length"), n)
-        akt = self.tab.js("[...document.querySelectorAll('.ls-amw .ls-runden i')].map((x, i) => x.classList.contains('akt') ? i : -1).filter(i => i >= 0)")
-        self.assertEqual(akt, [7])                                                      # „pruefen“ ist Runde 8 (Index 7)
-        self.assertTrue(self.tab.js("!!document.querySelectorAll('.ls-amw .ls-runden i')[7].title"))   # Hover-Titel bleiben
-        self.assertEqual(self.tab.js("document.querySelector('.ls-amw').getBoundingClientRect().height"), hoch)   # nichts rückt
-        self.tab.js("zeige('start', true); true")                                       # der stille Neubau lässt das Ergebnis stehen
-        time.sleep(3)
-        self.assertEqual(self.tab.js("document.querySelectorAll('.ls-amw .ls-runden i.voll').length"), n)
-        self.tab.senden("Emulation.setEmulatedMedia", features=[{"name": "prefers-reduced-motion", "value": "reduce"}])
-        self.assertTrue(self.tab.js("matchMedia('(prefers-reduced-motion: reduce)').matches"))
-        self.tab.js(senden % ("aufsicht_ende", json.dumps({"zeit": "2026-12-03T07:00:31Z", "nr": 4, "taten": {}})))
-        self.assertEqual(self.tab.js("document.querySelectorAll('.ls-amw .ls-runden i.voll').length"), n)   # ohne Bewegung: sofort
-        self.tab.senden("Emulation.setEmulatedMedia", features=[])
-
 
     def test_b_test_glied_nimmt_den_letzten_gesamtlauf(self):
         self.groesse("pc")
@@ -310,18 +275,6 @@ class Seite(Rundgang):
         bz = self.tab.js(f"lsTeamZeilen({json.dumps(dict(x, agenten=[ag], plaetze=[]))})"
                          ".flatMap(g => g[1]).map(z => z.querySelector('.bz')?.textContent)")
         self.assertIn("M23 › TH163 › A2376", bz)
-
-    def test_9b_durchlauf_ueber_den_neubau(self):
-        self.groesse("pc")
-        self.oeffnen("start", FERTIG)
-        self.tab.senden("Emulation.setEmulatedMedia", features=[{"name": "prefers-reduced-motion", "value": "no-preference"}])
-        n = self.tab.js("document.querySelectorAll('.ls-amw .ls-runden i').length")
-        self.tab.js("window.__leiste = document.querySelector('.ls-amw .ls-runden'); window.__leiste.remove(); true")   # mitten im Neubau: keine Leiste
-        self.tab.js("window.dispatchEvent(new CustomEvent('amw-strom', { detail: { art: 'aufsicht_ende', pid: 1, daten: "
-                    "{ zeit: new Date().toISOString(), nr: 5, taten: {} } } })); true")
-        self.tab.js("zeige('start', true); true")                                       # der Neubau zeichnet die Leiste neu
-        time.sleep(3)
-        self.assertEqual(self.tab.js("document.querySelectorAll('#inhalt .ls-amw .ls-runden i.voll').length"), n)
 
 
 if __name__ == "__main__":

@@ -215,14 +215,15 @@ GEGEN = """(id => { const z = document.querySelector(`#fuer-dich .fd-zeile[data-
   while (x && !x.classList.contains('fd-zeile')) { if (x.classList.contains('fd-gegen')) { const v = x.previousElementSibling;
     return [x.textContent, !!v && v.classList.contains('fd-empf') && !v.classList.contains('fd-gegen')]; } x = x.nextElementSibling; }
   return null; })('TH%d')"""
-FD_BEREIT = "document.querySelector('#fuer-dich .fd-gegen') && !document.getElementById('ladeanzeige')"
+FD_BEREIT = "document.querySelector('#fuer-dich .fd-mehr[data-geladen]') && !document.getElementById('ladeanzeige')"   # A2389: „Fragen“ ohne Themen
 
 
 def gegen_zeilen(test):
-    """Die drei wartenden Themen: keine Einwände, beantwortet, nach zwei Runden offen."""
-    test.assertEqual(test.tab.js(GEGEN % test.ohne), ["Gegenleser: keine Einwände", True])
-    test.assertEqual(test.tab.js(GEGEN % test.beantwortet), ["Gegenleser: ein Einwand – beantwortet von CC1", True])
-    test.assertEqual(test.tab.js(GEGEN % test.zwei), ["Nach zwei Runden noch Einwände offen (1) – du entscheidest", True])
+    """A2389: Themen-Freigaben stehen nicht mehr in „Fragen“ (die Seite zeigt nur Fragen) – keine Zeile, keine Gegenleser-Zeile;
+    die Werte bleiben in fuer_dich.sammeln (test_fuer_dich_daten), die Einwände zeigt das Thema selbst (Themen)."""
+    for tid in (test.ohne, test.beantwortet, test.zwei, test.offen):
+        test.assertIsNone(test.tab.js(GEGEN % tid), tid)
+    test.assertFalse(test.tab.js("!!document.querySelector('#fuer-dich .fd-gegen')"))
 
 
 class Seite(Bestand, Rundgang):
@@ -261,11 +262,10 @@ class Seite(Bestand, Rundgang):
         self.assertTrue(self.tab.js("document.querySelector('.th-gegengelesen').open"))
 
     def test_fuer_dich_nur_die_wartenden(self):
-        self.oeffnen("fuerdich", f"document.querySelector('#fuer-dich .fd-zeile[data-id=TH{self.beantwortet}]')")
-        self.assertTrue(self.tab.js(f"!!document.querySelector('#fuer-dich .fd-zeile[data-id=TH{self.ohne}]')"))
-        self.assertTrue(self.tab.js(f"!!document.querySelector('#fuer-dich .fd-zeile[data-id=TH{self.zwei}]')"))
-        self.assertFalse(self.tab.js(f"!!document.querySelector('#fuer-dich .fd-zeile[data-id=TH{self.offen}]')"))
-        gegen_zeilen(self)                                                      # F5410: unter der Empfehlung, was der Gegenleser sagt
+        self.oeffnen("fuerdich", FD_BEREIT)                                     # A2389: Themen stehen nicht in „Fragen“
+        gegen_zeilen(self)
+        self.thema_oeffnen(self.zwei, "Kopflose Arbeiter")                      # A2389: an seiner Stelle – das Thema mit Knopf und Einwänden
+        self.assertTrue(self.tab.js("!!document.querySelector('.th-knoepfe button[data-h=freigeben]')"))
 
     def test_fuer_dich_daten(self):
         from amw import fuer_dich

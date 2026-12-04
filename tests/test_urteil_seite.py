@@ -1,4 +1,4 @@
-"""A1939 (K3): In der Seite steht eine Aufgabe, die an einem Urteil hängt und bereit ist, unter „Für dich“ (Ja / Zurück / Ansehen);
+"""A1939 (K3): In der Seite steht eine Aufgabe, die an einem Urteil hängt und bereit ist, im Paket-Fenster (A2389, vorher „Für dich“) (Ja / Zurück / Ansehen);
 der Meilenstein zeigt seine Themen und löst Verweise in Ziel und Abnahme auf; keine Spezifikation bei neuen Meilensteinen.
 Rundgang PC/Handy hell/dunkel (Bilder über AMW_RUNDGANG_BILDER)."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
@@ -24,10 +24,19 @@ class UrteilSeite(Rundgang):
         urteil.bereit_melden(self.con, self.pid, "CC1", self.aid)
 
     def zeile(self):
-        return f"document.querySelector('.ua-zeile[data-aufgabe=\"{self.aid}\"]')"
+        return f"document.querySelector('.au-urteil .ua-zeile[data-aufgabe=\"{self.aid}\"]')"   # A2389: im Paket-Fenster, nicht mehr in „Fragen“
+
+    BEREIT = "zustand.start && document.querySelector('#fuer-dich')"
+
+    def fenster(self):
+        """A2389: das Urteil steht im Paket-Fenster (aufgabeDialog) – die Seite „Fragen“ zeigt es nicht mehr."""
+        self.oeffnen("fuerdich", self.BEREIT)
+        self.assertFalse(self.tab.js("!!document.querySelector('#fuer-dich .ua-zeile')"))
+        self.tab.js(f"void aufgabeDialog({self.aid})")
+        self.warten(self.zeile())
 
     def test_fuer_dich(self):
-        self.oeffnen("fuerdich", self.zeile())
+        self.fenster()                                                   # A2389
         text = self.tab.js(self.zeile() + ".innerText")
         for teil in ("„Marktübersicht schreiben“ ist bereit zur Abnahme", "gemeldet von CC1", "1 offenes Kriterium hakt dein Ja ab"):
             self.assertIn(teil, text)
@@ -44,7 +53,8 @@ class UrteilSeite(Rundgang):
     def test_rundgang(self):
         for g in ("pc", "handy"):
             for th in ("hell", "dunkel"):
-                self.assertEqual(self.besuchen("fuerdich", "fuer-dich-abnahme", bereit=self.zeile(), g=g, t=th), [], f"{g} {th}")
+                self.assertEqual(self.besuchen("fuerdich", "fuer-dich-abnahme", bereit=self.BEREIT, tun=f"void aufgabeDialog({self.aid})",
+                                               danach=self.zeile(), g=g, t=th), [], f"{g} {th}")   # A2389: im Paket-Fenster
                 self.assertEqual(self.besuchen("planung", "meilenstein-themen", bereit=f"document.querySelector('#bogen-{self.b} .mk-details')",
                                                tun=f"document.querySelector('#bogen-{self.b} .mk-details').open = true;"
                                                    f" document.querySelector('#bogen-{self.b} .mk-details').scrollIntoView()",

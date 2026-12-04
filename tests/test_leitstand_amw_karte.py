@@ -1,7 +1,7 @@
 """A2372 (Leitstand neu 2/4, Mockup D2646 Fassung 6, Marcel B2954, W2546): die AMW-Karte. Daten (amw/leitstand_amw.py, Schlüssel „amw“
 in /api/leitstand, kein eigener Abruf): Kette Start › Bündeln › Test › Freigabe › Live aus den Bündel-Ereignissen, Herzschlag als
 Ich-Sätze mit Bezug „M › TH › A“, Fortschritt des Gesamttests aus der Ausgabe (Lücke L1), „wartet, k von n bereit“ als Ereignis je
-Bündel-Runde (Lücke L2), feste Zahl Abfragen. Seite: Karte nach der Zahlen-Zeile, Ziel, fünf Glieder, Runden-Leiste, Herzschlag mit
+Bündel-Runde (Lücke L2), feste Zahl Abfragen. Seite: Karte nach der Zahlen-Zeile, Ziel, fünf Glieder, Takt-Zeile (A2389), Herzschlag mit
 fester Höhe, Knöpfe Entscheidungen · Schritte, Maschinenraum. PC und Handy."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import json
@@ -164,7 +164,7 @@ class Seite(Rundgang):
             gekuerzt = self.tab.js(f"[...document.querySelectorAll('{k} .ls-glied')].filter(x => x.scrollWidth > x.clientWidth).map(x => x.textContent)")
             self.assertEqual(gekuerzt, [], g)                                                    # Bilder L5173: am Handy kein „Bün…“
             self.assertTrue(self.tab.js(f"document.querySelectorAll('{k} .ls-glied')[2].classList.contains('jetzt')"), g)   # Test läuft
-            self.assertGreater(self.tab.js(f"document.querySelectorAll('{k} .ls-runden i').length"), 20, g)
+            self.assertEqual(self.tab.js(f"document.querySelectorAll('{k} .ls-takt-zeile').length"), 1, g)   # A2389: Takt-Zeile statt Runden-Leiste
             zeilen = self.tab.js(f"[...document.querySelectorAll('{k} .ls-herz-liste li')].map(x => x.textContent)")
             self.assertGreaterEqual(len(zeilen), 5, g)
             self.assertTrue(any("Wochenlimit" in z for z in zeilen), zeilen)

@@ -44,11 +44,11 @@ class Seite(Daten, Rundgang):
         self.oeffnen("start", "document.querySelector('.ls-kopf')")
         self.assertEqual(self.tab.js("[...document.querySelectorAll('nav a[data-sicht]')].map(a => a.dataset.sicht)"), MENUE)
         self.assertEqual(self.tab.js("[...document.querySelectorAll('nav a[data-sicht] [data-t]')].filter(x => !x.hidden).map(x => x.textContent)"),
-                         ["Leitstand", "Für dich", "Projektweg", "Wissen", "Betrieb", "Einstellungen"])
+                         ["Leitstand", "Fragen", "Projektweg", "Wissen", "Betrieb", "Einstellungen"])   # A2389 (B2967 Punkt 6)
         self.tab.js("sprache_setzen('en')")
         self.warten("document.querySelector('#inhalt h1')?.textContent === 'Control room'")
         self.assertEqual(self.tab.js("[...document.querySelectorAll('nav a[data-sicht] [data-t]')].filter(x => !x.hidden).map(x => x.textContent)"),
-                         ["Control room", "For you", "Project path", "Knowledge", "Operations", "Settings"])
+                         ["Control room", "Questions", "Project path", "Knowledge", "Operations", "Settings"])
         self.tab.js("sprache_setzen('de')")
         self.groesse("handy")
         self.oeffnen("start", "document.querySelector('.ls-kopf')")
