@@ -124,6 +124,19 @@ def zusammen(con, pid, repo, drin):
     return {"vor": {a: sorted(v) for a, v in vor.items()}, "paare": sorted(paare)}
 
 
+def gruen_auf(con, pid, befehl, sha):
+    """A2404: der letzte grüne Gesamtlauf (derselbe Befehl) auf genau `sha` – Bündel-Lauf der letzten Auslieferung oder Nachtlauf
+    (beide tragen „Stand <sha> sauber“ im Ergebnis). Rückgabe: Lauf-Nr. oder None."""
+    for l in con.execute("SELECT id, befehl FROM lauf WHERE projekt_id = ? AND status = 'fertig' AND rc = 0 AND ergebnis LIKE ? ORDER BY id DESC",
+                         (pid, f"%Stand {sha} sauber%")):
+        try:
+            if json.loads(l["befehl"] or "[]") == [befehl]:
+                return l["id"]
+        except ValueError:
+            continue
+    return None
+
+
 def rote_module(con, pid, lid):
     """A2377: die roten Testmodule des Gesamtlaufs L<lid> (aus seiner Ausgabe, nach der Wiederholung) – [] ohne Ausgabe."""
     from . import betrieb, laufdienst, nachtlauf
@@ -548,8 +561,9 @@ class Lauf:
 
     def _rechnen(self, stand):
         from . import buendel
-        return buendel.gesamtlauf_rechnen(self.con, self.pid, self.ziel, stand["sha"], f"Gesamtlauf Bündel {stand['version']} @{stand['sha'][:8]}",
-                                          stand["aufgaben"][0], self.warte)
+        return buendel.gesamtlauf_rechnen(self.con, self.pid, self.ziel, stand["sha"],
+                                          f"Gesamtlauf Bündel {stand['version'] or 'main'} @{stand['sha'][:8]}",   # A2404: „nur main“ ohne Version
+                                          (stand["aufgaben"] or [None])[0], self.warte)
 
     def gesamtlauf(self, stand):
         """A2279 (Lead F5419 A): wie rechnen – ein Gesamtlauf an der Frist (rc 124) zählt aber nicht als rot: einmal neu über die
@@ -561,7 +575,7 @@ class Lauf:
         rc2, lid2, grund2 = self.rechnen(stand)
         if grund2 or rc2 != RC_FRIST:
             return rc2, lid2, grund2
-        return None, lid2, f"Gesamtlauf {stand['version']} zweimal an der Frist (L{lid}, L{lid2}) – kein Release"
+        return None, lid2, f"Gesamtlauf {stand['version'] or 'main'} zweimal an der Frist (L{lid}, L{lid2}) – kein Release"
 
     def wackler_melden(self, stand, lid, wie):
         """A2279: der grüne Gesamtlauf hatte wackelnde Module (erst rot, bei der Wiederholung grün) – der Lead erfährt sie mit dem Bündel."""
@@ -638,14 +652,23 @@ class Lauf:
         gelaufen = {}
 
         def pruefer(teil):
+            ids = [p["id"] for p in teil]
+            if not ids:                                                                  # A2404: „nur main“ – ein grüner Lauf genügt
+                sha = self.git_repo("rev-parse", "main")[1].strip()
+                frueher = gruen_auf(self.con, self.pid, self.e["gesamtlauf_befehl"], sha)
+                if frueher:
+                    return {"ok": True, "meldung": f"main grün in L{frueher} auf {sha[:8]} (kein neuer Lauf)"}
             self.teilungen += 1
             if self.teilungen > TEILUNGEN_MAX:
                 return {"ok": None, "meldung": f"mehr als {TEILUNGEN_MAX} Teilungsläufe"}
-            ids = [p["id"] for p in teil]
-            rr, _ = self.zusammensetzen(nur=set(ids))
-            if [p["id"] for p in rr["drin"]] != ids:
-                return {"ok": False, "meldung": "Teilmenge lässt sich nicht genau so zusammensetzen"}
-            s = self.stand(rr)
+            if ids:
+                rr, _ = self.zusammensetzen(nur=set(ids))
+                if [p["id"] for p in rr["drin"]] != ids:
+                    return {"ok": False, "meldung": "Teilmenge lässt sich nicht genau so zusammensetzen"}
+                s = self.stand(rr)
+            else:                                                                        # A2404: main ohne Version (kein Paket, keine)
+                buendel.baum_auf(self.repo, self.ziel, self.daten, "main")
+                s = {"version": None, "sha": self.git("rev-parse", "HEAD")[1].strip(), "aufgaben": []}
             _ereignis(self.con, self.pid, ART, schritt="teil", version=s["version"], sha=s["sha"], aufgaben=s["aufgaben"])   # A2294: wem sein Lauf gehört
             rc, l, grund = self.gesamtlauf(s)                                            # A2279: Frist zählt nicht als rot
             if grund:
