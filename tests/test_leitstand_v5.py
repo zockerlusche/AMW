@@ -139,8 +139,10 @@ class Seite(Rundgang):
         self.oeffnen("start", FERTIG)
         glieder = self.tab.js("[...document.querySelectorAll('.ls-amw .ls-glied')].map(g => g.textContent)")
         self.assertEqual(len(glieder), 5, glieder)
-        self.assertFalse(any("✓" in g for g in glieder), glieder)                       # das letzte Bündel ist ausgeliefert: keine Häkchen
-        self.assertFalse(self.tab.js("[...document.querySelectorAll('.ls-amw .ls-glied')].some(g => g.matches('.fertig, .jetzt'))"))
+        # A2389 (B2967 Punkt 10, Fall „alles grün“): das letzte Bündel ist ausgeliefert – alle Glieder ✓, zuletzt „Live hh:mm“, nichts blinkt
+        self.assertTrue(all(g.startswith("✓") for g in glieder), glieder)
+        self.assertTrue(glieder[-1].startswith("✓ Live "), glieder)
+        self.assertFalse(self.tab.js("[...document.querySelectorAll('.ls-amw .ls-glied')].some(g => g.matches('.jetzt, .rot'))"))
 
     def test_6_heute_fertig_als_liste(self):
         self.groesse("pc")

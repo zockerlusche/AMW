@@ -333,7 +333,7 @@ class Seite(Rundgang):
         self.oeffnen("start", FERTIG)
         self.assertEqual(self.tab.js("document.querySelectorAll('.ls-fuer-zeile').length"), 0)    # die Zeile im Leitstand ist weg
         m = "nav a[data-sicht=fuerdich]"
-        self.assertTrue(self.tab.js(f"document.querySelector('{m}').textContent.trim().startsWith('Fragen')"))
+        self.assertEqual(self.tab.js(f"document.querySelector('{m} [data-t]').textContent.trim()"), "Fragen")   # vor dem Wort steht das Zeichen
         z = f"{m} .zahl"
         self.assertEqual(self.tab.js(f"[document.querySelector('{z}').textContent, document.querySelector('{z}').getBoundingClientRect().width]"), ["", 0])
         with db.schreiben(self.con):
