@@ -99,6 +99,7 @@ h2::after { content: ""; flex: 1; height: 1px; background: var(--linie); }
 nav .fuss .version { width: 100%; font: 11px var(--mono); color: var(--sehrleise); letter-spacing: 0; }
 .einst { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; max-width: 980px; }
 main { overflow-wrap: break-word; }   /* lange Pfade/Adressen brechen um statt über den Rand (A1707) */
+:is(.dialog-hg, .karte) :is(h1, h2, h3, h4) { overflow-wrap: anywhere; }   /* A2365: Dialoge hängen außerhalb von main; lange Wörter und Ketten mit „/“ im Titel brechen um */
 .einst > * { min-width: 0; }   /* sonst zieht die breite Agenten-Tabelle alle Karten über den Handy-Rand */
 .einst .karte { padding: 16px 18px; }
 .einst h3, .dialog > h3 { font: 600 15px var(--titel); letter-spacing: .08em; text-transform: uppercase; margin: 0 0 10px; }
