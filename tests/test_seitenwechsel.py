@@ -109,7 +109,7 @@ class Seitenwechsel(Rundgang):
         for g in ("pc", "handy"):
             with self.subTest(g=g):
                 self.groesse(g)
-                self.oeffnen("start", "document.querySelector('#inhalt h1')?.textContent === 'Leitstand'")
+                self.oeffnen("themen", "document.querySelector('.th-liste .th-zeile')")   # nicht vom Leitstand aus: dort tauscht er
                 self.tab.js("window.__langsam = true; zeige('start'); window.__langsamWeg = '/api/projektweg'; void zeige('projektweg', true)")
                 self.warten("document.querySelector('#inhalt .pjw-seite')")
                 self.bleibt("Projektweg", "#inhalt .pjw-seite")
