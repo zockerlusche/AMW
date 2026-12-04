@@ -146,6 +146,10 @@ PRUEFEN_VORLAGE = r"""
 
 # A2296 (TH156 Regel 8): bis zu dieser Breite gilt eine seitwärts scrollende Tabelle als Fund (Handy 390 px; iPad und PC nicht).
 HANDY_MAX = 480
+# A2359 (L5376): geladen heißt auch „die erste Sicht ist gerufen“ (ersteSichtDa, 16-einstellungen-zahnrad.js). readyState allein
+# kam unter Last Sekunden davor zurück; ein stilles zeige() des Tests in dieser Lücke zeichnete das erste Laden mit der Sicht aus
+# der Adresse wieder über (Leitstand statt Projektweg). Danach zählt jedes zeige(): es zeichnet über rahmen() neu, das Alte verfällt.
+SEITE_DA = "document.readyState === 'complete' && typeof zeige === 'function' && typeof ersteSichtDa === 'boolean' && ersteSichtDa"
 # Bestehende Stellen, an denen eine Tabelle am Handy noch seitwärts scrollt – je genau eine Tabelle, als Befund an den Lead gemeldet
 # und dort als Pakete angelegt. Eingefroren: die Liste darf nur schrumpfen (tests/test_rundgang_handy_seitwaerts.py); neue Seiten
 # kommen nicht hinein, sondern werden gebaut wie TH156 R8. Schlüssel: CSS-Selektor der Hülle, Wert: Grund.
@@ -278,10 +282,10 @@ class Rundgang(Wiederholt, Grund):
         self.besuche = getattr(self, "besuche", 0) + 1                    # neue Adresse = echtes Neuladen (nur #… lädt nicht neu,
         self.tab.senden("Page.navigate", url=f"{self.basis}?r={self.besuche}#{sicht}")   # Dialoge blieben offen)
         if reiter:                                                       # A1950: mit Themen startet die Planung auf „Meilensteine“ –
-            self.warten("document.readyState === 'complete' && typeof zeige === 'function' && typeof zustand === 'object'"
+            self.warten(f"{SEITE_DA} && typeof zustand === 'object'"
                         " && document.querySelector('#inhalt .bereich-reiter')")   # wer die Zeitleiste prüft, wählt sie ausdrücklich
             self.tab.js(f"zustand.planReiter = {reiter!r}; void zeige({sicht!r}, true)")
-        self.warten(f"document.readyState === 'complete' && typeof zeige === 'function' && ({bereit})")
+        self.warten(f"{SEITE_DA} && ({bereit})")
 
     def pruefen(self, ort, g, t):
         """Prüft den sichtbaren Zustand, merkt die Funde und legt auf Wunsch ein Bild ab. Rückgabe: die Fehler."""
