@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.217.2 – 04.12.2026 · Basis-Lauf „nur main“ beim Teilen ohne Version
+- **Behoben:** Basis-Lauf „nur main“ beim Teilen ohne Version
+
 ## 1.217.1 – 04.12.2026 · Im Faden zählt der eigene, lebende Faden nicht als laufender
 - **Behoben:** Im Faden zählt der eigene, lebende Faden nicht als laufender Versuch
 
