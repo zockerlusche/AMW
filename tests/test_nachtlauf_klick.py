@@ -39,7 +39,7 @@ def zeit(h, m=0, tag=2):
     return datetime.datetime(2026, 12, tag, h, m).astimezone()
 
 
-class Nacht(unittest.TestCase):
+class Basis(unittest.TestCase):
     def setUp(self):
         ohne_klick_umgebung(self)                                    # A2379: nichts vom umgebenden Bündel-Lauf erben
         self.ordner = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
@@ -60,6 +60,8 @@ class Nacht(unittest.TestCase):
     def meldungen(self):
         return [r[0] for r in self.con.execute("SELECT n.kurz FROM nachricht n JOIN empfang x ON x.nachricht_id = n.id WHERE x.agent = 'TL'")]
 
+
+class Nacht(Basis):
     def test_einmal_je_nacht_zwischen_nacht_und_morgen(self):
         self.assertFalse(nachtlauf.faellig(self.con, self.pid, zeit(1, 59)))
         self.assertTrue(nachtlauf.faellig(self.con, self.pid, zeit(2, 0)))
@@ -133,6 +135,73 @@ class Nacht(unittest.TestCase):
         self.assertEqual((a[2], a[3], k["klick_basis"]), (os.path.join(self.ordner.name, "nachtlauf"), "b" * 40, None))
         self.assertEqual((e["rc"], e["lauf"], e["rot"]), (0, 11, []))
         self.assertFalse(nachtlauf.faellig(self.con, self.pid, zeit(3)))
+
+
+class Neustart(Basis):
+    """A2391 (L5374, B2969 Punkt 3): ein abgebrochener Nachtlauf startet in derselben Nacht einmal neu, solange es vor MORGEN ist."""
+
+    def abgebrochen(self, **e):
+        self.ereignis(**dict({"datum": nachtlauf._nacht(zeit(2, 30)), "sha": "a" * 40, "lauf": None, "rc": None}, **e))
+
+    def rechnen(self, jetzt, rc: "int | None" = 0, lid=12):
+        with mock.patch.object(nachtlauf.kern, "projekt_ordner", return_value=self.ordner.name), \
+                mock.patch("amw.buendel.baum_auf"), mock.patch("amw.buendel._git", return_value=(0, "c" * 40)), \
+                mock.patch("amw.buendel.gesamtlauf_rechnen", return_value=(rc, lid, None)):
+            return nachtlauf.rechnen(self.con, self.pid, jetzt)
+
+    def lauf(self, status, sha="a" * 40):
+        with db.schreiben(self.con):
+            return db.einfuegen(self.con, "lauf", projekt_id=self.pid, agent="TL", beschreibung=nachtlauf.titel(sha), status=status,
+                                angemeldet_utc=db.jetzt())
+
+    def test_faden_weg_ohne_rc_gibt_einen_zweiten_versuch(self):
+        self.abgebrochen()
+        with mock.patch.dict(nachtlauf._FADEN, {"faden": mock.Mock(is_alive=lambda: True)}):
+            self.assertFalse(nachtlauf.faellig(self.con, self.pid, zeit(3)))                 # Faden lebt: der Lauf rechnet noch
+        self.assertTrue(nachtlauf.faellig(self.con, self.pid, zeit(3)))
+
+    def test_abgebrochener_lauf_gibt_einen_zweiten_versuch(self):
+        lid = self.lauf("abgebrochen")
+        self.abgebrochen(lauf=lid, fehler=f"Gesamtlauf L{lid} ist abgebrochen, bevor er rechnete")
+        self.assertTrue(nachtlauf.faellig(self.con, self.pid, zeit(3)))
+
+    def test_als_liegen_geblieben_markiert_gibt_einen_zweiten_versuch(self):
+        self.abgebrochen(fehler="abgebrochen (Dienst neu)")
+        self.assertTrue(nachtlauf.faellig(self.con, self.pid, zeit(5)))
+
+    def test_anderer_fehler_kein_zweiter_versuch(self):
+        lid = self.lauf("fertig")
+        self.abgebrochen(lauf=lid, fehler=f"Gesamtlauf L{lid} ist fertig, bevor er rechnete")
+        self.assertFalse(nachtlauf.faellig(self.con, self.pid, zeit(3)))
+        self.abgebrochen(datum=nachtlauf._nacht(zeit(2, 30, tag=3)), fehler="CalledProcessError: git")
+        self.assertFalse(nachtlauf.faellig(self.con, self.pid, zeit(3, tag=3)))
+
+    def test_nach_morgen_keiner(self):
+        self.abgebrochen()
+        self.assertFalse(nachtlauf.faellig(self.con, self.pid, zeit(7)))
+
+    def test_zweiter_versuch_im_selben_ereignis_dann_keiner_mehr(self):
+        lid = self.lauf("abgebrochen")                                                        # Lauf des ersten Versuchs über seinen Titel
+        self.abgebrochen()
+        e = self.rechnen(zeit(3))
+        ereignisse = nachtlauf._ereignisse(self.con, self.pid)
+        self.assertEqual(len(ereignisse), 1)
+        self.assertEqual((e["rc"], e["lauf"], e["sha"]), (0, 12, "c" * 40))
+        self.assertEqual(ereignisse[0]["vorher"], [{"sha": "a" * 40, "lauf": lid, "rc": None, "fehler": None}])
+        self.assertFalse(nachtlauf.faellig(self.con, self.pid, zeit(3, 30)))
+
+    def test_nach_zwei_versuchen_keiner_mehr_und_lief_nicht_nennt_beide(self):
+        self.abgebrochen(lauf=5)
+        self.rechnen(zeit(3), rc=None, lid=12)                                                # auch der zweite rechnete nicht
+        with db.schreiben(self.con):                                                          # wie nach einem Dienst-Neustart im zweiten
+            e = nachtlauf._ereignisse(self.con, self.pid)[0]
+            self.con.execute("UPDATE plan_ereignis SET text = ? WHERE id = ?",
+                             (json.dumps(dict(nachtlauf._ohne(e), fehler="abgebrochen (Dienst neu)")), e["id"]))
+        self.assertFalse(nachtlauf.faellig(self.con, self.pid, zeit(4)))
+        self.assertEqual(nachtlauf.melden(self.con, self.pid, zeit(7)), "Klick-Test der Nacht lief nicht")
+        text = self.con.execute("SELECT text FROM nachricht ORDER BY id DESC").fetchone()[0]
+        self.assertIn("L5", text)
+        self.assertIn("L12", text)
 
 
 class Wackler(unittest.TestCase):
