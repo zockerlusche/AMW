@@ -123,10 +123,10 @@ def satz(art, text, aid):
 def _anlass(j):
     """A2389 (B2967 Punkt 2): der Anlass eines Anstoßes als Werte – „5 bereit (ab 4) · 3,6 h seit Auslieferung“ bzw. „Auslöser: Lead“.
     Der Auslöser (buendel_ausloeser.entscheiden) schreibt deutsche Sätze; die Seite setzt die Werte in ihrer Sprache zusammen."""
-    from . import kern
+    from . import rechte
     von, g = j.get("von") or "AMW", j.get("grund") or ""
     if von != "AMW":
-        return {"wer": "du" if von == kern.ENTWICKLER else "lead"}
+        return {"wer": "du" if rechte.ist_mensch(von) else "lead"}
     w = {}
     m = ANZAHL.search(g)
     if m:
@@ -262,6 +262,18 @@ def _versuche(reihen, version):
         return []
     return [{"lauf": r["id"], "rc": r["rc"], "laeuft": not r["ende_utc"]} for r in reversed(reihen)
             if (r["beschreibung"] or "").startswith("Gesamtlauf") and re.search(rf"(?<![\d.]){re.escape(version)}(?![\d.])", r["beschreibung"])]
+
+
+def _ohne_doppelte(zeilen):
+    """A2389 (B2967 Punkt 2): keine doppelten Zeilen – dieselbe Art mit denselben Werten in derselben Minute steht einmal
+    (z. B. der Halt beim Wochenlimit, den die AMW für jeden Agenten einzeln aufhebt)."""
+    schon, aus = set(), []
+    for z in zeilen:
+        k = (z["art"], json.dumps(z.get("w") or {}, sort_keys=True), (z.get("zeit") or "")[:16], z.get("bezug") or "")
+        if k not in schon:
+            schon.add(k)
+            aus.append(z)
+    return aus
 
 
 def _einmal_je_lauf(herz, laeufe, reihen):
@@ -442,11 +454,11 @@ def karte(con, pid):
         version = next((s.get("version") for s in k if s.get("version")), None)
         offen = (bool(k) and k[-1].get("schritt") not in ("ausgeliefert", "abgebrochen", "nichts", "bereit") and not schon_live(version)
                  and not _ausgeliefert(con, pid, version))
-        herz = sorted(_ereignisse(con, pid, bezug, HERZ) + _limit_weiter(con, pid), key=lambda z: z["zeit"] or "", reverse=True)[:HERZ]
+        herz = _ohne_doppelte(sorted(_ereignisse(con, pid, bezug, HERZ) + _limit_weiter(con, pid), key=lambda z: z["zeit"] or "", reverse=True))[:HERZ]
         reihen = _lauf_reihen(con, pid)
         laeufe = _einmal_je_lauf(herz, _laeufe(con, pid, bezug, reihen), reihen)         # A2389: L5348 rot nur einmal
-        schritte = sorted(herz + laeufe + _weckrufe(con, pid, bezug) + _runden(con, pid),   # A2381: alles dazwischen
-                          key=lambda z: z["zeit"] or "", reverse=True)[:SCHRITTE]
+        schritte = _ohne_doppelte(sorted(herz + laeufe + _weckrufe(con, pid, bezug) + _runden(con, pid),   # A2381: alles dazwischen
+                                         key=lambda z: z["zeit"] or "", reverse=True))[:SCHRITTE]
         return {"kette": k, "offen": offen, "wartet": _wartet(con, pid), "test": _test(con, pid), "versuche": _versuche(reihen, version),
                 "ziel": {"version": version} if offen else {"letzte_utc": letzte, "x_h": buendel_ausloeser.einstellung(con, pid)["x_h"]},
                 "herzschlag": herz, "schritte": schritte, "bahnen": _bahnen(con, pid), "team": team(con, pid, bezug),
