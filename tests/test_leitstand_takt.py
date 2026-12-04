@@ -233,6 +233,14 @@ class Seite(Rundgang):
         time.sleep(3)
         self.assertEqual(self.tab.js("[...document.querySelectorAll('#inhalt .ls-amw .ls-herz-liste li')].map(li => li.textContent)"), vorher)
 
+    def test_2_5_ein_einwand_in_der_einzahl(self):
+        """Bilder L5510 (echte Daten): „TH180 F2 gegengelesen · 1 Einwände“ – bei einem Einwand die Einzahl, wie beim Weckruf."""
+        self.groesse("pc")
+        self.oeffnen("start", FERTIG)
+        satz = "lsAmwSatz({ art: 'gegengelesen', w: { th: 180, f: 2, n: %d } })"
+        self.assertEqual(self.tab.js(satz % 1), "TH180 F2 gegengelesen · 1 Einwand")
+        self.assertEqual(self.tab.js(satz % 6), "TH180 F2 gegengelesen · 6 Einwände")
+
     def test_2_5_saetze_als_fakten(self):
         self.groesse("pc")
         self.oeffnen("start", FERTIG)
