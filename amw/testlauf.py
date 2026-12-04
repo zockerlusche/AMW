@@ -399,6 +399,7 @@ class _Leben:
         self.modul, self.test, self.seit = "", "", time.monotonic()
         self.letzte = time.monotonic()
         self.sperre = threading.Lock()
+        self.halt = threading.Event()                     # A2393: wird nur zum Beenden gesetzt; wait(…) ist die Pause
         threading.Thread(target=self._wachen, daemon=True).start()
 
     def _schreiben(self, text):
@@ -416,8 +417,7 @@ class _Leben:
             self._schreiben(f"{modul} {test}".rstrip())
 
     def _wachen(self):
-        while True:
-            time.sleep(min(1.0, self.takt / 10))
+        while not self.halt.wait(min(1.0, self.takt / 10)):   # A2393 (L5406): kein time.sleep – ersetzt ein Test es, drehte der Faden
             with self.sperre:                             # schon nach halbem Takt: unter Last kommt es trotzdem vor der Fälligkeit (L5317)
                 if time.monotonic() - self.letzte >= self.takt / 2:
                     self._schreiben(f"{LEBT} {self.modul} {self.test or 'beim Laden'} {time.monotonic() - self.seit:.0f} s")
