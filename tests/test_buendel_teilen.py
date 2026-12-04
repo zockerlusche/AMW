@@ -1,10 +1,13 @@
 """A2122: rotes Bündel teilen – halbieren, bis das schuldige Paket feststeht. Der Prüfer (Gesamtlauf) ist hier simuliert."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import copy
+import json
 import unittest
+from unittest import mock
 
-from amw import buendel_teilen as bt
+from amw import buendel, buendel_auslieferung as ba, buendel_teilen as bt, db
 from amw.buendel_zusammensetzen import RELEASE_MAIN
+from tests.test_a2123_buendel_ohne_agent import BOESE, T1, T2, Grund as AGrund
 
 
 def paket(nr, **mehr):
@@ -372,6 +375,62 @@ class GruppeAufloesen(Grund):
         r = bt.teilen(pakete(4), p, rot={"meldung": "L1 rot", "module": ["test_d"]})
         self.nie_doppelt(4, p)
         self.assertEqual((self.schuldig(r), self.ids(r["frei"])), ([4], [1, 2, 3]))
+
+
+class NurMain(AGrund):
+    """A2404 (#39423, #39210): der Basis-Lauf „nur main“ über den echten Weg (Auslieferung.teilen, Gesamtlauf über die Schlange mit dem
+    Attrappen-Befehl BOESE) – vorher BuendelFehler „Kein Paket im Bündel – keine Version“, Teilen hielt mit UNKLAR an."""
+
+    def boese_zuerst(self):
+        self.an()
+        b = self.p_paket("Böse", T1, {"lib/boese.py": "B = 1\n"})                 # das erste Paket auf main: main läuft allein
+        a = self.p_paket("Gut", T2, {"lib/a.py": "A = 1\n"})
+        return a, b
+
+    def laeufe(self):
+        n = []
+        orig = buendel.gesamtlauf_rechnen
+        return n, (lambda *x, **k: n.append(x[4]) or orig(*x, **k))
+
+    def test_main_allein_ohne_version_befund_nennt_das_paket(self):
+        a, b = self.boese_zuerst()
+        self.assertEqual(self.los(), "ausgeliefert")
+        befund, = self.ereignisse(ba.BEFUND)
+        self.assertEqual((befund["aufgabe"], befund["art"]), (b, "rot"))
+        g = next(e for e in self.ereignisse() if e["schritt"] == "geteilt")
+        self.assertEqual((g["status"], g["frei"], g["befunde"]), ("geteilt", [a], [b]))
+        basis, = [x for x in g["laeufe"] if x["pakete"] == []]
+        self.assertTrue(basis["ok"], basis)
+        teil, = [e for e in self.ereignisse() if e["schritt"] == "teil" and e["sha"] == self.main]
+        self.assertEqual((teil["aufgaben"], teil["version"]), ([], None))       # der Lauf gehört keinem Paket (freigabereif)
+        self.assertEqual(self.git("show", f"{self.main}:amw/__init__.py"), '__version__ = "1.2.3"')
+
+    def test_gruener_lauf_auf_main_kein_weiterer_lauf(self):
+        a, b = self.boese_zuerst()
+        with db.schreiben(self.con):
+            lid = db.einfuegen(self.con, "lauf", projekt_id=self.pid, agent="AMW", beschreibung=f"Gesamtlauf Bündel 1.2.3 @{self.main[:8]}",
+                               status="fertig", rc=0, befehl=json.dumps([BOESE]), angemeldet_utc=db.jetzt(),
+                               ergebnis=f"rc 0 · Stand {self.main} sauber · Ausgabe: x")
+        n, zaehlen = self.laeufe()
+        with mock.patch.object(buendel, "gesamtlauf_rechnen", zaehlen):
+            self.assertEqual(self.los(), "ausgeliefert")
+        self.assertEqual(len(n), 3)                                              # Bündel, [Böse], [Gut] – main nicht noch einmal
+        g = next(e for e in self.ereignisse() if e["schritt"] == "geteilt")
+        basis, = [x for x in g["laeufe"] if x["pakete"] == []]
+        self.assertTrue(basis["ok"])
+        self.assertIn(f"L{lid}", basis["meldung"])
+        self.assertEqual(g["befunde"], [b])
+
+    def test_roter_oder_fremder_lauf_auf_main_zaehlt_nicht(self):
+        self.boese_zuerst()
+        with db.schreiben(self.con):
+            for rc, befehl in ((1, BOESE), (0, "python -c pass")):
+                db.einfuegen(self.con, "lauf", projekt_id=self.pid, agent="AMW", beschreibung="x", status="fertig", rc=rc,
+                             befehl=json.dumps([befehl]), angemeldet_utc=db.jetzt(), ergebnis=f"rc {rc} · Stand {self.main} sauber")
+        n, zaehlen = self.laeufe()
+        with mock.patch.object(buendel, "gesamtlauf_rechnen", zaehlen):
+            self.assertEqual(self.los(), "ausgeliefert")
+        self.assertEqual(len(n), 4)                                              # main lief selbst
 
 
 if __name__ == "__main__":
