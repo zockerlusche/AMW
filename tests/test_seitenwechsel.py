@@ -105,9 +105,10 @@ class Seitenwechsel(Rundgang):
     def test_oeffnen_wartet_auf_die_erste_sicht(self):
         """A2359 (L5376, test_a2118_entwurf_warten 4×): oeffnen() kam schon bei readyState „complete“ zurück, die erste Sicht
         rief das Laden aber erst nach /api/projekte und dem Kopf. Ein stilles zeige() des Tests in dieser Lücke zählt nicht als
-        Wechsel – das erste Laden zeichnete danach „start“ darüber (Adresse #start, Leitstand statt Projektweg). Hier antwortet
-        /api/projekte beim ersten Laden langsam; die Seite, die der Test danach still zeigt, bleibt."""
-        kennung = self.tab.senden("Page.addScriptToEvaluateOnNewDocument", source="window.__langsamWeg = '/api/projekte'")
+        Wechsel – das erste Laden zeichnete danach „start“ darüber (Adresse #start, Leitstand statt Projektweg). Die Lücke liegt
+        zwischen dem Lesen der Adresse (nach /api/projekte) und dem Kopf (/api/start): hier antwortet das erste /api/start
+        langsam; die Seite, die der Test danach still zeigt, bleibt."""
+        kennung = self.tab.senden("Page.addScriptToEvaluateOnNewDocument", source="window.__langsamWeg = '/api/start'")
         try:
             for g in ("pc", "handy"):
                 with self.subTest(g=g):
