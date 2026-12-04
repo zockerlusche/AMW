@@ -27,7 +27,7 @@ class KopfHandy(Rundgang):
         for t in ("hell", "dunkel"):
             with self.subTest(t=t):
                 self.groesse("handy")
-                self.oeffnen("wissen", "document.querySelector('#projekt-chip')")
+                self.oeffnen("wissen", "document.querySelector('#projekt-chip')", erste_sicht=False)   # hält /api/projekte an
                 self.assertTrue(self.tab.js("document.querySelector('#projekt-chip').hidden"))      # Liste lädt noch
                 self.assertFalse(self.tab.js(SICHTBAR))                                            # also nicht zu sehen
                 self.assertEqual(self.pruefen("kopf-laedt", "handy", t), [])                       # kein „Knopf ohne Namen“

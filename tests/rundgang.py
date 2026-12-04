@@ -278,14 +278,17 @@ class Rundgang(Wiederholt, Grund):
         self.warten("!document.querySelector('.rueckfrage-hg')")
         return frage
 
-    def oeffnen(self, sicht, bereit="true", reiter=None):
+    def oeffnen(self, sicht, bereit="true", reiter=None, erste_sicht=True):
+        """erste_sicht=False (A2359, L5430): nur wer das erste Laden absichtlich anhält (z. B. /api/projekte zurückhält), wartet
+        nicht auf ersteSichtDa – die erste Sicht kommt dort erst nach der Freigabe des Tests."""
+        da = SEITE_DA if erste_sicht else "document.readyState === 'complete' && typeof zeige === 'function'"
         self.besuche = getattr(self, "besuche", 0) + 1                    # neue Adresse = echtes Neuladen (nur #… lädt nicht neu,
         self.tab.senden("Page.navigate", url=f"{self.basis}?r={self.besuche}#{sicht}")   # Dialoge blieben offen)
         if reiter:                                                       # A1950: mit Themen startet die Planung auf „Meilensteine“ –
-            self.warten(f"{SEITE_DA} && typeof zustand === 'object'"
+            self.warten(f"{da} && typeof zustand === 'object'"
                         " && document.querySelector('#inhalt .bereich-reiter')")   # wer die Zeitleiste prüft, wählt sie ausdrücklich
             self.tab.js(f"zustand.planReiter = {reiter!r}; void zeige({sicht!r}, true)")
-        self.warten(f"{SEITE_DA} && ({bereit})")
+        self.warten(f"{da} && ({bereit})")
 
     def pruefen(self, ort, g, t):
         """Prüft den sichtbaren Zustand, merkt die Funde und legt auf Wunsch ein Bild ab. Rückgabe: die Fehler."""
