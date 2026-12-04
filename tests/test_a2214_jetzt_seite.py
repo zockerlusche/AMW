@@ -52,8 +52,8 @@ class Jetzt(Rundgang):
         self.assertIn("still seit", zeile("CC3"))                       # seit A2316 aus echten Signalen (wie die Team-Seite), der Puls allein zählt nicht
         self.assertIn(f"A{self.a['CC2']}", zeile("CC2"))                                             # jede Zeile mit Paket
         herz = self.tab.js("document.querySelector('.ls-herz-liste').innerText")
-        self.assertIn("Wochenlimit ist erreicht", herz)                                            # (6) Halt beim Wochenlimit …
-        self.assertIn("Halt beim Wochenlimit auf", herz)                                           # … und aufgehoben
+        self.assertIn("Wochenlimit · Coder angehalten", herz)                                      # (6) Halt beim Wochenlimit … (A2389: Fakten)
+        self.assertEqual(herz.count("Wochenlimit · Halt aufgehoben"), 1, herz)                     # … und aufgehoben – einmal, nicht je Agent
         self.assertFalse(self.tab.js("!!document.querySelector('.ls-kopf .ls-wort')"))                              # (5) A2371: läuft – kein Wort
         self.assertEqual(self.tab.js("document.querySelectorAll('.ls-ablauf, .ls-ressourcen').length"), 0)
 

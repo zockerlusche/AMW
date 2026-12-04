@@ -61,6 +61,15 @@ class Daten(Grund):
             {"schritt": "zusammengesetzt", "version": "1.215.2", "aufgaben": [2376, 2386, 2388], "raus": [{"id": 2208, "grund": "Merge-OK fehlt"}]}), None)
         self.assertEqual((art, w["v"], w["liste"], w["raus"]), ("zusammengesetzt_raus", "1.215.2", "A2376, A2386, A2388", "A2208"))
 
+    def test_2_gleiche_zeile_nur_einmal(self):
+        """L5453: die AMW hebt den Halt beim Wochenlimit je Agent auf – im Herzschlag steht das einmal; andere Minute oder Werte bleiben."""
+        z = lambda art, zeit, **w: {"zeit": zeit, "art": art, "w": w, "bezug": ""}   # noqa: E731
+        zeilen = [z("limit_weiter", "2026-12-04T07:00:05Z"), z("limit_weiter", "2026-12-04T07:00:01Z"), z("limit_weiter", "2026-12-04T07:01:00Z"),
+                  z("weckruf", "2026-12-04T07:00:00Z", agent="CC1", n=2), z("weckruf", "2026-12-04T07:00:00Z", agent="CC2", n=2)]
+        self.assertEqual([(x["art"], x["zeit"]) for x in leitstand_amw._ohne_doppelte(zeilen)],
+                         [("limit_weiter", "2026-12-04T07:00:05Z"), ("limit_weiter", "2026-12-04T07:01:00Z"),
+                          ("weckruf", "2026-12-04T07:00:00Z"), ("weckruf", "2026-12-04T07:00:00Z")])
+
     def test_2_version_und_module_und_nur_einmal(self):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
             aus = os.path.join(d, "L5348.txt")

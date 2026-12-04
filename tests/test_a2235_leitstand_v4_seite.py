@@ -34,8 +34,8 @@ class LeitstandV4(Jetzt):
             if g == "handy":
                 self.assertEqual(oben, sorted(oben), g)                                            # Kopf zuerst, eine Spalte
             else:
-                self.assertEqual(oben[3], oben[4], g)                                              # AMW und Team nebeneinander
-                self.assertEqual(oben[:4] + oben[5:], sorted(oben[:4] + oben[5:]), g)
+                self.assertEqual(oben[2], oben[3], g)                                              # AMW und Team nebeneinander
+                self.assertEqual(oben[:3] + oben[4:], sorted(oben[:3] + oben[4:]), g)
             self.assertEqual(self.tab.js(f"document.querySelectorAll('{ALT}').length"), 0, g)     # A2374: alte Blöcke weg
             self.assertFalse(self.tab.js("!!document.querySelector('.ls-luecke')"), g)                # nichts fehlt
 
