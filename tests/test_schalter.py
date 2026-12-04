@@ -134,6 +134,55 @@ class Schalter(unittest.TestCase):
         self.assertEqual(kern.projekt_schalter(self.con, self.pid["GlassWorld"]), "an")
         self.assertEqual(kern.projekt_schalter(self.con, self.pid["Anderes"]), "an")                    # anderes Projekt unberührt
 
+    def test_probe_mit_paket_eines_fremden_projekts(self):
+        """A2409 (TL #39634): paket.aufgabe_id ist Verweis und INTEGER PRIMARY KEY zugleich – die Probe stürzte mit IntegrityError
+        „datatype mismatch“ ab, weil nur_projekt die rowid auf NULL setzen wollte."""
+        g = self.pid["GlassWorld"]
+        fremd = self.con.execute("SELECT id FROM aufgabe WHERE projekt_id = ?", (self.pid["Anderes"],)).fetchone()[0]
+        with db.schreiben(self.con):
+            for aid in (self.a1, fremd):
+                db.einfuegen(self.con, "paket", aufgabe_id=aid, art="agent", geaendert_utc=db.jetzt())
+        r = schalter.probe(self.con, g, "TL")
+        self.assertTrue(r["bestanden"], r["unterschiede"])
+        k = sqlite3.connect(r["kopie"])
+        try:
+            self.assertEqual([x[0] for x in k.execute("SELECT aufgabe_id FROM paket")], [self.a1])           # das fremde Paket ist weg
+        finally:
+            k.close()
+        self.assertEqual(self.con.execute("SELECT count(*) FROM paket").fetchone()[0], 2)                   # live unverändert
+
+
+class NurProjekt(unittest.TestCase):
+    """A2409: Verweise, die zugleich Primärschlüssel sind (rowid-Alias), sind Pflicht – Zeile löschen statt Verweis leeren."""
+
+    def setUp(self):
+        self.ordner = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(self.ordner.cleanup)
+        self.pfad = os.path.join(self.ordner.name, "kopie.db")
+        k = sqlite3.connect(self.pfad)
+        k.executescript("""
+            CREATE TABLE projekt (id INTEGER PRIMARY KEY, name TEXT);
+            CREATE TABLE aufgabe (id INTEGER PRIMARY KEY, projekt_id INTEGER NOT NULL REFERENCES projekt(id), titel TEXT);
+            CREATE TABLE paket (aufgabe_id INTEGER PRIMARY KEY REFERENCES aufgabe(id), art TEXT);
+            CREATE TABLE notiz (id INTEGER PRIMARY KEY, aufgabe_id INTEGER REFERENCES aufgabe(id), text TEXT);
+            INSERT INTO projekt VALUES (1, 'Eins'), (2, 'Zwei');
+            INSERT INTO aufgabe VALUES (10, 1, 'eigen'), (20, 2, 'fremd');
+            INSERT INTO paket VALUES (10, 'agent'), (20, 'p');
+            INSERT INTO notiz VALUES (1, 10, 'eigen'), (2, 20, 'zeigt nach außen');
+        """)
+        k.close()
+
+    def test_verweis_als_primaerschluessel_wird_geloescht_rest_unveraendert(self):
+        db.nur_projekt(self.pfad, 1)
+        k = sqlite3.connect(self.pfad)
+        try:
+            self.assertEqual(k.execute("SELECT * FROM paket").fetchall(), [(10, "agent")])
+            self.assertEqual(k.execute("SELECT * FROM aufgabe").fetchall(), [(10, 1, "eigen")])
+            self.assertEqual(k.execute("SELECT * FROM notiz ORDER BY id").fetchall(), [(1, 10, "eigen"), (2, None, "zeigt nach außen")])
+            self.assertEqual(k.execute("SELECT * FROM projekt").fetchall(), [(1, "Eins")])
+        finally:
+            k.close()
+
 
 if __name__ == "__main__":
     unittest.main()
