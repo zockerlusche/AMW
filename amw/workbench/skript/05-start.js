@@ -316,7 +316,7 @@ async function sichtStart() {
   try {
     if (sessionStorage.getItem(ablage("amw-seit")) === null) { sessionStorage.setItem(ablage("amw-seit"), gemerkt("amw-besuch") || ""); }
     localStorage.setItem(ablage("amw-besuch"), new Date().toISOString().slice(0, 19) + "Z");
-    seitBesuch = sessionStorage.getItem("amw-seit") || null;
+    seitBesuch = sessionStorage.getItem(ablage("amw-seit")) || null;      /* A2389 (TL #39640): derselbe Schlüssel wie beim Schreiben */
   } catch (e) {}
   if (seitBesuch && Date.now() - new Date(seitBesuch) > 30 * 60 * 1000) {
     holen("/api/seit?ab=" + encodeURIComponent(seitBesuch)).then(z => {
@@ -327,7 +327,7 @@ async function sichtStart() {
         z.highlights.length ? el("div", { class: "sehrleise" }, z.highlights.slice(0, 3).map(h => `${kennung("A", h.id)} ` + (h.titel.length > 60 ? h.titel.slice(0, 60) + " …" : h.titel)).join(" · ")) : null,
         el("span", { style: "display:flex;gap:8px;margin-top:4px" },
           el("button", { class: "klein-knopf", type: "button", onclick: () => zeige("verlauf") }, t("seit_verlauf")),
-          el("button", { class: "klein-knopf", type: "button", onclick: () => { try { sessionStorage.setItem("amw-seit", ""); } catch (e) {} band.remove(); } }, t("seit_weg"))));
+          el("button", { class: "klein-knopf", type: "button", onclick: () => { try { sessionStorage.setItem(ablage("amw-seit"), ""); } catch (e) {} band.remove(); } }, t("seit_weg"))));
       m.querySelector(".kopf")?.after(band);
     }).catch(() => {});                                     /* noch keine Daten (online: erster Abgleich) – dann eben ohne */
   }
