@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.217.1 – 04.12.2026 · Im Faden zählt der eigene, lebende Faden nicht als laufender
+- **Behoben:** Im Faden zählt der eigene, lebende Faden nicht als laufender Versuch
+
 ## 1.217.0 – 04.12.2026 · Der Onboarding-Agent sichtet einen bestehenden Ordner nach e
 - **Neu:** Der Onboarding-Agent sichtet einen bestehenden Ordner nach einer festen Methode: Überblick, Rückfragen mit Empfehlung und Themenvorschläge mit Fundstellen.
 
