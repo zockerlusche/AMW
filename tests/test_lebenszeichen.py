@@ -6,6 +6,7 @@ import inspect
 import os
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from unittest import mock
@@ -113,6 +114,18 @@ class OhneFesteFrist(unittest.TestCase):
     def test_stille_aus_der_umgebung(self):
         with mock.patch.dict(os.environ, {"AMW_LAUF_STILLE_S": "kaputt"}):
             self.assertEqual(laufdienst.stille_s(), laufdienst.STILLE_S)
+
+
+class FadenOhneSchlaf(unittest.TestCase):
+    def test_ersetztes_time_sleep_laesst_den_faden_nicht_drehen(self):
+        """A2393 (L5406): Der Lebenszeichen-Faden schlief mit time.sleep. Ersetzte ein Test time.sleep (test_umfrage), drehte er
+        ohne Pause und füllte die Aufrufliste des Ersatzes (18894 Aufrufe in 0,3 s) – wie die Wartemeldung in L1718."""
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as ordner:
+            leben = testlauf._Leben(os.path.join(ordner, "leben.txt"), os.path.join(ordner, "stand.txt"), 0.5)
+            self.addCleanup(lambda: getattr(leben, "halt", None) and leben.halt.set())
+            with mock.patch.object(time, "sleep") as schlaf:
+                threading.Event().wait(0.3)
+            self.assertEqual(schlaf.call_count, 0)
 
 
 if __name__ == "__main__":
