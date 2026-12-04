@@ -28,6 +28,7 @@ Some runs need the screen: they open a window, click and type themselves – for
 
 ## Next
 - The symbol in the notification area: amber dot = released for agents, blue = released, but you are here for a moment, grey = busy; hovering shows the state as text. A left click opens the Workbench. Start it with `pythonw F:/amw/amw-tray.pyw`. To have it after every sign-in, put a shortcut to it into the startup folder yourself (Windows key + R, `shell:startup`) – the AMW does not change Windows settings.
+- Right-click › “Mitschrift”: a window with one line per AMW work step (bundles, runs, wake-ups, dispatch, reviews, supervision) and the output of the runs that are currently computing. Turn it off: Settings › PC › “Activity log”.
 - You switch the triggers one by one in Settings › This PC › “Close the screen release automatically”; new installations have all three on. When a trigger is off, **the AMW does not watch it at all** – it measures nothing and records nothing about it.
 - If a run with a window keeps running after closing, the lead is told after 5 minutes.
 - Online, only a system admin may release the screen, with a confirmation; the time until when is optional. Without a time the screen stays free until someone takes it back or a switched-on trigger fires. The history shows who it was. Anyone may close it online.

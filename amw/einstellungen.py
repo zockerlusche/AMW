@@ -239,6 +239,7 @@ FELDER = {
     "archiv_ordner": ("", _ordner_oder_leer),           # dorthin verschiebt der Mensch Aufräumvorschläge (leer = kein Knopf)
     "dauer_ab_gb": (4.0, _dezimal(0, 256)),   # Programme außerhalb der Warteschlange ab so viel Arbeitsspeicher zeigen (0 = aus)
     # schwere Befehle (Test-Suite, Build …) abweisen und über die Warteschlange schicken (Hook in den Agenten-Ordnern)
+    "mitschrift_fein": (True, _wahr),         # A2390: je Arbeitsschritt eine Zeile in daten/mitschrift.log
     "lauf_hook": (True, _wahr),               # schwere Läufe ohne Fenster/Grafikkarte zugleich (Lauf-Schlange, Spur CPU)
     "statusline_weiter": ("", _befehl),            # bisherige Statusline, die amw-statusline.py weiterreicht
     "claude_befehl": ("claude", _befehl),          # Claude Code starten (falls anders installiert: voller Pfad)

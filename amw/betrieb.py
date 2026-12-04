@@ -958,6 +958,8 @@ def lauf_start(con, pid, agent, beschreibung, rezept=None, schwer=True, schirm=F
         if not selbst and not dazu:              # A2058: eigener Lauf – die Kosten bis dahin waren Arbeit, danach „warten“
             from . import taetigkeit
             taetigkeit.merken(con, pid, agent, "warten", aufgabe_id)
+    from . import mitschrift                      # A2390
+    mitschrift.zeile("lauf", f"L{lid} angemeldet", (beschreibung or "")[:100], agent)
     if not dazu:                                 # Planung automatisch (A1741): Lauf zu einer nicht begonnenen eigenen Aufgabe → läuft
         from . import planautomatik
         planautomatik.lauf_gestartet(con, pid, agent, lid, aufgabe_id, beschreibung, ordner)
@@ -1273,6 +1275,9 @@ def lauf_ende(con, pid, agent, lid, rc, ergebnis=None, abgebrochen=False, speich
             raise kern.AmwFehler(f"L{lid} ist schon {l['status']}")
         con.execute("UPDATE lauf SET status = ?, ende_utc = ?, rc = ?, ergebnis = ? WHERE id = ?",
                     ("abgebrochen" if abgebrochen or l["status"] == "angemeldet" else "fertig", db.jetzt(), rc, ergebnis, lid))
+        from . import mitschrift                  # A2390
+        mitschrift.zeile("lauf", f"L{lid} " + ("abgebrochen" if abgebrochen or l["status"] == "angemeldet" else "fertig"),
+                         None if rc is None else f"rc {rc}", l["agent"])
         if l["status"] == "laeuft":                  # A1747: ohne --schirm, Bildschirm zu, von außen geschlossen → Fenster
             from . import fenster
             fenster.geschlossen(con, l, rc, bool(schirm_mod.zustand(con)["frei"]))
@@ -1434,6 +1439,8 @@ def pruefbitte(con, pid, bauer, pruefer, zweig, sha, punkte=None, aufgabe_id=Non
             vh = f"\n\nVersionshinweis ({gruppe or '–'}): {felder.get('hinweis') or '–'}"
         from . import taetigkeit                      # A2058: ab hier „prüfen lassen“
         taetigkeit.merken(con, pid, bauer, "pruefen_lassen", aufgabe_id)
+        from . import mitschrift                      # A2390
+        mitschrift.zeile("prüfung", f"P{prid} angefragt", f"A{aufgabe_id}" if aufgabe_id else None, f"{zweig}@{sha[:8]}", f"{bauer} → {pruefer}")
         kern._posten(con, pid, bauer, pruefer, "pruefbitte", f"Prüfbitte P{prid}: {zweig}@{sha[:8]}",
                      stufe + leer + ("\n\n" + punkte if punkte else "") + vh + bilder, aufgabe_id=aufgabe_id)
     if aufgabe_id:                                   # A2053: wartet die Aufgabe des Bauers schon, wartet sie jetzt auch auf diese
@@ -1483,6 +1490,8 @@ def pruefung_ergebnis(con, pid, pruefer, prid, ergebnis, bemerkung=None):
             stil.gruen_pruefen(con, pid, prid, bemerkung)
         con.execute("UPDATE pruefung SET ergebnis = ?, bemerkung = ?, ergebnis_utc = ? WHERE id = ?",
                     (ergebnis, bemerkung, db.jetzt(), prid))
+        from . import mitschrift                      # A2390
+        mitschrift.zeile("prüfung", f"P{prid}", f"A{p['aufgabe_id']}" if p["aufgabe_id"] else None, ergebnis, pruefer)
         if ergebnis == "gruen":                      # A2169: ältere offene Prüfbitten derselben Aufgabe sind damit überholt
             pruefungen_veraltet(con, pid, p["aufgabe_id"], f"ersetzt durch P{prid} (grün)", neu=prid)
         an = [p["bauer"]]

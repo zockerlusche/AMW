@@ -505,6 +505,9 @@ class Lauf:
 
     def schritt(self, text, **werte):
         self.erledigt.append(text)
+        from . import mitschrift                                       # A2390
+        for z in mitschrift.buendel_schritt(text, werte):
+            mitschrift.zeile("bündel", z)
         _ereignis(self.con, self.pid, ART, **werte)
         _zwischendurch(self.con, self.pid)
 

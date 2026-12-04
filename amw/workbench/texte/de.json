@@ -366,6 +366,8 @@
   "ls_wacht": "Dienst",
   "e_laufhook": "Schwere Befehle über die Warteschlange",
   "e_laufhook_h": "Startet ein Agent eine Test-Suite oder einen Build direkt, bekommt er stattdessen den Befehl für die Warteschlange. Gilt in Ordnern, die die AMW eingerichtet hat.",
+  "e_mitschrift": "Mitschrift",
+  "e_mitschrift_h": "Je Arbeitsschritt eine Zeile in daten/mitschrift.log · Fenster: Symbol im Infobereich › Mitschrift",
   "e_schwer": "Weitere schwere Befehle",
   "e_schwer_ph": "Karten rechnen = karten\\.py",
   "e_schwer_h": "Je Zeile: Name = Muster. Test-Suiten, Browser-Tests und Builds erkennt die AMW von selbst.",

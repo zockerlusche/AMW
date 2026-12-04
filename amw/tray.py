@@ -48,12 +48,23 @@ def menue(art):
                                                                                          ("bis:ohne", "ohne Ende")]
     kurz = [(f"kurz:{m}", f"{m} Minuten") for m in schirm.KURZ_DA_MINUTEN]
     if art == "zu":
-        return [("Für Agenten freigeben", bis), (None, None), ("oeffnen", "Workbench öffnen"), ("ende", "Symbol ausblenden")]
+        return [("Für Agenten freigeben", bis), (None, None), ("mitschrift", "Mitschrift"), ("oeffnen", "Workbench öffnen"),
+                ("ende", "Symbol ausblenden")]
     eintraege = [("Länger da" if art == "kurz" else "Ich bin kurz da", kurz)]
     if art == "kurz":
         eintraege.append(("weg", "Bin wieder weg"))
-    return eintraege + [("Frei bis …", bis), ("zu", "Freigabe beenden"), (None, None), ("oeffnen", "Workbench öffnen"),
-                        ("ende", "Symbol ausblenden")]
+    return eintraege + [("Frei bis …", bis), ("zu", "Freigabe beenden"), (None, None), ("mitschrift", "Mitschrift"),
+                        ("oeffnen", "Workbench öffnen"), ("ende", "Symbol ausblenden")]
+
+
+def mitschrift_oeffnen():
+    """A2390: das Fenster „Mitschrift“ (amw.mitschrift.fenster) als eigener Prozess – tkinter neben der Nachrichtenschleife des
+    Symbols ginge nur mit eigenem Faden. pythonw, ohne Konsole; liest nur Dateien."""
+    import subprocess
+    exe = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
+    exe = exe if os.path.isfile(exe) else sys.executable
+    subprocess.Popen([exe, "-m", "amw.mitschrift"], cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000), close_fds=True)
 
 
 def ausfuehren(con, kennung, jetzt=None):
@@ -230,6 +241,8 @@ class Tray:
             os.startfile(f"http://127.0.0.1:{einstellungen.wert('port')}/")
         elif kennung == "ende":
             self.u.DestroyWindow(self.hwnd)
+        elif kennung == "mitschrift":
+            mitschrift_oeffnen()
         elif kennung:
             try:
                 ausfuehren(self.con, kennung)

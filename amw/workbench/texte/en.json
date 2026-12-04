@@ -366,6 +366,8 @@
   "ls_wacht": "Service",
   "e_laufhook": "Send heavy commands through the queue",
   "e_laufhook_h": "If an agent starts a test suite or a build directly, it gets the queue command instead. Applies in folders set up by the AMW.",
+  "e_mitschrift": "Activity log",
+  "e_mitschrift_h": "One line per work step in daten/mitschrift.log · window: tray icon › Mitschrift",
   "e_schwer": "More heavy commands",
   "e_schwer_ph": "Render maps = maps\\.py",
   "e_schwer_h": "One per line: Name = pattern. The AMW already recognises test suites, browser tests and builds.",

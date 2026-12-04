@@ -25,7 +25,7 @@ import sys
 import threading
 import time
 
-from . import betrieb, db, einmal, kern, pipe, push, schirm, statusline, steuerung, ueberwachung, wartegrund
+from . import betrieb, db, einmal, kern, mitschrift, pipe, push, schirm, statusline, steuerung, ueberwachung, wartegrund
 
 AUFSICHT_S = 30           # Puls-Prüfung und Wiederholung fehlgeschlagener Zustellungen
 NUR_IM_HALT = ("stopp", "freigabe")
@@ -335,6 +335,8 @@ class Dienst:
                                         " WHERE e.agent = ? AND n.projekt_id = ?", (agent, pid)).fetchone()[0] or s["gestartet_utc"]
                 text, ganz = weckruf(self.con, pid, agent, zeilen, halt, db.projekt_name(self.con, pid) if fremd else None, seit)
                 pipe.senden(p, k, text)
+                mitschrift.zeile("wecken", agent, " ".join(f"#{z['nachricht_id']}" for z in zeilen[:10]),   # A2390
+                                 "Halt" if halt else None)
             except (OSError, ValueError, KeyError, pipe.ZustellFehler) as e:
                 log.warning("Wecken %s fehlgeschlagen: %s", agent, e)
                 self.sperre_bis[(pid, agent)] = time.time() + AUFSICHT_S
@@ -396,6 +398,7 @@ class Dienst:
                 p, k = lies_schluessel(s)
                 text, _ = weckruf(self.con, pid, lead, zeilen, halt)
                 pipe.senden(p, k, "Nachgeweckt – seit dem Weckruf vor über 10 min still:\n" + text)
+                mitschrift.zeile("wecken", lead, "nachgeweckt", " ".join(f"#{z['nachricht_id']}" for z in zeilen[:10]))   # A2390
             except (OSError, ValueError, KeyError, pipe.ZustellFehler) as f:
                 log.warning("Nachwecken %s fehlgeschlagen: %s", lead, f)
                 self.sperre_bis[(pid, lead)] = jetzt + AUFSICHT_S
@@ -508,6 +511,7 @@ class Dienst:
             from . import disponent
             for e in disponent.runde(self.con):
                 log.info("Disponent: %s", e)
+                mitschrift.zeile("verteilen", e)                        # A2390
         except Exception as e:
             log.warning("Disponent: %s: %s", type(e).__name__, e)
         try:                                                                 # Warte-Prozess weg → der Dienst rechnet (A1640)
@@ -841,6 +845,7 @@ def main(argv=None):
                 strom_aufsicht(con, True)           # A2156: Herzschlag der Seite – die Runde beginnt
                 with einmal.merken(con):            # A2081: in einer Runde dasselbe nur einmal rechnen
                     d.aufsicht()
+                mitschrift.zeile("aufsicht", f"Runde {time.time() - letzte_aufsicht:.1f} s")   # A2390
                 d.takt()
                 from . import releasetakt           # A1656: bereit zum Ausliefern anstoßen (pusht nie selbst)
                 for z in releasetakt.runde(con):
