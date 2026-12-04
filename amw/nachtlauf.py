@@ -77,7 +77,7 @@ def abgebrochen(con, pid, e):
     if e.get("rc") is not None or e.get("gemeldet"):
         return False
     f = _FADEN["faden"]
-    if f and f.is_alive():
+    if f and f.is_alive() and f is not threading.current_thread():   # P1230: im Faden selbst zählt der eigene nicht
         return False
     fehler = e.get("fehler")
     return not fehler or str(fehler).startswith("abgebrochen") or _lauf(con, pid, e)[1] == "abgebrochen"
@@ -232,14 +232,14 @@ def runde(con, pfad=None, jetzt=None):
             z = melden(con, pid, jetzt)
             if z:
                 aus.append(z)
-            if faellig(con, pid, jetzt) and pfad and im_hintergrund(pfad, pid):
+            if faellig(con, pid, jetzt) and pfad and im_hintergrund(pfad, pid, jetzt):
                 aus.append(f"Klick-Test der Nacht gestartet (Projekt {pid})")
         except Exception as x:                           # noqa: BLE001 – ein Projekt hält die anderen nie auf
             aus.append(f"Klick-Test der Nacht, Projekt {pid}: {type(x).__name__}: {x}")
     return aus
 
 
-def im_hintergrund(pfad, pid):
+def im_hintergrund(pfad, pid, jetzt=None):
     """rechnen() in einem eigenen Faden mit eigener Verbindung; höchstens einer zur Zeit. Rückgabe: True, wenn gestartet."""
     f = _FADEN["faden"]
     if f and f.is_alive():
@@ -249,7 +249,7 @@ def im_hintergrund(pfad, pid):
         import logging
         c = db.verbinde(pfad)
         try:
-            e = rechnen(c, pid)
+            e = rechnen(c, pid, jetzt)
             logging.getLogger("amw.dienst").info("Klick-Test der Nacht: rc %s, rot %s", e.get("rc"), len(e.get("rot") or []))
         except Exception as x:                           # noqa: BLE001 – der Faden meldet, er bricht nichts ab
             logging.getLogger("amw.dienst").warning("Klick-Test der Nacht: %s: %s", type(x).__name__, x)
