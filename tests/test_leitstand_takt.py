@@ -335,11 +335,13 @@ class Seite(Rundgang):
         m = "nav a[data-sicht=fuerdich]"
         self.assertEqual(self.tab.js(f"document.querySelector('{m} [data-t]').textContent.trim()"), "Fragen")   # vor dem Wort steht das Zeichen
         z = f"{m} .zahl"
-        self.assertEqual(self.tab.js(f"[document.querySelector('{z}').textContent, document.querySelector('{z}').getBoundingClientRect().width]"), ["", 0])
+        n0 = int(self.tab.js("zustand.start.fragen_anzahl || 0"))                       # die Testdaten bringen schon Fragen mit
+        self.assertEqual(self.tab.js(f"document.querySelector('{z}').textContent"), str(n0) if n0 else "")
+        self.assertEqual(self.tab.js(f"(e => {{ const alt = e.textContent; e.textContent = ''; const b = e.getBoundingClientRect().width; e.textContent = alt; return b; }})(document.querySelector('{z}'))"), 0)   # bei 0 kein Kreis
         with db.schreiben(self.con):
             db.einfuegen(self.con, "frage", projekt_id=self.pid, an="entwickler", von="CC1", zeit_utc=db.jetzt(), kurz="Welche Farbe?")
         self.oeffnen("start", FERTIG)
-        self.warten(f"document.querySelector('{z}').textContent === '1'")
+        self.warten(f"document.querySelector('{z}').textContent === '{n0 + 1}'")
         r = self.tab.js(f"(e => [e.getBoundingClientRect().width, e.getBoundingClientRect().height, getComputedStyle(e).borderRadius])(document.querySelector('{z}'))")
         self.assertAlmostEqual(r[0], r[1], delta=2)                                     # ein Kreis
         self.oeffnen("fuerdich", "document.querySelector('#inhalt h1, #inhalt .seitenkopf h2')")
