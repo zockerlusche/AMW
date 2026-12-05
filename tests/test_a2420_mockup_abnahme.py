@@ -47,7 +47,10 @@ class Abnahme(unittest.TestCase):
                                 (self.pid, self.a, status)).fetchall()
 
     def post(self, agent="CC1"):
-        return [(r["kurz"], r["text"] or "") for r in kern.offene(self.con, self.pid, agent)]
+        """Offene Nachrichten an den Agenten: [(kurz, text)] (kern.offene liefert den Text nicht)."""
+        return [(r["kurz"], r["text"] or "") for r in self.con.execute(
+            "SELECT n.kurz, n.text FROM nachricht n JOIN empfang e ON e.nachricht_id = n.id WHERE n.projekt_id = ? AND e.agent = ?"
+            " AND e.status != 'erledigt' ORDER BY n.id", (self.pid, agent))]
 
     def entwickler_offen(self):
         return [g for g in wartegrund.offene(self.con, self.a) if g["art"] == "entwickler"]
