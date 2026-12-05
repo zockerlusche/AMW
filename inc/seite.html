@@ -4237,6 +4237,8 @@ function zeige(sicht, still = false) {
   if (sicht === "verlauf") { zustand.pwVerlaufAlle = true; zustand.pwOffen = true; return zeige("projektweg", still); }   /* A2084: der Verlauf steht im Projektweg (alle Schritte) */
   lsTauschAbbrechen();                                                  /* A2217: ein laufender stiller Neubau zählt nicht mehr */
   if (!still) { wechselNr++; seitenNr++; }                              /* A1907: was die vorige Seite noch lädt, zeichnet nicht mehr */
+  else if (zustand.sicht !== sicht) wechselNr++;                        /* A2411: still auf eine andere Seite ist auch ein Wechsel – sonst zeichnete der
+                                                                           noch ladende Leitstand darüber und der Abruf der neuen Seite galt als veraltet */
   ruhig = still;
   const pos = [$("#inhalt").scrollTop, window.scrollY];
   /* A2217: Leitstand still – nur Geändertes tauschen. A2366: nur, wenn sichtbar schon ein Leitstand steht – beim ersten Laden
