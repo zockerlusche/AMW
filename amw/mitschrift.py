@@ -4,17 +4,19 @@ Je Arbeitsschritt eine Zeile in daten/mitschrift.log (neben der Datenbank, rotie
 Lauf, Wecken, Verteilen, Prüfung, Aufsicht-Runde. Stichwörter, kein „ich“, keine Sätze (B2953): „bündel   merge A2386 · ok“.
 Schalter: Einstellungen › PC „Mitschrift fein“ (mitschrift_fein; aus = keine Zeile). Eine Zeile wirft nie einen Fehler nach außen.
 
+Mehrere Prozesse schreiben (Dienst, Befehlszeile, Bündel): je Zeile öffnen, anhängen, schließen – niemand hält die Datei offen. Das
+Rotieren geschieht unter einer Sperre (mitschrift.log.lock, msvcrt), dazu jede Zeile; so rotiert nie zweimal zugleich, und keine
+Zeile geht beim Umbenennen verloren (P1247). Liest gerade jemand (Windows verweigert dann das Umbenennen), rotiert die nächste Zeile.
+
 Lesen: Leser (nur Dateien, keine Datenbank) – die Mitschrift und die Lauf-Logs daten/laeufe/L*.txt, die noch laufen (ohne
 „# Ende:“). Das Fenster dazu öffnet das Symbol im Infobereich (tray, Menü „Mitschrift“) als eigenen Prozess:
 pythonw -m amw.mitschrift
 """
+import contextlib
 import glob
-import logging
-import logging.handlers
 import os
 import re
 import sys
-import threading
 import time
 
 from . import db, einstellungen
@@ -24,15 +26,6 @@ GROESSE = 1_000_000
 BEHALTEN = 3
 BREITE = 8                                               # Spalte des Bereichs: „bündel  “, „lauf    “ …
 LAUF_FRISCH_S = 6 * 3600                                 # ein Lauf-Log ohne „# Ende:“, länger nicht geschrieben: liegen geblieben
-log = logging.getLogger("amw.mitschrift")
-log.propagate = False                                    # nicht ins Dienst-Protokoll
-_schloss = threading.Lock()
-_offen: dict = {"pfad": None}
-
-
-class _Datei(logging.handlers.RotatingFileHandler):
-    def handleError(self, record):                       # Datei gerade belegt (Windows, zweiter Prozess): Zeile fällt weg
-        pass
 
 
 def pfad():
@@ -46,30 +39,49 @@ def an():
         return False
 
 
-def _handler():
-    p = pfad()
-    with _schloss:
-        if _offen["pfad"] == p:
-            return
-        _schliessen()
-        os.makedirs(os.path.dirname(p), exist_ok=True)
-        h = _Datei(p, maxBytes=GROESSE, backupCount=BEHALTEN, encoding="utf-8", delay=True)
-        h.setFormatter(logging.Formatter("%(asctime)s %(message)s", "%Y-%m-%d %H:%M:%S"))
-        log.addHandler(h)
-        log.setLevel(logging.INFO)
-        _offen["pfad"] = p
+@contextlib.contextmanager
+def _sperre(p):
+    """Sperre über Prozesse hinweg (Windows: msvcrt.locking, wartet bis etwa 10 s). Ohne Sperre geht es trotzdem weiter."""
+    f = open(p + ".lock", "a+b")
+    gesperrt = False
+    try:
+        try:
+            import msvcrt
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_LOCK, 1)
+            gesperrt = True
+        except (ImportError, OSError):
+            pass
+        yield
+    finally:
+        if gesperrt:
+            import msvcrt
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+        f.close()
 
 
-def _schliessen():
-    for h in list(log.handlers):
-        log.removeHandler(h)
-        h.close()
-    _offen["pfad"] = None
+def _rotieren(p):
+    for i in range(BEHALTEN - 1, 0, -1):
+        if os.path.exists(f"{p}.{i}"):
+            os.replace(f"{p}.{i}", f"{p}.{i + 1}")
+    os.replace(p, p + ".1")
+
+
+def _schreiben(p, text):
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with _sperre(p):
+        try:
+            if os.path.getsize(p) >= GROESSE:
+                _rotieren(p)
+        except OSError:                                  # noch keine Datei, oder gerade gelesen: die nächste Zeile rotiert
+            pass
+        with open(p, "a", encoding="utf-8", newline="\n") as f:
+            f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {text}\n")
 
 
 def schliessen():
-    with _schloss:
-        _schliessen()
+    """Nichts offen zu halten (je Zeile geöffnet und geschlossen) – bleibt für Aufrufer und Tests."""
 
 
 def zeile(bereich, *teile):
@@ -78,8 +90,7 @@ def zeile(bereich, *teile):
         if not an():
             return None
         text = f"{bereich:<{BREITE}} " + " · ".join(str(t) for t in teile if t not in (None, "", [], ()))
-        _handler()
-        log.info(text)
+        _schreiben(pfad(), text)
         return text
     except Exception:                                    # noqa: BLE001 – die Mitschrift hält nie einen Arbeitsschritt auf
         return None
@@ -149,10 +160,11 @@ def _beendet(p):
         return True
 
 
-def fenster():
-    """Ein kleines Fenster (tkinter): neue Zeilen alle 2 s, die Quelle vorn. Nur Dateien."""
+def fenster(ordner=None, bild=None):
+    """Ein kleines Fenster (tkinter): neue Zeilen alle 2 s, die Quelle vorn. Nur Dateien. bild: Pfad – nach dem ersten Füllen ein
+    Bild des Fensters (PNG, für Prüfbitte und Hilfe), dann zu."""
     import tkinter as tk
-    le = Leser()
+    le = Leser(ordner)
     w = tk.Tk()
     w.title("AMW · Mitschrift")
     w.geometry("900x420")
@@ -169,7 +181,18 @@ def fenster():
             if unten:
                 t.see("end")
         w.after(2000, nachziehen)
+
+    def aufnehmen(ziel):
+        from PIL import ImageGrab                        # nur für Bilder (Prüfbitte, Hilfe) – kein Teil des Betriebs
+        w.lift()
+        w.update()
+        x, y = w.winfo_rootx(), w.winfo_rooty()
+        ImageGrab.grab(bbox=(x, y, x + w.winfo_width(), y + w.winfo_height())).save(ziel)
+        w.destroy()
     nachziehen()
+    if bild:
+        w.attributes("-topmost", True)
+        w.after(1500, aufnehmen, str(bild))
     w.mainloop()
 
 
