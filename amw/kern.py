@@ -2026,6 +2026,10 @@ def frage_antworten(con, pid, fid, antwort_art, antwort, kanal, von=ENTWICKLER, 
                 with db.schreiben(con):
                     _posten(con, pid, "AMW", ziel, "info", f"F{fid}: {text}"[:200], text=text if len(text) > 190 else None,
                             aufgabe_id=f["aufgabe_id"], bezug=f"F{fid}")
+    if status == "beantwortet" and f["von"] == "AMW" and antwort_art == "option":   # A2431: Auslieferungs-Einstellungen nach Wahl
+        from . import buendel
+        if f["kurz"].startswith(buendel.FRAGE_KURZ):
+            buendel.auslieferung_beantwortet(con, pid, fid, von, roh)
     if status == "beantwortet":                      # A2021: gebündelte Fragen bekommen dieselbe Antwort – ihr Fragesteller wird geweckt
         for n in frage_gebuendelt(con, pid, fid):
             if con.execute("SELECT 1 FROM frage WHERE id = ? AND status = 'offen'", (n,)).fetchone():
@@ -2129,7 +2133,7 @@ def kontext(con, pid, kennung):
          " [--gruppe neu|verbessert|behoben --hinweis „ein Satz für Nutzer“ – für die Versionshinweise]"
          " --zusammenfassung …` · Ergebnisse (Text als .md, Bilder, Mockup als eine .html, Video als .mp4) nie lose ablegen: `amw dokument"
          " ablegen <datei> --titel … --art ergebnis|bericht|entwurf|mockup|bild --aufgabe <nr>` (neue Fassung: `amw dokument"
-         " version <D-nr> <datei> --notiz …`) · Frage an den Menschen: `amw frage neu --an entwickler --kurz … --option A=… --empfehlung A"
+         " version <D-nr> <datei> --notiz …`) · Frage an den Menschen nur über „Für dich“, nie im Terminal: `amw frage neu --an entwickler --kurz … --option A=… --empfehlung A"
          " --grund …` (Varianten zum Ansehen: `--anhang A=bild.png`) · Hilfe: `amw <befehl> --help`."]
 
     try:                                            # A1949: Konzept = Einstiegs-Thema + das Thema des laufenden Pakets

@@ -641,6 +641,13 @@ class Dienst:
                                 log.info("Bündel: %s", e)
                     except Exception as e:
                         log.warning("Bündel: %s: %s", type(e).__name__, e)
+                    try:                                                     # A2431: fehlt einem Projekt, was ein Bündel braucht → Für dich
+                        from . import buendel
+                        if p["id"] == self.con.execute("SELECT min(id) FROM projekt").fetchone()[0]:
+                            for e in buendel.auslieferung_runde(self.con):
+                                log.info("Auslieferung: %s", e)
+                    except Exception as e:
+                        log.warning("Auslieferung: %s: %s", type(e).__name__, e)
                     try:                                                     # A1970: Planer, die an der Tagesgrenze warteten
                         from . import planer
                         for e in planer.nachholen(self.con, p["id"]):

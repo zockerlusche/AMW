@@ -149,6 +149,10 @@ ZUSTANDS_HOOKS = ("Notification", "Stop", "StopFailure", "UserPromptSubmit", "Se
 SPERREN = [f"Bash(*schtasks*{AUFGABE}*)", f"PowerShell(*schtasks*{AUFGABE}*)", f"PowerShell(*ScheduledTask*{AUFGABE}*)",
            f"Bash(*ScheduledTask*{AUFGABE}*)", "Bash(*amw*dienst entfernen*)", "PowerShell(*amw*dienst entfernen*)",
            "Bash(*amw*dienst einrichten*)", "PowerShell(*amw*dienst einrichten*)"]
+# A2431 (Marcel 05.12.): Agenten fragen den Menschen nie im eigenen Terminal (die Auswahlfrage hält die Sitzung an, und die AMW
+# sieht sie nicht) – Fragen nur über `amw frage neu` → „Für dich“. Gilt in jedem eingerichteten Ordner, auch ohne die übrigen Sperren.
+FRAGE_SPERRE = "AskUserQuestion"
+SPERREN.append(FRAGE_SPERRE)
 # Der amw-Befehl braucht keine Rückfrage: ein Agent ruft ihn ständig auf (lesen, posten, schritt …), auch mit Rechten
 # „vorgabe“. Was er darf, prüft die AMW selbst (Rolle, Lead, Entwickler) – die Erlaubnis gilt nur für diesen einen Befehl.
 AMW_BEFEHL = f"python {WURZEL.replace(os.sep, '/')}/amw-cli.py"
@@ -253,6 +257,27 @@ def agenten_ordner_entfernen(ordner, schreiben=True):
     return aenderungen
 
 
+def frage_sperre_nachziehen(ordner):
+    """A2431: bestehende Agenten-Ordner (vor A2431 eingerichtet) bekommen die Frage-Sperre beim nächsten Start des Agenten – nur, wenn
+    der Ordner schon für die AMW eingerichtet ist (AMW-Hook in settings.local.json); sonst wird nichts angelegt. Eigenes bleibt.
+    Rückgabe: True, wenn ergänzt."""
+    datei = os.path.join(ordner, ".claude", "settings.local.json")
+    try:
+        with open(datei, encoding="utf-8") as f:
+            d = json.load(f)
+    except (OSError, ValueError):
+        return False
+    if not isinstance(d, dict) or not any(_hat_amw(e, "amw-hook.py") for e in (d.get("hooks") or {}).values()):
+        return False
+    rechte = d.setdefault("permissions", {})
+    liste = rechte.setdefault("deny", [])
+    if not isinstance(liste, list) or FRAGE_SPERRE in liste:
+        return False
+    liste.append(FRAGE_SPERRE)
+    _sichern_und_schreiben(datei, d)
+    return True
+
+
 def ordner_projekt(ordner):
     """Projekt, dem der Ordner schon gehört (AMW_PROJEKT in .claude/settings.local.json), sonst None."""
     try:
@@ -309,6 +334,9 @@ def agenten_ordner_einrichten(ordner, schreiben=True, sperren=True, projekt=None
             aenderungen.append(f"bisherige Statusline wird weitergereicht: {alt}")
         d["statusLine"] = soll["statusLine"]
         aenderungen.append("Statusline-Anbindung")
+    if not sperren and FRAGE_SPERRE not in d.setdefault("permissions", {}).setdefault("deny", []):
+        d["permissions"]["deny"].append(FRAGE_SPERRE)     # A2431: auch dort fragt keine Sitzung im Terminal
+        aenderungen.append("1 Sperr-Regel(n)")
     if sperren:                                           # nicht im Ordner dessen, der den Wächter betreut
         liste = d.setdefault("permissions", {}).setdefault("deny", [])
         neu = [s for s in soll["permissions"]["deny"] if s not in liste]

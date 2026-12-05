@@ -103,6 +103,22 @@ MASKE = (
          "hilfe": {"de": "Eigener leerer Ordner, nicht der Bestand und nicht der Projektordner – darin liegen die Arbeitsplätze der Agenten.",
                    "en": "A separate empty folder, not the existing material and not the project folder – the agents' workspaces live there."}},
     )},
+    # A2431 (TL #40159/#40237): was jedes Bündel braucht – die AMW schlägt es aus dem Bestand vor (buendel.auslieferung_vorschlag),
+    # gesetzt wird es erst nach der Wahl des Menschen; fehlt es später, fragt die AMW in „Für dich“
+    {"schritt": "auslieferung", "titel": {"de": "Auslieferung", "en": "Delivery"}, "felder": (
+        {"feld": "gesamtlauf_befehl", "art": "text", "element": "feld", "pflicht": False, "max": 300,
+         "name": {"de": "Gesamtlauf-Befehl", "en": "Full test run command"},
+         "hilfe": {"de": "Der Befehl, der alle Tests im Projektordner ausführt. Vor jeder Auslieferung läuft er einmal; ohne ihn bleibt das Bündel stehen.",
+                   "en": "The command that runs all tests in the project folder. It runs once before every delivery; without it the bundle stops."}},
+        {"feld": "version_datei", "art": "text", "element": "feld", "pflicht": False, "max": 200,
+         "name": {"de": "Versionsdatei", "en": "Version file"},
+         "hilfe": {"de": "Datei im Projekt mit der Versionsnummer (z. B. VERSION oder project.godot). Die AMW setzt die Nummer bei jeder Auslieferung.",
+                   "en": "File in the project holding the version number (e.g. VERSION or project.godot). AMW sets the number on every delivery."}},
+        {"feld": "changelog_datei", "art": "text", "element": "feld", "pflicht": False, "max": 200,
+         "name": {"de": "CHANGELOG-Datei", "en": "Changelog file"},
+         "hilfe": {"de": "Datei im Projekt, in die jede Auslieferung ihre Änderungen schreibt (z. B. CHANGELOG.md).",
+                   "en": "File in the project that every delivery writes its changes to (e.g. CHANGELOG.md)."}},
+    )},
 )
 _BESCHREIBUNG = {f["feld"]: f for s in MASKE for f in s["felder"]}
 FELDER = tuple(_BESCHREIBUNG)
@@ -939,6 +955,10 @@ def ordner_setzen(z, ordner):
         z["felder"]["projektordner"], z["projektordner_vorschlag"] = projektordner_vorschlag(p), True
         _arbeitsordner_nachziehen(z)
     z["git"] = git_identitaet()                       # Name/E-Mail für „Bestand übernehmen“ (aus dem Profil, sonst im Kasten)
+    from . import buendel                             # A2431: Auslieferung aus dem Bestand – als Vorschlag, gesetzt nach der Wahl
+    for k, v in buendel.auslieferung_vorschlag(p).items():
+        if not z["felder"].get(k):
+            z.setdefault("vorschlaege", {})[k] = {"wert": v["wert"], "grund": v["grund"]}
     return z
 
 
@@ -1027,6 +1047,36 @@ def _git(ordner, *args):
     return r.stdout.strip()
 
 
+def git_bereit():
+    """A2431 (P1261): ist Git da und lauffähig? Sonst eine klare Meldung – vor dem Kopieren, damit kein befüllter Ordner bleibt."""
+    from . import kern
+    try:
+        r = _git_lauf(["--version"])
+    except (OSError, ValueError) as e:
+        raise kern.AmwFehler(f"Git fehlt oder startet nicht ({e}) – erst Git installieren (git-scm.com), dann noch einmal; nichts"
+                             " kopiert") from None
+    if r.returncode:
+        raise kern.AmwFehler(f"Git startet nicht ({(r.stderr or r.stdout).strip()[-200:]}) – nichts kopiert")
+
+
+NEUE_DATEIEN = {"version_datei": ("VERSION", "version.txt"), "changelog_datei": ("CHANGELOG.md",)}
+NEU_INHALT = {"version_datei": "0.1.0\n", "changelog_datei": "# Changelog\n\n## 0.1.0\n\n- Bestand übernommen\n"}
+
+
+def _auslieferung_dateien(p, felder):
+    """A2431: gewählte Versions- und CHANGELOG-Datei, die es im Bestand noch nicht gibt, mit dem ersten Commit anlegen (nur die
+    üblichen Namen; eine fehlende project.godot o. Ä. legt die AMW nicht an). Rückgabe: Schritte."""
+    aus = []
+    for k, namen in NEUE_DATEIEN.items():
+        rel = str(felder.get(k) or "").strip().replace("\\", "/")
+        if rel not in namen or os.path.exists(os.path.join(p, rel)):
+            continue
+        with open(os.path.join(p, rel), "w", encoding="utf-8", newline="\n") as f:
+            f.write(NEU_INHALT[k])
+        aus.append(f"{rel} angelegt")
+    return aus
+
+
 def _voller_pfad(wert, was):
     from . import kern
     w = str(wert or "").strip().strip('"')
@@ -1059,27 +1109,34 @@ def bestand_uebernehmen(con, z, projektordner, arbeitsordner, git_name="", git_e
         raise kern.AmwFehler("Name für Git fehlt – im Kasten eintragen")
     if "@" not in email or any(c.isspace() for c in email):
         raise kern.AmwFehler("E-Mail für Git fehlt – im Kasten eintragen")
+    git_bereit()                                      # A2431 (P1261): vor dem Kopieren – sonst bliebe ein befüllter Projektordner
     n = _zaehlen(bestand)
     shutil.copytree(bestand, p, dirs_exist_ok=True)   # kopieren – der Bestand bleibt unverändert
     schritte = [f"{n} Dateien nach {p} kopiert"]
-    if os.path.isdir(os.path.join(p, ".git")):
-        schritte.append("Git-Repository aus dem Bestand übernommen")
-    else:
-        _git(p, "init", "-q")
-        schritte.append("Git-Repository angelegt")
-    _git(p, "config", "user.name", name)
-    _git(p, "config", "user.email", email)
-    schritte.append("Name und E-Mail für dieses Repository gesetzt")
-    attr = os.path.join(p, ".gitattributes")
-    if os.path.exists(attr):
-        schritte.append(".gitattributes aus dem Bestand übernommen")
-    else:
-        with open(attr, "w", encoding="utf-8", newline="\n") as f:
-            f.write(GITATTRIBUTES)
-        schritte.append(".gitattributes angelegt")
-    _git(p, "add", "-A")
-    _git(p, "commit", "-q", "--allow-empty", "--no-verify", "-m", ERSTER_COMMIT)
-    commit = _git(p, "rev-parse", "--short=7", "HEAD")
+    try:
+        if os.path.isdir(os.path.join(p, ".git")):
+            schritte.append("Git-Repository aus dem Bestand übernommen")
+        else:
+            _git(p, "init", "-q")
+            schritte.append("Git-Repository angelegt")
+        _git(p, "config", "user.name", name)
+        _git(p, "config", "user.email", email)
+        schritte.append("Name und E-Mail für dieses Repository gesetzt")
+        attr = os.path.join(p, ".gitattributes")
+        if os.path.exists(attr):
+            schritte.append(".gitattributes aus dem Bestand übernommen")
+        else:
+            with open(attr, "w", encoding="utf-8", newline="\n") as f:
+                f.write(GITATTRIBUTES)
+            schritte.append(".gitattributes angelegt")
+        schritte += _auslieferung_dateien(p, z["felder"])
+        _git(p, "add", "-A")
+        _git(p, "commit", "-q", "--allow-empty", "--no-verify", "-m", ERSTER_COMMIT)
+        commit = _git(p, "rev-parse", "--short=7", "HEAD")
+    except (kern.AmwFehler, OSError, ValueError) as e:  # A2431: kein zweiter Versuch in denselben Ordner – sagen, was schon da ist
+        raise kern.AmwFehler(f"Übernahme nicht fertig: {e}. Schon da: {'; '.join(schritte)}. Der Projektordner {p} bleibt so – die AMW"
+                             " leert ihn nicht. Weiter: den Fehler beheben und in diesem Ordner von Hand committen (er gilt dann als"
+                             " das Projekt) oder einen anderen leeren Projektordner wählen.") from None
     schritte.append(f"Erster Commit {commit} „{ERSTER_COMMIT}“")
     os.makedirs(a, exist_ok=True)
     schritte.append(f"Arbeitsordner {a} angelegt")
@@ -1453,7 +1510,28 @@ def erklaeren(con, pid, sid, feld, laeufer=None):
 
 def api(con, pid, weg, daten):
     """POST /api/onboarding/<aktion> der Workbench am PC: neu | zeigen | frage | erklaeren | antwort | feld | uebernehmen | ordner
-    | co (A2342)."""
+    | co (A2342). A2431: dazu arbeitsordner_fehler – was die AMW beim „Ja, übernehmen“ am Arbeitsordner ablehnen würde (Platz-Wurzel
+    eines anderen Projekts, Systemlaufwerk), schon im Kasten."""
+    s = _api(con, pid, weg, daten)
+    if isinstance(s, dict) and "felder" in s:
+        s["arbeitsordner_fehler"] = arbeitsordner_fehler(con, s)
+    return s
+
+
+def arbeitsordner_fehler(con, s):
+    """Text oder None – nur solange noch nicht übernommen und ein Arbeitsordner eingetragen ist."""
+    from . import kern
+    a = str((s.get("felder") or {}).get("arbeitsordner") or "").strip()
+    if not a or s.get("uebernahme") or not os.path.isabs(a):
+        return None
+    try:
+        kern.platz_wurzel_pruefen(con, -1, a)
+    except kern.AmwFehler as e:
+        return str(e).removeprefix("platz_wurzel: ")
+    return None
+
+
+def _api(con, pid, weg, daten):
     aktion = weg.rsplit("/", 1)[-1]
     if aktion == "neu":
         return sicht(neu(daten.get("weg")))

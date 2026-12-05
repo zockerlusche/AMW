@@ -93,6 +93,154 @@ def einstellungen(con, pid):
     return v
 
 
+# --- A2431: was jede Auslieferung braucht – aus dem Bestand vorschlagen, sonst fragen ------------------------------------------
+# Ohne gesamtlauf_befehl, version_datei und changelog_datei bleibt das Bündel stehen (SweepIt3D 05.12., Befund A2434). Das Onboarding
+# schlägt sie beim Übernehmen vor; fehlen sie in einem Projekt mit Paketen, fragt die AMW den Menschen in „Für dich“ (nie ein Lead im
+# Terminal). Den Befehl setzt nur der Mensch (ausführbar, A1876).
+AUSLIEFERUNG = ("gesamtlauf_befehl", "version_datei", "changelog_datei")
+FRAGE_KURZ = "Auslieferung:"
+FRAGE_PAUSE_H = 24                     # nach „trage ich selbst ein“ erst am nächsten Tag wieder fragen
+VORSCHLAG_ART = "auslieferung_vorschlag"
+_VERSION_IN = re.compile(r"""(?m)^\s*(?:config/version|version|__version__)\s*[=:]\s*["']?\d+\.\d+\.\d+""")
+
+
+def _da(ordner, rel):
+    return os.path.isfile(os.path.join(ordner, *rel.split("/")))
+
+
+def _lesen(ordner, rel):
+    try:
+        with open(os.path.join(ordner, *rel.split("/")), encoding="utf-8", errors="replace") as f:
+            return f.read(200_000)
+    except OSError:
+        return ""
+
+
+def _suchen(ordner, muster, tiefe=4):
+    """Relative Pfade (mit /) unter ordner, deren Dateiname auf muster passt – sortiert, ohne .git."""
+    aus = []
+    for wo, unter, dateien in os.walk(ordner):
+        rel = os.path.relpath(wo, ordner)
+        unter[:] = sorted(u for u in unter if u != ".git") if rel.count(os.sep) < tiefe else []
+        aus += [os.path.join(rel, d).replace(os.sep, "/").removeprefix("./") for d in sorted(dateien) if fnmatch.fnmatch(d, muster)]
+    return aus
+
+
+def auslieferung_vorschlag(ordner):
+    """A2431: Vorschläge aus dem Bestand – {einstellung: {"wert", "grund"}}. Den Gesamtlauf-Befehl nur, wenn er erkannt ist (Godot aus
+    tools/ oder godot.cmd, Python, npm) – nichts erfunden; Versions- und CHANGELOG-Datei immer (fehlt die Datei: „neu“, die Übernahme
+    legt sie an)."""
+    v = {}
+    if not ordner or not os.path.isdir(ordner):
+        return v
+    godot = [p for p in _suchen(ordner, "Godot*.exe") if p.startswith("tools/")]
+    godot = sorted(godot, key=lambda p: ("console" not in p.lower(), p))
+    if _da(ordner, "project.godot") or godot:
+        starter = "godot.cmd" if _da(ordner, "godot.cmd") else (f'"{godot[0]}"' if godot else "")
+        if starter:
+            if os.path.isdir(os.path.join(ordner, "addons", "gut")):
+                befehl = f"{starter} --headless --path . -s addons/gut/gut_cmdln.gd -gdir=res://tests -gprefix=test_ -gexit"
+                grund = "Godot-Projekt mit GUT: alle tests/test_*.gd"
+            else:
+                befehl = f"{starter} --headless --path . -s res://tests/alle_tests.gd"
+                grund = ("Godot aus " + ("godot.cmd" if starter == "godot.cmd" else "tools/") + ": tests/alle_tests.gd führt alle"
+                         " tests/test_*.gd aus" + ("" if _da(ordner, "tests/alle_tests.gd") else " (legt das erste Paket an)"))
+            v["gesamtlauf_befehl"] = {"wert": befehl, "grund": grund}
+    elif _suchen(ordner, "test_*.py") or _suchen(ordner, "*_test.py"):
+        pytest = any("pytest" in _lesen(ordner, d) for d in ("pytest.ini", "pyproject.toml", "requirements.txt", "setup.cfg"))
+        v["gesamtlauf_befehl"] = ({"wert": "python -m pytest", "grund": "Python-Tests mit pytest"} if pytest
+                                  else {"wert": GESAMTLAUF_SERIELL, "grund": "Python-Tests (test_*.py) mit unittest"})
+    elif '"test"' in _lesen(ordner, "package.json"):
+        v["gesamtlauf_befehl"] = {"wert": "npm test", "grund": "package.json mit „test“"}
+    datei = next((d for d in ("VERSION", "version.txt") if _da(ordner, d)), None) \
+        or next((d for d in ("project.godot", "pyproject.toml", "package.json") if _VERSION_IN.search(_lesen(ordner, d))), None)
+    v["version_datei"] = {"wert": datei, "grund": f"Versionsnummer steht in {datei}"} if datei \
+        else {"wert": "VERSION", "grund": "neu: die Übernahme legt VERSION mit 0.1.0 an"}
+    log = next((d for d in _suchen(ordner, "*.md", 0) if d.lower() == "changelog.md"), None)
+    v["changelog_datei"] = {"wert": log, "grund": f"{log} gibt es schon"} if log \
+        else {"wert": "CHANGELOG.md", "grund": "neu: die Übernahme legt CHANGELOG.md an"}
+    return v
+
+
+def auslieferung_fehlt(con, pid):
+    """A2431: welche der Auslieferungs-Einstellungen dem Projekt fehlen (Reihenfolge AUSLIEFERUNG) – für die AMW selbst nie welche
+    (ihre Vorgaben); version_datei nur bei release_modus = datei."""
+    from . import einrichtung
+    ordner = kern.projekt_ordner(con, pid)
+    if ordner and os.path.normcase(os.path.abspath(ordner)) == os.path.normcase(os.path.abspath(einrichtung.WURZEL)):
+        return []
+    r = con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (pid,)).fetchone()
+    e = json.loads((r[0] if r else None) or "{}")
+    noetig = [k for k in AUSLIEFERUNG if k != "version_datei" or kern.projekt_wahl(con, pid, "release_modus") == "datei"]
+    return [k for k in noetig if not str(e.get(k) or "").strip()]
+
+
+def _mit_paketen(con, pid):
+    return con.execute("SELECT 1 FROM aufgabe a JOIN paket k ON k.aufgabe_id = a.id WHERE a.projekt_id = ?"
+                       " AND a.status NOT IN ('fertig', 'verworfen') LIMIT 1", (pid,)).fetchone() is not None
+
+
+def _zuletzt_gefragt(con, pid):
+    """Die jüngste Auslieferungs-Frage: (offen?, Antwortzeit) oder None."""
+    r = con.execute("SELECT status, antwort_utc FROM frage WHERE projekt_id = ? AND von = 'AMW' AND substr(kurz, 1, ?) = ?"
+                    " ORDER BY id DESC LIMIT 1", (pid, len(FRAGE_KURZ), FRAGE_KURZ)).fetchone()
+    return (r["status"] == "offen", r["antwort_utc"]) if r else None
+
+
+def _stunden_her(utc):
+    try:
+        alt = datetime.datetime.fromisoformat(str(utc).replace("Z", "+00:00"))
+        jetzt = datetime.datetime.fromisoformat(db.jetzt().replace("Z", "+00:00"))
+    except ValueError:
+        return FRAGE_PAUSE_H
+    return (jetzt - alt).total_seconds() / 3600
+
+
+def auslieferung_runde(con):
+    """Dienst: je Projekt mit offenen Paketen, dem Auslieferungs-Einstellungen fehlen, eine Frage an den Menschen („Für dich“) mit dem
+    Vorschlag aus dem Projektordner. Nie doppelt; nach „trage ich selbst ein“ erst nach FRAGE_PAUSE_H wieder. Rückgabe: Texte."""
+    aus = []
+    for (pid,) in con.execute("SELECT id FROM projekt ORDER BY id").fetchall():
+        fehlt = auslieferung_fehlt(con, pid)
+        if not fehlt or not _mit_paketen(con, pid):
+            continue
+        z = _zuletzt_gefragt(con, pid)
+        if z and (z[0] or _stunden_her(z[1]) < FRAGE_PAUSE_H):
+            continue
+        vorschlag = {k: x["wert"] for k, x in auslieferung_vorschlag(kern.projekt_ordner(con, pid)).items() if k in fehlt}
+        setzen = " · ".join(f"{k}={w}" for k, w in vorschlag.items())
+        selbst = "trage ich selbst ein: Einstellungen › Projekt oder amw projekt einstellen " + " ".join(f"{k}=…" for k in fehlt)
+        optionen = [("A", f"übernehmen: {setzen}"), ("B", selbst)] if vorschlag else [("A", selbst), ("B", "später")]
+        name = con.execute("SELECT name FROM projekt WHERE id = ?", (pid,)).fetchone()[0]
+        rest = [k for k in fehlt if k not in vorschlag]
+        grund = (f"Ohne {', '.join(fehlt)} bleibt jedes Bündel von {name} stehen. "
+                 + ("Vorschlag aus dem Projektordner." if vorschlag else "Im Projektordner ist nichts zu erkennen.")
+                 + (f" Nicht erkannt: {', '.join(rest)}." if vorschlag and rest else ""))
+        fid = kern.frage_neu(con, pid, "AMW", "entwickler", f"{FRAGE_KURZ} {name} fehlt {', '.join(fehlt)}"[:200], optionen,
+                             empfehlung="A", grund=grund, pruefen=False)
+        if vorschlag:
+            with db.schreiben(con):
+                db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=VORSCHLAG_ART,
+                             text=f"F{fid}|" + json.dumps(vorschlag, ensure_ascii=False))
+        aus.append(f"P{pid}: F{fid} – {', '.join(fehlt)} fehlen")
+    return aus
+
+
+def auslieferung_beantwortet(con, pid, fid, von, kenn):
+    """Antwort auf die Auslieferungs-Frage: A (vom Menschen) setzt den gespeicherten Vorschlag. Rückgabe: gesetzte Einstellungen."""
+    from . import rechte
+    if kenn != "A" or not rechte.ist_mensch(von):
+        return []
+    r = con.execute("SELECT text FROM plan_ereignis WHERE projekt_id = ? AND art = ? AND text LIKE ? ORDER BY id DESC LIMIT 1",
+                    (pid, VORSCHLAG_ART, f"F{fid}|%")).fetchone()
+    if not r:
+        return []
+    werte = {k: w for k, w in json.loads(r[0].split("|", 1)[1]).items() if k in AUSLIEFERUNG and w}
+    if werte:
+        kern.projekt_einstellen(con, pid, kern.ENTWICKLER, **werte)
+    return list(werte)
+
+
 # --- git in neutraler Umgebung ---------------------------------------------------------------------------------------------
 
 def arbeitsbaum(con, pid):

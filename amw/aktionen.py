@@ -866,6 +866,14 @@ def projekt_neu(con, d):
             e = json.loads(con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (neu_pid,)).fetchone()[0] or "{}")
             con.execute("UPDATE projekt SET einstellungen = ? WHERE id = ?", (json.dumps(e | {"platz_wurzel": arbeit}, ensure_ascii=False), neu_pid))
         schritte.append(f"Arbeitsordner der Agenten: {arbeit}")
+    from . import buendel                            # A2431: Gesamtlauf-Befehl, Versions- und CHANGELOG-Datei – im Onboarding gewählt
+    ausl = {k: str(d.get(k)).strip() for k in buendel.AUSLIEFERUNG if str(d.get(k) or "").strip()}
+    if ausl:
+        try:
+            kern.projekt_einstellen(con, neu_pid, kern.ENTWICKLER, **ausl)
+            schritte.append("Auslieferung: " + " · ".join(f"{k}={v}" for k, v in ausl.items()))
+        except kern.AmwFehler as e:                  # das Projekt steht – fehlt es, fragt die AMW später in „Für dich“
+            schritte.append(f"Auslieferung nicht gesetzt: {e}")
     if vorschlag:
         aus["themen"] = _themen_entwurf(con, neu_pid, vorschlag)
         if aus["themen"]:

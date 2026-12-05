@@ -403,6 +403,8 @@ def starten(con, pid, kennung, neu=False, ausfuehren=None):
             was, wie = f"im Ordner {p['ordner']} fehlt der AMW-Hook", f"Einrichten: {einrichten}"
         raise kern.AmwFehler(f"{kennung} nicht gestartet: {was} – die Sitzung meldete sich nie an (keine Weckrufe, Anzeige"
                              f" „beendet“). {wie}")
+    from . import einrichtung as _einrichtung
+    _einrichtung.frage_sperre_nachziehen(p["ordner"])  # A2431: vor A2431 eingerichtete Ordner – nie im Terminal fragen
     fort, anders = (None, None) if neu else fortsetzbar(con, pid, kennung, p["ordner"])
     neue = str(uuid.uuid4())                          # neu – oder Rückfall, wenn das Fortsetzen scheitert
     zeile = befehl(p, fort, neue)
