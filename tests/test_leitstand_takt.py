@@ -345,6 +345,36 @@ class Seite(Rundgang):
         self.assertNotIn("Platz", txt)
         self.assertNotIn(" -p", txt)
 
+    def test_1_chips_nur_aus_diesem_takt(self):
+        """P1246 Fund 1: die Takt-Zeile zeigt nur Schritte des laufenden Takts – eine ältere Zeile (vor dem Start der Aufsicht) ist kein Chip."""
+        self.groesse("pc")
+        self.oeffnen("start", FERTIG)
+        z = ".ls-amw .ls-takt-zeile"
+        self.strom("aufsicht_start", {"zeit": "2026-12-04T07:00:00Z", "nr": 9, "takt_s": 30})
+        self.strom("herzschlag", {"zeile": self.zeile("limit_halt", zeit="2026-12-04T06:35:00Z")})          # alt: nicht dieser Takt
+        self.strom("herzschlag", {"zeile": self.zeile("nachgeweckt", nr="4711", zeit="2026-12-04T07:00:02Z")})
+        self.strom("aufsicht_ende", {"zeit": "2026-12-04T07:00:03Z", "nr": 9, "taten": {str(self.pid): 1}})
+        time.sleep(2.5)
+        chips = self.tab.js(f"[...document.querySelectorAll('{z} .ls-chip')].map(c => c.title)")
+        self.assertEqual(len(chips), 1, chips)
+        self.assertNotIn("Wochenlimit", chips[0])
+
+    def test_4_team_ohne_pfad_keine_leerzeile(self):
+        """P1246 Fund 2: ohne Pfad steht „Gedächtnis“ direkt unter dem Zustand (feste Zeilenhöhe bleibt, Regel 10)."""
+        self.groesse("pc")
+        self.oeffnen("start", FERTIG)
+        x = {"halt": False, "wartend": [], "team": {"laeufe": [], "pakete": {"A7": {"bezug": "M1 › – › A7", "status": "laeuft"}}, "ruhe_min": 15}}
+        lage = self.tab.js(f"""(() => {{ const x = {json.dumps(x)};
+            const ohne = lsTeamZeilen(lsTeamDaten({{ agenten: [{{ kennung: 'CC9', zustand: 'aktiv', soll: 'an', ereignis: 'frei', kontext_prozent: 40 }}] }}, null, null))[0][1][0];
+            const box = document.querySelector('#team'); box.append(ohne);
+            const r = s => ohne.querySelector(s).getBoundingClientRect();
+            const aus = [r('.st').bottom, r('.neben').top, getComputedStyle(ohne.querySelector('.bz')).display, ohne.getBoundingClientRect().height];
+            ohne.remove(); return aus; }})()""")
+        self.assertLess(abs(lage[1] - lage[0]), 4, lage)                                # Gedächtnis gleich unter dem Zustand
+        self.assertEqual(lage[2], "none")
+        hoch = self.tab.js("[...document.querySelectorAll('#team .ls-agent')].map(a => Math.round(a.getBoundingClientRect().height))")
+        self.assertEqual(len(set(hoch)), 1, hoch)                                        # alle Zeilen gleich hoch
+
     def test_6_menue_fragen_mit_zahl(self):
         self.groesse("pc")
         self.oeffnen("start", FERTIG)
