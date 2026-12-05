@@ -12,7 +12,9 @@ const ziel = (weg, p = projekt) => API ? API + encodeURIComponent(weg) + (p ? "&
 const ablage = k => projekt ? `${k}:${projekt}` : k;
 /* Absender in der Anzeige: Meldungen der Workbench selbst tragen in der Datenbank die Kennung „AMW“ – verwechselbar mit dem
    Projekt AMW; gezeigt wird „System“ (B2691). Die Kennung selbst bleibt. */
-const wer = k => k === "AMW" ? t("absender_system") : k;
+const wer = k => k === "AMW" ? t("absender_system") : rufname(k);
+/* A2395 (Marcel 04.12. 15:41): die Oberfläche zeigt den Rufnamen statt der Agenten-ID – EINE Stelle. Leer = ID; die ID bleibt Schlüssel. */
+function rufname(k) { const a = (typeof zustand === "object" && zustand?.start?.agenten || []).find(x => x.kennung === k); return (a && a.rufname) || k; }
 const gemerkt = k => { try { return localStorage.getItem(ablage(k)) ?? localStorage.getItem(k); } catch (e) { return null; } };
 const $ = (s, w = document) => w.querySelector(s);
 /* A2350 (TH177 P4b-3): Kennungen A, TH, F, B, D anzeigen – EINE Stelle. Projekte mit nummern=je_projekt zählen ab 1; die Karte

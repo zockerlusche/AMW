@@ -87,6 +87,47 @@ class Felder(Grund):
             workbench.agent_vorschlag(self.con, self.pid, "Niemand")
 
 
+class Rufname(Grund):
+    """A2395 (Marcel 04.12. 15:41/15:43): Agenten-ID fest, Rufname frei (leer = ID), Rolle als Auswahl – die ID bleibt Schlüssel."""
+
+    def test_rufname_setzen_leer_ist_die_kennung(self):
+        kern.agent_neu(self.con, self.pid, "Chef", rolle="lead", arbeitsweise="chat")
+        kern.agent_neu(self.con, self.pid, "CC1", fachgebiet="Coder")
+        kern.agent_einstellen(self.con, self.pid, "Entwickler", "CC1", rufname="  Kim  ")
+        self.assertEqual(self.zeile("CC1")["rufname"], "Kim")
+        self.assertEqual(self.zeile("CC1")["kennung"], "CC1")                            # die ID bleibt
+        ag = {a["kennung"]: a for a in workbench._start_rechnen(self.con, self.pid)["agenten"]}
+        self.assertEqual(ag["CC1"]["rufname"], "Kim")
+        self.assertIn("rufname", {k for a in workbench.daten_einstellungen(self.con, self.pid)["agenten"] for k in a})
+        kern.posten(self.con, self.pid, "Chef", "CC1", "auftrag", "Bitte bauen")       # Nachricht an die ID kommt weiter an
+        offen = self.con.execute("SELECT count(*) FROM empfang WHERE agent = 'CC1' AND status = 'offen'").fetchone()[0]
+        self.assertEqual(offen, 1)
+        with self.assertRaises(kern.AmwFehler):
+            kern.agent_einstellen(self.con, self.pid, "Entwickler", "CC1", rufname="x" * 31)
+        kern.agent_einstellen(self.con, self.pid, "Entwickler", "CC1", rufname="  ")
+        self.assertIsNone(self.zeile("CC1")["rufname"])                                  # leer = Agenten-ID
+
+    def test_36_nach_37_rufname_und_rolle_geradeziehen(self):
+        with db.schreiben(self.con):
+            self.con.execute("UPDATE projekt SET einstellungen = ? WHERE id = ?", ('{"co_entwickler": "TL"}', self.pid))
+        kern.agent_neu(self.con, self.pid, "TL", arbeitsweise="chat")
+        kern.agent_neu(self.con, self.pid, "CCamwSDK", fachgebiet="SDK")
+        kern.agent_neu(self.con, self.pid, "CCamw", fachgebiet="Coder")
+        kern.posten(self.con, self.pid, "Entwickler", "CCamwSDK", "auftrag", "vorher")
+        self.con.execute("ALTER TABLE agent DROP COLUMN rufname")                        # Rufname kam mit Schema 37
+        self.con.execute("PRAGMA user_version = 36")
+        self.con.close()
+        self.con = db.verbinde(self.pfad)
+        self.assertEqual(self.con.execute("PRAGMA user_version").fetchone()[0], db.SCHEMA_VERSION)
+        ist = {r["kennung"]: (r["fachgebiet"], r["arbeitsweise"], r["rufname"]) for r in self.con.execute("SELECT * FROM agent")}
+        self.assertEqual(ist, {"TL": ("Co-Dev", "chat", None),                          # Co-Entwickler → Co-Dev
+                               "CCamwSDK": ("Coder", "terminal", None),                 # SDK ist keine Rolle; Arbeitsweise bleibt
+                               "CCamw": ("Coder", "terminal", None)})
+        self.assertEqual(self.con.execute("SELECT count(*) FROM empfang WHERE agent = 'CCamwSDK'").fetchone()[0], 1)   # Bezüge bleiben
+        kern.agent_einstellen(self.con, self.pid, "Entwickler", "CCamw", rufname="Bauer")          # Trigger und Schreiben gehen wieder
+        self.assertEqual(self.zeile("CCamw")["rufname"], "Bauer")
+
+
 class Umstellung(Grund):
     def test_21_nach_22_uebernimmt_den_bestand(self):
         with db.schreiben(self.con):

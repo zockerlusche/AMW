@@ -170,7 +170,7 @@ class Nachrichten(unittest.TestCase):
             html = f.read()
         self.assertNotIn("/api/nachrichten?alle=1", html)
         self.assertNotIn("nr_alle_projekte", html.split("async function sichtNachrichten")[1].split("\nasync function ")[0])
-        self.assertIn('const wer = k => k === "AMW" ? t("absender_system") : k;', html)
+        self.assertIn('const wer = k => k === "AMW" ? t("absender_system") : rufname(k);', html)     # A2395: Rufname statt ID
         self.assertEqual(html.count('absender_system: "System"'), 2)                                # DE und EN
         from amw import abgleich                                                                  # Betrieb online: fremde Läufe ohne Namen
         with db.schreiben(self.con):

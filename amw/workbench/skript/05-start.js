@@ -523,7 +523,9 @@ function tmZeichen(art, titel) {
 /* Lead ist ein Schalter, das Fachgebiet ein eigenes Feld: „Lead“ bzw. das Fachgebiet; fehlt beides, bleibt die Marke weg */
 const tmFach = a => a.rolle === "lead" ? el("span", { class: "tm-fach lead", title: a.fachgebiet || null }, t("lead") + (a.fachgebiet ? " · " + a.fachgebiet : ""))
   : a.fachgebiet ? el("span", { class: "tm-fach" }, a.fachgebiet) : null;
-const agentName = a => a.co ? [t("co_entwickler"), el("span", { class: "sehrleise tm-kennung" }, " " + a.kennung)] : a.kennung;   /* A2019 */
+const agentName = a => { const n = a.rufname || rufname(a.kennung);                                   /* A2019; A2395: Rufname */
+  return a.co ? [n !== a.kennung ? n : t("co_entwickler"), el("span", { class: "sehrleise tm-kennung" }, " " + a.kennung)]
+    : n !== a.kennung ? [n, el("span", { class: "sehrleise tm-kennung" }, " " + a.kennung)] : n; };
 /* Starten / Fortsetzen / Neu / Beenden – nur am PC (online gibt es keine Knöpfe), immer mit Rückfrage */
 function steuerKnoepfe(d, schliessen) {
   if (API || !d.profil) return [];

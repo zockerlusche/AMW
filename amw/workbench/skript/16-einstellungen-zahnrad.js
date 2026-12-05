@@ -433,7 +433,7 @@ function agentenEinstellungen(d, h) {
     const a = aktiv.find(x => x.kennung === gewaehlt);
     const liste = el("div", { class: "ae-wahl" }, aktiv.map(x => el("button", { type: "button", class: x.kennung === gewaehlt ? "an" : null,
         onclick: () => { gewaehlt = x.kennung; try { localStorage.setItem(ablage("amw-ae"), gewaehlt); } catch (e) {} zeichnen(); } },
-        weiseZeichen(x), el("span", { class: "tm-name" }, x.kennung), tmFach(x), x.soll !== "an" ? el("span", { class: "sehrleise" }, t("soll_" + x.soll)) : null)),
+        weiseZeichen(x), el("span", { class: "tm-name" }, x.rufname || x.kennung), x.rufname ? el("span", { class: "sehrleise tm-kennung" }, x.kennung) : null, tmFach(x), x.soll !== "an" ? el("span", { class: "sehrleise" }, t("soll_" + x.soll)) : null)),
       neuerAgent(),
       entfernt.length ? el("details", { class: "ae-entfernt", id: "ae-entfernt" }, el("summary", {}, t("ae_entfernt_liste", { n: entfernt.length })),
         ...entfernt.map(x => el("div", { class: "ae-entfernt-zeile" }, el("span", { class: "tm-name" }, x.kennung),
@@ -468,15 +468,17 @@ function agentenEinstellungen(d, h) {
   const formular = a => {
     const wahl = (werte, v) => { const x = el("select", {}, werte.map(([w, l]) => el("option", { value: w }, l))); x.value = v; return x; };
     const lang = v => el("textarea", { rows: 2 }, v || "");
-    const f = { lead: h.schalter(a.rolle === "lead"), fach: h.text(a.fachgebiet), zust: lang(a.zustaendig), nicht: lang(a.fasst_nicht_an), rund: h.schalter(a.empfaengt_rund),
+    /* A2395 (Marcel 04.12. 15:43): Rolle als Auswahl – Lead (rolle) oder ein Fachgebiet (Coder, Co-Dev, …); die vorhandenen bleiben wählbar */
+    const rollen = [...new Set(["Coder", "Co-Dev", ...FACHGEBIETE.filter(x => x !== "Code"), ...d.agenten.map(x => x.fachgebiet).filter(Boolean)])];   /* „Code“ steckt in „Coder“ */
+    const f = { rolle: wahl([["", "–"], ["lead", t("lead")], ...rollen.map(x => [x, x])], a.rolle === "lead" ? "lead" : (a.fachgebiet || "")),
+      ruf: h.text(a.rufname || ""), zust: lang(a.zustaendig), nicht: lang(a.fasst_nicht_an), rund: h.schalter(a.empfaengt_rund),
       weise: wahl([["terminal", t("ae_w_terminal")], ["desktop", t("ae_w_desktop")], ["chat", t("ae_w_chat")]], a.arbeitsweise || "terminal"),
       soll: wahl(["an", "ruht", "aus"].map(x => [x, t("ae_soll_" + x)]), a.soll || "an"), puls: h.zahl(Math.round((a.puls_grenze_s || 120) / 60), 1, 1440),
       ordner: h.text(a.ordner), zusatz: h.text((a.zusatzordner || []).join("; ")), modell: h.text(a.modell),
       denkstufe: wahl([["", t("pr_vorgabe")], ...["low", "medium", "high", "xhigh", "max"].map(x => [x, x])], a.denkstufe || ""),
       rechte: wahl([["vorgabe", t("pr_r_vorgabe")], ["auto", t("pr_r_auto")], ["umgehen", t("pr_r_umgehen")]], a.rechte || "vorgabe"),
       fern: h.schalter(a.fernsteuerung ?? 1), neustart: h.schalter(a.neustart_auto), startsatz: el("textarea", { rows: 3 }, a.startsatz || "") };
-    f.fach.setAttribute("list", "ae-fachgebiete"); f.fach.placeholder = t("ae_fach_ph"); f.ordner.placeholder = "F:\\projekt"; f.zusatz.placeholder = "F:\\a; F:\\b";
-    const fachListe = el("datalist", { id: "ae-fachgebiete" }, [...new Set([...FACHGEBIETE, ...d.agenten.map(x => x.fachgebiet).filter(Boolean)])].map(x => el("option", { value: x })));
+    f.rolle.dataset.f = "rolle"; f.weise.dataset.f = "weise"; f.ruf.dataset.f = "rufname"; f.ruf.placeholder = a.kennung; f.ordner.placeholder = "F:\\projekt"; f.zusatz.placeholder = "F:\\a; F:\\b";
     const block = (titel, ...inhalt) => el("div", { class: "ae-block" }, el("h4", {}, titel), ...inhalt.flat());
     const weiseHinweis = el("div", { class: "sehrleise", style: "font-size:12px;margin-top:3px" });
     const sitzung = block(t("ae_sitzung"), API ? el("p", { class: "leise", style: "margin:0" }, t("ae_sitzung_netz")) : [
@@ -495,23 +497,24 @@ function agentenEinstellungen(d, h) {
         if (!v.fachgebiet && !v.zustaendig) { vorschlag.replaceChildren(el("span", { class: "leise" }, t("ae_vorschlag_nichts", { x: v.grundlage }))); return; }
         vorschlag.replaceChildren(el("span", {}, el("b", {}, t("ae_vorschlag") + " "), [v.fachgebiet ? t("ae_fach") + ": " + v.fachgebiet : null, v.zustaendig ? t("ae_zust") + ": " + v.zustaendig : null].filter(Boolean).join(" · "),
           el("span", { class: "sehrleise" }, " (" + v.grundlage + ")")), el("button", { class: "klein-knopf", type: "button", onclick: () => {
-            if (v.fachgebiet && !f.fach.value.trim()) f.fach.value = v.fachgebiet; if (v.zustaendig && !f.zust.value.trim()) f.zust.value = v.zustaendig; toast(t("ae_uebernommen")); } }, t("ae_uebernehmen")));
+            if (v.fachgebiet && !f.rolle.value) { if (![...f.rolle.options].some(o => o.value === v.fachgebiet)) f.rolle.append(el("option", { value: v.fachgebiet }, v.fachgebiet));
+              f.rolle.value = v.fachgebiet; } if (v.zustaendig && !f.zust.value.trim()) f.zust.value = v.zustaendig; toast(t("ae_uebernommen")); } }, t("ae_uebernehmen")));
       } catch (e) { toast(t("fehler", { x: e.message }), true); knopf.disabled = false; } } }, t("ae_vorschlag_holen")));
     const speichernKnopf = el("button", { class: "knopf haupt", type: "button" }, t("speichern"));
     speichernKnopf.addEventListener("click", async () => {
       speichernKnopf.disabled = true;
       try {
         const w = f.weise.value;
-        await schicken("/api/einstellungen/agent", { kennung: a.kennung, rolle: f.lead.checked ? "lead" : "", fachgebiet: f.fach.value.trim(), arbeitsweise: w,
+        await schicken("/api/einstellungen/agent", { kennung: a.kennung, rolle: f.rolle.value === "lead" ? "lead" : "", fachgebiet: f.rolle.value === "lead" ? (a.fachgebiet || "") : f.rolle.value,
+          rufname: f.ruf.value.trim(), arbeitsweise: w,
           zustaendig: f.zust.value.trim(), fasst_nicht_an: f.nicht.value.trim(), empfaengt_rund: f.rund.checked,
           ...(w === "chat" ? {} : { soll: f.soll.value, puls_grenze_s: (h.wert(f.puls) || 2) * 60 }) });
         if (!API && w === "terminal") await schicken("/api/einstellungen/profil", { kennung: a.kennung, ordner: f.ordner.value.trim(), zusatzordner: f.zusatz.value,
           denkstufe: f.denkstufe.value, modell: f.modell.value.trim(), rechte: f.rechte.value, fernsteuerung: f.fern.checked, neustart_auto: f.neustart.checked, startsatz: f.startsatz.value.trim() });
         toast(t("gespeichert")); zeige("einstellungen", true);
       } catch (e) { toast(fehlerSatz(e), true); } finally { speichernKnopf.disabled = false; } });
-    const form = el("div", { class: "ae-form", "data-k": a.kennung }, fachListe,
-      block(t("ae_wer"), h.feld(t("e_kennung"), el("span", { class: "tm-name" }, a.kennung), t("ae_kennung_h")),
-        h.feld(t("ae_lead"), el("label", { class: "ae-haken" }, f.lead, " " + t("ae_lead_x")), t("ae_lead_h")), h.feld(t("ae_fach"), f.fach, t("ae_fach_h")),
+    const form = el("div", { class: "ae-form", "data-k": a.kennung },
+      block(t("ae_wer"), h.feld(t("ae_id"), el("span", { class: "tm-name mono" }, a.kennung)), h.feld(t("ae_rufname"), f.ruf), h.feld(t("ae_rolle"), f.rolle),   /* A2395: ein Wort + Feld */
         h.feld(t("ae_weise"), el("div", {}, f.weise, weiseHinweis))),
       block(t("ae_auftrag"), h.feld(t("ae_zust"), f.zust), h.feld(t("ae_nicht"), f.nicht), h.feld(t("e_rund"), el("label", { class: "ae-haken" }, f.rund, " " + t("ae_rund_x"))), API ? null : vorschlag),
       sitzung, startbefehl, ueberwachung, el("div", { class: "ae-knoepfe" }, speichernKnopf, el("span", { class: "sehrleise" }, t("ae_speichern_h"))),

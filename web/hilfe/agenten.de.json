@@ -76,6 +76,10 @@
    "Der Name steckt in Startskripten und laufenden Sitzungen auf diesem PC. Die Befehlszeile ändert alles an einer Stelle, ohne dass eine laufende Sitzung ihren Namen verliert."
   ],
   [
+   "Agenten-ID, Rufname, Rolle – was ist was?",
+   "Unter Einstellungen › Agenten stehen je Agent drei Felder. **Agenten-ID** ist fest: an sie gehen Nachrichten, Pakete, Läufe und Rechte. **Rufname** ist frei änderbar; die Workbench zeigt ihn überall statt der ID (leer = ID). **Rolle** wählst du aus: Lead, Coder, Co-Dev oder ein Fachgebiet wie Grafik oder Prüfen. Die Rechte hängen an der Rolle."
+  ],
+  [
    "Wie halte ich alles auf einmal an – etwa für zwei Stunden?",
    "`amw pause an --bis 2h --grund …` (oder `--bis 14:30`): alle Agenten bekommen einen Halt und beenden ihren Schritt, keine neuen Headless-Pakete und keine neuen Läufe starten; was schon läuft, läuft zu Ende. `amw pause zeige` zeigt je Agent „wird pausiert“, „beendet Schritt“, „läuft zu Ende“ (sein Lauf oder Headless-Paket läuft noch) oder „pausiert“. Zum Ende hebt die AMW die Pause selbst auf und alle machen weiter; früher geht es mit `amw pause aus`. Auf der Seite: „Pause für alles“ oben in der Planung (Grund, Ende optional), „Pausiert · weiter“ hebt sie auf. Einen einzelnen Agenten nimmst du im Fenster des Agenten unter „Zuteilung“ heraus – vorher zeigt die Seite, was mit seinen Paketen geschieht – und gibst ihn dort wieder frei."
   ],

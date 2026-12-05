@@ -835,7 +835,7 @@ def agent_loeschen(con, pid, von, kennung):
 
 
 def agent_einstellen(con, pid, von, kennung, neu=False, **werte):
-    """Zahnrad „Agenten“ und `amw agent profil`: rolle (lead oder leer), fachgebiet, arbeitsweise (terminal | desktop |
+    """Zahnrad „Agenten“ und `amw agent profil`: rolle (lead oder leer), fachgebiet, rufname (A2395), arbeitsweise (terminal | desktop |
     chat), zustaendig, fasst_nicht_an, soll (an/aus/ruht), empfaengt_rund, puls_grenze_s. Nur Lead und Entwickler. Der
     einzige Lead gibt die Führung nicht selbst ab (das kann nur der Entwickler)."""
     if not ist_lead(con, pid, von):
@@ -855,6 +855,10 @@ def agent_einstellen(con, pid, von, kennung, neu=False, **werte):
             v = (v or "").strip() or None
             if v and len(v) > 40:
                 raise AmwFehler("fachgebiet: höchstens 40 Zeichen")
+        elif k == "rufname":                         # A2395: Anzeige in der Oberfläche; leer = Kennung (die bleibt Schlüssel)
+            v = " ".join(str(v or "").split()) or None
+            if v and len(v) > 30:
+                raise AmwFehler("Rufname: höchstens 30 Zeichen")
         elif k == "arbeitsweise":
             if v not in ARBEITSWEISEN:
                 raise AmwFehler(f"arbeitsweise: {' | '.join(ARBEITSWEISEN)}")

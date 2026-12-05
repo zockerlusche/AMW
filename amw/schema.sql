@@ -44,6 +44,7 @@ CREATE TABLE agent (
   fernsteuerung    INTEGER NOT NULL DEFAULT 1,
   neustart_auto    INTEGER NOT NULL DEFAULT 0,
   alias            TEXT,                         -- frühere Kennungen nach dem Umbenennen (Schema 12)
+  rufname          TEXT,                         -- Anzeige in der Oberfläche, leer = Kennung (Schema 37, A2395)
   fachgebiet       TEXT,                         -- Grafik, Code, Prüfen … (Schema 22; rolle ist nur noch „lead“ oder leer)
   arbeitsweise     TEXT CHECK (arbeitsweise IN ('terminal', 'desktop', 'chat')),   -- nur „terminal“ startet die AMW selbst
   zustaendig       TEXT,                         -- wofür er zuständig ist

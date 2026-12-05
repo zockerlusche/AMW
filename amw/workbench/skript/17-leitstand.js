@@ -375,7 +375,7 @@ function lsTeamZeilen(x) {
   /* A2381 (Punkt 3, Mockup v5): Name | Fakten-Status, darunter Bezug | Gedächtnis – keine Rollentexte, kein Satz zum Paket */
   const ag = a => { const st = lsTeamStatus(a, x), p = st.paket ? P[st.paket] : null;
     const neben = [st.neben, a.zustand === "aktiv" && a.kontext_prozent != null ? t("lt_gedaechtnis", { n: Math.round(a.kontext_prozent) }) : null].filter(Boolean).join(" · ");
-    return zeile(a.kennung, a.kennung, st, p ? p.bezug || st.paket : st.paket, neben, "", () => agentDialog(a.kennung)); };
+    return zeile(a.kennung, rufname(a.kennung), st, p ? p.bezug || st.paket : st.paket, neben, "", () => agentDialog(a.kennung)); };
   /* A2389 (B2967 Punkt 4, Marcel 20:08–20:14): „Agenten“ = alle mit eigener Sitzung (auch CCamwSDK, nach Arbeitsweise, nicht nach dem
      Namen) und der TL im Chat; „Im Hintergrund · n von m“ (m = eingerichtete Plätze) – je laufendem Arbeiter „Auftrag A… · baut“ bzw.
      mit Motor sdk „Sitzung A… · fragt nach“ und Bezug, dazu die Arbeiter der AMW (Gegenlesen, Planer, Prüfung C); ohne Arbeit keine

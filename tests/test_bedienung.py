@@ -269,7 +269,7 @@ class Seite(Wiederholt, Grund):
     def test_agenten_einstellungen_in_vier_bloecken(self):
         """Zahnrad › Agenten: eine Ansicht je Agent; die Arbeitsweise blendet Sitzung, Startbefehl und Überwachung ein oder aus; ein Speichern."""
         sichtbar = "[...document.querySelectorAll('.ae-block')].filter(b => !b.hidden).map(b => b.querySelector('h4').textContent)"
-        weise = "(() => { const s = document.querySelector('.ae-block select'); s.value = '%s'; s.dispatchEvent(new Event('change')); })()"
+        weise = "(() => { const s = document.querySelector('.ae-block select[data-f=weise]'); s.value = '%s'; s.dispatchEvent(new Event('change')); })()"
         self.oeffnen("einstellungen", "document.querySelector('#agenten-einstellungen .ae-form')")
         self.assertEqual(self.tab.js("[...document.querySelectorAll('.ae-wahl > button .tm-name')].map(b => b.textContent)"), ["TL", "CC1"])
         self.tab.js("[...document.querySelectorAll('.ae-wahl > button')].find(b => b.textContent.includes('CC1')).click()")
@@ -280,7 +280,7 @@ class Seite(Wiederholt, Grund):
         self.tab.js(weise % "desktop")
         self.assertEqual(self.tab.js(sichtbar), ["Wer", "Auftrag", "Überwachung"])                   # Desktop-App: die AMW startet nicht
         self.assertFalse(self.tab.js("document.querySelector('#agenten-einstellungen').innerText.includes('null')"))
-        self.tab.js("(() => { const f = document.querySelector('.ae-form'); f.querySelector('input[list]').value = 'Grafik';"
+        self.tab.js("(() => { const f = document.querySelector('.ae-form'); f.querySelector('select[data-f=rolle]').value = 'Grafik';"
                     " f.querySelectorAll('textarea')[0].value = 'Karten-Look'; f.querySelectorAll('textarea')[1].value = 'Spiellogik';"
                     " f.querySelector('.ae-knoepfe button').click(); })()")
         lesen = lambda: tuple(self.con.execute("SELECT rolle, fachgebiet, arbeitsweise, zustaendig, fasst_nicht_an FROM agent WHERE kennung = 'CC1'").fetchone())
