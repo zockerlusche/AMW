@@ -417,6 +417,7 @@ def projekt_einstellen(con, pid, von, **werte):
                "verteilen_max_offen": (1, 5),                  # A2174: höchstens so viele offene Pakete je Agent beim Verteilen
                "abnahme_frist_min": (1, 720),                  # A1920: Zeitlimit je Abnahme in Prüfung C (Vorgabe 30)
                "gesamtlauf_prozesse": (1, 64),
+               "kurztest_min": (1, 60),                        # A2443: Zeitbudget je Kurztest (Vorgabe 5)
                "gesamtlauf_frist_min": (0, 600),               # A2051/A2386: Frist eines Gesamtlaufs (Vorgabe 0 = keine)
                "fragen_takt_h": (0, 24), "fragen_frist_h": (1, 168),   # A1945 (K10): Fragen gebündelt (0 = sofort), Frist                 # A1966: Prozesse des parallelen Gesamtlaufs (Vorgabe: halbe Kernzahl)
                "warten_agent_min": (5, 1440),                  # A1997: Funkstille beim Warten auf einen Agenten → Lead

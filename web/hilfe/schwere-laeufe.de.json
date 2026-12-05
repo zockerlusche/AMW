@@ -145,7 +145,7 @@
   ],
   [
    "Was ist der Kurztest?",
-   "Der Test einer einzelnen Änderung: `amw test kurz --zweig <Zweig>` im Baum des Zweigs. Welche Testmodule laufen, wählt die AMW aus den geänderten Dateien (dazu immer die schnellen Wächter wie Sperrliste, Zeilenenden, Hilfe) – nicht der Agent. Dauert er nach den bekannten Laufzeiten länger als 5 Minuten, laufen die langsamsten Klick-Tests zuletzt, und die erste Zeile sagt es; weggelassen wird nichts. Ein Kurztest ist kein Gesamtlauf. Im Projekt AMW braucht jede Prüfbitte einen grünen Kurztest auf genau dem geprüften Stand."
+   "Der Test einer einzelnen Änderung: `amw test kurz --zweig <Zweig>` im Baum des Zweigs. Welche Testmodule laufen, wählt die AMW aus den geänderten Dateien (dazu immer die schnellen Wächter wie Sperrliste, Zeilenenden, Hilfe) – nicht der Agent. Er hält ein Zeitbudget (Projekt-Einstellung `kurztest_min`, Vorgabe 5 Minuten, nach den gemessenen Laufzeiten auf die Prozesse des Laufs verteilt): Immer laufen die Wächter, geänderte und neue Testmodule und die direkten Tests einer geänderten Datei (Tests, deren Name die Datei nennt, z. B. `test_kern` für `amw/kern.py`); die übrigen Tests, die ein geändertes Modul nur laden, kommen nach Dauer dazu, die schnellsten zuerst, solange das Budget reicht. Was nicht mehr hineinpasst, nennt die erste Zeile mit Zahl („… Module erst im Nachtlauf“) – es läuft im nächtlichen Volltest, der alles rechnet. Dauert die Auswahl länger als 5 Minuten, laufen die langsamsten Klick-Tests zuletzt. Ein Kurztest ist kein Gesamtlauf. Im Projekt AMW braucht jede Prüfbitte einen grünen Kurztest auf genau dem geprüften Stand."
   ],
   [
    "Muss ein Agent die Warteschlange beobachten?",

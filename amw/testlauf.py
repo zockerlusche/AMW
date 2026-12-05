@@ -271,22 +271,70 @@ def geaendert_seit(basis, wurzel=".", direkt=False, stand=None):
 # `python -X utf8 -m amw.testlauf --kurz [--basis main | --dateien a;b]`: geänderte Dateien → testkarte.tests_fuer() (A2439; fehlt sie:
 # betroffene()) + Immer-Tests + geänderte/neue Testmodule. Über KURZ_GRENZE_S (bekannte Dauern): die langsamsten Browser-Module laufen
 # zuletzt, die Kopfzeile nennt die Zahl – nichts wird weggelassen. Ein Kurztest ist kein Gesamtlauf (nach dem Befehl folgt --kurz).
+# A2443: Zeitbudget (kurz_plan) – direkte Tests immer, übrige Treffer eines geänderten amw/*.py nach Dauer, solange das Budget
+# (kurztest_min, verteilt auf die Prozesse) reicht; der Rest steht mit Zahl in der Kopfzeile und läuft im nächtlichen Volltest.
 KURZ_BEFEHL = "python -X utf8 -m amw.testlauf --kurz"
 IMMER = WAECHTER + ("test_ohne_fenster", "test_platz", "test_speicher_eigen", "test_claude_start", "test_a2146_rueckfrage")
 KURZ_GRENZE_S = 300
 
 
-def kurz_auswahl(geaendert, wurzel="."):
-    """Namen der Testmodule für diese Änderung (sortiert, nur vorhandene)."""
-    alle = {n for n, _ in module(wurzel)}
+KURZ_BUDGET = "AMW_KURZTEST_MIN"                          # A2443: setzt `amw lauf ausfuehren` aus der Projekt-Einstellung kurztest_min
+
+
+def kurz_budget_s():
+    """A2443: Zeitbudget eines Kurztests in Sekunden – AMW_KURZTEST_MIN (Projekt-Einstellung kurztest_min), Vorgabe 5 min."""
+    try:
+        m = int(os.environ.get(KURZ_BUDGET) or 0)
+    except ValueError:
+        m = 0
+    return 60 * m if m >= 1 else KURZ_GRENZE_S
+
+
+def nennt_datei(modul, stamm):
+    """A2443: nennt der Name des Testmoduls die Datei (test_kern, test_kern_x, test_a1_kern – nicht test_kernzeit)?"""
+    return bool(stamm) and re.search(rf"(?:^test|_){re.escape(stamm)}(?:_|$)", modul) is not None
+
+
+def _karte(dateien, wurzel):
+    if not dateien:
+        return set()
     try:
         from . import testkarte                         # type: ignore[attr-defined]  # A2439 (CCamw3)
-        namen = set(testkarte.tests_fuer(list(geaendert)))
+        return set(testkarte.tests_fuer(list(dateien)))
     except ImportError:
-        namen = betroffene(geaendert, wurzel)
-    neu = {os.path.basename(d)[:-3] for d in (x.replace("\\", "/") for x in geaendert)
-           if d.startswith(TESTS + "/") and MUSTER.match(os.path.basename(d))}
-    return sorted((namen | neu | set(IMMER)) & alle)
+        return set(betroffene(dateien, wurzel))
+
+
+def kurz_plan(geaendert, wurzel=".", dauern=None, budget_s=None, prozesse=1):
+    """A2443: (Module für diese Änderung, Module erst im Nachtlauf) – beide sortiert, nur vorhandene.
+    Immer: Wächter/Immer-Tests, geänderte/neue Testmodule, alle Treffer von Dateien außerhalb amw/*.py und die direkten Tests eines
+    geänderten Moduls amw/<x>.py (Name nennt x). Die übrigen Treffer der Karte (Import, Name im Text) nach Dauer aufsteigend, solange
+    die geschätzte Summe auf `prozesse` verteilt im Budget bleibt; ohne budget_s alle (wie A2440)."""
+    pfade = dict(module(wurzel))
+    g = [x.replace("\\", "/") for x in geaendert]
+    py = [d for d in g if d.startswith("amw/") and d.endswith(".py") and d.count("/") == 1]
+    neu = {os.path.basename(d)[:-3] for d in g if d.startswith(TESTS + "/") and MUSTER.match(os.path.basename(d))}
+    stamm = [os.path.basename(d)[:-3] for d in py]
+    direkt = set(IMMER) | neu | _karte([d for d in g if d not in py], wurzel) | {n for n in pfade for s in stamm if nennt_datei(n, s)}
+    direkt &= set(pfade)
+    treffer = (_karte(py, wurzel) & set(pfade)) - direkt
+    if budget_s is None:
+        return sorted(direkt | treffer), []
+    dauern = dauern or {}
+    summe, rein, weg = sum(_geschaetzt(n, pfade[n], dauern) for n in direkt), set(), []
+    for n in sorted(treffer, key=lambda x: (_geschaetzt(x, pfade[x], dauern), x)):
+        d = _geschaetzt(n, pfade[n], dauern)
+        if d <= budget_s and (summe + d) / max(1, prozesse) <= budget_s:
+            summe += d
+            rein.add(n)
+        else:
+            weg.append(n)
+    return sorted(direkt | rein), sorted(weg)
+
+
+def kurz_auswahl(geaendert, wurzel="."):
+    """Namen der Testmodule für diese Änderung (sortiert, nur vorhandene) – ohne Zeitbudget."""
+    return kurz_plan(geaendert, wurzel)[0]
 
 
 def _geschaetzt(name, pfad, dauern):
@@ -940,13 +988,18 @@ def steuern(n=None, wurzel=".", aus=sys.stdout, dauer_datei=None, grenze_s=None,
         if g is None:
             kurz_zeile = f"Kurztest: Basis {kurz} nicht lesbar – alle {len(mods)} Module laufen"
         else:
-            namen = set(kurz_auswahl(g, wurzel))
+            n = n or prozesse()                           # A2443: das Budget gilt für die Prozesse dieses Laufs
+            budget = kurz_budget_s()
+            namen, weg = kurz_plan(g, wurzel, dauern_lesen(dauer_datei), budget, n)
+            namen = set(namen)
             vorher = len(mods)
             mods, kurz_zeile = kurz_reihenfolge([x for x in mods if x[0] in namen], dauern_lesen(dauer_datei), browser)
             browser &= namen
             zuletzt = [x[0] for x in mods if x[0] in browser]
             kurz_zeile = (f"Kurztest: {len(mods)} von {vorher} Modulen ({'Basis ' + kurz if kurz else 'Dateien'}, {len(g)} Dateien"
-                          f" geändert) · {kurz_zeile}")
+                          f" geändert) · {kurz_zeile}"
+                          + (f" · Budget {budget // 60} min auf {n} Prozessen: {len(weg)} Module erst im Nachtlauf (Volltest)"
+                             if weg else ""))
     if (basis or liste) and browser:                      # A2360: Klick-Tests nur für die geänderten Bereiche
         stand = []
         g = liste or geaendert_seit(basis, wurzel, direkt=bool(os.environ.get(KLICK_ROT)), stand=stand)

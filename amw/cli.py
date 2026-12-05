@@ -222,6 +222,7 @@ RECHTE_EINSTELLUNGEN = ("paket_pruefer", "leerlauf_lead", "limit_halt", "merge_b
                         "regression_befehl", "abnahme_frist_min",   # A1920: was Prüfung C je Projekt ausführt
                         "sprachpruefung",                 # A1962: Sprach-Server in Prüfung C (auto | pyright | aus)
                         "gesamtlauf_prozesse",            # A1966: Prozesse des parallelen Gesamtlaufs
+                        "kurztest_min",                   # A2443: Zeitbudget je Kurztest
                         "gesamtlauf_frist_min",           # A2051/A2386: Frist eines Gesamtlaufs nur als bewusste Wahl (0 = keine)
                         "planer_tagesgrenze_usd",         # A1970: Kosten der Planer je Projekt und Tag
                         "arbeiter_umgebung",              # A1922: Variablen und Pfade der Arbeiter
@@ -2519,6 +2520,24 @@ def _versions_sperre(con, pid, a, beschreibung, befehl=()):
     return beschreibung
 
 
+def _lauf_projekt_umgebung(con, pid):
+    """Umgebung eines Laufs aus den Projekt-Einstellungen: gesamtlauf_prozesse → AMW_TESTPROZESSE (A1966), kurztest_min →
+    AMW_KURZTEST_MIN (A2443, Zeitbudget des Kurztests). Nur gesetzte Werte."""
+    try:
+        e = json.loads(con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (pid,)).fetchone()[0] or "{}")
+    except (TypeError, ValueError):
+        e = {}
+    aus = {}
+    for schluessel, name in (("gesamtlauf_prozesse", "AMW_TESTPROZESSE"), ("kurztest_min", "AMW_KURZTEST_MIN")):
+        try:
+            n = int(e.get(schluessel) or 0)
+        except (TypeError, ValueError):
+            n = 0
+        if n >= 1:
+            aus[name] = str(n)
+    return aus
+
+
 def _lauf_ausfuehren(con, pid, a):
     """Einreihen → warten → Befehl starten → Ausgabe in die Ergebnis-Datei → rc durchreichen → lauf ende. Beim Lauf mit Fenster:
     geht der Bildschirm zu oder beendet jemand den Lauf, endet der eigene Befehl (Prozessbaum) und der Lauf gilt als abgebrochen.
@@ -2576,14 +2595,8 @@ def _lauf_ausfuehren(con, pid, a):
         ausgabe.write(f"# AMW L{lid} · {von} · {beschreibung}\n# Befehl: {' '.join(befehl)}\n# {stand}\n"
                       f"# Start: {time.strftime('%Y-%m-%d %H:%M:%S')}\n")
     eins = len(befehl) == 1                      # ein String mit Leerzeichen: als Befehlszeile der Shell
-    umgebung = None
-    try:                                             # A1966: Prozesse des parallelen Gesamtlaufs aus der Projekt-Einstellung
-        n = int(json.loads(con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (pid,)).fetchone()[0] or "{}")
-                .get("gesamtlauf_prozesse") or 0)
-    except (TypeError, ValueError):
-        n = 0
-    if n >= 1:
-        umgebung = {**os.environ, "AMW_TESTPROZESSE": str(n)}
+    zusatz = _lauf_projekt_umgebung(con, pid)
+    umgebung = {**os.environ, **zusatz} if zusatz else None
     frist = time.time() + a.frist * 60 if a.frist else None
     if frist:                                        # A2051: der Gesamtlauf hört kurz vorher selbst auf und hält den Stand fest
         umgebung = {**(umgebung or os.environ), "AMW_LAUF_ENDE": str(int(frist))}
