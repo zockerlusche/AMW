@@ -85,6 +85,20 @@ class Haengend(Grund):
         self.assertEqual(self.tags(), ["v1.2.4"])
         self.assertIn(f"1.2.4 live (A{a})", self.an_lead())
 
+    def test_juengstes_ausgeliefert_aelteres_aufgeloest(self):
+        """CCamwTL #40826: lief der Nachtlauf vor dem Einschalten noch einmal (SweepIt3D: 0.2.0, dann 0.3.0), geht das JÜNGSTE raus."""
+        self.p_paket("Brett", T1, {"lib/a.py": "A = 1\n"})
+        self.assertEqual(self.los(), "bereit")                                                 # buendel-1.2.4
+        self.assertEqual(self.los(), "bereit")                                                 # dieselben Pakete noch einmal: 1.2.5
+        alt, jung, n = self.git("rev-parse", "buendel-1.2.4"), self.git("rev-parse", "buendel-1.2.5"), self.laeufe()
+        self.an()
+        self.assertEqual(len(ba.runde(self.con, jetzt=TAG, starten=[].append)), 1)
+        self.assertEqual(self.los(), "ausgeliefert")
+        self.assertEqual((self.git("rev-parse", "main"), self.tags(), self.laeufe()), (jung, ["v1.2.5"], n))
+        self.assertEqual(self.git("rev-parse", "verworfen/buendel-1.2.4"), alt)                # das ältere: umbenannt, nicht gelöscht
+        self.assertEqual(ba.haengende_bereit(self.con, self.pid), [])
+        self.assertEqual(ba.runde(self.con, jetzt=TAG, starten=[].append), [])
+
     def test_ohne_schalter_bleibt_es_beim_lead(self):
         self.p_paket("Brett", T1, {"lib/a.py": "A = 1\n"})
         self.assertEqual(self.los(), "bereit")
