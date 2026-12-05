@@ -240,7 +240,9 @@ def anlegen(pfad=None):
     con = sqlite3.connect(pfad)
     con.execute("PRAGMA journal_mode = WAL")
     with open(os.path.join(HIER, "schema.sql"), encoding="utf-8") as f:
-        con.executescript(f.read())
+        # A2454: das ganze Schema in EINER Übergabe – sonst übergibt executescript jede der rund 200 Anweisungen einzeln (je ein
+        # Schreiben auf die Platte); allein 0,29 s statt 0,02–0,05 s je neuer Datenbank, unter paralleler Last ein Vielfaches
+        con.executescript("BEGIN;\n" + f.read() + "\nCOMMIT;")
     con.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
     con.commit()
     con.close()
