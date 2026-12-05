@@ -52,6 +52,7 @@ SCHALTER = "buendel_ausliefern"
 # (buendel_nacht, Vorgabe 02:00, Fenster NACHT_FENSTER_H) ein Bündel mit Volltest (alle Klick-Tests). Ein Fix geht jederzeit, aber nur mit
 # dem OK des Menschen (Ereignis FIX je Paket): nur diese Pakete, Kurztest und die betroffenen Klick-Tests. Von Hand nur der Mensch.
 NACHT, NACHT_VORGABE, NACHT_FENSTER_H, FIX = "buendel_nacht", "02:00", 4, "buendel_fix"
+BEREIT = "bereit"                             # A2455: Anstoß wegen eines hängenden „bereit“-Bündels (ausliefern oder auflösen + neu)
 VON_HAND = ("Bündel von Hand nur der Mensch – sonst bündelt die AMW nachts mit Volltest (buendel_nacht) oder als Fix mit"
             " amw freigabe fix A… (B2993)")
 BUENDEL_GRUND = "stapel:buendel"              # A2124: GRÜN im Bündelbetrieb – die Aufgabe wartet still auf das Bündel
@@ -447,6 +448,12 @@ def runde(con, jetzt=None, starten=None):
     for (pid,) in con.execute("SELECT id FROM projekt ORDER BY id").fetchall():
         if kern.projekt_wahl(con, pid, SCHALTER) != "an" or hindernis(con, pid):
             continue
+        h = haengendes_bereit(con, pid)                                  # A2455: ein grünes „bereit“-Bündel hängt nie – gleich jetzt
+        if h:
+            text = (f"Bündel {h['version']} lag bereit – " + ("ausliefern (main unverändert)" if h["ff"] else "main bewegt: auflösen, neu bündeln"))
+            anstossen(con, pid, "AMW", text, starten, stufe=BEREIT)
+            aus.append(f"P{pid}: Bündel angestoßen – {text}")
+            continue
         bereit = [p["id"] for p in buendel_zusammensetzen.kandidaten(con, pid) if not p.get("befund")]   # A2124: Befund offen zählt nicht
         if not bereit:
             wartet_merken(con, pid, 0)
@@ -622,7 +629,7 @@ class Lauf:
         self.kette = kette or self._kette
         self.warte = warte
         self.waechter = waechter or (lambda lid: waechter_fehler(con, pid, lid))       # A2298: Wächter-Fehler eines Teil-Laufs
-        self.ausliefern = kern.projekt_wahl(con, pid, SCHALTER) == "an" and ist_amw(con, pid)   # andere Projekte: bis „bereit“
+        self.ausliefern = kern.projekt_wahl(con, pid, SCHALTER) == "an"     # A2455: jedes Projekt (ohne Dienst/Web/GitHub außer AMW)
         self.zweig = None
         self.erledigt = []
         self.teilungen = 0
@@ -702,7 +709,7 @@ class Lauf:
         return buendel.gesamtlauf_rechnen(self.con, self.pid, self.ziel, stand["sha"],
                                           f"Gesamtlauf Bündel {stand['version'] or 'main'} @{stand['sha'][:8]}",   # A2404: „nur main“ ohne Version
                                           (stand["aufgaben"] or [None])[0], self.warte, **({"nur_module": nur} if nur else {}),
-                                          **({"klick_basis": None} if self.stufe == "nacht" and not nur else {}))   # A2438: nachts Volltest
+                                          **({"klick_basis": None} if self.stufe in ("nacht", BEREIT) and not nur else {}))   # A2438: nachts Volltest
 
     def fix_module(self, sha):
         """A2438 (CCamwTL #40428): die Testmodule der Fix-Änderung gegen main – über die Testkarte (A2439), ohne sie über
@@ -800,6 +807,30 @@ class Lauf:
         self.wackler_melden(stand, lid, "ausgeliefert")
         return "ausgeliefert"
 
+    def bereit_ausliefern(self, alt):
+        """A2455: ein grünes „bereit“-Bündel, main unverändert – ohne neuen Gesamtlauf freigeben und ausliefern wie nach Grün."""
+        from . import buendel_zusammensetzen as bz
+        abnahme = {p["id"]: p.get("abnahme") or "AMW" for p in bz.kandidaten(self.con, self.pid)}
+        self.zweig = alt["zweig"]
+        stand = {"version": alt["version"], "sha": alt["sha"], "aufgaben": alt["drin"],
+                 "abnahme": sorted({abnahme.get(a, "AMW") for a in alt["drin"]})}
+        self.schritt(f"bereit {alt['version']} wird ausgeliefert", schritt="bereit_ausliefern", zweig=self.zweig, version=alt["version"],
+                     lauf=alt["lauf"])
+        self.freigeben(stand, alt["lauf"])
+        self.kette(self.zweig, alt["lauf"])
+        self.schritt(f"ausgeliefert {alt['version']}", schritt="ausgeliefert", zweig=self.zweig, version=alt["version"], lauf=alt["lauf"],
+                     aufgaben=alt["drin"])
+        return "ausgeliefert"
+
+    def aufloesen(self, alt):
+        """A2455: main hat sich bewegt – das alte Bündel kann nicht per Fast-Forward. Nichts löschen: der Zweig heißt danach
+        verworfen/<zweig> (gibt die Nummer frei), das Bündel gilt als beendet; derselbe Ablauf bündelt neu."""
+        from . import buendel
+        self.git_repo("branch", "-m", alt["zweig"], f"verworfen/{alt['zweig']}")
+        buendel._ende(self.con, self.pid, alt["zweig"], {"ohne_agent": True, "aufgeloest": True})
+        self.schritt(f"aufgelöst {alt['version']} (main bewegt)", schritt="aufgeloest", zweig=alt["zweig"], version=alt["version"],
+                     lauf=alt["lauf"])
+
     def stand(self, r):
         s = self.bauen(r)
         return {**s, "aufgaben": [p["id"] for p in r["drin"]], "abnahme": sorted({p.get("abnahme") or "AMW" for p in r["drin"]}),
@@ -874,6 +905,11 @@ class Lauf:
         h = hindernis(self.con, self.pid, eigener=True)
         if h:
             raise Abbruch(f"jetzt nicht: {h}")
+        alt = haengendes_bereit(self.con, self.pid) if self.ausliefern else None   # A2455: erst das hängende „bereit“-Bündel
+        if alt:
+            if alt["ff"] and alt["lauf"] and alt["drin"]:
+                return self.bereit_ausliefern(alt)
+            self.aufloesen(alt)
         r, _ = self.zusammensetzen(nur=self.fix)
         if not r["drin"]:
             self.schritt("nichts", schritt="nichts", raus=[{"id": p["id"], "grund": p["grund"]} for p in r["raus"]])
@@ -917,6 +953,39 @@ def marke(con, pid, zweig, sha):
         if d.get("zweig") == zweig and d.get("sha") == sha:
             return True
     return False
+
+
+def haengendes_bereit(con, pid):
+    """A2455 (SweepIt3D 0.2.0): das jüngste Bündel, das bei „bereit“ endete und weder ausgeliefert noch aufgelöst ist – {"zweig",
+    "version", "sha", "drin", "lauf", "ff"} oder None. ff: main ist Vorfahre des Bündels (main hat sich seit dem Zusammensetzen nicht
+    bewegt). Von Hand ausgeliefert (Tag da oder main enthält es) oder Zweig nicht mehr da: None. Nur lesen."""
+    from . import buendel, buendel_version
+    r = con.execute("SELECT id, text FROM plan_ereignis WHERE projekt_id = ? AND art = ? AND text LIKE ? ORDER BY id DESC LIMIT 1",
+                    (pid, ART, '%"schritt": "bereit"%')).fetchone()
+    try:
+        d = json.loads((r["text"] if r else None) or "{}")
+    except ValueError:
+        return None
+    zweig, repo = d.get("zweig"), kern.projekt_ordner(con, pid)
+    if not zweig or not repo:
+        return None
+    for (t,) in con.execute("SELECT text FROM plan_ereignis WHERE projekt_id = ? AND art = ? AND id > ? AND text LIKE ?",
+                            (pid, ART, r["id"], f'%"zweig": "{zweig}"%')):
+        if (json.loads(t or "{}") or {}).get("schritt") in ("ausgeliefert", "aufgeloest"):
+            return None
+    try:
+        v = buendel._vermerk(con, pid, zweig)
+        git = lambda *a: buendel_version._git(repo, *a, ok=None)                   # noqa: E731
+        rc, sha, _ = git("rev-parse", "--verify", "--quiet", f"refs/heads/{zweig}^{{commit}}")
+        if rc != 0 or sha.strip() != v["sha"]:
+            return None                                                            # Zweig weg oder verschoben: nichts raten
+        version = d.get("version") or v["version"]
+        if git("rev-parse", "--verify", "--quiet", f"refs/tags/v{version}")[0] == 0 or git("merge-base", "--is-ancestor", v["sha"], "main")[0] == 0:
+            return None                                                            # von Hand ausgeliefert
+        ff = git("merge-base", "--is-ancestor", "main", v["sha"])[0] == 0
+    except Exception:                                                              # noqa: BLE001 – ohne Repo/Vermerk: nichts hängt
+        return None
+    return {"zweig": zweig, "version": version, "sha": v["sha"], "drin": list(v.get("drin") or []), "lauf": d.get("lauf"), "ff": ff}
 
 
 ENDE = ("ausgeliefert", "bereit", "abgebrochen", "nichts")

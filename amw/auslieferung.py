@@ -622,7 +622,8 @@ class Kette:
         Projekt Workflows starten – Außenwirkung, nie automatisch). Projektordner auf main und sauber; Sicherung der Projektdaten
         nur mit release_sicherung = an; Fast-Forward, Tags, dann Push und Release-Notiz nach veroeffentlichen (A1928); Aufgaben
         fertig, Meldung an den Lead. Dienst, Schema, Versionszeile und Web-Abzug gibt es hier nicht."""
-        if not (self.von == kern.ENTWICKLER or kern.ist_lead(self.con, self.pid, self.von)):
+        von_buendel = self.von == "AMW"                       # A2455: das Bündel der AMW (pruefen() verlangt dafür ihre Marke)
+        if not (von_buendel or self.von == kern.ENTWICKLER or kern.ist_lead(self.con, self.pid, self.von)):
             self.stopp("Wer liefert aus", f"ein Projekt, das nicht die AMW ist, liefert nur sein Lead oder der Mensch aus – nicht {self.von}")
         kopf = self.git("symbolic-ref", "--short", "HEAD", schritt="Projektordner").strip()   # sauber: prüft schon pruefen()
         if kopf != "main":
@@ -639,7 +640,7 @@ class Kette:
         self.git("tag", f"v{version}", sha, schritt="Tag")
         self.schritt(f"Tag v{version}" + "".join(f" + v{z['version']}" for z in v["zwischen"]))
         from . import planautomatik, veroeffentlichung
-        sofort = veroeffentlichung.modus(self.con, self.pid) == "sofort"
+        sofort = veroeffentlichung.modus(self.con, self.pid) == "sofort" and not von_buendel   # A2455: die AMW pusht nie selbst (Außenwirkung)
         if sofort:
             self._veroeffentlichen(version, v)
         else:
@@ -659,8 +660,10 @@ class Kette:
         an = kern.lead(self.con, self.pid)
         fertig_liste = ", ".join(f"A{x['aufgabe']}" for x in ok)
         if an and an != self.von:
+            kurz = (f"{version} live" + (f" ({fertig_liste})" if fertig_liste else "") if von_buendel   # A2455: „x.y.z live (A…)“
+                    else f"Version {version} {'veröffentlicht' if sofort else 'fertig (lokal)'} – {v['titel']}")
             with db.schreiben(self.con):
-                kern._posten(self.con, self.pid, "AMW", an, "info", f"Version {version} {'veröffentlicht' if sofort else 'fertig (lokal)'} – {v['titel']}",
+                kern._posten(self.con, self.pid, "AMW", an, "info", kurz,
                              f"main {sha[:8]}, Tag v{version}, " + ("Push und Release-Notiz" if sofort else
                                                                     "noch nicht gepusht (veröffentlicht wird bei der Abnahme des Meilensteins)")
                              + (f". Gesamtlauf L{v['lauf']}." if v["lauf"] else f". Ohne Gesamtlauf: {ausnahme}.")
