@@ -186,7 +186,7 @@ class Abschliessen(Grund):
 
 class SchalterAus(Grund):
     """A2419 (B2984 P1, Marcel 05.12.): Der Planer liest nur – Marcels Freigabe ist das Ja. Grob- und Feinplanung laufen auch bei
-    Projekt-Schalter aus/probe; der Schalter sperrt weiter die Umsetzung (p-Starts, Wächter-Regel 12)."""
+    Projekt-Schalter aus/probe; seit B2985 sperrt der Schalter auch keine p-Starts mehr (Wächter-Regel 12 entfällt)."""
 
     def test_konzept_abschluss_bei_schalter_aus_oder_probe_startet_den_planer(self):
         self.frei()

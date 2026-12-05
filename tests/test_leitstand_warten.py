@@ -91,16 +91,14 @@ class Warten(unittest.TestCase):
                 "angekuendigt_utc": "2026-11-28T08:00:00Z", "letzter_reset_utc": None}
         self.assertEqual(self.arten(self.daten(lage)), [])
 
-    def test_headless_gesperrt_mit_seit_aus_dem_protokoll(self):
-        aid = self.paket()
-        with db.schreiben(self.con):
-            self.con.execute("UPDATE projekt SET einstellungen = json_set(einstellungen, '$.schalter', 'aus') WHERE id = ?", (self.pid,))
-        antwort = waechter.pruefen(self.con, self.pid, aid, limit=10)
-        self.assertEqual(antwort["regel"], 12)
-        waechter.protokollieren(self.con, self.pid, aid, antwort)
-        zeit = self.con.execute("SELECT zeit_utc FROM plan_ereignis WHERE art = 'waechter'").fetchone()[0]
-        g = [x for x in self.daten()["gruende"] if x["art"] == "headless_gesperrt"]
-        self.assertEqual(g, [{"art": "headless_gesperrt", "seit": zeit, "bis": None, "bezug": "aus", "aid": None}])
+    def test_a2419_schalter_aus_ist_kein_wartegrund(self):
+        """A2419 (B2985): der Projekt-Schalter sperrt nichts mehr (Regel 12 entfällt) – also auch kein Wartegrund
+        „headless_gesperrt“ im Leitstand, bei aus wie bei probe."""
+        self.paket()
+        for wert in ("aus", "probe"):
+            with db.schreiben(self.con):
+                self.con.execute("UPDATE projekt SET einstellungen = json_set(einstellungen, '$.schalter', ?) WHERE id = ?", (wert, self.pid))
+            self.assertEqual([x for x in self.daten()["gruende"] if x["art"] == "headless_gesperrt"], [], wert)
 
     def test_version_noch_nicht_geprueft(self):
         with mock.patch.dict(os.environ, {"AMW_CLAUDE_VERSION": "9.9.9"}):
