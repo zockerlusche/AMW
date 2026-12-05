@@ -128,8 +128,20 @@
    "At the next start the AMW detects which runs were cut off, frees their slot and tells the agent and the lead how far they got – with the ready-made command to start again. The output so far is kept. The AMW restarts a full test run once by itself if the folder is clean and on the same state; the agent starts everything else. If a task is waiting for an aborted run, it keeps waiting until a replacement is named. The AMW does not end any programs."
   ],
   [
+   "When does a release go live?",
+   "Once a night. During the day, reviewed packages (green review and merge OK) collect in the pending set – without a full test. At the set time (project setting `buendel_nacht`, default 02:00) AMW puts them together into a bundle, runs the full test with all click tests and releases it if green. If the PC misses that time, AMW catches up within 4 hours; otherwise the bundle waits for the next night. Change the time: `amw projekt einstellen buendel_nacht=03:00`. Only you can start a bundle by hand (`amw paket ausliefern-buendel --von Entwickler`); agents and the lead cannot."
+  ],
+  [
+   "How does an urgent fix go live?",
+   "With your OK: `amw freigabe fix A<number> --von Entwickler` in your own terminal. The package must be in the pending set (green and merge OK). With the next round AMW releases only this package – with the tests for its change, without a full test. One OK covers one release."
+  ],
+  [
+   "What happens if the full test fails?",
+   "AMW splits the bundle into halves until the package at fault is found. The halves run only the test modules that failed in the full test – no second full test. The package at fault stays out and its builder gets the finding; the rest goes live. The lead gets one summary (“Bündel geteilt: A… raus, Rest live”) with the modules. A module that failed only in the first pass and passed on the repeat does not count as failed."
+  ],
+  [
    "Does the full run for a bundle run all click tests?",
-   "No. For a bundle it runs all fast tests and only those click tests (tests in the browser) that touch the areas the packages changed. The AMW works this out by itself: an AMW module by its name in the test, a Workbench page by the pages the test visits. If a package changes shared building blocks of the pages (style, page frame, texts) or the test runs themselves, all click tests run. The top of the output lists the ones that did not run (“Klick-Tests nur für geänderte Bereiche”). After a failed full run and the fix, the next run repeats only the failed click tests and those for areas changed since the failed state. All click tests run once at night; the lead gets one message in the morning about any that fail."
+   "The night bundle does: it runs the full test with all click tests. A fix runs only the tests for its change. A bundle you start by hand runs all fast tests and only those click tests (tests in the browser) that touch the areas the packages changed. The AMW works this out by itself: an AMW module by its name in the test, a Workbench page by the pages the test visits. If a package changes shared building blocks of the pages (style, page frame, texts) or the test runs themselves, all click tests run. The top of the output lists the ones that did not run (“Klick-Tests nur für geänderte Bereiche”). After a failed full run and the fix, the next run repeats only the failed click tests and those for areas changed since the failed state. All click tests run once at night; the lead gets one message in the morning about any that fail."
   ],
   [
    "What is the quick test?",
