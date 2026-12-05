@@ -48,6 +48,12 @@ ART, BEFUND, SPERRE = "buendel_auslieferung", "buendel_befund", "buendel_ablauf"
 WARTET = "buendel_wartet"                       # A2372 (L2): Runde ohne Anstoß, {"bereit", "n"} – nur bei Änderung
 PULS_S, PULS_TOT_S, START_S = 60, 15 * 60, 180   # A2294: Herzschlag; ohne ihn so lange gilt ein Ablauf als tot; so lange darf der Start dauern
 SCHALTER = "buendel_ausliefern"
+# A2438 (Teststufen 2/4, B2993 Punkte 3, 5, 7): tagsüber sammeln sich grüne Pakete (Merge-OK) – kein Volltest. EINMAL nachts
+# (buendel_nacht, Vorgabe 02:00, Fenster NACHT_FENSTER_H) ein Bündel mit Volltest (alle Klick-Tests). Ein Fix geht jederzeit, aber nur mit
+# dem OK des Menschen (Ereignis FIX je Paket): nur diese Pakete, Kurztest und die betroffenen Klick-Tests. Von Hand nur der Mensch.
+NACHT, NACHT_VORGABE, NACHT_FENSTER_H, FIX = "buendel_nacht", "02:00", 4, "buendel_fix"
+VON_HAND = ("Bündel von Hand nur der Mensch – sonst bündelt die AMW nachts mit Volltest (buendel_nacht) oder als Fix mit"
+            " amw freigabe fix A… (B2993)")
 BUENDEL_GRUND = "stapel:buendel"              # A2124: GRÜN im Bündelbetrieb – die Aufgabe wartet still auf das Bündel
 GEBAUT = ("web/inc/seite.html", "web/hilfe/*.json", "web/inc/VERSION")
 TEILUNGEN_MAX = 3
@@ -408,16 +414,17 @@ def starter_starten(pid):
     return proc.pid
 
 
-def anstossen(con, pid, von, grund, starten=None):
-    """Von Hand (Lead oder Mensch) oder vom Dienst (von „AMW“). Rückgabe {"starter", "ausliefern": bool}."""
-    if von != "AMW" and not (von == kern.ENTWICKLER or kern.ist_lead(con, pid, von)):
-        raise kern.AmwFehler("Ein Bündel anstoßen dürfen der Lead oder der Mensch")
+def anstossen(con, pid, von, grund, starten=None, stufe=None, fix=None):
+    """Vom Dienst (von „AMW“: stufe nacht | fix) oder von Hand – A2438: nur der Mensch (stufe hand). Rückgabe {"starter", "ausliefern"}."""
+    if von not in ("AMW", kern.ENTWICKLER):
+        raise kern.AmwFehler(VON_HAND)
+    stufe = stufe or ("hand" if von != "AMW" else "nacht")
     h = hindernis(con, pid)
     if h:
         raise kern.AmwFehler(f"Jetzt kein Bündel: {h}")
     an = kern.projekt_wahl(con, pid, SCHALTER) == "an"
     sid = sperre_setzen(con, pid)                                      # A2294: ab jetzt stößt niemand ein zweites an
-    _ereignis(con, pid, ART, schritt="angestossen", von=von, grund=grund, ausliefern=an, sperre=sid)
+    _ereignis(con, pid, ART, schritt="angestossen", von=von, grund=grund, ausliefern=an, sperre=sid, art=stufe, fix=list(fix or []))
     try:
         starter = (starten or starter_starten)(pid)
     except Exception:
@@ -435,7 +442,7 @@ def _letzte_auslieferung(con, pid):
 
 def runde(con, jetzt=None, starten=None):
     """Dienst: je Projekt mit buendel_ausliefern = an fragt der Auslöser (A2119), ob jetzt gebündelt wird. Rückgabe: Texte."""
-    from . import buendel_ausloeser, buendel_zusammensetzen, reihenfolge
+    from . import buendel_zusammensetzen
     aus = []
     for (pid,) in con.execute("SELECT id FROM projekt ORDER BY id").fetchall():
         if kern.projekt_wahl(con, pid, SCHALTER) != "an" or hindernis(con, pid):
@@ -444,17 +451,70 @@ def runde(con, jetzt=None, starten=None):
         if not bereit:
             wartet_merken(con, pid, 0)
             continue
-        startklar = {z["agent"] for z in reihenfolge.berechnen(con, pid) if z["zustand"] == "startklar" and z["agent"]}
-        blockierend = [r[0] for r in con.execute("SELECT DISTINCT d.vor FROM abhaengigkeit d JOIN aufgabe n ON n.id = d.nach"
-                                                 " WHERE n.projekt_id = ? AND n.status NOT IN ('fertig', 'verworfen')", (pid,))]
-        e = buendel_ausloeser.entscheiden(bereit, _letzte_auslieferung(con, pid), startklar, jetzt or db.jetzt(), blockierend,
-                                          **buendel_ausloeser.einstellung(con, pid))
-        if e["buendeln"]:
-            anstossen(con, pid, "AMW", e["text"], starten)
-            aus.append(f"P{pid}: Bündel angestoßen – {e['text']}")
+        fix = fix_offen(con, pid, bereit)                                # A2438: Fix mit OK des Menschen – jederzeit, nur diese
+        if fix:
+            text = "Fix mit OK des Menschen: " + ", ".join(f"A{a}" for a in fix)
+            anstossen(con, pid, "AMW", text, starten, stufe="fix", fix=fix)
+            aus.append(f"P{pid}: Bündel angestoßen – {text}")
+        elif nacht_faellig(con, pid, jetzt or db.jetzt()):                # A2438: sonst einmal nachts mit Volltest
+            text = f"Nachtlauf {nachtzeit(con, pid)} – {len(bereit)} Paket{'e' if len(bereit) != 1 else ''} im Sammelstand"
+            anstossen(con, pid, "AMW", text, starten, stufe="nacht")
+            aus.append(f"P{pid}: Bündel angestoßen – {text}")
         else:
             wartet_merken(con, pid, len(bereit))
     return aus
+
+
+def nachtzeit(con, pid):
+    """A2438: die Uhrzeit des nächtlichen Bündels (HH:MM, Ortszeit) – fehlt sie oder ist sie kaputt, die Vorgabe."""
+    r = con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (pid,)).fetchone()
+    try:
+        v = str(json.loads((r[0] if r else None) or "{}").get(NACHT) or "").strip()
+    except (ValueError, AttributeError):
+        v = ""
+    m = re.fullmatch(r"([01]?\d|2[0-3]):([0-5]\d)", v)
+    return f"{int(m.group(1)):02d}:{m.group(2)}" if m else NACHT_VORGABE
+
+
+def nacht_faellig(con, pid, jetzt):
+    """A2438: im Fenster ab der Nachtzeit (NACHT_FENSTER_H Stunden) und in dieser Nacht noch kein Nacht-Bündel angestoßen."""
+    import datetime
+    lokal = db.utc_lesen(jetzt).astimezone()
+    h, m = (int(x) for x in nachtzeit(con, pid).split(":"))
+    beginn = lokal.replace(hour=h, minute=m, second=0, microsecond=0)
+    if not beginn <= lokal < beginn + datetime.timedelta(hours=NACHT_FENSTER_H):
+        return False
+    ab = beginn.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return not con.execute("SELECT 1 FROM plan_ereignis WHERE projekt_id = ? AND art = ? AND zeit_utc >= ? AND text LIKE ? AND text LIKE ?"
+                           " LIMIT 1", (pid, ART, ab, '%"schritt": "angestossen"%', '%"art": "nacht"%')).fetchone()
+
+
+def fix_freigeben(con, pid, von, aid):
+    """A2438 (B2993 Punkt 5): der Mensch gibt ein Paket aus dem Sammelstand als Fix frei – die nächste Runde liefert es allein aus."""
+    from . import buendel_zusammensetzen
+    if von != kern.ENTWICKLER:
+        raise kern.AmwFehler("Einen Fix gibt nur der Mensch frei (amw freigabe fix A… --von Entwickler)")
+    if aid not in {p["id"] for p in buendel_zusammensetzen.kandidaten(con, pid)}:
+        raise kern.AmwFehler(f"A{aid} ist nicht im Sammelstand (grün und Merge-OK) – erst dann als Fix")
+    with db.schreiben(con):
+        db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=von, art=FIX, aufgabe_id=aid, text="")
+
+
+def fix_offen(con, pid, bereit):
+    """Die als Fix freigegebenen Pakete, die noch im Sammelstand bereitstehen."""
+    frei = {r[0] for r in con.execute("SELECT DISTINCT aufgabe_id FROM plan_ereignis WHERE projekt_id = ? AND art = ?", (pid, FIX))}
+    return [a for a in bereit if a in frei]
+
+
+def _anstoss(con, pid):
+    """Der letzte Anstoß des Projekts {stufe, fix} – ohne einen: von Hand (wie vor A2438)."""
+    r = con.execute("SELECT text FROM plan_ereignis WHERE projekt_id = ? AND art = ? AND text LIKE ? ORDER BY id DESC LIMIT 1",
+                    (pid, ART, '%"schritt": "angestossen"%')).fetchone()
+    try:
+        d = json.loads((r[0] if r else None) or "{}")
+    except ValueError:
+        d = {}
+    return {"stufe": d.get("art") or "hand", "fix": [int(x) for x in d.get("fix") or []]}
 
 
 def wartet_merken(con, pid, bereit):
@@ -494,6 +554,8 @@ class Lauf:
         self.zweig = None
         self.erledigt = []
         self.teilungen = 0
+        a = _anstoss(con, pid)                                               # A2438: nacht (Volltest) | fix (nur diese) | hand
+        self.stufe, self.fix = a["stufe"], (set(a["fix"]) if a["stufe"] == "fix" else None)
 
     def git(self, *args, ok=(0,)):
         from . import buendel
@@ -567,7 +629,8 @@ class Lauf:
         nur = stand.get("nur_module")                                                    # A2437: Hälften beim Teilen
         return buendel.gesamtlauf_rechnen(self.con, self.pid, self.ziel, stand["sha"],
                                           f"Gesamtlauf Bündel {stand['version'] or 'main'} @{stand['sha'][:8]}",   # A2404: „nur main“ ohne Version
-                                          (stand["aufgaben"] or [None])[0], self.warte, **({"nur_module": nur} if nur else {}))
+                                          (stand["aufgaben"] or [None])[0], self.warte, **({"nur_module": nur} if nur else {}),
+                                          **({"klick_basis": None} if self.stufe == "nacht" and not nur else {}))   # A2438: nachts Volltest
 
     def gesamtlauf(self, stand):
         """A2279 (Lead F5419 A): wie rechnen – ein Gesamtlauf an der Frist (rc 124) zählt aber nicht als rot: einmal neu über die
@@ -719,7 +782,7 @@ class Lauf:
         h = hindernis(self.con, self.pid, eigener=True)
         if h:
             raise Abbruch(f"jetzt nicht: {h}")
-        r, _ = self.zusammensetzen()
+        r, _ = self.zusammensetzen(nur=self.fix)
         if not r["drin"]:
             self.schritt("nichts", schritt="nichts", raus=[{"id": p["id"], "grund": p["grund"]} for p in r["raus"]])
             return "nichts"

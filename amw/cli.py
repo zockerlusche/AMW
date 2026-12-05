@@ -1000,7 +1000,8 @@ def cmd_paket(a, con):
         return
     if a.aktion == "ausliefern-buendel":             # A2123: Bündel ohne Agent von Hand anstoßen (Lead, Mensch)
         from . import buendel_auslieferung
-        _rolle_nur_mensch_oder_lead(con, pid, a, "Bündel ohne Agent anstoßen")
+        if _von(a) != kern.ENTWICKLER or _aus_agenten_sitzung():   # A2438 (B2993 Punkt 7): von Hand nur der Mensch
+            raise kern.AmwFehler(buendel_auslieferung.VON_HAND)
         r = buendel_auslieferung.anstossen(con, pid, _von(a), "von Hand")
         print(f"Bündel ohne Agent angestoßen (Prozess {r['starter']}) – "
               + ("liefert bei grünem Gesamtlauf selbst aus" if r["ausliefern"] else "endet bei „bereit“ (buendel_ausliefern = aus)")
@@ -2909,6 +2910,13 @@ def cmd_pruefung(a, con):
 def cmd_freigabe(a, con):
     """Merge-OK des Leads für eine Aufgabe (Abnahme-Kette)."""
     pid = _projekt(con, a)
+    if a.was == "fix":                               # A2438 (B2993 Punkt 5): Fix jederzeit live – nur der Mensch im eigenen Terminal
+        from . import buendel_auslieferung
+        if _von(a) != kern.ENTWICKLER or _aus_agenten_sitzung():
+            raise kern.AmwFehler("Einen Fix gibt nur der Mensch frei (amw freigabe fix A… --von Entwickler im eigenen Terminal)")
+        buendel_auslieferung.fix_freigeben(con, pid, _von(a), a.aufgabe)
+        print(f"A{a.aufgabe} als Fix freigegeben – die AMW liefert es mit der nächsten Runde allein aus (Kurztest, ohne Volltest)")
+        return
     print(betrieb.freigabe_merge(con, pid, _von(a), a.aufgabe, a.zweig, a.zurueck, getattr(a, "ausnahme", None)))
 
 
@@ -4830,8 +4838,9 @@ def parser():
                    help="bitte: sichtbare Änderung ausnahmsweise ohne Bild-Dokument an der Aufgabe – mit Grund")
     x.set_defaults(f=cmd_pruefung)
     x = s.add_parser("freigabe", help="Merge-OK (Lead/Entwickler oder der Prüfer der jüngsten grünen Prüfung): freigabe merge A<nr> [--zweig z] [--zurueck] – Abnahme-Kette:"
-                                      " nach grüner Prüfung geht die Merge-Bitte von selbst an den Merge-Dienst")
-    x.add_argument("was", choices=["merge"])
+                                      " nach grüner Prüfung geht die Merge-Bitte von selbst an den Merge-Dienst · freigabe fix A<nr> (nur der Mensch):"
+                                      " das Paket geht mit der nächsten Runde allein live, ohne Volltest (A2438)")
+    x.add_argument("was", choices=["merge", "fix"])
     x.add_argument("aufgabe", type=nummern.typ)
     x.add_argument("--zweig", help="nur für diesen Zweig – muss zu einer grünen oder offenen Prüfung der Aufgabe passen;"
                                    " ohne: der Zweig der jüngsten grünen Prüfung (vor der ersten Prüfung: jeder Zweig)")

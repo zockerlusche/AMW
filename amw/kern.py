@@ -227,7 +227,8 @@ def entwickler_name(con, pid=None):
         return ENTWICKLER
 
 
-PROJEKT_TEXTE = {"entwickler_name": 30}       # Text-Einstellungen: Schlüssel → höchste Länge (leer = Vorgabe)
+PROJEKT_TEXTE = {"entwickler_name": 30,       # Text-Einstellungen: Schlüssel → höchste Länge (leer = Vorgabe)
+                 "buendel_nacht": 5}           # A2438: Uhrzeit HH:MM des nächtlichen Bündels mit Volltest (Vorgabe 02:00)
 # Auswahl-Einstellungen: Schlüssel → erlaubte Werte, der erste ist die Vorgabe.
 # dateien_online: welche Dateien von Dokumenten von selbst „auch online“ stehen (wunsch = nur auf Wunsch, wie bis 1.10.0)
 PROJEKT_WAHL = {"dateien_online": ("wunsch", "bilder", "alle"),
