@@ -288,6 +288,7 @@ def dauern_schreiben(neu, datei=DAUER_DATEI):
 PROZESS_GB = 1.0                                          # Arbeitsspeicher je Testprozess (Mittel der Suite)
 BROWSER_GB = 1.5                                          # je Browser-Spur zusätzlich (Edge mit Seite)
 RESERVE_ANTEIL = 0.2                                      # so viel des Arbeitsspeichers bleibt frei (für den Menschen am Rechner)
+BROWSER_MIN, BROWSER_JE = 2, 3                            # Browser-Spuren: ein Drittel der Prozesse, mindestens 2 (wie A2324)
 
 
 def rechnung(kerne, gesamt_gb, frei_gb, last=0.0, belegt=0):
@@ -302,7 +303,8 @@ def rechnung(kerne, gesamt_gb, frei_gb, last=0.0, belegt=0):
         speicher = float(frei_gb) - RESERVE_ANTEIL * float(gesamt_gb)
     nach_speicher = frei_k if speicher is None else int(max(0.0, speicher) // PROZESS_GB)
     prozesse = max(1, min(frei_k, nach_speicher))
-    browser = prozesse if speicher is None else int(max(0.0, speicher) // (PROZESS_GB + BROWSER_GB))
+    nach_speicher_b = prozesse if speicher is None else int(max(0.0, speicher) // (PROZESS_GB + BROWSER_GB))
+    browser = min(nach_speicher_b, max(BROWSER_MIN, prozesse // BROWSER_JE))   # P1270: gedeckelt – Browser-Tests wackeln unter Volllast
     return {"frei_kerne": frei_k, "prozesse": prozesse, "browser": max(1, min(prozesse, browser))}
 
 

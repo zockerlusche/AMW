@@ -286,6 +286,12 @@ class Rechner(unittest.TestCase):
         self.assertGreater(testlauf.rechnung(16, 128, 90, 0.05)["prozesse"], testlauf.rechnung(16, 16, 6, 0.05)["prozesse"])    # Speicher zählt
         self.assertGreater(testlauf.rechnung(32, 128, 90, 0.05)["browser"], testlauf.rechnung(4, 16, 11, 0.05)["browser"])
 
+    def test_browser_spuren_gedeckelt(self):
+        """P1270: dynamisch, aber ein Drittel der Prozesse, mindestens 2 – unter Volllast wackeln Browser-Tests."""
+        self.assertEqual([testlauf.rechnung(k, 128, 100, 0.0)["browser"] for k in (6, 12, 32)], [2, 4, 10])
+        self.assertEqual(testlauf.rechnung(1, 128, 100, 0.0)["browser"], 1)                  # nie mehr als Prozesse
+        self.assertEqual(testlauf.rechnung(32, 16, 6, 0.0)["browser"], 1)                    # Speicher bremst
+
     def test_belegte_kerne_zaehlen(self):
         self.assertEqual(testlauf.rechnung(6, 64, 50, 0.0, belegt=6)["frei_kerne"], 0)       # 6 Prozesse auf 6 Kernen: voll
         self.assertEqual(testlauf.rechnung(8, 64, 50, 0.0, belegt=3)["frei_kerne"], 5)
