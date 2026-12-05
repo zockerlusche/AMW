@@ -59,21 +59,19 @@ def _nur_mensch(von, was):
 # --- Schritt 6: Regeln, Freigaben, Schalter --------------------------------------------------------------------------------
 
 def regeln_stand(con, pid):
-    """{"regelwerk": {"uebernommen", "fehlen"}, "freigaben": {schluessel: wert}, "schalter", "probe": {…} | None, "befehle"}."""
+    """{"regelwerk": {"uebernommen", "fehlen"}, "freigaben": {schluessel: wert}, "probe": {…} | None, "befehle"}.
+    A2430 (B2985): kein Schalter-Schritt mehr – der Schalter sperrt seit A2419 nichts; die letzte Probe bleibt als Information."""
     from . import regelwerk, schalter
     _einstellungen(con, pid)
     uebernommen = con.execute("SELECT count(*) FROM regel WHERE projekt_id = ? AND vorlage IS NOT NULL", (pid,)).fetchone()[0]
     fehlen = regelwerk.alle_fehlenden(con, pid)
-    name = _projekt_name(con, pid)
     return {
         "regelwerk": {"uebernommen": uebernommen, "fehlen": fehlen},
         "freigaben": {k: kern.projekt_wahl(con, pid, k) for k in FREIGABEN},
-        "schalter": schalter.stufe(con, pid),
         "probe": schalter.letzte_probe(con, pid),
         "befehle": [
             "amw regelwerk abgleich" if uebernommen else "amw regelwerk uebernehmen G1 …",
             *(f"amw projekt einstellen {k}=mensch|co+lead --von Entwickler" for k in FREIGABEN),
-            f"amw projekt schalter {name} probe | an | aus",
         ],
     }
 
@@ -225,7 +223,7 @@ def uebernehmen(assistent, con, pid, online=None):
     probe = r["probe"] or {}
     assistent.eingabe_setzen("regeln", {"regelwerk_uebernommen": r["regelwerk"]["uebernommen"],
                                         "regelwerk_fehlen": r["regelwerk"]["fehlen"], "freigaben": r["freigaben"],
-                                        "schalter": r["schalter"], "probe_bestanden": probe.get("bestanden")})
+                                        "probe_bestanden": probe.get("bestanden")})
     assistent.pruefen("regeln", gueltig=not regeln_pruefen(con, pid))
     rk = rang_kosten_stand(con, pid)
     if rk["planer_tagesgrenze_usd"] is None:

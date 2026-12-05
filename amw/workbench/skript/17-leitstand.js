@@ -36,8 +36,8 @@ function lsFenster(titel, felder, ...teile) {
 }
 document.addEventListener("keydown", e => { if (e.key === "Escape") document.getElementById("ls-fenster")?.remove(); });
 /* A2371 (Leitstand neu 1/4, Mockup D2646 Fassung 6, Marcel B2954): oben nur die drei Knöpfe; ein Zustandswort nur, wenn die AMW
-   nicht normal läuft (Pause, Wartung, Wochenlimit, aus, Halt) – im Normalbetrieb steht dort nichts (B2953: keine Erklärprosa). */
-const LS_WORT = { pause: "lst_w_pause", wartung: "lst_w_wartung", limit: "lst_w_limit", aus: "lst_w_aus" };
+   nicht normal läuft (Pause, Wartung, Wochenlimit, Halt; A2430: kein „aus“ – der Schalter sperrt nichts) – im Normalbetrieb steht dort nichts (B2953: keine Erklärprosa). */
+const LS_WORT = { pause: "lst_w_pause", wartung: "lst_w_wartung", limit: "lst_w_limit" };
 function lsWort(d, s) {
   const k = (d.halt || []).length ? "lst_w_halt" : LS_WORT[s?.zustand];
   return k ? el("span", { class: "ls-wort", "data-zustand": s?.zustand || "halt" }, t(k)) : null;

@@ -9,7 +9,7 @@ Frei:
   {"nr", "belegt": False, "seit_utc": None, "aufgabe": None, …, "frei_ab_utc", "grund", "art"}
   grund (Wert, kein Text):
   - None: der Platz nimmt sofort ein Paket (frei_ab_utc = jetzt).
-  - GESPERRT: die AMW startet nichts; art sagt, warum – AUSGESCHALTET (Projekt-Schalter), WARTUNG (Wartungsmodus), PAUSE
+  - GESPERRT: die AMW startet nichts; art sagt, warum – WARTUNG (Wartungsmodus), PAUSE
     (Pause des Projekts oder des Wächters), PC_GRENZE (plaetze_pc erreicht). frei_ab_utc: das Ende der Pause, sonst None (offen).
   - WOCHENLIMIT: Verbrauch des Kontos an der Grenze limit_halt (wie Wächter-Regel 8); frei_ab_utc = der nächste Wochen-Reset (oder None).
   - ZEITLIMIT: die 5-Stunden-Grenze des Kontos ist ausgeschöpft (zuletzt gemeldete Sitzung, ZEITLIMIT_AB); frei_ab_utc = ihr Reset.
@@ -20,11 +20,11 @@ amw/platz.py und amw/belegung.py werden nur gelesen.
 """
 import datetime
 
-from . import db, kern
+from . import db
 
 UTC = datetime.timezone.utc
 GESPERRT, WOCHENLIMIT, ZEITLIMIT = "gesperrt", "wochenlimit", "zeitlimit"
-AUSGESCHALTET, WARTUNG, PAUSE, PC_GRENZE = "ausgeschaltet", "wartung", "pause", "pc_grenze"
+WARTUNG, PAUSE, PC_GRENZE = "wartung", "pause", "pc_grenze"   # A2430: kein „ausgeschaltet“ – der Schalter sperrt nichts (A2419)
 ZEITLIMIT_AB = 100               # % der 5-Stunden-Grenze: ab hier kann ein Headless-Arbeiter nicht arbeiten
 
 
@@ -90,8 +90,6 @@ def _name(con, pid):
 def _frei(con, pid, uhr, lage):
     """(frei_ab, grund, art) für einen freien Platz des Projekts."""
     from . import waechter
-    if kern.projekt_schalter(con, pid) != "an":
-        return None, GESPERRT, AUSGESCHALTET
     z = waechter.zustand()
     if z["wartung"]:
         return None, GESPERRT, WARTUNG

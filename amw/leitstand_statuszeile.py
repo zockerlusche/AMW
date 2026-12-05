@@ -5,7 +5,6 @@ statuszeile(con, pid, jetzt=None) → {"zustand", "grund", "grund_text", "seit_u
 sichtbaren Texte: nur Werte und Text-Schlüssel; Wortlaut DE/EN und Einbau in den Leitstand macht P10.
 
 Genau ein Zustand, der erste zutreffende in dieser Reihenfolge (ZUSTAENDE):
-- aus: Projekt-Schalter aus (kern.projekt_schalter) – grund "schalter", seit unbekannt (None).
 - wartung: Wartungsmodus des Wächters (PC-weit) – grund "auslieferung" (von einer Auslieferung gesetzt) oder "von_hand"; seit, grund_text.
 - pause: „Pause für alles“ des Projekts (pause._letzte) – grund "von_hand"; sonst die Wächter-Pause (PC-weit) – grund "unklar"
   (Regel 9, zweimal hintereinander unklar oder abgebrochen). seit, bis (wenn gesetzt), grund_text.
@@ -16,15 +15,16 @@ Genau ein Zustand, der erste zutreffende in dieser Reihenfolge (ZUSTAENDE):
 - ruhig: nichts läuft, nichts wartet auf den Menschen – grund None, seit: das letzte Ende (Lauf oder Paket) oder None.
 
 fragen_offen zählt die offenen Fragen an den Menschen immer mit (auch wenn die AMW arbeitet) – für einen Nachsatz.
-schalter: "an" | "probe" | "aus". Zeiten als UTC-ISO-Text wie in der Datenbank.
+schalter: "an" | "probe" | "aus" – nur ein Wert: der Schalter sperrt seit A2419 nichts, also kein eigener Zustand (A2430, B2985).
+Zeiten als UTC-ISO-Text wie in der Datenbank.
 """
 import datetime
 
 from . import kern
 
 UTC = datetime.timezone.utc
-ZUSTAENDE = ("aus", "wartung", "pause", "limit", "arbeitet", "wartet_mensch", "ruhig")
-GRUENDE = ("schalter", "auslieferung", "von_hand", "unklar", "wochenlimit", "lauf", "headless", "fenster", "frage")
+ZUSTAENDE = ("wartung", "pause", "limit", "arbeitet", "wartet_mensch", "ruhig")
+GRUENDE = ("auslieferung", "von_hand", "unklar", "wochenlimit", "lauf", "headless", "fenster", "frage")
 SCHLUESSEL = "leitstand.status."                 # Text-Schlüssel: leitstand.status.<zustand>, leitstand.status.grund.<grund>
 ARBEITEND = ("laeuft", "abgegeben", "abnahme")   # wie waechter.ARBEITEND: Headless-Paket arbeitet noch
 
@@ -33,7 +33,7 @@ def statuszeile(con, pid, jetzt=None):
     """Der Zustand der AMW für die Statuszeile – Aufbau: Kopf dieses Moduls. jetzt (datetime, UTC) nur für Tests."""
     schalter = kern.projekt_schalter(con, pid)
     fragen = _fragen(con, pid)
-    z = (_aus(schalter) or _wartung() or _pause(con, pid, jetzt) or _limit(con, pid) or _arbeitet(con, pid)
+    z = (_wartung() or _pause(con, pid, jetzt) or _limit(con, pid) or _arbeitet(con, pid)
          or (_satz("wartet_mensch", "frage", seit=fragen[1], anzahl=fragen[0]) if fragen[0] else None) or _ruhig(con, pid))
     return {**z, "fragen_offen": fragen[0], "schalter": schalter, "schluessel": SCHLUESSEL + z["zustand"],
             "grund_schluessel": SCHLUESSEL + "grund." + z["grund"] if z["grund"] else None}
@@ -41,10 +41,6 @@ def statuszeile(con, pid, jetzt=None):
 
 def _satz(zustand, grund=None, seit=None, bis=None, text=None, anzahl=None):
     return {"zustand": zustand, "grund": grund, "grund_text": text or None, "seit_utc": seit or None, "bis_utc": bis or None, "anzahl": anzahl}
-
-
-def _aus(schalter):
-    return _satz("aus", "schalter") if schalter == "aus" else None
 
 
 def _waechter():
