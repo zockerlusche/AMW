@@ -124,7 +124,7 @@ class Leser(Basis):
                 mock.patch.object(db, "anlegen", side_effect=AssertionError("keine Datenbank")):
             le = mitschrift.Leser(self.ordner.name)
             erste = le.neue()
-            self.assertIn(("mitschrift", "bündel   merge A1 · ok"), [(q, z[-24:]) for q, z in erste if q == "mitschrift"])
+            self.assertTrue(any(q == "mitschrift" and z.endswith(" bündel   merge A1 · ok") for q, z in erste), erste)
             self.assertIn(("L7", "Ran 3 tests"), erste)
             self.assertNotIn("L6", {q for q, _ in erste})                              # beendet: nicht mehr laufend
             self.assertEqual(le.neue(), [])                                             # nichts Neues
