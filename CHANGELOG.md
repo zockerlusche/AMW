@@ -4,6 +4,12 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.218.0 – 05.12.2026 · Gebündelte Pakete
+- **Neu:** Vor jeder Prüfbitte läuft ein Kurztest, den die AMW aus den geänderten Dateien zusammenstellt – in wenigen Minuten statt eines Gesamtlaufs.
+- **Verbessert:** Teststufen 3a/4: Datei→Tests-Karte (welche Testmodule prüfen eine Datei)
+- **Verbessert:** Rundgang der nicht prüfbaren Seite als eigene Methode statt Zuweisung (pyright reportAssignmentType, P1266)
+- **Verbessert:** Die Warteschlange lässt schwere Läufe nach freien Kernen, Speicher und Last des Rechners zu; ein Testlauf startet so viele Prozesse, wie der Rechner gerade hergibt.
+
 ## 1.217.7 – 05.12.2026 · Gebündelte Pakete
 - **Verbessert:** Fenster bricht lange Zeilen um und hat eine Bildlaufleiste
 - **Verbessert:** Leitstand: Takt-Zeile mit Chips, Fakten statt Sätzen, Maschinenraum untereinander, Menü „Fragen“ mit Zahl
