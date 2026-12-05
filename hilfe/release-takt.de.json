@@ -35,7 +35,7 @@
   },
   {
    "titel": "Lokal live, veröffentlicht wird bei der Abnahme",
-   "text": "`amw release ausliefern` macht die AMW auf dem PC neu (und AMW online), pusht aber nichts und legt kein GitHub-Release an. Ist ein Meilenstein fertig, steht er unter „Für dich“ mit „Abnehmen“. Nimmst du ihn ab (am PC oder `amw bogen abnehmen <nr>`), veröffentlicht die AMW einmal alle Versionen seit der letzten Veröffentlichung – mit einem GitHub-Release. Wie früher bei jeder Auslieferung: Einstellung `veroeffentlichen=sofort`.",
+   "text": "`amw release ausliefern` macht die AMW auf dem PC neu (und AMW online), pusht aber nichts und legt kein GitHub-Release an. Ist ein Meilenstein fertig, steht er unter Projektweg › Abschluss mit „Abnehmen“. Nimmst du ihn ab (am PC oder `amw bogen abnehmen <nr>`), veröffentlicht die AMW einmal alle Versionen seit der letzten Veröffentlichung – mit einem GitHub-Release. Wie früher bei jeder Auslieferung: Einstellung `veroeffentlichen=sofort`.",
    "bilder": []
   }
  ],
