@@ -54,6 +54,8 @@ BILD_TYPEN = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", 
 MAX_DATEIEN = 20000                                   # bestand_sichten zählt höchstens so viele (dann „mindestens“)
 MAX_TEXT = 6000                                      # Zeichen je datei_lesen
 MAX_BILD = 1_500_000                                 # Bytes je Bild
+VERKLEINERT = "verkleinert"                          # A2406 (B8): Unterordner der Sitzung mit verkleinerten Kopien großer Bilder
+BILD_KANTE = 1568                                    # längste Seite der Kopie (größer verkleinert das Modell ohnehin)
 # A2347 (Marcel W2526): die Feld-Beschreibung je Schritt ist die EINZIGE Quelle für Chat und Maske. Daraus kommen die Felder
 # rechts in der Ansicht, die Wahl-Knöpfe mit ihren Wörtern, felder_lesen und die Prüfung von feld_vorschlagen und
 # bedienelement_anbieten. Was hier nicht steht, gibt es weder im Chat noch in der Maske.
@@ -341,8 +343,15 @@ class Werkzeuge:
         e = os.path.splitext(p)[1].lower()
         g = os.path.getsize(p)
         if e in BILD_TYPEN:
-            if g > MAX_BILD:
-                return {"art": "bild", "pfad": self._rel(p), "bytes": g, "hinweis": "zu groß zum Ansehen – nur aufgelistet"}
+            if g > MAX_BILD:                          # A2406 (B8): die verkleinerte Kopie, die der Dienst vor dem Zug anlegt
+                klein = os.path.join(self.arbeit, VERKLEINERT, *self._rel(p).split("/")) + ".jpg" if self.arbeit else ""
+                if klein and os.path.isfile(klein):
+                    with open(klein, "rb") as f:
+                        return {"art": "bild", "pfad": self._rel(p), "bytes": g, "mime": "image/jpeg",
+                                "daten": base64.b64encode(f.read()).decode("ascii"),
+                                "hinweis": f"verkleinert angesehen (Original {g / 1e6:.1f} MB)"}
+                return {"art": "bild", "pfad": self._rel(p), "bytes": g,
+                        "hinweis": "zu groß zum Ansehen – nur aufgelistet (zum Verkleinern braucht der Dienst Pillow)"}
             with open(p, "rb") as f:
                 return {"art": "bild", "pfad": self._rel(p), "bytes": g, "mime": BILD_TYPEN[e],
                         "daten": base64.b64encode(f.read()).decode("ascii")}
@@ -862,6 +871,11 @@ def sicht(z):
             "ordner": z["ordner"], "rolle": z.get("rolle") or "assistent", "projekt": z.get("projekt"), "themen": z.get("themen") or [],
             "co_wahl": z.get("co_wahl"), "co_wahl_zeilen": CO_WAHL_ZEILEN,
             "themen_vorschlag": z.get("themen_vorschlag"),                    # A2343: Themen mit Fundstellen (nichts angelegt)
+            # A2406: Bestand übernehmen – Lage von Bestand und Projektordner, Arbeitsordner, Git-Identität, Ergebnis
+            "ordner_lage": None if z.get("projektordner_gilt") or z.get("uebernahme") else ordner_lage(z.get("ordner"), z["felder"].get("projektordner")),
+            "projektordner_vorschlag": bool(z.get("projektordner_vorschlag")), "projektordner_gilt": bool(z.get("projektordner_gilt")),
+            "arbeitsordner": z.get("arbeitsordner") or arbeitsordner_vorschlag(z["felder"].get("projektordner")),
+            "git": z.get("git") or {"name": "", "email": ""}, "uebernahme": z.get("uebernahme"),
             "verlauf": z["verlauf"], "kosten_usd": round(z["kosten_usd"], 4), "grenze_usd": SITZUNG_GRENZE_USD,
             "laeuft": z["id"] in _SPERREN and _SPERREN[z["id"]].locked()}
 
@@ -888,6 +902,8 @@ def feld_setzen(z, feld, wert):
     if feld == "bestandsordner":
         return ordner_setzen(z, wert)
     z["felder"][feld] = wert
+    if feld == "projektordner":                       # A2406: eigener Ordner – kein Vorschlag mehr, neu nachfragen
+        z["projektordner_vorschlag"] = z["projektordner_gilt"] = False
     if (z["vorschlaege"].get(feld) or {}).get("wert") == wert:
         z["vorschlaege"].pop(feld)
     return z
@@ -910,18 +926,203 @@ def ordner_setzen(z, ordner):
         raise kern.AmwFehler(f"Den Ordner gibt es nicht: {ordner}")
     z["ordner"], z["ordner_neu"] = p, True
     z["felder"]["bestandsordner"] = p
+    if not z["felder"].get("projektordner"):          # A2406 (B3): Vorschlag aus dem Bestand – der Mensch kann ihn ändern
+        z["felder"]["projektordner"], z["projektordner_vorschlag"] = projektordner_vorschlag(p), True
+    z["git"] = git_identitaet()                       # Name/E-Mail für „Bestand übernehmen“ (aus dem Profil, sonst im Kasten)
     return z
+
+
+# --- A2406 (B2980 Paket 1, D2816): Bestand übernehmen in einem Schritt -------------------------------------------------
+# „Bestand liegt in X, Projektordner leer – übernehmen? [Ja]“: kopieren (nie verschieben oder löschen), git init, Name und E-Mail nur
+# für dieses Repository, .gitattributes, erster Commit, leerer Arbeitsordner der Agenten. Ein nicht leerer Projektordner wird nie
+# befüllt – er gilt als das Projekt (Marcel B2987); weicht er vom Bestand ab, fragt die Ansicht nach.
+_ENDUNG = re.compile(r"[-_ ](?:work|arbeit|alt|old|bestand|backup|kopie|copy)$", re.I)
+GITATTRIBUTES = "# Zeilenenden: im Repository immer LF (angelegt von der AMW beim Übernehmen des Bestands)\n* text=auto eol=lf\n"
+ERSTER_COMMIT = "Bestand übernommen"
+
+
+def projektordner_vorschlag(bestand):
+    """Neben dem Bestand, ohne Endungen wie „-Work“ oder „_alt“ (F:\\SweepIt3D-Work → F:\\SweepIt3D); ohne Endung der Bestand selbst."""
+    kopf, name = os.path.split(os.path.normpath(bestand))
+    kurz = _ENDUNG.sub("", name)
+    return os.path.join(kopf, kurz) if kurz and kurz != name else os.path.normpath(bestand)
+
+
+def arbeitsordner_vorschlag(projektordner):
+    """Marcel B2987: „<Projektordner>-Arbeit“ – eigener leerer Ordner, nicht der Bestand."""
+    return os.path.normpath(projektordner) + "-Arbeit" if projektordner else ""
+
+
+def _gleich(a, b):
+    return os.path.normcase(os.path.realpath(a)) == os.path.normcase(os.path.realpath(b))
+
+
+def _drin(innen, aussen):
+    """innen liegt in aussen oder ist es."""
+    i, a = os.path.normcase(os.path.realpath(innen)), os.path.normcase(os.path.realpath(aussen))
+    return i == a or i.startswith(a.rstrip("\\/") + os.sep)
+
+
+def _zaehlen(ordner):
+    n = 0
+    for _, unter, dateien in os.walk(ordner):
+        unter[:] = [u for u in unter if u != ".git"]
+        n += len(dateien)
+    return n
+
+
+def ordner_lage(bestand, projektordner):
+    """leer (gibt es noch nicht oder leer) → übernehmen anbieten · gleich (der Bestand ist der Projektordner) · anders (nicht leer,
+    weicht ab) → nachfragen. Mit der Zahl der Dateien im Bestand und dem Anfang des Inhalts."""
+    if not bestand or not projektordner or not os.path.isabs(projektordner):
+        return None
+    if _gleich(bestand, projektordner):
+        return {"art": "gleich"}
+    n = _zaehlen(bestand) if os.path.isdir(bestand) else 0
+    if not os.path.isdir(projektordner) or not os.listdir(projektordner):
+        return {"art": "leer", "dateien": n}
+    return {"art": "anders", "dateien": n, "inhalt": sorted(os.listdir(projektordner))[:8]}
+
+
+def _git_lauf(args, ordner=None):
+    import subprocess
+    return subprocess.run(["git", *(["-C", ordner] if ordner else []), *args], capture_output=True, text=True, encoding="utf-8",
+                          errors="replace", stdin=subprocess.DEVNULL, timeout=120,
+                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+
+
+def git_identitaet():
+    """Name und E-Mail aus der globalen Git-Einstellung dieses PCs (das Profil) – was fehlt, fragt der Kasten ab."""
+    aus = {}
+    for k in ("name", "email"):
+        try:
+            r = _git_lauf(["config", "--global", "--get", f"user.{k}"])
+            aus[k] = r.stdout.strip() if r.returncode == 0 else ""
+        except (OSError, ValueError):
+            aus[k] = ""
+    return aus
+
+
+def _git(ordner, *args):
+    from . import kern
+    r = _git_lauf(list(args), ordner)
+    if r.returncode:
+        raise kern.AmwFehler(f"git {args[0]}: {(r.stderr or r.stdout).strip()[-300:]}")
+    return r.stdout.strip()
+
+
+def _voller_pfad(wert, was):
+    from . import kern
+    w = str(wert or "").strip().strip('"')
+    if not w or not os.path.isabs(w):
+        raise kern.AmwFehler(f"{was}: ganzer Pfad, z. B. F:\\projekt")
+    return os.path.normpath(w)
+
+
+def bestand_uebernehmen(con, z, projektordner, arbeitsordner, git_name="", git_email=""):
+    """Alles prüfen, dann in einem Schritt anlegen (vorher wird nichts geschrieben). Zurück: Schritte, Commit, Zahl der Dateien."""
+    import shutil
+    from . import kern
+    bestand = z.get("ordner")
+    if not bestand or not os.path.isdir(bestand):
+        raise kern.AmwFehler("Erst den Ordner mit dem Bestand wählen")
+    p, a = _voller_pfad(projektordner, "Projektordner"), _voller_pfad(arbeitsordner, "Arbeitsordner")
+    if _drin(p, bestand) or _drin(bestand, p):
+        raise kern.AmwFehler("Projektordner und Bestand dürfen nicht ineinander liegen – der Bestand bleibt, wie er ist")
+    if os.path.exists(p) and (not os.path.isdir(p) or os.listdir(p)):
+        raise kern.AmwFehler(f"Der Projektordner {p} ist nicht leer – die AMW befüllt keinen Ordner, in dem schon etwas liegt")
+    for x, wo in ((bestand, "im Bestand"), (p, "im Projektordner")):
+        if _drin(a, x) or _drin(x, a):
+            raise kern.AmwFehler(f"Der Arbeitsordner darf nicht {wo} liegen – ein eigener leerer Ordner")
+    if os.path.exists(a) and (not os.path.isdir(a) or os.listdir(a)):
+        raise kern.AmwFehler(f"Der Arbeitsordner {a} ist nicht leer")
+    kern.platz_wurzel_pruefen(con, -1, a)             # nie auf dem Systemlaufwerk, nicht in dem eines anderen Projekts
+    ident = z.get("git") or git_identitaet()
+    name, email = (str(git_name or "").strip() or ident.get("name", "")), (str(git_email or "").strip() or ident.get("email", ""))
+    if not name:
+        raise kern.AmwFehler("Name für Git fehlt – im Kasten eintragen")
+    if "@" not in email or any(c.isspace() for c in email):
+        raise kern.AmwFehler("E-Mail für Git fehlt – im Kasten eintragen")
+    n = _zaehlen(bestand)
+    shutil.copytree(bestand, p, dirs_exist_ok=True)   # kopieren – der Bestand bleibt unverändert
+    schritte = [f"{n} Dateien nach {p} kopiert"]
+    if os.path.isdir(os.path.join(p, ".git")):
+        schritte.append("Git-Repository aus dem Bestand übernommen")
+    else:
+        _git(p, "init", "-q")
+        schritte.append("Git-Repository angelegt")
+    _git(p, "config", "user.name", name)
+    _git(p, "config", "user.email", email)
+    schritte.append("Name und E-Mail für dieses Repository gesetzt")
+    attr = os.path.join(p, ".gitattributes")
+    if os.path.exists(attr):
+        schritte.append(".gitattributes aus dem Bestand übernommen")
+    else:
+        with open(attr, "w", encoding="utf-8", newline="\n") as f:
+            f.write(GITATTRIBUTES)
+        schritte.append(".gitattributes angelegt")
+    _git(p, "add", "-A")
+    _git(p, "commit", "-q", "--allow-empty", "--no-verify", "-m", ERSTER_COMMIT)
+    commit = _git(p, "rev-parse", "--short=7", "HEAD")
+    schritte.append(f"Erster Commit {commit} „{ERSTER_COMMIT}“")
+    os.makedirs(a, exist_ok=True)
+    schritte.append(f"Arbeitsordner {a} angelegt")
+    z["felder"]["projektordner"], z["arbeitsordner"], z["projektordner_gilt"] = p, a, False
+    z["uebernahme"] = {"schritte": schritte, "commit": commit, "dateien": n, "projektordner": p, "arbeitsordner": a}
+    return z
+
+
+def bilder_verkleinern(ordner, arbeit, grenze=200):
+    """A2406 (B8): Bilder über MAX_BILD verkleinert der Dienst vor dem Zug (Pillow, wenn es da ist – sonst bleiben sie „nur
+    aufgelistet“) nach <arbeit>/verkleinert/<Pfad>.jpg; datei_lesen zeigt dem Agenten dann die Kopie. Zurück: die verkleinerten."""
+    try:
+        from PIL import Image                         # optional (KR23, Lead #40024): Pillow, MIT-CMU/HPND
+    except ImportError:
+        return []
+    aus = []
+    for wo, unter, dateien in os.walk(ordner, followlinks=False):
+        unter[:] = sorted(u for u in unter if u not in UEBERSPRINGEN)
+        for d in sorted(dateien):
+            p = os.path.join(wo, d)
+            if os.path.splitext(d)[1].lower() not in BILD_TYPEN or os.path.islink(p) or os.path.getsize(p) <= MAX_BILD:
+                continue
+            rel = os.path.relpath(p, ordner).replace("\\", "/")
+            ziel = os.path.join(arbeit, VERKLEINERT, *rel.split("/")) + ".jpg"
+            if not (os.path.isfile(ziel) and os.path.getmtime(ziel) >= os.path.getmtime(p)):
+                try:
+                    with Image.open(p) as bild:
+                        bild = bild.convert("RGB")
+                        kante, qualitaet = min(BILD_KANTE, max(bild.size)), 85
+                        os.makedirs(os.path.dirname(ziel), exist_ok=True)
+                        while True:
+                            klein = bild.copy()
+                            klein.thumbnail((kante, kante))
+                            klein.save(ziel, "JPEG", quality=qualitaet)
+                            if os.path.getsize(ziel) <= MAX_BILD or kante < 200:
+                                break
+                            kante, qualitaet = int(kante * 0.7), max(50, qualitaet - 10)
+                except (OSError, ValueError):
+                    continue
+            if os.path.getsize(ziel) <= MAX_BILD:
+                aus.append(rel)
+            if len(aus) >= grenze:
+                return aus
+    return aus
 
 
 def _sdk_python(con, pid):
     from . import kern
-    r = con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (pid,)).fetchone()
-    py = json.loads((r[0] if r else None) or "{}").get("sdk_python")
-    if not py or not os.path.isfile(py):
-        raise kern.AmwFehler("Für den Onboarding-Agenten fehlt das Python der SDK-venv (Einstellung sdk_python)")
-    return py
+    for r in (con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (pid,)).fetchone(),   # A2406 (B6): das gewählte
+              con.execute("SELECT einstellungen FROM projekt WHERE name = 'AMW'").fetchone()):    # Projekt, sonst die AMW
+        py = json.loads((r[0] if r else None) or "{}").get("sdk_python")
+        if py and os.path.isfile(py):
+            return py
+    raise kern.AmwFehler(PYTHON_FEHLT)
 
 
+PYTHON_FEHLT = ("Der Agent startet nicht: In der AMW ist kein Python mit dem Claude-SDK eingetragen. Lösung: den Lead bitten, es "
+                "einzutragen (amw projekt einstellen sdk_python=<Pfad zu python.exe der SDK-venv> --projekt AMW --von Entwickler), dann "
+                "nochmal senden – oder die Felder selbst ausfüllen.")
 STARTER = "import sys; sys.path.insert(0, sys.argv[1]); from amw import onboarding_agent as o; sys.exit(o.main(sys.argv[2:]))"
 
 
@@ -931,6 +1132,8 @@ def _zug_im_prozess(py, z, text):
     from . import db
     arbeit = os.path.join(_ordner_sitzungen(), z["id"])                 # fester Arbeitsordner der SDK-Sitzung
     os.makedirs(arbeit, exist_ok=True)
+    if z.get("ordner") and os.path.isdir(z["ordner"]):
+        bilder_verkleinern(z["ordner"], arbeit)                         # A2406 (B8): große Bilder verkleinert ansehen
     ein, aus = os.path.join(arbeit, "zug-ein.json"), os.path.join(arbeit, "zug-aus.json")
     with open(ein, "w", encoding="utf-8", newline="\n") as f:
         json.dump({"zustand": z, "text": text, "modell": MODELL, "effort": EFFORT, "arbeit": arbeit,
@@ -968,8 +1171,16 @@ def frage(con, pid, sid, text, laeufer=None):
         co = z.get("rolle") == "co"
         if co:
             z["themen"] = _themen_stand(con, z)          # der Co sieht den Stand der AMW, nicht den vom letzten Zug
+        try:
+            py = None if laeufer else _sdk_python(con, pid)
+        except kern.AmwFehler:                           # A2406 (B6): einmal eine Meldung mit Lösung, nicht bei jedem Versuch
+            z["verlauf"].append({"wer": "mensch", "text": text, "zeit_utc": _jetzt()})
+            if not any(v["wer"] == "amw" and v["text"] == PYTHON_FEHLT for v in z["verlauf"]):
+                z["verlauf"].append({"wer": "amw", "text": PYTHON_FEHLT, "zeit_utc": _jetzt()})
+            speichern(z)
+            return z
         t0 = time.monotonic()
-        e: dict = (laeufer or _zug_im_prozess)(None if laeufer else _sdk_python(con, pid), z, anfrage)
+        e: dict = (laeufer or _zug_im_prozess)(py, z, anfrage)
         gesamt = float(e.get("kosten_usd") or 0.0)   # das SDK meldet die Summe seit Beginn der Sitzung, auch nach resume (L4802)
         bisher = float(z.get("sdk_kosten") or 0.0)
         kosten = round(gesamt - bisher if gesamt >= bisher else gesamt, 4)
@@ -1155,6 +1366,22 @@ def api(con, pid, weg, daten):
     if aktion == "co":                               # A2342: nach dem Anlegen – Wahl 1/2/3, bei 3 weiter als Co
         return sicht(co_beginnen(con, pid, sid, daten.get("uid"), daten.get("wahl")))
     z = laden(sid)
+    if aktion in ("uebernahme", "projektordner_gilt"):    # A2406: „Ja, übernehmen“ · „1 = er ist schon das Projekt“
+        from . import kern
+        if z["id"] in _SPERREN and _SPERREN[z["id"]].locked():
+            raise kern.AmwFehler("Der Agent antwortet noch – einen Moment")
+        _nur_assistent(z)
+        if aktion == "uebernahme":
+            bestand_uebernehmen(con, z, daten.get("projektordner") or z["felder"].get("projektordner"),
+                                daten.get("arbeitsordner") or arbeitsordner_vorschlag(z["felder"].get("projektordner")),
+                                daten.get("git_name"), daten.get("git_email"))
+        else:
+            lage = ordner_lage(z.get("ordner"), z["felder"].get("projektordner"))
+            if not lage or lage["art"] != "anders":
+                raise kern.AmwFehler("Der Projektordner weicht nicht vom Bestand ab")
+            z["projektordner_gilt"] = True
+        speichern(z)
+        return sicht(z)
     if aktion == "zeigen":
         return sicht(z)
     if aktion in ("feld", "uebernehmen", "ordner"):

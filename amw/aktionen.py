@@ -826,6 +826,8 @@ def projekt_neu(con, d):
     agenten = [x.strip() for x in str(d.get("agenten") or "").split(",") if x.strip()]
     quelle = _konzept_quelle(d["konzept_pfad"]) if str(d.get("konzept_pfad") or "").strip() else None   # A2315: vorher prüfen
     kennung, sprache = _kennung_sprache(con, d)      # A2342: aus dem Onboarding – vorher prüfen, dann in die Einstellungen
+    arbeit = _arbeitsordner(con, d, ordner)           # A2406: Arbeitsordner der Agenten (platz_wurzel) – vorher prüfen
+    vorschlag = _themen_vorschlag(d)                  # A2406 (B19): Themen aus der Sichtung des Bestands
     try:
         schritte = assistent.schnell(name, str(d.get("lead") or "").strip() or None, agenten, os.path.abspath(ordner),
                                      d.get("rechte") or "vorgabe", None, False, startskript=assistent.STARTSKRIPT, ausgabe=lambda *_: None,
@@ -849,6 +851,17 @@ def projekt_neu(con, d):
             e = json.loads(con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (neu_pid,)).fetchone()[0] or "{}")
             e |= {k: v for k, v in (("kennung", kennung), ("sprache", sprache)) if v}
             con.execute("UPDATE projekt SET einstellungen = ? WHERE id = ?", (json.dumps(e, ensure_ascii=False), neu_pid))
+    if arbeit:
+        import json
+        os.makedirs(arbeit, exist_ok=True)
+        with db.schreiben(con):
+            e = json.loads(con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (neu_pid,)).fetchone()[0] or "{}")
+            con.execute("UPDATE projekt SET einstellungen = ? WHERE id = ?", (json.dumps(e | {"platz_wurzel": arbeit}, ensure_ascii=False), neu_pid))
+        schritte.append(f"Arbeitsordner der Agenten: {arbeit}")
+    if vorschlag:
+        aus["themen"] = _themen_entwurf(con, neu_pid, vorschlag)
+        if aus["themen"]:
+            schritte.append(f"Themen-Entwurf aus der Sichtung: {len(aus['themen'])} Themen ({', '.join(aus['themen'])}) – freigeben tust du")
     if quelle:
         try:
             aus["konzept"], schritt = _konzept_kopie(quelle, os.path.abspath(ordner))
@@ -856,6 +869,56 @@ def projekt_neu(con, d):
             aus["konzept"], schritt = None, f"Konzept nicht kopiert ({e})"
         schritte.append(schritt)
     return aus
+
+
+def _arbeitsordner(con, d, ordner):
+    """A2406: Arbeitsordner der Agenten aus dem Assistenten – ganzer Pfad, nicht im Projektordner, nie Systemlaufwerk."""
+    import os
+    a = str(d.get("arbeitsordner") or "").strip().strip('"')
+    if not a:
+        return ""
+    if not os.path.isabs(a):
+        raise Ungueltig("Arbeitsordner: ganzer Pfad, z. B. F:\\projekt-Arbeit")
+    a = os.path.normpath(a)
+    o, w = os.path.normcase(os.path.abspath(ordner)), os.path.normcase(a)
+    if w == o or w.startswith(o.rstrip("\\/") + os.sep) or o.startswith(w.rstrip("\\/") + os.sep):
+        raise Ungueltig("Der Arbeitsordner der Agenten ist ein eigener Ordner – nicht im Projektordner")
+    try:
+        kern.platz_wurzel_pruefen(con, -1, a)
+    except kern.AmwFehler as e:
+        raise Ungueltig(str(e)) from None
+    return a
+
+
+def _themen_vorschlag(d):
+    """A2406 (B19): der Themenvorschlag der Onboarding-Sitzung (vom Dienst gelesen, nicht aus der Anfrage)."""
+    if not d.get("onboarding"):
+        return None
+    from . import onboarding_agent
+    try:
+        return (onboarding_agent.laden(str(d["onboarding"])).get("themen_vorschlag") or {}).get("themen") or None
+    except kern.AmwFehler:
+        return None
+
+
+def _themen_entwurf(con, pid, themen_liste):
+    """Je vorgeschlagenem Thema ein Thema mit erster Fassung (Text und Fundstellen) – als Entwurf, freigeben tut der Mensch."""
+    from . import themen
+    von, namen = kern.lead(con, pid) or kern.ENTWICKLER, []
+    for t in themen_liste[:40]:
+        name = " ".join(str(t.get("name") or "").split())[:120]
+        if not name:
+            continue
+        stellen = [str(x) for x in t.get("fundstellen") or []][:30]
+        text = (str(t.get("text") or "").strip() + ("\n\nFundstellen im Bestand: " + ", ".join(stellen) if stellen else "")).strip()
+        try:
+            tid = themen.neu(con, pid, von, name)
+            if text:
+                themen.pflegen(con, pid, von, tid, text)
+            namen.append(name)
+        except kern.AmwFehler:
+            continue
+    return namen
 
 
 NUR_AM_PC = ("pc", "turso", "push", "profil")   # Profil: Ordner/Startsatz landen in einem Befehl auf diesem PC
