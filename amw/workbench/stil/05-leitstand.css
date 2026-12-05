@@ -128,6 +128,8 @@ button.ls-kz:hover { border-color: var(--linie2); }
 .ls-kopf { display: flex; align-items: center; gap: 10px; margin-left: auto; flex-wrap: wrap; }
 /* A2430 (TL #40181): fester Platz fürs Zustandswort – kommt oder geht ein Wort, rücken die Knöpfe nicht (TH156 Regel 10) */
 .ls-wort-platz { display: inline-flex; align-items: center; justify-content: flex-end; flex: none; width: 9em; min-height: 1.6em; font: 600 13px var(--titel); white-space: nowrap; overflow: hidden; }
+/* L5647: der Kopf steht auf der Grundlinie (.kopf) – ein leerer Platz hätte eine andere als einer mit Wort; das unsichtbare Zeichen hält sie gleich */
+.ls-wort-platz::before { content: "\200b"; }
 .ls-wort { font: 600 13px var(--titel); letter-spacing: .06em; color: var(--rot); overflow: hidden; text-overflow: ellipsis; }
 .ls-wort[data-zustand="pause"], .ls-wort[data-zustand="wartung"] { color: var(--bernstein); }
 .ls-knoepfe { display: flex; gap: 6px; flex-wrap: wrap; }

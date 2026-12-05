@@ -397,7 +397,7 @@ class Ablauf(Rundgang):
 
     def test_abschluss_ein_satz_ein_knopf(self):
         text = self.anlegen("Laden", "pc", "dunkel")
-        self.assertIn("Das Projekt ist angelegt und pausiert", text)
+        self.assertIn("Das Projekt ist angelegt – als Nächstes", text)                  # A2430: kein „pausiert“ – der Schalter sperrt nichts
         self.assertEqual(self.tab.js("[...document.querySelectorAll('.dialog-hg .npw button')].filter(b => !b.closest('details')).map(b => b.textContent)"),
                          ["Konzept mit dem Co durchgehen"])
         self.tab.js("document.querySelector('.dialog-hg .knopf.haupt').click()")
