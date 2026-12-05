@@ -37,8 +37,8 @@ class Auswahl(unittest.TestCase):
         with mock.patch.dict(sys.modules, {"amw.testkarte": karte}), \
                 mock.patch.object(amw, "testkarte", karte, create=True):     # nimmt „from . import testkarte“ das Paket-Attribut
             namen = testlauf.kurz_auswahl(["amw/grobplan.py"], WURZEL)
-        self.assertIn("test_platz", namen)
-        self.assertNotIn("test_grobplan", namen)                               # die Karte entscheidet
+        self.assertIn("test_platz", namen)                                     # die Karte entscheidet über die Treffer …
+        self.assertIn("test_grobplan", namen)                                  # … A2443: der direkte Test (Name) kommt immer dazu
         self.assertNotIn("test_gibt_es_nicht", namen)                          # nur Module, die es gibt
 
     def test_neues_testmodul_laeuft_mit(self):
