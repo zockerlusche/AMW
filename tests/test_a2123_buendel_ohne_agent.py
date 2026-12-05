@@ -81,10 +81,10 @@ class Gruen(Grund):
         self.assertTrue(any(k.startswith("Bündel 1.2.4 bereit") for k in self.an_lead()))
         self.assertNotIn("freigabe", [e["schritt"] for e in self.ereignisse()])
 
-    def test_andere_projekte_enden_bei_bereit(self):
+    def test_andere_projekte_liefern_auch_aus(self):                                     # A2455: nicht mehr bis „bereit“
         self.an()
         self.p_paket("Plus", T1, {"lib/a.py": "A = 1\n"})
-        self.assertEqual(ba.ausfuehren(self.con, self.pid, kette=self.kette, warte=lambda s: None), "bereit")
+        self.assertEqual(ba.ausfuehren(self.con, self.pid, kette=self.kette, warte=lambda s: None), "ausgeliefert")
 
 
 class Marke(Grund):
