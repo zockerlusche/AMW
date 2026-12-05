@@ -501,8 +501,20 @@ def fix_freigeben(con, pid, von, aid):
 
 
 def fix_offen(con, pid, bereit):
-    """Die als Fix freigegebenen Pakete, die noch im Sammelstand bereitstehen."""
-    frei = {r[0] for r in con.execute("SELECT DISTINCT aufgabe_id FROM plan_ereignis WHERE projekt_id = ? AND art = ?", (pid, FIX))}
+    """Die als Fix freigegebenen Pakete, die noch im Sammelstand bereitstehen – ein OK gilt für EINEN Fix-Anstoß (L5683: das gelieferte
+    Paket stand bis zum Aufräumen noch unter den Kandidaten und wurde sonst gleich noch einmal angestoßen)."""
+    frei = {}
+    for r in con.execute("SELECT id, aufgabe_id FROM plan_ereignis WHERE projekt_id = ? AND art = ? ORDER BY id", (pid, FIX)):
+        frei[r[1]] = r[0]
+    for r in con.execute("SELECT id, text FROM plan_ereignis WHERE projekt_id = ? AND art = ? AND text LIKE ? AND text LIKE ?",
+                         (pid, ART, '%"schritt": "angestossen"%', '%"art": "fix"%')):
+        try:
+            erledigt = json.loads(r[1] or "{}").get("fix") or []
+        except ValueError:
+            continue
+        for a in erledigt:
+            if a in frei and frei[a] < r[0]:
+                del frei[a]
     return [a for a in bereit if a in frei]
 
 
