@@ -1,0 +1,134 @@
+"""A2447 (B2995, Marcel 05.12. 19:57 W2598; Fix-Fenster B2994): Fix-OK ohne Terminal.
+1. Fix-Frage (amw frage neu … --fix A…): beantwortet der Mensch sie unter „Fragen“ mit der Fix-Option (A), gibt das jedes genannte Paket
+   als Fix frei – wie amw freigabe fix, in allen Projekten. Protokoll „Fix-OK <Name> (Fragen F…)“.
+2. Nur im Projekt AMW: amw freigabe fix A… --von <Lead> --wortlaut W<nr> – W gibt es im Projekt AMW und ist jünger als 24 h. Protokoll
+   „Fix-OK <Name> (über <Lead>, W…)“. Ohne/fremde/alte W → abgelehnt; Lead in einem anderen Projekt → abgelehnt; --von Entwickler bleibt
+   nur dem Menschen im eigenen Terminal.
+3. Das Paket muss im Sammelstand sein (grün) – wie bisher.
+Echter Weg wie test_a2438_teststufen_nacht: Antwort → nächste Runde stößt den Fix an."""
+import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
+import datetime
+import json
+from unittest import mock
+
+from amw import buendel, buendel_auslieferung as ba, cli, db, kern, wissen
+from tests.test_a2438_teststufen_nacht import TAG, Teststufen
+
+
+def vor(stunden):
+    t = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=stunden)
+    return t.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+class FixFrage(Teststufen):
+    def frage(self, *aids, **mehr):
+        return kern.frage_neu(self.con, self.pid, "TL", "entwickler", "Plus jetzt als Fix live?", [], empfehlung="A",
+                              grund="dringend", pruefen=False, fix=list(aids), **mehr)
+
+    def fix_ereignisse(self):
+        return [dict(r) for r in self.con.execute("SELECT von, aufgabe_id, text FROM plan_ereignis WHERE projekt_id = ? AND art = ?",
+                                                  (self.pid, ba.FIX))]
+
+    def test_antwort_unter_fragen_stoesst_den_fix_an(self):
+        fid = self.frage(self.a)
+        f = self.con.execute("SELECT optionen FROM frage WHERE id = ?", (fid,)).fetchone()
+        self.assertEqual([o["kenn"] for o in json.loads(f[0])], ["A", "B"])                # Ja/Nein setzt die AMW selbst
+        self.assertEqual(self.runde(TAG), [])                                                # vor der Antwort: kein Fix
+        kern.frage_antworten(self.con, self.pid, fid, "option", "A", "seite", von=kern.ENTWICKLER)
+        (e,) = self.fix_ereignisse()
+        self.assertEqual(e["aufgabe_id"], self.a)
+        self.assertIn(f"(Fragen F{fid})", e["text"])
+        self.assertTrue(e["text"].startswith("Fix-OK "))
+        self.assertEqual(len(self.runde(TAG)), 1)                                            # die nächste Runde stößt ihn an
+        (a,) = self.angestossen()
+        self.assertEqual((a["art"], a["fix"]), ("fix", [self.a]))
+
+    def test_nein_oder_lead_gibt_nichts_frei(self):
+        fid = self.frage(self.a)
+        kern.frage_antworten(self.con, self.pid, fid, "option", "B", "seite", von=kern.ENTWICKLER)
+        fid2 = self.frage(self.a)
+        kern.frage_antworten(self.con, self.pid, fid2, "option", "A", "cli", von="TL")      # der Lead zählt nicht als OK
+        self.assertEqual(self.fix_ereignisse(), [])
+        self.assertEqual(self.runde(TAG), [])
+
+    def test_nicht_im_sammelstand_meldet_es(self):
+        fid = self.frage(self.b)
+        with mock.patch.object(ba, "_fix_eintragen", side_effect=kern.AmwFehler("A nicht im Sammelstand")):
+            kern.frage_antworten(self.con, self.pid, fid, "option", "A", "seite", von=kern.ENTWICKLER)   # die Antwort zählt trotzdem
+        n = self.con.execute("SELECT kurz FROM nachricht WHERE projekt_id = ? AND kurz LIKE ?", (self.pid, "%kein Fix%")).fetchall()
+        self.assertTrue(n)
+
+    def test_eigene_optionen_brauchen_die_fix_option_a(self):
+        with self.assertRaisesRegex(kern.AmwFehler, "Fix-Frage"):
+            kern.frage_neu(self.con, self.pid, "TL", "entwickler", "Fix?", [("X", "ja"), ("Y", "nein")], empfehlung="X", grund="g",
+                           pruefen=False, fix=[self.a])
+        with self.assertRaisesRegex(kern.AmwFehler, "A99999"):
+            self.frage(99999)
+
+    def test_cli_frage_neu_mit_fix(self):
+        with mock.patch.object(cli, "_aus_agenten_sitzung", return_value=False):
+            aus, _ = self.cli("frage", "neu", "--an", "entwickler", "--kurz", "Plus als Fix?", "--empfehlung", "A", "--grund", "eilt",
+                              "--fix", f"A{self.a}", "--von", "TL")
+        fid = int(aus.split("F", 1)[1].split()[0])
+        kern.frage_antworten(self.con, self.pid, fid, "option", "A", "seite", von=kern.ENTWICKLER)
+        self.assertEqual([e["aufgabe_id"] for e in self.fix_ereignisse()], [self.a])
+
+    def cli(self, *args):
+        import io
+        from contextlib import redirect_stderr, redirect_stdout
+        aus, fehler = io.StringIO(), io.StringIO()
+        with redirect_stdout(aus), redirect_stderr(fehler):
+            cli.main([*args, "--projekt", db.projekt_name(self.con, self.pid)])
+        return aus.getvalue(), fehler.getvalue()
+
+
+class LeadMitWortlaut(Teststufen):
+    def setUp(self):
+        super().setUp()
+        p = mock.patch.object(buendel, "ist_amw", side_effect=lambda con, pid: pid == self.pid)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def w(self, pid=None, zeit=None):
+        return wissen.wortlaut_neu(self.con, pid or self.pid, "TL", "ja, A als Fix live", "chat-tl", zeit_utc=zeit)
+
+    def test_gueltiger_wortlaut_gibt_den_fix_frei(self):
+        w = self.w()
+        ba.fix_freigeben_lead(self.con, self.pid, "TL", self.a, f"W{w}")
+        (e,) = [dict(r) for r in self.con.execute("SELECT von, text FROM plan_ereignis WHERE projekt_id = ? AND art = ?",
+                                                  (self.pid, ba.FIX))]
+        self.assertIn(f"(über TL, W{w})", e["text"])
+        self.assertEqual(len(self.runde(TAG)), 1)
+        self.assertEqual(self.angestossen()[0]["fix"], [self.a])
+
+    def test_ohne_fremde_alte_wortlaute_abgelehnt(self):
+        for w, muster in ((None, "Wortlaut"), ("W99999", "W99999"), (f"W{self.w(zeit=vor(30))}", "24 h")):
+            with self.assertRaisesRegex(kern.AmwFehler, muster):
+                ba.fix_freigeben_lead(self.con, self.pid, "TL", self.a, w)
+        with db.schreiben(self.con):
+            anderes = db.einfuegen(self.con, "projekt", name="SweepIt3D", angelegt_utc=db.jetzt())
+        kern.agent_neu(self.con, anderes, "TL", rolle="lead")
+        fremd = self.w(pid=anderes)
+        with self.assertRaisesRegex(kern.AmwFehler, f"W{fremd}"):
+            ba.fix_freigeben_lead(self.con, self.pid, "TL", self.a, f"W{fremd}")            # Wortlaut aus einem anderen Projekt
+        with self.assertRaisesRegex(kern.AmwFehler, "Projekt AMW"):
+            ba.fix_freigeben_lead(self.con, anderes, "TL", self.a, f"W{fremd}")             # Lead im Projekt SweepIt3D
+        self.assertEqual(self.runde(TAG), [])
+
+    def test_nur_der_lead_nicht_jeder_agent(self):
+        w = self.w()
+        with self.assertRaisesRegex(kern.AmwFehler, "Lead"):
+            ba.fix_freigeben_lead(self.con, self.pid, "CC1", self.a, f"W{w}")
+
+    def test_nicht_im_sammelstand(self):
+        with self.assertRaisesRegex(kern.AmwFehler, "Sammelstand"):
+            ba.fix_freigeben_lead(self.con, self.pid, "TL", 99999, f"W{self.w()}")
+
+    def test_cli_lead_mit_wortlaut_aus_der_sitzung(self):
+        w = self.w()
+        with mock.patch.object(cli, "_aus_agenten_sitzung", return_value=True):
+            cli.main(["freigabe", "fix", f"A{self.a}", "--wortlaut", f"W{w}", "--von", "TL",
+                      "--projekt", db.projekt_name(self.con, self.pid)])
+            with self.assertRaisesRegex(kern.AmwFehler, "nur der Mensch"):                    # Entwickler bleibt dem eigenen Terminal
+                cli.main(["freigabe", "fix", f"A{self.b}", "--von", kern.ENTWICKLER, "--projekt", db.projekt_name(self.con, self.pid)])
+        self.assertEqual(len(self.runde(TAG)), 1)
