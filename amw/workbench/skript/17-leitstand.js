@@ -240,6 +240,8 @@ function lsTaktZeile(a) { const box = el("div", { class: "ls-takt-zeile" }); lsT
 function lsTaktZeichnen() { for (const b of document.querySelectorAll(".ls-amw .ls-takt-zeile")) lsTaktFuellen(b, zustand.lsAmw?.a); }
 function lsTaktStart() { zustand.lsTaktNeu = []; }
 function lsTaktTat(z) {
+  const ab = Date.parse(zustand.lsTakt?.zeit || "");                          /* P1246: nur Schritte dieses Takts – ältere Zeilen sind kein Chip */
+  if (!(Date.parse(z?.zeit || "") >= ab)) return;
   (zustand.lsTaktNeu ||= []).push(z);
   const T = zustand.lsTaktZeile;                                             /* kommt die Zeile nach dem Aufbau: gleich zeigen */
   if (T && T.zeilen === zustand.lsTaktNeu && T.fertig) { T.gezeigt = T.zeilen.length; lsTaktZeichnen(); }
@@ -369,7 +371,7 @@ function lsTeamZeilen(x) {
       "data-k": klick ? k : null, "data-platz": klick ? null : k,
       onclick: klick || null },
     el("span", { class: "p " + (st.f || "") }), el("b", {}, name), el("span", { class: "st" + (st.f === "b" ? " b" : "") }, st.s),
-    el("span", { class: "bz", title: bz || "" }, bz || " "), el("span", { class: "neben", title: neben || "" }, neben || " "));
+    el("span", { class: "bz" + (bz ? "" : " leer"), title: bz || "" }, bz || ""),       /* P1246: ohne Pfad rückt „Gedächtnis“ hoch */ el("span", { class: "neben", title: neben || "" }, neben || " "));
   /* A2381 (Punkt 3, Mockup v5): Name | Fakten-Status, darunter Bezug | Gedächtnis – keine Rollentexte, kein Satz zum Paket */
   const ag = a => { const st = lsTeamStatus(a, x), p = st.paket ? P[st.paket] : null;
     const neben = [st.neben, a.zustand === "aktiv" && a.kontext_prozent != null ? t("lt_gedaechtnis", { n: Math.round(a.kontext_prozent) }) : null].filter(Boolean).join(" · ");

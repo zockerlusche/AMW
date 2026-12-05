@@ -235,6 +235,7 @@ button.ls-kz:hover { border-color: var(--linie2); }
 .ls-team .ls-ag b { display: block; font: 600 14px var(--titel); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ls-team .ls-ag .st { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ls-team .ls-ag .st.b { color: var(--bernstein); }
 .ls-team .ls-ag .bz { grid-column: 3; font: 11.5px var(--mono); color: var(--bernstein); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ls-team .ls-ag .bz.leer { display: none; }
 .ls-team .ls-ag .neben { grid-column: 3; font-size: 12px; color: var(--leise); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ls-team .ls-ag.kurz { opacity: .85; } .ls-team .ls-ag.kurz b { font-weight: 500; }
 @media (max-width: 760px) { .ls-team, .ls-team.platz { min-height: 0; } .ls-team.platz { height: 200px; } }
