@@ -49,6 +49,7 @@ Gemeinsam für alle: `--von <Name>` (wer handelt; sonst `AMW_AGENT`), `--projekt
 | [`rueckblick`](#rueckblick) | Rückblick je Meilenstein: amw rueckblick <bogen> [--gut … --schlecht … --massnahme … --gelernt …] ¦ --uebernehmen <nr> --als aufgabe¦beschluss |
 | [`verlauf`](#verlauf) | was passiert ist: amw verlauf [--stunden 24] [--agent CC1] [--art erledigt --art pruefung] [--zusammenfassung] |
 | [`plan`](#plan) | pruefen (Lücken mit Bedeutung und Abhilfe) ¦ akzeptieren <schlüssel> --grund … ¦ wieder <schlüssel> ¦ prognose (P50/P85 je Schritt und Meilenstein) ¦ status (Ampel je Dimension) |
+| [`test`](#test) | kurz [--zweig X ¦ --dateien a b …] [--basis main] [--aufgabe N] [--ergebnis datei]: Kurztest dieser Änderung – die AMW wählt die Testmodule aus den geänderten Dateien (Karte + Immer-Tests) und reiht amw.testlauf --kurz über die Schlange ein (schwer); im Projekt AMW Pflicht-Lauf jeder Prüfbitte |
 | [`lauf`](#lauf) | Rechen-Läufe: start [--warten] prüft Halt, Bildschirm, Speicher je Lauf, zwei Spuren (Grafikkarte/Bildschirm: einer zur Zeit; schwere ohne Fenster: parallel bis cpu_laeufe, je Agent einer), Warteschlange · warte <nr> blockiert, bis er dran ist · zeige <nr> mit Wartegrund · ausfuehren --beschreibung … [--schirm] [--ergebnis datei] -- <befehl …> (einreihen, warten, starten, rc durchreichen, Ende melden; bei Bildschirm zu den eigenen Befehl beenden) |
 | [`benutzer`](#benutzer) | Benutzer der Online-Seite (nur der Mensch): neu NAME --rolle … [--projekte A,B] ¦ liste ¦ aendern NAME ¦ sperren NAME ¦ entsperren NAME |
 | [`rechner`](#rechner) | Der Rechner auf einen Blick: Arbeitsspeicher, was außerhalb der Warteschlange Speicher belegt, freier Platz je Laufwerk, Aufräumvorschläge für alte Sicherungen (nur Anzeige) |
@@ -1277,6 +1278,30 @@ options:
   -h, --help            show this help message and exit
   --grund GRUND         akzeptieren: warum es so in Ordnung ist
   --kurz                pruefen: nur eine Zeile je Befund
+  --von VON
+  --projekt PROJEKT
+```
+
+## test
+```
+usage: amw test [-h] [--zweig ZWEIG] [--dateien DATEIEN [DATEIEN ...]]
+                [--basis BASIS] [--aufgabe AUFGABE] [--ergebnis ERGEBNIS]
+                [--von VON] [--projekt PROJEKT]
+                {kurz}
+
+positional arguments:
+  {kurz}
+
+options:
+  -h, --help            show this help message and exit
+  --zweig ZWEIG         Zweig, der geprüft wird (der Baum muss darauf stehen)
+  --dateien DATEIEN [DATEIEN ...]
+                        statt der Änderungen gegen --basis: genau diese
+                        Dateien
+  --basis BASIS         gegen welchen Stand die geänderten Dateien gerechnet
+                        werden (Vorgabe main)
+  --aufgabe AUFGABE
+  --ergebnis ERGEBNIS   Ausgabe zusätzlich in diese Datei
   --von VON
   --projekt PROJEKT
 ```
