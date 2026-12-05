@@ -600,12 +600,12 @@ def mockup_vorlegen(con, pid, did=None, aid=None):
         offen = _abnahme_fragen(con, pid, d["id"])
         if any(v == nr for _, v in offen):
             continue
-        andere = [r["id"] for r in con.execute("SELECT id FROM frage WHERE projekt_id = ? AND aufgabe_id = ? AND an = 'entwickler'"
-                                                " AND status = 'offen' AND von <> 'AMW' ORDER BY id", (pid, a["id"]))]
+        andere = con.execute("SELECT id, kurz FROM frage WHERE projekt_id = ? AND aufgabe_id = ? AND an = 'entwickler'"
+                             " AND status = 'offen' AND von <> 'AMW' ORDER BY id", (pid, a["id"])).fetchall()
         grund = (f"{a['agent'] or 'Der Agent'} wartet auf deine Abnahme von D{d['id']} (Fassung {nr}). Abnehmen: er baut so weiter."
                  " Ändern: schreib in die Anmerkung, was anders soll – er bekommt es als Auftrag und legt eine neue Fassung vor.")
         if andere:
-            grund += " Offene Punkte dazu: " + ", ".join(f"F{x}" for x in andere) + "."
+            grund += " Offene Punkte dazu: " + "; ".join(f"{i}) F{r['id']} {r['kurz']}" for i, r in enumerate(andere, 1)) + "."   # TL #40032
         fid = kern.frage_neu(con, pid, "AMW", "entwickler", f"A{a['id']}: Mockup „{d['titel']}“ Fassung {nr} abnehmen?",
                              [(ABNEHMEN, "Abnehmen – so bauen"), (AENDERN, "Ändern – was, steht in der Anmerkung")], ABNEHMEN, grund,
                              aufgabe_id=a["id"], pruefen=False)

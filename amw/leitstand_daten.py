@@ -366,7 +366,8 @@ def _jetzt(con, pid, plan, headless, mensch, uhr, roh=None):
 # --- Als Nächstes ------------------------------------------------------------------------------------------------------------
 
 def _bereit(con, pid, plan):
-    """A2006/A2162: {Aufgabe: (wartet auf den Menschen?, anderer Grund kurz oder None, gesperrt oder None)} – nur Pakete aus aktiven
+    """A2006/A2162: {Aufgabe: (wartet auf den Menschen?, anderer Grund kurz oder None, gesperrt oder None, offene Frage an den Menschen
+    oder None – A2420: die Zeile „wartet auf dich“ öffnet sie)} – nur Pakete aus aktiven
     Meilensteinen (fehlt eines, kommt es nicht gleich). Gründe der Art „aufgabe“ zählen nicht (die zeigt „nach A…“). gesperrt (A2217):
     der jüngste Wächter-Eintrag des Pakets ist eine Abweisung (in derselben Abfrage wie die aktiven Pakete). Zwei Abfragen, gleich viele
     bei jeder Menge."""
@@ -380,13 +381,17 @@ def _bereit(con, pid, plan):
                          f" WHERE a.id IN ({marken}) AND b.status = 'aktiv'", (pid, *ids)):
         letzt[r["id"]] = r["waechter"]
     aktiv = set(letzt)
-    mensch, grund = set(), {}
+    mensch, grund, frage = set(), {}, {}
     for r in con.execute(
             f"SELECT w.aufgabe_id, w.art, w.bezug, (w.art = 'entwickler' OR (w.art = 'frage' AND EXISTS (SELECT 1 FROM frage f WHERE 'F' || f.id = w.bezug"
-            f" AND f.an = 'entwickler' AND f.status = 'offen'))) AS beim_menschen FROM wartegrund w WHERE w.aufgabe_id IN ({marken})"
+            f" AND f.an = 'entwickler' AND f.status = 'offen'))) AS beim_menschen, CASE WHEN w.art = 'frage' THEN CAST(substr(w.bezug, 2) AS INTEGER)"
+            f" ELSE (SELECT max(f.id) FROM frage f WHERE f.aufgabe_id = w.aufgabe_id AND f.an = 'entwickler' AND f.status = 'offen') END AS frage_id"
+            f" FROM wartegrund w WHERE w.aufgabe_id IN ({marken})"
             " AND w.erledigt_utc IS NULL AND w.art != 'aufgabe' ORDER BY w.id", ids):
         if r["beim_menschen"]:
             mensch.add(r["aufgabe_id"])
+            if r["frage_id"]:
+                frage.setdefault(r["aufgabe_id"], r["frage_id"])
         elif r["art"] != "frage":                        # eine Frage an einen Agenten nennt der Agent selbst
             grund.setdefault(r["aufgabe_id"], _grund_kurz(r["bezug"]))
     pause = waechter.zustand()["pause"] or {}
@@ -395,7 +400,8 @@ def _bereit(con, pid, plan):
         if m := paketliste._REGEL.match(text or ""):
             regel = int(m.group(1))
             gesperrt[a] = {"regel": regel, "bis": pause.get("bis") if regel == 9 else None}
-    return {a: (a in mensch, None if a in mensch else grund.get(a), None if a in mensch or a in grund else gesperrt.get(a)) for a in aktiv}
+    return {a: (a in mensch, None if a in mensch else grund.get(a), None if a in mensch or a in grund else gesperrt.get(a), frage.get(a))
+            for a in aktiv}
 
 
 def _grund_kurz(bezug):
@@ -412,7 +418,8 @@ def _als_naechstes(plan, headless, mensch, bereit):
     return [{"start_utc": min(x["start_utc"] for x in gruppen[g]),
              "pakete": [{"titel": x["titel"], "nummer": f"A{x['aid']}", "wer": HEADLESS if x["art"] == "headless" else _wer(x["agent"], mensch),
                          "dauer_min": x["dauer_min"], "wartet_auf": x["wartet_auf"],
-                         "wartet_mensch": bereit[x["aid"]][0], "wartet_grund": bereit[x["aid"]][1], "gesperrt": bereit[x["aid"]][2]}
+                         "wartet_mensch": bereit[x["aid"]][0], "wartet_grund": bereit[x["aid"]][1], "gesperrt": bereit[x["aid"]][2],
+                         "wartet_frage": bereit[x["aid"]][3]}
                         for x in gruppen[g]]}
             for g in sorted(gruppen)[:GRUPPEN]]
 

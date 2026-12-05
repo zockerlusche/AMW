@@ -1990,13 +1990,18 @@ def frage_antworten(con, pid, fid, antwort_art, antwort, kanal, von=ENTWICKLER, 
                          bemerkung=f"Anmerkung zur Antwort auf F{fid} (Option {antwort})")
         art = "frage" if antwort_art == "rueckfrage" else "antwort"
         nid = None
+        mockup = None
+        if status == "beantwortet" and rechte.ist_mensch(von) and f["aufgabe_id"]:   # A2420: Mockup-Abnahme – Auftrag an den Agenten
+            from . import dokumente
+            mockup = dokumente.mockup_antwort(con, pid, f, antwort_art, antwort, anmerkung)
         if f["von"] == "AMW" and von != "AMW":            # A2195: Frage der AMW (Planer) – kein Agent, den die Antwort weckt
             an = ",".join(r[0] for r in con.execute("SELECT kennung FROM agent WHERE projekt_id = ? AND rolle = 'lead'"
                                                        " AND entfernt_utc IS NULL AND kennung <> ?", (pid, von)))
             if an:                                       # der Planer liest sie selbst (antworten_an_amw), der Lead als Info
                 voll = f"{antwort} – {anmerkung}" if anmerkung else antwort
                 nid, _ = _posten(con, pid, von, an, "info", f"{von} hat F{fid} der AMW beantwortet: {' '.join(voll.split())[:100]}",
-                                 text=f"{f['kurz']}\n\nAntwort: {voll}", aufgabe_id=f["aufgabe_id"], bezug=f"F{fid}")
+                                 text=f"{f['kurz']}\n\nAntwort: {voll}", bezug=f"F{fid}",
+                                 aufgabe_id=None if mockup == "aendern" else f["aufgabe_id"])   # A2420: „Ändern“ – Wartegrund bleibt
         elif f["von"] != von:
             voll = f"{antwort} – {anmerkung}" if anmerkung else antwort
             nid, _ = _posten(con, pid, von, f["von"], art, f"{'Rückfrage' if art == 'frage' else 'Antwort'} zu F{fid}: {' '.join(voll.split())[:120] if anmerkung else voll[:120]}",
@@ -2012,11 +2017,7 @@ def frage_antworten(con, pid, fid, antwort_art, antwort, kanal, von=ENTWICKLER, 
             from . import wartegrund
             knapp = antwort if len(antwort) <= 60 else antwort[:57] + "…"
             wartegrund.erledige(con, pid, "frage", f"F{fid}", f"F{fid} beantwortet: {knapp}")
-            mockup = None
-            if rechte.ist_mensch(von) and f["aufgabe_id"]:   # A2420: Mockup-Abnahme – nur „Abnehmen“ hakt den Wartegrund ab
-                from . import dokumente
-                mockup = dokumente.mockup_antwort(con, pid, f, antwort_art, roh, anmerkung)
-            if rechte.ist_mensch(von) and f["aufgabe_id"] and mockup != "aendern":
+            if rechte.ist_mensch(von) and f["aufgabe_id"] and mockup != "aendern":   # A2420: nur „Abnehmen“ hakt ab
                 wartegrund.erledige(con, pid, "entwickler", ENTWICKLER, f"{entwickler_name(con, pid)} hat F{fid} beantwortet",
                                     f["aufgabe_id"])
             v = con.execute("SELECT text FROM plan_ereignis WHERE projekt_id = ? AND art = 'dazwischen_vorschlag' AND text LIKE ?",
