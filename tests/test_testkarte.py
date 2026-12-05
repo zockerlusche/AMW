@@ -25,13 +25,15 @@ class Karte(unittest.TestCase):
     def test_waechter_immer(self):
         for d in ("amw/grobplan.py", "README.md", "amw/workbench/skript/17-leitstand.js"):
             self.assertTrue(set(testlauf.WAECHTER) <= karte(d), d)
-        self.assertEqual(karte("gibt/es/nicht.txt"), set(testlauf.WAECHTER))           # nichts sonst: nur die Wächter
+        nie = "gibt/es/" + "nie" + "_da.txt"                                               # zusammengesetzt: kein Test nennt den Namen
+        self.assertEqual(karte(nie), set(testlauf.WAECHTER))                               # nichts sonst: nur die Wächter
 
     def test_skript_der_workbench_die_seitentests(self):
         k = karte("amw/workbench/skript/17-leitstand.js")
-        for m in ("test_leitstand_takt", "test_leitstand_amw_karte"):
+        for m in ("test_leitstand_takt", "test_leitstand_amw_karte"):                   # öffnen „start“, rufen lsTakt… / lsAmw… auf
             self.assertIn(m, k)
         self.assertNotIn("test_grobplan", k)
+        self.assertIn("test_leitstand_takt", karte("amw/workbench/stil/05-leitstand.css"))   # Stil: über den Dateinamen (Seiten)
 
     def test_name_im_quelltext(self):
         k = karte("amw/schema.sql")                                                       # wird nicht importiert, aber im Test genannt

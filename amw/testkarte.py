@@ -6,7 +6,9 @@ tests_fuer(dateien) – Regeln, einfach und lieber zu viel als zu wenig:
   (b) das Testmodul nennt die Datei per Name im Quelltext (z. B. „schema.sql“, „08-wissen.js“, „seite.html“),
   (c) die Wächter aus testlauf.WAECHTER immer,
   (d) Dateien der Workbench (Skripte, Stile, Texte, seite.html) → die Seitentests, die sie laden – dieselbe Auswahl wie die Klick-Tests
-      im Gesamtlauf (testlauf.klick_auswahl); kann sie nicht eingrenzen (gemeinsamer Baustein), kommen alle Seitentests dazu,
+      im Gesamtlauf (testlauf.klick_auswahl); kann sie nicht eingrenzen (gemeinsamer Baustein), kommen alle Seitentests dazu;
+      bei einem Skript zusätzlich die Tests, die eine seiner Funktionen aufrufen oder eine Klasse nutzen, die nur es setzt (der
+      Leitstand hängt an der Seite „start“),
   dazu: eine geänderte Testdatei sich selbst, eine Hilfsdatei unter tests/ die Module, die sie laden.
 dauer(module) – Sekunden aus dem letzten Volltest (daten/laeufe/L<nr>.txt, Zeilen „[n/m] modul ok 12.3s“); ein Modul ohne Messung
 zählt OHNE_MESSUNG_S (vorsichtig, für die 5-Minuten-Grenze)."""
@@ -19,6 +21,8 @@ WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OHNE_MESSUNG_S = 30.0
 ZEILE = re.compile(r"^\[\d+/\d+\] (test_\w+) \S+ ([\d.]+)s\b", re.M)
 VOLLTEST = re.compile(r"^# AMW L\d+ · [^·]+ · Gesamtlauf\b")
+FUNKTION = re.compile(r"^(?:async\s+)?function\s+(\w+)", re.M)
+KLASSE = re.compile(r"""class:\s*["']([^"']+)["']""")
 
 
 def _lesen(pfad):
@@ -58,12 +62,35 @@ def tests_fuer(dateien, wurzel=WURZEL, vorher=None):
         aus |= {n for n, t in texte.items() if name and name in t}                                              # (b)
         if d.startswith(testlauf.WORKBENCH):
             workbench.append(d)
+        if d.startswith(testlauf.SKRIPT) and d.endswith(".js"):                                                 # (d) auch: der Test ruft
+            namen = {f for f in FUNKTION.findall(_lesen(os.path.join(wurzel, *d.split("/")))) if len(f) >= 6}   # eine Funktion der Datei
+            if namen:                                                                                           # (Leitstand: Seite „start“,
+                muster = re.compile(r"\b(?:%s)\b" % "|".join(map(re.escape, sorted(namen))))                    #  Datei 17-leitstand.js)
+                aus |= {n for n, t in texte.items() if muster.search(t)}
+            eigene = _klassen(wurzel, d)                                                                        # … oder eine Klasse, die nur
+            if eigene:                                                                                          # diese Datei setzt (.ls-amw)
+                muster = re.compile(r"\.(?:%s)(?![\w-])" % "|".join(map(re.escape, sorted(eigene))))
+                aus |= {n for n, t in texte.items() if muster.search(t)}
     if workbench:                                                                                               # (d)
         namen = testlauf.klick_auswahl(workbench, wurzel, vorher)[0]
         if namen is None:
             namen = {n for n, p in module if testlauf.ist_browser(p)}
         aus |= set(namen)
     return sorted(aus)
+
+
+def _klassen_in(text):
+    return {k for wert in KLASSE.findall(text) for k in wert.split() if "-" in k and len(k) >= 5}
+
+
+def _klassen(wurzel, datei):
+    """CSS-Klassen, die nur diese Skriptdatei setzt (class: "…") – keine andere Datei unter skript/."""
+    ordner = os.path.join(wurzel, *testlauf.SKRIPT.strip("/").split("/"))
+    andere = set()
+    for f in os.listdir(ordner) if os.path.isdir(ordner) else []:
+        if f.endswith(".js") and testlauf.SKRIPT + f != datei:
+            andere |= _klassen_in(_lesen(os.path.join(ordner, f)))
+    return _klassen_in(_lesen(os.path.join(wurzel, *datei.split("/")))) - andere
 
 
 def letzter_volltest(ordner=None):
