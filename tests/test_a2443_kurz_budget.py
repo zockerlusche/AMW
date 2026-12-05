@@ -140,6 +140,19 @@ class Einstellung(ZweiProjekte):
         self.assertEqual(schritte[0][1]["verschoben"], ["test_x", "test_y"])
         self.assertIn("2 Testmodule erst im Nachtlauf", schritte[0][0])
 
+    def test_projekt_ohne_python_tests_wie_vor_dem_fix(self):                          # Marcel 20:52 (TL #40666)
+        from amw import buendel_auslieferung as ba
+        baum = os.path.join(self.ordner.name, "spiel")
+        os.makedirs(os.path.join(baum, "held"))
+        with open(os.path.join(baum, "held", "held.gd"), "w", encoding="utf-8") as f:
+            f.write("extends Node\n")
+        self.assertEqual(testlauf.kurz_plan(["held/held.gd"], baum, dauern={}, budget_s=300, prozesse=4), ([], []))
+        schritte = []
+        lauf = types.SimpleNamespace(con=self.con, pid=self.b, ziel=baum, schritt=lambda text, **w: schritte.append(text),
+                                     git=lambda *a, **k: (0, "held/held.gd\n" if a[0] == "diff" else ""))
+        self.assertIsNone(ba.Lauf.fix_module(lauf, "abc"))  # type: ignore[arg-type]  # None = der Fix rechnet den ganzen gesamtlauf_befehl
+        self.assertEqual(schritte, [])
+
     def test_lauf_gibt_das_budget_weiter(self):
         self.assertNotIn("AMW_KURZTEST_MIN", cli._lauf_projekt_umgebung(self.con, self.a))
         kern.projekt_einstellen(self.con, self.a, "TL", kurztest_min=8, gesamtlauf_prozesse=3)
