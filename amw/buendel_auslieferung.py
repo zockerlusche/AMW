@@ -822,14 +822,14 @@ class Lauf:
                      aufgaben=alt["drin"])
         return "ausgeliefert"
 
-    def aufloesen(self, alt):
-        """A2455: main hat sich bewegt – das alte Bündel kann nicht per Fast-Forward. Nichts löschen: der Zweig heißt danach
-        verworfen/<zweig> (gibt die Nummer frei), das Bündel gilt als beendet; derselbe Ablauf bündelt neu."""
+    def aufloesen(self, alt, warum):
+        """A2455: ein „bereit“-Bündel, das nicht mehr ausgeliefert wird (main bewegt oder ein jüngeres liegt bereit). Nichts löschen: der
+        Zweig heißt danach verworfen/<zweig> (gibt die Nummer frei), das Bündel gilt als beendet; derselbe Ablauf bündelt neu."""
         from . import buendel
         self.git_repo("branch", "-m", alt["zweig"], f"verworfen/{alt['zweig']}")
         buendel._ende(self.con, self.pid, alt["zweig"], {"ohne_agent": True, "aufgeloest": True})
-        self.schritt(f"aufgelöst {alt['version']} (main bewegt)", schritt="aufgeloest", zweig=alt["zweig"], version=alt["version"],
-                     lauf=alt["lauf"])
+        self.schritt(f"aufgelöst {alt['version']} ({warum})", schritt="aufgeloest", zweig=alt["zweig"], version=alt["version"],
+                     lauf=alt["lauf"], grund=warum)
 
     def stand(self, r):
         s = self.bauen(r)
@@ -905,11 +905,14 @@ class Lauf:
         h = hindernis(self.con, self.pid, eigener=True)
         if h:
             raise Abbruch(f"jetzt nicht: {h}")
-        alt = haengendes_bereit(self.con, self.pid) if self.ausliefern else None   # A2455: erst das hängende „bereit“-Bündel
-        if alt:
+        haengend = haengende_bereit(self.con, self.pid) if self.ausliefern else []   # A2455: erst die hängenden „bereit“-Bündel –
+        for aelter in haengend[1:]:                                                     # ältere aufgelöst (CCamwTL #40826),
+            self.aufloesen(aelter, "ein jüngeres liegt bereit")
+        if haengend:                                                                    # das jüngste ausgeliefert, sonst neu
+            alt = haengend[0]
             if alt["ff"] and alt["lauf"] and alt["drin"]:
                 return self.bereit_ausliefern(alt)
-            self.aufloesen(alt)
+            self.aufloesen(alt, "main bewegt")
         r, _ = self.zusammensetzen(nur=self.fix)
         if not r["drin"]:
             self.schritt("nichts", schritt="nichts", raus=[{"id": p["id"], "grund": p["grund"]} for p in r["raus"]])
@@ -955,37 +958,47 @@ def marke(con, pid, zweig, sha):
     return False
 
 
-def haengendes_bereit(con, pid):
-    """A2455 (SweepIt3D 0.2.0): das jüngste Bündel, das bei „bereit“ endete und weder ausgeliefert noch aufgelöst ist – {"zweig",
-    "version", "sha", "drin", "lauf", "ff"} oder None. ff: main ist Vorfahre des Bündels (main hat sich seit dem Zusammensetzen nicht
-    bewegt). Von Hand ausgeliefert (Tag da oder main enthält es) oder Zweig nicht mehr da: None. Nur lesen."""
+def haengende_bereit(con, pid):
+    """A2455 (SweepIt3D 0.2.0): Bündel, die bei „bereit“ endeten und weder ausgeliefert noch aufgelöst sind – jüngstes zuerst, je
+    {"zweig", "version", "sha", "drin", "lauf", "ff"}. ff: main ist Vorfahre des Bündels (main hat sich seit dem Zusammensetzen nicht
+    bewegt). Von Hand ausgeliefert (Tag da oder main enthält es) oder Zweig nicht mehr da: nicht dabei. Nur lesen."""
     from . import buendel, buendel_version
-    r = con.execute("SELECT id, text FROM plan_ereignis WHERE projekt_id = ? AND art = ? AND text LIKE ? ORDER BY id DESC LIMIT 1",
-                    (pid, ART, '%"schritt": "bereit"%')).fetchone()
-    try:
-        d = json.loads((r["text"] if r else None) or "{}")
-    except ValueError:
-        return None
-    zweig, repo = d.get("zweig"), kern.projekt_ordner(con, pid)
-    if not zweig or not repo:
-        return None
-    for (t,) in con.execute("SELECT text FROM plan_ereignis WHERE projekt_id = ? AND art = ? AND id > ? AND text LIKE ?",
-                            (pid, ART, r["id"], f'%"zweig": "{zweig}"%')):
-        if (json.loads(t or "{}") or {}).get("schritt") in ("ausgeliefert", "aufgeloest"):
-            return None
-    try:
-        v = buendel._vermerk(con, pid, zweig)
-        git = lambda *a: buendel_version._git(repo, *a, ok=None)                   # noqa: E731
-        rc, sha, _ = git("rev-parse", "--verify", "--quiet", f"refs/heads/{zweig}^{{commit}}")
-        if rc != 0 or sha.strip() != v["sha"]:
-            return None                                                            # Zweig weg oder verschoben: nichts raten
-        version = d.get("version") or v["version"]
-        if git("rev-parse", "--verify", "--quiet", f"refs/tags/v{version}")[0] == 0 or git("merge-base", "--is-ancestor", v["sha"], "main")[0] == 0:
-            return None                                                            # von Hand ausgeliefert
-        ff = git("merge-base", "--is-ancestor", "main", v["sha"])[0] == 0
-    except Exception:                                                              # noqa: BLE001 – ohne Repo/Vermerk: nichts hängt
-        return None
-    return {"zweig": zweig, "version": version, "sha": v["sha"], "drin": list(v.get("drin") or []), "lauf": d.get("lauf"), "ff": ff}
+    repo = kern.projekt_ordner(con, pid)
+    if not repo:
+        return []
+    erledigt, aus = set(), []
+    for r in con.execute("SELECT text FROM plan_ereignis WHERE projekt_id = ? AND art = ? AND (text LIKE ? OR text LIKE ? OR text LIKE ?)"
+                         " ORDER BY id DESC LIMIT 200", (pid, ART, '%"schritt": "bereit"%', '%"schritt": "ausgeliefert"%', '%"schritt": "aufgeloest"%')):
+        try:
+            d = json.loads(r["text"] or "{}")
+        except ValueError:
+            continue
+        zweig = d.get("zweig") if isinstance(d, dict) else None
+        if not zweig or zweig in erledigt:
+            continue
+        erledigt.add(zweig)                                                        # jüngstes Ereignis je Zweig zählt
+        if d.get("schritt") != "bereit":
+            continue
+        try:
+            v = buendel._vermerk(con, pid, zweig)
+            git = lambda *a: buendel_version._git(repo, *a, ok=None)               # noqa: E731
+            rc, sha, _ = git("rev-parse", "--verify", "--quiet", f"refs/heads/{zweig}^{{commit}}")
+            if rc != 0 or sha.strip() != v["sha"]:
+                continue                                                           # Zweig weg oder verschoben: nichts raten
+            version = d.get("version") or v["version"]
+            if git("rev-parse", "--verify", "--quiet", f"refs/tags/v{version}")[0] == 0 or git("merge-base", "--is-ancestor", v["sha"], "main")[0] == 0:
+                continue                                                           # von Hand ausgeliefert
+            ff = git("merge-base", "--is-ancestor", "main", v["sha"])[0] == 0
+        except Exception:                                                          # noqa: BLE001 – ohne Repo/Vermerk: hängt nicht
+            continue
+        aus.append({"zweig": zweig, "version": version, "sha": v["sha"], "drin": list(v.get("drin") or []), "lauf": d.get("lauf"), "ff": ff})
+    return aus
+
+
+def haengendes_bereit(con, pid):
+    """Das jüngste hängende „bereit“-Bündel oder None (haengende_bereit)."""
+    alle = haengende_bereit(con, pid)
+    return alle[0] if alle else None
 
 
 ENDE = ("ausgeliefert", "bereit", "abgebrochen", "nichts")
