@@ -363,3 +363,17 @@ class PhysischeKerne(unittest.TestCase):
                 self.assertEqual(testlauf.prozesse(), testlauf.rechnung(16, 64.0, 50.0, 0.0, 6)["prozesse"])
                 self.assertEqual((testlauf.RECHNER["kerne"], testlauf.RECHNER["belegt"]), (16, 6))
 
+
+    def test_eine_rechnung_fuer_prozesse_und_spuren(self):
+        """L5755: die Belegung änderte sich zwischen zwei Rechnungen – 11 Prozesse (2 belegt) und 3 Spuren (3 belegt), zusammen 14
+        auf 13 freien Kernen. aufteilung() rechnet beides aus einem Stand."""
+        belegt = iter([2, 3, 3, 3])
+        with mock.patch.dict(os.environ, {"AMW_TESTPROZESSE": "", "AMW_BROWSER_SPUREN": ""}), \
+                mock.patch.object(testlauf, "messen", return_value=(16, 64.0, 50.0, 0.0)), \
+                mock.patch.object(testlauf, "belegt_von_anderen", side_effect=lambda: next(belegt)):
+            n, spuren, vom_rechner = testlauf.aufteilung()
+        self.assertTrue(vom_rechner)
+        self.assertLessEqual(n + spuren, 16 - 2)
+        self.assertEqual((testlauf.RECHNER["belegt"], testlauf.RECHNER["prozesse"], testlauf.RECHNER["browser"]), (2, n, spuren))
+        with mock.patch.dict(os.environ, {"AMW_TESTPROZESSE": "4", "AMW_BROWSER_SPUREN": "1"}):
+            self.assertEqual(testlauf.aufteilung(), (4, 1, False))                        # ausdrücklich gesetzt: gilt

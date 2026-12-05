@@ -752,6 +752,22 @@ def prozesse():
     return n if n >= 1 else _vom_rechner("prozesse")
 
 
+def aufteilung():
+    """A2445: (Prozesse, Browser-Spuren, aus dem Rechner?) dieses Laufs aus EINER Rechnung – getrennt gerechnet sähen beide einen
+    anderen Stand der Belegung (L5755: 11 Prozesse nach 2 belegten, 3 Spuren nach 3 belegten – zusammen über den freien Kernen).
+    Ausdrücklich gesetzte Zahlen (AMW_TESTPROZESSE, AMW_BROWSER_SPUREN) gelten."""
+    def zahl(k):
+        try:
+            return max(0, int(os.environ.get(k) or 0))
+        except ValueError:
+            return 0
+    n, spuren = zahl("AMW_TESTPROZESSE"), zahl("AMW_BROWSER_SPUREN")
+    if n and spuren:
+        return n, spuren, False
+    _vom_rechner("prozesse")
+    return n or RECHNER["prozesse"], spuren or RECHNER["browser"], not n
+
+
 def _zeit(s):
     """„10 min“ bzw. „3 s“ (Zeitraffer) für Kopf- und Meldezeilen."""
     return f"{s / 60:g} min" if s >= 60 else f"{s:g} s"
@@ -1109,7 +1125,12 @@ def steuern(n=None, wurzel=".", aus=sys.stdout, dauer_datei=None, grenze_s=None,
             mods = [x for x in mods if x[0] not in weg]
             browser &= namen
     zuerst = [name for name, _ in mods if name in WAECHTER and name not in browser]
-    gruppen = verteilen([x for x in mods if x[0] not in zuerst], n or prozesse(), dauern_lesen(dauer_datei), browser)
+    vom_rechner = False
+    if n:
+        gruppen = verteilen([x for x in mods if x[0] not in zuerst], n, dauern_lesen(dauer_datei), browser)
+    else:
+        m, spuren, vom_rechner = aufteilung()                                   # A2445: eine Rechnung für beide Zahlen
+        gruppen = verteilen([x for x in mods if x[0] not in zuerst], m, dauern_lesen(dauer_datei), browser, spuren=spuren)
     if zuletzt and "zuletzt" in kurz_zeile:              # A2440: je Prozess die Browser-Module in der Kurztest-Reihenfolge ans Ende
         rang = {name: i for i, name in enumerate(zuletzt)}
         gruppen = [[x for x in g if x not in rang] + sorted((x for x in g if x in rang), key=lambda x: rang[x]) for g in gruppen]
@@ -1118,7 +1139,7 @@ def steuern(n=None, wurzel=".", aus=sys.stdout, dauer_datei=None, grenze_s=None,
     if kurz_zeile:
         print(kurz_zeile, file=aus, flush=True)
     print(f"{art} parallel: {len(mods)} Module auf {len(gruppen)} Prozesse"
-          + (f" ({RECHNER['kerne']} physische Kerne, {RECHNER['belegt']} belegt)" if RECHNER and not n else "")   # A2445
+          + (f" ({RECHNER['kerne']} physische Kerne, {RECHNER['belegt']} belegt)" if vom_rechner else "")   # A2445
           + (f" (Browser-Tests: {len(browser)} Module in {sum(1 for g in gruppen if set(g) & browser)} Prozessen)" if browser else "")
           + (f" · Wächter zuerst: {len(zuerst)} Module" if zuerst else "") + f" · Abbruch nach {_zeit(grenze_s)} ohne Lebenszeichen"
           f" (Lebenszeichen spätestens {_zeit(leben_s)} nach der letzten Zeile, dann {_zeit(grenze_s - leben_s)} Gnadenfrist)", file=aus, flush=True)
