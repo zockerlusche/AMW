@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.218.1 – 05.12.2026 · Ist der Volltest eines Bündels rot, rechnen die Hälften beim
+- **Verbessert:** Ist der Volltest eines Bündels rot, rechnen die Hälften beim Teilen nur noch die roten Testmodule – kein zweiter Volltest zur Fehlersuche.
+
 ## 1.218.0 – 05.12.2026 · Gebündelte Pakete
 - **Neu:** Vor jeder Prüfbitte läuft ein Kurztest, den die AMW aus den geänderten Dateien zusammenstellt – in wenigen Minuten statt eines Gesamtlaufs.
 - **Verbessert:** Teststufen 3a/4: Datei→Tests-Karte (welche Testmodule prüfen eine Datei)
