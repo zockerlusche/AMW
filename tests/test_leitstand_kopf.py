@@ -50,6 +50,23 @@ class Kopf(Rundgang):
             self.oeffnen("start", FERTIG + " && document.querySelector('.ls-kopf .ls-wort')")
             self.assertEqual(self.tab.js("document.querySelector('.ls-kopf .ls-wort').textContent.trim()"), "Pause")
 
+    def test_a2430_knoepfe_bleiben_stehen(self):
+        """A2430 (TL #40181, Marcel 12:24): wechselt der Zustand (kein Wort, Pause, Wochenlimit, Halt), bleiben die Knöpfe und die
+        Höhe des Kopfs stehen – der Platz fürs Zustandswort ist fest reserviert (TH156 Regel 10)."""
+        lage = ("(() => { const k = document.querySelector('.ls-kopf'); return [k.getBoundingClientRect().height,"
+                " ...[...k.querySelectorAll('.ls-knoepfe button')].map(b => { const r = b.getBoundingClientRect(); return [r.left, r.top, r.width]; })]; })()")
+        for g in ("pc", "handy"):
+            self.groesse(g)
+            self.oeffnen("start", FERTIG)
+            self.stabil("document.querySelector('.ls-zahlen:not(.platz)')", ruhe=1)
+            self.assertFalse(self.tab.js("!!document.querySelector('.ls-kopf .ls-wort')"), g)
+            leer = self.tab.js(lage)
+            for zustand, halt in (("pause", False), ("limit", False), ("wartung", False), (None, True)):
+                self.tab.js(f"document.querySelector('.ls-wort-platz').replaceChildren(lsWort({{ halt: {'[1]' if halt else '[]'} }},"
+                            f" {{ zustand: {zustand!r} }})); true".replace("None", "null"))
+                self.assertTrue(self.tab.js("!!document.querySelector('.ls-kopf .ls-wort')"), (g, zustand))
+                self.assertEqual(self.tab.js(lage), leer, (g, zustand, halt))
+
     def test_warnungen_als_werte_leer_unsichtbar(self):
         self.groesse("pc")
         self.oeffnen("start", FERTIG)
