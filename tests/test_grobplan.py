@@ -175,6 +175,8 @@ class Abschliessen(Grund):
 
     def test_tagesgrenze(self):
         self.frei()
+        with mock.patch.dict(os.environ, {"AMW_PLANER_AUS": "1"}):                       # Konzept abgeschlossen, ohne Planer
+            grobplan.abschliessen(self.con, self.pid, kern.ENTWICKLER)
         kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, planer_tagesgrenze_usd=1)
         grobplan.entwurf_eintragen(self.con, self.pid, 1, None, modell="opus", usd=1.5, fehler="weg")   # kostete heute schon
         self.assertEqual(planer.heute_usd(self.con, self.pid), 1.5)                           # gemeinsame Grenze der Planer
