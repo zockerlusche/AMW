@@ -1824,7 +1824,7 @@ def frage_ueber(con, pid, fid):
 
 
 def frage_neu(con, pid, von, an, kurz, optionen, empfehlung=None, grund=None, worum=None, fundstellen=None,
-              aufgabe_id=None, blockiert=False, folge_von=None, geprueft=None, pruefen=True, buendel=None):
+              aufgabe_id=None, blockiert=False, folge_von=None, geprueft=None, pruefen=True, buendel=None, fix=None):
     zu_zustaendig = an in ZUSTAENDIG                 # Frage an die Federführung der Aufgabe – gespeichert wie eine an den Lead
     if zu_zustaendig:
         if not aufgabe_id:
@@ -1832,7 +1832,19 @@ def frage_neu(con, pid, von, an, kurz, optionen, empfehlung=None, grund=None, wo
         an = "tl"
     """optionen: Liste von (kenn, text). Empfehlung muss eine der Kennungen sein.
     geprueft: was der Fragesteller in Beschlüssen/Fragen/Regeln geprüft hat – Pflicht bei Fragen an den Entwickler;
-    findet die AMW Treffer, muss es mindestens einen nennen. pruefen=False: Fragen, die die AMW selbst stellt."""
+    findet die AMW Treffer, muss es mindestens einen nennen. pruefen=False: Fragen, die die AMW selbst stellt.
+    fix (A2447): Aufgaben-Nummern – eine Fix-Frage; antwortet der Mensch mit Option A, gehen sie als Fix live (ohne Optionen setzt die
+    AMW A=Ja/B=Nein selbst)."""
+    if fix:
+        from . import buendel_auslieferung
+        fix = [int(str(x).strip().lstrip("Aa")) for x in fix]
+        for x in fix:
+            if not con.execute("SELECT 1 FROM aufgabe WHERE id = ? AND projekt_id = ?", (x, pid)).fetchone():
+                raise AmwFehler(f"A{x} gibt es in diesem Projekt nicht – Fix-Frage nur zu eigenen Paketen")
+        optionen = list(optionen) or list(buendel_auslieferung.FIX_OPTIONEN)
+        if buendel_auslieferung.FIX_OPTION not in [k for k, _ in optionen]:
+            raise AmwFehler(f"Fix-Frage: die Option {buendel_auslieferung.FIX_OPTION} gibt den Fix frei – ohne --option setzt die AMW"
+                            " Ja/Nein selbst")
     for k, t in optionen:               # sonst steht der ganze Satz in der schmalen Kennungs-Spalte
         if not OPTION_KENN.fullmatch(k or "") or not (t or "").strip():
             raise AmwFehler(f"Option „{(k or '')[:40]}“: Form --option \"A=Text\" – Kürzel (A, B, V0 …), dann = und der Text")
@@ -1872,6 +1884,9 @@ def frage_neu(con, pid, von, an, kurz, optionen, empfehlung=None, grund=None, wo
                                                             ensure_ascii=False),
                            empfehlung=empfehlung, grund=grund, fundstellen=fundstellen, aufgabe_id=aufgabe_id,
                            blockiert=int(blockiert), folge_von=folge_von, geprueft=(geprueft or "").strip() or None)
+        if fix:                                      # A2447: Fix-Frage – die Antwort des Menschen gibt frei (frage_antworten)
+            from . import buendel_auslieferung
+            buendel_auslieferung.fix_frage_merken(con, pid, fid, fix)
         if an == "tl":
             ziel = (zustaendig(con, pid, aufgabe_id) if zu_zustaendig else None) or lead(con, pid)
             if ziel:
@@ -2000,6 +2015,17 @@ def frage_antworten(con, pid, fid, antwort_art, antwort, kanal, von=ENTWICKLER, 
         con.execute("UPDATE empfang SET status = 'erledigt', erledigt_utc = ? WHERE agent = ? AND status != 'erledigt'"
                     " AND nachricht_id IN (SELECT nachricht_id FROM frage_verlauf WHERE frage_id = ? AND nachricht_id IS NOT NULL)",
                     (t, von, fid))
+    if status == "beantwortet" and antwort_art == "option":   # A2447: Fix-Frage – Fix-Option des Menschen gibt die Pakete frei
+        from . import buendel_auslieferung
+        frei, nicht = buendel_auslieferung.fix_aus_antwort(con, pid, fid, von, roh)
+        if frei or nicht:
+            text = "; ".join([f"A{x} als Fix freigegeben – die nächste Runde liefert es allein aus" for x in frei]
+                             + [f"A{x} kein Fix: {g}" for x, g in nicht])
+            ziel = f["von"] if f["von"] not in (von, "AMW") else lead(con, pid)
+            if ziel:
+                with db.schreiben(con):
+                    _posten(con, pid, "AMW", ziel, "info", f"F{fid}: {text}"[:200], text=text if len(text) > 190 else None,
+                            aufgabe_id=f["aufgabe_id"], bezug=f"F{fid}")
     if status == "beantwortet":                      # A2021: gebündelte Fragen bekommen dieselbe Antwort – ihr Fragesteller wird geweckt
         for n in frage_gebuendelt(con, pid, fid):
             if con.execute("SELECT 1 FROM frage WHERE id = ? AND status = 'offen'", (n,)).fetchone():

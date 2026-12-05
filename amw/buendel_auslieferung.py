@@ -491,13 +491,71 @@ def nacht_faellig(con, pid, jetzt):
 
 def fix_freigeben(con, pid, von, aid):
     """A2438 (B2993 Punkt 5): der Mensch gibt ein Paket aus dem Sammelstand als Fix frei – die nächste Runde liefert es allein aus."""
-    from . import buendel_zusammensetzen
     if von != kern.ENTWICKLER:
         raise kern.AmwFehler("Einen Fix gibt nur der Mensch frei (amw freigabe fix A… --von Entwickler)")
+    _fix_eintragen(con, pid, von, aid, f"Fix-OK {kern.entwickler_name(con, pid)} (Terminal)")
+
+
+def _fix_eintragen(con, pid, von, aid, protokoll):
+    """Das Fix-OK für A<aid> festhalten (die nächste Runde stößt es an) – nur aus dem Sammelstand. protokoll: wer, über welchen Weg."""
+    from . import buendel_zusammensetzen
     if aid not in {p["id"] for p in buendel_zusammensetzen.kandidaten(con, pid)}:
         raise kern.AmwFehler(f"A{aid} ist nicht im Sammelstand (grün und Merge-OK) – erst dann als Fix")
     with db.schreiben(con):
-        db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=von, art=FIX, aufgabe_id=aid, text="")
+        db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=von, art=FIX, aufgabe_id=aid, text=protokoll)
+
+
+# A2447 (B2995, Marcel W2598): Fix-OK ohne Terminal – (1) Antwort des Menschen auf eine Fix-Frage unter „Fragen“ (alle Projekte),
+# (2) im Projekt AMW der Lead mit einem jungen Wortlaut des Menschen als Beleg
+FIX_FRAGE, FIX_OPTION, WORTLAUT_FRIST_H = "buendel_fix_frage", "A", 24
+FIX_OPTIONEN = [(FIX_OPTION, "Ja – jetzt als Fix live (Kurztest, ohne Volltest)"), ("B", "Nein – nachts mit dem Volltest")]
+
+
+def fix_frage_merken(con, pid, fid, aids):
+    """Gehört in die Transaktion von kern.frage_neu: F<fid> ist eine Fix-Frage für diese Pakete."""
+    db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=FIX_FRAGE,
+                 text=json.dumps({"frage": fid, "aufgaben": list(aids), "option": FIX_OPTION}))
+
+
+def fix_aus_antwort(con, pid, fid, von, option):
+    """Der Mensch hat F<fid> mit `option` beantwortet: ist es eine Fix-Frage und die Fix-Option, jedes Paket als Fix freigeben.
+    → ([frei], [(aid, grund)]). Ein Paket außerhalb des Sammelstands bekommt kein Fix – das steht in der Antwort an den Fragesteller."""
+    from . import rechte
+    if not rechte.ist_mensch(von):
+        return [], []
+    r = con.execute("SELECT text FROM plan_ereignis WHERE projekt_id = ? AND art = ? AND text LIKE ? ORDER BY id DESC LIMIT 1",
+                    (pid, FIX_FRAGE, f'{{"frage": {int(fid)},%')).fetchone()
+    d = json.loads(r[0]) if r else {}
+    if not d or option != d.get("option"):
+        return [], []
+    frei, nicht = [], []
+    for aid in d.get("aufgaben") or []:
+        try:
+            _fix_eintragen(con, pid, von, int(aid), f"Fix-OK {kern.entwickler_name(con, pid)} (Fragen F{fid})")
+            frei.append(int(aid))
+        except kern.AmwFehler as e:
+            nicht.append((int(aid), str(e)))
+    return frei, nicht
+
+
+def fix_freigeben_lead(con, pid, von, aid, wortlaut):
+    """Nur im Projekt AMW: der Lead gibt einen Fix frei, belegt mit einem Wortlaut des Menschen (W<nr>, dieses Projekt, < 24 h)."""
+    from . import buendel, rechte
+    if not buendel.ist_amw(con, pid):
+        raise kern.AmwFehler("Fix-OK über den Lead mit Wortlaut gibt es nur im Projekt AMW – sonst: Fix-Frage unter „Fragen“"
+                             " (amw frage neu … --fix A…) oder der Mensch selbst (amw freigabe fix A… --von Entwickler)")
+    if rechte.ist_mensch(von) or not kern.ist_lead(con, pid, von):
+        raise kern.AmwFehler("Fix-OK mit Wortlaut gibt nur der Lead des Projekts AMW")
+    m = re.fullmatch(r"[Ww]?(\d+)", str(wortlaut or "").strip())
+    if not m:
+        raise kern.AmwFehler("Fix-OK über den Lead braucht den Wortlaut des Menschen als Beleg: --wortlaut W<nr>")
+    w = con.execute("SELECT id, zeit_utc FROM wortlaut WHERE id = ? AND projekt_id = ?", (int(m.group(1)), pid)).fetchone()
+    if not w:
+        raise kern.AmwFehler(f"W{m.group(1)} gibt es im Projekt AMW nicht – nur ein Wortlaut des Menschen aus diesem Projekt belegt das OK")
+    alter_h = (time.time() - db.utc_sek(w["zeit_utc"])) / 3600
+    if alter_h > WORTLAUT_FRIST_H:
+        raise kern.AmwFehler(f"W{w['id']} ist älter als {WORTLAUT_FRIST_H} h ({alter_h:.0f} h) – für einen Fix zählt nur ein frisches OK")
+    _fix_eintragen(con, pid, von, aid, f"Fix-OK {kern.entwickler_name(con, pid)} (über {von}, W{w['id']})")
 
 
 def fix_offen(con, pid, bereit):
