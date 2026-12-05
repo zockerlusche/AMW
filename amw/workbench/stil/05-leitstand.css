@@ -126,7 +126,9 @@ button.ls-kz:hover { border-color: var(--linie2); }
 /* A2371 (Leitstand neu 1/4, D2646 Fassung 6): Kopf mit drei Knöpfen und Zustandswort nur bei Störung; Warnungen als Werte;
    „Für dich“ als Zeile; Zahlen-Zeile mit 5 Werten – kompakt, jede Zeile mit fester Höhe (TH156 Regel 10) */
 .ls-kopf { display: flex; align-items: center; gap: 10px; margin-left: auto; flex-wrap: wrap; }
-.ls-wort { font: 600 13px var(--titel); letter-spacing: .06em; color: var(--rot); }
+/* A2430 (TL #40181): fester Platz fürs Zustandswort – kommt oder geht ein Wort, rücken die Knöpfe nicht (TH156 Regel 10) */
+.ls-wort-platz { display: inline-flex; align-items: center; justify-content: flex-end; flex: none; width: 9em; min-height: 1.6em; font: 600 13px var(--titel); white-space: nowrap; overflow: hidden; }
+.ls-wort { font: 600 13px var(--titel); letter-spacing: .06em; color: var(--rot); overflow: hidden; text-overflow: ellipsis; }
 .ls-wort[data-zustand="pause"], .ls-wort[data-zustand="wartung"] { color: var(--bernstein); }
 .ls-knoepfe { display: flex; gap: 6px; flex-wrap: wrap; }
 .ls-knoepfe button { background: none; border: 1px solid var(--linie2); color: var(--tinte); border-radius: 3px; padding: 6px 12px; font: 600 12.5px var(--titel); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
@@ -141,7 +143,7 @@ button.ls-kz:hover { border-color: var(--linie2); }
 .ls-zahlen b { display: block; font: 600 17px var(--titel); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ls-zahlen span { display: block; font-size: 12.5px; line-height: 1.45; min-height: 1.45em; color: var(--leise); white-space: nowrap; }   /* feste Höhe: der Platz springt nicht */
 @media (max-width: 760px) {
-  .ls-kopf { margin-left: 0; width: 100%; } .ls-knoepfe { width: 100%; } .ls-knoepfe button { flex: 1; padding: 7px 4px; }
+  .ls-kopf { margin-left: 0; width: 100%; } .ls-wort-platz { width: 100%; } .ls-knoepfe { width: 100%; } .ls-knoepfe button { flex: 1; padding: 7px 4px; }
   .ls-zahlen { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 14px; }
   .ls-zahlen b { font-size: 15px; }
   .ls-zahlen span { white-space: normal; min-height: 2.9em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
