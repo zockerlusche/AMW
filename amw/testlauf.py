@@ -314,6 +314,8 @@ def kurz_plan(geaendert, wurzel=".", dauern=None, budget_s=None, prozesse=1, vor
     Immer: Wächter/Immer-Tests, geänderte/neue Testmodule, alle Treffer von Dateien außerhalb amw/*.py und die direkten Tests eines
     geänderten Moduls amw/<x>.py (Name nennt x). Die übrigen Treffer der Karte (Import, Name im Text) nach Dauer aufsteigend, solange
     die geschätzte Summe auf `prozesse` verteilt (× KURZ_ANTEIL) im Budget bleibt; ohne budget_s alle (wie A2440)."""
+    if not os.path.isdir(os.path.join(wurzel, TESTS)):  # Projekt ohne Python-Tests (z. B. nur .gd): keine Auswahl – wie vor A2443
+        return [], []
     pfade = dict(module(wurzel))
     g = [x.replace("\\", "/") for x in geaendert]
     py = [d for d in g if d.startswith("amw/") and d.endswith(".py") and d.count("/") == 1]
