@@ -123,6 +123,18 @@ class Abnahme(unittest.TestCase):
         dokumente.ablegen(self.con, self.pid, "CC1", self.datei("x.html", "<html>x</html>"), art="mockup", aufgabe=b)
         self.assertEqual(self.con.execute("SELECT count(*) FROM frage").fetchone()[0], 0)
 
+    def test_offene_punkte_als_nummerierte_liste(self):
+        """TL #40032 (2): offene Fragen des Agenten zur selben Aufgabe stehen nummeriert in der Abnahme-Frage."""
+        f1 = kern.frage_neu(self.con, self.pid, "CC1", "entwickler", "Begleiter auf allen Schritten?", [("A", "ja"), ("B", "nein")],
+                            "A", "weil", aufgabe_id=self.a, pruefen=False)
+        f2 = kern.frage_neu(self.con, self.pid, "CC1", "entwickler", "Farbe der Freigabe?", [("A", "grün"), ("B", "blau")],
+                            "A", "weil", aufgabe_id=self.a, pruefen=False)
+        self.warten()
+        self.mockup()
+        g = [r for r in self.fragen() if r["von"] == "AMW"][0]["grund"]
+        self.assertIn(f"1) F{f1} Begleiter auf allen Schritten?", g)
+        self.assertIn(f"2) F{f2} Farbe der Freigabe?", g)
+
     def test_echter_weg_ueber_den_befehl(self):
         self.warten()
         did = self.mockup()

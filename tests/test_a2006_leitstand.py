@@ -78,6 +78,8 @@ class AlsNaechstes(Grund):
         ohne = self.paket("Ohne Meilenstein", "CC2")
         fid = kern.frage_neu(self.con, self.pid, "TL", "entwickler", "Welche Farbe?", [("A", "rot")], "A", "weil", geprueft="keine Treffer")
         wartegrund.anlegen(self.con, self.pid, "TL", mensch, "Entwickler")
+        abnahme = kern.frage_neu(self.con, self.pid, "AMW", "entwickler", "Mockup abnehmen?", [("A", "Abnehmen"), ("B", "Ändern")], "A",
+                                 "weil", aufgabe_id=mensch, pruefen=False)       # A2420: die Zeile verweist auf die offene Frage
         wartegrund.anlegen(self.con, self.pid, "TL", frage, f"F{fid}")
         wartegrund.anlegen(self.con, self.pid, "TL", termin, "Monitor: Endbewertung nach dem 28.11.")
         with db.schreiben(self.con):
@@ -92,6 +94,7 @@ class AlsNaechstes(Grund):
         self.assertEqual({k: (v["wartet_mensch"], v["wartet_grund"]) for k, v in je.items()},
                          {f"A{frei}": (False, None), f"A{mensch}": (True, None), f"A{frage}": (True, None),
                           f"A{termin}": (False, "Endbewertung nach dem 28.11."), f"A{pruefung}": (False, f"pruefung:P{pid_p}"), f"A{agent}": (False, "TL")})
+        self.assertEqual({k: v["wartet_frage"] for k, v in je.items() if v["wartet_mensch"]}, {f"A{mensch}": abnahme, f"A{frage}": fid})
 
 
 class Obergrenze(_tld.Leistung):
