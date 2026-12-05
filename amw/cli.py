@@ -872,6 +872,8 @@ def _einstufung(a, kurz=None):
                              f" – ohne nur bei --art {'/'.join(OHNE_ABNAHME_BEFEHL)}. Nichts angelegt.")
     art = getattr(a, "paket", None) or ("p" if planer.p_vorgabe({"groesse": a.groesse, "art": a.art, "abnahme_befehl": a.pruefbefehl,
                                                 "bereiche": a.dateien}) and (a.dateien or "").strip() else "agent")
+    if ohne and kurz and art == "p" and not getattr(a, "paket", None):
+        art = "agent"                                # A2440: ohne eigene Abnahme kein p – interaktiv mit dem Kurztest (Grund nötig)
     if art != "p" and a.art not in GRUND_DURCH_ART and "interaktiv, grund:" not in (a.auftrag or "").lower():
         raise kern.AmwFehler(f"Die Aufgabe würde {art} (interaktiv), aber der Auftrag nennt keinen Grund. Entweder p: --paket p mit"
                              " --pruefbefehl … und --dateien … (Bereiche) – oder den Grund in den Auftrag schreiben („Interaktiv, Grund: …“,"
