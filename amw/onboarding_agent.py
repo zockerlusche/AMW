@@ -1375,6 +1375,9 @@ def api(con, pid, weg, daten):
             bestand_uebernehmen(con, z, daten.get("projektordner") or z["felder"].get("projektordner"),
                                 daten.get("arbeitsordner") or arbeitsordner_vorschlag(z["felder"].get("projektordner")),
                                 daten.get("git_name"), daten.get("git_email"))
+            u = z["uebernahme"]                        # im Chat wie im Mockup: der Klick und das Ergebnis in einer Zeile
+            z["verlauf"] += [{"wer": "mensch", "text": str(daten.get("text") or "Ja, übernehmen")[:80], "zeit_utc": _jetzt()},
+                             {"wer": "amw", "text": f"Bestand übernommen · {u['dateien']} Dateien · Commit {u['commit']}", "zeit_utc": _jetzt()}]
         else:
             lage = ordner_lage(z.get("ordner"), z["felder"].get("projektordner"))
             if not lage or lage["art"] != "anders":

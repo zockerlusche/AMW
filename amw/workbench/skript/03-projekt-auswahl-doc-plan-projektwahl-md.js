@@ -133,6 +133,7 @@ function projektNeuDialog() {
   const feld = (b, x, h) => el("div", { class: "feld" }, el("label", {}, b), el("div", {}, x, h ? el("div", { class: "sehrleise", style: "font-size:12px;margin-top:2px" }, h) : null));
   const name = el("input", { maxlength: 60, autocomplete: "off" }), ordner = el("input", { placeholder: t("np_ordner_ph"), autocomplete: "off" });
   const lead = el("input", { value: "TL", maxlength: 30 }), agenten = el("input", { value: "CC1,CC2" });
+  const arbeitsordner = el("input", { id: "np-arbeitsordner", placeholder: t("np_ordner_ph"), autocomplete: "off" });   /* A2406 */
   /* A2335: den Windows-Dialog „Ordner auswählen“ öffnet der Dienst auf dem PC; Abbrechen ändert nichts, das Feld bleibt die Alternative */
   const ordnerOffen = el("div", { class: "sehrleise np-ordner-offen", hidden: true }, t("np_ordner_offen"));
   const ordnerKnopf = el("button", { class: "knopf", type: "button", id: "np-ordner-waehlen", onclick: async () => {
@@ -221,6 +222,8 @@ function projektNeuDialog() {
         if (f.name) name.value = f.name;
         if (f.beschreibung) besch.value = f.beschreibung;
         if (f.projektordner) ordner.value = f.projektordner;
+        if (f.arbeitsordner) arbeitsordner.value = f.arbeitsordner;   /* A2406: Arbeitsordner, Sitzung (Themen-Entwurf) */
+        obSid = f.onboarding || null; obThemen = f.themen || [];
         obKennung = f.kennung || ""; obSprache = f.sprache || "";   /* A2342: gehen beim Anlegen mit */
         agentZu(); weg = "agent"; beschFeld.hidden = false; zeigen(0);
         agentFertig = fertig; } });
@@ -228,7 +231,7 @@ function projektNeuDialog() {
     hg.querySelector(".dialog").classList.add("npw-breit");
     kasten.append(ob);
   };
-  let agentFertig = null, obWeg = null, obKennung = "", obSprache = "";
+  let agentFertig = null, obWeg = null, obKennung = "", obSprache = "", obSid = null, obThemen = [];
   const agentZu = () => { ob?.remove(); ob = null; unten.hidden = false; hg.querySelector(".dialog").classList.remove("npw-breit"); };
   const grund = () => regeln.value === "grund" && vorl;
   const gueltig = i => i === 0 ? !!name.value.trim() : i === 1 ? !!ordner.value.trim() : i === 3 ? !(grund() && !gewaehlt().length) : true;
@@ -242,13 +245,15 @@ function projektNeuDialog() {
     ...(weg === "bestand" ? [[t("npw_beschreibung"), besch.value.trim() || "–"],
       [t("npw_konzept"), kpfad.value.trim() + " → konzept/" + kpfad.value.trim().split(/[\\/]/).pop()]] : []),
     [t("e_farbe"), t("farbe_" + frb.value)], [t("np_ordner"), ordner.value.trim()],
+    ...(arbeitsordner.value.trim() ? [[t("np_arbeitsordner"), arbeitsordner.value.trim()]] : []),
+    ...(weg === "agent" && obThemen.length ? [[t("npw_themen"), el("ol", { class: "npw-themen" }, obThemen.map(n => el("li", {}, n)))]] : []),
     [t("np_lead"), lead.value.trim() ? lead.value.trim() + (leadChat.checked ? " · " + t("np_lead_chat") : "") : t("npw_lead_du")],
     [t("np_agenten"), agenten.value.trim() || "–"], [t("np_rechte"), rechte.selectedOptions[0]?.textContent || ""],
     [t("np_regeln"), (regeln.selectedOptions[0]?.textContent || "") + (grund() ? " · " + t("np_rw_zahl", { a: gewaehlt().length, b: vorl.vorlage.regeln.length }).split(" – ")[0] : "")]]
     .flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]));
   const inhalt = {
     grund: [feld(t("np_name"), name), beschFeld, feld(t("e_farbe"), frb)],
-    ordner: [feld(t("np_ordner"), ordner)],
+    ordner: [feld(t("np_ordner"), ordner), feld(t("np_arbeitsordner"), arbeitsordner, t("np_arbeitsordner_h"))],
     team: [feld(t("np_lead"), lead, t("np_lead_h")),                /* A2334 (W2514): ohne Textblöcke und interne Begriffe */
       feld(t("np_lead_chat"), el("label", { style: "display:flex;gap:8px;align-items:center" }, leadChat, t("np_lead_chat_l"))),
       feld(t("np_agenten"), agenten, t("np_agenten_h")), feld(t("np_rechte"), rechte)],
@@ -273,7 +278,8 @@ function projektNeuDialog() {
       const r = await schicken("/api/projekt/neu", { name: name.value.trim(), ordner: ordner.value.trim(), lead: lead.value.trim(),
         agenten: agenten.value, lead_chat: leadChat.checked, rechte: rechte.value, farbe: frb.value,
         ...(weg === "bestand" ? { konzept_pfad: kpfad.value.trim() } : {}), beschreibung: besch.value.trim(),
-        ...(weg === "agent" ? { kennung: obKennung, sprache: obSprache } : {}),
+        ...(weg === "agent" ? { kennung: obKennung, sprache: obSprache, ...(obSid ? { onboarding: obSid } : {}) } : {}),
+        arbeitsordner: arbeitsordner.value.trim(),
         regeln_von: regeln.value.startsWith("kopie:") ? regeln.value.slice(6) : "",
         ...(g ? { regelwerk: { sprache, auswahl: gewaehlt().map(x => x.nr),      /* eigener Wortlaut nur, wo er geändert wurde */
           texte: Object.fromEntries(gewaehlt().filter(x => wortlaut[x.nr].value.trim() !== regeltext(x)).map(x => [x.nr, wortlaut[x.nr].value.trim()])) } } : {}) });

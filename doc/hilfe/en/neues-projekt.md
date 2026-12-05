@@ -32,6 +32,18 @@ With “Choose folder …” next to the field: the AMW opens the normal Windows
 ### Do I need a Git repository?
 Not for AMW. Recommended for code: an agent closes tasks with evidence – a commit, file:line or a follow-up task.
 
+### My existing files are in another folder – what now?
+If you choose “From existing material”, the AMW suggests the project folder next to them (F:\Game-Work becomes F:\Game). If it is empty, the right side shows “Take over the existing files?”: one click on “Yes, take over” copies the files (the originals stay as they are), creates a Git repository, sets name and email for this repository only (from your Git profile, otherwise you enter them in the box), adds .gitattributes for line endings, makes the first commit and creates the empty working folder for the agents. A project folder that already contains something is never filled: if it differs from the existing files, the wizard asks whether it already is the project or whether you pick another one.
+
+### What is the agents' working folder?
+A separate empty folder next to the project folder (suggestion: “<project folder>-Arbeit”). The AMW creates the agents' workspaces in it. It is never inside the existing files, never inside the project folder and never on the system drive.
+
+### What happens to the topics from the review?
+The topics the agent confirmed with you while reviewing the files are created as a draft in the project, with text and the places where they were found. You release them under Project path › Topics.
+
+### Large images in the existing files?
+The agent looks at images over 1.5 MB in a reduced size. For that the service uses the Pillow library (source: PyPI, licence MIT-CMU/HPND) if it is installed in the service's Python. Without it, such images stay “listed only”.
+
 ### Where are the Claude Code sessions?
 The agents work in the project folder. Claude Code keeps the history in your user folder under .claude\projects, per folder. In the Workbench: tile › Conversation.
 

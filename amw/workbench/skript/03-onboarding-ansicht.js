@@ -87,6 +87,82 @@ function onboardingAnsicht(weg, { zurueck, weiter, abbrechen, co = null }) {
   const felderBauen = m => {
     maske = m;
     rechts.replaceChildren(...m.flatMap(s => [el("h4", {}, obWort(s.titel)), ...s.felder.map(feldBauen)]), themenKasten);
+    felder.projektordner?.kasten.querySelector(":scope > div").append(poHinweis);
+    felder.projektordner?.kasten.after(arbeitFeld, uebKasten, uebFertig);
+  };
+
+  /* --- A2406 (D2816, Marcel B2987): Bestand übernehmen in einem Schritt -------------------------------------------------
+     Unter dem Projektordner: Hinweis (Vorschlag aus dem Bestand · leer), der Arbeitsordner der Agenten („<Projektordner>-Arbeit“,
+     eigener leerer Ordner) und – liegt der Bestand woanders und ist der Projektordner leer – der Kasten „Bestand übernehmen?“ mit
+     den sechs Schritten und Ja/Nein. Ist der Projektordner nicht leer und weicht ab, fragt der Chat nach (1 = er ist das Projekt). */
+  const poHinweis = el("div", { class: "ob-hinweis-v", hidden: true });
+  const arbeit = el("input", { id: "ob-f-arbeitsordner", autocomplete: "off", placeholder: t("np_ordner_ph") });
+  let arbeitEigen = false;
+  arbeit.addEventListener("input", () => { arbeitEigen = true; });
+  const arbeitFeld = el("div", { class: "feld ob-feld", "data-feld": "arbeitsordner" },
+    el("label", { for: arbeit.id }, t("np_arbeitsordner")),
+    el("div", {}, el("div", { class: "ob-ordner-zeile" }, arbeit, el("button", { class: "knopf ob-ordner-k", type: "button", onclick: async () => {
+      const p = await ordnerDialog({ name: { de: t("np_arbeitsordner") } }, arbeit.value.trim()); if (p) { arbeit.value = p; arbeitEigen = true; zeichnen(z); } } },
+      t("np_ordner_waehlen"))), el("div", { class: "ob-hinweis-v" }, t("np_arbeitsordner_h"))));
+  const idName = el("input", { autocomplete: "off", "aria-label": t("ob_ue_name"), placeholder: t("ob_ue_name") });
+  const idMail = el("input", { autocomplete: "off", type: "email", "aria-label": t("ob_ue_email"), placeholder: t("ob_ue_email") });
+  const idFehlt = el("span", { class: "ob-id-h" }, t("ob_ue_fehlt"));
+  const uebLage = el("p", { class: "ob-ueb-lage" }), uebKopie = el("li", {}), uebArbeit = el("li", {});
+  let uebNein = false;
+  const uebJa = el("button", { class: "knopf haupt", type: "button", onclick: async () => {
+    if (!z || warten) return;
+    uebJa.disabled = true;
+    try {
+      zeichnen(await api("uebernahme", { projektordner: felder.projektordner.x.value.trim(), arbeitsordner: arbeit.value.trim(),
+        git_name: idName.value.trim(), git_email: idMail.value.trim(), text: t("ob_ue_ja") }));
+    } catch (e) { toast(t("fehler", { x: e.message }), true); }
+    uebJa.disabled = false; } }, t("ob_ue_ja"));
+  const uebKasten = el("div", { class: "karte ob-ueb", hidden: true },
+    el("h4", {}, t("ob_ue_titel")), uebLage,
+    el("ol", {}, uebKopie, el("li", {}, t("ob_ue_s2")),
+      el("li", {}, t("ob_ue_s3"), el("div", { class: "ob-id" }, idName, idMail, idFehlt)),
+      el("li", {}, t("ob_ue_s4")), el("li", {}, t("ob_ue_s5")), uebArbeit),
+    el("div", { class: "aktionen" }, uebJa, el("button", { class: "knopf", type: "button", onclick: () => { uebNein = true; zeichnen(z); } }, t("ob_ue_nein"))));
+  const uebListe = el("ol", { class: "ob-ueb-fertig" });
+  const uebFertig = el("div", { class: "karte ob-ueb ok", hidden: true }, el("h4", {}, t("ob_ue_fertig")), uebListe);
+  let abweichKasten = null, abweichFuer = "";
+  const abweichBauen = (lage, p) => el("div", { class: "ob-abweich" },
+    el("div", { class: "ob-nachricht ob-amw" }, t("ob_ue_anders", { p, x: lage.inhalt.join(", "), b: z.ordner })),
+    el("div", { class: "ob-angebot", "data-art": "abweich" }, el("div", { class: "ob-angebot-k" },
+      el("button", { class: "knopf ob-wahl-k", type: "button", "data-wahl": "1", onclick: async () => {
+        try { zeichnen(await api("projektordner_gilt")); } catch (e) { toast(t("fehler", { x: e.message }), true); } } }, t("ob_ue_anders_1", { p })),
+      el("button", { class: "knopf ob-wahl-k", type: "button", "data-wahl": "2", onclick: async () => {
+        const n = await ordnerDialog(felder.projektordner.b, ""); if (n) { felder.projektordner.x.value = n; setzen("projektordner", n); } } }, t("ob_ue_anders_2")))));
+  const uebZeichnen = () => {
+    const lage = z.ordner_lage, p = z.felder.projektordner || "", co = alsCo();
+    if (!arbeitEigen && arbeit.value !== (z.arbeitsordner || "") && document.activeElement !== arbeit) arbeit.value = z.arbeitsordner || "";
+    if (arbeitFeld.hidden !== co) arbeitFeld.hidden = co;
+    arbeit.readOnly = co || !!z.uebernahme;
+    const hinweis = co || !lage ? "" : [z.projektordner_vorschlag ? t("ob_ue_vorschlag") : "", lage.art === "leer" ? t("ob_ue_leer")
+      : lage.art === "anders" ? t("ob_ue_nicht_leer", { x: lage.inhalt.join(", ") }) : ""].filter(Boolean).join(" · ");
+    if (poHinweis.textContent !== hinweis) poHinweis.textContent = hinweis;
+    if (poHinweis.hidden === !!hinweis) poHinweis.hidden = !hinweis;
+    poHinweis.classList.toggle("ob-hinweis-warn", lage?.art === "anders");
+    const anbieten = !co && !uebNein && !z.uebernahme && lage?.art === "leer";
+    if (uebKasten.hidden === anbieten) uebKasten.hidden = !anbieten;
+    if (anbieten) {
+      uebLage.textContent = t("ob_ue_lage", { b: z.ordner, p });
+      uebKopie.textContent = t("ob_ue_s1", { n: lage.dateien });
+      uebArbeit.textContent = t("ob_ue_s6", { x: arbeit.value.trim() || "–" });
+      const g = z.git || {};
+      if (!idName.value && g.name && document.activeElement !== idName) idName.value = g.name;
+      if (!idMail.value && g.email && document.activeElement !== idMail) idMail.value = g.email;
+      idName.classList.toggle("fehlt", !g.name); idMail.classList.toggle("fehlt", !g.email);
+      idFehlt.hidden = !!(g.name && g.email);
+    }
+    const fertig = !!z.uebernahme && !co;
+    if (uebFertig.hidden === fertig) uebFertig.hidden = !fertig;
+    if (fertig && uebListe.childElementCount !== z.uebernahme.schritte.length)
+      uebListe.replaceChildren(...z.uebernahme.schritte.map(s => el("li", {}, s)));
+    const nachfragen = !co && lage?.art === "anders" && !z.projektordner_gilt;
+    if (nachfragen && (!abweichKasten || abweichFuer !== p)) { abweichKasten?.remove(); abweichKasten = abweichBauen(lage, p); abweichFuer = p; }
+    if (!nachfragen && abweichKasten) { abweichKasten.remove(); abweichKasten = null; abweichFuer = ""; }
+    if (abweichKasten && abweichKasten.nextElementSibling !== denkt) denkt.before(abweichKasten);   /* bleibt unter der jüngsten Nachricht */
   };
   const themenZeichnen = l => {                                   /* A2342: an Ort und Stelle – je Thema eine Zeile, nie neu aufgebaut */
     if (themenKasten.hidden === !!l.length) themenKasten.hidden = !l.length;
@@ -177,6 +253,7 @@ function onboardingAnsicht(weg, { zurueck, weiter, abbrechen, co = null }) {
     }
     if (rechts.classList.contains("ob-co") !== alsCo()) rechts.classList.toggle("ob-co", alsCo());
     themenZeichnen(z.themen || []);
+    if (maske.length) uebZeichnen();
     kosten.textContent = z.kosten_usd ? t("ob_kosten", { x: z.kosten_usd.toFixed(2), g: z.grenze_usd }) : "";
     laeuft(warten || !!z.laeuft);
     if (unten) verlauf.scrollTop = verlauf.scrollHeight;
@@ -227,7 +304,8 @@ function onboardingAnsicht(weg, { zurueck, weiter, abbrechen, co = null }) {
     el("button", { class: "knopf", type: "button", onclick: abbrechen }, t("abbrechen")))
   : el("div", { class: "aktionen ob-aktionen" },
     el("button", { class: "knopf", type: "button", onclick: zurueck }, t("npw_zurueck")),
-    el("button", { class: "knopf haupt", type: "button", onclick: () => weiter(z ? z.felder : {}, neuBeginnen) }, t("ob_weiter")),
+    el("button", { class: "knopf haupt", type: "button", onclick: () => weiter(z ? { ...z.felder, arbeitsordner: arbeit.value.trim(), onboarding: z.id,   /* A2406 */
+      themen: ((z.themen_vorschlag || {}).themen || []).map(x => x.name) } : {}, neuBeginnen) }, t("ob_weiter")),
     el("button", { class: "knopf", type: "button", onclick: abbrechen }, t("abbrechen")));
   return el("div", { class: "ob", "data-weg": weg }, el("div", { class: "ob-raster" }, chat, rechts), aktionen);
 }

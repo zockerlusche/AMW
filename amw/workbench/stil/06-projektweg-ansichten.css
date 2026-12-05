@@ -157,6 +157,26 @@
 .ob-kosten { font-size: 11px; min-height: 1em; }
 .ob-felder h4 { margin: 0 0 2px; }
 .ob-satz { margin: 0 0 12px; font-size: 13px; }
+/* A2406 (D2816): Bestand übernehmen – Hinweis am Projektordner, Arbeitsordner, Kasten mit den Schritten, Ergebnis */
+.ob-hinweis-v { font-size: 12px; color: var(--leise); margin-top: 4px; overflow-wrap: anywhere; }
+.ob-hinweis-v[hidden] { display: none; }
+.ob-hinweis-warn { color: var(--bernstein); }
+.ob-ueb { margin-top: 14px; padding: 14px 16px; border-left: 3px solid var(--bernstein); }
+.ob-ueb[hidden] { display: none; }
+.ob-ueb.ok { border-left-color: var(--gruen); }
+.ob-ueb h4 { margin: 0 0 4px; }
+.ob-ueb-lage { margin: 0 0 10px; font-size: 13px; color: var(--leise); overflow-wrap: anywhere; }
+.ob-ueb ol { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 6px; font-size: 13.5px; overflow-wrap: anywhere; }
+.ob-ueb li::marker { color: var(--sehrleise); }
+.ob-id { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 6px; margin-top: 6px; }
+.ob-id input { width: 100%; min-width: 0; }
+.ob-id input.fehlt { border-color: var(--bernstein); }
+.ob-id-h { grid-column: 1 / -1; font-size: 12px; color: var(--bernstein); }
+.ob-id-h[hidden] { display: none; }
+.ob-ueb-fertig { list-style: none; padding-left: 0 !important; }
+.ob-ueb-fertig li::before { content: "✓ "; color: var(--gruen); }
+.ob-abweich { display: grid; gap: 6px; }
+.npw-themen { margin: 0; padding-left: 18px; display: grid; gap: 2px; }
 .ob-feld label { display: flex; align-items: center; gap: 6px; }
 .ob-frage { width: 22px; height: 22px; padding: 0; border-radius: 50%; line-height: 20px; text-align: center; }
 .ob-feld input, .ob-feld textarea, .ob-feld select { width: 100%; }
@@ -169,6 +189,7 @@
 .ob-aktionen { margin-top: 14px; }
 @media (max-width: 760px) {
   .ob-raster { grid-template-columns: minmax(0, 1fr); }
+  .ob-id { grid-template-columns: minmax(0, 1fr); }
   .ob-chat { height: 58vh; }
   .ob-nachricht { max-width: 94%; }
 }
