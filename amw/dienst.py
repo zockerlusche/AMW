@@ -108,6 +108,12 @@ def weckruf(con, pid, agent, zeilen, halt, projekt=None, seit=None):
     return nr_je_projekt.text(con, pid, "\n".join(teile)), ganz
 
 
+def grobplan_nachholen(con):
+    """A2419: ausstehenden Grob-Planer nach dem Konzept-Abschluss einmal anstoßen (grobplan.nachholen). Rückgabe: Texte."""
+    from . import grobplan
+    return grobplan.nachholen(con)
+
+
 def weckzeile(agent, zeilen, halt, projekt=None):
     vor = f"[{projekt}] " if projekt else ""                # Entwickler-Kanal: aus welchem Projekt
     teile = [f"#{z['nachricht_id']} {vor}{z['von']} [{z['art']}] {z['kurz'][:ZEILE_MAX]}" for z in zeilen[:10]]
@@ -461,6 +467,11 @@ class Dienst:
                 log.info("Meilenstein %s: %s", bid, was)
         except Exception as e:
             log.warning("Meilensteine: %s: %s", type(e).__name__, e)
+        try:                                                                 # A2419: Grob-Planer nach Konzept-Abschluss nachholen
+            for z in grobplan_nachholen(self.con):
+                log.info("Grobplanung: %s", z)
+        except Exception as e:
+            log.warning("Grobplanung: %s: %s", type(e).__name__, e)
         try:                                                                 # A2031: rollende Feinplanung des nächsten Meilensteins
             from . import feinplanung
             for bid, was in feinplanung.runde(self.con):

@@ -315,15 +315,12 @@ STARTER = _spawn             # Tests setzen eine Attrappe; tests/abschotten scha
 
 def anstossen(con, pid, boegen, von="AMW", hinweis=None, nacharbeit=False) -> dict:
     """Den Feinplaner für diese Meilensteine anstoßen (nacharbeit, A2029: neue Pakete in einem laufenden Meilenstein, die gleich
-    starten) – außer er ist aus, das Projekt ist nicht eingeschaltet, einer läuft
-    schon oder die Tagesgrenze der Planer ist erreicht. Rückgabe {"gestartet": bool, "text"}."""
+    starten) – außer er ist aus, einer läuft schon oder die Tagesgrenze der Planer ist erreicht. A2419: der Projekt-Schalter
+    sperrt ihn nicht (der Planer liest nur; der Schalter sperrt die Umsetzung). Rückgabe {"gestartet": bool, "text"}."""
     from . import planer, planer_fortschritt
     boegen = sorted(boegen)
     if os.environ.get("AMW_PLANER_AUS"):
         return {"gestartet": False, "text": "Planer ist aus"}
-    aus = planer.schalter_text(con, pid)
-    if aus:
-        return {"gestartet": False, "text": aus}
     zeilen = _zeilen(con, pid, boegen)
     with db.schreiben(con):                               # in einer Schreib-Transaktion: nie doppelt angestoßen
         if laeuft(con, pid, boegen):

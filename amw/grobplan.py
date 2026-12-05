@@ -235,13 +235,11 @@ STARTER = _spawn             # Tests setzen eine Attrappe; tests/abschotten scha
 
 
 def anstossen(con, pid, von="AMW"):
-    """Den Grob-Planer anstoßen (nach dem Konzept-Abschluss oder auf Befehl „neu planen“) – außer er ist aus, das Projekt ist
-    nicht eingeschaltet, einer läuft schon oder die Tagesgrenze der Planer ist erreicht. Rückgabe: Text."""
+    """Den Grob-Planer anstoßen (nach dem Konzept-Abschluss oder auf Befehl „neu planen“) – außer er ist aus, einer läuft schon
+    oder die Tagesgrenze der Planer ist erreicht. A2419 (B2984 P1): der Projekt-Schalter sperrt ihn nicht – der Planer liest nur,
+    die Freigabe des Menschen ist das Ja; der Schalter sperrt die Umsetzung (p-Starts). Rückgabe: Text."""
     if os.environ.get("AMW_PLANER_AUS"):
         return "Planer ist aus"
-    aus = planer.schalter_text(con, pid)
-    if aus:
-        return aus
     if not abgeschlossen(con, pid):
         raise kern.AmwFehler("Erst das Konzept abschließen (amw thema konzept-abschliessen)")
     if angenommen(con, pid):
@@ -268,6 +266,23 @@ def anstossen(con, pid, von="AMW"):
                     (json.dumps({"fassung": fassung, "modell": MODELL, "themen": _stand(frei), "prozess": prozess, **wer},
                                 ensure_ascii=False), eid))
     return f"Grobplan Fassung {fassung}: Planer ({MODELL}) angestoßen – {len(frei)} Themen"
+
+
+def nachholen(con):
+    """A2419 (B2984 P1): Dienst-Runde – ein Projekt mit Konzept-Abschluss, das nie einen Grob-Planer angestoßen hat (bis A2419
+    sperrte der Projekt-Schalter die Planer) und keinen angenommenen Grobplan hat, einmal anstoßen. Danach gibt es ein „angestoßen“
+    und es kommt nie wieder. Rückgabe: Texte der Starts."""
+    aus = []
+    for (pid,) in con.execute("SELECT DISTINCT projekt_id FROM plan_ereignis WHERE art = ? ORDER BY projekt_id", (ABSCHLUSS,)).fetchall():
+        if _ereignisse(con, pid, ANGESTOSSEN) or angenommen(con, pid):
+            continue
+        try:
+            t = anstossen(con, pid)
+        except kern.AmwFehler:
+            continue
+        if "angestoßen" in t:
+            aus.append(f"Projekt {pid}: {t}")
+    return aus
 
 
 def _dateien(con, pid, frei, ordner):

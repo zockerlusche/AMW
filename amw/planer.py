@@ -873,19 +873,18 @@ def _alle(con, pid, art):
 def nachholen(con, pid):
     """Dienst-Runde: Themen, deren Planer an einem früheren Tag an der Tagesgrenze wartete, jetzt anstoßen (die Grenze gilt
     wieder) – nur, wenn das Thema noch freigegeben ist, die wartende Fassung die freigegebene ist und kein „nichts zu bauen“
-    vermerkt ist; sonst ist das Warten erledigt (Ereignis, kommt nie wieder) – auch, wenn der Projekt-Schalter nicht auf „an“
-    steht (A1999: beim Einschalten wird nichts nachgeholt, der Lead stößt mit `amw thema planen` an). Angestoßen wird wie nach
+    vermerkt ist; sonst ist das Warten erledigt (Ereignis, kommt nie wieder). Der Projekt-Schalter zählt nicht (A2419, vorher
+    A1999: der Planer liest nur). Angestoßen wird wie nach
     der Freigabe (ohne erneut): alle Prüfungen von anstossen gelten. Rückgabe: Texte."""
     from . import themen
     heute = _tag()
     aus = []
-    ausgeschaltet = kern.projekt_schalter(con, pid) != "an"   # A1999: nichts nachholen – nach dem Einschalten stößt der Lead an
     for tid, w in sorted(_wartet(con, pid).items()):
         if w.get("tag") == heute or tid is None:
             continue
         t = con.execute("SELECT * FROM thema WHERE id = ? AND projekt_id = ?", (tid, pid)).fetchone()
         s = themen.status(con, t) if t else None
-        grund = ("Thema gibt es nicht mehr" if not t else "Projekt ausgeschaltet" if ausgeschaltet
+        grund = ("Thema gibt es nicht mehr" if not t
                  else "nichts zu bauen" if _nichts_vermerkt(con, pid, tid)
                  else "nicht mehr freigegeben" if s["status"] != "frei"
                  else f"freigegeben ist Fassung {s['freigegeben']}" if s["freigegeben"] != w.get("fassung") else None)
@@ -931,7 +930,8 @@ def _nichts_vermerkt(con, pid, tid):
 
 
 def schalter_text(con, pid):
-    """A1999: Steht der Projekt-Schalter nicht auf „an“, läuft kein Planer – Rückgabe: die Antwort für `amw thema planen`, sonst None."""
+    """A1999: Projekt-Schalter nicht „an“ – Rückgabe: Text, sonst None. Seit A2419 (B2984 P1) sperrt er keinen Planer mehr (Grob, Fein,
+    je Thema); nur noch Abschluss-Prüfer des Meilensteins (abschluss, abschlusslage) – sie folgen der Umsetzung."""
     s = kern.projekt_schalter(con, pid)
     if s == "an":
         return None
@@ -953,9 +953,6 @@ def anstossen(con, pid, tid, fassung, von="AMW", erneut=False):
     Rückgabe: Text oder None."""
     if os.environ.get("AMW_PLANER_AUS") or einstellung(con, pid) == "aus":
         return "Planer ist aus (themen_planer=aus)" if erneut else None
-    aus = schalter_text(con, pid)                         # A1999: wie der Gegenleser (A1926) – nur bei eingeschaltetem Projekt
-    if aus:
-        return aus if erneut else None
     if not erneut and neues_projekt(con, pid):           # A2030 (TL #31613 A): erst die Grobplanung über das ganze Konzept
         return None
     modell = einstellung(con, pid)
@@ -1040,11 +1037,11 @@ NACHBESSERN = (
 
 def nachbessern_geht_nicht(con, pid, usd_bisher=None):
     """Darf ein Planer noch einmal laufen (Nachbesserung, Rücklauf der Plan-Prüfung)? Grund, warum nicht – sonst None.
-    Tagesgrenze samt den Kosten des ersten Laufs, Projekt-Schalter, Einstellung."""
+    Tagesgrenze samt den Kosten des ersten Laufs, Einstellung (der Projekt-Schalter zählt seit A2419 nicht)."""
     grenze = tagesgrenze(con, pid)
     stand = heute_usd(con, pid) + (usd_bisher if isinstance(usd_bisher, (int, float)) else 0)
     return ("die Tagesgrenze der Planer ist erreicht" if grenze is not None and stand >= grenze
-            else schalter_text(con, pid) or ("der Planer ist aus" if os.environ.get("AMW_PLANER_AUS") or einstellung(con, pid) == "aus" else None))
+            else ("der Planer ist aus" if os.environ.get("AMW_PLANER_AUS") or einstellung(con, pid) == "aus" else None))
 
 
 def planen_mit_nachbesserung(con, pid, t, fassung, modell, prog=None, zusatz=None, melden=None):
