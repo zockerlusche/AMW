@@ -23,6 +23,20 @@ class NurModule(LaufGrund):
         self.assertIn("2 Module auf", aus)
         self.assertIn("Ran 6 tests in", aus)
 
+    def test_testprozesse_erben_die_liste_nicht(self):
+        """P1273: ein Test der Hälfte, der selbst testlauf.module() ruft (testkarte, kurz_auswahl), sieht alle Module – sonst wäre er
+        falsch rot und ein falscher Schuldiger raus."""
+        wurzel = os.path.dirname(os.path.dirname(os.path.abspath(testlauf.__file__)))
+        for name in ("test_m0", "test_m1"):
+            self.datei(f"{name}.py", GRUEN)
+        self.datei("test_karte.py", "import sys\nimport unittest\n\nsys.path.insert(0, " + repr(wurzel) + ")\nfrom amw import testlauf\n\n\n"
+                   "class K(unittest.TestCase):\n    def test_sieht_alle(self):\n"
+                   "        self.assertEqual(len(testlauf.module(" + repr(self.ordner.name) + ")), 3)\n")
+        with mock.patch.dict(os.environ, {testlauf.NUR_MODULE: "test_karte"}):
+            rc, aus = self.lauf(1)
+        self.assertEqual(rc, 0, aus)
+        self.assertIn("Ran 1 test", aus)
+
 
 class TeilenNurRote(Grund):
     def test_haelften_rechnen_nur_die_roten_module(self):
