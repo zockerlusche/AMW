@@ -457,7 +457,8 @@ def _physisch_linux():
 
 
 def _physisch_mac():
-    return int(subprocess.run(["sysctl", "-n", "hw.physicalcpu"], capture_output=True, text=True, timeout=5).stdout.strip()) or None
+    return int(subprocess.run(["sysctl", "-n", "hw.physicalcpu"], capture_output=True, text=True, timeout=5,
+                              stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout.strip()) or None
 
 
 def physische_kerne():
