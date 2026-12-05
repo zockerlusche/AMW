@@ -67,7 +67,7 @@ class Verteilen(unittest.TestCase):
             self.assertGreaterEqual(testlauf.prozesse(), 2)
 
 
-KLICK_UMGEBUNG = ("AMW_KLICK_BASIS", "AMW_KLICK_ROT", "AMW_KLICK_DATEIEN")
+KLICK_UMGEBUNG = ("AMW_KLICK_BASIS", "AMW_KLICK_ROT", "AMW_KLICK_DATEIEN", "AMW_NUR_MODULE")   # A2437: auch die Modul-Liste der Hälften
 
 
 def ohne_klick_umgebung(test):

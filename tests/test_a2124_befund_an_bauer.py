@@ -113,7 +113,7 @@ class Rot(Grund):
         self.assertIn(f"Gesamtlauf rot, beim Teilen als schuldig gefunden: Stand {kopf[:8]}", text)
         self.assertIn("Meldung: Gesamtlauf L", text)
         self.assertEqual(self.post("CC1"), [])
-        self.assertEqual(self.zu("TL", a) + self.zu("TL", b), [])
+        self.assertEqual([p for p in self.zu("TL", a) + self.zu("TL", b) if not p[1].startswith("Bündel geteilt")], [])   # A2437: nur die Übersicht
         e, = self.ereignisse(ba.BEFUND)
         self.assertEqual((e["aufgabe"], e["art"], e["an"]), (b, "rot", "CC2"))
 
