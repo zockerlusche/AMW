@@ -8,7 +8,7 @@ from unittest import mock
 
 from amw import db, kern
 from tests import test_leitstand_daten as daten_test
-from tests.test_a2214_jetzt_seite import Jetzt
+from tests import test_a2214_jetzt_seite as jetzt_seite   # A2442: Modul, nicht die Klasse – sonst läuft Jetzt hier noch einmal
 
 FERTIG = "document.querySelector('.ls-zahlen:not(.platz)') && document.querySelector('.ls-pakete:not(.platz)')"   # A2374: Endzustand
 KARTE = "document.querySelector('#team [data-k={k}]')"   # A2374: Team-Zeile statt Jetzt-Karte; A2381: je Agent (der Paket-Titel steht nicht mehr darin)
@@ -24,7 +24,7 @@ MERKEN = """(() => { for (const e of document.querySelectorAll('#inhalt *')) e._
   addEventListener('scroll', merk, true); window.__merk = merk; return true; })()"""
 
 
-class Nachladen(Jetzt):
+class Nachladen(jetzt_seite.Jetzt):
     def setUp(self):
         super().setUp()
         p = mock.patch("amw.platte.laufwerke", return_value=[])                  # nicht das echte Laufwerk dieses PCs
@@ -132,6 +132,9 @@ class Ueberlappen(Nachladen):
     def test_gescrollt_eine_karte_geaendert(self):
         self.skipTest("geerbt – läuft in Nachladen")
 
+    def test_rundgang(self):
+        self.skipTest("geerbt – läuft in Nachladen (gleiche Daten)")      # A2442
+
     def test_offenes_seitenfenster_bleibt(self):
         self.skipTest("geerbt – läuft in Nachladen")
 
@@ -207,7 +210,7 @@ class Gesperrt(daten_test.Grund):
         self.assertEqual((p["wartet_grund"], p["gesperrt"]), ("L7", None))
 
 
-class GesperrtSeite(Jetzt):
+class GesperrtSeite(jetzt_seite.Jetzt):
     def setUp(self):
         super().setUp()
         p = mock.patch("amw.platte.laufwerke", return_value=[])

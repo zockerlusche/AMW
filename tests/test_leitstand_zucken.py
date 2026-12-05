@@ -7,7 +7,7 @@ import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im 
 from unittest import mock
 
 from amw import db, kern
-from tests.test_a2214_jetzt_seite import Jetzt
+from tests import test_a2214_jetzt_seite as jetzt_seite   # A2442: Modul, nicht die Klasse – sonst läuft Jetzt hier noch einmal
 from tests.test_leitstand_scroll import FERTIG
 
 # Reihenfolge wie mit echten Daten (L4999): die Fragen-Liste kommt zuletzt – sie wird ohne await geholt (fdMehr)
@@ -29,7 +29,7 @@ SEITEN = (("start", FERTIG, "document.querySelector('.ls-pakete')"),            
           ("fuerdich", "document.querySelector('#fuer-dich .fd-mehr:not([hidden])')", "document.querySelector('#fuer-dich .fd-mehr')"))
 
 
-class Zucken(Jetzt):
+class Zucken(jetzt_seite.Jetzt):
     def setUp(self):
         super().setUp()
         p = mock.patch("amw.platte.laufwerke", return_value=[])                  # nicht das echte Laufwerk dieses PCs

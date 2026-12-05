@@ -152,10 +152,10 @@ class Nummer(unittest.TestCase):
         self.assertTrue(self.bitte("CC1", "main", self.g("rev-parse", "HEAD"), a))
 
 
-from tests.abnahme_versionsnummer import Abnahme as _AbnahmeF1  # noqa: E402
+from tests import abnahme_versionsnummer  # noqa: E402 – A2442: Modul, nicht die Klasse – sonst laufen ihre Fälle zweimal
 
 
-class NeuAufgesetzt(_AbnahmeF1):
+class NeuAufgesetzt(abnahme_versionsnummer.Abnahme):
     """A1873 (F1): die Abnahme-Fälle laufen auch im Gesamtlauf; dazu der Fall „neueste rot“ (TL entschieden)."""
 
     def test_neueste_rot_aeltere_gruene_belegt_weiter(self):

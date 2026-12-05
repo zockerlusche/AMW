@@ -24,9 +24,8 @@ import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im 
 import json
 import time
 import unittest
-from unittest import mock
 
-from amw import db, einstellungen, kern, leitstand_amw, workbench
+from amw import db, kern, leitstand_amw, workbench
 from tests.rundgang import Rundgang
 from tests.test_leitstand_amw_karte import ereignis
 from tests.test_leitstand_daten import Grund
@@ -122,13 +121,8 @@ class Seite(Rundgang):
     def daten(self):
         kern.agent_neu(self.con, self.pid, "CC1")
 
-    def test_1_kein_heimnetz_in_den_warnungen(self):
-        echt = einstellungen.wert
-        with mock.patch.object(einstellungen, "wert", side_effect=lambda k, *a, **kw: "192.168.178.0/24" if k == "heimnetz" else echt(k, *a, **kw)):
-            self.groesse("pc")
-            self.oeffnen("start", FERTIG)
-            w = self.tab.js("document.querySelector('.ls-warnungen')?.textContent || ''")
-        self.assertNotIn("Heimnetz", w)
+    # A2442: Punkt 1 „kein Heimnetz in den Warnungen“ prüft test_leitstand_v5.Seite.test_2_heimnetz_offen_als_wert (gleiche Einstellung,
+    # liest den Platz der Warnungen, den es immer gibt – hier lief es auf .ls-warnungen, das ohne Warnung fehlt)
 
     def test_2_still_nur_mit_arbeit(self):
         self.groesse("pc")

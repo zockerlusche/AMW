@@ -5,7 +5,9 @@ import unittest
 
 from amw import db, kern
 from tests.rundgang import Rundgang
-from tests.test_gerade import Gerade, vor
+from tests import test_gerade   # A2442: Modul, nicht die Klasse – sonst läuft Gerade hier noch einmal
+
+vor = test_gerade.vor
 
 
 def gebaut_warten(con, pid, aid, bezug):
@@ -15,7 +17,7 @@ def gebaut_warten(con, pid, aid, bezug):
                      angelegt_von="CC1")                                    # wie wartegrund.anlegen, ohne die Prüfung P5 anzulegen
 
 
-class Daten(Gerade):
+class Daten(test_gerade.Gerade):
     def test_pruefung_stapel_und_anderes(self):
         for bezug, erwartet in (("pruefung:P5", "pruefung"), ("stapel:ccamw-st66", "buendel"), ("Monitor: Kaffee", None)):
             with self.subTest(bezug=bezug):
@@ -30,6 +32,10 @@ class Daten(Gerade):
         self.assertIsNone(self.g()["gebaut"])
         self.assertEqual(self.g()["aufgabe"], a)
 
+
+
+for _name in [n for n in vars(test_gerade.Gerade) if n.startswith("test_")]:     # A2442: die geerbten Fälle laufen in test_gerade
+    setattr(Daten, _name, lambda self: self.skipTest("geerbt – läuft in test_gerade"))
 
 class Seite(Rundgang):
     def daten(self):

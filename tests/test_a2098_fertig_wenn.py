@@ -184,7 +184,13 @@ class Seite(test_a2088_abschluss.Seite):
         self.assertEqual(self.tab.js(f"{z}.querySelector('.pjw-zielsatz').innerText"), "Vorführung beim Menschen")
 
 
+    def test_rundgang(self):
+        self.skipTest("geerbt – läuft in test_a2088_abschluss (gleiche Daten)")      # A2442
+
+
 class SeiteNichtPruefbar(Seite):
+    test_rundgang = test_a2088_abschluss.Seite.test_rundgang                          # eigene Daten: der Rundgang läuft hier
+
     def daten(self):
         super().daten()
         with db.schreiben(self.con):

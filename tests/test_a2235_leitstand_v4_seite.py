@@ -7,13 +7,13 @@ import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im 
 import time
 from unittest import mock
 
-from tests.test_a2214_jetzt_seite import Jetzt
+from tests import test_a2214_jetzt_seite as jetzt_seite   # A2442: Modul, nicht die Klasse – sonst läuft Jetzt hier noch einmal
 
 FERTIG = "document.querySelector('.ls-zahlen:not(.platz)') && document.querySelector('.ls-pakete:not(.platz)')"
 ALT = ".ls-system, .ls-protokoll, .ls-warten, .ls-plaetze, .ls-zeitplan, .ls-ablauf, .ls-ressourcen, .ls-lead, .ls-ent"
 
 
-class LeitstandV4(Jetzt):
+class LeitstandV4(jetzt_seite.Jetzt):
     def setUp(self):
         super().setUp()
         p = mock.patch("amw.platte.laufwerke", return_value=[])                  # nicht das echte Laufwerk dieses PCs
