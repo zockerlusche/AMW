@@ -2785,7 +2785,11 @@ def cmd_lauf(a, con):
                                  braucht_vram_gb=a.braucht_vram_gb, braucht_platte_gb=a.braucht_platte_gb, dauerlauf=a.dauerlauf,
 )
         w = [r["id"] for r in betrieb.wartende(con, pid)]
-        if lid in w:
+        vorder = betrieb.gemerkte(con).get(lid)
+        if vorder:                                   # A2451: eine Zeile, keine weckende Meldung
+            print(f"L{lid} {betrieb.gemerkt_text(vorder)}. Der Dienst benachrichtigt dich mit einer Freigabe, sobald L{lid} dran ist."
+                  f" Zurückziehen: amw lauf ende {lid} --abgebrochen")
+        elif lid in w:
             print(f"L{lid} eingereiht (Platz {w.index(lid) + 1} von {len(w)}) – noch nicht rechnen. Der Dienst benachrichtigt dich mit"
                   f" einer Freigabe, sobald L{lid} dran ist. Aus der Schlange nehmen: amw lauf ende {lid} --abgebrochen")
             zeile = con.execute("SELECT l.*, r.braucht_speicher_gb FROM lauf l LEFT JOIN rezept r ON r.id = l.rezept_id WHERE l.id = ?",
@@ -2815,7 +2819,8 @@ def cmd_lauf(a, con):
         if not a.id:
             raise kern.AmwFehler("lauf zeige <nr>")
         l = betrieb.lauf_zeile(con, pid, a.id)
-        print(f"L{l['id']} {l['agent']} [{l['status']}]{' schwer' if l['schwer'] else ''}{' Bildschirm' if l['schirm'] else ''}"
+        st = "gemerkt" if l["status"] == "angemeldet" and l["id"] in betrieb.gemerkte(con) else l["status"]   # A2451
+        print(f"L{l['id']} {l['agent']} [{st}]{' schwer' if l['schwer'] else ''}{' Bildschirm' if l['schirm'] else ''}"
               f"{' GPU' if l['gpu'] else ''}  {l['beschreibung']}")
         print(f"angemeldet {_zeit(l['angemeldet_utc'])} · Start {_zeit(l['start_utc']) or '–'} · Ende {_zeit(l['ende_utc']) or '–'}"
               f" · rc {l['rc'] if l['rc'] is not None else '–'}")
@@ -2849,8 +2854,13 @@ def cmd_lauf(a, con):
                       f"{' GPU' if r['gpu'] else ''}{(' (vom Entwickler vorgezogen)' if r['rang'] >= betrieb.MENSCH_RANG else ' (im Projekt vorgezogen)') if r['rang'] else ''}{' ' + betrieb.t_vorrang(st) if st != 'normal' else ''}"
                       f" seit {_zeit(r['angemeldet_utc'])}  {r['beschreibung'] if eigen else '(anderes Projekt)'}")
             print()
+        gm = betrieb.gemerkte(con)                       # A2451: je Agent ein wartender schwerer Lauf, die übrigen gemerkt
+        eigene_gm = [(lid, vor) for lid, vor in gm.items() if betrieb.lauf_projekt(con, lid) == pid]
+        if eigene_gm:
+            print("Gemerkt (rücken von selbst nach): " + ", ".join(f"L{lid} hinter L{vor}" for lid, vor in sorted(eigene_gm)))
+            print()
         for r in con.execute("SELECT * FROM lauf WHERE projekt_id = ? ORDER BY id DESC LIMIT ?", (pid, a.grenze)):
-            print(f"L{r['id']:<5} {r['agent']:<8} [{r['status']}]{' schwer' if r['schwer'] else ''}{' Bildschirm' if r['schirm'] else ''}"
+            print(f"L{r['id']:<5} {r['agent']:<8} [{'gemerkt' if r['id'] in gm else r['status']}]{' schwer' if r['schwer'] else ''}{' Bildschirm' if r['schirm'] else ''}"
                   f"{' GPU' if r['gpu'] else ''} {_zeit(r['start_utc'])}–{_zeit(r['ende_utc']) or '…'} rc {r['rc'] if r['rc'] is not None else '–'}  {r['beschreibung']}")
 
 

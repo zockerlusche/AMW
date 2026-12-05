@@ -863,6 +863,45 @@ def _gesperrt(con, pid, wartend, schirm_zu, bis=None, speicher_frei=None):
     return aus
 
 
+def _angemeldet(con):
+    return con.execute("SELECT l.*, r.braucht_speicher_gb, k.id AS ki_auftrag, json_extract(k.parameter, '$.nachts') AS nachts, "
+                       + OHNE_KLON_SQL + " AS ohne_klon, " + VON_AMW_SQL + " AS von_amw FROM lauf l LEFT JOIN rezept r ON r.id = l.rezept_id"
+                       " LEFT JOIN ki_auftrag k ON k.lauf_id = l.id WHERE l.status = 'angemeldet' AND " + HIER + " ORDER BY l.id",
+                       (rechner(),)).fetchall()
+
+
+def _merkt_mit(z):
+    """Zählt dieser wartende Lauf zur Grenze „ein wartender schwerer Lauf je Agent“ (A2451)? Nicht: leichte, KI-Aufträge (rechnet der
+    Dienst), Läufe der AMW selbst (Bündel, Prüfungen) und vom Menschen vorgezogene."""
+    return bool(z["schwer"]) and not z["ki_auftrag"] and not z["von_amw"] and z["rang"] < MENSCH_RANG
+
+
+def _gemerkt(zeilen):
+    """A2451 (Marcel 21:23 „Ich dachte immer, die AMW regelt das.“): {Lauf: sein Vordermann} – je Agent (und Projekt) steht nur der
+    älteste wartende schwere Lauf in der Schlange; die übrigen sind „gemerkt“ (ohne eigenen Zustand, keine Schemaänderung): sie
+    halten niemanden auf und rücken von selbst nach, sobald der vor ihnen startet – in der Reihenfolge der Anmeldung."""
+    erster, aus = {}, {}
+    for z in sorted(zeilen, key=lambda z: z["id"]):
+        if not _merkt_mit(z):
+            continue
+        k = (z["projekt_id"], z["agent"])
+        if k in erster:
+            aus[z["id"]] = erster[k]
+        else:
+            erster[k] = z["id"]
+    return aus
+
+
+def gemerkte(con):
+    """A2451: {Lauf-Nr.: Nr. des wartenden Laufs, hinter dem er gemerkt ist} auf diesem Rechner."""
+    return _gemerkt(_angemeldet(con))
+
+
+def lauf_projekt(con, lid):
+    r = con.execute("SELECT projekt_id FROM lauf WHERE id = ?", (lid,)).fetchone()
+    return r[0] if r else None
+
+
 def wartende(con, pid=None):
     """Die Warteschlange dieses Rechners – über alle Projekte (eine Datenbank = ein Rechner). Vom Menschen Vorgezogene
     stehen ganz vorn; danach zuerst die Projekte mit Vorrang „hoch“, dann „normal“, dann „niedrig“ (Einstellung dieses
@@ -870,10 +909,9 @@ def wartende(con, pid=None):
     eigenen Projekts um (sie tauschen untereinander die Plätze, kein fremder Lauf rückt dadurch nach hinten).
     pid ist nur noch der Betrachter (wer fragt), kein Filter. ki_auftrag: der Lauf ist ein KI-Auftrag (führt der Dienst
     aus, kein Weckruf an den Agenten); nachts: startet erst im KI-Fenster."""
-    zeilen = con.execute("SELECT l.*, r.braucht_speicher_gb, k.id AS ki_auftrag, json_extract(k.parameter, '$.nachts') AS nachts, "
-                         + OHNE_KLON_SQL + " AS ohne_klon FROM lauf l LEFT JOIN rezept r ON r.id = l.rezept_id"
-                         " LEFT JOIN ki_auftrag k ON k.lauf_id = l.id WHERE l.status = 'angemeldet' AND " + HIER + " ORDER BY l.id",
-                         (rechner(),)).fetchall()
+    zeilen = _angemeldet(con)
+    gemerkt = _gemerkt(zeilen)                                     # A2451: je Agent ein wartender schwerer Lauf, die übrigen gemerkt
+    zeilen = [z for z in zeilen if z["id"] not in gemerkt]
     oben = sorted((z for z in zeilen if z["rang"] >= MENSCH_RANG), key=lambda z: (-z["rang"], z["id"]))
     v = vorrang()
     stufe = {z["id"]: lauf_stufe(con, z, v) for z in zeilen}      # mit Aufrücken nach Wartezeit (A1623 V2)
@@ -881,8 +919,15 @@ def wartende(con, pid=None):
     rang = projekt_rang_stellen(con)
     # bei gleicher Stufe zuerst die Stufe des Projekts (echtes „hoch“ vor aufgerücktem, TL #23284), dann die Rangfolge der
     # Projekte (A1924, PC-Einstellung projekt_rang des Menschen; nicht genannte danach), dann Ankunft
+    # A2451: Projekte reihum – innerhalb derselben Stufe zuerst der 1. Lauf jedes Projekts, dann der 2. … (ein fremdes Projekt steht
+    # nie hinter vielen Läufen eines anderen); erst danach die Rangfolge der Projekte und die Ankunft
+    runde, gezaehlt = {}, {}
+    for z in sorted(zeilen, key=lambda z: z["id"]):
+        k = (stufe[z["id"]], basis[z["projekt_id"]], z["projekt_id"])
+        runde[z["id"]] = gezaehlt.get(k, 0)
+        gezaehlt[k] = runde[z["id"]] + 1
     rest = sorted((z for z in zeilen if z["rang"] < MENSCH_RANG),
-                  key=lambda z: (-stufe[z["id"]], -basis[z["projekt_id"]], rang.get(z["projekt_id"], len(rang)), z["id"]))
+                  key=lambda z: (-stufe[z["id"]], -basis[z["projekt_id"]], runde[z["id"]], rang.get(z["projekt_id"], len(rang)), z["id"]))
     je_projekt = {}
     for z in rest:
         je_projekt.setdefault(z["projekt_id"], []).append(z)
@@ -951,6 +996,10 @@ def lauf_start(con, pid, agent, beschreibung, rezept=None, schwer=True, schirm=F
                  >= (eigene, eigene, -rang.get(pid, len(rang)))]   # Gleichstand wie wartende() (A1924: dann projekt_rang)
         schirm_zu = schirm_mod.sperrgrund(con) if schirm or any(x["schirm"] for x in w) else None
         grund = sperre or (schirm_zu if schirm else None) or _besetzt(con, pid, plaetze)[0]
+        if schwer and not dazu and not selbst:     # A2451: wartet schon ein schwerer Lauf dieses Agenten, wird der neue gemerkt
+            vorder = next((z["id"] for z in _angemeldet(con) if z["projekt_id"] == pid and z["agent"] == agent and _merkt_mit(z)), None)
+            if vorder:
+                grund = gemerkt_text(vorder)
         gesperrt = _gesperrt(con, pid, w_vor, schirm_zu, speicher_frei=speicher_frei) if not sperre else {}
         vor = sorted({x["id"]: x for p in plaetze for x in gesperrt.get(p, [])}.values(), key=lambda x: x["id"])
         if not grund and vor:
@@ -1162,8 +1211,15 @@ def lauf_zeile(con, pid, lid):
     return l
 
 
+def gemerkt_text(vorder):
+    return f"gemerkt hinter L{vorder} – je Agent wartet ein schwerer Lauf, dieser rückt nach, sobald L{vorder} startet"
+
+
 def wartegrund(con, pid, l, speicher_frei=None):
     """Warum ein eingereihter Lauf noch nicht dran ist – dieselben Regeln wie warteschlange(), als Text."""
+    vorder = gemerkte(con).get(l["id"]) if l["status"] == "angemeldet" else None
+    if vorder:                                           # A2451: eine Zeile, kein Platz in der Schlange
+        return gemerkt_text(vorder)
     w = wartende(con, pid)
     platz = next((i for i, x in enumerate(w, 1) if x["id"] == l["id"]), None)
     ki_auftrag = con.execute("SELECT id, json_extract(parameter, '$.nachts') AS nachts FROM ki_auftrag WHERE lauf_id = ?",
@@ -1257,7 +1313,7 @@ def warteposition(con, pid, l):
         for x in con.execute(f"SELECT l.id, l.projekt_id, l.agent FROM lauf l WHERE l.status = 'laeuft' AND ({bed}) AND " + HIER
                              + " ORDER BY l.id", (*args, rechner())):
             auf.append({"lauf": x["id"], "projekt": namen.get(x["projekt_id"]), "agent": x["agent"], "laeuft": True})
-    return {"lauf": l["id"], "platz": platz, "von": len(w), "auf": auf[:3], "grund": wartegrund(con, pid, l) if platz else None}
+    return {"lauf": l["id"], "platz": platz, "von": len(w), "auf": auf[:3], "grund": wartegrund(con, pid, l) if platz or l["id"] in gemerkte(con) else None}
 
 
 def vorgezogen_text(rang):
