@@ -168,6 +168,12 @@ class Symbol(unittest.TestCase):
         for art in ("zu", "frei", "kurz"):
             self.assertIn(("mitschrift", "Mitschrift"), tray.menue(art))
 
+    def test_fenster_ohne_bildbibliothek(self):
+        """P1250 (b): Pillow ist keine Abhängigkeit – die Aufnahme macht nur das Bild-Skript der Prüfbitte."""
+        with open(mitschrift.__file__, encoding="utf-8") as f:
+            self.assertNotIn("PIL", f.read())
+        self.assertEqual(list(__import__("inspect").signature(mitschrift.fenster).parameters), ["ordner"])
+
     def test_fenster_in_eigenem_prozess_ohne_konsole(self):
         with mock.patch("subprocess.Popen") as p:
             tray.mitschrift_oeffnen()
