@@ -56,7 +56,7 @@ Gemeinsam für alle: `--von <Name>` (wer handelt; sonst `AMW_AGENT`), `--projekt
 | [`schirm`](#schirm) | Bildschirm-Schalter: zeige ¦ frei --grund … [--bis HH:MM] (Entwickler/Lead; schon frei: ändert nur --bis, ohne --bis = ohne Ende) ¦ zu [--grund …] (alle) |
 | [`server`](#server) | Projekt-Server überwachen: anmelden ¦ abmelden ¦ liste ¦ pruefen |
 | [`pruefung`](#pruefung) | Prüfbitte je Stand (SHA), Ergebnis grün/rot; ersetzt N --durch Zweig@SHA¦P<nr> (überholt, kein Fehler: Bauer, Prüfer, Lead, Mensch); zuruecknehmen N --grund … (ein GRÜN widerrufen: Prüfer, Lead, Mensch); stil N (Stil-Prüfung der Bilder nach dem Stil-Thema neu anstoßen: Prüfer, Lead, Mensch) |
-| [`freigabe`](#freigabe) | Merge-OK (Lead/Entwickler oder der Prüfer der jüngsten grünen Prüfung): freigabe merge A<nr> [--zweig z] [--zurueck] – Abnahme-Kette: nach grüner Prüfung geht die Merge-Bitte von selbst an den Merge-Dienst · freigabe fix A<nr> (nur der Mensch): das Paket geht mit der nächsten Runde allein live, ohne Volltest; im Projekt AMW auch der Lead mit --wortlaut W<nr> |
+| [`freigabe`](#freigabe) | Merge-OK (Lead/Entwickler oder der Prüfer der jüngsten grünen Prüfung): freigabe merge A<nr> [--zweig z] [--zurueck] – Abnahme-Kette: nach grüner Prüfung geht die Merge-Bitte von selbst an den Merge-Dienst · freigabe fix A<nr> (nur der Mensch): das Paket geht mit der nächsten Runde allein live, ohne Volltest; im Projekt AMW auch der TL mit --wortlaut W<nr> |
 | [`hinweis`](#hinweis) | Anweisung an einen Agenten oder alle (z. B. „keine Rechen-Jobs“) |
 | [`rezept`](#rezept) | Lauf-Rezepte als Daten |
 | [`ki`](#ki) | Lokale KIs (PC-weit): liste ¦ neu¦aendern <ki> (nur am PC) ¦ modell <ki> <name> ¦ freigeben¦sperren <ki> <modell> ¦ vorlage <ki> <name> --datei ¦ recht <ki> --wer ¦ auftrag <ki> --prompt … ¦ zeige L<nr> ¦ pruefen ¦ nachweis ¦ vermerk D<nr> --art … ¦ fenster |
@@ -1513,8 +1513,8 @@ options:
   --zurueck            OK zurücknehmen
   --ausnahme AUSNAHME  ohne eigenen Gesamtlauf ausliefern dürfen – mit Grund
                        (liest amw release ausliefern)
-  --wortlaut WORTLAUT  fix (nur Projekt AMW, Lead): W<nr> – das OK des
-                       Menschen als Wortlaut, jünger als 24 h
+  --wortlaut WORTLAUT  fix (nur Projekt AMW, der TL/Co-Entwickler): W<nr> –
+                       das OK des Menschen als Wortlaut, jünger als 24 h
   --von VON
   --projekt PROJEKT
 ```

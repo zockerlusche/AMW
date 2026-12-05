@@ -506,7 +506,7 @@ def _fix_eintragen(con, pid, von, aid, protokoll):
 
 
 # A2447 (B2995, Marcel W2598): Fix-OK ohne Terminal – (1) Antwort des Menschen auf eine Fix-Frage unter „Fragen“ (alle Projekte),
-# (2) im Projekt AMW der Lead mit einem jungen Wortlaut des Menschen als Beleg
+# (2) im Projekt AMW der TL (Co-Entwickler) mit einem jungen Wortlaut des Menschen als Beleg
 FIX_FRAGE, FIX_OPTION, WORTLAUT_FRIST_H = "buendel_fix_frage", "A", 24
 FIX_OPTIONEN = [(FIX_OPTION, "Ja – jetzt als Fix live (Kurztest, ohne Volltest)"), ("B", "Nein – nachts mit dem Volltest")]
 
@@ -539,16 +539,18 @@ def fix_aus_antwort(con, pid, fid, von, option):
 
 
 def fix_freigeben_lead(con, pid, von, aid, wortlaut):
-    """Nur im Projekt AMW: der Lead gibt einen Fix frei, belegt mit einem Wortlaut des Menschen (W<nr>, dieses Projekt, < 24 h)."""
+    """Nur im Projekt AMW: der TL (Co-Entwickler, hält das Chat-OK des Menschen – B2995) gibt einen Fix frei, belegt mit einem Wortlaut
+    des Menschen (W<nr>, dieses Projekt, < 24 h). Der Lead des Projekts nicht."""
     from . import buendel, rechte
     if not buendel.ist_amw(con, pid):
-        raise kern.AmwFehler("Fix-OK über den Lead mit Wortlaut gibt es nur im Projekt AMW – sonst: Fix-Frage unter „Fragen“"
+        raise kern.AmwFehler("Fix-OK über den TL mit Wortlaut gibt es nur im Projekt AMW – sonst: Fix-Frage unter „Fragen“"
                              " (amw frage neu … --fix A…) oder der Mensch selbst (amw freigabe fix A… --von Entwickler)")
-    if rechte.ist_mensch(von) or not kern.ist_lead(con, pid, von):
-        raise kern.AmwFehler("Fix-OK mit Wortlaut gibt nur der Lead des Projekts AMW")
+    if rechte.ist_mensch(von) or not rechte.ist_co(con, pid, von):
+        raise kern.AmwFehler("Fix-OK mit Wortlaut gibt nur der TL (Co-Entwickler, mit dem Chat-OK des Menschen) – nicht der Lead,"
+                             " kein anderer Agent")
     m = re.fullmatch(r"[Ww]?(\d+)", str(wortlaut or "").strip())
     if not m:
-        raise kern.AmwFehler("Fix-OK über den Lead braucht den Wortlaut des Menschen als Beleg: --wortlaut W<nr>")
+        raise kern.AmwFehler("Fix-OK über den TL braucht den Wortlaut des Menschen als Beleg: --wortlaut W<nr>")
     w = con.execute("SELECT id, zeit_utc FROM wortlaut WHERE id = ? AND projekt_id = ?", (int(m.group(1)), pid)).fetchone()
     if not w:
         raise kern.AmwFehler(f"W{m.group(1)} gibt es im Projekt AMW nicht – nur ein Wortlaut des Menschen aus diesem Projekt belegt das OK")
