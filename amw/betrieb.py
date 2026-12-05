@@ -355,7 +355,8 @@ def reserve_gb():
 
 
 def cpu_laeufe():
-    """So viele schwere Läufe ohne Fenster und ohne Grafikkarte rechnen zugleich (Einstellung dieses PCs, Vorgabe 2)."""
+    """Obergrenze für schwere Läufe ohne Fenster und ohne Grafikkarte zugleich (Einstellung dieses PCs) – 0 = keine: dann
+    entscheiden die freien Kerne (A2441, _kerne_belegt)."""
     from . import einstellungen
     return einstellungen.wert("cpu_laeufe")
 
@@ -446,7 +447,7 @@ def mit_browser(befehl, ordner=None):
 
 def _plaetze(schwer, schirm, gpu=0, agent=None, pid=None, gesamt=False, kurz=False):
     """Spuren: Grafikkarte und Schirm (PC-weit ein Lauf zur Zeit; ein Fenster rechnet auf der Grafikkarte), „cpu“ für schwere
-    Läufe ohne beides (cpu_laeufe() zugleich) und – A1822 – „leicht“ für leichte Läufe (leichte_laeufe() zugleich; sie warten
+    Läufe ohne beides (so viele, wie Kerne frei sind – A2441; cpu_laeufe() nur als Obergrenze) und – A1822 – „leicht“ für leichte Läufe (leichte_laeufe() zugleich; sie warten
     nie auf schwere). agent: Läufe eines Agenten nie gleichzeitig – er rechnet in seinem Klon (zwei Godot-Imports oder zwei
     Testläufe im selben Ordner gehen schief), das gilt für leichte wie schwere. KI-Aufträge rechnet der Dienst (ohne Klon)."""
     p = {"schirm", "gpu"} if schirm else ({"gpu"} if gpu else set())   # ein Fenster belegt auch die Grafikkarte
@@ -529,8 +530,10 @@ def _besetzt(con, pid, plaetze):
         r = con.execute("SELECT l.id FROM lauf l WHERE l.status = 'laeuft' AND l.schwer = 1 AND l.schirm = 0 AND l.gpu = 0 AND " + HIER
                         + " ORDER BY l.id", (rechner(),)).fetchall()
         n = cpu_laeufe()
-        if len(r) >= n:
+        if n and len(r) >= n:
             return f"CPU-Spur voll ({len(r)} von {n} Läufen ohne Fenster: {', '.join('L%d' % x['id'] for x in r)})", "cpu"
+        if r and (k := _kerne_belegt([x["id"] for x in r])):
+            return k, "cpu"
     if "leicht" in plaetze:                          # A1822: nur leichte zählen – schwere halten leichte nie auf
         r = con.execute("SELECT l.id FROM lauf l WHERE l.status = 'laeuft' AND l.schwer = 0 AND l.schirm = 0 AND l.gpu = 0 AND NOT coalesce("
                         + DAUERLAUF + ", 0) AND " + HIER + " ORDER BY l.id", (rechner(),)).fetchall()
@@ -538,6 +541,30 @@ def _besetzt(con, pid, plaetze):
         if len(r) >= n:
             return f"Leichte Spur voll ({len(r)} von {n} leichten Läufen: {', '.join('L%d' % x['id'] for x in r)})", "leicht"
     return None, None
+
+
+def _lauf_prozesse(liste, lid):
+    """Testprozesse eines laufenden Laufs: Python-Prozesse in seinem Baum ohne den Lauf-Prozess selbst; unbekannt = 1."""
+    from . import belegung
+    pid = belegung.lauf_pid(lid)
+    if not pid or not any(p["pid"] == pid for p in liste):
+        return 1
+    baum = belegung._nachkommen(liste, [pid])
+    n = sum(1 for p in liste if p["pid"] in baum and p["name"].lower().startswith("python"))
+    return max(1, n - 1)
+
+
+def _kerne_belegt(laeufe):
+    """A2441 (B2994 Punkt 8): Grund, wenn auf diesem Rechner kein Kern mehr frei ist – belegt sind die Testprozesse der laufenden
+    schweren Läufe oder, wenn höher, die gemessene Last. Kerne und Last misst die AMW selbst (kein Rechnerwissen im Code)."""
+    from . import belegung, testlauf
+    liste = belegung.prozesse()
+    belegt = sum(_lauf_prozesse(liste, lid) for lid in laeufe)
+    kerne, gesamt, frei, last = testlauf.messen()
+    if testlauf.rechnung(kerne, gesamt, frei, last, belegt)["frei_kerne"] >= 1:
+        return None
+    wer = ", ".join(f"L{lid}" for lid in laeufe)
+    return f"Kerne belegt ({max(belegt, round(last * kerne))} von {kerne}, Last {round(last * 100)} %: {wer})"
 
 
 ANLAUF_MIN = 15      # so lange hält ein laufender Lauf OHNE eigene Bedarfsangabe die Grenze seines Projekts frei (A1623 c)
@@ -871,7 +898,7 @@ def lauf_start(con, pid, agent, beschreibung, rezept=None, schwer=True, schirm=F
     """Meldet einen Lauf an und startet ihn, wenn er darf. befehl/ordner/ergebnis_datei/frist_min/waechter: von „amw lauf
     ausfuehren“ – stirbt der Warte-Prozess (waechter), startet der Dienst genau diesen Befehl in diesem Ordner (A1640).
     Ohne --braucht-gb (und ohne Rezept) gilt der gelernte Bedarf früherer gleicher Läufe (A1641), sonst die Grenze. Regeln: kein Halt; Schirm und Grafikkarte PC-weit ein Lauf
-    zur Zeit; schwere Läufe ohne beides parallel bis cpu_laeufe(); ein Agent nie zwei schwere zugleich; freier Speicher
+    zur Zeit; schwere Läufe ohne beides parallel, solange Kerne frei sind (Obergrenze cpu_laeufe(), 0 = keine); ein Agent nie zwei schwere zugleich; freier Speicher
     ≥ Grenze je Lauf; niemand überholt die Warteschlange auf seinem Platz. Darf er nicht: ohne warten AmwFehler mit Grund (nichts wird angelegt), mit warten eingereiht (status
     'angemeldet'); warteschlange() startet ihn, sobald er dran ist, und weckt den Agenten mit einer Freigabe.
     dazu(lid): läuft in derselben Transaktion (KI-Auftrag zum Lauf) – nie ein Lauf ohne seinen Auftrag.

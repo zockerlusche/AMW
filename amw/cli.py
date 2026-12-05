@@ -4692,7 +4692,7 @@ def parser():
     x.set_defaults(f=cmd_plan)
 
     x = s.add_parser("lauf", help="Rechen-Läufe: start [--warten] prüft Halt, Bildschirm, Speicher je Lauf, zwei Spuren (Grafikkarte/"
-                                  "Bildschirm: einer zur Zeit; schwere ohne Fenster: parallel bis cpu_laeufe, je Agent einer), Warteschlange · warte <nr> blockiert, bis er dran ist · zeige <nr> mit Wartegrund ·"
+                                  "Bildschirm: einer zur Zeit; schwere ohne Fenster: parallel, solange Kerne frei sind (Obergrenze cpu_laeufe), je Agent einer), Warteschlange · warte <nr> blockiert, bis er dran ist · zeige <nr> mit Wartegrund ·"
                                   " ausfuehren --beschreibung … [--schirm] [--ergebnis datei] -- <befehl …> (einreihen, warten,"
                                   " starten, rc durchreichen, Ende melden; bei Bildschirm zu den eigenen Befehl beenden)")
     x.add_argument("aktion", choices=["start", "ende", "liste", "vorziehen", "zeige", "warte", "ausfuehren", "fehlalarm"])

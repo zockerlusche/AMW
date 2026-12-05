@@ -33,14 +33,14 @@ class Verteilen(unittest.TestCase):
         mods = [(n, f"/x/{n}.py") for n in ("test_a", "test_b", "test_c", "test_d", "test_web1", "test_web2", "test_web3")]
         d = {"test_a": 10, "test_b": 8, "test_c": 3, "test_d": 2, "test_web1": 30, "test_web2": 20, "test_web3": 5}
         web = {"test_web1", "test_web2", "test_web3"}
-        g = testlauf.verteilen(mods, 4, d, web)
+        g = testlauf.verteilen(mods, 4, d, web, spuren=2)
         self.assertEqual((g[0], g[1]), (["test_web1"], ["test_web2", "test_web3"]))  # 30 / 20+5
         self.assertEqual(sorted(g[2] + g[3]), ["test_a", "test_b", "test_c", "test_d"])
-        self.assertEqual([len(set(x) & web) for x in testlauf.verteilen(mods, 2, d, web)], [3, 0])   # N = 2: eine Spur, einer ohne
+        self.assertEqual([len(set(x) & web) for x in testlauf.verteilen(mods, 2, d, web, spuren=2)], [3, 0])   # N = 2: eine Spur, einer ohne
         with mock.patch.dict(os.environ, {"AMW_BROWSER_SPUREN": "3"}):
             self.assertEqual([len(set(x) & web) for x in testlauf.verteilen(mods, 4, d, web)], [1, 1, 1, 0])
-        with mock.patch.dict(os.environ, {"AMW_BROWSER_SPUREN": "kaputt"}):
-            self.assertEqual(testlauf.browser_spuren(), 2)
+        with mock.patch.dict(os.environ, {"AMW_BROWSER_SPUREN": "kaputt"}),                 mock.patch.object(testlauf, "messen", return_value=(8, 32.0, 20.0, 0.0)):
+            self.assertEqual(testlauf.browser_spuren(), testlauf.rechnung(8, 32.0, 20.0)["browser"])   # A2441: aus dem Rechner
 
     def test_jeder_browser_prozess_mit_normaler_prioritaet(self):
         """A2324: nicht nur p0 – jeder Prozess mit Browser-Tests rechnet ohne BELOW_NORMAL (sie warten auf Zeichnen und Zeitgeber)."""
@@ -264,3 +264,43 @@ class Baum(LaufGrund):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Rechner(unittest.TestCase):
+    """A2441 (B2994 Punkt 8, Marcel 14:37 „Fixier dich nicht an meine Hardware“): Prozesse je Lauf und Browser-Spuren aus Kernen,
+    freiem Speicher und Last des Rechners, auf dem der Lauf startet – keine feste Zahl, kein Rechnerwissen im Code."""
+    def test_simulierte_rechner(self):
+        for kerne in (4, 8, 16, 32):
+            for gb in (16, 48, 128):
+                for last in (0.05, 0.9):
+                    with self.subTest(kerne=kerne, gb=gb, last=last):
+                        r = testlauf.rechnung(kerne, gb, gb * 0.7, last)
+                        self.assertGreaterEqual(r["prozesse"], 1)                        # ein eingelassener Lauf rechnet immer
+                        self.assertLessEqual(r["prozesse"], kerne)                       # nie mehr Prozesse als Kerne
+                        self.assertLessEqual(r["prozesse"] * testlauf.PROZESS_GB, gb * 0.7 - gb * testlauf.RESERVE_ANTEIL + testlauf.PROZESS_GB)
+                        self.assertGreaterEqual(r["browser"], 1)
+                        self.assertLessEqual(r["browser"], r["prozesse"])
+        ruhig, voll = testlauf.rechnung(16, 48, 34, 0.05), testlauf.rechnung(16, 48, 34, 0.9)
+        self.assertGreater(ruhig["prozesse"], voll["prozesse"])                          # Last bremst
+        self.assertGreater(testlauf.rechnung(32, 128, 90, 0.05)["prozesse"], testlauf.rechnung(8, 128, 90, 0.05)["prozesse"])   # Kerne zählen
+        self.assertGreater(testlauf.rechnung(16, 128, 90, 0.05)["prozesse"], testlauf.rechnung(16, 16, 6, 0.05)["prozesse"])    # Speicher zählt
+        self.assertGreater(testlauf.rechnung(32, 128, 90, 0.05)["browser"], testlauf.rechnung(4, 16, 11, 0.05)["browser"])
+
+    def test_belegte_kerne_zaehlen(self):
+        self.assertEqual(testlauf.rechnung(6, 64, 50, 0.0, belegt=6)["frei_kerne"], 0)       # 6 Prozesse auf 6 Kernen: voll
+        self.assertEqual(testlauf.rechnung(8, 64, 50, 0.0, belegt=3)["frei_kerne"], 5)
+        self.assertEqual(testlauf.rechnung(8, 64, 50, 0.5, belegt=3)["frei_kerne"], 4)       # Last 50 % > 3 belegte: es gilt das Größere
+
+    def test_prozesse_aus_dem_rechner(self):
+        with mock.patch.dict(os.environ, {"AMW_TESTPROZESSE": ""}), \
+                mock.patch.object(testlauf, "messen", return_value=(12, 64.0, 40.0, 0.25)):
+            self.assertEqual(testlauf.prozesse(), testlauf.rechnung(12, 64.0, 40.0, 0.25)["prozesse"])
+            self.assertEqual(testlauf.browser_spuren(), testlauf.rechnung(12, 64.0, 40.0, 0.25)["browser"])
+        with mock.patch.dict(os.environ, {"AMW_TESTPROZESSE": "3", "AMW_BROWSER_SPUREN": "1"}):
+            self.assertEqual((testlauf.prozesse(), testlauf.browser_spuren()), (3, 1))           # ausdrücklich gesetzt: gilt
+
+    def test_messen_liefert_werte(self):
+        kerne, gesamt, frei, last = testlauf.messen()
+        self.assertGreaterEqual(kerne, 1)
+        self.assertTrue(0.0 <= last <= 1.0)
+        self.assertTrue(gesamt is None or frei is None or 0 <= frei <= gesamt)

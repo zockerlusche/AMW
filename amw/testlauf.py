@@ -5,10 +5,10 @@ Aufruf (der gesamtlauf_befehl der AMW): `python -X utf8 -m amw.testlauf` im Wurz
 - Module: alle tests/test_*.py, geladen wie `unittest discover -s tests` (Ordner tests vorn im Suchpfad, Namen test_x).
 - Verteilen: nach gemessener Dauer (frühere Läufe, Datei DAUER_DATEI außerhalb des Repos; ohne Messung nach Dateigröße) –
   das längste Modul zuerst an den am wenigsten belasteten Prozess. Browser-Tests (Edge) laufen in eigenen Prozessen, je Prozess
-  nacheinander – A2324: auf BROWSER_SPUREN (Vorgabe 2, Umgebung AMW_BROWSER_SPUREN) Prozesse verteilt, ebenfalls nach Dauer; jeder
+  nacheinander – A2324: auf browser_spuren() (Umgebung AMW_BROWSER_SPUREN, sonst aus dem Rechner – A2441) Prozesse verteilt, ebenfalls nach Dauer; jeder
   Test startet Edge mit eigenem Profil im Temp-Ordner seines Prozesses und freien Ports, die Spuren teilen sich nichts.
-- N: Umgebung AMW_TESTPROZESSE (setzt `amw lauf ausfuehren` aus der Projekt-Einstellung gesamtlauf_prozesse), sonst die
-  halbe Kernzahl, mindestens 2. N = 1: alles in einem Prozess.
+- N: Umgebung AMW_TESTPROZESSE (setzt `amw lauf ausfuehren` aus der Projekt-Einstellung gesamtlauf_prozesse), sonst aus dem
+  Rechner beim Start (A2441: freie Kerne nach Last, freier Speicher abzüglich 20 % Reserve). N = 1: alles in einem Prozess.
 - Isolation: je Prozess ein eigener Temp-Ordner (TMP/TEMP/TMPDIR); AMW_DB, AMW_AGENT, AMW_PROJEKT sind leer – Tests öffnen nie
   die Live-Datenbank (tests.abschotten). Ports wählen die Tests selbst frei (bind auf Port 0).
 - Ausgabe: die Fehlerberichte aller Prozesse, dann wie unittest „Ran N tests in X.XXXs“ und „OK (…)“ bzw. „FAILED (…)“ –
@@ -284,15 +284,76 @@ def dauern_schreiben(neu, datei=DAUER_DATEI):
         pass                                              # Messung ist Zusatz – der Lauf zählt trotzdem
 
 
-BROWSER_SPUREN = 2                                        # A2324: so viele Prozesse teilen sich die Browser-Tests
+# A2441 (B2994 Punkt 8): Prozesse und Browser-Spuren aus dem Rechner, auf dem der Lauf startet – kein Rechnerwissen im Code
+PROZESS_GB = 1.0                                          # Arbeitsspeicher je Testprozess (Mittel der Suite)
+BROWSER_GB = 1.5                                          # je Browser-Spur zusätzlich (Edge mit Seite)
+RESERVE_ANTEIL = 0.2                                      # so viel des Arbeitsspeichers bleibt frei (für den Menschen am Rechner)
+
+
+def rechnung(kerne, gesamt_gb, frei_gb, last=0.0, belegt=0):
+    """Rein: was ein Lauf hier jetzt bekommt. belegt: Prozesse laufender schwerer Läufe; die gemessene Last (0–1) zählt, wenn
+    sie mehr Kerne belegt. → {"frei_kerne", "prozesse" (≥ 1 – ein eingelassener Lauf rechnet immer), "browser" (≥ 1)}.
+    Ohne Speicherangabe (anderes System) zählen nur die Kerne."""
+    kerne = max(1, int(kerne or 1))
+    frei_k = max(0, kerne - max(int(belegt or 0), round(min(1.0, max(0.0, float(last or 0))) * kerne)))
+    if frei_gb is None or gesamt_gb is None:
+        speicher = None
+    else:
+        speicher = float(frei_gb) - RESERVE_ANTEIL * float(gesamt_gb)
+    nach_speicher = frei_k if speicher is None else int(max(0.0, speicher) // PROZESS_GB)
+    prozesse = max(1, min(frei_k, nach_speicher))
+    browser = prozesse if speicher is None else int(max(0.0, speicher) // (PROZESS_GB + BROWSER_GB))
+    return {"frei_kerne": frei_k, "prozesse": prozesse, "browser": max(1, min(prozesse, browser))}
+
+
+def cpu_last(dauer_s=0.3):
+    """Auslastung aller Kerne jetzt (0–1): unter Windows aus zwei Messungen der Systemzeiten, sonst Lastmittel / Kerne; 0, wenn unbekannt."""
+    if os.name == "nt":
+        import ctypes
+
+        def zeiten():
+            i, k, u = (ctypes.c_ulonglong() for _ in range(3))
+            if not ctypes.windll.kernel32.GetSystemTimes(ctypes.byref(i), ctypes.byref(k), ctypes.byref(u)):
+                raise OSError("GetSystemTimes")
+            return i.value, k.value + u.value                # Kernzeit enthält die Leerlaufzeit
+        try:
+            i0, g0 = zeiten()
+            time.sleep(dauer_s)
+            i1, g1 = zeiten()
+        except (OSError, AttributeError):
+            return 0.0
+        return max(0.0, min(1.0, 1 - (i1 - i0) / (g1 - g0))) if g1 > g0 else 0.0
+    try:
+        return max(0.0, min(1.0, os.getloadavg()[0] / (os.cpu_count() or 1)))
+    except (OSError, AttributeError):
+        return 0.0
+
+
+_LAST = [0.0, 0.0]                                        # (Zeitpunkt, Wert): die Warteschlange fragt oft – je 5 s eine Messung
+LAST_GILT_S = 5
+
+
+def messen():
+    """(Kerne, Arbeitsspeicher gesamt GB, frei GB, Last 0–1) dieses Rechners – Speicher None, wenn er sich nicht lesen lässt."""
+    from . import betrieb
+    frei, gesamt = betrieb.speicher_frei_gb()
+    if time.time() - _LAST[0] > LAST_GILT_S:
+        _LAST[:] = [time.time(), cpu_last()]
+    return os.cpu_count() or 1, gesamt, frei, _LAST[1]
+
+
+def _vom_rechner(schluessel):
+    k, g, f, last = messen()
+    return rechnung(k, g, f, last)[schluessel]
 
 
 def browser_spuren():
+    """A2324: so viele Prozesse teilen sich die Browser-Tests – Umgebung AMW_BROWSER_SPUREN, sonst aus dem Rechner (A2441)."""
     try:
         n = int(os.environ.get("AMW_BROWSER_SPUREN") or 0)
     except ValueError:
         n = 0
-    return n if n >= 1 else BROWSER_SPUREN
+    return n if n >= 1 else _vom_rechner("browser")
 
 
 def verteilen(mods, n, dauern, browser, spuren=None):
@@ -492,11 +553,12 @@ SCHAU_S = 0.5
 
 
 def prozesse():
+    """Prozesse dieses Laufs – Umgebung AMW_TESTPROZESSE (Projekt-Einstellung gesamtlauf_prozesse), sonst aus dem Rechner (A2441)."""
     try:
         n = int(os.environ.get("AMW_TESTPROZESSE") or 0)
     except ValueError:
         n = 0
-    return n if n >= 1 else max(2, (os.cpu_count() or 2) // 2)
+    return n if n >= 1 else _vom_rechner("prozesse")
 
 
 def _zeit(s):

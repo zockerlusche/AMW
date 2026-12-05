@@ -221,7 +221,7 @@ FELDER = {
     "bruecke_absender": ("TL", _kennung),
     "bruecke_kopie_s": (60, _ganz(15, 3600)),
     "bruecke_lesekopie": (False, _wahr),          # A1780: Lese-Kopie für Leads (SQL) – Vorgabe aus, Leads nehmen `amw takt`
-    "cpu_laeufe": (2, _ganz(1, 8)),
+    "cpu_laeufe": (0, _ganz(0, 64)),        # A2441: nur Obergrenze (0 = keine) – sonst entscheiden die freien Kerne
     # Vorrang der Projekte in der Warteschlange: {Projektname: hoch|niedrig}, fehlt eins = normal (A1623)
     "vorrang": ({}, _vorrang),
     # A1925 (W2449): Disponent über Projekte – Rangfolge (nur der Mensch), gemeinsame Grenze für p-Arbeiter (0 = keine, wie bis
