@@ -4,6 +4,10 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.217.7 – 05.12.2026 · Gebündelte Pakete
+- **Verbessert:** Fenster bricht lange Zeilen um und hat eine Bildlaufleiste
+- **Verbessert:** Leitstand: Takt-Zeile mit Chips, Fakten statt Sätzen, Maschinenraum untereinander, Menü „Fragen“ mit Zahl
+
 ## 1.217.6 – 05.12.2026 · Der Projekt-Schalter hält keine Arbeit mehr an: jede Freigab
 - **Verbessert:** Der Projekt-Schalter hält keine Arbeit mehr an: jede Freigabe startet den nächsten Schritt, Ausstehendes holt die AMW von selbst nach.
 
