@@ -55,8 +55,8 @@ class Auswahl(unittest.TestCase):
 
     def test_kurztest_ist_kein_gesamtlauf(self):
         self.assertEqual(testlauf.KURZ_BEFEHL, "python -X utf8 -m amw.testlauf --kurz")
-        self.assertFalse(                                                       # nach dem Gesamtlauf-Befehl folgt ein Argumentfreigabereif.re.fullmatch(freigabereif.re.escape(buendel.GESAMTLAUF_PARALLEL) + freigabereif.TRENNER,
-                                                   testlauf.KURZ_BEFEHL))
+        muster = freigabereif.re.escape(buendel.GESAMTLAUF_PARALLEL) + freigabereif.TRENNER
+        self.assertFalse(freigabereif.re.fullmatch(muster, testlauf.KURZ_BEFEHL))   # nach dem Gesamtlauf-Befehl folgt ein Argument
 
     def test_lauf_nur_mit_den_gewaehlten_modulen(self):
         aus = io.StringIO()
