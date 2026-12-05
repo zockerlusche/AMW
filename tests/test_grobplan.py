@@ -173,16 +173,52 @@ class Abschliessen(Grund):
         self.assertEqual((grobplan.abgeschlossen(self.con, self.pid) or {}).get("durch"), ["Co", "TL"])
         self.assertEqual(len(self.gestartet), 1)
 
-    def test_projekt_aus_und_tagesgrenze(self):
+    def test_tagesgrenze(self):
         self.frei()
-        self.schalter("aus")
-        self.assertIn("Projekt ist ausgeschaltet", grobplan.abschliessen(self.con, self.pid, kern.ENTWICKLER)["planer"])
-        self.schalter("an")
         kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, planer_tagesgrenze_usd=1)
         grobplan.entwurf_eintragen(self.con, self.pid, 1, None, modell="opus", usd=1.5, fehler="weg")   # kostete heute schon
         self.assertEqual(planer.heute_usd(self.con, self.pid), 1.5)                           # gemeinsame Grenze der Planer
         self.assertIn("Tagesgrenze der Planer erreicht (1.50 von 1.00 $)", grobplan.anstossen(self.con, self.pid))
         self.assertEqual(self.gestartet, [])
+
+
+class SchalterAus(Grund):
+    """A2419 (B2984 P1, Marcel 05.12.): Der Planer liest nur – Marcels Freigabe ist das Ja. Grob- und Feinplanung laufen auch bei
+    Projekt-Schalter aus/probe; der Schalter sperrt weiter die Umsetzung (p-Starts, Wächter-Regel 12)."""
+
+    def test_konzept_abschluss_bei_schalter_aus_oder_probe_startet_den_planer(self):
+        self.frei()
+        self.schalter("aus")
+        self.assertIn("Grobplan Fassung 1: Planer (opus) angestoßen – 2 Themen",
+                      grobplan.abschliessen(self.con, self.pid, kern.ENTWICKLER)["planer"])
+        self.assertEqual(self.gestartet, [(self.pid, 1)])
+
+    def test_dienst_holt_ausstehenden_grobplaner_genau_einmal_nach(self):
+        """Wie SweepIt3D: Konzept abgeschlossen, als der Schalter die Planer noch sperrte – kein „angestoßen“. Die Dienst-Runde stößt
+        ihn einmal an, danach nie wieder."""
+        self.frei()
+        self.schalter("probe")
+        with mock.patch.dict(os.environ, {"AMW_PLANER_AUS": "1"}):                       # damals: kein Planer
+            grobplan.abschliessen(self.con, self.pid, kern.ENTWICKLER)
+        self.assertEqual(self.gestartet, [])
+        self.assertEqual(grobplan.nachholen(self.con), [f"Projekt {self.pid}: Grobplan Fassung 1: Planer (opus) angestoßen – 2 Themen"])
+        self.assertEqual(self.gestartet, [(self.pid, 1)])
+        self.assertEqual(grobplan.nachholen(self.con), [])                                 # läuft schon
+        grobplan.entwurf_eintragen(self.con, self.pid, 1, None, modell="opus", fehler="weg")   # auch nach dem Ende des Laufs nicht
+        self.assertEqual(grobplan.nachholen(self.con), [])
+        self.assertEqual(len(self.gestartet), 1)
+
+    def test_nachholen_nur_nach_konzept_abschluss(self):
+        self.frei()
+        self.assertEqual(grobplan.nachholen(self.con), [])
+        self.assertEqual(self.gestartet, [])
+
+    def test_dienst_runde_ruft_das_nachholen(self):
+        from amw import dienst
+        with mock.patch.object(grobplan, "nachholen", return_value=["x"]) as n:
+            self.assertEqual(dienst.grobplan_nachholen(self.con), ["x"])
+        n.assert_called_once_with(self.con)
+        self.assertIn("grobplan_nachholen(self.con)", __import__("inspect").getsource(dienst.Dienst.aufsicht))   # die Aufsicht-Runde
 
 
 class Bestand(Grund):

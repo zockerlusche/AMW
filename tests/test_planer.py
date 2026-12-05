@@ -291,23 +291,20 @@ class Anstossen(Grund):
         with db.schreiben(self.con):
             schalter._setzen(self.con, self.pid, wert)
 
-    def test_a1999_projekt_schalter_aus_oder_probe_kein_lauf(self):
-        """Wie der Gegenleser (A1926): nur bei eingeschaltetem Projekt; `amw thema planen` sagt, warum nicht."""
-        self.schalter("aus")
-        themen.freigeben(self.con, self.pid, kern.ENTWICKLER, self.tid)                          # Freigabe stößt nicht an
-        for wert, text in (("aus", "Projekt ist ausgeschaltet"), ("probe", "Projekt steht auf Probe")):
+    def test_a2419_planer_je_thema_auch_bei_schalter_aus_oder_probe(self):
+        """A2419 (B2984 P1, ersetzt A1999): Der Planer liest nur – Marcels Freigabe ist das Ja; der Schalter sperrt die Umsetzung."""
+        for wert in ("aus", "probe"):
             self.schalter(wert)
-            self.assertIsNone(planer.anstossen(self.con, self.pid, self.tid, 1))
-            self.assertEqual(planer.anstossen(self.con, self.pid, self.tid, 1, von="TL", erneut=True),
-                             f"{text} – Planer läuft erst nach dem Einschalten")
-            self.assertEqual((self.gestartet, planer._angestossen(self.con, self.pid, self.tid)), ([], []), wert)
-        self.schalter("an")
-        self.assertIn("angestoßen", planer.anstossen(self.con, self.pid, self.tid, 1, von="TL", erneut=True) or "")
-        self.assertEqual(self.gestartet, [(self.tid, 1)])
+            self.gestartet.clear()
+            self.assertIn("angestoßen", planer.anstossen(self.con, self.pid, self.tid, 1, von="TL", erneut=True) or "", wert)
+            self.assertEqual(self.gestartet, [(self.tid, 1)], wert)
+            with db.schreiben(self.con):                                                        # nächster Durchgang: nicht „läuft schon“
+                self.con.execute("DELETE FROM plan_ereignis WHERE projekt_id = ? AND art = ?", (self.pid, planer.ANGESTOSSEN))
+        self.assertIsNone(planer.nachbessern_geht_nicht(self.con, self.pid))                  # Nachbesserung auch bei Schalter probe
 
-    def test_a1999_ausgeschaltet_nichts_nachholen(self):
-        """Wartete ein Thema an der Tagesgrenze und ist das Projekt inzwischen aus: Warten erledigt, auch nach dem Einschalten
-        kein Lauf von selbst."""
+    def test_a2419_ausgeschaltet_wird_nachgeholt(self):
+        """Wartete ein Thema an der Tagesgrenze und ist das Projekt aus: am nächsten Tag stößt die Runde es trotzdem an (A2419; bis
+        dahin hieß es „Warten erledigt – Projekt ausgeschaltet“)."""
         planer.entwurf_eintragen(self.con, self.pid, self.tid, 1, ERGEBNIS, modell="sonnet", usd=6.0)   # Grenze erreicht
         zweites = themen.neu(self.con, self.pid, "TL", "Abmeldung", pfleger="CC1")
         themen.pflegen(self.con, self.pid, "CC1", zweites, "Abmelden mit einem Klick.")
@@ -315,10 +312,10 @@ class Anstossen(Grund):
         self.assertEqual(sorted(planer._wartet(self.con, self.pid)), [zweites])
         self.schalter("aus")
         with mock.patch.object(planer, "_tag", side_effect=lambda z=None: "2099-01-02" if z is None else "2099-01-01"):
-            self.assertEqual(planer.nachholen(self.con, self.pid), [f"TH{zweites}: Warten erledigt – Projekt ausgeschaltet"])
-            self.schalter("an")
-            self.assertEqual(planer.nachholen(self.con, self.pid), [])
-        self.assertEqual(self.gestartet, [])
+            erg = planer.nachholen(self.con, self.pid)
+        self.assertEqual(len(erg), 1, erg)
+        self.assertIn("angestoßen", erg[0])
+        self.assertEqual(self.gestartet, [(zweites, 1)])
 
     def test_starter_geht_nicht_meldet_dem_lead(self):
         with mock.patch.object(planer, "STARTER", side_effect=OSError("kein Python")):

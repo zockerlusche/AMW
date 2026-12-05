@@ -221,6 +221,15 @@ class Feinplaner(unittest.TestCase):
         sql = "SELECT id, titel, status FROM aufgabe WHERE bogen_id = ?" + (" AND status = ?" if status else "") + " ORDER BY id"
         return [tuple(r) for r in self.con.execute(sql, (bid, status) if status else (bid,))]
 
+    def test_a2419_feinplaner_auch_bei_schalter_aus(self):
+        """A2419 (B2984 P1): der Feinplaner liest nur – der Projekt-Schalter sperrt ihn nicht mehr, nur die Umsetzung."""
+        from amw import schalter
+        with db.schreiben(self.con):
+            schalter._setzen(self.con, self.pid, "aus")
+        r = feinplanung.anstossen(self.con, self.pid, [self.m1])
+        self.assertTrue(r["gestartet"], r)
+        self.assertEqual(len(self.gestartet), 1)
+
     def test_sperrliste_beim_planer(self):
         """A2067: der Planer bekommt die gesperrten Bereiche (feste Liste, Testdateien, Muster des Projekts) und die Regel."""
         kern.projekt_einstellen(self.con, self.pid, "TL", sperrmuster="*.cmd")
