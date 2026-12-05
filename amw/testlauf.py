@@ -262,6 +262,50 @@ def geaendert_seit(basis, wurzel=".", direkt=False, stand=None):
     return [z.strip() for z in r.stdout.splitlines() if z.strip()] if r.returncode == 0 else None
 
 
+# --- A2440 (B2993 Punkt 1, TL #40362): Kurztest je Änderung – die AMW wählt die Module, nicht der Agent ---------------------------
+# `python -X utf8 -m amw.testlauf --kurz [--basis main | --dateien a;b]`: geänderte Dateien → testkarte.tests_fuer() (A2439; fehlt sie:
+# betroffene()) + Immer-Tests + geänderte/neue Testmodule. Über KURZ_GRENZE_S (bekannte Dauern): die langsamsten Browser-Module laufen
+# zuletzt, die Kopfzeile nennt die Zahl – nichts wird weggelassen. Ein Kurztest ist kein Gesamtlauf (nach dem Befehl folgt --kurz).
+KURZ_BEFEHL = "python -X utf8 -m amw.testlauf --kurz"
+IMMER = WAECHTER + ("test_ohne_fenster", "test_platz", "test_speicher_eigen", "test_claude_start", "test_a2146_rueckfrage")
+KURZ_GRENZE_S = 300
+
+
+def kurz_auswahl(geaendert, wurzel="."):
+    """Namen der Testmodule für diese Änderung (sortiert, nur vorhandene)."""
+    alle = {n for n, _ in module(wurzel)}
+    try:
+        from . import testkarte                         # type: ignore[attr-defined]  # A2439 (CCamw3)
+        namen = set(testkarte.tests_fuer(list(geaendert)))
+    except ImportError:
+        namen = betroffene(geaendert, wurzel)
+    neu = {os.path.basename(d)[:-3] for d in (x.replace("\\", "/") for x in geaendert)
+           if d.startswith(TESTS + "/") and MUSTER.match(os.path.basename(d))}
+    return sorted((namen | neu | set(IMMER)) & alle)
+
+
+def _geschaetzt(name, pfad, dauern):
+    if name in dauern:
+        return dauern[name]
+    try:
+        return os.path.getsize(pfad) / 20000
+    except OSError:
+        return 1.0
+
+
+def kurz_reihenfolge(mods, dauern, browser):
+    """(mods in Laufreihenfolge, Zeile): über KURZ_GRENZE_S rücken die Browser-Module ans Ende, das langsamste zuletzt."""
+    summe = sum(_geschaetzt(n, p, dauern) for n, p in mods)
+    zeile = f"Kurztest geschätzt {max(1, round(summe / 60))} min"
+    if summe <= KURZ_GRENZE_S:
+        return list(mods), zeile
+    b = sorted((x for x in mods if x[0] in browser), key=lambda x: (_geschaetzt(x[0], x[1], dauern), x[0]))
+    if not b:
+        return list(mods), zeile + f" (über {KURZ_GRENZE_S // 60} min, keine Browser-Module)"
+    return ([x for x in mods if x[0] not in browser] + b,
+            zeile + f" (über {KURZ_GRENZE_S // 60} min): {len(b)} Browser-Module laufen zuletzt, das langsamste am Ende – {b[-1][0]}")
+
+
 def dauern_lesen(datei=DAUER_DATEI):
     try:
         with open(datei, encoding="utf-8") as f:
@@ -870,7 +914,7 @@ def wackler(text):
     return [z[len(WACKELT):].split()[0] for z in (text or "").splitlines() if z.startswith(WACKELT) and z[len(WACKELT):].split()]
 
 
-def steuern(n=None, wurzel=".", aus=sys.stdout, dauer_datei=None, grenze_s=None, ende=None, leben_s=None):
+def steuern(n=None, wurzel=".", aus=sys.stdout, dauer_datei=None, grenze_s=None, ende=None, leben_s=None, kurz=None, kurz_dateien=None):
     t0 = time.monotonic()
     baum = baum_stand(wurzel)                             # A2055
     dauer_datei = dauer_datei or DAUER_DATEI
@@ -884,6 +928,20 @@ def steuern(n=None, wurzel=".", aus=sys.stdout, dauer_datei=None, grenze_s=None,
     basis = (os.environ.get(KLICK_BASIS) or "").strip()
     liste = [x.strip() for x in (os.environ.get(KLICK_DATEIEN) or "").split(";") if x.strip()]
     rot = sorted({x.strip() for x in (os.environ.get(KLICK_ROT) or "").split(",") if x.strip()} & browser) if basis else []
+    art, kurz_zeile, zuletzt = "Gesamtlauf", "", []
+    if kurz or kurz_dateien:                              # A2440: Kurztest – nur die Module dieser Änderung
+        art, basis, liste = "Kurztest", "", []
+        g = list(kurz_dateien) if kurz_dateien else geaendert_seit(kurz, wurzel)
+        if g is None:
+            kurz_zeile = f"Kurztest: Basis {kurz} nicht lesbar – alle {len(mods)} Module laufen"
+        else:
+            namen = set(kurz_auswahl(g, wurzel))
+            vorher = len(mods)
+            mods, kurz_zeile = kurz_reihenfolge([x for x in mods if x[0] in namen], dauern_lesen(dauer_datei), browser)
+            browser &= namen
+            zuletzt = [x[0] for x in mods if x[0] in browser]
+            kurz_zeile = (f"Kurztest: {len(mods)} von {vorher} Modulen ({'Basis ' + kurz if kurz else 'Dateien'}, {len(g)} Dateien"
+                          f" geändert) · {kurz_zeile}")
     if (basis or liste) and browser:                      # A2360: Klick-Tests nur für die geänderten Bereiche
         stand = []
         g = liste or geaendert_seit(basis, wurzel, direkt=bool(os.environ.get(KLICK_ROT)), stand=stand)
@@ -902,9 +960,14 @@ def steuern(n=None, wurzel=".", aus=sys.stdout, dauer_datei=None, grenze_s=None,
             browser &= namen
     zuerst = [name for name, _ in mods if name in WAECHTER and name not in browser]
     gruppen = verteilen([x for x in mods if x[0] not in zuerst], n or prozesse(), dauern_lesen(dauer_datei), browser)
+    if zuletzt and "zuletzt" in kurz_zeile:              # A2440: je Prozess die Browser-Module in der Kurztest-Reihenfolge ans Ende
+        rang = {name: i for i, name in enumerate(zuletzt)}
+        gruppen = [[x for x in g if x not in rang] + sorted((x for x in g if x in rang), key=lambda x: rang[x]) for g in gruppen]
     s = _Steuerung(wurzel, aus, browser, len(mods))
     s.leben_s, s.grenze_s = leben_s, grenze_s
-    print(f"Gesamtlauf parallel: {len(mods)} Module auf {len(gruppen)} Prozesse"
+    if kurz_zeile:
+        print(kurz_zeile, file=aus, flush=True)
+    print(f"{art} parallel: {len(mods)} Module auf {len(gruppen)} Prozesse"
           + (f" (Browser-Tests: {len(browser)} Module in {sum(1 for g in gruppen if set(g) & browser)} Prozessen)" if browser else "")
           + (f" · Wächter zuerst: {len(zuerst)} Module" if zuerst else "") + f" · Abbruch nach {_zeit(grenze_s)} ohne Lebenszeichen"
           f" (Lebenszeichen spätestens {_zeit(leben_s)} nach der letzten Zeile, dann {_zeit(grenze_s - leben_s)} Gnadenfrist)", file=aus, flush=True)
@@ -925,7 +988,7 @@ def steuern(n=None, wurzel=".", aus=sys.stdout, dauer_datei=None, grenze_s=None,
         frist = warten()
     rot = bool(s.summe["failures"] or s.summe["errors"] or s.summe["unexpected_successes"])
     if rot and not frist:
-        print(f"!! Wächter rot – Gesamtlauf nach {time.monotonic() - t0:.0f} s abgebrochen, {sum(len(g) for g in gruppen)} Module nicht gelaufen", file=aus, flush=True)
+        print(f"!! Wächter rot – {art} nach {time.monotonic() - t0:.0f} s abgebrochen, {sum(len(g) for g in gruppen)} Module nicht gelaufen", file=aus, flush=True)
     wackler = []
     if not rot and not frist:
         for i, namen in enumerate(gruppen):
@@ -986,6 +1049,11 @@ def main(argv=None):
         with open(argv[1], encoding="utf-8") as f:
             namen = json.load(f)
         return arbeiter(namen, argv[2])
+    if "--kurz" in argv:                                  # A2440: --kurz [--basis main] [--dateien a;b]
+        def wert(k, vorgabe=None):
+            return argv[argv.index(k) + 1] if k in argv and argv.index(k) + 1 < len(argv) else vorgabe
+        dateien = [x.strip() for x in (wert("--dateien") or "").split(";") if x.strip()]
+        return steuern(kurz=None if dateien else wert("--basis", "main"), kurz_dateien=dateien or None)
     return steuern()
 
 

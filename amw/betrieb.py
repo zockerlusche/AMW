@@ -1395,6 +1395,20 @@ def fremde_a_nummern(con, pid, sha, aufgabe_id):
     return fremd
 
 
+def kurztest_gruen(con, pid, sha):
+    """A2440: der jüngste grüne Kurztest (amw.testlauf --kurz) auf genau `sha` („Stand <sha> sauber“ im Ergebnis) – Lauf-Nr. oder None."""
+    from . import testlauf
+    for l in con.execute("SELECT id, befehl FROM lauf WHERE projekt_id = ? AND status = 'fertig' AND rc = 0 AND ergebnis LIKE ?"
+                         " ORDER BY id DESC", (pid, f"%Stand {sha} sauber%")):
+        try:
+            befehl = " ".join(json.loads(l["befehl"] or "[]"))
+        except (ValueError, TypeError):
+            continue
+        if befehl.startswith(testlauf.KURZ_BEFEHL):
+            return l["id"]
+    return None
+
+
 def _hand_stapel(con, pid, zweig, sha, aufgabe_id):
     """A2125: Sieht der Stand nach einem von Hand gebauten Stapel aus? Ein Versions-Commit „X.Y.Z: …“ zwischen main und sha
     oder Commits anderer Aufgaben im Betreff."""
@@ -1438,6 +1452,11 @@ def pruefbitte(con, pid, bauer, pruefer, zweig, sha, punkte=None, aufgabe_id=Non
             raise kern.AmwFehler("Betreff nennt eine andere Aufgabe – die Release-Kette zählt sie als Aufgabe dieses Stands und hält beim"
                                  " Ausliefern: " + ", ".join(f"Commit {c[:8]} nennt A{n}" for c, n in fremd)
                                  + " – Betreff umformulieren (Verweis in den Text des Commits, ohne „A“ vor der Nummer)")
+    from . import buendel as _buendel                # A2440 (TL #40362): im Projekt AMW Pflicht – grüner Kurztest auf genau diesem Stand
+    if aufgabe_id and _buendel.ist_amw(con, pid) and not kurztest_gruen(con, pid, sha):
+        raise kern.AmwFehler(f"Prüfbitte ohne grünen Kurztest auf {sha[:8]}: erst im Baum des Zweigs `amw test kurz --zweig {zweig}"
+                             f" --aufgabe {aufgabe_id}` – die AMW wählt die Tests aus den geänderten Dateien; grün auf genau diesem Stand,"
+                             " dann die Prüfbitte (nennt den Lauf).")
     from . import auslieferung                       # A2103: die Kette hielte erst nach dem Gesamtlauf an
     fehler = auslieferung.versions_fehler(con, pid, kern.projekt_ordner(con, pid), sha)
     if fehler:

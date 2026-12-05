@@ -852,7 +852,13 @@ OHNE_ABNAHME_BEFEHL = ("text", "konzept", "antwort")                 # A2197 (TH
 GRUND_DURCH_ART = ("oberflaeche", "konzept", "text", "pruefung")      # A2197 (TH161 a): die Art ist schon der Grund für agent
 
 
-def _einstufung(a):
+def _kurz_vorgabe(con, pid):
+    """A2440: im Projekt AMW ist der Kurztest der Prüfbefehl eines Interaktiv-Pakets ohne eigenen – sonst None."""
+    from . import buendel, testlauf
+    return testlauf.KURZ_BEFEHL if buendel.ist_amw(con, pid) else None
+
+
+def _einstufung(a, kurz=None):
     """A2197 (TH161, Lead+Co #34944 a/f): Paket einer neuen Aufgabe in einem Meilenstein – vor dem Anlegen. Ohne --paket wird sie p,
     wenn planer.p_vorgabe erfüllt ist und Abnahme-Befehl und Bereiche da sind, sonst agent. Abgelehnt (nichts angelegt): ohne
     Abnahme-Befehl (außer Art text/konzept/antwort) und agent/sitzung ohne „Interaktiv, Grund: …“ im Auftrag (außer Art
@@ -860,7 +866,8 @@ def _einstufung(a):
     if not a.bogen or a.pool:
         return None
     from . import planer
-    if not (a.pruefbefehl or "").strip() and a.art not in OHNE_ABNAHME_BEFEHL:
+    ohne = not (a.pruefbefehl or "").strip()
+    if ohne and a.art not in OHNE_ABNAHME_BEFEHL and not kurz:
         raise kern.AmwFehler("Eine Aufgabe in einem Meilenstein braucht einen Abnahme-Befehl: --pruefbefehl \"python -m unittest tests.…\""
                              f" – ohne nur bei --art {'/'.join(OHNE_ABNAHME_BEFEHL)}. Nichts angelegt.")
     art = getattr(a, "paket", None) or ("p" if planer.p_vorgabe({"groesse": a.groesse, "art": a.art, "abnahme_befehl": a.pruefbefehl,
@@ -870,6 +877,11 @@ def _einstufung(a):
                              " --pruefbefehl … und --dateien … (Bereiche) – oder den Grund in den Auftrag schreiben („Interaktiv, Grund: …“,"
                              f" z. B. gesperrter Bereich, Bildschirm-Lauf, Vorführung) – ohne Grund nur bei --art {'/'.join(GRUND_DURCH_ART)}."
                              " Nichts angelegt.")
+    if ohne and kurz and a.art not in OHNE_ABNAHME_BEFEHL:   # A2440 (TL #40362): Interaktiv ohne eigenen – der Kurztest der AMW;
+        if art == "p":                               # p braucht seine Abnahme (rot vor dem Bau, Regel 6)
+            raise kern.AmwFehler("Ein p-Paket braucht seinen Abnahme-Befehl (vor dem Bau rot): --pruefbefehl \"python -m unittest"
+                                 " tests.…\". Nichts angelegt.")
+        a.pruefbefehl = kurz
     return art
 
 
@@ -1126,7 +1138,7 @@ def cmd_aufgabe(a, con):
     if a.aktion == "neu":
         _bogen_pruefen(con, pid, a)
         thema_hinweis = _thema_pruefen(con, pid, a)          # A1947: kein Paket ohne Thema
-        einstufung = _einstufung(a)                          # A2197: kein Paket ohne Einstufung – vor dem Anlegen prüfen
+        einstufung = _einstufung(a, _kurz_vorgabe(con, pid))   # A2197: kein Paket ohne Einstufung – vor dem Anlegen prüfen
         werte, nach = _schritt_werte(a)
         if any(v is not None for k, v in werte.items() if k not in ("agent", "auftrag", "pruefer", "groesse", "art")) or nach:
             aid = planung.schritt_setzen(con, pid, _von(a), titel=a.titel, nach=nach, rang=a.rang, **werte)
@@ -2724,6 +2736,27 @@ def cmd_schirm(a, con):
     if a.verlauf:
         for z in schirm.verlauf(con, a.grenze):
             print(f"  {schirm.lokal(z['seit_utc']):<12} {'FREI' if z['frei'] else 'zu  '} {z['von']:<10} {z['quelle']:<9} {z['grund']}")
+
+
+def cmd_test(a, con):
+    """A2440: amw test kurz [--zweig X | --dateien …] – der Kurztest dieser Änderung über die Schlange (lauf ausfuehren); welche Module,
+    rechnet amw.testlauf --kurz aus den geänderten Dateien. Im Baum des Zweigs aufrufen."""
+    import subprocess
+    from . import testlauf
+    fl = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+    def git(*args):
+        r = subprocess.run(["git", *args], capture_output=True, text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL,
+                           timeout=60, creationflags=fl)
+        return r.stdout.strip() if r.returncode == 0 else ""
+    zweig, sha = git("rev-parse", "--abbrev-ref", "HEAD"), git("rev-parse", "--short=8", "HEAD")   # der Lauf nennt den Stand selbst
+    befehl = testlauf.KURZ_BEFEHL.split() + (["--dateien", ";".join(a.dateien)] if a.dateien else ["--basis", a.basis])
+    was = f"{a.zweig or zweig or 'Baum'}@{sha or '?'}" + (f" · {len(a.dateien)} Dateien" if a.dateien else f" gegen {a.basis}")
+    argv = ["lauf", "ausfuehren", "--schwer", "--beschreibung", f"Kurztest {was} (Module aus den geänderten Dateien)",
+            "--projekt", db.projekt_name(con, _projekt(con, a)), "--von", _von(a)]
+    argv += ["--aufgabe", str(a.aufgabe)] if a.aufgabe else []
+    argv += ["--ergebnis", a.ergebnis] if a.ergebnis else []
+    return main(argv + ["--", *befehl])
 
 
 def cmd_lauf(a, con):
@@ -4691,6 +4724,18 @@ def parser():
     x.add_argument("--kurz", action="store_true", help="pruefen: nur eine Zeile je Befund")
     x.set_defaults(f=cmd_plan)
 
+    x = s.add_parser("test", help="kurz [--zweig X | --dateien a b …] [--basis main] [--aufgabe N] [--ergebnis datei]: Kurztest dieser"
+                                  " Änderung – die AMW wählt die Testmodule aus den geänderten Dateien (Karte + Immer-Tests) und reiht"
+                                  " amw.testlauf --kurz über die Schlange ein (schwer); im Projekt AMW Pflicht-Lauf jeder Prüfbitte")
+    x.add_argument("aktion", choices=["kurz"])
+    x.add_argument("--zweig", help="Zweig, der geprüft wird (der Baum muss darauf stehen)")
+    x.add_argument("--dateien", nargs="+", help="statt der Änderungen gegen --basis: genau diese Dateien")
+    x.add_argument("--basis", default="main", help="gegen welchen Stand die geänderten Dateien gerechnet werden (Vorgabe main)")
+    x.add_argument("--aufgabe", type=nummern.typ)
+    x.add_argument("--ergebnis", help="Ausgabe zusätzlich in diese Datei")
+    x.add_argument("--von")
+    x.add_argument("--projekt")
+    x.set_defaults(f=cmd_test)
     x = s.add_parser("lauf", help="Rechen-Läufe: start [--warten] prüft Halt, Bildschirm, Speicher je Lauf, zwei Spuren (Grafikkarte/"
                                   "Bildschirm: einer zur Zeit; schwere ohne Fenster: parallel bis cpu_laeufe, je Agent einer), Warteschlange · warte <nr> blockiert, bis er dran ist · zeige <nr> mit Wartegrund ·"
                                   " ausfuehren --beschreibung … [--schirm] [--ergebnis datei] -- <befehl …> (einreihen, warten,"

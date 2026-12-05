@@ -61,6 +61,13 @@ KLICK_BASIS = "main"                 # A2360: der Bündel-Arbeitsbaum steht auf 
 GESAMTLAUF_SERIELL = "python -X utf8 -m unittest discover -s tests"
 
 
+def ist_amw(con, pid):
+    """Ist das Projekt die AMW selbst (Projektordner = AMW-Ordner)? Dort gelten die Vorgaben der AMW (A2440: Kurztest)."""
+    from . import einrichtung
+    ordner = kern.projekt_ordner(con, pid)
+    return bool(ordner) and os.path.normcase(os.path.abspath(ordner)) == os.path.normcase(os.path.abspath(einrichtung.WURZEL))
+
+
 def einstellungen(con, pid):
     """Die vier Einstellungen (Projekt, sonst Vorgabe für das AMW-Projekt). Fehlt version_datei, changelog_datei oder
     gesamtlauf_befehl → BuendelFehler mit dem Befehl zum Setzen."""
