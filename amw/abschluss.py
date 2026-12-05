@@ -257,7 +257,7 @@ def vor_bereit(con, pid, b, stand, erneut=False):
         e = None
     if e:
         return "nacharbeit" if e.get("angelegt") or e.get("nacharbeit_geplant") else "melden"   # A2139/A2189: wartet jemand auf Nacharbeit?
-    if os.environ.get("AMW_PLANER_AUS") or planer.schalter_text(con, pid):
+    if os.environ.get("AMW_PLANER_AUS"):                 # A2419 (B2985): der Projekt-Schalter sperrt den Abschluss-Prüfer nicht
         return "melden"                                  # ohne Planer wie bisher: gleich bereit
     with db.schreiben(con):
         if _laeuft(con, pid, b["id"], stand):

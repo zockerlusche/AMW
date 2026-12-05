@@ -253,12 +253,10 @@ def pruefen(con, pid, aid, limit=None):
     plaetze = platz.plaetze(con, pid)
     if not plaetze:
         return _nein(10)
-    from . import delta_halt, kern
+    from . import delta_halt
     if g := delta_halt.haelt(con, aid):                   # A2140
         return _nein(15, f"wartet auf {g}")
-    s = kern.projekt_schalter(con, pid)
-    if s != "an":                                         # A1925 (E5): aus/probe – keine p-Starts
-        return _nein(12, f"Schalter {s}")
+    # Regel 12 (Projekt-Schalter aus/probe) gilt seit A2419 nicht mehr (B2985, Marcel 05.12.): der Schalter ist keine Sperre.
     z = zustand()
     if z["wartung"]:
         return _nein(7, z["wartung"].get("grund"))

@@ -930,8 +930,8 @@ def _nichts_vermerkt(con, pid, tid):
 
 
 def schalter_text(con, pid):
-    """A1999: Projekt-Schalter nicht „an“ – Rückgabe: Text, sonst None. Seit A2419 (B2984 P1) sperrt er keinen Planer mehr (Grob, Fein,
-    je Thema); nur noch Abschluss-Prüfer des Meilensteins (abschluss, abschlusslage) – sie folgen der Umsetzung."""
+    """A1999: Projekt-Schalter nicht „an“ – Rückgabe: Text, sonst None. Seit A2419 (B2984/B2985) sperrt der Schalter nichts mehr:
+    weder Planer noch Abschluss-Prüfer, Gegenlesen oder p-Starts; nur noch Anzeige."""
     s = kern.projekt_schalter(con, pid)
     if s == "an":
         return None

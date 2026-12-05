@@ -3,11 +3,12 @@
 - probe (Lead oder Mensch): eine Kopie der Projektdaten (db.sichern mit nur diesem Projekt – eine lauffähige AMW-Datenbank,
   die Sicherung bleibt liegen) und eine Zählprobe: je Tabelle des Projekts Zeilen und Nummern, dazu die Verweise auf eigene
   Ziele – in der Live-Datenbank und in der Kopie. Bestanden, wenn alles gleich ist („Nummern bleiben“). Bericht als Dokument.
-  Nur ein ausdrücklich ausgeschaltetes Projekt steht danach auf „probe“ (keine p-Starts, Regel 12); eins ohne Eintrag oder mit
+  Nur ein ausdrücklich ausgeschaltetes Projekt steht danach auf „probe“; eins ohne Eintrag oder mit
   „an“ bleibt an (P406-Auflage: ohne Eintrag gilt an, auch bei der Probe – eine Probe auf der AMW hält nichts an).
-- an (nur der Mensch, im eigenen Terminal): nur nach einer bestandenen Probe – p-Pakete (Disponent) und Themen-Ablauf
-  (Gegenlesen) für das Projekt frei.
-- aus (nur der Mensch): wie bis 1.15x ohne Schalter-Ablauf: keine p-Starts, kein automatisches Gegenlesen.
+- an (nur der Mensch, im eigenen Terminal): nur nach einer bestandenen Probe.
+- aus (nur der Mensch).
+Seit A2419 (B2984/B2985, Marcel 05.12.) ist der Schalter keine Sperre mehr – Planer, Gegenlesen, Abschluss-Prüfer und p-Starts
+laufen in jeder Stufe; jede Freigabe startet den nächsten Schritt. Anzeige und Befehl bleiben vorerst (Aufräumen später).
 Ohne Eintrag gilt „an“ (A1925 E5, #29883) – bestehende Projekte laufen weiter wie bisher. Nichts wird gelöscht.
 """
 import hashlib

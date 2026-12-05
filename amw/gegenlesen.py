@@ -177,9 +177,7 @@ def anstossen(con, pid, tid, fassung, rolle="gegenlesen", von="AMW"):
     Einstellung ist aus, es ist schon einer für diese Fassung da oder es gab in dieser Runde schon einen. Rückgabe: Text oder None."""
     if os.environ.get("AMW_GEGENLESEN_AUS") or einstellung(con, pid) == "aus" or not ROLLEN[rolle]["gebaut"]:
         return None
-    from . import kern
-    if kern.projekt_schalter(con, pid) != "an":               # A1926: Themen-Ablauf nur bei eingeschaltetem Projekt
-        return None
+    # A2419 (B2985): der Projekt-Schalter sperrt das Gegenlesen nicht mehr (vorher A1926)
     modell = MODELLE[einstellung(con, pid)]
     wer = planer_fortschritt.ausloeser(von)                   # A2078: wer die Fassung vorgelegt hat
     with db.schreiben(con):                                   # in einer Schreib-Transaktion: nie doppelt angestoßen
@@ -239,7 +237,7 @@ def waechter(con, jetzt=None):
             continue
         fertig = [e["id"] for e in _ereignisse(con, pid, tid, FERTIG) if e.get("fassung") == fassung]
         schon = [e for e in _ereignisse(con, pid, tid, WEGGEFALLEN) if e.get("fassung") == fassung and e["id"] > (fertig[-1] if fertig else 0)]
-        an = not (os.environ.get("AMW_GEGENLESEN_AUS") or einstellung(con, pid) == "aus" or kern.projekt_schalter(con, pid) != "an")
+        an = not (os.environ.get("AMW_GEGENLESEN_AUS") or einstellung(con, pid) == "aus")      # A2419: Schalter zählt nicht
         neu = an and not schon
         with db.schreiben(con):
             db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=WEGGEFALLEN,

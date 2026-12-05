@@ -169,8 +169,7 @@ def bei_mensch(con, pid, lage_):
 
 
 def pruefer_geht(con, pid):
-    from . import planer
-    return not (os.environ.get("AMW_PLANER_AUS") or planer.schalter_text(con, pid))
+    return not os.environ.get("AMW_PLANER_AUS")           # A2419 (B2985): der Projekt-Schalter zählt nicht
 
 
 def wie_vorbehalt(con, pid, lage_):
