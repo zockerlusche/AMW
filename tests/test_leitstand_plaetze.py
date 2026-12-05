@@ -96,9 +96,13 @@ class Plaetze(Grund):
         self.assertTrue(self.d()[0]["belegt"])
         self.assertEqual(self.d()[0]["zustand"], "merge_reihe")
 
-    def test_ausgeschaltet(self):
-        self.einstellen(schalter="aus")
-        self.assertEqual(self.frei(), (None, lp.GESPERRT, lp.AUSGESCHALTET))
+    def test_schalter_aus_sperrt_nicht(self):
+        """A2430 (B2985): Schalter aus oder probe – die Plätze rechnen wie bei an."""
+        an = self.frei()
+        for stufe in ("aus", "probe"):
+            self.einstellen(schalter=stufe)
+            self.assertEqual(self.frei(), an)
+        self.assertEqual(an, (um(0), None, None))
 
     def test_wartung(self):
         waechter.wartung_an("Auslieferung")

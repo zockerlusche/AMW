@@ -78,7 +78,6 @@ class Schritt6(Basis):
             par.freigaben_setzen(self.con, self.pid, M, feinplan_freigabe="irgendwer")
 
     def test_schalter_ueber_vorhandene_befehle(self):
-        self.assertEqual(par.regeln_stand(self.con, self.pid)["schalter"], "an")
         with self.assertRaises(kern.AmwFehler):
             par.schalter_stellen(self.con, self.pid, "TL", "aus")             # nur der Mensch
         self.assertEqual(par.schalter_stellen(self.con, self.pid, M, "aus"), "aus")
@@ -89,7 +88,8 @@ class Schritt6(Basis):
         with mock.patch("amw.schalter.probe", return_value={"stufe": "probe"}) as probe:
             self.assertEqual(par.schalter_stellen(self.con, self.pid, "TL", "probe"), "probe")
         probe.assert_called_once_with(self.con, self.pid, "TL")
-        self.assertIn("amw projekt schalter Demo probe | an | aus", par.regeln_stand(self.con, self.pid)["befehle"])
+        r = par.regeln_stand(self.con, self.pid)                              # A2430 (B2985): kein Schalter-Schritt mehr
+        self.assertEqual(([b for b in r["befehle"] if "schalter" in b], "schalter" in r), ([], False))
 
 
 class Schritt7(Basis):

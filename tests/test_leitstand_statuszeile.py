@@ -166,12 +166,16 @@ class Statuszeile(unittest.TestCase):
         waechter.wartung_an("Umbau")
         self.assertEqual(self.zeile()["grund"], "von_hand")
 
-    def test_schalter_aus_vor_allem(self):
-        waechter.wartung_an("Umbau")
+    def test_schalter_aus_ist_nur_ein_wert(self):
+        """A2430 (B2985): der Schalter sperrt seit A2419 nichts – „aus“ ist kein Zustand mehr, die Wartung zeigt sich wie sonst."""
         with db.schreiben(self.con):
             self.con.execute("UPDATE projekt SET einstellungen = ? WHERE id = ?", (json.dumps({"schalter": "aus"}), self.pid))
         z = self.zeile()
-        self.assertEqual((z["zustand"], z["grund"], z["schalter"], z["seit_utc"]), ("aus", "schalter", "aus", None))
+        self.assertEqual((z["zustand"], z["grund"], z["schalter"]), ("ruhig", None, "aus"))
+        waechter.wartung_an("Umbau")
+        z = self.zeile()
+        self.assertEqual((z["zustand"], z["grund"], z["schalter"]), ("wartung", "von_hand", "aus"))
+        self.assertNotIn("aus", sz.ZUSTAENDE)
 
     def test_probe_ist_nur_ein_wert(self):
         with db.schreiben(self.con):
