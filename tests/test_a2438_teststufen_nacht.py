@@ -17,13 +17,14 @@ def lokal(stunde, minute=0):
 
 
 NACHT, TAG = lokal(2, 30), lokal(14)
+TEST_PLUS = "import unittest\n\nfrom lib import a\n\n\nclass T(unittest.TestCase):\n    def test_a(self):\n        self.assertEqual(a.A, 1)\n"
 
 
 class Teststufen(Grund):
     def setUp(self):
         super().setUp()
         self.an()
-        self.a = self.p_paket("Plus", T1, {"lib/a.py": "A = 1\n"})
+        self.a = self.p_paket("Plus", T1, {"lib/a.py": "A = 1\n", "tests/test_plus.py": TEST_PLUS})
         self.b = self.p_paket("Minus", T2, {"lib/b.py": "B = 1\n"})
         self.gestartet = []
 
@@ -74,7 +75,8 @@ class Teststufen(Grund):
         self.assertEqual((e["art"], e["fix"]), ("fix", [self.a]))
         ende, aufrufe = self.los_mit_spion()
         self.assertEqual(ende, "ausgeliefert")
-        self.assertEqual([k.get("klick_basis", "Vorgabe") for k in aufrufe], ["Vorgabe"])    # Kurztest + betroffene Klick-Tests
+        self.assertEqual([k.get("klick_basis", "Vorgabe") for k in aufrufe], ["Vorgabe"])
+        self.assertEqual([k.get("nur_module") for k in aufrufe], [["test_plus"]])          # #40428: Kurztest – nur die Module des Fixes
         (_, _, sha), = self.ausgeliefert
         self.assertEqual(self.git("show", f"{sha}:lib/a.py"), "A = 1")
         self.assertNotIn("lib/b.py", self.git("ls-tree", "-r", "--name-only", sha))          # nur der Fix, b wartet auf die Nacht
