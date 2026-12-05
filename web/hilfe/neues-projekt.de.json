@@ -94,6 +94,22 @@
    "Für die AMW nicht. Für Code empfohlen: Aufgaben schließt ein Agent mit einem Beleg ab – Commit, Datei:Zeile oder Folgeaufgabe."
   ],
   [
+   "Mein Bestand liegt in einem anderen Ordner – was dann?",
+   "Wählst du „Aus vorhandenem Bestand“, schlägt die AMW den Projektordner neben dem Bestand vor (aus F:\\Spiel-Work wird F:\\Spiel). Ist er leer, steht rechts „Bestand übernehmen?“: Ein Klick auf „Ja, übernehmen“ kopiert die Dateien (der Bestand bleibt, wie er ist), legt ein Git-Repository an, setzt Name und E-Mail nur für dieses Repository (aus deinem Git-Profil, sonst trägst du sie im Kasten ein), legt .gitattributes für die Zeilenenden an, macht den ersten Commit und legt den leeren Arbeitsordner der Agenten an. Ein Projektordner, in dem schon etwas liegt, wird nie befüllt: Weicht er vom Bestand ab, fragt der Assistent, ob er schon das Projekt ist oder ob du einen anderen wählst."
+  ],
+  [
+   "Was ist der Arbeitsordner der Agenten?",
+   "Ein eigener leerer Ordner neben dem Projektordner (Vorschlag: „<Projektordner>-Arbeit“). Darin legt die AMW die Arbeitsplätze der Agenten an. Er liegt nie im Bestand, nie im Projektordner und nie auf dem Systemlaufwerk."
+  ],
+  [
+   "Was wird aus den Themen der Sichtung?",
+   "Die Themen, die der Agent beim Sichten mit dir bestätigt hat, legt die AMW beim Anlegen als Entwurf im Projekt an, mit Text und Fundstellen im Bestand. Freigeben tust du sie unter Projektweg › Themen."
+  ],
+  [
+   "Große Bilder im Bestand?",
+   "Bilder über 1,5 MB sieht der Agent verkleinert an. Dafür nutzt der Dienst die Bibliothek Pillow (Quelle: PyPI, Lizenz MIT-CMU/HPND), wenn sie im Python des Dienstes installiert ist. Fehlt sie, bleiben solche Bilder „nur aufgelistet“."
+  ],
+  [
    "Wo liegen die Claude-Code-Sitzungen?",
    "Die Agenten arbeiten im Projektordner. Claude Code legt den Verlauf in deinem Benutzerordner unter .claude\\projects ab, je Ordner. In der Workbench: Kachel › Gespräch."
   ],

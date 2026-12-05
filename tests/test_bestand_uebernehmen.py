@@ -74,7 +74,7 @@ class Vorschlag(Fall):
         self.assertTrue(s["projektordner_vorschlag"])
         self.assertEqual(s["ordner_lage"]["art"], "leer")                              # gibt es noch nicht = leer
         self.assertEqual(s["ordner_lage"]["dateien"], 3)
-        self.assertEqual(s["arbeitsordner"], projekt + "-Arbeit")                     # Marcel B2987: „<Projektordner>-Arbeit“
+        self.assertEqual(s["felder"]["arbeitsordner"], projekt + "-Arbeit")                     # Marcel B2987: „<Projektordner>-Arbeit“
         self.assertEqual(s["git"], {"name": "Marcel", "email": "marcel@example.org"})  # aus dem Profil (globale Git-Einstellung)
 
     def test_eigener_projektordner_wird_nicht_ueberschrieben(self):
@@ -106,7 +106,7 @@ class Uebernehmen(Fall):
         self.assertEqual(u["dateien"], 3)
         self.assertEqual(len(u["schritte"]), 6)
         self.assertEqual(s["felder"]["projektordner"], projekt)
-        self.assertEqual(s["arbeitsordner"], arbeit)
+        self.assertEqual(s["felder"]["arbeitsordner"], arbeit)
         z = oa.laden(self.z["id"])
         z["themen_vorschlag"] = THEMEN                                                 # wie nach der Sichtung (A2343)
         oa.speichern(z)

@@ -375,7 +375,7 @@ class Ablauf(Rundgang):
         self.tab.js("document.querySelector('.npw-ohne-agent').click()")    # A2341: am PC startet „leer“ sonst den Onboarding-Agenten
         self.tab.js("document.querySelector('.npw-wahl-k[data-weg=leer]').click()")
         self.warten("!document.querySelector('.npw-seite[data-schritt=A1]').hidden")
-        felder = json.dumps([name, repo, "TL", "CC1"])
+        felder = json.dumps([name, repo, "", "TL", "CC1"])   # A2406: nach dem Projektordner der Arbeitsordner (leer)
         self.tab.js(f"{{ const w = {felder}; const i = document.querySelectorAll('.dialog-hg .einst input:not([type=checkbox])');"
                     " w.forEach((x, n) => { i[n].value = x; }); }")
         weiter = "[...document.querySelectorAll('.dialog-hg .aktionen .knopf.haupt')].find(b => !b.hidden).click()"

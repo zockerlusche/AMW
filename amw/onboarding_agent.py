@@ -61,6 +61,8 @@ BILD_KANTE = 1568                                    # längste Seite der Kopie 
 # bedienelement_anbieten. Was hier nicht steht, gibt es weder im Chat noch in der Maske.
 #   art: text | wahl | ordner · element: Bedienelement der Ansicht · pflicht · hilfe (ein Satz) · werte (nur wahl, feste Wörter)
 #   max (Zeichen) · nur_wenn (Feld sichtbar nur bei diesem Wert eines anderen Felds)
+#   uebernahme (A2406): ziel = der Projektordner, arbeit = der Arbeitsordner beim „Bestand übernehmen“ – daran hängt die Ansicht
+#   Hinweis und Kasten, ohne einen Feldnamen zu kennen
 ELEMENTE = ("feld", "wahl", "ordner", "bestaetigen")
 MASKE = (
     {"schritt": "lage", "titel": {"de": "Lage", "en": "Situation"}, "felder": (
@@ -91,10 +93,15 @@ MASKE = (
                    "en": "One or two sentences on what it is about. The agents read it at the start of every session."}},
     )},
     {"schritt": "ordner", "titel": {"de": "Projektordner", "en": "Project folder"}, "felder": (
-        {"feld": "projektordner", "art": "ordner", "element": "ordner", "pflicht": True, "max": 260,
+        {"feld": "projektordner", "art": "ordner", "element": "ordner", "pflicht": True, "max": 260, "uebernahme": "ziel",
          "name": {"de": "Projektordner", "en": "Project folder"},
          "hilfe": {"de": "Der Ordner mit Code und Repository. Die Arbeitsordner der Agenten liegen getrennt daneben.",
                    "en": "The folder with code and repository. The agents' working folders sit next to it."}},
+        # A2406 (B5/B18a, Marcel B2987): eigener leerer Ordner, Vorschlag „<Projektordner>-Arbeit“ – wird die platz_wurzel
+        {"feld": "arbeitsordner", "art": "ordner", "element": "ordner", "pflicht": False, "max": 260, "uebernahme": "arbeit",
+         "name": {"de": "Arbeitsordner der Agenten", "en": "Agents' working folder"},
+         "hilfe": {"de": "Eigener leerer Ordner, nicht der Bestand und nicht der Projektordner – darin liegen die Arbeitsplätze der Agenten.",
+                   "en": "A separate empty folder, not the existing material and not the project folder – the agents' workspaces live there."}},
     )},
 )
 _BESCHREIBUNG = {f["feld"]: f for s in MASKE for f in s["felder"]}
@@ -874,7 +881,6 @@ def sicht(z):
             # A2406: Bestand übernehmen – Lage von Bestand und Projektordner, Arbeitsordner, Git-Identität, Ergebnis
             "ordner_lage": None if z.get("projektordner_gilt") or z.get("uebernahme") else ordner_lage(z.get("ordner"), z["felder"].get("projektordner")),
             "projektordner_vorschlag": bool(z.get("projektordner_vorschlag")), "projektordner_gilt": bool(z.get("projektordner_gilt")),
-            "arbeitsordner": z.get("arbeitsordner") or arbeitsordner_vorschlag(z["felder"].get("projektordner")),
             "git": z.get("git") or {"name": "", "email": ""}, "uebernahme": z.get("uebernahme"),
             "verlauf": z["verlauf"], "kosten_usd": round(z["kosten_usd"], 4), "grenze_usd": SITZUNG_GRENZE_USD,
             "laeuft": z["id"] in _SPERREN and _SPERREN[z["id"]].locked()}
@@ -904,6 +910,9 @@ def feld_setzen(z, feld, wert):
     z["felder"][feld] = wert
     if feld == "projektordner":                       # A2406: eigener Ordner – kein Vorschlag mehr, neu nachfragen
         z["projektordner_vorschlag"] = z["projektordner_gilt"] = False
+        _arbeitsordner_nachziehen(z)
+    if feld == "arbeitsordner":
+        z["arbeitsordner_eigen"] = bool(wert)
     if (z["vorschlaege"].get(feld) or {}).get("wert") == wert:
         z["vorschlaege"].pop(feld)
     return z
@@ -928,6 +937,7 @@ def ordner_setzen(z, ordner):
     z["felder"]["bestandsordner"] = p
     if not z["felder"].get("projektordner"):          # A2406 (B3): Vorschlag aus dem Bestand – der Mensch kann ihn ändern
         z["felder"]["projektordner"], z["projektordner_vorschlag"] = projektordner_vorschlag(p), True
+        _arbeitsordner_nachziehen(z)
     z["git"] = git_identitaet()                       # Name/E-Mail für „Bestand übernehmen“ (aus dem Profil, sonst im Kasten)
     return z
 
@@ -951,6 +961,12 @@ def projektordner_vorschlag(bestand):
 def arbeitsordner_vorschlag(projektordner):
     """Marcel B2987: „<Projektordner>-Arbeit“ – eigener leerer Ordner, nicht der Bestand."""
     return os.path.normpath(projektordner) + "-Arbeit" if projektordner else ""
+
+
+def _arbeitsordner_nachziehen(z):
+    """Solange der Mensch keinen eigenen eingetragen hat, folgt der Arbeitsordner dem Projektordner."""
+    if not z.get("arbeitsordner_eigen"):
+        z["felder"]["arbeitsordner"] = arbeitsordner_vorschlag(z["felder"].get("projektordner"))
 
 
 def _gleich(a, b):
@@ -1067,7 +1083,7 @@ def bestand_uebernehmen(con, z, projektordner, arbeitsordner, git_name="", git_e
     schritte.append(f"Erster Commit {commit} „{ERSTER_COMMIT}“")
     os.makedirs(a, exist_ok=True)
     schritte.append(f"Arbeitsordner {a} angelegt")
-    z["felder"]["projektordner"], z["arbeitsordner"], z["projektordner_gilt"] = p, a, False
+    z["felder"]["projektordner"], z["felder"]["arbeitsordner"], z["projektordner_gilt"] = p, a, False
     z["uebernahme"] = {"schritte": schritte, "commit": commit, "dateien": n, "projektordner": p, "arbeitsordner": a}
     return z
 
@@ -1373,7 +1389,8 @@ def api(con, pid, weg, daten):
         _nur_assistent(z)
         if aktion == "uebernahme":
             bestand_uebernehmen(con, z, daten.get("projektordner") or z["felder"].get("projektordner"),
-                                daten.get("arbeitsordner") or arbeitsordner_vorschlag(z["felder"].get("projektordner")),
+                                daten.get("arbeitsordner") or z["felder"].get("arbeitsordner")
+                                or arbeitsordner_vorschlag(z["felder"].get("projektordner")),
                                 daten.get("git_name"), daten.get("git_email"))
             u = z["uebernahme"]                        # im Chat wie im Mockup: der Klick und das Ergebnis in einer Zeile
             z["verlauf"] += [{"wer": "mensch", "text": str(daten.get("text") or "Ja, übernehmen")[:80], "zeit_utc": _jetzt()},

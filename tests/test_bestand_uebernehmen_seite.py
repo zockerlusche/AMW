@@ -85,6 +85,8 @@ class Seite(_Basis):
         z = onboarding_agent.laden(sid)
         z["themen_vorschlag"], z["felder"]["name"] = THEMEN, "Spiel"
         onboarding_agent.speichern(z)
+        self.senden("Passt so.")                                    # ein Zug: die Ansicht holt den Stand der Sitzung
+        self.warten("document.getElementById('ob-f-name').value === 'Spiel'")
         self.tab.js(f"[...document.querySelectorAll('{OB} .ob-aktionen .knopf')].find(b => b.classList.contains('haupt')).click()")
         self.warten(f"!document.querySelector('{OB}') && !document.querySelector('{DIALOG} [data-schritt=A1]').hidden")
         self.assertEqual(self.tab.js("document.getElementById('np-arbeitsordner').value"), self.arbeit)
