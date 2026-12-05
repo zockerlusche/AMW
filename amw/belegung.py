@@ -153,6 +153,20 @@ def baum_gb(liste, prozess_id):
     return sum(p["gb"] for p in liste if p["pid"] in baum)
 
 
+BROWSER_NAMEN = ("msedge", "chrome", "chromium")
+
+
+def lauf_kerne(liste, prozess_id):
+    """A2445: Kerne, die ein laufender Lauf belegt – seine Testprozesse (Python in seinem Baum ohne den Lauf-Prozess selbst) und
+    je Browser-Spur einen dazu (ein Testprozess mit eigenem Browser). Mindestens 1, auch wenn der Prozess fehlt."""
+    if not any(p["pid"] == prozess_id for p in liste):
+        return 1
+    baum = _nachkommen(liste, [prozess_id])
+    py = {p["pid"] for p in liste if p["pid"] in baum and p["name"].lower().startswith("python")}
+    spuren = {p["eltern"] for p in liste if p["pid"] in baum and p["eltern"] in py and p["name"].lower() in BROWSER_NAMEN}
+    return max(1, len(py) - 1 + len(spuren))
+
+
 def lauf_prozesse(laufende=None):
     """Prozess-Nummern der gemerkten Läufe. laufende: Nummern der Läufe, die noch laufen (andere Einträge sind
     Überbleibsel und zählen nicht); None = alle gemerkten."""

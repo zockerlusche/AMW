@@ -288,7 +288,7 @@ class Rechner(unittest.TestCase):
 
     def test_browser_spuren_gedeckelt(self):
         """P1270: dynamisch, aber ein Drittel der Prozesse, mindestens 2 – unter Volllast wackeln Browser-Tests."""
-        self.assertEqual([testlauf.rechnung(k, 128, 100, 0.0)["browser"] for k in (6, 12, 32)], [2, 4, 10])
+        self.assertEqual([testlauf.rechnung(k, 128, 100, 0.0)["browser"] for k in (6, 12, 32)], [2, 3, 8])   # A2445: Prozesse + Spuren ≤ Kerne
         self.assertEqual(testlauf.rechnung(1, 128, 100, 0.0)["browser"], 1)                  # nie mehr als Prozesse
         self.assertEqual(testlauf.rechnung(32, 16, 6, 0.0)["browser"], 1)                    # Speicher bremst
 
@@ -299,7 +299,8 @@ class Rechner(unittest.TestCase):
 
     def test_prozesse_aus_dem_rechner(self):
         with mock.patch.dict(os.environ, {"AMW_TESTPROZESSE": ""}), \
-                mock.patch.object(testlauf, "messen", return_value=(12, 64.0, 40.0, 0.25)):
+                mock.patch.object(testlauf, "messen", return_value=(12, 64.0, 40.0, 0.25)), \
+                mock.patch.object(testlauf, "belegt_von_anderen", return_value=0):
             self.assertEqual(testlauf.prozesse(), testlauf.rechnung(12, 64.0, 40.0, 0.25)["prozesse"])
             self.assertEqual(testlauf.browser_spuren(), testlauf.rechnung(12, 64.0, 40.0, 0.25)["browser"])
         with mock.patch.dict(os.environ, {"AMW_TESTPROZESSE": "3", "AMW_BROWSER_SPUREN": "1"}):
@@ -308,5 +309,57 @@ class Rechner(unittest.TestCase):
     def test_messen_liefert_werte(self):
         kerne, gesamt, frei, last = testlauf.messen()
         self.assertGreaterEqual(kerne, 1)
+        self.assertLessEqual(kerne, os.cpu_count() or 1)                                  # A2445: physische Kerne, nie mehr als logische
         self.assertTrue(0.0 <= last <= 1.0)
         self.assertTrue(gesamt is None or frei is None or 0 <= frei <= gesamt)
+
+
+class PhysischeKerne(unittest.TestCase):
+    """A2445 (B2994, TL #40597): Prozesse nach PHYSISCHEN Kernen; die Summe aller schweren Läufe – Testprozesse und Browser-Spuren –
+    bleibt ≤ physische Kerne. Befund: L5727 lief mit 24 Prozessen auf 16 physischen (32 logischen) Kernen, Module brachen ein."""
+    def test_summe_aller_laeufe_bleibt_unter_den_kernen(self):
+        for kerne in (2, 4, 6, 8, 12, 16, 24, 32, 64):
+            belegt = 0
+            for _ in range(6):                                                      # Läufe nacheinander, solange Kerne frei sind
+                r = testlauf.rechnung(kerne, 512, 400, 0.0, belegt)
+                if r["frei_kerne"] < 1:
+                    break
+                with self.subTest(kerne=kerne, belegt=belegt):
+                    if r["frei_kerne"] >= 2:
+                        self.assertLessEqual(r["prozesse"] + r["browser"], r["frei_kerne"])
+                    self.assertGreaterEqual(r["prozesse"], 1)
+                belegt += r["prozesse"] + r["browser"]
+            with self.subTest(kerne=kerne, summe=belegt):
+                self.assertLessEqual(belegt, kerne + 1)                           # höchstens der letzte Ein-Prozess-Lauf ragt über
+
+    def test_l5727_heute(self):
+        r = testlauf.rechnung(16, 47.9, 34.7, 0.0)                                   # der Rechner aus dem Befund, ohne andere Läufe
+        self.assertEqual((r["kerne"], r["belegt"]), (16, 0))
+        self.assertLessEqual(r["prozesse"] + r["browser"], 16)
+        zweiter = testlauf.rechnung(16, 47.9, 30.0, 0.0, belegt=r["prozesse"] + r["browser"])
+        self.assertEqual(zweiter["frei_kerne"], 0)                                   # ein zweiter schwerer Lauf bekommt keinen Kern dazu
+
+    def test_physische_kerne_gemessen(self):
+        n = testlauf.physische_kerne()
+        self.assertTrue(1 <= n <= (os.cpu_count() or 1))
+
+    def test_unbekannt_halb_so_viele(self):
+        with mock.patch.object(testlauf, "_PHYSISCH", []), mock.patch.object(testlauf, "_physisch_windows", return_value=None),                 mock.patch.object(testlauf, "_physisch_linux", return_value=None), mock.patch.object(testlauf, "_physisch_mac", return_value=None),                 mock.patch.object(testlauf.os, "cpu_count", return_value=32):
+            self.assertEqual(testlauf.physische_kerne(), 16)
+
+    def test_andere_laeufe_mit_browser(self):
+        from amw import belegung
+        liste = ([{"pid": 10, "eltern": 1, "name": "python", "gb": 0.1, "seit": None}]               # Lauf-Prozess
+                 + [{"pid": 11 + i, "eltern": 10, "name": "python", "gb": 0.5, "seit": None} for i in range(4)]   # 4 Testprozesse
+                 + [{"pid": 30 + i, "eltern": 11 + i, "name": n, "gb": 0.3, "seit": None} for i, n in enumerate(("chrome", "chromium"))]
+                 + [{"pid": 40, "eltern": 30, "name": "chrome", "gb": 0.1, "seit": None}]                # Kind des Browsers: keine Spur
+                 + [{"pid": os.getpid(), "eltern": 50, "name": "python", "gb": 0.1, "seit": None},       # dieser Prozess, eigener Lauf
+                    {"pid": 50, "eltern": 1, "name": "python", "gb": 0.1, "seit": None}])
+        self.assertEqual(belegung.lauf_kerne(liste, 10), 4 + 2)                       # 4 Testprozesse + 2 Browser-Spuren
+        self.assertEqual(belegung.lauf_kerne(liste, 99), 1)                           # unbekannt = 1
+        with mock.patch.object(belegung, "prozesse", return_value=liste), mock.patch.object(belegung, "lauf_prozesse", return_value={10, 50, 77}):
+            self.assertEqual(testlauf.belegt_von_anderen(), 6)                        # der eigene Lauf (50) und Überbleibsel (77) zählen nicht
+            with mock.patch.dict(os.environ, {"AMW_TESTPROZESSE": ""}), mock.patch.object(testlauf, "messen", return_value=(16, 64.0, 50.0, 0.0)):
+                self.assertEqual(testlauf.prozesse(), testlauf.rechnung(16, 64.0, 50.0, 0.0, 6)["prozesse"])
+                self.assertEqual((testlauf.RECHNER["kerne"], testlauf.RECHNER["belegt"]), (16, 6))
+

@@ -394,21 +394,84 @@ RESERVE_ANTEIL = 0.2                                      # so viel des Arbeitss
 BROWSER_MIN, BROWSER_JE = 2, 3                            # Browser-Spuren: ein Drittel der Prozesse, mindestens 2 (wie A2324)
 
 
+def _browser_zu(prozesse, speicher):
+    nach_speicher_b = prozesse if speicher is None else int(max(0.0, speicher) // (PROZESS_GB + BROWSER_GB))
+    browser = min(nach_speicher_b, max(BROWSER_MIN, prozesse // BROWSER_JE))   # P1270: gedeckelt – Browser-Tests wackeln unter Volllast
+    return max(1, min(prozesse, browser))
+
+
 def rechnung(kerne, gesamt_gb, frei_gb, last=0.0, belegt=0):
-    """Rein: was ein Lauf hier jetzt bekommt. belegt: Prozesse laufender schwerer Läufe; die gemessene Last (0–1) zählt, wenn
-    sie mehr Kerne belegt. → {"frei_kerne", "prozesse" (≥ 1 – ein eingelassener Lauf rechnet immer), "browser" (≥ 1)}.
+    """Rein: was ein Lauf hier jetzt bekommt. kerne: PHYSISCHE Kerne (A2445); belegt: Kerne der laufenden schweren Läufe (je
+    Testprozess einer, je Browser-Spur einer dazu); die gemessene Last (0–1) zählt, wenn sie mehr Kerne belegt. A2445: Prozesse und
+    Browser-Spuren des neuen Laufs zusammen passen in die freien Kerne – die Summe aller schweren Läufe bleibt ≤ Kerne.
+    → {"kerne", "belegt", "frei_kerne", "prozesse" (≥ 1 – ein eingelassener Lauf rechnet immer), "browser" (≥ 1)}.
     Ohne Speicherangabe (anderes System) zählen nur die Kerne."""
     kerne = max(1, int(kerne or 1))
-    frei_k = max(0, kerne - max(int(belegt or 0), round(min(1.0, max(0.0, float(last or 0))) * kerne)))
+    belegt = max(int(belegt or 0), round(min(1.0, max(0.0, float(last or 0))) * kerne))
+    frei_k = max(0, kerne - belegt)
     if frei_gb is None or gesamt_gb is None:
         speicher = None
     else:
         speicher = float(frei_gb) - RESERVE_ANTEIL * float(gesamt_gb)
     nach_speicher = frei_k if speicher is None else int(max(0.0, speicher) // PROZESS_GB)
     prozesse = max(1, min(frei_k, nach_speicher))
-    nach_speicher_b = prozesse if speicher is None else int(max(0.0, speicher) // (PROZESS_GB + BROWSER_GB))
-    browser = min(nach_speicher_b, max(BROWSER_MIN, prozesse // BROWSER_JE))   # P1270: gedeckelt – Browser-Tests wackeln unter Volllast
-    return {"frei_kerne": frei_k, "prozesse": prozesse, "browser": max(1, min(prozesse, browser))}
+    while prozesse > 1 and prozesse + _browser_zu(prozesse, speicher) > frei_k:     # A2445: Browser-Spuren mitgerechnet
+        prozesse -= 1
+    return {"kerne": kerne, "belegt": belegt, "frei_kerne": frei_k, "prozesse": prozesse, "browser": _browser_zu(prozesse, speicher)}
+
+
+_PHYSISCH: list = []
+
+
+def _physisch_windows():
+    import ctypes
+    k = ctypes.windll.kernel32
+    n = ctypes.c_ulong(0)
+    k.GetLogicalProcessorInformationEx(0, None, ctypes.byref(n))   # 0 = RelationProcessorCore: ein Eintrag je physischem Kern
+    if not n.value:
+        return None
+    puffer = ctypes.create_string_buffer(n.value)
+    if not k.GetLogicalProcessorInformationEx(0, puffer, ctypes.byref(n)):
+        return None
+    roh, i, zahl = puffer.raw, 0, 0
+    while i + 8 <= n.value:
+        groesse = int.from_bytes(roh[i + 4:i + 8], "little")
+        if groesse <= 0:
+            break
+        zahl, i = zahl + 1, i + groesse
+    return zahl or None
+
+
+def _physisch_linux():
+    kerne, eintrag = set(), {}
+    with open("/proc/cpuinfo", encoding="utf-8") as f:
+        for z in f.read().splitlines() + [""]:
+            if not z.strip():
+                if "core id" in eintrag:
+                    kerne.add((eintrag.get("physical id"), eintrag["core id"]))
+                eintrag = {}
+            elif ":" in z:
+                s, w = z.split(":", 1)
+                eintrag[s.strip()] = w.strip()
+    return len(kerne) or None
+
+
+def _physisch_mac():
+    return int(subprocess.run(["sysctl", "-n", "hw.physicalcpu"], capture_output=True, text=True, timeout=5).stdout.strip()) or None
+
+
+def physische_kerne():
+    """A2445: physische Kerne dieses Rechners (Windows GetLogicalProcessorInformationEx, Linux /proc/cpuinfo, macOS sysctl);
+    unbekannt: die Hälfte der logischen Kerne als vorsichtige Schätzung. Einmal je Prozess gemessen."""
+    if not _PHYSISCH:
+        n = None
+        try:
+            n = _physisch_windows() if os.name == "nt" else _physisch_mac() if sys.platform == "darwin" else _physisch_linux()
+        except (OSError, ValueError, AttributeError, ImportError):
+            n = None
+        logisch = os.cpu_count() or 1
+        _PHYSISCH.append(max(1, min(n, logisch)) if n else max(1, logisch // 2))
+    return _PHYSISCH[0]
 
 
 def cpu_last(dauer_s=0.3):
@@ -439,17 +502,39 @@ LAST_GILT_S = 5
 
 
 def messen():
-    """(Kerne, Arbeitsspeicher gesamt GB, frei GB, Last 0–1) dieses Rechners – Speicher None, wenn er sich nicht lesen lässt."""
+    """(physische Kerne – A2445, Arbeitsspeicher gesamt GB, frei GB, Last 0–1) dieses Rechners – Speicher None, wenn er sich nicht
+    lesen lässt."""
     from . import betrieb
     frei, gesamt = betrieb.speicher_frei_gb()
     if time.time() - _LAST[0] > LAST_GILT_S:
         _LAST[:] = [time.time(), cpu_last()]
-    return os.cpu_count() or 1, gesamt, frei, _LAST[1]
+    return physische_kerne(), gesamt, frei, _LAST[1]
+
+
+def belegt_von_anderen():
+    """A2445: Kerne, die die anderen laufenden Läufe dieses Rechners belegen (ihre Testprozesse und Browser-Spuren; gemerkt von
+    „amw lauf ausfuehren“ und dem Dienst) – ohne den Lauf, zu dem dieser Prozess gehört."""
+    from . import belegung
+    try:
+        liste = belegung.prozesse()
+        da = {p["pid"] for p in liste}
+        n = 0
+        for wurzel in belegung.lauf_prozesse():
+            if wurzel in da and os.getpid() not in belegung._nachkommen(liste, [wurzel]):
+                n += belegung.lauf_kerne(liste, wurzel)
+        return n
+    except (OSError, ValueError):
+        return 0
+
+
+RECHNER: dict = {}                                        # A2445: die letzte Rechnung dieses Laufs – für seine Kopfzeile
 
 
 def _vom_rechner(schluessel):
     k, g, f, last = messen()
-    return rechnung(k, g, f, last)[schluessel]
+    RECHNER.clear()
+    RECHNER.update(rechnung(k, g, f, last, belegt_von_anderen()))
+    return RECHNER[schluessel]
 
 
 def browser_spuren():
@@ -1032,6 +1117,7 @@ def steuern(n=None, wurzel=".", aus=sys.stdout, dauer_datei=None, grenze_s=None,
     if kurz_zeile:
         print(kurz_zeile, file=aus, flush=True)
     print(f"{art} parallel: {len(mods)} Module auf {len(gruppen)} Prozesse"
+          + (f" ({RECHNER['kerne']} physische Kerne, {RECHNER['belegt']} belegt)" if RECHNER and not n else "")   # A2445
           + (f" (Browser-Tests: {len(browser)} Module in {sum(1 for g in gruppen if set(g) & browser)} Prozessen)" if browser else "")
           + (f" · Wächter zuerst: {len(zuerst)} Module" if zuerst else "") + f" · Abbruch nach {_zeit(grenze_s)} ohne Lebenszeichen"
           f" (Lebenszeichen spätestens {_zeit(leben_s)} nach der letzten Zeile, dann {_zeit(grenze_s - leben_s)} Gnadenfrist)", file=aus, flush=True)

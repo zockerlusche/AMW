@@ -546,14 +546,10 @@ def _besetzt(con, pid, plaetze):
 
 
 def _lauf_prozesse(liste, lid):
-    """Testprozesse eines laufenden Laufs: Python-Prozesse in seinem Baum ohne den Lauf-Prozess selbst; unbekannt = 1."""
+    """Kerne eines laufenden Laufs: seine Testprozesse und Browser-Spuren (A2445, belegung.lauf_kerne); unbekannt = 1."""
     from . import belegung
     pid = belegung.lauf_pid(lid)
-    if not pid or not any(p["pid"] == pid for p in liste):
-        return 1
-    baum = belegung._nachkommen(liste, [pid])
-    n = sum(1 for p in liste if p["pid"] in baum and p["name"].lower().startswith("python"))
-    return max(1, n - 1)
+    return belegung.lauf_kerne(liste, pid) if pid else 1
 
 
 def _kerne_belegt(laeufe):
@@ -563,10 +559,11 @@ def _kerne_belegt(laeufe):
     liste = belegung.prozesse()
     belegt = sum(_lauf_prozesse(liste, lid) for lid in laeufe)
     kerne, gesamt, frei, last = testlauf.messen()
-    if testlauf.rechnung(kerne, gesamt, frei, last, belegt)["frei_kerne"] >= 1:
+    r = testlauf.rechnung(kerne, gesamt, frei, last, belegt)
+    if r["frei_kerne"] >= 1:
         return None
     wer = ", ".join(f"L{lid}" for lid in laeufe)
-    return f"Kerne belegt ({max(belegt, round(last * kerne))} von {kerne}, Last {round(last * 100)} %: {wer})"
+    return f"Kerne belegt ({r['belegt']} von {kerne} physischen, Last {round(last * 100)} %: {wer})"
 
 
 ANLAUF_MIN = 15      # so lange hält ein laufender Lauf OHNE eigene Bedarfsangabe die Grenze seines Projekts frei (A1623 c)
