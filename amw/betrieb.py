@@ -367,11 +367,13 @@ def leichte_laeufe():
     return einstellungen.wert("leichte_laeufe")
 
 
-GESAMT = re.compile(r"-m\s+amw\.testlauf\b(?!\s+--arbeiter)|-m\s+unittest\s+discover\b(?![^&|;>]*\s-[kpt]\b)")
+# A2450: amw.testlauf mit --arbeiter (ein Prozess des Laufs) oder --kurz (Kurztest, A2440 – nur die Module der Änderung) ist nicht
+# die ganze Suite; wie bei unittest discover zählt die Angabe irgendwo im selben Befehl (bis & | ; >)
+GESAMT = re.compile(r"-m\s+amw\.testlauf\b(?![^&|;>]*\s--(?:arbeiter|kurz)\b)|-m\s+unittest\s+discover\b(?![^&|;>]*\s-[kpt]\b)")
 
 
 def ist_gesamt(befehl):
-    """A1979 (CCamwTL #30758): die ganze Test-Suite (paralleler Runner oder unittest discover ohne Auswahl) – sie belegt den
+    """A1979 (CCamwTL #30758): die ganze Test-Suite (paralleler Runner ohne --kurz oder unittest discover ohne Auswahl) – sie belegt den
     ganzen Rechner; höchstens EINE zur Zeit (Platz „gesamt“). befehl: Liste, JSON-Text oder Text."""
     if isinstance(befehl, str):
         try:
