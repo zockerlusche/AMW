@@ -4839,7 +4839,7 @@ def parser():
     x.set_defaults(f=cmd_pruefung)
     x = s.add_parser("freigabe", help="Merge-OK (Lead/Entwickler oder der Prüfer der jüngsten grünen Prüfung): freigabe merge A<nr> [--zweig z] [--zurueck] – Abnahme-Kette:"
                                       " nach grüner Prüfung geht die Merge-Bitte von selbst an den Merge-Dienst · freigabe fix A<nr> (nur der Mensch):"
-                                      " das Paket geht mit der nächsten Runde allein live, ohne Volltest (A2438)")
+                                      " das Paket geht mit der nächsten Runde allein live, ohne Volltest")
     x.add_argument("was", choices=["merge", "fix"])
     x.add_argument("aufgabe", type=nummern.typ)
     x.add_argument("--zweig", help="nur für diesen Zweig – muss zu einer grünen oder offenen Prüfung der Aufgabe passen;"
