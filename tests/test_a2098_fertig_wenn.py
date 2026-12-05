@@ -189,7 +189,8 @@ class Seite(test_a2088_abschluss.Seite):
 
 
 class SeiteNichtPruefbar(Seite):
-    test_rundgang = test_a2088_abschluss.Seite.test_rundgang                          # eigene Daten: der Rundgang läuft hier
+    def test_rundgang(self):                                                          # eigene Daten: der Rundgang läuft hier
+        test_a2088_abschluss.Seite.test_rundgang(self)
 
     def daten(self):
         super().daten()
