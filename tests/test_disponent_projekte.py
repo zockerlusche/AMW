@@ -89,18 +89,19 @@ class Projekte(unittest.TestCase):
         self.runde()
         self.assertEqual(len(self.gestartet), 2)
 
-    def test_schalter_aus_und_probe(self):
+    def test_schalter_aus_und_probe_sperren_keinen_start(self):
+        """A2419 (B2985, Marcel 05.12.): der Projekt-Schalter ist keine Sperre mehr – auch bei aus/probe startet das p-Paket
+        (vorher Regel 12)."""
         for wert in ("aus", "probe"):
             with db.schreiben(self.con):
                 self.con.execute("UPDATE projekt SET einstellungen = json_set(einstellungen, '$.schalter', ?) WHERE id = ?",
                                  (wert, self.pid["GlassWorld"]))
+            self.assertEqual(kern.projekt_schalter(self.con, self.pid["GlassWorld"]), wert)
             g = self.paket("GlassWorld", bereich=f"{wert}/")
-            r = waechter.pruefen(self.con, self.pid["GlassWorld"], g, limit=10)
-            self.assertEqual((r["regel"], r["grund"]), (12, f"Projekt ausgeschaltet (Projekt-Schalter aus oder probe) – Schalter {wert}"))
-        a = self.paket("AMW")
+            self.assertNotEqual(waechter.pruefen(self.con, self.pid["GlassWorld"], g, limit=10)["regel"], 12, wert)
+        self.gestartet.clear()
         self.runde()
-        self.assertEqual(self.gestartet, [(self.pid["AMW"], a)])
-        self.assertEqual(kern.projekt_schalter(self.con, self.pid["AMW"]), "an")                      # ohne Eintrag: an
+        self.assertIn(self.pid["GlassWorld"], [p for p, _ in self.gestartet])
 
     def test_wochenlimit_ein_konto(self):
         g, a = self.paket("GlassWorld"), self.paket("AMW")

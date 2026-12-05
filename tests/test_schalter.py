@@ -104,12 +104,16 @@ class Schalter(unittest.TestCase):
         with self.assertRaisesRegex(kern.AmwFehler, "amw projekt schalter"):
             kern.projekt_einstellen(self.con, g, "TL", schalter="an")                                  # nur über den Schalter
 
-    def test_aus_kein_gegenlesen(self):
+    def test_aus_gegenlesen_trotzdem(self):
+        """A2419 (B2985, Marcel 05.12.): der Schalter sperrt nichts mehr – auch das Gegenlesen läuft bei Schalter aus (vorher A1926)."""
         g = self.pid["GlassWorld"]
-        with mock.patch.dict(os.environ, {"AMW_GEGENLESEN_AUS": ""}), mock.patch.object(gegenlesen, "STARTER", side_effect=AssertionError):
+        gestartet = []
+        with mock.patch.dict(os.environ, {"AMW_GEGENLESEN_AUS": ""}), \
+                mock.patch.object(gegenlesen, "STARTER", lambda pid, tid, fassung: gestartet.append((pid, tid, fassung)) or 7):
             schalter.probe(self.con, g, "TL")
             schalter.umschalten(self.con, g, kern.ENTWICKLER, "aus")
-            self.assertIsNone(gegenlesen.anstossen(self.con, g, 1, 1))
+            self.assertIn("angestoßen", gegenlesen.anstossen(self.con, g, 1, 1) or "")
+        self.assertEqual(gestartet, [(g, 1, 1)])
 
     def cli(self, *argv, sitzung=False):
         aus = io.StringIO()

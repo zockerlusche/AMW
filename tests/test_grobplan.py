@@ -208,6 +208,13 @@ class SchalterAus(Grund):
         self.assertEqual(grobplan.nachholen(self.con), [])
         self.assertEqual(len(self.gestartet), 1)
 
+    def test_abschluss_pruefer_auch_bei_schalter_aus(self):
+        """B2985: auch der Abschluss-Prüfer des Meilensteins (abschlusslage.pruefer_geht) hängt nicht mehr am Schalter."""
+        from amw import abschlusslage
+        for wert in ("aus", "probe"):
+            self.schalter(wert)
+            self.assertTrue(abschlusslage.pruefer_geht(self.con, self.pid), wert)
+
     def test_nachholen_nur_nach_konzept_abschluss(self):
         self.frei()
         self.assertEqual(grobplan.nachholen(self.con), [])
