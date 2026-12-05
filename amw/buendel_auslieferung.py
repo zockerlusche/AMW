@@ -644,6 +644,23 @@ class Lauf:
                                           (stand["aufgaben"] or [None])[0], self.warte, **({"nur_module": nur} if nur else {}),
                                           **({"klick_basis": None} if self.stufe == "nacht" and not nur else {}))   # A2438: nachts Volltest
 
+    def fix_module(self, sha):
+        """A2438 (CCamwTL #40428): die Testmodule der Fix-Änderung gegen main – über die Testkarte (A2439), ohne sie über
+        testlauf.betroffene. Nur vorhandene Module; ohne Ergebnis (fremder Testbefehl, keine Tests) None = der übliche Lauf."""
+        from . import testlauf
+        try:
+            dateien = [x.strip() for x in self.git("diff", "--name-only", "main", sha)[1].splitlines() if x.strip()]
+            vorhanden = {n for n, _ in testlauf.module(self.ziel)}
+            try:
+                from . import testkarte                                                  # type: ignore[attr-defined]  # A2439
+                namen = set(testkarte.tests_fuer(dateien, wurzel=self.ziel,
+                                                 vorher=lambda d: self.git("show", f"main:{d}", ok=(0, 128))[1]))
+            except ImportError:
+                namen = set(testlauf.betroffene(dateien, self.ziel))
+            return sorted(namen & vorhanden) or None
+        except Exception:                                                              # noqa: BLE001 – dann der übliche Lauf
+            return None
+
     def gesamtlauf(self, stand):
         """A2279 (Lead F5419 A): wie rechnen – ein Gesamtlauf an der Frist (rc 124) zählt aber nicht als rot: einmal neu über die
         Schlange. Steht auch der zweite an der Frist, (None, Lauf, Grund) – der Ablauf bricht ab, der Lead bekommt die Meldung."""
@@ -799,6 +816,8 @@ class Lauf:
             self.schritt("nichts", schritt="nichts", raus=[{"id": p["id"], "grund": p["grund"]} for p in r["raus"]])
             return "nichts"
         s = self.stand(r)
+        if self.stufe == "fix":                                                          # #40428: Fix nur mit Kurztest
+            s["nur_module"] = self.fix_module(s["sha"])
         self.schritt(f"zusammengesetzt {s['version']}", schritt="zusammengesetzt", version=s["version"], sha=s["sha"], aufgaben=s["aufgaben"],
                      raus=s["raus"])
         rc, lid, grund = self.gesamtlauf(s)                                              # A2279: Frist einmal neu eingereiht
