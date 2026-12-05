@@ -59,7 +59,9 @@ START = "import sys; sys.path.insert(1, {0!r}); from amw import testlauf; sys.ex
 def module(wurzel="."):
     """Testmodule (Namen wie bei discover -s tests) mit Pfad: [(name, pfad)]."""
     ordner = os.path.join(wurzel, TESTS)
-    return [(f[:-3], os.path.join(ordner, f)) for f in sorted(os.listdir(ordner)) if MUSTER.match(f)]
+    alle = [(f[:-3], os.path.join(ordner, f)) for f in sorted(os.listdir(ordner)) if MUSTER.match(f)]
+    nur = {x.strip() for x in (os.environ.get(NUR_MODULE) or "").split(",") if x.strip()}
+    return [x for x in alle if x[0] in nur] if nur else alle     # A2437: beim Teilen nur die roten Module (ohne Wächter, ohne Klick-Wahl)
 
 
 def ist_browser(pfad):
@@ -82,6 +84,9 @@ KLICK_DATEIEN = "AMW_KLICK_DATEIEN"                       # statt einer Basis: d
 # Marcel 02.12. 06:56 (TH167): nach einem roten Gesamtlauf und der Nachbesserung nur die roten Klick-Module (mit „,“ getrennt) und die
 # der seit dem roten Stand (AMW_KLICK_BASIS = dieser Stand, direkt verglichen – das Bündel wird neu zusammengesetzt) geänderten Dateien
 KLICK_ROT = "AMW_KLICK_ROT"
+# A2437 (B2993 Punkt 4): beim Teilen eines roten Bündels rechnen die Hälften nur die roten Module des Volltests (mit „,“ getrennt) –
+# module() liefert dann nur sie; nie ein neuer Volltest zur Fehlersuche
+NUR_MODULE = "AMW_NUR_MODULE"
 # A2379: amw/dienst.py ist ein normales Modul (kein Klick-Test startet den Dienst); texte/*.json über die geänderten Schlüssel
 ALLE_KLICK = ("amw/testlauf.py", "tests/rundgang.py", "tests/test_aktualisieren.py", "tests/abschotten.py", "amw/workbench.py",
               "amw/workbench/stil/", "amw/workbench/seite.html", "amw/workbench/texte/")

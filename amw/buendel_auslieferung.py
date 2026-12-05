@@ -564,9 +564,10 @@ class Lauf:
 
     def _rechnen(self, stand):
         from . import buendel
+        nur = stand.get("nur_module")                                                    # A2437: Hälften beim Teilen
         return buendel.gesamtlauf_rechnen(self.con, self.pid, self.ziel, stand["sha"],
                                           f"Gesamtlauf Bündel {stand['version'] or 'main'} @{stand['sha'][:8]}",   # A2404: „nur main“ ohne Version
-                                          (stand["aufgaben"] or [None])[0], self.warte)
+                                          (stand["aufgaben"] or [None])[0], self.warte, **({"nur_module": nur} if nur else {}))
 
     def gesamtlauf(self, stand):
         """A2279 (Lead F5419 A): wie rechnen – ein Gesamtlauf an der Frist (rc 124) zählt aber nicht als rot: einmal neu über die
@@ -654,6 +655,8 @@ class Lauf:
         from . import buendel, buendel_teilen
         gelaufen = {}
 
+        rote = rote_module(self.con, self.pid, lid)                                       # A2437: nur sie rechnen die Hälften
+
         def pruefer(teil):
             ids = [p["id"] for p in teil]
             if not ids:                                                                  # A2404: „nur main“ – ein grüner Lauf genügt
@@ -673,7 +676,7 @@ class Lauf:
                 buendel.baum_auf(self.repo, self.ziel, self.daten, "main")
                 s = {"version": None, "sha": self.git("rev-parse", "HEAD")[1].strip(), "aufgaben": []}
             _ereignis(self.con, self.pid, ART, schritt="teil", version=s["version"], sha=s["sha"], aufgaben=s["aufgaben"])   # A2294: wem sein Lauf gehört
-            rc, l, grund = self.gesamtlauf(s)                                            # A2279: Frist zählt nicht als rot
+            rc, l, grund = self.gesamtlauf({**s, "nur_module": rote} if rote else s)     # A2279: Frist zählt nicht als rot; A2437: nur die roten
             if grund:
                 return {"ok": None, "meldung": grund}
             gelaufen[tuple(ids)] = (s, l)
@@ -685,14 +688,21 @@ class Lauf:
         for a, v in z["vor"].items():
             vor[a] = sorted(set(vor.get(a, [])) | set(v))
         paare = z["paare"]
-        rot = {"meldung": f"Gesamtlauf L{lid} (Bündel) rot", "module": rote_module(self.con, self.pid, lid)}   # A2377: läuft nicht noch einmal
+        rot = {"meldung": f"Gesamtlauf L{lid} (Bündel) rot", "module": rote}             # A2377: läuft nicht noch einmal
         t = buendel_teilen.teilen(r["drin"], pruefer, vor, paare, rot=rot,
                                   beruehrt=beruehrt(self.repo, r["drin"], self.ziel) if rot["module"] else None)
         for b in t["befunde"]:
             befund(self.con, self.pid, b, "rot", {k: b.get(k) for k in ("agent", "zweig", "kopf", "meldung", "nach")})
         self.schritt("geteilt", schritt="geteilt", status=t["status"], frei=[p["id"] for p in t["frei"]],
                      befunde=[b["aufgabe"] for b in t["befunde"]], wartet=[p["id"] for p in t["wartet"]], laeufe=t["laeufe"], lauf=lid,
-                     zusammen=paare)
+                     zusammen=paare, module=rote)
+        if t["status"] == buendel_teilen.GETEILT and t["frei"]:                                  # A2437: Ergebnis der Hälften an den Lead
+            raus = ", ".join(f"A{b['aufgabe']}" for b in t["befunde"]) or "keins"
+            _melden(self.con, self.pid, f"Bündel geteilt: {raus} raus, Rest live – Hälften nur mit {', '.join(rote) or 'dem ganzen Test'}"[:200],
+                    f"Volltest L{lid} rot. Die Hälften rechneten "
+                    + (f"nur die roten Module ({', '.join(rote)})" if rote else "den ganzen Testbefehl (keine roten Module erkennbar)")
+                    + f" in {len(t['laeufe'])} Teil-Läufen.\nDraußen: {raus}.\nWeiter: " + ", ".join(f"A{p['id']}" for p in t["frei"])
+                    + (f"\nWartet: " + ", ".join(f"A{p['id']}" for p in t["wartet"]) if t["wartet"] else ""))
         if t["status"] == buendel_teilen.WAECHTER:                                              # A2298: Befund an den Lead
             drin = ", ".join("A" + str(p["id"]) for p in r["drin"])
             _melden(self.con, self.pid, "Bündel: Teil im Wächter rot – nicht weiter geteilt",

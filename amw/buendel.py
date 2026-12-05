@@ -529,11 +529,12 @@ def nach_rot(con, pid, befehl, ohne=None):
     return None
 
 
-def gesamtlauf_rechnen(con, pid, ziel, sha, titel, aufgabe, warte=None, frist_s=None, klick_basis: "str | None" = KLICK_BASIS):
+def gesamtlauf_rechnen(con, pid, ziel, sha, titel, aufgabe, warte=None, frist_s=None, klick_basis: "str | None" = KLICK_BASIS, nur_module=None):
     """A2123 (aus _lauf_und_meldung): der Gesamtlauf (gesamtlauf_befehl) über die Lauf-Schlange auf genau `sha` im Bündel-Arbeitsbaum
     `ziel`. Rückgabe (rc, lauf, None) – oder (None, lauf, Grund), wenn er nicht rechnete (vorher beendet, Arbeitsbaum verschoben).
     A2360 (B2949): klick_basis (Vorgabe main) – schnelle Tests ganz, Klick-Tests nur für die seit main geänderten Bereiche
-    (amw.testlauf, AMW_KLICK_BASIS); None = alle Klick-Tests. Der Befehl bleibt derselbe, der Lauf zählt als Gesamtlauf."""
+    (amw.testlauf, AMW_KLICK_BASIS); None = alle Klick-Tests. Der Befehl bleibt derselbe, der Lauf zählt als Gesamtlauf.
+    A2437: nur_module – beim Teilen nur diese (roten) Testmodule (AMW_NUR_MODULE), ohne Klick-Auswahl."""
     import time
     from . import belegung, betrieb, laufdienst, testlauf
     warte = warte or time.sleep
@@ -563,11 +564,13 @@ def gesamtlauf_rechnen(con, pid, ziel, sha, titel, aufgabe, warte=None, frist_s=
         if not s or s[1] != sha or not s[2]:
             betrieb.lauf_ende(con, pid, agent, lid, 1, f"nicht gerechnet: Bündel-Arbeitsbaum steht nicht sauber auf {sha[:8]} ({stand})")
             return None, lid, f"Arbeitsbaum {ziel} steht auf {stand}, erwartet {sha}"
-        vorher = nach_rot(con, pid, befehl, ohne=lid) if klick_basis else None
-        klick = ({testlauf.KLICK_BASIS: vorher["sha"], testlauf.KLICK_ROT: ",".join(vorher["rot"])} if vorher
+        vorher = nach_rot(con, pid, befehl, ohne=lid) if klick_basis and not nur_module else None
+        klick = ({testlauf.NUR_MODULE: ",".join(nur_module)} if nur_module                      # A2437: die Hälften beim Teilen
+                 else {testlauf.KLICK_BASIS: vorher["sha"], testlauf.KLICK_ROT: ",".join(vorher["rot"])} if vorher
                  else {testlauf.KLICK_BASIS: klick_basis} if klick_basis else {})
         with open(pfad, "w", encoding="utf-8", errors="replace") as aus:
             aus.write(f"# AMW L{lid} · {agent} · {titel}\n# Befehl: {befehl[0]}\n# Ordner: {ziel}\n# {stand}\n"
+                      + (f"# Teilen: nur die roten Module des Volltests ({', '.join(nur_module)}, {testlauf.NUR_MODULE})\n" if nur_module else "")
                       + (f"# Nach rotem Gesamtlauf L{vorher['lauf']}: Klick-Tests nur die roten ({', '.join(vorher['rot'])}) und die seit"
                          f" {vorher['sha'][:8]} geänderten Bereiche ({testlauf.KLICK_ROT})\n" if vorher
                          else f"# Klick-Tests nur für die seit {klick_basis} geänderten Bereiche ({testlauf.KLICK_BASIS})\n" if klick_basis else ""))
