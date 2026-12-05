@@ -60,8 +60,27 @@ class Zeile(Basis):
         self.assertTrue(os.path.exists(mitschrift.pfad() + ".1"))
         self.assertLess(os.path.getsize(mitschrift.pfad()), 1000)
 
+    def test_zwei_prozesse_ueber_die_grenze_keine_zeile_fehlt(self):
+        """P1247: Dienst und Befehlszeile schreiben dieselbe Datei – auch über das Rotieren hinweg fehlt keine Zeile, keine zerrissen."""
+        import re
+        import subprocess
+        import sys
+        kind = ("import tests.abschotten, sys\nfrom amw import mitschrift\nmitschrift.GROESSE = 3000\n"
+                "for i in range(60):\n    mitschrift.zeile('lauf', f'P{sys.argv[1]} Zeile {i}')\n")
+        baum = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        env = {k: v for k, v in os.environ.items() if k not in ("AMW_AGENT", "AMW_PROJEKT")}
+        p = [subprocess.Popen([sys.executable, "-c", kind, str(n)], cwd=baum, env=env, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+             for n in (1, 2)]
+        for x in p:
+            self.assertEqual(x.wait(120), 0)
+        alle = [z for n in ("", ".1", ".2", ".3") for z in zeilen(mitschrift.pfad() + n)]
+        self.assertTrue(os.path.exists(mitschrift.pfad() + ".1"))                          # es wurde rotiert
+        self.assertEqual(sorted(z.split("lauf     ")[1] for z in alle),
+                         sorted(f"P{n} Zeile {i}" for n in (1, 2) for i in range(60)))
+        self.assertTrue(all(re.fullmatch(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d lauf     P[12] Zeile \d+", z) for z in alle))
+
     def test_nie_ein_fehler_nach_aussen(self):
-        with mock.patch.object(mitschrift, "_handler", side_effect=OSError("voll")):
+        with mock.patch.object(mitschrift, "_schreiben", side_effect=OSError("voll")):
             self.assertIsNone(mitschrift.zeile("lauf", "L1"))
 
     def test_buendel_schritt_mit_drauszen(self):
