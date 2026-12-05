@@ -12,7 +12,8 @@ Arten (die AMW leitet jede selbst ab, nichts wird von Hand gepflegt):
 - wartung: Wartungsmodus (Regel 7, eine Auslieferung). seit aus dem Wächter, bis unbekannt.
 - wochenlimit: ein Wochenlimit-Halt ist gesetzt, oder die letzte (nicht überholte) Messung liegt an der Grenze limit_halt (Regel 8).
   seit: der älteste offene Halt, sonst der älteste aktuelle Protokolleintrag Regel 8, sonst die Messung. bis: der Reset der Woche.
-- headless_gesperrt: Projekt-Schalter nicht „an“ (Regel 12); bezug: der Schalter („aus“/„probe“). seit: Protokoll Regel 12.
+- headless_gesperrt: seit A2419 (B2985) nicht mehr gemeldet – der Projekt-Schalter sperrt nichts (Regel 12 entfällt); die Art
+  bleibt nur für ältere Anzeigen in GLOBAL.
 - version: neue Claude-Code-Version noch nicht geprüft (Regel 11); bezug: die Version. seit: die erste Probe, sonst Protokoll.
 - platz: alle Plätze belegt, und es gibt startklare Pakete (Regel 4). seit: das jüngste Belegen eines der laufenden Pakete.
 - wartet_paket (je Paket): ein Vorgänger („nach A…“) ist nicht fertig, ein Paket, mit dem es nie gleichzeitig laufen soll oder das
@@ -237,7 +238,7 @@ def _nebenlaeufer(aid, eigen, arbeiten):
 
 def daten(con, pid, jetzt=None, lage=None) -> dict:
     """Alle aktuellen Wartegründe des Disponenten im Projekt. jetzt: datetime/ISO (Tests), lage: Messung des Kontos (Tests)."""
-    from . import kern, platz
+    from . import platz
     jetzt = _iso(jetzt) or db.jetzt()
     lage = dict(_lage(con) if lage is None else lage)
     plaetze = len(platz.plaetze(con, pid))
@@ -250,9 +251,7 @@ def daten(con, pid, jetzt=None, lage=None) -> dict:
     gruende += _waechter(con, pid, jetzt, hat_pause=p is not None)
     if w := _wochenlimit(con, pid, jetzt, lage, protokoll):
         gruende.append(w)
-    s = kern.projekt_schalter(con, pid)
-    if s != "an":
-        gruende.append(_grund("headless_gesperrt", _fruehestes(protokoll.get(12, [])), bezug=s))
+    # A2419 (B2985): kein Wartegrund „headless_gesperrt“ mehr – der Projekt-Schalter sperrt keine p-Starts.
     if v := _version(con, protokoll):
         gruende.append(v)
     if plaetze and (pl := _platz(con, pid, plaetze, startklar)):
