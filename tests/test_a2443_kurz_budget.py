@@ -10,6 +10,7 @@ import io
 import json
 import os
 import tempfile
+import types
 import unittest
 from unittest import mock
 
@@ -123,6 +124,21 @@ class Einstellung(ZweiProjekte):
         with self.assertRaises(kern.AmwFehler):
             kern.projekt_einstellen(self.con, self.a, "Shop1", kurztest_min=3)
         self.assertIn("kurztest_min", cli.RECHTE_EINSTELLUNGEN)
+
+    def test_fix_im_buendel_haelt_dasselbe_budget(self):                                 # TL #40591: buendel_auslieferung.fix_module
+        from amw import buendel_auslieferung as ba
+        kern.projekt_einstellen(self.con, self.a, "TL", kurztest_min=7)
+        schritte = []
+        lauf = types.SimpleNamespace(con=self.con, pid=self.a, ziel=WURZEL, schritt=lambda text, **w: schritte.append((text, w)),
+                                     git=lambda *a, **k: (0, "amw/testlauf.py\n" if a[0] == "diff" else ""))
+        with mock.patch.object(testlauf, "kurz_plan", return_value=(["test_testlauf", "test_sperrliste"], ["test_x", "test_y"])) as p, \
+                mock.patch.object(testlauf, "prozesse", return_value=24):
+            namen = ba.Lauf.fix_module(lauf, "abc")  # type: ignore[arg-type]  # nur was fix_module braucht
+        self.assertEqual(namen, ["test_sperrliste", "test_testlauf"])
+        args = p.call_args[0]
+        self.assertEqual((args[0], args[3], args[4]), (["amw/testlauf.py"], 420, 24))
+        self.assertEqual(schritte[0][1]["verschoben"], ["test_x", "test_y"])
+        self.assertIn("2 Testmodule erst im Nachtlauf", schritte[0][0])
 
     def test_lauf_gibt_das_budget_weiter(self):
         self.assertNotIn("AMW_KURZTEST_MIN", cli._lauf_projekt_umgebung(self.con, self.a))

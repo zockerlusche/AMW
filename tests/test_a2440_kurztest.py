@@ -32,7 +32,7 @@ class Auswahl(unittest.TestCase):
 
     def test_die_karte_aus_a2439_geht_vor(self):
         karte = types.ModuleType("amw.testkarte")
-        karte.tests_fuer = lambda dateien: {"test_platz", "test_gibt_es_nicht"}  # type: ignore[attr-defined]
+        karte.tests_fuer = lambda dateien, **k: {"test_platz", "test_gibt_es_nicht"}  # type: ignore[attr-defined]
         import amw                                                             # L5707: ist das echte amw.testkarte (A2439) schon geladen,
         with mock.patch.dict(sys.modules, {"amw.testkarte": karte}), \
                 mock.patch.object(amw, "testkarte", karte, create=True):     # nimmt „from . import testkarte“ das Paket-Attribut

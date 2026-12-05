@@ -646,18 +646,21 @@ class Lauf:
 
     def fix_module(self, sha):
         """A2438 (CCamwTL #40428): die Testmodule der Fix-Änderung gegen main – über die Testkarte (A2439), ohne sie über
-        testlauf.betroffene. Nur vorhandene Module; ohne Ergebnis (fremder Testbefehl, keine Tests) None = der übliche Lauf."""
+        testlauf.betroffene. Nur vorhandene Module; ohne Ergebnis (fremder Testbefehl, keine Tests) None = der übliche Lauf.
+        A2443: dieselbe Auswahl wie der Kurztest (testlauf.kurz_plan) im Zeitbudget kurztest_min; was nicht passt, steht als Schritt
+        da und läuft im nächtlichen Volltest."""
         from . import testlauf
         try:
             dateien = [x.strip() for x in self.git("diff", "--name-only", "main", sha)[1].splitlines() if x.strip()]
             vorhanden = {n for n, _ in testlauf.module(self.ziel)}
-            try:
-                from . import testkarte                                                  # type: ignore[attr-defined]  # A2439
-                namen = set(testkarte.tests_fuer(dateien, wurzel=self.ziel,
-                                                 vorher=lambda d: self.git("show", f"main:{d}", ok=(0, 128))[1]))
-            except ImportError:
-                namen = set(testlauf.betroffene(dateien, self.ziel))
-            return sorted(namen & vorhanden) or None
+            e = json.loads(self.con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (self.pid,)).fetchone()[0] or "{}")
+            budget = testlauf.kurz_budget_s(e.get("kurztest_min"))                      # A2443: wie der Kurztest – im Zeitbudget
+            namen, weg = testlauf.kurz_plan(dateien, self.ziel, testlauf.dauern_lesen(), budget, testlauf.prozesse(),
+                                            vorher=lambda d: self.git("show", f"main:{d}", ok=(0, 128))[1])
+            if weg:
+                self.schritt(f"Fix: {len(weg)} Testmodule erst im Nachtlauf (Budget {budget // 60} min)", schritt="fix_budget",
+                             verschoben=weg)
+            return sorted(set(namen) & vorhanden) or None
         except Exception:                                                              # noqa: BLE001 – dann der übliche Lauf
             return None
 

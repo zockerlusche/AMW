@@ -284,10 +284,11 @@ KURZ_BUDGET = "AMW_KURZTEST_MIN"                          # A2443: setzt `amw la
 KURZ_ANTEIL = 0.35
 
 
-def kurz_budget_s():
-    """A2443: Zeitbudget eines Kurztests in Sekunden – AMW_KURZTEST_MIN (Projekt-Einstellung kurztest_min), Vorgabe 5 min."""
+def kurz_budget_s(minuten=None):
+    """A2443: Zeitbudget eines Kurztests in Sekunden – `minuten` (Projekt-Einstellung kurztest_min), sonst AMW_KURZTEST_MIN (setzt
+    `amw lauf ausfuehren` daraus), Vorgabe 5 min."""
     try:
-        m = int(os.environ.get(KURZ_BUDGET) or 0)
+        m = int(minuten or os.environ.get(KURZ_BUDGET) or 0)
     except ValueError:
         m = 0
     return 60 * m if m >= 1 else KURZ_GRENZE_S
@@ -298,17 +299,17 @@ def nennt_datei(modul, stamm):
     return bool(stamm) and re.search(rf"(?:^test|_){re.escape(stamm)}(?:_|$)", modul) is not None
 
 
-def _karte(dateien, wurzel):
+def _karte(dateien, wurzel, vorher=None):
     if not dateien:
         return set()
     try:
         from . import testkarte                         # type: ignore[attr-defined]  # A2439 (CCamw3)
-        return set(testkarte.tests_fuer(list(dateien)))
+        return set(testkarte.tests_fuer(list(dateien), wurzel=os.path.abspath(wurzel), vorher=vorher))
     except ImportError:
         return set(betroffene(dateien, wurzel))
 
 
-def kurz_plan(geaendert, wurzel=".", dauern=None, budget_s=None, prozesse=1):
+def kurz_plan(geaendert, wurzel=".", dauern=None, budget_s=None, prozesse=1, vorher=None):
     """A2443: (Module für diese Änderung, Module erst im Nachtlauf) – beide sortiert, nur vorhandene.
     Immer: Wächter/Immer-Tests, geänderte/neue Testmodule, alle Treffer von Dateien außerhalb amw/*.py und die direkten Tests eines
     geänderten Moduls amw/<x>.py (Name nennt x). Die übrigen Treffer der Karte (Import, Name im Text) nach Dauer aufsteigend, solange
@@ -318,9 +319,9 @@ def kurz_plan(geaendert, wurzel=".", dauern=None, budget_s=None, prozesse=1):
     py = [d for d in g if d.startswith("amw/") and d.endswith(".py") and d.count("/") == 1]
     neu = {os.path.basename(d)[:-3] for d in g if d.startswith(TESTS + "/") and MUSTER.match(os.path.basename(d))}
     stamm = [os.path.basename(d)[:-3] for d in py]
-    direkt = set(IMMER) | neu | _karte([d for d in g if d not in py], wurzel) | {n for n in pfade for s in stamm if nennt_datei(n, s)}
+    direkt = set(IMMER) | neu | _karte([d for d in g if d not in py], wurzel, vorher) | {n for n in pfade for s in stamm if nennt_datei(n, s)}
     direkt &= set(pfade)
-    treffer = (_karte(py, wurzel) & set(pfade)) - direkt
+    treffer = (_karte(py, wurzel, vorher) & set(pfade)) - direkt
     if budget_s is None:
         return sorted(direkt | treffer), []
     dauern = dauern or {}
