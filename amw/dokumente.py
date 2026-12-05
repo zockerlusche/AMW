@@ -169,6 +169,8 @@ def _anlegen(con, pid, von, gelesen, titel, art, notiz, online, **bezug):
                            status="aktuell", online=int(bool(online)), angelegt_von=von, angelegt_utc=t)
         db.einfuegen(con, "dokument_version", dokument_id=did, nr=1, sha256=sha, endung=endung, groesse=len(roh),
                      notiz=notiz, von=von, zeit_utc=t, suchtext=suchtext)
+    if art == "mockup" and b_art == "aufgabe":       # A2420: liegt es zur Abnahme, fragt die AMW selbst
+        mockup_vorlegen_still(con, pid, did=did)
     return did
 
 
@@ -188,6 +190,8 @@ def version(con, pid, von, did, pfad, notiz=None):
                      notiz=notiz, von=von, zeit_utc=db.jetzt(), suchtext=suchtext)
         if d["status"] == "archiviert":
             con.execute("UPDATE dokument SET status = 'aktuell' WHERE id = ?", (did,))
+    if d["art"] == "mockup" and d["bezug_art"] == "aufgabe":   # A2420: neue Fassung ersetzt die offene Abnahme-Frage
+        mockup_vorlegen_still(con, pid, did=did)
     return nr
 
 
@@ -543,3 +547,105 @@ def sichern(ziel_ordner, nur_aus=None):
                 shutil.copy2(q, z)
                 n += 1
     return n
+
+
+# --- A2420 (B29): Mockup zur Abnahme als Frage mit Knöpfen ---------------------------------------------------------------------
+
+MOCKUP_ABNAHME = "mockup_abnahme"     # plan_ereignis je Frage: text „F<frage>|D<dokument>|<fassung>“, aufgabe_id die Aufgabe
+ABNEHMEN, AENDERN = "A", "B"
+
+
+def _abnahme_fragen(con, pid, did):
+    """Offene Abnahme-Fragen zu einem Mockup: [(frage, fassung)]."""
+    aus = []
+    for (t,) in con.execute("SELECT text FROM plan_ereignis WHERE projekt_id = ? AND art = ? AND text LIKE ?",
+                            (pid, MOCKUP_ABNAHME, f"F%|D{int(did)}|%")):
+        f, _, nr = t.split("|")
+        fid = int(f[1:])
+        if con.execute("SELECT 1 FROM frage WHERE id = ? AND status = 'offen'", (fid,)).fetchone():
+            aus.append((fid, int(nr)))
+    return aus
+
+
+def abnahme_frage(con, pid, fid):
+    """Die Abnahme zu Frage fid: {"dokument", "fassung", "aufgabe"} oder None (keine Mockup-Abnahme)."""
+    r = con.execute("SELECT text, aufgabe_id FROM plan_ereignis WHERE projekt_id = ? AND art = ? AND text LIKE ?",
+                    (pid, MOCKUP_ABNAHME, f"F{int(fid)}|%")).fetchone()
+    if not r:
+        return None
+    _, d, nr = r["text"].split("|")
+    return {"dokument": int(d[1:]), "fassung": int(nr), "aufgabe": r["aufgabe_id"]}
+
+
+def mockup_vorlegen(con, pid, did=None, aid=None):
+    """Ein Mockup (Art mockup, Bezug Aufgabe) liegt zur Abnahme, solange seine Aufgabe auf den Entwickler wartet: die AMW legt selbst
+    eine Frage an ihn an – Abnehmen / Ändern, Anhang das Mockup. Je Fassung höchstens eine Frage; eine neue Fassung ersetzt die offene.
+    did: nach dem Ablegen oder einer neuen Fassung; aid: nachdem die Aufgabe auf den Entwickler wartet. Rückgabe: neue Fragen."""
+    from . import wartegrund
+    if did is not None:
+        docs = con.execute("SELECT * FROM dokument WHERE id = ? AND projekt_id = ?", (did, pid)).fetchall()
+    else:
+        docs = con.execute("SELECT * FROM dokument WHERE projekt_id = ? AND bezug_art = 'aufgabe' AND bezug_id = ? ORDER BY id",
+                           (pid, aid)).fetchall()
+    neu = []
+    for d in docs:
+        if d["art"] != "mockup" or d["bezug_art"] != "aufgabe" or d["status"] != "aktuell":
+            continue
+        a = con.execute("SELECT * FROM aufgabe WHERE id = ? AND projekt_id = ?", (d["bezug_id"], pid)).fetchone()
+        if not a or a["status"] not in ("wartet", "blockiert"):
+            continue
+        if not any(g["art"] == "entwickler" for g in wartegrund.offene(con, a["id"])):
+            continue
+        nr = con.execute("SELECT max(nr) FROM dokument_version WHERE dokument_id = ?", (d["id"],)).fetchone()[0]
+        offen = _abnahme_fragen(con, pid, d["id"])
+        if any(v == nr for _, v in offen):
+            continue
+        andere = [r["id"] for r in con.execute("SELECT id FROM frage WHERE projekt_id = ? AND aufgabe_id = ? AND an = 'entwickler'"
+                                                " AND status = 'offen' AND von <> 'AMW' ORDER BY id", (pid, a["id"]))]
+        grund = (f"{a['agent'] or 'Der Agent'} wartet auf deine Abnahme von D{d['id']} (Fassung {nr}). Abnehmen: er baut so weiter."
+                 " Ändern: schreib in die Anmerkung, was anders soll – er bekommt es als Auftrag und legt eine neue Fassung vor.")
+        if andere:
+            grund += " Offene Punkte dazu: " + ", ".join(f"F{x}" for x in andere) + "."
+        fid = kern.frage_neu(con, pid, "AMW", "entwickler", f"A{a['id']}: Mockup „{d['titel']}“ Fassung {nr} abnehmen?",
+                             [(ABNEHMEN, "Abnehmen – so bauen"), (AENDERN, "Ändern – was, steht in der Anmerkung")], ABNEHMEN, grund,
+                             aufgabe_id=a["id"], pruefen=False)
+        anhaenge_setzen(con, pid, "AMW", fid, [(ABNEHMEN, ("dokument", d["id"]))])
+        with db.schreiben(con):
+            t = db.jetzt()
+            for alt, _ in offen:
+                con.execute("UPDATE frage SET status = 'verworfen' WHERE id = ? AND status = 'offen'", (alt,))
+                db.einfuegen(con, "frage_verlauf", frage_id=alt, zeit_utc=t, von="AMW", art="nachtrag",
+                             text=f"Ersetzt durch F{fid} (Fassung {nr} von D{d['id']})")
+            db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=t, von="AMW", art=MOCKUP_ABNAHME, aufgabe_id=a["id"],
+                         text=f"F{fid}|D{d['id']}|{nr}")
+        neu.append(fid)
+    return neu
+
+
+def mockup_vorlegen_still(con, pid, did=None, aid=None):
+    """Wie mockup_vorlegen – ein Fehler dabei hält das Ablegen bzw. Warten nie auf."""
+    try:
+        return mockup_vorlegen(con, pid, did, aid)
+    except kern.AmwFehler:
+        return []
+
+
+def mockup_antwort(con, pid, f, antwort_art, antwort, anmerkung):
+    """Antwort des Menschen auf eine Abnahme-Frage (in der Schreib-Transaktion von kern.frage_antworten). Abnehmen → Auftrag „weiter“
+    an den Agenten, der Wartegrund Entwickler wird abgehakt; Ändern oder Freitext → Auftrag mit dem Text, der Wartegrund bleibt.
+    Rückgabe: "abnehmen", "aendern" oder None (keine Abnahme-Frage)."""
+    ab = abnahme_frage(con, pid, f["id"])
+    if not ab:
+        return None
+    a = con.execute("SELECT id, agent FROM aufgabe WHERE id = ?", (ab["aufgabe"],)).fetchone()
+    titel = (con.execute("SELECT titel FROM dokument WHERE id = ?", (ab["dokument"],)).fetchone() or ["Mockup"])[0]
+    was = f"A{ab['aufgabe']}: Mockup „{titel}“ (D{ab['dokument']}, Fassung {ab['fassung']})"
+    zusatz = (anmerkung or "").strip()
+    if antwort_art == "option" and antwort == ABNEHMEN:
+        ergebnis, kurz, text = "abnehmen", f"{was} abgenommen (F{f['id']}) – weiter bauen", zusatz or None
+    else:
+        text = antwort if antwort_art == "text" else zusatz
+        ergebnis, kurz = "aendern", f"{was} ändern (F{f['id']}): {' '.join((text or 'siehe Frage').split())[:100]}"
+    if a and a["agent"]:
+        kern._posten(con, pid, "AMW", a["agent"], "auftrag", kurz, text=text, aufgabe_id=ab["aufgabe"], bezug=f"F{f['id']}")
+    return ergebnis

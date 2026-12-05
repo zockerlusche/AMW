@@ -1702,6 +1702,9 @@ def aufgabe_status(con, pid, von, aid, status, beleg=None, wartet_auf=None, beme
                 taetigkeit_auto(con, pid, von, f"A{aid} · {a['titel']}", aid)
         if neu in ("fertig", "verworfen"):            # A2172: eine Aufräum-Stelle für jedes Paketende
             paketende(con, pid, {**dict(a), "status": neu})
+    if neu in ("wartet", "blockiert") and auf:       # A2420: wartet sie jetzt auf den Entwickler, legt die AMW ein Mockup selbst vor
+        from . import dokumente
+        dokumente.mockup_vorlegen_still(con, pid, aid=aid)
     return neu
 
 
@@ -2009,7 +2012,11 @@ def frage_antworten(con, pid, fid, antwort_art, antwort, kanal, von=ENTWICKLER, 
             from . import wartegrund
             knapp = antwort if len(antwort) <= 60 else antwort[:57] + "…"
             wartegrund.erledige(con, pid, "frage", f"F{fid}", f"F{fid} beantwortet: {knapp}")
-            if rechte.ist_mensch(von) and f["aufgabe_id"]:
+            mockup = None
+            if rechte.ist_mensch(von) and f["aufgabe_id"]:   # A2420: Mockup-Abnahme – nur „Abnehmen“ hakt den Wartegrund ab
+                from . import dokumente
+                mockup = dokumente.mockup_antwort(con, pid, f, antwort_art, roh, anmerkung)
+            if rechte.ist_mensch(von) and f["aufgabe_id"] and mockup != "aendern":
                 wartegrund.erledige(con, pid, "entwickler", ENTWICKLER, f"{entwickler_name(con, pid)} hat F{fid} beantwortet",
                                     f["aufgabe_id"])
             v = con.execute("SELECT text FROM plan_ereignis WHERE projekt_id = ? AND art = 'dazwischen_vorschlag' AND text LIKE ?",
