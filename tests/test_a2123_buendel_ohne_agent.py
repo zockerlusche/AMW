@@ -230,20 +230,21 @@ class Abbruch(Grund):
 class Anstossen(Grund):
     def test_hindernisse_und_wer_darf(self):
         self.p_paket("Plus", T1, {"lib/a.py": "A = 1\n"})
-        with self.assertRaisesRegex(kern.AmwFehler, "Lead oder der Mensch"):
+        with self.assertRaisesRegex(kern.AmwFehler, "Bündel von Hand nur der Mensch"):           # A2438 (B2993 Punkt 7)
             ba.anstossen(self.con, self.pid, "CC1", "x", starten=lambda pid: 1)
         waechter.wartung_an("von Hand")
         with self.assertRaisesRegex(kern.AmwFehler, "Wartungsmodus"):
-            ba.anstossen(self.con, self.pid, "TL", "x", starten=lambda pid: 1)
+            ba.anstossen(self.con, self.pid, kern.ENTWICKLER, "x", starten=lambda pid: 1)
         waechter.wartung_aus()
-        self.assertEqual(ba.anstossen(self.con, self.pid, "TL", "x", starten=lambda pid: 4711), {"starter": 4711, "ausliefern": False})
+        self.assertEqual(ba.anstossen(self.con, self.pid, kern.ENTWICKLER, "x", starten=lambda pid: 4711), {"starter": 4711, "ausliefern": False})
 
     def test_runde_nur_mit_schalter(self):
         self.p_paket("Plus", T1, {"lib/a.py": "A = 1\n"})
         gestartet = []
-        self.assertEqual(ba.runde(self.con, starten=gestartet.append), [])
+        from tests.test_a2438_teststufen_nacht import NACHT                                  # A2438: gebündelt wird nachts
+        self.assertEqual(ba.runde(self.con, jetzt=NACHT, starten=gestartet.append), [])
         self.an()
-        self.assertEqual(len(ba.runde(self.con, starten=gestartet.append)), 1)              # noch nie ausgeliefert: fällig
+        self.assertEqual(len(ba.runde(self.con, jetzt=NACHT, starten=gestartet.append)), 1)
         self.assertEqual(gestartet, [self.pid])
 
     def test_schalter_setzt_nur_der_mensch(self):

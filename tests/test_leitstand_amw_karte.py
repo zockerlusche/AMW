@@ -96,7 +96,7 @@ class Daten(Grund):
                 mock.patch("amw.buendel_zusammensetzen.kandidaten", return_value=[{"id": 11}]), \
                 mock.patch("amw.reihenfolge.berechnen", return_value=[{"zustand": "startklar", "agent": "CC1"}]), \
                 mock.patch.object(buendel_auslieferung, "_letzte_auslieferung", return_value=db.jetzt()):
-            self.assertEqual(buendel_auslieferung.runde(self.con), [])
+            self.assertEqual(buendel_auslieferung.runde(self.con, jetzt="2026-12-02T12:00:00Z"), [])   # A2438: tagsüber – kein Anstoß
         w = leitstand_amw.karte(self.con, self.pid)["wartet"]
         self.assertEqual((w["bereit"], w["n"]), (1, 4))
 

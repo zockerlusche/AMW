@@ -43,17 +43,18 @@ class EinAblauf(Grund):
         sperren = self.ereignisse(ba.SPERRE)
         self.assertEqual((len(sperren), sperren[-1]["grund"]), (1, "abgebrochen"))
         gestartet = []
-        self.assertEqual(len(ba.runde(self.con, starten=gestartet.append)), 1)
+        from tests.test_a2438_teststufen_nacht import NACHT                                  # A2438: gebündelt wird nachts
+        self.assertEqual(len(ba.runde(self.con, jetzt=NACHT, starten=gestartet.append)), 1)
         self.assertEqual(gestartet, [self.pid])
         self.assertTrue((ba.hindernis(self.con, self.pid) or "").startswith("Ablauf läuft"))   # angestoßen, der Prozess startet gerade
         self.assertEqual(ba.runde(self.con, starten=gestartet.append), [])
 
     def test_anstossen_zweimal(self):
         self.pakete()
-        self.assertEqual(ba.anstossen(self.con, self.pid, "TL", "x", starten=lambda pid: 4711)["starter"], 4711)
+        self.assertEqual(ba.anstossen(self.con, self.pid, kern.ENTWICKLER, "x", starten=lambda pid: 4711)["starter"], 4711)
         with mock.patch.object(ba, "_lebt", return_value=True):
             with self.assertRaisesRegex(kern.AmwFehler, r"Ablauf läuft \(seit \d\d:\d\d\)"):
-                ba.anstossen(self.con, self.pid, "TL", "y", starten=lambda pid: 4712)
+                ba.anstossen(self.con, self.pid, kern.ENTWICKLER, "y", starten=lambda pid: 4712)
         self.assertEqual(self.angestossen(), 1)
 
     def test_toter_ablauf_gibt_die_sperre_frei(self):
@@ -87,7 +88,7 @@ class EinAblauf(Grund):
     def test_eigene_sperre_vom_anstossen_wird_uebernommen(self):
         self.an()
         self.pakete()
-        ba.anstossen(self.con, self.pid, "TL", "x", starten=lambda pid: None)
+        ba.anstossen(self.con, self.pid, kern.ENTWICKLER, "x", starten=lambda pid: None)
         self.assertEqual(self.los(rechnen=lambda stand: (None, None, "kein Platz")), "abgebrochen")
         s = self.ereignisse(ba.SPERRE)
         self.assertEqual(len(s), 1)
