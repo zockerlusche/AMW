@@ -160,16 +160,21 @@ def _beendet(p):
         return True
 
 
-def fenster(ordner=None, bild=None):
-    """Ein kleines Fenster (tkinter): neue Zeilen alle 2 s, die Quelle vorn. Nur Dateien. bild: Pfad – nach dem ersten Füllen ein
-    Bild des Fensters (PNG, für Prüfbitte und Hilfe), dann zu."""
+def fenster_bauen(ordner=None):
+    """Das Fenster (tkinter) mit Leser: neue Zeilen alle 2 s, die Quelle vorn, lange Zeilen umbrochen (P1250). Nur Dateien.
+    Rückgabe: das Hauptfenster – mainloop() macht der Aufrufer (fenster(); das Bild-Skript der Prüfbitte nimmt es so auf)."""
     import tkinter as tk
     le = Leser(ordner)
     w = tk.Tk()
     w.title("AMW · Mitschrift")
     w.geometry("900x420")
-    t = tk.Text(w, wrap="none", font=("Consolas", 9))
-    t.pack(fill="both", expand=True)
+    rahmen = tk.Frame(w)
+    rahmen.pack(fill="both", expand=True)
+    t = tk.Text(rahmen, wrap="word", font=("Consolas", 9))
+    leiste = tk.Scrollbar(rahmen, command=t.yview)
+    t.configure(yscrollcommand=leiste.set)
+    leiste.pack(side="right", fill="y")
+    t.pack(side="left", fill="both", expand=True)
 
     def nachziehen():
         neu = le.neue()
@@ -181,20 +186,12 @@ def fenster(ordner=None, bild=None):
             if unten:
                 t.see("end")
         w.after(2000, nachziehen)
-
-    def aufnehmen(ziel):
-        from PIL import ImageGrab                        # nur für Bilder (Prüfbitte, Hilfe) – kein Teil des Betriebs
-        w.lift()
-        w.update()
-        x, y = w.winfo_rootx(), w.winfo_rooty()
-        ImageGrab.grab(bbox=(x, y, x + w.winfo_width(), y + w.winfo_height())).save(ziel)
-        w.destroy()
     nachziehen()
-    if bild:
-        w.attributes("-topmost", True)
-        w.after(1500, aufnehmen, str(bild))
-    w.mainloop()
+    return w
 
+
+def fenster(ordner=None):
+    fenster_bauen(ordner).mainloop()
 
 if __name__ == "__main__":
     sys.exit(fenster())
