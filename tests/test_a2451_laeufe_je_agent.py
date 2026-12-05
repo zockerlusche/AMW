@@ -54,6 +54,12 @@ class JeAgent(Grund):
         self.assertEqual(self.reihenfolge(), [b, a])
         self.assertEqual(betrieb.gemerkte(self.con), {})
 
+    def test_fenster_lauf_haelt_den_cpu_lauf_nicht_auf(self):
+        f = self.start("Eins", "A", "mit Fenster", schwer=True, schirm=True)
+        c = self.start("Eins", "A", "ohne Fenster", schwer=True)
+        c2 = self.start("Eins", "A", "noch einer ohne Fenster", schwer=True)
+        self.assertEqual(betrieb.gemerkte(self.con), {c2: c})                          # je Spur einer: Fenster und CPU
+
 
 class Reihum(Grund):
     def test_fremdes_projekt_spaetestens_als_zweites(self):
