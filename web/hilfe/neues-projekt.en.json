@@ -106,6 +106,14 @@
    "The topics the agent confirmed with you while reviewing the files are created as a draft in the project, with text and the places where they were found. You release them under Project path › Topics."
   ],
   [
+   "Full test run command, version file and changelog file?",
+   "Without these three every delivery stops. If you choose “From existing material”, AMW suggests them on the right under “Delivery” – recognised from your files (e.g. Godot from tools/, Python tests with unittest, VERSION or project.godot, CHANGELOG.md) –; “Accept” makes the suggestion count. If VERSION or CHANGELOG.md does not exist yet, “Yes, take over” creates it with the first commit. If a project with packages later lacks one of them, a question appears under “For you”: answer A enters the suggestion."
+  ],
+  [
+   "Why do the agents never ask in their own window?",
+   "A choice question in the terminal stops the session, and AMW does not see it. So Claude Code's question tool is blocked in every folder AMW sets up (also in folders set up earlier – on the agent's next start). Questions to you always come through “For you”."
+  ],
+  [
    "Large images in the existing files?",
    "The agent looks at images over 1.5 MB in a reduced size. For that the service uses the Pillow library (source: PyPI, licence MIT-CMU/HPND) if it is installed in the service's Python. Without it, such images stay “listed only”."
   ],

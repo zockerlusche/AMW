@@ -41,6 +41,12 @@ Ein eigener leerer Ordner neben dem Projektordner (Vorschlag: „<Projektordner>
 ### Was wird aus den Themen der Sichtung?
 Die Themen, die der Agent beim Sichten mit dir bestätigt hat, legt die AMW beim Anlegen als Entwurf im Projekt an, mit Text und Fundstellen im Bestand. Freigeben tust du sie unter Projektweg › Themen.
 
+### Gesamtlauf-Befehl, Versions- und CHANGELOG-Datei?
+Ohne diese drei bleibt jede Auslieferung stehen. Wählst du „Aus dem Bestand“, schlägt die AMW sie rechts unter „Auslieferung“ vor – erkannt aus deinen Dateien (z. B. Godot aus tools/, Python-Tests mit unittest, VERSION oder project.godot, CHANGELOG.md) –; mit „Übernehmen“ gilt der Vorschlag. Gibt es VERSION oder CHANGELOG.md noch nicht, legt „Ja, übernehmen“ sie mit dem ersten Commit an. Fehlt einem Projekt mit Paketen später etwas davon, steht eine Frage in „Für dich“: Antwort A trägt den Vorschlag ein.
+
+### Warum fragen die Agenten nie im eigenen Fenster?
+Eine Auswahlfrage im Terminal hält die Sitzung an, und die AMW sieht sie nicht. Darum ist das Frage-Werkzeug von Claude Code in jedem Ordner gesperrt, den die AMW einrichtet (auch in schon eingerichteten – beim nächsten Start des Agenten). Fragen an dich kommen immer über „Für dich“.
+
 ### Große Bilder im Bestand?
 Bilder über 1,5 MB sieht der Agent verkleinert an. Dafür nutzt der Dienst die Bibliothek Pillow (Quelle: PyPI, Lizenz MIT-CMU/HPND), wenn sie im Python des Dienstes installiert ist. Fehlt sie, bleiben solche Bilder „nur aufgelistet“.
 

@@ -102,6 +102,7 @@ function onboardingAnsicht(weg, { zurueck, weiter, abbrechen, co = null }) {
   const idMail = el("input", { autocomplete: "off", type: "email", "aria-label": t("ob_ue_email"), placeholder: t("ob_ue_email") });
   const idFehlt = el("span", { class: "ob-id-h" }, t("ob_ue_fehlt"));
   const uebLage = el("p", { class: "ob-ueb-lage" }), uebKopie = el("li", {}), uebArbeit = el("li", {});
+  const uebFehler = el("p", { class: "ob-hinweis-v ob-hinweis-warn", hidden: true });   /* A2431: Platz-Wurzel – schon vor „Ja“ */
   let uebNein = false;
   const uebJa = el("button", { class: "knopf haupt", type: "button", onclick: async () => {
     if (!z || warten) return;
@@ -109,11 +110,12 @@ function onboardingAnsicht(weg, { zurueck, weiter, abbrechen, co = null }) {
     try {
       for (const x of [rolle("ziel"), rolle("arbeit")])               /* was gerade getippt wurde, gilt (change kommt evtl. erst danach) */
         if (x && x.x.value.trim() !== (z.felder[x.b.feld] || "")) zeichnen(await api("feld", { feld: x.b.feld, wert: x.x.value.trim() }));
-      zeichnen(await api("uebernahme", { git_name: idName.value.trim(), git_email: idMail.value.trim(), text: t("ob_ue_ja") }));
+      if (!z.arbeitsordner_fehler)                                     /* A2431: abgelehnt – steht schon im Kasten */
+        zeichnen(await api("uebernahme", { git_name: idName.value.trim(), git_email: idMail.value.trim(), text: t("ob_ue_ja") }));
     } catch (e) { toast(t("fehler", { x: e.message }), true); }
-    uebJa.disabled = false; } }, t("ob_ue_ja"));
+    uebJa.disabled = !!z?.arbeitsordner_fehler; } }, t("ob_ue_ja"));
   const uebKasten = el("div", { class: "karte ob-ueb", hidden: true },
-    el("h4", {}, t("ob_ue_titel")), uebLage,
+    el("h4", {}, t("ob_ue_titel")), uebLage, uebFehler,
     el("ol", {}, uebKopie, el("li", {}, t("ob_ue_s2")),
       el("li", {}, t("ob_ue_s3"), el("div", { class: "ob-id" }, idName, idMail, idFehlt)),
       el("li", {}, t("ob_ue_s4")), el("li", {}, t("ob_ue_s5")), uebArbeit),
@@ -142,6 +144,10 @@ function onboardingAnsicht(weg, { zurueck, weiter, abbrechen, co = null }) {
     if (uebKasten.hidden === anbieten) uebKasten.hidden = !anbieten;
     if (anbieten) {
       uebLage.textContent = t("ob_ue_lage", { b: z.ordner, p });
+      const fehler = z.arbeitsordner_fehler ? t("ob_ue_platz", { x: z.arbeitsordner_fehler }) : "";
+      if (uebFehler.textContent !== fehler) uebFehler.textContent = fehler;
+      if (uebFehler.hidden === !!fehler) uebFehler.hidden = !fehler;
+      uebJa.disabled = !!fehler;
       uebKopie.textContent = t("ob_ue_s1", { n: lage.dateien });
       uebArbeit.textContent = t("ob_ue_s6", { x: (arbeit && z.felder[arbeit.b.feld]) || "–" });
       const g = z.git || {};
