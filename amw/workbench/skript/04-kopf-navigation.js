@@ -103,6 +103,10 @@ function wissenReiter(aktiv) {
 async function zuFuerDich() {                                          /* A2371: eigene Seite (TH179 F3) */
   await zeige("fuerdich");
 }
+/* A2355 (TH156 Regel 10): Seiten, die beim stillen Neuzeichnen nur Geändertes tauschen (Verfahren aus A2217, 17-leitstand.js).
+   Kleinprobe: Leitstand, Für dich und Wissen. Bedingung je Seite: Knöpfe und Zeilen finden ihre Behälter beim Klick (nicht aus dem Neubau
+   gemerkt) – sonst zeigte ein neu getauschter Eintrag in eine verworfene Kopie. */
+const STILL_TAUSCHEN = new Set(["start", "fuerdich", "wissen"]);   /* A2371: auch „Für dich“ */
 function zeige(sicht, still = false) {
   if (sicht === "steuerung") return zurSteuerung();                     /* A2018: Adresse #steuerung */
   if (PW_ADRESSEN[sicht]) return pwAdresse(sicht);                      /* A2011: #reihenfolge, #zeitplan, #gesamtplan → Reiter im Projektweg */
@@ -115,9 +119,9 @@ function zeige(sicht, still = false) {
                                                                            noch ladende Leitstand darüber und der Abruf der neuen Seite galt als veraltet */
   ruhig = still;
   const pos = [$("#inhalt").scrollTop, window.scrollY];
-  /* A2217: Leitstand still – nur Geändertes tauschen. A2366: nur, wenn sichtbar schon ein Leitstand steht – beim ersten Laden
-     (z. B. die Sprach-Vorgabe der Installation zeichnet gleich neu) bliebe die Seite sonst leer, bis alle Abrufe fertig sind. A2371: auch „Für dich“ */
-  const tauschen = (still || sicht === "start") && zustand.sicht === sicht && (sicht === "start" || sicht === "fuerdich") && !!$("#inhalt > .seitenkopf");   /* A2385: Leitstand im Leitstand – nie wieder Platzhalter */
+  /* A2217: still – nur Geändertes tauschen (A2355: je Seite in STILL_TAUSCHEN). A2366: nur, wenn die Seite sichtbar schon steht – beim
+     ersten Laden (z. B. die Sprach-Vorgabe der Installation zeichnet gleich neu) bliebe sie sonst leer, bis alle Abrufe fertig sind */
+  const tauschen = (still || sicht === "start") && zustand.sicht === sicht && STILL_TAUSCHEN.has(sicht) && !!$("#inhalt > .seitenkopf");   /* A2385: Leitstand im Leitstand – nie wieder Platzhalter */
   const offen = still && zustand.sicht === sicht        /* still neu gezeichnet: aufgeklappte Abschnitte bleiben offen */
     ? new Set([...$("#inhalt").querySelectorAll("details[open] > summary")].map(s => s.textContent)) : null;
   zustand.sicht = sicht;
@@ -149,16 +153,29 @@ const stempel = s => s === "start" || s === "betrieb" || s === "einstellungen" ?
 function ungespeichert() {
   for (const x of $("#inhalt").querySelectorAll("textarea, input, select")) {
     if (x.disabled || x.dataset.filter) continue;     /* gesperrt = schon abgeschickt; Filter sind keine Eingabe (A1844, nur Nachrichten) */
-    if (x.tagName === "SELECT") { if ([...x.options].some(o => o.selected !== o.defaultSelected)) return true; }
-    else if (x.type === "checkbox" || x.type === "radio") { if (x.checked !== x.defaultChecked) return true; }
-    else if (!["button", "submit", "file", "hidden"].includes(x.type) && x.value !== x.defaultValue) return true;
+    if (feldGeaendert(x)) return true;
   }
   return false;
 }
-function stoerfrei(dialogErlaubt = false) {
+/* A2355 (Hinweis aus P1135): hat der Mensch das Feld geändert? Eine Auswahl ohne selected-Attribut steht auf ihrer ersten Option –
+   die ist dann selected, aber nicht defaultSelected; das ist keine Änderung (sonst hielte jede solche Auswahl die Seite fest). */
+function feldGeaendert(x) {
+  if (x.tagName === "SELECT") {
+    if (x.multiple) return [...x.options].some(o => o.selected !== o.defaultSelected);
+    const start = Math.max(0, [...x.options].findIndex(o => o.defaultSelected));
+    return x.options.length > 0 && x.selectedIndex !== start;
+  }
+  if (x.type === "checkbox" || x.type === "radio") return x.checked !== x.defaultChecked;
+  return !["button", "submit", "file", "hidden"].includes(x.type) && x.value !== x.defaultValue;
+}
+/* A2355: im Takt (tausch = true) halten Eingabe und Fokus Seiten nicht an, die still tauschen – der Tausch lässt bearbeitete Teile und
+   das Feld mit dem Cursor stehen (lsBearbeitet). Der Leitstand bleibt wie er ist (Marcel 07:38); stilles Neuladen der Seite prüft streng. */
+const eingabeBleibt = () => STILL_TAUSCHEN.has(zustand.sicht) && !["start", "fuerdich"].includes(zustand.sicht) && !!$("#inhalt > .seitenkopf");
+function stoerfrei(dialogErlaubt = false, tausch = false) {
   const tippt = ["TEXTAREA", "INPUT", "SELECT"].includes(document.activeElement?.tagName);
   const markiert = String(window.getSelection?.() || "").trim() !== "";
-  return !document.hidden && !tippt && !markiert && (dialogErlaubt || !document.querySelector(".dialog-hg")) && !ungespeichert();
+  const eingabe = tausch && eingabeBleibt() ? false : tippt || ungespeichert();
+  return !document.hidden && !markiert && (dialogErlaubt || !document.querySelector(".dialog-hg")) && !eingabe;
 }
 function neuerStandLeiste() {
   if (document.getElementById("neuer-stand")) return;
@@ -184,7 +201,7 @@ function versionPruefen(v) {
 function frischZeichnen(dialogErlaubt = false) {
   if (haeltGedrueckt()) { setTimeout(() => frischZeichnen(dialogErlaubt), 200); return; }
   if (zustand.sicht === "einstellungen" || imAblauf()) return;      /* A2334: im Ablauf „Neues Projekt“ nichts neu zeichnen */
-  if (stoerfrei(dialogErlaubt)) zeige(zustand.sicht, true); else neuerStandLeiste();
+  if (stoerfrei(dialogErlaubt, true)) zeige(zustand.sicht, true); else neuerStandLeiste();
 }
 function nachAktion() {             /* mehrere schicken hintereinander (z. B. Hochladen in Teilen): nur das letzte zählt */
   const z = gezeichnet.aktion = Date.now();
@@ -245,7 +262,9 @@ function kante(w) {
   w.classList.toggle("weiter-r", rest > 2);
   w.classList.toggle("weiter-l", w.scrollLeft > 2);
 }
-const kopfStand = { sicht: null, lage: {}, weg: 0, groesse: new ResizeObserver(() => seitenkopf()) };
+/* A2355 (L5196): im nächsten Bild, nicht im Rückruf selbst – seitenkopf() setzt Lage und Maße; mitten im Rückruf (nach dem stillen
+   Tausch beobachtet er den Kopf neu) meldete der Browser „ResizeObserver loop completed with undelivered notifications“ */
+const kopfStand = { sicht: null, lage: {}, weg: 0, groesse: new ResizeObserver(() => requestAnimationFrame(seitenkopf)) };
 function seitenkopf() {
   const m = $("#inhalt"), k = m.firstElementChild;
   if (!k?.classList.contains("seitenkopf")) return;

@@ -912,18 +912,24 @@ async function sichtWissen() {
   if (!eintraege.length) { m.append(el("div", { class: "leer ws-leer" }, zustand.wissenQ ? t("nichts_gefunden") : t("ws_leer_" + r))); return; }
   const liste = el("div", { class: "nr-liste ws-liste" }), rechts = el("div", { class: "nr-gespraech ws-eintrag" }),
     raster = el("div", { class: "nr-raster ws-raster" }, liste, rechts);
+  /* A2355: Liste, rechte Seite und Raster beim Klick suchen, nicht aus diesem Neubau merken – nach einem stillen Tausch stehen
+     alte und neue Zeilen nebeneinander, und beide sollen in die sichtbare Seite zeigen (Regel 10). */
   const zeigen = (x, geklickt) => {
+    const ra = $("#inhalt .ws-raster"), li = ra.querySelector(".ws-liste"), re = ra.querySelector(".ws-eintrag");
     zustand.wissenWahl = x.schluessel;
-    for (const z of liste.children) z.classList.toggle("an", z.dataset.s === x.schluessel);
-    rechts.replaceChildren(el("button", { class: "nr-zurueck", type: "button", onclick: () => raster.classList.remove("detail") }, "‹ " + t(r, { n: anzahl[r] })),
-      ...x.inhalt());
-    if (geklickt) { raster.classList.add("detail"); rechts.scrollTop = 0; }
+    for (const z of li.children) z.classList.toggle("an", z.dataset.s === x.schluessel);
+    re.replaceChildren(el("button", { class: "nr-zurueck", type: "button", onclick: e => {
+      zustand.wissenDetail = false; e.currentTarget.closest(".ws-raster")?.classList.remove("detail"); } }, "‹ " + t(r, { n: anzahl[r] })), ...x.inhalt());
+    if (geklickt) { zustand.wissenDetail = true; ra.classList.add("detail"); re.scrollTop = 0; }
   };
   liste.append(...eintraege.map(x => el("div", { class: "nr-eintrag ws-zeile", "data-s": x.schluessel, role: "button", tabindex: "0",
     onclick: () => zeigen(x, true), onkeydown: e => { if (e.key === "Enter") zeigen(x, true); } },
     el("div", { class: "nr-kurz ws-titel" }, x.titel), el("div", { class: "sehrleise ws-unter" }, [x.ref, ...x.unter].filter(Boolean).join(" · ")))));
   m.append(raster);
   geteilt(raster)();
+  /* Handy: offener Eintrag bleibt offen – „detail“ nach „geteilt“, in derselben Reihenfolge wie beim Klick; sonst wäre die Hülle beim
+     stillen Tausch eine andere und das ganze Raster würde ersetzt (A2355; der Abgleich aus A2217 bleibt unverändert) */
+  if (ruhig && zustand.wissenDetail) raster.classList.add("detail");
   zeigen(eintraege.find(x => x.schluessel === zustand.wissenWahl) || eintraege[0], false);
 }
 /* Die Einträge eines Filters: {schluessel, ref, titel, unter: [...], inhalt: () => [Elemente]} – die Liste zeigt Titel und eine Zeile,
