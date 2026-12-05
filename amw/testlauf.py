@@ -680,7 +680,7 @@ class _Steuerung:
         liste, bericht, log = (os.path.join(ordner, x) for x in ("module.json", "bericht.json", "ausgabe.txt"))
         with open(liste, "w", encoding="utf-8") as f:
             json.dump(namen, f)
-        env = {k: v for k, v in os.environ.items() if k not in ("AMW_DB", "AMW_AGENT", "AMW_PROJEKT")}
+        env = {k: v for k, v in os.environ.items() if k not in ("AMW_DB", "AMW_AGENT", "AMW_PROJEKT", NUR_MODULE)}   # P1273: die Liste gilt nur dem Lauf
         env.update(TMP=os.path.join(ordner, "tmp"), TEMP=os.path.join(ordner, "tmp"), TMPDIR=os.path.join(ordner, "tmp"),
                    PYTHONIOENCODING="utf-8", AMW_LEBENSZEICHEN_S=f"{self.leben_s:g}")
         logf = open(log, "w", encoding="utf-8", errors="replace")
