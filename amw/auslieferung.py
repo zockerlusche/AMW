@@ -563,7 +563,7 @@ class Kette:
         self.ausgabe(f"Version {version} = {sha[:8]} · {'Prüfstufe niedrig (ohne Prüfbitte)' if v['niedrig'] else 'Prüfung grün'} · Merge-OK {v['merge_ok']} · "
                      + (f"Gesamtlauf L{v['lauf']}" if v["lauf"] else f"Ausnahme ({ausnahme})"))
         if not self.amw:                                # A1933: ein Projekt, das nicht die AMW ist – ohne Dienst, Schema, Web
-            return self._ausliefern_projekt(sha, version, v, ausnahme)
+            return self._ausliefern_projekt(sha, version, v, ausnahme, zweig)
         if not self.nur_amw():                          # die AMW mit einer anderen Versionsquelle: nicht raten
             self.stopp("Projekt", f"Version {version}: die AMW liest ihre Version aus amw/__init__.py (release_modus datei) –"
                        " Einstellung des Projekts prüfen; nichts geändert, kein Tag gesetzt")
@@ -617,12 +617,13 @@ class Kette:
         # ist alles andere schon eingetragen, und die Meldung nennt, wie er nachgeholt wird.
         return self._nach_dienst(sha, version, v, ausnahme, wartung)
 
-    def _ausliefern_projekt(self, sha, version, v, ausnahme):
+    def _ausliefern_projekt(self, sha, version, v, ausnahme, zweig=None):
         """A1933 (Mehrprojekt 9): ein Projekt, das nicht die AMW ist. Nur der Lead des Projekts oder der Mensch (ein Tag kann im
         Projekt Workflows starten – Außenwirkung, nie automatisch). Projektordner auf main und sauber; Sicherung der Projektdaten
         nur mit release_sicherung = an; Fast-Forward, Tags, dann Push und Release-Notiz nach veroeffentlichen (A1928); Aufgaben
         fertig, Meldung an den Lead. Dienst, Schema, Versionszeile und Web-Abzug gibt es hier nicht."""
-        von_buendel = self.von == "AMW"                       # A2455: das Bündel der AMW (pruefen() verlangt dafür ihre Marke)
+        from . import buendel_auslieferung               # A2455: das Bündel der AMW – nur mit ihrer Marke auf genau diesem Stand
+        von_buendel = self.von == "AMW" and bool(zweig) and buendel_auslieferung.marke(self.con, self.pid, zweig, sha)
         if not (von_buendel or self.von == kern.ENTWICKLER or kern.ist_lead(self.con, self.pid, self.von)):
             self.stopp("Wer liefert aus", f"ein Projekt, das nicht die AMW ist, liefert nur sein Lead oder der Mensch aus – nicht {self.von}")
         kopf = self.git("symbolic-ref", "--short", "HEAD", schritt="Projektordner").strip()   # sauber: prüft schon pruefen()
