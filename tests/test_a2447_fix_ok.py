@@ -8,7 +8,9 @@
 Echter Weg wie test_a2438_teststufen_nacht: Antwort → nächste Runde stößt den Fix an."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import datetime
+import io
 import json
+from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
 
 from amw import buendel, buendel_auslieferung as ba, cli, db, kern, wissen
@@ -67,15 +69,14 @@ class FixFrage(Teststufen):
 
     def test_cli_frage_neu_mit_fix(self):
         with mock.patch.object(cli, "_aus_agenten_sitzung", return_value=False):
-            aus, _ = self.cli("frage", "neu", "--an", "entwickler", "--kurz", "Plus als Fix?", "--empfehlung", "A", "--grund", "eilt",
-                              "--fix", f"A{self.a}", "--von", "TL")
+            aus, fehler = self.cli("frage", "neu", "--an", "entwickler", "--kurz", "Plus als Fix?", "--empfehlung", "A", "--grund", "eilt",
+                              "--fix", f"A{self.a}", "--geprueft", "keine Treffer", "--von", "TL")
+        self.assertIn("angelegt", aus, fehler)
         fid = int(aus.split("F", 1)[1].split()[0])
         kern.frage_antworten(self.con, self.pid, fid, "option", "A", "seite", von=kern.ENTWICKLER)
         self.assertEqual([e["aufgabe_id"] for e in self.fix_ereignisse()], [self.a])
 
     def cli(self, *args):
-        import io
-        from contextlib import redirect_stderr, redirect_stdout
         aus, fehler = io.StringIO(), io.StringIO()
         with redirect_stdout(aus), redirect_stderr(fehler):
             cli.main([*args, "--projekt", db.projekt_name(self.con, self.pid)])
@@ -127,8 +128,11 @@ class LeadMitWortlaut(Teststufen):
     def test_cli_lead_mit_wortlaut_aus_der_sitzung(self):
         w = self.w()
         with mock.patch.object(cli, "_aus_agenten_sitzung", return_value=True):
-            cli.main(["freigabe", "fix", f"A{self.a}", "--wortlaut", f"W{w}", "--von", "TL",
-                      "--projekt", db.projekt_name(self.con, self.pid)])
-            with self.assertRaisesRegex(kern.AmwFehler, "nur der Mensch"):                    # Entwickler bleibt dem eigenen Terminal
-                cli.main(["freigabe", "fix", f"A{self.b}", "--von", kern.ENTWICKLER, "--projekt", db.projekt_name(self.con, self.pid)])
+            self.assertEqual(cli.main(["freigabe", "fix", f"A{self.a}", "--wortlaut", f"W{w}", "--von", "TL",
+                                       "--projekt", db.projekt_name(self.con, self.pid)]), 0)
+            fehler = io.StringIO()
+            with redirect_stderr(fehler):                                                       # Entwickler bleibt dem eigenen Terminal
+                rc = cli.main(["freigabe", "fix", f"A{self.b}", "--von", kern.ENTWICKLER, "--projekt", db.projekt_name(self.con, self.pid)])
+        self.assertEqual(rc, 1)
+        self.assertIn("nur der Mensch", fehler.getvalue())
         self.assertEqual(len(self.runde(TAG)), 1)
