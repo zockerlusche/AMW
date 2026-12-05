@@ -50,6 +50,11 @@ class Budget(unittest.TestCase):
         vier = testlauf.kurz_plan(["amw/testlauf.py"], WURZEL, dauern=self.dauern, budget_s=60, prozesse=4)[0]
         self.assertGreater(len(vier), len(eins))
 
+    def test_prozesse_zaehlen_nur_mit_ihrem_gemessenen_anteil(self):                    # L5729: 24 Prozesse ≈ 8–9 volle
+        namen, _ = testlauf.kurz_plan(["amw/testlauf.py"], WURZEL, dauern=self.dauern, budget_s=60, prozesse=24)
+        self.assertLessEqual(sum(self.dauern[n] for n in namen), 60 * 24 * testlauf.KURZ_ANTEIL)
+        self.assertLess(testlauf.KURZ_ANTEIL, 0.5)
+
     def test_direkte_tests_auch_ueber_dem_budget(self):
         namen, weg = testlauf.kurz_plan(["amw/testlauf.py"], WURZEL, dauern={n: 500.0 for n in PFADE}, budget_s=60, prozesse=1)
         self.assertIn("test_testlauf", namen)

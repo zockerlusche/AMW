@@ -279,6 +279,9 @@ KURZ_GRENZE_S = 300
 
 
 KURZ_BUDGET = "AMW_KURZTEST_MIN"                          # A2443: setzt `amw lauf ausfuehren` aus der Projekt-Einstellung kurztest_min
+# A2443: so viel bringt ein Testprozess im Kurztest tatsächlich (L5729: 119 min Testzeit in 13,7 min auf 24 Prozessen ≈ 36 %;
+# lange Einzelmodule, Browser-Spuren, Last) – das Budget rechnet mit prozesse × KURZ_ANTEIL, nicht mit der vollen Zahl
+KURZ_ANTEIL = 0.35
 
 
 def kurz_budget_s():
@@ -309,7 +312,7 @@ def kurz_plan(geaendert, wurzel=".", dauern=None, budget_s=None, prozesse=1):
     """A2443: (Module für diese Änderung, Module erst im Nachtlauf) – beide sortiert, nur vorhandene.
     Immer: Wächter/Immer-Tests, geänderte/neue Testmodule, alle Treffer von Dateien außerhalb amw/*.py und die direkten Tests eines
     geänderten Moduls amw/<x>.py (Name nennt x). Die übrigen Treffer der Karte (Import, Name im Text) nach Dauer aufsteigend, solange
-    die geschätzte Summe auf `prozesse` verteilt im Budget bleibt; ohne budget_s alle (wie A2440)."""
+    die geschätzte Summe auf `prozesse` verteilt (× KURZ_ANTEIL) im Budget bleibt; ohne budget_s alle (wie A2440)."""
     pfade = dict(module(wurzel))
     g = [x.replace("\\", "/") for x in geaendert]
     py = [d for d in g if d.startswith("amw/") and d.endswith(".py") and d.count("/") == 1]
@@ -324,7 +327,7 @@ def kurz_plan(geaendert, wurzel=".", dauern=None, budget_s=None, prozesse=1):
     summe, rein, weg = sum(_geschaetzt(n, pfade[n], dauern) for n in direkt), set(), []
     for n in sorted(treffer, key=lambda x: (_geschaetzt(x, pfade[x], dauern), x)):
         d = _geschaetzt(n, pfade[n], dauern)
-        if d <= budget_s and (summe + d) / max(1, prozesse) <= budget_s:
+        if d <= budget_s and (summe + d) / max(1.0, prozesse * KURZ_ANTEIL) <= budget_s:
             summe += d
             rein.add(n)
         else:
