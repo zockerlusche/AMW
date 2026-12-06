@@ -733,8 +733,6 @@
   "e_bs_eingabe_h": "Auch über eine Fernsitzung. Aus: Die AMW beobachtet Tastatur und Maus gar nicht – Läufe mit Fenster starten dann auch, während du die Maus bewegst. Schließ die Freigabe dann selbst.",
   "e_bs_fern": "… bei neuer Fernsitzung (z. B. TeamViewer)",
   "e_bs_fern_h": "Erkannt am Programm, das unten steht. Aus: Es wird nicht nachgesehen.",
-  "e_bs_wb": "… bei Eingabe in der Workbench am PC",
-  "e_bs_wb_h": "Aus: Klicks und Eingaben hier lassen die Freigabe offen.",
   "ue_laeuft": "wird übertragen …",
   "ue_ok": "gespeichert",
   "ue_fehler": "nicht gespeichert: {x}",

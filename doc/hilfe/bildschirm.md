@@ -18,7 +18,6 @@ Manche Läufe brauchen den Bildschirm: Sie öffnen ein Fenster, klicken und tipp
 |---|---|
 | Eingabe am PC (Tastatur, Maus) | bei Eingaben am PC, auch über eine Fernsitzung – eine einzelne Bewegung reicht nicht, erst eine zweite kurz danach |
 | Neue Fernsitzung | sobald das eingetragene Programm startet |
-| Eingabe in der Workbench am PC | bei jeder Eingabe in der Workbench am PC |
 | Uhrzeit (immer) | zu der Uhrzeit, bis zu der du freigegeben hast |
 
 ## Typische Fehler

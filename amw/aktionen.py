@@ -44,9 +44,7 @@ def ausfuehren(con, pid, weg, daten, kanal="seite", speicher=None):
     finally:
         benutzer.AKTUELL.reset(marke)
         planer_fortschritt.KLICK.reset(klick)
-    if kanal == "seite" and (weg != "/api/hochladen" or daten.get("schritt") == "start"):   # Upload in Teilen: einmal
-        from . import schirm
-        schirm.entwickler_da(con, "Workbench")
+    # A2534 (Marcel 16:05): Klicks in der Workbench schließen den freien Bildschirm nie – nur Maus/Tastatur am PC, Fernsitzung, Uhrzeit
     return aus
 
 

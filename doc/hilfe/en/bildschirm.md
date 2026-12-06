@@ -18,7 +18,6 @@ Some runs need the screen: they open a window, click and type themselves – for
 |---|---|
 | Input at the PC (keyboard, mouse) | on input at the PC, also through a remote session – a single movement is not enough, only a second one shortly after |
 | New remote session | as soon as the program entered there starts |
-| Input in the Workbench at the PC | on any input in the Workbench at the PC |
 | Time (always) | at the time until which you released it |
 
 ## Common problems

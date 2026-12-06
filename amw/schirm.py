@@ -288,17 +288,6 @@ def _zu_melden(con, grund):
                      " dich dann. Bis dahin nichts am Bildschirm starten.")
 
 
-def entwickler_da(con, wo):
-    """Der Entwickler hat etwas getan (Workbench am PC) – ein freier Schirm geht zu, außer der Mensch hat das abgeschaltet."""
-    if not einstellungen.wert("schirm_zu_workbench"):
-        return False
-    if zustand(con)["frei"]:
-        setzen(con, None, "AMW", False, f"{kern.entwickler_name(con)} ist da ({wo}, {datetime.now().strftime('%H:%M')})",
-               quelle="automatik")
-        return True
-    return False
-
-
 def _eigene_eingabe(con, zeitpunkt):
     """Fiel die letzte Eingabe in einen Lauf mit Fenster (bis LAUF_NACHLAUF_S nach seinem Ende)? Abläufe mit Fenster klicken
     und tippen selbst (Proben im Programm, Bildschirmfotos); Windows zählt das wie eine Eingabe des Menschen (so schloss

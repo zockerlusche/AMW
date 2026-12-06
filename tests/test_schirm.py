@@ -228,16 +228,13 @@ class Schlange(Grund):
 
 
 class Seite(Grund):
-    def test_workbench_eingabe_schliesst_und_online_nur_zu(self):
+    def test_workbench_eingabe_laesst_frei_und_online_nur_zu(self):
         self.frei()
         aktionen.ausfuehren(self.con, self.pid, "/api/nachricht", {"an": "CC1", "art": "auftrag", "kurz": "vom Handy"},
                             kanal="netz")
         self.assertEqual(schirm.zustand(self.con)["frei"], 1)                      # online: unterwegs, bleibt frei
-        kern.projekt_einstellen(self.con, self.pid, "TL", entwickler_name="Chris")
         aktionen.ausfuehren(self.con, self.pid, "/api/nachricht", {"an": "CC1", "art": "auftrag", "kurz": "los"})
-        z = schirm.zustand(self.con)
-        self.assertEqual((z["frei"], z["quelle"]), (0, "automatik"))
-        self.assertIn("Chris ist da (Workbench", z["grund"])
+        self.assertEqual(schirm.zustand(self.con)["frei"], 1)                      # A2534: auch die Workbench am PC schließt nie
         with self.assertRaises(aktionen.Ungueltig):
             aktionen.ausfuehren(self.con, self.pid, "/api/schirm", {"frei": True, "grund": "x"}, kanal="netz")
         r = aktionen.ausfuehren(self.con, self.pid, "/api/schirm", {"frei": True, "grund": "AFK", "bis": "07:00"})
@@ -361,16 +358,17 @@ class AusloeserAus(Grund):
         self.assertEqual(schirm.pruefen(self.con, tv=time.time() + 5), [])               # auch eine übergebene Sitzung zählt nicht
         self.assertEqual(schirm.zustand(self.con)["frei"], 1)
 
-    def test_workbench_aus(self):
-        self.einstellen(schirm_zu_workbench=True)
+    def test_workbench_klick_laesst_den_schirm_frei(self):
+        """A2534 (Marcel 16:05): ein Klick in der Workbench – am PC oder am Handy – schließt den freien Bildschirm nie."""
         self.frei()
         aktionen.ausfuehren(self.con, self.pid, "/api/nachricht", {"an": "CC1", "art": "info", "kurz": "hallo"}, kanal="seite")
         self.assertEqual(schirm.zustand(self.con)["frei"], 1)
-        self.assertFalse(schirm.entwickler_da(self.con, "Workbench"))
+        self.assertFalse(hasattr(schirm, "entwickler_da"))
 
     def test_vorgabe_alles_an(self):
         from amw import einstellungen
-        for k in ("schirm_zu_eingabe", "schirm_zu_fernsitzung", "schirm_zu_workbench"):
+        self.assertNotIn("schirm_zu_workbench", einstellungen.FELDER)                     # A2534: die Einstellung gibt es nicht mehr
+        for k in ("schirm_zu_eingabe", "schirm_zu_fernsitzung"):
             self.assertIs(einstellungen.FELDER[k][0], True, k)
 
 

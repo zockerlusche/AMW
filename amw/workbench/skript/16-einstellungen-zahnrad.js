@@ -272,7 +272,6 @@ async function sichtEinstellungen() {
     bruecke_an: schalter(p.bruecke_an), bruecke_absender: text(p.bruecke_absender), bruecke_kopie_s: zahl(p.bruecke_kopie_s, 15, 3600), bruecke_lesekopie: schalter(p.bruecke_lesekopie ?? false),
     fernsitzung_prozess: text(p.fernsitzung_prozess || ""),
     schirm_zu_eingabe: schalter(p.schirm_zu_eingabe ?? true), schirm_zu_fernsitzung: schalter(p.schirm_zu_fernsitzung ?? true),
-    schirm_zu_workbench: schalter(p.schirm_zu_workbench ?? true),
     sprache: wahl([["auto", t("e_sprache_auto")], ["de", "Deutsch"], ["en", "English"]], p.sprache || "auto"), claude_link: schalter(p.claude_link ?? true),
     limit_halt: zahl(p.limit_halt ?? 95, 0, 100), plaetze_pc: zahl(p.plaetze_pc ?? 0, 0, 64), projekt_rang: text((p.projekt_rang || []).join(", ")) };   /* A2184 */
   pc.fernsitzung_prozess.placeholder = t("e_fern_ph");
@@ -294,7 +293,6 @@ async function sichtEinstellungen() {
     pcFeld("bruecke_absender", t("e_absender")), pcFeld("bruecke_lesekopie", t("e_lesekopie"), t("e_lesekopie_h")), pcFeld("bruecke_kopie_s", t("e_kopie")), pcFeld("fernsitzung_prozess", t("e_fern"), t("e_fern_h")),
     [t("e_bs_titel"), el("div", { class: "sehrleise", style: "padding-top:7px;font-size:13px" }, t("e_bs_h"), " ", hilfeKnopf("bildschirm"))],
     pcFeld("schirm_zu_eingabe", t("e_bs_eingabe"), t("e_bs_eingabe_h")), pcFeld("schirm_zu_fernsitzung", t("e_bs_fern"), t("e_bs_fern_h")),
-    pcFeld("schirm_zu_workbench", t("e_bs_wb"), t("e_bs_wb_h")),
     ...(zustand.start?.schirm ? [[t("ls_schirm"), el("div", { class: "steuerung", id: "e-schirm-dauer" }, ...steuerungTeil(zustand.start, ["schirm"]))]] : []),   /* A2381: Bildschirm-Dauer aus der früheren Steuerung */
     ...(API || !d.rechner ? [] : [[t("e_laufwerke"), el("div", { id: "e-laufwerke", style: "padding-top:7px;font-size:13px" }, ...d.rechner.laufwerke.map(l =>
         el("div", { class: l.stufe === "rot" ? "rot" : l.stufe === "gelb" ? "bernstein" : "" }, t("e_laufwerk", { x: l.laufwerk, n: zahlKurz(l.frei_gb), g: zahlKurz(l.gesamt_gb), p: zahlKurz(l.frei_prozent) }))))],

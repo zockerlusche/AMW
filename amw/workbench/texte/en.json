@@ -733,8 +733,6 @@
   "e_bs_eingabe_h": "Also through a remote session. Off: the AMW does not watch keyboard and mouse at all – runs with a window then start even while you move the mouse. Close the release yourself.",
   "e_bs_fern": "… when a remote session starts (e.g. TeamViewer)",
   "e_bs_fern_h": "Recognised by the program named below. Off: not checked.",
-  "e_bs_wb": "… on input in the Workbench at the PC",
-  "e_bs_wb_h": "Off: clicks and input here leave the release open.",
   "ue_laeuft": "sending …",
   "ue_ok": "saved",
   "ue_fehler": "not saved: {x}",
