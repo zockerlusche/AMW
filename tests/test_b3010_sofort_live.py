@@ -18,15 +18,18 @@ from tests.test_buendel_zusammensetzen import T1
 
 
 class Grund(A2123):
-    def hand(self, kopf, version, quetschen=False, nur=None):
-        """Wie 1.221.0 „Fix von Hand“: die Commits des Pakets als Kopie auf main (andere SHAs), Versions-Commit, Tag."""
+    def hand(self, kopf, version, quetschen=False, nur=None, ohne=(), dazu=None):
+        """Wie 1.221.0 „Fix von Hand“: die Commits des Pakets als Kopie auf main (andere SHAs), Versions-Commit, Tag.
+        ohne: Dateien, die beim Live-Gang gelöscht werden; dazu: {pfad: text}, beim Live-Gang neu geschrieben (gebaute Dateien)."""
         self.git("checkout", "-q", "main")
         if quetschen:                                                   # zusammengefasst in einen Commit
             self.git("merge", "--squash", "-q", kopf)
             self.git("commit", "-q", "-m", "Paket zusammengefasst")
         else:
             self.git("cherry-pick", nur or f"{self.main}..{kopf}")
-        self.schreiben({"amw/__init__.py": f'__version__ = "{version}"\n'})
+        if ohne:
+            self.git("rm", "-q", "--", *ohne)
+        self.schreiben({"amw/__init__.py": f'__version__ = "{version}"\n', **(dazu or {})})
         self.git("add", "-A")
         self.git("commit", "-q", "-m", f"{version}: von Hand")
         self.git("tag", f"v{version}")
@@ -116,16 +119,31 @@ class InMainNachtrag(Grund):
     def test_geaenderte_datei_auf_main_geloescht_zaehlt_als_drin(self):
         a = self.fenster("Brett", T1, {"lib/a.py": "A = 1\n"}, {"lib/y.py": "Y = 2\n"})      # lib/y.py gab es schon
         kopf = self.git("rev-parse", f"fenster-A{a}")
-        self.hand(kopf, "1.2.4", quetschen=True)                                              # zusammengefasst: Datei für Datei
-        self.ohne("lib/y.py")
+        self.hand(kopf, "1.2.4", quetschen=True, ohne=("lib/y.py",))                         # zusammengefasst: Datei für Datei
         self.assertEqual(bz.in_main(self.repo, kopf)["version"], "1.2.4")
 
     def test_neue_datei_fehlt_in_main_nicht_drin(self):
         a = self.fenster("Brett", T1, {"lib/a.py": "A = 1\n"}, {"lib/neu.py": "N = 1\n"})
         kopf = self.git("rev-parse", f"fenster-A{a}")
-        self.hand(kopf, "1.2.4", quetschen=True)
-        self.ohne("lib/neu.py")                                                                # Code, den das Paket neu brachte
+        self.hand(kopf, "1.2.4", quetschen=True, ohne=("lib/neu.py",))                       # Code, den das Paket neu brachte
         self.assertIsNone(bz.in_main(self.repo, kopf))
+
+    def test_spaetere_version_aendert_weiter_erster_passender_tag(self):
+        """CCamwTL #41209: A2408 (1.222.0), A2460 (1.225.0) blieben offen – spätere Versionen änderten dieselben Dateien weiter; die
+        gebaute Seite baut jede Auslieferung neu."""
+        a = self.fenster("Brett", T1, {"lib/a.py": "A = 1\n"}, {"web/inc/seite.html": "<p>Paket</p>\n"})
+        kopf = self.git("rev-parse", f"fenster-A{a}")
+        rel = self.hand(kopf, "1.2.4", quetschen=True, dazu={"web/inc/seite.html": "<p>gebaut 1.2.4</p>\n"})
+        self.schreiben({"lib/a.py": "A = 2\n"})                                                # 1.2.5 ändert dieselbe Datei weiter
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "weiter")
+        self.schreiben({"amw/__init__.py": '__version__ = "1.2.5"\n'})
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "1.2.5: später")
+        self.git("tag", "v1.2.5")
+        self.assertEqual(bz.in_main(self.repo, kopf), {"sha": rel, "version": "1.2.4"})
+        self.runde()
+        self.assertEqual(self.aufgabe(a)["status"], "fertig")
 
     def test_teil_lieferung_schliesst_nicht_ab(self):
         a, kopf = self.paket()
