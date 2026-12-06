@@ -2,7 +2,7 @@
 
 Ablauf: `amw paket ergebnis` (erledigt, mit Abnahme-Befehl) bzw. `amw paket fertig` meldet die Prüfung an (anmelden). Der leichte
 Teil (Diff-Tor, Geheimnis, nach außen) läuft dort sofort; trifft er, geht wie bisher eine Prüfbitte an den Lead. Sonst rechnet
-der Dienst (runde) im eigenen Faden über die Lauf-Schlange: frischer Checkout genau des Kopfs, Abnahme, Testproben, Kurzsuite des
+der Dienst (runde) im eigenen Faden über die Lauf-Schlange: frischer Checkout genau des Kopfs, Abnahme, Testproben, Kurztest (A2468) bzw. Kurzsuite des
 Projekts, Sprachprüfung. Dann entscheidet die Tabelle wie bei p (entscheiden):
 - grün und nichts Riskantes (riskant.einordnen) → E7: die AMW legt eine Prüfung „grün“ mit Prüfer AMW an, mit Beleg (Lauf der
   Prüfung C, Abnahme, Kurzsuite, Sprachprüfung, Riskant-Einordnung mit Version). Merge-OK bleibt beim Lead (Lead F5389).
@@ -111,6 +111,18 @@ def _freier_port():
         return s.getsockname()[1]
 
 
+KURZTEST = "python -X utf8 -m amw.testlauf --kurz --basis {basis}"
+
+
+def regression(ab, basis):
+    """A2468 (B3010, D3038): der Rückschritt-Test der Prüfung C – im Projekt AMW ohne eigene Einstellung der Kurztest dieser Änderung
+    gegen den merge-base statt der festen Auswahl (pruefung_c.REGRESSION); ein eigener regression_befehl bleibt, „aus“ bleibt aus."""
+    from . import pruefung_c
+    if ab.get("regression") == pruefung_c.REGRESSION and basis:
+        return KURZTEST.format(basis=basis)
+    return ab.get("regression")
+
+
 def pruefen(con, pid, aid, zweig, kopf) -> dict:
     """Prüfung C auf genau `kopf` des Zweigs: leichter Teil (zweig_befund), dann frischer Checkout, Abnahme, Testproben,
     Kurzsuite, Sprachprüfung – dieselben Bausteine wie pruefung_c.pruefen, ohne Einsammeln (die Commits gibt es schon)."""
@@ -147,7 +159,7 @@ def pruefen(con, pid, aid, zweig, kopf) -> dict:
         if n - weg < 1:
             return dict(b, code="C/rot", grund="test-ergaenzen: kein Test ausgeführt")
     if ab["regression"]:
-        b["regression"] = pruefung_c._laufen(q, ab["regression"], ab["frist_s"], werkzeuge)
+        b["regression"] = pruefung_c._laufen(q, regression(ab, basis), ab["frist_s"], werkzeuge)
         if b["regression"]["befund"]:
             return dict(b, code=b["regression"]["befund"], grund="Regressions-Kurzsuite rot")
     elif ab["hinweis"]:

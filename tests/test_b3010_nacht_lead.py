@@ -162,5 +162,25 @@ class NachtlaufNurOhneNachtBuendel(unittest.TestCase):
             self.assertFalse(nachtlauf.faellig(self.con, self.pid, self.jetzt(2, 1)))
 
 
+
+class PruefungCNutztKurztest(unittest.TestCase):
+    """(12) Prüfung C (A2054) rechnete im Projekt AMW eine feste Auswahl (pruefung_c.REGRESSION) – jetzt den Kurztest dieser Änderung
+    gegen den merge-base. Ein eigener regression_befehl eines Projekts bleibt, „aus“ bleibt aus."""
+
+    def test_amw_ohne_eigene_einstellung_kurztest(self):
+        from amw import fensterpruefung, pruefung_c
+        b = fensterpruefung.regression({"regression": pruefung_c.REGRESSION}, "abc1234")
+        self.assertIn("-m amw.testlauf --kurz --basis abc1234", b)
+
+    def test_eigener_befehl_und_aus_bleiben(self):
+        from amw import fensterpruefung
+        self.assertEqual(fensterpruefung.regression({"regression": "npm test"}, "abc1234"), "npm test")
+        self.assertIsNone(fensterpruefung.regression({"regression": None}, "abc1234"))
+
+    def test_ohne_basis_wie_bisher(self):
+        from amw import fensterpruefung, pruefung_c
+        self.assertEqual(fensterpruefung.regression({"regression": pruefung_c.REGRESSION}, ""), pruefung_c.REGRESSION)
+
+
 if __name__ == "__main__":
     unittest.main()
