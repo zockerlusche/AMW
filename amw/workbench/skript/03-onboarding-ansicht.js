@@ -77,7 +77,7 @@ function onboardingAnsicht(weg, { zurueck, weiter, abbrechen, co = null }) {
     const probe = f === "gesundheit_befehl" ? el("div", { class: "ob-probe" },
       el("button", { class: "klein-knopf", type: "button", onclick: async () => {
         try { zeichnen(await api("probelauf")); } catch (e) { toast(t("fehler", { x: e.message }), true); } } }, t("ob_probelauf")),
-      el("span", { class: "sehrleise ob-probe-text" })) : null;
+      el("span", { class: "sehrleise ob-probe-text", style: "margin-left:8px" })) : null;
     const frage = el("button", { class: "klein-knopf hilfe-knopf ob-frage", type: "button", title: obWort(b.hilfe), "aria-label": t("ob_frage_h") + ": " + name,
       onclick: () => fragen("erklaeren", { feld: f }, t("ob_was_heisst", { x: name })) }, "?");
     const kasten = el("div", { class: "feld ob-feld", "data-feld": f, "data-art": b.art },

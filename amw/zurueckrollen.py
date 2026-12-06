@@ -120,7 +120,7 @@ def gesundheit_vorschlag(ordner):
             v["gesundheit_befehl"] = {"wert": f"python {skript}", "grund": f"{skript} im Projekt"}
         elif da("project.godot") and (da("godot.cmd") or godot):
             starter = "godot.cmd" if da("godot.cmd") else f'"{godot[0]}"'
-            v["gesundheit_befehl"] = {"wert": f"{starter} --headless --path . --quit", "grund": "Godot: das Spiel startet ohne Fenster und beendet sich"}
+            v["gesundheit_befehl"] = {"wert": f"{starter} --headless --path . --quit", "grund": "Godot: das Spiel startet ohne Grafik und beendet sich"}
         elif '"build"' in buendel._lesen(ordner, "package.json"):
             v["gesundheit_befehl"] = {"wert": "npm run build", "grund": "package.json mit „build“: die Seite baut"}
     v["sofort_zurueck"] = {"wert": "aus", "grund": "erst entscheidet der Agent des Pakets mit Frist"}
