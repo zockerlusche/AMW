@@ -119,10 +119,21 @@ def kandidaten(con, pid):
                 continue
             stand = {"art": "fenster", "zweig": r["zweig"], "kopf": r["sha"], "abgenommen": r["ergebnis_utc"] or r["angefragt_utc"],
                      "agent": a["agent"] or r["bauer"]}
+        if teil_geliefert(con, pid, a["id"], stand["kopf"]):    # A2465: Teil schon live – die Aufgabe bleibt offen, kein Kandidat
+            continue
         from . import buendel_auslieferung                       # A2124: Befund auf genau diesem Stand → wartet auf einen neuen
         aus.append({"id": a["id"], "titel": a["titel"], "pakettyp": f.get("pakettyp"), **stand,
                     "befund": buendel_auslieferung.befund_offen(con, pid, a["id"], stand["kopf"])})
     return aus
+
+
+TEIL_GELIEFERT = "teil_geliefert"
+
+
+def teil_geliefert(con, pid, aid, kopf):
+    """A2465: Der Stand `kopf` einer Teil-Prüfbitte ist schon live (von_hand_abschliessen hat es vermerkt)."""
+    return bool(con.execute("SELECT 1 FROM plan_ereignis WHERE projekt_id = ? AND aufgabe_id = ? AND art = ? AND text = ?",
+                            (pid, aid, TEIL_GELIEFERT, kopf)).fetchone())
 
 
 TAG_VERSION = re.compile(r"v(\d+\.\d+\.\d+)")
@@ -150,7 +161,8 @@ def in_main(repo, kopf):
                 treffer = _gleicher_patch(repo, basis, eigene[0])        # git log: der jüngste eigene Commit zuerst
             else:
                 dateien = [d for d in _lauf(repo, None, "diff", "--name-only", basis, kopf)[1].splitlines() if d]
-                if dateien and all(_inhalt(repo, "main", d) == _inhalt(repo, kopf, d) for d in dateien):
+                gleich = [d for d in dateien if _inhalt(repo, "main", d) == _inhalt(repo, kopf, d)]
+                if gleich and all(d in gleich or _spaeter_geloescht(repo, basis, kopf, d) for d in dateien):
                     treffer = _lauf(repo, None, "log", "-1", "--format=%H", f"{basis}..main", "--", *dateien)[1] or None
         if not treffer:
             return None
@@ -161,6 +173,17 @@ def in_main(repo, kopf):
         return {"sha": treffer, "version": None}
     except (OSError, subprocess.SubprocessError, buendel.BuendelFehler):
         return None
+
+
+PAKET_TEST = re.compile(r"tests/test_a\d{4}[^/]*\.py")
+
+
+def _spaeter_geloescht(repo, basis, kopf, pfad):
+    """A2465: main hat die Datei gelöscht, das Paket hat sie – zählt als geliefert, wenn es ein Paket-Test ist (beim Live-Gang gelöscht,
+    A2459/A2408) oder eine Datei, die es schon vor dem Paket gab (das Paket änderte sie nur). Neuer Code, der in main fehlt: nicht."""
+    if _inhalt(repo, "main", pfad) is not None or _inhalt(repo, kopf, pfad) is None:
+        return False
+    return bool(PAKET_TEST.fullmatch(pfad)) or _inhalt(repo, basis, pfad) is not None
 
 
 def _inhalt(repo, stand, pfad):

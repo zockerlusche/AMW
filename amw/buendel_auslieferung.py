@@ -448,11 +448,11 @@ def von_hand_abschliessen(con, pid):
     (1.221.0: A2455, A2459) –, schließt die AMW als fertig ab: Beleg = Release-Commit, Version aus dem Tag. Sonst bliebe es Kandidat,
     und das Bündel stieße beim Zusammensetzen auf sich selbst (add/add, #41089). Unabhängig vom Schalter (liefert nichts aus).
     Der Lead erfährt es einmal. Rückgabe: [{aufgabe, beleg, version}]."""
-    from . import buendel_zusammensetzen as bz
+    from . import betrieb, buendel_zusammensetzen as bz
     repo = kern.projekt_ordner(con, pid)
     if not repo:
         return []
-    fertig = []
+    fertig, teile = [], []
     for p in bz.kandidaten(con, pid):
         a = con.execute("SELECT status FROM aufgabe WHERE id = ?", (p["id"],)).fetchone()
         if not a or a["status"] in ("fertig", "verworfen"):
@@ -461,6 +461,13 @@ def von_hand_abschliessen(con, pid):
         if not t:
             continue
         beleg, v = t["sha"][:8], t["version"]
+        g = bz._gruen(con, pid, p["id"]) if p.get("art") == "fenster" else None
+        if g and betrieb.pruefung_teil(con, g["id"]):                    # A2465: nur ein Teil – Aufgabe bleibt offen, kein Kandidat mehr
+            with db.schreiben(con):
+                db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=bz.TEIL_GELIEFERT, aufgabe_id=p["id"],
+                             text=p["kopf"])
+            teile.append({"aufgabe": p["id"], "beleg": beleg, "version": v, "pruefung": g["id"]})
+            continue
         zus = (f"Inhalt schon in main (von Hand geliefert){' – Version ' + v if v else ''}: {p.get('zweig') or ''}@{p['kopf'][:8]}"
                f" → {beleg}. Abgeschlossen von der AMW (A2462).")
         try:
@@ -471,6 +478,9 @@ def von_hand_abschliessen(con, pid):
             db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art="auto_fertig", aufgabe_id=p["id"],
                          text=f"schon in main · {beleg}" + (f" · {v}" if v else ""))
         fertig.append({"aufgabe": p["id"], "beleg": beleg, "version": v})
+    for x in teile:
+        _melden(con, pid, f"A{x['aufgabe']}: Teil live" + (f" ({x['version']})" if x["version"] else "") + " – die Aufgabe bleibt offen",
+                f"P{x['pruefung']} war eine Teil-Lieferung (--teil). Ihr Stand ist in main (Beleg {x['beleg']}); die Aufgabe bleibt offen.")
     if fertig:
         liste = ", ".join(f"A{x['aufgabe']}" + (f" ({x['version']})" if x["version"] else "") for x in fertig)
         _melden(con, pid, f"Von Hand geliefert, abgeschlossen: {liste}",

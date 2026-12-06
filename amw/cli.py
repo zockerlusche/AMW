@@ -2915,8 +2915,8 @@ def cmd_pruefung(a, con):
     pid = _projekt(con, a)
     if a.aktion == "bitte":
         prid = betrieb.pruefbitte(con, pid, _von(a), a.pruefer, a.zweig, a.sha, a.punkte, a.aufgabe, stufe=a.stufe,
-                                  gruppe=a.gruppe, hinweis=a.hinweis, ohne_bild=a.ohne_bild)
-        print(f"P{prid} an {a.pruefer}")
+                                  gruppe=a.gruppe, hinweis=a.hinweis, ohne_bild=a.ohne_bild, teil=a.teil)
+        print(f"P{prid} an {a.pruefer}" + (" (Teil-Lieferung: die Aufgabe bleibt nach dem Live offen)" if a.teil else ""))
     elif a.aktion in ("gruen", "rot"):
         if a.grund and a.bemerkung:                   # A1991: --grund nie still verwerfen – gleichwertig zu --bemerkung
             raise kern.AmwFehler(f"pruefung {a.aktion}: --bemerkung oder --grund, nicht beides")
@@ -4924,6 +4924,8 @@ def parser():
     x.add_argument("--hinweis", help="bitte: ein Satz für Nutzer zu den Versionshinweisen")
     x.add_argument("--ohne-bild", dest="ohne_bild", metavar="GRUND",
                    help="bitte: sichtbare Änderung ausnahmsweise ohne Bild-Dokument an der Aufgabe – mit Grund")
+    x.add_argument("--teil", action="store_true",
+                   help="bitte: der Stand liefert nur einen Teil der Aufgabe – nach dem Live bleibt sie offen (A2465)")
     x.set_defaults(f=cmd_pruefung)
     x = s.add_parser("freigabe", help="Merge-OK (Lead/Entwickler oder der Prüfer der jüngsten grünen Prüfung): freigabe merge A<nr> [--zweig z] [--zurueck] – Abnahme-Kette:"
                                       " nach grüner Prüfung geht die Merge-Bitte von selbst an den Merge-Dienst · freigabe fix A<nr> (nur der Mensch):"

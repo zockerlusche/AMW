@@ -1554,11 +1554,17 @@ def _hand_stapel(con, pid, zweig, sha, aufgabe_id):
     return bool(andere)
 
 
+PRUEFUNG_TEIL = "pruefung_teil"                    # A2465: die Prüfbitte liefert nur einen Teil der Aufgabe
+
+
 def pruefbitte(con, pid, bauer, pruefer, zweig, sha, punkte=None, aufgabe_id=None, stufe=None, gruppe=None, hinweis=None,
-               ohne_bild=None):
+               ohne_bild=None, teil=False):
     """gruppe/hinweis (A1738): der Versionshinweis steht fest, wenn die Arbeit fertig ist – die Release-Kette übernimmt ihn,
-    wenn sie die Aufgabe nach der Auslieferung fertig setzt. Nur mit --aufgabe; nur Besitzer oder Lead."""
+    wenn sie die Aufgabe nach der Auslieferung fertig setzt. Nur mit --aufgabe; nur Besitzer oder Lead.
+    teil (A2465, CCamwTL #41158): der Stand liefert nur einen Teil der Aufgabe – kommt er auf main, bleibt die Aufgabe offen."""
     kern.agent_zeile(con, pid, pruefer)
+    if teil and not aufgabe_id:
+        raise kern.AmwFehler("--teil gehört zu einer Aufgabe – --aufgabe <nr> angeben")
     if (gruppe or (hinweis or "").strip()) and not aufgabe_id:
         raise kern.AmwFehler("--gruppe/--hinweis gehören zu einer Aufgabe – --aufgabe <nr> angeben")
     if gruppe or (hinweis or "").strip():
@@ -1601,6 +1607,10 @@ def pruefbitte(con, pid, bauer, pruefer, zweig, sha, punkte=None, aufgabe_id=Non
     with db.schreiben(con):
         prid = db.einfuegen(con, "pruefung", projekt_id=pid, aufgabe_id=aufgabe_id, zweig=zweig, sha=sha, bauer=bauer,
                             pruefer=pruefer, punkte=punkte, angefragt_utc=db.jetzt())
+        if teil:
+            db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=bauer, art=PRUEFUNG_TEIL, aufgabe_id=aufgabe_id,
+                         text=str(prid))
+            punkte = "Teil-Lieferung: die Aufgabe bleibt nach dem Live offen.\n\n" + (punkte or "")
         vh = ""
         if gruppe or (hinweis or "").strip():
             felder = {k: v for k, v in (("hinweis_gruppe", gruppe), ("hinweis", " ".join((hinweis or "").split())[:300] or None)) if v}
@@ -1633,6 +1643,11 @@ def pruefbitte(con, pid, bauer, pruefer, zweig, sha, punkte=None, aufgabe_id=Non
         except Exception:                            # noqa: BLE001
             pass
     return prid
+
+
+def pruefung_teil(con, prid):
+    """A2465: war P<prid> als Teil-Lieferung angefragt (pruefung bitte --teil)?"""
+    return bool(prid) and bool(con.execute("SELECT 1 FROM plan_ereignis WHERE art = ? AND text = ?", (PRUEFUNG_TEIL, str(prid))).fetchone())
 
 
 def pruefung_ergebnis(con, pid, pruefer, prid, ergebnis, bemerkung=None):

@@ -31,6 +31,7 @@ AUFSICHT_S = 30           # Puls-Prüfung und Wiederholung fehlgeschlagener Zust
 NUR_IM_HALT = ("stopp", "freigabe")
 ARBEITET_S = 120          # so frisch muss das Lebenszeichen sein, damit „arbeitet gerade“ gilt (sonst wecken wie bisher)
 LUECKEN_S = 600           # A1947: Lücken Thema ↔ Paket höchstens alle 10 min prüfen (Status je Thema kostet Abfragen)
+BUENDEL_S = 60            # A2465 (B3010 Punkt 5): die Bündel-Runde jede Minute – grün geht in Minuten live, nicht erst im 10-min-Block
 NACHWECKEN_S = 600        # A1897 (c): so lange still nach einem Weckruf (ungelesen, nichts gesendet), dann einmal nachwecken
 SOFORT = ("stopp", "korrektur")   # wecken auch mitten in der Arbeit – dazu alles, was der Mensch schreibt
 ZEILE_MAX = 160
@@ -206,6 +207,7 @@ class Dienst:
         self.con = con
         self.sperre_bis = {}      # (projekt_id, agent) → Zeitpunkt des nächsten Versuchs nach Fehlschlag
         self._luecken_zuletzt = 0.0
+        self._buendel_zuletzt = 0.0
         self.ueberwachung = ueberwachung.Waechter(con)
         self.neustarter = steuerung.Neustarter(con)
         from . import gpu
@@ -608,6 +610,14 @@ class Dienst:
                     log.info("Termin: %s", e)
         except Exception as e:
             log.warning("Termin: %s: %s", type(e).__name__, e)
+        try:                                                                 # A2123: Bündel ohne Agent; A2465: jede Minute, eigener Takt
+            if time.time() - self._buendel_zuletzt >= BUENDEL_S:
+                self._buendel_zuletzt = time.time()
+                from . import buendel_auslieferung
+                for e in buendel_auslieferung.runde(self.con):
+                    log.info("Bündel: %s", e)
+        except Exception as e:
+            log.warning("Bündel: %s: %s", type(e).__name__, e)
         try:                                                                 # A1947: Lücken Thema ↔ Paket → Lead (je Lücke einmal)
             if time.time() - self._luecken_zuletzt >= LUECKEN_S:
                 self._luecken_zuletzt = time.time()
@@ -634,13 +644,6 @@ class Dienst:
                             log.info("Prüfbitte alt: %s", e)
                     except Exception as e:
                         log.warning("Prüfbitte alt: %s: %s", type(e).__name__, e)
-                    try:                                                     # A2123: Bündel ohne Agent (nur mit buendel_ausliefern = an)
-                        from . import buendel_auslieferung
-                        if p["id"] == self.con.execute("SELECT min(id) FROM projekt").fetchone()[0]:
-                            for e in buendel_auslieferung.runde(self.con):
-                                log.info("Bündel: %s", e)
-                    except Exception as e:
-                        log.warning("Bündel: %s: %s", type(e).__name__, e)
                     try:                                                     # A2431: fehlt einem Projekt, was ein Bündel braucht → Für dich
                         from . import buendel
                         if p["id"] == self.con.execute("SELECT min(id) FROM projekt").fetchone()[0]:
