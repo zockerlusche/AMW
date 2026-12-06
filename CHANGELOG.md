@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.231.6 – 06.12.2026 · Ein grünes Paket geht in der nächsten Minute live; laufen He
+- **Verbessert:** Ein grünes Paket geht in der nächsten Minute live; laufen Headless-Pakete, startet die AMW keine neuen, bis es draußen ist.
+
 ## 1.231.5 – 06.12.2026 · Wissen und Betrieb bleiben beim Aktualisieren ruhig: offene
 - **Verbessert:** Wissen und Betrieb bleiben beim Aktualisieren ruhig: offene Einträge, gewählte Reiter und angefangene Eingaben bleiben stehen, nur Geändertes wird still getauscht.
 
