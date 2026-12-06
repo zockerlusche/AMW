@@ -125,6 +125,11 @@ const lsUhrSek = iso => new Date(iso).toLocaleTimeString(gebiet(), { hour: "2-di
    glimmt). Nur das aktuelle Bündel und sein aktueller Versuch: läuft ein Teil-Lauf, steht er beim Teilen, nicht beim Test; „Versuch n“
    zählt die Gesamtläufe dieser Version (a.versuche), die früheren stehen im Tooltip. Ausgeliefert oder abgebrochen bleibt stehen, bis
    die nächste Bündel-Runde wartet („Start 2/4“, dahinter leere Glieder). */
+function lsWann(w) {
+  if (w.wann === "sofort") return " · " + (w.volltest_min == null ? t("amw_k_sofort_neu") : t("amw_k_sofort", { x: w.volltest_min }));
+  return w.wann === "nacht" && w.nacht ? " · " + t("amw_k_nachts", { x: w.nacht }) : "";
+}
+
 function lsAmwKette(a) {
   const alle = a.kette || [], letzt = alle[alle.length - 1], w = a.wartet;
   const neuerWartet = !!w && (!letzt || (w.zeit || "") > (letzt.zeit || ""));
@@ -139,7 +144,8 @@ function lsAmwKette(a) {
   const anstoss = hat("angestossen"), zus = hat("zusammengesetzt"), teil = hat("teil"), geteilt = hat("geteilt");
   const gl = K.filter(x => x.schritt === "gesamtlauf" && !x.neu_eingereiht).pop();     /* A2385 (P1209 b): neu eingereiht ist kein Ergebnis */
   const glieder = [
-    ["start", anstoss ? "fertig" : "", anstoss ? t("amw_k_start") : t("amw_k_start") + (w && !zeigen ? ` ${w.bereit}/${w.n}` : ""),
+    /* A2456: wann gebündelt wird – kurzer Volltest sofort, langer nachts */
+    ["start", anstoss ? "fertig" : "", anstoss ? t("amw_k_start") : t("amw_k_start") + (w && !zeigen ? ` ${w.bereit}/${w.n}` : "") + (w && !zeigen ? lsWann(w) : ""),
       anstoss ? lsUhr(anstoss.zeit) : w ? t("amw_tip_wartet", { k: w.bereit, n: w.n }) : ""],
     ["buendeln", zus ? "fertig" : "", zus ? t((zus.aufgaben || []).length === 1 ? "amw_k_buendeln_1" : "amw_k_buendeln_n", { n: (zus.aufgaben || []).length }) : t("amw_k_buendeln"),
       zus ? `${zus.version}: ${(zus.aufgaben || []).map(x => "A" + x).join(", ")}` : ""],

@@ -367,7 +367,8 @@ def _wartet(con, pid):
     if not r:
         return None
     j = _j(r["text"])
-    return {"zeit": r["zeit_utc"], "bereit": j.get("bereit", 0), "n": j.get("n", 0)}
+    return {"zeit": r["zeit_utc"], "bereit": j.get("bereit", 0), "n": j.get("n", 0),
+            "wann": j.get("wann"), "volltest_min": j.get("volltest_min"), "nacht": j.get("nacht")}   # A2456: sofort oder nachts
 
 
 def _bahnen(con, pid):

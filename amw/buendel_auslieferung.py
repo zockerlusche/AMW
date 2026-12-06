@@ -52,6 +52,7 @@ SCHALTER = "buendel_ausliefern"
 # (buendel_nacht, Vorgabe 02:00, Fenster NACHT_FENSTER_H) ein Bündel mit Volltest (alle Klick-Tests). Ein Fix geht jederzeit, aber nur mit
 # dem OK des Menschen (Ereignis FIX je Paket): nur diese Pakete, Kurztest und die betroffenen Klick-Tests. Von Hand nur der Mensch.
 NACHT, NACHT_VORGABE, NACHT_FENSTER_H, FIX = "buendel_nacht", "02:00", 4, "buendel_fix"
+SOFORT, SOFORT_SCHWELLE, SOFORT_VORGABE, SOFORT_LAEUFE = "sofort", "buendel_sofort_min", 10, 5   # A2456: kurzer Volltest → sofort
 BEREIT = "bereit"                             # A2455: Anstoß wegen eines hängenden „bereit“-Bündels (ausliefern oder auflösen + neu)
 VON_HAND = ("Bündel von Hand nur der Mensch – sonst bündelt die AMW nachts mit Volltest (buendel_nacht) oder als Fix mit"
             " amw freigabe fix A… (B2993)")
@@ -415,7 +416,7 @@ def starter_starten(pid):
     return proc.pid
 
 
-def anstossen(con, pid, von, grund, starten=None, stufe=None, fix=None):
+def anstossen(con, pid, von, grund, starten=None, stufe=None, fix=None, pakete=None):
     """Vom Dienst (von „AMW“: stufe nacht | fix) oder von Hand – A2438: nur der Mensch (stufe hand). Rückgabe {"starter", "ausliefern"}."""
     if von not in ("AMW", kern.ENTWICKLER):
         raise kern.AmwFehler(VON_HAND)
@@ -425,7 +426,8 @@ def anstossen(con, pid, von, grund, starten=None, stufe=None, fix=None):
         raise kern.AmwFehler(f"Jetzt kein Bündel: {h}")
     an = kern.projekt_wahl(con, pid, SCHALTER) == "an"
     sid = sperre_setzen(con, pid)                                      # A2294: ab jetzt stößt niemand ein zweites an
-    _ereignis(con, pid, ART, schritt="angestossen", von=von, grund=grund, ausliefern=an, sperre=sid, art=stufe, fix=list(fix or []))
+    _ereignis(con, pid, ART, schritt="angestossen", von=von, grund=grund, ausliefern=an, sperre=sid, art=stufe, fix=list(fix or []),
+              pakete=sorted(pakete or []))                              # A2456: welche Pakete bereitstanden
     try:
         starter = (starten or starter_starten)(pid)
     except Exception:
@@ -492,8 +494,9 @@ def runde(con, jetzt=None, starten=None):
             aus.append(f"P{pid}: Bündel angestoßen – {text}")
             continue
         bereit = [p["id"] for p in buendel_zusammensetzen.kandidaten(con, pid) if not p.get("befund")]   # A2124: Befund offen zählt nicht
+        w = wann(con, pid)                                               # A2456: kurzer Volltest sofort, langer nachts
         if not bereit:
-            wartet_merken(con, pid, 0)
+            wartet_merken(con, pid, 0, w)
             continue
         fix = fix_offen(con, pid, bereit)                                # A2438: Fix mit OK des Menschen – jederzeit, nur diese
         if fix:
@@ -502,10 +505,15 @@ def runde(con, jetzt=None, starten=None):
             aus.append(f"P{pid}: Bündel angestoßen – {text}")
         elif nacht_faellig(con, pid, jetzt or db.jetzt()):                # A2438: sonst einmal nachts mit Volltest
             text = f"Nachtlauf {nachtzeit(con, pid)} – {len(bereit)} Paket{'e' if len(bereit) != 1 else ''} im Sammelstand"
-            anstossen(con, pid, "AMW", text, starten, stufe="nacht")
+            anstossen(con, pid, "AMW", text, starten, stufe="nacht", pakete=bereit)
+            aus.append(f"P{pid}: Bündel angestoßen – {text}")
+        elif w["wann"] == SOFORT and not sofort_versucht(con, pid, bereit):
+            dauer = f"Volltest ~{w['volltest_min']} min" if w["volltest_min"] is not None else "Volltest noch nicht gemessen"
+            text = f"sofort ({dauer}) – {len(bereit)} Paket{'e' if len(bereit) != 1 else ''} bereit"
+            anstossen(con, pid, "AMW", text, starten, stufe=SOFORT, pakete=bereit)
             aus.append(f"P{pid}: Bündel angestoßen – {text}")
         else:
-            wartet_merken(con, pid, len(bereit))
+            wartet_merken(con, pid, len(bereit), w)
     return aus
 
 
@@ -518,6 +526,46 @@ def nachtzeit(con, pid):
         v = ""
     m = re.fullmatch(r"([01]?\d|2[0-3]):([0-5]\d)", v)
     return f"{int(m.group(1)):02d}:{m.group(2)}" if m else NACHT_VORGABE
+
+
+def volltest_min(con, pid):
+    """A2456: Median der Dauer (Minuten, gerundet) der letzten SOFORT_LAEUFE grünen Gesamtläufe des Projekts – None ohne Messung."""
+    d = sorted(x for (x,) in con.execute(
+        "SELECT (julianday(ende_utc) - julianday(start_utc)) * 1440 FROM lauf WHERE projekt_id = ? AND beschreibung LIKE 'Gesamtlauf%'"
+        " AND status = 'fertig' AND rc = 0 AND start_utc IS NOT NULL AND ende_utc IS NOT NULL ORDER BY id DESC LIMIT ?", (pid, SOFORT_LAEUFE))
+        if x is not None)
+    return round(d[len(d) // 2]) if d else None
+
+
+def schwelle_min(con, pid):
+    """A2456: bis zu so vielen Minuten Volltest wird tagsüber sofort gebündelt (Projekteinstellung, sonst die Vorgabe)."""
+    r = con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (pid,)).fetchone()
+    try:
+        v = float(str(json.loads((r[0] if r else None) or "{}").get(SOFORT_SCHWELLE) or "").replace(",", "."))
+        return int(v) if v >= 0 else SOFORT_VORGABE
+    except (ValueError, AttributeError):
+        return SOFORT_VORGABE
+
+
+def wann(con, pid):
+    """A2456: wann gebündelt wird – {"wann": sofort|nacht, "volltest_min", "nacht", "schwelle"}. Ohne Messung: sofort."""
+    d, s = volltest_min(con, pid), schwelle_min(con, pid)
+    return {"wann": SOFORT if d is None or d <= s else "nacht", "volltest_min": d, "nacht": nachtzeit(con, pid), "schwelle": s}
+
+
+def sofort_versucht(con, pid, bereit):
+    """A2456: der letzte Anstoß war ein Sofort-Bündel mit genau diesen Paketen und hat nichts ausgeliefert (Konflikt, Abbruch,
+    rot) – dann nicht immer wieder: erst ein neues Paket oder die Nacht."""
+    r = con.execute("SELECT id, text FROM plan_ereignis WHERE projekt_id = ? AND art = ? AND text LIKE ? ORDER BY id DESC LIMIT 1",
+                    (pid, ART, '%"schritt": "angestossen"%')).fetchone()
+    try:
+        d = json.loads((r["text"] if r else None) or "{}")
+    except ValueError:
+        return False
+    if d.get("art") != SOFORT or sorted(d.get("pakete") or []) != sorted(bereit):
+        return False
+    return not con.execute("SELECT 1 FROM plan_ereignis WHERE projekt_id = ? AND art = ? AND id > ? AND text LIKE ? LIMIT 1",
+                           (pid, ART, r["id"], '%"schritt": "ausgeliefert"%')).fetchone()
 
 
 def nacht_faellig(con, pid, jetzt):
@@ -633,7 +681,7 @@ def _anstoss(con, pid):
     return {"stufe": d.get("art") or "hand", "fix": [int(x) for x in d.get("fix") or []]}
 
 
-def wartet_merken(con, pid, bereit):
+def wartet_merken(con, pid, bereit, w=None):
     """A2372 (Lücke L2): eine Runde ohne Anstoß als Ereignis buendel_wartet {"bereit", "n"} – nur, wenn sich „k von n bereit“ seit dem
     letzten geändert hat (die Runde läuft oft; die AMW-Karte zeigt „wartet, k von n Paketen bereit“)."""
     from . import buendel_ausloeser
@@ -643,9 +691,10 @@ def wartet_merken(con, pid, bereit):
         alt = json.loads(r[0]) if r else None
     except ValueError:
         alt = None
-    if alt == {"bereit": bereit, "n": n}:
+    neu = {"bereit": bereit, "n": n, **({k: w[k] for k in ("wann", "volltest_min", "nacht")} if w else {})}   # A2456: und wann
+    if alt == neu:
         return False
-    _ereignis(con, pid, WARTET, bereit=bereit, n=n)
+    _ereignis(con, pid, WARTET, **neu)
     return True
 
 
@@ -767,7 +816,7 @@ class Lauf:
         return buendel.gesamtlauf_rechnen(self.con, self.pid, self.ziel, stand["sha"],
                                           f"Gesamtlauf Bündel {stand['version'] or 'main'} @{stand['sha'][:8]}",   # A2404: „nur main“ ohne Version
                                           (stand["aufgaben"] or [None])[0], self.warte, **({"nur_module": nur} if nur else {}),
-                                          **({"klick_basis": None} if self.stufe in ("nacht", BEREIT) and not nur else {}))   # A2438: nachts Volltest
+                                          **({"klick_basis": None} if self.stufe in ("nacht", BEREIT, SOFORT) and not nur else {}))   # A2438: nachts Volltest
 
     def fix_module(self, sha):
         """A2438 (CCamwTL #40428): die Testmodule der Fix-Änderung gegen main – über die Testkarte (A2439), ohne sie über

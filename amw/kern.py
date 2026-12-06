@@ -228,7 +228,8 @@ def entwickler_name(con, pid=None):
 
 
 PROJEKT_TEXTE = {"entwickler_name": 30,       # Text-Einstellungen: Schlüssel → höchste Länge (leer = Vorgabe)
-                 "buendel_nacht": 5}           # A2438: Uhrzeit HH:MM des nächtlichen Bündels mit Volltest (Vorgabe 02:00)
+                 "buendel_nacht": 5,           # A2438: Uhrzeit HH:MM des nächtlichen Bündels mit Volltest (Vorgabe 02:00)
+                 "buendel_sofort_min": 4}      # A2456: Volltest bis so viele Minuten → tagsüber sofort bündeln (Vorgabe 10)
 # Auswahl-Einstellungen: Schlüssel → erlaubte Werte, der erste ist die Vorgabe.
 # dateien_online: welche Dateien von Dokumenten von selbst „auch online“ stehen (wunsch = nur auf Wunsch, wie bis 1.10.0)
 PROJEKT_WAHL = {"dateien_online": ("wunsch", "bilder", "alle"),
