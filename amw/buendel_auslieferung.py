@@ -454,7 +454,7 @@ def _wartet_auf_buendel(con, pid):
                               " AND w.art = ? AND w.bezug = ? AND w.erledigt_utc IS NULL AND a.status NOT IN ('fertig', 'verworfen')"
                               " ORDER BY w.aufgabe_id", (pid, art, bezug)):
         g = bz._gruen(con, pid, aid)
-        if g and g["sha"]:
+        if g and g["sha"] and not bz.teil_geliefert(con, pid, aid, g["sha"]):   # ein gelieferter Teil: schon gemeldet (L5921)
             aus.append({"id": aid, "kopf": g["sha"], "zweig": g["zweig"], "art": "fenster"})
     return aus
 
