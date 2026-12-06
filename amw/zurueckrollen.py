@@ -36,12 +36,12 @@ def _ausfuehren(befehl, ordner, frist_s):
     .cmd/.bat läuft er direkt (kein cmd dazwischen), sonst über cmd mit verborgener Konsole. Rückgabe: CompletedProcess."""
     import shlex
     kw = {"cwd": ordner, "capture_output": True, "text": True, "encoding": "utf-8", "errors": "replace", "stdin": subprocess.DEVNULL,
-          "timeout": frist_s, "creationflags": FL}
+          "timeout": frist_s}
     if os.name == "nt" and not SHELL.search(befehl):
         teile = [x[1:-1] if len(x) > 1 and x[0] == x[-1] == '"' else x for x in shlex.split(befehl, posix=False)]
         if teile:
-            return subprocess.run(teile, **kw)
-    return subprocess.run(befehl, shell=True, **kw)
+            return subprocess.run(teile, creationflags=FL, **kw)
+    return subprocess.run(befehl, shell=True, creationflags=FL, **kw)
 
 
 def _git(repo, *args, ok=(0,)):
