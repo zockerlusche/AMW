@@ -1,6 +1,6 @@
 """A2373 (Leitstand neu 3/4, Mockup D2646 Fassung 6 Variante B, Marcel B2954, B2907): das Team in EINEM Rahmen neben der AMW-Karte –
-mit Fenster, ohne Fenster, belegte Plätze, Arbeiter der AMW; je Zeile ein Fakten-Status (baut A… · wartet auf seinen Testlauf L…,
-Platz n · wartet auf die AMW · pausiert · still seit … · frei) mit Bezug. Auflage B2954: AMW und Team gleich hoch; wächst das Team,
+mit Fenster, ohne Fenster, belegte Plätze, Arbeiter der AMW; je Zeile ein Fakten-Status (A2433: programmiert · wartet auf Test · Testlauf läuft,
+ohne Platz und L-Nummer · wartet auf die AMW · pausiert · still seit … · frei) mit Bezug. Auflage B2954: AMW und Team gleich hoch; wächst das Team,
 wächst die AMW mit (mehr Herzschlag-Zeilen). Test zuerst: Status je Fall, Höhe AMW = Höhe Team bei 3 und bei 9 Agenten."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import json
@@ -20,10 +20,10 @@ FAELLE = [
     ({"zustand": "aktiv", "aktiv_seit": -30}, {}, "frei"),                                 # A2385 (Punkt 2): still nur mit Paket in Arbeit
     ({"zustand": "aktiv", "taetigkeit": "L7 Gesamtlauf", "ereignis": "frei"}, {"laeufe": [{"id": 7, "status": "laeuft", "gesamt": True}]}, "frei"),
     ({"zustand": "aktiv", "taetigkeit": "L8 Seitentests"}, {"laeufe": [{"id": 8, "status": "angemeldet", "aufgabe": 12}],
-                                                           "wartend": [{"id": 5}, {"id": 8, "platz": 2}, {"id": 9}]}, "wartet auf seinen Testlauf L8"),
-    ({"zustand": "aktiv", "taetigkeit": "L9 Tests"}, {"laeufe": [{"id": 9, "status": "laeuft", "aufgabe": 12}]}, "Testlauf L9 läuft"),
+                                                           "wartend": [{"id": 5}, {"id": 8, "platz": 2}, {"id": 9}]}, "wartet auf Test"),
+    ({"zustand": "aktiv", "taetigkeit": "L9 Tests"}, {"laeufe": [{"id": 9, "status": "laeuft", "aufgabe": 12}]}, "Testlauf läuft"),
     ({"zustand": "aktiv", "gerade_aufgabe": 12}, {"pakete": {"A12": {"status": "wartet", "buendel": True}}}, "wartet auf die AMW (Bündel)"),
-    ({"zustand": "aktiv", "gerade_aufgabe": 12, "ereignis": "arbeitet"}, {}, "baut A12"),
+    ({"zustand": "aktiv", "gerade_aufgabe": 12, "ereignis": "arbeitet"}, {}, "programmiert"),
     ({"zustand": "aktiv", "gerade_aufgabe": 12, "ereignis": "frei"}, {"pakete": {"A12": {"status": "laeuft"}}}, "frei, A12 noch offen"),
     ({"zustand": "aktiv", "arbeitsweise": "chat"}, {}, "im Chat"),
     ({"zustand": "aktiv", "ereignis": "frei"}, {}, "frei"),
@@ -53,8 +53,8 @@ class Team(Rundgang):
                 js = json.dumps(a).replace('"__ZEIT-30__"', f"new Date(Date.now() - 30 * {MIN}).toISOString()")
                 st = self.tab.js(f"lsTeamStatus({js}, {json.dumps(x)})")
                 self.assertEqual(st["s"], soll)
-                if soll.startswith("wartet auf seinen"):
-                    self.assertEqual(st["neben"], "Platz 2 von 3")
+                self.assertFalse(st.get("neben") and "Platz" in st["neben"], st)             # A2433: kein „Platz x von y“
+                self.assertNotRegex(st["s"], r"\bL\d")                                         # A2433: keine L-Nummer
 
     def test_ein_rahmen_mit_gruppen_und_klick(self):
         self.groesse("pc")

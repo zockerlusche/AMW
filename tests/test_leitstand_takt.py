@@ -184,29 +184,31 @@ class Seite(Rundgang):
         self.strom("aufsicht_ende", {"zeit": "2026-12-04T07:00:01Z", "nr": 7, "taten": {str(self.pid): 3}})
         time.sleep(0.4)
         frueh = self.tab.js(f"document.querySelectorAll('{z} .ls-chip').length")
-        self.assertTrue(0 < frueh < 3, frueh)                                           # baut sich auf, auch bei reduced-motion
+        self.assertEqual(frueh, 1)                                                      # baut sich auf, auch bei reduced-motion
         time.sleep(2.4)
         chips = self.tab.js(f"[...document.querySelectorAll('{z} .ls-chip')].map(c => [c.textContent, c.title])")
-        self.assertEqual(len(chips), 3)
-        self.assertTrue(all(" · " not in c[0] and c[1].startswith(c[0]) for c in chips), chips)   # Stichwort, ganzer Satz im Tooltip
-        titel = self.tab.js(f"document.querySelector('{z}').title")
-        self.assertTrue(all(c[1] in titel for c in chips), titel)                       # Hover zeigt alle
-        self.assertNotIn("3", self.tab.js(f"document.querySelector('{z}').textContent").replace("07:00:01", ""))   # kein Zähler
+        # A2433 Punkt 1: je Runde EIN Chip – zweimal Wochenlimit ist ein Chip, sein Tooltip trägt beide Sätze
+        self.assertEqual([c[0] for c in chips], ["Wochenlimit", "Nachwecken"])
+        self.assertEqual(len(chips[0][1].split("\n")), 2, chips)
+        self.assertTrue(all(" · " not in c[0] and c[1] and c[0] != c[1] for c in chips), chips)   # Runden-Name, ganzer Satz im Tooltip
+        self.assertEqual(self.tab.js(f"document.querySelector('{z}').title"), "Wochenlimit, Nachwecken")   # Hover zeigt alle Namen
+        rest = self.tab.js(f"document.querySelector('{z}').textContent").replace("Wochenlimit", "").replace("Nachwecken", "")
+        self.assertEqual(re.sub(r"\d\d:\d\d:\d\d", "", rest).strip(), "")              # kein Zähler, kein Text (die Uhrzeit in Ortszeit)
         self.assertEqual(self.tab.js(f"document.querySelector('{z}').getBoundingClientRect().height"), hoch)
-        # ohne Tat: „–“ und die letzte Tat mit Uhrzeit
+        # ohne Tat: die Chips bleiben stehen, bis neue kommen (A2433)
         self.strom("aufsicht_start", {"zeit": "2026-12-04T07:00:30Z", "nr": 8, "takt_s": 30})
         self.strom("aufsicht_ende", {"zeit": "2026-12-04T07:00:31Z", "nr": 8, "taten": {}})
         time.sleep(0.3)
-        leer = self.tab.js(f"document.querySelector('{z}').textContent")
-        self.assertEqual(self.tab.js(f"document.querySelectorAll('{z} .ls-chip').length"), 0)
-        self.assertIn("–", leer)
-        self.assertRegex(leer, r"\d\d:\d\d")
+        self.assertEqual(self.tab.js(f"[...document.querySelectorAll('{z} .ls-chip')].map(c => c.textContent)"), ["Wochenlimit", "Nachwecken"])
         self.tab.senden("Emulation.setEmulatedMedia", features=[])
 
     def test_1_volle_zeile_rutscht_nach_links(self):
         self.groesse("handy")
         self.oeffnen("start", FERTIG)
-        viele = [self.zeile("nachgeweckt", nr=str(4700 + i)) for i in range(40)]
+        arten = ["nachgeweckt", "verteilt", "angestossen", "zusammengesetzt", "freigabe", "ausgeliefert", "geteilt", "headless_start",
+                 "entscheidung", "sprache", "pruefung_fertig", "vorschlag", "lead_aufgabe", "startklar", "gegenlesen", "waechter",
+                 "limit_halt", "wackelt", "lauf_start", "weckruf", "faden"]
+        viele = [self.zeile(a, nr=str(4700 + i)) for i, a in enumerate(arten)]                # A2433: je Runde ein Chip – viele Runden
         self.tab.js(f"zustand.lsTaktZeile = {{ zeit: '2026-12-04T07:00:01Z', zeilen: {json.dumps(viele)}, n: 40, gezeigt: 40 }}; lsTaktZeichnen(); true")
         time.sleep(1)
         x = self.tab.js("new DOMMatrix(getComputedStyle(document.querySelector('.ls-amw .ls-takt-band')).transform).m41")

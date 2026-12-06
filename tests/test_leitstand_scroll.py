@@ -237,7 +237,7 @@ class GesperrtSeite(jetzt_seite.Jetzt):
                 self.oeffnen("start", FERTIG)
                 zeile = f"document.querySelector('.ls-pakete .ls-pk[data-nr=A{self.h}]')"          # A2374: Pakete statt Ablauf
                 self.warten(f"{zeile} && {zeile}.innerText.includes('gesperrt (Regel 8)')", 10)
-                self.assertIn("Headless gesperrt", self.tab.js(f"{zeile}.innerText"), g)
+                self.assertEqual(self.tab.js(f"{zeile}.querySelector('.wer').textContent"), "Headless", g)   # A2433: der Agent steht vorn
 
 
 if __name__ == "__main__":

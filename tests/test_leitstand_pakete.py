@@ -35,7 +35,8 @@ class Pakete(Rundgang):
             zeile = self.tab.js(f"document.querySelector('{p} .ls-pk[data-nr=A{self.mit}]').textContent")
             self.assertIn("Die AMW zeigt, wo das Bündel gerade steht.", zeile)              # Satz statt technischem Titel
             self.assertNotIn("buendel_auslieferung", zeile)
-            self.assertIn("bei CC1", zeile)                                                   # Zustand als Wert
+            self.assertEqual(self.tab.js(f"document.querySelector('{p} .ls-pk[data-nr=A{self.mit}] .wer').textContent"), "CC1")   # A2433: Agent vorn
+            self.assertIn("wartet auf CC1", zeile)                                            # Zustand als Wert, in Klartext
             ohne = f"document.querySelector('{p} .ls-pk[data-nr=A{self.ohne}]')"
             self.assertTrue(self.tab.js(f"!!{ohne}.querySelector('.ls-luecke-marke')"), g)   # Lücke sichtbar
             self.assertIn("…", self.tab.js(f"{ohne}.textContent"))

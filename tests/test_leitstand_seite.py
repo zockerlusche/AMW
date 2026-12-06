@@ -106,7 +106,7 @@ class Seite(Rundgang):
         self.groesse("pc")
         self.oeffnen("start", FERTIG)
         self.assertEqual(self.tab.js("document.querySelectorAll('#steuerung, #steuerung-titel, .steuerung').length"), 0)
-        self.assertEqual(self.tab.js("document.querySelectorAll('.ls-kopf .ls-knoepfe button').length"), 3)     # oben nur die drei Knöpfe
+        self.assertEqual(self.tab.js("document.querySelectorAll('.ls-kopf .ls-knoepfe button').length"), 1)     # A2433: im Leitstand-Kopf nur die Notbremse
         self.tab.js("zeige('steuerung')")
         self.warten("zustand.sicht === 'betrieb' && document.querySelector('#bt-steuerung')")
         rechner = self.tab.js("document.querySelector('#bt-steuerung').textContent")

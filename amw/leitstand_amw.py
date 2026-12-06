@@ -389,7 +389,7 @@ def team(con, pid, bezug):
     laeufe: laufende und wartende Läufe des Projekts {"id", "agent", "aufgabe", "status", "gesamt"} (gesamt: ein Gesamtlauf – der gehört
     der AMW, A2362); kurz: laufende Arbeiter der AMW (Gegenlesen, Planer, Prüfung C, Sprachprüfung) {"id", "was", "start_utc", "bezug"};
     pakete: je laufendem oder wartendem Paket – und je Paket, das die Tätigkeit eines aktiven Agenten nennt (A2385, P1214) –
-    {"bezug", "satz" (hinweis, sonst Titel), "status", "buendel" (wartet auf das Bündel), "motor" (A2389: cli | sdk, ohne eigenen die
+    {"bezug", "satz" (hinweis, sonst Titel), "titel" (A2433: die dritte Zeile im Team), "status", "buendel" (wartet auf das Bündel), "motor" (A2389: cli | sdk, ohne eigenen die
     Vorgabe p_motor des Projekts),
     "worauf" (offene Wartegründe außer dem Bündel, z. B. „L5316“)};
     ruhe_min: ab so vielen Minuten ohne Signal ist ein Agent still (verteilen)."""
@@ -415,7 +415,7 @@ def team(con, pid, bezug):
                          " AS motor FROM aufgabe a LEFT JOIN paket k ON k.aufgabe_id = a.id WHERE a.projekt_id = ? AND (a.status IN ('laeuft', 'wartet')"
                          " OR a.id IN (SELECT CAST(substr(s.taetigkeit, 2) AS INTEGER) FROM agent g JOIN sitzung s ON s.agent_id = g.id"
                          " AND s.zustand = 'aktiv' WHERE g.projekt_id = ? AND s.taetigkeit GLOB 'A[0-9]*'))", (pid, pid)).fetchall():
-        pakete[f"A{r['id']}"] = {"bezug": bezug(r["id"]), "satz": (r["hinweis"] or "").strip() or r["titel"], "status": r["status"], "buendel": r["id"] in buendel,
+        pakete[f"A{r['id']}"] = {"bezug": bezug(r["id"]), "satz": (r["hinweis"] or "").strip() or r["titel"], "titel": r["titel"], "status": r["status"], "buendel": r["id"] in buendel,
                                  "worauf": worauf.get(r["id"], []), "motor": r["motor"]}
     return {"laeufe": laeufe, "kurz": kurz, "pakete": pakete, "ruhe_min": verteilen._ruhe_min(con, pid)}
 

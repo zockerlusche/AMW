@@ -20,6 +20,11 @@ async function kopfLaden() {
     const wv = d.online?.web_version;
     $("#version").textContent = d.version ? `v${d.version}` + (wv && wv !== d.version ? ` · Web v${wv}` : "") : "";
     const sp = d.speicher.frei;
+    /* A2433 Punkt 4 (B2991): was rechnerweit wirkt, steht in der Kopfleiste neben der Projektauswahl, auf allen Seiten – Pausieren (Pause
+       für alles) und Bildschirm; die Notbremse (je Projekt) bleibt im Leitstand-Kopf. Online steuert man nicht. */
+    $("#kopf-knoepfe").replaceChildren(...(API ? [] : [
+      el("button", { type: "button", class: "kopf-k", "data-kopf": "pause", onclick: () => pauseDialog() }, t("lst_k_pausieren")),
+      el("button", { type: "button", class: "kopf-k", "data-kopf": "schirm", onclick: () => schirmDialog() }, t(d.schirm?.frei ? "lst_k_schirm_zu" : "lst_k_schirm_frei"))]));
     $("#signale").replaceChildren(...[
       d.online ? (d.online.pc_frisch && !d.online.briefkasten ? null : el("span", { class: "signal" }, el("span", { class: "punkt " + (d.online.pc_frisch ? "gruen" : "bernstein") }),
         t(d.online.pc_frisch ? "s_pc" : "s_pc_weg", { x: seit(d.online.pc_gesehen_utc) }) + (d.online.briefkasten ? " · " + t("s_briefkasten", { n: d.online.briefkasten }) : "")))

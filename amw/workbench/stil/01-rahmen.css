@@ -10,6 +10,12 @@ header::before { content: ""; position: absolute; left: 0; right: 0; top: 0; hei
 .marke .logo { width: 66px; height: 41px; flex: none; }   /* Logo A·M·W als Neuronenzug (F5229) */
 .marke span { font: 10px/1.2 var(--titel); letter-spacing: .06em; color: var(--sehrleise); text-transform: uppercase; }
 .marke span i { font-style: normal; font-weight: 600; color: var(--tinte); }
+/* A2433 Punkt 4 (B2991): rechnerweite Knöpfe neben der Projektauswahl – wie die Knöpfe im Leitstand-Kopf, nur kleiner */
+.kopf-knoepfe { display: flex; gap: 6px; flex: none; }
+.kopf-knoepfe:empty { display: none; }
+.kopf-k { background: none; border: 1px solid var(--linie2); color: var(--tinte); border-radius: 3px; padding: 5px 10px; font: 600 11.5px var(--titel);
+  letter-spacing: .08em; text-transform: uppercase; cursor: pointer; white-space: nowrap; }
+.kopf-k:hover { border-color: var(--leise); }
 .signale { display: flex; gap: 8px; align-items: center; flex: 0 1 auto; min-width: 0; overflow: hidden; }   /* ganze Wörter statt Kürzel: eine Zeile, die Suche gibt Platz ab */
 .signal { display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px; border: 1px solid var(--linie);
   border-radius: 3px; font: 12.5px var(--text); color: var(--leise); background: var(--flaeche); white-space: nowrap; flex: none; }

@@ -179,7 +179,7 @@ button.ls-kz:hover { border-color: var(--linie2); }
 /* A2389 (Punkt 1): die Takt-Zeile – feste Höhe, kein Umbruch; die Chips stehen in einem Band, das nach links rutscht, wenn es voll ist */
 .ls-takt-zeile { display: flex; align-items: center; gap: 8px; height: 24px; margin: 10px 0 4px; white-space: nowrap; overflow: hidden; font-size: 12.5px; }
 .ls-takt-zeile .zeit { font: 12px var(--mono); color: var(--sehrleise); flex: 0 0 auto; }
-.ls-takt-leer { color: var(--leise); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.ls-takt-zeile .ls-takt-test { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .ls-takt-chips { flex: 1 1 auto; min-width: 0; overflow: hidden; }
 .ls-takt-chips.voll { -webkit-mask-image: linear-gradient(to right, transparent, #000 36px); mask-image: linear-gradient(to right, transparent, #000 36px); }
 .ls-takt-band { display: inline-flex; gap: 4px; transition: transform .8s ease; }
@@ -245,6 +245,10 @@ button.ls-kz:hover { border-color: var(--linie2); }
 .ls-pakete.platz { min-height: 120px; }
 .ls-pk { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--linie); font-size: 13.5px; }
 .ls-pk .r { color: var(--leise); font-size: 13px; }
+/* A2433 Punkt 3: Agent vor Nummer und Satz, einzeilig mit „…“ */
+.ls-pk-z { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ls-pk-z .wer { display: inline-block; min-width: 84px; margin-right: 8px; font-weight: 600; color: var(--text); }
+.ls-pk-z .ref { margin-right: 2px; }
 .ls-pakete .ref { font: 12px var(--mono); color: var(--sehrleise); }
 .ls-luecke-marke { color: var(--bernstein); cursor: help; }
 .ls-heute { font-size: 12.5px; color: var(--leise); line-height: 1.7; list-style: none; margin: 0; padding: 0; }   /* A2381: je Zeile Satz + A-Nr. */

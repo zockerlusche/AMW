@@ -30,11 +30,12 @@ class Kopf(Rundgang):
         for g in ("pc", "handy"):
             self.groesse(g)
             self.oeffnen("start", FERTIG)
+            # A2433 Punkt 4 (B2991): Pausieren und Bildschirm wirken rechnerweit – sie stehen in der Kopfleiste; im Leitstand-Kopf die Notbremse
             knoepfe = self.tab.js("[...document.querySelectorAll('.ls-kopf .ls-knoepfe button')].map(b => b.textContent.trim())")
-            self.assertEqual(len(knoepfe), 3, g)
-            self.assertEqual(knoepfe[0].lower(), "pausieren", g)
-            self.assertIn("bildschirm", knoepfe[1].lower(), g)
-            self.assertEqual(knoepfe[2].lower(), "notbremse", g)
+            self.assertEqual([k.lower() for k in knoepfe], ["notbremse"], g)
+            kopf = self.tab.js("[...document.querySelectorAll('header #kopf-knoepfe button')].map(b => b.textContent.trim())")
+            self.assertEqual(kopf[0].lower(), "pausieren", g)
+            self.assertIn("bildschirm", kopf[1].lower(), g)
             self.assertFalse(self.tab.js("!!document.querySelector('.ls-kopf .ls-wort')"), g)            # läuft normal: kein Wort
 
     def test_zustandswort_bei_pause(self):

@@ -22,6 +22,7 @@
   .pw-liste .dialog-zu { display: block; position: absolute; top: 6px; right: 8px; margin: 0; }   /* A2018: das Blatt von unten schließt am Handy mit ✕ */
   .signale { order: 2; flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; overflow: hidden; }
   .signale .signal { padding: 3px 7px; font-size: 11px; }
+  .kopf-k { padding: 4px 7px; font-size: 10.5px; letter-spacing: .04em; min-height: 36px; }   /* A2433: neben der Projektauswahl */
   .signale .signal.unwichtig { display: none; }
   .signale:empty { display: none; }   /* A1998: ohne Signal (kein Abgleich) bleibt „Abmelden“ rechts oben */
   .suche { order: 3; flex: 1 0 100%; margin: 0; }
