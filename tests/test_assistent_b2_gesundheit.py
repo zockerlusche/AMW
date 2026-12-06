@@ -7,6 +7,7 @@
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import json
 import os
+import subprocess
 import sys
 
 from amw import aktionen, onboarding_agent as oa, zurueckrollen
@@ -49,6 +50,55 @@ class Vorschlag(Fall):
         rc, text = zurueckrollen.gesundheit_proben(f'"{sys.executable}" -c "import sys; print(\'kaputt\'); sys.exit(2)"', self.bestand)
         self.assertEqual(rc, 2)
         self.assertIn("kaputt", text)
+
+
+class LiveWeg(Fall):
+    """TL #41210: Live-Weg = die beiden Schalter (Vorgabe wie heute) plus optional live_befehl, nur wenn ein Deploy erkennbar ist."""
+
+    def test_vorschlag_schalter_wie_heute_live_befehl_nur_wenn_erkennbar(self):
+        v = zurueckrollen.gesundheit_vorschlag(self.bestand)
+        self.assertEqual((v["buendel_ausliefern"]["wert"], v["veroeffentlichen"]["wert"]), ("aus", "meilenstein"))
+        self.assertNotIn("live_befehl", v)
+        schreiben(self.bestand, "deploy.py", "print('hoch')\n")
+        self.assertEqual(zurueckrollen.gesundheit_vorschlag(self.bestand)["live_befehl"]["wert"], "python deploy.py")
+
+    def test_live_befehl_rot_zaehlt_wie_roter_gesundheits_check(self):
+        self.assertEqual(zurueckrollen.live_ausfuehren(self.con, self.a, self.wurzel), (True, None))   # leer: nichts
+        from amw import kern
+        kern.projekt_einstellen(self.con, self.a, "TL", live_befehl=f'"{sys.executable}" -c "import sys; sys.exit(4)"')
+        ok, text = zurueckrollen.live_ausfuehren(self.con, self.a, self.wurzel)
+        self.assertFalse(ok)
+        self.assertIn("rc 4", text)
+        repo = os.path.join(self.wurzel, "proj")
+        os.makedirs(repo)
+        for a in (["init", "-q"], ["commit", "-q", "--allow-empty", "-m", "start"]):
+            subprocess.run(["git", "-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True, capture_output=True,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        gesund = []
+        with mock_gesund(gesund):
+            r = zurueckrollen.nach_live(self.con, self.a, repo, "1.0.0", "HEAD", live=(False, text))
+        self.assertEqual(gesund, [])                                               # der Gesundheits-Check läuft dann nicht mehr
+        self.assertEqual(r["status"], "ohne_paket")                                # Fehlerweg (hier ohne Paket im Stand)
+
+    def test_die_kette_fuehrt_ihn_vor_dem_gesundheits_check_aus(self):
+        import inspect
+        from amw import auslieferung
+        q = inspect.getsource(auslieferung.Kette._ausliefern_projekt)
+        self.assertLess(q.index("live_ausfuehren"), q.index("nach_live(") + 200)
+        self.assertNotIn("live_ausfuehren", inspect.getsource(auslieferung.Kette._ausliefern))   # die AMW selbst nicht
+
+
+class mock_gesund:
+    def __init__(self, liste):
+        self.liste = liste
+
+    def __enter__(self):
+        from unittest import mock
+        self.p = mock.patch.object(zurueckrollen, "gesundheit", side_effect=lambda *a: self.liste.append(a) or (True, ""))
+        self.p.start()
+
+    def __exit__(self, *a):
+        self.p.stop()
 
 
 class Onboarding(Fall):
