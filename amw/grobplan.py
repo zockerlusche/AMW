@@ -571,7 +571,7 @@ def entwurf_eintragen(con, pid, fassung, ergebnis, modell=None, usd=None, lauf=N
                          zusammenfassung(entwurf) + f"\n\n({modell or '–'}, {kosten})\nAnsehen: amw thema grobplan · Ja: amw thema grobplan-ja")
     for q in (entwurf or {}).get("fragen") or []:
         try:
-            kern.frage_neu(con, pid, "AMW", "tl", f"Grobplan Fassung {fassung}: {q['frage']}"[:200], list(q["optionen"].items()),
+            kern.frage_neu(con, pid, "AMW", "tl", FRAGE_KURZ.format(fassung=fassung, frage=q["frage"])[:200], list(q["optionen"].items()),
                            empfehlung=q["empfehlung"], grund=q["grund"], pruefen=False)
         except kern.AmwFehler:
             pass                                          # eine Frage, die nicht durchgeht, hält den Entwurf nicht auf
@@ -636,14 +636,51 @@ def frage_antwort(con, pid, von, fassung, frage, option):
     return {"fassung": int(fassung), "frage": int(frage), "option": option}
 
 
+def fragen_offen_nach_ja(con, pid):
+    """A2513 Punkt 8 (Marcel 14:46): Fragen des Planers, die beim Grobplan-Ja noch offen waren und es noch sind – [(Fassung, Nr.)].
+    Sie warten auf den Menschen (Menüzahl, Schrittzeile), beantworten geht auch nach dem Ja (frage_antwort, als Hinweis an den Planer)."""
+    ja = angenommen(con, pid)
+    if not ja or ja.get("fassung") is None:
+        return []
+    fassung = int(ja["fassung"])
+    return [(fassung, i) for i in offen(con, pid, fassung)[1]]
+
+
+FRAGE_KURZ = "Grobplan Fassung {fassung}: {frage}"          # so stellt der Planer seine Fragen auch unter „Fragen“ (entwurf_eintragen)
+
+
+def _beantwortete_fragen(con, pid):
+    """A2513 Punkt 8 (TL #41683): Fragen des Planers, die unter „Fragen“ beantwortet wurden (F…, Option) – [(Fassung, Nr., Option, Zeit)].
+    Verknüpft über Fassung und Fragetext (kurz ist auf 200 Zeichen gekürzt)."""
+    aus = []
+    texte = {}
+    for r in con.execute("SELECT kurz, antwort, antwort_utc FROM frage WHERE projekt_id = ? AND von = 'AMW' AND status = 'beantwortet'"
+                         " AND antwort_art = 'option' AND kurz LIKE 'Grobplan Fassung %: %' ORDER BY antwort_utc, id", (pid,)):
+        kopf, _, text = r["kurz"].partition(": ")
+        nr = kopf.removeprefix("Grobplan Fassung ").strip()
+        if not nr.isdigit():
+            continue
+        fassung = int(nr)
+        if fassung not in texte:
+            e = entwurf(con, pid, fassung) or {}
+            texte[fassung] = [FRAGE_KURZ.format(fassung=fassung, frage=q.get("frage") or "")[:200] for q in (e.get("entwurf") or {}).get("fragen") or []]
+        if r["kurz"] in texte[fassung]:
+            aus.append((fassung, texte[fassung].index(r["kurz"]), str(r["antwort"] or "").strip(), r["antwort_utc"]))
+    return aus
+
+
 def durchsprache(con, pid):
-    """{fassung: {"passt": {ms}, "antworten": {frage: option}}} – der letzte Stand je Meilenstein bzw. Frage."""
+    """{fassung: {"passt": {ms}, "antworten": {frage: option}, "zeit": {frage: UTC}}} – der letzte Stand je Meilenstein bzw. Frage.
+    A2513 Punkt 8: Antworten kommen von der Zeile im Projektweg (ANTWORT) und von „Fragen“ (dieselbe Frage dort beantwortet) – die
+    jüngere gilt."""
     aus = {}
     for e in _ereignisse(con, pid, PASST):
-        x = aus.setdefault(e.get("fassung"), {"passt": set(), "antworten": {}})
+        x = aus.setdefault(e.get("fassung"), {"passt": set(), "antworten": {}, "zeit": {}})
         (x["passt"].add if e.get("an", True) else x["passt"].discard)(e.get("ms"))
-    for e in _ereignisse(con, pid, ANTWORT):
-        aus.setdefault(e.get("fassung"), {"passt": set(), "antworten": {}})["antworten"][str(e.get("frage"))] = e.get("option")
+    antworten = [(e.get("fassung"), e.get("frage"), e.get("option"), e["zeit_utc"]) for e in _ereignisse(con, pid, ANTWORT)]
+    for fassung, frage, option, zeit in sorted(antworten + _beantwortete_fragen(con, pid), key=lambda x: x[3] or ""):
+        x = aus.setdefault(fassung, {"passt": set(), "antworten": {}, "zeit": {}})
+        x["antworten"][str(frage)], x["zeit"][str(frage)] = option, zeit
     return aus
 
 

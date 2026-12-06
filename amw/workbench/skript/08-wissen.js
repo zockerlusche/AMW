@@ -410,15 +410,31 @@ function pwGrob(d) {
           const x = feld.value.trim(); if (!x) { feld.focus(); return; } zustand.pwAendern = null;
           pwTun("/api/projektweg/ueberarbeiten", { plan: "grob", text: x, zu: k }, t("pjw_ok_ueberarbeiten")); } }, t("pjw_ms_an_planer"))));
       }
+      const antwortbar = !API && (offenF || f.angenommen);   /* A2513 Punkt 8 (Marcel 14:46): auch nach dem Ja – offene Fragen warten auf dich */
       for (const [q, i] of fragen) {
-        const ant = (f.antworten || {})[String(i)];
-        unten.push(el("div", { class: "pjw-ms-frage" }, el("b", {}, t("pjw_ms_frage", { x: q.frage })),
-          ant ? el("div", { class: "leise" }, t("pjw_ms_antwort", { o: ant, x: q.optionen[ant] || "" }))
-            : el("div", { class: "pjw-ms-optionen" }, Object.entries(q.optionen).map(([o, txt]) => el("button", { type: "button", "data-option": o,
-                class: "pjw-ms-option" + (o === q.empfehlung ? " empfohlen" : ""), disabled: offenF ? null : true,
-                onclick: () => pwTun("/api/projektweg/frage-antwort", { fassung: f.fassung, frage: i, option: o }, t("pjw_ok_antwort")) },
-                el("b", {}, o), el("span", {}, txt), o === q.empfehlung ? el("span", { class: "pjw-ms-empf" }, t("pjw_ms_empfehlung")) : null,
-                o === q.empfehlung && q.grund ? el("span", { class: "sehrleise pjw-ms-grund" }, q.grund) : null)))));
+        /* A2513 Punkt 8 (TL #41683/#41684): offen und beantwortet klar getrennt – beantwortet (an der Zeile oder unter „Fragen“) steht
+           abgesetzt mit Antwort und Datum; „ändern“ zeigt die Optionen mit Warnung, was die Änderung trifft, und fragt vor dem Senden. */
+        const ant = (f.antworten || {})[String(i)], wann = (f.antwort_zeit || {})[String(i)], schl = `${f.fassung}:${i}`;
+        const aendern = ant && zustand.pwFrageAendern === schl;
+        const optionen = () => el("div", { class: "pjw-ms-optionen" }, Object.entries(q.optionen).map(([o, txt]) => el("button", { type: "button", "data-option": o,
+          class: "pjw-ms-option" + (o === q.empfehlung ? " empfohlen" : "") + (o === ant ? " gewaehlt" : ""), disabled: antwortbar && o !== ant ? null : true,
+          onclick: async () => {
+            if (ant && !(await rueckfrage(t("pjw_ms_frage_rueckfrage", { a: ant, n: o }), { ja: t("pjw_ms_frage_ersetzen") }))) return;
+            zustand.pwFrageAendern = null;
+            pwTun("/api/projektweg/frage-antwort", { fassung: f.fassung, frage: i, option: o }, t("pjw_ok_antwort")); } },
+          el("b", {}, o), el("span", {}, txt), o === q.empfehlung ? el("span", { class: "pjw-ms-empf" }, t("pjw_ms_empfehlung")) : null,
+          o === q.empfehlung && q.grund ? el("span", { class: "sehrleise pjw-ms-grund" }, q.grund) : null)));
+        if (!ant) { unten.push(el("div", { class: "pjw-ms-frage", "data-frage": i }, el("b", {}, t("pjw_ms_frage", { x: q.frage })), optionen())); continue; }
+        const datum = wann ? new Date(wann).toLocaleString(gebiet(), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : null;
+        unten.push(el("div", { class: "pjw-ms-frage beantwortet", "data-frage": i },
+          el("div", { class: "pjw-ms-frage-kopf" }, el("span", {}, t("pjw_ms_frage", { x: q.frage })),
+            antwortbar ? el("button", { type: "button", class: "klein-knopf pjw-ms-frage-aendern", onclick: () => { zustand.pwFrageAendern = aendern ? null : schl; pwStand = null; zeige("projektweg", true); } },
+              aendern ? t("abbrechen") : t("pjw_ms_frage_aendern")) : null),
+          el("div", { class: "pjw-ms-antwort" }, el("b", {}, t("pjw_ms_antwort", { o: ant, x: q.optionen[ant] || "" })),
+            datum ? el("span", { class: "sehrleise" }, " · " + t("pjw_ms_beantwortet_am", { x: datum })) : null),
+          aendern ? el("div", { class: "pjw-fehler ruhig pjw-ms-frage-warn" }, t("pjw_ms_frage_warn", { m: k }),
+            f.angenommen ? " " + t("pjw_ms_frage_warn_ja") : "") : null,
+          aendern ? optionen() : null));
       }
       return el("div", { class: "pjw-ms-zeile" + (passt ? " passt" : "") + (mk ? " geaendert" : ""), "data-ms": k },
         el("span", { class: "pjw-nr" }, k),

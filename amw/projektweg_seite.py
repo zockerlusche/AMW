@@ -86,7 +86,7 @@ def grob(con, pid):
         d = e.get("entwurf")
         x = {"fassung": f["fassung"], "id": f["id"], "zeit_utc": f["zeit_utc"], "modell": f.get("modell"), "usd": f.get("usd"),
              "fehler": f.get("fehler"), "angenommen": f.get("angenommen"), "meilensteine": [], "befunde": [], "fragen": [],
-             "grund": None, "aenderung": None, "passt": [], "antworten": {}, "durchgesprochen": False}
+             "grund": None, "aenderung": None, "passt": [], "antworten": {}, "antwort_zeit": {}, "durchgesprochen": False}
         if d:
             x.update(meilensteine=[_meilenstein(m) for m in d.get("meilensteine") or []], befunde=d.get("befunde") or [],
                      fragen=d.get("fragen") or [], grund=d.get("grund"))
@@ -98,6 +98,7 @@ def grob(con, pid):
             sp = sprache.get(f["fassung"]) or {"passt": set(), "antworten": {}}
             x["passt"] = [m["schluessel"] for m in x["meilensteine"] if m["schluessel"] in sp["passt"]]
             x["antworten"] = sp["antworten"]
+            x["antwort_zeit"] = sp.get("zeit") or {}                # A2513 Punkt 8: wann beantwortet (Zeile oder „Fragen“)
             x["durchgesprochen"] = (len(x["passt"]) == len(x["meilensteine"]) > 0
                                     and all(str(i) in sp["antworten"] for i in range(len(x["fragen"]))))
             if ja and weg and f["fassung"] == ja.get("fassung"):           # A2086 (1): verworfene auch in Liste und Zuordnung weglassen
@@ -471,6 +472,18 @@ def _trotz_offenem_konzept(schritte, g, u, fr):
             je[s].update(zustand=z, zeichen=projektweg.ZEICHEN[z])
 
 
+def _grob_fragen_offen(schritte, g, ich):
+    """A2513 Punkt 8 (Marcel 14:46): kein ✓ am Grobplan, solange eine Frage des Planers zum angenommenen Grobplan offen ist – ● und bei
+    dir (die Antwort gibt der Mensch, an der Meilenstein-Zeile). Nur die Anzeige; das Tor und die Freigaben bleiben."""
+    ja = (g.get("angenommen") or {}).get("fassung")
+    f = next((x for x in g["fassungen"] if x["fassung"] == ja), None) if ja is not None else None
+    if not f or not any(str(i) not in (f.get("antworten") or {}) for i in range(len(f.get("fragen") or []))):
+        return
+    x = next(s for s in schritte if s["schritt"] == "grob")
+    if x["zustand"] == "erledigt":
+        x.update(zustand="dran", zeichen=projektweg.ZEICHEN["dran"], wer=[ich], bei_dir=True)
+
+
 LAUF_SCHRITT = {"gegenlesen": "konzept", "grobplaner": "grob", "feinplaner": "fein", "planer": "fein", "abschluss": "abschluss"}
 
 
@@ -527,6 +540,7 @@ def daten(con, pid):
     u, ab = umsetzung(f), abschluss(con, pid, fr)
     dran = _abnahme_dran(con, pid, schritte, dran, f, u, ab, ich)
     _trotz_offenem_konzept(schritte, g, u, fr)
+    _grob_fragen_offen(schritte, g, ich)
     return {"schritte": schritte, "dran": dran, "zeile": s["zeile"], "konzept": k, "grob": g,
             "fein": f, "umsetzung": u, "abschluss": ab, "laufende": laufende(con, pid), "fragen": fragen(con, pid),
             "laeufe": laeufe(con, pid),

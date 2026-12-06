@@ -390,7 +390,7 @@ def _themen_fuer_dich(con, pid):
 PW_FREIGABEN = ("grob", "aenderung", "start", "abnahme", "aufgabe", "pruefpunkt")   # A2389: früher nur unter „Für dich“
 
 
-def _projektweg_zahl(con, pid, wartet, themen_dich, fd=None):
+def _projektweg_zahl(con, pid, wartet, themen_dich, fd=None, grob_fragen=()):
     """A2018 (TH156): die Zahl am Menüpunkt Projektweg – jedes Ding einmal und nur, was der Mensch tun muss: seine Themen, vorgelegte
     Spezifikationen (wenn nicht der Lead sie freigibt), Pläne, für die er verantwortlich ist, und seine eigenen Aufgaben ohne geparkte.
     Entwürfe zählen nicht, auch keine zurückgestellten (A2118). Aus Daten, die die Startseite ohnehin lädt.
@@ -407,6 +407,7 @@ def _projektweg_zahl(con, pid, wartet, themen_dich, fd=None):
         if e["art"] in PW_FREIGABEN or (e["art"] == "plan" and (e.get("ziel") or {}).get("sicht") == "projektweg"):
             k = str(e["id"])
             dinge.add(("A", int(k[1:])) if k[:1] == "A" and k[1:].isdigit() else (e["art"], k))
+    dinge |= {("grobfrage", fassung, i) for fassung, i in grob_fragen}   # A2513 Punkt 8: offene Fragen des Planers zum angenommenen Grobplan
     return len(dinge)
 
 
@@ -556,7 +557,9 @@ def _start_rechnen(con, pid):
         planung_wartet = {"spezifikationen": [], "plaene": [], "eigene": []}
     themen_dich = stand.teil(con, pid, "themen_fuer_dich", _themen_fuer_dich)                       # A2158: nur Datenbank
     fd = stand.teil(con, pid, "fuer_dich", _fuer_dich, "viertel")                               # A2389: auch die Zahl am Projektweg
-    zaehler["projektweg"] = _projektweg_zahl(con, pid, planung_wartet, themen_dich, fd)      # A2018: Menüzahl (Freigaben und Themen)
+    from . import grobplan
+    zaehler["projektweg"] = _projektweg_zahl(con, pid, planung_wartet, themen_dich, fd,      # A2018: Menüzahl (Freigaben und Themen)
+                                             grobplan.fragen_offen_nach_ja(con, pid))        # A2513 Punkt 8: offene Planer-Fragen
     from . import hook, ueberwachung
     try:
         unangemeldet = hook.unangemeldet(con, pid)     # laufende Agenten-Sitzungen, die der Wächter nicht wecken kann

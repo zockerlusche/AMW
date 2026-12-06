@@ -1979,6 +1979,13 @@ button.ls-kz:hover { border-color: var(--linie2); }
 .pjw-ms-aendern-feld { display: flex; gap: 6px; align-items: flex-start; } .pjw-ms-aendern-feld textarea { flex: 1; min-width: 0; }
 .pjw-ms-frage { padding: 8px 10px; border: 1px solid var(--bernstein); border-radius: 7px; background: var(--bernstein-weich); }
 .pjw-ms-frage > b { display: block; font-size: 13px; margin-bottom: 5px; }
+/* A2513 Punkt 8: beantwortet abgesetzt (ruhig, ohne Bernstein) – offen bleibt bernstein; „ändern“ mit Warnung */
+.pjw-ms-frage.beantwortet { border-color: var(--linie); background: transparent; display: flex; flex-direction: column; gap: 5px; }
+.pjw-ms-frage-kopf { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; font-size: 13px; color: var(--leise); }
+.pjw-ms-frage-kopf > span { min-width: 0; overflow-wrap: anywhere; }
+.pjw-ms-antwort { font-size: 13.5px; overflow-wrap: anywhere; } .pjw-ms-antwort b { font-weight: 600; }
+.pjw-ms-option.gewaehlt { border-color: var(--gruen); }
+.pjw-ms-frage-warn { font-size: 13px; }
 .pjw-ms-optionen { display: flex; flex-direction: column; gap: 5px; }
 .pjw-ms-option { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 2px 8px; text-align: left; padding: 6px 9px; border: 1px solid var(--linie2);
   border-radius: 6px; background: var(--flaeche); cursor: pointer; font: inherit; color: inherit; }
@@ -2717,7 +2724,8 @@ const TEXTE = {
     e_limit_halt_h: "Ab diesem Verbrauch des Wochenlimits hält die AMW alle Coder an (sauber, mit Zwischenstand) und startet keine Headless-Läufe und Nachbesserungen mehr und sagt dir und dem Lead Bescheid; nach dem Wochenwechsel geht es von selbst weiter. Leer = es gilt der Wert für den ganzen PC (Vorgabe 95); hier zählt nur ein strengerer.", n_projektweg: "Projektweg", pjw_f_ohne_plan_lang: "Noch ohne Feinplan – die Feinplanung startet, wenn der Meilenstein dran ist.", pjw_grob_offen_ms1: "1 Meilenstein offen", pjw_grob_offen_fr1: "1 Frage offen", pjw_f_ohne_plan: "noch ohne Feinplan",
     pjw_bg_titel: "Begleiter", pjw_bg_ph: "Antwort oder Nummer …", pjw_bg_senden: "Senden", pjw_bg_denkt: "denkt …", pjw_bg_kosten: "Bisher {x} $ (Grenze {g} $) · Nummer tippen = Knopf", pjw_bg_angebot: "1 Angebot",
     pjw_bg_bereit: "bereit", pjw_ms_passt: "passt", pjw_ms_passt_ist: "passt", pjw_ms_aendern: "ändern …", pjw_ms_aendern_ph: "Hinweis an den Planer zu {m}, z. B. Reihenfolge oder Größe", pjw_ms_an_planer: "an den Planer",
-    pjw_ms_frage: "Frage des Planers · {x}", pjw_ms_antwort: "Antwort: {o} · {x}", pjw_ms_empfehlung: "Empfehlung", pjw_ok_ms_passt: "{m} passt", pjw_ok_antwort: "Antwort an den Planer", pjw_grob_danach: "danach startet die Feinplanung",
+    pjw_ms_frage: "Frage des Planers · {x}", pjw_ms_antwort: "Antwort: {o} · {x}", pjw_ms_beantwortet_am: "beantwortet {x}", pjw_ms_frage_aendern: "ändern", pjw_ms_frage_warn: "Eine andere Antwort geht als Hinweis an den Planer und betrifft {m}.", pjw_ms_frage_warn_ja: "Der Grobplan ist schon angenommen – eine andere Antwort kann laufende Meilensteine verwerfen oder neu planen lassen.",
+    pjw_ms_frage_rueckfrage: "Antwort {a} durch {n} ersetzen? Der Planer bekommt die neue Antwort als Hinweis.", pjw_ms_frage_ersetzen: "Ersetzen", pjw_ms_empfehlung: "Empfehlung", pjw_ok_ms_passt: "{m} passt", pjw_ok_antwort: "Antwort an den Planer", pjw_grob_danach: "danach startet die Feinplanung",
     pjw_grob_offen: "erst durchsprechen · {x}", pjw_grob_offen_ms: "{n} Meilensteine offen", pjw_grob_offen_fr: "{n} Fragen offen", pjw_h_verlauf: "Verlauf", pjw_h_leitbild: "Leitbild", pjw_h_risiken: "Risiken",
     pjw_h_releases: "Versionshinweise", pjw_h_zeitplan: "Zeitplan", pjw_h_reihenfolge: "Reihenfolge", pjw_h_gesamtplan: "Gesamtplan", pjw_text: "Text", pjw_fassung_k: "Fassung",
     pjw_s_konzept: "Konzept", pjw_s_grob: "Grobplanung", pjw_s_fein: "Feinplanung", pjw_s_umsetzung: "Umsetzung", pjw_s_abschluss: "Abschluss", pjw_wartet_dich: "wartet auf dich",
@@ -3335,7 +3343,8 @@ const TEXTE = {
     e_limit_halt_h: "From this share of the weekly limit, AMW stops all coders (cleanly, with a saved state) and starts no more headless runs or rework and tells you and the lead; after the weekly reset work resumes by itself. Empty = the value for the whole PC applies (default 95); only a stricter value counts here.", n_projektweg: "Project path", pjw_f_ohne_plan_lang: "No detailed plan yet – detailed planning starts when this milestone is next.", pjw_grob_offen_ms1: "1 milestone open", pjw_grob_offen_fr1: "1 question open", pjw_f_ohne_plan: "no detailed plan yet",
     pjw_bg_titel: "Guide", pjw_bg_ph: "Answer or number …", pjw_bg_senden: "Send", pjw_bg_denkt: "thinking …", pjw_bg_kosten: "So far {x} $ (limit {g} $) · type a number = button", pjw_bg_angebot: "1 offer",
     pjw_bg_bereit: "ready", pjw_ms_passt: "fits", pjw_ms_passt_ist: "fits", pjw_ms_aendern: "change …", pjw_ms_aendern_ph: "Note to the planner on {m}, e.g. order or size", pjw_ms_an_planer: "to the planner",
-    pjw_ms_frage: "Planner question · {x}", pjw_ms_antwort: "Answer: {o} · {x}", pjw_ms_empfehlung: "recommended", pjw_ok_ms_passt: "{m} fits", pjw_ok_antwort: "Answer sent to the planner", pjw_grob_danach: "then detailed planning starts",
+    pjw_ms_frage: "Planner question · {x}", pjw_ms_antwort: "Answer: {o} · {x}", pjw_ms_beantwortet_am: "answered {x}", pjw_ms_frage_aendern: "change", pjw_ms_frage_warn: "A different answer goes to the planner as a hint and affects {m}.", pjw_ms_frage_warn_ja: "The rough plan is already accepted – a different answer can discard running milestones or have them replanned.",
+    pjw_ms_frage_rueckfrage: "Replace answer {a} with {n}? The planner gets the new answer as a hint.", pjw_ms_frage_ersetzen: "Replace", pjw_ms_empfehlung: "recommended", pjw_ok_ms_passt: "{m} fits", pjw_ok_antwort: "Answer sent to the planner", pjw_grob_danach: "then detailed planning starts",
     pjw_grob_offen: "talk it through first · {x}", pjw_grob_offen_ms: "{n} milestones open", pjw_grob_offen_fr: "{n} questions open", pjw_h_verlauf: "History", pjw_h_leitbild: "Guiding vision", pjw_h_risiken: "Risks",
     pjw_h_releases: "Release notes", pjw_h_zeitplan: "Schedule", pjw_h_reihenfolge: "Order", pjw_h_gesamtplan: "Overall plan", pjw_text: "Text", pjw_fassung_k: "Version",
     pjw_s_konzept: "Concept", pjw_s_grob: "Rough planning", pjw_s_fein: "Detailed planning", pjw_s_umsetzung: "Delivery", pjw_s_abschluss: "Closing", pjw_wartet_dich: "waiting for you",
@@ -6816,15 +6825,31 @@ function pwGrob(d) {
           const x = feld.value.trim(); if (!x) { feld.focus(); return; } zustand.pwAendern = null;
           pwTun("/api/projektweg/ueberarbeiten", { plan: "grob", text: x, zu: k }, t("pjw_ok_ueberarbeiten")); } }, t("pjw_ms_an_planer"))));
       }
+      const antwortbar = !API && (offenF || f.angenommen);   /* A2513 Punkt 8 (Marcel 14:46): auch nach dem Ja – offene Fragen warten auf dich */
       for (const [q, i] of fragen) {
-        const ant = (f.antworten || {})[String(i)];
-        unten.push(el("div", { class: "pjw-ms-frage" }, el("b", {}, t("pjw_ms_frage", { x: q.frage })),
-          ant ? el("div", { class: "leise" }, t("pjw_ms_antwort", { o: ant, x: q.optionen[ant] || "" }))
-            : el("div", { class: "pjw-ms-optionen" }, Object.entries(q.optionen).map(([o, txt]) => el("button", { type: "button", "data-option": o,
-                class: "pjw-ms-option" + (o === q.empfehlung ? " empfohlen" : ""), disabled: offenF ? null : true,
-                onclick: () => pwTun("/api/projektweg/frage-antwort", { fassung: f.fassung, frage: i, option: o }, t("pjw_ok_antwort")) },
-                el("b", {}, o), el("span", {}, txt), o === q.empfehlung ? el("span", { class: "pjw-ms-empf" }, t("pjw_ms_empfehlung")) : null,
-                o === q.empfehlung && q.grund ? el("span", { class: "sehrleise pjw-ms-grund" }, q.grund) : null)))));
+        /* A2513 Punkt 8 (TL #41683/#41684): offen und beantwortet klar getrennt – beantwortet (an der Zeile oder unter „Fragen“) steht
+           abgesetzt mit Antwort und Datum; „ändern“ zeigt die Optionen mit Warnung, was die Änderung trifft, und fragt vor dem Senden. */
+        const ant = (f.antworten || {})[String(i)], wann = (f.antwort_zeit || {})[String(i)], schl = `${f.fassung}:${i}`;
+        const aendern = ant && zustand.pwFrageAendern === schl;
+        const optionen = () => el("div", { class: "pjw-ms-optionen" }, Object.entries(q.optionen).map(([o, txt]) => el("button", { type: "button", "data-option": o,
+          class: "pjw-ms-option" + (o === q.empfehlung ? " empfohlen" : "") + (o === ant ? " gewaehlt" : ""), disabled: antwortbar && o !== ant ? null : true,
+          onclick: async () => {
+            if (ant && !(await rueckfrage(t("pjw_ms_frage_rueckfrage", { a: ant, n: o }), { ja: t("pjw_ms_frage_ersetzen") }))) return;
+            zustand.pwFrageAendern = null;
+            pwTun("/api/projektweg/frage-antwort", { fassung: f.fassung, frage: i, option: o }, t("pjw_ok_antwort")); } },
+          el("b", {}, o), el("span", {}, txt), o === q.empfehlung ? el("span", { class: "pjw-ms-empf" }, t("pjw_ms_empfehlung")) : null,
+          o === q.empfehlung && q.grund ? el("span", { class: "sehrleise pjw-ms-grund" }, q.grund) : null)));
+        if (!ant) { unten.push(el("div", { class: "pjw-ms-frage", "data-frage": i }, el("b", {}, t("pjw_ms_frage", { x: q.frage })), optionen())); continue; }
+        const datum = wann ? new Date(wann).toLocaleString(gebiet(), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : null;
+        unten.push(el("div", { class: "pjw-ms-frage beantwortet", "data-frage": i },
+          el("div", { class: "pjw-ms-frage-kopf" }, el("span", {}, t("pjw_ms_frage", { x: q.frage })),
+            antwortbar ? el("button", { type: "button", class: "klein-knopf pjw-ms-frage-aendern", onclick: () => { zustand.pwFrageAendern = aendern ? null : schl; pwStand = null; zeige("projektweg", true); } },
+              aendern ? t("abbrechen") : t("pjw_ms_frage_aendern")) : null),
+          el("div", { class: "pjw-ms-antwort" }, el("b", {}, t("pjw_ms_antwort", { o: ant, x: q.optionen[ant] || "" })),
+            datum ? el("span", { class: "sehrleise" }, " · " + t("pjw_ms_beantwortet_am", { x: datum })) : null),
+          aendern ? el("div", { class: "pjw-fehler ruhig pjw-ms-frage-warn" }, t("pjw_ms_frage_warn", { m: k }),
+            f.angenommen ? " " + t("pjw_ms_frage_warn_ja") : "") : null,
+          aendern ? optionen() : null));
       }
       return el("div", { class: "pjw-ms-zeile" + (passt ? " passt" : "") + (mk ? " geaendert" : ""), "data-ms": k },
         el("span", { class: "pjw-nr" }, k),

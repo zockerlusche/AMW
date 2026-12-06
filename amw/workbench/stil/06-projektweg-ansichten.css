@@ -169,6 +169,13 @@
 .pjw-ms-aendern-feld { display: flex; gap: 6px; align-items: flex-start; } .pjw-ms-aendern-feld textarea { flex: 1; min-width: 0; }
 .pjw-ms-frage { padding: 8px 10px; border: 1px solid var(--bernstein); border-radius: 7px; background: var(--bernstein-weich); }
 .pjw-ms-frage > b { display: block; font-size: 13px; margin-bottom: 5px; }
+/* A2513 Punkt 8: beantwortet abgesetzt (ruhig, ohne Bernstein) – offen bleibt bernstein; „ändern“ mit Warnung */
+.pjw-ms-frage.beantwortet { border-color: var(--linie); background: transparent; display: flex; flex-direction: column; gap: 5px; }
+.pjw-ms-frage-kopf { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; font-size: 13px; color: var(--leise); }
+.pjw-ms-frage-kopf > span { min-width: 0; overflow-wrap: anywhere; }
+.pjw-ms-antwort { font-size: 13.5px; overflow-wrap: anywhere; } .pjw-ms-antwort b { font-weight: 600; }
+.pjw-ms-option.gewaehlt { border-color: var(--gruen); }
+.pjw-ms-frage-warn { font-size: 13px; }
 .pjw-ms-optionen { display: flex; flex-direction: column; gap: 5px; }
 .pjw-ms-option { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 2px 8px; text-align: left; padding: 6px 9px; border: 1px solid var(--linie2);
   border-radius: 6px; background: var(--flaeche); cursor: pointer; font: inherit; color: inherit; }
