@@ -29,7 +29,8 @@ class Grund(unittest.TestCase):
     def setUp(self):
         self.ordner = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.ordner.cleanup)
-        u = mock.patch.dict(os.environ, {"AMW_DB": os.path.join(self.ordner.name, "amw.db"), "LOCALAPPDATA": os.path.join(self.ordner.name, "lad")})
+        u = mock.patch.dict(os.environ, {"AMW_DB": os.path.join(self.ordner.name, "amw.db"), "LOCALAPPDATA": os.path.join(self.ordner.name, "lad"),
+                                         "AMW_LAUF_ENDE": ""})   # im Kurztest setzt der äußere Lauf es schon – nie erben
         u.start()
         self.addCleanup(u.stop)
         self.con = db.anlegen(os.environ["AMW_DB"])
