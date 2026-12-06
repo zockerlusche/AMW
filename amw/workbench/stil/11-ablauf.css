@@ -1,0 +1,45 @@
+/* A2564 (TH180 P1, Mockup D2813): Menü „Ablauf“ – Zonen, Zeilen, umbrechende Chips; Agent als Farbrand (gedämpft, je Agent fest). */
+:root {
+  --alf-ag0: #6aa6d9; --alf-ag1: #b58ad6; --alf-ag2: #5fb8a5; --alf-ag3: #c9b25a;
+  --alf-ag4: #d77fa1; --alf-ag5: #d98a6a; --alf-ag6: #8fa8c8; --alf-ag7: #a8b86a;
+}
+:root[data-thema="hell"] {
+  --alf-ag0: #2f6f9a; --alf-ag1: #7a4fa0; --alf-ag2: #2d7f6e; --alf-ag3: #86701a;
+  --alf-ag4: #a3446d; --alf-ag5: #a5532f; --alf-ag6: #4d6a8c; --alf-ag7: #5f7128;
+}
+.alf-kopf { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--leise); margin: 0 0 10px; }
+.alf-kopf b { color: var(--tinte); font-weight: 600; }
+.alf-raster { padding: 6px 14px 12px; }
+.alf-zone { font: 600 12px var(--titel); letter-spacing: .12em; text-transform: uppercase; color: var(--leise); margin: 12px 0 4px;
+  display: flex; align-items: center; gap: 8px; }
+.alf-zone::after { content: ""; flex: 1; border-top: 1px solid var(--linie); order: 9; }
+.alf-zone .alf-zahl { color: var(--sehrleise); }
+.alf-zone .klein-knopf { order: 10; letter-spacing: normal; text-transform: none; }
+.alf-zone.laeuft { color: var(--bernstein); }
+.alf-gelaufen { display: none; }
+.alf-gelaufen.offen { display: block; }
+.alf-zeile { display: flex; flex-wrap: wrap; gap: 8px; padding: 5px 0; align-items: stretch; }
+.alf-zeile + .alf-zeile { border-top: 1px dashed color-mix(in srgb, var(--linie) 60%, transparent); }
+.alf-version { flex: 0 0 64px; display: flex; flex-direction: column; justify-content: center; font: 600 12.5px var(--mono); color: var(--leise); }
+.alf-version small { font: 400 11px var(--text); color: var(--sehrleise); }
+.alf-chip { width: 214px; flex: 0 1 214px; min-width: 0; text-align: left; font: inherit; color: var(--tinte); cursor: pointer;
+  background: var(--flaeche2); border: 1px solid var(--linie); border-left: 4px solid var(--alf-ag); border-radius: 6px;
+  padding: 6px 9px; display: flex; flex-direction: column; gap: 2px; }
+.alf-chip:hover { border-top-color: var(--linie2); border-right-color: var(--linie2); border-bottom-color: var(--linie2); }
+.alf-n { display: flex; align-items: center; gap: 6px; font: 600 12px var(--mono); }
+.alf-n .ref { color: var(--bernstein); }
+.alf-wer { margin-left: auto; font: 600 10.5px var(--titel); letter-spacing: .06em; text-transform: uppercase; color: var(--alf-ag);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55%; }
+.alf-t { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.alf-b { font-size: 11.5px; color: var(--sehrleise); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.alf-chip.gelaufen { opacity: .7; }
+.alf-chip.zurueck { opacity: 1; border-color: var(--rot); border-left-color: var(--alf-ag); background: var(--rot-weich); }
+.alf-chip.zurueck .alf-b { color: var(--rot); }
+.alf-chip.laeuft { border-top-color: color-mix(in srgb, var(--bernstein) 55%, var(--linie));
+  border-right-color: color-mix(in srgb, var(--bernstein) 55%, var(--linie)); border-bottom-color: color-mix(in srgb, var(--bernstein) 55%, var(--linie)); }
+.alf-chip.laeuft .alf-b { color: var(--bernstein); }
+.alf-mehr { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+@media (max-width: 760px) {
+  .alf-chip { flex: 1 1 100%; width: 100%; }
+  .alf-version { flex: 1 1 100%; flex-direction: row; gap: 8px; align-items: baseline; }
+}

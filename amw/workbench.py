@@ -328,6 +328,7 @@ STAND_SICHTEN = {
     "wissen": ("beschluss", "regel", "wortlaut", "notiz", "thema", "thema_fassung"),
     "dokumente": ("dokument", "dokument_version"),
     "releases": ("release",),
+    "ablauf": ("aufgabe", "abhaengigkeit", "pruefung", "lauf", "release", "plan_ereignis"),                          # A2564
     "teamchat": ("nachricht",),
     "nachrichten": ("nachricht",),   # A1844 (TL #28701): neue Nachrichten erscheinen ohne Seitenwechsel; eigenes „gelesen“
                                      # ändert nur empfang und zeichnet die Seite darum nicht neu (Klick und Neuzeichnen kreuzten sich)
@@ -1916,6 +1917,7 @@ def baue_handler(port, token, netz=None):
                     "/api/pause": lambda c, p: daten_pause(c, p),
                     "/api/lauf/ausgabe": lambda c, p: daten_lauf_ausgabe(c, p, q),
                     "/api/zeitplan": lambda c, p: daten_zeitplan(c, p),
+                    "/api/ablauf": lambda c, p: __import__("amw.ablauf_api", fromlist=["ansicht"]).ansicht(c, p),   # A2564 (TH180 P1)
                     "/api/leitstand": lambda c, p: stand.lesen(c, p, "leitstand"),
                     "/api/leitstand_system": lambda c, p: stand.lesen(c, p, "leitstand_system"),   # A2235
                     "/api/begleiter": lambda c, p: __import__("amw.onboarding_agent", fromlist=["begleiter"]).begleiter(c, p),   # A2408

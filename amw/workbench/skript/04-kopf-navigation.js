@@ -106,7 +106,7 @@ async function zuFuerDich() {                                          /* A2371:
 /* A2355 (TH156 Regel 10): Seiten, die beim stillen Neuzeichnen nur Geändertes tauschen (Verfahren aus A2217, 17-leitstand.js).
    Leitstand, Für dich, Wissen und Betrieb (Einstellungen zeichnen im Takt nie neu). Bedingung je Seite: Knöpfe und Zeilen finden ihre Behälter beim Klick (nicht aus dem Neubau
    gemerkt) – sonst zeigte ein neu getauschter Eintrag in eine verworfene Kopie. */
-const STILL_TAUSCHEN = new Set(["start", "fuerdich", "wissen", "betrieb"]);   /* A2371: auch „Für dich“ */
+const STILL_TAUSCHEN = new Set(["start", "fuerdich", "wissen", "betrieb", "ablauf"]);   /* A2371: auch „Für dich“; A2564: Ablauf */
 function zeige(sicht, still = false) {
   if (sicht === "steuerung") return zurSteuerung();                     /* A2018: Adresse #steuerung */
   if (PW_ADRESSEN[sicht]) return pwAdresse(sicht);                      /* A2011: #reihenfolge, #zeitplan, #gesamtplan → Reiter im Projektweg */
@@ -133,7 +133,7 @@ function zeige(sicht, still = false) {
   try { localStorage.setItem(ablage("amw-sicht"), sicht); } catch (e) {}
   if (location.hash !== "#" + sicht) history[still ? "replaceState" : "pushState"](null, "", "#" + sicht);   /* Zurück-Knopf */
   kzKnopf();                                                            /* A2014: „Alle Projekte“ im Kopf nur in der Gesamtsicht */
-  const sichten = ({ projekte: sichtProjekte, start: sichtStart, fuerdich: sichtFuerDich, nachrichten: sichtNachrichten, fragen: sichtFragen, planung: sichtPlanung, projektweg: sichtProjektweg, verlauf: sichtVerlauf, arbeit: sichtArbeit, teamchat: sichtTeamchat, runde: sichtRunde, wissen: sichtWissen, themen: sichtThemen, termine: sichtTermine, dokumente: sichtDokumente, ergebnisse: sichtDokumente, betrieb: sichtBetrieb, releases: sichtReleases, einstellungen: sichtEinstellungen, neu: sichtNeuesProjekt });   /* A2407: #neu = Seite „Neues Projekt“ */
+  const sichten = ({ projekte: sichtProjekte, start: sichtStart, fuerdich: sichtFuerDich, nachrichten: sichtNachrichten, fragen: sichtFragen, planung: sichtPlanung, projektweg: sichtProjektweg, verlauf: sichtVerlauf, arbeit: sichtArbeit, teamchat: sichtTeamchat, runde: sichtRunde, wissen: sichtWissen, themen: sichtThemen, termine: sichtTermine, dokumente: sichtDokumente, ergebnisse: sichtDokumente, betrieb: sichtBetrieb, ablauf: sichtAblauf, releases: sichtReleases, einstellungen: sichtEinstellungen, neu: sichtNeuesProjekt });   /* A2407: #neu = Seite „Neues Projekt“ */
   const sichtFn = sichten[sicht] || sichtStart;
   const fertig = tauschen ? lsStillTauschen(sichtFn) : sichtFn();
   if (!still) { $("#inhalt").scrollTop = 0; return fertig; }
