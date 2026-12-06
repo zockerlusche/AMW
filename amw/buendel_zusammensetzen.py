@@ -43,16 +43,106 @@ TEXT = (".md", ".txt", ".json")                           # Doku nennt Befehle, 
 
 # --- Abgenommene Pakete -------------------------------------------------------------------------------------------------------
 
+# A2523 (CCamwTL #41481/#41504): kandidaten()/in_main() riefen je Dienst-Runde (jede Minute) Dutzende git-Prozesse auf – P3 28 s,
+# in_main zusammen 50 s, die Aufsicht-Runde 55–254 s. Die Ergebnisse hängen nur am Stand des Repos (main und Tags) und am Paket-Stand:
+# gemerkt je (Repo, Stand, Frage), neu gerechnet nur, wenn sich main oder ein Tag bewegt hat. Den Stand liest git_stand ohne git-Aufruf.
+_GEMERKT = {}
+_GEMERKT_HOECHSTENS = 20000
+
+
+def _git_ordner(repo):
+    """(gitdir, commondir) des Repos – auch in einer Arbeitskopie (.git als Datei, commondir). None: kein Repo."""
+    g = os.path.join(repo, ".git")
+    if os.path.isfile(g):
+        with open(g, encoding="utf-8") as f:
+            z = f.read().strip()
+        if not z.startswith("gitdir:"):
+            return None
+        g = z.split(":", 1)[1].strip()
+        g = g if os.path.isabs(g) else os.path.join(repo, g)
+    if not os.path.isdir(g):
+        return None
+    c = os.path.join(g, "commondir")
+    if os.path.isfile(c):
+        with open(c, encoding="utf-8") as f:
+            ziel = f.read().strip()
+        return g, os.path.normpath(ziel if os.path.isabs(ziel) else os.path.join(g, ziel))
+    return g, g
+
+
+def git_stand(repo):
+    """A2523: (main-SHA, Zeitstempel der Tags, Zeitstempel von packed-refs) aus den Dateien unter .git – ohne git-Prozess.
+    None: unbekannt (dann wird nichts gemerkt)."""
+    try:
+        o = _git_ordner(repo) if repo else None
+        if not o:
+            return None
+        common = o[1]
+        sha = None
+        lose = os.path.join(common, "refs", "heads", "main")
+        if os.path.isfile(lose):
+            with open(lose, encoding="utf-8") as f:
+                sha = f.read().strip()
+        else:
+            gepackt = os.path.join(common, "packed-refs")
+            if os.path.isfile(gepackt):
+                with open(gepackt, encoding="utf-8") as f:
+                    sha = next((z.split(" ", 1)[0] for z in f if z.rstrip().endswith(" refs/heads/main")), None)
+        if not sha or not re.fullmatch(r"[0-9a-f]{40,64}", sha):
+            return None
+
+        def zeit(x):
+            try:
+                return os.stat(x).st_mtime_ns
+            except OSError:
+                return 0
+        return sha, zeit(os.path.join(common, "refs", "tags")), zeit(os.path.join(common, "packed-refs"))
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
+def _merken(art, repo, frage, rechnen):
+    """Ergebnis von rechnen() je (art, Repo, Stand, frage); rechnen() wirft _NichtMerken → Ergebnis gilt nur dieses Mal."""
+    stand = git_stand(repo)
+    if stand is None:
+        try:
+            return rechnen()
+        except _NichtMerken as e:
+            return e.ergebnis
+    k = (art, os.path.normcase(os.path.abspath(repo)), stand, frage)
+    if k in _GEMERKT:
+        return _GEMERKT[k]
+    try:
+        v = rechnen()
+    except _NichtMerken as e:
+        return e.ergebnis
+    if len(_GEMERKT) >= _GEMERKT_HOECHSTENS:
+        _GEMERKT.clear()
+    _GEMERKT[k] = v
+    return v
+
+
+class _NichtMerken(Exception):
+    """Ein Ergebnis, das nicht gemerkt wird (git nicht erreichbar, Zeitüberschreitung)."""
+    def __init__(self, ergebnis=None):
+        super().__init__()
+        self.ergebnis = ergebnis
+
+
 def auf_main(repo, sha):
-    """Liegt `sha` auf main im Projekt-Repo? True | False | None (unbekannt: kein Repo, kein Commit dieses Namens)."""
+    """Liegt `sha` auf main im Projekt-Repo? True | False | None (unbekannt: kein Repo, kein Commit dieses Namens).
+    A2523: gemerkt je Stand von main."""
     if not repo or not sha:
         return None
-    try:
-        r = subprocess.run(["git", "-C", repo, "merge-base", "--is-ancestor", sha, "main"], capture_output=True, timeout=30,
-                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    except (OSError, subprocess.SubprocessError):
-        return None
-    return {0: True, 1: False}.get(r.returncode)
+
+    def rechnen():
+        try:
+            r = subprocess.run(["git", "-C", repo, "merge-base", "--is-ancestor", sha, "main"], capture_output=True, timeout=30,
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        except (OSError, subprocess.SubprocessError):
+            raise _NichtMerken(None) from None
+        return {0: True, 1: False}.get(r.returncode)
+    return _merken("auf_main", repo, sha, rechnen)
 
 
 def _in_versionen(con, pid):
@@ -92,8 +182,8 @@ def kandidaten(con, pid):
     from . import arbeitspaket, mergeliste
     aus = []
     versionen, repo = None, None
-    for a in con.execute("SELECT id, titel, agent, status, beleg FROM aufgabe WHERE projekt_id = ? AND status <> 'verworfen' ORDER BY id",
-                         (pid,)).fetchall():
+    for a in con.execute("SELECT id, titel, agent, status, beleg FROM aufgabe WHERE projekt_id = ? AND status <> 'verworfen'"
+                         " AND coalesce(einstufung, '') <> 'geparkt' ORDER BY id", (pid,)).fetchall():   # A2523: geparkte nicht
         if a["status"] == "fertig":
             if not _gruen(con, pid, a["id"]):                    # schnell: die meisten fertigen haben keine grüne letzte Prüfung
                 continue
@@ -146,6 +236,10 @@ def in_main(repo, kopf):
     "version": "x.y.z" | None} oder None (nicht oder nur teilweise in main, kein Repo)."""
     if not repo or not kopf:
         return None
+    return _merken("in_main", repo, kopf, lambda: _in_main(repo, kopf))      # A2523: je Stand von main und Tags
+
+
+def _in_main(repo, kopf):
     try:
         rc, basis, _ = _lauf(repo, None, "merge-base", "main", kopf, ok=None)
         if rc or not basis:
@@ -169,7 +263,7 @@ def in_main(repo, kopf):
                 return {"sha": _lauf(repo, None, "rev-list", "-n", "1", t.strip())[1], "version": m.group(1)}
         return {"sha": treffer, "version": None}
     except (OSError, subprocess.SubprocessError, buendel.BuendelFehler):
-        return None
+        raise _NichtMerken(None) from None
 
 
 PAKET_TEST = re.compile(r"tests/test_a\d{4}[^/]*\.py")
