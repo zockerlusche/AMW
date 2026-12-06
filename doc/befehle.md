@@ -1315,9 +1315,10 @@ usage: amw lauf [-h] [--warten] [--hoechstens HOECHSTENS] [--frist FRIST]
                 [--dauer DAUER] [--braucht-gb GB] [--braucht-vram-gb GB]
                 [--braucht-platte-gb GB] [--beschreibung BESCHREIBUNG]
                 [--rezept REZEPT] [--leicht] [--schwer] [--dauerlauf]
-                [--schirm] [--trotzdem GRUND] [--gpu] [--aufgabe AUFGABE]
-                [--rc RC] [--ergebnis ERGEBNIS] [--abgebrochen]
-                [--grenze GRENZE] [--von VON] [--projekt PROJEKT]
+                [--schirm] [--nacht] [--trotzdem GRUND] [--gpu]
+                [--aufgabe AUFGABE] [--rc RC] [--ergebnis ERGEBNIS]
+                [--abgebrochen] [--grenze GRENZE] [--von VON]
+                [--projekt PROJEKT]
                 {start,ende,liste,vorziehen,zeige,warte,ausfuehren,fehlalarm}
                 [id]
 
@@ -1358,6 +1359,9 @@ options:
                         schweren Lauf, die Grenze wird vorgemerkt, der Dienst
                         passt auf, dass er sie hält
   --schirm
+  --nacht               ausfuehren: ein schwerer Lauf ohne die Tages-Frist
+                        (kurztest_min) – startet erst nachts (KI-Fenster,
+                        sonst 22–06 Uhr; A2531)
   --trotzdem GRUND      start/ausfuehren: Gesamtlauf auch auf einem Stand,
                         dessen Versions-Commit die Release-Kette nicht
                         ausliefert
