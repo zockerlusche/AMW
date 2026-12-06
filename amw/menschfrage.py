@@ -95,8 +95,9 @@ def planer_grenze_fragen(con, pid):
     usd, neu = planer.heute_usd(con, pid), round(grenze * 2, 2)
     wartet = sorted(t for t in planer._wartet(con, pid) if t is not None)
     themen = ", ".join(f"TH{t}" for t in wartet) or "–"
-    return stellen(con, pid, PLANER_GRENZE, f"Planer: Tagesgrenze {grenze:g} $ erreicht ({usd:.2f} $) – heute weiter?",
-                   [("A", f"Grenze heute auf {neu:g} $ – die wartenden Planer laufen gleich weiter"),
+    de = lambda x, f: format(x, f).replace(".", ",")      # noqa: E731 – Texte der AMW an den Menschen: deutsches Zahlenformat
+    return stellen(con, pid, PLANER_GRENZE, f"Planer: Tagesgrenze {de(grenze, 'g')} $ erreicht ({de(usd, '.2f')} $) – heute weiter?",
+                   [("A", f"Grenze heute auf {de(neu, 'g')} $ – die wartenden Planer laufen gleich weiter"),
                     ("B", "Morgen weiter – die AMW plant morgen selbst")],
                    "A", f"Es warten {len(wartet)} Planer ({themen}); ohne sie wartet die Planung bis morgen.",
                    daten={"tag": tag, "grenze": grenze, "neu": neu})
