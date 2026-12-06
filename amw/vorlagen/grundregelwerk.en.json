@@ -73,7 +73,7 @@
      "warum": "Direct queries bypass rights, checks and project boundaries, read outdated copies and cost many tokens; own SQL mistakes led to wrong conclusions. What is missing becomes a command – for all projects."},
     {"nr": "G22", "gruppe": "C", "titel": "Recursive delete only when safeguarded",
      "text": "Delete recursively (rm -rf, Remove-Item -Recurse) only with a fixed path or a safeguarded variable: in bash ${VAR:?}, in PowerShell check the variable for empty first. Applies in addition to G14.",
-     "warum": "If the variable is empty, the command deletes in the wrong place. For an unsafeguarded recursive delete Claude Code asks again despite the permission and refuses after the deadline – the work then stands still."},
+     "warum": "If the variable is empty, the command deletes in the wrong place. An unsafeguarded recursive delete needs another confirmation despite the permission and is refused after the deadline – the work then stands still."},
     {"nr": "W1", "gruppe": "W", "wahlweise": true, "titel": "Public texts neutral",
      "text": "No names of people, customers or internal matters in the repository, docs, pictures or commit details.",
      "erfahrung": "Names in a public changelog and in the details of a commit had to be removed afterwards."},

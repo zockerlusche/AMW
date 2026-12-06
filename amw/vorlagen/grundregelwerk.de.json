@@ -73,7 +73,7 @@
      "warum": "Direkte Abfragen umgehen Rechte, Prüfungen und Projekt-Grenzen, lesen veraltete Kopien und kosten viele Tokens; eigene SQL-Fehler führten zu falschen Schlüssen. Was fehlt, wird ein Befehl – für alle Projekte."},
     {"nr": "G22", "gruppe": "C", "titel": "Rekursiv löschen nur abgesichert",
      "text": "Rekursiv löschen (rm -rf, Remove-Item -Recurse) nur mit festem Pfad oder abgesicherter Variable: in bash ${VAR:?}, in PowerShell die Variable vorher auf leer prüfen. Gilt zusätzlich zu G14.",
-     "warum": "Ist die Variable leer, löscht der Befehl am falschen Ort. Claude Code fragt bei einem ungesicherten rekursiven Löschen trotz Freigabe nach und lehnt nach der Frist ab – die Arbeit steht dann still."},
+     "warum": "Ist die Variable leer, löscht der Befehl am falschen Ort. Ein ungesichertes rekursives Löschen muss der Agent trotz Freigabe noch einmal bestätigen lassen, nach der Frist wird es abgelehnt – die Arbeit steht dann still."},
     {"nr": "W1", "gruppe": "W", "wahlweise": true, "titel": "Öffentliche Texte neutral",
      "text": "In Repository, Doku, Bildern und Commit-Angaben keine Namen von Personen, Kunden oder internen Vorgängen.",
      "erfahrung": "Namen in einem öffentlichen Änderungsprotokoll und in den Angaben eines Commits mussten nachträglich entfernt werden."},
