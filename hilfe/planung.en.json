@@ -54,6 +54,10 @@
    "When an agent starts a run for one of its tasks that has not started yet, AMW sets it to “running” – the task comes from the run (`--aufgabe`), from “A1234” in the description or from the branch (a1234, a1234-2). If the task is waiting for someone, or the agent is already working on another piece, everything stays as it is. To switch it off: Settings › Project › Automatic planning."
   ],
   [
+   "Who creates new milestones?",
+   "New milestones come through rough planning. If the lead or an agent creates one (`amw bogen neu`), it is a proposal: it stands in the rough plan and only counts once you release it. You create milestones directly."
+  ],
+  [
    "Who closes a milestone when everything is done?",
    "When all tasks of a planned or active milestone are done (or dropped), its card shows “All tasks are done – close the milestone?” and the lead gets one notice; “Close” is under “More … · For the lead”. With Settings › Project › “Milestone done” set to “automatic”, AMW closes it itself. If a version is mandatory and none is recorded yet, it stays a suggestion with that reason. If a milestone ends with a judgement – its acceptance is a demo, a report, a trial or anything more than “all packages done” –, AMW never closes it itself, not even with “automatic”. Once all packages are done it is **ready for acceptance**: AMW writes the closing report, and the lead and the co-developer (or you, if you approve) get one notice. It is done only with the yes to the closing (Planning › Milestones › “Yes – confirm report” or `amw bogen freigeben N --art abschluss`). If new packages are added afterwards it is open again; once they are done, AMW reports it again with a new report."
   ],

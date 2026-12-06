@@ -54,6 +54,10 @@
    "Startet ein Agent einen Lauf zu einer seiner Aufgaben, die noch nicht begonnen hat, setzt die AMW sie auf „läuft“ – die Aufgabe kommt aus dem Lauf (`--aufgabe`), aus „A1234“ in der Beschreibung oder aus dem Zweig (a1234, a1234-2). Wartet die Aufgabe auf jemanden oder läuft beim Agenten schon ein anderes Stück, bleibt alles, wie es ist. Abschalten: Einstellungen › Projekt › Planung automatisch."
   ],
   [
+   "Wer legt neue Meilensteine an?",
+   "Neue Meilensteine entstehen über die Grobplanung. Legt der Lead oder ein Agent einen an (`amw bogen neu`), ist es ein Vorschlag: Er steht im Grobplan und gilt erst mit deiner Grob-Freigabe. Du selbst legst direkt an."
+  ],
+  [
    "Wer schließt einen Meilenstein ab, wenn alles fertig ist?",
    "Sind alle Aufgaben eines geplanten oder aktiven Meilensteins fertig (oder verworfen), steht in seiner Karte „Alle Aufgaben sind fertig – Meilenstein abschließen?“, und der Lead bekommt einmal eine Meldung; „Abschließen“ steht unter „Mehr … · Für den Lead“. Mit Einstellungen › Projekt › „Meilenstein fertig“ auf „automatisch“ schließt die AMW ihn selbst ab. Ist eine Version Pflicht und noch keine eingetragen, bleibt es beim Vorschlag mit diesem Grund. Endet ein Meilenstein mit einem Urteil – seine Abnahme ist eine Vorführung, ein Bericht, eine Probe oder sonst mehr als „alle Pakete fertig“ –, schließt die AMW ihn nie selbst, auch nicht mit „automatisch“. Sind alle Pakete fertig, steht er auf **bereit zur Abnahme**: Die AMW erstellt den Abschlussbericht, und Lead und Co-Entwickler (bzw. du, wenn du freigibst) bekommen einmal eine Meldung. Fertig wird er erst mit dem Ja zum Abschluss (Planung › Meilensteine › „Ja – Bericht bestätigen“ oder `amw bogen freigeben N --art abschluss`). Kommen danach neue Pakete dazu, ist er wieder offen; sind sie fertig, meldet die AMW ihn mit einem neuen Bericht noch einmal."
   ],
