@@ -181,8 +181,15 @@ function pwFragenIn(d, i) {                    /* Paket im laufenden Meilenstein
   const aktiv = new Set(d.umsetzung.meilensteine.map(m => m.bogen)), dran = Math.min(pwDranNr(d), 3);
   return d.fragen.filter(f => f.bogen ? (aktiv.has(f.bogen) ? 3 : 2) === i : i === dran);
 }
+/* A2519: gesendeter Text ist keine offene Eingabe mehr – sonst hielte der stille Tausch das Feld (und seine Karte) fest */
+function pwGesendetLeeren(daten) {
+  const werte = Object.values(daten || {}).filter(v => typeof v === "string");
+  for (const f of document.querySelectorAll("#inhalt textarea"))                       /* gesendet wird nur aus Textfeldern */
+    if (f.value.trim() && werte.some(v => v.includes(f.value.trim()))) { f.value = ""; f.defaultValue = ""; }
+}
 async function pwTun(weg, daten, ok) {
   return einmalTun(weg + JSON.stringify(daten), async () => { const r = await schicken(weg, daten) || {};
+    pwGesendetLeeren(daten);
     const fehlt = r.ja_fehlt ? (Array.isArray(r.ja_fehlt) ? r.ja_fehlt.join(", ") : r.ja_fehlt) : null;
     toast(fehlt ? t("pjw_ja_fehlt", { x: fehlt }) : ok); zustand.pwFenster = null; zeige("projektweg", true); return r; });
 }

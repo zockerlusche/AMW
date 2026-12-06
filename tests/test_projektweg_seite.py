@@ -876,9 +876,12 @@ class SeiteBestand(Rundgang):
         with db.schreiben(self.con):                                         # eine echte Änderung: jetzt wird neu gezeichnet
             self.con.execute("UPDATE aufgabe SET status = 'fertig', beleg = 'x', fertig_utc = ? WHERE bogen_id = ? AND status != 'fertig'",
                              (db.jetzt(), self.neu))
+        wert = self.tab.js("document.querySelector('.pjw-schritt[data-schritt=umsetzung] .pjw-wert').innerText")
         self.tab.js("window._fertig = 0; zeige('projektweg', true).then(() => window._fertig = 1)")
         self.warten("window._fertig === 1")
-        self.assertFalse(self.tab.js("window._seite === document.querySelector('.pjw-seite')"))
+        # A2519 (TH156 Regel 12): die Änderung ist zu sehen, die Seite selbst bleibt dasselbe Element – getauscht wird nur Geändertes
+        self.warten(f"document.querySelector('.pjw-schritt[data-schritt=umsetzung] .pjw-wert').innerText !== {wert!r}")
+        self.assertTrue(self.tab.js("window._seite === document.querySelector('.pjw-seite')"))
 
     def test_rundgang(self):
         for g, th in (("pc", "hell"), ("handy", "dunkel")):
