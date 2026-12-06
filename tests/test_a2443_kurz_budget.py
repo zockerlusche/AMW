@@ -23,8 +23,9 @@ PFADE = dict(testlauf.module(WURZEL))
 
 class Budget(unittest.TestCase):
     def setUp(self):
-        self.voll, nichts = testlauf.kurz_plan(["amw/testlauf.py"], WURZEL)             # ohne Budget: alle Treffer wie bisher
-        self.assertEqual(nichts, [])
+        self.voll, nichts = testlauf.kurz_plan(["amw/testlauf.py"], WURZEL)             # ohne Budget: alle Treffer wie bisher …
+        self.assertTrue(all(testlauf.ist_browser(PFADE[n]) for n in nichts))             # … außer den Browser-Modulen (A2459)
+        self.browser = nichts
         self.direkt = set(testlauf.IMMER) | {"test_testlauf"}
         self.dauern = {n: (1.0 if n in self.direkt else 10.0) for n in PFADE}            # gemessene Dauern als Attrappe
 
@@ -34,7 +35,7 @@ class Budget(unittest.TestCase):
         self.assertTrue(set(testlauf.IMMER) <= set(namen))
         self.assertLessEqual(sum(self.dauern[n] for n in namen), 60)
         self.assertTrue(weg)                                                             # testlauf laden fast alle – zu viel
-        self.assertEqual(sorted(set(namen) | set(weg)), self.voll)                       # nichts still weggelassen
+        self.assertEqual(sorted(set(namen) | set(weg)), sorted(set(self.voll) | set(self.browser)))   # nichts still weggelassen
         self.assertFalse(set(namen) & set(weg))
 
     def test_schnellste_treffer_zuerst(self):
@@ -71,7 +72,7 @@ class Budget(unittest.TestCase):
 
     def test_randdatei_unveraendert_alle_treffer(self):
         namen, weg = testlauf.kurz_plan(["amw/grobplan.py"], WURZEL, dauern={}, budget_s=300, prozesse=4)
-        self.assertEqual(weg, [])
+        self.assertTrue(all(testlauf.ist_browser(PFADE[n]) for n in weg))                # A2459: nur Browser-Module fehlen
         self.assertEqual(namen, testlauf.kurz_auswahl(["amw/grobplan.py"], WURZEL))
 
     def test_neue_testdatei_ist_direkt(self):
