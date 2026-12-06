@@ -684,9 +684,9 @@ def projekt_einstellen(con, pid, von, **werte):
             if k == "klick_nacht":                       # A2360: voller Klick-Test in der Nacht ab HH:MM (Ortszeit), „aus“, leer = 02:00
                 v = str(v or "").strip()
                 if v and v != "aus" and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", v):
-                    raise AmwFehler("klick_nacht: HH:MM vor 07:00, z. B. 02:00, oder aus")
-                if v and v != "aus" and v >= "07:00":
-                    raise AmwFehler("klick_nacht: vor 07:00 – um 07:00 geht die Meldung an den Lead")
+                    raise AmwFehler("klick_nacht: HH:MM vor 06:00, z. B. 02:00, oder aus")
+                if v and v != "aus" and v >= "06:00":            # A2459: ab 06:00 haben die Tagesläufe Vorrang
+                    raise AmwFehler("klick_nacht: vor 06:00 – ab 06:00 haben die Tagesläufe Vorrang")
                 if v:
                     e[k] = v
                 else:

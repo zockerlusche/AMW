@@ -10,6 +10,9 @@ unbemerkt bricht, rechnet die AMW einmal je Nacht den ganzen Gesamtlauf auf main
   Lauf-Schlange wie jeder Gesamtlauf (buendel.gesamtlauf_rechnen ohne Klick-Basis), in einem eigenen Faden – die Dienst-Runde wartet nie.
 - Ergebnis: Ereignis klick_nacht {datum, sha, lauf, rc, rot: [{modul, zeile}], wackler}. Rote Module gehen ab MORGEN als EINE
   Meldung an den Lead – Module mit ihrer Fehlerzeile, als Fix-Paket zu planen. Grün: nur das Ereignis.
+- A2459 (B3000, Marcel 06.12.): ab ENDE (06:00) haben die Tagesläufe Vorrang. Der Nachtlauf startet dann nicht mehr; steht er noch
+  in der Schlange, startet er nicht; rechnet er, endet er an der Frist (rc 124) und nennt den Stand – Ereignis „ende“ {gerechnet,
+  gesamt}; die Meldung am Morgen sagt, wie weit er kam.
 """
 import datetime
 import json
@@ -21,6 +24,9 @@ from . import db, kern
 
 ART = "klick_nacht"
 NACHT, MORGEN = "02:00", "07:00"
+ENDE = "06:00"                                           # A2459: ab hier haben die Tagesläufe Vorrang
+RC_FRIST = 124
+STAND = re.compile(r"^\[(\d+)/(\d+)\] ", re.M)
 LIEGEN_H = 3                                             # ein Nachtlauf ohne Ergebnis, älter als das und ohne Faden: Dienst starb dabei
 _FADEN: dict = {"faden": None}
 FEHLER = re.compile(r"^(?:FAIL|ERROR): (\w+) \((?:[\w.]*?\.)?(test_\w+)\.")
@@ -89,7 +95,7 @@ def _versuch(con, pid, jetzt):
     if not an(con, pid):
         return None
     uhr, start = jetzt.strftime("%H:%M"), str(_wahl(con, pid, "klick_nacht") or NACHT)
-    if not (start <= uhr < MORGEN):
+    if not (start <= uhr < ENDE):                        # A2459: ab ENDE startet keiner mehr (auch kein zweiter Versuch)
         return None
     nacht = [e for e in _ereignisse(con, pid) if e.get("datum") == _nacht(jetzt)]
     if not nacht:
@@ -146,7 +152,8 @@ def rechnen(con, pid, jetzt=None, warte=None):
         e["sha"] = sha.strip()
         with db.schreiben(con):                          # A2391: mit sha findet ein Neustart den Lauf über seinen Titel
             con.execute("UPDATE plan_ereignis SET text = ? WHERE id = ?", (json.dumps(e, ensure_ascii=False), eid))
-        rc, lid, grund = buendel.gesamtlauf_rechnen(con, pid, ziel, e["sha"], titel(e["sha"]), None, warte, klick_basis=None)
+        rc, lid, grund = buendel.gesamtlauf_rechnen(con, pid, ziel, e["sha"], titel(e["sha"]), None, warte, klick_basis=None,
+                                                    ende_ts=ende_ts(jetzt))
         e.update(rc=rc, lauf=lid, fehler=grund)
         if lid and rc not in (None, 0):
             l = con.execute("SELECT * FROM lauf WHERE id = ?", (lid,)).fetchone()
@@ -154,6 +161,8 @@ def rechnen(con, pid, jetzt=None, warte=None):
                 with open(laufdienst.ergebnis_pfad(l), encoding="utf-8", errors="replace") as f:
                     text = f.read()
                 e["rot"], e["wackler"] = rote_module(text), testlauf.wackler(text)
+                if rc == RC_FRIST:                       # A2459: um ENDE beendet – wie weit kam er?
+                    e["ende"] = stand(text)
             except OSError as x:
                 e["fehler"] = f"Ausgabe nicht lesbar: {x}"
     except Exception as x:                               # noqa: BLE001 – im Ereignis, der Lead sieht es morgens
@@ -171,17 +180,23 @@ def melden(con, pid, jetzt=None):
     for e in reversed(_ereignisse(con, pid)):
         if e.get("gemeldet") or e.get("rc") is None and not e.get("fehler"):
             return None                                  # schon gemeldet oder rechnet noch
-        if not e.get("rot") and not e.get("fehler"):
+        if not e.get("rot") and not e.get("fehler") and not e.get("ende"):
             return None                                  # grün: kein Wort
         lead = kern.lead(con, pid)
         if not lead:
             return None
-        if e.get("rot"):
+        g = e.get("ende") or {}
+        bis = (f"Um {ENDE} beendet – Tagesläufe haben Vorrang: {g.get('gerechnet', 0)} von {g.get('gesamt', 0)} Modulen gerechnet,"
+               f" {max(0, g.get('gesamt', 0) - g.get('gerechnet', 0))} nicht gelaufen (L{e.get('lauf')})." if g else "")
+        if g and not e.get("rot"):                       # A2459
+            kurz = f"Klick-Test der Nacht um {ENDE} beendet: {g.get('gerechnet', 0)} von {g.get('gesamt', 0)} Modulen gerechnet"
+            text = bis + " Rot war bis dahin nichts."
+        elif e.get("rot"):
             kurz = f"Klick-Test der Nacht: {len(e['rot'])} Modul{'e' if len(e['rot']) != 1 else ''} rot – bitte als Fix-Paket planen"
             text = (f"Voller Klick-Test auf main@{(e.get('sha') or '')[:8]} (L{e.get('lauf')}): diese Module sind rot – auch bei der"
                     " Wiederholung im selben Lauf:\n" + "\n".join(f"- {r['modul']}: {r['zeile']}" for r in e["rot"])
                     + (f"\n\nWackelten (erst rot, dann grün): {', '.join(e['wackler'])}" if e.get("wackler") else "")
-                    + f"\n\nAusgabe beim Lauf L{e.get('lauf')}.")
+                    + f"\n\nAusgabe beim Lauf L{e.get('lauf')}." + (f"\n{bis}" if bis else ""))
         else:
             kurz = "Klick-Test der Nacht lief nicht"
             text = f"{e['fehler']}" + (f" (L{e['lauf']})" if e.get("lauf") else "") + "".join(
@@ -193,6 +208,81 @@ def melden(con, pid, jetzt=None):
                         (json.dumps(dict(_ohne(e), gemeldet=True), ensure_ascii=False), e["id"]))
         return kurz
     return None
+
+
+def ende_ts(jetzt):
+    """A2459: ENDE (06:00 Ortszeit) der Nacht, zu der `jetzt` gehört, als time.time()-Sekunden (die Nacht beginnt am Abend davor)."""
+    h, m = (int(x) for x in ENDE.split(":"))
+    tag = jetzt + datetime.timedelta(days=1) if jetzt.hour >= 12 else jetzt
+    return tag.replace(hour=h, minute=m, second=0, microsecond=0).timestamp()
+
+
+def stand(text):
+    """A2459: {gerechnet, gesamt} aus der Ausgabe eines an der Frist beendeten Laufs (Zeilen „[k/n] modul …“)."""
+    z = [(int(a), int(b)) for a, b in STAND.findall(text or "")]
+    return {"gerechnet": len(z), "gesamt": max((b for _, b in z), default=0)}
+
+
+# --- A2459 (B3000 Punkt 3, B3001 / KR14 neu, Marcel 06.12. 06:16): erledigte Paket-Tests werden gelöscht --------------------------
+# Ein Paket-Test tests/test_aNNNN_*.py ist Temporäres zum Bauen und Testen: sobald sein Paket fertig (live) ist und LOESCHEN_NAECHTE
+# Nachtläufe auf einem Stand mit dieser Datei grün für ihn waren, entfernt die AMW ihn im Nacht-Bündel (buendel_auslieferung,
+# git rm, eigener Commit, Protokoll mit Namen und Größe). In Git bleibt er (Geschichte). Was ein anderer Test oder ein Modul der AMW
+# beim Namen nennt (Import, Wächter-Liste), bleibt. Kein Archiv-Ordner.
+LOESCHEN_NAECHTE = 3
+PAKET_TEST = re.compile(r"^test_a(\d{3,4})_\w+\.py$")
+
+
+def _hat(wurzel):
+    import subprocess
+
+    def hat(sha, pfad):
+        r = subprocess.run(["git", "-C", wurzel, "cat-file", "-e", f"{sha}:{pfad}"], capture_output=True, stdin=subprocess.DEVNULL,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), timeout=60)
+        return r.returncode == 0
+    return hat
+
+
+def _genannt(wurzel, namen):
+    """Die Namen aus `namen`, die eine andere Datei unter amw/ oder tests/ nennt."""
+    texte = []
+    for ordner in ("amw", "tests"):
+        for wo, dirs, dateien in os.walk(os.path.join(wurzel, ordner)):
+            dirs[:] = [d for d in dirs if not d.startswith((".", "__"))]
+            for f in dateien:
+                if f.endswith((".py", ".json", ".txt")):
+                    try:
+                        with open(os.path.join(wo, f), encoding="utf-8", errors="replace") as d:
+                            texte.append((f[:-3] if f.endswith(".py") else f, d.read()))
+                    except OSError:
+                        continue
+    return {n for n in namen if any(n in t for f, t in texte if f != n)}
+
+
+def paket_tests_reif(con, pid, wurzel, hat=None):
+    """A2459 (B3001): die Paket-Tests (Modulnamen, sortiert), die jetzt gelöscht werden."""
+    from . import nummern
+    ordner = os.path.join(wurzel, "tests")
+    kandidaten = {}
+    for f in sorted(os.listdir(ordner)) if os.path.isdir(ordner) else []:
+        m = PAKET_TEST.match(f)
+        if m:
+            try:
+                kandidaten[f[:-3]] = nummern.zu_id(con, pid, "A", int(m.group(1)))
+            except (kern.AmwFehler, ValueError):
+                continue
+    fertig = {r[0] for r in con.execute("SELECT id FROM aufgabe WHERE projekt_id = ? AND status = 'fertig'", (pid,))}
+    kandidaten = {n: a for n, a in kandidaten.items() if a in fertig}
+    naechte = [e for e in _ereignisse(con, pid) if e.get("sha") and e.get("rc") in (0, 1)]   # 124 (um 06:00 beendet) zählt nicht
+    hat = hat or _hat(wurzel)
+    gruen = {}
+    for n in kandidaten:
+        for e in naechte:
+            if gruen.get(n, 0) >= LOESCHEN_NAECHTE:
+                break
+            if n not in {r.get("modul") for r in e.get("rot") or []} and hat(e["sha"], f"tests/{n}.py"):
+                gruen[n] = gruen.get(n, 0) + 1
+    reif = {n for n in kandidaten if gruen.get(n, 0) >= LOESCHEN_NAECHTE}
+    return sorted(reif - _genannt(wurzel, reif))
 
 
 def _ohne(e):

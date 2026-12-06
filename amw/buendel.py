@@ -529,12 +529,15 @@ def nach_rot(con, pid, befehl, ohne=None):
     return None
 
 
-def gesamtlauf_rechnen(con, pid, ziel, sha, titel, aufgabe, warte=None, frist_s=None, klick_basis: "str | None" = KLICK_BASIS, nur_module=None):
+def gesamtlauf_rechnen(con, pid, ziel, sha, titel, aufgabe, warte=None, frist_s=None, klick_basis: "str | None" = KLICK_BASIS, nur_module=None,
+                       ende_ts=None):
     """A2123 (aus _lauf_und_meldung): der Gesamtlauf (gesamtlauf_befehl) über die Lauf-Schlange auf genau `sha` im Bündel-Arbeitsbaum
     `ziel`. Rückgabe (rc, lauf, None) – oder (None, lauf, Grund), wenn er nicht rechnete (vorher beendet, Arbeitsbaum verschoben).
     A2360 (B2949): klick_basis (Vorgabe main) – schnelle Tests ganz, Klick-Tests nur für die seit main geänderten Bereiche
     (amw.testlauf, AMW_KLICK_BASIS); None = alle Klick-Tests. Der Befehl bleibt derselbe, der Lauf zählt als Gesamtlauf.
-    A2437: nur_module – beim Teilen nur diese (roten) Testmodule (AMW_NUR_MODULE), ohne Klick-Auswahl."""
+    A2437: nur_module – beim Teilen nur diese (roten) Testmodule (AMW_NUR_MODULE), ohne Klick-Auswahl.
+    A2459 (B3000): ende_ts (time.time()) – fester Schluss: wer dann noch wartet, startet nicht mehr; wer rechnet, endet an der Frist
+    (AMW_LAUF_ENDE, rc 124) und nennt seinen Stand – der Nachtlauf gibt so ab 06:00 den Tagesläufen den Platz."""
     import time
     from . import belegung, betrieb, laufdienst, testlauf
     warte = warte or time.sleep
@@ -552,6 +555,10 @@ def gesamtlauf_rechnen(con, pid, ziel, sha, titel, aufgabe, warte=None, frist_s=
                 break
             if l["status"] in ("fertig", "abgebrochen"):
                 return None, lid, f"Gesamtlauf L{lid} ist {l['status']}, bevor er rechnete"
+            if ende_ts and time.time() >= ende_ts:                                 # A2459: zu spät – die Tagesläufe haben Vorrang
+                grund = f"nicht gestartet: um {time.strftime('%H:%M', time.localtime(ende_ts))} noch in der Schlange – Tagesläufe haben Vorrang"
+                betrieb.lauf_ende(con, pid, agent, lid, None, grund, abgebrochen=True)
+                return None, lid, grund
             warte(5)
         if not betrieb.lauf_uebernehmen(con, lid, "agent"):                       # der Dienst rechnet ihn (dieser Prozess galt als tot)
             while betrieb.lauf_zeile(con, pid, lid)["status"] == "laeuft":
@@ -576,8 +583,9 @@ def gesamtlauf_rechnen(con, pid, ziel, sha, titel, aufgabe, warte=None, frist_s=
                          else f"# Klick-Tests nur für die seit {klick_basis} geänderten Bereiche ({testlauf.KLICK_BASIS})\n" if klick_basis else ""))
             aus.flush()
             env = dict(laufdienst.umgebung(), **klick)
-            if frist_s:                                   # nur als bewusste Wahl (A2386) – das Bündel selbst gibt keine Frist mehr
-                env["AMW_LAUF_ENDE"] = str(int(time.time() + frist_s))
+            enden = ([time.time() + frist_s] if frist_s else []) + ([ende_ts] if ende_ts else [])
+            if enden:                                     # nur als bewusste Wahl (A2386) – das Bündel selbst gibt keine Frist mehr
+                env["AMW_LAUF_ENDE"] = str(int(min(enden)))
             env, temp = laufdienst.temp_an(con, pid, lid, env)     # A2370: eigener TEMP am festen Ort, danach weg
             try:
                 rc, still = laufdienst.befehl_mit_stille(befehl[0], ziel, env, aus)   # A2386: Abbruch nur, wenn die Ausgabe zu lange still steht

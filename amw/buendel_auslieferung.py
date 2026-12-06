@@ -668,6 +668,7 @@ class Lauf:
     def bauen(self, r):
         """Gebaute Dateien neu (eigener Commit), dann Version und Versions-Commit. Rückgabe {"version", "sha"}."""
         from . import buendel, buendel_version
+        self.paket_tests_loeschen()
         if self.e["schritt_befehl"]:
             self._schritt_befehl()
             self._commit(["*"], "Online-Seite gebaut", nur_gebaut=True)
@@ -677,6 +678,26 @@ class Lauf:
         eigene = list(v["dateien"]) + ["web/inc/VERSION"]
         self._commit(eigene, f"{v['version']}: Bündel ({len(r['drin'])} Paket{'e' if len(r['drin']) != 1 else ''})", genau=True)
         return {"version": v["version"], "sha": self.git("rev-parse", "HEAD")[1]}
+
+    def paket_tests_loeschen(self):
+        """A2459 (B3001, KR14 neu): nachts die reifen Paket-Tests löschen (git rm – in Git bleiben sie); eigener Commit vor der
+        Version, der Volltest rechnet schon ohne sie. Protokoll: Namen und Größe. Ein Fehler hier hält das Bündel nicht auf."""
+        from . import nachtlauf
+        if self.stufe != "nacht":
+            return []
+        try:
+            namen = nachtlauf.paket_tests_reif(self.con, self.pid, self.ziel)
+            if not namen:
+                return []
+            groesse = sum(os.path.getsize(os.path.join(self.ziel, "tests", f"{n}.py")) for n in namen)
+            self.git("rm", "-q", "--", *[f"tests/{n}.py" for n in namen])
+            self.git("commit", "-q", "-m", f"Paket-Tests gelöscht: {len(namen)} (live, {nachtlauf.LOESCHEN_NAECHTE} Nächte grün)")
+        except Exception as x:                                                         # noqa: BLE001 – das Bündel geht weiter
+            self.git("reset", "-q", "--hard", "HEAD", ok=(0, 1, 128))
+            self.schritt(f"Paket-Tests nicht gelöscht: {type(x).__name__}: {x}"[:200], schritt="paket_tests", fehler=str(x)[:300])
+            return []
+        self.schritt(f"Paket-Tests gelöscht: {len(namen)} ({groesse // 1024} KB)", schritt="paket_tests", module=namen, bytes=groesse)
+        return namen
 
     def _schritt_befehl(self):
         u = {k: v for k, v in os.environ.items() if k not in ("AMW_AGENT", "AMW_PROJEKT") and not k.startswith("CLAUDE")}

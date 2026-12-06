@@ -273,9 +273,12 @@ def geaendert_seit(basis, wurzel=".", direkt=False, stand=None):
 # zuletzt, die Kopfzeile nennt die Zahl – nichts wird weggelassen. Ein Kurztest ist kein Gesamtlauf (nach dem Befehl folgt --kurz).
 # A2443: Zeitbudget (kurz_plan) – direkte Tests immer, übrige Treffer eines geänderten amw/*.py nach Dauer, solange das Budget
 # (kurztest_min, verteilt auf die Prozesse) reicht; der Rest steht mit Zahl in der Kopfzeile und läuft im nächtlichen Volltest.
+# A2459 (B3000, Marcel 06.12.): je Paket keine Browser-Tests (die rechnet nur die Nacht) und eine harte Grenze kurztest_min – an
+# ihr endet der Kurztest (Zeitgrenze statt Überziehen); was nicht fertig war, steht mit Namen da, ist kein Fehler und läuft nachts.
 KURZ_BEFEHL = "python -X utf8 -m amw.testlauf --kurz"
-IMMER = WAECHTER + ("test_ohne_fenster", "test_platz", "test_speicher_eigen", "test_claude_start", "test_a2146_rueckfrage")
+IMMER = WAECHTER + ("test_ohne_fenster", "test_platz", "test_speicher_eigen", "test_claude_start")   # A2459: nur Module ohne Browser
 KURZ_GRENZE_S = 300
+KURZ_RESERVE_S = 10                                       # A2459: so früh vor der harten Grenze werden die Arbeiter beendet
 
 
 KURZ_BUDGET = "AMW_KURZTEST_MIN"                          # A2443: setzt `amw lauf ausfuehren` aus der Projekt-Einstellung kurztest_min
@@ -311,6 +314,7 @@ def _karte(dateien, wurzel, vorher=None):
 
 def kurz_plan(geaendert, wurzel=".", dauern=None, budget_s=None, prozesse=1, vorher=None):
     """A2443: (Module für diese Änderung, Module erst im Nachtlauf) – beide sortiert, nur vorhandene.
+    A2459 (B3000): Module mit Browser (ist_browser) laufen je Paket nie – sie stehen immer unter „erst im Nachtlauf“.
     Immer: Wächter/Immer-Tests, geänderte/neue Testmodule, alle Treffer von Dateien außerhalb amw/*.py und die direkten Tests eines
     geänderten Moduls amw/<x>.py (Name nennt x). Die übrigen Treffer der Karte (Import, Name im Text) nach Dauer aufsteigend, solange
     die geschätzte Summe auf `prozesse` verteilt (× KURZ_ANTEIL) im Budget bleibt; ohne budget_s alle (wie A2440)."""
@@ -324,8 +328,10 @@ def kurz_plan(geaendert, wurzel=".", dauern=None, budget_s=None, prozesse=1, vor
     direkt = set(IMMER) | neu | _karte([d for d in g if d not in py], wurzel, vorher) | {n for n in pfade for s in stamm if nennt_datei(n, s)}
     direkt &= set(pfade)
     treffer = (_karte(py, wurzel, vorher) & set(pfade)) - direkt
+    browser = {n for n in direkt | treffer if ist_browser(pfade[n])}   # A2459 (B3000): je Paket keine Browser-Tests – die rechnet die Nacht
+    direkt, treffer = direkt - browser, treffer - browser
     if budget_s is None:
-        return sorted(direkt | treffer), []
+        return sorted(direkt | treffer), sorted(browser)
     dauern = dauern or {}
     summe, rein, weg = sum(_geschaetzt(n, pfade[n], dauern) for n in direkt), set(), []
     for n in sorted(treffer, key=lambda x: (_geschaetzt(x, pfade[x], dauern), x)):
@@ -335,11 +341,11 @@ def kurz_plan(geaendert, wurzel=".", dauern=None, budget_s=None, prozesse=1, vor
             rein.add(n)
         else:
             weg.append(n)
-    return sorted(direkt | rein), sorted(weg)
+    return sorted(direkt | rein), sorted(set(weg) | browser)
 
 
 def kurz_auswahl(geaendert, wurzel="."):
-    """Namen der Testmodule für diese Änderung (sortiert, nur vorhandene) – ohne Zeitbudget."""
+    """Namen der Testmodule für diese Änderung (sortiert, nur vorhandene, ohne Browser) – ohne Zeitbudget."""
     return kurz_plan(geaendert, wurzel)[0]
 
 
@@ -817,6 +823,7 @@ class _Steuerung:
         self.summe = {k: 0 for k in ZAEHLER}
         self.dauern, self.berichte, self.fertig, self.laufend = {}, [], 0, []
         self.je_modul, self.rote = {}, []                  # A2279: Zähler je Modul und die roten Module (Reihenfolge des Endes)
+        self.offen = []                                    # A2459: an der Zeitgrenze des Kurztests nicht gelaufen
         self.leben_s, self.grenze_s = lebenszeichen_s(), stille_grenze()   # A2386: Lebenszeichen fällig nach leben_s, Abbruch nach grenze_s
         self.zuletzt = time.time()                         # letzte eigene Zeile in der Ausgabe – spätestens nach einem Takt eine neue
 
@@ -1002,6 +1009,17 @@ class _Steuerung:
             print(f"Läuft gerade: p{w['nr']} {modul} · {test or 'beim Laden'} (still seit {still:.0f} s)"
                   + (f" – danach noch {len(rest)} Module" if rest else ""), file=self.aus, flush=True)
 
+    def zeitgrenze(self):
+        """A2459 (B3000): Kurztest an seiner harten Grenze – alle Arbeiter beenden, was fertig war, zählt; die nicht fertigen Module
+        sind kein Fehler, sie stehen in self.offen und laufen im Nachtlauf."""
+        for w in list(self.laufend):
+            self.laufend.remove(w)
+            _beenden(w["proc"])
+            w["logf"].close()
+            self._fortschritt(w)
+            self._zaehlen(w)
+            self.offen += [m for m in w["namen"] if m not in w["erledigt"] and m not in self.offen]
+
 
 RC_BAUM = 3
 AUSGENOMMEN = ("daten/",)                                 # Daten der AMW im Baum zählen nicht als Änderung
@@ -1061,9 +1079,10 @@ def wiederholen(s, warten):
           f" {', '.join(rote)}", file=s.aus, flush=True)
     s.starten("r", rote)
     frist = warten()
-    noch = set(s.rote)
+    offen = set(s.offen) & set(rote)                      # A2459: an der Zeitgrenze nicht wiederholt – bleibt rot wie im ersten Durchgang
+    noch = set(s.rote) | offen
     zweite = s.summe
-    s.summe = {k: erst[k] - sum(alt[m].get(k, 0) for m in rote) + zweite[k] for k in ZAEHLER}
+    s.summe = {k: erst[k] - sum(alt[m].get(k, 0) for m in rote if m not in offen) + zweite[k] for k in ZAEHLER}
     s.berichte = ([f"\n=== Erster Durchgang (die roten Module liefen danach noch einmal: {', '.join(rote)})"] + berichte
                   + ([f"\n=== Wiederholung – noch rot: {', '.join(m for m in rote if m in noch)}"] + s.berichte if s.berichte else []))
     s.rote = [m for m in rote if m in noch]
@@ -1089,25 +1108,32 @@ def steuern(n=None, wurzel=".", aus=sys.stdout, dauer_datei=None, grenze_s=None,
     basis = (os.environ.get(KLICK_BASIS) or "").strip()
     liste = [x.strip() for x in (os.environ.get(KLICK_DATEIEN) or "").split(";") if x.strip()]
     rot = sorted({x.strip() for x in (os.environ.get(KLICK_ROT) or "").split(",") if x.strip()} & browser) if basis else []
-    art, kurz_zeile, zuletzt = "Gesamtlauf", "", []
+    art, kurz_zeile, zuletzt, kurz_ende = "Gesamtlauf", "", [], None
     if kurz or kurz_dateien:                              # A2440: Kurztest – nur die Module dieser Änderung
         art, basis, liste = "Kurztest", "", []
+        budget = kurz_budget_s()
+        kurz_ende = time.time() + budget                  # A2459 (B3000): harte Grenze – Abbruch statt Überziehen
+        grenze = f" · harte Grenze {_zeit(budget)}: was dann nicht fertig ist, läuft im Nachtlauf"
         g = list(kurz_dateien) if kurz_dateien else geaendert_seit(kurz, wurzel)
         if g is None:
-            kurz_zeile = f"Kurztest: Basis {kurz} nicht lesbar – alle {len(mods)} Module laufen"
+            ohne = len(browser)
+            mods, browser = [x for x in mods if x[0] not in browser], set()
+            kurz_zeile = (f"Kurztest: Basis {kurz} nicht lesbar – alle {len(mods)} Module ohne Browser laufen"
+                          f" ({ohne} Browser-Module erst im Nachtlauf){grenze}")
         else:
             n = n or prozesse()                           # A2443: das Budget gilt für die Prozesse dieses Laufs
-            budget = kurz_budget_s()
             namen, weg = kurz_plan(g, wurzel, dauern_lesen(dauer_datei), budget, n)
             namen = set(namen)
             vorher = len(mods)
             mods, kurz_zeile = kurz_reihenfolge([x for x in mods if x[0] in namen], dauern_lesen(dauer_datei), browser)
-            browser &= namen
+            nb = len(set(weg) & browser)
+            browser &= namen                              # leer: kurz_plan nimmt keine Browser-Module (A2459)
             zuletzt = [x[0] for x in mods if x[0] in browser]
             kurz_zeile = (f"Kurztest: {len(mods)} von {vorher} Modulen ({'Basis ' + kurz if kurz else 'Dateien'}, {len(g)} Dateien"
                           f" geändert) · {kurz_zeile}"
-                          + (f" · Budget {budget // 60} min auf {n} Prozessen: {len(weg)} Module erst im Nachtlauf (Volltest)"
-                             if weg else ""))
+                          + (f" · {nb} Browser-Module erst im Nachtlauf" if nb else "")
+                          + (f" · Budget {budget // 60} min auf {n} Prozessen: {len(weg) - nb} Module erst im Nachtlauf (Volltest)"
+                             if len(weg) > nb else "") + grenze)
     if (basis or liste) and browser:                      # A2360: Klick-Tests nur für die geänderten Bereiche
         stand = []
         g = liste or geaendert_seit(basis, wurzel, direkt=bool(os.environ.get(KLICK_ROT)), stand=stand)
@@ -1151,6 +1177,9 @@ def steuern(n=None, wurzel=".", aus=sys.stdout, dauer_datei=None, grenze_s=None,
             if ende and time.time() >= ende - RESERVE_S:
                 s.frist()
                 return True
+            if kurz_ende and time.time() >= kurz_ende - KURZ_RESERVE_S:   # A2459: Kurztest an seiner harten Grenze
+                s.zeitgrenze()
+                return False
             time.sleep(SCHAU_S)
             s.runde(grenze_s)
         return False
@@ -1162,14 +1191,19 @@ def steuern(n=None, wurzel=".", aus=sys.stdout, dauer_datei=None, grenze_s=None,
     if rot and not frist:
         print(f"!! Wächter rot – {art} nach {time.monotonic() - t0:.0f} s abgebrochen, {sum(len(g) for g in gruppen)} Module nicht gelaufen", file=aus, flush=True)
     wackler = []
-    if not rot and not frist:
+    if not rot and not frist and s.offen:                 # A2459: schon die Wächter füllten die Zeit
+        s.offen += [m for g in gruppen for m in g]
+    elif not rot and not frist:
         for i, namen in enumerate(gruppen):
             s.starten(i, namen)
         frist = warten()
-        if s.rote and not frist:                          # A2279: jedes rote Modul einmal im selben Lauf, nacheinander
+        if s.rote and not frist and not s.offen:          # A2279: jedes rote Modul einmal im selben Lauf, nacheinander
             frist, wackler = wiederholen(s, warten)
     for b in s.berichte:
         print(b, file=aus)
+    if s.offen:                                           # A2459: nie stilles Weglassen – die Zahl und die Namen stehen da
+        print(f"\n!! Zeitgrenze {_zeit(kurz_budget_s())} erreicht – {len(s.offen)} Module nicht gelaufen, erst im Nachtlauf:"
+              f" {', '.join(s.offen)}", file=aus, flush=True)
     dauern_schreiben(s.dauern, dauer_datei)
     shutil.rmtree(s.basis, ignore_errors=True)
     print("-" * 70, file=aus)
