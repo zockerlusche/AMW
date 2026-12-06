@@ -53,8 +53,8 @@ class Uebernahme(Grund):
     def test_regeln_beschluss_und_definition_of_done(self):
         erg = regelwerk.uebernehmen(self.con, self.pid, kern.ENTWICKLER, lead_chat=True)
         regeln = self.regeln()
-        self.assertEqual((erg["regeln"], len(regeln), erg["dod"]), (22, 22, True))
-        self.assertEqual([r["vorlage"] for r in regeln], [f"G{i}/6" for i in range(1, 22)] + ["W4/6"])
+        self.assertEqual((erg["regeln"], len(regeln), erg["dod"]), (23, 23, True))              # A2518: + G22
+        self.assertEqual([r["vorlage"] for r in regeln], [f"G{i}/6" for i in range(1, 23)] + ["W4/6"])
         self.assertEqual({r["beleg"] for r in regeln}, {f"B{erg['beschluss']}"})                # Regeln brauchen einen Beschluss als Quelle
         self.assertTrue(regeln[0]["text"].startswith("Versionen. Jede Auslieferung bekommt eine Version"))
         b = self.con.execute("SELECT stichwort, regel, quelle FROM beschluss WHERE id = ?", (erg["beschluss"],)).fetchone()
@@ -193,8 +193,8 @@ class SchnittstelleUndThemen(Grund):
         from amw import themen
         themen.neu(self.con, self.pid, "Chef", "Planung")                          # Projekt mit Themen: Beschluss braucht eins
         rc, aus = self.cli("regelwerk", "uebernehmen", "alle")
-        self.assertIn("G21 übernommen als KR21", aus)
-        self.assertEqual(len(self.regeln()), 21)                                    # alle G, keine wahlweisen
+        self.assertIn("G22 übernommen als KR22", aus)
+        self.assertEqual(len(self.regeln()), 22)                                    # alle G, keine wahlweisen (A2518: + G22)
         b = self.con.execute("SELECT thema FROM beschluss WHERE projekt_id = ? ORDER BY id DESC LIMIT 1", (self.pid,)).fetchone()
         self.assertEqual(b["thema"], "Grund-Regelwerk")
         self.assertIn("Alle Grundregeln sind schon übernommen", self.cli("regelwerk", "uebernehmen", "alle")[1])
@@ -237,3 +237,24 @@ class SchnittstelleUndThemen(Grund):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RekursivLoeschen(Grund):
+    """A2518 (Marcel 12:25, B3015, TH152): neue Grundregel – rekursiv löschen nur mit festem Pfad oder abgesicherter Variable. Im Auftrag
+    „G20“; die Nummer G20 trägt schon „Lead-Runde: nur Information“ – die neue Regel ist G22, zusätzlich zu G14. Der Abgleich bietet sie
+    jedem Projekt an, das sie noch nicht hat (im Projekt AMW steht sie als KR26)."""
+
+    def test_in_der_vorlage_de_en(self):
+        for spr in ("de", "en"):
+            g = {x["nr"]: x for x in regelwerk.vorlage(spr)["regeln"]}
+            self.assertEqual(g["G20"]["titel"][:4], "Lead", spr)                           # G20 bleibt die Lead-Runde
+            r = g["G22"]
+            self.assertEqual(r["gruppe"], "C", spr)
+            for wort in ("rm -rf", "Remove-Item -Recurse", "${VAR:?}", "G14"):
+                self.assertIn(wort, regelwerk.regeltext(r), (spr, wort))
+            self.assertTrue(r.get("warum"), spr)
+
+    def test_abgleich_bietet_sie_an(self):
+        regelwerk.uebernehmen(self.con, self.pid, kern.ENTWICKLER, auswahl=[f"G{i}" for i in range(1, 22)])
+        g22 = [x for x in regelwerk.abgleich(self.con, self.pid)["regeln"] if x["nr"] == "G22"]
+        self.assertEqual([x["status"] for x in g22], ["fehlt"])
