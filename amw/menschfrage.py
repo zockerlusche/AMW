@@ -1,0 +1,89 @@
+"""A2530 (Marcel 14:57, B3017): Entscheidungen, die nur der Mensch trifft, als Frage unter „Für dich“ mit Knöpfen und Empfehlung – nie nur
+als Text im Terminal eines Agenten oder als Befehl zum Abtippen; für alle Projekte.
+
+Gemeinsamer Helfer: stellen() legt die Frage der AMW an den Menschen an und merkt sich ihre Art und Daten (plan_ereignis MERK);
+beantwortet() – aus kern.frage_antworten – führt die Handlung der Art aus, wenn der Mensch eine Option gewählt hat.
+Teil 1: PLANER_GRENZE – die Tagesgrenze der Planer ist erreicht: A „heute auf 2×“ / B „morgen weiter“."""
+import json
+
+from . import db, kern
+
+MERK = "menschfrage"                       # plan_ereignis: {"frage", "art", "daten"}
+PLANER_GRENZE = "planer_grenze"
+
+
+def stellen(con, pid, art, kurz, optionen, empfehlung, grund, daten=None, worum=None):
+    """Frage der AMW an den Menschen mit Knöpfen; Art und Daten für die Handlung bei der Antwort. Eigene Transaktionen. → F-Nummer."""
+    fid = kern.frage_neu(con, pid, "AMW", "entwickler", kurz, optionen, empfehlung=empfehlung, grund=grund, worum=worum, pruefen=False)
+    with db.schreiben(con):
+        db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=MERK,
+                     text=json.dumps({"frage": fid, "art": art, "daten": daten or {}}, ensure_ascii=False))
+    return fid
+
+
+def _merk(con, pid, fid):
+    for (t,) in con.execute("SELECT text FROM plan_ereignis WHERE projekt_id = ? AND art = ? ORDER BY id DESC", (pid, MERK)):
+        try:
+            d = json.loads(t or "{}")
+        except ValueError:
+            continue
+        if d.get("frage") == int(fid):
+            return d
+    return None
+
+
+def gestellt(con, pid, art, **daten):
+    """Gibt es schon eine Frage dieser Art mit diesen Daten (z. B. derselbe Tag)?"""
+    for (t,) in con.execute("SELECT text FROM plan_ereignis WHERE projekt_id = ? AND art = ?", (pid, MERK)):
+        try:
+            d = json.loads(t or "{}")
+        except ValueError:
+            continue
+        if d.get("art") == art and all((d.get("daten") or {}).get(k) == v for k, v in daten.items()):
+            return True
+    return False
+
+
+def beantwortet(con, pid, fid, von, option):
+    """Aus kern.frage_antworten (nach dem Speichern der Antwort, außerhalb einer Transaktion): Handlung der Art – nur, wenn der Mensch
+    selbst gewählt hat. Rückgabe: Text für den Verlauf oder None (keine Frage dieses Helfers)."""
+    from . import rechte
+    d = _merk(con, pid, fid)
+    if not d or not rechte.ist_mensch(von):
+        return None
+    handlung = HANDLUNGEN.get(d.get("art"))
+    return handlung(con, pid, option, d.get("daten") or {}) if handlung else None
+
+
+# --- Teil 1: Tagesgrenze der Planer --------------------------------------------------------------------------------------------
+
+def planer_grenze_fragen(con, pid):
+    """Die Tagesgrenze der Planer ist erreicht: einmal am Tag die Frage an den Menschen. Rückgabe: F-Nummer oder None (schon gefragt)."""
+    from . import planer
+    tag, grenze = planer._tag(), planer.tagesgrenze(con, pid)
+    if grenze is None or gestellt(con, pid, PLANER_GRENZE, tag=tag):
+        return None
+    usd, neu = planer.heute_usd(con, pid), round(grenze * 2, 2)
+    wartet = sorted(t for t in planer._wartet(con, pid) if t is not None)
+    themen = ", ".join(f"TH{t}" for t in wartet) or "–"
+    return stellen(con, pid, PLANER_GRENZE, f"Planer: Tagesgrenze {grenze:g} $ erreicht ({usd:.2f} $) – heute weiter?",
+                   [("A", f"Grenze heute auf {neu:g} $ – die wartenden Planer laufen gleich weiter"),
+                    ("B", "Morgen weiter – die AMW plant morgen selbst")],
+                   "A", f"Es warten {len(wartet)} Planer ({themen}); ohne sie wartet die Planung bis morgen.",
+                   daten={"tag": tag, "grenze": grenze, "neu": neu})
+
+
+def _planer_grenze(con, pid, option, daten):
+    from . import planer
+    if option != "A":
+        return "Planer: morgen weiter"
+    if daten.get("tag") != planer._tag():
+        return "Planer: die Frage galt für einen anderen Tag – nichts geändert"
+    with db.schreiben(con):
+        db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=kern.ENTWICKLER, art=planer.GRENZE_HEUTE,
+                     text=json.dumps({"tag": daten["tag"], "usd": daten["neu"]}))
+    erg = planer.weiter_heute(con, pid)
+    return f"Planer: Grenze heute {daten['neu']:g} $" + (f" – {'; '.join(erg)}" if erg else "")
+
+
+HANDLUNGEN = {PLANER_GRENZE: _planer_grenze}

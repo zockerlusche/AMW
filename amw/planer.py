@@ -783,12 +783,39 @@ def einstellung(con, pid):
     return kern.projekt_wahl(con, pid, "themen_planer")
 
 
-def tagesgrenze(con, pid):
-    """A1970: Dollar je Projekt und Tag für alle Planer-Läufe zusammen – None = keine Grenze (Einstellung 0)."""
+GRENZE_HEUTE = "planer_grenze_heute"            # A2530: {"tag", "usd"} – der Mensch hat die Grenze für diesen Tag erhöht (Frage in Für dich)
+
+
+def tagesgrenze(con, pid, tag=None):
+    """A1970: Dollar je Projekt und Tag für alle Planer-Läufe zusammen – None = keine Grenze (Einstellung 0). A2530: hat der Mensch
+    die Grenze für diesen Tag erhöht (menschfrage), gilt das, nur an diesem Tag."""
     r = con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (pid,)).fetchone()
     v = (json.loads(r[0] or "{}") if r else {}).get("planer_tagesgrenze_usd")
     v = TAGESGRENZE_USD if v is None else float(v)
-    return v if v > 0 else None
+    if v <= 0:
+        return None
+    tag = tag or _tag()
+    for (t,) in con.execute("SELECT text FROM plan_ereignis WHERE projekt_id = ? AND art = ? ORDER BY id DESC", (pid, GRENZE_HEUTE)):
+        try:
+            d = json.loads(t or "{}")
+        except ValueError:
+            continue
+        if d.get("tag") == tag:
+            return max(v, float(d.get("usd") or 0))
+    return v
+
+
+def weiter_heute(con, pid):
+    """A2530: der Mensch hat die Grenze für heute erhöht – die heute wartenden Planer jetzt anstoßen (wie nachholen, nur heute).
+    Rückgabe: Texte."""
+    aus = []
+    for tid, w in sorted((k, v) for k, v in _wartet(con, pid).items() if k is not None):
+        x = anstossen(con, pid, tid, w.get("fassung"))
+        if x:
+            aus.append(x)
+        if x and "Tagesgrenze" in x:
+            break
+    return aus
 
 
 def _tag(zeit_utc=None):
@@ -855,8 +882,8 @@ def _grenze_erreicht(con, pid, tid, fassung, lead):
         if lead and lead != kern.ENTWICKLER and not heute_gemeldet:
             kern._posten(con, pid, "AMW", lead, "meldung", f"Planer: Tagesgrenze {grenze:.2f} $ erreicht – TH{tid} wartet bis morgen",
                          f"Die Planer-Läufe haben heute {usd:.2f} $ gekostet (Grenze planer_tagesgrenze_usd = {grenze:.2f} $). "
-                         f"TH{tid} Fassung {fassung} und weitere Themen von heute plant die AMW morgen selbst. Sofort: "
-                         "Grenze erhöhen (amw projekt einstellen planer_tagesgrenze_usd=…) und amw thema planen TH<n>.")
+                         f"TH{tid} Fassung {fassung} und weitere Themen von heute plant die AMW morgen selbst. Ob heute weiter: "
+                         "das entscheidet der Mensch in „Für dich“ (Frage der AMW mit Knöpfen, A2530).")
     return f"TH{tid}: Tagesgrenze der Planer erreicht ({usd:.2f} von {grenze:.2f} $) – plant morgen"
 
 
@@ -962,10 +989,13 @@ def anstossen(con, pid, tid, fassung, von="AMW", erneut=False):
         if not erneut and (any(e.get("fassung") == fassung for e in _angestossen(con, pid, tid)) or _nichts_vermerkt(con, pid, tid)):
             return None
         grenze = _grenze_erreicht(con, pid, tid, fassung, kern.lead(con, pid))   # A1970: Kosten je Projekt und Tag
-        if grenze:
-            return grenze
-        wer = planer_fortschritt.ausloeser(von)           # A2078
-        eid = _ereignis(con, pid, von, ANGESTOSSEN, tid, fassung=fassung, modell=modell, **wer)
+        if not grenze:
+            wer = planer_fortschritt.ausloeser(von)       # A2078
+            eid = _ereignis(con, pid, von, ANGESTOSSEN, tid, fassung=fassung, modell=modell, **wer)
+    if grenze:                                            # A2530: einmal am Tag die Frage an den Menschen (nach der Transaktion)
+        from . import menschfrage
+        menschfrage.planer_grenze_fragen(con, pid)
+        return grenze
     try:
         prozess = STARTER(pid, tid, fassung)
     except OSError as e:                                  # ließ sich nicht starten → Entwurf mit Fehler, der Lead erfährt es

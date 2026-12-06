@@ -2034,6 +2034,11 @@ def frage_antworten(con, pid, fid, antwort_art, antwort, kanal, von=ENTWICKLER, 
                 with db.schreiben(con):
                     _posten(con, pid, "AMW", ziel, "info", f"F{fid}: {text}"[:200], text=text if len(text) > 190 else None,
                             aufgabe_id=f["aufgabe_id"], bezug=f"F{fid}")
+    if status == "beantwortet" and f["von"] == "AMW" and antwort_art == "option":   # A2530: Entscheidung des Menschen → Handlung
+        from . import menschfrage
+        if (erg := menschfrage.beantwortet(con, pid, fid, von, roh)):
+            with db.schreiben(con):
+                db.einfuegen(con, "frage_verlauf", frage_id=fid, zeit_utc=db.jetzt(), von="AMW", art="nachtrag", text=erg[:500])
     if status == "beantwortet" and f["von"] == "AMW" and antwort_art == "option":   # A2431: Auslieferungs-Einstellungen nach Wahl
         from . import buendel
         if f["kurz"].startswith(buendel.FRAGE_KURZ):
