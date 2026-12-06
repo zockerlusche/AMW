@@ -4,8 +4,11 @@ const FARBEN = { bernstein: "var(--bernstein)", gruen: "var(--gruen)", blau: "va
 const farbe = p => FARBEN[p?.farbe] || FARBEN.bernstein;
 const pcHinweis = () => projekte.length > 1 ? t("pc_marke_h") : null;       /* erste Zeile: als Hinweistext statt als Kürzel */
 const pcMarke = () => el("span", { class: "pc-marke", title: t("pc_marke_h") }, t("pc_marke"));
-async function projekteLaden() {
-  let d; try { d = await abrufen("/api/projekte"); } catch (e) { return; }   /* A1907: das gewählte Projekt gilt für jede Seite */
+async function projekteLaden(versuch = 0) {
+  let d; try { d = await abrufen("/api/projekte"); } catch (e) {          /* A1907: das gewählte Projekt gilt für jede Seite */
+    /* A2528 (Marcel 14:30): ohne Projektliste bliebe die Seite leer bis zum Neuladen – nach kurzer Pause noch einmal fragen */
+    if (versuch < 5) { await new Promise(r => setTimeout(r, 2000)); return projekteLaden(versuch + 1); }
+    return; }
   projekte = d.projekte || [];
   let gewollt = null, ausLink = false;
   try { gewollt = new URLSearchParams(location.search).get("projekt"); ausLink = !!gewollt; } catch (e) {}

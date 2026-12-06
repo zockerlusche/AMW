@@ -617,6 +617,8 @@ stand.baustein("leitstand_system", "system", zeit="minute", teil=True)(lambda co
 # Prognose ab jetzt, Wochenlimit, Zeitfenster der KI, Dauer laufender Planer); feiner geschnitten wird in A2158.
 stand.baustein("planung", "daten", zeit="minute", teil=True)(lambda con, pid: daten_planung(con, pid))
 stand.baustein("projektweg", "daten", zeit="minute", teil=True)(lambda con, pid: daten_projektweg(con, pid))
+# A2528: die Projektliste rechnete „Für dich“ je Projekt bei jedem Abruf neu (4–8 s, L6055) – jetzt einmal je Änderung, wie oben.
+stand.baustein("projekte", "daten", zeit="minute", teil=True)(lambda con, pid: daten_projekte(con, pid))
 
 
 def _nummern_karte(con, pid):
@@ -1893,7 +1895,7 @@ def baue_handler(port, token, netz=None):
                     "/api/seit": lambda c, p: daten_seit(c, p, q),
                     "/api/dokumente": lambda c, p: daten_dokumente(c, p, q),
                     "/api/dokument": lambda c, p: daten_dokument(c, p, q),
-                    "/api/projekte": lambda c, p: daten_projekte(c, p),
+                    "/api/projekte": lambda c, p: {k: v for k, v in stand.lesen(c, p, "projekte").items() if k != "_stand"},   # A2528
                     "/api/benutzer": lambda c, p: daten_benutzer(c),
                     "/api/nachrichten": lambda c, p: daten_nachrichten(c, p),
                     "/api/teamchat": lambda c, p: daten_teamchat(c, p),
@@ -1914,6 +1916,8 @@ def baue_handler(port, token, netz=None):
             except kern.AmwFehler as e:
                 return self._senden(409, {"fehler": str(e)})
             except Exception as e:
+                import logging
+                logging.getLogger("amw.workbench").exception("Abruf %s: %s", u.path, e)   # A2528: der Grund steht im Protokoll
                 return self._senden(500, {"fehler": f"{type(e).__name__}: {e}"})
 
         def _post(self):

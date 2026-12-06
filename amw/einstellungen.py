@@ -190,7 +190,7 @@ def _betriebsart(v):
 
 
 # A2155: die Ansichten des fertigen Stands (amw/stand.py, angemeldet in workbench.py; test_stand_planung prüft die Gleichheit)
-STAND_ANSICHTEN = ("start", "leitstand", "leitstand_system", "planung", "projektweg")
+STAND_ANSICHTEN = ("start", "leitstand", "leitstand_system", "planung", "projektweg", "projekte")   # A2528: Projektliste
 
 
 def _stand_ansichten(v):
