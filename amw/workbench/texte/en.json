@@ -2487,7 +2487,6 @@
   "pjw_e_rang_h": "Rank of the project among all on this PC, models and daily limit.",
   "pjw_e_danach": "Once everything is set: “Close concept and start rough planning” at the top.",
   "pjw_k_abschliessen": "Complete concept and start rough planning",
-  "pjw_k_erst": "Approve all topics first – {n} of {g} approved.",
   "pjw_zu_themen": "Go to topics →",
   "pjw_ok_abgeschlossen": "Concept completed – the planner starts.",
   "pjw_ja_fehlt": "Saved – still waiting for the yes from {x}.",
@@ -3708,5 +3707,15 @@
   "pjw_ms_verwerfen_mit": "discard with it",
   "pjw_ms_verwerfen_los": "Discard",
   "pjw_ms_verwerfen_frage": "Discard M{n}? This cannot be undone.",
-  "pjw_ok_ms_verworfen": "M{n} is discarded."
+  "pjw_ok_ms_verworfen": "M{n} is discarded.",
+  "pjw_th_ja": "waiting for approval from {x}",
+  "pjw_th_ohne_ja": "Approve without it",
+  "pjw_th_ohne_ja_frage": "Approve {t} without the approval of {x}? {x} will be told.",
+  "pjw_th_veraltet": "outdated since {b}",
+  "pjw_th_gilt_weiter": "still valid",
+  "pjw_th_gilt_frage": "Does {t} stay valid, even after {b}?",
+  "pjw_ok_gilt_weiter": "Still valid – approved.",
+  "pjw_th_arbeit_bei": "in progress · {x}",
+  "pjw_ms_ansehen": "View milestone",
+  "pjw_pakete_k": "Packages"
 }

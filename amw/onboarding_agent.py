@@ -1524,7 +1524,12 @@ def frage(con, pid, sid, text, laeufer=None):
         if z["kosten_usd"] >= SITZUNG_GRENZE_USD:
             raise kern.AmwFehler(f"Diese Sitzung hat ihre Grenze von {SITZUNG_GRENZE_USD:g} $ erreicht – Felder selbst ausfüllen")
         anfrage = (f"Ich habe den Ordner mit dem Bestand gewählt: {z['ordner']}\n\n" if z["ordner_neu"] else "") + text
-        if z.get("co_neu"):                              # A2342: der erste Zug als Co – das Projekt steht jetzt in der AMW
+        if z.get("co_neu") and z.get("bestand"):         # A2520 (5): Begleiter in einem Projekt, das es schon lange gibt (kein Onboarding)
+            p = z["projekt"]
+            anfrage = (f"Du begleitest das bestehende Projekt „{p['name']}“ (Kennung {p.get('kennung') or '–'}, Sprache {p.get('sprache') or '–'})"
+                       " im Projektweg – es ist nicht neu angelegt, Konzept und Pläne gibt es schon. Lies zuerst den Stand (themen_lesen,"
+                       " plan_lesen).\n\n" + anfrage)
+        elif z.get("co_neu"):                            # A2342: der erste Zug als Co – das Projekt steht jetzt in der AMW
             p = z["projekt"]
             anfrage = (f"Das Projekt „{p['name']}“ ist angelegt (Kennung {p.get('kennung') or '–'}, Sprache {p.get('sprache') or '–'})."
                        " Ab jetzt bist du der Co für das Konzept.\n\n" + anfrage)
@@ -1694,7 +1699,9 @@ def begleiter(con, pid):
     z = begleiter_sitzung(con, pid)
     d = projektweg_seite.daten(con, pid)
     a = angebot(d)
-    return {"sitzung": sicht(z) if z else None, "stand": projektweg_stand(d), "angebot": a["wahl"], "angebot_text": a["text"]}
+    return {"sitzung": sicht(z) if z else None, "stand": projektweg_stand(d), "angebot": a["wahl"], "angebot_text": a["text"],
+            "projekt": con.execute("SELECT name FROM projekt WHERE id = ?", (pid,)).fetchone()[0],
+            "grenze_usd": SITZUNG_GRENZE_USD}       # A2520 (5): auch ohne Sitzung – sie entsteht mit dem ersten Satz (begleiter_anlegen)
 
 
 def _co_von(con, npid):
@@ -1778,12 +1785,7 @@ def co_beginnen(con, pid, sid, uid, wahl, laeufer=None, sprache=None):
     wahl = str(wahl or "").strip()
     if wahl not in CO_WAHL:
         raise kern.AmwFehler("Wahl: 1, 2 oder 3")
-    r = con.execute("SELECT name, beschreibung, pfad_repo, einstellungen FROM projekt WHERE uid = ?", (str(uid or ""),)).fetchone()
-    if not r:
-        raise kern.AmwFehler("Dieses Projekt gibt es nicht")
-    e = json.loads(r["einstellungen"] or "{}")
-    p = {"uid": uid, "name": r["name"], "kennung": e.get("kennung") or "", "sprache": e.get("sprache") or "",
-         "beschreibung": r["beschreibung"] or "", "projektordner": r["pfad_repo"] or ""}
+    p = _projekt_kopf(con, uid)
     erster = z.get("rolle") != "co"
     z.update(rolle="co", projekt=p, co_wahl=wahl, vorschlaege={}, co_neu=erster or bool(z.get("co_neu")))
     z["felder"] |= {k: p[k] for k in ("name", "kennung", "sprache", "beschreibung", "projektordner") if p[k]}
@@ -1793,6 +1795,34 @@ def co_beginnen(con, pid, sid, uid, wahl, laeufer=None, sprache=None):
         return z
     sprache = next((s for s in (sprache, p["sprache"]) if s in CO_WAHL_ZEILEN), "de")
     return frage(con, pid, sid, CO_WAHL_ZEILEN[sprache][2], laeufer)
+
+
+def _projekt_kopf(con, uid):
+    """Was der Co über das Projekt weiß (co_beginnen, begleiter_anlegen)."""
+    from . import kern
+    r = con.execute("SELECT name, beschreibung, pfad_repo, einstellungen FROM projekt WHERE uid = ?", (str(uid or ""),)).fetchone()
+    if not r:
+        raise kern.AmwFehler("Dieses Projekt gibt es nicht")
+    e = json.loads(r["einstellungen"] or "{}")
+    return {"uid": uid, "name": r["name"], "kennung": e.get("kennung") or "", "sprache": e.get("sprache") or "",
+            "beschreibung": r["beschreibung"] or "", "projektordner": r["pfad_repo"] or ""}
+
+
+def begleiter_anlegen(con, pid):
+    """A2520 (5, TL #41445, Lead-Entscheid): der Begleiter auf jedem Schritt in ALLEN Projekten – auch im Bestand ohne Onboarding (z. B.
+    AMW). Erst beim ersten Satz des Menschen legt die AMW die Sitzung an (als Co des Projekts, ohne Teil A); vorher kostet nichts.
+    Gibt es schon eine, bleibt es die."""
+    z = begleiter_sitzung(con, pid)
+    if z:
+        return z
+    r = con.execute("SELECT uid FROM projekt WHERE id = ?", (pid,)).fetchone()
+    p = _projekt_kopf(con, r[0] if r else None)
+    z = neu()
+    z.update(rolle="co", projekt=p, co_wahl="2", vorschlaege={}, co_neu=True, bestand=True)
+    z["felder"] |= {k: p[k] for k in ("name", "kennung", "sprache", "beschreibung", "projektordner") if p[k]}
+    z["themen"] = _themen_stand(con, z)
+    speichern(z)
+    return z
 
 
 def _nur_assistent(z):
@@ -1908,6 +1938,8 @@ def _api(con, pid, weg, daten):
         return sicht(neu(daten.get("weg")))
     if aktion == "begleiter":                        # A2408: der Begleiter im Projektweg – Sitzung, Stand, Angebot
         return begleiter(con, pid)
+    if aktion == "begleiter-anlegen":                # A2520 (5): im Bestand erst beim ersten Satz
+        return sicht(begleiter_anlegen(con, pid))
     sid = daten.get("id")
     if aktion == "frage":
         wahl = getippte_wahl(laden(sid), daten.get("text"))           # B21a: Nummer = Klick

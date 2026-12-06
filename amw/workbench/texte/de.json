@@ -2487,7 +2487,6 @@
   "pjw_e_rang_h": "Rang des Projekts unter allen auf diesem PC, Modelle und Tagesgrenze.",
   "pjw_e_danach": "Ist alles eingestellt: oben „Konzept abschließen und Grobplanung starten“.",
   "pjw_k_abschliessen": "Konzept abschließen und Grobplanung starten",
-  "pjw_k_erst": "Erst alle Themen freigeben – {n} von {g} freigegeben.",
   "pjw_zu_themen": "Zu den Themen →",
   "pjw_ok_abgeschlossen": "Konzept abgeschlossen – der Planer startet.",
   "pjw_ja_fehlt": "Gespeichert – es fehlt noch das Ja von {x}.",
@@ -3708,5 +3707,15 @@
   "pjw_ms_verwerfen_mit": "mit verwerfen",
   "pjw_ms_verwerfen_los": "Verwerfen",
   "pjw_ms_verwerfen_frage": "M{n} verwerfen? Das geht nicht zurück.",
-  "pjw_ok_ms_verworfen": "M{n} ist verworfen."
+  "pjw_ok_ms_verworfen": "M{n} ist verworfen.",
+  "pjw_th_ja": "wartet auf Ja von {x}",
+  "pjw_th_ohne_ja": "Freigeben ohne Ja",
+  "pjw_th_ohne_ja_frage": "{t} ohne das Ja von {x} freigeben? {x} bekommt Bescheid.",
+  "pjw_th_veraltet": "veraltet seit {b}",
+  "pjw_th_gilt_weiter": "gilt trotzdem weiter",
+  "pjw_th_gilt_frage": "{t} gilt trotzdem weiter – auch nach {b}?",
+  "pjw_ok_gilt_weiter": "Gilt weiter – freigegeben.",
+  "pjw_th_arbeit_bei": "in Arbeit · {x}",
+  "pjw_ms_ansehen": "Meilenstein ansehen",
+  "pjw_pakete_k": "Pakete"
 }

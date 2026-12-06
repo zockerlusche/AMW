@@ -35,6 +35,8 @@ def _themen(con, pid):
         nr = z.get("freigegeben") if z.get("freigegeben") in fs else max(fs, default=None)
         aus.append({"id": t["id"], "name": t["name"], "status": z.get("status"), "markiert": bool(z.get("markiert")),
                     "freigeben": "freigeben" in themen.handlungen(z),          # A2331: der Mensch gibt auch hier frei
+                    "handlungen": list(themen.handlungen(z)),                   # A2520 (1): Zurück/Bearbeiten im Seitenfenster statt Themen-Seite
+                    "pfleger": t.get("pfleger"), "grund": z.get("grund"),       # A2520 (2): wer dran ist; „neu prüfen“ seit B…
                     "ja_fehlt": z.get("ja_fehlt") or [],                        # A2331: fehlendes Ja von Co/Lead
                     "ja_warten": z.get("ja_warten") or [],                      # A2351: Status „ja“ – wessen Ja vor dem Menschen fehlt
                     "ja_wer": z.get("ja_wer") or [],                            # A2555: mit Namen
@@ -205,7 +207,8 @@ def fein(con, pid, freigaben):
     da = {x["bogen"] for x in aus}
     naechster = next(({"bogen": b["id"], "nr": b["nr"], "titel": b["titel"]} for b in _meilensteine(con, pid)      # A2086 (8)
                       if b["status"] == "geplant" and b["id"] not in da), None)
-    ohne_plan = [{"bogen": b["id"], "nr": b["nr"], "titel": b["titel"], "status": b["status"]}            # A2408: je offenem Meilenstein eine Zeile
+    ohne_plan = [{"bogen": b["id"], "nr": b["nr"], "titel": b["titel"], "status": b["status"],            # A2408: je offenem Meilenstein eine Zeile
+                  "ziel": b["ziel"], "abnahme": b["abnahme"]}                                           # A2520 (3): fürs Seitenfenster
                  for b in _meilensteine(con, pid) if b["status"] in ("geplant", "aktiv") and b["id"] not in da]
     return {"meilensteine": aus, "delta": delta, "delta_fehler": delta_fehler, "lead_klaert": lead_klaert(con, pid), "naechster": naechster,
             "ohne_plan": ohne_plan}

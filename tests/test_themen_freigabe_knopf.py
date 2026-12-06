@@ -109,7 +109,7 @@ class Projektweg(Rundgang):
 
     def test_knopf_im_projektweg_freigabe_klappt(self):
         text = self.fenster(self.tid)
-        self.assertIn("wartet auf Ja: Lead", text)
+        self.assertIn("wartet auf Ja von TL (Lead)", text)                         # A2520 (2): mit Namen (A2555), vorher „wartet auf Ja: Lead“
         self.assertFalse(self.tab.js(f"!!({PW_KNOPF})"))
         self.assertNotIn("wartet auf Ja", self.fenster(self.leer))
         self.assertFalse(self.tab.js(f"!!({PW_KNOPF})"))
