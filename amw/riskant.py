@@ -3,13 +3,13 @@
 Der Lead prüft ein Paket nur, wenn mindestens eine Regel trifft – sonst nimmt die AMW bei Grün der Prüfung C selbst ab (E7).
 Jede Regel liefert ihre Begründung; das Auto-GRÜN nennt „keine Regel getroffen“ und VERSION, damit der Lead jedes nachprüfen kann.
 
-Regeln (REGELN): aussen · server (web/*.php, immer) · schutz (gesperrte Pfade, Art sicherheit, Geheimnis-Verdacht, entfernte
-Rechte-Prüfung) · schema (Schema, Migration, Eingriff in die Live-DB) · g12 (Löschen, Kosten, Außenwirkung: Push/GitHub/Mail –
+Regeln (REGELN): aussen · server (web/*.php, immer) · schutz (Art sicherheit, Geheimnis-Verdacht, entfernte Rechte-Prüfung) · schema (Schema, Migration, Eingriff in die Live-DB) · g12 (Löschen, Kosten, Außenwirkung: Push/GitHub/Mail –
 zusätzlich an den Menschen) · lead_liest (Paket als „Lead liest“ markiert) · auffaellig (E2/E4/E6/E8 bei diesem Paket) · claude_p
 (Module, die claude -p starten oder ihm über claude_start.zuarbeit einen Auftrag geben) · tests_geschwaecht (Test gelöscht,
 übersprungen, weniger Tests oder Assertions).
-A2468 (B3010, D3038 Z. 8/9): nicht mehr – oberflaeche (sichtbare Änderung), „Prüfstufe hoch“ allein und pruefung (Änderung an der
-Prüfung selbst); sie trafen 38 von 39 Pakete und unterschieden nichts mehr.
+A2468 (B3010, D3038 Z. 8/9, TL #41223): nicht mehr – oberflaeche (sichtbare Änderung), gesperrte Pfade und „Prüfstufe hoch“ unter
+schutz, pruefung (Änderung an der Prüfung selbst); sie trafen 38 von 39 Pakete und unterschieden nichts mehr. Ein gesperrter Pfad
+zählt nur noch über Schema, Server oder Außenwirkung.
 
 Eingabe ist der Diff zwischen Basis und Kopf (aus_git); die Funktion schreibt nichts.
 """
@@ -18,7 +18,7 @@ import json
 import re
 import subprocess
 
-VERSION = "riskant v5 (06.12.2026)"                # v5 (A2468, B3010/D3038 Z. 8/9): oberflaeche, Prüfstufe hoch und pruefung zählen nicht mehr
+VERSION = "riskant v5 (06.12.2026)"                # v5 (A2468, B3010/D3038 Z. 8/9, TL #41223): oberflaeche, gesperrte Pfade, Prüfstufe hoch und pruefung zählen nicht mehr
 # v4 (A2300): entfernte Rechte-Prüfung (rechte.…) trifft schutz; claude_p auch für freie Module mit claude_start.zuarbeit (A2304)
 REGELN = ("aussen", "server", "schutz", "schema", "g12", "lead_liest", "auffaellig", "claude_p", "tests_geschwaecht")   # A2468: ohne pruefung, oberflaeche
 LEAD_LIEST = "lead_liest"                                   # plan_ereignis: {"an": true|false} – Lead oder Planer setzt es
@@ -97,7 +97,6 @@ def lead_liest(con, aid):
 
 def einordnen(con, pid, aid, d, befund=None, typ=None):
     """[(regel, Begründung)] – leer = nichts Riskantes. d = aus_git(…); befund = Prüfung C bzw. zweig_befund (aussen, geheim)."""
-    from . import abnahme, pruefstufe
     g, aus = d["geaendert"], []
     b = befund or {}
 
@@ -108,12 +107,10 @@ def einordnen(con, pid, aid, d, befund=None, typ=None):
     server = [p for p in g if _passt(p, ("web/*.php", "web/**/*.php"))]
     if server:
         treffer("server", "Online-Server-Code: " + ", ".join(server[:5]))
-    gesperrt = abnahme.gesperrt(g, abnahme.fenster_typ(typ), abnahme.projekt_muster(con, pid))   # „fest“ und Projekt-Muster; Tests nicht
     art = (con.execute("SELECT art FROM aufgabe WHERE id = ?", (aid,)).fetchone() or [None])[0]
     rechte_weg = rechte_entfernt(d)
-    if gesperrt or art == "sicherheit" or b.get("geheim") or rechte_weg:           # A2468: „Prüfstufe hoch“ allein nicht mehr
-        treffer("schutz", _teile((gesperrt, "gesperrt: " + ", ".join(p for p, _ in gesperrt[:5])),
-                                 (rechte_weg, "Rechte-Prüfung entfernt: " + ", ".join(rechte_weg[:5])),
+    if art == "sicherheit" or b.get("geheim") or rechte_weg:      # A2468 (TL #41223): gesperrte Pfade und „Prüfstufe hoch“ nicht mehr
+        treffer("schutz", _teile((rechte_weg, "Rechte-Prüfung entfernt: " + ", ".join(rechte_weg[:5])),
                                  (art == "sicherheit", "Art sicherheit"), (b.get("geheim"), "Geheimnis-Verdacht")))
     schema = [p for p in g if _passt(p, SCHEMA)] + sorted({p for p, z in d["plus"] if p.endswith(".py") and SCHEMA_ZEILE.search(z)})
     if schema:

@@ -31,6 +31,7 @@ class LeadLiestNurEchteGruende(Grund):
         self.assertEqual(self.regeln(diff("web/inc/seite.html", "amw/workbench/skript/13-betrieb.js", "doc/hilfe/dienst.md")), set())
         self.assertEqual(self.regeln(diff("amw/kern.py"), hoch=True), set())   # nur Prüfstufe hoch, nicht gesperrt
         self.assertEqual(self.regeln(diff("amw/testlauf.py", "amw/stil.py", "amw/freigabereif.py")), set())   # Prüfung selbst, nicht gesperrt
+        self.assertEqual(self.regeln(diff("amw/buendel_auslieferung.py", "amw/cli.py", "amw/abnahme.py")), set())   # TL #41223: gesperrt allein nicht
 
     def test_echte_gruende_bleiben(self):
         self.assertIn("schema", self.regeln(diff("amw/schema.sql")))
@@ -180,6 +181,48 @@ class PruefungCNutztKurztest(unittest.TestCase):
     def test_ohne_basis_wie_bisher(self):
         from amw import fensterpruefung, pruefung_c
         self.assertEqual(fensterpruefung.regression({"regression": pruefung_c.REGRESSION}, ""), pruefung_c.REGRESSION)
+
+
+
+from tests import test_a2082_abschlusslage  # noqa: E402 – Grund der Abschluss-Tests
+
+
+class MeilensteinGesamttestNachts(test_a2082_abschlusslage.Grund):
+    """(14) Der automatische Gesamttest eines Meilensteins (A2029) startet nicht mehr selbst (tagsüber belegte er den Rechner) – der
+    Meilenstein schließt mit dem nächsten grünen Nacht-Volltest auf genau dem ausgelieferten Stand (_vorhandener, A2093). Ohne
+    Nachtlauf im Projekt wie bisher; von Hand vorgelegt (erneut) startet er sofort."""
+
+    def setUp(self):
+        super().setUp()
+        from amw import abschluss, freigabereif, nachtlauf
+        self.abschluss, self.gestartet = abschluss, []
+        for ziel, name, wert in ((abschluss, "STARTER", lambda pid, bid, eid: self.gestartet.append(eid) or 4711),
+                                 (nachtlauf, "an", lambda con, pid: True),
+                                 (freigabereif, "_gesamtlauf_befehl", lambda con, pid, amw: "python -X utf8 -m amw.testlauf"),
+                                 (abschluss.kern, "projekt_ordner", lambda con, pid: "F:/projekt")):
+            p = mock.patch.object(ziel, name, wert)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def bereit(self, gruen=None, erneut=False):
+        with mock.patch.object(self.abschluss, "_vorhandener", return_value=gruen):
+            return self.abschluss.vor_bereit(self.con, self.pid, self.b(), self.jetzt(), erneut=erneut)
+
+    def test_ohne_gruenen_nacht_volltest_wartet_er(self):
+        self.assertEqual(self.bereit(), "nacht")
+        self.assertEqual(self.gestartet, [])
+
+    def test_gruener_nacht_volltest_da(self):
+        self.assertEqual(self.bereit(gruen={"lauf": 5832, "rc": 0}), "pruefung")
+        self.assertEqual(len(self.gestartet), 1)
+
+    def test_ohne_nachtlauf_wie_bisher(self):
+        from amw import nachtlauf
+        with mock.patch.object(nachtlauf, "an", lambda con, pid: False):
+            self.assertEqual(self.bereit(), "pruefung")
+
+    def test_von_hand_vorgelegt_sofort(self):
+        self.assertEqual(self.bereit(erneut=True), "pruefung")
 
 
 if __name__ == "__main__":

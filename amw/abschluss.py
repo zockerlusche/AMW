@@ -2,7 +2,8 @@
 
 Sind alle Pakete eines Meilensteins, der mit einem Urteil endet (A2002), fertig, meldet die AMW ihn nicht sofort „bereit zur
 Abnahme“. Erst laufen – einmal je Stand (welche Pakete, wann zuletzt fertig) – in einem losgelösten Prozess:
-1. der Gesamttest: der gesamtlauf_befehl des Projekts im Projektordner, als Lauf der Lauf-Schlange (schwer; ohne Befehl:
+1. der Gesamttest: A2468 – automatisch nur ein grüner Nacht-Volltest auf dem ausgelieferten Stand (wartet_auf_nacht); von Hand
+   vorgelegt oder ohne Nachtlauf: der gesamtlauf_befehl des Projekts im Projektordner, als Lauf der Lauf-Schlange (schwer; ohne Befehl:
    „kein Gesamttest eingestellt“, das hält nichts auf),
 2. ein Prüfer: frischer claude -p (nur Lesen, Sonnet), der jedes Thema des Meilensteins gegen die fertigen Pakete abgleicht,
    die Vorführung vorbereitet und – wenn etwas fehlt oder der Test rot ist – Nacharbeits-Pakete nach dem Paket-Schema vorschlägt.
@@ -247,9 +248,23 @@ def alt(con, e):
     return "fertig_wenn" if b and zielsatz(b) and not e.get("ziel") else False
 
 
+def wartet_auf_nacht(con, pid):
+    """A2468 (B3010, Umbau Punkt 14): der automatische Gesamttest startet nicht selbst – hat das Projekt einen Nachtlauf (nachtlauf.an)
+    und einen Gesamtlauf-Befehl, aber noch keinen grünen Gesamtlauf auf genau dem ausgelieferten Stand, wartet der Meilenstein auf
+    den nächsten grünen Nacht-Volltest (dann findet _vorhandener ihn). Ohne Nachtlauf oder Befehl: False (wie bisher selbst rechnen)."""
+    from . import einrichtung, freigabereif, nachtlauf
+    ordner = kern.projekt_ordner(con, pid)
+    if not ordner or not nachtlauf.an(con, pid):
+        return False
+    amw = os.path.normcase(os.path.abspath(ordner)) == os.path.normcase(os.path.abspath(einrichtung.WURZEL))
+    befehl = freigabereif._gesamtlauf_befehl(con, pid, amw)
+    return bool(befehl) and not _vorhandener(con, pid, ordner, befehl, amw)
+
+
 def vor_bereit(con, pid, b, stand, erneut=False):
     """Aus planautomatik, bevor ein Meilenstein „bereit zur Abnahme“ gemeldet wird: „melden“ (geprüft und erfüllt – oder kein
-    Prüfer möglich), „pruefung“ (gerade angestoßen oder läuft) oder „nacharbeit“ (nicht erfüllt, Pakete angelegt).
+    Prüfer möglich), „pruefung“ (gerade angestoßen oder läuft), „nacharbeit“ (nicht erfüllt, Pakete angelegt) oder „nacht“ (A2468:
+    wartet auf den nächsten grünen Nacht-Volltest – nur der automatische Weg; von Hand vorgelegt (erneut) rechnet er sofort).
     erneut (A2072, „Prüfung starten“): ein Ergebnis mit Fehler zählt nicht als Ergebnis – die Prüfung startet noch einmal."""
     from . import planer, planer_fortschritt
     e = ergebnis(con, pid, b["id"], stand)
@@ -259,6 +274,8 @@ def vor_bereit(con, pid, b, stand, erneut=False):
         return "nacharbeit" if e.get("angelegt") or e.get("nacharbeit_geplant") else "melden"   # A2139/A2189: wartet jemand auf Nacharbeit?
     if os.environ.get("AMW_PLANER_AUS"):                 # A2419 (B2985): der Projekt-Schalter sperrt den Abschluss-Prüfer nicht
         return "melden"                                  # ohne Planer wie bisher: gleich bereit
+    if not erneut and wartet_auf_nacht(con, pid):        # A2468 (14): kein eigener Gesamttest tagsüber
+        return "nacht"
     with db.schreiben(con):
         if _laeuft(con, pid, b["id"], stand):
             return "pruefung"

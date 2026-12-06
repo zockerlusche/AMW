@@ -78,7 +78,6 @@ class Regeln(Grund):
     def test_je_regel_riskant(self):
         faelle = {
             "server": {"web/api.php": "<?php echo 1;\n"},
-            "schutz": {"amw/bestand_lesen.py": "X = 1\n"},          # gesperrt (A2468: Prüfstufe hoch allein zählt nicht mehr)
             "schema": {"lib/m.py": "con.execute('ALTER TABLE x ADD y')\n"},
             "g12": {"lib/x.py": "import shutil\nshutil.rmtree(p)\n"},
             "claude_p": {"amw/planer.py": "befehl = ['claude', '-p', 'x']\n"},
