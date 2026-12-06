@@ -129,6 +129,16 @@ function lsWann(w) {
   if (w.wann === "sofort") return " · " + (w.volltest_min == null ? t("amw_k_sofort_neu") : t("amw_k_sofort", { x: w.volltest_min }));
   return w.wann === "nacht" && w.nacht ? " · " + t("amw_k_nachts", { x: w.nacht }) : "";
 }
+/* A2456 (A2433 Punkt 5/6): das Glied „Start“ beim Sammeln – wie viele, wie viele fehlen, wann; der Tooltip nennt welche und bis wann */
+function lsSammelt(w) {
+  const k = w.bereit || 0, f = (w.fehlen || []).length;
+  return t(k === 1 ? "amw_k_sammelt_1" : k ? "amw_k_sammelt" : "amw_k_sammelt_0", { k }) + (f ? " · " + t("amw_k_fehlen", { n: f }) : "") + lsWann(w);
+}
+function lsSammeltTip(w) {
+  const A = x => "A" + x;
+  return [(w.pakete || []).map(x => "✓ " + A(x)).join(" ") || null, (w.fehlen || []).length ? t("amw_tip_fehlen", { x: w.fehlen.map(A).join(", ") }) : null,
+    w.wann === "nacht" && w.nacht ? t("amw_tip_spaetestens", { x: w.nacht }) : null].filter(Boolean).join(" · ");
+}
 
 function lsAmwKette(a) {
   const alle = a.kette || [], letzt = alle[alle.length - 1], w = a.wartet;
@@ -142,11 +152,13 @@ function lsAmwKette(a) {
   const lauftip = () => [`L${tl.lauf} · ${lsUhr(tl.start_utc)}`, tl.gesamt ? t("amw_tip_module", { n: tl.n, g: tl.gesamt }) : null,
     tl.ueblich_min ? t("amw_tip_ueblich", { x: lsDauer(tl.ueblich_min) }) : null, versuchTip || null].filter(Boolean).join(" · ");
   const anstoss = hat("angestossen"), zus = hat("zusammengesetzt"), teil = hat("teil"), geteilt = hat("geteilt");
+  const fixA = anstoss?.art === "fix" ? (anstoss.fix || []).map(x => "A" + x).join(", ") : "";
   const gl = K.filter(x => x.schritt === "gesamtlauf" && !x.neu_eingereiht).pop();     /* A2385 (P1209 b): neu eingereiht ist kein Ergebnis */
   const glieder = [
-    /* A2456: wann gebündelt wird – kurzer Volltest sofort, langer nachts */
-    ["start", anstoss ? "fertig" : "", anstoss ? t("amw_k_start") : t("amw_k_start") + (w && !zeigen ? ` ${w.bereit}/${w.n}` : "") + (w && !zeigen ? lsWann(w) : ""),
-      anstoss ? lsUhr(anstoss.zeit) : w ? t("amw_tip_wartet", { k: w.bereit, n: w.n }) : ""],
+    /* A2456: sammeln (wie viele, wann) – ein Fix mit OK des Menschen nennt sein Paket */
+    ["start", anstoss ? "fertig" : "", anstoss ? (fixA ? t("amw_k_fix", { a: fixA }) + (zus ? "" : " · " + t("amw_k_startet")) : t("amw_k_start"))
+      : w && !zeigen ? lsSammelt(w) : t("amw_k_start"),
+      anstoss ? lsUhr(anstoss.zeit) : w && !zeigen ? lsSammeltTip(w) : ""],
     ["buendeln", zus ? "fertig" : "", zus ? t((zus.aufgaben || []).length === 1 ? "amw_k_buendeln_1" : "amw_k_buendeln_n", { n: (zus.aufgaben || []).length }) : t("amw_k_buendeln"),
       zus ? `${zus.version}: ${(zus.aufgaben || []).map(x => "A" + x).join(", ")}` : ""],
     ["test", gl ? (gl.rc === 0 ? "fertig" : "rot") : "", gl ? t("amw_k_test") : zus && laeuft && !teil ? lauftext("amw_k_test", "amw_k_test_p") : t("amw_k_test"),
@@ -158,7 +170,7 @@ function lsAmwKette(a) {
   /* der erste offene Schritt nach dem letzten erledigten: blinkt im laufenden Ablauf, ist rot nach einem Abbruch; wartet: der Start */
   const i = glieder.findIndex(x => !x[1]), roh = glieder.some(x => x[1] === "rot");
   const erledigt = x => x[1] === "fertig" || (x[0] === "test" && x[1] === "rot" && !!(teil || geteilt));   /* rot + Teilen: weiter beim Teilen */
-  if (i >= 0 && (zeigen || (w && i === 0)) && glieder.slice(0, i).every(erledigt)) glieder[i][1] = abbruch ? (roh ? "" : "rot") : "jetzt";
+  if (i >= 0 && (zeigen || (w && i === 0)) && glieder.slice(0, i).every(erledigt)) glieder[i][1] = abbruch ? (roh ? "" : "rot") : zeigen ? "jetzt" : "sammelt";   /* A2456: blinkt nur bei Arbeit */
   const g = ([k, f, text, tip]) => el("span", { class: "ls-glied " + f, title: tip || "", "data-glied": k }, (f === "fertig" ? "✓ " : f === "rot" ? "✗ " : "") + text);
   const pf = () => el("span", { class: "ls-pfeil" }, "›");
   return el("div", { class: "ls-kette" }, ...glieder.flatMap((x, n) => n ? [pf(), g(x)] : [g(x)]));

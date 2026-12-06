@@ -167,6 +167,7 @@ button.ls-kz:hover { border-color: var(--linie2); }
 .ls-glied.fertig { color: var(--gruen); border-color: color-mix(in srgb, var(--gruen) 55%, var(--linie)); }
 .ls-glied { position: relative; }
 .ls-glied.jetzt { color: var(--tinte); border-color: var(--bernstein); background: var(--bernstein-weich); }
+.ls-glied.sammelt { color: var(--tinte); border-color: var(--bernstein); }   /* A2456: sammelt – ruhig, ohne Blinken */
 /* A2389 (Punkt 10/11): der aktuelle Schritt – Punkt 1 s an, 1 s aus, der Rahmen glimmt; auf Pseudo-Elementen, damit die
    Animationssperre bei prefers-reduced-motion (01-rahmen.css, „*“) sie nicht trifft */
 .ls-glied.jetzt::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--bernstein); margin-right: 6px; vertical-align: 1px; animation: ls-blink 2s step-end infinite; }

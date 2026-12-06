@@ -103,7 +103,8 @@ async function sichtEinstellungen() {
     pf[k] = el("select", {}, werte.map(w => el("option", { value: w }, t(`e_${k}_${w.replace("+", "")}`)))); pf[k].value = d.projekt[k] || werte[0]; }   /* Textschlüssel ohne „+“ */
   pf.info_ablage_h = zahl(d.projekt.info_ablage_h, 1, 168);
   pf.limit_halt = zahl(d.projekt.limit_halt, 1, 100);                 /* A1888: Halt beim Wochenlimit; A1925: leer = Wert des PCs */
-  for (const [k, lo, hi, s] of [["buendel_n", 1, 50], ["buendel_x_h", 0.25, 168, 0.25], ["planer_tagesgrenze_usd", 0, 1000, 0.5], ["ausfall_min", 5, 1440],
+  pf.buendel_nacht = el("input", { type: "text", value: d.projekt.buendel_nacht || "", placeholder: "02:00", maxLength: 5, inputMode: "numeric" });   /* A2456 */
+  for (const [k, lo, hi, s] of [["buendel_sofort_min", 0, 600], ["planer_tagesgrenze_usd", 0, 1000, 0.5], ["ausfall_min", 5, 1440],
                                 ["ruhe_min", 15, 1440], ["eskalation_min", 0, 1440], ["fragen_takt_h", 0, 24], ["fragen_frist_h", 1, 168], ["abnahme_frist_min", 1, 720]])
     pf[k] = zahl(d.projekt[k], lo, hi, s);                                                        /* A2184 */
   /* A2184: Abnahme-Kette und Merge-Dienst sind alt – solange Bündel ohne Agent ausliefern an ist, gelten sie nicht und sind gesperrt */
@@ -161,7 +162,8 @@ async function sichtEinstellungen() {
       plan_automatik: pf.plan_automatik.value, neue_aufgaben: pf.neue_aufgaben.value, meilenstein_fertig: pf.meilenstein_fertig.value,
       ...Object.fromEntries(["verteilen", "veroeffentlichen", "buendel_ausliefern", "thema_freigabe", "grobplan_freigabe", "feinplan_freigabe", "abschluss_freigabe",
         "sprachpruefung"].map(k => [k, pf[k].value])),
-      ...Object.fromEntries(["buendel_n", "buendel_x_h", "planer_tagesgrenze_usd", "ausfall_min", "ruhe_min", "eskalation_min", "fragen_takt_h", "fragen_frist_h",
+      buendel_nacht: pf.buendel_nacht.value.trim(),
+      ...Object.fromEntries(["buendel_sofort_min", "planer_tagesgrenze_usd", "ausfall_min", "ruhe_min", "eskalation_min", "fragen_takt_h", "fragen_frist_h",
         "abnahme_frist_min"].map(k => [k, wert(pf[k])])),
       versionen: pf.versionen.value, version_frist_tage: wert(pf.version_frist_tage),
       merge_blick: pf.merge_blick.value, merge_aussen_pruefung: pf.merge_aussen_pruefung.value, ende_frist_min: wert(pf.ende_frist_min),
@@ -200,12 +202,12 @@ async function sichtEinstellungen() {
   if (altGesperrt) { pf.abnahme_kette.disabled = true; pf.merge_dienst.disabled = true; }
   const auslieferungKarte = block([t("eg_auslieferung"), " ", wirkt("projekt")], null,
     [[t("e_buendel_ausliefern"), pf.buendel_ausliefern, t("e_buendel_ausliefern_h")],
-     [t("e_buendel_n"), pf.buendel_n, t("e_buendel_n_h")], [t("e_buendel_x_h"), pf.buendel_x_h, t("e_buendel_x_h_h")],
+     [t("e_buendel_sofort"), pf.buendel_sofort_min, t("e_buendel_sofort_h")], [t("e_buendel_nacht"), pf.buendel_nacht, t("e_buendel_nacht_h")],
      [t("e_veroeffentlichen"), pf.veroeffentlichen, t("e_veroeffentlichen_h")],
      [t("e_versionen"), el("div", {}, pf.versionen, " ", hilfeKnopf("versionen")), t("e_versionen_h")],
      mitMeta("projekt", "version_frist_tage", t("e_version_frist"), pf.version_frist_tage, t("e_version_frist_h")),
      [t("e_abnahme_frist"), pf.abnahme_frist_min, t("e_abnahme_frist_h")], [t("e_sprachpruefung"), pf.sprachpruefung, t("e_sprachpruefung_h")]],
-    "projekt", nur(["buendel_ausliefern", "buendel_n", "buendel_x_h", "veroeffentlichen", "versionen", "version_frist_tage", "abnahme_frist_min", "sprachpruefung"]));
+    "projekt", nur(["buendel_ausliefern", "buendel_sofort_min", "buendel_nacht", "veroeffentlichen", "versionen", "version_frist_tage", "abnahme_frist_min", "sprachpruefung"]));
   const modelleKarte = block([t("eg_modelle"), " ", wirkt("projekt")], null,
     [[t("e_empfehlung"), el("div", { style: "overflow-x:auto" }, empfTabelle, hilfeKnopf("agenten")), t("e_empfehlung_h")],
      [t("e_planer_grenze"), pf.planer_tagesgrenze_usd, t("e_planer_grenze_h")],

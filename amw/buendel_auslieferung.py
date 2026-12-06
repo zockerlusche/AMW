@@ -496,7 +496,7 @@ def runde(con, jetzt=None, starten=None):
         bereit = [p["id"] for p in buendel_zusammensetzen.kandidaten(con, pid) if not p.get("befund")]   # A2124: Befund offen zählt nicht
         w = wann(con, pid)                                               # A2456: kurzer Volltest sofort, langer nachts
         if not bereit:
-            wartet_merken(con, pid, 0, w)
+            wartet_merken(con, pid, [], w)
             continue
         fix = fix_offen(con, pid, bereit)                                # A2438: Fix mit OK des Menschen – jederzeit, nur diese
         if fix:
@@ -513,7 +513,7 @@ def runde(con, jetzt=None, starten=None):
             anstossen(con, pid, "AMW", text, starten, stufe=SOFORT, pakete=bereit)
             aus.append(f"P{pid}: Bündel angestoßen – {text}")
         else:
-            wartet_merken(con, pid, len(bereit), w)
+            wartet_merken(con, pid, bereit, w)
     return aus
 
 
@@ -681,20 +681,32 @@ def _anstoss(con, pid):
     return {"stufe": d.get("art") or "hand", "fix": [int(x) for x in d.get("fix") or []]}
 
 
+def fehlende(con, pid, ohne=()):
+    """A2456 (A2433 Punkt 5): Pakete, die noch fehlen – mit offener Prüfbitte, also bald im Sammelstand. Nummern, aufsteigend."""
+    return sorted({r[0] for r in con.execute(
+        "SELECT DISTINCT p.aufgabe_id FROM pruefung p JOIN aufgabe a ON a.id = p.aufgabe_id WHERE p.projekt_id = ? AND p.ergebnis = 'offen'"
+        " AND a.status NOT IN ('fertig', 'verworfen')", (pid,)) if r[0] and r[0] not in set(ohne)})
+
+
 def wartet_merken(con, pid, bereit, w=None):
-    """A2372 (Lücke L2): eine Runde ohne Anstoß als Ereignis buendel_wartet {"bereit", "n"} – nur, wenn sich „k von n bereit“ seit dem
-    letzten geändert hat (die Runde läuft oft; die AMW-Karte zeigt „wartet, k von n Paketen bereit“)."""
-    from . import buendel_ausloeser
-    n = buendel_ausloeser.einstellung(con, pid)["n"]
+    """A2372 (Lücke L2): eine Runde ohne Anstoß als Ereignis buendel_wartet – nur, wenn sich die Lage seit dem letzten geändert hat (die
+    Runde läuft oft). A2456 (A2433 Punkt 5/6): bereit = die Nummern im Sammelstand; ohne den alten Auslöser-Wert n – n = bereit +
+    fehlend; „neu“ = das zuletzt bereit gewordene Paket (Herzschlag-Zeile „A… bereit · k von n“); w = wann gebündelt wird."""
+    ids = sorted(bereit) if isinstance(bereit, (list, tuple, set)) else []
+    k = len(ids) if isinstance(bereit, (list, tuple, set)) else int(bereit or 0)
+    fehlen = fehlende(con, pid, ids)
     r = con.execute("SELECT text FROM plan_ereignis WHERE projekt_id = ? AND art = ? ORDER BY id DESC LIMIT 1", (pid, WARTET)).fetchone()
     try:
-        alt = json.loads(r[0]) if r else None
+        alt = json.loads(r[0]) if r else {}
     except ValueError:
-        alt = None
-    neu = {"bereit": bereit, "n": n, **({k: w[k] for k in ("wann", "volltest_min", "nacht")} if w else {})}   # A2456: und wann
-    if alt == neu:
+        alt = {}
+    alt = alt if isinstance(alt, dict) else {}
+    lage = {"bereit": k, "n": k + len(fehlen), "pakete": ids, "fehlen": fehlen,
+            **({x: w[x] for x in ("wann", "volltest_min", "nacht")} if w else {})}
+    if {x: v for x, v in alt.items() if x != "neu"} == lage:
         return False
-    _ereignis(con, pid, WARTET, **neu)
+    neu = [a for a in ids if a not in set(alt.get("pakete") or [])]
+    _ereignis(con, pid, WARTET, **lage, neu=neu[-1] if neu else None)
     return True
 
 

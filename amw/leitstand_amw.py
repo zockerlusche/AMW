@@ -73,7 +73,9 @@ def satz(art, text, aid):
         if sc == "nichts":
             return "buendel", "nichts_raus" if raus else "nichts", {"raus": raus}
         return None
-    if art == WARTET:
+    if art == WARTET:                                                                 # A2456: ein neu bereites Paket mit Nummer
+        if j.get("neu"):
+            return "buendel", "wartet_neu", {"a": f"A{j['neu']}", "k": j.get("bereit", 0), "n": j.get("n", 0)}
         return "buendel", "wartet", {"k": j.get("bereit", 0), "n": j.get("n", 0)}
     if art == "headless_start":
         return "pruefen", "headless_start", {"a": a, "platz": j.get("platz") or "–"}
@@ -368,7 +370,8 @@ def _wartet(con, pid):
         return None
     j = _j(r["text"])
     return {"zeit": r["zeit_utc"], "bereit": j.get("bereit", 0), "n": j.get("n", 0),
-            "wann": j.get("wann"), "volltest_min": j.get("volltest_min"), "nacht": j.get("nacht")}   # A2456: sofort oder nachts
+            "wann": j.get("wann"), "volltest_min": j.get("volltest_min"), "nacht": j.get("nacht"),   # A2456: sofort oder nachts,
+            "pakete": list(j.get("pakete") or []), "fehlen": list(j.get("fehlen") or [])}             # welche bereit, welche fehlen
 
 
 def _bahnen(con, pid):

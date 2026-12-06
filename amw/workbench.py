@@ -981,7 +981,9 @@ def _einst_konzept(con, pid, pe):
     b = buendel_ausloeser.einstellung(con, pid)
     wahl = {k: kern.projekt_wahl(con, pid, k) for k in ("verteilen", "veroeffentlichen", "buendel_ausliefern", "thema_freigabe",
                                                          "grobplan_freigabe", "feinplan_freigabe", "abschluss_freigabe", "sprachpruefung")}
-    return {**wahl, "buendel_n": b["n"], "buendel_x_h": b["x_h"],
+    from . import buendel_auslieferung                     # A2456: wann gebündelt wird statt „ab Paketen“/„spätestens nach“
+    return {**wahl, "buendel_n": b["n"], "buendel_x_h": b["x_h"], "buendel_nacht": buendel_auslieferung.nachtzeit(con, pid),
+            "buendel_sofort_min": buendel_auslieferung.schwelle_min(con, pid),
             "planer_tagesgrenze_usd": pe.get("planer_tagesgrenze_usd", planer.TAGESGRENZE_USD),
             "ausfall_min": pe.get("ausfall_min", verteilen.AUSFALL_MIN), "ruhe_min": pe.get("ruhe_min", verteilen.RUHE_MIN),
             "eskalation_min": pe.get("eskalation_min", kern.ESKALATION_MIN), "fragen_takt_h": pe.get("fragen_takt_h", fragentopf.TAKT_H),

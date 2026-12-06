@@ -228,8 +228,7 @@ def entwickler_name(con, pid=None):
 
 
 PROJEKT_TEXTE = {"entwickler_name": 30,       # Text-Einstellungen: Schlüssel → höchste Länge (leer = Vorgabe)
-                 "buendel_nacht": 5,           # A2438: Uhrzeit HH:MM des nächtlichen Bündels mit Volltest (Vorgabe 02:00)
-                 "buendel_sofort_min": 4}      # A2456: Volltest bis so viele Minuten → tagsüber sofort bündeln (Vorgabe 10)
+                 "buendel_nacht": 5}           # A2438: Uhrzeit HH:MM des nächtlichen Bündels mit Volltest (Vorgabe 02:00)
 # Auswahl-Einstellungen: Schlüssel → erlaubte Werte, der erste ist die Vorgabe.
 # dateien_online: welche Dateien von Dokumenten von selbst „auch online“ stehen (wunsch = nur auf Wunsch, wie bis 1.10.0)
 PROJEKT_WAHL = {"dateien_online": ("wunsch", "bilder", "alle"),
@@ -427,7 +426,8 @@ def projekt_einstellen(con, pid, von, **werte):
                "gesamtlauf_frist_min": (0, 600),               # A2051/A2386: Frist eines Gesamtlaufs (Vorgabe 0 = keine)
                "fragen_takt_h": (0, 24), "fragen_frist_h": (1, 168),   # A1945 (K10): Fragen gebündelt (0 = sofort), Frist                 # A1966: Prozesse des parallelen Gesamtlaufs (Vorgabe: halbe Kernzahl)
                "warten_agent_min": (5, 1440),                  # A1997: Funkstille beim Warten auf einen Agenten → Lead
-               "ruhe_min": (15, 1440)}                         # A2160: so lange ohne Aktivität am laufenden Paket, dann Frage an den Agenten
+               "ruhe_min": (15, 1440),                         # A2160: so lange ohne Aktivität am laufenden Paket, dann Frage an den Agenten
+               "buendel_sofort_min": (0, 600)}                 # A2456: Volltest bis so viele Minuten → tagsüber sofort bündeln (Vorgabe 10)
     with db.schreiben(con):
         e = json.loads(con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (pid,)).fetchone()[0] or "{}")
         alt = dict(e)
@@ -732,6 +732,8 @@ def projekt_einstellen(con, pid, von, **werte):
                 continue
             if k in PROJEKT_TEXTE:
                 v = " ".join(str(v or "").split())
+                if k == "buendel_nacht" and v and not re.fullmatch(r"([01]?\d|2[0-3]):[0-5]\d", v):   # A2456: „Bündel nachts um“
+                    raise AmwFehler(f"{k}: Uhrzeit HH:MM (leer = 02:00)")
                 if len(v) > PROJEKT_TEXTE[k] or v.lower() in ("alle", "amw"):
                     raise AmwFehler(f"{k}: bis {PROJEKT_TEXTE[k]} Zeichen")
                 if v:
