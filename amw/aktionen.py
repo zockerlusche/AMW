@@ -867,7 +867,8 @@ def projekt_neu(con, d):
             con.execute("UPDATE projekt SET einstellungen = ? WHERE id = ?", (json.dumps(e | {"platz_wurzel": arbeit}, ensure_ascii=False), neu_pid))
         schritte.append(f"Arbeitsordner der Agenten: {arbeit}")
     from . import buendel                            # A2431: Gesamtlauf-Befehl, Versions- und CHANGELOG-Datei – im Onboarding gewählt
-    ausl = {k: str(d.get(k)).strip() for k in buendel.AUSLIEFERUNG if str(d.get(k) or "").strip()}
+    from . import zurueckrollen                      # A2466: Gesundheits-Check und sofort_zurueck aus dem Onboarding
+    ausl = {k: str(d.get(k)).strip() for k in buendel.AUSLIEFERUNG + zurueckrollen.ONBOARDING if str(d.get(k) or "").strip()}
     if ausl:
         try:
             kern.projekt_einstellen(con, neu_pid, kern.ENTWICKLER, **ausl)

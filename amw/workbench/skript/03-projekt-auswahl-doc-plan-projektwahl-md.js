@@ -130,7 +130,7 @@ const projektAnleitung = () => hilfe("neues-projekt");
 const mitHilfe = (thema, karte) => { karte?.querySelector("h3")?.append(hilfeKnopf(thema)); return karte; };
 /* Neues Projekt (nur am PC): wie `amw einrichten` – Projekt, Lead, Agenten, Projektordner, Startskript, Regel-Kopie */
 /* A2431: was jedes Bündel braucht – aus dem Onboarding (Vorschlag aus dem Bestand, gewählt vom Menschen) */
-const AUSLIEFERUNG = ["gesamtlauf_befehl", "version_datei", "changelog_datei"];
+const AUSLIEFERUNG = ["gesamtlauf_befehl", "version_datei", "changelog_datei", "buendel_ausliefern", "veroeffentlichen", "live_befehl", "gesundheit_befehl", "sofort_zurueck"];   /* A2466: Live-Weg und nach dem Live */
 
 function projektNeuDialog() {
   const feld = (b, x, h) => el("div", { class: "feld" }, el("label", {}, b), el("div", {}, x, h ? el("div", { class: "sehrleise", style: "font-size:12px;margin-top:2px" }, h) : null));

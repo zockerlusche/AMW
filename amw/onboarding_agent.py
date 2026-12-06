@@ -119,6 +119,39 @@ MASKE = (
          "hilfe": {"de": "Datei im Projekt, in die jede Auslieferung ihre Änderungen schreibt (z. B. CHANGELOG.md).",
                    "en": "File in the project that every delivery writes its changes to (e.g. CHANGELOG.md)."}},
     )},
+    # A2466 (A2463 Punkt 6, B3011): was nach dem Live geprüft wird und ob die AMW ohne Frist zurücknimmt – Vorschlag aus dem
+    # Projektordner (zurueckrollen.gesundheit_vorschlag), einmal geprobt im Projektordner, gesetzt nach der Wahl des Menschen
+    # A2466 (TL #41210): Live-Weg = die beiden Schalter (wer liefert aus, wann wird gepusht) und ein optionaler Live-Befehl
+    {"schritt": "live", "titel": {"de": "Live-Weg", "en": "Release route"}, "felder": (
+        {"feld": "buendel_ausliefern", "art": "wahl", "element": "wahl", "pflicht": False,
+         "name": {"de": "Wer liefert aus", "en": "Who releases"},
+         "hilfe": {"de": "Wie heute liefert der Lead aus – oder die AMW liefert geprüfte Pakete selbst aus.",
+                   "en": "As today the lead releases – or AMW releases reviewed packages itself."},
+         "werte": ({"wert": "aus", "wort": {"de": "der Lead", "en": "the lead"}},
+                   {"wert": "an", "wort": {"de": "die AMW selbst", "en": "AMW itself"}})},
+        {"feld": "veroeffentlichen", "art": "wahl", "element": "wahl", "pflicht": False,
+         "name": {"de": "Push und Release", "en": "Push and release"},
+         "hilfe": {"de": "Wann die AMW nach außen veröffentlicht (Push, Release-Notiz): bei der Abnahme des Meilensteins oder bei jeder Auslieferung.",
+                   "en": "When AMW publishes (push, release note): when the milestone is accepted or on every release."},
+         "werte": ({"wert": "meilenstein", "wort": {"de": "beim Meilenstein", "en": "at the milestone"}},
+                   {"wert": "sofort", "wort": {"de": "bei jeder Auslieferung", "en": "on every release"}})},
+        {"feld": "live_befehl", "art": "text", "element": "feld", "pflicht": False, "max": 300,
+         "name": {"de": "Live-Befehl", "en": "Release command"},
+         "hilfe": {"de": "Optional: ein Befehl, der nach dem Tag live stellt (z. B. Seite hochladen). Leer: live heißt main mit Tag.",
+                   "en": "Optional: a command that goes live after the tag (e.g. upload the site). Empty: live means main with a tag."}},
+    )},
+    {"schritt": "fehlerweg", "titel": {"de": "Nach dem Live", "en": "After release"}, "felder": (
+        {"feld": "gesundheit_befehl", "art": "text", "element": "feld", "pflicht": False, "max": 300,
+         "name": {"de": "Gesundheits-Check", "en": "Health check"},
+         "hilfe": {"de": "Ein Befehl, der nach jedem Live zeigt, ob das Projekt läuft (z. B. „Startet das Spiel?“) – rc 0 heißt gesund.",
+                   "en": "A command that shows after every release whether the project works (e.g. “Does the game start?”) – rc 0 means healthy."}},
+        {"feld": "sofort_zurueck", "art": "wahl", "element": "wahl", "pflicht": False,
+         "name": {"de": "Sofort zurücknehmen", "en": "Revert at once"},
+         "hilfe": {"de": "Ist der Check rot: erst entscheidet der Agent mit Frist (aus) – oder die AMW nimmt das Paket gleich zurück (an).",
+                   "en": "If the check fails: the agent decides first, with a deadline (off) – or AMW reverts the package at once (on)."},
+         "werte": ({"wert": "aus", "wort": {"de": "nein – erst der Agent, mit Frist", "en": "no – the agent first, with a deadline"}},
+                   {"wert": "an", "wort": {"de": "ja – sofort zurücknehmen", "en": "yes – revert at once"}})},
+    )},
 )
 _BESCHREIBUNG = {f["feld"]: f for s in MASKE for f in s["felder"]}
 FELDER = tuple(_BESCHREIBUNG)
@@ -956,9 +989,25 @@ def ordner_setzen(z, ordner):
         _arbeitsordner_nachziehen(z)
     z["git"] = git_identitaet()                       # Name/E-Mail für „Bestand übernehmen“ (aus dem Profil, sonst im Kasten)
     from . import buendel                             # A2431: Auslieferung aus dem Bestand – als Vorschlag, gesetzt nach der Wahl
-    for k, v in buendel.auslieferung_vorschlag(p).items():
+    from . import zurueckrollen                       # A2466: Gesundheits-Check und sofort_zurueck – geprobt erst im Projektordner
+    for k, v in (buendel.auslieferung_vorschlag(p) | zurueckrollen.gesundheit_vorschlag(p)).items():
         if not z["felder"].get(k):
             z.setdefault("vorschlaege", {})[k] = {"wert": v["wert"], "grund": v["grund"]}
+    return z
+
+
+def gesundheit_proben(z, ordner):
+    """A2466: den vorgeschlagenen (oder eingetragenen) Gesundheits-Check einmal im Projektordner laufen lassen – nie im Bestand,
+    dort liest der Agent nur. Das Ergebnis steht beim Vorschlag; bestätigt wird mit „Übernehmen“."""
+    from . import zurueckrollen
+    v = z.get("vorschlaege", {}).get("gesundheit_befehl")
+    befehl = (v or {}).get("wert") or z["felder"].get("gesundheit_befehl")
+    if not befehl or not ordner or not os.path.isdir(ordner) or \
+            os.path.normcase(os.path.realpath(ordner)) == os.path.normcase(os.path.realpath(z.get("ordner") or "")):
+        return z
+    _, text = zurueckrollen.gesundheit_proben(befehl, ordner)
+    grund = str((v or {}).get("grund") or "").split(" · Probelauf")[0]
+    z.setdefault("vorschlaege", {})["gesundheit_befehl"] = {"wert": befehl, "grund": (f"{grund} · " if grund else "") + text}
     return z
 
 
@@ -1142,7 +1191,7 @@ def bestand_uebernehmen(con, z, projektordner, arbeitsordner, git_name="", git_e
     schritte.append(f"Arbeitsordner {a} angelegt")
     z["felder"]["projektordner"], z["felder"]["arbeitsordner"], z["projektordner_gilt"] = p, a, False
     z["uebernahme"] = {"schritte": schritte, "commit": commit, "dateien": n, "projektordner": p, "arbeitsordner": a}
-    return z
+    return gesundheit_proben(z, p)                    # A2466: jetzt gibt es den Projektordner – einmal proben
 
 
 def bilder_verkleinern(ordner, arbeit, grenze=200):
@@ -1565,6 +1614,7 @@ def _api(con, pid, weg, daten):
             if not lage or lage["art"] != "anders":
                 raise kern.AmwFehler("Der Projektordner weicht nicht vom Bestand ab")
             z["projektordner_gilt"] = True
+            gesundheit_proben(z, z["felder"].get("projektordner"))   # A2466: der Projektordner ist das Projekt – dort proben
         speichern(z)
         return sicht(z)
     if aktion == "zeigen":

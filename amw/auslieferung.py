@@ -672,7 +672,7 @@ class Kette:
                              + (f". Gesamtlauf L{v['lauf']}." if v["lauf"] else f". Ohne Gesamtlauf: {ausnahme}.")
                              + (f" Fertig gesetzt: {fertig_liste}." if ok else ""))
         from . import zurueckrollen                      # A2463 (B3011): Gesundheits-Check nach dem Live, rot → Fehlerweg
-        g = zurueckrollen.nach_live(self.con, self.pid, self.repo, version, vorher)
+        g = zurueckrollen.nach_live(self.con, self.pid, self.repo, version, vorher, zurueckrollen.live_ausfuehren(self.con, self.pid, self.repo))
         self.schritt("Gesundheit: " + (g["text"] if g["status"] == "ok" else
                                        f"rot – {', '.join(f'A{n}' for n in g['pakete']) or 'kein Paket'}"
                                        + (f" zurückgenommen" if g["status"] == "zurueck" else

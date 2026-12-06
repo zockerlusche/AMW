@@ -28,6 +28,16 @@ AUTOR = ["-c", "user.name=AMW", "-c", "user.email=amw@invalid"]
 FL = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
+def _verborgen():
+    """A2466 (L5891): eine Shell (cmd) ohne sichtbares Fenster – auch wenn ein Programm darin selbst eine Konsole aufmacht."""
+    if os.name != "nt":
+        return {}
+    si = subprocess.STARTUPINFO()
+    si.dwFlags |= getattr(subprocess, "STARTF_USESHOWWINDOW", 1)
+    si.wShowWindow = 0                                    # SW_HIDE
+    return {"startupinfo": si}
+
+
 def _git(repo, *args, ok=(0,)):
     r = subprocess.run(["git", "-C", repo, *AUTOR, *args], capture_output=True, text=True, encoding="utf-8", errors="replace",
                        stdin=subprocess.DEVNULL, timeout=600, creationflags=FL)
@@ -80,6 +90,69 @@ def _aufgabe(con, pid, nr):
     return con.execute("SELECT * FROM aufgabe WHERE id = ? AND projekt_id = ?", (aid, pid)).fetchone()
 
 
+# --- A2466 (B2 Technik im Assistenten): Vorschlag aus dem Projektordner, einmal proben, der Mensch bestätigt -------------------
+# Felder des Onboardings, die beim Anlegen ins Projekt gehen – Live-Weg (TL #41210: die zwei Schalter plus live_befehl) und Fehlerweg
+ONBOARDING = ("buendel_ausliefern", "veroeffentlichen", "live_befehl", "gesundheit_befehl", "sofort_zurueck")
+PYTHON = "python"                                        # „python …“ im Vorschlag – beim Probelauf dieser Aufruf
+PROBE_S = 120
+
+
+def gesundheit_vorschlag(ordner):
+    """{feld: {"wert", "grund"}}: gesundheit_befehl nur, wenn erkannt (Godot startet ohne Fenster und beendet sich, ein eigenes
+    gesundheit.py/health_check.py, npm run build) – nichts erfunden; sofort_zurueck immer „aus“ (erst entscheidet der Agent)."""
+    from . import buendel
+    v = {}
+    if ordner and os.path.isdir(ordner):
+        da = lambda rel: os.path.isfile(os.path.join(ordner, *rel.split("/")))
+        godot = sorted((p for p in buendel._suchen(ordner, "Godot*.exe") if p.startswith("tools/")),
+                       key=lambda p: ("console" not in p.lower(), p))
+        skript = next((d for d in ("gesundheit.py", "health_check.py", "healthcheck.py") if da(d)), None)
+        if skript:
+            v["gesundheit_befehl"] = {"wert": f"python {skript}", "grund": f"{skript} im Projekt"}
+        elif da("project.godot") and (da("godot.cmd") or godot):
+            starter = "godot.cmd" if da("godot.cmd") else f'"{godot[0]}"'
+            v["gesundheit_befehl"] = {"wert": f"{starter} --headless --path . --quit", "grund": "Godot: das Spiel startet ohne Fenster und beendet sich"}
+        elif '"build"' in buendel._lesen(ordner, "package.json"):
+            v["gesundheit_befehl"] = {"wert": "npm run build", "grund": "package.json mit „build“: die Seite baut"}
+    v["sofort_zurueck"] = {"wert": "aus", "grund": "erst entscheidet der Agent des Pakets mit Frist"}
+    v.update(live_vorschlag(ordner))
+    return v
+
+
+def live_vorschlag(ordner):
+    """Live-Weg (TL #41210): die beiden Schalter mit ihrer Vorgabe – wie heute liefert der Lead aus, gepusht wird beim Meilenstein –
+    und live_befehl nur, wenn ein Deploy erkennbar ist (deploy.py/deploy.cmd/deploy.ps1, npm „deploy“), sonst nichts."""
+    from . import buendel
+    v = {"buendel_ausliefern": {"wert": "aus", "grund": "wie heute: der Lead liefert aus"},
+         "veroeffentlichen": {"wert": "meilenstein", "grund": "Push und Release bei der Abnahme des Meilensteins"}}
+    if ordner and os.path.isdir(ordner):
+        da = lambda rel: os.path.isfile(os.path.join(ordner, *rel.split("/")))
+        skript = next((d for d in ("deploy.py", "deploy.cmd", "deploy.ps1", "tools/deploy.py") if da(d)), None)
+        if skript:
+            wert = (f"python {skript}" if skript.endswith(".py") else
+                    f"powershell -NoProfile -File {skript}" if skript.endswith(".ps1") else skript)
+            v["live_befehl"] = {"wert": wert, "grund": f"{skript} im Projekt"}
+        elif '"deploy"' in buendel._lesen(ordner, "package.json"):
+            v["live_befehl"] = {"wert": "npm run deploy", "grund": "package.json mit „deploy“"}
+    return v
+
+
+def gesundheit_proben(befehl, ordner, frist_s=PROBE_S):
+    """Einmal laufen lassen (im Projektordner). Rückgabe (rc | None, „Probelauf: …“)."""
+    import time
+    b = PYTHON + befehl[len("python"):] if befehl.startswith("python ") else befehl
+    t0 = time.monotonic()
+    try:
+        r = subprocess.run(b, shell=True, cwd=ordner, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           stdin=subprocess.DEVNULL, timeout=frist_s, creationflags=FL, **_verborgen())
+    except subprocess.TimeoutExpired:
+        return None, f"Probelauf: nach {frist_s} s ohne Ende"
+    except OSError as e:
+        return None, f"Probelauf ging nicht: {e}"
+    aus = " ".join((r.stdout + r.stderr).split())[-160:]
+    return r.returncode, f"Probelauf: rc {r.returncode} in {time.monotonic() - t0:.0f} s" + (f" – {aus}" if aus and r.returncode else "")
+
+
 # --- Gesundheit nach dem Live ----------------------------------------------------------------------------------------------------
 
 def gesundheit(con, pid, repo):
@@ -90,16 +163,32 @@ def gesundheit(con, pid, repo):
         return (True, f"ohne Gesundheits-Check: main auf v{v}") if v else (False, "main steht auf keinem Stand mit Versions-Tag")
     try:
         r = subprocess.run(befehl, shell=True, cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                           stdin=subprocess.DEVNULL, timeout=600, creationflags=FL)
+                           stdin=subprocess.DEVNULL, timeout=600, creationflags=FL, **_verborgen())
     except subprocess.TimeoutExpired:
         return False, f"Gesundheits-Check „{befehl}“ nach 10 min ohne Ende"
     aus = (r.stdout + r.stderr).strip()[-400:]
     return r.returncode == 0, f"Gesundheits-Check „{befehl}“ rc {r.returncode}" + (f": {aus}" if aus else "")
 
 
-def nach_live(con, pid, repo, version, vorher):
-    """Von der Kette nach dem Live eines Projekts: gesund → {"status": "ok"}, sonst der Fehlerweg für die Pakete des Stands."""
-    ok, text = gesundheit(con, pid, repo)
+def live_ausfuehren(con, pid, repo):
+    """TL #41210: der live_befehl des Projekts (Deploy, Upload) nach dem Tag im Projektordner – leer: (True, None). rc ≠ 0 zählt wie
+    ein roter Gesundheits-Check (Fehlerweg)."""
+    befehl = str(_einstellungen(con, pid).get("live_befehl") or "").strip()
+    if not befehl:
+        return True, None
+    try:
+        r = subprocess.run(befehl, shell=True, cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           stdin=subprocess.DEVNULL, timeout=1800, creationflags=FL, **_verborgen())
+    except subprocess.TimeoutExpired:
+        return False, f"Live-Befehl „{befehl}“ nach 30 min ohne Ende"
+    aus = (r.stdout + r.stderr).strip()[-400:]
+    return r.returncode == 0, f"Live-Befehl „{befehl}“ rc {r.returncode}" + (f": {aus}" if aus and r.returncode else "")
+
+
+def nach_live(con, pid, repo, version, vorher, live=(True, None)):
+    """Von der Kette nach dem Live eines Projekts: gesund → {"status": "ok"}, sonst der Fehlerweg für die Pakete des Stands.
+    live: Ergebnis von live_ausfuehren – rot zählt wie ein roter Gesundheits-Check."""
+    ok, text = live if not live[0] else gesundheit(con, pid, repo)
     if ok:
         return {"status": "ok", "text": text}
     sha = _git(repo, "rev-parse", "HEAD")
@@ -230,7 +319,7 @@ def _neue_version(con, pid, baum, nrs, titel):
         if not os.path.exists(u["AMW_DB"]):
             db.anlegen(u["AMW_DB"]).close()
         r = subprocess.run(e["schritt_befehl"], shell=True, cwd=baum, env=u, capture_output=True, text=True, encoding="utf-8",
-                           errors="replace", stdin=subprocess.DEVNULL, timeout=600, creationflags=FL)
+                           errors="replace", stdin=subprocess.DEVNULL, timeout=600, creationflags=FL, **_verborgen())
         if r.returncode != 0:
             raise kern.AmwFehler(f"Nacharbeit „{e['schritt_befehl']}“ rc {r.returncode}: {(r.stdout + r.stderr).strip()[-300:]}")
     _git(baum, "add", "-u")

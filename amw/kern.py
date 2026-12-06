@@ -315,7 +315,7 @@ def neue_projekt_einstellungen():
 # NUR_MENSCH_WAHL, LEAD_ODER_MENSCH_WAHL, LEAD_GRUND: rechte.py (A2300)
 BUENDEL_EINSTELLUNGEN = ("version_datei", "changelog_datei", "buendel_schritt", "gesamtlauf_befehl")   # A1876 (D1306 F2)
 # A2463 (B3011): Fehlerweg je Projekt – Befehle, die die AMW im Projektordner ausführt (setzt der Lead oder der Mensch)
-FEHLERWEG_EINSTELLUNGEN = ("kurztest_befehl", "gesundheit_befehl")
+FEHLERWEG_EINSTELLUNGEN = ("kurztest_befehl", "gesundheit_befehl", "live_befehl")   # A2466: live_befehl (TL #41210)
 VERSION_FRIST_TAGE = 14            # so lange darf Fertiges ohne Version liegen, bevor der Plan-Check warnt (Projekt: version_frist_tage)
 VERSION_FORM = re.compile(r"(\d+)\.(\d+)\.(\d+)(?:[-+][0-9A-Za-z.-]+)?")
 
