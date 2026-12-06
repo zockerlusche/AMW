@@ -49,9 +49,11 @@ class Grund(Rundgang):
         self.stabil("document.querySelector('.pjw-baum')")
         self.tab.js("document.querySelector('.pjw-ms-zeile[data-ms=M2] .pjw-ms-aendern').click(); true")
         self.warten(f"!!{FELD}")
+        self.stabil(RUHIG, ruhe=1)                                                      # der Klick zeichnet still neu – erst danach tippen
         self.tab.js(f"{{ const f = {FELD}; f.focus(); f.value = 'M2 kleiner schneiden'; f.blur(); }} true")   # begonnen, nicht gesendet
         self.tab.js("document.querySelector('.pjw-ms-zeile[data-ms=M1] .pjw-ms-titel').click(); true")
         self.warten(f"{FENSTER} && {FENSTER}.innerText.includes('Welt sichtbar')")
+        self.stabil(RUHIG, ruhe=1)                                                      # sonst scrollt der Test die unsichtbare Kopie
         self.tab.js("document.querySelector('#inhalt').scrollTop = 120; window.scrollTo(0, 120); true")
         self.assertTrue(self.tab.js(LADER))
 
