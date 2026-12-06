@@ -96,23 +96,23 @@ class Karte(Grund):
 
 
 class Einstellungen(Grund):
-    """Einstellungen › Auslieferung: „Sofort bündeln bis Testdauer“ und „Bündel nachts um“ statt „Bündel ab Paketen“/„spätestens nach“.
-    Die Seitenprobe stand in test_a2166_einstellungen (mit A2459 gelöscht, CCamwTL #41065) – hier ohne Browser: Werte und Felder."""
+    """Einstellungen › Auslieferung. A2467 (CCamwTL #41322): grün geht sofort live – „Sofort bündeln bis“ ist raus, „Bündel nachts um“
+    heißt „Volltest nachts um“ und stellt den Nacht-Volltest auf main ein (klick_nacht). Ohne Browser: Werte und Felder."""
 
     def test_werte_mit_vorgabe_und_gespeichert(self):
         from amw import workbench
         k = workbench._einst_konzept(self.con, self.pid, {})
-        self.assertEqual((k["buendel_sofort_min"], k["buendel_nacht"]), (10, "02:00"))
-        kern.projekt_einstellen(self.con, self.pid, "TL", buendel_sofort_min="5", buendel_nacht="03:30")
-        k = workbench._einst_konzept(self.con, self.pid, {})
-        self.assertEqual((k["buendel_sofort_min"], k["buendel_nacht"]), (5, "03:30"))
+        self.assertEqual(k["klick_nacht"], "")                                                 # leer = 02:00 (Platzhalter)
+        self.assertFalse({"buendel_sofort_min", "buendel_nacht"} & set(k))
+        kern.projekt_einstellen(self.con, self.pid, "TL", klick_nacht="03:30")
+        self.assertEqual(workbench._einst_konzept(self.con, self.pid, {"klick_nacht": "03:30"})["klick_nacht"], "03:30")
 
     def test_felder_der_gruppe_auslieferung(self):
         with open(os.path.join(WURZEL, "amw", "workbench", "skript", "16-einstellungen-zahnrad.js"), encoding="utf-8") as f:
             js = f.read()
-        for k in ("e_buendel_sofort", "e_buendel_nacht", '"buendel_sofort_min"', '"buendel_nacht"'):
+        for k in ("e_volltest_nacht", '"klick_nacht"'):
             self.assertIn(k, js)
-        for k in ('t("e_buendel_n")', 't("e_buendel_x_h")', '"buendel_n"', '"buendel_x_h"'):
+        for k in ("e_buendel_sofort", "e_buendel_nacht", '"buendel_sofort_min"', '"buendel_nacht"', 't("e_buendel_n")', 't("e_buendel_x_h")'):
             self.assertNotIn(k, js)
 
 
