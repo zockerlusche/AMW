@@ -23,8 +23,8 @@ MENSCH = kern.ENTWICKLER
 
 
 def _lead(con, pid, von, was):
-    if not kern.ist_lead(con, pid, von):
-        raise kern.AmwFehler(f"{was} dürfen nur Lead und Entwickler")
+    if not kern.rechte.lenkt(con, pid, von):                     # A2380: Pakete anlegen/ändern auch der Co-Entwickler
+        raise kern.AmwFehler(f"{was} dürfen nur Lead, Entwickler und Co-Entwickler")
 
 
 def _log(con, pid, von, art, text, bogen_id=None, aufgabe_id=None):

@@ -41,7 +41,6 @@ EINGEORDNET_FREI = {
 # (Fach-Aktionen, keine Abschottung) – sie stellen spätere Pakete auf rechte.py um und streichen sich hier.
 FACH_SPERREN = {
     "amw/abschlusslage.py": "laufend schalten und vorlegen durch Lead oder Mensch (Fach-Regel wie planansicht.py, A2082)",
-    "amw/arbeitsliste.py": "Lead-Sperre nur für Reihenfolge der Arbeitsliste",
     "amw/dokumente.py": "endgültig löschen nur der Mensch (KR14) – ein echtes Recht, als Erstes auf rechte.py umstellen",
     "amw/konzept_uebernahme.py": "Lead/Co legen Themen-Entwürfe aus einem Konzept an (Fach-Regel wie themen.py, A1994)",
     "amw/leitstand_daten.py": "Absender Mensch in „Zuletzt“ (Anzeige, liest nur)",
@@ -56,7 +55,7 @@ FACH_SPERREN = {
 }
 # Eingefroren (Lead, A2300): FACH_SPERREN darf nur schrumpfen – ein neues Fach-Modul mit eigener Rechte-Prüfung ruft rechte.py auf.
 FACH_SPERREN_EINGEFROREN = frozenset({
-    "amw/abschlusslage.py", "amw/arbeitsliste.py", "amw/dokumente.py", "amw/konzept_uebernahme.py", "amw/leitstand_daten.py",
+    "amw/abschlusslage.py", "amw/dokumente.py", "amw/konzept_uebernahme.py", "amw/leitstand_daten.py",
     "amw/planansicht.py", "amw/planung.py", "amw/runde.py", "amw/takt.py", "amw/themen.py", "amw/tore.py", "amw/verlauf.py",
     "amw/verlauf_quellen.py"})
 AKTEUR = {"von", "wer", "kennung", "absender", "fuer"}

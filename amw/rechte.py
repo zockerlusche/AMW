@@ -67,6 +67,22 @@ def ist_co(con, pid, kennung):
     return bool(kennung) and kennung == co_entwickler(con, pid)
 
 
+STEUERT = "der Mensch oder der Co-Entwickler"   # A2380: so heißt es in Meldungen, wo früher „nur der Mensch“ stand
+
+
+def steuert(con, pid, von):
+    """A2380 (Marcel W2555, B2959: „Ein Co-Dev ist ein Dev.“): Steuerrechte des Menschen – der Mensch oder der Co-Entwickler.
+    Gilt für vorziehen (auch über Projekte), Reihenfolge, Zuteilung, Pakete anlegen/ändern, Halt setzen/lösen, herausnehmen,
+    dazwischenschieben. Nicht dafür: G12 (Veröffentlichen ohne Prüfkette, Kosten, Löschen, Schema), Agenten starten (B2897),
+    eigene Themen-Texte freigeben, Nur-Mensch-Einstellungen (nur_mensch_wahl) – die prüfen weiter ist_mensch."""
+    return ist_mensch(von) or ist_co(con, pid, von)
+
+
+def lenkt(con, pid, von):
+    """A2380: steuert oder Lead – die Steuer-Prüfung, die früher „nur Lead und Entwickler“ hieß."""
+    return steuert(con, pid, von) or ist_lead(con, pid, von)
+
+
 def nur_mensch_wahl(von, schluessel, neu, alt):
     """Fehlertext, wenn jemand anderes als der Mensch eine Nur-Mensch-Einstellung ändern will (sonst None)."""
     if schluessel in NUR_MENSCH_WAHL and not ist_mensch(von) and neu != alt:

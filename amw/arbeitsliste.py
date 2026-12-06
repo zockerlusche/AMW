@@ -96,7 +96,7 @@ def dazwischen(con, pid, von, aid, grund):
     if not a["agent"] or a["agent"] == kern.ENTWICKLER:
         raise kern.AmwFehler(f"A{aid} gehört keinem Agenten – deine eigenen Aufgaben ordnest du frei")
     x = laufend(con, pid, a["agent"])
-    if von != kern.ENTWICKLER:
+    if not kern.rechte.steuert(con, pid, von):                   # A2380: der Mensch oder der Co-Entwickler schiebt selbst
         if not kern.ist_lead(con, pid, von):
             raise kern.AmwFehler("Dazwischenschieben entscheidet der Mensch – der Lead kann es vorschlagen")
         bei = f" – {a['agent']} arbeitet gerade an A{x['id']}" if x else ""
@@ -152,8 +152,8 @@ def ordnen(con, pid, von, agent, ids, grund=None):
     """Lead: diese Aufgaben in dieser Reihenfolge oben in die Liste des Agenten (aus dem Pool oder ohne Agent: werden
     ihm zugeteilt), der Rest seiner Liste folgt dahinter in bisheriger Reihenfolge. A1941: nur mit Grund – die Reihenfolge
     rechnet sonst die AMW; die Handordnung gilt, bis sich die offene Liste ändert."""
-    if not kern.ist_lead(con, pid, von):
-        raise kern.AmwFehler("Listen ordnen dürfen nur Lead und Entwickler")
+    if not kern.rechte.lenkt(con, pid, von):
+        raise kern.AmwFehler("Listen ordnen dürfen nur Lead, Entwickler und Co-Entwickler")
     if not (grund or "").strip():
         raise kern.AmwFehler("Die Reihenfolge rechnet die AMW (kritischer Pfad) – von Hand ordnen nur mit Grund: --grund …")
     agent = kern.bearbeiter(con, pid, agent)
@@ -185,8 +185,8 @@ def ordnen(con, pid, von, agent, ids, grund=None):
 def schieben(con, pid, von, aid, vor=None, nach=None, pos=None, oben=False, unten=False, grund=None):
     """Lead: eine Aufgabe innerhalb ihrer Liste verschieben (vor/nach einer anderen, an Position pos, ganz oben/unten).
     A1941: Handordnung – mit Grund, oder als Verfeinerung einer geltenden Handordnung (deren Grund bleibt)."""
-    if not kern.ist_lead(con, pid, von):
-        raise kern.AmwFehler("Listen ordnen dürfen nur Lead und Entwickler")
+    if not kern.rechte.lenkt(con, pid, von):
+        raise kern.AmwFehler("Listen ordnen dürfen nur Lead, Entwickler und Co-Entwickler")
     p = position(con, pid, aid)
     if not p:
         raise kern.AmwFehler(f"A{aid} steht in keiner Liste (offen, mit Agent, nicht geparkt/pool)")

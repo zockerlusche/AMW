@@ -74,7 +74,7 @@
   ],
   [
    "A run waits for a long time",
-   "The controls say why: the computer is busy, too little memory is free or a run ahead is waiting – then it also says how much memory that run needs and how much is usable. The human can move a run to the front – with “Move up” in the Computer tile or with `amw lauf vorziehen <nr>`; the run is then at the very front, ahead of every priority level. A lead can only move runs up within their project: ahead of the project's other runs, not ahead of other projects' runs. The list therefore says “moved up by the developer” or “moved up within the project”."
+   "The controls say why: the computer is busy, too little memory is free or a run ahead is waiting – then it also says how much memory that run needs and how much is usable. The human or the co-developer can move a run to the front – with “Move up” in the Computer tile or with `amw lauf vorziehen <nr>`; the run is then at the very front, ahead of every priority level. A lead can only move runs up within their project: ahead of the project's other runs, not ahead of other projects' runs. The list therefore says “moved up by the developer” or “moved up within the project”."
   ],
   [
    "A full run does not count for a release",

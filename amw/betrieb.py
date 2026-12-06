@@ -808,7 +808,7 @@ def vorrang_meldungen(con, jetzt=None):
         with db.schreiben(con):
             kern._posten(con, l["projekt_id"], "AMW", kern.lead(con, l["projekt_id"]) or kern.ENTWICKLER, "meldung", kurz,
                          f"{l['agent']}: {l['beschreibung']}\n\nWarum: {grund}\n\nNichts wird abgebrochen. Vorziehen im Projekt (Lead oder Mensch): "
-                         f"amw lauf vorziehen {l['id']} (oder in der Workbench: Leitstand › Steuerung › Rechner › „Vorziehen“; über alle Projekte nur der Mensch)."
+                         f"amw lauf vorziehen {l['id']} (oder in der Workbench: Leitstand › Steuerung › Rechner › „Vorziehen“; über alle Projekte der Mensch oder der Co-Entwickler)."
                          f" Beginnt oder endet der Lauf, schließt sich diese Meldung von selbst.", bezug=f"L{l['id']}", aufgabe_id=l["aufgabe_id"])
         aus.append(kurz)
     return aus
@@ -1387,15 +1387,16 @@ def vorgezogen_text(rang):
     """Wie ein Lauf vorgezogen ist (A1765): vom Menschen ganz vorn, vom Lead nur vor die Läufe seines Projekts."""
     if not rang:
         return ""
-    return "vom Entwickler vorgezogen – ganz vorn" if rang >= MENSCH_RANG else "im Projekt vorgezogen – vor andere Projekte stellt nur der Entwickler"
+    return "vom Entwickler vorgezogen – ganz vorn" if rang >= MENSCH_RANG else "im Projekt vorgezogen – vor andere Projekte stellt nur der Entwickler oder der Co-Entwickler"
 
 
 def lauf_vorziehen(con, pid, von, lid):
-    """Vorziehen. Der Mensch stellt einen wartenden Lauf an die Spitze der Warteschlange des Rechners (über alle Projekte);
-    ein Lead stellt ihn an die Spitze der Läufe seines eigenen Projekts – an fremden Läufen zieht er damit nicht vorbei."""
-    if not kern.ist_lead(con, pid, von):
-        raise kern.AmwFehler("vorziehen dürfen nur Lead und Entwickler")
-    mensch = von == kern.ENTWICKLER
+    """Vorziehen. Der Mensch – A2380: oder der Co-Entwickler – stellt einen wartenden Lauf an die Spitze der Warteschlange des
+    Rechners (über alle Projekte); ein Lead stellt ihn an die Spitze der Läufe seines eigenen Projekts – an fremden Läufen zieht er
+    damit nicht vorbei."""
+    if not kern.rechte.lenkt(con, pid, von):
+        raise kern.AmwFehler("vorziehen dürfen nur Lead, Entwickler und Co-Entwickler")
+    mensch = kern.rechte.steuert(con, pid, von)
     with db.schreiben(con):
         l = con.execute("SELECT status FROM lauf WHERE id = ? AND projekt_id = ?", (lid, pid)).fetchone()
         if not l or l["status"] != "angemeldet":
@@ -1407,7 +1408,7 @@ def lauf_vorziehen(con, pid, von, lid):
             con.execute("UPDATE lauf SET rang = (SELECT coalesce(max(rang), 0) + 1 FROM lauf WHERE projekt_id = ?"
                         " AND status = 'angemeldet' AND rang < ?) WHERE id = ?", (pid, MENSCH_RANG, lid))
     return "ganz vorn in der Warteschlange" if mensch else ("vor den anderen Läufen dieses Projekts – vor Läufe anderer Projekte"
-                                                          " (z. B. mit Vorrang) stellt ihn nur der Entwickler")
+                                                          " (z. B. mit Vorrang) stellt ihn nur der Entwickler oder der Co-Entwickler")
 
 
 def lauf_ende(con, pid, agent, lid, rc, ergebnis=None, abgebrochen=False, speicher_frei=None, unbekannt=False, melden=True):

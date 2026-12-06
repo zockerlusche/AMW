@@ -1018,8 +1018,8 @@ def halt_gilt(con, pid, kennung):
 
 def halt(con, pid, von, gilt_fuer, text):
     """Setzt einen Halt und schickt jedem Betroffenen ein STOPP (weckt; der Dienst stellt es zu)."""
-    if not ist_lead(con, pid, von):
-        raise AmwFehler("Halt dürfen nur Entwickler und Lead setzen")
+    if not rechte.lenkt(con, pid, von):                          # A2380: auch der Co-Entwickler
+        raise AmwFehler("Halt dürfen nur Entwickler, Co-Entwickler und Lead setzen")
     with db.schreiben(con):
         sid = db.einfuegen(con, "sperre", projekt_id=pid, art="halt", gilt_fuer=gilt_fuer, von=von,
                            text=text, seit_utc=db.jetzt())
@@ -1030,8 +1030,8 @@ def halt(con, pid, von, gilt_fuer, text):
 
 
 def weiter(con, pid, von, gilt_fuer):
-    if not ist_lead(con, pid, von):
-        raise AmwFehler("Weiter dürfen nur Entwickler und Lead geben")
+    if not rechte.lenkt(con, pid, von):
+        raise AmwFehler("Weiter dürfen nur Entwickler, Co-Entwickler und Lead geben")
     beendet = 0
     if gilt_fuer == "alle":
         # A2221 (M16, D2167): eine aktive Pause endet über denselben Weg wie der Pause-Knopf (pause_aus, Verlauf „Pause aufgehoben“,
@@ -1576,8 +1576,8 @@ def _aufgabe_fuer_aenderung(con, pid, von, aid):
     a = con.execute("SELECT * FROM aufgabe WHERE id = ? AND projekt_id = ?", (aid, pid)).fetchone()
     if not a:
         raise AmwFehler(f"Aufgabe A{aid} gibt es nicht")
-    if a["agent"] and a["agent"] != von and not ist_lead(con, pid, von):
-        raise AmwFehler(f"A{aid} gehört {a['agent']} – nur der Besitzer oder Lead darf den Status ändern")
+    if a["agent"] and a["agent"] != von and not rechte.lenkt(con, pid, von):     # A2380: Zuteilung auch der Co-Entwickler
+        raise AmwFehler(f"A{aid} gehört {a['agent']} – nur der Besitzer, der Lead oder der Co-Entwickler darf den Status ändern")
     return a
 
 
@@ -1783,7 +1783,7 @@ def aufgabe_nachtrag(con, pid, von, aid, titel, auftrag=None, agent=None):
     alt = con.execute("SELECT * FROM aufgabe WHERE id = ? AND projekt_id = ?", (aid, pid)).fetchone()
     if not alt:
         raise AmwFehler(f"A{aid} gibt es nicht")
-    if alt["agent"] not in (None, "", von) and not ist_lead(con, pid, von):
+    if alt["agent"] not in (None, "", von) and not rechte.lenkt(con, pid, von):
         raise AmwFehler(f"Nachtrag zu A{aid}: nur {alt['agent']} oder der Lead")
     if not (titel or "").strip():
         raise AmwFehler("--titel fehlt")

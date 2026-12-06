@@ -299,10 +299,10 @@ def verschieben(con, pid, von, aid, richtung, grund=None):
     "richtung", "mit", "vorher", "nachher", "moeglich"}."""
     if richtung not in RICHTUNGEN:
         raise kern.AmwFehler("wohin? frueher | spaeter")
-    if not kern.ist_lead(con, pid, von):
-        raise kern.AmwFehler("Pakete verschieben der Mensch oder der Lead")
+    if not kern.rechte.lenkt(con, pid, von):
+        raise kern.AmwFehler("Pakete verschieben der Mensch oder der Lead (auch der Co-Entwickler)")
     grund = " ".join((grund or "").split())[:300]
-    if not grund and von != kern.ENTWICKLER:
+    if not grund and not kern.rechte.steuert(con, pid, von):
         raise kern.AmwFehler("Die Reihenfolge rechnet die AMW (kritischer Pfad) – von Hand verschieben nur mit Grund: --grund …")
 
     def pruefen():
@@ -338,7 +338,7 @@ def liste_geordnet(con, pid, von, ids):
     if not gegen:
         return
     p = next((p for p in gegen if p["von"] == kern.ENTWICKLER), None)
-    if p and von != kern.ENTWICKLER:
+    if p and not kern.rechte.steuert(con, pid, von):
         raise kern.AmwFehler(f"A{p['vor']} steht vor A{p['nach']} – von {_name(con, pid, kern.ENTWICKLER)} so gesetzt")
     _beenden(con, pid, von, gegen, "ersetzt", _titel(con, {x[k] for x in gegen for k in ("vor", "nach")}))
 

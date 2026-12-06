@@ -1100,7 +1100,7 @@ def cmd_aufgabe(a, con):
     if getattr(a, "art", None) in ("pruefung", "stapel", "lauf", "antwort", "paket") and a.aktion not in ("wartet", "blockiert"):
         raise kern.AmwFehler(f"--art {a.art} ist eine Wartegrund-Art (nur bei aufgabe wartet|blockiert); Art einer Aufgabe: text,"
                              " mechanisch, fehlersuche, oberflaeche, sicherheit, konzept")
-    if a.aktion == "dazwischen":                     # nur der Mensch; der Lead schlägt vor (Ja/Nein-Frage an den Menschen)
+    if a.aktion == "dazwischen":                     # der Mensch oder der Co-Entwickler (A2380); der Lead schlägt vor (Ja/Nein-Frage)
         from . import arbeitsliste
         if not a.id:
             raise kern.AmwFehler("amw aufgabe dazwischen <nr> --grund …")

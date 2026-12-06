@@ -181,9 +181,9 @@ def _schwer(con, pid, kennung):
 
 def pruefen(con, pid, von, agent, laufendes, grund=None):
     """Darf von das? → Zeile des Agenten; sonst AmwFehler."""
-    if not kern.ist_lead(con, pid, von):
-        raise kern.AmwFehler("Einen Agenten nimmt der Mensch oder der Lead heraus")
-    if von != kern.ENTWICKLER and not (grund or "").strip():
+    if not kern.rechte.lenkt(con, pid, von):
+        raise kern.AmwFehler("Einen Agenten nimmt der Mensch oder der Lead heraus (auch der Co-Entwickler)")
+    if not kern.rechte.steuert(con, pid, von) and not (grund or "").strip():
         raise kern.AmwFehler("Herausnehmen nur mit Grund: --grund …")
     if laufendes not in LAUFENDES:
         raise kern.AmwFehler(f"Das laufende Paket: {' | '.join(LAUFENDES)}")
@@ -259,14 +259,14 @@ def _hinweis_verteilen(con, pid):
 
 def freigeben(con, pid, von, agent, grund=None):
     """Wieder normal. Was der Mensch herausgenommen hat, gibt der Lead nicht frei. Die weggegebenen Pakete kommen nicht zurück."""
-    if not kern.ist_lead(con, pid, von):
-        raise kern.AmwFehler("Einen Agenten gibt der Mensch oder der Lead frei")
+    if not kern.rechte.lenkt(con, pid, von):
+        raise kern.AmwFehler("Einen Agenten gibt der Mensch oder der Lead frei (auch der Co-Entwickler)")
     k = kern.agent_zeile(con, pid, agent)["kennung"]
     with db.schreiben(con):
         h = ist(con, pid, k)
         if not h:
             raise kern.AmwFehler(f"{k} ist nicht herausgenommen")
-        if h["von"] == kern.ENTWICKLER and von != kern.ENTWICKLER:
+        if h["von"] == kern.ENTWICKLER and not kern.rechte.steuert(con, pid, von):
             raise kern.AmwFehler(f"{k} hat {name(con, pid, kern.ENTWICKLER)} herausgenommen – das hebt nur {name(con, pid, kern.ENTWICKLER)} auf")
         db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=von, art=FREI,
                      text=json.dumps({"agent": k, "grund": " ".join((grund or "").split())[:300] or None}, ensure_ascii=False))
