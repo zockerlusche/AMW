@@ -1,0 +1,155 @@
+"""A2564 (TH180 F4 Schnitt P1, Mockup D2813): Menü „Ablauf“ – nur lesen. Drei Zonen: gelaufen (eine Zeile je Version, zurückgenommene
+Pakete mit Grund), läuft (Stufe nach TH188: programmiert → Kurztest → Durchsicht → live), offen (eine Zeile je geplanter Startminute);
+Kopf mit Kapazität. Dazu die Seite: Menüpunkt, Sicht, stiller Tausch im Takt, Texte DE/EN. Feste Uhr wie test_zeitplan."""
+import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
+import json
+import os
+import re
+import unittest
+from unittest import mock
+
+from amw import ablauf_api, db, workbench
+from tests.test_zeitplan import JETZT, Grund, um
+
+WB = os.path.join(os.path.dirname(workbench.__file__), "workbench")
+
+
+def _lesen(*teile):
+    with open(os.path.join(WB, *teile), encoding="utf-8") as f:
+        return f.read()
+
+
+class Daten(Grund):
+    def setUp(self):
+        super().setUp()
+        k = mock.patch("amw.betrieb._kerne_rechnung", return_value=({"frei_kerne": 6}, 16, 0.1))
+        k.start()
+        self.addCleanup(k.stop)
+
+    def ansicht(self):
+        return ablauf_api.ansicht(self.con, self.pid, jetzt=JETZT)
+
+    def pruefung(self, aid, ergebnis):
+        with db.schreiben(self.con):
+            db.einfuegen(self.con, "pruefung", projekt_id=self.pid, aufgabe_id=aid, zweig="z", sha="abc", bauer="CC1", pruefer="TL",
+                         ergebnis=ergebnis, angefragt_utc=um(-5))
+
+    def lauf(self, aid, beschreibung, status="laeuft", pid=None):
+        with db.schreiben(self.con):
+            db.einfuegen(self.con, "lauf", projekt_id=pid or self.pid, agent="CC1", beschreibung=beschreibung, status=status,
+                         angemeldet_utc=um(-3), aufgabe_id=aid)
+
+    def test_offen_eine_zeile_je_startminute_in_der_reihenfolge_des_starts(self):
+        a = self.paket("bei CC1", "CC1")
+        b = self.paket("bei CC2", "CC2")
+        c = self.paket("nach dem ersten", "CC2", nach=[a])
+        d = self.ansicht()
+        zeilen = [[x["aid"] for x in z] for z in d["offen"]]
+        self.assertEqual(zeilen[0], sorted(zeilen[0]))
+        self.assertEqual(set(zeilen[0]), {a, b}, "gleiche Startminute = eine Zeile")
+        self.assertEqual(zeilen[-1], [c], "der Nachfolger steht in einer späteren Zeile")
+        x = d["offen"][-1][0]
+        self.assertEqual((x["agent"], x["nach"], x["art"]), ("CC2", [a], "fenster"))
+        self.assertTrue(x["start_utc"] and x["ende_utc"])
+        self.assertEqual(d["laeuft"], [])
+
+    def test_laeuft_mit_stufe_programmiert_kurztest_durchsicht_live(self):
+        prog = self.paket("programmiert", "CC1", laeuft_seit=10)
+        kurz = self.paket("im Kurztest", "CC2", laeuft_seit=20)
+        self.lauf(kurz, "Kurztest ccamw-x@abc gegen main", status="angemeldet")
+        durch = self.paket("Prüfbitte offen", "CC1")              # wartet auf die Durchsicht, ist aber auf dem Weg
+        self.pruefung(durch, "offen")
+        live = self.paket("grün, noch nicht live", "CC2")
+        self.pruefung(live, "rot")
+        self.pruefung(live, "gruen")
+        frei = self.paket("noch offen", "CC1")
+        self.pruefung(frei, "rot")                                   # rot zurück: wieder offen, nicht auf dem Weg
+        d = self.ansicht()
+        stufe = {x["aid"]: x["stufe"] for x in d["laeuft"]}
+        self.assertEqual(stufe, {prog: "programmiert", kurz: "kurztest", durch: "durchsicht", live: "live"})
+        self.assertEqual([x["aid"] for z in d["offen"] for x in z], [frei])
+
+    def test_kurztest_zaehlt_nur_solange_er_laeuft(self):
+        a = self.paket("Kurztest fertig", "CC1", laeuft_seit=10)
+        self.lauf(a, "Kurztest ccamw-x@abc gegen main", status="fertig")
+        self.lauf(a, "Teil-Lauf rot/grün", status="laeuft")
+        self.assertEqual(self.ansicht()["laeuft"][0]["stufe"], "programmiert")
+
+    def test_gelaufen_eine_zeile_je_version_aelteste_zuerst_zurueckgenommen_mit_grund(self):
+        a = self.paket("erstes", "CC1")
+        b = self.paket("zweites", "CC2")
+        c = self.paket("drittes", "CC1")
+        with db.schreiben(self.con):
+            for i, (v, auf) in enumerate([("1.0.0", json.dumps([f"A{a}"])), ("1.0.1", json.dumps([b, c])), ("1.0.2", "")]):
+                db.einfuegen(self.con, "release", projekt_id=self.pid, art="version", version=v, zeit_utc=um(-60 + i), titel=v,
+                             eingetragen_von="AMW", aufgaben=auf)
+            self.con.execute("UPDATE aufgabe SET status = 'fertig' WHERE id IN (?, ?, ?)", (a, b, c))
+            db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc=um(-1), von="AMW", art="fehlerweg",
+                         text=json.dumps({"version": "1.0.1", "grund": "Gesundheits-Check rot", "zurueck": [c], "erledigt": True}))
+        g = ablauf_api.gelaufen(self.con, self.pid)
+        self.assertEqual([z["version"] for z in g], ["1.0.0", "1.0.1", "1.0.2"])
+        self.assertEqual([[x["aid"] for x in z["pakete"]] for z in g], [[a], [b, c], []])
+        self.assertEqual(g[1]["pakete"][1]["zurueck"], "Gesundheits-Check rot")
+        self.assertNotIn("zurueck", g[1]["pakete"][0])
+        self.assertEqual(g[0]["pakete"][0]["titel"], "erstes")
+        self.assertEqual([z["version"] for z in ablauf_api.gelaufen(self.con, self.pid, n=2)], ["1.0.1", "1.0.2"], "nur die letzten n")
+        self.assertEqual(self.ansicht()["offen"], [], "fertige Pakete stehen nicht mehr in offen")
+
+    def test_nummern_aus_jeder_form(self):
+        self.assertEqual(ablauf_api._nummern('["A12", 13, "A12"]'), [12, 13])
+        self.assertEqual(ablauf_api._nummern("A5, A6;7"), [5, 6, 7])
+        self.assertEqual(ablauf_api._nummern(None), [])
+
+    def test_kopf_agenten_plaetze_kerne_andere_projekte(self):
+        with db.schreiben(self.con):
+            ag = self.con.execute("SELECT id FROM agent WHERE projekt_id = ? AND kennung = 'CC1'", (self.pid,)).fetchone()[0]
+            db.einfuegen(self.con, "sitzung", agent_id=ag, gestartet_utc=um(-30), zustand="aktiv")
+            anderes = db.einfuegen(self.con, "projekt", name="Q", angelegt_utc=db.jetzt())
+        self.lauf(None, "Lauf eines anderen Projekts", pid=anderes)
+        self.lauf(None, "eigener Lauf")
+        k = self.ansicht()["kopf"]
+        self.assertEqual(k, {"agenten": 1, "plaetze": 1, "kerne": 16, "kerne_frei": 6, "andere_laeufe": 1})
+
+    def test_kopf_ohne_messung_steht_trotzdem(self):
+        with mock.patch("amw.betrieb._kerne_rechnung", side_effect=OSError("keine Messung")):
+            k = self.ansicht()["kopf"]
+        self.assertEqual((k["kerne"], k["kerne_frei"]), (None, None))
+
+
+class Seite(unittest.TestCase):
+    def test_weg_und_stempel(self):
+        with open(os.path.join(os.path.dirname(workbench.__file__), "workbench.py"), encoding="utf-8") as f:
+            quelle = f.read()
+        self.assertIn('"/api/ablauf": lambda c, p: __import__("amw.ablauf_api"', quelle)
+        self.assertIn("ablauf", workbench.STAND_SICHTEN)
+        self.assertTrue({"aufgabe", "pruefung", "lauf", "release", "plan_ereignis"} <= set(workbench.STAND_SICHTEN["ablauf"]))
+
+    def test_menue_zwischen_projektweg_und_wissen(self):
+        h = _lesen("seite.html")
+        reihe = re.findall(r'data-sicht="(\w+)"', h)
+        self.assertEqual(reihe[reihe.index("projektweg") + 1], "ablauf")
+        self.assertEqual(reihe[reihe.index("ablauf") + 1], "wissen")
+
+    def test_sicht_und_stiller_tausch(self):
+        nav = _lesen("skript", "04-kopf-navigation.js")
+        self.assertIn("ablauf: sichtAblauf", nav)
+        self.assertRegex(nav, r'const STILL_TAUSCHEN = new Set\(\[[^\]]*"ablauf"')
+        s = _lesen("skript", "20-ablauf.js")
+        self.assertIn("async function sichtAblauf()", s)
+        self.assertIn('holen("/api/ablauf")', s)
+        self.assertNotIn("lädt", s.lower(), "keine Ladeanzeige (Regel 12)")
+
+    def test_texte_deutsch_und_englisch(self):
+        s = _lesen("skript", "20-ablauf.js") + _lesen("seite.html")
+        schluessel = set(re.findall(r't\("((?:alf|n)_[a-z_]+)"', s)) | set(re.findall(r'data-t="(n_ablauf)"', s))
+        schluessel |= {"alf_s_" + x for x in ("programmiert", "kurztest", "durchsicht", "live")}
+        de, en = (json.loads(_lesen("texte", f"{x}.json")) for x in ("de", "en"))
+        self.assertIn("n_ablauf", schluessel)
+        for k in schluessel:
+            self.assertIn(k, de, k)
+            self.assertIn(k, en, k)
+        self.assertEqual((de["n_ablauf"], en["n_ablauf"]), ("Ablauf", "Flow"))
+
+
+if __name__ == "__main__":
+    unittest.main()
