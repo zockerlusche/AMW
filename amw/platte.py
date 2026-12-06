@@ -398,10 +398,11 @@ def sicherungen_rotieren(con, ordner=None, jetzt=None, warnen=None, probe=None):
     return erg
 
 
-def claude_aufraeumen(con, basis=None, probe=None):
+def claude_aufraeumen(con, basis=None, probe=None, nur=None):
     """(9) Sitzungsordner in <TEMP>/claude/<Ordner>/<Sitzungs-ID>: weg nur, wenn die Sitzung der AMW bekannt ist und jede Zeile dazu
     beendet oder tot ist – unbekannt, aktiv oder ruhend: bleibt (im Zweifel stehen lassen). Hält ein Prozess eine Datei darin offen,
-    scheitert das Umbenennen und der Ordner bleibt. Rückgabe {"vorschlag", "entfernt", "bleibt"} – {"pfad", "bytes", "grund"}."""
+    scheitert das Umbenennen und der Ordner bleibt. nur: nur diese Sitzungs-IDs (paket_aufraeumen). Rückgabe {"vorschlag", "entfernt",
+    "bleibt"} – {"pfad", "bytes", "grund"}."""
     basis = basis or claude_basis()
     weg, erg = [], {"vorschlag": [], "entfernt": [], "bleibt": []}
     try:
@@ -414,6 +415,8 @@ def claude_aufraeumen(con, basis=None, probe=None):
         except OSError:
             continue
         for u in unten:
+            if nur is not None and u.name not in nur:
+                continue
             zustaende = {r[0] for r in con.execute("SELECT zustand FROM sitzung WHERE claude_sitzung = ?", (u.name,))}
             x = {"pfad": u.path, "bytes": None, "grund": None}
             if not zustaende:

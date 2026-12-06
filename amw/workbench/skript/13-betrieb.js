@@ -298,7 +298,11 @@ function btRechner(m, d, s) {
       : x.toLocaleString(gebiet(), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); };
   const tsZeile = ts ? el("p", { class: "leise", id: "bt-tagessicherung" }, [ts.zuletzt ? t("bt2_ts_zuletzt", { x: tagUhr(ts.zuletzt) }) : t("bt2_ts_noch_keine"),
     t("bt2_ts_naechste", { x: tagUhr(ts.naechste) }), t("bt2_ts_behalten", { n: ts.behalten })].join(" · ")) : null;
-  m.append(...[el("h2", {}, t("bt2_sicherungen")), tsZeile, si.length
+  /* A2460 (KR14): letzte Aufräum-Runde – wann, wie viele, wie groß; vor der Freigabe nur, dass sie wartet */
+  const au = r.aufraeumen;
+  const auZeile = au && !API ? el("p", { class: "leise", id: "bt-aufraeumen" }, !au.frei ? t("bt2_aufr_frei")
+    : au.zeit_utc ? t("bt2_aufr", { x: tagUhr(au.zeit_utc), n: au.anzahl, g: zahlKurz(au.bytes / 2 ** 30) }) : t("bt2_aufr_noch")) : null;
+  m.append(...[el("h2", {}, t("bt2_sicherungen")), tsZeile, auZeile, si.length
     ? tabelle(["bt2_k_sicherung", "bt2_k_groesse", "bt2_k_alter"], si.map(x => [new Date(x.zeit).toLocaleString(gebiet(), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }),
       `${zahlKurz(x.bytes / 2 ** 20)} MB`, seit(new Date(x.zeit).toISOString())]))
     : ts ? null : el("div", { class: "leer" }, t("bt2_keine_sicherung"))].filter(Boolean));   /* A2369 (P1161): mit Tagessicherungs-Zeile kein „keine Sicherung“ darunter */

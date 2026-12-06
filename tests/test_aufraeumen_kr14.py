@@ -125,10 +125,24 @@ class Kopien(Basis):
             self.baum(n, detached=True)
         self.frei()
         erg = self.runde()
-        self.assertEqual(self.entfernt(erg), {"basis-alt", "stapel8", "pruef69", "dev3", "tl-probe"})
-        self.assertFalse(os.path.exists(alt))
-        self.assertIn("main", self.gruende(erg)["basis-neu"])
-        self.assertTrue(os.path.isdir(neu))
+        self.assertEqual(self.entfernt(erg), {"stapel8", "pruef69", "dev3", "tl-probe"})
+        self.assertTrue(os.path.isdir(alt) and os.path.isdir(neu))                     # TL #41097: die 2 neuesten bleiben
+        self.assertIn("neuesten", self.gruende(erg)["basis-neu"])
+
+    def test_die_zwei_neuesten_basis_bleiben(self):
+        """TL #41097: die 2 neuesten basis-* bleiben immer (Sprachprüfung gegen den Start-Commit offener Prüfbitten) – neu heißt: jüngster
+        Commit, nicht Dateizeit."""
+        namen = []
+        for i in range(4):
+            namen.append(f"basis-{i}")
+            self.baum(namen[-1], detached=True)
+            schreiben(os.path.join(self.repo, f"n{i}.txt"))
+            git(self.repo, "add", f"n{i}.txt")
+            git(self.repo, "commit", "-q", "-m", f"n{i}")
+        self.frei()
+        erg = self.runde()
+        self.assertEqual(self.entfernt(erg), {"basis-0", "basis-1"})
+        self.assertIn("neuesten", self.gruende(erg)["basis-2"])
 
     def test_kopie_im_gebrauch_bleibt(self):
         p = self.baum("stapel10", detached=True)
@@ -140,6 +154,78 @@ class Kopien(Basis):
         self.baum("irgendwas", detached=True)
         self.frei()
         self.assertIn("irgendwas", self.gruende(self.runde()))
+
+
+class PaketAufraeumen(Basis):
+    """TL #41108 (B3010): paket_aufraeumen(con, pid, aid) – fester Schritt nach „live ok“ (A2462) und nach dem Zurückrollen (A2463):
+    die Arbeitskopien des Pakets weg (außer in Gebrauch), die Claude-Ablage seiner Sitzung, sobald sie beendet ist; mit Protokoll."""
+
+    def setUp(self):
+        super().setUp()
+        self.basis = os.path.join(self.ordner.name, "claude")
+        u = mock.patch.dict(os.environ, {"AMW_CLAUDE_BASIS": self.basis})
+        u.start()
+        self.addCleanup(u.stop)
+
+    def sitzung(self, sid, zustand, aid):
+        a = self.con.execute("SELECT id FROM agent WHERE kennung = 'CC1'").fetchone()[0]
+        p = os.path.join(self.basis, "f00", sid)
+        schreiben(os.path.join(p, "x.txt"))
+        with db.schreiben(self.con):
+            db.einfuegen(self.con, "sitzung", agent_id=a, claude_sitzung=sid, gestartet_utc=db.jetzt(), zustand=zustand, aufgabe_id=aid)
+        return p
+
+    def test_nach_live_ok(self):
+        a = self.offen                                                     # „live ok“: die AMW setzt fertig evtl. erst danach
+        haupt = self.baum(f"a{a}", zweig=f"ccamw-a{a}")
+        rot = self.baum(f"a{a}-rot", detached=True)
+        laufend = self.baum(f"a{a}-gegen", detached=True)
+        self.lauf(haupt, vor_h=1)                                          # der eigene Kurztest vorhin – hält nicht auf
+        self.lauf(laufend, vor_h=0, status="laeuft")                       # ein laufender Lauf hält auf
+        dirty = self.baum(f"a{a}-v2", zweig=f"a{a}-v2")
+        schreiben(os.path.join(dirty, "neu.txt"))
+        fremd = self.baum(f"a{self.fertig}", zweig=f"a{self.fertig}")
+        s_fertig, s_aktiv = self.sitzung("s-fertig", "beendet", a), self.sitzung("s-aktiv", "aktiv", a)
+        self.frei()
+        erg = work_aufraeumen.paket_aufraeumen(self.con, self.pid, a)
+        self.assertEqual({os.path.basename(x["pfad"]) for x in erg["entfernt"]}, {f"a{a}", f"a{a}-rot", "s-fertig"})
+        self.assertFalse(os.path.exists(haupt) or os.path.exists(rot) or os.path.exists(s_fertig))
+        self.assertTrue(all(os.path.isdir(p) for p in (laufend, dirty, fremd, s_aktiv)))
+        gruende = {os.path.basename(x["pfad"]): x["grund"] for x in erg["bleibt"]}
+        self.assertIn("Lauf", gruende[f"a{a}-gegen"])
+        self.assertIn("Änderungen", gruende[f"a{a}-v2"])
+        zeilen = work_aufraeumen.protokoll()
+        self.assertTrue(any(z["was"].endswith(f"a{a}-rot") and z["bytes"] is not None for z in zeilen))
+
+    def test_arbeitsordner_des_agenten_bleibt(self):
+        p = self.baum(f"a{self.offen}", zweig=f"a{self.offen}")
+        with db.schreiben(self.con):
+            self.con.execute("UPDATE agent SET ordner = ? WHERE kennung = 'CC1'", (p,))
+        erg = work_aufraeumen.paket_aufraeumen(self.con, self.pid, self.offen)
+        self.assertTrue(os.path.isdir(p))
+        self.assertIn("Agent", erg["bleibt"][0]["grund"])
+
+
+class Protokoll(Basis):
+    def test_jede_runde_schreibt_was_und_wie_gross(self):
+        self.baum("stapel8", detached=True)
+        self.frei()
+        self.runde()
+        z = work_aufraeumen.protokoll()
+        self.assertEqual([os.path.basename(x["was"]) for x in z], ["stapel8"])
+        self.assertTrue({"zeit_utc", "was", "bytes", "art"} <= set(z[0]))
+
+    def test_stand_fuer_betrieb(self):
+        """Betrieb › Sicherungen zeigt die letzte Runde (wann, wie viel) – vor der Freigabe: wartet auf Freigabe."""
+        from amw import betrieb_seite
+        self.baum("stapel8", detached=True)
+        self.runde()
+        self.assertEqual(betrieb_seite.rechner(self.con, self.pid)["aufraeumen"]["frei"], False)
+        self.frei()
+        self.runde()
+        st = betrieb_seite.rechner(self.con, self.pid)["aufraeumen"]
+        self.assertEqual((st["frei"], st["anzahl"]), (True, 1))
+        self.assertTrue(st["zeit_utc"] and st["bytes"] > 0)
 
 
 class Daten(Basis):

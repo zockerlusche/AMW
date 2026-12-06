@@ -226,7 +226,9 @@ def rechner(con, pid=None):
     from . import platte
     lw = [{k: x[k] for k in ("laufwerk", "frei_gb", "gesamt_gb", "frei_prozent", "stufe")} for x in platte.laufwerke(con)]
     si = [{"name": s["name"], "zeit": s["zeit"].strftime("%Y-%m-%dT%H:%M:%S"), "bytes": s["bytes"]} for s in platte.sicherungen(hoechstens=8)]
-    return {"laufwerke": lw, "sicherungen": si, "tagessicherung": platte.tages_stand(), "temp_reste": temp_kurz(con, pid) if pid else None}
+    from . import work_aufraeumen
+    return {"laufwerke": lw, "sicherungen": si, "tagessicherung": platte.tages_stand(), "temp_reste": temp_kurz(con, pid) if pid else None,
+            "aufraeumen": work_aufraeumen.stand()}                 # A2460: letzte Runde nach KR14 (wann, wie viel) bzw. wartet auf Freigabe
 
 
 def temp_kurz(con, pid):

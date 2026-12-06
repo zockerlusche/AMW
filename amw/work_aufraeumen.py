@@ -62,6 +62,102 @@ def _merk_schreiben(d):
         pass
 
 
+PROTOKOLL_ZEILEN = 20000         # so viele Zeilen behält aufraeumen-protokoll.jsonl (ältere fallen vorne weg)
+
+
+def _protokollieren(art, eintraege):
+    """Jede Entfernung eine Zeile in %LOCALAPPDATA%/amw/aufraeumen-protokoll.jsonl: {"zeit_utc", "art", "was", "bytes"[, "wohin"]}."""
+    if not eintraege:
+        return
+    pfad, zeit = _datei("aufraeumen-protokoll.jsonl"), db.jetzt()
+    try:
+        os.makedirs(os.path.dirname(pfad), exist_ok=True)
+        with open(pfad, "a", encoding="utf-8", newline="\n") as f:
+            for x in eintraege:
+                z = {"zeit_utc": zeit, "art": art, "was": x.get("pfad") or x.get("was"), "bytes": x.get("bytes")}
+                if x.get("wohin"):
+                    z["wohin"] = x["wohin"]
+                f.write(json.dumps(z, ensure_ascii=False) + "\n")
+        if os.path.getsize(pfad) > PROTOKOLL_ZEILEN * 300:
+            zeilen = open(pfad, encoding="utf-8").read().splitlines()[-PROTOKOLL_ZEILEN // 2:]
+            with open(pfad, "w", encoding="utf-8", newline="\n") as f:
+                f.write("\n".join(zeilen) + "\n")
+    except OSError:
+        pass
+
+
+def stand():
+    """Für Betrieb › Sicherungen: {"frei": freigegeben?, "zeit_utc", "anzahl", "bytes"} der letzten Runde (vor der ersten: None/0)."""
+    m = _merk_lesen()
+    letzte = m.get("letzte") or {}
+    return {"frei": bool(m.get("kr14_frei_utc")), "zeit_utc": letzte.get("zeit_utc"), "anzahl": letzte.get("anzahl", 0),
+            "bytes": letzte.get("bytes", 0)}
+
+
+def protokoll(n=None):
+    """Die Zeilen aus aufraeumen-protokoll.jsonl (älteste zuerst; n: nur die letzten n)."""
+    try:
+        with open(_datei("aufraeumen-protokoll.jsonl"), encoding="utf-8") as f:
+            zeilen = [json.loads(z) for z in f if z.strip()]
+    except (OSError, ValueError):
+        return []
+    return zeilen[-n:] if n else zeilen
+
+
+def paket_aufraeumen(con, pid, aid, log=None):
+    """TL #41108 (B3010): fester Schritt nach „live ok“ (A2462) und nach dem Zurückrollen (A2463). Entfernt die Arbeitskopien des Pakets
+    A<aid> in den Arbeitsplatz-Ordnern des Projekts – außer in Gebrauch (laufender/angemeldeter Lauf, Arbeitsordner eines Agenten oder
+    einer aktiven Sitzung), mit ungesicherten Änderungen oder einem Commit, den nur dieser Ordner hat – und die Claude-Ablagen seiner
+    beendeten Sitzungen (nach der Freigabe). Jede Entfernung im Protokoll. Rückgabe {"entfernt": [...], "bleibt": [...]}."""
+    log = log or logging.getLogger("amw.dienst")
+    erg = {"entfernt": [], "bleibt": []}
+    schutz = _geschuetzt(con)
+    for w_pid, wurzel in wurzeln(con):
+        if w_pid != pid:
+            continue
+        try:
+            eintraege = [e for e in os.scandir(wurzel) if e.is_dir(follow_symlinks=False)]
+        except OSError:
+            continue
+        for e in eintraege:
+            if e.name.lower() in NIE:
+                continue
+            l = lage(e.path)
+            if paket(e.name, l.get("zweig")) != aid:
+                continue
+            p = _norm(e.path)
+            x = {"pfad": e.path, "name": e.name, "paket": aid, "art": l["art"], "haupt": l.get("haupt"), "grund": None, "bytes": None}
+            if any(_in(p, s) or _in(s, p) for s in schutz if s and "Live-Ordner" in schutz[s]):
+                x["grund"] = "Live-Ordner eines Projekts"
+            else:
+                x["grund"] = in_gebrauch(con, e.path, l.get("zweig"), fuer_paket=aid)
+            if x["grund"]:
+                pass
+            elif l["art"] == "klon":
+                x["grund"] = "eigener Klon (.git-Ordner) – nicht angefasst"
+            elif l["art"] == "worktree" and not l["haupt"]:
+                x["grund"] = "git antwortet nicht"
+            elif l["art"] == "worktree" and not l["sauber"]:
+                x["grund"] = "ungesicherte Änderungen (git status nicht leer)"
+            elif l["art"] == "worktree" and not l["gesichert"]:
+                x["grund"] = "Commit nur in diesem Ordner (in keinem Zweig)"
+            elif l["art"] == "ordner" and _messen(e.path)[1]:
+                x["grund"] = "enthält git-Ordner oder Worktrees"
+            if not x["grund"]:
+                x["bytes"] = _messen(e.path)[0]
+                x["grund"] = entfernen(x)
+            (erg["bleibt"] if x["grund"] else erg["entfernt"]).append(x)
+    from . import platte
+    sitzungen = {r[0] for r in con.execute("SELECT claude_sitzung FROM sitzung WHERE aufgabe_id = ? AND claude_sitzung IS NOT NULL", (aid,))}
+    if sitzungen:
+        c = platte.claude_aufraeumen(con, nur=sitzungen)
+        erg["entfernt"] += c["entfernt"]
+        erg["bleibt"] += [x for x in c["bleibt"] if os.path.basename(x["pfad"]) in sitzungen]
+    _protokollieren(f"paket A{aid}", erg["entfernt"])
+    log.info("Aufräumen A%s: %d entfernt, %d bleiben", aid, len(erg["entfernt"]), len(erg["bleibt"]))
+    return erg
+
+
 def freigeben(von):
     """A2460: die Regeln von KR14 (alte Versuche, Kopien, Laufausgaben, Landkarten, Claude-Ablagen, Sicherungen) auf diesem PC scharf
     schalten – nach dem Ja des Leads zur ersten Liste. Rückgabe: Zeitpunkt (UTC)."""
@@ -194,18 +290,21 @@ def _seit_utc(sekunden, jetzt=None):
     return (j - datetime.timedelta(seconds=sekunden)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def in_gebrauch(con, pfad, zweig=None, jetzt=None):
+def in_gebrauch(con, pfad, zweig=None, jetzt=None, fuer_paket=None):
     """LEHRE A2461: Grund, warum der Ordner in Gebrauch ist – None, wenn nicht. In Gebrauch: sein Zweig gehört zu einem offenen Paket
     (nicht fertig/verworfen), in ihm (oder darunter) ist ein Lauf angemeldet oder war es in den letzten 24 h, oder er ist (oder enthält)
-    den Arbeitsordner eines Agenten bzw. einer aktiven Sitzung. Datei- und Index-Zeiten zählen nie."""
+    den Arbeitsordner eines Agenten bzw. einer aktiven Sitzung. Datei- und Index-Zeiten zählen nie.
+    fuer_paket (paket_aufraeumen nach „live ok“ bzw. dem Zurückrollen): der Zweig dieses Pakets und seine beendeten Läufe zählen nicht
+    mehr – ein angemeldeter oder laufender Lauf, Agent und Sitzung schon."""
     p = _norm(pfad)
     nr = paket("", zweig) if zweig else None
-    if nr is not None:
+    if nr is not None and nr != fuer_paket:
         r = con.execute("SELECT status FROM aufgabe WHERE id = ?", (nr,)).fetchone()
         if r and r[0] not in SCHLUSS:
             return f"Zweig {zweig} gehört zu offenem Paket A{nr} ({r[0]})"
+    seit = "9999" if fuer_paket is not None else _seit_utc(LAUF_FRISCH_S, jetzt)
     for lid, o in con.execute("SELECT id, ordner FROM lauf WHERE ordner IS NOT NULL AND (status IN ('angemeldet', 'laeuft')"
-                              " OR angemeldet_utc >= ?)", (_seit_utc(LAUF_FRISCH_S, jetzt),)):
+                              " OR angemeldet_utc >= ?)", (seit,)):
         if _in(_norm(o), p):
             return f"Lauf L{lid} in diesem Ordner (läuft oder in den letzten 24 h)"
     for o, z in con.execute("SELECT ordner, zusatzordner FROM agent"):
@@ -218,8 +317,19 @@ def in_gebrauch(con, pfad, zweig=None, jetzt=None):
     return None
 
 
-def _main_spitze(haupt):
-    return _aus(haupt, "rev-parse", "main") if haupt else None
+BASIS_BEHALTEN = 2              # TL #41097: die 2 neuesten basis-* bleiben immer (Sprachprüfung gegen Start-Commits offener Prüfbitten)
+
+
+def _neueste_basis(eintraege):
+    """Namen der BASIS_BEHALTEN neuesten basis-Kopien – neu heißt: die meisten Commits bis zu ihrem Stand (auf dem geradlinigen main
+    ist der spätere Stand der längere), nie Datei- oder Index-Zeit."""
+    zaehl = []
+    for e in eintraege:
+        if e.name.lower().startswith(("basis-", "ccamw-basis-")) and os.path.isfile(os.path.join(e.path, ".git")):
+            n = _aus(e.path, "rev-list", "--count", "HEAD")
+            if n and n.isdigit():
+                zaehl.append((int(n), e.name))
+    return {name for _, name in sorted(zaehl, reverse=True)[:BASIS_BEHALTEN]}
 
 
 def pruefen(con, pid, wurzel):
@@ -230,6 +340,7 @@ def pruefen(con, pid, wurzel):
     except OSError:
         eintraege = []
     weg, bleibt = [], []
+    basis_bleibt = _neueste_basis(eintraege)
     for e in eintraege:
         x = {"pfad": e.path, "name": e.name, "paket": None, "art": None, "grund": None, "bytes": None}
         p = _norm(e.path)
@@ -253,9 +364,8 @@ def pruefen(con, pid, wurzel):
             treffer = in_gebrauch(con, e.path, l.get("zweig"))
         if kopie and l["art"] in ("worktree", "ordner"):
             x["neu"] = "Kopie"
-            basis = e.name.lower().startswith(("basis-", "ccamw-basis-"))
-            if l["art"] == "worktree" and basis and l["haupt"] and _aus(e.path, "rev-parse", "HEAD") == _main_spitze(l["haupt"]):
-                x["grund"] = "Basis auf dem aktuellen main"
+            if e.name in basis_bleibt:
+                x["grund"] = f"eine der {BASIS_BEHALTEN} neuesten Basis-Kopien"
         elif x["paket"] is None or status is None:
             x["grund"] = "kein Paket zugeordnet"
         elif status not in SCHLUSS:
@@ -360,12 +470,15 @@ def _projekt_runde(con, pid, wurzel, altlast, probe, log, jetzt):
     if probe:
         return p
     for x in weg:
+        if x["bytes"] is None:
+            x["bytes"] = _messen(x["pfad"])[0]
         fehler = entfernen(x)
         if fehler:
             x["grund"] = fehler
             bleibt.append(x)
         else:
             p["entfernt"].append(x)
+    _protokollieren("ordner", p["entfernt"])
     p["frei_nachher"] = _frei(wurzel)
     p["bytes"] = _messen(wurzel)[0]
     log.info("Arbeitsordner %s: %d weggeräumt, %d bleiben", wurzel, len(p["entfernt"]), len(bleibt))
@@ -477,10 +590,21 @@ def runde(con, jetzt=None, log=None, probe=False):
                     ("claude", lambda: platte.claude_aufraeumen(con, probe=nur_liste))):
         try:
             erg[teil] = f()
+            if not probe:
+                _protokollieren(teil, (erg[teil].get("entfernt") or [])
+                                + [{"was": a, "wohin": n} for a, n in erg[teil].get("archiviert") or []]
+                                + [{"was": g} for g in erg[teil].get("geloescht") or []])
         except Exception as x:                             # noqa: BLE001 – ein Teil scheitert, die anderen laufen
             log.warning("Aufräumen %s: %s: %s", teil, type(x).__name__, x)
             erg[teil] = {"fehler": f"{type(x).__name__}: {x}"}
     if not probe:
+        weg = [x for p in erg["projekte"].values() for x in p["entfernt"]]
+        weg += [x for t in ("daten", "claude") for x in (erg.get(t) or {}).get("entfernt") or []]
+        s = erg.get("sicherungen") or {}
+        merk["letzte"] = {"zeit_utc": zeit, "anzahl": len(weg) + len(s.get("geloescht") or []),
+                          "bytes": sum(x.get("bytes") or 0 for x in weg)
+                          + sum(x["bytes"] for x in (s.get("loeschen") or []) + (s.get("archiv_alt") or [])
+                                if any(g.endswith(x["name"]) for g in s.get("geloescht") or []))}
         _erste_liste(con, erg, merk, log)
         merk.setdefault("kr14_frei_utc", _merk_lesen().get("kr14_frei_utc"))
         if not merk["kr14_frei_utc"]:
