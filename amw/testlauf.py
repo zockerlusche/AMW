@@ -64,12 +64,24 @@ def module(wurzel="."):
     return [x for x in alle if x[0] in nur] if nur else alle     # A2437: beim Teilen nur die roten Module (ohne Wächter, ohne Klick-Wahl)
 
 
+IMPORT_TEST = re.compile(r"^\s*(?:from tests import ([\w ,]+)|from tests\.(test_\w+) import|import tests\.(test_\w+))", re.MULTILINE)
+
+
 def ist_browser(pfad):
-    try:
-        with open(pfad, encoding="utf-8", errors="replace") as f:
-            return bool(BROWSER.search(f.read()))
-    except OSError:
-        return False
+    """Startet das Modul einen Browser? Direkt (BROWSER) oder über ein importiertes Testmodul, das selbst einen startet – eine Ebene
+    (A2355, CCamwTL #41586: test_leitstand_scroll erbt die Seite aus test_a2214_jetzt_seite und lief sonst im Kurztest mit)."""
+    text = _lesen(pfad)
+    if BROWSER.search(text):
+        return True
+    ordner = os.path.dirname(pfad)
+    for liste, von, imp in IMPORT_TEST.findall(text):
+        namen = [n.split(" as ")[0].strip() for n in liste.split(",")] if liste else [von or imp]
+        for n in namen:
+            if n.startswith("test_"):
+                t = _lesen(os.path.join(ordner, n + ".py"))
+                if t and BROWSER.search(t):
+                    return True
+    return False
 
 
 # --- A2360 (Marcel 01.12. 13:40, B2949): Klick-Tests nur für die geänderten Bereiche -------------------------------------------
