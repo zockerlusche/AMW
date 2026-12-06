@@ -235,7 +235,7 @@ FELDER = {
     "speicher_reserve_gb": (3.0, _dezimal(0, 64)),
     "platte_gelb_prozent": (15.0, _dezimal(0, 100)),   # Laufwerk: darunter Warnung …
     "platte_rot_prozent": (5.0, _dezimal(0, 100)),     # … und darunter dringend
-    "sicherungen_behalten": (10, _ganz(1, 1000)),      # so viele neueste Sicherungen bleiben; ältere sind Aufräumvorschläge
+    "sicherungen_tage": (7, _ganz(1, 90)),             # A2460 (B3002): so viele Tage bleiben alle Sicherungen; ältere je Woche eine ins Archiv
     "archiv_ordner": ("", _ordner_oder_leer),           # dorthin verschiebt der Mensch Aufräumvorschläge (leer = kein Knopf)
     "dauer_ab_gb": (4.0, _dezimal(0, 256)),   # Programme außerhalb der Warteschlange ab so viel Arbeitsspeicher zeigen (0 = aus)
     # schwere Befehle (Test-Suite, Build …) abweisen und über die Warteschlange schicken (Hook in den Agenten-Ordnern)

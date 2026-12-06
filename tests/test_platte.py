@@ -76,7 +76,7 @@ class Laufwerke(Grund):
         self.assertEqual(wache.runde(jetzt=1100), [])                                            # zu früh: noch keine neue Messung
         texte = wache.runde(jetzt=1000 + platte.PRUEFEN_S)
         self.assertEqual(len(texte), 1)
-        self.assertRegex(texte[0], r"^Laufwerk \S+ wird knapp: noch 12,0 GB frei \(12,0 % von 100,0 GB\)\. Die AMW löscht nichts; aufräumen kann nur der Mensch\.$")
+        self.assertRegex(texte[0], r"^Laufwerk \S+ wird knapp: noch 12,0 GB frei \(12,0 % von 100,0 GB\)\. Temporäres räumt die AMW selbst weg \(KR14\); alte Sicherungen gehen ins Archiv\.$")   # A2460
         self.assertEqual([wer for _, wer in nachrichten()], [["TL"], [kern.ENTWICKLER]])         # Lead und Mensch, je einmal
         self.assertEqual(wache.runde(jetzt=1000 + 2 * platte.PRUEFEN_S), [])                     # gleiche Stufe: nicht noch einmal
         self.assertEqual(platte.Wache(self.con, wache.messen).runde(jetzt=5000), [])             # auch nicht nach einem Neustart
@@ -92,15 +92,15 @@ class Laufwerke(Grund):
 
 class Sicherungen(Grund):
     def test_aufbewahrungsregel(self):
-        jetzt = datetime.datetime(2026, 11, 11, 12, 0)
-        liste = [{"name": f"s{tag:02d}", "zeit": datetime.datetime(2026, 11, tag, 8, 0), "bytes": 100} for tag in range(10, 0, -1)]   # neueste zuerst
-        v = platte.aufraeumen(liste, 3, jetzt=jetzt)
-        self.assertEqual([x["name"] for x in v], ["s01", "s02", "s03", "s04", "s05", "s06", "s07"])   # die 3 neuesten bleiben; älteste zuerst
-        self.assertEqual((v[0]["tage"], v[0]["bytes"]), (10, 100))
-        v = platte.aufraeumen(liste, 3, versionen=[datetime.datetime(2026, 11, 5, 9, 0), datetime.datetime(2026, 11, 2, 7, 0)], jetzt=jetzt)
-        self.assertEqual([x["name"] for x in v], ["s02", "s03", "s04", "s06", "s07"])                 # je Version bleibt die letzte davor (s05, s01)
-        self.assertEqual(platte.aufraeumen(liste, 50, jetzt=jetzt), [])
-        self.assertEqual(platte.aufraeumen([], 3), [])
+        """A2460 (B3002, ersetzt „N neueste + je Version die letzte davor“): die letzten 7 Tage alle; ältere je Kalenderwoche die
+        neueste ins Archiv, die übrigen löschen."""
+        jetzt = datetime.datetime(2026, 11, 20, 12, 0)                                            # Freitag, KW 47
+        liste = [{"name": f"s{tag:02d}", "zeit": datetime.datetime(2026, 11, tag, 8, 0), "bytes": 100} for tag in range(20, 0, -1)]   # neueste zuerst
+        bleibt, archiv, loeschen = platte.sicherung_plan(liste, jetzt, tage=7)
+        self.assertEqual([x["name"] for x in bleibt], [f"s{t:02d}" for t in range(20, 13, -1)])  # 14.–20.
+        self.assertEqual([x["name"] for x in archiv], ["s13", "s08", "s01"])                     # je KW die neueste (46: 9.–15., 45, 44)
+        self.assertEqual(sorted(x["name"] for x in loeschen), [f"s{t:02d}" for t in (2, 3, 4, 5, 6, 7, 9, 10, 11, 12)])
+        self.assertEqual(platte.sicherung_plan([], jetzt, tage=7), ([], [], []))
 
     def test_a2001_groesse_je_sicherung_nur_einmal_gezaehlt(self):
         """A2001: 135 Sicherungen mit Dokumente-Ablage kosteten 16 s je Aufruf (Zahnrad, jede Synchronisierungsrunde) – eine
@@ -124,15 +124,15 @@ class Sicherungen(Grund):
         self.assertEqual([x["name"] for x in liste], ["amw-sicherung-2026-11-07-1100.db", "sicherung-P-2026-11-05-1000.db",
                                                       "sicherung-2026-11-03-0900.db", "sicherung-2026-11-01-0800.db"])
         self.assertEqual(liste[-1]["bytes"], 3 * 2 ** 20)                                         # mit der Dokumente-Ablage daneben
-        einstellungen.speichern({"sicherungen_behalten": 2})
-        with db.schreiben(self.con):
-            db.einfuegen(self.con, "release", projekt_id=self.pid, art="version", version="0.1.0", zeit_utc="2026-11-02T12:00:00Z", titel="Erste",
-                         eingetragen_von="TL")
-        v = platte.vorschlaege(self.con)
-        self.assertEqual([x["name"] for x in v["sicherungen"]], ["sicherung-2026-11-03-0900.db"])   # 2 neueste bleiben, dazu die vor der Version
-        self.assertEqual((v["bytes"], v["ordner"]), (2 ** 20, self.daten))
+        v = platte.vorschlaege(self.con, jetzt=datetime.datetime(2026, 11, 12, 12, 0))         # A2460 (B3002): 7 Tage alle
+        self.assertEqual([(x["name"], x["tun"]) for x in v["sicherungen"]],
+                         [("sicherung-2026-11-01-0800.db", "archiv"), ("sicherung-2026-11-03-0900.db", "loeschen"),
+                          ("sicherung-P-2026-11-05-1000.db", "archiv")])                         # KW 44; KW 45 die neueste; 07.11. jünger
+        self.assertEqual((v["bytes"], v["ordner"]), (5 * 2 ** 20, self.daten))
         d = workbench.daten_einstellungen(self.con, self.pid)["rechner"]
-        self.assertEqual([x["name"] for x in d["aufraeumen"]["sicherungen"]], ["sicherung-2026-11-03-0900.db"])
+        self.assertEqual({x["name"] for x in d["aufraeumen"]["sicherungen"]},
+                         {"sicherung-2026-11-01-0800.db", "sicherung-2026-11-03-0900.db", "sicherung-P-2026-11-05-1000.db",
+                          "amw-sicherung-2026-11-07-1100.db"})                                   # heute: alle älter 7 Tage
         self.assertEqual(len(d["laufwerke"]), 1)
         self.assertTrue(all(os.path.exists(os.path.join(self.daten, x["name"])) for x in liste))  # nichts gelöscht, nichts verschoben
 
@@ -167,8 +167,8 @@ class Archiv(Grund):
     def test_vorschlaege_ins_archiv_verschieben_nie_loeschen(self):
         self.sicherung("sicherung-2026-11-01-0800.db", 1, dokumente_mb=1)
         self.sicherung("sicherung-2026-11-02-0800.db", 1)
-        self.sicherung("sicherung-2026-11-09-0800.db", 1)
-        einstellungen.speichern({"sicherungen_behalten": 1})
+        jung = f"sicherung-{datetime.datetime.now() - datetime.timedelta(days=1):%Y-%m-%d-%H%M}.db"
+        self.sicherung(jung, 1)                                                                   # A2460: jünger 7 Tage – kein Vorschlag
         with self.assertRaises(kern.AmwFehler):                                                  # ohne Archiv-Ordner: nichts
             platte.archivieren(self.con, ["sicherung-2026-11-01-0800.db"])
         archiv = os.path.join(self.ordner.name, "archiv")
@@ -177,7 +177,7 @@ class Archiv(Grund):
             einstellungen.speichern({"archiv_ordner": "relativ/pfad"})
         einstellungen.speichern({"archiv_ordner": archiv})
         with self.assertRaises(kern.AmwFehler):                                                  # nur, was in den Vorschlägen steht
-            platte.archivieren(self.con, ["sicherung-2026-11-09-0800.db"])
+            platte.archivieren(self.con, [jung])
         with self.assertRaises(kern.AmwFehler):
             platte.archivieren(self.con, ["..\amw.db"])
         erg = platte.archivieren(self.con, ["sicherung-2026-11-01-0800.db"])
@@ -190,7 +190,7 @@ class Archiv(Grund):
         self.sicherung("sicherung-2026-11-01-0800.db", 1)                                       # gleicher Name noch einmal: nie überschreiben
         platte.archivieren(self.con, ["sicherung-2026-11-01-0800.db"])
         self.assertTrue(os.path.exists(os.path.join(archiv, "sicherung-2026-11-01-0800-2.db")))
-        self.assertTrue(os.path.exists(os.path.join(self.daten, "sicherung-2026-11-09-0800.db")))   # die neueste bleibt
+        self.assertTrue(os.path.exists(os.path.join(self.daten, jung)))                          # die junge bleibt
         from amw import aktionen
         aus = aktionen.ausfuehren(self.con, self.pid, "/api/archivieren", {"namen": ["sicherung-2026-11-02-0800.db"]}, "seite")
         self.assertEqual(aus["verschoben"], 1)

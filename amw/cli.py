@@ -2731,7 +2731,7 @@ def cmd_rechner(a, con):
     v = platte.vorschlaege(con)
     if v["sicherungen"]:
         print(f"Aufräumvorschläge: {len(v['sicherungen'])} alte Sicherung(en), {komma(round(v['bytes'] / 2 ** 30, 1))} GB in {v['ordner']}"
-              " (die AMW löscht nichts – aufräumen kann nur der Mensch)")
+              " – nach KR14 rotiert die AMW sie selbst; Liste: amw rechner aufraeumen")
         for x in v["sicherungen"]:
             print(f"  {x['name']}  {komma(round(x['bytes'] / 2 ** 20))} MB  {x['tage']} Tage alt")
     else:

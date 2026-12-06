@@ -1,9 +1,9 @@
 """Festplatte: freier Platz auf den Laufwerken, auf denen die Datenbank und die Projektordner liegen – mit Warnstufen und
 einer Meldung an Lead und Mensch, wenn ein Laufwerk knapp wird. Dazu Aufräumvorschläge für alte Sicherungen.
 
-Die AMW löscht und verschiebt hier nichts: Sie zeigt, was sich aufräumen ließe (was, wie groß, wie alt). Aufbewahrt
-werden nach der Regel die neuesten Sicherungen (Einstellung sicherungen_behalten) und je veröffentlichter Version die
-letzte Sicherung davor; alles andere ist ein Vorschlag.
+Sicherungen nach B3002 (A2460): die der letzten Tage (Einstellung sicherungen_tage, 7) bleiben alle; von den älteren kommt je
+Kalenderwoche die neueste ins Archiv (Einstellung archiv_ordner), dort nach 2 Monaten weg; die übrigen löscht die AMW – erst nach der
+Freigabe (work_aufraeumen.freigeben), bis dahin sind sie Aufräumvorschläge.
 """
 import datetime
 import fnmatch
@@ -117,34 +117,14 @@ def sicherungen(ordner=None, hoechstens=None):
     return aus
 
 
-def versionen(con):
-    """Zeitpunkte (Ortszeit) aller veröffentlichten Versionen – je Version bleibt die letzte Sicherung davor."""
-    aus = []
-    for r in con.execute("SELECT zeit_utc FROM release WHERE art = 'version' AND zeit_utc IS NOT NULL").fetchall():
-        try:
-            aus.append(datetime.datetime.strptime(r[0][:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=datetime.timezone.utc)
-                       .astimezone().replace(tzinfo=None))
-        except ValueError:
-            pass
-    return aus
-
-
-def aufraeumen(liste, behalten, versionen=(), jetzt=None):
-    """Aufräumvorschläge: die Sicherungen, die nach der Regel nicht gebraucht werden – [{"name", "bytes", "tage"}],
-    älteste zuerst. Bleiben: die `behalten` neuesten und je Version die letzte Sicherung davor."""
+def vorschlaege(con, jetzt=None):
+    """Aufräumvorschläge für diesen PC nach B3002 (A2460): {"sicherungen": [{"name", "bytes", "tage", "tun": archiv|loeschen}] (älteste
+    zuerst), "bytes": Summe, "ordner": wo sie liegen}."""
     jetzt = jetzt or datetime.datetime.now()
-    bleibt = {x["name"] for x in liste[:max(0, int(behalten))]}
-    for v in versionen:
-        davor = next((x for x in liste if x["zeit"] <= v), None)       # liste: neueste zuerst
-        if davor:
-            bleibt.add(davor["name"])
-    return [{"name": x["name"], "bytes": x["bytes"], "tage": max(0, (jetzt - x["zeit"]).days)}
-            for x in reversed(liste) if x["name"] not in bleibt]
-
-
-def vorschlaege(con):
-    """Aufräumvorschläge für diesen PC: {"sicherungen": […], "bytes": Summe, "ordner": wo sie liegen}."""
-    liste = aufraeumen(sicherungen(), einstellungen.wert("sicherungen_behalten"), versionen(con))
+    _, archiv, loeschen = sicherung_plan(sicherungen(), jetzt)
+    tun = {x["name"]: "archiv" for x in archiv} | {x["name"]: "loeschen" for x in loeschen}
+    liste = [{"name": x["name"], "bytes": x["bytes"], "tage": max(0, (jetzt - x["zeit"]).days), "tun": tun[x["name"]]}
+             for x in sorted(archiv + loeschen, key=lambda x: x["zeit"])]
     return {"sicherungen": liste, "bytes": sum(x["bytes"] for x in liste), "ordner": os.path.dirname(db.db_pfad())}
 
 
@@ -356,10 +336,10 @@ def _monate_zurueck(t, n):
     return t.replace(year=j, month=m, day=min(t.day, 28))
 
 
-def sicherung_plan(liste, jetzt, tage=SICHERUNG_TAGE):
-    """B3002 für eine Liste aus sicherungen() (neueste zuerst): (bleibt, archiv, loeschen) – die letzten `tage` Tage bleiben alle;
-    von den älteren je Kalenderwoche die neueste ins Archiv, die übrigen löschen."""
-    grenze = jetzt - datetime.timedelta(days=tage)
+def sicherung_plan(liste, jetzt, tage=None):
+    """B3002 für eine Liste aus sicherungen() (neueste zuerst): (bleibt, archiv, loeschen) – die letzten `tage` Tage (Vorgabe:
+    Einstellung sicherungen_tage) bleiben alle; von den älteren je Kalenderwoche die neueste ins Archiv, die übrigen löschen."""
+    grenze = jetzt - datetime.timedelta(days=tage or einstellungen.wert("sicherungen_tage") or SICHERUNG_TAGE)
     bleibt = [x for x in liste if x["zeit"] >= grenze]
     woche = {}
     for x in liste:
@@ -803,7 +783,8 @@ def ablagerungen(con, pid=None, n=10, jetzt=None):
 # --- Claude-Ablagen (A1779): Arbeitsordner der Claude-Sitzungen in %TEMP%\claude ----------------------------------------
 # 15.11.: eine Sitzung legte 64 GB Arbeitskopien in ihrem Scratchpad ab, C: lief fast voll – gemessen wurden nur Projektordner.
 # Gemessen wird je Sitzungsordner (<TEMP>/claude/<Ordner>/<Sitzungs-ID>); die Sitzungs-ID führt über die Tabelle sitzung zu
-# Projekt und Agent. Werte in einer Datei dieses PCs (kein Schema, nichts geht online). Die AMW löscht nichts.
+# Projekt und Agent. Werte in einer Datei dieses PCs (kein Schema, nichts geht online). Ordner beendeter Sitzungen löscht
+# claude_aufraeumen (A2460, nach der Freigabe).
 
 CLAUDE_GRENZE_GB = 10            # ab hier bekommen Lead und Mensch eine Meldung
 KOPIE_ALT_TAGE = 1               # Arbeitskopien (Ordner mit .git), die so lange unverändert sind, werden vorgeschlagen
@@ -944,7 +925,7 @@ def _claude_melden(con, s):
     text = (f"Der Arbeitsordner {s['ordner']} belegt {gb} GB ({s['dateien']} Dateien)."
             + (f" Darin {len(s['arbeitskopien'])} alte Arbeitskopien – Vorschläge unter Einstellungen › Dieser PC › Claude-Ablagen."
                if s["arbeitskopien"] else "")
-            + " Die AMW löscht nichts; aufräumen kann nur der Mensch. Sitzung noch aktiv? Dann bitte dort keine weiteren Kopien anlegen.")
+            + " Ist die Sitzung beendet, räumt die AMW den Ordner weg; solange sie läuft, bitte dort keine weiteren Kopien anlegen.")
     pid = s.get("projekt_id") or (con.execute("SELECT id FROM projekt ORDER BY id LIMIT 1").fetchone() or [None])[0]
     if pid is None:
         return
@@ -1005,7 +986,7 @@ def meldetext(l, vorschlag_bytes=0):
         text += " Schwere Läufe und Sicherungen können daran scheitern."
     if vorschlag_bytes >= 2 ** 20:
         text += f" Alte Sicherungen belegen {vorschlag_bytes / 2 ** 30:.1f} GB – Vorschläge zeigt `amw rechner`.".replace(".", ",", 1)
-    return text + " Die AMW löscht nichts; aufräumen kann nur der Mensch."
+    return text + " Temporäres räumt die AMW selbst weg (KR14); alte Sicherungen gehen ins Archiv."
 
 
 class Wache:
