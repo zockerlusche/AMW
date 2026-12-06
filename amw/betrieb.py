@@ -372,6 +372,21 @@ def leichte_laeufe():
 GESAMT = re.compile(r"-m\s+amw\.testlauf\b(?![^&|;>]*\s--(?:arbeiter|kurz)\b)|-m\s+unittest\s+discover\b(?![^&|;>]*\s-[kpt]\b)")
 
 
+KURZTEST = re.compile(r"-m\s+amw\.testlauf\b[^&|;>]*\s--kurz\b")
+
+
+def ist_kurztest(befehl):
+    """A2463 (B3010 Punkt 2): ein Kurztest (amw.testlauf --kurz) – er endet selbst an seiner harten Grenze (kurztest_min, A2459) und
+    zählt darum als kurzer Lauf: er rechnet neben einem Gesamtlauf, statt hinter ihm zu warten."""
+    if isinstance(befehl, str):
+        try:
+            befehl = json.loads(befehl)
+        except ValueError:
+            pass
+    text = " ".join(befehl) if isinstance(befehl, (list, tuple)) else str(befehl or "")
+    return bool(KURZTEST.search(" ".join(text.split())))
+
+
 def ist_gesamt(befehl):
     """A1979 (CCamwTL #30758): die ganze Test-Suite (paralleler Runner ohne --kurz oder unittest discover ohne Auswahl) – sie belegt den
     ganzen Rechner; höchstens EINE zur Zeit (Platz „gesamt“). befehl: Liste, JSON-Text oder Text."""
@@ -468,10 +483,15 @@ def _befehl_von(l):
     return l["befehl"] if "befehl" in l.keys() else None
 
 
+def _kurz(l):
+    """A2324 (--dauer bis NEBEN_MIN mit Frist) oder – A2463 – ein Kurztest: rechnet neben einem Gesamtlauf."""
+    return kurz_genug(l["erwartet_min"], _frist_von(l)) or ist_kurztest(_befehl_von(l))
+
+
 def _plaetze_von(l):
     ohne = l["ki_auftrag"] or ("ohne_klon" in l.keys() and l["ohne_klon"])
     return _plaetze(l["schwer"], l["schirm"], l["gpu"], None if ohne else l["agent"], l["projekt_id"],
-                    ist_gesamt(_befehl_von(l)), kurz_genug(l["erwartet_min"], _frist_von(l)))
+                    ist_gesamt(_befehl_von(l)), _kurz(l))
 
 
 MENSCH_RANG = 1000            # ab hier: vom Menschen vorgezogen – gilt über alle Projekte; darunter sortiert ein Lead nur
@@ -1233,7 +1253,7 @@ def wartegrund(con, pid, l, speicher_frei=None):
     ki_auftrag = con.execute("SELECT id, json_extract(parameter, '$.nachts') AS nachts FROM ki_auftrag WHERE lauf_id = ?",
                              (l["id"],)).fetchone()
     plaetze = _plaetze(l["schwer"], l["schirm"], l["gpu"], None if ki_auftrag or ohne_klon_gestartet(con, l["id"]) else l["agent"], pid,
-                       ist_gesamt(_befehl_von(l)), kurz_genug(l["erwartet_min"], _frist_von(l)))
+                       ist_gesamt(_befehl_von(l)), _kurz(l))
     frei = speicher_frei if speicher_frei is not None else speicher_frei_gb()[0]
     gruende = []
     schirm_zu = schirm_mod.sperrgrund(con) if l["schirm"] or any(x["schirm"] for x in w) else None
@@ -1301,7 +1321,7 @@ def warteposition(con, pid, l):
     namen = dict(con.execute("SELECT id, name FROM projekt"))
     ki = con.execute("SELECT 1 FROM ki_auftrag WHERE lauf_id = ?", (l["id"],)).fetchone()
     plaetze = _plaetze(l["schwer"], l["schirm"], l["gpu"], None if ki or ohne_klon_gestartet(con, l["id"]) else l["agent"], pid,
-                       ist_gesamt(_befehl_von(l)), kurz_genug(l["erwartet_min"], _frist_von(l)))
+                       ist_gesamt(_befehl_von(l)), _kurz(l))
     schirm_zu = schirm_mod.sperrgrund(con) if l["schirm"] or any(x["schirm"] for x in w) else None
     vor = sorted({x["id"]: x for p in plaetze for x in (_gesperrt(con, pid, w, schirm_zu, bis=l["id"], speicher_frei=speicher_frei_gb()[0]) if platz else {}).get(p, [])}.values(),
                  key=lambda x: x["id"])

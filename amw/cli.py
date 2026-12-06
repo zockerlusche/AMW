@@ -223,6 +223,7 @@ RECHTE_EINSTELLUNGEN = ("paket_pruefer", "leerlauf_lead", "limit_halt", "merge_b
                         "sprachpruefung",                 # A1962: Sprach-Server in Prüfung C (auto | pyright | aus)
                         "gesamtlauf_prozesse",            # A1966: Prozesse des parallelen Gesamtlaufs
                         "kurztest_min",                   # A2443: Zeitbudget je Kurztest
+                        "nacht_volltest", "sofort_zurueck", "zurueck_frist_min",   # A2463: Fehlerweg je Projekt
                         "gesamtlauf_frist_min",           # A2051/A2386: Frist eines Gesamtlaufs nur als bewusste Wahl (0 = keine)
                         "planer_tagesgrenze_usd",         # A1970: Kosten der Planer je Projekt und Tag
                         "arbeiter_umgebung",              # A1922: Variablen und Pfade der Arbeiter
@@ -232,7 +233,7 @@ RECHTE_EINSTELLUNGEN = ("paket_pruefer", "leerlauf_lead", "limit_halt", "merge_b
                         "release_modus", "changelog_format",   # A1923: wie Bündel ihre Version und ihren CHANGELOG schreiben
                         "release_sicherung")              # A1933: Sicherung vor der Auslieferung eines Projekts
 # eine Stelle für alle Einstellungen mit dieser Sperre (CCamwTL P299): Rechte (A1892) und ausführbare Bündel-Befehle (A1876, P298)
-GESPERRTE_EINSTELLUNGEN = RECHTE_EINSTELLUNGEN + kern.BUENDEL_EINSTELLUNGEN
+GESPERRTE_EINSTELLUNGEN = RECHTE_EINSTELLUNGEN + kern.BUENDEL_EINSTELLUNGEN + kern.FEHLERWEG_EINSTELLUNGEN   # A2463
 
 
 def _nicht_als_mensch_aus_sitzung(a, was):
@@ -2765,6 +2766,32 @@ def cmd_schirm(a, con):
             print(f"  {schirm.lokal(z['seit_utc']):<12} {'FREI' if z['frei'] else 'zu  '} {z['von']:<10} {z['quelle']:<9} {z['grund']}")
 
 
+def _kurztest_min(con, pid):
+    """A2463: Dauer eines Kurztests für die Schlange – die Projekt-Einstellung kurztest_min (A2443), Vorgabe 5."""
+    from . import testlauf
+    try:
+        e = json.loads(con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (pid,)).fetchone()[0] or "{}")
+        return testlauf.kurz_budget_s(e.get("kurztest_min")) // 60
+    except (TypeError, ValueError, AttributeError):
+        return testlauf.KURZ_GRENZE_S // 60
+
+
+def _kurztest_befehl(con, pid):
+    """A2463 (B3011): der Kurztest-Befehl des Projekts (kurztest_befehl). Leer: die AMW selbst nimmt amw.testlauf --kurz (None),
+    ein anderes Projekt seinen gesamtlauf_befehl."""
+    from . import buendel
+    try:
+        e = json.loads(con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (pid,)).fetchone()[0] or "{}")
+    except (TypeError, ValueError, AttributeError):
+        return None
+    eigen = str(e.get("kurztest_befehl") or "").strip()
+    if eigen:
+        return eigen
+    if buendel.ist_amw(con, pid):
+        return None
+    return str(e.get("gesamtlauf_befehl") or "").strip() or None
+
+
 def cmd_test(a, con):
     """A2440: amw test kurz [--zweig X | --dateien …] – der Kurztest dieser Änderung über die Schlange (lauf ausfuehren); welche Module,
     rechnet amw.testlauf --kurz aus den geänderten Dateien. Im Baum des Zweigs aufrufen."""
@@ -2777,10 +2804,16 @@ def cmd_test(a, con):
                            timeout=60, creationflags=fl)
         return r.stdout.strip() if r.returncode == 0 else ""
     zweig, sha = git("rev-parse", "--abbrev-ref", "HEAD"), git("rev-parse", "--short=8", "HEAD")   # der Lauf nennt den Stand selbst
-    befehl = testlauf.KURZ_BEFEHL.split() + (["--dateien", ";".join(a.dateien)] if a.dateien else ["--basis", a.basis])
+    pid = _projekt(con, a)
+    eigen = _kurztest_befehl(con, pid)                # A2463 (B3011): je Projekt – leer = amw.testlauf --kurz bzw. gesamtlauf_befehl
+    if eigen:
+        import shlex
+        befehl = shlex.split(eigen, posix=False)
+    else:
+        befehl = testlauf.KURZ_BEFEHL.split() + (["--dateien", ";".join(a.dateien)] if a.dateien else ["--basis", a.basis])
     was = f"{a.zweig or zweig or 'Baum'}@{sha or '?'}" + (f" · {len(a.dateien)} Dateien" if a.dateien else f" gegen {a.basis}")
-    argv = ["lauf", "ausfuehren", "--schwer", "--beschreibung", f"Kurztest {was} (Module aus den geänderten Dateien)",
-            "--projekt", db.projekt_name(con, _projekt(con, a)), "--von", _von(a)]
+    argv = ["lauf", "ausfuehren", "--schwer", "--dauer", str(_kurztest_min(con, pid)),   # A2463: ein kurzer Lauf (B3010 Punkt 2)
+            "--beschreibung", f"Kurztest {was} (Module aus den geänderten Dateien)", "--projekt", db.projekt_name(con, pid), "--von", _von(a)]
     argv += ["--aufgabe", str(a.aufgabe)] if a.aufgabe else []
     argv += ["--ergebnis", a.ergebnis] if a.ergebnis else []
     return main(argv + ["--", *befehl])
@@ -3679,6 +3712,13 @@ def cmd_release(a, con):
             auslieferung.Kette(con, pid, _von(a), ordner, amw=False).ausliefern(a.zweig, a.gesamtlauf, a.aufgabe)
         else:
             auslieferung.Kette(con, pid, _von(a), wurzel, amw=True).ausliefern(a.zweig, a.gesamtlauf, a.aufgabe)
+    elif a.aktion == "entscheiden":                  # A2463 (B3011): Fehlerweg – der Agent des Pakets entscheidet vor der Frist
+        from . import zurueckrollen
+        if not a.aufgabe or a.wahl not in zurueckrollen.WAHL:
+            raise kern.AmwFehler("amw release entscheiden --aufgabe N --wahl reparieren|zurueck")
+        d = zurueckrollen.entscheiden(con, pid, _von(a), a.aufgabe, a.wahl)
+        print(f"A{a.aufgabe}: {a.wahl} – " + ("zurückgenommen" if a.wahl == "zurueck" else "die Frist endet, bitte als neues Paket reparieren")
+              + f" ({d['version']} war rot)")
     elif a.aktion == "version":
         oeffentlich = None
         if a.oeffentlich_datei:
@@ -5148,7 +5188,7 @@ def parser():
     x.set_defaults(f=cmd_hook, ohne_db=True)
 
     x = s.add_parser("release", help="Versionshinweise: je Merge eine Zeile, Version fasst zusammen")
-    x.add_argument("aktion", choices=["merge", "version", "liste", "entwurf", "ausliefern", "berichtigen"],
+    x.add_argument("aktion", choices=["merge", "version", "liste", "entwurf", "ausliefern", "berichtigen", "entscheiden"],
                    help="ausliefern --zweig X: die ganze Release-Kette in einem Schritt (Prüfung GRÜN, Merge-OK und Gesamtlauf nötig) ·"
                         " berichtigen --version X --aus-changelog | --oeffentlich-datei … [--aufgaben …] (Lead/Mensch: Text einer"
                         " eingetragenen Version)")
@@ -5157,6 +5197,7 @@ def parser():
     x.add_argument("--zweig", help="ausliefern: Zweig oder Stand, der live gehen soll")
     x.add_argument("--gesamtlauf", help="ausliefern: grüner Gesamtlauf L<nr> (sonst sucht die AMW den Lauf, der genau diesen Stand sauber geprüft hat)")
     x.add_argument("--aufgabe", type=nummern.typ, help="ausliefern ohne Prüfbitte (Prüfstufe niedrig, nur Doku/Tests): die Aufgabe mit dem Merge-OK")
+    x.add_argument("--wahl", choices=["reparieren", "zurueck"], help="entscheiden (A2463): nach rotem Gesundheits-Check bzw. Nacht-Volltest – reparieren (neues Paket) oder zurueck (die AMW nimmt es per git revert als neue Version zurück)")
     x.add_argument("--oeffentlich-datei", help="version: eigener Text für alle statt des Entwurfs (Markdown)")
     x.add_argument("--titel")
     x.add_argument("--commit")

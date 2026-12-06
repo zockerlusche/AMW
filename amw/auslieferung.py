@@ -634,6 +634,7 @@ class Kette:
             name = (self.con.execute("SELECT name FROM projekt WHERE id = ?", (self.pid,)).fetchone() or ["projekt"])[0]
             ziel = db.sichern(None, pid=self.pid, name=name)
             self.schritt(f"Sicherung {os.path.basename(ziel)}")
+        vorher = self.git("rev-parse", "HEAD", schritt="Fast-Forward").strip()   # A2463: Bereich der Pakete für den Fehlerweg
         self.git("merge", "--ff-only", "-q", sha, schritt="Fast-Forward")
         self.schritt(f"main → {sha[:8]}")
         for z in v["zwischen"]:
@@ -670,8 +671,14 @@ class Kette:
                                                                     "noch nicht gepusht (veröffentlicht wird bei der Abnahme des Meilensteins)")
                              + (f". Gesamtlauf L{v['lauf']}." if v["lauf"] else f". Ohne Gesamtlauf: {ausnahme}.")
                              + (f" Fertig gesetzt: {fertig_liste}." if ok else ""))
+        from . import zurueckrollen                      # A2463 (B3011): Gesundheits-Check nach dem Live, rot → Fehlerweg
+        g = zurueckrollen.nach_live(self.con, self.pid, self.repo, version, vorher)
+        self.schritt("Gesundheit: " + (g["text"] if g["status"] == "ok" else
+                                       f"rot – {', '.join(f'A{n}' for n in g['pakete']) or 'kein Paket'}"
+                                       + (f" zurückgenommen" if g["status"] == "zurueck" else
+                                          f" an ihre Agenten, Frist {str(g['frist_utc'])[11:16]} UTC" if g["status"] == "frist" else "")))
         self.ausgabe(f"Version {version} {'veröffentlicht' if sofort else 'lokal fertig'}.")
-        return {"version": version, "sha": sha, "web_lauf": None, "release": None}
+        return {"version": version, "sha": sha, "web_lauf": None, "release": None, "gesundheit": g["status"]}
 
     def _veroeffentlichen(self, version, v):
         """Wie bis 1.15x bei jeder Auslieferung (veroeffentlichen = sofort): Push main + Tags, GitHub-Release je Version."""

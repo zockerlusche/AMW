@@ -648,6 +648,13 @@ class Dienst:
                                 log.info("Auslieferung: %s", e)
                     except Exception as e:
                         log.warning("Auslieferung: %s: %s", type(e).__name__, e)
+                    try:                                                     # A2463: Fehlerweg – Frist ohne Entscheidung → zurücknehmen
+                        from . import zurueckrollen
+                        if p["id"] == self.con.execute("SELECT min(id) FROM projekt").fetchone()[0]:
+                            for e in zurueckrollen.runde(self.con):
+                                log.info("Fehlerweg: %s", e)
+                    except Exception as e:
+                        log.warning("Fehlerweg: %s: %s", type(e).__name__, e)
                     try:                                                     # A1970: Planer, die an der Tagesgrenze warteten
                         from . import planer
                         for e in planer.nachholen(self.con, p["id"]):

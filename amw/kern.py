@@ -242,6 +242,8 @@ PROJEKT_WAHL = {"dateien_online": ("wunsch", "bilder", "alle"),
                 "sprachpruefung": ("auto", "pyright", "aus"),           # A1962: Prüfung C Schritt 7 – auto = mit pyrightconfig.json
                 "changelog_format": ("amw", "keepachangelog"),          # A1923: Abschnitte wie die AMW oder Keep a Changelog
                 "release_sicherung": ("aus", "an"),                     # A1933: Sicherung der Projektdaten vor einer Auslieferung
+                "nacht_volltest": ("aus", "an"),                        # A2463 (B3011): Volltest nachts auf main, rot → Fehlerweg
+                "sofort_zurueck": ("aus", "an"),                        # A2463: nach rotem Gesundheits-Check ohne Frist zurücknehmen
                 # Wege (Fehlerbericht aus einem Projekt, Entscheid des Entwicklers): Fragen der Agenten an den Entwickler gehen zuerst an den
                 # Lead (er beantwortet selbst oder leitet weiter), Spezifikationen legt nur der Lead vor; freigeben darf
                 # der Lead nur, wo es eingeschaltet ist (spec_frei = lead).
@@ -312,6 +314,8 @@ def neue_projekt_einstellungen():
 
 # NUR_MENSCH_WAHL, LEAD_ODER_MENSCH_WAHL, LEAD_GRUND: rechte.py (A2300)
 BUENDEL_EINSTELLUNGEN = ("version_datei", "changelog_datei", "buendel_schritt", "gesamtlauf_befehl")   # A1876 (D1306 F2)
+# A2463 (B3011): Fehlerweg je Projekt – Befehle, die die AMW im Projektordner ausführt (setzt der Lead oder der Mensch)
+FEHLERWEG_EINSTELLUNGEN = ("kurztest_befehl", "gesundheit_befehl")
 VERSION_FRIST_TAGE = 14            # so lange darf Fertiges ohne Version liegen, bevor der Plan-Check warnt (Projekt: version_frist_tage)
 VERSION_FORM = re.compile(r"(\d+)\.(\d+)\.(\d+)(?:[-+][0-9A-Za-z.-]+)?")
 
@@ -418,6 +422,7 @@ def projekt_einstellen(con, pid, von, **werte):
                "abnahme_frist_min": (1, 720),                  # A1920: Zeitlimit je Abnahme in Prüfung C (Vorgabe 30)
                "gesamtlauf_prozesse": (1, 64),
                "kurztest_min": (1, 60),                        # A2443: Zeitbudget je Kurztest (Vorgabe 5)
+               "zurueck_frist_min": (5, 1440),                 # A2463: so lange entscheidet der Agent, dann nimmt die AMW zurück
                "gesamtlauf_frist_min": (0, 600),               # A2051/A2386: Frist eines Gesamtlaufs (Vorgabe 0 = keine)
                "fragen_takt_h": (0, 24), "fragen_frist_h": (1, 168),   # A1945 (K10): Fragen gebündelt (0 = sofort), Frist                 # A1966: Prozesse des parallelen Gesamtlaufs (Vorgabe: halbe Kernzahl)
                "warten_agent_min": (5, 1440),                  # A1997: Funkstille beim Warten auf einen Agenten → Lead
@@ -652,7 +657,7 @@ def projekt_einstellen(con, pid, von, **werte):
                 else:
                     e.pop(k, None)
                 continue
-            if k in BUENDEL_EINSTELLUNGEN:                # A1876 (D1306 F2): was ein Bündel je Projekt braucht
+            if k in BUENDEL_EINSTELLUNGEN + FEHLERWEG_EINSTELLUNGEN:   # A1876 (D1306 F2): was ein Bündel je Projekt braucht; A2463
                 if not rechte.mensch_oder_lead(con, pid, von):
                     raise AmwFehler(f"{k}: setzt der Lead oder der Mensch")
                 v = str(v or "").strip()
