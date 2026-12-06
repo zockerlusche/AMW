@@ -61,6 +61,7 @@ BILD_KANTE = 1568                                    # längste Seite der Kopie 
 # bedienelement_anbieten. Was hier nicht steht, gibt es weder im Chat noch in der Maske.
 #   art: text | wahl | ordner · element: Bedienelement der Ansicht · pflicht · hilfe (ein Satz) · werte (nur wahl, feste Wörter)
 #   max (Zeichen) · nur_wenn (Feld sichtbar nur bei diesem Wert eines anderen Felds)
+#   probe (A2466): am Feld ein Knopf „Probelauf“ (/api/onboarding/probelauf) mit dem Ergebnis daneben
 #   uebernahme (A2406): ziel = der Projektordner, arbeit = der Arbeitsordner beim „Bestand übernehmen“ – daran hängt die Ansicht
 #   Hinweis und Kasten, ohne einen Feldnamen zu kennen
 ELEMENTE = ("feld", "wahl", "ordner", "bestaetigen")
@@ -141,7 +142,7 @@ MASKE = (
                    "en": "Optional: a command that goes live after the tag (e.g. upload the site). Empty: live means main with a tag."}},
     )},
     {"schritt": "fehlerweg", "titel": {"de": "Nach dem Live", "en": "After release"}, "felder": (
-        {"feld": "gesundheit_befehl", "art": "text", "element": "feld", "pflicht": False, "max": 300,
+        {"feld": "gesundheit_befehl", "art": "text", "element": "feld", "pflicht": False, "max": 300, "probe": True,   # Knopf „Probelauf“
          "name": {"de": "Gesundheits-Check", "en": "Health check"},
          "hilfe": {"de": "Ein Befehl, der nach jedem Live zeigt, ob das Projekt läuft (z. B. „Startet das Spiel?“) – rc 0 heißt gesund.",
                    "en": "A command that shows after every release whether the project works (e.g. “Does the game start?”) – rc 0 means healthy."}},

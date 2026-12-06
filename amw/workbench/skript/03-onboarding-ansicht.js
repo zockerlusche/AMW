@@ -74,7 +74,7 @@ function onboardingAnsicht(weg, { zurueck, weiter, abbrechen, co = null }) {
       catch (e) { toast(t("fehler", { x: e.message }), true); } } }, t("ob_uebernehmen"));
     const vorschlag = el("div", { class: "ob-vorschlag", hidden: true }, el("span", {}, t("ob_vorschlag")), was, nehmen, grund);
     /* A2466 (TL #41254): Probelauf des Gesundheits-Checks nur auf Klick – als Lauf über die Schlange, Ergebnis hier am Feld */
-    const probe = f === "gesundheit_befehl" ? el("div", { class: "ob-probe" },
+    const probe = b.probe ? el("div", { class: "ob-probe" },
       el("button", { class: "klein-knopf", type: "button", onclick: async () => {
         try { zeichnen(await api("probelauf")); } catch (e) { toast(t("fehler", { x: e.message }), true); } } }, t("ob_probelauf")),
       el("span", { class: "sehrleise ob-probe-text", style: "margin-left:8px" })) : null;
