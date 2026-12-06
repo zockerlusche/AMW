@@ -328,6 +328,20 @@ class SofortLive(Grund):
     def test_wann_sagt_live(self):
         self.assertEqual(ba.wann(self.con, self.pid)["wann"], ba.LIVE)
 
+    def test_abnahme_kette_an_erst_mit_merge_ok(self):
+        """A2467 Punkt 11 (#41127): die Projekt-Wahl abnahme_kette (A1858 „Freigabe über alle“) bleibt – mit „an“ geht ein grünes Paket erst
+        mit dem Merge-OK des Merge-Dienstes live (im Projekt AMW ist sie aus)."""
+        with db.schreiben(self.con):
+            e = json.loads(self.con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (self.pid,)).fetchone()[0] or "{}")
+            e.update({"abnahme_kette": "an", "merge_dienst": "TL"})
+            self.con.execute("UPDATE projekt SET einstellungen = ? WHERE id = ?", (json.dumps(e), self.pid))
+        a, _ = self.gruen("Brett", T1, {"lib/a.py": "A = 1\n"})
+        self.assertEqual(self.runde(), [])
+        self.assertEqual(self.anstoesse(), [])
+        self.merge_ereignis(a, f"fenster-A{a}")
+        self.assertEqual(len(self.runde()), 1)
+        self.assertEqual(self.anstoesse()[-1]["pakete"], [a])
+
 
 class WartetAufBuendel(Grund):
     """CCamwTL #41245: A2460 (1.225.0) und A2458 (1.227.0) blieben nach dem Hand-Live offen – grün, Wartegrund stapel:buendel offen, aber
