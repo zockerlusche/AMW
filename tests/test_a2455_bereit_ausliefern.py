@@ -80,7 +80,7 @@ class Haengend(Grund):
         self.assertEqual(self.git("merge-base", "--is-ancestor", bewegt, neu), "")             # auf dem bewegten main neu gebündelt
         self.assertEqual(self.git("show", f"{neu}:lib/a.py"), "A = 1")
         self.assertIn("aufgeloest", self.schritte())
-        self.assertNotIn("buendel-1.2.4", self.git("branch", "--list", "buendel-*"))            # nicht gelöscht, nur umbenannt
+        self.assertEqual(self.git("rev-parse", "buendel-1.2.4"), neu)                          # die Nummer ist frei: das neue Bündel trägt sie
         self.assertEqual(self.git("rev-parse", "verworfen/buendel-1.2.4"), alt)
         self.assertEqual(self.tags(), ["v1.2.4"])
         self.assertIn(f"1.2.4 live (A{a})", self.an_lead())
