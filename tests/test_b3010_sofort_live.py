@@ -5,7 +5,13 @@ Punkt 7: Von Hand gelieferte Pakete schließt die AMW selbst ab – A2455, A2459
 in main genau so) und schließt mit Beleg ab – Release-Commit und Version aus dem Tag. Der echte Weg: temporäres Repo, bz.kandidaten,
 ba.runde."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
-from amw import buendel_auslieferung as ba, buendel_zusammensetzen as bz
+import os
+import tempfile
+import time
+import unittest
+from unittest import mock
+
+from amw import betrieb, buendel_auslieferung as ba, buendel_zusammensetzen as bz, db, dienst, kern, pipe
 from tests.test_a2123_buendel_ohne_agent import Grund as A2123
 from tests.test_a2438_teststufen_nacht import TAG
 from tests.test_buendel_zusammensetzen import T1
@@ -80,3 +86,123 @@ class VonHandGeliefert(Grund):
         self.assertIsNone(bz.in_main(self.repo, kopf))
         rel = self.hand(kopf, "1.2.4")
         self.assertEqual(bz.in_main(self.repo, kopf), {"sha": rel, "version": "1.2.4"})
+
+
+class InMainNachtrag(Grund):
+    """A2465: main hat Dateien gelöscht, die das Paket änderte (Paket-Tests beim Live-Gang gelöscht, A2408) – trotzdem „drin“;
+    eine Teil-Lieferung schließt die Aufgabe nicht ab: nur der letzte grüne Stand zählt. Pakete mit zwei Commits: zusammengefasst auf
+    main hat der eine Commit einen anderen Patch – so greift der Vergleich Datei für Datei (L5876: mit einem Commit fand git cherry ihn)."""
+
+    def ohne(self, *pfade):
+        self.git("checkout", "-q", "main")
+        self.git("rm", "-q", "--", *pfade)
+        self.git("commit", "-q", "-m", "Paket-Tests gelöscht")
+
+    def test_paket_test_auf_main_geloescht_zaehlt_als_drin(self):
+        a = self.fenster("Brett", T1, {"lib/a.py": "A = 1\n"}, {"tests/test_a9999_brett.py": "# Paket-Test\n"})
+        kopf = self.git("rev-parse", f"fenster-A{a}")
+        self.git("checkout", "-q", "main")
+        self.git("merge", "--squash", "-q", kopf)
+        self.git("commit", "-q", "-m", "von Hand")
+        self.ohne("tests/test_a9999_brett.py")
+        self.schreiben({"amw/__init__.py": '__version__ = "1.2.4"\n'})
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "1.2.4: von Hand")
+        self.git("tag", "v1.2.4")
+        self.assertEqual(bz.in_main(self.repo, kopf)["version"], "1.2.4")
+        self.runde()
+        self.assertEqual(self.aufgabe(a)["status"], "fertig")
+
+    def test_geaenderte_datei_auf_main_geloescht_zaehlt_als_drin(self):
+        a = self.fenster("Brett", T1, {"lib/a.py": "A = 1\n"}, {"lib/y.py": "Y = 2\n"})      # lib/y.py gab es schon
+        kopf = self.git("rev-parse", f"fenster-A{a}")
+        self.hand(kopf, "1.2.4", quetschen=True)                                              # zusammengefasst: Datei für Datei
+        self.ohne("lib/y.py")
+        self.assertEqual(bz.in_main(self.repo, kopf)["version"], "1.2.4")
+
+    def test_neue_datei_fehlt_in_main_nicht_drin(self):
+        a = self.fenster("Brett", T1, {"lib/a.py": "A = 1\n"}, {"lib/neu.py": "N = 1\n"})
+        kopf = self.git("rev-parse", f"fenster-A{a}")
+        self.hand(kopf, "1.2.4", quetschen=True)
+        self.ohne("lib/neu.py")                                                                # Code, den das Paket neu brachte
+        self.assertIsNone(bz.in_main(self.repo, kopf))
+
+    def test_teil_lieferung_schliesst_nicht_ab(self):
+        a, kopf = self.paket()
+        self.hand(kopf, "1.2.4")                                                               # Teil 1 von Hand live
+        self.pruefung(a, f"fenster-A{a}-2", "e" * 40, T1, ergebnis="offen")                    # Teil 2: Prüfbitte offen
+        self.runde()
+        self.assertNotEqual(self.aufgabe(a)["status"], "fertig")
+        self.pruefung(a, f"fenster-A{a}-2", self.commit(f"fenster-A{a}-2", {"lib/c.py": "C = 1\n"}), T1)   # Teil 2 grün, nicht in main
+        self.runde()
+        self.assertNotEqual(self.aufgabe(a)["status"], "fertig")
+
+
+class Takt(unittest.TestCase):
+    """A2465 Punkt 5: die Bündel-Runde jede Minute – eigener Takt, nicht im 10-min-Block (LUECKEN_S)."""
+
+    def setUp(self):
+        self.ordner = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(self.ordner.cleanup)
+        self.con = db.anlegen(os.path.join(self.ordner.name, "t.db"))
+        self.addCleanup(self.con.close)
+        with db.schreiben(self.con):
+            db.einfuegen(self.con, "projekt", name="P", angelegt_utc=db.jetzt())
+        for p in (mock.patch.dict(os.environ, {"LOCALAPPDATA": self.ordner.name}), mock.patch.object(pipe, "senden"),
+                  mock.patch.object(pipe, "lebt", return_value=False)):
+            p.start()
+            self.addCleanup(p.stop)
+        self.runden = mock.patch.object(ba, "runde", return_value=[])
+        self.gerufen = self.runden.start()
+        self.addCleanup(self.runden.stop)
+
+    def test_jede_minute_unabhaengig_vom_luecken_block(self):
+        d = dienst.Dienst(self.con)
+        d.aufsicht()
+        self.assertEqual(self.gerufen.call_count, 1)
+        d._luecken_zuletzt = time.time()                                                       # 10-min-Block nicht fällig
+        d.aufsicht()
+        self.assertEqual(self.gerufen.call_count, 1)                                           # nach 30 s noch nicht
+        d._buendel_zuletzt -= dienst.BUENDEL_S + 1
+        d.aufsicht()
+        self.assertEqual(self.gerufen.call_count, 2)                                           # nach einer Minute wieder
+        self.assertEqual(dienst.BUENDEL_S, 60)
+
+
+class TeilPruefbitte(Grund):
+    """A2465 (CCamwTL #41158): eine Prüfbitte mit --teil liefert nur einen Teil der Aufgabe. Kommt ihr Stand auf main, schließt Punkt 7 die
+    Aufgabe NICHT ab (wie A2462 am 06.12., von seinem eigenen Punkt 7 ganz abgeschlossen) – das Paket ist aber auch kein Kandidat mehr
+    (sonst stieße das Bündel wieder auf sich selbst), und der Lead erfährt einmal „Teil live“."""
+
+    def bitte(self, a, zweig, kopf, teil):
+        with mock.patch("amw.vorpruefung.anstossen"), mock.patch("amw.versionsnummer.pruefen"), \
+                mock.patch("amw.betrieb.fremde_a_nummern", lambda *x: []):
+            prid = betrieb.pruefbitte(self.con, self.pid, "CC1", "TL", zweig, kopf, "Punkte", a, ohne_bild="nur Code", teil=teil)
+        betrieb.pruefung_ergebnis(self.con, self.pid, "TL", prid, "gruen")
+        return prid
+
+    def geliefert(self, teil):
+        a = kern.aufgabe_neu(self.con, self.pid, "TL", "Umbau", "CC1")
+        kopf = self.commit(f"umbau-A{a}", {"lib/a.py": "A = 1\n"})
+        self.bitte(a, f"umbau-A{a}", kopf, teil)
+        self.hand(kopf, "1.2.4")
+        self.runde()
+        return a
+
+    def test_teil_live_schliesst_nicht_ab_und_ist_kein_kandidat(self):
+        a = self.geliefert(teil=True)
+        self.assertNotEqual(self.aufgabe(a)["status"], "fertig")
+        self.assertFalse(self.kandidat(a))
+        self.assertTrue([k for k in self.an_lead() if f"A{a}" in k and "Teil" in k and "1.2.4" in k], self.an_lead())
+        self.runde()
+        self.assertEqual(len([k for k in self.an_lead() if f"A{a}" in k and "Teil" in k]), 1)   # einmal
+
+    def test_ohne_teil_wie_bisher_fertig(self):
+        a = self.geliefert(teil=False)
+        self.assertEqual(self.aufgabe(a)["status"], "fertig")
+
+    def test_teil_nur_mit_aufgabe_und_als_befehl(self):
+        with self.assertRaises(kern.AmwFehler):
+            betrieb.pruefbitte(self.con, self.pid, "CC1", "TL", "z", "a" * 40, teil=True)
+        from amw import cli
+        self.assertTrue(cli.parser().parse_args(["pruefung", "bitte", "--teil"]).teil)
