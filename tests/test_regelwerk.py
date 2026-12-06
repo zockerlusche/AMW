@@ -13,7 +13,7 @@ class Vorlage(unittest.TestCase):
     def test_beide_sprachen_sind_vollstaendig_und_deckungsgleich(self):
         self.assertEqual(regelwerk.pruefen(), [])
         de = regelwerk.vorlage("de")
-        self.assertEqual([r["nr"] for r in de["regeln"]], [f"G{i}" for i in range(1, 22)] + ["W1", "W2", "W3", "W4"])
+        self.assertEqual([r["nr"] for r in de["regeln"]], [f"G{i}" for i in range(1, 23)] + ["W1", "W2", "W3", "W4"])   # A2518: + G22
         self.assertEqual(de["versionen"], {"schema": "MAJOR.MINOR.PATCH", "erste": "0.1.0"})
         self.assertEqual(regelwerk.vorlage("xx")["name"], de["name"])                       # unbekannte Sprache: Deutsch
 
@@ -21,10 +21,10 @@ class Vorlage(unittest.TestCase):
         """Eine „Erfahrung“ steht nur an den Regeln, deren Anlass belegt ist – alle anderen haben ein „Warum“ aus der Regel selbst."""
         de = regelwerk.vorlage("de")
         self.assertEqual([r["nr"] for r in de["regeln"] if "erfahrung" in r], ["G1", "G2", "G4", "G7", "G15", "G17", "G19", "W1", "W4"])
-        self.assertEqual(sum("warum" in r for r in de["regeln"]), 16)
+        self.assertEqual(sum("warum" in r for r in de["regeln"]), 17)                         # A2518: + G22
 
     def test_vorgabe_alle_grundregeln_takt_nur_fuer_chat_leads(self):
-        self.assertEqual(regelwerk.vorgabe(), [f"G{i}" for i in range(1, 22)])
+        self.assertEqual(regelwerk.vorgabe(), [f"G{i}" for i in range(1, 23)])
         self.assertEqual(regelwerk.vorgabe(lead_chat=True)[-1], "W4")
 
     def test_vorlage_nennt_keine_werkzeuge_und_keine_namen(self):
@@ -104,7 +104,7 @@ class Uebernahme(Grund):
         regelwerk.uebernehmen(self.con, self.pid, kern.ENTWICKLER, lead_chat=True)
         wissen.release_version(self.con, self.pid, kern.ENTWICKLER, "0.1.0", "Projekt angelegt")
         chef, maler = kern.kontext(self.con, self.pid, "Chef"), kern.kontext(self.con, self.pid, "Maler")
-        self.assertIn("Dein Rhythmus (KR22): Rhythmus für einen Lead, der als Chat arbeitet.", chef)
+        self.assertIn("Dein Rhythmus (KR23): Rhythmus für einen Lead, der als Chat arbeitet.", chef)   # A2518: G22 davor
         self.assertNotIn("Dein Rhythmus", maler)                                                    # nur der Chat-Lead
         for text in (chef, maler):
             self.assertIn("Version: aktuell 0.1.0 · Schema MAJOR.MINOR.PATCH", text)
@@ -123,7 +123,7 @@ class Anlegen(unittest.TestCase):
     def test_neues_projekt_mit_grund_regelwerk(self):
         schritte = assistent.schnell("Neu", lead="Chef", agenten=("A1",), hooks=False, ausgabe=lambda *a: None, lead_chat=True,
                                      regelwerk={"auswahl": None, "texte": {}, "sprache": "de"})
-        self.assertTrue(any("Grund-Regelwerk 6: 22 Regeln übernommen" in s and "Definition of Done" in s for s in schritte), schritte)
+        self.assertTrue(any("Grund-Regelwerk 6: 23 Regeln übernommen" in s and "Definition of Done" in s for s in schritte), schritte)
         self.assertTrue(any("Version 0.1.0 eingetragen" in s for s in schritte), schritte)
         con = db.verbinde()
         self.addCleanup(con.close)
