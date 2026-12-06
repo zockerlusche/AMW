@@ -264,7 +264,7 @@ def tages_stand(jetzt=None):
     naechste = grenze + datetime.timedelta(days=1) if liste and liste[0]["zeit"] >= grenze else jetzt
     fmt = "%Y-%m-%dT%H:%M:%S"
     return {"zuletzt": liste[0]["zeit"].strftime(fmt) if liste else None, "naechste": naechste.strftime(fmt),
-            "behalten": TAGES_BEHALTEN, "anzahl": len(liste)}
+            "behalten": einstellungen.wert("sicherungen_tage"), "anzahl": len(liste)}   # A2460: Tage, in denen alle bleiben
 
 
 # --- A2460 (KR14/B3001/B3002/B3005): Temporäres löschen, Sicherungen rotieren – scharf erst nach der Freigabe -------------

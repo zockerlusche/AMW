@@ -25,7 +25,12 @@
   },
   {
    "titel": "Tägliche Sicherung",
-   "text": "Einmal am Tag ab 03:00 sichert der Dienst die Datenbank samt Dokumenten-Ablage in den Ordner *tagessicherungen* neben der Datenbank – nicht, solange ein schwerer Lauf oder ein Gesamtlauf läuft (dann danach). Die letzten 7 bleiben; ältere verschiebt er in den Archiv-Ordner (Einstellungen › Dieser PC), gelöscht wird nichts. Fehlt der Archiv-Ordner oder ist er zu voll, verschiebt er nichts und schickt dir und dem Lead eine Nachricht. Betrieb › Sicherungen zeigt „zuletzt … · nächste … · 7 behalten“. Sicherungen vor Änderungen bleiben davon unberührt.",
+   "text": "Einmal am Tag ab 03:00 sichert der Dienst die Datenbank samt Dokumenten-Ablage in den Ordner *tagessicherungen* neben der Datenbank – nicht, solange ein schwerer Lauf oder ein Gesamtlauf läuft (dann danach). Die der letzten 7 Tage bleiben alle; von den älteren kommt je Kalenderwoche die neueste in den Archiv-Ordner (Einstellungen › Dieser PC) und bleibt dort 2 Monate, die übrigen löscht er. Dieselbe Regel gilt für die Sicherungen vor Änderungen neben der Datenbank. Fehlt der Archiv-Ordner oder ist er zu voll, verschiebt und löscht er nichts und schickt dir und dem Lead eine Nachricht. Betrieb › Sicherungen zeigt „zuletzt … · nächste … · 7 Tage behalten“.",
+   "bilder": []
+  },
+  {
+   "titel": "Aufräumen",
+   "text": "Einmal am Tag räumt der Dienst Temporäres weg, das die AMW oder ein Agent angelegt hat: Arbeitskopien fertiger Pakete, alte losgelöste Versuche, alte Basis- und Stapel-Kopien, Laufausgaben älter 7 Tage, alte Landkarten und die Claude-Ordner beendeter Sitzungen. Nie angefasst wird, was in Gebrauch ist: der Zweig eines offenen Pakets, ein Ordner mit einem Lauf in den letzten 24 Stunden, der Arbeitsordner eines Agenten. Auf einem PC beginnt das erst nach der Freigabe; vorher bekommt der Lead die Liste. Ansehen: `amw rechner aufraeumen`; freigeben (Lead oder du): `amw rechner aufraeumen --freigeben`.",
    "bilder": []
   }
  ],

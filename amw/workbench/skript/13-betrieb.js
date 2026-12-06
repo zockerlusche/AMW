@@ -289,7 +289,7 @@ function btRechner(m, d, s) {
   if (tr && !API) m.append(el("div", { class: "bt-temp", id: "bt-temp", title: tr.ordner || "", style: "margin:4px 0 8px;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline" },
     el("span", { class: "leise" }, t("bt2_temp")), el("b", {}, `${zahlKurz(tr.bytes / 2 ** 30)} GB`)));
   const si = r.sicherungen || [];
-  /* A2369 (B2951): Tagessicherung im Dienst – „zuletzt heute 03:00 · nächste morgen 03:00 · 7 behalten“ */
+  /* A2369 (B2951): Tagessicherung im Dienst – „zuletzt heute 03:00 · nächste morgen 03:00 · 7 Tage behalten“ (A2460: Tage nach B3002) */
   const ts = r.tagessicherung;
   const tagUhr = z => { const x = new Date(z), h = new Date(); h.setHours(0, 0, 0, 0);
     const d = Math.round((new Date(x).setHours(0, 0, 0, 0) - h) / 864e5);

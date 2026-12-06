@@ -3359,7 +3359,7 @@
   "bt2_ts_zuletzt": "Daily backup last {x}",
   "bt2_ts_noch_keine": "Daily backup: none yet",
   "bt2_ts_naechste": "next {x}",
-  "bt2_ts_behalten": "{n} kept",
+  "bt2_ts_behalten": "{n} days kept",
   "bt2_ts_heute": "today {x}",
   "bt2_ts_morgen": "tomorrow {x}",
   "bt2_ts_gestern": "yesterday {x}",
