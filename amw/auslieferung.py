@@ -473,9 +473,13 @@ class Kette:
                 fehlt.append(f"Gesamtlauf: L{gesamtlauf} ist kein Gesamtlauf – sein Befehl prüft nicht die ganze Suite"
                              f" ({freigabereif._gesamtlauf_befehl(self.con, self.pid, self.amw) or 'gesamtlauf_befehl'})")
                 lauf = None
-        else:                                           # ein grüner Gesamtlauf geht vor; ohne ihn nur die Ausnahme des Leads
+        kurz = None
+        if not gesamtlauf:                              # ein grüner Gesamtlauf geht vor; ohne ihn nur die Ausnahme des Leads
             lauf = freigabereif.gruener_gesamtlauf(self.con, self.pid, sha, self.amw)   # A1961: ein Teil-Lauf zählt nie
-            if not lauf and not ausnahme:
+            if not lauf and not ausnahme:               # A2467 (B3010): oder die grünen Kurztests der Pakete – nur mit der Bündel-Marke
+                from . import buendel_auslieferung
+                kurz = buendel_auslieferung.kurztest_beleg(self.con, self.pid, zweig, sha)
+            if not lauf and not ausnahme and not kurz:
                 fehlt.append(f"Gesamtlauf: kein grüner Lauf, der genau {sha[:8]} sauber geprüft hat – --gesamtlauf L<nr>, oder der Lead"
                              f" vermerkt eine Ausnahme: amw freigabe merge {p['aufgabe_id']} --ausnahme \"Grund\"")
         # nur Änderungen an versionierten Dateien halten an (A1663) – unversionierte stören den Fast-Forward nicht; würde eine
@@ -516,7 +520,7 @@ class Kette:
             zwischen.append({"version": v, "sha": c, "notizen": self.notizen(c, v)})   # CHANGELOG an ihrem eigenen Stand
         if aufgegangen:
             self.ausgabe(f"Ohne eigene grüne Prüfung auf ihrem Stand, kein eigenes Release: {', '.join(aufgegangen)} – geht in {version} auf")
-        return {"sha": sha, "version": version, "lauf": lauf["id"] if lauf else None, "ausnahme": None if lauf else ausnahme,
+        return {"sha": sha, "version": version, "lauf": lauf["id"] if lauf else None, "ausnahme": None if lauf else ausnahme, "kurztest": kurz,
                 "titel": titel, "text": text, "niedrig": niedrig, "zwischen": zwischen,
                 "merge_ok": ok["von"] if ok else None}
 
@@ -560,8 +564,11 @@ class Kette:
     def _ausliefern(self, zweig, gesamtlauf=None, aufgabe=None):
         v = self.pruefen(zweig, gesamtlauf, aufgabe)
         sha, version, ausnahme = v["sha"], v["version"], v["ausnahme"]
+        if not v["lauf"] and v.get("kurztest"):          # A2467: Beleg sind die grünen Kurztests der Pakete (B3010 Punkt 1)
+            ausnahme = "Kurztest " + ", ".join(f"L{x}" for x in v["kurztest"]) + " grün auf den Paket-Ständen"
         self.ausgabe(f"Version {version} = {sha[:8]} · {'Prüfstufe niedrig (ohne Prüfbitte)' if v['niedrig'] else 'Prüfung grün'} · Merge-OK {v['merge_ok']} · "
-                     + (f"Gesamtlauf L{v['lauf']}" if v["lauf"] else f"Ausnahme ({ausnahme})"))
+                     + (f"Gesamtlauf L{v['lauf']}" if v["lauf"] else "Kurztest " + ", ".join(f"L{x}" for x in v["kurztest"]) if v.get("kurztest")
+                        else f"Ausnahme ({ausnahme})"))
         if not self.amw:                                # A1933: ein Projekt, das nicht die AMW ist – ohne Dienst, Schema, Web
             return self._ausliefern_projekt(sha, version, v, ausnahme, zweig)
         if not self.nur_amw():                          # die AMW mit einer anderen Versionsquelle: nicht raten

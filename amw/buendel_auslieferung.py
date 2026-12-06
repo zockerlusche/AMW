@@ -53,6 +53,7 @@ SCHALTER = "buendel_ausliefern"
 # dem OK des Menschen (Ereignis FIX je Paket): nur diese Pakete, Kurztest und die betroffenen Klick-Tests. Von Hand nur der Mensch.
 NACHT, NACHT_VORGABE, NACHT_FENSTER_H, FIX = "buendel_nacht", "02:00", 4, "buendel_fix"
 SOFORT, SOFORT_SCHWELLE, SOFORT_VORGABE, SOFORT_LAEUFE = "sofort", "buendel_sofort_min", 10, 5   # A2456: kurzer Volltest → sofort
+LIVE = "live"                                 # A2467 (B3010 Punkt 1): grün → sofort live, Kurztest als Beleg, kein Nacht-Bündel
 BEREIT = "bereit"                             # A2455: Anstoß wegen eines hängenden „bereit“-Bündels (ausliefern oder auflösen + neu)
 VON_HAND = ("Bündel von Hand nur der Mensch – sonst bündelt die AMW nachts mit Volltest (buendel_nacht) oder als Fix mit"
             " amw freigabe fix A… (B2993)")
@@ -508,22 +509,12 @@ def runde(con, jetzt=None, starten=None):
         if not bereit:
             wartet_merken(con, pid, [], w)
             continue
-        fix = fix_offen(con, pid, bereit)                                # A2438: Fix mit OK des Menschen – jederzeit, nur diese
-        if fix:
-            text = "Fix mit OK des Menschen: " + ", ".join(f"A{a}" for a in fix)
-            anstossen(con, pid, "AMW", text, starten, stufe="fix", fix=fix)
-            aus.append(f"P{pid}: Bündel angestoßen – {text}")
-        elif nacht_faellig(con, pid, jetzt or db.jetzt()):                # A2438: sonst einmal nachts mit Volltest
-            text = f"Nachtlauf {nachtzeit(con, pid)} – {len(bereit)} Paket{'e' if len(bereit) != 1 else ''} im Sammelstand"
-            anstossen(con, pid, "AMW", text, starten, stufe="nacht", pakete=bereit)
-            aus.append(f"P{pid}: Bündel angestoßen – {text}")
-        elif w["wann"] == SOFORT and not sofort_versucht(con, pid, bereit):
-            dauer = f"Volltest ~{w['volltest_min']} min" if w["volltest_min"] is not None else "Volltest noch nicht gemessen"
-            text = f"sofort ({dauer}) – {len(bereit)} Paket{'e' if len(bereit) != 1 else ''} bereit"
-            anstossen(con, pid, "AMW", text, starten, stufe=SOFORT, pakete=bereit)
-            aus.append(f"P{pid}: Bündel angestoßen – {text}")
-        else:
+        if sofort_versucht(con, pid, bereit):                            # A2467: dieselben Pakete endeten ohne Live – erst ein neues
             wartet_merken(con, pid, bereit, w)
+            continue
+        text = "grün → live: " + ", ".join(f"A{a}" for a in bereit)      # A2467 (B3010 Punkt 1/9/13): jedes grüne Paket, alle einer Runde
+        anstossen(con, pid, "AMW", text, starten, stufe=LIVE, pakete=bereit)   # gemeinsam (ein Neustart) – kein Nacht-Bündel, kein Fix-OK
+        aus.append(f"P{pid}: Bündel angestoßen – {text}")
     return aus
 
 
@@ -560,7 +551,7 @@ def schwelle_min(con, pid):
 def wann(con, pid):
     """A2456: wann gebündelt wird – {"wann": sofort|nacht, "volltest_min", "nacht", "schwelle"}. Ohne Messung: sofort."""
     d, s = volltest_min(con, pid), schwelle_min(con, pid)
-    return {"wann": SOFORT if d is None or d <= s else "nacht", "volltest_min": d, "nacht": nachtzeit(con, pid), "schwelle": s}
+    return {"wann": LIVE, "volltest_min": d, "nacht": nachtzeit(con, pid), "schwelle": s}     # A2467: grün geht sofort live
 
 
 def sofort_versucht(con, pid, bereit):
@@ -572,7 +563,7 @@ def sofort_versucht(con, pid, bereit):
         d = json.loads((r["text"] if r else None) or "{}")
     except ValueError:
         return False
-    if d.get("art") != SOFORT or sorted(d.get("pakete") or []) != sorted(bereit):
+    if d.get("art") not in (SOFORT, LIVE) or sorted(d.get("pakete") or []) != sorted(bereit):
         return False
     return not con.execute("SELECT 1 FROM plan_ereignis WHERE projekt_id = ? AND art = ? AND id > ? AND text LIKE ? LIMIT 1",
                            (pid, ART, r["id"], '%"schritt": "ausgeliefert"%')).fetchone()
@@ -691,7 +682,7 @@ def _anstoss(con, pid):
         d = json.loads((r[0] if r else None) or "{}")
     except ValueError:
         d = {}
-    return {"stufe": d.get("art") or "hand", "fix": [int(x) for x in d.get("fix") or []]}
+    return {"stufe": d.get("art") or "hand", "fix": [int(x) for x in d.get("fix") or []], "pakete": [int(x) for x in d.get("pakete") or []]}
 
 
 def fehlende(con, pid, ohne=()):
@@ -746,6 +737,7 @@ class Lauf:
         self.teilungen = 0
         a = _anstoss(con, pid)                                               # A2438: nacht (Volltest) | fix (nur diese) | hand
         self.stufe, self.fix = a["stufe"], (set(a["fix"]) if a["stufe"] == "fix" else None)
+        self.pakete = set(a["pakete"]) if a["stufe"] == LIVE and a["pakete"] else None   # A2467: genau die grünen dieser Runde
 
     def git(self, *args, ok=(0,)):
         from . import buendel
@@ -779,7 +771,7 @@ class Lauf:
     def bauen(self, r):
         """Gebaute Dateien neu (eigener Commit), dann Version und Versions-Commit. Rückgabe {"version", "sha"}."""
         from . import buendel, buendel_version
-        self.paket_tests_loeschen()
+        self.paket_tests_loeschen(r)
         if self.e["schritt_befehl"]:
             self._schritt_befehl()
             self._commit(["*"], "Online-Seite gebaut", nur_gebaut=True)
@@ -790,19 +782,35 @@ class Lauf:
         self._commit(eigene, f"{v['version']}: Bündel ({len(r['drin'])} Paket{'e' if len(r['drin']) != 1 else ''})", genau=True)
         return {"version": v["version"], "sha": self.git("rev-parse", "HEAD")[1]}
 
-    def paket_tests_loeschen(self):
+    def paket_tests_live(self, r):
+        """A2467 (B3010 Punkt 8): beim Live-Gang die Paket-Tests der gelieferten Pakete (tests/test_a<nr>_*.py) – nicht erst nach drei
+        Nächten. Bleibt, was ein anderer Test noch nennt (wie A2459)."""
+        from . import nachtlauf, nummern
+        nrn = set()
+        for p in r["drin"]:
+            try:
+                nrn.add(int(nummern.nr(self.con, self.pid, "A", p["id"])))
+            except (kern.AmwFehler, TypeError, ValueError):
+                nrn.add(p["id"])
+        ordner = os.path.join(self.ziel, "tests")
+        namen = {f[:-3] for f in (os.listdir(ordner) if os.path.isdir(ordner) else [])
+                 if (m := nachtlauf.PAKET_TEST.match(f)) and int(m.group(1)) in nrn}
+        return sorted(namen - nachtlauf._genannt(self.ziel, namen))
+
+    def paket_tests_loeschen(self, r=None):
         """A2459 (B3001, KR14 neu): nachts die reifen Paket-Tests löschen (git rm – in Git bleiben sie); eigener Commit vor der
         Version, der Volltest rechnet schon ohne sie. Protokoll: Namen und Größe. Ein Fehler hier hält das Bündel nicht auf."""
         from . import nachtlauf
-        if self.stufe != "nacht":
+        if self.stufe not in ("nacht", LIVE):
             return []
         try:
-            namen = nachtlauf.paket_tests_reif(self.con, self.pid, self.ziel)
+            namen = self.paket_tests_live(r) if self.stufe == LIVE else nachtlauf.paket_tests_reif(self.con, self.pid, self.ziel)
             if not namen:
                 return []
             groesse = sum(os.path.getsize(os.path.join(self.ziel, "tests", f"{n}.py")) for n in namen)
             self.git("rm", "-q", "--", *[f"tests/{n}.py" for n in namen])
-            self.git("commit", "-q", "-m", f"Paket-Tests gelöscht: {len(namen)} (live, {nachtlauf.LOESCHEN_NAECHTE} Nächte grün)")
+            self.git("commit", "-q", "-m", f"Paket-Tests gelöscht: {len(namen)} (live mit dem Paket)" if self.stufe == LIVE
+                     else f"Paket-Tests gelöscht: {len(namen)} (live, {nachtlauf.LOESCHEN_NAECHTE} Nächte grün)")
         except Exception as x:                                                         # noqa: BLE001 – das Bündel geht weiter
             self.git("reset", "-q", "--hard", "HEAD", ok=(0, 1, 128))
             self.schritt(f"Paket-Tests nicht gelöscht: {type(x).__name__}: {x}"[:200], schritt="paket_tests", fehler=str(x)[:300])
@@ -890,11 +898,13 @@ class Lauf:
         return module
 
     # Grün: Freigabe und Kette
-    def freigeben(self, stand, lid):
-        """GRÜN und Merge-OK der AMW je Paket auf den Bündel-Stand, dazu die Marke. Nur hier – kein Befehl, keine Seite."""
+    def freigeben(self, stand, lid, kurz=None):
+        """GRÜN und Merge-OK der AMW je Paket auf den Bündel-Stand, dazu die Marke. Nur hier – kein Befehl, keine Seite.
+        A2467: kurz – die grünen Kurztests der Pakete statt eines Gesamtlaufs (die Kette liest sie mit der Marke: kurztest_beleg)."""
         from . import betrieb
         jetzt = db.jetzt()
-        text = (f"Bündel {stand['version']} ohne Agent (A2123): abgenommen ({', '.join(stand['abnahme'])}), Gesamtlauf L{lid} grün auf genau"
+        beleg = f"Gesamtlauf L{lid} grün" if lid else "Kurztest " + ", ".join(f"L{x}" for x in kurz or []) + " grün auf den Paket-Ständen"
+        text = (f"Bündel {stand['version']} ohne Agent (A2123): abgenommen ({', '.join(stand['abnahme'])}), {beleg}, Stand"
                 f" {stand['sha'][:8]}")
         with db.schreiben(self.con):
             for aid in stand["aufgaben"]:
@@ -906,7 +916,8 @@ class Lauf:
                              text=self.zweig)
             db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc=jetzt, von="AMW", art=ART,
                          text=json.dumps({"schritt": "freigabe", "zweig": self.zweig, "sha": stand["sha"], "lauf": lid,
-                                          "aufgaben": stand["aufgaben"], "prozess": os.getpid()}, ensure_ascii=False))
+                                          "aufgaben": stand["aufgaben"], "prozess": os.getpid(), "kurztest": list(kurz or [])},
+                                         ensure_ascii=False))
 
     def _kette(self, zweig, lid):
         from . import auslieferung
@@ -923,7 +934,13 @@ class Lauf:
                          text=json.dumps({"version": stand["version"], "zweig": self.zweig, "sha": stand["sha"], "drin": stand["aufgaben"],
                                           "raus": stand["raus"], "ohne_agent": True}, ensure_ascii=False))
 
-    def gruen(self, stand, lid):
+    def kurztests(self, r):
+        """A2467: je geliefertem Paket der grüne Kurztest auf genau seinem Stand – alle da: die Lauf-Nummern, sonst None."""
+        from . import betrieb
+        ids = [betrieb.kurztest_gruen(self.con, self.pid, p["kopf"]) for p in r["drin"]]
+        return sorted(set(ids)) if ids and all(ids) else None
+
+    def gruen(self, stand, lid, kurz=None):
         from . import buendel
         self.zweig_setzen(stand)
         if not self.ausliefern:
@@ -932,11 +949,12 @@ class Lauf:
             self.schritt(f"bereit {stand['version']}", schritt="bereit", zweig=self.zweig, version=stand["version"], lauf=lid)
             self.wackler_melden(stand, lid, "bereit")
             return "bereit"
-        self.freigeben(stand, lid)
+        self.freigeben(stand, lid, kurz)
         self.kette(self.zweig, lid)
         self.schritt(f"ausgeliefert {stand['version']}", schritt="ausgeliefert", zweig=self.zweig, version=stand["version"], lauf=lid,
-                     aufgaben=stand["aufgaben"])
-        self.wackler_melden(stand, lid, "ausgeliefert")
+                     aufgaben=stand["aufgaben"], **({"kurztest": list(kurz)} if kurz else {}))
+        if lid:
+            self.wackler_melden(stand, lid, "ausgeliefert")
         return "ausgeliefert"
 
     def bereit_ausliefern(self, alt):
@@ -1045,13 +1063,21 @@ class Lauf:
             if alt["ff"] and alt["lauf"] and alt["drin"]:
                 return self.bereit_ausliefern(alt)
             self.aufloesen(alt, "main bewegt")
-        r, _ = self.zusammensetzen(nur=self.fix)
+        r, _ = self.zusammensetzen(nur=self.fix or self.pakete)
         if not r["drin"]:
             self.schritt("nichts", schritt="nichts", raus=[{"id": p["id"], "grund": p["grund"]} for p in r["raus"]])
             return "nichts"
         s = self.stand(r)
-        if self.stufe == "fix":                                                          # #40428: Fix nur mit Kurztest
-            s["nur_module"] = self.fix_module(s["sha"])
+        if self.stufe == LIVE:                                                           # A2467: der Kurztest auf dem Paket-Stand zählt –
+            kurz = self.kurztests(r)                                                     # kein zweiter Lauf
+            if kurz:
+                self.schritt(f"zusammengesetzt {s['version']}", schritt="zusammengesetzt", version=s["version"], sha=s["sha"],
+                             aufgaben=s["aufgaben"], raus=s["raus"])
+                self.schritt("Kurztest grün: " + ", ".join(f"L{x}" for x in kurz) + " – kein zweiter Lauf", schritt="kurztest", laeufe=kurz,
+                             sha=s["sha"])
+                return self.gruen(s, None, kurz)
+        if self.stufe in ("fix", LIVE):                                                  # #40428: Fix nur mit Kurztest; A2467: ohne Kurztest
+            s["nur_module"] = self.fix_module(s["sha"])                                  # die Tests der Änderung
         self.schritt(f"zusammengesetzt {s['version']}", schritt="zusammengesetzt", version=s["version"], sha=s["sha"], aufgaben=s["aufgaben"],
                      raus=s["raus"])
         rc, lid, grund = self.gesamtlauf(s)                                              # A2279: Frist einmal neu eingereiht
@@ -1078,6 +1104,26 @@ class Lauf:
                 f"{fehler}\nErledigt: {', '.join(self.erledigt) or 'nichts'}\n"
                 + (f"Zweig {self.zweig} liegt noch (nicht ausgeliefert, main unverändert)." if self.zweig else "Kein Zweig angelegt, main unverändert.")
                 + "\nWartungsmodus dieser Auslieferung ist aufgehoben.")
+
+
+def kurztest_beleg(con, pid, zweig, sha):
+    """A2467 (B3010 Punkt 1): Beleg für auslieferung.Kette.pruefen statt eines Gesamtlaufs – nur, wenn der Bündel-Prozess genau
+    `zweig`@`sha` selbst freigegeben hat (Marke) und jeder seiner Kurztests grün fertig ist. Rückgabe: [Lauf-Nr.] oder None."""
+    from . import betrieb
+    if not marke(con, pid, zweig, sha):
+        return None
+    ids = []
+    for r in con.execute("SELECT text FROM plan_ereignis WHERE projekt_id = ? AND art = ? AND von = 'AMW' AND text LIKE ? ORDER BY id DESC",
+                         (pid, ART, '%"schritt": "freigabe"%')):
+        d = json.loads(r[0] or "{}")
+        if d.get("zweig") == zweig and d.get("sha") == sha:
+            ids = [int(x) for x in d.get("kurztest") or []]
+            break
+    for i in ids:
+        l = con.execute("SELECT status, rc, befehl FROM lauf WHERE id = ? AND projekt_id = ?", (i, pid)).fetchone()
+        if not l or l["status"] != "fertig" or l["rc"] != 0 or not betrieb.ist_kurztest(l["befehl"]):
+            return None
+    return ids or None
 
 
 def marke(con, pid, zweig, sha):
