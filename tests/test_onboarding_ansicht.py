@@ -72,7 +72,7 @@ class _Basis(Rundgang):
                     f" && document.querySelector('{OB} .ob-stufen span')")
 
     def warten_agent(self, n):
-        for _ in range(100):
+        for _ in range(300):                                    # erster Zug nach kaltem Start unter Last: bis 30 s
             if len(self.agent.anfragen) >= n and self.tab.js(f"document.querySelector('{OB} .ob-denkt').hidden"):
                 return
             time.sleep(0.1)

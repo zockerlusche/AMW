@@ -85,6 +85,8 @@ class CoAnsicht(Rundgang):
         self.assertIn("CCstTL", self.tab.js(f"document.querySelector('{k} .ob-k-zitat').textContent"))
         self.tab.js(f"document.querySelector('{k} .ob-k-wahl[data-wahl=\"1\"]').click()")
         k = self.karte("Sternenfall anlegen?")
+        self.tab.js(f"document.querySelector('{OB} .ob-stift').click()")                   # Felder zu: die Karte steht im Bild
+        self.warten(f"document.querySelector('{OB} .ob-felder').hidden")
         self.assertEqual(self.pruefen("a2407-anlegen", "pc", "dunkel"), [])
         self.tab.js(f"document.querySelector('{k} .ob-k-wahl[data-wahl=\"1\"]').click()")
 

@@ -202,7 +202,7 @@ function onboardingAnsicht(weg, { abbrechen } = {}) {
     if (nachfragen && (!abweichKasten || abweichFuer !== p)) { abweichKasten?.remove(); abweichKasten = abweichBauen(lage, p); abweichFuer = p; }
     if (!nachfragen && abweichKasten) { abweichKasten.remove(); abweichKasten = null; abweichFuer = ""; }
     if (abweichKasten && abweichKasten.nextElementSibling !== denkt) denkt.before(abweichKasten);   /* bleibt unter der jüngsten Nachricht */
-    for (const k of [uebKasten, uebFertig]) if (!k.hidden && !k.isConnected) denkt.before(k);   /* A2407: als Karte im Gespräch – die Felder sind zugeklappt */
+    for (const k of [uebKasten, uebFertig]) if (!k.hidden && k.nextElementSibling !== denkt) denkt.before(k);   /* A2407: Karte im Gespräch, unter der jüngsten Nachricht */
   };
   /* --- rechts: was entsteht (an Ort und Stelle; aufgeklappte Themen bleiben offen) ------------------------------------- */
   const leiste = el("button", { class: "ob-leiste", type: "button", "aria-expanded": "false", onclick: () => {

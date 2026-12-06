@@ -27,6 +27,9 @@
 .ob-feld[hidden] { display: none; }
 .ob-feld > label { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
 .ob-feld input, .ob-feld textarea, .ob-feld select { width: 100%; }
+/* auf der Seite (nicht im Dialog): Eingaben wie die Textfelder – sonst hell im dunklen Thema */
+.ob-seite input:not([type=checkbox]):not([type=radio]), .ob-seite select { padding: 7px 9px; background: var(--grund); color: var(--tinte);
+  border: 1px solid var(--linie); border-radius: 3px; }
 .ob-frage { width: 22px; height: 22px; padding: 0; border-radius: 50%; line-height: 20px; text-align: center; }
 .ob-pflicht { color: var(--bernstein); }
 .ob-ordner-zeile { display: flex; gap: 8px; } .ob-ordner-zeile input { flex: 1; min-width: 0; }
