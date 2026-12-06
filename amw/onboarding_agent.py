@@ -1509,8 +1509,18 @@ def _zug_im_prozess(py, z, text):
         return json.load(f)
 
 
-def frage(con, pid, sid, text, laeufer=None):
-    """Der Mensch schreibt im Chat (oder klickt „?“). Ein Zug zur Zeit je Sitzung; Kosten zählen zusammen."""
+def stand_der_seite(stand):
+    """A2574 (Lead, P1453 Bild D3286): die Stand-Zeilen, die die Seite selbst zeigt (Schrittzeilen des Projektwegs mit pw_dich) – nur
+    Text, höchstens 10 Zeilen à 200 Zeichen; sonst None."""
+    if not isinstance(stand, list):
+        return None
+    aus = [" ".join(x.split())[:200] for x in stand[:50] if isinstance(x, str) and x.strip()][:10]
+    return aus or None
+
+
+def frage(con, pid, sid, text, laeufer=None, stand=None):
+    """Der Mensch schreibt im Chat (oder klickt „?“). Ein Zug zur Zeit je Sitzung; Kosten zählen zusammen. stand (A2574): die
+    Stand-Zeilen der Seite – derselbe Stand, den der Mensch an den Schrittzeilen sieht; ohne sie rechnet der PC ihn selbst."""
     import threading
     from . import kern
     text = str(text or "").strip()
@@ -1541,7 +1551,7 @@ def frage(con, pid, sid, text, laeufer=None):
             except Exception:                            # noqa: BLE001 – ohne Plan antwortet der Begleiter trotzdem
                 z["plan"] = {}
             try:                                         # A2408 (B21b): jeder Zug kennt den Stand des Projektwegs
-                stand = projektweg_stand(_projekt_daten(con, z))
+                stand = stand_der_seite(stand) or projektweg_stand(_projekt_daten(con, z), _pw_dich(con, _projekt_pid(con, z)))
             except Exception:                            # der Stand ist Zusatz – ohne ihn antwortet der Begleiter trotzdem
                 stand = []
             if stand:
@@ -1632,14 +1642,25 @@ SCHRITT_NAME = {"konzept": "Konzept", "grob": "Grobplan", "fein": "Feinplan", "u
 NULL_VON_NULL = re.compile(r"^0 von 0\b")
 
 
-def projektweg_stand(d):
+def _pw_dich(con, pid):
+    """A2574: „wartet auf dich (n)“ je Schritt – dieselbe Zählung wie die Schrittzeilen und die Menüzahl (workbench pw_dich)."""
+    try:
+        from . import workbench
+        return workbench.daten_start(con, pid).get("pw_dich") or {}
+    except Exception:                                    # noqa: BLE001 – Zusatz; ohne Zahl bleibt „wartet auf dich“ aus bei_dir
+        return None
+
+
+def projektweg_stand(d, pw_dich=None):
     """A2408 (B21b, Lead #40026): der Stand je Schritt in Kurzform – Zählungen „0 von 0 …“ fallen weg; dazu, wie weit der offene
-    Grobplan durchgesprochen ist."""
+    Grobplan durchgesprochen ist. A2574: „wartet auf dich (n)“ aus pw_dich wie an den Schrittzeilen (ohne Zahl: bei_dir)."""
     aus = []
     for x in d.get("schritte") or []:
         teile = [t for t in str(x.get("text") or "").split(" · ") if t.strip() and not NULL_VON_NULL.match(t.strip())]
-        if teile:
-            aus.append(f"{SCHRITT_NAME.get(x.get('schritt'), x.get('schritt'))}: {' · '.join(teile)}" + (" · wartet auf dich" if x.get("bei_dir") else ""))
+        n = (pw_dich or {}).get(x.get("schritt"))
+        dich = f" · wartet auf dich ({n})" if n else " · wartet auf dich" if x.get("bei_dir") else ""
+        if teile or dich:
+            aus.append(f"{SCHRITT_NAME.get(x.get('schritt'), x.get('schritt'))}: {' · '.join(teile) or '–'}" + dich)
     g = d.get("grob") or {}
     f = (g.get("fassungen") or [None])[-1]
     if f and f.get("meilensteine") and not g.get("angenommen") and not g.get("laeuft"):
@@ -1699,7 +1720,7 @@ def begleiter(con, pid):
     z = begleiter_sitzung(con, pid)
     d = projektweg_seite.daten(con, pid)
     a = angebot(d)
-    return {"sitzung": sicht(z) if z else None, "stand": projektweg_stand(d), "angebot": a["wahl"], "angebot_text": a["text"],
+    return {"sitzung": sicht(z) if z else None, "stand": projektweg_stand(d, _pw_dich(con, pid)), "angebot": a["wahl"], "angebot_text": a["text"],
             "projekt": con.execute("SELECT name FROM projekt WHERE id = ?", (pid,)).fetchone()[0],
             "grenze_usd": SITZUNG_GRENZE_USD}       # A2520 (5): auch ohne Sitzung – sie entsteht mit dem ersten Satz (begleiter_anlegen)
 
@@ -1945,7 +1966,7 @@ def _api(con, pid, weg, daten):
         wahl = getippte_wahl(laden(sid), daten.get("text"))           # B21a: Nummer = Klick
         if wahl:
             return sicht(antwort(con, pid, sid, wahl))
-        return sicht(frage(con, pid, sid, daten.get("text")))
+        return sicht(frage(con, pid, sid, daten.get("text"), stand=daten.get("stand")))   # A2574: Stand der Seite
     if aktion == "team":                                             # A2407: Team bestätigen (Vorschlag oder eigene Namen)
         z = laden(sid)
         team_setzen(z, daten)

@@ -142,6 +142,20 @@ let pwTakt = null, pwHaupt = null, pwStand = null;   /* pwStand: zuletzt gezeich
 const pwDranNr = d => d.dran ? PW_SCHRITTE.indexOf(d.dran) : 4;
 /* A2513 (B3014): „wartet auf dich (n)“ je Schritt aus den Startdaten – zusammen genau die Zahl am Menü Projektweg */
 const pwDich = (s) => (zustand.start?.pw_dich || {})[s] || 0;
+/* A2574 (Lead, P1453 Bild D3286): der Begleiter zeigt und kennt denselben Stand wie die Schrittzeilen – Wert je Schritt (pwWert) und
+   „wartet auf dich (n)“ (pw_dich, Summe = Zahl am Menü). Vorher kam er aus den Tor-Texten („noch kein Meilenstein mit Paketen“),
+   während die Zeile „M28 · 12 Pakete · wartet auf dich (1)“ zeigte. */
+function pwBgStand() {
+  const d = zustand.pwDaten; if (!d?.schritte) return null;
+  return d.schritte.map((s, i) => { const n = pwDich(s.schritt), w = pwWert(d, i);
+    const dich = n ? t("pjw_wartet_dich_n", { n }) : s.bei_dir ? t("pjw_wartet_dich") : "";
+    return w === "–" && !dich ? null : `${t("pjw_s_" + s.schritt)}: ${[w, dich].filter(x => x && x !== "–").join(" · ") || "–"}`; }).filter(Boolean);
+}
+function pwBgWartet() {                                                     /* ohne Angebot: wo etwas auf dich wartet, statt „Nichts wartet auf dich“ */
+  const d = zustand.pwDaten; if (!d?.schritte) return null;
+  const wo = d.schritte.filter(s => pwDich(s.schritt)).map(s => `${t("pjw_s_" + s.schritt)} (${pwDich(s.schritt)})`);
+  return wo.length ? t("pjw_bg_wartet_wo", { x: wo.join(", ") }) : null;
+}
 /* A2513 (2): offen ist der Schritt, in dem etwas auf dich wartet – sonst der, der dran ist */
 const pwStartNr = d => { const i = d.schritte.findIndex(s => pwDich(s.schritt) > 0), j = d.schritte.findIndex(s => s.bei_dir);
   return i >= 0 ? i : j >= 0 ? j : pwDranNr(d); };                              /* sonst der Schritt, der bei dir ist (z. B. Abnahme), sonst der, der dran ist */
@@ -984,7 +998,7 @@ async function pwBegleiterFrage(platz, text) {
   b.denkt = text; pwBegleiterZeichnen(platz, b);
   try {
     if (!b.sitzung) b.sitzung = await schicken("/api/onboarding/begleiter-anlegen", {});   /* A2520 (5): im Bestand erst mit dem ersten Satz */
-    await schicken("/api/onboarding/frage", { id: b.sitzung.id, text }); } catch (e) { toast(fehlerSatz(e), true); }
+    await schicken("/api/onboarding/frage", { id: b.sitzung.id, text, stand: pwBgStand() }); } catch (e) { toast(fehlerSatz(e), true); }   /* A2574 */
   b.denkt = null; await pwBegleiter(platz);
 }
 function pwBegleiterZeichnen(platz, b) {
@@ -1000,10 +1014,10 @@ function pwBegleiterZeichnen(platz, b) {
   const aside = el("aside", { class: "pjw-begleiter" + (offen ? " auf" : "") },
     el("div", { class: "pjw-bg-kopf" }, el("span", { class: "punkt gruen" }), el("b", {}, t("pjw_bg_titel")), el("span", { class: "sehrleise" }, z.projekt?.name || ""),
       el("button", { class: "klein-knopf pjw-bg-zu", type: "button", onclick: () => { zustand.pwBgAuf = false; pwBegleiterZeichnen(pwBgPlatz(platz), b); } }, "✕")),
-    b.stand.length ? el("div", { class: "pjw-bg-stand" }, b.stand.map(x => el("div", {}, x))) : null,
+    (s => s.length ? el("div", { class: "pjw-bg-stand" }, s.map(x => el("div", {}, x))) : null)(pwBgStand() || b.stand),   /* A2574 */
     el("div", { class: "pjw-bg-verlauf" }, verlauf.map(v => el("div", { class: "ob-nachricht ob-" + (v.wer === "mensch" ? "mensch" : v.wer === "amw" ? "amw" : "agent") }, v.text)),
       b.denkt ? el("div", { class: "ob-nachricht ob-mensch" }, b.denkt) : null, b.denkt ? el("div", { class: "ob-nachricht ob-agent ob-denkt" }, t("pjw_bg_denkt")) : null),
-    el("div", { class: "pjw-bg-angebot" }, el("div", { class: "leise" }, b.angebot_text),
+    el("div", { class: "pjw-bg-angebot" }, el("div", { class: "leise" }, b.angebot.length ? b.angebot_text : pwBgWartet() || b.angebot_text),
       b.angebot.map(w => el("button", { type: "button", "data-nr": w.nr, class: "pjw-ms-option" + (w.empfohlen ? " empfohlen" : ""), disabled: b.denkt ? true : null,
         onclick: () => pwBegleiterFrage(platz, w.titel) }, el("b", {}, w.nr), el("span", {}, w.titel), w.empfohlen ? el("span", { class: "pjw-ms-empf" }, t("pjw_ms_empfehlung")) : null,
         el("span", { class: "sehrleise pjw-ms-grund" }, w.folge)))),
