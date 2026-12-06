@@ -36,6 +36,11 @@ class Grund(A2123):
     def runde(self, jetzt=TAG):
         return ba.runde(self.con, jetzt=jetzt, starten=self.gestartet.append)
 
+    def wartet(self):
+        w = leitstand_amw._wartet(self.con, self.pid)
+        assert w is not None
+        return w
+
     def angestossen(self):
         return [e for e in self.ereignisse() if e.get("schritt") == "angestossen"]
 
@@ -75,7 +80,9 @@ class Wann(Grund):
         self.p_paket("Brett", T1, {"lib/a.py": "A = 1\n"})
         self.assertEqual(len(self.runde()), 1)
         ba._ereignis(self.con, self.pid, ba.ART, schritt="abgebrochen", grund="Test")
-        ba.sperre_frei(self.con, ba.ablauf_sperre(self.con, self.pid)["id"], "Test")
+        sperre = ba.ablauf_sperre(self.con, self.pid)
+        assert sperre is not None
+        ba.sperre_frei(self.con, sperre["id"], "Test")
         self.assertEqual(self.runde(), [])
         self.assertEqual(len(self.angestossen()), 1)
         self.p_paket("Menü", T1, {"lib/b.py": "B = 1\n"})                                  # ein neues Paket: wieder sofort
@@ -87,11 +94,11 @@ class Karte(Grund):
         volltest(self.con, self.pid, 50)
         self.p_paket("Brett", T1, {"lib/a.py": "A = 1\n"})
         self.runde()
-        w = leitstand_amw._wartet(self.con, self.pid)
+        w = self.wartet()
         self.assertEqual((w["wann"], w["nacht"], w["volltest_min"]), ("nacht", "02:00", 50))
         kern.projekt_einstellen(self.con, self.pid, "TL", buendel_nacht="04:00")
         self.runde()
-        self.assertEqual(leitstand_amw._wartet(self.con, self.pid)["nacht"], "04:00")
+        self.assertEqual(self.wartet()["nacht"], "04:00")
         self.assertEqual(ba.wann(self.con, self.pid), {"wann": "nacht", "volltest_min": 50, "nacht": "04:00", "schwelle": 10})
         kern.projekt_einstellen(self.con, self.pid, "TL", buendel_sofort_min="60")
         self.assertEqual(ba.wann(self.con, self.pid)["wann"], "sofort")
@@ -105,7 +112,7 @@ class Karte(Grund):
             db.einfuegen(self.con, "pruefung", projekt_id=self.pid, aufgabe_id=c, zweig="menue", sha="c" * 40, bauer="CC1", pruefer="TL",
                          ergebnis="offen", angefragt_utc=db.jetzt())
         self.runde()
-        w = leitstand_amw._wartet(self.con, self.pid)
+        w = self.wartet()
         self.assertEqual((w["pakete"], w["fehlen"], w["bereit"], w["n"]), ([a], [c], 1, 2))
         h = [(z["art"], z["w"]) for z in leitstand_amw.karte(self.con, self.pid)["herzschlag"]]
         self.assertIn(("wartet_neu", {"a": f"A{a}", "k": 1, "n": 2}), h)
