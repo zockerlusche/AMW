@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.235.7 – 06.12.2026 · Teil (Punkt 8): Fragen des Planers im Grobplan auch nach dem
+- **Verbessert:** Teil (Punkt 8): Fragen des Planers im Grobplan auch nach dem Ja anklickbar, offene zählen als „wartet auf dich“, kein ✓ solange offen
+
 ## 1.235.6 – 06.12.2026 · G22 Fassung 7 (Worktrees nur per git worktree remove, Temp n
 - **Verbessert:** G22 Fassung 7 (Worktrees nur per git worktree remove, Temp nie unter der Laufwerkswurzel)
 
