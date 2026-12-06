@@ -1934,6 +1934,8 @@
   "ob_was_heisst": "Was bedeutet das Feld {x}?",
   "ob_vorschlag": "Vorschlag:",
   "ob_uebernehmen": "Übernehmen",
+  "ob_probelauf": "Probelauf",
+  "ob_probelauf_h": "einmal im Projektordner – als Lauf mit Fenster-Freigabe",
   "ob_uebernehmen_w": "Übernehmen: {w}",
   "ob_uebernommen": "{x} übernommen: {w}",
   "ob_weiter": "Weiter im Assistenten",

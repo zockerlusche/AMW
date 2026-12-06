@@ -115,7 +115,7 @@
   ],
   [
    "Live-Weg und Gesundheits-Check?",
-   "Unter „Live-Weg“ legst du fest, wer ausliefert (wie heute der Lead – oder die AMW selbst) und wann veröffentlicht wird (beim Meilenstein oder bei jeder Auslieferung). Optional kommt ein Live-Befehl dazu, der nach dem Tag live stellt, z. B. eine Seite hochlädt; leer heißt live: main mit Tag. Unter „Nach dem Live“ steht der Gesundheits-Check – ein Befehl, der zeigt, ob das Projekt läuft (z. B. „Startet das Spiel?“) – und ob die AMW ein Paket bei rotem Check sofort zurücknimmt (Vorgabe: nein, erst entscheidet der Agent mit Frist). Die AMW schlägt die Werte aus deinen Dateien vor und probt den Gesundheits-Check einmal im Projektordner (nie im Bestand); das Ergebnis steht beim Vorschlag, mit „Übernehmen“ gilt er."
+   "Unter „Live-Weg“ legst du fest, wer ausliefert (wie heute der Lead – oder die AMW selbst) und wann veröffentlicht wird (beim Meilenstein oder bei jeder Auslieferung). Optional kommt ein Live-Befehl dazu, der nach dem Tag live stellt, z. B. eine Seite hochlädt; leer heißt live: main mit Tag. Unter „Nach dem Live“ steht der Gesundheits-Check – ein Befehl, der zeigt, ob das Projekt läuft (z. B. „Startet das Spiel?“) – und ob die AMW ein Paket bei rotem Check sofort zurücknimmt (Vorgabe: nein, erst entscheidet der Agent mit Frist). Die AMW schlägt die Werte aus deinen Dateien vor; mit „Übernehmen“ gilt ein Vorschlag. Mit „Probelauf“ läuft der Gesundheits-Check einmal im Projektordner (nie im Bestand) – als Lauf mit Fenster-Freigabe, er startet also erst, wenn der Bildschirm frei ist; das Ergebnis steht am Feld."
   ],
   [
    "Große Bilder im Bestand?",

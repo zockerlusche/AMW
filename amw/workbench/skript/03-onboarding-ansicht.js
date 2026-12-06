@@ -73,12 +73,17 @@ function onboardingAnsicht(weg, { zurueck, weiter, abbrechen, co = null }) {
       try { const r = await api("uebernehmen", { feld: f }); zeichnen(r); x.classList.remove("ob-neu"); void x.offsetWidth; x.classList.add("ob-neu"); }
       catch (e) { toast(t("fehler", { x: e.message }), true); } } }, t("ob_uebernehmen"));
     const vorschlag = el("div", { class: "ob-vorschlag", hidden: true }, el("span", {}, t("ob_vorschlag")), was, nehmen, grund);
+    /* A2466 (TL #41254): Probelauf des Gesundheits-Checks nur auf Klick – als Lauf über die Schlange, Ergebnis hier am Feld */
+    const probe = f === "gesundheit_befehl" ? el("div", { class: "ob-probe" },
+      el("button", { class: "klein-knopf", type: "button", onclick: async () => {
+        try { zeichnen(await api("probelauf")); } catch (e) { toast(t("fehler", { x: e.message }), true); } } }, t("ob_probelauf")),
+      el("span", { class: "sehrleise ob-probe-text" })) : null;
     const frage = el("button", { class: "klein-knopf hilfe-knopf ob-frage", type: "button", title: obWort(b.hilfe), "aria-label": t("ob_frage_h") + ": " + name,
       onclick: () => fragen("erklaeren", { feld: f }, t("ob_was_heisst", { x: name })) }, "?");
     const kasten = el("div", { class: "feld ob-feld", "data-feld": f, "data-art": b.art },
       el("label", b.art === "wahl" ? {} : { for: x.id }, name, b.pflicht ? el("span", { class: "ob-pflicht", "aria-hidden": "true" }, " *") : null, " ", frage),
-      el("div", {}, zeile, vorschlag));
-    felder[f] = { b, x, knoepfe, was, grund, vorschlag, kasten };
+      el("div", {}, zeile, vorschlag, probe));
+    felder[f] = { b, x, knoepfe, was, grund, vorschlag, kasten, probe };
     return kasten;
   };
   const rechts = el("section", { class: "ob-felder", "aria-label": t("ob_felder") });
@@ -246,8 +251,12 @@ function onboardingAnsicht(weg, { zurueck, weiter, abbrechen, co = null }) {
       if (zeigen && was.textContent !== v.wert) {
         const w = b.art === "wahl" ? b.werte.find(x => x.wert === v.wert) : null;
         was.textContent = w ? obWort(w.wort) : v.wert; }
-      const g = zeigen && v.grund ? "· " + v.grund : "";                 /* A2466: auch ein neuer Grund zum selben Wert (Probelauf) */
+      const g = zeigen && v.grund ? "· " + v.grund : "";                 /* A2466: auch ein neuer Grund zum selben Wert */
       if (grund.textContent !== g) grund.textContent = g;
+      if (felder[f].probe) {
+        const s = felder[f].probe.querySelector(".ob-probe-text"), tx = z.probelauf ? z.probelauf.text : t("ob_probelauf_h");
+        if (s.textContent !== tx) s.textContent = tx;
+      }
     }
     if (co) {                                                     /* A2342: Wahl zeigen, bis der Co im Chat weitermacht */
       const offenWahl = !(alsCo() && z.co_wahl === "3");
@@ -262,6 +271,7 @@ function onboardingAnsicht(weg, { zurueck, weiter, abbrechen, co = null }) {
     if (unten) verlauf.scrollTop = verlauf.scrollHeight;
     clearTimeout(nachsehen);                                    /* antwortet der Agent noch (z. B. nach Wiederöffnen): nachsehen */
     if (z.laeuft && !warten) nachsehen = setTimeout(() => api("zeigen").then(zeichnen).catch(() => {}), 2000);
+    else if (z.probelauf?.offen) nachsehen = setTimeout(() => api("zeigen").then(zeichnen).catch(() => {}), 5000);   /* A2466 */
   }
   function laeuft(an) {
     denkt.hidden = !an;

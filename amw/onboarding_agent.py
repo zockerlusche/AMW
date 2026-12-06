@@ -932,7 +932,8 @@ def sicht(z):
             "projektordner_vorschlag": bool(z.get("projektordner_vorschlag")), "projektordner_gilt": bool(z.get("projektordner_gilt")),
             "git": z.get("git") or {"name": "", "email": ""}, "uebernahme": z.get("uebernahme"),
             "verlauf": z["verlauf"], "kosten_usd": round(z["kosten_usd"], 4), "grenze_usd": SITZUNG_GRENZE_USD,
-            "laeuft": z["id"] in _SPERREN and _SPERREN[z["id"]].locked()}
+            "laeuft": z["id"] in _SPERREN and _SPERREN[z["id"]].locked(),
+            "probelauf": z.get("probelauf")}                                  # A2466: Probelauf des Gesundheits-Checks (auf Klick)
 
 
 def _feld(feld):
@@ -996,19 +997,71 @@ def ordner_setzen(z, ordner):
     return z
 
 
-def gesundheit_proben(z, ordner):
-    """A2466: den vorgeschlagenen (oder eingetragenen) Gesundheits-Check einmal im Projektordner laufen lassen – nie im Bestand,
-    dort liest der Agent nur. Das Ergebnis steht beim Vorschlag; bestätigt wird mit „Übernehmen“."""
-    from . import zurueckrollen
-    v = z.get("vorschlaege", {}).get("gesundheit_befehl")
-    befehl = (v or {}).get("wert") or z["felder"].get("gesundheit_befehl")
-    if not befehl or not ordner or not os.path.isdir(ordner) or \
-            os.path.normcase(os.path.realpath(ordner)) == os.path.normcase(os.path.realpath(z.get("ordner") or "")):
-        return z
-    _, text = zurueckrollen.gesundheit_proben(befehl, ordner)
-    grund = str((v or {}).get("grund") or "").split(" · Probelauf")[0]
-    z.setdefault("vorschlaege", {})["gesundheit_befehl"] = {"wert": befehl, "grund": (f"{grund} · " if grund else "") + text}
+PROBE_FRIST_MIN = 2
+
+
+def probelauf(con, pid, z, starten=None):
+    """A2466 (TL #41254): den Gesundheits-Check einmal proben – nur auf Klick des Menschen (er sitzt am PC), im Projektordner (nie im
+    Bestand), als Lauf mit Fenster-Freigabe über die Lauf-Schlange (Frist 2 min). Das Ergebnis steht danach am Feld (z["probelauf"])."""
+    from . import kern
+    befehl = z["felder"].get("gesundheit_befehl") or (z.get("vorschlaege", {}).get("gesundheit_befehl") or {}).get("wert")
+    ordner = z["felder"].get("projektordner")
+    if not befehl:
+        raise kern.AmwFehler("Erst einen Gesundheits-Check eintragen oder den Vorschlag übernehmen")
+    if not ordner or not os.path.isdir(ordner) or not os.listdir(ordner):
+        raise kern.AmwFehler("Geprobt wird im Projektordner – erst den Bestand übernehmen")
+    if os.path.normcase(os.path.realpath(ordner)) == os.path.normcase(os.path.realpath(z.get("ordner") or "")):
+        raise kern.AmwFehler("Im Bestand läuft nichts – der Projektordner muss ein eigener sein")
+    z["probelauf"] = {"befehl": befehl, "text": "Probelauf eingereiht – er startet, sobald der Bildschirm frei ist", "lauf": None,
+                      "offen": True}
+    speichern(z)
+    (starten or _probelauf_faden)(con.execute("PRAGMA database_list").fetchone()[2], pid, z["id"], befehl, ordner)
     return z
+
+
+def probelauf_rechnen(con, pid, befehl, ordner, warte=None):
+    """Der Probelauf als Lauf: angemeldet mit --schirm (ein Projekt-Programm kann ein Fenster öffnen), Frist 2 min, die AMW führt
+    ihn selbst aus, sobald er dran ist. Rückgabe (Text, Lauf-Nr)."""
+    import time
+    from . import betrieb, kern, zurueckrollen
+    warte = warte or time.sleep
+    agent = kern.lead(con, pid) or kern.ENTWICKLER
+    lid = betrieb.lauf_start(con, pid, agent, f"Probelauf Gesundheits-Check: {befehl[:80]}", None, False, True, None, warten=True,
+                             erwartet_min=PROBE_FRIST_MIN, befehl=[befehl], ordner=ordner, frist_min=PROBE_FRIST_MIN, waechter=os.getpid(),
+                             selbst=True, ohne_klon=True)
+    while True:
+        l = betrieb.lauf_zeile(con, pid, lid)
+        if l["status"] == "laeuft":
+            break
+        if l["status"] in ("fertig", "abgebrochen"):
+            return f"Probelauf L{lid} ist {l['status']}, bevor er lief", lid
+        warte(5)
+    if not betrieb.lauf_uebernehmen(con, lid, "agent"):
+        return f"Probelauf L{lid} rechnet ein anderer", lid
+    rc, text = zurueckrollen.gesundheit_proben(befehl, ordner, PROBE_FRIST_MIN * 60)
+    betrieb.lauf_ende(con, pid, agent, lid, 1 if rc is None else rc, text[:500])
+    return f"{text} (L{lid})", lid
+
+
+def _probelauf_faden(dbpfad, pid, sid, befehl, ordner):
+    import threading
+
+    def lauf():
+        from . import db as _db
+        c = _db.verbinde(dbpfad)
+        try:
+            text, lid = probelauf_rechnen(c, pid, befehl, ordner)
+        except Exception as e:                           # noqa: BLE001 – das Ergebnis steht am Feld, nichts bricht ab
+            text, lid = f"Probelauf ging nicht: {type(e).__name__}: {e}"[:300], None
+        finally:
+            c.close()
+        try:
+            z = laden(sid)
+        except Exception:                                # noqa: BLE001 – die Sitzung ist weg (abgebrochen): nichts zu schreiben
+            return
+        z["probelauf"] = {"befehl": befehl, "text": text, "lauf": lid}
+        speichern(z)
+    threading.Thread(target=lauf, name="probelauf", daemon=True).start()
 
 
 # --- A2406 (B2980 Paket 1, D2816): Bestand übernehmen in einem Schritt -------------------------------------------------
@@ -1191,7 +1244,7 @@ def bestand_uebernehmen(con, z, projektordner, arbeitsordner, git_name="", git_e
     schritte.append(f"Arbeitsordner {a} angelegt")
     z["felder"]["projektordner"], z["felder"]["arbeitsordner"], z["projektordner_gilt"] = p, a, False
     z["uebernahme"] = {"schritte": schritte, "commit": commit, "dateien": n, "projektordner": p, "arbeitsordner": a}
-    return gesundheit_proben(z, p)                    # A2466: jetzt gibt es den Projektordner – einmal proben
+    return z
 
 
 def bilder_verkleinern(ordner, arbeit, grenze=200):
@@ -1614,11 +1667,13 @@ def _api(con, pid, weg, daten):
             if not lage or lage["art"] != "anders":
                 raise kern.AmwFehler("Der Projektordner weicht nicht vom Bestand ab")
             z["projektordner_gilt"] = True
-            gesundheit_proben(z, z["felder"].get("projektordner"))   # A2466: der Projektordner ist das Projekt – dort proben
         speichern(z)
         return sicht(z)
     if aktion == "zeigen":
         return sicht(z)
+    if aktion == "probelauf":                          # A2466 (TL #41254): nur auf Klick des Menschen, über die Lauf-Schlange
+        _nur_assistent(z)
+        return sicht(probelauf(con, pid, z))
     if aktion in ("feld", "uebernehmen", "ordner"):
         if z["id"] in _SPERREN and _SPERREN[z["id"]].locked():
             from . import kern
