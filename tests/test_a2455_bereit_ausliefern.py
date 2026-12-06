@@ -106,6 +106,8 @@ class Haengend(Grund):
         self.assertEqual(self.tags(), [])
 
     def test_von_hand_ausgeliefert_haengt_nicht(self):
+        from tests.test_a2456_sofort_buendeln import volltest              # A2456: langer Volltest – das Paket wartet auf die Nacht
+        volltest(self.con, self.pid, 50)
         self.bereit_unter_aus()
         self.git("checkout", "-q", "main")
         self.git("merge", "--ff-only", "-q", "buendel-1.2.4")

@@ -24,6 +24,8 @@ class Teststufen(Grund):
     def setUp(self):
         super().setUp()
         self.an()
+        from tests.test_a2456_sofort_buendeln import volltest              # A2456: ein langer Volltest – sonst bündelt es sofort
+        volltest(self.con, self.pid, 50)
         self.a = self.p_paket("Plus", T1, {"lib/a.py": "A = 1\n", "tests/test_plus.py": TEST_PLUS})
         self.b = self.p_paket("Minus", T2, {"lib/b.py": "B = 1\n"})
         self.gestartet = []
