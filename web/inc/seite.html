@@ -570,6 +570,12 @@ details > summary.mk-gruppe { cursor: pointer; }
 .npa code { font: 12.5px var(--mono); background: var(--flaeche2); border: 1px solid var(--linie); border-radius: 3px; padding: 0 5px; overflow-wrap: anywhere; }
 .hilfe-werte { border-collapse: collapse; width: 100%; } .hilfe-werte td { padding: 6px 10px 6px 0; border-bottom: 1px dashed var(--linie); vertical-align: top; }
 .hilfe-werte td:first-child { white-space: nowrap; }
+@media (max-width: 760px) {   /* A2448 (TH156): am Handy Feld über Bedeutung – sonst schob die Tabelle den Hilfe-Dialog seitwärts */
+  .hilfe-werte, .hilfe-werte tbody, .hilfe-werte tr, .hilfe-werte td { display: block; }
+  .hilfe-werte tr { border-bottom: 1px dashed var(--linie); padding: 8px 0 6px; }
+  .hilfe-werte td { border-bottom: 0; padding: 0; overflow-wrap: anywhere; }
+  .hilfe-werte td:first-child { white-space: normal; margin-bottom: 2px; }
+}
 .hilfe-knopf { margin-left: 10px; text-transform: none; letter-spacing: .02em; font-weight: 400; vertical-align: middle; }
 .npa-schritte { padding-left: 22px; margin: 8px 0; } .npa-schritte li { margin-bottom: 14px; } .npa-schritte li::marker { font-weight: 600; }
 .npa-bild { display: block; max-width: 100%; height: auto; margin: 6px 0 4px; border: 1px solid var(--linie); border-radius: 6px; }
