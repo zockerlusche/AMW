@@ -29,7 +29,7 @@ import unittest
 import urllib.request
 
 from amw import kern, workbench
-from tests.test_aktualisieren import EDGE, ZEIT, Grund, Wiederholt, _Tab, edge_beenden, freier_port, seitenzustand, warte_auf
+from tests.test_aktualisieren import EDGE, ZEIT, Grund, Wiederholt, _Tab, edge_beenden, freier_port, seitenzustand, warte_auf, OHNE_KOPIE
 
 GROESSEN = {"pc": dict(width=1440, height=900, deviceScaleFactor=1, mobile=False),
             "handy": dict(width=390, height=844, deviceScaleFactor=2, mobile=True),
@@ -256,7 +256,7 @@ class Rundgang(Wiederholt, Grund):
         grenze, seit = time.time() + sekunden * ZEIT, None
         while time.time() < grenze:
             try:
-                gilt = self.tab.js(f"!!({bedingung})")
+                gilt = self.tab.js(f"{OHNE_KOPIE} && !!({bedingung})")   # A2593: nicht mitten im stillen Neubau
             except AssertionError:
                 gilt = False
             if not gilt:

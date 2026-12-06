@@ -39,7 +39,7 @@ class Basis(Rundgang):
         self.th = demo(self.con, self.pid, self.STAND)
 
     def auf(self):
-        return self.tab.js("[...document.querySelectorAll('.pjw-baum > .pjw-ast.auf')].map(a => a.dataset.schritt)")
+        return self.tab.js("[...document.querySelectorAll('main:not([aria-hidden]) .pjw-baum > .pjw-ast.auf')].map(a => a.dataset.schritt)")   # A2593: nur die sichtbare Seite
 
 
 class Baum(Basis):

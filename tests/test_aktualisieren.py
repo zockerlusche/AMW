@@ -30,12 +30,17 @@ EDGE = next((p for p in (shutil.which("msedge"), r"C:\Program Files (x86)\Micros
 ZEIT = float(os.environ.get("AMW_TEST_ZEIT", "4"))
 
 
+# A2593: während eines stillen Neubaus (A2217/A2355/A2519) steht die unsichtbare Kopie (main[aria-hidden]) mit im Dokument – eine
+# Bedingung über document.querySelector… sähe beide Fassungen zugleich (L6406: zwei Schritte „offen“). Sie gilt erst ohne Kopie.
+OHNE_KOPIE = "!document.querySelector('main[aria-hidden]')"
+
+
 def warte_auf(test, bedingung, sekunden):
     grenze = sekunden * ZEIT
     ende = time.time() + grenze
     while time.time() < ende:
         try:
-            if test.tab.js(f"!!({bedingung})"):
+            if test.tab.js(f"{OHNE_KOPIE} && !!({bedingung})"):
                 return
         except (AssertionError, TimeoutError):            # A2411: keine Antwort in der Socket-Frist (Browser unter Last) = noch nicht;
             pass                                          # die späte Antwort verwirft senden() an ihrer id
