@@ -1,8 +1,9 @@
 """A2406 (D2816, Marcel B2987): Bestand übernehmen in der Onboarding-Ansicht – im Test-Browser gegen die echte Rückseite, nur der
 SDK-Zug ist eine Attrappe. Bestand liegt in „…-Work“, Projektordner leer → rechts der Kasten „Bestand übernehmen?“ mit sechs
 Schritten; „Ja, übernehmen“ legt Kopie, Repository und Arbeitsordner an und zeigt das Ergebnis. Projektordner nicht leer → der
-Chat fragt nach (1 = er ist schon das Projekt). „Weiter im Assistenten“ trägt den Arbeitsordner in A2 und den Themen-Entwurf in A5
-ein. PC und Handy, hell und dunkel; Bilder über AMW_RUNDGANG_BILDER."""
+Chat fragt nach (1 = er ist schon das Projekt). A2407: auf der Seite „Neues Projekt“ steht der Kasten als Karte im Gespräch, und
+das Anlegen im Gespräch gibt Arbeitsordner und Sitzung (Themen-Entwurf) mit. PC und Handy, hell und dunkel; Bilder über
+AMW_RUNDGANG_BILDER."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import os
 import subprocess
@@ -11,7 +12,7 @@ from unittest import mock
 
 from amw import onboarding_agent
 from tests.test_bestand_uebernehmen import THEMEN
-from tests.test_onboarding_ansicht import DIALOG, OB, _Basis
+from tests.test_onboarding_ansicht import OB, _Basis
 
 UEB = f"{OB} .ob-ueb:not(.ok):not([hidden])"
 FERTIG = f"{OB} .ob-ueb.ok:not([hidden])"
@@ -34,10 +35,10 @@ class Seite(_Basis):
         self.projekt, self.arbeit = os.path.join(self.ordner.name, "Spiel"), os.path.join(self.ordner.name, "Spiel-Arbeit")
 
     def bestand_waehlen(self, g="pc", t="dunkel"):
-        self.dialog(g, t)
-        self.agent_starten("bestand")
+        n = len(self.agent.anfragen)
+        self.seite("bestand", g, t)
         self.tab.js(f"(() => {{ const x = document.getElementById('ob-f-bestandsordner'); x.value = {self.bestand!r}; x.dispatchEvent(new Event('change')); }})()")
-        self.warten(f"document.querySelector('{OB} .ob-denkt').hidden && document.querySelectorAll('{OB} .ob-agent:not(.ob-denkt)').length >= 2")
+        self.warten_agent(n + 1)                                                        # der Agent beginnt selbst
 
     def test_ja_uebernehmen(self):
         for g, t in (("pc", "dunkel"), ("handy", "hell")):
@@ -79,24 +80,22 @@ class Seite(_Basis):
         self.warten(f"!document.querySelector('{OB} .ob-abweich')")
         self.assertEqual(os.listdir(self.projekt), ["MD"])
 
-    def test_weiter_traegt_arbeitsordner_und_themen_ein(self):
+    def test_anlegen_im_gespraech_traegt_arbeitsordner_und_themen(self):
         self.bestand_waehlen()
         sid = self.tab.js("sessionStorage.getItem('amw-onboarding-bestand')")
         z = onboarding_agent.laden(sid)
         z["themen_vorschlag"], z["felder"]["name"] = THEMEN, "Spiel"
         onboarding_agent.speichern(z)
-        self.senden("Passt so.")                                    # ein Zug: die Ansicht holt den Stand der Sitzung
-        self.warten("document.getElementById('ob-f-name').value === 'Spiel'")
-        self.tab.js(f"[...document.querySelectorAll('{OB} .ob-aktionen .knopf')].find(b => b.classList.contains('haupt')).click()")
-        self.warten(f"!document.querySelector('{OB}') && !document.querySelector('{DIALOG} [data-schritt=A1]').hidden")
-        self.assertEqual(self.tab.js("document.getElementById('np-arbeitsordner').value"), self.arbeit)
-        self.tab.js(f"document.querySelectorAll('{DIALOG} .npw-schritt')[4].click()")
-        self.warten(f"!document.querySelector('{DIALOG} [data-schritt=A5]').hidden")
-        summe = self.tab.js(f"document.querySelector('{DIALOG} .npw-summe').innerText")
-        self.assertIn(self.arbeit, summe)
-        self.assertIn("Spielregeln", summe)
-        self.assertIn("Themen-Entwurf", summe)
-
+        self.schreiben("Passt so.")                                 # ein Zug: die Seite holt den Stand der Sitzung
+        self.tab.js("window._gesendet = []; const alt = schicken; schicken = (w, d) => w === '/api/projekt/neu'"
+                    " ? (window._gesendet.push(d), Promise.reject(new Error('nur im Test'))) : alt(w, d)")
+        k = f"{OB} .ob-amw-karte"
+        for titel in ("Kennung und Agenten so?", "Spiel anlegen?"):
+            self.warten(f"document.querySelector('{k} .ob-k-titel') && document.querySelector('{k} .ob-k-titel').textContent === {titel!r}", 20)
+            self.tab.js(f"document.querySelector('{k} .ob-k-wahl[data-wahl=\"1\"]').click()")
+        self.warten("window._gesendet.length === 1")
+        d = self.tab.js("window._gesendet[0]")
+        self.assertEqual((d["arbeitsordner"], d["onboarding"], d["ordner"]), (self.arbeit, sid, self.projekt))
 
 if __name__ == "__main__":
     unittest.main()
