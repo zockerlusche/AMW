@@ -69,7 +69,7 @@ class LiveWeg(Fall):
         kern.projekt_einstellen(self.con, self.a, "TL", live_befehl=f'"{sys.executable}" -c "import sys; sys.exit(4)"')
         ok, text = zurueckrollen.live_ausfuehren(self.con, self.a, self.wurzel)
         self.assertFalse(ok)
-        self.assertIn("rc 4", text)
+        self.assertIn("rc 4", text or "")
         repo = os.path.join(self.wurzel, "proj")
         os.makedirs(repo)
         for a in (["init", "-q"], ["commit", "-q", "--allow-empty", "-m", "start"]):
