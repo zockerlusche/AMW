@@ -18,7 +18,7 @@
   },
   {
    "titel": "Light or heavy – always say which",
-   "text": "`--leicht` for normal building and testing: runs in parallel (Settings › This PC › “Light runs at the same time”) and never waits for heavy runs. `--schwer` for AI, graphics card, a window or a lot of memory: runs one at a time. Without either, the AMW rejects the run with this explanation; a recipe brings its own kind. An agent never runs two runs at once – both in the same folder would go wrong. A light run also runs next to a full test run. A heavy run waits until the full run is finished – unless it is short (`--dauer` up to 10 minutes, such as the screenshots of one package); such a run is stopped after 20 minutes. Two full runs never run at the same time.",
+   "text": "`--leicht` for normal building and testing: runs in parallel (Settings › This PC › “Light runs at the same time”) and never waits for heavy runs. `--schwer` for AI, graphics card, a window or a lot of memory: runs one at a time. Without either, the AMW rejects the run with this explanation; a recipe brings its own kind. An agent never runs two runs at once – both in the same folder would go wrong. A light run also runs next to a full test run. A heavy run waits until the full run is finished – unless it is short (`--dauer` up to 10 minutes, such as the screenshots of one package); such a run is stopped after 20 minutes. Two full runs never run at the same time. A test run gets fixed cores when it starts – at most half of the physical cores, a full run all free ones – so all runs together never use more than the machine has; `amw lauf zeige <nr>` shows them.",
    "bilder": []
   },
   {
