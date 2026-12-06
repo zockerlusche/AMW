@@ -319,6 +319,8 @@ def ereignisse(con, pid, cfg, jetzt=None):
         aus.append(("nachricht", f"nachricht:{n['id']}", f"Nachricht #{n['id']} von {n['von']}", n["art"], "start"))
     from . import ueberwachung
     for w in ueberwachung.warnungen(con, pid):
+        if w["art"] == "frage":                          # A2532: die Frage selbst meldet „Für dich“ – nicht doppelt
+            continue
         aus.append(("warnung", f"warnung:{w['schluessel']}", "Achtung", w["text"], "start"))
     for s in con.execute("SELECT s.id, a.kennung, s.ereignis, s.ereignis_utc FROM sitzung s JOIN agent a ON a.id = s.agent_id"
                          " WHERE a.projekt_id = ? AND s.zustand = 'aktiv' AND s.ereignis IN ('wartet_freigabe', 'wartet_eingabe')"

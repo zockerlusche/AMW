@@ -61,3 +61,19 @@ class Wochenlimit(_LGrund):
         (f,) = self.fragen()
         kern.frage_antworten(self.con, self.pid, f["id"], "option", "A", "workbench")
         self.assertEqual(limithalt.aktive(self.con, self.pid), [])
+
+
+class Warnzeile(Grund):
+    """A2532 (Marcel 15:15): die Warnzeile im Leitstand nennt jede offene Entscheidung der AMW an den Menschen und führt zur Frage."""
+
+    def test_offene_frage_steht_in_den_warnungen_bis_zur_antwort(self):
+        from amw import kern, ueberwachung
+        self.kosten(5.01)
+        with db.schreiben(self.con):
+            planer._grenze_erreicht(self.con, self.pid, 7, 1, "TL")
+        fid = menschfrage.planer_grenze_fragen(self.con, self.pid)
+        w = [x for x in ueberwachung.warnungen(self.con, self.pid) if x["art"] == "frage"]
+        self.assertEqual([x["frage"] for x in w], [fid])
+        self.assertIn("Tagesgrenze", w[0]["text"])
+        kern.frage_antworten(self.con, self.pid, fid, "option", "B", "workbench")
+        self.assertFalse([x for x in ueberwachung.warnungen(self.con, self.pid) if x["art"] == "frage"])

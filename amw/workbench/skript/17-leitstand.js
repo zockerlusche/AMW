@@ -73,6 +73,7 @@ function lsWarnungen(d, s) {
   fall((d.unangemeldet || []).filter(u => !u.doppelt), "lst_w_nicht_verbunden", "nicht_angemeldet_h");
   for (const x of d.warnungen || []) w.push(x.art === "lauf" && x.lauf
     ? { text: t(x.erwartet ? "lst_w_lauf" : "lst_w_lauf_ohne", { l: "L" + x.lauf, n: x.min, e: x.erwartet }), an: x.an, title: x.text }
+    : x.art === "frage" ? { text: x.text, frage: x.frage }                       /* A2532: Entscheidung des Menschen → „Für dich“ */
     : { text: x.text, an: x.an });
   if (!w.length) return null;
   const bekannt = k => !!k && (d.agenten || []).some(a => a.kennung === k);
@@ -80,6 +81,7 @@ function lsWarnungen(d, s) {
     : el("span", { title: title || null }, text);
   const werte = w.map(x => typeof x === "string" ? el("span", { class: "ls-w" }, x)
     : x.namen ? el("span", { class: "ls-w", title: x.title }, x.text, " (", ...x.namen.flatMap((n, i) => [i ? ", " : "", verweis(n.k, n.an, n.title)]), ")")
+    : x.frage ? el("span", { class: "ls-w" }, el("a", { class: "verweis", "data-frage": x.frage, onclick: () => zeige("fuerdich") }, x.text))
     : el("span", { class: "ls-w" }, verweis(x.text, x.an, x.title)));
   return el("section", { class: "karte ls-warnungen" }, el("span", { class: "ls-lbl" }, t("lst_warnungen"), el("b", {}, String(w.length))),
     el("div", { class: "ls-w-zeile" }, ...werte.flatMap((e, i) => [i ? el("span", { class: "ls-w-trenner" }, " · ") : "", e])));

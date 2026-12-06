@@ -59,6 +59,20 @@ def offene_frage(con, pid, art, **daten):
     return None
 
 
+def offene(con, pid):
+    """A2532: alle noch offenen Fragen dieses Helfers – [{"frage", "art", "kurz"}] (für die Warnzeile im Leitstand)."""
+    aus = []
+    for (t,) in con.execute("SELECT text FROM plan_ereignis WHERE projekt_id = ? AND art = ? ORDER BY id", (pid, MERK)):
+        try:
+            d = json.loads(t or "{}")
+        except ValueError:
+            continue
+        f = con.execute("SELECT kurz, status FROM frage WHERE id = ?", (d.get("frage"),)).fetchone()
+        if f and f["status"] == "offen":
+            aus.append({"frage": d["frage"], "art": d.get("art"), "kurz": f["kurz"]})
+    return aus
+
+
 def beantwortet(con, pid, fid, von, option):
     """Aus kern.frage_antworten (nach dem Speichern der Antwort, außerhalb einer Transaktion): Handlung der Art – nur, wenn der Mensch
     selbst gewählt hat. Rückgabe: Text für den Verlauf oder None (keine Frage dieses Helfers)."""
