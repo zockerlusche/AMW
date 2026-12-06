@@ -857,6 +857,60 @@ def fenster_sperre(con, pid, schwer, ki_auftrag=False, jetzt=None):
             f" {ki.fenster_text(f)}; Einstellung lauf_fenster) – bis dahin überholen ihn alle anderen")
 
 
+# --- A2531 (Kern von A2521, TL #41455): eigene schwere Läufe der Agenten tagsüber hart ≤ kurztest_min ----------------------------
+NACHT_VORGABE = (22 * 60, 6 * 60)           # ohne KI-Fenster: 22–06 Uhr
+LAUF_NACHT = "lauf_nacht"                   # plan_ereignis text = Lauf-Nummer: mit --nacht angemeldet, startet erst nachts
+
+
+def ist_nacht(jetzt=None):
+    """Nacht = im KI-Fenster (PC-Einstellung ki_fenster), ohne Fenster 22–06 Uhr (Ortszeit)."""
+    from . import ki
+    return ki.im_fenster(jetzt or uhr(), ki.fenster() or NACHT_VORGABE)
+
+
+def _kurztest_min(con, pid):
+    from . import testlauf
+    r = con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (pid,)).fetchone()
+    try:
+        e = json.loads((r[0] if r else None) or "{}")
+    except ValueError:
+        e = {}
+    return max(1, testlauf.kurz_budget_s(e.get("kurztest_min")) // 60)
+
+
+def eigene_frist(con, pid, befehl, schwer, gesamt, nacht, rang, von, jetzt=None):
+    """Harte Frist in Minuten für einen Lauf, den ein Agent selbst ausführt – oder None (keine). Tagsüber bekommt ein schwerer Lauf eines
+    Agenten kurztest_min (Vorgabe 5); nicht: Kurztest (eigene Grenze), Gesamtlauf, die AMW selbst, --nacht, vom Menschen vorgezogen
+    (rang ≥ MENSCH_RANG), nachts."""
+    if not schwer or gesamt or nacht or ist_kurztest(befehl) or von in ("AMW", kern.ENTWICKLER) or (rang or 0) >= MENSCH_RANG:
+        return None
+    if ist_nacht(jetzt):
+        return None
+    return _kurztest_min(con, pid)
+
+
+def nacht_merken(con, pid, lid):
+    with db.schreiben(con):
+        db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=LAUF_NACHT, text=str(lid))
+
+
+def nacht_lauf(con, lid):
+    return bool(con.execute("SELECT 1 FROM plan_ereignis WHERE art = ? AND text = ?", (LAUF_NACHT, str(lid))).fetchone())
+
+
+def nacht_sperre(jetzt=None):
+    """Tagsüber: warum ein Lauf mit --nacht noch nicht startet (Text); nachts None."""
+    if ist_nacht(jetzt):
+        return None
+    from . import ki
+    return f"wartet auf die Nacht ({ki.fenster_text(ki.fenster() or NACHT_VORGABE)}, --nacht)"
+
+
+def nacht_sperre_lauf(con, lid, jetzt=None):
+    """Warum ein Lauf mit --nacht jetzt nicht starten darf (Text) – oder None."""
+    return nacht_sperre(jetzt) if nacht_lauf(con, lid) else None
+
+
 def _lebt(con, pid, l):
     """Darf der Lauf jetzt überhaupt starten: KI-Auftrag (rechnet der Dienst) oder Agent mit lebender Sitzung, ohne Halt."""
     if l["nachts"]:                              # KI-Auftrag mit --nachts: außerhalb des KI-Fensters wie nicht da
@@ -864,6 +918,8 @@ def _lebt(con, pid, l):
         if ki.nacht_sperre(con):
             return False
     if fenster_sperre(con, pid, l["schwer"], l["ki_auftrag"]):   # A1924: außerhalb des Zeitfensters wie nicht da
+        return False
+    if nacht_sperre_lauf(con, l["id"]):                   # A2531: mit --nacht angemeldet – tagsüber wie nicht da
         return False
     lebt = l["ki_auftrag"] or (l["befehl"] and not l["schirm"]) or con.execute(   # gespeicherter Befehl: startet notfalls der Dienst (A1640)
         "SELECT 1 FROM sitzung s JOIN agent a ON a.id = s.agent_id WHERE a.projekt_id = ?"

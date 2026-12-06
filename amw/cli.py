@@ -2562,12 +2562,21 @@ def _lauf_ausfuehren(con, pid, a):
         a.frist = laufdienst.gesamtlauf_frist(con, pid) or None
     if not gesamt and a.schwer and not a.frist and betrieb.kurz_genug(a.dauer, betrieb.NEBEN_FRIST_MIN):
         a.frist = betrieb.NEBEN_FRIST_MIN            # A2324: kurz angegeben → spätestens nach der doppelten Grenze beendet
+    nacht = bool(getattr(a, "nacht", False))
+    eigene = None if a.frist else betrieb.eigene_frist(con, pid, befehl, a.schwer, gesamt, nacht, 0, von)   # A2531: tagsüber hart
+    if eigene:
+        print(f"Frist {eigene} min (tagsüber für eigene schwere Läufe) – für mehr: --nacht", flush=True)
     lid = betrieb.lauf_start(con, pid, von, beschreibung, a.rezept, _schwer(a, a.rezept, getattr(a, "dauerlauf", False)), a.schirm, a.aufgabe, warten=True,
                              erwartet_min=a.dauer, gpu=a.gpu, braucht_gb=a.braucht_gb, braucht_vram_gb=a.braucht_vram_gb,
                              braucht_platte_gb=a.braucht_platte_gb, befehl=befehl, ordner=os.getcwd(),
-                             ergebnis_datei=os.path.abspath(a.ergebnis) if a.ergebnis else None, frist_min=a.frist,
-                             waechter=os.getpid(), dauerlauf=a.dauerlauf)
+                             ergebnis_datei=os.path.abspath(a.ergebnis) if a.ergebnis else None, frist_min=a.frist or eigene,
+                             waechter=os.getpid(), dauerlauf=a.dauerlauf,
+                             sperre=betrieb.nacht_sperre() if nacht and a.schwer else None)   # A2531: --nacht tagsüber nicht starten
     print(f"L{lid} angemeldet: {beschreibung}", flush=True)
+    if nacht and a.schwer:                           # A2531: erst nachts
+        betrieb.nacht_merken(con, pid, lid)
+        if (s := betrieb.nacht_sperre_lauf(con, lid)):
+            print(f"L{lid} {s}", flush=True)
     from . import belegung                           # solange dieser Befehl wartet, gilt der Lauf als lebendig (siehe betrieb._lebt)
     belegung.lauf_merken(lid, os.getpid())
     a.id = lid
@@ -2585,6 +2594,8 @@ def _lauf_ausfuehren(con, pid, a):
     if not betrieb.lauf_uebernehmen(con, lid, "agent"):    # der Dienst war schneller (dieser Prozess galt als tot) – A1640
         belegung.lauf_vergessen(lid)
         return _lauf_vom_dienst(con, pid, lid)
+    if not a.frist:                                  # A2531: beim Start entscheiden – inzwischen Nacht oder vom Menschen vorgezogen: keine
+        a.frist = betrieb.eigene_frist(con, pid, befehl, a.schwer, gesamt, nacht, betrieb.lauf_zeile(con, pid, lid)["rang"], von)
     befehl = laufdienst.mit_pipefail(befehl)         # A2182: sh -c '… | grep …' meldet kein rc 0 mehr bei rotem Test
     stand = betrieb.stand_text(betrieb.pruefstand(befehl, os.getcwd()))   # was beim Start wirklich im Ordner liegt (TL #24259)
     # A1904: die ganze Ausgabe immer auch in eine Datei – ohne --ergebnis nach daten/laeufe/L<nr>.txt (laufdienst.ergebnis_pfad),
@@ -4860,6 +4871,8 @@ def parser():
     x.add_argument("--dauerlauf", action="store_true", help="start/ausfuehren: kopflos, ohne KI/GPU/Fenster, mit --braucht-gb als"
                    " fester Grenze – läuft neben dem schweren Lauf, die Grenze wird vorgemerkt, der Dienst passt auf, dass er sie hält")
     x.add_argument("--schirm", action="store_true")
+    x.add_argument("--nacht", action="store_true", help="ausfuehren: ein schwerer Lauf ohne die Tages-Frist (kurztest_min) – startet erst"
+                   " nachts (KI-Fenster, sonst 22–06 Uhr; A2531)")
     x.add_argument("--trotzdem", metavar="GRUND", help="start/ausfuehren: Gesamtlauf auch auf einem Stand, dessen Versions-Commit die Release-Kette nicht ausliefert")
     x.add_argument("--gpu", action="store_true", help="belegt die Grafikkarte: PC-weit nur ein GPU-Lauf zur Zeit"
                                                      " (auch KI-Aufträge; ein Lauf mit Fenster wartet ebenfalls)")

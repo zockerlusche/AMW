@@ -57,6 +57,9 @@ Damit nichts verhungert, rückt ein wartender Lauf je 30 Minuten Wartezeit eine 
 
 **Dauerlauf:** Ein Lauf, der lange läuft, kopflos und ohne KI, Grafikkarte oder Fenster (etwa eine Spielsimulation), meldest du mit `--dauerlauf --braucht-gb <GB>` an. Er läuft neben dem schweren Lauf, seine Grenze zählt in die Vormerkung (andere Läufe rechnen damit), und unter „Rechner“ steht, wie viel er gerade belegt. Belegt er mehr als seine Grenze oder wird der Arbeitsspeicher knapp, bittet die AMW seinen Agenten, ihn zu beenden, und sagt es dem Lead – beenden tut sie ihn nicht selbst.
 
+### Wie lange darf ein eigener schwerer Lauf eines Agenten dauern?
+Tagsüber höchstens so lange wie ein Kurztest (Projekt-Einstellung `kurztest_min`, Vorgabe 5 Minuten). Beim Anmelden steht die Frist da; an der Frist endet der Lauf, und was noch nicht fertig war, steht mit Namen in der Ausgabe. Länger nur mit `--nacht` – dann startet der Lauf erst nachts (im KI-Fenster, sonst 22–06 Uhr) – oder wenn du ihn vorziehst. Kurztest, Gesamtlauf und die Läufe der AMW selbst sind ausgenommen.
+
 ### Was passiert, wenn das Fenster des Agenten den wartenden Befehl beendet?
 Nichts geht verloren. `amw lauf ausfuehren` merkt sich beim Einreihen Befehl, Ordner und Ergebnis-Datei. Ist der Lauf dran und der wartende Befehl im Fenster lebt nicht mehr, startet der Dienst genau diesen Befehl im selben Ordner und schreibt die Ausgabe in die Ergebnis-Datei; der Agent bekommt am Ende eine Meldung mit dem Rückgabewert. Läufe mit Fenster (Bildschirm) startet der Dienst nicht selbst.
 
