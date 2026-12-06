@@ -17,6 +17,7 @@ VERBOTEN = {
     "en": [r"rhythms?", r"gates?", r"phases?", r"interactive\w*", r"slots?", r"one-shot agents?", r"single-use agents?"],
 }
 MINUS_P = re.compile(r"(?<![\w-])-p\b")                 # „-p“ als eigenes Wort, nicht in „Headless-Paket“
+PLATZHALTER = re.compile(r"\{\w+\}")
 
 ERLAUBT = {                                             # Schlüssel → warum das Wort hier gewöhnlich gemeint ist
     "lst_kz_platte_ok": "Platz auf der Platte",
@@ -43,6 +44,7 @@ def funde(sprache):
     for k, v in texte(sprache).items():
         if not isinstance(v, str) or k in ERLAUBT:
             continue
+        v = PLATZHALTER.sub("", v)                      # „{platz}“ ist ein Name im Code, kein sichtbares Wort
         for m in [*m_.finditer(v), *MINUS_P.finditer(v)]:
             aus.append(f"{sprache} {k}: „{m.group(0)}“ in „{v}“")
     return aus
@@ -71,6 +73,7 @@ class Begriffe(unittest.TestCase):
         self.assertFalse(en.search("gateway, slotted"))
         self.assertTrue(MINUS_P.search("startet mit -p"))
         self.assertFalse(MINUS_P.search("Headless-Pakete"))
+        self.assertFalse(de.search(PLATZHALTER.sub("", "{a} gestartet · Headless {platz}")))   # Platzhalter zählen nicht
 
 
 if __name__ == "__main__":
