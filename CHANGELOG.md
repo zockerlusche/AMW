@@ -4,6 +4,12 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.231.7 – 06.12.2026 · Gebündelte Pakete
+- **Verbessert:** Hilfe aus doc/hilfe gebaut (amw web bauen)
+- **Verbessert:** Paket parken und fortsetzen im Paket-Fenster (nur der Mensch)
+- **Verbessert:** Die Oberfläche spricht ohne interne Begriffe: Headless-Agenten statt Plätze, Zusammenfassung statt Rhythmus, Schritte statt Tore.
+- **Behoben:** Leitstand zählt Versionen und „Heute fertig“ ohne Grenze, „Dienst“ vor der ersten Runde nicht mehr „aus“, „Runde läuft …“ statt Hängen
+
 ## 1.231.6 – 06.12.2026 · Ein grünes Paket geht in der nächsten Minute live; laufen He
 - **Verbessert:** Ein grünes Paket geht in der nächsten Minute live; laufen Headless-Pakete, startet die AMW keine neuen, bis es draußen ist.
 
