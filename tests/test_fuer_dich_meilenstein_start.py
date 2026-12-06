@@ -203,7 +203,7 @@ class Seite(Rundgang):
         (/api/meilenstein/ms-starten) – ein Klick startet ihn."""
         feinplanung_oeffnen(self, self.b)
         self.warten(self.plan_knopf())
-        self.assertTrue(self.tab.js("[...document.querySelectorAll('.pjw-ansicht button')].some(b => b.textContent === t('pjw_ueberarbeiten'))"))
+        self.assertTrue(self.tab.js("[...document.querySelectorAll('.pjw-ansicht button')].some(b => b.textContent === t('pjw_ms_aendern'))"))
         self.assertIn("Anmelden", self.tab.js("document.querySelector('.pjw-ansicht').textContent"))
         planansicht.freigeben(self.con, self.pid, MENSCH, self.b, "grob")       # beide frei, noch nicht gestartet
         planansicht.freigeben(self.con, self.pid, MENSCH, self.b, "plan")
@@ -225,7 +225,7 @@ class Seite(Rundgang):
 
     def test_zeile_oeffnet_den_plan(self):
         feinplanung_oeffnen(self, self.b)                                          # A2389: nicht in „Fragen“ – der Plan steht in der Feinplanung
-        self.warten(f"zustand.pwMs === {self.b} && [...document.querySelectorAll('.pjw-ansicht .pjw-kopf h3')].some(h => h.textContent.startsWith('{self.m} '))")
+        self.warten(f"zustand.pwMs === {self.b} && [...document.querySelectorAll('.pjw-ansicht .pjw-fein-ms.auf .pjw-nr')].some(h => h.textContent === '{self.m}')")
 
     def test_bilder(self):
         if not os.environ.get("AMW_RUNDGANG_BILDER"):
@@ -241,6 +241,6 @@ class Online(OnlineRundgang):
     def test_online_ohne_knopf(self):
         """A2389: online weder in „Fragen“ noch in der Feinplanung ein Start-Knopf."""
         feinplanung_oeffnen(self, self.b)
-        self.warten(f"[...document.querySelectorAll('.pjw-ansicht .pjw-kopf h3')].some(h => h.textContent.startsWith('{self.m} '))")
+        self.warten(f"[...document.querySelectorAll('.pjw-ansicht .pjw-fein-ms.auf .pjw-nr')].some(h => h.textContent === '{self.m}')")
         self.assertIsNone(self.tab.js(KNOPF.format(text=f"Plan {self.m} freigeben und starten")))
         self.assertIsNone(self.tab.js(KNOPF.format(text=f"{self.m} starten")))

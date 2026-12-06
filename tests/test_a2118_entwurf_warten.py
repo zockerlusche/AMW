@@ -1,5 +1,6 @@
 """A2118: ein offener Entwurf lässt sich zurückstellen („wartet: <Grund>“, kein Knopf, zählt nicht; der Mensch darf ihn mit Rückfrage doch
-freigeben); ein späterer Vermerk „nichts zu bauen“ schließt ältere Entwürfe überall; ein zu langer Grund ist kein Scheitern."""
+freigeben); ein späterer Vermerk „nichts zu bauen“ schließt ältere Entwürfe überall; ein zu langer Grund ist kein Scheitern.
+A2408 (B30): Planung › Meilensteine entfällt – Grund, Rückfrage und Bilder nur noch im Projektweg-Baum."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import contextlib
 import io
@@ -150,22 +151,12 @@ class Seite(Rundgang):
         self.tab.js("zustand.pwSicht = 2; zustand.pwOffen = true; void zeige('projektweg', true)")
         self.warten("document.querySelector('.pjw-delta .pjw-wartet')")
 
-    def planung(self):
-        self.oeffnen("meilensteine", "document.querySelector('#inhalt')")
-        self.tab.js("void zeige('meilensteine')")
-        self.warten("document.querySelector('.pm-entwurf .pjw-wartet')")
-        self.stabil("document.querySelector('.pm-entwurf .pjw-wartet')")
-
-    def test_grund_statt_knopf_auf_beiden_seiten(self):
+    def test_grund_statt_knopf(self):
         self.groesse("pc")
         self.weg()
         self.assertEqual(self.tab.js("document.querySelector('.pjw-delta .pjw-wartet summary').textContent"), f"wartet: {GRUND}")
         self.assertFalse(self.tab.js(f"!!{a2112.WEG}"))
         self.assertNotIn("wartet auf dich", self.tab.js("document.querySelector('.pjw-delta').innerText + document.querySelector('.pjw-schritt[data-schritt=fein]').innerText"))
-        self.planung()
-        self.assertEqual(self.tab.js("document.querySelector('.pm-entwurf .pjw-wartet summary').textContent"), f"wartet: {GRUND}")
-        self.assertFalse(self.tab.js(f"!!{a2112.PLANUNG}"))
-        self.assertTrue(self.tab.js("document.querySelector('.pm-entwuerfe').classList.contains('ruhig')"))      # keine Farbe, solange keiner dran ist
 
     def test_trotzdem_freigeben_fragt_nach(self):
         self.groesse("pc")
@@ -178,27 +169,17 @@ class Seite(Rundgang):
         self.warten("!document.querySelector('.pjw-delta')")
         self.assertTrue(planer.erledigt(self.con, self.pid, (planer.letzter_entwurf(self.con, self.pid, self.t) or {})["id"]))
 
-    def test_trotzdem_freigeben_in_der_planung(self):
-        self.groesse("pc")
-        self.planung()
-        self.tab.js(f"document.querySelector('.pm-entwurf').open = true; document.querySelector('.pm-entwurf {self.TROTZDEM}').click()")
-        self.rueckfrage(True)
-        self.warten("!document.querySelector('#inhalt .pm-entwurf')")
-
     def test_rundgang(self):
-        auf = "(() => { const d = document.querySelector('.pm-entwurf'); if (d) d.open = true; return d && d.querySelector('.pjw-wartet'); })()"
         for g in ("pc", "handy", "ipad"):
             for th in ("hell", "dunkel"):
                 self.assertEqual(self.besuchen("projektweg", "a2118-projektweg", bereit="document.querySelector('.pjw-schritt')", g=g, t=th,
                                                tun="zustand.pwSicht = 2; zustand.pwOffen = true; void zeige('projektweg', true)",
                                                danach="document.querySelector('.pjw-delta .pjw-wartet')"), [], f"{g} {th}")
-                self.assertEqual(self.besuchen("meilensteine", "a2118-planung", bereit="document.querySelector('#inhalt')", g=g, t=th,
-                                               tun="void zeige('meilensteine')", danach=auf), [], f"{g} {th}")
-                self.stabil("document.querySelector('.pm-entwurf .pjw-wartet')")
-                self.tab.js("document.querySelector('.pm-entwurf').open = true; document.querySelector('.pm-entwurf .pjw-wartet').open = true; "
-                            "document.querySelector('.pm-entwurf').scrollIntoView({block: 'center'})")
-                self.warten("document.querySelector('.pm-entwurf " + self.TROTZDEM + "').offsetHeight > 0")
-                self.assertEqual(self.pruefen("a2118-planung-auf", g, th), [], f"{g} {th}")
+                self.stabil("document.querySelector('.pjw-delta .pjw-wartet')")           # aufgeklappt: Grund und „trotzdem freigeben“
+                self.tab.js("document.querySelector('.pjw-delta .pjw-wartet').open = true; "
+                            "document.querySelector('.pjw-delta').scrollIntoView({block: 'center'})")
+                self.warten("document.querySelector('.pjw-delta " + self.TROTZDEM + "').offsetHeight > 0")
+                self.assertEqual(self.pruefen("a2118-projektweg-auf", g, th), [], f"{g} {th}")
 
 
 class SeiteOnline(OnlineRundgang):

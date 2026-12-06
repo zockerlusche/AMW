@@ -54,7 +54,7 @@ const BEREICH = { planung: "projektweg", themen: "projektweg", arbeit: "projektw
   runde: "wissen", dokumente: "wissen", ergebnisse: "wissen", releases: "projektweg", termine: "betrieb", fragen: "start" };   /* #ergebnisse: alte Adresse (A2012) */   /* A2012: Versionshinweise beim Projektweg (TH156) */   /* A2113: Fragen stehen in „Für dich“ */
 /* Die Reihe eines Bereichs steht im Seitenkopf jeder seiner Seiten (rahmen): so ist alles erreichbar, was im Menü keinen Punkt mehr hat.
    Wissen hat seine Reiter schon auf der Seite – nur die Nachrichten bekommen sie hier. */
-const REIHEN = { projektweg: [["projektweg", "n_projektweg"], ["themen", "n_themen"], ["planung", "n_planung"], ["releases", "n_releases"]],
+const REIHEN = {   /* A2408: über dem Projektweg keine Reihe mehr – Themen, Planung und Versionshinweise stehen im Baum bzw. im Seitenfenster */
   betrieb: [["betrieb:auslieferungen", "bt2_auslieferungen"], ["betrieb:verbrauch", "bt2_verbrauch"], ["betrieb:rechner", "bt2_rechner"],
     ["betrieb:gesundheit", "bt2_gesundheit"], ["termine", "pr_termine"]] };   /* A2013: Reiter des Betriebs */
 const REIHE_AN = { arbeit: "planung", verlauf: "planung" };

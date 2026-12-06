@@ -26,14 +26,20 @@ SCHRITT_NR = {s: i for i, s in enumerate(projektweg.SCHRITTE)}
 def _themen(con, pid):
     from . import themen
     aus = []
+    texte = {}                                                       # A2408: der Thementext steht im Seitenfenster (kein Sprung ins Menü Themen)
+    for r in con.execute("SELECT f.thema_id, f.nr, f.text FROM thema_fassung f JOIN thema t ON t.id = f.thema_id WHERE t.projekt_id = ?", (pid,)):
+        texte.setdefault(r[0], {})[r[1]] = r[2]
     for t in themen.liste(con, pid):
         z = t.get("zustand") or {}
+        fs = texte.get(t["id"]) or {}                                  # P1292: die freigegebene Fassung, sonst die jüngste
+        nr = z.get("freigegeben") if z.get("freigegeben") in fs else max(fs, default=None)
         aus.append({"id": t["id"], "name": t["name"], "status": z.get("status"), "markiert": bool(z.get("markiert")),
                     "freigeben": "freigeben" in themen.handlungen(z),          # A2331: der Mensch gibt auch hier frei
                     "ja_fehlt": z.get("ja_fehlt") or [],                        # A2331: fehlendes Ja von Co/Lead
                     "ja_warten": z.get("ja_warten") or [],                      # A2351: Status „ja“ – wessen Ja vor dem Menschen fehlt
                     "gegenlesen": z.get("gegenlesen"),                          # A2345: ohne Knopf steht der Grund im Fenster –
-                    "einwaende_offen": z.get("einwaende_offen")})               # dieselben Daten wie die Themen-Seite
+                    "einwaende_offen": z.get("einwaende_offen"),               # dieselben Daten wie die Themen-Seite
+                    "text": fs.get(nr) if nr is not None else None, "fassung": nr})
     return aus
 
 
@@ -72,6 +78,7 @@ def grob(con, pid):
     fassungen, vorige = [], None
     ja = grobplan.angenommen(con, pid)
     weg = _verworfene_schluessel(con, pid, ja)
+    sprache = grobplan.durchsprache(con, pid)                          # A2408: passt je Meilenstein, Antworten auf Planer-Fragen
     for f in grobplan.fassungen(con, pid):
         if f.get("laeuft"):
             continue
@@ -79,7 +86,7 @@ def grob(con, pid):
         d = e.get("entwurf")
         x = {"fassung": f["fassung"], "id": f["id"], "zeit_utc": f["zeit_utc"], "modell": f.get("modell"), "usd": f.get("usd"),
              "fehler": f.get("fehler"), "angenommen": f.get("angenommen"), "meilensteine": [], "befunde": [], "fragen": [],
-             "grund": None, "aenderung": None}
+             "grund": None, "aenderung": None, "passt": [], "antworten": {}, "durchgesprochen": False}
         if d:
             x.update(meilensteine=[_meilenstein(m) for m in d.get("meilensteine") or []], befunde=d.get("befunde") or [],
                      fragen=d.get("fragen") or [], grund=d.get("grund"))
@@ -88,6 +95,11 @@ def grob(con, pid):
                 x["aenderung"] = {"neu": v["neu"], "geaendert": [{"titel": t, "felder": fe} for t, fe in v["geaendert"]],
                                   "entfallen": v["entfallen"]}
             vorige = d
+            sp = sprache.get(f["fassung"]) or {"passt": set(), "antworten": {}}
+            x["passt"] = [m["schluessel"] for m in x["meilensteine"] if m["schluessel"] in sp["passt"]]
+            x["antworten"] = sp["antworten"]
+            x["durchgesprochen"] = (len(x["passt"]) == len(x["meilensteine"]) > 0
+                                    and all(str(i) in sp["antworten"] for i in range(len(x["fragen"]))))
             if ja and weg and f["fassung"] == ja.get("fassung"):           # A2086 (1): verworfene auch in Liste und Zuordnung weglassen
                 x["meilensteine"] = [{**m, **{k: [y for y in m.get(k) or [] if y not in weg] for k in ("nach", "gleichzeitig")}}
                                      for m in x["meilensteine"] if m.get("schluessel") not in weg]
@@ -184,7 +196,10 @@ def fein(con, pid, freigaben):
     da = {x["bogen"] for x in aus}
     naechster = next(({"bogen": b["id"], "nr": b["nr"], "titel": b["titel"]} for b in _meilensteine(con, pid)      # A2086 (8)
                       if b["status"] == "geplant" and b["id"] not in da), None)
-    return {"meilensteine": aus, "delta": delta, "delta_fehler": delta_fehler, "lead_klaert": lead_klaert(con, pid), "naechster": naechster}
+    ohne_plan = [{"bogen": b["id"], "nr": b["nr"], "titel": b["titel"], "status": b["status"]}            # A2408: je offenem Meilenstein eine Zeile
+                 for b in _meilensteine(con, pid) if b["status"] in ("geplant", "aktiv") and b["id"] not in da]
+    return {"meilensteine": aus, "delta": delta, "delta_fehler": delta_fehler, "lead_klaert": lead_klaert(con, pid), "naechster": naechster,
+            "ohne_plan": ohne_plan}
 
 
 def lead_klaert(con, pid):

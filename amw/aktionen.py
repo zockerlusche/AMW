@@ -402,10 +402,18 @@ def _ausfuehren(con, pid, weg, daten, kanal="seite", speicher=None):
                 return grobplan.abschliessen(con, pid, kern.ENTWICKLER)
             if was == "grob-freigeben":               # A2030: Grobplan-Ja – legt die Meilensteine an
                 f = daten.get("fassung")
-                return grobplan.annehmen(con, pid, kern.ENTWICKLER, int(f) if f not in (None, "") else None)
+                f = int(f) if f not in (None, "") else None
+                ms, fr = grobplan.offen(con, pid, f)  # A2408 (P1292): das Gesamt-Ja erst nach dem Durchsprechen – auch hier, nicht nur in der Seite
+                if ms or fr:
+                    raise Ungueltig(f"Erst durchsprechen: {len(ms)} Meilenstein(e) ohne „passt“, {len(fr)} Frage(n) ohne Antwort")
+                return grobplan.annehmen(con, pid, kern.ENTWICKLER, f)
             if was == "hinweis":                      # A2028: Hinweis an den Planer (ganzer Plan oder eine Karte)
                 return {"hinweis": planhinweis.hinweis(con, pid, kern.ENTWICKLER, daten.get("plan") or "grob", daten.get("text"),
                                                        daten.get("zu") or None)}
+            if was == "ms-passt":                     # A2408: Einzelfreigabe je Meilenstein im Grobplan
+                return grobplan.ms_passt(con, pid, kern.ENTWICKLER, daten.get("fassung"), daten.get("ms"), an=daten.get("an", True) is not False)
+            if was == "frage-antwort":                # A2408: Antwort auf eine Frage des Planers an ihrer Zeile
+                return grobplan.frage_antwort(con, pid, kern.ENTWICKLER, daten.get("fassung"), daten.get("frage"), daten.get("option"))
             if was == "pruefung-starten":             # A2064: Abschlussprüfung für Meilensteine nachholen, die vor A2029 bereit wurden
                 from . import projektweg_seite
                 return projektweg_seite.pruefung_starten(con, pid, kern.ENTWICKLER, int(daten.get("bogen") or 0))

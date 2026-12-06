@@ -54,7 +54,7 @@ class Seiten(Daten, Rundgang):
                       danach="document.querySelector('.dialog-hg .dialog-zu')")
 
     def test_verlauf(self):
-        self.ueberall("verlauf", bereit="zustand.sicht === 'projektweg' && document.querySelector('#inhalt .pjw-verlauf')")   # A2084: im Projektweg
+        self.ueberall("verlauf", bereit="zustand.sicht === 'projektweg' && document.querySelector('#inhalt .pjw-baum .pjw-hinten')")   # A2084: im Projektweg; A2408: Verlauf hinten im Baum
 
     def test_versionshinweise(self):
         self.ueberall("releases", "versionshinweise", bereit="document.querySelector('#inhalt .vh-version, #inhalt .leer, #inhalt .reiter')")
@@ -143,7 +143,7 @@ class Online(Daten, OnlineRundgang):
         self.ueberall("arbeit", "online-aufgaben", bereit="document.querySelector('#inhalt .reiter')",
                       tun=reiter("zustand.arbeit.sicht", "offen", "sichtArbeit"),
                       danach="zustand.arbeit.sicht === 'offen' && document.querySelector('#inhalt .board, #inhalt .leer')")
-        self.ueberall("verlauf", "online-verlauf", bereit="zustand.sicht === 'projektweg' && document.querySelector('#inhalt .pjw-verlauf')")
+        self.ueberall("verlauf", "online-verlauf", bereit="zustand.sicht === 'projektweg' && document.querySelector('#inhalt .pjw-baum .pjw-hinten')")   # A2408
         self.ueberall("releases", "online-versionshinweise", bereit="document.querySelector('#inhalt .vh-version, #inhalt .leer, #inhalt .reiter')")
         self.ueberall("wissen", "online-wissen", bereit="document.querySelector('#inhalt .reiter')")
         self.ueberall("dokumente", "online-dokumente", bereit="document.querySelector('.dk-karte')")

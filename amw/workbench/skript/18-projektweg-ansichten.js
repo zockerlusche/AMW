@@ -11,8 +11,8 @@ const PW_UNTER_ZULETZT = {};                                              /* Rei
 const PW_ADRESSEN = { reihenfolge: [3, "reihenfolge"], zeitplan: [3, "zeitplan"], gesamtplan: [2, "gesamtplan"],
   meilensteine: [1, "meilensteine"], pakete: [2, "pmpakete"] };   /* A2084: Grob- und Feinplan der früheren Planung */
 function pwAdresse(sicht) {
-  const [schritt, wahl] = PW_ADRESSEN[sicht];
-  zustand.pwSicht = schritt; zustand.pwOffen = true; zustand.pwReiter = { ...(zustand.pwReiter || {}), [schritt]: wahl };
+  const [schritt, wahl] = PW_ADRESSEN[sicht];                            /* A2408: kein Reiter mehr – das Seitenfenster öffnet */
+  zustand.pwSicht = schritt; zustand.pwFenster = PW_HINTEN.includes(wahl) ? { art: "hinten", was: wahl } : null;   /* B30: Meilensteine/Pakete = der Schritt selbst */
   pwStand = null;
   return zeige("projektweg");
 }                         /* so viele Pakete „als Nächstes“, der Rest hinter „n weitere“ */

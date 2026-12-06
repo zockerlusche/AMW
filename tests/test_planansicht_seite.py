@@ -2,10 +2,13 @@
 „Meilensteine“; Tor-Zeile; Freigeben je Meilenstein und Plan; „Jetzt starten“ erst, wenn alles frei ist; am Handy zuerst die
 Liste und nichts über den Rand (W2431). Bilder PC/Handy hell/dunkel über AMW_RUNDGANG_BILDER."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
+import unittest
 from amw import arbeitspaket, kern, planansicht, planung, themen
 from tests.rundgang import Rundgang
 
 
+@unittest.skip("A2408 (B30, Marcel 05.12. 09:42): die Planansicht „Meilensteine/Pakete“ entfällt – doppelt zum Grobplan; dieselben Freigaben "
+               "stehen an ihrer Stelle im Projektweg-Baum (tests/test_projektweg_seite, tests/test_a2408_baum_seite)")
 class PlanAnsicht(Rundgang):
     def daten(self):                                                     # TL (Lead) legt schon das Gerüst an
         kern.agent_neu(self.con, self.pid, "CC1")

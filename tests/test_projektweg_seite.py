@@ -1,4 +1,5 @@
-"""A2033 (TH164 F2, Kleinprobe D1516 v3): die Seite „Projektweg“ – fünf Schritte als Leiste, Ansicht je Schritt, Verlauf,
+"""A2033 (TH164 F2, Kleinprobe D1516 v3): die Seite „Projektweg“ – fünf Schritte (A2408: als ein Baum, aufklappbar), Ansicht je
+Schritt, Verlauf (A2408: hinten im Seitenfenster),
 Seitenfenster mit Hinweis an den Planer (Esc schließt), Fortschritt eines laufenden Planers als Überlagerung. Die Daten kommen
 aus projektweg_seite.daten (nichts im Browser gespeichert), die Handlungen über /api/projektweg/… bzw. die vorhandenen Wege.
 Rundgang PC/Handy hell/dunkel (Bilder für die Prüfbitte über AMW_RUNDGANG_BILDER)."""
@@ -180,6 +181,15 @@ class Daten(Grund):
         an.assert_called_once()
         with self.assertRaisesRegex(aktionen.Ungueltig, "Text fehlt"):
             aktionen.ausfuehren(self.con, self.pid, "/api/projektweg/hinweis", {"plan": "grob", "text": " "})
+        with self.assertRaisesRegex(aktionen.Ungueltig, "Erst durchsprechen"):                # A2408 (P1292): auch der Server sperrt das Gesamt-Ja
+            aktionen.ausfuehren(self.con, self.pid, "/api/projektweg/grob-freigeben", {"fassung": 1})
+        ms, fr = grobplan.offen(self.con, self.pid, 1)
+        for k in ms:
+            aktionen.ausfuehren(self.con, self.pid, "/api/projektweg/ms-passt", {"fassung": 1, "ms": k})
+        for i in fr:
+            opt = next(iter((grobplan.entwurf(self.con, self.pid, 1) or {})["entwurf"]["fragen"][i]["optionen"]))
+            aktionen.ausfuehren(self.con, self.pid, "/api/projektweg/frage-antwort", {"fassung": 1, "frage": i, "option": opt})
+        self.assertEqual(grobplan.offen(self.con, self.pid, 1), ([], []))
         r = aktionen.ausfuehren(self.con, self.pid, "/api/projektweg/grob-freigeben", {"fassung": 1})
         self.assertTrue(r["angenommen"])
         self.assertEqual(self.daten()["dran"], "fein")
@@ -734,20 +744,20 @@ class Seite(Rundgang):
         demo(self.con, self.pid, self.STAND)
 
     def test_leiste_ansicht_seitenfenster_esc(self):
-        self.oeffnen("projektweg", "document.querySelector('.pjw-schritte')")
-        self.assertEqual(self.tab.js("document.querySelectorAll('.pjw-schritt').length"), 5)
+        self.oeffnen("projektweg", "document.querySelector('.pjw-baum')")       # A2408: ein Baum statt der Leiste
+        self.assertEqual(self.tab.js("document.querySelectorAll('.pjw-baum > .pjw-ast > .pjw-schritt').length"), 5)
         self.assertIn("wartet auf dich", self.tab.js("document.querySelector('.pjw-schritt[data-schritt=grob] .pjw-wert').innerText"))
         self.assertIn("gewaehlt", self.tab.js("document.querySelector('.pjw-schritt[data-schritt=grob]').className"))
         self.assertTrue(self.tab.js("[...document.querySelectorAll('.pjw-ansicht button')].some(b => b.textContent === 'Grobplan freigeben')"))
-        self.assertIn("geändert", self.tab.js("document.querySelector('.pjw-karte[data-ms=M3]').innerText"))
-        self.tab.js("document.querySelector('.pjw-karte[data-ms=M2]').click()")
+        self.assertIn("geändert", self.tab.js("document.querySelector('.pjw-ms-zeile[data-ms=M3]').innerText"))
+        self.tab.js("document.querySelector('.pjw-ms-zeile[data-ms=M2] .pjw-ms-titel').click()")
         self.warten(f"{FENSTER} && {FENSTER}.innerText.includes('Ein Bewohner lebt')")
         namen = self.tab.js("[...document.querySelectorAll('#pjw-fenster .pjw-felder > span:nth-child(odd)')].map(x => x.textContent)")
         self.assertEqual(namen[:3], ["Ziel", "Fertig, wenn", "Themen"])                   # A2072 (CCamwTL #32485): nicht „Ziel und …“
         self.tab.js("document.querySelector('#pjw-erg').value = 'M2 mit zwei Bewohnern'; [...document.querySelectorAll('#pjw-fenster button')]"
                     ".find(b => b.textContent === 'Als Hinweis an den Planer').click()")
         self.warten(f"!{FENSTER} && document.querySelector('.pjw-hinweise') && document.querySelector('.pjw-hinweise').innerText.includes('M2 mit zwei Bewohnern')")
-        self.tab.js("document.querySelector('.pjw-zeile[data-th]') || document.querySelector('.pjw-karte[data-ms=M1]').click()")
+        self.tab.js("document.querySelector('.pjw-zeile[data-th]') || document.querySelector('.pjw-ms-zeile[data-ms=M1] .pjw-ms-titel').click()")
         self.warten(FENSTER)
         self.esc()
         self.warten(f"!{FENSTER}")
@@ -768,7 +778,7 @@ class Seite(Rundgang):
     def test_rundgang(self):
         for g in ("pc", "handy"):
             for th in ("hell", "dunkel"):
-                fehler = self.besuchen("projektweg", "projektweg-grob", bereit="document.querySelector('.pjw-karte[data-ms=M3]')"
+                fehler = self.besuchen("projektweg", "projektweg-grob", bereit="document.querySelector('.pjw-ms-zeile[data-ms=M3]')"
                                        + (" || document.querySelector('.pjw-schritt')" if g == "handy" else ""), g=g, t=th)
                 self.assertEqual(fehler, [], f"{g} {th}")
                 fehler = self.besuchen("projektweg", "projektweg-grob-offen", bereit="document.querySelector('.pjw-schritt')",
@@ -907,18 +917,24 @@ class SeiteReste(Rundgang):
         self.groesse("handy")
         self.oeffnen("projektweg", "document.querySelector('.pjw-schritt')")
         self.tab.js("zustand.pwSicht = 2; zustand.pwOffen = true; zeige('projektweg', true)")
-        self.warten("document.querySelectorAll('.pjw-chips .pjw-chip').length === 2")
-        self.assertFalse(self.tab.js("document.querySelector('.pjw-chips').getBoundingClientRect().right > innerWidth"
-                                     " || [...document.querySelectorAll('.pjw-chips .pjw-chip')].some(x => x.getBoundingClientRect().right > innerWidth)"))
+        self.warten("document.querySelectorAll('.pjw-fein-ms').length >= 2")
+        self.assertFalse(self.tab.js("document.querySelector('.pjw-fein-liste').getBoundingClientRect().right > innerWidth"
+                                     " || [...document.querySelectorAll('.pjw-fein-kopf')].some(x => x.getBoundingClientRect().right > innerWidth)"))
+        # A2408: kein Verlauf mehr im Schritt – „Verlauf“ steht hinten im Baum, sichtbar unter dem offenen Schritt, und öffnet im Seitenfenster
+        self.assertTrue(self.tab.js("document.querySelector('.pjw-ansicht').offsetParent !== null"))        # der offene Schritt ist am Handy zu sehen
         self.assertTrue(self.tab.js("(v => v.offsetParent !== null && v.getBoundingClientRect().top >= document.querySelector('.pjw-ansicht').getBoundingClientRect().bottom)"
-                                    "(document.querySelector('.pjw-verlauf-handy'))"))
-        self.assertIn("Verlauf", self.tab.js("document.querySelector('.pjw-verlauf-handy summary').innerText"))
+                                    "(document.querySelector('.pjw-hinten button[data-was=verlauf]'))"))
+        self.assertFalse(self.tab.js("[...document.querySelectorAll('.pjw-hinten .pjw-chip')].some(x => x.getBoundingClientRect().right > innerWidth)"))
+        self.tab.js("document.querySelector('.pjw-hinten button[data-was=verlauf]').click(); 1")
+        self.warten("document.querySelector('#pjw-fenster .pjw-hinten-inhalt[data-was=verlauf] .pjw-eintrag')")
+        self.assertIn("Verlauf", self.tab.js("document.querySelector('#pjw-fenster h3').innerText"))
+        self.assertFalse(self.tab.js("document.querySelector('#pjw-fenster .pjw-fenster').getBoundingClientRect().right > innerWidth + 1"))
 
     def test_rundgang(self):
         for g, th in (("pc", "hell"), ("pc", "dunkel"), ("handy", "hell"), ("handy", "dunkel")):
             fehler = self.besuchen("projektweg", "projektweg-reste", bereit="document.querySelector('.pjw-schritt')",
                                    tun="zustand.pwSicht = 2; zustand.pwOffen = true; zeige('projektweg', true)",
-                                   danach="document.querySelector('.pjw-chips')", g=g, t=th)
+                                   danach="document.querySelector('.pjw-fein-ms')", g=g, t=th)
             self.assertEqual(fehler, [], f"{g} {th}")
 
 
@@ -939,15 +955,15 @@ class SeiteUebernahme(Rundgang):
         self.oeffnen("projektweg", "document.querySelector('.pjw-schritt')")
         self.tab.js("zustand.pwSicht = 2; zustand.pwOffen = true; zeige('projektweg', true)")
         self.warten("document.querySelector('.pjw-paket')")
-        self.assertNotIn("Bestand übernommen", self.tab.js("document.querySelector('.pjw-verlauf').innerText"))
         self.tab.js("document.querySelector('.pjw-paket').click(); 1")
         self.warten("document.querySelector('#pjw-fenster .pjw-mehr')")
         self.assertNotIn("Das ist das Ende.", self.tab.js("document.querySelector('#pjw-fenster').innerText"))
         self.tab.js("document.querySelector('#pjw-fenster .pjw-mehr').click(); 1")
         self.warten("document.querySelector('#pjw-fenster').innerText.includes('Das ist das Ende.')")
         self.assertFalse(self.tab.js("!!document.querySelector('#pjw-fenster .pjw-mehr')"))
-        self.tab.js("zustand.pwFenster = null; document.getElementById('pjw-fenster').remove(); zustand.pwSicht = 1; zeige('projektweg', true)")
-        self.warten("document.querySelector('.pjw-verlauf').innerText.includes('Bestand übernommen: 2 Meilensteine')")
+        # A2408: der Verlauf steht hinten im Baum (alle Schritte, nicht mehr je Schritt) und öffnet im Seitenfenster
+        self.tab.js("zustand.pwFenster = null; document.getElementById('pjw-fenster').remove(); document.querySelector('.pjw-hinten button[data-was=verlauf]').click(); 1")
+        self.warten("(x => x && x.innerText.includes('Bestand übernommen: 2 Meilensteine'))(document.querySelector('#pjw-fenster .pjw-hinten-inhalt[data-was=verlauf]'))")
 
     def test_rundgang(self):
         for g, th in (("pc", "hell"), ("handy", "dunkel")):
@@ -1265,7 +1281,7 @@ class SeiteTeilweise(Rundgang):
     def test_karte_sagt_was_offen_ist(self):
         self.oeffnen("projektweg", "document.querySelector('.pjw-schritt')")
         self.assertIn("teilweise umgesetzt", self.tab.js("document.querySelectorAll('.pjw-schritt .pjw-wert')[2].innerText"))   # A2086 (4)
-        self.assertNotIn("passte nicht", self.tab.js("document.querySelector('.pjw-schritte').innerText"))
+        self.assertNotIn("passte nicht", self.tab.js("[...document.querySelectorAll('.pjw-schritt')].map(s => s.innerText).join(' ')"))   # A2408: die Köpfe im Baum statt der Leiste
         leer = "{ ...zustand.pwDaten, fein: { ...zustand.pwDaten.fein, meilensteine: [], delta: [], delta_fehler: [], naechster: %s } }"
         self.assertEqual([self.tab.js(f"pwWert({leer % n}, 2)") for n in ("{ nr: 5 }", "null")], ["als Nächstes M5", "–"])   # A2086 (8)
         self.tab.js("zustand.pwSicht = 2; zustand.pwOffen = true; zeige('projektweg', true)")

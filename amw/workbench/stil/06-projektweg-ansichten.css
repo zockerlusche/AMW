@@ -221,3 +221,79 @@
 .ob-themen-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .ob-themen-liste li { display: grid; gap: 2px; padding: 6px 8px; border: 1px solid var(--linie); border-radius: 6px; }
 .ob-themen-liste li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A2408 (Mockup D2844): der Projektweg als ein Baum – fünf Schritte untereinander, aufklappbar; hinten öffnet im Seitenfenster */
+.pjw-baum { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.pjw-ast { border: 1px solid var(--linie); border-radius: 8px; background: var(--flaeche); min-width: 0; }
+.pjw-ast > .pjw-schritt { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto; align-items: baseline; gap: 4px 14px; width: 100%;
+  border: 0; border-radius: 8px; text-align: left; cursor: pointer; }
+.pjw-ast > .pjw-schritt.gewaehlt { box-shadow: none; background: transparent; }
+.pjw-ast.auf > .pjw-schritt { border-bottom: 1px solid var(--linie); border-radius: 8px 8px 0 0; }
+.pjw-ast > .pjw-schritt.jetzt-z { box-shadow: inset 3px 0 0 var(--bernstein); }
+.pjw-ast-inhalt { padding: 12px 14px 14px; }
+.pjw-ast-leiste { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
+.pjw-ast-leiste:empty { display: none; }
+.pjw-hinten { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 2px; }
+.pjw-th-tun { display: inline-flex; gap: 8px; align-items: center; }
+.pjw-thementext { white-space: pre-line; }
+.pjw-fenster.pjw-fenster-breit { width: min(720px, 100vw); }
+@media (max-width: 760px) {
+  .pjw-ast > .pjw-schritt { grid-template-columns: minmax(0, 1fr) auto; }
+  .pjw-ast > .pjw-schritt .pjw-wert { grid-column: 1 / -1; grid-row: 2; }
+  .pjw-ast-inhalt { padding: 10px; }
+}
+/* A2408 Teil 2: Grobplan je Meilenstein durchsprechen */
+.pjw-ms-zeile { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 4px 10px; align-items: start; padding: 9px 12px; border-bottom: 1px solid var(--linie); }
+.pjw-ms-zeile:last-child { border-bottom: 0; }
+.pjw-ms-zeile.passt .pjw-ms-titel b { color: var(--leise); font-weight: 400; }
+.pjw-ms-titel { cursor: pointer; min-width: 0; } .pjw-ms-titel b { font-weight: 600; }
+.pjw-ms-meta { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 12.5px; margin-top: 2px; }
+.pjw-ms-th { font: 12px var(--mono); color: var(--bernstein); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline dotted; }
+.pjw-ms-tun { display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.pjw-ms-unten { grid-column: 2 / -1; display: flex; flex-direction: column; gap: 6px; }
+.pjw-ms-aendern-feld { display: flex; gap: 6px; align-items: flex-start; } .pjw-ms-aendern-feld textarea { flex: 1; min-width: 0; }
+.pjw-ms-frage { padding: 8px 10px; border: 1px solid var(--bernstein); border-radius: 7px; background: var(--bernstein-weich); }
+.pjw-ms-frage > b { display: block; font-size: 13px; margin-bottom: 5px; }
+.pjw-ms-optionen { display: flex; flex-direction: column; gap: 5px; }
+.pjw-ms-option { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 2px 8px; text-align: left; padding: 6px 9px; border: 1px solid var(--linie2);
+  border-radius: 6px; background: var(--flaeche); cursor: pointer; font: inherit; color: inherit; }
+.pjw-ms-option:hover:not([disabled]) { border-color: var(--bernstein); } .pjw-ms-option b { color: var(--bernstein); }
+.pjw-ms-empf { font-size: 11.5px; color: var(--bernstein); white-space: nowrap; } .pjw-ms-grund { grid-column: 2 / -1; font-size: 12px; }
+.pjw-grob-gesamt { display: inline-flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+/* P1305: gesperrt ohne Bernstein-Fläche – am Handy (volle Breite) sah die blasse Fläche sonst fast aktiv aus */
+.pjw-grob-ja[disabled] { background: transparent; border-color: var(--linie); color: var(--leise); opacity: 1; }
+@media (max-width: 760px) { .pjw-ms-zeile { grid-template-columns: 34px minmax(0, 1fr); } .pjw-ms-tun { grid-column: 2; justify-content: flex-start; } }
+/* A2408 Teil 3: Begleiter als Seitenleiste (Handy: Leiste unten, Blatt) */
+.pjw-baum-seite.mit-begleiter { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 18px; align-items: start; }
+/* P1292-Bilder: sticky ist die Spalte selbst – der Begleiter liegt in .pjw-bg-platz, die nur so hoch ist wie er; dort hatte sticky keinen
+   Raum und der Begleiter rollte mit weg */
+@media (min-width: 761px) { .pjw-baum-seite.mit-begleiter > .pjw-bg-platz { position: sticky; top: 12px; } }
+.pjw-begleiter { position: relative; border: 1px solid var(--linie); border-radius: 8px; background: var(--flaeche); display: flex; flex-direction: column;
+  max-height: calc(100vh - 140px); min-width: 0; }   /* Kopf 58 + Abstand 12 + unterer Rand von main 60: passt auch ganz unten */
+.pjw-bg-kopf { display: flex; gap: 8px; align-items: center; padding: 9px 12px; border-bottom: 1px solid var(--linie); }
+.pjw-bg-kopf b { flex: 1; font: 600 14px var(--titel); letter-spacing: .03em; } .pjw-bg-zu { display: none; }
+.pjw-bg-stand { padding: 8px 12px; border-bottom: 1px solid var(--linie); font-size: 12.5px; color: var(--leise); display: flex; flex-direction: column; gap: 2px; }
+.pjw-bg-verlauf { flex: 1; overflow: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; min-height: 80px; }
+.pjw-bg-verlauf .ob-nachricht { font-size: 13px; white-space: pre-line; max-width: 100%; }
+.pjw-bg-angebot { padding: 8px 12px; display: flex; flex-direction: column; gap: 5px; border-top: 1px solid var(--linie); }
+.pjw-bg-zeile { display: flex; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--linie); } .pjw-bg-eingabe { flex: 1 1 auto; min-width: 0; }
+.pjw-bg-zeile .knopf { flex: 0 0 auto; }                                  /* am Handy wächst der Knopf sonst über das Feld (04-handy.css) */
+.pjw-bg-kosten { padding: 0 12px 8px; font-size: 11.5px; }
+.pjw-bg-leiste { display: none; }
+@media (max-width: 760px) {
+  .pjw-baum-seite.mit-begleiter { grid-template-columns: minmax(0, 1fr); }
+  .pjw-baum-seite.mit-begleiter .pjw-baum { padding-bottom: 90px; }
+  .pjw-begleiter { display: none; position: fixed; left: 0; right: 0; bottom: 0; top: 16vh; max-height: none; border-radius: 12px 12px 0 0; z-index: 42;
+    box-shadow: 0 -10px 30px rgba(0,0,0,.4); }
+  .pjw-begleiter.auf { display: flex; } .pjw-bg-zu { display: inline-block; }
+  .pjw-bg-leiste { display: flex; position: fixed; left: 10px; right: 10px; bottom: calc(66px + env(safe-area-inset-bottom)); z-index: 30; gap: 8px; align-items: center;
+    padding: 9px 12px; border: 1px solid var(--bernstein); border-radius: 10px; background: var(--flaeche); color: var(--tinte); font: inherit; }
+  .pjw-bg-leiste b { flex: 1; text-align: left; font: 600 14px var(--titel); }
+}
+/* A2408 Teil 4: Feinplanung als Meilenstein-Zeilen */
+.pjw-fein-ms { border-bottom: 1px solid var(--linie); } .pjw-fein-ms:last-child { border-bottom: 0; }
+.pjw-fein-kopf { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; gap: 4px 10px; align-items: center; width: 100%; padding: 9px 12px;
+  background: none; border: 0; text-align: left; cursor: pointer; font: inherit; color: inherit; }
+.pjw-fein-kopf b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pjw-fein-ms.auf .pjw-fein-kopf { background: var(--flaeche2); }
+.pjw-fein-inhalt { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 10px; }
+@media (max-width: 760px) { .pjw-fein-kopf { grid-template-columns: auto minmax(0, 1fr) auto; } .pjw-fein-kopf .sehrleise { display: none; } }

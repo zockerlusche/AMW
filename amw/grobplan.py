@@ -18,10 +18,12 @@ Ereignisse (plan_ereignis, ohne Schemaänderung, Text JSON):
   grobplan_entwurf      {"fassung", "modell", "usd", "lauf", "themen", "entwurf" | "fehler"}
   grobplan_ja_stimme    {"bezug", "rolle"}                       – ein Ja von Co oder Lead zum Grobplan
   grobplan_ja           {"fassung", "entwurf", "angelegt": {"M1": "M7"}, "durch"}
+  grobplan_ms_passt     {"fassung", "ms", "an"}                   – A2408: der Mensch sagt je Meilenstein „passt“ (Einzelfreigabe)
+  grobplan_frage_antwort {"fassung", "frage", "option"}           – A2408: Antwort auf eine Frage des Planers (geht als Hinweis an ihn)
 
 Schema des Grobplans (JSON):
   {"befunde": [{"art": "doppelt|zu_gross|unklar|widerspruch|abdeckung", "themen": ["TH12"], "text": "…", "vorschlag": "…" | null}],
-   "fragen": [{"frage": "…", "optionen": {"A": "…", "B": "…"}, "empfehlung": "A", "grund": "…", "themen": ["TH12"]}],
+   "fragen": [{"frage": "…", "optionen": {"A": "…", "B": "…"}, "empfehlung": "A", "grund": "…", "themen": ["TH12"], "meilenstein": "M1"}],
    "meilensteine": [{"schluessel": "M1", "titel": "…", "ziel": "… (mit TH-Verweisen)", "themen": ["TH12", "TH13"],
                      "fertig_wenn": "…", "endet_mit": "vorfuehrung|bericht", "nach": ["M0"], "gleichzeitig": ["M2"],
                      "aufwand": "S|M|L|XL", "tage": 3, "usd": 12.5}],
@@ -29,6 +31,7 @@ Schema des Grobplans (JSON):
 
   Jedes freigegebene Thema steckt in mindestens einem Meilenstein – oder ein Befund „abdeckung“ nennt es mit Grund (z. B. nur
   ein Begriff, schon gebaut). Befunde „unklar“ werden zu Fragen (mit Empfehlung), wenn die Antwort den Schnitt ändert.
+  Jede Frage nennt in „meilenstein“ den Meilenstein, dessen Schnitt die Antwort ändert (der Mensch bespricht sie an dieser Zeile).
 """
 import datetime
 import functools
@@ -466,8 +469,10 @@ def pruefen(daten, frei):
         emp = str(q.get("empfehlung") or "").strip()
         if optionen and emp not in optionen:
             f.append(f"{wo}: empfehlung „{emp}“ ist keine der Optionen")
+        ms_q = str(q.get("meilenstein") or "").strip().upper() or None          # A2408: an welcher Meilenstein-Zeile die Frage steht
         aus["fragen"].append({"frage": _text(q.get("frage"), "frage", wo, f), "optionen": optionen, "empfehlung": emp,
-                              "grund": _text(q.get("grund"), "grund", wo, f), "themen": _themen(q.get("themen"), frei, wo, f, pflicht=False)})
+                              "grund": _text(q.get("grund"), "grund", wo, f), "themen": _themen(q.get("themen"), frei, wo, f, pflicht=False),
+                              "meilenstein": ms_q})
     schluessel = set()
     ms = daten.get("meilensteine") or [] if isinstance(daten.get("meilensteine") or [], list) else []
     if not ms:
@@ -505,6 +510,9 @@ def pruefen(daten, frei):
                     f.append(f"Meilenstein {m['schluessel']}: {k} {v} gibt es im Plan nicht")
                 elif v == m["schluessel"]:
                     f.append(f"Meilenstein {m['schluessel']}: {k} verweist auf sich selbst")
+    for i, q in enumerate(aus["fragen"], 1):
+        if q["meilenstein"] and q["meilenstein"] not in schluessel:
+            f.append(f"Frage {i}: meilenstein {q['meilenstein']} gibt es im Plan nicht")
     kreis = planer._kreis({m["schluessel"]: [v for v in m["nach"] if v in schluessel] for m in aus["meilensteine"]})
     if kreis:
         f.append("Abhängigkeiten im Kreis: " + " → ".join(kreis))
@@ -583,6 +591,70 @@ def zusammenfassung(entwurf):
     for q in entwurf["fragen"]:
         z.append(f"Frage: {q['frage']} (Empfehlung {q['empfehlung']})")
     return "\n".join(z)
+
+
+PASST, ANTWORT = "grobplan_ms_passt", "grobplan_frage_antwort"
+
+
+def _fassung_entwurf(con, pid, fassung):
+    e = entwurf(con, pid, int(fassung)) or {}
+    if not e.get("entwurf"):
+        raise kern.AmwFehler(f"Grobplan Fassung {fassung} gibt es nicht (oder ohne gültigen Entwurf)")
+    return e["entwurf"]
+
+
+def ms_passt(con, pid, von, fassung, ms, an=True):
+    """A2408 (B27 b, B28 h): „passt“ je Meilenstein – die Einzelfreigabe vor dem Gesamt-Ja. Nur der Mensch."""
+    if not rechte.ist_mensch(von):
+        raise kern.AmwFehler("„passt“ je Meilenstein sagt nur der Mensch")
+    d = _fassung_entwurf(con, pid, fassung)
+    ms = str(ms or "").strip().upper()
+    if ms not in {m["schluessel"] for m in d.get("meilensteine") or []}:
+        raise kern.AmwFehler(f"{ms or '–'} gibt es in Grobplan Fassung {fassung} nicht")
+    with db.schreiben(con):
+        _ereignis(con, pid, von, PASST, fassung=int(fassung), ms=ms, an=bool(an))
+    return {"fassung": int(fassung), "ms": ms, "an": bool(an)}
+
+
+def frage_antwort(con, pid, von, fassung, frage, option):
+    """A2408 (B27 d): Antwort auf eine Frage des Planers an ihrer Meilenstein-Zeile – geht als Hinweis an den Planer (mit Bezug)."""
+    from . import planhinweis
+    if not rechte.ist_mensch(von):
+        raise kern.AmwFehler("Fragen des Planers beantwortet der Mensch")
+    d = _fassung_entwurf(con, pid, fassung)
+    fragen = d.get("fragen") or []
+    try:
+        q = fragen[int(frage)]
+    except (ValueError, TypeError, IndexError):
+        raise kern.AmwFehler(f"Frage {frage} gibt es in Grobplan Fassung {fassung} nicht") from None
+    option = str(option or "").strip()
+    if option not in (q.get("optionen") or {}):
+        raise kern.AmwFehler(f"Option {option or '–'} gibt es bei dieser Frage nicht")
+    with db.schreiben(con):
+        _ereignis(con, pid, von, ANTWORT, fassung=int(fassung), frage=int(frage), option=option)
+    planhinweis.hinweis(con, pid, von, "grob", f"Frage „{q['frage']}“: {option} – {q['optionen'][option]}", q.get("meilenstein") or None)
+    return {"fassung": int(fassung), "frage": int(frage), "option": option}
+
+
+def durchsprache(con, pid):
+    """{fassung: {"passt": {ms}, "antworten": {frage: option}}} – der letzte Stand je Meilenstein bzw. Frage."""
+    aus = {}
+    for e in _ereignisse(con, pid, PASST):
+        x = aus.setdefault(e.get("fassung"), {"passt": set(), "antworten": {}})
+        (x["passt"].add if e.get("an", True) else x["passt"].discard)(e.get("ms"))
+    for e in _ereignisse(con, pid, ANTWORT):
+        aus.setdefault(e.get("fassung"), {"passt": set(), "antworten": {}})["antworten"][str(e.get("frage"))] = e.get("option")
+    return aus
+
+
+def offen(con, pid, fassung=None):
+    """A2408 (P1292): was vor dem Gesamt-Ja des Menschen noch durchzusprechen ist – (Meilensteine ohne „passt“, Fragen ohne Antwort)
+    der Fassung (jüngste ohne Angabe). Dieselbe Regel wie die Seite (projektweg_seite: durchgesprochen)."""
+    e = entwurf(con, pid, fassung) or {}
+    d = e.get("entwurf") or {}
+    sp = durchsprache(con, pid).get(e.get("fassung")) or {"passt": set(), "antworten": {}}
+    return ([m["schluessel"] for m in d.get("meilensteine") or [] if m.get("schluessel") not in sp["passt"]],
+            [i for i in range(len(d.get("fragen") or [])) if str(i) not in sp["antworten"]])
 
 
 def fassungen(con, pid):

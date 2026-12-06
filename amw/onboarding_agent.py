@@ -1187,6 +1187,12 @@ def frage(con, pid, sid, text, laeufer=None):
         co = z.get("rolle") == "co"
         if co:
             z["themen"] = _themen_stand(con, z)          # der Co sieht den Stand der AMW, nicht den vom letzten Zug
+            try:                                         # A2408 (B21b): jeder Zug kennt den Stand des Projektwegs
+                stand = projektweg_stand(_projekt_daten(con, z))
+            except Exception:                            # der Stand ist Zusatz – ohne ihn antwortet der Begleiter trotzdem
+                stand = []
+            if stand:
+                anfrage = "Stand im Projektweg:\n" + "\n".join(f"- {x}" for x in stand) + "\n\n" + anfrage
         try:
             py = None if laeufer else _sdk_python(con, pid)
         except kern.AmwFehler:                           # A2406 (B6): einmal eine Meldung mit Lösung, nicht bei jedem Versuch
@@ -1257,6 +1263,85 @@ def _projekt_pid(con, z):
     if not r:
         raise kern.AmwFehler("Das Projekt dieser Sitzung gibt es nicht mehr")
     return r[0]
+
+
+def _projekt_daten(con, z):
+    from . import projektweg_seite
+    return projektweg_seite.daten(con, _projekt_pid(con, z))
+
+
+SCHRITT_NAME = {"konzept": "Konzept", "grob": "Grobplan", "fein": "Feinplan", "umsetzung": "Umsetzung", "abschluss": "Abschluss"}
+NULL_VON_NULL = re.compile(r"^0 von 0\b")
+
+
+def projektweg_stand(d):
+    """A2408 (B21b, Lead #40026): der Stand je Schritt in Kurzform – Zählungen „0 von 0 …“ fallen weg; dazu, wie weit der offene
+    Grobplan durchgesprochen ist."""
+    aus = []
+    for x in d.get("schritte") or []:
+        teile = [t for t in str(x.get("text") or "").split(" · ") if t.strip() and not NULL_VON_NULL.match(t.strip())]
+        if teile:
+            aus.append(f"{SCHRITT_NAME.get(x.get('schritt'), x.get('schritt'))}: {' · '.join(teile)}" + (" · wartet auf dich" if x.get("bei_dir") else ""))
+    g = d.get("grob") or {}
+    f = (g.get("fassungen") or [None])[-1]
+    if f and f.get("meilensteine") and not g.get("angenommen") and not g.get("laeuft"):
+        offen = sum(1 for i in range(len(f.get("fragen") or [])) if str(i) not in (f.get("antworten") or {}))
+        aus.append(f"Grobplan Fassung {f['fassung']} · {len(f.get('passt') or [])} von {len(f['meilensteine'])} passt"
+                   + ((" · 1 Frage offen" if offen == 1 else f" · {offen} Fragen offen") if offen else ""))
+    return aus
+
+
+def angebot(d):
+    """A2408 (Marcel 08:47: „bietet von sich aus an“): was der Begleiter jetzt anbietet – aus dem Stand, ohne Modell-Aufruf."""
+    k = d.get("konzept") or {}
+    warten = [t for t in k.get("themen") or [] if t.get("status") == "dich" and t.get("freigeben")]
+    if warten:
+        return {"text": f"{len(warten)} Themen warten auf dein Ja", "wahl": [
+            {"nr": "1", "titel": "Thema für Thema mit mir", "folge": "ich zeige je Thema Inhalt und Quellen; du sagst Ja oder Ändern", "empfohlen": True},
+            {"nr": "2", "titel": "selbst in der Liste", "folge": "ich warte; Fragen gehen hier"}]}
+    g = d.get("grob") or {}
+    f = (g.get("fassungen") or [None])[-1]
+    if f and f.get("meilensteine") and not g.get("angenommen") and not g.get("laeuft") and not f.get("durchgesprochen"):
+        return {"text": f"Grobplan Fassung {f['fassung']} · {len(f.get('passt') or [])} von {len(f['meilensteine'])} passt", "wahl": [
+            {"nr": "1", "titel": "Meilenstein für Meilenstein mit mir", "folge": "ich zeige Ziel, Fertig-wenn und die Frage dazu; du sagst passt oder ändern", "empfohlen": True},
+            {"nr": "2", "titel": "selbst an den Zeilen", "folge": "ich warte; Fragen gehen hier"}]}
+    fein = next((m for m in (d.get("fein") or {}).get("meilensteine") or []                 # A2408: ein Feinplan wartet auf das Ja
+                 if m.get("pakete") and not m.get("frei") and not m.get("laeuft") and m.get("status") == "geplant"), None)
+    if fein:
+        return {"text": f"Feinplan M{fein['nr']} · {len(fein['pakete'])} Pakete warten auf dein Ja", "wahl": [
+            {"nr": "1", "titel": f"Plan M{fein['nr']} mit mir durchgehen", "folge": "ich zeige die Pakete in ihrer Reihenfolge; du sagst freigeben oder ändern", "empfohlen": True},
+            {"nr": "2", "titel": "selbst an der Zeile", "folge": "ich warte; Fragen gehen hier"}]}
+    return {"text": "Nichts wartet auf dich · Fragen gehen hier", "wahl": []}
+
+
+def begleiter_sitzung(con, pid):
+    """Die jüngste Onboarding-Sitzung, die als Co für dieses Projekt weiterläuft – oder None (Projekt ohne Onboarding)."""
+    r = con.execute("SELECT uid FROM projekt WHERE id = ?", (pid,)).fetchone()
+    ordner = _ordner_sitzungen()
+    if not r or not os.path.isdir(ordner):
+        return None
+    beste = None
+    for name in os.listdir(ordner):
+        if not name.endswith(".json"):
+            continue
+        try:
+            with open(os.path.join(ordner, name), encoding="utf-8") as f:
+                z = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if z.get("rolle") == "co" and (z.get("projekt") or {}).get("uid") == r[0]:
+            if beste is None or (z.get("angelegt_utc") or "") > (beste.get("angelegt_utc") or ""):
+                beste = z
+    return beste
+
+
+def begleiter(con, pid):
+    """A2408: was die Seitenleiste im Projektweg zeigt (GET /api/begleiter) – Sitzung, Stand ohne „0 von 0“, Angebot."""
+    from . import projektweg_seite
+    z = begleiter_sitzung(con, pid)
+    d = projektweg_seite.daten(con, pid)
+    a = angebot(d)
+    return {"sitzung": sicht(z) if z else None, "stand": projektweg_stand(d), "angebot": a["wahl"], "angebot_text": a["text"]}
 
 
 def _co_von(con, npid):
@@ -1372,6 +1457,8 @@ def api(con, pid, weg, daten):
     aktion = weg.rsplit("/", 1)[-1]
     if aktion == "neu":
         return sicht(neu(daten.get("weg")))
+    if aktion == "begleiter":                        # A2408: der Begleiter im Projektweg – Sitzung, Stand, Angebot
+        return begleiter(con, pid)
     sid = daten.get("id")
     if aktion == "frage":
         return sicht(frage(con, pid, sid, daten.get("text")))

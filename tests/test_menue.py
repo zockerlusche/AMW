@@ -36,7 +36,8 @@ class Menue(unittest.TestCase):
         self.assertIn('m.append(planReiter("verlauf"))', self.html)
         self.assertIn('m.append(wissenReiter("dokumente"))', self.html)                       # A2012: Mitlesen und Beschlüsse sind Reiter des Wissens
         self.assertIn('m.append(wissenReiter("beschluesse"))', self.html)
-        self.assertIn('["releases", "n_releases"]', self.html)                                 # Versionshinweise in der Reihe des Projektwegs
+        self.assertNotIn('["releases", "n_releases"]', self.html)                              # A2408: keine Reihe mehr über dem Projektweg –
+        self.assertIn('"releases"', self.html.split("const PW_HINTEN = [")[1].split("]")[0])      # Versionshinweise stehen hinten im Baum
 
 
 if __name__ == "__main__":

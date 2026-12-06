@@ -60,7 +60,7 @@ class Daten(Rundgang):
 
     def test_bilder(self):
         self.ueberall("projektweg", "a2222-fuer-dich", bereit="document.querySelector('.pjw-schritt')", tun=FEIN.format(b=self.fein),   # A2389
-                      danach=f"zustand.pwMs === {self.fein} && document.querySelector('.pjw-ansicht .pjw-kopf h3') && !document.getElementById('ladeanzeige')")
+                      danach=f"zustand.pwMs === {self.fein} && document.querySelector('.pjw-ansicht .pjw-fein-ms.auf') && !document.getElementById('ladeanzeige')")
 
 
 class Online(OnlineRundgang):
@@ -70,9 +70,9 @@ class Online(OnlineRundgang):
     def test_online_der_satz_statt_sprung(self):
         """A2389: online steht der Plan in der Feinplanung ohne Knopf (vorher: der Satz „nur am PC“ beim Klick in „Für dich“)."""
         feinplanung(self, self.fein)
-        self.warten(f"[...document.querySelectorAll('.pjw-ansicht .pjw-kopf h3')].some(h => h.textContent.startsWith('{self.m_fein} '))")
+        self.warten(f"[...document.querySelectorAll('.pjw-ansicht .pjw-fein-ms.auf .pjw-nr')].some(h => h.textContent === '{self.m_fein}')")
         self.assertFalse(self.tab.js(f"[...document.querySelectorAll('#inhalt button')].some(b => b.textContent === t('pjw_plan_starten', {{ n: '{self.m_fein[1:]}' }}))"))
 
     def test_bilder_online(self):
         self.ueberall("projektweg", "a2222-online", bereit="document.querySelector('.pjw-schritt')", tun=FEIN.format(b=self.fein),   # A2389
-                      danach=f"zustand.pwMs === {self.fein} && document.querySelector('.pjw-ansicht .pjw-kopf h3') && !document.getElementById('ladeanzeige')")
+                      danach=f"zustand.pwMs === {self.fein} && document.querySelector('.pjw-ansicht .pjw-fein-ms.auf') && !document.getElementById('ladeanzeige')")

@@ -1,5 +1,6 @@
 """A2112 (Marcel 25.11.): das Ja zu einer Konzeptänderung heißt im Projektweg und in Planung › Meilensteine gleich; online steht, dass man am
-PC freigibt. A2118: es startet die neuen Pakete auch dann, wenn der Plan des laufenden Ziel-Meilensteins seit der Freigabe geändert ist."""
+PC freigibt. A2118: es startet die neuen Pakete auch dann, wenn der Plan des laufenden Ziel-Meilensteins seit der Freigabe geändert ist.
+A2408 (B30): Planung › Meilensteine entfällt – das Ja steht nur noch an seiner Stelle im Projektweg-Baum; dort prüfen Text, Klick und Start."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import time
 import unittest
@@ -9,7 +10,6 @@ from amw import arbeitspaket, db, delta_start, feinplanung, fertigquelle, grobpl
 from tests import test_projektweg_seite as pws
 from tests.rundgang import OnlineRundgang, Rundgang
 
-PLANUNG = "document.querySelector('.pm-entwurf button[data-h=plan-ja]')"
 WEG = "[...document.querySelectorAll('.pjw-ansicht button')].find(b => b.textContent.startsWith('Änderung TH'))"
 
 
@@ -48,13 +48,6 @@ def weg_oeffnen(test):
     test.oeffnen("projektweg", "document.querySelector('.pjw-schritt')")
     test.tab.js("zustand.pwSicht = 2; zustand.pwOffen = true; void zeige('projektweg', true)")
     test.warten(WEG)
-
-
-def planung_oeffnen(test):
-    test.oeffnen("meilensteine", "document.querySelector('#inhalt')")
-    test.tab.js("void zeige('meilensteine')")
-    test.warten(PLANUNG)
-    test.tab.js("document.querySelector('.pm-entwurf').open = true")
 
 
 class Daten(pws.Grund):
@@ -111,7 +104,7 @@ class Daten(pws.Grund):
 
 
 class SeiteKnopf(Rundgang):
-    """Dieselbe Änderung, zwei Seiten, derselbe Knopf – geklickt auf beiden."""
+    """Die Änderung hat ihren Knopf im Projektweg (A2408: die zweite Seite Planung › Meilensteine entfällt)."""
     def daten(self):
         kern.agent_neu(self.con, self.pid, "CC1")
         starter(self)
@@ -121,15 +114,14 @@ class SeiteKnopf(Rundgang):
         r = self.con.execute("SELECT status FROM bogen WHERE titel = 'Drei Speicherplätze'").fetchone()
         return r and r[0]
 
-    def test_gleicher_text_und_klick_in_planung(self):
+    def test_text_und_klick_im_baum(self):
         weg_oeffnen(self)
-        text = self.tab.js(WEG + ".textContent")
-        planung_oeffnen(self)
-        self.assertEqual(self.tab.js(PLANUNG + ".textContent"), text)
-        self.assertIn("freigeben und starten (1 Paket, neuer Meilenstein)", text)
-        self.assertEqual(self.tab.js("document.querySelector('.pm-entwuerfe-kopf').textContent"), "Entwürfe des Planers (1)")
-        self.tab.js(PLANUNG + ".click(); 1")
-        self.warten("!document.querySelector('#inhalt .pm-entwurf')")
+        self.assertIn("freigeben und starten (1 Paket, neuer Meilenstein)", self.tab.js(WEG + ".textContent"))
+        self.oeffnen("meilensteine", "document.querySelector('.pjw-ast[data-schritt=grob].auf')")   # der alte Weg: kein zweiter Knopf mehr daneben
+        self.assertFalse(self.tab.js("!!document.querySelector('#inhalt .pm-entwurf')"))
+        weg_oeffnen(self)
+        self.tab.js(WEG + ".click(); 1")
+        self.warten("!document.querySelector('.pjw-delta')")
         for _ in range(50):                                     # A2084: im Projektweg zeichnet der Reiter im Takt neu – auf den Dienst warten
             self.con.commit()
             if self.status() == "aktiv":
@@ -155,11 +147,9 @@ class SeiteLaufend(Rundgang):
         weg_oeffnen(self)
         text = self.tab.js(WEG + ".textContent")
         self.assertIn("freigeben und starten (1 Paket in M", text)
-        planung_oeffnen(self)
-        self.assertEqual(self.tab.js(PLANUNG + ".textContent"), text)
         self.assertNotIn("startet der Lead", self.tab.js("document.body.innerText"))
-        self.tab.js(PLANUNG + ".click(); 1")
-        self.warten("!document.querySelector('#inhalt .pm-entwurf')")
+        self.tab.js(WEG + ".click(); 1")
+        self.warten("!document.querySelector('.pjw-delta')")
         zustand = None
         for _ in range(50):                    # Gesamtlauf L4218/L4463: unter Last war der eigene Lesestand noch der alte – auch das Paket
             self.con.commit()                  # selbst erst nach frischem Lesen suchen, kurz warten
@@ -172,23 +162,19 @@ class SeiteLaufend(Rundgang):
 
 
 class SeiteOnline(OnlineRundgang):
-    """Online gibt man nichts frei: beide Seiten sagen „freigeben am PC“, ein Knopf fehlt."""
+    """Online gibt man nichts frei: der Projektweg sagt „freigeben am PC“, ein Knopf fehlt (A2408: die zweite Seite entfällt)."""
     def daten(self):
         kern.agent_neu(self.con, self.pid, "CC1")
         starter(self)
         self.t, self.m1 = aenderung_an_laufendem(self.con, self.pid)
 
-    def test_hinweis_auf_beiden_seiten(self):
+    def test_hinweis_am_pc(self):
         # A2216: erst, wenn der Leitstand fertig gezeichnet ist – sonst setzt sein später Abschluss die Sicht zurück (1 von 10 rot, L4236)
         self.oeffnen("start", "zustand.sicht === 'start' && document.querySelector('#inhalt .ls-kopf') && !document.getElementById('ladeanzeige')")
         self.tab.js("zustand.pwSicht = 2; zustand.pwOffen = true; void zeige('projektweg', true)")
         self.warten("zustand.sicht === 'projektweg' && document.querySelector('.pjw-delta .pjw-nur-pc')")
         self.assertEqual(self.tab.js("document.querySelector('.pjw-delta .pjw-nur-pc').textContent"), "freigeben am PC")
         self.assertFalse(self.tab.js(f"!!{WEG}"))
-        self.tab.js("void zeige('meilensteine')")
-        self.warten("document.querySelector('.pm-entwurf')")
-        self.assertIn("freigeben am PC", self.tab.js("document.querySelector('.pm-entwurf').textContent"))
-        self.assertFalse(self.tab.js(f"!!{PLANUNG}"))
 
 
 if __name__ == "__main__":

@@ -1875,6 +1875,7 @@ def baue_handler(port, token, netz=None):
                     "/api/zeitplan": lambda c, p: daten_zeitplan(c, p),
                     "/api/leitstand": lambda c, p: stand.lesen(c, p, "leitstand"),
                     "/api/leitstand_system": lambda c, p: stand.lesen(c, p, "leitstand_system"),   # A2235
+                    "/api/begleiter": lambda c, p: __import__("amw.onboarding_agent", fromlist=["begleiter"]).begleiter(c, p),   # A2408
                     "/api/testlauf": lambda c, p: _testlauf(c, p),                                   # A2385: Test-% live
                     "/api/gesamtsicht": lambda c, p: daten_gesamtsicht(c, p),
                     "/api/projektweg": lambda c, p: {k: v for k, v in stand.lesen(c, p, "projektweg").items() if k != "_stand"},   # A2155: ohne

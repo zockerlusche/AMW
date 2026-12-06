@@ -12,9 +12,10 @@ from tests.test_rundgang_2 import Daten
 from tests.test_wege import Grund
 
 # alte Adresse → (leuchtender Menüpunkt, gewählter Reiter der Reihe)
-ALT = {"start": ("start", None), "projektweg": ("projektweg", "projektweg"), "themen": ("projektweg", "themen"), "planung": ("projektweg", "planung"),
-       "arbeit": ("projektweg", "planung"), "verlauf": ("projektweg", "projektweg"), "fragen": ("fuerdich", None), "wissen": ("wissen", None),
-       "nachrichten": ("wissen", "Nachrichten"), "teamchat": ("wissen", "Mitlesen"), "dokumente": ("wissen", None), "releases": ("projektweg", "releases"),   # A2012
+# A2408: über dem Projektweg (und #themen, #planung, #arbeit, #verlauf, #releases) steht keine Reihe mehr – nur der Menüpunkt leuchtet
+ALT = {"start": ("start", None), "projektweg": ("projektweg", None), "themen": ("projektweg", None), "planung": ("projektweg", None),
+       "arbeit": ("projektweg", None), "verlauf": ("projektweg", None), "fragen": ("fuerdich", None), "wissen": ("wissen", None),
+       "nachrichten": ("wissen", "Nachrichten"), "teamchat": ("wissen", "Mitlesen"), "dokumente": ("wissen", None), "releases": ("projektweg", None),   # A2012
        "betrieb": ("betrieb", "betrieb:auslieferungen"), "termine": ("betrieb", "termine"), "einstellungen": ("einstellungen", None)}
 MENUE = ["start", "fuerdich", "projektweg", "wissen", "betrieb", "einstellungen"]
 KENNT = "document.querySelector('#inhalt .seitenkopf h1') && zustand.sicht === '%s'"
@@ -30,6 +31,8 @@ def alle_adressen(test, sichten, g):
             test.assertEqual(test.tab.js("[...document.querySelectorAll('nav a[data-sicht].an')].map(a => a.dataset.sicht)"), [punkt])
             an = test.tab.js("(() => { const b = document.querySelector('.bereich-reihe .an'); return b ? (b.dataset.s || b.textContent) : null; })()")
             test.assertEqual(an, reiter)
+            if punkt == "projektweg":                                          # A2408: keine Reihe im Bereich Projektweg
+                test.assertFalse(test.tab.js("!!document.querySelector('#inhalt .bereich-reihe')"))
 
 
 class Seite(Daten, Rundgang):
@@ -68,10 +71,12 @@ class Seite(Daten, Rundgang):
 
     def test_reihe_ohne_zahl_und_umschalten(self):
         self.groesse("pc")
-        self.oeffnen("projektweg", "document.querySelector('.bereich-reihe')")
-        self.assertEqual(self.tab.js("[...document.querySelectorAll('.bereich-reihe button')].map(b => b.textContent)"), ["Projektweg", "Themen", "Planung", "Versionshinweise"])   # A2012
-        self.tab.js("document.querySelector('.bereich-reihe [data-s=planung]').click()")
-        self.warten("zustand.sicht === 'planung' && document.querySelector('.bereich-reihe .an')?.dataset.s === 'planung'")
+        # A2408: über dem Projektweg und der Planung keine Reihe mehr (Themen, Planung, Versionshinweise stehen im Baum bzw. hinten im Seitenfenster)
+        self.oeffnen("projektweg", "document.querySelector('.pjw-baum')")
+        self.assertFalse(self.tab.js("!!document.querySelector('#inhalt .bereich-reihe')"))
+        self.assertTrue(self.tab.js("!!document.querySelector('.pjw-hinten button[data-was=releases]')"))
+        self.oeffnen("planung", "document.querySelector('#inhalt .bereich-reiter')")
+        self.assertFalse(self.tab.js("!!document.querySelector('#inhalt .bereich-reihe')"))
         self.oeffnen("betrieb", "document.querySelector('.bereich-reihe')")
         self.tab.js("document.querySelector('.bereich-reihe [data-s=termine]').click()")
         self.warten("zustand.sicht === 'termine' && ([...document.querySelectorAll('#inhalt .leer')].some(x => x.textContent === t('tm_leer'))"
@@ -80,8 +85,9 @@ class Seite(Daten, Rundgang):
         self.assertFalse(self.tab.js("[...document.querySelectorAll('#inhalt .bereich-reiter button')].some(b => b.textContent === 'Termine')"))   # ein Ort
 
     def test_bilder(self):
+        # A2408: #themen hat keine Reihe mehr – fertig, wenn die Themen-Seite steht
         for sicht, ort, bereit in (("start", "leitstand", "document.querySelector('.ls-kopf')"), ("projektweg", "projektweg", "document.querySelector('.pjw-seite')"),
-                                   ("themen", "themen", "document.querySelector('#inhalt .bereich-reihe')"), ("planung", "planung", "document.querySelector('#inhalt .bereich-reiter')"),
+                                   ("themen", "themen", "document.querySelector('#inhalt .th-dich')"), ("planung", "planung", "document.querySelector('#inhalt .bereich-reiter')"),
                                    ("nachrichten", "nachrichten", "document.querySelector('.nr-reiter')"), ("termine", "termine", "document.querySelector('.bereich-reihe')")):
             for g in ("pc", "handy"):
                 for t in ("hell", "dunkel"):
