@@ -3,7 +3,8 @@ als Text im Terminal eines Agenten oder als Befehl zum Abtippen; für alle Proje
 
 Gemeinsamer Helfer: stellen() legt die Frage der AMW an den Menschen an und merkt sich ihre Art und Daten (plan_ereignis MERK);
 beantwortet() – aus kern.frage_antworten – führt die Handlung der Art aus, wenn der Mensch eine Option gewählt hat.
-Teil 1: PLANER_GRENZE – die Tagesgrenze der Planer ist erreicht: A „heute auf 2×“ / B „morgen weiter“."""
+Teil 1: PLANER_GRENZE – die Tagesgrenze der Planer ist erreicht: A „heute auf 2×“ / B „morgen weiter“.
+WOCHENLIMIT (A2532) – Halt beim Wochenlimit. BILDSCHIRM (A2533) – ein Lauf mit Fenster wartet: A „60 min freigeben“ / B „nicht jetzt“."""
 import json
 
 from . import db, kern
@@ -127,4 +128,42 @@ def _wochenlimit(con, pid, option, daten):
     return "Wochenlimit: Halt aufgehoben für " + ", ".join(daten.get("wen") or [])
 
 
-HANDLUNGEN = {PLANER_GRENZE: _planer_grenze, WOCHENLIMIT: _wochenlimit}
+# --- Teil 2 (A2533): ein Lauf wartet auf die Bildschirmfreigabe ----------------------------------------------------------------
+BILDSCHIRM = "bildschirm"
+BILDSCHIRM_MIN = 60                         # „A“ gibt den Bildschirm so lange frei
+
+
+def bildschirm_fragen(con, pid):
+    """Ein Lauf mit Fenster (--schirm) wartet, der Bildschirm ist zu: einmal je Lauf die Frage an den Menschen. Rückgabe: neue F-Nummern."""
+    from . import schirm
+    if schirm.zustand(con)["frei"]:
+        return []
+    aus = []
+    for l in con.execute("SELECT id, agent, beschreibung, aufgabe_id FROM lauf WHERE projekt_id = ? AND status = 'angemeldet' AND schirm = 1"
+                         " ORDER BY id", (pid,)).fetchall():
+        if gestellt(con, pid, BILDSCHIRM, lauf=l["id"]):
+            continue
+        was = (l["beschreibung"] or "").strip()[:80] or "Lauf mit Fenster"
+        aus.append(stellen(con, pid, BILDSCHIRM, f"L{l['id']} ({l['agent']}) wartet auf den Bildschirm – jetzt freigeben?",
+                           [("A", f"Bildschirm für {BILDSCHIRM_MIN} min freigeben – der Lauf startet gleich, Fenster gehen auf"),
+                            ("B", "Nicht jetzt – der Lauf wartet weiter")],
+                           "A", f"„{was}“ öffnet Fenster und läuft erst, wenn du den Bildschirm freigibst.",
+                           daten={"lauf": l["id"]}, worum=f"L{l['id']}: {was}" + (f" (A{l['aufgabe_id']})" if l["aufgabe_id"] else "")))
+    return aus
+
+
+def _bildschirm(con, pid, option, daten):
+    from datetime import datetime, timedelta
+
+    from . import schirm
+    if option != "A":
+        return "Bildschirm bleibt zu"
+    l = con.execute("SELECT status FROM lauf WHERE id = ?", (daten.get("lauf"),)).fetchone()
+    if not l or l["status"] != "angemeldet":
+        return f"L{daten.get('lauf')} wartet nicht mehr – Bildschirm bleibt, wie er ist"
+    bis = (datetime.now() + timedelta(minutes=BILDSCHIRM_MIN)).strftime("%Y-%m-%d %H:%M")
+    schirm.setzen(con, pid, kern.ENTWICKLER, True, grund=f"Für dich: L{daten['lauf']} wartete auf den Bildschirm", bis=bis, quelle="workbench")
+    return f"Bildschirm frei bis {bis[-5:]} für L{daten['lauf']}"
+
+
+HANDLUNGEN = {PLANER_GRENZE: _planer_grenze, WOCHENLIMIT: _wochenlimit, BILDSCHIRM: _bildschirm}

@@ -410,10 +410,11 @@ def team(con, pid, bezug):
         else:
             worauf.setdefault(r[0], []).append(r[1])                         # A2385 (P1209 e): worauf ein Paket wartet
     pakete = {}                                                                  # A2385 (P1214): auch „A2376 · …“ aus der Tätigkeit – in derselben Abfrage
+    #                                                                              A2533: aber nie ein fertiges – dann zählt die Notiz nicht
     for r in con.execute("SELECT a.id, a.titel, a.hinweis, a.status, coalesce(k.motor, (SELECT CASE WHEN json_valid(p.einstellungen)"
                          " AND json_extract(p.einstellungen, '$.p_motor') = 'sdk' THEN 'sdk' ELSE 'cli' END FROM projekt p WHERE p.id = a.projekt_id))"
                          " AS motor FROM aufgabe a LEFT JOIN paket k ON k.aufgabe_id = a.id WHERE a.projekt_id = ? AND (a.status IN ('laeuft', 'wartet')"
-                         " OR a.id IN (SELECT CAST(substr(s.taetigkeit, 2) AS INTEGER) FROM agent g JOIN sitzung s ON s.agent_id = g.id"
+                         " OR a.status != 'fertig' AND a.id IN (SELECT CAST(substr(s.taetigkeit, 2) AS INTEGER) FROM agent g JOIN sitzung s ON s.agent_id = g.id"
                          " AND s.zustand = 'aktiv' WHERE g.projekt_id = ? AND s.taetigkeit GLOB 'A[0-9]*'))", (pid, pid)).fetchall():
         pakete[f"A{r['id']}"] = {"bezug": bezug(r["id"]), "satz": (r["hinweis"] or "").strip() or r["titel"], "titel": r["titel"], "status": r["status"], "buendel": r["id"] in buendel,
                                  "worauf": worauf.get(r["id"], []), "motor": r["motor"]}
@@ -469,3 +470,44 @@ def karte(con, pid):
                 "ziel": {"version": version} if offen else {"letzte_utc": letzte, "x_h": buendel_ausloeser.einstellung(con, pid)["x_h"]},
                 "herzschlag": herz, "schritte": schritte, "bahnen": _bahnen(con, pid), "team": team(con, pid, bezug),
                 "saetze": saetze(con, pid)}
+
+
+# --- A2533 (Marcels Idee, TL #41734/#41739): die Tätigkeit nennt ein fertiges Paket → einmal nachfragen ---------------------------
+TAETIGKEIT_FERTIG = "taetigkeit_fertig"      # plan_ereignis: {"agent", "taetigkeit"} – je Notiz nur einmal gefragt
+
+
+def taetigkeit_fertig_fragen(con):
+    """Im Takt: nennt die Tätigkeit eines aktiven Agenten ein Paket seines Projekts, das fertig ist, fragt die AMW ihn EINMAL je Notiz:
+    „Deine Tätigkeit zeigt A…, das ist seit hh:mm fertig. Ist noch etwas offen? Wenn nein: amw taetigkeit … – wenn ja: kurz melden.“
+    Solange die Notiz gleich bleibt, nicht noch einmal. Die Team-Zeile zeigt das Paket da schon nicht mehr (team()). Rückgabe: Ereignisse."""
+    from datetime import datetime
+
+    from . import db, kern
+    aus = []
+    for r in con.execute(
+            "SELECT g.projekt_id AS pid, g.kennung, s.taetigkeit, a.id AS aid, a.fertig_utc FROM sitzung s JOIN agent g ON g.id = s.agent_id"
+            " JOIN aufgabe a ON a.projekt_id = g.projekt_id AND a.id = CAST(substr(s.taetigkeit, 2) AS INTEGER)"
+            " WHERE s.zustand = 'aktiv' AND g.entfernt_utc IS NULL AND s.taetigkeit GLOB 'A[0-9]*' AND a.status = 'fertig'"
+            " ORDER BY s.id").fetchall():
+        m = re.match(r"A(\d+)\b", r["taetigkeit"] or "")
+        if not m or int(m.group(1)) != r["aid"]:
+            continue                                                   # „A12x …“: keine Paketnummer
+        merk = json.dumps({"agent": r["kennung"], "taetigkeit": r["taetigkeit"]}, ensure_ascii=False)
+        if con.execute("SELECT 1 FROM plan_ereignis WHERE projekt_id = ? AND art = ? AND text = ? LIMIT 1",
+                       (r["pid"], TAETIGKEIT_FERTIG, merk)).fetchone():
+            continue                                                   # diese Notiz schon gefragt
+        try:
+            seit = datetime.fromtimestamp(db.utc_lesen(r["fertig_utc"]).timestamp()).strftime("%H:%M")
+        except (TypeError, ValueError):
+            seit = "kurzem"
+        lead = kern.lead(con, r["pid"]) or kern.ENTWICKLER
+        with db.schreiben(con):
+            kern._posten(con, r["pid"], "AMW", r["kennung"], "meldung",
+                         f"Deine Tätigkeit zeigt A{r['aid']}, das ist seit {seit} fertig. Ist noch etwas offen?",
+                         text=f"Wenn nein: Tätigkeit umstellen – amw taetigkeit \"<was du jetzt tust>\" --von {r['kennung']}"
+                              f" (leer: amw taetigkeit \"\" --von {r['kennung']}). Wenn ja: kurz melden – amw posten --an {lead}"
+                              f" --aufgabe {r['aid']} --art info --kurz \"…\" --von {r['kennung']}.",
+                         aufgabe_id=r["aid"])
+            db.einfuegen(con, "plan_ereignis", projekt_id=r["pid"], zeit_utc=db.jetzt(), von="AMW", art=TAETIGKEIT_FERTIG, text=merk)
+        aus.append(f"{r['kennung']}: Tätigkeit zeigt fertiges A{r['aid']} – einmal nachgefragt")
+    return aus

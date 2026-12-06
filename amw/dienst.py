@@ -639,6 +639,19 @@ class Dienst:
                 log.info("Leerlauf: %s", e)
         except Exception as e:
             log.warning("Leerlauf: %s: %s", type(e).__name__, e)
+        try:                                                                 # A2533: Tätigkeit nennt ein fertiges Paket → einmal fragen
+            from . import leitstand_amw
+            for e in leitstand_amw.taetigkeit_fertig_fragen(self.con):
+                log.info("Tätigkeit: %s", e)
+        except Exception as e:
+            log.warning("Tätigkeit fertig: %s: %s", type(e).__name__, e)
+        try:                                                                 # A2533: Lauf wartet auf den Bildschirm → Frage unter Für dich
+            from . import menschfrage
+            for p in self.con.execute("SELECT id FROM projekt").fetchall():
+                for f in menschfrage.bildschirm_fragen(self.con, p["id"]):
+                    log.info("Bildschirm: Frage F%s", f)
+        except Exception as e:
+            log.warning("Bildschirm-Frage: %s: %s", type(e).__name__, e)
         try:                                                                 # Testbuild-Frist ohne Meldung → Lead
             from . import termine
             for p in self.con.execute("SELECT id FROM projekt").fetchall():

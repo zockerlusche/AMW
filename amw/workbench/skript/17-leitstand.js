@@ -389,8 +389,11 @@ function lsTeamStatus(a, x) {
   const m = (a.taetigkeit || "").match(/^L(\d+)\b/), lf = m ? (T.laeufe || []).find(y => y.id === +m[1])
     : (T.laeufe || []).find(y => y.agent === a.kennung && y.status === "laeuft" && !y.gesamt) || null;   /* A2374: sein laufender Lauf (früher „Lauf im Hintergrund“) */
   const paket = lf?.aufgabe ? `A${lf.aufgabe}` : a.gerade_aufgabe && !a.gerade_geparkt ? `A${a.gerade_aufgabe}` : null;   /* A2385: geparkt ist keine Arbeit */
+  /* A2533 (Abnahme A2526): nennt die Tätigkeit ein Paket, das das Team nicht kennt (fertig – der Dienst schickt nur offene), zählt die
+     Notiz nicht – nie „programmiert A…“ für ein fertiges Paket; die AMW fragt den Agenten einmal nach (leitstand_amw.taetigkeit_fertig_fragen) */
+  const notiz = a.taetigkeit && !/^L\d+\b/.test(a.taetigkeit) ? a.taetigkeit : null, notizA = (notiz || "").match(/^A(\d+)\b/);
   const woran = ((a.gerade && !a.gerade_veraltet ? a.gerade : null)                  /* A2381: „arbeitet“ nur mit Woran – was er selbst sagt, */
-    || (a.taetigkeit && !/^L\d+\b/.test(a.taetigkeit) ? a.taetigkeit : null) || "").slice(0, 48) || null;   /* sonst seine Tätigkeit */
+    || (notiz && !(notizA && (!P["A" + notizA[1]] || P["A" + notizA[1]].status === "fertig")) ? notiz : null) || "").slice(0, 48) || null;   /* sonst seine Tätigkeit */
   /* A2433 Punkt 2 (B2992): Tätigkeit in Klartext – Testlauf läuft · programmiert · wartet auf Test · frei · im Chat; kein „Platz x von y“,
      keine L-Nummer (was er selbst sagt, steht im Tooltip) */
   if (lf && lf.gesamt) return a.ereignis === "arbeitet" && woran ? { s: t("lt_s_programmiert"), f: "g", tip: woran } : { s: t("lt_s_frei"), f: "" };   /* den Gesamtlauf führt die AMW (A2362) */
