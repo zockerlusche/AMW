@@ -940,9 +940,10 @@ def _spur(z):
 def _gemerkt(zeilen):
     """A2451 (Marcel 21:23 „Ich dachte immer, die AMW regelt das.“): {Lauf: sein Vordermann} – je Agent (und Projekt) und Spur steht
     nur der älteste wartende schwere Lauf in der Schlange; die übrigen sind „gemerkt“ (ohne eigenen Zustand, keine Schemaänderung): sie
-    halten niemanden auf und rücken von selbst nach, sobald der vor ihnen startet – in der Reihenfolge der Anmeldung."""
+    halten niemanden auf und rücken von selbst nach, sobald der vor ihnen startet – in der Reihenfolge der Anmeldung.
+    A2468 (15): hat der Lead einen davon vorgezogen (Rang), wartet der mit dem höchsten Rang; die anderen sind hinter ihm gemerkt."""
     erster, aus = {}, {}
-    for z in sorted(zeilen, key=lambda z: z["id"]):
+    for z in sorted(zeilen, key=lambda z: (-(z["rang"] or 0), z["id"])):
         if not _merkt_mit(z):
             continue
         k = (z["projekt_id"], z["agent"], _spur(z))
@@ -1059,8 +1060,8 @@ def lauf_start(con, pid, agent, beschreibung, rezept=None, schwer=True, schirm=F
         grund = sperre or (schirm_zu if schirm else None) or _besetzt(con, pid, plaetze)[0]
         if schwer and not dazu and not selbst:     # A2451: wartet schon ein schwerer Lauf dieses Agenten, wird der neue gemerkt
             spur = _spur({"schirm": schirm, "gpu": gpu})
-            vorder = next((z["id"] for z in _angemeldet(con) if z["projekt_id"] == pid and z["agent"] == agent and _merkt_mit(z)
-                           and _spur(z) == spur), None)
+            vorder = next((z["id"] for z in sorted(_angemeldet(con), key=lambda z: (-(z["rang"] or 0), z["id"]))   # A2468: vorgezogen zuerst
+                           if z["projekt_id"] == pid and z["agent"] == agent and _merkt_mit(z) and _spur(z) == spur), None)
             if vorder:
                 grund = gemerkt_text(vorder)
         gesperrt = _gesperrt(con, pid, w_vor, schirm_zu, speicher_frei=speicher_frei) if not sperre else {}
