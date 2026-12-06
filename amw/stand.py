@@ -73,7 +73,9 @@ def _rechnen(con, pid, bausteine) -> tuple[dict, list]:
                 raise ValueError(f"{b.ansicht}/{b.name}: teil=True liefert ein dict")
             aus[b.name] = wert
         except Exception:
-            aus[b.name] = None
+            import logging
+            logging.getLogger("amw.stand").exception("Baustein %s/%s in Projekt %s", b.ansicht, b.name, pid)   # A2528: der Grund
+            aus[b.name] = None                                                                                  # steht im Protokoll
             fehlt.append(b.name)
     return aus, fehlt
 

@@ -621,6 +621,15 @@ stand.baustein("projektweg", "daten", zeit="minute", teil=True)(lambda con, pid:
 stand.baustein("projekte", "daten", zeit="minute", teil=True)(lambda con, pid: daten_projekte(con, pid))
 
 
+def _projekte_aus_dem_stand(con, pid):
+    """A2528: /api/projekte aus dem Stand, ohne _stand (die Seite liest die Antwort wie bisher). Fehlt die Liste (der Baustein ist
+    gescheitert), ein Fehler statt einer leeren Liste – sonst zeigte die Seite kein Projekt und bliebe leer; so fragt sie noch einmal."""
+    d = stand.lesen(con, pid, "projekte")
+    if "projekte" not in d:
+        raise RuntimeError("Projektliste fehlt: " + ", ".join(d.get("fehlt") or ["?"]))
+    return {k: v for k, v in d.items() if k != "_stand"}
+
+
 def _nummern_karte(con, pid):
     """A2344 (P4b-2): Projekte mit nummern=je_projekt bekommen die Karte intern → Nummer im Projekt je Art (A, TH, F, B, D) –
     wie bogen_nr für M; die Anzeige im JS folgt in P4b-3. Andere Projekte (AMW …): kein Eintrag, die Antwort bleibt gleich."""
@@ -1895,7 +1904,7 @@ def baue_handler(port, token, netz=None):
                     "/api/seit": lambda c, p: daten_seit(c, p, q),
                     "/api/dokumente": lambda c, p: daten_dokumente(c, p, q),
                     "/api/dokument": lambda c, p: daten_dokument(c, p, q),
-                    "/api/projekte": lambda c, p: {k: v for k, v in stand.lesen(c, p, "projekte").items() if k != "_stand"},   # A2528
+                    "/api/projekte": lambda c, p: _projekte_aus_dem_stand(c, p),       # A2528
                     "/api/benutzer": lambda c, p: daten_benutzer(c),
                     "/api/nachrichten": lambda c, p: daten_nachrichten(c, p),
                     "/api/teamchat": lambda c, p: daten_teamchat(c, p),
