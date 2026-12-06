@@ -2,7 +2,7 @@
    Stufen, links der Agent, rechts nur, was entsteht. Am Handy: zuerst die Leiste „was entsteht“ (aufklappbar), darunter der Chat.
    Jede Frage – vom Agenten oder von der AMW – ist dieselbe Karte (.ob-karte). */
 .ob-seite { display: flex; flex-direction: column; gap: 10px; }
-.ob-oben { display: grid; gap: 6px; }
+.ob-oben { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; }   /* nie breiter als die Seite (langer Pfad im Chip) */
 .ob-grund { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
 .ob-g-name { font: 600 18px var(--titel); letter-spacing: .03em; margin-right: 4px; }
 .ob-grund .chip { border: 1px solid var(--linie); background: var(--flaeche); border-radius: 12px; padding: 1px 9px; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
