@@ -525,7 +525,11 @@ def runde(con, jetzt=None, starten=None):
             aus.append(f"P{pid}: Bündel angestoßen – {text}")
             continue
         t = time.time()
-        bereit = [p["id"] for p in buendel_zusammensetzen.kandidaten(con, pid) if not p.get("befund")]   # A2124: Befund offen zählt nicht
+        kand = [p for p in buendel_zusammensetzen.kandidaten(con, pid) if not p.get("befund")]   # A2124: Befund offen zählt nicht
+        from . import betrieb
+        if betrieb.kette_an(con, pid):                                   # A2467 Punkt 11: Abnahme-Kette an – erst mit dem Merge-OK
+            kand = [p for p in kand if betrieb.merge_ok(con, pid, p["id"], p.get("zweig"))]   # des Merge-Dienstes
+        bereit = [p["id"] for p in kand]
         zeiten.append(f"P{pid} Kandidaten {time.time() - t:.1f} s")
         w = wann(con, pid)                                               # A2456: kurzer Volltest sofort, langer nachts
         if not bereit:
