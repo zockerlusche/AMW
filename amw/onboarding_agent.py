@@ -189,6 +189,13 @@ def _art(pfad):
     return next((a for a, endungen in ARTEN.items() if e in endungen), "sonstige")
 
 
+def _zahl(x):
+    try:
+        return int(str(x).strip())
+    except (TypeError, ValueError):
+        return None
+
+
 def _grunddaten_pruefen(daten):
     """Schritt-Funktion aus A2202, sobald sie auf main liegt; bis dahin dieselben Regeln in kurz (Probe)."""
     try:
@@ -211,7 +218,7 @@ def _grunddaten_pruefen(daten):
 class Werkzeuge:
     """Zustand und Werkzeuge einer Sitzung. Nichts hier schreibt auf die Platte."""
 
-    def __init__(self, wurzel=None, felder=None, rolle="assistent", projekt=None, themen=None):
+    def __init__(self, wurzel=None, felder=None, rolle="assistent", projekt=None, themen=None, plan=None):
         self.wurzel = os.path.realpath(wurzel) if wurzel else None     # nur hier wird gelesen (der Mensch nennt ihn)
         self.felder = {k: "" for k in FELDER} | dict(felder or {})
         self.vorschlaege = {}
@@ -220,6 +227,7 @@ class Werkzeuge:
         self.rolle = rolle if rolle in ROLLEN else "assistent"          # A2342: nach dem Anlegen „co“
         self.projekt = dict(projekt or {})
         self.themen = [dict(t) for t in themen or ()]                   # Stand beim Zug (der Dienst liest ihn aus der AMW)
+        self.plan = dict(plan or {})                                    # A2529: Grob- und Feinplan beim Zug (der Dienst liest ihn)
         self.auftraege = []                                             # A2342: Themen anlegen/ändern – der Dienst führt sie aus
         self.themen_vorschlag: dict | None = None                       # A2343: Themen mit Fundstellen (Vorschlag, nichts angelegt)
         self.arbeit: str | None = None                                  # A2343: Arbeitsordner der Sitzung (Skripte von skript_lesend)
@@ -231,6 +239,41 @@ class Werkzeuge:
     def themen_lesen(self):
         """Die Themen des Projekts; A2343: dazu der Themenvorschlag aus der Sichtung des Bestands (noch nicht angelegt)."""
         return {"themen": self.themen, **({"vorschlag_aus_der_sichtung": self.themen_vorschlag} if self.themen_vorschlag else {})}
+
+    # --- A2529 (Marcel 14:53: „sehe Grobplan nicht“): Grob-/Feinplan lesen, Planer-Frage beantworten, „passt“ setzen ---------------
+    def plan_lesen(self):
+        return {"plan": self.plan}
+
+    def _wort(self, wort):
+        wort = " ".join(str(wort or "").split())
+        return wort if len(wort) >= 1 else None
+
+    def planer_frage_beantworten(self, fassung, frage, option, wort):
+        """Im Auftrag des Menschen – nur mit seinem Wort aus dieser Nachricht (die AMW prüft, dass es dort steht)."""
+        w = self._wort(wort)
+        if not w:
+            return {"ok": False, "fehler": "Nur mit dem Wort des Menschen aus seiner Nachricht – frag ihn zuerst und zitiere seine Wahl"}
+        g = self.plan.get("grobplan") or {}
+        f = next((x for x in g.get("fragen") or [] if x.get("nr") == _zahl(frage)), None)
+        if not g or _zahl(fassung) != g.get("fassung") or not f:
+            return {"ok": False, "fehler": f"Frage {frage} gibt es in Grobplan Fassung {fassung} nicht – plan_lesen"}
+        option = str(option or "").strip()
+        if option not in (f.get("optionen") or {}):
+            return {"ok": False, "fehler": f"Option {option or '–'} gibt es bei dieser Frage nicht: {', '.join(f.get('optionen') or {})}"}
+        self.auftraege.append({"art": "frage_antwort", "fassung": g["fassung"], "frage": f["nr"], "option": option, "wort": w})
+        return {"ok": True, "hinweis": "Die AMW trägt die Antwort nach deiner Antwort ein – als Antwort des Menschen"}
+
+    def meilenstein_passt(self, fassung, ms, wort):
+        """„passt“ an einer Meilenstein-Zeile – nur auf das ausdrückliche Wort des Menschen aus dieser Nachricht."""
+        w = self._wort(wort)
+        if not w:
+            return {"ok": False, "fehler": "Nur auf das ausdrückliche Wort des Menschen – zitiere es"}
+        g = self.plan.get("grobplan") or {}
+        ms = str(ms or "").strip().upper()
+        if not g or _zahl(fassung) != g.get("fassung") or ms not in {m["schluessel"] for m in g.get("meilensteine") or []}:
+            return {"ok": False, "fehler": f"{ms or '–'} gibt es in Grobplan Fassung {fassung} nicht – plan_lesen"}
+        self.auftraege.append({"art": "passt", "fassung": g["fassung"], "ms": ms, "wort": w})
+        return {"ok": True, "hinweis": "Die AMW setzt „passt“ nach deiner Antwort – als Wort des Menschen"}
 
     def _thema(self, name):
         n = str(name or "").strip()
@@ -615,7 +658,8 @@ exec(code, {"__name__": "__main__", "__file__": skript})
 WERKZEUGE = ("felder_lesen", "feld_vorschlagen", "bedienelement_anbieten", "frage_stellen", "bestand_sichten", "suchen", "datei_lesen", "hilfe",
              "themen_vorschlagen", "skript_lesend")                                   # A2343: Skill „Bestand sichten“
 ERLAUBT = tuple(f"mcp__{SERVER}__{w}" for w in WERKZEUGE)
-WERKZEUGE_CO = ("projekt_lesen", "themen_lesen", "thema_anlegen", "thema_aendern", "hilfe")    # A2342: statt der Assistent-Werkzeuge
+WERKZEUGE_CO = ("projekt_lesen", "themen_lesen", "thema_anlegen", "thema_aendern", "hilfe",    # A2342: statt der Assistent-Werkzeuge
+                "plan_lesen", "planer_frage_beantworten", "meilenstein_passt")              # A2529: Grob-/Feinplan
 ERLAUBT_CO = tuple(f"mcp__{SERVER}__{w}" for w in WERKZEUGE_CO)
 
 
@@ -723,6 +767,20 @@ def server(w):
                     "Die AMW legt es an; freigeben tut der Mensch.", text, lambda a: w.thema_anlegen(a.get("name"), a.get("text"))),
             eintrag("thema_aendern", "Den Text eines Themas neu fassen (Name oder TH-Nummer). Freigeben tut der Mensch.", text,
                     lambda a: w.thema_aendern(a.get("name"), a.get("text"))),
+            eintrag("plan_lesen", "Grobplan (jüngste Fassung: Meilensteine mit „passt“ ja/nein, Fragen des Planers mit Optionen und "
+                    "Antwort, ob angenommen) und Feinplan (Meilensteine des Projekts mit ihren Paketen und Stand).", leer,
+                    lambda a: w.plan_lesen()),
+            eintrag("planer_frage_beantworten", "Eine Frage des Planers im Auftrag des Menschen beantworten – nur, wenn er die Wahl "
+                    "in dieser Nachricht nennt (frag vorher zurück). wort: seine Wahl wörtlich aus seiner Nachricht.",
+                    {"type": "object", "properties": {"fassung": {"type": "integer"}, "frage": {"type": "integer"},
+                                                      "option": {"type": "string"}, "wort": {"type": "string"}},
+                     "required": ["fassung", "frage", "option", "wort"]},
+                    lambda a: w.planer_frage_beantworten(a.get("fassung"), a.get("frage"), a.get("option"), a.get("wort"))),
+            eintrag("meilenstein_passt", "„passt“ an einer Meilenstein-Zeile des Grobplans setzen – nur auf sein ausdrückliches Wort in "
+                    "dieser Nachricht. wort: sein Wort wörtlich.",
+                    {"type": "object", "properties": {"fassung": {"type": "integer"}, "ms": {"type": "string"}, "wort": {"type": "string"}},
+                     "required": ["fassung", "ms", "wort"]},
+                    lambda a: w.meilenstein_passt(a.get("fassung"), a.get("ms"), a.get("wort"))),
             werkzeuge[-1],                           # hilfe
         ]
     return create_sdk_mcp_server(SERVER, tools=werkzeuge)
@@ -1473,6 +1531,10 @@ def frage(con, pid, sid, text, laeufer=None):
         co = z.get("rolle") == "co"
         if co:
             z["themen"] = _themen_stand(con, z)          # der Co sieht den Stand der AMW, nicht den vom letzten Zug
+            try:                                         # A2529: Grob- und Feinplan für plan_lesen
+                z["plan"] = _plan_stand(con, z)
+            except Exception:                            # noqa: BLE001 – ohne Plan antwortet der Begleiter trotzdem
+                z["plan"] = {}
             try:                                         # A2408 (B21b): jeder Zug kennt den Stand des Projektwegs
                 stand = projektweg_stand(_projekt_daten(con, z))
             except Exception:                            # der Stand ist Zusatz – ohne ihn antwortet der Begleiter trotzdem
@@ -1651,14 +1713,49 @@ def _themen_stand(con, z):
     return aus
 
 
+def _plan_stand(con, z):
+    """A2529: Grob- und Feinplan des Projekts für plan_lesen – Grobplan (jüngste Fassung) mit „passt“ je Meilenstein und Antwort je
+    Frage, Feinplan: die Meilensteine des Projekts mit ihren Paketen."""
+    from . import grobplan
+    npid = _projekt_pid(con, z)
+    e = grobplan.entwurf(con, npid) or {}
+    d = e.get("entwurf") or {}
+    sp = grobplan.durchsprache(con, npid).get(e.get("fassung")) or {"passt": set(), "antworten": {}}
+    ja = grobplan.angenommen(con, npid)
+    grob = {"fassung": e.get("fassung"), "angenommen": bool(ja and ja.get("entwurf") == e.get("id")),
+            "meilensteine": [{k: m.get(k) for k in ("schluessel", "titel", "ziel", "themen", "fertig_wenn")} | {"passt": m.get("schluessel") in sp["passt"]}
+                             for m in d.get("meilensteine") or []],
+            "fragen": [{"nr": i, "frage": f.get("frage"), "optionen": f.get("optionen") or {}, "empfehlung": f.get("empfehlung"),
+                        "antwort": sp["antworten"].get(str(i))} for i, f in enumerate(d.get("fragen") or [])]} if e else {}
+    fein = []
+    for b in con.execute("SELECT id, nr, titel, status FROM bogen WHERE projekt_id = ? AND status <> 'verworfen' ORDER BY nr", (npid,)).fetchall():
+        pakete = [{"nr": f"A{r['id']}", "titel": r["titel"], "status": r["status"]} for r in con.execute(
+            "SELECT id, titel, status FROM aufgabe WHERE bogen_id = ? AND status <> 'verworfen' ORDER BY id LIMIT 40", (b["id"],))]
+        fein.append({"nr": f"M{b['nr']}", "titel": b["titel"], "status": b["status"], "pakete": pakete})
+    return {"grobplan": grob, "feinplan": {"meilensteine": fein}}
+
+
 def _auftraege_ausfuehren(con, z, auftraege):
     """Was der Co im Zug angelegt/geändert hat, über die AMW – je Auftrag mit Ergebnis (ein Fehler hält die anderen nicht auf)."""
     from . import kern, themen
     npid, aus = _projekt_pid(con, z), []
     von = _co_von(con, npid)
+    mensch = next((v.get("text") or "" for v in reversed(z.get("verlauf") or []) if v.get("wer") == "mensch"), "")
     for a in auftraege[:20]:
         r = {"art": a.get("art"), "name": a.get("name")}
         try:
+            if a.get("art") in ("frage_antwort", "passt"):                  # A2529: im Auftrag des Menschen – nur mit seinem Wort
+                r.update({k: a.get(k) for k in ("fassung", "frage", "option", "ms")})
+                if not a.get("wort") or a["wort"].casefold() not in " ".join(mensch.split()).casefold():
+                    raise kern.AmwFehler("Das Wort des Menschen steht nicht in seiner Nachricht – erst fragen, dann eintragen")
+                from . import grobplan
+                if a["art"] == "frage_antwort":
+                    grobplan.frage_antwort(con, npid, kern.ENTWICKLER, a["fassung"], a["frage"], a["option"])
+                else:
+                    grobplan.ms_passt(con, npid, kern.ENTWICKLER, a["fassung"], a["ms"])
+                r["ok"] = True
+                aus.append(r)
+                continue
             if a.get("art") == "anlegen":
                 r["nr"] = themen.neu(con, npid, von, a["name"])
             elif a.get("art") != "aendern":
@@ -1905,7 +2002,7 @@ def zug_rechnen(eingabe, gespraech=None):
     import asyncio
     import uuid
     z = eingabe["zustand"]
-    w = Werkzeuge(z.get("ordner"), z.get("felder"), z.get("rolle") or "assistent", z.get("projekt"), z.get("themen"))
+    w = Werkzeuge(z.get("ordner"), z.get("felder"), z.get("rolle") or "assistent", z.get("projekt"), z.get("themen"), z.get("plan"))
     w.vorschlaege = dict(z.get("vorschlaege") or {})
     w.arbeit = eingabe.get("arbeit")                                    # A2343: Skripte von skript_lesend liegen hier
     w.themen_vorschlag = z.get("themen_vorschlag")
