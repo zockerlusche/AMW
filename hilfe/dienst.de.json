@@ -32,6 +32,11 @@
    "titel": "Aufräumen",
    "text": "Einmal am Tag räumt der Dienst Temporäres weg, das die AMW oder ein Agent angelegt hat: Arbeitskopien fertiger Pakete, alte losgelöste Versuche, alte Basis- und Stapel-Kopien, Laufausgaben älter 7 Tage, alte Landkarten und die Claude-Ordner beendeter Sitzungen. Nie angefasst wird, was in Gebrauch ist: der Zweig eines offenen Pakets, ein Ordner mit einem Lauf in den letzten 24 Stunden, der Arbeitsordner eines Agenten. Auf einem PC beginnt das erst nach der Freigabe; vorher bekommt der Lead die Liste. Ansehen: `amw rechner aufraeumen`; freigeben (Lead oder du): `amw rechner aufraeumen --freigeben`.",
    "bilder": []
+  },
+  {
+   "titel": "Reste melden",
+   "text": "Offene Einträge der AMW, deren Anlass seit über 24 Stunden erledigt ist – Prüfbitten, Wartegründe und Weckrufe zu fertigen oder verworfenen Paketen –, meldet der Dienst dem Lead gesammelt mit Art, Paket und Alter, jeden nur einmal. Sind alle genannten zu, schließt er die Meldung selbst.",
+   "bilder": []
   }
  ],
  "werte": [
