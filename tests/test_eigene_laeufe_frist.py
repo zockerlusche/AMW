@@ -6,6 +6,7 @@ import datetime
 import os
 import tempfile
 import unittest
+from typing import Any
 from unittest import mock
 
 from amw import betrieb, db, kern
@@ -74,9 +75,9 @@ class Ausfuehren(unittest.TestCase):
     """Der echte Weg: amw lauf ausfuehren --schwer eines Agenten tagsüber – Hinweis beim Anmelden, Frist gespeichert, AMW_LAUF_ENDE gesetzt;
     mit --nacht tagsüber nie gestartet (wartet)."""
     setUp, rc, ende = _g.Grund.setUp, _g.Grund.rc, _g.Grund.ende
-    con: object
+    con: Any
     pid: int
-    ordner: object
+    ordner: Any
     befehl: str
 
     def ausfuehren(self, *mehr):

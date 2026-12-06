@@ -2948,8 +2948,9 @@ const TEXTE = {
     amw_rn_ruhig: "Nachfragen", amw_rn_feinplan: "Feinplanung", amw_rn_feinplan_ms: "Feinplanung", amw_rn_gegenlesen: "Gegenlesen", amw_rn_gegengelesen: "Gegenlesen", amw_rn_waechter: "Wächter",
     amw_rn_limit_halt: "Wochenlimit", amw_rn_limit_weiter: "Wochenlimit", amw_rn_wackelt: "Wackeltest", amw_rn_lauf_start: "Lauf", amw_rn_lauf_gruen: "Lauf", amw_rn_lauf_rot: "Lauf",
     amw_rn_weckruf: "Weckruf", amw_rn_runde_zehn: "10-min-Runde", amw_rn_faden: "Faden", amw_rn_sonst: "Tat", amw_takt_test: "L{l} · Test", amw_takt_test_p: "L{l} · Test {p} % · {n}/{g}",
-    lt_agenten: "Agenten", lt_planer: "Planer", lt_planer_heute: "{a} / {b} $ heute", lt_planer_grenze: "Grenze erreicht · weiter morgen", lt_hintergrund: "Im Hintergrund · {n} von {m}", lt_auftrag: "Auftrag {a}",
-    lt_sitzung: "Sitzung {a}", lt_h_baut: "baut", lt_h_fragt: "fragt nach", lt_h_pruefung: "in Prüfung", lt_h_merge: "Merge-Reihe", pjw_ms_starten: "M{n} starten",
+    lt_agenten: "Agenten", lt_planer: "Planer", lt_planer_heute: "{a} / {b} $ heute", lt_planer_grenze: "Grenze erreicht · weiter morgen", lt_gegenleser: "Gegenleser", lt_kosten_heute: "{a} $ heute",
+    lt_hintergrund: "Im Hintergrund · {n} von {m}", lt_auftrag: "Auftrag {a}", lt_sitzung: "Sitzung {a}", lt_h_baut: "baut", lt_h_fragt: "fragt nach", lt_h_pruefung: "in Prüfung",
+    lt_h_merge: "Merge-Reihe", pjw_ms_starten: "M{n} starten",
   },
   en: {
     marke: "Agent Management Workbench", suche: "Search everything", g_fuerdich: "Questions", g_arbeit: "Work", g_wissen: "Knowledge", g_betrieb: "Operations",
@@ -3566,8 +3567,9 @@ const TEXTE = {
     amw_rn_ruhig: "Check-in", amw_rn_feinplan: "Detailed planning", amw_rn_feinplan_ms: "Detailed planning", amw_rn_gegenlesen: "Cross-check", amw_rn_gegengelesen: "Cross-check", amw_rn_waechter: "Guard",
     amw_rn_limit_halt: "Weekly limit", amw_rn_limit_weiter: "Weekly limit", amw_rn_wackelt: "Flaky test", amw_rn_lauf_start: "Run", amw_rn_lauf_gruen: "Run", amw_rn_lauf_rot: "Run",
     amw_rn_weckruf: "Wake-up", amw_rn_runde_zehn: "10-min round", amw_rn_faden: "Thread", amw_rn_sonst: "Action", amw_takt_test: "L{l} · test", amw_takt_test_p: "L{l} · test {p} % · {n}/{g}",
-    lt_agenten: "Agents", lt_planer: "Planner", lt_planer_heute: "{a} / {b} $ today", lt_planer_grenze: "Limit reached · continues tomorrow", lt_hintergrund: "In the background · {n} of {m}", lt_auftrag: "Job {a}",
-    lt_sitzung: "Session {a}", lt_h_baut: "building", lt_h_fragt: "asking", lt_h_pruefung: "in review", lt_h_merge: "merge queue", pjw_ms_starten: "Start M{n}",
+    lt_agenten: "Agents", lt_planer: "Planner", lt_planer_heute: "{a} / {b} $ today", lt_planer_grenze: "Limit reached · continues tomorrow", lt_gegenleser: "Counter-reader", lt_kosten_heute: "{a} $ today",
+    lt_hintergrund: "In the background · {n} of {m}", lt_auftrag: "Job {a}", lt_sitzung: "Session {a}", lt_h_baut: "building", lt_h_fragt: "asking", lt_h_pruefung: "in review",
+    lt_h_merge: "merge queue", pjw_ms_starten: "Start M{n}",
   },
 };
 let sprache = "de", spracheGewaehlt = false;      /* gewählt = im Browser gemerkt oder per Adresse – dann gilt die Vorgabe der Installation nicht */
@@ -10955,14 +10957,16 @@ function lsTeamZeilen(x) {
       return zeile("platz" + p.nr, t(pk.motor === "sdk" ? "lt_sitzung" : "lt_auftrag", { a: p.nummer }), { s: t(st), f: st === "lt_h_fragt" ? "b" : "g" },
         pk.bezug || p.nummer, ""); }),
     ...(x.team.kurz || []).map(k => zeile("L" + k.id, k.was.split(" ")[0], { s: t("lt_s_laeuft_seit", { x: lsUhr(k.start_utc) }), f: "g" }, k.bezug, kurzSatz(k.was), "kurz")),
-    ...lsPlanerZeile(x.team.planer, zeile)];
+    ...lsPlanerZeile(x.team.planer, zeile),
+    ...(x.team.gegenleser ? [zeile("gegenleser", t("lt_gegenleser"), { s: t("lt_kosten_heute", { a: lsUsd(x.team.gegenleser, 2) }), f: "" }, "", "", "kurz")] : [])];
   if (PL.length || hinten.length) gruppen.push([kopf, hinten, sperre ? t("lt_grund_" + (sperre.art || sperre.grund)) : ""]);
   return gruppen;
 }
 /* A2532 (Marcel 15:15): die Tagesgrenze der Planer – „3,20 / 5 $ heute“, an der Grenze rot mit Weg zur Frage in „Für dich“ */
+const lsUsd = (n, k) => n == null ? "–" : n.toLocaleString(sprache === "en" ? "en" : "de", { minimumFractionDigits: k, maximumFractionDigits: 2 });
 function lsPlanerZeile(pl, zeile) {
   if (!pl) return [];
-  const usd = (n, k) => n == null ? "–" : n.toLocaleString(sprache === "en" ? "en" : "de", { minimumFractionDigits: k, maximumFractionDigits: 2 });
+  const usd = lsUsd;
   const st = pl.erreicht ? { s: t("lt_planer_grenze"), f: "r" } : { s: t("lt_planer_heute", { a: usd(pl.heute_usd, 2), b: usd(pl.grenze, 0) }), f: "" };
   return [zeile("planer", t("lt_planer"), st, "", pl.erreicht ? t("lt_planer_heute", { a: usd(pl.heute_usd, 2), b: usd(pl.grenze, 0) }) : "",
     "kurz", pl.erreicht && pl.frage ? () => zeige("fuerdich") : null)];
