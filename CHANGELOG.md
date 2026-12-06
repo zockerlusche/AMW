@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.224.0 – 06.12.2026 · Von Hand gelieferte Pakete schließt die AMW selbst ab
+- **Behoben:** Ein Paket, dessen Inhalt schon live ist (z. B. von Hand geliefert), schließt die AMW jetzt selbst ab, statt es noch einmal bündeln zu wollen.
+
 ## 1.223.0 – 06.12.2026 · Agenten fragen nie im Terminal
 - **Verbessert:** Agenten fragen dich nie mehr im Terminal, nur noch unter „Fragen“; fehlt einem Projekt, was die Auslieferung braucht, schlägt die AMW es aus dem Projektordner vor.
 
