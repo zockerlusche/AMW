@@ -120,7 +120,7 @@ def _grob(con, pid, merk):
 def _abnahmen(con, pid, merk):
     from . import planansicht, projektweg, projektweg_seite, tore
     karten = projektweg_seite.abschluss(con, pid, projektweg.freigaben(con, pid))
-    aus, noch_dran = [], set()
+    aus, noch_dran, bei_dir = [], set(), []
     if _mensch_gibt(con, pid, "abschluss"):
         z = planansicht._zustaende(con, pid)
         berichte = {}
@@ -129,6 +129,7 @@ def _abnahmen(con, pid, merk):
         for x in karten:
             if not x["bei_dir"] or x["frei"]:
                 continue
+            bei_dir.append({"bogen": x["bogen"], "nr": x["nr"]})       # A2570: die Abschluss-Zeile sagt „wartet auf dich“
             if x["lage"] != "abnehmbar":
                 noch_dran.add(x["bogen"])                        # niemand holt die Prüfung nach: seine Meldung bleibt stehen
                 continue
@@ -138,6 +139,7 @@ def _abnahmen(con, pid, merk):
             aus.append(_eintrag(("bogen", x["bogen"]), "abnahme", f"M{x['nr']}", x["titel"], "abnehmen", b.get("zeit_utc"),
                                 {"sicht": "projektweg", "schritt": "abschluss", "nr": x["bogen"]}))
     merk["noch_dran"] = noch_dran
+    merk["abnahmen_bei_dir"] = bei_dir
     return aus
 
 
@@ -375,4 +377,5 @@ def sammeln(con, pid):
                 e.setdefault("empfehlung", None)
     liste = lambda p: sorted((e for _, e in p), key=_rang)
     eintraege = liste(oben)
-    return {"eintraege": eintraege, "zahl": len(eintraege), "geparkt": liste(geparkt), "ueberarbeitet": liste(ueber), "fehler": fehler}
+    return {"eintraege": eintraege, "zahl": len(eintraege), "geparkt": liste(geparkt), "ueberarbeitet": liste(ueber), "fehler": fehler,
+            "abnahmen_bei_dir": merk.get("abnahmen_bei_dir") or []}   # A2570: für die Menüzahl Projektweg (Schritt Abschluss)
