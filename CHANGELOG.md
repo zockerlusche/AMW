@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.240.0 – 06.12.2026 · Plan-Freigaben auch online am Handy
+- **Neu:** Plan-Freigaben auch online am Handy
+
 ## 1.239.3 – 06.12.2026 · Der Projektweg bleibt beim Aktualisieren ruhig: Offenes blei
 - **Verbessert:** Der Projektweg bleibt beim Aktualisieren ruhig: Offenes bleibt offen, begonnener Text und das Seitenfenster bleiben stehen.
 
