@@ -321,3 +321,33 @@ class SofortLive(Grund):
 
     def test_wann_sagt_live(self):
         self.assertEqual(ba.wann(self.con, self.pid)["wann"], ba.LIVE)
+
+
+class WartetAufBuendel(Grund):
+    """CCamwTL #41245: A2460 (1.225.0) und A2458 (1.227.0) blieben nach dem Hand-Live offen – grün, Wartegrund stapel:buendel offen, aber
+    nicht unter bz.kandidaten (z. B. ein p-Paket außerhalb der Merge-Reihe). Punkt 7 schließt auch sie ab."""
+
+    def test_gruen_wartet_auf_buendel_ohne_kandidat_wird_fertig(self):
+        from amw import arbeitspaket, wartegrund
+        a = kern.aufgabe_neu(self.con, self.pid, "TL", "Kerne", "CC1")
+        arbeitspaket.setzen(self.con, self.pid, "TL", a, art="p")                              # p-Paket, nie in merge_reihe
+        kopf = self.commit(f"kerne-A{a}", {"lib/k.py": "K = 1\n"})
+        self.pruefung(a, f"kerne-A{a}", kopf, T1)
+        with db.schreiben(self.con):
+            wartegrund.anlegen(self.con, self.pid, "AMW", a, ba.BUENDEL_GRUND)
+        self.assertFalse(self.kandidat(a))
+        self.hand(kopf, "1.2.4")
+        self.runde()
+        z = self.aufgabe(a)
+        self.assertEqual(z["status"], "fertig")
+        self.assertIn("1.2.4", z["zusammenfassung"])
+
+    def test_ohne_wartegrund_und_ohne_kandidat_bleibt(self):
+        from amw import arbeitspaket
+        a = kern.aufgabe_neu(self.con, self.pid, "TL", "Kerne", "CC1")
+        arbeitspaket.setzen(self.con, self.pid, "TL", a, art="p")
+        kopf = self.commit(f"kerne-A{a}", {"lib/k.py": "K = 1\n"})
+        self.pruefung(a, f"kerne-A{a}", kopf, T1)
+        self.hand(kopf, "1.2.4")
+        self.runde()
+        self.assertNotEqual(self.aufgabe(a)["status"], "fertig")                               # nur, wer auf das Bündel wartet
