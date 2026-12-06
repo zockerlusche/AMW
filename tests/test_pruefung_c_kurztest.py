@@ -37,5 +37,27 @@ class PPaketWeg(unittest.TestCase):
             self.assertEqual(w({"regression": VOLL}, "b"), "python -X utf8 -m amw.testlauf --kurz --basis b")
 
 
+from tests import test_waechter as _w  # noqa: E402 – nur Aufbau und Hilfen, nicht die Klasse (sonst liefen ihre Tests hier mit)
+
+
+class NieStartklar(unittest.TestCase):
+    """A2521 (TL #41460 Punkt 4): der Wächter wollte das verworfene A2173 starten. Verworfene, fertige und geparkte Pakete sind
+    nie startklar – weder in der Startfolge noch in pruefen()."""
+    setUp, paket = _w.Waechter.setUp, _w.Waechter.paket                 # nur der Aufbau, nicht die Tests der Wächter-Klasse
+
+    def test_verworfen_fertig_geparkt_nie(self):
+        from amw import db, waechter
+        a, b, c, d = (self.paket(t, bereiche=f"web/{t}/") for t in ("a", "b", "c", "d"))
+        with db.schreiben(self.con):
+            self.con.execute("UPDATE aufgabe SET status = 'verworfen', beleg = 'x' WHERE id = ?", (a,))
+            self.con.execute("UPDATE aufgabe SET status = 'fertig', beleg = 'x' WHERE id = ?", (b,))
+            self.con.execute("UPDATE aufgabe SET einstufung = 'geparkt' WHERE id = ?", (c,))
+        self.assertEqual([x["id"] for x in waechter.reihenfolge(self.con, self.pid)], [d])
+        for aid, wort in ((a, "verworfen"), (b, "fertig"), (c, "geparkt")):
+            r = waechter.pruefen(self.con, self.pid, aid)
+            self.assertFalse(r["ok"])
+            self.assertIn(wort, r["grund"])
+
+
 if __name__ == "__main__":
     unittest.main()

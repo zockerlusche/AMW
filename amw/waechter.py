@@ -262,10 +262,14 @@ def pruefen(con, pid, aid, limit=None):
     """Darf Paket `aid` jetzt starten? {"ok", "regel", "grund", "warten"} – Regel 6 prüft der Starter am Platz (regel6).
     limit: Wochenlimit in Prozent (sonst aus tokenprognose)."""
     from . import abnahme, arbeitspaket, platz
-    a = con.execute("SELECT id, pruefbefehl, dateibereich FROM aufgabe WHERE id = ? AND projekt_id = ?", (aid, pid)).fetchone()
+    a = con.execute("SELECT id, pruefbefehl, dateibereich, status, einstufung FROM aufgabe WHERE id = ? AND projekt_id = ?",
+                    (aid, pid)).fetchone()
     if not a:
         from . import kern
         raise kern.AmwFehler(f"A{aid} gibt es nicht")
+    if a["status"] in ("fertig", "verworfen") or a["einstufung"] == "geparkt":   # A2521 (TL #41460 Punkt 4): nie startklar
+        return {"ok": False, "regel": None, "grund": f"A{aid} ist {'geparkt' if a['einstufung'] == 'geparkt' else a['status']}"
+                                                     " – startet nicht", "warten": False}
     f = arbeitspaket.lesen(con, aid)
     if f["art"] != "p":
         return {"ok": False, "regel": None, "grund": "kein Paket der Art p – der Wächter startet nur p", "warten": False}
@@ -393,7 +397,8 @@ def reihenfolge(con, pid):
         platz = {}
     kandidaten = sorted(con.execute(
         "SELECT a.id, a.titel, a.rang FROM paket k JOIN aufgabe a ON a.id = k.aufgabe_id WHERE a.projekt_id = ? AND k.art = 'p'"
-        " AND k.zustand = 'startklar'", (pid,)).fetchall(),
+        " AND k.zustand = 'startklar' AND a.status NOT IN ('fertig', 'verworfen')"      # A2521: verworfene/fertige/geparkte nie
+        " AND coalesce(a.einstufung, '') <> 'geparkt'", (pid,)).fetchall(),
         key=lambda k: (platz.get(k["id"], 10 ** 9), k["rang"] if k["rang"] is not None else 999999, k["id"]))
     aus = []
     for k in kandidaten:
