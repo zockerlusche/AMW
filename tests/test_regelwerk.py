@@ -13,7 +13,9 @@ class Vorlage(unittest.TestCase):
     def test_beide_sprachen_sind_vollstaendig_und_deckungsgleich(self):
         self.assertEqual(regelwerk.pruefen(), [])
         de = regelwerk.vorlage("de")
-        self.assertEqual([r["nr"] for r in de["regeln"]], [f"G{i}" for i in range(1, 23)] + ["W1", "W2", "W3", "W4"])   # A2518: + G22
+        nrs = [r["nr"] for r in de["regeln"]]                                                  # A2564: G1..Gn lückenlos, dann W1–W4
+        g = [x for x in nrs if x.startswith("G")]
+        self.assertEqual(nrs, [f"G{i}" for i in range(1, len(g) + 1)] + ["W1", "W2", "W3", "W4"])
         self.assertEqual(de["versionen"], {"schema": "MAJOR.MINOR.PATCH", "erste": "0.1.0"})
         self.assertEqual(regelwerk.vorlage("xx")["name"], de["name"])                       # unbekannte Sprache: Deutsch
 
@@ -21,10 +23,11 @@ class Vorlage(unittest.TestCase):
         """Eine „Erfahrung“ steht nur an den Regeln, deren Anlass belegt ist – alle anderen haben ein „Warum“ aus der Regel selbst."""
         de = regelwerk.vorlage("de")
         self.assertEqual([r["nr"] for r in de["regeln"] if "erfahrung" in r], ["G1", "G2", "G4", "G7", "G15", "G17", "G19", "W1", "W4"])
-        self.assertEqual(sum("warum" in r for r in de["regeln"]), 17)                         # A2518: + G22
+        self.assertEqual(sum("warum" in r for r in de["regeln"]), len(de["regeln"]) - 9)       # alle anderen: Warum (A2564)
 
     def test_vorgabe_alle_grundregeln_takt_nur_fuer_chat_leads(self):
-        self.assertEqual(regelwerk.vorgabe(), [f"G{i}" for i in range(1, 23)])
+        g = [r["nr"] for r in regelwerk.vorlage()["regeln"] if r["nr"].startswith("G")]
+        self.assertEqual(regelwerk.vorgabe(), g)                                               # alle Grundregeln (A2564: aus der Vorlage)
         self.assertEqual(regelwerk.vorgabe(lead_chat=True)[-1], "W4")
 
     def test_vorlage_nennt_keine_werkzeuge_und_keine_namen(self):
@@ -53,8 +56,9 @@ class Uebernahme(Grund):
     def test_regeln_beschluss_und_definition_of_done(self):
         erg = regelwerk.uebernehmen(self.con, self.pid, kern.ENTWICKLER, lead_chat=True)
         regeln = self.regeln()
-        self.assertEqual((erg["regeln"], len(regeln), erg["dod"]), (23, 23, True))              # A2518: + G22
-        self.assertEqual([r["vorlage"] for r in regeln], [f"G{i}/7" for i in range(1, 23)] + ["W4/7"])
+        g = regelwerk.vorgabe()                                                                # A2564: Zahlen aus der Vorlage
+        self.assertEqual((erg["regeln"], len(regeln), erg["dod"]), (len(g) + 1, len(g) + 1, True))
+        self.assertEqual([r["vorlage"] for r in regeln], [f"{x}/7" for x in g] + ["W4/7"])
         self.assertEqual({r["beleg"] for r in regeln}, {f"B{erg['beschluss']}"})                # Regeln brauchen einen Beschluss als Quelle
         self.assertTrue(regeln[0]["text"].startswith("Versionen. Jede Auslieferung bekommt eine Version"))
         b = self.con.execute("SELECT stichwort, regel, quelle FROM beschluss WHERE id = ?", (erg["beschluss"],)).fetchone()
@@ -104,7 +108,7 @@ class Uebernahme(Grund):
         regelwerk.uebernehmen(self.con, self.pid, kern.ENTWICKLER, lead_chat=True)
         wissen.release_version(self.con, self.pid, kern.ENTWICKLER, "0.1.0", "Projekt angelegt")
         chef, maler = kern.kontext(self.con, self.pid, "Chef"), kern.kontext(self.con, self.pid, "Maler")
-        self.assertIn("Dein Rhythmus (KR23): Rhythmus für einen Lead, der als Chat arbeitet.", chef)   # A2518: G22 davor
+        self.assertIn(f"Dein Rhythmus (KR{len(regelwerk.vorgabe()) + 1}): Rhythmus für einen Lead, der als Chat arbeitet.", chef)   # nach allen G (A2564)
         self.assertNotIn("Dein Rhythmus", maler)                                                    # nur der Chat-Lead
         for text in (chef, maler):
             self.assertIn("Version: aktuell 0.1.0 · Schema MAJOR.MINOR.PATCH", text)
@@ -123,12 +127,13 @@ class Anlegen(unittest.TestCase):
     def test_neues_projekt_mit_grund_regelwerk(self):
         schritte = assistent.schnell("Neu", lead="Chef", agenten=("A1",), hooks=False, ausgabe=lambda *a: None, lead_chat=True,
                                      regelwerk={"auswahl": None, "texte": {}, "sprache": "de"})
-        self.assertTrue(any("Grund-Regelwerk 7: 23 Regeln übernommen" in s and "Definition of Done" in s for s in schritte), schritte)
+        n = len(regelwerk.vorgabe()) + 1                                                       # alle G + W4 (A2564: aus der Vorlage)
+        self.assertTrue(any(f"Grund-Regelwerk 7: {n} Regeln übernommen" in s and "Definition of Done" in s for s in schritte), schritte)
         self.assertTrue(any("Version 0.1.0 eingetragen" in s for s in schritte), schritte)
         con = db.verbinde()
         self.addCleanup(con.close)
         pid = db.projekt_id(con, "Neu")
-        self.assertEqual(con.execute("SELECT count(*) FROM regel WHERE projekt_id = ? AND vorlage IS NOT NULL", (pid,)).fetchone()[0], 23)   # A2518: 22 G + W4
+        self.assertEqual(con.execute("SELECT count(*) FROM regel WHERE projekt_id = ? AND vorlage IS NOT NULL", (pid,)).fetchone()[0], n)
         self.assertEqual(tuple(con.execute("SELECT art, version, titel FROM release WHERE projekt_id = ?", (pid,)).fetchone()), ("version", "0.1.0", "Projekt angelegt"))
         nochmal = assistent.schnell("Neu", lead="Chef", agenten=("A1",), hooks=False, ausgabe=lambda *a: None, regelwerk={"auswahl": None})
         self.assertFalse(any("Regelwerk" in s for s in nochmal), nochmal)                       # das Projekt gibt es schon: nichts doppelt
@@ -193,8 +198,9 @@ class SchnittstelleUndThemen(Grund):
         from amw import themen
         themen.neu(self.con, self.pid, "Chef", "Planung")                          # Projekt mit Themen: Beschluss braucht eins
         rc, aus = self.cli("regelwerk", "uebernehmen", "alle")
-        self.assertIn("G22 übernommen als KR22", aus)
-        self.assertEqual(len(self.regeln()), 22)                                    # alle G, keine wahlweisen (A2518: + G22)
+        g = regelwerk.vorgabe()                                                        # A2564: aus der Vorlage
+        self.assertIn(f"{g[-1]} übernommen als KR{len(g)}", aus)
+        self.assertEqual(len(self.regeln()), len(g))                                  # alle G, keine wahlweisen
         b = self.con.execute("SELECT thema FROM beschluss WHERE projekt_id = ? ORDER BY id DESC LIMIT 1", (self.pid,)).fetchone()
         self.assertEqual(b["thema"], "Grund-Regelwerk")
         self.assertIn("Alle Grundregeln sind schon übernommen", self.cli("regelwerk", "uebernehmen", "alle")[1])

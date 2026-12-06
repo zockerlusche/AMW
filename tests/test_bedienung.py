@@ -297,16 +297,17 @@ class Seite(Wiederholt, Grund):
         from amw import regelwerk
         self.oeffnen("start", "typeof projektNeuDialog === 'function' && document.querySelector('#team')")
         self.tab.js("projektNeuDialog()")
-        self.warten("document.querySelector('.np-regelwerk summary') && document.querySelectorAll('.np-rw-regel').length === 25")
+        alle, grund = len(regelwerk.vorlage()["regeln"]), len(regelwerk.vorgabe())                # A2564: Zahlen aus der Vorlage
+        self.warten(f"document.querySelector('.np-regelwerk summary') && document.querySelectorAll('.np-rw-regel').length === {alle}")
         self.assertEqual(self.tab.js("[...document.querySelectorAll('#np-regeln option')].map(o => o.value)"), ["grund", "kopie:P", ""])
-        self.assertEqual(self.tab.js("document.querySelector('.np-regelwerk summary').textContent"), "21 von 25 Regeln gewählt – ansehen und anpassen")
+        self.assertEqual(self.tab.js("document.querySelector('.np-regelwerk summary').textContent"), f"{grund} von {alle} Regeln gewählt – ansehen und anpassen")
         self.assertEqual(self.tab.js("[...document.querySelectorAll('.np-rw-regel')].filter(x => !x.querySelector('input').checked).map(x => x.dataset.nr)"),
                          ["W1", "W2", "W3", "W4"])                                              # wahlweise: nicht vorgewählt
         self.tab.js("[...document.querySelectorAll('.dialog input[type=checkbox], dialog input[type=checkbox], .einst input[type=checkbox]')]"
                     ".find(x => !x.closest('.np-regelwerk')).click()")                           # „Lead als Chat“
-        self.warten("document.querySelector('.np-regelwerk summary').textContent.startsWith('22 von 25')")   # die Takt-Regel kommt dazu
+        self.warten(f"document.querySelector('.np-regelwerk summary').textContent.startsWith('{grund + 1} von {alle}')")   # die Takt-Regel kommt dazu
         self.assertTrue(self.tab.js("document.querySelector('.np-rw-regel[data-nr=W4] input').checked"))
-        self.assertEqual(self.tab.js("document.querySelectorAll('.np-rw-regel .gr-warum').length"), 25)      # jede Regel mit Warum oder Erfahrung
+        self.assertEqual(self.tab.js("document.querySelectorAll('.np-rw-regel .gr-warum').length"), alle)      # jede Regel mit Warum oder Erfahrung
         self.tab.js("(() => { const s = document.querySelector('#np-regeln'); s.value = ''; s.dispatchEvent(new Event('change')); })()")
         self.assertEqual(self.tab.js("document.querySelectorAll('.np-rw-regel').length"), 0)                 # „ohne“: keine Liste
         regelwerk.uebernehmen(self.con, self.pid, "Entwickler", auswahl=["G1", "G3"], texte={"G3": "Eigener Weg einer Änderung."})

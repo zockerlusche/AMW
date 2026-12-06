@@ -12,7 +12,7 @@ import time
 import unittest
 from unittest import mock
 
-from amw import aktionen, assistent, db, kern, workbench
+from amw import aktionen, assistent, db, kern, regelwerk, workbench
 
 KONZEPT = """# Konzept Laden
 
@@ -358,7 +358,7 @@ class Ablauf(Rundgang):
         self.dialog_auf()
         self.tab.js("document.querySelector('.npw-ohne-agent').click()")    # A2407: mit Agent geht es auf die Seite „Neues Projekt“
         self.tab.js("document.querySelector('.npw-wahl-k[data-weg=leer]').click()")
-        self.warten("document.querySelectorAll('.np-rw-regel').length === 25")
+        self.warten(f"document.querySelectorAll('.np-rw-regel').length === {len(regelwerk.vorlage()['regeln'])}")   # A2564: aus der Vorlage
         self.assertTrue(self.tab.js("[...document.querySelectorAll('.np-rw-regel')].every(d => d.tagName === 'DETAILS' && !d.open"
                                     " && d.querySelector('summary input[type=checkbox]'))"))
         self.tab.js("document.querySelector('.np-rw-regel[data-nr=W1] summary input').click()")   # Haken setzen klappt nicht auf

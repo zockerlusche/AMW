@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from amw import assistent, db
+from amw import assistent, db, regelwerk
 
 
 class Einrichten(unittest.TestCase):
@@ -49,7 +49,7 @@ class Einrichten(unittest.TestCase):
         con = db.verbinde()
         self.assertEqual(con.execute("SELECT name FROM projekt").fetchone()[0], "Mein Spiel")
         self.assertEqual([r[0] for r in con.execute("SELECT kennung FROM agent ORDER BY id")], ["TL", "CC1"])
-        self.assertEqual(con.execute("SELECT count(*) FROM regel WHERE vorlage IS NOT NULL").fetchone()[0], 22)   # A2518: + G22   # Grund-Regelwerk übernommen
+        self.assertEqual(con.execute("SELECT count(*) FROM regel WHERE vorlage IS NOT NULL").fetchone()[0], len(regelwerk.vorgabe()))   # Grund-Regelwerk übernommen (Zahl aus der Vorlage, A2564)
         self.assertEqual(con.execute("SELECT version FROM release WHERE art = 'version'").fetchone()[0], "0.1.0")
         con.close()
         self.assertIn("Grund-Regelwerk 7: 22 bewährte Regeln", "\n".join(text))
