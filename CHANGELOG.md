@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.235.0 – 06.12.2026 · Ein Mockup zur Abnahme kommt jetzt als Frage mit den Knöpfen
+- **Neu:** Ein Mockup zur Abnahme kommt jetzt als Frage mit den Knöpfen „Abnehmen“ und „Ändern“ zu dir.
+
 ## 1.234.2 – 06.12.2026 · Teil-Prüfbitte bleibt auch über die Bündel-Kopie der Prüfung
 - **Verbessert:** Teil-Prüfbitte bleibt auch über die Bündel-Kopie der Prüfung offen
 
