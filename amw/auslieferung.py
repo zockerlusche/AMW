@@ -661,7 +661,8 @@ class Kette:
         an = kern.lead(self.con, self.pid)
         fertig_liste = ", ".join(f"A{x['aufgabe']}" for x in ok)
         if an and an != self.von:
-            kurz = (f"{version} live" + (f" ({fertig_liste})" if fertig_liste else "") if von_buendel   # A2455: „x.y.z live (A…)“
+            liste = ", ".join(f"A{x}" for x in sorted(x["aufgabe"] for x in ok))
+            kurz = (f"{version} live" + (f" ({liste})" if liste else "") if von_buendel   # A2455: „x.y.z live (A…)“, aufsteigend
                     else f"Version {version} {'veröffentlicht' if sofort else 'fertig (lokal)'} – {v['titel']}")
             with db.schreiben(self.con):
                 kern._posten(self.con, self.pid, "AMW", an, "info", kurz,
