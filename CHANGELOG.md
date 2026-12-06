@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.228.0 – 06.12.2026 · Bündel-Runde jede Minute, Teil-Lieferungen
+- **Verbessert:** Die AMW schaut jede Minute, ob etwas ausgeliefert werden kann; ein Projekt mit kurzem Volltest bündelt sofort; schon gelieferte Pakete erkennt sie am Versions-Tag; ein Teil eines Pakets kann live gehen, ohne dass die Aufgabe als fertig gilt.
+
 ## 1.227.0 – 06.12.2026 · Läufe teilen sich die Kerne
 - **Verbessert:** Schwere Testläufe bekommen beim Start feste Kerne – höchstens die Hälfte der physischen –, sodass zwei nebeneinander passen und keiner den Rechner überbucht; neue Datenbanken legen ihr Schema in einer Übergabe an (Testläufe unter Last schneller).
 
