@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.234.0 – 06.12.2026 · Neue Grundregel G22: rekursiv löschen nur mit festem Pfad od
+- **Neu:** Neue Grundregel G22: rekursiv löschen nur mit festem Pfad oder abgesicherter Variable.
+
 ## 1.233.0 – 06.12.2026 · Neue Meilensteine nur über die Grobplanung
 - **Neu:** Neue Meilensteine nur über die Grobplanung
 
