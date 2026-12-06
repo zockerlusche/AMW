@@ -13,6 +13,7 @@ from tests.test_leitstand_scroll import LADER
 from tests.test_projektweg_seite import demo
 
 ALT = "for (const e of document.querySelectorAll('#inhalt *')) e.__alt = true; true"
+RUHIG = "!document.querySelector('main[aria-hidden]')"                       # kein stiller Neubau mehr unterwegs
 FENSTER = "document.querySelector('#pjw-fenster')"
 FELD = "document.querySelector('.pjw-ms-zeile[data-ms=M2] .pjw-ms-aendern-feld textarea')"
 NEU_AUSSER = """(() => {{ const frei = [...document.querySelectorAll({frei!r})];
@@ -54,12 +55,17 @@ class Grund(Rundgang):
         self.tab.js("document.querySelector('#inhalt').scrollTop = 120; window.scrollTo(0, 120); true")
         self.assertTrue(self.tab.js(LADER))
 
+    def alt(self):
+        """Erst markieren, wenn kein Neubau mehr läuft – sonst ist #inhalt gerade die unsichtbare Kopie."""
+        self.stabil(RUHIG, ruhe=1)
+        self.tab.js(ALT)
+
 
 class ProjektwegTakt(Grund):
     def test_pc_schritt_feld_fenster_und_scroll_bleiben(self):
         self.vorbereiten("pc")
         lage = self.lage()
-        self.tab.js(ALT)
+        self.alt()
         self.takt(self.hinweis("M1 bitte mit Sound"))                                  # eine Änderung an anderer Stelle
         self.warten("[...document.querySelectorAll('#inhalt .pjw-hinweise')].some(h => h.textContent.includes('Sound'))", 10)
         neu = self.tab.js(NEU_AUSSER.format(frei="#inhalt .pjw-hinweise, #inhalt .pjw-bg-platz"))
@@ -79,10 +85,11 @@ class ProjektwegTakt(Grund):
             time.sleep(0.2)
         else:
             self.fail("Hinweis aus dem Feld kam nicht an")
+        self.warten(f"!{FELD}", 10)                                                  # gesendet: das Feld ist weg (A2519)
 
     def test_aenderung_im_fenster_tauscht_nur_das_fenster(self):
         self.vorbereiten("pc")
-        self.tab.js(ALT)
+        self.alt()
         m1 = self.con.execute("SELECT id FROM thema WHERE projekt_id = ? ORDER BY id LIMIT 1", (self.pid,)).fetchone()[0]
 
         def umbenennen():
@@ -102,7 +109,7 @@ class ProjektwegTakt(Grund):
         self.tab.js("document.querySelector('.pjw-hinten .pjw-chip[data-was=verlauf]').click(); true")
         self.warten(f"{FENSTER} && {FENSTER}.querySelector('.pjw-verlauf-liste')")
         self.assertTrue(self.tab.js(LADER))
-        self.tab.js(ALT)
+        self.alt()
         self.takt(self.hinweis("Verlauf bitte weiter zeigen"))
         self.warten("[...document.querySelectorAll('#inhalt .pjw-hinweise')].some(h => h.textContent.includes('weiter zeigen'))", 10)
         self.assertTrue(self.tab.js(f"{FENSTER}.__alt === true && !!{FENSTER}.querySelector('.pjw-verlauf-liste')"))
@@ -111,7 +118,7 @@ class ProjektwegTakt(Grund):
 
     def test_handy_schritt_feld_und_fenster_bleiben(self):
         self.vorbereiten("handy")
-        self.tab.js(ALT)
+        self.alt()
         self.takt(self.hinweis("M1 am Handy"))
         self.warten("[...document.querySelectorAll('#inhalt .pjw-hinweise')].some(h => h.textContent.includes('am Handy'))", 10)
         self.assertTrue(self.tab.js("document.querySelector('.pjw-ast.auf[data-schritt=grob]').__alt === true"))
@@ -132,7 +139,7 @@ class ProjektwegSuche(Grund):
         self.tab.js(f"{{ const f = document.querySelector('.pjw-suche'); f.elements.a.value = 'A{aid}'; f.requestSubmit(); }} true")
         self.warten(f"!!document.querySelector('.pjw-paket.gesucht[data-paket=\"{aid}\"]')", 10)
         self.assertTrue(self.tab.js(LADER))
-        self.tab.js(ALT)
+        self.alt()
 
         def umbenennen():
             with db.schreiben(self.con):
