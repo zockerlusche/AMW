@@ -1880,31 +1880,129 @@ def abschluss_grund(con, pid, aid, neu):
     return f"ausgeliefert über P{r[0]}" if r and r[0] else "Paket fertig"
 
 
-def pruefungen_alt(con, pid, jetzt=None):
-    """A2169 (4): Prüfbitten, die länger als ALT_H Stunden offen sind, meldet die AMW dem Lead einmal je Prüfbitte (eine Meldung je Runde
-    mit allen neuen). Rückgabe: Texte."""
+# --- A2590 (TH163 Endzustand „Reste älter als 24 h meldet sie dem Lead“, Nacharbeit M23) ------------------------------------
+# Ein Rest ist ein offener Eintrag, den die AMW selbst erzeugt hat und dessen Anlass seit mehr als ALT_H Stunden erledigt ist:
+#   P<id>          Prüfbitte, seit über ALT_H h offen (A2169 – geht hier auf),
+#   W<id>          Wartegrund einer Aufgabe, die seit über ALT_H h fertig oder verworfen ist,
+#   N<id>:<an>     Weckruf der AMW (Nachricht von AMW zu einer solchen Aufgabe), beim Empfänger <an> noch nicht erledigt.
+# Einträge mit noch offenem Anlass sind keine Reste. Die AMW meldet sie dem Lead gesammelt (Art, Paket, Alter), jeden Rest nur einmal:
+# das Ereignis REST_MELDUNG {"nachricht", "reste"} merkt, was gemeldet ist (dazu ALT_ART „P<id>“ aus der Zeit vor A2590). Sind alle
+# Reste einer Meldung zu, schließt die AMW die Meldung selbst.
+REST_MELDUNG = "rest_meldung"
+REST_ZEILEN = 40                              # so viele Zeilen je Meldung, der Rest als Zahl
+REST_ARTEN = (("P", "Prüfbitte", "Prüfbitten"), ("W", "Wartegrund", "Wartegründe"), ("N", "Weckruf", "Weckrufe"))
+
+
+def _iso_h(jetzt, h):
+    import time
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(jetzt - h * 3600))
+
+
+def _alter_h(jetzt, utc):
+    import calendar
+    import time
+    try:
+        return max(0, int((jetzt - calendar.timegm(time.strptime(utc[:19], "%Y-%m-%dT%H:%M:%S"))) // 3600))
+    except (TypeError, ValueError):
+        return None
+
+
+def reste(con, pid, jetzt=None):
+    """Die Reste des Projekts, älter als ALT_H: [{"schluessel", "art" (P|W|N), "aufgabe_id", "seit_utc", "alter_h", "text"}]. Nur lesend."""
     import time
     jetzt = jetzt or time.time()
+    grenze = _iso_h(jetzt, ALT_H)
+    aus = []
+    for r in con.execute("SELECT id, aufgabe_id, zweig, sha, bauer, pruefer, angefragt_utc FROM pruefung WHERE projekt_id = ?"
+                         " AND ergebnis = 'offen' AND angefragt_utc <= ? ORDER BY id", (pid, grenze)):
+        aus.append({"schluessel": f"P{r['id']}", "art": "P", "aufgabe_id": r["aufgabe_id"], "seit_utc": r["angefragt_utc"],
+                    "text": f"P{r['id']} {r['zweig']}@{(r['sha'] or '')[:8]} · {r['bauer']} → {r['pruefer']}"})
+    zu = " AND a.status IN ('fertig', 'verworfen') AND coalesce(a.fertig_utc, a.geaendert_utc) <= ?"
+    for r in con.execute("SELECT w.id, w.aufgabe_id, w.art, w.bezug, a.status, coalesce(a.fertig_utc, a.geaendert_utc) AS seit"
+                         " FROM wartegrund w JOIN aufgabe a ON a.id = w.aufgabe_id WHERE w.projekt_id = ? AND w.erledigt_utc IS NULL"
+                         + zu + " ORDER BY w.id", (pid, grenze)):
+        aus.append({"schluessel": f"W{r['id']}", "art": "W", "aufgabe_id": r["aufgabe_id"], "seit_utc": r["seit"],
+                    "text": f"Wartegrund {r['art']} {r['bezug']} (A{r['aufgabe_id']} {r['status']})"})
+    for r in con.execute("SELECT n.id, n.aufgabe_id, n.kurz, e.agent, a.status, coalesce(a.fertig_utc, a.geaendert_utc) AS seit"
+                         " FROM nachricht n JOIN empfang e ON e.nachricht_id = n.id JOIN aufgabe a ON a.id = n.aufgabe_id"
+                         " WHERE n.projekt_id = ? AND n.von = 'AMW' AND e.status != 'erledigt'" + zu + " ORDER BY n.id, e.agent",
+                         (pid, grenze)):
+        aus.append({"schluessel": f"N{r['id']}:{r['agent']}", "art": "N", "aufgabe_id": r["aufgabe_id"], "seit_utc": r["seit"],
+                    "text": f"#{r['id']} an {r['agent']}: {r['kurz'][:80]} (A{r['aufgabe_id']} {r['status']})"})
+    for x in aus:
+        x["alter_h"] = _alter_h(jetzt, x["seit_utc"])
+    return aus
+
+
+def _rest_offen(con, pid, schluessel):
+    """Ist der Rest noch offen (Prüfbitte offen, Wartegrund offen, Weckruf beim Empfänger nicht erledigt)?"""
+    k, _, an = schluessel.partition(":")
+    try:
+        nr = int(k[1:])
+    except ValueError:
+        return False
+    if k[:1] == "P":
+        sql, par = "SELECT 1 FROM pruefung WHERE id = ? AND projekt_id = ? AND ergebnis = 'offen'", (nr, pid)
+    elif k[:1] == "W":
+        sql, par = "SELECT 1 FROM wartegrund WHERE id = ? AND projekt_id = ? AND erledigt_utc IS NULL", (nr, pid)
+    else:
+        sql, par = "SELECT 1 FROM empfang WHERE nachricht_id = ? AND agent = ? AND status != 'erledigt'", (nr, an)
+    return con.execute(sql, par).fetchone() is not None
+
+
+def _rest_meldungen(con, pid):
+    """[(Nachricht, [Schlüssel])] aller Rest-Meldungen des Projekts."""
+    aus = []
+    for (text,) in con.execute("SELECT text FROM plan_ereignis WHERE projekt_id = ? AND art = ? ORDER BY id", (pid, REST_MELDUNG)):
+        try:
+            d = json.loads(text or "{}")
+        except ValueError:
+            continue
+        aus.append((d.get("nachricht"), list(d.get("reste") or [])))
+    return aus
+
+
+def reste_alt(con, pid, jetzt=None):
+    """A2590 (Dienst, je Runde): Rest-Meldungen, deren Reste alle zu sind, schließt die AMW; neue Reste älter als ALT_H meldet sie dem
+    Lead in EINER Meldung (Art, Paket, Alter), jeden Rest nur einmal. Rückgabe: Texte für das Protokoll."""
     lead = kern.lead(con, pid)
     if not lead:
         return []
-    grenze = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(jetzt - ALT_H * 3600))
-    neu = [r for r in con.execute("SELECT p.id, p.zweig, p.sha, p.bauer, p.pruefer, p.aufgabe_id, p.angefragt_utc FROM pruefung p"
-                                  " WHERE p.projekt_id = ? AND p.ergebnis = 'offen' AND p.angefragt_utc <= ? AND NOT EXISTS (SELECT 1 FROM"
-                                  " plan_ereignis e WHERE e.projekt_id = p.projekt_id AND e.art = ? AND e.text = 'P' || p.id) ORDER BY p.id",
-                                  (pid, grenze, ALT_ART))]
+    texte = []
+    meldungen = _rest_meldungen(con, pid)
+    for nid, schluessel in meldungen:                    # die Meldung schließt sich, sobald ihre Reste zu sind
+        if nid and not any(_rest_offen(con, pid, k) for k in schluessel):
+            with db.schreiben(con):
+                n = con.execute("UPDATE empfang SET status = 'erledigt', erledigt_utc = ?, bemerkung = coalesce(bemerkung, ?)"
+                                " WHERE nachricht_id = ? AND status != 'erledigt'",
+                                (db.jetzt(), "von selbst beendet: alle genannten Reste sind zu", nid)).rowcount
+            if n:
+                texte.append(f"Rest-Meldung #{nid} geschlossen")
+    gemeldet = {k for _n, ks in meldungen for k in ks}
+    gemeldet |= {r[0] for r in con.execute("SELECT text FROM plan_ereignis WHERE projekt_id = ? AND art = ?", (pid, ALT_ART))}  # vor A2590
+    neu = [x for x in reste(con, pid, jetzt) if x["schluessel"] not in gemeldet]
     if not neu:
-        return []
+        return texte
+    zahl = {a: sum(1 for x in neu if x["art"] == a) for a, _e, _m in REST_ARTEN}
+    teile = [f"{zahl[a]} {e if zahl[a] == 1 else m}" for a, e, m in REST_ARTEN if zahl[a]]
+    zeilen = [f"{x['text']} · {'A' + str(x['aufgabe_id']) if x['aufgabe_id'] else '–'} · seit {x['seit_utc'][:16].replace('T', ' ')} UTC"
+              + (f" ({x['alter_h']} h)" if x["alter_h"] is not None else "") for x in neu[:REST_ZEILEN]]
+    if len(neu) > REST_ZEILEN:
+        zeilen.append(f"… und {len(neu) - REST_ZEILEN} weitere")
     with db.schreiben(con):
-        for r in neu:
-            db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=ALT_ART, aufgabe_id=r["aufgabe_id"],
-                         text=f"P{r['id']}")
-        zeilen = [f"P{r['id']} · {'A' + str(r['aufgabe_id']) if r['aufgabe_id'] else '–'} · {r['zweig']}@{(r['sha'] or '')[:8]} · {r['bauer']} → {r['pruefer']}"
-                  f" · seit {r['angefragt_utc'][:16].replace('T', ' ')} UTC" for r in neu]
-        kern._posten(con, pid, "AMW", lead, "meldung", f"{len(neu)} Prüfbitte{'n' if len(neu) != 1 else ''} seit über {ALT_H} h offen",
-                     "\n".join(zeilen) + "\n\nNoch gültig? Urteil: amw pruefung gruen|rot <P>. Ist das Paket über einen anderen Stand gegangen,"
-                     " schließt die AMW die Prüfbitte von selbst, sobald die Aufgabe fertig ist oder eine neuere grün wird.")
-    return [f"P{r['id']} seit über {ALT_H} h offen" for r in neu]
+        nid, _ = kern._posten(con, pid, "AMW", lead, "meldung", f"Reste älter als {ALT_H} h: " + ", ".join(teile),
+                              "\n".join(zeilen) + "\n\nZumachen: Prüfbitte – amw pruefung gruen|rot <P> (ist das Paket über einen anderen"
+                              " Stand gegangen, schließt die AMW sie, sobald die Aufgabe fertig ist oder eine neuere grün wird) · Wartegrund –"
+                              " amw aufgabe wartet <A> --erledigt … · Weckruf – der Empfänger: amw erledigt <#>. Sind alle zu, schließt"
+                              " die AMW diese Meldung selbst.")
+        db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=REST_MELDUNG,
+                     text=json.dumps({"nachricht": nid, "reste": [x["schluessel"] for x in neu]}, ensure_ascii=False))
+    return texte + [f"{x['schluessel']} seit über {ALT_H} h offen" for x in neu]
+
+
+def pruefungen_alt(con, pid, jetzt=None):
+    """A2169 (4), seit A2590 Teil von reste_alt: alle Reste (nicht nur Prüfbitten) gesammelt an den Lead."""
+    return reste_alt(con, pid, jetzt)
 
 
 ZURUECK_ART = "pruefung_zurueckgenommen"      # A1917: {"pruefung", "zweig", "sha", "grund", "quelle"} – das GRÜN davor bleibt im Verlauf

@@ -682,12 +682,12 @@ class Dienst:
                             log.info("Konzeptänderung: %s", e)
                     except Exception as e:
                         log.warning("Konzeptänderung P%s: %s: %s", p["id"], type(e).__name__, e)
-                    try:                                                     # A2169: Prüfbitten länger als 24 h offen → einmal an den Lead
+                    try:                                                     # A2590 (A2169): Reste älter als 24 h → einmal an den Lead
                         from . import betrieb as _betrieb
-                        for e in _betrieb.pruefungen_alt(self.con, p["id"]):
-                            log.info("Prüfbitte alt: %s", e)
+                        for e in _betrieb.reste_alt(self.con, p["id"]):
+                            log.info("Reste: %s", e)
                     except Exception as e:
-                        log.warning("Prüfbitte alt: %s: %s", type(e).__name__, e)
+                        log.warning("Reste: %s: %s", type(e).__name__, e)
                     try:                                                     # A2431: fehlt einem Projekt, was ein Bündel braucht → Für dich
                         from . import buendel
                         if p["id"] == self.con.execute("SELECT min(id) FROM projekt").fetchone()[0]:

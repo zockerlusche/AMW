@@ -103,9 +103,9 @@ class Alt(Grund):
         self.bitte(aid=self.andere, zeit=iso(jetzt - 3600))
         self.assertEqual(betrieb.pruefungen_alt(self.con, self.pid, jetzt), [f"P{alt} seit über 24 h offen"])
         m = self.con.execute("SELECT n.kurz, n.text FROM nachricht n JOIN empfang e ON e.nachricht_id = n.id WHERE e.agent = 'TL'"
-                             " AND n.kurz LIKE '%seit über 24 h offen'").fetchone()
-        self.assertEqual(m["kurz"], "1 Prüfbitte seit über 24 h offen")
-        self.assertIn(f"P{alt} · A{self.aid}", m["text"])
+                             " AND n.kurz LIKE 'Reste älter als%'").fetchone()
+        self.assertEqual(m["kurz"], "Reste älter als 24 h: 1 Prüfbitte")                         # seit A2590 gesammelt
+        self.assertIn(f"P{alt} a1@11111111 · CC1 → TL · A{self.aid} · seit", m["text"])
         self.assertEqual(betrieb.pruefungen_alt(self.con, self.pid, jetzt + 3600), [])           # einmal je Prüfbitte
         self.assertEqual(self.an_cc1(), [])                                                       # der Bauer wird nicht geweckt
 
