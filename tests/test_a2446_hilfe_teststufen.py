@@ -9,7 +9,7 @@ import unittest
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FRAGEN = {"de": ("### Wann wird ausgeliefert?", "### Wie geht ein dringender Fix live?", "### Was passiert, wenn der Volltest rot ist?"),
           "en": ("### When does a release go live?", "### How does an urgent fix go live?", "### What happens if the full test fails?")}
-WOERTER = ("buendel_nacht", "02:00", "amw freigabe fix", "ausliefern-buendel")
+WOERTER = ("klick_nacht", "02:00", "amw freigabe fix", "ausliefern-buendel")   # A2467: der Nacht-Volltest auf main statt Nacht-Bündel
 
 
 def lesen(*teile):
@@ -31,7 +31,7 @@ class HilfeTeststufen(unittest.TestCase):
             t = json.dumps(json.loads(lesen("web", "hilfe", f"schwere-laeufe.{spr}.json")), ensure_ascii=False)
             for frage in FRAGEN[spr]:
                 self.assertIn(frage[4:], t, spr)
-            self.assertIn("buendel_nacht", t, spr)
+            self.assertIn("klick_nacht", t, spr)
 
 
 if __name__ == "__main__":

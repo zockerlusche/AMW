@@ -117,7 +117,8 @@ class Einstellungen(Grund):
 
 
 class Hilfe(unittest.TestCase):
-    """CCamwTL #40839: die Hilfe „Wann wird ausgeliefert?“ (A2446) nennt beide Wege – kurzer Volltest sofort, langer nachts – DE/EN, online."""
+    """Die Hilfe „Wann wird ausgeliefert?“ – A2467 (B3010): grün geht in der nächsten Minute live, der Kurztest ist der Beleg; kein
+    Sammelstand bis zur Nacht und keine Wann-Regel mehr – DE/EN, online."""
     FRAGE = {"de": "### Wann wird ausgeliefert?", "en": "### When does a release go live?"}
 
     def abschnitt(self, spr):
@@ -126,14 +127,17 @@ class Hilfe(unittest.TestCase):
             t = f.read()
         return t.split(self.FRAGE[spr], 1)[1].split("\n### ", 1)[0]
 
-    def test_beide_wege_in_beiden_sprachen(self):
-        for spr, nacht in (("de", "Einmal in der Nacht."), ("en", "Once a night.")):
+    def test_gruen_geht_in_der_naechsten_minute_live(self):
+        for spr, worte in (("de", ("nächsten Minute", "Kurztest", "klick_nacht")), ("en", ("next minute", "quick test", "klick_nacht"))):
             a = self.abschnitt(spr)
-            for wort in ("buendel_sofort_min", "10", "buendel_nacht", "02:00"):
+            for wort in worte:
                 self.assertIn(wort, a, (spr, wort))
-            self.assertFalse(a.strip().startswith(nacht), spr)                         # nicht mehr „nur nachts“
+            for alt in ("buendel_sofort_min", "buendel_nacht", "Sammelstand", "pending set"):
+                self.assertNotIn(alt, a, (spr, alt))
 
     def test_online_gebaut(self):
         for spr in ("de", "en"):
             with open(os.path.join(WURZEL, "web", "hilfe", f"schwere-laeufe.{spr}.json"), encoding="utf-8") as f:
-                self.assertIn("buendel_sofort_min", f.read(), spr)
+                t = f.read()
+            self.assertNotIn("buendel_sofort_min", t, spr)
+            self.assertIn("klick_nacht", t, spr)
