@@ -17,7 +17,7 @@ ALT = {"start": ("start", None), "projektweg": ("projektweg", None), "themen": (
        "arbeit": ("projektweg", None), "verlauf": ("projektweg", None), "fragen": ("fuerdich", None), "wissen": ("wissen", None),
        "nachrichten": ("wissen", "Nachrichten"), "teamchat": ("wissen", "Mitlesen"), "dokumente": ("wissen", None), "releases": ("projektweg", None),   # A2012
        "betrieb": ("betrieb", "betrieb:auslieferungen"), "termine": ("betrieb", "termine"), "einstellungen": ("einstellungen", None)}
-MENUE = ["start", "fuerdich", "projektweg", "wissen", "betrieb", "einstellungen"]
+MENUE = ["start", "fuerdich", "projektweg", "ablauf", "wissen", "betrieb", "einstellungen"]   # A2564: + Ablauf (TH156 F12)
 KENNT = "document.querySelector('#inhalt .seitenkopf h1') && zustand.sicht === '%s'"
 LANDET = {"fragen": "fuerdich", "verlauf": "projektweg"}                     # A2371: #fragen → eigene Seite „Für dich“; A2084: #verlauf im Projektweg
 

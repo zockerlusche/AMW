@@ -83,7 +83,7 @@ class Daten(Grund):
             for i, (v, auf) in enumerate([("1.0.0", json.dumps([f"A{a}"])), ("1.0.1", json.dumps([b, c])), ("1.0.2", "")]):
                 db.einfuegen(self.con, "release", projekt_id=self.pid, art="version", version=v, zeit_utc=um(-60 + i), titel=v,
                              eingetragen_von="AMW", aufgaben=auf)
-            self.con.execute("UPDATE aufgabe SET status = 'fertig' WHERE id IN (?, ?, ?)", (a, b, c))
+            self.con.execute("UPDATE aufgabe SET status = 'fertig', beleg = 'abc' WHERE id IN (?, ?, ?)", (a, b, c))
             db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc=um(-1), von="AMW", art="fehlerweg",
                          text=json.dumps({"version": "1.0.1", "grund": "Gesundheits-Check rot", "zurueck": [c], "erledigt": True}))
         g = ablauf_api.gelaufen(self.con, self.pid)
@@ -141,7 +141,7 @@ class Seite(unittest.TestCase):
 
     def test_texte_deutsch_und_englisch(self):
         s = _lesen("skript", "20-ablauf.js") + _lesen("seite.html")
-        schluessel = set(re.findall(r't\("((?:alf|n)_[a-z_]+)"', s)) | set(re.findall(r'data-t="(n_ablauf)"', s))
+        schluessel = set(re.findall(r't\("((?:alf|n)_[a-z_]*[a-z])"', s)) | set(re.findall(r'data-t="(n_ablauf)"', s))
         schluessel |= {"alf_s_" + x for x in ("programmiert", "kurztest", "durchsicht", "live")}
         de, en = (json.loads(_lesen("texte", f"{x}.json")) for x in ("de", "en"))
         self.assertIn("n_ablauf", schluessel)

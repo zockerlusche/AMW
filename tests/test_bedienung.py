@@ -162,8 +162,8 @@ class Seite(Wiederholt, Grund):
                         " return [x.left, x.right, innerWidth]; })()")
         self.assertTrue(r[0] >= 0 and r[1] <= r[2], r)                               # Filter der Aufgaben sichtbar, nicht weggescrollt
         self.tab.js("document.getElementById('mehr').click()")
-        self.warten("document.querySelectorAll('.mehr-liste button').length === 2")              # A2018
-        for x in ("Betrieb", "Einstellungen"):
+        self.warten("document.querySelectorAll('.mehr-liste button').length === 3")              # A2018; A2564: + Ablauf
+        for x in ("Ablauf", "Betrieb", "Einstellungen"):
             self.assertTrue(self.tab.js(f"[...document.querySelectorAll('.mehr-liste button')].some(b => b.textContent.includes({x!r}))"), x)
         self.tab.js("[...document.querySelectorAll('.mehr-liste button')].find(b => b.textContent.includes('Betrieb')).click()")
         self.warten("zustand.sicht === 'betrieb' && document.getElementById('mehr').classList.contains('an')")
