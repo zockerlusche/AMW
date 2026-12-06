@@ -234,6 +234,7 @@ class BuendelNachRot(tt.LaufGrund):
         u = mock.patch.dict(os.environ, {"AMW_DB": os.path.join(self.ordner.name, "amw.db")})
         u.start()
         self.addCleanup(u.stop)
+        os.environ.pop("AMW_LAUF_ENDE", None)       # der Kurztest selbst setzt sie (harte Grenze) – der Bündel-Lauf hier ist ohne Frist (L5896)
         self.con = db.anlegen(os.environ["AMW_DB"])
         self.addCleanup(self.con.close)
         with db.schreiben(self.con):
