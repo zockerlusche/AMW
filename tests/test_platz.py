@@ -212,6 +212,9 @@ class Platz(Grund):
         u = mock.patch.dict(os.environ, {"GIT_CONFIG_GLOBAL": cfg})
         u.start()
         self.addCleanup(u.stop)
+        for k in [k for k in os.environ if k.upper().startswith(("GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_"))
+                  or k.upper() in ("GIT_CONFIG_COUNT", "GIT_CONFIG_NOSYSTEM", "GIT_CONFIG_PARAMETERS")]:
+            del os.environ[k]     # A2575: die git-Umgebung der Prüfung C (core.autocrlf als GIT_CONFIG_KEY_3) überdeckte den Systemwert
         pruefung_c._AUTOCRLF_PROJEKT.clear()
         self.addCleanup(pruefung_c._AUTOCRLF_PROJEKT.clear)
         g(self.repo, "config", "core.autocrlf", "false")
@@ -233,6 +236,15 @@ class Platz(Grund):
         r = subprocess.run(["git", "-C", p["klon"], "diff", "--quiet", "HEAD"], env=arbeiter, capture_output=True, creationflags=OHNE)
         self.assertEqual(r.returncode, 0)
         self.assertFalse(platz.zeilenenden_angleichen(p["klon"], self.repo))                # schon gleich: nichts neu geschrieben
+
+    def test_a2575_a1911_auch_in_der_umgebung_der_pruefung_c(self):
+        """A2575 (TL #42106): In Prüfung C laufen die Tests in der neutralen git-Umgebung (core.autocrlf des Projekts als
+        GIT_CONFIG_KEY_3) – der Test oben blieb dort rot, weil sie den vorgetäuschten Systemwert überdeckte."""
+        from amw import pruefung_c
+        u = mock.patch.dict(os.environ, pruefung_c._umgebung({"daten": self.ordner.name, "autocrlf": "false"}))
+        u.start()
+        self.addCleanup(u.stop)
+        self.test_a1911_klon_mit_zeilenenden_des_projekts()
 
 
 class A1921(Grund):
