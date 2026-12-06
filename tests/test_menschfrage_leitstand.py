@@ -9,6 +9,7 @@ from tests.rundgang import Rundgang
 from tests.test_leitstand_abnahme import FERTIG
 
 ZEILE = "#team [data-k=planer], #team [data-platz=planer]"   # klickbar (data-k) nur mit Frage
+IM_BILD = f"document.querySelector('{ZEILE}').scrollIntoView({{ block: 'center' }})"   # am Handy steht das Team unten
 
 
 class PlanerZeile(Rundgang):
@@ -27,7 +28,7 @@ class PlanerZeile(Rundgang):
         self.assertEqual(self.tab.js(f"document.querySelector('{ZEILE}').querySelector('.st').textContent"), "3,20 / 5 $ heute")
         self.assertFalse(self.tab.js(f"document.querySelector('{ZEILE}').querySelector('.st').classList.contains('r')"))
         for g, t in (("pc", "hell"), ("handy", "dunkel")):
-            self.assertEqual(self.besuchen("start", "a2532-planer-heute", bereit=FERTIG + f" && document.querySelector('{ZEILE}')", g=g, t=t), [])
+            self.assertEqual(self.besuchen("start", "a2532-planer-heute", bereit=FERTIG + f" && document.querySelector('{ZEILE}')", g=g, t=t, tun=IM_BILD, danach="true"), [])
 
     def test_grenze_rot_und_weg_zur_frage(self):
         self.kosten(5.01)
@@ -39,7 +40,7 @@ class PlanerZeile(Rundgang):
         self.assertEqual(self.tab.js(f"document.querySelector('{ZEILE}').querySelector('.st').textContent"), "Grenze erreicht · weiter morgen")
         self.assertTrue(self.tab.js(f"document.querySelector('{ZEILE}').querySelector('.st').classList.contains('r')"))
         for g, t in (("pc", "dunkel"), ("handy", "hell")):
-            self.assertEqual(self.besuchen("start", "a2532-planer-grenze", bereit=FERTIG + f" && document.querySelector('{ZEILE}')", g=g, t=t), [])
+            self.assertEqual(self.besuchen("start", "a2532-planer-grenze", bereit=FERTIG + f" && document.querySelector('{ZEILE}')", g=g, t=t, tun=IM_BILD, danach="true"), [])
         self.groesse("pc")
         self.oeffnen("start", FERTIG + f" && document.querySelector('{ZEILE}')")
         self.tippen(ZEILE)
