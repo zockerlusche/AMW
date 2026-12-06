@@ -95,13 +95,18 @@ class Daten(Grund):
 
     def test_2c_paket_der_taetigkeit_hat_bezug(self):
         kern.agent_neu(self.con, self.pid, "CC7")
-        a = self.paket("Schon fertig")
+        a, f = self.paket("Blockiert"), self.paket("Schon fertig")
         with db.schreiben(self.con):
-            self.con.execute("UPDATE aufgabe SET status = 'fertig', beleg = 'abc1234' WHERE id = ?", (a,))
+            self.con.execute("UPDATE aufgabe SET status = 'blockiert' WHERE id = ?", (a,))
+            self.con.execute("UPDATE aufgabe SET status = 'fertig', beleg = 'abc1234' WHERE id = ?", (f,))
             aid = self.con.execute("SELECT id FROM agent WHERE projekt_id = ? AND kennung = 'CC7'", (self.pid,)).fetchone()[0]
             db.einfuegen(self.con, "sitzung", agent_id=aid, gestartet_utc=db.jetzt(), zustand="aktiv", taetigkeit=f"A{a} · Arbeitsordner wegräumen")
         p = leitstand_amw.team(self.con, self.pid, leitstand_amw._Bezug(self.con, self.pid))["pakete"]
-        self.assertEqual(p[f"A{a}"]["bezug"], f"– › – › A{a}")                         # auch ein fertiges Paket, das die Tätigkeit nennt
+        self.assertEqual(p[f"A{a}"]["bezug"], f"– › – › A{a}")                         # auch ein Paket außerhalb von läuft/wartet, das die Tätigkeit nennt
+        with db.schreiben(self.con):
+            self.con.execute("UPDATE sitzung SET taetigkeit = ? WHERE agent_id = ?", (f"A{f} · schon fertig", aid))
+        p = leitstand_amw.team(self.con, self.pid, leitstand_amw._Bezug(self.con, self.pid))["pakete"]
+        self.assertNotIn(f"A{f}", p)                                                    # A2533 (Marcel): ein fertiges nie – die Notiz zählt nicht
 
     def test_2_geparkt_ist_keine_arbeit(self):
         kern.agent_neu(self.con, self.pid, "CC8")
