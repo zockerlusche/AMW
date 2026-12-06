@@ -129,7 +129,7 @@
   ],
   [
    "Wann wird ausgeliefert?",
-   "Einmal in der Nacht. Tagsüber sammeln sich die geprüften Pakete (grüne Prüfung und Merge-OK) im Sammelstand – ohne Volltest. Zur eingestellten Uhrzeit (Projekt-Einstellung `buendel_nacht`, Vorgabe 02:00) setzt die AMW sie zu einem Bündel zusammen, rechnet den Volltest mit allen Klick-Tests und liefert bei Grün aus. Verpasst der PC die Uhrzeit, holt sie es innerhalb von 4 Stunden nach; sonst wartet das Bündel auf die nächste Nacht. Uhrzeit ändern: `amw projekt einstellen buendel_nacht=03:00`. Ein Bündel von Hand startest nur du (`amw paket ausliefern-buendel --von Entwickler`); Agenten und Lead können es nicht."
+   "Das hängt davon ab, wie lange der Volltest des Projekts braucht. Ist er kurz – die letzten grünen Volltests brauchten im Mittel höchstens so viele Minuten wie die Projekt-Einstellung `buendel_sofort_min` (Vorgabe 10; ohne Messung gilt er als kurz) –, bündelt die AMW sofort, sobald ein Paket bereit ist, auch tagsüber. Ist er länger (die AMW selbst braucht rund 50 Minuten), einmal in der Nacht: Tagsüber sammeln sich die geprüften Pakete (grüne Prüfung und Merge-OK) im Sammelstand – ohne Volltest. Zur eingestellten Uhrzeit (Projekt-Einstellung `buendel_nacht`, Vorgabe 02:00) setzt die AMW sie zu einem Bündel zusammen, rechnet den Volltest mit allen Klick-Tests und liefert bei Grün aus. Verpasst der PC die Uhrzeit, holt sie es innerhalb von 4 Stunden nach; sonst wartet das Bündel auf die nächste Nacht. Uhrzeit ändern: `amw projekt einstellen buendel_nacht=03:00`. Ein Bündel von Hand startest nur du (`amw paket ausliefern-buendel --von Entwickler`); Agenten und Lead können es nicht."
   ],
   [
    "Wie geht ein dringender Fix live?",

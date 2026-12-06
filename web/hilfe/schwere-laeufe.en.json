@@ -129,7 +129,7 @@
   ],
   [
    "When does a release go live?",
-   "Once a night. During the day, reviewed packages (green review and merge OK) collect in the pending set – without a full test. At the set time (project setting `buendel_nacht`, default 02:00) AMW puts them together into a bundle, runs the full test with all click tests and releases it if green. If the PC misses that time, AMW catches up within 4 hours; otherwise the bundle waits for the next night. Change the time: `amw projekt einstellen buendel_nacht=03:00`. Only you can start a bundle by hand (`amw paket ausliefern-buendel --von Entwickler`); agents and the lead cannot."
+   "It depends on how long the project's full test takes. If it is short – the last green full tests took on average at most as many minutes as the project setting `buendel_sofort_min` (default 10; without a measurement it counts as short) –, AMW bundles right away as soon as a package is ready, also during the day. If it takes longer (AMW itself needs about 50 minutes), once a night: during the day, reviewed packages (green review and merge OK) collect in the pending set – without a full test. At the set time (project setting `buendel_nacht`, default 02:00) AMW puts them together into a bundle, runs the full test with all click tests and releases it if green. If the PC misses that time, AMW catches up within 4 hours; otherwise the bundle waits for the next night. Change the time: `amw projekt einstellen buendel_nacht=03:00`. Only you can start a bundle by hand (`amw paket ausliefern-buendel --von Entwickler`); agents and the lead cannot."
   ],
   [
    "How does an urgent fix go live?",
