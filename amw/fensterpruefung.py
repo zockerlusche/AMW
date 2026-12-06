@@ -111,16 +111,11 @@ def _freier_port():
         return s.getsockname()[1]
 
 
-KURZTEST = "python -X utf8 -m amw.testlauf --kurz --basis {basis}"
-
-
 def regression(ab, basis):
-    """A2468 (B3010, D3038): der Rückschritt-Test der Prüfung C – im Projekt AMW ohne eigene Einstellung der Kurztest dieser Änderung
-    gegen den merge-base statt der festen Auswahl (pruefung_c.REGRESSION); ein eigener regression_befehl bleibt, „aus“ bleibt aus."""
+    """A2468 (B3010, D3038): der Rückschritt-Test der Prüfung C gegen den merge-base – A2521: dieselbe Regel wie für p-Pakete
+    (pruefung_c.regression_fuer)."""
     from . import pruefung_c
-    if ab.get("regression") == pruefung_c.REGRESSION and basis:
-        return KURZTEST.format(basis=basis)
-    return ab.get("regression")
+    return pruefung_c.regression_fuer(ab, basis)
 
 
 def pruefen(con, pid, aid, zweig, kopf) -> dict:

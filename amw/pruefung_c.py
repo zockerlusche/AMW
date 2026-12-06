@@ -26,6 +26,23 @@ from . import abnahme
 # nicht je Paket wählbar (§6a.3.4): kurz, ohne Fenster, ohne Netz. A1919/A1920 (TH160 F2): je Projekt (regression_befehl);
 # ohne Einstellung gilt diese Kurzsuite nur für das Projekt, das die AMW selbst ist (ist_amw), andere Projekte ohne
 REGRESSION = "python -X utf8 -m unittest tests.test_abschotten tests.test_live_schutz tests.test_abnahme tests.test_hilfen"
+KURZTEST = "python -X utf8 -m amw.testlauf --kurz --basis {basis}"
+VOLLER_TESTLAUF = re.compile(r"-m\s+amw\.testlauf\b")
+
+
+def regression_fuer(ab, basis):
+    """A2468 Punkt 12, A2521 (CCamwTL #41649): der Rückschritt-Test der Prüfung C – für p-Pakete (Disponent) und Fenster-Pakete gleich.
+    Die feste Auswahl (REGRESSION) und ein voller amw.testlauf (regression_befehl des Projekts AMW) werden zum Kurztest dieser Änderung
+    gegen die Basis – sonst rechnete die Prüfung 310 Module bis zur Frist (A2514/A2515). Ein Kurztest und andere eigene Befehle
+    bleiben, „aus“ (None) bleibt aus, ohne Basis wie bisher."""
+    r = ab.get("regression")
+    if not r or not basis:
+        return r
+    if r == REGRESSION or (VOLLER_TESTLAUF.search(r) and "--kurz" not in r):
+        return KURZTEST.format(basis=basis)
+    return r
+
+
 OHNE_REGRESSION = "ohne Rückschritt-Tests geprüft (für dieses Projekt keine eingestellt: amw projekt einstellen regression_befehl=…)"
 AUS_REGRESSION = "ohne Rückschritt-Tests geprüft (für dieses Projekt ausgeschaltet: regression_befehl=aus)"
 
