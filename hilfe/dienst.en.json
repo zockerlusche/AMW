@@ -25,7 +25,12 @@
   },
   {
    "titel": "Daily backup",
-   "text": "Once a day from 03:00 the service backs up the database and the document store into the folder *tagessicherungen* next to the database – not while a heavy run or a full test run is going (then afterwards). The last 7 are kept; older ones are moved to the archive folder (Settings › This PC), nothing is deleted. If the archive folder is missing or too full, nothing is moved and you and the lead get a message. Operations › Backups shows “last … · next … · 7 kept”. Backups made before changes are not affected.",
+   "text": "Once a day from 03:00 the service backs up the database and the document store into the folder *tagessicherungen* next to the database – not while a heavy run or a full test run is going (then afterwards). Everything from the last 7 days is kept; of the older ones, the newest of each calendar week goes to the archive folder (Settings › This PC) and stays there for 2 months, the rest is deleted. The same rule applies to the backups made before changes next to the database. If the archive folder is missing or too full, nothing is moved or deleted and you and the lead get a message. Operations › Backups shows “last … · next … · 7 days kept”.",
+   "bilder": []
+  },
+  {
+   "titel": "Clean-up",
+   "text": "Once a day the service removes temporary data that the AMW or an agent created: working copies of finished packages, old detached attempts, old base and batch copies, run outputs older than 7 days, old maps and the Claude folders of finished sessions. Anything in use is never touched: the branch of an open package, a folder with a run in the last 24 hours, an agent's working folder. On a PC this only starts after approval; until then the lead gets the list. View: `amw rechner aufraeumen`; approve (lead or you): `amw rechner aufraeumen --freigeben`.",
    "bilder": []
   }
  ],
