@@ -114,6 +114,10 @@
    "A choice question in the terminal stops the session, and AMW does not see it. So Claude Code's question tool is blocked in every folder AMW sets up (also in folders set up earlier – on the agent's next start). Questions to you always come through “For you”."
   ],
   [
+   "Release route and health check?",
+   "Under “Release route” you set who releases (as today the lead – or AMW itself) and when AMW publishes (at the milestone or on every release). Optionally add a release command that goes live after the tag, e.g. uploads a site; empty means live is main with a tag. “After release” holds the health check – a command that shows whether the project works (e.g. “Does the game start?”) – and whether AMW reverts a package at once when the check fails (default: no, the agent decides first, with a deadline). AMW suggests the values from your files and runs the health check once in the project folder (never in the existing material); the result is shown with the suggestion, and “Accept” makes it count."
+  ],
+  [
    "Large images in the existing files?",
    "The agent looks at images over 1.5 MB in a reduced size. For that the service uses the Pillow library (source: PyPI, licence MIT-CMU/HPND) if it is installed in the service's Python. Without it, such images stay “listed only”."
   ],
