@@ -444,6 +444,21 @@ def _letzte_auslieferung(con, pid):
     return r[0] if r else None
 
 
+def _wartet_auf_buendel(con, pid):
+    """A2467 (CCamwTL #41245): grüne Aufgaben, die still auf das Bündel warten (Wartegrund stapel:buendel offen), auch wenn kandidaten()
+    sie nicht liefert (p-Paket außerhalb der Merge-Reihe: A2460, A2458) – Stand ist ihre jüngste grüne Prüfung."""
+    from . import buendel_zusammensetzen as bz, wartegrund
+    art, bezug = wartegrund.bezug_lesen(con, pid, BUENDEL_GRUND)
+    aus = []
+    for (aid,) in con.execute("SELECT DISTINCT w.aufgabe_id FROM wartegrund w JOIN aufgabe a ON a.id = w.aufgabe_id WHERE w.projekt_id = ?"
+                              " AND w.art = ? AND w.bezug = ? AND w.erledigt_utc IS NULL AND a.status NOT IN ('fertig', 'verworfen')"
+                              " ORDER BY w.aufgabe_id", (pid, art, bezug)):
+        g = bz._gruen(con, pid, aid)
+        if g and g["sha"]:
+            aus.append({"id": aid, "kopf": g["sha"], "zweig": g["zweig"], "art": "fenster"})
+    return aus
+
+
 def von_hand_abschliessen(con, pid):
     """A2462 Punkt 7 (B3010): ein grünes Paket, dessen Inhalt schon in main steht – von Hand geliefert, als Kopie mit anderen SHAs
     (1.221.0: A2455, A2459) –, schließt die AMW als fertig ab: Beleg = Release-Commit, Version aus dem Tag. Sonst bliebe es Kandidat,
@@ -454,7 +469,9 @@ def von_hand_abschliessen(con, pid):
     if not repo:
         return []
     fertig, teile = [], []
-    for p in bz.kandidaten(con, pid):
+    liste = bz.kandidaten(con, pid)
+    liste += [p for p in _wartet_auf_buendel(con, pid) if p["id"] not in {x["id"] for x in liste}]   # CCamwTL #41245
+    for p in liste:
         a = con.execute("SELECT status FROM aufgabe WHERE id = ?", (p["id"],)).fetchone()
         if not a or a["status"] in ("fertig", "verworfen"):
             continue                                                     # fertig, nie ausgeliefert (A2292): nicht hier
@@ -789,7 +806,7 @@ class Lauf:
         nrn = set()
         for p in r["drin"]:
             try:
-                nrn.add(int(nummern.nr(self.con, self.pid, "A", p["id"])))
+                nrn.add(int(str(nummern.nr(self.con, self.pid, "A", p["id"]))))
             except (kern.AmwFehler, TypeError, ValueError):
                 nrn.add(p["id"])
         ordner = os.path.join(self.ziel, "tests")
@@ -938,7 +955,8 @@ class Lauf:
         """A2467: je geliefertem Paket der grüne Kurztest auf genau seinem Stand – alle da: die Lauf-Nummern, sonst None."""
         from . import betrieb
         ids = [betrieb.kurztest_gruen(self.con, self.pid, p["kopf"]) for p in r["drin"]]
-        return sorted(set(ids)) if ids and all(ids) else None
+        da = [int(x) for x in ids if x]
+        return sorted(set(da)) if ids and len(da) == len(ids) else None
 
     def gruen(self, stand, lid, kurz=None):
         from . import buendel

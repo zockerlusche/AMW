@@ -126,8 +126,7 @@ const lsUhrSek = iso => new Date(iso).toLocaleTimeString(gebiet(), { hour: "2-di
    zählt die Gesamtläufe dieser Version (a.versuche), die früheren stehen im Tooltip. Ausgeliefert oder abgebrochen bleibt stehen, bis
    die nächste Bündel-Runde wartet („Start 2/4“, dahinter leere Glieder). */
 function lsWann(w) {
-  if (w.wann === "sofort") return " · " + (w.volltest_min == null ? t("amw_k_sofort_neu") : t("amw_k_sofort", { x: w.volltest_min }));
-  return w.wann === "nacht" && w.nacht ? " · " + t("amw_k_nachts", { x: w.nacht }) : "";
+  return w.wann === "live" ? " · " + t("amw_k_live") : "";     /* A2467 (B3010 Punkt 1): grün geht in der nächsten Runde live */
 }
 /* A2456 (A2433 Punkt 5/6): das Glied „Start“ beim Sammeln – wie viele, wie viele fehlen, wann; der Tooltip nennt welche und bis wann */
 function lsSammelt(w) {
@@ -136,8 +135,8 @@ function lsSammelt(w) {
 }
 function lsSammeltTip(w) {
   const A = x => "A" + x;
-  return [(w.pakete || []).map(x => "✓ " + A(x)).join(" ") || null, (w.fehlen || []).length ? t("amw_tip_fehlen", { x: w.fehlen.map(A).join(", ") }) : null,
-    w.wann === "nacht" && w.nacht ? t("amw_tip_spaetestens", { x: w.nacht }) : null].filter(Boolean).join(" · ");
+  return [(w.pakete || []).map(x => "✓ " + A(x)).join(" ") || null,
+    (w.fehlen || []).length ? t("amw_tip_fehlen", { x: w.fehlen.map(A).join(", ") }) : null].filter(Boolean).join(" · ");
 }
 
 function lsAmwKette(a) {
