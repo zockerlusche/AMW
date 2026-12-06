@@ -168,6 +168,7 @@ def fein(con, pid, freigaben):
     warten = delta_start.wartende(con, pid)                  # A2080: aus einer freigegebenen Änderung, noch nicht gestartet
     frei = {f["bogen"]: f["frei"] for f in freigaben["fein"]}
     entwuerfe = feinplanung._ereignisse(con, pid, feinplanung.ENTWURF)
+    z = planansicht._zustaende(con, pid)
     aus = []
     for b in _meilensteine(con, pid):
         pakete = _pakete(con, pid, b["id"])
@@ -178,6 +179,7 @@ def fein(con, pid, freigaben):
             continue
         aus.append({"bogen": b["id"], "nr": b["nr"], "titel": b["titel"], "status": b["status"], "ziel": b["ziel"],
                     "abnahme": b["abnahme"], "frei": bool(frei.get(b["id"])), "laeuft": laeuft, "pakete": pakete,
+                    "ms_frei": bool((z.get((b["id"], "grob")) or {}).get("an")),   # A2569 (6): ist der Meilenstein selbst (grob) frei?
                     "fehler": ([fehler] if isinstance(fehler, str) else list(fehler)) if fehler else None,
                     "gruende": planfunde.deuten(con, pid, fehler) if fehler else [],          # A2076: in Menschensprache
                     "fassung": letzter.get("fassung") if letzter else None,
@@ -337,6 +339,43 @@ def _fein_wirklich_fertig(con, pid, schritte, f, ich):
     wartet = any(m["status"] == "geplant" and m.get("pakete") and not m.get("frei") for m in alle)
     wer = projektweg._freigebende(con, pid, "plan") if wartet else projektweg._lead(con, pid)
     x.update(zustand="dran", zeichen=projektweg.ZEICHEN["dran"], wer=wer, bei_dir=ich in wer)
+
+
+MS_VERWERFEN_PAKETE = ("ohne", "mit")
+
+
+def meilenstein_verwerfen(con, pid, von, bid, grund, pakete="ohne"):
+    """A2569 (7, TL #41367): „Meilenstein verwerfen“ an der Zeile im Projektweg – nur der Mensch, mit Grund. Die offenen Pakete gehen
+    ohne Meilenstein weiter („ohne“) oder werden mit ihm verworfen („mit“; ein laufendes Paket verwirft die Seite nicht – dann „ohne“).
+    {"meilenstein", "pakete": [A…], "wie"}"""
+    from . import db, meilensteine, planung
+    if von != kern.ENTWICKLER:
+        raise kern.AmwFehler("Einen Meilenstein verwirft nur der Mensch")
+    grund = " ".join(str(grund or "").split())
+    if not grund:
+        raise kern.AmwFehler("Ohne Grund wird kein Meilenstein verworfen")
+    if pakete not in MS_VERWERFEN_PAKETE:
+        raise kern.AmwFehler("Pakete: ohne | mit")
+    b = planung.bogen_zeile(con, pid, bid)
+    m = meilensteine.name(con, bid)
+    if b["status"] not in ("geplant", "aktiv"):
+        raise kern.AmwFehler(f"{m} ist {b['status']}")
+    offen = con.execute("SELECT id, status FROM aufgabe WHERE bogen_id = ? AND status NOT IN ('fertig', 'verworfen') ORDER BY id",
+                        (bid,)).fetchall()
+    if pakete == "mit" and (laeuft := [f"A{r['id']}" for r in offen if r["status"] == "laeuft"]):
+        raise kern.AmwFehler(f"{', '.join(laeuft)} läuft gerade – mit dem Meilenstein verwerfen geht dann nicht; „ohne Meilenstein weiter“ wählen")
+    if pakete == "mit":
+        for r in offen:
+            kern.aufgabe_status(con, pid, von, r["id"], "verwerfen", beleg=f"{m} verworfen: {grund}", automatik=True)
+    else:
+        with db.schreiben(con):
+            for r in offen:
+                con.execute("UPDATE aufgabe SET bogen_id = NULL, geaendert_utc = ? WHERE id = ?", (db.jetzt(), r["id"]))
+                planung._log(con, pid, von, "aufgabe_bogen", f"{bid} → –", aufgabe_id=r["id"])   # wie schritt_setzen (workbench liest „<bogen> → …“)
+    planung.bogen_status(con, pid, von, bid, "verworfen")
+    with db.schreiben(con):
+        planung._log(con, pid, von, "bogen_verworfen", grund, bogen_id=bid)
+    return {"meilenstein": m, "pakete": [f"A{r['id']}" for r in offen], "wie": pakete}
 
 
 def pruefung_starten(con, pid, von, bid):

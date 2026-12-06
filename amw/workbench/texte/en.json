@@ -3699,5 +3699,14 @@
   "lt_h_fragt": "asking",
   "lt_h_pruefung": "in review",
   "lt_h_merge": "merge queue",
-  "pjw_ms_starten": "Start M{n}"
+  "pjw_ms_starten": "Start M{n}",
+  "pjw_ms_plan_starten": "Approve and start M{n} with its plan",
+  "pjw_ms_verwerfen": "Discard M{n} …",
+  "pjw_ms_verwerfen_ph": "Reason – why is M{n} dropped?",
+  "pjw_ms_verwerfen_offen": "Open packages: {x}",
+  "pjw_ms_verwerfen_ohne": "continue without milestone",
+  "pjw_ms_verwerfen_mit": "discard with it",
+  "pjw_ms_verwerfen_los": "Discard",
+  "pjw_ms_verwerfen_frage": "Discard M{n}? This cannot be undone.",
+  "pjw_ok_ms_verworfen": "M{n} is discarded."
 }

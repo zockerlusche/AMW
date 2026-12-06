@@ -953,7 +953,7 @@ class SeiteUebernahme(Rundgang):
 
     def test_verlauf_und_mehr(self):
         self.oeffnen("projektweg", "document.querySelector('.pjw-schritt')")
-        self.tab.js("zustand.pwSicht = 2; zustand.pwOffen = true; zeige('projektweg', true)")
+        self.tab.js("zustand.pwSicht = 3; zustand.pwOffen = true; zeige('projektweg', true)")   # A2569 (9): der laufende Meilenstein steht unter Umsetzung
         self.warten("document.querySelector('.pjw-paket')")
         self.tab.js("document.querySelector('.pjw-paket').click(); 1")
         self.warten("document.querySelector('#pjw-fenster .pjw-mehr')")

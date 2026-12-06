@@ -246,3 +246,9 @@
   .pjw-ums-kopf .pjw-status, .pjw-ums-kopf .pjw-ums-zahl { grid-column: 2 / -1; }
   .pjw-suche { justify-content: stretch; } .pjw-suche input { flex: 1; width: auto; }
 }
+/* A2569 (7): Meilenstein verwerfen an der Zeile – ruhig am Ende, aufgeklappt mit Grund und Wahl für die offenen Pakete */
+.pjw-ms-verwerfen { display: flex; justify-content: flex-end; }
+.pjw-ms-verwerfen.offen { flex-direction: column; align-items: stretch; gap: 8px; padding-top: 10px; border-top: 1px solid var(--linie); }
+.pjw-vw-pakete { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; }
+.pjw-vw-pakete > .leise { flex-basis: 100%; overflow-wrap: anywhere; }
+.pjw-vw-wahl { display: inline-flex; gap: 4px; align-items: center; cursor: pointer; }

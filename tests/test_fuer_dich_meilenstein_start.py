@@ -194,6 +194,9 @@ class Seite(Rundgang):
     def plan_knopf(self):
         return KNOPF.format(text=f"Plan {self.m} freigeben und starten")
 
+    def ms_plan_knopf(self):
+        return KNOPF.format(text=f"{self.m} und Plan freigeben und starten")   # A2569 (6): Meilenstein noch nicht frei – ein Knopf für beides
+
     def start_knopf(self):
         return KNOPF.format(text=f"{self.m} starten")                         # A2389: pjw_ms_starten
 
@@ -202,7 +205,7 @@ class Seite(Rundgang):
         und starten“ (mit „Überarbeiten“ samt Hinweis statt „Zurück mit Grund“); ist er frei, aber nicht gestartet, „M<n> starten“
         (/api/meilenstein/ms-starten) – ein Klick startet ihn."""
         feinplanung_oeffnen(self, self.b)
-        self.warten(self.plan_knopf())
+        self.warten(self.ms_plan_knopf())                                          # A2569 (6): vorher „Plan … freigeben und starten“ – Fehler beim Klick
         self.assertTrue(self.tab.js("[...document.querySelectorAll('.pjw-ansicht button')].some(b => b.textContent === t('pjw_ms_aendern'))"))
         self.assertIn("Anmelden", self.tab.js("document.querySelector('.pjw-ansicht').textContent"))
         planansicht.freigeben(self.con, self.pid, MENSCH, self.b, "grob")       # beide frei, noch nicht gestartet
@@ -210,6 +213,7 @@ class Seite(Rundgang):
         self.tab.js(FEIN.format(b=self.b))
         self.warten(self.start_knopf())
         self.assertIsNone(self.tab.js(self.plan_knopf()))
+        self.assertIsNone(self.tab.js(self.ms_plan_knopf()))
         self.tab.js(self.start_knopf() + ".click()")
         self.warten(f"!{self.start_knopf()}")
         self.con.commit()
@@ -218,8 +222,8 @@ class Seite(Rundgang):
     def test_handy_text_volle_breite(self):
         self.groesse("handy")                                                      # L4952: ohne Umbruch stand der Text einen Buchstaben breit
         feinplanung_oeffnen(self, self.b)                                          # A2389: der Knopf im Projektweg
-        self.warten(self.plan_knopf())
-        r = self.tab.js(f"(() => {{ const x = {self.plan_knopf()}.getBoundingClientRect(); return [x.width, x.right, innerWidth]; }})()")
+        self.warten(self.ms_plan_knopf())                                          # A2569 (6)
+        r = self.tab.js(f"(() => {{ const x = {self.ms_plan_knopf()}.getBoundingClientRect(); return [x.width, x.right, innerWidth]; }})()")
         self.assertGreater(r[0], 100)
         self.assertLessEqual(r[1], r[2])
 

@@ -508,15 +508,39 @@ function pwFein(d) {
   if (!f.meilensteine.length) return teile.concat(teile.length ? [] : [el("div", { class: "leer" }, t("pjw_f_leer"))]);
   const ohne = (f.ohne_plan || []).map(m => ({ ...m, ohne: true, pakete: [], start_fehlt: [], gruende: [] }));   /* A2408: offen, noch ohne Feinplan */
   const alle = [...f.meilensteine, ...ohne].sort((a, b) => a.nr - b.nr);
-  const offen = alle.filter(m => m.status !== "fertig");                             /* A2061: fertige Meilensteine nicht in der Auswahl */
-  const mitPlan = f.meilensteine.filter(m => m.status !== "fertig");
-  const gew = zustand.pwFeinZu ? null : (alle.find(m => m.bogen === zustand.pwMs) || pwFeinOffen(d) || f.meilensteine.find(m => m.laeuft) || mitPlan.at(-1) || f.meilensteine.at(-1));
+  /* A2569 (9, TH179 F5 Projektweg 6): nur, was in der Feinplanung wartet – geplante Meilensteine (Plan wartet auf das Ja, oder der Planer
+     zerlegt noch). Laufende und fertige stehen unter Umsetzung bzw. Abschluss (vorher standen M12–M26 „läuft“ auch hier). */
+  const offen = alle.filter(m => m.status === "geplant");
+  const gew = zustand.pwFeinZu ? null : (offen.find(m => m.bogen === zustand.pwMs) || offen.find(m => m === pwFeinOffen(d)) || offen.find(m => m.laeuft) || offen[0]);
   /* A2408 Teil 4 (B27 b, B28 h): je offenem Meilenstein eine Zeile – kein Chip-Menü darüber; der wartende ist offen, an der Zeile
      „Plan freigeben und starten“ (Einzelfreigabe) und „ändern …“ (Hinweis an den Feinplaner, neue Fassung). */
-  const zeilen = gew && !offen.includes(gew) ? [...offen, gew] : offen.length ? offen : f.meilensteine.slice(-1);
-  teile.push(el("div", { class: "pjw-liste pjw-fein-liste" }, zeilen.map(m => pwFeinZeile(d, m, m === gew, lead, od))));
+  if (offen.length) teile.push(el("div", { class: "pjw-liste pjw-fein-liste" }, offen.map(m => pwFeinZeile(d, m, m === gew, lead, od))));
   teile.push(...pwFragenIn(d, 2).map(pwFrage));
   return teile;
+}
+/* A2569 (7, TL #41367): „Meilenstein verwerfen“ an der Zeile – nur der Mensch am PC, mit Grund. Die offenen Pakete stehen da und gehen
+   ohne Meilenstein weiter (Vorgabe) oder werden mit verworfen; vor dem Senden eine Rückfrage. */
+function pwMsVerwerfen(m) {
+  if (API || !["geplant", "aktiv"].includes(m.status)) return null;
+  if (zustand.pwVerwerfen !== m.bogen)
+    return el("div", { class: "pjw-ms-verwerfen" }, el("button", { type: "button", class: "klein-knopf pjw-ms-verwerfen-auf",
+      onclick: () => { zustand.pwVerwerfen = m.bogen; pwStand = null; zeige("projektweg", true); } }, t("pjw_ms_verwerfen", { n: m.nr })));
+  const offen = (m.pakete || []).filter(p => !["fertig", "verworfen"].includes(p.status));
+  const id = "pjw-vw-" + m.bogen, name = "pjw-vw-wie-" + m.bogen;
+  const wahl = (wert, text) => el("label", { class: "pjw-vw-wahl" }, el("input", { type: "radio", name, value: wert, checked: wert === "ohne" ? true : null }), " ", text);
+  return el("div", { class: "pjw-ms-verwerfen offen" },
+    el("textarea", { id, rows: 2, class: "pjw-hinweis", placeholder: t("pjw_ms_verwerfen_ph", { n: m.nr }) }),
+    offen.length ? el("div", { class: "pjw-vw-pakete" }, el("div", { class: "leise" }, t("pjw_ms_verwerfen_offen", { x: offen.map(p => kennung("A", p.id)).join(", ") })),
+      wahl("ohne", t("pjw_ms_verwerfen_ohne")), wahl("mit", t("pjw_ms_verwerfen_mit"))) : null,
+    pwHandlungen(
+      pwKnopf(t("pjw_ms_verwerfen_los"), async () => {
+        const grund = pwHinweisText(id); if (!grund) { toast(t("pjw_text_fehlt"), true); document.getElementById(id)?.focus(); return; }
+        const wie = document.querySelector(`input[name="${name}"]:checked`)?.value || "ohne";
+        if (!await rueckfrage(t("pjw_ms_verwerfen_frage", { n: m.nr }), { ja: t("pjw_ms_verwerfen_los") })) return;
+        zustand.pwVerwerfen = null;
+        pwTun("/api/projektweg/ms-verwerfen", { bogen: m.bogen, grund, pakete: wie }, t("pjw_ok_ms_verworfen", { n: m.nr }));
+      }),
+      el("button", { type: "button", class: "knopf still", onclick: () => { zustand.pwVerwerfen = null; pwStand = null; zeige("projektweg", true); } }, t("abbrechen"))));
 }
 function pwFeinZeile(d, m, auf, lead, od) {
   const kopf = el("button", { type: "button", class: "pjw-fein-kopf", "aria-expanded": auf ? "true" : "false",
@@ -549,11 +573,14 @@ function pwFeinZeile(d, m, auf, lead, od) {
   else if (!API && (!m.frei || m.delta_start) && !m.laeuft && m.pakete.length && m.status === "geplant") {
     const ja = m.delta_start                                            /* A2080 (5): aus einer freigegebenen Änderung – grob und fein frei, starten */
       ? pwKnopf(t("pjw_delta_nachholen", { n: m.nr, t: kennung("TH", m.delta_start.thema) }), () => pwTun("/api/projektweg/delta-starten", { bogen: m.bogen }, t("pjw_ok_plan")), true)
-      : pwKnopf(t("pjw_plan_starten", { n: m.nr }), () => pwTun("/api/meilenstein/plan-starten", { bogen: m.bogen }, t("pjw_ok_plan")), true);
+      : m.ms_frei ? pwKnopf(t("pjw_plan_starten", { n: m.nr }), () => pwTun("/api/meilenstein/plan-starten", { bogen: m.bogen }, t("pjw_ok_plan")), true)
+      /* A2569 (6, TL #41374): der Meilenstein selbst ist noch nicht frei – ein Klick gibt Meilenstein und Plan frei und startet (A2353) */
+      : pwKnopf(t("pjw_ms_plan_starten", { n: m.nr }), () => pwTun("/api/meilenstein/ms-starten", { bogen: m.bogen }, t("fd_ms_ok", { m: pwM(m) })), true);
     teile.push(pwHandlungen(ja, m.delta_start ? null : aendern(t("pjw_f_hinweis_ph"), false)));
   } else if (!API && m.frei && !m.laeuft && m.pakete.length && m.status === "geplant")   /* A2389: Plan frei, noch nicht gestartet – der Start (A2353) */
     teile.push(pwHandlungen(pwKnopf(t("pjw_ms_starten", { n: m.nr }), () => pwTun("/api/meilenstein/ms-starten", { bogen: m.bogen }, t("fd_ms_ok", { m: pwM(m) })), true)));
-  return el("section", { class: "pjw-fein-ms auf", "data-bogen": m.bogen }, kopf, el("div", { class: "pjw-fein-inhalt" }, ...teile));
+  teile.push(pwMsVerwerfen(m));                                                                         /* A2569 (7) */
+  return el("section", { class: "pjw-fein-ms auf", "data-bogen": m.bogen }, kopf, el("div", { class: "pjw-fein-inhalt" }, ...teile.filter(Boolean)));
 }
 const pwZielText = z => z.neu ? t("pjw_neuer_ms", { x: z.titel }) : `M${z.nr}`;
 function pwDeltaFehler(x, haupt, lead) {
@@ -640,7 +667,8 @@ function pwUmsetzung(d) {
       ...mFragen.map(pwFrage),
       offen.length ? pwStufen(offen, true) : null,
       fertig.length ? el("details", { class: "pjw-fertig", open: fertig.some(p => p.id === zustand.pwGesucht) ? true : null },
-        el("summary", {}, pwN("pjw_fertige_pakete", fertig.length)), pwStufen(fertig, true)) : null));
+        el("summary", {}, pwN("pjw_fertige_pakete", fertig.length)), pwStufen(fertig, true)) : null,
+      pwMsVerwerfen(m)));                                                                               /* A2569 (7) */
   });
   teile.push(el("div", { class: "pjw-liste pjw-ums-liste" }, zeilen));
   teile.push(el("div", { class: "pjw-werte" }, el("a", { href: "#start", onclick: e => { e.preventDefault(); zeige("start"); } }, t("pjw_lagebild"))));

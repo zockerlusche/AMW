@@ -50,8 +50,8 @@ class Daten(Rundgang):
 
     def test_meilenstein_noch_nicht_frei_oeffnet_die_feinplanung(self):
         feinplanung(self, self.grob)                                                     # A2389: direkt in der Feinplanung
-        self.warten(f"zustand.sicht === 'projektweg' && zustand.pwSicht === 2 && zustand.pwMs === {self.grob}"
-                    f" && [...document.querySelectorAll('#inhalt button')].some(b => b.textContent === t('pjw_plan_starten', {{ n: '{self.m_grob[1:]}' }}))")
+        self.warten(f"zustand.sicht === 'projektweg' && zustand.pwSicht === 2 && zustand.pwMs === {self.grob}"   # A2569 (6): ein Knopf für beides
+                    f" && [...document.querySelectorAll('#inhalt button')].some(b => b.textContent === t('pjw_ms_plan_starten', {{ n: '{self.m_grob[1:]}' }}))")
 
     def test_feinplan_oeffnet_den_meilenstein_mit_knopf(self):
         feinplanung(self, self.fein)                                                     # A2389: direkt in der Feinplanung

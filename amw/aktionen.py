@@ -415,6 +415,10 @@ def _ausfuehren(con, pid, weg, daten, kanal="seite", speicher=None):
             if was == "pruefung-starten":             # A2064: Abschlussprüfung für Meilensteine nachholen, die vor A2029 bereit wurden
                 from . import projektweg_seite
                 return projektweg_seite.pruefung_starten(con, pid, kern.ENTWICKLER, int(daten.get("bogen") or 0))
+            if was == "ms-verwerfen":                 # A2569 (7): Meilenstein verwerfen an der Zeile – nur der Mensch, mit Grund
+                from . import projektweg_seite
+                return projektweg_seite.meilenstein_verwerfen(con, pid, kern.ENTWICKLER, int(daten.get("bogen") or 0), daten.get("grund"),
+                                                              daten.get("pakete") or "ohne")
             if was == "delta-starten":                # A2080: Meilenstein einer freigegebenen Änderung freigeben und starten (nachholen)
                 from . import delta_start
                 return delta_start.nachholen(con, pid, kern.ENTWICKLER, int(daten.get("bogen") or 0))
