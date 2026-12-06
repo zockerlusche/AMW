@@ -80,6 +80,16 @@ class LiveWeg(Fall):
         self.assertEqual(gesund, [])                                               # der Gesundheits-Check läuft dann nicht mehr
         self.assertEqual(r["status"], "ohne_paket")                                # Fehlerweg (hier ohne Paket im Stand)
 
+    def test_ohne_cmd_wenn_keine_shell_noetig(self):                                 # L5891/L5893: cmd-Fenster bei zugem Bildschirm
+        from unittest import mock
+        aufrufe = []
+        with mock.patch.object(zurueckrollen.subprocess, "run", side_effect=lambda b, **k: aufrufe.append((b, k.get("shell")))):
+            zurueckrollen._ausfuehren('"C:\\Program Files\\Python\\python.exe" -c "print(1)"', self.wurzel, 5)
+            zurueckrollen._ausfuehren("godot.cmd --headless --quit", self.wurzel, 5)
+        if os.name == "nt":
+            self.assertEqual(aufrufe[0], (["C:\\Program Files\\Python\\python.exe", "-c", "print(1)"], None))   # direkt, kein cmd
+        self.assertTrue(aufrufe[1][1])                                             # .cmd braucht cmd (verborgen)
+
     def test_die_kette_fuehrt_ihn_vor_dem_gesundheits_check_aus(self):
         import inspect
         from amw import auslieferung

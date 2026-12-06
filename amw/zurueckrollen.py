@@ -28,14 +28,20 @@ AUTOR = ["-c", "user.name=AMW", "-c", "user.email=amw@invalid"]
 FL = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
-def _verborgen():
-    """A2466 (L5891): eine Shell (cmd) ohne sichtbares Fenster – auch wenn ein Programm darin selbst eine Konsole aufmacht."""
-    if os.name != "nt":
-        return {}
-    si = subprocess.STARTUPINFO()
-    si.dwFlags |= getattr(subprocess, "STARTF_USESHOWWINDOW", 1)
-    si.wShowWindow = 0                                    # SW_HIDE
-    return {"startupinfo": si}
+SHELL = re.compile(r"[&|<>^%]|\.(?:cmd|bat)(?:\"|\s|$)", re.IGNORECASE)
+
+
+def _ausfuehren(befehl, ordner, frist_s):
+    """A2466 (L5891/L5893: cmd-Fenster bei zugem Bildschirm): ein Befehl des Projekts ohne Fenster. Ohne Shell-Zeichen und ohne
+    .cmd/.bat läuft er direkt (kein cmd dazwischen), sonst über cmd mit verborgener Konsole. Rückgabe: CompletedProcess."""
+    import shlex
+    kw = {"cwd": ordner, "capture_output": True, "text": True, "encoding": "utf-8", "errors": "replace", "stdin": subprocess.DEVNULL,
+          "timeout": frist_s, "creationflags": FL}
+    if os.name == "nt" and not SHELL.search(befehl):
+        teile = [x[1:-1] if len(x) > 1 and x[0] == x[-1] == '"' else x for x in shlex.split(befehl, posix=False)]
+        if teile:
+            return subprocess.run(teile, **kw)
+    return subprocess.run(befehl, shell=True, **kw)
 
 
 def _git(repo, *args, ok=(0,)):
@@ -143,8 +149,7 @@ def gesundheit_proben(befehl, ordner, frist_s=PROBE_S):
     b = PYTHON + befehl[len("python"):] if befehl.startswith("python ") else befehl
     t0 = time.monotonic()
     try:
-        r = subprocess.run(b, shell=True, cwd=ordner, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                           stdin=subprocess.DEVNULL, timeout=frist_s, creationflags=FL, **_verborgen())
+        r = _ausfuehren(b, ordner, frist_s)
     except subprocess.TimeoutExpired:
         return None, f"Probelauf: nach {frist_s} s ohne Ende"
     except OSError as e:
@@ -162,10 +167,11 @@ def gesundheit(con, pid, repo):
         v = version_von_stand(repo, "HEAD")
         return (True, f"ohne Gesundheits-Check: main auf v{v}") if v else (False, "main steht auf keinem Stand mit Versions-Tag")
     try:
-        r = subprocess.run(befehl, shell=True, cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                           stdin=subprocess.DEVNULL, timeout=600, creationflags=FL, **_verborgen())
+        r = _ausfuehren(befehl, repo, 600)
     except subprocess.TimeoutExpired:
         return False, f"Gesundheits-Check „{befehl}“ nach 10 min ohne Ende"
+    except OSError as e:                                 # Programm fehlt: rot mit Grund
+        return False, f"Gesundheits-Check „{befehl}“ startet nicht: {e}"
     aus = (r.stdout + r.stderr).strip()[-400:]
     return r.returncode == 0, f"Gesundheits-Check „{befehl}“ rc {r.returncode}" + (f": {aus}" if aus else "")
 
@@ -177,10 +183,11 @@ def live_ausfuehren(con, pid, repo):
     if not befehl:
         return True, None
     try:
-        r = subprocess.run(befehl, shell=True, cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                           stdin=subprocess.DEVNULL, timeout=1800, creationflags=FL, **_verborgen())
+        r = _ausfuehren(befehl, repo, 1800)
     except subprocess.TimeoutExpired:
         return False, f"Live-Befehl „{befehl}“ nach 30 min ohne Ende"
+    except OSError as e:                                 # Programm fehlt: rot mit Grund
+        return False, f"Live-Befehl „{befehl}“ startet nicht: {e}"
     aus = (r.stdout + r.stderr).strip()[-400:]
     return r.returncode == 0, f"Live-Befehl „{befehl}“ rc {r.returncode}" + (f": {aus}" if aus and r.returncode else "")
 
@@ -319,7 +326,7 @@ def _neue_version(con, pid, baum, nrs, titel):
         if not os.path.exists(u["AMW_DB"]):
             db.anlegen(u["AMW_DB"]).close()
         r = subprocess.run(e["schritt_befehl"], shell=True, cwd=baum, env=u, capture_output=True, text=True, encoding="utf-8",
-                           errors="replace", stdin=subprocess.DEVNULL, timeout=600, creationflags=FL, **_verborgen())
+                           errors="replace", stdin=subprocess.DEVNULL, timeout=600, creationflags=FL)
         if r.returncode != 0:
             raise kern.AmwFehler(f"Nacharbeit „{e['schritt_befehl']}“ rc {r.returncode}: {(r.stdout + r.stderr).strip()[-300:]}")
     _git(baum, "add", "-u")
