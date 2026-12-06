@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.222.0 – 06.12.2026 · Der Projektweg ist ein Baum
+- **Verbessert:** Der Projektweg ist ein Baum: Grob- und Feinplan sprichst du je Meilenstein an der Zeile durch, der Begleiter hilft auf jedem Schritt.
+
 ## 1.221.0 – 06.12.2026 · Andere Projekte liefert die AMW selbst aus; Kurztest ohne Browser in 5 Minuten
 - **Behoben:** Bündel anderer Projekte (z. B. SweepIt3D) blieben bei „bereit“ hängen – die AMW liefert sie jetzt selbst aus (ohne Push), ein hängendes Bündel geht in der nächsten Runde raus.
 - **Verbessert:** Der Kurztest je Paket läuft ohne Browser-Tests und endet hart nach 5 Minuten; der Test der Nacht macht um 06:00 Platz für die Tagesläufe; erledigte Paket-Tests räumt die AMW selbst weg.
