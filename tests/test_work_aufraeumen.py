@@ -154,22 +154,27 @@ class Wegraeumen(Grund):
             self.assertIn("Lauf", g[name])
 
     def test_fertiger_lauf_haelt_nicht_auf(self):
+        """… wenn er älter als 24 h ist (A2460, LEHRE aus A2461: ein Lauf der letzten 24 h hält den Ordner)."""
         pfad = self.baum(f"a{self.fertig}")
         with db.schreiben(self.con):
             db.einfuegen(self.con, "lauf", projekt_id=self.pid, agent="CC1", beschreibung="Probe", status="fertig",
-                         angemeldet_utc=db.jetzt(), ordner=pfad)
+                         angemeldet_utc="2020-01-01T00:00:00Z", ordner=pfad)
         self.runde()
         self.assertFalse(os.path.exists(pfad))
 
     def test_ordner_ohne_paket_zuordnung_bleibt(self):
         namen = ["dev2", "tl-probe", "bestand-probe-1638", "ccamw3-proben", "basis-1213", "platz1", "platz1-daten"]
+        kopien = {"dev2", "tl-probe", "basis-1213"}                    # A2460: Kopien – vor der Freigabe nur Vorschlag
         for name in namen:
             self.ordner_ohne_git(name)
         erg = self.runde()
         g = self.gruende(erg)
+        vorschlag = {os.path.basename(x["pfad"]) for x in erg["projekte"][str(self.pid)]["vorschlag"]}
+        self.assertEqual(vorschlag, kopien)
         for name in namen:
             self.assertTrue(os.path.isdir(os.path.join(self.work, name)), name)
-            self.assertIn("kein Paket", g[name])
+            if name not in kopien:
+                self.assertIn("kein Paket", g[name])
 
     def test_paket_noch_offen_bleibt(self):
         pfad = self.baum(f"a{self.offen}")
@@ -246,7 +251,7 @@ class Wegraeumen(Grund):
 class Altlast(Grund):
     def test_erste_runde_liste_als_dokument_vorher_dann_meldung(self):
         weg = self.baum(f"a{self.fertig}")
-        bleibt = self.ordner_ohne_git("dev2", kb=8)
+        bleibt = self.ordner_ohne_git("notizen", kb=8)                  # A2460: dev2 ist jetzt eine Kopie (Vorschlag)
         reihe = []
         echt_ablegen, echt_entfernen = dokumente.ablegen, work_aufraeumen.entfernen
 
@@ -268,7 +273,7 @@ class Altlast(Grund):
         with open(p["liste"], encoding="utf-8") as f:
             md = f.read()
         self.assertIn(f"a{self.fertig}", md)
-        self.assertIn("dev2", md)
+        self.assertIn("notizen", md)
         self.assertIn("Summe", md)
         self.assertIn("kein Paket", md)
         self.assertTrue(os.path.isdir(bleibt))
@@ -286,7 +291,7 @@ class Altlast(Grund):
         erg = self.runde()
         self.assertFalse(os.path.exists(pfad))
         self.assertFalse(erg["projekte"][str(self.pid)]["altlast"])
-        self.assertEqual(len(dokumente.liste(self.con, self.pid)), 1)
+        self.assertEqual(len([d for d in dokumente.liste(self.con, self.pid) if "A2376" in (d["titel"] or "")]), 1)   # A2460: KR14-Liste zählt nicht
         n = self.con.execute("SELECT count(*) FROM nachricht WHERE kurz LIKE 'Arbeitsordner%'").fetchone()[0]
         self.assertEqual(n, 1)
 

@@ -236,6 +236,10 @@ def tagessichern(con, jetzt=None, warnen=None):
     os.makedirs(ordner, exist_ok=True)
     pfad = db.sichern(os.path.join(ordner, f"sicherung-{jetzt.strftime('%Y-%m-%d-%H%M')}.db"))
     dokumente.sichern(os.path.splitext(pfad)[0] + "-dokumente")
+    from . import work_aufraeumen
+    if work_aufraeumen.freigegeben():                                   # A2460 (B3002): 7 Tage alle, dann je Woche eine ins Archiv
+        r = sicherungen_rotieren(con, ordner, jetzt, warnen=warnen)
+        return {"sicherung": pfad, "archiviert": r["archiviert"], "geloescht": r["geloescht"], "warnung": r["warnung"]}
     alt = sicherungen(ordner)[TAGES_BEHALTEN:]                          # neueste zuerst – alles ab der achten
     erg = {"sicherung": pfad, "archiviert": [], "warnung": None}
     if alt:
@@ -281,6 +285,174 @@ def tages_stand(jetzt=None):
     fmt = "%Y-%m-%dT%H:%M:%S"
     return {"zuletzt": liste[0]["zeit"].strftime(fmt) if liste else None, "naechste": naechste.strftime(fmt),
             "behalten": TAGES_BEHALTEN, "anzahl": len(liste)}
+
+
+# --- A2460 (KR14/B3001/B3002/B3005): Temporäres löschen, Sicherungen rotieren – scharf erst nach der Freigabe -------------
+
+LAEUFE_TAGE = 7               # Laufausgaben (daten/laeufe) älter als so viele Tage löscht die AMW
+LANDKARTEN_BEHALTEN = 5       # daten/landkarte-*: die neuesten so viele bleiben
+SICHERUNG_TAGE = 7            # B3002: Sicherungen der letzten 7 Tage bleiben alle …
+ARCHIV_MONATE = 2             # … ältere je Kalenderwoche eine ins Archiv, dort nach 2 Monaten weg
+
+
+def _frei_geschaltet(probe):
+    """probe None: scharf erst nach work_aufraeumen.freigeben (erste Runde je PC nur als Liste an den Lead)."""
+    if probe is not None:
+        return not probe
+    from . import work_aufraeumen
+    return work_aufraeumen.freigegeben()
+
+
+def _weg(pfad):
+    """Datei oder Ordner löschen. Ein Ordner wird zuerst umbenannt – hält ein Prozess darin eine Datei offen, scheitert das unter
+    Windows, und der Ordner bleibt ganz (nichts halb gelöscht, LEHRE A2461). Rückgabe: Fehlertext oder None."""
+    try:
+        if os.path.isdir(pfad) and not os.path.islink(pfad):
+            ziel = f"{pfad}~weg"
+            os.rename(pfad, ziel)
+            shutil.rmtree(ziel, ignore_errors=True)
+            return "nicht ganz entfernt" if os.path.lexists(ziel) else None
+        os.remove(pfad)
+        return None
+    except OSError as e:
+        return f"in Gebrauch oder gesperrt ({e.strerror or e})"
+
+
+def daten_aufraeumen(jetzt=None, probe=None):
+    """Laufausgaben älter LAEUFE_TAGE und Landkarten außer den LANDKARTEN_BEHALTEN neuesten im Ordner der Datenbank.
+    Rückgabe {"vorschlag", "entfernt", "bleibt"} – Einträge {"pfad", "bytes", "grund"}."""
+    jetzt = jetzt or time.time()
+    daten = os.path.dirname(db.db_pfad())
+    kandidaten = []
+    try:
+        for e in os.scandir(os.path.join(daten, "laeufe")):
+            if e.stat().st_mtime < jetzt - LAEUFE_TAGE * 86400:
+                kandidaten.append({"pfad": e.path, "bytes": _groesse(e.path), "grund": f"Laufausgabe älter {LAEUFE_TAGE} Tage"})
+    except OSError:
+        pass
+    try:
+        karten = sorted((e for e in os.scandir(daten) if e.name.startswith("landkarte-") and e.is_file()),
+                        key=lambda e: e.stat().st_mtime, reverse=True)
+    except OSError:
+        karten = []
+    kandidaten += [{"pfad": e.path, "bytes": e.stat().st_size, "grund": f"Landkarte, nicht unter den {LANDKARTEN_BEHALTEN} neuesten"}
+                   for e in karten[LANDKARTEN_BEHALTEN:]]
+    erg = {"vorschlag": [], "entfernt": [], "bleibt": []}
+    if not _frei_geschaltet(probe):
+        erg["vorschlag"] = kandidaten
+        return erg
+    for x in kandidaten:
+        fehler = _weg(x["pfad"])
+        if fehler:
+            erg["bleibt"].append({**x, "grund": fehler})
+        else:
+            erg["entfernt"].append(x)
+    return erg
+
+
+def _monate_zurueck(t, n):
+    m = t.month - 1 - n
+    j, m = t.year + m // 12, m % 12 + 1
+    return t.replace(year=j, month=m, day=min(t.day, 28))
+
+
+def sicherung_plan(liste, jetzt, tage=SICHERUNG_TAGE):
+    """B3002 für eine Liste aus sicherungen() (neueste zuerst): (bleibt, archiv, loeschen) – die letzten `tage` Tage bleiben alle;
+    von den älteren je Kalenderwoche die neueste ins Archiv, die übrigen löschen."""
+    grenze = jetzt - datetime.timedelta(days=tage)
+    bleibt = [x for x in liste if x["zeit"] >= grenze]
+    woche = {}
+    for x in liste:
+        if x["zeit"] < grenze:
+            woche.setdefault(x["zeit"].isocalendar()[:2], x)
+    archiv = list(woche.values())
+    namen = {x["name"] for x in archiv}
+    return bleibt, archiv, [x for x in liste if x["zeit"] < grenze and x["name"] not in namen]
+
+
+def _sicherung_weg(ordner, name):
+    fehler = None
+    for teil in (name, os.path.splitext(name)[0] + "-dokumente"):
+        p = os.path.join(ordner, teil)
+        if os.path.lexists(p):
+            fehler = _weg(p) or fehler
+    return fehler
+
+
+def sicherungen_rotieren(con, ordner=None, jetzt=None, warnen=None, probe=None):
+    """B3002: Sicherungen in `ordner` (Vorgabe: Ordner der Datenbank) rotieren – letzte 7 Tage alle, ältere je Woche die neueste ins
+    Archiv (Einstellung archiv_ordner), die übrigen löschen; im Archiv nach ARCHIV_MONATE Monaten löschen. Fehlt das Archiv oder ist es
+    zu voll: nichts löschen, nichts verschieben, Warnung. Rückgabe {"archiv", "loeschen", "archiv_alt", "archiviert", "geloescht",
+    "warnung"} (Einträge aus sicherungen())."""
+    jetzt = jetzt or datetime.datetime.now()
+    ordner = ordner or os.path.dirname(db.db_pfad())
+    _, archiv, loeschen = sicherung_plan(sicherungen(ordner), jetzt)
+    ziel = einstellungen.wert("archiv_ordner")
+    alt = [x for x in sicherungen(ziel) if x["zeit"] < _monate_zurueck(jetzt, ARCHIV_MONATE)] if ziel and os.path.isdir(ziel) else []
+    erg = {"archiv": archiv, "loeschen": loeschen, "archiv_alt": alt, "archiviert": [], "geloescht": [], "warnung": None}
+    if not _frei_geschaltet(probe) or not (archiv or loeschen or alt):
+        return erg
+    if archiv or loeschen:
+        if not ziel or not os.path.isdir(ziel):
+            erg["warnung"] = (f"Sicherungen: {len(archiv) + len(loeschen)} alte Sicherung(en) nicht rotiert – der Archiv-Ordner "
+                              + (f"{ziel} fehlt" if ziel else "ist nicht eingestellt (Einstellungen › Dieser PC)") + ". Gelöscht wird nichts.")
+        else:
+            braucht = sum(x["bytes"] for x in archiv)
+            try:
+                frei = shutil.disk_usage(ziel).free
+            except OSError:
+                frei = 0
+            if frei < braucht * 1.1:
+                erg["warnung"] = (f"Sicherungen: nicht rotiert – in {ziel} sind nur {frei / 2 ** 30:.1f} GB frei, gebraucht "
+                                  f"{braucht / 2 ** 30:.1f} GB. Gelöscht wird nichts.")
+        if erg["warnung"]:
+            (warnen or _warnen)(con, erg["warnung"])
+            return erg
+        erg["archiviert"] = _ins_archiv(ordner, [x["name"] for x in archiv], ziel)
+        for x in loeschen:
+            if not _sicherung_weg(ordner, x["name"]):
+                erg["geloescht"].append(os.path.join(ordner, x["name"]))
+    for x in alt:
+        if not _sicherung_weg(ziel, x["name"]):
+            erg["geloescht"].append(os.path.join(ziel, x["name"]))
+    return erg
+
+
+def claude_aufraeumen(con, basis=None, probe=None):
+    """(9) Sitzungsordner in <TEMP>/claude/<Ordner>/<Sitzungs-ID>: weg nur, wenn die Sitzung der AMW bekannt ist und jede Zeile dazu
+    beendet oder tot ist – unbekannt, aktiv oder ruhend: bleibt (im Zweifel stehen lassen). Hält ein Prozess eine Datei darin offen,
+    scheitert das Umbenennen und der Ordner bleibt. Rückgabe {"vorschlag", "entfernt", "bleibt"} – {"pfad", "bytes", "grund"}."""
+    basis = basis or claude_basis()
+    weg, erg = [], {"vorschlag": [], "entfernt": [], "bleibt": []}
+    try:
+        oben = [e for e in os.scandir(basis) if e.is_dir(follow_symlinks=False)]
+    except OSError:
+        oben = []
+    for o in oben:
+        try:
+            unten = [e for e in os.scandir(o.path) if e.is_dir(follow_symlinks=False)]
+        except OSError:
+            continue
+        for u in unten:
+            zustaende = {r[0] for r in con.execute("SELECT zustand FROM sitzung WHERE claude_sitzung = ?", (u.name,))}
+            x = {"pfad": u.path, "bytes": None, "grund": None}
+            if not zustaende:
+                x["grund"] = "Sitzung der AMW unbekannt"
+            elif not zustaende <= {"beendet", "tot"}:
+                x["grund"] = "Sitzung " + "/".join(sorted(zustaende - {"beendet", "tot"}))
+            (erg["bleibt"] if x["grund"] else weg).append(x)
+    for x in weg:
+        x["bytes"], x["grund"] = _groesse(x["pfad"]), "Sitzung beendet"
+    if not _frei_geschaltet(probe):
+        erg["vorschlag"] = weg
+        return erg
+    for x in weg:
+        fehler = _weg(x["pfad"])
+        if fehler:
+            erg["bleibt"].append({**x, "grund": fehler})
+        else:
+            erg["entfernt"].append(x)
+    return erg
 
 
 # --- Ordnergrößen: einmal am Tag messen, Zuwächse und Ablagerungen zeigen (nur Anzeige) --------------------------------

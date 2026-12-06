@@ -12,6 +12,13 @@ a2370, a2370-gegen-alt-3, ccamw-a2370, bilder-a2370-1) oder den Zweig des Worktr
 Im Zweifel bleibt der Ordner und steht mit Grund im Ergebnis. Die erste Runde je Projekt ist die Altlast: vorher die Liste mit Größe
 je Ordner und Summe als Dokument (bericht), danach „frei vorher/nachher“ an den Lead. Jede Runde misst die Größe des
 Work-Verzeichnisses je Projekt (groesse); die Anzeige im Betrieb folgt als eigener Schritt.
+
+A2460 (KR14/B3001/B3002/B3005, Marcel 06.12.): dazu alte Versuche offener Pakete (nur losgelöste Bäume) und Kopien der AMW und der
+Agenten (basis-*, stapel*, pruef*, dev*, tl-probe, ccamw*-b*; die Basis auf dem aktuellen main bleibt). LEHRE aus A2461: in Gebrauch
+(in_gebrauch) ist ein Ordner, wenn sein Zweig zu einem offenen Paket gehört, in ihm in den letzten 24 h ein Lauf angemeldet war oder ein
+Agent bzw. eine aktive Sitzung ihn als Arbeitsordner führt – nie nach Datei- oder Index-Zeit raten; in Gebrauch heißt: nie entfernen.
+Diese neuen Arten (samt Laufausgaben, Landkarten, Claude-Ablagen und Sicherungen in platte.py) räumt die AMW erst nach der Freigabe
+(freigeben): bis dahin stehen sie nur als Vorschlag in der Liste an den Lead.
 """
 import datetime
 import json
@@ -26,6 +33,8 @@ from . import db, kern
 PAKET = re.compile(r"(?:^|[-_/])a(\d+)(?=$|[-_])", re.IGNORECASE)
 NIE = {"buendel", "buendel-daten", "nachtlauf", "nachtlauf-daten", "_archiv", "_loeschen", "_alt"}
 SCHLUSS = ("fertig", "verworfen")
+KOPIE = re.compile(r"^(?:basis-|ccamw\d*-basis-|stapel\d|pruef\d|st\d+-fix|dev\d*$|amw-dev|tl-probe$|ccamw\d*-b\d)", re.IGNORECASE)
+LAUF_FRISCH_S = 24 * 3600       # LEHRE A2461: war in einem Ordner seit so vielen Sekunden ein Lauf angemeldet, ist er in Gebrauch
 GIT_S = 600                     # worktree remove eines großen Baums (node_modules, Bilder) dauert
 
 
@@ -51,6 +60,19 @@ def _merk_schreiben(d):
         os.replace(tmp, pfad)
     except OSError:
         pass
+
+
+def freigeben(von):
+    """A2460: die Regeln von KR14 (alte Versuche, Kopien, Laufausgaben, Landkarten, Claude-Ablagen, Sicherungen) auf diesem PC scharf
+    schalten – nach dem Ja des Leads zur ersten Liste. Rückgabe: Zeitpunkt (UTC)."""
+    m = _merk_lesen()
+    m["kr14_frei_utc"], m["kr14_frei_von"] = db.jetzt(), von
+    _merk_schreiben(m)
+    return m["kr14_frei_utc"]
+
+
+def freigegeben():
+    return bool(_merk_lesen().get("kr14_frei_utc"))
 
 
 def altlast_offen(pid):
@@ -167,6 +189,39 @@ def _geschuetzt(con):
     return s
 
 
+def _seit_utc(sekunden, jetzt=None):
+    j = jetzt or datetime.datetime.now(datetime.timezone.utc)
+    return (j - datetime.timedelta(seconds=sekunden)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def in_gebrauch(con, pfad, zweig=None, jetzt=None):
+    """LEHRE A2461: Grund, warum der Ordner in Gebrauch ist – None, wenn nicht. In Gebrauch: sein Zweig gehört zu einem offenen Paket
+    (nicht fertig/verworfen), in ihm (oder darunter) ist ein Lauf angemeldet oder war es in den letzten 24 h, oder er ist (oder enthält)
+    den Arbeitsordner eines Agenten bzw. einer aktiven Sitzung. Datei- und Index-Zeiten zählen nie."""
+    p = _norm(pfad)
+    nr = paket("", zweig) if zweig else None
+    if nr is not None:
+        r = con.execute("SELECT status FROM aufgabe WHERE id = ?", (nr,)).fetchone()
+        if r and r[0] not in SCHLUSS:
+            return f"Zweig {zweig} gehört zu offenem Paket A{nr} ({r[0]})"
+    for lid, o in con.execute("SELECT id, ordner FROM lauf WHERE ordner IS NOT NULL AND (status IN ('angemeldet', 'laeuft')"
+                              " OR angemeldet_utc >= ?)", (_seit_utc(LAUF_FRISCH_S, jetzt),)):
+        if _in(_norm(o), p):
+            return f"Lauf L{lid} in diesem Ordner (läuft oder in den letzten 24 h)"
+    for o, z in con.execute("SELECT ordner, zusatzordner FROM agent"):
+        for a in [o] + (json.loads(z) if z and z.strip().startswith("[") else []):
+            if a and _in(_norm(a), p):
+                return "Arbeitsordner eines Agenten"
+    for (a,) in con.execute("SELECT arbeitsordner FROM sitzung WHERE zustand IN ('aktiv', 'ruht') AND arbeitsordner IS NOT NULL"):
+        if a and _in(_norm(a), p):
+            return "Arbeitsordner einer aktiven Sitzung"
+    return None
+
+
+def _main_spitze(haupt):
+    return _aus(haupt, "rev-parse", "main") if haupt else None
+
+
 def pruefen(con, pid, wurzel):
     """Jeder Ordner auf der obersten Ebene von `wurzel`: (weg, bleibt) – Einträge {"pfad", "name", "paket", "art", "grund", "bytes"}."""
     schutz = _geschuetzt(con)
@@ -193,10 +248,23 @@ def pruefen(con, pid, wurzel):
             r = con.execute("SELECT status FROM aufgabe WHERE id = ? AND projekt_id = ?", (x["paket"], pid)).fetchone()
             status = r[0] if r else None
         treffer = next((schutz[s] for s in schutz if s and _in(s, p)), None)
-        if x["paket"] is None or status is None:
+        kopie = bool(KOPIE.match(e.name))
+        if not treffer:
+            treffer = in_gebrauch(con, e.path, l.get("zweig"))
+        if kopie and l["art"] in ("worktree", "ordner"):
+            x["neu"] = "Kopie"
+            basis = e.name.lower().startswith(("basis-", "ccamw-basis-"))
+            if l["art"] == "worktree" and basis and l["haupt"] and _aus(e.path, "rev-parse", "HEAD") == _main_spitze(l["haupt"]):
+                x["grund"] = "Basis auf dem aktuellen main"
+        elif x["paket"] is None or status is None:
             x["grund"] = "kein Paket zugeordnet"
         elif status not in SCHLUSS:
-            x["grund"] = f"Paket A{x['paket']} noch offen ({status})"
+            if l["art"] == "worktree" and not l.get("zweig") and not treffer:
+                x["neu"] = f"alter Versuch von A{x['paket']} ({status}, losgelöst)"
+            else:
+                x["grund"] = treffer or f"Paket A{x['paket']} noch offen ({status})"
+        if x["grund"]:
+            pass
         elif treffer:
             x["grund"] = treffer
         elif l["art"] == "klon":
@@ -243,7 +311,7 @@ def _gb(b):
     return "?" if b is None else f"{b / 2 ** 30:.1f}".replace(".", ",")
 
 
-def _liste_md(wurzel, weg, bleibt, frei):
+def _liste_md(wurzel, weg, bleibt, frei, vorschlag=()):
     zeilen = [f"# Arbeitsordner in {wurzel} (A2376)", "",
               f"- frei auf dem Laufwerk vorher: {_gb(frei)} GB",
               f"- wird weggeräumt: {len(weg)} Ordner, {_gb(sum(x['bytes'] or 0 for x in weg))} GB",
@@ -251,6 +319,9 @@ def _liste_md(wurzel, weg, bleibt, frei):
               f"- Summe: {len(weg) + len(bleibt)} Ordner, {_gb(sum(x['bytes'] or 0 for x in weg + bleibt))} GB"]
     zeilen += ["", "## Wird weggeräumt", ""]
     zeilen += [f"- {x['name']} – A{x['paket']} – {x['art']} – {_gb(x['bytes'])} GB" for x in sorted(weg, key=lambda x: -(x["bytes"] or 0))]
+    if vorschlag:                                          # A2460: neue Arten vor der Freigabe
+        zeilen += ["", "## Nach der Freigabe (KR14, A2460) – heute nur Liste", ""]
+        zeilen += [f"- {x['name']} – {x['neu']} – {x['art']} – {_gb(x['bytes'])} GB" for x in sorted(vorschlag, key=lambda x: -(x["bytes"] or 0))]
     zeilen += ["", "## Bleibt liegen", ""]
     zeilen += [f"- {x['name']} – {x['grund']} – {_gb(x['bytes'])} GB" for x in sorted(bleibt, key=lambda x: -(x["bytes"] or 0))]
     return "\n".join(zeilen) + "\n"
@@ -258,18 +329,22 @@ def _liste_md(wurzel, weg, bleibt, frei):
 
 def _projekt_runde(con, pid, wurzel, altlast, probe, log, jetzt):
     weg, bleibt = pruefen(con, pid, wurzel)
+    vorschlag = []
+    if not freigegeben():                                  # A2460: neue Arten erst nach der Freigabe – bis dahin nur Liste
+        vorschlag = [x for x in weg if x.get("neu")]
+        weg = [x for x in weg if not x.get("neu")]
     frei_vorher = _frei(wurzel)
-    p = {"wurzel": wurzel, "weg": weg, "bleibt": bleibt, "entfernt": [], "altlast": altlast, "liste": None,
+    p = {"wurzel": wurzel, "weg": weg, "bleibt": bleibt, "vorschlag": vorschlag, "entfernt": [], "altlast": altlast, "liste": None,
          "frei_vorher": frei_vorher, "frei_nachher": None, "bytes": None}
     if altlast:                                            # Liste mit Größe je Ordner: auch was bleibt
-        for x in weg + bleibt:
+        for x in weg + bleibt + vorschlag:
             if x["bytes"] is None:
                 x["bytes"] = _messen(x["pfad"])[0]
         p["liste"] = _datei(f"work-altlast-{pid}-{jetzt.strftime('%Y-%m-%d-%H%M')}.md")
         try:
             os.makedirs(os.path.dirname(p["liste"]), exist_ok=True)
             with open(p["liste"], "w", encoding="utf-8", newline="\n") as f:
-                f.write(_liste_md(wurzel, weg, bleibt, frei_vorher))
+                f.write(_liste_md(wurzel, weg, bleibt, frei_vorher, vorschlag))
         except OSError as x:
             log.warning("Arbeitsordner: Liste %s nicht schreibbar (%s) – nichts weggeräumt", p["liste"], x)
             p["weg"], p["liste"] = [], None
@@ -308,6 +383,74 @@ def _projekt_runde(con, pid, wurzel, altlast, probe, log, jetzt):
     return p
 
 
+def _gb_summe(liste):
+    return _gb(sum(x.get("bytes") or 0 for x in liste))
+
+
+def uebersicht_md(erg):
+    """A2460: was die Regeln von KR14/B3002 wegräumen würden (bzw. weggeräumt haben) – als Markdown für die Liste an den Lead und für
+    `amw rechner aufraeumen`. Abschnitte: Arbeitsordner je Projekt, Laufausgaben/Landkarten, Sicherungen, Claude-Ablagen."""
+    z = ["# Aufräumen nach KR14 (A2460) – " + ("Liste vor der Freigabe" if not freigegeben() else "Stand"), ""]
+    for pid, p in (erg.get("projekte") or {}).items():
+        ordner = (p.get("weg") or []) + (p.get("vorschlag") or [])
+        for x in ordner:
+            if x.get("bytes") is None:
+                x["bytes"] = _messen(x["pfad"])[0]
+        z += [f"## Arbeitsordner in {p['wurzel']} (Projekt {pid}): {len(ordner)}, {_gb_summe(ordner)} GB", ""]
+        z += [f"- {x['name']} – {x.get('neu') or ('A' + str(x['paket']) + ' fertig/verworfen')} – {_gb(x['bytes'])} GB"
+              for x in sorted(ordner, key=lambda x: x["name"])]
+        z += ["", f"Bleiben: {len(p.get('bleibt') or [])} Ordner mit Grund (z. B. in Gebrauch: Zweig eines offenen Pakets, Lauf"
+                  " in den letzten 24 h, Arbeitsordner).", ""]
+    d = erg.get("daten") or {}
+    d_liste = (d.get("vorschlag") or []) + (d.get("entfernt") or [])
+    z += [f"## Laufausgaben und Landkarten: {len(d_liste)}, {_gb_summe(d_liste)} GB", ""]
+    s = erg.get("sicherungen") or {}
+    for art, text in (("archiv", "ins Archiv (je Kalenderwoche die neueste)"), ("loeschen", "löschen (älter 7 Tage, nicht die der Woche)"),
+                      ("archiv_alt", "im Archiv löschen (älter 2 Monate)")):
+        liste = s.get(art) or []
+        z += [f"## Sicherungen {text}: {len(liste)}, {_gb_summe(liste)} GB", ""] + [f"- {x['name']}" for x in liste] + [""]
+    if s.get("warnung"):
+        z += [f"**Warnung:** {s['warnung']}", ""]
+    c = erg.get("claude") or {}
+    c_liste = (c.get("vorschlag") or []) + (c.get("entfernt") or [])
+    z += [f"## Claude-Ablagen beendeter Sitzungen: {len(c_liste)}, {_gb_summe(c_liste)} GB", ""]
+    z += [f"- {x['pfad']} – {_gb(x['bytes'])} GB" for x in c_liste]
+    z += ["", f"Bleiben: {len(c.get('bleibt') or [])} Sitzungsordner (aktiv, ruhend oder der AMW unbekannt).", ""]
+    if not freigegeben():
+        z += ["Freigabe (Lead oder Mensch): `amw rechner aufraeumen --freigeben` – erst danach löscht die AMW.", ""]
+    return "\n".join(z)
+
+
+def _erste_liste(con, erg, merk, log):
+    """Vor der Freigabe einmal je PC: die Liste als Dokument (bericht) und eine Meldung an den Lead des ersten Projekts."""
+    if freigegeben() or merk.get("kr14_liste_utc"):
+        return
+    anzahl = sum(len(p.get("vorschlag") or []) for p in (erg.get("projekte") or {}).values())
+    anzahl += sum(len((erg.get(t) or {}).get(k) or []) for t, k in (("daten", "vorschlag"), ("claude", "vorschlag"),
+                                                                   ("sicherungen", "archiv"), ("sicherungen", "loeschen")))
+    if not anzahl:                                         # nichts vorzuschlagen – keine Liste
+        return
+    r = con.execute("SELECT id FROM projekt ORDER BY id LIMIT 1").fetchone()
+    if not r:
+        return
+    pfad = _datei(f"aufraeumen-kr14-{datetime.datetime.now():%Y-%m-%d-%H%M}.md")
+    try:
+        os.makedirs(os.path.dirname(pfad), exist_ok=True)
+        with open(pfad, "w", encoding="utf-8", newline="\n") as f:
+            f.write(uebersicht_md(erg))
+        from . import dokumente
+        dokumente.ablegen(con, r[0], "AMW", pfad, titel="Aufräumen nach KR14 – Liste vor der Freigabe (A2460)", art="bericht")
+        lead = kern.lead(con, r[0])
+        if lead:
+            with db.schreiben(con):
+                kern._posten(con, r[0], "AMW", lead, "meldung", "Aufräumen nach KR14: Liste liegt – bitte prüfen, dann Freigabe",
+                             f"Die Liste steht im Dokument (Aufräumen nach KR14). Gelöscht wird erst nach der Freigabe: "
+                             f"amw rechner aufraeumen --freigeben. Ansehen jederzeit: amw rechner aufraeumen")
+        merk["kr14_liste_utc"] = db.jetzt()
+    except Exception as x:                                 # noqa: BLE001 – ohne Liste keine Freigabe, nichts verloren
+        log.warning("Aufräumen: Liste an den Lead: %s: %s", type(x).__name__, x)
+
+
 def runde(con, jetzt=None, log=None, probe=False):
     """Eine Runde über alle Projekte mit platz_wurzel. probe: nur prüfen (nichts wegräumen, nichts merken). Rückgabe:
     {"zeit_utc", "projekte": {str(pid): {"wurzel", "weg", "bleibt", "entfernt", "altlast", "liste", "frei_vorher", "frei_nachher", "bytes"}}}."""
@@ -327,6 +470,20 @@ def runde(con, jetzt=None, log=None, probe=False):
         m.update({"wurzel": wurzel, "zeit_utc": zeit, "bytes": p["bytes"], "entfernt": len(p["entfernt"]), "bleibt": len(p["bleibt"])})
         if altlast and p["liste"]:
             m["altlast_utc"], m["liste"] = zeit, p["liste"]
+    from . import platte                                   # A2460: Laufausgaben, Landkarten, Sicherungen, Claude-Ablagen
+    nur_liste = True if probe else None                    # None: scharf erst nach freigeben()
+    for teil, f in (("daten", lambda: platte.daten_aufraeumen(probe=nur_liste)),
+                    ("sicherungen", lambda: platte.sicherungen_rotieren(con, probe=nur_liste)),
+                    ("claude", lambda: platte.claude_aufraeumen(con, probe=nur_liste))):
+        try:
+            erg[teil] = f()
+        except Exception as x:                             # noqa: BLE001 – ein Teil scheitert, die anderen laufen
+            log.warning("Aufräumen %s: %s: %s", teil, type(x).__name__, x)
+            erg[teil] = {"fehler": f"{type(x).__name__}: {x}"}
     if not probe:
+        _erste_liste(con, erg, merk, log)
+        merk.setdefault("kr14_frei_utc", _merk_lesen().get("kr14_frei_utc"))
+        if not merk["kr14_frei_utc"]:
+            merk.pop("kr14_frei_utc")
         _merk_schreiben(merk)
     return erg

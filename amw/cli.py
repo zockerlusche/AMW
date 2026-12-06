@@ -2710,6 +2710,16 @@ def cmd_benutzer(a, con):
 def cmd_rechner(a, con):
     """Der Rechner auf einen Blick: Arbeitsspeicher, was außerhalb der Warteschlange belegt, Laufwerke, Aufräumvorschläge."""
     from . import belegung, platte
+    if getattr(a, "aktion", None) == "aufraeumen":                    # A2460: Liste (Trockenlauf) bzw. Freigabe
+        from . import work_aufraeumen
+        if a.freigeben:
+            pid, von = _projekt(con, a), _von(a)
+            if not (von == kern.ENTWICKLER or kern.ist_lead(con, pid, von)):
+                raise kern.AmwFehler("Das Aufräumen freigeben darf der Lead oder der Mensch")
+            print(f"Aufräumen nach KR14 freigegeben ({work_aufraeumen.freigeben(von)}) – die nächste Runde des Dienstes löscht.")
+            return
+        print(work_aufraeumen.uebersicht_md(work_aufraeumen.runde(con, probe=True)))
+        return
     komma = lambda x: str(x).replace(".", ",")
     frei, gesamt = betrieb.speicher_frei_gb()
     print(f"Arbeitsspeicher: {komma(frei)} von {komma(gesamt)} GB frei · Reserve {komma(betrieb.reserve_gb())} GB")
@@ -4826,6 +4836,9 @@ def parser():
 
     x = s.add_parser("rechner", help="Der Rechner auf einen Blick: Arbeitsspeicher, was außerhalb der Warteschlange Speicher belegt,"
                                      " freier Platz je Laufwerk, Aufräumvorschläge für alte Sicherungen (nur Anzeige)")
+    x.add_argument("aktion", nargs="?", choices=["aufraeumen"], help="aufraeumen: was die AMW nach KR14 wegräumt (Liste, nichts wird"
+                                                                     " gelöscht) · mit --freigeben: scharf schalten (Lead/Mensch, A2460)")
+    x.add_argument("--freigeben", action="store_true", help="aufraeumen: nach der Liste das Löschen auf diesem PC freigeben")
     x.set_defaults(f=cmd_rechner)
 
     x = s.add_parser("schirm", help="Bildschirm-Schalter: zeige | frei --grund … [--bis HH:MM] (Entwickler/Lead; schon frei: ändert nur --bis, ohne --bis = ohne Ende) | zu [--grund …] (alle)")
