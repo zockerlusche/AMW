@@ -258,3 +258,4 @@
   .pjw-zeile > .pjw-th-tun { grid-column: 2 / -1; justify-content: flex-start; margin-left: 0; }
   .pjw-th-tun .pjw-status { white-space: normal; }
 }
+.pjw-hinweise-platz:empty { display: none; }                         /* A2519: fester Platz für Hinweise – leer ohne Abstand */

@@ -511,8 +511,9 @@ function pwGrob(d) {
   }
   teile.push(...pwFragenIn(d, 1).map(pwFrage));
   const offen = g.hinweise.filter(h => h.offen);
-  if (offen.length) teile.push(el("div", { class: "pjw-hinweise" }, el("div", { class: "pjw-lbl" }, t("pjw_hinweise")),
-    offen.map(h => el("div", {}, h.bezug ? el("b", {}, h.bezug + ": ") : null, h.text, el("span", { class: "sehrleise" }, ` · ${h.von === "Entwickler" ? t("du") : h.von}`)))));
+  /* A2519: fester Platz (leer = unsichtbar) – kommt ein Hinweis dazu, rutscht im stillen Tausch nichts dahinter (Feld, Knöpfe) */
+  teile.push(el("div", { class: "pjw-hinweise-platz" }, offen.length ? el("div", { class: "pjw-hinweise" }, el("div", { class: "pjw-lbl" }, t("pjw_hinweise")),
+    offen.map(h => el("div", {}, h.bezug ? el("b", {}, h.bezug + ": ") : null, h.text, el("span", { class: "sehrleise" }, ` · ${h.von === "Entwickler" ? t("du") : h.von}`)))) : null));
   if (!API && !g.angenommen && !g.laeuft && neueste) {
     teile.push(pwHinweisFeld(t("pjw_hinweis_ph")));
     if (!f.fehler) {                                                     /* A2408 (B27 c, B28 h): erst nach dem Durchsprechen, mit „danach …“ */
