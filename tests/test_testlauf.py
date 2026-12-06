@@ -377,3 +377,45 @@ class PhysischeKerne(unittest.TestCase):
         self.assertEqual((testlauf.RECHNER["belegt"], testlauf.RECHNER["prozesse"], testlauf.RECHNER["browser"]), (2, n, spuren))
         with mock.patch.dict(os.environ, {"AMW_TESTPROZESSE": "4", "AMW_BROWSER_SPUREN": "1"}):
             self.assertEqual(testlauf.aufteilung(), (4, 1, False))                        # ausdrücklich gesetzt: gilt
+
+
+# A2355 (CCamwTL #41586): ein Modul, das ein Browser-Testmodul importiert (test_leitstand_scroll → test_a2214_jetzt_seite), ist selbst
+# Browser – sonst lief es im Kurztest mit und scheiterte unter Last an Zeitüberschreitungen. Eine Ebene reicht. Die Muster hier stückweise,
+# damit diese Datei selbst kein Browser-Modul wird (L5826).
+RUNDGANG = "from tests." + "rundgang import Rundgang\n"
+
+
+class BrowserUeberImport(unittest.TestCase):
+    def setUp(self):
+        self.ordner = tempfile.TemporaryDirectory()
+        self.addCleanup(self.ordner.cleanup)
+        os.makedirs(os.path.join(self.ordner.name, "tests"))
+
+    def datei(self, name, text):
+        pfad = os.path.join(self.ordner.name, "tests", name)
+        with open(pfad, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+        return pfad
+
+    def test_import_eines_browser_moduls_zaehlt(self):
+        self.datei("test_seite.py", RUNDGANG)
+        self.datei("test_schnell.py", GRUEN)
+        faelle = {"from tests import test_seite as s\n": True, "from tests.test_seite import Klasse\n": True,
+                  "import tests.test_seite\n": True, "from tests import test_schnell, test_seite\n": True,
+                  "from tests import test_schnell\n": False, "import tests.abschotten\nfrom amw import testlauf\n": False,
+                  "from tests import test_fehlt\n": False}
+        for i, (text, browser) in enumerate(faelle.items()):
+            with self.subTest(text=text):
+                self.assertEqual(testlauf.ist_browser(self.datei(f"test_x{i}.py", text)), browser)
+
+    def test_nur_eine_ebene(self):
+        self.datei("test_seite.py", RUNDGANG)
+        self.datei("test_mitte.py", "from tests import test_seite\n")
+        self.assertTrue(testlauf.ist_browser(self.datei("test_mitte2.py", "from tests import test_seite\n")))
+        self.assertFalse(testlauf.ist_browser(self.datei("test_oben.py", "from tests import test_mitte\n")))
+
+    def test_leitstand_scroll_ist_browser(self):
+        wurzel = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        da = dict(testlauf.module(wurzel))
+        self.assertTrue(testlauf.ist_browser(da["test_leitstand_scroll"]))
+        self.assertFalse(testlauf.ist_browser(da["test_testlauf"]))                     # diese Datei bleibt schnell
