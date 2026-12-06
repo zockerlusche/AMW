@@ -5,16 +5,17 @@ Punkt 7: Von Hand gelieferte Pakete schließt die AMW selbst ab – A2455, A2459
 in main genau so) und schließt mit Beleg ab – Release-Commit und Version aus dem Tag. Der echte Weg: temporäres Repo, bz.kandidaten,
 ba.runde."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
+import json
 import os
 import tempfile
 import time
 import unittest
 from unittest import mock
 
-from amw import betrieb, buendel_auslieferung as ba, buendel_zusammensetzen as bz, db, dienst, kern, pipe
+from amw import betrieb, buendel_auslieferung as ba, buendel_zusammensetzen as bz, db, dienst, kern, pipe, testlauf
 from tests.test_a2123_buendel_ohne_agent import Grund as A2123
 from tests.test_a2438_teststufen_nacht import TAG
-from tests.test_buendel_zusammensetzen import T1
+from tests.test_buendel_zusammensetzen import T1, T2
 
 
 class Grund(A2123):
@@ -224,3 +225,99 @@ class TeilPruefbitte(Grund):
             betrieb.pruefbitte(self.con, self.pid, "CC1", "TL", "z", "a" * 40, teil=True)
         from amw import cli
         self.assertTrue(cli.parser().parse_args(["pruefung", "bitte", "--teil"]).teil)
+
+
+class SofortLive(Grund):
+    """A2467 (B3010 Punkte 1/8/9/10/13): ein grünes Paket geht in der nächsten Runde (jede Minute) live – kein Nacht-Bündel, kein Fix-OK,
+    kein zweiter Testlauf: der grüne Kurztest auf genau dem Paket-Stand ist der Beleg (die Kette nimmt ihn nur mit der Bündel-Marke).
+    Mehrere grüne einer Runde gehen gemeinsam (EIN Neustart). Konflikt mit main → Befund an den Agenten. Ohne Kurztest rechnet das
+    Bündel die Tests der Änderung (wie bisher der Fix). Die Paket-Tests der gelieferten Pakete (tests/test_a<nr>*) gehen beim Live-Gang."""
+
+    def setUp(self):
+        super().setUp()
+        self.an()
+
+    def kurztest(self, sha):
+        with db.schreiben(self.con):
+            return db.einfuegen(self.con, "lauf", projekt_id=self.pid, agent="CC1", beschreibung=f"Kurztest @{sha[:8]}", status="fertig", rc=0,
+                                befehl=json.dumps(testlauf.KURZ_BEFEHL.split() + ["--basis", "main"]), ergebnis=f"Stand {sha} sauber",
+                                angemeldet_utc=db.jetzt(), start_utc=db.jetzt(), ende_utc=db.jetzt())
+
+    def gruen(self, titel, zeit, *staende, kurz=True):
+        a = self.fenster(titel, zeit, *staende)
+        kopf = self.git("rev-parse", f"fenster-A{a}")
+        return a, (self.kurztest(kopf) if kurz else None)
+
+    def anstoesse(self):
+        return [e for e in self.ereignisse() if e.get("schritt") == "angestossen"]
+
+    def laeufe(self):
+        return self.con.execute("SELECT count(*) FROM lauf WHERE projekt_id = ?", (self.pid,)).fetchone()[0]
+
+    def tags(self):
+        return self.git("tag", "--list").split()
+
+    def test_gruen_mit_kurztest_geht_ohne_zweiten_lauf_live(self):
+        a, kl = self.gruen("Brett", T1, {"lib/a.py": "A = 1\n"})
+        n = self.laeufe()
+        self.assertEqual(len(self.runde()), 1)                                                # am Tag, ohne Fix-OK
+        (e,) = self.anstoesse()
+        self.assertEqual((e["art"], e["pakete"]), (ba.LIVE, [a]))
+        self.assertEqual(self.los(), "ausgeliefert")
+        self.assertEqual(self.laeufe(), n)                                                     # kein zweiter Testlauf
+        self.assertEqual(self.git("rev-parse", "main"), self.git("rev-parse", "buendel-1.2.4"))
+        self.assertEqual(self.tags(), ["v1.2.4"])
+        self.assertEqual(ba.kurztest_beleg(self.con, self.pid, "buendel-1.2.4", self.git("rev-parse", "main")), [kl])
+        self.assertEqual(self.runde(), [])                                                     # danach nichts mehr
+
+    def test_mehrere_gruene_gemeinsam_ein_live(self):
+        a, _ = self.gruen("Brett", T1, {"lib/a.py": "A = 1\n"})
+        b, _ = self.gruen("Menü", T2, {"lib/b.py": "B = 1\n"})
+        self.assertEqual(len(self.runde()), 1)
+        self.assertEqual(self.anstoesse()[-1]["pakete"], [a, b])
+        self.assertEqual(self.los(), "ausgeliefert")
+        self.assertEqual(self.tags(), ["v1.2.4"])                                              # eine Version, ein Neustart
+        self.assertEqual(self.git("show", "main:lib/b.py"), "B = 1")
+
+    def test_ohne_kurztest_rechnet_die_tests_der_aenderung(self):
+        self.gruen("Brett", T1, {"lib/a.py": "A = 1\n"}, kurz=False)
+        n = self.laeufe()
+        self.runde()
+        self.assertEqual(self.los(), "ausgeliefert")
+        self.assertEqual(self.laeufe(), n + 1)
+
+    def test_kurztest_beleg_nur_mit_marke_und_gruenem_kurztest(self):
+        a, kl = self.gruen("Brett", T1, {"lib/a.py": "A = 1\n"})
+        self.assertIsNone(ba.kurztest_beleg(self.con, self.pid, "buendel-1.2.4", "f" * 40))     # ohne Bündel: nichts
+        self.runde()
+        self.los()
+        sha = self.git("rev-parse", "main")
+        self.assertIsNone(ba.kurztest_beleg(self.con, self.pid, "buendel-1.2.4", "e" * 40))     # anderer Stand: keine Marke
+        with db.schreiben(self.con):
+            self.con.execute("UPDATE lauf SET rc = 1 WHERE id = ?", (kl,))
+        self.assertIsNone(ba.kurztest_beleg(self.con, self.pid, "buendel-1.2.4", sha))          # Kurztest nicht grün: kein Beleg
+
+    def test_paket_tests_beim_live_geloescht(self):
+        a = kern.aufgabe_neu(self.con, self.pid, "TL", "Brett", "CC1")
+        kopf = self.commit(f"fenster-A{a}", {"lib/a.py": "A = 1\n", f"tests/test_a{a}_brett.py": "# Paket-Test\n"})
+        self.pruefung(a, f"fenster-A{a}", kopf, T1)
+        self.kurztest(kopf)
+        self.runde()
+        self.assertEqual(self.los(), "ausgeliefert")
+        self.assertEqual(self.git("ls-tree", "--name-only", "main", "tests/"), "")             # Paket-Test weg, in Git bleibt er
+        self.assertIn("Paket-Tests", self.git("log", "--format=%s", "main"))
+        self.assertEqual(self.git("show", "main:lib/a.py"), "A = 1")
+
+    def test_konflikt_mit_main_zurueck_an_den_agenten(self):
+        a, _ = self.gruen("Brett", T1, {"lib/x.py": "def f():\n    return 2\n"})
+        self.git("checkout", "-q", "main")
+        self.schreiben({"lib/x.py": "def f():\n    return 9\n"})
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "main bewegt")
+        self.runde()
+        self.assertEqual(self.los(), "nichts")
+        self.assertTrue([e for e in self.ereignisse(ba.BEFUND) if e.get("aufgabe") == a and e.get("art") == "konflikt"])
+        self.assertEqual(self.runde(), [])                                                     # dieselben Pakete nicht immer wieder
+
+    def test_wann_sagt_live(self):
+        self.assertEqual(ba.wann(self.con, self.pid)["wann"], ba.LIVE)
