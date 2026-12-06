@@ -126,7 +126,7 @@ const lsUhrSek = iso => new Date(iso).toLocaleTimeString(gebiet(), { hour: "2-di
    zählt die Gesamtläufe dieser Version (a.versuche), die früheren stehen im Tooltip. Ausgeliefert oder abgebrochen bleibt stehen, bis
    die nächste Bündel-Runde wartet („Start 2/4“, dahinter leere Glieder). */
 function lsWann(w) {
-  return w.wann === "live" ? " · " + t("amw_k_live") : "";     /* A2467 (B3010 Punkt 1): grün geht in der nächsten Runde live */
+  return w.wann === "live" ? " · " + t("amw_k_wann_live") : "";     /* A2467 (B3010 Punkt 1): grün geht in der nächsten Runde live */
 }
 /* A2456 (A2433 Punkt 5/6): das Glied „Start“ beim Sammeln – wie viele, wie viele fehlen, wann; der Tooltip nennt welche und bis wann */
 function lsSammelt(w) {
