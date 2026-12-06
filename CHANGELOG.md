@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.225.0 – 06.12.2026 · Die AMW räumt Temporäres selbst weg
+- **Neu:** Die AMW räumt Temporäres selbst weg (alte Arbeitskopien, Laufausgaben, Claude-Ordner beendeter Sitzungen, alte Landkarten); Sicherungen: 7 Tage alle, danach je Woche eine ins Archiv, dort 2 Monate.
+
 ## 1.224.0 – 06.12.2026 · Von Hand gelieferte Pakete schließt die AMW selbst ab
 - **Behoben:** Ein Paket, dessen Inhalt schon live ist (z. B. von Hand geliefert), schließt die AMW jetzt selbst ab, statt es noch einmal bündeln zu wollen.
 
