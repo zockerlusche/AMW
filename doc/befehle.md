@@ -2054,14 +2054,15 @@ options:
 ```
 usage: amw release [-h] [--aus-changelog] [--zweig ZWEIG]
                    [--gesamtlauf GESAMTLAUF] [--aufgabe AUFGABE]
+                   [--wahl {reparieren,zurueck}]
                    [--oeffentlich-datei OEFFENTLICH_DATEI] [--titel TITEL]
                    [--commit COMMIT] [--nachtrag] [--version VERSION]
                    [--aufgaben AUFGABEN] [--text TEXT]
                    [--text-datei TEXT_DATEI] [--von VON] [--projekt PROJEKT]
-                   {merge,version,liste,entwurf,ausliefern,berichtigen}
+                   {merge,version,liste,entwurf,ausliefern,berichtigen,entscheiden}
 
 positional arguments:
-  {merge,version,liste,entwurf,ausliefern,berichtigen}
+  {merge,version,liste,entwurf,ausliefern,berichtigen,entscheiden}
                         ausliefern --zweig X: die ganze Release-Kette in einem
                         Schritt (Prüfung GRÜN, Merge-OK und Gesamtlauf nötig)
                         · berichtigen --version X --aus-changelog |
@@ -2079,6 +2080,11 @@ options:
                         hat)
   --aufgabe AUFGABE     ausliefern ohne Prüfbitte (Prüfstufe niedrig, nur
                         Doku/Tests): die Aufgabe mit dem Merge-OK
+  --wahl {reparieren,zurueck}
+                        entscheiden (A2463): nach rotem Gesundheits-Check bzw.
+                        Nacht-Volltest – reparieren (neues Paket) oder zurueck
+                        (die AMW nimmt es per git revert als neue Version
+                        zurück)
   --oeffentlich-datei OEFFENTLICH_DATEI
                         version: eigener Text für alle statt des Entwurfs
                         (Markdown)
