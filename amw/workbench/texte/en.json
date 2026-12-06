@@ -3692,7 +3692,7 @@
   "lt_gegenleser": "Counter-reader",
   "lt_kosten_heute": "{a} $ today",
   "lt_hintergrund": "In the background · {n}",
-  "lt_plaetze_belegt": "{n} of {m} headless slots in use",
+  "lt_plaetze_belegt": "headless {n}/{m}",
   "lt_auftrag": "Job {a}",
   "lt_sitzung": "Session {a}",
   "lt_h_baut": "building",

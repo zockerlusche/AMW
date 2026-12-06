@@ -26,7 +26,7 @@ class Team(Rundgang):
         n = self.tab.js(f"lsTeam({json.dumps(X)}).querySelector('.ls-lbl b').textContent")
         self.assertEqual(n, "3")                                                       # nur die Agenten (vorher 3 + 2 + 2 + 2 = 9)
         g = self.tab.js(f"lsTeamZeilen({json.dumps(X)}).map(([n, z]) => [n, z.length])")
-        self.assertEqual(g[1][0], "Im Hintergrund · 4 · 2 von 2 Headless-Plätzen belegt")   # 2 Aufträge, Prüfung, Planer – ohne Kosten
+        self.assertEqual(g[1][0], "Im Hintergrund · 4 · Headless 2/2")   # 2 Aufträge, Prüfung, Planer – ohne Kosten
         self.assertEqual(g[1][1], 6)                                                   # die Kostenzeilen stehen weiter da, zählen nur nicht
 
     def test_ohne_plaetze_und_ohne_arbeit(self):

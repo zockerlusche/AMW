@@ -341,7 +341,7 @@ class Seite(Rundgang):
              "team": {"laeufe": [], "kurz": [], "ruhe_min": 15, "pakete": {"A2376": {"bezug": "M23 › TH163 › A2376", "motor": "cli"},
                                                                           "A2343": {"bezug": "M24 › TH177 › A2343", "motor": "sdk"}}}}
         g = self.tab.js(f"lsTeamZeilen({json.dumps(x)}).map(([n, z]) => [n, z.map(e => [...e.children].map(c => c.textContent.trim()))])")
-        self.assertEqual([n for n, _ in g], ["Agenten", "Im Hintergrund · 2 · 2 von 2 Headless-Plätzen belegt"])
+        self.assertEqual([n for n, _ in g], ["Agenten", "Im Hintergrund · 2 · Headless 2/2"])
         self.assertEqual([z[1] for z in g[0][1]], ["CCamwSDK", "TL"])                  # nach Arbeitsweise, nicht nach dem Namen
         h = {z[1]: z for z in g[1][1]}
         self.assertEqual(h["Auftrag A2376"][2], "baut")
@@ -350,7 +350,7 @@ class Seite(Rundgang):
         x["plaetze"] = [{"nr": 1, "belegt": False, "grund": "gesperrt", "art": "pause", "frei_ab_utc": "2026-12-04T20:00:00Z"},
                         {"nr": 2, "belegt": False, "grund": "gesperrt", "art": "pause", "frei_ab_utc": "2026-12-04T20:00:00Z"}]
         g = self.tab.js(f"lsTeamZeilen({json.dumps(x)}).map(([n, z]) => [n, z.length])")
-        self.assertRegex(g[1][0], r"^Im Hintergrund · 0 · 0 von 2 Headless-Plätzen belegt · gesperrt bis \d\d:\d\d$")
+        self.assertRegex(g[1][0], r"^Im Hintergrund · 0 · Headless 0/2 · gesperrt bis \d\d:\d\d$")
         self.assertEqual(g[1][1], 0)                                                    # ohne Arbeit keine Zeile
         txt = self.tab.js("document.querySelector('.ls-team').textContent")
         self.assertNotIn("Platz", txt)
