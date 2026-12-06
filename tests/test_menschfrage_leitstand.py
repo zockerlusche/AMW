@@ -8,7 +8,7 @@ from amw import db, kern, menschfrage, planer
 from tests.rundgang import Rundgang
 from tests.test_leitstand_abnahme import FERTIG
 
-ZEILE = "#team [data-k=planer]"
+ZEILE = "#team [data-k=planer], #team [data-platz=planer]"   # klickbar (data-k) nur mit Frage
 
 
 class PlanerZeile(Rundgang):
@@ -24,8 +24,8 @@ class PlanerZeile(Rundgang):
         self.kosten(3.2)
         self.groesse("pc")
         self.oeffnen("start", FERTIG + f" && document.querySelector('{ZEILE}')")
-        self.assertEqual(self.tab.js(f"document.querySelector('{ZEILE} .st').textContent"), "3,20 / 5 $ heute")
-        self.assertFalse(self.tab.js(f"document.querySelector('{ZEILE} .st').classList.contains('r')"))
+        self.assertEqual(self.tab.js(f"document.querySelector('{ZEILE}').querySelector('.st').textContent"), "3,20 / 5 $ heute")
+        self.assertFalse(self.tab.js(f"document.querySelector('{ZEILE}').querySelector('.st').classList.contains('r')"))
         for g, t in (("pc", "hell"), ("handy", "dunkel")):
             self.assertEqual(self.besuchen("start", "a2532-planer-heute", bereit=FERTIG + f" && document.querySelector('{ZEILE}')", g=g, t=t), [])
 
@@ -36,11 +36,11 @@ class PlanerZeile(Rundgang):
         self.assertTrue(menschfrage.planer_grenze_fragen(self.con, self.pid))
         self.groesse("pc")
         self.oeffnen("start", FERTIG + f" && document.querySelector('{ZEILE}')")
-        self.assertEqual(self.tab.js(f"document.querySelector('{ZEILE} .st').textContent"), "Grenze erreicht · weiter morgen")
-        self.assertTrue(self.tab.js(f"document.querySelector('{ZEILE} .st').classList.contains('r')"))
+        self.assertEqual(self.tab.js(f"document.querySelector('{ZEILE}').querySelector('.st').textContent"), "Grenze erreicht · weiter morgen")
+        self.assertTrue(self.tab.js(f"document.querySelector('{ZEILE}').querySelector('.st').classList.contains('r')"))
         for g, t in (("pc", "dunkel"), ("handy", "hell")):
             self.assertEqual(self.besuchen("start", "a2532-planer-grenze", bereit=FERTIG + f" && document.querySelector('{ZEILE}')", g=g, t=t), [])
         self.groesse("pc")
         self.oeffnen("start", FERTIG + f" && document.querySelector('{ZEILE}')")
         self.tippen(ZEILE)
-        self.warten("location.hash === '#fragen'")
+        self.warten("zustand.sicht === 'fuerdich'")

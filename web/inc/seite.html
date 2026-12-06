@@ -10960,7 +10960,7 @@ function lsPlanerZeile(pl, zeile) {
   const usd = (n, k) => n == null ? "–" : n.toLocaleString(sprache === "en" ? "en" : "de", { minimumFractionDigits: k, maximumFractionDigits: 2 });
   const st = pl.erreicht ? { s: t("lt_planer_grenze"), f: "r" } : { s: t("lt_planer_heute", { a: usd(pl.heute_usd, 2), b: usd(pl.grenze, 0) }), f: "" };
   return [zeile("planer", t("lt_planer"), st, "", pl.erreicht ? t("lt_planer_heute", { a: usd(pl.heute_usd, 2), b: usd(pl.grenze, 0) }) : "",
-    "kurz", pl.erreicht && pl.frage ? () => zeige("fragen") : null)];
+    "kurz", pl.erreicht && pl.frage ? () => zeige("fuerdich") : null)];
 }
 function lsTeamHoehe(gruppen) {
   return LS_TEAM_KOPF + gruppen.reduce((s, [, z]) => s + LS_TEAM_GRUPPE + z.reduce((h, e) => h + (e.classList.contains("kurz") ? LS_TEAM_KURZ : LS_TEAM_ZEILE), 0), 0);
