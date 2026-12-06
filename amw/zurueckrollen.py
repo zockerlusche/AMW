@@ -37,6 +37,9 @@ def _ausfuehren(befehl, ordner, frist_s):
     import shlex
     kw = {"cwd": ordner, "capture_output": True, "text": True, "encoding": "utf-8", "errors": "replace", "stdin": subprocess.DEVNULL,
           "timeout": frist_s}
+    erstes = befehl.split()[0] if befehl.split() else ""          # L5910: godot.cmd im Projektordner – cmd sucht dort nicht immer
+    if erstes and not erstes.startswith('"') and not os.path.isabs(erstes) and os.path.isfile(os.path.join(ordner, erstes)):
+        befehl = f'"{os.path.join(ordner, erstes)}"' + befehl[len(erstes):]
     if os.name == "nt" and not SHELL.search(befehl):
         teile = [x[1:-1] if len(x) > 1 and x[0] == x[-1] == '"' else x for x in shlex.split(befehl, posix=False)]
         if teile:

@@ -89,6 +89,10 @@ class LiveWeg(Fall):
         if os.name == "nt":
             self.assertEqual(aufrufe[0], (["C:\\Program Files\\Python\\python.exe", "-c", "print(1)"], None))   # direkt, kein cmd
         self.assertTrue(aufrufe[1][1])                                             # .cmd braucht cmd (verborgen)
+        schreiben(self.wurzel, "godot.cmd", "@exit /b 0\n")                       # L5910: liegt er im Ordner, mit vollem Pfad
+        with mock.patch.object(zurueckrollen.subprocess, "run", side_effect=lambda b, **k: aufrufe.append((b, k.get("shell")))):
+            zurueckrollen._ausfuehren("godot.cmd --headless --quit", self.wurzel, 5)
+        self.assertEqual(aufrufe[2][0], f'"{os.path.join(self.wurzel, "godot.cmd")}" --headless --quit')
 
     def test_die_kette_fuehrt_ihn_vor_dem_gesundheits_check_aus(self):
         import inspect
