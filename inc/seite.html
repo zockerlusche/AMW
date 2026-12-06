@@ -2298,6 +2298,52 @@ button.ls-kz:hover { border-color: var(--linie2); }
 .ob-ueb-fertig li::before { content: "✓ "; color: var(--gruen); }
 .ob-abweich { display: grid; gap: 6px; }
 @media (max-width: 760px) { .ob-id { grid-template-columns: minmax(0, 1fr); } }
+/* A2564 (TH180 P1, Mockup D2813): Menü „Ablauf“ – Zonen, Zeilen, umbrechende Chips; Agent als Farbrand (gedämpft, je Agent fest). */
+:root {
+  --alf-ag0: #6aa6d9; --alf-ag1: #b58ad6; --alf-ag2: #5fb8a5; --alf-ag3: #c9b25a;
+  --alf-ag4: #d77fa1; --alf-ag5: #d98a6a; --alf-ag6: #8fa8c8; --alf-ag7: #a8b86a;
+}
+:root[data-thema="hell"] {
+  --alf-ag0: #2f6f9a; --alf-ag1: #7a4fa0; --alf-ag2: #2d7f6e; --alf-ag3: #86701a;
+  --alf-ag4: #a3446d; --alf-ag5: #a5532f; --alf-ag6: #4d6a8c; --alf-ag7: #5f7128;
+}
+.alf-kopf { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--leise); margin: 0 0 10px; }
+.alf-kopf b { color: var(--tinte); font-weight: 600; }
+.alf-raster { padding: 6px 14px 12px; }
+.alf-zone { font: 600 12px var(--titel); letter-spacing: .12em; text-transform: uppercase; color: var(--leise); margin: 12px 0 4px;
+  display: flex; align-items: center; gap: 8px; }
+.alf-zone::after { content: ""; flex: 1; border-top: 1px solid var(--linie); order: 9; }
+.alf-zone .alf-zahl { color: var(--sehrleise); }
+.alf-zone .klein-knopf { order: 10; letter-spacing: normal; text-transform: none; }
+.alf-zone.laeuft { color: var(--bernstein); }
+.alf-gelaufen { display: none; }
+.alf-gelaufen.offen { display: block; }
+.alf-zeile { display: flex; flex-wrap: wrap; gap: 8px; padding: 5px 0; align-items: stretch; }
+.alf-zeile + .alf-zeile { border-top: 1px dashed color-mix(in srgb, var(--linie) 60%, transparent); }
+.alf-version { flex: 0 0 64px; display: flex; flex-direction: column; justify-content: center; font: 600 12.5px var(--mono); color: var(--leise); }
+.alf-version small { font: 400 11px var(--text); color: var(--sehrleise); }
+.alf-chip { width: 214px; flex: 0 1 214px; min-width: 0; text-align: left; font: inherit; color: var(--tinte); cursor: pointer;
+  background: var(--flaeche2); border: 1px solid var(--linie); border-left: 4px solid var(--alf-ag); border-radius: 6px;
+  padding: 6px 9px; display: flex; flex-direction: column; gap: 2px; }
+.alf-chip:hover { border-top-color: var(--linie2); border-right-color: var(--linie2); border-bottom-color: var(--linie2); }
+.alf-n { display: flex; align-items: center; gap: 6px; font: 600 12px var(--mono); }
+.alf-n .ref { color: var(--bernstein); }
+.alf-wer { margin-left: auto; font: 600 10.5px var(--titel); letter-spacing: .06em; text-transform: uppercase; color: var(--alf-ag);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55%; }
+.alf-t { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.alf-b { font-size: 11.5px; color: var(--sehrleise); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.alf-b:empty { display: none; }
+.alf-chip.gelaufen { opacity: .7; }
+.alf-chip.zurueck { opacity: 1; border-color: var(--rot); border-left-color: var(--alf-ag); background: var(--rot-weich); }
+.alf-chip.zurueck .alf-b { color: var(--rot); }
+.alf-chip.laeuft { border-top-color: color-mix(in srgb, var(--bernstein) 55%, var(--linie));
+  border-right-color: color-mix(in srgb, var(--bernstein) 55%, var(--linie)); border-bottom-color: color-mix(in srgb, var(--bernstein) 55%, var(--linie)); }
+.alf-chip.laeuft .alf-b { color: var(--bernstein); }
+.alf-mehr { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+@media (max-width: 760px) {
+  .alf-chip { flex: 1 1 100%; width: 100%; }
+  .alf-version { flex: 1 1 100%; flex-direction: row; justify-content: flex-start; gap: 8px; align-items: baseline; }
+}
 </style>
 </head>
 <body>
@@ -2315,6 +2361,7 @@ button.ls-kz:hover { border-color: var(--linie2); }
     <a data-sicht="start"><span class="sym">◉</span><span data-t="n_start"></span></a>
     <a data-sicht="fuerdich"><span class="sym">!</span><span data-t="uk_fuer_dich"></span> <span class="zahl" data-zahl="fuer_dich"></span></a>
     <a data-sicht="projektweg"><span class="sym">➔</span><span data-t="n_projektweg"></span> <span class="zahl" data-zahl="projektweg"></span></a>
+    <a data-sicht="ablauf" class="im-mehr"><span class="sym">≡</span><span data-t="n_ablauf"></span></a>
     <a data-sicht="wissen"><span class="sym">§</span><span data-t="n_wissen"></span> <span class="zahl" data-zahl="nachrichten"></span></a>
     <a data-sicht="betrieb" class="im-mehr"><span class="sym">◈</span><span data-t="n_betrieb"></span></a>
     <a data-sicht="einstellungen" class="im-mehr"><span class="sym">⚙</span><span data-t="n_einst" data-t-lang></span><span data-t="n_einst_kurz" data-t-kurz hidden></span></a>
@@ -2991,7 +3038,11 @@ const TEXTE = {
     lt_h_fragt: "fragt nach", lt_h_pruefung: "in Prüfung", lt_h_merge: "Merge-Reihe", pjw_ms_starten: "M{n} starten", pjw_ms_plan_starten: "M{n} und Plan freigeben und starten", pjw_ms_verwerfen: "M{n} verwerfen …",
     pjw_ms_verwerfen_ph: "Grund – warum fällt M{n} weg?", pjw_ms_verwerfen_offen: "Offene Pakete: {x}", pjw_ms_verwerfen_ohne: "ohne Meilenstein weiter", pjw_ms_verwerfen_mit: "mit verwerfen", pjw_ms_verwerfen_los: "Verwerfen", pjw_ms_verwerfen_frage: "M{n} verwerfen? Das geht nicht zurück.",
     pjw_ok_ms_verworfen: "M{n} ist verworfen.", pjw_th_ja: "wartet auf Ja von {x}", pjw_th_ohne_ja: "Freigeben ohne Ja", pjw_th_ohne_ja_frage: "{t} ohne das Ja von {x} freigeben? {x} bekommt Bescheid.", pjw_th_veraltet: "veraltet seit {b}", pjw_th_gilt_weiter: "gilt trotzdem weiter",
-    pjw_th_gilt_frage: "{t} gilt trotzdem weiter – auch nach {b}?", pjw_ok_gilt_weiter: "Gilt weiter – freigegeben.", pjw_th_arbeit_bei: "in Arbeit · {x}", pjw_ms_ansehen: "Meilenstein ansehen", pjw_pakete_k: "Pakete",
+    pjw_th_gilt_frage: "{t} gilt trotzdem weiter – auch nach {b}?", pjw_ok_gilt_weiter: "Gilt weiter – freigegeben.", pjw_th_arbeit_bei: "in Arbeit · {x}", pjw_ms_ansehen: "Meilenstein ansehen", pjw_pakete_k: "Pakete", n_ablauf: "Ablauf",
+    alf_gelaufen: "gelaufen", alf_laeuft: "läuft", alf_offen: "offen", alf_auf: "aufklappen", alf_zu: "zu", alf_zurueck: "zurückgenommen",
+    alf_ab: "ab {x}", alf_s_programmiert: "programmiert", alf_s_kurztest: "Kurztest", alf_s_durchsicht: "Durchsicht", alf_s_live: "live", alf_k_agenten: "Agenten",
+    alf_k_headless: "Headless", alf_k_kerne: "Kerne frei", alf_k_rechner: "Rechner:", alf_k_andere: "Läufe anderer Projekte", alf_f_agent: "Agent", alf_f_meilenstein: "Meilenstein",
+    alf_f_stufe: "Stufe", alf_f_live: "live", alf_f_gruen: "Durchsicht grün", alf_f_zeit: "geplant", alf_f_nach: "nach",
   },
   en: {
     marke: "Agent Management Workbench", suche: "Search everything", g_fuerdich: "Questions", g_arbeit: "Work", g_wissen: "Knowledge", g_betrieb: "Operations",
@@ -3613,7 +3664,11 @@ const TEXTE = {
     lt_h_fragt: "asking", lt_h_pruefung: "in review", lt_h_merge: "merge queue", pjw_ms_starten: "Start M{n}", pjw_ms_plan_starten: "Approve and start M{n} with its plan", pjw_ms_verwerfen: "Discard M{n} …",
     pjw_ms_verwerfen_ph: "Reason – why is M{n} dropped?", pjw_ms_verwerfen_offen: "Open packages: {x}", pjw_ms_verwerfen_ohne: "continue without milestone", pjw_ms_verwerfen_mit: "discard with it", pjw_ms_verwerfen_los: "Discard", pjw_ms_verwerfen_frage: "Discard M{n}? This cannot be undone.",
     pjw_ok_ms_verworfen: "M{n} is discarded.", pjw_th_ja: "waiting for approval from {x}", pjw_th_ohne_ja: "Approve without it", pjw_th_ohne_ja_frage: "Approve {t} without the approval of {x}? {x} will be told.", pjw_th_veraltet: "outdated since {b}", pjw_th_gilt_weiter: "still valid",
-    pjw_th_gilt_frage: "Does {t} stay valid, even after {b}?", pjw_ok_gilt_weiter: "Still valid – approved.", pjw_th_arbeit_bei: "in progress · {x}", pjw_ms_ansehen: "View milestone", pjw_pakete_k: "Packages",
+    pjw_th_gilt_frage: "Does {t} stay valid, even after {b}?", pjw_ok_gilt_weiter: "Still valid – approved.", pjw_th_arbeit_bei: "in progress · {x}", pjw_ms_ansehen: "View milestone", pjw_pakete_k: "Packages", n_ablauf: "Flow",
+    alf_gelaufen: "done", alf_laeuft: "running", alf_offen: "open", alf_auf: "expand", alf_zu: "collapse", alf_zurueck: "rolled back",
+    alf_ab: "from {x}", alf_s_programmiert: "coding", alf_s_kurztest: "short test", alf_s_durchsicht: "review", alf_s_live: "live", alf_k_agenten: "agents",
+    alf_k_headless: "headless", alf_k_kerne: "Cores free", alf_k_rechner: "Computer:", alf_k_andere: "runs of other projects", alf_f_agent: "Agent", alf_f_meilenstein: "Milestone",
+    alf_f_stufe: "Stage", alf_f_live: "live", alf_f_gruen: "Review green", alf_f_zeit: "planned", alf_f_nach: "after",
   },
 };
 let sprache = "de", spracheGewaehlt = false;      /* gewählt = im Browser gemerkt oder per Adresse – dann gilt die Vorgabe der Installation nicht */
@@ -4813,7 +4868,7 @@ async function zuFuerDich() {                                          /* A2371:
 /* A2355 (TH156 Regel 10): Seiten, die beim stillen Neuzeichnen nur Geändertes tauschen (Verfahren aus A2217, 17-leitstand.js).
    Leitstand, Für dich, Wissen und Betrieb (Einstellungen zeichnen im Takt nie neu). Bedingung je Seite: Knöpfe und Zeilen finden ihre Behälter beim Klick (nicht aus dem Neubau
    gemerkt) – sonst zeigte ein neu getauschter Eintrag in eine verworfene Kopie. */
-const STILL_TAUSCHEN = new Set(["start", "fuerdich", "wissen", "betrieb"]);   /* A2371: auch „Für dich“ */
+const STILL_TAUSCHEN = new Set(["start", "fuerdich", "wissen", "betrieb", "ablauf"]);   /* A2371: auch „Für dich“; A2564: Ablauf */
 function zeige(sicht, still = false) {
   if (sicht === "steuerung") return zurSteuerung();                     /* A2018: Adresse #steuerung */
   if (PW_ADRESSEN[sicht]) return pwAdresse(sicht);                      /* A2011: #reihenfolge, #zeitplan, #gesamtplan → Reiter im Projektweg */
@@ -4840,7 +4895,7 @@ function zeige(sicht, still = false) {
   try { localStorage.setItem(ablage("amw-sicht"), sicht); } catch (e) {}
   if (location.hash !== "#" + sicht) history[still ? "replaceState" : "pushState"](null, "", "#" + sicht);   /* Zurück-Knopf */
   kzKnopf();                                                            /* A2014: „Alle Projekte“ im Kopf nur in der Gesamtsicht */
-  const sichten = ({ projekte: sichtProjekte, start: sichtStart, fuerdich: sichtFuerDich, nachrichten: sichtNachrichten, fragen: sichtFragen, planung: sichtPlanung, projektweg: sichtProjektweg, verlauf: sichtVerlauf, arbeit: sichtArbeit, teamchat: sichtTeamchat, runde: sichtRunde, wissen: sichtWissen, themen: sichtThemen, termine: sichtTermine, dokumente: sichtDokumente, ergebnisse: sichtDokumente, betrieb: sichtBetrieb, releases: sichtReleases, einstellungen: sichtEinstellungen, neu: sichtNeuesProjekt });   /* A2407: #neu = Seite „Neues Projekt“ */
+  const sichten = ({ projekte: sichtProjekte, start: sichtStart, fuerdich: sichtFuerDich, nachrichten: sichtNachrichten, fragen: sichtFragen, planung: sichtPlanung, projektweg: sichtProjektweg, verlauf: sichtVerlauf, arbeit: sichtArbeit, teamchat: sichtTeamchat, runde: sichtRunde, wissen: sichtWissen, themen: sichtThemen, termine: sichtTermine, dokumente: sichtDokumente, ergebnisse: sichtDokumente, betrieb: sichtBetrieb, ablauf: sichtAblauf, releases: sichtReleases, einstellungen: sichtEinstellungen, neu: sichtNeuesProjekt });   /* A2407: #neu = Seite „Neues Projekt“ */
   const sichtFn = sichten[sicht] || sichtStart;
   const fertig = tauschen ? lsStillTauschen(sichtFn) : sichtFn();
   if (!still) { $("#inhalt").scrollTop = 0; return fertig; }
@@ -11734,6 +11789,110 @@ async function kzSuchen() {
 async function kzNachWechsel() {
   let ref = null; try { ref = sessionStorage.getItem("amw-oeffnen"); sessionStorage.removeItem("amw-oeffnen"); } catch (e) {}
   if (ref) await refOeffnen(ref);
+}
+/* A2564 (TH180 F4 Schnitt P1, Mockup D2813 – B2975): Menü „Ablauf“ – nur lesen. Leitstand-Stil, eine Spalte senkrecht, am Handy gleich.
+   Kopf: Kapazität als Werte. Drei Zonen von oben: gelaufen (zugeklappt; eine Zeile je Version, zurückgenommene Pakete rot mit Grund) ·
+   läuft (Stufe nach TH188) · offen (eine Zeile je geplanter Startminute). Chips brechen um: Nummer, Kurztitel, Agent als Name und
+   Farbrand. Klick auf einen Chip → Seitenfenster wie im Leitstand (lsFenster). Daten: /api/ablauf (ablauf_api.ansicht).
+   Regel 12: still im Takt (STILL_TAUSCHEN) – Knöpfe suchen Daten und Behälter beim Klick (zustand.ablauf, querySelector). */
+const ALF_FARBEN = 8;
+function alfFarbe(k) {
+  if (!k) return "var(--sehrleise)";
+  let h = 0;
+  for (const c of k) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return `var(--alf-ag${h % ALF_FARBEN})`;
+}
+const alfUhr = iso => iso ? new Date(iso).toLocaleTimeString(gebiet(), { hour: "2-digit", minute: "2-digit" }) : "–";
+const alfWer = c => c.agent ? rufname(c.agent) : c.art === "headless" ? "Headless" : "–";
+const alfMs = c => c.meilenstein != null ? "M" + c.meilenstein : null;
+function alfUnter(c, zone) {
+  if (zone === "gelaufen") return c.zurueck ? "✗ " + t("alf_zurueck") : [alfMs(c), c.groesse].filter(Boolean).join(" · ");
+  if (zone === "laeuft") return t("alf_s_" + c.stufe);
+  if (c.wartet_auf) return t("lst_wartet_auf", { x: c.wartet_auf });
+  return [alfMs(c), t("alf_ab", { x: alfUhr(c.start_utc) })].filter(Boolean).join(" · ");
+}
+function alfChip(c, zone) {
+  return el("button", { type: "button", class: `alf-chip ${zone}` + (c.zurueck ? " zurueck" : "") + (c.stufe ? " stufe-" + c.stufe : ""),
+    "data-aid": c.aid, style: `--alf-ag:${alfFarbe(c.agent)}`, title: c.zurueck ? `${t("alf_zurueck")}: ${c.zurueck}` : c.titel,
+    onclick: () => alfFenster(c.aid) },
+    el("span", { class: "alf-n" }, el("span", { class: "ref" }, kennung("A", c.aid)), el("span", { class: "alf-wer" }, alfWer(c))),
+    el("span", { class: "alf-t" }, c.titel),
+    el("span", { class: "alf-b" }, alfUnter(c, zone)));
+}
+function alfKopf(k) {
+  if (!k) return null;
+  const wert = (n, text) => el("span", {}, el("b", {}, String(n)), " ", text);
+  return el("div", { class: "alf-kopf" },
+    wert(k.agenten, t("alf_k_agenten")), wert(k.plaetze, t("alf_k_headless")),
+    k.kerne ? el("span", {}, t("alf_k_kerne"), " ", el("b", {}, `${k.kerne_frei ?? "–"}/${k.kerne}`)) : null,
+    k.andere_laeufe ? el("span", {}, t("alf_k_rechner"), " ", el("b", {}, String(k.andere_laeufe)), " ", t("alf_k_andere")) : null);
+}
+function alfZone(art, titel, ...rest) {
+  return el("div", { class: "alf-zone " + art }, el("span", {}, titel), ...rest);
+}
+/* gelaufen ist zugeklappt; der Knopf sucht seine Zone beim Klick (der stille Tausch kann sie ersetzt haben) */
+function alfGelaufenUmschalten() {
+  zustand.alfGelaufen = !zustand.alfGelaufen;
+  document.querySelector(".alf-gelaufen")?.classList.toggle("offen", !!zustand.alfGelaufen);
+  const b = document.querySelector(".alf-zone.gelaufen button");
+  if (b) b.textContent = t(zustand.alfGelaufen ? "alf_zu" : "alf_auf");
+}
+function alfInhalt(d) {
+  const g = d.gelaufen || [], n = g.reduce((s, z) => s + z.pakete.length, 0);
+  const teile = [];
+  if (g.length) {
+    teile.push(alfZone("gelaufen", t("alf_gelaufen"), el("span", { class: "alf-zahl" }, String(n)),
+      el("button", { type: "button", class: "klein-knopf", onclick: alfGelaufenUmschalten }, t(zustand.alfGelaufen ? "alf_zu" : "alf_auf"))));
+    teile.push(el("div", { class: "alf-gelaufen" + (zustand.alfGelaufen ? " offen" : "") },
+      ...g.map(z => el("div", { class: "alf-zeile", "data-version": z.version },
+        el("span", { class: "alf-version", title: zeit(z.zeit_utc) }, z.version, el("small", {}, alfUhr(z.zeit_utc))),
+        ...z.pakete.map(c => alfChip(c, "gelaufen"))))));
+  }
+  if ((d.laeuft || []).length)
+    teile.push(alfZone("laeuft", t("alf_laeuft")), el("div", { class: "alf-zeile" }, ...d.laeuft.map(c => alfChip(c, "laeuft"))));
+  if ((d.offen || []).length)
+    teile.push(alfZone("offen", t("alf_offen")), ...d.offen.map(z => el("div", { class: "alf-zeile" }, ...z.map(c => alfChip(c, "offen")))));
+  return teile;
+}
+async function sichtAblauf() {
+  let d;
+  try { d = await holen("/api/ablauf"); } catch (e) { rahmen(t("n_ablauf")).append(el("div", { class: "leer" }, t("fehler", { x: e.message || e }))); return; }
+  zustand.ablauf = d;
+  const m = rahmen(t("n_ablauf"));
+  m.append(...[alfKopf(d.kopf)].filter(Boolean), el("section", { class: "karte alf-raster" }, ...alfInhalt(d)));
+}
+/* Seitenfenster: sofort die Werte aus dem Ablauf, danach Auftrag, Wartegründe, Läufe und Prüfungen aus /api/aufgabe */
+function alfFinden(aid) {
+  const d = zustand.ablauf || {};
+  for (const z of d.gelaufen || []) { const c = z.pakete.find(x => x.aid === aid); if (c) return [c, "gelaufen", z]; }
+  const l = (d.laeuft || []).find(x => x.aid === aid);
+  if (l) return [l, "laeuft", null];
+  for (const z of d.offen || []) { const c = z.find(x => x.aid === aid); if (c) return [c, "offen", null]; }
+  return [{ aid, titel: "" }, "offen", null];
+}
+async function alfFenster(aid) {
+  const [c, zone, v] = alfFinden(aid);
+  const felder = [[t("alf_f_agent"), alfWer(c)], alfMs(c) ? [t("alf_f_meilenstein"), alfMs(c)] : null,
+    zone === "laeuft" ? [t("alf_f_stufe"), t("alf_s_" + c.stufe)] : null,
+    v ? [t("alf_f_live"), `${v.version} · ${zeit(v.zeit_utc)}`] : null,
+    c.zurueck ? [t("alf_zurueck"), c.zurueck] : null,
+    zone !== "gelaufen" && c.start_utc ? [t("alf_f_zeit"), c.wartet_auf ? t("lst_wartet_auf", { x: c.wartet_auf }) : `${alfUhr(c.start_utc)}–${alfUhr(c.ende_utc)}`] : null,
+    (c.nach || []).length ? [t("alf_f_nach"), c.nach.map(x => kennung("A", x)).join(", ")] : null];
+  lsFenster(`${kennung("A", aid)} · ${c.titel}`, felder, el("div", { class: "alf-mehr" }));
+  let a;
+  try { a = await holen("/api/aufgabe?id=" + aid); } catch (e) { return; }
+  const box = document.querySelector("#ls-fenster .alf-mehr");
+  if (!box || !a) return;
+  const block = (titel, zeilen) => zeilen.length ? el("div", { class: "au-block" }, el("h4", {}, titel), ...zeilen) : null;
+  const gruen = (a.pruefungen || []).filter(p => p.ergebnis === "gruen").pop();
+  if (v && gruen?.ergebnis_utc) box.append(el("div", { class: "pjw-felder" }, el("span", {}, t("alf_f_gruen")), el("span", {}, zeit(gruen.ergebnis_utc))));
+  box.append(...[a.auftrag ? el("div", { class: "au-auftrag" }, markdown(a.auftrag)) : null,
+    block(t("au_wartegruende"), (a.wartegruende || []).filter(w => !w.erledigt_utc).map(w => el("div", { class: "au-zeile" }, "⇢ " + grundText(w.bezug)))),
+    block(t("au_laeufe", { n: (a.laeufe || []).length }), (a.laeufe || []).slice(-5).map(l => el("div", { class: "au-zeile" },
+      `L${l.id} · ${l.status}` + (l.rc != null ? ` · rc ${l.rc}` : "") + ` · ${l.beschreibung}`))),
+    block(t("au_pruefungen", { n: (a.pruefungen || []).length }), (a.pruefungen || []).slice(-3).map(p => el("div", { class: "au-zeile" },
+      `P${p.id} · ${p.ergebnis}` + (p.ergebnis_utc ? ` · ${zeit(p.ergebnis_utc)}` : "")))),
+    el("a", { class: "verweis", onclick: () => aufgabeDialog(aid) }, t("uk_ansehen"))].filter(Boolean));
 }
 </script>
 </body>
