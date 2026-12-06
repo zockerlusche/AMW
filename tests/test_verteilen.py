@@ -202,5 +202,63 @@ class Ausfall(Grund):
         self.assertNotIn(f"A{tl}", " ".join(verteilen.ausfall(self.con, self.pid, self.jetzt + 7200)))
 
 
+class Haltepunkte(Grund):
+    """A2567 (TH180 Teil 3, offener Punkt 4): Haltepunkte (A2560) als Wartegrund – hinter einem Stopp startet Verteilen nichts,
+    hinter einem Prüfpunkt wird weiter verteilt (bauen und testen), nur der Live-Schritt wartet. Aufheben nur „weiter“ vom Menschen."""
+
+    def setUp(self):
+        super().setUp()
+        from amw import haltepunkte
+        self.hp = haltepunkte
+        self.a = self.aufgabe("Vorne", rang=5, art="mechanisch")
+        self.b = self.aufgabe("Dahinter", rang=10, art="mechanisch")
+
+    def ids(self):
+        return [a["id"] for a, _ in verteilen.kandidaten(self.con, self.pid)]
+
+    def setzen(self, nach, art):
+        with db.schreiben(self.con):
+            return self.hp.setzen(self.con, self.pid, verteilen.haltepunkt_weg(self.con, self.pid), nach, art, "Entwickler")["id"]
+
+    def test_ohne_haltepunkt_unveraendert(self):
+        self.assertEqual(verteilen.haltepunkt_gruende(self.con, self.pid), {})
+        self.assertEqual(self.ids(), [self.a, self.b])
+
+    def test_stopp_haelt_den_start_dahinter_bis_weiter(self):
+        hid = self.setzen({"paket": self.a}, "stopp")
+        self.assertEqual(self.ids(), [self.a])
+        self.assertIn(f"Stopp hinter A{self.a}", verteilen.haltepunkt_grund(self.con, self.pid, self.b) or "")
+        self.assertIsNone(verteilen.haltepunkt_grund(self.con, self.pid, self.a))
+        with db.schreiben(self.con):
+            self.hp.weiter(self.con, self.pid, hid, "Entwickler", "mensch")
+        self.assertEqual(self.ids(), [self.a, self.b])
+
+    def test_pruefpunkt_haelt_nur_das_live(self):
+        self.setzen({"paket": self.a}, "pruefpunkt")
+        self.assertEqual(self.ids(), [self.a, self.b])                                     # bauen und testen laufen weiter
+        self.assertIsNone(verteilen.haltepunkt_grund(self.con, self.pid, self.b, "start"))
+        self.assertIn(f"Prüfpunkt hinter A{self.a}", verteilen.haltepunkt_grund(self.con, self.pid, self.b, "live") or "")
+
+    def test_stopp_fuer_alle_hinter_einer_zeile(self):
+        c = self.aufgabe("Später", rang=20, art="mechanisch")
+        with db.schreiben(self.con):
+            self.con.execute("INSERT INTO abhaengigkeit (vor, nach, art) VALUES (?, ?, 'FS')", (self.b, c))
+        weg = verteilen.haltepunkt_weg(self.con, self.pid)
+        zeile = next(z["zeile"] for z in weg if self.b in z["pakete"])
+        self.assertNotIn(c, next(z["pakete"] for z in weg if z["zeile"] == zeile))         # c steht eine Zeile weiter
+        self.setzen({"zeile": zeile}, "stopp")
+        self.assertIn(f"Stopp hinter Zeile {zeile}", verteilen.haltepunkt_grund(self.con, self.pid, c) or "")
+        self.assertIsNone(verteilen.haltepunkt_grund(self.con, self.pid, self.b))
+
+    def test_erreichter_stopp_haelt_weiter_auch_wenn_das_paket_fertig_ist(self):
+        self.setzen({"paket": self.a}, "stopp")
+        with db.schreiben(self.con):
+            self.con.execute("UPDATE aufgabe SET status = 'fertig', beleg = 'abc1234' WHERE id = ?", (self.a,))
+        self.assertEqual(verteilen.haltepunkt_weg(self.con, self.pid)[0], {"zeile": "gelaufen", "pakete": [self.a]})
+        self.assertNotIn(self.b, self.ids())                                               # nur „weiter“ hebt ihn auf
+        self.assertEqual(self.hp.zustaende(verteilen.haltepunkt_weg(self.con, self.pid), self.hp.lesen(self.con, self.pid),
+                                           {self.a})[0]["zustand"], self.hp.ERREICHT)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -172,10 +172,11 @@ def kandidaten(con, pid, p_ids=()):
     der gebaut im Bündel steht (Prüfbitte auf einem Bündel-/Stapelzweig, nicht rot), zählt als erfüllt. p_ids (A2198): p-Pakete, die
     wegen gesperrter Headless mit in die Reihe dürfen (p_ausweich)."""
     aus = []
+    halt = haltepunkt_gruende(con, pid)                  # A2567: hinter einem Stopp startet nichts (ein Prüfpunkt hält nur das Live)
     for aid in [r["id"] for r in wartegrund.freie_bogen_aufgaben(con, pid)] + list(p_ids):
         a = con.execute("SELECT * FROM aufgabe WHERE id = ?", (aid,)).fetchone()
         if a["status"] != "wartet" or buendel_nachfolger.offene_gruende(con, a["id"]) or (a["wartet_auf"] or "").strip() \
-                or buendel_nachfolger.offen(con, a["id"]):
+                or buendel_nachfolger.offen(con, a["id"]) or _haelt(halt, aid, "start"):
             continue
         aus.append((a["rang"] if a["rang"] is not None else 999999, -_tiefe(con, a["id"]), a["id"], a))
     if not aus:
@@ -183,6 +184,63 @@ def kandidaten(con, pid, p_ids=()):
     from . import reihenfolge                            # A1941 (K5): kritischer Pfad vor Rang – die berechnete Reihenfolge
     platz = reihenfolge.plaetze(con, pid)
     return [(x[3], -x[1]) for x in sorted(aus, key=lambda x: (platz.get(x[2], 10 ** 9), x[2]))]
+
+
+# --- A2567 (TH180 Teil 3, offener Punkt 4): Haltepunkte (A2560) als Wartegrund --------------------------------------------------
+# Stopp: Verteilen startet nichts dahinter. Prüfpunkt: bauen und testen laufen weiter, nur der Live-Schritt wartet
+# (haltepunkt_grund(…, "live") für den Live-Schritt). Der Weg sind die Zeilen aus zeitplan.berechnen ("zeilen": Stufe 0 = läuft,
+# dann je geplanter Startminute); ohne "zeilen" bildet _zeilen sie gleich. Ein Haltepunkt an einem Paket oder einer Zeile, die
+# nicht mehr im Weg steht (Paket fertig, Zeile gelaufen), steht vorne: er hält weiter, bis der Mensch weiter sagt – im Zweifel
+# hält er, statt zu verschwinden.
+
+def _zeilen(pakete):
+    """Zeilen wie im Zeitplan: Laufendes in Stufe 0, sonst je geplanter Startminute eine Zeile (1, 2, …)."""
+    laeuft = [x["aid"] for x in pakete if x["zustand"] == "laeuft"]
+    je_start = {}
+    for x in pakete:
+        if x["zustand"] != "laeuft":
+            je_start.setdefault(x["start_utc"][:16], []).append(x["aid"])
+    return ([{"stufe": 0, "pakete": laeuft}] if laeuft else []) + [{"stufe": n, "pakete": je_start[m]}
+                                                                    for n, m in enumerate(sorted(je_start), 1)]
+
+
+def haltepunkt_weg(con, pid, ereignisse=None):
+    """Der Weg für haltepunkte: [{"zeile", "pakete"}] in Reihenfolge – Stellen, die nicht mehr im Weg stehen, vorne."""
+    from . import haltepunkte, zeitplan
+    ereignisse = haltepunkte.lesen(con, pid) if ereignisse is None else ereignisse
+    z = zeitplan.berechnen(con, pid)
+    plan = [{"zeile": x["stufe"], "pakete": list(x["pakete"])} for x in (z.get("zeilen") or _zeilen(z["pakete"]))]
+    im_weg, zeilen = {a for x in plan for a in x["pakete"]}, {x["zeile"] for x in plan}
+    vorne, gelaufen = [], []
+    for h in haltepunkte.haltepunkte(ereignisse):
+        k, v = h["stelle"]
+        if k == "zeile" and v not in zeilen:
+            zeilen.add(v)
+            vorne.append({"zeile": v, "pakete": []})
+        elif k == "paket" and v not in im_weg:
+            im_weg.add(v)
+            gelaufen.append(v)
+    return ([{"zeile": "gelaufen", "pakete": gelaufen}] if gelaufen else []) + vorne + plan
+
+
+def haltepunkt_gruende(con, pid):
+    """aid → [{"haltepunkt", "art", "schritt" (start | live), "text"}] – leer ohne Haltepunkte (dann rechnet nichts)."""
+    from . import haltepunkte
+    ereignisse = haltepunkte.lesen(con, pid)
+    if not any(e["art"] == haltepunkte.ART for e in ereignisse):
+        return {}
+    fertig = {r[0] for r in con.execute("SELECT id FROM aufgabe WHERE projekt_id = ? AND status = 'fertig'", (pid,))}
+    return haltepunkte.wartegruende(haltepunkt_weg(con, pid, ereignisse), ereignisse, fertig)
+
+
+def _haelt(gruende, aid, schritt):
+    """Text des vordersten Haltepunkts, der den Schritt hält (start: nur Stopp; live: Stopp und Prüfpunkt), sonst None."""
+    return next((g["text"] for g in gruende.get(aid, []) if schritt == "live" or g["schritt"] == "start"), None)
+
+
+def haltepunkt_grund(con, pid, aid, schritt="start"):
+    """Wartet Schritt `schritt` (start | live) des Pakets `aid` auf einen Haltepunkt? Text oder None."""
+    return _haelt(haltepunkt_gruende(con, pid), aid, schritt)
 
 
 def _rang(liste, wert):
