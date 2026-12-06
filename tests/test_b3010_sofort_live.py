@@ -405,13 +405,17 @@ class WartetAufBuendel(Grund):
         self.assertNotEqual(self.aufgabe(a)["status"], "fertig")                               # nur, wer auf das Bündel wartet
 
 
-class AblaufHaengt(SofortLive):
+class AblaufHaengt(Grund):
     """A2527 Punkt 16 (06.12. 11:07–12:41: ein Bündel-Ablauf hing nach seinem abgebrochenen Gesamtlauf, pulste weiter und sperrte jede
     Auslieferung im Projekt AMW 94 min): endet der Lauf als „abgebrochen“, beendet sich der Ablauf selbst (frei, Meldung an den Lead);
     ein Ablauf ohne Fortschritt > 15 min gibt das Projekt frei – der Prozess wird gemeldet, nicht beendet."""
 
+    def setUp(self):
+        super().setUp()
+        self.an()
+
     def test_abgebrochener_lauf_beendet_den_ablauf(self):
-        self.gruen("Brett", T1, {"lib/a.py": "A = 1\n"}, kurz=False)                         # ohne Kurztest: das Bündel rechnet
+        self.fenster("Brett", T1, {"lib/a.py": "A = 1\n"})                                    # ohne Kurztest: das Bündel rechnet
         with db.schreiben(self.con):
             lid = db.einfuegen(self.con, "lauf", projekt_id=self.pid, agent="TL", beschreibung="Gesamtlauf Bündel 1.2.4 @x", status="abgebrochen",
                                angemeldet_utc=db.jetzt())
