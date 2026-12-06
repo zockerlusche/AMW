@@ -351,7 +351,9 @@ class SofortLive(Grund):
         with mock.patch.object(ba, "ist_amw", return_value=True), mock.patch.object(waechter, "p_laufend", return_value=True):
             self.assertEqual(self.runde(), [])
         self.assertEqual(self.anstoesse(), [])
-        self.assertEqual(waechter.live_wartet()["pakete"], [a])
+        lw = waechter.live_wartet()
+        assert lw is not None
+        self.assertEqual(lw["pakete"], [a])
         self.assertEqual(waechter.zustand()["wartung"], None)                                  # kein Wartungsmodus – kein Warten
         p = kern.aufgabe_neu(self.con, self.pid, "TL", "Neu", "CC1")
         from amw import arbeitspaket
@@ -362,7 +364,7 @@ class SofortLive(Grund):
         with mock.patch.object(ba, "ist_amw", return_value=True), mock.patch.object(waechter, "p_laufend", return_value=False):
             self.assertEqual(len(self.runde()), 1)                                             # nächste Minute: live
         self.assertIsNone(waechter.live_wartet())
-        self.assertEqual(waechter.vor_auslieferung.__defaults__[0], 1800)                      # von Hand: wie bisher
+        self.assertEqual((waechter.vor_auslieferung.__defaults__ or (None,))[0], 1800)         # von Hand: wie bisher
 
     def test_p_pakete_anderes_projekt_haelt_nicht_auf(self):
         from amw import waechter
