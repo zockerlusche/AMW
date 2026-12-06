@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.234.2 – 06.12.2026 · Teil-Prüfbitte bleibt auch über die Bündel-Kopie der Prüfung
+- **Verbessert:** Teil-Prüfbitte bleibt auch über die Bündel-Kopie der Prüfung offen
+
 ## 1.234.1 – 06.12.2026 · Bilder der Planer-Zeile mit der Zeile im Bild (Handy)
 - **Verbessert:** Bilder der Planer-Zeile mit der Zeile im Bild (Handy)
 
