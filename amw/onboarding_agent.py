@@ -1671,8 +1671,9 @@ def _auftraege_ausfuehren(con, z, auftraege):
     return aus
 
 
-def co_beginnen(con, pid, sid, uid, wahl, laeufer=None):
-    """Teil A ist fertig (das Projekt uid ist angelegt): die Sitzung wird zum Co. Bei 3 geht die Wahl als Antwort an ihn."""
+def co_beginnen(con, pid, sid, uid, wahl, laeufer=None, sprache=None):
+    """Teil A ist fertig (das Projekt uid ist angelegt): die Sitzung wird zum Co. Bei 3 geht die Wahl als Antwort an ihn – im Gespräch
+    in der Sprache der Oberfläche (sprache, wie die Knöpfe; P1370), sonst des Projekts."""
     from . import kern
     z = laden(sid)
     if z["id"] in _SPERREN and _SPERREN[z["id"]].locked():
@@ -1693,7 +1694,7 @@ def co_beginnen(con, pid, sid, uid, wahl, laeufer=None):
     speichern(z)
     if wahl != "3":
         return z
-    sprache = p["sprache"] if p["sprache"] in CO_WAHL_ZEILEN else "de"
+    sprache = next((s for s in (sprache, p["sprache"]) if s in CO_WAHL_ZEILEN), "de")
     return frage(con, pid, sid, CO_WAHL_ZEILEN[sprache][2], laeufer)
 
 
@@ -1826,7 +1827,7 @@ def _api(con, pid, weg, daten):
     if aktion == "antwort":
         return sicht(antwort(con, pid, sid, daten))
     if aktion == "co":                               # A2342: nach dem Anlegen – Wahl 1/2/3, bei 3 weiter als Co
-        return sicht(co_beginnen(con, pid, sid, daten.get("uid"), daten.get("wahl")))
+        return sicht(co_beginnen(con, pid, sid, daten.get("uid"), daten.get("wahl"), sprache=daten.get("sprache")))
     z = laden(sid)
     if aktion in ("uebernahme", "projektordner_gilt"):    # A2406: „Ja, übernehmen“ · „1 = er ist schon das Projekt“
         from . import kern

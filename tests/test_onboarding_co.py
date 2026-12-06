@@ -70,6 +70,16 @@ class Uebergang(Fall):
         self.assertEqual(z["verlauf"][2]["text"], oa.CO_WAHL_ZEILEN["de"][2])                     # die Wahl steht wie geklickt
         self.assertEqual((a.aufrufe[1]["sitzung"], a.aufrufe[1]["fortsetzen"]), (a.aufrufe[0]["sitzung"], True))
         self.assertIn("Ab jetzt bist du der Co", a.aufrufe[1]["text"])
+
+    def test_wahl_im_gespraech_in_der_sprache_der_oberflaeche(self):
+        """P1370: Projekt englisch, Oberfläche deutsch – die gewählte Zeile steht deutsch im Gespräch (wie der Knopf)."""
+        a = Attrappe(antwort="Gut.")
+        self.frage("Ein ruhiges Weltraumspiel", a)
+        r = self.anlegen(kennung="sternenfall", sprache="en")
+        z = oa.co_beginnen(self.con, self.a, self.z["id"], r["uid"], "3", a.laeufer(), sprache="de")
+        self.assertEqual(z["verlauf"][2]["text"], oa.CO_WAHL_ZEILEN["de"][2])
+        z = oa.co_beginnen(self.con, self.a, self.z["id"], r["uid"], "3", a.laeufer())                # ohne Angabe: Sprache des Projekts
+        self.assertEqual(z["verlauf"][-2]["text"], oa.CO_WAHL_ZEILEN["en"][2])
         self.assertIn("Sternenfall", a.aufrufe[1]["text"])
         self.assertEqual(oa.laden(self.z["id"])["rolle"], "co")                                   # bleibt nach Neuladen
         self.frage("weiter", a)

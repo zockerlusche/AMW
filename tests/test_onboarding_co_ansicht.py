@@ -114,7 +114,9 @@ class CoAnsicht(Rundgang):
                     f" && !document.querySelector('{OB} .ob-zum-projekt').hidden", 20)
         rolle, text = self.agent.anfragen[-1]
         self.assertEqual(rolle, "co")
-        self.assertTrue(text.endswith("\n\n" + onboarding_agent.CO_WAHL_ZEILEN["en"][2]), text)           # Sprache des Projekts
+        self.assertTrue(text.endswith("\n\n" + onboarding_agent.CO_WAHL_ZEILEN["de"][2]), text)           # P1370: Sprache der Oberfläche
+        mensch = self.tab.js(f"[...document.querySelectorAll('{OB} .ob-mensch')].map(x => x.textContent)")
+        self.assertIn(onboarding_agent.CO_WAHL_ZEILEN["de"][2], mensch)                                  # im Gespräch wie der Knopf
         self.assertEqual(themen.finden(self.con, r["id"], "Raumschiff")["name"], "Raumschiff")          # über die AMW angelegt
         self.assertTrue(self.tab.js(f"document.querySelector('{OB} .ob-felder').classList.contains('ob-co')"))
         self.assertTrue(self.tab.js("document.getElementById('ob-f-name').readOnly"))                  # Felder nur lesen

@@ -375,7 +375,7 @@ function onboardingAnsicht(weg, { abbrechen } = {}) {
   async function konzeptWahl(w, text) {
     const uid = angelegt.uid;
     if (w === "app") { dialog(t("ob_w_app"), projektWeiterSeite(uid, () => projektWechseln(uid, "projektweg"))); return; }
-    if (w === "3") { await fragen("co", { uid, wahl: "3" }, text); return; }
+    if (w === "3") { await fragen("co", { uid, wahl: "3", sprache }, text); return; }   /* die Zeile im Gespräch wie der Knopf */
     try { await api("co", { uid, wahl: w }); } catch (e) { toast(t("fehler", { x: e.message }), true); return; }
     fertig(); projektWechseln(uid, w === "1" ? "themen" : "projektweg");
   }
