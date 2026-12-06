@@ -84,6 +84,7 @@ class WissenTaktEingabe(Rundgang):
     """Kleinprobe L5132: über den echten Takt (frischZeichnen) – begonnener Text im Suchfeld und der Cursor darin halten Wissen nicht
     mehr an (vorher: Leiste „Neuer Stand“ statt stillem Tausch). Markierter Text hält weiter an; stilles Neuladen der Seite prüft streng."""
     daten = WissenTakt.daten
+    b: list                                            # die Beschlüsse aus daten()
 
     def frisch(self, nr, stichwort):
         with db.schreiben(self.con):
