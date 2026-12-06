@@ -46,34 +46,14 @@ class Grund(A2123):
 
 
 class Wann(Grund):
-    def test_kurzer_volltest_tagsueber_sofort(self):
-        volltest(self.con, self.pid, 1)
+    def test_kurzer_und_langer_volltest_gehen_sofort_live(self):
+        """A2467 (B3010 Punkt 1): die Wann-Regel (kurz sofort, lang nachts) ist abgelöst – grün geht immer in der nächsten Runde live."""
+        volltest(self.con, self.pid, 50)
         a = self.p_paket("Brett", T1, {"lib/a.py": "A = 1\n"})
-        self.assertEqual(len(self.runde()), 1)
+        self.assertEqual(len(self.runde(TAG)), 1)
         (e,) = self.angestossen()
-        self.assertEqual((e["art"], e["pakete"]), ("sofort", [a]))
+        self.assertEqual((e["art"], e["pakete"]), (ba.LIVE, [a]))
         self.assertEqual(self.gestartet, [self.pid])
-
-    def test_ohne_messung_sofort(self):
-        self.p_paket("Brett", T1, {"lib/a.py": "A = 1\n"})
-        self.assertEqual(len(self.runde()), 1)
-        self.assertEqual(self.angestossen()[-1]["art"], "sofort")
-
-    def test_langer_volltest_nur_nachts(self):
-        volltest(self.con, self.pid, 50)
-        self.p_paket("Brett", T1, {"lib/a.py": "A = 1\n"})
-        self.assertEqual(self.runde(TAG), [])
-        self.assertEqual(self.angestossen(), [])
-        self.assertEqual(len(self.runde(NACHT)), 1)
-        self.assertEqual(self.angestossen()[-1]["art"], "nacht")
-
-    def test_rote_laeufe_zaehlen_nicht_und_schwelle_einstellbar(self):
-        volltest(self.con, self.pid, 50)
-        volltest(self.con, self.pid, 1, rc=1, n=5)                                         # rot: zählt nicht für die Dauer
-        self.p_paket("Brett", T1, {"lib/a.py": "A = 1\n"})
-        self.assertEqual(self.runde(), [])
-        kern.projekt_einstellen(self.con, self.pid, "TL", buendel_sofort_min="60")
-        self.assertEqual(len(self.runde()), 1)
 
     def test_kein_neuer_anstoss_fuer_dieselben_pakete_nach_abbruch(self):
         """Endet ein Sofort-Ablauf ohne Auslieferung (Konflikt, Abbruch), stößt die Runde dieselben Pakete nicht immer wieder an."""
@@ -94,14 +74,8 @@ class Karte(Grund):
         volltest(self.con, self.pid, 50)
         self.p_paket("Brett", T1, {"lib/a.py": "A = 1\n"})
         self.runde()
-        w = self.wartet()
-        self.assertEqual((w["wann"], w["nacht"], w["volltest_min"]), ("nacht", "02:00", 50))
-        kern.projekt_einstellen(self.con, self.pid, "TL", buendel_nacht="04:00")
-        self.runde()
-        self.assertEqual(self.wartet()["nacht"], "04:00")
-        self.assertEqual(ba.wann(self.con, self.pid), {"wann": "nacht", "volltest_min": 50, "nacht": "04:00", "schwelle": 10})
-        kern.projekt_einstellen(self.con, self.pid, "TL", buendel_sofort_min="60")
-        self.assertEqual(ba.wann(self.con, self.pid)["wann"], "sofort")
+        ba.wartet_merken(self.con, self.pid, [], ba.wann(self.con, self.pid))              # A2467: nichts bereit – die Karte sagt „live“
+        self.assertEqual(self.wartet()["wann"], ba.LIVE)
 
     def test_start_nennt_bereite_und_fehlende(self):
         """A2433 Punkt 5 (in A2456, KR11 #40848): welche bereit sind, welche fehlen (Prüfbitte offen), neu bereit als Herzschlag-Zeile."""
@@ -111,7 +85,7 @@ class Karte(Grund):
         with db.schreiben(self.con):
             db.einfuegen(self.con, "pruefung", projekt_id=self.pid, aufgabe_id=c, zweig="menue", sha="c" * 40, bauer="CC1", pruefer="TL",
                          ergebnis="offen", angefragt_utc=db.jetzt())
-        self.runde()
+        ba.wartet_merken(self.con, self.pid, [a], ba.wann(self.con, self.pid))             # A2467: die Lage, wie die Runde sie schreibt
         w = self.wartet()
         self.assertEqual((w["pakete"], w["fehlen"], w["bereit"], w["n"]), ([a], [c], 1, 2))
         h = [(z["art"], z["w"]) for z in leitstand_amw.karte(self.con, self.pid)["herzschlag"]]

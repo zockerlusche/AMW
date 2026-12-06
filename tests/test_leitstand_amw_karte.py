@@ -94,13 +94,13 @@ class Daten(Grund):
     def test_runde_ohne_anstoss_schreibt_die_lage(self):
         with mock.patch.object(buendel_auslieferung, "hindernis", return_value=None), \
                 mock.patch("amw.kern.projekt_wahl", return_value="an"), \
-                mock.patch("amw.buendel_zusammensetzen.kandidaten", return_value=[{"id": 11}]), \
+                mock.patch("amw.buendel_zusammensetzen.kandidaten", return_value=[]), \
                 mock.patch("amw.reihenfolge.berechnen", return_value=[{"zustand": "startklar", "agent": "CC1"}]), \
                 mock.patch.object(buendel_auslieferung, "_letzte_auslieferung", return_value=db.jetzt()), \
                 mock.patch.object(buendel_auslieferung, "volltest_min", return_value=50):   # A2456: langer Volltest – nachts
-            self.assertEqual(buendel_auslieferung.runde(self.con, jetzt="2026-12-02T12:00:00Z"), [])   # A2438: tagsüber – kein Anstoß
+            self.assertEqual(buendel_auslieferung.runde(self.con, jetzt="2026-12-02T12:00:00Z"), [])   # nichts bereit – kein Anstoß
         w = leitstand_amw.karte(self.con, self.pid)["wartet"]
-        self.assertEqual((w["bereit"], w["n"], w["wann"]), (1, 1, "nacht"))
+        self.assertEqual((w["bereit"], w["n"], w["wann"]), (0, 0, "live"))                  # A2467: grün geht sofort live
 
     def test_in_den_leitstand_daten(self):
         self.assertEqual(set(leitstand_daten.daten(self.con, self.pid)["amw"]),

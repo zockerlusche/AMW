@@ -45,26 +45,18 @@ class Teststufen(Grund):
         with mock.patch.object(buendel, "gesamtlauf_rechnen", rechnen):
             return self.los(), aufrufe
 
-    def test_tagsueber_kein_volltest_beide_im_sammelstand(self):
-        self.assertEqual(self.runde(TAG), [])
-        self.assertEqual((self.gestartet, self.angestossen()), ([], []))
-        self.assertEqual(self.ereignisse(ba.WARTET)[-1]["bereit"], 2)
-
-    def test_nachts_ein_volltest_und_live(self):
-        self.assertEqual(len(self.runde(NACHT)), 1)
-        self.assertEqual(self.runde(lokal(3, 15)), [])                                     # eine Nacht, ein Bündel
+    def test_tagsueber_beide_gehen_live(self):
+        """A2467 (B3010 Punkt 1): kein Sammelstand bis zur Nacht mehr – grün geht in der nächsten Runde live, beide gemeinsam."""
+        self.assertEqual(len(self.runde(TAG)), 1)
         (e,) = self.angestossen()
-        self.assertEqual(e["art"], "nacht")
+        self.assertEqual((e["art"], e["pakete"]), (ba.LIVE, [self.a, self.b]))
         ende, aufrufe = self.los_mit_spion()
         self.assertEqual(ende, "ausgeliefert")
-        self.assertEqual([k.get("klick_basis", "Vorgabe") for k in aufrufe], [None])         # Volltest: alle Klick-Tests
+        self.assertEqual(len(aufrufe), 1)                                                  # ohne Kurztest: nur die Tests der Änderung
+        self.assertTrue(aufrufe[0].get("nur_module"))
         (_, _, sha), = self.ausgeliefert
         self.assertEqual(self.git("show", f"{sha}:lib/b.py"), "B = 1")
-
-    def test_eigene_nachtzeit(self):
-        kern.projekt_einstellen(self.con, self.pid, "TL", buendel_nacht="04:00")
-        self.assertEqual(self.runde(NACHT), [])
-        self.assertEqual(len(self.runde(lokal(4, 10))), 1)
+        self.assertEqual(self.runde(TAG), [])
 
     def test_fix_mit_ok_des_menschen_ohne_volltest(self):
         with self.assertRaisesRegex(kern.AmwFehler, "Lead nur für Pakete ohne"):   # A2468: der Lead darf ohne „Lead liest“ – ein Agent nie
@@ -72,17 +64,12 @@ class Teststufen(Grund):
         with self.assertRaisesRegex(kern.AmwFehler, "nicht im Sammelstand"):
             ba.fix_freigeben(self.con, self.pid, kern.ENTWICKLER, 99999)
         ba.fix_freigeben(self.con, self.pid, kern.ENTWICKLER, self.a)
-        self.assertEqual(len(self.runde(TAG)), 1)                                          # jederzeit, auch tagsüber
-        (e,) = self.angestossen()
-        self.assertEqual((e["art"], e["fix"]), ("fix", [self.a]))
-        ende, aufrufe = self.los_mit_spion()
+        self.assertEqual(len(self.runde(TAG)), 1)                                          # A2467: das Fix-OK schadet nicht – grün
+        (e,) = self.angestossen()                                                          # geht ohnehin sofort live, mit allen grünen
+        self.assertEqual((e["art"], e["pakete"]), (ba.LIVE, [self.a, self.b]))
+        ende, _ = self.los_mit_spion()
         self.assertEqual(ende, "ausgeliefert")
-        self.assertEqual([k.get("klick_basis", "Vorgabe") for k in aufrufe], ["Vorgabe"])
-        self.assertEqual([k.get("nur_module") for k in aufrufe], [["test_plus"]])          # #40428: Kurztest – nur die Module des Fixes
-        (_, _, sha), = self.ausgeliefert
-        self.assertEqual(self.git("show", f"{sha}:lib/a.py"), "A = 1")
-        self.assertNotIn("lib/b.py", self.git("ls-tree", "-r", "--name-only", sha))          # nur der Fix, b wartet auf die Nacht
-        self.assertEqual(self.runde(TAG), [])                                              # der Fix ist draußen – nichts mehr
+        self.assertEqual(self.runde(TAG), [])
 
     def test_von_hand_nur_der_mensch(self):
         for wer in ("TL", "CC1"):

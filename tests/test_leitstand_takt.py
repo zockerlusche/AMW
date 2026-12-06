@@ -310,13 +310,13 @@ class Seite(Rundgang):
         self.assertTrue(all(x[0] == "fertig" and x[1].startswith("✓") for x in g), g)
         self.assertRegex(g[-1][1], r"Live \d\d:\d\d")
         # A2456 (A2433 Punkt 5/6): wartet – „Sammelt · k Pakete · fehlen f · Bündel 02:00“, Tooltip ✓/fehlen/spätestens; blinkt nicht
-        w = {"zeit": "2026-12-03T21:10:00Z", "bereit": 2, "n": 3, "pakete": [1, 2], "fehlen": [3], "wann": "nacht", "nacht": "02:00", "volltest_min": 50}
+        w = {"zeit": "2026-12-03T21:10:00Z", "bereit": 2, "n": 3, "pakete": [1, 2], "fehlen": [3], "wann": "live", "nacht": "02:00", "volltest_min": 50}
         g = self.kette({"offen": False, "kette": k3, "test": {"lauf": None}, "versuche": [], "wartet": w})
-        self.assertEqual(g[0], ["sammelt", "Sammelt · 2 Pakete · fehlen 1 · Bündel 02:00", "✓ A1 ✓ A2 · fehlen A3 · spätestens 02:00"])
+        self.assertEqual(g[0], ["sammelt", "Sammelt · 2 Pakete · fehlen 1 · live, sobald grün", "✓ A1 ✓ A2 · fehlen A3"])
         self.assertTrue(all(x[0] == "" for x in g[1:]), g)
-        s = {"zeit": "2026-12-03T21:10:00Z", "bereit": 1, "n": 1, "pakete": [1], "fehlen": [], "wann": "sofort", "volltest_min": 1}
+        s = {"zeit": "2026-12-03T21:10:00Z", "bereit": 1, "n": 1, "pakete": [1], "fehlen": [], "wann": "live", "volltest_min": 1}
         g = self.kette({"offen": False, "kette": k3, "test": {"lauf": None}, "versuche": [], "wartet": s})
-        self.assertEqual(g[0][:2], ["sammelt", "Sammelt · 1 Paket · bündelt sofort (Volltest ~1 min)"])
+        self.assertEqual(g[0][:2], ["sammelt", "Sammelt · 1 Paket · live, sobald grün"])
         fix = [{"schritt": "angestossen", "art": "fix", "fix": [5], "zeit": "2026-12-03T21:20:00Z"}]
         g = self.kette({"offen": True, "kette": fix, "test": {"lauf": None}, "versuche": []})
         self.assertEqual(g[0][:2], ["fertig", "✓ Fix A5 · startet"])

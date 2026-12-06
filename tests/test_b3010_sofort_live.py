@@ -299,7 +299,7 @@ class SofortLive(Grund):
 
     def test_paket_tests_beim_live_geloescht(self):
         a = kern.aufgabe_neu(self.con, self.pid, "TL", "Brett", "CC1")
-        kopf = self.commit(f"fenster-A{a}", {"lib/a.py": "A = 1\n", f"tests/test_a{a}_brett.py": "# Paket-Test\n"})
+        kopf = self.commit(f"fenster-A{a}", {"lib/a.py": "A = 1\n", f"tests/test_a{a:04d}_brett.py": "# Paket-Test\n"})   # wie A0001_…
         self.pruefung(a, f"fenster-A{a}", kopf, T1)
         self.kurztest(kopf)
         self.runde()
