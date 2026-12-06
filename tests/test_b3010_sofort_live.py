@@ -5,6 +5,7 @@ Punkt 7: Von Hand gelieferte Pakete schließt die AMW selbst ab – A2455, A2459
 in main genau so) und schließt mit Beleg ab – Release-Commit und Version aus dem Tag. Der echte Weg: temporäres Repo, bz.kandidaten,
 ba.runde."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
+import datetime
 import json
 import os
 import tempfile
@@ -402,3 +403,65 @@ class WartetAufBuendel(Grund):
         self.hand(kopf, "1.2.4")
         self.runde()
         self.assertNotEqual(self.aufgabe(a)["status"], "fertig")                               # nur, wer auf das Bündel wartet
+
+
+class AblaufHaengt(SofortLive):
+    """A2527 Punkt 16 (06.12. 11:07–12:41: ein Bündel-Ablauf hing nach seinem abgebrochenen Gesamtlauf, pulste weiter und sperrte jede
+    Auslieferung im Projekt AMW 94 min): endet der Lauf als „abgebrochen“, beendet sich der Ablauf selbst (frei, Meldung an den Lead);
+    ein Ablauf ohne Fortschritt > 15 min gibt das Projekt frei – der Prozess wird gemeldet, nicht beendet."""
+
+    def test_abgebrochener_lauf_beendet_den_ablauf(self):
+        self.gruen("Brett", T1, {"lib/a.py": "A = 1\n"}, kurz=False)                         # ohne Kurztest: das Bündel rechnet
+        with db.schreiben(self.con):
+            lid = db.einfuegen(self.con, "lauf", projekt_id=self.pid, agent="TL", beschreibung="Gesamtlauf Bündel 1.2.4 @x", status="abgebrochen",
+                               angemeldet_utc=db.jetzt())
+        self.runde()
+        self.assertEqual(self.los(rechnen=lambda stand: (None, lid, None)), "abgebrochen")     # rc None ohne Grund: kein „rot“, kein Teilen
+        self.assertIsNone(ba.ablauf_sperre(self.con, self.pid))
+        self.assertNotIn("geteilt", [e.get("schritt") for e in self.ereignisse()])
+        self.assertTrue([k for k in self.an_lead() if "abgebrochen" in k], self.an_lead())
+
+    def sperre_alt(self, minuten):
+        alt = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(minutes=minuten)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        with db.schreiben(self.con):
+            db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc=alt, von="AMW", art=ba.ART,
+                         text=json.dumps({"schritt": "zusammengesetzt"}))
+            return db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc=alt, von="AMW", art=ba.SPERRE,
+                                text=json.dumps({"prozess": os.getpid(), "puls": db.jetzt()}))   # Prozess lebt, Herzschlag frisch
+
+    def test_ohne_fortschritt_15_min_frei_und_gemeldet(self):
+        self.sperre_alt(20)
+        self.assertIsNone(ba.hindernis(self.con, self.pid))
+        self.assertTrue([k for k in self.an_lead() if "ohne Fortschritt" in k and str(os.getpid()) in k], self.an_lead())
+        self.assertIsNone(ba.hindernis(self.con, self.pid))
+        self.assertEqual(len([k for k in self.an_lead() if "ohne Fortschritt" in k]), 1)      # einmal
+
+    def test_mit_laufendem_gesamtlauf_kein_stillstand(self):
+        self.sperre_alt(20)
+        with db.schreiben(self.con):
+            db.einfuegen(self.con, "lauf", projekt_id=self.pid, agent="TL", beschreibung="Gesamtlauf Bündel 1.2.4 @x", status="laeuft",
+                         angemeldet_utc=db.jetzt(), start_utc=db.jetzt())
+        self.assertIn("Ablauf läuft", ba.hindernis(self.con, self.pid) or "")
+
+    def test_kurz_still_bleibt_gesperrt(self):
+        self.sperre_alt(5)
+        self.assertIn("Ablauf läuft", ba.hindernis(self.con, self.pid) or "")
+
+
+class ReleaseNachtragen(Grund):
+    """A2527 Punkt 17: von Hand gelieferte Versionen (1.221.0–1.231.0) hatten keinen Release-Eintrag – „Versionen heute“ im Leitstand
+    stimmte nicht. Die Runde trägt für einen Versions-Tag ohne Eintrag einen nach (Titel und Text aus dem CHANGELOG an dem Stand)."""
+
+    def test_tag_ohne_eintrag_wird_nachgetragen(self):
+        a, kopf = self.paket()
+        self.hand(kopf, "1.2.4", dazu={"CHANGELOG.md": "# Änderungen\n\n## 1.2.4 – 06.12.2026 · Von Hand geliefert\n- Brett\n\n## 1.2.3 – 01.11.2026 · Alt\n- alt\n"})
+        with db.schreiben(self.con):                                                           # die Kette trug die nächste ein
+            db.einfuegen(self.con, "release", projekt_id=self.pid, art="version", version="1.2.5", zeit_utc=db.jetzt(), titel="1.2.5",
+                         eingetragen_von="AMW")
+        self.runde()
+        r = self.con.execute("SELECT titel, text_oeffentlich, eingetragen_von FROM release WHERE projekt_id = ? AND art = 'version' AND version = '1.2.4'",
+                             (self.pid,)).fetchone()
+        self.assertIsNotNone(r)
+        self.assertEqual((r["titel"], r["text_oeffentlich"], r["eingetragen_von"]), ("Von Hand geliefert", "- Brett", "AMW"))
+        self.runde()
+        self.assertEqual(self.con.execute("SELECT count(*) FROM release WHERE version = '1.2.4'").fetchone()[0], 1)   # einmal
