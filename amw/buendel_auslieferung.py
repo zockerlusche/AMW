@@ -509,10 +509,13 @@ def von_hand_abschliessen(con, pid):
 
 def runde(con, jetzt=None, starten=None):
     """Dienst: je Projekt mit buendel_ausliefern = an fragt der Auslöser (A2119), ob jetzt gebündelt wird. Rückgabe: Texte."""
-    from . import buendel_zusammensetzen
-    aus = []
+    import time
+    from . import buendel_zusammensetzen, mitschrift
+    aus, zeiten = [], []
     for (pid,) in con.execute("SELECT id FROM projekt ORDER BY id").fetchall():
+        t = time.time()
         von_hand_abschliessen(con, pid)                                  # A2462 Punkt 7: meldet selbst (Lead, auto_fertig); aus = nur Anstöße
+        zeiten.append(f"P{pid} Hand-Abschluss {time.time() - t:.1f} s")   # A2523: Zeit je Schritt in die mitschrift
         if kern.projekt_wahl(con, pid, SCHALTER) != "an" or hindernis(con, pid):
             continue
         h = haengendes_bereit(con, pid)                                  # A2455: ein grünes „bereit“-Bündel hängt nie – gleich jetzt
@@ -521,7 +524,9 @@ def runde(con, jetzt=None, starten=None):
             anstossen(con, pid, "AMW", text, starten, stufe=BEREIT)
             aus.append(f"P{pid}: Bündel angestoßen – {text}")
             continue
+        t = time.time()
         bereit = [p["id"] for p in buendel_zusammensetzen.kandidaten(con, pid) if not p.get("befund")]   # A2124: Befund offen zählt nicht
+        zeiten.append(f"P{pid} Kandidaten {time.time() - t:.1f} s")
         w = wann(con, pid)                                               # A2456: kurzer Volltest sofort, langer nachts
         if not bereit:
             wartet_merken(con, pid, [], w)
@@ -532,6 +537,7 @@ def runde(con, jetzt=None, starten=None):
         text = "grün → live: " + ", ".join(f"A{a}" for a in bereit)      # A2467 (B3010 Punkt 1/9/13): jedes grüne Paket, alle einer Runde
         anstossen(con, pid, "AMW", text, starten, stufe=LIVE, pakete=bereit)   # gemeinsam (ein Neustart) – kein Nacht-Bündel, kein Fix-OK
         aus.append(f"P{pid}: Bündel angestoßen – {text}")
+    mitschrift.zeile("buendel", *zeiten)
     return aus
 
 

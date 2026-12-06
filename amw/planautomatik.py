@@ -97,6 +97,14 @@ def ausgeliefert(con, pid, version, sha, enthalten):
             continue
         if not enthalten(p["sha"]):
             continue
+        if betrieb.pruefung_teil(con, p["id"]):           # A2524: Teil-Prüfbitte (--teil) – die Aufgabe bleibt offen; der Stand ist
+            from . import buendel_zusammensetzen as bz     # geliefert und kein Kandidat mehr (wie von_hand_abschliessen, A2465)
+            if not bz.teil_geliefert(con, pid, aid, p["sha"]):
+                with db.schreiben(con):
+                    db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=bz.TEIL_GELIEFERT,
+                                 aufgabe_id=aid, text=p["sha"])
+            aus.append({"aufgabe": aid, "titel": a["titel"], "fehler": f"Teil-Lieferung (P{p['id']} --teil) – die Aufgabe bleibt offen"})
+            continue
         offen = [k["text"] for k in planung._json(a["kriterien"], []) if not k.get("erfuellt")]
         zusammen = (a["zusammenfassung"] or "").strip() or f"Ausgeliefert in {version} (main {sha[:8]})."
         if offen:

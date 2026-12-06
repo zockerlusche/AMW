@@ -178,12 +178,18 @@ class Takt(unittest.TestCase):
     def test_jede_minute_unabhaengig_vom_luecken_block(self):
         d = dienst.Dienst(self.con)
         d.aufsicht()
+        if d.buendel_faden:                                                                    # eigener Faden
+            d.buendel_faden.join(30)
         self.assertEqual(self.gerufen.call_count, 1)
         d._luecken_zuletzt = time.time()                                                       # 10-min-Block nicht fällig
         d.aufsicht()
+        if d.buendel_faden:                                                                    # eigener Faden
+            d.buendel_faden.join(30)
         self.assertEqual(self.gerufen.call_count, 1)                                           # nach 30 s noch nicht
         d._buendel_zuletzt -= dienst.BUENDEL_S + 1
         d.aufsicht()
+        if d.buendel_faden:                                                                    # eigener Faden
+            d.buendel_faden.join(30)
         self.assertEqual(self.gerufen.call_count, 2)                                           # nach einer Minute wieder
         self.assertEqual(dienst.BUENDEL_S, 60)
 

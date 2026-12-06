@@ -208,6 +208,7 @@ class Dienst:
         self.sperre_bis = {}      # (projekt_id, agent) → Zeitpunkt des nächsten Versuchs nach Fehlschlag
         self._luecken_zuletzt = 0.0
         self._buendel_zuletzt = 0.0
+        self.buendel_faden = None   # A2523: die Bündel-Runde läuft in einem eigenen Faden
         self.ueberwachung = ueberwachung.Waechter(con)
         self.neustarter = steuerung.Neustarter(con)
         from . import gpu
@@ -274,6 +275,41 @@ class Dienst:
                 con.close()
         self.messung = threading.Thread(target=lauf, name="ordner-messen", daemon=True)
         self.messung.start()
+        return True
+
+    def buendel_runde(self):
+        """A2523 (CCamwTL #41481): die Bündel-Runde (Hand-Abschluss, Kandidaten, Anstoß) in einem eigenen Faden mit eigener Verbindung –
+        sie rief jede Minute git für jedes Paket und hielt die Aufsicht 55–254 s auf. Läuft die vorige noch, fällt diese aus (nie zwei).
+        Ihre Dauer steht in der mitschrift („buendel Runde … s“). Ohne Datei-Datenbank (Speicher): gleich hier. Rückgabe: gestartet?"""
+        import threading
+        if self.buendel_faden and self.buendel_faden.is_alive():
+            mitschrift.zeile("buendel", "Runde läuft noch – diese fällt aus")
+            return False
+        pfad = self.con.execute("PRAGMA database_list").fetchone()[2]
+
+        def lauf(con):
+            from . import buendel_auslieferung
+            t = time.time()
+            try:
+                for e in buendel_auslieferung.runde(con):
+                    log.info("Bündel: %s", e)
+            except Exception as e:
+                log.warning("Bündel: %s: %s", type(e).__name__, e)
+            finally:
+                mitschrift.zeile("buendel", f"Runde {time.time() - t:.1f} s")
+
+        if not pfad:
+            lauf(self.con)
+            return True
+
+        def faden():
+            con = db.verbinde(pfad)
+            try:
+                lauf(con)
+            finally:
+                con.close()
+        self.buendel_faden = threading.Thread(target=faden, name="buendel-runde", daemon=True)
+        self.buendel_faden.start()
         return True
 
     def tagessichern(self, jetzt=None):
@@ -610,14 +646,9 @@ class Dienst:
                     log.info("Termin: %s", e)
         except Exception as e:
             log.warning("Termin: %s: %s", type(e).__name__, e)
-        try:                                                                 # A2123: Bündel ohne Agent; A2465: jede Minute, eigener Takt
-            if time.time() - self._buendel_zuletzt >= BUENDEL_S:
-                self._buendel_zuletzt = time.time()
-                from . import buendel_auslieferung
-                for e in buendel_auslieferung.runde(self.con):
-                    log.info("Bündel: %s", e)
-        except Exception as e:
-            log.warning("Bündel: %s: %s", type(e).__name__, e)
+        if time.time() - self._buendel_zuletzt >= BUENDEL_S:              # A2123: Bündel ohne Agent; A2465: jede Minute, eigener Takt
+            self._buendel_zuletzt = time.time()
+            self.buendel_runde()                                             # A2523: eigener Faden – die Aufsicht wartet nie auf git
         try:                                                                 # A1947: Lücken Thema ↔ Paket → Lead (je Lücke einmal)
             if time.time() - self._luecken_zuletzt >= LUECKEN_S:
                 self._luecken_zuletzt = time.time()
