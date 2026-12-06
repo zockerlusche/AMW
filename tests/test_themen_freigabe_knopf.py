@@ -52,10 +52,8 @@ class Daten(Grund):                                                             
     def test_erst_das_ja_des_leads_dann_der_knopf(self):
         s = themen.status(self.con, themen.finden(self.con, self.pid, self.tid))
         self.assertEqual((s["status"], s["text"], s["fassung"], s["ja_warten"], s["einwaende_offen"]),
-                         ("ja", "wartet auf Ja: Lead", self.nr, ["lead"], None))
-        self.assertNotIn("freigeben", themen.seite(self.con, self.pid, self.tid)["handlungen"])
-        with self.assertRaisesRegex(kern.AmwFehler, "wartet auf Ja: Lead"):
-            themen.freigeben(self.con, self.pid, kern.ENTWICKLER, self.tid)          # A2331 entfällt: nicht trotz fehlendem Ja
+                         ("ja", "wartet auf Ja von TL (Lead)", self.nr, ["lead"], None))
+        self.assertNotIn("freigeben", themen.seite(self.con, self.pid, self.tid)["handlungen"])   # A2555: kein Hauptknopf; trotzdem
         themen.ja_geben(self.con, self.pid, "TL", self.tid)                         # Lead-Ja – das Co-Ja (Autor) braucht es nicht
         d = themen.seite(self.con, self.pid, self.tid)
         self.assertEqual((d["zustand"]["status"], d["zustand"]["ja_fehlt"]), ("dich", ["Co-Entwickler"]))

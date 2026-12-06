@@ -77,8 +77,7 @@ class Freigabe(unittest.TestCase):
     def test_mensch_gibt_nach_dem_ja_des_pruefers_frei(self):
         """A2351 (W2527): der Mensch gibt selbst frei – aber erst nach dem Ja des Prüfers, der nicht Autor ist (hier der Lead)."""
         self.co_lead()
-        with self.assertRaisesRegex(kern.AmwFehler, "wartet auf Ja: Lead"):
-            themen.freigeben(self.con, self.pid, kern.ENTWICKLER, "Anmeldung")
+        self.assertEqual(self.st()["text"], "wartet auf Ja von TL (Lead)")              # A2555: mit Namen; trotzdem geht (eigener Test)
         themen.ja_geben(self.con, self.pid, "TL", "Anmeldung")
         self.assertEqual(themen.freigeben(self.con, self.pid, kern.ENTWICKLER, "Anmeldung")["status"], "frei")
 

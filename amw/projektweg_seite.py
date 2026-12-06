@@ -37,6 +37,11 @@ def _themen(con, pid):
                     "freigeben": "freigeben" in themen.handlungen(z),          # A2331: der Mensch gibt auch hier frei
                     "ja_fehlt": z.get("ja_fehlt") or [],                        # A2331: fehlendes Ja von Co/Lead
                     "ja_warten": z.get("ja_warten") or [],                      # A2351: Status „ja“ – wessen Ja vor dem Menschen fehlt
+                    "ja_wer": z.get("ja_wer") or [],                            # A2555: mit Namen
+                    "freigeben_ohne_ja": bool(z.get("freigeben_ohne_ja")),      # A2555: der Mensch darf trotzdem (mit Rückfrage)
+                    "zur_freigabe": ({"fassung": z.get("fassung"), "text": fs.get(z.get("fassung"))}   # A2555: zur Freigabe nur die neueste
+                                     if z.get("status") in ("dich", "ja", "pruefen") and z.get("fassung") in fs else None),
+                    "veraltet": t.get("veraltet"),                              # A2555 (TL #42001): „veraltet seit B… (Titel)“
                     "gegenlesen": z.get("gegenlesen"),                          # A2345: ohne Knopf steht der Grund im Fenster –
                     "einwaende_offen": z.get("einwaende_offen"),               # dieselben Daten wie die Themen-Seite
                     "text": fs.get(nr) if nr is not None else None, "fassung": nr})

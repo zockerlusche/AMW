@@ -136,6 +136,12 @@ def _weg_text(art, d, nr):
         t += f" – Änderung zu TH{d['anlass_thema']}" if d.get("anlass_thema") else " – durch eine Änderung am Konzept"
     if art == "meilenstein_frei" and d.get("an") is False:
         t = t.replace(" freigegeben", ": Freigabe zurückgenommen")
+    if art == "thema_freigegeben" and d.get("gilt_weiter"):                       # A2555: veraltet, der Mensch sagt „gilt weiter“
+        t = f"TH{d.get('thema', '?')} gilt trotzdem weiter (trotz B{d['gilt_weiter']})"
+    if art == "thema_freigegeben" and isinstance(d.get("ja_uebergangen"), list) and d["ja_uebergangen"]:   # A2555
+        from .themen import ROLLEN_JA
+        t += " – Ja von " + ", ".join(f"{w.get('wer')} ({ROLLEN_JA.get(str(w.get('rolle')), str(w.get('rolle')))})" for w in d["ja_uebergangen"]
+                                      if isinstance(w, dict)) + " vom Menschen übergangen"
     if art in ("thema_ja", "meilenstein_ja", "konzept_abschluss_ja", "grobplan_ja_stimme") and d.get("rolle"):
         t += f" ({ROLLE_TEXT.get(d['rolle'], d['rolle'])})"
     return fest, t

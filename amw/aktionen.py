@@ -433,7 +433,7 @@ def _ausfuehren(con, pid, weg, daten, kanal="seite", speicher=None):
         was, tid = weg.rsplit("/", 1)[1], daten.get("thema")
         try:
             if was == "freigeben":
-                return themen.freigeben(con, pid, kern.ENTWICKLER, tid)
+                return themen.freigeben(con, pid, kern.ENTWICKLER, tid, daten.get("fassung"))   # A2555: nur die gesehene, neueste Fassung
             if was == "zurueck":
                 return themen.zurueck(con, pid, kern.ENTWICKLER, tid, daten.get("notiz"))
             if was == "bearbeiten":

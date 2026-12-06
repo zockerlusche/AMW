@@ -1,6 +1,6 @@
 """A2351 (W2527, TH163 Fassung 7 FREIGABE-ABLAUF; ersetzt A2331): bei thema_freigabe = co+lead braucht jede Fassung vor dem Menschen
 das Ja des Prüfers, der NICHT Autor ist – Text vom Co-Entwickler → Ja des Leads, vom Lead → Ja des Co, vom Menschen → keins (Text
-eines anderen Agenten → Lead). Bis dahin Status „wartet auf Ja: …“, kein Freigeben (Workbench und amw thema freigeben), nicht unter
+eines anderen Agenten → Lead). Bis dahin Status „wartet auf Ja von <Name> (<Rolle>)“, kein Hauptknopf – der Mensch gibt nur eigens trotzdem frei (A2555), nicht unter
 „Für dich“. Das fehlende Ja ist eine Aufgabe des Prüfers: der Lead bekommt sie als Lead-Aufgabe, den Co weckt ein Auftrag. Wer nicht
 zustimmt, gibt mit Grund zurück (Auftrag an den Pfleger). Offene Einwände sperren weiter (A2305)."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
@@ -58,11 +58,10 @@ class Regel(Grund):
     def test_autor_co_wartet_auf_lead(self):
         tid = self.thema("CO")
         s = self.st(tid)
-        self.assertEqual((s["status"], s["text"], s["ja_warten"]), ("ja", "wartet auf Ja: Lead", ["lead"]))
+        self.assertEqual((s["status"], s["text"], s["ja_warten"]), ("ja", "wartet auf Ja von TL (Lead)", ["lead"]))
         self.assertNotIn("freigeben", themen.handlungen(s))
+        self.assertTrue(s["freigeben_ohne_ja"])                                           # A2555: trotzdem (eigener Test)
         self.assertEqual(themen.fuer_dich(self.con, self.pid), [])                          # nicht beim Menschen
-        with self.assertRaisesRegex(kern.AmwFehler, "wartet auf Ja: Lead"):
-            themen.freigeben(self.con, self.pid, kern.ENTWICKLER, tid)
         z = themen.ja_geben(self.con, self.pid, "TL", tid)
         self.assertEqual((z["status"], z["ja_fehlt"]), ("dich", ["Co-Entwickler"]))       # das Ja des Autors wird nie verlangt
         self.assertIn("freigeben", themen.handlungen(z))
@@ -207,7 +206,7 @@ class Befehlszeile(Grund):
         rc, aus = self.cli("--von", "TL", "thema", "status")
         self.assertEqual(rc, 0, aus)
         zeile = next(z for z in aus.splitlines() if z.startswith(f"TH{tid}"))
-        self.assertIn("wartet auf Ja: Lead", zeile)
+        self.assertIn("wartet auf Ja von TL (Lead)", zeile)
         self.assertNotIn("Ja fehlt", zeile)
         rc, aus = self.cli("--von", "TL", "thema", "zurueck", f"TH{tid}", "--notiz", "noch nicht")
         self.assertEqual(rc, 0, aus)

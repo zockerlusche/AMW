@@ -56,6 +56,15 @@ def stand(con, t):
     return ("veraltet", b) if b else ("aktuell", None)
 
 
+def veraltet(con, t):
+    """A2555 (TL #42001): {"b": B-Nummer, "titel": Stichwort} des ersten Beschlusses nach der Zusammenfassung – sonst None."""
+    s, b = stand(con, t)
+    if s != "veraltet":
+        return None
+    r = con.execute("SELECT stichwort FROM beschluss WHERE id = ?", (b,)).fetchone()
+    return {"b": b, "titel": r["stichwort"] if r else ""}
+
+
 def liste(con, pid):
     aus = []
     for t in con.execute("SELECT * FROM thema WHERE projekt_id = ? ORDER BY name", (pid,)).fetchall():
@@ -64,7 +73,8 @@ def liste(con, pid):
         s, seit = stand(con, t)
         aus.append({"id": t["id"], "name": t["name"], "pfleger": t["pfleger"], "stil": bool(t["stil"]), "gilt": z[0] or 0,
                     "ueberholt": z[1] or 0, "unklar": z[2] or 0, "zuletzt_utc": z[3], "stand": s, "veraltet_seit": seit,
-                    "zustand": status(con, t), "neu_erlaubt": MENSCH_LEGT_AN})   # A1896: Status für den Menschen (abgeleitet)
+                    "zustand": status(con, t), "neu_erlaubt": MENSCH_LEGT_AN,   # A1896: Status für den Menschen (abgeleitet)
+                    "veraltet": veraltet(con, t)})                              # A2555: „veraltet seit B… (Titel)“
     return aus
 
 
@@ -80,6 +90,7 @@ def seite(con, pid, name):
         " JOIN dokument_version v ON v.dokument_id = d.id AND v.nr = (SELECT max(nr) FROM dokument_version WHERE dokument_id = d.id)"
         " WHERE x.thema_id = ? AND d.status != 'geloescht' ORDER BY d.id", (t["id"],))]
     return {"id": t["id"], "name": t["name"], "pfleger": t["pfleger"], "stil": bool(t["stil"]), "stand": s, "veraltet_seit": seit,
+            "veraltet": veraltet(con, t),                                                 # A2555
             "zusammenfassung": dict(f) if f else None, "bestaetigt_utc": t["bestaetigt_utc"], "bestaetigt_von": t["bestaetigt_von"],
             "gilt": [x for x in b if x["status"] == "gilt"], "unklar": [x for x in b if x["status"] == "unklar"],
             "ueberholt": [x for x in b if x["status"] == "ueberholt"], "dokumente": dok,
@@ -245,7 +256,8 @@ EREIGNIS = {"vorgelegt": "thema_vorgelegt", "freigegeben": "thema_freigegeben", 
 ROLLEN_JA = {"co": "Co-Entwickler", "lead": "Lead"}
 NUR_MENSCH = ("freigegeben", "zurueck", "bearbeitet", "markiert", "entmarkiert")
 HANDLUNGEN = {"dich": ("freigeben", "zurueck", "bearbeiten", "markieren"), "pruefen": ("freigeben", "zurueck", "bearbeiten", "markieren"),
-              "ja": ("zurueck", "bearbeiten", "markieren"),                    # A2351 (W2527): kein Freigeben vor dem Ja des Prüfers
+              "ja": ("zurueck", "bearbeiten", "markieren"),                    # A2351 (W2527): kein Hauptknopf vor dem Ja des Prüfers –
+              # A2555 (KR12): der Mensch gibt trotzdem frei (freigeben_ohne_ja; die Seite fragt eigens nach, A2520)
               "frei": ("zurueck", "bearbeiten", "markieren"), "arbeit": ("bearbeiten", "markieren")}
 # Marcels offene Antworten (D1326 B) – je eine Stelle; bis zur Antwort gilt die Empfehlung A des Leads
 BEARBEITEN_GIBT_FREI = True      # F5358 A: deine eigene Bearbeitung gilt als von dir freigegeben (B: zurück auf „in Arbeit“)
@@ -386,9 +398,20 @@ def _status(con, t):
             if st == "dich" and f is not None and not (einwaende and einwaende.get("an_dich")):
                 warten = [r for r in ja_noetig(con, t["projekt_id"], f["von"]) if not j.get(r)]
                 if warten:
-                    aus.update(status="ja", text=STATUS_TEXT["ja"] + ": " + ", ".join(ROLLEN_JA[r] for r in warten), ja_warten=warten,
-                               ja_seit=f["zeit_utc"])
+                    wer = [{"rolle": r, "wer": pruefer_name(con, t["projekt_id"], r)} for r in warten]   # A2555: mit Namen
+                    aus.update(status="ja", text=STATUS_TEXT["ja"] + " von " + ja_wer_text(wer), ja_warten=warten, ja_wer=wer,
+                               ja_seit=f["zeit_utc"], freigeben_ohne_ja=True)
     return aus
+
+
+def pruefer_name(con, pid, rolle):
+    """A2555: die Kennung hinter einer Prüfer-Rolle (co → Co-Entwickler, lead → Lead)."""
+    return (kern.co_entwickler(con, pid) if rolle == "co" else kern.lead(con, pid)) or ROLLEN_JA[rolle]
+
+
+def ja_wer_text(wer):
+    """A2555: „TL (Lead)“ bzw. „CO (Co-Entwickler), TL (Lead)“ – wessen Ja fehlt, mit Namen und Rolle."""
+    return ", ".join(f"{w['wer']} ({ROLLEN_JA[w['rolle']]})" for w in wer)
 
 
 def ja_noetig(con, pid, autor):
@@ -591,18 +614,33 @@ def _handlung(con, pid, von, name, was):
                           "entmarkieren": "Markierung aufheben"}[was])
     if was == "freigeben":
         _einwaende_sperren(t, s, mensch=True)
-    if was not in handlungen(s):
+    if was not in handlungen(s) and not (was == "freigeben" and s.get("freigeben_ohne_ja") and not s["markiert"]):   # A2555
         raise kern.AmwFehler(f"TH{t['id']} ist „{'zum Löschen markiert' if s['markiert'] else s['text']}“ – das geht gerade nicht"
                              f" (möglich: {', '.join(handlungen(s))})")
     return t, s
 
 
-def freigeben(con, pid, von, name):
+def freigeben(con, pid, von, name, erwartet=None):
+    """erwartet (A2555): die Fassung, die der Mensch gesehen hat – nur die neueste wird freigegeben. Ist das Thema veraltet (neuer
+    Beschluss nach der Zusammenfassung), heißt die Freigabe „gilt trotzdem weiter“: danach ist es nicht mehr veraltet."""
     t, s = _handlung(con, pid, von, name, "freigeben")
+    if erwartet not in (None, "") and s["fassung"] != int(erwartet):
+        raise kern.AmwFehler(f"TH{t['id']} hat inzwischen Fassung {s['fassung']} (du hast Fassung {erwartet} gesehen) – nichts"
+                             " freigegeben; neu laden und die neueste Fassung ansehen")
     an = _an_pfleger(con, pid, t)
     vorher = tor(con, pid)
+    uebergangen = s.get("ja_wer") if s["status"] == "ja" else None           # A2555: der Mensch gibt ohne das Ja des Prüfers frei
+    alt = veraltet(con, t)
+    extra = {**({"ja_uebergangen": uebergangen} if uebergangen else {}), **({"gilt_weiter": alt["b"]} if alt else {})}
     with db.schreiben(con):
-        _ereignis(con, pid, von, "freigegeben", t["id"], fassung=s["fassung"])
+        _ereignis(con, pid, von, "freigegeben", t["id"], fassung=s["fassung"], **extra)
+        if alt:                                                               # A2555: „gilt trotzdem weiter“ – nicht mehr veraltet
+            con.execute("UPDATE thema SET bestaetigt_utc = ?, bestaetigt_von = ? WHERE id = ?", (db.jetzt(), von, t["id"]))
+        for w in uebergangen or []:
+            if w["wer"] != kern.ENTWICKLER and w["wer"] in (kern.co_entwickler(con, pid), kern.lead(con, pid)):
+                kern._posten(con, pid, "AMW", w["wer"], "info", f"TH{t['id']} „{t['name'][:60]}“ freigegeben ohne dein Ja (Fassung {s['fassung']})",
+                             f"{kern.entwickler_name(con, pid)} hat Fassung {s['fassung']} selbst freigegeben – dein Ja als Prüfer"
+                             " wird nicht mehr gebraucht (KR12: der Mensch entscheidet).")
         _tor_nachher(con, pid, von, vorher)                                   # A1913: die letzte Freigabe schließt das Tor
         if an:
             kern._posten(con, pid, "AMW", an, "info", f"Thema „{t['name'][:60]}“ freigegeben (Fassung {s['fassung']})",
@@ -781,7 +819,8 @@ def tor(con, pid, tid=None):
         nachher = {"freigeben": dict(s, status="frei", markiert=False),
                    "bearbeiten": dict(s, status="frei" if BEARBEITEN_GIBT_FREI else "arbeit", markiert=False),
                    "markieren": dict(s, markiert=True), "entmarkieren": dict(s, markiert=False)}
-        aus["schliesst"] = [h for h in handlungen(s) if h in nachher and _tor_aus({**z, tid: nachher[h]})["konzept_zu"]]
+        hs = (*handlungen(s), *(("freigeben",) if s.get("freigeben_ohne_ja") and not s["markiert"] else ()))   # A2555
+        aus["schliesst"] = [h for h in hs if h in nachher and _tor_aus({**z, tid: nachher[h]})["konzept_zu"]]
     elif tid is not None:
         aus["schliesst"] = []
     return aus
