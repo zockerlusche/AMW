@@ -640,8 +640,10 @@ function lsRuhig(s, nr, gilt) {
 }
 /* A2366: nie einen gefüllten Teil gegen einen Platzhalter tauschen (Schutz, falls ein Block doch noch leer ist) */
 const lsPlatz = x => x.nodeType === 1 && x.matches(".platz, .ls-platz");
+/* A2519: auch die Fenster des Projektwegs – sie tauscht pwFensterZeichnen/pwUeberZeichnen selbst, nur wenn sie sich geändert haben */
+const LS_BLEIBT = ["ls-fenster", "pjw-fenster", "pjw-ueber"];
 function lsAbgleich(alt, neu, tiefe = 0) {
-  const bleibt = [...alt.children].filter(x => x.id === "ls-fenster");          /* offenes Seitenfenster gehört nicht zum Neubau */
+  const bleibt = [...alt.children].filter(x => LS_BLEIBT.includes(x.id));       /* offenes Seitenfenster gehört nicht zum Neubau */
   const A = [...alt.childNodes].filter(x => !bleibt.includes(x)), N = [...neu.childNodes];
   for (let i = 0; i < Math.max(A.length, N.length); i++) {
     const a = A[i], n = N[i];

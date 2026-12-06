@@ -106,7 +106,7 @@ async function zuFuerDich() {                                          /* A2371:
 /* A2355 (TH156 Regel 10): Seiten, die beim stillen Neuzeichnen nur Geändertes tauschen (Verfahren aus A2217, 17-leitstand.js).
    Leitstand, Für dich, Wissen und Betrieb (Einstellungen zeichnen im Takt nie neu). Bedingung je Seite: Knöpfe und Zeilen finden ihre Behälter beim Klick (nicht aus dem Neubau
    gemerkt) – sonst zeigte ein neu getauschter Eintrag in eine verworfene Kopie. */
-const STILL_TAUSCHEN = new Set(["start", "fuerdich", "wissen", "betrieb", "ablauf"]);   /* A2371: auch „Für dich“; A2564: Ablauf */
+const STILL_TAUSCHEN = new Set(["start", "fuerdich", "wissen", "betrieb", "ablauf", "projektweg"]);   /* A2371: auch „Für dich“; A2564: Ablauf; A2519: Projektweg */
 function zeige(sicht, still = false) {
   if (sicht === "steuerung") return zurSteuerung();                     /* A2018: Adresse #steuerung */
   if (PW_ADRESSEN[sicht]) return pwAdresse(sicht);                      /* A2011: #reihenfolge, #zeitplan, #gesamtplan → Reiter im Projektweg */

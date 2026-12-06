@@ -161,12 +161,14 @@ function pwSuchen(d, text) {
   zustand.pwGesucht = id;
   if (ums) { zustand.pwAuf = [3]; zustand.pwUms = ums.bogen; }
   else { zustand.pwAuf = [2]; zustand.pwMs = fein.bogen; zustand.pwFeinZu = false; }
-  pwStand = null; zeige("projektweg", true);
+  pwStand = null;
+  Promise.resolve(zeige("projektweg", true)).then(() => document.querySelector(`#inhalt .pjw-paket.gesucht[data-paket="${id}"]`)?.scrollIntoView({ block: "center" }));
 }
+/* A2519: im Neubau markieren (still: in der unsichtbaren Kopie, sonst ginge die Marke beim Tausch verloren); scrollen nur sichtbar */
 function pwGesuchtZeigen() {
-  const p = zustand.pwGesucht && document.querySelector(`.pjw-baum .pjw-paket[data-paket="${zustand.pwGesucht}"]`);
+  const p = zustand.pwGesucht && $("#inhalt").querySelector(`.pjw-baum .pjw-paket[data-paket="${zustand.pwGesucht}"]`);
   if (!p || p.classList.contains("gesucht")) return;
-  p.classList.add("gesucht"); p.scrollIntoView({ block: "center" });
+  p.classList.add("gesucht"); if (!lsTausch) p.scrollIntoView({ block: "center" });
 }
 const pwM = m => "M" + m.nr;                         /* eine Nummer je Meilenstein: die Projektnummer (TH156, TL #32159 Punkt 7) */
 const pwThemaName = (d, id) => (d.konzept.themen.find(x => x.id === id) || {}).name || "";
@@ -454,8 +456,9 @@ function pwGrob(d) {
       const unten = [];
       if (offenF && zustand.pwAendern === k) {
         const feld = el("textarea", { rows: 2, class: "pjw-hinweis", placeholder: t("pjw_ms_aendern_ph", { m: k }) });
-        unten.push(el("div", { class: "pjw-ms-aendern-feld" }, feld, el("button", { class: "knopf haupt pjw-ms-senden", type: "button", onclick: () => {
-          const x = feld.value.trim(); if (!x) { feld.focus(); return; } zustand.pwAendern = null;
+        unten.push(el("div", { class: "pjw-ms-aendern-feld" }, feld, el("button", { class: "knopf haupt pjw-ms-senden", type: "button", onclick: e => {
+          const fd = e.currentTarget.closest(".pjw-ms-aendern-feld").querySelector("textarea");   /* A2519: beim Klick suchen (stiller Tausch) */
+          const x = fd.value.trim(); if (!x) { fd.focus(); return; } zustand.pwAendern = null;
           pwTun("/api/projektweg/ueberarbeiten", { plan: "grob", text: x, zu: k }, t("pjw_ok_ueberarbeiten")); } }, t("pjw_ms_an_planer"))));
       }
       const antwortbar = !API && (offenF || f.angenommen);   /* A2513 Punkt 8 (Marcel 14:46): auch nach dem Ja – offene Fragen warten auf dich */
@@ -797,9 +800,18 @@ function thEinw(e) {
   return e.an_dich ? t("th2_einwaende_an_dich", { n: e.anzahl })                                           /* TH163 F4 (c) */
     : e.anzahl === 1 ? t("th2_einwand_offen1") : t("th2_einwaende_offen", { n: e.anzahl });                 /* A2305 */
 }
+/* A2519 (TH156 Regel 12): im stillen Neubau bleibt das sichtbare Fenster stehen (lsAbgleich lässt es aus) – getauscht wird es nur,
+   wenn es sich geändert hat und niemand darin tippt; „hinten“ (Verlauf, Zeitplan …) lädt nicht im Takt neu. */
 function pwFensterZeichnen() {
-  document.getElementById("pjw-fenster")?.remove();
-  const w = zustand.pwFenster, d = zustand.pwDaten; if (!w || !d || zustand.sicht !== "projektweg") return;
+  const alt = document.getElementById("pjw-fenster"), w = zustand.pwFenster;
+  if (lsTausch && alt && w?.art === "hinten" && alt.querySelector(`.pjw-hinten-inhalt[data-was="${w.was}"]`)) return;
+  const neu = pwFensterBauen();
+  if (lsTausch && alt && neu && (alt.isEqualNode(neu) || lsBearbeitet(alt))) return;
+  alt?.remove();
+  if (neu) (lsTausch ? lsTausch.echt : $("#inhalt")).append(neu);
+}
+function pwFensterBauen() {
+  const w = zustand.pwFenster, d = zustand.pwDaten; if (!w || !d || zustand.sicht !== "projektweg") return null;
   let titel = "", felder = [], hinweis = null, parkKnopf = null;
   const grobOffen = !API && d.grob.fassungen.length && !d.grob.angenommen && !d.grob.laeuft;
   if (w.art === "thema") {
@@ -892,7 +904,7 @@ function pwFensterZeichnen() {
       ? pwKnopf(t("pjw_mit_hinweis"), () => { const x = pwHinweisText("pjw-erg"); if (!x) return; pwTun("/api/meilenstein/fein-neu", { bogen: hinweis.bogen, hinweis: `${hinweis.zu}: ${x}` }, t("pjw_ok_ueberarbeiten")); }, true)
       : pwKnopf(t("pjw_als_hinweis"), () => { const x = pwHinweisText("pjw-erg"); if (!x) return; pwTun("/api/projektweg/hinweis", { plan: hinweis.plan, zu: hinweis.zu, text: x }, t("pjw_ok_hinweis")); }, true)));
   }
-  $("#inhalt").append(el("div", { id: "pjw-fenster" }, el("div", { class: "pjw-schleier", onclick: zu }), el("div", { class: "pjw-fenster" + (w.art === "hinten" ? " pjw-fenster-breit" : ""), role: "dialog" }, ...teile)));
+  return el("div", { id: "pjw-fenster" }, el("div", { class: "pjw-schleier", onclick: zu }), el("div", { class: "pjw-fenster" + (w.art === "hinten" ? " pjw-fenster-breit" : ""), role: "dialog" }, ...teile));
 }
 /* A2078: was läuft, in Worten; wer es ausgelöst hat, mit Rolle. Modell, Dauer und Kosten nur im Seitenfenster. */
 const pwLaufTitel = l => t("pjw_lt_" + (["gegenlesen", "grobplaner", "feinplaner", "planer", "abschluss"].includes(l.art) ? l.art : "sonst"),
@@ -902,18 +914,23 @@ function pwLaufZeilen(d, schritt) {
   return d.laeufe.filter(l => l.schritt === schritt).map(l => el("button", { class: "pjw-laeuft", type: "button", onclick: () => pwOeffne({ art: "lauf", id: l.lauf }) },
     el("span", { class: "pjw-puls" }), t("pjw_laeuft_gerade", { x: pwLaufTitel(l) }), pwLaufWer(l) ? el("span", { class: "leise" }, " · " + pwLaufWer(l)) : null));
 }
-function pwUeberZeichnen(d) {
-  document.getElementById("pjw-ueber")?.remove();
-  const l = d.laeufe.find(x => x.mein && x.lauf !== zustand.pwLaufZu); if (!l) return;
+function pwUeberZeichnen(d) {                                            /* A2519: wie das Seitenfenster – still nur bei Änderung tauschen */
+  const alt = document.getElementById("pjw-ueber"), neu = pwUeberBauen(d);
+  if (lsTausch && alt && neu && alt.isEqualNode(neu)) return;
+  alt?.remove();
+  if (neu) (lsTausch ? lsTausch.echt : $("#inhalt")).append(neu);
+}
+function pwUeberBauen(d) {
+  const l = d.laeufe.find(x => x.mein && x.lauf !== zustand.pwLaufZu); if (!l) return null;
   const anteil = l.gesamt ? Math.min(1, (l.nr || 0) / l.gesamt) : null, min = s => Math.max(0, Math.round((s || 0) / 60));
-  $("#inhalt").append(el("div", { id: "pjw-ueber" }, el("div", { class: "pjw-schleier" }), el("div", { class: "pjw-lauf pjw-lauf-ueber", role: "status" },
+  return el("div", { id: "pjw-ueber" }, el("div", { class: "pjw-schleier" }), el("div", { class: "pjw-lauf pjw-lauf-ueber", role: "status" },
     el("div", { class: "pjw-was" }, el("span", { class: "pjw-puls" }), pwLaufTitel(l)),
     l.was ? el("div", {}, l.was) : null,
     anteil !== null ? el("div", { class: "pjw-balken" }, el("span", { style: `width:${Math.round(anteil * 100)}%` })) : null,
     el("div", { class: "pjw-werte" }, pwLaufWer(l) ? el("span", {}, el("b", {}, pwLaufWer(l))) : null,
       el("span", {}, el("b", {}, l.dauer_s ? `${min(l.seit_s)} / ≈ ${min(l.dauer_s)} min` : `${min(l.seit_s)} min`)),
       typeof l.usd === "number" ? el("span", {}, el("b", {}, `${l.usd.toFixed(2)} $`)) : null),
-    el("div", { class: "pjw-handlungen" }, pwKnopf(t("pjw_l_hintergrund"), () => { zustand.pwLaufZu = l.lauf; document.getElementById("pjw-ueber")?.remove(); })))));
+    el("div", { class: "pjw-handlungen" }, pwKnopf(t("pjw_l_hintergrund"), () => { zustand.pwLaufZu = l.lauf; document.getElementById("pjw-ueber")?.remove(); }))));
 }
 function pwNachsehen(d) {
   clearTimeout(pwTakt);                                   /* solange ein Planer läuft: alle 3 s nachsehen (Fortschritt, Ende) */
@@ -941,14 +958,20 @@ async function pwHintenLaden(was, d) {
 }
 /* A2408 Teil 3 (B14/B25, B21b; Marcel 08:47): der Onboarding-Agent des Projekts begleitet auf allen Schritten – Stand in Kurzform,
    bietet an, was jetzt dran ist; eine getippte Nummer gilt wie der Knopf. A2520 (5): in allen Projekten, im Bestand ohne Onboarding ab dem ersten Satz. */
+/* A2519: der Platz des Begleiters wird beim Klick bzw. nach dem Abruf gesucht – nach einem stillen Tausch steht der sichtbare Platz
+   in der Seite, der aus dem Neubau ist verworfen */
+const pwBgPlatz = p => p.isConnected && !p.closest("main[aria-hidden]") ? p : ($("#inhalt .pjw-bg-platz") || p);
 async function pwBegleiter(platz) {
   if (zustand.pwBg) pwBegleiterZeichnen(platz, zustand.pwBg);
   if (API) return;                                                          /* online kein Begleiter (Onboarding nur am PC) */
   try { const r = await fetch(ziel("/api/begleiter")); if (!r.ok) return; zustand.pwBg = await r.json(); } catch (e) { return; }
-  if (platz.isConnected) pwBegleiterZeichnen(platz, zustand.pwBg);
+  if (lsTausch && platz.isConnected) { pwBegleiterZeichnen(platz, zustand.pwBg); return; }       /* noch im Neubau: dort zeichnen */
+  const p = pwBgPlatz(platz);
+  if (p.isConnected) pwBegleiterZeichnen(p, zustand.pwBg);
 }
 async function pwBegleiterFrage(platz, text) {
   const b = zustand.pwBg; if (!b || !text) return;
+  platz = pwBgPlatz(platz);
   b.denkt = text; pwBegleiterZeichnen(platz, b);
   try {
     if (!b.sitzung) b.sitzung = await schicken("/api/onboarding/begleiter-anlegen", {});   /* A2520 (5): im Bestand erst mit dem ersten Satz */
@@ -960,14 +983,14 @@ function pwBegleiterZeichnen(platz, b) {
   platz.parentNode?.classList.add("mit-begleiter");
   /* A2520 (5, TL #41445): in allen Projekten – ohne Sitzung (Bestand ohne Onboarding) leer, bis der Mensch etwas schreibt */
   const z = b.sitzung || { verlauf: [], kosten_usd: 0, grenze_usd: b.grenze_usd, projekt: { name: b.projekt } }, verlauf = z.verlauf.slice(-6);
-  const knopfFuer = nr => platz.querySelector(`.pjw-bg-angebot button[data-nr="${nr}"]`);
+  const knopfFuer = nr => pwBgPlatz(platz).querySelector(`.pjw-bg-angebot button[data-nr="${nr}"]`);
   const eingabe = el("input", { class: "pjw-bg-eingabe", placeholder: t("pjw_bg_ph"), onkeydown: e => {
     if (e.key !== "Enter") return; const v = e.target.value.trim(); if (!v) return; e.target.value = "";
     const k = /^\d$/.test(v) ? knopfFuer(v) : null; if (k) k.click(); else pwBegleiterFrage(platz, v); } });
   const offen = !!zustand.pwBgAuf;
   const aside = el("aside", { class: "pjw-begleiter" + (offen ? " auf" : "") },
     el("div", { class: "pjw-bg-kopf" }, el("span", { class: "punkt gruen" }), el("b", {}, t("pjw_bg_titel")), el("span", { class: "sehrleise" }, z.projekt?.name || ""),
-      el("button", { class: "klein-knopf pjw-bg-zu", type: "button", onclick: () => { zustand.pwBgAuf = false; pwBegleiterZeichnen(platz, b); } }, "✕")),
+      el("button", { class: "klein-knopf pjw-bg-zu", type: "button", onclick: () => { zustand.pwBgAuf = false; pwBegleiterZeichnen(pwBgPlatz(platz), b); } }, "✕")),
     b.stand.length ? el("div", { class: "pjw-bg-stand" }, b.stand.map(x => el("div", {}, x))) : null,
     el("div", { class: "pjw-bg-verlauf" }, verlauf.map(v => el("div", { class: "ob-nachricht ob-" + (v.wer === "mensch" ? "mensch" : v.wer === "amw" ? "amw" : "agent") }, v.text)),
       b.denkt ? el("div", { class: "ob-nachricht ob-mensch" }, b.denkt) : null, b.denkt ? el("div", { class: "ob-nachricht ob-agent ob-denkt" }, t("pjw_bg_denkt")) : null),
@@ -978,7 +1001,7 @@ function pwBegleiterZeichnen(platz, b) {
     el("div", { class: "pjw-bg-zeile" }, eingabe, el("button", { class: "knopf haupt", type: "button", disabled: b.denkt ? true : null,
       onclick: () => { const v = eingabe.value.trim(); eingabe.value = ""; if (v) pwBegleiterFrage(platz, v); } }, t("pjw_bg_senden"))),
     el("div", { class: "sehrleise pjw-bg-kosten" }, t("pjw_bg_kosten", { x: zahlKurz(z.kosten_usd), g: zahlKurz(z.grenze_usd) })));
-  const leiste = el("button", { type: "button", class: "pjw-bg-leiste", onclick: () => { zustand.pwBgAuf = true; pwBegleiterZeichnen(platz, b); } },
+  const leiste = el("button", { type: "button", class: "pjw-bg-leiste", onclick: () => { zustand.pwBgAuf = true; pwBegleiterZeichnen(pwBgPlatz(platz), b); } },
     el("span", { class: "punkt gruen" }), el("b", {}, t("pjw_bg_titel")), el("span", { class: "leise" }, b.angebot.length ? t("pjw_bg_angebot") : t("pjw_bg_bereit")), "▴");
   platz.replaceChildren(aside, leiste);
 }
