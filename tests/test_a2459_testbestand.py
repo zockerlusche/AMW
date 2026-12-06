@@ -102,7 +102,8 @@ class NachtBis6(Basis):
 
     def test_wartet_er_um_6_noch_startet_er_nicht(self):
         enden = []
-        with mock.patch("amw.betrieb.lauf_start", return_value=9), mock.patch("amw.belegung.lauf_merken"), \
+        with mock.patch.object(buendel, "einstellungen", return_value={"gesamtlauf_befehl": "python -m amw.testlauf"}), \
+                mock.patch("amw.betrieb.lauf_start", return_value=9), mock.patch("amw.belegung.lauf_merken"), \
                 mock.patch("amw.belegung.lauf_vergessen"), mock.patch("amw.betrieb.lauf_zeile", return_value={"status": "angemeldet"}), \
                 mock.patch("amw.betrieb.lauf_ende", side_effect=lambda *a, **k: enden.append((a, k))):
             rc, lid, grund = buendel.gesamtlauf_rechnen(self.con, self.pid, self.ordner.name, "b" * 40, "t", None, warte=lambda s: None,
@@ -121,7 +122,8 @@ class PaketTestsReif(Basis):
         self.a = {}
         for name, status in (("alt", "fertig"), ("jung", "fertig"), ("offen", "laeuft"), ("genannt", "fertig")):
             with db.schreiben(self.con):
-                aid = db.einfuegen(self.con, "aufgabe", projekt_id=self.pid, titel=name, angelegt_von="TL", status=status)
+                aid = db.einfuegen(self.con, "aufgabe", projekt_id=self.pid, titel=name, angelegt_von="TL", status=status,
+                                   angelegt_utc=db.jetzt())
             self.a[name] = f"test_a{aid:04d}_{name}"
             self.schreiben(f"tests/{self.a[name]}.py", GRUEN)
         self.schreiben("tests/test_fach.py", f"from tests.{self.a['genannt']} import T  # noqa\n")
