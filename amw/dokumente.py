@@ -606,7 +606,8 @@ def mockup_vorlegen(con, pid, did=None, aid=None):
                  " Ändern: schreib in die Anmerkung, was anders soll – er bekommt es als Auftrag und legt eine neue Fassung vor.")
         if andere:
             grund += " Offene Punkte dazu: " + "; ".join(f"{i}) F{r['id']} {r['kurz']}" for i, r in enumerate(andere, 1)) + "."   # TL #40032
-        fid = kern.frage_neu(con, pid, "AMW", "entwickler", f"A{a['id']}: Mockup „{d['titel']}“ Fassung {nr} abnehmen?",
+        vorn = "" if re.match(rf"A{a['id']}\b", d["titel"] or "") else f"A{a['id']}: "     # A2535: A-Nummer nicht doppelt
+        fid = kern.frage_neu(con, pid, "AMW", "entwickler", f"{vorn}Mockup „{d['titel']}“ Fassung {nr} abnehmen?",
                              [(ABNEHMEN, "Abnehmen – so bauen"), (AENDERN, "Ändern – was, steht in der Anmerkung")], ABNEHMEN, grund,
                              aufgabe_id=a["id"], pruefen=False)
         anhaenge_setzen(con, pid, "AMW", fid, [(ABNEHMEN, ("dokument", d["id"]))])
