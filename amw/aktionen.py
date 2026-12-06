@@ -665,6 +665,11 @@ def planen(con, pid, was, d):
             if zahl("aufgabe") is None:
                 raise Ungueltig("Aufgabe fehlt")
             return {"ok": True, **paket_schieben.verschieben(con, pid, e, zahl("aufgabe"), d.get("richtung"), str(d.get("grund") or ""))}
+        if was == "parken":                        # A2436: Paket parken/fortsetzen im Paket-Fenster – nur der Mensch
+            from . import parken
+            if zahl("aufgabe") is None:
+                raise Ungueltig("Aufgabe fehlt")
+            return {"ok": True, **parken.aufgabe_parken(con, pid, e, zahl("aufgabe"), bool(d.get("an")), str(d.get("grund") or ""))}
         if was == "agent":                         # A2095: Agent herausnehmen/freigeben, Vorschau (am PC und online)
             from . import herausnehmen
             k, tun, art = str(d.get("kennung") or ""), d.get("was"), d.get("laufendes") or "zu_ende"

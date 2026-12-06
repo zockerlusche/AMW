@@ -133,7 +133,7 @@ async function einmalTun(schluessel, tun) {
    brechen ab; die Haupthandlung hat den Fokus, mit `eingabe` das Feld (Enter schickt). Rückgabe: true, der Text (mit eingabe) oder
    null. Danach gilt wieder der Knopf, der gefragt hat – so sperrt einmalTun ihn und nicht den Knopf im Dialog. Ist schon eine
    Rückfrage offen (Doppelklick), bleibt es bei dieser einen. */
-function rueckfrage(text, { ja = t("ua_ja"), eingabe = null } = {}) {
+function rueckfrage(text, { ja = t("ua_ja"), eingabe = null, pflicht = true } = {}) {   /* pflicht=false (A2436): leeres Feld gibt "" */
   if (document.querySelector(".rueckfrage-hg")) return Promise.resolve(null);
   const ausloeser = letzterKnopf;
   return new Promise(fertig => {
@@ -141,12 +141,12 @@ function rueckfrage(text, { ja = t("ua_ja"), eingabe = null } = {}) {
     const ende = wert => { hg.remove(); letzterKnopf = ausloeser; ausloeser?.isConnected && ausloeser.focus({ preventScroll: true }); fertig(wert); };
     const haupt = el("button", { class: "knopf haupt", type: "button", onclick: () => {
       if (!feld) return ende(true);
-      if (feld.value.trim()) ende(feld.value.trim()); else feld.focus(); } }, ja);
+      if (feld.value.trim() || !pflicht) ende(feld.value.trim()); else feld.focus(); } }, ja);
     const hg = el("div", { class: "dialog-hg rueckfrage-hg", onclick: e => { if (e.target === hg) ende(null); } },
       el("div", { class: "karte dialog einst rueckfrage", role: "dialog", "aria-modal": "true", "aria-label": text.split("\n")[0] },
         el("p", { class: "rueckfrage-text" }, text), feld,
         el("div", { class: "rueckfrage-knoepfe" }, el("button", { class: "knopf still", type: "button", onclick: () => ende(null) }, t("abbrechen")), haupt)));
-    if (feld) { const an = () => { haupt.disabled = !feld.value.trim(); }; feld.addEventListener("input", an); an(); }
+    if (feld && pflicht) { const an = () => { haupt.disabled = !feld.value.trim(); }; feld.addEventListener("input", an); an(); }
     document.body.append(hg);
     (feld || haupt).focus();
   });

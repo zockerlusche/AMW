@@ -7,6 +7,22 @@ const egSperre = s => { if (!s || s.geht) return ""; const k = "egr_sp_" + s.art
 async function egTun(weg, daten, ok, danach) {
   return einmalTun(weg + JSON.stringify(daten), async () => { const r = await schicken(weg, daten); toast(ok(r)); danach && danach(r); zeige(zustand.sicht, true); return r; });
 }
+/* A2436: Paket parken (Grund frei) und fortsetzen – nur der Mensch; ein Lauf des Pakets läuft weiter (KR14), der Agent wird geweckt.
+   Im Fenster der Aufgabe und im Seitenfenster des Projektwegs. */
+function egParkKnopf(a, geparkt, neu) {
+  const ok = r => [t(r.geparkt ? (a.agent && a.agent !== "Entwickler" ? "egr_parken_ok" : "egr_parken_ok_ohne") : "egr_fortsetzen_ok", { a: a.id, x: a.agent }),
+    r.lauf ? t("egr_lauf", { l: r.lauf.id, x: r.lauf.agent }) : null].filter(Boolean).join(" · ");
+  return geparkt
+    ? el("button", { class: "klein-knopf", type: "button", "data-eg": "fortsetzen", onclick: () => egTun("/api/plan/parken", { aufgabe: a.id, an: false }, ok, neu) }, t("egr_fortsetzen"))
+    : el("button", { class: "klein-knopf", type: "button", "data-eg": "parken", onclick: async () => {
+        const grund = await rueckfrage(t("egr_parken_frage", { a: a.id, x: a.titel }), { ja: t("egr_parken"), eingabe: t("egr_parken_ph"), pflicht: false });
+        if (grund === null) return;
+        egTun("/api/plan/parken", { aufgabe: a.id, an: true, grund }, ok, neu); } }, t("egr_parken"));
+}
+function egParkZeilen(g, lauf) {
+  return [g ? el("p", { class: "bernstein-text eg-geparkt", style: "margin:6px 0 0" }, [t("egr_geparkt", { z: zeit(g.zeit_utc) }), g.grund].filter(Boolean).join(" · ")) : null,
+    lauf ? el("p", { class: "leise eg-lauf", style: "margin:4px 0 0" }, t("egr_lauf", { l: lauf.id, x: lauf.agent })) : null];
+}
 /* Paket: Früher/Später (gesperrt mit Grund) und Prüfpunkt dahinter – im Fenster der Aufgabe */
 function eingriffePaket(a, neu) {
   const e = a.eingriffe; if (!e) return null;
@@ -28,7 +44,8 @@ function eingriffePaket(a, neu) {
             { ja: t("egr_pp_setzen"), eingabe: t("egr_pp_ph") }); if (!hinweis) return;
           egTun("/api/plan/pruefpunkt", { aufgabe: a.id, grund: hinweis, hinweis }, r => t("egr_pp_ok", { a: r.paket, n: (r.wartet || []).length }), neu); } }, t("egr_pp"));
   return el("div", { class: "au-block eg-block" }, el("h4", {}, t("egr_titel")),
-    el("div", { class: "dk-aktionen" }, knopf("frueher"), knopf("spaeter"), pruefKnopf),
+    el("div", { class: "dk-aktionen" }, knopf("frueher"), knopf("spaeter"), pruefKnopf, egParkKnopf(a, !!e.geparkt, neu)),
+    ...egParkZeilen(e.geparkt, e.lauf),
     sperren.length || ppSperre ? el("p", { class: "sehrleise eg-sperre", style: "margin:6px 0 0" },
       [sperren.length ? (einmalig ? egSperre(s.frueher) : sperren.join(" · ")) : null, ppSperre ? `${t("egr_pp")}: ${ppSperre}` : null].filter(Boolean).join(" · ")) : null,
     el("p", { class: "sehrleise", style: "margin:4px 0 0" }, t("egr_neu_h")));

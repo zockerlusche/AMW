@@ -8,7 +8,7 @@ Das jüngste Ereignis gilt. Ein Paket ist geparkt über seine Einstufung (wissen
 """
 import json
 
-from . import db, kern
+from . import db, kern, rechte
 
 BOGEN = "bogen_geparkt"
 AUFGABE = "aufgabe_parkgrund"
@@ -46,6 +46,37 @@ def aufgabe_grund(con, pid, von, aid, grund, an=True):
     with db.schreiben(con):
         db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=von, art=AUFGABE, aufgabe_id=aid,
                      text=json.dumps({"an": bool(an), "grund": grund}, ensure_ascii=False))
+
+
+def lauf_des_pakets(con, pid, aid):
+    """Laufender oder angemeldeter Lauf eines Pakets: {"id", "agent"} oder None – Parken lässt ihn unberührt (KR14)."""
+    r = con.execute("SELECT id, agent FROM lauf WHERE projekt_id = ? AND aufgabe_id = ? AND status IN ('angemeldet', 'laeuft')"
+                    " ORDER BY status = 'laeuft' DESC, id LIMIT 1", (pid, aid)).fetchone()
+    return {"id": r["id"], "agent": r["agent"]} if r else None
+
+
+def aufgabe_parken(con, pid, von, aid, an=True, grund=None):
+    """A2436: der Knopf im Paket-Fenster – nur der Mensch (Lead und Co weiter per `amw aufgabe parken/aktiv`). Dieselbe Wirkung
+    wie der Befehl; beim Parken bekommt der Agent einen Auftrag (weckt), ein Lauf des Pakets läuft weiter.
+    Rückgabe: {"geparkt": bool, "lauf": {"id", "agent"} | None}."""
+    from . import wissen
+    if not rechte.ist_mensch(von):
+        raise kern.AmwFehler("Im Paket-Fenster parkt nur der Mensch – Lead und Co mit amw aufgabe parken|aktiv")
+    a = con.execute("SELECT id, titel, status, agent, einstufung FROM aufgabe WHERE id = ? AND projekt_id = ?", (aid, pid)).fetchone()
+    if not a:
+        raise kern.AmwFehler(f"Aufgabe A{aid} gibt es nicht")
+    if a["status"] in ("fertig", "verworfen"):
+        raise kern.AmwFehler(f"A{aid} ist {a['status']}")
+    grund = " ".join((grund or "").split())[:MAX_GRUND]
+    wissen.einstufen(con, pid, von, aid, "geparkt" if an else "aktiv")
+    aufgabe_grund(con, pid, von, aid, grund, an=an)
+    lauf = lauf_des_pakets(con, pid, aid)
+    if an and a["agent"] and not rechte.ist_mensch(a["agent"]):
+        with db.schreiben(con):
+            kern._posten(con, pid, von, a["agent"], "auftrag", f"A{aid} geparkt" + (f" – {grund}" if grund else ""),
+                         f"„{a['titel']}“ ist geparkt: nicht weiter daran arbeiten, bis es wieder aufgenommen ist."
+                         + (f" Lauf L{lauf['id']} läuft weiter." if lauf else ""), aufgabe_id=aid)
+    return {"geparkt": bool(an), "lauf": lauf}
 
 
 def _juengste(con, pid, art, spalte):

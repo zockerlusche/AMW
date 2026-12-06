@@ -286,7 +286,10 @@ def eingriffe_paket(con, pid, a):
     wartet = None                                     # wer hinter einem neuen Prüfpunkt warten würde (A2102, lesend); leer: er hielte nichts auf
     if not hinter and not ist_pp and a["bogen_id"]:
         wartet = [x["id"] if isinstance(x, dict) else x for x in zwischenpruefung.wartende(con, pid, a["id"])["wartet"]]
-    return {"schieben": schieben, "pruefpunkt": hinter, "ist_pruefpunkt": ist_pp, "pruefpunkt_wartet": wartet}
+    from . import parken                              # A2436: geparkt (mit Grund) und ein Lauf, der beim Parken weiterläuft
+    geparkt = parken.geparkte_aufgaben(con, pid).get(a["id"])
+    return {"schieben": schieben, "pruefpunkt": hinter, "ist_pruefpunkt": ist_pp, "pruefpunkt_wartet": wartet,
+            "geparkt": geparkt, "lauf": parken.lauf_des_pakets(con, pid, a["id"])}
 
 
 # Was jede Sicht zeigt – ändert sich hier etwas (neue Zeile, neuer Stand), zeichnet die Workbench die offene Sicht neu.

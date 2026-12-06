@@ -201,7 +201,7 @@ function pwStufen(pakete, mitStatus) {
   const stufen = [...new Set(pakete.map(p => p.stufe))].sort((a, b) => a - b);
   return el("div", { class: "pjw-stufen" }, stufen.map(s => el("div", { class: "pjw-stufe" }, el("span", { class: "pjw-snr" }, s),
     el("div", { class: "pjw-pakete" }, pakete.filter(p => p.stufe === s).map(p => el("button", {
-      class: "pjw-paket" + (mitStatus && p.status === "blockiert" ? " blockiert" : ""), type: "button", "data-paket": p.id,
+      class: "pjw-paket" + (mitStatus && p.status === "blockiert" ? " blockiert" : "") + (p.geparkt ? " geparkt" : ""), type: "button", "data-paket": p.id,
       onclick: () => pwOeffne({ art: "paket", id: p.id }) },
       el("span", { class: "pjw-t" }, p.titel),
       el("span", { class: "pjw-u" }, el("span", {}, p.wer), mitStatus
@@ -693,7 +693,7 @@ function thEinw(e) {
 function pwFensterZeichnen() {
   document.getElementById("pjw-fenster")?.remove();
   const w = zustand.pwFenster, d = zustand.pwDaten; if (!w || !d || zustand.sicht !== "projektweg") return;
-  let titel = "", felder = [], hinweis = null;
+  let titel = "", felder = [], hinweis = null, parkKnopf = null;
   const grobOffen = !API && d.grob.fassungen.length && !d.grob.angenommen && !d.grob.laeuft;
   if (w.art === "thema") {
     const x = d.konzept.themen.find(y => y.id === w.id) || { id: w.id, name: "" };
@@ -719,6 +719,7 @@ function pwFensterZeichnen() {
       [t("pjw_modell"), [p.modell, p.effort].filter(Boolean).join(" · ") || "–"], [t("pjw_groesse"), p.groesse || "–"], [t("pjw_dateien"), p.dateibereich || "–"],
       [t("pjw_abnahme"), p.pruefbefehl || "–"], [t("pjw_nach_k"), p.nach.length ? p.nach.map(titelVon).join(" · ") : "–"], [t("pjw_auftrag"), p.auftrag_mehr ? pwAuftragMehr(p) : p.auftrag || "–"]];
     if (!API && !ms.frei && !ms.laeuft) hinweis = { bogen: ms.bogen, zu: `A${p.id}` };
+    if (!["fertig", "verworfen"].includes(p.status)) parkKnopf = egParkKnopf(p, p.geparkt);          /* A2436 */
   }
   else if (w.art === "lauf") {                                           /* A2078: Modell, Dauer, Kosten nur hier */
     const l = d.laeufe.find(y => y.lauf === w.id); if (!l) return;
@@ -753,6 +754,7 @@ function pwFensterZeichnen() {
     if (x.einwaende_offen) teile.push(el("div", { class: "th-grund th-einwaende" }, thEinw(x.einwaende_offen)));
     if (pwThemaFreigebbar(x)) teile.push(pwHandlungen(pwKnopf(t("th2_h_freigeben"), () => pwThemaFreigeben(x), true)));   /* A2331; A2408: kein „Thema öffnen →“ */
   }
+  if (parkKnopf) teile.push(pwHandlungen(parkKnopf));
   if (hinweis) {
     teile.push(el("div", {}, el("label", { class: "pjw-lbl", for: "pjw-erg" }, t("pjw_ergaenzen")), el("textarea", { id: "pjw-erg", class: "pjw-hinweis", placeholder: t("pjw_ergaenzen_ph") })));
     teile.push(pwHandlungen(hinweis.bogen

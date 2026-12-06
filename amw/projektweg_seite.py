@@ -145,7 +145,8 @@ def _pakete(con, pid, bid):
         aus.append({"id": r["id"], "titel": r["titel"], "status": r["status"], "stufe": stufe.get(r["id"], 1), "agent": r["agent"],
                     "art": ap.get("art"), "wer": _wer(ap, r), "modell": ap.get("modell"), "effort": ap.get("effort"),
                     "groesse": r["groesse"], "auftrag": (r["auftrag"] or "")[:AUFTRAG_KURZ], "auftrag_mehr": len(r["auftrag"] or "") > AUFTRAG_KURZ, "pruefbefehl": r["pruefbefehl"],
-                    "dateibereich": r["dateibereich"], "nach": nach, "beleg": r["beleg"]})
+                    "dateibereich": r["dateibereich"], "nach": nach, "beleg": r["beleg"],
+                    "geparkt": r["einstufung"] == "geparkt"})          # A2436: im Projektweg markiert
     return aus
 
 
