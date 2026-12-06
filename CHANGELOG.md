@@ -4,6 +4,10 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.231.1 – 06.12.2026 · Gebündelte Pakete
+- **Verbessert:** Der Leitstand sagt in Klartext, was das Team tut und welches Paket als Nächstes getestet wird; Pausieren und Bildschirm stehen oben in der Kopfleiste.
+- **Behoben:** Die Hilfe am Handy lässt sich nicht mehr seitwärts schieben: die Tabelle „Diese Werte trägst du ein“ zeigt Feld und Bedeutung untereinander.
+
 ## 1.231.0 – 06.12.2026 · Grün geht sofort live
 - **Neu:** Ein grünes Paket geht in der nächsten Minute live – ohne Nacht-Bündel, ohne Fix-OK; Beleg ist sein grüner Kurztest. Mehrere grüne gehen gemeinsam mit einem Neustart; die Paket-Tests verschwinden dabei.
 
