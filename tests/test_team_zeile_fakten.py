@@ -134,6 +134,38 @@ class Bildschirm(Grund):
         self.assertFalse(schirm.zustand(self.con)["frei"])
 
 
+class Ursache(Grund):
+    """A2536 (Punkt 0 aus A2533, TL #41750): wird ein Paket fertig oder verworfen, leert die AMW die Tätigkeit der Sitzungen, die genau dieses Paket nennen –
+    wie sie sie bei „läuft“ selbst setzt. Andere Notizen bleiben."""
+
+    def zweiter(self, text):
+        kern.agent_neu(self.con, self.pid, "CC2")
+        with db.schreiben(self.con):
+            gid = kern.agent_zeile(self.con, self.pid, "CC2")["id"]
+            db.einfuegen(self.con, "sitzung", agent_id=gid, claude_sitzung="s-cc2", gestartet_utc=db.jetzt(), letzter_puls_utc=db.jetzt(),
+                         schluessel_datei="y.json", zustand="aktiv")
+        kern.taetigkeit(self.con, self.pid, "CC2", text)
+
+    def notiz(self, k):
+        return self.con.execute("SELECT s.taetigkeit FROM sitzung s JOIN agent g ON g.id = s.agent_id WHERE g.projekt_id = ?"
+                                " AND g.kennung = ? AND s.zustand = 'aktiv'", (self.pid, k)).fetchone()[0]
+
+    def test_fertig_leert_die_notiz(self):
+        kern.taetigkeit(self.con, self.pid, "CC1", f"A{self.a_offen} · Passwort vergessen")
+        self.zweiter(f"A{self.a_offen}5 · ein anderes Paket")                         # andere Nummer mit gleichem Anfang
+        kern.aufgabe_status(self.con, self.pid, "CC1", self.a_offen, "fertig", beleg="abc1234")
+        self.assertIsNone(self.notiz("CC1"))
+        self.assertEqual(self.notiz("CC2"), f"A{self.a_offen}5 · ein anderes Paket")
+
+    def test_verworfen_leert_die_notiz(self):
+        kern.taetigkeit(self.con, self.pid, "CC1", f"A{self.a_offen}")
+        kern.aufgabe_status(self.con, self.pid, "TL", self.a_offen, "verwerfen", beleg="A1 übernimmt")
+        self.assertIsNone(self.notiz("CC1"))
+
+    def test_pflichtkontext_nennt_taetigkeit(self):
+        self.assertIn("amw taetigkeit", kern.kontext(self.con, self.pid, "CC1"))
+
+
 class Anzeige(Rundgang):
     """Punkt 1, Anzeige (Abnahme A2526): nennt die Tätigkeit ein fertiges Paket, nie „programmiert A…“."""
 
