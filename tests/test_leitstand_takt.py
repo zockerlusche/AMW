@@ -309,12 +309,21 @@ class Seite(Rundgang):
                         "wartet": {"zeit": "2026-12-03T20:00:00Z", "bereit": 1, "n": 4}})
         self.assertTrue(all(x[0] == "fertig" and x[1].startswith("✓") for x in g), g)
         self.assertRegex(g[-1][1], r"Live \d\d:\d\d")
-        # wartet: Start 2/4 blinkt, dahinter leer
-        g = self.kette({"offen": False, "kette": k3, "test": {"lauf": None}, "versuche": [], "wartet": {"zeit": "2026-12-03T21:10:00Z", "bereit": 2, "n": 4}})
-        self.assertEqual((g[0][0], g[0][1]), ("jetzt", "Start 2/4"))
+        # A2456 (A2433 Punkt 5/6): wartet – „Sammelt · k Pakete · fehlen f · Bündel 02:00“, Tooltip ✓/fehlen/spätestens; blinkt nicht
+        w = {"zeit": "2026-12-03T21:10:00Z", "bereit": 2, "n": 3, "pakete": [1, 2], "fehlen": [3], "wann": "nacht", "nacht": "02:00", "volltest_min": 50}
+        g = self.kette({"offen": False, "kette": k3, "test": {"lauf": None}, "versuche": [], "wartet": w})
+        self.assertEqual(g[0], ["sammelt", "Sammelt · 2 Pakete · fehlen 1 · Bündel 02:00", "✓ A1 ✓ A2 · fehlen A3 · spätestens 02:00"])
         self.assertTrue(all(x[0] == "" for x in g[1:]), g)
-        # der Blinkpunkt läuft auch bei reduced-motion (1 s an, 1 s aus)
-        self.tab.js(f"document.querySelector('.ls-amw .ls-kette').replaceWith(lsAmwKette({json.dumps({'offen': False, 'kette': k3, 'versuche': [], 'test': {'lauf': None}, 'wartet': {'zeit': '2026-12-03T21:10:00Z', 'bereit': 2, 'n': 4}})})); true")
+        s = {"zeit": "2026-12-03T21:10:00Z", "bereit": 1, "n": 1, "pakete": [1], "fehlen": [], "wann": "sofort", "volltest_min": 1}
+        g = self.kette({"offen": False, "kette": k3, "test": {"lauf": None}, "versuche": [], "wartet": s})
+        self.assertEqual(g[0][:2], ["sammelt", "Sammelt · 1 Paket · bündelt sofort (Volltest ~1 min)"])
+        fix = [{"schritt": "angestossen", "art": "fix", "fix": [5], "zeit": "2026-12-03T21:20:00Z"}]
+        g = self.kette({"offen": True, "kette": fix, "test": {"lauf": None}, "versuche": []})
+        self.assertEqual(g[0][:2], ["fertig", "✓ Fix A5 · startet"])
+        self.tab.js(f"document.querySelector('.ls-amw .ls-kette').replaceWith(lsAmwKette({json.dumps({'offen': False, 'kette': k3, 'versuche': [], 'test': {'lauf': None}, 'wartet': w})})); true")
+        self.assertEqual(self.tab.js("getComputedStyle(document.querySelector('.ls-amw .ls-glied.sammelt'), '::before').animationName"), "none")
+        # der Blinkpunkt läuft auch bei reduced-motion (1 s an, 1 s aus) – nur bei echter Arbeit
+        self.tab.js(f"document.querySelector('.ls-amw .ls-kette').replaceWith(lsAmwKette({json.dumps({'offen': True, 'kette': anf, 'test': test, 'versuche': [{'lauf': 5352, 'rc': None, 'laeuft': True}]})})); true")
         an = self.tab.js("(s => [s.animationName, s.animationDuration])(getComputedStyle(document.querySelector('.ls-amw .ls-glied.jetzt'), '::before'))")
         self.assertNotEqual(an[0], "none")
         self.assertEqual(an[1], "2s")

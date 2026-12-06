@@ -4,6 +4,7 @@ Kurz = Median der letzten grünen Gesamtläufe ≤ buendel_sofort_min (Projektei
 Ein Fix mit OK des Menschen bleibt wie gehabt. Die AMW-Karte nennt, wann gebündelt wird."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import datetime
+import os
 
 from amw import buendel_auslieferung as ba, db, kern, leitstand_amw
 from tests.test_a2123_buendel_ohne_agent import Grund as A2123
@@ -11,6 +12,7 @@ from tests.test_a2438_teststufen_nacht import NACHT, TAG
 from tests.test_buendel_zusammensetzen import T1
 
 UTC = datetime.timezone.utc
+WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def volltest(con, pid, minuten, rc=0, n=3):
@@ -92,3 +94,41 @@ class Karte(Grund):
         self.assertEqual(ba.wann(self.con, self.pid), {"wann": "nacht", "volltest_min": 50, "nacht": "04:00", "schwelle": 10})
         kern.projekt_einstellen(self.con, self.pid, "TL", buendel_sofort_min="60")
         self.assertEqual(ba.wann(self.con, self.pid)["wann"], "sofort")
+
+    def test_start_nennt_bereite_und_fehlende(self):
+        """A2433 Punkt 5 (in A2456, KR11 #40848): welche bereit sind, welche fehlen (Prüfbitte offen), neu bereit als Herzschlag-Zeile."""
+        volltest(self.con, self.pid, 50)
+        a = self.p_paket("Brett", T1, {"lib/a.py": "A = 1\n"})
+        c = kern.aufgabe_neu(self.con, self.pid, "TL", "Menü", "CC1", "Interaktiv, Grund: Test")
+        with db.schreiben(self.con):
+            db.einfuegen(self.con, "pruefung", projekt_id=self.pid, aufgabe_id=c, zweig="menue", sha="c" * 40, bauer="CC1", pruefer="TL",
+                         ergebnis="offen", angefragt_utc=db.jetzt())
+        self.runde()
+        w = leitstand_amw._wartet(self.con, self.pid)
+        self.assertEqual((w["pakete"], w["fehlen"], w["bereit"], w["n"]), ([a], [c], 1, 2))
+        h = [(z["art"], z["w"]) for z in leitstand_amw.karte(self.con, self.pid)["herzschlag"]]
+        self.assertIn(("wartet_neu", {"a": f"A{a}", "k": 1, "n": 2}), h)
+        self.assertNotIn("buendel_n", ba.wann(self.con, self.pid))
+        with self.assertRaises(kern.AmwFehler):
+            kern.projekt_einstellen(self.con, self.pid, "TL", buendel_nacht="25:00")       # „Bündel nachts um“ nur HH:MM
+
+
+class Einstellungen(Grund):
+    """Einstellungen › Auslieferung: „Sofort bündeln bis Testdauer“ und „Bündel nachts um“ statt „Bündel ab Paketen“/„spätestens nach“.
+    Die Seitenprobe stand in test_a2166_einstellungen (mit A2459 gelöscht, CCamwTL #41065) – hier ohne Browser: Werte und Felder."""
+
+    def test_werte_mit_vorgabe_und_gespeichert(self):
+        from amw import workbench
+        k = workbench._einst_konzept(self.con, self.pid, {})
+        self.assertEqual((k["buendel_sofort_min"], k["buendel_nacht"]), (10, "02:00"))
+        kern.projekt_einstellen(self.con, self.pid, "TL", buendel_sofort_min="5", buendel_nacht="03:30")
+        k = workbench._einst_konzept(self.con, self.pid, {})
+        self.assertEqual((k["buendel_sofort_min"], k["buendel_nacht"]), (5, "03:30"))
+
+    def test_felder_der_gruppe_auslieferung(self):
+        with open(os.path.join(WURZEL, "amw", "workbench", "skript", "16-einstellungen-zahnrad.js"), encoding="utf-8") as f:
+            js = f.read()
+        for k in ("e_buendel_sofort", "e_buendel_nacht", '"buendel_sofort_min"', '"buendel_nacht"'):
+            self.assertIn(k, js)
+        for k in ('t("e_buendel_n")', 't("e_buendel_x_h")', '"buendel_n"', '"buendel_x_h"'):
+            self.assertNotIn(k, js)

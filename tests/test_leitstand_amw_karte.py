@@ -81,24 +81,26 @@ class Daten(Grund):
         self.assertIsNone(leitstand_amw.fortschritt("Ran 3 tests\nOK\n"))
 
     def test_wartet_k_von_n_als_ereignis_nur_bei_aenderung(self):
-        self.assertTrue(buendel_auslieferung.wartet_merken(self.con, self.pid, 2))
-        self.assertFalse(buendel_auslieferung.wartet_merken(self.con, self.pid, 2))      # gleiche Lage: kein neues Ereignis
-        self.assertTrue(buendel_auslieferung.wartet_merken(self.con, self.pid, 3))
+        """A2456 (A2433 Punkt 5/6): ohne den alten Auslöser-Wert n – n = bereit + fehlend; ein neu bereites Paket nennt die Herzschlag-Zeile."""
+        self.assertTrue(buendel_auslieferung.wartet_merken(self.con, self.pid, [11, 12]))
+        self.assertFalse(buendel_auslieferung.wartet_merken(self.con, self.pid, [11, 12]))   # gleiche Lage: kein neues Ereignis
+        self.assertTrue(buendel_auslieferung.wartet_merken(self.con, self.pid, [11, 12, 13]))
         n = self.con.execute("SELECT count(*) FROM plan_ereignis WHERE art = 'buendel_wartet'").fetchone()[0]
         self.assertEqual(n, 2)
         k = leitstand_amw.karte(self.con, self.pid)
-        self.assertEqual((k["wartet"]["bereit"], k["wartet"]["n"]), (3, 4))
-        self.assertIn(("wartet", {"k": 3, "n": 4}), [(z["art"], z["w"]) for z in k["herzschlag"]])
+        self.assertEqual((k["wartet"]["bereit"], k["wartet"]["n"], k["wartet"]["pakete"]), (3, 3, [11, 12, 13]))
+        self.assertIn(("wartet_neu", {"a": "A13", "k": 3, "n": 3}), [(z["art"], z["w"]) for z in k["herzschlag"]])
 
     def test_runde_ohne_anstoss_schreibt_die_lage(self):
         with mock.patch.object(buendel_auslieferung, "hindernis", return_value=None), \
                 mock.patch("amw.kern.projekt_wahl", return_value="an"), \
                 mock.patch("amw.buendel_zusammensetzen.kandidaten", return_value=[{"id": 11}]), \
                 mock.patch("amw.reihenfolge.berechnen", return_value=[{"zustand": "startklar", "agent": "CC1"}]), \
-                mock.patch.object(buendel_auslieferung, "_letzte_auslieferung", return_value=db.jetzt()):
+                mock.patch.object(buendel_auslieferung, "_letzte_auslieferung", return_value=db.jetzt()), \
+                mock.patch.object(buendel_auslieferung, "volltest_min", return_value=50):   # A2456: langer Volltest – nachts
             self.assertEqual(buendel_auslieferung.runde(self.con, jetzt="2026-12-02T12:00:00Z"), [])   # A2438: tagsüber – kein Anstoß
         w = leitstand_amw.karte(self.con, self.pid)["wartet"]
-        self.assertEqual((w["bereit"], w["n"]), (1, 4))
+        self.assertEqual((w["bereit"], w["n"], w["wann"]), (1, 1, "nacht"))
 
     def test_in_den_leitstand_daten(self):
         self.assertEqual(set(leitstand_daten.daten(self.con, self.pid)["amw"]),
