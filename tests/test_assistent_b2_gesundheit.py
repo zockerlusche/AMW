@@ -9,6 +9,7 @@ import json
 import os
 import subprocess
 import sys
+from unittest import mock
 
 from amw import aktionen, onboarding_agent as oa, zurueckrollen
 from tests.test_bestand_uebernehmen import Fall, schnappschuss
@@ -132,9 +133,16 @@ class Onboarding(Fall):
         self.assertNotIn("Probelauf:", v["grund"])                                 # im Bestand läuft nichts
         self.assertEqual(s["vorschlaege"]["sofort_zurueck"]["wert"], "aus")
         projekt, arbeit = os.path.join(self.wurzel, "SweepIt3D"), os.path.join(self.wurzel, "SweepIt3D-Arbeit")
-        with mock_python():
-            s = self.api("uebernahme", projektordner=projekt, arbeitsordner=arbeit)
-        self.assertIn("Probelauf: rc 0", s["vorschlaege"]["gesundheit_befehl"]["grund"])  # nach dem Übernehmen im Projektordner
+        with self.assertRaises(Exception):
+            self.api("probelauf")                                                   # vor dem Übernehmen: kein Projektordner
+        s = self.api("uebernahme", projektordner=projekt, arbeitsordner=arbeit)
+        self.assertNotIn("Probelauf", s["vorschlaege"]["gesundheit_befehl"]["grund"])   # TL #41254: nie von selbst
+        self.assertIsNone(s["probelauf"])
+        gestartet = []
+        with mock.patch.object(oa, "_probelauf_faden", side_effect=lambda *a: gestartet.append(a)):
+            s = self.api("probelauf")                                               # der Klick des Menschen
+        self.assertTrue(s["probelauf"]["offen"])
+        self.assertEqual(gestartet[0][3:], ("python gesundheit.py", projekt))        # im Projektordner, über die Schlange
         self.assertEqual(schnappschuss(self.bestand), self.vorher)                  # der Bestand bleibt, wie er war
         for k in ("gesundheit_befehl", "sofort_zurueck"):
             s = self.api("uebernehmen", feld=k)                                     # der Mensch bestätigt
@@ -144,6 +152,20 @@ class Onboarding(Fall):
         npid = self.con.execute("SELECT id FROM projekt WHERE uid = ?", (r["uid"],)).fetchone()[0]
         e = json.loads(self.con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (npid,)).fetchone()[0])
         self.assertEqual((e["gesundheit_befehl"], e["sofort_zurueck"]), ("python gesundheit.py", "aus"))
+
+
+class ProbelaufAlsLauf(Fall):
+    def test_mit_schirm_frist_2_min_ergebnis_mit_lauf(self):
+        starts, enden = [], []
+        with mock.patch("amw.betrieb.lauf_start", side_effect=lambda *a, **k: starts.append((a, k)) or 9),                 mock.patch("amw.betrieb.lauf_zeile", return_value={"status": "laeuft"}), mock.patch("amw.betrieb.lauf_uebernehmen", return_value=True),                 mock.patch("amw.betrieb.lauf_ende", side_effect=lambda *a, **k: enden.append(a)), mock_python():
+            text, lid = oa.probelauf_rechnen(self.con, self.a, "python -c pass", self.wurzel, warte=lambda s: None)
+        a, k = starts[0]
+        self.assertEqual((a[5], a[6]), (False, True))                             # schwer nein, Schirm ja (Fenster möglich)
+        self.assertEqual((k["frist_min"], k["warten"], k["ordner"]), (2, True, self.wurzel))
+        self.assertEqual(lid, 9)
+        self.assertIn("rc 0", text)
+        self.assertIn("(L9)", text)
+        self.assertEqual(enden[0][4], 0)
 
 
 class mock_python:
