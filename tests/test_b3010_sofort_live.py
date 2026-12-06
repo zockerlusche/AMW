@@ -360,7 +360,7 @@ class SofortLive(Grund):
         arbeitspaket.setzen(self.con, self.pid, "TL", p, art="p")
         r = waechter.pruefen(self.con, self.pid, p)
         self.assertFalse(r["ok"])
-        self.assertIn("grün", r["grund"])                                                      # kein neuer p-Start
+        self.assertIn("Grüne Pakete warten", r["grund"])                                       # kein neuer p-Start
         with mock.patch.object(ba, "ist_amw", return_value=True), mock.patch.object(waechter, "p_laufend", return_value=False):
             self.assertEqual(len(self.runde()), 1)                                             # nächste Minute: live
         self.assertIsNone(waechter.live_wartet())
