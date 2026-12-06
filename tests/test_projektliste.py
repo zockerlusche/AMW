@@ -69,7 +69,7 @@ class Projektliste(unittest.TestCase):
 
     def test_fehler_steht_mit_grund_im_protokoll(self):
         with mock.patch.object(workbench, "daten_projekte", side_effect=RuntimeError("Projektliste kaputt")), \
-                self.assertLogs("amw.workbench", level="ERROR") as log:
+                self.assertLogs("amw", level="ERROR") as log:   # amw.stand (der Grund) und amw.workbench (der Abruf)
             with self.assertRaises(urllib.error.HTTPError) as f:
                 self.holen("/api/projekte")
         self.assertEqual(f.exception.code, 500)

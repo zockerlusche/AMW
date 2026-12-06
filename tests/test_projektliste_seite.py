@@ -16,7 +16,7 @@ class ProjektlisteFehler(Rundgang):
             if n["n"] == 1:
                 raise RuntimeError("Projektliste kaputt")
             return echt(con, pid, *a, **k)
-        with mock.patch.object(workbench, "daten_projekte", einmal_kaputt), self.assertLogs("amw.workbench", level="ERROR"):
+        with mock.patch.object(workbench, "daten_projekte", einmal_kaputt), self.assertLogs("amw", level="ERROR"):
             self.groesse("pc")
             self.oeffnen("projektweg", "typeof projekt === 'string' && !!document.querySelector('#inhalt > .seitenkopf')")
         self.assertGreaterEqual(n["n"], 2)                                         # noch einmal gefragt
