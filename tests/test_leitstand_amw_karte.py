@@ -149,7 +149,7 @@ class Seite(Rundgang):
         buendel(self.con, self.pid, [], zeit=db.jetzt())
         for i in range(6):
             ereignis(self.con, self.pid, "nachgeweckt" if i % 2 else "limit_halt")
-        b.wartet_merken(self.con, self.pid, 2)
+        b.wartet_merken(self.con, self.pid, [11, 12])                     # A2465 (aus Paket 2456): n = bereit + fehlend
         self.lid = lid
 
     def test_karte_mit_ziel_kette_runden_herzschlag(self):
@@ -170,7 +170,7 @@ class Seite(Rundgang):
             zeilen = self.tab.js(f"[...document.querySelectorAll('{k} .ls-herz-liste li')].map(x => x.textContent)")
             self.assertGreaterEqual(len(zeilen), 5, g)
             self.assertTrue(any("Wochenlimit" in z for z in zeilen), zeilen)
-            self.assertTrue(any("2 von 4" in z for z in zeilen), zeilen)
+            self.assertTrue(any("2 von 2" in z for z in zeilen), zeilen)
             self.assertFalse(self.tab.js(f"!!document.querySelector('{k} .ls-wort')"), g)       # Normalbetrieb: kein Status-Wort
             oben = self.tab.js("['.ls-zahlen', '.ls-amw'].map(s => Math.round(document.querySelector(s).getBoundingClientRect().top + scrollY))")
             self.assertEqual(oben, sorted(oben), g)                                              # nach der Zahlen-Zeile, auch am Handy
