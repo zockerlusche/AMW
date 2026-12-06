@@ -57,9 +57,9 @@ class Schritt6(Basis):
         self.assertEqual(n, ["G1", "G2"])
         self.assertEqual(par.regeln_pruefen(self.con, self.pid), [])
         rest = par.regelwerk_uebernehmen(self.con, self.pid, "TL")            # Rest einzeln nachziehen
-        self.assertEqual(rest, [f"G{i}" for i in range(3, 22)])
+        self.assertEqual(rest, [f"G{i}" for i in range(3, 23)])   # G22 seit A2518
         s = par.regeln_stand(self.con, self.pid)
-        self.assertEqual(s["regelwerk"], {"uebernommen": 21, "fehlen": []})
+        self.assertEqual(s["regelwerk"], {"uebernommen": 22, "fehlen": []})
         self.assertEqual(regelwerk.alle_fehlenden(self.con, self.pid), [])
         self.assertEqual(par.regelwerk_uebernehmen(self.con, self.pid, "TL"), [])
 
