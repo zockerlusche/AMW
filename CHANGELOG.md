@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.236.0 – 06.12.2026 · Test_fuer_dich kennt das neue Feld abnahmen_bei_dir
+- **Neu:** Test_fuer_dich kennt das neue Feld abnahmen_bei_dir
+
 ## 1.235.9 – 06.12.2026 · Projektweg Rest: ein Knopf Meilenstein + Plan, Meilenstein v
 - **Verbessert:** Projektweg Rest: ein Knopf Meilenstein + Plan, Meilenstein verwerfen an der Zeile, Feinplanung zeigt nur Wartendes
 
