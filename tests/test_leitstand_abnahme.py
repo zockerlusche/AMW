@@ -121,7 +121,7 @@ class Seite(Rundgang):
     def daten(self):
         kern.agent_neu(self.con, self.pid, "CC1")
 
-    # A2442: Punkt 1 „kein Heimnetz in den Warnungen“ prüft test_leitstand_v5.Seite.test_2_heimnetz_offen_als_wert (gleiche Einstellung,
+    # A2442: Punkt 1 „kein Heimnetz in den Warnungen“ prüft test_leitstand_seite.Seite.test_2_heimnetz_offen_als_wert (gleiche Einstellung,
     # liest den Platz der Warnungen, den es immer gibt – hier lief es auf .ls-warnungen, das ohne Warnung fehlt)
 
     def test_2_still_nur_mit_arbeit(self):
