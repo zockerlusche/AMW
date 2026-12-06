@@ -88,7 +88,7 @@ function lsWarnungen(d, s) {
 function lsZahlen(d, l, s) {
   if (!l) return el("section", { class: "karte ls-zahlen platz" }, [0, 1, 2, 3, 4].map(() => el("div", {}, el("b", {}, "…"), el("span", {}, " "))));
   const f = l.fortschritt || {}, e = d.eck || {}, k = s?.kosten ? (s.kosten.projekt || s.kosten.gesamt) : null;
-  const heute = new Date().toDateString(), versionen = (l.zuletzt || []).filter(z => z.art === "version" && new Date(z.zeit_utc).toDateString() === heute).length;
+  const versionen = l.heute?.versionen ?? 0;                                   /* A2522: vom Server, ohne Grenze, mit Versions-Tags von heute */
   const tag = x => x ? new Date(x).toLocaleString(gebiet(), { weekday: "short", day: "numeric", month: "numeric" }) : null;
   const wert = (b, u) => el("div", {}, el("b", {}, b), el("span", {}, u || " "));
   return el("section", { class: "karte ls-zahlen" },
@@ -324,13 +324,17 @@ function lsRingStellen(svg) {
   const T = zustand.lsTakt, rest = svg.querySelector(".rest"), u = 2 * Math.PI * 8;
   const anteil = T ? Math.max(0, Math.min(1, (T.bis - Date.now()) / (T.s * 1000))) : 0;
   rest.setAttribute("stroke-dasharray", String(u)); rest.setAttribute("stroke-dashoffset", String(u * (1 - anteil)));
+  svg.classList.toggle("ueber", lsTaktUeber());                               /* A2522: der Takt ist überfällig – die Runde läuft noch */
 }
+/* A2522 (TL #41505): kommt nach Ablauf des Takts kein neuer, rechnet die Hauptschleife noch – „Runde läuft …“ statt „in 0 s“ zu hängen */
+const lsTaktUeber = () => !!zustand.lsTakt && Date.now() > zustand.lsTakt.bis;
 function lsTaktText() {
   const T = zustand.lsTakt;
+  if (T && lsTaktUeber()) return t("amw_runde_laeuft", { n: Math.floor((Date.now() - T.zeit_ms) / 1000) });
   return T ? t("amw_naechster_takt", { n: Math.max(0, Math.ceil((T.bis - Date.now()) / 1000)) }) : t("amw_stand", { x: lsUhr(new Date()) });
 }
 function lsHerzSchlag(zeit, takt_s) {
-  zustand.lsTakt = { zeit, s: takt_s || 30, bis: Date.now() + (takt_s || 30) * 1000 };
+  zustand.lsTakt = { zeit, s: takt_s || 30, bis: Date.now() + (takt_s || 30) * 1000, zeit_ms: Date.now() };
   const herz = document.querySelector(".ls-amw-kopf .ls-herz");
   if (herz) { herz.classList.remove("schlag"); void herz.offsetWidth; herz.classList.add("schlag"); }
   lsRingZeichnen();
@@ -471,9 +475,10 @@ function lsTestSchlange(a, wartend) {
   for (const x of L) if (!aus.some(y => y.nummer === "A" + x.aufgabe)) aus.push({ nummer: "A" + x.aufgabe, agent: x.agent });
   return aus;
 }
+const LS_HEUTE_ZEILEN = 10;                     /* A2522: die Zahl zählt alles von heute, die Liste zeigt die jüngsten 10 (Höhe wie bisher) */
 function lsPakete(l, wartend) {
   if (!l) return el("section", { class: "karte ls-pakete platz" });
-  const a = l.amw, heute = new Date().toDateString(), P = a?.team?.pakete || {};
+  const a = l.amw, P = a?.team?.pakete || {};
   /* A2433 Punkt 3 (B2992, D2931): Agent vor Nummer und Titel – der Satz für Menschen wie bisher (B2954), einzeilig mit „…“; rechts der
      Stand in Klartext. Zuerst die Test-Schlange mit „Test als n.“, danach die übrigen. */
   const alle = (l.als_naechstes || []).flatMap(g => g.pakete), je = new Map(alle.map(p => [p.nummer, p]));
@@ -484,11 +489,11 @@ function lsPakete(l, wartend) {
     el("span", { class: "r" }, rechts));
   const naechst = [...test.map((p, i) => zeile(p, t("lp_test_als", { n: i + 1 }))),
     ...alle.filter(p => !test.some(x => x.nummer === p.nummer)).slice(0, 5).map(p => zeile(p, lsPaketZustand(p, a)))];
-  const fertig = (l.zuletzt || []).filter(z => ["paket", "version"].includes(z.art) && new Date(z.zeit_utc).toDateString() === heute);
+  const fertig = l.heute?.fertig || [];                                        /* A2522: nicht mehr aus zuletzt (Pause/Wartung verdrängten Pakete) */
   return el("section", { class: "karte ls-pakete" }, el("span", { class: "ls-lbl" }, t("lp_titel")),
     el("div", { class: "ls-grp" }, t("lp_naechstes")), naechst.length ? naechst : el("div", { class: "sehrleise" }, t("lp_nichts")),
     el("div", { class: "ls-grp" }, t("lp_heute", { n: fertig.length })),
-    el("ul", { class: "ls-heute" }, ...fertig.map(z => el("li", {}, z.art === "version" ? t("lp_version", { v: z.nummer })      /* A2381: je Zeile Satz + A-Nr. */
+    el("ul", { class: "ls-heute" }, ...fertig.slice(-LS_HEUTE_ZEILEN).map(z => el("li", {}, z.art === "version" ? t("lp_version", { v: z.nummer })      /* A2381: je Zeile Satz + A-Nr. */
       : [...lsPaketSatz(z.nummer, z.titel, a, 90), " ", el("span", { class: "ref" }, z.nummer)]))));
 }
 /* A2190 (TH164 „Rückmeldung je Agent, bis alle stehen“, Marcel W2499): bei einer Pause je Agent, Headless-Paket und Lauf, wo er steht –

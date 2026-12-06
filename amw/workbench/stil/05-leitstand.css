@@ -160,6 +160,10 @@ button.ls-kz:hover { border-color: var(--linie2); }
 .ls-takt { margin-left: auto; font-size: 12.5px; color: var(--leise); white-space: nowrap; display: flex; align-items: center; gap: 7px; }
 .ls-ring { width: 18px; height: 18px; transform: rotate(-90deg); flex: 0 0 auto; }                 /* A2381: „nächster Takt in n s“ */
 .ls-ring circle { fill: none; stroke-width: 3; } .ls-ring .grund { stroke: var(--linie2); } .ls-ring .rest { stroke: var(--gruen); transition: stroke-dashoffset 1s linear; }
+/* A2522: Takt überfällig – die Runde läuft noch: der Ring dreht sich langsam (bei reduzierter Bewegung steht er) */
+.ls-ring.ueber .grund { stroke: var(--bernstein); stroke-dasharray: 10 40; } .ls-ring.ueber { animation: ls-ring-dreht 2s linear infinite; }
+@keyframes ls-ring-dreht { from { transform: rotate(-90deg); } to { transform: rotate(270deg); } }
+@media (prefers-reduced-motion: reduce) { .ls-ring.ueber { animation: none; } }
 .ls-ziel { margin: 8px 0 2px; font: 600 18px var(--titel); letter-spacing: .02em; height: 26px; line-height: 26px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ls-ziel small { font: 400 13px var(--text); color: var(--leise); margin-left: 8px; }
 .ls-kette { display: flex; flex-wrap: nowrap; gap: 6px; align-items: center; margin: 8px 0 2px; height: 28px; overflow: hidden; }

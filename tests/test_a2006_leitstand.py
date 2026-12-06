@@ -45,7 +45,7 @@ class Abruf(Grund):
     def test_eigener_weg_und_json(self):
         self.paket("Anmeldung", "CC1", bogen=self.meilenstein("Laden"))
         d = workbench.daten_leitstand(self.con, self.pid)
-        self.assertEqual(set(d), {"fortschritt", "zuletzt", "jetzt", "als_naechstes", "haengt", "zeitplan", "amw"})   # haengt: A2149, amw: A2372; A2374: ohne lead_aufgaben, entscheidungen
+        self.assertEqual(set(d), {"fortschritt", "zuletzt", "heute", "jetzt", "als_naechstes", "haengt", "zeitplan", "amw"})   # haengt: A2149, amw: A2372; A2374: ohne lead_aufgaben, entscheidungen; A2522: heute
         json.dumps(d)
         self.assertNotIn("leitstand", workbench.daten_start(self.con, self.pid))                  # nicht im 15-s-Takt
 

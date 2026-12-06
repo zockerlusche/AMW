@@ -53,8 +53,10 @@ def daten(con, pid, jetzt=None):
         plan = zeitplan.berechnen(con, pid, jetzt=uhr)["pakete"]
         headless = _headless(con, pid)
         roh = _roh(con, pid)                             # A2214: Pause, Halte, aktive Agenten in einer Abfrage
+        alle = _zuletzt(con, pid, boegen, mensch, roh, letzte=-1)   # A2522: einmal ohne Grenze – zuletzt und heute daraus
         return {"fortschritt": _fortschritt(boegen, prognose),
-                "zuletzt": _zuletzt(con, pid, boegen, mensch, roh),
+                "zuletzt": alle[-LETZTE:],
+                "heute": _heute(con, pid, alle, uhr),
                 "jetzt": _jetzt(con, pid, plan, headless, mensch, uhr, roh),
                 "als_naechstes": _als_naechstes(plan, headless, mensch, _bereit(con, pid, plan)),
                 "haengt": _haengt(con, pid, mensch, uhr),
@@ -197,7 +199,8 @@ def eck(con, pid, dienst_rot=None, halte=None):
             "reset_utc": lage.get("reset_utc"), "zustand": zustand, "dringend": zustand in ("dienst", "platte")}
 
 
-def _zuletzt(con, pid, boegen, mensch, roh=None):
+def _zuletzt(con, pid, boegen, mensch, roh=None, letzte=LETZTE):
+    """Die letzten Einträge (Pakete, Versionen, Meilensteine, Betrieb) – letzte=-1: alle (A2522: „heute“ zählt ohne Grenze)."""
     aus = []                                             # (Zeit, Rang bei gleicher Sekunde, Aufgabe, Eintrag)
 
     def dazu(zeit, rang, art, titel, nummer, wer, aufgabe=None):
@@ -208,10 +211,10 @@ def _zuletzt(con, pid, boegen, mensch, roh=None):
     rang = verlauf_quellen.RANG.index                    # der Verlauf kennt nur Pakete und Versionen mit Meilenstein – hier die übrigen
     for r in con.execute("SELECT a.id, a.titel, a.agent, a.fertig_utc, (SELECT e.von FROM plan_ereignis e WHERE e.aufgabe_id = a.id"
                          " AND e.art = 'aufgabe_abschluss' ORDER BY e.id DESC LIMIT 1) AS von FROM aufgabe a WHERE a.projekt_id = ? AND a.bogen_id IS NULL"
-                         " AND a.status = 'fertig' AND a.fertig_utc IS NOT NULL ORDER BY a.fertig_utc DESC, a.id DESC LIMIT ?", (pid, LETZTE)):
+                         " AND a.status = 'fertig' AND a.fertig_utc IS NOT NULL ORDER BY a.fertig_utc DESC, a.id DESC LIMIT ?", (pid, letzte)):
         dazu(r["fertig_utc"], (rang("abschluss"), r["id"]), "paket", r["titel"], f"A{r['id']}", r["von"] or r["agent"] or "AMW", r["id"])
     for r in con.execute("SELECT id, zeit_utc, version FROM release WHERE projekt_id = ? AND art = 'version' ORDER BY zeit_utc DESC, id DESC LIMIT ?",
-                         (pid, LETZTE)):
+                         (pid, letzte)):
         dazu(r["zeit_utc"], (rang("auslieferung"), r["id"]), "version", f"Version {r['version']}", r["version"], "AMW")
     abgenommen = {}                                      # je Meilenstein das letzte Mal; ein wieder geöffneter zählt nicht
     for e in verlauf_quellen._abschluss(con, pid):
@@ -224,10 +227,52 @@ def _zuletzt(con, pid, boegen, mensch, roh=None):
         dazu(e["zeit"], e["rang"], "meilenstein", boegen[bid]["titel"], None, e["von"])
     for e in _betrieb_ereignisse(con, pid, roh):              # A2214 (W2500): Halt und Weiter, Pause, Wartung – wie Pakete und Versionen
         dazu(e["zeit"], (rang("auslieferung"), 0), e["art"], e["grund"] or "", None, e["wer"])
-    aus = sorted(aus, key=lambda x: x[:2])[-LETZTE:]
+    aus = sorted(aus, key=lambda x: x[:2])
+    aus = aus[-letzte:] if letzte > 0 else aus
     ids = [x[2] for x in aus if x[2]]
     p = {r[0] for r in con.execute(f"SELECT aufgabe_id FROM paket WHERE art = 'p' AND aufgabe_id IN ({','.join('?' * len(ids)) or 'NULL'})", ids)}
     return [{**e, "wer": HEADLESS} if aid in p else e for _, _, aid, e in aus]
+
+
+def _tag_beginn(uhr):
+    """Beginn des heutigen Tags in Ortszeit, als UTC-Zeit wie in der Datenbank („heute“ wie auf der Seite)."""
+    ort = uhr.astimezone()
+    return ort.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _versions_tags(con, pid):
+    """[(Version, UTC-Zeit)] der Tags v* im Projektordner – auch Versionen ohne Release-Eintrag (von Hand, A2522). Ohne Ordner/git: []."""
+    import subprocess
+    ordner = kern.projekt_ordner(con, pid)
+    if not ordner:
+        return []
+    try:
+        r = subprocess.run(["git", "-C", ordner, "for-each-ref", "refs/tags/v*", "--format=%(refname:lstrip=2) %(creatordate:unix)"],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20, stdin=subprocess.DEVNULL,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    aus = []
+    for z in r.stdout.splitlines() if r.returncode == 0 else []:
+        name, _, zeit = z.rpartition(" ")
+        if name[1:2].isdigit() and zeit.isdigit():
+            aus.append((name[1:], datetime.datetime.fromtimestamp(int(zeit), UTC).strftime("%Y-%m-%dT%H:%M:%SZ")))
+    return aus
+
+
+def _heute(con, pid, alle, uhr):
+    """A2522 (Marcel 12:46): „Versionen heute“ und „Heute fertig“ ohne die Grenze von zuletzt – dort verdrängten Pause, Halt und
+    Wartung fertige Pakete (10 → 8). Versionen: Release-Einträge von heute und dazu Versions-Tags von heute (von Hand gebaute
+    Versionen haben keinen Release-Eintrag). {"seit_utc", "versionen", "fertig": [Einträge wie zuletzt, älteste zuerst]}."""
+    seit = _tag_beginn(uhr)
+    fertig = [e for e in alle if e["art"] in ("paket", "version") and e["zeit_utc"] >= seit]
+    da = {e["nummer"] for e in fertig if e["art"] == "version"}
+    for v, zeit in sorted(stand.teil(con, pid, "versions_tags", _versions_tags, "viertel"), key=lambda x: x[1]):
+        if zeit >= seit and v not in da:
+            da.add(v)
+            fertig.append({"zeit_utc": zeit, "art": "version", "titel": f"Version {v}", "nummer": v, "wer": "AMW"})
+    fertig.sort(key=lambda e: e["zeit_utc"])
+    return {"seit_utc": seit, "versionen": len(da), "fertig": fertig}
 
 
 # --- Jetzt -------------------------------------------------------------------------------------------------------------------

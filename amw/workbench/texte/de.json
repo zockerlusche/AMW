@@ -3178,6 +3178,7 @@
   "amw_mr_zehn_wort": "Schritte · Prognose · Lücken",
   "amw_mr_faeden_wort": "Sicherung · Bündel",
   "amw_naechster_takt": "nächster Takt in {n} s",
+  "amw_runde_laeuft": "Runde läuft … seit {n} s",
   "lst_w_zwei_fenster": "Zwei Fenster {n}",
   "lst_w_nicht_verbunden": "Nicht verbunden {n}",
   "lst_w_lauf": "{l} {n} min (erwartet {e})",

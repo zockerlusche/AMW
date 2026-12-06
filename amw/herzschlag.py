@@ -55,6 +55,13 @@ def schlag(teil, dauer_s=None, fehler=None):
             e["fehler_zeit"] = time.time()
 
 
+def anmelden(teil):
+    """A2522 (Marcel 12:46): ein Teil meldet sich beim Start an, wie ein Strang („gestartet“). Ohne Anmeldung stand die Hauptschleife
+    bis zum Ende ihrer ersten Runde (nach einem Neustart minutenlang) als „aus“ – „Dienst aus“, obwohl der Dienst lief."""
+    with _sperre:
+        _stand.setdefault(teil, {"runden": 0, "neustarts": 0}).setdefault("gestartet", time.time())
+
+
 def lebt(teil):
     """Lebenszeichen mitten in einer langen Runde (je Befehlsdatei, während ein KI-Auftrag rechnet): setzt nur die Zeit."""
     with _sperre:

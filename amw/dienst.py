@@ -872,6 +872,8 @@ def main(argv=None):
             herzschlag.strang("dateiaustausch", bruecke.schleife)
             log.info("Dateiaustausch an: %s (Absender %s)", bruecke.EINGANG, bruecke.VON)
         herzschlag.aufpasser_starten(melden=aufpasser_melden)
+    from . import herzschlag                        # auch mit --einmal/--ohne-web (dort fehlt der Import oben)
+    herzschlag.anmelden("hauptschleife")            # A2522: vor der ersten Runde „läuft“ statt „aus“
     d.aufsicht()
     d.zustellen()
     if a.einmal:

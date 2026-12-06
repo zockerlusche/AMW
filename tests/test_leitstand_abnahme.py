@@ -237,10 +237,11 @@ class Seite(Rundgang):
                                                    "pakete": {"A2155": {"bezug": "M22 › – › A2155", "status": "wartet", "worauf": ["L5316"]}}}}
         ag = {"kennung": "CC1", "zustand": "aktiv", "ereignis": "frei", "gerade_aufgabe": 2155}
         st = self.tab.js(f"lsTeamStatus({json.dumps(ag)}, {json.dumps(x)})")
-        self.assertEqual(st["s"], "wartet auf L5316")
+        self.assertEqual(st["s"], "wartet auf Test")                                    # A2433 (B2992): Klartext statt L-Nummer
         self.assertEqual(st["paket"], "A2155")
         x["team"]["pakete"]["A2155"]["worauf"] = ["pruefung:P1209"]
-        self.assertEqual(self.tab.js(f"lsTeamStatus({json.dumps(ag)}, {json.dumps(x)})")["s"], "wartet auf P1209")
+        self.assertEqual(self.tab.js(f"lsTeamStatus({json.dumps(ag)}, {json.dumps(x)})")["s"],
+                         self.tab.js("t('lst_wartet_auf', { x: lsWorauf(['pruefung:P1209']) })"))
 
 
     def test_2b_lead_ohne_paket_nicht_gebaut(self):
@@ -264,7 +265,8 @@ class Seite(Rundgang):
         ag = {"kennung": "CCamw", "zustand": "aktiv", "ereignis": "arbeitet", "aktiv_arbeitet": True, "gerade_aufgabe": 2387, "gerade_geparkt": True,
               "gerade": "A2387 · Nachtrag", "gerade_veraltet": True, "taetigkeit": "A2376 · Arbeitsordner fertiger Pakete wegräumen"}
         st = self.tab.js(f"lsTeamStatus({json.dumps(ag)}, {json.dumps(x)})")
-        self.assertTrue(st["s"].startswith("A2376 · Arbeitsordner"))
+        self.assertEqual(st["s"], self.tab.js("t('lt_s_programmiert')"))                # A2433 (B2992): Tätigkeit in Klartext …
+        self.assertTrue(st["tip"].startswith("A2376 · Arbeitsordner"))                  # … was er selbst sagt, im Tooltip
         self.assertEqual(st["paket"], "A2376")                                          # D2741: freier Text ohne Bezugszeile
         bz = self.tab.js(f"lsTeamZeilen({json.dumps(dict(x, agenten=[ag], plaetze=[]))})"
                          ".flatMap(g => g[1]).map(z => z.querySelector('.bz')?.textContent)")

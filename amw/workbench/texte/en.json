@@ -3178,6 +3178,7 @@
   "amw_mr_zehn_wort": "Steps · forecast · gaps",
   "amw_mr_faeden_wort": "Backup · bundle",
   "amw_naechster_takt": "next tick in {n} s",
+  "amw_runde_laeuft": "Round running … for {n} s",
   "lst_w_zwei_fenster": "Two windows {n}",
   "lst_w_nicht_verbunden": "Not connected {n}",
   "lst_w_lauf": "{l} {n} min (expected {e})",
