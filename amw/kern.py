@@ -1685,6 +1685,11 @@ def aufgabe_status(con, pid, von, aid, status, beleg=None, wartet_auf=None, beme
         if neu in ("fertig", "verworfen"):            # wer abgeschlossen hat (kann der Lead statt des Bearbeiters sein)
             db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=t, von=von, art="aufgabe_abschluss",
                          bogen_id=a["bogen_id"], aufgabe_id=aid, text=neu)
+            # A2536 (Punkt 0 aus A2533, TL #41750): die Tätigkeit, die genau dieses Paket nennt, gilt nicht mehr – wie „läuft“ sie setzt, leert
+            # „fertig“ sie (sonst zeigte die Team-Zeile weiter „programmiert A…“ für ein fertiges Paket)
+            con.execute("UPDATE sitzung SET taetigkeit = NULL, taetigkeit_utc = NULL, aufgabe_id = NULL WHERE zustand = 'aktiv'"
+                        " AND agent_id IN (SELECT id FROM agent WHERE projekt_id = ?)"
+                        " AND (aufgabe_id = ? OR taetigkeit = ? OR taetigkeit GLOB ?)", (pid, aid, f"A{aid}", f"A{aid}[^0-9]*"))
         from . import taetigkeit                     # A2058: Wechsel der Tätigkeit – Kosten je Abschnitt
         if neu == "laeuft":
             taetigkeit.merken(con, pid, a["agent"] or von, "bauen", aid)
@@ -2150,7 +2155,7 @@ def kontext(con, pid, kennung):
          f"AMW-Befehl: `{BEFEHL}` (unten kurz `amw`), immer mit `--von {kennung}`. Arbeitsweise: `amw lesen` → handeln →"
          " `amw erledigt <nr>` · melden: `amw posten --an <Agent|Entwickler> --art info|auftrag|frage|antwort --kurz …`"
          " (worum es geht: `--bezug A12|D8|M3|P5|L7|…`; Antworten erben ihn, an den Entwickler hängen sie sich an seine letzte Nachricht)"
-         " · Arbeit holen: `amw schritt naechster --nehmen` · abschließen: `amw aufgabe fertig <nr> --beleg <commit>"
+         " · Arbeit holen: `amw schritt naechster --nehmen` · was du gerade tust: `amw taetigkeit „A12 …“` (fertig leert sie) · abschließen: `amw aufgabe fertig <nr> --beleg <commit>"
          " [--gruppe neu|verbessert|behoben --hinweis „ein Satz für Nutzer“ – für die Versionshinweise]"
          " --zusammenfassung …` · Ergebnisse (Text als .md, Bilder, Mockup als eine .html, Video als .mp4) nie lose ablegen: `amw dokument"
          " ablegen <datei> --titel … --art ergebnis|bericht|entwurf|mockup|bild --aufgabe <nr>` (neue Fassung: `amw dokument"
