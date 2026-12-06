@@ -2,10 +2,87 @@
 liest“ nur noch bei echten Gründen (weg: oberflaeche, Prüfstufe hoch, pruefung); (12) Prüfung C nutzt den Kurztest; (14) Meilenstein-
 Gesamttest nicht tagsüber; (15) Lead zieht einen gemerkten Lauf vor → der vorgezogene wird der wartende. Test zuerst je Punkt."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
+import json
 import unittest
+from unittest import mock
 
-from amw import betrieb
+from amw import betrieb, buendel_auslieferung, buendel_zusammensetzen, db, kern, pruefstufe, riskant
 from tests.test_rechner_schlange import Grund
+
+
+def diff(*dateien, plus=()):
+    """riskant.aus_git-Ersatz: geänderte Dateien, hinzugefügte Zeilen [(Pfad, Zeile)]."""
+    return {"geaendert": list(dateien), "plus": list(plus), "minus": [], "geloescht": [], "lesen": lambda p: ""}
+
+
+class LeadLiestNurEchteGruende(Grund):
+    """(4) D3038 Zeilen 8/9: „Lead liest“ traf 38 von 39 Paketen. Weg: oberflaeche, Prüfstufe hoch, pruefung. Bleiben: schema, g12
+    (Löschen, Kosten, Außenwirkung), aussen, server, claude_p, der Rest von schutz, lead_liest, auffaellig, tests_geschwaecht."""
+
+    def setUp(self):
+        super().setUp()
+        self.aid = kern.aufgabe_neu(self.con, self.p["Eins"], "Chef", "Paket", agent="A")
+
+    def regeln(self, d, hoch=False):
+        with mock.patch.object(pruefstufe, "einstufen", lambda g, m: ("hoch", g[:1]) if hoch else ("niedrig", [])):
+            return {r for r, _ in riskant.einordnen(self.con, self.p["Eins"], self.aid, d)}
+
+    def test_oberflaeche_pruefstufe_hoch_und_pruefung_zaehlen_nicht(self):
+        self.assertEqual(self.regeln(diff("web/inc/seite.html", "amw/workbench/skript/13-betrieb.js", "doc/hilfe/dienst.md")), set())
+        self.assertEqual(self.regeln(diff("amw/kern.py"), hoch=True), set())   # nur Prüfstufe hoch, nicht gesperrt
+        self.assertEqual(self.regeln(diff("amw/testlauf.py", "amw/stil.py", "amw/freigabereif.py")), set())   # Prüfung selbst, nicht gesperrt
+
+    def test_echte_gruende_bleiben(self):
+        self.assertIn("schema", self.regeln(diff("amw/schema.sql")))
+        self.assertIn("server", self.regeln(diff("web/api.php")))
+        self.assertIn("g12", self.regeln(diff("amw/x.py", plus=[("amw/x.py", "    os.remove(pfad)")])))
+        self.assertIn("g12", self.regeln(diff("amw/push_handy.py")))
+
+    def test_version_genannt(self):
+        self.assertIn("v5", riskant.beleg([]))
+
+
+class FixOkVomLead(Grund):
+    """(4) D3038 Zeile 12: der Lead darf ein Fix-OK geben – für Pakete ohne „Lead liest“; mit „Lead liest“ nur der Mensch."""
+
+    def setUp(self):
+        super().setUp()
+        self.aid = kern.aufgabe_neu(self.con, self.p["Eins"], "Chef", "Paket", agent="A")
+        k = mock.patch.object(buendel_zusammensetzen, "kandidaten", lambda con, pid: [{"id": self.aid}])
+        k.start()
+        self.addCleanup(k.stop)
+
+    def fix(self):
+        return self.con.execute("SELECT von FROM plan_ereignis WHERE aufgabe_id = ? AND art = ?",
+                                (self.aid, buendel_auslieferung.FIX)).fetchall()
+
+    def test_lead_ohne_lead_liest(self):
+        buendel_auslieferung.fix_freigeben(self.con, self.p["Eins"], "Chef", self.aid)
+        self.assertEqual([r[0] for r in self.fix()], ["Chef"])
+
+    def test_lead_liest_nur_der_mensch(self):
+        with db.schreiben(self.con):
+            db.einfuegen(self.con, "plan_ereignis", projekt_id=self.p["Eins"], zeit_utc=db.jetzt(), von="AMW", art=riskant.LEAD_LIEST,
+                         aufgabe_id=self.aid, text=json.dumps({"an": True}))
+        with self.assertRaises(kern.AmwFehler):
+            buendel_auslieferung.fix_freigeben(self.con, self.p["Eins"], "Chef", self.aid)
+        buendel_auslieferung.fix_freigeben(self.con, self.p["Eins"], kern.ENTWICKLER, self.aid)
+        self.assertEqual(len(self.fix()), 1)
+
+    def test_cli_lead(self):
+        import contextlib
+        import io
+        import os
+        pfad = self.con.execute("PRAGMA database_list").fetchone()[2]
+        with mock.patch.dict(os.environ, {"AMW_DB": pfad}), contextlib.redirect_stdout(io.StringIO()):
+            from amw import cli
+            rc = cli.main(["freigabe", "fix", f"A{self.aid}", "--von", "Chef", "--projekt", "Eins"])
+        self.assertEqual(rc, 0)
+        self.assertEqual([r[0] for r in self.fix()], ["Chef"])
+
+    def test_kein_agent(self):
+        with self.assertRaises(kern.AmwFehler):
+            buendel_auslieferung.fix_freigeben(self.con, self.p["Eins"], "A", self.aid)
 
 
 class VorziehenGemerkt(Grund):

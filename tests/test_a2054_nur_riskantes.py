@@ -78,12 +78,10 @@ class Regeln(Grund):
     def test_je_regel_riskant(self):
         faelle = {
             "server": {"web/api.php": "<?php echo 1;\n"},
-            "schutz": {"amw/kern.py": "X = 1\n"},
+            "schutz": {"amw/bestand_lesen.py": "X = 1\n"},          # gesperrt (A2468: Prüfstufe hoch allein zählt nicht mehr)
             "schema": {"lib/m.py": "con.execute('ALTER TABLE x ADD y')\n"},
             "g12": {"lib/x.py": "import shutil\nshutil.rmtree(p)\n"},
-            "pruefung": {"amw/testlauf.py": "X = 1\n"},
             "claude_p": {"amw/planer.py": "befehl = ['claude', '-p', 'x']\n"},
-            "oberflaeche": {"doc/hilfe/neu.md": "Hilfe\n"},
         }
         for regel, dateien in faelle.items():
             with self.subTest(regel=regel):
@@ -95,13 +93,15 @@ class Regeln(Grund):
         self.assertIn("claude_p", self.regeln({"amw/neu.py": "r = claude_start.zuarbeit(con, 'neu', f, 'haiku', 'low')\n"}, name="z-zuarbeit"))
         self.assertNotIn("claude_p", self.regeln({"amw/neu2.py": "X = 1\n"}, name="z-ohne-zuarbeit"))
 
-    def test_pruefung_selbst_auch_stufe_arbeiter_rueckmeldung(self):
-        """A2070 (Lead #32305): wer pruefstufe.py, arbeiter.py oder rueckmeldung.py ändert, ändert die Prüfung – der Lead liest."""
-        for pfad in ("amw/pruefstufe.py", "amw/arbeiter.py", "amw/rueckmeldung.py"):
+    def test_pruefung_selbst_und_oberflaeche_kein_grund_mehr(self):
+        """A2468 (B3010, D3038 Z. 8/9): „Änderung an der Prüfung“ und sichtbare Änderungen lösen „Lead liest“ nicht mehr aus (trafen
+        mit „Prüfstufe hoch“ 38 von 39 Pakete) – vorher A2070: pruefstufe.py, arbeiter.py, rueckmeldung.py."""
+        for pfad in ("amw/testlauf.py", "doc/hilfe/neu.md"):
             with self.subTest(pfad=pfad):
-                self.assertIn("pruefung", self.regeln({pfad: "X = 1\n"}, name="z-" + pfad.split("/")[1][:-3]))
-        self.assertNotIn("pruefung", self.regeln({"lib/stufe.py": "X = 1\n"}, name="z-gegen"))          # Gegenprobe
-        self.assertIn("v4", riskant.VERSION)                       # v2 A2070, v4 A2300 (A2304 ohne eigene Fassung)
+                r = self.regeln({pfad: "X = 1\n"}, name="z-" + pfad.split("/")[-1].split(".")[0])
+                self.assertNotIn("pruefung", r)
+                self.assertNotIn("oberflaeche", r)
+        self.assertIn("v5", riskant.VERSION)                       # v2 A2070, v4 A2300, v5 A2468
 
     def test_tests_geschwaecht(self):
         self.assertIn("tests_geschwaecht", self.regeln({}, weg=("tests/test_x.py",), name="z-weg"))

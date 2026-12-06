@@ -592,10 +592,13 @@ def nacht_faellig(con, pid, jetzt):
 
 
 def fix_freigeben(con, pid, von, aid):
-    """A2438 (B2993 Punkt 5): der Mensch gibt ein Paket aus dem Sammelstand als Fix frei – die nächste Runde liefert es allein aus."""
-    if von != kern.ENTWICKLER:
-        raise kern.AmwFehler("Einen Fix gibt nur der Mensch frei (amw freigabe fix A… --von Entwickler)")
-    _fix_eintragen(con, pid, von, aid, f"Fix-OK {kern.entwickler_name(con, pid)} (Terminal)")
+    """A2438 (B2993 Punkt 5): ein Paket aus dem Sammelstand als Fix freigeben – die nächste Runde liefert es allein aus. A2468 (B3010,
+    D3038 Zeile 12): der Mensch immer, der Lead für Pakete ohne „Lead liest“ (keine echte Riskant-Regel)."""
+    from . import riskant
+    if von != kern.ENTWICKLER and not (kern.ist_lead(con, pid, von) and not riskant.lead_liest(con, aid)):
+        raise kern.AmwFehler("Einen Fix gibt der Mensch frei – der Lead nur für Pakete ohne „Lead liest“ (amw freigabe fix A…)")
+    wer = kern.entwickler_name(con, pid) if von == kern.ENTWICKLER else von
+    _fix_eintragen(con, pid, von, aid, f"Fix-OK {wer} (Terminal)")
 
 
 def _fix_eintragen(con, pid, von, aid, protokoll):

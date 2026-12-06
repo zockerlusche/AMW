@@ -3,12 +3,13 @@
 Der Lead prüft ein Paket nur, wenn mindestens eine Regel trifft – sonst nimmt die AMW bei Grün der Prüfung C selbst ab (E7).
 Jede Regel liefert ihre Begründung; das Auto-GRÜN nennt „keine Regel getroffen“ und VERSION, damit der Lead jedes nachprüfen kann.
 
-Regeln (REGELN): aussen · server (web/*.php, immer) · schutz (gesperrte Pfade, Prüfstufe „hoch“, Art sicherheit, Geheimnis-Verdacht,
-entfernte Rechte-Prüfung)
-· schema (Schema, Migration, Eingriff in die Live-DB) · g12 (Löschen, Kosten, Außenwirkung – zusätzlich an den Menschen) ·
-lead_liest (Paket als „Lead liest“ markiert) · auffaellig (E2/E4/E6/E8 bei diesem Paket) · pruefung (Änderung an der Prüfung
-selbst) · claude_p (Module, die claude -p starten oder ihm über claude_start.zuarbeit einen Auftrag geben) · tests_geschwaecht (Test gelöscht, übersprungen, weniger Tests oder Assertions)
-· oberflaeche (sichtbare Änderung: die Stil-Prüfung läuft noch nicht im Autopfad – bis dahin liest der Lead).
+Regeln (REGELN): aussen · server (web/*.php, immer) · schutz (gesperrte Pfade, Art sicherheit, Geheimnis-Verdacht, entfernte
+Rechte-Prüfung) · schema (Schema, Migration, Eingriff in die Live-DB) · g12 (Löschen, Kosten, Außenwirkung: Push/GitHub/Mail –
+zusätzlich an den Menschen) · lead_liest (Paket als „Lead liest“ markiert) · auffaellig (E2/E4/E6/E8 bei diesem Paket) · claude_p
+(Module, die claude -p starten oder ihm über claude_start.zuarbeit einen Auftrag geben) · tests_geschwaecht (Test gelöscht,
+übersprungen, weniger Tests oder Assertions).
+A2468 (B3010, D3038 Z. 8/9): nicht mehr – oberflaeche (sichtbare Änderung), „Prüfstufe hoch“ allein und pruefung (Änderung an der
+Prüfung selbst); sie trafen 38 von 39 Pakete und unterschieden nichts mehr.
 
 Eingabe ist der Diff zwischen Basis und Kopf (aus_git); die Funktion schreibt nichts.
 """
@@ -17,9 +18,9 @@ import json
 import re
 import subprocess
 
-VERSION = "riskant v4 (29.11.2026)"                # v4 (A2300): entfernte Rechte-Prüfung (rechte.…) trifft schutz; claude_p auch für freie Module mit claude_start.zuarbeit (A2304)
-REGELN = ("aussen", "server", "schutz", "schema", "g12", "lead_liest", "auffaellig", "pruefung", "claude_p", "tests_geschwaecht",
-          "oberflaeche")
+VERSION = "riskant v5 (06.12.2026)"                # v5 (A2468, B3010/D3038 Z. 8/9): oberflaeche, Prüfstufe hoch und pruefung zählen nicht mehr
+# v4 (A2300): entfernte Rechte-Prüfung (rechte.…) trifft schutz; claude_p auch für freie Module mit claude_start.zuarbeit (A2304)
+REGELN = ("aussen", "server", "schutz", "schema", "g12", "lead_liest", "auffaellig", "claude_p", "tests_geschwaecht")   # A2468: ohne pruefung, oberflaeche
 LEAD_LIEST = "lead_liest"                                   # plan_ereignis: {"an": true|false} – Lead oder Planer setzt es
 
 PRUEFUNG_SELBST = ("amw/abnahme.py", "amw/testlauf.py", "tests/test_sperrliste.py", "pyrightconfig.json", "amw/pruefung_c.py",
@@ -27,7 +28,7 @@ PRUEFUNG_SELBST = ("amw/abnahme.py", "amw/testlauf.py", "tests/test_sperrliste.p
                    "amw/auslieferung.py", "amw/buendel.py", "amw/dienst.py", "amw/mergeliste.py", "amw/freigabereif.py",
                    "amw/pruefstufe.py", "amw/arbeiter.py", "amw/rueckmeldung.py")      # A2070: Stufe hoch, Claude-Versionen, Weg der Ergebnisse
 SCHEMA = ("amw/schema.sql", "amw/migration_*.sql", "*migration*", "amw/db.py", "amw/sicherung.py")
-AUSSENWIRKUNG = ("amw/veroeffentlichung.py", "amw/abgleich.py", "amw/push*.py", "amw/ntfy*.py", "web/*")
+AUSSENWIRKUNG = ("amw/veroeffentlichung.py", "amw/abgleich.py", "amw/push*.py", "amw/ntfy*.py")   # A2468: Push/GitHub/Mail – web/* ist Oberfläche (Server-Code: Regel server)
 LOESCHEN = re.compile(r"\b(os\.remove|os\.unlink|shutil\.rmtree|os\.rmdir|\.unlink\(|DELETE\s+FROM|DROP\s+TABLE|git\s+branch\s+-D"
                       r"|push\s+--force|--force\b)", re.I)
 KOSTEN = re.compile(r"(tagesgrenze|kostenrahmen|kosten_grenze|_usd\b|max_budget)", re.I)
@@ -108,12 +109,10 @@ def einordnen(con, pid, aid, d, befund=None, typ=None):
     if server:
         treffer("server", "Online-Server-Code: " + ", ".join(server[:5]))
     gesperrt = abnahme.gesperrt(g, abnahme.fenster_typ(typ), abnahme.projekt_muster(con, pid))   # „fest“ und Projekt-Muster; Tests nicht
-    hoch_stufe, hoch = pruefstufe.einstufen(g, pruefstufe.muster(con, pid))
     art = (con.execute("SELECT art FROM aufgabe WHERE id = ?", (aid,)).fetchone() or [None])[0]
     rechte_weg = rechte_entfernt(d)
-    if gesperrt or hoch_stufe == "hoch" or art == "sicherheit" or b.get("geheim") or rechte_weg:
+    if gesperrt or art == "sicherheit" or b.get("geheim") or rechte_weg:           # A2468: „Prüfstufe hoch“ allein nicht mehr
         treffer("schutz", _teile((gesperrt, "gesperrt: " + ", ".join(p for p, _ in gesperrt[:5])),
-                                 (hoch_stufe == "hoch", "Prüfstufe hoch: " + ", ".join(hoch[:5])),
                                  (rechte_weg, "Rechte-Prüfung entfernt: " + ", ".join(rechte_weg[:5])),
                                  (art == "sicherheit", "Art sicherheit"), (b.get("geheim"), "Geheimnis-Verdacht")))
     schema = [p for p in g if _passt(p, SCHEMA)] + sorted({p for p, z in d["plus"] if p.endswith(".py") and SCHEMA_ZEILE.search(z)})
@@ -132,9 +131,6 @@ def einordnen(con, pid, aid, d, befund=None, typ=None):
     auff = sorted({z for z in auff if z in ("E2", "E4", "E6", "E8")})
     if auff:
         treffer("auffaellig", "frühere Entscheidung " + ", ".join(auff))
-    selbst = [p for p in g if p in PRUEFUNG_SELBST]
-    if selbst:
-        treffer("pruefung", "ändert die Prüfung selbst: " + ", ".join(selbst[:5]))
     claude = []
     for p in g:                  # A2304: auch freie Module – ein direkter claude -p oder ein Auftrag über claude_start.zuarbeit liest der Lead
         if p.endswith(".py") and not _test(p):
@@ -157,9 +153,6 @@ def einordnen(con, pid, aid, d, befund=None, typ=None):
         schwach.append("weniger Assertions")
     if schwach:
         treffer("tests_geschwaecht", "Tests geschwächt: " + "; ".join(schwach[:5]))
-    sichtbar = [p for p in g if p.startswith(pruefstufe.SICHTBAR)]
-    if sichtbar:
-        treffer("oberflaeche", "sichtbare Änderung (Stil-Prüfung noch nicht im Autopfad): " + ", ".join(sichtbar[:4]))
     return aus
 
 

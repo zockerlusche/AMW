@@ -2986,7 +2986,8 @@ def cmd_freigabe(a, con):
             buendel_auslieferung.fix_freigeben_lead(con, pid, _von(a), a.aufgabe, a.wortlaut)
             print(f"A{a.aufgabe} als Fix freigegeben (über {_von(a)}, {a.wortlaut}) – die AMW liefert es mit der nächsten Runde allein aus")
             return
-        if _von(a) != kern.ENTWICKLER or _aus_agenten_sitzung():
+        lead = _von(a) != kern.ENTWICKLER and kern.ist_lead(con, pid, _von(a))   # A2468 (D3038 Z. 12): Lead für Pakete ohne „Lead liest“
+        if not lead and (_von(a) != kern.ENTWICKLER or _aus_agenten_sitzung()):
             raise kern.AmwFehler("Einen Fix gibt nur der Mensch frei (amw freigabe fix A… --von Entwickler im eigenen Terminal) – sonst"
                                  " über eine Fix-Frage (amw frage neu … --fix A…) oder im Projekt AMW der TL mit --wortlaut W<nr>")
         buendel_auslieferung.fix_freigeben(con, pid, _von(a), a.aufgabe)
@@ -4928,7 +4929,7 @@ def parser():
                    help="bitte: der Stand liefert nur einen Teil der Aufgabe – nach dem Live bleibt sie offen")
     x.set_defaults(f=cmd_pruefung)
     x = s.add_parser("freigabe", help="Merge-OK (Lead/Entwickler oder der Prüfer der jüngsten grünen Prüfung): freigabe merge A<nr> [--zweig z] [--zurueck] – Abnahme-Kette:"
-                                      " nach grüner Prüfung geht die Merge-Bitte von selbst an den Merge-Dienst · freigabe fix A<nr> (nur der Mensch):"
+                                      " nach grüner Prüfung geht die Merge-Bitte von selbst an den Merge-Dienst · freigabe fix A<nr> (Mensch; Lead ohne „Lead liest“):"
                                       " das Paket geht mit der nächsten Runde allein live, ohne Volltest; im Projekt AMW auch der TL"
                                       " mit --wortlaut W<nr>")
     x.add_argument("was", choices=["merge", "fix"])

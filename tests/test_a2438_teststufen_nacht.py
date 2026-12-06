@@ -67,8 +67,8 @@ class Teststufen(Grund):
         self.assertEqual(len(self.runde(lokal(4, 10))), 1)
 
     def test_fix_mit_ok_des_menschen_ohne_volltest(self):
-        with self.assertRaisesRegex(kern.AmwFehler, "nur der Mensch"):
-            ba.fix_freigeben(self.con, self.pid, "TL", self.a)
+        with self.assertRaisesRegex(kern.AmwFehler, "Lead nur für Pakete ohne"):   # A2468: der Lead darf ohne „Lead liest“ – ein Agent nie
+            ba.fix_freigeben(self.con, self.pid, "CC1", self.a)
         with self.assertRaisesRegex(kern.AmwFehler, "nicht im Sammelstand"):
             ba.fix_freigeben(self.con, self.pid, kern.ENTWICKLER, 99999)
         ba.fix_freigeben(self.con, self.pid, kern.ENTWICKLER, self.a)
