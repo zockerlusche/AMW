@@ -220,3 +220,29 @@
 .pjw-fein-ms.auf .pjw-fein-kopf { background: var(--flaeche2); }
 .pjw-fein-inhalt { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 10px; }
 @media (max-width: 760px) { .pjw-fein-kopf { grid-template-columns: auto minmax(0, 1fr) auto; } .pjw-fein-kopf .sehrleise { display: none; } }
+/* A2513 (B3014): Projektweg als Akkordeon – Marker „wartet auf dich (n)“ an der Schrittzeile, Umsetzung je Meilenstein eine Zeile, Suche nach A-Nummer */
+.pjw-ast > .pjw-schritt { grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto auto; }
+.pjw-ast > .pjw-schritt .pjw-pfeil { grid-column: -2; }
+.pjw-schritt .pjw-dich { color: var(--bernstein); font-weight: 600; font-size: 13px; white-space: nowrap; }
+.pjw-ums-liste .pjw-ums { gap: 0; padding-bottom: 0; } .pjw-ums-liste .pjw-ums:last-child { border-bottom: 0; }
+.pjw-ums-kopf { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto auto; gap: 4px 10px; align-items: center; width: 100%; padding: 9px 12px;
+  background: none; border: 0; text-align: left; cursor: pointer; font: inherit; color: inherit; }
+.pjw-ums-kopf b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pjw-ums-kopf .pjw-pfeil { grid-column: -2; }
+.pjw-ums.auf .pjw-ums-kopf { background: var(--flaeche2); }
+.pjw-ums-inhalt { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 10px; }
+.pjw-ums-zahl { white-space: nowrap; }
+.pjw-suche { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
+.pjw-suche input { width: 14em; max-width: 100%; min-width: 0; background: var(--flaeche); border: 1px solid var(--linie); border-radius: 3px; padding: 6px 8px;
+  color: var(--tinte); font: inherit; font-size: 14px; }
+.pjw-paket.gesucht { outline: 2px solid var(--bernstein); outline-offset: 2px; }
+@media (max-width: 760px) {
+  .pjw-ast > .pjw-schritt { grid-template-columns: minmax(0, 1fr) auto; }
+  .pjw-ast > .pjw-schritt .pjw-pfeil { grid-column: 2; grid-row: 1; }
+  .pjw-ast > .pjw-schritt .pjw-dich { grid-column: 1 / -1; grid-row: 3; white-space: normal; }
+  .pjw-ums-kopf { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .pjw-ums-kopf .pjw-pfeil { grid-column: 3; grid-row: 1; }
+  .pjw-ums-kopf .pjw-laufend { grid-column: 2 / -1; }
+  .pjw-ums-kopf .pjw-status, .pjw-ums-kopf .pjw-ums-zahl { grid-column: 2 / -1; }
+  .pjw-suche { justify-content: stretch; } .pjw-suche input { flex: 1; width: auto; }
+}

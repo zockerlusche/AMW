@@ -54,16 +54,16 @@ class Baum(Basis):
         self.assertTrue(self.tab.js("(b => b.compareDocumentPosition(document.querySelector('.pjw-hinten')) & Node.DOCUMENT_POSITION_FOLLOWING)"
                                     "(document.querySelector('.pjw-ast[data-schritt=abschluss]'))"))   # ganz hinten
 
-    def test_wartender_schritt_offen_mehrere_auf(self):
+    def test_wartender_schritt_offen_nur_einer_auf(self):
         self.groesse("pc")
         self.oeffnen("projektweg", "document.querySelector('.pjw-baum')")
         self.assertEqual(self.auf(), ["grob"])                                           # Grobplan Fassung 2 wartet auf dich
         self.tab.js("document.querySelector('.pjw-ast[data-schritt=konzept] .pjw-schritt').click(); true")
         self.warten("document.querySelectorAll('.pjw-ast[data-schritt=konzept] .pjw-zeile').length === 4")
-        self.assertEqual(self.auf(), ["konzept", "grob"])                               # beide offen, nichts springt weg
+        self.assertEqual(self.auf(), ["konzept"])                                       # A2513 (1): Akkordeon – nur ein Schritt offen
         self.tab.js("document.querySelector('.pjw-ast[data-schritt=grob] .pjw-schritt').click(); true")
-        self.warten("!document.querySelector('.pjw-ast[data-schritt=grob]').classList.contains('auf')")
-        self.assertEqual(self.auf(), ["konzept"])
+        self.warten("document.querySelector('.pjw-ast[data-schritt=grob]').classList.contains('auf')")
+        self.assertEqual(self.auf(), ["grob"])
 
     def test_hinten_oeffnet_im_seitenfenster(self):
         self.groesse("pc")

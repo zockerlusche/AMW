@@ -408,7 +408,7 @@ class SeiteMitLead(Seite):
         self.assertNotIn("wartet auf dich", self.leiste())
         self.tab.js("zustand.pwSicht = 3; zeige('projektweg', true)")
         self.warten("document.querySelector('.pjw-laufend')")
-        self.assertIn("laufend", self.text(".pjw-ums h3"))
+        self.assertIn("laufend", self.text(".pjw-ums-kopf"))                            # A2513: Akkordeon – „laufend“ an der Meilenstein-Zeile
 
     def test_rundgang(self):
         for g, th in (("pc", "hell"), ("handy", "dunkel")):

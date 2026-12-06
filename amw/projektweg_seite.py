@@ -304,11 +304,34 @@ def _entwurf_karten(con, pid, d):
     return {"karten": karten, "aendern": aendern, "verwerfen": verwerfen, "nacharbeit": nacharbeit, "ziele": ziele}
 
 
-def umsetzung(fein_):
+def umsetzung(con, pid, fein_):
+    """Die laufenden Meilensteine mit ihren Paketen. A2513 (5, TL #41360): ALLE aktiven – auch einer, den die Feinplanung nicht kennt
+    (ohne Pakete, z. B. von Hand angelegt), steht da; je Meilenstein fertig/offen für die zugeklappte Zeile."""
     laufend = [m for m in fein_["meilensteine"] if m["status"] == "aktiv"]
+    da = {m["bogen"] for m in laufend}
+    laufend += [{"bogen": b["id"], "nr": b["nr"], "titel": b["titel"], "status": b["status"], "ziel": b["ziel"], "abnahme": b["abnahme"],
+                 "frei": False, "laeuft": False, "pakete": [], "fehler": None, "gruende": [], "fassung": None, "start_fehlt": [], "delta_start": None}
+                for b in _meilensteine(con, pid) if b["status"] == "aktiv" and b["id"] not in da]
+    laufend.sort(key=lambda m: (m["nr"], m["bogen"]))
     for m in laufend:
         m["fertig"] = sum(p["status"] == "fertig" for p in m["pakete"])
+        m["offen"] = sum(p["status"] not in ("fertig", "verworfen") for p in m["pakete"])
     return {"meilensteine": laufend}
+
+
+def _fein_wirklich_fertig(con, pid, schritte, f, ich):
+    """A2513 (4, B3014): ✓ an der Feinplanung nur, wenn sie wirklich fertig ist – kein Meilenstein mehr geplant (alle Pläne frei und
+    gestartet). Das Tor schließt schon, sobald einer läuft (tore.stand: Umsetzung darf beginnen); das bleibt – nur die Anzeige und
+    wer dran ist: ● statt ✓, solange noch ein Meilenstein auf seinen Plan, sein Ja oder seinen Start wartet."""
+    x = next(s for s in schritte if s["schritt"] == "fein")
+    if x["zustand"] != "erledigt":
+        return
+    alle = f["meilensteine"] + f["ohne_plan"]
+    if not any(m["status"] == "geplant" for m in alle):
+        return
+    wartet = any(m["status"] == "geplant" and m.get("pakete") and not m.get("frei") for m in alle)
+    wer = projektweg._freigebende(con, pid, "plan") if wartet else projektweg._lead(con, pid)
+    x.update(zustand="dran", zeichen=projektweg.ZEICHEN["dran"], wer=wer, bei_dir=ich in wer)
 
 
 def pruefung_starten(con, pid, von, bid):
@@ -537,9 +560,10 @@ def daten(con, pid):
             dran = "fein"                                # außer der Grobplan steht schon und nur der Start der Änderung fehlt
     k = konzept(con, pid, g["bestand"])
     g_themen = k["themen"]
-    u, ab = umsetzung(f), abschluss(con, pid, fr)
+    u, ab = umsetzung(con, pid, f), abschluss(con, pid, fr)
     dran = _abnahme_dran(con, pid, schritte, dran, f, u, ab, ich)
     _trotz_offenem_konzept(schritte, g, u, fr)
+    _fein_wirklich_fertig(con, pid, schritte, f, ich)
     _grob_fragen_offen(schritte, g, ich)
     return {"schritte": schritte, "dran": dran, "zeile": s["zeile"], "konzept": k, "grob": g,
             "fein": f, "umsetzung": u, "abschluss": ab, "laufende": laufende(con, pid), "fragen": fragen(con, pid),

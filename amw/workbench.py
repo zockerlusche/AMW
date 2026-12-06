@@ -388,27 +388,49 @@ def _themen_fuer_dich(con, pid):
 
 
 PW_FREIGABEN = ("grob", "aenderung", "start", "abnahme", "aufgabe", "pruefpunkt")   # A2389: früher nur unter „Für dich“
+# A2513 (B3014): in welchem Schritt des Projektwegs ein Ding der Menüzahl wartet – „wartet auf dich (n)“ an der Schrittzeile
+PW_SCHRITT_DER_ART = {"grob": "grob", "aenderung": "fein", "start": "fein", "plan": "fein", "abnahme": "abschluss",
+                      "aufgabe": "umsetzung", "pruefpunkt": "umsetzung"}
 
 
-def _projektweg_zahl(con, pid, wartet, themen_dich, fd=None, grob_fragen=()):
-    """A2018 (TH156): die Zahl am Menüpunkt Projektweg – jedes Ding einmal und nur, was der Mensch tun muss: seine Themen, vorgelegte
-    Spezifikationen (wenn nicht der Lead sie freigibt), Pläne, für die er verantwortlich ist, und seine eigenen Aufgaben ohne geparkte.
-    Entwürfe zählen nicht, auch keine zurückgestellten (A2118). Aus Daten, die die Startseite ohnehin lädt.
+def _projektweg_dinge(con, pid, wartet, themen_dich, fd=None, grob_fragen=()):
+    """A2018 (TH156): was die Zahl am Menüpunkt Projektweg zählt – jedes Ding einmal und nur, was der Mensch tun muss: seine Themen,
+    vorgelegte Spezifikationen (wenn nicht der Lead sie freigibt), Pläne, für die er verantwortlich ist, und seine eigenen Aufgaben ohne
+    geparkte. Entwürfe zählen nicht, auch keine zurückgestellten (A2118). Aus Daten, die die Startseite ohnehin lädt.
     A2389 (B2967 Punkt 6, Lead #39350): dazu alles, was bisher unter „Für dich“ stand und jetzt an seiner Stelle wartet – Grobplan,
-    Plan-Änderung, Meilenstein-Start und fertiger Plan (Feinplanung), Abnahme, Urteil, Prüfpunkt (fd: fuer_dich.sammeln)."""
+    Plan-Änderung, Meilenstein-Start und fertiger Plan (Feinplanung), Abnahme, Urteil, Prüfpunkt (fd: fuer_dich.sammeln).
+    A2513: {Ding: Schritt} – das erste Vorkommen bestimmt den Schritt (eine eigene Aufgabe ist Umsetzung, auch wenn „Für dich“ sie nennt);
+    Punkt 8: offene Fragen des Planers zum angenommenen Grobplan (grobplan.fragen_offen_nach_ja) – je Frage eins im Grobplan."""
     lead_frei = bool(wartet["spezifikationen"]) and kern.projekt_wahl(con, pid, "spec_frei") == "lead" and kern.lead(con, pid)
-    dinge = set() if lead_frei else {("S", x["bogen_id"], x["teil"]) for x in wartet["spezifikationen"]}
-    dinge |= {("A", a["id"]) for a in wartet["plaene"]} | {("A", a["id"]) for a in wartet["eigene"] if a.get("einstufung") != "geparkt"}
+    dinge: dict[tuple, str] = {} if lead_frei else {("S", x["bogen_id"], x["teil"]): "fein" for x in wartet["spezifikationen"]}
+    for a in wartet["plaene"] + [a for a in wartet["eigene"] if a.get("einstufung") != "geparkt"]:
+        dinge.setdefault(("A", a["id"]), "umsetzung")
     if themen_dich:
         from . import projektweg
         mensch = kern.entwickler_name(con, pid) in projektweg._freigebende(con, pid, "thema")
-        dinge |= {("TH", x["id"]) for x in themen_dich if x["status"] == "dich" and (mensch or x.get("nur_mensch"))}
+        for x in themen_dich:
+            if x["status"] == "dich" and (mensch or x.get("nur_mensch")):
+                dinge.setdefault(("TH", x["id"]), "konzept")
     for e in (fd or {}).get("eintraege") or []:
         if e["art"] in PW_FREIGABEN or (e["art"] == "plan" and (e.get("ziel") or {}).get("sicht") == "projektweg"):
             k = str(e["id"])
-            dinge.add(("A", int(k[1:])) if k[:1] == "A" and k[1:].isdigit() else (e["art"], k))
-    dinge |= {("grobfrage", fassung, i) for fassung, i in grob_fragen}   # A2513 Punkt 8: offene Fragen des Planers zum angenommenen Grobplan
-    return len(dinge)
+            dinge.setdefault(("A", int(k[1:])) if k[:1] == "A" and k[1:].isdigit() else (e["art"], k), PW_SCHRITT_DER_ART[e["art"]])
+    for fassung, i in grob_fragen:
+        dinge.setdefault(("grobfrage", fassung, i), "grob")
+    return dinge
+
+
+def _projektweg_zahl(con, pid, wartet, themen_dich, fd=None, grob_fragen=()):
+    """Die Zahl am Menüpunkt Projektweg (A2018) – die Summe von „wartet auf dich (n)“ an den Schrittzeilen (A2513)."""
+    return len(_projektweg_dinge(con, pid, wartet, themen_dich, fd, grob_fragen))
+
+
+def _je_schritt(dinge):
+    """A2513: {Schritt: Anzahl} für „wartet auf dich (n)“ – zusammen genau die Zahl am Menü."""
+    aus = {}
+    for s in dinge.values():
+        aus[s] = aus.get(s, 0) + 1
+    return aus
 
 
 def _pruefpunkte(con, pid):
@@ -558,8 +580,8 @@ def _start_rechnen(con, pid):
     themen_dich = stand.teil(con, pid, "themen_fuer_dich", _themen_fuer_dich)                       # A2158: nur Datenbank
     fd = stand.teil(con, pid, "fuer_dich", _fuer_dich, "viertel")                               # A2389: auch die Zahl am Projektweg
     from . import grobplan
-    zaehler["projektweg"] = _projektweg_zahl(con, pid, planung_wartet, themen_dich, fd,      # A2018: Menüzahl (Freigaben und Themen)
-                                             grobplan.fragen_offen_nach_ja(con, pid))        # A2513 Punkt 8: offene Planer-Fragen
+    pw_dinge = _projektweg_dinge(con, pid, planung_wartet, themen_dich, fd, grobplan.fragen_offen_nach_ja(con, pid))   # A2513 Punkt 8
+    zaehler["projektweg"] = len(pw_dinge)                     # A2018: Menüzahl (Freigaben und Themen)
     from . import hook, ueberwachung
     try:
         unangemeldet = hook.unangemeldet(con, pid)     # laufende Agenten-Sitzungen, die der Wächter nicht wecken kann
@@ -584,6 +606,7 @@ def _start_rechnen(con, pid):
             "naechster_test": _naechster_test(con, pid), "stand": stand.teil(con, pid, "stand_je_sicht", stand_je_sicht),
             "startvorschlaege": stand.teil(con, pid, "startvorschlaege", _startvorschlaege, "viertel"),   # A2158: „Nicht jetzt“ in Stunden
             "themen_fuer_dich": themen_dich,
+            "pw_dich": _je_schritt(pw_dinge),   # A2513: „wartet auf dich (n)“ je Schritt – Summe = Zahl am Menü
             "fuer_dich": fd,   # A2158: „läuft“ bis LAEUFT_H, git-Stand; A2113: der EINE Ort (fuer_dich.sammeln, A2142) – Karte und Zahl
             "zur_abnahme": _zur_abnahme(con, pid), "aufgaben_zur_abnahme": _aufgaben_zur_abnahme(con, pid), "pruefpunkte": _pruefpunkte(con, pid),
             "bogen_nr": {str(r[0]): r[1] for r in con.execute("SELECT id, nr FROM bogen WHERE projekt_id = ?", (pid,))},   # A2089: intern → Projektnummer

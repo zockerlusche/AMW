@@ -140,6 +140,34 @@ async function sichtThemen() {
 const PW_SCHRITTE = ["konzept", "grob", "fein", "umsetzung", "abschluss"];
 let pwTakt = null, pwHaupt = null, pwStand = null;   /* pwStand: zuletzt gezeichnete Daten + Auswahl (A2060) */                /* pwHaupt: die Handlung des Schritts – steht oben neben der Überschrift (TL #31991) */
 const pwDranNr = d => d.dran ? PW_SCHRITTE.indexOf(d.dran) : 4;
+/* A2513 (B3014): „wartet auf dich (n)“ je Schritt aus den Startdaten – zusammen genau die Zahl am Menü Projektweg */
+const pwDich = (s) => (zustand.start?.pw_dich || {})[s] || 0;
+/* A2513 (2): offen ist der Schritt, in dem etwas auf dich wartet – sonst der, der dran ist */
+const pwStartNr = d => { const i = d.schritte.findIndex(s => pwDich(s.schritt) > 0), j = d.schritte.findIndex(s => s.bei_dir);
+  return i >= 0 ? i : j >= 0 ? j : pwDranNr(d); };                              /* sonst der Schritt, der bei dir ist (z. B. Abnahme), sonst der, der dran ist */
+function pwUmsGewaehlt(d, liste, fragen) {
+  if (zustand.pwUms === 0) return null;                                         /* zugeklappt (Klick) */
+  if (liste.some(m => m.bogen === zustand.pwUms)) return zustand.pwUms;
+  const dich = liste.find(m => fragen.some(f => f.bogen === m.bogen));
+  return dich ? dich.bogen : liste.length === 1 ? liste[0].bogen : null;
+}
+/* A2513 (5): Suche nach A-Nummer – springt zum Meilenstein, klappt ihn auf und hebt das Paket hervor */
+function pwSuchen(d, text) {
+  const id = Number(String(text || "").trim().replace(/^A/i, ""));
+  if (!id) return;
+  const ums = d.umsetzung.meilensteine.find(m => m.pakete.some(p => p.id === id));
+  const fein = ums ? null : d.fein.meilensteine.find(m => m.pakete.some(p => p.id === id));
+  if (!ums && !fein) { toast(t("pjw_suche_nicht", { x: kennung("A", id) }), true); return; }
+  zustand.pwGesucht = id;
+  if (ums) { zustand.pwAuf = [3]; zustand.pwUms = ums.bogen; }
+  else { zustand.pwAuf = [2]; zustand.pwMs = fein.bogen; zustand.pwFeinZu = false; }
+  pwStand = null; zeige("projektweg", true);
+}
+function pwGesuchtZeigen() {
+  const p = zustand.pwGesucht && document.querySelector(`.pjw-baum .pjw-paket[data-paket="${zustand.pwGesucht}"]`);
+  if (!p || p.classList.contains("gesucht")) return;
+  p.classList.add("gesucht"); p.scrollIntoView({ block: "center" });
+}
 const pwM = m => "M" + m.nr;                         /* eine Nummer je Meilenstein: die Projektnummer (TH156, TL #32159 Punkt 7) */
 const pwThemaName = (d, id) => (d.konzept.themen.find(x => x.id === id) || {}).name || "";
 const pwFeinOffen = d => { const o = d.fein.meilensteine.filter(m => (!m.frei || m.delta_start) && !m.laeuft && (m.pakete.length || m.fehler) && m.status === "geplant");
@@ -585,24 +613,36 @@ function pwDeltaKarte(x, einzig, haupt) {
 function pwUmsetzung(d) {
   /* A2066 (Marcel 24.11.): die laufenden Meilensteine, der jüngste oben – je Meilenstein Fortschritt, was gerade läuft, Fragen;
      fertige Pakete eingeklappt (vorher ~50 fertige Karten in einer Stufe). */
+  /* A2513 (B3014, TL #41360): ein Akkordeon – je laufendem Meilenstein eine Zeile mit offen/fertig, nur einer offen; offen ist, was auf
+     dich wartet (eine Frage dazu), sonst der gesuchte bzw. gewählte; läuft nur einer, ist er offen. */
   const u = d.umsetzung;
   if (!u.meilensteine.length) return [el("div", { class: "leer" }, t("pjw_u_leer"))];
   const teile = [], fragen = pwFragenIn(d, 3);
   teile.push(...fragen.filter(f => !f.bogen || !u.meilensteine.some(m => m.bogen === f.bogen)).map(pwFrage));
-  for (const m of [...u.meilensteine].sort((a, b) => b.bogen - a.bogen)) {
+  const liste = [...u.meilensteine].sort((a, b) => b.nr - a.nr || b.bogen - a.bogen);
+  const gew = pwUmsGewaehlt(d, liste, fragen);
+  const zeilen = liste.map(m => {
+    const auf = m.bogen === gew, mFragen = fragen.filter(f => f.bogen === m.bogen);
     const offen = m.pakete.filter(p => p.status !== "fertig"), fertig = m.pakete.filter(p => p.status === "fertig");
     const jetzt = offen.filter(p => p.status === "laeuft").length;
-    const block = el("div", { class: "pjw-ums", "data-bogen": m.bogen },
-      el("div", { class: "pjw-kopf" }, el("h3", {}, `${pwM(m)} ${m.titel}`, (d.laufende || []).some(x => x.bogen === m.bogen) ? el("span", { class: "pjw-laufend" }, " · " + t("pjw_laufend")) : null),
-        pwStatus(t("pjw_f_von_n", { f: m.fertig, n: m.pakete.length }))),
-      el("div", { class: "pjw-balken" }, el("span", { style: `width:${m.pakete.length ? Math.round(m.fertig / m.pakete.length * 100) : 0}%` })),
+    const kopf = el("button", { type: "button", class: "pjw-ums-kopf", "aria-expanded": auf ? "true" : "false",
+      onclick: () => { zustand.pwUms = auf ? 0 : m.bogen; zustand.pwGesucht = null; pwStand = null; zeige("projektweg", true); } },
+      el("span", { class: "pjw-nr" }, pwM(m)), el("b", {}, m.titel),
+      (d.laufende || []).some(x => x.bogen === m.bogen) ? el("span", { class: "pjw-laufend sehrleise" }, t("pjw_laufend")) : null,
+      mFragen.length ? pwStatus(t("pjw_wartet_dich_n", { n: mFragen.length }), "dran") : null,
+      el("span", { class: "sehrleise pjw-ums-zahl" }, t("pjw_u_offen_fertig", { o: m.offen ?? offen.length, f: m.fertig })),
+      el("span", { class: "pjw-pfeil sehrleise" }, auf ? "▾" : "▸"));
+    if (!auf) return el("section", { class: "pjw-ums", "data-bogen": m.bogen }, kopf);
+    return el("section", { class: "pjw-ums auf", "data-bogen": m.bogen }, kopf, el("div", { class: "pjw-ums-inhalt" },
+      m.pakete.length ? el("div", { class: "pjw-balken" }, el("span", { style: `width:${Math.round(m.fertig / m.pakete.length * 100)}%` })) : null,   /* TH156 F12 Regel 4: Leeres bleibt leer */
       offen.length ? el("div", { class: "pjw-werte" }, el("span", {}, el("b", {}, jetzt), " ", pwN("pjw_laeuft_jetzt", jetzt)),
         el("span", {}, el("b", {}, offen.length - jetzt), " ", t("pjw_noch_offen"))) : null,
-      ...fragen.filter(f => f.bogen === m.bogen).map(pwFrage),
+      ...mFragen.map(pwFrage),
       offen.length ? pwStufen(offen, true) : null,
-      fertig.length ? el("details", { class: "pjw-fertig" }, el("summary", {}, pwN("pjw_fertige_pakete", fertig.length)), pwStufen(fertig, true)) : null);
-    teile.push(block);
-  }
+      fertig.length ? el("details", { class: "pjw-fertig", open: fertig.some(p => p.id === zustand.pwGesucht) ? true : null },
+        el("summary", {}, pwN("pjw_fertige_pakete", fertig.length)), pwStufen(fertig, true)) : null));
+  });
+  teile.push(el("div", { class: "pjw-liste pjw-ums-liste" }, zeilen));
   teile.push(el("div", { class: "pjw-werte" }, el("a", { href: "#start", onclick: e => { e.preventDefault(); zeige("start"); } }, t("pjw_lagebild"))));
   return teile;
 }
@@ -868,11 +908,13 @@ async function sichtProjektweg() {
   /* A2060: erst laden, dann vergleichen – gleiche Daten und gleiche Auswahl zeichnen nicht neu (Scroll und Seitenfenster bleiben) */
   let d; try { d = await holen("/api/projektweg"); } catch (e) { rahmen(t("n_projektweg")).append(el("div", { class: "leer" }, String(e.message || e))); return; }
   if (!zustand.start) await kopfAktualisieren().catch(() => {});                 /* A2389: Abschluss zeigt die Abnahme aus den Startdaten */
-  const dranNr = pwDranNr(d);
-  if (!Array.isArray(zustand.pwAuf) || zustand.pwAufFuer !== projekt) { zustand.pwAuf = [dranNr]; zustand.pwAufFuer = projekt; }   /* B28 (e): der wartende Schritt ist offen */
+  const startNr = pwStartNr(d);
+  if (!Array.isArray(zustand.pwAuf) || zustand.pwAufFuer !== projekt) {                /* B28 (e), A2513 (2): offen ist, was auf dich wartet */
+    zustand.pwAuf = [startNr]; zustand.pwAufFuer = projekt; zustand.pwUms = null; zustand.pwGesucht = null; }
   if (zustand.pwSicht != null && zustand.pwSicht !== zustand.pwSichtAlt) zustand.pwAuf = [zustand.pwSicht];   /* Sprung (Fragen, Zahl am Menü, alte Adresse): genau dieser Schritt ist offen */
   zustand.pwSichtAlt = zustand.pwSicht;
-  const stand = JSON.stringify([d, zustand.start?.zur_abnahme || [], zustand.pwAuf, zustand.pwMs, zustand.pwFassung, zustand.pwWie, zustand.pwLaufZu, zustand.pwVerlaufAlle, sprache]);
+  const stand = JSON.stringify([d, zustand.start?.zur_abnahme || [], zustand.start?.pw_dich || {}, zustand.pwAuf, zustand.pwMs, zustand.pwUms, zustand.pwGesucht,
+    zustand.pwFassung, zustand.pwWie, zustand.pwLaufZu, zustand.pwVerlaufAlle, sprache]);
   if (stand === pwStand && document.querySelector("#inhalt .pjw-seite")) { pwNachsehen(d); return; }
   pwStand = stand;
   const m = rahmen(t("n_projektweg"));
@@ -880,9 +922,11 @@ async function sichtProjektweg() {
   const aeste = d.schritte.map((s, i) => {
     const auf = zustand.pwAuf.includes(i), z = s.zustand === "erledigt" ? "ok" : s.zustand === "dran" ? "jetzt" : "offen";
     const kopf = el("button", { class: `pjw-schritt ${z}-z${auf ? " gewaehlt" : ""}`, type: "button", "data-schritt": s.schritt, "aria-expanded": auf ? "true" : "false",
-      onclick: () => { zustand.pwAuf = auf ? zustand.pwAuf.filter(x => x !== i) : [...zustand.pwAuf, i].sort(); zeige("projektweg", true); } },
+      onclick: () => { zustand.pwAuf = auf ? [] : [i]; zustand.pwGesucht = null; zeige("projektweg", true); } },   /* A2513 (1): nur ein Schritt offen */
       el("span", { class: "pjw-name" }, el("span", { class: "pjw-zeichen" }, s.zeichen), `${i + 1} · ${t("pjw_s_" + s.schritt)}`),
-      el("span", { class: "pjw-wert" + (s.bei_dir ? " dran" : "") }, pwWert(d, i) + (s.bei_dir ? " · " + t("pjw_wartet_dich") : "")),
+      el("span", { class: "pjw-wert" }, pwWert(d, i)),
+      pwDich(s.schritt) ? el("span", { class: "pjw-dich" }, t("pjw_wartet_dich_n", { n: pwDich(s.schritt) }))     /* A2513 (3): Marker – Summe = Zahl am Menü */
+        : s.bei_dir ? el("span", { class: "pjw-dich" }, t("pjw_wartet_dich")) : null,
       el("span", { class: "pjw-pfeil sehrleise" }, auf ? "▾" : "▸"));
     if (!auf) return el("section", { class: "pjw-ast", "data-schritt": s.schritt }, kopf);
     pwHaupt = null;
@@ -899,11 +943,16 @@ async function sichtProjektweg() {
   const hinten = el("div", { class: "pjw-hinten" }, PW_HINTEN.map(w => el("button", { class: "pjw-chip", type: "button", "data-was": w,
     onclick: () => pwOeffne({ art: "hinten", was: w }) }, t("pjw_h_" + w))));
   const bg = el("div", { class: "pjw-bg-platz" });                       /* A2408 Teil 3: der Begleiter – füllt sich gleich */
-  m.append(el("div", { class: "pjw-seite pjw-baum-seite" }, el("div", { class: "pjw-baum" }, ...aeste, hinten), bg));
+  const suche = el("form", { class: "pjw-suche", onsubmit: e => { e.preventDefault(); pwSuchen(d, e.target.elements.a.value); } },   /* A2513 (5) */
+    el("input", { name: "a", type: "search", inputmode: "numeric", placeholder: t("pjw_suche_ph"), "aria-label": t("pjw_suche_ph"),
+      value: zustand.pwGesucht ? kennung("A", zustand.pwGesucht) : "" }),
+    el("button", { class: "knopf still", type: "submit" }, t("pjw_suche_los")));
+  m.append(el("div", { class: "pjw-seite pjw-baum-seite" }, el("div", { class: "pjw-baum" }, suche, ...aeste, hinten), bg));
   pwBegleiter(bg);
   pwUeberZeichnen(d);
   pwFensterZeichnen();
   pwNachsehen(d);
+  pwGesuchtZeigen();
 }
 document.addEventListener("keydown", e => { if (e.key === "Escape" && zustand.pwFenster && zustand.sicht === "projektweg") { zustand.pwFenster = null; document.getElementById("pjw-fenster")?.remove(); } });
 /* A2012 (Kleinprobe A2008 D1900 v2, TL #33784): Reiter „Beschlüsse“ des Wissens – Filter Beschlüsse · Regeln · Deine Worte · Notizen,

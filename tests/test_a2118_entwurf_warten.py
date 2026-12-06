@@ -42,7 +42,7 @@ class Zurueckstellen(Grund):
         self.warten()
         d, schritt = self.fein()
         self.assertEqual((d["fein"]["delta"][0]["wartet"]["grund"], d["fein"]["delta"][0]["wartet"]["von"]), (GRUND, "TL"))
-        self.assertEqual((schritt["bei_dir"], schritt["zustand"]), (False, "erledigt"))
+        self.assertEqual((schritt["bei_dir"], schritt["zustand"]), (False, "dran"))      # A2513 (4): M2/M3 noch geplant – ● statt ✓, nicht bei dir
         self.assertNotEqual(d["dran"], "fein")
         self.assertEqual(self.entwuerfe()[0]["wartet"]["grund"], GRUND)
         entwurf_warten.freischalten(self.con, self.pid, "CC1", f"TH{self.t}")                    # der Co schaltet frei
@@ -156,7 +156,12 @@ class Seite(Rundgang):
         self.weg()
         self.assertEqual(self.tab.js("document.querySelector('.pjw-delta .pjw-wartet summary').textContent"), f"wartet: {GRUND}")
         self.assertFalse(self.tab.js(f"!!{a2112.WEG}"))
-        self.assertNotIn("wartet auf dich", self.tab.js("document.querySelector('.pjw-delta').innerText + document.querySelector('.pjw-schritt[data-schritt=fein]').innerText"))
+        self.assertNotIn("wartet auf dich", self.tab.js("document.querySelector('.pjw-delta').innerText"))
+        # A2513 (3): die Schrittzeile zeigt „wartet auf dich (n)“ = Zahl am Menü – der zurückgestellte Entwurf zählt dort nicht mit
+        n = self.tab.js("zustand.start.pw_dich.fein || 0")
+        self.assertEqual(n, self.tab.js("zustand.start.zaehler.projektweg"))
+        if n:
+            self.assertIn(self.tab.js(f"t('pjw_wartet_dich_n', {{ n: {n} }})"), self.tab.js("document.querySelector('.pjw-schritt[data-schritt=fein]').innerText"))
 
     def test_trotzdem_freigeben_fragt_nach(self):
         self.groesse("pc")
