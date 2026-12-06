@@ -441,11 +441,48 @@ def _letzte_auslieferung(con, pid):
     return r[0] if r else None
 
 
+def von_hand_abschliessen(con, pid):
+    """A2462 Punkt 7 (B3010): ein grünes Paket, dessen Inhalt schon in main steht – von Hand geliefert, als Kopie mit anderen SHAs
+    (1.221.0: A2455, A2459) –, schließt die AMW als fertig ab: Beleg = Release-Commit, Version aus dem Tag. Sonst bliebe es Kandidat,
+    und das Bündel stieße beim Zusammensetzen auf sich selbst (add/add, #41089). Unabhängig vom Schalter (liefert nichts aus).
+    Der Lead erfährt es einmal. Rückgabe: [{aufgabe, beleg, version}]."""
+    from . import buendel_zusammensetzen as bz
+    repo = kern.projekt_ordner(con, pid)
+    if not repo:
+        return []
+    fertig = []
+    for p in bz.kandidaten(con, pid):
+        a = con.execute("SELECT status FROM aufgabe WHERE id = ?", (p["id"],)).fetchone()
+        if not a or a["status"] in ("fertig", "verworfen"):
+            continue                                                     # fertig, nie ausgeliefert (A2292): nicht hier
+        t = bz.in_main(repo, p["kopf"])
+        if not t:
+            continue
+        beleg, v = t["sha"][:8], t["version"]
+        zus = (f"Inhalt schon in main (von Hand geliefert){' – Version ' + v if v else ''}: {p.get('zweig') or ''}@{p['kopf'][:8]}"
+               f" → {beleg}. Abgeschlossen von der AMW (A2462).")
+        try:
+            kern.aufgabe_status(con, pid, "AMW", p["id"], "fertig", beleg=beleg, zusammenfassung=zus, automatik=True)
+        except kern.AmwFehler:
+            continue
+        with db.schreiben(con):
+            db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art="auto_fertig", aufgabe_id=p["id"],
+                         text=f"schon in main · {beleg}" + (f" · {v}" if v else ""))
+        fertig.append({"aufgabe": p["id"], "beleg": beleg, "version": v})
+    if fertig:
+        liste = ", ".join(f"A{x['aufgabe']}" + (f" ({x['version']})" if x["version"] else "") for x in fertig)
+        _melden(con, pid, f"Von Hand geliefert, abgeschlossen: {liste}",
+                "\n".join(f"A{x['aufgabe']}: Inhalt schon in main → fertig, Beleg {x['beleg']}" + (f", Version {x['version']}" if x["version"] else "")
+                          for x in fertig))
+    return fertig
+
+
 def runde(con, jetzt=None, starten=None):
     """Dienst: je Projekt mit buendel_ausliefern = an fragt der Auslöser (A2119), ob jetzt gebündelt wird. Rückgabe: Texte."""
     from . import buendel_zusammensetzen
     aus = []
     for (pid,) in con.execute("SELECT id FROM projekt ORDER BY id").fetchall():
+        aus += [f"P{pid}: A{x['aufgabe']} schon in main – fertig ({x['beleg']})" for x in von_hand_abschliessen(con, pid)]   # A2462 Punkt 7
         if kern.projekt_wahl(con, pid, SCHALTER) != "an" or hindernis(con, pid):
             continue
         h = haengendes_bereit(con, pid)                                  # A2455: ein grünes „bereit“-Bündel hängt nie – gleich jetzt

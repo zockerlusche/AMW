@@ -125,6 +125,67 @@ def kandidaten(con, pid):
     return aus
 
 
+TAG_VERSION = re.compile(r"v(\d+\.\d+\.\d+)")
+
+
+def in_main(repo, kopf):
+    """A2462 Punkt 7 (B3010): Steht der Inhalt des Pakets schon in main – auch als Kopie mit anderen SHAs (von Hand geliefert, 1.221.0)?
+    Je Commit Patch-Gleichheit (git cherry; Versions-Commits zählen nicht), sonst – zusammengefasst – jede geänderte Datei in main
+    genau so wie im Paket. Rückgabe {"sha": Release-Commit (Commit des ältesten Versions-Tags mit dem Inhalt, ohne Tag der Treffer),
+    "version": "x.y.z" | None} oder None (nicht oder nur teilweise in main, kein Repo)."""
+    if not repo or not kopf:
+        return None
+    try:
+        rc, basis, _ = _lauf(repo, None, "merge-base", "main", kopf, ok=None)
+        if rc or not basis:
+            return None
+        treffer = kopf if basis == kopf else None                    # der Stand selbst liegt auf main
+        if not treffer:
+            eigene = [z.split(" ", 1)[0] for z in _lauf(repo, None, "log", "--no-merges", "--format=%H %s", f"{basis}..{kopf}")[1].splitlines()
+                      if z and not VERSIONS_BETREFF.match(z.split(" ", 1)[-1])]
+            if not eigene:
+                return None
+            fehlt = {z[2:] for z in _lauf(repo, None, "cherry", "main", kopf, basis)[1].splitlines() if z.startswith("+ ")}
+            if not fehlt & set(eigene):
+                treffer = _gleicher_patch(repo, basis, eigene[0])        # git log: der jüngste eigene Commit zuerst
+            else:
+                dateien = [d for d in _lauf(repo, None, "diff", "--name-only", basis, kopf)[1].splitlines() if d]
+                if dateien and all(_inhalt(repo, "main", d) == _inhalt(repo, kopf, d) for d in dateien):
+                    treffer = _lauf(repo, None, "log", "-1", "--format=%H", f"{basis}..main", "--", *dateien)[1] or None
+        if not treffer:
+            return None
+        for t in _lauf(repo, None, "tag", "--contains", treffer, "--sort=v:refname")[1].splitlines():
+            m = TAG_VERSION.fullmatch(t.strip())
+            if m:
+                return {"sha": _lauf(repo, None, "rev-list", "-n", "1", t.strip())[1], "version": m.group(1)}
+        return {"sha": treffer, "version": None}
+    except (OSError, subprocess.SubprocessError, buendel.BuendelFehler):
+        return None
+
+
+def _inhalt(repo, stand, pfad):
+    """Blob-Kennung der Datei in diesem Stand – None: gibt es dort nicht."""
+    rc, aus, _ = _lauf(repo, None, "rev-parse", "-q", "--verify", f"{stand}:{pfad}", ok=None)
+    return aus if rc == 0 else None
+
+
+def _patch_id(repo, text):
+    r = subprocess.run(["git", "-C", repo, "patch-id", "--stable"], input=text, capture_output=True, text=True, encoding="utf-8",
+                       errors="replace", timeout=120, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    return [z.split() for z in (r.stdout or "").splitlines() if z.strip()]
+
+
+def _gleicher_patch(repo, basis, commit):
+    """Der Commit auf main (seit basis) mit demselben Patch wie `commit` – None: keiner."""
+    eigen = _patch_id(repo, _lauf(repo, None, "show", "--format=", "-p", commit)[1] + "\n")
+    if not eigen:
+        return None
+    for pid, sha in _patch_id(repo, _lauf(repo, None, "log", "--no-merges", "-p", "--format=commit %H", f"{basis}..main")[1] + "\n"):
+        if pid == eigen[0][0]:
+            return sha
+    return None
+
+
 # --- Kennzeichnung ------------------------------------------------------------------------------------------------------------
 
 def release_main(d):
