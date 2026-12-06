@@ -2871,6 +2871,9 @@ def cmd_lauf(a, con):
         from . import laufdienst                     # A1904: wo die ganze Ausgabe liegt
         pfad = laufdienst.ergebnis_pfad(l)
         print(f"Ausgabe: {pfad}" + ("" if os.path.isfile(pfad) else " (noch keine Datei)"))
+        from . import belegung, testlauf
+        if l["status"] == "laeuft" and (k := belegung.kerne_gebucht(l["id"])):       # A2458: gebucht bei der Zulassung
+            print(f"Kerne: {k} von {testlauf.messen()[0]} Kernen gebucht")
         if l["status"] == "angemeldet":
             print(betrieb.wartegrund(con, pid, l))
     elif a.aktion == "warte":

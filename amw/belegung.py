@@ -98,10 +98,66 @@ def lauf_merken(lid, prozess_id):
 
 
 def lauf_vergessen(lid):
+    for endung in ("pid", "kerne"):                      # A2458: die Kern-Buchung geht mit
+        try:
+            os.remove(os.path.join(_ordner(), f"{int(lid)}.{endung}"))
+        except (OSError, ValueError):
+            pass
+
+
+def kerne_buchen(lid, kerne):
+    """A2458: die Zulassung bucht für Lauf lid so viele physische Kerne (Testprozesse + Browser-Spuren) – als Datei neben der
+    Prozessnummer, ohne Schema. Der nächste Lauf sieht sie, bevor die Prozesse dieses Laufs stehen. Fehler stören den Lauf nie."""
     try:
-        os.remove(os.path.join(_ordner(), f"{int(lid)}.pid"))
+        os.makedirs(_ordner(), exist_ok=True)
+        with open(os.path.join(_ordner(), f"{int(lid)}.kerne"), "w", encoding="ascii") as f:
+            f.write(str(int(kerne)))
     except (OSError, ValueError):
         pass
+
+
+def kerne_freigeben(lid):
+    try:
+        os.remove(os.path.join(_ordner(), f"{int(lid)}.kerne"))
+    except (OSError, ValueError):
+        pass
+
+
+def kerne_gebucht(lid):
+    """Gebuchte Kerne des Laufs lid – None ohne Buchung."""
+    try:
+        with open(os.path.join(_ordner(), f"{int(lid)}.kerne"), encoding="ascii") as f:
+            return int(f.read().strip())
+    except (OSError, ValueError):
+        return None
+
+
+def eigener_lauf(liste=None):
+    """A2458: der Lauf, zu dem dieser Prozess gehört (sein eigener oder ein Vorfahr ist als Lauf-Prozess gemerkt) – None sonst."""
+    try:
+        namen = os.listdir(_ordner())
+    except OSError:
+        return None
+    gemerkt = {}
+    for n in namen:
+        if n.endswith(".pid"):
+            p = lauf_pid(n[:-4]) if n[:-4].isdigit() else None
+            if p:
+                gemerkt[p] = int(n[:-4])
+    if os.getpid() in gemerkt:
+        return gemerkt[os.getpid()]
+    try:
+        liste = liste if liste is not None else prozesse()
+    except (OSError, ValueError):
+        return None
+    eltern = {p["pid"]: p["eltern"] for p in liste}
+    p, gesehen = eltern.get(os.getpid()), set()
+    while p and p not in gesehen:
+        if p in gemerkt:
+            return gemerkt[p]
+        gesehen.add(p)
+        p = eltern.get(p)
+    return None
 
 
 def lauf_pid(lid):

@@ -537,11 +537,30 @@ def belegt_von_anderen():
 RECHNER: dict = {}                                        # A2445: die letzte Rechnung dieses Laufs – für seine Kopfzeile
 
 
+def gebucht():
+    """A2458: die bei der Zulassung gebuchten Kerne des Laufs, zu dem dieser Prozess gehört – None, wenn er keinen hat."""
+    from . import belegung
+    lid = belegung.eigener_lauf()
+    return belegung.kerne_gebucht(lid) if lid else None
+
+
 def _vom_rechner(schluessel):
     k, g, f, last = messen()
     RECHNER.clear()
-    RECHNER.update(rechnung(k, g, f, last, belegt_von_anderen()))
+    b = gebucht()
+    if b:                                                 # A2458: genau die Buchung – Prozesse + Browser-Spuren darin
+        RECHNER.update(rechnung(b, g, f, 0.0, 0))
+        RECHNER["gebucht"], RECHNER["physisch"] = b, k
+    else:
+        RECHNER.update(rechnung(k, g, f, last, belegt_von_anderen()))
     return RECHNER[schluessel]
+
+
+def rechner_text():
+    """Für die Kopfzeile: „ (8 von 16 Kernen gebucht)“ (A2458) bzw. ohne Buchung „ (16 physische Kerne, 6 belegt)“ (A2445)."""
+    if RECHNER.get("gebucht"):
+        return f" ({RECHNER['gebucht']} von {RECHNER['physisch']} Kernen gebucht)"
+    return f" ({RECHNER['kerne']} physische Kerne, {RECHNER['belegt']} belegt)" if RECHNER else ""
 
 
 def browser_spuren():
@@ -1165,7 +1184,7 @@ def steuern(n=None, wurzel=".", aus=sys.stdout, dauer_datei=None, grenze_s=None,
     if kurz_zeile:
         print(kurz_zeile, file=aus, flush=True)
     print(f"{art} parallel: {len(mods)} Module auf {len(gruppen)} Prozesse"
-          + (f" ({RECHNER['kerne']} physische Kerne, {RECHNER['belegt']} belegt)" if vom_rechner else "")   # A2445
+          + (rechner_text() if vom_rechner else "")
           + (f" (Browser-Tests: {len(browser)} Module in {sum(1 for g in gruppen if set(g) & browser)} Prozessen)" if browser else "")
           + (f" · Wächter zuerst: {len(zuerst)} Module" if zuerst else "") + f" · Abbruch nach {_zeit(grenze_s)} ohne Lebenszeichen"
           f" (Lebenszeichen spätestens {_zeit(leben_s)} nach der letzten Zeile, dann {_zeit(grenze_s - leben_s)} Gnadenfrist)", file=aus, flush=True)

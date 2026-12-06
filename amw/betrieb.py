@@ -565,25 +565,60 @@ def _besetzt(con, pid, plaetze):
     return None, None
 
 
+KERNE_MIN = 2        # A2458: so viele freie physische Kerne braucht ein schwerer Lauf ohne Fenster mindestens
+TESTLAUF = re.compile(r"-m\s+amw\.testlauf\b")
+
+
 def _lauf_prozesse(liste, lid):
-    """Kerne eines laufenden Laufs: seine Testprozesse und Browser-Spuren (A2445, belegung.lauf_kerne); unbekannt = 1."""
+    """Kerne eines laufenden Laufs: gebucht (A2458) oder – wenn mehr – seine Testprozesse und Browser-Spuren (A2445,
+    belegung.lauf_kerne); unbekannt = 1."""
     from . import belegung
-    pid = belegung.lauf_pid(lid)
-    return belegung.lauf_kerne(liste, pid) if pid else 1
+    pid, gebucht = belegung.lauf_pid(lid), belegung.kerne_gebucht(lid)
+    gemessen = belegung.lauf_kerne(liste, pid) if pid else (0 if gebucht else 1)
+    return max(gebucht or 0, gemessen)
 
 
-def _kerne_belegt(laeufe):
-    """A2441 (B2994 Punkt 8): Grund, wenn auf diesem Rechner kein Kern mehr frei ist – belegt sind die Testprozesse der laufenden
-    schweren Läufe oder, wenn höher, die gemessene Last. Kerne und Last misst die AMW selbst (kein Rechnerwissen im Code)."""
+def _kerne_rechnung(laeufe):
     from . import belegung, testlauf
     liste = belegung.prozesse()
     belegt = sum(_lauf_prozesse(liste, lid) for lid in laeufe)
     kerne, gesamt, frei, last = testlauf.messen()
-    r = testlauf.rechnung(kerne, gesamt, frei, last, belegt)
-    if r["frei_kerne"] >= 1:
+    return testlauf.rechnung(kerne, gesamt, frei, last, belegt), kerne, last
+
+
+def _kerne_belegt(laeufe):
+    """A2441 (B2994 Punkt 8): Grund, wenn auf diesem Rechner keine KERNE_MIN Kerne mehr frei sind (A2458) – belegt sind die gebuchten
+    Kerne der laufenden schweren Läufe, ihre Testprozesse, wenn es mehr sind, oder die gemessene Last, wenn die höher ist. Kerne und Last
+    misst die AMW selbst (kein Rechnerwissen im Code)."""
+    r, kerne, last = _kerne_rechnung(laeufe)
+    if r["frei_kerne"] >= min(KERNE_MIN, kerne):
         return None
     wer = ", ".join(f"L{lid}" for lid in laeufe)
     return f"Kerne belegt ({r['belegt']} von {kerne} physischen, Last {round(last * 100)} %: {wer})"
+
+
+def kerne_buchen(con, lid):
+    """A2458: beim Einlass eines schweren Testlaufs (amw.testlauf) ohne Fenster seine Kerne buchen – ein Gesamtlauf alle freien, sonst
+    höchstens die Hälfte der physischen (mindestens KERNE_MIN), damit ein zweiter daneben passt. Andere Läufe buchen nichts (ihre
+    Prozesse werden gemessen). Rückgabe: gebuchte Kerne oder None."""
+    from . import belegung
+    l = con.execute("SELECT id, befehl, schwer, schirm, gpu FROM lauf WHERE id = ?", (lid,)).fetchone()
+    if not l or not l["schwer"] or l["schirm"] or l["gpu"] or not l["befehl"]:
+        return None
+    try:
+        befehl = json.loads(l["befehl"])
+    except ValueError:
+        befehl = l["befehl"]
+    text = " ".join(befehl) if isinstance(befehl, (list, tuple)) else str(befehl)
+    if not TESTLAUF.search(" ".join(text.split())):
+        return None
+    andere = [x[0] for x in con.execute("SELECT l.id FROM lauf l WHERE l.status = 'laeuft' AND l.schwer = 1 AND l.schirm = 0 AND l.gpu = 0"
+                                        " AND l.id != ? AND " + HIER, (lid, rechner())).fetchall()]
+    r, kerne, _ = _kerne_rechnung(andere)
+    n = r["frei_kerne"] if ist_gesamt(befehl) else min(r["frei_kerne"], max(KERNE_MIN, kerne // 2))
+    n = max(min(KERNE_MIN, kerne), n)
+    belegung.kerne_buchen(lid, n)
+    return n
 
 
 ANLAUF_MIN = 15      # so lange hält ein laufender Lauf OHNE eigene Bedarfsangabe die Grenze seines Projekts frei (A1623 c)
@@ -1050,6 +1085,8 @@ def lauf_start(con, pid, agent, beschreibung, rezept=None, schwer=True, schirm=F
                            braucht_gb=braucht_gb, braucht_vram_gb=braucht_vram_gb, braucht_platte_gb=braucht_platte_gb, rechner=rechner(),
                            befehl=roh, ordner=ordner,
                            ergebnis_datei=ergebnis_datei, frist_min=frist_min, waechter=waechter)
+        if not grund:                            # A2458: sofort zugelassen – Kerne buchen
+            kerne_buchen(con, lid)
         if selbst:                               # A1948: Kennzeichen ohne Schemaänderung – die Schlange meldet ihn nicht
             db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=t, von="AMW", art=SELBST, text=json.dumps({"lauf": lid}))
         if ohne_klon:                            # A2297: Kennzeichen ohne Schemaänderung, Zeit = angemeldet_utc (Index)
@@ -1161,6 +1198,7 @@ def warteschlange(con, pid=None, speicher_frei=None):
                 continue                             # ließe zu wenig für den wartenden Vorrang-Lauf übrig
             con.execute("UPDATE lauf SET status = 'laeuft', start_utc = ?, speicher_frei_gb = ? WHERE id = ?",
                         (db.jetzt(), speicher_frei, l["id"]))
+            kerne_buchen(con, l["id"])               # A2458: der nächste in dieser Runde sieht die Buchung schon
             if l["ki_auftrag"] or selbst_gestartet(con, l["id"]):   # KI-Arbeiter im Dienst bzw. die AMW selbst (A1948): kein Weckruf
                 gestartet.append(l["id"])
                 continue
@@ -1409,6 +1447,8 @@ def lauf_ende(con, pid, agent, lid, rc, ergebnis=None, abgebrochen=False, speich
     except Exception:                                # noqa: BLE001 – wie oben: nie das Lauf-Ende aufhalten
         import logging
         logging.getLogger("amw.betrieb").warning("L%s: wackelnde Tests nicht gemerkt", lid, exc_info=True)
+    from . import belegung                           # A2458: die gebuchten Kerne sind wieder frei
+    belegung.kerne_freigeben(lid)
     return warteschlange(con, pid, speicher_frei)
 
 
