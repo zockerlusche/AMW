@@ -1,0 +1,75 @@
+"""A2556 (Marcel 17:40 über TL #41996): Temp-Ordner nie direkt unter einer Laufwerkswurzel – die AMW gibt jedem Agenten im
+Pflicht-Kontext seinen Temp-Pfad im Arbeitsordner des Projekts vor (<Work>/<projekt>/temp/agenten/<kennung>, mit Marke) und räumt
+ihn weg, sobald der Agent keine aktive oder ruhende Sitzung mehr hat. Dazu G22 Fassung 7 (Worktrees nur per git worktree remove)."""
+import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
+import os
+import tempfile
+import unittest
+from unittest import mock
+
+from amw import db, kern, laufdienst, regelwerk
+
+
+class AgentTemp(unittest.TestCase):
+    def setUp(self):
+        self.ordner = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(self.ordner.cleanup)
+        self.work = os.path.join(self.ordner.name, "work")
+        p = mock.patch.dict(os.environ, {"AMW_WORK": self.work})
+        p.start()
+        self.addCleanup(p.stop)
+        self.con = db.anlegen(os.path.join(self.ordner.name, "t.db"))
+        self.addCleanup(lambda: self.con.close())
+        with db.schreiben(self.con):
+            self.pid = db.einfuegen(self.con, "projekt", name="Mein Shop", angelegt_utc=db.jetzt())
+        kern.agent_neu(self.con, self.pid, "CC1")
+        self.soll = os.path.join(self.work, "mein-shop", "temp", "agenten", "cc1")
+
+    def sitzung(self, zustand):
+        aid = kern.agent_zeile(self.con, self.pid, "CC1")["id"]
+        with db.schreiben(self.con):
+            self.con.execute("UPDATE sitzung SET zustand = 'beendet' WHERE agent_id = ?", (aid,))
+            db.einfuegen(self.con, "sitzung", agent_id=aid, gestartet_utc=db.jetzt(), zustand=zustand)
+
+    def test_pflichtkontext_nennt_den_temp_pfad_und_legt_ihn_an(self):
+        text = kern.kontext(self.con, self.pid, "CC1")
+        self.assertIn(f"Dein Temp-Pfad: {self.soll}", text)
+        self.assertIn("nie direkt unter einer Laufwerkswurzel", text)
+        self.assertIn("git worktree remove --force", text)
+        self.assertTrue(os.path.isfile(os.path.join(self.soll, laufdienst.AGENT_MARKE)))
+        self.assertNotEqual(os.path.splitdrive(self.soll)[1].strip("\/").count(os.sep), 0)    # nie direkt unter der Wurzel
+
+    def test_aufraeumen_nur_ohne_aktive_sitzung_und_nur_mit_marke(self):
+        self.sitzung("aktiv")
+        laufdienst.agent_temp(self.con, self.pid, "CC1")
+        with open(os.path.join(self.soll, "probe.txt"), "w", encoding="utf-8") as f:
+            f.write("x")
+        fremd = os.path.join(os.path.dirname(self.soll), "fremd")             # ohne Marke: nie anfassen
+        os.makedirs(fremd)
+        self.assertEqual(laufdienst.temp_aufraeumen(self.con), 0)
+        self.assertTrue(os.path.isfile(os.path.join(self.soll, "probe.txt")))
+        self.sitzung("ruht")
+        self.assertEqual(laufdienst.temp_aufraeumen(self.con), 0)
+        self.sitzung("beendet")
+        self.assertEqual(laufdienst.temp_aufraeumen(self.con), 1)
+        self.assertFalse(os.path.exists(self.soll))
+        self.assertTrue(os.path.isdir(fremd))
+
+
+class G22Fassung7(unittest.TestCase):
+    def test_g22_nennt_worktree_remove_und_keine_laufwerkswurzel(self):
+        for sprache, wurzel in (("de", "Laufwerkswurzel"), ("en", "drive root")):
+            v = regelwerk.vorlage(sprache)
+            g22 = next(r for r in v["regeln"] if r["nr"] == "G22")
+            self.assertEqual((v["nummer"], g22["geaendert"]), (7, 7))
+            self.assertIn("git worktree remove --force", g22["text"])
+            self.assertIn(wurzel, g22["text"])
+        self.assertEqual(regelwerk.pruefen(), [])
+
+    def test_aeltere_g22_ist_neue_fassung(self):
+        self.assertTrue(regelwerk._veraltet("G22/6", next(r for r in regelwerk.vorlage()["regeln"] if r["nr"] == "G22")))
+        self.assertFalse(regelwerk._veraltet("G22/7", next(r for r in regelwerk.vorlage()["regeln"] if r["nr"] == "G22")))
+
+
+if __name__ == "__main__":
+    unittest.main()

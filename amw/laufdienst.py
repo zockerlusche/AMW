@@ -106,11 +106,53 @@ def temp_weg(ordner, versuche=5):
     return False
 
 
-def temp_aufraeumen(con):
-    """Liegengebliebene TEMP-Ordner beendeter Läufe (Dienst neu, Abbruch, Datei belegt) wegräumen. Rückgabe: Zahl der Ordner."""
-    offen = {r[0] for r in con.execute("SELECT id FROM lauf WHERE status IN ('angemeldet', 'laeuft')")}
-    wurzeln = {temp_wurzel(con, pid) for (pid,) in con.execute("SELECT id FROM projekt").fetchall()}
+# A2556 (Marcel 17:40 über TL #41996): Ein Agent legte Probe-Ordner direkt unter der Laufwerkswurzel an (F:/<ordner>) – dort fragt
+# Claude Code selbst ein rm -rf mit festem Pfad nach („critical path“) und lehnt nach der Frist ab. Automatismus statt Gebot: die AMW
+# gibt jedem Agenten im Pflicht-Kontext seinen Temp-Pfad vor – <Work>/<projekt>/temp/agenten/<kennung> (mit Marke) – und räumt ihn
+# weg, sobald der Agent keine aktive oder ruhende Sitzung mehr hat (temp_aufraeumen).
+AGENT_TEMP, AGENT_MARKE = "agenten", ".amw-agent-temp"
+
+
+def agent_temp(con, pid, kennung):
+    """A2556: der Temp-Pfad des Agenten `kennung` im Arbeitsordner des Projekts – angelegt (mit Marke). None, wenn er nicht anzulegen
+    geht (dann nennt der Pflicht-Kontext keinen)."""
+    ordner = os.path.join(temp_wurzel(con, pid), AGENT_TEMP, db.kurzname(kennung, "agent"))
+    try:
+        os.makedirs(ordner, exist_ok=True)
+        marke = os.path.join(ordner, AGENT_MARKE)
+        if not os.path.isfile(marke):
+            with open(marke, "w", encoding="utf-8") as f:
+                f.write("AMW\n")
+    except OSError as e:
+        log.warning("Temp-Pfad %s für %s geht nicht anzulegen: %s", ordner, kennung, e)
+        return None
+    return ordner
+
+
+def _agent_temp_weg(con, pid, wurzel):
+    """A2556: Temp-Pfade von Agenten ohne aktive oder ruhende Sitzung wegräumen – nur Ordner mit Marke. Rückgabe: Zahl."""
+    aktiv = {db.kurzname(k, "agent") for (k,) in con.execute(
+        "SELECT a.kennung FROM sitzung s JOIN agent a ON a.id = s.agent_id WHERE a.projekt_id = ? AND s.zustand IN ('aktiv', 'ruht')",
+        (pid,))}
     n = 0
+    try:
+        eintraege = list(os.scandir(os.path.join(wurzel, AGENT_TEMP)))
+    except OSError:
+        return 0
+    for e in eintraege:
+        if e.is_dir(follow_symlinks=False) and e.name not in aktiv and os.path.isfile(os.path.join(e.path, AGENT_MARKE)):
+            shutil.rmtree(e.path, ignore_errors=True)
+            n += not os.path.exists(e.path)
+    return n
+
+
+def temp_aufraeumen(con):
+    """Liegengebliebene TEMP-Ordner beendeter Läufe (Dienst neu, Abbruch, Datei belegt) wegräumen, dazu die Temp-Pfade von Agenten
+    ohne aktive Sitzung (A2556). Rückgabe: Zahl der Ordner."""
+    offen = {r[0] for r in con.execute("SELECT id FROM lauf WHERE status IN ('angemeldet', 'laeuft')")}
+    pids = [pid for (pid,) in con.execute("SELECT id FROM projekt").fetchall()]
+    wurzeln = {temp_wurzel(con, pid) for pid in pids}
+    n = sum(_agent_temp_weg(con, pid, temp_wurzel(con, pid)) for pid in pids)
     for w in sorted(wurzeln):
         try:
             eintraege = list(os.scandir(w))

@@ -2162,6 +2162,13 @@ def kontext(con, pid, kennung):
          " version <D-nr> <datei> --notiz …`) · Frage an den Menschen nur über „Für dich“, nie im Terminal: `amw frage neu --an entwickler --kurz … --option A=… --empfehlung A"
          " --grund …` (Varianten zum Ansehen: `--anhang A=bild.png`) · Hilfe: `amw <befehl> --help`."]
 
+    try:                                            # A2556: Temp-Pfad des Agenten (nie unter einer Laufwerkswurzel)
+        from . import laufdienst
+        if tp := laufdienst.agent_temp(con, pid, kennung):
+            z.append(f"Dein Temp-Pfad: {tp} – temporäre Ordner nur dort, nie direkt unter einer Laufwerkswurzel; rekursiv löschen nur dort"
+                     " (mit ${VAR:?}), eigene Worktrees nur mit `git worktree remove --force <pfad>`. Die AMW räumt ihn nach der Sitzung weg.")
+    except Exception:
+        pass
     try:                                            # A1949: Konzept = Einstiegs-Thema + das Thema des laufenden Pakets
         from . import themen as _themen
         kz = _themen.konzept_zeile(con, pid, kennung)

@@ -1,5 +1,5 @@
 {
-  "nummer": 6,
+  "nummer": 7,
   "name": "Grund-Regelwerk",
   "gruppen": {
     "A": "Arbeit und Nachweis",
@@ -71,9 +71,9 @@
     {"nr": "G21", "gruppe": "C", "titel": "Nur über die Schnittstelle",
      "text": "Lesen und Schreiben ausschließlich mit amw-Befehlen – im Terminal direkt, als Chat über den Dateiaustausch bzw. den Connector. Kein direkter Zugriff auf die Datenbank oder ihre Kopien (kein sqlite, keine SELECT-Abfragen). Fehlt ein Befehl, meldet der Lead ihn dem AMW-Lead; er wird nachgebaut. Das Ergebnis eines Befehls ist verbindlich.",
      "warum": "Direkte Abfragen umgehen Rechte, Prüfungen und Projekt-Grenzen, lesen veraltete Kopien und kosten viele Tokens; eigene SQL-Fehler führten zu falschen Schlüssen. Was fehlt, wird ein Befehl – für alle Projekte."},
-    {"nr": "G22", "gruppe": "C", "titel": "Rekursiv löschen nur abgesichert",
-     "text": "Rekursiv löschen (rm -rf, Remove-Item -Recurse) nur mit festem Pfad oder abgesicherter Variable: in bash ${VAR:?}, in PowerShell die Variable vorher auf leer prüfen. Gilt zusätzlich zu G14.",
-     "warum": "Ist die Variable leer, löscht der Befehl am falschen Ort. Ein ungesichertes rekursives Löschen muss der Agent trotz Freigabe noch einmal bestätigen lassen, nach der Frist wird es abgelehnt – die Arbeit steht dann still."},
+    {"nr": "G22", "gruppe": "C", "geaendert": 7, "titel": "Rekursiv löschen nur abgesichert",
+     "text": "Rekursiv löschen (rm -rf, Remove-Item -Recurse) nur mit festem Pfad oder abgesicherter Variable: in bash ${VAR:?}, in PowerShell die Variable vorher auf leer prüfen. Eigene Arbeitskopien (git worktree) nur mit git worktree remove --force <Pfad> entfernen, nie rekursiv löschen. Temporäre Ordner nie direkt unter einer Laufwerkswurzel anlegen, sondern im Temp-Pfad, den die AMW im Arbeitsordner des Projekts vorgibt; rekursiv gelöscht wird nur dort. Gilt zusätzlich zu G14.",
+     "warum": "Ist die Variable leer, löscht der Befehl am falschen Ort. Ein ungesichertes rekursives Löschen muss der Agent trotz Freigabe noch einmal bestätigen lassen, nach der Frist wird es abgelehnt – die Arbeit steht dann still. Ein Ordner direkt unter einer Laufwerkswurzel gilt als kritischer Pfad: dort wird selbst ein fester Pfad nachgefragt."},
     {"nr": "W1", "gruppe": "W", "wahlweise": true, "titel": "Öffentliche Texte neutral",
      "text": "In Repository, Doku, Bildern und Commit-Angaben keine Namen von Personen, Kunden oder internen Vorgängen.",
      "erfahrung": "Namen in einem öffentlichen Änderungsprotokoll und in den Angaben eines Commits mussten nachträglich entfernt werden."},

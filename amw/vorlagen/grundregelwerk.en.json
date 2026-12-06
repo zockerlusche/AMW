@@ -1,5 +1,5 @@
 {
-  "nummer": 6,
+  "nummer": 7,
   "name": "Base rule set",
   "gruppen": {
     "A": "Work and evidence",
@@ -71,9 +71,9 @@
     {"nr": "G21", "gruppe": "C", "titel": "Only through the interface",
      "text": "Read and write only with amw commands – directly in the terminal, as a chat through the file exchange or the connector. No direct access to the database or its copies (no sqlite, no SELECT queries). If a command is missing, the lead reports it to the AMW lead; it gets built. The result of a command is binding.",
      "warum": "Direct queries bypass rights, checks and project boundaries, read outdated copies and cost many tokens; own SQL mistakes led to wrong conclusions. What is missing becomes a command – for all projects."},
-    {"nr": "G22", "gruppe": "C", "titel": "Recursive delete only when safeguarded",
-     "text": "Delete recursively (rm -rf, Remove-Item -Recurse) only with a fixed path or a safeguarded variable: in bash ${VAR:?}, in PowerShell check the variable for empty first. Applies in addition to G14.",
-     "warum": "If the variable is empty, the command deletes in the wrong place. An unsafeguarded recursive delete needs another confirmation despite the permission and is refused after the deadline – the work then stands still."},
+    {"nr": "G22", "gruppe": "C", "geaendert": 7, "titel": "Recursive delete only when safeguarded",
+     "text": "Delete recursively (rm -rf, Remove-Item -Recurse) only with a fixed path or a safeguarded variable: in bash ${VAR:?}, in PowerShell check the variable for empty first. Remove your own working copies (git worktree) only with git worktree remove --force <path>, never delete them recursively. Never create temporary folders directly under a drive root, only in the temp path the AMW sets in the project's working folder; recursive deletes happen only there. Applies in addition to G14.",
+     "warum": "If the variable is empty, the command deletes in the wrong place. An unsafeguarded recursive delete needs another confirmation despite the permission and is refused after the deadline – the work then stands still. A folder directly under a drive root counts as a critical path: even a fixed path is asked about there."},
     {"nr": "W1", "gruppe": "W", "wahlweise": true, "titel": "Public texts neutral",
      "text": "No names of people, customers or internal matters in the repository, docs, pictures or commit details.",
      "erfahrung": "Names in a public changelog and in the details of a commit had to be removed afterwards."},
