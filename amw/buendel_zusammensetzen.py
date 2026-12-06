@@ -160,10 +160,7 @@ def in_main(repo, kopf):
             if not fehlt & set(eigene):
                 treffer = _gleicher_patch(repo, basis, eigene[0])        # git log: der jüngste eigene Commit zuerst
             else:
-                dateien = [d for d in _lauf(repo, None, "diff", "--name-only", basis, kopf)[1].splitlines() if d]
-                gleich = [d for d in dateien if _inhalt(repo, "main", d) == _inhalt(repo, kopf, d)]
-                if gleich and all(d in gleich or _spaeter_geloescht(repo, basis, kopf, d) for d in dateien):
-                    treffer = _lauf(repo, None, "log", "-1", "--format=%H", f"{basis}..main", "--", *dateien)[1] or None
+                return _datei_weg(repo, basis, kopf)
         if not treffer:
             return None
         for t in _lauf(repo, None, "tag", "--contains", treffer, "--sort=v:refname")[1].splitlines():
@@ -178,12 +175,25 @@ def in_main(repo, kopf):
 PAKET_TEST = re.compile(r"tests/test_a\d{4}[^/]*\.py")
 
 
-def _spaeter_geloescht(repo, basis, kopf, pfad):
-    """A2465: main hat die Datei gelöscht, das Paket hat sie – zählt als geliefert, wenn es ein Paket-Test ist (beim Live-Gang gelöscht,
-    A2459/A2408) oder eine Datei, die es schon vor dem Paket gab (das Paket änderte sie nur). Neuer Code, der in main fehlt: nicht."""
-    if _inhalt(repo, "main", pfad) is not None or _inhalt(repo, kopf, pfad) is None:
-        return False
-    return bool(PAKET_TEST.fullmatch(pfad)) or _inhalt(repo, basis, pfad) is not None
+def _datei_weg(repo, basis, kopf):
+    """A2465 (CCamwTL #41209): zusammengefasst geliefert – der ERSTE Versions-Tag auf main (seit dem Paket-Ursprung), in dem jede Datei des
+    Pakets genau so steht; danach main selbst (ohne Tag). Nicht gegen main allein: spätere Versionen ändern dieselben Dateien weiter
+    (A2408 1.222.0, A2460 1.225.0 blieben sonst offen). Gebaute Dateien (seite.html, Hilfe-JSON, VERSION) baut jede Auslieferung neu –
+    sie zählen nicht. Eine Datei, die der Stand nicht mehr hat, zählt als geliefert, wenn es ein Paket-Test ist (beim Live-Gang gelöscht)
+    oder eine Datei, die es vor dem Paket schon gab; neuer Code, der fehlt, nicht. Rückgabe wie in_main oder None."""
+    from .buendel_auslieferung import GEBAUT
+    dateien = [d for d in _lauf(repo, None, "diff", "--name-only", basis, kopf)[1].splitlines() if d and not _gebaut(d, GEBAUT)]
+    if not dateien:
+        return None
+    staende = [t.strip() for t in _lauf(repo, None, "tag", "--merged", "main", "--contains", basis, "--sort=v:refname")[1].splitlines()
+               if TAG_VERSION.fullmatch(t.strip())] + ["main"]
+    for s in staende:
+        unterschied = [z.split("\t") for z in _lauf(repo, None, "diff", "--name-status", "--no-renames", kopf, s, "--", *dateien)[1].splitlines() if z]
+        if all(z[0] == "D" and (PAKET_TEST.fullmatch(z[1]) or _inhalt(repo, basis, z[1]) is not None) for z in unterschied) \
+                and len(unterschied) < len(dateien):
+            m = TAG_VERSION.fullmatch(s)
+            return {"sha": _lauf(repo, None, "rev-list", "-n", "1", s)[1], "version": m.group(1) if m else None}
+    return None
 
 
 def _inhalt(repo, stand, pfad):
