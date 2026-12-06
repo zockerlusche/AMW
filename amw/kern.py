@@ -1166,9 +1166,40 @@ def bis_erfuellt(con, pid, bis, von):
     return None
 
 
-def bezuege_erledigen(con):
-    """Wächter: Empfänge von Meldungen, deren Bezug („bis“) erfüllt ist, auf erledigt. Gibt [(nid, grund)] zurück."""
+# A2592 (Befund aus A2590, Meldung #42230): 271 Weckrufe der AMW („A…: alle Gründe erledigt – weiter …“, „freigabereif …“) lagen bis
+# zu 408 h offen, ihre Pakete längst fertig – alle aus der Zeit vor A2172 (seitdem schließt paketende sie auf jedem Weg). Den Bestand
+# räumt weckrufe_nachlauf einmal je Projekt mit derselben Regel (weckrufe_schliessen: nur Nachrichten der AMW, Sammel-Einträge erst,
+# wenn alle genannten Pakete geendet haben); Merker WECKRUFE_NACHLAUF.
+WECKRUFE_NACHLAUF = "weckrufe_nachlauf"
+
+
+def weckrufe_nachlauf(con):
+    """A2592: einmal je Projekt weckrufe_schliessen für alle fertigen und verworfenen Pakete (Altbestand). Rückgabe [(pid, Anzahl)]."""
     aus = []
+    for (pid,) in con.execute("SELECT id FROM projekt WHERE id NOT IN (SELECT projekt_id FROM plan_ereignis WHERE art = ?) ORDER BY id",
+                              (WECKRUFE_NACHLAUF,)).fetchall():
+        genannt = set()                                  # nur Pakete, die eine offene Nachricht der AMW nennt – nicht jedes fertige
+        for n in con.execute("SELECT DISTINCT n.aufgabe_id, n.bezug, n.kurz FROM nachricht n JOIN empfang e ON e.nachricht_id = n.id"
+                             " WHERE n.projekt_id = ? AND n.von = 'AMW' AND e.status != 'erledigt'", (pid,)):
+            genannt.update(int(x) for x in SAMMEL_A.findall(f"{n['kurz'] or ''} {n['bezug'] or ''}"))
+            if n["aufgabe_id"]:
+                genannt.add(n["aufgabe_id"])
+        with db.schreiben(con):
+            zu = set()
+            for aid, status in con.execute("SELECT id, status FROM aufgabe WHERE projekt_id = ? AND status IN ('fertig', 'verworfen')"
+                                           " ORDER BY id", (pid,)).fetchall():
+                if aid in genannt:
+                    zu.update(weckrufe_schliessen(con, pid, aid, f"A{aid} {status} (Nachlauf)"))
+            db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=WECKRUFE_NACHLAUF,
+                         text=f"{len(zu)} Weckrufe zu fertigen oder verworfenen Paketen geschlossen")
+        aus.append((pid, len(zu)))
+    return aus
+
+
+def bezuege_erledigen(con):
+    """Wächter: Empfänge von Meldungen, deren Bezug („bis“) erfüllt ist, auf erledigt. Gibt [(nid, grund)] zurück. A2592: vorher einmal
+    je Projekt der Nachlauf für Weckrufe zu fertigen Paketen (Eintrag „Nachlauf P<pid>“ mit Anzahl)."""
+    aus = [(f"Nachlauf P{pid}", f"{n} Weckrufe zu fertigen oder verworfenen Paketen") for pid, n in weckrufe_nachlauf(con) if n]
     for n in con.execute("SELECT DISTINCT n.id, n.projekt_id, n.von, n.bis FROM nachricht n JOIN empfang e ON e.nachricht_id = n.id"
                          " WHERE n.bis IS NOT NULL AND e.status != 'erledigt'").fetchall():
         grund = bis_erfuellt(con, n["projekt_id"], n["bis"], n["von"])
