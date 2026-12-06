@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.235.4 – 06.12.2026 · Die Abnahme-Frage eines Mockups nennt die Aufgabe nicht mehr
+- **Behoben:** Die Abnahme-Frage eines Mockups nennt die Aufgabe nicht mehr doppelt im Titel.
+
 ## 1.235.3 – 06.12.2026 · Klicks in der Workbench schließen einen freigegebenen Bildsc
 - **Verbessert:** Klicks in der Workbench schließen einen freigegebenen Bildschirm nicht mehr – nur Maus und Tastatur am PC.
 
