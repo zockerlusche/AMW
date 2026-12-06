@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.229.1 – 06.12.2026 · Online-Seite nachgebaut
+- **Behoben:** Die Online-Fassung der Workbench war nach 1.229.0 nicht neu gebaut.
+
 ## 1.229.0 – 06.12.2026 · Neues Projekt: Live-Weg und Gesundheits-Check
 - **Neu:** Beim Anlegen eines Projekts schlägt der Assistent Live-Weg, Gesundheits-Check und „sofort zurücknehmen“ vor; den Gesundheits-Check probst du mit einem Klick.
 
