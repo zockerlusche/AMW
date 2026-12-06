@@ -11,7 +11,10 @@
 „läuft zu Ende“ für Headless-Pakete und Läufe, die schon liefen – und für einen Agenten ohne laufenden Schritt, dessen eigener
 Lauf oder Headless-Paket noch läuft (A2043).
 
-Ereignisse (plan_ereignis): pause_an {"bis", "grund", "halt", "stopp"} · pause_aus {"durch"}
+Ereignisse (plan_ereignis): pause_an {"bis", "grund", "halt", "stopp", "haltepunkt"?} · pause_aus {"durch"}
+
+A2561 (A2188): ein Haltepunkt „pause“ (haltepunkte.py) schaltet beim Erreichen diese Pause mit seinem bis an (an(…, haltepunkt=id)).
+Sie endet wie jede mit bis (runde) oder „Pause aus“ – oder mit weiter am Haltepunkt; aus() macht den Haltepunkt dann gelaufen.
 """
 import datetime
 import json
@@ -40,6 +43,11 @@ def _letzte(con, pid):
     return {**d, "id": r["id"], "seit": r["zeit_utc"], "von": r["von"]} if d.get("art") == AN else None
 
 
+def aktuell(con, pid):
+    """A2561: die Pause, die gerade an ist (dict mit bis, grund, haltepunkt …), oder None."""
+    return _letzte(con, pid)
+
+
 def bis_aus(text, jetzt=None):
     """„HH:MM“ (heute, sonst morgen) oder „2h“/„90min“ → UTC-ISO; None bei leer."""
     if not text:
@@ -61,8 +69,9 @@ def bis_aus(text, jetzt=None):
         raise kern.AmwFehler(f"Ende „{text}“: HH:MM, 2h oder 90min") from None
 
 
-def an(con, pid, von, bis=None, grund=None) -> dict:
-    """Pause für alles. bis: UTC-ISO (bis_aus) oder None (bis „Pause aus“). Lead oder Mensch."""
+def an(con, pid, von, bis=None, grund=None, haltepunkt=None) -> dict:
+    """Pause für alles. bis: UTC-ISO (bis_aus) oder None (bis „Pause aus“). Lead oder Mensch.
+    haltepunkt: id des Haltepunkts, der sie anschaltet (A2561) – aus() vermerkt ihn dann als gelaufen."""
     from . import waechter
     if not kern.ist_lead(con, pid, von):
         raise kern.AmwFehler("Die Pause schalten der Lead oder der Mensch")
@@ -75,8 +84,11 @@ def an(con, pid, von, bis=None, grund=None) -> dict:
         if bis:
             con.execute("UPDATE sperre SET bis_utc = ? WHERE id = ?", (bis, sid))
         stopp = con.execute("SELECT max(id) FROM nachricht WHERE projekt_id = ? AND art = 'stopp'", (pid,)).fetchone()[0]
+        daten = {"art": AN, "bis": bis, "grund": grund, "halt": sid, "stopp": stopp}
+        if haltepunkt is not None:
+            daten["haltepunkt"] = haltepunkt
         db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=von, art=AN,
-                     text=json.dumps({"art": AN, "bis": bis, "grund": grund, "halt": sid, "stopp": stopp}, ensure_ascii=False))
+                     text=json.dumps(daten, ensure_ascii=False))
     waechter.pause_an(f"Pause für alles: {grund}", bis=bis)
     return {"an": True, "bis": bis, "halt": sid}
 
@@ -94,6 +106,9 @@ def aus(con, pid, von, durch=None):
         kern._posten(con, pid, von, "alle", "freigabe", "WEITER: Pause vorbei", f"Die Pause ist aufgehoben ({durch or von}).")
         db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=von, art=AUS,
                      text=json.dumps({"art": AUS, "durch": durch or von}, ensure_ascii=False))
+        if p.get("haltepunkt") is not None:              # A2561: die Pause eines Haltepunkts ist vorbei – er ist gelaufen
+            from . import haltepunkte
+            haltepunkte.pause_vorbei(con, pid, p["haltepunkt"], von, f"Pause vorbei ({durch or von})")
     waechter.weiter(con, pid, von)
     return {"an": False}
 

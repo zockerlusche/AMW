@@ -22,14 +22,37 @@ Ereignisse, kein Schema (Tabelle plan_ereignis):
 Der Weg (plan) ist eine Liste von Zeilen in ihrer Reihenfolge: [{"zeile": z, "pakete": [aid, …]}, …]. „Dahinter“ heißt: später
 im Weg. Die Regeln (setzen_pruefen, zustaende, wartegruende) sind rein und lesen nur, was man ihnen gibt; lesen/setzen/weiter
 schreiben bzw. lesen die Ereignisse in der Datenbank.
+
+A2561: Haltepunkte mit Wirkung – sie halten wie ein Stopp (die Pakete dahinter starten nicht) und tun etwas, sobald sie erreicht
+sind (wirken, vom Dienst je Runde):
+  backup    – `amw sichern` an der Stelle (Datenbank und Dokumente daneben). Grün: der Haltepunkt hebt sich selbst auf (die AMW sagt
+              weiter). Rot: er bleibt rot stehen, bis der Mensch weiter sagt.
+  volltest  – der Nacht-Volltest (Gesamtlauf auf main, alle Klick-Tests) läuft sofort. Grün: hebt sich selbst auf. Rot: der Fehlerweg
+              (TH188, A2463: zurueckrollen.nacht_rot – Bisect, Meldung mit Frist bzw. sofort zurück), und der Haltepunkt bleibt rot,
+              bis behoben (ein neuer Volltest, sobald main weiter ist, ist grün) oder zurückgerollt (alle Pakete des Fehlers
+              zurückgenommen). Solange sein Fehlerweg offen ist, hebt ihn auch der Mensch nicht auf.
+  pause     – Pause für alles über pause.py (A2138) mit Ende (bis: „HH:MM“, „2h“, „90min“ – gerechnet ab dem Erreichen – oder
+              UTC-ISO). Sie endet mit bis (pause.runde) oder mit weiter vom Menschen (hebt die Pause auf); beides macht den
+              Haltepunkt gelaufen (A2188).
+Ereignis dazu (append-only): haltepunkt_wirkung {"haltepunkt": id, "ergebnis": "laeuft" | "gruen" | "rot" | "an", …}; ein
+selbst aufgehobener Haltepunkt bekommt haltepunkt_weiter von „AMW“ mit „durch“.
 """
+import datetime
 import json
+import os
+import re
+import threading
 
-ART, WEITER, WEG = "haltepunkt", "haltepunkt_weiter", "haltepunkt_weg"
+ART, WEITER, WEG, WIRKUNG = "haltepunkt", "haltepunkt_weiter", "haltepunkt_weg", "haltepunkt_wirkung"
 ARTEN = ("stopp", "pruefpunkt")
+WIRKUNGEN = ("backup", "volltest", "pause")              # A2561
+ALLE = ARTEN + WIRKUNGEN
 SCHRITTE = ("start", "live")
+NAME = {"stopp": "Stopp", "pruefpunkt": "Prüfpunkt", "backup": "Backup", "volltest": "Volltest", "pause": "Pause"}
+ISO = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d)?Z$")
 
-AKTIV, ERREICHT, GELAUFEN, ENTFERNT = "aktiv", "erreicht", "gelaufen", "entfernt"
+AKTIV, ERREICHT, GELAUFEN, ENTFERNT, ROT = "aktiv", "erreicht", "gelaufen", "entfernt", "rot"
+_FAEDEN: dict = {}                                       # Haltepunkt-id → Faden des laufenden Volltests
 
 
 class HaltepunktFehler(ValueError):
@@ -107,16 +130,22 @@ def haltepunkte(ereignisse):
                 st = stelle(d.get("nach"))
             except HaltepunktFehler:
                 continue
-            if d.get("art") not in ARTEN:
+            if d.get("art") not in ALLE:
                 continue
             h = {"id": e["id"], "art": d["art"], "stelle": st, "nach": _als_dict(st), "von": e.get("von"),
-                 "weiter": False, "entfernt": False}
+                 "weiter": False, "entfernt": False, "bis": d.get("bis"), "wirkung": None, "durch": None}
             aus.append(h)
             nach_id[e["id"]] = h
         elif e["art"] in (WEITER, WEG):
             h = nach_id.get(d.get("haltepunkt"))
             if h is not None:
                 h["weiter" if e["art"] == WEITER else "entfernt"] = True
+                if e["art"] == WEITER:
+                    h["durch"] = d.get("durch") or e.get("von")
+        elif e["art"] == WIRKUNG:
+            h = nach_id.get(d.get("haltepunkt"))
+            if h is not None:
+                h["wirkung"] = dict(d, id=e["id"])
     return aus
 
 
@@ -124,7 +153,8 @@ def zustaende(plan, ereignisse, fertig=()):
     """Jeder Haltepunkt mit Zustand:
        entfernt  – durch Regel 2 weg,
        gelaufen  – der Mensch hat weiter gesagt (verbraucht, hält nichts mehr),
-       erreicht  – alles davor ist fertig, er hält, bis der Mensch weiter sagt,
+       rot       – (A2561) Backup oder Volltest war rot; er hält weiter,
+       erreicht  – alles davor ist fertig, er hält, bis der Mensch weiter sagt (bzw. bis seine Wirkung grün ist),
        aktiv     – gesetzt, davor läuft noch etwas; er hält die Pakete dahinter schon an.
     Haltepunkte an Stellen, die nicht (mehr) im Weg stehen, fehlen."""
     fertig = set(fertig)
@@ -139,6 +169,8 @@ def zustaende(plan, ereignisse, fertig=()):
             z = ENTFERNT
         elif h["weiter"]:
             z = GELAUFEN
+        elif (h.get("wirkung") or {}).get("ergebnis") == "rot":
+            z = ROT
         elif all(a in fertig for a in folge[:p]):
             z = ERREICHT
         else:
@@ -148,13 +180,13 @@ def zustaende(plan, ereignisse, fertig=()):
 
 
 def _haltend(plan, ereignisse, fertig=()):
-    return [h for h in zustaende(plan, ereignisse, fertig) if h["zustand"] in (AKTIV, ERREICHT)]
+    return [h for h in zustaende(plan, ereignisse, fertig) if h["zustand"] in (AKTIV, ERREICHT, ROT)]
 
 
 def wartegruende(plan, ereignisse, fertig=()):
     """Je Paket, das auf einen Haltepunkt wartet: aid → [{"haltepunkt", "art", "nach", "schritt", "text"}].
-    schritt: "start" bei einem Stopp (das Paket wartet ganz), "live" bei einem Prüfpunkt (nur der Live-Schritt wartet).
-    Fertige Pakete warten auf nichts."""
+    schritt: "start" bei einem Stopp und einem Haltepunkt mit Wirkung (das Paket wartet ganz), "live" bei einem Prüfpunkt (nur der
+    Live-Schritt wartet). Fertige Pakete warten auf nichts."""
     fertig = set(fertig)
     folge, _ = _folge(plan)
     aus = {}
@@ -163,7 +195,7 @@ def wartegruende(plan, ereignisse, fertig=()):
             if aid in fertig:
                 continue
             aus.setdefault(aid, []).append({"haltepunkt": h["id"], "art": h["art"], "nach": h["nach"],
-                                            "schritt": "start" if h["art"] == "stopp" else "live", "text": text(h)})
+                                            "schritt": "live" if h["art"] == "pruefpunkt" else "start", "text": text(h)})
     return aus
 
 
@@ -180,16 +212,54 @@ def wartegrund(plan, ereignisse, aid, schritt="start", fertig=()):
 
 def text(h):
     wo = f"Zeile {h['stelle'][1]}" if h["stelle"][0] == "zeile" else f"A{h['stelle'][1]}"
-    return f"{'Stopp' if h['art'] == 'stopp' else 'Prüfpunkt'} hinter {wo} – weiter nur vom Menschen"
+    kopf = f"{NAME.get(h['art'], h['art'])} hinter {wo}"
+    w = h.get("wirkung") or {}
+    if h["art"] == "backup":
+        if w.get("ergebnis") == "rot":
+            return f"{kopf} – Sicherung rot ({w.get('text') or '?'}), weiter nur vom Menschen"
+        return f"{kopf} – amw sichern, hebt sich bei grün selbst auf"
+    if h["art"] == "volltest":
+        if w.get("ergebnis") == "rot":
+            return f"{kopf} – Volltest rot ({w.get('text') or '?'}), bis behoben oder zurückgerollt"
+        if w.get("ergebnis") == "laeuft":
+            return f"{kopf} – Volltest läuft"
+        return f"{kopf} – Volltest sofort, hebt sich bei grün selbst auf"
+    if h["art"] == "pause":
+        bis = w.get("bis") or h.get("bis")
+        return f"{kopf} – Pause bis {bis[11:16] + ' UTC' if bis and ISO.match(bis) else bis or '?'} oder weiter"
+    return f"{kopf} – weiter nur vom Menschen"
+
+
+def _jetzt_dt():
+    return datetime.datetime.now(datetime.timezone.utc)
+
+
+def bis_iso(bis, jetzt=None):
+    """A2561: Ende einer Pause als UTC-ISO – UTC-ISO bleibt, „HH:MM“/„2h“/„90min“ über pause.bis_aus (ab jetzt)."""
+    t = str(bis or "").strip()
+    if not t:
+        raise HaltepunktFehler("Pause braucht ein Ende (bis: HH:MM, 2h, 90min)")
+    if ISO.match(t):
+        return t if len(t) == 20 else t[:-1] + ":00Z"
+    from . import kern, pause
+    try:
+        return pause.bis_aus(t, jetzt)
+    except kern.AmwFehler as x:
+        raise HaltepunktFehler(str(x)) from None
 
 
 # --- Regeln beim Setzen ----------------------------------------------------------------------------------------------------
 
-def setzen_pruefen(plan, ereignisse, nach, art, fertig=()):
+def setzen_pruefen(plan, ereignisse, nach, art, fertig=(), bis=None):
     """Prüft einen neuen Haltepunkt gegen die Regeln. Rückgabe: {"nach", "art", "entfernen": [ids]} – die ids sind
-    Haltepunkte derselben Art am Chip davor (Regel 2). Ein Regelverstoß wirft HaltepunktFehler."""
-    if art not in ARTEN:
-        raise HaltepunktFehler("art: " + " | ".join(ARTEN))
+    Haltepunkte derselben Art am Chip davor (Regel 2). Ein Regelverstoß wirft HaltepunktFehler.
+    A2561: eine Pause braucht bis (gilt ab dem Erreichen), die anderen Arten nehmen keins."""
+    if art not in ALLE:
+        raise HaltepunktFehler("art: " + " | ".join(ALLE))
+    if art == "pause":
+        bis_iso(bis)
+    elif bis:
+        raise HaltepunktFehler("bis nur bei einer Pause")
     st = stelle(nach)
     punkt = _punkt(plan, st)
     haltend = _haltend(plan, ereignisse, fertig)
@@ -202,11 +272,15 @@ def setzen_pruefen(plan, ereignisse, nach, art, fertig=()):
             entfernen = [h["id"] for h in haltend if h["stelle"] == ("paket", chip) and h["art"] == art]
     if art == "stopp" and any(h["art"] == "stopp" and h["punkt"] == punkt and h["id"] not in entfernen for h in haltend):
         raise HaltepunktFehler("kein Stopp auf Stopp: an dieser Stelle hält schon ein Stopp")
-    return {"nach": _als_dict(st), "art": art, "entfernen": entfernen}
+    aus = {"nach": _als_dict(st), "art": art, "entfernen": entfernen}
+    if art == "pause":
+        aus["bis"] = str(bis).strip()
+    return aus
 
 
-def weiter_pruefen(ereignisse, hid, rolle):
-    """Nur der Mensch hebt einen Haltepunkt auf, und nur einen, der noch hält."""
+def weiter_pruefen(ereignisse, hid, rolle, offen=None):
+    """Nur der Mensch hebt einen Haltepunkt auf, und nur einen, der noch hält. A2561: einen roten Volltest, dessen Fehlerweg noch
+    offen ist (offen(fehlerweg-id) → True), hebt auch er nicht auf – der bleibt rot bis behoben oder zurückgerollt."""
     if rolle != "mensch":
         raise HaltepunktFehler("weiter sagt nur der Mensch")
     for h in haltepunkte(ereignisse):
@@ -215,6 +289,9 @@ def weiter_pruefen(ereignisse, hid, rolle):
                 raise HaltepunktFehler(f"Haltepunkt {hid} ist entfernt")
             if h["weiter"]:
                 raise HaltepunktFehler(f"Haltepunkt {hid} ist schon gelaufen")
+            w = h.get("wirkung") or {}
+            if h["art"] == "volltest" and w.get("ergebnis") == "rot" and w.get("fehlerweg") and (offen is None or offen(w["fehlerweg"])):
+                raise HaltepunktFehler(f"Haltepunkt {hid}: Volltest rot – bleibt rot, bis behoben oder zurückgerollt (Fehlerweg)")
             return h
     raise HaltepunktFehler(f"Haltepunkt {hid} gibt es nicht")
 
@@ -228,7 +305,8 @@ def _jetzt():
 
 def lesen(con, pid):
     return [{"id": r[0], "art": r[1], "von": r[2], "text": r[3]} for r in con.execute(
-        "SELECT id, art, von, text FROM plan_ereignis WHERE projekt_id = ? AND art IN (?, ?, ?) ORDER BY id", (pid, ART, WEITER, WEG))]
+        "SELECT id, art, von, text FROM plan_ereignis WHERE projekt_id = ? AND art IN (?, ?, ?, ?) ORDER BY id",
+        (pid, ART, WEITER, WEG, WIRKUNG))]
 
 
 def _schreiben(con, pid, von, art, daten, aufgabe_id=None):
@@ -237,17 +315,298 @@ def _schreiben(con, pid, von, art, daten, aufgabe_id=None):
     return cur.lastrowid
 
 
-def setzen(con, pid, plan, nach, art, von, fertig=()):
-    """Setzt einen Haltepunkt nach den Regeln. Rückgabe: {"id", "entfernt": [ids]}."""
-    p = setzen_pruefen(plan, lesen(con, pid), nach, art, fertig)
+def setzen(con, pid, plan, nach, art, von, fertig=(), bis=None):
+    """Setzt einen Haltepunkt nach den Regeln. Rückgabe: {"id", "entfernt": [ids]}. bis: Ende einer Pause (A2561)."""
+    p = setzen_pruefen(plan, lesen(con, pid), nach, art, fertig, bis)
     for hid in p["entfernen"]:
         _schreiben(con, pid, von, WEG, {"haltepunkt": hid, "warum": "Haltepunkt für alle derselben Art"})
     aid = p["nach"].get("paket")
-    neu = _schreiben(con, pid, von, ART, {"nach": p["nach"], "art": art}, aufgabe_id=aid)
+    daten = {"nach": p["nach"], "art": art}
+    if "bis" in p:
+        daten["bis"] = p["bis"]
+    neu = _schreiben(con, pid, von, ART, daten, aufgabe_id=aid)
     return {"id": neu, "entfernt": p["entfernen"]}
 
 
+def _einer(con, pid, hid):
+    return next((h for h in haltepunkte(lesen(con, pid)) if h["id"] == hid), None)
+
+
 def weiter(con, pid, hid, von, rolle):
-    """Der Mensch hebt den Haltepunkt auf – danach ist er gelaufen."""
-    weiter_pruefen(lesen(con, pid), hid, rolle)
+    """Der Mensch hebt den Haltepunkt auf – danach ist er gelaufen. A2561: eine Pause, die dieser Haltepunkt angeschaltet hat und die
+    noch an ist, endet damit (pause.aus – das schreibt das weiter)."""
+    h = weiter_pruefen(lesen(con, pid), hid, rolle, offen=lambda fid: _fehlerweg_offen(con, pid, fid))
+    if h["art"] == "pause" and (h.get("wirkung") or {}).get("ergebnis") == "an":
+        from . import pause
+        p = pause.aktuell(con, pid)
+        if p and p.get("haltepunkt") == hid:
+            pause.aus(con, pid, von, durch=f"weiter am Haltepunkt {hid}")
+            e = _einer(con, pid, hid)
+            if e and e["weiter"]:
+                return con.execute("SELECT max(id) FROM plan_ereignis WHERE projekt_id = ? AND art = ?", (pid, WEITER)).fetchone()[0]
     return _schreiben(con, pid, von, WEITER, {"haltepunkt": hid})
+
+
+def pause_vorbei(con, pid, hid, von, durch):
+    """Von pause.aus: die Pause eines Haltepunkts ist vorbei (bis erreicht oder weiter) – der Haltepunkt ist gelaufen. Läuft in der
+    Schreib-Transaktion von pause.aus (kein eigenes BEGIN). Rückgabe: id des weiter oder None (schon gelaufen/entfernt)."""
+    h = _einer(con, pid, hid)
+    if not h or h["weiter"] or h["entfernt"]:
+        return None
+    return _schreiben(con, pid, von, WEITER, {"haltepunkt": hid, "durch": durch})
+
+
+# --- A2561: Wirkung (Backup, Volltest jetzt, Pause) ------------------------------------------------------------------------------
+
+def _wirkung(con, pid, hid, ergebnis, **mehr):
+    return _schreiben(con, pid, "AMW", WIRKUNG, dict({"haltepunkt": hid, "ergebnis": ergebnis}, **mehr))
+
+
+def _selbst_weiter(con, pid, hid, durch):
+    return _schreiben(con, pid, "AMW", WEITER, {"haltepunkt": hid, "durch": durch})
+
+
+def _sichern(con, pid):
+    """`amw sichern` (wie cmd_sichern ohne Ziel): vollständige Kopie der Datenbank, die Dokumente daneben. Rückgabe: Zielpfad."""
+    from . import db, dokumente
+    ziel = db.sichern()
+    dokumente.sichern(os.path.splitext(ziel)[0] + "-dokumente")
+    return ziel
+
+
+def _repo(con, pid):
+    from . import kern
+    repo = kern.projekt_ordner(con, pid)
+    if not repo:
+        raise HaltepunktFehler("Das Projekt hat keinen Ordner (amw projekt ordner …)")
+    return repo
+
+
+def _main_stand(con, pid):
+    from . import zurueckrollen
+    return zurueckrollen._git(_repo(con, pid), "rev-parse", "main")
+
+
+def _volltest_rechnen(con, pid):
+    """Der Nacht-Volltest jetzt: Gesamtlauf auf main mit allen Klick-Tests (wie nachtlauf.rechnen, ohne Nacht-Frist und ohne den
+    Platz der Nacht zu belegen) im eigenen Arbeitsbaum <platz_wurzel>/volltest. Rückgabe {"gruen", "sha", "rc", "lauf", "rot"};
+    rechnete er nicht (Arbeitsbaum, Lauf vorher beendet): HaltepunktFehler."""
+    from . import buendel, laufdienst, nachtlauf, zurueckrollen
+    repo = _repo(con, pid)
+    wurzel = str(zurueckrollen._einstellungen(con, pid).get("platz_wurzel") or "").strip() or os.path.dirname(os.path.abspath(repo))
+    ziel, daten = os.path.join(wurzel, "volltest"), os.path.join(wurzel, "volltest-daten")
+    os.makedirs(daten, exist_ok=True)
+    buendel.baum_auf(repo, ziel, daten, "main")
+    sha = buendel._git(ziel, daten, "rev-parse", "HEAD")[1].strip()
+    rc, lid, grund = buendel.gesamtlauf_rechnen(con, pid, ziel, sha, f"Volltest jetzt (Haltepunkt) main@{sha[:8]}", None, klick_basis=None)
+    if grund or rc is None:
+        raise HaltepunktFehler(grund or "Volltest ohne Ergebnis")
+    rot = []
+    if rc != 0 and lid:
+        l = con.execute("SELECT * FROM lauf WHERE id = ?", (lid,)).fetchone()
+        try:
+            with open(laufdienst.ergebnis_pfad(l), encoding="utf-8", errors="replace") as f:
+                rot = [r["modul"] for r in nachtlauf.rote_module(f.read())]
+        except OSError:
+            pass
+    return {"gruen": rc == 0, "sha": sha, "rc": rc, "lauf": lid, "rot": rot}
+
+
+def _letzter_gruener(con, pid, rot):
+    """Der jüngste grüne Stand vor `rot`: grüner Nacht-Volltest (klick_nacht rc 0) oder grüner Volltest eines Haltepunkts – sonst der
+    Versions-Tag vor `rot`. None, wenn es keinen gibt."""
+    from . import nachtlauf, zurueckrollen
+    kandidaten = [(e["id"], e["sha"]) for e in nachtlauf._ereignisse(con, pid) if e.get("rc") == 0 and e.get("sha")]
+    for i, t in con.execute("SELECT id, text FROM plan_ereignis WHERE projekt_id = ? AND art = ?", (pid, WIRKUNG)):
+        d = _daten({"text": t})
+        if d.get("ergebnis") == "gruen" and d.get("sha"):
+            kandidaten.append((i, d["sha"]))
+    kandidaten = [k for k in kandidaten if k[1] != rot]
+    if kandidaten:
+        return max(kandidaten)[1]
+    try:
+        tag = zurueckrollen._git(_repo(con, pid), "describe", "--tags", "--abbrev=0", "--match", "v[0-9]*", f"{rot}^")
+        return zurueckrollen._git(_repo(con, pid), "rev-list", "-n", "1", tag)
+    except Exception:                                    # noqa: BLE001 – kein Tag davor: ohne Bisect
+        return None
+
+
+def _fehlerweg(con, pid, sha, rote):
+    """Rot → Fehlerweg (A2463, TH188): Bisect über die Versions-Tags seit dem letzten grünen Stand, dann Meldung mit Frist bzw. sofort
+    zurück. Rückgabe (Ergebnis von zurueckrollen, id des Fehlerweg-Ereignisses oder None)."""
+    from . import zurueckrollen
+    repo = _repo(con, pid)
+    vorher = con.execute("SELECT max(id) FROM plan_ereignis WHERE projekt_id = ? AND art = ?", (pid, zurueckrollen.ART)).fetchone()[0]
+    gruen = _letzter_gruener(con, pid, sha)
+    if gruen:
+        r = zurueckrollen.nacht_rot(con, pid, repo, gruen, sha, rote)
+    else:
+        r = zurueckrollen.fehler(con, pid, repo, zurueckrollen.version_von_stand(repo, sha) or sha[:8], sha, [],
+                                 f"Volltest jetzt rot ({', '.join(rote) or '–'})", "nacht")
+    fid = con.execute("SELECT max(id) FROM plan_ereignis WHERE projekt_id = ? AND art = ?", (pid, zurueckrollen.ART)).fetchone()[0]
+    return r, (fid if fid != vorher and r.get("status") in ("frist", "zurueck") else None)
+
+
+def _fehlerweg_daten(con, pid, fid):
+    r = con.execute("SELECT text FROM plan_ereignis WHERE id = ? AND projekt_id = ?", (fid, pid)).fetchone()
+    return _daten({"text": r[0]}) if r else None
+
+
+def _fehlerweg_offen(con, pid, fid):
+    """Hält der Fehlerweg den roten Volltest noch? Nein, wenn es ihn nicht (mehr) gibt oder das Zurücknehmen scheiterte."""
+    d = _fehlerweg_daten(con, pid, fid)
+    return bool(d) and not d.get("fehler")
+
+
+def zurueckgerollt(con, pid, fid):
+    """Sind alle Pakete des Fehlerwegs zurückgenommen? Rückgabe: Versionen (Liste, nicht leer) oder None."""
+    d = _fehlerweg_daten(con, pid, fid)
+    if not d or not d.get("commits"):
+        return None
+    if {int(n) for n in d["commits"]} <= {int(n) for n in d.get("zurueck") or []}:
+        return d.get("versionen") or ["?"]
+    return None
+
+
+def volltest_ergebnis(con, pid, hid, e):
+    """Ergebnis eines Volltests (dict von _volltest_rechnen) eintragen: grün → hebt sich selbst auf; rot → Fehlerweg (nur beim ersten
+    Rot des Haltepunkts), Haltepunkt rot. Rückgabe: Zeile fürs Protokoll."""
+    h = _einer(con, pid, hid)
+    if not h or h["weiter"] or h["entfernt"]:
+        return f"Haltepunkt {hid}: Volltest fertig, Haltepunkt schon aufgehoben"
+    if e["gruen"]:
+        _wirkung(con, pid, hid, "gruen", sha=e.get("sha"), lauf=e.get("lauf"), text=f"grün auf main@{(e.get('sha') or '')[:8]}")
+        _selbst_weiter(con, pid, hid, "Volltest grün" if not (h.get("wirkung") or {}).get("fehlerweg") else "Volltest grün – behoben")
+        return f"Haltepunkt {hid}: Volltest grün – aufgehoben"
+    rote = list(e.get("rot") or [])
+    text = f"main@{(e.get('sha') or '')[:8]} rc {e.get('rc')}" + (f": {', '.join(rote)}" if rote else "")
+    fid = _alter_fehlerweg(con, pid, hid)
+    status = None
+    if fid is None:
+        r, fid = _fehlerweg(con, pid, e.get("sha"), rote)
+        status = r.get("status")
+    _wirkung(con, pid, hid, "rot", sha=e.get("sha"), lauf=e.get("lauf"), rot=rote, text=text, fehlerweg=fid)
+    if fid and zurueckgerollt(con, pid, fid):            # sofort_zurueck = an: gleich zurückgerollt
+        _selbst_weiter(con, pid, hid, f"zurückgerollt ({', '.join(zurueckgerollt(con, pid, fid))})")
+        return f"Haltepunkt {hid}: Volltest rot – zurückgerollt, aufgehoben"
+    return f"Haltepunkt {hid}: Volltest rot ({text})" + (f" – Fehlerweg {status}" if status else "")
+
+
+def _alter_fehlerweg(con, pid, hid):
+    """Der Fehlerweg eines früheren Rot desselben Haltepunkts (ein neues Rot nach einem Reparaturversuch startet keinen zweiten)."""
+    for i, t in con.execute("SELECT id, text FROM plan_ereignis WHERE projekt_id = ? AND art = ? ORDER BY id DESC", (pid, WIRKUNG)):
+        d = _daten({"text": t})
+        if d.get("haltepunkt") == hid and d.get("fehlerweg"):
+            return d["fehlerweg"]
+    return None
+
+
+def _volltest_starten(con, pid, h, pfad=None):
+    """Volltest anstoßen: Wirkung „laeuft“, dann rechnen – mit pfad in einem eigenen Faden (die Dienst-Runde wartet nie), sonst gleich."""
+    hid = h["id"]
+    _wirkung(con, pid, hid, "laeuft", fehlerweg=(h.get("wirkung") or {}).get("fehlerweg"))
+
+    def rechnen(c):
+        try:
+            e = _volltest_rechnen(c, pid)
+        except Exception as x:                           # noqa: BLE001 – rechnete nicht: rot ohne Fehlerweg, der Mensch sieht warum
+            _wirkung(c, pid, hid, "rot", text=f"lief nicht: {type(x).__name__}: {x}"[:300], fehlerweg=_alter_fehlerweg(c, pid, hid),
+                     sha=_stand_oder_none(c, pid))
+            return f"Haltepunkt {hid}: Volltest lief nicht ({x})"
+        return volltest_ergebnis(c, pid, hid, e)
+
+    if not pfad:
+        return rechnen(con)
+
+    def faden():
+        import logging
+        from . import db
+        c = db.verbinde(pfad)
+        try:
+            logging.getLogger("amw.dienst").info("%s", rechnen(c))
+        except Exception as x:                           # noqa: BLE001
+            logging.getLogger("amw.dienst").warning("Haltepunkt %s, Volltest: %s: %s", hid, type(x).__name__, x)
+        finally:
+            c.close()
+    _FAEDEN[hid] = threading.Thread(target=faden, name=f"haltepunkt-volltest-{hid}", daemon=True)
+    _FAEDEN[hid].start()
+    return f"Haltepunkt {hid}: Volltest gestartet"
+
+
+def _stand_oder_none(con, pid):
+    try:
+        return _main_stand(con, pid)
+    except Exception:                                    # noqa: BLE001
+        return None
+
+
+def _rechnet(hid):
+    f = _FAEDEN.get(hid)
+    return bool(f and f.is_alive())
+
+
+def _backup(con, pid, h):
+    try:
+        ziel = _sichern(con, pid)
+    except Exception as x:                               # noqa: BLE001 – rot mit Grund, der Haltepunkt bleibt stehen
+        _wirkung(con, pid, h["id"], "rot", text=f"{type(x).__name__}: {x}"[:300])
+        return f"Haltepunkt {h['id']}: Backup rot ({x})"
+    _wirkung(con, pid, h["id"], "gruen", ziel=ziel, text=f"gesichert: {ziel}")
+    _selbst_weiter(con, pid, h["id"], "Backup grün")
+    return f"Haltepunkt {h['id']}: Backup grün ({ziel}) – aufgehoben"
+
+
+def _pause(con, pid, h, jetzt=None):
+    """Pause für alles über pause.py mit dem Ende des Haltepunkts (ab jetzt). Ist schon eine Pause an, wartet er auf die nächste Runde."""
+    from . import kern, pause
+    if pause.aktuell(con, pid):
+        return None
+    bis = bis_iso(h.get("bis"), jetzt)
+    if bis <= (jetzt or _jetzt_dt()).strftime("%Y-%m-%dT%H:%M:%SZ"):
+        _selbst_weiter(con, pid, h["id"], f"Ende {bis[11:16]} UTC schon vorbei")
+        return f"Haltepunkt {h['id']}: Pause – Ende schon vorbei, aufgehoben"
+    von = h.get("von") if h.get("von") and kern.ist_lead(con, pid, h["von"]) else (kern.lead(con, pid) or kern.ENTWICKLER)
+    wo = f"Zeile {h['stelle'][1]}" if h["stelle"][0] == "zeile" else f"A{h['stelle'][1]}"
+    pause.an(con, pid, von, bis=bis, grund=f"Haltepunkt: Pause hinter {wo}", haltepunkt=h["id"])
+    _wirkung(con, pid, h["id"], "an", bis=bis)
+    return f"Haltepunkt {h['id']}: Pause an bis {bis[11:16]} UTC"
+
+
+def wirken(con, pid, plan, fertig=(), pfad=None, jetzt=None):
+    """Vom Dienst je Runde und Projekt: erreichte Haltepunkte mit Wirkung tun ihre Arbeit.
+      backup   – erreicht, noch nicht gesichert → sichern (grün: aufgehoben, rot: bleibt rot),
+      volltest – erreicht → Volltest (pfad: im Faden); rot → zurückgerollt? aufgehoben; main weiter? neuer Volltest (grün: behoben),
+      pause    – erreicht → pause.an mit bis; ist die Pause schon vorbei, ohne dass pause.aus es vermerkte → gelaufen.
+    Rückgabe: Zeilen fürs Protokoll."""
+    from . import pause
+    aus = []
+    for h in zustaende(plan, lesen(con, pid), fertig):
+        if h["art"] not in WIRKUNGEN or h["zustand"] not in (ERREICHT, ROT):
+            continue
+        w = h.get("wirkung") or {}
+        z = None
+        if h["art"] == "backup" and not w:
+            z = _backup(con, pid, h)
+        elif h["art"] == "volltest":
+            if h["zustand"] == ERREICHT and (not w or w.get("ergebnis") == "laeuft" and not _rechnet(h["id"])):
+                z = _volltest_starten(con, pid, h, pfad)
+            elif h["zustand"] == ROT and not _rechnet(h["id"]):
+                versionen = zurueckgerollt(con, pid, w["fehlerweg"]) if w.get("fehlerweg") else None
+                if versionen:
+                    _selbst_weiter(con, pid, h["id"], f"zurückgerollt ({', '.join(versionen)})")
+                    z = f"Haltepunkt {h['id']}: Volltest rot – zurückgerollt, aufgehoben"
+                else:
+                    stand = _stand_oder_none(con, pid)
+                    if stand and stand != w.get("sha"):  # main ist weiter (Reparatur?) – neuer Volltest
+                        z = _volltest_starten(con, pid, h, pfad)
+        elif h["art"] == "pause":
+            if not w:
+                z = _pause(con, pid, h, jetzt)
+            elif w.get("ergebnis") == "an":
+                p = pause.aktuell(con, pid)
+                if not p or p.get("haltepunkt") != h["id"]:
+                    _selbst_weiter(con, pid, h["id"], "Pause vorbei")
+                    z = f"Haltepunkt {h['id']}: Pause vorbei – aufgehoben"
+        if z:
+            aus.append(z)
+    return aus
