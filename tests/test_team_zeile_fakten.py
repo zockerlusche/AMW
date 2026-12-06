@@ -152,6 +152,8 @@ class Anzeige(Rundgang):
         self.assertNotEqual(st.get("paket"), "A2526", st)
         self.assertNotIn("A2526", json.dumps(st, ensure_ascii=False), st)
         self.assertEqual(st["s"], self.tab.js("t('lt_s_frei')"))
+        st = self.status(a, {"pakete": {"A2526": {"status": "fertig"}}})               # auch wenn es doch in den Daten steht
+        self.assertNotEqual(st.get("paket"), "A2526", st)
         st = self.status(a, {"pakete": {"A2526": {"status": "laeuft"}}})               # offen: wie bisher mit Bezug
         self.assertEqual((st["s"], st.get("paket")), (self.tab.js("t('lt_s_programmiert')"), "A2526"))
 

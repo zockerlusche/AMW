@@ -261,7 +261,7 @@ class Seite(Rundgang):
         self.groesse("pc")
         self.oeffnen("start", FERTIG)
         x = {"halt": False, "wartend": [], "team": {"laeufe": [], "ruhe_min": 15,
-                                                   "pakete": {"A2376": {"bezug": "M23 › TH163 › A2376", "status": "fertig"}}}}
+                                                   "pakete": {"A2376": {"bezug": "M23 › TH163 › A2376", "status": "laeuft"}}}}   # A2533: offen – ein fertiges zählt nicht
         ag = {"kennung": "CCamw", "zustand": "aktiv", "ereignis": "arbeitet", "aktiv_arbeitet": True, "gerade_aufgabe": 2387, "gerade_geparkt": True,
               "gerade": "A2387 · Nachtrag", "gerade_veraltet": True, "taetigkeit": "A2376 · Arbeitsordner fertiger Pakete wegräumen"}
         st = self.tab.js(f"lsTeamStatus({json.dumps(ag)}, {json.dumps(x)})")
