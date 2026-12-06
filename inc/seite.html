@@ -10978,10 +10978,18 @@ function lsPaketZustand(p, a) {
   const imTest = a?.offen && (a.kette || []).some(s => s.schritt === "zusammengesetzt" && (s.aufgaben || []).includes(nr));
   if (imTest) return t("lp_im_gesamttest");
   if (lf) return t(lf.status === "laeuft" ? "lt_s_testlauf" : "lt_s_wartet_test");          /* A2433 Punkt 3: ohne L-Nummer */
-  if (p.wartet_mensch) return t("lp_wartet_dich");
+  if (p.wartet_mensch) return p.wartet_frage ? el("a", { class: "verweis", onclick: () => lsFrageOeffnen(p.wartet_frage) }, t("lp_wartet_dich"))   /* A2420 */
+    : t("lp_wartet_dich");
   if (p.gesperrt) return p.gesperrt.bis ? t("lp_gesperrt_bis", { n: p.gesperrt.regel, x: lsUhr(p.gesperrt.bis) }) : t("lp_gesperrt", { n: p.gesperrt.regel });   /* A2217: Wächter */
   if (p.wartet_grund) return /^A\d+$/.test(p.wartet_grund) ? t("lp_nach", { a: p.wartet_grund }) : t("lst_wartet_auf", { x: lsWorauf([p.wartet_grund]) });
   return p.wer && p.wer !== "Headless" ? t("lst_wartet_auf", { x: p.wer }) : t("lp_naechster");   /* sein Agent ist noch beschäftigt */
+}
+/* A2420 (B29): „wartet auf dich“ öffnet die offene Frage (z. B. die Mockup-Abnahme) mit ihren Knöpfen; fehlt sie, die Seite Für dich. */
+async function lsFrageOeffnen(nr) {
+  let liste; try { liste = await holen("/api/fragen"); } catch (x) { toast(fehlerSatz(x), true); return; }
+  const f = (liste || []).find(x => x.id === nr);
+  if (!f) return zeige("fragen");
+  dialog(f.kurz, frageKarte(f));
 }
 function lsPaketSatz(nummer, titel, a, n) {
   const satz = a?.saetze?.[nummer];
