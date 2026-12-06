@@ -452,7 +452,7 @@ function pwGrob(d) {
   else {
     /* A2408 (Mockup D2844, B27 b–d): je Meilenstein eine Zeile – „passt“ (Einzelfreigabe) oder „ändern …“ (Hinweis an den Planer mit
        Bezug, dann neue Fassung); die Fragen des Planers stehen an ihrer Zeile. Nur die neueste offene Fassung hat Knöpfe. */
-    const offenF = !API && !g.angenommen && !g.laeuft && neueste;
+    const offenF = darfFreigeben() && !g.angenommen && !g.laeuft && neueste;
     teile.push(el("div", { class: "pjw-liste pjw-ms-liste" }, f.meilensteine.map(m => {
       const k = m.schluessel, mk = markiert(m.titel), passt = (f.passt || []).includes(k);
       const fragen = f.fragen.map((q, i) => [q, i]).filter(([q]) => pwFrageMs(f, q) === k);
@@ -468,7 +468,7 @@ function pwGrob(d) {
           const x = fd.value.trim(); if (!x) { fd.focus(); return; } zustand.pwAendern = null;
           pwTun("/api/projektweg/ueberarbeiten", { plan: "grob", text: x, zu: k }, t("pjw_ok_ueberarbeiten")); } }, t("pjw_ms_an_planer"))));
       }
-      const antwortbar = !API && (offenF || f.angenommen);   /* A2513 Punkt 8 (Marcel 14:46): auch nach dem Ja – offene Fragen warten auf dich */
+      const antwortbar = darfFreigeben() && (offenF || f.angenommen);   /* A2513 Punkt 8 (Marcel 14:46): auch nach dem Ja – offene Fragen warten auf dich */
       for (const [q, i] of fragen) {
         /* A2513 Punkt 8 (TL #41683/#41684): offen und beantwortet klar getrennt – beantwortet (an der Zeile oder unter „Fragen“) steht
            abgesetzt mit Antwort und Datum; „ändern“ zeigt die Optionen mit Warnung, was die Änderung trifft, und fragt vor dem Senden. */
@@ -514,7 +514,7 @@ function pwGrob(d) {
   /* A2519: fester Platz (leer = unsichtbar) – kommt ein Hinweis dazu, rutscht im stillen Tausch nichts dahinter (Feld, Knöpfe) */
   teile.push(el("div", { class: "pjw-hinweise-platz" }, offen.length ? el("div", { class: "pjw-hinweise" }, el("div", { class: "pjw-lbl" }, t("pjw_hinweise")),
     offen.map(h => el("div", {}, h.bezug ? el("b", {}, h.bezug + ": ") : null, h.text, el("span", { class: "sehrleise" }, ` · ${h.von === "Entwickler" ? t("du") : h.von}`)))) : null));
-  if (!API && !g.angenommen && !g.laeuft && neueste) {
+  if (darfFreigeben() && !g.angenommen && !g.laeuft && neueste) {   /* A2224: online für System-Admins */
     teile.push(pwHinweisFeld(t("pjw_hinweis_ph")));
     if (!f.fehler) {                                                     /* A2408 (B27 c, B28 h): erst nach dem Durchsprechen, mit „danach …“ */
       const n = f.meilensteine.length - (f.passt || []).length, q = f.fragen.filter((x, i) => !(f.antworten || {})[String(i)]).length;
@@ -532,7 +532,7 @@ function pwGrob(d) {
 function pwFein(d) {
   const f = d.fein, teile = [];
   const offenerPlan = pwFeinOffen(d), lead = f.lead_klaert;
-  const planWartet = !API && !!offenerPlan && !(offenerPlan.fehler && lead);                         /* eine Hauptaktion je Ansicht (TH156, TL #32217): zuerst der Plan */
+  const planWartet = darfFreigeben() && !!offenerPlan && !(offenerPlan.fehler && lead);                         /* eine Hauptaktion je Ansicht (TH156, TL #32217): zuerst der Plan */
   const od = pwDeltaOffen(f);                                                                          /* A2118: zurückgestellte zuletzt */
   [...od, ...f.delta.filter(x => x.wartet)].forEach((x, i) => teile.push(pwDeltaKarte(x, od.length === 1 && x === od[0] && !planWartet, !planWartet && x === od[0])));   /* A2065: Karten statt Textwand */
   f.delta_fehler.forEach((x, i) => teile.push(pwDeltaFehler(x, !lead && !planWartet && !od.length && i === 0, lead)));   /* A2076 */
@@ -603,16 +603,17 @@ function pwFeinZeile(d, m, auf, lead, od) {
     return pwKnopf(t("pjw_ms_an_planer"), () => { const x = pwHinweisText(); if (!x) { toast(t("pjw_text_fehlt"), true); return; } zustand.pwAendern = null;
       pwTun("/api/meilenstein/fein-neu", { bogen: m.bogen, hinweis: x }, t("pjw_ok_ueberarbeiten")); }, haupt);
   };
-  if (!API && m.fehler) teile.push(pwHandlungen(aendern(t("pjw_f_fehler_ph"), !lead && !od.length)));   /* A2056: abgelehnter Feinplan → mit Hinweis neu */
-  else if (!API && (!m.frei || m.delta_start) && !m.laeuft && m.pakete.length && m.status === "geplant") {
+  if (darfFreigeben() && m.fehler) teile.push(pwHandlungen(aendern(t("pjw_f_fehler_ph"), !lead && !od.length)));   /* A2056: abgelehnter Feinplan → mit Hinweis neu */
+  else if (darfFreigeben() && (!m.frei || m.delta_start) && !m.laeuft && m.pakete.length && m.status === "geplant") {
     const ja = m.delta_start                                            /* A2080 (5): aus einer freigegebenen Änderung – grob und fein frei, starten */
       ? pwKnopf(t("pjw_delta_nachholen", { n: m.nr, t: kennung("TH", m.delta_start.thema) }), () => pwTun("/api/projektweg/delta-starten", { bogen: m.bogen }, t("pjw_ok_plan")), true)
       : m.ms_frei ? pwKnopf(t("pjw_plan_starten", { n: m.nr }), () => pwTun("/api/meilenstein/plan-starten", { bogen: m.bogen }, t("pjw_ok_plan")), true)
       /* A2569 (6, TL #41374): der Meilenstein selbst ist noch nicht frei – ein Klick gibt Meilenstein und Plan frei und startet (A2353) */
       : pwKnopf(t("pjw_ms_plan_starten", { n: m.nr }), () => pwTun("/api/meilenstein/ms-starten", { bogen: m.bogen }, t("fd_ms_ok", { m: pwM(m) })), true);
     teile.push(pwHandlungen(ja, m.delta_start ? null : aendern(t("pjw_f_hinweis_ph"), false)));
-  } else if (!API && m.frei && !m.laeuft && m.pakete.length && m.status === "geplant")   /* A2389: Plan frei, noch nicht gestartet – der Start (A2353) */
+  } else if (darfFreigeben() && m.frei && !m.laeuft && m.pakete.length && m.status === "geplant")   /* A2389: Plan frei, noch nicht gestartet – der Start (A2353) */
     teile.push(pwHandlungen(pwKnopf(t("pjw_ms_starten", { n: m.nr }), () => pwTun("/api/meilenstein/ms-starten", { bogen: m.bogen }, t("fd_ms_ok", { m: pwM(m) })), true)));
+  else if (!darfFreigeben() && !m.laeuft && m.pakete.length && m.status === "geplant") teile.push(nurAdminOnline("div"));   /* A2224: statt des Knopfs */
   teile.push(pwMsVerwerfen(m));                                                                         /* A2569 (7) */
   return el("section", { class: "pjw-fein-ms auf", "data-bogen": m.bogen }, kopf, el("div", { class: "pjw-fein-inhalt" }, ...teile.filter(Boolean)));
 }
@@ -623,7 +624,7 @@ function pwDeltaFehler(x, haupt, lead) {
     el("div", { class: "pjw-kopf" }, el("h3", {}, t("pjw_delta", { x: `${kennung("TH", x.thema)} ${x.name}` })), lead ? pwStatus(t("pjw_lead_klaert", { x: lead })) : pwStatus(t("pjw_wartet_dich"), "dran")),
     el("div", { class: "pjw-fehler" + (lead ? " ruhig" : "") }, el("b", {}, t(x.teilweise ? "pjw_delta_teilweise" : "pjw_delta_fehler")), el("ul", {}, x.gruende.slice(0, 8).map(g => el("li", {}, t("pjw_fx_" + g.art, g.x))))));
   if (x.hinweise.length) karte.append(el("div", { class: "pjw-hinweise" }, el("div", { class: "pjw-lbl" }, t("pjw_hinweise")), x.hinweise.map(h => el("div", {}, h.text))));
-  if (API) return karte;
+  if (!darfFreigeben()) return karte;                                              /* A2224: online für System-Admins */
   const id = "pjw-hwd-" + x.thema;
   karte.append(pwHinweisFeld(t("pjw_delta_fehler_ph"), id),
     pwHandlungen(pwKnopf(t("pjw_ueberarbeiten"), () => { const h = pwHinweisText(id); if (!h && !x.hinweise.length) { toast(t("pjw_text_fehlt"), true); return; }
@@ -640,7 +641,7 @@ function pwDeltaKnopfText(thema, ja) {
 const pwDeltaOk = ja => t(ja.startet ? "pjw_ok_delta_start" : "pjw_ok_delta");
 /* A2118: ein zurückgestellter Entwurf zeigt den Grund statt des Knopfs; der Mensch darf ihn hinter einem Klick, mit Rückfrage, doch freigeben. */
 const pwZurueckgestellt = (w, tun) => el("details", { class: "pjw-wartet" }, el("summary", {}, t("pjw_wartet_grund", { x: w.grund })),
-  API ? el("div", { class: "leise" }, t("pm_nur_pc")) : el("button", { class: "klein-knopf", type: "button", "data-h": "trotzdem",
+  !darfFreigeben() ? nurAdminOnline("div") : el("button", { class: "klein-knopf", type: "button", "data-h": "trotzdem",
     onclick: async () => { if (await rueckfrage(t("pjw_wartet_frage", { x: w.grund }), { ja: t("pjw_trotzdem_frei") })) tun(); } }, t("pjw_trotzdem_frei")));   /* A2146 */
 const pwDeltaOffen = f => f.delta.filter(x => !x.wartet);
 function pwDeltaKarte(x, einzig, haupt) {
@@ -665,7 +666,7 @@ function pwDeltaKarte(x, einzig, haupt) {
   if (x.wer && x.wer.length) karte.append(el("div", { class: "leise" }, t("pjw_delta_wer", { x: x.wer.join(", ") })));   /* A2080 (2) */
   const frei = () => pwTun("/api/meilenstein/plan-ja", { thema: x.thema, eid: x.eid }, pwDeltaOk(x.ja));
   if (x.wartet) { karte.append(pwZurueckgestellt(x.wartet, frei)); return karte; }                     /* A2118 */
-  if (API) { karte.append(el("div", { class: "leise pjw-nur-pc" }, t("pm_nur_pc"))); return karte; }
+  if (!darfFreigeben()) { karte.append(nurAdminOnline("div")); return karte; }                  /* A2224 */
   const ja = pwKnopf(pwDeltaKnopfText(x.thema, x.ja), frei, haupt);
   if (einzig) pwHaupt = ja;
   else karte.append(pwHandlungen(ja));
@@ -750,18 +751,18 @@ function pwAbschlussKarte(x, einzig, haupt) {
   const vorbehalte = p ? p.vorbehalte.map(pwVorbehalt) : [], unpruefbar = x.lage === "nicht_pruefbar";
   if (p && p.alt) karte.append(el("div", { class: "leise pjw-a-alt" }, t("pjw_a_alt_" + p.alt)));
   if (vorbehalte.length) karte.append(el("div", { class: "pjw-vorbehalte" + (x.bei_dir ? "" : " ruhig") }, el("div", { class: "pjw-lbl" }, t("pjw_vorbehalte")), el("ul", {}, vorbehalte.map(v => el("li", {}, v)))));
-  if (API) return karte;
+  if (!darfFreigeben()) { if (x.bei_dir && x.bereit && !x.frei) karte.append(nurAdminOnline("div")); return karte; }   /* A2224: statt des Knopfs */
   const abnehmen = () => pwTun("/api/meilenstein/freigeben", { bogen: x.bogen, art: "abschluss" }, t("pjw_ok_abgenommen"));
   const fragen = pwDagegen(x.lage, x.lage_zaehlt, p?.vorbehalte, p?.alt) || [];
   /* Die Handlung dieser Karte: abnehmen (Prüfliste vollständig) – oder die Prüfung nachholen (A2064, TL #32217: Meilensteine,
      die vor A2029 bereit wurden, bekommen sie nie von selbst). Hauptknopf nur auf der ersten Karte (eine Hauptaktion je Ansicht). */
   const handlung = abnehmbar && !fragen.length ? pwKnopf(t("pjw_abnehmen_m", { m: pwM(x) }), abnehmen, haupt)
     : abnehmbar ? pwKnopf(t("pjw_trotzdem"), pwTrotzdem(fragen, abnehmen), haupt && x.bei_dir)
-    : (!p || p.fehler) && !x.pruefung_laeuft && x.lage !== "auslieferung" ? pwKnopf(t(p ? "pjw_a_erneut" : "pjw_a_starten"),       // A2072: nach einem Fehler erneut
+    : !API && (!p || p.fehler) && !x.pruefung_laeuft && x.lage !== "auslieferung" ? pwKnopf(   /* A2224: die Prüfung nachholen bleibt am PC */t(p ? "pjw_a_erneut" : "pjw_a_starten"),       // A2072: nach einem Fehler erneut
         () => pwTun("/api/projektweg/pruefung-starten", { bogen: x.bogen }, t("pjw_ok_pruefung")), haupt && x.bei_dir) : null;
   if (!abnehmbar) karte.append(el("div", { class: "leise pjw-a-lage" }, !x.bei_dir ? pwLageLang(x)
-    : !p ? (x.pruefung_laeuft ? t("pjw_a_laeuft_lang") : t("pjw_a_ohne_lang"))
-    : p.fehler ? t("pjw_a_pruefer_fehler") : x.lage === "nicht_erfuellt" ? t("pjw_a_nicht_erfuellt") : unpruefbar ? t("pjw_ll_nicht_pruefbar_du") : t("pjw_bericht_kommt")));
+    : !p ? (x.pruefung_laeuft ? t("pjw_a_laeuft_lang") : t(API ? "pjw_a_ohne_lang_online" : "pjw_a_ohne_lang"))   /* A2224: die Prüfung startet nur am PC */
+    : p.fehler ? t(API ? "pjw_a_pruefer_fehler_online" : "pjw_a_pruefer_fehler") : x.lage === "nicht_erfuellt" ? t("pjw_a_nicht_erfuellt") : unpruefbar ? t("pjw_ll_nicht_pruefbar_du") : t("pjw_bericht_kommt")));
   const trotzdem = !abnehmbar && x.lage_zaehlt && fragen.length && x.bericht ? pwKnopf(t("pjw_trotzdem"), pwTrotzdem(fragen, abnehmen)) : null;   /* verboten ist es nicht */
   einzig = einzig && x.bei_dir && !(abnehmbar && (fragen.length || !test.befehl));   /* A2088: Vorbehalt und „kein Gesamttest“ stehen über dem Knopf */                                       /* oben steht nur, was der Mensch tun soll */
   if (handlung && einzig) pwHaupt = handlung;
@@ -821,7 +822,7 @@ function pwFensterZeichnen() {
 function pwFensterBauen() {
   const w = zustand.pwFenster, d = zustand.pwDaten; if (!w || !d || zustand.sicht !== "projektweg") return null;
   let titel = "", felder = [], hinweis = null, parkKnopf = null;
-  const grobOffen = !API && d.grob.fassungen.length && !d.grob.angenommen && !d.grob.laeuft;
+  const grobOffen = darfFreigeben() && d.grob.fassungen.length && !d.grob.angenommen && !d.grob.laeuft;
   if (w.art === "thema") {
     const x = d.konzept.themen.find(y => y.id === w.id) || { id: w.id, name: "" };
     const f = d.grob.fassungen.find(y => y.fassung === (zustand.pwFassung ?? d.grob.angenommen?.fassung)) || d.grob.fassungen.at(-1);
@@ -845,7 +846,7 @@ function pwFensterBauen() {
     felder = [[t("pjw_status"), t("pjw_p_" + (["laeuft", "fertig", "blockiert", "wartet"].includes(p.status) ? p.status : "offen"))], [t("pjw_wer"), p.wer],
       [t("pjw_modell"), [p.modell, p.effort].filter(Boolean).join(" · ") || "–"], [t("pjw_groesse"), p.groesse || "–"], [t("pjw_dateien"), p.dateibereich || "–"],
       [t("pjw_abnahme"), p.pruefbefehl || "–"], [t("pjw_nach_k"), p.nach.length ? p.nach.map(titelVon).join(" · ") : "–"], [t("pjw_auftrag"), p.auftrag_mehr ? pwAuftragMehr(p) : p.auftrag || "–"]];
-    if (!API && !ms.frei && !ms.laeuft) hinweis = { bogen: ms.bogen, zu: `A${p.id}` };
+    if (darfFreigeben() && !ms.frei && !ms.laeuft) hinweis = { bogen: ms.bogen, zu: `A${p.id}` };
     if (!["fertig", "verworfen"].includes(p.status)) parkKnopf = egParkKnopf(p, p.geparkt);          /* A2436 */
   }
   else if (w.art === "bogen") {                                          /* A2520 (3, TL #41445): der Meilenstein als Ganzes – Ziel, Themen, Pakete, Stand */
@@ -1023,7 +1024,7 @@ async function sichtProjektweg() {
   if (zustand.pwSicht != null && zustand.pwSicht !== zustand.pwSichtAlt) zustand.pwAuf = [zustand.pwSicht];   /* Sprung (Fragen, Zahl am Menü, alte Adresse): genau dieser Schritt ist offen */
   zustand.pwSichtAlt = zustand.pwSicht;
   const stand = JSON.stringify([d, zustand.start?.zur_abnahme || [], zustand.start?.pw_dich || {}, zustand.pwAuf, zustand.pwMs, zustand.pwUms, zustand.pwGesucht,
-    zustand.pwFassung, zustand.pwWie, zustand.pwLaufZu, zustand.pwVerlaufAlle, sprache]);
+    zustand.pwFassung, zustand.pwWie, zustand.pwLaufZu, zustand.pwVerlaufAlle, sprache, darfFreigeben()]);   /* A2224: andere Rolle online → neu zeichnen */
   if (stand === pwStand && document.querySelector("#inhalt .pjw-seite")) { pwNachsehen(d); return; }
   pwStand = stand;
   const m = rahmen(t("n_projektweg"));

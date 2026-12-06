@@ -836,8 +836,12 @@ function benutzer_liste_online(?array $ich, array $verzeichnis): array {
 }
 
 /** Klasse einer Eingabe wie amw/benutzer.py klasse(). */
+/** A2224: Plan-Freigaben (wie amw/benutzer.py FREIGABE_WEGE) – gehen online über den Briefkasten, nur für System-Admins. */
+const FREIGABE_WEGE = ['/api/meilenstein/freigeben', '/api/meilenstein/zurueck', '/api/meilenstein/plan-starten', '/api/meilenstein/ms-starten', '/api/meilenstein/fein-neu', '/api/meilenstein/nacharbeit', '/api/meilenstein/plan-ja', '/api/meilenstein/aenderung-ja', '/api/meilenstein/aenderung-verwerfen', '/api/projektweg/grob-freigeben', '/api/projektweg/ms-passt', '/api/projektweg/frage-antwort', '/api/projektweg/delta-starten', '/api/projektweg/hinweis', '/api/projektweg/ueberarbeiten', '/api/bogen/abnehmen'];
+
 function eingabe_klasse(string $pfad): string {
     if (str_starts_with($pfad, '/api/benutzer')) return 'benutzer';
+    if (in_array($pfad, FREIGABE_WEGE, true)) return 'freigabe';       // A2224: Plan-Freigaben – online nur System-Admin
     if (in_array($pfad, ['/api/einstellungen/projekt', '/api/einstellungen/agent', '/api/regelwerk/uebernehmen'], true)) return 'projekt';
     if (str_starts_with($pfad, '/api/einstellungen/') || in_array($pfad, ['/api/archivieren', '/api/push/probe', '/api/projekt/neu', '/api/lauf/vorziehen', '/api/mcp/schluessel',
             '/api/agent/entfernen', '/api/agent/wiederaufnehmen', '/api/agent/loeschen'], true)) return 'system';
@@ -847,7 +851,7 @@ function eingabe_klasse(string $pfad): string {
 /** Reicht die Rolle für die Klasse? Ohne Rolle (wartet auf Freigabe) nie. */
 function rolle_reicht(?string $rolle, string $klasse): bool {
     $braucht = ['lesen' => 'leser', 'arbeiten' => 'bearbeiter', 'projekt' => 'projekt_admin', 'benutzer' => 'projekt_admin',
-                'system' => 'system_admin'][$klasse];
+                'system' => 'system_admin', 'freigabe' => 'system_admin'][$klasse];
     $i = array_search($rolle, BENUTZER_ROLLEN, true);
     return $i !== false && $i >= array_search($braucht, BENUTZER_ROLLEN, true);
 }

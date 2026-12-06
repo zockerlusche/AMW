@@ -3742,5 +3742,9 @@
   "alf_f_live": "live",
   "alf_f_gruen": "Review green",
   "alf_f_zeit": "planned",
-  "alf_f_nach": "after"
+  "alf_f_nach": "after",
+  "nur_admin_online": "Online for system admins only",
+  "fd_nur_admin": "Online, only a system admin may approve: {x}",
+  "pjw_a_ohne_lang_online": "You start the full test and the check against the concept on the PC; then you can accept.",
+  "pjw_a_pruefer_fehler_online": "The check against the concept failed – restart it on the PC or request rework."
 }

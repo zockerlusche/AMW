@@ -172,9 +172,9 @@ class SeiteOnline(OnlineRundgang):
         # A2216: erst, wenn der Leitstand fertig gezeichnet ist – sonst setzt sein später Abschluss die Sicht zurück (1 von 10 rot, L4236)
         self.oeffnen("start", "zustand.sicht === 'start' && document.querySelector('#inhalt .ls-kopf') && !document.getElementById('ladeanzeige')")
         self.tab.js("zustand.pwSicht = 2; zustand.pwOffen = true; void zeige('projektweg', true)")
-        self.warten("zustand.sicht === 'projektweg' && document.querySelector('.pjw-delta .pjw-nur-pc')")
-        self.assertEqual(self.tab.js("document.querySelector('.pjw-delta .pjw-nur-pc').textContent"), "freigeben am PC")
-        self.assertFalse(self.tab.js(f"!!{WEG}"))
+        # A2224 (TL #42147): online gibt der System-Admin (der Zugang des Tests) frei wie am PC – vorher stand „freigeben am PC“
+        self.warten(f"zustand.sicht === 'projektweg' && !!{WEG}")
+        self.assertFalse(self.tab.js("!!document.querySelector('.pjw-delta .pjw-nur-pc')"))
 
 
 if __name__ == "__main__":

@@ -114,6 +114,8 @@ function haltDialog() {
 /* Schirm-Schalter: frei nur am PC mit Grund (optional „spätestens zu um“), zu überall mit einem Klick */
 /* Darf diese Sitzung den Bildschirm freigeben? Am PC immer; online nur ein System-Admin (sonst nur belegen). */
 const darfFreigeben = () => !API || zustand.start?.online?.ich?.rolle === "system_admin";
+/* A2224: Plan-Freigaben gibt online nur ein System-Admin (wie den Bildschirm) – bei kleinerer Rolle steht dieser Wert statt des Knopfs */
+const nurAdminOnline = (tag = "span") => el(tag, { class: tag === "span" ? "sehrleise" : "leise pjw-nur-pc" }, t("nur_admin_online"));
 function schirmDialog(nurBis) {
   const sz = zustand.start?.schirm || { frei: 0 };
   let hg;

@@ -154,7 +154,7 @@ try {
         if ($pfad === '/api/schirm' && !empty($daten['frei']) && $ich !== null && $ich['rolle'] !== 'system_admin') {   // frei online: nur System-Admin
             antwort(403, ['fehler' => 'Bildschirm freigeben darf online nur ein System-Admin – belegen geht für alle.']);
         }
-        if (!$frage && !$parken && !in_array($pfad, ['/api/nachricht', '/api/gelesen', '/api/halt', '/api/weiter', '/api/schirm',
+        if (!$frage && !$parken && !in_array($pfad, FREIGABE_WEGE, true) && !in_array($pfad, ['/api/nachricht', '/api/gelesen', '/api/halt', '/api/weiter', '/api/schirm',
                 '/api/agent/entfernen', '/api/agent/wiederaufnehmen', '/api/agent/loeschen', '/api/nachricht/zurueckziehen', '/api/regelwerk/uebernehmen',
                 '/api/einstellungen/projekt', '/api/einstellungen/agent', '/api/einstellungen/web', '/api/benutzer/neu', '/api/benutzer/aendern',
                 '/api/plan/spec', '/api/plan/planfrei', '/api/plan/leitbild', '/api/plan/bogen', '/api/plan/risiko',

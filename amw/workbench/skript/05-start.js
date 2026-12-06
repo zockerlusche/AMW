@@ -42,7 +42,7 @@ function abnahmeZeile(b) {
     await einmalTun("abnehmen/" + b.id, async () => { const r = await schicken("/api/bogen/abnehmen", { bogen: b.id }); toast(r.text); zeige(zustand.sicht, true); }); };
   return el("div", { class: "ue-zeile ab-zeile", "data-bogen": b.id }, el("span", { class: "ref" }, `M${b.nr}`),
     el("span", { class: "ue-text" }, el("b", {}, t("ab_fertig", { x: b.titel })), " ", el("span", { class: "leise" }, t("ab_grund"))),
-    API ? el("span", { class: "sehrleise" }, t("ab_nur_pc")) : el("button", { class: "klein-knopf ue-knopf", type: "button", onclick: tun }, t("ab_knopf")));
+    !darfFreigeben() ? nurAdminOnline() : el("button", { class: "klein-knopf ue-knopf", type: "button", onclick: tun }, t("ab_knopf")));
 }
 /* A2353 (TH156 Regel 6, Marcel 01.12.): ein geplanter Meilenstein mit fertigem Plan ist EIN Eintrag „M<n> starten?“ – Ziel, Pakete und
    Kosten als Werte. „Starten“ gibt Meilenstein und Plan frei und startet ihn (ein Klick, hängt nicht an anderen Meilensteinen);
@@ -58,7 +58,7 @@ function msStartZeile(e) {
     el("span", { class: "ue-text" }, el("b", {}, t("fd_ms_starten", { m: e.id })), " ", e.titel,
       el("span", { class: "ms-start-werte leise" }, [s.ziel ? t("pjw_ziel") + ": " + (s.ziel.length > 140 ? s.ziel.slice(0, 140) + " …" : s.ziel) : null,
         t("pm_pakete_n", { n: s.pakete }), s.usd != null ? t("pm_ca", { k: pmGeld(s.usd) }) : null].filter(Boolean).join(" · "))),
-    API ? el("span", { class: "sehrleise" }, t("fd_ms_nur_pc")) : el("span", { class: "sv-knoepfe" },
+    !darfFreigeben() ? nurAdminOnline() : el("span", { class: "sv-knoepfe" },                                   /* A2224 */
       el("button", { class: "klein-knopf ue-knopf", type: "button", onclick: () => tun("/api/meilenstein/ms-starten", { bogen: s.bogen }, t("fd_ms_ok", { m: e.id })) },
         t("fd_ms_knopf")),
       el("button", { class: "klein-knopf", type: "button", onclick: zurueck }, t("fd_ms_zurueck"))));
@@ -118,8 +118,8 @@ function fdWeg(e) {
     : [t("n_projektweg"), t("pjw_s_fein"), e.id, e.art === "plan" ? t("pjw_plan_starten", { n: String(e.id).replace(/^M/, "") }) : t("fd_art_" + e.art)];
 }
 function fdProjektweg(e, z) {
-  if (API && FD_NUR_PC.includes(e.art)) {
-    return dialog(t("fd_nur_pc_titel"), el("p", { class: "fd-nur-pc" }, t("fd_nur_pc", { x: fdWeg(e).join(" › ") })));
+  if (!darfFreigeben() && FD_NUR_PC.includes(e.art)) {                                     /* A2224: online für System-Admins */
+    return dialog(t("nur_admin_online"), el("p", { class: "fd-nur-pc" }, t("fd_nur_admin", { x: fdWeg(e).join(" › ") })));
   }
   if (z.schritt === "grob" && z.ms) { zustand.msOffen = z.ms; return pwAdresse("meilensteine"); }
   zustand.pwSicht = PW_SCHRITTE.indexOf(z.schritt); zustand.pwOffen = true; pwStand = null;

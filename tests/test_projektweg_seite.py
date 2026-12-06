@@ -171,8 +171,11 @@ class Daten(Grund):
         r = aktionen.ausfuehren(self.con, self.pid, "/api/projektweg/konzept-abschliessen", {})
         self.assertTrue(r["abgeschlossen"])
         grobplan.entwurf_eintragen(self.con, self.pid, 1, json.dumps(grobplan_entwurf(t)), modell="opus", usd=1.0)
-        with self.assertRaisesRegex(aktionen.Ungueltig, "am PC"):
-            aktionen.ausfuehren(self.con, self.pid, "/api/projektweg/grob-freigeben", {"fassung": 1}, kanal="netz")
+        from amw import benutzer                                                        # A2224: online nur ein System-Admin
+        name = self.con.execute("SELECT name FROM projekt WHERE id = ?", (self.pid,)).fetchone()[0]
+        benutzer.neu(self.con, kern.ENTWICKLER, "bert", "bearbeiter", projekte=[name])
+        with self.assertRaisesRegex(aktionen.Ungueltig, "Nicht erlaubt"):
+            aktionen.ausfuehren(self.con, self.pid, "/api/projektweg/grob-freigeben", {"fassung": 1, "_benutzer": "bert"}, kanal="netz")
         aktionen.ausfuehren(self.con, self.pid, "/api/projektweg/hinweis", {"plan": "grob", "zu": "M2", "text": "M2 kleiner schneiden"})
         self.assertEqual([h["text"] for h in self.daten()["grob"]["hinweise"] if h["offen"]], ["M2 kleiner schneiden"])
         with mock.patch.object(grobplan, "anstossen", return_value="Grob-Planer angestoßen") as an:

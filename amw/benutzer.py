@@ -17,7 +17,26 @@ ROLLEN = ("leser", "bearbeiter", "projekt_admin", "system_admin")
 NAMEN = {"leser": "Leser", "bearbeiter": "Bearbeiter", "projekt_admin": "Projekt-Admin", "system_admin": "System-Admin"}
 # Klassen von Eingaben und die Rolle, die sie mindestens braucht
 KLASSEN = {"lesen": "leser", "arbeiten": "bearbeiter", "projekt": "projekt_admin", "benutzer": "projekt_admin", "system": "system_admin",
-           "selbst": None}   # selbst: Meldungen der Seite über den Benutzer selbst (z. B. erstes Anmelden fertig) – keine Rolle nötig
+           "freigabe": "system_admin", "selbst": None}   # selbst: Meldungen der Seite über den Benutzer selbst (z. B. erstes Anmelden fertig) – keine Rolle nötig
+# A2224 (F5426 A, TL #42147): Plan-Freigaben – am PC gibt nur der Mensch frei, online also nur ein System-Admin (wie den Bildschirm).
+# Dieselben Wege stehen in web/inc/lib.php (FREIGABE_WEGE: Briefkasten und eingabe_klasse); aktionen.py lässt genau sie auch online zu.
+# Nicht online: Reihenfolge, Neu planen, Prüfung nachholen, Meilenstein verwerfen (A2569) – das bleibt am PC.
+FREIGABE_WEGE = ("/api/meilenstein/freigeben",
+                 "/api/meilenstein/zurueck",
+                 "/api/meilenstein/plan-starten",
+                 "/api/meilenstein/ms-starten",
+                 "/api/meilenstein/fein-neu",
+                 "/api/meilenstein/nacharbeit",
+                 "/api/meilenstein/plan-ja",
+                 "/api/meilenstein/aenderung-ja",
+                 "/api/meilenstein/aenderung-verwerfen",
+                 "/api/projektweg/grob-freigeben",
+                 "/api/projektweg/ms-passt",
+                 "/api/projektweg/frage-antwort",
+                 "/api/projektweg/delta-starten",
+                 "/api/projektweg/hinweis",
+                 "/api/projektweg/ueberarbeiten",
+                 "/api/bogen/abnehmen")
 CODE_ZEICHEN = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"   # 32 Zeichen ohne I, O, 0, 1 – 16 Stellen = 80 Bit
 CODE_STUNDEN = 24
 
@@ -39,6 +58,8 @@ def klasse(weg, daten=None):
         return "selbst"
     if weg.startswith("/api/benutzer"):
         return "benutzer"
+    if weg in FREIGABE_WEGE:
+        return "freigabe"
     if weg in ("/api/einstellungen/projekt", "/api/einstellungen/agent"):
         return "projekt"
     if weg.startswith("/api/einstellungen/") or weg in ("/api/archivieren", "/api/push/probe", "/api/projekt/neu", "/api/lauf/vorziehen", "/api/mcp/schluessel",

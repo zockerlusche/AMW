@@ -189,7 +189,7 @@
 .pjw-baum-seite.mit-begleiter { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 18px; align-items: start; }
 /* P1292-Bilder: sticky ist die Spalte selbst – der Begleiter liegt in .pjw-bg-platz, die nur so hoch ist wie er; dort hatte sticky keinen
    Raum und der Begleiter rollte mit weg */
-@media (min-width: 761px) { .pjw-baum-seite.mit-begleiter > .pjw-bg-platz { position: sticky; top: 12px; } }
+@media (min-width: 1101px) { .pjw-baum-seite.mit-begleiter > .pjw-bg-platz { position: sticky; top: 12px; } }
 .pjw-begleiter { position: relative; border: 1px solid var(--linie); border-radius: 8px; background: var(--flaeche); display: flex; flex-direction: column;
   max-height: calc(100vh - 140px); min-width: 0; }   /* Kopf 58 + Abstand 12 + unterer Rand von main 60: passt auch ganz unten */
 .pjw-bg-kopf { display: flex; gap: 8px; align-items: center; padding: 9px 12px; border-bottom: 1px solid var(--linie); }
@@ -202,7 +202,9 @@
 .pjw-bg-zeile .knopf { flex: 0 0 auto; }                                  /* am Handy wächst der Knopf sonst über das Feld (04-handy.css) */
 .pjw-bg-kosten { padding: 0 12px 8px; font-size: 11.5px; }
 .pjw-bg-leiste { display: none; }
-@media (max-width: 760px) {
+/* A2224 (Befund L6354): bis 1100 px Breite (iPad 820 px) der Begleiter als Leiste unten wie am Handy – als Spalte blieben dem Baum
+   196 px (Menü + 330 px Begleiter), seit A2520 jedes Projekt einen Begleiter hat */
+@media (max-width: 1100px) {
   .pjw-baum-seite.mit-begleiter { grid-template-columns: minmax(0, 1fr); }
   .pjw-baum-seite.mit-begleiter .pjw-baum { padding-bottom: 90px; }
   .pjw-begleiter { display: none; position: fixed; left: 0; right: 0; bottom: 0; top: 16vh; max-height: none; border-radius: 12px 12px 0 0; z-index: 42;
@@ -259,3 +261,4 @@
   .pjw-th-tun .pjw-status { white-space: normal; }
 }
 .pjw-hinweise-platz:empty { display: none; }                         /* A2519: fester Platz für Hinweise – leer ohne Abstand */
+@media (min-width: 761px) and (max-width: 1100px) { .pjw-bg-leiste { bottom: 12px; } }   /* A2224: ohne Menüleiste unten (nur am Handy) */

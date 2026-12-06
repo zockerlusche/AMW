@@ -200,8 +200,9 @@ class SeiteOnline(OnlineRundgang):
         self.warten("document.querySelector('.pjw-delta .pjw-wartet')")
         self.tab.js("document.querySelector('.pjw-delta .pjw-wartet').open = true")
         self.assertIn(f"wartet: {GRUND}", self.tab.js("document.querySelector('.pjw-delta .pjw-wartet').textContent"))
-        self.assertIn("freigeben am PC", self.tab.js("document.querySelector('.pjw-delta .pjw-wartet').textContent"))
-        self.assertFalse(self.tab.js(f"!!document.querySelector('.pjw-delta {Seite.TROTZDEM}')"))
+        # A2224 (TL #42147): online darf der System-Admin (der Zugang des Tests) trotzdem freigeben wie am PC – vorher „freigeben am PC“
+        self.assertNotIn("freigeben am PC", self.tab.js("document.querySelector('.pjw-delta .pjw-wartet').textContent"))
+        self.assertTrue(self.tab.js(f"!!document.querySelector('.pjw-delta {Seite.TROTZDEM}')"))
 
 
 if __name__ == "__main__":

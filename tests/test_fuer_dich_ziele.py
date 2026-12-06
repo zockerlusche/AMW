@@ -68,10 +68,11 @@ class Online(OnlineRundgang):
         self.grob, self.fein, self.m_grob, self.m_fein = lage(self)
 
     def test_online_der_satz_statt_sprung(self):
-        """A2389: online steht der Plan in der Feinplanung ohne Knopf (vorher: der Satz „nur am PC“ beim Klick in „Für dich“)."""
+        """A2389: online steht der Plan in der Feinplanung. A2224 (TL #42147): mit Knopf für den System-Admin (der Zugang des Tests),
+        vorher online nie ein Knopf; ein Bearbeiter sieht „Online nur für System-Admins“ (test_freigabe_online)."""
         feinplanung(self, self.fein)
         self.warten(f"[...document.querySelectorAll('.pjw-ansicht .pjw-fein-ms.auf .pjw-nr')].some(h => h.textContent === '{self.m_fein}')")
-        self.assertFalse(self.tab.js(f"[...document.querySelectorAll('#inhalt button')].some(b => b.textContent === t('pjw_plan_starten', {{ n: '{self.m_fein[1:]}' }}))"))
+        self.assertTrue(self.tab.js(f"[...document.querySelectorAll('#inhalt button')].some(b => b.textContent === t('pjw_plan_starten', {{ n: '{self.m_fein[1:]}' }}))"))
 
     def test_bilder_online(self):
         self.ueberall("projektweg", "a2222-online", bereit="document.querySelector('.pjw-schritt')", tun=FEIN.format(b=self.fein),   # A2389

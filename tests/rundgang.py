@@ -355,6 +355,24 @@ PHP = shutil.which("php")
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+# A2224: die Online-Seite als Bearbeiter sehen – die Antwort von /api/start trägt dann die Rolle „bearbeiter“ (statt des System-Admins der
+# Anmeldung im Test). Nur die Anzeige; dass der Briefkasten und der PC einen Bearbeiter abweisen, prüft test_freigabe_online am Server.
+ALS_BEARBEITER = """(() => {
+  if (!window.__fetchEcht) {
+    window.__fetchEcht = window.fetch;
+    window.fetch = async (...a) => {
+      const r = await window.__fetchEcht(...a);
+      if (!/%2Fapi%2Fstart(&|$)/.test(String(a[0]))) return r;
+      const j = await r.clone().json().catch(() => null);
+      if (!j) return r;
+      j.online = Object.assign({}, j.online, { ich: { name: 'bert', rolle: 'bearbeiter' } });
+      return new Response(JSON.stringify(j), { status: r.status, headers: { 'Content-Type': 'application/json' } });
+    };
+  }
+  return kopfAktualisieren().then(() => zeige(zustand.sicht)).then(() => true);
+})()"""
+
+
 @unittest.skipUnless(PHP, "PHP nicht installiert")
 class OnlineRundgang(Rundgang):
     """Dasselbe für die Online-Seite: echtes PHP der Seite (php -S) gegen eine SQLite-Datei, die Ansichten lädt der echte

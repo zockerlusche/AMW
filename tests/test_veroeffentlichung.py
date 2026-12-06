@@ -7,6 +7,7 @@ import contextlib
 import io
 import os
 import unittest
+from typing import Any
 from unittest import mock
 
 from amw import aktionen, auslieferung, cli, db, kern, planung, veroeffentlichung, workbench
@@ -14,6 +15,8 @@ from tests import test_auslieferung as ta
 
 
 class Ebenen(unittest.TestCase):
+    con: Any                                                                      # kommt aus ta.Kette.setUp (A2224: pyright)
+    pid: Any
     setUp_kette, g, stand, extern, kette, gruen, gesamtlauf = (ta.Kette.setUp, ta.Kette.g, ta.Kette.stand, ta.Kette.extern, ta.Kette.kette,
                                                                ta.Kette.gruen, ta.Kette.gesamtlauf)        # die Kette ohne ihre Tests erneut
 
@@ -114,8 +117,11 @@ class Ebenen(unittest.TestCase):
             rc = cli.main(["--projekt", "P", "--von", "Entwickler", "bogen", "abnehmen", str(bid)])
         self.assertNotEqual(rc, 0)
         self.assertIn("nicht aus einer Agenten-Sitzung", aus.getvalue())
-        with self.assertRaisesRegex(aktionen.Ungueltig, "am PC"):
-            aktionen.ausfuehren(self.con, self.pid, "/api/bogen/abnehmen", {"bogen": bid}, kanal="netz")
+        from amw import benutzer                                                        # A2224: online nur ein System-Admin
+        name = self.con.execute("SELECT name FROM projekt WHERE id = ?", (self.pid,)).fetchone()[0]
+        benutzer.neu(self.con, kern.ENTWICKLER, "bert", "bearbeiter", projekte=[name])
+        with self.assertRaisesRegex(aktionen.Ungueltig, "Nicht erlaubt"):
+            aktionen.ausfuehren(self.con, self.pid, "/api/bogen/abnehmen", {"bogen": bid, "_benutzer": "bert"}, kanal="netz")
         with mock.patch.dict(os.environ, {"AMW_AGENT": "", "CLAUDECODE": "1", "CLAUDE_CODE_MESSAGING_SOCKET": ""}), \
                 contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(aus):
             rc = cli.main(["--projekt", "P", "--von", "Entwickler", "projekt", "einstellen", "veroeffentlichen=sofort"])

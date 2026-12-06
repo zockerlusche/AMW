@@ -3742,5 +3742,9 @@
   "alf_f_live": "live",
   "alf_f_gruen": "Durchsicht grün",
   "alf_f_zeit": "geplant",
-  "alf_f_nach": "nach"
+  "alf_f_nach": "nach",
+  "nur_admin_online": "Online nur für System-Admins",
+  "fd_nur_admin": "Freigeben darf online nur ein System-Admin: {x}",
+  "pjw_a_ohne_lang_online": "Gesamttest und Prüfung gegen das Konzept startest du am PC; danach kannst du abnehmen.",
+  "pjw_a_pruefer_fehler_online": "Die Prüfung gegen das Konzept ging nicht – starte sie am PC erneut oder fordere Nacharbeit an."
 }
