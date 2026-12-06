@@ -4,6 +4,15 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.219.0 – 06.12.2026 · Gebündelte Pakete
+- **Neu:** Einstellungen › Agenten: Rufname je Agent und Rolle als Auswahl (Lead, Coder, Co-Dev, …)
+- **Verbessert:** Arbeitsordner als Feld der Beschreibung (MASKE, uebernahme ziel/arbeit)
+- **Verbessert:** Die Hilfe „Schwere Läufe“ erklärt jetzt, wann ausgeliefert wird, wie ein dringender Fix live geht und was bei einem roten Volltest passiert.
+- **Verbessert:** Der Kurztest bleibt auch bei Änderungen an zentralen Modulen im Zeitbudget (Vorgabe 5 Minuten); was nicht hineinpasst, nennt er und es läuft nachts mit.
+- **Verbessert:** Schwere Läufe rechnen nach physischen Kernen: alle zusammen höchstens so viele Testprozesse und Browser wie der Rechner Kerne hat.
+- **Verbessert:** Die AMW lässt je Agent nur einen schweren Lauf warten; weitere werden gemerkt und rücken von selbst nach, Projekte kommen abwechselnd dran.
+- **Behoben:** Kurztests mehrerer Agenten laufen in der Warteschlange nebeneinander, statt aufeinander zu warten.
+
 ## 1.218.2 – 05.12.2026 · Gebündelt wird einmal nachts mit dem vollen Test; tagsüber s
 - **Verbessert:** Gebündelt wird einmal nachts mit dem vollen Test; tagsüber sammeln sich geprüfte Pakete. Ein Fix geht mit deinem OK (amw freigabe fix) sofort allein live, nur mit seinen Tests.
 
