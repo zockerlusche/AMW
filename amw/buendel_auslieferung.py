@@ -482,7 +482,7 @@ def runde(con, jetzt=None, starten=None):
     from . import buendel_zusammensetzen
     aus = []
     for (pid,) in con.execute("SELECT id FROM projekt ORDER BY id").fetchall():
-        aus += [f"P{pid}: A{x['aufgabe']} schon in main – fertig ({x['beleg']})" for x in von_hand_abschliessen(con, pid)]   # A2462 Punkt 7
+        von_hand_abschliessen(con, pid)                                  # A2462 Punkt 7: meldet selbst (Lead, auto_fertig); aus = nur Anstöße
         if kern.projekt_wahl(con, pid, SCHALTER) != "an" or hindernis(con, pid):
             continue
         h = haengendes_bereit(con, pid)                                  # A2455: ein grünes „bereit“-Bündel hängt nie – gleich jetzt
