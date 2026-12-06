@@ -27,7 +27,7 @@ class Grund(unittest.TestCase):
         kern.agent_neu(self.con, self.pid, "Co")
         kern.projekt_einstellen(self.con, self.pid, "TL", co_entwickler="Co")
         self.th = themen.neu(self.con, self.pid, "TL", "Anmeldung", pfleger="CC1")
-        self.m1 = planung.bogen_neu(self.con, self.pid, "TL", "Anmelden", ziel=f"TH{self.th}", abnahme="Vorführung")
+        self.m1 = planung.bogen_neu(self.con, self.pid, "TL", direkt=True, titel="Anmelden", ziel=f"TH{self.th}", abnahme="Vorführung")
         self.a1 = planung.schritt_setzen(self.con, self.pid, "TL", titel="SSO bauen", bogen_id=self.m1)
         themen.verweise_setzen(self.con, self.pid, "TL", self.a1, [f"TH{self.th}"])
 

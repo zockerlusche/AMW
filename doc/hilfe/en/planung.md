@@ -27,6 +27,9 @@ When what is due: `amw bogen zeitplan` shows the planned start and end time of e
 ### Why is a task “running” although nobody started it?
 When an agent starts a run for one of its tasks that has not started yet, AMW sets it to “running” – the task comes from the run (`--aufgabe`), from “A1234” in the description or from the branch (a1234, a1234-2). If the task is waiting for someone, or the agent is already working on another piece, everything stays as it is. To switch it off: Settings › Project › Automatic planning.
 
+### Who creates new milestones?
+New milestones come through rough planning. If the lead or an agent creates one (`amw bogen neu`), it is a proposal: it stands in the rough plan and only counts once you release it. You create milestones directly.
+
 ### Who closes a milestone when everything is done?
 When all tasks of a planned or active milestone are done (or dropped), its card shows “All tasks are done – close the milestone?” and the lead gets one notice; “Close” is under “More … · For the lead”. With Settings › Project › “Milestone done” set to “automatic”, AMW closes it itself. If a version is mandatory and none is recorded yet, it stays a suggestion with that reason.
 

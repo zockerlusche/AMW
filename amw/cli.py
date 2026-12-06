@@ -1367,7 +1367,9 @@ def cmd_bogen(a, con):
     ms = meilensteine.nennen(con, a.id) if a.id else ""
     if a.aktion == "neu":
         bid = planung.bogen_neu(con, pid, _von(a), a.titel, a.ziel, a.abnahme, a.zieldatum, a.nr)
-        print(f"{meilensteine.name(con, bid)} angelegt – Ziel und Abnahme dürfen auf Themen und Dokumente verweisen (TH<n>, D<n>);"
+        vorschlag = planung.ist_vorschlag(con, pid, bid)  # A2517: von Lead/Agent ein Vorschlag im Grobplan
+        print(f"{meilensteine.name(con, bid)} angelegt" + (" als Vorschlag im Grobplan – er gilt erst nach der Grob-Freigabe;" if vorschlag else " –")
+              + " Ziel und Abnahme dürfen auf Themen und Dokumente verweisen (TH<n>, D<n>);"
               " seine Themen kommen aus den Aufgaben (amw aufgabe aendern <nr> --thema TH<n>)")
     elif a.aktion in ("freigeben", "zurueck"):        # K6/K7: Ja (Co, Lead; der Mensch allein) bzw. zurück mit Notiz
         from . import planansicht

@@ -752,7 +752,7 @@ def annehmen(con, pid, von, fassung=None):
     angelegt, bogen = {}, {}
     try:
         for m in reihenfolge(e["entwurf"]):
-            bid = planung.bogen_neu(con, pid, anleger, m["titel"], ziel=_ziel(m),
+            bid = planung.bogen_neu(con, pid, anleger, m["titel"], ziel=_ziel(m), direkt=True,
                                     abnahme=f"{m['fertig_wenn']} (endet mit {planer.ENDET_MIT[m['endet_mit']]})")
             bogen[m["schluessel"]] = bid
             angelegt[m["schluessel"]] = f"M{planung.bogen_zeile(con, pid, bid)['nr']}"

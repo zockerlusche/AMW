@@ -88,8 +88,19 @@ def bogen_zeile(con, pid, bid):
     return b
 
 
-def bogen_neu(con, pid, von, titel, ziel=None, abnahme=None, zieldatum=None, nr=None):
-    _lead(con, pid, von, "Meilensteine anlegen")
+VORSCHLAG = "ms_vorschlag"      # A2517: Meilenstein eines Agenten – wartet im Grobplan auf die Grob-Freigabe
+
+
+def bogen_neu(con, pid, von, titel, ziel=None, abnahme=None, zieldatum=None, nr=None, direkt=False):
+    """A2517 (Marcel 12:17, TL #41394): neue Meilensteine nur über die Grobplanung – legt ein Agent (auch der Lead) an, ist es ein
+    Vorschlag (VORSCHLAG): er steht im Grobplan und wartet auf die Grob-Freigabe (planansicht.freigeben). Direkt legt nur der Mensch
+    an – und direkt=True: das Grobplan-Ja und der Planer, die selbst das Ja des Menschen sind."""
+    vorschlag = not direkt and not kern.rechte.ist_mensch(von)
+    if vorschlag:
+        if not con.execute("SELECT 1 FROM agent WHERE projekt_id = ? AND kennung = ? AND entfernt_utc IS NULL", (pid, von)).fetchone():
+            raise kern.AmwFehler(f"Meilensteine schlägt ein Agent dieses Projekts vor – {von} ist keiner")
+    else:
+        _lead(con, pid, von, "Meilensteine anlegen")
     if not (titel or "").strip():
         raise kern.AmwFehler("Titel fehlt")
     with db.schreiben(con):
@@ -99,7 +110,22 @@ def bogen_neu(con, pid, von, titel, ziel=None, abnahme=None, zieldatum=None, nr=
                            zieldatum=_datum(zieldatum), angelegt_von=von, angelegt_utc=db.jetzt())
         # A1939 (K3): keine Spezifikation mehr – das Konzept steht in Themen; alte Meilensteine behalten ihre (alter Bestand)
         _log(con, pid, von, "bogen_neu", titel.strip(), bogen_id=bid)
+        if vorschlag:
+            _log(con, pid, von, VORSCHLAG, titel.strip(), bogen_id=bid)
+            nr_ = con.execute("SELECT nr FROM bogen WHERE id = ?", (bid,)).fetchone()[0]
+            lead = kern.lead(con, pid)
+            if lead and lead != von:                     # der Lead erfährt den Vorschlag eines Agenten
+                kern._posten(con, pid, "AMW", lead, "meldung", f"Meilenstein-Vorschlag M{nr_} von {von}: {titel.strip()}"[:140],
+                             f"M{nr_} „{titel.strip()}“ steht als Vorschlag im Grobplan und wartet auf die Grob-Freigabe.")
     return bid
+
+
+def ist_vorschlag(con, pid, bid):
+    """A2517: ein vorgeschlagener Meilenstein, dessen Grob-Freigabe noch fehlt."""
+    if not con.execute("SELECT 1 FROM plan_ereignis WHERE projekt_id = ? AND bogen_id = ? AND art = ?", (pid, bid, VORSCHLAG)).fetchone():
+        return False
+    from . import planansicht
+    return not (planansicht._zustaende(con, pid).get((bid, "grob")) or {}).get("an")
 
 
 def bogen_aendern(con, pid, von, bid, titel=None, ziel=None, abnahme=None, zieldatum=None, nr=None, grund=None):

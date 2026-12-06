@@ -30,9 +30,9 @@ class Grund(unittest.TestCase):
         kern.agent_neu(self.con, self.pid, "CC1")
         kern.agent_neu(self.con, self.pid, "Co")
         kern.projekt_einstellen(self.con, self.pid, "TL", co_entwickler="Co")
-        self.m1 = planung.bogen_neu(self.con, self.pid, "TL", "Anmelden", abnahme="Vorführung beim Menschen")
-        self.m2 = planung.bogen_neu(self.con, self.pid, "TL", "Sicherung", abnahme="Bericht")
-        self.m3 = planung.bogen_neu(self.con, self.pid, "TL", "Online", abnahme="Vorführung")
+        self.m1 = planung.bogen_neu(self.con, self.pid, "TL", direkt=True, titel="Anmelden", abnahme="Vorführung beim Menschen")
+        self.m2 = planung.bogen_neu(self.con, self.pid, "TL", direkt=True, titel="Sicherung", abnahme="Bericht")
+        self.m3 = planung.bogen_neu(self.con, self.pid, "TL", direkt=True, titel="Online", abnahme="Vorführung")
         self.th = themen.neu(self.con, self.pid, "TL", "Anmeldung", pfleger="CC1")
         self.a1 = self.paket("SSO bauen", self.m1, agent="CC1", groesse="M", art="sicherheit")
         self.a2 = self.paket("Tests", self.m1, nach=[self.a1], pruefbefehl="python -m unittest tests.test_x", dateibereich="tests/test_x.py")
@@ -194,10 +194,10 @@ class Feinplaner(unittest.TestCase):
         self.t1 = themen.neu(self.con, self.pid, "TL", "Anmeldung", pfleger="CC1")
         self.t2 = themen.neu(self.con, self.pid, "TL", "Sicherung", pfleger="CC1")
         self.t3 = themen.neu(self.con, self.pid, "TL", "Hilfe", pfleger="CC1")
-        self.m1 = planung.bogen_neu(self.con, self.pid, "TL", "Anmelden", ziel=f"TH{self.t1} Anmeldung mit Firmenkonto",
+        self.m1 = planung.bogen_neu(self.con, self.pid, "TL", direkt=True, titel="Anmelden", ziel=f"TH{self.t1} Anmeldung mit Firmenkonto",
                                     abnahme="Vorführung")
-        self.m2 = planung.bogen_neu(self.con, self.pid, "TL", "Sichern", ziel=f"TH{self.t2} Sicherung", abnahme="Bericht")
-        self.m3 = planung.bogen_neu(self.con, self.pid, "TL", "Hilfe", ziel=f"TH{self.t3} Hilfe", abnahme="Bericht")
+        self.m2 = planung.bogen_neu(self.con, self.pid, "TL", direkt=True, titel="Sichern", ziel=f"TH{self.t2} Sicherung", abnahme="Bericht")
+        self.m3 = planung.bogen_neu(self.con, self.pid, "TL", direkt=True, titel="Hilfe", ziel=f"TH{self.t3} Hilfe", abnahme="Bericht")
         self.gestartet = []
         p = mock.patch.object(feinplanung, "STARTER", lambda _pid, boegen, fassung: self.gestartet.append((boegen, fassung)) or 4711)
         p.start()

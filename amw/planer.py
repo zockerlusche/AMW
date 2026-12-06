@@ -675,7 +675,7 @@ def _anlegen(con, pid, von, tid, e, entwurf, geaendert, merke, angelegt):
         else:
             t = con.execute("SELECT name FROM thema WHERE id = ?", (tid,)).fetchone()
             bid = planung.bogen_neu(con, pid, von, m["titel"], ziel=f"TH{tid} {t['name'] if t else ''}".strip(),   # Verweis (TH164)
-                                    abnahme=ENDET_MIT[m["endet_mit"]])
+                                    abnahme=ENDET_MIT[m["endet_mit"]], direkt=True)       # A2517: nach dem Ja des Menschen
             bogen[m["schluessel"]] = bid
             angelegt[m["schluessel"]] = f"M{planung.bogen_zeile(con, pid, bid)['nr']}"
     fristen = []

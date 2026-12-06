@@ -113,7 +113,9 @@ def freigeben(con, pid, von, bid, art):
     """Grob: der Meilenstein steht so. Plan: seine Pakete stehen so (erst nach der Grob-Freigabe, nur mit Paketen)."""
     if art not in ARTEN:
         raise kern.AmwFehler("Freigabe: grob | plan | abschluss")
-    from . import themen
+    from . import planung, themen
+    if art == "grob" and not kern.rechte.ist_mensch(von) and planung.ist_vorschlag(con, pid, bid):   # A2517 (TL #41621)
+        raise kern.AmwFehler("Einen vorgeschlagenen Meilenstein gibt nur der Mensch frei – auch wenn sonst Co und Lead freigeben")
     if von != kern.ENTWICKLER:                       # K1 (B2913), A2032: je Art die eigene Einstellung, und dann je ein Ja
         if themen.freigabe_regel(con, pid, art) != "co+lead":
             raise kern.AmwFehler(f"{ {'grob': 'Meilensteine', 'plan': 'Pläne', 'abschluss': 'Abschlüsse'}[art]} gibt in diesem"
@@ -307,6 +309,7 @@ def daten(con, pid):
                     geaendert.append({"id": tid, "name": th[tid], "fassung": f, "offen": offen})   # offen: anhaltbar (dieses Thema)
         lage = abschlusslage.lage(con, pid, b)            # A2082
         ms.append({"id": b["id"], "nr": b["nr"], "titel": b["titel"], "status": b["status"], "endet_mit": b["abnahme"],
+                   "vorschlag": planung.ist_vorschlag(con, pid, b["id"]),                               # A2517
                    "bereit": planautomatik.bereit_zur_abnahme(con, b),                                   # A2002
                    "lage": lage, "auslieferung": abschlusslage.auslieferung(con, pid, b) if lage == abschlusslage.AUSLIEFERUNG else [],     # A2116
                    "bei_dir": abschlusslage.bei_mensch(con, pid, lage), "laufend": abschlusslage.laufend(con, b["id"]),

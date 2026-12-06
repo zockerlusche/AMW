@@ -27,6 +27,9 @@ Wann was dran ist: `amw bogen zeitplan` zeigt je offenem Paket die geplante Star
 ### Warum steht eine Aufgabe auf „läuft“, obwohl sie niemand gestartet hat?
 Startet ein Agent einen Lauf zu einer seiner Aufgaben, die noch nicht begonnen hat, setzt die AMW sie auf „läuft“ – die Aufgabe kommt aus dem Lauf (`--aufgabe`), aus „A1234“ in der Beschreibung oder aus dem Zweig (a1234, a1234-2). Wartet die Aufgabe auf jemanden oder läuft beim Agenten schon ein anderes Stück, bleibt alles, wie es ist. Abschalten: Einstellungen › Projekt › Planung automatisch.
 
+### Wer legt neue Meilensteine an?
+Neue Meilensteine entstehen über die Grobplanung. Legt der Lead oder ein Agent einen an (`amw bogen neu`), ist es ein Vorschlag: Er steht im Grobplan und gilt erst mit deiner Grob-Freigabe. Du selbst legst direkt an.
+
 ### Wer schließt einen Meilenstein ab, wenn alles fertig ist?
 Sind alle Aufgaben eines geplanten oder aktiven Meilensteins fertig (oder verworfen), steht in seiner Karte „Alle Aufgaben sind fertig – Meilenstein abschließen?“, und der Lead bekommt einmal eine Meldung; „Abschließen“ steht unter „Mehr … · Für den Lead“. Mit Einstellungen › Projekt › „Meilenstein fertig“ auf „automatisch“ schließt die AMW ihn selbst ab. Ist eine Version Pflicht und noch keine eingetragen, bleibt es beim Vorschlag mit diesem Grund.
 
