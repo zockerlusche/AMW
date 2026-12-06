@@ -10,7 +10,7 @@ import unittest
 from amw import platte
 
 MIB, GIB = 2 ** 20, 2 ** 30
-SCHLUSS = " Die AMW löscht nichts; aufräumen kann nur der Mensch."
+SCHLUSS = " Temporäres räumt die AMW selbst weg (KR14); alte Sicherungen gehen ins Archiv."   # A2460 (B3001/B3002)
 
 
 def lw(stufe, frei_gb=12.5, frei_prozent=6.3, gesamt_gb=198.4):
@@ -56,7 +56,7 @@ class Meldetext(unittest.TestCase):
                 with self.subTest(stufe=stufe, bytes=b):
                     text = platte.meldetext(lw(stufe), b)
                     self.assertTrue(text.endswith(SCHLUSS))
-                    self.assertEqual(text.count("Die AMW löscht nichts"), 1)
+                    self.assertEqual(text.count("Temporäres räumt die AMW selbst weg"), 1)
 
 
 @unittest.skipUnless(shutil.which("git"), "git fehlt")

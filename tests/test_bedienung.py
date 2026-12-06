@@ -251,7 +251,7 @@ class Seite(Wiederholt, Grund):
             self.assertIn('class="rot"', self.tab.js("document.querySelector('#e-laufwerke').outerHTML"))
             zeile = self.tab.js("[...document.querySelectorAll('.feld')].find(f => f.querySelector('label')?.textContent === 'Aufräumvorschläge').innerText")
             self.assertIn("Keine", zeile)
-            self.assertIn("Die AMW löscht nichts", zeile)
+            self.assertIn("die AMW rotiert sie selbst", zeile)                         # A2460 (B3002)
         self.tab.js("zeige('start')")                                                                  # zurück zur Startseite
         self.warten("document.querySelector('#team [data-k=CC1]') && document.querySelector('.ls-kopf [data-eg=halt]')")
         self.assertFalse(self.tab.js("document.querySelector('header').innerText.includes('null')"))   # leere Hinweise sind keine Texte
