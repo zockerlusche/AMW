@@ -5,8 +5,11 @@ Sicherungsziel – ohne neue Version und ohne Homepage.
   Einstellung geschieht nichts. Keine Zugangsdaten in der AMW: Eine URL mit Benutzer/Passwort/Token wird abgelehnt; git
   nutzt die vorhandene Anmeldung des Menschen.
 - Dienst-Runde: höchstens ein Versuch je Tag und Projekt, und nur, wenn sich die Refs seit dem letzten Push geändert haben.
-- Nie mit Gewalt: kein --force, kein --prune, kein --mirror – am Ziel wird nichts gelöscht oder überschrieben. Ein Zweig, der
-  dort nicht vorspulen kann (lokal neu aufgesetzt), wird abgewiesen und steht im Fehler; die übrigen Refs gehen trotzdem mit.
+- Kein --prune, kein --mirror – am Ziel wird nichts gelöscht. main, web und Tags nie mit Gewalt: weichen sie ab, bleiben sie am
+  Ziel unverändert, stehen in „abgewiesen“, und die übrigen Refs gehen trotzdem mit.
+- A2464 (seit 27.11. rc 1: ~20 Paket-Zweige nach einem Rebase nicht vorspulbar): Paket-Zweige (alle übrigen refs/heads) gehen mit
+  +refspec – am Ziel steht danach der neue Stand. Nur an das Sicherungsziel, nie an origin: ist das Ziel origin (Name oder gleiche
+  Adresse), wird nichts erzwungen.
 - Ergebnis als Ereignis sicherung_push (Zeit, Ziel ohne Zugangsdaten, Anzahl Refs, Stand, rc); ein Fehler als Meldung an den Lead.
 - `amw sicherung jetzt` (Lead oder Mensch): ein Push von Hand, auch am selben Tag.
 
@@ -32,6 +35,7 @@ REMOTE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
 SCP = re.compile(r"[A-Za-z0-9_.-]+@[A-Za-z0-9.-]+:[^\s]+")            # git@github.com:konto/repo.git (ohne Passwort)
 URL = re.compile(r"(https|ssh|file)://[^\s]+")
 FRIST_S = 600
+GESCHUETZT = ("main", "web")                                            # A2464: diese Zweige und alle Tags nie erzwingen
 ANMELDUNG = re.compile(r"Authentication failed|could not read Username|could not read Password|terminal prompts disabled|"
                        r"Permission denied \(publickey|HTTP Basic: Access denied|The requested URL returned error: 40[13]|"
                        r"Host key verification failed", re.I)
@@ -91,6 +95,28 @@ def stand(ordner):
     return hashlib.sha256("\n".join(zeilen).encode()).hexdigest()[:16], len(zeilen)
 
 
+def _adresse(ordner, name):
+    """Adresse eines Remotes (oder die Adresse selbst), vergleichbar gemacht: ohne Zugangsdaten, ohne „/“ und „.git“ am Ende."""
+    rc, aus = _git(ordner, "remote", "get-url", name, frist=30) if REMOTE.fullmatch(name) else (0, name)
+    if rc != 0:
+        return "" if REMOTE.fullmatch(name) else name
+    a = anzeige(aus.strip()).rstrip("/").lower()
+    return a[:-4] if a.endswith(".git") else a
+
+
+def ist_origin(ordner, z):
+    """A2464: erzwungen wird nur am Sicherungsziel – nie, wenn das Ziel origin ist (Name oder gleiche Adresse)."""
+    if z == "origin":
+        return True
+    o = _adresse(ordner, "origin")
+    return bool(o) and _adresse(ordner, z) == o
+
+
+def _zweige(ordner):
+    rc, aus = _git(ordner, "for-each-ref", "--format=%(refname:short)", "refs/heads", frist=60)
+    return [z.strip() for z in aus.splitlines() if z.strip()] if rc == 0 else []
+
+
 def letzte(con, pid):
     r = con.execute("SELECT zeit_utc, text FROM plan_ereignis WHERE projekt_id = ? AND art = ? ORDER BY id DESC LIMIT 1", (pid, ART)).fetchone()
     if not r:
@@ -109,7 +135,16 @@ def pushen(con, pid, von="AMW"):
     if not ordner:
         raise kern.AmwFehler("Das Projekt hat keinen Ordner (amw projekt ordner …)")
     s, n = stand(ordner)
-    rc, aus = _git(ordner, "push", "--porcelain", z, "refs/heads/*:refs/heads/*", "refs/tags/*:refs/tags/*")
+    zweige = _zweige(ordner)
+    pakete = [x for x in zweige if x not in GESCHUETZT]
+    erzwingen = bool(pakete) and not ist_origin(ordner, z)
+    # 1. ohne Gewalt: main, web, alle Tags (und an origin alle Zweige)
+    still = (["refs/heads/*:refs/heads/*"] if not erzwingen else [f"refs/heads/{x}:refs/heads/{x}" for x in GESCHUETZT if x in zweige])
+    rc, aus = _git(ordner, "push", "--porcelain", z, *still, "refs/tags/*:refs/tags/*")
+    # 2. A2464: Paket-Zweige mit +refspec, main/web ausgenommen (negative Refspecs)
+    if erzwingen and rc != 124 and not ANMELDUNG.search(aus):
+        rc2, aus2 = _git(ordner, "push", "--porcelain", z, "+refs/heads/*:refs/heads/*", *[f"^refs/heads/{x}" for x in GESCHUETZT])
+        rc, aus = (rc or rc2), aus + "\n" + aus2
     abgewiesen = sorted(x.split("\t")[1].split(":")[0] for x in aus.splitlines() if x.startswith("!") and "\t" in x)
     bisher = set((letzte(con, pid) or {}).get("gemeldet") or [])
     if rc == 0:
@@ -136,7 +171,7 @@ def pushen(con, pid, von="AMW"):
                          " tägliche Sicherung wieder von selbst. Nichts wurde gesichert, nichts verändert.")
         elif fehler:
             kern._posten(con, pid, "AMW", lead, "meldung", f"Sicherung nach {anzeige(z)} nicht gelungen ({fehler})"[:140],
-                         f"git push (ohne --force, ohne Löschen) endete mit {rc}: {aus[-300:]}. Nächster Versuch morgen oder mit"
+                         f"git push (ohne Löschen; main, web und Tags nie erzwungen) endete mit {rc}: {aus[-300:]}. Nächster Versuch morgen oder mit"
                          " amw sicherung jetzt.")
         elif neu:
             kern._posten(con, pid, "AMW", lead, "meldung", f"Sicherung nach {anzeige(z)}: {len(neu)} Zweig(e) nicht vorspulbar"[:140],

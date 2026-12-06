@@ -4555,7 +4555,8 @@ def parser():
     x.set_defaults(f=cmd_platz)
 
     x = s.add_parser("sicherung", help="Tägliche Sicherung aller Zweige und Tags an sicherung_ziel (A1929): zeigen | jetzt (Lead oder"
-                                       " Mensch) – ohne --force, nie löschen, keine Zugangsdaten")
+                                       " Mensch) – main, web und Tags nie erzwungen, Paket-Zweige schon (A2464), nie löschen, keine"
+                                       " Zugangsdaten")
     x.add_argument("aktion", choices=["zeigen", "jetzt"], nargs="?", default="zeigen")
     x.set_defaults(f=cmd_sicherung)
 

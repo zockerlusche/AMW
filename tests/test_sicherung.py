@@ -95,23 +95,25 @@ class Sicherung(unittest.TestCase):
         self.assertEqual(self.refs_am_ziel()["refs/heads/main"], neu)
 
     def test_nie_ueberschreiben_nie_loeschen(self):
+        """A2464: „nie überschreiben“ gilt für main, web und Tags; Paket-Zweige wie a1 gehen mit +refspec (test_sicherung_backup_zweige)."""
+        g(self.repo, "branch", "-c", "main", "a2")                                                   # ein Paket-Zweig
         sicherung.pushen(self.con, self.pid)
-        alt = self.refs_am_ziel()["refs/heads/a1"]
-        g(self.repo, "checkout", "-q", "--orphan", "neu")                                             # a1 lokal neu aufgesetzt
+        alt = self.refs_am_ziel()["refs/heads/main"]
+        g(self.repo, "checkout", "-q", "--orphan", "neu")                                             # main lokal neu aufgesetzt
         self.commit("anders", "y.txt")
-        g(self.repo, "branch", "-f", "a1", "neu")
-        g(self.repo, "checkout", "-q", "main")
+        g(self.repo, "branch", "-f", "main", "neu")
+        g(self.repo, "checkout", "-q", "a1")                                                          # (a2 wird unten gelöscht)
         g(self.repo, "branch", "-D", "neu")
-        g(self.repo, "branch", "-c", "main", "a2")                                                   # ein neuer Zweig geht mit
+        g(self.repo, "branch", "-c", "a1", "a3")                                                     # ein neuer Zweig geht mit
         e = sicherung.pushen(self.con, self.pid)
         self.assertNotEqual(e["rc"], 0)
-        self.assertEqual(e["abgewiesen"], ["refs/heads/a1"])
+        self.assertEqual(e["abgewiesen"], ["refs/heads/main"])
         r = self.refs_am_ziel()
-        self.assertEqual(r["refs/heads/a1"], alt)                                                     # nicht überschrieben
-        self.assertIn("refs/heads/a2", r)
+        self.assertEqual(r["refs/heads/main"], alt)                                                   # nicht überschrieben
+        self.assertIn("refs/heads/a3", r)
         m = self.con.execute("SELECT n.kurz, n.text FROM nachricht n JOIN empfang e ON e.nachricht_id = n.id WHERE e.agent = 'TL'"
                              " AND n.kurz LIKE 'Sicherung nach%'").fetchone()
-        self.assertIn("refs/heads/a1", m["text"])
+        self.assertIn("refs/heads/main", m["text"])
         g(self.repo, "branch", "-D", "a2")                                                            # lokal gelöscht …
         sicherung.pushen(self.con, self.pid)
         self.assertIn("refs/heads/a2", self.refs_am_ziel())                                          # … am Ziel bleibt er
@@ -176,15 +178,16 @@ class Sicherung(unittest.TestCase):
         sicherung._FADEN["faden"].join(30)
 
     def test_p408_3_abgewiesen_nur_einmal(self):
+        g(self.repo, "branch", "web")                                 # A2464: abgewiesen werden nur noch main, web und Tags
         sicherung.pushen(self.con, self.pid)
         g(self.repo, "checkout", "-q", "--orphan", "neu")
         self.commit("anders", "y.txt")
-        g(self.repo, "branch", "-f", "a1", "neu")
+        g(self.repo, "branch", "-f", "web", "neu")
         g(self.repo, "checkout", "-q", "main")
         g(self.repo, "branch", "-D", "neu")
         meldungen = lambda: self.con.execute("SELECT count(*) FROM nachricht WHERE kurz LIKE '%nicht vorspulbar'").fetchone()[0]
         e = sicherung.pushen(self.con, self.pid)
-        self.assertEqual((e["abgewiesen"], e["fehler"], meldungen()), (["refs/heads/a1"], None, 1))
+        self.assertEqual((e["abgewiesen"], e["fehler"], meldungen()), (["refs/heads/web"], None, 1))
         self.assertEqual(sicherung.runde(self.con, heute="2099-01-01"), [])                         # nur Bekanntes, nichts geändert
         sicherung.pushen(self.con, self.pid)
         self.assertEqual(meldungen(), 1)                                                              # nicht noch einmal
@@ -194,10 +197,10 @@ class Sicherung(unittest.TestCase):
         g(self.repo, "checkout", "-q", "main")
         g(self.repo, "branch", "-D", "neu2")
         e = sicherung.pushen(self.con, self.pid)
-        self.assertEqual((sorted(e["abgewiesen"]), meldungen()), (["refs/heads/a1", "refs/heads/main"], 2))
+        self.assertEqual((sorted(e["abgewiesen"]), meldungen()), (["refs/heads/main", "refs/heads/web"], 2))
         m = self.con.execute("SELECT text FROM nachricht WHERE kurz LIKE '%nicht vorspulbar' ORDER BY id DESC LIMIT 1").fetchone()[0]
         self.assertIn("refs/heads/main", m)
-        self.assertNotIn("refs/heads/a1", m)                                                          # nur der neue
+        self.assertNotIn("refs/heads/web", m)                                                          # nur der neue
 
 if __name__ == "__main__":
     unittest.main()
