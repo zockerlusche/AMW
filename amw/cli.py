@@ -4925,7 +4925,7 @@ def parser():
     x.add_argument("--ohne-bild", dest="ohne_bild", metavar="GRUND",
                    help="bitte: sichtbare Änderung ausnahmsweise ohne Bild-Dokument an der Aufgabe – mit Grund")
     x.add_argument("--teil", action="store_true",
-                   help="bitte: der Stand liefert nur einen Teil der Aufgabe – nach dem Live bleibt sie offen (A2465)")
+                   help="bitte: der Stand liefert nur einen Teil der Aufgabe – nach dem Live bleibt sie offen")
     x.set_defaults(f=cmd_pruefung)
     x = s.add_parser("freigabe", help="Merge-OK (Lead/Entwickler oder der Prüfer der jüngsten grünen Prüfung): freigabe merge A<nr> [--zweig z] [--zurueck] – Abnahme-Kette:"
                                       " nach grüner Prüfung geht die Merge-Bitte von selbst an den Merge-Dienst · freigabe fix A<nr> (nur der Mensch):"

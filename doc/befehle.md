@@ -1468,7 +1468,8 @@ usage: amw pruefung [-h] [--pruefer PRUEFER] [--zweig ZWEIG] [--sha SHA]
                     [--bemerkung BEMERKUNG] [--grund GRUND] [--alle]
                     [--durch DURCH] [--stufe {niedrig,mittel,hoch}]
                     [--gruppe {neu,verbessert,behoben}] [--hinweis HINWEIS]
-                    [--ohne-bild GRUND] [--von VON] [--projekt PROJEKT]
+                    [--ohne-bild GRUND] [--teil] [--von VON]
+                    [--projekt PROJEKT]
                     {bitte,gruen,rot,ersetzt,zuruecknehmen,ist-gruen,liste,zeige,stil}
                     [id]
 
@@ -1498,6 +1499,8 @@ options:
   --hinweis HINWEIS     bitte: ein Satz für Nutzer zu den Versionshinweisen
   --ohne-bild GRUND     bitte: sichtbare Änderung ausnahmsweise ohne Bild-
                         Dokument an der Aufgabe – mit Grund
+  --teil                bitte: der Stand liefert nur einen Teil der Aufgabe –
+                        nach dem Live bleibt sie offen
   --von VON
   --projekt PROJEKT
 ```
