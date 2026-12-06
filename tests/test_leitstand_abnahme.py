@@ -177,7 +177,7 @@ class Seite(Rundgang):
              "team": {"laeufe": [], "pakete": {"A2342": {"bezug": "M24 › TH177 › A2342", "motor": "cli"}}, "ruhe_min": 15,
                       "kurz": [{"id": 5299, "was": "Prüfung C P1200", "start_utc": "2026-12-03T06:40:00Z", "bezug": ""}]}}
         g = self.tab.js(f"lsTeamZeilen({json.dumps(x)})[1]")
-        self.assertEqual(g[0], "Im Hintergrund · 1 von 2")                              # A2389: kein „Platz 1 frei“ mehr
+        self.assertEqual(g[0], "Im Hintergrund · 2 · 1 von 2 Headless-Plätzen belegt")   # A2389: kein „Platz 1 frei“; A2571: Auftrag + Prüfung
         zeilen = self.tab.js(f"lsTeamZeilen({json.dumps(x)})[1][1].map(z => [...z.children].map(c => c.textContent.trim()))")
         namen = [z[1] for z in zeilen]
         self.assertEqual(namen, ["Auftrag A2342", "Prüfung"])

@@ -390,7 +390,7 @@ def team(con, pid, bezug):
     der AMW, A2362); kurz: laufende Arbeiter der AMW (Gegenlesen, Planer, Prüfung C, Sprachprüfung) {"id", "was", "start_utc", "bezug"};
     pakete: je laufendem oder wartendem Paket – und je Paket, das die Tätigkeit eines aktiven Agenten nennt (A2385, P1214) –
     {"bezug", "satz" (hinweis, sonst Titel), "titel" (A2433: die dritte Zeile im Team), "status", "buendel" (wartet auf das Bündel), "motor" (A2389: cli | sdk, ohne eigenen die
-    Vorgabe p_motor des Projekts),
+    Vorgabe p_motor des Projekts), "p" (A2571: ein p-Paket – baut headless, auch wenn seine Prüfung unter der Kennung des Leads läuft),
     "worauf" (offene Wartegründe außer dem Bündel, z. B. „L5316“)};
     ruhe_min: ab so vielen Minuten ohne Signal ist ein Agent still (verteilen)."""
     from . import verteilen
@@ -413,11 +413,11 @@ def team(con, pid, bezug):
     #                                                                              A2533: aber nie ein fertiges – dann zählt die Notiz nicht
     for r in con.execute("SELECT a.id, a.titel, a.hinweis, a.status, coalesce(k.motor, (SELECT CASE WHEN json_valid(p.einstellungen)"
                          " AND json_extract(p.einstellungen, '$.p_motor') = 'sdk' THEN 'sdk' ELSE 'cli' END FROM projekt p WHERE p.id = a.projekt_id))"
-                         " AS motor FROM aufgabe a LEFT JOIN paket k ON k.aufgabe_id = a.id WHERE a.projekt_id = ? AND (a.status IN ('laeuft', 'wartet')"
+                         " AS motor, k.art AS paket_art FROM aufgabe a LEFT JOIN paket k ON k.aufgabe_id = a.id WHERE a.projekt_id = ? AND (a.status IN ('laeuft', 'wartet')"
                          " OR a.status != 'fertig' AND a.id IN (SELECT CAST(substr(s.taetigkeit, 2) AS INTEGER) FROM agent g JOIN sitzung s ON s.agent_id = g.id"
                          " AND s.zustand = 'aktiv' WHERE g.projekt_id = ? AND s.taetigkeit GLOB 'A[0-9]*'))", (pid, pid)).fetchall():
         pakete[f"A{r['id']}"] = {"bezug": bezug(r["id"]), "satz": (r["hinweis"] or "").strip() or r["titel"], "titel": r["titel"], "status": r["status"], "buendel": r["id"] in buendel,
-                                 "worauf": worauf.get(r["id"], []), "motor": r["motor"]}
+                                 "worauf": worauf.get(r["id"], []), "motor": r["motor"], "p": r["paket_art"] == "p"}
     from . import gegenlesen, planer
     return {"laeufe": laeufe, "kurz": kurz, "pakete": pakete, "ruhe_min": verteilen._ruhe_min(con, pid),
             "planer": planer.stand(con, pid),                                   # A2532: Tagesgrenze der Planer sichtbar

@@ -434,7 +434,10 @@ function lsTeamZeilen(x) {
      Zeile, gesperrt als Wert am Kopf. Gesamtlauf und Sprachprüfung stehen in der AMW-Karte. */
   const gruppen = [[t("lt_agenten"), x.agenten.map(ag)]];
   const PL = [...(x.plaetze || [])].sort((p, q) => p.nr - q.nr), belegt = PL.filter(p => p.belegt), sperre = PL.find(p => !p.belegt && p.grund);
-  const kopf = t("lt_hintergrund", { n: belegt.length, m: PL.length })
+  /* A2571 (Marcel 19:27): eigene Zahl – was im Hintergrund läuft (Headless-Aufträge, Prüfungen, Planer); die belegten Plätze dahinter;
+     die Kostenzeilen (Planer heute, Gegenleser heute) zählen nicht */
+  const laeuft = belegt.length + (x.team.kurz || []).length;
+  const kopf = t("lt_hintergrund", { n: laeuft }) + (PL.length ? " · " + t("lt_plaetze_belegt", { n: belegt.length, m: PL.length }) : "")
     + (sperre ? " · " + (sperre.frei_ab_utc ? t("lt_s_gesperrt_bis", { x: lsUhr(sperre.frei_ab_utc) }) : t("lt_s_gesperrt")) : "");
   const hinten = [...belegt.map(p => { const pk = P[p.nummer] || {}, st = LT_HINTEN[p.zustand] || "lt_h_baut";
       return zeile("platz" + p.nr, t(pk.motor === "sdk" ? "lt_sitzung" : "lt_auftrag", { a: p.nummer }), { s: t(st), f: st === "lt_h_fragt" ? "b" : "g" },
@@ -459,7 +462,7 @@ function lsTeamHoehe(gruppen) {
 }
 function lsTeam(x, hoehe) {
   if (!x) return el("section", { class: "karte ls-team platz" });
-  const gruppen = lsTeamZeilen(x), n = gruppen.reduce((s, [, z]) => s + z.length, 0), handy = matchMedia("(max-width: 760px)").matches;
+  const gruppen = lsTeamZeilen(x), n = gruppen[0][1].length, handy = matchMedia("(max-width: 760px)").matches;   /* A2571: nur die Agenten */
   return el("section", { class: "karte ls-team ls-innen", style: handy ? null : `height:${Math.max(484, hoehe || 0)}px` }, el("div", { class: "ls-team-kopf" }, el("span", { class: "ls-lbl" }, t("lt_titel"), el("b", {}, String(n)))),
     el("div", { id: "team", class: "ls-agenten" }, ...gruppen.flatMap(([g, z, tip]) => [el("div", { class: "ls-grp", title: tip || null }, g), ...z])));
 }
@@ -496,7 +499,8 @@ function lsTestSchlange(a, wartend) {
   const rang = x => x.status === "laeuft" ? 0 : (platz.get(x.id) ?? 1e6);
   const L = (a?.team?.laeufe || []).filter(x => x.aufgabe && !x.gesamt).sort((p, q) => rang(p) - rang(q) || p.id - q.id);
   const aus = [];
-  for (const x of L) if (!aus.some(y => y.nummer === "A" + x.aufgabe)) aus.push({ nummer: "A" + x.aufgabe, agent: x.agent });
+  for (const x of L) if (!aus.some(y => y.nummer === "A" + x.aufgabe))      /* A2571: ein p-Paket baut headless – seine Prüfung C startet die AMW unter dem Lead */
+    aus.push({ nummer: "A" + x.aufgabe, agent: a?.team?.pakete?.["A" + x.aufgabe]?.p ? "Headless" : x.agent });
   return aus;
 }
 const LS_HEUTE_ZEILEN = 10;                     /* A2522: die Zahl zählt alles von heute, die Liste zeigt die jüngsten 10 (Höhe wie bisher) */
