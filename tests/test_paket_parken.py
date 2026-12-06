@@ -144,7 +144,11 @@ class Fenster(Lage, Rundgang):
     def test_projektweg_fenster_und_markierung(self):
         parken.aufgabe_parken(self.con, self.pid, kern.ENTWICKLER, self.a, True, "Probe")
         self.groesse("pc")
-        self.oeffnen("projektweg", f"document.querySelector('.pjw-paket[data-paket=\"{self.a}\"]')")
+        self.oeffnen("projektweg", "document.querySelector('.pjw-suche input')")
+        # A2594: der Projektweg klappt nur den Schritt auf, der dran ist – das Paket über die Suche öffnen wie der Mensch
+        self.stabil("document.querySelector('.pjw-baum')")
+        self.tab.js(f"{{ const f = document.querySelector('.pjw-suche'); f.elements.a.value = 'A{self.a}'; f.requestSubmit(); }} true")
+        self.warten(f"document.querySelector('.pjw-paket.gesucht[data-paket=\"{self.a}\"]')", 10)
         self.assertTrue(self.tab.js(f"document.querySelector('.pjw-paket[data-paket=\"{self.a}\"]').classList.contains('geparkt')"))
         self.assertFalse(self.tab.js(f"document.querySelector('.pjw-paket[data-paket=\"{self.b}\"]').classList.contains('geparkt')"))
         self.tab.js(f"document.querySelector('.pjw-paket[data-paket=\"{self.a}\"]').click()")
