@@ -76,6 +76,25 @@ def _roh():
         return {}
 
 
+LIVE_WARTET = "Grüne Pakete warten auf das Live – neue p-Pakete erst danach"
+
+
+def live_wartet():
+    """A2467 Punkt 13 (CCamwTL #41322): {"seit", "pakete"} solange ein grünes Paket der AMW auf das Live wartet, weil p-Pakete laufen –
+    dann startet der Wächter keine neuen p-Pakete (die laufenden enden normal); sonst None. Kein Wartungsmodus: niemand wartet darauf."""
+    return _roh().get("live_wartet") or None
+
+
+def live_wartet_an(pakete):
+    if (live_wartet() or {}).get("pakete") != list(pakete):
+        _setzen(live_wartet={"seit": _jetzt(), "pakete": list(pakete)})
+
+
+def live_wartet_aus():
+    if live_wartet():
+        _setzen(live_wartet=None)
+
+
 def wartung_verlauf():
     """A2214 (W2500): die letzten Wechsel des Wartungsmodus [{"zeit", "an", "grund"}] – für „Zuletzt“ im Leitstand."""
     return list(_roh().get("wartung_verlauf") or [])
@@ -260,6 +279,8 @@ def pruefen(con, pid, aid, limit=None):
     z = zustand()
     if z["wartung"]:
         return _nein(7, z["wartung"].get("grund"))
+    if live_wartet():                                         # A2467 Punkt 13: grüne Pakete gehen vor – keine neuen p-Starts
+        return _nein(7, LIVE_WARTET)
     if z["pause"]:
         return _nein(17 if z["pause"].get("ausfall") else 9, z["pause"].get("grund"))
     from . import versionsprobe

@@ -510,7 +510,7 @@ def von_hand_abschliessen(con, pid):
 def runde(con, jetzt=None, starten=None):
     """Dienst: je Projekt mit buendel_ausliefern = an fragt der Auslöser (A2119), ob jetzt gebündelt wird. Rückgabe: Texte."""
     import time
-    from . import buendel_zusammensetzen, mitschrift
+    from . import buendel_zusammensetzen, mitschrift, waechter
     aus, zeiten = [], []
     for (pid,) in con.execute("SELECT id FROM projekt ORDER BY id").fetchall():
         t = time.time()
@@ -532,9 +532,18 @@ def runde(con, jetzt=None, starten=None):
         bereit = [p["id"] for p in kand]
         zeiten.append(f"P{pid} Kandidaten {time.time() - t:.1f} s")
         w = wann(con, pid)                                               # A2456: kurzer Volltest sofort, langer nachts
+        amw = ist_amw(con, pid)
         if not bereit:
+            if amw:
+                waechter.live_wartet_aus()
             wartet_merken(con, pid, [], w)
             continue
+        if amw and waechter.p_laufend(con):                              # A2467 Punkt 13: p-Pakete laufen – nicht warten, nächste
+            waechter.live_wartet_an(bereit)                              # Minute neu; bis dahin keine neuen p-Starts
+            wartet_merken(con, pid, bereit, w)
+            continue
+        if amw:
+            waechter.live_wartet_aus()
         if sofort_versucht(con, pid, bereit):                            # A2467: dieselben Pakete endeten ohne Live – erst ein neues
             wartet_merken(con, pid, bereit, w)
             continue

@@ -607,6 +607,8 @@ def _regel_7_8(con, pid):
     from . import waechter
     if waechter.zustand()["wartung"]:
         return 7, waechter.REGELN[7]
+    if waechter.live_wartet():                                     # A2467 Punkt 13: grüne Pakete gehen vor
+        return 7, waechter.LIVE_WARTET
     from . import limithalt
     try:
         wert = limithalt.wert_fuer_start(con)[0]                    # A2280: nach dem Wochenwechsel gilt die alte Messung nicht
