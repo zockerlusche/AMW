@@ -164,7 +164,7 @@ def _ins_archiv(quelle, namen, ziel):
     return aus
 
 
-# --- Tagessicherung (A2369, B2951): einmal am Tag im Dienst, 7 behalten, ältere ins Archiv (verschoben, nie gelöscht) ----
+# --- Tagessicherung (A2369, B2951): einmal am Tag im Dienst; nach der Freigabe (A2460) rotiert wie B3002 -------------------
 
 TAGES_ORDNER = "tagessicherungen"   # eigener Ordner neben der Datenbank – Sicherungen vor Änderungen (KR17) bleiben unberührt
 TAGES_UHR = 3                       # ab 03:00 Ortszeit ist die Sicherung des Tages fällig (lief der Dienst nicht: beim nächsten Takt)
