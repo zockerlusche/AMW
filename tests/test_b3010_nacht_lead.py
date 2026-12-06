@@ -111,5 +111,56 @@ class VorziehenGemerkt(Grund):
         self.assertEqual(betrieb.gemerkte(self.con), {a: c, b: c})
 
 
+
+class NachtlaufNurOhneNachtBuendel(unittest.TestCase):
+    """(3) D3038 Zeile 19: der volle Testlauf der Nacht auf main lief doppelt – seit A2438 rechnet das Nacht-Bündel schon alle
+    Klick-Tests. Er rechnet nur noch in Nächten ohne Nacht-Bündel; ist das Bündel fällig und hat es Pakete, wartet er."""
+
+    def setUp(self):
+        from tests.test_nachtlauf_klick import Basis
+        self.b = Basis()
+        Basis.setUp(self.b)
+        self.addCleanup(self.b.doCleanups)
+        self.con, self.pid = self.b.con, self.b.pid
+        k = mock.patch.object(buendel_zusammensetzen, "kandidaten", lambda con, pid: [])
+        k.start()
+        self.addCleanup(k.stop)
+
+    def jetzt(self, h, m=0):
+        import datetime
+        return datetime.datetime(2026, 12, 2, h, m).astimezone()
+
+    def buendel_angestossen(self, h):
+        import datetime
+        t = self.jetzt(h).astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        with db.schreiben(self.con):
+            db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc=t, von="AMW", art=buendel_auslieferung.ART,
+                         text=json.dumps({"schritt": "angestossen", "art": "nacht"}))
+
+    def test_ohne_nacht_buendel_rechnet_er(self):
+        from amw import nachtlauf
+        self.assertTrue(nachtlauf.faellig(self.con, self.pid, self.jetzt(2, 30)))
+
+    def test_nach_einem_nacht_buendel_nicht(self):
+        from amw import nachtlauf
+        self.buendel_angestossen(2)
+        self.assertFalse(nachtlauf.faellig(self.con, self.pid, self.jetzt(2, 30)))
+        self.assertFalse(nachtlauf.faellig(self.con, self.pid, self.jetzt(4, 52)))
+
+    def test_buendel_vom_vortag_zaehlt_nicht(self):
+        from amw import nachtlauf
+        import datetime
+        t = (self.jetzt(2) - datetime.timedelta(days=1)).astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        with db.schreiben(self.con):
+            db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc=t, von="AMW", art=buendel_auslieferung.ART,
+                         text=json.dumps({"schritt": "angestossen", "art": "nacht"}))
+        self.assertTrue(nachtlauf.faellig(self.con, self.pid, self.jetzt(2, 30)))
+
+    def test_buendel_faellig_mit_paketen_er_wartet(self):
+        from amw import nachtlauf
+        with mock.patch.object(buendel_zusammensetzen, "kandidaten", lambda con, pid: [{"id": 1}]):
+            self.assertFalse(nachtlauf.faellig(self.con, self.pid, self.jetzt(2, 1)))
+
+
 if __name__ == "__main__":
     unittest.main()

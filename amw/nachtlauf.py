@@ -10,6 +10,8 @@ unbemerkt bricht, rechnet die AMW einmal je Nacht den ganzen Gesamtlauf auf main
   Lauf-Schlange wie jeder Gesamtlauf (buendel.gesamtlauf_rechnen ohne Klick-Basis), in einem eigenen Faden – die Dienst-Runde wartet nie.
 - Ergebnis: Ereignis klick_nacht {datum, sha, lauf, rc, rot: [{modul, zeile}], wackler}. Rote Module gehen ab MORGEN als EINE
   Meldung an den Lead – Module mit ihrer Fehlerzeile, als Fix-Paket zu planen. Grün: nur das Ereignis.
+- A2468 (B3010, D3038 Zeile 19): nur noch in Nächten ohne Nacht-Bündel – das rechnet seit A2438 schon alle Klick-Tests (doppelt).
+  Ist das Bündel fällig und hat Pakete, wartet er; ist es angestoßen, rechnet er in dieser Nacht nicht.
 - A2459 (B3000, Marcel 06.12.): ab ENDE (06:00) haben die Tagesläufe Vorrang. Der Nachtlauf startet dann nicht mehr; steht er noch
   in der Schlange, startet er nicht; rechnet er, endet er an der Frist (rc 124) und nennt den Stand – Ereignis „ende“ {gerechnet,
   gesamt}; die Meldung am Morgen sagt, wie weit er kam.
@@ -89,6 +91,19 @@ def abgebrochen(con, pid, e):
     return not fehler or str(fehler).startswith("abgebrochen") or _lauf(con, pid, e)[1] == "abgebrochen"
 
 
+def nacht_buendel(con, pid, jetzt):
+    """A2468 (B3010, D3038 Zeile 19): rechnet in dieser Nacht schon das Nacht-Bündel den Volltest (alle Klick-Tests)? True, wenn es
+    seit Beginn dieser Nacht angestoßen wurde – oder jetzt fällig ist und Pakete hat (dann wartet der Nachtlauf, sonst liefen beide)."""
+    from . import buendel_auslieferung as ba, buendel_zusammensetzen
+    beginn = datetime.datetime.strptime(_nacht(jetzt), "%Y-%m-%d").replace(hour=12).astimezone()
+    ab = beginn.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    if con.execute("SELECT 1 FROM plan_ereignis WHERE projekt_id = ? AND art = ? AND zeit_utc >= ? AND text LIKE ? AND text LIKE ? LIMIT 1",
+                   (pid, ba.ART, ab, '%"schritt": "angestossen"%', '%"art": "nacht"%')).fetchone():
+        return True
+    utc = jetzt.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return bool(ba.nacht_faellig(con, pid, utc) and buendel_zusammensetzen.kandidaten(con, pid))
+
+
 def _versuch(con, pid, jetzt):
     """Was ist jetzt dran? None: nichts · 0: der erste Versuch der Nacht · ein Ereignis: dessen zweiter Versuch (A2391: nach einem
     Abbruch einmal neu, höchstens zwei je Nacht)."""
@@ -99,7 +114,7 @@ def _versuch(con, pid, jetzt):
         return None
     nacht = [e for e in _ereignisse(con, pid) if e.get("datum") == _nacht(jetzt)]
     if not nacht:
-        return 0
+        return None if nacht_buendel(con, pid, jetzt) else 0      # A2468: nicht doppelt zum Nacht-Bündel
     e = nacht[-1]
     return e if len(nacht) == 1 and not e.get("vorher") and abgebrochen(con, pid, e) else None
 
