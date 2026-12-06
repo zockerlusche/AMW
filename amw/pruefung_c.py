@@ -20,6 +20,7 @@ import fnmatch
 import os
 import re
 import subprocess
+from typing import Any
 
 from . import abnahme
 
@@ -400,8 +401,8 @@ def zweig_befund(quelle, zweig, bereiche, typ=None, haupt="main", aussen=True, s
     return dict(b, grund="Diff-Tor ohne Befund; Geheimnis- und Außen-Muster: keine Treffer (Muster-Prüfung, kein Beweis – §6a.5)")
 
 
-def pruefen(p, quelle, basis, aid, pruefbefehl, bereiche, typ=None, frist=abnahme.FRIST_S, nachricht=None, regression=REGRESSION,
-           aussen=True, sperrmuster=None, ohne_regression=None, werkzeuge=None, sprache="aus", wiederholen=False):
+def pruefen(p, quelle, basis, aid, pruefbefehl, bereiche, typ=None, frist=abnahme.FRIST_S, nachricht=None, regression: str | None = REGRESSION,
+           aussen=True, sperrmuster=None, ohne_regression=None, werkzeuge=None, sprache="aus", wiederholen=False) -> dict[str, Any]:
     """Prüfung C für Paket `aid` im Platz `p`. Rückgabe: Befund mit "code" (None = alles grün) und allen Einzelheiten.
     sprache (A1962): auto | pyright | aus – Schritt 7 nach Abnahme und Kurzsuite (auch wenn die Abnahme rot ist).
     wiederholen (A2360, TH167 F5): ist Abnahme oder Kurzsuite rot, läuft derselbe Befehl auf demselben Stand einmal neu; grün

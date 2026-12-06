@@ -4,6 +4,7 @@ Einstellung. Jetzt eine Regel für beide Wege (pruefung_c.regression_fuer): die 
 Kurztest dieser Änderung gegen die Basis; andere eigene Befehle bleiben, „aus“ bleibt aus, ohne Basis wie bisher."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import unittest
+from typing import Any
 from unittest import mock
 
 from amw import disponent, fensterpruefung, pruefung_c
@@ -43,6 +44,8 @@ from tests import test_waechter as _w  # noqa: E402 – nur Aufbau und Hilfen, n
 class NieStartklar(unittest.TestCase):
     """A2521 (TL #41460 Punkt 4): der Wächter wollte das verworfene A2173 starten. Verworfene, fertige und geparkte Pakete sind
     nie startklar – weder in der Startfolge noch in pruefen()."""
+    con: Any
+    pid: int
     setUp, paket = _w.Waechter.setUp, _w.Waechter.paket                 # nur der Aufbau, nicht die Tests der Wächter-Klasse
 
     def test_verworfen_fertig_geparkt_nie(self):

@@ -130,3 +130,24 @@ class TeilBleibtOffen(Grund):
         self.assertEqual(status[ganz], "fertig")
         self.assertNotEqual(status[teil], "fertig")
         self.assertNotIn(teil, [p["id"] for p in bz.kandidaten(self.con, self.pid)])          # Teil geliefert: kein Kandidat mehr
+
+
+class TeilHinterBuendelKopie(Grund):
+    """A2531 (A2521, 06.12.): das Bündel legt eine Kopie der Prüfung auf seinem Zweig an (P1387 buendel-1.231.8 zu P1386) – die ist
+    die jüngste grüne, aber ohne --teil. Die Auslieferung erkennt den Teil an der Prüfung des Paket-Zweigs."""
+
+    def test_teil_bleibt_offen_auch_ueber_die_kopie(self):
+        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, plan_automatik="an")
+        teil = self.fenster("Teil", T1, {"lib/t.py": "T = 1" + chr(10)})
+        orig = self.con.execute("SELECT id, sha FROM pruefung WHERE aufgabe_id = ?", (teil,)).fetchone()
+        with db.schreiben(self.con):
+            db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc=db.jetzt(), von="CC1", art=betrieb.PRUEFUNG_TEIL,
+                         text=str(orig["id"]))
+        kopie = self.pruefung(teil, "buendel-1.0.0", "e" * 40, T1)                     # die Kopie des Bündels, jünger
+        self.merge_ereignis(teil, "buendel-1.0.0")
+        r = planautomatik.ausgeliefert(self.con, self.pid, "1.0.0", "e" * 40, lambda s: True)
+        self.assertEqual([(x["aufgabe"], bool(x.get("fehler"))) for x in r], [(teil, True)])
+        self.assertIn(f"P{orig['id']}", r[0]["fehler"])
+        self.assertNotEqual(self.con.execute("SELECT status FROM aufgabe WHERE id = ?", (teil,)).fetchone()[0], "fertig")
+        self.assertTrue(bz.teil_geliefert(self.con, self.pid, teil, orig["sha"]))       # der Stand des Pakets gilt als geliefert
+        self.assertTrue(kopie)

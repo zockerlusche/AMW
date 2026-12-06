@@ -70,6 +70,19 @@ def lauf_gestartet(con, pid, agent, lid, aufgabe_id=None, beschreibung=None, ord
         return None
 
 
+def _teil_pruefung(con, pid, aid, p):
+    """A2531: die Teil-Prüfbitte (--teil) hinter der grünen Prüfung p – p selbst oder, wenn p die Kopie eines Bündels ist
+    (Zweig buendel-*, A2521: P1387 zu P1386), die jüngste grüne Prüfung des Paket-Zweigs. Rückgabe: deren Zeile oder None."""
+    from . import betrieb
+    if betrieb.pruefung_teil(con, p["id"]):
+        return p
+    if not (p["zweig"] or "").startswith("buendel-"):
+        return None
+    q = con.execute("SELECT * FROM pruefung WHERE projekt_id = ? AND aufgabe_id = ? AND ergebnis = 'gruen' AND zweig NOT LIKE 'buendel-%'"
+                    " ORDER BY id DESC LIMIT 1", (pid, aid)).fetchone()
+    return q if q and betrieb.pruefung_teil(con, q["id"]) else None
+
+
 def ausgeliefert(con, pid, version, sha, enthalten):
     """A1738 (1): Nach der Auslieferung von `sha` als `version` gilt jede Aufgabe als fertig, deren grüne Prüfung mit gültigem
     Merge-OK auf ihrem Zweig im ausgelieferten Stand enthalten ist – Beleg = geprüfter Stand. enthalten(sha_pruefung) → bool
@@ -97,13 +110,14 @@ def ausgeliefert(con, pid, version, sha, enthalten):
             continue
         if not enthalten(p["sha"]):
             continue
-        if betrieb.pruefung_teil(con, p["id"]):           # A2524: Teil-Prüfbitte (--teil) – die Aufgabe bleibt offen; der Stand ist
+        teil = _teil_pruefung(con, pid, aid, p)
+        if teil:                                         # A2524: Teil-Prüfbitte (--teil) – die Aufgabe bleibt offen; der Stand ist
             from . import buendel_zusammensetzen as bz     # geliefert und kein Kandidat mehr (wie von_hand_abschliessen, A2465)
-            if not bz.teil_geliefert(con, pid, aid, p["sha"]):
+            if not bz.teil_geliefert(con, pid, aid, teil["sha"]):
                 with db.schreiben(con):
                     db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=bz.TEIL_GELIEFERT,
-                                 aufgabe_id=aid, text=p["sha"])
-            aus.append({"aufgabe": aid, "titel": a["titel"], "fehler": f"Teil-Lieferung (P{p['id']} --teil) – die Aufgabe bleibt offen"})
+                                 aufgabe_id=aid, text=teil["sha"])
+            aus.append({"aufgabe": aid, "titel": a["titel"], "fehler": f"Teil-Lieferung (P{teil['id']} --teil) – die Aufgabe bleibt offen"})
             continue
         offen = [k["text"] for k in planung._json(a["kriterien"], []) if not k.get("erfuellt")]
         zusammen = (a["zusammenfassung"] or "").strip() or f"Ausgeliefert in {version} (main {sha[:8]})."
