@@ -332,6 +332,42 @@ class Werkzeuge:
             r["hinweis"] += ". Schreib die Wahl in deiner Frage genau mit diesen Zeilen."
         return r
 
+    def frage_stellen(self, titel, wahlen, empfehlung=None, stand=None, zitat=None, feld=None):
+        """A2407 (B23/B9/B11): EIN Fragemuster – Titel, Stand, 2–5 Wahlen mit Wort und Folge (ein Halbsatz), Empfehlung.
+        Zu einem Wahl-Feld kommen die Wörter aus der Feld-Beschreibung (W2526), die Folge vom Agenten. Die Ansicht zeigt die
+        Frage als Karte unter der Antwort; der Klick (oder die getippte Nummer) geht als „n = Wort“ zurück. Ändert nichts."""
+        titel = " ".join(str(titel or "").split())
+        b = feld_beschreibung(feld) if feld else None
+        liste = wahlen if isinstance(wahlen, list) else []
+        fehler = ("Titel fehlt (eine kurze Frage, höchstens 120 Zeichen)" if not titel or len(titel) > 120 else
+                  f"Unbekanntes Feld {feld} – nur Wahl-Felder: {', '.join(k for k, x in _BESCHREIBUNG.items() if x['art'] == 'wahl')}"
+                  if feld and (not b or b["art"] != "wahl") else
+                  f"{feld}: genau {len(b['werte'])} Wahlen, in der Reihenfolge der Feld-Beschreibung" if b and len(liste) != len(b["werte"]) else
+                  "2 bis 5 Wahlen" if not 2 <= len(liste) <= 5 else None)
+        aus = []
+        for i, x in enumerate(liste if not fehler else []):
+            x = x if isinstance(x, dict) else {}
+            wort = " ".join(str(x.get("wort") or "").split())
+            folge = " ".join(str(x.get("folge") or "").split())
+            if b:
+                wort = b["werte"][i]["wort"].get(self.felder.get("sprache") or "de") or b["werte"][i]["wort"]["de"]
+            fehler = (f"Wahl {i + 1}: Wort fehlt oder ist länger als 40 Zeichen" if not wort or len(wort) > 40 else
+                      f"Wahl {i + 1}: keine Großbuchstaben-Wörter – kurz und normal geschrieben" if not b and len(wort) > 3 and wort.isupper() else
+                      f"Wahl {i + 1}: ein Halbsatz zur Folge fehlt (höchstens 100 Zeichen)" if not folge or len(folge) > 100 else None)
+            if fehler:
+                break
+            aus.append({"wort": wort, "folge": folge, **({"wert": b["werte"][i]["wert"]} if b else {})})
+        if not fehler and empfehlung is not None and not (isinstance(empfehlung, int) and 1 <= empfehlung <= len(aus)):
+            fehler = f"Empfehlung: Nummer einer Wahl (1–{len(aus)}) oder keine"
+        if fehler:
+            return {"ok": False, "fehler": fehler}
+        st = stand if isinstance(stand, dict) and all(isinstance(stand.get(k), int) for k in ("frage", "offen")) else None
+        self.angebot = {"art": "frage", "titel": titel, "wahlen": aus, "empfehlung": empfehlung,
+                        "stand": {"frage": st["frage"], "offen": st["offen"]} if st else None,
+                        "zitat": " ".join(str(zitat or "").split())[:300] or None, **({"feld": feld} if b else {})}
+        return {"ok": True, "hinweis": "Die Frage steht als Karte unter deiner Antwort – Titel, Wahlen und Empfehlung nicht noch "
+                                       "einmal in den Text schreiben. Die Wahl kommt als „n = Wort“ zurück."}
+
     def hilfe(self, feld):
         b = feld_beschreibung(feld)
         return {"feld": feld, "text": b["hilfe"]["de"] if b else f"Kein Feld {feld} in der Maske"}
@@ -576,7 +612,7 @@ exec(code, {"__name__": "__main__", "__file__": skript})
 
 
 # --- Wächter ---------------------------------------------------------------------------------------------------------
-WERKZEUGE = ("felder_lesen", "feld_vorschlagen", "bedienelement_anbieten", "bestand_sichten", "suchen", "datei_lesen", "hilfe",
+WERKZEUGE = ("felder_lesen", "feld_vorschlagen", "bedienelement_anbieten", "frage_stellen", "bestand_sichten", "suchen", "datei_lesen", "hilfe",
              "themen_vorschlagen", "skript_lesend")                                   # A2343: Skill „Bestand sichten“
 ERLAUBT = tuple(f"mcp__{SERVER}__{w}" for w in WERKZEUGE)
 WERKZEUGE_CO = ("projekt_lesen", "themen_lesen", "thema_anlegen", "thema_aendern", "hilfe")    # A2342: statt der Assistent-Werkzeuge
@@ -632,6 +668,20 @@ def server(w):
                  "required": ["art", "feld", "hinweis"]},
                 lambda a: w.bedienelement_anbieten(a.get("art"), a.get("feld"), a.get("hinweis"),
                                                    **{k: v for k, v in a.items() if k not in ("art", "feld", "hinweis")})),
+        eintrag("frage_stellen", "Eine Rückfrage an den Menschen stellen – immer in diesem einen Muster: kurzer Titel, Stand "
+                "(Frage n, noch etwa m offen), 2–5 Wahlen mit kurzem Wort und je einem Halbsatz zur Folge, Empfehlung (Nummer). "
+                "feld nur bei einem Wahl-Feld der Feld-Beschreibung – dann gelten deren Wörter. Die Karte steht unter deiner "
+                "Antwort; die Wahl kommt als „n = Wort“ zurück.",
+                {"type": "object", "properties": {
+                    "titel": {"type": "string"},
+                    "wahlen": {"type": "array", "items": {"type": "object", "properties": {
+                        "wort": {"type": "string"}, "folge": {"type": "string"}}, "required": ["wort", "folge"]}},
+                    "empfehlung": {"type": "integer"}, "zitat": {"type": "string"},
+                    "stand": {"type": "object", "properties": {"frage": {"type": "integer"}, "offen": {"type": "integer"}}},
+                    "feld": {"type": "string", "enum": [k for k, x in _BESCHREIBUNG.items() if x["art"] == "wahl"]}},
+                 "required": ["titel", "wahlen"]},
+                lambda a: w.frage_stellen(a.get("titel"), a.get("wahlen"), a.get("empfehlung"), a.get("stand"), a.get("zitat"),
+                                          a.get("feld"))),
         eintrag("bestand_sichten", "Überblick über den gewählten Ordner (oder einen Unterordner): Anzahl je Art, Unterordner, "
                 "Beispiele. Nur lesen.", {"type": "object", "properties": {"pfad": {"type": "string"}}},
                 lambda a: w.bestand_sichten(a.get("pfad") or ".")),
@@ -922,9 +972,85 @@ def speichern(z):
     os.replace(ziel + ".neu", ziel)                   # nie halb geschrieben
 
 
+STUFEN = ("ordner", "sichtung", "grunddaten", "team", "anlegen", "konzept")   # A2407: Stand der Seite, ein nächster Schritt (B2)
+_UMLAUT = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss", "Ä": "ae", "Ö": "oe", "Ü": "ue"})
+_AGENT_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{1,29}$")
+
+
+def team_vorschlag(name):
+    """B18b/B4: Kennung und Agentennamen aus dem Projektnamen – „SweepIt3D“ → sweepit3d, CCswTL, CCsw1, CCsw2. So heißen die
+    Fenster mehrerer Projekte nicht gleich (TL, CC1)."""
+    import unicodedata
+    roh = unicodedata.normalize("NFKD", str(name or "").translate(_UMLAUT)).encode("ascii", "ignore").decode().lower()
+    kennung = re.sub(r"-{2,}", "-", re.sub(r"[^a-z0-9]+", "-", roh)).strip("-")[:40].strip("-")
+    if not kennung or not kennung[0].isalpha():
+        kennung = "p" + kennung
+    if len(kennung) < 2:
+        kennung = (kennung + "projekt")[:8]
+    kurz = (re.sub(r"[^a-z]", "", roh) + "pr")[:2]
+    return {"kennung": kennung, "lead": f"CC{kurz}TL", "agenten": [f"CC{kurz}1", f"CC{kurz}2"]}
+
+
+def team_setzen(z, daten):
+    """Der Mensch bestätigt das Team (Vorschlag oder eigene Namen); eine leere Kennung übernimmt den Vorschlag (B4)."""
+    from . import kern
+    _nur_assistent(z)
+    lead = str(daten.get("lead") or "").strip()
+    roh = daten.get("agenten") or []
+    agenten = [a.strip() for a in (roh.split(",") if isinstance(roh, str) else roh) if str(a).strip()]
+    for n in [lead, *agenten]:
+        if not _AGENT_NAME.match(n):
+            raise kern.AmwFehler(f"Name „{n}“: 2–30 Zeichen, Buchstaben, Ziffern, - und _, beginnt mit einem Buchstaben")
+    if len({n.casefold() for n in [lead, *agenten]}) != 1 + len(agenten):
+        raise kern.AmwFehler("Jeder Agent braucht einen eigenen Namen")
+    kennung = str(daten.get("kennung") or "").strip() or z["felder"].get("kennung") or team_vorschlag(z["felder"].get("name"))["kennung"]
+    feld_setzen(z, "kennung", kennung)
+    z["team"] = {"lead": lead, "agenten": agenten, "kennung": kennung, "bestaetigt": True}
+    return z
+
+
+def stufe(z):
+    """Wo die Seite steht: Ordner (Bestand gewählt) → Sichtung → Grunddaten (Name, Projektordner) → Team → Anlegen → Konzept."""
+    f = z["felder"]
+    if z.get("rolle") == "co":
+        return "konzept"
+    if f.get("lage") == "bestand" and not z.get("ordner"):
+        return "ordner"
+    if f.get("lage") == "bestand" and not z.get("themen_vorschlag"):
+        return "sichtung"
+    if not (f.get("name") and f.get("projektordner")):
+        return "grunddaten"
+    return "anlegen" if (z.get("team") or {}).get("bestaetigt") else "team"
+
+
+def _kopf(z):
+    """A2407 (B22): die Grunddaten als eine Zeile – die Ansicht nennt keine Feldnamen (W2526), sie bekommt die Werte fertig."""
+    f = z["felder"]
+    sp = next((w["wort"] for w in _BESCHREIBUNG["sprache"]["werte"] if w["wert"] == f.get("sprache")), None)
+    vor = None if f.get("kennung") else (team_vorschlag(f["name"])["kennung"] if f.get("name") else None)
+    return {"name": f.get("name") or "", "kennung": f.get("kennung") or vor or "", "kennung_vorschlag": bool(vor),
+            "sprache": sp, "projektordner": f.get("projektordner") or "", "bestand": f.get("lage") == "bestand"}
+
+
+def _anlegen_daten(z):
+    """Was beim Anlegen an /api/projekt/neu geht (aus den Feldern; das Team kommt dazu)."""
+    from . import buendel, zurueckrollen
+    f, t = z["felder"], z.get("team") or {}
+    d = {"name": f.get("name") or "", "ordner": f.get("projektordner") or "", "beschreibung": f.get("beschreibung") or "",
+         "kennung": f.get("kennung") or t.get("kennung") or "", "sprache": f.get("sprache") or "",
+         "arbeitsordner": f.get("arbeitsordner") or "", "onboarding": z["id"]}          # A2406: Arbeitsordner, Themen-Entwurf
+    d.update({k: str(f[k]).strip() for k in buendel.AUSLIEFERUNG + zurueckrollen.ONBOARDING   # A2431/A2466: gewählt im Gespräch
+              if str(f.get(k) or "").strip()})
+    return d
+
+
 def sicht(z):
     """Was die Oberfläche bekommt."""
+    name = z["felder"].get("name")
     return {"id": z["id"], "maske": MASKE, "felder": {k: z["felder"].get(k, "") for k in FELDER}, "vorschlaege": z["vorschlaege"],
+            "team": z.get("team") or ({**team_vorschlag(name), "bestaetigt": False} if name else None),   # A2407
+            "stufe": stufe(z), "stufen": list(STUFEN), "kopf": _kopf(z), "anlegen": _anlegen_daten(z),
+            "ordner_feld": next(k for k, b in _BESCHREIBUNG.items() if b["art"] == "ordner" and b.get("nur_wenn")),
             "ordner": z["ordner"], "rolle": z.get("rolle") or "assistent", "projekt": z.get("projekt"), "themen": z.get("themen") or [],
             "co_wahl": z.get("co_wahl"), "co_wahl_zeilen": CO_WAHL_ZEILEN,
             "themen_vorschlag": z.get("themen_vorschlag"),                    # A2343: Themen mit Fundstellen (nichts angelegt)
@@ -1395,6 +1521,11 @@ def frage(con, pid, sid, text, laeufer=None):
 def _angebot_pruefen(a, z, antwort):
     """A2347: nur ein Angebot, das die Feld-Beschreibung kennt, kommt in den Verlauf; gleich = alle Knopf-Wörter stehen so in
     der Frage (in einer der beiden Sprachen) – sonst merkt es die Ansicht."""
+    if isinstance(a, dict) and a.get("art") == "frage":            # A2407: noch einmal geprüft, wie frage_stellen es tut
+        w = Werkzeuge(felder=z["felder"])
+        r = w.frage_stellen(a.get("titel"), [{k: x.get(k) for k in ("wort", "folge")} for x in a.get("wahlen") or [] if isinstance(x, dict)],
+                            a.get("empfehlung"), a.get("stand"), a.get("zitat"), a.get("feld"))
+        return w.angebot if r["ok"] else None
     if not isinstance(a, dict) or a.get("art") not in ELEMENTE[1:] or a.get("feld") not in FELDER:
         return None
     b = _BESCHREIBUNG[a["feld"]]
@@ -1580,6 +1711,19 @@ def antwort(con, pid, sid, daten, laeufer=None):
     if z["id"] in _SPERREN and _SPERREN[z["id"]].locked():
         raise kern.AmwFehler("Der Agent antwortet noch – einen Moment")
     _nur_assistent(z)
+    if daten.get("wahl") is not None:                               # A2407: Klick auf eine Wahl der Fragekarte
+        a = _offene_frage(z)
+        try:
+            n = int(daten["wahl"])
+        except (TypeError, ValueError):
+            n = 0
+        if not a or not 1 <= n <= len(a["wahlen"]):
+            raise kern.AmwFehler("Zu dieser Wahl gibt es keine offene Frage")
+        x = a["wahlen"][n - 1]
+        if a.get("feld"):
+            feld_setzen(z, a["feld"], x["wert"])
+        speichern(z)
+        return frage(con, pid, sid, f"{n} = {x['wort']}", laeufer)
     feld = _feld(daten.get("feld"))
     b = _BESCHREIBUNG[feld]
     if daten.get("bestaetigen"):
@@ -1604,6 +1748,32 @@ def antwort(con, pid, sid, daten, laeufer=None):
         raise kern.AmwFehler(f"{b['name']['de']}: dafür gibt es kein Bedienelement")
     speichern(z)
     return frage(con, pid, sid, text, laeufer)
+
+
+def _offene_frage(z):
+    """A2407: die Fragekarte unter der jüngsten Antwort, solange danach nichts kam – sonst None."""
+    letzte = z["verlauf"][-1] if z["verlauf"] else None
+    a = (letzte or {}).get("angebot") if (letzte or {}).get("wer") == "agent" else None
+    return a if isinstance(a, dict) and a.get("art") == "frage" else None
+
+
+_NUMMER = re.compile(r"^\s*(\d{1,2})\s*\.?\s*$")
+
+
+def getippte_wahl(z, text):
+    """B21a: eine getippte Nummer, die zu den angezeigten Knöpfen passt, gilt wie der Klick – Daten für antwort(), sonst None.
+    Gilt für die Fragekarte und die Wahl-Knöpfe eines Wahl-Felds (bedienelement_anbieten)."""
+    m = _NUMMER.match(str(text or ""))
+    letzte = z["verlauf"][-1] if z["verlauf"] else {}
+    a = letzte.get("angebot") if letzte.get("wer") == "agent" and z.get("rolle") != "co" else None
+    if not m or not isinstance(a, dict):
+        return None
+    n = int(m.group(1))
+    if a.get("art") == "frage" and 1 <= n <= len(a["wahlen"]):
+        return {"wahl": n}
+    if a.get("art") == "wahl" and 1 <= n <= len(_BESCHREIBUNG[a["feld"]]["werte"]):
+        return {"feld": a["feld"], "wert": _BESCHREIBUNG[a["feld"]]["werte"][n - 1]["wert"]}
+    return None
 
 
 def erklaeren(con, pid, sid, feld, laeufer=None):
@@ -1642,7 +1812,15 @@ def _api(con, pid, weg, daten):
         return begleiter(con, pid)
     sid = daten.get("id")
     if aktion == "frage":
+        wahl = getippte_wahl(laden(sid), daten.get("text"))           # B21a: Nummer = Klick
+        if wahl:
+            return sicht(antwort(con, pid, sid, wahl))
         return sicht(frage(con, pid, sid, daten.get("text")))
+    if aktion == "team":                                             # A2407: Team bestätigen (Vorschlag oder eigene Namen)
+        z = laden(sid)
+        team_setzen(z, daten)
+        speichern(z)
+        return sicht(z)
     if aktion == "erklaeren":
         return sicht(erklaeren(con, pid, sid, daten.get("feld")))
     if aktion == "antwort":
@@ -1689,17 +1867,33 @@ def _api(con, pid, weg, daten):
 
 
 # --- ein Zug in der SDK-venv -------------------------------------------------------------------------------------------
+def antwort_text(bloecke):
+    """B7: in den Chat kommt nur, was nach dem letzten Werkzeug-Aufruf geschrieben wurde – Planungstext davor („Small set; read
+    all texts with a script.“) nicht. Kam danach nichts, gilt der letzte Text vor dem Aufruf. bloecke = [(art, text)]."""
+    teile, vorher = [], []
+    for art, x in bloecke:
+        if art == "werkzeug":
+            if teile:
+                vorher = teile
+            teile = []
+        elif str(x or "").strip():
+            teile.append(str(x).strip())
+    return "\n".join(teile or vorher[-1:]).strip()
+
+
 async def _ein_zug(w, text, modell, effort, sitzung, fortsetzen, cwd, budget):
-    from claude_agent_sdk import AssistantMessage, ClaudeSDKClient, ResultMessage, TextBlock  # pyright: ignore[reportMissingImports]
-    abgelehnt, antwort, r = [], [], None
+    from claude_agent_sdk import AssistantMessage, ClaudeSDKClient, ResultMessage, TextBlock, ToolUseBlock  # pyright: ignore[reportMissingImports]
+    abgelehnt, bloecke, r = [], [], None
     async with ClaudeSDKClient(optionen(w, modell, effort, abgelehnt, sitzung, fortsetzen, cwd, budget)) as c:
         await c.query(text)
         async for m in c.receive_response():
             if isinstance(m, AssistantMessage):
-                antwort += [b.text for b in m.content if isinstance(b, TextBlock)]
+                bloecke += [("text", b.text) if isinstance(b, TextBlock) else ("werkzeug", b.name) for b in m.content
+                            if isinstance(b, (TextBlock, ToolUseBlock))]
             elif isinstance(m, ResultMessage):
                 r = m
-    return {"antwort": "\n".join(antwort).strip(), "kosten_usd": round((r.total_cost_usd or 0.0) if r else 0.0, 4),
+    antwort = antwort_text(bloecke)
+    return {"antwort": antwort, "kosten_usd": round((r.total_cost_usd or 0.0) if r else 0.0, 4),
             "sdk_sitzung": (getattr(r, "session_id", None) if r else None) or sitzung, "abgelehnt": abgelehnt,
             "fehler": "Der Agent hat abgebrochen" if r is not None and r.is_error and not antwort else None}
 

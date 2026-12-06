@@ -101,7 +101,7 @@ function ladeLogo(text = t("lade_text")) {
 }
 /* A2334 (TH177, W2514): während „Neues Projekt“ oder der Konzept-Übernahme zeichnet die Seite nicht neu – keine Ladeanzeige,
    kein Neuzeichnen dahinter, keine Leiste „neu laden“, solange es weitergeht */
-function imAblauf() { return !!document.querySelector(".npw, .ku"); }
+function imAblauf() { return !!document.querySelector(".npw, .ku, .ob-seite"); }   /* A2407: auch die Seite „Neues Projekt“ */
 const laden = {
   eingabe: Date.now(), takt: 0, offen: 0, uhr: null,         /* Start der Seite zählt wie eine Eingabe */
   an() { if (this.offen++ === 0) this.uhr = setTimeout(() => {

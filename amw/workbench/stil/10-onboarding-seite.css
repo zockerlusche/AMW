@@ -1,0 +1,148 @@
+/* A2341 → A2407 (B22/B23, Mockup D2814): Onboarding als eigene Seite „Neues Projekt“ – oben die Grunddaten als eine Zeile mit
+   Stufen, links der Agent, rechts nur, was entsteht. Am Handy: zuerst die Leiste „was entsteht“ (aufklappbar), darunter der Chat.
+   Jede Frage – vom Agenten oder von der AMW – ist dieselbe Karte (.ob-karte). */
+.ob-seite { display: flex; flex-direction: column; gap: 10px; }
+.ob-oben { display: grid; gap: 6px; }
+.ob-grund { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
+.ob-g-name { font: 600 18px var(--titel); letter-spacing: .03em; margin-right: 4px; }
+.ob-grund .chip { border: 1px solid var(--linie); background: var(--flaeche); border-radius: 12px; padding: 1px 9px; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.ob-grund .chip[hidden] { display: none; }
+.ob-grund .chip.mono { font: 12px var(--mono); }
+.ob-grund .chip.vor { border-style: dashed; border-color: var(--bernstein); }
+.ob-stift { border-radius: 12px; padding: 1px 9px; }
+.ob-stift.an { border-color: var(--bernstein); color: var(--bernstein); }
+.ob-kosten { margin-left: auto; font-size: 12px; }
+.ob-stufen-zeile { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ob-stufen { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--leise); flex: 1; min-width: 0; }
+.ob-stufen .fertig::before { content: "✓ "; color: var(--gruen); }
+.ob-stufen .jetzt { color: var(--tinte); font-weight: 600; } .ob-stufen .jetzt::before { content: "● "; color: var(--bernstein); }
+.ob-stufen .offen::before { content: "○ "; }
+.ob-stufe-zahl { display: none; }
+.ob-zum-projekt[hidden] { display: none; }
+.ob-felder { border: 1px solid var(--linie); border-radius: 8px; padding: 10px 12px; background: var(--flaeche);
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 4px 16px; }
+.ob-felder[hidden] { display: none; }
+.ob-felder h4 { grid-column: 1 / -1; margin: 4px 0 0; }
+.ob-feld { display: block; padding: 0 0 8px; }
+.ob-feld[hidden] { display: none; }
+.ob-feld > label { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.ob-feld input, .ob-feld textarea, .ob-feld select { width: 100%; }
+.ob-frage { width: 22px; height: 22px; padding: 0; border-radius: 50%; line-height: 20px; text-align: center; }
+.ob-pflicht { color: var(--bernstein); }
+.ob-ordner-zeile { display: flex; gap: 8px; } .ob-ordner-zeile input { flex: 1; min-width: 0; }
+.ob-ordner-zeile .knopf { flex: none; width: auto; }
+.ob-wahl-zeile { display: flex; flex-wrap: wrap; gap: 6px; }
+.ob-wahl-f { padding: 5px 10px; }
+.ob-wahl-f.gewaehlt { border-color: var(--bernstein); color: var(--tinte); box-shadow: inset 0 0 0 1px var(--bernstein); }
+.ob-vorschlag { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin-top: 5px; font-size: 12px; color: var(--bernstein); }
+.ob-vorschlag[hidden] { display: none; }
+.ob-v-wert { color: var(--tinte); font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
+.ob-v-grund { flex-basis: 100%; }
+.ob-co input, .ob-co textarea { background: transparent; }
+.ob-neu { animation: ob-neu 1.4s ease-out; }
+@keyframes ob-neu { from { box-shadow: 0 0 0 2px var(--gruen); } to { box-shadow: 0 0 0 2px transparent; } }
+
+.ob-raster { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.ob-chat { display: flex; flex-direction: column; min-height: 0; height: calc(100vh - 230px); min-height: 420px; max-height: 900px;
+  border: 1px solid var(--linie); border-radius: 10px; background: var(--flaeche); }
+.ob-verlauf { flex: 1; min-height: 0; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 9px; overscroll-behavior: contain; }
+.ob-nachricht { max-width: 90%; padding: 8px 11px; border-radius: 10px; overflow-wrap: anywhere; white-space: pre-wrap; line-height: 1.45; }
+.ob-nachricht[hidden] { display: none; }
+.ob-agent { align-self: flex-start; background: var(--grund); border: 1px solid var(--linie); }
+.ob-mensch { align-self: flex-end; background: var(--flaeche2); }
+.ob-amw { align-self: center; max-width: 100%; font-size: 12px; color: var(--leise); text-align: center; }
+.ob-denkt { color: var(--leise); }
+.ob-punkte::before { content: "● "; animation: ob-puls 1.2s ease-in-out infinite; }
+@keyframes ob-puls { 50% { opacity: .25; } }
+.ob-stand { padding: 6px 12px; border-bottom: 1px solid var(--linie); font-size: 12px; color: var(--leise); }
+.ob-stand[hidden] { display: none; }
+.ob-stand b { color: var(--tinte); font-weight: 600; }
+.ob-unten { border-top: 1px solid var(--linie); padding: 8px 10px; }
+.ob-eingabe { display: flex; gap: 8px; align-items: flex-end; }
+.ob-eingabe textarea { flex: 1; min-width: 0; resize: none; min-height: 38px; }
+.ob-eingabe .knopf { flex: none; width: auto; }
+
+/* das eine Fragemuster */
+.ob-karte { align-self: stretch; border: 1px solid var(--linie2); border-radius: 10px; padding: 10px 12px; background: var(--grund); display: grid; gap: 8px; }
+.ob-k-kopf { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.ob-k-titel { font-weight: 600; font-size: 15px; }
+.ob-k-stand { font-size: 12px; color: var(--leise); margin-left: auto; white-space: nowrap; }
+.ob-k-zitat { font-size: 13px; color: var(--leise); border-left: 2px solid var(--linie2); padding-left: 8px; overflow-wrap: anywhere; }
+.ob-k-wahlen { display: grid; gap: 6px; }
+.ob-k-wahl { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; text-align: left;
+  padding: 7px 10px; border: 1px solid var(--linie); border-radius: 6px; background: var(--flaeche); cursor: pointer; color: var(--tinte);
+  font: inherit; text-transform: none; letter-spacing: normal; width: 100%; }
+.ob-k-wahl:hover:not([disabled]) { border-color: var(--leise); }
+.ob-k-wahl[disabled] { opacity: .55; cursor: default; }
+.ob-k-nr { grid-row: span 2; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--linie2); display: grid; place-items: center; font: 600 13px var(--mono); }
+.ob-k-wort { font-weight: 600; overflow-wrap: anywhere; }
+.ob-k-folge { grid-column: 2; font-size: 12px; color: var(--leise); }
+.ob-k-emp { grid-row: 1; grid-column: 3; font-size: 11px; color: var(--bernstein); white-space: nowrap; }
+.ob-k-wahl.empfohlen { border-color: var(--bernstein); background: var(--bernstein-weich); }
+.ob-k-wahl.empfohlen .ob-k-nr { border-color: var(--bernstein); color: var(--bernstein); }
+.ob-k-antwort { font-size: 13px; } .ob-k-antwort[hidden] { display: none; }
+.ob-k-antwort b { color: var(--bernstein); }
+.ob-karte.beantwortet { border-style: dashed; padding: 6px 12px; gap: 2px; }
+.ob-karte.beantwortet .ob-k-wahlen, .ob-karte.beantwortet .ob-k-zitat, .ob-karte.beantwortet .ob-team-form { display: none; }
+.ob-team-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 8px; align-items: end; font-size: 12px; }
+.ob-team-form label { display: grid; gap: 3px; color: var(--leise); }
+.ob-team-form input { width: 100%; }
+.ob-konzept { align-self: stretch; display: grid; gap: 8px; border-top: 1px solid var(--linie); padding-top: 10px; margin-top: 4px; }
+.ob-angelegt h3 { margin: 0; font: 600 18px var(--titel); letter-spacing: .03em; }
+
+/* was entsteht */
+.ob-entsteht { border: 1px solid var(--linie); border-radius: 10px; padding: 10px 12px; background: var(--flaeche); display: grid; gap: 12px;
+  max-height: calc(100vh - 230px); overflow-y: auto; }
+.ob-leiste { display: none; }
+.ob-block:empty { display: none; }
+.ob-block h4 { margin: 0 0 6px; font: 600 12px var(--titel); letter-spacing: .12em; text-transform: uppercase; color: var(--leise); display: flex; gap: 8px; }
+.ob-zahl { color: var(--tinte); }
+.ob-kv { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px; font-size: 13px; padding: 2px 0; }
+.ob-kv .mono { font-size: 12px; overflow-wrap: anywhere; }
+.ob-ok { color: var(--gruen); }
+.ob-thema { border: 1px solid var(--linie); border-radius: 6px; margin-bottom: 5px; background: var(--grund); }
+.ob-thema-k { all: unset; box-sizing: border-box; width: 100%; display: flex; gap: 8px; align-items: baseline; padding: 6px 9px; cursor: pointer; }
+.ob-thema-k:focus-visible { outline: 2px solid var(--bernstein); }
+.ob-th-nr { font-size: 12px; color: var(--leise); min-width: 34px; }
+.ob-th-name { flex: 1; min-width: 0; }
+.ob-th-z { font-size: 12px; white-space: nowrap; }
+.ob-fund { display: none; padding: 0 9px 7px 51px; font-size: 12px; color: var(--leise); overflow-wrap: anywhere; }
+.ob-thema.auf .ob-fund { display: block; }
+.ob-pfad { font-size: 12px; padding: 1px 0; overflow-wrap: anywhere; }
+
+@media (max-width: 760px) {
+  .ob-raster { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .ob-entsteht { order: -1; padding: 0 12px; max-height: none; gap: 0; }
+  .ob-entsteht > .ob-block { display: none; }
+  .ob-entsteht.auf { padding-bottom: 10px; gap: 12px; max-height: 50vh; }
+  .ob-entsteht.auf > .ob-block:not(:empty) { display: block; }
+  .ob-leiste { all: unset; box-sizing: border-box; display: flex; align-items: center; min-height: 44px; width: 100%; cursor: pointer; font-weight: 600; font-size: 13px; }
+  .ob-leiste::after { content: "▾"; margin-left: auto; color: var(--leise); }
+  .ob-entsteht.auf .ob-leiste::after { content: "▴"; }
+  .ob-chat { height: 62vh; min-height: 360px; }
+  .ob-nachricht { max-width: 94%; }
+  .ob-stufen .fertig, .ob-stufen .offen { display: none; }
+  .ob-stufe-zahl { display: inline; color: var(--leise); }
+  .ob-team-form { grid-template-columns: minmax(0, 1fr); }
+  .ob-kosten { margin-left: 0; }
+}
+/* A2406 (D2816): Bestand übernehmen – Hinweis am Projektordner, Arbeitsordner, Kasten mit den Schritten, Ergebnis */
+.ob-hinweis-v { font-size: 12px; color: var(--leise); margin-top: 4px; overflow-wrap: anywhere; }
+.ob-hinweis-v[hidden] { display: none; }
+.ob-hinweis-warn { color: var(--bernstein); }
+.ob-ueb { margin-top: 14px; padding: 14px 16px; border-left: 3px solid var(--bernstein); }
+.ob-ueb[hidden] { display: none; }
+.ob-ueb.ok { border-left-color: var(--gruen); }
+.ob-ueb h4 { margin: 0 0 4px; }
+.ob-ueb-lage { margin: 0 0 10px; font-size: 13px; color: var(--leise); overflow-wrap: anywhere; }
+.ob-ueb ol { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 6px; font-size: 13.5px; overflow-wrap: anywhere; }
+.ob-ueb li::marker { color: var(--sehrleise); }
+.ob-id { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 6px; margin-top: 6px; }
+.ob-id input { width: 100%; min-width: 0; }
+.ob-id input.fehlt { border-color: var(--bernstein); }
+.ob-id-h { grid-column: 1 / -1; font-size: 12px; color: var(--bernstein); }
+.ob-id-h[hidden] { display: none; }
+.ob-ueb-fertig { list-style: none; padding-left: 0 !important; }
+.ob-ueb-fertig li::before { content: "✓ "; color: var(--gruen); }
+.ob-abweich { display: grid; gap: 6px; }
+@media (max-width: 760px) { .ob-id { grid-template-columns: minmax(0, 1fr); } }

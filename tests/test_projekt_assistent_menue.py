@@ -314,7 +314,7 @@ class Begriffe(unittest.TestCase):
         html = workbench.seite()
         for weg in ('id: "ku-ebene"', "ebene: ebene.value", 'hilfeKnopf("takt-chat-lead"', 't("lade_text")));\n  const status'):
             self.assertNotIn(weg, html)
-        self.assertIn('function imAblauf() { return !!document.querySelector(".npw, .ku"); }', html)
+        self.assertIn('function imAblauf() { return !!document.querySelector(".npw, .ku, .ob-seite"); }', html)
 
 
 from tests.rundgang import Rundgang  # noqa: E402 – erst hier: die Klassen oben brauchen keinen Browser
@@ -356,6 +356,7 @@ class Ablauf(Rundgang):
 
     def test_regel_je_zeile(self):
         self.dialog_auf()
+        self.tab.js("document.querySelector('.npw-ohne-agent').click()")    # A2407: mit Agent geht es auf die Seite „Neues Projekt“
         self.tab.js("document.querySelector('.npw-wahl-k[data-weg=leer]').click()")
         self.warten("document.querySelectorAll('.np-rw-regel').length === 25")
         self.assertTrue(self.tab.js("[...document.querySelectorAll('.np-rw-regel')].every(d => d.tagName === 'DETAILS' && !d.open"

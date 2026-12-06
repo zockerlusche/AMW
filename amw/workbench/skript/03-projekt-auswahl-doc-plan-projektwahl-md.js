@@ -129,9 +129,6 @@ const hilfeKnopf = (thema, text) => el("button", { class: "klein-knopf hilfe-kno
 const projektAnleitung = () => hilfe("neues-projekt");
 const mitHilfe = (thema, karte) => { karte?.querySelector("h3")?.append(hilfeKnopf(thema)); return karte; };
 /* Neues Projekt (nur am PC): wie `amw einrichten` – Projekt, Lead, Agenten, Projektordner, Startskript, Regel-Kopie */
-/* A2431: was jedes Bündel braucht – aus dem Onboarding (Vorschlag aus dem Bestand, gewählt vom Menschen) */
-const AUSLIEFERUNG = ["gesamtlauf_befehl", "version_datei", "changelog_datei", "buendel_ausliefern", "veroeffentlichen", "live_befehl", "gesundheit_befehl", "sofort_zurueck"];   /* A2466: Live-Weg und nach dem Live */
-
 function projektNeuDialog() {
   const feld = (b, x, h) => el("div", { class: "feld" }, el("label", {}, b), el("div", {}, x, h ? el("div", { class: "sehrleise", style: "font-size:12px;margin-top:2px" }, h) : null));
   const name = el("input", { maxlength: 60, autocomplete: "off" }), ordner = el("input", { placeholder: t("np_ordner_ph"), autocomplete: "off" });
@@ -215,43 +212,22 @@ function projektNeuDialog() {
   const wahl = el("div", { class: "npw-wahl" }, el("p", { class: "npw-satz" }, t("npw_wahl_frage")),
     el("div", { class: "npw-wahl-liste" }, wahlKnopf("leer"), wahlKnopf("bestand")), el("div", { class: "npw-wahl-unten" }, ohneAgent));
   const waehlen = k => { weg = k; beschFeld.hidden = k !== "bestand"; zeigen(k === "bestand" ? -1 : 0); };
-  let ob = null;
+  /* A2407 (B22): mit dem Agenten geht es auf der eigenen Seite „Neues Projekt“ weiter (#neu) – Team und Anlegen im Gespräch */
   const agentStarten = k => {
-    obWeg = k;
-    ob = onboardingAnsicht(k, {
-      zurueck: () => { agentZu(); zeigen(-2); },
-      abbrechen: () => hg.remove(),
-      weiter: (f, fertig) => {                                     /* was in den Feldern steht, geht in die Schritte – vorschlagen allein reicht nicht */
-        if (f.name) name.value = f.name;
-        if (f.beschreibung) besch.value = f.beschreibung;
-        if (f.projektordner) ordner.value = f.projektordner;
-        if (f.arbeitsordner) arbeitsordner.value = f.arbeitsordner;   /* A2406: Arbeitsordner, Sitzung (Themen-Entwurf) */
-        obSid = f.onboarding || null; obThemen = f.themen || [];
-        obAusl = Object.fromEntries(AUSLIEFERUNG.filter(k => f[k]).map(k => [k, f[k]]));   /* A2431: gewählt im Onboarding */
-        obKennung = f.kennung || ""; obSprache = f.sprache || "";   /* A2342: gehen beim Anlegen mit */
-        agentZu(); weg = "agent"; beschFeld.hidden = false; zeigen(0);
-        agentFertig = fertig; } });
-    wahl.hidden = true; unten.hidden = true;
-    hg.querySelector(".dialog").classList.add("npw-breit");
-    kasten.append(ob);
+    hg.remove(); zustand.obWeg = k;
+    try { sessionStorage.setItem("amw-ob-weg", k); } catch (e) {}
+    zeige("neu");
   };
-  let agentFertig = null, obWeg = null, obKennung = "", obSprache = "", obSid = null, obThemen = [], obAusl = {};
-  const agentZu = () => { ob?.remove(); ob = null; unten.hidden = false; hg.querySelector(".dialog").classList.remove("npw-breit"); };
   const grund = () => regeln.value === "grund" && vorl;
   const gueltig = i => i === 0 ? !!name.value.trim() : i === 1 ? !!ordner.value.trim() : i === 3 ? !(grund() && !gewaehlt().length) : true;
   const fehlt = i => { if (i === 0) name.focus(); else if (i === 1) ordner.focus(); else if (i === 3) toast(t("np_rw_keine"), true); };
   const summe = el("dl", { class: "npw-summe" });
   const summeZeichnen = () => summe.replaceChildren(...[
     [t("np_name"), name.value.trim()],
-    ...(weg === "agent" && besch.value.trim() ? [[t("npw_beschreibung"), besch.value.trim()]] : []),
-    ...(weg === "agent" && obKennung ? [[t("npw_kennung"), obKennung]] : []),
-    ...(weg === "agent" && obSprache ? [[t("npw_sprache"), obSprache]] : []),
     ...(weg === "bestand" ? [[t("npw_beschreibung"), besch.value.trim() || "–"],
       [t("npw_konzept"), kpfad.value.trim() + " → konzept/" + kpfad.value.trim().split(/[\\/]/).pop()]] : []),
     [t("e_farbe"), t("farbe_" + frb.value)], [t("np_ordner"), ordner.value.trim()],
     ...(arbeitsordner.value.trim() ? [[t("np_arbeitsordner"), arbeitsordner.value.trim()]] : []),
-    ...(weg === "agent" ? AUSLIEFERUNG.filter(k => obAusl[k]).map(k => [t("npw_" + k), obAusl[k]]) : []),
-    ...(weg === "agent" && obThemen.length ? [[t("npw_themen"), el("ol", { class: "npw-themen" }, obThemen.map(n => el("li", {}, n)))]] : []),
     [t("np_lead"), lead.value.trim() ? lead.value.trim() + (leadChat.checked ? " · " + t("np_lead_chat") : "") : t("npw_lead_du")],
     [t("np_agenten"), agenten.value.trim() || "–"], [t("np_rechte"), rechte.selectedOptions[0]?.textContent || ""],
     [t("np_regeln"), (regeln.selectedOptions[0]?.textContent || "") + (grund() ? " · " + t("np_rw_zahl", { a: gewaehlt().length, b: vorl.vorlage.regeln.length }).split(" – ")[0] : "")]]
@@ -283,7 +259,6 @@ function projektNeuDialog() {
       const r = await schicken("/api/projekt/neu", { name: name.value.trim(), ordner: ordner.value.trim(), lead: lead.value.trim(),
         agenten: agenten.value, lead_chat: leadChat.checked, rechte: rechte.value, farbe: frb.value,
         ...(weg === "bestand" ? { konzept_pfad: kpfad.value.trim() } : {}), beschreibung: besch.value.trim(),
-        ...(weg === "agent" ? { kennung: obKennung, sprache: obSprache, ...(obSid ? { onboarding: obSid } : {}), ...obAusl } : {}),
         arbeitsordner: arbeitsordner.value.trim(),
         regeln_von: regeln.value.startsWith("kopie:") ? regeln.value.slice(6) : "",
         ...(g ? { regelwerk: { sprache, auswahl: gewaehlt().map(x => x.nr),      /* eigener Wortlaut nur, wo er geändert wurde */
@@ -298,15 +273,7 @@ function projektNeuDialog() {
       const appWeg = () => kasten.replaceChildren(...fertig(), projektWeiterSeite(r.uid, () => kasten.replaceChildren(...fertig(),
         el("p", { class: "npw-satz npw-pausiert" }, t("npw_pausiert")),
         el("div", { class: "aktionen" }, el("button", { class: "knopf haupt", type: "button", onclick: zumKonzept }, t("npw_konzept_co"))))));
-      if (agentFertig && obWeg) {                                  /* A2342: derselbe Chat – Wahl 1/2/3, bei 3 weiter als Co */
-        const fertigAgent = agentFertig;
-        const ende = sicht => { fertigAgent(); if (sicht === "konzept") zumKonzept(); else projektWechseln(r.uid, sicht); };
-        hg.querySelector(".dialog").classList.add("npw-breit");
-        kasten.replaceChildren(...fertig(), onboardingAnsicht(obWeg, { abbrechen: () => hg.remove(), co: { uid: r.uid,
-          wahl: w => ende(w === "1" ? "themen" : r.konzept ? "konzept" : "projektweg"),
-          app: () => { fertigAgent(); hg.querySelector(".dialog").classList.remove("npw-breit"); appWeg(); },
-          fertig: () => ende("themen") } }));
-      } else { agentFertig?.(); appWeg(); }
+      appWeg();                                                    /* A2407: mit dem Agenten legt die Seite „Neues Projekt“ an */
     } catch (e) { toast(t("fehler", { x: e.message }), true); knopf.disabled = false; } } }, t("np_anlegen"));
   const zeigen = i => {
     if (weg === null || (i < 0 && weg !== "bestand") || i < -1) {          /* Startbild: zwei Wahlen */
