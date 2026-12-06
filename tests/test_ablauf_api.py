@@ -87,12 +87,12 @@ class Daten(Grund):
             db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc=um(-1), von="AMW", art="fehlerweg",
                          text=json.dumps({"version": "1.0.1", "grund": "Gesundheits-Check rot", "zurueck": [c], "erledigt": True}))
         g = ablauf_api.gelaufen(self.con, self.pid)
-        self.assertEqual([z["version"] for z in g], ["1.0.0", "1.0.1", "1.0.2"])
-        self.assertEqual([[x["aid"] for x in z["pakete"]] for z in g], [[a], [b, c], []])
+        self.assertEqual([z["version"] for z in g], ["1.0.0", "1.0.1"], "1.0.2 ohne Paket: keine leere Zeile")
+        self.assertEqual([[x["aid"] for x in z["pakete"]] for z in g], [[a], [b, c]])
         self.assertEqual(g[1]["pakete"][1]["zurueck"], "Gesundheits-Check rot")
         self.assertNotIn("zurueck", g[1]["pakete"][0])
         self.assertEqual(g[0]["pakete"][0]["titel"], "erstes")
-        self.assertEqual([z["version"] for z in ablauf_api.gelaufen(self.con, self.pid, n=2)], ["1.0.1", "1.0.2"], "nur die letzten n")
+        self.assertEqual([z["version"] for z in ablauf_api.gelaufen(self.con, self.pid, n=2)], ["1.0.1"], "nur die letzten n")
         self.assertEqual(self.ansicht()["offen"], [], "fertige Pakete stehen nicht mehr in offen")
 
     def test_nummern_aus_jeder_form(self):

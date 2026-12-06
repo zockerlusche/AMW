@@ -67,7 +67,7 @@ def _zurueck(con, pid):
 
 
 def gelaufen(con, pid, n=GELAUFEN):
-    """[{version, zeit_utc, pakete: [Chip (+ zurueck: Grund)]}] – die letzten n Versionen, älteste zuerst."""
+    """[{version, zeit_utc, pakete: [Chip (+ zurueck: Grund)]}] – von den letzten n Versionen die mit Paketen, älteste zuerst."""
     zeilen = con.execute("SELECT version, zeit_utc, aufgaben FROM release WHERE projekt_id = ? AND art = 'version'"
                          " ORDER BY zeit_utc DESC, id DESC LIMIT ?", (pid, n)).fetchall()
     je = [(r, _nummern(r["aufgaben"])) for r in reversed(zeilen)]
@@ -75,6 +75,8 @@ def gelaufen(con, pid, n=GELAUFEN):
     rueck = _zurueck(con, pid)
     aus = []
     for r, ids in je:
+        if not ids:                                     # Regel 8: keine leeren Zeilen – eine Version ohne Paket (von Hand) fehlt hier
+            continue
         weg = rueck.get(str(r["version"] or ""), {})
         aus.append({"version": r["version"], "zeit_utc": r["zeit_utc"],
                     "pakete": [_chip(x, a.get(x), **({"zurueck": weg[x]} if x in weg else {})) for x in ids]})
