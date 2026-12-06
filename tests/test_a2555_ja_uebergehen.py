@@ -4,7 +4,7 @@
 fehlende Ja steht danach im Verlauf als „vom Menschen übergangen“, der Prüfer erfährt es. Agenten geben weiter nur über ihr Ja frei.
 Dazu (TL #42001: Marcel gab TH152, TH156, TH177 frei, obwohl sie veraltet waren): Feld veraltet {b, titel}; die Freigabe eines
 veralteten Themas heißt „gilt trotzdem weiter“ (danach nicht mehr veraltet); freigegeben wird nur die neueste Fassung – nennt die Seite
-eine ältere, gibt die AMW nichts frei. Die Seite (Projektweg) bekommt zur Freigabe den Text der neuesten Fassung."""
+eine ältere, gibt die AMW nichts frei. Die Seite (Projektweg) bekommt zur Freigabe die neueste Fassung (zur_freigabe; P1292 bleibt)."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 
 from amw import aktionen, db, kern, projektweg_seite, themen, verlauf, wissen
@@ -102,7 +102,8 @@ class Veraltet(Grund):
         frueher(self.con, tid)
         themen.pflegen(self.con, self.pid, "TL", tid, "Fassung zwei.")
         z = pw(self, tid)
-        self.assertEqual((z["status"], z["fassung"], z["text"]), ("dich", 2, "Fassung zwei."))   # nicht die alte, freigegebene
+        self.assertEqual((z["status"], z["fassung"]), ("dich", 1))                       # P1292: zum Lesen die freigegebene …
+        self.assertEqual(z["zur_freigabe"], {"fassung": 2, "text": "Fassung zwei."})    # … zur Freigabe nur die neueste
         with self.assertRaisesRegex(kern.AmwFehler, "Fassung 2"):
             themen.freigeben(self.con, self.pid, kern.ENTWICKLER, tid, erwartet=1)       # die Seite zeigte noch Fassung 1
         self.assertEqual(themen.status(self.con, themen.finden(self.con, self.pid, tid))["status"], "dich")
