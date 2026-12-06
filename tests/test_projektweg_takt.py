@@ -68,8 +68,8 @@ class ProjektwegTakt(Grund):
         self.alt()
         self.takt(self.hinweis("M1 bitte mit Sound"))                                  # eine Änderung an anderer Stelle
         self.warten("[...document.querySelectorAll('#inhalt .pjw-hinweise')].some(h => h.textContent.includes('Sound'))", 10)
-        neu = self.tab.js(NEU_AUSSER.format(frei="#inhalt .pjw-hinweise, #inhalt .pjw-bg-platz"))
-        self.assertEqual(neu, [], "nur der Block mit den Hinweisen ist neu")
+        neu = self.tab.js(NEU_AUSSER.format(frei="#inhalt .pjw-hinweise-platz, #inhalt .pjw-bg-platz"))
+        self.assertEqual(neu, [], "nur der Platz der Hinweise ist neu")
         self.assertTrue(self.tab.js("document.querySelector('.pjw-ast.auf[data-schritt=grob]').__alt === true"))   # der offene Schritt bleibt
         self.assertTrue(self.tab.js(f"{FELD}.__alt === true && {FELD}.value === 'M2 kleiner schneiden'"))         # begonnener Text bleibt
         self.assertTrue(self.tab.js(f"{FENSTER}.__alt === true && {FENSTER}.innerText.includes('Welt sichtbar')"))  # Seitenfenster bleibt
