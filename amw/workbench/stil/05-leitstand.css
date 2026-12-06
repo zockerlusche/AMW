@@ -240,9 +240,9 @@ button.ls-kz:hover { border-color: var(--linie2); }
   gap: 0 8px; padding: 3px 0; border: 0; border-bottom: 1px solid var(--linie); border-radius: 0; background: none; color: var(--tinte); font: 13.5px var(--text); text-align: left; }
 .ls-team button.ls-ag { cursor: pointer; } .ls-team button.ls-ag:hover { background: var(--flaeche2); }
 .ls-team .ls-ag .p { width: 9px; height: 9px; border-radius: 50%; background: var(--sehrleise); margin-top: 5px; }
-.ls-team .ls-ag .p.g { background: var(--gruen); } .ls-team .ls-ag .p.b { background: var(--bernstein); }
+.ls-team .ls-ag .p.g { background: var(--gruen); } .ls-team .ls-ag .p.b { background: var(--bernstein); } .ls-team .ls-ag .p.r { background: var(--rot); }
 .ls-team .ls-ag b { display: block; font: 600 14px var(--titel); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ls-team .ls-ag .st { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ls-team .ls-ag .st.b { color: var(--bernstein); }
+.ls-team .ls-ag .st { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ls-team .ls-ag .st.b { color: var(--bernstein); } .ls-team .ls-ag .st.r { color: var(--rot); }
 .ls-team .ls-ag .bz { grid-column: 3; font: 11.5px var(--mono); color: var(--bernstein); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ls-team .ls-ag .bz.leer { display: none; }
 .ls-team .ls-ag .neben { grid-column: 3; font-size: 12px; color: var(--leise); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

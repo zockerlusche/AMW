@@ -413,7 +413,7 @@ function lsTeamZeilen(x) {
   const zeile = (k, name, st, bz, neben, kl, klick) => el(klick ? "button" : "div", { type: klick ? "button" : null, class: "ls-ag" + (klick ? " ls-agent" : "") + (kl ? " " + kl : ""),
       "data-k": klick ? k : null, "data-platz": klick ? null : k,
       onclick: klick || null },
-    el("span", { class: "p " + (st.f || "") }), el("b", {}, name), el("span", { class: "st" + (st.f === "b" ? " b" : ""), title: st.tip || null }, st.s),
+    el("span", { class: "p " + (st.f || "") }), el("b", {}, name), el("span", { class: "st" + (st.f === "b" || st.f === "r" ? " " + st.f : ""), title: st.tip || null }, st.s),
     el("span", { class: "bz" + (bz ? "" : " leer"), title: bz || "" }, bz || ""),       /* P1246: ohne Pfad rückt „Gedächtnis“ hoch */ el("span", { class: "neben", title: neben || "" }, neben || " "));
   /* A2381 (Punkt 3, Mockup v5): Name | Fakten-Status, darunter Bezug | Gedächtnis – keine Rollentexte, kein Satz zum Paket */
   /* A2433 Punkt 2 (B2992): je Agent eine Zeile – Tätigkeit; darunter M › TH › A; darunter der Pakettitel einzeilig mit „…“ (ohne Paket:
@@ -434,9 +434,18 @@ function lsTeamZeilen(x) {
   const hinten = [...belegt.map(p => { const pk = P[p.nummer] || {}, st = LT_HINTEN[p.zustand] || "lt_h_baut";
       return zeile("platz" + p.nr, t(pk.motor === "sdk" ? "lt_sitzung" : "lt_auftrag", { a: p.nummer }), { s: t(st), f: st === "lt_h_fragt" ? "b" : "g" },
         pk.bezug || p.nummer, ""); }),
-    ...(x.team.kurz || []).map(k => zeile("L" + k.id, k.was.split(" ")[0], { s: t("lt_s_laeuft_seit", { x: lsUhr(k.start_utc) }), f: "g" }, k.bezug, kurzSatz(k.was), "kurz"))];
+    ...(x.team.kurz || []).map(k => zeile("L" + k.id, k.was.split(" ")[0], { s: t("lt_s_laeuft_seit", { x: lsUhr(k.start_utc) }), f: "g" }, k.bezug, kurzSatz(k.was), "kurz")),
+    ...lsPlanerZeile(x.team.planer, zeile)];
   if (PL.length || hinten.length) gruppen.push([kopf, hinten, sperre ? t("lt_grund_" + (sperre.art || sperre.grund)) : ""]);
   return gruppen;
+}
+/* A2532 (Marcel 15:15): die Tagesgrenze der Planer – „3,20 / 5 $ heute“, an der Grenze rot mit Weg zur Frage in „Für dich“ */
+function lsPlanerZeile(pl, zeile) {
+  if (!pl) return [];
+  const usd = (n, k) => n == null ? "–" : n.toLocaleString(sprache === "en" ? "en" : "de", { minimumFractionDigits: k, maximumFractionDigits: 2 });
+  const st = pl.erreicht ? { s: t("lt_planer_grenze"), f: "r" } : { s: t("lt_planer_heute", { a: usd(pl.heute_usd, 2), b: usd(pl.grenze, 0) }), f: "" };
+  return [zeile("planer", t("lt_planer"), st, "", pl.erreicht ? t("lt_planer_heute", { a: usd(pl.heute_usd, 2), b: usd(pl.grenze, 0) }) : "",
+    "kurz", pl.erreicht && pl.frage ? () => zeige("fragen") : null)];
 }
 function lsTeamHoehe(gruppen) {
   return LS_TEAM_KOPF + gruppen.reduce((s, [, z]) => s + LS_TEAM_GRUPPE + z.reduce((h, e) => h + (e.classList.contains("kurz") ? LS_TEAM_KURZ : LS_TEAM_ZEILE), 0), 0);

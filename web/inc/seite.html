@@ -1716,9 +1716,9 @@ button.ls-kz:hover { border-color: var(--linie2); }
   gap: 0 8px; padding: 3px 0; border: 0; border-bottom: 1px solid var(--linie); border-radius: 0; background: none; color: var(--tinte); font: 13.5px var(--text); text-align: left; }
 .ls-team button.ls-ag { cursor: pointer; } .ls-team button.ls-ag:hover { background: var(--flaeche2); }
 .ls-team .ls-ag .p { width: 9px; height: 9px; border-radius: 50%; background: var(--sehrleise); margin-top: 5px; }
-.ls-team .ls-ag .p.g { background: var(--gruen); } .ls-team .ls-ag .p.b { background: var(--bernstein); }
+.ls-team .ls-ag .p.g { background: var(--gruen); } .ls-team .ls-ag .p.b { background: var(--bernstein); } .ls-team .ls-ag .p.r { background: var(--rot); }
 .ls-team .ls-ag b { display: block; font: 600 14px var(--titel); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ls-team .ls-ag .st { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ls-team .ls-ag .st.b { color: var(--bernstein); }
+.ls-team .ls-ag .st { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ls-team .ls-ag .st.b { color: var(--bernstein); } .ls-team .ls-ag .st.r { color: var(--rot); }
 .ls-team .ls-ag .bz { grid-column: 3; font: 11.5px var(--mono); color: var(--bernstein); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ls-team .ls-ag .bz.leer { display: none; }
 .ls-team .ls-ag .neben { grid-column: 3; font-size: 12px; color: var(--leise); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -2948,8 +2948,8 @@ const TEXTE = {
     amw_rn_ruhig: "Nachfragen", amw_rn_feinplan: "Feinplanung", amw_rn_feinplan_ms: "Feinplanung", amw_rn_gegenlesen: "Gegenlesen", amw_rn_gegengelesen: "Gegenlesen", amw_rn_waechter: "Wächter",
     amw_rn_limit_halt: "Wochenlimit", amw_rn_limit_weiter: "Wochenlimit", amw_rn_wackelt: "Wackeltest", amw_rn_lauf_start: "Lauf", amw_rn_lauf_gruen: "Lauf", amw_rn_lauf_rot: "Lauf",
     amw_rn_weckruf: "Weckruf", amw_rn_runde_zehn: "10-min-Runde", amw_rn_faden: "Faden", amw_rn_sonst: "Tat", amw_takt_test: "L{l} · Test", amw_takt_test_p: "L{l} · Test {p} % · {n}/{g}",
-    lt_agenten: "Agenten", lt_hintergrund: "Im Hintergrund · {n} von {m}", lt_auftrag: "Auftrag {a}", lt_sitzung: "Sitzung {a}", lt_h_baut: "baut", lt_h_fragt: "fragt nach",
-    lt_h_pruefung: "in Prüfung", lt_h_merge: "Merge-Reihe", pjw_ms_starten: "M{n} starten",
+    lt_agenten: "Agenten", lt_planer: "Planer", lt_planer_heute: "{a} / {b} $ heute", lt_planer_grenze: "Grenze erreicht · weiter morgen", lt_hintergrund: "Im Hintergrund · {n} von {m}", lt_auftrag: "Auftrag {a}",
+    lt_sitzung: "Sitzung {a}", lt_h_baut: "baut", lt_h_fragt: "fragt nach", lt_h_pruefung: "in Prüfung", lt_h_merge: "Merge-Reihe", pjw_ms_starten: "M{n} starten",
   },
   en: {
     marke: "Agent Management Workbench", suche: "Search everything", g_fuerdich: "Questions", g_arbeit: "Work", g_wissen: "Knowledge", g_betrieb: "Operations",
@@ -3566,8 +3566,8 @@ const TEXTE = {
     amw_rn_ruhig: "Check-in", amw_rn_feinplan: "Detailed planning", amw_rn_feinplan_ms: "Detailed planning", amw_rn_gegenlesen: "Cross-check", amw_rn_gegengelesen: "Cross-check", amw_rn_waechter: "Guard",
     amw_rn_limit_halt: "Weekly limit", amw_rn_limit_weiter: "Weekly limit", amw_rn_wackelt: "Flaky test", amw_rn_lauf_start: "Run", amw_rn_lauf_gruen: "Run", amw_rn_lauf_rot: "Run",
     amw_rn_weckruf: "Wake-up", amw_rn_runde_zehn: "10-min round", amw_rn_faden: "Thread", amw_rn_sonst: "Action", amw_takt_test: "L{l} · test", amw_takt_test_p: "L{l} · test {p} % · {n}/{g}",
-    lt_agenten: "Agents", lt_hintergrund: "In the background · {n} of {m}", lt_auftrag: "Job {a}", lt_sitzung: "Session {a}", lt_h_baut: "building", lt_h_fragt: "asking",
-    lt_h_pruefung: "in review", lt_h_merge: "merge queue", pjw_ms_starten: "Start M{n}",
+    lt_agenten: "Agents", lt_planer: "Planner", lt_planer_heute: "{a} / {b} $ today", lt_planer_grenze: "Limit reached · continues tomorrow", lt_hintergrund: "In the background · {n} of {m}", lt_auftrag: "Job {a}",
+    lt_sitzung: "Session {a}", lt_h_baut: "building", lt_h_fragt: "asking", lt_h_pruefung: "in review", lt_h_merge: "merge queue", pjw_ms_starten: "Start M{n}",
   },
 };
 let sprache = "de", spracheGewaehlt = false;      /* gewählt = im Browser gemerkt oder per Adresse – dann gilt die Vorgabe der Installation nicht */
@@ -10928,7 +10928,7 @@ function lsTeamZeilen(x) {
   const zeile = (k, name, st, bz, neben, kl, klick) => el(klick ? "button" : "div", { type: klick ? "button" : null, class: "ls-ag" + (klick ? " ls-agent" : "") + (kl ? " " + kl : ""),
       "data-k": klick ? k : null, "data-platz": klick ? null : k,
       onclick: klick || null },
-    el("span", { class: "p " + (st.f || "") }), el("b", {}, name), el("span", { class: "st" + (st.f === "b" ? " b" : ""), title: st.tip || null }, st.s),
+    el("span", { class: "p " + (st.f || "") }), el("b", {}, name), el("span", { class: "st" + (st.f === "b" || st.f === "r" ? " " + st.f : ""), title: st.tip || null }, st.s),
     el("span", { class: "bz" + (bz ? "" : " leer"), title: bz || "" }, bz || ""),       /* P1246: ohne Pfad rückt „Gedächtnis“ hoch */ el("span", { class: "neben", title: neben || "" }, neben || " "));
   /* A2381 (Punkt 3, Mockup v5): Name | Fakten-Status, darunter Bezug | Gedächtnis – keine Rollentexte, kein Satz zum Paket */
   /* A2433 Punkt 2 (B2992): je Agent eine Zeile – Tätigkeit; darunter M › TH › A; darunter der Pakettitel einzeilig mit „…“ (ohne Paket:
@@ -10949,9 +10949,18 @@ function lsTeamZeilen(x) {
   const hinten = [...belegt.map(p => { const pk = P[p.nummer] || {}, st = LT_HINTEN[p.zustand] || "lt_h_baut";
       return zeile("platz" + p.nr, t(pk.motor === "sdk" ? "lt_sitzung" : "lt_auftrag", { a: p.nummer }), { s: t(st), f: st === "lt_h_fragt" ? "b" : "g" },
         pk.bezug || p.nummer, ""); }),
-    ...(x.team.kurz || []).map(k => zeile("L" + k.id, k.was.split(" ")[0], { s: t("lt_s_laeuft_seit", { x: lsUhr(k.start_utc) }), f: "g" }, k.bezug, kurzSatz(k.was), "kurz"))];
+    ...(x.team.kurz || []).map(k => zeile("L" + k.id, k.was.split(" ")[0], { s: t("lt_s_laeuft_seit", { x: lsUhr(k.start_utc) }), f: "g" }, k.bezug, kurzSatz(k.was), "kurz")),
+    ...lsPlanerZeile(x.team.planer, zeile)];
   if (PL.length || hinten.length) gruppen.push([kopf, hinten, sperre ? t("lt_grund_" + (sperre.art || sperre.grund)) : ""]);
   return gruppen;
+}
+/* A2532 (Marcel 15:15): die Tagesgrenze der Planer – „3,20 / 5 $ heute“, an der Grenze rot mit Weg zur Frage in „Für dich“ */
+function lsPlanerZeile(pl, zeile) {
+  if (!pl) return [];
+  const usd = (n, k) => n == null ? "–" : n.toLocaleString(sprache === "en" ? "en" : "de", { minimumFractionDigits: k, maximumFractionDigits: 2 });
+  const st = pl.erreicht ? { s: t("lt_planer_grenze"), f: "r" } : { s: t("lt_planer_heute", { a: usd(pl.heute_usd, 2), b: usd(pl.grenze, 0) }), f: "" };
+  return [zeile("planer", t("lt_planer"), st, "", pl.erreicht ? t("lt_planer_heute", { a: usd(pl.heute_usd, 2), b: usd(pl.grenze, 0) }) : "",
+    "kurz", pl.erreicht && pl.frage ? () => zeige("fragen") : null)];
 }
 function lsTeamHoehe(gruppen) {
   return LS_TEAM_KOPF + gruppen.reduce((s, [, z]) => s + LS_TEAM_GRUPPE + z.reduce((h, e) => h + (e.classList.contains("kurz") ? LS_TEAM_KURZ : LS_TEAM_ZEILE), 0), 0);

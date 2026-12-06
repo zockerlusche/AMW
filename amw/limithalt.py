@@ -146,11 +146,13 @@ def runde(con, lage=None, jetzt=None):
                          "Laufende Arbeit sauber beenden: Zwischenstand auf deinen Zweig committen, Übergabe-Notiz an die Aufgabe,"
                          " keine neuen Läufe, keine Auslieferung, nichts Neues anfangen – bis „weiter“ kommt (Lead oder Mensch,"
                          " sonst von selbst nach dem Wochenwechsel).")
-            for wer in _an_lead_und_mensch(con, pid).split(","):          # A2108: der Mensch soll es nur wissen
-                kern._posten(con, pid, "AMW", wer, "info" if wer == kern.ENTWICKLER else "meldung", f"Wochenlimit-Halt: {text}",
-                         f"Angehalten: {', '.join(wen)}. Auch du: nichts Neues anfangen, nur noch Weckrufe, bei denen sonst etwas"
-                         " kaputtginge. Aufheben: amw weiter (Lead oder Mensch) – dann diese Woche kein neuer Halt;"
-                         " sonst hebt die AMW ihn nach dem Wochenwechsel selbst auf. Schwelle: amw projekt einstellen limit_halt=<Prozent>"
-                         " (0 = aus).")
+            lead = kern.lead(con, pid)                   # A2532 (B3017): der Mensch entscheidet in „Für dich“ – dem Lead die Meldung
+            if lead and lead != kern.ENTWICKLER:
+                kern._posten(con, pid, "AMW", lead, "meldung", f"Wochenlimit-Halt: {text}",
+                             f"Angehalten: {', '.join(wen)}. Auch du: nichts Neues anfangen, nur noch Weckrufe, bei denen sonst etwas"
+                             " kaputtginge. Ob es diese Woche weitergeht, entscheidet der Mensch in „Für dich“; sonst hebt die AMW den"
+                             " Halt nach dem Wochenwechsel selbst auf.")
+        from . import menschfrage
+        menschfrage.wochenlimit_fragen(con, pid, periode, wen, text)
         ereignisse.append(f"P{pid}: Halt für {', '.join(wen)} ({text})")
     return ereignisse

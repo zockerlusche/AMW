@@ -805,6 +805,18 @@ def tagesgrenze(con, pid, tag=None):
     return v
 
 
+def stand(con, pid):
+    """A2532 (Marcel 15:15): die Tagesgrenze der Planer für Leitstand/Team – {"heute_usd", "grenze", "erreicht", "frage" (offene
+    Für-dich-Frage dazu oder None)}; None, wenn heute kein Planer lief und keine Grenze erreicht ist."""
+    from . import menschfrage
+    usd, grenze = heute_usd(con, pid), tagesgrenze(con, pid)
+    erreicht = grenze is not None and usd >= grenze
+    if not usd and not erreicht:
+        return None
+    return {"heute_usd": usd, "grenze": grenze, "erreicht": erreicht,
+            "frage": menschfrage.offene_frage(con, pid, menschfrage.PLANER_GRENZE, tag=_tag()) if erreicht else None}
+
+
 def weiter_heute(con, pid):
     """A2530: der Mensch hat die Grenze für heute erhöht – die heute wartenden Planer jetzt anstoßen (wie nachholen, nur heute).
     Rückgabe: Texte."""

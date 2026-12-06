@@ -44,6 +44,20 @@ def gestellt(con, pid, art, **daten):
     return False
 
 
+def offene_frage(con, pid, art, **daten):
+    """A2532: die noch offene Frage dieser Art (mit diesen Daten) – F-Nummer oder None (für den Weg aus Leitstand/Team dorthin)."""
+    for (t,) in con.execute("SELECT text FROM plan_ereignis WHERE projekt_id = ? AND art = ? ORDER BY id DESC", (pid, MERK)):
+        try:
+            d = json.loads(t or "{}")
+        except ValueError:
+            continue
+        if d.get("art") == art and all((d.get("daten") or {}).get(k) == v for k, v in daten.items()):
+            f = con.execute("SELECT status FROM frage WHERE id = ?", (d.get("frage"),)).fetchone()
+            if f and f["status"] == "offen":
+                return d["frage"]
+    return None
+
+
 def beantwortet(con, pid, fid, von, option):
     """Aus kern.frage_antworten (nach dem Speichern der Antwort, außerhalb einer Transaktion): Handlung der Art – nur, wenn der Mensch
     selbst gewählt hat. Rückgabe: Text für den Verlauf oder None (keine Frage dieses Helfers)."""
@@ -86,4 +100,31 @@ def _planer_grenze(con, pid, option, daten):
     return f"Planer: Grenze heute {daten['neu']:g} $" + (f" – {'; '.join(erg)}" if erg else "")
 
 
-HANDLUNGEN = {PLANER_GRENZE: _planer_grenze}
+# --- A2532: Halt beim Wochenlimit ----------------------------------------------------------------------------------------------
+
+WOCHENLIMIT = "wochenlimit"
+
+
+def wochenlimit_fragen(con, pid, periode, wen, text):
+    """Der Halt beim Wochenlimit ist gesetzt: einmal je Woche (periode) die Frage an den Menschen. Rückgabe: F-Nummer oder None."""
+    if gestellt(con, pid, WOCHENLIMIT, periode=periode):
+        return None
+    return stellen(con, pid, WOCHENLIMIT, f"{text} – angehalten: {', '.join(wen)}. Weiter?",
+                   [("A", "Weiter arbeiten – Halt aufheben, diese Woche kein neuer"),
+                    ("B", "Angehalten lassen – nach dem Wochenwechsel geht es von selbst weiter")],
+                   "B", "Das Wochenlimit ist fast verbraucht; was jetzt noch läuft, fehlt bis zum Wechsel.",
+                   daten={"periode": periode, "wen": list(wen)})
+
+
+def _wochenlimit(con, pid, option, daten):
+    if option != "A":
+        return "Wochenlimit: angehalten bis zum Wochenwechsel"
+    for k in daten.get("wen") or []:
+        try:
+            kern.weiter(con, pid, kern.ENTWICKLER, k)
+        except kern.AmwFehler:
+            pass
+    return "Wochenlimit: Halt aufgehoben für " + ", ".join(daten.get("wen") or [])
+
+
+HANDLUNGEN = {PLANER_GRENZE: _planer_grenze, WOCHENLIMIT: _wochenlimit}
