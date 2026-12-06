@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.231.3 – 06.12.2026 · Bündel-Runde in eigenem Faden, Zeit je Schritt in der mitsch
+- **Verbessert:** Bündel-Runde in eigenem Faden, Zeit je Schritt in der mitschrift, Teil-Prüfbitte bleibt beim Ausliefern offen
+
 ## 1.231.2 – 06.12.2026 · Bündel-Kandidaten und in_main je Stand von main gemerkt, gep
 - **Behoben:** Bündel-Kandidaten und in_main je Stand von main gemerkt, geparkte keine Kandidaten
 
