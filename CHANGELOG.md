@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.232.0 – 06.12.2026 · Der Begleiter kennt jetzt Grob- und Feinplan und beantwortet
+- **Neu:** Der Begleiter kennt jetzt Grob- und Feinplan und beantwortet Fragen des Planers auf dein Wort.
+
 ## 1.231.10 – 06.12.2026 · Gebündelte Pakete
 - **Verbessert:** Teil-Prüfbitte bleibt auch über die Bündel-Kopie der Prüfung offen
 - **Behoben:** Teil (Punkt 8): Fragen des Planers im Grobplan auch nach dem Ja anklickbar, offene zählen als „wartet auf dich“, kein ✓ solange offen
