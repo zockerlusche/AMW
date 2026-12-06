@@ -1,13 +1,15 @@
 /* --- Betrieb ------------------------------------------------------------------------------- */
 /* Betrieb › „Wofür das Geld geht“ (A1642): Verbrauch nach Anlass, teuerster zuerst, mit Anteil und „vermeidbar“ */
 function anlassTeil(m) {
-  const ziel = el("div", {}, el("div", { class: "sehrleise" }, "…"));
-  let tage = 7;
+  /* A2355 (Regel 10): die Wahl der Tage steht in zustand (sonst setzte jeder Takt sie auf 7 zurück); ein Knopf lädt in den Teil, in dem
+     er beim Klick steht – nach einem stillen Tausch kann er aus einem anderen Neubau stammen als der sichtbare Teil. */
+  const ziel = el("div", { class: "anl-teil" }, el("div", { class: "sehrleise" }, "…"));
   const name = r => { const k = "anl_" + r.kennung; const x = t(k); return x && x !== k ? x : r.anlass; };
-  const laden = async () => {
+  const laden = async (ziel) => {
+    const tage = [1, 7, 30].includes(zustand.anlTage) ? zustand.anlTage : 7;
     let d; try { d = await holen("/api/verbrauch/anlass?tage=" + tage); } catch (e) { ziel.replaceChildren(el("div", { class: "leer" }, String(e.message || e))); return; }
-    const wahl = el("div", { class: "reiter anl-tage" }, [1, 7, 30].map(n => el("button", { type: "button", class: n === tage ? "an" : "",
-      onclick: () => { tage = n; laden(); } }, n === 1 ? t("anl_tag") : t("anl_tage", { n }))));
+    const wahl = el("div", { class: "reiter anl-tage" }, [1, 7, 30].map(n => el("button", { type: "button", class: n === tage ? "an" : "", "data-tage": n,
+      onclick: ev => { zustand.anlTage = n; laden(ev.currentTarget.closest(".anl-teil")); } }, n === 1 ? t("anl_tag") : t("anl_tage", { n }))));
     if (!d.zeilen.length) { ziel.replaceChildren(wahl, el("div", { class: "leer" }, t("anl_leer"))); return; }
     ziel.replaceChildren(wahl,
       el("p", { class: "leise" }, t(d.tage === 1 ? "anl_summe_1" : "anl_summe", { g: d.gesamt.toFixed(2), n: d.tage, v: d.vermeidbar_usd.toFixed(2), w: d.vermeidbar_weckrufe, a: d.weckrufe })),
@@ -24,7 +26,7 @@ function anlassTeil(m) {
     n.weckrufe ? t("anl_nachlesen", { n: n.nachgelesen, w: n.weckrufe, p: zahlKurz(n.anteil) }) : t("anl_nachlesen_leer"),
     n.vorher != null && n.nachher != null ? " · " + t(n.tage === 1 ? "anl_je_weckruf_1" : "anl_je_weckruf", { v: n.version, a: n.vorher.toFixed(2), b: n.nachher.toFixed(2), n: n.tage }) : null);
   m.append(el("h2", {}, t("anl_titel")), ziel);
-  laden();
+  laden(ziel);
 }
 function gesundheitTeil(m, g) {
   if (!g || !g.teile) return;
@@ -185,6 +187,7 @@ function vtTeil(m) {
     .catch(e => ziel.replaceChildren(el("div", { class: "leer" }, String(e.message || e))));
 }
 function vtZeichnen(ziel, d) {
+  zustand.vtDaten = d;                                   /* A2355: der jüngste Stand – auch für Knöpfe aus einem älteren Neubau */
   const k = d.kosten || {}, w = d.warten, l = d.limits;
   const karte = (art) => { const x = k[art] || {}; return btKarte(t("vt_k_" + art), x.n ? vtGeld(x.median) : "–",
     x.n ? t("vt_k_median_n", { n: x.n }) : t("vt_k_keine"), { schluessel: "vt-" + art }); };
@@ -197,7 +200,10 @@ function vtZeichnen(ziel, d) {
   const teil = VT_TEILE.includes(zustand.vtTeil) ? zustand.vtTeil : "pakete";
   const inhalt = el("div", { class: "vt-inhalt" });
   const reiter = el("div", { class: "reiter vt-teile" }, VT_TEILE.map(x => el("button", { type: "button", class: x === teil ? "an" : "", "data-teil": x,
-    onclick: ev => { zustand.vtTeil = x; reiter.querySelectorAll("button").forEach(b => b.classList.toggle("an", b === ev.currentTarget)); vtInhalt(inhalt, d, x); } },
+    onclick: ev => {                                     /* A2355: Behälter beim Klick suchen (stiller Tausch, Regel 10) */
+      const vt = ev.currentTarget.closest(".vt");
+      zustand.vtTeil = x; vt.querySelectorAll(".vt-teile button").forEach(b => b.classList.toggle("an", b.dataset.teil === x));
+      vtInhalt(vt.querySelector(".vt-inhalt"), zustand.vtDaten || d, x); } },
     t("vt_t_" + x))));
   ziel.append(reiter, inhalt);
   vtInhalt(inhalt, d, teil);
@@ -221,16 +227,17 @@ function vtPakete(ziel, d) {
   const auswahl = el("select", { class: "vt-wahl", "aria-label": t("vt_s_agent") }, el("option", { value: "" }, t("vt_alle_agenten")),
     namen.map(n => el("option", { value: n }, n)));
   auswahl.value = namen.includes(zustand.vtAgent) ? zustand.vtAgent : "";
-  const tab = el("div");
-  const fuellen = () => {
-    const zs = alle.filter(z => !auswahl.value || wer(z) === auswahl.value);
+  const tab = el("div", { class: "vt-paket-liste" });
+  /* A2355: die Auswahl füllt die Liste, die beim Wechsel neben ihr steht (stiller Tausch, Regel 10) */
+  const fuellen = (tab, wert) => {
+    const zs = alle.filter(z => !wert || wer(z) === wert);
     tab.replaceChildren(tabelle(["vt_s_paket", "vt_s_agent", "vt_s_modell", "vt_s_kosten", "vt_s_runden", "vt_s_cache"], zs.map(z => [
       el("details", { class: "vt-paket" }, el("summary", {}, el("span", { class: "ref" }, kennung("A", z.aufgabe_id)), " ", z.titel), vtRoh(z)),
       wer(z), vtModell(z.modell), vtGeld(z.usd), z.runden == null ? vtLuecke() : vtZahl(z.runden),
       z.cache_anteil == null ? vtLuecke() : vtProzent(z.cache_anteil)]), "vt-tab vt-pakete"));
   };
-  auswahl.onchange = () => { zustand.vtAgent = auswahl.value; fuellen(); };
-  fuellen();
+  auswahl.onchange = ev => { const a = ev.currentTarget; zustand.vtAgent = a.value; fuellen(a.closest(".vt-inhalt")?.querySelector(".vt-paket-liste") || tab, a.value); };
+  fuellen(tab, auswahl.value);
   ziel.replaceChildren(el("div", { class: "vt-filter" }, auswahl), tab, vtFuss(t("vt_lk_pakete")));
 }
 function vtAgenten(ziel, d) {
