@@ -10,7 +10,7 @@ from unittest import mock
 from amw import db, work_aufraeumen
 from tests.rundgang import Rundgang
 
-ZEILE = "bt-aufraeumen"
+ZEILE = "bt-aufraeumen-stand"
 SCROLLEN = ("(function s(){const e=%s; if(e){e.scrollIntoView({block:'center'}); e.dataset.a2460='1'} else setTimeout(s,50)})()")
 FELD = "[...document.querySelectorAll('#inhalt *')].find(x => x.children.length === 0 && /^Sicherungen: alle behalten/.test(x.textContent.trim()))"
 
@@ -36,7 +36,7 @@ class Bilder(Rundgang):
         self.assertRegex(self.tab.js(f"document.getElementById('{ZEILE}').textContent"), r"^Aufgeräumt .*: 42 · 3")
 
     def test_einstellung_tage(self):
-        self.ueberall("einstellungen", ort="a2460-einstellungen-sicherungen", bereit=FELD, tun=SCROLLEN % FELD,
+        self.ueberall("einstellungen-pc", ort="a2460-einstellungen-sicherungen", bereit=FELD, tun=SCROLLEN % FELD,
                       danach="document.querySelector('[data-a2460]')")
 
 
