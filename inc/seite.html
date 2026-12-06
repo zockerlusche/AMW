@@ -4742,6 +4742,10 @@ function wissenReiter(aktiv) {
 async function zuFuerDich() {                                          /* A2371: eigene Seite (TH179 F3) */
   await zeige("fuerdich");
 }
+/* A2355 (TH156 Regel 10): Seiten, die beim stillen Neuzeichnen nur Geändertes tauschen (Verfahren aus A2217, 17-leitstand.js).
+   Leitstand, Für dich, Wissen und Betrieb (Einstellungen zeichnen im Takt nie neu). Bedingung je Seite: Knöpfe und Zeilen finden ihre Behälter beim Klick (nicht aus dem Neubau
+   gemerkt) – sonst zeigte ein neu getauschter Eintrag in eine verworfene Kopie. */
+const STILL_TAUSCHEN = new Set(["start", "fuerdich", "wissen", "betrieb"]);   /* A2371: auch „Für dich“ */
 function zeige(sicht, still = false) {
   if (sicht === "steuerung") return zurSteuerung();                     /* A2018: Adresse #steuerung */
   if (PW_ADRESSEN[sicht]) return pwAdresse(sicht);                      /* A2011: #reihenfolge, #zeitplan, #gesamtplan → Reiter im Projektweg */
@@ -4754,9 +4758,9 @@ function zeige(sicht, still = false) {
                                                                            noch ladende Leitstand darüber und der Abruf der neuen Seite galt als veraltet */
   ruhig = still;
   const pos = [$("#inhalt").scrollTop, window.scrollY];
-  /* A2217: Leitstand still – nur Geändertes tauschen. A2366: nur, wenn sichtbar schon ein Leitstand steht – beim ersten Laden
-     (z. B. die Sprach-Vorgabe der Installation zeichnet gleich neu) bliebe die Seite sonst leer, bis alle Abrufe fertig sind. A2371: auch „Für dich“ */
-  const tauschen = (still || sicht === "start") && zustand.sicht === sicht && (sicht === "start" || sicht === "fuerdich") && !!$("#inhalt > .seitenkopf");   /* A2385: Leitstand im Leitstand – nie wieder Platzhalter */
+  /* A2217: still – nur Geändertes tauschen (A2355: je Seite in STILL_TAUSCHEN). A2366: nur, wenn die Seite sichtbar schon steht – beim
+     ersten Laden (z. B. die Sprach-Vorgabe der Installation zeichnet gleich neu) bliebe sie sonst leer, bis alle Abrufe fertig sind */
+  const tauschen = (still || sicht === "start") && zustand.sicht === sicht && STILL_TAUSCHEN.has(sicht) && !!$("#inhalt > .seitenkopf");   /* A2385: Leitstand im Leitstand – nie wieder Platzhalter */
   const offen = still && zustand.sicht === sicht        /* still neu gezeichnet: aufgeklappte Abschnitte bleiben offen */
     ? new Set([...$("#inhalt").querySelectorAll("details[open] > summary")].map(s => s.textContent)) : null;
   zustand.sicht = sicht;
@@ -4788,16 +4792,29 @@ const stempel = s => s === "start" || s === "betrieb" || s === "einstellungen" ?
 function ungespeichert() {
   for (const x of $("#inhalt").querySelectorAll("textarea, input, select")) {
     if (x.disabled || x.dataset.filter) continue;     /* gesperrt = schon abgeschickt; Filter sind keine Eingabe (A1844, nur Nachrichten) */
-    if (x.tagName === "SELECT") { if ([...x.options].some(o => o.selected !== o.defaultSelected)) return true; }
-    else if (x.type === "checkbox" || x.type === "radio") { if (x.checked !== x.defaultChecked) return true; }
-    else if (!["button", "submit", "file", "hidden"].includes(x.type) && x.value !== x.defaultValue) return true;
+    if (feldGeaendert(x)) return true;
   }
   return false;
 }
-function stoerfrei(dialogErlaubt = false) {
+/* A2355 (Hinweis aus P1135): hat der Mensch das Feld geändert? Eine Auswahl ohne selected-Attribut steht auf ihrer ersten Option –
+   die ist dann selected, aber nicht defaultSelected; das ist keine Änderung (sonst hielte jede solche Auswahl die Seite fest). */
+function feldGeaendert(x) {
+  if (x.tagName === "SELECT") {
+    if (x.multiple) return [...x.options].some(o => o.selected !== o.defaultSelected);
+    const start = Math.max(0, [...x.options].findIndex(o => o.defaultSelected));
+    return x.options.length > 0 && x.selectedIndex !== start;
+  }
+  if (x.type === "checkbox" || x.type === "radio") return x.checked !== x.defaultChecked;
+  return !["button", "submit", "file", "hidden"].includes(x.type) && x.value !== x.defaultValue;
+}
+/* A2355: im Takt (tausch = true) halten Eingabe und Fokus Seiten nicht an, die still tauschen – der Tausch lässt bearbeitete Teile und
+   das Feld mit dem Cursor stehen (lsBearbeitet). Der Leitstand bleibt wie er ist (Marcel 07:38); stilles Neuladen der Seite prüft streng. */
+const eingabeBleibt = () => STILL_TAUSCHEN.has(zustand.sicht) && !["start", "fuerdich"].includes(zustand.sicht) && !!$("#inhalt > .seitenkopf");
+function stoerfrei(dialogErlaubt = false, tausch = false) {
   const tippt = ["TEXTAREA", "INPUT", "SELECT"].includes(document.activeElement?.tagName);
   const markiert = String(window.getSelection?.() || "").trim() !== "";
-  return !document.hidden && !tippt && !markiert && (dialogErlaubt || !document.querySelector(".dialog-hg")) && !ungespeichert();
+  const eingabe = tausch && eingabeBleibt() ? false : tippt || ungespeichert();
+  return !document.hidden && !markiert && (dialogErlaubt || !document.querySelector(".dialog-hg")) && !eingabe;
 }
 function neuerStandLeiste() {
   if (document.getElementById("neuer-stand")) return;
@@ -4823,7 +4840,7 @@ function versionPruefen(v) {
 function frischZeichnen(dialogErlaubt = false) {
   if (haeltGedrueckt()) { setTimeout(() => frischZeichnen(dialogErlaubt), 200); return; }
   if (zustand.sicht === "einstellungen" || imAblauf()) return;      /* A2334: im Ablauf „Neues Projekt“ nichts neu zeichnen */
-  if (stoerfrei(dialogErlaubt)) zeige(zustand.sicht, true); else neuerStandLeiste();
+  if (stoerfrei(dialogErlaubt, true)) zeige(zustand.sicht, true); else neuerStandLeiste();
 }
 function nachAktion() {             /* mehrere schicken hintereinander (z. B. Hochladen in Teilen): nur das letzte zählt */
   const z = gezeichnet.aktion = Date.now();
@@ -4884,7 +4901,9 @@ function kante(w) {
   w.classList.toggle("weiter-r", rest > 2);
   w.classList.toggle("weiter-l", w.scrollLeft > 2);
 }
-const kopfStand = { sicht: null, lage: {}, weg: 0, groesse: new ResizeObserver(() => seitenkopf()) };
+/* A2355 (L5196): im nächsten Bild, nicht im Rückruf selbst – seitenkopf() setzt Lage und Maße; mitten im Rückruf (nach dem stillen
+   Tausch beobachtet er den Kopf neu) meldete der Browser „ResizeObserver loop completed with undelivered notifications“ */
+const kopfStand = { sicht: null, lage: {}, weg: 0, groesse: new ResizeObserver(() => requestAnimationFrame(seitenkopf)) };
 function seitenkopf() {
   const m = $("#inhalt"), k = m.firstElementChild;
   if (!k?.classList.contains("seitenkopf")) return;
@@ -7291,18 +7310,24 @@ async function sichtWissen() {
   if (!eintraege.length) { m.append(el("div", { class: "leer ws-leer" }, zustand.wissenQ ? t("nichts_gefunden") : t("ws_leer_" + r))); return; }
   const liste = el("div", { class: "nr-liste ws-liste" }), rechts = el("div", { class: "nr-gespraech ws-eintrag" }),
     raster = el("div", { class: "nr-raster ws-raster" }, liste, rechts);
+  /* A2355: Liste, rechte Seite und Raster beim Klick suchen, nicht aus diesem Neubau merken – nach einem stillen Tausch stehen
+     alte und neue Zeilen nebeneinander, und beide sollen in die sichtbare Seite zeigen (Regel 10). */
   const zeigen = (x, geklickt) => {
+    const ra = $("#inhalt .ws-raster"), li = ra.querySelector(".ws-liste"), re = ra.querySelector(".ws-eintrag");
     zustand.wissenWahl = x.schluessel;
-    for (const z of liste.children) z.classList.toggle("an", z.dataset.s === x.schluessel);
-    rechts.replaceChildren(el("button", { class: "nr-zurueck", type: "button", onclick: () => raster.classList.remove("detail") }, "‹ " + t(r, { n: anzahl[r] })),
-      ...x.inhalt());
-    if (geklickt) { raster.classList.add("detail"); rechts.scrollTop = 0; }
+    for (const z of li.children) z.classList.toggle("an", z.dataset.s === x.schluessel);
+    re.replaceChildren(el("button", { class: "nr-zurueck", type: "button", onclick: e => {
+      zustand.wissenDetail = false; e.currentTarget.closest(".ws-raster")?.classList.remove("detail"); } }, "‹ " + t(r, { n: anzahl[r] })), ...x.inhalt());
+    if (geklickt) { zustand.wissenDetail = true; ra.classList.add("detail"); re.scrollTop = 0; }
   };
   liste.append(...eintraege.map(x => el("div", { class: "nr-eintrag ws-zeile", "data-s": x.schluessel, role: "button", tabindex: "0",
     onclick: () => zeigen(x, true), onkeydown: e => { if (e.key === "Enter") zeigen(x, true); } },
     el("div", { class: "nr-kurz ws-titel" }, x.titel), el("div", { class: "sehrleise ws-unter" }, [x.ref, ...x.unter].filter(Boolean).join(" · ")))));
   m.append(raster);
   geteilt(raster)();
+  /* Handy: offener Eintrag bleibt offen – „detail“ nach „geteilt“, in derselben Reihenfolge wie beim Klick; sonst wäre die Hülle beim
+     stillen Tausch eine andere und das ganze Raster würde ersetzt (A2355; der Abgleich aus A2217 bleibt unverändert) */
+  if (ruhig && zustand.wissenDetail) raster.classList.add("detail");
   zeigen(eintraege.find(x => x.schluessel === zustand.wissenWahl) || eintraege[0], false);
 }
 /* Die Einträge eines Filters: {schluessel, ref, titel, unter: [...], inhalt: () => [Elemente]} – die Liste zeigt Titel und eine Zeile,
@@ -9205,13 +9230,15 @@ async function sichtVerlauf() {
 /* --- Betrieb ------------------------------------------------------------------------------- */
 /* Betrieb › „Wofür das Geld geht“ (A1642): Verbrauch nach Anlass, teuerster zuerst, mit Anteil und „vermeidbar“ */
 function anlassTeil(m) {
-  const ziel = el("div", {}, el("div", { class: "sehrleise" }, "…"));
-  let tage = 7;
+  /* A2355 (Regel 10): die Wahl der Tage steht in zustand (sonst setzte jeder Takt sie auf 7 zurück); ein Knopf lädt in den Teil, in dem
+     er beim Klick steht – nach einem stillen Tausch kann er aus einem anderen Neubau stammen als der sichtbare Teil. */
+  const ziel = el("div", { class: "anl-teil" }, el("div", { class: "sehrleise" }, "…"));
   const name = r => { const k = "anl_" + r.kennung; const x = t(k); return x && x !== k ? x : r.anlass; };
-  const laden = async () => {
+  const laden = async (ziel) => {
+    const tage = [1, 7, 30].includes(zustand.anlTage) ? zustand.anlTage : 7;
     let d; try { d = await holen("/api/verbrauch/anlass?tage=" + tage); } catch (e) { ziel.replaceChildren(el("div", { class: "leer" }, String(e.message || e))); return; }
-    const wahl = el("div", { class: "reiter anl-tage" }, [1, 7, 30].map(n => el("button", { type: "button", class: n === tage ? "an" : "",
-      onclick: () => { tage = n; laden(); } }, n === 1 ? t("anl_tag") : t("anl_tage", { n }))));
+    const wahl = el("div", { class: "reiter anl-tage" }, [1, 7, 30].map(n => el("button", { type: "button", class: n === tage ? "an" : "", "data-tage": n,
+      onclick: ev => { zustand.anlTage = n; laden(ev.currentTarget.closest(".anl-teil")); } }, n === 1 ? t("anl_tag") : t("anl_tage", { n }))));
     if (!d.zeilen.length) { ziel.replaceChildren(wahl, el("div", { class: "leer" }, t("anl_leer"))); return; }
     ziel.replaceChildren(wahl,
       el("p", { class: "leise" }, t(d.tage === 1 ? "anl_summe_1" : "anl_summe", { g: d.gesamt.toFixed(2), n: d.tage, v: d.vermeidbar_usd.toFixed(2), w: d.vermeidbar_weckrufe, a: d.weckrufe })),
@@ -9228,7 +9255,7 @@ function anlassTeil(m) {
     n.weckrufe ? t("anl_nachlesen", { n: n.nachgelesen, w: n.weckrufe, p: zahlKurz(n.anteil) }) : t("anl_nachlesen_leer"),
     n.vorher != null && n.nachher != null ? " · " + t(n.tage === 1 ? "anl_je_weckruf_1" : "anl_je_weckruf", { v: n.version, a: n.vorher.toFixed(2), b: n.nachher.toFixed(2), n: n.tage }) : null);
   m.append(el("h2", {}, t("anl_titel")), ziel);
-  laden();
+  laden(ziel);
 }
 function gesundheitTeil(m, g) {
   if (!g || !g.teile) return;
@@ -9389,6 +9416,7 @@ function vtTeil(m) {
     .catch(e => ziel.replaceChildren(el("div", { class: "leer" }, String(e.message || e))));
 }
 function vtZeichnen(ziel, d) {
+  zustand.vtDaten = d;                                   /* A2355: der jüngste Stand – auch für Knöpfe aus einem älteren Neubau */
   const k = d.kosten || {}, w = d.warten, l = d.limits;
   const karte = (art) => { const x = k[art] || {}; return btKarte(t("vt_k_" + art), x.n ? vtGeld(x.median) : "–",
     x.n ? t("vt_k_median_n", { n: x.n }) : t("vt_k_keine"), { schluessel: "vt-" + art }); };
@@ -9401,7 +9429,10 @@ function vtZeichnen(ziel, d) {
   const teil = VT_TEILE.includes(zustand.vtTeil) ? zustand.vtTeil : "pakete";
   const inhalt = el("div", { class: "vt-inhalt" });
   const reiter = el("div", { class: "reiter vt-teile" }, VT_TEILE.map(x => el("button", { type: "button", class: x === teil ? "an" : "", "data-teil": x,
-    onclick: ev => { zustand.vtTeil = x; reiter.querySelectorAll("button").forEach(b => b.classList.toggle("an", b === ev.currentTarget)); vtInhalt(inhalt, d, x); } },
+    onclick: ev => {                                     /* A2355: Behälter beim Klick suchen (stiller Tausch, Regel 10) */
+      const vt = ev.currentTarget.closest(".vt");
+      zustand.vtTeil = x; vt.querySelectorAll(".vt-teile button").forEach(b => b.classList.toggle("an", b.dataset.teil === x));
+      vtInhalt(vt.querySelector(".vt-inhalt"), zustand.vtDaten || d, x); } },
     t("vt_t_" + x))));
   ziel.append(reiter, inhalt);
   vtInhalt(inhalt, d, teil);
@@ -9425,16 +9456,17 @@ function vtPakete(ziel, d) {
   const auswahl = el("select", { class: "vt-wahl", "aria-label": t("vt_s_agent") }, el("option", { value: "" }, t("vt_alle_agenten")),
     namen.map(n => el("option", { value: n }, n)));
   auswahl.value = namen.includes(zustand.vtAgent) ? zustand.vtAgent : "";
-  const tab = el("div");
-  const fuellen = () => {
-    const zs = alle.filter(z => !auswahl.value || wer(z) === auswahl.value);
+  const tab = el("div", { class: "vt-paket-liste" });
+  /* A2355: die Auswahl füllt die Liste, die beim Wechsel neben ihr steht (stiller Tausch, Regel 10) */
+  const fuellen = (tab, wert) => {
+    const zs = alle.filter(z => !wert || wer(z) === wert);
     tab.replaceChildren(tabelle(["vt_s_paket", "vt_s_agent", "vt_s_modell", "vt_s_kosten", "vt_s_runden", "vt_s_cache"], zs.map(z => [
       el("details", { class: "vt-paket" }, el("summary", {}, el("span", { class: "ref" }, kennung("A", z.aufgabe_id)), " ", z.titel), vtRoh(z)),
       wer(z), vtModell(z.modell), vtGeld(z.usd), z.runden == null ? vtLuecke() : vtZahl(z.runden),
       z.cache_anteil == null ? vtLuecke() : vtProzent(z.cache_anteil)]), "vt-tab vt-pakete"));
   };
-  auswahl.onchange = () => { zustand.vtAgent = auswahl.value; fuellen(); };
-  fuellen();
+  auswahl.onchange = ev => { const a = ev.currentTarget; zustand.vtAgent = a.value; fuellen(a.closest(".vt-inhalt")?.querySelector(".vt-paket-liste") || tab, a.value); };
+  fuellen(tab, auswahl.value);
   ziel.replaceChildren(el("div", { class: "vt-filter" }, auswahl), tab, vtFuss(t("vt_lk_pakete")));
 }
 function vtAgenten(ziel, d) {
@@ -10386,7 +10418,7 @@ async function taktSchlag() {
   STROM.um = laden.takt = Date.now();                    /* A2385: was der Takt holt, zeigt keine Ladeanzeige */
   holen("/api/projekte").then(d => { projekte = d.projekte || projekte; }).catch(() => {});
   if (!ersteSichtDa) return;
-  if (["start", "betrieb", "fuerdich"].includes(zustand.sicht)) { if (stoerfrei()) zeige(zustand.sicht, true); else kopfAktualisieren(); return; }
+  if (["start", "betrieb", "fuerdich"].includes(zustand.sicht)) { if (stoerfrei(false, true)) zeige(zustand.sicht, true); else kopfAktualisieren(); return; }
   await kopfAktualisieren(); standPruefen();
 }
 /* A2156 (D1834 §5/§7): wann der Takt schlägt – Änderungen kommen geschickt (/api/strom, amw/strom.py) statt alle 15 s gefragt.
