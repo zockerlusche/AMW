@@ -4,6 +4,10 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.231.10 – 06.12.2026 · Gebündelte Pakete
+- **Verbessert:** Teil-Prüfbitte bleibt auch über die Bündel-Kopie der Prüfung offen
+- **Behoben:** Teil (Punkt 8): Fragen des Planers im Grobplan auch nach dem Ja anklickbar, offene zählen als „wartet auf dich“, kein ✓ solange offen
+
 ## 1.231.9 – 06.12.2026 · Test Gesamtlauf-Frist erbt AMW_LAUF_ENDE nicht mehr vom äuße
 - **Verbessert:** Test Gesamtlauf-Frist erbt AMW_LAUF_ENDE nicht mehr vom äußeren Kurztest
 
