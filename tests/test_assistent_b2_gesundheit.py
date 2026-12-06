@@ -1,0 +1,99 @@
+"""A2466 (aus A2463 Punkt 6, B3011): Assistent „Neues Projekt“ B2 Technik – Gesundheits-Check und sofort_zurueck.
+- Der Onboarding-Agent schlägt aus dem Projektordner vor: gesundheit_befehl (Godot startet ohne Fenster und beendet sich, npm build,
+  ein Skript gesundheit.py/health_check.py – sonst nichts erfunden), sofort_zurueck = aus (erst entscheidet der Agent mit Frist).
+- Probelauf einmal im Projektordner – nie im Bestand (dort liest der Agent nur): nach „Bestand übernehmen“ bzw. wenn der Projektordner
+  schon das Projekt ist. Das Ergebnis steht beim Vorschlag; der Mensch bestätigt mit „Übernehmen“.
+- Beim Anlegen gehen die Werte ins Projekt (Einstellungen aus A2463)."""
+import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
+import json
+import os
+import sys
+
+from amw import aktionen, onboarding_agent as oa, zurueckrollen
+from tests.test_bestand_uebernehmen import Fall, schnappschuss
+
+
+def schreiben(ordner, rel, inhalt=""):
+    p = os.path.join(ordner, *rel.split("/"))
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p, "w", encoding="utf-8", newline="\n") as f:
+        f.write(inhalt)
+    return p
+
+
+class Vorschlag(Fall):
+    def test_godot_startet_ohne_fenster(self):
+        schreiben(self.bestand, "project.godot", "config_version=5\n")
+        schreiben(self.bestand, "godot.cmd", "@echo off\n")
+        v = zurueckrollen.gesundheit_vorschlag(self.bestand)
+        self.assertIn("--headless", v["gesundheit_befehl"]["wert"])
+        self.assertIn("--quit", v["gesundheit_befehl"]["wert"])
+        self.assertEqual(v["sofort_zurueck"]["wert"], "aus")
+
+    def test_eigenes_skript_und_npm(self):
+        schreiben(self.bestand, "health_check.py", "import sys\nsys.exit(0)\n")
+        self.assertEqual(zurueckrollen.gesundheit_vorschlag(self.bestand)["gesundheit_befehl"]["wert"], "python health_check.py")
+        os.remove(os.path.join(self.bestand, "health_check.py"))
+        schreiben(self.bestand, "package.json", '{"scripts": {"build": "vite build"}}\n')
+        self.assertEqual(zurueckrollen.gesundheit_vorschlag(self.bestand)["gesundheit_befehl"]["wert"], "npm run build")
+
+    def test_nichts_erkannt_kein_befehl_erfunden(self):
+        v = zurueckrollen.gesundheit_vorschlag(self.bestand)                      # nur Markdown und ein Viewer
+        self.assertNotIn("gesundheit_befehl", v)
+        self.assertIn("sofort_zurueck", v)
+
+    def test_probelauf(self):
+        rc, text = zurueckrollen.gesundheit_proben(f'"{sys.executable}" -c "import sys; sys.exit(0)"', self.bestand)
+        self.assertEqual(rc, 0)
+        self.assertIn("rc 0", text)
+        rc, text = zurueckrollen.gesundheit_proben(f'"{sys.executable}" -c "import sys; print(\'kaputt\'); sys.exit(2)"', self.bestand)
+        self.assertEqual(rc, 2)
+        self.assertIn("kaputt", text)
+
+
+class Onboarding(Fall):
+    def test_maske_mit_beiden_feldern(self):
+        felder = {f["feld"]: f for s in oa.MASKE for f in s["felder"]}
+        self.assertEqual(felder["gesundheit_befehl"]["art"], "text")
+        self.assertEqual([w["wert"] for w in felder["sofort_zurueck"]["werte"]], ["aus", "an"])
+        for k in ("gesundheit_befehl", "sofort_zurueck"):
+            self.assertTrue(felder[k]["name"]["en"] and felder[k]["hilfe"]["de"] and felder[k]["hilfe"]["en"])
+
+    def test_vorschlag_probelauf_erst_im_projektordner_bestand_bleibt(self):
+        schreiben(self.bestand, "gesundheit.py", "import sys\nprint('ok')\nsys.exit(0)\n")
+        self.vorher = schnappschuss(self.bestand)
+        s = self.bestand_waehlen()
+        v = s["vorschlaege"]["gesundheit_befehl"]
+        self.assertEqual(v["wert"], "python gesundheit.py")
+        self.assertNotIn("Probelauf:", v["grund"])                                 # im Bestand läuft nichts
+        self.assertEqual(s["vorschlaege"]["sofort_zurueck"]["wert"], "aus")
+        projekt, arbeit = os.path.join(self.wurzel, "SweepIt3D"), os.path.join(self.wurzel, "SweepIt3D-Arbeit")
+        with mock_python():
+            s = self.api("uebernahme", projektordner=projekt, arbeitsordner=arbeit)
+        self.assertIn("Probelauf: rc 0", s["vorschlaege"]["gesundheit_befehl"]["grund"])  # nach dem Übernehmen im Projektordner
+        self.assertEqual(schnappschuss(self.bestand), self.vorher)                  # der Bestand bleibt, wie er war
+        for k in ("gesundheit_befehl", "sofort_zurueck"):
+            s = self.api("uebernehmen", feld=k)                                     # der Mensch bestätigt
+        self.assertEqual((s["felder"]["gesundheit_befehl"], s["felder"]["sofort_zurueck"]), ("python gesundheit.py", "aus"))
+        r = aktionen.projekt_neu(self.con, {"name": "SweepIt3D", "ordner": projekt, "lead": "Chef", "arbeitsordner": arbeit,
+                                            "onboarding": self.z["id"], **{k: s["felder"][k] for k in zurueckrollen.ONBOARDING}})
+        npid = self.con.execute("SELECT id FROM projekt WHERE uid = ?", (r["uid"],)).fetchone()[0]
+        e = json.loads(self.con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (npid,)).fetchone()[0])
+        self.assertEqual((e["gesundheit_befehl"], e["sofort_zurueck"]), ("python gesundheit.py", "aus"))
+
+
+class mock_python:
+    """„python“ im Vorschlag ist dieser Interpreter (der Testrechner hat evtl. kein python im PATH)."""
+
+    def __enter__(self):
+        from unittest import mock
+        self.p = mock.patch.object(zurueckrollen, "PYTHON", f'"{sys.executable}"')
+        self.p.start()
+
+    def __exit__(self, *a):
+        self.p.stop()
+
+
+if __name__ == "__main__":
+    import unittest
+    unittest.main()
