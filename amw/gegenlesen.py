@@ -307,6 +307,23 @@ def lesen(con, pid, t, fassung, modell, prog=None, zusatz=None):
     return {"einwaende": text[:6000], "usd": usd, "fehler": None, "lauf": r}
 
 
+def heute_usd(con, pid, tag=None):
+    """A2532 (TL #41802): Kosten der Gegenleser des Projekts heute (Ortszeit) – für „Gegenleser · x $ heute“ im Leitstand. Ohne Grenze."""
+    from . import planer
+    tag = tag or planer._tag()
+    summe = 0.0
+    for r in con.execute("SELECT zeit_utc, text FROM plan_ereignis WHERE projekt_id = ? AND art = ?", (pid, FERTIG)):
+        if planer._tag(r["zeit_utc"]) != tag:
+            continue
+        try:
+            usd = json.loads(r["text"] or "{}").get("usd")
+        except ValueError:
+            continue
+        if isinstance(usd, (int, float)):
+            summe += usd
+    return round(summe, 2)
+
+
 def abschliessen(con, pid, tid, fassung, aus, lauf=None):
     """Ergebnis eintragen und dem Pfleger (sonst dem Lead) schicken – auch einen Fehler, dann wartet das Thema nicht."""
     t = con.execute("SELECT * FROM thema WHERE id = ? AND projekt_id = ?", (tid, pid)).fetchone()

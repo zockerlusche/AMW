@@ -3687,6 +3687,8 @@
   "lt_planer": "Planer",
   "lt_planer_heute": "{a} / {b} $ heute",
   "lt_planer_grenze": "Grenze erreicht · weiter morgen",
+  "lt_gegenleser": "Gegenleser",
+  "lt_kosten_heute": "{a} $ heute",
   "lt_hintergrund": "Im Hintergrund · {n} von {m}",
   "lt_auftrag": "Auftrag {a}",
   "lt_sitzung": "Sitzung {a}",

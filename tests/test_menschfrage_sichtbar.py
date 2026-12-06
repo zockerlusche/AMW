@@ -77,3 +77,16 @@ class Warnzeile(Grund):
         self.assertIn("Tagesgrenze", w[0]["text"])
         kern.frage_antworten(self.con, self.pid, fid, "option", "B", "workbench")
         self.assertFalse([x for x in ueberwachung.warnungen(self.con, self.pid) if x["art"] == "frage"])
+
+
+class Gegenleser(Grund):
+    """A2532 (TL #41802): nur die Kosten der Gegenleser heute im Team – keine Grenze."""
+
+    def test_kosten_heute(self):
+        from amw import gegenlesen
+        team = lambda: leitstand_amw.team(self.con, self.pid, lambda *a, **k: "")["gegenleser"]   # noqa: E731
+        self.assertIsNone(team())
+        with db.schreiben(self.con):
+            db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc=db.jetzt(), von="AMW", art=gegenlesen.FERTIG,
+                         text=json.dumps({"thema": 1, "fassung": 1, "rolle": "gegenlesen", "usd": 0.42}))
+        self.assertEqual(team(), 0.42)

@@ -418,9 +418,10 @@ def team(con, pid, bezug):
                          " AND s.zustand = 'aktiv' WHERE g.projekt_id = ? AND s.taetigkeit GLOB 'A[0-9]*'))", (pid, pid)).fetchall():
         pakete[f"A{r['id']}"] = {"bezug": bezug(r["id"]), "satz": (r["hinweis"] or "").strip() or r["titel"], "titel": r["titel"], "status": r["status"], "buendel": r["id"] in buendel,
                                  "worauf": worauf.get(r["id"], []), "motor": r["motor"]}
-    from . import planer
+    from . import gegenlesen, planer
     return {"laeufe": laeufe, "kurz": kurz, "pakete": pakete, "ruhe_min": verteilen._ruhe_min(con, pid),
-            "planer": planer.stand(con, pid)}                                   # A2532: Tagesgrenze der Planer sichtbar
+            "planer": planer.stand(con, pid),                                   # A2532: Tagesgrenze der Planer sichtbar
+            "gegenleser": gegenlesen.heute_usd(con, pid) or None}               # A2532 (TL #41802): nur die Kosten heute, keine Grenze
 
 
 def saetze(con, pid):

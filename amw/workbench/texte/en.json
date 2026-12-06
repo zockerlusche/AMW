@@ -3687,6 +3687,8 @@
   "lt_planer": "Planner",
   "lt_planer_heute": "{a} / {b} $ today",
   "lt_planer_grenze": "Limit reached · continues tomorrow",
+  "lt_gegenleser": "Counter-reader",
+  "lt_kosten_heute": "{a} $ today",
   "lt_hintergrund": "In the background · {n} of {m}",
   "lt_auftrag": "Job {a}",
   "lt_sitzung": "Session {a}",

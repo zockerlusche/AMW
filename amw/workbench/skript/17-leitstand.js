@@ -440,14 +440,16 @@ function lsTeamZeilen(x) {
       return zeile("platz" + p.nr, t(pk.motor === "sdk" ? "lt_sitzung" : "lt_auftrag", { a: p.nummer }), { s: t(st), f: st === "lt_h_fragt" ? "b" : "g" },
         pk.bezug || p.nummer, ""); }),
     ...(x.team.kurz || []).map(k => zeile("L" + k.id, k.was.split(" ")[0], { s: t("lt_s_laeuft_seit", { x: lsUhr(k.start_utc) }), f: "g" }, k.bezug, kurzSatz(k.was), "kurz")),
-    ...lsPlanerZeile(x.team.planer, zeile)];
+    ...lsPlanerZeile(x.team.planer, zeile),
+    ...(x.team.gegenleser ? [zeile("gegenleser", t("lt_gegenleser"), { s: t("lt_kosten_heute", { a: lsUsd(x.team.gegenleser, 2) }), f: "" }, "", "", "kurz")] : [])];
   if (PL.length || hinten.length) gruppen.push([kopf, hinten, sperre ? t("lt_grund_" + (sperre.art || sperre.grund)) : ""]);
   return gruppen;
 }
 /* A2532 (Marcel 15:15): die Tagesgrenze der Planer – „3,20 / 5 $ heute“, an der Grenze rot mit Weg zur Frage in „Für dich“ */
+const lsUsd = (n, k) => n == null ? "–" : n.toLocaleString(sprache === "en" ? "en" : "de", { minimumFractionDigits: k, maximumFractionDigits: 2 });
 function lsPlanerZeile(pl, zeile) {
   if (!pl) return [];
-  const usd = (n, k) => n == null ? "–" : n.toLocaleString(sprache === "en" ? "en" : "de", { minimumFractionDigits: k, maximumFractionDigits: 2 });
+  const usd = lsUsd;
   const st = pl.erreicht ? { s: t("lt_planer_grenze"), f: "r" } : { s: t("lt_planer_heute", { a: usd(pl.heute_usd, 2), b: usd(pl.grenze, 0) }), f: "" };
   return [zeile("planer", t("lt_planer"), st, "", pl.erreicht ? t("lt_planer_heute", { a: usd(pl.heute_usd, 2), b: usd(pl.grenze, 0) }) : "",
     "kurz", pl.erreicht && pl.frage ? () => zeige("fuerdich") : null)];
