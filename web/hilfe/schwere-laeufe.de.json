@@ -145,7 +145,15 @@
   ],
   [
    "Was ist der Kurztest?",
-   "Der Test einer einzelnen Änderung: `amw test kurz --zweig <Zweig>` im Baum des Zweigs. Welche Testmodule laufen, wählt die AMW aus den geänderten Dateien (dazu immer die schnellen Wächter wie Sperrliste, Zeilenenden, Hilfe) – nicht der Agent. Er hält ein Zeitbudget (Projekt-Einstellung `kurztest_min`, Vorgabe 5 Minuten, nach den gemessenen Laufzeiten auf die Prozesse des Laufs verteilt): Immer laufen die Wächter, geänderte und neue Testmodule und die direkten Tests einer geänderten Datei (Tests, deren Name die Datei nennt, z. B. `test_kern` für `amw/kern.py`); die übrigen Tests, die ein geändertes Modul nur laden, kommen nach Dauer dazu, die schnellsten zuerst, solange das Budget reicht. Was nicht mehr hineinpasst, nennt die erste Zeile mit Zahl („… Module erst im Nachtlauf“) – es läuft im nächtlichen Volltest, der alles rechnet. Dauert die Auswahl länger als 5 Minuten, laufen die langsamsten Klick-Tests zuletzt. Ein Kurztest ist kein Gesamtlauf. Im Projekt AMW braucht jede Prüfbitte einen grünen Kurztest auf genau dem geprüften Stand."
+   "Der Test einer einzelnen Änderung: `amw test kurz --zweig <Zweig>` im Baum des Zweigs. Welche Testmodule laufen, wählt die AMW aus den geänderten Dateien (dazu immer die schnellen Wächter wie Sperrliste, Zeilenenden, Hilfe) – nicht der Agent. Tests im Browser (Klick-Tests) laufen dabei nie, auch nicht die eigenen des Pakets; sie rechnet der Test in der Nacht. Der Kurztest hat eine harte Grenze (Projekt-Einstellung `kurztest_min`, Vorgabe 5 Minuten): Immer laufen die Wächter, geänderte und neue Testmodule und die direkten Tests einer geänderten Datei (Tests, deren Name die Datei nennt, z. B. `test_kern` für `amw/kern.py`); die übrigen Tests, die ein geändertes Modul nur laden, kommen nach Dauer dazu, die schnellsten zuerst, solange die Zeit nach den gemessenen Laufzeiten reicht. Ist die Grenze erreicht, endet der Kurztest – das ist kein Fehler. Was nicht lief, steht mit Zahl in der ersten Zeile und mit Namen am Ende („Zeitgrenze … erreicht – … erst im Nachtlauf“); es läuft im nächtlichen Volltest, der alles rechnet. Ein Kurztest ist kein Gesamtlauf. Im Projekt AMW braucht jede Prüfbitte einen grünen Kurztest auf genau dem geprüften Stand."
+  ],
+  [
+   "Wie lange läuft der Test in der Nacht?",
+   "Höchstens bis 06:00. Ab dann haben die Läufe des Tages Vorrang: Der Klick-Test der Nacht startet nicht mehr; steht er noch in der Warteschlange, startet er nicht; rechnet er noch, endet er um 06:00. Die Meldung am Morgen an den Lead sagt, wie weit er kam („… von … Modulen gerechnet“). Die Startzeit (`klick_nacht`) muss deshalb vor 06:00 liegen."
+  ],
+  [
+   "Was passiert mit alten Paket-Tests?",
+   "Ein Paket-Test (`tests/test_a<Nummer>_….py`) ist Werkzeug zum Bauen. Ist sein Paket live und war er in drei Nachtläufen grün, löscht die AMW ihn mit dem Bündel der Nacht (eigener Commit „Paket-Tests gelöscht“, im Protokoll des Bündels mit Namen und Größe). In der Geschichte von Git bleibt er. Ein Paket-Test, den ein anderer Test oder die AMW selbst beim Namen nennt, bleibt. Was ein Paket-Test Wichtiges prüft, gehört vorher in den Test des Fachgebiets."
   ],
   [
    "Muss ein Agent die Warteschlange beobachten?",

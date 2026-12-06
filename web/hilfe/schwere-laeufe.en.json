@@ -145,7 +145,15 @@
   ],
   [
    "What is the quick test?",
-   "The test of a single change: `amw test kurz --zweig <branch>` in the branch's tree. AMW picks the test modules from the changed files (plus the fast guards such as block list, line endings, help) – not the agent. It keeps a time budget (project setting `kurztest_min`, default 5 minutes, from the measured run times spread over the run's processes): the guards, changed and new test modules and the direct tests of a changed file (tests whose name names the file, e.g. `test_kern` for `amw/kern.py`) always run; the other tests that merely load a changed module are added by run time, fastest first, while the budget lasts. The first line states how many did not fit (“… Module erst im Nachtlauf”) – they run in the nightly full test, which runs everything. If the selection takes longer than 5 minutes, the slowest click tests run last. A quick test is not a full run. In the AMW project every review request needs a green quick test on exactly the reviewed state."
+   "The test of a single change: `amw test kurz --zweig <branch>` in the branch's tree. AMW picks the test modules from the changed files (plus the fast guards such as block list, line endings, help) – not the agent. Tests in the browser (click tests) never run here, not even the package's own; the night test runs them. The quick test has a hard limit (project setting `kurztest_min`, default 5 minutes): the guards, changed and new test modules and the direct tests of a changed file (tests whose name names the file, e.g. `test_kern` for `amw/kern.py`) always run; the other tests that merely load a changed module are added by run time, fastest first, while the measured run times fit. When the limit is reached, the quick test ends – that is not a failure. What did not run is counted in the first line and named at the end (“Zeitgrenze … erreicht – … erst im Nachtlauf”); it runs in the nightly full test, which runs everything. A quick test is not a full run. In the AMW project every review request needs a green quick test on exactly the reviewed state."
+  ],
+  [
+   "How long does the night test run?",
+   "Until 06:00 at the latest. From then on, the day's runs have priority: the night click test does not start any more; if it is still waiting in the queue, it does not start; if it is still running, it ends at 06:00. The morning message to the lead says how far it got (“… von … Modulen gerechnet”). So its start time (`klick_nacht`) must be before 06:00."
+  ],
+  [
+   "What happens to old package tests?",
+   "A package test (`tests/test_a<number>_….py`) is a building tool. Once its package is live and it has passed in three night runs, AMW deletes it with the night bundle (own commit “Paket-Tests gelöscht”, listed with names and size in the bundle log). It stays in the Git history. A package test that another test or AMW itself names stays. Anything important a package test checks belongs in the test of its subject area first."
   ],
   [
    "Does an agent have to watch the queue?",
