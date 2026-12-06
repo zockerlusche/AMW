@@ -711,7 +711,10 @@ def gesamtlauf_rechnen(con, pid, ziel, sha, titel, aufgabe, warte=None, frist_s=
         if not betrieb.lauf_uebernehmen(con, lid, "agent"):                       # der Dienst rechnet ihn (dieser Prozess galt als tot)
             while betrieb.lauf_zeile(con, pid, lid)["status"] == "laeuft":
                 warte(15)
-            return betrieb.lauf_zeile(con, pid, lid)["rc"], lid, None
+            l = betrieb.lauf_zeile(con, pid, lid)
+            if l["status"] == "abgebrochen":                                      # A2527: kein Ergebnis – kein „rot“, der Ablauf endet
+                return None, lid, f"Gesamtlauf L{lid} abgebrochen"
+            return l["rc"], lid, None
         s = betrieb.pruefstand(befehl, ziel)
         stand = betrieb.stand_text(s)
         l = betrieb.lauf_zeile(con, pid, lid)
@@ -739,6 +742,8 @@ def gesamtlauf_rechnen(con, pid, ziel, sha, titel, aufgabe, warte=None, frist_s=
                 rc, still = laufdienst.befehl_mit_stille(befehl[0], ziel, env, aus)   # A2386: Abbruch nur, wenn die Ausgabe zu lange still steht
             finally:
                 laufdienst.temp_weg(temp)
+        if betrieb.lauf_zeile(con, pid, lid)["status"] == "abgebrochen":           # A2527: von außen beendet, während er rechnete
+            return None, lid, f"Gesamtlauf L{lid} abgebrochen"
         betrieb.lauf_ende(con, pid, agent, lid, rc, (f"rc {rc} · {stand} · Ausgabe: {pfad}" + (f" · {still}" if still else ""))[:500])
         return rc, lid, None
     finally:

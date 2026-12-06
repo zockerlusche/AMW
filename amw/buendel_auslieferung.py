@@ -335,7 +335,58 @@ def ablauf_sperre(con, pid):
     if tot:
         sperre_frei(con, r["id"], "Prozess tot" if d.get("prozess") else "nicht gestartet")
         return None
+    if d.get("prozess") and _ohne_fortschritt(con, pid, r["zeit_utc"]):   # A2527 Punkt 16: lebt, pulst, tut aber nichts mehr
+        sperre_frei(con, r["id"], "ohne Fortschritt")
+        _melden(con, pid, f"Bündel-Ablauf ohne Fortschritt seit {STILL_S // 60} min – Projekt freigegeben (Prozess {d['prozess']})",
+                f"Der Ablauf (Prozess {d['prozess']}) pulst noch, hat aber seit {STILL_S // 60} Minuten keinen Schritt gemacht und keinen"
+                " laufenden Gesamtlauf. Die AMW gibt das Projekt für die nächste Runde frei; den Prozess beendet sie nicht – bitte"
+                " nachsehen und, wenn er hängt, beenden.")
+        return None
     return {"id": r["id"], "seit": r["zeit_utc"], "prozess": d.get("prozess"), "puls": d.get("puls")}
+
+
+STILL_S = 900                                 # A2527: so lange ohne Schritt und ohne eigenen Gesamtlauf gilt ein Ablauf als hängend
+
+
+def _ohne_fortschritt(con, pid, seit):
+    """A2527 Punkt 16 (06.12. 11:07–12:41: 94 min gesperrt): seit STILL_S kein Schritt des Ablaufs (Ereignis ART) und kein Gesamtlauf
+    des Bündels, der läuft oder wartet."""
+    if con.execute("SELECT 1 FROM lauf WHERE projekt_id = ? AND status IN ('angemeldet', 'laeuft') AND beschreibung LIKE 'Gesamtlauf Bündel%'"
+                   " LIMIT 1", (pid,)).fetchone():
+        return False
+    letzt = (con.execute("SELECT max(zeit_utc) FROM plan_ereignis WHERE projekt_id = ? AND art = ?", (pid, ART)).fetchone() or [None])[0]
+    return time.time() - _sek(max(x for x in (letzt, seit) if x)) > STILL_S
+
+
+def releases_nachtragen(con, pid, tage=14):
+    """A2527 Punkt 17: von Hand gelieferte Versionen (1.221.0–1.231.0) hatten keinen Release-Eintrag – der Leitstand zählte sie nicht.
+    Für jeden Versions-Tag auf main der letzten `tage` Tage ohne Eintrag einen nachtragen (wissen.release_version nachtrag: Zeit des
+    Commits, Titel und Text aus dem CHANGELOG an dem Stand). Nur kleinere als die letzte eingetragene Version. Rückgabe: Versionen."""
+    import subprocess
+    from . import wissen
+    repo = kern.projekt_ordner(con, pid)
+    if not repo:
+        return []
+    try:
+        r = subprocess.run(["git", "-C", repo, "for-each-ref", "--merged", "main", "--format=%(refname:short) %(creatordate:unix)", "refs/tags/v*"],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60, stdin=subprocess.DEVNULL,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.SubprocessError):
+        return []
+    grenze = time.time() - tage * 86400
+    da = {x for (x,) in con.execute("SELECT version FROM release WHERE projekt_id = ? AND art = 'version'", (pid,))}
+    neu = []
+    for z in (r.stdout or "").splitlines():
+        name, _, zeit = z.partition(" ")
+        v = name[1:]
+        if not kern.version_teile(v) or v in da or not zeit.strip().isdigit() or int(zeit) < grenze:
+            continue
+        try:
+            wissen.release_version(con, pid, "AMW", v, None, nachtrag=True, kette=True)
+            neu.append(v)
+        except kern.AmwFehler:
+            continue
+    return neu
 
 
 def _uebernehmen(con, pid):
@@ -515,6 +566,7 @@ def runde(con, jetzt=None, starten=None):
     for (pid,) in con.execute("SELECT id FROM projekt ORDER BY id").fetchall():
         t = time.time()
         von_hand_abschliessen(con, pid)                                  # A2462 Punkt 7: meldet selbst (Lead, auto_fertig); aus = nur Anstöße
+        releases_nachtragen(con, pid)                                    # A2527 Punkt 17: Versions-Tags ohne Release-Eintrag
         zeiten.append(f"P{pid} Hand-Abschluss {time.time() - t:.1f} s")   # A2523: Zeit je Schritt in die mitschrift
         if kern.projekt_wahl(con, pid, SCHALTER) != "an" or hindernis(con, pid):
             continue
@@ -911,6 +963,9 @@ class Lauf:
         """A2279 (Lead F5419 A): wie rechnen – ein Gesamtlauf an der Frist (rc 124) zählt aber nicht als rot: einmal neu über die
         Schlange. Steht auch der zweite an der Frist, (None, Lauf, Grund) – der Ablauf bricht ab, der Lead bekommt die Meldung."""
         rc, lid, grund = self.rechnen(stand)
+        if rc is None and not grund:                                       # A2527: ohne Ergebnis (abgebrochen) ist nie „rot“ – nicht teilen
+            grund = f"Gesamtlauf L{lid} ohne Ergebnis" + (" (abgebrochen)" if lid and (self.con.execute(
+                "SELECT status FROM lauf WHERE id = ?", (lid,)).fetchone() or [None])[0] == "abgebrochen" else "")
         if grund or rc != RC_FRIST:
             return rc, lid, grund
         self.schritt(f"Gesamtlauf L{lid} an der Frist – neu eingereiht", schritt="gesamtlauf", lauf=lid, rc=rc, sha=stand["sha"], neu_eingereiht=True)
