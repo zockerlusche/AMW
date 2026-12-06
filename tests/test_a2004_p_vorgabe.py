@@ -39,7 +39,9 @@ class Planer(Grund):
         del d["pakete"][1]["bereiche"]
         self.assertTrue(any("braucht enge Bereiche" in x for x in self.funde(d)))
         d["pakete"][1]["bereiche"] = "amw/rechte.py, tests/test_anmeldung.py"
-        self.assertTrue(any("gesperrte Pfade (amw/rechte.py)" in x and "interaktiv_grund" in x for x in self.funde(d)))
+        p2 = planer.pruefen(d, self.con, self.pid)["pakete"][1]                          # A2591: umgestellt statt abgelehnt
+        self.assertEqual((p2["ausfuehrung"], p2["interaktiv_grund"]),
+                         ("agent", "gesperrter Bereich: amw/rechte.py – von der AMW auf agent umgestellt"))
         d["pakete"][1]["pakettyp"] = "malen"
         self.assertTrue(any("pakettyp „malen“" in x for x in self.funde(d)))
 

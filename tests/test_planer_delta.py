@@ -86,6 +86,7 @@ class Kontext(Grund):
         def laufen(p, auftrag, *_a, **_k):
             gesehen["auftrag"] = auftrag
             gesehen["datei"] = open(os.path.join(p["klon"], "aenderung.md"), encoding="utf-8").read()
+            gesehen["gebaut"] = open(os.path.join(p["klon"], "gebaut.md"), encoding="utf-8").read()
             return {"rc": 0, "ergebnis": {"result": json.dumps(self.delta_plan()), "total_cost_usd": 0.1}}
         from amw import arbeiter
         with mock.patch.object(arbeiter, "laufen", side_effect=laufen):
@@ -93,6 +94,9 @@ class Kontext(Grund):
         self.assertIn("DELTA-MODUS", gesehen["auftrag"])
         self.assertIn("aenderung.md", gesehen["auftrag"])
         self.assertIn("Unterschied", gesehen["datei"])
+        self.assertIn("gebaut.md", gesehen["auftrag"])                                  # A2591 (TL #42179): Gebautes aller Meilensteine
+        self.assertIn(f"- A{self.p1} (M1) ", gesehen["gebaut"])
+        self.assertNotIn(f"A{self.p3}", gesehen["gebaut"])                              # nur fertige
         self.assertEqual(aus["delta"]["art"], "geaendert")
         e = planer.entwurf_eintragen(self.con, self.pid, self.tid, 2, aus["ergebnis"], delta=aus["delta"])
         ent = (planer.letzter_entwurf(self.con, self.pid, self.tid) or {}).get("entwurf") or {}
@@ -139,6 +143,16 @@ class Pruefen(Grund):
         with self.assertRaises(planer.PlanFehler) as f:
             planer.pruefen(self.delta_plan(aendern=[{"paket": f"A{self.p3}", "grund": "y"}]), self.con, self.pid, self.tid, delta=self.d)
         self.assertIn("titel oder auftrag nötig", " | ".join(f.exception.fehler))
+
+    def test_a2591_p_paket_mit_gesperrtem_pfad_wird_agent(self):
+        """A2591: ein neues p-Paket mit gesperrtem Pfad im Delta-Entwurf macht die AMW selbst zum Agent-Paket, statt abzulehnen."""
+        d = self.delta_plan(pakete=[{"schluessel": "N1", "meilenstein": "M1", "titel": "Passkey im Dienst", "auftrag": "Dienst anpassen.",
+                                     "groesse": "S", "art": "mechanisch", "ausfuehrung": "p", "fertig_quelle": "commit",
+                                     "abnahme_befehl": "python -m unittest tests.test_dienst", "bereiche": "amw/dienst.py"}])
+        e = planer.pruefen(d, self.con, self.pid, self.tid, delta=self.d)
+        n1 = e["pakete"][0]
+        self.assertEqual(n1["ausfuehrung"], "agent")
+        self.assertTrue(n1["interaktiv_grund"].startswith("gesperrter Bereich: amw/dienst.py"))
 
     def test_nur_aenderungen_ohne_neue_pakete(self):
         e = planer.pruefen({"verwerfen": [{"paket": f"A{self.p3}", "grund": "entfällt"}]}, self.con, self.pid, self.tid, delta=self.d)

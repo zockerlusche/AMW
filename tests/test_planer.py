@@ -143,6 +143,35 @@ class Schema(Grund):
         self.assertTrue(self.funde("{kaputt")[0].startswith("kein JSON"))
 
 
+class GesperrtWirdAgent(Grund):
+    """A2591 (Befund TL, dreimal am 06.12.): Ein vorgeschlagenes p-Paket mit gesperrten Pfaden stellt die AMW selbst auf agent mit
+    interaktiv_grund „gesperrter Bereich: <Pfade>“ um (Hinweis im Entwurf), statt den ganzen Entwurf abzulehnen – gilt für Grob-,
+    Delta- und Feinplan/Nacharbeit (alle über planer.pruefen)."""
+
+    def plan(self, bereiche, abnahme: str | None = "python -m unittest tests.test_dienst"):
+        d = copy.deepcopy(ERGEBNIS)
+        d["pakete"][1].update(bereiche=bereiche, abnahme_befehl=abnahme, pakettyp=None)
+        return d
+
+    def test_umgestellt_mit_grund_und_im_entwurf_sichtbar(self):
+        e = planer.pruefen(self.plan("amw/dienst.py, amw/betrieb.py, amw/buendel.py, amw/zurueckrollen.py, tests/test_kern.py"), self.con, self.pid)
+        p2 = e["pakete"][1]
+        self.assertEqual(p2["ausfuehrung"], "agent")
+        self.assertEqual(p2["interaktiv_grund"], "gesperrter Bereich: amw/dienst.py, amw/betrieb.py, amw/buendel.py (+1)"
+                                                 " – von der AMW auf agent umgestellt")
+        planer.entwurf_eintragen(self.con, self.pid, self.tid, 1, e)
+        text = planer.zusammenfassung((planer.letzter_entwurf(self.con, self.pid, self.tid) or {}).get("entwurf") or {})
+        self.assertIn("Interaktiv, Grund: gesperrter Bereich: amw/dienst.py", text)
+
+    def test_ohne_abnahme_befehl_kein_p_fund_mehr(self):
+        p2 = planer.pruefen(self.plan("amw/dienst.py", abnahme=None), self.con, self.pid)["pakete"][1]
+        self.assertEqual(p2["ausfuehrung"], "agent")                                       # p-Regeln gelten für agent nicht
+
+    def test_tests_allein_bleiben_p(self):
+        p2 = planer.pruefen(self.plan("tests/test_anmeldung.py"), self.con, self.pid)["pakete"][1]
+        self.assertEqual((p2["ausfuehrung"], p2["pakettyp"]), ("p", "test-schreiben"))
+
+
 class Ablauf(Grund):
     def setUp(self):
         super().setUp()

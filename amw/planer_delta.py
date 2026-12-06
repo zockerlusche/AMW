@@ -29,7 +29,7 @@ MAX_AENDERN = 30
 
 AUFTRAG = (
     "DELTA-MODUS: Das Thema war schon freigegeben und geplant und hat sich geändert. Lies zuerst aenderung.md (was sich am "
-    "Thema geändert hat und welche Pakete betroffen sind). Schlage NUR die Änderung vor, plane nichts Bestehendes neu: neue "
+    "Thema geändert hat und welche Pakete betroffen sind) und gebaut.md (was im Projekt schon fertig ist – nie neu schneiden). Schlage NUR die Änderung vor, plane nichts Bestehendes neu: neue "
     "Pakete (auch Nacharbeit für fertige Pakete) und – nur wenn nötig – neue Meilensteine im gewohnten Schema; dazu "
     "\"aendern\": [{\"paket\": \"A123\", \"titel\": \"…\" | null, \"auftrag\": \"…\" | null, \"grund\": \"…\"}] für nicht "
     "begonnene Pakete, deren Inhalt sich ändert, und \"verwerfen\": [{\"paket\": \"A123\", \"grund\": \"…\"}] für nicht "
@@ -77,6 +77,23 @@ def datei(con, pid, delta):
         if a and g == "stoppen" and a["auftrag"]:
             zeilen.append(f"  Auftrag: {' '.join(a['auftrag'].split())[:800]}")
     return "\n".join(zeilen) + "\n"
+
+
+GEBAUT_MAX = 400               # Zeilen in gebaut.md (die neuesten zuerst) – der Kontext des Planers bleibt begrenzt
+
+
+def gebaut(con, pid):
+    """A2591 (TL #42179): der Inhalt von gebaut.md – die fertigen Pakete ALLER Meilensteine des Projekts (Titel und Kurz aus der
+    Zusammenfassung), damit der Delta-Planer Gebautes nicht neu schneidet. Die neuesten zuerst, höchstens GEBAUT_MAX."""
+    zeilen = con.execute("SELECT a.id, a.titel, a.zusammenfassung, b.nr FROM aufgabe a JOIN bogen b ON b.id = a.bogen_id"
+                         " WHERE a.projekt_id = ? AND a.status = 'fertig' ORDER BY a.id DESC", (pid,)).fetchall()
+    z = ["# Schon gebaut (fertige Pakete aller Meilensteine – nichts davon neu planen; für Änderungen daran: nacharbeit)", ""]
+    for r in zeilen[:GEBAUT_MAX]:
+        kurz = " ".join((r["zusammenfassung"] or "").split())
+        z.append(f"- A{r['id']} (M{r['nr']}) {r['titel']}" + (f" – {kurz[:160]}" if kurz else ""))
+    if len(zeilen) > GEBAUT_MAX:
+        z.append(f"- … und {len(zeilen) - GEBAUT_MAX} ältere")
+    return "\n".join(z if zeilen else z + ["(nichts)"]) + "\n"
 
 
 DARF = {"stoppen": ("nicht begonnen", "aendern oder verwerfen"), "zu_ende": ("läuft", "in keine Liste – Anpassung als neues Paket danach"),

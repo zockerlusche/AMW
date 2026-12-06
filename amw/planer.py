@@ -154,6 +154,18 @@ def typ_mit_tests(bereiche, typ):
     return abnahme.TEST_SCHREIBEN
 
 
+GESPERRT_GRUND = "gesperrter Bereich"
+
+
+def gesperrt_grund(gesperrt):
+    """A2591 (Befund TL, dreimal am 06.12.): Schneidet der Planer ein p-Paket mit gesperrten Pfaden, lehnte die Schema-Prüfung den
+    ganzen Entwurf (bzw. die Nacharbeit) ab, auch die Nachbesserung scheiterte. Jetzt stellt die AMW das Paket selbst auf agent um –
+    der Grund nennt die Pfade und steht als „Interaktiv, Grund: …“ im Entwurf."""
+    pfade = [b for b, _ in gesperrt]
+    return (f"{GESPERRT_GRUND}: {', '.join(pfade[:3])}" + (f" (+{len(pfade) - 3})" if len(pfade) > 3 else "")
+            + " – von der AMW auf agent umgestellt")[:LAENGE["interaktiv_grund"]]
+
+
 def pruefen(daten, con=None, pid=None, tid=None, delta=None):
     """Prüft ein Planer-Ergebnis (dict oder JSON-Text) gegen das Schema und gibt es vereinheitlicht zurück. Mit con/pid auch:
     „bestehend“ ist ein OFFENER Meilenstein des Projekts, Aufgaben (Verweise „A1234“) gibt es im Projekt; mit tid (A1976) auch:
@@ -287,20 +299,21 @@ def pruefen(daten, con=None, pid=None, tid=None, delta=None):
                       "lead_liest": p.get("lead_liest") is True,                                      # A2054
                       "nie_gleichzeitig": nie,                                                        # A2153
                       "gleiche_ressource": _text(p.get("gleiche_ressource"), "gleiche_ressource", wo, f, pflicht=False)})
+        if aus_p[-1]["ausfuehrung"] == "p" and aus_p[-1]["bereiche"]:
+            from . import abnahme
+            bereiche = [x.strip() for x in aus_p[-1]["bereiche"].replace(";", ",").split(",") if x.strip()]
+            typ = typ_mit_tests(bereiche, aus_p[-1]["pakettyp"])
+            gesperrt = abnahme.startregel(bereiche, typ)
+            if gesperrt:                                 # A2591: Automatismus statt Ablehnung – die AMW stellt selbst auf agent um
+                aus_p[-1].update(ausfuehrung="agent", interaktiv_grund=gesperrt_grund(gesperrt))
+            else:
+                aus_p[-1]["pakettyp"] = typ
         if aus_p[-1]["ausfuehrung"] == "p" and aus_p[-1]["art"] == "oberflaeche":   # A1976 (TH156): zuerst eine Kleinprobe
             f.append(f"{wo}: ein Oberflächen-Paket nie als p – ausfuehrung agent, mit Kleinprobe zuerst (TH156)")
         if aus_p[-1]["ausfuehrung"] == "p" and not aus_p[-1]["abnahme_befehl"]:
             f.append(f"{wo}: ein p-Paket braucht einen Abnahme-Befehl (die AMW nimmt es selbst ab)")
         if aus_p[-1]["ausfuehrung"] == "p" and not aus_p[-1]["bereiche"]:          # A2004: sonst startet der Wächter es nie
             f.append(f"{wo}: ein p-Paket braucht enge Bereiche (bereiche: Dateien/Ordner, die es ändern darf)")
-        if aus_p[-1]["ausfuehrung"] == "p" and aus_p[-1]["bereiche"]:
-            from . import abnahme
-            bereiche = [x.strip() for x in aus_p[-1]["bereiche"].replace(";", ",").split(",") if x.strip()]
-            aus_p[-1]["pakettyp"] = typ_mit_tests(bereiche, aus_p[-1]["pakettyp"])
-            gesperrt = abnahme.startregel(bereiche, aus_p[-1]["pakettyp"])
-            if gesperrt:
-                f.append(f"{wo}: Bereiche enthalten gesperrte Pfade ({', '.join(b for b, _ in gesperrt[:3])}) – dann ausfuehrung agent mit"
-                         " interaktiv_grund „gesperrter Bereich“")
         if aus_p[-1]["abnahme_befehl"]:                  # P462 (2): wie beim Start des Arbeiters – ein Befehl, keine Verkettung
             from . import arbeiter
             try:
@@ -1055,6 +1068,7 @@ def _dateien(con, pid, t, fassung, ordner, delta=None, nachbessern=None):
         from . import planer_delta
         teile["aenderung.md"] = planer_delta.datei(con, pid, delta)
         teile["erlaubt.md"] = planer_delta.erlaubt(con, delta)          # A2076: je Paket, was der Planer damit darf
+        teile["gebaut.md"] = planer_delta.gebaut(con, pid)               # A2591 (TL #42179): Gebautes nie neu schneiden
     if nachbessern:                                      # A2076: die erste Antwort passte nicht – genau diese Funde
         teile["nachbessern.md"] = ("# Deine erste Antwort passte nicht\n\n## Funde\n\n"
                                    + "\n".join(f"- {x}" for x in nachbessern["funde"][:25])
