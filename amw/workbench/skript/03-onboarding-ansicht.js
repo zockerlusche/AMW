@@ -245,7 +245,9 @@ function onboardingAnsicht(weg, { zurueck, weiter, abbrechen, co = null }) {
       if (vorschlag.hidden === zeigen) vorschlag.hidden = !zeigen;
       if (zeigen && was.textContent !== v.wert) {
         const w = b.art === "wahl" ? b.werte.find(x => x.wert === v.wert) : null;
-        was.textContent = w ? obWort(w.wort) : v.wert; grund.textContent = v.grund ? "· " + v.grund : ""; }
+        was.textContent = w ? obWort(w.wort) : v.wert; }
+      const g = zeigen && v.grund ? "· " + v.grund : "";                 /* A2466: auch ein neuer Grund zum selben Wert (Probelauf) */
+      if (grund.textContent !== g) grund.textContent = g;
     }
     if (co) {                                                     /* A2342: Wahl zeigen, bis der Co im Chat weitermacht */
       const offenWahl = !(alsCo() && z.co_wahl === "3");
