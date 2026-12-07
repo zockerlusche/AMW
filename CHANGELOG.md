@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.240.5 – 07.12.2026 · Begleiter nach Mockup D3335 bauen: Icon rechts unten, Leiste
+- **Verbessert:** Begleiter nach Mockup D3335 bauen: Icon rechts unten, Leiste am PC, Vollbild am Handy, Vorschläge, Wunsch aufnehmen
+
 ## 1.240.4 – 07.12.2026 · Nacht-Volltest L6429 rot: 6 Testdateien bleiben rot
 - **Behoben:** Nacht-Volltest L6429 rot: 6 Testdateien bleiben rot
 
