@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.240.7 – 07.12.2026 · Eine offene Rückfrage sperrt die Fragen nicht mehr – du kann
+- **Behoben:** Eine offene Rückfrage sperrt die Fragen nicht mehr – du kannst jederzeit antworten, eine Option wählen oder nachfragen; Rückfragen zu Fragen des Planers erreichen den Lead.
+
 ## 1.240.6 – 07.12.2026 · Begleiter liest die Stelle: Frage, Paket, Thema, Meilenstein
 - **Behoben:** Begleiter liest die Stelle: Frage, Paket, Thema, Meilenstein, an der der Mensch gerade ist
 
