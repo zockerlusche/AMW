@@ -5,6 +5,7 @@
    Hauptschleife aus dem Herzschlag. [Farbe, Wort] */
 function aktivText(x) {                    /* A2316: „arbeitet“ oder „still seit N min“ (verteilen.aktivitaet_agent) statt nur „läuft“ */
   if (x.aktiv_arbeitet) return t("lst_arbeitet");
+  if (x.hook_fehlt) return t("lst_hook_fehlt");            /* A2658: arbeitet, aber Hook-Ereignisse kommen nicht an – statt „still“ */
   return x.aktiv_seit ? t("lst_still", { x: lsDauer(lsMin(x.aktiv_seit)) }) : t("laeuft");
 }
 function dienstLage(d) {

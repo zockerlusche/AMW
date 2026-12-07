@@ -215,6 +215,7 @@
   "ls_sitz_ruhen": "{n} abgemeldet",
   "ls_sitz_fehlen": "{n} fehlen",
   "lst_still": "still seit {x}",
+  "lst_hook_fehlt": "Hook-Ereignisse fehlen – Hook prüfen",
   "lst_hintergrund": "Lauf im Hintergrund: {x}",
   "ls_z_laeuft": "Läuft",
   "ls_z_wochenlimit": "Angehalten (Wochenlimit)",

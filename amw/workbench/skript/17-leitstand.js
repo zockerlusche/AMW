@@ -55,6 +55,7 @@ function lsWarnungen(d, s) {
   for (const a of d.agenten || []) {
     if (a.zustand === "aktiv" && (a.kontext_prozent || 0) >= 90) w.push(t("lst_w_gedaechtnis", { x: a.kennung, n: Math.round(a.kontext_prozent) }));
     if (a.zustand === "aktiv" && a.still_lang && a.in_arbeit) w.push({ text: `${a.kennung} ${aktivText(a)}`, an: a.kennung });
+    else if (a.zustand === "aktiv" && a.hook_fehlt && a.in_arbeit) w.push({ text: `${a.kennung} ${t("lst_hook_fehlt")}`, an: a.kennung });   /* A2658 */
   }
   for (const g of (s?.warten?.gruende || []).filter(g => g.art === "fehlserie")) w.push(t("lst_w_fehlserie", { x: g.bis ? zeit(g.bis) : "–" }));
   /* A2374 (F5430 A): was früher eine Kachel war, steht nur noch bei Störung hier – als Wert */
@@ -387,6 +388,7 @@ function lsTeamStatus(a, x) {
     : a.soll === "an" ? { s: t("beendet_soll"), f: "b", neben: wartetText }   /* A2006: auf wen er wartet, auch ohne Sitzung */
     : { s: t("lt_s_aus"), f: "", neben: wartetText };
   if (x.halt) return { s: t("lt_s_pausiert"), f: "b" };
+  if (a.in_arbeit && a.hook_fehlt) return { s: t("lst_hook_fehlt"), f: "b" };                           /* A2658: statt „still“ */
   if (a.in_arbeit && !a.aktiv_arbeitet && a.aktiv_seit && min(a.aktiv_seit) >= (T.ruhe_min || 15)) return { s: t("lt_s_still", { x: lsDauer(min(a.aktiv_seit)) }), f: "b" };
   const m = (a.taetigkeit || "").match(/^L(\d+)\b/), lf = m ? (T.laeufe || []).find(y => y.id === +m[1])
     : (T.laeufe || []).find(y => y.agent === a.kennung && y.status === "laeuft" && !y.gesamt) || null;   /* A2374: sein laufender Lauf (früher „Lauf im Hintergrund“) */

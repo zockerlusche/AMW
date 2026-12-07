@@ -215,6 +215,7 @@
   "ls_sitz_ruhen": "{n} signed off",
   "ls_sitz_fehlen": "{n} missing",
   "lst_still": "quiet for {x}",
+  "lst_hook_fehlt": "hook events missing – check the hook",
   "lst_hintergrund": "Run in the background: {x}",
   "ls_z_laeuft": "Running",
   "ls_z_wochenlimit": "Stopped (weekly limit)",

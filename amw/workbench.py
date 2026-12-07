@@ -101,12 +101,13 @@ def aktiv_felder(con, pid, kennung, s):
     ohne git – zu teuer für den Takt der Seite). s = Zeile mit den Sitzungsfeldern (ereignis, ereignis_text, ereignis_utc, status_utc,
     letzter_puls_utc, gestartet_utc, zustand). still_lang: länger still als ruhe_min (Handlungsbedarf, Farbe)."""
     if not s or s["zustand"] != "aktiv":
-        return {"aktiv_arbeitet": None, "aktiv_seit": None, "still_lang": False}
+        return {"aktiv_arbeitet": None, "aktiv_seit": None, "still_lang": False, "hook_fehlt": False}
     from . import verteilen
     t, _, arbeitet = verteilen.aktivitaet_agent(con, pid, kennung, s)
     t = max(x for x in (t, s["gestartet_utc"], "") if x is not None) or None
-    lang = bool(not arbeitet and t and (time.time() - verteilen.wartegrund._sek(t)) / 60 >= verteilen._ruhe_min(con, pid))
-    return {"aktiv_arbeitet": arbeitet, "aktiv_seit": None if arbeitet else t, "still_lang": lang}
+    hook = verteilen.hook_fehlt(con, pid, kennung, s)     # A2658: dann „Hook-Ereignisse fehlen – Hook prüfen“ statt „still“
+    lang = bool(not arbeitet and not hook and t and (time.time() - verteilen.wartegrund._sek(t)) / 60 >= verteilen._ruhe_min(con, pid))
+    return {"aktiv_arbeitet": arbeitet, "aktiv_seit": None if arbeitet else t, "still_lang": lang, "hook_fehlt": hook}
 
 
 def _naechster_test(con, pid):

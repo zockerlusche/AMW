@@ -22,6 +22,8 @@ schlägt sie vor.
 Ohne Schemaänderung: Ereignisse verteilt, verteil_vorschlag, ausfall (plan_ereignis).
 """
 import json
+import os
+import re
 import subprocess
 import time
 
@@ -466,6 +468,119 @@ def _iso(t):
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
 
 
+# --- A2658 (Marcel 07.12. 17:06, Lead #42698): Datei im Arbeitsbaum des Pakets; Hook-Ereignisse fehlen statt „still“ ------------------
+MERKEN_S = 60                                            # git worktree list und die jüngste Datei je Baum so lange merken (Takt der Seite)
+DATEIEN_HOECHSTENS = 20000                               # je Baum höchstens so viele Einträge ansehen (billig)
+NICHT_ANSEHEN = {".git", "node_modules", "__pycache__", ".venv", "venv", ".mypy_cache", ".pytest_cache", ".ruff_cache"}
+HOOK_MIN = 10                                            # so lange nach dem letzten Hook-Ereignis zählt etwas Getanes als „Ereignis fehlt“
+_BAEUME, _DATEI = {}, {}
+
+
+def merker_leeren():
+    _BAEUME.clear()
+    _DATEI.clear()
+
+
+def paket_baeume_aus(porzellan):
+    """Aus `git worktree list --porcelain`: {aid: [Pfad]} für Zweige a<Nummer> (auch a<Nummer>-v2 …, nicht a123x)."""
+    aus, pfad = {}, None
+    for z in porzellan.splitlines():
+        if z.startswith("worktree "):
+            pfad = z[9:].strip()
+        elif z.startswith("branch ") and pfad:
+            m = re.fullmatch(r"[aA](\d+)(?:[-_.].*)?", z[7:].strip().rsplit("/", 1)[-1])
+            if m:
+                aus.setdefault(int(m.group(1)), []).append(pfad)
+    return aus
+
+
+def paket_baeume(con, pid):
+    """{aid: [Arbeitsbaum]} des Projekt-Repositorys (git worktree list, MERKEN_S gemerkt); ohne Projektordner leer."""
+    ordner = kern.projekt_ordner(con, pid)
+    if not ordner or not os.path.isdir(ordner):
+        return {}
+    m = _BAEUME.get(ordner)
+    if m and time.time() - m[0] < MERKEN_S:
+        return m[1]
+    try:
+        r = subprocess.run(["git", "-C", ordner, "worktree", "list", "--porcelain"], capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=20, stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        baeume = paket_baeume_aus(r.stdout) if r.returncode == 0 else {}
+    except (OSError, subprocess.SubprocessError):
+        baeume = {}
+    _BAEUME[ordner] = (time.time(), baeume)
+    return baeume
+
+
+def _juengste_datei(pfad):
+    """mtime (Sekunden) der jüngsten Datei im Baum – ohne .git, Caches, node_modules; höchstens DATEIEN_HOECHSTENS Einträge."""
+    m = _DATEI.get(pfad)
+    if m and time.time() - m[0] < MERKEN_S:
+        return m[1]
+    neu, n, stapel = None, 0, [pfad]
+    while stapel and n < DATEIEN_HOECHSTENS:
+        try:
+            with os.scandir(stapel.pop()) as it:
+                for e in it:
+                    n += 1
+                    try:
+                        if e.is_dir(follow_symlinks=False):
+                            if e.name not in NICHT_ANSEHEN:
+                                stapel.append(e.path)
+                        elif e.is_file(follow_symlinks=False) and e.name not in NICHT_ANSEHEN:   # .git ist im Arbeitsbaum eine Datei
+                            t = e.stat(follow_symlinks=False).st_mtime
+                            neu = t if neu is None or t > neu else neu
+                    except OSError:
+                        continue
+        except OSError:
+            continue
+    _DATEI[pfad] = (time.time(), neu)
+    return neu
+
+
+def datei_aktiv_utc(con, pid, k):
+    """A2658: jüngste Dateiänderung in den Arbeitsbäumen der Pakete von `k` (läuft oder wartet) – UTC-ISO oder None."""
+    try:
+        baeume = paket_baeume(con, pid)
+        if not baeume:
+            return None
+        ids = [r[0] for r in con.execute("SELECT id FROM aufgabe WHERE projekt_id = ? AND agent = ? AND status IN ('laeuft', 'wartet')",
+                                         (pid, k))]
+        zeiten = [t for aid in ids for p in baeume.get(aid, []) for t in [_juengste_datei(p)] if t]
+        return _iso(max(zeiten)) if zeiten else None
+    except Exception:                                    # noqa: BLE001 – ein Zusatz-Signal; ohne es bleibt alles wie vorher
+        return None
+
+
+def _feld(s, name):
+    try:
+        return s[name]
+    except (KeyError, IndexError):
+        return None
+
+
+def hook_fehlt(con, pid, k, s, jetzt=None):
+    """A2658: Hook-Ereignisse kommen nicht an – der Prozess lebt (Puls frisch), und nach dem letzten Hook-Ereignis hat der Agent
+    nachweislich etwas getan (Nachricht, Lauf, Datei im Arbeitsbaum), länger als HOOK_MIN danach – nicht mitten in einem Arbeitsschritt. Nur Puls frisch und sonst nichts heißt:
+    er wartet am Prompt (der Dienst schreibt den Puls, solange der Prozess lebt) – das ist kein Hook-Fehler."""
+    if s is None or _feld(s, "ereignis") == "arbeitet":   # mitten in einem Arbeitsschritt kommen bis zum Halt keine Ereignisse
+        return False
+    jetzt = jetzt or time.time()
+    puls = _feld(s, "letzter_puls_utc")
+    if not puls or (jetzt - wartegrund._sek(puls)) / 60 > HOOK_MIN:
+        return False
+    e = _feld(s, "ereignis_utc")
+    if e and (jetzt - wartegrund._sek(e)) / 60 <= HOOK_MIN:
+        return False
+    n = con.execute("SELECT max(zeit_utc) FROM nachricht WHERE projekt_id = ? AND von = ?", (pid, k)).fetchone()[0]
+    l = con.execute("SELECT max(max(coalesce(angemeldet_utc, ''), coalesce(start_utc, ''), coalesce(ende_utc, ''))) FROM lauf"
+                    " WHERE projekt_id = ? AND agent = ?", (pid, k)).fetchone()[0]
+    getan = max([x for x in (n, l or None, datei_aktiv_utc(con, pid, k)) if x], default=None)   # harte Fakten, keine Selbstmeldung
+    if not getan:
+        return False
+    return not e or (wartegrund._sek(getan) - wartegrund._sek(e)) / 60 > HOOK_MIN
+
+
 def aktivitaet_agent(con, pid, k, s, jetzt=None):
     """A2316 (Kernmotor): die billigen echten Signale des Agenten `k` mit Sitzung `s` – (UTC-ISO, was, arbeitet). Zählt: eigene
     Nachricht, Lauf (Anmeldung, Start, Ende), Hook-Ereignis der Sitzung (sitzung_aktiv_utc). Ein angemeldeter oder laufender Lauf
@@ -479,7 +594,8 @@ def aktivitaet_agent(con, pid, k, s, jetzt=None):
     n = con.execute("SELECT max(zeit_utc) FROM nachricht WHERE projekt_id = ? AND von = ?", (pid, k)).fetchone()[0]
     l = con.execute("SELECT max(max(coalesce(angemeldet_utc, ''), coalesce(start_utc, ''), coalesce(ende_utc, ''))) FROM lauf"
                     " WHERE projekt_id = ? AND agent = ?", (pid, k)).fetchone()[0]
-    t, was = max(((t, w) for t, w in ((l or None, "Lauf"), (n, "Nachricht"), (sitzung_aktiv_utc(s), "Sitzung")) if t),
+    t, was = max(((t, w) for t, w in ((l or None, "Lauf"), (n, "Nachricht"), (sitzung_aktiv_utc(s), "Sitzung"),
+                                     (datei_aktiv_utc(con, pid, k), "Datei")) if t),             # A2658: Datei im Arbeitsbaum des Pakets
                  default=(None, None))
     return t, was, bool(s is not None and arbeitet_gerade(s, jetzt))
 
@@ -536,6 +652,12 @@ def ruhig(con, pid, jetzt=None):
                         " AND s.zustand = 'aktiv' ORDER BY s.id DESC LIMIT 1", (pid, k)).fetchone()
         if not s:
             continue                                             # ohne lebende Sitzung greift der Ausfall
+        if hook_fehlt(con, pid, k, s, jetzt):                    # A2658: statt „still“ einmal an den Lead – keine Rückfrage, kein Push
+            zeichen = f"hook_fehlt:{k}:{s['id']}"
+            if not con.execute("SELECT 1 FROM plan_ereignis WHERE projekt_id = ? AND art = 'hook_fehlt' AND text = ?",
+                               (pid, zeichen)).fetchone():
+                aus.append(_hook_melden(con, pid, a, k, s, lead, zeichen, jetzt))
+            continue
         if aktivitaet_agent(con, pid, k, s, jetzt)[2]:
             continue                                             # wer arbeitet oder einen Lauf in der Schlange hat, ist aktiv
         if con.execute("SELECT 1 FROM lauf WHERE projekt_id = ? AND aufgabe_id = ? AND status IN ('angemeldet', 'laeuft') LIMIT 1",
@@ -556,6 +678,20 @@ def ruhig(con, pid, jetzt=None):
             aus.append(_ruhig_stufe(con, pid, stufe, art, a, k, lead, zeichen, f"{zuletzt[11:16]} UTC ({was})", grenze_min, jetzt))
             break
     return aus
+
+
+def _hook_melden(con, pid, a, k, s, lead, zeichen, jetzt):
+    """A2658: einmal je Sitzung „Hook-Ereignisse fehlen – Hook prüfen“ an den Lead (ohne Lead nur das Ereignis)."""
+    e = s["ereignis_utc"]
+    with db.schreiben(con):
+        db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=_iso(jetzt), von="AMW", art="hook_fehlt", aufgabe_id=a["id"], text=zeichen)
+        if lead:
+            kern._posten(con, pid, "AMW", lead, "meldung", f"Hook-Ereignisse fehlen: {k} – Hook prüfen",
+                         f"{k} arbeitet (Prozess lebt, danach Nachricht, Lauf oder Datei im Arbeitsbaum von A{a['id']}), aber seit"
+                         f" {(e or '–')[:16].replace('T', ' ')} UTC kommt kein Hook-Ereignis seiner Sitzung an. Der Leitstand zeigt deshalb"
+                         " „Hook-Ereignisse fehlen“ statt „still“. Prüfen: Hooks in den Einstellungen der Sitzung (amw hook), sonst"
+                         " Sitzung neu starten.", aufgabe_id=a["id"])
+    return f"Hook-Ereignisse fehlen: {k} (A{a['id']})" + (" – Meldung an den Lead" if lead else "")
 
 
 def _ruhig_stufe(con, pid, stufe, art, a, k, lead, zeichen, seit, grenze_min, jetzt):
