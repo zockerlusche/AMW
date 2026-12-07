@@ -303,6 +303,35 @@ class Altlast(Grund):
         self.assertTrue(work_aufraeumen.altlast_offen(self.pid))
 
 
+class Ausserhalb(Grund):
+    """A2659: Worktrees des Projekts außerhalb von platz_wurzel (früher neben dem Projektordner angelegt) – gemeldet, nie angefasst."""
+    def test_worktree_neben_dem_projektordner_gemeldet_und_bleibt(self):
+        draussen = os.path.join(self.ordner.name, f"live-a{self.fertig}")         # fertiges Paket – trotzdem nicht anfassen
+        git(self.repo, "worktree", "add", "-q", "-b", f"a{self.fertig}", draussen, "main")
+        drinnen = self.baum(f"a{self.offen}")
+        erg = self.runde()
+        p = erg["projekte"][str(self.pid)]
+        self.assertTrue(os.path.isdir(draussen))
+        self.assertEqual([(os.path.normcase(x["pfad"]), x["zweig"], x["grund"]) for x in p["ausserhalb"]],
+                         [(os.path.normcase(os.path.normpath(draussen)), f"a{self.fertig}", "außerhalb – bleibt")])
+        self.assertTrue(os.path.isdir(drinnen))                                    # unter platz_wurzel: nicht „außerhalb“
+        zeilen = [z for z in work_aufraeumen.protokoll() if z["art"] == "ausserhalb"]
+        self.assertEqual(len(zeilen), 1, zeilen)
+        self.assertEqual(zeilen[0]["grund"], "außerhalb – bleibt")
+        self.assertIn(f"live-a{self.fertig}", work_aufraeumen.uebersicht_md(erg))
+
+    def test_probe_meldet_ohne_protokoll(self):
+        draussen = os.path.join(self.ordner.name, "live-x")
+        git(self.repo, "worktree", "add", "-q", "-b", "x", draussen, "main")
+        erg = self.runde(probe=True)
+        self.assertEqual(len(erg["projekte"][str(self.pid)]["ausserhalb"]), 1)
+        self.assertEqual([z for z in work_aufraeumen.protokoll() if z["art"] == "ausserhalb"], [])
+        self.assertTrue(os.path.isdir(draussen))
+
+    def test_ohne_fremde_worktrees_leer(self):
+        self.assertEqual(self.runde()["projekte"][str(self.pid)]["ausserhalb"], [])
+
+
 class Groesse(Grund):
     def test_groesse_je_projekt_gemessen_und_gemerkt(self):
         self.ordner_ohne_git("dev2", kb=64)

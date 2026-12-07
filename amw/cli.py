@@ -732,8 +732,8 @@ def _fertig_wenn(con, pid, a, aid):
 
 
 def _paket_holen(con, pid, a):
-    """A1943 (K9): nächste Aufgabe (oder N) starten, Auftrag + Startwissen zeigen, Zweig a<N> und – mit baum_wurzel – Arbeitsbaum
-    anlegen (nur anlegen, nie entfernen; nie im Projektordner)."""
+    """A1943 (K9): nächste Aufgabe (oder N) starten, Auftrag + Startwissen zeigen, Zweig a<N> und – mit baum_wurzel
+    oder platz_wurzel – Arbeitsbaum anlegen (nur anlegen, nie entfernen; nie im Projektordner)."""
     import subprocess
     from . import arbeitsliste, startwissen
     von = _von(a)
@@ -760,12 +760,15 @@ def _paket_holen(con, pid, a):
     _startwissen_drucken(con, pid, aid)
     ordner = kern.projekt_ordner(con, pid)
     e = json.loads(con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (pid,)).fetchone()[0] or "{}")
-    zweig, wurzel = f"a{aid}", e.get("baum_wurzel")
+    # A2659: baum_wurzel, sonst der Ordner der Arbeitsplätze (platz_wurzel) – dort sucht auch das Aufräumen
+    zweig = f"a{aid}"
+    wurzel = str(e.get("baum_wurzel") or "").strip() or str(e.get("platz_wurzel") or "").strip()
     if not ordner:
         return 0
     if not wurzel:
-        print(f"\nZweig: git -C {ordner} worktree add -b {zweig} <eigener Ordner>/{zweig} main  (mit amw projekt einstellen"
-              " baum_wurzel=<Ordner> legt holen ihn selbst an)")
+        vorschlag = os.path.join(f"{os.path.normpath(ordner)}-work", zweig)
+        print(f"\nZweig: git -C {ordner} worktree add -b {zweig} {vorschlag} main  (mit amw projekt einstellen"
+              f" platz_wurzel=<Ordner> legt holen ihn selbst dort an)")
         return 0
     ziel = os.path.join(wurzel, zweig)
     if os.path.exists(ziel):

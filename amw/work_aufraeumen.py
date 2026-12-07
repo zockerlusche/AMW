@@ -19,6 +19,9 @@ Agenten (basis-*, stapel*, pruef*, dev*, tl-probe, ccamw*-b*; die Basis auf dem 
 Agent bzw. eine aktive Sitzung ihn als Arbeitsordner führt – nie nach Datei- oder Index-Zeit raten; in Gebrauch heißt: nie entfernen.
 Diese neuen Arten (samt Laufausgaben, Landkarten, Claude-Ablagen und Sicherungen in platte.py) räumt die AMW erst nach der Freigabe
 (freigeben): bis dahin stehen sie nur als Vorschlag in der Liste an den Lead.
+
+A2659: Worktrees des Projekts außerhalb von <platz_wurzel> (git worktree list) meldet jede Runde im Protokoll als „außerhalb – bleibt“
+und in der Übersicht – nichts verschoben, nichts entfernt.
 """
 import datetime
 import json
@@ -77,6 +80,8 @@ def _protokollieren(art, eintraege):
                 z = {"zeit_utc": zeit, "art": art, "was": x.get("pfad") or x.get("was"), "bytes": x.get("bytes")}
                 if x.get("wohin"):
                     z["wohin"] = x["wohin"]
+                if x.get("grund"):                         # A2659: gemeldet, nicht entfernt („außerhalb – bleibt“)
+                    z["grund"] = x["grund"]
                 f.write(json.dumps(z, ensure_ascii=False) + "\n")
         if os.path.getsize(pfad) > PROTOKOLL_ZEILEN * 300:
             zeilen = open(pfad, encoding="utf-8").read().splitlines()[-PROTOKOLL_ZEILEN // 2:]
@@ -437,7 +442,40 @@ def _liste_md(wurzel, weg, bleibt, frei, vorschlag=()):
     return "\n".join(zeilen) + "\n"
 
 
+AUSSEN = "außerhalb – bleibt"
+
+
+def ausserhalb(con, pid, wurzel):
+    """A2659: Worktrees des Projekt-Repos, die nicht unter `wurzel` liegen (z. B. neben dem Projektordner, weil „paket holen“ früher
+    keinen Ort nannte) – [{"pfad", "zweig", "grund"}]. Nur melden: nichts verschieben, nichts entfernen (sie gehören dem Projekt)."""
+    r = con.execute("SELECT pfad_repo FROM projekt WHERE id = ?", (pid,)).fetchone()
+    repo = kern.projekt_ordner(con, pid) or (r[0] if r else None)
+    if not repo or not os.path.isdir(repo):
+        return []
+    liste = _aus(repo, "worktree", "list", "--porcelain")
+    if liste is None:
+        return []
+    w, haupt, aus, x = _norm(wurzel), None, [], None
+    for zeile in liste.splitlines() + [""]:
+        if zeile.startswith("worktree "):
+            x = {"pfad": os.path.normpath(zeile[len("worktree "):]), "zweig": None, "grund": AUSSEN}
+        elif zeile.startswith("branch ") and x:
+            x["zweig"] = zeile[len("branch "):].removeprefix("refs/heads/")
+        elif not zeile and x:
+            if haupt is None:                              # der erste Eintrag ist der Projektordner selbst
+                haupt = x["pfad"]
+            elif not _in(_norm(x["pfad"]), w) and os.path.isdir(x["pfad"]):
+                aus.append(x)
+            x = None
+    return aus
+
+
 def _projekt_runde(con, pid, wurzel, altlast, probe, log, jetzt):
+    aussen = ausserhalb(con, pid, wurzel)
+    if aussen:
+        log.info("Arbeitsordner von Projekt %s außerhalb von %s: %d (bleiben)", pid, wurzel, len(aussen))
+        if not probe:
+            _protokollieren("ausserhalb", [{"was": x["pfad"], "grund": AUSSEN} for x in aussen])
     weg, bleibt = pruefen(con, pid, wurzel)
     vorschlag = []
     if not freigegeben():                                  # A2460: neue Arten erst nach der Freigabe – bis dahin nur Liste
@@ -445,7 +483,7 @@ def _projekt_runde(con, pid, wurzel, altlast, probe, log, jetzt):
         weg = [x for x in weg if not x.get("neu")]
     frei_vorher = _frei(wurzel)
     p = {"wurzel": wurzel, "weg": weg, "bleibt": bleibt, "vorschlag": vorschlag, "entfernt": [], "altlast": altlast, "liste": None,
-         "frei_vorher": frei_vorher, "frei_nachher": None, "bytes": None}
+         "frei_vorher": frei_vorher, "frei_nachher": None, "bytes": None, "ausserhalb": aussen}
     if altlast:                                            # Liste mit Größe je Ordner: auch was bleibt
         for x in weg + bleibt + vorschlag:
             if x["bytes"] is None:
@@ -514,6 +552,9 @@ def uebersicht_md(erg):
               for x in sorted(ordner, key=lambda x: x["name"])]
         z += ["", f"Bleiben: {len(p.get('bleibt') or [])} Ordner mit Grund (z. B. in Gebrauch: Zweig eines offenen Pakets, Lauf"
                   " in den letzten 24 h, Arbeitsordner).", ""]
+        if p.get("ausserhalb"):                            # A2659: nur gemeldet
+            z += [f"Außerhalb von {p['wurzel']}: {len(p['ausserhalb'])} Arbeitsbäume des Projekts – bleiben (nichts verschoben)", ""]
+            z += [f"- {x['pfad']}" + (f" ({x['zweig']})" if x.get("zweig") else "") for x in p["ausserhalb"]] + [""]
     d = erg.get("daten") or {}
     d_liste = (d.get("vorschlag") or []) + (d.get("entfernt") or [])
     z += [f"## Laufausgaben und Landkarten: {len(d_liste)}, {_gb_summe(d_liste)} GB", ""]
