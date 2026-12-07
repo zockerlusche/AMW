@@ -185,35 +185,7 @@
 /* P1305: gesperrt ohne Bernstein-Fläche – am Handy (volle Breite) sah die blasse Fläche sonst fast aktiv aus */
 .pjw-grob-ja[disabled] { background: transparent; border-color: var(--linie); color: var(--leise); opacity: 1; }
 @media (max-width: 760px) { .pjw-ms-zeile { grid-template-columns: 34px minmax(0, 1fr); } .pjw-ms-tun { grid-column: 2; justify-content: flex-start; } }
-/* A2408 Teil 3: Begleiter als Seitenleiste (Handy: Leiste unten, Blatt) */
-.pjw-baum-seite.mit-begleiter { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 18px; align-items: start; }
-/* P1292-Bilder: sticky ist die Spalte selbst – der Begleiter liegt in .pjw-bg-platz, die nur so hoch ist wie er; dort hatte sticky keinen
-   Raum und der Begleiter rollte mit weg */
-@media (min-width: 1101px) { .pjw-baum-seite.mit-begleiter > .pjw-bg-platz { position: sticky; top: 12px; } }
-.pjw-begleiter { position: relative; border: 1px solid var(--linie); border-radius: 8px; background: var(--flaeche); display: flex; flex-direction: column;
-  max-height: calc(100vh - 140px); min-width: 0; }   /* Kopf 58 + Abstand 12 + unterer Rand von main 60: passt auch ganz unten */
-.pjw-bg-kopf { display: flex; gap: 8px; align-items: center; padding: 9px 12px; border-bottom: 1px solid var(--linie); }
-.pjw-bg-kopf b { flex: 1; font: 600 14px var(--titel); letter-spacing: .03em; } .pjw-bg-zu { display: none; }
-.pjw-bg-stand { padding: 8px 12px; border-bottom: 1px solid var(--linie); font-size: 12.5px; color: var(--leise); display: flex; flex-direction: column; gap: 2px; }
-.pjw-bg-verlauf { flex: 1; overflow: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; min-height: 80px; }
-.pjw-bg-verlauf .ob-nachricht { font-size: 13px; white-space: pre-line; max-width: 100%; }
-.pjw-bg-angebot { padding: 8px 12px; display: flex; flex-direction: column; gap: 5px; border-top: 1px solid var(--linie); }
-.pjw-bg-zeile { display: flex; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--linie); } .pjw-bg-eingabe { flex: 1 1 auto; min-width: 0; }
-.pjw-bg-zeile .knopf { flex: 0 0 auto; }                                  /* am Handy wächst der Knopf sonst über das Feld (04-handy.css) */
-.pjw-bg-kosten { padding: 0 12px 8px; font-size: 11.5px; }
-.pjw-bg-leiste { display: none; }
-/* A2224 (Befund L6354): bis 1100 px Breite (iPad 820 px) der Begleiter als Leiste unten wie am Handy – als Spalte blieben dem Baum
-   196 px (Menü + 330 px Begleiter), seit A2520 jedes Projekt einen Begleiter hat */
-@media (max-width: 1100px) {
-  .pjw-baum-seite.mit-begleiter { grid-template-columns: minmax(0, 1fr); }
-  .pjw-baum-seite.mit-begleiter .pjw-baum { padding-bottom: 90px; }
-  .pjw-begleiter { display: none; position: fixed; left: 0; right: 0; bottom: 0; top: 16vh; max-height: none; border-radius: 12px 12px 0 0; z-index: 42;
-    box-shadow: 0 -10px 30px rgba(0,0,0,.4); }
-  .pjw-begleiter.auf { display: flex; } .pjw-bg-zu { display: inline-block; }
-  .pjw-bg-leiste { display: flex; position: fixed; left: 10px; right: 10px; bottom: calc(66px + env(safe-area-inset-bottom)); z-index: 30; gap: 8px; align-items: center;
-    padding: 9px 12px; border: 1px solid var(--bernstein); border-radius: 10px; background: var(--flaeche); color: var(--tinte); font: inherit; }
-  .pjw-bg-leiste b { flex: 1; text-align: left; font: 600 14px var(--titel); }
-}
+/* A2596: der Begleiter steht nicht mehr im Projektweg, sondern auf jeder Seite (12-begleiter.css) */
 /* A2408 Teil 4: Feinplanung als Meilenstein-Zeilen */
 .pjw-fein-ms { border-bottom: 1px solid var(--linie); } .pjw-fein-ms:last-child { border-bottom: 0; }
 .pjw-fein-kopf { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; gap: 4px 10px; align-items: center; width: 100%; padding: 9px 12px;
@@ -261,4 +233,3 @@
   .pjw-th-tun .pjw-status { white-space: normal; }
 }
 .pjw-hinweise-platz:empty { display: none; }                         /* A2519: fester Platz für Hinweise – leer ohne Abstand */
-@media (min-width: 761px) and (max-width: 1100px) { .pjw-bg-leiste { bottom: 12px; } }   /* A2224: ohne Menüleiste unten (nur am Handy) */

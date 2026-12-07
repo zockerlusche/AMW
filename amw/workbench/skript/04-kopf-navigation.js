@@ -124,6 +124,7 @@ function zeige(sicht, still = false) {
   const tauschen = (still || sicht === "start") && zustand.sicht === sicht && STILL_TAUSCHEN.has(sicht) && !!$("#inhalt > .seitenkopf");   /* A2385: Leitstand im Leitstand – nie wieder Platzhalter */
   const offen = still && zustand.sicht === sicht        /* still neu gezeichnet: aufgeklappte Abschnitte bleiben offen */
     ? new Set([...$("#inhalt").querySelectorAll("details[open] > summary")].map(s => s.textContent)) : null;
+  const bgNeu = zustand.sicht !== sicht;                                /* A2596: der Begleiter folgt der Seite (Ort, Vorschläge, Stand) */
   zustand.sicht = sicht;
   gezeichnet.sicht = sicht; gezeichnet.stempel = stempel(sicht); gezeichnet.um = Date.now();
   $("#neuer-stand")?.remove();
@@ -132,6 +133,7 @@ function zeige(sicht, still = false) {
   $("#mehr")?.classList.toggle("an", !!document.querySelector(`nav a.im-mehr[data-sicht="${bereich}"]`));
   try { localStorage.setItem(ablage("amw-sicht"), sicht); } catch (e) {}
   if (location.hash !== "#" + sicht) history[still ? "replaceState" : "pushState"](null, "", "#" + sicht);   /* Zurück-Knopf */
+  if (bgNeu) bgSeite();
   kzKnopf();                                                            /* A2014: „Alle Projekte“ im Kopf nur in der Gesamtsicht */
   const sichten = ({ projekte: sichtProjekte, start: sichtStart, fuerdich: sichtFuerDich, nachrichten: sichtNachrichten, fragen: sichtFragen, planung: sichtPlanung, projektweg: sichtProjektweg, verlauf: sichtVerlauf, arbeit: sichtArbeit, teamchat: sichtTeamchat, runde: sichtRunde, wissen: sichtWissen, themen: sichtThemen, termine: sichtTermine, dokumente: sichtDokumente, ergebnisse: sichtDokumente, betrieb: sichtBetrieb, ablauf: sichtAblauf, releases: sichtReleases, einstellungen: sichtEinstellungen, neu: sichtNeuesProjekt });   /* A2407: #neu = Seite „Neues Projekt“ */
   const sichtFn = sichten[sicht] || sichtStart;

@@ -1,0 +1,49 @@
+/* A2596 (Mockup D3335): der Begleiter auf jeder Seite – Icon rechts unten; am PC eine eigene Spalte des Rahmens (schiebt den Inhalt,
+   Breite ziehbar); bis 1100 px Breite Vollbild mit „Zurück“ (A2224: als Spalte bliebe am iPad zu wenig für die Seite). */
+.bg-icon { position: fixed; right: 22px; bottom: 22px; z-index: 40; width: 52px; height: 52px; border-radius: 50%; border: 0;
+  background: var(--bernstein); color: var(--grund); font-size: 22px; line-height: 1; cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.28); }
+.bg-icon:hover { filter: brightness(1.08); }
+.bg-icon:focus-visible { outline: 2px solid var(--tinte); outline-offset: 3px; }
+.begleiter { display: none; }
+.begleiter.auf { display: flex; flex-direction: column; position: relative; min-width: 0; min-height: 0; overflow: hidden;
+  background: var(--flaeche); border-left: 1px solid var(--linie); }
+@media (min-width: 1101px) {
+  .rahmen.bg-auf { grid-template-columns: 216px minmax(0, 1fr) var(--bg-breite, 360px); }
+  .rahmen.bg-auf > .begleiter { grid-column: 3; grid-row: 2; }
+  .rahmen.bg-auf > .bg-icon { display: none; }
+}
+@media (max-width: 1100px) {
+  .begleiter.auf { position: fixed; inset: 0; z-index: 60; border-left: 0;
+    padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+  .bg-griff { display: none; }
+}
+@media (max-width: 760px) {
+  .bg-icon { right: 16px; bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .begleiter .klein-knopf { min-height: 44px; padding: 4px 12px; }
+}
+.bg-griff { position: absolute; left: 0; top: 0; bottom: 0; width: 7px; cursor: col-resize; z-index: 2; touch-action: none; }
+.bg-griff:hover { background: var(--bernstein-weich); }
+.bg-kopf { display: flex; gap: 8px; align-items: center; padding: 11px 14px; border-bottom: 1px solid var(--linie); min-width: 0; }
+.bg-kopf b { font: 600 15px var(--titel); letter-spacing: .02em; flex: none; }
+.bg-ort { flex: 1 1 auto; min-width: 0; font-size: 12px; color: var(--leise); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bg-zu { flex: none; }
+.bg-stand { padding: 9px 14px; border-bottom: 1px solid var(--linie); font-size: 12.5px; color: var(--leise); display: flex; flex-direction: column; gap: 2px; }
+.bg-vorschlaege { padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; border-bottom: 1px solid var(--linie); }
+.bg-vorschlag { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 2px 8px; align-items: baseline; text-align: left; padding: 8px 10px;
+  border: 1px solid var(--linie); border-radius: 6px; background: var(--flaeche2); color: var(--tinte); font: inherit; font-size: 13.5px; cursor: pointer; }
+.bg-vorschlag.empfohlen { border-color: var(--bernstein); }
+.bg-vorschlag:hover:not([disabled]) { border-color: var(--bernstein); }
+.bg-vorschlag > b { color: var(--bernstein); grid-row: 1 / 3; }
+.bg-v-titel { min-width: 0; overflow-wrap: anywhere; }
+.bg-folge { grid-column: 2; font-size: 12px; color: var(--leise); }
+.bg-verlauf { flex: 1 1 auto; overflow: auto; padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; min-height: 60px; }
+.bg-verlauf .ob-nachricht { font-size: 13px; white-space: pre-line; max-width: 100%; }
+.bg-leer { font-size: 12.5px; }
+.bg-wunsch { padding: 10px 14px; border-top: 1px solid var(--linie); display: flex; flex-direction: column; gap: 7px; }
+.bg-wunsch textarea { min-height: 66px; resize: vertical; width: 100%; box-sizing: border-box; }
+.bg-weg { font-size: 12px; overflow-wrap: anywhere; }
+.bg-knoepfe { display: flex; gap: 6px; flex-wrap: wrap; }
+.bg-zeile { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--linie); }
+.bg-eingabe { flex: 1 1 auto; min-width: 0; }
+.bg-zeile .knopf { flex: 0 0 auto; }                                       /* am Handy wächst der Knopf sonst über das Feld (04-handy.css) */
+.bg-fuss { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 0 12px 10px; font-size: 11.5px; }

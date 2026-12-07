@@ -151,11 +151,6 @@ function pwBgStand() {
     const dich = n ? t("pjw_wartet_dich_n", { n }) : s.bei_dir ? t("pjw_wartet_dich") : "";
     return w === "–" && !dich ? null : `${t("pjw_s_" + s.schritt)}: ${[w, dich].filter(x => x && x !== "–").join(" · ") || "–"}`; }).filter(Boolean);
 }
-function pwBgWartet() {                                                     /* ohne Angebot: wo etwas auf dich wartet, statt „Nichts wartet auf dich“ */
-  const d = zustand.pwDaten; if (!d?.schritte) return null;
-  const wo = d.schritte.filter(s => pwDich(s.schritt)).map(s => `${t("pjw_s_" + s.schritt)} (${pwDich(s.schritt)})`);
-  return wo.length ? t("pjw_bg_wartet_wo", { x: wo.join(", ") }) : null;
-}
 /* A2513 (2): offen ist der Schritt, in dem etwas auf dich wartet – sonst der, der dran ist */
 const pwStartNr = d => { const i = d.schritte.findIndex(s => pwDich(s.schritt) > 0), j = d.schritte.findIndex(s => s.bei_dir);
   return i >= 0 ? i : j >= 0 ? j : pwDranNr(d); };                              /* sonst der Schritt, der bei dir ist (z. B. Abnahme), sonst der, der dran ist */
@@ -979,55 +974,7 @@ async function pwHintenLaden(was, d) {
   const z = await pwZeitplanDaten();
   return was === "reihenfolge" ? pwReihenfolge(d, z) : pwZeitplan(d, z);
 }
-/* A2408 Teil 3 (B14/B25, B21b; Marcel 08:47): der Onboarding-Agent des Projekts begleitet auf allen Schritten – Stand in Kurzform,
-   bietet an, was jetzt dran ist; eine getippte Nummer gilt wie der Knopf. A2520 (5): in allen Projekten, im Bestand ohne Onboarding ab dem ersten Satz. */
-/* A2519: der Platz des Begleiters wird beim Klick bzw. nach dem Abruf gesucht – nach einem stillen Tausch steht der sichtbare Platz
-   in der Seite, der aus dem Neubau ist verworfen */
-const pwBgPlatz = p => p.isConnected && !p.closest("main[aria-hidden]") ? p : ($("#inhalt .pjw-bg-platz") || p);
-async function pwBegleiter(platz) {
-  if (zustand.pwBg) pwBegleiterZeichnen(platz, zustand.pwBg);
-  if (API) return;                                                          /* online kein Begleiter (Onboarding nur am PC) */
-  try { const r = await fetch(ziel("/api/begleiter")); if (!r.ok) return; zustand.pwBg = await r.json(); } catch (e) { return; }
-  if (lsTausch && platz.isConnected) { pwBegleiterZeichnen(platz, zustand.pwBg); return; }       /* noch im Neubau: dort zeichnen */
-  const p = pwBgPlatz(platz);
-  if (p.isConnected) pwBegleiterZeichnen(p, zustand.pwBg);
-}
-async function pwBegleiterFrage(platz, text) {
-  const b = zustand.pwBg; if (!b || !text) return;
-  platz = pwBgPlatz(platz);
-  b.denkt = text; pwBegleiterZeichnen(platz, b);
-  try {
-    if (!b.sitzung) b.sitzung = await schicken("/api/onboarding/begleiter-anlegen", {});   /* A2520 (5): im Bestand erst mit dem ersten Satz */
-    await schicken("/api/onboarding/frage", { id: b.sitzung.id, text, stand: pwBgStand() }); } catch (e) { toast(fehlerSatz(e), true); }   /* A2574 */
-  b.denkt = null; await pwBegleiter(platz);
-}
-function pwBegleiterZeichnen(platz, b) {
-  if (!b) { platz.replaceChildren(); platz.parentNode?.classList.remove("mit-begleiter"); return; }
-  platz.parentNode?.classList.add("mit-begleiter");
-  /* A2520 (5, TL #41445): in allen Projekten – ohne Sitzung (Bestand ohne Onboarding) leer, bis der Mensch etwas schreibt */
-  const z = b.sitzung || { verlauf: [], kosten_usd: 0, grenze_usd: b.grenze_usd, projekt: { name: b.projekt } }, verlauf = z.verlauf.slice(-6);
-  const knopfFuer = nr => pwBgPlatz(platz).querySelector(`.pjw-bg-angebot button[data-nr="${nr}"]`);
-  const eingabe = el("input", { class: "pjw-bg-eingabe", placeholder: t("pjw_bg_ph"), onkeydown: e => {
-    if (e.key !== "Enter") return; const v = e.target.value.trim(); if (!v) return; e.target.value = "";
-    const k = /^\d$/.test(v) ? knopfFuer(v) : null; if (k) k.click(); else pwBegleiterFrage(platz, v); } });
-  const offen = !!zustand.pwBgAuf;
-  const aside = el("aside", { class: "pjw-begleiter" + (offen ? " auf" : "") },
-    el("div", { class: "pjw-bg-kopf" }, el("span", { class: "punkt gruen" }), el("b", {}, t("pjw_bg_titel")), el("span", { class: "sehrleise" }, z.projekt?.name || ""),
-      el("button", { class: "klein-knopf pjw-bg-zu", type: "button", onclick: () => { zustand.pwBgAuf = false; pwBegleiterZeichnen(pwBgPlatz(platz), b); } }, "✕")),
-    (s => s.length ? el("div", { class: "pjw-bg-stand" }, s.map(x => el("div", {}, x))) : null)(pwBgStand() || b.stand),   /* A2574 */
-    el("div", { class: "pjw-bg-verlauf" }, verlauf.map(v => el("div", { class: "ob-nachricht ob-" + (v.wer === "mensch" ? "mensch" : v.wer === "amw" ? "amw" : "agent") }, v.text)),
-      b.denkt ? el("div", { class: "ob-nachricht ob-mensch" }, b.denkt) : null, b.denkt ? el("div", { class: "ob-nachricht ob-agent ob-denkt" }, t("pjw_bg_denkt")) : null),
-    el("div", { class: "pjw-bg-angebot" }, el("div", { class: "leise" }, b.angebot.length ? b.angebot_text : pwBgWartet() || b.angebot_text),
-      b.angebot.map(w => el("button", { type: "button", "data-nr": w.nr, class: "pjw-ms-option" + (w.empfohlen ? " empfohlen" : ""), disabled: b.denkt ? true : null,
-        onclick: () => pwBegleiterFrage(platz, w.titel) }, el("b", {}, w.nr), el("span", {}, w.titel), w.empfohlen ? el("span", { class: "pjw-ms-empf" }, t("pjw_ms_empfehlung")) : null,
-        el("span", { class: "sehrleise pjw-ms-grund" }, w.folge)))),
-    el("div", { class: "pjw-bg-zeile" }, eingabe, el("button", { class: "knopf haupt", type: "button", disabled: b.denkt ? true : null,
-      onclick: () => { const v = eingabe.value.trim(); eingabe.value = ""; if (v) pwBegleiterFrage(platz, v); } }, t("pjw_bg_senden"))),
-    el("div", { class: "sehrleise pjw-bg-kosten" }, t("pjw_bg_kosten", { x: zahlKurz(z.kosten_usd), g: zahlKurz(z.grenze_usd) })));
-  const leiste = el("button", { type: "button", class: "pjw-bg-leiste", onclick: () => { zustand.pwBgAuf = true; pwBegleiterZeichnen(pwBgPlatz(platz), b); } },
-    el("span", { class: "punkt gruen" }), el("b", {}, t("pjw_bg_titel")), el("span", { class: "leise" }, b.angebot.length ? t("pjw_bg_angebot") : t("pjw_bg_bereit")), "▴");
-  platz.replaceChildren(aside, leiste);
-}
+/* A2596: der Begleiter (A2408 Teil 3, A2520) steht nicht mehr im Projektweg, sondern auf jeder Seite – 21-begleiter.js */
 async function sichtProjektweg() {
   /* A2060: erst laden, dann vergleichen – gleiche Daten und gleiche Auswahl zeichnen nicht neu (Scroll und Seitenfenster bleiben) */
   let d; try { d = await holen("/api/projektweg"); } catch (e) { rahmen(t("n_projektweg")).append(el("div", { class: "leer" }, String(e.message || e))); return; }
@@ -1066,13 +1013,11 @@ async function sichtProjektweg() {
   });
   const hinten = el("div", { class: "pjw-hinten" }, PW_HINTEN.map(w => el("button", { class: "pjw-chip", type: "button", "data-was": w,
     onclick: () => pwOeffne({ art: "hinten", was: w }) }, t("pjw_h_" + w))));
-  const bg = el("div", { class: "pjw-bg-platz" });                       /* A2408 Teil 3: der Begleiter – füllt sich gleich */
   const suche = el("form", { class: "pjw-suche", onsubmit: e => { e.preventDefault(); pwSuchen(d, e.target.elements.a.value); } },   /* A2513 (5) */
     el("input", { name: "a", type: "search", inputmode: "numeric", placeholder: t("pjw_suche_ph"), "aria-label": t("pjw_suche_ph"),
       value: zustand.pwGesucht ? kennung("A", zustand.pwGesucht) : "" }),
     el("button", { class: "knopf still", type: "submit" }, t("pjw_suche_los")));
-  m.append(el("div", { class: "pjw-seite pjw-baum-seite" }, el("div", { class: "pjw-baum" }, suche, ...aeste, hinten), bg));
-  pwBegleiter(bg);
+  m.append(el("div", { class: "pjw-seite pjw-baum-seite" }, el("div", { class: "pjw-baum" }, suche, ...aeste, hinten)));
   pwUeberZeichnen(d);
   pwFensterZeichnen();
   pwNachsehen(d);

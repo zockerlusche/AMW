@@ -1716,13 +1716,32 @@ def begleiter_sitzung(con, pid):
 
 def begleiter(con, pid):
     """A2408: was die Seitenleiste im Projektweg zeigt (GET /api/begleiter) – Sitzung, Stand ohne „0 von 0“, Angebot."""
-    from . import projektweg_seite
+    from . import kern, projektweg_seite
     z = begleiter_sitzung(con, pid)
     d = projektweg_seite.daten(con, pid)
     a = angebot(d)
     return {"sitzung": sicht(z) if z else None, "stand": projektweg_stand(d, _pw_dich(con, pid)), "angebot": a["wahl"], "angebot_text": a["text"],
             "projekt": con.execute("SELECT name FROM projekt WHERE id = ?", (pid,)).fetchone()[0],
+            "lead": kern.lead(con, pid),             # A2596: „Wunsch aufnehmen“ nennt, wohin der Wortlaut geht
             "grenze_usd": SITZUNG_GRENZE_USD}       # A2520 (5): auch ohne Sitzung – sie entsteht mit dem ersten Satz (begleiter_anlegen)
+
+
+def wunsch_aufnehmen(con, pid, text, stelle=None):
+    """A2596 (Marcel F5478 A, Mockup D3335): „Wunsch aufnehmen“ im Begleiter – der Wortlaut geht unverändert als Konzeptpunkt an den
+    Lead (er ergänzt das Thema, dann plant der Planer); ohne Lead an den Menschen. Der Begleiter gibt nichts frei."""
+    from . import kern
+    text = str(text or "").strip()
+    if not text:
+        raise kern.AmwFehler("Leerer Wunsch – bitte im Wortlaut eintragen")
+    stelle = " ".join(str(stelle or "").split())[:200]
+    lead = kern.lead(con, pid)
+    an = lead or kern.ENTWICKLER
+    kurz = "Wunsch als Konzeptpunkt: " + (text if len(text) <= 80 else text[:79] + "…")
+    satz = (f"Wortlaut: „{text}“\n" + (f"Stelle: {stelle}\n" if stelle else "")
+            + ("Aufgenommen im Begleiter. Als Konzeptpunkt ins passende Thema übernehmen; danach plant der Planer."
+               if lead else "Aufgenommen im Begleiter – das Projekt hat keinen Lead; der Punkt wartet hier auf dich."))
+    kern.posten(con, pid, kern.ENTWICKLER if lead else "AMW", an, "auftrag" if lead else "info", " ".join(kurz.split()), text=satz)
+    return {"an": an, "lead": bool(lead)}
 
 
 def _co_von(con, npid):
@@ -1961,6 +1980,8 @@ def _api(con, pid, weg, daten):
         return begleiter(con, pid)
     if aktion == "begleiter-anlegen":                # A2520 (5): im Bestand erst beim ersten Satz
         return sicht(begleiter_anlegen(con, pid))
+    if aktion == "wunsch":                           # A2596: Wunsch im Wortlaut als Konzeptpunkt an den Lead
+        return wunsch_aufnehmen(con, pid, daten.get("text"), daten.get("stelle"))
     sid = daten.get("id")
     if aktion == "frage":
         wahl = getippte_wahl(laden(sid), daten.get("text"))           # B21a: Nummer = Klick

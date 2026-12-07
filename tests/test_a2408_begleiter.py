@@ -85,42 +85,48 @@ class Seite(Rundgang):
         p.start()
         self.addCleanup(p.stop)
 
+    # A2596: der Begleiter steht auf jeder Seite (#begleiter, Icon #bg-icon) – nicht mehr als Spalte im Projektweg
+    def oeffnen_mit_begleiter(self, sicht="projektweg"):
+        self.oeffnen(sicht, "document.querySelector('#bg-icon')")
+        self.tab.js("bgOeffnen(); true")
+        self.warten("bgZ.daten && document.querySelector('#begleiter.auf .bg-vorschlag')", 10)
+
     def test_begleiter_auf_allen_schritten_bietet_an_nummer_ist_knopf(self):
         self.groesse("pc")
-        self.oeffnen("projektweg", "document.querySelector('.pjw-begleiter .pjw-bg-angebot button')")
-        self.assertTrue(self.tab.js("document.querySelector('.pjw-begleiter').innerText.includes('Meilenstein für Meilenstein')"))
+        self.oeffnen_mit_begleiter()
+        self.assertTrue(self.tab.js("document.querySelector('#begleiter').innerText.includes('Meilenstein für Meilenstein')"))
         self.tab.js("document.querySelector('.pjw-ast[data-schritt=konzept] .pjw-schritt').click(); true")   # anderer Schritt offen
-        self.warten("document.querySelector('.pjw-ast.auf[data-schritt=konzept]') && document.querySelector('.pjw-begleiter')")
+        self.warten("document.querySelector('.pjw-ast.auf[data-schritt=konzept]') && document.querySelector('#begleiter.auf')")
         self.tab.js("(i => { i.value = '1'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return true; })"
-                    "(document.querySelector('.pjw-begleiter .pjw-bg-eingabe'))")
+                    "(document.querySelector('#begleiter .bg-eingabe'))")
         ende = time.time() + 20
         while time.time() < ende and not self.anfragen:
             time.sleep(0.2)
         self.assertTrue(self.anfragen and "Meilenstein für Meilenstein" in self.anfragen[-1], self.anfragen)
-        self.warten("document.querySelector('.pjw-begleiter').innerText.includes('M1 zuerst')")
+        self.warten("document.querySelector('#begleiter').innerText.includes('M1 zuerst')")
 
     def test_bleibt_beim_scrollen_sichtbar(self):
         """P1292-Bilder: der Begleiter lag in einer Spalte, die nur so hoch war wie er – beim Scrollen rollte er mit weg."""
         self.tab.senden("Emulation.setDeviceMetricsOverride", width=1500, height=560, deviceScaleFactor=1, mobile=False)
-        self.oeffnen("projektweg", "document.querySelector('.pjw-begleiter .pjw-bg-angebot button')")
+        self.oeffnen_mit_begleiter()
         self.tab.js("document.querySelector('.pjw-ast[data-schritt=konzept] .pjw-schritt').click(); true")
         self.warten("document.querySelector('.pjw-ast.auf[data-schritt=konzept]')")
         m = "document.querySelector('main:not([aria-hidden])')"
         self.tab.js(f"{m}.scrollTop = {m}.scrollHeight; true")
         self.warten(f"{m}.scrollTop > 100")                                                   # es wurde wirklich gescrollt
         lage = self.tab.js(f"(b => [Math.round(b.getBoundingClientRect().top), Math.round({m}.getBoundingClientRect().top)])"
-                           "(document.querySelector('.pjw-begleiter'))")
+                           "(document.querySelector('#begleiter .bg-kopf'))")
         self.assertGreaterEqual(lage[0], lage[1], lage)                                       # der Kopf des Begleiters bleibt sichtbar
 
-    def test_handy_leiste_und_blatt(self):
+    def test_handy_icon_und_vollbild(self):
         self.groesse("handy")
-        self.oeffnen("projektweg", "document.querySelector('.pjw-bg-leiste')")
-        self.assertTrue(self.tab.js("getComputedStyle(document.querySelector('.pjw-begleiter')).display === 'none'"))
-        self.tab.js("document.querySelector('.pjw-bg-leiste').click(); true")
-        self.warten("getComputedStyle(document.querySelector('.pjw-begleiter')).display !== 'none'")
+        self.oeffnen("projektweg", "document.querySelector('#bg-icon')")
+        self.assertTrue(self.tab.js("getComputedStyle(document.querySelector('#begleiter')).display === 'none'"))
+        self.tab.js("document.querySelector('#bg-icon').click(); true")
+        self.warten("getComputedStyle(document.querySelector('#begleiter')).display !== 'none' && document.querySelector('#begleiter .bg-eingabe')")
         self.assertTrue(self.tab.js("document.documentElement.scrollWidth <= innerWidth"))
         self.assertTrue(self.tab.js("(i => i.getBoundingClientRect().width > i.nextElementSibling.getBoundingClientRect().width)"
-                                    "(document.querySelector('.pjw-bg-eingabe'))"))                # das Feld ist breiter als der Knopf
+                                    "(document.querySelector('#begleiter .bg-eingabe'))"))     # das Feld ist breiter als der Knopf
 
 
 if __name__ == "__main__":
