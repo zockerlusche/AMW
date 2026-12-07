@@ -87,13 +87,25 @@ def _folge(plan):
     return folge, ende
 
 
+def zeile_im_weg(plan, z):
+    """A2568: die Zeile im Weg zu einer Stelle für alle. z ist eine Zeile des Wegs – oder "A<aid>": die Zeile, in der das Paket gerade
+    steht (die Zeilennummern zählt der Weg jede Runde neu; das Paket bleibt). None, wenn es sie nicht gibt."""
+    if any(x["zeile"] == z for x in plan):
+        return z
+    if isinstance(z, str) and re.fullmatch(r"A\d+", z):
+        aid = int(z[1:])
+        return next((x["zeile"] for x in plan if aid in (x.get("pakete") or [])), None)
+    return None
+
+
 def _punkt(plan, st):
     """Index im Weg, ab dem „dahinter“ beginnt (alle Pakete mit Index >= Punkt stehen dahinter)."""
     folge, ende = _folge(plan)
     if st[0] == "zeile":
-        if st[1] not in ende:
+        z = zeile_im_weg(plan, st[1])
+        if z is None:
             raise HaltepunktFehler(f"Zeile {st[1]} gibt es nicht")
-        return ende[st[1]]
+        return ende[z]
     if st[1] not in folge:
         raise HaltepunktFehler(f"A{st[1]} steht nicht im Weg")
     return folge.index(st[1]) + 1
@@ -101,6 +113,8 @@ def _punkt(plan, st):
 
 def chip_davor(plan, zeile):
     """Das letzte Paket der Zeile (der Chip direkt vor dem Haltepunkt für alle) – None bei leerer Zeile."""
+    z = zeile_im_weg(plan, zeile)                    # A2568: auch "A<aid>"
+    zeile = zeile if z is None else z
     for z in plan:
         if z["zeile"] == zeile:
             p = z.get("pakete") or []
@@ -210,8 +224,15 @@ def wartegrund(plan, ereignisse, aid, schritt="start", fertig=()):
     return None
 
 
+def _wo(st):
+    """„Zeile 2“, „der Zeile mit A20“ (A2568: für alle über das Paket) oder „A20“ (am Chip)."""
+    if st[0] == "zeile":
+        return f"der Zeile mit {st[1]}" if isinstance(st[1], str) and st[1].startswith("A") else f"Zeile {st[1]}"
+    return f"A{st[1]}"
+
+
 def text(h):
-    wo = f"Zeile {h['stelle'][1]}" if h["stelle"][0] == "zeile" else f"A{h['stelle'][1]}"
+    wo = _wo(h["stelle"])
     kopf = f"{NAME.get(h['art'], h['art'])} hinter {wo}"
     w = h.get("wirkung") or {}
     if h["art"] == "backup":
@@ -579,7 +600,7 @@ def _pause(con, pid, h, jetzt=None):
         _selbst_weiter(con, pid, h["id"], f"Ende {bis[11:16]} UTC schon vorbei")
         return f"Haltepunkt {h['id']}: Pause – Ende schon vorbei, aufgehoben"
     von = h.get("von") if h.get("von") and kern.ist_lead(con, pid, h["von"]) else (kern.lead(con, pid) or kern.ENTWICKLER)
-    wo = f"Zeile {h['stelle'][1]}" if h["stelle"][0] == "zeile" else f"A{h['stelle'][1]}"
+    wo = _wo(h["stelle"])
     pause.an(con, pid, von, bis=bis, grund=f"Haltepunkt: Pause hinter {wo}", haltepunkt=h["id"])
     _wirkung(con, pid, h["id"], "an", bis=bis)
     return f"Haltepunkt {h['id']}: Pause an bis {bis[11:16]} UTC"

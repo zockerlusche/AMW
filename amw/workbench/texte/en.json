@@ -3808,5 +3808,9 @@
   "alf_hp_rot": "red",
   "alf_hp_laeuft": "running",
   "alf_hp_wartet": "waiting for you",
-  "alf_hp_zeile": "row {n}"
+  "alf_hp_zeile": "row {n}",
+  "alf_hp_fuer_alle": "for all",
+  "alf_hp_menue_alle": "for all packages after this",
+  "alf_hp_pause_bis": "Pause until",
+  "alf_hp_ok": "OK"
 }

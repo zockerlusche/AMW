@@ -214,7 +214,7 @@ def haltepunkt_weg(con, pid, ereignisse=None):
     vorne, gelaufen = [], []
     for h in haltepunkte.haltepunkte(ereignisse):
         k, v = h["stelle"]
-        if k == "zeile" and v not in zeilen:
+        if k == "zeile" and v not in zeilen and haltepunkte.zeile_im_weg(plan, v) is None:   # A2568: "A<aid>" im Weg zählt
             zeilen.add(v)
             vorne.append({"zeile": v, "pakete": []})
         elif k == "paket" and v not in im_weg:

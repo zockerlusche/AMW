@@ -58,11 +58,14 @@ function alfInhalt(d) {
   }
   const vorne = alfHpVorne(d);                                                  /* A2568: Haltepunkte ohne sichtbaren Chip stehen vorne */
   if (vorne.length) teile.push(el("div", { class: "alf-halt" }, el("span", { class: "alf-halt-lbl" }, "⏸"), ...vorne.map(h => alfHpZeile(h, true))));
-  if ((d.laeuft || []).length)
-    teile.push(alfZone("laeuft", t("alf_laeuft")), el("div", { class: "alf-zeile" }, ...d.laeuft.map(c => alfStapel(c, "laeuft", d))));
-  if ((d.offen || []).length)
-    teile.push(alfZone("offen", t("alf_offen")), ...d.offen.map(z => el("div", { class: "alf-zeile" }, ...z.map(c => alfStapel(c, "offen", d)))));
-  return teile;
+  const offen = d.offen || [], laeuft = d.laeuft || [];
+  if (laeuft.length)
+    teile.push(alfZone("laeuft", t("alf_laeuft")), el("div", { class: "alf-zeile" }, ...laeuft.map(c => alfStapel(c, "laeuft", d))),
+      offen.length ? alfZwischen(d, laeuft) : null);
+  if (offen.length)
+    teile.push(alfZone("offen", t("alf_offen")), ...offen.flatMap((z, i) => [el("div", { class: "alf-zeile" }, ...z.map(c => alfStapel(c, "offen", d))),
+      i < offen.length - 1 ? alfZwischen(d, z) : null]));
+  return teile.filter(Boolean);
 }
 async function sichtAblauf() {
   let d;
@@ -109,9 +112,21 @@ async function alfFenster(aid) {
    Meldung. Nur am PC (wie die Reihenfolge) – online nur ansehen. Daten: /api/ablauf „haltepunkte“ (die noch etwas halten). */
 const ALF_HP_CHIP = ["stopp", "pruefpunkt"];
 const alfHpAm = (d, aid) => (d.haltepunkte || []).filter(h => h.stelle[0] === "paket" && h.stelle[1] === aid);
+/* für alle zwischen Zeilen: die Stelle ist das letzte Paket der Zeile ("A<aid>" – die AMW findet die Zeile, in der es gerade steht) */
+const ALF_HP_ALLE = ["pruefpunkt", "backup", "volltest", "pause", "stopp"];
+const alfHpPaket = h => h.stelle[0] === "paket" ? h.stelle[1] : /^A\d+$/.test(String(h.stelle[1])) ? Number(String(h.stelle[1]).slice(1)) : null;
 function alfHpVorne(d) {
   const sichtbar = new Set([...(d.laeuft || []), ...(d.offen || []).flat()].map(c => c.aid));
-  return (d.haltepunkte || []).filter(h => h.stelle[0] !== "paket" || !sichtbar.has(h.stelle[1]));
+  return (d.haltepunkte || []).filter(h => !sichtbar.has(alfHpPaket(h)));
+}
+function alfZwischen(d, zeile) {
+  const ids = new Set(zeile.map(c => c.aid)), nach = zeile[zeile.length - 1].aid;
+  const hp = (d.haltepunkte || []).filter(h => h.stelle[0] === "zeile" && ids.has(alfHpPaket(h))), schon = hp.map(h => h.art);
+  const menue = e => alfMenue(e, ALF_HP_ALLE, schon, (art, bis) => alfHpTun("setzen", { nach: { zeile: "A" + nach }, art, ...(bis ? { bis } : {}) }), t("alf_hp_menue_alle"));
+  if (!hp.length)
+    return API ? null : el("button", { type: "button", class: "alf-luecke", "data-nach": nach, title: t("alf_hp_fuer_alle"), "aria-label": t("alf_hp_fuer_alle"), onclick: menue }, el("span", {}, "＋"));
+  return el("div", { class: "alf-halt", "data-nach": nach }, el("span", { class: "alf-halt-lbl" }, "⏸"), ...hp.map(h => alfHpZeile(h, false)),
+    !API && ALF_HP_ALLE.some(a => !schon.includes(a)) ? el("button", { type: "button", class: "alf-plus", title: t("alf_hp_fuer_alle"), "aria-label": t("alf_hp_fuer_alle"), onclick: menue }, "＋") : null);
 }
 const alfBis = b => /^\d{4}-\d\d-\d\dT/.test(b || "") ? alfUhr(b) : b || "";
 function alfHpZeile(h, mitStelle) {
@@ -135,9 +150,17 @@ function alfStapel(c, zone, d) {
 function alfMenue(e, arten, schon, wahl, titel) {
   e.stopPropagation();
   document.querySelector(".alf-menue")?.remove();
-  const m = el("div", { class: "alf-menue", role: "menu" }, el("small", {}, titel),
+  const bisFrage = () => {                         /* eine Pause braucht ihr Ende: Uhrzeit im Menü, dann OK */
+    const feld = el("input", { type: "time", class: "alf-bis", "aria-label": t("alf_hp_pause_bis") });
+    const ok = () => { if (!feld.value) { feld.focus(); return; } m.remove(); wahl("pause", feld.value); };
+    m.replaceChildren(el("small", {}, t("alf_hp_pause_bis")), el("div", { class: "alf-bis-zeile" }, feld,
+      el("button", { type: "button", class: "klein-knopf alf-bis-ok", onclick: ev => { ev.stopPropagation(); ok(); } }, t("alf_hp_ok"))));
+    feld.addEventListener("keydown", ev => { if (ev.key === "Enter") ok(); });
+    feld.focus();
+  };
+  const m = el("div", { class: "alf-menue", role: "menu", onclick: ev => ev.stopPropagation() }, el("small", {}, titel),
     ...arten.map(a => el("button", { type: "button", role: "menuitem", class: "alf-menue-p" + (schon.includes(a) ? " aus" : ""), "data-art": a, disabled: schon.includes(a),
-      onclick: ev => { ev.stopPropagation(); m.remove(); wahl(a); } }, t("alf_hp_" + a) + (schon.includes(a) ? " · " + t("alf_hp_schon") : ""))));
+      onclick: ev => { ev.stopPropagation(); if (a === "pause") { bisFrage(); return; } m.remove(); wahl(a); } }, t("alf_hp_" + a) + (schon.includes(a) ? " · " + t("alf_hp_schon") : ""))));
   document.body.append(m);
   const r = e.currentTarget.getBoundingClientRect();
   m.style.left = Math.max(8, Math.min(r.left, innerWidth - 248)) + "px";

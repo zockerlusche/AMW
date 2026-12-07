@@ -57,6 +57,16 @@
 .alf-hp-weiter { margin-left: auto; }
 .alf-halt { border: 1px dashed var(--bernstein); border-radius: 6px; padding: 8px 12px; margin: 8px 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .alf-halt-lbl { color: var(--leise); }
+.alf-halt .alf-plus { position: static; opacity: 1; }
+.alf-halt > .alf-hp { flex: 0 1 auto; }
+.alf-luecke { width: 100%; height: 18px; margin: 2px 0; padding: 0; display: flex; align-items: center; gap: 8px; border: 0; background: none; cursor: pointer; }
+.alf-luecke::before, .alf-luecke::after { content: ""; flex: 1; border-top: 1px dashed var(--linie); opacity: .6; }
+.alf-luecke span { font-size: 11px; color: var(--sehrleise); border: 1px solid var(--linie); border-radius: 10px; padding: 0 8px; line-height: 16px; }
+.alf-luecke:hover::before, .alf-luecke:hover::after, .alf-luecke:focus-visible::before, .alf-luecke:focus-visible::after { opacity: 1; border-color: var(--bernstein); }
+.alf-luecke:hover span, .alf-luecke:focus-visible span { color: var(--bernstein); border-color: var(--bernstein); }
+.alf-zeile + .alf-luecke, .alf-luecke + .alf-zeile, .alf-zeile + .alf-halt + .alf-zeile { border-top: 0; }
+.alf-bis-zeile { display: flex; gap: 8px; padding: 6px 12px 8px; align-items: center; }
+.alf-bis { padding: 5px 8px; background: var(--grund); color: var(--tinte); border: 1px solid var(--linie); border-radius: 3px; font: inherit; }
 .alf-menue { position: fixed; z-index: 70; background: var(--flaeche); border: 1px solid var(--linie); border-radius: 8px; padding: 4px; min-width: 220px;
   box-shadow: 0 8px 24px rgba(0,0,0,.35); display: flex; flex-direction: column; }
 .alf-menue small { color: var(--sehrleise); font-size: 11px; padding: 4px 12px 2px; }
@@ -69,6 +79,7 @@
   .alf-stapel:has(> .alf-plus) .alf-wer { margin-right: 30px; }
   .alf-hp-x { min-width: 36px; min-height: 32px; }
   .alf-menue-p { min-height: 44px; }
+  .alf-luecke { height: 34px; }
   .alf-chip { flex: 1 1 100%; width: 100%; }
   .alf-version { flex: 1 1 100%; flex-direction: row; justify-content: flex-start; gap: 8px; align-items: baseline; }
 }
