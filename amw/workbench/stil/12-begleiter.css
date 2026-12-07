@@ -44,6 +44,8 @@
 .bg-weg { font-size: 12px; overflow-wrap: anywhere; }
 .bg-knoepfe { display: flex; gap: 6px; flex-wrap: wrap; }
 .bg-zeile { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--linie); }
-.bg-eingabe { flex: 1 1 auto; min-width: 0; }
+.bg-eingabe { flex: 1 1 auto; min-width: 0; padding: 8px 10px; background: var(--grund); border: 1px solid var(--linie); border-radius: 3px; outline: none; }
+.bg-eingabe:focus { border-color: var(--bernstein); }                          /* Bild L6489: ohne eigene Farben im dunklen Thema weiß */
+@media (max-width: 760px) { .bg-eingabe { font-size: 16px; } }                   /* iOS zoomt sonst beim Tippen */
 .bg-zeile .knopf { flex: 0 0 auto; }                                       /* am Handy wächst der Knopf sonst über das Feld (04-handy.css) */
 .bg-fuss { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 0 12px 10px; font-size: 11.5px; }
