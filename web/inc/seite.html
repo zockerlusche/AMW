@@ -6295,9 +6295,8 @@ function frageKarte(f) {
   const notiz = el("textarea", { placeholder: echteOptionen.length ? t("anmerkung_ph") : t("antwort_ph") });
   const meldung = el("span", { class: "rueckmeldung leise" });
   const karte = el("div", { class: "karte frage" });
-  /* parkenFrei (Lead #34421): wartet die Frage nur noch auf den Fragesteller, darf sie beiseitegelegt werden – Parken ändert die Antwort nicht */
-  const zeigeGesperrt = (text, parkenFrei) => { for (const b of karte.querySelectorAll("button")) { if (parkenFrei && b.dataset.h === "parken") continue;
-    b.disabled = true; b.dataset.bleibtAus = "1"; } notiz.disabled = !parkenFrei; meldung.textContent = text; };
+  const zeigeGesperrt = text => { for (const b of karte.querySelectorAll("button")) { b.disabled = true; b.dataset.bleibtAus = "1"; }
+    notiz.disabled = true; meldung.textContent = text; };
   /* A2165: die Sperre hängt an der Frage, nicht am Knoten – sie gilt auch nach dem Neuzeichnen der Seite (FR_GESPERRT) */
   const sperren = text => { FR_GESPERRT[f.id] = { text, n: (f.verlauf || []).length }; zeigeGesperrt(text); };
   /* A2146: je Frage geht eine Antwort zur Zeit hinaus – ein Doppelklick antwortet einmal; bei einem Fehler ein Satz ohne Technik */
@@ -6368,11 +6367,11 @@ function frageKarte(f) {
     f.vorgeschichte.map(v => el("div", { class: "vor-eintrag" }, el("div", {}, el("span", { class: "ref" }, refZeigen(v.ref)), " ", el("span", { class: "sehrleise" }, v.art)),
       el("div", {}, el("div", {}, v.titel, v.zusatz ? el("span", { class: "sehrleise" }, `  · ${v.zusatz}`) : null, v.zeit ? el("span", { class: "sehrleise" }, `  · ${zeit(v.zeit)}`) : null),
         v.text ? el("div", { class: "text" }, v.text) : null)))));
-  /* A2165: gesperrt bleibt die Karte, solange die eigene Antwort noch nicht im Verlauf steht, im Briefkasten unterwegs ist (online)
-     oder die Rückfrage beim Fragesteller liegt; antwortet er, ist sie wieder frei */
+  /* A2165/A2653: gesperrt ist die Karte nur, bis die eigene Antwort im Verlauf steht (eins zur Zeit, kein doppeltes Senden) – online
+     zählt die Blase „unterwegs“ schon als angekommen. Eine offene Rückfrage sperrt nichts (KR12: der Mensch kann jederzeit antworten,
+     wählen oder nachfragen); „wartet auf …“ bleibt als Hinweis stehen. */
   const alt = FR_GESPERRT[f.id], verlauf = f.verlauf || [];
-  const unterwegs = verlauf.some(v => v.unterwegs) || (alt && verlauf.length <= alt.n);    /* eins zur Zeit: alles aus, bis es angekommen ist */
-  if (unterwegs || f.wartet_auf_fragesteller) zeigeGesperrt(alt?.text || t("rueckfrage_gesendet"), !unterwegs);
+  if (alt && verlauf.length <= alt.n) zeigeGesperrt(alt.text);
   else delete FR_GESPERRT[f.id];
   return karte;
 }

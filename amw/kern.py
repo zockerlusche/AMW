@@ -2033,7 +2033,12 @@ def frage_antworten(con, pid, fid, antwort_art, antwort, kanal, von=ENTWICKLER, 
         if f["von"] == "AMW" and von != "AMW":            # A2195: Frage der AMW (Planer) – kein Agent, den die Antwort weckt
             an = ",".join(r[0] for r in con.execute("SELECT kennung FROM agent WHERE projekt_id = ? AND rolle = 'lead'"
                                                        " AND entfernt_utc IS NULL AND kennung <> ?", (pid, von)))
-            if an:                                       # der Planer liest sie selbst (antworten_an_amw), der Lead als Info
+            if not an and antwort_art == "rueckfrage" and not rechte.ist_mensch(von):
+                an = ENTWICKLER                          # A2653: ohne Lead geht die Rückfrage eines Agenten an den Menschen
+            if an and antwort_art == "rueckfrage":       # A2653 (F5490): die AMW antwortet nicht selbst – die Rückfrage weckt den Lead
+                nid, _ = _posten(con, pid, von, an, "frage", f"Rückfrage zu F{fid} der AMW: {' '.join(antwort.split())[:100]}",
+                                 text=f"{f['kurz']}\n\nRückfrage: {antwort}", bezug=f"F{fid}", aufgabe_id=f["aufgabe_id"])
+            elif an:                                     # der Planer liest sie selbst (antworten_an_amw), der Lead als Info
                 voll = f"{antwort} – {anmerkung}" if anmerkung else antwort
                 nid, _ = _posten(con, pid, von, an, "info", f"{von} hat F{fid} der AMW beantwortet: {' '.join(voll.split())[:100]}",
                                  text=f"{f['kurz']}\n\nAntwort: {voll}", bezug=f"F{fid}",
