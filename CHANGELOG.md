@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.241.0 – 07.12.2026 · Aufgaben lassen sich als Erledigung (ohne Code, fertig mit e
+- **Neu:** Aufgaben lassen sich als Erledigung (ohne Code, fertig mit einem Satz) und mit Prio sofort, normal oder irgendwann ablegen.
+
 ## 1.240.8 – 07.12.2026 · Begleiter-Stand außerhalb des Projektwegs falsch: 'Feinplan:
 - **Behoben:** Begleiter-Stand außerhalb des Projektwegs falsch: 'Feinplan: noch kein Meilenstein mit Paketen'
 
