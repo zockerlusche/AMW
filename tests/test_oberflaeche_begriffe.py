@@ -5,6 +5,7 @@ Inhalte von Menschen oder Agenten zählen nicht.
 Wörterbuch (Regel 1): Schritt statt „Tor“ und „Phase“; Fenster statt „interaktiv“; Headless statt „Platz“, „-p“, „Einmal-Agent“;
 kein „Rhythmus“. „Platz“ im gewöhnlichen Sinn (Stelle in einer Schlange, Platz auf der Platte, Arbeitsspeicher) ist kein interner
 Begriff – diese Texte stehen unten mit Grund einzeln erlaubt."""
+import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import json
 import os
 import re

@@ -299,7 +299,7 @@ const pwThemaFreigebbar = x => !API && x.freigeben && x.status !== "pruefen" && 
    wartet auf dich → Freigeben · wartet auf Ja von <Name> (Rolle) → still „Freigeben ohne Ja“ (Rückfrage, A2555) · neu prüfen bzw.
    veraltet seit B… → still „gilt trotzdem weiter“ · in Arbeit → beim Pfleger (bzw. Gegenleser, Einwände). */
 const pwJaWer = x => (x.ja_wer || []).map(w => `${w.wer} (${w.rolle === "co" ? t("co_entwickler") : "Lead"})`).join(", ");
-const pwVeraltetText = x => x.veraltet ? `B${x.veraltet.b}${x.veraltet.titel ? " " + x.veraltet.titel : ""}` : (x.grund || "").split(" · ")[0];
+const pwVeraltetText = x => x.veraltet ? `${kennung("B", x.veraltet.b)}${x.veraltet.titel ? " " + x.veraltet.titel : ""}` : (x.grund || "").split(" · ")[0];
 function pwThemaLage(x) {
   const knopf = (text, haupt, tun) => API ? null : el("button", { class: haupt ? "knopf haupt pjw-frei-knopf" : "klein-knopf pjw-th-knopf", type: "button",
     onclick: e => { e.stopPropagation(); tun(); } }, text);

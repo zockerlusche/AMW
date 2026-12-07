@@ -239,7 +239,8 @@ class Seite(Wiederholt, Grund):
         import collections
         from amw import platte
         Platz = collections.namedtuple("Platz", "total used free")
-        with mock.patch.object(platte.shutil, "disk_usage", lambda pfad: Platz(500 * 2 ** 30, 480 * 2 ** 30, 20 * 2 ** 30)):
+        with mock.patch.object(platte.shutil, "disk_usage", lambda pfad: Platz(500 * 2 ** 30, 480 * 2 ** 30, 20 * 2 ** 30)), \
+                mock.patch.object(belegung, "prozesse", lambda: []), mock.patch.object(belegung, "_gemerkt", [0.0, None, []]):   # keine echten Programme des PCs
             self.tab.js("zeige('betrieb', true)")
             self.warten("document.querySelector('#ls-rechner')?.innerText.includes('fast voll')")
             rechner = self.tab.js("document.querySelector('#ls-rechner').innerText")

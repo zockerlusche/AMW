@@ -6,7 +6,8 @@
    Agent → abgelehnt; TL in einem anderen Projekt → abgelehnt; --von Entwickler bleibt
    nur dem Menschen im eigenen Terminal.
 3. Das Paket muss im Sammelstand sein (grün) – wie bisher.
-Echter Weg wie test_a2438_teststufen_nacht: Antwort → nächste Runde stößt den Fix an."""
+Echter Weg wie test_a2438_teststufen_nacht. Seit A2467 geht jedes grüne Paket ohnehin in der nächsten Runde live (alle grünen
+gemeinsam) – das Fix-OK schadet nicht und bleibt als Protokoll; die Runde stößt keinen eigenen Fix mehr an (A2595)."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import datetime
 import io
@@ -36,15 +37,15 @@ class FixFrage(Teststufen):
         fid = self.frage(self.a)
         f = self.con.execute("SELECT optionen FROM frage WHERE id = ?", (fid,)).fetchone()
         self.assertEqual([o["kenn"] for o in json.loads(f[0])], ["A", "B"])                # Ja/Nein setzt die AMW selbst
-        self.assertEqual(self.runde(TAG), [])                                                # vor der Antwort: kein Fix
+        self.assertEqual(self.fix_ereignisse(), [])                                          # vor der Antwort: kein Fix-OK
         kern.frage_antworten(self.con, self.pid, fid, "option", "A", "seite", von=kern.ENTWICKLER)
         (e,) = self.fix_ereignisse()
         self.assertEqual(e["aufgabe_id"], self.a)
         self.assertIn(f"(Fragen F{fid})", e["text"])
         self.assertTrue(e["text"].startswith("Fix-OK "))
-        self.assertEqual(len(self.runde(TAG)), 1)                                            # die nächste Runde stößt ihn an
-        (a,) = self.angestossen()
-        self.assertEqual((a["art"], a["fix"]), ("fix", [self.a]))
+        self.assertEqual(len(self.runde(TAG)), 1)                                            # die nächste Runde liefert aus –
+        (a,) = self.angestossen()                                                            # A2467: mit allen grünen
+        self.assertEqual((a["art"], a["pakete"]), (ba.LIVE, [self.a, self.b]))
 
     def test_nein_oder_lead_gibt_nichts_frei(self):
         fid = self.frage(self.a)
@@ -52,7 +53,6 @@ class FixFrage(Teststufen):
         fid2 = self.frage(self.a)
         kern.frage_antworten(self.con, self.pid, fid2, "option", "A", "cli", von="TL")      # der Lead zählt nicht als OK
         self.assertEqual(self.fix_ereignisse(), [])
-        self.assertEqual(self.runde(TAG), [])
 
     def test_nicht_im_sammelstand_meldet_es(self):
         fid = self.frage(self.b)
@@ -102,8 +102,11 @@ class TlMitWortlaut(Teststufen):
         (e,) = [dict(r) for r in self.con.execute("SELECT von, text FROM plan_ereignis WHERE projekt_id = ? AND art = ?",
                                                   (self.pid, ba.FIX))]
         self.assertIn(f"(über CoTL, W{w})", e["text"])
-        self.assertEqual(len(self.runde(TAG)), 1)
-        self.assertEqual(self.angestossen()[0]["fix"], [self.a])
+        self.assertEqual(len(self.runde(TAG)), 1)                                            # A2467: grün geht mit allen live
+        self.assertEqual((self.angestossen()[0]["art"], self.angestossen()[0]["pakete"]), (ba.LIVE, [self.a, self.b]))
+
+    def fix_ereignisse(self):
+        return self.con.execute("SELECT text FROM plan_ereignis WHERE projekt_id = ? AND art = ?", (self.pid, ba.FIX)).fetchall()
 
     def test_ohne_fremde_alte_wortlaute_abgelehnt(self):
         for w, muster in ((None, "Wortlaut"), ("W99999", "W99999"), (f"W{self.w(zeit=vor(30))}", "24 h")):
@@ -119,14 +122,14 @@ class TlMitWortlaut(Teststufen):
             ba.fix_freigeben_lead(self.con, self.pid, "CoTL", self.a, f"W{fremd}")            # Wortlaut aus einem anderen Projekt
         with self.assertRaisesRegex(kern.AmwFehler, "Projekt AMW"):
             ba.fix_freigeben_lead(self.con, anderes, "CoTL", self.a, f"W{fremd}")           # TL im Projekt SweepIt3D
-        self.assertEqual(self.runde(TAG), [])
+        self.assertEqual(self.fix_ereignisse(), [])
 
     def test_nur_der_tl_nicht_der_lead_nicht_jeder_agent(self):
         w = self.w()
         for wer in ("TL", "CC1"):                                                           # TL ist hier der Lead des Projekts
             with self.subTest(wer=wer), self.assertRaisesRegex(kern.AmwFehler, "nur der TL"):
                 ba.fix_freigeben_lead(self.con, self.pid, wer, self.a, f"W{w}")
-        self.assertEqual(self.runde(TAG), [])
+        self.assertEqual(self.fix_ereignisse(), [])
 
     def test_nicht_im_sammelstand(self):
         with self.assertRaisesRegex(kern.AmwFehler, "Sammelstand"):

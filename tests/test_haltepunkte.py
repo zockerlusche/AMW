@@ -1,4 +1,5 @@
 """A2560: Haltepunkte als Ereignis (Stopp, Prüfpunkt) mit Regeln."""
+import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import sqlite3
 import unittest
 

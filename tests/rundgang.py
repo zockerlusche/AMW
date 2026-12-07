@@ -335,9 +335,12 @@ class Rundgang(Wiederholt, Grund):
     def tippen(self, selektor):
         """Echter Klick/Tipp in die Mitte des Elements (trifft, was dort oben liegt – wie ein Finger). A2235: liegt es nicht ganz im
         Fenster, erst hinscrollen; getippt wird, wenn es zwei Messungen (100 ms) am selben Ort steht – sonst traf der Tipp nach einem
-        späten Nachladen darüber die Zeile daneben (Standardfenster 754×487, L4663)."""
+        späten Nachladen darüber die Zeile daneben (Standardfenster 754×487, L4663). A2595: verdeckt etwas Festes die Mitte (die
+        Navigation unten am Handy), auch erst hinscrollen – wie ein Finger; ein Overlay, das beim Scrollen bleibt, trifft der Tipp weiter."""
         lage = (f"(() => {{ const e = document.querySelector({json.dumps(selektor)}); if (!e) return null;"
-                " let r = e.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) { e.scrollIntoView({ block: 'center' });"
+                " let r = e.getBoundingClientRect(); const frei = () => { const o = document.elementFromPoint(r.left + r.width / 2,"
+                " r.top + r.height / 2); return !o || e.contains(o) || o.contains(e); };"
+                " if (r.top < 0 || r.bottom > innerHeight || !frei()) { e.scrollIntoView({ block: 'center' });"
                 " r = e.getBoundingClientRect(); } return [r.left + r.width / 2, r.top + r.height / 2]; })()")
         r = self.tab.js(lage)
         for _ in range(15):
