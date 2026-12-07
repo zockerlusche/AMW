@@ -516,6 +516,16 @@ def _ausfuehren(con, pid, weg, daten, kanal="seite", speicher=None):
             return ablauf_api.haltepunkt(con, pid, weg.rsplit("-", 1)[-1], daten)
         except (haltepunkte.HaltepunktFehler, kern.AmwFehler) as e:
             raise Ungueltig(str(e)) from None
+    if weg in ("/api/ablauf/ordnung-speichern", "/api/ablauf/ordnung-verwerfen"):   # A2565: Ordnen im Ablauf – nur am PC (wie Haltepunkte)
+        if kanal != "seite":
+            raise Ungueltig("Den Ablauf ordnest du in der Workbench am PC")
+        from . import ablauf_api
+        try:
+            if weg.endswith("speichern"):
+                return ablauf_api.ordnung_speichern(con, pid, daten.get("zeilen"), kern.ENTWICKLER)
+            return ablauf_api.ordnung_verwerfen(con, pid, kern.ENTWICKLER)
+        except kern.AmwFehler as e:
+            raise Ungueltig(str(e)) from None
     if weg == "/api/pause":                          # A2042: Pause für alles – an (mit Ende) oder aus; wie Halt: PC oder Online-Seite
         if kanal not in ("seite", "netz"):
             raise Ungueltig("Die Pause gibt es nur in der Workbench am PC oder auf der Online-Seite")

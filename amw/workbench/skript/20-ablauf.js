@@ -19,11 +19,15 @@ function alfUnter(c, zone) {
   if (c.wartet_auf) return t("lst_wartet_auf", { x: c.wartet_auf });
   return [alfMs(c), t("alf_ab", { x: alfUhr(c.start_utc) })].filter(Boolean).join(" · ");
 }
-function alfChip(c, zone) {
-  return el("button", { type: "button", class: `alf-chip ${zone}` + (c.zurueck ? " zurueck" : "") + (c.stufe ? " stufe-" + c.stufe : ""),
-    "data-aid": c.aid, style: `--alf-ag:${alfFarbe(c.agent)}`, title: c.zurueck ? `${t("alf_zurueck")}: ${c.zurueck}` : c.titel,
-    onclick: () => alfFenster(c.aid) },
-    el("span", { class: "alf-n" }, el("span", { class: "ref" }, kennung("A", c.aid)), el("span", { class: "alf-wer" }, alfWer(c))),
+function alfChip(c, zone, gruende, bewegt) {
+  const titel = c.zurueck ? `${t("alf_zurueck")}: ${c.zurueck}` : gruende ? gruende.map(g => "✗ " + alfGrundText(g)).join("\n")
+    : bewegt ? "✓ " + t("alf_passt") : c.titel;
+  return el("button", { type: "button", class: `alf-chip ${zone}` + (c.zurueck ? " zurueck" : "") + (c.stufe ? " stufe-" + c.stufe : "")
+    + (gruende ? " rot" : bewegt ? " gut" : ""), "data-aid": c.aid, style: `--alf-ag:${alfFarbe(c.agent)}`, title: titel,
+    onclick: () => { if (Date.now() - (zustand.alfNachZug || 0) > 400) alfFenster(c.aid); } },
+    el("span", { class: "alf-n" }, zone === "offen" && !API ? el("span", { class: "alf-griff", title: t("alf_ziehen"), "aria-hidden": "true",
+      onpointerdown: e => alfZiehStart(e, c.aid) }, "≡") : null,
+      el("span", { class: "ref" }, kennung("A", c.aid)), el("span", { class: "alf-wer" }, alfWer(c))),
     el("span", { class: "alf-t" }, c.titel),
     el("span", { class: "alf-b" }, alfUnter(c, zone)));
 }
@@ -62,17 +66,22 @@ function alfInhalt(d) {
   if (laeuft.length)
     teile.push(alfZone("laeuft", t("alf_laeuft")), el("div", { class: "alf-zeile" }, ...laeuft.map(c => alfStapel(c, "laeuft", d))),
       offen.length ? alfZwischen(d, laeuft) : null);
-  if (offen.length)
-    teile.push(alfZone("offen", t("alf_offen")), ...offen.flatMap((z, i) => [el("div", { class: "alf-zeile" }, ...z.map(c => alfStapel(c, "offen", d))),
-      i < offen.length - 1 ? alfZwischen(d, z) : null]));
+  if (offen.length) {                                                           /* A2565: Zeilen aus dem Entwurf, Prüfung live */
+    const zeilen = alfZeilen(d), chips = alfChips(d), bef = alfPruefen(zeilen, chips, d.kopf?.plaetze);
+    const bewegt = a => !!zustand.alfEntwurf && !!zustand.alfBewegt?.has(a);   /* grün nur, was der Mensch gezogen hat */
+    teile.push(alfZone("offen", t("alf_offen")), alfGap(0), ...zeilen.flatMap((z, i) => [
+      el("div", { class: "alf-zeile", "data-row": i }, ...z.map(a => alfStapel(chips[a], "offen", d, bef[a], bewegt(a)))),
+      i < zeilen.length - 1 ? alfZwischen(d, z.map(a => chips[a])) : null, alfGap(i + 1)]));
+  }
   return teile.filter(Boolean);
 }
 async function sichtAblauf() {
   let d;
   try { d = await holen("/api/ablauf"); } catch (e) { rahmen(t("n_ablauf")).append(el("div", { class: "leer" }, t("fehler", { x: e.message || e }))); return; }
   zustand.ablauf = d;
+  if (zustand.alfEntwurf && !alfGeaendert()) alfEntwurfSetzen(null);        /* A2565: der Plan hat den Entwurf eingeholt */
   const m = rahmen(t("n_ablauf"));
-  m.append(...[alfKopf(d.kopf)].filter(Boolean), el("section", { class: "karte alf-raster" }, ...alfInhalt(d)));
+  m.append(...[alfKopf(d.kopf), alfLeiste(d)].filter(Boolean), el("section", { class: "karte alf-raster" }, ...alfInhalt(d)));
 }
 /* Seitenfenster: sofort die Werte aus dem Ablauf, danach Auftrag, Wartegründe, Läufe und Prüfungen aus /api/aufgabe */
 function alfFinden(aid) {
@@ -91,7 +100,7 @@ async function alfFenster(aid) {
     c.zurueck ? [t("alf_zurueck"), c.zurueck] : null,
     zone !== "gelaufen" && c.start_utc ? [t("alf_f_zeit"), c.wartet_auf ? t("lst_wartet_auf", { x: c.wartet_auf }) : `${alfUhr(c.start_utc)}–${alfUhr(c.ende_utc)}`] : null,
     (c.nach || []).length ? [t("alf_f_nach"), c.nach.map(x => kennung("A", x)).join(", ")] : null];
-  lsFenster(`${kennung("A", aid)} · ${c.titel}`, felder, el("div", { class: "alf-mehr" }));
+  lsFenster(`${kennung("A", aid)} · ${c.titel}`, felder, ...(zone === "offen" ? [alfFensterOrdnen(aid)] : []), el("div", { class: "alf-mehr" }));
   let a;
   try { a = await holen("/api/aufgabe?id=" + aid); } catch (e) { return; }
   const box = document.querySelector("#ls-fenster .alf-mehr");
@@ -141,9 +150,9 @@ function alfHpZeile(h, mitStelle) {
     !API && !erreicht ? el("button", { type: "button", class: "alf-hp-x", title: t("alf_hp_weg"), "aria-label": t("alf_hp_weg"),
       onclick: e => { e.stopPropagation(); alfHpTun("entfernen", { id: h.id }); } }, "✕") : null);
 }
-function alfStapel(c, zone, d) {
+function alfStapel(c, zone, d, gruende, bewegt) {
   const hp = alfHpAm(d, c.aid), schon = hp.map(h => h.art);
-  return el("div", { class: "alf-stapel", "data-aid": c.aid }, alfChip(c, zone), ...hp.map(h => alfHpZeile(h, false)),
+  return el("div", { class: "alf-stapel", "data-aid": c.aid }, alfChip(c, zone, gruende, bewegt), ...hp.map(h => alfHpZeile(h, false)),
     !API && ALF_HP_CHIP.some(a => !schon.includes(a)) ? el("button", { type: "button", class: "alf-plus", title: t("alf_hp_nach_paket"), "aria-label": t("alf_hp_nach_paket"),
       onclick: e => alfMenue(e, ALF_HP_CHIP, schon, art => alfHpTun("setzen", { nach: { paket: c.aid }, art }), t("alf_hp_menue_chip", { x: kennung("A", c.aid) })) }, "＋") : null);
 }
@@ -170,4 +179,168 @@ function alfMenue(e, arten, schon, wahl, titel) {
 async function alfHpTun(aktion, daten) {
   try { await schicken("/api/ablauf/haltepunkt-" + aktion, daten); } catch (e) { toast(fehlerSatz(e), true); return; }
   if (zustand.sicht === "ablauf") await sichtAblauf();
+}
+/* A2565 (TH180 Teil 2 Nr. 5–7, Mockup D2813): Ordnen. Ziehen am Griff ≡ nur rauf/runter (kein Agentenwechsel): auf eine Zeile loslassen =
+   in diese Zeile, zwischen zwei Zeilen = eigene Zeile. Prüfung live: Chip rot mit Grund im Tooltip, verschoben und passend grün. Entwurf
+   nur in der Seite (zustand.alfEntwurf – der stille Tausch zeichnet ihn aus dem Zustand weiter, ungespeichert hält er das Neuladen an);
+   „Speichern“ gesperrt, solange ein Chip rot ist; „Verwerfen“ nimmt den Entwurf zurück, ohne Entwurf die gespeicherte Ordnung (dann
+   rechnet wieder die AMW). Nur am PC (wie Haltepunkte) – online nur ansehen. Dieselbe Prüfung rechnet der Dienst beim Speichern
+   (ablauf_api.pruefen, gleiche Codes; der Test vergleicht beide über node). */
+/* A2565-PRUEFUNG-ANFANG */
+function alfBereichNorm(b) {
+  let n = String(b).split("\\").join("/");
+  while (n.startsWith("./")) n = n.slice(2);
+  return n.toLowerCase();
+}
+function alfGemeinsam(a, b) {
+  for (const x of a) for (const y of b) {
+    const x2 = alfBereichNorm(x), y2 = alfBereichNorm(y);
+    if (x2 === y2 || x2.startsWith(y2.replace(/\*+$/, "")) || y2.startsWith(x2.replace(/\*+$/, ""))) return x;
+  }
+  return null;
+}
+function alfPruefen(zeilen, chips, plaetze) {
+  const bef = {}, dazu = (aid, code, werte) => (bef[aid] ||= []).push([code, werte]);
+  const wo = {}, grenze = Math.max(Number(plaetze) || 0, 1);
+  zeilen.forEach((z, i) => z.forEach(a => { wo[a] = i; }));
+  zeilen.forEach((z, i) => {
+    const je = new Map();
+    for (const a of z) {
+      const c = chips[a], wer = c.art === "headless" ? "headless" : c.agent;
+      if (wer) { if (!je.has(wer)) je.set(wer, []); je.get(wer).push(a); }
+    }
+    for (const [wer, ids] of je) {
+      if (wer === "headless" && ids.length > grenze) ids.forEach(a => dazu(a, "headless", { n: grenze }));
+      else if (wer !== "headless" && ids.length > 1) ids.forEach(a => dazu(a, "agent", { x: wer }));
+    }
+    z.forEach((a, n) => z.slice(n + 1).forEach(b => {
+      const ca = chips[a], cb = chips[b], g = alfGemeinsam(ca.bereiche || [], cb.bereiche || []);
+      if (g) { dazu(a, "bereich", { x: g, a: b }); dazu(b, "bereich", { x: g, a: a }); }
+      if ((ca.nie || []).includes(b) || (cb.nie || []).includes(a)) { dazu(a, "nie", { a: b }); dazu(b, "nie", { a: a }); }
+      const r = (ca.ressource || "").trim();
+      if (r && r.toLowerCase() === (cb.ressource || "").trim().toLowerCase()) { dazu(a, "ressource", { x: r, a: b }); dazu(b, "ressource", { x: r, a: a }); }
+    }));
+    for (const a of z) for (const v of chips[a].nach || []) if ((wo[v] ?? -1) >= i) dazu(a, "vor", { a: v });
+  });
+  return bef;
+}
+function alfVerschoben(zeilen, aid, ziel) {
+  const r = zeilen.map(z => z.filter(x => x !== aid));
+  if (ziel.row != null) r[ziel.row].push(aid); else r.splice(ziel.gap, 0, [aid]);
+  return r.filter(z => z.length);
+}
+/* A2565-PRUEFUNG-ENDE */
+const alfGrundText = ([code, w]) => t("alf_p_" + code, { ...w, ...(w.a != null ? { a: kennung("A", w.a) } : {}) });
+const alfServerZeilen = d => (d.offen || []).map(z => z.map(c => c.aid));
+const alfChips = d => Object.fromEntries((d.offen || []).flat().map(c => [c.aid, c]));
+/* Zeilen der Zone „offen“: der Entwurf (ohne inzwischen fertige Pakete), neue Pakete in den Zeilen der AMW dahinter */
+function alfZeilen(d) {
+  const e = zustand.alfEntwurf, server = alfServerZeilen(d);
+  if (!e) return server;
+  const da = new Set(server.flat()), zeilen = e.map(z => z.filter(a => da.has(a))).filter(z => z.length), drin = new Set(zeilen.flat());
+  for (const z of server) { const neu = z.filter(a => !drin.has(a)); if (neu.length) zeilen.push(neu); }
+  return zeilen;
+}
+function alfGeaendert() {
+  const d = zustand.ablauf;
+  return !!(d && zustand.alfEntwurf && JSON.stringify(alfZeilen(d)) !== JSON.stringify(alfServerZeilen(d)));
+}
+function alfEntwurfSetzen(zeilen, aid) {
+  zustand.alfEntwurf = zeilen;
+  if (aid != null) (zustand.alfBewegt ||= new Set()).add(aid);
+  if (!alfGeaendert()) { zustand.alfEntwurf = null; zustand.alfBewegt = null; }
+}
+const alfGap = i => API ? null : el("div", { class: "alf-gap", "data-gap": i }, el("span", {}));
+/* Leiste über dem Raster: Lage (Plan der AMW / von Hand geordnet / Entwurf gültig / n Konflikte) · Verwerfen · Speichern */
+function alfLeiste(d) {
+  if (API) return null;
+  const n = Object.keys(alfPruefen(alfZeilen(d), alfChips(d), d.kopf?.plaetze)).length, g = alfGeaendert(), rot = n > 0;
+  const [art, text] = g ? (rot ? ["rot", t("alf_e_rot", { n })] : ["ok", t("alf_e_gut")])
+    : rot ? ["rot", t("alf_e_konflikt", { n })] : d.ordnung ? ["hand", t("alf_e_hand", { x: zeit(d.ordnung.zeit_utc) })] : ["ok", t("alf_e_amw")];
+  return el("div", { class: "alf-leiste" }, el("span", { class: "alf-lage " + art }, text),
+    el("button", { type: "button", class: "knopf alf-verwerfen", disabled: !g && !d.ordnung, title: g ? null : t("alf_verwerfen_plan"), onclick: alfVerwerfen },
+      t("alf_verwerfen")),
+    el("button", { type: "button", class: "knopf haupt alf-speichern", disabled: !g || rot, onclick: alfSpeichern }, t("alf_speichern")));
+}
+/* ohne Abruf neu zeichnen (nach Ziehen und Knöpfen) – Behälter beim Aufruf suchen (Regel 12: der stille Tausch kann sie ersetzt haben) */
+function alfNeu() {
+  const d = zustand.ablauf, r = document.querySelector("#inhalt .alf-raster");
+  if (!d || !r) return;
+  r.replaceChildren(...alfInhalt(d));
+  const l = document.querySelector("#inhalt .alf-leiste"), neu = alfLeiste(d);
+  if (l && neu) l.replaceWith(neu);
+}
+async function alfSpeichern() {
+  const d = zustand.ablauf;
+  if (!d) return;
+  try { await schicken("/api/ablauf/ordnung-speichern", { zeilen: alfZeilen(d) }); } catch (e) { toast(fehlerSatz(e), true); return; }
+  alfEntwurfSetzen(null);
+  toast(t("alf_gespeichert"));
+  if (zustand.sicht === "ablauf") await sichtAblauf();
+}
+async function alfVerwerfen() {
+  if (alfGeaendert()) { alfEntwurfSetzen(null); alfNeu(); return; }
+  try { await schicken("/api/ablauf/ordnung-verwerfen", {}); } catch (e) { toast(fehlerSatz(e), true); return; }
+  if (zustand.sicht === "ablauf") await sichtAblauf();
+}
+/* Ziehen: ein Geist folgt dem Zeiger; das Ziel (Zeile oder Lücke) zeigt vorab grün/rot, ob der Chip dort passt */
+function alfZiehStart(e, aid) {
+  if (API || e.button > 0) return;
+  e.preventDefault(); e.stopPropagation();
+  const chip = e.currentTarget.closest(".alf-chip"), r = chip.getBoundingClientRect(), g = chip.cloneNode(true);
+  g.classList.add("alf-geist"); g.classList.remove("rot", "gut"); g.style.width = r.width + "px";
+  document.body.append(g);
+  zustand.alfZug = { aid, g, ziel: null };
+  document.body.classList.add("alf-zieht"); chip.classList.add("alf-weg");
+  alfZiehen(e);
+  addEventListener("pointermove", alfZiehen);
+  addEventListener("pointerup", alfZiehEnde, { once: true });
+  addEventListener("pointercancel", alfZiehEnde, { once: true });
+}
+function alfZiehen(e) {
+  const z = zustand.alfZug, d = zustand.ablauf;
+  if (!z || !d) return;
+  gedrueckt = Date.now();                                           /* solange gezogen wird, zeichnet der Takt nicht neu (A2117) */
+  z.g.style.left = (e.clientX - 20) + "px"; z.g.style.top = (e.clientY - 16) + "px";
+  for (const x of document.querySelectorAll(".alf-ziel-ok, .alf-ziel-rot")) { x.classList.remove("alf-ziel-ok", "alf-ziel-rot"); if (x.dataset.gap != null) x.firstChild.textContent = ""; }
+  const ziel = document.elementFromPoint(e.clientX, e.clientY)?.closest("#inhalt .alf-raster [data-row], #inhalt .alf-raster [data-gap]");
+  z.ziel = null;
+  if (ziel) {
+    z.ziel = ziel.dataset.row != null ? { row: +ziel.dataset.row } : { gap: +ziel.dataset.gap };
+    const ok = !alfPruefen(alfVerschoben(alfZeilen(d), z.aid, z.ziel), alfChips(d), d.kopf?.plaetze)[z.aid];
+    ziel.classList.add(ok ? "alf-ziel-ok" : "alf-ziel-rot");
+    if (ziel.dataset.gap != null) ziel.firstChild.textContent = ok ? "✓" : "✗";
+  }
+  const rand = 60, schritt = e.clientY < rand ? -14 : e.clientY > innerHeight - rand ? 14 : 0;
+  if (schritt) { $("#inhalt").scrollBy(0, schritt); window.scrollBy(0, schritt); }
+}
+function alfZiehEnde() {
+  removeEventListener("pointermove", alfZiehen);
+  removeEventListener("pointerup", alfZiehEnde); removeEventListener("pointercancel", alfZiehEnde);
+  const z = zustand.alfZug;
+  zustand.alfZug = null; zustand.alfNachZug = Date.now();
+  document.body.classList.remove("alf-zieht");
+  if (!z) return;
+  z.g.remove();
+  if (z.ziel && zustand.ablauf) alfEntwurfSetzen(alfVerschoben(alfZeilen(zustand.ablauf), z.aid, z.ziel), z.aid);
+  alfNeu();
+}
+/* Seitenfenster eines offenen Chips: Befund der Prüfung, dazu ▲ früher · ▼ später · allein (dasselbe wie Ziehen, auch am Handy ohne Ziehen) */
+function alfFensterOrdnen(aid) {
+  const d = zustand.ablauf, gruende = d ? alfPruefen(alfZeilen(d), alfChips(d), d.kopf?.plaetze)[aid] : null;
+  const befund = el("div", { class: "alf-befund" }, ...(gruende ? gruende.map(g => el("div", { class: "rot" }, "✗ " + alfGrundText(g)))
+    : [el("div", { class: "ok" }, "✓ " + t("alf_passt"))]));
+  if (API) return befund;
+  const knopf = (text, f) => el("button", { type: "button", class: "klein-knopf", onclick: () => alfSchieben(aid, f) }, t(text));
+  return el("div", { class: "alf-ordnen" }, befund, el("div", { class: "alf-aktionen" }, knopf("alf_frueher", -1), knopf("alf_spaeter", 1), knopf("alf_allein", 0)));
+}
+function alfSchieben(aid, f) {
+  const d = zustand.ablauf;
+  if (!d) return;
+  const zeilen = alfZeilen(d), i = zeilen.findIndex(z => z.includes(aid)), j = i + f;
+  if (i < 0) return;
+  const ziel = f === 0 ? { gap: i } : j < 0 ? { gap: 0 } : j >= zeilen.length ? { gap: zeilen.length } : { row: j };
+  alfEntwurfSetzen(alfVerschoben(zeilen, aid, ziel), aid);
+  alfNeu();
+  alfFenster(aid);
 }

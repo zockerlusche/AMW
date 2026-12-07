@@ -10,6 +10,8 @@ Dauer je Paket (Stunden), in dieser Reihenfolge:
 
 Reihenfolge (berechnen):
 0. Prio (A2562, TH180 Teil 1 Nr. 3): sofort vor allem, irgendwann zuletzt – was läuft, zählt als normal,
+0b. Ablauf-Ordnung (A2565, TH180 Offene Punkte 1): die im Menü „Ablauf“ gespeicherte Ordnung – ein gezogenes Paket steht nur noch an
+   seiner Stelle (ohne Prio), neue normale Pakete dahinter; was läuft, steht davor,
 1. aktiver Meilenstein vor geplantem vor „ohne Meilenstein“, dann nach Nummer des Meilensteins,
 2. was läuft vor startklar vor wartend (startklar = wartet ohne offenen Wartegrund und ohne offenen Vorgänger),
 3. längerer Rest-Pfad zuerst – kritischer Pfad über die Abhängigkeiten „nach“ (Summe der Dauern bis zum Ende),
@@ -115,6 +117,9 @@ def _berechnen(con, pid):
     rest = rest_pfad(con, [a["id"] for a in offen], {k: v[0] for k, v in d.items()})
     interaktiv = _wartet_interaktiv(con, [a["id"] for a in offen])
     merkmale = kern.merkmale(con, pid)                   # A2562: Prio – eine Abfrage für alle
+    hand_zeilen = (ordnung(con, pid) or {}).get("zeilen") or []                      # A2565: Ablauf-Ordnung
+    stellen = {a: n for n, a in enumerate(a for z in hand_zeilen for a in z)}         # Stelle: Zeile für Zeile, links nach rechts
+    zeile_von = {a: i + 1 for i, z in enumerate(hand_zeilen) for a in z}
     zeilen = []
     for a in offen:
         # ein p-Paket, das auf den interaktiven Agenten wartet (Aufgabe blockiert), ist für ihn jetzt dran – startklar
@@ -127,10 +132,18 @@ def _berechnen(con, pid):
             zustand = "wartet"
         bogen = {"aktiv": 0, "geplant": 1}.get(a["b_status"], 2)
         prio = 1 if zustand == "laeuft" else prio_rang(merkmale, a["id"])   # A2562: sofort vor allem, irgendwann zuletzt
-        schluessel = (prio, bogen, a["b_nr"] if a["b_nr"] is not None else 99999, {"laeuft": 0, "startklar": 1}.get(zustand, 2),
+        stelle = 0                                       # A2565: ohne Ablauf-Ordnung zählt die Stelle nicht
+        if stellen and zustand == "laeuft":
+            stelle = -1
+        elif stellen and a["id"] in stellen:
+            prio, stelle = 1, stellen[a["id"]]           # von Hand gezogen: nur noch seine Stelle, keine Prio
+        elif stellen:
+            stelle = len(stellen) + 1                    # neu und normal: hinter die letzte Zeile der Ordnung
+        schluessel = (prio, stelle, bogen, a["b_nr"] if a["b_nr"] is not None else 99999, {"laeuft": 0, "startklar": 1}.get(zustand, 2),
                       -rest[a["id"]], a["rang"] if a["rang"] is not None else 999999, a["id"])
         zeilen.append((schluessel, {"aid": a["id"], "titel": a["titel"], "agent": a["agent"], "bogen": a["bogen_id"],
-                                    "dauer_h": d[a["id"]][0], "quelle": d[a["id"]][1], "rest_h": rest[a["id"]], "zustand": zustand}))
+                                    "dauer_h": d[a["id"]][0], "quelle": d[a["id"]][1], "rest_h": rest[a["id"]], "zustand": zustand,
+                                    **({"ablauf_zeile": zeile_von[a["id"]]} if a["id"] in stellen and zustand != "laeuft" else {})}))
     zeilen.sort(key=lambda x: x[0])
     from . import paket_schieben                         # A2094: Handgriffe „früher/später“, nur innerhalb eines Meilensteins
     aus = []
@@ -138,6 +151,8 @@ def _berechnen(con, pid):
         z["platz"] = i
         z["grund"] = (f"{'läuft' if z['zustand'] == 'laeuft' else z['zustand']} · Rest-Pfad {z['rest_h']:g} h"
                       f" · {z['dauer_h']:g} h {z['quelle']}")
+        if z.get("ablauf_zeile"):
+            z["grund"] += f" · Ablauf von Hand (Zeile {z['ablauf_zeile']})"
         if z.get("hand"):
             wer = kern.entwickler_name(con, pid) if z["hand"]["von"] == kern.ENTWICKLER else z["hand"]["von"]
             z["grund"] += f" · von Hand {paket_schieben.WORT.get(z['hand']['richtung'], '')} ({wer}" + (f": {z['hand']['grund']}" if z["hand"]["grund"] else "") + ")"
@@ -164,6 +179,27 @@ def _wartet_interaktiv(con, ids):
 def plaetze(con, pid):
     """{aid: Platz} der berechneten Reihenfolge."""
     return {z["aid"]: z["platz"] for z in berechnen(con, pid)}
+
+
+# --- A2565 (TH180 Offene Punkte 1): Ablauf-Ordnung – die gespeicherte Ordnung aus dem Menü „Ablauf“ ----------------------------
+
+ORDNUNG = "ablauf_ordnung"
+ORDNUNG_ENDE = "ablauf_ordnung_ende"
+
+
+def ordnung(con, pid):
+    """Die geltende Ablauf-Ordnung {"zeilen": [[aid]], "von", "zeit_utc"} oder None. Sie gilt, bis „Verwerfen“ sie beendet (ORDNUNG_ENDE)
+    oder eine neue sie ersetzt; fertige und verworfene Pakete fallen beim Lesen der Rechnung heraus (sie sind nicht mehr offen)."""
+    r = con.execute("SELECT von, art, text, zeit_utc FROM plan_ereignis WHERE projekt_id = ? AND art IN (?, ?) ORDER BY id DESC LIMIT 1",
+                    (pid, ORDNUNG, ORDNUNG_ENDE)).fetchone()
+    if not r or r["art"] != ORDNUNG:
+        return None
+    try:
+        roh = json.loads(r["text"] or "{}").get("zeilen") or []
+        zeilen = [[int(x) for x in z] for z in roh if isinstance(z, list)]
+    except (ValueError, TypeError, AttributeError):
+        return None
+    return {"zeilen": [z for z in zeilen if z], "von": r["von"], "zeit_utc": r["zeit_utc"]}
 
 
 # --- Handordnung ------------------------------------------------------------------------------------------------------------

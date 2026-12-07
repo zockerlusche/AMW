@@ -153,6 +153,7 @@ const gezeichnet = { sicht: null, stempel: null, um: 0, nachlauf: false };
 const stempel = s => s === "start" || s === "betrieb" || s === "einstellungen" ? null
   : (zustand.start?.stand?.[s] ?? null) === null ? null : zustand.start.stand[s] + "|" + (zustand.start.online?.briefkasten ?? "");
 function ungespeichert() {
+  if (zustand.sicht === "ablauf" && alfGeaendert()) return true;   /* A2565: ein ungespeicherter Entwurf im Ablauf – nicht neu laden */
   for (const x of $("#inhalt").querySelectorAll("textarea, input, select")) {
     if (x.disabled || x.dataset.filter) continue;     /* gesperrt = schon abgeschickt; Filter sind keine Eingabe (A1844, nur Nachrichten) */
     if (feldGeaendert(x)) return true;

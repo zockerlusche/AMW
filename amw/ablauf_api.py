@@ -9,11 +9,14 @@ Drei Zonen von oben nach unten, je Zone Zeilen, je Zeile Chips (ein Chip = ein P
   Reihenfolge ihres Starts.
 Dazu der Kopf: Agenten, Headless-Plätze, freie Kerne, Läufe anderer Projekte.
 
-Nur Rechnung aus Daten, die es schon gibt (zeitplan, reihenfolge, release, pruefung, lauf). Ordnen und Speichern kommen mit
-den späteren Schnitten dazu; A2568: Haltepunkte (haltepunkte_der_ansicht, haltepunkt).
+Nur Rechnung aus Daten, die es schon gibt (zeitplan, reihenfolge, release, pruefung, lauf). A2568: Haltepunkte (haltepunkte_der_ansicht,
+haltepunkt). A2565: Ordnen – Prüfung (pruefen), Speichern und Verwerfen der Ordnung (Ereignis ablauf_ordnung, reihenfolge.ordnung);
+mit einer gespeicherten Ordnung zeigt „offen“ deren Zeilen.
 """
 import json
 import re
+
+from . import reihenfolge
 
 GELAUFEN = 12                                    # so viele Versionen zeigt die Zone „gelaufen“
 NR = re.compile(r"\d+")
@@ -43,8 +46,21 @@ def _aufgaben(con, ids):
     if not ids:
         return {}
     return {r["id"]: r for r in con.execute(
-        "SELECT a.id, a.titel, a.agent, a.status, a.groesse, b.nr AS m_nr FROM aufgabe a LEFT JOIN bogen b ON b.id = a.bogen_id"
+        "SELECT a.id, a.titel, a.agent, a.status, a.groesse, a.dateibereich, b.nr AS m_nr, k.nie_gleichzeitig, k.gleiche_ressource"
+        " FROM aufgabe a LEFT JOIN bogen b ON b.id = a.bogen_id LEFT JOIN paket k ON k.aufgabe_id = a.id"
         f" WHERE a.id IN ({','.join('?' * len(ids))})", ids)}
+
+
+def _pruefmerkmale(a):
+    """A2565: was die Prüfung je Chip braucht – Bereiche (wie der Wächter sie liest), „nie gleichzeitig“, gleiche Ressource."""
+    from . import waechter
+    if not a:
+        return {"bereiche": [], "nie": [], "ressource": None}
+    try:
+        nie = [int(x) for x in json.loads(a["nie_gleichzeitig"] or "[]")]
+    except (ValueError, TypeError):
+        nie = []
+    return {"bereiche": waechter.bereiche(a["dateibereich"]), "nie": nie, "ressource": (a["gleiche_ressource"] or "").strip() or None}
 
 
 def _chip(aid, a, **mehr):
@@ -143,7 +159,7 @@ def ansicht(con, pid, jetzt=None):
         z = zeit.get(aid) or {}
         return _chip(aid, a.get(aid), start_utc=z.get("start_utc"), ende_utc=z.get("ende_utc"), dauer_min=z.get("dauer_min"),
                      nach=z.get("nach") or [], wartet_auf=z.get("wartet_auf"), hinweis=z.get("hinweis"),
-                     art=z.get("art") or "fenster", **mehr)
+                     art=z.get("art") or "fenster", **_pruefmerkmale(a.get(aid)), **mehr)
 
     zeilen, je = [], {}
     for x in sorted(offen, key=lambda x: (x["start_utc"] or "", x["platz"])):
@@ -152,9 +168,151 @@ def ansicht(con, pid, jetzt=None):
             je[schluessel] = []
             zeilen.append(je[schluessel])
         je[schluessel].append(chip(x["aid"]))
+    ordn = reihenfolge.ordnung(con, pid)
+    if ordn:
+        zeilen = _mit_ordnung(con, pid, ordn, zeilen, chip)
     return {"jetzt": plan["jetzt"], "kopf": _kopf(con, pid, plan), "gelaufen": gelaufen(con, pid),
             "laeuft": [chip(i, stufe=stufe.get(i, "programmiert")) for i in ids_l], "offen": zeilen,
-            "haltepunkte": haltepunkte_der_ansicht(con, pid)}
+            "haltepunkte": haltepunkte_der_ansicht(con, pid),
+            "ordnung": {"von": ordn["von"], "zeit_utc": ordn["zeit_utc"]} if ordn else None}
+
+
+def _mit_ordnung(con, pid, ordn, zeilen, chip):
+    """A2565: Zone „offen“ nach der gespeicherten Ordnung – ihre Zeilen, wie Marcel sie gelegt hat (ohne fertige, laufende, verworfene);
+    neue Pakete mit Prio „sofort“ davor, alle anderen neuen dahinter, je in den Zeilen des Zeitplans (TH180 Teil 1 Nr. 3)."""
+    from . import kern
+    da = {c["aid"] for z in zeilen for c in z}
+    hand = [[a for a in z if a in da] for z in ordn["zeilen"]]
+    hand = [z for z in hand if z]
+    drin = {a for z in hand for a in z}
+    merk = kern.merkmale(con, pid)
+    vorne, hinten = [], []
+    for z in zeilen:
+        rest = [c for c in z if c["aid"] not in drin]
+        sofort = [c for c in rest if merk.get(c["aid"], kern.MERKMAL_VORGABE)["prio"] == "sofort"]
+        andere = [c for c in rest if c not in sofort]
+        if sofort:
+            vorne.append(sofort)
+        if andere:
+            hinten.append(andere)
+    return vorne + [[chip(a) for a in z] for z in hand] + hinten
+
+
+# --- A2565 (TH180 Teil 2 Nr. 5–7, Mockup D2813): Ordnen – Prüfung, Speichern, Verwerfen ------------------------------------------
+# Dieselbe Prüfung rechnet die Seite live (alfPruefen in 20-ablauf.js, gleiche Codes – der Test vergleicht beide). Ein Grund ist
+# [Code, Werte]; die Seite macht daraus Text in der Sprache des Nutzers, grund_text den deutschen für Meldungen des Dienstes.
+
+GRUND_TEXT = {"agent": "{x} hat in dieser Zeile schon ein Paket", "headless": "mehr als {n} Headless in dieser Zeile",
+              "bereich": "Bereich „{x}“ auch in A{a}", "nie": "nie gleichzeitig mit A{a}", "ressource": "gleiche Ressource „{x}“ wie A{a}",
+              "vor": "wartet auf A{a} – steht nicht davor"}
+
+
+def _bereich_norm(b):
+    n = str(b).replace("\\", "/")
+    while n.startswith("./"):
+        n = n[2:]
+    return n.lower()
+
+
+def gemeinsam(a, b):
+    """Der erste Bereich aus a, der sich mit einem aus b überschneidet (gleich oder Präfix, ohne Groß/Klein – wie der Wächter), sonst None."""
+    for x in a:
+        for y in b:
+            x2, y2 = _bereich_norm(x), _bereich_norm(y)
+            if x2 == y2 or x2.startswith(y2.rstrip("*")) or y2.startswith(x2.rstrip("*")):
+                return x
+    return None
+
+
+def pruefen(zeilen, chips, plaetze):
+    """{aid: [[Code, Werte]]} für die Zeilen der Zone „offen“ (nur Rote). Je Zeile: ein Fenster-Agent höchstens einmal, Headless höchstens
+    so oft wie Plätze (mindestens einer), kein gemeinsamer Bereich, nicht „nie gleichzeitig“, nicht dieselbe Ressource; ein Vorgänger
+    aus der Zone muss in einer früheren Zeile stehen (einer, der schon läuft, steht davor)."""
+    bef = {}
+
+    def dazu(aid, code, **werte):
+        bef.setdefault(aid, []).append([code, werte])
+    wo = {a: i for i, z in enumerate(zeilen) for a in z}
+    grenze = max(int(plaetze or 0), 1)
+    for i, z in enumerate(zeilen):
+        je = {}
+        for a in z:
+            c = chips[a]
+            wer = "headless" if c.get("art") == "headless" else c.get("agent")
+            if wer:
+                je.setdefault(wer, []).append(a)
+        for wer, ids in je.items():
+            if wer == "headless" and len(ids) > grenze:
+                for a in ids:
+                    dazu(a, "headless", n=grenze)
+            elif wer != "headless" and len(ids) > 1:
+                for a in ids:
+                    dazu(a, "agent", x=wer)
+        for n, a in enumerate(z):
+            for b in z[n + 1:]:
+                ca, cb = chips[a], chips[b]
+                g = gemeinsam(ca.get("bereiche") or [], cb.get("bereiche") or [])
+                if g:
+                    dazu(a, "bereich", x=g, a=b)
+                    dazu(b, "bereich", x=g, a=a)
+                if b in (ca.get("nie") or []) or a in (cb.get("nie") or []):
+                    dazu(a, "nie", a=b)
+                    dazu(b, "nie", a=a)
+                r = (ca.get("ressource") or "").strip()
+                if r and r.casefold() == (cb.get("ressource") or "").strip().casefold():
+                    dazu(a, "ressource", x=r, a=b)
+                    dazu(b, "ressource", x=r, a=a)
+        for a in z:
+            for v in chips[a].get("nach") or []:
+                if wo.get(v, -1) >= i:
+                    dazu(a, "vor", a=v)
+    return bef
+
+
+def grund_text(grund):
+    """[Code, Werte] → deutscher Satz (Meldungen des Dienstes)."""
+    code, werte = grund
+    return GRUND_TEXT[code].format(**werte)
+
+
+def ordnung_speichern(con, pid, zeilen, von):
+    """Die Ordnung der Zone „offen“ speichern (Ereignis ablauf_ordnung). Nur offene Pakete zählen (andere Nummern fallen weg, jede einmal);
+    rot → AmwFehler mit allen Gründen, nichts gespeichert. Rückgabe {"zeilen"}."""
+    from . import db, kern
+    d = ansicht(con, pid)
+    chips = {c["aid"]: c for z in d["offen"] for c in z}
+    rein, gesehen = [], set()
+    for z in zeilen or []:
+        neu = []
+        for x in z if isinstance(z, list) else []:
+            try:
+                aid = int(x)
+            except (TypeError, ValueError):
+                continue
+            if aid in chips and aid not in gesehen:
+                neu.append(aid)
+                gesehen.add(aid)
+        if neu:
+            rein.append(neu)
+    if not rein:
+        raise kern.AmwFehler("Die Ordnung enthält kein offenes Paket")
+    bef = pruefen(rein, chips, d["kopf"]["plaetze"])
+    if bef:
+        raise kern.AmwFehler("Speichern geht nicht – " + "; ".join(f"A{a}: {grund_text(g)}" for a in bef for g in bef[a]))
+    with db.schreiben(con):
+        db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=von, art=reihenfolge.ORDNUNG,
+                     text=json.dumps({"zeilen": rein}))
+    return {"zeilen": rein}
+
+
+def ordnung_verwerfen(con, pid, von):
+    """„Verwerfen“: die gespeicherte Ordnung endet, die AMW ordnet wieder selbst. {"verworfen": False}, wenn es keine gab."""
+    from . import db
+    if not reihenfolge.ordnung(con, pid):
+        return {"verworfen": False}
+    with db.schreiben(con):
+        db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=von, art=reihenfolge.ORDNUNG_ENDE, text="")
+    return {"verworfen": True}
 
 
 # --- A2568 (TH180 Teil 3, Mockup D2813): Haltepunkte in der Ansicht – ＋ am Chip, ✕ zum Entfernen, Weiter am erreichten ----------------

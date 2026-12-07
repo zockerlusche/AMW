@@ -73,7 +73,36 @@
 .alf-menue-p { text-align: left; border: 0; background: none; color: var(--tinte); font: inherit; font-size: 13px; padding: 7px 12px; border-radius: 5px; cursor: pointer; }
 .alf-menue-p:hover:not([disabled]) { background: var(--flaeche2); color: var(--bernstein); }
 .alf-menue-p.aus { color: var(--sehrleise); cursor: not-allowed; }
+/* A2565 (Mockup D2813): Ordnen – Griff ≡, Chip rot/grün aus der Prüfung, Geist beim Ziehen, Lücken als Ziel, Leiste mit Lage und Knöpfen */
+.alf-leiste { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; }
+.alf-lage { flex: 1 1 auto; min-width: 0; font-size: 13px; font-weight: 600; }
+.alf-lage.ok { color: var(--gruen); }
+.alf-lage.rot { color: var(--rot); }
+.alf-lage.hand { color: var(--bernstein); }
+.alf-griff { cursor: grab; touch-action: none; user-select: none; color: var(--sehrleise); font-size: 15px; line-height: 1; padding: 0 2px; margin-left: -3px; }
+.alf-griff:hover { color: var(--bernstein); }
+.alf-chip.rot { border-top-color: var(--rot); border-right-color: var(--rot); border-bottom-color: var(--rot); background: var(--rot-weich); }
+.alf-chip.gut { border-top-color: var(--gruen); border-right-color: var(--gruen); border-bottom-color: var(--gruen);
+  background: color-mix(in srgb, var(--gruen) 12%, var(--flaeche2)); }
+.alf-chip.alf-weg { opacity: .35; }
+.alf-geist { position: fixed; z-index: 80; pointer-events: none; opacity: .9; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+body.alf-zieht, body.alf-zieht * { cursor: grabbing !important; user-select: none; }
+.alf-gap { height: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; border-radius: 6px; transition: height .12s; }
+body.alf-zieht .alf-gap { height: 22px; margin: 2px 0; border: 1px dashed var(--linie); }
+.alf-gap span { font-size: 12px; font-weight: 700; }
+.alf-zeile.alf-ziel-ok, .alf-gap.alf-ziel-ok { outline: 2px solid var(--gruen); outline-offset: 2px; border-radius: 6px; }
+.alf-zeile.alf-ziel-rot, .alf-gap.alf-ziel-rot { outline: 2px solid var(--rot); outline-offset: 2px; border-radius: 6px; }
+.alf-gap.alf-ziel-ok span { color: var(--gruen); }
+.alf-gap.alf-ziel-rot span { color: var(--rot); }
+.alf-ordnen { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.alf-befund { font-size: 13px; }
+.alf-befund .ok { color: var(--gruen); }
+.alf-befund .rot { color: var(--rot); }
+.alf-aktionen { display: flex; flex-wrap: wrap; gap: 6px; }
 @media (max-width: 760px) {
+  .alf-griff { font-size: 20px; padding: 2px 6px; }
+  body.alf-zieht .alf-gap { height: 34px; }
+  .alf-aktionen .klein-knopf { min-height: 40px; }
   .alf-stapel { flex: 1 1 100%; width: 100%; }
   .alf-plus { width: 28px; height: 28px; line-height: 26px; font-size: 15px; top: 4px; right: 4px; opacity: 1; }
   .alf-stapel:has(> .alf-plus) .alf-wer { margin-right: 30px; }
