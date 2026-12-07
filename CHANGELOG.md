@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.242.3 – 07.12.2026 · Paket holen legt Arbeitsbäume in platz_wurzel an, Aufräumen
+- **Behoben:** Paket holen legt Arbeitsbäume in platz_wurzel an, Aufräumen meldet Bäume außerhalb
+
 ## 1.242.2 – 07.12.2026 · p-Pakete mit gesperrten Bereichen stellt die AMW gleich beim
 - **Verbessert:** p-Pakete mit gesperrten Bereichen stellt die AMW gleich beim Anlegen auf interaktiv
 
