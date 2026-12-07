@@ -131,6 +131,27 @@ class Reihenfolge(unittest.TestCase):
         self.assertIsNone(arbeitsliste.liste(self.con, self.pid, "CC1")[0]["hand"])
         self.assertEqual([x["id"] for x in arbeitsliste.liste(self.con, self.pid, "CC1")], [gross, neu, klein])
 
+    def test_a2566_prio_sofort_geht_der_ordnung_vor(self):
+        """Befund P1592 (TH180 OP1: Prio sofort vor Ablauf-Ordnung): nach einer Handordnung holt „sofort“ ein Paket der Ordnung nach
+        vorn – in berechnen und in der Ansicht; Ziehen und Speichern im Ablauf beendet die Prio wieder."""
+        from amw import ablauf_api
+        planung.bogen_status(self.con, self.pid, "TL", self.bid, "aktiv")
+        a = self.paket("Erst", groesse="M")
+        b = self.paket("Zweit", groesse="M", agent="CC2")
+        c = self.paket("Dritt", groesse="S")
+        arbeitsliste.ordnen(self.con, self.pid, "TL", "CC1", [a, c], "a zuerst")
+        self.assertEqual(self.platz()[-1], c)
+        kern.merkmal_setzen(self.con, self.pid, kern.ENTWICKLER, c, prio="sofort")
+        self.assertEqual(self.platz()[0], c)
+        offen = lambda: [[x["aid"] for x in z] for z in ablauf_api.ansicht(self.con, self.pid)["offen"]]
+        self.assertEqual(offen()[0], [c])
+        zeilen = [[x for x in z if x != c] for z in offen()[1:]] + [[c]]
+        ablauf_api.ordnung_speichern(self.con, self.pid, [z for z in zeilen if z], kern.ENTWICKLER)   # c gezogen: nach hinten
+        self.assertEqual(kern.merkmale(self.con, self.pid)[c]["prio"], "normal")
+        self.assertEqual(self.platz()[-1], c)
+        self.assertEqual(offen()[-1], [c])
+        self.assertIn(b, self.platz())
+
     def test_a2566_handordnung_gegen_abhaengigkeit_abgewiesen(self):
         a = self.paket("Erst", groesse="M")
         b = self.paket("Dann", groesse="M", nach=[a])
