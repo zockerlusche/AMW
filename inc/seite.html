@@ -2315,7 +2315,46 @@ button.ls-kz:hover { border-color: var(--linie2); }
   border-right-color: color-mix(in srgb, var(--bernstein) 55%, var(--linie)); border-bottom-color: color-mix(in srgb, var(--bernstein) 55%, var(--linie)); }
 .alf-chip.laeuft .alf-b { color: var(--bernstein); }
 .alf-mehr { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+/* A2568 (Mockup D2813): Haltepunkte – am Chip darunter „↳ Stopp“ mit ✕ / Weiter, ＋ klein daneben; ohne Chip vorne gestrichelt */
+.alf-stapel { flex: 0 1 214px; width: 214px; min-width: 0; display: flex; flex-direction: column; gap: 3px; position: relative; }
+.alf-stapel > .alf-chip { width: 100%; flex: none; }
+.alf-plus { position: absolute; top: 4px; right: -7px; width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 1px solid var(--linie);
+  background: var(--flaeche); color: var(--sehrleise); font-size: 12px; line-height: 16px; cursor: pointer; opacity: .55; }
+.alf-stapel:hover .alf-plus, .alf-plus:focus-visible { opacity: 1; color: var(--bernstein); border-color: var(--bernstein); }
+.alf-stapel:has(> .alf-plus) .alf-wer { margin-right: 8px; }                     /* Bild L6606: ＋ lag über dem Agentennamen */
+.alf-hp { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--bernstein);
+  background: var(--bernstein-weich); border: 1px solid color-mix(in srgb, var(--bernstein) 45%, var(--linie)); border-radius: 4px; padding: 2px 8px; }
+.alf-hp-name { min-width: 0; overflow-wrap: anywhere; }
+.alf-hp-zustand { font-weight: 400; color: var(--leise); }
+.alf-hp.rot { color: var(--rot); background: var(--rot-weich); border-color: var(--rot); }
+.alf-hp-x { margin-left: auto; border: 0; background: none; color: var(--sehrleise); cursor: pointer; font-size: 13px; padding: 0 2px; }
+.alf-hp-x:hover { color: var(--rot); }
+.alf-hp-weiter { margin-left: auto; }
+.alf-halt { border: 1px dashed var(--bernstein); border-radius: 6px; padding: 8px 12px; margin: 8px 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.alf-halt-lbl { color: var(--leise); }
+.alf-halt .alf-plus { position: static; opacity: 1; }
+.alf-halt > .alf-hp { flex: 0 1 auto; }
+.alf-luecke { width: 100%; height: 18px; margin: 2px 0; padding: 0; display: flex; align-items: center; gap: 8px; border: 0; background: none; cursor: pointer; }
+.alf-luecke::before, .alf-luecke::after { content: ""; flex: 1; border-top: 1px dashed var(--linie); opacity: .6; }
+.alf-luecke span { font-size: 11px; color: var(--sehrleise); border: 1px solid var(--linie); border-radius: 10px; padding: 0 8px; line-height: 16px; }
+.alf-luecke:hover::before, .alf-luecke:hover::after, .alf-luecke:focus-visible::before, .alf-luecke:focus-visible::after { opacity: 1; border-color: var(--bernstein); }
+.alf-luecke:hover span, .alf-luecke:focus-visible span { color: var(--bernstein); border-color: var(--bernstein); }
+.alf-zeile + .alf-luecke, .alf-luecke + .alf-zeile, .alf-zeile + .alf-halt + .alf-zeile { border-top: 0; }
+.alf-bis-zeile { display: flex; gap: 8px; padding: 6px 12px 8px; align-items: center; }
+.alf-bis { padding: 5px 8px; background: var(--grund); color: var(--tinte); border: 1px solid var(--linie); border-radius: 3px; font: inherit; }
+.alf-menue { position: fixed; z-index: 70; background: var(--flaeche); border: 1px solid var(--linie); border-radius: 8px; padding: 4px; min-width: 220px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.35); display: flex; flex-direction: column; }
+.alf-menue small { color: var(--sehrleise); font-size: 11px; padding: 4px 12px 2px; }
+.alf-menue-p { text-align: left; border: 0; background: none; color: var(--tinte); font: inherit; font-size: 13px; padding: 7px 12px; border-radius: 5px; cursor: pointer; }
+.alf-menue-p:hover:not([disabled]) { background: var(--flaeche2); color: var(--bernstein); }
+.alf-menue-p.aus { color: var(--sehrleise); cursor: not-allowed; }
 @media (max-width: 760px) {
+  .alf-stapel { flex: 1 1 100%; width: 100%; }
+  .alf-plus { width: 28px; height: 28px; line-height: 26px; font-size: 15px; top: 4px; right: 4px; opacity: 1; }
+  .alf-stapel:has(> .alf-plus) .alf-wer { margin-right: 30px; }
+  .alf-hp-x { min-width: 36px; min-height: 32px; }
+  .alf-menue-p { min-height: 44px; }
+  .alf-luecke { height: 34px; }
   .alf-chip { flex: 1 1 100%; width: 100%; }
   .alf-version { flex: 1 1 100%; flex-direction: row; justify-content: flex-start; gap: 8px; align-items: baseline; }
 }
@@ -3077,7 +3116,10 @@ const TEXTE = {
     bg_f_antwort: "ich lege eine Antwort vor; senden tust du", bg_v_fragen: "Offene Fragen der Reihe nach", bg_f_fragen: "eine nach der anderen; du entscheidest", bg_v_ms: "{x} mit mir durchgehen", bg_f_ms: "was fehlt und was als Nächstes kommt", bg_v_abnahmen: "Abnahmen der Reihe nach",
     bg_f_abnahmen: "eine nach der anderen; du entscheidest je Meilenstein", bg_v_reihenfolge: "Reihenfolge erklären", bg_f_reihenfolge: "warum was zuerst kommt", bg_v_thema: "{x} in drei Sätzen", bg_f_thema: "nur das Gültige", bg_v_heute: "Was hat sich heute geändert?",
     bg_f_heute: "neue Fassungen und Beschlüsse von heute", bg_v_wunsch: "Thema ergänzen", bg_f_wunsch: "Wortlaut als Konzeptpunkt an den Lead", bg_v_laeufe: "Was läuft auf dem PC?", bg_f_laeufe: "Läufe jetzt und in der Schlange", bg_v_lauf: "Warum war {x} rot?",
-    bg_f_lauf: "die Ursache in zwei Sätzen", bg_v_einst: "Was bewirkt das?", bg_f_einst: "was sich ändert, was es kostet",
+    bg_f_lauf: "die Ursache in zwei Sätzen", bg_v_einst: "Was bewirkt das?", bg_f_einst: "was sich ändert, was es kostet", alf_hp_nach_paket: "nach diesem Paket", alf_hp_menue_chip: "nur nach {x} – die anderen laufen weiter", alf_hp_stopp: "Stopp",
+    alf_hp_pruefpunkt: "Prüfpunkt", alf_hp_backup: "Backup", alf_hp_volltest: "Volltest jetzt", alf_hp_pause: "Pause", alf_hp_bis: "bis {x}", alf_hp_weiter: "Weiter",
+    alf_hp_weg: "Haltepunkt entfernen", alf_hp_schon: "schon drin", alf_hp_rot: "rot", alf_hp_laeuft: "läuft", alf_hp_wartet: "wartet auf dich", alf_hp_zeile: "Zeile {n}",
+    alf_hp_fuer_alle: "für alle", alf_hp_menue_alle: "für alle Pakete dahinter", alf_hp_pause_bis: "Pause bis", alf_hp_ok: "OK",
   },
   en: {
     marke: "Agent Management Workbench", suche: "Search everything", g_fuerdich: "Questions", g_arbeit: "Work", g_wissen: "Knowledge", g_betrieb: "Operations",
@@ -3712,7 +3754,10 @@ const TEXTE = {
     bg_f_antwort: "I draft an answer; you send it", bg_v_fragen: "Open questions one by one", bg_f_fragen: "one after another; you decide", bg_v_ms: "Go through {x} with me", bg_f_ms: "what is missing and what comes next", bg_v_abnahmen: "Acceptances one by one",
     bg_f_abnahmen: "one after another; you decide per milestone", bg_v_reihenfolge: "Explain the order", bg_f_reihenfolge: "why what comes first", bg_v_thema: "{x} in three sentences", bg_f_thema: "only what is valid", bg_v_heute: "What changed today?",
     bg_f_heute: "new versions and decisions from today", bg_v_wunsch: "Add to a topic", bg_f_wunsch: "your words as a concept point for the lead", bg_v_laeufe: "What is running on the PC?", bg_f_laeufe: "runs now and in the queue", bg_v_lauf: "Why did {x} fail?",
-    bg_f_lauf: "the cause in two sentences", bg_v_einst: "What does this do?", bg_f_einst: "what changes, what it costs",
+    bg_f_lauf: "the cause in two sentences", bg_v_einst: "What does this do?", bg_f_einst: "what changes, what it costs", alf_hp_nach_paket: "after this package", alf_hp_menue_chip: "only after {x} – the others carry on", alf_hp_stopp: "Stop",
+    alf_hp_pruefpunkt: "Checkpoint", alf_hp_backup: "Backup", alf_hp_volltest: "Full test now", alf_hp_pause: "Pause", alf_hp_bis: "until {x}", alf_hp_weiter: "Continue",
+    alf_hp_weg: "Remove stop point", alf_hp_schon: "already set", alf_hp_rot: "red", alf_hp_laeuft: "running", alf_hp_wartet: "waiting for you", alf_hp_zeile: "row {n}",
+    alf_hp_fuer_alle: "for all", alf_hp_menue_alle: "for all packages after this", alf_hp_pause_bis: "Pause until", alf_hp_ok: "OK",
   },
 };
 let sprache = "de", spracheGewaehlt = false;      /* gewählt = im Browser gemerkt oder per Adresse – dann gilt die Vorgabe der Installation nicht */
@@ -11892,11 +11937,16 @@ function alfInhalt(d) {
         el("span", { class: "alf-version", title: zeit(z.zeit_utc) }, z.version, el("small", {}, alfUhr(z.zeit_utc))),
         ...z.pakete.map(c => alfChip(c, "gelaufen"))))));
   }
-  if ((d.laeuft || []).length)
-    teile.push(alfZone("laeuft", t("alf_laeuft")), el("div", { class: "alf-zeile" }, ...d.laeuft.map(c => alfChip(c, "laeuft"))));
-  if ((d.offen || []).length)
-    teile.push(alfZone("offen", t("alf_offen")), ...d.offen.map(z => el("div", { class: "alf-zeile" }, ...z.map(c => alfChip(c, "offen")))));
-  return teile;
+  const vorne = alfHpVorne(d);                                                  /* A2568: Haltepunkte ohne sichtbaren Chip stehen vorne */
+  if (vorne.length) teile.push(el("div", { class: "alf-halt" }, el("span", { class: "alf-halt-lbl" }, "⏸"), ...vorne.map(h => alfHpZeile(h, true))));
+  const offen = d.offen || [], laeuft = d.laeuft || [];
+  if (laeuft.length)
+    teile.push(alfZone("laeuft", t("alf_laeuft")), el("div", { class: "alf-zeile" }, ...laeuft.map(c => alfStapel(c, "laeuft", d))),
+      offen.length ? alfZwischen(d, laeuft) : null);
+  if (offen.length)
+    teile.push(alfZone("offen", t("alf_offen")), ...offen.flatMap((z, i) => [el("div", { class: "alf-zeile" }, ...z.map(c => alfStapel(c, "offen", d))),
+      i < offen.length - 1 ? alfZwischen(d, z) : null]));
+  return teile.filter(Boolean);
 }
 async function sichtAblauf() {
   let d;
@@ -11937,6 +11987,70 @@ async function alfFenster(aid) {
     block(t("au_pruefungen", { n: (a.pruefungen || []).length }), (a.pruefungen || []).slice(-3).map(p => el("div", { class: "au-zeile" },
       `P${p.id} · ${p.ergebnis}` + (p.ergebnis_utc ? ` · ${zeit(p.ergebnis_utc)}` : "")))),
     el("a", { class: "verweis", onclick: () => aufgabeDialog(aid) }, t("uk_ansehen"))].filter(Boolean));
+}
+/* A2568 (TH180 Teil 3, Mockup D2813): Haltepunkte ohne Wortprosa – ＋ am Chip (danach: Stopp oder Prüfpunkt), darunter „↳ Stopp“ mit ✕
+   (entfernt einen, der noch nichts tut) bzw. „Weiter“ am erreichten. Die Regeln rechnet die AMW (haltepunkte.py); ein Verstoß kommt als
+   Meldung. Nur am PC (wie die Reihenfolge) – online nur ansehen. Daten: /api/ablauf „haltepunkte“ (die noch etwas halten). */
+const ALF_HP_CHIP = ["stopp", "pruefpunkt"];
+const alfHpAm = (d, aid) => (d.haltepunkte || []).filter(h => h.stelle[0] === "paket" && h.stelle[1] === aid);
+/* für alle zwischen Zeilen: die Stelle ist das letzte Paket der Zeile ("A<aid>" – die AMW findet die Zeile, in der es gerade steht) */
+const ALF_HP_ALLE = ["pruefpunkt", "backup", "volltest", "pause", "stopp"];
+const alfHpPaket = h => h.stelle[0] === "paket" ? h.stelle[1] : /^A\d+$/.test(String(h.stelle[1])) ? Number(String(h.stelle[1]).slice(1)) : null;
+function alfHpVorne(d) {
+  const sichtbar = new Set([...(d.laeuft || []), ...(d.offen || []).flat()].map(c => c.aid));
+  return (d.haltepunkte || []).filter(h => !sichtbar.has(alfHpPaket(h)));
+}
+function alfZwischen(d, zeile) {
+  const ids = new Set(zeile.map(c => c.aid)), nach = zeile[zeile.length - 1].aid;
+  const hp = (d.haltepunkte || []).filter(h => h.stelle[0] === "zeile" && ids.has(alfHpPaket(h))), schon = hp.map(h => h.art);
+  const menue = e => alfMenue(e, ALF_HP_ALLE, schon, (art, bis) => alfHpTun("setzen", { nach: { zeile: "A" + nach }, art, ...(bis ? { bis } : {}) }), t("alf_hp_menue_alle"));
+  if (!hp.length)
+    return API ? null : el("button", { type: "button", class: "alf-luecke", "data-nach": nach, title: t("alf_hp_fuer_alle"), "aria-label": t("alf_hp_fuer_alle"), onclick: menue }, el("span", {}, "＋"));
+  return el("div", { class: "alf-halt", "data-nach": nach }, el("span", { class: "alf-halt-lbl" }, "⏸"), ...hp.map(h => alfHpZeile(h, false)),
+    !API && ALF_HP_ALLE.some(a => !schon.includes(a)) ? el("button", { type: "button", class: "alf-plus", title: t("alf_hp_fuer_alle"), "aria-label": t("alf_hp_fuer_alle"), onclick: menue }, "＋") : null);
+}
+const alfBis = b => /^\d{4}-\d\d-\d\dT/.test(b || "") ? alfUhr(b) : b || "";
+function alfHpZeile(h, mitStelle) {
+  const erreicht = h.zustand === "erreicht" || h.zustand === "rot";
+  const lage = h.zustand === "rot" ? t("alf_hp_rot") : h.ergebnis === "laeuft" ? t("alf_hp_laeuft") : h.zustand === "erreicht" ? t("alf_hp_wartet") : "";
+  const wo = h.stelle[0] === "paket" ? kennung("A", h.stelle[1]) : t("alf_hp_zeile", { n: h.stelle[1] });
+  const name = t("alf_hp_" + h.art) + (h.art === "pause" && h.bis ? " " + t("alf_hp_bis", { x: alfBis(h.bis) }) : "");
+  return el("div", { class: `alf-hp ${h.zustand}`, "data-hp": h.id },
+    el("span", { class: "alf-hp-name" }, (mitStelle ? wo + " " : "") + "↳ " + name),
+    lage ? el("span", { class: "alf-hp-zustand" }, lage) : null,
+    !API && erreicht ? el("button", { type: "button", class: "klein-knopf alf-hp-weiter", onclick: e => { e.stopPropagation(); alfHpTun("weiter", { id: h.id }); } }, t("alf_hp_weiter")) : null,
+    !API && !erreicht ? el("button", { type: "button", class: "alf-hp-x", title: t("alf_hp_weg"), "aria-label": t("alf_hp_weg"),
+      onclick: e => { e.stopPropagation(); alfHpTun("entfernen", { id: h.id }); } }, "✕") : null);
+}
+function alfStapel(c, zone, d) {
+  const hp = alfHpAm(d, c.aid), schon = hp.map(h => h.art);
+  return el("div", { class: "alf-stapel", "data-aid": c.aid }, alfChip(c, zone), ...hp.map(h => alfHpZeile(h, false)),
+    !API && ALF_HP_CHIP.some(a => !schon.includes(a)) ? el("button", { type: "button", class: "alf-plus", title: t("alf_hp_nach_paket"), "aria-label": t("alf_hp_nach_paket"),
+      onclick: e => alfMenue(e, ALF_HP_CHIP, schon, art => alfHpTun("setzen", { nach: { paket: c.aid }, art }), t("alf_hp_menue_chip", { x: kennung("A", c.aid) })) }, "＋") : null);
+}
+function alfMenue(e, arten, schon, wahl, titel) {
+  e.stopPropagation();
+  document.querySelector(".alf-menue")?.remove();
+  const bisFrage = () => {                         /* eine Pause braucht ihr Ende: Uhrzeit im Menü, dann OK */
+    const feld = el("input", { type: "time", class: "alf-bis", "aria-label": t("alf_hp_pause_bis") });
+    const ok = () => { if (!feld.value) { feld.focus(); return; } m.remove(); wahl("pause", feld.value); };
+    m.replaceChildren(el("small", {}, t("alf_hp_pause_bis")), el("div", { class: "alf-bis-zeile" }, feld,
+      el("button", { type: "button", class: "klein-knopf alf-bis-ok", onclick: ev => { ev.stopPropagation(); ok(); } }, t("alf_hp_ok"))));
+    feld.addEventListener("keydown", ev => { if (ev.key === "Enter") ok(); });
+    feld.focus();
+  };
+  const m = el("div", { class: "alf-menue", role: "menu", onclick: ev => ev.stopPropagation() }, el("small", {}, titel),
+    ...arten.map(a => el("button", { type: "button", role: "menuitem", class: "alf-menue-p" + (schon.includes(a) ? " aus" : ""), "data-art": a, disabled: schon.includes(a),
+      onclick: ev => { ev.stopPropagation(); if (a === "pause") { bisFrage(); return; } m.remove(); wahl(a); } }, t("alf_hp_" + a) + (schon.includes(a) ? " · " + t("alf_hp_schon") : ""))));
+  document.body.append(m);
+  const r = e.currentTarget.getBoundingClientRect();
+  m.style.left = Math.max(8, Math.min(r.left, innerWidth - 248)) + "px";
+  m.style.top = Math.max(8, Math.min(r.bottom + 4, innerHeight - m.offsetHeight - 8)) + "px";
+  setTimeout(() => document.addEventListener("click", () => m.remove(), { once: true }));
+}
+async function alfHpTun(aktion, daten) {
+  try { await schicken("/api/ablauf/haltepunkt-" + aktion, daten); } catch (e) { toast(fehlerSatz(e), true); return; }
+  if (zustand.sicht === "ablauf") await sichtAblauf();
 }
 /* A2596 (Marcel F5478 A, Mockup D3335 aus A2574): der Begleiter auf jeder Seite – ersetzt den Begleiter, der nur im Projektweg stand.
    (1) Icon rechts unten, ohne Zahl. (2) Am PC eine Leiste rechts als eigene Spalte des Rahmens: sie schiebt den Inhalt zur Seite statt
