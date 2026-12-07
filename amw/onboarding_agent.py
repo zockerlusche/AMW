@@ -218,7 +218,7 @@ def _grunddaten_pruefen(daten):
 class Werkzeuge:
     """Zustand und Werkzeuge einer Sitzung. Nichts hier schreibt auf die Platte."""
 
-    def __init__(self, wurzel=None, felder=None, rolle="assistent", projekt=None, themen=None, plan=None):
+    def __init__(self, wurzel=None, felder=None, rolle="assistent", projekt=None, themen=None, plan=None, lesen=None):
         self.wurzel = os.path.realpath(wurzel) if wurzel else None     # nur hier wird gelesen (der Mensch nennt ihn)
         self.felder = {k: "" for k in FELDER} | dict(felder or {})
         self.vorschlaege = {}
@@ -228,7 +228,8 @@ class Werkzeuge:
         self.projekt = dict(projekt or {})
         self.themen = [dict(t) for t in themen or ()]                   # Stand beim Zug (der Dienst liest ihn aus der AMW)
         self.plan = dict(plan or {})                                    # A2529: Grob- und Feinplan beim Zug (der Dienst liest ihn)
-        self.auftraege = []                                             # A2342: Themen anlegen/ändern – der Dienst führt sie aus
+        self.lesen = dict(lesen or {})                                  # A2652: Fragen, Pakete, Themen … im Projekt der Seite (stelle_lesen)
+        self.auftraege = []                                           # A2342: Themen anlegen/ändern – der Dienst führt sie aus
         self.themen_vorschlag: dict | None = None                       # A2343: Themen mit Fundstellen (Vorschlag, nichts angelegt)
         self.arbeit: str | None = None                                  # A2343: Arbeitsordner der Sitzung (Skripte von skript_lesend)
 
@@ -243,6 +244,31 @@ class Werkzeuge:
     # --- A2529 (Marcel 14:53: „sehe Grobplan nicht“): Grob-/Feinplan lesen, Planer-Frage beantworten, „passt“ setzen ---------------
     def plan_lesen(self):
         return {"plan": self.plan}
+
+    # --- A2652 (Marcel 07.12. 14:45: „sehe die Frage nicht“): nur lesen – was die AMW beim Zug im Projekt der Seite geladen hat ---------
+    def _lesen(self, nr, art, vorsilbe):
+        k = "".join(str(nr or "").split()).upper()
+        if k.isdigit():
+            k = vorsilbe + k
+        d = self.lesen.get(k)
+        if not d and art == "thema":                 # ein Thema auch beim Namen
+            d = next((x for x in self.lesen.values() if x.get("art") == "thema" and str(x.get("name") or "").casefold() == str(nr or "").strip().casefold()), None)
+        if not d or d.get("art") != art:
+            return {"fehler": f"{k or '–'} liegt mir nicht vor – ich lese nur, was im Projekt dieser Seite an der Stelle oder in seiner "
+                              "Nachricht steht (offene Fragen immer). Nicht raten: sag ihm, dass du es nicht siehst."}
+        return d
+
+    def frage_lesen(self, nr):
+        return self._lesen(nr, "frage", "F")
+
+    def aufgabe_lesen(self, nr):
+        return self._lesen(nr, "aufgabe", "A")
+
+    def thema_lesen(self, nr):
+        return self._lesen(nr, "thema", "TH")
+
+    def meilenstein_lesen(self, nr):
+        return self._lesen(nr, "meilenstein", "M")
 
     def _wort(self, wort):
         wort = " ".join(str(wort or "").split())
@@ -659,7 +685,8 @@ WERKZEUGE = ("felder_lesen", "feld_vorschlagen", "bedienelement_anbieten", "frag
              "themen_vorschlagen", "skript_lesend")                                   # A2343: Skill „Bestand sichten“
 ERLAUBT = tuple(f"mcp__{SERVER}__{w}" for w in WERKZEUGE)
 WERKZEUGE_CO = ("projekt_lesen", "themen_lesen", "thema_anlegen", "thema_aendern", "hilfe",    # A2342: statt der Assistent-Werkzeuge
-                "plan_lesen", "planer_frage_beantworten", "meilenstein_passt")              # A2529: Grob-/Feinplan
+                "plan_lesen", "planer_frage_beantworten", "meilenstein_passt",              # A2529: Grob-/Feinplan
+                "frage_lesen", "aufgabe_lesen", "thema_lesen", "meilenstein_lesen")        # A2652: nur lesen, Projekt der Seite
 ERLAUBT_CO = tuple(f"mcp__{SERVER}__{w}" for w in WERKZEUGE_CO)
 
 
@@ -781,6 +808,15 @@ def server(w):
                     {"type": "object", "properties": {"fassung": {"type": "integer"}, "ms": {"type": "string"}, "wort": {"type": "string"}},
                      "required": ["fassung", "ms", "wort"]},
                     lambda a: w.meilenstein_passt(a.get("fassung"), a.get("ms"), a.get("wort"))),
+            *[eintrag(f"{art}_lesen", f"{was} lesen (nur lesen, im Projekt der Seite): {inhalt}. nr: {bsp}.",
+                      {"type": "object", "properties": {"nr": {"type": "string"}}, "required": ["nr"]},
+                      (lambda f: lambda a: f(a.get("nr")))(getattr(w, f"{art}_lesen")))
+              for art, was, inhalt, bsp in (
+                  ("frage", "Eine Frage an den Menschen oder den Lead", "Text, worum, Optionen, Empfehlung, Grund, Verlauf (Rückfragen, "
+                   "Nachträge, Antwort), offen oder beantwortet, Bezug A/M/TH", "z. B. F5490"),
+                  ("aufgabe", "Ein Paket", "Titel, Auftrag, Stand, Agent, worauf es wartet, Meilenstein, Themen", "z. B. A2652"),
+                  ("thema", "Ein Thema des Konzepts", "Name und jüngste Fassung", "z. B. TH179 oder der Name"),
+                  ("meilenstein", "Ein Meilenstein", "Titel, Ziel, Abnahme, Stand, Pakete", "z. B. M4"))],
             werkzeuge[-1],                           # hilfe
         ]
     return create_sdk_mcp_server(SERVER, tools=werkzeuge)
@@ -1518,9 +1554,11 @@ def stand_der_seite(stand):
     return aus or None
 
 
-def frage(con, pid, sid, text, laeufer=None, stand=None):
+def frage(con, pid, sid, text, laeufer=None, stand=None, stelle=None):
     """Der Mensch schreibt im Chat (oder klickt „?“). Ein Zug zur Zeit je Sitzung; Kosten zählen zusammen. stand (A2574): die
-    Stand-Zeilen der Seite – derselbe Stand, den der Mensch an den Schrittzeilen sieht; ohne sie rechnet der PC ihn selbst."""
+    Stand-Zeilen der Seite – derselbe Stand, den der Mensch an den Schrittzeilen sieht; ohne sie rechnet der PC ihn selbst.
+    stelle (A2652): wo er auf der Seite ist („Fragen › F5490 · CCswTL“) – ihr Inhalt aus der AMW geht vorn mit, die Lese-Werkzeuge
+    finden dazu, was er in seiner Nachricht nennt, und die offenen Fragen – alles im Projekt der Seite (pid)."""
     import threading
     from . import kern
     text = str(text or "").strip()
@@ -1556,6 +1594,14 @@ def frage(con, pid, sid, text, laeufer=None, stand=None):
                 stand = []
             if stand:
                 anfrage = "Stand im Projektweg:\n" + "\n".join(f"- {x}" for x in stand) + "\n\n" + anfrage
+            try:                                         # A2652: der Inhalt der Stelle, an der er ist – nicht raten, nicht einfügen lassen
+                ort = stelle_lesen(con, pid, stelle, *[x for x in stand or [] if str(x).startswith(STELLE_ZEILE)])
+                z["lesen"] = stelle_lesen(con, pid, text, offene=True) | ort
+            except Exception:                            # noqa: BLE001 – ohne ihn antwortet der Begleiter trotzdem (sagt, dass er es nicht sieht)
+                ort, z["lesen"] = {}, {}
+            if ort:
+                anfrage = (f"Inhalt der Stelle aus der AMW (Projekt dieser Seite) – das gilt, nicht raten:\n{stelle_text(ort)}\n\n"
+                           + anfrage)
         try:
             py = None if laeufer else _sdk_python(con, pid)
         except kern.AmwFehler:                           # A2406 (B6): einmal eine Meldung mit Lösung, nicht bei jedem Versuch
@@ -1742,6 +1788,168 @@ def wunsch_aufnehmen(con, pid, text, stelle=None):
                if lead else "Aufgenommen im Begleiter – das Projekt hat keinen Lead; der Punkt wartet hier auf dich."))
     kern.posten(con, pid, kern.ENTWICKLER if lead else "AMW", an, "auftrag" if lead else "info", " ".join(kurz.split()), text=satz)
     return {"an": an, "lead": bool(lead)}
+
+
+# --- A2652 (Marcel 07.12. 14:45 über TL #42463): der Begleiter liest die Stelle, an der der Mensch ist ----------------------------------
+# Kennungen wie in der Workbench (BG_MUSTER in 21-begleiter.js): F/A/M/L/TH mit Nummer, Agenten CC…; gelesen wird nur im Projekt der Seite.
+LESE_MUSTER = re.compile(r"\b(TH|[AFML])(\d+)(?!\d)|\b(CC[A-Za-z0-9]+)")
+STELLE_ZEILE = ("Stelle in der Workbench:", "Place in the workbench:")      # erste Stand-Zeile der Workbench (bg_stelle_zeile)
+LESE_HOECHSTENS = 12
+
+
+def _kurz(x, n):
+    x = str(x or "").strip()
+    return x if len(x) <= n else x[: n - 1] + "…"
+
+
+def _lies_frage(con, pid, n):
+    from . import themen
+    r = con.execute("SELECT * FROM frage WHERE id = ? AND projekt_id = ?", (n, pid)).fetchone()
+    if not r:
+        return None
+    try:
+        opt = [{"kenn": str(o.get("kenn") or ""), "text": str(o.get("text") or "")} for o in json.loads(r["optionen"] or "[]")]
+    except (ValueError, AttributeError):
+        opt = []
+    verlauf = [{"von": v["von"], "art": v["art"], "text": _kurz(v["text"], 600), "zeit_utc": v["zeit_utc"]} for v in con.execute(
+        "SELECT von, art, text, zeit_utc FROM frage_verlauf WHERE frage_id = ? ORDER BY id DESC LIMIT 12", (n,)).fetchall()[::-1]]
+    bezug = []
+    if r["aufgabe_id"]:
+        bezug.append(f"A{r['aufgabe_id']}")
+        m = con.execute("SELECT b.nr FROM aufgabe a JOIN bogen b ON b.id = a.bogen_id WHERE a.id = ?", (r["aufgabe_id"],)).fetchone()
+        if m:
+            bezug.append(f"M{m[0]}")
+        bezug += [f"TH{t}" for t in themen.verweise(con, pid, r["aufgabe_id"])]
+    return {"art": "frage", "nr": f"F{n}", "an": "Entwickler" if r["an"] == "entwickler" else "Lead", "von": r["von"],
+            "zeit_utc": r["zeit_utc"], "frage": r["kurz"], "worum": _kurz(r["worum"], 1500), "optionen": opt, "empfehlung": r["empfehlung"],
+            "grund": _kurz(r["grund"], 1000), "offen": r["status"] == "offen", "status": r["status"], "antwort": _kurz(r["antwort"], 1000),
+            "verlauf": verlauf, "bezug": bezug}
+
+
+def _lies_aufgabe(con, pid, n):
+    from . import themen
+    r = con.execute("SELECT a.*, b.nr AS ms FROM aufgabe a LEFT JOIN bogen b ON b.id = a.bogen_id WHERE a.id = ? AND a.projekt_id = ?",
+                    (n, pid)).fetchone()
+    if not r:
+        return None
+    try:
+        krit = [{"text": k.get("text"), "erfuellt": bool(k.get("erfuellt"))} for k in json.loads(r["kriterien"] or "[]")][:12]
+    except (ValueError, AttributeError):
+        krit = []
+    return {"art": "aufgabe", "nr": f"A{n}", "titel": r["titel"], "auftrag": _kurz(r["auftrag"], 2000), "status": r["status"],
+            "agent": r["agent"], "wartet_auf": r["wartet_auf"], "meilenstein": f"M{r['ms']}" if r["ms"] is not None else None,
+            "themen": [f"TH{t}" for t in themen.verweise(con, pid, n)], "beleg": r["beleg"], "kriterien": krit}
+
+
+def _lies_thema(con, pid, n):
+    from . import themen
+    r = con.execute("SELECT * FROM thema WHERE id = ? AND projekt_id = ?", (n, pid)).fetchone()
+    if not r:
+        return None
+    f = themen._fassung(con, n)
+    return {"art": "thema", "nr": f"TH{n}", "name": r["name"], "text": _kurz(f["text"] if f else "", 3000), "fassung": f["nr"] if f else 0}
+
+
+def _lies_meilenstein(con, pid, n):
+    r = con.execute("SELECT * FROM bogen WHERE projekt_id = ? AND nr = ? AND status <> 'verworfen' ORDER BY id DESC LIMIT 1",
+                    (pid, n)).fetchone()
+    if not r:
+        return None
+    pakete = [{"nr": f"A{a['id']}", "titel": a["titel"], "status": a["status"]} for a in con.execute(
+        "SELECT id, titel, status FROM aufgabe WHERE bogen_id = ? AND status <> 'verworfen' ORDER BY id LIMIT 40", (r["id"],))]
+    return {"art": "meilenstein", "nr": f"M{n}", "titel": r["titel"], "ziel": _kurz(r["ziel"], 1500), "abnahme": _kurz(r["abnahme"], 1000),
+            "status": r["status"], "pakete": pakete}
+
+
+def _lies_lauf(con, pid, n):
+    r = con.execute("SELECT * FROM lauf WHERE id = ? AND projekt_id = ?", (n, pid)).fetchone()
+    if not r:
+        return None
+    return {"art": "lauf", "nr": f"L{n}", "beschreibung": r["beschreibung"], "status": r["status"], "rc": r["rc"], "agent": r["agent"],
+            "aufgabe": f"A{r['aufgabe_id']}" if r["aufgabe_id"] else None, "start_utc": r["start_utc"], "ende_utc": r["ende_utc"]}
+
+
+def _lies_agent(con, pid, kennung):
+    r = con.execute("SELECT * FROM agent WHERE projekt_id = ? AND kennung = ? AND entfernt_utc IS NULL", (pid, kennung)).fetchone()
+    if not r:
+        return None
+    s = con.execute("SELECT taetigkeit, taetigkeit_utc FROM sitzung WHERE agent_id = ? ORDER BY id DESC LIMIT 1", (r["id"],)).fetchone()
+    pakete = [{"nr": f"A{a['id']}", "titel": a["titel"], "status": a["status"]} for a in con.execute(
+        "SELECT id, titel, status FROM aufgabe WHERE projekt_id = ? AND agent = ? AND status IN ('laeuft', 'wartet', 'blockiert')"
+        " AND einstufung = 'aktiv' ORDER BY (status = 'laeuft') DESC, rang, id LIMIT 8", (pid, kennung))]
+    return {"art": "agent", "nr": kennung, "rufname": r["rufname"], "rolle": r["rolle"], "fachgebiet": r["fachgebiet"],
+            "zustaendig": r["zustaendig"], "taetigkeit": s["taetigkeit"] if s else None, "taetigkeit_utc": s["taetigkeit_utc"] if s else None,
+            "pakete": pakete}
+
+
+_LESER = {"F": _lies_frage, "A": _lies_aufgabe, "TH": _lies_thema, "M": _lies_meilenstein, "L": _lies_lauf}
+
+
+def stelle_lesen(con, pid, *texte, offene=False):
+    """Was an den Kennungen in texte (Stelle, Stand-Zeile, seine Nachricht) in der AMW steht – nur im Projekt pid, höchstens 12.
+    offene: dazu die offenen Fragen des Projekts (jüngste zuerst, höchstens 20). {Kennung: Inhalt}; Unbekanntes fehlt."""
+    aus = {}
+    for text in texte:
+        for m in LESE_MUSTER.finditer(str(text or "")):
+            if len(aus) >= LESE_HOECHSTENS:
+                break
+            k = m.group(0)
+            if k in aus:
+                continue
+            d = _lies_agent(con, pid, m.group(3)) if m.group(3) else _LESER[m.group(1)](con, pid, int(m.group(2)))
+            if d:
+                aus[k] = d
+    if offene:
+        for (n,) in con.execute("SELECT id FROM frage WHERE projekt_id = ? AND status = 'offen' ORDER BY id DESC LIMIT 20", (pid,)).fetchall():
+            aus.setdefault(f"F{n}", _lies_frage(con, pid, n))
+    return aus
+
+
+def stelle_kennungen(con, pid, stelle) -> dict:
+    """A2652 (3): welche Kennungen der Stelle der Begleiter lesen kann – die Workbench bietet „F… erklären“ nur dann an, „Antwort
+    vorschlagen“ nur bei offenen Fragen."""
+    return {k: {"art": d["art"], **({"offen": d["offen"]} if d["art"] == "frage" else {})} for k, d in stelle_lesen(con, pid, stelle).items()}
+
+
+def stelle_text(lesen):
+    """Der Inhalt der Stelle als Text für den Zug (die Werkzeuge liefern dasselbe als Daten)."""
+    zeilen = []
+    for k, d in lesen.items():
+        art = d["art"]
+        if art == "frage":
+            zeilen.append(f"{k} ({'offen' if d['offen'] else d['status']}, an den {d['an']}, von {d['von']}): {d['frage']}")
+            if d.get("worum"):
+                zeilen.append(f"  Worum: {d['worum']}")
+            zeilen += [f"  Option {o['kenn']}: {o['text']}" for o in d["optionen"]]
+            if d.get("empfehlung"):
+                zeilen.append(f"  Empfehlung: {d['empfehlung']}" + (f" – Grund: {d['grund']}" if d.get("grund") else ""))
+            zeilen += [f"  Verlauf ({v['art']}, {v['von']}): {v['text']}" for v in d["verlauf"]]
+            if d.get("antwort"):
+                zeilen.append(f"  Antwort: {d['antwort']}")
+            if d.get("bezug"):
+                zeilen.append(f"  Bezug: {', '.join(d['bezug'])}")
+        elif art == "aufgabe":
+            zeilen.append(f"{k} (Paket, {d['status']}, {d.get('agent') or 'ohne Agent'}"
+                          + (f", {d['meilenstein']}" if d.get("meilenstein") else "") + f"): {d['titel']}")
+            if d.get("auftrag"):
+                zeilen.append(f"  Auftrag: {d['auftrag']}")
+            if d.get("wartet_auf"):
+                zeilen.append(f"  Wartet auf: {d['wartet_auf']}")
+        elif art == "thema":
+            zeilen.append(f"{k} (Thema, Fassung {d['fassung']}): {d['name']}")
+            if d.get("text"):
+                zeilen.append(f"  {d['text']}")
+        elif art == "meilenstein":
+            zeilen.append(f"{k} (Meilenstein, {d['status']}): {d['titel']}" + (f" – Ziel: {d['ziel']}" if d.get("ziel") else ""))
+            if d.get("pakete"):
+                zeilen.append("  Pakete: " + "; ".join(f"{p['nr']} {p['titel']} ({p['status']})" for p in d["pakete"][:15]))
+        elif art == "lauf":
+            zeilen.append(f"{k} (Lauf, {d['status']}" + (f", rc {d['rc']}" if d.get("rc") is not None else "") + f", {d['agent']}): {d['beschreibung']}")
+        elif art == "agent":
+            zeilen.append(f"{k} (Agent{', Lead' if d.get('rolle') == 'lead' else ''}): " + (d.get("taetigkeit") or "keine Tätigkeit gemeldet"))
+            if d.get("pakete"):
+                zeilen.append("  Pakete: " + "; ".join(f"{p['nr']} {p['titel']} ({p['status']})" for p in d["pakete"]))
+    return "\n".join(zeilen)
 
 
 def _co_von(con, npid):
@@ -1987,7 +2195,9 @@ def _api(con, pid, weg, daten):
         wahl = getippte_wahl(laden(sid), daten.get("text"))           # B21a: Nummer = Klick
         if wahl:
             return sicht(antwort(con, pid, sid, wahl))
-        return sicht(frage(con, pid, sid, daten.get("text"), stand=daten.get("stand")))   # A2574: Stand der Seite
+        return sicht(frage(con, pid, sid, daten.get("text"), stand=daten.get("stand"), stelle=daten.get("stelle")))   # A2574, A2652
+    if aktion == "stelle":                           # A2652 (3): welche Kennungen der Stelle der Begleiter lesen kann (Angebote nur dann)
+        return stelle_kennungen(con, pid, daten.get("stelle"))
     if aktion == "team":                                             # A2407: Team bestätigen (Vorschlag oder eigene Namen)
         z = laden(sid)
         team_setzen(z, daten)
@@ -2076,7 +2286,8 @@ def zug_rechnen(eingabe, gespraech=None):
     import asyncio
     import uuid
     z = eingabe["zustand"]
-    w = Werkzeuge(z.get("ordner"), z.get("felder"), z.get("rolle") or "assistent", z.get("projekt"), z.get("themen"), z.get("plan"))
+    w = Werkzeuge(z.get("ordner"), z.get("felder"), z.get("rolle") or "assistent", z.get("projekt"), z.get("themen"), z.get("plan"),
+                  z.get("lesen"))
     w.vorschlaege = dict(z.get("vorschlaege") or {})
     w.arbeit = eingabe.get("arbeit")                                    # A2343: Skripte von skript_lesend liegen hier
     w.themen_vorschlag = z.get("themen_vorschlag")

@@ -15,7 +15,7 @@ const bgBreiteGrenze = b => Math.round(Math.max(BG_MIN, Math.min(BG_MAX, innerWi
 
 function bgStart() {
   if (API || bgZ) return;
-  bgZ = { auf: bgLesen("amw-bg-auf", "0") === "1", breite: Number(bgLesen("amw-bg-breite", "360")) || 360, daten: null, denkt: null, wunsch: null, stelle: null };
+  bgZ = { auf: bgLesen("amw-bg-auf", "0") === "1", breite: Number(bgLesen("amw-bg-breite", "360")) || 360, daten: null, denkt: null, wunsch: null, stelle: null, kennungen: null };
   const icon = el("button", { id: "bg-icon", type: "button", class: "bg-icon", title: t("bg_icon_titel"), "aria-label": t("bg_icon_titel"), onclick: bgOeffnen }, "✦");
   const aside = el("aside", { id: "begleiter", class: "begleiter", "aria-label": t("pjw_bg_titel") });
   $(".rahmen").append(aside, icon);
@@ -23,7 +23,7 @@ function bgStart() {
   document.addEventListener("click", e => {
     const inhalt = $("#inhalt"); if (!inhalt || !inhalt.contains(e.target)) return;
     const s = bgStelleAus(e.target, inhalt); if (!s) return;
-    bgZ.stelle = { sicht: zustand.sicht, text: s }; if (bgZ.auf) bgZeichnen();
+    bgZ.stelle = { sicht: zustand.sicht, text: s }; if (bgZ.auf) { bgZeichnen(); bgKennungen(); }
   }, true);
   addEventListener("resize", () => bgBreite());
   bgBreite(); bgZeichnen();
@@ -55,7 +55,17 @@ function bgStelle() {                                /* nur die Stelle dieser Se
   return "";
 }
 const bgOrt = () => [bgSeitenName(), bgStelle()].filter(Boolean).join(" › ");
-const bgIds = (re) => (bgStelle().match(BG_MUSTER) || []).filter(x => re.test(x));
+/* A2652 (3): nur Kennungen, die der Begleiter im Projekt der Seite lesen kann – sonst kein „F… erklären“ (er sähe die Frage nicht) */
+const bgLesbar = k => { const z = bgZ.kennungen; return z && z.text === bgStelle() ? z.je[k] || null : null; };
+const bgIds = (re) => (bgStelle().match(BG_MUSTER) || []).filter(x => re.test(x) && bgLesbar(x));
+async function bgKennungen() {
+  const s = bgStelle();
+  if (!(s.match(BG_MUSTER) || []).length) { bgZ.kennungen = { text: s, je: {} }; return; }
+  let je = {};
+  try { je = await schicken("/api/onboarding/stelle", { stelle: s }) || {}; } catch (e) { je = {}; }
+  bgZ.kennungen = { text: s, je };
+  if (bgZ.auf && s === bgStelle()) bgZeichnen();
+}
 
 /* Vorschläge je Seite und Stelle (2–3, der erste empfohlen): eine Frage an den Begleiter – „Thema ergänzen“ öffnet den Wunsch */
 function bgVorschlaege() {
@@ -68,7 +78,7 @@ function bgVorschlaege() {
     if (pwDich("abschluss") > 1) aus.push(v("abnahmen"));
     aus.push(v("naechstes"), v("ueberblick"));
   } else if (b === "fuerdich") {
-    if (f) aus.push(v("frage", f), v("antwort")); aus.push(v("fragen"), v("ueberblick"));
+    if (f) aus.push(v("frage", f)); if (f && bgLesbar(f).offen) aus.push(v("antwort")); aus.push(v("fragen"), v("ueberblick"));
   } else if (b === "ablauf") {
     if (a) aus.push(v("halt", a)); aus.push(v("reihenfolge"), v("naechstes"));
   } else if (b === "wissen") {
@@ -84,14 +94,14 @@ function bgVorschlaege() {
   return aus.filter(x => !gesehen.has(x.titel) && gesehen.add(x.titel)).slice(0, 3).map((x, i) => ({ ...x, nr: String(i + 1), empfohlen: i === 0 }));
 }
 
-function bgOeffnen() { if (!bgZ) return; bgZ.auf = true; bgMerken("amw-bg-auf", 1); bgBreite(); bgZeichnen(); bgLaden(); }
+function bgOeffnen() { if (!bgZ) return; bgZ.auf = true; bgMerken("amw-bg-auf", 1); bgBreite(); bgZeichnen(); bgLaden(); bgKennungen(); }
 function bgZu() { bgZ.auf = false; bgZ.wunsch = null; bgMerken("amw-bg-auf", 0); bgBreite(); bgZeichnen(); }
 function bgBreite() {
   const r = $(".rahmen"); if (!r || !bgZ) return;
   r.classList.toggle("bg-auf", bgZ.auf);
   r.style.setProperty("--bg-breite", bgBreiteGrenze(bgZ.breite) + "px");
 }
-function bgSeite() { if (bgZ?.auf) { bgZeichnen(); bgLaden(); } }      /* zeige(): andere Seite – Ort, Vorschläge und Stand neu */
+function bgSeite() { if (bgZ?.auf) { bgZeichnen(); bgLaden(); bgKennungen(); } }      /* zeige(): andere Seite – Ort, Vorschläge und Stand neu */
 async function bgLaden() {
   try { const r = await fetch(ziel("/api/begleiter")); if (!r.ok) return; bgZ.daten = await r.json(); } catch (e) { return; }
   bgZeichnen();
@@ -104,7 +114,7 @@ async function bgFrage(text) {
   bgZ.denkt = text; bgZeichnen();
   try {
     if (!b.sitzung) b.sitzung = await schicken("/api/onboarding/begleiter-anlegen", {});   /* A2520 (5): im Bestand erst mit dem ersten Satz */
-    await schicken("/api/onboarding/frage", { id: b.sitzung.id, text, stand: bgStand() });
+    await schicken("/api/onboarding/frage", { id: b.sitzung.id, text, stand: bgStand(), stelle: bgOrt() });   /* A2652: ihr Inhalt geht mit */
   } catch (e) { toast(fehlerSatz(e), true); }
   bgZ.denkt = null; await bgLaden();
 }
