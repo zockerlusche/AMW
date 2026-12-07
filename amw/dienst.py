@@ -592,10 +592,10 @@ class Dienst:
                 log.info("Wochenlimit-Halt: %s", e)
         except Exception as e:
             log.warning("Wochenlimit-Halt: %s: %s", type(e).__name__, e)
-        try:                                                                 # A2094: Handgriffe „früher/später“ enden; A2096: Prüfpunkte
-            from . import paket_schieben, zwischenpruefung                   # (A2566: die Handordnung ist Ablauf-Ordnung, endet nur durch Verwerfen)
+        try:                                                                 # A2096: Prüfpunkte (A2566/A2669: Handordnung und
+            from . import zwischenpruefung                                   # „früher/später“ sind Ablauf-Ordnung, enden nur durch Verwerfen)
             for (pid_,) in self.con.execute("SELECT id FROM projekt").fetchall():
-                for e in paket_schieben.abgelaufen(self.con, pid_) + zwischenpruefung.nachziehen(self.con, pid_):
+                for e in zwischenpruefung.nachziehen(self.con, pid_):
                     log.info("Reihenfolge: %s", e)
         except Exception as e:
             log.warning("Reihenfolge: %s: %s", type(e).__name__, e)

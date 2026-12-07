@@ -1133,7 +1133,7 @@ def cmd_aufgabe(a, con):
             if r["vorher"].get(bid) != p50:
                 print(f"  {meilensteine.name(con, bid)} P50 {r['vorher'].get(bid)} → {p50}")
         return
-    if a.aktion in ("schieben", "frueher", "spaeter"):    # A2094: innerhalb des Meilensteins, mit dem Nachbarn
+    if a.aktion in ("schieben", "frueher", "spaeter"):    # A2094/A2669: mit dem Nachbarchip im Ablauf (Ablauf-Ordnung)
         from . import paket_schieben
         if not a.id:
             raise kern.AmwFehler("amw aufgabe schieben <nr> (zeigt, was geht) | frueher <nr> --grund … | spaeter <nr> --grund …")

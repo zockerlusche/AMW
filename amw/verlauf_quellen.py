@@ -244,21 +244,22 @@ def _eingriffe(con, pid):
     """A2094: Paket früher/später – wer, was, warum; ein Handgriff, der endet, ohne erfüllt zu sein (ersetzt: der neue steht da)."""
     from . import paket_schieben
     zeilen = _neueste(con, "SELECT e.id, e.zeit_utc, e.von, e.art, e.text, e.aufgabe_id, e.bogen_id, b.nr FROM plan_ereignis e"
-                           " JOIN bogen b ON b.id = e.bogen_id WHERE e.projekt_id = ? AND e.art IN (?, ?) ORDER BY e.id DESC",
+                           " LEFT JOIN bogen b ON b.id = e.bogen_id WHERE e.projekt_id = ? AND e.art IN (?, ?) ORDER BY e.id DESC",
                       (pid, paket_schieben.ART, paket_schieben.ENDE))
     titel = {r["id"]: r["titel"] for r in con.execute("SELECT id, titel FROM aufgabe WHERE projekt_id = ?", (pid,))} if zeilen else {}
     aus = []
     for r in zeilen:
         d, t = _json(r["text"]), titel.get(r["aufgabe_id"], "?")
+        m = f"M{r['nr']}: " if r["nr"] is not None else ""          # A2669: auch ohne und über Meilensteine
         if r["art"] == paket_schieben.ART:
             frueher = d.get("richtung") == "frueher"
             nachbar = titel.get(d.get("nach") if frueher else d.get("vor"), "?")
-            text = f"M{r['nr']}: „{t}“ {'früher, vor' if frueher else 'später, hinter'} „{nachbar}“" + (f" – {d['grund']}" if d.get("grund") else "")
+            text = f"{m}„{t}“ {'früher, vor' if frueher else 'später, hinter'} „{nachbar}“" + (f" – {d['grund']}" if d.get("grund") else "")
             aus.append(_eintrag("schieben", r["id"], r["zeit_utc"], _rolle(r["von"]), r["von"], "schieben", "umsetzung", r["bogen_id"], None,
                                 text=text, aufgabe=r["aufgabe_id"]))
         elif d.get("art") not in ("erfuellt", "ersetzt"):
             aus.append(_eintrag("schieben_ende", r["id"], r["zeit_utc"], _rolle(r["von"]), r["von"], "schieben_ende", "umsetzung", r["bogen_id"], None,
-                                text=f"M{r['nr']}: Verschiebung von „{t}“ gilt nicht mehr – {d.get('grund') or '?'}", aufgabe=r["aufgabe_id"]))
+                                text=f"{m}Verschiebung von „{t}“ gilt nicht mehr – {d.get('grund') or '?'}", aufgabe=r["aufgabe_id"]))
     return aus
 
 

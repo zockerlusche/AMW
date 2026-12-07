@@ -598,10 +598,10 @@ def naechster(con, pid, von, nehmen=False):
     from . import arbeitspaket, buendel_nachfolger, delta_halt, herausnehmen, wartegrund   # A2095, A2148, A2318
     if t := herausnehmen.sperrtext(con, pid, von):
         raise kern.AmwFehler(t)
-    from . import paket_schieben, reihenfolge            # A2094: dieselbe Auswahl, Handgriffe „früher/später“ gelten auch hier
+    from . import reihenfolge                            # A2669: dieselbe Auswahl, die Ablauf-Ordnung gilt auch hier
     with db.schreiben(con) if nehmen else _nichts():
         merkmale = kern.merkmale(con, pid)               # A2562: Prio wie in reihenfolge.berechnen – sofort zuerst, irgendwann zuletzt
-        for a in paket_schieben.nachziehen(con, pid, sorted(con.execute(
+        for a in reihenfolge.nachziehen(con, pid, sorted(con.execute(
                 "SELECT a.* FROM aufgabe a LEFT JOIN bogen b ON b.id = a.bogen_id WHERE a.projekt_id = ? AND a.status = 'wartet'"
                 " AND a.einstufung IN ('aktiv', 'keine_prio') AND (a.agent = ? OR a.agent IS NULL OR a.agent = '')"
                 " AND (b.id IS NULL OR b.status = 'aktiv')"

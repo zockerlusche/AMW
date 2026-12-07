@@ -1643,7 +1643,8 @@ def merkmal_setzen(con, pid, von, aid, erledigung=None, prio=None):
 
 def merkmale(con, pid):
     """Art und Prio aller Aufgaben eines Projekts in EINER Abfrage: {aid: {"erledigung": bool, "prio": …}} – nur Aufgaben mit einem
-    Ereignis; fehlt eine, gilt MERKMAL_VORGABE. Ein späterer Handgriff „früher/später“ (paket_schieben) beendet die Prio."""
+    Ereignis; fehlt eine, gilt MERKMAL_VORGABE. Ein späterer Handgriff „früher/später“ (paket_schieben, seit A2669 Befehlsform der
+    Ablauf-Ordnung) beendet die Prio."""
     aus = {}
     for r in con.execute("SELECT aufgabe_id, art, text FROM plan_ereignis WHERE projekt_id = ? AND aufgabe_id IS NOT NULL"
                          " AND art IN (?, ?, 'paket_schieben') ORDER BY id", (pid, ART_AUFGABE, ART_PRIO)):

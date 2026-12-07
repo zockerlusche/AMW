@@ -16,8 +16,8 @@ Reihenfolge (berechnen):
 1. aktiver Meilenstein vor geplantem vor „ohne Meilenstein“, dann nach Nummer des Meilensteins,
 2. was läuft vor startklar vor wartend (startklar = wartet ohne offenen Wartegrund und ohne offenen Vorgänger),
 3. längerer Rest-Pfad zuerst – kritischer Pfad über die Abhängigkeiten „nach“ (Summe der Dauern bis zum Ende),
-4. Rang (nur noch Gleichstand-Brecher), dann Nummer,
-5. zuletzt die Handgriffe „Paket früher/später“ (A2094, paket_schieben), nur innerhalb eines Meilensteins.
+4. Rang (nur noch Gleichstand-Brecher), dann Nummer.
+„Paket früher/später“ (paket_schieben) schreibt seit A2669 die Ablauf-Ordnung (0b) – über Meilensteine hinweg.
 „nie gleichzeitig“ und „gleiche Ressource“ rechnet die Reihenfolge nicht – das bleibt bei Disponent und Lauf-Schlange.
 
 Handordnung (A2566, TH180 Offene Punkte 1): eine Quelle – die Ablauf-Ordnung. `amw liste ordnen <Agent> A… --grund …`, `liste
@@ -144,17 +144,18 @@ def _berechnen(con, pid):
                                     "dauer_h": d[a["id"]][0], "quelle": d[a["id"]][1], "rest_h": rest[a["id"]], "zustand": zustand,
                                     **({"ablauf_zeile": zeile_von[a["id"]]} if a["id"] in stellen and zustand != "laeuft" else {})}))
     zeilen.sort(key=lambda x: x[0])
-    from . import paket_schieben                         # A2094: Handgriffe „früher/später“, nur innerhalb eines Meilensteins
+    from . import paket_schieben                         # A2669: der letzte Handgriff „früher/später“ steht in der Ordnung
+    o = ordnung(con, pid) if stellen else None
     aus = []
-    for i, z in enumerate(paket_schieben.anwenden(con, pid, [z for _, z in zeilen]), 1):
+    for i, z in enumerate((z for _, z in zeilen), 1):
         z["platz"] = i
         z["grund"] = (f"{'läuft' if z['zustand'] == 'laeuft' else z['zustand']} · Rest-Pfad {z['rest_h']:g} h"
                       f" · {z['dauer_h']:g} h {z['quelle']}")
         if z.get("ablauf_zeile"):
             z["grund"] += f" · Ablauf von Hand (Zeile {z['ablauf_zeile']})"
-        if z.get("hand"):
-            wer = kern.entwickler_name(con, pid) if z["hand"]["von"] == kern.ENTWICKLER else z["hand"]["von"]
-            z["grund"] += f" · von Hand {paket_schieben.WORT.get(z['hand']['richtung'], '')} ({wer}" + (f": {z['hand']['grund']}" if z["hand"]["grund"] else "") + ")"
+        if o and o.get("aufgabe") == z["aid"] and o.get("richtung") in paket_schieben.WORT:
+            wer = kern.entwickler_name(con, pid) if o["von"] == kern.ENTWICKLER else o["von"]
+            z["grund"] += f" · von Hand {paket_schieben.WORT[o['richtung']]} ({wer}" + (f": {o['grund']}" if o["grund"] else "") + ")"
         aus.append(z)
     return aus
 
@@ -187,7 +188,8 @@ ORDNUNG_ENDE = "ablauf_ordnung_ende"
 
 
 def ordnung(con, pid):
-    """Die geltende Ablauf-Ordnung {"zeilen": [[aid]], "von", "grund", "zeit_utc"} oder None. Sie gilt, bis „Verwerfen“ sie beendet (ORDNUNG_ENDE)
+    """Die geltende Ablauf-Ordnung {"zeilen": [[aid]], "von", "grund", "zeit_utc", "aufgabe", "richtung"} oder None (aufgabe/richtung:
+    gesetzt von „früher/später“, A2669). Sie gilt, bis „Verwerfen“ sie beendet (ORDNUNG_ENDE)
     oder eine neue sie ersetzt; fertige und verworfene Pakete fallen beim Lesen der Rechnung heraus (sie sind nicht mehr offen)."""
     r = con.execute("SELECT von, art, text, zeit_utc FROM plan_ereignis WHERE projekt_id = ? AND art IN (?, ?) ORDER BY id DESC LIMIT 1",
                     (pid, ORDNUNG, ORDNUNG_ENDE)).fetchone()
@@ -198,7 +200,24 @@ def ordnung(con, pid):
         zeilen = [[int(x) for x in z] for z in d.get("zeilen") or [] if isinstance(z, list)]
     except (ValueError, TypeError, AttributeError):
         return None
-    return {"zeilen": [z for z in zeilen if z], "von": r["von"], "grund": d.get("grund") or None, "zeit_utc": r["zeit_utc"]}
+    return {"zeilen": [z for z in zeilen if z], "von": r["von"], "grund": d.get("grund") or None, "zeit_utc": r["zeit_utc"],
+            "aufgabe": d.get("aufgabe"), "richtung": d.get("richtung")}
+
+
+def nachziehen(con, pid, zeilen):
+    """A2669 (statt der Paare aus A2094): für Weckruf und „schritt naechster“ – dieselbe Auswahl (Zeilen mit id, status); nur Pakete der
+    Ablauf-Ordnung (nicht laufend, nicht Prio „sofort“) tauschen untereinander die Plätze, in der Folge der Ordnung. Sonst unverändert."""
+    o = ordnung(con, pid) if len(zeilen) > 1 else None
+    if not o:
+        return zeilen
+    stelle = {a: n for n, a in enumerate(a for z in o["zeilen"] for a in z)}
+    merk = kern.merkmale(con, pid)
+    plaetze = [i for i, z in enumerate(zeilen) if z["id"] in stelle and z["status"] != "laeuft"
+               and merk.get(z["id"], kern.MERKMAL_VORGABE)["prio"] != "sofort"]
+    aus = list(zeilen)
+    for i, z in zip(plaetze, sorted((zeilen[i] for i in plaetze), key=lambda z: stelle[z["id"]])):
+        aus[i] = z
+    return aus
 
 
 # --- Handordnung (A2566): Liste eines Agenten → Ablauf-Ordnung ----------------------------------------------------------------
