@@ -508,6 +508,14 @@ def _ausfuehren(con, pid, weg, daten, kanal="seite", speicher=None):
             return {"probe": push.probe(daten.get("anbieter") or None)}
         except kern.AmwFehler as e:
             raise Ungueltig(str(e)) from None
+    if weg.startswith("/api/ablauf/haltepunkt-"):     # A2568: Haltepunkte im Ablauf – nur am PC (wie die Reihenfolge)
+        if kanal != "seite":
+            raise Ungueltig("Haltepunkte setzt du in der Workbench am PC")
+        from . import ablauf_api, haltepunkte
+        try:
+            return ablauf_api.haltepunkt(con, pid, weg.rsplit("-", 1)[-1], daten)
+        except (haltepunkte.HaltepunktFehler, kern.AmwFehler) as e:
+            raise Ungueltig(str(e)) from None
     if weg == "/api/pause":                          # A2042: Pause für alles – an (mit Ende) oder aus; wie Halt: PC oder Online-Seite
         if kanal not in ("seite", "netz"):
             raise Ungueltig("Die Pause gibt es nur in der Workbench am PC oder auf der Online-Seite")

@@ -3793,5 +3793,20 @@
   "bg_v_lauf": "Why did {x} fail?",
   "bg_f_lauf": "the cause in two sentences",
   "bg_v_einst": "What does this do?",
-  "bg_f_einst": "what changes, what it costs"
+  "bg_f_einst": "what changes, what it costs",
+  "alf_hp_nach_paket": "after this package",
+  "alf_hp_menue_chip": "only after {x} – the others carry on",
+  "alf_hp_stopp": "Stop",
+  "alf_hp_pruefpunkt": "Checkpoint",
+  "alf_hp_backup": "Backup",
+  "alf_hp_volltest": "Full test now",
+  "alf_hp_pause": "Pause",
+  "alf_hp_bis": "until {x}",
+  "alf_hp_weiter": "Continue",
+  "alf_hp_weg": "Remove stop point",
+  "alf_hp_schon": "already set",
+  "alf_hp_rot": "red",
+  "alf_hp_laeuft": "running",
+  "alf_hp_wartet": "waiting for you",
+  "alf_hp_zeile": "row {n}"
 }

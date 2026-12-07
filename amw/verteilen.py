@@ -233,6 +233,18 @@ def haltepunkt_gruende(con, pid):
     return haltepunkte.wartegruende(haltepunkt_weg(con, pid, ereignisse), ereignisse, fertig)
 
 
+def haltepunkt_wirken(con, pid):
+    """A2568 (Lead aus A2561): erreichte Haltepunkte mit Wirkung tun ihre Arbeit – je Runde und Projekt aus runde(); der Volltest
+    rechnet in einem eigenen Faden mit dem Pfad dieser Datenbank (die Runde wartet nie). Ohne Haltepunkte rechnet nichts."""
+    from . import haltepunkte
+    ereignisse = haltepunkte.lesen(con, pid)
+    if not any(e["art"] == haltepunkte.ART for e in ereignisse):
+        return []
+    fertig = {r[0] for r in con.execute("SELECT id FROM aufgabe WHERE projekt_id = ? AND status = 'fertig'", (pid,))}
+    pfad = next((r[2] for r in con.execute("PRAGMA database_list") if r[1] == "main"), None) or None
+    return [f"Projekt {pid}: {z}" for z in haltepunkte.wirken(con, pid, haltepunkt_weg(con, pid, ereignisse), fertig, pfad=pfad)]
+
+
 def _haelt(gruende, aid, schritt):
     """Text des vordersten Haltepunkts, der den Schritt hält (start: nur Stopp; live: Stopp und Prüfpunkt), sonst None."""
     return next((g["text"] for g in gruende.get(aid, []) if schritt == "live" or g["schritt"] == "start"), None)
@@ -694,6 +706,10 @@ def runde(con, jetzt=None):
         aus += ruhig(con, p["id"], jetzt)                                # A2160
         aus += herausnehmen.nachziehen(con, p["id"])                     # A2095
         aus += buendel_nachfolger.abgleichen(con, p["id"], jetzt)        # A2148: Basis im Bündel nachhalten
+        try:                                                             # A2568: Haltepunkte mit Wirkung (Backup, Volltest, Pause)
+            aus += haltepunkt_wirken(con, p["id"])
+        except Exception as e:                                           # noqa: BLE001 – Verteilen läuft trotzdem
+            aus.append(f"Projekt {p['id']}: Haltepunkte: {type(e).__name__}: {e}")
         aus += verteilen(con, p["id"])
     from . import leadaufgaben
     aus += leadaufgaben.runde(con)                                       # A2170: Lead-Aufgaben nacheinander zuteilen

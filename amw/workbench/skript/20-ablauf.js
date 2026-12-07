@@ -56,10 +56,12 @@ function alfInhalt(d) {
         el("span", { class: "alf-version", title: zeit(z.zeit_utc) }, z.version, el("small", {}, alfUhr(z.zeit_utc))),
         ...z.pakete.map(c => alfChip(c, "gelaufen"))))));
   }
+  const vorne = alfHpVorne(d);                                                  /* A2568: Haltepunkte ohne sichtbaren Chip stehen vorne */
+  if (vorne.length) teile.push(el("div", { class: "alf-halt" }, el("span", { class: "alf-halt-lbl" }, "⏸"), ...vorne.map(h => alfHpZeile(h, true))));
   if ((d.laeuft || []).length)
-    teile.push(alfZone("laeuft", t("alf_laeuft")), el("div", { class: "alf-zeile" }, ...d.laeuft.map(c => alfChip(c, "laeuft"))));
+    teile.push(alfZone("laeuft", t("alf_laeuft")), el("div", { class: "alf-zeile" }, ...d.laeuft.map(c => alfStapel(c, "laeuft", d))));
   if ((d.offen || []).length)
-    teile.push(alfZone("offen", t("alf_offen")), ...d.offen.map(z => el("div", { class: "alf-zeile" }, ...z.map(c => alfChip(c, "offen")))));
+    teile.push(alfZone("offen", t("alf_offen")), ...d.offen.map(z => el("div", { class: "alf-zeile" }, ...z.map(c => alfStapel(c, "offen", d)))));
   return teile;
 }
 async function sichtAblauf() {
@@ -101,4 +103,48 @@ async function alfFenster(aid) {
     block(t("au_pruefungen", { n: (a.pruefungen || []).length }), (a.pruefungen || []).slice(-3).map(p => el("div", { class: "au-zeile" },
       `P${p.id} · ${p.ergebnis}` + (p.ergebnis_utc ? ` · ${zeit(p.ergebnis_utc)}` : "")))),
     el("a", { class: "verweis", onclick: () => aufgabeDialog(aid) }, t("uk_ansehen"))].filter(Boolean));
+}
+/* A2568 (TH180 Teil 3, Mockup D2813): Haltepunkte ohne Wortprosa – ＋ am Chip (danach: Stopp oder Prüfpunkt), darunter „↳ Stopp“ mit ✕
+   (entfernt einen, der noch nichts tut) bzw. „Weiter“ am erreichten. Die Regeln rechnet die AMW (haltepunkte.py); ein Verstoß kommt als
+   Meldung. Nur am PC (wie die Reihenfolge) – online nur ansehen. Daten: /api/ablauf „haltepunkte“ (die noch etwas halten). */
+const ALF_HP_CHIP = ["stopp", "pruefpunkt"];
+const alfHpAm = (d, aid) => (d.haltepunkte || []).filter(h => h.stelle[0] === "paket" && h.stelle[1] === aid);
+function alfHpVorne(d) {
+  const sichtbar = new Set([...(d.laeuft || []), ...(d.offen || []).flat()].map(c => c.aid));
+  return (d.haltepunkte || []).filter(h => h.stelle[0] !== "paket" || !sichtbar.has(h.stelle[1]));
+}
+const alfBis = b => /^\d{4}-\d\d-\d\dT/.test(b || "") ? alfUhr(b) : b || "";
+function alfHpZeile(h, mitStelle) {
+  const erreicht = h.zustand === "erreicht" || h.zustand === "rot";
+  const lage = h.zustand === "rot" ? t("alf_hp_rot") : h.ergebnis === "laeuft" ? t("alf_hp_laeuft") : h.zustand === "erreicht" ? t("alf_hp_wartet") : "";
+  const wo = h.stelle[0] === "paket" ? kennung("A", h.stelle[1]) : t("alf_hp_zeile", { n: h.stelle[1] });
+  const name = t("alf_hp_" + h.art) + (h.art === "pause" && h.bis ? " " + t("alf_hp_bis", { x: alfBis(h.bis) }) : "");
+  return el("div", { class: `alf-hp ${h.zustand}`, "data-hp": h.id },
+    el("span", { class: "alf-hp-name" }, (mitStelle ? wo + " " : "") + "↳ " + name),
+    lage ? el("span", { class: "alf-hp-zustand" }, lage) : null,
+    !API && erreicht ? el("button", { type: "button", class: "klein-knopf alf-hp-weiter", onclick: e => { e.stopPropagation(); alfHpTun("weiter", { id: h.id }); } }, t("alf_hp_weiter")) : null,
+    !API && !erreicht ? el("button", { type: "button", class: "alf-hp-x", title: t("alf_hp_weg"), "aria-label": t("alf_hp_weg"),
+      onclick: e => { e.stopPropagation(); alfHpTun("entfernen", { id: h.id }); } }, "✕") : null);
+}
+function alfStapel(c, zone, d) {
+  const hp = alfHpAm(d, c.aid), schon = hp.map(h => h.art);
+  return el("div", { class: "alf-stapel", "data-aid": c.aid }, alfChip(c, zone), ...hp.map(h => alfHpZeile(h, false)),
+    !API && ALF_HP_CHIP.some(a => !schon.includes(a)) ? el("button", { type: "button", class: "alf-plus", title: t("alf_hp_nach_paket"), "aria-label": t("alf_hp_nach_paket"),
+      onclick: e => alfMenue(e, ALF_HP_CHIP, schon, art => alfHpTun("setzen", { nach: { paket: c.aid }, art }), t("alf_hp_menue_chip", { x: kennung("A", c.aid) })) }, "＋") : null);
+}
+function alfMenue(e, arten, schon, wahl, titel) {
+  e.stopPropagation();
+  document.querySelector(".alf-menue")?.remove();
+  const m = el("div", { class: "alf-menue", role: "menu" }, el("small", {}, titel),
+    ...arten.map(a => el("button", { type: "button", role: "menuitem", class: "alf-menue-p" + (schon.includes(a) ? " aus" : ""), "data-art": a, disabled: schon.includes(a),
+      onclick: ev => { ev.stopPropagation(); m.remove(); wahl(a); } }, t("alf_hp_" + a) + (schon.includes(a) ? " · " + t("alf_hp_schon") : ""))));
+  document.body.append(m);
+  const r = e.currentTarget.getBoundingClientRect();
+  m.style.left = Math.max(8, Math.min(r.left, innerWidth - 248)) + "px";
+  m.style.top = Math.max(8, Math.min(r.bottom + 4, innerHeight - m.offsetHeight - 8)) + "px";
+  setTimeout(() => document.addEventListener("click", () => m.remove(), { once: true }));
+}
+async function alfHpTun(aktion, daten) {
+  try { await schicken("/api/ablauf/haltepunkt-" + aktion, daten); } catch (e) { toast(fehlerSatz(e), true); return; }
+  if (zustand.sicht === "ablauf") await sichtAblauf();
 }

@@ -9,8 +9,8 @@ Drei Zonen von oben nach unten, je Zone Zeilen, je Zeile Chips (ein Chip = ein P
   Reihenfolge ihres Starts.
 Dazu der Kopf: Agenten, Headless-Plätze, freie Kerne, Läufe anderer Projekte.
 
-Nur Rechnung aus Daten, die es schon gibt (zeitplan, reihenfolge, release, pruefung, lauf). Ordnen, Haltepunkte und Speichern
-kommen mit den späteren Schnitten (P2–P4) dazu.
+Nur Rechnung aus Daten, die es schon gibt (zeitplan, reihenfolge, release, pruefung, lauf). Ordnen und Speichern kommen mit
+den späteren Schnitten dazu; A2568: Haltepunkte (haltepunkte_der_ansicht, haltepunkt).
 """
 import json
 import re
@@ -153,4 +153,46 @@ def ansicht(con, pid, jetzt=None):
             zeilen.append(je[schluessel])
         je[schluessel].append(chip(x["aid"]))
     return {"jetzt": plan["jetzt"], "kopf": _kopf(con, pid, plan), "gelaufen": gelaufen(con, pid),
-            "laeuft": [chip(i, stufe=stufe.get(i, "programmiert")) for i in ids_l], "offen": zeilen}
+            "laeuft": [chip(i, stufe=stufe.get(i, "programmiert")) for i in ids_l], "offen": zeilen,
+            "haltepunkte": haltepunkte_der_ansicht(con, pid)}
+
+
+# --- A2568 (TH180 Teil 3, Mockup D2813): Haltepunkte in der Ansicht – ＋ am Chip, ✕ zum Entfernen, Weiter am erreichten ----------------
+
+def haltepunkte_der_ansicht(con, pid):
+    """Die Haltepunkte, die noch etwas halten (aktiv, erreicht, rot): [{"id", "art", "stelle": [paket|zeile, wert], "zustand", "bis",
+    "ergebnis"}] – Gelaufene und Entfernte fehlen. Leer ohne Haltepunkte (dann rechnet nichts)."""
+    from . import haltepunkte, verteilen
+    ereignisse = haltepunkte.lesen(con, pid)
+    if not any(e["art"] == haltepunkte.ART for e in ereignisse):
+        return []
+    fertig = {r[0] for r in con.execute("SELECT id FROM aufgabe WHERE projekt_id = ? AND status = 'fertig'", (pid,))}
+    aus = []
+    for h in haltepunkte.zustaende(verteilen.haltepunkt_weg(con, pid, ereignisse), ereignisse, fertig):
+        if h["zustand"] not in (haltepunkte.AKTIV, haltepunkte.ERREICHT, haltepunkte.ROT):
+            continue
+        w = h.get("wirkung") or {}
+        aus.append({"id": h["id"], "art": h["art"], "stelle": list(h["stelle"]), "zustand": h["zustand"],
+                    "bis": w.get("bis") or h.get("bis"), "ergebnis": w.get("ergebnis")})
+    return aus
+
+
+def haltepunkt(con, pid, aktion, daten):
+    """Aktionen der Seite (der Mensch am PC): setzen {nach, art, bis?} | entfernen {id} | weiter {id}. Die Regeln aus haltepunkte.py
+    gelten (HaltepunktFehler)."""
+    from . import db, haltepunkte, kern, verteilen
+    if aktion == "setzen":
+        fertig = {r[0] for r in con.execute("SELECT id FROM aufgabe WHERE projekt_id = ? AND status = 'fertig'", (pid,))}
+        with db.schreiben(con):
+            return haltepunkte.setzen(con, pid, verteilen.haltepunkt_weg(con, pid), daten.get("nach"), daten.get("art"), kern.ENTWICKLER,
+                                      fertig, daten.get("bis") or None)
+    try:
+        hid = int(daten.get("id"))
+    except (TypeError, ValueError):
+        raise haltepunkte.HaltepunktFehler("id fehlt") from None
+    if aktion == "entfernen":
+        with db.schreiben(con):
+            return {"id": haltepunkte.entfernen(con, pid, hid, kern.ENTWICKLER)}
+    if aktion == "weiter":                           # ohne eigene Transaktion: eine Pause endet über pause.aus (schreibt selbst)
+        return {"id": haltepunkte.weiter(con, pid, hid, kern.ENTWICKLER, "mensch")}
+    raise LookupError(aktion)

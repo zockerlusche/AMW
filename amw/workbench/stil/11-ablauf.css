@@ -40,7 +40,35 @@
   border-right-color: color-mix(in srgb, var(--bernstein) 55%, var(--linie)); border-bottom-color: color-mix(in srgb, var(--bernstein) 55%, var(--linie)); }
 .alf-chip.laeuft .alf-b { color: var(--bernstein); }
 .alf-mehr { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+/* A2568 (Mockup D2813): Haltepunkte – am Chip darunter „↳ Stopp“ mit ✕ / Weiter, ＋ klein daneben; ohne Chip vorne gestrichelt */
+.alf-stapel { flex: 0 1 214px; width: 214px; min-width: 0; display: flex; flex-direction: column; gap: 3px; position: relative; }
+.alf-stapel > .alf-chip { width: 100%; flex: none; }
+.alf-plus { position: absolute; top: 4px; right: -7px; width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 1px solid var(--linie);
+  background: var(--flaeche); color: var(--sehrleise); font-size: 12px; line-height: 16px; cursor: pointer; opacity: .55; }
+.alf-stapel:hover .alf-plus, .alf-plus:focus-visible { opacity: 1; color: var(--bernstein); border-color: var(--bernstein); }
+.alf-stapel:has(> .alf-plus) .alf-wer { margin-right: 8px; }                     /* Bild L6606: ＋ lag über dem Agentennamen */
+.alf-hp { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--bernstein);
+  background: var(--bernstein-weich); border: 1px solid color-mix(in srgb, var(--bernstein) 45%, var(--linie)); border-radius: 4px; padding: 2px 8px; }
+.alf-hp-name { min-width: 0; overflow-wrap: anywhere; }
+.alf-hp-zustand { font-weight: 400; color: var(--leise); }
+.alf-hp.rot { color: var(--rot); background: var(--rot-weich); border-color: var(--rot); }
+.alf-hp-x { margin-left: auto; border: 0; background: none; color: var(--sehrleise); cursor: pointer; font-size: 13px; padding: 0 2px; }
+.alf-hp-x:hover { color: var(--rot); }
+.alf-hp-weiter { margin-left: auto; }
+.alf-halt { border: 1px dashed var(--bernstein); border-radius: 6px; padding: 8px 12px; margin: 8px 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.alf-halt-lbl { color: var(--leise); }
+.alf-menue { position: fixed; z-index: 70; background: var(--flaeche); border: 1px solid var(--linie); border-radius: 8px; padding: 4px; min-width: 220px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.35); display: flex; flex-direction: column; }
+.alf-menue small { color: var(--sehrleise); font-size: 11px; padding: 4px 12px 2px; }
+.alf-menue-p { text-align: left; border: 0; background: none; color: var(--tinte); font: inherit; font-size: 13px; padding: 7px 12px; border-radius: 5px; cursor: pointer; }
+.alf-menue-p:hover:not([disabled]) { background: var(--flaeche2); color: var(--bernstein); }
+.alf-menue-p.aus { color: var(--sehrleise); cursor: not-allowed; }
 @media (max-width: 760px) {
+  .alf-stapel { flex: 1 1 100%; width: 100%; }
+  .alf-plus { width: 28px; height: 28px; line-height: 26px; font-size: 15px; top: 4px; right: 4px; opacity: 1; }
+  .alf-stapel:has(> .alf-plus) .alf-wer { margin-right: 30px; }
+  .alf-hp-x { min-width: 36px; min-height: 32px; }
+  .alf-menue-p { min-height: 44px; }
   .alf-chip { flex: 1 1 100%; width: 100%; }
   .alf-version { flex: 1 1 100%; flex-direction: row; justify-content: flex-start; gap: 8px; align-items: baseline; }
 }

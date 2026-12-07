@@ -3793,5 +3793,20 @@
   "bg_v_lauf": "Warum war {x} rot?",
   "bg_f_lauf": "die Ursache in zwei Sätzen",
   "bg_v_einst": "Was bewirkt das?",
-  "bg_f_einst": "was sich ändert, was es kostet"
+  "bg_f_einst": "was sich ändert, was es kostet",
+  "alf_hp_nach_paket": "nach diesem Paket",
+  "alf_hp_menue_chip": "nur nach {x} – die anderen laufen weiter",
+  "alf_hp_stopp": "Stopp",
+  "alf_hp_pruefpunkt": "Prüfpunkt",
+  "alf_hp_backup": "Backup",
+  "alf_hp_volltest": "Volltest jetzt",
+  "alf_hp_pause": "Pause",
+  "alf_hp_bis": "bis {x}",
+  "alf_hp_weiter": "Weiter",
+  "alf_hp_weg": "Haltepunkt entfernen",
+  "alf_hp_schon": "schon drin",
+  "alf_hp_rot": "rot",
+  "alf_hp_laeuft": "läuft",
+  "alf_hp_wartet": "wartet auf dich",
+  "alf_hp_zeile": "Zeile {n}"
 }

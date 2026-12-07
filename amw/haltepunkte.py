@@ -347,6 +347,19 @@ def weiter(con, pid, hid, von, rolle):
     return _schreiben(con, pid, von, WEITER, {"haltepunkt": hid})
 
 
+def entfernen(con, pid, hid, von):
+    """A2568: ✕ am Haltepunkt – der Mensch nimmt einen Haltepunkt weg, der noch nichts getan hat. Läuft seine Wirkung schon (Backup,
+    Volltest, Pause an) oder ist er rot, geht das nur über „weiter“ (dort gelten die Regeln von A2561)."""
+    h = _einer(con, pid, hid)
+    if not h:
+        raise HaltepunktFehler(f"Haltepunkt {hid} gibt es nicht")
+    if h["entfernt"] or h["weiter"]:
+        raise HaltepunktFehler(f"Haltepunkt {hid} hält nichts mehr")
+    if h.get("wirkung"):
+        raise HaltepunktFehler(f"Haltepunkt {hid} wirkt schon – „weiter“ statt entfernen")
+    return _schreiben(con, pid, von, WEG, {"haltepunkt": hid, "warum": "entfernt"})
+
+
 def pause_vorbei(con, pid, hid, von, durch):
     """Von pause.aus: die Pause eines Haltepunkts ist vorbei (bis erreicht oder weiter) – der Haltepunkt ist gelaufen. Läuft in der
     Schreib-Transaktion von pause.aus (kein eigenes BEGIN). Rückgabe: id des weiter oder None (schon gelaufen/entfernt)."""
