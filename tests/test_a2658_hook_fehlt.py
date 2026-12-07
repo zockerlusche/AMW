@@ -80,6 +80,12 @@ class HookFehlt(Grund):
                     "worktree F:/w/x\nHEAD 3\nbranch refs/heads/a123x\n\nworktree F:/w/d\nHEAD 4\ndetached\n"
         self.assertEqual(verteilen.paket_baeume_aus(porzellan), {12: ["F:/w/a12"]})
 
+    def test_zweig_mit_praefix(self):
+        """P1563 (Lead): CCamw nennt seine Zweige ccamw-a2653 … – auch <Präfix>-a<Nummer> zählt; tl-live-1.231.0 und main nicht."""
+        porzellan = "".join(f"worktree F:/w/{n}\nHEAD 1\nbranch refs/heads/{z}\n\n" for n, z in (
+            ("c", "ccamw-a2653"), ("d", "ccamw-a2656-v2"), ("t", "tl-live-1.231.0"), ("m", "main"), ("x", "ccamw-a26x"), ("y", "dev-ba12")))
+        self.assertEqual(verteilen.paket_baeume_aus(porzellan), {2653: ["F:/w/c"], 2656: ["F:/w/d"]})
+
     def test_datei_frisch_nicht_still(self):
         s = self.s()
         self.datei_alter(2)
