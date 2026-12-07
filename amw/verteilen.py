@@ -482,13 +482,13 @@ def merker_leeren():
 
 
 def paket_baeume_aus(porzellan):
-    """Aus `git worktree list --porcelain`: {aid: [Pfad]} für Zweige a<Nummer> (auch a<Nummer>-v2 …, nicht a123x)."""
+    """Aus `git worktree list --porcelain`: {aid: [Pfad]} für Zweige a<Nummer> und <Präfix>-a<Nummer> (auch …-v2; nicht a123x)."""
     aus, pfad = {}, None
     for z in porzellan.splitlines():
         if z.startswith("worktree "):
             pfad = z[9:].strip()
         elif z.startswith("branch ") and pfad:
-            m = re.fullmatch(r"[aA](\d+)(?:[-_.].*)?", z[7:].strip().rsplit("/", 1)[-1])
+            m = re.fullmatch(r"(?:[A-Za-z0-9_]+-)*[aA](\d+)(?:[-_.].*)?", z[7:].strip().rsplit("/", 1)[-1])   # P1563: auch ccamw-a2653
             if m:
                 aus.setdefault(int(m.group(1)), []).append(pfad)
     return aus
