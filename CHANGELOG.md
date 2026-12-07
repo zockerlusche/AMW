@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.240.8 – 07.12.2026 · Begleiter-Stand außerhalb des Projektwegs falsch: 'Feinplan:
+- **Behoben:** Begleiter-Stand außerhalb des Projektwegs falsch: 'Feinplan: noch kein Meilenstein mit Paketen'
+
 ## 1.240.7 – 07.12.2026 · Eine offene Rückfrage sperrt die Fragen nicht mehr – du kann
 - **Behoben:** Eine offene Rückfrage sperrt die Fragen nicht mehr – du kannst jederzeit antworten, eine Option wählen oder nachfragen; Rückfragen zu Fragen des Planers erreichen den Lead.
 
