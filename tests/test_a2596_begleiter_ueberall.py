@@ -65,7 +65,7 @@ class Seite(Rundgang):
     def auf(self):
         if not self.tab.js("!!" + AUF):                                                  # offen gemerkt (Speicher des Browsers) – sonst tippen
             self.tippen("#bg-icon")
-        self.warten(AUF + " && document.querySelector('#begleiter .bg-vorschlag')", 10)
+        self.warten(AUF + " && bgZ.daten && document.querySelector('#begleiter .bg-vorschlag')", 10)   # mit den Daten des PCs (Angebot, Stand)
 
     def test_icon_ohne_zahl_auf_jeder_seite(self):
         self.groesse("pc")
