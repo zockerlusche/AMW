@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.242.2 – 07.12.2026 · p-Pakete mit gesperrten Bereichen stellt die AMW gleich beim
+- **Verbessert:** p-Pakete mit gesperrten Bereichen stellt die AMW gleich beim Anlegen auf interaktiv
+
 ## 1.242.1 – 07.12.2026 · Falsches 'still seit': Puls frisch, aber Hook-Ereignisse feh
 - **Behoben:** Falsches 'still seit': Puls frisch, aber Hook-Ereignisse fehlen → 'Hook-Ereignisse fehlen' statt 'still'
 
