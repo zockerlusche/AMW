@@ -12,7 +12,7 @@
   },
   {
    "titel": "Einplanen",
-   "text": "Der Lead ordnet die Aufgabe in die Liste ein – frühestens hinter das laufende Stück. Als Befehl: `amw liste ordnen <agent> A12 A15`.",
+   "text": "Der Lead ordnet die Aufgabe in die Liste ein – frühestens hinter das laufende Stück. Als Befehl: `amw liste ordnen <agent> A12 A15 --grund …`. Das landet in der Ordnung im Menü „Ablauf“ und gilt, bis du sie dort verwirfst; steht ein Paket vor einem Paket eines früheren Meilensteins, zeigt sein Chip „vor M<n>“.",
    "bilder": []
   },
   {
