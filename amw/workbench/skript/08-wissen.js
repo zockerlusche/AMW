@@ -145,9 +145,9 @@ const pwDich = (s) => (zustand.start?.pw_dich || {})[s] || 0;
 /* A2574 (Lead, P1453 Bild D3286): der Begleiter zeigt und kennt denselben Stand wie die Schrittzeilen – Wert je Schritt (pwWert) und
    „wartet auf dich (n)“ (pw_dich, Summe = Zahl am Menü). Vorher kam er aus den Tor-Texten („noch kein Meilenstein mit Paketen“),
    während die Zeile „M28 · 12 Pakete · wartet auf dich (1)“ zeigte. */
-function pwBgStand() {
-  const d = zustand.pwDaten; if (!d?.schritte) return null;
-  return d.schritte.map((s, i) => { const n = pwDich(s.schritt), w = pwWert(d, i);
+function pwBgStand(d = zustand.pwDaten, zahl = pwDich) {   /* A2654: auch mit den Daten des Begleiters (Seite ohne Projektweg) */
+  if (!d?.schritte) return null;
+  return d.schritte.map((s, i) => { const n = zahl(s.schritt), w = pwWert(d, i);
     const dich = n ? t("pjw_wartet_dich_n", { n }) : s.bei_dir ? t("pjw_wartet_dich") : "";
     return w === "–" && !dich ? null : `${t("pjw_s_" + s.schritt)}: ${[w, dich].filter(x => x && x !== "–").join(" · ") || "–"}`; }).filter(Boolean);
 }

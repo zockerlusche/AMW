@@ -1766,7 +1766,9 @@ def begleiter(con, pid):
     z = begleiter_sitzung(con, pid)
     d = projektweg_seite.daten(con, pid)
     a = angebot(d)
-    return {"sitzung": sicht(z) if z else None, "stand": projektweg_stand(d, _pw_dich(con, pid)), "angebot": a["wahl"], "angebot_text": a["text"],
+    dich = _pw_dich(con, pid)
+    return {"sitzung": sicht(z) if z else None, "stand": projektweg_stand(d, dich), "angebot": a["wahl"], "angebot_text": a["text"],
+            "pw_dich": dich,                         # A2654: der Begleiter rechnet den Stand wie die Schrittzeilen (pwBgStand)
             "projekt": con.execute("SELECT name FROM projekt WHERE id = ?", (pid,)).fetchone()[0],
             "lead": kern.lead(con, pid),             # A2596: „Wunsch aufnehmen“ nennt, wohin der Wortlaut geht
             "grenze_usd": SITZUNG_GRENZE_USD}       # A2520 (5): auch ohne Sitzung – sie entsteht mit dem ersten Satz (begleiter_anlegen)

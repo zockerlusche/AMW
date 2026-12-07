@@ -15,7 +15,7 @@ const bgBreiteGrenze = b => Math.round(Math.max(BG_MIN, Math.min(BG_MAX, innerWi
 
 function bgStart() {
   if (API || bgZ) return;
-  bgZ = { auf: bgLesen("amw-bg-auf", "0") === "1", breite: Number(bgLesen("amw-bg-breite", "360")) || 360, daten: null, denkt: null, wunsch: null, stelle: null, kennungen: null };
+  bgZ = { auf: bgLesen("amw-bg-auf", "0") === "1", breite: Number(bgLesen("amw-bg-breite", "360")) || 360, daten: null, denkt: null, wunsch: null, stelle: null, kennungen: null, pw: null };
   const icon = el("button", { id: "bg-icon", type: "button", class: "bg-icon", title: t("bg_icon_titel"), "aria-label": t("bg_icon_titel"), onclick: bgOeffnen }, "✦");
   const aside = el("aside", { id: "begleiter", class: "begleiter", "aria-label": t("pjw_bg_titel") });
   $(".rahmen").append(aside, icon);
@@ -105,9 +105,20 @@ function bgSeite() { if (bgZ?.auf) { bgZeichnen(); bgLaden(); bgKennungen(); } }
 async function bgLaden() {
   try { const r = await fetch(ziel("/api/begleiter")); if (!r.ok) return; bgZ.daten = await r.json(); } catch (e) { return; }
   bgZeichnen();
+  if (bgBereich() !== "projektweg") bgPwLaden();
 }
+/* A2654: die Daten des Projektwegs im Hintergrund – eigener Abruf wie /api/begleiter: holen() verwirft die Antwort, wenn die Seite
+   inzwischen still neu lädt (mit echten Daten dauert /api/projektweg länger als dieser Takt, Bild L6570), und zeigt kein Lade-Logo */
+async function bgPwLaden() {
+  try { const r = await fetch(ziel("/api/projektweg")); if (!r.ok) return; bgZ.pw = await r.json(); } catch (e) { return; }
+  bgZeichnen();
+}
+/* A2654 (Bild D3367): auf jeder Seite derselbe Stand wie die Schrittzeilen des Projektwegs – dieselbe Rechnung (pwBgStand) aus denselben
+   Daten (/api/projektweg, pw_dich); vorher fiel er außerhalb des Projektwegs auf den Server-Stand aus den Tor-Texten zurück */
+const bgPwDich = s => ((bgZ.daten && bgZ.daten.pw_dich) || zustand.start?.pw_dich || {})[s] || 0;
+const bgPwStand = () => bgBereich() === "projektweg" && zustand.pwDaten ? pwBgStand() : pwBgStand(bgZ.pw, bgPwDich);
 function bgStand() {                                 /* derselbe Stand wie die Schrittzeilen (A2574); die Stelle vorn – sie geht mit jeder Frage mit */
-  return [t("bg_stelle_zeile", { x: bgOrt() }), ...(pwBgStand() || bgZ.daten?.stand || [])];
+  return [t("bg_stelle_zeile", { x: bgOrt() }), ...(bgPwStand() || bgZ.daten?.stand || [])];
 }
 async function bgFrage(text) {
   const b = bgZ.daten; if (!b || !text || bgZ.denkt) return;
@@ -142,7 +153,7 @@ function bgZeichnen() {
     handy ? el("button", { class: "klein-knopf bg-zu", type: "button", onclick: bgZu }, t("bg_zurueck")) : null,
     el("span", { class: "punkt gruen" }), el("b", {}, t("pjw_bg_titel")), el("span", { class: "bg-ort" }, bgOrt()),
     handy ? null : el("button", { class: "klein-knopf bg-zu", type: "button", title: t("bg_zu"), "aria-label": t("bg_zu"), onclick: bgZu }, "»"));
-  const stand = pwBgStand() || b.stand || [];
+  const stand = bgPwStand() || (bgBereich() === "projektweg" ? b.stand : null) || [];   /* A2654: außerhalb lieber kurz keinen als den alten Stand */
   const verlauf = z.verlauf.slice(-8);
   const liste = el("div", { class: "bg-verlauf" }, verlauf.length || bgZ.denkt
     ? [...verlauf.map(v => el("div", { class: "ob-nachricht ob-" + (v.wer === "mensch" ? "mensch" : v.wer === "amw" ? "amw" : "agent") }, v.text)),
