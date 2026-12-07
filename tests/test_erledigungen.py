@@ -81,7 +81,9 @@ class Prio(Grund):
         self.assertEqual(f[0], jetzt)
         self.assertEqual(f[-1], spaeter)
         self.assertLess(f.index(self.a), f.index(normal))
-        self.assertEqual(planung.naechster(self.con, self.pid, "CC1")["id"], jetzt)          # dieselbe Regel beim Verteilen
+        n = planung.naechster(self.con, self.pid, "CC1")
+        assert n is not None
+        self.assertEqual(n["id"], jetzt)                                                   # dieselbe Regel beim Verteilen
 
     def test_laufendes_irgendwann_rutscht_nicht_nach_hinten(self):
         spaeter = self.neu("Irgendwann", "irgendwann", self.m1)
@@ -106,7 +108,9 @@ class Befehl(Grund):
         rc, aus = self.cli("aufgabe", "neu", "--titel", "Zugang verlängern", "--agent", "CC1", "--erledigung", "--prio", "sofort",
                            "--ohne-thema-grund", "Handgriff")
         self.assertEqual(rc, 0, aus)
-        aid = int(re.search(r"A(\d+) angelegt", aus).group(1))
+        m = re.search(r"A(\d+) angelegt", aus)
+        assert m is not None, aus
+        aid = int(m.group(1))
         self.assertEqual(kern.merkmale(self.con, self.pid)[aid], {"erledigung": True, "prio": "sofort"})
         self.assertIn("Erledigung", aus)
         rc, aus = self.cli("aufgabe", "zeige", str(aid))
