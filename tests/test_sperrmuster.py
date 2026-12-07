@@ -69,10 +69,10 @@ class Projekte(unittest.TestCase):
 
     def paket(self, pid, bereiche):
         aid = kern.aufgabe_neu(self.con, pid, "TL", "Paket", "TL")
-        with db.schreiben(self.con):
-            self.con.execute("UPDATE aufgabe SET pruefbefehl = ?, dateibereich = ? WHERE id = ?",
-                             ("python -m unittest tests.test_x", bereiche, aid))
         arbeitspaket.setzen(self.con, pid, "TL", aid, art="p")
+        with db.schreiben(self.con):                     # Bereiche erst danach: sonst stellt schon setzen auf agent (A2657) –
+            self.con.execute("UPDATE aufgabe SET pruefbefehl = ?, dateibereich = ? WHERE id = ?",   # Regel 5 ist das zweite Netz
+                             ("python -m unittest tests.test_x", bereiche, aid))
         arbeitspaket.zustand_setzen(self.con, pid, "TL", aid, "startklar")
         return aid
 
@@ -105,6 +105,13 @@ class Projekte(unittest.TestCase):
         self.assertIsNone(waechter.pruefen(self.con, self.pid2, self.paket(self.pid2, "src/sicherheit/"), limit=10)["regel"])
         for p in (self.pid, self.pid2):                                                         # feste Liste in jedem Projekt
             self.assertEqual(waechter.pruefen(self.con, p, self.paket(p, "amw/auslieferung.py"), limit=10)["regel"], 5)
+        aid = kern.aufgabe_neu(self.con, self.pid, "TL", "Paket", "TL")                        # A2657: beim Setzen gilt das Muster
+        with db.schreiben(self.con):                                                            # des Projekts genauso
+            self.con.execute("UPDATE aufgabe SET pruefbefehl = 'python -m unittest tests.test_x', dateibereich = 'src/sicherheit/'"
+                             " WHERE id = ?", (aid,))
+        f, warn = arbeitspaket.setzen(self.con, self.pid, "TL", aid, art="p")
+        self.assertEqual(f["art"], "agent")
+        self.assertIn("src/sicherheit/", warn[0])
 
     def test_diff_tor_pruefung_c(self):
         quelle = os.path.join(self.ordner.name, "repo")

@@ -280,8 +280,45 @@ def setzen(con, pid, von, aid, **werte):
             elif art != "p" and vorher["art"] == "p":
                 con.execute("UPDATE paket SET zustand = NULL, zustand_utc = NULL WHERE aufgabe_id = ?", (aid,))
                 _log(con, pid, von, aid, vorher["zustand"], None, f"Art {art}")
+    hinweis = gesperrt_umstellen(con, pid, aid)           # A2657: gesperrte Bereiche → agent, wie A2591 beim Planer
     f = lesen(con, aid)
-    return f, warnungen(f, a["pruefbefehl"], a["dateibereich"])
+    return f, ([hinweis] if hinweis else []) + warnungen(f, a["pruefbefehl"], a["dateibereich"])
+
+
+def gesperrt_umstellen(con, pid, aid):
+    """A2657 (Befund Lead 07.12., A2656/A2534/A2380/A2562): Ein von Hand angelegtes oder geändertes p-Paket mit gesperrten Bereichen
+    wurde startklar, erst der Wächter meldete „Regel 5“ und es lag still. Jetzt dieselbe Prüfung wie Regel 5 (Sperrliste + Muster
+    des Projekts, Pakettyp wie beim Planer über typ_mit_tests) gleich beim Setzen: gesperrt → die AMW stellt auf agent um und hängt
+    „Interaktiv, Grund: …“ an den Auftrag (wie A2591); nur Testdateien → Pakettyp test-schreiben, bleibt p. Rückgabe: ein Satz für
+    die Ausgabe oder None."""
+    from . import abnahme, db, planer, waechter
+    f = lesen(con, aid)
+    if f["art"] != "p":
+        return None
+    a = _aufgabe(con, pid, aid)
+    b = waechter.bereiche(a["dateibereich"])
+    if not b:
+        return None
+    typ = planer.typ_mit_tests(b, f["pakettyp"])
+    gesp = abnahme.startregel(b, typ, abnahme.projekt_muster(con, pid))
+    if not gesp:
+        if typ != f["pakettyp"]:
+            with db.schreiben(con):
+                con.execute("UPDATE paket SET pakettyp = ?, geaendert_utc = ? WHERE aufgabe_id = ?", (typ, db.jetzt(), aid))
+        return None
+    try:
+        art_wechsel_pruefen("p", "agent", f["zustand"])
+    except Ungueltig:
+        return None                                      # ein Arbeiter ist schon dran – dann bleibt es beim Wächter
+    setzen(con, pid, "AMW", aid, art="agent")
+    zeile = f"Interaktiv, Grund: {planer.gesperrt_grund(gesp)}"
+    auftrag = (a["auftrag"] or "").rstrip()
+    if zeile not in auftrag:
+        with db.schreiben(con):
+            con.execute("UPDATE aufgabe SET auftrag = ?, geaendert_utc = ? WHERE id = ?",
+                        ((auftrag + "\n" + zeile).strip(), db.jetzt(), aid))
+    return (f"A{aid}: gesperrte Bereiche ({', '.join(x for x, _ in gesp)}) – als p startete es nie (Regel 5), die AMW hat es auf"
+            " agent gestellt; der Grund steht im Auftrag")
 
 
 def zustand_setzen(con, pid, von, aid, neu, grund=None, beleg=None, annahme=False):

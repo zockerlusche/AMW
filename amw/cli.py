@@ -893,7 +893,10 @@ def _einstufen(con, pid, a, aid, art):
     """A2197: Paketzeile setzen (die AMW stuft ein, auch wenn ein Coder anlegt); p in einem laufenden Meilenstein gleich startklar."""
     from . import arbeitspaket, reihenfolge
     if not getattr(a, "paket", None):                        # mit --paket hat _paket_setzen sie schon gesetzt
-        arbeitspaket.setzen(con, pid, "AMW", aid, art=art)
+        _, warn = arbeitspaket.setzen(con, pid, "AMW", aid, art=art)
+        for w in warn:
+            print(f"  Achtung: {w}")
+    art = arbeitspaket.lesen(con, aid)["art"]                 # A2657: gesperrte Bereiche → die AMW hat auf agent umgestellt
     r = con.execute("SELECT b.id, b.nr, b.status FROM aufgabe a JOIN bogen b ON b.id = a.bogen_id WHERE a.id = ?", (aid,)).fetchone()
     if art != "p":
         print(f"A{aid}: Paket {art}")
@@ -1209,8 +1212,12 @@ def cmd_aufgabe(a, con):
             ff = kern.federfuehrung_setzen(con, pid, _von(a), "aufgabe", a.id, a.federfuehrend)
             print(f"A{a.id}: federführend {ff or '– (Meilenstein bzw. Lead)'}")
         _paket_setzen(con, pid, a, a.id)
+        if getattr(a, "dateien", None) is not None:              # A2657: neue Bereiche eines p-Pakets – gesperrt → agent
+            from . import arbeitspaket
+            if hinweis := arbeitspaket.gesperrt_umstellen(con, pid, a.id):
+                print(f"  Achtung: {hinweis}")
         _fertig_wenn(con, pid, a, a.id)
-        if a.thema or a.ohne_thema:                               # A1915: Verweise auf Themen (Themen → Pakete)
+        if a.thema or a.ohne_thema:                             # A1915: Verweise auf Themen (Themen → Pakete)
             from . import themen
             if a.thema:
                 themen.verweise_setzen(con, pid, _von(a), a.id, a.thema.split(","))

@@ -102,8 +102,8 @@ class Melden(Basis):
     def test_p_paket_an_den_lead_laufendes_laeuft_weiter(self):
         p = kern.aufgabe_neu(self.con, self.pid, "TL", "Paket Anmeldung", "TL")
         with db.schreiben(self.con):
-            self.con.execute("UPDATE aufgabe SET pruefbefehl = 'python -m unittest tests.test_x', dateibereich = 'web/' WHERE id = ?", (p,))
-        arbeitspaket.setzen(self.con, self.pid, "TL", p, art="p")
+            self.con.execute("UPDATE aufgabe SET pruefbefehl = 'python -m unittest tests.test_x', dateibereich = 'web/hilfe/' WHERE id = ?", (p,))
+        arbeitspaket.setzen(self.con, self.pid, "TL", p, art="p")      # web/ allein enthält Gesperrtes → wäre agent (A2657)
         arbeitspaket.zustand_setzen(self.con, self.pid, "TL", p, "startklar")
         arbeitspaket.zustand_setzen(self.con, self.pid, "TL", p, "laeuft")
         themen.verweise_setzen(self.con, self.pid, "TL", p, [f"TH{self.tid}"])

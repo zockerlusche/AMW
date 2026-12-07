@@ -29,10 +29,10 @@ class Waechter(unittest.TestCase):
 
     def paket(self, titel="Paket", bereiche="web/hilfe/", befehl="python -m unittest tests.test_x", rang=None, **felder):
         aid = kern.aufgabe_neu(self.con, self.pid, "TL", titel, "TL")
-        with db.schreiben(self.con):
-            self.con.execute("UPDATE aufgabe SET pruefbefehl = ?, dateibereich = ?, rang = coalesce(?, rang) WHERE id = ?",
-                             (befehl, bereiche, rang, aid))
         arbeitspaket.setzen(self.con, self.pid, "TL", aid, art="p", **felder)
+        with db.schreiben(self.con):                     # Bereiche erst danach: sonst stellt schon setzen bei gesperrten auf agent
+            self.con.execute("UPDATE aufgabe SET pruefbefehl = ?, dateibereich = ?, rang = coalesce(?, rang) WHERE id = ?",
+                             (befehl, bereiche, rang, aid))   # (A2657) – Regel 5 bleibt das zweite Netz
         arbeitspaket.zustand_setzen(self.con, self.pid, "TL", aid, "startklar")
         return aid
 
