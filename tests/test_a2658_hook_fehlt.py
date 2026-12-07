@@ -15,6 +15,7 @@ import json
 import os
 import subprocess
 import time
+from unittest import mock
 
 from amw import db, verteilen, workbench
 from tests.test_kernmotor import Grund, iso
@@ -116,3 +117,57 @@ class HookFehlt(Grund):
         s = self.s(puls_vor_min=120, ereignis_vor_min=1100)          # Puls alt: kein lebender Prozess – das ist kein Hook-Fehler
         self.nachricht(vor_min=60)
         self.assertFalse(workbench.aktiv_felder(self.con, self.pid, "CC1", s)["hook_fehlt"])
+
+
+class EinrichtungFehlt(HookFehlt):
+    """Ergänzung (Lead #42730, Marcel 17:12 „das Problem hatten wir gestern schon“): bei CCamw3 war der Arbeitsordner beim Aufräumen
+    geleert – .claude/settings.local.json mit Hooks und Statuszeile fehlte. Erkennt die AMW „Hook-Ereignisse fehlen“, prüft sie den
+    Agentenordner (agent.ordner, sonst sitzung.arbeitsordner) mit einrichtung.agenten_ordner_einrichten(schreiben=False). Fehlen Hooks
+    oder Statuszeile: EINMAL eine Frage mit Knopf an den Menschen (A einrichten → die AMW richtet ein und bittet den Agenten um
+    Neustart, B lassen); ohne Ja schreibt sie nichts. Ist alles da: nur der Hinweis an den Lead."""
+
+    def setUp(self):
+        super().setUp()
+        self.agent_ordner = os.path.join(self.ordner.name, "dev-cc1")
+        os.makedirs(self.agent_ordner)
+        with db.schreiben(self.con):
+            self.con.execute("UPDATE agent SET ordner = ? WHERE projekt_id = ? AND kennung = 'CC1'", (self.agent_ordner, self.pid))
+
+    def test_tut_etwas_ohne_hook_ereignis_hook_hinweis(self):
+        self.skipTest("hier fehlt die Einrichtung im Ordner: Frage statt Lead-Meldung (Tests unten)")
+
+    def fragen(self):
+        return [r["kurz"] for r in self.con.execute("SELECT kurz FROM frage WHERE projekt_id = ? AND von = 'AMW'", (self.pid,))]
+
+    def test_ordner_ohne_einrichtung_frage_einmal(self):
+        self.s(puls_vor_min=0, ereignis_vor_min=1100)
+        self.nachricht(vor_min=60)
+        r = self.ruhig()
+        self.assertEqual(len(r), 1)
+        (f,) = self.fragen()
+        self.assertIn("CC1: AMW-Einrichtung im Ordner fehlt", f)
+        self.assertFalse(os.path.exists(os.path.join(self.agent_ordner, ".claude")))   # ohne Ja schreibt die AMW nichts
+        self.assertEqual(self.an("CC1"), [])
+        self.assertEqual(self.ruhig(), [])
+        self.assertEqual(len(self.fragen()), 1)                      # einmal
+
+    def test_vollstaendig_eingerichtet_keine_frage(self):
+        self.s(puls_vor_min=0, ereignis_vor_min=1100)
+        self.nachricht(vor_min=60)
+        with mock.patch("amw.einrichtung.agenten_ordner_einrichten", return_value=[]) as e:
+            self.ruhig()
+        self.assertFalse(e.call_args.kwargs.get("schreiben", True))
+        self.assertEqual(self.fragen(), [])
+        self.assertEqual(len([k for k in self.an("TL") if "Hook-Ereignisse fehlen" in k]), 1)
+
+    def test_antwort_a_richtet_ein_und_bittet_um_neustart(self):
+        from amw import kern
+        self.s(puls_vor_min=0, ereignis_vor_min=1100)
+        self.nachricht(vor_min=60)
+        self.ruhig()
+        fid = self.con.execute("SELECT id FROM frage WHERE projekt_id = ? AND von = 'AMW'", (self.pid,)).fetchone()[0]
+        with mock.patch("amw.einrichtung.agenten_ordner_einrichten", return_value=["Hook Stop"]) as e:
+            kern.frage_antworten(self.con, self.pid, fid, "option", "A", "seite")
+        self.assertEqual(e.call_args.args[0], self.agent_ordner)
+        self.assertTrue(e.call_args.kwargs.get("schreiben", True))
+        self.assertTrue([k for k in self.an("CC1") if "neu starten" in k])
