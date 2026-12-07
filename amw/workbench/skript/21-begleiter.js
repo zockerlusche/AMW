@@ -7,7 +7,7 @@
    Lead an den Menschen – der Begleiter gibt nie selbst frei. Online (API) gibt es ihn nicht: der Agent läuft nur am PC.
    Er steht außerhalb von #inhalt – der stille Tausch der Seiten (A2217) berührt ihn nicht. */
 var bgZ = null;                                      /* { auf, breite, daten, denkt, wunsch: null | "offen" | {an, lead, text}, stelle: {sicht, text} } */
-const BG_MIN = 280, BG_MAX = 720, BG_MUSTER = /\b(?:TH\d+|[AFMLPD]\d+|CC\w+)\b/g;
+const BG_MIN = 280, BG_MAX = 720, BG_MUSTER = /\b(?:TH\d+|[AFMLPD]\d+)(?!\d)|\bCC[A-Za-z0-9]+/g;
 function bgLesen(k, v) { try { const x = localStorage.getItem(k); return x === null ? v : x; } catch (e) { return v; } }
 function bgMerken(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) {} }
 const bgHandy = () => matchMedia("(max-width: 1100px)").matches;            /* bis 1100 px Vollbild (12-begleiter.css) */
@@ -34,12 +34,18 @@ function bgStelleAus(ziel, inhalt) {
   for (let e = ziel, i = 0; e && e !== inhalt && i < 8; e = e.parentElement, i++) {
     const d = e.dataset || {};
     if (d.paket) return kennung("A", d.paket);
-    const x = (e.textContent || "").replace(/\s+/g, " ").trim();
+    const x = bgText(e);
     if (!x || x.length > 2000) continue;
     const k = x.slice(0, 240).match(BG_MUSTER); if (!k) continue;              /* lange Karten: die Kennungen vorn (Nummer, wer) */
     return x.length <= 60 ? x : [...new Set(k)].slice(0, 2).join(" · ");
   }
   return null;
+}
+/* Text einer Zeile mit Leerzeichen zwischen den Teilen – textContent klebte „F5478“ und „von CCamwTL“ zusammen (Bild L6485) */
+function bgText(e) {
+  const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), teile = []; let n = 0;
+  while (w.nextNode() && n < 2100) { const v = w.currentNode.nodeValue.trim(); if (v) { teile.push(v); n += v.length + 1; } }
+  return teile.join(" ");
 }
 const bgBereich = () => BEREICH[zustand.sicht] || zustand.sicht || "start";
 const bgSeitenName = () => (document.querySelector(`nav a[data-sicht="${bgBereich()}"] [data-t]`)?.textContent || "").trim() || t("n_start");
