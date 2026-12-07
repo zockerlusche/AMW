@@ -1584,9 +1584,26 @@ def bearbeiter(con, pid, x):
     return agent_zeile(con, pid, x)["kennung"]
 
 
-def aufgabe_neu(con, pid, von, titel, agent=None, auftrag=None, rang=50, pruefer=None, abhaengig_von=None, sofort=True):
+# A2562 (TH180 Teil 1, Fassung 4): Aufgabenart „Erledigung“ und Prio – ohne Schema als Ereignisse (wie fertig_quelle), das neueste gilt.
+# Erledigung = Handgriff ohne Code: keine Prüfbitte, kein Kurztest, nie live, nie im Bündel; fertig mit einem Satz als Beleg.
+# Prio wirkt nur für neue Aufgaben, die niemand von Hand gezogen hat: sofort vor alle offenen, irgendwann ganz unten
+# (reihenfolge.berechnen und planung.naechster gleich). Ein Handgriff (Liste ordnen/schieben, früher/später) beendet sie.
+ART_AUFGABE = "aufgabe_art"
+ART_PRIO = "aufgabe_prio"
+ERLEDIGUNG = "erledigung"
+PRIOS = ("sofort", "normal", "irgendwann")
+PRIO_RANG = {"sofort": 0, "normal": 1, "irgendwann": 2}
+PRIO_HAND = "hand"                                  # Ereignis-Text: von Hand gezogen – die Prio wirkt nicht mehr
+MERKMAL_VORGABE = {"erledigung": False, "prio": "normal"}
+
+
+def aufgabe_neu(con, pid, von, titel, agent=None, auftrag=None, rang=50, pruefer=None, abhaengig_von=None, sofort=True,
+                erledigung=False, prio=None):
     """sofort=False: Hat der Agent gerade ein Stück in Arbeit und legt jemand anderes die Aufgabe an, landet sie im
-    Eingang (Einstufung pool) – eingeplant wird sie danach, hinter dem laufenden Stück. Aufgaben des Menschen bleiben frei."""
+    Eingang (Einstufung pool) – eingeplant wird sie danach, hinter dem laufenden Stück. Aufgaben des Menschen bleiben frei.
+    erledigung/prio (A2562, TH180 Teil 1): Aufgabenart „Erledigung“ und Prio sofort|normal|irgendwann – siehe merkmal_setzen."""
+    if prio is not None and prio not in PRIOS:
+        raise AmwFehler(f"Prio: {' | '.join(PRIOS)}")
     with db.schreiben(con):
         einstufung = "aktiv"
         if agent:
@@ -1598,9 +1615,51 @@ def aufgabe_neu(con, pid, von, titel, agent=None, auftrag=None, rang=50, pruefer
                 einstufung = "pool"
             if x and (rang, 10 ** 9) < (x["rang"], x["id"]):
                 rang = x["rang"] + 1
-        return db.einfuegen(con, "aufgabe", projekt_id=pid, titel=titel, auftrag=auftrag, agent=agent,
-                            pruefer=pruefer, angelegt_von=von, rang=rang, abhaengig_von=abhaengig_von,
-                            angelegt_utc=db.jetzt(), einstufung=einstufung)
+        aid = db.einfuegen(con, "aufgabe", projekt_id=pid, titel=titel, auftrag=auftrag, agent=agent,
+                           pruefer=pruefer, angelegt_von=von, rang=rang, abhaengig_von=abhaengig_von,
+                           angelegt_utc=db.jetzt(), einstufung=einstufung)
+        merkmal_setzen(con, pid, von, aid, erledigung=erledigung or None, prio=prio)
+        return aid
+
+
+
+
+def merkmal_setzen(con, pid, von, aid, erledigung=None, prio=None):
+    """In der Transaktion des Aufrufers oder eigen: erledigung True/False, prio sofort|normal|irgendwann|hand. None = unverändert."""
+    if prio is not None and prio not in (*PRIOS, PRIO_HAND):
+        raise AmwFehler(f"Prio: {' | '.join(PRIOS)}")
+    werte = [(ART_AUFGABE, ERLEDIGUNG if erledigung else "paket")] if erledigung is not None else []
+    werte += [(ART_PRIO, prio)] if prio is not None else []
+    def eintragen():
+        for art, text in werte:
+            db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=von, art=art, aufgabe_id=aid, text=text)
+    if werte and con.in_transaction:                 # db.schreiben ist nicht verschachtelbar
+        eintragen()
+    elif werte:
+        with db.schreiben(con):
+            eintragen()
+
+
+
+def merkmale(con, pid):
+    """Art und Prio aller Aufgaben eines Projekts in EINER Abfrage: {aid: {"erledigung": bool, "prio": …}} – nur Aufgaben mit einem
+    Ereignis; fehlt eine, gilt MERKMAL_VORGABE. Ein späterer Handgriff „früher/später“ (paket_schieben) beendet die Prio."""
+    aus = {}
+    for r in con.execute("SELECT aufgabe_id, art, text FROM plan_ereignis WHERE projekt_id = ? AND aufgabe_id IS NOT NULL"
+                         " AND art IN (?, ?, 'paket_schieben') ORDER BY id", (pid, ART_AUFGABE, ART_PRIO)):
+        m = aus.setdefault(r["aufgabe_id"], dict(MERKMAL_VORGABE))
+        if r["art"] == ART_AUFGABE:
+            m["erledigung"] = r["text"] == ERLEDIGUNG
+        elif r["art"] == ART_PRIO and r["text"] in PRIOS:
+            m["prio"] = r["text"]
+        else:                                        # von Hand gezogen (PRIO_HAND oder früher/später): nur noch diese Stelle
+            m["prio"] = "normal"
+    return aus
+
+
+def ist_erledigung(con, aid):
+    r = con.execute("SELECT text FROM plan_ereignis WHERE aufgabe_id = ? AND art = ? ORDER BY id DESC LIMIT 1", (aid, ART_AUFGABE)).fetchone()
+    return bool(r) and r[0] == ERLEDIGUNG
 
 
 def _aufgabe_fuer_aenderung(con, pid, von, aid):

@@ -129,6 +129,7 @@ def dazwischen_ausfuehren(con, pid, von, a, grund):
     _nummerieren(con, reihe)
     from . import reihenfolge                            # A1941: eine Entscheidung des Menschen – Handordnung mit seinem Grund
     reihenfolge.hand_setzen(con, pid, von, agent, reihe, f"dazwischen: {grund}")
+    _prio_endet(con, pid, von, [aid])
     if x:
         kern._posten(con, pid, "AMW", agent, "auftrag", f"Dazwischen: A{aid} vor A{x['id']} – {grund}"[:200],
                      f"Speichere deinen Stand zu A{x['id']}: Zwischenstand committen (eigener Zweig) und in drei Zeilen notieren,"
@@ -179,6 +180,7 @@ def ordnen(con, pid, von, agent, ids, grund=None):
         paket_schieben.liste_geordnet(con, pid, von, reihe)               # A2094: ein Handgriff des Menschen bleibt stehen
         _nummerieren(con, reihe)
         reihenfolge.hand_setzen(con, pid, von, agent, reihe, grund.strip())
+        _prio_endet(con, pid, von, ids)
     return liste(con, pid, agent)
 
 
@@ -216,7 +218,16 @@ def schieben(con, pid, von, aid, vor=None, nach=None, pos=None, oben=False, unte
         paket_schieben.liste_geordnet(con, pid, von, ids)
         _nummerieren(con, ids)
         reihenfolge.hand_setzen(con, pid, von, agent, ids, grund)
+        _prio_endet(con, pid, von, [aid])
     return liste(con, pid, agent)
+
+
+def _prio_endet(con, pid, von, ids):
+    """A2562 (TH180 Teil 1 Nr. 3): von Hand gezogen – ab jetzt gilt nur diese Stelle, die Prio beim Anlegen wirkt nicht mehr."""
+    m = kern.merkmale(con, pid)
+    for aid in ids:
+        if m.get(aid, kern.MERKMAL_VORGABE)["prio"] != "normal":
+            kern.merkmal_setzen(con, pid, von, aid, prio=kern.PRIO_HAND)
 
 
 def beim_abschluss(con, pid, a, geweckt):

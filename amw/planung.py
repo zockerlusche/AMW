@@ -598,13 +598,15 @@ def naechster(con, pid, von, nehmen=False):
     from . import arbeitspaket, buendel_nachfolger, delta_halt, herausnehmen, wartegrund   # A2095, A2148, A2318
     if t := herausnehmen.sperrtext(con, pid, von):
         raise kern.AmwFehler(t)
-    from . import paket_schieben                         # A2094: dieselbe Auswahl, Handgriffe „früher/später“ gelten auch hier
+    from . import paket_schieben, reihenfolge            # A2094: dieselbe Auswahl, Handgriffe „früher/später“ gelten auch hier
     with db.schreiben(con) if nehmen else _nichts():
-        for a in paket_schieben.nachziehen(con, pid, con.execute(
+        merkmale = kern.merkmale(con, pid)               # A2562: Prio wie in reihenfolge.berechnen – sofort zuerst, irgendwann zuletzt
+        for a in paket_schieben.nachziehen(con, pid, sorted(con.execute(
                 "SELECT a.* FROM aufgabe a LEFT JOIN bogen b ON b.id = a.bogen_id WHERE a.projekt_id = ? AND a.status = 'wartet'"
                 " AND a.einstufung IN ('aktiv', 'keine_prio') AND (a.agent = ? OR a.agent IS NULL OR a.agent = '')"
                 " AND (b.id IS NULL OR b.status = 'aktiv')"
-                " ORDER BY (b.id IS NULL), b.nr, (a.agent IS NULL), a.rang, a.id", (pid, von)).fetchall()):
+                " ORDER BY (b.id IS NULL), b.nr, (a.agent IS NULL), a.rang, a.id", (pid, von)).fetchall(),
+                key=lambda a: reihenfolge.prio_rang(merkmale, a["id"]))):
             if buendel_nachfolger.offen(con, a["id"]) or delta_halt.haelt(con, a["id"]):      # A2140, A2148
                 continue
             if arbeitspaket.lesen(con, a["id"])["art"] == "p" or wartegrund.offene(con, a["id"]):

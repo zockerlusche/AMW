@@ -1151,6 +1151,8 @@ def cmd_aufgabe(a, con):
             aid = kern.aufgabe_neu(con, pid, _von(a), a.titel, a.agent, a.auftrag, a.rang, a.pruefer, sofort=a.sofort)
             if a.groesse or a.art:                      # Größe/Art (A1611 E2) – Empfehlung für Modell/Denkaufwand
                 planung.schritt_setzen(con, pid, _von(a), aid=aid, groesse=a.groesse, art=a.art)
+        if a.erledigung or a.prio:                     # A2562 (TH180 Teil 1): Erledigung und Prio beim Ablegen
+            kern.merkmal_setzen(con, pid, _von(a), aid, erledigung=a.erledigung or None, prio=a.prio)
         if a.pool:
             wissen.einstufen(con, pid, _von(a), aid, "pool")
         eingang = not a.bogen and not a.pool and kern.projekt_wahl(con, pid, "neue_aufgaben") == "eingang"
@@ -1169,6 +1171,9 @@ def cmd_aufgabe(a, con):
                   " sofort hinter das laufende Stück: beim Anlegen --sofort")
         else:
             print(f"A{aid} angelegt" + (" (Eingang – der Lead plant ein: amw liste ordnen <Agent> …)" if a.pool else ""))
+        if a.erledigung:
+            print(f"A{aid} ist eine Erledigung – keine Prüfbitte, kein Kurztest, nie live; fertig mit einem Satz:"
+                  f" amw aufgabe fertig {aid} --beleg \"…\"")
         _paket_setzen(con, pid, a, aid)
         _fertig_wenn(con, pid, a, aid)
         if a.thema:                                          # A1947: gleich beim Anlegen mit dem Thema verknüpfen (A1915)
@@ -1273,6 +1278,11 @@ def cmd_aufgabe(a, con):
         for k in r.keys():
             if r[k] not in (None, "") and k not in ("uid", "herkunft"):
                 print(f"{k}: {r[k]}")
+        m = kern.merkmale(con, pid).get(a.id)                     # A2562: Art und Prio, wenn gesetzt
+        if m and m["erledigung"]:
+            print("aufgabenart: Erledigung (Handgriff ohne Code – fertig mit einem Satz, keine Prüfbitte, nie live)")
+        if m and m["prio"] != "normal":
+            print(f"prio: {m['prio']}")
         from . import fertigquelle
         q = fertigquelle.lesen(con, a.id)
         if q:                                                     # A1938 (K2)
@@ -4395,6 +4405,11 @@ def parser():
                    " (ohne: die AMW leitet sie ab – Art fehlersuche = behoben, sonst nach Stichworten; intern = nie in den Versionshinweisen)")
     x.add_argument("--sofort", action="store_true", help="neu: direkt hinter das laufende Stück des Agenten einplanen statt in den"
                                                           " Eingang (ohne laufendes Stück: wie bisher in die Liste)")
+    x.add_argument("--erledigung", action="store_true", help="neu: Handgriff ohne Code – keine Prüfbitte, kein Kurztest, nie live;"
+                                                              " fertig mit einem Satz: amw aufgabe fertig N --beleg \"…\"")
+    x.add_argument("--prio", choices=["sofort", "normal", "irgendwann"], help="neu: sofort vor alle offenen, normal nach"
+                                                                              " der Rechnung der AMW, irgendwann ganz unten – bis jemand"
+                                                                              " die Aufgabe von Hand zieht")
     # Paketfelder (A1845, AMW 2.0 Mischbetrieb) – Abnahme-Befehl = --pruefbefehl, Bereiche = --dateien, Rang = --rang, nach X = --nach
     x.add_argument("--paket", choices=["agent", "sitzung", "p"], help="Paket: wer ausführt – agent (interaktiver Agent),"
                                                                     " sitzung (neue Sitzung), p (frischer claude -p-Arbeiter). Ohne: in einem"

@@ -285,6 +285,7 @@ usage: amw aufgabe [-h] [--titel TITEL] [--agent AGENT] [--auftrag AUFTRAG]
                    [--federfuehrend FEDERFUEHREND] [--pool] [--grund GRUND]
                    [--hinweis HINWEIS]
                    [--gruppe {neu,verbessert,behoben,intern}] [--sofort]
+                   [--erledigung] [--prio {sofort,normal,irgendwann}]
                    [--paket {agent,sitzung,p}] [--gewicht {leicht,schwer}]
                    [--ressourcen RESSOURCEN] [--modell MODELL]
                    [--effort {low,medium,high}]
@@ -401,6 +402,13 @@ options:
   --sofort              neu: direkt hinter das laufende Stück des Agenten
                         einplanen statt in den Eingang (ohne laufendes Stück:
                         wie bisher in die Liste)
+  --erledigung          neu: Handgriff ohne Code – keine Prüfbitte, kein
+                        Kurztest, nie live; fertig mit einem Satz: amw aufgabe
+                        fertig N --beleg "…"
+  --prio {sofort,normal,irgendwann}
+                        neu: sofort vor alle offenen, normal nach der Rechnung
+                        der AMW, irgendwann ganz unten – bis jemand die
+                        Aufgabe von Hand zieht
   --paket {agent,sitzung,p}
                         Paket: wer ausführt – agent (interaktiver Agent),
                         sitzung (neue Sitzung), p (frischer claude

@@ -1621,6 +1621,9 @@ def pruefbitte(con, pid, bauer, pruefer, zweig, sha, punkte=None, aufgabe_id=Non
     wenn sie die Aufgabe nach der Auslieferung fertig setzt. Nur mit --aufgabe; nur Besitzer oder Lead.
     teil (A2465, CCamwTL #41158): der Stand liefert nur einen Teil der Aufgabe – kommt er auf main, bleibt die Aufgabe offen."""
     kern.agent_zeile(con, pid, pruefer)
+    if aufgabe_id and kern.ist_erledigung(con, aufgabe_id):   # A2562 (TH180): Handgriff ohne Code – nie Prüfung, nie live, nie im Bündel
+        raise kern.AmwFehler(f"A{aufgabe_id} ist eine Erledigung (Handgriff ohne Code) – keine Prüfbitte, kein Kurztest, kein Live:"
+                             f" fertig mit einem Satz: amw aufgabe fertig {aufgabe_id} --beleg \"was erledigt ist\"")
     if teil and not aufgabe_id:
         raise kern.AmwFehler("--teil gehört zu einer Aufgabe – --aufgabe <nr> angeben")
     if (gruppe or (hinweis or "").strip()) and not aufgabe_id:

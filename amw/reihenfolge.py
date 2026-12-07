@@ -9,6 +9,7 @@ Dauer je Paket (Stunden), in dieser Reihenfolge:
 3. Vorgabe je Größe (S 1 h, M 3 h, L 8 h, XL 20 h), ohne Größe OHNE_H.
 
 Reihenfolge (berechnen):
+0. Prio (A2562, TH180 Teil 1 Nr. 3): sofort vor allem, irgendwann zuletzt – was läuft, zählt als normal,
 1. aktiver Meilenstein vor geplantem vor „ohne Meilenstein“, dann nach Nummer des Meilensteins,
 2. was läuft vor startklar vor wartend (startklar = wartet ohne offenen Wartegrund und ohne offenen Vorgänger),
 3. längerer Rest-Pfad zuerst – kritischer Pfad über die Abhängigkeiten „nach“ (Summe der Dauern bis zum Ende),
@@ -113,6 +114,7 @@ def _berechnen(con, pid):
     d = {a["id"]: dauer(a, gemessen) for a in offen}
     rest = rest_pfad(con, [a["id"] for a in offen], {k: v[0] for k, v in d.items()})
     interaktiv = _wartet_interaktiv(con, [a["id"] for a in offen])
+    merkmale = kern.merkmale(con, pid)                   # A2562: Prio – eine Abfrage für alle
     zeilen = []
     for a in offen:
         # ein p-Paket, das auf den interaktiven Agenten wartet (Aufgabe blockiert), ist für ihn jetzt dran – startklar
@@ -124,7 +126,8 @@ def _berechnen(con, pid):
         else:
             zustand = "wartet"
         bogen = {"aktiv": 0, "geplant": 1}.get(a["b_status"], 2)
-        schluessel = (bogen, a["b_nr"] if a["b_nr"] is not None else 99999, {"laeuft": 0, "startklar": 1}.get(zustand, 2),
+        prio = 1 if zustand == "laeuft" else prio_rang(merkmale, a["id"])   # A2562: sofort vor allem, irgendwann zuletzt
+        schluessel = (prio, bogen, a["b_nr"] if a["b_nr"] is not None else 99999, {"laeuft": 0, "startklar": 1}.get(zustand, 2),
                       -rest[a["id"]], a["rang"] if a["rang"] is not None else 999999, a["id"])
         zeilen.append((schluessel, {"aid": a["id"], "titel": a["titel"], "agent": a["agent"], "bogen": a["bogen_id"],
                                     "dauer_h": d[a["id"]][0], "quelle": d[a["id"]][1], "rest_h": rest[a["id"]], "zustand": zustand}))
@@ -140,6 +143,11 @@ def _berechnen(con, pid):
             z["grund"] += f" · von Hand {paket_schieben.WORT.get(z['hand']['richtung'], '')} ({wer}" + (f": {z['hand']['grund']}" if z["hand"]["grund"] else "") + ")"
         aus.append(z)
     return aus
+
+
+def prio_rang(merkmale, aid):
+    """A2562 (TH180 Teil 1 Nr. 3): 0 sofort, 1 normal (die bisherigen Regeln), 2 irgendwann – der erste Sortierschlüssel."""
+    return kern.PRIO_RANG[merkmale.get(aid, kern.MERKMAL_VORGABE)["prio"]]
 
 
 def _wartet_interaktiv(con, ids):
