@@ -10,8 +10,9 @@ Dauer je Paket (Stunden), in dieser Reihenfolge:
 
 Reihenfolge (berechnen):
 0. Prio (A2562, TH180 Teil 1 Nr. 3): sofort vor allem, irgendwann zuletzt – was läuft, zählt als normal,
-0b. Ablauf-Ordnung (A2565, TH180 Offene Punkte 1): die im Menü „Ablauf“ gespeicherte Ordnung – ein gezogenes Paket steht nur noch an
-   seiner Stelle (ohne Prio), neue normale Pakete dahinter; was läuft, steht davor,
+0b. Ablauf-Ordnung (A2565, TH180 Offene Punkte 1): die im Menü „Ablauf“ gespeicherte Ordnung – ein Paket darin steht an seiner Stelle,
+   neue normale Pakete dahinter; was läuft, steht davor. Prio „sofort“ geht auch hier vor (A2566, Befund P1592): wer ein Paket der
+   Ordnung danach auf sofort setzt, holt es nach vorn; Ziehen und Speichern beendet die Prio (ablauf_api.ordnung_speichern),
 1. aktiver Meilenstein vor geplantem vor „ohne Meilenstein“, dann nach Nummer des Meilensteins,
 2. was läuft vor startklar vor wartend (startklar = wartet ohne offenen Wartegrund und ohne offenen Vorgänger),
 3. längerer Rest-Pfad zuerst – kritischer Pfad über die Abhängigkeiten „nach“ (Summe der Dauern bis zum Ende),
@@ -133,8 +134,8 @@ def _berechnen(con, pid):
         stelle = 0                                       # A2565: ohne Ablauf-Ordnung zählt die Stelle nicht
         if stellen and zustand == "laeuft":
             stelle = -1
-        elif stellen and a["id"] in stellen:
-            prio, stelle = 1, stellen[a["id"]]           # von Hand gezogen: nur noch seine Stelle, keine Prio
+        elif stellen and a["id"] in stellen:             # in der Ordnung: seine Stelle – nur „sofort“ geht vor (A2566, Befund P1592)
+            prio, stelle = (0 if prio == 0 else 1), stellen[a["id"]]
         elif stellen:
             stelle = len(stellen) + 1                    # neu und normal: hinter die letzte Zeile der Ordnung
         schluessel = (prio, stelle, bogen, a["b_nr"] if a["b_nr"] is not None else 99999, {"laeuft": 0, "startklar": 1}.get(zustand, 2),

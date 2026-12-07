@@ -179,13 +179,14 @@ def ansicht(con, pid, jetzt=None):
 
 def _mit_ordnung(con, pid, ordn, zeilen, chip):
     """A2565: Zone „offen“ nach der gespeicherten Ordnung – ihre Zeilen, wie Marcel sie gelegt hat (ohne fertige, laufende, verworfene);
-    neue Pakete mit Prio „sofort“ davor, alle anderen neuen dahinter, je in den Zeilen des Zeitplans (TH180 Teil 1 Nr. 3)."""
+    Pakete mit Prio „sofort“ davor – neue wie solche der Ordnung, die danach auf sofort gesetzt wurden (A2566, Befund P1592) –, alle
+    anderen neuen dahinter, je in den Zeilen des Zeitplans (TH180 Teil 1 Nr. 3)."""
     from . import kern
+    merk = kern.merkmale(con, pid)
     da = {c["aid"] for z in zeilen for c in z}
-    hand = [[a for a in z if a in da] for z in ordn["zeilen"]]
+    hand = [[a for a in z if a in da and merk.get(a, kern.MERKMAL_VORGABE)["prio"] != "sofort"] for z in ordn["zeilen"]]
     hand = [z for z in hand if z]
     drin = {a for z in hand for a in z}
-    merk = kern.merkmale(con, pid)
     vorne, hinten = [], []
     for z in zeilen:
         rest = [c for c in z if c["aid"] not in drin]
@@ -311,9 +312,13 @@ def ordnung_speichern(con, pid, zeilen, von):
     bef = pruefen(rein, chips, d["kopf"]["plaetze"])
     if bef:
         raise kern.AmwFehler("Speichern geht nicht – " + "; ".join(f"A{a}: {grund_text(g)}" for a in bef for g in bef[a]))
+    merk = kern.merkmale(con, pid)
     with db.schreiben(con):
         db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=von, art=reihenfolge.ORDNUNG,
                      text=json.dumps({"zeilen": rein}))
+        for aid in gesehen:                          # A2566: gezogen und gespeichert – ab jetzt gilt die Stelle, „sofort“ endet
+            if merk.get(aid, kern.MERKMAL_VORGABE)["prio"] == "sofort":
+                kern.merkmal_setzen(con, pid, von, aid, prio=kern.PRIO_HAND)
     return {"zeilen": rein}
 
 
