@@ -181,4 +181,36 @@ def _bildschirm(con, pid, option, daten):
     return f"Bildschirm frei bis {bis[-5:]} für L{daten['lauf']}"
 
 
-HANDLUNGEN = {PLANER_GRENZE: _planer_grenze, WOCHENLIMIT: _wochenlimit, BILDSCHIRM: _bildschirm}
+# --- A2658 (Lead #42730): AMW-Einrichtung im Agentenordner fehlt (Hooks/Statuszeile) -------------------------------------------
+EINRICHTUNG = "einrichtung"
+
+
+def einrichtung_fragen(con, pid, k, ordner, fehlt):
+    """Hook-Ereignisse fehlen und im Ordner des Agenten fehlt die Einrichtung: einmal je Agent und Ordner die Frage an den Menschen
+    (Einstellungen eines Agenten ändert nur er). Rückgabe: F-Nummer oder None (schon gefragt)."""
+    if gestellt(con, pid, EINRICHTUNG, agent=k, ordner=ordner):
+        return None
+    return stellen(con, pid, EINRICHTUNG, f"{k}: AMW-Einrichtung im Ordner fehlt (Hooks/Statuszeile) – neu einrichten?",
+                   [("A", "Einrichten – die AMW ergänzt Hooks und Statuszeile und bittet den Agenten um einen Neustart"),
+                    ("B", "Lassen – nichts ändern")],
+                   "A", f"Im Ordner {ordner} fehlt: {', '.join(fehlt)}. Ohne Hooks sieht die AMW nicht, was {k} tut (der Leitstand zeigt "
+                   "„Hook-Ereignisse fehlen“).", daten={"agent": k, "ordner": ordner}, worum=f"{k} · {ordner}")
+
+
+def _einrichtung(con, pid, option, daten):
+    from . import einrichtung
+    if option != "A":
+        return "Einrichtung: nichts geändert"
+    k, ordner = daten.get("agent"), daten.get("ordner")
+    projekt = con.execute("SELECT name FROM projekt WHERE id = ?", (pid,)).fetchone()[0]
+    try:
+        aenderungen = einrichtung.agenten_ordner_einrichten(ordner, projekt=projekt)
+    except (OSError, ValueError) as e:
+        return f"Einrichtung in {ordner} ging nicht: {e}"
+    kern._posten(con, pid, "AMW", k, "auftrag", "Einrichtung im Ordner ergänzt – bitte Sitzung neu starten",
+                 f"Im Ordner {ordner} fehlten Hooks/Statuszeile; die AMW hat ergänzt: {', '.join(aenderungen) or 'nichts (war schon da)'}."
+                 " Hooks wirken erst in einer neuen bzw. fortgesetzten Sitzung: Sitzung beenden und neu starten (claude --continue).")
+    return f"Einrichtung in {ordner}: {', '.join(aenderungen) or 'war schon da'} – {k} um Neustart gebeten"
+
+
+HANDLUNGEN = {PLANER_GRENZE: _planer_grenze, WOCHENLIMIT: _wochenlimit, BILDSCHIRM: _bildschirm, EINRICHTUNG: _einrichtung}

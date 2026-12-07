@@ -680,17 +680,50 @@ def ruhig(con, pid, jetzt=None):
     return aus
 
 
+def agent_ordner(con, pid, k, s):
+    """Arbeitsordner des Agenten: agent.ordner (Profil), sonst sitzung.arbeitsordner (cwd beim Start) – oder None."""
+    r = con.execute("SELECT ordner FROM agent WHERE projekt_id = ? AND kennung = ?", (pid, k)).fetchone()
+    return (r and r["ordner"]) or _feld(s, "arbeitsordner") or None
+
+
+def einrichtung_fehlt(ordner):
+    """A2658 (Lead #42730): was an der AMW-Einrichtung im Ordner fehlt – Hooks und Statuszeile (agenten_ordner_einrichten mit
+    schreiben=False, schreibt nichts). [] = alles da; None = Ordner unbekannt oder nicht prüfbar."""
+    from . import einrichtung
+    if not ordner:
+        return None
+    if not os.path.isdir(ordner):
+        return [f"Ordner {ordner} gibt es nicht"]
+    try:
+        aenderungen = einrichtung.agenten_ordner_einrichten(ordner, schreiben=False)
+    except (OSError, ValueError):
+        return None
+    return [x for x in aenderungen if x.startswith("Hook ") or x == "Statusline-Anbindung"]
+
+
 def _hook_melden(con, pid, a, k, s, lead, zeichen, jetzt):
-    """A2658: einmal je Sitzung „Hook-Ereignisse fehlen – Hook prüfen“ an den Lead (ohne Lead nur das Ereignis)."""
+    """A2658: einmal je Sitzung „Hook-Ereignisse fehlen – Hook prüfen“ an den Lead (ohne Lead nur das Ereignis). Ergänzung (Lead
+    #42730): erst den Agentenordner prüfen – fehlen Hooks oder Statuszeile, einmal eine Frage mit Knopf an den Menschen
+    (menschfrage.einrichtung_fragen), die AMW schreibt ohne sein Ja nichts."""
+    from . import menschfrage
     e = s["ereignis_utc"]
+    ordner = agent_ordner(con, pid, k, s)
+    fehlt = einrichtung_fehlt(ordner)
+    if fehlt and ordner and os.path.isdir(ordner):
+        with db.schreiben(con):
+            db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=_iso(jetzt), von="AMW", art="hook_fehlt", aufgabe_id=a["id"], text=zeichen)
+        fid = menschfrage.einrichtung_fragen(con, pid, k, ordner, fehlt)
+        return f"Hook-Ereignisse fehlen: {k} – Einrichtung im Ordner fehlt ({', '.join(fehlt)})" + (f" – Frage F{fid}" if fid else "")
     with db.schreiben(con):
         db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=_iso(jetzt), von="AMW", art="hook_fehlt", aufgabe_id=a["id"], text=zeichen)
         if lead:
             kern._posten(con, pid, "AMW", lead, "meldung", f"Hook-Ereignisse fehlen: {k} – Hook prüfen",
                          f"{k} arbeitet (Prozess lebt, danach Nachricht, Lauf oder Datei im Arbeitsbaum von A{a['id']}), aber seit"
                          f" {(e or '–')[:16].replace('T', ' ')} UTC kommt kein Hook-Ereignis seiner Sitzung an. Der Leitstand zeigt deshalb"
-                         " „Hook-Ereignisse fehlen“ statt „still“. Prüfen: Hooks in den Einstellungen der Sitzung (amw hook), sonst"
-                         " Sitzung neu starten.", aufgabe_id=a["id"])
+                         " „Hook-Ereignisse fehlen“ statt „still“. "
+                         + (f"Die Einrichtung im Ordner {ordner} ist vollständig – " if fehlt == [] else
+                            f"Im Ordner {ordner}: {', '.join(fehlt)} – " if fehlt else "Agentenordner unbekannt – ")
+                         + "prüfen: Hooks der Sitzung (amw hook <Ordner>), sonst Sitzung neu starten.", aufgabe_id=a["id"])
     return f"Hook-Ereignisse fehlen: {k} (A{a['id']})" + (" – Meldung an den Lead" if lead else "")
 
 
