@@ -204,7 +204,7 @@ def _mit_ordnung(con, pid, ordn, zeilen, chip):
 
 GRUND_TEXT = {"agent": "{x} hat in dieser Zeile schon ein Paket", "headless": "mehr als {n} Headless in dieser Zeile",
               "bereich": "Bereich „{x}“ auch in A{a}", "nie": "nie gleichzeitig mit A{a}", "ressource": "gleiche Ressource „{x}“ wie A{a}",
-              "vor": "wartet auf A{a} – steht nicht davor"}
+              "vor": "wartet auf A{a} – steht nicht davor", "vor_m": "vor M{n}"}
 
 
 def _bereich_norm(b):
@@ -224,10 +224,12 @@ def gemeinsam(a, b):
     return None
 
 
-def pruefen(zeilen, chips, plaetze):
+def pruefen(zeilen, chips, plaetze, hinweise=None):
     """{aid: [[Code, Werte]]} für die Zeilen der Zone „offen“ (nur Rote). Je Zeile: ein Fenster-Agent höchstens einmal, Headless höchstens
     so oft wie Plätze (mindestens einer), kein gemeinsamer Bereich, nicht „nie gleichzeitig“, nicht dieselbe Ressource; ein Vorgänger
-    aus der Zone muss in einer früheren Zeile stehen (einer, der schon läuft, steht davor)."""
+    aus der Zone muss in einer früheren Zeile stehen (einer, der schon läuft, steht davor).
+    A2566 (TH180 OP2): hinweise (ein dict) bekommt die grünen Hinweise – [["vor_m", {"n"}]] für ein Paket, das vor einem Paket eines
+    Meilensteins mit kleinerer Nummer steht (n: die kleinste); nur solange es nicht „vor“-rot ist (keine Abhängigkeit verletzt)."""
     bef = {}
 
     def dazu(aid, code, **werte):
@@ -266,6 +268,16 @@ def pruefen(zeilen, chips, plaetze):
             for v in chips[a].get("nach") or []:
                 if wo.get(v, -1) >= i:
                     dazu(a, "vor", a=v)
+    if hinweise is not None:
+        for i, z in enumerate(zeilen):
+            for a in z:
+                m = chips[a].get("meilenstein")
+                if m is None or any(g[0] == "vor" for g in bef.get(a, [])):
+                    continue
+                kleiner = [chips[b]["meilenstein"] for y in zeilen[i + 1:] for b in y
+                           if chips[b].get("meilenstein") is not None and chips[b]["meilenstein"] < m]
+                if kleiner:
+                    hinweise[a] = [["vor_m", {"n": min(kleiner)}]]
     return bef
 
 

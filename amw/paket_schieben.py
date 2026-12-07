@@ -279,21 +279,6 @@ def _lage(con, pid, aid, bid):
             "paket_p50": (prog["schritte"].get(aid) or {}).get("p50"), "meilenstein_p50": (prog["boegen"].get(bid) or {}).get("p50")}
 
 
-def _handordnung(con, pid, von, v, h, grund):
-    """Gilt für den Agenten beider Pakete eine Handordnung (amw liste ordnen), zieht der neueste Handgriff auch dort um."""
-    from . import arbeitsliste, reihenfolge
-    agenten = {r["agent"] for r in con.execute("SELECT agent FROM aufgabe WHERE id IN (?, ?)", (v, h))}
-    agent = agenten.pop() if len(agenten) == 1 else None
-    liste = arbeitsliste.liste(con, pid, agent) if agent else []
-    ids = [x["id"] for x in liste]
-    if not liste or not liste[0]["hand"] or v not in ids or h not in ids or ids.index(v) < ids.index(h):
-        return
-    ids.remove(v)
-    ids.insert(ids.index(h), v)
-    arbeitsliste._nummerieren(con, ids)
-    reihenfolge.hand_setzen(con, pid, von, agent, ids, grund or liste[0]["hand"]["grund"])
-
-
 def verschieben(con, pid, von, aid, richtung, grund=None):
     """Ein Paket mit seinem Nachbarn im selben Meilenstein tauschen (Mensch und Lead; der Lead mit Grund). Rückgabe: {"aufgabe",
     "richtung", "mit", "vorher", "nachher", "moeglich"}."""
@@ -320,7 +305,6 @@ def verschieben(con, pid, von, aid, richtung, grund=None):
         _beenden(con, pid, von, [p for p in offene_paare(con, pid) if {p["vor"], p["nach"]} == {v, h}], "ersetzt", titel)
         db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=von, art=ART, aufgabe_id=aid, bogen_id=bid,
                      text=json.dumps({"vor": v, "nach": h, "richtung": richtung, "grund": grund or None}, ensure_ascii=False))
-        _handordnung(con, pid, von, v, h, grund)
         lead, wo = kern.lead(con, pid), "vor" if richtung == "frueher" else "hinter"
         if lead and lead != von:
             kern._posten(con, pid, von, lead, "info", f"M{nr}: A{aid} {WORT[richtung]} – jetzt {wo} A{n}",

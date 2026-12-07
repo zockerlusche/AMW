@@ -3821,6 +3821,7 @@
   "alf_p_nie": "nie gleichzeitig mit {a}",
   "alf_p_ressource": "gleiche Ressource „{x}“ wie {a}",
   "alf_p_vor": "wartet auf {a} – steht nicht davor",
+  "alf_p_vor_m": "vor M{n}",
   "alf_passt": "passt an diese Stelle",
   "alf_speichern": "Speichern",
   "alf_verwerfen": "Verwerfen",

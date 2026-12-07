@@ -3821,6 +3821,7 @@
   "alf_p_nie": "never at the same time as {a}",
   "alf_p_ressource": "same resource “{x}” as {a}",
   "alf_p_vor": "waits for {a} – not placed before it",
+  "alf_p_vor_m": "before M{n}",
   "alf_passt": "fits here",
   "alf_speichern": "Save",
   "alf_verwerfen": "Discard",

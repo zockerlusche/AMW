@@ -33,6 +33,7 @@
 .alf-t { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .alf-b { font-size: 11.5px; color: var(--sehrleise); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .alf-b:empty { display: none; }
+.alf-vm { font-size: 11.5px; color: var(--gruen); white-space: nowrap; }   /* A2566: „vor M<n>“ */
 .alf-chip.gelaufen { opacity: .7; }
 .alf-chip.zurueck { opacity: 1; border-color: var(--rot); border-left-color: var(--alf-ag); background: var(--rot-weich); }
 .alf-chip.zurueck .alf-b { color: var(--rot); }

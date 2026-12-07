@@ -1,6 +1,6 @@
 """A1941 (K5, TH164, #30233): Die AMW rechnet die Reihenfolge (kritischer Pfad vor Rang) aus Paketen, Abhängigkeiten, Größe und
-gemessener Dauer; die Liste je Agent, das Verteilen und die Prognose folgen ihr; Handordnung nur mit Grund und bis sich die Liste
-ändert; „Jetzt starten“ (amw bogen starten) übergibt die startklaren Pakete und merkt den Plan-Stand für die Abweichung."""
+gemessener Dauer; die Liste je Agent, das Verteilen und die Prognose folgen ihr; Handordnung nur mit Grund, seit A2566 als
+Ablauf-Ordnung (bis „Verwerfen“); „Jetzt starten“ (amw bogen starten) übergibt die startklaren Pakete und merkt den Plan-Stand für die Abweichung."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import contextlib
 import io
@@ -105,13 +105,38 @@ class Reihenfolge(unittest.TestCase):
         self.assertEqual(([x["id"] for x in l], l[0]["hand"]["grund"]), ([klein, gross], "Kunde wartet auf Klein"))
         arbeitsliste.schieben(self.con, self.pid, "TL", gross, oben=True)               # Verfeinerung: Grund bleibt
         self.assertEqual(ids(), [gross, klein])
-        self.assertEqual(reihenfolge.hand_abgelaufen(self.con, self.pid), [])           # Liste unverändert
-        neu = self.paket("Neu dazu", groesse="M")                                        # Liste ändert sich → AMW ordnet wieder
+        self.assertEqual(arbeitsliste.liste(self.con, self.pid, "CC1")[0]["hand"]["grund"], "Kunde wartet auf Klein")
+
+    def test_a2566_handordnung_ist_ablauf_ordnung(self):
+        """A2566 (TH180 OP1): liste ordnen/schieben/dazwischen schreiben die Ablauf-Ordnung – eine Quelle. Sie bleibt, wenn ein Paket
+        dazukommt (neu und normal dahinter), und endet nur durch Verwerfen; liste_hand wird nicht mehr geschrieben."""
+        from amw import ablauf_api
+        klein = self.paket("Klein", groesse="S")
+        gross = self.paket("Groß", groesse="XL")
+        andere = self.paket("Anderer Agent", agent="CC2", groesse="M")
+        arbeitsliste.ordnen(self.con, self.pid, "TL", "CC1", [klein, gross], "Kunde wartet auf Klein")
+        o = reihenfolge.ordnung(self.con, self.pid)
+        assert o is not None
+        flach = [a for z in o["zeilen"] for a in z]
+        self.assertEqual((o["von"], o["grund"]), ("TL", "Kunde wartet auf Klein"))
+        self.assertLess(flach.index(klein), flach.index(gross))
+        self.assertIn(andere, flach)                                                     # die Zeilen der Ansicht, nicht nur CC1
+        self.assertLess(self.platz().index(klein), self.platz().index(gross))            # berechnen folgt der Ordnung
+        neu = self.paket("Neu dazu", groesse="M")                                        # Liste ändert sich – die Ordnung bleibt
+        self.assertEqual([x["id"] for x in arbeitsliste.liste(self.con, self.pid, "CC1")], [klein, gross, neu])
+        self.assertIsNotNone(arbeitsliste.liste(self.con, self.pid, "CC1")[0]["hand"])
+        self.assertFalse(self.con.execute("SELECT 1 FROM plan_ereignis WHERE art LIKE 'liste_hand%'").fetchone())
+        self.assertFalse(hasattr(reihenfolge, "hand_abgelaufen"))
+        ablauf_api.ordnung_verwerfen(self.con, self.pid, kern.ENTWICKLER)                # endet nur so
         self.assertIsNone(arbeitsliste.liste(self.con, self.pid, "CC1")[0]["hand"])
-        self.assertEqual(ids(), [gross, neu, klein])
-        self.assertEqual(reihenfolge.hand_abgelaufen(self.con, self.pid), ["Handordnung CC1 beendet"])
-        self.assertEqual(reihenfolge.hand_abgelaufen(self.con, self.pid), [])           # einmal
-        self.assertTrue(self.con.execute("SELECT 1 FROM nachricht WHERE kurz LIKE 'Liste CC1: Handordnung endet%'").fetchone())
+        self.assertEqual([x["id"] for x in arbeitsliste.liste(self.con, self.pid, "CC1")], [gross, neu, klein])
+
+    def test_a2566_handordnung_gegen_abhaengigkeit_abgewiesen(self):
+        a = self.paket("Erst", groesse="M")
+        b = self.paket("Dann", groesse="M", nach=[a])
+        with self.assertRaisesRegex(kern.AmwFehler, f"A{b}: wartet auf A{a} – steht nicht davor"):
+            arbeitsliste.ordnen(self.con, self.pid, "TL", "CC1", [b, a], "falsch herum")
+        self.assertIsNone(reihenfolge.ordnung(self.con, self.pid))
 
     def test_verteilen_in_der_berechneten_reihenfolge(self):
         planung.bogen_status(self.con, self.pid, "TL", self.bid, "aktiv")

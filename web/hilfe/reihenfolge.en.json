@@ -12,7 +12,7 @@
   },
   {
    "titel": "Schedule",
-   "text": "The lead puts the task into the list – at the earliest behind the running piece. As a command: `amw liste ordnen <agent> A12 A15`.",
+   "text": "The lead puts the task into the list – at the earliest behind the running piece. As a command: `amw liste ordnen <agent> A12 A15 --grund …`. This goes into the order in the “Flow” menu and stays until you discard it there; if a package stands before a package of an earlier milestone, its chip shows “before M<n>”.",
    "bilder": []
   },
   {

@@ -1,7 +1,7 @@
 """Feinplanung und Timeline (A1941, K5; TH164 „Reihenfolge und Timeline“; Entwurf #30232, Antwort #30233).
 
 Die AMW rechnet die Arbeitsreihenfolge selbst – aus Paketen, Abhängigkeiten, Größe und gemessener Dauer. Handpflege ist die
-Ausnahme mit Grund. Ohne Schemaänderung: Ereignisse liste_hand (Handordnung), plan_stand (Stand bei „Jetzt starten“).
+Ausnahme mit Grund. Ohne Schemaänderung: Ereignisse ablauf_ordnung (Handordnung), plan_stand (Stand bei „Jetzt starten“).
 
 Dauer je Paket (Stunden), in dieser Reihenfolge:
 1. gemessen: Median der Dauer aus der Eignungstabelle (A1930) für die Zelle Art-Gruppe × Größe, ab MIN_MESSUNGEN Messungen,
@@ -19,10 +19,10 @@ Reihenfolge (berechnen):
 5. zuletzt die Handgriffe „Paket früher/später“ (A2094, paket_schieben), nur innerhalb eines Meilensteins.
 „nie gleichzeitig“ und „gleiche Ressource“ rechnet die Reihenfolge nicht – das bleibt bei Disponent und Lauf-Schlange.
 
-Handordnung (liste_hand): `amw liste ordnen <Agent> A… --grund …` gilt, bis sich die offene Liste des Agenten ändert (ein Paket
-kommt dazu oder fällt weg); danach ordnet wieder die AMW und meldet das dem Lead einmal.
+Handordnung (A2566, TH180 Offene Punkte 1): eine Quelle – die Ablauf-Ordnung. `amw liste ordnen <Agent> A… --grund …`, `liste
+schieben` und „Dazwischen“ schreiben sie: die Pakete des Agenten behalten ihre Plätze in den Zeilen der Zone „offen“ und werden darin
+umgereiht. Sie endet nur durch „Verwerfen“; neue Pakete ordnet die AMW nach der Prio ein (liste_hand gibt es nicht mehr).
 """
-import hashlib
 import json
 
 from . import db, kern
@@ -30,8 +30,6 @@ from . import db, kern
 VORGABE_H = {"S": 1.0, "M": 3.0, "L": 8.0, "XL": 20.0}
 OHNE_H = 3.0
 MIN_MESSUNGEN = 3
-HAND = "liste_hand"
-HAND_ENDE = "liste_hand_ende"
 PLAN_STAND = "plan_stand"
 OFFEN = ("wartet", "laeuft", "blockiert")
 
@@ -188,77 +186,58 @@ ORDNUNG_ENDE = "ablauf_ordnung_ende"
 
 
 def ordnung(con, pid):
-    """Die geltende Ablauf-Ordnung {"zeilen": [[aid]], "von", "zeit_utc"} oder None. Sie gilt, bis „Verwerfen“ sie beendet (ORDNUNG_ENDE)
+    """Die geltende Ablauf-Ordnung {"zeilen": [[aid]], "von", "grund", "zeit_utc"} oder None. Sie gilt, bis „Verwerfen“ sie beendet (ORDNUNG_ENDE)
     oder eine neue sie ersetzt; fertige und verworfene Pakete fallen beim Lesen der Rechnung heraus (sie sind nicht mehr offen)."""
     r = con.execute("SELECT von, art, text, zeit_utc FROM plan_ereignis WHERE projekt_id = ? AND art IN (?, ?) ORDER BY id DESC LIMIT 1",
                     (pid, ORDNUNG, ORDNUNG_ENDE)).fetchone()
     if not r or r["art"] != ORDNUNG:
         return None
     try:
-        roh = json.loads(r["text"] or "{}").get("zeilen") or []
-        zeilen = [[int(x) for x in z] for z in roh if isinstance(z, list)]
+        d = json.loads(r["text"] or "{}")
+        zeilen = [[int(x) for x in z] for z in d.get("zeilen") or [] if isinstance(z, list)]
     except (ValueError, TypeError, AttributeError):
         return None
-    return {"zeilen": [z for z in zeilen if z], "von": r["von"], "zeit_utc": r["zeit_utc"]}
+    return {"zeilen": [z for z in zeilen if z], "von": r["von"], "grund": d.get("grund") or None, "zeit_utc": r["zeit_utc"]}
 
 
-# --- Handordnung ------------------------------------------------------------------------------------------------------------
-
-def _stand(ids):
-    return hashlib.sha1(",".join(str(i) for i in sorted(ids)).encode()).hexdigest()[:12]
-
-
-def hand_setzen(con, pid, von, agent, ids_offen, grund):
-    """In der Transaktion des Aufrufers: Handordnung eines Agenten mit Grund – gilt für genau diese offene Liste."""
-    db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=von, art=HAND,
-                 text=json.dumps({"agent": agent, "stand": _stand(ids_offen), "grund": grund}, ensure_ascii=False))
-
+# --- Handordnung (A2566): Liste eines Agenten → Ablauf-Ordnung ----------------------------------------------------------------
 
 def hand(con, pid, agent, ids_offen):
-    """Die geltende Handordnung des Agenten ({von, grund, zeit_utc}) oder None – sie gilt, solange die offene Liste dieselbe ist."""
-    for r in con.execute("SELECT von, text, zeit_utc FROM plan_ereignis WHERE projekt_id = ? AND art = ? ORDER BY id DESC LIMIT 20",
-                         (pid, HAND)).fetchall():
-        try:
-            d = json.loads(r["text"])
-        except ValueError:
-            continue
-        if d.get("agent") != agent:
-            continue
-        if d.get("stand") == _stand(ids_offen):
-            return {"von": r["von"], "grund": d.get("grund"), "zeit_utc": r["zeit_utc"]}
-        return None                                      # die neueste Handordnung dieses Agenten gilt nicht mehr
-    return None
+    """Die geltende Handordnung für die Liste des Agenten ({von, grund, zeit_utc}) oder None: es gibt eine Ablauf-Ordnung, und sie nennt
+    eines seiner offenen Pakete. Die Reihenfolge selbst steht in berechnen (die Ordnung zählt dort)."""
+    o = ordnung(con, pid)
+    if not o or not set(ids_offen) & {a for z in o["zeilen"] for a in z}:
+        return None
+    return {"von": o["von"], "grund": o["grund"], "zeit_utc": o["zeit_utc"]}
 
 
-def hand_abgelaufen(con, pid):
-    """Dienst: Handordnungen, deren Liste sich geändert hat → einmal an den Lead („die AMW ordnet wieder“). Rückgabe: Texte."""
-    aus = []
-    for r in con.execute("SELECT id, von, text FROM plan_ereignis WHERE projekt_id = ? AND art = ? ORDER BY id DESC LIMIT 50",
-                         (pid, HAND)).fetchall():
-        try:
-            d = json.loads(r["text"])
-        except ValueError:
-            continue
-        agent = d.get("agent")
-        neuer = con.execute("SELECT 1 FROM plan_ereignis WHERE projekt_id = ? AND art = ? AND id > ? AND text LIKE ?",
-                            (pid, HAND, r["id"], f'%"agent": "{agent}"%')).fetchone()
-        if neuer or con.execute("SELECT 1 FROM plan_ereignis WHERE projekt_id = ? AND art = ? AND text = ?",
-                                (pid, HAND_ENDE, str(r["id"]))).fetchone():
-            continue
-        ids = [x["id"] for x in con.execute("SELECT id FROM aufgabe WHERE projekt_id = ? AND agent = ? AND status IN"
-                                            " ('wartet', 'laeuft', 'blockiert') AND einstufung IN ('aktiv', 'keine_prio')", (pid, agent))]
-        if d.get("stand") == _stand(ids):
-            continue
-        lead = kern.lead(con, pid)
-        with db.schreiben(con):
-            db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=HAND_ENDE, text=str(r["id"]))
-            if lead:
-                kern._posten(con, pid, "AMW", lead, "info", f"Liste {agent}: Handordnung endet – die AMW ordnet wieder"[:140],
-                             f"Die Liste von {agent} hat sich geändert (Paket dazu oder fertig). Deine Handordnung"
-                             f" („{d.get('grund')}“) gilt nicht mehr; die Reihenfolge rechnet wieder die AMW (kritischer Pfad)."
-                             f" Wieder von Hand: amw liste ordnen {agent} A… --grund …")
-        aus.append(f"Handordnung {agent} beendet")
-    return aus
+def _rot(bef):
+    return {(aid, code, json.dumps(werte, sort_keys=True)) for aid, gruende in bef.items() for code, werte in gruende}
+
+
+def ordnung_liste(con, pid, von, agent, ids, grund, streng=True):
+    """In der Transaktion des Aufrufers (liste ordnen/schieben, dazwischen): die Liste des Agenten in dieser Reihenfolge als Ablauf-
+    Ordnung speichern. Ausgang sind die Zeilen der Zone „offen“ (mit der geltenden Ordnung); die Pakete aus ids behalten deren Plätze
+    und werden darin nur umgereiht – laufende und solche auf dem Weg stehen nicht in „offen“ und bleiben, wo sie sind. streng: wird die
+    Prüfung der Ansicht dadurch neu rot (z. B. „wartet auf A… – steht nicht davor“), weist die AMW ab. Rückgabe: die Zeilen oder None."""
+    from . import ablauf_api
+    d = ablauf_api.ansicht(con, pid)
+    zeilen = [[c["aid"] for c in z] for z in d["offen"]]
+    chips = {c["aid"]: c for z in d["offen"] for c in z}
+    reihe = [a for a in dict.fromkeys(ids) if a in chips]
+    if not reihe:
+        return None
+    menge, folge = set(reihe), iter(reihe)
+    neu = [[next(folge) if a in menge else a for a in z] for z in zeilen]
+    if streng:
+        alt = _rot(ablauf_api.pruefen(zeilen, chips, d["kopf"]["plaetze"]))
+        bef = ablauf_api.pruefen(neu, chips, d["kopf"]["plaetze"])
+        dazu = [f"A{a}: {ablauf_api.grund_text([c, json.loads(w)])}" for a, c, w in sorted(_rot(bef) - alt)]
+        if dazu:
+            raise kern.AmwFehler("Diese Reihenfolge geht nicht – " + "; ".join(dazu))
+    db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=von, art=ORDNUNG,
+                 text=json.dumps({"zeilen": neu, "agent": agent, "grund": grund or None}, ensure_ascii=False))
+    return neu
 
 
 def neue_startklar(con, pid, starter, bid, aids):

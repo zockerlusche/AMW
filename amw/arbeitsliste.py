@@ -15,13 +15,13 @@ ABSTAND = 10                                    # rang-Schritte beim Neu-Nummeri
 
 def liste(con, pid, agent):
     """Die Liste eines Agenten in Reihenfolge: dict je Aufgabe mit pos und offenen Gründen. A1941 (K5): die Reihenfolge rechnet
-    die AMW (reihenfolge.berechnen – kritischer Pfad), das laufende Stück vorn; gilt eine Handordnung des Leads mit Grund
-    (liste ordnen/schieben), zählt deren Rang – bis sich die offene Liste ändert. d["hand"]: die geltende Handordnung."""
+    die AMW (reihenfolge.berechnen – kritischer Pfad), das laufende Stück vorn; eine Handordnung (liste ordnen/schieben, dazwischen)
+    steht seit A2566 als Ablauf-Ordnung darin. d["hand"]: die geltende Handordnung, wenn die Ablauf-Ordnung Pakete der Liste nennt."""
     from . import reihenfolge
     zeilen = con.execute("SELECT * FROM aufgabe WHERE projekt_id = ? AND agent = ? AND status IN ('wartet', 'laeuft', 'blockiert')"
                          " AND einstufung IN ('aktiv', 'keine_prio') ORDER BY rang, id", (pid, agent)).fetchall()
     h = reihenfolge.hand(con, pid, agent, [r["id"] for r in zeilen]) if zeilen else None
-    if not h and len(zeilen) > 1:
+    if len(zeilen) > 1:
         platz = reihenfolge.plaetze(con, pid)
         zeilen = sorted(zeilen, key=lambda r: (r["status"] != "laeuft", platz.get(r["id"], 10 ** 9), r["id"]))
     aus = []
@@ -127,8 +127,8 @@ def dazwischen_ausfuehren(con, pid, von, a, grund):
     from . import paket_schieben                         # A2094: der neueste Handgriff gilt
     paket_schieben.liste_geordnet(con, pid, von, reihe)
     _nummerieren(con, reihe)
-    from . import reihenfolge                            # A1941: eine Entscheidung des Menschen – Handordnung mit seinem Grund
-    reihenfolge.hand_setzen(con, pid, von, agent, reihe, f"dazwischen: {grund}")
+    from . import reihenfolge                            # A2566: eine Entscheidung des Menschen – in die Ablauf-Ordnung, mit seinem Grund
+    reihenfolge.ordnung_liste(con, pid, von, agent, reihe, f"dazwischen: {grund}", streng=False)
     _prio_endet(con, pid, von, [aid])
     if x:
         kern._posten(con, pid, "AMW", agent, "auftrag", f"Dazwischen: A{aid} vor A{x['id']} – {grund}"[:200],
@@ -152,7 +152,7 @@ def _nummerieren(con, ids):
 def ordnen(con, pid, von, agent, ids, grund=None):
     """Lead: diese Aufgaben in dieser Reihenfolge oben in die Liste des Agenten (aus dem Pool oder ohne Agent: werden
     ihm zugeteilt), der Rest seiner Liste folgt dahinter in bisheriger Reihenfolge. A1941: nur mit Grund – die Reihenfolge
-    rechnet sonst die AMW; die Handordnung gilt, bis sich die offene Liste ändert."""
+    rechnet sonst die AMW; die Handordnung wird Ablauf-Ordnung (A2566) und gilt bis „Verwerfen“."""
     if not kern.rechte.lenkt(con, pid, von):
         raise kern.AmwFehler("Listen ordnen dürfen nur Lead, Entwickler und Co-Entwickler")
     if not (grund or "").strip():
@@ -179,7 +179,7 @@ def ordnen(con, pid, von, agent, ids, grund=None):
         from . import paket_schieben, reihenfolge
         paket_schieben.liste_geordnet(con, pid, von, reihe)               # A2094: ein Handgriff des Menschen bleibt stehen
         _nummerieren(con, reihe)
-        reihenfolge.hand_setzen(con, pid, von, agent, reihe, grund.strip())
+        reihenfolge.ordnung_liste(con, pid, von, agent, reihe, grund.strip())
         _prio_endet(con, pid, von, ids)
     return liste(con, pid, agent)
 
@@ -217,7 +217,7 @@ def schieben(con, pid, von, aid, vor=None, nach=None, pos=None, oben=False, unte
         from . import paket_schieben, reihenfolge
         paket_schieben.liste_geordnet(con, pid, von, ids)
         _nummerieren(con, ids)
-        reihenfolge.hand_setzen(con, pid, von, agent, ids, grund)
+        reihenfolge.ordnung_liste(con, pid, von, agent, ids, grund)
         _prio_endet(con, pid, von, [aid])
     return liste(con, pid, agent)
 

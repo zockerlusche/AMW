@@ -19,7 +19,7 @@ function alfUnter(c, zone) {
   if (c.wartet_auf) return t("lst_wartet_auf", { x: c.wartet_auf });
   return [alfMs(c), t("alf_ab", { x: alfUhr(c.start_utc) })].filter(Boolean).join(" · ");
 }
-function alfChip(c, zone, gruende, bewegt) {
+function alfChip(c, zone, gruende, bewegt, hinweis) {
   const titel = c.zurueck ? `${t("alf_zurueck")}: ${c.zurueck}` : gruende ? gruende.map(g => "✗ " + alfGrundText(g)).join("\n")
     : bewegt ? "✓ " + t("alf_passt") : c.titel;
   return el("button", { type: "button", class: `alf-chip ${zone}` + (c.zurueck ? " zurueck" : "") + (c.stufe ? " stufe-" + c.stufe : "")
@@ -29,7 +29,8 @@ function alfChip(c, zone, gruende, bewegt) {
       onpointerdown: e => alfZiehStart(e, c.aid) }, "≡") : null,
       el("span", { class: "ref" }, kennung("A", c.aid)), el("span", { class: "alf-wer" }, alfWer(c))),
     el("span", { class: "alf-t" }, c.titel),
-    el("span", { class: "alf-b" }, alfUnter(c, zone)));
+    el("span", { class: "alf-b" }, alfUnter(c, zone)),
+    hinweis && !gruende ? el("span", { class: "alf-vm" }, hinweis.map(alfGrundText).join(" · ")) : null);   /* A2566: „vor M<n>“, grün */
 }
 function alfKopf(k) {
   if (!k) return null;
@@ -67,10 +68,10 @@ function alfInhalt(d) {
     teile.push(alfZone("laeuft", t("alf_laeuft")), el("div", { class: "alf-zeile" }, ...laeuft.map(c => alfStapel(c, "laeuft", d))),
       offen.length ? alfZwischen(d, laeuft) : null);
   if (offen.length) {                                                           /* A2565: Zeilen aus dem Entwurf, Prüfung live */
-    const zeilen = alfZeilen(d), chips = alfChips(d), bef = alfPruefen(zeilen, chips, d.kopf?.plaetze);
+    const zeilen = alfZeilen(d), chips = alfChips(d), hin = {}, bef = alfPruefen(zeilen, chips, d.kopf?.plaetze, hin);
     const bewegt = a => !!zustand.alfEntwurf && !!zustand.alfBewegt?.has(a);   /* grün nur, was der Mensch gezogen hat */
     teile.push(alfZone("offen", t("alf_offen")), alfGap(0), ...zeilen.flatMap((z, i) => [
-      el("div", { class: "alf-zeile", "data-row": i }, ...z.map(a => alfStapel(chips[a], "offen", d, bef[a], bewegt(a)))),
+      el("div", { class: "alf-zeile", "data-row": i }, ...z.map(a => alfStapel(chips[a], "offen", d, bef[a], bewegt(a), hin[a]))),
       i < zeilen.length - 1 ? alfZwischen(d, z.map(a => chips[a])) : null, alfGap(i + 1)]));
   }
   return teile.filter(Boolean);
@@ -150,9 +151,9 @@ function alfHpZeile(h, mitStelle) {
     !API && !erreicht ? el("button", { type: "button", class: "alf-hp-x", title: t("alf_hp_weg"), "aria-label": t("alf_hp_weg"),
       onclick: e => { e.stopPropagation(); alfHpTun("entfernen", { id: h.id }); } }, "✕") : null);
 }
-function alfStapel(c, zone, d, gruende, bewegt) {
+function alfStapel(c, zone, d, gruende, bewegt, hinweis) {
   const hp = alfHpAm(d, c.aid), schon = hp.map(h => h.art);
-  return el("div", { class: "alf-stapel", "data-aid": c.aid }, alfChip(c, zone, gruende, bewegt), ...hp.map(h => alfHpZeile(h, false)),
+  return el("div", { class: "alf-stapel", "data-aid": c.aid }, alfChip(c, zone, gruende, bewegt, hinweis), ...hp.map(h => alfHpZeile(h, false)),
     !API && ALF_HP_CHIP.some(a => !schon.includes(a)) ? el("button", { type: "button", class: "alf-plus", title: t("alf_hp_nach_paket"), "aria-label": t("alf_hp_nach_paket"),
       onclick: e => alfMenue(e, ALF_HP_CHIP, schon, art => alfHpTun("setzen", { nach: { paket: c.aid }, art }), t("alf_hp_menue_chip", { x: kennung("A", c.aid) })) }, "＋") : null);
 }
@@ -199,7 +200,7 @@ function alfGemeinsam(a, b) {
   }
   return null;
 }
-function alfPruefen(zeilen, chips, plaetze) {
+function alfPruefen(zeilen, chips, plaetze, hinweise) {
   const bef = {}, dazu = (aid, code, werte) => (bef[aid] ||= []).push([code, werte]);
   const wo = {}, grenze = Math.max(Number(plaetze) || 0, 1);
   zeilen.forEach((z, i) => z.forEach(a => { wo[a] = i; }));
@@ -222,6 +223,12 @@ function alfPruefen(zeilen, chips, plaetze) {
     }));
     for (const a of z) for (const v of chips[a].nach || []) if ((wo[v] ?? -1) >= i) dazu(a, "vor", { a: v });
   });
+  if (hinweise) zeilen.forEach((z, i) => z.forEach(a => {                     /* A2566 (TH180 OP2): „vor M<n>“, solange nicht „vor“-rot */
+    const m = chips[a].meilenstein;
+    if (m == null || (bef[a] || []).some(g => g[0] === "vor")) return;
+    const kleiner = zeilen.slice(i + 1).flat().map(b => chips[b].meilenstein).filter(x => x != null && x < m);
+    if (kleiner.length) hinweise[a] = [["vor_m", { n: Math.min(...kleiner) }]];
+  }));
   return bef;
 }
 function alfVerschoben(zeilen, aid, ziel) {
@@ -230,7 +237,7 @@ function alfVerschoben(zeilen, aid, ziel) {
   return r.filter(z => z.length);
 }
 /* A2565-PRUEFUNG-ENDE */
-const alfGrundText = ([code, w]) => t("alf_p_" + code, { ...w, ...(w.a != null ? { a: kennung("A", w.a) } : {}) });
+const alfGrundText = ([code, w]) => t("alf_p_" + code, { ...w, ...(w.a != null ? { a: kennung("A", w.a) } : {}) });   /* auch t("alf_p_vor_m") */
 const alfServerZeilen = d => (d.offen || []).map(z => z.map(c => c.aid));
 const alfChips = d => Object.fromEntries((d.offen || []).flat().map(c => [c.aid, c]));
 /* Zeilen der Zone „offen“: der Entwurf (ohne inzwischen fertige Pakete), neue Pakete in den Zeilen der AMW dahinter */

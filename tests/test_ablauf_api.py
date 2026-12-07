@@ -5,6 +5,8 @@ import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im 
 import json
 import os
 import re
+import shutil
+import subprocess
 import unittest
 from unittest import mock
 
@@ -149,6 +151,45 @@ class Seite(unittest.TestCase):
             self.assertIn(k, de, k)
             self.assertIn(k, en, k)
         self.assertEqual((de["n_ablauf"], en["n_ablauf"]), ("Ablauf", "Flow"))
+
+
+
+class Pruefung(unittest.TestCase):
+    """A2565/A2566: ablauf_api.pruefen und alfPruefen (20-ablauf.js) rechnen dasselbe – rote Gründe und grüne Hinweise („vor M<n>“)."""
+    CHIPS = {1: {"agent": "CC1", "meilenstein": 3}, 2: {"agent": "CC2", "meilenstein": 5, "nach": [3]}, 3: {"agent": "CC1", "meilenstein": 3},
+             4: {"agent": "CC2", "meilenstein": 4, "bereiche": ["amw/a.py"]}, 5: {"agent": "CC3", "meilenstein": 2, "bereiche": ["amw/"]},
+             6: {"art": "headless", "meilenstein": None}}
+    FAELLE = [[[1], [2, 4], [3, 5, 6]], [[3], [2], [1]], [[5, 4], [1], [2, 3]], [[6], [4], [5], [1, 2], [3]]]
+
+    def python(self, zeilen):
+        hin = {}
+        bef = ablauf_api.pruefen(zeilen, self.CHIPS, 1, hin)
+        return {"bef": {str(k): v for k, v in bef.items()}, "hin": {str(k): v for k, v in hin.items()}}
+
+    def test_vor_m_gruen_solange_keine_abhaengigkeit_verletzt(self):
+        hin = {}
+        ablauf_api.pruefen([[2], [3], [4], [1]], self.CHIPS, 1, hin)               # A2 (M5) vor A3 – wartet aber auf A3: rot, kein Hinweis
+        self.assertNotIn(2, hin)
+        self.assertEqual(hin[4], [["vor_m", {"n": 3}]])                                 # A4 (M4) vor A1 (M3)
+        self.assertNotIn(1, hin)
+        hin = {}
+        ablauf_api.pruefen([[4], [5], [1]], self.CHIPS, 1, hin)
+        self.assertEqual(hin, {4: [["vor_m", {"n": 2}]]})                              # die kleinste Nummer
+        self.assertEqual(ablauf_api.grund_text(["vor_m", {"n": 2}]), "vor M2")
+        self.assertEqual(ablauf_api.pruefen([[4], [1]], self.CHIPS, 1), {})          # ohne hinweise wie bisher: nur Rote
+
+    @unittest.skipUnless(shutil.which("node"), "node fehlt")
+    def test_python_und_seite_gleich(self):
+        js = _lesen("skript", "20-ablauf.js")
+        teil = js[js.index("/* A2565-PRUEFUNG-ANFANG */"):js.index("/* A2565-PRUEFUNG-ENDE */")]
+        skript = teil + f"""
+const chips = {json.dumps({str(k): v for k, v in self.CHIPS.items()})};
+for (const k in chips) chips[k] = {{ nach: [], bereiche: [], ...chips[k] }};
+const aus = {json.dumps(self.FAELLE)}.map(z => {{ const hin = {{}}; const bef = alfPruefen(z, chips, 1, hin); return {{ bef, hin }}; }});
+process.stdout.write(JSON.stringify(aus));"""
+        r = subprocess.run(["node", "-e", skript], capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(r.stdout), [self.python(z) for z in self.FAELLE])
 
 
 if __name__ == "__main__":

@@ -213,7 +213,7 @@ class Rechte(Grund):
         ids = lambda: [x["id"] for x in arbeitsliste.liste(self.con, self.pid, "CC1")]
         arbeitsliste.ordnen(self.con, self.pid, "TL", "CC1", [c, a, b], "so will es der Lead")
         self.schieben(b)                                                                             # in der Reihenfolge: b vor a
-        self.assertEqual((ids(), self.reihe()), ([c, b, a], [b, a, c]))
+        self.assertEqual((ids(), self.reihe()), ([c, b, a], [c, b, a]))                             # A2566: die Handordnung ist Ablauf-Ordnung
         self.assertIsNotNone(arbeitsliste.liste(self.con, self.pid, "CC1")[0]["hand"])              # die übrige Handordnung bleibt
         arbeitsliste.ordnen(self.con, self.pid, MENSCH, "CC1", [a, b, c], "doch anders")             # neuer: der Handgriff endet
         self.assertEqual((ids(), self.reihe(), self.enden()), ([a, b, c], [a, b, c], [("ersetzt", MENSCH)]))
