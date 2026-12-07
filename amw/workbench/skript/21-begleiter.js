@@ -35,9 +35,9 @@ function bgStelleAus(ziel, inhalt) {
     const d = e.dataset || {};
     if (d.paket) return kennung("A", d.paket);
     const x = (e.textContent || "").replace(/\s+/g, " ").trim();
-    if (!x || x.length > 240) continue;
-    const k = x.match(BG_MUSTER); if (!k) continue;
-    return x.length <= 60 ? x : [...new Set(k)].slice(0, 3).join(" · ");
+    if (!x || x.length > 2000) continue;
+    const k = x.slice(0, 240).match(BG_MUSTER); if (!k) continue;              /* lange Karten: die Kennungen vorn (Nummer, wer) */
+    return x.length <= 60 ? x : [...new Set(k)].slice(0, 2).join(" · ");
   }
   return null;
 }
@@ -147,7 +147,7 @@ function bgZeichnen() {
         el("button", { class: "knopf", type: "button", onclick: () => { bgZ.wunsch = null; bgZeichnen(); } }, t("abbrechen"))));
   }
   const griff = el("div", { class: "bg-griff", role: "separator", "aria-orientation": "vertical", title: t("bg_breite"), onpointerdown: bgZiehen });
-  aside.replaceChildren(griff, kopf,
+  aside.replaceChildren(...[griff, kopf,
     stand.length ? el("div", { class: "bg-stand" }, stand.map(x => el("div", {}, x))) : null,
     el("div", { class: "bg-vorschlaege" }, wahl.map(w => el("button", { type: "button", "data-nr": w.nr, class: "bg-vorschlag" + (w.empfohlen ? " empfohlen" : ""),
       disabled: bgZ.denkt ? true : null, onclick: () => bgWahl(w) },
@@ -157,7 +157,8 @@ function bgZeichnen() {
     el("div", { class: "bg-zeile" }, eingabe, el("button", { class: "knopf haupt bg-senden", type: "button", disabled: bgZ.denkt ? true : null,
       onclick: () => { const v = eingabe.value.trim(); eingabe.value = ""; if (v) bgFrage(v); } }, t("pjw_bg_senden"))),
     el("div", { class: "bg-fuss" }, el("span", { class: "sehrleise" }, t("bg_kosten", { x: zahlKurz(z.kosten_usd || 0), g: zahlKurz(z.grenze_usd || b.grenze_usd || 0) })),
-      bgZ.wunsch ? null : el("button", { class: "klein-knopf bg-wunsch-knopf", type: "button", onclick: () => { bgZ.wunsch = "offen"; bgZeichnen(); } }, t("bg_wunsch"))));
+      bgZ.wunsch ? null : el("button", { class: "klein-knopf bg-wunsch-knopf", type: "button", onclick: () => { bgZ.wunsch = "offen"; bgZeichnen(); } }, t("bg_wunsch")))]
+    .filter(Boolean));                                                            /* replaceChildren schriebe null als Text */
   liste.scrollTop = liste.scrollHeight;
 }
 /* Breite am linken Rand ziehen (PC); gemerkt im Browser */

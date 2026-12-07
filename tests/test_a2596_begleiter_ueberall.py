@@ -138,6 +138,7 @@ class Seite(Rundgang):
         self.auf()
         self.assertTrue(self.tab.js("document.querySelector('#begleiter .bg-vorschlaege').innerText.includes('Meilenstein für Meilenstein')"))
         self.assertTrue(self.tab.js("document.querySelector('#begleiter .bg-stand').innerText.includes('Grobplan')"))
+        self.assertNotIn("null", self.tab.js("document.querySelector('#begleiter').innerText"))   # Bild L6483: leere Teile nicht als Text
         self.tab.js("(i => { i.value = '1'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return true; })"
                     "(document.querySelector('#begleiter .bg-eingabe'))")
         ende = time.time() + 20
