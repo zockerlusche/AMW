@@ -1,5 +1,7 @@
-"""A2094 (TH164 „Eingriffe“): ein Paket früher oder später schieben – gesperrte Stellen mit Grund, Reihenfolge/Zeitplan/Prognose neu,
-Plan-Stand bleibt, Disponent/Verteilen/Weckruf halten sich daran, Verfall nachvollziehbar, Verlauf, Rechte."""
+"""A2094 (TH164 „Eingriffe“), seit A2669 Befehlsform der Ablauf-Ordnung (TH180 OP1/OP2/OP5): ein Paket früher oder später schieben –
+mit dem Nachbarchip im Ablauf, gespeichert als Ablauf-Ordnung; gesperrte Stellen mit Grund (Prüfung der Ansicht), über Meilensteine
+hinweg („vor M<n>“), Reihenfolge/Zeitplan/Prognose neu, Plan-Stand bleibt, Disponent/Verteilen/Weckruf halten sich daran, die Ordnung
+endet nur durch Verwerfen (kein Verfall, alte Paare wirken nicht mehr), Verlauf, Rechte (Lead mit Grund)."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import contextlib
 import io
@@ -12,7 +14,7 @@ import unittest
 from typing import Any
 from unittest import mock
 
-from amw import (aktionen, arbeitsliste, arbeitspaket, cli, db, disponent, kern, paket_schieben, planung, reihenfolge, verlauf_quellen,
+from amw import (ablauf_api, aktionen, arbeitsliste, arbeitspaket, cli, db, disponent, kern, paket_schieben, planung, reihenfolge, verlauf_quellen,
                  verteilen, waechter, wartegrund, workbench, zeitplan)
 from tests import test_disponent
 
@@ -89,21 +91,23 @@ class Schieben(Grund):
         self.schieben(c)
         self.assertEqual(self.reihe(), [c, a, b])
         self.schieben(c, "spaeter")
-        self.assertEqual(self.reihe(), [a, c, b])                                                   # zurück: der Gegengriff ersetzt
-        self.assertEqual(self.enden(), [("ersetzt", MENSCH)])
+        self.assertEqual(self.reihe(), [a, c, b])
+        o = reihenfolge.ordnung(self.con, self.pid)                                                  # A2669: eine Quelle – die Ablauf-Ordnung
+        assert o is not None
+        self.assertEqual(([x for z in o["zeilen"] for x in z], o["aufgabe"], o["richtung"], o["von"]), ([a, c, b], c, "spaeter", MENSCH))
+        self.assertEqual(self.enden(), [])                                                           # kein Paar, kein Ende
         z = {x["aid"]: x for x in reihenfolge.berechnen(self.con, self.pid)}
         self.assertIn("von Hand später (Alex: Kunde wartet)", z[c]["grund"])
-        self.assertNotIn("hand", z[a])
+        self.assertNotIn("von Hand später", z[a]["grund"])
 
     def test_uebersteht_neue_und_fertige_pakete(self):
         a, b, c = self.paket("A", groesse="L"), self.paket("B"), self.paket("C", groesse="S")
         self.schieben(c)
         neu = self.paket("Neu", groesse="XL")
-        self.assertEqual(self.reihe(), [neu, a, c, b])
+        self.assertEqual(self.reihe(), [a, c, b, neu])                                               # neu und normal: hinter die Ordnung
         self.status(a, "fertig")
-        self.assertEqual(self.reihe(), [neu, c, b])
-        self.assertEqual(paket_schieben.abgelaufen(self.con, self.pid), [])                          # gilt weiter
-        self.assertEqual([x["id"] for x in arbeitsliste.liste(self.con, self.pid, "CC1")], [neu, c, b])
+        self.assertEqual(self.reihe(), [c, b, neu])
+        self.assertEqual([x["id"] for x in arbeitsliste.liste(self.con, self.pid, "CC1")], [c, b, neu])
 
     def test_plan_stand_bleibt_abweichung_und_prognose_neu(self):
         a, b = self.paket("A", groesse="L"), self.paket("B", groesse="S")
@@ -137,37 +141,40 @@ class Schieben(Grund):
         with self.assertRaisesRegex(kern.AmwFehler, "früher geht nicht: braucht „Anfang“"):
             self.schieben(b)
         ohne = self.paket("Ohne", bogen=None)
-        self.assertEqual(self.geht(ohne)["frueher"]["grund"], "gehört zu keinem Meilenstein")
+        self.assertTrue(self.geht(ohne)["frueher"]["geht"])                                         # A2669: auch ohne Meilenstein
         self.status(c, "fertig")
         self.assertEqual(self.geht(c)["spaeter"]["grund"], "ist schon fertig")
         with self.assertRaisesRegex(kern.AmwFehler, "gibt es nicht"):
             self.geht(99999)
 
-    def test_mittelbare_abhaengigkeit_ueber_einen_anderen_meilenstein(self):
+    def test_abhaengigkeit_ueber_einen_anderen_meilenstein(self):
         b2 = planung.bogen_neu(self.con, self.pid, "TL", "Lieferung 2")
         a = self.paket("A", groesse="L")
         fern = self.paket("Fern", nach=[a], bogen=b2, groesse="S")
         c = self.paket("C", groesse="S", nach=[fern])
         self.assertEqual([x for x in self.reihe() if x in (a, c)], [a, c])
-        self.assertEqual(self.geht(c)["frueher"]["grund"], "braucht „A“")
+        self.assertEqual(self.geht(c)["frueher"]["grund"], "braucht „Fern“")                         # Fern steht jetzt mit im Ablauf
 
-    def test_nicht_ueber_die_grenze_des_meilensteins(self):
+    def test_ueber_die_grenze_des_meilensteins(self):
+        """A2669 (TH180 OP2): erlaubt, ohne Rückfrage – der Chip zeigt „vor M<n>“, solange keine Abhängigkeit verletzt ist."""
         a = self.paket("A")
         b2 = planung.bogen_neu(self.con, self.pid, "TL", "Lieferung 2")
         b = self.paket("B", bogen=b2)
         self.assertEqual(self.reihe(), [a, b])
-        self.assertEqual(self.geht(a)["spaeter"]["grund"], "steht schon hinten")
-        self.assertEqual(self.geht(b)["frueher"]["grund"], "steht schon vorn")
+        self.assertEqual(self.geht(a)["spaeter"]["mit"], b)
+        self.schieben(b)
+        self.assertEqual(self.reihe(), [b, a])
+        d, hin = ablauf_api.ansicht(self.con, self.pid), {}
+        chips = {c["aid"]: c for z in d["offen"] for c in z}
+        self.assertEqual(ablauf_api.pruefen([[c["aid"] for c in z] for z in d["offen"]], chips, 1, hin), {})
+        self.assertEqual(hin, {b: [["vor_m", {"n": 1}]]})
 
-    def test_abgeschlossen_geparkt_anderes_projekt(self):
+    def test_geparkt_anderes_projekt(self):
         a, b = self.paket("A", groesse="L"), self.paket("B")
         with db.schreiben(self.con):
             self.con.execute("UPDATE aufgabe SET einstufung = 'geparkt' WHERE id = ?", (a,))
         self.assertEqual(self.geht(a)["frueher"]["grund"], "ist zurückgestellt")
-        with db.schreiben(self.con):
-            self.con.execute("UPDATE bogen SET status = 'fertig' WHERE id = ?", (self.bid,))
-        self.assertEqual(self.geht(b)["frueher"]["grund"], "der Meilenstein ist abgeschlossen")
-        self.assertEqual(paket_schieben.moeglich_alle(self.con, self.pid), {})
+        self.assertEqual(set(paket_schieben.moeglich_alle(self.con, self.pid)), {b})
         with self.assertRaisesRegex(kern.AmwFehler, "gibt es nicht"):
             paket_schieben.moeglich(self.con, self.fremd, b)
 
@@ -187,20 +194,15 @@ class Rechte(Grund):
         self.assertEqual((n["von"], n["agent"]), (MENSCH, "TL"))                                       # der Lead erfährt es
         self.assertIn(f"A{b} früher – jetzt vor A{a}", n["kurz"])
 
-    def test_mensch_geht_vor_lead(self):
+    def test_lead_mit_grund_auch_gegen_den_menschen(self):
+        """A2669 (TH180 OP5): kein Vorrang-Paar mehr – der Lead ändert per Befehl mit Grund, der Mensch sieht es in der Meldung und im Verlauf."""
         a, b = self.paket("A", groesse="L"), self.paket("B")
         self.schieben(b, von=MENSCH)
-        self.assertEqual(self.geht(a, "TL")["frueher"]["grund"], "von Alex so gesetzt")
-        with self.assertRaisesRegex(kern.AmwFehler, "von Alex so gesetzt"):
-            self.schieben(a, von="TL")
-        with self.assertRaisesRegex(kern.AmwFehler, "von Alex so gesetzt"):
-            arbeitsliste.ordnen(self.con, self.pid, "TL", "CC1", [a, b], "eilig")
-        with self.assertRaisesRegex(kern.AmwFehler, "von Alex so gesetzt"):
-            arbeitsliste.schieben(self.con, self.pid, "TL", a, oben=True, grund="eilig")
-        self.assertEqual((self.reihe(), self.enden()), ([b, a], []))
-        self.assertTrue(self.geht(a)["frueher"]["geht"])                                            # der Mensch darf
-        self.schieben(a, von=MENSCH)
-        self.assertEqual((self.reihe(), self.enden()), ([a, b], [("ersetzt", MENSCH)]))
+        self.assertTrue(self.geht(a, "TL")["frueher"]["geht"])
+        with self.assertRaisesRegex(kern.AmwFehler, "nur mit Grund"):
+            self.schieben(a, von="TL", grund="")
+        self.schieben(a, von="TL", grund="eilig")
+        self.assertEqual(self.reihe(), [a, b])
 
     def test_lead_paar_dreht_der_mensch_um(self):
         a, b = self.paket("A", groesse="L"), self.paket("B")
@@ -215,8 +217,8 @@ class Rechte(Grund):
         self.schieben(b)                                                                             # in der Reihenfolge: b vor a
         self.assertEqual((ids(), self.reihe()), ([c, b, a], [c, b, a]))                             # A2566: die Handordnung ist Ablauf-Ordnung
         self.assertIsNotNone(arbeitsliste.liste(self.con, self.pid, "CC1")[0]["hand"])              # die übrige Handordnung bleibt
-        arbeitsliste.ordnen(self.con, self.pid, MENSCH, "CC1", [a, b, c], "doch anders")             # neuer: der Handgriff endet
-        self.assertEqual((ids(), self.reihe(), self.enden()), ([a, b, c], [a, b, c], [("ersetzt", MENSCH)]))
+        arbeitsliste.ordnen(self.con, self.pid, MENSCH, "CC1", [a, b, c], "doch anders")             # der neueste Handgriff gilt
+        self.assertEqual((ids(), self.reihe()), ([a, b, c], [a, b, c]))
 
     def test_agenten_ohne_gemeinsame_liste(self):
         a, b = self.paket("A", groesse="L", agent="CC1"), self.paket("B", agent="CC2")
@@ -255,10 +257,8 @@ class Halten(Grund):
         with mock.patch("amw.disponent.starten", starten), mock.patch("amw.waechter.pruefen", return_value={"ok": True}), \
                 mock.patch("amw.waechter.protokollieren"), mock.patch("amw.disponent.wochenbericht", return_value=None):
             disponent.runde(self.con)
-            self.assertEqual(paket_schieben.abgelaufen(self.con, self.pid), [])                      # nach der ersten Runde gilt er weiter
             danach = self.start()
             disponent.runde(self.con)
-            self.assertEqual(paket_schieben.abgelaufen(self.con, self.pid), [f"A{c} vor A{b}: erfuellt"])
             disponent.runde(self.con)
         self.assertEqual((folge, danach), ([a, c, b], [c, b]))
         self.assertEqual(self.meldungen(), [])                                                       # erfüllt: keine Meldung
@@ -321,9 +321,7 @@ class Halten(Grund):
         self.assertTrue(geht)
         aid, m = geht[0]
         self.schieben(aid)
-        self.status(m["frueher"]["mit"], "fertig")                                                   # der Handgriff gilt nicht mehr
-        gleich()
-        self.assertEqual(len(paket_schieben.abgelaufen(self.con, self.pid)), 1)
+        ablauf_api.ordnung_verwerfen(self.con, self.pid, MENSCH)                                     # A2669: endet nur durch Verwerfen
         gleich()
 
 
@@ -354,90 +352,40 @@ class EchterStart(unittest.TestCase):
             self.warten(aid, ("merge_reihe", "wartet_interaktiv", "abgebrochen", "unklar", "startklar", "zurueckgestellt"))
 
 
-class Verfall(Grund):
-    def vorbereitet(self):
+class Ordnung(Grund):
+    """A2669: statt Verfall der Paare – die Ablauf-Ordnung bleibt, bis jemand verwirft; alte Paare aus A2094 wirken nicht mehr."""
+    def test_bleibt_bis_verwerfen(self):
         a, b = self.paket("A", groesse="L"), self.paket("B")
         self.schieben(b)
-        return a, b
-
-    def pruefen(self, art, meldet=True, reihe=None):
-        self.assertEqual(paket_schieben.geltende(self.con, self.pid), [])                            # wirkt schon vor der Dienst-Runde nicht mehr
-        self.assertEqual([x.rsplit(": ", 1)[1] for x in paket_schieben.abgelaufen(self.con, self.pid)], [art])
-        self.assertEqual(paket_schieben.abgelaufen(self.con, self.pid), [])                          # einmal
-        self.assertEqual(self.enden(), [(art, "AMW")])
-        self.assertEqual(len(self.meldungen()), 1 if meldet else 0)
-
-    def test_erfuellt(self):
-        _, b = self.vorbereitet()
         kern.aufgabe_status(self.con, self.pid, "CC1", b, "start")
-        self.pruefen("erfuellt", meldet=False)
+        self.assertEqual(self.reihe(), [b, a])
+        self.assertIsNotNone(reihenfolge.ordnung(self.con, self.pid))
+        ablauf_api.ordnung_verwerfen(self.con, self.pid, MENSCH)
+        self.assertIsNone(reihenfolge.ordnung(self.con, self.pid))
+        self.assertEqual(self.meldungen(), [])
 
-    def test_ueberholt(self):
-        a, _ = self.vorbereitet()
-        kern.aufgabe_status(self.con, self.pid, "CC1", a, "start")
-        self.pruefen("ueberholt")
-        kurz, text = self.meldungen()[0]
-        self.assertEqual(kurz, "M1: 1 Verschiebung gilt nicht mehr – die AMW ordnet wieder")
-        self.assertIn("„B“ früher (Alex: Kunde wartet) – „A“ hat vorher begonnen", text)
-
-    def test_neue_abhaengigkeit(self):
-        a, b = self.vorbereitet()
+    def test_neue_abhaengigkeit_zeigt_die_pruefung_rot(self):
+        a, b = self.paket("A", groesse="L"), self.paket("B")
+        self.schieben(b)
         planung.abhaengigkeit_setzen(self.con, self.pid, "TL", b, [a])
+        d = ablauf_api.ansicht(self.con, self.pid)
+        bef = ablauf_api.pruefen([[c["aid"] for c in z] for z in d["offen"]], {c["aid"]: c for z in d["offen"] for c in z}, 1)
+        self.assertEqual(bef, {b: [["vor", {"a": a}]]})
+        self.assertEqual(self.geht(a)["frueher"]["mit"], b)                                         # zurückschieben geht
+
+    def test_alte_paare_wirken_nicht(self):
+        a, b = self.paket("A", groesse="L"), self.paket("B")
+        with db.schreiben(self.con):                                          # ein Paar aus A2094 (z. B. aus einer alten Sicherung)
+            db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc=db.jetzt(), von=MENSCH, art=paket_schieben.ART, aufgabe_id=b,
+                         bogen_id=self.bid, text=json.dumps({"vor": b, "nach": a, "richtung": "frueher"}))
         self.assertEqual(self.reihe(), [a, b])
-        self.pruefen("abhaengigkeit")
-        self.assertIn("„B“ braucht jetzt „A“", self.meldungen()[0][1])
 
-    def test_anderer_meilenstein(self):
-        _, b = self.vorbereitet()
-        b2 = planung.bogen_neu(self.con, self.pid, "TL", "Lieferung 2")
-        planung.schritt_setzen(self.con, self.pid, "TL", aid=b, bogen_id=b2)
-        self.pruefen("meilenstein")
-
-    def test_beide_in_einen_anderen_meilenstein(self):
-        a, b = self.vorbereitet()
-        b2 = planung.bogen_neu(self.con, self.pid, "TL", "Lieferung 2")
-        for x in (a, b):
-            planung.schritt_setzen(self.con, self.pid, "TL", aid=x, bogen_id=b2)
-        self.pruefen("meilenstein")
-
-    def test_verworfen_und_geparkt(self):
-        a, _ = self.vorbereitet()
-        self.status(a, "verworfen")
-        self.pruefen("weg")
-
-    def test_geparkt(self):
-        a, _ = self.vorbereitet()
-        with db.schreiben(self.con):
-            self.con.execute("UPDATE aufgabe SET einstufung = 'geparkt' WHERE id = ?", (a,))
-        self.pruefen("weg")
-
-    def test_gebuendelt_je_meilenstein(self):
-        a, b, c = self.paket("A", groesse="L"), self.paket("B"), self.paket("C", groesse="S")
-        b2 = planung.bogen_neu(self.con, self.pid, "TL", "Lieferung 2")
-        d, e = self.paket("D", bogen=b2, groesse="L"), self.paket("E", bogen=b2)
-        self.schieben(c)
-        self.schieben(c)
-        self.schieben(e)
-        for x in (c, e):
-            self.status(x, "verworfen")
-        self.assertEqual(len(paket_schieben.abgelaufen(self.con, self.pid)), 3)
-        self.assertEqual([k for k, _ in self.meldungen()], ["M1: 2 Verschiebungen gelten nicht mehr – die AMW ordnet wieder",
-                                                              "M2: 1 Verschiebung gilt nicht mehr – die AMW ordnet wieder"])
-        self.assertEqual(self.reihe(), [a, b, d])
-
-    def test_dienst_runde_ruft_es(self):
+    def test_dienst_ohne_verfall(self):
         import inspect
         from amw import dienst
-        self.assertIn("paket_schieben.abgelaufen(self.con, pid_)", inspect.getsource(dienst))
-
-    def test_ring_der_mensch_gewinnt(self):
-        a, b = self.paket("A", groesse="L"), self.paket("B")
-        with db.schreiben(self.con):                                          # zwei widersprüchliche Paare (z. B. aus einer alten Sicherung)
-            for von, v, h in ((MENSCH, b, a), ("TL", a, b)):
-                db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc=db.jetzt(), von=von, art=paket_schieben.ART, aufgabe_id=v,
-                             bogen_id=self.bid, text=json.dumps({"vor": v, "nach": h, "richtung": "frueher"}))
-        self.assertEqual(self.reihe(), [b, a])
-        self.assertEqual(paket_schieben.abgelaufen(self.con, self.pid), [f"A{a} vor A{b}: ring"])
+        self.assertNotIn("paket_schieben.abgelaufen", inspect.getsource(dienst))
+        for weg in ("abgelaufen", "anwenden", "nachziehen", "geltende", "liste_geordnet"):
+            self.assertFalse(hasattr(paket_schieben, weg), weg)
 
 
 class Anzeige(Grund):
@@ -450,10 +398,10 @@ class Anzeige(Grund):
         self.schieben(b, von="TL", grund="Messung zuerst")
         self.schieben(b, "spaeter", grund="")
         self.assertEqual(self.verlauf(), [("schieben", "agent", "TL", "M1: „B“ früher, vor „A“ – Messung zuerst"),
-                                          ("schieben", "mensch", MENSCH, "M1: „B“ später, hinter „A“")])   # ersetzt: keine eigene Zeile
-        kern.aufgabe_status(self.con, self.pid, "CC1", b, "start")
-        paket_schieben.abgelaufen(self.con, self.pid)
-        self.assertEqual(self.verlauf()[-1], ("schieben_ende", "amw", "AMW", "M1: Verschiebung von „B“ gilt nicht mehr – „B“ hat vorher begonnen"))
+                                          ("schieben", "mensch", MENSCH, "M1: „B“ später, hinter „A“")])
+        ohne = self.paket("Ohne", bogen=None, groesse="S")
+        self.schieben(ohne, von="TL", grund="vorziehen")
+        self.assertEqual(self.verlauf()[-1][3], "„Ohne“ früher, vor „B“ – vorziehen")                # A2669: auch ohne Meilenstein
 
     def test_planung_der_seite(self):
         a, b = self.paket("A", groesse="L"), self.paket("B")
@@ -500,11 +448,12 @@ class Anzeige(Grund):
 
 
 class Zufall(Grund):
-    def test_nie_gegen_abhaengigkeit_grenze_oder_laufendes(self):
+    def test_nur_der_tausch_nie_gegen_abhaengigkeit_oder_laufendes(self):
         for saat in range(4):
             z = random.Random(saat)
             with db.schreiben(self.con):
                 self.con.execute("UPDATE aufgabe SET status = 'verworfen', beleg = 'x'")
+            ablauf_api.ordnung_verwerfen(self.con, self.pid, MENSCH)
             b2 = planung.bogen_neu(self.con, self.pid, "TL", f"Zwei {saat}")
             ids, von = [], ("TL", MENSCH)
             for i in range(10):
@@ -516,29 +465,30 @@ class Zufall(Grund):
             getan = 0
             for _ in range(25):
                 aid, richtung, wer = z.choice(ids), z.choice(paket_schieben.RICHTUNGEN), z.choice(von)
-                vorher = self.reihe()
+                d = ablauf_api.ansicht(self.con, self.pid)
+                vorher = [c["aid"] for r in d["offen"] for c in r]
+                chips = {c["aid"]: c for r in d["offen"] for c in r}
+                rot = ablauf_api.pruefen([[c["aid"] for c in r] for r in d["offen"]], chips, d["kopf"]["plaetze"])
                 m = self.geht(aid, wer)[richtung]
                 if not m["geht"]:
+                    o = reihenfolge.ordnung(self.con, self.pid)
                     with self.assertRaises(kern.AmwFehler):
                         self.schieben(aid, richtung, wer)
-                    self.assertEqual(self.reihe(), vorher)
+                    self.assertEqual(reihenfolge.ordnung(self.con, self.pid), o)
                     continue
                 with mock.patch("amw.paket_schieben._lage", return_value={}):
                     self.schieben(aid, richtung, wer)
                 getan += 1
-                neu = self.reihe()
+                o = reihenfolge.ordnung(self.con, self.pid)
+                assert o is not None
+                neu = [x for r in o["zeilen"] for x in r]
                 i, j = vorher.index(aid), vorher.index(m["mit"])
                 vorher[i], vorher[j] = vorher[j], vorher[i]
                 self.assertEqual(neu, vorher, (saat, aid, richtung))                                # genau dieser Tausch, sonst nichts
-                bogen = {r["id"]: r["bogen_id"] for r in self.con.execute("SELECT id, bogen_id FROM aufgabe")}
-                for x in neu:
-                    for v in planung.offene_vorgaenger(self.con, x):
-                        if bogen[v] == bogen[x]:
-                            self.assertLess(neu.index(v), neu.index(x))
-                gruppe = [bogen[x] for x in neu]
-                self.assertEqual([g for i, g in enumerate(gruppe) if not i or gruppe[i - 1] != g], list(dict.fromkeys(gruppe)))
-                eigene = [x for x in neu if bogen[x] == bogen[frei]]
-                self.assertEqual(eigene[0], frei)                                                    # das laufende bleibt vorn
+                nachher = ablauf_api.pruefen(o["zeilen"], chips, d["kopf"]["plaetze"])
+                for x, g in nachher.items():                                                         # nie eine neue verletzte Abhängigkeit
+                    self.assertTrue(all(c != "vor" or [c, w] in rot.get(x, []) for c, w in g), (saat, x, g))
+                self.assertEqual(self.reihe()[0], frei)                                              # das laufende bleibt vorn
             self.assertGreater(getan, 3, saat)
 
 
