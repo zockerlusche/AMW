@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.242.6 – 07.12.2026 · Früher/später ist Befehlsform der Ablauf-Ordnung
+- **Verbessert:** Früher/später ist Befehlsform der Ablauf-Ordnung
+
 ## 1.242.5 – 07.12.2026 · Prio sofort geht auch Paketen der Ablauf-Ordnung vor
 - **Verbessert:** Prio sofort geht auch Paketen der Ablauf-Ordnung vor
 
