@@ -96,6 +96,51 @@ class Daten(Grund):
         w.assert_not_called()
 
 
+class FuerAlle(unittest.TestCase):
+    """Für alle zwischen Zeilen: die Stelle über das letzte Paket der Zeile ({"zeile": "A<aid>"}) – die Zeilennummern im Weg werden
+    jede Runde neu gezählt; eine Zahl wanderte mit (ein Stopp „hinter Zeile 2“ stand nach Zeile 1 fertig hinter der früheren Zeile 3)."""
+    PLAN = [{"zeile": 1, "pakete": [10, 11]}, {"zeile": 2, "pakete": [20, 21]}, {"zeile": 3, "pakete": [30]}]
+
+    def setUp(self):
+        from tests.test_haltepunkte import db as leer
+        self.con = leer()
+
+    def ev(self):
+        return haltepunkte.lesen(self.con, 1)
+
+    def test_haelt_alles_hinter_der_zeile_des_pakets(self):
+        haltepunkte.setzen(self.con, 1, self.PLAN, {"zeile": "A20"}, "stopp", "mensch")
+        self.assertEqual(sorted(haltepunkte.wartegruende(self.PLAN, self.ev())), [30])     # hinter der ganzen Zeile 2, nicht hinter A20
+
+    def test_bleibt_an_seiner_stelle_wenn_zeilen_aufruecken(self):
+        haltepunkte.setzen(self.con, 1, self.PLAN, {"zeile": "A20"}, "stopp", "mensch")
+        neu = [{"zeile": 0, "pakete": [20, 21]}, {"zeile": 1, "pakete": [30]}, {"zeile": 2, "pakete": [40]}]   # Zeile 1 fertig, neu gezählt
+        self.assertEqual(sorted(haltepunkte.wartegruende(neu, self.ev(), fertig={10, 11})), [30, 40])
+        (h,) = haltepunkte.zustaende(neu, self.ev(), fertig={10, 11})
+        self.assertEqual(h["zustand"], haltepunkte.AKTIV)
+
+    def test_paket_fertig_haelt_vorne(self):
+        haltepunkte.setzen(self.con, 1, self.PLAN, {"zeile": "A20"}, "stopp", "mensch")
+        neu = [{"zeile": "gelaufen", "pakete": []}, {"zeile": 1, "pakete": [30]}]
+        weg = [{"zeile": "A20", "pakete": []}] + neu                   # so stellt verteilen.haltepunkt_weg ihn vorne hin
+        self.assertEqual(sorted(haltepunkte.wartegruende(weg, self.ev(), fertig={10, 11, 20, 21})), [30])
+
+    def test_regel_2_mit_paket_stelle(self):
+        chip = haltepunkte.setzen(self.con, 1, self.PLAN, {"paket": 21}, "stopp", "mensch")["id"]
+        r = haltepunkte.setzen(self.con, 1, self.PLAN, {"zeile": "A20"}, "stopp", "mensch")
+        self.assertEqual(r["entfernt"], [chip])                         # derselbe Stopp am letzten Chip der Zeile fliegt raus
+
+    def test_weg_kennt_die_stelle(self):
+        from amw import verteilen as v
+        with mock.patch("amw.zeitplan.berechnen", return_value={"pakete": [
+                {"aid": 20, "zustand": "laeuft", "start_utc": "2026-12-07T10:00:00Z"},
+                {"aid": 30, "zustand": "wartet", "start_utc": "2026-12-07T11:00:00Z"}]}):
+            haltepunkte.setzen(self.con, 1, self.PLAN, {"zeile": "A20"}, "stopp", "mensch")
+            weg = v.haltepunkt_weg(self.con, 1)
+        self.assertEqual([z["pakete"] for z in weg], [[20], [30]])      # A20 steht im Weg: nichts vorne
+        self.assertEqual(sorted(haltepunkte.wartegruende(weg, self.ev())), [30])
+
+
 class Seite(Rundgang):
     def daten(self):
         for k in ("TL", "CC1", "CC2"):
@@ -134,6 +179,32 @@ class Seite(Rundgang):
         self.tab.js("document.querySelector('main:not([aria-hidden]) .alf-hp-weiter').click(); true")
         self.warten("!document.querySelector('main:not([aria-hidden]) .alf-hp')", 15)
         self.assertTrue(haltepunkte.haltepunkte(haltepunkte.lesen(self.con, self.pid))[-1]["weiter"])
+
+    def test_fuer_alle_zwischen_zeilen(self):
+        self.groesse("pc")
+        self.oeffnen("ablauf", self.chip(self.b))
+        luecke = f"document.querySelector('main:not([aria-hidden]) .alf-luecke[data-nach=\"{self.a}\"]')"
+        self.assertEqual(self.tab.js(f"{luecke}.title"), "für alle")
+        self.tab.js(f"{luecke}.click(); true")
+        self.warten("document.querySelector('.alf-menue')")
+        self.assertEqual(self.tab.js("[...document.querySelectorAll('.alf-menue [data-art]')].map(x => x.dataset.art)"),
+                         ["pruefpunkt", "backup", "volltest", "pause", "stopp"])
+        self.tab.js("document.querySelector('.alf-menue [data-art=pruefpunkt]').click(); true")
+        halt = f"document.querySelector('main:not([aria-hidden]) .alf-halt[data-nach=\"{self.a}\"]')"
+        self.warten(halt, 15)
+        self.assertIn("Prüfpunkt", self.tab.js(f"{halt}.textContent"))
+        (h,) = haltepunkte.haltepunkte(haltepunkte.lesen(self.con, self.pid))
+        self.assertEqual((h["art"], h["stelle"]), ("pruefpunkt", ("zeile", f"A{self.a}")))
+        # Pause braucht ein Ende: im Menü mit Uhrzeit
+        self.tab.js(f"{halt}.querySelector('.alf-plus').click(); true")
+        self.warten("document.querySelector('.alf-menue [data-art=pause]')")
+        self.tab.js("document.querySelector('.alf-menue [data-art=pause]').click(); true")
+        self.warten("document.querySelector('.alf-menue input[type=time]')")
+        self.tab.js("(i => { i.value = '23:30'; i.closest('.alf-menue').querySelector('.alf-bis-ok').click(); })"
+                    "(document.querySelector('.alf-menue input[type=time]')); true")
+        self.warten(f"{halt} && {halt}.textContent.includes('Pause')", 15)
+        p = [x for x in haltepunkte.haltepunkte(haltepunkte.lesen(self.con, self.pid)) if x["art"] == "pause"][0]
+        self.assertEqual(p["bis"], "23:30")
 
     def test_texte_deutsch_englisch(self):
         import os
