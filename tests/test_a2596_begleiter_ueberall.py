@@ -132,6 +132,16 @@ class Seite(Rundgang):
         self.assertIn("CC1", self.anfragen[-1].split("Stand im Projektweg:")[1])         # die Stelle geht mit
         self.warten("document.querySelector('#begleiter .bg-verlauf').innerText.includes('M1 zuerst')", 10)
 
+    def test_stelle_aus_langer_karte(self):
+        """Bild L6485: textContent klebte „F5478“ und „von CCamwTL“ zusammen – die Nummer der Frage fehlte in der Stelle."""
+        self.groesse("pc")
+        self.oeffnen("fuerdich", "document.querySelector('#bg-icon')")
+        self.tab.js("(k => { k.innerHTML = '<span>F12</span><span>von TL</span><span>beantwortet 07.12.</span><b>' + 'Lange Frage '.repeat(8) + '</b>';"
+                    " document.querySelector('#inhalt').append(k); k.querySelector('b').click(); return true; })(document.createElement('div'))")
+        self.auf()
+        self.assertIn("F12", self.tab.js("document.querySelector('#begleiter .bg-ort').textContent"))
+        self.assertIn("F12", self.tab.js("document.querySelector('#begleiter .bg-vorschlag').textContent"))
+
     def test_projektweg_angebot_und_nummer_ist_knopf(self):
         self.groesse("pc")
         self.oeffnen("projektweg", "document.querySelector('#bg-icon')")
