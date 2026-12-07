@@ -110,6 +110,8 @@ class Seite(Rundgang):
         self.assertEqual([round(x) for x in r], [0, 0, 0, 0], r)                         # Vollbild
         self.assertTrue(self.tab.js("document.documentElement.scrollWidth <= innerWidth"))
         self.assertIn("Zurück", self.tab.js("document.querySelector('#begleiter .bg-zu').textContent"))
+        self.assertEqual(*self.tab.js("[getComputedStyle(document.querySelector('#begleiter .bg-eingabe')).backgroundColor,"
+                                      " getComputedStyle(document.body).backgroundColor]"))     # Bild L6489: Feld in den Farben des Themas, nicht weiß
         self.tippen("#begleiter .bg-zu")
         self.warten("!" + AUF)
 
