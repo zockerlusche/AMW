@@ -62,7 +62,7 @@ Gemeinsam für alle: `--von <Name>` (wer handelt; sonst `AMW_AGENT`), `--projekt
 | [`ki`](#ki) | Lokale KIs (PC-weit): liste ¦ neu¦aendern <ki> (nur am PC) ¦ modell <ki> <name> ¦ freigeben¦sperren <ki> <modell> ¦ vorlage <ki> <name> --datei ¦ recht <ki> --wer ¦ auftrag <ki> --prompt … ¦ zeige L<nr> ¦ pruefen ¦ nachweis ¦ vermerk D<nr> --art … ¦ fenster |
 | [`wortlaut`](#wortlaut) | Aussage des Entwicklers wörtlich erfassen |
 | [`beschluss`](#beschluss) | Beschluss anlegen (optional einen alten ersetzen) |
-| [`regel`](#regel) | Regel anlegen/ändern – nur mit Beschluss |
+| [`regel`](#regel) | Regel anlegen/ändern/entfernen – nur mit Beschluss |
 | [`dokument`](#dokument) | Ergebnisse ablegen und finden: ablegen <datei> ¦ version <nr> <datei> ¦ liste ¦ zeigen <nr> ¦ kommentar¦ueberarbeiten <nr> --text … ¦ zuordnen <nr> ¦ archivieren¦wiederherstellen <nr> ¦ online¦offline <nr> ¦ loeschen <nr> --ja ¦ einsammeln <ordner> [--melden] ¦ einsammeln --uebernehmen --frage <nr> |
 | [`notiz`](#notiz) | gepflegte Notizen (Schlüssel/Wert) |
 | [`dienst`](#dienst) | Dienst als geplante Windows-Aufgabe: einrichten ¦ entfernen ¦ status ¦ neustart ¦ vordergrund (ohne Aufgabe in diesem Fenster, zum Ausprobieren) |
@@ -1752,7 +1752,7 @@ options:
 ```
 usage: amw regel [-h] [--text TEXT] [--text-datei TEXT_DATEI] --ebene
                  {arbeit,projekt} --nr NR --beschluss BESCHLUSS [--teil TEIL]
-                 [--von VON] [--projekt PROJEKT]
+                 [--entfernen] [--von VON] [--projekt PROJEKT]
 
 options:
   -h, --help            show this help message and exit
@@ -1762,6 +1762,8 @@ options:
   --nr NR
   --beschluss BESCHLUSS
   --teil TEIL
+  --entfernen           die Regel löschen (nur Lead, mit Beschluss – er bleibt
+                        als Beleg)
   --von VON
   --projekt PROJEKT
 ```

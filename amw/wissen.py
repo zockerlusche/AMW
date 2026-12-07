@@ -114,6 +114,25 @@ def regel_setzen(con, pid, von, ebene, nr, text, beschluss_id, teil=None):
         return "angelegt"
 
 
+def regel_entfernen(con, pid, von, ebene, nr, beschluss_id):
+    """A2656 (Marcel F5483 A): eine Regel des eigenen Projekts löschen – gleiche Bedingungen wie beim Ändern: nur der Lead, nur mit
+    einem Beschluss dieses Projekts. Der Beschluss bleibt als Beleg; dazu ein Ereignis regel_entfernt mit dem alten Text."""
+    _nur_lead(con, pid, von, "Regeln entfernen")
+    if ebene not in ("arbeit", "projekt"):
+        raise kern.AmwFehler("Ebene ist arbeit oder projekt")
+    name = f"{'KR' if ebene == 'arbeit' else 'PR'}{nr}"
+    with db.schreiben(con):
+        if not con.execute("SELECT 1 FROM beschluss WHERE id = ? AND projekt_id = ?", (beschluss_id, pid)).fetchone():
+            raise kern.AmwFehler(f"B{beschluss_id} gibt es nicht – erst den Beschluss anlegen")
+        alt = con.execute("SELECT id, text FROM regel WHERE ebene = ? AND projekt_id = ? AND nr = ?", (ebene, pid, nr)).fetchone()
+        if not alt:
+            raise kern.AmwFehler(f"{name} gibt es in diesem Projekt nicht – nichts entfernt (amw regeln zeigt die Regeln)")
+        con.execute("DELETE FROM regel WHERE id = ?", (alt["id"],))
+        db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=von, art="regel_entfernt",
+                     text=f"{name} entfernt (B{beschluss_id}): {alt['text']}"[:2000])
+    return "entfernt"
+
+
 def regeln_uebernehmen(con, ziel, quelle):
     """Neues Projekt: Arbeitsregeln (KR) eines anderen einmal kopieren. Danach ist es eine eigene Fassung – Änderungen
     hier oder dort berühren das andere Projekt nicht. Projektregeln (PR) sind Fachregeln und bleiben, wo sie sind."""

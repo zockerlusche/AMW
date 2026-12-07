@@ -3557,6 +3557,11 @@ def cmd_thema(a, con):
 
 
 def cmd_regel(a, con):
+    if a.entfernen:                                      # A2656: nur Lead, mit Beschluss – der Beschluss bleibt als Beleg
+        if a.text or a.text_datei or a.teil:
+            raise kern.AmwFehler("--entfernen nimmt kein --text/--text-datei/--teil – nichts getan")
+        print(wissen.regel_entfernen(con, _projekt(con, a), _von(a), a.ebene, a.nr, a.beschluss))
+        return
     print(wissen.regel_setzen(con, _projekt(con, a), _von(a), a.ebene, a.nr, _text(a), a.beschluss, a.teil))
 
 
@@ -5054,7 +5059,7 @@ def parser():
 
     for name, f, hilfe in (("wortlaut", cmd_wortlaut, "Aussage des Entwicklers wörtlich erfassen"),
                            ("beschluss", cmd_beschluss, "Beschluss anlegen (optional einen alten ersetzen)"),
-                           ("regel", cmd_regel, "Regel anlegen/ändern – nur mit Beschluss")):
+                           ("regel", cmd_regel, "Regel anlegen/ändern/entfernen – nur mit Beschluss")):
         x = s.add_parser(name, help=hilfe)
         x.add_argument("--text")
         x.add_argument("--text-datei")
@@ -5088,6 +5093,7 @@ def parser():
             x.add_argument("--nr", type=int, required=True)
             x.add_argument("--beschluss", type=int, required=True)
             x.add_argument("--teil")
+            x.add_argument("--entfernen", action="store_true", help="die Regel löschen (nur Lead, mit Beschluss – er bleibt als Beleg)")
 
     x = s.add_parser("dokument", help="Ergebnisse ablegen und finden: ablegen <datei> | version <nr> <datei> | liste | zeigen <nr>"
                                       " | kommentar|ueberarbeiten <nr> --text … | zuordnen <nr> | archivieren|wiederherstellen <nr>"
