@@ -79,5 +79,18 @@ class Projektliste(unittest.TestCase):
         self.assertIn("Traceback", text)                                           # mit Ablauf, nicht nur der Satz
 
 
+class FremdesVerzeichnis(Projektliste):
+    """Paket 2718 (L7219): ein anderer Test im selben Prozess ließ ein Projekt „P“ (andere uid) im Verzeichnis des Online-Speichers
+    (abgleich.VERZEICHNIS, global) – dann stand P doppelt in der Liste. Der Test sieht nur seine eigenen Projekte."""
+    def setUp(self):
+        from amw import abgleich
+        v = mock.patch.dict(abgleich.VERZEICHNIS, {"projekte": [{"uid": "fremd", "name": "P", "rechner": "anderer", "farbe": "blau",
+                                                                  "fragen": 0, "agenten": 0, "halt": 0, "gesehen_utc": None}],
+                                                    "stand": 1.0})
+        v.start()
+        self.addCleanup(v.stop)
+        super().setUp()
+
+
 if __name__ == "__main__":
     unittest.main()
