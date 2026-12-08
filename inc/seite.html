@@ -1733,11 +1733,7 @@ button.ls-kz:hover { border-color: var(--linie2); }
 .ls-heute li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 760px) { .ls-pk { grid-template-columns: 1fr; gap: 2px; } }
 /* A2516 (TH188 Abschnitt 8): Nacht-Zeile an der Stelle der Bündel-Kette (gleiche Höhe), Stufen-Chip je Paket */
-.ls-nacht { display: flex; gap: 10px; align-items: center; margin: 8px 0 2px; height: 28px; line-height: 28px; overflow: hidden; white-space: nowrap; }
-.ls-nacht .ls-lbl { margin: 0; }
 .ls-team .ls-ag .st .ls-stufe { vertical-align: middle; margin-left: 4px; }
-.ls-nacht .w { font: 500 13px var(--titel); color: var(--gruen); overflow: hidden; text-overflow: ellipsis; }
-.ls-nacht.rot .w { color: var(--rot); }
 .ls-stufe { display: inline-block; padding: 0 6px; line-height: 15px; border: 1px solid var(--linie2); border-radius: 999px; font: 500 10.5px var(--titel); letter-spacing: .03em; color: var(--leise); white-space: nowrap; vertical-align: 1px; }
 .ls-stufe.live { color: var(--gruen); border-color: color-mix(in srgb, var(--gruen) 55%, var(--linie)); }
 .ls-stufe.zurueckgerollt { color: var(--rot); border-color: var(--rot); }
@@ -3016,14 +3012,15 @@ const TEXTE = {
     lst_z_reicht: "reicht bis {x}", lst_z_reset: "Reset {x}", lst_z_planer: "Planer heute", lst_z_planer_gegen: "Planer heute · Gegenleser {x} $", lst_z_planer_wert: "{a} / {b} $", lst_z_planer_usd: "{a} $",
     lst_z_kosten_heute: "{x} heute", lst_z_kosten_woche: "{x} diese Woche", amw_titel: "Die AMW", amw_stand: "Stand {x}", amw_ziel: "Ziel {v}", amw_ziel_naechste: "Ziel nächste Version",
     amw_spaetestens: "spätestens etwa {x}", amw_s_wartet_neu: "{a} bereit · {k} von {n}", amw_herzschlag: "Herzschlag", amw_entscheidungen: "Entscheidungen", amw_schritte: "Schritte", amw_maschinenraum: "Maschinenraum ›",
-    amw_g_buendel: "Bündel", amw_g_pruefen: "Prüfen", amw_g_verteilen: "Verteilen", amw_g_schlange: "Testläufe", amw_g_wecken: "Wecken", amw_g_planen: "Planen",
+    amw_g_buendel: "Live", amw_g_pruefen: "Prüfen", amw_g_verteilen: "Verteilen", amw_g_schlange: "Testläufe", amw_g_wecken: "Wecken", amw_g_planen: "Planen",
     amw_g_waechter: "Wächter", amw_mr_titel: "Maschinenraum – jeder Schritt der AMW", amw_mr_zuletzt: "zuletzt {x}", amw_mr_sekunde: "Jede Sekunde", amw_mr_aufsicht: "Alle 30 s: Aufsicht", amw_mr_zehn: "Alle 10 min",
-    amw_mr_faeden: "Eigene Fäden", amw_s_angestossen: "Bündel angestoßen · {grund}", amw_s_zusammengesetzt: "Bündel {v} · {liste}", amw_s_zusammengesetzt_raus: "Bündel {v} · {liste} · draußen: {raus} (Merge-OK fehlt)", amw_s_gesamtlauf_gruen: "Test L{lauf} grün", amw_s_gesamtlauf_rot: "Test L{lauf} rot",
-    amw_s_freigabe: "Freigabe {v} · L{lauf} grün", amw_s_ausgeliefert: "Ausgeliefert {v}", amw_s_geteilt: "Bündel {v} rot · Teilung", amw_s_nichts: "Kein Bündel · kein Paket passt", amw_s_nichts_raus: "Kein Bündel · {raus} ohne Merge-OK", amw_s_wartet: "Bündel wartet · {k} von {n} bereit",
+    amw_mr_faeden: "Eigene Fäden", amw_s_angestossen: "Auslieferung gestartet · {grund}", amw_s_zusammengesetzt: "{v} · {liste}", amw_s_zusammengesetzt_raus: "{v} · {liste} · draußen: {raus} (Merge-OK fehlt)", amw_s_gesamtlauf_gruen: "Test L{lauf} grün", amw_s_gesamtlauf_rot: "Test L{lauf} rot",
+    amw_s_freigabe: "Freigabe {v} · L{lauf} grün", amw_s_ausgeliefert: "{v} live", amw_s_geteilt: "{v} rot · Teilung", amw_s_nichts: "Kein Paket passt", amw_s_nichts_raus: "{raus} ohne Merge-OK", amw_s_wartet: "{k} von {n} bereit",
     amw_s_headless_start: "{a} gestartet · Headless {platz}", amw_s_entscheidung_E1: "{a} nicht gestartet · Übergabe an den Lead", amw_s_entscheidung_E5: "{a} · nachbessern", amw_s_entscheidung_E6: "{a} · zurück an den Lead", amw_s_entscheidung_E7: "{a} abgenommen", amw_s_entscheidung: "{a} · {code}",
     amw_s_sprache: "P{p} pyright · {n} neu", amw_s_pruefung_fertig: "Prüfung {a} fertig", amw_s_verteilt: "{a} an {agent} · {grund}", amw_s_vorschlag: "Vorschlag {a} für {agent}", amw_s_lead_aufgabe: "Lead-Aufgabe · {was}", amw_s_startklar: "{a} startklar · Agent geweckt",
     amw_s_nachgeweckt: "Nachgeweckt · #{nr} 10 min ungelesen", amw_s_ruhig: "{agent} still{a} · nachgefragt", amw_s_ruhig_lead: "{agent} still{a} · an den Lead", amw_s_ruhig_push: "{agent} still{a} · Push an dich", amw_s_feinplan: "Feinplanung angestoßen", amw_s_feinplan_ms: "Feinplanung · Meilenstein {ms}",
     amw_s_gegenlesen: "TH{th} F{f} gegenlesen · {modell}", amw_s_gegengelesen: "TH{th} F{f} gegengelesen · {n} Einwände", amw_s_waechter: "{wer} gesperrt · {grund}", amw_s_waechter_bis: "{wer} gesperrt · {grund} · bis {bis}", amw_s_limit_halt: "Wochenlimit · Coder angehalten", amw_s_wackelt: "{modul} wackelt · L{lauf}",
+    amw_s_nacht_gruen: "Nacht-Volltest grün", amw_s_nacht_zurueck: "Nacht-Volltest rot · {x} zurückgenommen", amw_s_nacht_gemeldet: "Nacht-Volltest rot · an den Lead gemeldet", amw_rn_nacht_gruen: "Nacht-Volltest", amw_rn_nacht_zurueck: "Nacht-Volltest", amw_rn_nacht_gemeldet: "Nacht-Volltest",
     amw_s_lauf_start: "L{lauf} gestartet · {was}", amw_s_lauf_gruen: "L{lauf} grün · {was}", amw_s_lauf_rot: "L{lauf} rot · {was}", amw_s_weckruf: "Weckruf {agent} · {n} Nachrichten", lt_titel: "Das Team", lt_gedaechtnis: "Gedächtnis {n} %",
     lt_s_aus: "aus", lt_s_pausiert: "pausiert", lt_s_still: "still seit {x}", lt_s_arbeitet: "arbeitet", lt_s_frei: "frei", lt_s_testlauf: "Testlauf läuft",
     lt_s_wartet_test: "wartet auf Test", lt_s_programmiert: "programmiert", lw_pruefung: "Prüfung", lw_test: "Test", lw_buendel: "Bündel", lw_frage: "Frage",
@@ -3033,8 +3030,8 @@ const TEXTE = {
     lp_nach: "nach {a}", lp_naechster: "nächster freier Agent", lp_luecke: "kein Satz für Menschen (hinweis fehlt)", lst_w_sync_fehler: "Online-Abgleich Fehler seit {x}", lst_w_sync_spaet: "Online-Abgleich vor {x}", lst_w_cc: "Claude Code {v} gesperrt",
     lst_w_konzept: "Konzeptänderung {x}", lst_w_schlange: "Schlange: {n} warten, nichts läuft", lst_w_woche: "Woche {n} %", amw_s_weckruf1: "Weckruf {agent} · 1 Nachricht", amw_s_gegengelesen1: "TH{th} F{f} gegengelesen · 1 Einwand", amw_s_runde_zehn: "10-min-Runde · {was}",
     amw_s_faden: "Faden · {was}", amw_was_tor_stand: "Schritte", amw_was_prognose_ist: "Prognose", amw_was_luecke_gemeldet: "Lücke Thema ↔ Paket", amw_was_delta_angehalten: "Änderung angehalten", amw_was_delta_frei: "Änderung frei",
-    amw_was_pruefung_alt: "alte Prüfung", amw_was_sicherung_push: "Sicherung", amw_was_auto_fertig: "fertig gesetzt", amw_was_buendel_ablauf: "Bündel", amw_g_zehn: "10 min", amw_g_faeden: "Fäden",
-    amw_mr_sekunde_wort: "Zustellen · Wecken", amw_mr_aufsicht_wort: "Runden", amw_mr_zehn_wort: "Schritte · Prognose · Lücken", amw_mr_faeden_wort: "Sicherung · Bündel", amw_naechster_takt: "nächster Takt in {n} s", amw_runde_laeuft: "Runde läuft … seit {n} s",
+    amw_was_pruefung_alt: "alte Prüfung", amw_was_sicherung_push: "Sicherung", amw_was_auto_fertig: "fertig gesetzt", amw_was_buendel_ablauf: "Auslieferung", amw_g_zehn: "10 min", amw_g_faeden: "Fäden",
+    amw_mr_sekunde_wort: "Zustellen · Wecken", amw_mr_aufsicht_wort: "Runden", amw_mr_zehn_wort: "Schritte · Prognose · Lücken", amw_mr_faeden_wort: "Sicherung · Auslieferung", amw_naechster_takt: "nächster Takt in {n} s", amw_runde_laeuft: "Runde läuft … seit {n} s",
     lst_w_zwei_fenster: "Zwei Fenster {n}", lst_w_nicht_verbunden: "Nicht verbunden {n}", lst_w_lauf: "{a}: {z} · {n} min (erwartet {e})", lst_w_lauf_test: "Testlauf {a}", lst_w_lauf_ohne: "{a}: {z} · {n} min", amw_s_limit_weiter: "Wochenlimit · Halt aufgehoben",
     lp_selbst_lead: "liegt beim Lead seit {x}", lp_beim_lead: "nach {a} – liegt beim Lead seit {x}", lst_w_lead: "{a} wartet auf den Lead seit {x}", lp_gesperrt: "gesperrt (Regel {n})", lp_gesperrt_bis: "gesperrt bis {x} (Regel {n})", lst_von_paketen: "{f} von {g} Paketen",
     lst_fertig_vor: "fertig voraussichtlich {x}", lst_spaeter: "{n} Tag(e) später als geplant", lst_frueher: "{n} Tag(e) früher als geplant", lst_wie_geplant: "wie geplant", lst_agenten: "Agenten", lst_aus: "aus",
@@ -3108,10 +3105,10 @@ const TEXTE = {
     vt_g_wartet_paket: "anderes Paket", vt_g_ohne_grund: "ohne eingetragenen Grund", vt_l_limit: "Nutzungslimit", vt_l_fuenf: "5-Stunden-Limit", vt_l_woche: "Wochenlimit", vt_l_rate: "Rate-Limit",
     vt_typ_normal: "Headless", vt_typ_test_schreiben: "Headless · Tests schreiben", vt_typ_test_ergaenzen: "Headless · Tests ergänzen", vt_typ_interaktiv: "Fenster", vt_warten_summe: "Insgesamt {x} Wartezeit über {n} Pakete: {a} vor dem Start, {b} nach der Abgabe bis zur Auslieferung.", vt_leer_warten: "Keine Wartezeit in diesem Zeitraum.",
     vt_leer_limits: "Keine Limit-Ereignisse in diesem Zeitraum.", vt_fehlt: "Dieser Teil ließ sich gerade nicht lesen – beim nächsten Laden kommt er wieder.", vt_lk_pakete: "Lücken: Fenster melden nur ihren Kosten-Zähler, ohne Tokens und Runden · Arbeit des Leads an einem Paket zählt nicht mit · sind in einem Fenster zwei Pakete zugleich offen, sind ihre Kosten genähert.", vt_lk_agenten: "Lücken: Cache-Anteil nur, wo Tokens gemessen sind (Headless) · Fenster ohne Runden.", vt_lk_warten: "Gezählt wird bei Headless-Paketen die Zeit von „startklar“ bis zum Start und von der Abgabe bis zur Auslieferung · Nacharbeit ist keine Wartezeit.", vt_lk_limits: "Gezählt werden Abbrüche, keine Warnungen vorher · Sitzungen ohne Anmeldung in der AMW fehlen.",
-    vt_lk_limits_namen: "Nicht freigeschaltet: {x} – freischalten kannst nur du (Einstellung limit_projekte).", vt_lk_limits_n: "{n} weitere Projekte nicht freigeschaltet – freischalten kannst nur du.", vt_lk_eignung: "Gemessen, nicht geschätzt · ab {n} Paketen zählt eine Zeile · ohne Nacharbeit = ohne zweiten Lauf und ohne rote Prüfung.", amw_s_angestossen0: "Bündel angestoßen", amw_gr_anzahl: "{n} bereit (ab {ab})", amw_gr_zeit: "{x} h seit Auslieferung",
+    vt_lk_limits_namen: "Nicht freigeschaltet: {x} – freischalten kannst nur du (Einstellung limit_projekte).", vt_lk_limits_n: "{n} weitere Projekte nicht freigeschaltet – freischalten kannst nur du.", vt_lk_eignung: "Gemessen, nicht geschätzt · ab {n} Paketen zählt eine Zeile · ohne Nacharbeit = ohne zweiten Lauf und ohne rote Prüfung.", amw_s_angestossen0: "Auslieferung gestartet", amw_gr_anzahl: "{n} bereit (ab {ab})", amw_gr_zeit: "{x} h seit Auslieferung",
     amw_gr_leerlauf: "Leerlauf", amw_gr_blockiert: "blockiert: {x}", amw_gr_lead: "Auslöser: Lead", amw_gr_du: "Auslöser: du", amw_s_gesamtlauf_rot_m: "Test L{lauf} rot · {module}", amw_s_freigabe0: "Freigabe · L{lauf} grün",
-    amw_s_geteilt0: "Bündel rot · Teilung", amw_s_lauf_rot_m: "L{lauf} rot · {module}", amw_rn_angestossen: "Bündel-Auslöser", amw_rn_zusammengesetzt: "Bündeln", amw_rn_gesamtlauf_gruen: "Gesamtlauf", amw_rn_gesamtlauf_rot: "Gesamtlauf",
-    amw_rn_freigabe: "Freigabe", amw_rn_ausgeliefert: "Ausliefern", amw_rn_geteilt: "Teilen", amw_rn_nichts: "Bündel-Prüfung", amw_rn_wartet: "Bündel-Prüfung", amw_rn_headless_start: "Arbeiter-Start",
+    amw_s_geteilt0: "Rot · Teilung", amw_s_lauf_rot_m: "L{lauf} rot · {module}", amw_rn_angestossen: "Auslöser", amw_rn_zusammengesetzt: "Version", amw_rn_gesamtlauf_gruen: "Gesamtlauf", amw_rn_gesamtlauf_rot: "Gesamtlauf",
+    amw_rn_freigabe: "Freigabe", amw_rn_ausgeliefert: "Ausliefern", amw_rn_geteilt: "Teilen", amw_rn_nichts: "Auslieferung", amw_rn_wartet: "Auslieferung", amw_rn_headless_start: "Arbeiter-Start",
     amw_rn_entscheidung: "Entscheidung", amw_rn_sprache: "Sprachprüfung", amw_rn_pruefung_fertig: "Prüfung", amw_rn_verteilt: "Verteilen", amw_rn_vorschlag: "Vorschlag", amw_rn_lead_aufgabe: "Lead-Aufgabe",
     amw_rn_startklar: "Startklar", amw_rn_nachgeweckt: "Nachwecken", amw_rn_ruhig: "Nachfragen", amw_rn_feinplan: "Feinplanung", amw_rn_feinplan_ms: "Feinplanung", amw_rn_gegenlesen: "Gegenlesen",
     amw_rn_gegengelesen: "Gegenlesen", amw_rn_waechter: "Wächter", amw_rn_limit_halt: "Wochenlimit", amw_rn_limit_weiter: "Wochenlimit", amw_rn_wackelt: "Wackeltest", amw_rn_lauf_start: "Lauf",
@@ -3141,8 +3138,8 @@ const TEXTE = {
     alf_p_agent: "{x} hat in dieser Zeile schon ein Paket", alf_p_headless: "mehr als {n} Headless in dieser Zeile", alf_p_bereich: "Bereich „{x}“ auch in {a}", alf_p_nie: "nie gleichzeitig mit {a}", alf_p_ressource: "gleiche Ressource „{x}“ wie {a}", alf_p_vor: "wartet auf {a} – steht nicht davor",
     alf_p_vor_m: "vor M{n}", alf_passt: "passt an diese Stelle", alf_speichern: "Speichern", alf_verwerfen: "Verwerfen", alf_verwerfen_plan: "zurück zum Plan der AMW", alf_gespeichert: "Reihenfolge gespeichert",
     alf_e_amw: "✓ Plan der AMW", alf_e_hand: "von Hand geordnet · {x}", alf_e_gut: "✓ Entwurf gültig · speicherbar", alf_e_rot: "✗ Konflikte bei {n} Paketen · Speichern gesperrt", alf_e_konflikt: "⚠ Konflikte bei {n} Paketen", alf_frueher: "▲ früher",
-    alf_spaeter: "▼ später", alf_allein: "Allein stellen", lst_nacht: "Nacht-Volltest", lst_nacht_gruen: "grün", lst_nacht_zurueck: "rot: {x} zurückgenommen", lst_nacht_suche: "rot: Suche läuft",
-    lst_nacht_gemeldet: "rot: an den Lead gemeldet", lst_stufe_programmiert: "programmiert", lst_stufe_testet: "testet", lst_stufe_durchsicht: "Durchsicht", lst_stufe_live: "live ✓", lst_stufe_zurueckgerollt: "zurückgerollt",
+    alf_spaeter: "▼ später", alf_allein: "Allein stellen", lst_stufe_programmiert: "programmiert", lst_stufe_testet: "testet", lst_stufe_durchsicht: "Durchsicht", lst_stufe_live: "live ✓",
+    lst_stufe_zurueckgerollt: "zurückgerollt",
   },
   en: {
     marke: "Agent Management Workbench", suche: "Search everything", g_fuerdich: "Questions", g_arbeit: "Work", g_wissen: "Knowledge", g_betrieb: "Operations",
@@ -3641,17 +3638,18 @@ const TEXTE = {
     lst_w_limit: "Weekly limit", lst_w_halt: "Stopped", lst_k_pausieren: "Pause", lst_k_schirm_frei: "Release screen", lst_k_schirm_zu: "Take screen", lst_k_notbremse: "Emergency stop",
     lst_fd_oeffnen: "Open ›", lst_warnungen: "Warnings", lst_w_platte: "{x} {n} GB free ({p} %)", lst_w_gedaechtnis: "{x}: memory {n} %", lst_w_fehlserie: "No-window runs blocked until {x} · 2× aborted", lst_z_spaetestens: "done · at the latest {x}",
     lst_z_fertig: "expected done", lst_z_version1: "1 version", lst_z_versionen: "{n} versions", lst_z_heute: "today", lst_z_woche: "{n} % week", lst_z_reicht_reset: "lasts until the reset",
-    lst_z_reicht: "lasts until {x}", lst_z_reset: "reset {x}", lst_z_planer: "Planner today", lst_z_planer_gegen: "Planner today · counter-reader {x} $", lst_z_planer_wert: "{a} / {b} $", lst_z_planer_usd: "{a} $",
+    lst_z_reicht: "lasts until {x}", lst_z_reset: "reset {x}", lst_z_planer: "Planner today", lst_z_planer_gegen: "Planner today · reviewer {x} $", lst_z_planer_wert: "{a} / {b} $", lst_z_planer_usd: "{a} $",
     lst_z_kosten_heute: "{x} today", lst_z_kosten_woche: "{x} this week", amw_titel: "The AMW", amw_stand: "As of {x}", amw_ziel: "Goal {v}", amw_ziel_naechste: "Goal next version",
     amw_spaetestens: "at the latest around {x}", amw_s_wartet_neu: "{a} ready · {k} of {n}", amw_herzschlag: "Heartbeat", amw_entscheidungen: "Decisions", amw_schritte: "Steps", amw_maschinenraum: "Engine room ›",
-    amw_g_buendel: "Bundle", amw_g_pruefen: "Check", amw_g_verteilen: "Assign", amw_g_schlange: "Test runs", amw_g_wecken: "Wake", amw_g_planen: "Plan",
+    amw_g_buendel: "Live", amw_g_pruefen: "Check", amw_g_verteilen: "Assign", amw_g_schlange: "Test runs", amw_g_wecken: "Wake", amw_g_planen: "Plan",
     amw_g_waechter: "Guard", amw_mr_titel: "Engine room – every step of the AMW", amw_mr_zuletzt: "last {x}", amw_mr_sekunde: "Every second", amw_mr_aufsicht: "Every 30 s: supervision", amw_mr_zehn: "Every 10 min",
-    amw_mr_faeden: "Own threads", amw_s_angestossen: "Bundle started · {grund}", amw_s_zusammengesetzt: "Bundle {v} · {liste}", amw_s_zusammengesetzt_raus: "Bundle {v} · {liste} · left out: {raus} (merge OK missing)", amw_s_gesamtlauf_gruen: "Test L{lauf} green", amw_s_gesamtlauf_rot: "Test L{lauf} red",
-    amw_s_freigabe: "Release {v} · L{lauf} green", amw_s_ausgeliefert: "Delivered {v}", amw_s_geteilt: "Bundle {v} red · split", amw_s_nichts: "No bundle · no package fits", amw_s_nichts_raus: "No bundle · {raus} without merge OK", amw_s_wartet: "Bundle waits · {k} of {n} ready",
+    amw_mr_faeden: "Own threads", amw_s_angestossen: "Release started · {grund}", amw_s_zusammengesetzt: "{v} · {liste}", amw_s_zusammengesetzt_raus: "{v} · {liste} · left out: {raus} (merge OK missing)", amw_s_gesamtlauf_gruen: "Test L{lauf} green", amw_s_gesamtlauf_rot: "Test L{lauf} red",
+    amw_s_freigabe: "Release {v} · L{lauf} green", amw_s_ausgeliefert: "{v} live", amw_s_geteilt: "{v} red · split", amw_s_nichts: "No package fits", amw_s_nichts_raus: "{raus} without merge OK", amw_s_wartet: "{k} of {n} ready",
     amw_s_headless_start: "{a} started · headless {platz}", amw_s_entscheidung_E1: "{a} not started · handed to the lead", amw_s_entscheidung_E5: "{a} · rework", amw_s_entscheidung_E6: "{a} · back to the lead", amw_s_entscheidung_E7: "{a} accepted", amw_s_entscheidung: "{a} · {code}",
     amw_s_sprache: "P{p} pyright · {n} new", amw_s_pruefung_fertig: "Check {a} done", amw_s_verteilt: "{a} to {agent} · {grund}", amw_s_vorschlag: "Proposal {a} for {agent}", amw_s_lead_aufgabe: "Lead task · {was}", amw_s_startklar: "{a} ready · agent woken",
     amw_s_nachgeweckt: "Re-woken · #{nr} unread for 10 min", amw_s_ruhig: "{agent} quiet{a} · asked", amw_s_ruhig_lead: "{agent} quiet{a} · to the lead", amw_s_ruhig_push: "{agent} quiet{a} · push to you", amw_s_feinplan: "Detailed planning started", amw_s_feinplan_ms: "Detailed planning · milestone {ms}",
     amw_s_gegenlesen: "TH{th} v{f} review · {modell}", amw_s_gegengelesen: "TH{th} v{f} reviewed · {n} objections", amw_s_waechter: "{wer} blocked · {grund}", amw_s_waechter_bis: "{wer} blocked · {grund} · until {bis}", amw_s_limit_halt: "Weekly limit · coders stopped", amw_s_wackelt: "{modul} flaky · L{lauf}",
+    amw_s_nacht_gruen: "Nightly full test green", amw_s_nacht_zurueck: "Nightly full test red · {x} rolled back", amw_s_nacht_gemeldet: "Nightly full test red · reported to the lead", amw_rn_nacht_gruen: "Nightly full test", amw_rn_nacht_zurueck: "Nightly full test", amw_rn_nacht_gemeldet: "Nightly full test",
     amw_s_lauf_start: "L{lauf} started · {was}", amw_s_lauf_gruen: "L{lauf} green · {was}", amw_s_lauf_rot: "L{lauf} red · {was}", amw_s_weckruf: "Wake-up {agent} · {n} messages", lt_titel: "The team", lt_gedaechtnis: "Memory {n} %",
     lt_s_aus: "off", lt_s_pausiert: "paused", lt_s_still: "quiet for {x}", lt_s_arbeitet: "working", lt_s_frei: "free", lt_s_testlauf: "test run running",
     lt_s_wartet_test: "waiting for test", lt_s_programmiert: "programming", lw_pruefung: "review", lw_test: "test", lw_buendel: "bundle", lw_frage: "question",
@@ -3661,8 +3659,8 @@ const TEXTE = {
     lp_nach: "after {a}", lp_naechster: "next free agent", lp_luecke: "no sentence for people (hint missing)", lst_w_sync_fehler: "Online sync error since {x}", lst_w_sync_spaet: "Online sync {x} ago", lst_w_cc: "Claude Code {v} blocked",
     lst_w_konzept: "Concept change {x}", lst_w_schlange: "Queue: {n} waiting, nothing running", lst_w_woche: "Week {n} %", amw_s_weckruf1: "Wake-up {agent} · 1 message", amw_s_gegengelesen1: "TH{th} v{f} reviewed · 1 objection", amw_s_runde_zehn: "10-min round · {was}",
     amw_s_faden: "Thread · {was}", amw_was_tor_stand: "Steps", amw_was_prognose_ist: "Forecast", amw_was_luecke_gemeldet: "Gap topic ↔ package", amw_was_delta_angehalten: "Change halted", amw_was_delta_frei: "Change released",
-    amw_was_pruefung_alt: "Old check", amw_was_sicherung_push: "Backup", amw_was_auto_fertig: "Set done", amw_was_buendel_ablauf: "Bundle", amw_g_zehn: "10 min", amw_g_faeden: "Threads",
-    amw_mr_sekunde_wort: "Deliver · wake", amw_mr_aufsicht_wort: "Rounds", amw_mr_zehn_wort: "Steps · forecast · gaps", amw_mr_faeden_wort: "Backup · bundle", amw_naechster_takt: "next tick in {n} s", amw_runde_laeuft: "Round running … for {n} s",
+    amw_was_pruefung_alt: "Old check", amw_was_sicherung_push: "Backup", amw_was_auto_fertig: "Set done", amw_was_buendel_ablauf: "Release", amw_g_zehn: "10 min", amw_g_faeden: "Threads",
+    amw_mr_sekunde_wort: "Deliver · wake", amw_mr_aufsicht_wort: "Rounds", amw_mr_zehn_wort: "Steps · forecast · gaps", amw_mr_faeden_wort: "Backup · release", amw_naechster_takt: "next tick in {n} s", amw_runde_laeuft: "Round running … for {n} s",
     lst_w_zwei_fenster: "Two windows {n}", lst_w_nicht_verbunden: "Not connected {n}", lst_w_lauf: "{a}: {z} · {n} min (expected {e})", lst_w_lauf_test: "Test run {a}", lst_w_lauf_ohne: "{a}: {z} · {n} min", amw_s_limit_weiter: "Weekly limit · stop lifted",
     lp_selbst_lead: "with the lead since {x}", lp_beim_lead: "after {a} – with the lead since {x}", lst_w_lead: "{a} waiting for the lead since {x}", lp_gesperrt: "blocked (rule {n})", lp_gesperrt_bis: "blocked until {x} (rule {n})", lst_von_paketen: "{f} of {g} packages",
     lst_fertig_vor: "expected to finish {x}", lst_spaeter: "{n} day(s) later than planned", lst_frueher: "{n} day(s) earlier than planned", lst_wie_geplant: "as planned", lst_agenten: "Agents", lst_aus: "off",
@@ -3736,10 +3734,10 @@ const TEXTE = {
     vt_g_wartet_paket: "Other package", vt_g_ohne_grund: "No reason recorded", vt_l_limit: "Usage limit", vt_l_fuenf: "5-hour limit", vt_l_woche: "Weekly limit", vt_l_rate: "Rate limit",
     vt_typ_normal: "Headless", vt_typ_test_schreiben: "Headless · write tests", vt_typ_test_ergaenzen: "Headless · add tests", vt_typ_interaktiv: "Window", vt_warten_summe: "{x} of waiting in total across {n} packages: {a} before start, {b} after hand-in until delivery.", vt_leer_warten: "No waiting in this period.",
     vt_leer_limits: "No limit events in this period.", vt_fehlt: "This part could not be read just now – it will be back on the next load.", vt_lk_pakete: "Gaps: windows only report their cost counter, without tokens and turns · lead work on a package is not counted · when two packages are open in one window at once, their cost is approximate.", vt_lk_agenten: "Gaps: cache share only where tokens are measured (headless) · windows without turns.", vt_lk_warten: "For headless packages, the time from “ready” to start and from hand-in to delivery is counted · rework is not waiting.", vt_lk_limits: "Only stops are counted, not warnings before · sessions not signed in to the AMW are missing.",
-    vt_lk_limits_namen: "Not enabled: {x} – only you can enable them (setting limit_projekte).", vt_lk_limits_n: "{n} more projects not enabled – only you can enable them.", vt_lk_eignung: "Measured, not estimated · a row counts from {n} packages · no rework = no second run and no failed review.", amw_s_angestossen0: "Bundle started", amw_gr_anzahl: "{n} ready (from {ab})", amw_gr_zeit: "{x} h since delivery",
+    vt_lk_limits_namen: "Not enabled: {x} – only you can enable them (setting limit_projekte).", vt_lk_limits_n: "{n} more projects not enabled – only you can enable them.", vt_lk_eignung: "Measured, not estimated · a row counts from {n} packages · no rework = no second run and no failed review.", amw_s_angestossen0: "Release started", amw_gr_anzahl: "{n} ready (from {ab})", amw_gr_zeit: "{x} h since delivery",
     amw_gr_leerlauf: "idle", amw_gr_blockiert: "blocking: {x}", amw_gr_lead: "Trigger: lead", amw_gr_du: "Trigger: you", amw_s_gesamtlauf_rot_m: "Test L{lauf} red · {module}", amw_s_freigabe0: "Release · L{lauf} green",
-    amw_s_geteilt0: "Bundle red · split", amw_s_lauf_rot_m: "L{lauf} red · {module}", amw_rn_angestossen: "Bundle trigger", amw_rn_zusammengesetzt: "Bundling", amw_rn_gesamtlauf_gruen: "Full run", amw_rn_gesamtlauf_rot: "Full run",
-    amw_rn_freigabe: "Approval", amw_rn_ausgeliefert: "Release", amw_rn_geteilt: "Split", amw_rn_nichts: "Bundle check", amw_rn_wartet: "Bundle check", amw_rn_headless_start: "Worker start",
+    amw_s_geteilt0: "Red · split", amw_s_lauf_rot_m: "L{lauf} red · {module}", amw_rn_angestossen: "Trigger", amw_rn_zusammengesetzt: "Version", amw_rn_gesamtlauf_gruen: "Full run", amw_rn_gesamtlauf_rot: "Full run",
+    amw_rn_freigabe: "Approval", amw_rn_ausgeliefert: "Release", amw_rn_geteilt: "Split", amw_rn_nichts: "Release", amw_rn_wartet: "Release", amw_rn_headless_start: "Worker start",
     amw_rn_entscheidung: "Decision", amw_rn_sprache: "Type check", amw_rn_pruefung_fertig: "Review", amw_rn_verteilt: "Assign", amw_rn_vorschlag: "Proposal", amw_rn_lead_aufgabe: "Lead task",
     amw_rn_startklar: "Ready", amw_rn_nachgeweckt: "Re-wake", amw_rn_ruhig: "Check-in", amw_rn_feinplan: "Detailed planning", amw_rn_feinplan_ms: "Detailed planning", amw_rn_gegenlesen: "Cross-check",
     amw_rn_gegengelesen: "Cross-check", amw_rn_waechter: "Guard", amw_rn_limit_halt: "Weekly limit", amw_rn_limit_weiter: "Weekly limit", amw_rn_wackelt: "Flaky test", amw_rn_lauf_start: "Run",
@@ -3769,8 +3767,8 @@ const TEXTE = {
     alf_p_agent: "{x} already has a package in this row", alf_p_headless: "more than {n} headless in this row", alf_p_bereich: "area “{x}” also in {a}", alf_p_nie: "never at the same time as {a}", alf_p_ressource: "same resource “{x}” as {a}", alf_p_vor: "waits for {a} – not placed before it",
     alf_p_vor_m: "before M{n}", alf_passt: "fits here", alf_speichern: "Save", alf_verwerfen: "Discard", alf_verwerfen_plan: "back to the AMW plan", alf_gespeichert: "Order saved",
     alf_e_amw: "✓ AMW plan", alf_e_hand: "ordered by hand · {x}", alf_e_gut: "✓ draft valid · ready to save", alf_e_rot: "✗ conflicts in {n} packages · saving blocked", alf_e_konflikt: "⚠ conflicts in {n} packages", alf_frueher: "▲ earlier",
-    alf_spaeter: "▼ later", alf_allein: "Own row", lst_nacht: "Nightly full test", lst_nacht_gruen: "green", lst_nacht_zurueck: "red: {x} rolled back", lst_nacht_suche: "red: search running",
-    lst_nacht_gemeldet: "red: reported to the lead", lst_stufe_programmiert: "programmed", lst_stufe_testet: "testing", lst_stufe_durchsicht: "review", lst_stufe_live: "live ✓", lst_stufe_zurueckgerollt: "rolled back",
+    alf_spaeter: "▼ later", alf_allein: "Own row", lst_stufe_programmiert: "programmed", lst_stufe_testet: "testing", lst_stufe_durchsicht: "review", lst_stufe_live: "live ✓",
+    lst_stufe_zurueckgerollt: "rolled back",
   },
 };
 let sprache = "de", spracheGewaehlt = false;      /* gewählt = im Browser gemerkt oder per Adresse – dann gilt die Vorgabe der Installation nicht */
@@ -11018,17 +11016,6 @@ function lsAmwSatz(z) {
   return t("amw_s_" + k, w);
 }
 const lsUhrSek = iso => new Date(iso).toLocaleTimeString(gebiet(), { hour: "2-digit", minute: "2-digit", second: "2-digit" });   /* A2381: Schritte mit Sekunden */
-/* A2516 (TH188 Abschnitt 8): statt der Bündel-Kette eine Zeile Nacht-Volltest – grün / rot: A… zurückgenommen / rot: Suche läuft /
-   rot: an den Lead gemeldet.
-   Ohne Ergebnis keine Zeile. Der Tooltip nennt Zeit und rote Module (keine Lauf-Nummer, TH156 Regel 1). */
-function lsNacht(n) {
-  if (!n) return null;
-  const A = (n.pakete || []).map(x => "A" + x).join(", ");
-  const wert = n.zustand === "gruen" ? t("lst_nacht_gruen") : n.zustand === "zurueck" ? t("lst_nacht_zurueck", { x: A })
-    : n.zustand === "gemeldet" ? t("lst_nacht_gemeldet") : t("lst_nacht_suche");          /* F5533 Befund 1: ohne Suche „an den Lead gemeldet“ */
-  const tip = [n.zeit ? lsUhr(n.zeit) : null, (n.module || []).join(", ") || null].filter(Boolean).join(" · ");
-  return el("div", { class: "ls-nacht" + (n.zustand === "gruen" ? "" : " rot"), title: tip }, el("span", { class: "ls-lbl" }, t("lst_nacht")), el("span", { class: "w" }, wert));
-}
 /* A2516: Stufen-Chip je Paket (paketstufe) – programmiert → testet → Durchsicht → live ✓ / zurückgerollt (rot, Grund im Tooltip).
    Farbe nur bei live und zurückgerollt (TH156 Regel 5), sonst ruhig. */
 function lsStufeChip(st) {
@@ -11075,11 +11062,14 @@ function lsAmw(d, a, status, teamHoehe) {
   const neu = a.herzschlag?.[0]?.zeit, schlag = !!neu && zustand.amwHerz && zustand.amwHerz !== neu;
   zustand.amwHerz = neu || zustand.amwHerz;
   zustand.lsAmw = { a, n, liste };                                                  /* A2381: für die Ereignisse aus dem Strom (A2156) */
+  const T0 = zustand.lsTaktZeile;                                                   /* A2707 Punkt 1: nach dem Neuladen der letzte Takt mit Tat */
+  if (a.takt?.zeilen?.length && (!T0 || !T0.zeilen.length))
+    zustand.lsTaktZeile = { zeit: a.takt.zeit, zeilen: a.takt.zeilen, n: a.takt.zeilen.length, gezeigt: a.takt.zeilen.length, fertig: true };
   const wort = lsWort(d, status);
   return el("section", { class: "karte ls-amw", style: hoch ? `height:${hoch}px` : null },
     el("div", { class: "ls-amw-kopf" }, el("span", { class: "ls-herz" + (schlag ? " schlag" : "") }), el("span", { class: "ls-lbl" }, t("amw_titel")), wort,
       el("span", { class: "ls-takt" }, lsRing(), el("span", { class: "ls-takt-txt" }, lsTaktText()))),
-    ziel, lsNacht(a.nacht),
+    ziel,
     lsTaktZeile(a),
     el("div", { class: "ls-live-kopf" }, el("span", { class: "ls-lbl" }, t("amw_herzschlag")),
       el("span", { class: "ls-schalter" }, knopf("herz", t("amw_entscheidungen")), knopf("schritte", t("amw_schritte")))),
@@ -11116,12 +11106,12 @@ function lsTaktRunden(zeilen) {                                             /* j
 function lsTaktFuellen(box, a) {
   const T = zustand.lsTaktZeile, runden = T ? lsTaktRunden(T.zeilen.slice(0, T.gezeigt)) : [];
   box.title = runden.map(([r]) => r).join(", ");
-  const zeit = el("span", { class: "zeit" }, T ? lsUhrSek(T.zeit) : "");
   if (!runden.length) {                                                      /* A2389 (Punkt 9): ohne Chip steht dort der laufende Test */
-    const test = lsTaktTest(a);
-    box.replaceChildren(zeit, ...(test ? [el("span", { class: "leise ls-takt-test" }, test)] : []));
+    const test = lsTaktTest(a);                                              /* A2707 (B2990): ohne Chip nie die nackte Uhrzeit */
+    box.replaceChildren(...(test ? [el("span", { class: "leise ls-takt-test" }, test)] : []));
     return;
   }
+  const zeit = el("span", { class: "zeit" }, lsUhrSek(T.zeit));
   const band = el("div", { class: "ls-takt-band" }, ...runden.map(([r, zs]) => el("span", { class: "ls-chip", title: zs.map(lsAmwSatz).join("\n") }, r)));
   const chips = el("div", { class: "ls-takt-chips" }, band);
   box.replaceChildren(zeit, chips);
@@ -11131,17 +11121,20 @@ function lsTaktFuellen(box, a) {
 }
 function lsTaktZeile(a) { const box = el("div", { class: "ls-takt-zeile" }); lsTaktFuellen(box, a); return box; }
 function lsTaktZeichnen() { for (const b of document.querySelectorAll(".ls-amw .ls-takt-zeile")) lsTaktFuellen(b, zustand.lsAmw?.a); }
-function lsTaktStart() { zustand.lsTaktNeu = []; }
+function lsTaktStart() { zustand.lsTaktNeu = []; zustand.lsTaktWartet = null; }
 function lsTaktTat(z) {
   const ab = Date.parse(zustand.lsTakt?.zeit || "");                          /* P1246: nur Schritte dieses Takts – ältere Zeilen sind kein Chip */
   if (!(Date.parse(z?.zeit || "") >= ab)) return;
   (zustand.lsTaktNeu ||= []).push(z);
+  const w = zustand.lsTaktWartet;                                            /* A2707: der erste Chip des Takts ist da – jetzt ersetzen */
+  if (w) { zustand.lsTaktWartet = null; lsTaktAufbau(w.zeit, w.n); return; }
   const T = zustand.lsTaktZeile;                                             /* kommt die Zeile nach dem Aufbau: gleich zeigen */
   if (T && T.zeilen === zustand.lsTaktNeu && T.fertig) { T.gezeigt = T.zeilen.length; lsTaktZeichnen(); }
 }
 function lsTaktAufbau(zeit, n) {
   const neu = zustand.lsTaktNeu || [];
   if (!n && !neu.length && zustand.lsTaktZeile) return;                      /* Takt ohne Tat: die Chips des letzten Takts bleiben stehen */
+  if (!neu.length && zustand.lsTaktZeile?.zeilen.length) { zustand.lsTaktWartet = { zeit, n }; return; }   /* A2707: erst mit dem ersten Chip */
   const T = zustand.lsTaktZeile = { zeit, zeilen: neu, n: n || 0, gezeigt: 0, fertig: false };
   zustand.lsTaktNeu = T.zeilen;                                              /* Zeilen dieses Takts, die noch kommen, gehören dazu */
   const d = lsTaktAbstand(Math.max(T.n, T.zeilen.length));
@@ -11287,7 +11280,9 @@ function lsTeamZeilen(x) {
     const neben = [st.neben, a.zustand === "aktiv" && a.kontext_prozent != null ? t("lt_gedaechtnis", { n: Math.round(a.kontext_prozent) }) : null].filter(Boolean).join(" · ");
     const r = zeile(a.kennung, rufname(a.kennung), st, p ? p.bezug || st.paket : st.paket, p?.titel || neben, "", () => agentDialog(a.kennung));
     const chip = lsStufeChip(p?.stufe);                                          /* A2516: Stufe des Pakets neben dem Status */
-    if (chip && chip.textContent !== st.s) r.querySelector(".st").append(" ", chip);   /* hinter dem Status (20 px); nie dasselbe Wort zweimal */
+    /* A2707 (Marcel 19:44): EIN Status – sagt der Text dasselbe wie der Chip (programmiert, Testlauf läuft), steht nur der Chip; DE = EN */
+    const gleich = [t("lt_s_programmiert"), t("lt_s_testlauf"), t("lt_s_wartet_test")].includes(st.s);
+    if (chip) { if (gleich) r.querySelector(".st").replaceChildren(chip); else r.querySelector(".st").append(" ", chip); }
     if (p?.titel && neben) r.querySelector(".neben").title = `${p.titel} · ${neben}`;
     return r; };
   /* A2389 (B2967 Punkt 4, Marcel 20:08–20:14): „Agenten“ = alle mit eigener Sitzung (auch CCamwSDK, nach Arbeitsweise, nicht nach dem
@@ -11370,8 +11365,12 @@ function lsPakete(l, wartend) {
       ...lsPaketSatz(p.nummer, p.titel, a, 90)),
     el("span", { class: "r" }, rechts));
   const stufe = p => lsStufeChip(P[p.nummer]?.stufe);                          /* A2516: kein „Test als n.“ – die Stufe */
-  const naechst = [...test.map(p => zeile(p, stufe(p) || lsStufeChip({ stufe: "testet" }))),
-    ...alle.filter(p => !test.some(x => x.nummer === p.nummer)).slice(0, 5).map(p => zeile(p, stufe(p) || lsPaketZustand(p, a)))];
+  /* A2707 Punkt 2: jedes Paket mit Stufe steht hier vom Start bis „live ✓“ (und bis zum nächsten Takt mit Tat) */
+  const imLauf = Object.entries(P).filter(([k, v]) => v?.stufe && !test.some(x => x.nummer === k))
+    .map(([k, v]) => ({ ...(je.get(k) || { nummer: k, titel: v.titel }), wer: je.get(k)?.wer || "–" }));
+  const gezeigt = k => test.some(x => x.nummer === k) || imLauf.some(x => x.nummer === k);
+  const naechst = [...test.map(p => zeile(p, stufe(p) || lsStufeChip({ stufe: "testet" }))), ...imLauf.map(p => zeile(p, stufe(p))),
+    ...alle.filter(p => !gezeigt(p.nummer)).slice(0, 5).map(p => zeile(p, stufe(p) || lsPaketZustand(p, a)))];
   const fertig = l.heute?.fertig || [];                                        /* A2522: nicht mehr aus zuletzt (Pause/Wartung verdrängten Pakete) */
   return el("section", { class: "karte ls-pakete" }, el("span", { class: "ls-lbl" }, t("lp_titel")),
     el("div", { class: "ls-grp" }, t("lp_naechstes")), naechst.length ? naechst : el("div", { class: "sehrleise" }, t("lp_nichts")),
