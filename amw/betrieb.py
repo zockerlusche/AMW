@@ -785,6 +785,14 @@ def _halten_fuer(con, kandidaten, stufe_neu, v=None, speicher_frei=None):
 VORRANG_WARTET = "L% mit Vorrang wartet seit %"
 
 
+def _eigener_vorgaenger(con, l):
+    """A2694 (#43263, #43289, #43338): Läuft gerade ein Lauf desselben Agenten im selben Projekt (ein Agent rechnet nie zwei Läufe
+    zugleich, _plaetze)? Dann wartet der Lauf auf jeden Fall auf ihn – Vorziehen hilft nicht. Überzieht der Vorgänger, melden das
+    die Wächter (Lauf länger als erwartet)."""
+    eigen = {p for p in _plaetze_von(l) if p.startswith("agent:")}
+    return bool(eigen) and _besetzt(con, l["projekt_id"], eigen)[0] is not None
+
+
 def vorrang_meldungen(con, jetzt=None):
     """Wartet ein Lauf eines Projekts mit Vorrang „hoch“ länger als MELDUNG_MIN Minuten, bekommt der Lead des Projekts einmal eine
     Meldung mit dem Wartegrund (A2108: nicht der Mensch; ohne Lead er). Sie endet von selbst, sobald der Lauf beginnt oder endet.
@@ -799,6 +807,8 @@ def vorrang_meldungen(con, jetzt=None):
     aus = []
     for l in wartende(con):
         if vorrang_stufe(con, l["projekt_id"], v) != "hoch" or _minuten_seit(l["angemeldet_utc"], jetzt) < MELDUNG_MIN:
+            continue
+        if _eigener_vorgaenger(con, l):               # A2694: der Lead kann nichts tun – endet der Vorgänger, zählt der Rest wie bisher
             continue
         kurz = f"L{l['id']} mit Vorrang wartet seit {int(_minuten_seit(l['angemeldet_utc'], jetzt))} Minuten"
         if con.execute("SELECT 1 FROM nachricht WHERE projekt_id = ? AND von = 'AMW' AND art = 'meldung' AND kurz LIKE ?",

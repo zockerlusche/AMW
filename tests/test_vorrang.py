@@ -243,10 +243,8 @@ class Stufe2(Grund):
         h = self.start("Zwei", "A", "zweiter Lauf")
         self.alt(h, 25)
         self.assertEqual(betrieb.vorrang_meldungen(self.con), [])
-        with db.schreiben(self.con):                                                       # Vorgänger endet, ein fremder belegt die Spur
-            self.con.execute("UPDATE lauf SET status = 'fertig', rc = 0 WHERE id = ?", (eigen,))
-        fremd = self.start("Eins", "C")
-        self.assertEqual(self.status(fremd), "laeuft")
+        with db.schreiben(self.con):                                                       # statt des eigenen hält ein fremder Lauf die Spur
+            self.con.execute("UPDATE lauf SET projekt_id = ?, agent = 'C' WHERE id = ?", (self.p["Eins"], eigen))
         self.assertEqual(betrieb.vorrang_meldungen(self.con), [f"L{h} mit Vorrang wartet seit 25 Minuten"])
 
 
