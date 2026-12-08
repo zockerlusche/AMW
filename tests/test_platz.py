@@ -40,7 +40,7 @@ class Grund(unittest.TestCase):
         self.repo = os.path.join(o, "projekt")
         os.makedirs(self.repo)
         g(self.repo, "init", "-q", "-b", "main")
-        with open(os.path.join(self.repo, "a.txt"), "w") as f:
+        with open(os.path.join(self.repo, "a.txt"), "w", newline="\n") as f:   # A2687: LF im Commit, auch ohne autocrlf des Systems
             f.write("a\n")
         g(self.repo, "add", "a.txt")
         g(self.repo, "commit", "-q", "-m", "a")
@@ -81,7 +81,7 @@ class Platz(Grund):
         self.assertEqual(r["basis"], g(self.repo, "rev-parse", "main"))
         self.assertEqual(g(p["klon"], "rev-parse", "--abbrev-ref", "HEAD"), "paket-7")
         self.assertTrue(platz.sauber(p))
-        with open(os.path.join(self.repo, "b.txt"), "w") as f:                               # main geht weiter …
+        with open(os.path.join(self.repo, "b.txt"), "w", newline="\n") as f:                             # main geht weiter …
             f.write("b\n")
         g(self.repo, "add", "b.txt")
         g(self.repo, "commit", "-q", "-m", "b")
