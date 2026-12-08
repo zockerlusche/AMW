@@ -64,3 +64,15 @@ class Einlass(Grund):
 
     def test_einstellung_ist_optional(self):
         self.assertEqual(einstellungen.FELDER["cpu_laeufe"][0], 0)                # Vorgabe: keine Obergrenze
+
+
+class FremdeBuchung(Einlass):
+    """A2711 (L6616, L7203): Kern-Buchungen liegen als Datei <LOCALAPPDATA>/amw/laeufe/<lid>.kerne – im Testlauf ein Ordner für alle
+    Testprozesse. Ein anderer Test, der Lauf 1 eingelassen hat, ließ „1.kerne“ liegen: dann sah dieser Test 11 belegte Kerne für L1."""
+    def setUp(self):
+        belegung.kerne_buchen(1, 11)                                                   # Rest eines anderen Tests im gemeinsamen Ordner
+        self.addCleanup(belegung.kerne_freigeben, 1)
+        super().setUp()
+
+    def test_kleiner_lauf_laesst_platz_trotz_fremder_buchung(self):
+        self.test_kleiner_lauf_laesst_platz()
