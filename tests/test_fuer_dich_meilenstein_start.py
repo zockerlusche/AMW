@@ -235,7 +235,7 @@ class Seite(Rundgang):
         if not os.environ.get("AMW_RUNDGANG_BILDER"):
             self.skipTest("Bilder nur mit AMW_RUNDGANG_BILDER")
         self.ueberall("projektweg", "a2353-fuer-dich", bereit="document.querySelector('.pjw-schritt')", tun=FEIN.format(b=self.b),   # A2389
-                      danach=self.plan_knopf() + " && !document.getElementById('ladeanzeige')")
+                      danach=self.ms_plan_knopf() + " && !document.getElementById('ladeanzeige')")   # A2569 (6): Meilenstein noch nicht frei
 
 
 class Online(OnlineRundgang):

@@ -85,7 +85,7 @@ class Durchsichtig(Seite):
         self.assertNotIn("wartet auf dich", karte + self.zeile("abschluss"))
         sichtbar = f"[...{KARTE}.querySelectorAll('button, textarea')].filter(b => b.checkVisibility())"
         self.assertEqual(self.tab.js(f"{sichtbar}.length"), 0)                             # kein Knopf, kein Feld zu sehen
-        self.assertEqual(self.tab.js("document.querySelectorAll('.pjw-ast[data-schritt=abschluss] button.haupt').length"), 0)
+        self.assertEqual(self.tab.js("[...document.querySelectorAll('.pjw-ast[data-schritt=abschluss] button.haupt')].filter(b => b.checkVisibility()).length"), 0)
         self.assertEqual(self.tab.js(f"{SELBST}.querySelector('summary').textContent"), "Trotzdem selbst entscheiden ›")
         self.tab.js(f"{SELBST}.querySelector('summary').click()")
         self.warten(f"{SELBST}.open")
