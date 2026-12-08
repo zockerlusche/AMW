@@ -490,8 +490,8 @@ class Arbeitsliste(Grund):
         self.assertEqual(self.ids(), [self.b, self.c, self.a])
         self.al.schieben(self.con, self.pid, "TL", self.a, oben=True)                    # ganz nach oben = direkt dahinter
         self.assertEqual(self.ids(), [self.b, self.a, self.c])
-        neu = kern.aufgabe_neu(self.con, self.pid, "TL", "Eilig", agent="CC1", rang=1)   # neue Aufgabe mit kleinem Rang: dahinter
-        self.assertEqual(self.ids()[:2], [self.b, neu])
+        neu = kern.aufgabe_neu(self.con, self.pid, "TL", "Eilig", agent="CC1", rang=1)   # neue Aufgabe mit kleinem Rang: hinter die Ordnung
+        self.assertEqual(self.ids(), [self.b, self.a, self.c, neu])                      # (A2566/A2669, TH180: Prio sofort → Ordnung → Regeln)
         e1 = kern.aufgabe_neu(self.con, self.pid, "TL", "Mensch 1", agent="Entwickler")
         e2 = kern.aufgabe_neu(self.con, self.pid, "TL", "Mensch 2", agent="Entwickler")
         kern.aufgabe_status(self.con, self.pid, "Entwickler", e1, "start")

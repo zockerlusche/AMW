@@ -36,6 +36,9 @@ class GeradeSeite(Rundgang):
         # A2381 (Mockup v5): im Team je Zeile Fakten-Status, Bezug, Gedächtnis – kein Satz zum Paket, kein „veraltet?“-Text; Quelle,
         # Alter und Ergänzung stehen in der Übersicht des Agenten (unten)
         self.assertIn(f"A{self.a1}", team)                                                   # der Bezug seines Pakets
+        # A2670: die Sitzung von CCamw hat keine Hook-Ereignisse, aber einen Lauf – „Hook-Ereignisse fehlen“ (A2658) ersetzt nur das
+        # Wort für den Zustand, der Bezug seines Pakets bleibt
+        self.assertIn("Hook-Ereignisse fehlen", team)
         self.assertNotIn("A1900 alte Sache", team)                                           # andere Aufgabe: keine Ergänzung
         self.tab.js("agentDialog('CCamw')")
         self.warten("document.querySelector('.abschnitt.macht .eintrag')")
