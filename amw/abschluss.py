@@ -155,6 +155,33 @@ def deuten(fehler):
     return aus or ([{"art": "sonst", "x": {}}] if fehler else [])
 
 
+def an_der_grenze(e):
+    """A2681: ist dieses Ergebnis an der Tagesgrenze der Planer gescheitert (nicht gestartet oder keine Nachbesserung)? Dann ist es nicht
+    Sache des Leads – die AMW merkt es vor und startet die Prüfung selbst neu, sobald die Grenze Luft hat (nachholen)."""
+    return bool(e and e.get("fehler") and not e.get("angelegt") and any(x["art"] == "grenze" for x in deuten(e["fehler"])))
+
+
+def _luft(con, pid):
+    from . import planer
+    grenze = planer.tagesgrenze(con, pid)
+    return grenze is None or planer.heute_usd(con, pid) < grenze
+
+
+def nachholen(con, pid):
+    """A2681 (B3034): Dienst-Runde – Abschlussprüfungen, die zum aktuellen Stand an der Tagesgrenze scheiterten, neu anstoßen, sobald die
+    Grenze wieder Luft hat (neuer Tag oder höhere Grenze). Ohne Nachricht an den Lead. Rückgabe: Texte."""
+    from . import abschlusslage
+    if not _luft(con, pid):
+        return []
+    aus = []
+    for b in con.execute("SELECT * FROM bogen WHERE projekt_id = ? AND status IN ('geplant', 'aktiv') ORDER BY nr, id", (pid,)).fetchall():
+        st = abschlusslage.stand(con, b)
+        if an_der_grenze(ergebnis(con, pid, b["id"], st)) and not _laeuft(con, pid, b["id"], st):
+            if vor_bereit(con, pid, b, st) == "pruefung":
+                aus.append(f"M{b['nr']}: Abschlussprüfung nach der Tagesgrenze neu angestoßen")
+    return aus
+
+
 def _laeuft(con, pid, bid, stand):
     an = [x for x in _ereignisse(con, pid, ANGESTOSSEN, bid) if x.get("stand") == stand]
     e = ergebnis(con, pid, bid, stand)
@@ -270,6 +297,10 @@ def vor_bereit(con, pid, b, stand, erneut=False):
     e = ergebnis(con, pid, b["id"], stand)
     if e and erneut and erneut_moeglich(con, pid, e):
         e = None
+    if an_der_grenze(e):                                 # A2681: an der Tagesgrenze gescheitert – vorgemerkt, nicht beim Lead
+        if not _luft(con, pid):
+            return "grenze"
+        e = None                                         # die Grenze hat wieder Luft: neu anstoßen
     if e:
         return "nacharbeit" if e.get("angelegt") or e.get("nacharbeit_geplant") else "melden"   # A2139/A2189: wartet jemand auf Nacharbeit?
     if os.environ.get("AMW_PLANER_AUS"):                 # A2419 (B2985): der Projekt-Schalter sperrt den Abschluss-Prüfer nicht
@@ -288,7 +319,7 @@ def vor_bereit(con, pid, b, stand, erneut=False):
     if eid is None:
         eintragen(con, pid, b["id"], stand, None, None, fehler=f"Tagesgrenze der Planer erreicht ({usd:.2f} von {grenze:.2f} $) –"
                                                                " Abschlussprüfung nicht gestartet")
-        return "melden"
+        return "grenze"                                  # A2681: vorgemerkt – die AMW startet sie selbst neu (nachholen)
     try:
         prozess = STARTER(pid, b["id"], eid)
     except OSError as x:
@@ -857,6 +888,10 @@ def eintragen(con, pid, bid, stand, test, ergebnis_, usd=None, fehler=None, roh=
                          f"Die Abschlussprüfung von Meilenstein {b['nr']} „{b['titel']}“ hat Vorbehalte ohne Paket: {'; '.join(offen_vb or [])}."
                          f" Den Feinplaner konnte die AMW nicht anstoßen: {werte['nacharbeit_nicht']}. Zur Vorlage zur Abnahme kommt der"
                          f" Meilenstein so nicht. Nacharbeit von Hand: amw bogen nacharbeit M{b['nr']} --hinweis …")
+        elif fehler and an_der_grenze(werte):            # A2681: nur zur Kenntnis – die AMW startet sie selbst neu
+            kern._posten(con, pid, "AMW", lead, "info", f"Meilenstein {b['nr']}: Abschlussprüfung wartet auf die Tagesgrenze der Planer"[:140],
+                         f"{fehler}\nDie AMW hat sie vorgemerkt und startet sie selbst neu, sobald die Grenze wieder Luft hat (neuer Tag oder"
+                         " höhere Grenze). Nichts zu tun.")
         elif fehler:
             kern._posten(con, pid, "AMW", lead, "meldung", f"Meilenstein {b['nr']}: Abschlussprüfung ging nicht"[:140],
                          f"{fehler}\nDie Prüfung gegen das Konzept fehlt im Bericht; der Meilenstein wartet noch nicht auf die Abnahme."

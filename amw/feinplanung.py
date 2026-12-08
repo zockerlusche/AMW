@@ -169,11 +169,67 @@ def _lead_beauftragen(con, pid, boegen, grund):
                      " und den Plan zur Freigabe stellen – das Ja startet ihn.")
 
 
+GRENZE = "feinplan_grenze"          # A2681 – {"boegen", "grund"}: an der Tagesgrenze gescheitert, die AMW holt es selbst nach
+GRENZE_ERLEDIGT = "feinplan_grenze_erledigt"   # {"boegen", "warum"}
+
+
 def _planer_anstossen(con, pid, boegen, grund):
-    """Der Weg für fällige Meilensteine: den Feinplaner anstoßen; geht das nicht, plant der Lead."""
+    """Der Weg für fällige Meilensteine: den Feinplaner anstoßen; geht das nicht, plant der Lead – außer an der Tagesgrenze der
+    Planer (A2681): dann merkt die AMW ihn vor, sagt es dem Lead nur zur Kenntnis und stößt ihn selbst neu an (nachholen)."""
     erg = anstossen(con, pid, [b["id"] for b in boegen])
-    if not erg["gestartet"]:
-        _lead_beauftragen(con, pid, boegen, f"{grund}. Feinplaner nicht gestartet: {erg['text']}")
+    if erg["gestartet"]:
+        return
+    if "Tagesgrenze" in erg["text"]:
+        ids = sorted(b["id"] for b in boegen)
+        lead = kern.lead(con, pid)
+        with db.schreiben(con):
+            if not _grenze_offen(con, pid, ids):
+                _ereignis(con, pid, "AMW", GRENZE, boegen=ids, grund=grund)
+                if lead:
+                    namen = ", ".join(f"M{b['nr']}" for b in boegen)
+                    kern._posten(con, pid, "AMW", lead, "info", f"Feinplan {namen} wartet auf die Tagesgrenze der Planer"[:140],
+                                 f"{grund}. {erg['text']}. Die AMW stößt den Feinplaner selbst neu an, sobald die Grenze wieder Luft hat"
+                                 " (neuer Tag oder höhere Grenze). Nichts zu tun.")
+        return
+    _lead_beauftragen(con, pid, boegen, f"{grund}. Feinplaner nicht gestartet: {erg['text']}")
+
+
+def _grenze_offen(con, pid, ids):
+    """Das jüngste Vormerken für genau diese Meilensteine, solange kein Anstoßen und kein „erledigt“ danach kam – oder None."""
+    w = _ereignisse(con, pid, GRENZE, ids)
+    if not w:
+        return None
+    spaeter = [e for art in (ANGESTOSSEN, GRENZE_ERLEDIGT) for e in _ereignisse(con, pid, art, ids) if e["id"] > w[-1]["id"]]
+    return None if spaeter else w[-1]
+
+
+def nachholen(con, pid):
+    """A2681 (B3034): Dienst-Runde – vorgemerkte Feinpläne neu anstoßen, sobald die Tagesgrenze der Planer wieder Luft hat. Sind die
+    Meilensteine inzwischen geplant (Pakete da) oder nicht mehr offen, ist das Vormerken erledigt. Ohne Nachricht an den Lead. Texte."""
+    from . import planer
+    grenze = planer.tagesgrenze(con, pid)
+    if grenze is not None and planer.heute_usd(con, pid) >= grenze:
+        return []
+    aus, gesehen = [], set()
+    for w in reversed(_ereignisse(con, pid, GRENZE)):
+        ids = tuple(w.get("boegen") or [])
+        if ids in gesehen or not ids or not _grenze_offen(con, pid, list(ids)):
+            continue
+        gesehen.add(ids)
+        boegen = [b for b in (con.execute("SELECT * FROM bogen WHERE id = ? AND projekt_id = ?", (i, pid)).fetchone() for i in ids) if b]
+        warum = ("nicht mehr offen" if len(boegen) < len(ids) or any(b["status"] not in ("geplant", "aktiv") for b in boegen)
+                 else "schon geplant" if any(con.execute("SELECT 1 FROM aufgabe WHERE bogen_id = ?", (b["id"],)).fetchone() for b in boegen)
+                 else None)
+        if warum:
+            with db.schreiben(con):
+                _ereignis(con, pid, "AMW", GRENZE_ERLEDIGT, boegen=list(ids), warum=warum)
+            continue
+        erg = anstossen(con, pid, list(ids))
+        if erg["gestartet"]:
+            aus.append(erg["text"])
+        elif "Tagesgrenze" in erg["text"]:
+            break
+    return aus
 
 
 ANSTOSSEN = _planer_anstossen        # Tests setzen eine Attrappe

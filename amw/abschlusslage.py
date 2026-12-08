@@ -119,7 +119,8 @@ def vorlegen(con, pid, von, bid):
 
 # --- wie steht der Abschluss? ------------------------------------------------------------------------------------------------
 
-TEXT = {AUSLIEFERUNG: "wartet auf Auslieferung", "abnehmbar": "bereit zur Abnahme", "laeuft": "Prüfung läuft", "fehlt": "Prüfung fehlt", "fehler": "Prüfung ging nicht",
+TEXT = {AUSLIEFERUNG: "wartet auf Auslieferung", "abnehmbar": "bereit zur Abnahme", "laeuft": "Prüfung läuft",
+        "grenze": "Prüfung wartet auf die Tagesgrenze der Planer", "fehlt": "Prüfung fehlt", "fehler": "Prüfung ging nicht",
         "nicht_erfuellt": "Prüfung nicht erfüllt", "nicht_pruefbar": "nicht prüfbar, Belege fehlen", "bericht": "Abschlussbericht kommt"}
 
 
@@ -136,7 +137,7 @@ def auslieferung(con, pid, b):
 
 
 def lage(con, pid, b):
-    """„auslieferung“ (A2116) | „abnehmbar“ | „laeuft“ | „fehlt“ | „fehler“ | „nicht_erfuellt“ | „nicht_pruefbar“ (A2088: nur Belege fehlen) | „bericht“ – oder None: nicht bereit zur Abnahme."""
+    """„auslieferung“ (A2116) | „abnehmbar“ | „laeuft“ | „grenze“ (A2681) | „fehlt“ | „fehler“ | „nicht_erfuellt“ | „nicht_pruefbar“ (A2088: nur Belege fehlen) | „bericht“ – oder None: nicht bereit zur Abnahme."""
     from . import abschluss, planautomatik, tore
     if not planautomatik.bereit_zur_abnahme(con, b):
         return None
@@ -147,6 +148,8 @@ def lage(con, pid, b):
     e = ergebnis(con, pid, b)
     if not e:
         return "fehlt"
+    if abschluss.an_der_grenze(e):                        # A2681: vorgemerkt, die AMW startet sie selbst neu – nicht beim Lead
+        return "grenze"
     if e.get("fehler"):
         return "fehler"
     test, themen, ziel = e.get("test") or {}, e.get("themen") or [], e.get("ziel")

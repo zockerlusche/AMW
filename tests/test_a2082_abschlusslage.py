@@ -179,7 +179,7 @@ class Befehl(Grund):
         from amw import planer
         self.alt_bereit()
         with mock.patch.object(planer, "tagesgrenze", lambda *_: 1.0), mock.patch.object(planer, "heute_usd", lambda *_a, **_k: 2.0):
-            self.assertIn("nicht gestartet – Prüfung ging nicht", self.amw("pruefung-starten", str(self.m))[1])
+            self.assertIn("nicht gestartet – Prüfung wartet auf die Tagesgrenze der Planer", self.amw("pruefung-starten", str(self.m))[1])   # A2681
         self.assertEqual(self.gestartet, [])
 
     def test_laufend_und_vorlegen(self):

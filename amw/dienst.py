@@ -703,8 +703,8 @@ class Dienst:
                     except Exception as e:
                         log.warning("Fehlerweg: %s: %s", type(e).__name__, e)
                     try:                                                     # A1970: Planer, die an der Tagesgrenze warteten
-                        from . import planer
-                        for e in planer.nachholen(self.con, p["id"]):
+                        from . import abschluss, feinplanung, planer         # A2681: auch Abschlussprüfung und Feinplan
+                        for e in planer.nachholen(self.con, p["id"]) + abschluss.nachholen(self.con, p["id"]) + feinplanung.nachholen(self.con, p["id"]):
                             log.info("Planer: %s", e)
                     except Exception as e:
                         log.warning("Planer P%s: %s: %s", p["id"], type(e).__name__, e)
