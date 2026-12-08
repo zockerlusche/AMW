@@ -66,7 +66,7 @@ WERKZEUGE = {
               [F("ids", "ai", "Nummern der Nachrichten (ohne #)", "#"), F("neu", "b", "nur Ungelesenes, neueste zuerst", "--neu")]),
     "posten": ("Nachricht schicken (an einen Agenten, alle oder Entwickler).", ["posten"],
                [F("an", "s", "Empfänger: Kennung eines Agenten, alle oder Entwickler", "--an", True),
-                F("art", "s", "Art der Nachricht", "--art", True, ("auftrag", "frage", "antwort", "info", "korrektur", "meldung")),
+                F("art", "s", "Art der Nachricht", "--art", True, ("auftrag", "frage", "antwort", "info", "korrektur", "meldung", "abgelehnt")),
                 F("kurz", "s", "worum es geht, ein Satz", "--kurz", True), F("text", "s", "ausführlicher Text", "--text"),
                 F("antwort_auf", "i", "Nummer der Nachricht, auf die du antwortest", "--antwort-auf"),
                 F("aufgabe", "i", "Nummer der Aufgabe", "--aufgabe"),

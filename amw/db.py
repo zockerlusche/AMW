@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 
 from . import anfragezeit
 
-SCHEMA_VERSION = 37        # Änderungen: amw/migration_<n>.sql, laufen beim ersten Schreib-Zugriff
+SCHEMA_VERSION = 38        # Änderungen: amw/migration_<n>.sql, laufen beim ersten Schreib-Zugriff
 HIER = os.path.dirname(os.path.abspath(__file__))
 STANDARD_DB = os.path.join(os.path.dirname(HIER), "daten", "amw.db")
 CODE = os.path.dirname(HIER)                       # Ordner dieses Codes (Live-Ordner, Entwicklungsbaum, Prüfbaum, Platz)

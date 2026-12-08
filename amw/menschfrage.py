@@ -7,7 +7,7 @@ Teil 1: PLANER_GRENZE – die Tagesgrenze der Planer ist erreicht: A „heute au
 WOCHENLIMIT (A2532) – Halt beim Wochenlimit. BILDSCHIRM (A2533) – ein Lauf mit Fenster wartet: A „60 min freigeben“ / B „nicht jetzt“."""
 import json
 
-from . import db, kern
+from . import db, kern, rechte
 
 MERK = "menschfrage"                       # plan_ereignis: {"frage", "art", "daten"}
 PLANER_GRENZE = "planer_grenze"
@@ -213,4 +213,18 @@ def _einrichtung(con, pid, option, daten):
     return f"Einrichtung in {ordner}: {', '.join(aenderungen) or 'war schon da'} – {k} um Neustart gebeten"
 
 
-HANDLUNGEN = {PLANER_GRENZE: _planer_grenze, WOCHENLIMIT: _wochenlimit, BILDSCHIRM: _bildschirm, EINRICHTUNG: _einrichtung}
+# --- A2673: eine Ablehnung, die nur der Mensch lösen kann ---------------------------------------------------------------------
+ABLEHNUNG = "ablehnung"
+
+
+def _ablehnung(con, pid, option, daten):
+    """Der Mensch hat entschieden: A erledigt er selbst, B verworfen – der Absender erfährt es; der Fall ist gelöst (ablehnung.offene)."""
+    text = "Mensch erledigt es selbst" if option == "A" else "verworfen"
+    if daten.get("absender") and not rechte.amw_oder_mensch(daten["absender"]):
+        with db.schreiben(con):
+            kern._posten(con, pid, "AMW", daten["absender"], "info", f"Ablehnung #{daten.get('nachricht')}: {text}")
+    return f"Ablehnung #{daten.get('nachricht')}: {text}"
+
+
+HANDLUNGEN = {PLANER_GRENZE: _planer_grenze, WOCHENLIMIT: _wochenlimit, BILDSCHIRM: _bildschirm, EINRICHTUNG: _einrichtung,
+              ABLEHNUNG: _ablehnung}

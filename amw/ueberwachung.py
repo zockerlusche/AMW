@@ -208,6 +208,11 @@ def warnungen(con, pid, jetzt=None):
                         "lauf": l["id"], "min": int(dauer), "erwartet": l["erwartet_min"],
                         "text": f"Lauf L{l['id']} von {l['agent']} läuft seit {int(dauer)} min"
                                 + (f" (erwartet {l['erwartet_min']:g})" if l["erwartet_min"] else "") + f": {l['beschreibung'][:80]}"})
+    from . import ablehnung                           # A2673: eine Ablehnung ist eine Warnung, bis ein Berechtigter den Fall gelöst hat
+    for f in ablehnung.offene(con, pid):
+        bei = {"absender": f["absender"], "mensch": "Mensch"}.get(f["weg"]) or f["weg"].split(":", 1)[-1]
+        aus.append({"art": "abgelehnt", "schluessel": f"abgelehnt:{f['nachricht']}", "an": f["absender"],
+                    "text": f"{f['von']} hat abgelehnt: „{f['kurz'][:80]}“ – liegt bei {bei}"})
     from . import menschfrage                         # A2532 (Marcel 15:15): offene Entscheidungen der AMW an den Menschen – zur Frage
     for q in menschfrage.offene(con, pid):
         aus.append({"art": "frage", "schluessel": f"frage:{q['frage']}", "an": None, "frage": q["frage"], "text": q["kurz"]})
@@ -225,8 +230,9 @@ class Waechter:
         for p in self.con.execute("SELECT id FROM projekt").fetchall():
             ereignisse += server_pruefen(self.con, p["id"])
             for w in warnungen(self.con, p["id"]):
-                if w["art"] in ("server", "frage") or w["schluessel"] in self.gemeldet:
-                    continue                              # Server meldet server_pruefen selbst; eine Frage steht in „Für dich“ (A2532)
+                if w["art"] in ("server", "frage", "abgelehnt") or w["schluessel"] in self.gemeldet:
+                    continue                              # Server meldet server_pruefen selbst; eine Frage steht in „Für dich“ (A2532);
+                    # eine Ablehnung weckt den Absender selbst und geht an den Berechtigten (A2673)
                 self.gemeldet.add(w["schluessel"])
                 an = ",".join(dict.fromkeys(_leads(self.con, p["id"])))
                 if an:

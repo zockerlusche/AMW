@@ -1120,10 +1120,12 @@ def ausgelassen(con, pid):
                                  " AND s.zustand = 'aktiv'))) ORDER BY id", (pid,))]
 
 
-# n = nachricht, k = nachricht_art.
-# Was weckt: nur Arten mit weckt = 1. Eine Info weckt nie, auch nicht an einen einzelnen Empfänger (A1645, Kosten nach
-# A1642) – sie steht im Postfach und wird beim nächsten eigenen `amw lesen` gelesen.
-WECKT_SQL = "(k.weckt = 1)"
+# n = nachricht, k = nachricht_art, e = empfang.
+# Was weckt: nur Arten mit weckt = 1. Eine Info weckt sonst nie, auch nicht an einen einzelnen Empfänger (A1645, Kosten nach
+# A1642) – sie steht im Postfach und wird beim nächsten eigenen `amw lesen` gelesen. Ausnahme (A2673, F5527 = A, B3034): jede Antwort
+# auf einen eigenen Auftrag des Empfängers weckt ihn, egal welche Art (antwort_auf; ohne setzt kern.posten es am Bezug, ablehnung.auftrag_zu).
+WECKT_SQL = ("(k.weckt = 1 OR EXISTS (SELECT 1 FROM nachricht wo WHERE wo.id = n.antwort_auf AND wo.von = e.agent"
+             " AND wo.art = 'auftrag'))")
 
 
 BIS = re.compile(r"leitbild|aufgabe|[AF]\d+")
@@ -1419,6 +1421,18 @@ def posten(con, pid, von, an, art, kurz, text=None, antwort_auf=None, aufgabe_id
     bezug = bezug_pruefen(con, pid, bezug)
     if bezug and bezug[0] == "A" and not aufgabe_id:                 # die alten Felder mit füllen (alte Abfragen laufen weiter)
         aufgabe_id = int(bezug[1:])
+    from . import ablehnung                                          # A2673: „darf ich nicht“ ist eine Warnung (Art „abgelehnt“)
+    if ablehnung.ist_ablehnung(von, art, kurz, text):
+        art = ablehnung.ART
+        if hinweise is not None:
+            hinweise.append("Gespeichert als „abgelehnt“ (weckt den Absender, Warnung im Leitstand) – die AMW fragt kurz nach und gibt den"
+                            " Auftrag an einen Berechtigten")
+    auftrag = None
+    if art in ("info", "antwort", "meldung", ablehnung.ART) and von != rechte.AMW:   # F5527 = A: Antwort auf einen Auftrag weckt
+        auftrag = ablehnung.auftrag_zu(con, pid, von, empfaenger(con, pid, an, von, aufgabe_id), antwort_auf,
+                                       bezug or (f"A{aufgabe_id}" if aufgabe_id else None))
+        if auftrag and not antwort_auf:
+            antwort_auf = auftrag["id"]
     if art == "info" and not rechte.amw_oder_mensch(von):
         bitte_als_info_pruefen(con, pid, an, kurz, text, aufgabe_id, von=von)
     if art == "auftrag" and von != rechte.AMW:          # A2673: Rechte vorab
@@ -1443,7 +1457,10 @@ def posten(con, pid, von, an, art, kurz, text=None, antwort_auf=None, aufgabe_id
                     aufgabe_id=aufgabe_id)
             if hinweise is not None:
                 hinweise.append(f"Kopie an {besitzer} (Besitzer von A{aufgabe_id})")
-        return nid, namen
+        ablehnung.grund_merken(con, pid, von, antwort_auf, kurz, text)
+    if art == ablehnung.ART:
+        ablehnung.nachlauf(con, pid, nid, von, namen, auftrag)
+    return nid, namen
 
 
 def offene(con, pid, kennung, grenze=50, neueste_zuerst=False):

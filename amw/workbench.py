@@ -876,7 +876,7 @@ def sprache_vorgabe():
 # A2108 (Marcel 25.11.): was beim Menschen zählt, ist nur, was er tun muss – Fragen, Prüfbitten, Aufträge, Korrekturen, Antworten auf seine
 # eigenen Nachrichten und die Meldungen der AMW (die AMW schreibt ihm eine Meldung nur, wenn er etwas tun muss: abnehmen, Platz schaffen,
 # anmelden, testen …; was er nur wissen soll, ist eine Info). Infos und Berichte der Agenten bleiben lesbar, zählen aber nie.
-ZAEHLT_ARTEN = ("frage", "pruefbitte", "auftrag", "korrektur")
+ZAEHLT_ARTEN = ("frage", "pruefbitte", "auftrag", "korrektur", "abgelehnt")   # A2673: Ablehnung = Warnung
 ZAEHLT = ("(n.art IN ('" + "', '".join(ZAEHLT_ARTEN) + "') OR (n.art = 'meldung' AND n.von = 'AMW') OR (n.art = 'antwort' AND EXISTS"
           " (SELECT 1 FROM nachricht v WHERE v.id = n.antwort_auf AND v.von = '" + kern.ENTWICKLER + "')))")
 

@@ -20,7 +20,8 @@ AMW_ARTEN = (("ist dran", "lauf_dran", "Lauf ist dran", True),
              ("Grenze zu", "grenze", "Nutzungsgrenze", False),
              ("wartet seit", "vorrang_wartet", "Vorrang wartet", True))
 ARTEN = {"pruefbitte": "Prüfbitte", "auftrag": "Auftrag", "frage": "Frage", "antwort": "Antwort", "info": "Info",
-         "freigabe": "Freigabe", "stopp": "Halt", "korrektur": "Korrektur", "meldung": "Meldung"}
+         "freigabe": "Freigabe", "stopp": "Halt", "korrektur": "Korrektur", "meldung": "Meldung",
+         "abgelehnt": "Ablehnung"}
 EIGENE = "eigene Arbeit (ohne Weckruf)"
 
 

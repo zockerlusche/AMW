@@ -34,13 +34,16 @@ Everything you write to agents and everything they write to you is in one place 
 Only what you need to act on: questions, review requests and tasks for you, answers to your messages, and AMW messages that need something from you (for example “ready for acceptance” or “drive is getting full”). Infos and reports stay readable but do not count. “Ready for acceptance” disappears by itself once the milestone no longer is. The lead learns that a priority run has been waiting long or a package is stuck.
 
 ### When does the AMW notify an agent?
-For orders, questions, answers, approvals, review requests and reports – never for an info; that only sits in the inbox and is seen at the next read. If the agent is working right now, the AMW waits until its next stop and then sends everything together as one notification. That saves cost. Immediately, even in the middle of work, only stop, corrections and everything you write yourself get through.
+For orders, questions, answers, refusals, approvals, review requests and reports – for an info only if it answers an order the recipient gave (the AMW also recognises that by the reference); otherwise an info only sits in the inbox and is seen at the next read. If the agent is working right now, the AMW waits until its next stop and then sends everything together as one notification. That saves cost. Immediately, even in the middle of work, only stop, corrections and everything you write yourself get through.
 
 ### And if the lead does not react?
 If the lead got a notification but has not read the message after 10 minutes and has written nothing since, the AMW wakes them once more – at most once per message. If an agent asks the lead for something (merge OK, review, approval, decision), it has to send it as a question; as an info the AMW refuses it, because an info does not wake.
 
 ### What if the recipient is not allowed to carry out an order?
 If an order names an amw command with a number or an agent – such as `paket zustand 12 startklar`, `freigabe merge A12` or `agent starten CC1` –, the AMW first checks whether the recipient may do it. If not, it does not accept the order and tells you right away who may. If only the human may, the matching question with a button comes with it. Free text without a command is not checked.
+
+### What happens when an agent refuses an order?
+“I am not allowed to” is not an info but a warning. A refusal has the type “abgelehnt” and always wakes whoever gave the order. If an agent writes it as an info or answer (“darf ich nicht”, “geht von mir nicht”, “nur Lead/Mensch”), it counts the same. It stays under warnings in the control room until the case is solved. The AMW asks the agent in one sentence what went wrong and passes the order on by itself: to the lead or, if only you may do it, as a question with a button under “For you”.
 
 ### Who learns that a state can be approved?
 If a full test run ends green on exactly the state the reviewer marked green, the AMW tells the reviewer “freigabereif” by itself, with the ready command for the merge OK. If the full run is red, reviewer and builder are told.
