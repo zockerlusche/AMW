@@ -552,7 +552,7 @@ def _feld(s, name):
 
 def hook_fehlt(con, pid, k, s, jetzt=None):
     """A2658: Hook-Ereignisse kommen nicht an – der Prozess lebt (Puls frisch), und nach dem letzten Hook-Ereignis hat der Agent
-    nachweislich etwas getan (Nachricht, Lauf, Datei im Arbeitsbaum), länger als HOOK_MIN danach – nicht mitten in einem Arbeitsschritt. Nur Puls frisch und sonst nichts heißt:
+    nachweislich etwas getan (Nachricht, Anmeldung eines Laufs, Datei im Arbeitsbaum), länger als HOOK_MIN danach – nicht mitten in einem Arbeitsschritt. Nur Puls frisch und sonst nichts heißt:
     er wartet am Prompt (der Dienst schreibt den Puls, solange der Prozess lebt) – das ist kein Hook-Fehler."""
     if s is None or _feld(s, "ereignis") == "arbeitet":   # mitten in einem Arbeitsschritt kommen bis zum Halt keine Ereignisse
         return False
@@ -564,8 +564,8 @@ def hook_fehlt(con, pid, k, s, jetzt=None):
     if e and (jetzt - wartegrund._sek(e)) / 60 <= HOOK_MIN:
         return False
     n = con.execute("SELECT max(zeit_utc) FROM nachricht WHERE projekt_id = ? AND von = ?", (pid, k)).fetchone()[0]
-    l = con.execute("SELECT max(max(coalesce(angemeldet_utc, ''), coalesce(start_utc, ''), coalesce(ende_utc, ''))) FROM lauf"
-                    " WHERE projekt_id = ? AND agent = ?", (pid, k)).fetchone()[0]
+    l = con.execute("SELECT max(angemeldet_utc) FROM lauf WHERE projekt_id = ? AND agent = ?",   # A2676: Start und Ende setzt die
+                    (pid, k)).fetchone()[0]                                                       # Schlange, nicht der Agent
     getan = max([x for x in (n, l or None, datei_aktiv_utc(con, pid, k)) if x], default=None)   # harte Fakten, keine Selbstmeldung
     if not getan:
         return False
