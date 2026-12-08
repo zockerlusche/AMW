@@ -112,7 +112,7 @@ function frageKarte(f) {
   })));
   if (echteOptionen.length) {
     karte.append(el("div", { class: "optionen" }, echteOptionen.map(o => el("button", {
-      type: "button", class: "option" + (o.kenn === f.empfehlung ? " empfohlen" : ""),
+      type: "button", class: "option haupt" + (o.kenn === f.empfehlung ? " empfohlen" : ""),   /* A2683: Antwort = Entscheidung, gefüllt */
       onclick: e => { e.currentTarget.classList.add("gewaehlt"); antworten("option", o.kenn, notiz.value); } },
       el("span", { class: "kenn" }, optionZeigen(o).kenn), el("span", {}, optionZeigen(o).text), o.kenn === f.empfehlung ? el("span", { class: "etikett bernstein" }, t("empfehlung")) : el("span")))));
   } else if (f.optionen.length) {

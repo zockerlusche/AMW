@@ -109,7 +109,8 @@ textarea:focus { border-color: var(--bernstein); }
 .knopf { font: 600 13px var(--titel); letter-spacing: .08em; text-transform: uppercase; padding: 8px 14px; min-height: 38px; border-radius: 3px; cursor: pointer;
   border: 1px solid var(--linie2); background: var(--flaeche2); }
 .knopf:hover { border-color: var(--leise); }
-.knopf.haupt { background: var(--bernstein); border-color: var(--bernstein); color: #1b1408; }
+.knopf.haupt, .option.haupt { background: var(--bernstein); border-color: var(--bernstein); color: #1b1408; }   /* A2683: auch die Antwort-Optionen */
+.option.haupt .kenn, .option.haupt .etikett { color: inherit; border-color: currentColor; }   /* lesbar auf dem gefüllten Grund */
 .knopf[disabled], .klein-knopf[disabled] { opacity: .4; cursor: default; }
 .rueckmeldung { font-size: 12.5px; }
 details.vor { margin-top: 14px; border-top: 1px solid var(--linie); padding-top: 10px; }
