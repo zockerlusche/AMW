@@ -101,6 +101,23 @@ class Stillstand(Grund):
         self.con.execute("UPDATE lauf SET start_utc = ? WHERE id = ?", (vor_25, lid))
         self.assertIn(f"L{lid}", ueberwachung.warnungen(self.con, self.pid)[0]["text"])
 
+    def test_lauf_warnung_nennt_aufgabe_und_zweck(self):
+        """A2698 (TH156 Regel 1): Für den Leitstand trägt die Warnung das Paket und einen kurzen Zweck ohne L-Nummer; die L-Nummer
+        bleibt im Text (Tooltip, Maschinenraum)."""
+        a = kern.aufgabe_neu(self.con, self.pid, "TL", "Stillstand", agent="CC1")
+        lid = betrieb.lauf_start(self.con, self.pid, "CC1", "A2671 rot: nach L6805 neu gestartet, Kopf-Tests", speicher_frei=20,
+                                 erwartet_min=10, aufgabe_id=a)
+        kern.agent_neu(self.con, self.pid, "CC2")                                 # ein Agent rechnet nie zwei Läufe zugleich
+        ohne = betrieb.lauf_start(self.con, self.pid, "CC2", "L9 nachholen: Sammellauf", speicher_frei=20, erwartet_min=10)
+        vor_25 = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 25 * 60))
+        self.con.execute("UPDATE lauf SET start_utc = ? WHERE id IN (?, ?)", (vor_25, lid, ohne))
+        w = {x["lauf"]: x for x in ueberwachung.warnungen(self.con, self.pid) if x["art"] == "lauf"}
+        self.assertEqual((w[lid]["aufgabe"], w[ohne]["aufgabe"]), (a, None))
+        self.assertEqual(w[ohne]["zweck"], "nachholen: Sammellauf")
+        for x in w.values():
+            self.assertNotRegex(x["zweck"], r"(?<!\w)L\d+")
+            self.assertIn(f"L{x['lauf']}", x["text"])
+
     def test_waechter_meldet_jede_warnung_einmal_an_den_lead(self):
         lid = betrieb.lauf_start(self.con, self.pid, "CC1", "Build", speicher_frei=20)
         vor_3h = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 3 * 3600))

@@ -323,7 +323,8 @@ class Aufbau(jetzt_seite.Jetzt):
         u = [{"kennung": f"CC{i}", "pid": 7000 + i, "sitzung": f"alt{i}", "ordner": "C:/p", "doppelt": True} for i in (1, 2, 3)]
         u += [{"kennung": None, "pid": 9001, "sitzung": "lose", "ordner": "C:/p", "doppelt": False},
               {"kennung": "CC9", "pid": 9002, "sitzung": "lose2", "ordner": "C:/p", "doppelt": False}]
-        lauf = [{"art": "lauf", "schluessel": "lauf:5104", "an": "CC1", "lauf": 5104, "min": 438, "erwartet": 10,
+        lauf = [{"art": "lauf", "schluessel": "lauf:5104", "an": "CC1", "lauf": 5104, "min": 438, "erwartet": 10, "aufgabe": 2671,
+                 "zweck": "Ein langer Titel des Laufs, der nicht in die Zeile gehört",
                  "text": "Lauf L5104 von CC1 läuft seit 438 min (erwartet 10): Ein langer Titel des Laufs, der nicht in die Zeile gehört"}]
         with mock.patch("amw.hook.unangemeldet", return_value=u), mock.patch("amw.ueberwachung.warnungen", return_value=lauf):
             for g in ("pc", "handy"):
@@ -332,15 +333,37 @@ class Aufbau(jetzt_seite.Jetzt):
                 self.assertEqual(self.tab.js("document.querySelectorAll('.zwei-fenster, .band-warn, .band-halt').length"), 0, g)   # kein Kartenstapel
                 self.assertEqual(self.tab.js("document.querySelectorAll('.ls-warnungen .ls-w-zeile').length"), 1, g)               # eine Zeile
                 w = " ".join(self.tab.js("document.querySelector('.ls-warnungen .ls-w-zeile').innerText").split())
-                for x in ("Zwei Fenster 3 (CC1, CC2, CC3)", "Nicht verbunden 2 (?, CC9)", "L5104 438 min (erwartet 10)"):
+                for x in ("Zwei Fenster 3 (CC1, CC2, CC3)", "Nicht verbunden 2 (?, CC9)", "CC1: Testlauf A2671 · 438 min (erwartet 10)"):
                     self.assertIn(x, w, g)
                 for x in ("PID", "7001", "langer Titel"):
                     self.assertNotIn(x, w, g)                                                              # steht hinter dem Link
-                self.assertGreaterEqual(self.tab.js("document.querySelectorAll('.ls-warnungen a.verweis').length"), 4, g)   # CC1–CC3, L5104
+                self.assertNotRegex(w, r"(?<!\w)L\d+", g)                                    # A2698: keine L-Nummer im sichtbaren Text
+                self.assertGreaterEqual(self.tab.js("document.querySelectorAll('.ls-warnungen a.verweis').length"), 4, g)   # CC1–CC3, Lauf
                 unten = ".ls-zahlen" if g == "pc" else ".ls-amw"
                 self.assertLess(self.tab.js(f"document.querySelector('{unten}').getBoundingClientRect().top"), self.tab.js("innerHeight"), g)
             self.tab.js("document.querySelector('.ls-warnungen a.verweis').click()")
             self.warten("document.querySelector('.agent-dialog')", 10)
+
+    def test_lauf_warnung_ohne_l_nummer(self):
+        """A2698 (TH156 Regel 1, Fund in den Bildern zu A2516): „L6805 320 min“ nannte eine interne Lauf-Nummer. Die Warnung nennt den
+        Lauf mit Agent und kurzem Zweck – mit Paket „CCamw: Testlauf A2671 · 320 min“, ohne Paket der Zweck aus der Beschreibung;
+        die L-Nummer steht nur im Tooltip."""
+        lauf = [{"art": "lauf", "schluessel": "lauf:6805", "an": "CCamw", "lauf": 6805, "min": 320, "erwartet": None, "aufgabe": 2671,
+                 "zweck": "rot: Kopf-Tests", "text": "Lauf L6805 von CCamw läuft seit 320 min: A2671 rot: Kopf-Tests"},
+                {"art": "lauf", "schluessel": "lauf:6806", "an": "CC2", "lauf": 6806, "min": 95, "erwartet": 40, "aufgabe": None,
+                 "zweck": "Sammellauf Leitstand", "text": "Lauf L6806 von CC2 läuft seit 95 min (erwartet 40): Sammellauf Leitstand"}]
+        with mock.patch("amw.hook.unangemeldet", return_value=[]), mock.patch("amw.ueberwachung.warnungen", return_value=lauf):
+            self.groesse("pc")
+            self.oeffnen("start", FERTIG_AUFBAU + " && document.querySelector('.ls-warnungen')")
+            w = " ".join(self.tab.js("document.querySelector('.ls-warnungen .ls-w-zeile').innerText").split())
+            self.assertIn("CCamw: Testlauf A2671 · 320 min", w)
+            self.assertIn("CC2: Sammellauf Leitstand · 95 min (erwartet 40)", w)
+            self.assertNotRegex(w, r"(?<!\w)L\d+")
+            titel = self.tab.js("[...document.querySelectorAll('.ls-warnungen [title]')].map(e => e.title).join(' ')")
+            self.assertIn("L6805", titel)                                                                 # die Nummer bleibt im Tooltip
+            for g, t in (("pc", "hell"), ("pc", "dunkel"), ("handy", "hell"), ("handy", "dunkel")):
+                self.assertEqual(self.besuchen("start", "a2698-lauf-warnung", bereit=FERTIG_AUFBAU + " && document.querySelector('.ls-warnungen')",
+                                               g=g, t=t), [], f"{g} {t}")
 
     def test_zeitplan_steht_im_projektweg(self):
         """Ersetzt test_zeitplan_bereit_und_offen_statt_ohne_prognose: der Zeitplan der Meilensteine steht nicht mehr im Leitstand
