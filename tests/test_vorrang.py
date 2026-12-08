@@ -234,6 +234,22 @@ class Stufe2(Grund):
         self.assertEqual(betrieb.vorrang_meldungen(self.con), [])
 
 
+    def test_keine_meldung_wenn_der_eigene_vorgaenger_laeuft(self):
+        """A2694 (#43263, #43289, #43338): wartet der Vorrang-Lauf nur auf den vorigen Lauf desselben Agenten (ein Agent rechnet nie
+        zwei Läufe zugleich), kann der Lead nichts tun – keine Meldung. Endet der Vorgänger und hält ein fremder Lauf ihn weiter auf,
+        kommt sie wie bisher."""
+        eigen = self.start("Zwei", "A")
+        self.assertEqual(self.status(eigen), "laeuft")
+        h = self.start("Zwei", "A", "zweiter Lauf")
+        self.alt(h, 25)
+        self.assertEqual(betrieb.vorrang_meldungen(self.con), [])
+        with db.schreiben(self.con):                                                       # Vorgänger endet, ein fremder belegt die Spur
+            self.con.execute("UPDATE lauf SET status = 'fertig', rc = 0 WHERE id = ?", (eigen,))
+        fremd = self.start("Eins", "C")
+        self.assertEqual(self.status(fremd), "laeuft")
+        self.assertEqual(betrieb.vorrang_meldungen(self.con), [f"L{h} mit Vorrang wartet seit 25 Minuten"])
+
+
 class KopfPasstNie(Grund):
     """Befund CCamw 13.11.: Ein GlassWorld-Lauf mit Vorrang brauchte 8 + 3 GB, frei waren selbst bei leerem Rechner nur 9,4 GB –
     er passte nie, und weil niemand überholt (und Platz für ihn frei gehalten wurde), stand die ganze Schlange. Jetzt: passt ein
