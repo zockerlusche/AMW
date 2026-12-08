@@ -159,7 +159,7 @@ const FD_FREIGABEN = ["thema", "grob", "plan", "aenderung", "start", "abnahme", 
 function fdEmpfehlung(e) {
   const x = e.empfehlung;
   if (x === undefined) return null;
-  if (!x) return FD_FREIGABEN.includes(e.art) ? el("div", { class: "fd-empf fd-empf-leer" }, t("fd_empf_keine")) : null;
+  if (!x) return null;                                                          /* A2573: ohne Empfehlung keine Zeile */
   let s;
   if (x.option) s = t("fd_empf", { x: x.option });
   else if ("liegen" in x) s = x.liegen ? t("fd_empf_liegen", { g: x.liegen }) : t("fd_empf_liegen_ohne");
@@ -371,7 +371,7 @@ function startbefehlBlock(s) {
           el("span", { class: "sehrleise" }, art === "fortsetzen" ? (s.letzte ? `${t("sb_sitzung")} ${s.letzte.sitzung.slice(0, 8)} · ${seit(s.letzte.zuletzt_utc)}` : "")
             : t("sb_neu_h", { x: s.neue_sitzung.slice(0, 8) })),
           text ? el("button", { class: "klein-knopf", type: "button", style: "margin-left:auto", onclick: e => kopieren(text, e.currentTarget) }, t("sb_kopieren")) : null),
-        text ? el("pre", { class: "sb-befehl mono" }, text) : el("p", { class: "sehrleise", style: "margin:2px 0" }, t("sb_keine_sitzung")))));
+        text ? el("pre", { class: "sb-befehl mono" }, text) : null)));
     umschalter.querySelectorAll("button").forEach(b => b.classList.toggle("an", b.dataset.s === shell)); };
   const umschalter = el("div", { class: "reiter sb-umschalter" }, ["powershell", "cmd"].map(x => el("button", { type: "button", "data-s": x,
     onclick: () => { shell = x; try { localStorage.setItem(ablage("amw-sb-shell"), x); } catch (e) {} zeichnen(); } }, t("sb_" + x))));
@@ -575,8 +575,7 @@ function aufwandAbschnitt(d) {
   const w = d.aufwand, p = d.profil;
   const eingestellt = p ? t("k_aufwand_eingestellt", { x: modellStufe(p.modell, p.denkstufe) }) : null;
   const kopf = el("h4", {}, t("k_aufwand_titel"));
-  if (!w) return el("section", { class: "abschnitt" }, kopf, el("div", { class: "sehrleise leer-klein" }, t("k_aufwand_leer"),
-    eingestellt ? el("div", {}, eingestellt) : null), empfehlungZeile(d));
+  if (!w) return el("section", { class: "abschnitt" }, kopf, eingestellt ? el("div", { class: "sehrleise leer-klein" }, eingestellt) : null, empfehlungZeile(d));
   const zeile = x => el("div", { class: "au-zeile" }, el("a", { class: "verweis", onclick: () => aufgabeDialog(x.id) }, kennung("A", x.id)), " ",
     el("b", { class: "mono" }, dollar(x.usd)), el("span", { class: "sehrleise" }, x.modelle.length ? ` · ${x.modelle.join(", ")}` : ""), " ", x.titel);
   return el("section", { class: "abschnitt" }, kopf,
@@ -719,7 +718,7 @@ function gespraechAnsicht(kennung, profil) {
     stand = merkmal; sitzung = d.sitzung; ab = d.ab; vor = d.vor;
     const war = unten(), pos = liste.scrollTop, erstes = !liste.childElementCount || !liste.querySelector(".gs-zeile, .gs-gruppe");
     ergebnisse.clear(); letzterTag = null; gruppe = null;
-    if (!d.sitzung) { liste.replaceChildren(el("div", { class: "leer-gs" }, t("g_leer"))); return; }
+    if (!d.sitzung) { liste.replaceChildren(); return; }
     if (d.fehlt) { liste.replaceChildren(el("div", { class: "leer-gs" }, t("g_fehlt"))); return; }
     liste.replaceChildren(aeltereKnopf(d));
     bauen(d.eintraege, liste);
@@ -1007,7 +1006,7 @@ async function sichtNachrichten() {
       x.bezug ? chip(x.bezug, x) : null,
       reiter === "gesendet" && x.empfaenger.length === 1 ? kette(x.empfaenger[0]) : reiter === "gesendet" ? el("div", { class: "sehrleise", style: "font-size:12px" },
         t("nr_mehrere", { n: x.empfaenger.length, e: x.empfaenger.filter(e => e.stand === "erledigt").length })) : null))
-      : [el("div", { class: "leer" }, t(reiter === "eingang" && nurOffen.eingang ? "nr_leer_offen" : "nr_leer"))]));
+      : []));
     gespraech(l.find(x => schl(x) === gewaehlt));
     passen();
     if (BREIT.matches && !alt) liste.querySelector(".nr-eintrag.an")?.scrollIntoView({ block: "nearest" });   /* gewählte Zeile bleibt sichtbar */
@@ -1031,7 +1030,7 @@ async function sichtRunde() {
         x.antwort_auf ? el("span", { class: "leise" }, " · " + t("rd_antwort", { n: x.antwort_auf })) : null, el("span", { class: "nr-zeit" }, zeit(x.zeit_utc))),
       el("div", { class: "nr-kurz" }, x.kurz),
       x.text ? el("div", { class: "sehrleise", style: "white-space:pre-wrap;margin-top:4px" }, x.text) : null))
-      : [el("div", { class: "leer" }, t("rd_leer"))]));
+      : []));
 }
 async function sichtTeamchat() {
   let geladen; try { geladen = await nrLaden("/api/teamchat"); } catch (e) { rahmen(t("n_teamchat")).append(el("div", { class: "leer" }, String(e.message || e))); return; }
@@ -1058,7 +1057,7 @@ async function sichtTeamchat() {
         el("span", { class: "nr-zeit" }, zeit(x.zeit_utc))),
       el("div", { class: "nr-kurz" }, refs(x, x.kurz)),
       x.text ? el("details", { class: "tc-text" }, el("summary", {}, t("tc_mehr")), el("div", { style: "white-space:pre-wrap" }, refs(x, x.text))) : null))
-      : [el("div", { class: "leer" }, t("tc_leer"))]));
+      : []));
   }
   zeichnen();
 }
@@ -1077,8 +1076,8 @@ function gespraechZu(bezug, text, vorschlag) {
     kopf.textContent = t("nr_zu_titel", { n: alle.length });
     liste.replaceChildren(...(alle.length ? alle.map(x => el("div", { class: "nr-blase" + (x.ich ? " ich" : "") },
       el("div", { class: "wer" }, `${x.ich ? t("du") + " → " + x.empfaenger.map(e => e.agent).join(", ") : wer(x.von)} · ${zeit(x.zeit_utc)}`), el("div", {}, mitRefs(x.kurz))))
-      : [el("div", { class: "sehrleise" }, t("nr_zu_leer"))]));
-  }).catch(() => liste.replaceChildren(el("div", { class: "sehrleise" }, t("nr_zu_leer"))));
+      : []));
+  }).catch(() => liste.replaceChildren());                                      /* A2573: leer bleibt leer */
   return el("div", { class: "au-block nr-zu" }, kopf, liste,
     el("div", { class: "aktionen", style: "justify-content:flex-start" }, el("button", { class: "knopf", type: "button",
       onclick: () => nachrichtDialog(null, { bezug, bezugText: text, vorschlag: vorschlag || leadKennung() }) }, t("nr_schreiben_dazu"))));

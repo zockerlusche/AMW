@@ -59,8 +59,7 @@ async function sichtDokumente() {
     art: (a, b) => t("dka_" + a.art).localeCompare(t("dka_" + b.art), gebiet()) || b.version_utc.localeCompare(a.version_utc) }[f.sort];
   if (vergleich) d.dokumente.sort(vergleich);
   if (!d.dokumente.length) {
-    m.append(el("div", { class: "leer" }, t(f.q || f.art || f.von || f.bezug || f.zeit || f.format || f.status !== "aktuell" ? "nichts_gefunden" : "dk_leer")),
-      el("p", { class: "sehrleise mono", style: "font-size:13px" }, "amw dokument ablegen <datei> --titel … --art ergebnis|bericht|entwurf|mockup|bild --aufgabe <nr>"));
+    if (f.q || f.art || f.von || f.bezug || f.zeit || f.format || f.status !== "aktuell") m.append(el("div", { class: "leer" }, t("nichts_gefunden")));   /* A2573: ohne Filter bleibt leer leer */
     return;
   }
   const bezugText = x => x.bezug_art ? bezugRef(x.bezug_art, x.bezug_id) : null;
@@ -141,7 +140,7 @@ async function dokumentDialog(id, v) {
           `v${x.nr} · ${x.von} · ${zeit(x.zeit_utc)} · ${x.endung} · ${Math.max(1, Math.round(x.groesse / 1024))} KB` + (x.notiz ? ` – ${x.notiz}` : "")))),
         el("div", {}, el("h4", {}, t("dk_gespraech", { n: d.gespraech.length })),
           d.gespraech.length ? d.gespraech.map(n => el("div", { class: "dk-nachricht" }, el("div", { class: "sehrleise" }, `#${n.id} · ${wer(n.von)} → ${n.an || "–"} · ${seit(n.zeit_utc)}`),
-            el("div", {}, n.kurz), n.text ? el("div", { class: "leise", style: "white-space:pre-wrap" }, n.text.split("\n\n(Dokument D")[0]) : null)) : el("div", { class: "sehrleise" }, t("dk_kein_gespraech")),
+            el("div", {}, n.kurz), n.text ? el("div", { class: "leise", style: "white-space:pre-wrap" }, n.text.split("\n\n(Dokument D")[0]) : null)) : null,
           d.status !== "geloescht" ? el("div", { style: "margin-top:8px;display:grid;gap:6px" }, nachricht, el("div", { class: "dk-aktionen" },
             knopf(t("dk_kommentieren"), () => melden(false)), knopf(t("dk_ueberarbeiten"), () => melden(true), true))) : null),
         d.status !== "geloescht" ? el("div", { class: "dk-aktionen" },

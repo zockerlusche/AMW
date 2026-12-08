@@ -10,7 +10,7 @@ function anlassTeil(m) {
     let d; try { d = await holen("/api/verbrauch/anlass?tage=" + tage); } catch (e) { ziel.replaceChildren(el("div", { class: "leer" }, String(e.message || e))); return; }
     const wahl = el("div", { class: "reiter anl-tage" }, [1, 7, 30].map(n => el("button", { type: "button", class: n === tage ? "an" : "", "data-tage": n,
       onclick: ev => { zustand.anlTage = n; laden(ev.currentTarget.closest(".anl-teil")); } }, n === 1 ? t("anl_tag") : t("anl_tage", { n }))));
-    if (!d.zeilen.length) { ziel.replaceChildren(wahl, el("div", { class: "leer" }, t("anl_leer"))); return; }
+    if (!d.zeilen.length) { ziel.replaceChildren(wahl); return; }
     ziel.replaceChildren(wahl,
       el("p", { class: "leise" }, t(d.tage === 1 ? "anl_summe_1" : "anl_summe", { g: d.gesamt.toFixed(2), n: d.tage, v: d.vermeidbar_usd.toFixed(2), w: d.vermeidbar_weckrufe, a: d.weckrufe })),
       tabelle(["k_anlass", "k_kosten_spalte", "k_anteil", "k_weckrufe", "k_je_weckruf"], d.zeilen.map(r => [
@@ -148,7 +148,7 @@ function btVerbrauch(m, d, s) {
     v.tage.map((x, i) => el("div", { class: "bt-tag" + (i === v.tage.length - 1 ? " heute" : ""), title: `${jeTag[i].toFixed(2)} $` },
       el("i", { style: `height:${Math.max(2, Math.round(jeTag[i] / hoch * 100))}%` }),
       el("span", {}, i === v.tage.length - 1 ? t("bt2_heute_kurz") : new Date(x + "T12:00:00").toLocaleDateString(gebiet(), { weekday: "short" })))))
-    : el("div", { class: "leer" }, t("verbrauch_leer")));
+    : null);
   if (!API) anlassTeil(m);                           /* Wofür das Geld geht (A1642) – nur am PC */
   else if (namen.length) m.append(el("h2", {}, t("verbrauch")), tabelle(["k_agent", "k_summe"],
     namen.sort().map(k => [k, Object.values(v.agenten[k]).reduce((a, b) => a + b, 0).toFixed(2) + " $"])));
@@ -221,7 +221,7 @@ function vtRoh(z) {
 }
 function vtPakete(ziel, d) {
   const alle = d.pakete;
-  if (!alle.length) { ziel.replaceChildren(el("div", { class: "leer" }, t("vt_leer"))); return; }
+  if (!alle.length) { ziel.replaceChildren(); return; }
   const wer = z => z.headless ? t("vt_headless") : (z.agent || "–");
   const namen = [...new Set(alle.map(wer))].sort();
   const auswahl = el("select", { class: "vt-wahl", "aria-label": t("vt_s_agent") }, el("option", { value: "" }, t("vt_alle_agenten")),
@@ -241,7 +241,7 @@ function vtPakete(ziel, d) {
   ziel.replaceChildren(el("div", { class: "vt-filter" }, auswahl), tab, vtFuss(t("vt_lk_pakete")));
 }
 function vtAgenten(ziel, d) {
-  if (!d.agenten.length) { ziel.replaceChildren(el("div", { class: "leer" }, t("vt_leer"))); return; }
+  if (!d.agenten.length) { ziel.replaceChildren(); return; }
   ziel.replaceChildren(tabelle(["vt_s_agent", "vt_s_art", "vt_s_pakete", "vt_s_median", "vt_s_summe", "vt_s_cache"], d.agenten.map(a => [
     a.art === "headless" ? t("vt_headless") : a.agent, t("vt_art_" + a.art), vtZahl(a.pakete), vtGeld(a.median), vtGeld(a.summe),
     a.cache_anteil == null ? vtLuecke() : vtProzent(a.cache_anteil)]), "vt-tab vt-agenten"), vtFuss(t("vt_lk_agenten")));
@@ -268,7 +268,7 @@ function vtLimits(ziel, d) {
 }
 function vtEignung(ziel, d) {
   const e = d.eignung;
-  if (!e.zeilen.length) { ziel.replaceChildren(el("div", { class: "leer" }, t("vt_leer"))); return; }
+  if (!e.zeilen.length) { ziel.replaceChildren(); return; }
   const typ = x => { const k = "vt_typ_" + String(x).replace(/-/g, "_"); const s = t(k); return s === k ? x : s; };
   ziel.replaceChildren(tabelle(["vt_s_modell", "vt_s_typ", "vt_s_n", "vt_s_ohne", "vt_s_kosten_med", "vt_s_dauer_med"], e.zeilen.map(z => [
     vtModell(z.modell), typ(z.pakettyp), vtZahl(z.n), z.genug ? (vtProzent(z.ohne_anteil) || "–") : el("span", { class: "sehrleise" }, t("vt_zu_wenige")),
@@ -312,7 +312,7 @@ function btRechner(m, d, s) {
   m.append(...[el("h2", {}, t("bt2_sicherungen")), tsZeile, auZeile, si.length
     ? tabelle(["bt2_k_sicherung", "bt2_k_groesse", "bt2_k_alter"], si.map(x => [new Date(x.zeit).toLocaleString(gebiet(), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }),
       `${zahlKurz(x.bytes / 2 ** 20)} MB`, seit(new Date(x.zeit).toISOString())]))
-    : ts ? null : el("div", { class: "leer" }, t("bt2_keine_sicherung"))].filter(Boolean));   /* A2369 (P1161): mit Tagessicherungs-Zeile kein „keine Sicherung“ darunter */
+    : null].filter(Boolean));   /* A2369 (P1161): mit Tagessicherungs-Zeile kein „keine Sicherung“ darunter */
   const punkt = z => el("span", {}, el("span", { class: "punkt " + (z === "laeuft" ? "gruen" : z === "aus" ? "rot" : "") }), " ", t("sz_" + z));
   m.append(el("h2", {}, t("server"), hilfeKnopf("server")), (d.server || []).length
     ? tabelle(["k_name", "k_port", "k_zustand", "k_seit", "k_zustaendig", "k_neustart", "k_ausfaelle"],
@@ -327,7 +327,7 @@ function btGesundheit(m, d, s) {
   const db_ = s.datenbank, ah = s.ausser_haus;
   m.append(el("div", { class: "messer zeile-reveal" },
     btKarte(t("bt2_dienst"), steht ? t("bt2_steht") : haengt ? t(haengt === 1 ? "bt2_haengt1" : "bt2_haengt", { n: haengt }) : t("bt2_laeuft"),
-      steht ? t("bt2_steht_h") : haengt ? teile.filter(x => x.zustand === "rot" || x.zustand === "gelb").map(x => t("gs_" + x.teil)).join(", ") : t("bt2_laeuft_h"),
+      steht ? "" : haengt ? teile.filter(x => x.zustand === "rot" || x.zustand === "gelb").map(x => t("gs_" + x.teil)).join(", ") : t("bt2_laeuft_h"),
       { farbe: steht ? "rot" : "", schluessel: "dienst" }),
     btKarte(t("bt2_datenbank"), !db_ || db_.ok == null ? "–" : db_.ok ? t("bt2_db_ok") : t("bt2_db_fehler"),
       db_ ? t("bt2_geprueft", { x: btUhr(db_.geprueft_utc) }) : "", { schluessel: "datenbank" }),
@@ -365,7 +365,7 @@ function kiTeil(m, k) {
         `${x.ki} · ${x.modell || x.vorlage || ""}`, x.auftraggeber, x.titel || x.prompt, zustandEt(x),
         x.dokumente.length ? el("span", {}, x.dokumente.map(n => el("a", { class: "verweis", style: "margin-right:6px", onclick: () => dokumentDialog(n) }, kennung("D", n))))
           : el("span", { class: "sehrleise" }, x.fehler || x.fortschritt || "")]))
-    : el("div", { class: "leer" }, t("ki_keine_auftraege")));
+    : null);
 }
 function tabelle(kopf, zeilen, art = "") {
   const namen = kopf.map(k => k.startsWith("#") ? k.slice(1) : t(k));                  /* A2306: data-k – Handy-Zeilenliste nennt die Spalte */

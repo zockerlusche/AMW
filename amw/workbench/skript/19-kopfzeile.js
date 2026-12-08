@@ -14,7 +14,7 @@ async function sichtProjekte() {
   try { d = await abrufen("/api/gesamtsicht"); } catch (e) { d = null; }
   if (nr !== wechselNr) return;
   const liste = d?.projekte || projekte.map(p => ({ ...p, fuer_dich: p.fuer_dich ?? p.fragen, fortschritt: null }));
-  if (!liste.length) { m.append(el("div", { class: "leer" }, t("kz_keine"))); return; }
+  if (!liste.length) return;
   m.append(el("div", { class: "kz-karten" }, liste.map(kzKarte)));
 }
 function kzKarte(p) {

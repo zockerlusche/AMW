@@ -65,7 +65,7 @@ function pwReihenfolge(d, z) {
       p.zustand === "laeuft" ? pwChip(t("laeuft"), "an") : blockiert ? pwChip(t("blockiert"), "bernstein") : pwChip(t("pjw_wartet")));
   };
   const laeuft = pakete.filter(p => p.zustand === "laeuft"), danach = pakete.filter(p => p.zustand !== "laeuft");
-  if (!pakete.length) return el("div", { class: "leer" }, t("pjw_rf_leer"));
+  if (!pakete.length) return null;
   const liste = el("div", { class: "pjw-rf" }, danach.slice(0, PW_REIHE_ERST).map((p, i) => zeile(p, laeuft.length + i)));
   const mehr = danach.length > PW_REIHE_ERST ? el("button", { type: "button", class: "knopf", onclick: () => {
     liste.append(...danach.slice(PW_REIHE_ERST).map((p, i) => zeile(p, laeuft.length + PW_REIHE_ERST + i))); mehr.remove(); } },
@@ -78,7 +78,7 @@ function pwReihenfolge(d, z) {
    Platz), steht rechts unter „ohne Zeit“. Kurze Balken ohne Text – der Titel kommt beim Darüberfahren und im Dialog. */
 function pwZeitplan(d, z) {
   const info = pwPaketInfo(d), pakete = pwNurAktiv(info, z);
-  if (!pakete.length) return el("div", { class: "leer" }, t("pjw_rf_leer"));
+  if (!pakete.length) return null;
   const mitZeit = pakete.filter(p => !p.hinweis && info[p.aid]?.status !== "blockiert"), ohne = pakete.filter(p => !mitZeit.includes(p));
   const von = Math.min(Date.parse(z.jetzt), ...mitZeit.map(p => Date.parse(p.start_utc))), bis = Math.max(von + 3600e3, ...mitZeit.map(p => Date.parse(p.ende_utc)));
   const pos = iso => 100 * (Date.parse(iso) - von) / (bis - von);

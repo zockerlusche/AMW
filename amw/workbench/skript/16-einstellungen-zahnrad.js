@@ -441,7 +441,7 @@ function agentenEinstellungen(d, h) {
           el("span", { class: "sehrleise" }, t("ae_entfernt_seit", { x: zeit(x.entfernt_utc) })),
           el("button", { class: "klein-knopf", type: "button", onclick: () => tunAgent("/api/agent/wiederaufnehmen", x.kennung, null, () => t("ae_wieder_ok", { x: x.kennung })) },
             t("ae_wieder"))))) : null);
-    karte.replaceChildren(el("h3", {}, t("ae_titel"), hilfeKnopf("agenten")), el("p", { class: "leise", style: "margin:0 0 12px" }, t("ae_h")), el("div", { class: "ae-raster klebt" }, liste, a ? formular(a) : el("div", { class: "leer" }, t("ae_keiner"))));
+    karte.replaceChildren(el("h3", {}, t("ae_titel"), hilfeKnopf("agenten")), el("p", { class: "leise", style: "margin:0 0 12px" }, t("ae_h")), el("div", { class: "ae-raster klebt" }, liste, a ? formular(a) : null));
   };
   /* Entfernen: stilllegen und ausblenden, Verlauf bleibt. Endgültig löschen nur ohne Verlauf – sonst ausgegraut mit Grund.
      Online nur für System-Admins (sonst ausgegraut). */
@@ -570,7 +570,7 @@ async function pushBlock(feld, text, zahl, schalter, wert, speichern) {
   const protokoll = d.protokoll.length ? el("table", { class: "tab" }, el("tr", {}, ["k_zeit", "k_titel", "k_ergebnis"].map(k => el("th", {}, t(k)))),
       ...d.protokoll.slice(0, 12).map(p => el("tr", {}, el("td", {}, zeit(p.geaendert_utc)), el("td", {}, p.titel),
         el("td", { class: p.ergebnis === "gesendet" ? "" : "rot-text" }, p.ergebnis + (p.fehler ? ` – ${p.fehler}` : "")))))
-    : el("div", { class: "sehrleise" }, t("p_leer"));
+    : null;
   return el("div", { class: "karte" }, el("h3", {}, t("p_titel"), hilfeKnopf("ntfy")), el("p", { class: "leise", style: "margin:0 0 12px" }, t("p_h", { x: c.datei })),
     feld(t("p_an"), f.an, t("p_an_h")),
     gruppe("ntfy", [[t("p_an_kurz"), f.ntfy_an], [t("p_server"), f.ntfy_server], [t("p_kanal"), f.ntfy_topic, t("p_kanal_h")], [t("p_token"), f.ntfy_token, t("p_optional")]], "ntfy"),

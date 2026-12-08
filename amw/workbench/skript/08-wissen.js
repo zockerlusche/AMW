@@ -20,7 +20,7 @@ async function themaDialog(id) {
     el("div", { class: "sehrleise" }, (s.stil ? t("th_stil") + " · " : "") + t("th_pfleger", { p: s.pfleger || "–" })),
     el("h3", {}, t("th_gilt_jetzt"), s.stand === "veraltet" ? el("span", { class: "etikett bernstein", style: "margin-left:8px" }, t("th_veraltet", { b: s.veraltet_seit })) : null),
     z ? el("div", {}, el("div", { class: "sehrleise" }, t("th_fassung", { n: z.nr, v: z.von, x: zeit(z.zeit_utc) })), el("div", { class: "md" }, markdown(z.text)))
-      : el("div", { class: "leer" }, t("th_keine_zf")),
+      : null,
     bilder.length ? el("div", { class: "thema-bilder" }, bilder.map((d, i) => el("img", { src: dokUrl(d.id), alt: d.titel, title: d.titel,
       onclick: () => bildVollbild(bilder.map(b => ({ id: b.id, titel: b.titel })), i) }))) : null,
     el("h3", {}, t("th_beschluesse", { n: s.gilt.length })),
@@ -60,7 +60,7 @@ async function sichtThemen() {
       el("button", { class: "klein-knopf", type: "button", onclick: () => neuKasten.replaceChildren() }, t("abbrechen"))));
     name.focus();
   }
-  if (!liste.length) { m.append(el("div", { class: "leer" }, t("th2_leer"))); return; }
+  if (!liste.length) return;
   liste.sort((a, b) => (thRang(a.zustand) - thRang(b.zustand)) || a.name.localeCompare(b.name, gebiet(), { numeric: true }));   /* A2334: 1, 2, … 10 */
   const schmal = matchMedia("(max-width: 760px)").matches;
   let offen = zustand.themaOffen ?? (schmal ? null : liste[0].id);                     /* Auflage (a): am Handy zuerst die Liste */
@@ -128,7 +128,7 @@ async function sichtThemen() {
         s.gegengelesen.antwort ? el("div", { class: "th-antwort", "data-th-antwort": "1" },                /* A2305: Antwort des Pflegers */
           el("div", { class: "sehrleise" }, t("th2_antwort", { v: s.gegengelesen.antwort.von })),
           el("div", { class: "md" }, markdown(s.gegengelesen.antwort.text || ""))) : null) : null,
-      el("div", { class: "th-text md" }, text ? markdown(text) : el("p", { class: "leise" }, t("th2_ohne_text")))].filter(Boolean));
+      el("div", { class: "th-text md" }, text ? markdown(text) : null)].filter(Boolean));
   }
   zeichneListe(); zeichneThema();
   raster.append(links, rechts); m.append(raster);
@@ -447,7 +447,7 @@ function pwGrob(d) {
   if (!g.fassungen.length && (g.bestand || []).length) return [el("div", { class: "leise" }, pwN("pjw_g_bestand", g.bestand.length)),   /* A2061 */
     el("div", { class: "pjw-liste" }, g.bestand.map(b => el("div", { class: "pjw-zeile pjw-zeile-statisch" }, el("span", { class: "pjw-nr" }, pwM(b)), el("span", {}, b.titel),
       el("span", { class: "pjw-rechts" }, b.status === "fertig" ? t("pjw_p_fertig") : t("pjw_f_von_n", { f: b.fertig, n: b.pakete })))))];
-  if (!g.fassungen.length) return g.laeuft ? teile : [el("div", { class: "leer" }, t("pjw_g_leer"))];
+  if (!g.fassungen.length) return g.laeuft ? teile : [];
   const nrs = g.fassungen.map(f => f.fassung);
   const gew = nrs.includes(zustand.pwFassung) ? zustand.pwFassung : (g.angenommen?.fassung ?? nrs.at(-1));
   const f = g.fassungen.find(x => x.fassung === gew), neueste = gew === nrs.at(-1);
@@ -545,7 +545,7 @@ function pwFein(d) {
   const od = pwDeltaOffen(f);                                                                          /* A2118: zurückgestellte zuletzt */
   [...od, ...f.delta.filter(x => x.wartet)].forEach((x, i) => teile.push(pwDeltaKarte(x, od.length === 1 && x === od[0] && !planWartet, !planWartet && x === od[0])));   /* A2065: Karten statt Textwand */
   f.delta_fehler.forEach((x, i) => teile.push(pwDeltaFehler(x, !lead && !planWartet && !od.length && i === 0, lead)));   /* A2076 */
-  if (!f.meilensteine.length) return teile.concat(teile.length ? [] : [el("div", { class: "leer" }, t("pjw_f_leer"))]);
+  if (!f.meilensteine.length) return teile;
   const ohne = (f.ohne_plan || []).map(m => ({ ...m, ohne: true, pakete: [], start_fehlt: [], gruende: [] }));   /* A2408: offen, noch ohne Feinplan */
   const alle = [...f.meilensteine, ...ohne].sort((a, b) => a.nr - b.nr);
   /* A2569 (9, TH179 F5 Projektweg 6): nur, was in der Feinplanung wartet – geplante Meilensteine (Plan wartet auf das Ja, oder der Planer
@@ -597,7 +597,6 @@ function pwFeinZeile(d, m, auf, lead, od) {
   const teile = [];
   if (m.start_fehlt.length) teile.push(el("div", { class: "pjw-fehler ruhig" }, t("pjw_start_fehlt", { x: m.start_fehlt.map(x => `„${x}“`).join(", ") })));   /* A2080 */
   if (m.delta_start?.fehler) teile.push(el("div", { class: "pjw-fehler" }, el("b", {}, t("pjw_delta_nicht_gestartet")), el("div", {}, m.delta_start.fehler)));   /* A2080 (4) */
-  if (m.ohne) teile.push(el("div", { class: "leer" }, t("pjw_f_ohne_plan_lang")));
   if (m.laeuft) teile.push(el("div", { class: "leer" }, t("pjw_f_laeuft", { n: m.nr })));
   if (m.fehler) teile.push(el("div", { class: "pjw-fehler" + (lead ? " ruhig" : "") }, el("b", {}, t("pjw_f_fehler", { n: m.nr, f: m.fassung || 1 })),   /* A2056 */
     el("ul", {}, m.gruende.slice(0, 8).map(g => el("li", {}, t("pjw_fx_" + g.art, g.x))))));
@@ -769,10 +768,11 @@ function pwAbschlussKarte(x, einzig, haupt) {
     : abnehmbar ? pwKnopf(t("pjw_trotzdem"), pwTrotzdem(fragen, abnehmen), true)
     : !API && (!p || p.fehler) && !x.pruefung_laeuft && x.lage !== "auslieferung" ? pwKnopf(   /* A2224: die Prüfung nachholen bleibt am PC */t(p ? "pjw_a_erneut" : "pjw_a_starten"),       // A2072: nach einem Fehler erneut
         () => pwTun("/api/projektweg/pruefung-starten", { bogen: x.bogen }, t("pjw_ok_pruefung")), haupt && x.bei_dir) : null;
-  if (!abnehmbar) karte.append(el("div", { class: "leise pjw-a-lage" }, !x.bei_dir ? pwLageLang(x)
-    : !p ? (x.pruefung_laeuft ? t("pjw_a_laeuft_lang") : t(API ? "pjw_a_ohne_lang_online" : "pjw_a_ohne_lang"))   /* A2224: die Prüfung startet nur am PC */
+  const lage = abnehmbar ? "" : (!x.bei_dir ? pwLageLang(x)
+    : !p ? (API && !x.pruefung_laeuft ? t("pjw_a_ohne_lang_online") : "")   /* A2224: die Prüfung startet nur am PC; A2573: am PC sagt es der Knopf */
     : x.lage === "grenze" ? t("pjw_ll_grenze")                                                      /* A2681: vorgemerkt, die AMW startet sie selbst neu */
-    : p.fehler ? t(API ? "pjw_a_pruefer_fehler_online" : "pjw_a_pruefer_fehler") : x.lage === "nicht_erfuellt" ? t("pjw_a_nicht_erfuellt") : unpruefbar ? t("pjw_ll_nicht_pruefbar_du") : t("pjw_bericht_kommt")));
+    : p.fehler ? "" : x.lage === "nicht_erfuellt" ? t("pjw_a_nicht_erfuellt") : unpruefbar ? t("pjw_ll_nicht_pruefbar_du") : t("pjw_bericht_kommt"));
+  if (lage) karte.append(el("div", { class: "leise pjw-a-lage" }, lage));   /* A2573: bei einem Prüfungsfehler kein Satz – Zeile und Knöpfe sagen es */
   const trotzdem = !abnehmbar && x.lage_zaehlt && fragen.length && x.bericht ? pwKnopf(t("pjw_trotzdem"), pwTrotzdem(fragen, abnehmen), true) : null;   /* verboten ist es nicht */
   einzig = einzig && x.bei_dir && !(abnehmbar && (fragen.length || !test.befehl));   /* A2088: Vorbehalt und „kein Gesamttest“ stehen über dem Knopf */                                       /* oben steht nur, was der Mensch tun soll */
   if (handlung && einzig) pwHaupt = handlung;
@@ -800,11 +800,9 @@ function pwAbschlussListe(d) {
   if (!warten.length) {
     const z = a.filter(x => x.frei).at(-1);
     if (z) return [el("div", { class: "leise pjw-a-zuletzt" }, t("pjw_a_keiner_z", { m: pwM(z), x: z.titel })), pwVeroeffentlicht(z), ...laufend].filter(Boolean);   /* Inhalt, nicht „leer“: sonst zeigte der offene Schritt nur „So läuft …“ */
-    return laufend.length ? laufend : [el("div", { class: "leer" }, a.length ? t("pjw_a_keiner") : t("pjw_a_leer"))];
+    return laufend;                                                          /* A2573: Leeres bleibt leer */
   }
-  const dran = warten.filter(x => x.bei_dir).length;
-  return [dran > 1 ? el("div", { class: "leise" }, t("pjw_a_warten_n", { n: dran })) : !dran ? el("div", { class: "leise" }, t("pjw_a_keiner")) : null,
-    ...warten.map((x, i) => pwAbschlussKarte(x, warten.length === 1, i === 0)), ...laufend].filter(Boolean);
+  return [...warten.map((x, i) => pwAbschlussKarte(x, warten.length === 1, i === 0)), ...laufend].filter(Boolean);
 }
 function pwAuftragMehr(p) {
   /* A2075: der Anfang steht da, „mehr“ holt den ganzen Auftrag (wie der Aufgaben-Dialog, auch online für offene Pakete). */
@@ -974,7 +972,7 @@ function pwEintrag(e) {
     e.lang ? el("details", { class: "pjw-lang" }, el("summary", {}, wer, " ", e.zeile), el("div", { class: "leise" }, e.lang)) : el("span", {}, wer, " ", e.zeile || e.text));
 }
 async function pwHintenLaden(was, d) {
-  if (was === "verlauf") { const x = d.verlauf.slice(-200).reverse(); return x.length ? el("div", { class: "pjw-liste pjw-verlauf-liste" }, x.map(pwEintrag)) : el("div", { class: "sehrleise" }, t("pjw_v_leer")); }
+  if (was === "verlauf") { const x = d.verlauf.slice(-200).reverse(); return x.length ? el("div", { class: "pjw-liste pjw-verlauf-liste" }, x.map(pwEintrag)) : null; }
   if (was === "releases") { const v = await abrufen("/api/versionshinweise"); return vhInhalt(v, !!zustand.vhAufgaben); }
   if (was === "leitbild" || was === "risiken") { const p = await abrufen("/api/planung"); return was === "leitbild" ? leitbildAnsicht(p.leitbild) : risikoAnsicht(p); }
   if (was === "gesamtplan") return pwGesamtplan(d);
@@ -992,7 +990,7 @@ async function sichtProjektweg() {
   if (zustand.pwSicht != null && zustand.pwSicht !== zustand.pwSichtAlt) zustand.pwAuf = [zustand.pwSicht];   /* Sprung (Fragen, Zahl am Menü, alte Adresse): genau dieser Schritt ist offen */
   zustand.pwSichtAlt = zustand.pwSicht;
   const stand = JSON.stringify([d, zustand.start?.pw_dich || {}, zustand.pwAuf, zustand.pwMs, zustand.pwUms, zustand.pwGesucht,
-    zustand.pwFassung, zustand.pwWie, zustand.pwLaufZu, zustand.pwVerlaufAlle, sprache, darfFreigeben()]);   /* A2224: andere Rolle online → neu zeichnen */
+    zustand.pwFassung, zustand.pwLaufZu, zustand.pwVerlaufAlle, sprache, darfFreigeben()]);   /* A2224: andere Rolle online → neu zeichnen */
   if (stand === pwStand && document.querySelector("#inhalt .pjw-seite")) { pwNachsehen(d); return; }
   pwStand = stand;
   const m = rahmen(t("n_projektweg"));
@@ -1010,13 +1008,11 @@ async function sichtProjektweg() {
     pwHaupt = null;
     const inhalt = [].concat([pwKonzept, pwGrob, pwFein, pwUmsetzung, pwAbschluss][i](d)).flat().filter(Boolean);
     const haupt = pwHaupt;                                                   /* der Hauptknopf steht an seiner Stelle – im Schritt */
-    const nochNicht = s.zustand === "offen" && !inhalt.some(x => !x.classList?.contains("leer"));
-    const wie = el("div", { class: "pjw-wie" }, el("span", { class: "pjw-lbl" }, t("pjw_wie")), el("ol", {}, t("pjw_wie_" + i).split("|").map(x => el("li", {}, x))));
-    const leiste = el("div", { class: "pjw-kopf pjw-ast-leiste" }, haupt, nochNicht ? pwStatus(t("pjw_noch_nicht"))
-      : el("button", { class: "knopf still", type: "button", onclick: () => { zustand.pwWie = zustand.pwWie === i ? null : i; zeige("projektweg", true); } }, t("pjw_wie")));
-    return el("section", { class: "pjw-ast auf", "data-schritt": s.schritt }, kopf,
-      el("div", { class: "pjw-ast-inhalt pjw-ansicht" }, leiste, ...pwLaufZeilen(d, s.schritt), nochNicht || zustand.pwWie === i ? wie : null,
-        ...(nochNicht ? [] : inhalt.length ? inhalt : [el("div", { class: "leer" }, t("pjw_nichts"))])));
+    /* A2573 (TH156 Regel 4): kein „So läuft dieser Schritt“, kein „noch nicht dran“, kein „Nichts für dich.“ – Leeres bleibt leer */
+    const leiste = haupt ? el("div", { class: "pjw-kopf pjw-ast-leiste" }, haupt) : null;
+    const alles = [leiste, ...pwLaufZeilen(d, s.schritt), ...inhalt].filter(Boolean);
+    return el("section", { class: "pjw-ast auf", "data-schritt": s.schritt }, kopf,               /* ohne Inhalt keine leere Fläche (Regel 8) */
+      alles.length ? el("div", { class: "pjw-ast-inhalt pjw-ansicht" }, ...alles) : null);
   });
   const hinten = el("div", { class: "pjw-hinten" }, PW_HINTEN.map(w => el("button", { class: "pjw-chip", type: "button", "data-was": w,
     onclick: () => pwOeffne({ art: "hinten", was: w }) }, t("pjw_h_" + w))));
@@ -1052,7 +1048,7 @@ async function sichtWissen() {
   const gezeigt = { beschluesse: d.beschluesse.length, wortlaut: d.wortlaut.length }[r];
   if (gezeigt && anzahl[r] > gezeigt) m.append(el("p", { class: "sehrleise", style: "font-size:13px;margin:-4px 0 10px" }, t("w_neueste", { n: gezeigt, g: anzahl[r] })));
   const eintraege = wsEintraege(d, r);
-  if (!eintraege.length) { m.append(el("div", { class: "leer ws-leer" }, zustand.wissenQ ? t("nichts_gefunden") : t("ws_leer_" + r))); return; }
+  if (!eintraege.length) { if (zustand.wissenQ) m.append(el("div", { class: "leer ws-leer" }, t("nichts_gefunden"))); return; }
   const liste = el("div", { class: "nr-liste ws-liste" }), rechts = el("div", { class: "nr-gespraech ws-eintrag" }),
     raster = el("div", { class: "nr-raster ws-raster" }, liste, rechts);
   /* A2355: Liste, rechte Seite und Raster beim Klick suchen, nicht aus diesem Neubau merken – nach einem stillen Tausch stehen

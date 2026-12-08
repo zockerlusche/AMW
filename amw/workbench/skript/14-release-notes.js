@@ -16,7 +16,7 @@ function vhInhalt(d, mit) {                                                     
   if (nEntwurf) m.append(block(t("vh_entwurf"), t("vh_entwurf_h"), gruppen.filter(g => (e[g] || []).length).map(g => el("div", { class: "vh-gruppe vh-" + g },
     el("h4", {}, t("vh_" + g)), el("ul", {}, e[g].map(x => el("li", {}, x.text, x.vorschlag ? el("span", { class: "etikett", style: "margin-left:6px", title: t("vh_vorschlag_h") }, t("vh_vorschlag")) : null,
       mit ? el("span", { class: "ref", style: "margin-left:6px" }, kennung("A", x.id)) : null)))))));
-  if (!d.versionen.length && !nEntwurf) { m.append(el("div", { class: "leer" }, t("keine_releases"))); return m.teile; }
+  if (!d.versionen.length && !nEntwurf) return m.teile;
   for (const v of d.versionen) m.append(block(v.version, [zeit(v.zeit_utc), v.titel].filter(Boolean).join(" · "),
     el("div", { class: "vh-text" }, v.text_oeffentlich ? markdown(v.text_oeffentlich) : el("div", { class: "text" }, v.text_intern || "")),
     mit && v.aufgaben ? el("div", { class: "sehrleise mono", style: "margin-top:6px" }, t("aufgaben_x", { x: v.aufgaben })) : null));

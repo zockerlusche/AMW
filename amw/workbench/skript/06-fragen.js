@@ -36,7 +36,7 @@ async function sichtFragen() {
   }
   if (sicht === "erledigt") {
     let erl; try { erl = await holen("/api/fragen?erledigt=1"); } catch (e) { m.append(el("div", { class: "leer" }, String(e))); return; }
-    m.append(erl.length ? el("div", { class: "zeile-reveal wartet" }, erl.map(erledigtKarte)) : el("div", { class: "leer" }, t("f_keine_erledigt")));
+    if (erl.length) m.append(el("div", { class: "zeile-reveal wartet" }, erl.map(erledigtKarte)));   /* A2573: leer bleibt leer */
     return;
   }
   const geparkt = sicht === "geparkt";

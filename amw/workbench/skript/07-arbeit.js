@@ -5,7 +5,6 @@ async function arbeitslisten(m, a) {
   const q = (a.q || "").toLowerCase(), passt = x => !q || `${kennung("A", x.id)} ${x.titel}`.toLowerCase().includes(q);
   const agenten = d.agenten.filter(g => !a.agent || g.kennung === a.agent);
   m.append(el("p", { class: "leise kurztext", style: "margin:0 0 12px", title: t("aufklappen"), onclick: e => e.currentTarget.classList.toggle("auf") }, t("li_erkl")));
-  if (!agenten.length) m.append(el("div", { class: "leer" }, t("li_leer")));
   m.append(el("div", { class: "board listen" }, agenten.map(g => el("div", { class: "spalte" },
     el("h4", {}, g.rolle === "entwickler" ? t("li_deine", { x: g.name || g.kennung }) : g.kennung, el("span", { class: "sehrleise mono" }, g.liste.length)),
     g.liste.filter(passt).map(x => el("div", { class: "karte aufgabe klickbar" + (x.status === "laeuft" ? " in-arbeit" : ""), onclick: () => aufgabeDialog(x.id) },
@@ -105,7 +104,7 @@ async function arbeitPakete(m) {
         tun("/api/paket/notbremse", { platz: p.nr }, t("pk_notbremse_frage", { n: p.nr }), r => r.text) }, t("pk_notbremse")) : null)),
     API ? el("span", { class: "sehrleise" }, t("pk_nur_pc")) : null));
   m.append(el("div", { class: "pk-kopf" }, ...kopf));
-  if (!d.pakete.length) { m.append(el("div", { class: "leer" }, t("pk_leer"))); return pkTabelle(m, d); }
+  if (!d.pakete.length) return pkTabelle(m, d);
   const pkSpanne = (p, f) => p[0] == null ? "–" : (p[1] == null || p[1] === p[0]) ? `${f(p[0])}` : `${f(p[0])}–${f(p[1])}`;   // A1955: P50–P85
   const grund = x => {
     if (x.zustand === "startklar" && x.grund) return el("span", {}, t("pk_startet_nicht", { x: x.grund.text }), " ",
@@ -167,7 +166,7 @@ async function mitlesenDialog(nr) {
   imTakt(hg, inhalt, async () => {
     try { const r = await abrufen("/api/paket/mitlesen?platz=" + nr);
       inhalt.replaceChildren(...(r.zeilen.length ? r.zeilen.map(z => el("div", { class: "pk-ml " + z.art },
-        el("b", {}, t("pk_ml_" + z.art)), " ", z.text)) : [el("div", { class: "sehrleise" }, t("pk_ml_leer"))]));
+        el("b", {}, t("pk_ml_" + z.art)), " ", z.text)) : []));
       return false; }                                   /* ein Platz arbeitet weiter – im Takt bleiben, solange offen */
     catch (e) { inhalt.replaceChildren(el("div", { class: "rot-text" }, String(e.message || e))); return true; } });
 }
@@ -180,7 +179,7 @@ async function laufAusgabeDialog(lid) {
       const fertig = !["angemeldet", "laeuft"].includes(r.status);
       kopf.textContent = [r.beschreibung, fertig ? t("la_ende", { x: t("la_" + r.status) || r.status, rc: r.rc ?? "–" }) : t("la_laeuft"),
         r.gekuerzt ? t("la_gekuerzt", { n: r.zeilen.length }) : null].filter(Boolean).join(" · ");
-      inhalt.replaceChildren(...(r.zeilen.length ? r.zeilen.map(z => el("div", {}, z)) : [el("div", { class: "sehrleise" }, t(r.datei ? "la_leer" : "la_ohne"))]));
+      inhalt.replaceChildren(...(r.zeilen.length ? r.zeilen.map(z => el("div", {}, z)) : (r.datei ? [] : [el("div", { class: "sehrleise" }, t("la_ohne"))])));
       return fertig; }
     catch (e) { inhalt.replaceChildren(el("div", { class: "rot-text" }, String(e.message || e))); return true; } });
 }

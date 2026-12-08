@@ -15,7 +15,7 @@ async function sichtVerlauf() {
     onclick: () => { f.arten = f.arten.includes(a) ? f.arten.filter(x => x !== a) : [...f.arten, a]; sichtVerlauf(); } }, t("vl_" + a)));
   m.append(el("div", { class: "vl-filter" }, tage, agent, ...chips));
   const liste = d.ereignisse.filter(x => new Date(x.zeit) >= beginn && (!f.agent || x.wer === f.agent) && (!f.arten.length || f.arten.includes(x.art)));
-  if (!liste.length) { m.append(el("div", { class: "leer" }, t("vl_leer"))); return; }
+  if (!liste.length) return;
   const gruppen = {};
   for (const x of liste) (gruppen[new Date(x.zeit).toLocaleDateString(gebiet(), { weekday: "long", day: "2-digit", month: "2-digit" })] ||= []).push(x);
   const farbe = x => x.art === "pruefung" ? (x.zusatz === "rot" ? "rot" : "gruen") : x.art === "erledigt" ? (x.zusatz === "fertig" ? "gruen" : "") :

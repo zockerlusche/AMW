@@ -131,7 +131,7 @@ function pmAnsicht(pa, art) {
           try { await schicken("/api/meilenstein/neu-planen", { thema: e.thema }); toast(t("pm_ok_neu_planen")); pmNeu(); }
           catch (x) { toast(t("fehler", { x: x.message }), true); } } }, t("pm_neu_planen")))))));
   const liste = pa.meilensteine.filter(x => art === "grob" || x.status !== "fertig");
-  if (!liste.length) { m.append(el("div", { class: "leer" }, t("pm_leer"))); return m; }
+  if (!liste.length) return m;
   const schluessel = art === "grob" ? "msOffen" : "planOffen";
   let offen = zustand[schluessel] && liste.some(x => x.id === zustand[schluessel]) ? zustand[schluessel] : (liste.find(x => pmStatus(x, art)[0] === "dich") || liste[0]).id;
   const raster = el("div", { class: "th-raster" + (zustand[schluessel] ? " offen" : "") });   /* Handy: erst die Liste */
@@ -200,7 +200,7 @@ function pmAnsicht(pa, art) {
       el("div", { class: "th-knoepfe" }, ...knoepfe), kasten,
       art === "grob" && x.abschluss ? pmAbschluss(x, tun) : null,
       art === "grob" ? el("div", { class: "pm-themen" }, x.themen.length ? x.themen.map(th => el("span", { class: "pm-chip" }, el("b", {}, kennung("TH", th.id)), " " + th.name))
-        : el("span", { class: "sehrleise" }, t("pm_keine_themen")))
+        : null)
         : x.pakete.length ? tabelle_() : el("p", { class: "sehrleise" }, t("pm_spaeter_lang"))].filter(Boolean));
   }
   zeichneListe(); zeichneDetail();
@@ -573,7 +573,7 @@ function rechnerHeute(d) {
 function zeitleiste(d) {
   zustand.token = d.token || null;                  /* für die Karten der Bögen: Stück Token-Pause am Datum */
   zustand.planBoegen = d.boegen; zustand.planLead = d.lead;   /* A1777: „Vorziehen“ (ein offener davor?) und „Lead anschreiben“ */
-  if (!d.boegen.length) return el("div", { class: "leer" }, t("pl_keine_boegen"));
+  if (!d.boegen.length) return null;
   const liste = el("div", { class: "zeitleiste" });
   let heuteGesetzt = false;
   const fertige = d.boegen.filter(b => ["fertig", "verworfen"].includes(b.status));
@@ -823,7 +823,7 @@ function bogenKarte(b) {
       (b.weg || []).length ? el("details", { class: "mk-fertige" }, el("summary", { class: "mk-gruppe" }, t("mk_weg", { n: b.weg.length })),
         b.weg.map(w => el("div", { class: "mk-a weg", onclick: () => aufgabeDialog(w.id) }, el("span", { class: "mk-nr" }, kennung("A", w.id)), el("span", { class: "mk-t" }, w.titel),
           el("span", { class: "mk-verschoben" }, "↪ " + (w.nach ? t("mk_verschoben_nach", { b: bogenNr(w.nach), x: datumKurz(w.am.slice(0, 10)) }) : t("mk_herausgenommen", { x: datumKurz(w.am.slice(0, 10)) })))))) : null)
-      : el("div", { class: "sehrleise", style: "margin-top:8px" }, t("pl_keine_schritte")),
+      : null,
     details);
 }
 function schrittZeile(s, ohneId) {         /* ohneId: in den Details der Meilenstein-Karte – die Zeile mit der Kennung steht oben in der Liste */
@@ -907,7 +907,7 @@ async function benutzerZeichnen(ziel) {
       el("div", { class: "bn-knoepfe" }, speichernK, freiK, sperrK)); };
   ziel.replaceChildren(...[
     d.online ? null : el("p", { class: "bernstein-text", style: "margin:0 0 10px;font-size:13px" }, t("bn_ohne_speicher")),
-    d.benutzer.length ? el("div", { class: "bn-liste" }, ...d.benutzer.map(zeile)) : el("div", { class: "sehrleise", style: "margin-bottom:10px" }, t("bn_keine")),
+    d.benutzer.length ? el("div", { class: "bn-liste" }, ...d.benutzer.map(zeile)) : null,
     el("div", { class: "bn-neu" }, neu, anlegen), ssoAbschnitt(d)].filter(Boolean));
 }
 /* Firmen-Anmeldung (Stufe R2, nur am PC): an/aus, Aussteller, Client-ID. Das Geheimnis des Anbieters trägt ein System-Admin
