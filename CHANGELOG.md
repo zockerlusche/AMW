@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.243.5 – 08.12.2026 · Jeder Kurztest prüft jetzt auch, ob neue Testdateien richtig
+- **Verbessert:** Jeder Kurztest prüft jetzt auch, ob neue Testdateien richtig abgeschottet sind.
+
 ## 1.243.4 – 08.12.2026 · Haltepunkt vor Live: „Live erst nach Freigabe des Menschen“
 - **Verbessert:** Haltepunkt vor Live: „Live erst nach Freigabe des Menschen“ und Prüfpunkt im Ablauf
 
