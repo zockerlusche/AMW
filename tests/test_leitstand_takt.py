@@ -147,13 +147,14 @@ class Daten(Grund):
                     self.assertIsNone(re.search(ich, v, re.I if sprache == "de" else 0), (sprache, k, v))
                     self.assertFalse(v.rstrip().endswith("."), (sprache, k, v))
             for weg in ("amw_s_takt", "amw_runden", "amw_mr_sekunde_txt", "amw_mr_aufsicht_txt", "amw_mr_zehn_txt", "amw_mr_faeden_txt",
-                        "lst_fd_geparkt", "lst_fd_oeffnen", "lt_mit_fenster", "lt_ohne_fenster", "lt_platz"):
+                        "lst_fd_geparkt", "lt_mit_fenster", "lt_ohne_fenster", "lt_platz"):
                 self.assertNotIn(weg, T, (sprache, weg))
             for k in ("lt_agenten", "lt_hintergrund", "lt_auftrag", "lt_sitzung"):
                 self.assertNotIn("SDK", T[k])
                 self.assertNotIn("-p", T[k])
         self.assertEqual(texte("de")["uk_fuer_dich"], "Fragen")
         self.assertEqual(texte("en")["uk_fuer_dich"], "Questions")
+        self.assertEqual((texte("de")["lst_fd_oeffnen"], texte("en")["lst_fd_oeffnen"]), ("Öffnen ›", "Open ›"))   # A2677 (TH179 F5 Punkt 2)
 
 
 SENDEN = "window.dispatchEvent(new CustomEvent('amw-strom', { detail: { art: '%s', pid: %d, daten: %s } })); true"
@@ -214,6 +215,25 @@ class Seite(Rundgang):
         x = self.tab.js("new DOMMatrix(getComputedStyle(document.querySelector('.ls-amw .ls-takt-band')).transform).m41")
         self.assertLess(x, 0)                                                           # nach links geschoben
         self.assertNotEqual(self.tab.js("getComputedStyle(document.querySelector('.ls-amw .ls-takt-chips')).maskImage"), "none")   # weich aus
+
+    def test_a2677_zeile_fuer_dich_unter_den_warnungen(self):
+        """TH179 F5 LEITSTAND Punkt 2: eine Zeile mit der Zahl wie am Menüpunkt und „Öffnen ›“ – bei 0 nichts; führt zu „Für dich“."""
+        kern.frage_neu(self.con, self.pid, "TL", "entwickler", "Grenze heute auf 10 $?", [("A", "ja"), ("B", "nein")], empfehlung="A",
+                       grund="Planer", pruefen=False)
+        self.groesse("pc")
+        self.oeffnen("start", FERTIG)
+        n = int(self.tab.js("zustand.start.fragen_anzahl || 0"))                        # die Testdaten bringen schon Fragen mit
+        self.assertGreater(n, 0)
+        z = self.tab.js("[...document.querySelectorAll('#inhalt .ls-fuer-zeile')].map(e => e.textContent)")
+        self.assertEqual(z, [f"Fragen{n}Öffnen ›"])
+        self.assertEqual(self.tab.js("document.querySelector('nav a[data-sicht=fuerdich] .zahl').textContent"), str(n))   # wie am Menüpunkt
+        reihe = self.tab.js("[...document.querySelector('#inhalt .ls-fuer-zeile').parentElement.parentElement.children].map(e => e.className)")
+        self.assertLess(reihe.index("ls-warn-platz"), reihe.index("ls-fuer-platz"))     # unter den Warnungen, vor den Zahlen
+        self.assertLess(reihe.index("ls-fuer-platz"), reihe.index("ls-zahlen-platz"))
+        self.assertIsNone(self.tab.js("lsFuerZeile({ fragen_anzahl: 0 })"))
+        self.tab.js("document.querySelector('#inhalt .ls-fuer-zeile a').click(); true")
+        time.sleep(0.5)
+        self.assertEqual(self.tab.js("zustand.sicht"), "fuerdich")
 
     def test_9_ohne_tat_der_laufende_test(self):
         self.groesse("pc")
@@ -389,7 +409,8 @@ class Seite(Rundgang):
     def test_6_menue_fragen_mit_zahl(self):
         self.groesse("pc")
         self.oeffnen("start", FERTIG)
-        self.assertEqual(self.tab.js("document.querySelectorAll('.ls-fuer-zeile').length"), 0)    # die Zeile im Leitstand ist weg
+        n = int(self.tab.js("zustand.start.fragen_anzahl || 0"))                        # A2677: die Zeile steht wieder da, bei 0 nicht
+        self.assertEqual(self.tab.js("document.querySelectorAll('#inhalt .ls-fuer-zeile').length"), 1 if n else 0)
         m = "nav a[data-sicht=fuerdich]"
         self.assertEqual(self.tab.js(f"document.querySelector('{m} [data-t]').textContent.trim()"), "Fragen")   # vor dem Wort steht das Zeichen
         z = f"{m} .zahl"
