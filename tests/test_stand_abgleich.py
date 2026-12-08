@@ -130,6 +130,10 @@ class Rechnungen(Fall):
         uhr = mock.patch.object(stand, "time", _Uhr())
         uhr.start()
         self.addCleanup(uhr.stop)
+        # „start“ rechnet je Minute neu: die Minute des Stands steht im Test fest – der Test prüft die Ruhezeit, nicht den Takt
+        minute = mock.patch.object(stand, "_minute", return_value="209912312359")
+        minute.start()
+        self.addCleanup(minute.stop)
         with mock.patch.dict(os.environ, {"AMW_STAND_RUHE_S": "600"}):
             self.assertTrue(ab.schritt(True))
             kern.agent_neu(self.con, self.pid, "CC2")                         # wie ein Agent über die Kommandozeile
