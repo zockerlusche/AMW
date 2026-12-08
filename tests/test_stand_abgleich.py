@@ -87,6 +87,20 @@ class GleichWieFrisch(Fall):
         self.vergleichen("fremdes Projekt")
 
 
+class _Uhr:
+    """Wie das Modul time – nur dass gmtime() bei jedem Aufruf eine Minute weiter ist (Minutenwechsel unter Last)."""
+    def __init__(self):
+        import time
+        self._time, self._t, self._n = time, time.time(), 0
+
+    def gmtime(self, *_):
+        self._n += 1
+        return self._time.gmtime(self._t + 60 * self._n)
+
+    def __getattr__(self, name):
+        return getattr(self._time, name)
+
+
 class Rechnungen(Fall):
     def test_zweite_runde_ohne_aenderung_rechnet_nichts(self):
         ab = self.abgleich()
@@ -112,6 +126,10 @@ class Rechnungen(Fall):
 
     def test_veralteter_stand_bleibt_offen_bis_er_oben_ist(self):
         ab = self.abgleich()
+        # A2444: unter Last vergeht zwischen zwei Schritten eine Minute – hier bei jedem Blick auf die Uhr (stand._minute)
+        uhr = mock.patch.object(stand, "time", _Uhr())
+        uhr.start()
+        self.addCleanup(uhr.stop)
         with mock.patch.dict(os.environ, {"AMW_STAND_RUHE_S": "600"}):
             self.assertTrue(ab.schritt(True))
             kern.agent_neu(self.con, self.pid, "CC2")                         # wie ein Agent über die Kommandozeile
