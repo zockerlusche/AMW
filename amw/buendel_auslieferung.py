@@ -204,17 +204,22 @@ def gruen_ins_buendel(con, pid, p, ergebnis):
 
 def befund_offen(con, pid, aid, kopf):
     """A2124: Art des Befunds (konflikt|rot), der für genau diesen Stand des Pakets schon gilt, sonst None. Ein solches Paket bleibt
-    draußen, bis sein Bauer einen neuen Stand hat (neue grüne Prüfung bzw. neuer Kopf) – kein zweiter Weckruf zum selben Befund."""
+    draußen, bis sein Bauer einen neuen Stand hat (neue grüne Prüfung bzw. neuer Kopf) – kein zweiter Weckruf zum selben Befund.
+    A2717: eine grüne Prüfung auf genau diesem SHA NACH dem Befund (nicht die eines Bündel-Zweigs, nicht die der AMW) ist ein neuer
+    Stand – der Befund gilt dann nicht mehr."""
     if not kopf:
         return None
-    for (text,) in con.execute("SELECT text FROM plan_ereignis WHERE projekt_id = ? AND aufgabe_id = ? AND art = ? ORDER BY id DESC",
-                               (pid, aid, BEFUND)):
+    for text, zeit in con.execute("SELECT text, zeit_utc FROM plan_ereignis WHERE projekt_id = ? AND aufgabe_id = ? AND art = ?"
+                                  " ORDER BY id DESC", (pid, aid, BEFUND)):
         try:
             d = json.loads(text or "{}")
         except ValueError:
             continue
         if d.get("kopf") == kopf:
-            return d.get("art")
+            neu = con.execute("SELECT 1 FROM pruefung WHERE projekt_id = ? AND aufgabe_id = ? AND sha = ? AND ergebnis = 'gruen'"
+                              " AND zweig NOT LIKE 'buendel-%' AND bauer != 'AMW' AND coalesce(ergebnis_utc, '') > ? LIMIT 1",
+                              (pid, aid, kopf, zeit or "")).fetchone()
+            return None if neu else d.get("art")
     return None
 
 
