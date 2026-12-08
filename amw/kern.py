@@ -2198,6 +2198,8 @@ def frage_antworten(con, pid, fid, antwort_art, antwort, kanal, von=ENTWICKLER, 
         if (erg := menschfrage.beantwortet(con, pid, fid, von, roh)):
             with db.schreiben(con):
                 db.einfuegen(con, "frage_verlauf", frage_id=fid, zeit_utc=db.jetzt(), von="AMW", art="nachtrag", text=erg[:500])
+    if status == "beantwortet" and f["von"] == "AMW" and antwort_art == "text" and rechte.ist_mensch(von):   # A2710: nie still verwerfen
+        text_antwort_handeln(con, pid, fid, von, roh)
     if status == "beantwortet" and f["von"] == "AMW" and antwort_art == "option":   # A2431: Auslieferungs-Einstellungen nach Wahl
         from . import buendel
         if f["kurz"].startswith(buendel.FRAGE_KURZ):
@@ -2207,6 +2209,34 @@ def frage_antworten(con, pid, fid, antwort_art, antwort, kanal, von=ENTWICKLER, 
             if con.execute("SELECT 1 FROM frage WHERE id = ? AND status = 'offen'", (n,)).fetchone():
                 frage_antworten(con, pid, n, "text", f"Antwort auf F{fid}: {antwort}"[:2000], kanal, von="AMW")
     return status
+
+
+def text_antwort_handeln(con, pid, fid, von, text):
+    """A2710: der Mensch hat eine Frage der AMW mit Handlung per Text beantwortet. Lässt sich der Text zuordnen, führt menschfrage die
+    Handlung aus (Verlauf); sonst geht er sofort als Meldung an den Lead – nie still verworfen. Fragen ohne Handlung (z. B. der
+    Planer, der Text-Antworten selbst liest) bleiben, wie sie sind. Außerhalb einer Transaktion."""
+    from . import buendel, menschfrage
+    f = con.execute("SELECT kurz FROM frage WHERE id = ?", (fid,)).fetchone()
+    if not (menschfrage.mit_handlung(con, pid, fid) or (f and f["kurz"].startswith(buendel.FRAGE_KURZ))):
+        return None
+    erg = menschfrage.text_beantwortet(con, pid, fid, von, text)
+    if erg:
+        with db.schreiben(con):
+            db.einfuegen(con, "frage_verlauf", frage_id=fid, zeit_utc=db.jetzt(), von="AMW", art="nachtrag", text=erg[:500])
+        return erg
+    _text_an_lead(con, pid, fid, text)
+    return None
+
+
+def _text_an_lead(con, pid, fid, text):
+    an = lead(con, pid) or ENTWICKLER
+    kurz = f"F{fid} per Text beantwortet, nicht ausgeführt: {' '.join((text or '').split())}"
+    with db.schreiben(con):
+        _posten(con, pid, "AMW", an, "meldung", kurz[:200],
+                text=f"{kurz}\n\nDie AMW konnte den Text keiner Option zuordnen – bitte selbst ausführen oder mit dem Menschen klären.",
+                bezug=f"F{fid}")
+    from . import menschfrage
+    menschfrage.gedeutet_merken(con, pid, fid, "an den Lead")
 
 
 def antworten_an_amw(con, pid, praefix=None):

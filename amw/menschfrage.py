@@ -233,3 +233,88 @@ def _leerlauf(con, pid, option, daten):
 
 HANDLUNGEN = {PLANER_GRENZE: _planer_grenze, WOCHENLIMIT: _wochenlimit, BILDSCHIRM: _bildschirm, EINRICHTUNG: _einrichtung,
               ABLEHNUNG: _ablehnung, "leerlauf": _leerlauf}
+
+
+# --- A2710: Text-Antwort des Menschen statt Option -------------------------------------------------------------------------------
+# Befund Lead 08.12. 19:30: F5537 „Heute weiter mit max 20$“ blieb ohne Wirkung – die Handlung lief nur bei einer gewählten Option.
+TEXT_GEDEUTET = "menschfrage_text"          # plan_ereignis {"frage", "ergebnis"}: die Text-Antwort ist verarbeitet (gedeutet oder an den Lead)
+
+
+def _deuten_grenze(text, daten):
+    """Planer-Tagesgrenze: ein Betrag („max 20$“, „20 Dollar“, „auf 12,5“) → A mit diesem Betrag; „morgen“ → B; „ja/weiter“ → A."""
+    import re
+    t = (text or "").lower()
+    m = re.search(r"(\d+(?:[.,]\d+)?)", t)
+    if m:
+        return "A", {**daten, "neu": float(m.group(1).replace(",", "."))}
+    if "morgen" in t:
+        return "B", daten
+    if re.search(r"\b(ja|weiter|ok|okay|gerne|passt)\b", t):
+        return "A", daten
+    return None
+
+
+DEUTEN = {PLANER_GRENZE: _deuten_grenze}
+
+
+def _deuten_option(con, fid, text):
+    """Allgemein: der Text ist genau der Kennbuchstabe oder der Text einer Option → diese Option, sonst None."""
+    f = con.execute("SELECT optionen FROM frage WHERE id = ?", (fid,)).fetchone()
+    t = " ".join((text or "").split()).strip(" .)!").lower()
+    for o in json.loads((f["optionen"] if f else None) or "[]"):
+        if t and t in (str(o["kenn"]).lower(), " ".join(str(o["text"]).split()).lower()):
+            return o["kenn"]
+    return None
+
+
+def mit_handlung(con, pid, fid):
+    """Ist F<fid> eine Frage dieses Helfers mit einer Handlung?"""
+    d = _merk(con, pid, fid)
+    return bool(d and d.get("art") in HANDLUNGEN)
+
+
+def text_gedeutet(con, pid, fid):
+    return con.execute("SELECT 1 FROM plan_ereignis WHERE projekt_id = ? AND art = ? AND text LIKE ?",
+                       (pid, TEXT_GEDEUTET, f'{{"frage": {int(fid)},%')).fetchone() is not None
+
+
+def gedeutet_merken(con, pid, fid, ergebnis):
+    with db.schreiben(con):
+        db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=TEXT_GEDEUTET,
+                     text=json.dumps({"frage": int(fid), "ergebnis": (ergebnis or "")[:300]}, ensure_ascii=False))
+
+
+def text_beantwortet(con, pid, fid, von, text):
+    """Aus kern.frage_antworten (außerhalb einer Transaktion): der Mensch hat F<fid> per Text beantwortet. Lässt sich der Text eindeutig
+    einer Option zuordnen, führt die AMW deren Handlung aus. Rückgabe: Text für den Verlauf oder None (nicht zuzuordnen)."""
+    d = _merk(con, pid, fid)
+    if not d or not rechte.ist_mensch(von) or d.get("art") not in HANDLUNGEN:
+        return None
+    daten = d.get("daten") or {}
+    deuten = DEUTEN.get(d.get("art"))
+    r = deuten(text, daten) if deuten else None
+    if r is None and (k := _deuten_option(con, fid, text)):
+        r = (k, daten)
+    if r is None:
+        return None
+    erg = HANDLUNGEN[d["art"]](con, pid, r[0], r[1]) or f"Option {r[0]}"
+    gedeutet_merken(con, pid, fid, erg)
+    return f"Text-Antwort als {r[0]} gedeutet: {erg}"
+
+
+def text_nachholen(con, pid):
+    """A2710 (3): Text-Antworten des Menschen von heute auf Fragen dieses Helfers, die noch niemand verarbeitet hat (vor dem Paket
+    verworfen), einmal über denselben Weg wie kern.frage_antworten nachholen. Ältere bleiben, wie sie sind. Rückgabe: F-Nummern."""
+    from . import planer
+    heute, aus = planer._tag(), []
+    for f in con.execute("SELECT id, antwort, antwort_utc FROM frage WHERE projekt_id = ? AND von = 'AMW' AND status = 'beantwortet'"
+                         " AND antwort_art = 'text' AND antwort_utc IS NOT NULL ORDER BY id", (pid,)).fetchall():
+        if planer._tag(f["antwort_utc"]) != heute or not mit_handlung(con, pid, f["id"]) or text_gedeutet(con, pid, f["id"]):
+            continue
+        v = con.execute("SELECT von FROM frage_verlauf WHERE frage_id = ? AND art = 'antwort' ORDER BY id DESC LIMIT 1",
+                        (f["id"],)).fetchone()
+        if not v or not rechte.ist_mensch(v["von"]):
+            continue
+        kern.text_antwort_handeln(con, pid, f["id"], v["von"], f["antwort"])
+        aus.append(f["id"])
+    return aus

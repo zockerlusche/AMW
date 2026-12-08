@@ -650,6 +650,8 @@ class Dienst:
             for p in self.con.execute("SELECT id FROM projekt").fetchall():
                 for f in menschfrage.bildschirm_fragen(self.con, p["id"]):
                     log.info("Bildschirm: Frage F%s", f)
+                for f in menschfrage.text_nachholen(self.con, p["id"]):            # A2710: heutige Text-Antwort, die verworfen wurde
+                    log.info("Text-Antwort nachgeholt: F%s", f)
         except Exception as e:
             log.warning("Bildschirm-Frage: %s: %s", type(e).__name__, e)
         try:                                                                 # Testbuild-Frist ohne Meldung → Lead
