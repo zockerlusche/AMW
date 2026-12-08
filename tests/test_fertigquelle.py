@@ -34,6 +34,11 @@ class Fertig(unittest.TestCase):
             kern.agent_neu(self.con, self.pid, k, rolle=r)
         self.aid = kern.aufgabe_neu(self.con, self.pid, "TL", "Konzept schreiben", "CC1")
         kern.aufgabe_status(self.con, self.pid, "CC1", self.aid, "start")
+        self.frueher(self.aid)                 # A2691: eine Freigabe zählt erst nach der Anlage – im Test liegt die Anlage davor
+
+    def frueher(self, aid):
+        with db.schreiben(self.con):
+            self.con.execute("UPDATE aufgabe SET angelegt_utc = '2000-01-01T00:00:00Z' WHERE id = ?", (aid,))
 
     def a(self):
         return self.con.execute("SELECT * FROM aufgabe WHERE id = ?", (self.aid,)).fetchone()
@@ -168,6 +173,39 @@ class Fertig(unittest.TestCase):
         planung.kriterium(self.con, self.pid, "TL", self.aid, 1)                                   # das Ja des Leads
         self.assertEqual(self.runde(), [f"A{self.aid}: fertig (TH{tid} Fassung 1)"])
         self.assertEqual(self.a()["status"], "fertig")
+
+    def thema_frei(self):
+        tid = themen.neu(self.con, self.pid, "TL", "Anmeldung", pfleger="CC1")
+        themen.pflegen(self.con, self.pid, "CC1", tid, "Text.")
+        themen.freigeben(self.con, self.pid, kern.ENTWICKLER, tid)
+        with db.schreiben(self.con):                                                               # Fassung und Freigabe liegen zurück
+            self.con.execute("UPDATE plan_ereignis SET zeit_utc = '2001-01-01T00:00:00Z' WHERE art LIKE 'thema_%'")
+            self.con.execute("UPDATE thema_fassung SET zeit_utc = '2001-01-01T00:00:00Z' WHERE thema_id = ?", (tid,))
+        self.assertEqual(themen.status(self.con, themen.finden(self.con, self.pid, tid))["status"], "frei")
+        return tid
+
+    def neu_freigeben(self, tid):
+        themen.pflegen(self.con, self.pid, "CC1", tid, "Text, neu gefasst.")
+        themen.freigeben(self.con, self.pid, kern.ENTWICKLER, tid)
+
+    def test_schon_freigegebenes_thema_schliesst_nicht(self):
+        """A2691 (TL #43300, A2682): „thema TH<n> freigegeben“ zählt nur mit einer Freigabe nach der Anlage des Pakets."""
+        tid = self.thema_frei()
+        aid = kern.aufgabe_neu(self.con, self.pid, "TL", "TH neu fassen", "CC1")
+        fertigquelle.setzen(self.con, self.pid, "TL", aid, f"thema TH{tid}")
+        self.assertEqual(self.runde(), [])                                                         # Fassung 1 war schon frei
+        self.assertEqual(self.con.execute("SELECT status FROM aufgabe WHERE id = ?", (aid,)).fetchone()[0], "wartet")
+        self.neu_freigeben(tid)
+        self.assertEqual(self.runde(), [f"A{aid}: fertig (TH{tid} Fassung 2)"])
+
+    def test_pruefquelle_thema_ebenso(self):
+        tid = self.thema_frei()
+        aid = kern.aufgabe_neu(self.con, self.pid, "TL", "TH neu fassen", "CC1")
+        planung.schritt_setzen(self.con, self.pid, "TL", aid=aid, kriterien=["Thema neu freigegeben"])
+        fertigquelle.pruefquelle_setzen(self.con, self.pid, "TL", aid, 1, f"thema TH{tid}")
+        self.assertEqual(self.runde(), [])
+        self.neu_freigeben(tid)
+        self.assertEqual(self.runde(), [f"A{aid}: Kriterium 1 abgehakt (TH{tid} Fassung 2 freigegeben)"])
 
     def test_takt(self):
         fertigquelle._ZULETZT["t"] = 0.0
