@@ -145,6 +145,8 @@ button.ls-kz:hover { border-color: var(--linie2); }
 .ls-w-trenner { color: var(--sehrleise); }
 .ls-zahlen { display: flex; flex-wrap: wrap; gap: 8px 32px; }
 .ls-zahlen b { display: block; font: 600 17px var(--titel); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ls-zahlen b.r { color: var(--rot); }                                           /* A2678: Planer an der Tagesgrenze */
+.ls-zahlen .klickbar { cursor: pointer; }
 .ls-zahlen span { display: block; font-size: 12.5px; line-height: 1.45; min-height: 1.45em; color: var(--leise); white-space: nowrap; }   /* feste Höhe: der Platz springt nicht */
 @media (max-width: 760px) {
   .ls-kopf { margin-left: 0; width: 100%; } .ls-wort-platz { width: 100%; } .ls-knoepfe { width: 100%; } .ls-knoepfe button { flex: 1; padding: 7px 4px; }

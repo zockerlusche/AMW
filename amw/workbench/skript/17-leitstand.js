@@ -97,7 +97,7 @@ function lsWarnungen(d, s) {
 }
 /* Zahlen-Zeile mit 5 Werten (W2547): Fortschritt · fertig etwa · Versionen heute · Woche (reicht bis / Reset) · Kosten heute (Woche) */
 function lsZahlen(d, l, s) {
-  if (!l) return el("section", { class: "karte ls-zahlen platz" }, [0, 1, 2, 3, 4].map(() => el("div", {}, el("b", {}, "…"), el("span", {}, " "))));
+  if (!l) return el("section", { class: "karte ls-zahlen platz" }, [0, 1, 2, 3, 4, 5].map(() => el("div", {}, el("b", {}, "…"), el("span", {}, " "))));
   const f = l.fortschritt || {}, e = d.eck || {}, k = s?.kosten ? (s.kosten.projekt || s.kosten.gesamt) : null;
   const versionen = l.heute?.versionen ?? 0;                                   /* A2522: vom Server, ohne Grenze, mit Versions-Tags von heute */
   const tag = x => x ? new Date(x).toLocaleString(gebiet(), { weekday: "short", day: "numeric", month: "numeric" }) : null;
@@ -109,7 +109,19 @@ function lsZahlen(d, l, s) {
     wert(e.wert == null ? "–" : t("lst_z_woche", { n: Math.round(e.wert) }),           /* P1173: „reicht bis“ nur, wenn es vor dem Reset leer wird */
       [e.leer_utc && !(e.reset_utc && e.leer_utc > e.reset_utc) ? t("lst_z_reicht", { x: tag(e.leer_utc) }) : null,
         e.reset_utc ? t("lst_z_reset", { x: tag(e.reset_utc) }) : null].filter(Boolean).join(" · ")),
-    wert(k ? t("lst_z_kosten_heute", { x: lsDollar(k.heute) }) : "–", k ? t("lst_z_kosten_woche", { x: lsDollar(k.woche) }) : null));
+    wert(k ? t("lst_z_kosten_heute", { x: lsDollar(k.heute) }) : "–", k ? t("lst_z_kosten_woche", { x: lsDollar(k.woche) }) : null),
+    lsPlanerWert(l.amw?.team));
+}
+/* A2678 (TH179 F5 Punkt 5): Planer-Kosten heute/Tagesgrenze als Schlagzahl – „3,20 / 5 $ heute“, an der Grenze rot, ein Klick öffnet die
+   Frage unter „Für dich“ (A2532); die Gegenleser von heute daneben. Im Team stehen keine Kostenzeilen mehr (jede Sache an einem Ort). */
+function lsPlanerWert(team) {
+  const pl = team?.planer, gl = team?.gegenleser;
+  const b = !pl ? "–" : pl.grenze == null ? t("lst_z_planer_usd", { a: lsUsd(pl.heute_usd, 2) })   /* kurz: am Handy passt es in die Spalte */
+    : t("lst_z_planer_wert", { a: lsUsd(pl.heute_usd, 2), b: lsUsd(pl.grenze, 0) });
+  const unter = gl ? t("lst_z_planer_gegen", { x: lsUsd(gl, 2) }) : t("lst_z_planer");
+  const weg = pl && pl.erreicht && pl.frage;
+  return el("div", { class: "ls-z-planer" + (weg ? " klickbar" : ""), "data-k": "planer", title: pl && pl.erreicht ? t("lt_planer_grenze") : null,
+    onclick: weg ? () => zeige("fuerdich") : null }, el("b", { class: pl && pl.erreicht ? "r" : null }, b), el("span", {}, unter));
 }
 /* A2372 (D2646 F6, W2546): die AMW-Karte – Ziel, Kette Start › Bündeln › Test › Freigabe › Live, Takt-Zeile, Herzschlag (Fakten mit
    Bezug M › TH › A, feste Höhe), Entscheidungen · Schritte, Maschinenraum. Daten: l.amw aus /api/leitstand (leitstand_amw.karte).
@@ -453,20 +465,11 @@ function lsTeamZeilen(x) {
       return zeile("platz" + p.nr, t(pk.motor === "sdk" ? "lt_sitzung" : "lt_auftrag", { a: p.nummer }), { s: t(st), f: st === "lt_h_fragt" ? "b" : "g" },
         pk.bezug || p.nummer, ""); }),
     ...(x.team.kurz || []).map(k => zeile("L" + k.id, k.was.split(" ")[0], { s: t("lt_s_laeuft_seit", { x: lsUhr(k.start_utc) }), f: "g" }, k.bezug, kurzSatz(k.was), "kurz")),
-    ...lsPlanerZeile(x.team.planer, zeile),
-    ...(x.team.gegenleser ? [zeile("gegenleser", t("lt_gegenleser"), { s: t("lt_kosten_heute", { a: lsUsd(x.team.gegenleser, 2) }), f: "" }, "", "", "kurz")] : [])];
+  ];                                                                       /* A2678: Planer-/Gegenleser-Kosten stehen unter den Schlagzahlen */
   if (PL.length || hinten.length) gruppen.push([kopf, hinten, sperre ? t("lt_grund_" + (sperre.art || sperre.grund)) : ""]);
   return gruppen;
 }
-/* A2532 (Marcel 15:15): die Tagesgrenze der Planer – „3,20 / 5 $ heute“, an der Grenze rot mit Weg zur Frage in „Für dich“ */
 const lsUsd = (n, k) => n == null ? "–" : n.toLocaleString(sprache === "en" ? "en" : "de", { minimumFractionDigits: k, maximumFractionDigits: 2 });
-function lsPlanerZeile(pl, zeile) {
-  if (!pl) return [];
-  const usd = lsUsd;
-  const st = pl.erreicht ? { s: t("lt_planer_grenze"), f: "r" } : { s: t("lt_planer_heute", { a: usd(pl.heute_usd, 2), b: usd(pl.grenze, 0) }), f: "" };
-  return [zeile("planer", t("lt_planer"), st, "", pl.erreicht ? t("lt_planer_heute", { a: usd(pl.heute_usd, 2), b: usd(pl.grenze, 0) }) : "",
-    "kurz", pl.erreicht && pl.frage ? () => zeige("fuerdich") : null)];
-}
 function lsTeamHoehe(gruppen) {
   return LS_TEAM_KOPF + gruppen.reduce((s, [, z]) => s + LS_TEAM_GRUPPE + z.reduce((h, e) => h + (e.classList.contains("kurz") ? LS_TEAM_KURZ : LS_TEAM_ZEILE), 0), 0);
 }

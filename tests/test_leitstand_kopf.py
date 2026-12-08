@@ -87,16 +87,17 @@ class Kopf(Rundgang):
         self.warten("document.querySelector('#fuer-dich')", 10)
         self.assertEqual(self.tab.js("zustand.sicht"), "fuerdich")
 
-    def test_zahlen_zeile_mit_fuenf_werten(self):
+    def test_zahlen_zeile_mit_sechs_werten(self):                                               # A2678: dazu die Planer-Kosten
         for g in ("pc", "handy"):
             self.groesse(g)
             self.oeffnen("start", FERTIG)
             werte = self.tab.js("[...document.querySelectorAll('.ls-zahlen > div > b')].map(b => b.textContent.trim())")
-            self.assertEqual(len(werte), 5, (g, werte))
+            self.assertEqual(len(werte), 6, (g, werte))
             self.assertTrue(werte[0].endswith("%"), werte)                                             # Fortschritt
             self.assertIn("Version", werte[2], werte)                                                  # Versionen heute
             self.assertEqual(werte[3], "42 % Woche", werte)                                            # Wochenlimit
             self.assertIn("$", werte[4], werte)                                                        # Kosten heute
+            self.assertEqual(werte[5], "–", werte)                                                     # A2678: heute kein Planer
             self.assertNotIn("Zahlen", self.tab.js("document.querySelector('.ls-zahlen').textContent"))  # keine Überschrift
 
     def test_reihenfolge_von_oben_nach_unten(self):
