@@ -259,6 +259,19 @@ class Haltepunkte(Grund):
         self.assertEqual(self.hp.zustaende(verteilen.haltepunkt_weg(self.con, self.pid), self.hp.lesen(self.con, self.pid),
                                            {self.a})[0]["zustand"], self.hp.ERREICHT)
 
+    def test_haltepunkt_nach_laufendem_paket_ist_nicht_erreicht(self):
+        # A2675: seit A2558 liefert zeitplan „zeilen“ ohne Laufendes – der Weg stellt die laufenden Pakete wieder als Zeile 0 voran,
+        # sonst gilt der Haltepunkt als „nicht mehr im Weg“ und seine Wirkung liefe, während das Paket noch baut
+        self.setzen({"paket": self.a}, "backup")
+        with db.schreiben(self.con):
+            self.con.execute("UPDATE aufgabe SET status = 'laeuft', agent = 'CC1', begonnen_utc = ? WHERE id = ?", (db.jetzt(), self.a))
+        weg = verteilen.haltepunkt_weg(self.con, self.pid)
+        self.assertEqual(weg[0], {"zeile": 0, "pakete": [self.a]})
+        self.assertNotIn("gelaufen", [z["zeile"] for z in weg])
+        self.assertEqual(self.hp.zustaende(weg, self.hp.lesen(self.con, self.pid))[0]["zustand"], self.hp.AKTIV)
+        self.assertEqual(verteilen.haltepunkt_wirken(self.con, self.pid), [])               # keine Sicherung, solange es baut
+        self.assertIn("Backup hinter A", verteilen.haltepunkt_grund(self.con, self.pid, self.b) or "")
+
 
 if __name__ == "__main__":
     unittest.main()
