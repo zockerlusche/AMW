@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.242.21 – 08.12.2026 · Planer-Kosten heute/Tagesgrenze als Schlagzahl, keine Kosten
+- **Verbessert:** Planer-Kosten heute/Tagesgrenze als Schlagzahl, keine Kostenzeilen mehr im Team
+
 ## 1.242.20 – 08.12.2026 · Test_abgleich wackelt (2
 - **Behoben:** Test_abgleich wackelt (2.
 
