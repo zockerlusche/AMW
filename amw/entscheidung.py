@@ -18,6 +18,11 @@ Kosten, Sitzung). Die Meldung des Arbeiters steuert nur, wohin das Paket geht; o
 | E8  | nach dem Zusammenführen rot / Konflikt        | wartet_interaktiv  | Prüfer                   | –         |
 
 „Prüfer“ = Projekt-Einstellung paket_pruefer (der operative Lead, z. B. ein Prüf-Agent), sonst der Lead.
+
+A2672 Punkt 10 (Marcel 05:34): an den Lead gehen nur echte Entscheidungen. Bei der AMW bleiben (keine Nachricht, bleibt_bei_amw):
+E1 C/technik beim ersten Mal (die Prüfung der AMW selbst war kaputt – stillstand.runde startet neu; das zweite C/technik in Folge geht
+an den Prüfer) und E6 „Regel N“ (Nachbesserungslauf wegen einer Sperre nicht gestartet, die von selbst wegfällt – stillstand.runde
+setzt startklar, sobald sie nicht mehr gilt).
 """
 import json
 
@@ -155,7 +160,8 @@ def anwenden(con, pid, aid, zeile, code, lauf=None, meldung=None, befund=None, p
         except Exception as e:                                   # noqa: BLE001 – die Entscheidung gilt trotzdem; Befund melden
             notiz = (notiz or "") + f" · Platz nicht zurückgesetzt: {type(e).__name__}: {e}"
     haenger = (zeile, code) == ("E1n", "Hänger")                  # A2280: der Prüfer des Pakets entscheidet, wie es weitergeht
-    an = empfaenger(con, pid, "pruefer" if haenger else z["an"], meldung if zeile == "E3" else None)
+    an = None if bleibt_bei_amw(con, aid, zeile, code) else empfaenger(con, pid, "pruefer" if haenger else z["an"],
+                                                                        meldung if zeile == "E3" else None)
     text = nachricht(zeile, code, aid, titel, lauf, meldung, befund, notiz)
     with db.schreiben(con):
         db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art="paket_entscheidung", aufgabe_id=aid,
@@ -173,6 +179,22 @@ def anwenden(con, pid, aid, zeile, code, lauf=None, meldung=None, befund=None, p
             kern._posten(con, pid, "AMW", lead, "meldung", f"A{aid} angenommen, Headless {p['nr']} bleibt belegt"[:140],
                          f"{notiz}\nDas Paket ist bereit zum Merge. Headless {p['nr']} wird mit der Auslieferung frei.", aufgabe_id=aid)
     return {"zeile": zeile, "code": code, "zustand": z["zustand"], "an": an, "archiv": archiv}
+
+
+def bleibt_bei_amw(con, aid, zeile, code):
+    """A2672 Punkt 10: keine Entscheidung für den Lead – E6 „Regel N“ immer, E1 C/technik, solange die vorige Entscheidung des Pakets
+    kein C/technik war (vor dem Eintrag dieser Entscheidung aufrufen)."""
+    if zeile == "E6" and str(code or "").startswith("Regel "):
+        return True
+    if (zeile, code) != ("E1", "C/technik"):
+        return False
+    r = con.execute("SELECT text FROM plan_ereignis WHERE aufgabe_id = ? AND art = 'paket_entscheidung' ORDER BY id DESC LIMIT 1",
+                    (aid,)).fetchone()
+    try:
+        vorher = json.loads(r[0] or "{}") if r else {}
+    except ValueError:
+        vorher = {}
+    return (vorher.get("zeile"), vorher.get("code")) != ("E1", "C/technik")
 
 
 def _platz_frei(con, pid, aid, p, quelle, kopf):

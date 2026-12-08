@@ -659,6 +659,13 @@ class Dienst:
                     log.info("Termin: %s", e)
         except Exception as e:
             log.warning("Termin: %s: %s", type(e).__name__, e)
+        try:                                                                 # A2672 Punkt 10: was von selbst wegfällt, löst die AMW
+            from . import stillstand
+            for p in self.con.execute("SELECT id FROM projekt").fetchall():
+                for e in stillstand.runde(self.con, p["id"]):
+                    log.info("Selbst gelöst: %s", e)
+        except Exception as e:
+            log.warning("Selbst gelöst: %s: %s", type(e).__name__, e)
         if time.time() - self._buendel_zuletzt >= BUENDEL_S:              # A2123: Bündel ohne Agent; A2465: jede Minute, eigener Takt
             self._buendel_zuletzt = time.time()
             self.buendel_runde()                                             # A2523: eigener Faden – die Aufsicht wartet nie auf git

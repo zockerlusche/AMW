@@ -85,6 +85,7 @@ GESPERRT = (
     ("amw/veroeffentlichung.py", "fest", "Veröffentlichung nach außen – Push, GitHub-Release (A1928)"),
     ("amw/waechter.py", "fest", "Startregeln (Wächter)"),
     ("amw/entscheidung.py", "fest", "Entscheidungstabelle nach dem Lauf"),
+    ("amw/stillstand.py", "fest", "Stillstand: löst Pakete beim Lead selbst, wenn der Grund wegfällt (A2671/A2672)"),
     ("amw/pruefung_c.py", "fest", "eigene Prüfung der AMW (Prüfung C)"),
     ("amw/tokenprognose.py", "fest", "Wochenlimit (Startregel 8)"),
     ("amw/db.py", "fest", "Datenbank und Live-Schutz"),

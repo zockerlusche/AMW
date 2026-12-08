@@ -7,6 +7,12 @@
   Anlass: ein Projekt-Server fiel stundenlang unbemerkt aus.
 - Stillstand: Weckruf seit stillstand_min unbeantwortet; Lauf länger als erwartet (doppelte Angabe, sonst
   lauf_ohne_angabe_min).
+- Leerlauf (A2671/A2672, Marcel 08.12. 05:27 „Notgroschen“): kein Coder und kein Headless hat ein laufendes Paket, es gibt offene
+  Pakete in aktiven Meilensteinen, und keine Systemsperre greift (Wochenlimit-Halt, Pause, Wartung, grüne Pakete vor dem Live, Platte
+  rot, Ausfall, Projekt aus). Gilt das seit LEERLAUF_MIN: Stufe 1 – die AMW löst selbst, was keinen offenen Grund hat
+  (stillstand.loesen, ohne Tokens). Läuft LEERLAUF_MIN später immer noch nichts: Stufe 2 – auftrag an den Lead mit den Fakten
+  (Pakete, Zustand, worauf sie warten, freie Agenten). Nach weiteren LEERLAUF_MENSCH_MIN: Stufe 3 – Frage unter „Für dich“ (die Frage
+  meldet das Handy). Je Leerlauf jede Stufe einmal; läuft wieder etwas oder greift eine Sperre, endet er (plan_ereignis „leerlauf“).
 
 Der Startbefehl kommt nur über die Kommandozeile am PC in die Datenbank – nie über die Brücke des TL oder die
 Online-Seite (sonst könnte von außen ein Befehl auf diesem PC landen).
@@ -25,6 +31,9 @@ LAUF_OHNE_ANGABE_MIN = 90
 FREIGABE_MIN = 2           # Agent hängt an einer Berechtigungsabfrage
 KONTEXT_GRENZE = 90        # % des Kontextfensters
 LIMIT_GRENZE = 90          # % der 5-Stunden-Grenze
+LEERLAUF_MIN = 15          # A2672: so lange nichts läuft (ohne Sperre) → Stufe 1, dieselbe Zeit danach → Stufe 2
+LEERLAUF_MENSCH_MIN = 30   # nach Stufe 2 so lange → Stufe 3 (Für dich)
+LEERLAUF = "leerlauf"      # plan_ereignis {"stufe": 0|1|2|3|"ende", "seit"[, "grund"]}
 
 
 def _sek(utc):
@@ -219,6 +228,130 @@ def warnungen(con, pid, jetzt=None):
     return aus
 
 
+# --- Leerlauf (A2671/A2672) ------------------------------------------------------------------------------
+
+
+def leerlauf_sperre(con, pid):
+    """Greift eine Systemsperre? → kurzer Grund, sonst None. Dann ist Stillstand gewollt – kein Leerlauf."""
+    from . import limithalt, pause, waechter
+    if limithalt.aktive(con, pid):
+        return "Wochenlimit-Halt"
+    if pause._letzte(con, pid):
+        return "Pause"
+    z = waechter.zustand()
+    if z["pause"]:
+        return "Ausfall" if z["pause"].get("ausfall") else "Pause nach Fehlserie"
+    if z["wartung"]:
+        return "Wartung"
+    if waechter.live_wartet():
+        return "grüne Pakete warten auf das Live"
+    if waechter.platte_rot(con, pid):
+        return "Platte rot"
+    if kern.projekt_schalter(con, pid) == "aus":
+        return "Projekt aus"
+    return None
+
+
+def leerlauf_lage(con, pid):
+    """{"laeuft": [A…], "offen": [{"id", "titel", "status", "agent", "zustand"}]} – laufende und offene Pakete in aktiven Meilensteinen."""
+    from . import arbeitspaket
+    laeuft = [r[0] for r in con.execute(
+        "SELECT a.id FROM aufgabe a LEFT JOIN paket k ON k.aufgabe_id = a.id WHERE a.projekt_id = ? AND (a.status = 'laeuft'"
+        f" OR (k.art = 'p' AND k.zustand IN ({','.join('?' * len(arbeitspaket.ARBEITET_P))})))", (pid, *arbeitspaket.ARBEITET_P))]
+    offen = [dict(r) for r in con.execute(
+        "SELECT a.id, a.titel, a.status, a.agent, k.zustand FROM aufgabe a JOIN bogen b ON b.id = a.bogen_id"
+        " LEFT JOIN paket k ON k.aufgabe_id = a.id WHERE a.projekt_id = ? AND b.status = 'aktiv' AND a.einstufung = 'aktiv'"
+        " AND a.status IN ('wartet', 'blockiert') ORDER BY a.id", (pid,))]
+    return {"laeuft": laeuft, "offen": offen}
+
+
+def _leerlauf_letzt(con, pid):
+    r = con.execute("SELECT text FROM plan_ereignis WHERE projekt_id = ? AND art = ? ORDER BY id DESC LIMIT 1", (pid, LEERLAUF)).fetchone()
+    try:
+        return json.loads(r[0] or "{}") if r else None
+    except ValueError:
+        return None
+
+
+def _leerlauf_merken(con, pid, **d):
+    with db.schreiben(con):
+        db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=LEERLAUF, text=json.dumps(d, ensure_ascii=False))
+
+
+def _leerlauf_fakten(con, pid, offen):
+    from . import stillstand, verteilen
+    zeilen = []
+    for a in offen[:20]:
+        warum = stillstand.warum(con, pid, a["id"])
+        zeilen.append(f"- A{a['id']} „{(a['titel'] or '')[:60]}“ – {a['zustand'] or a['status']}" + (f", {a['agent']}" if a["agent"] else "")
+                      + (f": {'; '.join(warum)}" if warum else ": kein Grund bekannt"))
+    try:
+        frei = [k for k, _ in verteilen.freie_agenten(con, pid)]
+    except Exception:                                   # noqa: BLE001 – ohne Sitzungsdaten keine Liste
+        frei = []
+    return zeilen, frei
+
+
+def leerlauf(con, pid, jetzt=None):
+    """Eine Runde Leerlauf für ein Projekt (siehe Kopf). Rückgabe: Sätze für das Protokoll."""
+    from . import menschfrage, stillstand
+    jetzt = jetzt or time.time()
+    letzt = _leerlauf_letzt(con, pid) or {}
+    offen_phase = bool(letzt) and letzt.get("stufe") != "ende"
+    lage = leerlauf_lage(con, pid)
+    sperre = leerlauf_sperre(con, pid)
+    if lage["laeuft"] or not lage["offen"] or sperre:
+        if offen_phase:
+            _leerlauf_merken(con, pid, stufe="ende", seit=letzt.get("seit"),
+                             grund="läuft wieder" if lage["laeuft"] else (sperre or "nichts offen"))
+        return []
+    if not offen_phase:
+        _leerlauf_merken(con, pid, stufe=0, seit=db.jetzt())
+        return []
+    seit, stufe = letzt.get("seit"), letzt.get("stufe")
+    still_min = (jetzt - _sek(seit)) / 60
+    aus = []
+    if stufe == 0 and still_min >= LEERLAUF_MIN:
+        geloest = stillstand.loesen(con, pid)
+        _leerlauf_merken(con, pid, stufe=1, seit=seit, geloest=geloest)
+        aus.append(f"Leerlauf seit {int(still_min)} min – Stufe 1: " + ("; ".join(geloest) if geloest else "nichts ohne Grund"))
+    elif stufe == 1 and still_min >= 2 * LEERLAUF_MIN:
+        lead = kern.lead(con, pid) or kern.ENTWICKLER
+        zeilen, frei = _leerlauf_fakten(con, pid, lage["offen"])
+        text = (f"Seit {int(still_min)} min läuft in diesem Projekt nichts, obwohl {len(lage['offen'])} Pakete offen sind und keine Sperre"
+                " greift. Was ohne Grund lag, hat die AMW schon wieder startklar gesetzt. Bitte prüfen und anstoßen:\n" + "\n".join(zeilen)
+                + f"\nFreie Agenten: {', '.join(frei) or 'keiner'}\n"
+                f"Ohne Bewegung fragt die AMW in {LEERLAUF_MENSCH_MIN} min den Menschen unter „Für dich“.")
+        with db.schreiben(con):
+            kern._posten(con, pid, "AMW", lead, "auftrag", f"Leerlauf seit {int(still_min)} min: nichts läuft, {len(lage['offen'])} Pakete offen",
+                         text)
+        _leerlauf_merken(con, pid, stufe=2, seit=seit, an=lead)
+        aus.append(f"Leerlauf seit {int(still_min)} min – Stufe 2: auftrag an {lead}")
+    elif stufe == 2 and still_min >= 2 * LEERLAUF_MIN + LEERLAUF_MENSCH_MIN:
+        zeilen, frei = _leerlauf_fakten(con, pid, lage["offen"])
+        fid = menschfrage.stellen(
+            con, pid, LEERLAUF, f"Seit {int(still_min)} min läuft nichts – {len(lage['offen'])} Pakete offen, der Lead hat nicht angestoßen",
+            [("A", "Alles beim Lead neu starten – die AMW setzt die Pakete startklar und verteilt sie"),
+             ("B", "So lassen – ich sehe selbst nach")],
+            "A", ("Keine Sperre greift (kein Wochenlimit, keine Pause, keine Wartung). " + " ".join(zeilen[:5]))[:600]
+            + (f" Freie Agenten: {', '.join(frei)}." if frei else ""), daten={"seit": seit})
+        _leerlauf_merken(con, pid, stufe=3, seit=seit, frage=fid)
+        aus.append(f"Leerlauf seit {int(still_min)} min – Stufe 3: Frage F{fid}")
+    return aus
+
+
+def leerlauf_beantwortet(con, pid, option, daten):
+    """menschfrage: A → alle p-Pakete beim Lead startklar (auch mit echter Entscheidung – der Mensch hat entschieden)."""
+    from . import arbeitspaket, stillstand
+    if option != "A":
+        return "Leerlauf: so gelassen"
+    erg = []
+    for p in stillstand.beim_lead(con, pid):
+        arbeitspaket.zustand_setzen(con, pid, kern.ENTWICKLER, p["id"], "startklar", grund="Für dich: Leerlauf – neu starten")
+        erg.append(f"A{p['id']}")
+    return "Leerlauf: neu gestartet " + (", ".join(erg) if erg else "– nichts lag beim Lead")
+
+
 class Waechter:
     """Im Wächter: Server prüfen und neue Warnungen einmal den Leads melden (gemerkt bis zum Neustart des Wächters)."""
 
@@ -229,6 +362,10 @@ class Waechter:
         ereignisse = []
         for p in self.con.execute("SELECT id FROM projekt").fetchall():
             ereignisse += server_pruefen(self.con, p["id"])
+            try:                                          # A2672: Leerlauf als weitere Art – eigene Stufen, Gedächtnis in der DB
+                ereignisse += leerlauf(self.con, p["id"])
+            except Exception as e:                        # noqa: BLE001 – die anderen Warnungen laufen weiter
+                ereignisse.append(f"Leerlauf P{p['id']}: {type(e).__name__}: {e}")
             for w in warnungen(self.con, p["id"]):
                 if w["art"] in ("server", "frage", "abgelehnt") or w["schluessel"] in self.gemeldet:
                     continue                              # Server meldet server_pruefen selbst; eine Frage steht in „Für dich“ (A2532);

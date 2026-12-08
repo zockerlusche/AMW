@@ -27,7 +27,7 @@ REGELN = {
     4: "alle Headless-Agenten belegt",
     5: "gesperrte Bereiche im Paket",
     6: "Abnahme vor dem Bau schon grün – sie prüft nichts",
-    7: "Wartungsmodus aktiv",
+    7: "Grüne Pakete warten auf das Live",                              # A2671 (B3010): nicht mehr „Wartungsmodus“
     8: "Wochenlimit des Kontos an der Grenze (Einstellung limit_halt)",
     9: "zweimal hintereinander unklar oder abgebrochen – Pause",
     10: "keine Headless-Agenten eingerichtet",
@@ -282,9 +282,9 @@ def pruefen(con, pid, aid, limit=None):
     # Regel 12 (Projekt-Schalter aus/probe) gilt seit A2419 nicht mehr (B2985, Marcel 05.12.): der Schalter ist keine Sperre.
     z = zustand()
     if z["wartung"]:
-        return _nein(7, z["wartung"].get("grund"))
+        return _nein(7, f"Auslieferung läuft: {z['wartung'].get('grund') or 'Wartung'}")
     if live_wartet():                                         # A2467 Punkt 13: grüne Pakete gehen vor – keine neuen p-Starts
-        return _nein(7, LIVE_WARTET)
+        return _nein(7, "neue p-Pakete erst danach")
     if z["pause"]:
         return _nein(17 if z["pause"].get("ausfall") else 9, z["pause"].get("grund"))
     from . import versionsprobe

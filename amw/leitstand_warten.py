@@ -20,6 +20,8 @@ Arten (die AMW leitet jede selbst ab, nichts wird von Hand gepflegt):
   dieselbe Ressource nennt, arbeitet (Regel 16), oder ein noch nicht ausgeliefertes Paket hat überschneidende Bereiche (Regel 2);
   bezug: das andere Paket. seit: seit beides gilt – das Paket startklar und der Vorgänger eingetragen bzw. das andere belegend.
 - konzeptaenderung (je Paket): angehalten bis zum Ja zu einer Konzeptänderung (Regel 15); bezug: der Wartegrund. seit: sein Anlegen.
+- lead_entscheid (je Paket, A2671): ein p-Paket liegt beim Lead (wartet_interaktiv, abgebrochen, blockiert); bezug: der Grund des
+  Zustandswechsels (z. B. „E1 C/technik“). seit: der Zustandswechsel.
 
 Reihenfolge: die Gründe für alle zuerst (wie oben), dann je Paket nach Nummer.
 """
@@ -30,7 +32,7 @@ import re
 from . import db
 
 GLOBAL = ("pause", "fehlserie", "wartung", "wochenlimit", "headless_gesperrt", "version", "platz")
-JE_PAKET = ("wartet_paket", "konzeptaenderung")
+JE_PAKET = ("wartet_paket", "konzeptaenderung", "lead_entscheid")
 ARTEN = GLOBAL + JE_PAKET
 
 
@@ -257,4 +259,6 @@ def daten(con, pid, jetzt=None, lage=None) -> dict:
     if plaetze and (pl := _platz(con, pid, plaetze, startklar)):
         gruende.append(pl)
     gruende += _je_paket_alle(con, pid, startklar)
+    from . import stillstand                            # A2671: Entscheidung beim Lead – sichtbar, mit seit
+    gruende += [_grund("lead_entscheid", p["seit"], bezug=p["grund"], aid=p["id"]) for p in stillstand.beim_lead(con, pid)]
     return {"aktiv": plaetze > 0, "gruende": gruende}

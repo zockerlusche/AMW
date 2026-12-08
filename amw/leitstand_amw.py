@@ -112,6 +112,9 @@ def satz(art, text, aid):
     if art == "waechter":
         t = text or ""
         grund = re.split(r"Regel \d+: ", t, maxsplit=1)[-1].split(" – ")[0][:60]
+        if re.search(r"Regel 7: ", t):                     # A2671 (B3010): auch alte Einträge („Wartungsmodus aktiv“) mit dem neuen Namen
+            from . import waechter
+            grund = waechter.REGELN[7]
         bis = t.split("Pause bis ")[1][:16] if "Pause bis " in t else ""
         return "waechter", "waechter_bis" if bis else "waechter", {"wer": t.split(" nicht gestartet")[0], "grund": grund,
                                                                    "bis": (bis.replace(" ", "T") + ":00Z") if len(bis) == 16 else ""}

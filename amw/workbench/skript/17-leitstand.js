@@ -65,6 +65,7 @@ function lsWarnungen(d, s) {
     else if (a.zustand === "aktiv" && a.hook_fehlt && a.in_arbeit) w.push({ text: `${a.kennung} ${t("lst_hook_fehlt")}`, an: a.kennung });   /* A2658 */
   }
   for (const g of (s?.warten?.gruende || []).filter(g => g.art === "fehlserie")) w.push(t("lst_w_fehlserie", { x: g.bis ? zeit(g.bis) : "–" }));
+  for (const g of (s?.warten?.gruende || []).filter(g => g.art === "lead_entscheid")) w.push(t("lst_w_lead", { a: "A" + g.aid, x: zeit(g.seit) }));   /* A2671 */
   /* A2374 (F5430 A): was früher eine Kachel war, steht nur noch bei Störung hier – als Wert */
   const y = s?.sync, v = s?.version, r = d.rechner || {}, e = d.eck || {};
   if (y && y.zustand === "fehler") w.push(t("lst_w_sync_fehler", { x: zeit(y.fehler_seit_utc) }));
@@ -484,6 +485,7 @@ function lsPaketZustand(p, a) {
   if (lf) return t(lf.status === "laeuft" ? "lt_s_testlauf" : "lt_s_wartet_test");          /* A2433 Punkt 3: ohne L-Nummer */
   if (p.wartet_mensch) return p.wartet_frage ? el("a", { class: "verweis", onclick: () => lsFrageOeffnen(p.wartet_frage) }, t("lp_wartet_dich"))   /* A2420 */
     : t("lp_wartet_dich");
+  if (p.beim_lead) return t(p.beim_lead.selbst ? "lp_selbst_lead" : "lp_beim_lead", { a: p.beim_lead.a, x: zeit(p.beim_lead.seit) });   /* A2671: es selbst oder sein Vorgänger liegt beim Lead */
   if (p.gesperrt) return p.gesperrt.bis ? t("lp_gesperrt_bis", { n: p.gesperrt.regel, x: lsUhr(p.gesperrt.bis) }) : t("lp_gesperrt", { n: p.gesperrt.regel });   /* A2217: Wächter */
   if (p.wartet_grund) return /^A\d+$/.test(p.wartet_grund) ? t("lp_nach", { a: p.wartet_grund }) : t("lst_wartet_auf", { x: lsWorauf([p.wartet_grund]) });
   return p.wer && p.wer !== "Headless" ? t("lst_wartet_auf", { x: p.wer }) : t("lp_naechster");   /* sein Agent ist noch beschäftigt */

@@ -606,7 +606,7 @@ def _regel_7_8(con, pid):
     """P272 (2): vor dem Nachbesserungslauf (E5) gelten Wartungsmodus und Wochenlimit wie bei jedem Start."""
     from . import waechter
     if waechter.zustand()["wartung"]:
-        return 7, waechter.REGELN[7]
+        return 7, f"{waechter.REGELN[7]} – Auslieferung läuft"
     if waechter.live_wartet():                                     # A2467 Punkt 13: grüne Pakete gehen vor
         return 7, waechter.LIVE_WARTET
     from . import limithalt

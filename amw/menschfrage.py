@@ -226,5 +226,10 @@ def _ablehnung(con, pid, option, daten):
     return f"Ablehnung #{daten.get('nachricht')}: {text}"
 
 
+def _leerlauf(con, pid, option, daten):
+    from . import ueberwachung                     # A2672 Stufe 3: nichts läuft, der Lead hat nicht angestoßen
+    return ueberwachung.leerlauf_beantwortet(con, pid, option, daten)
+
+
 HANDLUNGEN = {PLANER_GRENZE: _planer_grenze, WOCHENLIMIT: _wochenlimit, BILDSCHIRM: _bildschirm, EINRICHTUNG: _einrichtung,
-              ABLEHNUNG: _ablehnung}
+              ABLEHNUNG: _ablehnung, "leerlauf": _leerlauf}

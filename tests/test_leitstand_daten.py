@@ -345,7 +345,7 @@ class AlsNaechstes(Grund):
         je = {p["titel"]: p for x in g for p in x["pakete"]}
         self.assertEqual(je["Headless jetzt"], {"titel": "Headless jetzt", "nummer": f"A{c}", "wer": "Headless", "dauer_min": 60, "wartet_auf": None,
                                              "wartet_mensch": False, "wartet_grund": None, "gesperrt": None,
-                                             "wartet_frage": None})
+                                             "wartet_frage": None, "beim_lead": None})        # A2671: Vorgänger beim Lead
         self.assertEqual((je["CC2 jetzt"]["wer"], je["Frei"]["wer"]), ("CC2", None))
 
     def test_hoechstens_acht_gruppen(self):

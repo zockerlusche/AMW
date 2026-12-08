@@ -23,6 +23,7 @@ Text in Menschensprache; die Nummer (A12, L3, Version) steht nur im Feld nummer,
 """
 import datetime
 import json
+import re
 
 from . import arbeitsliste, db, einmal, kern, paketliste, planung, stand, verlauf_quellen, waechter, zeitplan
 
@@ -32,7 +33,7 @@ GRUPPEN = 8                      # so viele Startzeiten in als_naechstes
 LAEUFE = 300                     # Durchläufe der Prognose, wie überall bei Anzeigen
 HEADLESS = "Headless"
 # Regel des Wächters → ein Wort, warum ein Paket nicht startete
-WARUM = {1: "unvollständig", 2: "Dateikonflikt", 3: "Grafikkarte", 4: "belegt", 5: "geschützt", 6: "Abnahmebefehl", 7: "Wartung", 8: "Wochenlimit",
+WARUM = {1: "unvollständig", 2: "Dateikonflikt", 3: "Grafikkarte", 4: "belegt", 5: "geschützt", 6: "Abnahmebefehl", 7: "Live", 8: "Wochenlimit",
          9: "Pause", 10: "Einrichtung", 11: "Versionsprüfung", 12: "ausgeschaltet", 13: "Anbieter", 14: "Anbieterprüfung",
          15: "Konzeptänderung", 16: "nacheinander", 17: "Ausfall", 18: "Platte"}      # 17: A2289 Anmeldung, Netz oder Limit; 18: A2280
 WARUM_SONST = "gesperrt"
@@ -394,14 +395,45 @@ def _bereit(con, pid, plan):
                 frage.setdefault(r["aufgabe_id"], r["frage_id"])
         elif r["art"] != "frage":                        # eine Frage an einen Agenten nennt der Agent selbst
             grund.setdefault(r["aufgabe_id"], _grund_kurz(r["bezug"]))
-    pause = waechter.zustand()["pause"] or {}
+    z = waechter.zustand()
+    pause = z["pause"] or {}
+    # A2671: Regel 7 (Live/Auslieferung) und 9/17 (Pause) gelten für alle – sind sie vorbei, ist ein alter Eintrag kein Sperrgrund mehr
+    vorbei = ({7} if not (z["wartung"] or waechter.live_wartet()) else set()) | ({9, 17} if not z["pause"] else set())
     gesperrt = {}
     for a, text in letzt.items():
         if m := paketliste._REGEL.match(text or ""):
             regel = int(m.group(1))
+            if regel in vorbei:
+                continue
             gesperrt[a] = {"regel": regel, "bis": pause.get("bis") if regel == 9 else None}
-    return {a: (a in mensch, None if a in mensch else grund.get(a), None if a in mensch or a in grund else gesperrt.get(a), frage.get(a))
+    lead = _vor_beim_lead(con, pid, aktiv)
+    return {a: (a in mensch, None if a in mensch else grund.get(a), None if a in mensch or a in grund else gesperrt.get(a), frage.get(a),
+                None if a in mensch else lead.get(a))
             for a in aktiv}
+
+
+def _vor_beim_lead(con, pid, ids):
+    """A2671: {Aufgabe: {"a": "A<n>", "seit"}} – ein offener Vorgänger (Abhängigkeit oder Wartegrund „A<n>“) liegt beim Lead. Eine Abfrage,
+    wenn nichts beim Lead liegt; sonst eine weitere für die Wartegründe."""
+    from . import stillstand
+    lead = {p["id"]: p["seit"] for p in stillstand.beim_lead(con, pid)}
+    if not lead or not ids:
+        return {}
+    vor = {a: list(planung.offene_vorgaenger(con, a)) for a in ids}
+    for r in con.execute(f"SELECT aufgabe_id, bezug FROM wartegrund WHERE aufgabe_id IN ({','.join('?' * len(ids))}) AND erledigt_utc IS NULL"
+                         " AND art = 'aufgabe'", list(ids)):
+        m = re.fullmatch(r"A(\d+)", r["bezug"] or "")
+        if m:
+            vor[r["aufgabe_id"]].append(int(m.group(1)))
+    aus = {}
+    for a, liste in vor.items():
+        if a in lead:                                    # das Paket selbst liegt beim Lead
+            aus[a] = {"a": f"A{a}", "seit": lead[a], "selbst": True}
+            continue
+        v = next((v for v in liste if v in lead), None)
+        if v is not None:
+            aus[a] = {"a": f"A{v}", "seit": lead[v]}
+    return aus
 
 
 def _grund_kurz(bezug):
@@ -419,7 +451,7 @@ def _als_naechstes(plan, headless, mensch, bereit):
              "pakete": [{"titel": x["titel"], "nummer": f"A{x['aid']}", "wer": HEADLESS if x["art"] == "headless" else _wer(x["agent"], mensch),
                          "dauer_min": x["dauer_min"], "wartet_auf": x["wartet_auf"],
                          "wartet_mensch": bereit[x["aid"]][0], "wartet_grund": bereit[x["aid"]][1], "gesperrt": bereit[x["aid"]][2],
-                         "wartet_frage": bereit[x["aid"]][3]}
+                         "wartet_frage": bereit[x["aid"]][3], "beim_lead": bereit[x["aid"]][4]}
                         for x in gruppen[g]]}
             for g in sorted(gruppen)[:GRUPPEN]]
 

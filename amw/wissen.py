@@ -7,7 +7,7 @@ import json
 import math
 import re
 
-from . import db, kern
+from . import db, kern, rechte
 
 
 def _nur_lead(con, pid, von, was, co=False):
@@ -180,10 +180,22 @@ def einstufen(con, pid, von, aid, einstufung):
     if einstufung not in ("aktiv", "keine_prio", "geparkt", "pool"):
         raise kern.AmwFehler("Einstufung ist aktiv, keine_prio, geparkt oder pool")
     with db.schreiben(con):
-        kern._aufgabe_fuer_aenderung(con, pid, von, aid)
+        a = kern._aufgabe_fuer_aenderung(con, pid, von, aid)
+        # A2672: der gelöste Bearbeiter gibt fremden Agenten kein Recht
+        if a["einstufung"] == "geparkt" and not a["agent"] and a["geparkt_von"] and a["geparkt_von"] != von and not rechte.lenkt(con, pid, von):
+            raise kern.AmwFehler(f"A{aid} hat {a['geparkt_von']} geparkt – nur er, der Lead oder der Co-Entwickler nimmt es wieder auf")
         if einstufung == "geparkt":
             con.execute("UPDATE aufgabe SET einstufung = 'geparkt', geparkt_utc = ?, geparkt_von = ? WHERE id = ?",
                         (db.jetzt(), von, aid))
+            # A2672 Punkt 11: ein geparktes Paket hält keinen Agenten fest – der Bearbeiter wird gelöst (läuft → wartet; ein
+            # p-Paket behält seinen Zustand, den führt der Automat)
+            r = con.execute("SELECT a.agent, a.status, k.art FROM aufgabe a LEFT JOIN paket k ON k.aufgabe_id = a.id WHERE a.id = ?",
+                            (aid,)).fetchone()
+            if r and r["agent"] and r["agent"] != kern.ENTWICKLER and r["art"] != "p":   # der Mensch ist kein Agent, den es hält
+                con.execute("UPDATE aufgabe SET agent = NULL, status = CASE WHEN status = 'laeuft' THEN 'wartet' ELSE status END,"
+                            " geaendert_utc = ? WHERE id = ?", (db.jetzt(), aid))
+                db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=von, art="geparkt_geloest", aufgabe_id=aid,
+                             text=f"{r['agent']} gelöst (war {r['status']})")
         else:
             con.execute("UPDATE aufgabe SET einstufung = ? WHERE id = ?", (einstufung, aid))
 
