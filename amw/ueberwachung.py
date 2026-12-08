@@ -271,18 +271,27 @@ def leerlauf_sperre(con, pid):
 def leerlauf_lage(con, pid):
     """{"laeuft": [A…], "offen": [{"id", "titel", "status", "agent", "zustand"}], "beim_menschen": [A…]} – laufende und offene Pakete
     in aktiven Meilensteinen. A2702: was nur noch auf den Menschen wartet (offener Wartegrund an den Entwickler) oder einem Chat-Agenten
-    gehört bzw. auf ihn wartet, zählt nicht als offen, sondern unter beim_menschen – das stößt kein Agent an."""
+    gehört bzw. auf ihn wartet, zählt nicht als offen, sondern unter beim_menschen – das stößt kein Agent an. A2722: wer auf seinen eigenen
+    laufenden Lauf wartet, steht unter laeuft; Nachfolger, die nur an laufenden Paketen hängen, unter folgt."""
     from . import arbeitspaket, wartegrund
     laeuft = [r[0] for r in con.execute(
         "SELECT a.id FROM aufgabe a LEFT JOIN paket k ON k.aufgabe_id = a.id WHERE a.projekt_id = ? AND (a.status = 'laeuft'"
         f" OR (k.art = 'p' AND k.zustand IN ({','.join('?' * len(arbeitspaket.ARBEITET_P))})))", (pid, *arbeitspaket.ARBEITET_P))]
+    # A2722: wartet ein Paket auf seinen eigenen Lauf (offener Grund L…, Lauf angemeldet oder laufend), läuft es – eine Abfrage für alle
+    laeuft += [r[0] for r in con.execute(
+        "SELECT DISTINCT w.aufgabe_id FROM wartegrund w JOIN lauf l ON l.id = CAST(substr(w.bezug, 2) AS INTEGER) WHERE w.projekt_id = ?"
+        " AND w.art = 'lauf' AND w.erledigt_utc IS NULL AND l.status IN ('angemeldet', 'laeuft')", (pid,)) if r[0] not in laeuft]
     offen = [dict(r) for r in con.execute(
         "SELECT a.id, a.titel, a.status, a.agent, k.zustand FROM aufgabe a JOIN bogen b ON b.id = a.bogen_id"
         " LEFT JOIN paket k ON k.aufgabe_id = a.id WHERE a.projekt_id = ? AND b.status = 'aktiv' AND a.einstufung = 'aktiv'"
         " AND a.status IN ('wartet', 'blockiert') ORDER BY a.id", (pid,))]
     chat = wartegrund.chat_agenten(con, pid)
     mensch = [a["id"] for a in offen if a["agent"] in chat or wartegrund.beim_menschen(con, pid, a["id"], chat)]
-    return {"laeuft": laeuft, "offen": [a for a in offen if a["id"] not in mensch], "beim_menschen": mensch}
+    offen = [a for a in offen if a["id"] not in mensch and a["id"] not in laeuft]
+    # A2722: ein Nachfolger, dessen offene Gründe nur Pakete sind, die gerade laufen, ist kein Leerlauf
+    folgt = [a["id"] for a in offen if (g := wartegrund.offene(con, a["id"])) and all(
+        x["art"] == "aufgabe" and str(x["bezug"])[1:].isdigit() and int(str(x["bezug"])[1:]) in laeuft for x in g)]
+    return {"laeuft": laeuft, "offen": [a for a in offen if a["id"] not in folgt], "beim_menschen": mensch, "folgt": folgt}
 
 
 def _leerlauf_letzt(con, pid):
