@@ -39,6 +39,9 @@ Bei Aufträgen, Fragen, Antworten, Freigaben, Prüfbitten und Meldungen – nie 
 ### Und wenn der Lead nicht reagiert?
 Hat der Lead eine Benachrichtigung bekommen, die Nachricht nach 10 Minuten aber nicht gelesen und seitdem nichts geschrieben, weckt die AMW ihn einmal nach – höchstens einmal je Nachricht. Bittet ein Agent den Lead um etwas (Merge-OK, prüfen, freigeben, entscheiden), muss er das als Frage schicken; als Info lehnt die AMW es ab, weil eine Info nicht weckt.
 
+### Was, wenn der Empfänger einen Auftrag gar nicht ausführen darf?
+Nennt ein Auftrag einen amw-Befehl mit Nummer oder Agent – etwa `paket zustand 12 startklar`, `freigabe merge A12` oder `agent starten CC1` –, prüft die AMW vorher, ob der Empfänger das darf. Darf er es nicht, nimmt sie den Auftrag nicht an und sagt dir sofort, wer es darf. Darf es nur der Mensch, steht die passende Frage mit Knopf gleich dabei. Freier Text ohne Befehl wird nicht geprüft.
+
 ### Wer erfährt, dass ein Stand freigegeben werden kann?
 Endet ein Gesamtlauf grün auf genau dem Stand, den der Prüfer grün gegeben hat, meldet die AMW dem Prüfer von selbst „freigabereif“ mit dem fertigen Befehl für das Merge-OK. Ist der Gesamtlauf rot, erfahren es Prüfer und Bauer.
 

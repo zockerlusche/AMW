@@ -39,6 +39,9 @@ For orders, questions, answers, approvals, review requests and reports – never
 ### And if the lead does not react?
 If the lead got a notification but has not read the message after 10 minutes and has written nothing since, the AMW wakes them once more – at most once per message. If an agent asks the lead for something (merge OK, review, approval, decision), it has to send it as a question; as an info the AMW refuses it, because an info does not wake.
 
+### What if the recipient is not allowed to carry out an order?
+If an order names an amw command with a number or an agent – such as `paket zustand 12 startklar`, `freigabe merge A12` or `agent starten CC1` –, the AMW first checks whether the recipient may do it. If not, it does not accept the order and tells you right away who may. If only the human may, the matching question with a button comes with it. Free text without a command is not checked.
+
 ### Who learns that a state can be approved?
 If a full test run ends green on exactly the state the reviewer marked green, the AMW tells the reviewer “freigabereif” by itself, with the ready command for the merge OK. If the full run is red, reviewer and builder are told.
 

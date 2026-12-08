@@ -3,6 +3,7 @@ nur der Mensch bzw. Lead oder Mensch umstellen. Jede Rechte-Entscheidung läuft 
 Funktionen auf, statt selbst mit ENTWICKLER zu vergleichen (tests/test_sperrliste.py, Gegenrichtung). Gesperrt (abnahme.GESPERRT).
 Wie in kern.py: die Prüfungen schützen vor Versehen, nicht vor Absicht – Agenten laufen unter dem Benutzer des Entwicklers."""
 import json
+import re
 
 from . import db
 
@@ -103,6 +104,54 @@ def nur_mensch_lockern(von, schluessel, neu, alt, vorgabe):
         return (f"{schluessel}: lockern (höher, 0 = keine Grenze oder leer über der Vorgabe) stellt nur der Mensch"
                 " (Workbench › Einstellungen oder --von Entwickler) – senken darf der Lead")
     return None
+
+
+# A2673 (Marcel 08.12. 05:40, TH157): „Darf ich nicht“ ist eine Warnung – ein Auftrag, der einen dieser Befehle nennt, geht nur an
+# jemanden, der ihn ausführen darf (kern.posten). Nur erkennbare Befehle mit Nummer bzw. Kennung (<nr> zählt als Nummer), kein Raten in
+# freiem Text. Wer darf: wie in den Befehlen selbst (arbeitspaket.zustand_setzen, cli.cmd_paket/cmd_agent/cmd_freigabe, betrieb).
+_NR = r"\s+(?:A?\d+|<\w+>)"
+AUFTRAG_BEFEHLE = (
+    ("paket zustand", re.compile(r"\bpaket\s+zustand" + _NR, re.I), "lead"),
+    ("paket starten", re.compile(r"\bpaket\s+starten" + _NR, re.I), "lead"),
+    ("paket annehmen", re.compile(r"\bpaket\s+annehmen" + _NR, re.I), "lead"),
+    ("paket buendeln", re.compile(r"\bpaket\s+buendeln(?:" + _NR + r"|\s+--alle)", re.I), "lead"),
+    ("paket ausliefern-buendel", re.compile(r"\bpaket\s+ausliefern-buendel\b", re.I), "mensch"),
+    ("freigabe merge", re.compile(r"\bfreigabe\s+merge\s+A?(\d+)", re.I), "merge"),
+    ("freigabe fix", re.compile(r"\bfreigabe\s+fix" + _NR, re.I), "fix"),
+    ("agent starten", re.compile(r"\bagent\s+starten\s+[\w-]+", re.I), "mensch"),
+    ("agent beenden", re.compile(r"\bagent\s+beenden\s+([\w-]+)", re.I), "beenden"),
+    ("agent alle-beenden", re.compile(r"\bagent\s+alle-beenden\b", re.I), "mensch"),
+    ("agent entfernen", re.compile(r"\bagent\s+entfernen\s+[\w-]+", re.I), "mensch"),
+)
+WER = {"lead": "Lead, Mensch", "mensch": "Mensch", "merge": "Lead, Mensch, Prüfer der grünen Prüfung", "fix": "Mensch, Lead",
+       "beenden": "Mensch"}
+
+
+def _darf(con, pid, kennung, recht, m):
+    if recht == "lead":
+        return ist_lead(con, pid, kennung)
+    if recht == "fix":
+        return ist_lead(con, pid, kennung) or ist_co(con, pid, kennung)
+    if recht == "merge":                             # betrieb._pruefer_recht: Prüfer der jüngsten Prüfung, wenn sie grün ist
+        p = con.execute("SELECT pruefer, ergebnis FROM pruefung WHERE projekt_id = ? AND aufgabe_id = ? ORDER BY id DESC LIMIT 1",
+                        (pid, int(m.group(1)))).fetchone()
+        return ist_lead(con, pid, kennung) or bool(p) and p["pruefer"] == kennung and p["ergebnis"] == "gruen"
+    if recht == "beenden":                           # die eigene Sitzung beendet jeder selbst, andere nur der Mensch
+        return m.group(1).casefold() == kennung.casefold()
+    return False                                     # mensch
+
+
+def auftrag_verboten(con, pid, kennung, text):
+    """A2673: [(Befehl, wer darf, nur der Mensch?)] für die erkennbaren Befehle im Text, die kennung nicht ausführen darf; der Mensch darf
+    alles. Leer = in Ordnung."""
+    if ist_mensch(kennung):
+        return []
+    aus = []
+    for name, muster, recht in AUFTRAG_BEFEHLE:
+        m = muster.search(text or "")
+        if m and not _darf(con, pid, kennung, recht, m):
+            aus.append((name, WER[recht], WER[recht] == "Mensch"))
+    return aus
 
 
 def lead_statt_mensch(von, schluessel, neu, alt):

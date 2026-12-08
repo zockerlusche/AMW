@@ -1357,6 +1357,25 @@ def bitte_als_info_pruefen(con, pid, an, kurz, text, aufgabe_id, von=None):
             raise AmwFehler(f"Bitte um Handlung → {hilfe} – A{aufgabe_id} wartet auf {n}; eine info weckt nicht")
 
 
+def auftrag_rechte_pruefen(con, pid, von, an, kurz, text, aufgabe_id):
+    """A2673 (Marcel 08.12. 05:40: „Wenn ein Agent etwas nicht darf, ist etwas schiefgegangen … eigentlich darf es gar nicht so weit
+    kommen“): ein Auftrag, der einen amw-Befehl nennt, den ein Empfänger nicht darf (rechte.auftrag_verboten), wird nicht angenommen –
+    der Absender erfährt sofort, wer es darf; darf es nur der Mensch, steht die Frage mit Knopf gleich dabei."""
+    namen = [n for n in dict.fromkeys(empfaenger(con, pid, an or "", von, aufgabe_id)) if n != von]
+    inhalt = f"{kurz or ''}\n{text or ''}"
+    for n in namen:
+        verboten = rechte.auftrag_verboten(con, pid, n, inhalt)
+        if verboten:
+            befehl, wer, nur_mensch = verboten[0]
+            satz = f"Auftrag nicht angenommen: {n} darf „{befehl}“ nicht – darf: {wer}"
+            if nur_mensch:
+                satz += (f". Frage mit Knopf: amw frage neu --an entwickler --kurz „{befehl} …?“ --option A=ja --option B=nein"
+                         " --empfehlung A --grund …")
+            elif not ist_lead(con, pid, von):
+                satz += f". An den Lead: amw posten --an lead --art auftrag --kurz „{befehl} …“"
+            raise AmwFehler(satz)
+
+
 def _nur_lead_umleiten(con, pid, von, an, art, kurz, hinweise):
     """A2021 (Marcel 23.11. 20:28 „Nur noch der Teamleiter fragt“): schreibt ein Agent (nicht Lead, nicht Co-Entwickler) eine
     Frage oder einen Auftrag an den Menschen, geht sie an den Lead; der Absender erfährt es. info/antwort an den Menschen
@@ -1402,6 +1421,8 @@ def posten(con, pid, von, an, art, kurz, text=None, antwort_auf=None, aufgabe_id
         aufgabe_id = int(bezug[1:])
     if art == "info" and not rechte.amw_oder_mensch(von):
         bitte_als_info_pruefen(con, pid, an, kurz, text, aufgabe_id, von=von)
+    if art == "auftrag" and von != rechte.AMW:          # A2673: Rechte vorab
+        auftrag_rechte_pruefen(con, pid, von, an, kurz, text, aufgabe_id)
     with db.schreiben(con):
         a = None
         if aufgabe_id and von != "AMW":
