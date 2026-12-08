@@ -422,9 +422,9 @@ class Seite(Rundgang):
 
     def test_vorbehalt_ueber_dem_knopf_mit_rueckfrage(self):
         text = self.auf()
-        for teil in ("erfüllt – app/login.py, Funktion login", "kein Gesamttest eingestellt – Projekt-Einstellung", "1 Paket: Commit gefunden, liegt aber nicht auf main", "Der Ausfall des Firmenkontos"):
+        for teil in ("erfüllt – app/login.py, Funktion login", "ohne Gesamttest", "1 Paket: Commit gefunden, liegt aber nicht auf main", "Der Ausfall des Firmenkontos"):
             self.assertIn(teil, text)
-        self.assertEqual(text.count("kein Gesamttest eingestellt"), 1)
+        self.assertEqual(text.count("ohne Gesamttest"), 1)                                   # A2573: Wert statt Satz
         self.assertFalse(self.tab.js("document.querySelector('.pjw-vorbehalte').classList.contains('ruhig')"))
         knopf = "[...document.querySelectorAll('.pjw-ansicht button')].find(b => b.textContent === t('pjw_trotzdem'))"
         self.assertTrue(self.tab.js(f"!!{knopf} && {knopf}.getBoundingClientRect().top > document.querySelector('.pjw-vorbehalte').getBoundingClientRect().bottom"))
@@ -491,7 +491,7 @@ class SeiteNichtPruefbar(Seite):
 
     def test_vorbehalt_ueber_dem_knopf_mit_rueckfrage(self):
         text = self.auf()
-        for teil in ("nicht prüfbar – 1 Paket ohne gefundenen Commit", "Nicht prüfbar, der Lead klärt die Belege."):
+        for teil in ("nicht prüfbar – 1 Paket ohne gefundenen Commit", "nicht prüfbar · beim Lead"):   # A2573: Wert statt Satz
             self.assertIn(teil, text)
         self.assertNotIn("wartet auf dich", text)                                           # zuerst der Lead (B2938)
         self.assertTrue(self.tab.js("document.querySelector('.pjw-vorbehalte').classList.contains('ruhig')"))     # Farbe nur, wenn der Mensch dran ist

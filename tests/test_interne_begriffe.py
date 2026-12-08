@@ -82,11 +82,18 @@ AUSNAHMEN = {
     ("de", "ae_vorschlag_nichts"): "Antwort auf den Knopf „Vorschlag aus der Datenbank“, mit Grund ({x})",
     ("en", "ae_vorschlag_nichts"): "Antwort auf den Knopf „Vorschlag aus der Datenbank“, mit Grund ({x})",
     ("en", "e_web_ohne"): "Folge einer Einstellung (ohne Online-Speicher keine Online-Seite), kein leerer Zustand; deutsch kein Treffer",
+    # A2573: Antworten auf etwas, das du selbst anstößt – ohne sie bliebe offen, ob es geklappt hat
+    ("de", "nichts_gefunden"): "Antwort auf deine Suche bzw. deinen Filter",
+    ("en", "nichts_gefunden"): "Antwort auf deine Suche bzw. deinen Filter",
+    ("de", "pl_check_ok"): "Ergebnis des Knopfs „Lücken prüfen“",
+    ("en", "pl_check_ok"): "Ergebnis des Knopfs „Lücken prüfen“",
+    ("de", "dk_nichts_geaendert"): "Meldung nach „Speichern“ ohne Änderung am Dokument",
+    ("en", "dk_nichts_geaendert"): "Meldung nach „Speichern“ ohne Änderung am Dokument",
+    ("de", "ls_sichern_keiner"): "Ergebnis des Knopfs „Sitzungen sichern“",
 }
 
 # Sperrklinke: heutige Treffer → Paket, das sie behebt. Nur streichen, nie ergänzen.
 BUENDEL = "M27 A2514–A2516"                             # Bündel-Begriffe und L-Nummern
-LEERSAETZE = "A2573"
 _BEGRIFFE_HEUTE = [                                     # in de und en dieselben Schlüssel
     "amw_g_buendel", "amw_mr_faeden_wort", "amw_rn_angestossen",
     "amw_rn_nichts", "amw_rn_wartet", "amw_rn_zusammengesetzt", "amw_s_angestossen", "amw_s_angestossen0", "amw_s_freigabe",
@@ -103,37 +110,8 @@ BEKANNT = {
         "de": set(_BEGRIFFE_HEUTE),
         "en": set(_BEGRIFFE_HEUTE),
     },
-    "leersatz": {                                       # LEERSAETZE
-        "de": {
-            "ae_keiner", "anl_leer", "ba_h_ungewaehlt", "bn_keine", "bt2_keine_sicherung", "bt2_noch_keine", "bt2_steht_h",
-            "bt_p_leer", "dk_kein_gespraech", "dk_leer", "dk_nichts_geaendert", "e_mcp_fehlt", "e_noch_keine", "e_token_neu",
-            "f_keine_erledigt", "fd_empf_keine", "fd_nichts", "k_aufwand_leer", "k_zustand_leer", "kein_abgleich",
-            "keine_releases", "keine_sitzung", "ki_keine_auftraege", "kz_keine", "kz_nichts_laeuft", "la_leer", "li_leer",
-            "ls_sichern_keiner", "lst_kz_kosten_keine", "lst_leer_neu", "lst_protokoll_leer", "lsw_keine_plaetze",
-            "lsw_nichts", "nichts_gefunden", "nichts_offen", "nr_leer", "nr_leer_offen", "nr_zu_leer", "p_leer",
-            "pjw_a_leer", "pjw_f_leer", "pjw_g_bestand", "pjw_g_bestand1", "pjw_g_leer", "pjw_k_leer_wege", "pjw_nichts",
-            "pjw_rf_leer", "pjw_v_leer", "pk_leer", "pk_ml_leer", "pl_check_ok", "pl_keine_boegen", "pl_keine_schritte",
-            "pm_keine_themen", "pm_leer", "rd_leer", "rh_leer", "sb_keine_sitzung", "sb_nie", "sgw_noch_keiner",
-            "sgw_ohne_schluessel", "tc_leer", "th2_leer", "th2_ohne_text", "th_keine_zf", "verbrauch_leer", "vl_leer",
-            "vt_k_keine", "vt_leer", "ws_leer_beschluesse", "ws_leer_regeln", "ws_leer_wortlaut",
-        },
-        "en": {
-            "ae_keiner", "bn_keine", "bt2_keine_sicherung", "bt2_noch_keine", "bt2_steht_h", "bt_p_leer",
-            "dk_kein_gespraech", "dk_leer", "dk_nichts_geaendert", "e_mcp_fehlt", "e_noch_keine", "e_token_neu",
-            "egr_ag_nichts_laeuft", "f_keine_erledigt", "fd_nichts", "g_leer", "k_aufwand_leer", "k_zustand_leer",
-            "keine_releases", "keine_sitzung", "ki_keine_auftraege", "kz_keine", "kz_nichts_laeuft", "la_leer", "li_leer",
-            "lst_frei_paket", "lst_kz_kosten_keine", "lst_leer_neu", "lst_nichts_laeuft", "lst_ohne_prognose",
-            "lst_protokoll_leer", "lsw_keine_plaetze", "nichts_gefunden", "nichts_offen", "nr_leer", "nr_leer_offen",
-            "p_leer", "pjw_a_leer", "pjw_f_leer", "pjw_f_ohne_plan", "pjw_f_ohne_plan_lang", "pjw_g_bestand",
-            "pjw_g_bestand1", "pjw_g_leer", "pjw_k_leer_wege", "pjw_nichts", "pjw_ohne_agent", "pjw_rf_leer",
-            "pjw_test_kein", "pjw_v_leer", "pjw_vb_kein_gesamttest", "pjw_vb_kein_gesamttest1", "pk_ml_leer", "pl_check_ok",
-            "pl_keine_boegen", "pl_keine_schritte", "pm_leer", "rd_leer", "rh_leer", "sb_fehlt", "sb_keine_sitzung",
-            "sb_nie", "sgw_ohne_schluessel", "tc_leer", "th2_leer", "th2_ohne_text", "th_keine_zf", "ue_ohne_prognose",
-            "verbrauch_leer", "vl_leer", "vt_k_keine", "vt_leer", "ws_leer_beschluesse", "ws_leer_wortlaut",
-        },
-    },
 }
-PAKET = {"begriffe": BUENDEL, "leersatz": LEERSAETZE}
+PAKET = {"begriffe": BUENDEL}
 
 
 def texte(sprache):
@@ -180,7 +158,7 @@ class InterneBegriffe(unittest.TestCase):
                 self.assertEqual(weg, [], "behoben – bitte aus BEKANNT streichen")
 
     def test_bekannt_hat_ein_paket(self):
-        self.assertEqual(set(BEKANNT), set(PAKET))      # „0 von 0“ hat keine Sperrklinke: muss heute schon leer sein
+        self.assertEqual(set(BEKANNT), set(PAKET))      # „0 von 0“ und Leersätze (A2573) ohne Sperrklinke: müssen leer sein
         for regel, je in BEKANNT.items():
             self.assertLessEqual(set(je), set(SPRACHEN), regel)
             for sprache, schluessel in je.items():      # bekannt und zugleich Ausnahme wäre doppelt

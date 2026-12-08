@@ -114,7 +114,7 @@ class Aufwand(unittest.TestCase):
     def test_texte_de_und_en(self):
         with io.StringIO(workbench.seite()) as f:
             html = f.read()
-        for schluessel in ("k_aufwand_titel", "k_aufwand_median", "k_aufwand_eingestellt", "k_aufwand_laeuft", "k_aufwand_leer",
+        for schluessel in ("k_aufwand_titel", "k_aufwand_median", "k_aufwand_eingestellt", "k_aufwand_laeuft",
                            "k_aufwand_h", "au_verbrauch", "au_verbrauch_x"):
             self.assertEqual(len(re.findall(rf"\b{schluessel}: \"", html)), 2, schluessel)
         self.assertIn("aufwandAbschnitt(d)", html)

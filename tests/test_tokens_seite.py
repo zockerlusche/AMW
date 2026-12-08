@@ -158,9 +158,9 @@ class Seite(Rundgang):
 
     def test_teile_wechseln_und_30_tage(self):
         self.zum_verbrauch()
-        for teil, sel in (("agenten", ".vt-agenten"), ("warten", ".leer, .vt-warten"), ("eignung", ".leer, .vt-eignung"), ("pakete", ".vt-pakete")):
+        for teil, sel in (("agenten", ".vt-agenten"), ("warten", ".leer, .vt-warten"), ("eignung", ".vt-eignung"), ("pakete", ".vt-pakete")):
             self.tab.js(f"document.querySelector('#vt .vt-teile [data-teil={teil}]').click()")
-            self.warten(f"document.querySelector('#vt .vt-teile .an')?.dataset.teil === '{teil}' && document.querySelector('#vt .vt-inhalt').querySelector('{sel}')")
+            self.warten(f"document.querySelector('#vt .vt-teile .an')?.dataset.teil === '{teil}' && (e => e.querySelector('{sel}') || !e.children.length)(document.querySelector('#vt .vt-inhalt'))")   # A2573: leer bleibt leer
         self.tab.js("document.querySelector('.vt-tage [data-tage=\"30\"]').click()")
         self.warten("document.querySelector('.vt-tage .an')?.dataset.tage === '30' && document.querySelector('#vt .vt-teile')")
         self.assertEqual(self.tab.js("zustand.vtTeil"), "pakete")

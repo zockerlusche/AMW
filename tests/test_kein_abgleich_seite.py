@@ -1,5 +1,5 @@
-"""A1998 (D1430 Lücke 1): Online zeigt ein Projekt vor seinem ersten Abgleich den leeren Zustand „Noch kein Abgleich von diesem
-Rechner.“ (EN „No sync from this computer yet.“) – nie die alten Ansichten ohne Projekt-Kennung oder Daten eines anderen
+"""A1998 (D1430 Lücke 1): Online zeigt ein Projekt vor seinem ersten Abgleich den leeren Zustand „kein Abgleich“ (EN „no sync“;
+A2573: Wert statt Satz) – nie die alten Ansichten ohne Projekt-Kennung oder Daten eines anderen
 Projekts. Echtes PHP der Seite, echter Browser (Edge ohne Fenster). Mit AMW_FOTO=<Ordner> legt der Test ein Bild ab
 (Handy, hell)."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
@@ -41,7 +41,7 @@ class KeinAbgleich(rundgang.OnlineRundgang):
         self.groesse("handy")
         self.zu_b("start")
         self.thema("hell")
-        self.sieht("Noch kein Abgleich von diesem Rechner.")
+        self.sieht("kein Abgleich")
         self.assertNotIn(ALT, self.tab.js("document.body.innerText"))
         # P552 (TH156 Regeln 1, 4, 6): ein Status an einem Ort – kein rotes „Dienst nicht erreichbar“ oben
         self.assertEqual(self.tab.js("document.querySelectorAll('#signale .punkt.rot').length"), 0)
@@ -57,7 +57,7 @@ class KeinAbgleich(rundgang.OnlineRundgang):
             self.foto(f"a1998-kein-abgleich-{g}-{t}.png")
         for sicht in ("aufgaben", "fragen"):
             self.zu_b(sicht)
-            self.sieht("Noch kein Abgleich von diesem Rechner.")
+            self.sieht("kein Abgleich")
             self.assertNotIn(ALT, self.tab.js("document.body.innerText"))
 
     def foto(self, name):
@@ -71,7 +71,7 @@ class KeinAbgleich(rundgang.OnlineRundgang):
     def test_echter_ausfall_bleibt_rot(self):
         """Antwortet der Webhoster nicht mit „kein Abgleich“ (Netz, 5xx), bleibt das rote Signal – nur der leere Zustand ist ruhig."""
         self.zu_b("start")
-        self.sieht("Noch kein Abgleich von diesem Rechner.")
+        self.sieht("kein Abgleich")
         self.tab.js("window.fetch = () => Promise.reject(new TypeError('Failed to fetch')); kopfLaden()")
         self.warten("document.querySelectorAll('#signale .punkt.rot').length === 1")
         self.assertIn("Dienst nicht erreichbar", self.tab.js("document.querySelector('#signale').innerText"))
@@ -80,7 +80,7 @@ class KeinAbgleich(rundgang.OnlineRundgang):
         self.zu_b("start", sprache="en")
         self.tab.js("typeof sprache_setzen === 'function' && sprache_setzen('en')")
         self.zu_b("aufgaben", sprache="en")
-        self.sieht("No sync from this computer yet.")
+        self.sieht("no sync")
         self.assertNotIn(ALT, self.tab.js("document.body.innerText"))
 
 

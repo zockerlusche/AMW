@@ -976,7 +976,7 @@ class SeiteUebernahme(Rundgang):
             for schritt in (1, 2):
                 fehler = self.besuchen("projektweg", f"projektweg-uebernahme-{schritt}", bereit="document.querySelector('.pjw-schritt')",
                                        tun=f"zustand.pwSicht = {schritt}; zustand.pwOffen = true; zeige('projektweg', true)",
-                                       danach="document.querySelector('.pjw-ansicht')", g=g, t=th)
+                                       danach="document.querySelector('.pjw-ast.auf')", g=g, t=th)   # A2573: leerer Schritt ohne Inhaltsfläche
                 self.assertEqual(fehler, [], f"{g} {th}")
 
 

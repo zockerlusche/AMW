@@ -362,7 +362,7 @@ class Seite(Rundgang):
 class SeiteMitLead(Seite):
     def test_fehlt_neutral_und_klick(self):
         self.zeigen()
-        self.assertIn("Prüfung fehlt, der Lead holt sie nach.", self.text())
+        self.assertIn("Prüfung fehlt · beim Lead", self.text())          # A2573: Wert statt Satz
         self.assertNotIn("wartet auf dich", self.text())
         self.assertNotIn("dein Ja", self.text())
         self.assertNotIn("wartet auf dich", self.leiste())
@@ -381,7 +381,7 @@ class SeiteMitLead(Seite):
     def test_ging_nicht_neutral_und_klick(self):
         self.ergebnis(fehler="kein JSON: x", ok=False, themen=[])
         self.zeigen()
-        self.assertIn("Prüfung ging nicht, der Lead klärt es.", self.text())
+        self.assertIn("Prüfung ging nicht · beim Lead", self.text())     # A2573: Wert statt Satz
         self.assertNotIn("wartet auf dich", self.text() + self.leiste())
         self.tab.js(self.knopf("pjw_a_erneut") + ".click()")
         self.warten("document.querySelector('.pjw-ab-karte') && document.querySelector('.pjw-ab-karte').dataset.lage === 'laeuft'")
@@ -403,7 +403,7 @@ class SeiteMitLead(Seite):
     def test_laufend_leises_wort_und_englisch(self):
         abschlusslage.schalten(self.con, self.pid, kern.ENTWICKLER, self.m1, True)
         self.zeigen()
-        self.assertIn("laufend – kommt zur Abnahme, wenn der Lead ihn vorlegt", self.text())
+        self.assertIn(" · laufend", self.text())                                            # A2573: Wert statt Satz
         self.assertFalse(self.tab.js("!!document.querySelector('.pjw-ab-karte')"))
         self.assertNotIn("wartet auf dich", self.leiste())
         self.tab.js("zustand.pwSicht = 3; zeige('projektweg', true)")
