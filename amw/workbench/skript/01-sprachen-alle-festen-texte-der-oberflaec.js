@@ -156,11 +156,13 @@ const fehlerSatz = e => e instanceof TypeError && /fetch|network|load failed/i.t
 /* A2680 (Marcel 08.12.: Klicks manchmal nicht angenommen): kein Klick bleibt stumm. Der Knopf des Klicks zeigt, solange seine Anfrage
    läuft, „läuft …“ und ist gesperrt (auch gegen Doppelklick); danach steht seine Aufschrift wieder da und daneben „✓ erledigt“ bzw. der
    Fehler im Klartext. Online übernimmt uebertragung („wird übertragen …“ → „gespeichert“). Mehrere Anfragen eines Klicks zählen
-   zusammen. Der Knopf gilt bis 1,5 s nach dem Klick (danach geschickt = Hintergrund); Abrufe ohne Klick rufen schicken(…, still). */
+   zusammen. Der Knopf gilt nur bei einem frischen Klick (unter 1 s, Lead #43172 (1)); Abrufe ohne Klick rufen schicken(…, still).
+   Steht der Fehler am Knopf, lässt toast() denselben Fehler der Stelle weg (Lead #43172 (2): keine Doppelung). */
 const knopfLage = new WeakMap();
+let amKnopfGezeigt = { text: null, bis: 0 };
 function klickKnopf() {
   const k = letzterKnopf;
-  return k?.isConnected && (Date.now() - letzterKlick < 1500 || knopfLage.get(k)?.n) ? k : null;
+  return k?.isConnected && (Date.now() - letzterKlick < 1000 || knopfLage.get(k)?.n) ? k : null;
 }
 function knopfLaeuft(k) {
   if (!k) return null;
@@ -183,6 +185,7 @@ function knopfFertig(k, fehler, still) {          /* still: online – die Marke
   const m = el("span", { class: "ue-marke knopf-marke " + (fehler ? "rot-text" : "gruen-text"), role: "status" },
     fehler ? t("knopf_fehler", { x: fehler }) : "✓ " + t("knopf_ok"));
   (k.nextElementSibling?.tagName === "BUTTON" ? k.parentElement.lastElementChild : k).after(m);   /* in einer Knopfreihe: unter die Reihe */
+  if (fehler) amKnopfGezeigt = { text: fehler, bis: Date.now() + 2000 };   /* der catch der Stelle toastet gleich danach */
   l.uhr = setTimeout(() => m.remove(), fehler ? 8000 : 4000);
 }
 const fehlerKurz = e => e instanceof TypeError && /fetch|network|load failed/i.test(e.message) ? t("ohne_verbindung") : /^\d*$/.test(String(e.message)) ? t("ging_nicht") : String(e.message);
@@ -260,6 +263,8 @@ function neuLadenLeiste(text = t("neu_laden")) {   // bleibt stehen, bis neu gel
     el("span", {}, text), k));
 }
 function toast(text, fehler, stand) {
+  if (fehler && amKnopfGezeigt.text && Date.now() < amKnopfGezeigt.bis && String(text).includes(amKnopfGezeigt.text)) {   /* A2680: steht schon am Knopf */
+    amKnopfGezeigt = { text: null, bis: 0 }; return; }               /* einmal – ein späterer Fehler ohne Knopf kommt wieder als Toast */
   if (text.includes(t("neu_laden")) && document.getElementById("neu-laden")) return;   // steht schon oben
   /* online: eine Erfolgsmeldung direkt nach dem Absenden wäre verfrüht – der PC hat noch nichts getan; den echten Stand
      („wird übertragen …“ → „gespeichert“ / „nicht gespeichert“) zeigt uebertragung an der Stelle */
