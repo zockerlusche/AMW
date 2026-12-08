@@ -77,10 +77,11 @@ class Kopf(Rundgang):
             self.assertIn("C: 39 GB frei (8,4 %)", w)                                                  # Wert, kein Satz
             self.assertNotIn("wird knapp", w)
 
-    def test_fuer_dich_eigene_seite_ohne_zeile_im_leitstand(self):
+    def test_fuer_dich_eigene_seite_zeile_nur_mit_zahl(self):
         self.groesse("pc")
         self.oeffnen("start", FERTIG)
-        self.assertFalse(self.tab.js("!!document.querySelector('.ls-fuer-zeile')"))                    # A2389 (B2967 Punkt 6): Zeile raus
+        n = int(self.tab.js("zustand.start.fragen_anzahl || 0"))                                      # A2677 (TH179 F5 Punkt 2): Zeile wieder da, bei 0 nicht
+        self.assertEqual(self.tab.js("document.querySelectorAll('.ls-fuer-zeile').length"), 1 if n else 0, n)
         self.assertFalse(self.tab.js("!!document.querySelector('#inhalt #fuer-dich')"))                 # die Einzelheiten nicht im Leitstand
         self.tab.js("document.querySelector('nav a[data-sicht=fuerdich]').click()")                    # der Menüpunkt „Fragen“
         self.warten("document.querySelector('#fuer-dich')", 10)
