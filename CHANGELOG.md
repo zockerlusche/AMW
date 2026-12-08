@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.242.19 – 08.12.2026 · Fertig-Quelle und Prüfquelle „Thema freigegeben“ zählen nur
+- **Behoben:** Fertig-Quelle und Prüfquelle „Thema freigegeben“ zählen nur eine Freigabe nach der Anlage
+
 ## 1.242.18 – 08.12.2026 · Gebündelte Pakete
 - **Behoben:** Abschluss-Ja ist die Freigabe
 - **Behoben:** Fix main: test_leitstand_kopf erwartet noch keine Zeile „Für dich“
