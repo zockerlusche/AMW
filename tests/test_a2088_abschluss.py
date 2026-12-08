@@ -491,15 +491,15 @@ class SeiteNichtPruefbar(Seite):
 
     def test_vorbehalt_ueber_dem_knopf_mit_rueckfrage(self):
         text = self.auf()
-        for teil in ("nicht prüfbar – 1 Paket ohne gefundenen Commit", "nicht prüfbar · beim Lead"):   # A2573: Wert statt Satz
+        for teil in ("nicht prüfbar – 1 Paket ohne gefundenen Commit", "wartet auf den Lead: er reicht noch Nachweise nach – für dich nichts zu tun"):   # A2709
             self.assertIn(teil, text)
         self.assertNotIn("wartet auf dich", text)                                           # zuerst der Lead (B2938)
         self.assertTrue(self.tab.js("document.querySelector('.pjw-vorbehalte').classList.contains('ruhig')"))     # Farbe nur, wenn der Mensch dran ist
         knopf = "[...document.querySelectorAll('.pjw-ansicht button')].find(b => b.textContent === t('pjw_trotzdem'))"
-        self.assertFalse(self.tab.js(f"{knopf}.classList.contains('haupt')"))
+        self.assertFalse(self.tab.js(f"{knopf}.checkVisibility()"))                          # A2709 (B3041): hinter „Trotzdem selbst entscheiden ›“
         self.assertTrue(self.tab.js(f"!!{knopf}"))                                          # verboten ist es dem Menschen nicht
         self.tab.js(f"{knopf}.click()")
-        self.assertIn("nicht prüfbar, Belege fehlen", self.rueckfrage(False))
+        self.assertIn("Nachweise fehlen noch", self.rueckfrage(False))                      # A2709: Klartext
         # A2408 (B30): die Planansicht „Meilensteine“ entfällt – derselbe Zweck im Baum: der Vorbehalt steht im Schritt Abschluss über dem Knopf
         self.assertTrue(self.tab.js("(v => !!v && !!v.closest('.pjw-ast[data-schritt=abschluss]') && !!(v.compareDocumentPosition("
                                     f"{knopf}) & Node.DOCUMENT_POSITION_FOLLOWING))(document.querySelector('.pjw-vorbehalte'))"))

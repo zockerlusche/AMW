@@ -362,26 +362,29 @@ class Seite(Rundgang):
 class SeiteMitLead(Seite):
     def test_fehlt_neutral_und_klick(self):
         self.zeigen()
-        self.assertIn("Prüfung fehlt · beim Lead", self.text())          # A2573: Wert statt Satz
+        self.assertIn("wartet auf den Lead: er lässt die Prüfung laufen – für dich nichts zu tun", self.text())   # A2709 (B3041): Klartext
         self.assertNotIn("wartet auf dich", self.text())
         self.assertNotIn("dein Ja", self.text())
         self.assertNotIn("wartet auf dich", self.leiste())
-        self.assertIn("Prüfung fehlt", self.leiste())
+        self.assertIn("Prüfung noch offen", self.leiste())
         self.assertEqual(self.tab.js("document.querySelectorAll('.pjw-ab-karte .pjw-nein').length"), 0)     # keine Farbe, solange der Lead dran ist
         k = self.knopf("pjw_a_starten")
         self.assertFalse(self.tab.js(f"{k}.classList.contains('haupt')"))                       # normaler Knopf
         oben = "[...document.querySelectorAll('.pjw-ansicht > .pjw-kopf button')].map(b => b.textContent)"
         self.assertNotIn(self.tab.js("t('pjw_a_starten')"), self.tab.js(oben))                     # oben steht nur, was der Mensch tun soll
         self.assertTrue(self.tab.js("!!" + self.knopf("pjw_nacharbeit")))
+        self.assertFalse(self.tab.js(f"{k}.checkVisibility()"))                                  # A2709: hinter „Trotzdem selbst entscheiden ›“
+        self.tab.js("document.querySelector('.pjw-ab-karte details.pjw-selbst summary').click()")
+        self.warten(f"{k}.checkVisibility()")
         self.tab.js(k + ".click()")
         self.warten("document.querySelector('.pjw-ab-karte') && document.querySelector('.pjw-ab-karte').dataset.lage === 'laeuft'")
         self.assertEqual(self.gestartet, [self.m1])
-        self.assertIn("Prüfung läuft.", self.text())
+        self.assertIn("die Prüfung läuft – für dich nichts zu tun", self.text())
 
     def test_ging_nicht_neutral_und_klick(self):
         self.ergebnis(fehler="kein JSON: x", ok=False, themen=[])
         self.zeigen()
-        self.assertIn("Prüfung ging nicht · beim Lead", self.text())     # A2573: Wert statt Satz
+        self.assertIn("wartet auf den Lead: die Prüfung brach ab, er startet sie neu – für dich nichts zu tun", self.text())   # A2709
         self.assertNotIn("wartet auf dich", self.text() + self.leiste())
         self.tab.js(self.knopf("pjw_a_erneut") + ".click()")
         self.warten("document.querySelector('.pjw-ab-karte') && document.querySelector('.pjw-ab-karte').dataset.lage === 'laeuft'")
