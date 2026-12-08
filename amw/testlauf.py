@@ -28,7 +28,7 @@ Aufruf (der gesamtlauf_befehl der AMW): `python -X utf8 -m amw.testlauf` im Wurz
 - Baum (A2055): am Anfang und am Ende Stand (HEAD) und geänderte Dateien des Repos (git status, ohne daten/) samt Größe und
   Zeit; hat sich etwas geändert (jemand baut im selben Baum), steht „!! Baum während des Laufs geändert: …“ da, das Ergebnis
   ist FAILED und rc 3 – der Lauf gilt nicht als Beleg. Kein Git-Repo: keine Prüfung.
-- Wächter zuerst (A2103): die schnellen Module WAECHTER (Sperrliste, Zeilenenden, Texte, Hilfe, Befehlsreferenz …) laufen vor allen
+- Wächter zuerst (A2103): die schnellen Module WAECHTER (Sperrliste, Zeilenenden, Texte, Hilfe, Befehlsreferenz, Abschotten …) laufen vor allen
   anderen in einem Prozess, zusammen unter 30 s. Ist einer rot, endet der Lauf sofort (FAILED, rc 1) – nicht erst nach 50 Minuten.
 - Wiederholung (A2279): jedes rote Modul (Fehlschlag, Fehler, lädt nicht, ohne Lebenszeichen beendet) läuft nach allen anderen
   einmal im selben Lauf, nacheinander in einem Prozess. Grün dabei: es zählt die Wiederholung, die Ausgabe nennt das Modul in
@@ -48,7 +48,8 @@ import unittest
 
 TESTS = "tests"
 WAECHTER = ("test_sperrliste", "test_zeilenenden", "test_hilfen", "test_menue", "test_web_einbetten", "test_a2089_texte", "test_assistent", "test_paket",
-            "test_dokumente_pruefen")                     # A2103: schnell und ohne Browser; je Modul höchstens wenige Sekunden
+            "test_dokumente_pruefen", "test_abschotten")  # A2103: schnell und ohne Browser; je Modul höchstens wenige Sekunden
+# A2701: test_abschotten (Pflicht-Import in jeder Testdatei) gehört dazu – sonst rechnet ihn kein Kurztest und keine Prüfung C
 MUSTER = re.compile(r"^test_\w+\.py$")
 BROWSER = re.compile(r"test_aktualisieren import|tests\.rundgang|from tests import rundgang|\bmsedge\b|--headless")
 DAUER_DATEI = os.path.join(os.environ.get("LOCALAPPDATA") or tempfile.gettempdir(), "AMW", "testdauer.json")
