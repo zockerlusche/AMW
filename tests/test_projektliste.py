@@ -37,6 +37,10 @@ class Projektliste(unittest.TestCase):
             self.pid = db.einfuegen(self.con, "projekt", name="P", angelegt_utc=db.jetzt())
             db.einfuegen(self.con, "projekt", name="Q", angelegt_utc=db.jetzt())
         kern.agent_neu(self.con, self.pid, "TL", rolle="lead")
+        from amw import abgleich                                                   # Paket 2718: nur die eigenen Projekte, kein Rest im
+        v = mock.patch.dict(abgleich.VERZEICHNIS, {"projekte": [], "stand": 0.0})   # Verzeichnis des Online-Speichers aus anderen Tests
+        v.start()
+        self.addCleanup(v.stop)
         stand.leeren()
         self.addCleanup(stand.leeren)
         port = freier_port()

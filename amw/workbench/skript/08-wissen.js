@@ -764,7 +764,7 @@ function pwAbschlussKarte(x, einzig, haupt) {
   /* Die Handlung dieser Karte: abnehmen (Prüfliste vollständig) – oder die Prüfung nachholen (A2064, TL #32217: Meilensteine,
      die vor A2029 bereit wurden, bekommen sie nie von selbst). Hauptknopf nur auf der ersten Karte (eine Hauptaktion je Ansicht). */
   const handlung = abnehmbar && !fragen.length ? pwKnopf(t("pjw_abnehmen_m", { m: pwM(x) }), abnehmen, true)   /* A2683 */
-    : abnehmbar ? pwKnopf(t("pjw_trotzdem"), pwTrotzdem(fragen, abnehmen), true)
+    : abnehmbar ? pwKnopf(t("pjw_trotzdem"), pwTrotzdem(fragen, abnehmen), x.bei_dir)   /* TH156: gefüllt nur, wenn du dran bist */
     : !API && (!p || p.fehler) && !x.pruefung_laeuft && x.lage !== "auslieferung" ? pwKnopf(   /* A2224: die Prüfung nachholen bleibt am PC */t(p ? "pjw_a_erneut" : "pjw_a_starten"),       // A2072: nach einem Fehler erneut
         () => pwTun("/api/projektweg/pruefung-starten", { bogen: x.bogen }, t("pjw_ok_pruefung")), haupt && x.bei_dir) : null;
   const lage = abnehmbar ? "" : (!x.bei_dir ? pwLageLang(x)
@@ -772,7 +772,7 @@ function pwAbschlussKarte(x, einzig, haupt) {
     : x.lage === "grenze" ? t("pjw_ll_grenze")                                                      /* A2681: vorgemerkt, die AMW startet sie selbst neu */
     : p.fehler ? "" : x.lage === "nicht_erfuellt" ? t("pjw_a_nicht_erfuellt") : unpruefbar ? t("pjw_ll_nicht_pruefbar_du") : t("pjw_bericht_kommt"));
   if (lage) karte.append(el("div", { class: "leise pjw-a-lage" }, lage));   /* A2573: bei einem Prüfungsfehler kein Satz – Zeile und Knöpfe sagen es */
-  const trotzdem = !abnehmbar && x.lage_zaehlt && fragen.length && x.bericht ? pwKnopf(t("pjw_trotzdem"), pwTrotzdem(fragen, abnehmen), true) : null;   /* verboten ist es nicht */
+  const trotzdem = !abnehmbar && x.lage_zaehlt && fragen.length && x.bericht ? pwKnopf(t("pjw_trotzdem"), pwTrotzdem(fragen, abnehmen), x.bei_dir) : null;   /* verboten ist es nicht */
   einzig = einzig && x.bei_dir && !(abnehmbar && (fragen.length || !test.befehl));   /* A2088: Vorbehalt und „kein Gesamttest“ stehen über dem Knopf */                                       /* oben steht nur, was der Mensch tun soll */
   if (handlung && einzig) pwHaupt = handlung;
   const id = "pjw-hw-" + x.bogen;

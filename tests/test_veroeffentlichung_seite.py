@@ -38,7 +38,7 @@ class Abnahme(Rundgang):
         self.oeffnen("fuerdich", self.BEREIT)
         self.assertFalse(self.tab.js("!!document.querySelector('.ab-zeile')"))
         self.tab.js(self.ABSCHLUSS)
-        self.warten("document.querySelector('.pjw-ansicht')")
+        self.warten("document.querySelector('.pjw-ast.auf[data-schritt=abschluss]')")      # leer bleibt leer (Paket 2573): ohne Inhalt keine .pjw-ansicht
         self.assertFalse(self.tab.js("!!document.querySelector('.ab-zeile')"))               # auch im Projektweg nicht
         self.assertNotIn("ist fertig – abnehmen", self.tab.js("document.body.textContent"))
 

@@ -68,7 +68,7 @@ class Pakete(Rundgang):
             self.assertIn(teil, text)
         zelle = f"document.querySelector('.pk-zeile[data-a=\"{self.entwurf}\"] .pk-kosten')"         # A1955: P50–P85 aus fünf Messungen
         self.assertEqual(self.tab.js(f"{zelle}.firstChild.textContent"), "≈ 2,00 $")             # TH156 Regel 7: ein Wert
-        self.assertIn("Erwartet 2,00–2,70 $ und 25–32 min – aus 5 gemessenen Paketen", self.tab.js(f"{zelle}.title"))
+        self.assertIn("Erwartet 2,00–2,70 $ und 25–32 min aus 5 gemessenen Paketen", self.tab.js(f"{zelle}.title"))   # Wortlaut seit Paket 2699
         self.assertTrue(self.tab.js(f"{zelle}.querySelector('.pk-spanne').hidden"))              # Spanne nicht auf Vorrat
         self.tab.js(f"{zelle}.click()")
         self.assertEqual(self.tab.js(f"{zelle}.querySelector('.pk-spanne').innerText"), "2,00–2,70 $ · 25–32 min")   # auf Antippen
