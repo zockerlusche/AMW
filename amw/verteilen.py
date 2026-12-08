@@ -190,28 +190,19 @@ def kandidaten(con, pid, p_ids=()):
 
 # --- A2567 (TH180 Teil 3, offener Punkt 4): Haltepunkte (A2560) als Wartegrund --------------------------------------------------
 # Stopp: Verteilen startet nichts dahinter. Prüfpunkt: bauen und testen laufen weiter, nur der Live-Schritt wartet
-# (haltepunkt_grund(…, "live") für den Live-Schritt). Der Weg sind die Zeilen aus zeitplan.berechnen ("zeilen": Stufe 0 = läuft,
-# dann je geplanter Startminute); ohne "zeilen" bildet _zeilen sie gleich. Ein Haltepunkt an einem Paket oder einer Zeile, die
+# (haltepunkt_grund(…, "live") für den Live-Schritt). Der Weg: Zeile 0 = die laufenden Pakete, dann die Zeilen aus zeitplan.berechnen
+# ("zeilen" ab 1 – seit A2558 ohne Laufendes, A2675). Ein Haltepunkt an einem Paket oder einer Zeile, die
 # nicht mehr im Weg steht (Paket fertig, Zeile gelaufen), steht vorne: er hält weiter, bis der Mensch weiter sagt – im Zweifel
 # hält er, statt zu verschwinden.
-
-def _zeilen(pakete):
-    """Zeilen wie im Zeitplan: Laufendes in Stufe 0, sonst je geplanter Startminute eine Zeile (1, 2, …)."""
-    laeuft = [x["aid"] for x in pakete if x["zustand"] == "laeuft"]
-    je_start = {}
-    for x in pakete:
-        if x["zustand"] != "laeuft":
-            je_start.setdefault(x["start_utc"][:16], []).append(x["aid"])
-    return ([{"stufe": 0, "pakete": laeuft}] if laeuft else []) + [{"stufe": n, "pakete": je_start[m]}
-                                                                    for n, m in enumerate(sorted(je_start), 1)]
-
 
 def haltepunkt_weg(con, pid, ereignisse=None):
     """Der Weg für haltepunkte: [{"zeile", "pakete"}] in Reihenfolge – Stellen, die nicht mehr im Weg stehen, vorne."""
     from . import haltepunkte, zeitplan
     ereignisse = haltepunkte.lesen(con, pid) if ereignisse is None else ereignisse
     z = zeitplan.berechnen(con, pid)
-    plan = [{"zeile": x["stufe"], "pakete": list(x["pakete"])} for x in (z.get("zeilen") or _zeilen(z["pakete"]))]
+    laeuft = [x["aid"] for x in z["pakete"] if x["zustand"] == "laeuft"]   # A2675: ein laufendes Paket steht noch im Weg (Zeile 0)
+    plan = ([{"zeile": 0, "pakete": laeuft}] if laeuft else []) + [{"zeile": x["stufe"], "pakete": list(x["pakete"])}
+                                                                   for x in z.get("zeilen") or [] if x["stufe"] != 0]
     im_weg, zeilen = {a for x in plan for a in x["pakete"]}, {x["zeile"] for x in plan}
     vorne, gelaufen = [], []
     for h in haltepunkte.haltepunkte(ereignisse):
