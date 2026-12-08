@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.242.15 – 08.12.2026 · Hook_fehlt zählt nur die Anmeldung eines Laufs als Tat des A
+- **Behoben:** Hook_fehlt zählt nur die Anmeldung eines Laufs als Tat des Agenten (Start und Ende setzt die Schlange)
+
 ## 1.242.14 – 08.12.2026 · Gebündelte Pakete
 - **Behoben:** Test_platz in Prüfung C rot (CRLF im Klon)
 - **Behoben:** Tests/test_th188_stufen.py und test_th188_nachtzeile.py importieren tests.abschotten zuerst
