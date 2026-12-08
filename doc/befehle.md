@@ -450,9 +450,10 @@ usage: amw paket [-h] [--aus] [--grund GRUND] [--beleg BELEG] [--nur NUR]
                  [--status {erledigt,blockiert,aufgegeben}]
                  [--zusammenfassung ZUSAMMENFASSUNG] [--frage FRAGE]
                  [--frage-an {lead,mensch}] [--hinweis HINWEIS]
-                 [--zweig ZWEIG] [--sha SHA] [--punkte PUNKTE]
-                 [--pruefer PRUEFER] [--gruppe {neu,verbessert,behoben}]
-                 [--ohne-bild OHNE_BILD] [--von VON] [--projekt PROJEKT]
+                 [--zweig ZWEIG] [--sha SHA] [--punkte PUNKTE] [--rot L<nr>]
+                 [--gruen L<nr>] [--pruefer PRUEFER]
+                 [--gruppe {neu,verbessert,behoben}] [--ohne-bild OHNE_BILD]
+                 [--von VON] [--projekt PROJEKT]
                  {zeigen,zustand,liste,ergebnis,starten,mergeliste,freigeben,buendeln,ausliefern-buendel,annehmen,holen,fertig,lead-liest}
                  [id] [zustand]
 
@@ -498,6 +499,9 @@ options:
   --sha SHA             fertig: der genaue Stand (Commit) für die Prüfbitte
   --punkte PUNKTE       fertig: was du geprüft hast (Proben, Läufe) – steht in
                         der Prüfbitte
+  --rot L<nr>           fertig: roter Lauf auf dem Test-Commit oder Basis-
+                        Stand (A2688)
+  --gruen L<nr>         fertig: grüner Lauf auf genau --sha (A2688)
   --pruefer PRUEFER     fertig: wer prüft (Vorgabe: Prüfer der Aufgabe, sonst
                         der Lead)
   --gruppe {neu,verbessert,behoben}
@@ -1480,8 +1484,8 @@ usage: amw pruefung [-h] [--pruefer PRUEFER] [--zweig ZWEIG] [--sha SHA]
                     [--bemerkung BEMERKUNG] [--grund GRUND] [--alle]
                     [--durch DURCH] [--stufe {niedrig,mittel,hoch}]
                     [--gruppe {neu,verbessert,behoben}] [--hinweis HINWEIS]
-                    [--ohne-bild GRUND] [--teil] [--von VON]
-                    [--projekt PROJEKT]
+                    [--ohne-bild GRUND] [--teil] [--rot L<nr>] [--gruen L<nr>]
+                    [--von VON] [--projekt PROJEKT]
                     {bitte,gruen,rot,ersetzt,zuruecknehmen,ist-gruen,liste,zeige,stil}
                     [id]
 
@@ -1513,6 +1517,10 @@ options:
                         Dokument an der Aufgabe – mit Grund
   --teil                bitte: der Stand liefert nur einen Teil der Aufgabe –
                         nach dem Live bleibt sie offen
+  --rot L<nr>           bitte: roter Lauf auf dem Test-Commit oder Basis-Stand
+                        (Test zuerst; nicht bei nur Doku/Texten)
+  --gruen L<nr>         bitte: grüner Lauf auf genau --sha (den Kurztest
+                        findet die AMW selbst)
   --von VON
   --projekt PROJEKT
 ```
