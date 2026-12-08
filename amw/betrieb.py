@@ -1658,27 +1658,28 @@ def laeufe_fehlen(con, pid, sha, aufgabe_id, rot=None, gruen=None):
     code = dateien is None or any(not any(fnmatch.fnmatch(d, m) for m in OHNE_CODE) for d in dateien)
 
     def lesen(x, art):
+        """(Lauf, Stand, None) – oder (None, None, Fehlersatz)."""
         n = _lauf_nr(x)
         if n is None:
-            return None, f"{art}: „{x}“ ist keine Lauf-Nummer (L<nr>)"
+            return None, None, f"{art}: „{x}“ ist keine Lauf-Nummer (L<nr>)"
         l = con.execute("SELECT * FROM lauf WHERE id = ? AND projekt_id = ?", (n, pid)).fetchone()
         if not l:
-            return None, f"{art}: L{n} gibt es nicht"
+            return None, None, f"{art}: L{n} gibt es nicht"
         if l["status"] != "fertig":
-            return None, f"{art}: L{n} ist noch nicht fertig"
+            return None, None, f"{art}: L{n} ist noch nicht fertig"
         m = _STAND.search(l["ergebnis"] or "")
-        return (l, m.group(1) if m else None), None
+        return l, (m.group(1) if m else None), None
 
     if not gruen:
         aus.append(f"grün: kein grüner Lauf genannt – `--gruen L<nr>` (Lauf auf genau {sha[:8]})")
     else:
-        x, f = lesen(gruen, "grün")
-        if f:
-            aus.append(f)
-        elif x[0]["rc"] != 0:
-            aus.append(f"grün: L{x[0]['id']} ist nicht grün (rc {x[0]['rc']})")
-        elif x[1] != sha:
-            aus.append(f"grün: L{x[0]['id']} lief nicht auf genau {sha[:8]}" + (f" (Stand {x[1][:8]})" if x[1] else " (kein sauberer Stand genannt)"))
+        l, stand, f = lesen(gruen, "grün")
+        if l is None:
+            aus.append(f or "grün: ?")
+        elif l["rc"] != 0:
+            aus.append(f"grün: L{l['id']} ist nicht grün (rc {l['rc']})")
+        elif stand != sha:
+            aus.append(f"grün: L{l['id']} lief nicht auf genau {sha[:8]}" + (f" (Stand {stand[:8]})" if stand else " (kein sauberer Stand genannt)"))
     if not code:
         return aus                                       # nur Doku/Texte: rot entfällt
     if not rot:
@@ -1686,13 +1687,13 @@ def laeufe_fehlen(con, pid, sha, aufgabe_id, rot=None, gruen=None):
         aus.append("rot: kein roter Lauf genannt – `--rot L<nr>` (Test zuerst: Lauf auf dem Test-Commit"
                    + (f" {test[:8]}" if test else "") + " oder dem Basis-Stand, rot)")
     else:
-        x, f = lesen(rot, "rot")
-        if f:
-            aus.append(f)
-        elif not x[0]["rc"]:
-            aus.append(f"rot: L{x[0]['id']} ist nicht rot (rc {x[0]['rc']})")
-        elif not x[1] or x[1] == sha or not _vorfahr(ordner, x[1], sha):
-            aus.append(f"rot: L{x[0]['id']} lief nicht auf einem Stand vor {sha[:8]} (Test-Commit oder Basis)")
+        l, stand, f = lesen(rot, "rot")
+        if l is None:
+            aus.append(f or "rot: ?")
+        elif not l["rc"]:
+            aus.append(f"rot: L{l['id']} ist nicht rot (rc {l['rc']})")
+        elif not stand or stand == sha or not _vorfahr(ordner, stand, sha):
+            aus.append(f"rot: L{l['id']} lief nicht auf einem Stand vor {sha[:8]} (Test-Commit oder Basis)")
     return aus
 
 
