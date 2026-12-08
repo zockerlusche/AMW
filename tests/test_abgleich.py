@@ -110,6 +110,21 @@ class Abgleich(unittest.TestCase):
         mehr = stand(14.5, 60.0, 16.4, 0, programme=("llama-server", "vmmem"))                                # ein Programm kommt dazu
         self.assertEqual(sorted(w for w in a if abgleich._pruef(a[w]) != abgleich._pruef(mehr[w])), ["/api/planung", "/api/start"])
 
+    def test_zeitplan_zeilen_wandern_mit_der_uhr(self):
+        """A2693 (L6928, L6957: erst rot, dann grün): seit A2558 trägt der Zeitplan „zeilen“ mit start_utc – zwei Abrufe eine Minute
+        auseinander, sonst gleich, sind beim Abgleich gleich; eine andere Reihenfolge der Pakete in den Zeilen ist eine Aussage."""
+        def plan(t0, t1, zeilen_pakete=((7,), (8, 9))):
+            return {"jetzt": t0, "plaetze": 2,
+                    "pakete": [{"aid": a, "start_utc": t1, "ende_utc": t1, "plus_min": 3, "stufe": n}
+                               for n, ps in enumerate(zeilen_pakete, 1) for a in ps],
+                    "zeilen": [{"stufe": n, "start_utc": t1 if n == 1 else t0, "pakete": list(ps)} for n, ps in enumerate(zeilen_pakete, 1)]}
+        a = plan("2026-12-08T09:00:00Z", "2026-12-08T09:05:00Z")
+        b = plan("2026-12-08T09:01:00Z", "2026-12-08T09:06:00Z")
+        self.assertEqual(abgleich._ruhig(a), abgleich._ruhig(b))
+        self.assertEqual(abgleich._pruef(a), abgleich._pruef(b))
+        anders = plan("2026-12-08T09:01:00Z", "2026-12-08T09:06:00Z", ((8,), (7, 9)))
+        self.assertNotEqual(abgleich._pruef(a), abgleich._pruef(anders))
+
     def test_briefkasten_wirkt_einmal_und_meldet_zurueck(self):
         fid = kern.frage_neu(self.con, self.pid, "TL", "entwickler", "Probe?", [("A", "ja"), ("B", "nein")], "A", "weil", geprueft="keine Treffer")
         self.einwerfen(f"/api/frage/{fid}/antwort", {"art": "option", "wert": "B"})
