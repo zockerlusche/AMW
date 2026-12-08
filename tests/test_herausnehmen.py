@@ -33,7 +33,7 @@ class Herausnehmen(unittest.TestCase):
         self.fertig = self.neu("Login-Seite", status="fertig")
         self.verworfen = self.neu("Altes Login", status="verworfen")
         self.geparkt = self.neu("Später")
-        wissen.einstufen(self.con, self.pid, "TL", self.geparkt, "geparkt")
+        wissen.einstufen(self.con, self.pid, "TL", self.geparkt, "geparkt")   # A2672: Parken löst CC1 – es zählt nicht mehr für ihn
         self.fremd = self.neu("Gehört CC2", agent="CC2")
 
     def projekt(self, name):
@@ -71,7 +71,7 @@ class Herausnehmen(unittest.TestCase):
         self.assertIn("läuft zu Ende", aus["laufend"]["text"])
         self.assertIn(f"A{self.laeuft}", aus["laufend"]["text"])
         self.assertEqual(sorted(self.ids(aus)), sorted([self.a, self.b, self.c]))
-        self.assertEqual(aus["unberuehrt"], 3)
+        self.assertEqual(aus["unberuehrt"], 2)                    # fertig und verworfen; das geparkte hält CC1 nicht mehr (A2672)
         self.assertEqual(aus["hinweise"], [])
 
     def test_laufendes_kommt_zurueck(self):
@@ -114,9 +114,24 @@ class Herausnehmen(unittest.TestCase):
         wissen.einstufen(self.con, self.pid, "TL", self.a, "pool")
         self.setzen("aufgabe", self.fertig, einstufung="geparkt")          # fertig und geparkt: zählt einmal
         aus = self.folgen()
-        self.assertEqual(aus["unberuehrt"], 3)
+        self.assertEqual(aus["unberuehrt"], 2)
         self.assertEqual(1 + len(aus["wartend"]) + aus["unberuehrt"],
                          len(kern.aufgaben(self.con, self.pid, "CC1", alle=True)))
+
+    def test_geparktes_haelt_den_agenten_nicht(self):
+        """A2672 Punkt 11 (TH157 F12): Parken löst den Bearbeiter – das Paket steht weder unter wartend noch unter unberührt."""
+        self.assertIsNone(self.con.execute("SELECT agent FROM aufgabe WHERE id = ?", (self.geparkt,)).fetchone()[0])
+        aus = self.folgen()
+        self.assertNotIn(self.geparkt, self.ids(aus))
+        self.assertNotIn(self.geparkt, [x["id"] for x in kern.aufgaben(self.con, self.pid, "CC1", alle=True)])
+
+    def test_geparktes_p_paket_zaehlt_unberuehrt(self):
+        """Ein p-Paket behält beim Parken seinen Bearbeiter – es zählt weiter als unberührt."""
+        p = self.neu("Headless")
+        with db.schreiben(self.con):
+            db.einfuegen(self.con, "paket", aufgabe_id=p, art="p", geaendert_utc=db.jetzt())
+        wissen.einstufen(self.con, self.pid, "TL", p, "geparkt")
+        self.assertEqual(self.folgen()["unberuehrt"], 3)
 
     # --- nichts laufend --------------------------------------------------------------------------
 
