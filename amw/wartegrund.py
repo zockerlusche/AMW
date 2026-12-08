@@ -347,6 +347,23 @@ def lauf_tot(con, pid, bezug):
                                                              (pid, UNBEKANNT, json.dumps({"lauf": int(m.group(1))}))).fetchone() is not None)
 
 
+def chat_agenten(con, pid):
+    """Kennungen der Agenten mit Arbeitsweise chat (arbeiten ohne eigene Läufe, antworten, wenn der Mensch schreibt)."""
+    return {r[0] for r in con.execute("SELECT kennung FROM agent WHERE projekt_id = ? AND arbeitsweise = 'chat' AND entfernt_utc IS NULL",
+                                      (pid,))}
+
+
+def beim_menschen(con, pid, aid, chat=None):
+    """A2702: Wartet die Aufgabe offen auf den Menschen (Frage an den Entwickler, „Entwickler“) oder auf einen Chat-Agenten? Dann
+    kann kein Agent sie anstoßen – das ist kein Leerlauf. chat: chat_agenten() (sonst gelesen)."""
+    chat = chat_agenten(con, pid) if chat is None else chat
+    for g in offene(con, aid):
+        wer, rolle = besitzer(con, pid, g["art"], g["bezug"], aid)
+        if rolle == "entwickler" or (wer and wer in chat):
+            return True
+    return False
+
+
 def anzeige(con, pid, g):
     return g["bezug"] + (" (abgebrochen)" if g["art"] == "lauf" and lauf_tot(con, pid, g["bezug"]) else "")
 

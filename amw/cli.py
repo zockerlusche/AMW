@@ -1286,7 +1286,7 @@ def cmd_aufgabe(a, con):
             from . import wartegrund
             offen = [wartegrund.anzeige(con, pid, g) for g in wartegrund.offene(con, a.id)]
             from . import stillstand
-            warum = stillstand.warum(con, pid, a.id) if r["status"] in ("wartet", "blockiert") else []   # A2671
+            warum = stillstand.warum(con, pid, a.id, gruende=False) if r["status"] in ("wartet", "blockiert") else []   # A2671
             print(f"A{r['id']} [{r['status']}] {r['agent'] or '–'} · {r['titel']}"
                   + (f" · wartet auf {', '.join(offen)}" if offen else "")
                   + (f" · {r['wartet_auf']}" if r["wartet_auf"] and r["status"] in ("wartet", "blockiert") else "")
@@ -1310,7 +1310,7 @@ def cmd_aufgabe(a, con):
             print("themen: " + ", ".join(f"TH{x} {themen.finden(con, pid, x)['name']}" for x in th))
         if r["status"] in ("wartet", "blockiert"):              # A2671: kein Paket wartet ohne sichtbaren Grund
             from . import stillstand
-            for w in stillstand.warum(con, pid, a.id):
+            for w in stillstand.warum(con, pid, a.id, gruende=False):
                 print(f"warum: {w}")
         for g in con.execute("SELECT * FROM wartegrund WHERE aufgabe_id = ? ORDER BY id", (a.id,)):
             print(f"wartegrund: {g['bezug']} (seit {_zeit(g['angelegt_utc'])}, {g['angelegt_von']})"

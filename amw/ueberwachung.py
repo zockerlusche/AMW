@@ -269,8 +269,10 @@ def leerlauf_sperre(con, pid):
 
 
 def leerlauf_lage(con, pid):
-    """{"laeuft": [A…], "offen": [{"id", "titel", "status", "agent", "zustand"}]} – laufende und offene Pakete in aktiven Meilensteinen."""
-    from . import arbeitspaket
+    """{"laeuft": [A…], "offen": [{"id", "titel", "status", "agent", "zustand"}], "beim_menschen": [A…]} – laufende und offene Pakete
+    in aktiven Meilensteinen. A2702: was nur noch auf den Menschen wartet (offener Wartegrund an den Entwickler) oder einem Chat-Agenten
+    gehört bzw. auf ihn wartet, zählt nicht als offen, sondern unter beim_menschen – das stößt kein Agent an."""
+    from . import arbeitspaket, wartegrund
     laeuft = [r[0] for r in con.execute(
         "SELECT a.id FROM aufgabe a LEFT JOIN paket k ON k.aufgabe_id = a.id WHERE a.projekt_id = ? AND (a.status = 'laeuft'"
         f" OR (k.art = 'p' AND k.zustand IN ({','.join('?' * len(arbeitspaket.ARBEITET_P))})))", (pid, *arbeitspaket.ARBEITET_P))]
@@ -278,7 +280,9 @@ def leerlauf_lage(con, pid):
         "SELECT a.id, a.titel, a.status, a.agent, k.zustand FROM aufgabe a JOIN bogen b ON b.id = a.bogen_id"
         " LEFT JOIN paket k ON k.aufgabe_id = a.id WHERE a.projekt_id = ? AND b.status = 'aktiv' AND a.einstufung = 'aktiv'"
         " AND a.status IN ('wartet', 'blockiert') ORDER BY a.id", (pid,))]
-    return {"laeuft": laeuft, "offen": offen}
+    chat = wartegrund.chat_agenten(con, pid)
+    mensch = [a["id"] for a in offen if a["agent"] in chat or wartegrund.beim_menschen(con, pid, a["id"], chat)]
+    return {"laeuft": laeuft, "offen": [a for a in offen if a["id"] not in mensch], "beim_menschen": mensch}
 
 
 def _leerlauf_letzt(con, pid):

@@ -143,10 +143,15 @@ def loesen(con, pid):
     return aus
 
 
-def warum(con, pid, aid, tiefe=1):
-    """Sichtbarer Grund, warum Paket `aid` nicht läuft – Liste kurzer Sätze (leer: kein Grund bekannt)."""
-    from . import buendel_nachfolger, planung
+def warum(con, pid, aid, tiefe=1, gruende=True):
+    """Sichtbarer Grund, warum Paket `aid` nicht läuft – Liste kurzer Sätze (leer: kein Grund bekannt). gruende (A2702): auch die
+    offenen Wartegründe mit Besitzer („wartet auf F12 (Entwickler)“) – aus, wo sie schon daneben stehen (aufgabe zeige)."""
+    from . import buendel_nachfolger, planung, wartegrund
     aus = []
+    if gruende:
+        for g in wartegrund.offene(con, aid):
+            wer = wartegrund.besitzer(con, pid, g["art"], g["bezug"], aid)[0]
+            aus.append(f"wartet auf {wartegrund.anzeige(con, pid, g)}" + (f" ({wer})" if wer else ""))
     for p in beim_lead(con, pid, aid):
         if SPERRE.match(p["grund"] or ""):
             aus.append(f"wartet seit {_zeit(p['seit'])}, bis {p['grund'][3:]} vorbei ist – die AMW startet es dann selbst")
@@ -160,6 +165,6 @@ def warum(con, pid, aid, tiefe=1):
         r = con.execute("SELECT status FROM aufgabe WHERE id = ?", (v,)).fetchone()
         if not r or r["status"] in ("fertig", "verworfen"):
             continue
-        dahinter = warum(con, pid, v, tiefe - 1) if tiefe > 0 else []
+        dahinter = warum(con, pid, v, tiefe - 1, gruende) if tiefe > 0 else []
         aus.append(f"Vorgänger A{v}" + (f" ({dahinter[0]})" if dahinter else f" ({r['status']})"))
     return aus
