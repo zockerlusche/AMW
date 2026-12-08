@@ -11,8 +11,15 @@ beginnt bei seinem Start (begonnen_utc). Dauert es länger als geplant, endet es
 Pakete dahinter rücken mit. Pakete mit gleicher geplanter Startminute laufen „gleichzeitig“. Solange die Pause des Projekts an ist
 (A2138), beginnt nichts vor ihrem Ende; ohne Ende ist die Zeit unbekannt.
 
-Nur Rechnung, nichts wird gespeichert (bei jedem Abruf neu, wie die Prognose). „nie gleichzeitig“ und „gleiche Ressource“
-(Bildschirm, GPU) rechnet der Zeitplan nicht – das bleibt bei Disponent und Lauf-Schlange.
+Nur Rechnung, nichts wird gespeichert (bei jedem Abruf neu, wie die Prognose).
+
+A2558: „nie gleichzeitig“ (in der Liste des einen oder des anderen) und dieselbe „gleiche Ressource“ (ohne Groß/Klein, z. B.
+Bildschirm, GPU) legt der Zeitplan nacheinander – dieselbe Regel wie Verteilen (arbeitspaket.nebenlaeufer) und Disponent: ein Paket
+beginnt erst, wenn jedes solche schon geplante Paket geendet hat. Laufendes bleibt, wie es läuft. Die Kerne der Testläufe (A2458)
+teilt die Lauf-Schlange beim Einlass; der Zeitplan rechnet in Paketen, nicht in Kernen.
+Zeilen für den Ablauf: Pakete mit gleicher geplanter Startminute bilden eine Zeile („zeilen“, nach Start geordnet; Pakete, die auf
+einen Menschen oder eine Pause ohne Ende warten, in einer letzten Zeile ohne Zeit). Jedes Paket trägt seine „stufe“: die Nummer
+seiner Zeile ab 1 – Laufendes Stufe 0 (es steht in keiner Zeile).
 """
 import datetime
 
@@ -37,6 +44,22 @@ def _ressource(a, art):
     if art == "p":
         return "headless"
     return f"agent:{a['agent']}" if a["agent"] else None
+
+
+def _merkmale(f):
+    """A2558: (nie gleichzeitig als Menge von Nummern, Ressource klein geschrieben oder None) aus den Paketfeldern."""
+    nie = set()
+    for x in f.get("nie_gleichzeitig") or []:
+        try:
+            nie.add(int(x))
+        except (TypeError, ValueError):
+            continue
+    return nie, (f.get("gleiche_ressource") or "").strip().casefold() or None
+
+
+def _sperrt(aid, nie, res, bid, b_nie, b_res):
+    """A2558: Dürfen die beiden Pakete nie zur selben Zeit arbeiten? (wie arbeitspaket.nebenlaeufer)"""
+    return bid in nie or aid in b_nie or (res is not None and res == b_res)
 
 
 def pause_lage(con, pid):
@@ -69,13 +92,16 @@ def berechnen(con, pid, jetzt=None):
     pause_an, pause_ende = pause_lage(con, pid)
     ab = max(jetzt, pause_ende) if pause_ende else jetzt   # A2138: davor beginnt nichts Neues
     erledigt, aus = set(), []
+    gesperrt = []                                       # A2558: schon geplant – (aid, nie gleichzeitig, Ressource)
     rest = [x for x in reihe if x["zustand"] == "laeuft"] + [x for x in reihe if x["zustand"] != "laeuft"]   # Laufendes belegt zuerst
     while rest:                                         # Reihenfolge der Berechnung, Vorgänger zuerst (Kreise: wie geliefert)
         z = next((x for x in rest if all(v in erledigt for v in vor[x["aid"]])), rest[0])
         rest.remove(z)
         aid, a = z["aid"], zeilen[z["aid"]]
-        art = arbeitspaket.lesen(con, aid).get("art") or "agent"
+        felder = arbeitspaket.lesen(con, aid)
+        art = felder.get("art") or "agent"
         res = _ressource(a, art)
+        nie, gemeinsam = _merkmale(felder)
         dauer = datetime.timedelta(hours=z["dauer_h"])
         hinweis, plus, platz_nr = None, 0, None
         if res == "headless" and headless:
@@ -91,7 +117,8 @@ def berechnen(con, pid, jetzt=None):
                 plus = int((jetzt - schluss).total_seconds() // 60)
                 schluss = jetzt
         else:
-            start = max([ab] + [ende[v] for v in vor[aid] if v in ende])
+            start = max([ab] + [ende[v] for v in vor[aid] if v in ende]
+                        + [ende[b] for b, b_nie, b_res in gesperrt if _sperrt(aid, nie, gemeinsam, b, b_nie, b_res)])   # A2558
             if platz_nr is not None:
                 start = max(start, headless[platz_nr])
             elif res and res != "headless":
@@ -103,6 +130,7 @@ def berechnen(con, pid, jetzt=None):
             agenten[res] = max(agenten.get(res, jetzt), schluss)
         ende[aid] = schluss
         erledigt.add(aid)
+        gesperrt.append((aid, nie, gemeinsam))
         wartet_auf = mensch if aid in hinter or pakete_pp.get(aid) == "wartet_mensch" else None
         if wartet_auf is None and pause_an and pause_ende is None and z["zustand"] != "laeuft":
             wartet_auf = PAUSE
@@ -118,7 +146,28 @@ def berechnen(con, pid, jetzt=None):
         gruppe = je_start.get(x["start_utc"][:16], []) if x["zustand"] != "laeuft" else []
         x["gleichzeitig"] = [g for g in gruppe if g != x["aid"]]
     aus.sort(key=lambda x: x["platz"])
-    return {"jetzt": _iso(jetzt), "plaetze": n_plaetze, "pakete": aus}
+    return {"jetzt": _iso(jetzt), "plaetze": n_plaetze, "pakete": aus, "zeilen": _zeilen(aus)}
+
+
+def _zeilen(aus):
+    """A2558: [{"stufe", "start_utc", "pakete": [aid]}] – eine Zeile je geplanter Startminute der nicht laufenden Pakete, nach Start
+    (in einer Zeile in der Reihenfolge der Pakete); wer auf einen Menschen oder die Pause wartet, steht in einer letzten Zeile ohne
+    Zeit. Setzt je Paket "stufe" (Nummer der Zeile ab 1, Laufendes 0)."""
+    je, ohne = {}, []
+    for x in sorted(aus, key=lambda x: (x["start_utc"] or "", x["platz"])):
+        if x["zustand"] == "laeuft":
+            x["stufe"] = 0
+        elif x.get("wartet_auf") or not x["start_utc"]:
+            ohne.append(x)
+        else:
+            je.setdefault(x["start_utc"][:16], []).append(x)
+    zeilen = [(min(p["start_utc"] for p in ps), ps) for _, ps in sorted(je.items())]
+    if ohne:
+        zeilen.append((None, ohne))
+    for n, (_, ps) in enumerate(zeilen, 1):
+        for p in ps:
+            p["stufe"] = n
+    return [{"stufe": n, "start_utc": s, "pakete": [p["aid"] for p in ps]} for n, (s, ps) in enumerate(zeilen, 1)]
 
 
 def zeile(x, ortszeit=None):
