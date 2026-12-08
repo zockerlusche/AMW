@@ -2411,7 +2411,7 @@ def cmd_zeige(a, con):
         elif art == "D":
             r = con.execute("SELECT * FROM dokument WHERE id = ? AND projekt_id = ?", (nr, pid)).fetchone()
             if r:
-                print(f"D{nr} [{r['status']}] {r['art']} {r['titel']} – Inhalt: amw dokument zeige {nr}")
+                print(f"D{nr} [{r['status']}] {r['art']} {r['titel']} – Inhalt: amw dokument zeigen {nr} --inhalt")
         elif art in ("KR", "PR"):
             r = con.execute("SELECT * FROM regel WHERE ebene = ? AND nr = ? AND projekt_id = ?",
                             ("arbeit" if art == "KR" else "projekt", nr, pid)).fetchone()
