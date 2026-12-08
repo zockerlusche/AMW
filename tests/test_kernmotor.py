@@ -115,6 +115,26 @@ class Aktivitaet(Grund):
         self.assertEqual(self.ruhig(60), [])                                           # gerade fertig: Lauf-Ende ist Aktivität
         self.assertIn("(Lauf)", self.ruhig(74)[0])
 
+    def test_start_und_ende_der_schlange_sind_kein_fehlendes_hook_ereignis(self):
+        # A2676 (Befund P1603, aus A2658): start_utc/ende_utc setzt die Lauf-Schlange, nicht der Agent – wer am Prompt auf seinen
+        # eingereihten Lauf wartet, hat keine fehlenden Hook-Ereignisse; nur die Anmeldung (angemeldet_utc) ist seine Tat
+        self.sitzung("CC1", "frei")                                                    # letzter Hook (Stop) bei Minute 0
+        self.paket()
+        with db.schreiben(self.con):
+            lid = db.einfuegen(self.con, "lauf", projekt_id=self.pid, agent="CC1", beschreibung="Tests", status="laeuft",
+                               angemeldet_utc=iso(self.uhr(-1)), start_utc=iso(self.uhr(12)))   # die Schlange startet 12 min später
+            self.con.execute("UPDATE sitzung SET letzter_puls_utc = ? WHERE claude_sitzung = 's-CC1'", (iso(self.uhr(13)),))
+        s = lambda: self.con.execute("SELECT * FROM sitzung WHERE claude_sitzung = 's-CC1'").fetchone()   # noqa: E731
+        self.assertFalse(verteilen.hook_fehlt(self.con, self.pid, "CC1", s(), self.uhr(13)))
+        with db.schreiben(self.con):
+            self.con.execute("UPDATE lauf SET status = 'fertig', ende_utc = ? WHERE id = ?", (iso(self.uhr(14)), lid))
+            self.con.execute("UPDATE sitzung SET letzter_puls_utc = ? WHERE claude_sitzung = 's-CC1'", (iso(self.uhr(15)),))
+        self.assertFalse(verteilen.hook_fehlt(self.con, self.pid, "CC1", s(), self.uhr(15)))
+        with db.schreiben(self.con):                                                   # Gegenprobe: meldet er selbst einen Lauf an,
+            db.einfuegen(self.con, "lauf", projekt_id=self.pid, agent="CC1", beschreibung="Noch einer", status="angemeldet",
+                         angemeldet_utc=iso(self.uhr(14)))                             # ohne Hook-Ereignis – das fehlt wirklich
+        self.assertTrue(verteilen.hook_fehlt(self.con, self.pid, "CC1", s(), self.uhr(15)))
+
 
 class Eskalation(Grund):
     """Punkt 2: Frage → Lead → Push, je Stufe einmal, jede ruhe_min nach der vorigen."""
