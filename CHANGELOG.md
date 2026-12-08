@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.242.13 – 08.12.2026 · Stillstand-Notgroschen: alle frei + Arbeit da + keine Sperre
+- **Behoben:** Stillstand-Notgroschen: alle frei + Arbeit da + keine Sperre → AMW räumt auf, dann Lead, dann Marcel
+
 ## 1.242.12 – 08.12.2026 · An der Tagesgrenze gescheitert → vorgemerkt, die AMW startet
 - **Behoben:** An der Tagesgrenze gescheitert → vorgemerkt, die AMW startet Abschlussprüfung und Feinplan selbst neu
 
