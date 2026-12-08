@@ -1220,6 +1220,10 @@ def cmd_aufgabe(a, con):
             if hinweis := arbeitspaket.gesperrt_umstellen(con, pid, a.id):
                 print(f"  Achtung: {hinweis}")
         _fertig_wenn(con, pid, a, a.id)
+        if a.ohne_thema_grund is not None:                      # A2697: wie beim Anlegen – bewusst ohne Thema, mit Grund
+            from . import themen
+            themen.ohne_thema_vermerken(con, pid, _von(a), a.id, a.ohne_thema_grund, pruefen=True)
+            print(f"A{a.id}: bewusst ohne Thema ({a.ohne_thema_grund.strip()[:80]})")
         if a.thema or a.ohne_thema:                             # A1915: Verweise auf Themen (Themen → Pakete)
             from . import themen
             if a.thema:
@@ -1267,12 +1271,12 @@ def cmd_aufgabe(a, con):
         print(f"A{a.id}: " + ("intern – erscheint nicht in den Versionshinweisen" if r == "intern" else f"Versionshinweis ({r}) gesetzt"))
     elif a.aktion == "nachtrag":
         if not a.id:
-            raise kern.AmwFehler("amw aufgabe nachtrag <nr> --titel … --auftrag …|--text …|--text-datei … [--agent …]")
+            raise kern.AmwFehler("amw aufgabe nachtrag <nr> --titel … --auftrag …|--text …|--text-datei … [--agent …] [--bogen M…]")
         auftrag = "\n".join(x for x in (a.auftrag, a.text) if x)      # A2073: --text ging bisher still verloren – auch neben --auftrag
         if a.text_datei:
             with open(a.text_datei, encoding="utf-8") as f:
                 auftrag = ((auftrag + "\n") if auftrag else "") + f.read()
-        aid = kern.aufgabe_nachtrag(con, pid, _von(a), a.id, a.titel, auftrag, a.agent)
+        aid = kern.aufgabe_nachtrag(con, pid, _von(a), a.id, a.titel, auftrag, a.agent, a.bogen)
         print(f"A{aid} angelegt (Nachtrag zu A{a.id}) – Nachrichten und Läufe dazu mit --aufgabe {aid}")
     elif a.aktion == "zeige":
         r = con.execute("SELECT * FROM aufgabe WHERE id = ? AND projekt_id = ?", (a.id, pid)).fetchone()
@@ -4411,7 +4415,7 @@ def parser():
     x.add_argument("--thema", help="neu/aendern: verweist auf diese Themen, z. B. TH3,TH5 – ändert sich ein freigegebenes Thema, meldet"
                                    " die AMW die Aufgabe zum Prüfen (A1915)")
     x.add_argument("--ohne-thema", help="aendern: diese Themen-Verweise lösen, z. B. TH3")
-    x.add_argument("--ohne-thema-grund", help="neu: bewusst ohne Thema (interne Pflege, z. B. Aufräumen, Fehlerbehebung) – mit Grund (A1947)")
+    x.add_argument("--ohne-thema-grund", help="neu/aendern: bewusst ohne Thema (interne Pflege, z. B. Aufräumen, Fehlerbehebung) – mit Grund (A1947)")
     x.add_argument("--text", help="plan: der Plan; nachtrag: der Auftrag (wie --auftrag)")
     x.add_argument("--text-datei", help="nachtrag: der Auftrag aus einer Datei (UTF-8)")
     x.add_argument("--nein", action="store_true", help="kriterium: wieder als offen markieren")

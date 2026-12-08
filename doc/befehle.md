@@ -374,7 +374,7 @@ options:
   --ohne-thema OHNE_THEMA
                         aendern: diese Themen-Verweise lösen, z. B. TH3
   --ohne-thema-grund OHNE_THEMA_GRUND
-                        neu: bewusst ohne Thema (interne Pflege, z. B.
+                        neu/aendern: bewusst ohne Thema (interne Pflege, z. B.
                         Aufräumen, Fehlerbehebung) – mit Grund (A1947)
   --text TEXT           plan: der Plan; nachtrag: der Auftrag (wie --auftrag)
   --text-datei TEXT_DATEI

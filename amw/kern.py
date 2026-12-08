@@ -1914,9 +1914,10 @@ def federfuehrung_setzen(con, pid, von, art, nr, kennung):
     return kennung or None
 
 
-def aufgabe_nachtrag(con, pid, von, aid, titel, auftrag=None, agent=None):
-    """Folgearbeit zu einer abgeschlossenen Aufgabe: neue Aufgabe mit Bezug (Titel „Nachtrag A…: …“), gleicher Besitzer,
-    wenn keiner genannt ist. Darf der Lead und der Besitzer der alten Aufgabe."""
+def aufgabe_nachtrag(con, pid, von, aid, titel, auftrag=None, agent=None, bogen_id=None):
+    """Folgearbeit zu einer abgeschlossenen Aufgabe: neue Aufgabe mit Bezug (Titel „Nachtrag A…: …“). Darf der Lead und der
+    Besitzer der alten Aufgabe. A2697: erbt Thema (oder den Ohne-Thema-Grund) und Meilenstein der alten Aufgabe, den Bearbeiter
+    nur, solange sie noch nicht fertig ist – sonst wählt ihn der Plan; agent/bogen_id überschreiben."""
     alt = con.execute("SELECT * FROM aufgabe WHERE id = ? AND projekt_id = ?", (aid, pid)).fetchone()
     if not alt:
         raise AmwFehler(f"A{aid} gibt es nicht")
@@ -1927,8 +1928,19 @@ def aufgabe_nachtrag(con, pid, von, aid, titel, auftrag=None, agent=None):
     if not (auftrag or "").strip():                  # A2073: ein Nachtrag ohne Auftrag ist nach einer Kompaktierung nicht mehr zu verstehen
         raise AmwFehler("Auftrag fehlt: was ist zu tun? (--auftrag … oder --text-datei …)")
     text = f"Nachtrag zu A{aid} ({alt['titel'][:80]}, {alt['status']})." + (f"\n{auftrag}" if auftrag else "")
-    return aufgabe_neu(con, pid, von, f"Nachtrag A{aid}: {titel.strip()}", agent or alt["agent"] or None, text,
-                       alt["rang"], alt["pruefer"], sofort=False)
+    offen = alt["status"] not in ("fertig", "verworfen")
+    bogen = bogen_id if bogen_id is not None else alt["bogen_id"]
+    if bogen is not None:
+        from . import planung
+        planung.bogen_zeile(con, pid, bogen)
+    nid = aufgabe_neu(con, pid, von, f"Nachtrag A{aid}: {titel.strip()}", agent or (alt["agent"] if offen else None) or None,
+                      text, alt["rang"], alt["pruefer"], sofort=False)
+    from . import themen
+    with db.schreiben(con):
+        if bogen is not None:
+            con.execute("UPDATE aufgabe SET bogen_id = ? WHERE id = ?", (bogen, nid))
+        themen.erben(con, pid, von, aid, nid)
+    return nid
 
 
 def aufgaben(con, pid, agent=None, alle=False):

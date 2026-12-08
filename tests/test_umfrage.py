@@ -210,7 +210,7 @@ class Nachtrag(Grund):
         rc, aus = self.cli("--von", "TL", "aufgabe", "nachtrag", f"A{self.a}", "--titel", "Anker-Licht", "--auftrag", "Licht am Anker")
         self.assertEqual(rc, 0, aus)
         neu = self.con.execute("SELECT * FROM aufgabe WHERE id != ? ORDER BY id DESC LIMIT 1", (self.a,)).fetchone()
-        self.assertEqual((neu["titel"], neu["agent"]), (f"Nachtrag A{self.a}: Anker-Licht", "CC1"))
+        self.assertEqual((neu["titel"], neu["agent"]), (f"Nachtrag A{self.a}: Anker-Licht", None))   # fertig: Bearbeiter wählt der Plan (Paket 2697)
         self.assertIn(f"Nachtrag zu A{self.a}", neu["auftrag"])
         self.assertIn("Licht am Anker", neu["auftrag"])
         with self.assertRaises(kern.AmwFehler):                                  # fremde Aufgabe: nur Besitzer oder Lead

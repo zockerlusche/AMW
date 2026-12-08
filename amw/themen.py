@@ -1033,12 +1033,40 @@ def _ereignis_frei(con, pid, von, art, daten, aufgabe_id=None):
                  text=json.dumps(daten, ensure_ascii=False))
 
 
-def ohne_thema_vermerken(con, pid, von, aid, grund):
-    """Beim Anlegen (--ohne-thema-grund): die Aufgabe ist bewusst ohne Thema – interne Pflege. Kein Grund, kein Vermerk."""
+def ohne_thema_vermerken(con, pid, von, aid, grund, pruefen=False):
+    """Beim Anlegen (--ohne-thema-grund): die Aufgabe ist bewusst ohne Thema – interne Pflege. Kein Grund, kein Vermerk.
+    pruefen (A2697, aufgabe aendern): nur wer auch Themen der Aufgabe setzt (Lead, Mensch, Co-Entwickler, ihr Agent)."""
     if not (grund or "").strip():
         raise kern.AmwFehler("--ohne-thema-grund: bitte einen Grund (z. B. Aufräumen, Fehlerbehebung)")
+    if pruefen:
+        a = con.execute("SELECT agent FROM aufgabe WHERE id = ? AND projekt_id = ?", (aid, pid)).fetchone()
+        if not a:
+            raise kern.AmwFehler(f"A{aid} gibt es nicht")
+        if not (kern.ist_lead(con, pid, von) or kern.ist_co(con, pid, von) or (a["agent"] and a["agent"] == von)):
+            raise kern.AmwFehler("Themen einer Aufgabe setzen Lead, Entwickler, Co-Entwickler oder ihr Agent")
     with db.schreiben(con):
         _ereignis_frei(con, pid, von, OHNE_THEMA, {"aufgabe": aid, "grund": grund.strip()[:300]}, aufgabe_id=aid)
+
+
+def ohne_thema_grund(con, pid, aid):
+    """Der Ohne-Thema-Grund der Aufgabe (jüngster Vermerk) – oder None."""
+    grund = None
+    for d in _json_zeilen(con, pid, OHNE_THEMA):
+        if d.get("aufgabe") == aid:
+            grund = d.get("grund")
+    return grund
+
+
+def erben(con, pid, von, alt, neu):
+    """A2697: der Nachtrag `neu` übernimmt die Themen-Verweise der Aufgabe `alt` – oder ihren Ohne-Thema-Grund. In der Transaktion
+    des Aufrufers, ohne Rechteprüfung (die hat aufgabe_nachtrag schon gemacht)."""
+    import json
+    tids = verweise(con, pid, alt)
+    for tid in tids:
+        db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=von, art=VERWEIS, aufgabe_id=neu,
+                     text=json.dumps({"aufgabe": neu, "thema": tid, "an": True}))
+    if not tids and (grund := ohne_thema_grund(con, pid, alt)):
+        _ereignis_frei(con, pid, von, OHNE_THEMA, {"aufgabe": neu, "grund": grund}, aufgabe_id=neu)
 
 
 def _json_zeilen(con, pid, art):
