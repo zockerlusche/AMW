@@ -3,6 +3,7 @@ Ein schwerer Lauf darf starten, solange Kerne frei sind: belegt sind die Prozess
 Prozessbaum) bzw. die gemessene Last, wenn die höher ist. cpu_laeufe ist nur noch eine Obergrenze (0 = keine)."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import os
+import tempfile
 from unittest import mock
 
 from amw import belegung, betrieb, einstellungen, kern, testlauf
@@ -75,9 +76,14 @@ class FremdeBuchung(Einlass):
     """A2711 (L6616, L7203): Kern-Buchungen liegen als Datei <LOCALAPPDATA>/amw/laeufe/<lid>.kerne – im Testlauf ein Ordner für alle
     Testprozesse. Ein anderer Test, der Lauf 1 eingelassen hat, ließ „1.kerne“ liegen: dann sah dieser Test 11 belegte Kerne für L1."""
     def setUp(self):
-        belegung.kerne_buchen(1, 11)                                                   # Rest eines anderen Tests im gemeinsamen Ordner
-        self.addCleanup(belegung.kerne_freigeben, 1)
-        super().setUp()
+        # Rest eines anderen Tests – in einem eigenen Ordner „fremd“ statt im gemeinsamen (Befund P1692: sonst sähen parallele Tests ihn)
+        fremd = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(fremd.cleanup)
+        u = mock.patch.dict(os.environ, {"LOCALAPPDATA": fremd.name})
+        u.start()
+        self.addCleanup(u.stop)
+        belegung.kerne_buchen(1, 11)
+        super().setUp()                                                                # Einlass nimmt dann seinen eigenen Ordner
 
     def test_kleiner_lauf_laesst_platz_trotz_fremder_buchung(self):
         self.test_kleiner_lauf_laesst_platz()
