@@ -3,6 +3,7 @@
 Eine reine Funktion (amw.paketstufe.stufe) leitet aus den echten Zuständen des Pakets – jüngste Prüfung (offen/grün), Lauf läuft,
 auto_fertig, Rücknahme des Fehlerwegs (A2463) – den Wert ab, den der Leitstand zeigt: Stufe, Chipfarbe, Grund.
 """
+import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import unittest
 
 from amw import paketstufe as ps

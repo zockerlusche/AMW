@@ -2,6 +2,7 @@
 
 Die Schuldsuche ist zurueckrollen.nacht_rot → fehler(): {"status": "zurueck"|"frist"|"ohne_paket", "pakete": [A-Nummern], ...}.
 """
+import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import unittest
 
 from amw.nachtzeile import nachtzeile
