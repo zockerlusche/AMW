@@ -2,6 +2,7 @@
 Ein schwerer Lauf darf starten, solange Kerne frei sind: belegt sind die Prozesse der laufenden schweren Läufe (gezählt in ihrem
 Prozessbaum) bzw. die gemessene Last, wenn die höher ist. cpu_laeufe ist nur noch eine Obergrenze (0 = keine)."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
+import os
 from unittest import mock
 
 from amw import belegung, betrieb, einstellungen, kern, testlauf
@@ -18,6 +19,10 @@ def baum(wurzel, python):
 class Einlass(Grund):
     def setUp(self):
         super().setUp()
+        # A2711: eigener Ordner für Lauf-PIDs und Kern-Buchungen (belegung._ordner) – der gemeinsame der Testläufe trägt Reste anderer Tests
+        u = mock.patch.dict(os.environ, {"LOCALAPPDATA": os.path.join(self.ordner.name, "lad")})
+        u.start()
+        self.addCleanup(u.stop)
         self.liste = []
         for ziel, name, wert in ((betrieb, "cpu_laeufe", lambda: 0), (testlauf, "messen", lambda: (6, 64.0, 50.0, 0.0)),
                                  (belegung, "prozesse", lambda: self.liste)):
