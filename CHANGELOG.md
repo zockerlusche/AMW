@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.243.11 – 08.12.2026 · Befund gilt nicht mehr nach neuer grüner Prüfung auf demselb
+- **Behoben:** Befund gilt nicht mehr nach neuer grüner Prüfung auf demselben SHA
+
 ## 1.243.10 – 08.12.2026 · Text-Antwort auf eine Frage der AMW: deuten und ausfuehren,
 - **Behoben:** Text-Antwort auf eine Frage der AMW: deuten und ausfuehren, sonst an den Lead
 
