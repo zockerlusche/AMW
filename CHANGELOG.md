@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.243.8 – 08.12.2026 · „amw zeige D<n>“ nennt jetzt den richtigen Befehl für den In
+- **Behoben:** „amw zeige D<n>“ nennt jetzt den richtigen Befehl für den Inhalt eines Dokuments.
+
 ## 1.243.7 – 08.12.2026 · Erklärende Hilfesätze unter Überschriften (*_h, rund 150) na
 - **Verbessert:** Erklärende Hilfesätze unter Überschriften (*_h, rund 150) nach TH156 Regel 4 prüfen
 
