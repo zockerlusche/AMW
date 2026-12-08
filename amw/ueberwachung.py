@@ -19,6 +19,7 @@ Online-Seite (sonst könnte von außen ein Befehl auf diesem PC landen).
 """
 import json
 import os
+import re
 import socket
 import subprocess
 import time
@@ -167,6 +168,16 @@ def server_pruefen(con, pid, pruefen=antwortet, start=starten):
 
 # --- Warnungen (Workbench, Wächter) --------------------------------------------------------------
 
+def _lauf_zweck(beschreibung, aufgabe):
+    """A2698 (TH156 Regel 1): kurzer Zweck eines Laufs für den Leitstand – ohne L-Nummern und ohne die eigene A-Nummer vorn
+    (die nennt die Seite als „Testlauf A…“), höchstens 50 Zeichen."""
+    s = re.sub(r"(?<![\w-])L\d+\b[:,]?", "", beschreibung or "")
+    if aufgabe:
+        s = re.sub(rf"^\s*A{aufgabe}\b[:,]?", "", s)
+    s = " ".join(s.split()).strip(" :,–-")
+    return s if len(s) <= 50 else s[:49].rstrip() + "…"
+
+
 def warnungen(con, pid, jetzt=None):
     """Was gerade nicht stimmt: Server aus, Weckruf unbeantwortet, Lauf überfällig. Liste von
     {"art", "schluessel", "text", "an"} – schluessel bleibt gleich, solange der Zustand besteht."""
@@ -208,13 +219,14 @@ def warnungen(con, pid, jetzt=None):
             aus.append({"art": "limit", "schluessel": f"limit:{s['id']}:{int(s['limit_5h'] // 5)}", "an": s["kennung"],
                         "text": f"{s['kennung']}: 5-Stunden-Grenze zu {s['limit_5h']:.0f} % ausgeschöpft"})
     ohne = _einstellung(con, pid, "lauf_ohne_angabe_min", LAUF_OHNE_ANGABE_MIN)
-    for l in con.execute("SELECT id, agent, beschreibung, start_utc, erwartet_min FROM lauf WHERE projekt_id = ?"
+    for l in con.execute("SELECT id, agent, beschreibung, start_utc, erwartet_min, aufgabe_id FROM lauf WHERE projekt_id = ?"
                          " AND status = 'laeuft' AND start_utc IS NOT NULL", (pid,)):
         soll = (l["erwartet_min"] * 2) if l["erwartet_min"] else ohne
         dauer = (jetzt - _sek(l["start_utc"])) / 60
         if dauer >= soll:
             aus.append({"art": "lauf", "schluessel": f"lauf:{l['id']}", "an": l["agent"],    # lauf/min/erwartet: Wert im Leitstand (A2374)
                         "lauf": l["id"], "min": int(dauer), "erwartet": l["erwartet_min"],
+                        "aufgabe": l["aufgabe_id"], "zweck": _lauf_zweck(l["beschreibung"], l["aufgabe_id"]),   # A2698: ohne L-Nummer
                         "text": f"Lauf L{l['id']} von {l['agent']} läuft seit {int(dauer)} min"
                                 + (f" (erwartet {l['erwartet_min']:g})" if l["erwartet_min"] else "") + f": {l['beschreibung'][:80]}"})
     from . import ablehnung                           # A2673: eine Ablehnung ist eine Warnung, bis ein Berechtigter den Fall gelöst hat

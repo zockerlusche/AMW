@@ -80,8 +80,10 @@ function lsWarnungen(d, s) {
     namen: liste.map(u => ({ k: u.kennung || "?", an: u.kennung, title: `${t("sitzung_pid", { s: u.sitzung, p: u.pid })} · ${u.ordner}` })) }); };
   fall((d.unangemeldet || []).filter(u => u.doppelt), "lst_w_zwei_fenster", "zf_h");
   fall((d.unangemeldet || []).filter(u => !u.doppelt), "lst_w_nicht_verbunden", "nicht_angemeldet_h");
+  /* A2698 (TH156 Regel 1): ein Lauf heißt nach Agent und Zweck – „CCamw: Testlauf A2671 · 320 min“; die L-Nummer steht im Tooltip */
+  const lsLaufZweck = x => x.aufgabe ? t("lst_w_lauf_test", { a: "A" + x.aufgabe }) : x.zweck || t("lst_lauf");
   for (const x of d.warnungen || []) w.push(x.art === "lauf" && x.lauf
-    ? { text: t(x.erwartet ? "lst_w_lauf" : "lst_w_lauf_ohne", { l: "L" + x.lauf, n: x.min, e: x.erwartet }), an: x.an, title: x.text }
+    ? { text: t(x.erwartet ? "lst_w_lauf" : "lst_w_lauf_ohne", { a: x.an || "–", z: lsLaufZweck(x), n: x.min, e: x.erwartet }), an: x.an, title: x.text }
     : x.art === "frage" ? { text: x.text, frage: x.frage }                       /* A2532: Entscheidung des Menschen → „Für dich“ */
     : { text: x.text, an: x.an });
   if (!w.length) return null;
