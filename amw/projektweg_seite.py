@@ -406,7 +406,7 @@ def pruefung_starten(con, pid, von, bid):
 
 
 def abschluss(con, pid, freigaben):
-    from . import abschluss as ab, abschlusslage
+    from . import abschluss as ab, abschlusslage, veroeffentlichung
     aus = []
     for a in freigaben["abnahme"]:
         b = con.execute("SELECT * FROM bogen WHERE id = ?", (a["bogen"],)).fetchone()
@@ -414,6 +414,7 @@ def abschluss(con, pid, freigaben):
         e = {} if lage == "laeuft" else (abschlusslage.ergebnis(con, pid, b) if lage else ab.ergebnis(con, pid, a["bogen"])) or {}
         aus.append({"bogen": a["bogen"], "nr": a["nr"], "titel": a["titel"], "status": b["status"], "frei": a["frei"],
                     "bereit": lage is not None, "bericht": a["bericht"], "lage": lage,
+                    "veroeffentlicht": veroeffentlichung.stand(con, pid, a["bogen"]) if a["frei"] else None,                   # A2679
                     "auslieferung": abschlusslage.auslieferung(con, pid, b) if lage == abschlusslage.AUSLIEFERUNG else [],               # A2116
                     "bei_dir": abschlusslage.bei_mensch(con, pid, lage),
                     "lage_zaehlt": abschlusslage.wie_vorbehalt(con, pid, lage),

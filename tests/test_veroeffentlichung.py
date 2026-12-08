@@ -68,7 +68,7 @@ class Ebenen(unittest.TestCase):
         self.assertEqual(veroeffentlichung.zur_abnahme(self.con, self.pid), [])               # noch kein fertiger Meilenstein
         bid = self.bogen_fertig()
         self.assertEqual([b["id"] for b in veroeffentlichung.zur_abnahme(self.con, self.pid)], [bid])
-        self.assertEqual([b["id"] for b in workbench.daten_start(self.con, self.pid)["zur_abnahme"]], [bid])   # „Für dich“
+        self.assertNotIn("zur_abnahme", workbench.daten_start(self.con, self.pid))       # A2679: kein zweiter Knopf „Abnehmen“ mehr
         with self.assertRaisesRegex(kern.AmwFehler, "nur der Mensch"):
             veroeffentlichung.abnehmen(self.con, self.pid, "TL", bid, lauf=self.lauf)
         text = veroeffentlichung.abnehmen(self.con, self.pid, kern.ENTWICKLER, bid, lauf=self.lauf)

@@ -156,11 +156,15 @@ def freigeben(con, pid, von, bid, art):
         if not _pakete(con, pid, bid):
             raise kern.AmwFehler(f"Meilenstein {b['nr']} hat noch keine Pakete – die AMW plant ihn, sobald der davor bereit zur Abnahme ist oder sein letztes Paket läuft")
     fp = fingerabdruck(con, pid, bid, art)           # P461 (1): Ja und Freigabe gelten für genau diesen Stand
-    with db.schreiben(con):
-        if von == kern.ENTWICKLER:                   # der Mensch allein
+    if von == kern.ENTWICKLER:                       # der Mensch allein
+        with db.schreiben(con):
             db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=von, art=FREI, bogen_id=bid,
                          text=json.dumps({"bogen": bid, "art": art, "an": True, "fp": fp}, ensure_ascii=False))
-            return {"frei": True}
+        if art == "abschluss":                       # A2679: das Abschluss-Ja ist die Abnahme – die AMW veröffentlicht danach selbst
+            from . import veroeffentlichung
+            veroeffentlichung.nach_abschluss_ja(con, pid, von, bid)
+        return {"frei": True}
+    with db.schreiben(con):
         rolle = "co" if kern.ist_co(con, pid, von) else "lead"
         db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=von, art=JA, bogen_id=bid,
                      text=json.dumps({"bogen": bid, "art": art, "rolle": rolle, "fp": fp}, ensure_ascii=False))

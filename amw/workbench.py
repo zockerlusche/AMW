@@ -371,15 +371,6 @@ def _uebersicht(con, pid, gesund):
     return {"kosten_heute": kosten, "dienst": teile.get("hauptschleife", {}).get("zustand")}
 
 
-def _zur_abnahme(con, pid):
-    """A1928: fertige Meilensteine, die auf die Abnahme durch den Menschen warten (danach veröffentlicht die AMW)."""
-    try:
-        from . import veroeffentlichung
-        return veroeffentlichung.zur_abnahme(con, pid)
-    except Exception:
-        return []
-
-
 def _themen_fuer_dich(con, pid):
     """A1896: Themen, die auf den Menschen warten – unter „Für dich“, springt zum Thema (F5355 A)."""
     try:
@@ -612,7 +603,7 @@ def _start_rechnen(con, pid):
             "themen_fuer_dich": themen_dich,
             "pw_dich": _je_schritt(pw_dinge),   # A2513: „wartet auf dich (n)“ je Schritt – Summe = Zahl am Menü
             "fuer_dich": fd,   # A2158: „läuft“ bis LAEUFT_H, git-Stand; A2113: der EINE Ort (fuer_dich.sammeln, A2142) – Karte und Zahl
-            "zur_abnahme": _zur_abnahme(con, pid), "aufgaben_zur_abnahme": _aufgaben_zur_abnahme(con, pid), "pruefpunkte": _pruefpunkte(con, pid),
+            "aufgaben_zur_abnahme": _aufgaben_zur_abnahme(con, pid), "pruefpunkte": _pruefpunkte(con, pid),
             "bogen_nr": {str(r[0]): r[1] for r in con.execute("SELECT id, nr FROM bogen WHERE projekt_id = ?", (pid,))},   # A2089: intern → Projektnummer
             **_nummern_karte(con, pid)}
 

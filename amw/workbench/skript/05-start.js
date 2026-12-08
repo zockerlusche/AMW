@@ -37,14 +37,6 @@ function startvorschlagZeile(v) {
       el("button", { class: "klein-knopf", type: "button", onclick: () => tun("/api/agent/startvorschlag_nein", { kennung: v.kennung }, null,
         () => t("sv_nein_ok", { x: v.kennung })) }, t("sv_nicht_jetzt"))));
 }
-/* A1928 (TH158): ein fertiger Meilenstein wartet auf deine Abnahme – danach veröffentlicht die AMW (Push, GitHub-Release) */
-function abnahmeZeile(b) {
-  const tun = async () => { if (!await rueckfrage(t("ab_frage", { m: b.nr, x: b.titel }), { ja: t("ab_knopf") })) return;   /* A2146 */
-    await einmalTun("abnehmen/" + b.id, async () => { const r = await schicken("/api/bogen/abnehmen", { bogen: b.id }); toast(r.text); zeige(zustand.sicht, true); }); };
-  return el("div", { class: "ue-zeile ab-zeile", "data-bogen": b.id }, el("span", { class: "ref" }, `M${b.nr}`),
-    el("span", { class: "ue-text" }, el("b", {}, t("ab_fertig", { x: b.titel })), " ", el("span", { class: "leise" }, t("ab_grund"))),
-    !darfFreigeben() ? nurAdminOnline() : el("button", { class: "klein-knopf ue-knopf", type: "button", onclick: tun }, t("ab_knopf")));
-}
 /* A2353 (TH156 Regel 6, Marcel 01.12.): ein geplanter Meilenstein mit fertigem Plan ist EIN Eintrag „M<n> starten?“ – Ziel, Pakete und
    Kosten als Werte. „Starten“ gibt Meilenstein und Plan frei und startet ihn (ein Klick, hängt nicht an anderen Meilensteinen);
    „Zurück mit Grund“ gibt den Plan mit Notiz an den Lead. Online nur lesen, wie jede Freigabe. */
@@ -215,7 +207,6 @@ function fdGruppe(a, liste, d) {
 }
 function fdZeile(e, d) {
   if (e.art === "vorschlag") { const v = (d.startvorschlaege || []).find(x => x.kennung === e.id || x.kennung === e.ziel?.nr); if (v) return startvorschlagZeile(v); }   /* Agent starten */
-  if (e.art === "abnahme") { const b = (d.zur_abnahme || []).find(x => String(x.bogen_id ?? x.id) === String(e.ziel?.nr)); if (b) return abnahmeZeile(b); }
   if (e.art === "aufgabe" || e.art === "pruefpunkt") { const x = (d.aufgaben_zur_abnahme || []).find(y => `A${y.id}` === e.id); if (x) return urteilZeile(x); }
   if (e.art === "plan" && e.start && e.was === "starten") return msStartZeile(e);                 /* A2353 */
   if (e.art === "aenderung" && e.delta) return deltaZeile(e);                                       /* A2353 Punkt 7 */

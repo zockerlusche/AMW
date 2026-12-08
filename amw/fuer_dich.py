@@ -143,13 +143,6 @@ def _abnahmen(con, pid, merk):
     return aus
 
 
-def _veroeffentlichung(con, pid, merk):
-    """A1928: fertige Meilensteine, nach deren Abnahme die AMW veröffentlicht."""
-    from . import veroeffentlichung
-    return [_eintrag(("bogen", b["id"]), "abnahme", f"M{b['nr']}", b["titel"], "abnehmen", b["fertig_utc"], {"sicht": "start", "nr": b["id"]})
-            for b in veroeffentlichung.zur_abnahme(con, pid)]
-
-
 def _fein(con, pid, merk):
     """Feinpläne (vorher ihr Meilenstein, wenn er noch nicht frei ist), Änderungen und was aus einer Änderung noch zu starten ist."""
     from . import planansicht, planpruefung, projektweg, projektweg_seite
@@ -302,7 +295,7 @@ def _nachrichten(con, pid, merk):
 
 
 # Reihenfolge = Vorrang bei Doppelten; die Nachrichten zuletzt (sie sehen, was schon dasteht)
-QUELLEN = (("fragen", _fragen), ("themen", _themen), ("grob", _grob), ("abnahmen", _abnahmen), ("veroeffentlichung", _veroeffentlichung), ("fein", _fein),
+QUELLEN = (("fragen", _fragen), ("themen", _themen), ("grob", _grob), ("abnahmen", _abnahmen), ("fein", _fein),
            ("aufgaben", _aufgaben), ("startvorschlaege", _startvorschlaege), ("planung", _planung), ("nachrichten", _nachrichten))
 
 

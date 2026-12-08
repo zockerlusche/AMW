@@ -222,6 +222,10 @@ def warnungen(con, pid, jetzt=None):
         bei = {"absender": f["absender"], "mensch": "Mensch"}.get(f["weg"]) or f["weg"].split(":", 1)[-1]
         aus.append({"art": "abgelehnt", "schluessel": f"abgelehnt:{f['nachricht']}", "an": f["absender"],
                     "text": f"{f['von']} hat abgelehnt: „{f['kurz'][:80]}“ – liegt bei {bei}"})
+    from . import veroeffentlichung                   # A2679: Veröffentlichung nach dem Abschluss-Ja ging nicht – bis eine gelingt
+    if (v := veroeffentlichung.warnung(con, pid)):
+        aus.append({"art": "veroeffentlichung", "schluessel": f"veroeffentlichung:{v['bogen']}:{v['grund'][:40]}", "an": None,
+                    "text": f"Veröffentlichung ging nicht: {v['grund']}"})
     from . import menschfrage                         # A2532 (Marcel 15:15): offene Entscheidungen der AMW an den Menschen – zur Frage
     for q in menschfrage.offene(con, pid):
         aus.append({"art": "frage", "schluessel": f"frage:{q['frage']}", "an": None, "frage": q["frage"], "text": q["kurz"]})
@@ -367,7 +371,7 @@ class Waechter:
             except Exception as e:                        # noqa: BLE001 – die anderen Warnungen laufen weiter
                 ereignisse.append(f"Leerlauf P{p['id']}: {type(e).__name__}: {e}")
             for w in warnungen(self.con, p["id"]):
-                if w["art"] in ("server", "frage", "abgelehnt") or w["schluessel"] in self.gemeldet:
+                if w["art"] in ("server", "frage", "abgelehnt", "veroeffentlichung") or w["schluessel"] in self.gemeldet:
                     continue                              # Server meldet server_pruefen selbst; eine Frage steht in „Für dich“ (A2532);
                     # eine Ablehnung weckt den Absender selbst und geht an den Berechtigten (A2673)
                 self.gemeldet.add(w["schluessel"])

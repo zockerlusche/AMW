@@ -666,6 +666,13 @@ class Dienst:
                     log.info("Selbst gelöst: %s", e)
         except Exception as e:
             log.warning("Selbst gelöst: %s: %s", type(e).__name__, e)
+        try:                                                                 # A2679: nach dem Abschluss-Ja veröffentlichen (einmal)
+            from . import veroeffentlichung
+            for p in self.con.execute("SELECT id FROM projekt").fetchall():
+                for e in veroeffentlichung.runde(self.con, p["id"]):
+                    log.info("Veröffentlichung: %s", e)
+        except Exception as e:
+            log.warning("Veröffentlichung: %s: %s", type(e).__name__, e)
         if time.time() - self._buendel_zuletzt >= BUENDEL_S:              # A2123: Bündel ohne Agent; A2465: jede Minute, eigener Takt
             self._buendel_zuletzt = time.time()
             self.buendel_runde()                                             # A2523: eigener Faden – die Aufsicht wartet nie auf git

@@ -783,8 +783,14 @@ function pwAbschlussKarte(x, einzig, haupt) {
   return karte;
 }
 function pwAbschluss(d) {
-  const oben = (zustand.start?.zur_abnahme || []).map(abnahmeZeile);              /* A2389: Abnahme zur Veröffentlichung (A1928) – vorher in „Für dich“ */
-  return [...oben, ...pwAbschlussListe(d)];
+  return pwAbschlussListe(d);                     /* A2679: das Abschluss-Ja ist die Freigabe – kein zweiter Knopf „Abnehmen“ mehr */
+}
+/* A2679: nach dem Abschluss-Ja eine Zeile als Wert – „veröffentlicht 1.2xx“ (oder dass es gleich geschieht bzw. nicht ging) */
+function pwVeroeffentlicht(x) {
+  const v = x && x.veroeffentlicht;
+  if (!v || v.ohne_ziel) return null;
+  return el("div", { class: "leise pjw-a-veroeffentlicht", "data-bogen": x.bogen },
+    v.version ? t("pjw_veroeffentlicht", { v: v.version }) : v.fehler ? t("pjw_veroeffentlicht_fehler") : t("pjw_veroeffentlicht_gleich"));
 }
 function pwAbschlussListe(d) {
   /* A2064 (Marcel 24.11.): alle Meilensteine, die auf die Abnahme warten, als Liste – nicht nur einer. */
@@ -793,7 +799,7 @@ function pwAbschlussListe(d) {
   const laufend = (d.laufende || []).filter(x => x.ruht).map(x => el("div", { class: "leise pjw-a-laufend", "data-bogen": x.bogen }, t("pjw_a_laufend_z", { m: pwM(x), x: x.titel })));
   if (!warten.length) {
     const z = a.filter(x => x.frei).at(-1);
-    if (z) return [el("div", { class: "leise pjw-a-zuletzt" }, t("pjw_a_keiner_z", { m: pwM(z), x: z.titel })), ...laufend];   /* Inhalt, nicht „leer“: sonst zeigte der offene Schritt nur „So läuft …“ */
+    if (z) return [el("div", { class: "leise pjw-a-zuletzt" }, t("pjw_a_keiner_z", { m: pwM(z), x: z.titel })), pwVeroeffentlicht(z), ...laufend].filter(Boolean);   /* Inhalt, nicht „leer“: sonst zeigte der offene Schritt nur „So läuft …“ */
     return laufend.length ? laufend : [el("div", { class: "leer" }, a.length ? t("pjw_a_keiner") : t("pjw_a_leer"))];
   }
   const dran = warten.filter(x => x.bei_dir).length;
@@ -985,7 +991,7 @@ async function sichtProjektweg() {
     zustand.pwAuf = [startNr]; zustand.pwAufFuer = projekt; zustand.pwUms = null; zustand.pwGesucht = null; }
   if (zustand.pwSicht != null && zustand.pwSicht !== zustand.pwSichtAlt) zustand.pwAuf = [zustand.pwSicht];   /* Sprung (Fragen, Zahl am Menü, alte Adresse): genau dieser Schritt ist offen */
   zustand.pwSichtAlt = zustand.pwSicht;
-  const stand = JSON.stringify([d, zustand.start?.zur_abnahme || [], zustand.start?.pw_dich || {}, zustand.pwAuf, zustand.pwMs, zustand.pwUms, zustand.pwGesucht,
+  const stand = JSON.stringify([d, zustand.start?.pw_dich || {}, zustand.pwAuf, zustand.pwMs, zustand.pwUms, zustand.pwGesucht,
     zustand.pwFassung, zustand.pwWie, zustand.pwLaufZu, zustand.pwVerlaufAlle, sprache, darfFreigeben()]);   /* A2224: andere Rolle online → neu zeichnen */
   if (stand === pwStand && document.querySelector("#inhalt .pjw-seite")) { pwNachsehen(d); return; }
   pwStand = stand;

@@ -287,11 +287,7 @@ class Abnahme(Grund):
         self.assertEqual(self.alle(), [])                                                       # nichts ausgeliefert
         with db.schreiben(self.con):
             db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc="2020-01-01T00:00:00Z", von="AMW", art=veroeffentlichung.LOKAL, text="{}")
-        e, = self.art("abnahme")
-        self.assertEqual((e["titel"], e["was"], e["ziel"]["sicht"], e["ziel"]["nr"]), ("Anmelden", "abnehmen", "start", b))
-        with db.schreiben(self.con):
-            db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc=db.jetzt(), von=MENSCH, art=veroeffentlichung.ABNAHME, bogen_id=b, text="")
-        self.assertEqual(self.alle(), [])
+        self.assertEqual(self.alle(), [])                                                       # A2679: kein zweites „abnehmen“ – das Abschluss-Ja gilt
 
 
 class Aufgaben(Grund):
@@ -453,7 +449,7 @@ class Fehler(Grund):
         voll = {("frage", f"F{f}"), ("aufgabe", f"A{a}"), ("nachricht", f"N{n}")}
         for ziel, name, quelle, fehlt in ((fragentopf, "blockiert", "fragen", "frage"), (themen, "fuer_dich", "themen", None), (projektweg_seite, "grob", "grob", None),
                                           (projektweg_seite, "fein", "fein", None), (projektweg_seite, "abschluss", "abnahmen", None),
-                                          (veroeffentlichung, "zur_abnahme", "veroeffentlichung", None), (urteil, "zur_abnahme", "aufgaben", "aufgabe"),
+                                          (urteil, "zur_abnahme", "aufgaben", "aufgabe"),   # A2679: keine Quelle „veroeffentlichung“ mehr
                                           (steuerung, "startvorschlaege", "startvorschlaege", None), (planung, "freigaben_offen", "planung", None),
                                           (fuer_dich, "_dargestellt", "nachrichten", "nachricht")):
             with self.subTest(quelle=quelle), mock.patch.object(ziel, name, side_effect=RuntimeError("kaputt")), self.assertLogs("amw.fuer_dich", "WARNING"):
