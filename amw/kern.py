@@ -2287,6 +2287,9 @@ def offene_fragen(con, pid, an=None, geparkt=False):
 KONTEXT_MAX = 9000   # Hook-Grenze 10 000 Zeichen, mit Luft
 
 
+WORTLAUT_REGELN = ("G9", "G10")      # A2708: Das Wort des Menschen gilt wörtlich · Nichts nebenbei erfinden – im Pflichtkontext ganz
+
+
 def kontext(con, pid, kennung):
     """Text, den der SessionStart-Hook nach Start/Komprimierung einspielt. Erzeugt aus den Daten, nie fest."""
     a = agent_zeile(con, pid, kennung)
@@ -2410,6 +2413,9 @@ def kontext(con, pid, kennung):
                  + " · Prüfwerkzeuge (LSP/Lint): nur NEUE Meldungen in deinen eigenen Bereichen beheben, fremde und alte nicht anfassen."
                  + (" GEÄNDERT seit deiner letzten Sitzung: " + " | ".join(
                      f"{'KR' if r['ebene'] == 'arbeit' else 'PR'}{r['nr']}: {r['text']}" for r in neu) if neu else ""))
+        for r in regeln:                              # A2708 (Marcel 08.12.): nichts dazu erfinden – G9/G10 im Wortlaut des Projekts
+            if (r["vorlage"] or "").split("/")[0] in WORTLAUT_REGELN:
+                z.append(f"{'KR' if r['ebene'] == 'arbeit' else 'PR'}{r['nr']} im Wortlaut: {r['text']}")
         # Ein Lead, der als Chat arbeitet, wird nicht geweckt – die Takt-Regel aus dem Grund-Regelwerk steht deshalb im Wortlaut da
         if a["rolle"] == "lead" and (a["arbeitsweise"] or "") == "chat":
             for r in regeln:

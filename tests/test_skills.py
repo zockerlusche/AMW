@@ -48,9 +48,9 @@ class Kontext(Grund):
         self.assertGreater(n, 10)
         self.assertTrue(zeile.startswith(f"Regeln ({n}, ganz: `amw regeln KR<n>`): KR1 "), zeile)
         self.assertEqual(len(re.findall(r"\b(?:KR|PR)\d+ ", zeile)), n)               # jede Regel genannt …
-        for r in self.con.execute("SELECT text FROM regel WHERE projekt_id = ?", (self.pid,)):
-            if len(r["text"]) > 120:
-                self.assertNotIn(r["text"], t)                                          # … aber nicht im Wortlaut
+        for r in self.con.execute("SELECT text, vorlage FROM regel WHERE projekt_id = ?", (self.pid,)):
+            if len(r["text"]) > 120 and (r["vorlage"] or "").split("/")[0] not in kern.WORTLAUT_REGELN:
+                self.assertNotIn(r["text"], t)                                          # … aber nicht im Wortlaut (außer G9/G10, Paket 2708)
         self.assertIn("nur NEUE Meldungen in deinen eigenen Bereichen beheben", zeile)  # Regel aus A1959 (LSP)
         self.assertIn("Vor Commit, Push, Release, Löschen", zeile)                     # wann den Wortlaut nachlesen (Gegenlesen)
         self.assertIn("Skills amw-befehle", t)

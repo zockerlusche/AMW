@@ -1719,6 +1719,16 @@ def _test_commit(ordner, sha):
     return z[0] if r.returncode == 0 and len(z) > 1 else None
 
 
+SICHTBAR_FRAGE = "Ändert das Paket etwas Sichtbares, das nicht im Auftrag steht, oder entfernt es etwas, das bleiben soll?"
+SICHTBAR_ZEILE = "Sichtbar außerhalb des Auftrags:"
+_SICHTBAR_ANTWORT = re.compile(r"Sichtbar außerhalb des Auftrags:\s*(nein\b|ja\s*:\s*\S)", re.I)
+
+
+def oberflaeche(dateien):
+    """A2708: Oberflächen-Dateien eines Stands (workbench/, web/)."""
+    return [d for d in dateien or [] if d.startswith("web/") or "workbench/" in d]
+
+
 def pruefbitte(con, pid, bauer, pruefer, zweig, sha, punkte=None, aufgabe_id=None, stufe=None, gruppe=None, hinweis=None,
                ohne_bild=None, teil=False, rot=None, gruen=None, belege=False):
     """gruppe/hinweis (A1738): der Versionshinweis steht fest, wenn die Arbeit fertig ist – die Release-Kette übernimmt ihn,
@@ -1774,6 +1784,10 @@ def pruefbitte(con, pid, bauer, pruefer, zweig, sha, punkte=None, aufgabe_id=Non
     versionsnummer.pruefen(con, pid, sha, aufgabe_id)
     from . import pruefstufe                         # A1656: welche Dateien der Stand ändert → Prüfstufe (vor dem Schreiben, ruft git)
     info = pruefstufe.stufe(con, pid, sha)
+    sichtbar = oberflaeche(info.get("dateien"))     # A2708 (Marcel 08.12.): nichts dazu erfinden – feste Frage, Antwort des Bauers
+    if sichtbar and belege and not _SICHTBAR_ANTWORT.search(punkte or ""):
+        raise kern.AmwFehler(f"Der Stand ändert Oberflächen-Dateien ({', '.join(sichtbar[:3])}) – in der Prüfbitte die Frage beantworten:"
+                             f" „{SICHTBAR_FRAGE}“ – als Zeile in --punkte: „{SICHTBAR_ZEILE} nein“ bzw. „{SICHTBAR_ZEILE} ja: …“")
     info["stufe"] = pruefstufe.regel(con, pid, info, bauer, pruefer, stufe)   # mit „pruefstufen = an“: wer prüfen darf
     stufe = pruefstufe.zeile(info)
     bilder = pruefstufe.bilder_pruefen(con, pid, sha, aufgabe_id, ohne_bild)   # A1755: sichtbare Änderung nur mit Bild
@@ -1795,7 +1809,8 @@ def pruefbitte(con, pid, bauer, pruefer, zweig, sha, punkte=None, aufgabe_id=Non
         from . import mitschrift                      # A2390
         mitschrift.zeile("prüfung", f"P{prid} angefragt", f"A{aufgabe_id}" if aufgabe_id else None, f"{zweig}@{sha[:8]}", f"{bauer} → {pruefer}")
         kern._posten(con, pid, bauer, pruefer, "pruefbitte", f"Prüfbitte P{prid}: {zweig}@{sha[:8]}",
-                     stufe + leer + ("\n\n" + punkte if punkte else "") + vh + bilder, aufgabe_id=aufgabe_id)
+                     stufe + leer + ("\n\n" + punkte if punkte else "") + vh + bilder
+                     + (f"\n\nFrage an dich als Prüfer: {SICHTBAR_FRAGE}" if sichtbar else ""), aufgabe_id=aufgabe_id)
     if aufgabe_id:                                   # A2053: wartet die Aufgabe des Bauers schon, wartet sie jetzt auch auf diese
         a = con.execute("SELECT agent, status FROM aufgabe WHERE id = ?", (aufgabe_id,)).fetchone()   # Prüfung. Den Status
         if a and a["agent"] == bauer and a["status"] in ("wartet", "blockiert"):    # ändert die Prüfbitte nie (L3357: ein

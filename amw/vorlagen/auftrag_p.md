@@ -12,6 +12,8 @@ Die AMW prüft dein Ergebnis selbst mit diesem Befehl (plus einer festen Kurzsui
 Du darfst ihn vorher selbst ausführen – genau so, als einzelnen Befehl, ohne cd, ohne Verkettung oder Umleitung.
 
 ## Regeln
+- Baue nur, was im Ziel steht – nichts Sichtbares dazu, nichts weglassen, was nicht ausdrücklich weg soll.
+- Klarstellungen und Nachträge im Ziel gehen vor dem Titel.
 - Ändere nur Dateien in den Bereichen. Keine Notiz-, Bericht- oder Protokolldateien.
 - Du committest nicht und benutzt kein git – die AMW liest deine Änderungen selbst und committet nach ihrer Prüfung.
 - Am Ende meldest du genau einmal (oder zuletzt gültig) über das Werkzeug ergebnis_melden – sonst gilt der Lauf als unklar.
