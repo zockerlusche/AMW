@@ -57,6 +57,12 @@ def bestand(con, pid):
     from . import grobplan
     if grobplan.angenommen(con, pid) or grobplan.fassungen(con, pid):
         return []
+    return alle_meilensteine(con, pid)
+
+
+def alle_meilensteine(con, pid):
+    """A2709 (B3041 Punkt 1): alle Meilensteine des Projekts (geplant, laufend, fertig) mit Zahl der Pakete – laufende zuerst, dann geplante,
+    dann fertige, je neueste zuerst. Dieselbe Liste wie der Bestand (A2061), auch mit Grobplan."""
     return [{"bogen": r["id"], "nr": r["nr"], "titel": r["titel"], "status": r["status"], "pakete": r["n"] or 0, "fertig": r["f"] or 0}
             for r in con.execute("SELECT b.id, b.nr, b.titel, b.status, (SELECT count(*) FROM aufgabe a WHERE a.bogen_id = b.id AND a.status != 'verworfen') n,"
                                  " (SELECT count(*) FROM aufgabe a WHERE a.bogen_id = b.id AND a.status = 'fertig') f FROM bogen b"
@@ -112,7 +118,7 @@ def grob(con, pid):
                 x["meilensteine"] = [{**m, **{k: [y for y in m.get(k) or [] if y not in weg] for k in ("nach", "gleichzeitig")}}
                                      for m in x["meilensteine"] if m.get("schluessel") not in weg]
         fassungen.append(x)
-    return {"fassungen": fassungen, "laeuft": bool(grobplan.laeuft(con, pid)), "bestand": bestand(con, pid),
+    return {"fassungen": fassungen, "laeuft": bool(grobplan.laeuft(con, pid)), "bestand": bestand(con, pid), "alle": alle_meilensteine(con, pid),
             "angenommen": {"fassung": ja.get("fassung"), "angelegt": ja.get("angelegt") or {}, "n": _gueltige(con, pid, ja)} if ja else None,
             "hinweise": planhinweis.alle(con, pid, "grob") if fassungen else []}
 
@@ -184,6 +190,7 @@ def fein(con, pid, freigaben):
             continue
         aus.append({"bogen": b["id"], "nr": b["nr"], "titel": b["titel"], "status": b["status"], "ziel": b["ziel"],
                     "abnahme": b["abnahme"], "frei": bool(frei.get(b["id"])), "laeuft": laeuft, "pakete": pakete,
+                    "frei_utc": (z.get((b["id"], "plan")) or {}).get("zeit_utc") if frei.get(b["id"]) else None,   # A2709: Plan freigegeben am
                     "ms_frei": bool((z.get((b["id"], "grob")) or {}).get("an")),   # A2569 (6): ist der Meilenstein selbst (grob) frei?
                     "fehler": ([fehler] if isinstance(fehler, str) else list(fehler)) if fehler else None,
                     "gruende": planfunde.deuten(con, pid, fehler) if fehler else [],          # A2076: in Menschensprache

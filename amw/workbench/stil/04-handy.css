@@ -144,6 +144,7 @@ textarea.pjw-hinweis { width: 100%; min-height: 60px; border-radius: 6px; border
 .pjw-zeile.pjw-zeile-statisch { cursor: default; } .pjw-zeile.pjw-zeile-statisch:hover { background: transparent; }
 .pjw-nr { font: 600 13px var(--titel); color: var(--sehrleise); }
 .pjw-rechts { font: 600 13px var(--titel); color: var(--leise); white-space: nowrap; margin-left: auto; }
+.pjw-ms-alle .pjw-rechts, .pjw-fein-alle .pjw-rechts { display: inline-flex; align-items: center; gap: 10px; }   /* A2709: Stand und Zahl nebeneinander */
 .pjw-zwei { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 18px; align-items: start; }
 .pjw-karten { display: flex; flex-direction: column; gap: 8px; }
 .pjw-karte { display: flex; flex-direction: column; gap: 4px; padding: 10px 14px; border: 1px solid var(--linie); border-radius: 8px; background: var(--flaeche); cursor: pointer; text-align: left; width: 100%; color: var(--tinte); font: inherit; }
