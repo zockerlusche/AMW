@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.243.0 – 08.12.2026 · Entscheidungs-Knöpfe im vorhandenen gefüllten Bernstein-Stil
+- **Neu:** Entscheidungs-Knöpfe im vorhandenen gefüllten Bernstein-Stil (Marcel 11:29, keine neue Farbe)
+
 ## 1.242.26 – 08.12.2026 · Leitstand: Stufe je Paket als Chip und eine Zeile Nacht-Voll
 - **Verbessert:** Leitstand: Stufe je Paket als Chip und eine Zeile Nacht-Volltest; die Bündel-Kette ist weg
 
