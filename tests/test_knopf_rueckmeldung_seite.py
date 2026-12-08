@@ -1,6 +1,6 @@
 """A2680 (Marcel 08.12.: „Klicks werden manchmal nicht angenommen oder stark verzögert“): kein Klick bleibt stumm. schicken() setzt
 am Knopf des Klicks „läuft …“ und sperrt ihn (ein Doppelklick schickt nicht doppelt), danach steht die Aufschrift wieder da und daneben
-„✓ erledigt“ bzw. der Fehler im Klartext. Abrufe ohne Klick (schicken(…, still), später als 1,5 s nach dem Klick) zeigen nichts.
+„✓ erledigt“ bzw. der Fehler im Klartext. Abrufe ohne Klick (schicken(…, still), Klick älter als 1 s) zeigen nichts.
 Wächter: kein POST an /api/ an schicken() vorbei. Bilder (AMW_RUNDGANG_BILDER): echte Knöpfe einer Frage – „läuft …“, „✓ erledigt“,
 Fehler – PC und Handy, hell und dunkel."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
@@ -25,6 +25,8 @@ PROBE = """((weg, daten) => { document.getElementById('probe')?.remove();
   document.body.append(el("div", { id: "probe", style: "position: fixed; top: 80px; left: 260px; z-index: 50" },
     el("button", { class: "knopf", type: "button", id: "probe-knopf", onclick: () => schicken(weg, daten).catch(() => {}) }, "Probe senden")));
   return true; })"""
+# Wie eine Stelle mit eigenem catch und Toast (05-start, 11-planung …): der Fehler darf trotzdem nur einmal zu sehen sein (Lead #43172 (2))
+PROBE_TOAST = PROBE.replace("schicken(weg, daten).catch(() => {})", "schicken(weg, daten).catch(e => toast(t('fehler', { x: e.message }), true))")
 
 
 class Waechter(unittest.TestCase):
@@ -44,6 +46,7 @@ class Waechter(unittest.TestCase):
         rumpf = s[s.index("async function schicken("):s.index("async function schickenRoh(")]
         for teil in ("knopfLaeuft(klickKnopf())", "knopfFertig(knopf, fehlerKurz(e))", "knopfFertig(knopf, null"):
             self.assertIn(teil, rumpf)
+        self.assertIn("Date.now() - letzterKlick < 1000", s)                 # nur ein frischer Klick (Lead #43172 (1))
 
 
 class KnopfRueckmeldung(Rundgang):
@@ -101,11 +104,29 @@ class KnopfRueckmeldung(Rundgang):
         self.assertEqual(self.text("#probe-knopf"), "Probe senden")
         self.assertFalse(self.tab.js("document.querySelector('#probe-knopf').disabled"))   # nochmal versuchen geht
 
+    def test_fehler_genau_einmal_auch_wenn_die_stelle_toastet(self):
+        weg = f"/api/frage/{self.fragen[0]}/antwort"
+        self.oeffnen("start")
+        self.tab.js(BREMSE)
+        self.tab.js(f"{PROBE_TOAST}({weg!r}, {{ art: 'option', wert: 'Z' }})")
+        self.tippen("#probe-knopf")
+        self.warten("window.__frei.length === 1")
+        self.tab.js(FREI)
+        self.warten("document.querySelector('#probe .knopf-marke.rot-text')")
+        self.stabil("document.querySelector('#probe .knopf-marke.rot-text')", ruhe=0.6)
+        self.assertEqual(self.tab.js("document.querySelectorAll('.toast').length"), 0)      # nur die Marke am Knopf
+        # ohne frischen Klick (kein Knopf) bleibt der Toast der Stelle – nie stumm
+        self.tab.js(f"letzterKlick = Date.now() - 5000; schicken({weg!r}, {{ art: 'option', wert: 'Z' }})"
+                    ".catch(e => toast(t('fehler', { x: e.message }), true)); true")
+        self.warten("window.__frei.length === 1")
+        self.tab.js(FREI)
+        self.warten("document.querySelectorAll('.toast').length === 1")
+
     def test_ohne_klick_keine_rueckmeldung(self):
         self.oeffnen("start")
         self.probe("/api/gelesen", "{ ids: [999999] }")
-        self.tab.js("letzterKnopf = document.getElementById('probe-knopf'); letzterKlick = Date.now() - 2000;"
-                    " schicken('/api/gelesen', { ids: [999999] }); true")          # später als 1,5 s nach dem Klick: Hintergrund
+        self.tab.js("letzterKnopf = document.getElementById('probe-knopf'); letzterKlick = Date.now() - 1100;"
+                    " schicken('/api/gelesen', { ids: [999999] }); true")          # älter als 1 s: Hintergrund (Lead #43172 (1))
         self.warten("window.__frei.length === 1")
         self.assertEqual(self.text("#probe-knopf"), "Probe senden")
         self.tab.js("letzterKlick = Date.now(); schicken('/api/gelesen', { ids: [999999] }, projekt, true); true")   # still

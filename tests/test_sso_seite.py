@@ -46,7 +46,7 @@ class FirmenanmeldungAmPc(test_aktualisieren.Seite):
         self.assertEqual((d["an"], d["aussteller"], d["client_id"]), (True, "https://login.microsoftonline.com/1111-2222/v2.0", "abc-123"))
         self.tab.js("document.getElementById('sso-aussteller').value = 'https://login.microsoftonline.com/common/v2.0';"
                     " document.getElementById('sso-speichern').click()")
-        warte_auf(self, "[...document.querySelectorAll('.toast')].some(t => t.textContent.includes('Mandanten-ID'))", 8)
+        warte_auf(self, "[...document.querySelectorAll('.knopf-marke.rot-text')].some(t => t.textContent.includes('Mandanten-ID'))", 8)   # A2680: am Knopf
         self.assertEqual(abgleich.sso_einstellungen(self.sp)["aussteller"], "https://login.microsoftonline.com/1111-2222/v2.0")
         # E-Mail je Benutzer: steht im Feld und lässt sich ändern
         self.assertEqual(self.tab.js("document.querySelector('[data-name=marie] .bn-email').value"), "marie@firma.example")

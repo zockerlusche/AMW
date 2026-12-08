@@ -47,7 +47,7 @@ class SpeicherKarte(test_aktualisieren.Seite):
         self.assertTrue(self.tab.js(f"!{feld}.querySelector('.bernstein-text').hidden"))   # Warnung bei http://
         self.tab.js(f"{feld}.querySelectorAll('.feld')[2].querySelector('input').value = 'abc';"
                     f" [...{feld}.querySelectorAll('button')].find(b => b.textContent === 'Speichern').click()")
-        warte_auf(self, "[...document.querySelectorAll('.toast')].some(t => t.textContent.includes('nichts gespeichert'))", 20)
+        warte_auf(self, "[...document.querySelectorAll('.knopf-marke.rot-text')].some(t => t.textContent.includes('nichts gespeichert'))", 20)   # A2680: am Knopf
         self.assertFalse(os.path.exists(abgleich.zugang_pfad()))
         self.foto(feld)
 

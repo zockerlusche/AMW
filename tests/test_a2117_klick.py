@@ -107,8 +107,9 @@ class Klick(Rundgang):
         self.seite("pc", "hell")
         self.tab.js("window.__fetch = window.fetch; window.fetch = (u, o) => o && o.method === 'POST' ? Promise.reject(new TypeError('Failed to fetch')) : window.__fetch(u, o)")
         self.tab.js(KNOPF + ".click()")
-        self.warten("document.querySelector('.toast')")
-        text = self.tab.js("document.querySelector('.toast').textContent")
+        self.warten("document.querySelector('.knopf-marke.rot-text')")          # A2680: der Fehler steht am Knopf, ohne Toast
+        text = self.tab.js("document.querySelector('.knopf-marke.rot-text').textContent")
+        self.assertFalse(self.tab.js("!!document.querySelector('.toast')"))
         self.assertIn("Keine Verbindung", text)
         self.assertNotIn("fetch", text)
         self.assertEqual(self.pruefen("a2117-fehler", "pc", "hell"), [])
