@@ -388,11 +388,11 @@ function lsTeamStatus(a, x) {
     : a.soll === "an" ? { s: t("beendet_soll"), f: "b", neben: wartetText }   /* A2006: auf wen er wartet, auch ohne Sitzung */
     : { s: t("lt_s_aus"), f: "", neben: wartetText };
   if (x.halt) return { s: t("lt_s_pausiert"), f: "b" };
-  if (a.in_arbeit && a.hook_fehlt) return { s: t("lst_hook_fehlt"), f: "b" };                           /* A2658: statt „still“ */
-  if (a.in_arbeit && !a.aktiv_arbeitet && a.aktiv_seit && min(a.aktiv_seit) >= (T.ruhe_min || 15)) return { s: t("lt_s_still", { x: lsDauer(min(a.aktiv_seit)) }), f: "b" };
   const m = (a.taetigkeit || "").match(/^L(\d+)\b/), lf = m ? (T.laeufe || []).find(y => y.id === +m[1])
     : (T.laeufe || []).find(y => y.agent === a.kennung && y.status === "laeuft" && !y.gesamt) || null;   /* A2374: sein laufender Lauf (früher „Lauf im Hintergrund“) */
   const paket = lf?.aufgabe ? `A${lf.aufgabe}` : a.gerade_aufgabe && !a.gerade_geparkt ? `A${a.gerade_aufgabe}` : null;   /* A2385: geparkt ist keine Arbeit */
+  if (a.in_arbeit && a.hook_fehlt) return { s: t("lst_hook_fehlt"), f: "b", paket };                    /* A2658: statt „still“; A2670: Bezug bleibt */
+  if (a.in_arbeit && !a.aktiv_arbeitet && a.aktiv_seit && min(a.aktiv_seit) >= (T.ruhe_min || 15)) return { s: t("lt_s_still", { x: lsDauer(min(a.aktiv_seit)) }), f: "b" };
   /* A2533 (Abnahme A2526): nennt die Tätigkeit ein Paket, das das Team nicht kennt (fertig – der Dienst schickt nur offene), zählt die
      Notiz nicht – nie „programmiert A…“ für ein fertiges Paket; die AMW fragt den Agenten einmal nach (leitstand_amw.taetigkeit_fertig_fragen) */
   const notiz = a.taetigkeit && !/^L\d+\b/.test(a.taetigkeit) ? a.taetigkeit : null, notizA = (notiz || "").match(/^A(\d+)\b/);
