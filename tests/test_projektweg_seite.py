@@ -1138,7 +1138,7 @@ class SeiteDelta(Rundgang):
             p.start()
             self.addCleanup(p.stop)
 
-    def test_karten_knopf_und_eine_hauptaktion(self):
+    def test_karten_knopf_und_entscheidungen_gefuellt(self):
         self.oeffnen("projektweg", "document.querySelector('.pjw-schritt')")
         self.tab.js("zustand.pwSicht = 2; zeige('projektweg', true)")
         self.warten("document.querySelector('.pjw-delta .pjw-paket')")
@@ -1148,8 +1148,10 @@ class SeiteDelta(Rundgang):
         self.assertIn("2 Pakete in M", knopf)
         self.assertIn("wartet auf dich", self.tab.js("document.querySelector('.pjw-schritt[data-schritt=fein]').innerText"))   # A2068; A2513: Marker an der Schrittzeile
         self.assertIn("1 geändert", knopf)
-        self.assertEqual(self.tab.js("document.querySelectorAll('.pjw-ansicht .knopf.haupt').length"), 1)   # oben „Plan M… freigeben und starten“
-        self.assertTrue(self.tab.js("/^Plan M/.test(document.querySelector('.pjw-ansicht .knopf.haupt').textContent)"))
+        # A2683 (Marcel 08.12. 11:29): jede Entscheidung gefüllt – oben „Plan M… freigeben und starten“ und an der Karte „Änderung TH…“
+        gefuellt = self.tab.js("[...document.querySelectorAll('.pjw-ansicht .knopf.haupt')].map(b => b.textContent)")
+        self.assertEqual(len(gefuellt), 2, gefuellt)
+        self.assertTrue(any(x.startswith("Plan M") for x in gefuellt) and any(x.startswith("Änderung TH") for x in gefuellt), gefuellt)
         self.tab.js("document.querySelector('.pjw-delta .pjw-paket').click()")
         self.warten("document.querySelector('#pjw-fenster .pjw-fenster') && document.querySelector('#pjw-fenster .pjw-fenster').innerText.includes('python -m unittest tests.test_tag')")
 
