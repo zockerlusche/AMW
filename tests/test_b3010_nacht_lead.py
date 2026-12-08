@@ -221,8 +221,8 @@ class MeilensteinGesamttestNachts(test_a2082_abschlusslage.Grund):
         with mock.patch.object(nachtlauf, "an", lambda con, pid: False):
             self.assertEqual(self.bereit(), "pruefung")
 
-    def test_von_hand_vorgelegt_sofort(self):
-        self.assertEqual(self.bereit(erneut=True), "pruefung")
+    def test_von_hand_vorgelegt_wartet_auch(self):
+        self.assertEqual(self.bereit(erneut=True), "nacht")                             # Paket 2715: tagsüber kein Gesamtlauf, auch von Hand
 
 
 if __name__ == "__main__":

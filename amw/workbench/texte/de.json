@@ -2576,6 +2576,7 @@
   "pjw_l_auslieferung": "wartet auf Auslieferung",
   "pjw_ll_grenze": "Prüfung wartet auf die Tagesgrenze · startet von selbst",
   "pjw_ll_fehlt": "Prüfung fehlt · beim Lead",
+  "pjw_ll_nacht": "Gesamttest kommt mit dem Nacht-Volltest",
   "pjw_ll_fehler": "Prüfung ging nicht · beim Lead",
   "pjw_ll_laeuft": "Prüfung läuft.",
   "pjw_ll_nicht_erfuellt": "nicht erfüllt · beim Lead",

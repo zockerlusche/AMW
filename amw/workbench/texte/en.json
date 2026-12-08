@@ -2576,6 +2576,7 @@
   "pjw_l_auslieferung": "waiting for delivery",
   "pjw_ll_grenze": "Check waits for the daily limit · restarts by itself",
   "pjw_ll_fehlt": "Check missing · with the lead",
+  "pjw_ll_nacht": "Full test comes with the nightly full test",
   "pjw_ll_fehler": "Check failed · with the lead",
   "pjw_ll_laeuft": "The check is running.",
   "pjw_ll_nicht_erfuellt": "not met · with the lead",

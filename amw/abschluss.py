@@ -275,7 +275,26 @@ def alt(con, e):
     return "fertig_wenn" if b and zielsatz(b) and not e.get("ziel") else False
 
 
-def wartet_auf_nacht(con, pid):
+def nacht_gruen(con, pid, bid):
+    """A2715 (TL #43736): der letzte Nacht-Volltest mit Ergebnis (nachtlauf, Ereignis klick_nacht) – wenn er grün ist und alle Pakete
+    des Meilensteins enthält (er lief nach dem zuletzt fertig gewordenen Paket; fertig heißt live auf main). Sonst None."""
+    from . import nachtlauf
+    zuletzt = con.execute("SELECT max(fertig_utc) FROM aufgabe WHERE bogen_id = ? AND status = 'fertig'", (bid,)).fetchone()[0]
+    for e in reversed(nachtlauf._ereignisse(con, pid)):
+        if e.get("rc") is None:                          # ohne Ergebnis (läuft noch, abgebrochen) – der davor zählt
+            continue
+        if e["rc"] != 0 or not e.get("sha") or not e.get("lauf") or (zuletzt and e["zeit_utc"] < zuletzt):
+            return None
+        return e
+    return None
+
+
+def _aus_der_nacht(e, befehl):
+    return {"lauf": e["lauf"], "rc": 0, "befehl": befehl, "uebernommen": True, "stand": e["sha"],
+            "ende": f"Nacht-Volltest L{e['lauf']} grün auf main@{e['sha'][:8]} – enthält alle Pakete des Meilensteins"}
+
+
+def wartet_auf_nacht(con, pid, bid=None):
     """A2468 (B3010, Umbau Punkt 14): der automatische Gesamttest startet nicht selbst – hat das Projekt einen Nachtlauf (nachtlauf.an)
     und einen Gesamtlauf-Befehl, aber noch keinen grünen Gesamtlauf auf genau dem ausgelieferten Stand, wartet der Meilenstein auf
     den nächsten grünen Nacht-Volltest (dann findet _vorhandener ihn). Ohne Nachtlauf oder Befehl: False (wie bisher selbst rechnen)."""
@@ -285,7 +304,7 @@ def wartet_auf_nacht(con, pid):
         return False
     amw = os.path.normcase(os.path.abspath(ordner)) == os.path.normcase(os.path.abspath(einrichtung.WURZEL))
     befehl = freigabereif._gesamtlauf_befehl(con, pid, amw)
-    return bool(befehl) and not _vorhandener(con, pid, ordner, befehl, amw)
+    return bool(befehl) and not _vorhandener(con, pid, ordner, befehl, amw) and not (bid and nacht_gruen(con, pid, bid))
 
 
 def vor_bereit(con, pid, b, stand, erneut=False):
@@ -305,7 +324,7 @@ def vor_bereit(con, pid, b, stand, erneut=False):
         return "nacharbeit" if e.get("angelegt") or e.get("nacharbeit_geplant") else "melden"   # A2139/A2189: wartet jemand auf Nacharbeit?
     if os.environ.get("AMW_PLANER_AUS"):                 # A2419 (B2985): der Projekt-Schalter sperrt den Abschluss-Prüfer nicht
         return "melden"                                  # ohne Planer wie bisher: gleich bereit
-    if not erneut and wartet_auf_nacht(con, pid):        # A2468 (14): kein eigener Gesamttest tagsüber
+    if wartet_auf_nacht(con, pid, b["id"]):              # A2468 (14), A2715: kein eigener Gesamttest tagsüber – auch nicht von Hand
         return "nacht"
     with db.schreiben(con):
         if _laeuft(con, pid, b["id"], stand):
@@ -372,6 +391,9 @@ def gesamttest(con, pid, b):
     befehl = freigabereif._gesamtlauf_befehl(con, pid, amw)
     if not befehl or not ordner or not os.path.isdir(ordner):
         return {"lauf": None, "rc": None, "befehl": None, "ende": ""}
+    nacht = nacht_gruen(con, pid, b["id"])               # A2715: der Nacht-Volltest enthält alle Pakete – kein eigener Gesamtlauf
+    if nacht:
+        return _aus_der_nacht(nacht, befehl)
     agent = kern.lead(con, pid) or kern.ENTWICKLER
     lid, ende = None, time.monotonic() + WARTE_FRIST_S
     while lid is None:

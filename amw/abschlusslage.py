@@ -121,7 +121,8 @@ def vorlegen(con, pid, von, bid):
 
 TEXT = {AUSLIEFERUNG: "wartet auf Auslieferung", "abnehmbar": "bereit zur Abnahme", "laeuft": "Prüfung läuft",
         "grenze": "Prüfung wartet auf die Tagesgrenze der Planer", "fehlt": "Prüfung fehlt", "fehler": "Prüfung ging nicht",
-        "nicht_erfuellt": "Prüfung nicht erfüllt", "nicht_pruefbar": "nicht prüfbar, Belege fehlen", "bericht": "Abschlussbericht kommt"}
+        "nicht_erfuellt": "Prüfung nicht erfüllt", "nicht_pruefbar": "nicht prüfbar, Belege fehlen", "bericht": "Abschlussbericht kommt",
+        "nacht": "Gesamttest kommt mit dem Nacht-Volltest"}      # A2715
 
 
 def ergebnis(con, pid, b):
@@ -147,7 +148,7 @@ def lage(con, pid, b):
         return "laeuft"
     e = ergebnis(con, pid, b)
     if not e:
-        return "fehlt"
+        return "nacht" if abschluss.wartet_auf_nacht(con, pid, b["id"]) else "fehlt"   # A2715: kein Tageslauf – kommt nachts
     if abschluss.an_der_grenze(e):                        # A2681: vorgemerkt, die AMW startet sie selbst neu – nicht beim Lead
         return "grenze"
     if e.get("fehler"):
