@@ -269,7 +269,7 @@ class Grenzen(Grund):
         kern.projekt_einstellen(self.con, self.pid, "TL", planer_tagesgrenze_usd="0.5")
         abschluss.eintragen(self.con, self.pid, self.m, "[alter Stand]", {"befehl": None, "rc": None}, self.urteil(), usd=0.7)
         self.assertEqual(planer.heute_usd(self.con, self.pid), 0.7)                        # Prüfer-Kosten zählen mit
-        self.assertEqual(self.runde(), [(self.m, "bereit")])                               # nicht gestartet, bereit wie bisher
+        self.assertEqual(self.runde(), [])                                                 # A2681: nicht gestartet, vorgemerkt (nicht „bereit“)
         self.assertEqual(self.gestartet, [])
         e = abschluss.ergebnis(self.con, self.pid, self.m)
         self.assertIsNotNone(e)
