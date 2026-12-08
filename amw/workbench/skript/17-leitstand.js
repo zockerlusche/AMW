@@ -49,6 +49,13 @@ function lsKopf(d) {
 }
 /* Warnungen als Werte statt Sätze („C: 39 GB frei (8,4 %)“); keine Warnung = kein Kasten */
 const lsProzent = x => Number(x).toLocaleString(gebiet(), { maximumFractionDigits: 1 });
+/* A2677 (TH179 F5 LEITSTAND Punkt 2): eine Zeile mit der Zahl wie am Menüpunkt (fragen_anzahl) und „Öffnen ›“ zu „Für dich“ – bei 0 nichts */
+function lsFuerZeile(d) {
+  const n = d.fragen_anzahl || 0;
+  if (!n) return null;
+  return el("section", { class: "karte ls-fuer-zeile" }, el("span", { class: "ls-lbl" }, t("uk_fuer_dich"), el("b", {}, String(n))),
+    el("a", { class: "verweis", onclick: () => zeige("fuerdich") }, t("lst_fd_oeffnen")));
+}
 function lsWarnungen(d, s) {
   const w = [];
   for (const x of (d.rechner || {}).platte || []) w.push(t("lst_w_platte", { x: x.laufwerk, n: zahlKurz(x.frei_gb), p: lsProzent(x.frei_prozent) }));
@@ -566,11 +573,11 @@ async function sichtLeitstand(d, m) {
      springt nichts (A2217). Die früheren Blöcke (Ressourcen, Systemkacheln, Ablauf, Protokoll, Warten, Plätze, Lead-Aufgaben, Zeitplan,
      Entscheidungen) stehen als Wert in den Warnungen, sobald gestört, oder anderswo (Steuerung, Projektweg, Betrieb, Maschinenraum). */
   const pz = el("div"), luecke = el("div");
-  const warn = el("div", { class: "ls-warn-platz" }, lsWarnungen(d, null) || ""), zahlen = el("div", { class: "ls-zahlen-platz" }, lsZahlen(d, null, null));
+  const warn = el("div", { class: "ls-warn-platz" }, lsWarnungen(d, null) || ""), fuer = el("div", { class: "ls-fuer-platz" }, lsFuerZeile(d) || ""), zahlen = el("div", { class: "ls-zahlen-platz" }, lsZahlen(d, null, null));
   const amw = el("div", { class: "ls-amw-platz" }, lsAmw(d, null, null));            /* A2372: AMW-Karte neben dem Team */
   const team = el("div", { class: "ls-team-platz" }, lsTeam(null));                    /* A2373: das Team in einem Rahmen */
   const pakete = el("div", { class: "ls-pakete-platz" }, lsPakete(null));            /* A2374: Als Nächstes · Heute fertig */
-  m.append(pz, warn, zahlen, el("div", { class: "ls-amw-reihe" }, amw, team), pakete, luecke);   /* A2389: „Für dich“ steht im Menü (Fragen) */
+  m.append(pz, warn, fuer, zahlen, el("div", { class: "ls-amw-reihe" }, amw, team), pakete, luecke);   /* A2677: „Für dich“ wieder als eine Zeile */
   const sysHolen = lsSystemDaten().catch(e => ({ fehler: e.message || String(e) }));   /* gleichzeitig mit /api/leitstand */
   let pause = null;                                  /* A2373: das Team kommt später – die Pause dann auch dort eintragen */
   if ((d.halt || []).length) holen("/api/pause").then(p => { if (zustand.sicht !== "start") return; pause = p; pz.replaceChildren(...[lsPause(p)].filter(Boolean)); lsPauseKacheln(p); })

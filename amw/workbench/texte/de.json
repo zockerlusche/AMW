@@ -3016,6 +3016,7 @@
   "lst_k_schirm_frei": "Bildschirm freigeben",
   "lst_k_schirm_zu": "Bildschirm belegen",
   "lst_k_notbremse": "Notbremse",
+  "lst_fd_oeffnen": "Öffnen ›",
   "lst_warnungen": "Warnungen",
   "lst_w_platte": "{x} {n} GB frei ({p} %)",
   "lst_w_gedaechtnis": "{x}: Gedächtnis {n} %",

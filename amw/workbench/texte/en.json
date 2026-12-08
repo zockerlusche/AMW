@@ -3016,6 +3016,7 @@
   "lst_k_schirm_frei": "Release screen",
   "lst_k_schirm_zu": "Take screen",
   "lst_k_notbremse": "Emergency stop",
+  "lst_fd_oeffnen": "Open ›",
   "lst_warnungen": "Warnings",
   "lst_w_platte": "{x} {n} GB free ({p} %)",
   "lst_w_gedaechtnis": "{x}: memory {n} %",
