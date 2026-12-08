@@ -614,6 +614,8 @@ def _ruhig(inhalt):
     if isinstance(d.get("pakete"), list) and "plaetze" in d:          # A2011: Zeitplan – Zeiten wandern mit der Uhr, die Reihenfolge zählt
         d = {**d, "jetzt": None, "pakete": [{k: v for k, v in x.items() if k not in ("start_utc", "ende_utc", "plus_min")}
                                             for x in d["pakete"] if isinstance(x, dict)]}
+        if isinstance(d.get("zeilen"), list):                         # A2693: Zeilen seit A2558 – Startzeit wandert, Stufe und Pakete zählen
+            d["zeilen"] = [{k: v for k, v in z.items() if k != "start_utc"} for z in d["zeilen"] if isinstance(z, dict)]
     if isinstance(d.get("als_naechstes"), list):                      # A2006/A2011: Leitstand – Startzeiten „als Nächstes“ ebenso
         d = {**d, "als_naechstes": [{**g, "start_utc": None} for g in d["als_naechstes"] if isinstance(g, dict)]}
     namen = lambda liste: [x.get("name") for x in liste or [] if isinstance(x, dict)]
