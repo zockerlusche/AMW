@@ -88,14 +88,14 @@ AUSNAHMEN = {
 BUENDEL = "M27 A2514–A2516"                             # Bündel-Begriffe und L-Nummern
 LEERSAETZE = "A2573"
 _BEGRIFFE_HEUTE = [                                     # in de und en dieselben Schlüssel
-    "amw_g_buendel", "amw_k_buendeln", "amw_k_buendeln_1", "amw_k_buendeln_n", "amw_mr_faeden_wort", "amw_rn_angestossen",
+    "amw_g_buendel", "amw_mr_faeden_wort", "amw_rn_angestossen",
     "amw_rn_nichts", "amw_rn_wartet", "amw_rn_zusammengesetzt", "amw_s_angestossen", "amw_s_angestossen0", "amw_s_freigabe",
     "amw_s_freigabe0", "amw_s_gesamtlauf_gruen", "amw_s_gesamtlauf_rot", "amw_s_gesamtlauf_rot_m", "amw_s_geteilt",
     "amw_s_geteilt0", "amw_s_lauf_gruen", "amw_s_lauf_rot", "amw_s_lauf_rot_m", "amw_s_lauf_start", "amw_s_nichts",
     "amw_s_nichts_raus", "amw_s_wackelt", "amw_s_wartet", "amw_s_zusammengesetzt", "amw_s_zusammengesetzt_raus",
-    "amw_takt_test", "amw_takt_test_p", "amw_tip_gruen", "amw_tip_rot", "amw_was_buendel_ablauf", "bt2_naechste_hand",
+    "amw_takt_test", "amw_takt_test_p", "amw_was_buendel_ablauf", "bt2_naechste_hand",
     "bt2_stand_im_buendel", "e_alt_gesperrt", "e_alt_h", "e_buendel_ausliefern", "e_buendel_ausliefern_h", "egr_lauf",
-    "la_titel", "lst_gebaut_buendel", "lt_s_buendel", "lw_buendel", "pjw_e_git_h", "pjw_test_gruen", "pjw_test_gruen1",
+    "la_titel", "lw_buendel", "pjw_e_git_h", "pjw_test_gruen", "pjw_test_gruen1",
     "pjw_test_rot", "re_dl_eigen", "re_dl_eigen_o", "re_vorgezogen", "re_vorziehen_frage", "vt_g_wartet_stapel",
 ]
 BEKANNT = {

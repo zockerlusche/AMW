@@ -295,61 +295,12 @@ class Seite(Rundgang):
                              " document.querySelector('#ls-fenster .ls-mr-log').getBoundingClientRect().height]")
         self.assertGreater(log, f * 0.4)                                                # das Protokoll nimmt die übrige Höhe
 
-    def kette(self, a):
-        return self.tab.js(f"[...lsAmwKette({json.dumps(a)}).querySelectorAll('.ls-glied')].map(g => [g.className.replace('ls-glied', '').trim(), g.textContent, g.title])")
-
-    def test_10_kette_nur_der_aktuelle_versuch(self):
+    def test_10_keine_kette(self):
+        """A2516 (TH188 Abschnitt 8): die Bündel-Kette ist weg – die Takt-Zeile mit Chips bleibt (Klarstellung TL #41370)."""
         self.groesse("pc")
         self.oeffnen("start", FERTIG)
-        self.tab.senden("Emulation.setEmulatedMedia", features=[{"name": "prefers-reduced-motion", "value": "reduce"}])
-        anf = [{"schritt": "angestossen", "zeit": "2026-12-03T18:06:41Z"}, {"schritt": "zusammengesetzt", "version": "1.215.2", "aufgaben": [1, 2, 3], "zeit": "2026-12-03T18:07:19Z"}]
-        alt = [{"lauf": 5348, "rc": 1, "laeuft": False}, {"lauf": 5349, "rc": 1, "laeuft": False}, {"lauf": 5350, "rc": 1, "laeuft": False}]
-        test = {"lauf": 5352, "start_utc": "2026-12-03T19:06:38Z", "n": 254, "gesamt": 339}
-        # läuft: Test mit Prozent und Versuch, alte Versuche im Tooltip, kein Teilen
-        g = self.kette({"offen": True, "kette": anf, "test": test, "versuche": alt + [{"lauf": 5352, "rc": None, "laeuft": True}]})
-        t = next(x for x in g if x[1].startswith("Test"))
-        self.assertEqual((t[0], t[1]), ("jetzt", "Test 75 % · Versuch 4"))
-        self.assertIn("L5348 rot · L5349 rot · L5350 rot", t[2])
-        self.assertFalse(any("Teilen" in x[1] for x in g))
-        self.assertEqual([x[0] for x in g[:2]], ["fertig", "fertig"])
-        # rot + Teilen läuft: Test ✗, Teilen blinkt mit dem laufenden Teil-Lauf
-        k = anf + [{"schritt": "gesamtlauf", "lauf": 5350, "rc": 1, "zeit": "2026-12-03T19:02:03Z"}, {"schritt": "teil", "zeit": "2026-12-03T19:02:42Z"}]
-        g = self.kette({"offen": True, "kette": k, "test": test, "versuche": alt + [{"lauf": 5352, "rc": None, "laeuft": True}]})
-        t, teil = next(x for x in g if "Test" in x[1]), next(x for x in g if "Teilen" in x[1])
-        self.assertEqual((t[0], t[1]), ("rot", "✗ Test"))
-        self.assertEqual(teil[0], "jetzt")
-        self.assertIn("75 %", teil[1])
-        # abgebrochen: ✗ ✗
-        k2 = k + [{"schritt": "geteilt", "status": "unklar", "frei": [], "zeit": "2026-12-03T20:03:45Z"}, {"schritt": "abgebrochen", "zeit": "2026-12-03T20:03:46Z"}]
-        g = self.kette({"offen": False, "kette": k2, "test": {"lauf": None}, "versuche": alt})
-        self.assertEqual([x[0] for x in g if "Test" in x[1] or "Teilen" in x[1]], ["rot", "rot"])
-        self.assertTrue(all(x[1].startswith("✗") for x in g if x[0] == "rot"))
-        # alles grün: Live hh:mm
-        k3 = anf + [{"schritt": "gesamtlauf", "lauf": 5354, "rc": 0, "zeit": "2026-12-03T20:58:09Z"}, {"schritt": "freigabe", "zeit": "2026-12-03T20:58:09Z"},
-                    {"schritt": "ausgeliefert", "version": "1.215.2", "zeit": "2026-12-03T20:58:39Z"}]
-        g = self.kette({"offen": False, "kette": k3, "test": {"lauf": None}, "versuche": [{"lauf": 5354, "rc": 0, "laeuft": False}],
-                        "wartet": {"zeit": "2026-12-03T20:00:00Z", "bereit": 1, "n": 4}})
-        self.assertTrue(all(x[0] == "fertig" and x[1].startswith("✓") for x in g), g)
-        self.assertRegex(g[-1][1], r"Live \d\d:\d\d")
-        # A2456 (A2433 Punkt 5/6): wartet – „Sammelt · k Pakete · fehlen f · Bündel 02:00“, Tooltip ✓/fehlen/spätestens; blinkt nicht
-        w = {"zeit": "2026-12-03T21:10:00Z", "bereit": 2, "n": 3, "pakete": [1, 2], "fehlen": [3], "wann": "live", "nacht": "02:00", "volltest_min": 50}
-        g = self.kette({"offen": False, "kette": k3, "test": {"lauf": None}, "versuche": [], "wartet": w})
-        self.assertEqual(g[0], ["sammelt", "Sammelt · 2 Pakete · fehlen 1 · live, sobald grün", "✓ A1 ✓ A2 · fehlen A3"])
-        self.assertTrue(all(x[0] == "" for x in g[1:]), g)
-        s = {"zeit": "2026-12-03T21:10:00Z", "bereit": 1, "n": 1, "pakete": [1], "fehlen": [], "wann": "live", "volltest_min": 1}
-        g = self.kette({"offen": False, "kette": k3, "test": {"lauf": None}, "versuche": [], "wartet": s})
-        self.assertEqual(g[0][:2], ["sammelt", "Sammelt · 1 Paket · live, sobald grün"])
-        fix = [{"schritt": "angestossen", "art": "fix", "fix": [5], "zeit": "2026-12-03T21:20:00Z"}]
-        g = self.kette({"offen": True, "kette": fix, "test": {"lauf": None}, "versuche": []})
-        self.assertEqual(g[0][:2], ["fertig", "✓ Fix A5 · startet"])
-        self.tab.js(f"document.querySelector('.ls-amw .ls-kette').replaceWith(lsAmwKette({json.dumps({'offen': False, 'kette': k3, 'versuche': [], 'test': {'lauf': None}, 'wartet': w})})); true")
-        self.assertEqual(self.tab.js("getComputedStyle(document.querySelector('.ls-amw .ls-glied.sammelt'), '::before').animationName"), "none")
-        # der Blinkpunkt läuft auch bei reduced-motion (1 s an, 1 s aus) – nur bei echter Arbeit
-        self.tab.js(f"document.querySelector('.ls-amw .ls-kette').replaceWith(lsAmwKette({json.dumps({'offen': True, 'kette': anf, 'test': test, 'versuche': [{'lauf': 5352, 'rc': None, 'laeuft': True}]})})); true")
-        an = self.tab.js("(s => [s.animationName, s.animationDuration])(getComputedStyle(document.querySelector('.ls-amw .ls-glied.jetzt'), '::before'))")
-        self.assertNotEqual(an[0], "none")
-        self.assertEqual(an[1], "2s")
-        self.tab.senden("Emulation.setEmulatedMedia", features=[])
+        self.assertFalse(self.tab.js("!!document.querySelector('.ls-amw .ls-kette')"))
+        self.assertTrue(self.tab.js("typeof lsTaktZeile === 'function' && typeof lsAmwKette === 'undefined'"))
 
     def test_4_team_agenten_und_hintergrund(self):
         self.groesse("pc")

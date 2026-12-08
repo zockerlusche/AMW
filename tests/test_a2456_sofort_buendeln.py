@@ -89,7 +89,7 @@ class Karte(Grund):
         w = self.wartet()
         self.assertEqual((w["pakete"], w["fehlen"], w["bereit"], w["n"]), ([a], [c], 1, 2))
         h = [(z["art"], z["w"]) for z in leitstand_amw.karte(self.con, self.pid)["herzschlag"]]
-        self.assertIn(("wartet_neu", {"a": f"A{a}", "k": 1, "n": 2}), h)
+        self.assertNotIn("wartet_neu", [x[0] for x in h])                                # A2516: kein „Bündel wartet“ im Herzschlag
         self.assertNotIn("buendel_n", ba.wann(self.con, self.pid))
         with self.assertRaises(kern.AmwFehler):
             kern.projekt_einstellen(self.con, self.pid, "TL", buendel_nacht="25:00")       # „Bündel nachts um“ nur HH:MM

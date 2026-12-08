@@ -143,15 +143,11 @@ class Seite(Rundgang):
         self.assertTrue(zeile)
         self.assertTrue(all("bz" in " ".join(z) for z in zeile), zeile)                  # darunter der Bezug
 
-    def test_5_kette_nur_das_aktuelle_buendel(self):
+    def test_5_keine_buendel_kette(self):
+        """A2516 (TH188 Abschnitt 8): die Bündel-Kette „Sammelt › Bündeln › Test › Freigabe › Live“ ist weg."""
         self.groesse("pc")
         self.oeffnen("start", FERTIG)
-        glieder = self.tab.js("[...document.querySelectorAll('.ls-amw .ls-glied')].map(g => g.textContent)")
-        self.assertEqual(len(glieder), 5, glieder)
-        # A2389 (B2967 Punkt 10, Fall „alles grün“): das letzte Bündel ist ausgeliefert – alle Glieder ✓, zuletzt „Live hh:mm“, nichts blinkt
-        self.assertTrue(all(g.startswith("✓") for g in glieder), glieder)
-        self.assertTrue(glieder[-1].startswith("✓ Live "), glieder)
-        self.assertFalse(self.tab.js("[...document.querySelectorAll('.ls-amw .ls-glied')].some(g => g.matches('.jetzt, .rot'))"))
+        self.assertFalse(self.tab.js("!!document.querySelector('.ls-amw .ls-kette, .ls-amw .ls-glied')"))
 
     def test_6_heute_fertig_als_liste(self):
         self.groesse("pc")

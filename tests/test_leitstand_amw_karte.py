@@ -89,7 +89,7 @@ class Daten(Grund):
         self.assertEqual(n, 2)
         k = leitstand_amw.karte(self.con, self.pid)
         self.assertEqual((k["wartet"]["bereit"], k["wartet"]["n"], k["wartet"]["pakete"]), (3, 3, [11, 12, 13]))
-        self.assertIn(("wartet_neu", {"a": "A13", "k": 3, "n": 3}), [(z["art"], z["w"]) for z in k["herzschlag"]])
+        self.assertNotIn("wartet_neu", [z["art"] for z in k["herzschlag"]])              # A2516: kein „Bündel wartet“ im Herzschlag
 
     def test_runde_ohne_anstoss_schreibt_die_lage(self):
         with mock.patch.object(buendel_auslieferung, "hindernis", return_value=None), \
@@ -104,7 +104,7 @@ class Daten(Grund):
 
     def test_in_den_leitstand_daten(self):
         self.assertEqual(set(leitstand_daten.daten(self.con, self.pid)["amw"]),
-                         {"kette", "offen", "wartet", "test", "ziel", "herzschlag", "schritte", "bahnen", "team", "saetze", "versuche"})   # team: A2373, saetze: A2374, versuche: A2389
+                         {"kette", "offen", "wartet", "test", "ziel", "herzschlag", "schritte", "bahnen", "team", "saetze", "versuche", "nacht"})   # nacht: A2516   # team: A2373, saetze: A2374, versuche: A2389
 
     def zaehlen(self):
         eigene = []
@@ -137,7 +137,8 @@ class Daten(Grund):
         gross = self.zaehlen()
         self.assertGreater(klein, 3)
         self.assertEqual(klein, gross)
-        self.assertLessEqual(gross, 19)                 # gemessen 18 (L5129), A2381: +1 für Runden und Fäden – fest, wächst nicht mit den Paketen
+        self.assertLessEqual(gross, 21)                 # gemessen 18 (L5129), A2381: +1 für Runden und Fäden – fest, wächst nicht mit den Paketen;
+        #                                                 A2516: +2 – Stufen (Prüfungen und auto_fertig), Fehlerwege und Nacht-Volltest (je eine)
 
 
 class Seite(Rundgang):
@@ -158,19 +159,12 @@ class Seite(Rundgang):
             self.oeffnen("start", FERTIG)
             k = ".ls-amw"
             self.assertEqual(self.tab.js(f"document.querySelector('{k} .ls-ziel').textContent.trim()"), "Ziel 1.300.0", g)
-            glieder = self.tab.js(f"[...document.querySelectorAll('{k} .ls-glied')].map(x => x.textContent.trim())")
-            self.assertEqual(len(glieder), 5, (g, glieder))
-            for gl, wort in zip(glieder, ("Start", "Bündeln", "Test", "Freigabe", "Live")):
-                self.assertIn(wort, gl, (g, glieder))
-            self.assertIn("✓", glieder[0])                                                       # angestoßen: erledigt
-            gekuerzt = self.tab.js(f"[...document.querySelectorAll('{k} .ls-glied')].filter(x => x.scrollWidth > x.clientWidth).map(x => x.textContent)")
-            self.assertEqual(gekuerzt, [], g)                                                    # Bilder L5173: am Handy kein „Bün…“
-            self.assertTrue(self.tab.js(f"document.querySelectorAll('{k} .ls-glied')[2].classList.contains('jetzt')"), g)   # Test läuft
+            self.assertFalse(self.tab.js(f"!!document.querySelector('{k} .ls-glied')"), g)        # A2516: die Bündel-Kette ist weg
             self.assertEqual(self.tab.js(f"document.querySelectorAll('{k} .ls-takt-zeile').length"), 1, g)   # A2389: Takt-Zeile statt Runden-Leiste
             zeilen = self.tab.js(f"[...document.querySelectorAll('{k} .ls-herz-liste li')].map(x => x.textContent)")
             self.assertGreaterEqual(len(zeilen), 5, g)
             self.assertTrue(any("Wochenlimit" in z for z in zeilen), zeilen)
-            self.assertTrue(any("2 von 2" in z for z in zeilen), zeilen)
+            self.assertFalse(any("2 von 2" in z for z in zeilen), zeilen)                # A2516: kein „Bündel wartet · k von n“
             self.assertFalse(self.tab.js(f"!!document.querySelector('{k} .ls-wort')"), g)       # Normalbetrieb: kein Status-Wort
             oben = self.tab.js("['.ls-zahlen', '.ls-amw'].map(s => Math.round(document.querySelector(s).getBoundingClientRect().top + scrollY))")
             self.assertEqual(oben, sorted(oben), g)                                              # nach der Zahlen-Zeile, auch am Handy

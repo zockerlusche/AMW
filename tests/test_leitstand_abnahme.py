@@ -18,7 +18,7 @@ d. Bezug auch ohne Paket dreistellig: „– › – › L5303“, ohne alles �
 e. Ein Paket, das auf etwas wartet (Lauf, Paket, Prüfung), ist Arbeit: „wartet auf L5316“, nicht „frei“.
 9b. (Runden-Leiste im stillen Neubau – entfällt mit A2389.)
 Nach P1214 ROT (CCamwTL #39159, echte Daten D2741/D2743/D2744):
-2b. „gebaut, wartet auf Bündel“ nur mit einem eigenen Paket (nicht geparkt) – der Lead ohne Paket ist „frei“.
+2b. „gebaut, wartet auf Bündel“ nur mit einem eigenen Paket (nicht geparkt) – der Lead ohne Paket ist „frei“ (A2516: der Satz ist ganz weg).
 2c. Ein Status, der ein Paket nennt („A2376 · Arbeitsordner …“), steht immer mit dem Bezug M › TH › A."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import json
@@ -155,19 +155,13 @@ class Seite(Rundgang):
         self.assertEqual(st["s"], self.tab.js("t('lt_s_chat')"))
         self.assertEqual(st["f"], "")                                                   # grau, keine Farbe
 
-    def test_4_kette_in_worten_und_prozent(self):
+    def test_4_testlauf_ohne_kette(self):
+        """A2516: ohne Bündel-Kette aktualisiert ein laufender Gesamtlauf nur noch den Maschinenraum – ohne Fehler, ohne Kette."""
         self.groesse("pc")
         self.oeffnen("start", FERTIG)
-        a = {"offen": True, "kette": [{"schritt": "angestossen"}, {"schritt": "zusammengesetzt", "version": "1.300.0", "aufgaben": [1, 2, 3, 4]}],
-             "test": {"lauf": 5299, "start_utc": "2026-12-03T06:00:00Z", "n": 12, "gesamt": 429}}
-        glieder = self.tab.js(f"[...lsAmwKette({json.dumps(a)}).querySelectorAll('.ls-glied')].map(g => [g.textContent, g.title])")
-        self.assertTrue(any(g.endswith("Bündeln · 4 Pakete") for g, _ in glieder), glieder)   # mit Häkchen davor
-        test = next(g for g in glieder if g[0].startswith("Test"))
-        self.assertEqual(test[0], "Test 3 %")
-        self.assertIn("12/429", test[1])                                                # Module im Tooltip
-        self.tab.js(f"zustand.lsAmw.a = {json.dumps(a)}; document.querySelector('.ls-amw .ls-kette').replaceWith(lsAmwKette(zustand.lsAmw.a)); true")
-        self.tab.js("lsTestZeigen({ lauf: 5299, start_utc: '2026-12-03T06:00:00Z', n: 215, gesamt: 429 }); true")   # live, ohne Neubau
-        self.assertEqual(self.tab.js("[...document.querySelectorAll('.ls-amw .ls-glied')].find(g => g.dataset.glied === 'test').textContent"), "Test 50 %")
+        self.tab.js("lsTestZeigen({ lauf: 5299, start_utc: '2026-12-03T06:00:00Z', n: 215, gesamt: 429 }); true")
+        self.assertFalse(self.tab.js("!!document.querySelector('.ls-amw .ls-kette')"))
+        self.assertEqual([x for x in self.tab.js("window.__rundgang || []") if x.startswith(("Fehler", "Ablehnung"))], [])
 
     def test_5_hintergrund_und_amw_arbeiter(self):
         self.groesse("pc")
@@ -201,20 +195,6 @@ class Seite(Rundgang):
         self.groesse("pc")
         self.oeffnen("start", FERTIG)
         self.assertEqual(self.tab.js("t('re_platte', { x: 'C:', n: '20', p: '4' })"), "Laufwerk C: 20 GB frei (4 %)")
-
-    def test_b_test_glied_nimmt_den_letzten_gesamtlauf(self):
-        self.groesse("pc")
-        self.oeffnen("start", FERTIG)
-        k = [{"schritt": "angestossen"}, {"schritt": "zusammengesetzt", "version": "1.214.4", "aufgaben": [1, 2, 3, 4]},
-             {"schritt": "gesamtlauf", "lauf": 5299, "rc": 124, "neu_eingereiht": True, "zeit": "2026-12-03T07:44:56Z"}]
-        glied = "(a => { const g = [...lsAmwKette(a).querySelectorAll('.ls-glied')].find(x => x.dataset.glied === 'test'); return [g.className, g.textContent, g.title]; })"
-        laeuft = self.tab.js(f"{glied}({json.dumps({'offen': True, 'kette': k, 'test': {'lauf': 5303, 'start_utc': '2026-12-03T08:47:54Z', 'n': 10, 'gesamt': 400}})})")
-        self.assertNotIn("rot", laeuft[0])                                              # rc 124, neu eingereiht: kein Rot
-        self.assertEqual(laeuft[1], "Test 3 %")                                         # der neue Lauf zählt
-        k += [{"schritt": "gesamtlauf", "lauf": 5303, "rc": 0, "zeit": "2026-12-03T10:14:32Z"}, {"schritt": "freigabe"}]
-        fertig = self.tab.js(f"{glied}({json.dumps({'offen': True, 'kette': k, 'test': {'lauf': None}})})")
-        self.assertIn("fertig", fertig[0])
-        self.assertIn("L5303", fertig[2])
 
     def test_c_herzschlag_nach_der_angezeigten_zeit(self):
         self.groesse("pc")
@@ -259,8 +239,8 @@ class Seite(Rundgang):
         st = self.tab.js(f"lsTeamStatus({json.dumps(tl)}, {json.dumps(x)})")
         self.assertEqual(st["s"], "frei")                                               # D2741: „gebaut, wartet auf Bündel“ ohne Paket
         self.assertFalse(st.get("paket"))
-        cc2 = dict(tl, kennung="CCamw2", gerade_geparkt=False)                          # mit eigenem Paket bleibt es
-        self.assertEqual(self.tab.js(f"lsTeamStatus({json.dumps(cc2)}, {json.dumps(x)})")["s"], "gebaut, wartet auf Bündel")
+        cc2 = dict(tl, kennung="CCamw2", gerade_geparkt=False)                          # A2516: kein „wartet auf Bündel“ mehr –
+        self.assertEqual(self.tab.js(f"lsTeamStatus({json.dumps(cc2)}, {json.dumps(x)})")["s"], "programmiert")   # er arbeitet daran
 
     def test_2c_status_mit_paket_hat_bezug(self):
         self.groesse("pc")

@@ -22,7 +22,7 @@ FAELLE = [
     ({"zustand": "aktiv", "taetigkeit": "L8 Seitentests"}, {"laeufe": [{"id": 8, "status": "angemeldet", "aufgabe": 12}],
                                                            "wartend": [{"id": 5}, {"id": 8, "platz": 2}, {"id": 9}]}, "wartet auf Test"),
     ({"zustand": "aktiv", "taetigkeit": "L9 Tests"}, {"laeufe": [{"id": 9, "status": "laeuft", "aufgabe": 12}]}, "Testlauf läuft"),
-    ({"zustand": "aktiv", "gerade_aufgabe": 12}, {"pakete": {"A12": {"status": "wartet", "buendel": True}}}, "wartet auf die AMW (Bündel)"),
+    ({"zustand": "aktiv", "gerade_aufgabe": 12}, {"pakete": {"A12": {"status": "wartet", "buendel": True}}}, "frei"),   # A2516: kein „wartet auf Bündel“ – die Stufe sagt der Chip
     ({"zustand": "aktiv", "gerade_aufgabe": 12, "ereignis": "arbeitet"}, {}, "programmiert"),
     ({"zustand": "aktiv", "gerade_aufgabe": 12, "ereignis": "frei"}, {"pakete": {"A12": {"status": "laeuft"}}}, "frei, A12 noch offen"),
     ({"zustand": "aktiv", "arbeitsweise": "chat"}, {}, "im Chat"),
