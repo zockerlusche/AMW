@@ -1615,11 +1615,105 @@ def _hand_stapel(con, pid, zweig, sha, aufgabe_id):
 PRUEFUNG_TEIL = "pruefung_teil"                    # A2465: die Prüfbitte liefert nur einen Teil der Aufgabe
 
 
+# --- A2688: Belege der Testläufe an der Prüfbitte ---------------------------------------------------------------------------
+# Am 08.12. kamen vier Prüfbitten ohne Beleg (P1605, P1616, P1619, P1622) – der Lead rechnete rot/grün selbst nach. Im Projekt AMW nimmt
+# die AMW die Prüfbitte eines Agenten (pruefung bitte, paket fertig) für ein Paket mit Code nur mit drei Läufen an: rot auf dem
+# Test-Commit oder dem Basis-Stand (--rot L<nr>), grün auf genau dem SHA (--gruen L<nr>), der grüne Kurztest auf genau dem SHA (sucht die
+# AMW selbst, kurztest_gruen). Nur Doku/Texte: rot entfällt. Fix-OK: keins von beiden. Prüfung C und Rückmeldungen der Arbeiter rechnet
+# die AMW selbst (belege=False).
+OHNE_CODE = ("doc/*", "*.md", "web/*", "amw/workbench/texte/*.json")
+_STAND = re.compile(r"Stand ([0-9a-f]{40})")
+
+
+def _lauf_nr(x):
+    m = re.fullmatch(r"\s*[Ll]?(\d+)\s*", str(x or ""))
+    return int(m.group(1)) if m else None
+
+
+def _vorfahr(ordner, alt, neu):
+    import subprocess
+    try:
+        r = subprocess.run(["git", "-C", ordner, "merge-base", "--is-ancestor", alt, neu], capture_output=True, timeout=30,
+                           stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return r.returncode == 0
+
+
+def laeufe_fehlen(con, pid, sha, aufgabe_id, rot=None, gruen=None):
+    """A2688: was an den Belegen der Testläufe für eine Prüfbitte auf `sha` fehlt oder nicht passt – Liste von Sätzen, leer = in Ordnung.
+    Nur im Projekt AMW und mit Aufgabe."""
+    import fnmatch
+    from . import buendel as _buendel, buendel_auslieferung, pruefstufe
+    if not aufgabe_id or not _buendel.ist_amw(con, pid):
+        return []
+    aus = []
+    if not kurztest_gruen(con, pid, sha):
+        aus.append(f"Kurztest: kein grüner Kurztest auf genau {sha[:8]} – `amw test kurz --zweig <zweig> --aufgabe {aufgabe_id}` im Baum des Zweigs")
+    if con.execute("SELECT 1 FROM plan_ereignis WHERE projekt_id = ? AND aufgabe_id = ? AND art = ?",
+                   (pid, aufgabe_id, buendel_auslieferung.FIX)).fetchone():
+        return aus                                       # Fix-OK: der Mensch hat entschieden
+    ordner = kern.projekt_ordner(con, pid)
+    dateien = pruefstufe.dateien(ordner, sha)
+    code = dateien is None or any(not any(fnmatch.fnmatch(d, m) for m in OHNE_CODE) for d in dateien)
+
+    def lesen(x, art):
+        n = _lauf_nr(x)
+        if n is None:
+            return None, f"{art}: „{x}“ ist keine Lauf-Nummer (L<nr>)"
+        l = con.execute("SELECT * FROM lauf WHERE id = ? AND projekt_id = ?", (n, pid)).fetchone()
+        if not l:
+            return None, f"{art}: L{n} gibt es nicht"
+        if l["status"] != "fertig":
+            return None, f"{art}: L{n} ist noch nicht fertig"
+        m = _STAND.search(l["ergebnis"] or "")
+        return (l, m.group(1) if m else None), None
+
+    if not gruen:
+        aus.append(f"grün: kein grüner Lauf genannt – `--gruen L<nr>` (Lauf auf genau {sha[:8]})")
+    else:
+        x, f = lesen(gruen, "grün")
+        if f:
+            aus.append(f)
+        elif x[0]["rc"] != 0:
+            aus.append(f"grün: L{x[0]['id']} ist nicht grün (rc {x[0]['rc']})")
+        elif x[1] != sha:
+            aus.append(f"grün: L{x[0]['id']} lief nicht auf genau {sha[:8]}" + (f" (Stand {x[1][:8]})" if x[1] else " (kein sauberer Stand genannt)"))
+    if not code:
+        return aus                                       # nur Doku/Texte: rot entfällt
+    if not rot:
+        test = _test_commit(ordner, sha)
+        aus.append("rot: kein roter Lauf genannt – `--rot L<nr>` (Test zuerst: Lauf auf dem Test-Commit"
+                   + (f" {test[:8]}" if test else "") + " oder dem Basis-Stand, rot)")
+    else:
+        x, f = lesen(rot, "rot")
+        if f:
+            aus.append(f)
+        elif not x[0]["rc"]:
+            aus.append(f"rot: L{x[0]['id']} ist nicht rot (rc {x[0]['rc']})")
+        elif not x[1] or x[1] == sha or not _vorfahr(ordner, x[1], sha):
+            aus.append(f"rot: L{x[0]['id']} lief nicht auf einem Stand vor {sha[:8]} (Test-Commit oder Basis)")
+    return aus
+
+
+def _test_commit(ordner, sha):
+    """Der erste Commit ab main bis sha („Test zuerst“) – für den Hinweis, wo der rote Lauf hingehört."""
+    import subprocess
+    try:
+        r = subprocess.run(["git", "-C", ordner, "rev-list", "--reverse", f"main..{sha}"], capture_output=True, text=True, timeout=30,
+                           stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    z = r.stdout.split()
+    return z[0] if r.returncode == 0 and len(z) > 1 else None
+
+
 def pruefbitte(con, pid, bauer, pruefer, zweig, sha, punkte=None, aufgabe_id=None, stufe=None, gruppe=None, hinweis=None,
-               ohne_bild=None, teil=False):
+               ohne_bild=None, teil=False, rot=None, gruen=None, belege=False):
     """gruppe/hinweis (A1738): der Versionshinweis steht fest, wenn die Arbeit fertig ist – die Release-Kette übernimmt ihn,
     wenn sie die Aufgabe nach der Auslieferung fertig setzt. Nur mit --aufgabe; nur Besitzer oder Lead.
-    teil (A2465, CCamwTL #41158): der Stand liefert nur einen Teil der Aufgabe – kommt er auf main, bleibt die Aufgabe offen."""
+    teil (A2465, CCamwTL #41158): der Stand liefert nur einen Teil der Aufgabe – kommt er auf main, bleibt die Aufgabe offen.
+    rot/gruen/belege (A2688): Prüfbitte eines Agenten – die Belege der Testläufe (laeufe_fehlen) müssen stimmen."""
     kern.agent_zeile(con, pid, pruefer)
     if aufgabe_id and kern.ist_erledigung(con, aufgabe_id):   # A2562 (TH180): Handgriff ohne Code – nie Prüfung, nie live, nie im Bündel
         raise kern.AmwFehler(f"A{aufgabe_id} ist eine Erledigung (Handgriff ohne Code) – keine Prüfbitte, kein Kurztest, kein Live:"
@@ -1643,6 +1737,14 @@ def pruefbitte(con, pid, bauer, pruefer, zweig, sha, punkte=None, aufgabe_id=Non
                                  " Ausliefern: " + ", ".join(f"Commit {c[:8]} nennt A{n}" for c, n in fremd)
                                  + " – Betreff umformulieren (Verweis in den Text des Commits, ohne „A“ vor der Nummer)")
     from . import buendel as _buendel                # A2440 (TL #40362): im Projekt AMW Pflicht – grüner Kurztest auf genau diesem Stand
+    if belege:                                       # A2688: rot, grün und Kurztest als Läufe – sonst nicht angenommen
+        fehlt = laeufe_fehlen(con, pid, sha, aufgabe_id, rot, gruen)
+        if fehlt:
+            raise kern.AmwFehler("Prüfbitte ohne Beleg der Testläufe – " + "; ".join(fehlt))
+        lid = kurztest_gruen(con, pid, sha) if aufgabe_id and _buendel.ist_amw(con, pid) else None
+        belegt = [f"rot L{_lauf_nr(rot)}" if rot else None, f"grün L{_lauf_nr(gruen)}" if gruen else None, f"Kurztest L{lid}" if lid else None]
+        if any(belegt):
+            punkte = "Läufe: " + " · ".join(x for x in belegt if x) + ("\n\n" + punkte if punkte else "")
     if aufgabe_id and _buendel.ist_amw(con, pid) and not kurztest_gruen(con, pid, sha):
         raise kern.AmwFehler(f"Prüfbitte ohne grünen Kurztest auf {sha[:8]}: erst im Baum des Zweigs `amw test kurz --zweig {zweig}"
                              f" --aufgabe {aufgabe_id}` – die AMW wählt die Tests aus den geänderten Dateien; grün auf genau diesem Stand,"

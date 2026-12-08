@@ -824,7 +824,7 @@ def _paket_fertig(con, pid, a):
         prid = None
     else:
         prid = betrieb.pruefbitte(con, pid, von, pruefer, zweig, a.sha, a.punkte, aid, gruppe=a.gruppe, hinweis=a.hinweis,
-                                  ohne_bild=a.ohne_bild)
+                                  ohne_bild=a.ohne_bild, rot=getattr(a, "rot", None), gruen=getattr(a, "gruen", None), belege=True)
         print(f"P{prid} an {pruefer}")
         neu = kern.aufgabe_status(con, pid, von, aid, "wartet", auf=f"P{prid}", wartet_auf=f"Prüfung P{prid} bei {pruefer}")
         print(f"A{aid} → {neu} · wartet auf P{prid} ({pruefer})")
@@ -2955,7 +2955,8 @@ def cmd_pruefung(a, con):
     pid = _projekt(con, a)
     if a.aktion == "bitte":
         prid = betrieb.pruefbitte(con, pid, _von(a), a.pruefer, a.zweig, a.sha, a.punkte, a.aufgabe, stufe=a.stufe,
-                                  gruppe=a.gruppe, hinweis=a.hinweis, ohne_bild=a.ohne_bild, teil=a.teil)
+                                  gruppe=a.gruppe, hinweis=a.hinweis, ohne_bild=a.ohne_bild, teil=a.teil, rot=a.rot, gruen=a.gruen,
+                                  belege=_von(a) != kern.ENTWICKLER)
         print(f"P{prid} an {a.pruefer}" + (" (Teil-Lieferung: die Aufgabe bleibt nach dem Live offen)" if a.teil else ""))
     elif a.aktion in ("gruen", "rot"):
         if a.grund and a.bemerkung:                   # A1991: --grund nie still verwerfen – gleichwertig zu --bemerkung
@@ -4487,6 +4488,8 @@ def parser():
                                     " stellt die Prüfbitte mit ihrem Befund · fertig: dein Zweig (Vorgabe a<N>)")
     x.add_argument("--sha", help="fertig: der genaue Stand (Commit) für die Prüfbitte")
     x.add_argument("--punkte", help="fertig: was du geprüft hast (Proben, Läufe) – steht in der Prüfbitte")
+    x.add_argument("--rot", metavar="L<nr>", help="fertig: roter Lauf auf dem Test-Commit oder Basis-Stand (A2688)")
+    x.add_argument("--gruen", metavar="L<nr>", help="fertig: grüner Lauf auf genau --sha (A2688)")
     x.add_argument("--pruefer", help="fertig: wer prüft (Vorgabe: Prüfer der Aufgabe, sonst der Lead)")
     x.add_argument("--gruppe", choices=["neu", "verbessert", "behoben"], help="fertig: Gruppe für die Versionshinweise")
     x.add_argument("--ohne-bild", dest="ohne_bild", help="fertig: sichtbare Änderung ausnahmsweise ohne Bild – mit Grund")
@@ -4979,6 +4982,8 @@ def parser():
                    help="bitte: sichtbare Änderung ausnahmsweise ohne Bild-Dokument an der Aufgabe – mit Grund")
     x.add_argument("--teil", action="store_true",
                    help="bitte: der Stand liefert nur einen Teil der Aufgabe – nach dem Live bleibt sie offen")
+    x.add_argument("--rot", metavar="L<nr>", help="bitte: roter Lauf auf dem Test-Commit oder Basis-Stand (Test zuerst; nicht bei nur Doku/Texten)")
+    x.add_argument("--gruen", metavar="L<nr>", help="bitte: grüner Lauf auf genau --sha (den Kurztest findet die AMW selbst)")
     x.set_defaults(f=cmd_pruefung)
     x = s.add_parser("freigabe", help="Merge-OK (Lead/Entwickler oder der Prüfer der jüngsten grünen Prüfung): freigabe merge A<nr> [--zweig z] [--zurueck] – Abnahme-Kette:"
                                       " nach grüner Prüfung geht die Merge-Bitte von selbst an den Merge-Dienst · freigabe fix A<nr> (Mensch; Lead ohne „Lead liest“):"
