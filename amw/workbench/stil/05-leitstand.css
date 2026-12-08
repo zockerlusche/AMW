@@ -174,20 +174,10 @@ button.ls-kz:hover { border-color: var(--linie2); }
 @media (prefers-reduced-motion: reduce) { .ls-ring.ueber { animation: none; } }
 .ls-ziel { margin: 8px 0 2px; font: 600 18px var(--titel); letter-spacing: .02em; height: 26px; line-height: 26px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ls-ziel small { font: 400 13px var(--text); color: var(--leise); margin-left: 8px; }
-.ls-kette { display: flex; flex-wrap: nowrap; gap: 6px; align-items: center; margin: 8px 0 2px; height: 28px; overflow: hidden; }
-.ls-glied { padding: 4px 10px; border: 1px solid var(--linie2); border-radius: 999px; font: 500 12.5px var(--titel); letter-spacing: .03em; color: var(--leise); white-space: nowrap; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
-.ls-glied.fertig { color: var(--gruen); border-color: color-mix(in srgb, var(--gruen) 55%, var(--linie)); }
-.ls-glied { position: relative; }
-.ls-glied.jetzt { color: var(--tinte); border-color: var(--bernstein); background: var(--bernstein-weich); }
-.ls-glied.sammelt { color: var(--tinte); border-color: var(--bernstein); }   /* A2456: sammelt – ruhig, ohne Blinken */
 /* A2389 (Punkt 10/11): der aktuelle Schritt – Punkt 1 s an, 1 s aus, der Rahmen glimmt; auf Pseudo-Elementen, damit die
    Animationssperre bei prefers-reduced-motion (01-rahmen.css, „*“) sie nicht trifft */
-.ls-glied.jetzt::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--bernstein); margin-right: 6px; vertical-align: 1px; animation: ls-blink 2s step-end infinite; }
-.ls-glied.jetzt::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; animation: ls-glimm 2s ease-in-out infinite; }
 @keyframes ls-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
 @keyframes ls-glimm { 0%, 100% { box-shadow: inset 0 0 0 0 transparent; } 50% { box-shadow: inset 0 0 7px 1px color-mix(in srgb, var(--bernstein) 70%, transparent); } }
-.ls-glied.rot { color: var(--rot); border-color: var(--rot); }
-.ls-pfeil { color: var(--sehrleise); }
 /* A2389 (Punkt 1): die Takt-Zeile – feste Höhe, kein Umbruch; die Chips stehen in einem Band, das nach links rutscht, wenn es voll ist */
 .ls-takt-zeile { display: flex; align-items: center; gap: 8px; height: 24px; margin: 10px 0 4px; white-space: nowrap; overflow: hidden; font-size: 12.5px; }
 .ls-takt-zeile .zeit { font: 12px var(--mono); color: var(--sehrleise); flex: 0 0 auto; }
@@ -229,9 +219,6 @@ button.ls-kz:hover { border-color: var(--linie2); }
   .ls-herz-liste li { grid-template-columns: 44px minmax(0, 1fr); } .ls-herz-liste .bezug, .ls-herz-liste .art { display: none; }
   .ls-herz-liste.sek li { grid-template-columns: 62px minmax(0, 1fr); }
   .ls-bahn { grid-template-columns: 8px 110px minmax(0, 1fr) auto; }
-  .ls-kette { gap: 3px; } .ls-kette .ls-pfeil { display: none; }               /* Bilder L5173: am Handy „Bün…“, „Fre…“ – ganze Wörter statt Pfeilen */
-  .ls-kette { flex-wrap: wrap; align-content: flex-start; row-gap: 4px; height: 60px; }   /* A2385: „Bündeln · 4 Pakete“ – zwei feste Zeilen, nichts rückt */
-  .ls-glied { padding: 4px 7px; letter-spacing: 0; font-size: 12px; }
 }
 /* A2373 (D2646 F6, Variante B): das Team in EINEM Rahmen, Agenten nur durch Linien getrennt; jede Zeile fest 58 px (Höhe rechnet lsTeamHoehe) */
 .ls-amw-reihe { align-items: stretch; }
@@ -266,3 +253,12 @@ button.ls-kz:hover { border-color: var(--linie2); }
 .ls-heute { font-size: 12.5px; color: var(--leise); line-height: 1.7; list-style: none; margin: 0; padding: 0; }   /* A2381: je Zeile Satz + A-Nr. */
 .ls-heute li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 760px) { .ls-pk { grid-template-columns: 1fr; gap: 2px; } }
+/* A2516 (TH188 Abschnitt 8): Nacht-Zeile an der Stelle der Bündel-Kette (gleiche Höhe), Stufen-Chip je Paket */
+.ls-nacht { display: flex; gap: 10px; align-items: center; margin: 8px 0 2px; height: 28px; line-height: 28px; overflow: hidden; white-space: nowrap; }
+.ls-nacht .ls-lbl { margin: 0; }
+.ls-team .ls-ag .st .ls-stufe { vertical-align: middle; margin-left: 4px; }
+.ls-nacht .w { font: 500 13px var(--titel); color: var(--gruen); overflow: hidden; text-overflow: ellipsis; }
+.ls-nacht.rot .w { color: var(--rot); }
+.ls-stufe { display: inline-block; padding: 0 6px; line-height: 15px; border: 1px solid var(--linie2); border-radius: 999px; font: 500 10.5px var(--titel); letter-spacing: .03em; color: var(--leise); white-space: nowrap; vertical-align: 1px; }
+.ls-stufe.live { color: var(--gruen); border-color: color-mix(in srgb, var(--gruen) 55%, var(--linie)); }
+.ls-stufe.zurueckgerollt { color: var(--rot); border-color: var(--rot); }

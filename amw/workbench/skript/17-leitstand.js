@@ -142,65 +142,28 @@ function lsAmwSatz(z) {
   return t("amw_s_" + k, w);
 }
 const lsUhrSek = iso => new Date(iso).toLocaleTimeString(gebiet(), { hour: "2-digit", minute: "2-digit", second: "2-digit" });   /* A2381: Schritte mit Sekunden */
-/* A2389 (Punkt 10, Marcel 21:02): je Glied ✓ fertig (grün), ✗ rot, der aktuelle Schritt blinkt (Punkt vor dem Wort, 1 s an/aus, der Rahmen
-   glimmt). Nur das aktuelle Bündel und sein aktueller Versuch: läuft ein Teil-Lauf, steht er beim Teilen, nicht beim Test; „Versuch n“
-   zählt die Gesamtläufe dieser Version (a.versuche), die früheren stehen im Tooltip. Ausgeliefert oder abgebrochen bleibt stehen, bis
-   die nächste Bündel-Runde wartet („Start 2/4“, dahinter leere Glieder). */
-function lsWann(w) {
-  return w.wann === "live" ? " · " + t("amw_k_wann_live") : "";     /* A2467 (B3010 Punkt 1): grün geht in der nächsten Runde live */
+/* A2516 (TH188 Abschnitt 8): statt der Bündel-Kette eine Zeile Nacht-Volltest – grün / rot: A… zurückgenommen / rot: Suche läuft /
+   rot: an den Lead gemeldet.
+   Ohne Ergebnis keine Zeile. Der Tooltip nennt Zeit und rote Module (keine Lauf-Nummer, TH156 Regel 1). */
+function lsNacht(n) {
+  if (!n) return null;
+  const A = (n.pakete || []).map(x => "A" + x).join(", ");
+  const wert = n.zustand === "gruen" ? t("lst_nacht_gruen") : n.zustand === "zurueck" ? t("lst_nacht_zurueck", { x: A })
+    : n.zustand === "gemeldet" ? t("lst_nacht_gemeldet") : t("lst_nacht_suche");          /* F5533 Befund 1: ohne Suche „an den Lead gemeldet“ */
+  const tip = [n.zeit ? lsUhr(n.zeit) : null, (n.module || []).join(", ") || null].filter(Boolean).join(" · ");
+  return el("div", { class: "ls-nacht" + (n.zustand === "gruen" ? "" : " rot"), title: tip }, el("span", { class: "ls-lbl" }, t("lst_nacht")), el("span", { class: "w" }, wert));
 }
-/* A2456 (A2433 Punkt 5/6): das Glied „Start“ beim Sammeln – wie viele, wie viele fehlen, wann; der Tooltip nennt welche und bis wann */
-function lsSammelt(w) {
-  const k = w.bereit || 0, f = (w.fehlen || []).length;
-  return t(k === 1 ? "amw_k_sammelt_1" : k ? "amw_k_sammelt" : "amw_k_sammelt_0", { k }) + (f ? " · " + t("amw_k_fehlen", { n: f }) : "") + lsWann(w);
-}
-function lsSammeltTip(w) {
-  const A = x => "A" + x;
-  return [(w.pakete || []).map(x => "✓ " + A(x)).join(" ") || null,
-    (w.fehlen || []).length ? t("amw_tip_fehlen", { x: w.fehlen.map(A).join(", ") }) : null].filter(Boolean).join(" · ");
-}
-
-function lsAmwKette(a) {
-  const alle = a.kette || [], letzt = alle[alle.length - 1], w = a.wartet;
-  const neuerWartet = !!w && (!letzt || (w.zeit || "") > (letzt.zeit || ""));
-  const zeigen = a.offen || (!!letzt && ["abgebrochen", "ausgeliefert"].includes(letzt.schritt) && !neuerWartet);
-  const K = zeigen ? alle : [], hat = s => K.find(x => x.schritt === s), abbruch = !!hat("abgebrochen");
-  const V = a.versuche || [], tl = a.test || {}, laeuft = !!tl.lauf && !abbruch;
-  const frueher = laeuft ? V.filter(v => !v.laeuft) : V.slice(0, -1);       /* der aktuelle Versuch steht im Glied, die früheren im Tooltip */
-  const versuchTip = frueher.map(v => t(v.rc === 0 ? "amw_tip_gruen" : "amw_tip_rot", { l: v.lauf })).join(" · ");
-  const lauftext = (wort, wortP) => (tl.gesamt ? t(wortP, { p: Math.round(100 * tl.n / tl.gesamt) }) : t(wort)) + (V.length > 1 ? " · " + t("amw_k_versuch", { n: V.length }) : "");
-  const lauftip = () => [`L${tl.lauf} · ${lsUhr(tl.start_utc)}`, tl.gesamt ? t("amw_tip_module", { n: tl.n, g: tl.gesamt }) : null,
-    tl.ueblich_min ? t("amw_tip_ueblich", { x: lsDauer(tl.ueblich_min) }) : null, versuchTip || null].filter(Boolean).join(" · ");
-  const anstoss = hat("angestossen"), zus = hat("zusammengesetzt"), teil = hat("teil"), geteilt = hat("geteilt");
-  const fixA = anstoss?.art === "fix" ? (anstoss.fix || []).map(x => "A" + x).join(", ") : "";
-  const gl = K.filter(x => x.schritt === "gesamtlauf" && !x.neu_eingereiht).pop();     /* A2385 (P1209 b): neu eingereiht ist kein Ergebnis */
-  const glieder = [
-    /* A2456: sammeln (wie viele, wann) – ein Fix mit OK des Menschen nennt sein Paket */
-    ["start", anstoss ? "fertig" : "", anstoss ? (fixA ? t("amw_k_fix", { a: fixA }) + (zus ? "" : " · " + t("amw_k_startet")) : t("amw_k_start"))
-      : w && !zeigen ? lsSammelt(w) : t("amw_k_start"),
-      anstoss ? lsUhr(anstoss.zeit) : w && !zeigen ? lsSammeltTip(w) : ""],
-    ["buendeln", zus ? "fertig" : "", zus ? t((zus.aufgaben || []).length === 1 ? "amw_k_buendeln_1" : "amw_k_buendeln_n", { n: (zus.aufgaben || []).length }) : t("amw_k_buendeln"),
-      zus ? `${zus.version}: ${(zus.aufgaben || []).map(x => "A" + x).join(", ")}` : ""],
-    ["test", gl ? (gl.rc === 0 ? "fertig" : "rot") : "", gl ? t("amw_k_test") : zus && laeuft && !teil ? lauftext("amw_k_test", "amw_k_test_p") : t("amw_k_test"),
-      gl ? [`L${gl.lauf} · ${lsUhr(gl.zeit)}`, versuchTip].filter(Boolean).join(" · ") : zus && laeuft && !teil ? lauftip() : ""],
-    ...(teil || geteilt ? [["teilen", geteilt ? ((geteilt.frei || []).length ? "fertig" : "rot") : "", !geteilt && laeuft ? lauftext("amw_k_teilen", "amw_k_teilen_p") : t("amw_k_teilen"),
-      !geteilt && laeuft ? lauftip() : ""]] : []),
-    ["freigabe", hat("freigabe") ? "fertig" : "", t("amw_k_freigabe"), ""],
-    ["live", hat("ausgeliefert") ? "fertig" : "", hat("ausgeliefert") ? t("amw_k_live_um", { x: lsUhr(hat("ausgeliefert").zeit) }) : t("amw_k_live"), ""]];
-  /* der erste offene Schritt nach dem letzten erledigten: blinkt im laufenden Ablauf, ist rot nach einem Abbruch; wartet: der Start */
-  const i = glieder.findIndex(x => !x[1]), roh = glieder.some(x => x[1] === "rot");
-  const erledigt = x => x[1] === "fertig" || (x[0] === "test" && x[1] === "rot" && !!(teil || geteilt));   /* rot + Teilen: weiter beim Teilen */
-  if (i >= 0 && (zeigen || (w && i === 0)) && glieder.slice(0, i).every(erledigt)) glieder[i][1] = abbruch ? (roh ? "" : "rot") : zeigen ? "jetzt" : "sammelt";   /* A2456: blinkt nur bei Arbeit */
-  const g = ([k, f, text, tip]) => el("span", { class: "ls-glied " + f, title: tip || "", "data-glied": k }, (f === "fertig" ? "✓ " : f === "rot" ? "✗ " : "") + text);
-  const pf = () => el("span", { class: "ls-pfeil" }, "›");
-  return el("div", { class: "ls-kette" }, ...glieder.flatMap((x, n) => n ? [pf(), g(x)] : [g(x)]));
+/* A2516: Stufen-Chip je Paket (paketstufe) – programmiert → testet → Durchsicht → live ✓ / zurückgerollt (rot, Grund im Tooltip).
+   Farbe nur bei live und zurückgerollt (TH156 Regel 5), sonst ruhig. */
+function lsStufeChip(st) {
+  if (!st) return null;
+  return el("span", { class: "ls-stufe " + st.stufe, title: st.grund || "", "data-stufe": st.stufe }, t("lst_stufe_" + st.stufe));
 }
 /* A2385 (W2563): läuft ein Gesamtlauf, fragt die Seite alle 10 s nur /api/testlauf und tauscht die Kette (kein Neubau, keine
    Ladeanzeige); A2389: bei offenem Maschinenraum alle 3 s, dort mit den Testzeilen des Laufs (Punkt 9) */
 function lsTestZeigen(tl) {
   const L = zustand.lsAmw; if (!L?.a) return;
   L.a.test = tl || {};
-  for (const alt of document.querySelectorAll(".ls-amw .ls-kette")) { const neu = lsAmwKette(L.a); if (!alt.isEqualNode(neu)) alt.replaceWith(neu); }
   lsTaktZeichnen();
   const mr = document.querySelector("#ls-fenster .ls-mr-test");
   if (mr) mr.replaceWith(lsMrTest(L.a.test));
@@ -240,7 +203,7 @@ function lsAmw(d, a, status, teamHoehe) {
   return el("section", { class: "karte ls-amw", style: hoch ? `height:${hoch}px` : null },
     el("div", { class: "ls-amw-kopf" }, el("span", { class: "ls-herz" + (schlag ? " schlag" : "") }), el("span", { class: "ls-lbl" }, t("amw_titel")), wort,
       el("span", { class: "ls-takt" }, lsRing(), el("span", { class: "ls-takt-txt" }, lsTaktText()))),
-    ziel, lsAmwKette(a),
+    ziel, lsNacht(a.nacht),
     lsTaktZeile(a),
     el("div", { class: "ls-live-kopf" }, el("span", { class: "ls-lbl" }, t("amw_herzschlag")),
       el("span", { class: "ls-schalter" }, knopf("herz", t("amw_entscheidungen")), knopf("schritte", t("amw_schritte")))),
@@ -423,8 +386,7 @@ function lsTeamStatus(a, x) {
   if (lf && lf.gesamt) return a.ereignis === "arbeitet" && woran ? { s: t("lt_s_programmiert"), f: "g", tip: woran } : { s: t("lt_s_frei"), f: "" };   /* den Gesamtlauf führt die AMW (A2362) */
   if (lf && lf.status === "angemeldet") return { s: t("lt_s_wartet_test"), f: "b", paket };
   if (lf) return { s: t("lt_s_testlauf"), f: "g", paket };
-  if (paket && a.gerade_gebaut) return { s: t("lst_gebaut_" + a.gerade_gebaut), f: "", paket };   /* A2168; A2385 (P1214): nur mit eigenem Paket */
-  if (paket && P[paket]?.buendel) return { s: t("lt_s_buendel"), f: "", paket };
+  if (paket && a.gerade_gebaut && a.gerade_gebaut !== "buendel") return { s: t("lst_gebaut_" + a.gerade_gebaut), f: "", paket };   /* A2168; A2516: „wartet auf Bündel“ weg */
   if (paket && P[paket]?.status === "wartet" && P[paket].worauf?.length)      /* A2385 (P1209 e): wartet auf Lauf, Paket, Prüfung – Arbeit, nicht „frei“ */
     return { s: t("lst_wartet_auf", { x: lsWorauf(P[paket].worauf) }), f: "", paket };
   if (!paket && wartetText) return { s: wartetText, f: "b" };
@@ -448,6 +410,8 @@ function lsTeamZeilen(x) {
   const ag = a => { const st = lsTeamStatus(a, x), p = st.paket ? P[st.paket] : null;
     const neben = [st.neben, a.zustand === "aktiv" && a.kontext_prozent != null ? t("lt_gedaechtnis", { n: Math.round(a.kontext_prozent) }) : null].filter(Boolean).join(" · ");
     const r = zeile(a.kennung, rufname(a.kennung), st, p ? p.bezug || st.paket : st.paket, p?.titel || neben, "", () => agentDialog(a.kennung));
+    const chip = lsStufeChip(p?.stufe);                                          /* A2516: Stufe des Pakets neben dem Status */
+    if (chip && chip.textContent !== st.s) r.querySelector(".st").append(" ", chip);   /* hinter dem Status (20 px); nie dasselbe Wort zweimal */
     if (p?.titel && neben) r.querySelector(".neben").title = `${p.titel} · ${neben}`;
     return r; };
   /* A2389 (B2967 Punkt 4, Marcel 20:08–20:14): „Agenten“ = alle mit eigener Sitzung (auch CCamwSDK, nach Arbeitsweise, nicht nach dem
@@ -522,15 +486,16 @@ function lsPakete(l, wartend) {
   if (!l) return el("section", { class: "karte ls-pakete platz" });
   const a = l.amw, P = a?.team?.pakete || {};
   /* A2433 Punkt 3 (B2992, D2931): Agent vor Nummer und Titel – der Satz für Menschen wie bisher (B2954), einzeilig mit „…“; rechts der
-     Stand in Klartext. Zuerst die Test-Schlange mit „Test als n.“, danach die übrigen. */
+     Stand in Klartext. Zuerst die Test-Schlange, danach die übrigen; A2516: rechts der Stufen-Chip statt „Test als n.“. */
   const alle = (l.als_naechstes || []).flatMap(g => g.pakete), je = new Map(alle.map(p => [p.nummer, p]));
   const test = lsTestSchlange(a, wartend).map(x => ({ ...(je.get(x.nummer) || { nummer: x.nummer, titel: P[x.nummer]?.titel }), wer: je.get(x.nummer)?.wer || x.agent }));
   const zeile = (p, rechts) => el("div", { class: "ls-pk", "data-nr": p.nummer },
     el("div", { class: "ls-pk-z", title: p.titel || "" }, el("span", { class: "wer" }, p.wer || "–"), el("span", { class: "ref" }, p.nummer), " ",
       ...lsPaketSatz(p.nummer, p.titel, a, 90)),
     el("span", { class: "r" }, rechts));
-  const naechst = [...test.map((p, i) => zeile(p, t("lp_test_als", { n: i + 1 }))),
-    ...alle.filter(p => !test.some(x => x.nummer === p.nummer)).slice(0, 5).map(p => zeile(p, lsPaketZustand(p, a)))];
+  const stufe = p => lsStufeChip(P[p.nummer]?.stufe);                          /* A2516: kein „Test als n.“ – die Stufe */
+  const naechst = [...test.map(p => zeile(p, stufe(p) || lsStufeChip({ stufe: "testet" }))),
+    ...alle.filter(p => !test.some(x => x.nummer === p.nummer)).slice(0, 5).map(p => zeile(p, stufe(p) || lsPaketZustand(p, a)))];
   const fertig = l.heute?.fertig || [];                                        /* A2522: nicht mehr aus zuletzt (Pause/Wartung verdrängten Pakete) */
   return el("section", { class: "karte ls-pakete" }, el("span", { class: "ls-lbl" }, t("lp_titel")),
     el("div", { class: "ls-grp" }, t("lp_naechstes")), naechst.length ? naechst : el("div", { class: "sehrleise" }, t("lp_nichts")),

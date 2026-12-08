@@ -16,6 +16,9 @@ karte(con, pid) liefert, was die Karte zeigt, ohne eigenen Abruf der Seite (Schl
   {"lauf", "rc", "laeuft"}; der letzte ist der aktuelle Versuch.
 - team (A2373): Läufe, kurzlebige Arbeiter der AMW und je Paket Bezug und Satz für das Team – Aufbau: team().
 - saetze (A2374): je Paket der Satz für den Menschen (hinweis), für „Als Nächstes“ und „Heute fertig“.
+- nacht (A2516, TH188 Abschnitt 8): der letzte Nacht-Volltest als eine Zeile – {"zustand": gruen|zurueck|suche|gemeldet, "text"
+  (nachtzeile, deutsch), "pakete", "zeit", "lauf", "module"} oder None ohne Ergebnis. Der Herzschlag zeigt kein „Bündel wartet“ mehr.
+- team.pakete[…]["stufe"] (A2516): die Stufe je Paket aus paketstufe.stufe – {"stufe", "farbe", "grund"}.
 
 Abfragen: eine feste Zahl je Aufruf, unabhängig von der Zahl der Ereignisse (Bezüge gesammelt in je einer Abfrage).
 """
@@ -27,7 +30,7 @@ from . import einmal
 GRUPPEN = ("buendel", "pruefen", "verteilen", "schlange", "wecken", "planen", "waechter", "zehn", "faeden", "takt")   # A2381: dazu Runden, Fäden, Takt
 ZEHN = ("tor_stand", "prognose_ist", "luecke_gemeldet", "delta_angehalten", "delta_frei", "pruefung_alt")   # die langsame 10-min-Runde
 FAEDEN = ("sicherung_push", "auto_fertig", "buendel_ablauf")                                           # eigene Fäden des Dienstes
-ARTEN = ("buendel_auslieferung", "buendel_wartet", "headless_start", "paket_entscheidung", "sprache_befund", "fenster_pruefung_ergebnis",
+ARTEN = ("buendel_auslieferung", "headless_start", "paket_entscheidung", "sprache_befund", "fenster_pruefung_ergebnis",
          "verteilt", "verteil_vorschlag", "lead_aufgabe", "startklar_geweckt", "nachgeweckt", "ruhig", "ruhig_lead", "ruhig_push",
          "feinplan_faellig", "feinplan_angestossen", "thema_gegenlesen", "thema_gegengelesen", "waechter", "limit_halt", "test_wackelt")
 WARTET = "buendel_wartet"                  # Lücke L2: je Bündel-Runde ohne Anstoß, nur wenn sich „k von n bereit“ ändert
@@ -421,10 +424,92 @@ def team(con, pid, bezug):
                          " AND s.zustand = 'aktiv' WHERE g.projekt_id = ? AND s.taetigkeit GLOB 'A[0-9]*'))", (pid, pid)).fetchall():
         pakete[f"A{r['id']}"] = {"bezug": bezug(r["id"]), "satz": (r["hinweis"] or "").strip() or r["titel"], "titel": r["titel"], "status": r["status"], "buendel": r["id"] in buendel,
                                  "worauf": worauf.get(r["id"], []), "motor": r["motor"], "p": r["paket_art"] == "p"}
+    stufen = _stufen(con, pid, {int(k[1:]): v["status"] for k, v in pakete.items()},
+                     {x["aufgabe"] for x in laeufe if x["aufgabe"] and not x["gesamt"]})
+    for k, v in pakete.items():
+        v["stufe"] = stufen[int(k[1:])]                                          # A2516: Stufen-Chip je Paket
     from . import gegenlesen, planer
     return {"laeufe": laeufe, "kurz": kurz, "pakete": pakete, "ruhe_min": verteilen._ruhe_min(con, pid),
             "planer": planer.stand(con, pid),                                   # A2532: Tagesgrenze der Planer sichtbar
             "gegenleser": gegenlesen.heute_usd(con, pid) or None}               # A2532 (TL #41802): nur die Kosten heute, keine Grenze
+
+
+def _rueckweg(con, pid):
+    """{"fehlerweg": [(id, Zeit, Daten)], "klick_nacht": [...]} – Fehlerwege (A2463) und Nacht-Volltests (nachtlauf), älteste zuerst;
+    je Stand in EINER Abfrage gelesen (Stufen und Nacht-Zeile teilen sie, A2516: feste Zahl Abfragen)."""
+    from . import nachtlauf
+
+    def lesen():
+        aus = {"fehlerweg": [], nachtlauf.ART: []}
+        for r in con.execute("SELECT id, zeit_utc, art, text FROM plan_ereignis WHERE projekt_id = ? AND art IN ('fehlerweg', ?) ORDER BY id",
+                             (pid, nachtlauf.ART)):
+            aus[r["art"]].append((r["id"], r["zeit_utc"] or "", _j(r["text"])))
+        return aus
+    return einmal.einmal(con, ("rueckweg", pid), lesen)
+
+
+def _fehlerwege(con, pid):
+    return _rueckweg(con, pid)["fehlerweg"]
+
+
+def _ruecknahmen(con, pid):
+    """{Aufgabe: (Zeit, Grund)} – Pakete, die der Fehlerweg zurückgenommen hat; die jüngste zählt."""
+    aus = {}
+    for _, zeit, d in _fehlerwege(con, pid):
+        for n in d.get("zurueck") or []:
+            aus[int(n)] = (zeit, str(d.get("grund") or ""))
+    return aus
+
+
+def _stufen(con, pid, status, laufend):
+    """A2516 (TH188 Abschnitt 8): je Paket {Aufgabe: Status} die Stufe aus paketstufe.stufe – jüngste Prüfung, eigener Lauf,
+    auto_fertig, Rücknahme. Eine Rücknahme zählt nicht mehr, wenn danach eine neue Prüfung angefragt wurde (neu gebaut). Ein wartendes
+    Paket ohne jede Spur (keine Prüfung, kein Lauf, nicht live, nicht zurückgenommen) ist noch nicht programmiert: None (Regel 8)."""
+    ids = list(status)
+    from . import paketstufe
+    if not ids:
+        return {}
+    platz = ",".join("?" * len(ids))
+    pruefung, auto = {}, set()
+    for r in con.execute(f"SELECT 'p', aufgabe_id, ergebnis, angefragt_utc, id FROM pruefung WHERE projekt_id = ? AND aufgabe_id IN ({platz})"
+                         f" UNION ALL SELECT 'a', aufgabe_id, NULL, NULL, id FROM plan_ereignis WHERE projekt_id = ? AND art = 'auto_fertig'"
+                         f" AND aufgabe_id IN ({platz}) ORDER BY 1, 5", (pid, *ids, pid, *ids)):   # eine Abfrage: Prüfungen und auto_fertig
+        if r[0] == "a":
+            auto.add(r[1])
+        else:
+            pruefung[r[1]] = (r[2], r[3] or "")
+    rueck = _ruecknahmen(con, pid)
+    aus = {}
+    for i in ids:
+        p, z = pruefung.get(i, (None, ""))
+        r = rueck.get(i)
+        zurueck = r[1] if r and r[0] >= z else None
+        spur = p is not None or i in laufend or i in auto or zurueck is not None
+        aus[i] = paketstufe.stufe(pruefung=p, lauf_laeuft=i in laufend, auto_fertig=i in auto, ruecknahme=zurueck)             if spur or status[i] == "laeuft" else None
+    return aus
+
+
+def nacht(con, pid):
+    """A2516 (TH188 Abschnitt 8): der letzte Nacht-Volltest mit Ergebnis (nachtlauf, Ereignis klick_nacht) als Zeile – rot mit der
+    Schuldsuche danach (Fehlerweg mit Quelle „nacht“): zurückgenommen → die Pakete, Fehlerweg offen → „Suche läuft“; ohne Fehlerweg
+    „gemeldet“ (der Nachtlauf meldet die roten Module dem Lead, F5533 Befund 1). None ohne Ergebnis."""
+    from . import nachtlauf, nachtzeile
+    e = next(((i, z, d) for i, z, d in reversed(_rueckweg(con, pid)[nachtlauf.ART]) if d.get("rc") is not None), None)
+    if not e:
+        return None
+    eid, ezeit, j = e
+    suche = None
+    for i, _, d in reversed(_fehlerwege(con, pid)):
+        if i <= eid:
+            break
+        if d.get("quelle") == "nacht":
+            suche = {"status": "zurueck" if d.get("zurueck") else "frist", "pakete": list(d.get("zurueck") or [])}
+            break
+    rc = j["rc"]
+    zustand = ("gruen" if rc == 0 else "zurueck" if suche and suche["status"] == "zurueck" and suche["pakete"]
+               else "suche" if suche else "gemeldet")          # F5533 Befund 1: ohne Fehlerweg sucht niemand – der Nachtlauf meldet dem Lead
+    return {"zustand": zustand, "text": nachtzeile.nachtzeile(rc, suche), "pakete": (suche or {}).get("pakete") or [],
+            "zeit": ezeit, "lauf": j.get("lauf"), "module": [m.get("modul") for m in j.get("rot") or [] if isinstance(m, dict)]}
 
 
 def saetze(con, pid):
@@ -473,7 +558,7 @@ def karte(con, pid):
         return {"kette": k, "offen": offen, "wartet": _wartet(con, pid), "test": _test(con, pid), "versuche": _versuche(reihen, version),
                 "ziel": {"version": version} if offen else {"letzte_utc": letzte, "x_h": buendel_ausloeser.einstellung(con, pid)["x_h"]},
                 "herzschlag": herz, "schritte": schritte, "bahnen": _bahnen(con, pid), "team": team(con, pid, bezug),
-                "saetze": saetze(con, pid)}
+                "saetze": saetze(con, pid), "nacht": nacht(con, pid)}
 
 
 # --- A2533 (Marcels Idee, TL #41734/#41739): die Tätigkeit nennt ein fertiges Paket → einmal nachfragen ---------------------------
