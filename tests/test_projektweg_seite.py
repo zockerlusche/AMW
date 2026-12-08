@@ -1246,7 +1246,8 @@ class SeiteAenderungStarten(Rundgang):
         self.warten("[...document.querySelectorAll('.pjw-ansicht button')].some(b => b.textContent.includes('aus Änderung TH'))")
         self.assertEqual(self.tab.js("document.querySelectorAll('.pjw-ansicht .knopf.haupt').length"), 1)
         self.tab.js("[...document.querySelectorAll('.pjw-ansicht button')].find(b => b.textContent.includes('aus Änderung TH')).click(); 1")
-        self.warten("![...document.querySelectorAll('.pjw-ansicht button')].some(b => b.textContent.includes('aus Änderung TH'))")
+        self.warten("![...document.querySelectorAll('.pjw-ansicht button')].some(b => b.textContent.includes('aus Änderung TH'))"
+                    " && !document.querySelector('.knopf-laeuft')")                       # A2680: erst „läuft …“, dann fertig
         self.assertEqual(self.status(), "aktiv")
 
     def test_rundgang(self):

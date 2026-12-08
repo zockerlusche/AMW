@@ -215,7 +215,7 @@ class Seite(Rundgang):
         self.assertIsNone(self.tab.js(self.plan_knopf()))
         self.assertIsNone(self.tab.js(self.ms_plan_knopf()))
         self.tab.js(self.start_knopf() + ".click()")
-        self.warten(f"!{self.start_knopf()}")
+        self.warten(f"!{self.start_knopf()} && !document.querySelector('.knopf-laeuft')")   # A2680: erst „läuft …“, dann fertig
         self.con.commit()
         self.assertEqual(self.con.execute("SELECT status FROM bogen WHERE id = ?", (self.b,)).fetchone()[0], "aktiv")
 

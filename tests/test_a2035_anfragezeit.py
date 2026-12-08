@@ -44,6 +44,89 @@ class Messen(unittest.TestCase):
         self.assertEqual(subprocess.run([sys.executable, "-c", "print(1)"], capture_output=True, text=True).stdout.strip(), "1")
 
 
+def eintraege(db_datei):
+    """A2680: alle Einträge der Messung neben der Datenbank (daten/messung/anfragen-JJJJ-MM-TT.jsonl)."""
+    import glob
+    import json
+    aus = []
+    for p in sorted(glob.glob(os.path.join(os.path.dirname(db_datei), "messung", "anfragen-*.jsonl"))):
+        with open(p, encoding="utf-8") as f:
+            aus += [json.loads(z) for z in f if z.strip()]
+    return aus
+
+
+class Messung(unittest.TestCase):
+    """A2680 (Marcel 08.12.: Klicks verzögert): jede Anfrage – Weg, Dauer in ms, Code – mit dem, was der Dienst gleichzeitig tat
+    (Takt-Schritt, Schreibvorgang eines anderen Fadens, Lauf-Start), als Zeile in daten/messung; Dateien älter als 7 Tage gehen weg."""
+
+    def setUp(self):
+        self.ordner = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(self.ordner.cleanup)
+        self.db = os.path.join(self.ordner.name, "amw.db")
+        u = mock.patch.dict(os.environ, {"AMW_DB": self.db})
+        u.start()
+        self.addCleanup(u.stop)
+
+    def nebenher(self, name, sekunden):
+        import threading
+        def tun():
+            with anfragezeit.taetig(name):
+                time.sleep(sekunden)
+        f = threading.Thread(target=tun)
+        f.start()
+        return f
+
+    def test_eintrag_mit_dauer_und_takt_schritt(self):
+        anfragezeit.start("GET /api/probe")
+        f = self.nebenher("Takt: aufsicht", 0.15)
+        time.sleep(0.05)
+        anfragezeit.ende(200)                                            # schnell: keine Zeile im Log, aber ein Eintrag
+        f.join()
+        e = eintraege(self.db)
+        self.assertEqual(len(e), 1, e)
+        self.assertEqual((e[0]["weg"], e[0]["code"]), ("GET /api/probe", 200))
+        self.assertGreaterEqual(e[0]["ms"], 40)
+        self.assertRegex(e[0]["zeit"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d")
+        self.assertIn("Takt: aufsicht", [g["was"] for g in e[0]["gleichzeitig"]])
+
+    def test_vorher_beendetes_zaehlt_nicht_und_schreibvorgang_eines_anderen_fadens(self):
+        self.nebenher("Takt: zustellen", 0).join()                       # vor der Anfrage fertig: nicht gleichzeitig
+        con = db.anlegen()
+        self.addCleanup(con.close)
+        anfragezeit.start("POST /api/probe")
+        import threading
+        def schreiben():
+            c = db.verbinde()
+            with db.schreiben(c):
+                time.sleep(0.1)
+            c.close()
+        f = threading.Thread(target=schreiben)
+        f.start()
+        f.join()
+        with db.schreiben(con):                                          # der eigene Schreibvorgang ist kein „gleichzeitig“
+            pass
+        anfragezeit.ende(200)
+        was = [g["was"] for g in eintraege(self.db)[0]["gleichzeitig"]]
+        self.assertEqual(was, ["Schreibvorgang"])
+
+    def test_alte_dateien_gehen_weg(self):
+        ordner = os.path.join(self.ordner.name, "messung")
+        os.makedirs(ordner)
+        alt, frisch, fremd = (os.path.join(ordner, n) for n in ("anfragen-2026-11-01.jsonl", "anfragen-2099-01-01.jsonl", "notiz.txt"))
+        for p in (alt, frisch, fremd):
+            with open(p, "w", encoding="utf-8") as f:
+                f.write("")
+        t8 = time.time() - 8 * 86400
+        os.utime(alt, (t8, t8))
+        t30 = time.time() - 30 * 86400
+        os.utime(fremd, (t30, t30))
+        anfragezeit.start("GET /api/probe")
+        anfragezeit.ende(200)
+        self.assertFalse(os.path.exists(alt))
+        self.assertTrue(os.path.exists(frisch))
+        self.assertTrue(os.path.exists(fremd))                           # nur eigene Dateien der Messung
+
+
 class Workbench(unittest.TestCase):
     def setUp(self):
         self.ordner = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
@@ -84,6 +167,15 @@ class Workbench(unittest.TestCase):
         zeilen = [r.getMessage() for r in l.records if r.getMessage() != "Ende"]
         self.assertEqual(len(zeilen), 1, zeilen)
         self.assertRegex(zeilen[0], r"^Langsame Anfrage GET /api/kosten: 1\.\d s \(200\)")
+
+    def test_abruf_erzeugt_eintrag(self):
+        # A2680: jeder Abruf der Seite steht in der Messung (Weg ohne Abfrage-Teil, Dauer, Code)
+        self.assertEqual(self.anfrage("/api/pause?projekt=P"), 200)
+        time.sleep(0.3)                                                  # der Eintrag entsteht nach der Antwort
+        e = [x for x in eintraege(os.environ["AMW_DB"]) if x["weg"] == "GET /api/pause"]
+        self.assertEqual(len(e), 1, e)
+        self.assertEqual(e[0]["code"], 200)
+        self.assertIsInstance(e[0]["ms"], int)
 
 
 if __name__ == "__main__":
