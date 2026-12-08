@@ -134,7 +134,7 @@ class Abrufe(Grund):
     """Die echten Ansichten über HTTP: gleiche Antwort wie frisch, aus dem Stand höchstens drei Abfragen und keine Rechnung."""
     # Werte nur aus der Datenbank – die übrigen hängen an Uhr, Arbeitsspeicher oder Platte und dürfen um eine Sekunde abweichen
     NUR_DB = {"/api/start": ("fragen", "fragen_anzahl", "an_dich", "eingang", "zaehler", "planung_wartet", "stand", "fuer_dich",
-                             "themen_fuer_dich", "bogen_nr", "halt", "ende", "zur_abnahme", "aufgaben_zur_abnahme", "pruefpunkte"),
+                             "themen_fuer_dich", "bogen_nr", "halt", "ende", "aufgaben_zur_abnahme", "pruefpunkte"),   # A2719: zur_abnahme seit A2679 weg
               "/api/leitstand": ("zuletzt",),                                   # A2374: entscheidungen, lead_aufgaben entfallen
               "/api/leitstand_system": ("abschluss", "konzept", "fehlt")}
 
