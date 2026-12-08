@@ -4,6 +4,10 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.242.9 – 08.12.2026 · Gebündelte Pakete
+- **Behoben:** Fix Nacht-Volltest 07.12.: test_umfrage und test_gerade_seite rot
+- **Behoben:** Art „abgelehnt“ (Schema 38) weckt und warnt, Nachfrage und Weitergabe
+
 ## 1.242.8 – 08.12.2026 · Gebündelte Pakete
 - **Verbessert:** Wächter-Test nach TH156 F12: Begriffe Bündel und L-Nummern sowie Erklärsätze auf der Oberfläche
 - **Verbessert:** Nacht-Volltest als eine Zeile: grün oder rot mit zurückgenommenem Paket
