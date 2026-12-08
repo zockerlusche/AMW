@@ -247,6 +247,33 @@ class Platz(Grund):
         self.test_a1911_klon_mit_zeilenenden_des_projekts()
 
 
+class A2687(Grund):
+    """A2687 (2. Mal nach A2575): In Prüfung C laufen die Tests in der Umgebung des Arbeiters (arbeiter.umgebung: GIT_CONFIG_NOSYSTEM,
+    leere globale Konfiguration – kein core.autocrlf=true des Systems). Das Projekt-Repo des Tests muss auch dort LF im Commit haben,
+    sonst checkt jeder Klon CRLF aus, egal was autocrlf sagt."""
+
+    def setUp(self):
+        leer = tempfile.NamedTemporaryFile("w", suffix=".gitconfig", delete=False)
+        leer.close()
+        self.addCleanup(os.remove, leer.name)
+        weg = {k: v for k, v in os.environ.items() if k.upper().startswith(("GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_"))
+               or k.upper() in ("GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS")}
+        u = mock.patch.dict(os.environ, {"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": leer.name})   # wie der Arbeiter
+        u.start()
+        self.addCleanup(u.stop)
+        for k in weg:
+            del os.environ[k]
+        super().setUp()
+
+    def test_projekt_hat_lf_im_commit(self):
+        self.assertEqual(g(self.repo, "cat-file", "-p", "HEAD:a.txt").encode(), b"a")              # strip() nimmt nur das Ende
+        self.assertNotIn(b"\r", subprocess.run(["git", "-C", self.repo, "cat-file", "-p", "HEAD:a.txt"], capture_output=True,
+                                              creationflags=OHNE).stdout)
+
+    def test_a1911_auch_in_der_umgebung_des_arbeiters(self):
+        Platz.test_a1911_klon_mit_zeilenenden_des_projekts(self)       # type: ignore[arg-type]
+
+
 class A1921(Grund):
     """Große Repos und mehrere Projekte (TH160 F2, W2447): Platz-Wurzel je Projekt (nie auf dem Systemlaufwerk, nie mit einem
     anderen Projekt geteilt), platz_lfs = aus | teilen (LFS-Dateien nur als Verweise, bei Bedarf aus dem Projekt holen)."""
