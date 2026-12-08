@@ -6,7 +6,8 @@ im Kriterium (aufgabe.kriterien ist schon eine JSON-Liste).
 
 Fertig-Quellen (`amw aufgabe neu|aendern N --fertig-wenn …`):
 - commit: wie bisher – die Kette setzt fertig beim Release (planautomatik.ausgeliefert).
-- thema TH<n>: fertig, sobald das Thema freigegeben ist (auch durch Co und Lead, K1).
+- thema TH<n>: fertig, sobald das Thema freigegeben ist (auch durch Co und Lead, K1) – A2691: nur mit einer Freigabe NACH der
+  Anlage der Aufgabe (eine schon bestehende Freigabe schloss A2682 zwei Minuten nach der Anlage, ohne dass die Arbeit gemacht war).
 - frist <Tage> nach <Version>: fertig, wenn seit dem Release der Version so viele Tage vergangen sind und es seitdem keinen
   Fehler gab: kein Revert eines Commits der Aufgabe in main, keine neue „behoben“-Aufgabe, die auf sie verweist, keine rote
   Prüfung der Aufgabe. (Ein roter Gesamtlauf auf main wird nicht eigens gezählt – nicht billig zuzuordnen.)
@@ -17,7 +18,7 @@ Prüfquellen je Kriterium (`amw aufgabe kriterium N nr --quelle …`), geprüft 
 - lauf <Befehl>: ein Lauf der Lauf-Schlange zur Aufgabe mit genau diesem Befehl (wörtlich nach Leerzeichen-Normalisierung),
   rc 0. Der Dienst führt nie selbst einen Befehl aus (TH169) – er liest nur das Ergebnis.
 - pruefung: eine grüne Prüfung der Aufgabe.
-- thema TH<n>: das Thema ist freigegeben.
+- thema TH<n>: das Thema ist freigegeben – wie oben nur mit einer Freigabe nach der Anlage (A2691).
 - tests <N>: ein Lauf zur Aufgabe mit rc 0, dessen Ergebnis „Ran ≥ N tests“ zeigt.
 Ohne Quelle bleibt ein Kriterium ein Ja des Leads (amw aufgabe kriterium N nr). Ist die Fertig-Quelle eingetreten und nur
 noch so ein Kriterium offen, schließt die AMW nicht: sie fragt den Lead einmal je Stand („bereit zur Abnahme – Ja des Leads
@@ -142,14 +143,18 @@ def _seit(a):
     return a["begonnen_utc"] or a["angelegt_utc"]
 
 
-def _thema_frei(con, pid, tid):
+def _thema_frei(con, pid, tid, a):
+    """Status des Themas, wenn es freigegeben ist – A2691: nur mit einer Freigabe nach der Anlage der Aufgabe `a` (eine neue Fassung bzw.
+    ein neues „freigegeben“). Eine Freigabe in derselben Sekunde zählt nicht (die Reihenfolge ist dann nicht sicher)."""
     from . import themen
     try:
         t = themen.finden(con, pid, tid)
     except kern.AmwFehler:
         return None
     s = themen.status(con, t)
-    return s if s["status"] == "frei" else None
+    if s["status"] != "frei" or not s.get("frei_utc") or s["frei_utc"] <= (a["angelegt_utc"] or ""):
+        return None
+    return s
 
 
 def kriterium_erfuellt(con, pid, a, q):
@@ -160,7 +165,7 @@ def kriterium_erfuellt(con, pid, a, q):
                         " ORDER BY id DESC LIMIT 1", (a["id"], seit)).fetchone()
         return f"P{r['id']} grün auf {r['sha'][:8]}" if r else None
     if q["art"] == "thema":
-        s = _thema_frei(con, pid, q["thema"])
+        s = _thema_frei(con, pid, q["thema"], a)
         return f"TH{q['thema']} Fassung {s['freigegeben']} freigegeben" if s else None
     if q["art"] in ("lauf", "tests"):
         for r in con.execute("SELECT id, befehl, ergebnis, ergebnis_datei FROM lauf WHERE aufgabe_id = ? AND status = 'fertig' AND rc = 0"
@@ -231,7 +236,7 @@ def frist_fehler(con, pid, a, seit):
 def fertig_wenn(con, pid, a, q, jetzt=None):
     """(Beleg, Zusammenfassung) wenn die Fertig-Quelle eingetreten ist, sonst None. commit und ja: nie hier."""
     if q["art"] == "thema":
-        s = _thema_frei(con, pid, q["thema"])
+        s = _thema_frei(con, pid, q["thema"], a)
         if s:
             return (f"TH{q['thema']} Fassung {s['freigegeben']}",
                     f"Fertig: Thema TH{q['thema']} ist freigegeben (Fassung {s['freigegeben']}) – die AMW hat die Aufgabe geschlossen.")

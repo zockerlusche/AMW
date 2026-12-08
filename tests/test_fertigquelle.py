@@ -36,9 +36,9 @@ class Fertig(unittest.TestCase):
         kern.aufgabe_status(self.con, self.pid, "CC1", self.aid, "start")
         self.frueher(self.aid)                 # A2691: eine Freigabe zählt erst nach der Anlage – im Test liegt die Anlage davor
 
-    def frueher(self, aid):
+    def frueher(self, aid, zeit="2000-01-01T00:00:00Z"):
         with db.schreiben(self.con):
-            self.con.execute("UPDATE aufgabe SET angelegt_utc = '2000-01-01T00:00:00Z' WHERE id = ?", (aid,))
+            self.con.execute("UPDATE aufgabe SET angelegt_utc = ? WHERE id = ?", (zeit, aid))
 
     def a(self):
         return self.con.execute("SELECT * FROM aufgabe WHERE id = ?", (self.aid,)).fetchone()
@@ -192,6 +192,7 @@ class Fertig(unittest.TestCase):
         """A2691 (TL #43300, A2682): „thema TH<n> freigegeben“ zählt nur mit einer Freigabe nach der Anlage des Pakets."""
         tid = self.thema_frei()
         aid = kern.aufgabe_neu(self.con, self.pid, "TL", "TH neu fassen", "CC1")
+        self.frueher(aid, "2002-01-01T00:00:00Z")                                                  # nach der alten Freigabe, vor der neuen
         fertigquelle.setzen(self.con, self.pid, "TL", aid, f"thema TH{tid}")
         self.assertEqual(self.runde(), [])                                                         # Fassung 1 war schon frei
         self.assertEqual(self.con.execute("SELECT status FROM aufgabe WHERE id = ?", (aid,)).fetchone()[0], "wartet")
@@ -201,6 +202,7 @@ class Fertig(unittest.TestCase):
     def test_pruefquelle_thema_ebenso(self):
         tid = self.thema_frei()
         aid = kern.aufgabe_neu(self.con, self.pid, "TL", "TH neu fassen", "CC1")
+        self.frueher(aid, "2002-01-01T00:00:00Z")                                                  # nach der alten Freigabe, vor der neuen
         planung.schritt_setzen(self.con, self.pid, "TL", aid=aid, kriterien=["Thema neu freigegeben"])
         fertigquelle.pruefquelle_setzen(self.con, self.pid, "TL", aid, 1, f"thema TH{tid}")
         self.assertEqual(self.runde(), [])

@@ -386,6 +386,7 @@ def _status(con, t):
         else:
             st = "frei"
     aus = {"status": st, "text": STATUS_TEXT[st], "grund": grund, "markiert": markiert, "fassung": nr, "freigegeben": frei_nr,
+           "frei_utc": letzte_frei["zeit_utc"] if letzte_frei else None,          # A2691: wann die geltende Freigabe kam
            "gegenlesen": liest, "einwaende_offen": einwaende}
     if freigabe_regel(con, t["projekt_id"]) == "co+lead":          # A1937: wessen Ja fehlt (nur, wo eine Freigabe ansteht)
         aus["nur_mensch"] = nur_mensch(ev)
