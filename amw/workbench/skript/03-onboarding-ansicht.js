@@ -472,8 +472,8 @@ function onboardingAnsicht(weg, { abbrechen } = {}) {
     let sid = null; try { sid = sessionStorage.getItem(SPEICHER); } catch (e) {}
     try {
       let r = null;
-      if (sid) { try { r = await schicken("/api/onboarding/zeigen", { id: sid }); } catch (e) { r = null; } }
-      if (!r) r = await schicken("/api/onboarding/neu", { weg });
+      if (sid) { try { r = await schicken("/api/onboarding/zeigen", { id: sid }, projekt, true); } catch (e) { r = null; } }
+      if (!r) r = await schicken("/api/onboarding/neu", { weg }, projekt, true);   /* A2680: beim Öffnen, kein Klick */
       try { sessionStorage.setItem(SPEICHER, r.id); } catch (e) {}
       zeichnen(r);
       eingabe.focus();

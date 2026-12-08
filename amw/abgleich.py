@@ -36,7 +36,7 @@ import urllib.parse
 import urllib.request
 import zlib
 
-from . import aktionen, db, einmal, kern, verlauf, workbench
+from . import aktionen, anfragezeit, db, einmal, kern, verlauf, workbench
 
 log = logging.getLogger("amw.abgleich")
 
@@ -1006,8 +1006,9 @@ def schleife(stop=None):
             v = con.execute("PRAGMA data_version").fetchone()[0]
             offen = offen or v != stand
             stand = v
-            if ab.schritt(offen):
-                offen = False
+            with anfragezeit.taetig("Abgleich"):           # A2680: Messung der Seitenanfragen nennt es als gleichzeitig
+                if ab.schritt(offen):
+                    offen = False
         except Exception as e:                       # Netz weg, Turso gesperrt …: nur protokollieren
             log.warning("Synchronisierung: %s: %s", type(e).__name__, e)
             herzschlag.schlag("synchronisierung", time.time() - t0, e)

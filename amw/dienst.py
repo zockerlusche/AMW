@@ -25,7 +25,7 @@ import sys
 import threading
 import time
 
-from . import betrieb, db, einmal, kern, mitschrift, pipe, push, schirm, statusline, steuerung, ueberwachung, wartegrund
+from . import anfragezeit, betrieb, db, einmal, kern, mitschrift, pipe, push, schirm, statusline, steuerung, ueberwachung, wartegrund
 
 AUFSICHT_S = 30           # Puls-Prüfung und Wiederholung fehlgeschlagener Zustellungen
 NUR_IM_HALT = ("stopp", "freigabe")
@@ -916,20 +916,25 @@ def main(argv=None):
             v = con.execute("PRAGMA data_version").fetchone()[0]
             if v != stand:
                 stand = v
-                d.zustellen()
+                with anfragezeit.taetig("Takt: zustellen"):    # A2680: die Messung der Seitenanfragen nennt den Takt-Schritt
+                    d.zustellen()
             if time.time() - letzte_aufsicht >= AUFSICHT_S:
                 letzte_aufsicht = time.time()
                 strom_aufsicht(con, True)           # A2156: Herzschlag der Seite – die Runde beginnt
                 with einmal.merken(con):            # A2081: in einer Runde dasselbe nur einmal rechnen
-                    d.aufsicht()
+                    with anfragezeit.taetig("Takt: aufsicht"):
+                        d.aufsicht()
                 mitschrift.zeile("aufsicht", f"Runde {time.time() - letzte_aufsicht:.1f} s")   # A2390
-                d.takt()
+                with anfragezeit.taetig("Takt: takt"):
+                    d.takt()
                 from . import releasetakt           # A1656: bereit zum Ausliefern anstoßen (pusht nie selbst)
-                for z in releasetakt.runde(con):
-                    log.info("Release-Takt: %s", z)
+                with anfragezeit.taetig("Takt: Release-Takt"):
+                    for z in releasetakt.runde(con):
+                        log.info("Release-Takt: %s", z)
                 from . import nachtlauf             # A2360: voller Klick-Test in der Nacht (eigener Faden), morgens Meldung
-                for z in nachtlauf.runde(con, con.execute("PRAGMA database_list").fetchone()[2]):
-                    log.info("Nachtlauf: %s", z)
+                with anfragezeit.taetig("Takt: Nachtlauf"):
+                    for z in nachtlauf.runde(con, con.execute("PRAGMA database_list").fetchone()[2]):
+                        log.info("Nachtlauf: %s", z)
                 from . import regelwerk             # A1782: Projektregeln, die G21 „Nur über die Schnittstelle“ widersprechen
                 if (n := regelwerk.widersprueche_melden(con)):
                     log.info("Regeln gegen G21: %s Meldung(en) an Leads", n)
@@ -940,10 +945,12 @@ def main(argv=None):
                     gh_faden = threading.Thread(target=lambda: [log.info("Planung nach Merge: %s", x) for x in planautomatik.github_runde()],
                                                 name="amw-github", daemon=True)
                     gh_faden.start()
-                d.zustellen()                       # Wiederholung nach Fehlschlag, neue Anmeldungen, Takt
-                for z in d.nachwecken():             # A1897 (c): Lead geweckt, aber still → einmal nachwecken
-                    log.info("Nachgeweckt: %s", z)
-                d.ordner_messen()
+                with anfragezeit.taetig("Takt: zustellen"):
+                    d.zustellen()                   # Wiederholung nach Fehlschlag, neue Anmeldungen, Takt
+                    for z in d.nachwecken():         # A1897 (c): Lead geweckt, aber still → einmal nachwecken
+                        log.info("Nachgeweckt: %s", z)
+                with anfragezeit.taetig("Takt: Ordner messen"):
+                    d.ordner_messen()
                 d.tagessichern()
                 strom_aufsicht(con, False)          # A2156: … und ist fertig (Zahl der Taten, neue Herzschlag-Zeilen)
         except Exception as x:                      # nie sterben; Fehler protokollieren und weiter

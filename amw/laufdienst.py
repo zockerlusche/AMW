@@ -28,7 +28,7 @@ import subprocess
 import threading
 import time
 
-from . import belegung, betrieb, db, kern
+from . import anfragezeit, belegung, betrieb, db, kern
 
 log = logging.getLogger("amw.laufdienst")
 PRUEF_S = 5
@@ -418,7 +418,8 @@ def rechnen(lid):
         l = con.execute("SELECT * FROM lauf WHERE id = ?", (lid,)).fetchone()
         befehl = mit_pipefail(json.loads(l["befehl"]))      # A2182: eine Pipe verschluckt kein rot mehr
         pfad = ergebnis_pfad(l)
-        stand = betrieb.stand_text(betrieb.pruefstand(befehl, l["ordner"]))   # was beim Start wirklich dort liegt (TL #24259)
+        with anfragezeit.taetig("Lauf-Start"):         # A2680: Messung der Seitenanfragen nennt es als gleichzeitig
+            stand = betrieb.stand_text(betrieb.pruefstand(befehl, l["ordner"]))   # was beim Start wirklich dort liegt (TL #24259)
         with open(pfad, "w", encoding="utf-8", errors="replace") as f:
             f.write(f"# AMW L{lid} · {l['agent']} · {l['beschreibung']}\n# Befehl: {' '.join(befehl)}\n"
                     f"# Ordner: {l['ordner']}\n# {stand}\n# Start: {time.strftime('%Y-%m-%d %H:%M:%S')} · gerechnet vom Dienst (Warte-Prozess war weg)\n")
@@ -430,7 +431,7 @@ def rechnen(lid):
         if frist:                                       # A2051: der Gesamtlauf hört kurz vorher selbst auf
             env["AMW_LAUF_ENDE"] = str(int(frist))
         try:
-            with open(pfad, "a", encoding="utf-8", errors="replace") as aus:
+            with open(pfad, "a", encoding="utf-8", errors="replace") as aus, anfragezeit.taetig("Lauf-Start"):
                 proc = subprocess.Popen(befehl[0] if eins else befehl, shell=eins, cwd=l["ordner"] or None, env=env,
                                         stdout=aus, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
                                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), start_new_session=os.name != "nt")

@@ -42,7 +42,7 @@ async function sichtFragen() {
   const geparkt = sicht === "geparkt";
   const liste = alle.filter(f => !!f.geparkt_utc === geparkt);
   const nachtraege = liste.flatMap(f => f.nachtrag_ids || []);      /* A1837: angezeigt = gelesen (das Etikett „neu“ steht noch dieses Mal) */
-  if (nachtraege.length) schicken("/api/gelesen", { ids: nachtraege }).then(() => kopfAktualisieren()).catch(() => {});
+  if (nachtraege.length) schicken("/api/gelesen", { ids: nachtraege }, projekt, true).then(() => kopfAktualisieren()).catch(() => {});
   if (geparkt && liste.length) m.append(el("p", { class: "leise", style: "margin:0 0 12px" }, t("f_geparkt_hinweis")));
   if (!liste.length) { m.append(el("div", { class: "leer" }, t(geparkt ? "keine_geparkt" : "keine_fragen"))); return; }
   m.append(el("div", { class: "zeile-reveal" }, liste.map(frageKarte)));

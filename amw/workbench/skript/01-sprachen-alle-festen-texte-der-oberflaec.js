@@ -118,14 +118,14 @@ async function zeichenHolen() {
 }
 /* A2117: ein Knopf, der freigibt oder abnimmt, wirkt je Klick einmal – solange seine Anfrage läuft, ist er aus; bei einem Fehler
    wieder an. Rückgabe von tun() oder null (lief schon, oder Fehler – dann steht der Satz da). */
-let letzterKnopf = null;
-window.addEventListener("click", e => { letzterKnopf = e.target.closest?.("button") || null; }, true);
-const einmalLaeuft = new Set();
+let letzterKnopf = null, letzterKlick = 0;
+window.addEventListener("click", e => { letzterKnopf = e.target.closest?.("button") || null; letzterKlick = Date.now(); }, true);
+const einmalLaeuft = new Set(), einmalKnoepfe = new WeakSet();   /* A2680: Knöpfe, die einmalTun selbst freigibt */
 async function einmalTun(schluessel, tun) {
   if (einmalLaeuft.has(schluessel)) return null;
   einmalLaeuft.add(schluessel);
-  const knopf = letzterKnopf; if (knopf) knopf.disabled = true;
-  const frei = () => { einmalLaeuft.delete(schluessel); if (knopf && !knopf.dataset.bleibtAus) knopf.disabled = false; };   /* A2146: bleibtAus – die Karte hat ihn danach selbst gesperrt */
+  const knopf = letzterKnopf; if (knopf) { knopf.disabled = true; einmalKnoepfe.add(knopf); }
+  const frei = () => { einmalLaeuft.delete(schluessel); if (knopf) einmalKnoepfe.delete(knopf); if (knopf && !knopf.dataset.bleibtAus) knopf.disabled = false; };   /* A2146: bleibtAus – die Karte hat ihn danach selbst gesperrt */
   try { const r = await tun(); setTimeout(frei, 1500); return r === undefined ? true : r; }       /* meist ist dann schon neu gezeichnet */
   catch (e) { frei(); toast(fehlerSatz(e), true); return null; }
 }
@@ -153,8 +153,49 @@ function rueckfrage(text, { ja = t("ua_ja"), eingabe = null, pflicht = true } = 
 }
 /* A2117: ein Satz ohne Technik: kein „Failed to fetch“, keine nackte Zahl */
 const fehlerSatz = e => e instanceof TypeError && /fetch|network|load failed/i.test(e.message) ? t("ohne_verbindung") : /^\d*$/.test(String(e.message)) ? t("ging_nicht") : t("fehler", { x: e.message });
-async function schicken(weg, daten, p = projekt) {      /* p: Projekt, an das es geht (Nachrichten über alle Projekte) */
-  const knopf = document.activeElement?.tagName === "BUTTON" ? document.activeElement : null;   /* die Stelle für „wird übertragen …“ */
+/* A2680 (Marcel 08.12.: Klicks manchmal nicht angenommen): kein Klick bleibt stumm. Der Knopf des Klicks zeigt, solange seine Anfrage
+   läuft, „läuft …“ und ist gesperrt (auch gegen Doppelklick); danach steht seine Aufschrift wieder da und daneben „✓ erledigt“ bzw. der
+   Fehler im Klartext. Online übernimmt uebertragung („wird übertragen …“ → „gespeichert“). Mehrere Anfragen eines Klicks zählen
+   zusammen. Der Knopf gilt bis 1,5 s nach dem Klick (danach geschickt = Hintergrund); Abrufe ohne Klick rufen schicken(…, still). */
+const knopfLage = new WeakMap();
+function klickKnopf() {
+  const k = letzterKnopf;
+  return k?.isConnected && (Date.now() - letzterKlick < 1500 || knopfLage.get(k)?.n) ? k : null;
+}
+function knopfLaeuft(k) {
+  if (!k) return null;
+  const l = knopfLage.get(k) || { n: 0 };
+  if (!l.n) {
+    clearTimeout(l.uhr);
+    if (k.nextElementSibling?.classList.contains("knopf-marke")) k.nextElementSibling.remove();
+    if (!l.alt) { l.alt = [...k.childNodes]; l.aus = k.disabled; }       /* hat die Stelle ihn schon selbst gesperrt, bleibt er es */
+    k.replaceChildren(el("span", { class: "knopf-laeuft-text" }, t("knopf_laeuft"))); k.disabled = true; k.classList.add("knopf-laeuft"); k.setAttribute("aria-busy", "true");
+  }
+  l.n++; knopfLage.set(k, l); return k;
+}
+function knopfFertig(k, fehler, still) {          /* still: online – die Marke setzt uebertragung */
+  const l = k && knopfLage.get(k);
+  if (!l || --l.n > 0) return;
+  if (l.alt) k.replaceChildren(...l.alt);
+  l.alt = null; k.classList.remove("knopf-laeuft"); k.removeAttribute("aria-busy");
+  if (!einmalKnoepfe.has(k)) k.disabled = !!(l.aus || k.dataset.bleibtAus);   /* einmalTun gibt seinen Knopf selbst frei */
+  if (still || !k.isConnected) return;                                      /* neu gezeichnet: die Stelle meldet selbst (Toast) */
+  const m = el("span", { class: "ue-marke knopf-marke " + (fehler ? "rot-text" : "gruen-text"), role: "status" },
+    fehler ? t("knopf_fehler", { x: fehler }) : "✓ " + t("knopf_ok"));
+  (k.nextElementSibling?.tagName === "BUTTON" ? k.parentElement.lastElementChild : k).after(m);   /* in einer Knopfreihe: unter die Reihe */
+  l.uhr = setTimeout(() => m.remove(), fehler ? 8000 : 4000);
+}
+const fehlerKurz = e => e instanceof TypeError && /fetch|network|load failed/i.test(e.message) ? t("ohne_verbindung") : /^\d*$/.test(String(e.message)) ? t("ging_nicht") : String(e.message);
+async function schicken(weg, daten, p = projekt, still = false) {      /* p: Projekt, an das es geht (Nachrichten über alle Projekte) */
+  const knopf = still ? null : knopfLaeuft(klickKnopf());              /* A2680; zugleich die Stelle für „wird übertragen …“ */
+  let j;
+  try { j = await schickenRoh(weg, daten, p); }
+  catch (e) { knopfFertig(knopf, fehlerKurz(e)); throw e; }
+  knopfFertig(knopf, null, !!j.unterwegs);
+  if (j.unterwegs) uebertragung.merken(j.eingang, knopf);
+  nachAktion(); return j;
+}
+async function schickenRoh(weg, daten, p) {
   const ab = () => fetch(ziel(weg, p), { method: "POST", headers: { "Content-Type": "application/json", "X-AMW-Token": frischesZeichen || TOKEN }, body: JSON.stringify(daten) });
   let r = await ab(), j = await r.json().catch(() => ({}));
   if (j.neu_laden && !API) {
@@ -164,8 +205,7 @@ async function schicken(weg, daten, p = projekt) {      /* p: Projekt, an das es
   }
   if (j.neu_laden) { neuLadenLeiste(); throw new Error(t("neu_laden")); }
   if (!r.ok) throw new Error(j.fehler || r.status);
-  if (j.unterwegs) uebertragung.merken(j.eingang, knopf);
-  nachAktion(); return j;
+  return j;
 }
 /* Online geht jede Eingabe über den Briefkasten; der PC führt sie Sekunden später aus. Ein Baustein für alle Eingaben:
    an der Stelle „wird übertragen …“, dann „gespeichert“ – oder „nicht gespeichert: Grund“. Ausstehende Nummern stehen im

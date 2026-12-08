@@ -91,13 +91,17 @@ def messen(name):
         teil(name, dauer)
 
 
-def ende(code=None, grenze=None):
-    """Messung beenden; ab der Grenze die Zeile ins Log (und zurück), sonst None."""
+def ende(code=None, grenze=None, eintragen=True):
+    """Messung beenden; ab der Grenze die Zeile ins Log (und zurück), sonst None. A2680: jede Anfrage auch als Eintrag der Messung
+    (eintragen=False: Strom und Ordnerdialog – sie bleiben absichtlich lange offen)."""
     m = getattr(_lokal, "m", None)
     _lokal.m = None
     if m is None:
         return None
-    dauer = time.monotonic() - m["t0"]
+    jetzt = time.monotonic()
+    dauer = jetzt - m["t0"]
+    if eintragen:
+        _eintragen(m, jetzt, code)
     if dauer < (GRENZE_S if grenze is None else grenze):
         return None
     gezaehlt = m["sql"] is not None
@@ -282,3 +286,86 @@ def einhaengen():
                 _lokal.drin = False
         huelle.__wrapped__ = echt
         setattr(subprocess, name, huelle)
+
+
+# --- A2680: Messung jeder Anfrage (Marcel 08.12.: Klicks verzögert) ------------------------------------------------------------
+# Je Anfrage eine Zeile in daten/messung/anfragen-JJJJ-MM-TT.jsonl (neben der Datenbank): Zeit, Weg, Dauer in ms, Code, Projekt
+# und was der Dienst in anderen Fäden gleichzeitig tat (taetig: Takt-Schritte der Hauptschleife, Schreibvorgänge, Lauf-Starts) mit
+# der überlappenden Zeit, dazu die eigenen Teilschritte (DB-Sperre – auch durch andere Prozesse –, Aufrufe, Abgleich). Grundlage für den Bericht (A2685). Dateien älter als MESSUNG_TAGE räumt die Messung selbst weg.
+
+MESSUNG_TAGE = 7
+_taetig_sperre = threading.Lock()
+_laufend: dict = {}                                       # Nummer → (was, Faden, Beginn)
+_vorbei: Any = None                                       # deque (was, Faden, Beginn, Ende) – zuletzt beendete Tätigkeiten
+_nummer = iter(range(1 << 62))
+_datei_sperre = threading.Lock()
+_geraeumt: dict = {"tag": None}                          # zuletzt geräumt: (Ordner, Tag)
+
+
+@contextmanager
+def taetig(name):
+    """Markiert, dass dieser Faden gerade `name` tut – eine gleichzeitige Anfrage eines anderen Fadens nennt es in ihrem Eintrag."""
+    global _vorbei
+    t0, faden = time.monotonic(), threading.get_ident()
+    with _taetig_sperre:
+        k = next(_nummer)
+        _laufend[k] = (name, faden, t0)
+    try:
+        yield
+    finally:
+        with _taetig_sperre:
+            _laufend.pop(k, None)
+            if _vorbei is None:
+                import collections
+                _vorbei = collections.deque(maxlen=500)
+            _vorbei.append((name, faden, t0, time.monotonic()))
+
+
+def _gleichzeitig(t0, t1):
+    """[{"was", "ms"}] – Tätigkeiten anderer Fäden, die sich mit [t0, t1] überschneiden, je Name zusammengezählt, längste zuerst."""
+    eigen = threading.get_ident()
+    with _taetig_sperre:
+        alle = list(_vorbei or []) + [(n, f, a, t1) for n, f, a in _laufend.values()]
+    je: dict = {}
+    for n, f, a, b in alle:
+        ueber = min(b, t1) - max(a, t0)
+        if f != eigen and ueber > 0:
+            je[n] = je.get(n, 0.0) + ueber
+    return [{"was": n, "ms": round(d * 1000)} for n, d in sorted(je.items(), key=lambda x: -x[1])]
+
+
+def messung_ordner():
+    from . import db                                      # db importiert dieses Modul – hier erst beim Aufruf
+    return os.path.join(os.path.dirname(os.path.abspath(db.db_pfad())), "messung")
+
+
+def _raeumen(ordner, tag):
+    """Einmal am Tag: eigene Dateien der Messung (anfragen-*.jsonl) älter als MESSUNG_TAGE weg – nichts anderes im Ordner."""
+    if _geraeumt["tag"] == (ordner, tag):
+        return
+    _geraeumt["tag"] = (ordner, tag)
+    grenze = time.time() - MESSUNG_TAGE * 86400
+    for p in glob.glob(os.path.join(ordner, "anfragen-*.jsonl")):
+        try:
+            if re.fullmatch(r"anfragen-\d{4}-\d\d-\d\d\.jsonl", os.path.basename(p)) and os.path.getmtime(p) < grenze:
+                os.remove(p)
+        except OSError:
+            pass
+
+
+def _eintragen(m, t1, code):
+    """Eine Zeile je Anfrage – nie ein Fehler für die Anfrage selbst (die Messung darf die Seite nicht stören)."""
+    import json
+    try:
+        ordner = messung_ordner()
+        tag = time.strftime("%Y-%m-%d")
+        zeile = {"zeit": time.strftime("%Y-%m-%dT%H:%M:%S"), "weg": m["weg"], "ms": round((t1 - m["t0"]) * 1000), "code": code,
+                 "projekt": m["pid"], "gleichzeitig": _gleichzeitig(m["t0"], t1),
+                 "teile": {n: round(d * 1000) for n, (d, _) in m["teile"].items() if d >= 0.005}}   # DB-Sperre, Aufrufe, Abgleich
+        with _datei_sperre:
+            os.makedirs(ordner, exist_ok=True)
+            _raeumen(ordner, tag)
+            with open(os.path.join(ordner, f"anfragen-{tag}.jsonl"), "a", encoding="utf-8", newline="\n") as f:
+                f.write(json.dumps(zeile, ensure_ascii=False) + "\n")
+    except Exception as x:                                # noqa: BLE001 – Messung ist Beiwerk
+        log.debug("Messung nicht geschrieben: %s", x)

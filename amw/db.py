@@ -337,12 +337,13 @@ def schreiben(con):
         raise LiveSchutz(_schutz_meldung(con, "beschreiben"))
     with _warten("sperre"):
         con.execute("BEGIN IMMEDIATE")
-    try:
-        yield con
-    except BaseException:
-        con.execute("ROLLBACK")
-        raise
-    con.execute("COMMIT")
+    with anfragezeit.taetig("Schreibvorgang"):     # A2680: eine gleichzeitige Seitenanfrage nennt es
+        try:
+            yield con
+        except BaseException:
+            con.execute("ROLLBACK")
+            raise
+        con.execute("COMMIT")
 
 
 def einfuegen(con, tabelle, **werte):

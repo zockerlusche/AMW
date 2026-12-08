@@ -1833,7 +1833,8 @@ def baue_handler(port, token, netz=None):
             try:
                 self._get()
             finally:                                         # A2156: der Strom bleibt offen – keine langsame Anfrage
-                anfragezeit.ende(getattr(self, "_code", None), None if self.path.split("?", 1)[0] != "/api/strom" else 1e9)
+                strom = self.path.split("?", 1)[0] == "/api/strom"
+                anfragezeit.ende(getattr(self, "_code", None), 1e9 if strom else None, eintragen=not strom)   # A2680: der Strom bleibt offen
 
         def do_POST(self):
             anfragezeit.start("POST " + self.path.split("?", 1)[0])
@@ -1841,7 +1842,9 @@ def baue_handler(port, token, netz=None):
                 self._post()
             finally:                                         # A2335: der Ordnerdialog wartet auf den Menschen – keine langsame Anfrage
                 stand.handlung()                             # A2154: der nächste Abruf jeder Ansicht rechnet neu
-                anfragezeit.ende(getattr(self, "_code", None), None if self.path.split("?", 1)[0] != "/api/ordner/waehlen" else 1e9)
+                weg = self.path.split("?", 1)[0]             # A2680: der Ordnerdialog steht auch nicht in der Messung
+                anfragezeit.ende(getattr(self, "_code", None), eintragen=weg != "/api/ordner/waehlen",
+                                 grenze=None if weg != "/api/ordner/waehlen" else 1e9)
 
         def _get(self):
             if not zugelassen(self.client_address[0], netz) or not host_ok(self.headers.get("Host"), port, netz):

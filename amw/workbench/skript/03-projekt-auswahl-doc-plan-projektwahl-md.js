@@ -338,7 +338,7 @@ function projektWeiterSeite(uid, weiter) {
         : t(l.ok ? "sgw_verbunden" : "sgw_abgelehnt", { z: zeit(l.zeit_utc), x: l.text }); }
     catch (e) { status.className = "sgw-status bernstein-text"; status.textContent = t("fehler", { x: e.message }); }
   };
-  schicken("/api/mcp/stand", {}, uid).then(zeichnen).catch(e => liste.replaceChildren(el("li", { class: "pjw-fehler" }, e.message)));
+  schicken("/api/mcp/stand", {}, uid, true).then(zeichnen).catch(e => liste.replaceChildren(el("li", { class: "pjw-fehler" }, e.message)));
   return el("div", { class: "sgw" }, el("h4", {}, t("sgw_titel")), el("p", { class: "sgw-wie" }, t("sgw_wie")), liste,
     el("p", { class: "sehrleise" }, t("sgw_spaeter"), " ", el("button", { class: "klein-knopf", type: "button", onclick: () => hilfe("mcp") }, "? " + t("npa_link"))),
     el("div", { class: "aktionen" }, el("button", { class: "knopf haupt", type: "button", onclick: weiter }, t("npw_weiter"))));
