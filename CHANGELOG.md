@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.243.16 – 08.12.2026 · Leitstand AMW-Karte: Takt-Zeile nie nackte Uhrzeit, Stufen-C
+- **Verbessert:** Leitstand AMW-Karte: Takt-Zeile nie nackte Uhrzeit, Stufen-Chips sichtbar, Nacht-Volltest als Herzschlag-Eintrag statt Zeile oben
+
 ## 1.243.15 – 08.12.2026 · Abschluss-Gesamttest: Nacht-Volltest zaehlt, tagsueber kein
 - **Behoben:** Abschluss-Gesamttest: Nacht-Volltest zaehlt, tagsueber kein eigener Lauf
 
