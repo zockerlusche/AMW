@@ -2413,6 +2413,11 @@ def kontext(con, pid, kennung):
                            (pid, f"%{kennung}%", kennung)).fetchall()
     if wartende:
         z.append("Wartet auf dich: " + "; ".join(f"A{x['id']} ({x['agent']}) {x['titel']}" for x in wartende))
+    if a["rolle"] == "lead":                         # A2705 (5, B3017): Wartendes beim Menschen ohne Frage – als Frage stellen
+        ohne = wartegrund.ohne_frage(con, pid)
+        if ohne:
+            z.append("Wartet auf den Menschen ohne Frage – als Frage stellen: " + "; ".join(f"A{x['id']} {x['titel'][:60]}" for x in ohne[:5])
+                     + (f" (+{len(ohne) - 5})" if len(ohne) > 5 else "") + f" → {wartegrund.als_frage('<nr>')}")
 
     pr = con.execute("SELECT * FROM pruefung WHERE projekt_id = ? AND ergebnis = 'offen' AND (pruefer = ? OR bauer = ?)"
                      " ORDER BY id", (pid, kennung, kennung)).fetchall()

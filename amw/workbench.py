@@ -420,6 +420,36 @@ def _projektweg_zahl(con, pid, wartet, themen_dich, fd=None, grob_fragen=()):
     return len(_projektweg_dinge(con, pid, wartet, themen_dich, fd, grob_fragen))
 
 
+def _pw_meilensteine(con, pid, dinge):
+    """A2705 (Nachtrag A2513): jedes Ding der Menüzahl trägt seinen Meilenstein – aus derselben Liste wie pw_dich (TH156 Regel 8).
+    Aufgabe (eigene, Plan, Urteil, Prüfpunkt) → ihr bogen_id; Spezifikation → ihr Bogen; Abnahme M<nr> → der Bogen mit der Nummer.
+    Eine Aufgabe in einem noch nicht laufenden Meilenstein (geplant) wartet in der Feinplanung, nicht in der Umsetzung.
+    Rückgabe: (dinge mit berichtigtem Schritt, {Schritt: {str(bogen): ["A12", …]}}) – Summe = Zahl am Menü."""
+    aids = [k[1] for k in dinge if k[0] == "A"]
+    bogen = {}
+    if aids:
+        bogen = {r[0]: (r[1], r[2]) for r in con.execute(
+            f"SELECT a.id, a.bogen_id, b.status FROM aufgabe a LEFT JOIN bogen b ON b.id = a.bogen_id WHERE a.id IN ({','.join('?' * len(aids))})", aids)}
+    nr = {}
+    if any(k[0] == "abnahme" for k in dinge):
+        nr = {f"M{r[1]}": r[0] for r in con.execute("SELECT id, nr FROM bogen WHERE projekt_id = ?", (pid,))}
+    aus, je = {}, {}
+    for k, schritt in dinge.items():
+        b = None
+        if k[0] == "A":
+            b, st = bogen.get(k[1], (None, None))
+            if schritt == "umsetzung" and st == "geplant":
+                schritt = "fein"
+        elif k[0] == "S":
+            b = k[1]
+        elif k[0] == "abnahme":
+            b = nr.get(k[1])
+        aus[k] = schritt
+        if b is not None:
+            je.setdefault(schritt, {}).setdefault(str(b), []).append(f"A{k[1]}" if k[0] == "A" else "-".join(str(x) for x in k))
+    return aus, je
+
+
 def _je_schritt(dinge):
     """A2513: {Schritt: Anzahl} für „wartet auf dich (n)“ – zusammen genau die Zahl am Menü."""
     aus = {}
@@ -577,6 +607,7 @@ def _start_rechnen(con, pid):
     from . import grobplan
     pw_dinge = _projektweg_dinge(con, pid, planung_wartet, themen_dich, fd, grobplan.fragen_offen_nach_ja(con, pid))   # A2513 Punkt 8
     zaehler["projektweg"] = len(pw_dinge)                     # A2018: Menüzahl (Freigaben und Themen)
+    pw_dinge, pw_ms = _pw_meilensteine(con, pid, pw_dinge)    # A2705: je Ding sein Meilenstein, dieselbe Liste
     from . import hook, ueberwachung
     try:
         unangemeldet = hook.unangemeldet(con, pid)     # laufende Agenten-Sitzungen, die der Wächter nicht wecken kann
@@ -602,6 +633,7 @@ def _start_rechnen(con, pid):
             "startvorschlaege": stand.teil(con, pid, "startvorschlaege", _startvorschlaege, "viertel"),   # A2158: „Nicht jetzt“ in Stunden
             "themen_fuer_dich": themen_dich,
             "pw_dich": _je_schritt(pw_dinge),   # A2513: „wartet auf dich (n)“ je Schritt – Summe = Zahl am Menü
+            "pw_dich_ms": pw_ms,                # A2705: {Schritt: {Bogen: [Dinge]}} – „wartet auf dich (n)“ an der Meilenstein-Zeile
             "fuer_dich": fd,   # A2158: „läuft“ bis LAEUFT_H, git-Stand; A2113: der EINE Ort (fuer_dich.sammeln, A2142) – Karte und Zahl
             "aufgaben_zur_abnahme": _aufgaben_zur_abnahme(con, pid), "pruefpunkte": _pruefpunkte(con, pid),
             "bogen_nr": {str(r[0]): r[1] for r in con.execute("SELECT id, nr FROM bogen WHERE projekt_id = ?", (pid,))},   # A2089: intern → Projektnummer

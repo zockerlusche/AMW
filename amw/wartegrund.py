@@ -364,6 +364,46 @@ def beim_menschen(con, pid, aid, chat=None):
     return False
 
 
+def _nennt_menschen(con, pid, text):
+    """A2705 (5): nennt ein Freitext-Wartegrund den Menschen – „Entwickler“, „Urteil“, „Mensch“ oder seinen Namen (nicht „Co-Entwickler“)?"""
+    name = kern.entwickler_name(con, pid)
+    muster = r"(?<![\w-])(entwickler\w*|urteil\w*|mensch\w*" + (rf"|{re.escape(name)}" if name else "") + r")(?![\w-])"
+    return bool(text) and re.search(muster, text, re.IGNORECASE) is not None
+
+
+def als_frage(aid):
+    """A2705 (5, B3017): der Weg, wenn eine Aufgabe auf eine Entscheidung des Menschen wartet – als Frage mit Knöpfen."""
+    return (f"amw frage neu --an entwickler --kurz … --option A=… --option B=… --empfehlung A --grund … --aufgabe {aid},"
+            f" danach amw aufgabe wartet {aid} --auf F<nr>")
+
+
+def mensch_ohne_frage(con, pid, aid, auf, wartet_auf=None):
+    """A2705 (5, B3017: Entscheidungen des Menschen als Frage mit Knöpfen): `aufgabe wartet|blockiert` nennt den Menschen (--auf
+    Entwickler bzw. sein Name, oder ein Freitext „Urteil …“/„Entwickler …“) ohne eine Frage F<nr> – dann der Fehlertext, sonst None.
+    Nur an der Befehlszeile der Agenten; Abläufe der AMW selbst bleiben, wie sie sind."""
+    arten = set()
+    for teil in teile(auf):
+        try:
+            arten.add(bezug_lesen(con, pid, teil)[0])
+        except kern.AmwFehler:
+            pass                                       # ungültige Verweise meldet aufgabe_status mit seinem eigenen Text
+    if "frage" in arten or ("entwickler" not in arten and not _nennt_menschen(con, pid, wartet_auf)):
+        return None
+    return f"A{aid} wartet auf eine Entscheidung des Menschen – als Frage mit Knöpfen stellen (B3017): {als_frage(aid)}"
+
+
+def ohne_frage(con, pid):
+    """A2705 (5): wartende Aufgaben, die den Menschen nennen (Grund Entwickler oder Freitext) und keine offene Frage haben – angelegt vor
+    der Regel; der Lead sieht sie als Hinweis „als Frage stellen“. Nichts wird umgeschrieben. Geparkte nie (P1712: bewusst liegen gelassen)."""
+    aus = []
+    for a in con.execute("SELECT id, titel, wartet_auf FROM aufgabe WHERE projekt_id = ? AND status IN ('wartet', 'blockiert')"
+                         " AND coalesce(einstufung, '') != 'geparkt' ORDER BY id", (pid,)).fetchall():
+        arten = {g["art"] for g in offene(con, a["id"])}
+        if "frage" not in arten and ("entwickler" in arten or _nennt_menschen(con, pid, a["wartet_auf"])):
+            aus.append(a)
+    return aus
+
+
 def anzeige(con, pid, g):
     return g["bezug"] + (" (abgebrochen)" if g["art"] == "lauf" and lauf_tot(con, pid, g["bezug"]) else "")
 

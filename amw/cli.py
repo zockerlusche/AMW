@@ -1346,6 +1346,9 @@ def cmd_aufgabe(a, con):
             raise kern.AmwFehler("--art bei wartet/blockiert: pruefung | stapel | lauf | antwort | paket")
         hinweise = []
         from . import wartegrund
+        if a.aktion in ("wartet", "blockiert") and (a.auf or a.wartet_auf):
+            if t := wartegrund.mensch_ohne_frage(con, pid, a.id, a.auf, a.wartet_auf):   # A2705 (5, B3017)
+                raise kern.AmwFehler(t)
         vorher = [g["bezug"] for g in wartegrund.offene(con, a.id)]
         neu = kern.aufgabe_status(con, pid, _von(a), a.id, a.aktion, a.beleg, a.wartet_auf, a.bemerkung, a.zusammenfassung,
                                   a.auf, a.erledigt, hinweise, hinweis=a.hinweis, gruppe=a.gruppe, art=warteart)

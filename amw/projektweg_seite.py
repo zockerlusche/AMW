@@ -146,6 +146,8 @@ def _pakete(con, pid, bid):
     rows = con.execute("SELECT * FROM aufgabe WHERE projekt_id = ? AND bogen_id = ? AND status != 'verworfen' ORDER BY rang, id",
                        (pid, bid)).fetchall()
     stufe = planung.wellen(con, [r["id"] for r in rows])
+    from . import einmal, leitstand_amw
+    bezug = einmal.einmal(con, ("pw_bezug", pid), lambda: leitstand_amw._Bezug(con, pid))   # A2705: M › TH › A wie im Leitstand
     aus = []
     for r in rows:
         ap = arbeitspaket.lesen(con, r["id"])
@@ -154,7 +156,8 @@ def _pakete(con, pid, bid):
                     "art": ap.get("art"), "wer": _wer(ap, r), "modell": ap.get("modell"), "effort": ap.get("effort"),
                     "groesse": r["groesse"], "auftrag": (r["auftrag"] or "")[:AUFTRAG_KURZ], "auftrag_mehr": len(r["auftrag"] or "") > AUFTRAG_KURZ, "pruefbefehl": r["pruefbefehl"],
                     "dateibereich": r["dateibereich"], "nach": nach, "beleg": r["beleg"],
-                    "geparkt": r["einstufung"] == "geparkt"})          # A2436: im Projektweg markiert
+                    "geparkt": r["einstufung"] == "geparkt",           # A2436: im Projektweg markiert
+                    "bezug": bezug(r["id"])})
     return aus
 
 

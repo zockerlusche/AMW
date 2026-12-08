@@ -176,6 +176,9 @@ button.pjw-karte:hover { background: var(--flaeche2); }
 .pjw-paket .pjw-t { font-size: 14px; }
 .pjw-paket .pjw-u { display: flex; gap: 8px; font-size: 12px; color: var(--sehrleise); align-items: center; flex-wrap: wrap; }
 .pjw-paket .pjw-u .pjw-status { font-size: 12px; padding: 0 8px; margin-left: auto; }
+.pjw-pfad { font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* A2705 (6): M › TH › A */
+.pjw-entscheidung { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--bernstein); border-radius: 8px; }   /* A2705 (4, 7) */
+.pjw-entscheidung > .pjw-kopf { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
 .pjw-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .pjw-chip { font: inherit; font-size: 13px; padding: 1px 10px; border-radius: 11px; border: 1px solid var(--linie); color: var(--sehrleise); background: transparent; white-space: nowrap; cursor: pointer; }
 .pjw-chip.an { border-color: var(--linie2); color: var(--tinte); }
