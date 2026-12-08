@@ -275,8 +275,8 @@ class Seite(Rundgang):
             self.assertIsNone(re.search(r"\b(ich|jetzt)\b", s, re.I), s)
             self.assertFalse(s.endswith("."), s)
         ang = self.tab.js(f"lsAmwSatz({{ art: 'angestossen', w: {json.dumps({'bereit': 5, 'ab': 4, 'h': 3.6})} }})")
-        self.assertEqual(ang, "Bündel angestoßen · 5 bereit (ab 4) · 3,6 h seit Auslieferung")
-        self.assertEqual(self.tab.js("lsAmwSatz({ art: 'angestossen', w: { wer: 'lead' } })"), "Bündel angestoßen · Auslöser: Lead")
+        self.assertEqual(ang, "Auslieferung gestartet · 5 bereit (ab 4) · 3,6 h seit Auslieferung")   # A2707: ohne „Bündel“
+        self.assertEqual(self.tab.js("lsAmwSatz({ art: 'angestossen', w: { wer: 'lead' } })"), "Auslieferung gestartet · Auslöser: Lead")
 
     def test_3_9_maschinenraum_senkrecht_mit_testzeilen(self):
         self.groesse("pc")

@@ -144,17 +144,6 @@ function lsAmwSatz(z) {
   return t("amw_s_" + k, w);
 }
 const lsUhrSek = iso => new Date(iso).toLocaleTimeString(gebiet(), { hour: "2-digit", minute: "2-digit", second: "2-digit" });   /* A2381: Schritte mit Sekunden */
-/* A2516 (TH188 Abschnitt 8): statt der Bündel-Kette eine Zeile Nacht-Volltest – grün / rot: A… zurückgenommen / rot: Suche läuft /
-   rot: an den Lead gemeldet.
-   Ohne Ergebnis keine Zeile. Der Tooltip nennt Zeit und rote Module (keine Lauf-Nummer, TH156 Regel 1). */
-function lsNacht(n) {
-  if (!n) return null;
-  const A = (n.pakete || []).map(x => "A" + x).join(", ");
-  const wert = n.zustand === "gruen" ? t("lst_nacht_gruen") : n.zustand === "zurueck" ? t("lst_nacht_zurueck", { x: A })
-    : n.zustand === "gemeldet" ? t("lst_nacht_gemeldet") : t("lst_nacht_suche");          /* F5533 Befund 1: ohne Suche „an den Lead gemeldet“ */
-  const tip = [n.zeit ? lsUhr(n.zeit) : null, (n.module || []).join(", ") || null].filter(Boolean).join(" · ");
-  return el("div", { class: "ls-nacht" + (n.zustand === "gruen" ? "" : " rot"), title: tip }, el("span", { class: "ls-lbl" }, t("lst_nacht")), el("span", { class: "w" }, wert));
-}
 /* A2516: Stufen-Chip je Paket (paketstufe) – programmiert → testet → Durchsicht → live ✓ / zurückgerollt (rot, Grund im Tooltip).
    Farbe nur bei live und zurückgerollt (TH156 Regel 5), sonst ruhig. */
 function lsStufeChip(st) {
@@ -201,11 +190,14 @@ function lsAmw(d, a, status, teamHoehe) {
   const neu = a.herzschlag?.[0]?.zeit, schlag = !!neu && zustand.amwHerz && zustand.amwHerz !== neu;
   zustand.amwHerz = neu || zustand.amwHerz;
   zustand.lsAmw = { a, n, liste };                                                  /* A2381: für die Ereignisse aus dem Strom (A2156) */
+  const T0 = zustand.lsTaktZeile;                                                   /* A2707 Punkt 1: nach dem Neuladen der letzte Takt mit Tat */
+  if (a.takt?.zeilen?.length && (!T0 || !T0.zeilen.length))
+    zustand.lsTaktZeile = { zeit: a.takt.zeit, zeilen: a.takt.zeilen, n: a.takt.zeilen.length, gezeigt: a.takt.zeilen.length, fertig: true };
   const wort = lsWort(d, status);
   return el("section", { class: "karte ls-amw", style: hoch ? `height:${hoch}px` : null },
     el("div", { class: "ls-amw-kopf" }, el("span", { class: "ls-herz" + (schlag ? " schlag" : "") }), el("span", { class: "ls-lbl" }, t("amw_titel")), wort,
       el("span", { class: "ls-takt" }, lsRing(), el("span", { class: "ls-takt-txt" }, lsTaktText()))),
-    ziel, lsNacht(a.nacht),
+    ziel,
     lsTaktZeile(a),
     el("div", { class: "ls-live-kopf" }, el("span", { class: "ls-lbl" }, t("amw_herzschlag")),
       el("span", { class: "ls-schalter" }, knopf("herz", t("amw_entscheidungen")), knopf("schritte", t("amw_schritte")))),
@@ -242,12 +234,12 @@ function lsTaktRunden(zeilen) {                                             /* j
 function lsTaktFuellen(box, a) {
   const T = zustand.lsTaktZeile, runden = T ? lsTaktRunden(T.zeilen.slice(0, T.gezeigt)) : [];
   box.title = runden.map(([r]) => r).join(", ");
-  const zeit = el("span", { class: "zeit" }, T ? lsUhrSek(T.zeit) : "");
   if (!runden.length) {                                                      /* A2389 (Punkt 9): ohne Chip steht dort der laufende Test */
-    const test = lsTaktTest(a);
-    box.replaceChildren(zeit, ...(test ? [el("span", { class: "leise ls-takt-test" }, test)] : []));
+    const test = lsTaktTest(a);                                              /* A2707 (B2990): ohne Chip nie die nackte Uhrzeit */
+    box.replaceChildren(...(test ? [el("span", { class: "leise ls-takt-test" }, test)] : []));
     return;
   }
+  const zeit = el("span", { class: "zeit" }, lsUhrSek(T.zeit));
   const band = el("div", { class: "ls-takt-band" }, ...runden.map(([r, zs]) => el("span", { class: "ls-chip", title: zs.map(lsAmwSatz).join("\n") }, r)));
   const chips = el("div", { class: "ls-takt-chips" }, band);
   box.replaceChildren(zeit, chips);
@@ -257,17 +249,20 @@ function lsTaktFuellen(box, a) {
 }
 function lsTaktZeile(a) { const box = el("div", { class: "ls-takt-zeile" }); lsTaktFuellen(box, a); return box; }
 function lsTaktZeichnen() { for (const b of document.querySelectorAll(".ls-amw .ls-takt-zeile")) lsTaktFuellen(b, zustand.lsAmw?.a); }
-function lsTaktStart() { zustand.lsTaktNeu = []; }
+function lsTaktStart() { zustand.lsTaktNeu = []; zustand.lsTaktWartet = null; }
 function lsTaktTat(z) {
   const ab = Date.parse(zustand.lsTakt?.zeit || "");                          /* P1246: nur Schritte dieses Takts – ältere Zeilen sind kein Chip */
   if (!(Date.parse(z?.zeit || "") >= ab)) return;
   (zustand.lsTaktNeu ||= []).push(z);
+  const w = zustand.lsTaktWartet;                                            /* A2707: der erste Chip des Takts ist da – jetzt ersetzen */
+  if (w) { zustand.lsTaktWartet = null; lsTaktAufbau(w.zeit, w.n); return; }
   const T = zustand.lsTaktZeile;                                             /* kommt die Zeile nach dem Aufbau: gleich zeigen */
   if (T && T.zeilen === zustand.lsTaktNeu && T.fertig) { T.gezeigt = T.zeilen.length; lsTaktZeichnen(); }
 }
 function lsTaktAufbau(zeit, n) {
   const neu = zustand.lsTaktNeu || [];
   if (!n && !neu.length && zustand.lsTaktZeile) return;                      /* Takt ohne Tat: die Chips des letzten Takts bleiben stehen */
+  if (!neu.length && zustand.lsTaktZeile?.zeilen.length) { zustand.lsTaktWartet = { zeit, n }; return; }   /* A2707: erst mit dem ersten Chip */
   const T = zustand.lsTaktZeile = { zeit, zeilen: neu, n: n || 0, gezeigt: 0, fertig: false };
   zustand.lsTaktNeu = T.zeilen;                                              /* Zeilen dieses Takts, die noch kommen, gehören dazu */
   const d = lsTaktAbstand(Math.max(T.n, T.zeilen.length));
@@ -413,7 +408,9 @@ function lsTeamZeilen(x) {
     const neben = [st.neben, a.zustand === "aktiv" && a.kontext_prozent != null ? t("lt_gedaechtnis", { n: Math.round(a.kontext_prozent) }) : null].filter(Boolean).join(" · ");
     const r = zeile(a.kennung, rufname(a.kennung), st, p ? p.bezug || st.paket : st.paket, p?.titel || neben, "", () => agentDialog(a.kennung));
     const chip = lsStufeChip(p?.stufe);                                          /* A2516: Stufe des Pakets neben dem Status */
-    if (chip && chip.textContent !== st.s) r.querySelector(".st").append(" ", chip);   /* hinter dem Status (20 px); nie dasselbe Wort zweimal */
+    /* A2707 (Marcel 19:44): EIN Status – sagt der Text dasselbe wie der Chip (programmiert, Testlauf läuft), steht nur der Chip; DE = EN */
+    const gleich = [t("lt_s_programmiert"), t("lt_s_testlauf"), t("lt_s_wartet_test")].includes(st.s);
+    if (chip) { if (gleich) r.querySelector(".st").replaceChildren(chip); else r.querySelector(".st").append(" ", chip); }
     if (p?.titel && neben) r.querySelector(".neben").title = `${p.titel} · ${neben}`;
     return r; };
   /* A2389 (B2967 Punkt 4, Marcel 20:08–20:14): „Agenten“ = alle mit eigener Sitzung (auch CCamwSDK, nach Arbeitsweise, nicht nach dem
@@ -496,8 +493,12 @@ function lsPakete(l, wartend) {
       ...lsPaketSatz(p.nummer, p.titel, a, 90)),
     el("span", { class: "r" }, rechts));
   const stufe = p => lsStufeChip(P[p.nummer]?.stufe);                          /* A2516: kein „Test als n.“ – die Stufe */
-  const naechst = [...test.map(p => zeile(p, stufe(p) || lsStufeChip({ stufe: "testet" }))),
-    ...alle.filter(p => !test.some(x => x.nummer === p.nummer)).slice(0, 5).map(p => zeile(p, stufe(p) || lsPaketZustand(p, a)))];
+  /* A2707 Punkt 2: jedes Paket mit Stufe steht hier vom Start bis „live ✓“ (und bis zum nächsten Takt mit Tat) */
+  const imLauf = Object.entries(P).filter(([k, v]) => v?.stufe && !test.some(x => x.nummer === k))
+    .map(([k, v]) => ({ ...(je.get(k) || { nummer: k, titel: v.titel }), wer: je.get(k)?.wer || "–" }));
+  const gezeigt = k => test.some(x => x.nummer === k) || imLauf.some(x => x.nummer === k);
+  const naechst = [...test.map(p => zeile(p, stufe(p) || lsStufeChip({ stufe: "testet" }))), ...imLauf.map(p => zeile(p, stufe(p))),
+    ...alle.filter(p => !gezeigt(p.nummer)).slice(0, 5).map(p => zeile(p, stufe(p) || lsPaketZustand(p, a)))];
   const fertig = l.heute?.fertig || [];                                        /* A2522: nicht mehr aus zuletzt (Pause/Wartung verdrängten Pakete) */
   return el("section", { class: "karte ls-pakete" }, el("span", { class: "ls-lbl" }, t("lp_titel")),
     el("div", { class: "ls-grp" }, t("lp_naechstes")), naechst.length ? naechst : el("div", { class: "sehrleise" }, t("lp_nichts")),

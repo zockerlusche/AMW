@@ -25,6 +25,7 @@ import threading
 from . import db, kern
 
 ART = "klick_nacht"
+HERZ = "nacht_ende"          # A2707 Punkt 3: Herzschlag-Eintrag der AMW-Karte {"zustand": gruen|gemeldet|zurueck, "pakete": [...]}
 NACHT, MORGEN = "02:00", "07:00"
 ENDE = "06:00"                                           # A2459: ab hier haben die Tagesläufe Vorrang
 RC_FRIST = 124
@@ -184,7 +185,16 @@ def rechnen(con, pid, jetzt=None, warte=None):
         e["fehler"] = f"{type(x).__name__}: {x}"[:300]
     with db.schreiben(con):
         con.execute("UPDATE plan_ereignis SET text = ? WHERE id = ?", (json.dumps(e, ensure_ascii=False), eid))
+        if e.get("rc") == 0:
+            herz(con, pid, "gruen")
     return e
+
+
+def herz(con, pid, zustand, pakete=()):
+    """A2707 Punkt 3 (Marcel 18:57): das Ende des Nacht-Volltests als Herzschlag-Eintrag wie jeder andere (in der laufenden
+    Schreib-Sitzung des Aufrufers) – grün, rot · an den Lead gemeldet, rot · A… zurückgenommen."""
+    db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=HERZ,
+                 text=json.dumps({"zustand": zustand, "pakete": [int(x) for x in pakete]}))
 
 
 def melden(con, pid, jetzt=None):
@@ -219,6 +229,8 @@ def melden(con, pid, jetzt=None):
                 for v in e.get("vorher") or [])
         with db.schreiben(con):
             kern._posten(con, pid, "AMW", lead, "meldung", kurz[:140], text)
+            if e.get("rot"):
+                herz(con, pid, "gemeldet")
             con.execute("UPDATE plan_ereignis SET text = ? WHERE id = ?",
                         (json.dumps(dict(_ohne(e), gemeldet=True), ensure_ascii=False), e["id"]))
         return kurz

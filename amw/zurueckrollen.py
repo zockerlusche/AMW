@@ -362,6 +362,9 @@ def zuruecknehmen(con, pid, repo, d, nrs, warum):
     with db.schreiben(con):
         kern._posten(con, pid, "AMW", lead, "meldung", f"{liste} zurückgenommen ({version}) – {d['version']} war rot"[:200],
                      f"{d['grund']}. {liste} per git revert zurückgenommen ({warum}), Version {version}; der Rest bleibt live.")
+        if d.get("quelle") == "nacht":                  # A2707 Punkt 3: Herzschlag-Eintrag „Nacht-Volltest rot · A… zurückgenommen“
+            from . import nachtlauf
+            nachtlauf.herz(con, pid, "zurueck", nrs)
     for n in nrs:
         a = _aufgabe(con, pid, n)
         if a:

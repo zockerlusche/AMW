@@ -254,11 +254,7 @@ button.ls-kz:hover { border-color: var(--linie2); }
 .ls-heute li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 760px) { .ls-pk { grid-template-columns: 1fr; gap: 2px; } }
 /* A2516 (TH188 Abschnitt 8): Nacht-Zeile an der Stelle der Bündel-Kette (gleiche Höhe), Stufen-Chip je Paket */
-.ls-nacht { display: flex; gap: 10px; align-items: center; margin: 8px 0 2px; height: 28px; line-height: 28px; overflow: hidden; white-space: nowrap; }
-.ls-nacht .ls-lbl { margin: 0; }
 .ls-team .ls-ag .st .ls-stufe { vertical-align: middle; margin-left: 4px; }
-.ls-nacht .w { font: 500 13px var(--titel); color: var(--gruen); overflow: hidden; text-overflow: ellipsis; }
-.ls-nacht.rot .w { color: var(--rot); }
 .ls-stufe { display: inline-block; padding: 0 6px; line-height: 15px; border: 1px solid var(--linie2); border-radius: 999px; font: 500 10.5px var(--titel); letter-spacing: .03em; color: var(--leise); white-space: nowrap; vertical-align: 1px; }
 .ls-stufe.live { color: var(--gruen); border-color: color-mix(in srgb, var(--gruen) 55%, var(--linie)); }
 .ls-stufe.zurueckgerollt { color: var(--rot); border-color: var(--rot); }

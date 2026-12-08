@@ -22,6 +22,7 @@ karte(con, pid) liefert, was die Karte zeigt, ohne eigenen Abruf der Seite (Schl
 
 Abfragen: eine feste Zahl je Aufruf, unabhängig von der Zahl der Ereignisse (Bezüge gesammelt in je einer Abfrage).
 """
+import datetime
 import json
 import re
 
@@ -32,7 +33,7 @@ ZEHN = ("tor_stand", "prognose_ist", "luecke_gemeldet", "delta_angehalten", "del
 FAEDEN = ("sicherung_push", "auto_fertig", "buendel_ablauf")                                           # eigene Fäden des Dienstes
 ARTEN = ("buendel_auslieferung", "headless_start", "paket_entscheidung", "sprache_befund", "fenster_pruefung_ergebnis",
          "verteilt", "verteil_vorschlag", "lead_aufgabe", "startklar_geweckt", "nachgeweckt", "ruhig", "ruhig_lead", "ruhig_push",
-         "feinplan_faellig", "feinplan_angestossen", "thema_gegenlesen", "thema_gegengelesen", "waechter", "limit_halt", "test_wackelt")
+         "feinplan_faellig", "feinplan_angestossen", "thema_gegenlesen", "thema_gegengelesen", "waechter", "limit_halt", "test_wackelt", "nacht_ende")
 WARTET = "buendel_wartet"                  # Lücke L2: je Bündel-Runde ohne Anstoß, nur wenn sich „k von n bereit“ ändert
 HERZ, SCHRITTE = 15, 40                    # so viele Zeilen
 FORTSCHRITT = re.compile(r"^\[(\d+)/(\d+)\] ", re.M)
@@ -125,6 +126,11 @@ def satz(art, text, aid):
         return "waechter", "limit_halt", {}
     if art == "test_wackelt":
         return "schlange", "wackelt", {"modul": j.get("modul") or "", "lauf": j.get("lauf") or ""}
+    if art == "nacht_ende":                                                           # A2707 Punkt 3: statt der Nacht-Zeile oben
+        z = j.get("zustand")
+        if z == "zurueck":
+            return "schlange", "nacht_zurueck", {"x": ", ".join(f"A{n}" for n in j.get("pakete") or [])}
+        return ("schlange", "nacht_gruen", {}) if z == "gruen" else ("schlange", "nacht_gemeldet", {})
     return None
 
 
@@ -390,7 +396,7 @@ def _bahnen(con, pid):
     }
 
 
-def team(con, pid, bezug):
+def team(con, pid, bezug, live_seit=None):
     """A2373: was das Team neben den Agenten aus /api/start braucht – Fakten, kein Text.
     laeufe: laufende und wartende Läufe des Projekts {"id", "agent", "aufgabe", "status", "gesamt"} (gesamt: ein Gesamtlauf – der gehört
     der AMW, A2362); kurz: laufende Arbeiter der AMW (Gegenlesen, Planer, Prüfung C, Sprachprüfung) {"id", "was", "start_utc", "bezug"};
@@ -421,7 +427,9 @@ def team(con, pid, bezug):
                          " AND json_extract(p.einstellungen, '$.p_motor') = 'sdk' THEN 'sdk' ELSE 'cli' END FROM projekt p WHERE p.id = a.projekt_id))"
                          " AS motor, k.art AS paket_art FROM aufgabe a LEFT JOIN paket k ON k.aufgabe_id = a.id WHERE a.projekt_id = ? AND (a.status IN ('laeuft', 'wartet')"
                          " OR a.status != 'fertig' AND a.id IN (SELECT CAST(substr(s.taetigkeit, 2) AS INTEGER) FROM agent g JOIN sitzung s ON s.agent_id = g.id"
-                         " AND s.zustand = 'aktiv' WHERE g.projekt_id = ? AND s.taetigkeit GLOB 'A[0-9]*'))", (pid, pid)).fetchall():
+                         " AND s.zustand = 'aktiv' WHERE g.projekt_id = ? AND s.taetigkeit GLOB 'A[0-9]*')"
+                         " OR a.id IN (SELECT aufgabe_id FROM plan_ereignis WHERE projekt_id = ? AND art = 'auto_fertig' AND zeit_utc >= ?))",
+                         (pid, pid, pid, live_seit or "9")).fetchall():                # A2707 Punkt 2: live ✓ bis zum nächsten Takt mit Tat
         pakete[f"A{r['id']}"] = {"bezug": bezug(r["id"]), "satz": (r["hinweis"] or "").strip() or r["titel"], "titel": r["titel"], "status": r["status"], "buendel": r["id"] in buendel,
                                  "worauf": worauf.get(r["id"], []), "motor": r["motor"], "p": r["paket_art"] == "p"}
     stufen = _stufen(con, pid, {int(k[1:]): v["status"] for k, v in pakete.items()},
@@ -489,27 +497,17 @@ def _stufen(con, pid, status, laufend):
     return aus
 
 
-def nacht(con, pid):
-    """A2516 (TH188 Abschnitt 8): der letzte Nacht-Volltest mit Ergebnis (nachtlauf, Ereignis klick_nacht) als Zeile – rot mit der
-    Schuldsuche danach (Fehlerweg mit Quelle „nacht“): zurückgenommen → die Pakete, Fehlerweg offen → „Suche läuft“; ohne Fehlerweg
-    „gemeldet“ (der Nachtlauf meldet die roten Module dem Lead, F5533 Befund 1). None ohne Ergebnis."""
-    from . import nachtlauf, nachtzeile
-    e = next(((i, z, d) for i, z, d in reversed(_rueckweg(con, pid)[nachtlauf.ART]) if d.get("rc") is not None), None)
-    if not e:
+def letzter_takt(herz, takt_s=None):
+    """A2707 Punkt 1 (B2990): der letzte Takt mit Tat für die Takt-Zeile nach dem Neuladen – {"zeit": jüngste Zeile, "zeilen": die
+    Herzschlag-Zeilen innerhalb eines Takts davor}, im Format der Strom-Zeile. None ohne jede Zeile."""
+    if not herz or not herz[0].get("zeit"):
         return None
-    eid, ezeit, j = e
-    suche = None
-    for i, _, d in reversed(_fehlerwege(con, pid)):
-        if i <= eid:
-            break
-        if d.get("quelle") == "nacht":
-            suche = {"status": "zurueck" if d.get("zurueck") else "frist", "pakete": list(d.get("zurueck") or [])}
-            break
-    rc = j["rc"]
-    zustand = ("gruen" if rc == 0 else "zurueck" if suche and suche["status"] == "zurueck" and suche["pakete"]
-               else "suche" if suche else "gemeldet")          # F5533 Befund 1: ohne Fehlerweg sucht niemand – der Nachtlauf meldet dem Lead
-    return {"zustand": zustand, "text": nachtzeile.nachtzeile(rc, suche), "pakete": (suche or {}).get("pakete") or [],
-            "zeit": ezeit, "lauf": j.get("lauf"), "module": [m.get("modul") for m in j.get("rot") or [] if isinstance(m, dict)]}
+    if takt_s is None:
+        from . import dienst
+        takt_s = float(getattr(dienst, "AUFSICHT_S", 30) or 30)
+    neu = herz[0]["zeit"]
+    ab = (datetime.datetime.strptime(neu[:19], "%Y-%m-%dT%H:%M:%S") - datetime.timedelta(seconds=takt_s)).strftime("%Y-%m-%dT%H:%M:%S")
+    return {"zeit": neu, "zeilen": [z for z in herz if (z.get("zeit") or "")[:19] >= ab]}
 
 
 def saetze(con, pid):
@@ -552,13 +550,14 @@ def karte(con, pid):
                  and not _ausgeliefert(con, pid, version))
         herz = _ohne_doppelte(sorted(_ereignisse(con, pid, bezug, HERZ) + _limit_weiter(con, pid), key=lambda z: z["zeit"] or "", reverse=True))[:HERZ]
         reihen = _lauf_reihen(con, pid)
+        takt = letzter_takt(herz)
         laeufe = _einmal_je_lauf(herz, _laeufe(con, pid, bezug, reihen), reihen)         # A2389: L5348 rot nur einmal
         schritte = _ohne_doppelte(sorted(herz + laeufe + _weckrufe(con, pid, bezug) + _runden(con, pid),   # A2381: alles dazwischen
                                          key=lambda z: z["zeit"] or "", reverse=True))[:SCHRITTE]
         return {"kette": k, "offen": offen, "wartet": _wartet(con, pid), "test": _test(con, pid), "versuche": _versuche(reihen, version),
                 "ziel": {"version": version} if offen else {"letzte_utc": letzte, "x_h": buendel_ausloeser.einstellung(con, pid)["x_h"]},
-                "herzschlag": herz, "schritte": schritte, "bahnen": _bahnen(con, pid), "team": team(con, pid, bezug),
-                "saetze": saetze(con, pid), "nacht": nacht(con, pid)}
+                "herzschlag": herz, "schritte": schritte, "bahnen": _bahnen(con, pid), "team": team(con, pid, bezug, takt and takt["zeilen"][-1]["zeit"]),
+                "saetze": saetze(con, pid), "takt": takt}
 
 
 # --- A2533 (Marcels Idee, TL #41734/#41739): die Tätigkeit nennt ein fertiges Paket → einmal nachfragen ---------------------------
