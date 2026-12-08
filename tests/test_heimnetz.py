@@ -93,7 +93,7 @@ class Server(Grund):
         with io.StringIO(workbench.seite()) as f:
             html = f.read()
         for x in ('e_heimnetz: "Aus dem Heimnetz erreichbar"', 'e_heimnetz: "Reachable from the home network"',
-                  "Jedes Gerät in diesem Netz hat volle Rechte ohne Anmeldung.", "Every device in this network has full rights without signing in.",
+                  "Geräte die Workbench ohne Anmeldung mit vollen Rechten öffnen", "devices open the Workbench with full rights without signing in",   # A2699
                   're_heimnetz: "Heimnetz offen: {x} – jedes Gerät dort hat volle Rechte."', 'pcFeld("heimnetz"'):
             self.assertIn(x, html)
         self.assertTrue(json.loads(json.dumps(workbench.daten_einstellungen(self.con, self.pid)["pc"]))["heimnetz"])

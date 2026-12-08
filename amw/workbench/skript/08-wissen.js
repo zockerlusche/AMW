@@ -322,8 +322,7 @@ function pwEinrichten() {
   return el("div", { class: "pjw-einrichten" }, el("div", { class: "pjw-lbl" }, t("pjw_e_titel")), el("p", { class: "leise" }, t("pjw_e_h")),
     el("div", { class: "pjw-liste" }, zeilen.map(([k, ziele]) => el("div", { class: "pjw-zeile pjw-zeile-statisch pjw-e-zeile", "data-e": k },
       el("span", { class: "pjw-nr" }, "○"), el("span", {}, el("b", {}, t("pjw_e_" + k)), el("span", { class: "leise pjw-e-satz" }, t("pjw_e_" + k + "_h"))),
-      el("span", { class: "pjw-rechts pjw-e-wo" }, ziele.map(g => zu(g)))))),
-    el("p", { class: "sehrleise" }, t("pjw_e_danach")));
+      el("span", { class: "pjw-rechts pjw-e-wo" }, ziele.map(g => zu(g)))))));
 }
 /* A2315: vorhandenes Konzept (Markdown im Projektordner) übernehmen – erst Vorschau, dann Themen anlegen (konzept_uebernahme) */
 function konzeptUebernahmeDialog(vorgabe) {        /* vorgabe: Pfad – dann gleich die Vorschau (A2315: nach „Aus vorhandenem Bestand“) */

@@ -172,7 +172,7 @@ def aus_grobplan(con, pid, nr):
 
 BESTAND = ("Das Projekt hat schon {n} Meilenstein(e) – „Konzept abschließen“ ist bei Bestand gesperrt, sonst plante der Planer"
            " alles neu. Die AMW übernimmt den Bestand in ihrer nächsten Runde als Grobplan Fassung 0 (A2062); Änderungen danach plant"
-           " der Planer je Thema (amw thema planen TH<n>).")
+           " der Planer je Thema.")
 
 
 def bestand(con, pid):
@@ -186,7 +186,7 @@ def abschliessen(con, pid, von):
     "ja_fehlt" | "planer"}."""
     from . import themen
     if angenommen(con, pid):
-        raise kern.AmwFehler("Der Grobplan ist schon angenommen – Änderungen am Konzept plant der Planer je Thema (amw thema planen TH<n>)")
+        raise kern.AmwFehler("Der Grobplan ist schon angenommen – Änderungen am Konzept plant der Planer je Thema")
     n = bestand(con, pid)
     if n:                                           # A2062 (a): bei Bestand sofort gesperrt (Übernahme Fassung 0 kommt mit Teil b)
         raise kern.AmwFehler(BESTAND.format(n=n))
@@ -824,7 +824,7 @@ def uebernehmen(con, pid, von=UEBERNAHME):
     offen = [t for t in sorted(frei) if t not in gedeckt and t not in nichts]
     entwurf_ = {"meilensteine": meilensteine, "fragen": [],
                 "befunde": [{"art": "abdeckung", "themen": list(offen), "text": "freigegeben, aber noch in keinem Meilenstein"
-                             " des Bestands – der Planer je Thema plant es (amw thema planen TH<n>)", "vorschlag": None}] if offen else [],
+                             " des Bestands – der Planer je Thema plant es", "vorschlag": None}] if offen else [],
                 "grund": f"Übernahme: Fassung 0 ist der Bestand ({len(meilensteine)} Meilensteine) und gilt als angenommen (A2062)."}
     with db.schreiben(con):
         eid = _ereignis(con, pid, "AMW", ENTWURF, fassung=0, modell=None, usd=0, lauf=None, themen=_stand(frei), entwurf=entwurf_,
