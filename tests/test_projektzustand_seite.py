@@ -4,7 +4,7 @@
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import unittest
 
-from amw import db, kern, planung
+from amw import db, kern, planung, veroeffentlichung
 from tests.rundgang import Rundgang
 
 KARTE = "document.querySelector('.ls-amw .ls-ziel-zeile')"
@@ -21,6 +21,8 @@ class Erreicht(Rundgang):
                              ("2026-12-01T08:00:00Z", "2026-12-01T10:00:00Z", a))
             self.con.execute("UPDATE aufgabe SET einstufung = 'geparkt' WHERE id = ?", (z,))
             self.con.execute("UPDATE bogen SET status = 'fertig', fertig_utc = ? WHERE id = ?", (db.jetzt(), m))
+            db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc=db.jetzt(), von=kern.ENTWICKLER, art=veroeffentlichung.ABNAHME,
+                         bogen_id=m, text='{"text": "abgenommen"}')
 
     def test_ziel_erreicht_und_statistik(self):
         self.groesse("pc")

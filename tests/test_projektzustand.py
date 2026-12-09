@@ -5,7 +5,7 @@ nur vorhandene Werte – fehlt einer, fehlt die Zeile."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 from unittest import mock
 
-from amw import db, kern, leitstand_amw, projektzustand, push
+from amw import db, kern, leitstand_amw, projektzustand, push, veroeffentlichung
 from tests import test_leitstand_daten as daten_test
 
 
@@ -17,6 +17,11 @@ class Zustand(daten_test.Grund):
 
     def art(self, pid=None):
         return projektzustand.zustand(self.con, pid or self.pid)["art"]
+
+    def abnehmen(self, bid):
+        with db.schreiben(self.con):
+            db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc=db.jetzt(), von=kern.ENTWICKLER, art=veroeffentlichung.ABNAHME,
+                         bogen_id=bid, text='{"text": "abgenommen"}')
 
     def frage(self, pid=None):
         return kern.frage_neu(self.con, pid or self.pid, "TL", "entwickler", "Welche Farbe?", [("A", "rot"), ("B", "blau")],
@@ -48,6 +53,8 @@ class Zustand(daten_test.Grund):
         self.setzen(z, status="wartet", einstufung="geparkt")
         with db.schreiben(self.con):
             self.con.execute("UPDATE bogen SET status = 'fertig', fertig_utc = ? WHERE id = ?", (db.jetzt(), self.m))
+        self.assertEqual(self.art(), "fertig")                                 # Befund P1755: fertig, aber nicht abgenommen (wie M17/M26)
+        self.abnehmen(self.m)
         r = projektzustand.zustand(self.con, self.pid)
         self.assertEqual((r["art"], r["zurueckgestellt"]), ("erreicht", 1))
         p = self.paket("Neu im Pool", agent="CC1")
@@ -64,6 +71,7 @@ class Push(Zustand):
         self.setzen(a, status="fertig", beleg="abc1234")
         with db.schreiben(self.con):
             self.con.execute("UPDATE bogen SET status = 'fertig', fertig_utc = ? WHERE id = ?", (db.jetzt(), self.m))
+        self.abnehmen(self.m)
 
     def test_einmal_beim_wechsel(self):
         gesendet = []

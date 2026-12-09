@@ -1,8 +1,9 @@
 """Ehrlicher Zustand eines Projekts für die AMW-Karte und Projekt-Statistik (Paket 2734, Marcel 09.12. 17:35, über TL #44193).
 
 zustand(): genau einer von vier Zuständen – „arbeitet“ (etwas läuft: Ziel nächste Version), „wartet“ (nichts läuft, offene Fragen an den
-Menschen – nur echte Einträge, A2725), „fertig“ (alle Pakete der offenen Meilensteine fertig, die Abnahme fehlt), „erreicht“ (alle
-Meilensteine abgenommen, nichts aktiv, Pool leer; zurückgestellte gezählt). Steht nichts davon fest, gilt „arbeitet“ wie bisher.
+Menschen – nur echte Einträge, A2725), „fertig“ (alle Pakete der offenen Meilensteine fertig, oder ein fertiger Meilenstein ohne Abnahme –
+die Abnahme fehlt), „erreicht“ (jeder Meilenstein fertig UND abgenommen – veroeffentlichung.abgenommen, auch über das Abschluss-Ja –,
+nichts aktiv, Pool leer; zurückgestellte gezählt). Steht nichts davon fest, gilt „arbeitet“ wie bisher.
 push_runde(): beim Wechsel nach „erreicht“ EINMAL ein Push über den vorhandenen Weg (plan_ereignis ZIEL merkt den letzten Zustand).
 statistik(): Zeit, Umfang, Kosten, Qualität, Mensch, Kurioses – nur aus vorhandenen Daten; fehlt ein Wert, fehlt die Zeile (nichts
 geschätzt), leere Gruppen fallen weg. Die Karte rechnet sie über stand.teil (Takt „viertel“), nicht bei jedem Abruf.
@@ -34,10 +35,14 @@ def zustand(con, pid):
         return aus
     aktiv = _zahl(con, f"SELECT count(*) FROM aufgabe WHERE projekt_id = ? AND {OFFEN} AND einstufung = 'aktiv'", pid)
     pool = _zahl(con, f"SELECT count(*) FROM aufgabe WHERE projekt_id = ? AND {OFFEN} AND einstufung = 'pool'", pid)
+    from . import veroeffentlichung
     offen_ms = _zahl(con, "SELECT count(*) FROM bogen WHERE projekt_id = ? AND status IN ('geplant', 'aktiv')", pid)
-    fertig_ms = _zahl(con, "SELECT count(*) FROM bogen WHERE projekt_id = ? AND status = 'fertig'", pid)
-    if not offen_ms and fertig_ms and not aktiv and not pool:
+    fertig_ms = [r[0] for r in con.execute("SELECT id FROM bogen WHERE projekt_id = ? AND status = 'fertig'", (pid,))]
+    ohne_abnahme = [b for b in fertig_ms if not veroeffentlichung.abgenommen(con, pid, b)]   # Befund P1755: fertig heißt nicht abgenommen
+    if not offen_ms and fertig_ms and not ohne_abnahme and not aktiv and not pool:
         return {**aus, "art": "erreicht"}
+    if not offen_ms and ohne_abnahme and not aktiv:
+        return {**aus, "art": "fertig"}
     in_offenen = con.execute("SELECT count(*), sum(a.status NOT IN ('fertig', 'verworfen')) FROM aufgabe a JOIN bogen b ON b.id = a.bogen_id"
                              " WHERE a.projekt_id = ? AND b.status IN ('geplant', 'aktiv') AND a.status != 'verworfen'", (pid,)).fetchone()
     if offen_ms and in_offenen[0] and not in_offenen[1] and not aktiv:
