@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.243.20 – 09.12.2026 · Die Abschluss-Karte nennt je Thema nur noch das Ergebnis; Da
+- **Verbessert:** Die Abschluss-Karte nennt je Thema nur noch das Ergebnis; Dateien und Commits stehen im Abschlussbericht.
+
 ## 1.243.19 – 09.12.2026 · Der Projektweg zeigt alle Themen und Meilensteine; Knöpfe st
 - **Verbessert:** Der Projektweg zeigt alle Themen und Meilensteine; Knöpfe stehen nur noch da, wo du wirklich dran bist.
 
