@@ -29,8 +29,9 @@ def zugelassen(ip, netz):
         a = ipaddress.ip_address(str(ip).split("%")[0])
     except ValueError:
         return False
-    if getattr(a, "ipv4_mapped", None):
-        a = a.ipv4_mapped
+    gemappt = getattr(a, "ipv4_mapped", None)            # ::ffff:192.168.… zählt wie die IPv4-Adresse
+    if gemappt:
+        a = gemappt
     return a.is_loopback or (netz is not None and a.version == 4 and a in netz)
 
 
