@@ -214,6 +214,7 @@ function pwWert(d, i) {
   const k = d.konzept, g = d.grob, f = d.fein, u = d.umsetzung, a = d.abschluss;
   if (i === 0) return t("pjw_w_konzept", { n: k.n, g: k.g });
   if (i === 1) { if (g.laeuft) return t("pjw_in_arbeit");
+    if (g.plaene_warten) return pwN("pjw_w_plaene_warten", g.plaene_warten);   /* A2738 (4): wartende Pläne zu freigegebenen Themen */
     if (g.angenommen) return (g.alle || []).length ? t("pjw_w_grob_alle", { n: g.alle.length, f: g.alle.filter(m => m.status === "fertig").length }) : pwN("pjw_w_grob_ok", g.angenommen.n);   /* A2709: alle, nicht nur die der Fassung */
     if (!g.fassungen.length && (g.bestand || []).length) return pwN("pjw_w_grob_bestand", g.bestand.length);
     const l = g.fassungen.at(-1); return l ? t("pjw_fassung", { n: l.fassung }) : "–"; }
@@ -342,6 +343,8 @@ function pwThemaLage(x) {
     knopf: x.freigeben_ohne_ja ? knopf(t("pjw_th_ohne_ja"), false, () => pwThemaFreigeben(x, t("pjw_th_ohne_ja_frage", { t: kennung("TH", x.id), x: pwJaWer(x) }))) : null };
   if (x.status === "pruefen") return { text: t("pjw_th_veraltet", { b: pwVeraltetText(x) }), art: "dran",
     knopf: (x.handlungen || []).includes("freigeben") ? knopf(t("pjw_th_gilt_weiter"), false, () => pwThemaFreigeben(x, t("pjw_th_gilt_frage", { t: kennung("TH", x.id), b: pwVeraltetText(x) }), t("pjw_ok_gilt_weiter"))) : null };
+  if (x.status === "frei" && !x.veraltet && x.plan) return { text: t("pjw_th_plan_" + x.plan.art, { m: (x.plan.ms || []).map(n => "M" + n).join(", ") }),   /* A2738 (4): der echte Plan-Zustand */
+    art: x.plan.art === "wartet" ? "dran" : "frei" };
   if (x.status === "frei") return { text: x.veraltet ? t("pjw_th_veraltet", { b: pwVeraltetText(x) }) + (x.pfleger ? ` · ${x.pfleger}` : "") : t("th2_frei"), art: x.veraltet ? "" : "frei" };
   const bei = x.gegenlesen ? thLiest(x.gegenlesen) : x.einwaende_offen ? thEinw(x.einwaende_offen) : x.pfleger;          /* in Arbeit: wer gerade dran ist */
   return { text: bei ? t("pjw_th_arbeit_bei", { x: bei }) : t("th2_arbeit"), art: "" };

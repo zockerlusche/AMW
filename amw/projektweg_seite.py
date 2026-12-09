@@ -24,7 +24,7 @@ SCHRITT_NR = {s: i for i, s in enumerate(projektweg.SCHRITTE)}
 
 
 def _themen(con, pid):
-    from . import themen
+    from . import planer, themen
     aus = []
     texte = {}                                                       # A2408: der Thementext steht im Seitenfenster (kein Sprung ins Menü Themen)
     for r in con.execute("SELECT f.thema_id, f.nr, f.text FROM thema_fassung f JOIN thema t ON t.id = f.thema_id WHERE t.projekt_id = ?", (pid,)):
@@ -46,7 +46,8 @@ def _themen(con, pid):
                     "veraltet": t.get("veraltet"),                              # A2555 (TL #42001): „veraltet seit B… (Titel)“
                     "gegenlesen": z.get("gegenlesen"),                          # A2345: ohne Knopf steht der Grund im Fenster –
                     "einwaende_offen": z.get("einwaende_offen"),               # dieselben Daten wie die Themen-Seite
-                    "text": fs.get(nr) if nr is not None else None, "fassung": nr})
+                    "text": fs.get(nr) if nr is not None else None, "fassung": nr,
+                    "plan": planer.plan_zustand(con, pid, t["id"]) if z.get("status") == "frei" else None})   # A2738 (4)
     return aus
 
 
@@ -655,6 +656,7 @@ def daten(con, pid):
             dran = "fein"                                # außer der Grobplan steht schon und nur der Start der Änderung fehlt
     k = konzept(con, pid, g["bestand"])
     g_themen = k["themen"]
+    g["plaene_warten"] = sum(1 for t in g_themen if (t.get("plan") or {}).get("art") == "wartet")   # A2738 (4): Kopfzeile von Schritt 2
     u, ab = umsetzung(con, pid, f), abschluss(con, pid, fr)
     dran = _abnahme_dran(con, pid, schritte, dran, f, u, ab, ich)
     _trotz_offenem_konzept(schritte, g, u, fr)

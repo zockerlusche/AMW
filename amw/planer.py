@@ -999,15 +999,16 @@ def neues_projekt(con, pid):
     return not con.execute("SELECT 1 FROM plan_ereignis WHERE projekt_id = ? AND art = 'konzept_abschluss' LIMIT 1", (pid,)).fetchone()
 
 
-def anstossen(con, pid, tid, fassung, von="AMW", erneut=False):
+def anstossen(con, pid, tid, fassung, von="AMW", erneut=False, trotz_aus=False):
     """Nach der Freigabe (themen.freigeben/bearbeiten, eigene Transaktion) bzw. auf Befehl: einen Planer anstoßen – außer die
     Einstellung ist aus, das Thema hat „nichts zu bauen“, für diese Fassung gab es schon einen (ohne erneut) oder einer läuft.
-    Rückgabe: Text oder None."""
-    if os.environ.get("AMW_PLANER_AUS") or einstellung(con, pid) == "aus":
+    trotz_aus (A2738): der Mensch hat „Jetzt planen“ gewählt – auch bei themen_planer=aus einmal (mit sonnet). Rückgabe: Text oder None."""
+    aus = einstellung(con, pid) == "aus"
+    if os.environ.get("AMW_PLANER_AUS") or (aus and not trotz_aus):
         return "Planer ist aus (themen_planer=aus)" if erneut else None
     if not erneut and neues_projekt(con, pid):           # A2030 (TL #31613 A): erst die Grobplanung über das ganze Konzept
         return None
-    modell = einstellung(con, pid)
+    modell = "sonnet" if aus else einstellung(con, pid)
     with db.schreiben(con):                               # in einer Schreib-Transaktion: nie doppelt angestoßen
         if laeuft(con, pid, tid):
             return f"TH{tid}: es plant schon ein Planer" if erneut else None
@@ -1224,3 +1225,94 @@ def main(argv=None):
         ausfuehren(con, x.projekt_id, x.thema, x.fassung)
     finally:
         con.close()
+
+
+# --- A2738 (Marcel 09.12. 17:57): ein freigegebenes Thema bleibt nie still liegen ---------------------------------------------
+STILL_MIN = 30                                   # so lange nach der Freigabe ohne Planer-Lauf, dann startet die AMW ihn selbst
+
+
+def _de(x):
+    return format(x, ".2f").replace(".", ",")
+
+
+def _plan_frage(con, pid, t, e):
+    """Liegt ein Entwurf vor: EINE Frage an den Menschen „Ja, anlegen / Neu planen“ mit Umfang und Kosten."""
+    from . import menschfrage
+    entwurf = e.get("entwurf") or {}
+    umfang = f"{len(entwurf.get('pakete') or [])} Pakete, {len(entwurf.get('meilensteine') or [])} Meilensteine"
+    kosten = f" · Planer {_de(float(e['usd']))} $" if e.get("usd") is not None else ""
+    return menschfrage.stellen(
+        con, pid, menschfrage.PLAN_JA, f"TH{t['id']} „{t['name'][:60]}“: Plan liegt vor – anlegen?",
+        [("A", "Ja, anlegen – die Pakete kommen in die Planung"), ("B", "Neu planen – der Planer plant noch einmal")],
+        "A", (umfang + kosten + "\n" + zusammenfassung(entwurf))[:1800], daten={"thema": t["id"], "entwurf": e["id"]})
+
+
+def _still_frage(con, pid, t, fassung, grund):
+    """Kann der Planer nicht starten: EINE Frage „Jetzt planen / Nichts zu bauen“."""
+    from . import menschfrage
+    return menschfrage.stellen(
+        con, pid, menschfrage.THEMA_STILL, f"TH{t['id']} „{t['name'][:60]}“ freigegeben, kein Plan – {grund[:80]}",
+        [("A", "Jetzt planen – der Planer plant das Thema einmal"), ("B", "Nichts zu bauen – das Thema braucht kein Paket")],
+        "A", f"Das Thema ist seit über {STILL_MIN} min freigegeben, ohne Plan und ohne Paket. {grund}"[:600],
+        daten={"thema": t["id"], "fassung": fassung})
+
+
+def stille_themen(con, pid, jetzt=None):
+    """Dienst-Runde (A2738): jedes freigegebene Thema ohne Paket und ohne „nichts zu bauen“ (themen.luecken) bekommt seinen Planer –
+    nach STILL_MIN ohne Lauf startet ihn die AMW selbst (von=AMW); kann sie nicht (Planer aus, Plan-Automatik aus, Fehler), EINE
+    Frage an den Menschen; liegt ein Entwurf vor, EINE Frage zum Plan-Ja. Neue Projekte gehen den Grobplan-Weg (A2030). → Texte."""
+    from . import menschfrage, themen
+    if neues_projekt(con, pid):
+        return []
+    jetzt, aus = jetzt or time.time(), []
+    for lu in themen.luecken(con, pid)["thema_ohne_paket"]:
+        t = themen.finden(con, pid, lu["id"])
+        s = themen.status(con, t)
+        tid, fassung = t["id"], s.get("fassung")
+        e = letzter_entwurf(con, pid, tid)
+        if e and e.get("entwurf") and not e.get("fehler") and not erledigt(con, pid, e["id"]) and not geklaert(con, pid, tid, e["id"]):
+            if not menschfrage.gestellt(con, pid, menschfrage.PLAN_JA, thema=tid, entwurf=e["id"]):
+                aus.append(f"TH{tid}: Plan-Ja als Frage F{_plan_frage(con, pid, t, e)}")
+            continue
+        if laeuft(con, pid, tid):
+            continue
+        grund = None
+        if any(x.get("fassung") == fassung for x in _angestossen(con, pid, tid)):     # lief schon für diese Fassung
+            if not (e and e.get("fehler") and e.get("fassung") == fassung):
+                continue
+            grund = f"Planer-Fehler: {e['fehler']}"
+        elif not s.get("frei_utc") or jetzt - db.utc_sek(s["frei_utc"]) < STILL_MIN * 60:
+            continue
+        elif einstellung(con, pid) == "aus":
+            grund = "Planer ist aus (themen_planer=aus)"
+        elif kern.projekt_wahl(con, pid, "plan_automatik") == "aus":
+            grund = "Plan-Automatik ist aus"
+        else:
+            r = anstossen(con, pid, tid, fassung, von="AMW")
+            if not r or "angestoßen" in r or "Tagesgrenze" in r:   # gestartet, Tagesgrenze (eigene Frage, A2530) oder abgeschaltet
+                if r:
+                    aus.append(r)
+                continue
+            grund = r
+        if not menschfrage.gestellt(con, pid, menschfrage.THEMA_STILL, thema=tid, fassung=fassung):
+            aus.append(f"TH{tid}: Frage F{_still_frage(con, pid, t, fassung, grund)}")
+    return aus
+
+
+def plan_zustand(con, pid, tid):
+    """A2738 (4): der echte Plan-Zustand eines freigegebenen Themas für den Projektweg – {"art": "laeuft" | "wartet" | "nichts" | "in" |
+    "offen", "ms": [Meilenstein-Nummern]} (in: mit Paketen; wartet: ein Entwurf wartet auf das Ja)."""
+    from . import themen
+    if _nichts_vermerkt(con, pid, tid):
+        return {"art": "nichts", "ms": []}
+    pakete = themen.aufgaben_zu(con, pid, tid, alle=True)
+    if pakete:
+        ids = sorted({a["bogen_id"] for a in pakete if a["bogen_id"]})
+        nrs = [r[0] for r in con.execute(f"SELECT nr FROM bogen WHERE id IN ({','.join('?' * len(ids))}) ORDER BY nr", ids)] if ids else []
+        return {"art": "in", "ms": nrs}
+    if laeuft(con, pid, tid):
+        return {"art": "laeuft", "ms": []}
+    e = letzter_entwurf(con, pid, tid)
+    if e and e.get("entwurf") and not e.get("fehler") and not erledigt(con, pid, e["id"]) and not geklaert(con, pid, tid, e["id"]):
+        return {"art": "wartet", "ms": []}
+    return {"art": "offen", "ms": []}

@@ -81,3 +81,12 @@ class StilleThemen(PlanerGrund):
         self.assertTrue(themen.aufgaben_zu(self.con, self.pid, self.tid))
         self.runde(90)
         self.assertEqual(len(self.fragen()), 1)
+
+    def test_plan_zustand_fuer_den_projektweg(self):
+        self.assertEqual(planer.plan_zustand(self.con, self.pid, self.tid)["art"], "offen")
+        planer.entwurf_eintragen(self.con, self.pid, self.tid, 1, copy.deepcopy(ERGEBNIS), modell="sonnet", usd=0.42, lauf=7)
+        self.assertEqual(planer.plan_zustand(self.con, self.pid, self.tid)["art"], "wartet")
+        planer.uebernehmen(self.con, self.pid, kern.ENTWICKLER, self.tid)
+        z = planer.plan_zustand(self.con, self.pid, self.tid)
+        self.assertEqual(z["art"], "in")
+        self.assertTrue(z["ms"])
