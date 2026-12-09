@@ -25,6 +25,7 @@ import datetime
 import functools
 import json
 import os
+import re
 import time
 
 from . import claude_start, db, kern, planer_fortschritt
@@ -269,8 +270,61 @@ def waechter(con, jetzt=None):
 
 # --- der Lauf -------------------------------------------------------------------------------------------------------------
 
-def _dateien(con, pid, t, fassung, ordner):
-    """Was der Gegenleser liest – als Dateien in seinem eigenen Ordner (er liest nichts sonst)."""
+# A2107 (D1856 Befund 2, Marcel 09.12. 17:02): der Gegenleser sieht keine Dateien. Die AMW gibt ihm je Pfad aus dem Thementext die Lage
+# mit (git ls-files des Projektordners, nur lesend) – keine ganze Dateiliste (Tokens).
+NICHT_SICHTBAR = "Du siehst keine Dateien. Fehlen zählt nur, wenn es in dieser Liste als ‚fehlt‘ steht (dateien.md)."
+ENDUNGEN = ("py", "js", "ts", "tsx", "jsx", "gd", "cs", "cpp", "c", "h", "hpp", "rs", "go", "java", "kt", "php", "rb", "sh", "bat", "ps1",
+            "md", "txt", "json", "yml", "yaml", "toml", "ini", "cfg", "sql", "html", "htm", "css", "scss", "svg", "png", "jpg", "jpeg",
+            "tscn", "tres", "godot", "csv", "xml", "lock")
+_PFAD = re.compile(r"(?<![\w/.:@-])((?:[\w.-]+/)+[\w.-]*|[\w-]+(?:\.[\w-]+)*\.(?:" + "|".join(ENDUNGEN) + r"))(?![\w/-])")
+
+
+def pfade(text):
+    """Dateipfade aus einem Thementext, in der Reihenfolge des Auftretens, jeder einmal: mit „/“ (auch Ordner „doc/hilfe/“) oder mit
+    einer bekannten Endung („seite.html“). Keine Versionsnummern, Abkürzungen oder Adressen."""
+    aus = []
+    for m in _PFAD.finditer(text or ""):
+        p = m.group(1).rstrip(".,;:")                     # Satzzeichen am Ende gehören nicht zum Pfad
+        if p and "//" not in p and re.search(r"[A-Za-z]", p) and p not in aus:
+            aus.append(p)
+    return aus
+
+
+def _versioniert(con, pid):
+    """git ls-files des Projektordners (nur lesend, über abnahme.versioniert – hier startet kein Prozess) als Menge – oder None
+    (kein Ordner, kein Git, Fehler)."""
+    from . import abnahme
+    ordner = kern.projekt_ordner(con, pid)
+    if not ordner or not os.path.isdir(ordner):
+        return None
+    try:
+        return abnahme.versioniert(ordner)
+    except Exception:                                    # noqa: BLE001 – ohne Liste: „unbekannt“, das zählt nie als Fehlen
+        return None
+
+
+def pfad_lage(con, pid, text):
+    """[(Pfad, existiert | fehlt | unbekannt)] je Pfad aus dem Text. Ein Name ohne „/“ existiert, wenn eine versionierte Datei so heißt;
+    ein Ordner, wenn eine versionierte Datei darin liegt. Ohne lesbaren Projektordner: unbekannt (zählt nie als Fehlen)."""
+    liste = pfade(text)
+    if not liste:
+        return []
+    da = _versioniert(con, pid)
+    aus = []
+    for p in liste:
+        if da is None:
+            aus.append((p, "unbekannt"))
+        elif p.endswith("/"):
+            aus.append((p, "existiert" if any(x.startswith(p) for x in da) else "fehlt"))
+        elif "/" in p:
+            aus.append((p, "existiert" if p in da else "fehlt"))
+        else:
+            aus.append((p, "existiert" if any(x == p or x.endswith("/" + p) for x in da) else "fehlt"))
+    return aus
+
+
+def _dateien(con, pid, t, fassung, ordner, lage=None):
+    """Was der Gegenleser liest – als Dateien in seinem eigenen Ordner (er liest nichts sonst). A2107: dateien.md mit der Lage je Pfad."""
     from . import themen
     f = con.execute("SELECT text FROM thema_fassung WHERE thema_id = ? AND nr = ?", (t["id"], fassung)).fetchone()
     if not f:
@@ -285,6 +339,9 @@ def _dateien(con, pid, t, fassung, ordner):
                                + ("\n".join(f"- B{x['id']} {x['stichwort']}: {x['regel']}" for x in b) or "(keine)") + "\n"}
     if frei:
         teile["freigegeben.md"] = f"# {t['name']} – zuletzt freigegeben (Fassung {s['freigegeben']})\n\n{frei['text']}\n"
+    if lage:
+        teile["dateien.md"] = ("# Dateien aus dem Thema – im Projektordner (git ls-files)\n\n"
+                               + "\n".join(f"- `{p}`: {z}" for p, z in lage) + "\n")
     for name, text in teile.items():
         with open(os.path.join(ordner, name), "w", encoding="utf-8", newline="\n") as d:
             d.write(text)
@@ -293,8 +350,11 @@ def _dateien(con, pid, t, fassung, ordner):
 
 def lesen(con, pid, t, fassung, modell, prog=None, zusatz=None):
     """Der Gegenleser selbst, in einem leeren eigenen Ordner (wie ein Platz). Rückgabe {"einwaende", "usd", "fehler", "lauf"}."""
+    f = con.execute("SELECT text FROM thema_fassung WHERE thema_id = ? AND nr = ?", (t["id"], fassung)).fetchone()
+    lage = pfad_lage(con, pid, f["text"] if f else "")                                     # A2107: je Pfad existiert/fehlt
     r = claude_start.zuarbeit(con, "gegenlesen",
-                              lambda klon: ROLLEN["gegenlesen"]["auftrag"] + "\n\nDateien: " +", ".join(_dateien(con, pid, t, fassung, klon)),
+                              lambda klon: ROLLEN["gegenlesen"]["auftrag"] + " " + NICHT_SICHTBAR
+                              + "\n\nDateien: " + ", ".join(_dateien(con, pid, t, fassung, klon, lage)),
                               modell, EFFORT.get(modell, "low"), prog=prog, zusatz=zusatz, frist_s=FRIST_S)    # A2304
     erg = r.get("ergebnis") or {}
     usd = erg.get("total_cost_usd")

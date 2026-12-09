@@ -292,6 +292,12 @@ def _git(klon, *args):
     return r.stdout
 
 
+def versioniert(ordner):
+    """A2107: die versionierten Pfade eines Ordners (git ls-files, nur lesend) als Menge – für den Gegenleser (gegenlesen.pfad_lage),
+    der selbst keinen Prozess startet. Fehler (kein Git, kein Repo) gehen als RuntimeError/OSError an den Aufrufer."""
+    return set(_git(ordner, "ls-files").splitlines())
+
+
 def geaendert(klon, basis):
     """Alle Pfade, die der Arbeiter seit `basis` angefasst hat – Commits, Änderungen im Arbeitsbaum, neue Dateien."""
     pfade = set(_git(klon, "diff", "--no-renames", "--name-only", f"{basis}..HEAD").splitlines())   # P242: Umbenennen zeigt sonst
