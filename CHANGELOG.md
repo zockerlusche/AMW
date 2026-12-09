@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.244.5 – 09.12.2026 · Betrieb_kette.gesamtlauf_ausnahme: baum_gleich vor dem Aufru
+- **Verbessert:** Betrieb_kette.gesamtlauf_ausnahme: baum_gleich vor dem Aufruf pruefen (Befund Pruefung 1767)
+
 ## 1.244.4 – 09.12.2026 · AMW-Karte: ehrlicher Zustand (arbeitet / wartet auf dich / f
 - **Verbessert:** AMW-Karte: ehrlicher Zustand (arbeitet / wartet auf dich / fertig gebaut / ✓ Ziel erreicht), Info-Knopf mit Projekt-Statistik, einmal Push bei Ziel erreicht
 
