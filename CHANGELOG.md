@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.244.1 – 09.12.2026 · Jeder Seitentest mit Browser läuft jetzt nur noch über die W
+- **Behoben:** Jeder Seitentest mit Browser läuft jetzt nur noch über die Warteschlange; der Hook nennt den fertigen Befehl.
+
 ## 1.244.0 – 09.12.2026 · Im Projektweg steht je Schritt, was zurückgestellt ist – mit
 - **Neu:** Im Projektweg steht je Schritt, was zurückgestellt ist – mit Grund und „Fortsetzen“; Plan-Check und Protokoll sind unten.
 
