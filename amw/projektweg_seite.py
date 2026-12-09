@@ -335,8 +335,45 @@ def umsetzung(con, pid, fein_):
     laufend.sort(key=lambda m: (m["nr"], m["bogen"]))
     for m in laufend:
         m["fertig"] = sum(p["status"] == "fertig" for p in m["pakete"])
-        m["offen"] = sum(p["status"] not in ("fertig", "verworfen") for p in m["pakete"])
-    return {"meilensteine": laufend}
+        m["offen"] = sum(p["status"] not in ("fertig", "verworfen") and not p.get("geparkt") for p in m["pakete"])   # A2731: ohne Zurückgestellte
+    return {"meilensteine": laufend, "ohne_ms": _ohne_ms(con, pid)}
+
+
+def _ohne_ms(con, pid):
+    """A2731: offene Pakete ohne Meilenstein (Eingang) – eine eigene Zeile „Ohne Meilenstein“ in der Umsetzung."""
+    from . import leitstand_amw
+    bezug = leitstand_amw._Bezug(con, pid)
+    return [{"id": r["id"], "titel": r["titel"], "status": r["status"], "agent": r["agent"], "stufe": 1, "nach": [], "bezug": bezug(r["id"])}
+            for r in con.execute("SELECT id, titel, status, agent FROM aufgabe WHERE projekt_id = ? AND bogen_id IS NULL"
+                                 " AND status IN ('wartet', 'laeuft', 'blockiert') AND einstufung != 'geparkt' ORDER BY rang, id", (pid,))]
+
+
+# A2731: in welchem Schritt ein geparktes Paket steht – nach dem Stand seines Meilensteins (ohne Meilenstein: Umsetzung, wie der Eingang)
+ZURUECK_MS = {"fein": ("geplant",), "umsetzung": (None, "aktiv", "verworfen"), "abschluss": ("fertig",)}
+
+
+def zurueckgestellt(con, pid):
+    """A2731 (Marcel F5568): je Schritt, was zurückgestellt ist – [{"art": "aufgabe"|"bogen", "id", "titel", "bezug", "grund", "von",
+    "zeit_utc"}]. Grobplanung: geparkte Meilensteine; Feinplanung, Umsetzung, Abschluss: geparkte Pakete nach dem Stand ihres Meilensteins.
+    Themen kennen kein Parken – das Konzept bleibt leer (nichts erfunden). Zurückgestellte Plan-Entwürfe (A2118) zeigt die Seite in der
+    Feinplanung aus fein.delta."""
+    from . import leitstand_amw, parken
+    aus = {s: [] for s in projektweg.SCHRITTE}
+    for bid, g in parken.geparkte_boegen(con, pid).items():
+        b = con.execute("SELECT nr, titel FROM bogen WHERE id = ? AND projekt_id = ?", (bid, pid)).fetchone()
+        if b:
+            aus["grob"].append({"art": "bogen", "id": bid, "titel": b["titel"], "bezug": f"M{b['nr']}", "grund": g.get("grund") or "",
+                                "von": g.get("von"), "zeit_utc": g.get("zeit_utc")})
+    gp = parken.geparkte_aufgaben(con, pid)
+    if gp:
+        bezug = leitstand_amw._Bezug(con, pid)
+        for r in con.execute(f"SELECT a.id, a.titel, b.status AS ms FROM aufgabe a LEFT JOIN bogen b ON b.id = a.bogen_id"
+                             f" WHERE a.id IN ({','.join('?' * len(gp))}) ORDER BY a.id", tuple(gp)):
+            s = next((k for k, ms in ZURUECK_MS.items() if r["ms"] in ms), "umsetzung")
+            g = gp[r["id"]]
+            aus[s].append({"art": "aufgabe", "id": r["id"], "titel": r["titel"], "bezug": bezug(r["id"]), "grund": g.get("grund") or "",
+                           "von": g.get("von"), "zeit_utc": g.get("zeit_utc")})
+    return aus
 
 
 def _fein_wirklich_fertig(con, pid, schritte, f, ich):
@@ -625,5 +662,6 @@ def daten(con, pid):
     _grob_fragen_offen(schritte, g, ich)
     return {"schritte": schritte, "dran": dran, "zeile": s["zeile"], "konzept": k, "grob": g,
             "fein": f, "umsetzung": u, "abschluss": ab, "laufende": laufende(con, pid), "fragen": fragen(con, pid),
+            "zurueck": zurueckgestellt(con, pid),                                                   # A2731
             "laeufe": laeufe(con, pid),
             "verlauf": verlauf_gesamt(con, pid, {t["id"]: t["name"] for t in g_themen})}

@@ -166,6 +166,12 @@ function pwUmsGewaehlt(d, liste, fragen) {
 function pwSuchen(d, text) {
   const id = Number(String(text || "").trim().replace(/^A/i, ""));
   if (!id) return;
+  /* A2731: ein zurückgestelltes Paket steht in der Gruppe seines Schritts – die Suche öffnet Schritt und Gruppe und markiert die Zeile */
+  const zs = PW_SCHRITTE.find(s => ((d.zurueck || {})[s] || []).some(z => z.art === "aufgabe" && z.id === id));
+  if (zs) {
+    zustand.pwGesucht = id; zustand.pwAuf = [PW_SCHRITTE.indexOf(zs)]; pwStand = null;
+    return Promise.resolve(zeige("projektweg", true)).then(pwGesuchtZeigen);
+  }
   const ums = d.umsetzung.meilensteine.find(m => m.pakete.some(p => p.id === id));
   const fein = ums ? null : d.fein.meilensteine.find(m => m.pakete.some(p => p.id === id));
   if (!ums && !fein) { toast(t("pjw_suche_nicht", { x: kennung("A", id) }), true); return; }
@@ -177,7 +183,7 @@ function pwSuchen(d, text) {
 }
 /* A2519: im Neubau markieren (still: in der unsichtbaren Kopie, sonst ginge die Marke beim Tausch verloren); scrollen nur sichtbar */
 function pwGesuchtZeigen() {
-  const p = zustand.pwGesucht && $("#inhalt").querySelector(`.pjw-baum .pjw-paket[data-paket="${zustand.pwGesucht}"]`);
+  const p = zustand.pwGesucht && $("#inhalt").querySelector(`.pjw-baum .pjw-paket[data-paket="${zustand.pwGesucht}"], .pjw-baum .pjw-zg-zeile[data-ding="A${zustand.pwGesucht}"]`);
   if (!p || p.classList.contains("gesucht")) return;
   p.classList.add("gesucht"); if (!lsTausch) p.scrollIntoView({ block: "center" });
 }
@@ -575,7 +581,7 @@ function pwFein(d) {
   const offenerPlan = pwFeinOffen(d), lead = f.lead_klaert;
   const planWartet = darfFreigeben() && !!offenerPlan && !(offenerPlan.fehler && lead);                         /* eine Hauptaktion je Ansicht (TH156, TL #32217): zuerst der Plan */
   const od = pwDeltaOffen(f);                                                                          /* A2118: zurückgestellte zuletzt */
-  [...od, ...f.delta.filter(x => x.wartet)].forEach((x, i) => teile.push(pwDeltaKarte(x, od.length === 1 && x === od[0] && !planWartet, !planWartet && x === od[0])));   /* A2065: Karten statt Textwand */
+  od.forEach(x => teile.push(pwDeltaKarte(x, od.length === 1 && x === od[0] && !planWartet, !planWartet && x === od[0])));   /* A2065: Karten statt Textwand; A2731: zurückgestellte unter „Zurückgestellt“ */
   f.delta_fehler.forEach((x, i) => teile.push(pwDeltaFehler(x, !lead && !planWartet && !od.length && i === 0, lead)));   /* A2076 */
   if (!f.meilensteine.length) return teile;
   const ohne = (f.ohne_plan || []).map(m => ({ ...m, ohne: true, pakete: [], start_fehlt: [], gruende: [] }));   /* A2408: offen, noch ohne Feinplan */
@@ -734,7 +740,7 @@ function pwUmsetzung(d) {
   const gew = pwUmsGewaehlt(d, liste, fragen);
   const zeilen = liste.map(m => {
     const auf = m.bogen === gew, mFragen = fragen.filter(f => f.bogen === m.bogen), dich = pwDichMs("umsetzung", m.bogen);
-    const offen = m.pakete.filter(p => p.status !== "fertig"), fertig = m.pakete.filter(p => p.status === "fertig");
+    const offen = m.pakete.filter(p => p.status !== "fertig" && !p.geparkt), fertig = m.pakete.filter(p => p.status === "fertig");   /* A2731: Geparkte stehen unter „Zurückgestellt“ */
     const jetzt = offen.filter(p => p.status === "laeuft").length;
     const kopf = el("button", { type: "button", class: "pjw-ums-kopf", "aria-expanded": auf ? "true" : "false",
       onclick: () => { zustand.pwUms = auf ? 0 : m.bogen; zustand.pwGesucht = null; pwStand = null; zeige("projektweg", true); } },
@@ -756,9 +762,33 @@ function pwUmsetzung(d) {
         el("summary", {}, pwN("pjw_fertige_pakete", fertig.length)), pwStufen(fertig, true)) : null,
       pwMsVerwerfen(m)));                                                                               /* A2569 (7) */
   });
+  /* A2731: Eingang ohne Meilenstein als eigene Zeile – zugeklappt mit Zahl, aufgeklappt die Pakete */
+  if ((u.ohne_ms || []).length) zeilen.push(el("details", { class: "pjw-ums pjw-ohne-ms" },
+    el("summary", { class: "pjw-ums-kopf" }, el("span", { class: "pjw-nr" }, "–"), el("b", {}, t("pjw_ohne_ms")),
+      el("span", { class: "sehrleise pjw-ums-zahl" }, pwPakete(u.ohne_ms.length))), el("div", { class: "pjw-ums-inhalt" }, pwStufen(u.ohne_ms, true))));
   teile.push(el("div", { class: "pjw-liste pjw-ums-liste" }, zeilen));
   teile.push(el("div", { class: "pjw-werte" }, el("a", { href: "#start", onclick: e => { e.preventDefault(); zeige("start"); } }, t("pjw_lagebild"))));
-  return teile;
+  return teile.filter(Boolean);
+}
+/* A2731 (Marcel F5568): „Zurückgestellt“ als leise Gruppe im Schritt – je Eintrag M › TH › A, Grund, wer und wann, „Fortsetzen“ (der
+   vorhandene Weg: Paket wieder aufnehmen); die Zahl steht auch in der Schrittzeile. */
+const pwZurueckFein = d => d.fein.delta.filter(x => x.wartet);            /* A2118: zurückgestellte Plan-Entwürfe */
+const pwZurueckN = (d, s) => ((d.zurueck || {})[s] || []).length + (s === "fein" ? pwZurueckFein(d).length : 0);
+const pwZurueckZahl = (d, s) => pwZurueckN(d, s) ? " · " + t("pjw_zurueck_n", { n: pwZurueckN(d, s) }) : "";   /* bei 0 nichts */
+function pwZurueck(d, s) {
+  const liste = (d.zurueck || {})[s] || [], karten = s === "fein" ? pwZurueckFein(d).map(x => pwDeltaKarte(x, false, false)) : [];
+  if (!liste.length && !karten.length) return null;
+  const offenFenster = z => d.fein.meilensteine.some(m => m.pakete.some(p => p.id === z.id)) ? pwOeffne({ art: "paket", id: z.id }) : aufgabeDialog(z.id);
+  const zeile = z => el("div", { class: "pjw-zg-zeile" + (z.art === "aufgabe" && z.id === zustand.pwGesucht ? " gesucht" : ""), "data-ding": (z.art === "aufgabe" ? "A" : "") + z.id },
+    el("div", {}, el("span", { class: "pjw-pfad sehrleise" }, z.bezug || kennung("A", z.id)), " ",
+      z.art === "aufgabe" ? el("a", { class: "verweis", onclick: () => offenFenster(z) }, z.titel) : el("span", {}, z.titel)),   /* Klick: Paket-Fenster (dort auch „Fortsetzen“) */
+    el("div", { class: "leise" }, [z.grund || t("pjw_zurueck_ohne_grund"), [z.von, z.zeit_utc ? datumKurz(z.zeit_utc.slice(0, 10)) : null].filter(Boolean).join(", ")].filter(Boolean).join(" · ")),
+    API ? null : el("button", { class: "klein-knopf", type: "button", onclick: () => z.art === "bogen"
+      ? pwTun("/api/plan/parken", { bogen: z.id, an: false }, t("pjw_zurueck_ok_ms", { m: z.bezug }))
+      : pwTun("/api/plan/parken", { aufgabe: z.id, an: false }, t("egr_fortsetzen_ok", { a: z.id })) }, t("egr_fortsetzen")));
+  const auf = liste.some(z => z.art === "aufgabe" && z.id === zustand.pwGesucht);       /* gesucht: Gruppe offen */
+  return el("details", { class: "pjw-wartet pjw-zurueckgestellt", "data-schritt": s, open: auf ? true : null }, el("summary", {}, t("pjw_zurueck_titel", { n: liste.length + karten.length })),
+    ...liste.map(zeile), ...karten);
 }
 /* A2088: Vorbehalte und Gründe {art, n} bzw. {art: "pruefer", text} in Worten – auch für Planung › Meilensteine */
 const pwVorbehalt = v => v.art === "pruefer" ? v.text : t("pjw_vb_" + v.art + (v.n === 1 ? "1" : ""), { n: v.n, z: v.zweig || "main" });
@@ -1011,7 +1041,7 @@ function pwNachsehen(d) {
    untereinander, aufklappbar, der wartende offen, mehrere zugleich; keine Leiste, keine Reiter darüber oder in den Schritten.
    Was früher Reiter oder Menü war (Verlauf, Leitbild, Risiken, Versionshinweise, Zeitplan, Reihenfolge, Gesamtplan, Meilensteine),
    steht ganz hinten und öffnet im Seitenfenster. */
-const PW_HINTEN = ["verlauf", "leitbild", "risiken", "releases", "zeitplan", "reihenfolge", "gesamtplan"];   /* B30: „Meilensteine“ war doppelt zum Grobplan */
+const PW_HINTEN = ["verlauf", "leitbild", "risiken", "check", "protokoll", "releases", "zeitplan", "reihenfolge", "gesamtplan"];   /* A2731: Plan-Check und Protokoll */   /* B30: „Meilensteine“ war doppelt zum Grobplan */
 function pwEintrag(e) {
   const heute = new Date().toDateString();
   const wann = z => { const x = new Date(z); return x.toLocaleString(gebiet(), x.toDateString() === heute ? { hour: "2-digit", minute: "2-digit" } : { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); };
@@ -1022,7 +1052,8 @@ function pwEintrag(e) {
 async function pwHintenLaden(was, d) {
   if (was === "verlauf") { const x = d.verlauf.slice(-200).reverse(); return x.length ? el("div", { class: "pjw-liste pjw-verlauf-liste" }, x.map(pwEintrag)) : null; }
   if (was === "releases") { const v = await abrufen("/api/versionshinweise"); return vhInhalt(v, !!zustand.vhAufgaben); }
-  if (was === "leitbild" || was === "risiken") { const p = await abrufen("/api/planung"); return was === "leitbild" ? leitbildAnsicht(p.leitbild) : risikoAnsicht(p); }
+  if (["leitbild", "risiken", "check", "protokoll"].includes(was)) { const p = await abrufen("/api/planung");   /* A2731: Plan-Check und Protokoll wie Leitbild/Risiken */
+    return was === "leitbild" ? leitbildAnsicht(p.leitbild) : was === "risiken" ? risikoAnsicht(p) : was === "check" ? checkAnsicht(p) : protokollAnsicht(p); }
   if (was === "gesamtplan") return pwGesamtplan(d);
   const z = await pwZeitplanDaten();
   return was === "reihenfolge" ? pwReihenfolge(d, z) : pwZeitplan(d, z);
@@ -1048,7 +1079,7 @@ async function sichtProjektweg() {
     const kopf = el("button", { class: `pjw-schritt ${z}-z${auf ? " gewaehlt" : ""}`, type: "button", "data-schritt": s.schritt, "aria-expanded": auf ? "true" : "false",
       onclick: () => { zustand.pwAuf = auf ? [] : [i]; zustand.pwGesucht = null; zeige("projektweg", true); } },   /* A2513 (1): nur ein Schritt offen */
       el("span", { class: "pjw-name" }, el("span", { class: "pjw-zeichen" }, s.zeichen), `${i + 1} · ${t("pjw_s_" + s.schritt)}`),
-      el("span", { class: "pjw-wert" }, pwWert(d, i)),
+      el("span", { class: "pjw-wert" }, pwWert(d, i) + pwZurueckZahl(d, s.schritt)),   /* A2731: „· n zurückgestellt“, auch zugeklappt */
       pwDich(s.schritt) ? el("span", { class: "pjw-dich" }, t("pjw_wartet_dich_n", { n: pwDich(s.schritt) }))     /* A2513 (3): Marker – Summe = Zahl am Menü */
         : s.bei_dir ? el("span", { class: "pjw-dich" }, t("pjw_wartet_dich")) : null,
       el("span", { class: "pjw-pfeil sehrleise" }, auf ? "▾" : "▸"));
@@ -1058,7 +1089,7 @@ async function sichtProjektweg() {
     const haupt = pwHaupt;                                                   /* der Hauptknopf steht an seiner Stelle – im Schritt */
     /* A2573 (TH156 Regel 4): kein „So läuft dieser Schritt“, kein „noch nicht dran“, kein „Nichts für dich.“ – Leeres bleibt leer */
     const leiste = haupt ? el("div", { class: "pjw-kopf pjw-ast-leiste" }, haupt) : null;
-    const alles = [leiste, ...pwLaufZeilen(d, s.schritt), ...inhalt].filter(Boolean);
+    const alles = [leiste, ...pwLaufZeilen(d, s.schritt), ...inhalt, pwZurueck(d, s.schritt)].filter(Boolean);   /* A2731: leise Gruppe am Ende */
     return el("section", { class: "pjw-ast auf", "data-schritt": s.schritt }, kopf,               /* ohne Inhalt keine leere Fläche (Regel 8) */
       alles.length ? el("div", { class: "pjw-ast-inhalt pjw-ansicht" }, ...alles) : null);
   });

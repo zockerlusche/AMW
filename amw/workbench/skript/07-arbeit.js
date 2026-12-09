@@ -20,12 +20,13 @@ async function arbeitslisten(m, a) {
       el("span", { class: "leise" }, x.agent || "–"), el("span", {}, x.titel)))) : el("div", { class: "leer" }, t("li_pool_leer")));
 }
 async function sichtArbeit() {
+  if (zustand.arbeit.sicht === "geparkt") zustand.arbeit.sicht = "listen";   /* A2731: Geparktes steht im Projektweg unter „Zurückgestellt“ */
   const a = zustand.arbeit; const m = rahmen(t("n_planung"));
   m.append(planReiter("arbeit"));
   const agenten = (zustand.start?.agenten || []).map(x => x.kennung);
   const suche = el("input", { placeholder: t("filtern"), value: a.q, onkeydown: e => { if (e.key === "Enter") { a.q = e.target.value; sichtArbeit(); } } });
   m.append(el("div", { class: "reiter" },
-    ["listen", "offen", "geparkt", "pool", "erledigt", "pakete"].map(s => el("button", { class: s === a.sicht ? "an" : "", type: "button", onclick: () => { a.sicht = s; sichtArbeit(); } }, t("t_" + s))),
+    ["listen", "offen", "pool", "erledigt", "pakete"].map(s => el("button", { class: s === a.sicht ? "an" : "", type: "button", onclick: () => { a.sicht = s; sichtArbeit(); } }, t("t_" + s))),
     el("div", { class: "rechts" },
       el("select", { onchange: e => { a.agent = e.target.value; sichtArbeit(); } }, el("option", { value: "" }, t("alle_agenten")),
         agenten.map(k => el("option", { value: k, ...(k === a.agent ? { selected: true } : {}) }, k))), suche)));

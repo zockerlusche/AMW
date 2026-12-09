@@ -249,10 +249,12 @@ function planReiterInhalt(m, d, r) {
   if (r === "leitbild") m.append(leitbildAnsicht(d.leitbild));
   if (r === "risiken") m.append(risikoAnsicht(d));
   if (r === "check") m.append(checkAnsicht(d));
-  if (r === "protokoll") m.append(d.ereignisse.length ? tabelle(["k_zeit", "k_von", "k_art", "k_text"], d.ereignisse.map(x =>
-    [zeit(x.zeit_utc), x.von, x.art, (x.bogen_id ? `${bogenRef(x.bogen_id)} · ` : "") + (x.aufgabe_id ? `${kennung("A", x.aufgabe_id)} · ` : "") + (x.text || "")]))
-    : el("div", { class: "leer" }, t("leer")));
+  if (r === "protokoll") m.append(protokollAnsicht(d));
 }
+/* das Protokoll der Planung (plan_ereignis) – auch im Projektweg unter dem Knopf „Protokoll“ (A2731) */
+const protokollAnsicht = d => d.ereignisse.length ? tabelle(["k_zeit", "k_von", "k_art", "k_text"], d.ereignisse.map(x =>
+  [zeit(x.zeit_utc), x.von, x.art, (x.bogen_id ? `${bogenRef(x.bogen_id)} · ` : "") + (x.aufgabe_id ? `${kennung("A", x.aufgabe_id)} · ` : "") + (x.text || "")]))
+  : el("div", { class: "leer" }, t("leer"));
 /* Plan-Check: je Befund was los ist, was es bedeutet, was zu tun ist, wer; öffnen, an den Lead geben, bewusst akzeptieren */
 function checkText(d, x, i, spr = sprache) {
   const k = d.check_texte[x.code] || {}, s = ((k[spr] || k.de || [])[i]) ?? (i ? "" : x.text);

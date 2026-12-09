@@ -648,6 +648,8 @@ def planen(con, pid, was, d):
             return {"ok": True, **paket_schieben.verschieben(con, pid, e, zahl("aufgabe"), d.get("richtung"), str(d.get("grund") or ""))}
         if was == "parken":                        # A2436: Paket parken/fortsetzen im Paket-Fenster – nur der Mensch
             from . import parken
+            if zahl("bogen") is not None and not d.get("an"):       # A2731: einen geparkten Meilenstein fortsetzen (Projektweg › Zurückgestellt)
+                return {"ok": True, "text": parken.bogen_parken(con, pid, e, zahl("bogen"), an=False)}
             if zahl("aufgabe") is None:
                 raise Ungueltig("Aufgabe fehlt")
             return {"ok": True, **parken.aufgabe_parken(con, pid, e, zahl("aufgabe"), bool(d.get("an")), str(d.get("grund") or ""))}
