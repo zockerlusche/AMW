@@ -654,6 +654,12 @@ class Dienst:
                     log.info("Text-Antwort nachgeholt: F%s", f)
         except Exception as e:
             log.warning("Bildschirm-Frage: %s: %s", type(e).__name__, e)
+        try:                                                                 # A2734: Ziel erreicht → einmal Push
+            from . import projektzustand
+            for t in projektzustand.push_runde(self.con):
+                log.info("Push: %s", t)
+        except Exception as e:
+            log.warning("Ziel-Push: %s: %s", type(e).__name__, e)
         try:                                                                 # Testbuild-Frist ohne Meldung → Lead
             from . import termine
             for p in self.con.execute("SELECT id FROM projekt").fetchall():

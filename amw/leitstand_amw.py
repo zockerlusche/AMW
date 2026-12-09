@@ -540,7 +540,7 @@ def _ausgeliefert(con, pid, version):
 
 def karte(con, pid):
     """Daten der AMW-Karte – Aufbau: Kopf dieses Moduls."""
-    from . import buendel_ausloeser
+    from . import buendel_ausloeser, projektzustand, stand
     with einmal.merken(con):
         bezug = _Bezug(con, pid)
         k = kette(con, pid)
@@ -557,7 +557,9 @@ def karte(con, pid):
         return {"kette": k, "offen": offen, "wartet": _wartet(con, pid), "test": _test(con, pid), "versuche": _versuche(reihen, version),
                 "ziel": {"version": version} if offen else {"letzte_utc": letzte, "x_h": buendel_ausloeser.einstellung(con, pid)["x_h"]},
                 "herzschlag": herz, "schritte": schritte, "bahnen": _bahnen(con, pid), "team": team(con, pid, bezug, takt and takt["zeilen"][-1]["zeit"]),
-                "saetze": saetze(con, pid), "takt": takt}
+                "saetze": saetze(con, pid), "takt": takt,
+                "zustand": projektzustand.zustand(con, pid),                                    # A2734: ehrlicher Zustand
+                "statistik": stand.teil(con, pid, "statistik", projektzustand.statistik, "viertel")}   # A2734: im Stand, nicht je Abruf
 
 
 # --- A2533 (Marcels Idee, TL #41734/#41739): die Tätigkeit nennt ein fertiges Paket → einmal nachfragen ---------------------------

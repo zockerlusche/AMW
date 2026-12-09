@@ -39,12 +39,12 @@ class Zustand(daten_test.Grund):
 
     def test_fertig_gebaut(self):
         a = self.paket("Bauen", agent="CC1", bogen=self.m)
-        self.setzen(a, status="fertig")
+        self.setzen(a, status="fertig", beleg="abc1234")
         self.assertEqual(self.art(), "fertig")
 
     def test_ziel_erreicht_mit_zurueckgestellten(self):
         a, z = self.paket("Bauen", agent="CC1", bogen=self.m), self.paket("Später", agent="CC1")
-        self.setzen(a, status="fertig")
+        self.setzen(a, status="fertig", beleg="abc1234")
         self.setzen(z, status="wartet", einstufung="geparkt")
         with db.schreiben(self.con):
             self.con.execute("UPDATE bogen SET status = 'fertig', fertig_utc = ? WHERE id = ?", (db.jetzt(), self.m))
@@ -61,7 +61,7 @@ class Zustand(daten_test.Grund):
 class Push(Zustand):
     def erreichen(self):
         a = self.paket("Bauen", agent="CC1", bogen=self.m)
-        self.setzen(a, status="fertig")
+        self.setzen(a, status="fertig", beleg="abc1234")
         with db.schreiben(self.con):
             self.con.execute("UPDATE bogen SET status = 'fertig', fertig_utc = ? WHERE id = ?", (db.jetzt(), self.m))
 
@@ -82,7 +82,7 @@ class Statistik(daten_test.Grund):
     def test_nur_vorhandene_werte(self):
         m = self.meilenstein("Bauen")
         a = self.paket("Bauen", agent="CC1", bogen=m)
-        self.setzen(a, status="fertig", begonnen_utc="2026-12-01T08:00:00Z", fertig_utc="2026-12-01T10:00:00Z")
+        self.setzen(a, status="fertig", beleg="abc1234", begonnen_utc="2026-12-01T08:00:00Z", fertig_utc="2026-12-01T10:00:00Z")
         s = projektzustand.statistik(self.con, self.pid)
         werte = {k: v for g in s for k, v in g["zeilen"]}
         self.assertEqual(werte["pakete"], 1)

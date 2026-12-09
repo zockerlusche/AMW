@@ -177,11 +177,28 @@ function lsAmwListe(a, art, n) {
 }
 /* A2385 (P1209 d, Marcel): der Bezug einer Zeile ist immer dreistellig – ohne Paket der Lauf als dritter Teil, sonst „–“ */
 const lsZeilenBezug = z => z.bezug || "– › – › " + (z.w?.lauf ? "L" + z.w.lauf : "–");
+/* A2734: Projekt-Statistik im wegklickbaren Fenster – nur vorhandene Werte (der Dienst lässt fehlende weg), je Gruppe eine Tabelle */
+function lsStatWert(v) {
+  if (v && typeof v === "object") return Object.entries(v).map(([k, x]) => `${k} ${typeof x === "number" ? zahlKurz(x) + " $" : x}`).join(" · ");
+  if (typeof v === "string" && /^\d{4}-\d\d-\d\dT/.test(v)) return new Date(v).toLocaleString(gebiet(), { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  return typeof v === "number" ? zahlKurz(v) : String(v);
+}
+function lsStatistik(gruppen) {
+  dialog(t("amw_stat"), ...gruppen.map(g => el("div", { class: "ls-stat-gruppe", "data-gruppe": g.gruppe }, el("h4", {}, t("amw_stat_g_" + g.gruppe)),
+    tabelle(["amw_stat_was", "amw_stat_wert"], g.zeilen.map(([k, v]) => [t("amw_stat_" + k), lsStatWert(v)])))));
+}
 function lsAmw(d, a, status, teamHoehe) {
   if (!a) return el("section", { class: "karte ls-amw platz" });
   const handy = matchMedia("(max-width: 760px)").matches, hoch = handy ? null : Math.max(484, teamHoehe || 0);   /* B2954: so hoch wie das Team */
-  const ziel = a.offen ? el("div", { class: "ls-ziel" }, t("amw_ziel", { v: a.ziel?.version || "" }))
+  const z = a.zustand || { art: "arbeitet" };                                 /* A2734: genau einer von vier Zuständen */
+  const ziel = z.art === "wartet" ? el("div", { class: "ls-ziel" }, el("a", { class: "verweis ls-z-wartet", onclick: () => zeige("fuerdich") }, t("amw_z_wartet", { n: z.fragen })))
+    : z.art === "fertig" ? el("div", { class: "ls-ziel ls-z-fertig" }, t("amw_z_fertig"))
+    : z.art === "erreicht" ? el("div", { class: "ls-ziel ls-z-erreicht" }, "✓ " + t("amw_z_erreicht"),
+        z.zurueckgestellt ? el("small", {}, el("a", { class: "verweis", onclick: () => zeige("planung") }, t("amw_z_zurueck", { n: z.zurueckgestellt }))) : null)
+    : a.offen ? el("div", { class: "ls-ziel" }, t("amw_ziel", { v: a.ziel?.version || "" }))
     : el("div", { class: "ls-ziel" }, t("amw_ziel_naechste"), a.ziel?.letzte_utc ? el("small", {}, t("amw_spaetestens", { x: lsUhr(Date.parse(a.ziel.letzte_utc) + (a.ziel.x_h || 3) * 3600000) })) : null);
+  const zeile = el("div", { class: "ls-ziel-zeile" }, ziel, (a.statistik || []).length ? el("button", { type: "button", class: "klein-knopf ls-info",
+    title: t("amw_stat"), "aria-label": t("amw_stat"), onclick: e => { e.stopPropagation(); lsStatistik(a.statistik); } }, "i") : null);   /* A2734: Info-Knopf */
   const art = zustand.amwArt || "herz", n = hoch ? Math.floor((hoch - LS_AMW_FEST) / 30) : LS_AMW_ZEILEN();   /* wächst das Team: mehr Herzschlag-Zeilen */
   const liste = el("ul", { class: "ls-herz-liste" + (art === "schritte" ? " sek" : ""), style: `height:${n * 30}px` }, ...lsAmwListe(a, art, n));
   const knopf = (k, text) => el("button", { type: "button", class: art === k ? "an" : "", onclick: e => {
@@ -197,7 +214,7 @@ function lsAmw(d, a, status, teamHoehe) {
   return el("section", { class: "karte ls-amw", style: hoch ? `height:${hoch}px` : null },
     el("div", { class: "ls-amw-kopf" }, el("span", { class: "ls-herz" + (schlag ? " schlag" : "") }), el("span", { class: "ls-lbl" }, t("amw_titel")), wort,
       el("span", { class: "ls-takt" }, lsRing(), el("span", { class: "ls-takt-txt" }, lsTaktText()))),
-    ziel,
+    zeile,
     lsTaktZeile(a),
     el("div", { class: "ls-live-kopf" }, el("span", { class: "ls-lbl" }, t("amw_herzschlag")),
       el("span", { class: "ls-schalter" }, knopf("herz", t("amw_entscheidungen")), knopf("schritte", t("amw_schritte")))),
