@@ -10,7 +10,7 @@ import time
 import unittest
 from unittest import mock
 
-from amw import db, kern, workbench
+from amw import db, kern, workbench, workbench_zugang
 
 
 def freier_port():
@@ -199,7 +199,7 @@ class Workbench(unittest.TestCase):
     def test_nicht_zugelassen_abgelehnt_ohne_zu_lesen(self):
         """CCamwTL P574: Ein nicht zugelassener Rechner bekommt 403, ohne dass der Server seinen Körper liest – kündigt er einen
         Körper an und schickt keinen, hält er trotzdem keinen Thread fest."""
-        with mock.patch.object(workbench, "zugelassen", lambda *a: False), \
+        with mock.patch.object(workbench_zugang, "zugelassen", lambda *a: False), \
                 socket.create_connection(("127.0.0.1", self.port), timeout=5) as c:
             c.sendall(f"POST /api/halt HTTP/1.1\r\nHost: 127.0.0.1:{self.port}\r\nX-AMW-Token: {self.token}\r\n"
                       "Content-Length: 100\r\n\r\n".encode())               # 100 Bytes angekündigt, keines geschickt

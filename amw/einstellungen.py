@@ -11,7 +11,8 @@ import os
 import re
 import socket
 
-WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+from . import einstellungen_ort
+from .einstellungen_ort import LESEN_PAUSE_S, LESEN_VERSUCHE, WURZEL, _datei, _datei_zum_schreiben, pfad  # noqa: F401 – Paket 2729
 
 # Schlüssel → (Vorgabe, Prüfung). Die Prüfung gibt den bereinigten Wert zurück oder wirft ValueError.
 def _ganz(lo, hi):
@@ -209,7 +210,7 @@ def _stand_ansichten(v):
 
 
 FELDER = {
-    "db_pfad": (os.path.join(WURZEL, "daten", "amw.db"), _pfad),
+    "db_pfad": (einstellungen_ort.DB_STANDARD, _pfad),   # Paket 2729: Vorgabe im gesperrten Modul
     "port": (8780, _ganz(1024, 65535)),
     # Workbench aus dem Heimnetz (Handy/Tablet im WLAN): dieser private Bereich hat volle Rechte ohne Anmeldung; leer = aus
     "heimnetz": ("", _heimnetz),
@@ -296,51 +297,6 @@ NEUSTART = ("db_pfad", "port", "heimnetz", "aufsicht_s", "abgleich_hoch_s", "abg
             "bruecke_an", "bruecke_absender", "bruecke_kopie_s", "bruecke_lesekopie")
 
 
-def pfad():
-    return os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "amw", "einstellungen.json")
-
-
-def _datei():
-    try:
-        with open(pfad(), encoding="utf-8") as f:
-            d = json.load(f)
-        return d if isinstance(d, dict) else {}
-    except (OSError, ValueError):
-        return {}
-
-
-LESEN_VERSUCHE, LESEN_PAUSE_S = 20, 0.05
-
-
-def _datei_zum_schreiben():
-    """Wie _datei(), aber nie „leer“ aus Versehen (A1703): Gibt es keine Datei, ist das {}. Ist sie gerade gesperrt (ein
-    anderer Prozess schreibt oder liest unter Windows), wird kurz erneut gelesen. Bleibt sie unlesbar oder kaputt, wirft das
-    – sonst schriebe speichern() nur die neuen Werte und alle anderen wären weg."""
-    import time
-    fehler = None
-    for _ in range(LESEN_VERSUCHE):
-        try:
-            with open(pfad(), encoding="utf-8") as f:
-                roh = f.read()
-        except FileNotFoundError:
-            return {}
-        except OSError as e:                         # gesperrt (Freigabeverletzung) – gleich noch einmal
-            fehler = e
-            time.sleep(LESEN_PAUSE_S)
-            continue
-        try:
-            d = json.loads(roh) if roh.strip() else None
-        except ValueError as e:                      # halb geschrieben? kurz warten, dann gilt es als kaputt
-            fehler = e
-            time.sleep(LESEN_PAUSE_S)
-            continue
-        if isinstance(d, dict):
-            return d
-        fehler = ValueError("kein Objekt")
-        time.sleep(LESEN_PAUSE_S)
-    raise ValueError(f"Einstellungsdatei {pfad()} nicht lesbar ({fehler}) – nichts gespeichert, damit keine Einstellung verloren geht")
-
-
 def laden():
     """Alle Werte: aus der Datei, sonst Vorgabe (ungültige Werte in der Datei fallen auf die Vorgabe zurück)."""
     d = _datei()
@@ -367,17 +323,5 @@ def speichern(neu):
             d[k] = FELDER[k][1](v)
         except (ValueError, TypeError) as e:
             raise ValueError(f"{k}: {e}") from None
-    os.makedirs(os.path.dirname(pfad()), exist_ok=True)
-    tmp = f"{pfad()}.{os.getpid()}.neu"             # je Prozess eine eigene Zwischendatei – zwei Schreiber stören sich nicht
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(d, f, ensure_ascii=False, indent=2)
-    import time
-    for versuch in range(LESEN_VERSUCHE):          # liest gerade jemand (Windows), geht das Ersetzen kurz nicht – erneut
-        try:
-            os.replace(tmp, pfad())
-            break
-        except PermissionError:
-            if versuch == LESEN_VERSUCHE - 1:
-                raise
-            time.sleep(LESEN_PAUSE_S)
+    einstellungen_ort.schreiben(d)                  # Paket 2729: Ort der Datei und Ersetzen stehen im gesperrten Modul
     return {k: d[k] for k in neu}

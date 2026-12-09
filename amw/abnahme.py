@@ -89,7 +89,7 @@ GESPERRT = (
     ("amw/pruefung_c.py", "fest", "eigene Prüfung der AMW (Prüfung C)"),
     ("amw/tokenprognose.py", "fest", "Wochenlimit (Startregel 8)"),
     ("amw/db.py", "fest", "Datenbank und Live-Schutz"),
-    ("amw/einstellungen.py", "fest", "Einstellungen dieses PCs (Datenbank-Pfad)"),
+    ("amw/einstellungen_ort.py", "fest", "Einstellungen dieses PCs: Ort der Datei und Datenbank-Pfad (Paket 2729)"),
     ("amw/betrieb.py", "fest", "Läufe, Prüfungen, Merge-OK"),
     ("amw/laufdienst.py", "fest", "Lauf-Schlange"),
     ("amw/laufabbruch.py", "fest", "Lauf-Schlange: tote Läufe abschließen, Ersatz einreihen (A2074)"),
@@ -116,7 +116,7 @@ GESPERRT = (
     # P274 (CCamwTL, Abgleich aller Dateien): Schema, Kanal und Netz, Einrichtung, Prüfkette, Bildschirm, KI-Rechte, Skripte, Server
     ("amw/schema.sql", "fest", "Schema (ändert nur der Mensch)"),
     ("amw/migration_*.sql", "fest", "Schema (ändert nur der Mensch)"),
-    ("amw/workbench.py", "fest", "Oberfläche: Kanal, Token, Zugriff"),
+    ("amw/workbench_zugang.py", "fest", "Oberfläche: Kanal, Token, Zugriff (Paket 2729)"),
     ("amw/abgleich.py", "fest", "Online-Abgleich, TLS"),
     ("amw/einrichtung.py", "fest", "Einrichtung der Agenten-Ordner (Hooks, Startskripte)"),
     ("amw/assistent.py", "fest", "Einrichtung (Startskripte, Leads)"),

@@ -9,19 +9,17 @@ Schreibt ausschließlich über kern (als „Entwickler“).
 """
 import argparse
 import datetime
-import ipaddress
 import json
 import re
 import os
-import secrets
-import socket
 import sys
-import threading
 import time
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from urllib.parse import parse_qs, urlparse
 
 from . import aktionen, anfragezeit, db, einmal, herzschlag, kern, stand
+from . import workbench_zugang
+from .workbench_zugang import Server, heimnetz, host_ok, zugelassen  # noqa: F401 – Paket 2729: Zugang steht dort, die Namen bleiben hier
 from .betrieb import speicher_frei_gb, speicher_grenze
 
 STANDARD_PORT = 8780
@@ -1746,41 +1744,6 @@ def _bereich(kopf, laenge):
     return von, min(bis, laenge - 1)
 
 
-def heimnetz():
-    """Der eingestellte Heimnetz-Bereich (A1643) oder None (aus)."""
-    from . import einstellungen
-    w = einstellungen.wert("heimnetz")
-    return ipaddress.ip_network(w) if w else None
-
-
-def zugelassen(ip, netz):
-    """Darf dieses Gerät die Workbench benutzen? Der PC selbst immer, sonst nur Adressen im Heimnetz (wenn an)."""
-    try:
-        a = ipaddress.ip_address(str(ip).split("%")[0])
-    except ValueError:
-        return False
-    if getattr(a, "ipv4_mapped", None):
-        a = a.ipv4_mapped
-    return a.is_loopback or (netz is not None and a.version == 4 and a in netz)
-
-
-def host_ok(host, port, netz):
-    """Host- bzw. Origin-Angabe: 127.0.0.1/localhost mit diesem Port, im Heimnetz auch eine IP aus dem Bereich – nie ein
-    Name (Schutz gegen DNS-Rebinding: eine fremde Seite, deren Name auf den PC zeigt, kommt nicht durch)."""
-    if host in (f"127.0.0.1:{port}", f"localhost:{port}"):
-        return True
-    if netz is None or not host:
-        return False
-    h, _, p = host.rpartition(":")
-    if p != str(port):
-        return False
-    try:
-        a = ipaddress.ip_address(h)
-    except ValueError:
-        return False
-    return a.version == 4 and a in netz
-
-
 def baue_handler(port, token, netz=None):
     anfragezeit.einhaengen()                          # A2035: externe Aufrufe je Anfrage mitzählen
     from . import __version__
@@ -1879,8 +1842,8 @@ def baue_handler(port, token, netz=None):
                                  grenze=None if weg != "/api/ordner/waehlen" else 1e9)
 
         def _get(self):
-            if not zugelassen(self.client_address[0], netz) or not host_ok(self.headers.get("Host"), port, netz):
-                return self._senden(403, {"fehler": "Host"})
+            if (nein := workbench_zugang.lesen(self, port, netz)):     # Paket 2729: Rechner und Host prüft workbench_zugang
+                return self._senden(*nein)
             u = urlparse(self.path)
             q = parse_qs(u.query)
             if u.path in ("/", "/index.html"):
@@ -1984,29 +1947,9 @@ def baue_handler(port, token, netz=None):
                 return self._senden(500, {"fehler": f"{type(e).__name__}: {e}"})
 
         def _post(self):
-            if not zugelassen(self.client_address[0], netz):  # nicht zugelassener Rechner: ablehnen, ohne etwas zu lesen –
-                return self._senden(403, {"fehler": "nicht erlaubt"})   # er hält so keinen Thread auf (CCamwTL P574)
-            # A2016: Bei zugelassenen Rechnern den Körper vor den übrigen Prüfungen lesen, auch wenn die Antwort „nicht erlaubt“
-            # ist. Kopf und Körper kommen oft getrennt an (http.client und Browser senden sie einzeln); schließt der Server nach
-            # der Antwort, während der Körper noch ungelesen ankommt, setzt Windows die Verbindung zurück, und der Absender
-            # bekommt statt der Antwort WinError 10053 (Gesamtlauf unter Last: test_workbench.test_schreiben_nur_mit_schluessel).
-            try:
-                laenge = min(int(self.headers.get("Content-Length") or 0), 3_000_000)   # Text berichtigen bis 400 000 Zeichen
-            except ValueError:
-                laenge = None
-            roh = self.rfile.read(laenge) if laenge and laenge > 0 else b""
-            herkunft = self.headers.get("Origin")
-            if not host_ok(self.headers.get("Host"), port, netz) \
-                    or (herkunft and not host_ok(herkunft.split("//", 1)[-1], port, netz)):
-                return self._senden(403, {"fehler": "nicht erlaubt"})
-            if self.headers.get("X-AMW-Token") != token:     # meist: Seite stammt von vor einem Neustart der Workbench
-                return self._senden(403, {"fehler": "nicht erlaubt", "neu_laden": True})
-            try:
-                if laenge is None:
-                    raise ValueError("Content-Length")
-                daten = json.loads(roh or b"{}")
-            except ValueError:
-                return self._senden(400, {"fehler": "JSON"})
+            nein, daten = workbench_zugang.schreiben(self, port, token, netz)   # Paket 2729: Rechner, Host/Origin, Schlüssel, Körper
+            if nein:
+                return self._senden(*nein)
             u = urlparse(self.path)
             q = parse_qs(u.query)
             try:
@@ -2039,30 +1982,9 @@ def baue_handler(port, token, netz=None):
     return Handler
 
 
-class Server(ThreadingHTTPServer):
-    """Ohne SO_REUSEADDR: unter Windows ließe es den Port eines anderen Programms mitbenutzen – die Workbench liefe
-    dann still „neben“ einem fremden Server, und der Browser sähe den fremden. Belegter Port → OSError beim Start."""
-    allow_reuse_address = False
-    # A1918: Warteschlange für Verbindungen, die noch nicht angenommen sind. Der Standard (5) reicht nicht: Die Seite lädt
-    # beim Öffnen vieles gleichzeitig (je Projekt, A1889), jede Anfrage ist eine eigene Verbindung (HTTP/1.0). Ist der
-    # Server kurz beschäftigt, nahm Windows die sechste nicht an – im Browser „Failed to fetch“, die Seite blieb leer.
-    request_queue_size = 128
-
-    def server_bind(self):
-        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
-            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
-        super().server_bind()
-
-
 def starten(port=STANDARD_PORT, im_hintergrund=True, netz="einstellung"):
-    """Heimnetz an (A1643): lauscht auf allen Adressen, jede Anfrage prüft zugelassen()/host_ok(); sonst nur 127.0.0.1."""
-    token = secrets.token_urlsafe(24)
-    netz = heimnetz() if netz == "einstellung" else netz
-    srv = Server(("0.0.0.0" if netz else "127.0.0.1", port), baue_handler(port, token, netz))
-    srv.daemon_threads = True
-    if im_hintergrund:
-        threading.Thread(target=srv.serve_forever, name="workbench", daemon=True).start()
-    return srv
+    """Heimnetz an (A1643): lauscht auf allen Adressen, jede Anfrage prüft workbench_zugang; sonst nur 127.0.0.1."""
+    return workbench_zugang.starten(baue_handler, port, im_hintergrund, netz)
 
 
 def main(argv=None):
