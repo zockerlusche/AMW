@@ -48,7 +48,8 @@ class Jetzt(Rundgang):
         self.oeffnen("start", self.JETZT)
         # A2374 (F5430 A): „Jetzt“, Status-Leiste und „Zuletzt“ sind weg – dieselben Fakten stehen im Team und im Herzschlag
         zeile = lambda k: " ".join(self.tab.js(f"document.querySelector('#team [data-k={k}]').innerText").split())   # noqa: E731
-        self.assertIn("Testlauf läuft", zeile("CC2"))                                              # früher „Lauf im Hintergrund“
+        self.assertEqual(self.tab.js("document.querySelector('#team [data-k=CC2] .st .ls-stufe')?.dataset.stufe"), "testet")   # A2707: ein Status – der Chip
+        self.assertNotIn("Testlauf läuft", zeile("CC2"))                                           # früher „Lauf im Hintergrund“, dann Text und Chip
         self.assertNotIn(f"L{self.l}", zeile("CC2"))                                                # A2433: ohne L-Nummer
         self.assertIn("still seit", zeile("CC3"))                       # seit A2316 aus echten Signalen (wie die Team-Seite), der Puls allein zählt nicht
         self.assertIn(f"A{self.a['CC2']}", zeile("CC2"))                                             # jede Zeile mit Paket
