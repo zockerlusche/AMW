@@ -113,7 +113,7 @@ def gesamtlauf_ausnahme(con, pid, aufgabe_id, baum_gleich=None):
             p = con.execute("SELECT sha FROM pruefung WHERE projekt_id = ? AND aufgabe_id = ? AND ergebnis = 'gruen' AND zweig = ?"
                             " AND ergebnis_utc <= ? ORDER BY id DESC LIMIT 1",
                             (pid, aufgabe_id, (ok["text"] if ok else "") or "", r["zeit_utc"])).fetchone() if ok else None
-            return r if p and baum_gleich(p["sha"]) else None
+            return r if p and baum_gleich is not None and baum_gleich(p["sha"]) else None
         if r["art"] == "merge_ok" and r["von"] == "AMW" and baum_gleich is not None:
             uebertragen = True                         # übertragen: weiter zurück, die Ausnahme davor zählt bei gleichem Baum
             continue
