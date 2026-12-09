@@ -373,7 +373,7 @@ class TexteVollstaendig(Grund):
             for art in allgemein:
                 self.assertIn(f"pjw_vb_{art}", t, s)
             for art in set(belege.TEXT) - allgemein:
-                for k in (f"pjw_vb_{art}", f"pjw_vb_{art}1", f"pjw_bg_{art}"):
+                for k in (f"pjw_vb_{art}", f"pjw_vb_{art}1"):                                   # A2721: je Paket steht der Grund im Abschlussbericht (belege.TEXT)
                     self.assertIn(k, t, s)
             for z in ("erfuellt", "nicht_erfuellt", "nicht_pruefbar"):
                 self.assertIn(f"pjw_z_{z}", t, s)
