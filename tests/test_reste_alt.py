@@ -40,7 +40,7 @@ class Reste(unittest.TestCase):
             return db.einfuegen(self.con, "pruefung", projekt_id=self.pid, aufgabe_id=aid, zweig=f"a{aid}", sha="1" * 40, bauer="CC1",
                                 pruefer="TL", angefragt_utc=iso(stunden))
 
-    def grund(self, aid, bezug="Entwickler"):
+    def grund(self, aid, bezug="Monitor: Probe"):            # A2725: einen Grund „Entwickler“ nimmt die AMW nicht mehr an
         with db.schreiben(self.con):
             wartegrund.anlegen(self.con, self.pid, "CC1", aid, bezug)
         return self.con.execute("SELECT max(id) FROM wartegrund WHERE aufgabe_id = ?", (aid,)).fetchone()[0]
@@ -66,11 +66,11 @@ class Reste(unittest.TestCase):
         (nid, kurz, text, status), = self.meldungen()
         self.assertEqual((kurz, status), ("Reste älter als 24 h: 1 Prüfbitte, 1 Wartegrund, 1 Weckruf", "offen"))
         self.assertIn(f"P{p_alt} a{self.offen}@11111111 · CC1 → TL · A{self.offen} · seit", text)
-        self.assertIn(f"Wartegrund entwickler Entwickler (A{self.alt} fertig) · A{self.alt} · seit {iso(30)[:16].replace('T', ' ')} UTC (30 h)", text)
+        self.assertIn(f"Wartegrund monitor Monitor: Probe (A{self.alt} fertig) · A{self.alt} · seit {iso(30)[:16].replace('T', ' ')} UTC (30 h)", text)
         self.assertIn(f"#{n_alt} an CC1: A{self.alt}: etwas zu tun (A{self.alt} fertig)", text)
         for nicht in (f"P{p_neu} ", f"W{w_frisch}", f"#{n_frisch} ", f"#{n_offen} "):                 # Anlass offen oder jünger
             self.assertNotIn(nicht, text)
-        self.assertNotIn(f"Entwickler (A{self.offen}", text)
+        self.assertNotIn(f"Monitor: Probe (A{self.offen}", text)
 
     def test_kein_doppel_auch_nicht_altbestand_aus_a2169(self):
         p1, p2 = self.bitte(self.offen, 30), self.bitte(self.offen, 26)
