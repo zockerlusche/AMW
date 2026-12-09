@@ -333,6 +333,6 @@ def code_online_fehler(con, wer, name):
     from . import benutzer
     b = benutzer.finden(con, name)
     ok, grund = benutzer.darf_verwalten(con, wer, name, freischalten=True) if b else (False, f"Benutzer {name} gibt es nicht")
-    if ok and b["gesperrt"]:
+    if ok and b and b["gesperrt"]:
         ok, grund = False, f"{name} ist gesperrt"
     return None if ok else grund
