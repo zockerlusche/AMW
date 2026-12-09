@@ -42,10 +42,14 @@ class Zustand(daten_test.Grund):
         self.assertEqual((z["art"], z["fragen"]), ("wartet", 1))
         self.assertEqual(self.art(self.b), "arbeitet")                         # die Frage gehört nicht zum anderen Projekt
 
-    def test_fertig_gebaut(self):
+    def test_fertig_gebaut_wie_der_schritt_abschluss(self):
         a = self.paket("Bauen", agent="CC1", bogen=self.m)
         self.setzen(a, status="fertig", beleg="abc1234")
-        self.assertEqual(self.art(), "fertig")
+        from amw import abschlusslage
+        with mock.patch.object(abschlusslage, "lage", return_value="abnehmbar"):
+            self.assertEqual(self.art(), "fertig")                             # im Abschluss abnehmbar: wartet auf deine Abnahme
+        with mock.patch.object(abschlusslage, "lage", return_value="fehler"), mock.patch.object(abschlusslage, "bei_mensch", return_value=False):
+            self.assertNotEqual(self.art(), "fertig")                          # liegt beim Lead: nicht „wartet auf deine Abnahme“
 
     def test_ziel_erreicht_mit_zurueckgestellten(self):
         a, z = self.paket("Bauen", agent="CC1", bogen=self.m), self.paket("Später", agent="CC1")
@@ -53,9 +57,7 @@ class Zustand(daten_test.Grund):
         self.setzen(z, status="wartet", einstufung="geparkt")
         with db.schreiben(self.con):
             self.con.execute("UPDATE bogen SET status = 'fertig', fertig_utc = ? WHERE id = ?", (db.jetzt(), self.m))
-        self.assertEqual(self.art(), "fertig")                                 # Befund P1755: fertig, aber nicht abgenommen (wie M17/M26)
-        self.abnehmen(self.m)
-        r = projektzustand.zustand(self.con, self.pid)
+        r = projektzustand.zustand(self.con, self.pid)                         # Befund P1759: alter fertiger Meilenstein ohne Ereignis → erreicht
         self.assertEqual((r["art"], r["zurueckgestellt"]), ("erreicht", 1))
         p = self.paket("Neu im Pool", agent="CC1")
         self.setzen(p, status="wartet", einstufung="pool")
