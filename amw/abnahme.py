@@ -90,7 +90,7 @@ GESPERRT = (
     ("amw/tokenprognose.py", "fest", "Wochenlimit (Startregel 8)"),
     ("amw/db.py", "fest", "Datenbank und Live-Schutz"),
     ("amw/einstellungen_ort.py", "fest", "Einstellungen dieses PCs: Ort der Datei und Datenbank-Pfad (Paket 2729)"),
-    ("amw/betrieb.py", "fest", "Läufe, Prüfungen, Merge-OK"),
+    ("amw/betrieb_kette.py", "fest", "Merge-Reihe, Auslieferung: Merge-OK, Abnahme-Kette, fremde A-Nummern (Paket 2728)"),
     ("amw/laufdienst.py", "fest", "Lauf-Schlange"),
     ("amw/laufabbruch.py", "fest", "Lauf-Schlange: tote Läufe abschließen, Ersatz einreihen (A2074)"),
     ("amw/work_aufraeumen.py", "fest", "Entfernt Arbeitsordner fertiger Pakete (git worktree remove, A2376)"),
