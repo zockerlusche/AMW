@@ -178,7 +178,7 @@ class Seite(test_a2088_abschluss.Seite):
 
     def test_vorbehalt_ueber_dem_knopf_mit_rueckfrage(self):
         z = self.ziel()
-        self.assertEqual(self.tab.js(f"{z}.querySelector('summary').innerText"), "„Fertig, wenn“ erfüllt – Anmeldung und Sicherung sind für die Vorführung da")
+        self.assertEqual(self.tab.js(f"{z}.querySelector('summary').innerText"), "„Fertig, wenn“ erfüllt")   # A2721: Beleg-Satz im Abschlussbericht
         self.assertFalse(self.tab.js(f"{z}.open"))
         self.tab.js(f"{z}.querySelector('summary').click()")
         self.assertEqual(self.tab.js(f"{z}.querySelector('.pjw-zielsatz').innerText"), "Vorführung beim Menschen")
@@ -204,4 +204,4 @@ class SeiteNichtPruefbar(Seite):
         z = self.ziel()
         self.assertEqual(self.tab.js(f"{z}.querySelector('summary').innerText"), "„Fertig, wenn“ nicht prüfbar – der Beleg dafür fehlt")
         self.tab.js(f"{z}.querySelector('summary').click()")
-        self.assertIn("Der Prüfer sagt: der Bericht des Leads", self.tab.js(f"{z}.innerText"))
+        self.assertNotIn("Der Prüfer sagt", self.tab.js(f"{z}.innerText"))                    # A2721: der Satz des Prüfers steht im Abschlussbericht

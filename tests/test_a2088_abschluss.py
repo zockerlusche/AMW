@@ -422,7 +422,7 @@ class Seite(Rundgang):
 
     def test_vorbehalt_ueber_dem_knopf_mit_rueckfrage(self):
         text = self.auf()
-        for teil in ("erfüllt – app/login.py, Funktion login", "ohne Gesamttest", "1 Paket: Commit gefunden, liegt aber nicht auf main", "Der Ausfall des Firmenkontos"):
+        for teil in ("erfüllt", "ohne Gesamttest", "1 Paket: Commit gefunden, liegt aber nicht auf main", "Der Ausfall des Firmenkontos"):
             self.assertIn(teil, text)
         self.assertEqual(text.count("ohne Gesamttest"), 1)                                   # A2573: Wert statt Satz
         self.assertFalse(self.tab.js("document.querySelector('.pjw-vorbehalte').classList.contains('ruhig')"))
@@ -432,8 +432,7 @@ class Seite(Rundgang):
         self.tab.js(f"{knopf}.click()")
         self.assertIn("Der Ausfall des Firmenkontos", self.rueckfrage(False))
         self.assertEqual(self.con.execute("SELECT status FROM bogen WHERE id = ?", (self.m,)).fetchone()[0], "aktiv")      # Nein gesagt: nichts geschieht
-        self.tab.js("document.querySelector('.pjw-beleg summary').click()")
-        self.assertIn("app/login.py", self.tab.js("document.querySelector('.pjw-beleg[open] .pjw-beleg-paket').innerText"))
+        self.assertNotIn("app/login.py", text)                                              # A2721: Dateien nur im Abschlussbericht
         self.tab.js(f"{knopf}.click()")
         self.rueckfrage(True)
         self.warten_db("SELECT status = 'fertig' FROM bogen WHERE id = ?")
