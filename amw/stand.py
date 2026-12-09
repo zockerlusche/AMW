@@ -32,6 +32,12 @@ from . import db
 ZEITKLASSEN = ("fest", "minute", "abruf")
 QUELLEN = ("stand", "gerechnet", "frisch")
 RUHE_S = 10                                    # höchstens so oft je Ansicht neu rechnen, solange sich nur „irgendwas“ ändert
+# A2732 (Bericht D3673): diese Ansichten rechnet nur der Hintergrund-Takt (vorrechnen_runde) – ein Abruf liefert immer den letzten
+# fertigen Eintrag und rechnet nie selbst (nur, wenn es noch keinen gibt, und nach einer eigenen Handlung der Seite wie bisher).
+# Mit Ruhe 0 (AMW_STAND_RUHE_S=0, nur Tests: schreiben und sofort lesen) rechnet der Abruf wie bisher.
+VORRECHNEN = frozenset({"projekte", "start", "projektweg", "betrieb"})
+GEFRAGT_S = 600                                # so lange nach dem letzten Abruf hält der Takt ein Paar (Projekt, Ansicht) frisch
+VORRECHNEN_S = 1.0                             # so oft sieht der Takt nach (je Paar eine Fassungs-Abfrage, gerechnet wird nur bei Änderung)
 
 # ansicht -> {name: Baustein}; Reihenfolge der Anmeldung = Reihenfolge der Schlüssel
 BAUSTEINE: dict[str, dict[str, "Baustein"]] = {}
@@ -102,6 +108,7 @@ _schloesser: dict[tuple, threading.Lock] = {}
 # A2156: solange der Strom eine Ansicht frisch hält, lesen Leser mit seiner Ruhe (sonst rechnete der Abruf der Seite nach dem Takt das
 # gerade Gerechnete noch einmal). (Projekt, Ansicht) -> Sekunden; setzt und räumt amw/strom.py.
 ruhe_vorgabe: dict[tuple, float] = {}
+_gefragt: dict[tuple, float] = {}              # A2732: (Projekt, Ansicht) -> Zeit des letzten Abrufs einer vorgerechneten Ansicht
 _wache: Optional[sqlite3.Connection] = None
 _wache_pfad: Optional[str] = None
 
@@ -133,6 +140,7 @@ def leeren() -> None:
     with _schloss:
         _speicher.clear()
         _teile.clear()
+        _gefragt.clear()
         _schloesser.clear()
         ruhe_vorgabe.clear()
         if _wache is not None:
@@ -286,6 +294,11 @@ def _eintrag(pid, ansicht, klasse, bausteine, warten=False, ruhe_s=None) -> tupl
 
     def frisch(x):                                                # neuer: seit Beginn der geliehenen Rechnung schon frisch gerechnet
         return x.fassung == fassung or (geliehen is not None and wache and x.fassung > fassung)
+    if ansicht in VORRECHNEN and not warten and _ruhe_s() > 0:   # Ruhe 0 nur in Tests (abschotten): schreiben und sofort lesen
+        with _schloss:
+            _gefragt[(pid, ansicht)] = time.time()
+        if e is not None and e.handlung == h:                     # A2732: nie im Abruf rechnen – den rechnet der Takt
+            return e, "stand", not (frisch(e) and e.minute == minute)
     if e is not None and frisch(e) and e.minute == minute and e.handlung == h:
         return e, "stand", False
     if e is not None and e.handlung == h:
@@ -358,6 +371,49 @@ def auffrischen(pid, ansicht: str, ruhe_s=None) -> Optional[tuple[int, str]]:
             e, _, _ = _eintrag(pid, ansicht, klasse, bs, warten=True, ruhe_s=ruhe_s)
             nr, merkmale = max(nr, e.nr), merkmale + [e.merkmal]
     return nr, "|".join(merkmale)
+
+
+def vorrechnen_runde() -> int:
+    """A2732: eine Runde des Hintergrund-Takts – jede vorgerechnete Ansicht, die in den letzten GEFRAGT_S abgerufen wurde, auf den
+    neuesten Stand bringen (gerechnet wird nur, wenn sich die Datenbank geändert hat, höchstens alle RUHE_S, bei neuer Minute oder nach
+    einer eigenen Handlung). Rückgabe: Zahl der Paare, die geprüft wurden."""
+    jetzt = time.time()
+    with _schloss:
+        for k in [k for k, t in _gefragt.items() if jetzt - t > GEFRAGT_S]:
+            del _gefragt[k]
+        paare = list(_gefragt)
+    for pid, ansicht in paare:
+        try:
+            auffrischen(pid, ansicht)
+        except LookupError:                                       # Ansicht nicht (mehr) angemeldet
+            with _schloss:
+                _gefragt.pop((pid, ansicht), None)
+        except Exception:                                         # noqa: BLE001 – ein Baustein darf den Takt nie anhalten
+            import logging
+            logging.getLogger("amw.stand").exception("Vorrechnen %s in Projekt %s", ansicht, pid)
+    return len(paare)
+
+
+_vorrechnen_faden: Optional[threading.Thread] = None
+
+
+def vorrechnen_starten() -> None:
+    """A2732: den Hintergrund-Takt starten (einmal je Dienst; der Dienst ruft es beim Start)."""
+    global _vorrechnen_faden
+    with _schloss:
+        if _vorrechnen_faden is not None and _vorrechnen_faden.is_alive():
+            return
+
+        def lauf():
+            while True:
+                try:
+                    if an():
+                        vorrechnen_runde()
+                except Exception:                                 # noqa: BLE001
+                    pass
+                time.sleep(VORRECHNEN_S)
+        _vorrechnen_faden = threading.Thread(target=lauf, name="stand-vorrechnen", daemon=True)
+        _vorrechnen_faden.start()
 
 
 def inhalt(pid, ansicht: str) -> dict[str, Any]:

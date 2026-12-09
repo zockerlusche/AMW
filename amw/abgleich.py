@@ -369,7 +369,8 @@ def _tokens_online(d, pid):
 # A2157 (D1834 §6, Umbau 6): Ansichten, die es als fertigen Stand gibt (amw/stand.py), liest die Synchronisierung von dort statt
 # selbst zu rechnen – dieselbe Rechnung wie die Seite am PC. Weg → Ansicht im Stand; was (noch) nicht angemeldet ist, rechnet wie bisher.
 STAND_WEGE = {"/api/start": "start", "/api/leitstand": "leitstand", "/api/leitstand_system": "leitstand_system",
-              "/api/planung": "planung", "/api/projektweg": "projektweg"}
+              "/api/planung": "planung", "/api/projektweg": "projektweg",
+              "/api/projekte": "projekte", "/api/betrieb": "betrieb"}   # A2732: derselbe Stand wie die Seite, keine zweite Rechnung
 _online = {}             # (pid, weg) → (Schlüssel des Stands, gefilterte Fassung) – eigener Schlüssel, nie der PC-Stand selbst
 _online_schloss = threading.Lock()
 _runde = threading.local()   # .veraltet: in dieser Runde kam mindestens eine Ansicht aus einem Eintrag, der älter ist als die Datenbank
@@ -423,6 +424,15 @@ def _aus_dem_stand(con, pid, weg, filtern):
     return aus
 
 
+def _eigener_eintrag(alle_ansichten, uid):
+    """A2732: der Eintrag des Projekts selbst aus /api/projekte dieser Runde (uid, name, farbe, fragen, agenten, halt, für dich) –
+    None, wenn die Projektliste fehlt oder ihn nicht enthält; dann rechnet der Aufrufer wie bisher."""
+    for x in (alle_ansichten.get("/api/projekte") or {}).get("projekte") or []:
+        if x.get("uid") == uid and not x.get("fern"):
+            return x
+    return None
+
+
 def online_leeren():
     """Gefilterte Fassungen vergessen (Tests, Wechsel der Datenbank) – stand.leeren() leert den PC-Stand."""
     with _online_schloss:
@@ -464,7 +474,8 @@ def ansichten(con, pid, speicher=None, fehler=None):
     if stand_an() and _gleiche_db(con):               # A2157: aus dem Stand, gefiltert wie die frische Rechnung
         filter_ = {"/api/start": lambda d: _fremde_ohne_namen(d, pid, con),
                    "/api/leitstand": lambda d: _leitstand_online(d, con, pid),
-                   "/api/leitstand_system": lambda d: _leitstand_system_online(d, pid)}
+                   "/api/leitstand_system": lambda d: _leitstand_system_online(d, pid),
+                   "/api/betrieb": _betrieb_ohne_namen}
         for weg, ansicht in STAND_WEGE.items():
             if weg in bauen and ansicht in stand.BAUSTEINE:
                 bauen[weg] = (lambda w: lambda: _aus_dem_stand(con, pid, w, filter_.get(w)))(weg)
@@ -796,7 +807,8 @@ class Abgleich:
             fassung = stand.fassung()                                     # A2157: vor dem festen Stand – der Stand rechnet auf dieser Verbindung
             with einmal.merken(self.con, schnappschuss=True), stand.leihen(self.con, fassung):   # A2081: alles je Projekt nur einmal
                 alle_ansichten = ansichten(self.con, pid, self.sp, fehler)
-                zahl[uid] = workbench._fuer_dich_zahl(self.con, pid)      # A2181: einmal je Runde und Projekt, im selben Merker wie die Startdaten
+                eigen = _eigener_eintrag(alle_ansichten, uid)             # A2732: aus dem Stand der Projektliste – nicht noch einmal rechnen
+                zahl[uid] = eigen["fuer_dich"] if eigen and "fuer_dich" in eigen else workbench._fuer_dich_zahl(self.con, pid)   # A2181
             runde.append((pid, uid, alle_ansichten, fehler))
         for pid, uid, alle_ansichten, fehler in runde:
             for p in (alle_ansichten.get("/api/projekte") or {}).get("projekte", []):
@@ -812,7 +824,8 @@ class Abgleich:
                 p = _pruef(inhalt)
                 if alle or self.bekannt.get(f"{uid}:{weg}") != p:
                     neu.append((f"{uid}:{weg}", json.dumps(inhalt, ensure_ascii=False), p))
-            e = next(x for x in workbench.daten_projekte(self.con, pid, fuer_dich=False)["projekte"] if x["uid"] == uid)   # A2014: Verzeichnis ohne „für dich“
+            e = (_eigener_eintrag(alle_ansichten, uid)                    # A2732: aus der Projektliste dieser Runde (Stand)
+                 or next(x for x in workbench.daten_projekte(self.con, pid, fuer_dich=False)["projekte"] if x["uid"] == uid))   # A2014
             verzeichnis.append(("INSERT INTO projekt (uid, name, farbe, rechner, gesehen_utc, fragen, agenten, halt) VALUES"
                                 " (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(uid) DO UPDATE SET name = excluded.name, farbe = excluded.farbe,"
                                 " rechner = excluded.rechner, gesehen_utc = excluded.gesehen_utc, fragen = excluded.fragen,"

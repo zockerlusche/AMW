@@ -680,6 +680,8 @@ stand.baustein("planung", "daten", zeit="minute", teil=True)(lambda con, pid: da
 stand.baustein("projektweg", "daten", zeit="minute", teil=True)(lambda con, pid: daten_projektweg(con, pid))
 # A2528: die Projektliste rechnete „Für dich“ je Projekt bei jedem Abruf neu (4–8 s, L6055) – jetzt einmal je Änderung, wie oben.
 stand.baustein("projekte", "daten", zeit="minute", teil=True)(lambda con, pid: daten_projekte(con, pid))
+# A2732 (Bericht D3673): /api/betrieb rechnete je Abruf (allein 2,8 s) – jetzt aus dem Stand, vom Hintergrund-Takt gerechnet.
+stand.baustein("betrieb", "daten", zeit="minute", teil=True)(lambda con, pid: daten_betrieb(con, pid))
 
 
 def _projekte_aus_dem_stand(con, pid):
@@ -1902,7 +1904,7 @@ def baue_handler(port, token, netz=None):
                     "/api/aufgabe": lambda c, p: daten_aufgabe(c, p, q.get("id", ["0"])[0] or 0),
                     "/api/wissen": lambda c, p: daten_wissen(c, p, q),
                     "/api/suche": lambda c, p: daten_suche(c, p, q),
-                    "/api/betrieb": lambda c, p: daten_betrieb(c, p),
+                    "/api/betrieb": lambda c, p: {k: v for k, v in stand.lesen(c, p, "betrieb").items() if k != "_stand"},   # A2732
                     "/api/verbrauch/anlass": lambda c, p: daten_anlass(c, p, q),
                     "/api/verbrauch/tokens": lambda c, p: daten_tokens(c, p, q),     # A2240
                     "/api/releases": lambda c, p: daten_releases(c, p),
@@ -1997,6 +1999,7 @@ def baue_handler(port, token, netz=None):
 
 def starten(port=STANDARD_PORT, im_hintergrund=True, netz="einstellung"):
     """Heimnetz an (A1643): lauscht auf allen Adressen, jede Anfrage prüft workbench_zugang; sonst nur 127.0.0.1."""
+    stand.vorrechnen_starten()                       # A2732: projekte, start, projektweg, betrieb rechnet der Hintergrund-Takt
     return workbench_zugang.starten(baue_handler, port, im_hintergrund, netz)
 
 
