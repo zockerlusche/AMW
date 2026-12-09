@@ -12,8 +12,9 @@ from amw import abnahme, einstellungen, workbench
 
 def _erste_aufrufe(funktion):
     """Die Namen der Aufrufe in der ersten Anweisung einer Methode (z. B. workbench_zugang.schreiben)."""
-    baum = ast.parse(textwrap.dedent(inspect.getsource(funktion)))
-    erste = baum.body[0].body[0]
+    kopf = ast.parse(textwrap.dedent(inspect.getsource(funktion))).body[0]
+    assert isinstance(kopf, ast.FunctionDef)
+    erste = kopf.body[0]
     namen = []
     for n in ast.walk(erste):
         if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and isinstance(n.func.value, ast.Name):
