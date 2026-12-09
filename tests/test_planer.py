@@ -154,10 +154,10 @@ class GesperrtWirdAgent(Grund):
         return d
 
     def test_umgestellt_mit_grund_und_im_entwurf_sichtbar(self):
-        e = planer.pruefen(self.plan("amw/dienst.py, amw/betrieb.py, amw/buendel.py, amw/zurueckrollen.py, tests/test_kern.py"), self.con, self.pid)
+        e = planer.pruefen(self.plan("amw/dienst.py, amw/betrieb_kette.py, amw/buendel.py, amw/zurueckrollen.py, tests/test_kern.py"), self.con, self.pid)
         p2 = e["pakete"][1]
         self.assertEqual(p2["ausfuehrung"], "agent")
-        self.assertEqual(p2["interaktiv_grund"], "gesperrter Bereich: amw/dienst.py, amw/betrieb.py, amw/buendel.py (+1)"
+        self.assertEqual(p2["interaktiv_grund"], "gesperrter Bereich: amw/dienst.py, amw/betrieb_kette.py, amw/buendel.py (+1)"
                                                  " – von der AMW auf agent umgestellt")
         planer.entwurf_eintragen(self.con, self.pid, self.tid, 1, e)
         text = planer.zusammenfassung((planer.letzter_entwurf(self.con, self.pid, self.tid) or {}).get("entwurf") or {})
