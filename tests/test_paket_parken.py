@@ -148,13 +148,14 @@ class Fenster(Lage, Rundgang):
         # A2594: der Projektweg klappt nur den Schritt auf, der dran ist – das Paket über die Suche öffnen wie der Mensch
         self.stabil("document.querySelector('.pjw-baum')")
         self.tab.js(f"{{ const f = document.querySelector('.pjw-suche'); f.elements.a.value = 'A{self.a}'; f.requestSubmit(); }} true")
-        self.warten(f"document.querySelector('.pjw-paket.gesucht[data-paket=\"{self.a}\"]')", 10)
-        self.assertTrue(self.tab.js(f"document.querySelector('.pjw-paket[data-paket=\"{self.a}\"]').classList.contains('geparkt')"))
-        self.assertFalse(self.tab.js(f"document.querySelector('.pjw-paket[data-paket=\"{self.b}\"]').classList.contains('geparkt')"))
-        self.tab.js(f"document.querySelector('.pjw-paket[data-paket=\"{self.a}\"]').click()")
+        # A2731: das geparkte Paket steht unter „Zurückgestellt“ seines Schritts – die Suche öffnet die Gruppe und markiert die Zeile
+        zeile = f"document.querySelector('.pjw-zurueckgestellt[open] .pjw-zg-zeile.gesucht[data-ding=\"A{self.a}\"]')"
+        self.warten(zeile, 10)
+        self.assertFalse(self.tab.js(f"!!document.querySelector('.pjw-zg-zeile[data-ding=\"A{self.b}\"]')"))   # das andere ist nicht geparkt
+        self.tab.js(f"{zeile}.querySelector('a.verweis').click()")
         self.warten("document.querySelector('#pjw-fenster [data-eg=fortsetzen]')")
         self.tippen("#pjw-fenster [data-eg=fortsetzen]")
-        self.warten(f"document.querySelector('.pjw-paket[data-paket=\"{self.a}\"]') && !document.querySelector('.pjw-paket[data-paket=\"{self.a}\"]').classList.contains('geparkt')")
+        self.warten(f"!document.querySelector('.pjw-zg-zeile[data-ding=\"A{self.a}\"]')")
         self.assertEqual(self.einstufung(self.a), "aktiv")
 
     def test_bilder(self):
