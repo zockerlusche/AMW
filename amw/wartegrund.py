@@ -614,7 +614,11 @@ def _melden(con, pid, a, durch):
                             (pid, a["agent"], a["id"], a["rang"], a["rang"], a["id"])).fetchone()
         lauf = con.execute("SELECT id FROM aufgabe WHERE projekt_id = ? AND agent = ? AND status = 'laeuft' AND id != ? LIMIT 1",
                            (pid, a["agent"], a["id"])).fetchone()
-        if lauf:                                       # eins nach dem anderen: erst das laufende Stück abschließen
+        sofort = lauf and kern.merkmale(con, pid).get(a["id"], {}).get("prio") == "sofort"
+        if sofort:                                     # A2741 (F5578 A): Prio sofort hat der Mensch schon entschieden – keine zweite Frage
+            weiter = (f"alle Gründe erledigt – zuerst dieses (Prio sofort) – das laufende A{lauf['id']} mit"
+                      f" amw aufgabe wartet {lauf['id']} --auf A{a['id']} beiseite")
+        elif lauf:                                     # eins nach dem anderen: erst das laufende Stück abschließen
             weiter = f"alle Gründe erledigt – als Nächstes dran, sobald A{lauf['id']} fertig ist"
         elif p and unten:
             weiter += f" (Pos {p[1]} deiner Liste)"
