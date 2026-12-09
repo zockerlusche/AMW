@@ -2530,6 +2530,8 @@
   "pjw_a_alt_code": "Check from before this version: the evidence was not checked, the checker did not see the code.",
   "pjw_a_alt_fertig_wenn": "Check from before this version: “done when” was not judged.",
   "pjw_selbst": "Decide yourself anyway ›",
+  "pjw_l_nacht": "Full test tonight",
+  "pjw_lw_nacht": "waiting for the nightly full test – the full test comes with it, nothing for you to do",
   "pjw_lw_grenze": "waiting for the planners' new daily budget – the check then starts by itself, nothing for you to do",
   "pjw_lw_fehlt": "waiting for the lead: they run the check – nothing for you to do",
   "pjw_lw_fehler": "waiting for the lead: the check stopped, they restart it – nothing for you to do",

@@ -2530,6 +2530,8 @@
   "pjw_a_alt_code": "Prüfung von vor dieser Version: Die Belege sind nicht geprüft, der Prüfer sah den Code nicht.",
   "pjw_a_alt_fertig_wenn": "Prüfung von vor dieser Version: „Fertig, wenn“ ist nicht beurteilt.",
   "pjw_selbst": "Trotzdem selbst entscheiden ›",
+  "pjw_l_nacht": "Gesamttest heute Nacht",
+  "pjw_lw_nacht": "wartet auf den Nacht-Volltest – der Gesamttest kommt mit ihm, für dich nichts zu tun",
   "pjw_lw_grenze": "wartet auf das neue Tagesbudget der Planer – die Prüfung startet dann von selbst, für dich nichts zu tun",
   "pjw_lw_fehlt": "wartet auf den Lead: er lässt die Prüfung laufen – für dich nichts zu tun",
   "pjw_lw_fehler": "wartet auf den Lead: die Prüfung brach ab, er startet sie neu – für dich nichts zu tun",
