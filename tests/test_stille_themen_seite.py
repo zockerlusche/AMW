@@ -32,7 +32,7 @@ class Seite(Rundgang):
         tt = {t["id"]: t for t in themen.liste(self.con, self.pid)}
         e = planer.letzter_entwurf(self.con, self.pid, self.t["Plan wartet"])
         planer._plan_frage(self.con, self.pid, tt[self.t["Plan wartet"]], e)
-        planer._still_frage(self.con, self.pid, tt[self.t["Noch kein Plan"]], 1, "Planer ist aus (themen_planer=aus)")
+        planer._still_frage(self.con, self.pid, tt[self.t["Noch kein Plan"]], 1, "der Planer ist für dieses Projekt ausgeschaltet")
 
     def test_schritt_1_zeigt_den_plan_zustand(self):
         self.groesse("pc")

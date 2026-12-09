@@ -1280,13 +1280,13 @@ def stille_themen(con, pid, jetzt=None):
         if any(x.get("fassung") == fassung for x in _angestossen(con, pid, tid)):     # lief schon für diese Fassung
             if not (e and e.get("fehler") and e.get("fassung") == fassung):
                 continue
-            grund = f"Planer-Fehler: {e['fehler']}"
+            grund = f"der Planer ist mit einem Fehler abgebrochen: {e['fehler']}"
         elif not s.get("frei_utc") or jetzt - db.utc_sek(s["frei_utc"]) < STILL_MIN * 60:
             continue
         elif einstellung(con, pid) == "aus":
-            grund = "Planer ist aus (themen_planer=aus)"
+            grund = "der Planer ist für dieses Projekt ausgeschaltet"   # Klartext an den Menschen (TH156 Regel 1)
         elif kern.projekt_wahl(con, pid, "plan_automatik") == "aus":
-            grund = "Plan-Automatik ist aus"
+            grund = "die Plan-Automatik ist für dieses Projekt ausgeschaltet"
         else:
             r = anstossen(con, pid, tid, fassung, von="AMW")
             if not r or "angestoßen" in r or "Tagesgrenze" in r:   # gestartet, Tagesgrenze (eigene Frage, A2530) oder abgeschaltet
