@@ -28,7 +28,7 @@ class Erreicht(Rundgang):
         self.assertEqual(self.tab.js("document.querySelector('.ls-amw .ls-ziel').textContent.trim()"), "✓ Ziel erreicht1 zurückgestellt")
         self.tab.js("document.querySelector('.ls-amw .ls-info').click()")
         self.warten("document.querySelector('.dialog .ls-stat-gruppe')")
-        text = self.tab.js("document.querySelector('.dialog').innerText")
+        text = self.tab.js("document.querySelector('.dialog').textContent")
         for teil in ("Projekt-Statistik", "Umfang", "Pakete", "längstes Paket"):
             self.assertIn(teil, text)
         self.assertNotIn("Kosten", text)                                      # keine Kosten erfasst: keine Gruppe
@@ -50,7 +50,8 @@ class Wartet(Rundgang):
     def test_wartet_auf_dich_fuehrt_nach_fuer_dich(self):
         self.groesse("handy")
         self.oeffnen("start", KARTE)
-        self.assertEqual(self.tab.js("document.querySelector('.ls-amw .ls-ziel').textContent.trim()"), "Wartet auf dich · 1 Frage(n)")
+        n = self.con.execute("SELECT count(*) FROM frage WHERE an = 'entwickler' AND status = 'offen'").fetchone()[0]
+        self.assertEqual(self.tab.js("document.querySelector('.ls-amw .ls-ziel').textContent.trim()"), f"Wartet auf dich · {n} Frage(n)")
         self.tab.js("document.querySelector('.ls-amw .ls-z-wartet').click()")
         self.warten("document.querySelector('#fuer-dich')")
 
