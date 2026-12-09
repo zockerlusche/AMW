@@ -49,10 +49,10 @@ class JederWeg(Grund):
     """Je Weg ein Test: Wartegrund des Pakets, Weckruf der AMW und der Wartende (Besitzer anderer Aufgabe) werden aufgeräumt."""
 
     def vorbereiten(self):
-        kern.aufgabe_status(self.con, self.pid, "CC1", self.aid, "wartet", auf="Entwickler")
+        kern.aufgabe_status(self.con, self.pid, "CC1", self.aid, "wartet", auf="Monitor: Probe")
         nid = self.weckruf("Rückfrage zum Speichern", aufgabe_id=self.aid)
         kern.aufgabe_status(self.con, self.pid, "CC1", self.andere, "wartet", auf=f"A{self.aid}")
-        self.assertEqual(self.grund_offen(self.aid), ["Entwickler"])
+        self.assertEqual(self.grund_offen(self.aid), ["Monitor: Probe"])
         self.assertTrue(self.offen(nid))
         return nid
 
@@ -104,10 +104,10 @@ class JederWeg(Grund):
     def test_nur_das_eigene_paket(self):
         """Ein Weckruf und Wartegrund zu einer anderen Aufgabe bleiben offen."""
         fremd = self.weckruf("Rückfrage zum anderen", aufgabe_id=self.andere)
-        kern.aufgabe_status(self.con, self.pid, "CC1", self.andere, "wartet", auf="Entwickler")
+        kern.aufgabe_status(self.con, self.pid, "CC1", self.andere, "wartet", auf="Monitor: Probe")
         self.fertig(self.aid)
         self.assertTrue(self.offen(fremd))
-        self.assertEqual(self.grund_offen(self.andere), ["Entwickler"])
+        self.assertEqual(self.grund_offen(self.andere), ["Monitor: Probe"])
 
 
 class Sammel(Grund):

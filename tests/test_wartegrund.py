@@ -14,6 +14,19 @@ def utc(sek):
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(sek))
 
 
+def frage_an_menschen(con, pid, aid, von="TL", kurz="Am Gerät bestätigt?"):
+    """A2725 (F5561 A): auf den Menschen wartet eine Aufgabe nur über eine Frage – den Grund F… setzt frage_neu selbst."""
+    return kern.frage_neu(con, pid, von, "entwickler", kurz, [("A", "ja"), ("B", "nein")], "A", "weil", geprueft="keine Treffer",
+                          aufgabe_id=aid)
+
+
+def altfall_entwickler(con, pid, aid, von="TL"):
+    """A2725: ein alter Grund „Entwickler“ von vor F5561 (in der Datenbank gibt es sie noch) – neu anlegen geht auf keinem Weg mehr.
+    In einer Schreib-Transaktion aufrufen."""
+    db.einfuegen(con, "wartegrund", projekt_id=pid, aufgabe_id=aid, art="entwickler", bezug="Entwickler", angelegt_utc=db.jetzt(),
+                 angelegt_von=von)
+
+
 class Grund(unittest.TestCase):
     def setUp(self):
         self.ordner = tempfile.TemporaryDirectory()
@@ -68,11 +81,11 @@ class Verweise(Grund):
     def test_verweise_lesen(self):
         f = self.frage()
         a2 = kern.aufgabe_neu(self.con, self.pid, "TL", "Vorarbeit", agent="CC2")
-        kern.aufgabe_status(self.con, self.pid, "CC1", self.a, "wartet", auf=f"F{f}, a{a2}; CC2,entwickler,Monitor: Fensterlauf")
+        kern.aufgabe_status(self.con, self.pid, "CC1", self.a, "wartet", auf=f"F{f}, a{a2}; CC2,Monitor: Fensterlauf")   # A2725: ohne Entwickler
         self.assertEqual([g["bezug"] for g in wartegrund.offene(self.con, self.a)],
-                         [f"F{f}", f"A{a2}", "CC2", "Entwickler", "Monitor: Fensterlauf"])
+                         [f"F{f}", f"A{a2}", "CC2", "Monitor: Fensterlauf"])
         kern.aufgabe_status(self.con, self.pid, "CC1", self.a, "blockiert", auf="CC2")      # doppelt → nicht noch einmal
-        self.assertEqual(len(wartegrund.offene(self.con, self.a)), 5)
+        self.assertEqual(len(wartegrund.offene(self.con, self.a)), 4)
 
     def test_neue_aufgabe_braucht_keinen_grund_start_schliesst_gruende(self):
         a2 = kern.aufgabe_neu(self.con, self.pid, "TL", "Neu", agent="CC1")
@@ -108,29 +121,27 @@ class Wecken(Grund):
         a2 = kern.aufgabe_neu(self.con, self.pid, "TL", "Vorarbeit", agent="CC2")
         lid = betrieb.lauf_start(self.con, self.pid, "CC3", "Build", speicher_frei=20)
         f = self.frage()
-        kern.aufgabe_status(self.con, self.pid, "CC1", self.a, "wartet", auf=f"A{a2},L{lid},CC3,Chris")
+        kern.aufgabe_status(self.con, self.pid, "CC1", self.a, "wartet", auf=f"A{a2},L{lid},CC3,F{f}")   # A2725: der Mensch nur über F…
         kern.aufgabe_status(self.con, self.pid, "CC2", a2, "fertig", beleg="abc123")
         betrieb.lauf_ende(self.con, self.pid, "CC3", lid, 0)
         kern.posten(self.con, self.pid, "CC3", "TL", "info", "fremde Aufgabe")            # ohne --aufgabe: zählt nicht
         self.assertIn("CC3", [g["bezug"] for g in wartegrund.offene(self.con, self.a)])
         kern.posten(self.con, self.pid, "CC3", "CC1", "antwort", "erledigt", aufgabe_id=self.a)
-        self.assertEqual([g["bezug"] for g in wartegrund.offene(self.con, self.a)], ["Entwickler"])
-        with db.schreiben(self.con):                                    # der Entwickler beantwortet eine Frage dazu
-            self.con.execute("UPDATE frage SET aufgabe_id = ? WHERE id = ?", (self.a, f))
-        kern.frage_antworten(self.con, self.pid, f, "text", "nimm Blau", "seite")
+        self.assertEqual([g["bezug"] for g in wartegrund.offene(self.con, self.a)], [f"F{f}"])
+        kern.frage_antworten(self.con, self.pid, f, "text", "nimm Blau", "seite")      # der Entwickler beantwortet die Frage
         self.assertEqual(wartegrund.offene(self.con, self.a), [])
         post = self.post("CC1")
-        for teil in (f"A{a2} fertig", f"L{lid} zu Ende (rc 0)", "CC3 hat geschrieben", "Chris hat"):
+        for teil in (f"A{a2} fertig", f"L{lid} zu Ende (rc 0)", "CC3 hat geschrieben", f"F{f} beantwortet"):
             self.assertTrue(any(teil in k for k in post), teil)
         self.assertTrue(any("alle Gründe erledigt – weiter: amw aufgabe start" in k for k in post))
 
     def test_von_hand_abhaken(self):
-        kern.aufgabe_status(self.con, self.pid, "CC1", self.a, "wartet", auf="Entwickler,CC2")
-        self.assertEqual(kern.aufgabe_status(self.con, self.pid, "TL", self.a, "wartet", erledigt="Entwickler"), "wartet")
+        kern.aufgabe_status(self.con, self.pid, "CC1", self.a, "wartet", auf="CC3,CC2")
+        self.assertEqual(kern.aufgabe_status(self.con, self.pid, "TL", self.a, "wartet", erledigt="CC3"), "wartet")
         self.assertEqual([g["bezug"] for g in wartegrund.offene(self.con, self.a)], ["CC2"])
-        self.assertTrue(any("Entwickler erledigt (TL)" in k for k in self.post("CC1")))
+        self.assertTrue(any("CC3 erledigt (TL)" in k for k in self.post("CC1")))
         with self.assertRaises(kern.AmwFehler):
-            kern.aufgabe_status(self.con, self.pid, "TL", self.a, "wartet", erledigt="Entwickler")
+            kern.aufgabe_status(self.con, self.pid, "TL", self.a, "wartet", erledigt="CC3")
         with self.assertRaises(kern.AmwFehler):                        # nur Besitzer oder Lead
             kern.aufgabe_status(self.con, self.pid, "CC3", self.a, "wartet", erledigt="CC2")
 
@@ -207,9 +218,9 @@ class Leerlauf(Grund):
 
     def test_alles_wartet_auf_den_entwickler_hoechstens_alle_6h(self):
         f = self.frage()
-        kern.aufgabe_status(self.con, self.pid, "CC1", self.a, "wartet", auf=f"F{f},Entwickler")
+        kern.aufgabe_status(self.con, self.pid, "CC1", self.a, "wartet", auf=f"F{f}")
         self.assertEqual(wartegrund.leerlauf(self.con, self.jetzt), ["Lead: alles wartet auf den Entwickler"])
-        self.assertIn(f"Leerlauf: warten auf Entwickler – CC1 (Entwickler, F{f})", [r["kurz"] for r in kern.offene(self.con, self.pid, "TL")])
+        self.assertIn(f"Leerlauf: warten auf Entwickler – CC1 (F{f})", [r["kurz"] for r in kern.offene(self.con, self.pid, "TL")])
         self.assertEqual(wartegrund.leerlauf(self.con, self.jetzt + 3600), [])
 
 

@@ -43,9 +43,9 @@ class CoSteuert(Grund):
 
     def test_zuteilung_fremde_aufgabe(self):
         aid = kern.aufgabe_neu(self.con, self.eins, kern.ENTWICKLER, "fremd", agent="A")
-        kern.aufgabe_status(self.con, self.eins, "Co", aid, "wartet", wartet_auf="Co stellt zurück", auf="Entwickler")
+        kern.aufgabe_status(self.con, self.eins, "Co", aid, "wartet", wartet_auf="Co stellt zurück", auf="Monitor: Probe")
         with self.assertRaisesRegex(kern.AmwFehler, "gehört A"):
-            kern.aufgabe_status(self.con, self.eins, "B", aid, "wartet", wartet_auf="B darf nicht", auf="Entwickler")
+            kern.aufgabe_status(self.con, self.eins, "B", aid, "wartet", wartet_auf="B darf nicht", auf="Monitor: Probe")
 
     def test_halt_und_herausnehmen(self):
         sid = kern.halt(self.con, self.eins, "Co", "A", "Stopp vom Co")

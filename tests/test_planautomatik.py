@@ -119,7 +119,9 @@ class GitHubMerge(Grund):
     def test_gemergt_und_gruen_setzt_fertig(self):
         self.art("cloud")
         a, rot, geraet = self.aufgabe(), self.aufgabe(titel="CI rot"), self.aufgabe(titel="Am Gerät bestätigen")
-        kern.aufgabe_status(self.con, self.pid, "CC1", geraet, "wartet", auf="Entwickler")
+        from tests.test_wartegrund import frage_an_menschen
+        frage_an_menschen(self.con, self.pid, geraet)                       # A2725: „am Gerät bestätigen“ ist eine Frage (Grund F…)
+        kern.aufgabe_status(self.con, self.pid, "CC1", geraet, "wartet")
         self.prs = [{"number": 12, "title": f"A{a}: Karte neu", "body": f"fertig: A{geraet}", "mergedAt": "2026-11-15T07:00:00Z",
                      "mergeCommit": {"oid": "abcdef1234567"}, "statusCheckRollup": [{"conclusion": "SUCCESS"}, {"state": "SUCCESS"}]},
                     {"number": 13, "title": f"A{rot}: Fix", "body": "", "mergeCommit": {"oid": "1111111"},

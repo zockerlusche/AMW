@@ -5,6 +5,7 @@ import unittest
 
 from amw import arbeitspaket, db, kern, planung, wartegrund
 from tests.test_planung import Grund
+from tests.test_wartegrund import altfall_entwickler
 
 
 class NaechsterOhneP(Grund):
@@ -16,7 +17,7 @@ class NaechsterOhneP(Grund):
         arbeitspaket.setzen(self.con, self.pid, "TL", self.p, art="p", modell="sonnet")
         self.w = self.schritt("wartet auf den Entwickler", bogen_id=b, rang=2)
         with db.schreiben(self.con):
-            wartegrund.anlegen(self.con, self.pid, "TL", self.w, kern.ENTWICKLER)
+            altfall_entwickler(self.con, self.pid, self.w)                       # A2725: ein alter Grund „Entwickler“
         self.f = self.schritt("Fenster-Paket", bogen_id=b, rang=3)
 
     def vorschlag(self, nehmen=False):

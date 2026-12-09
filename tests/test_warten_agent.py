@@ -81,7 +81,9 @@ class WartenAufAgent(unittest.TestCase):
         self.assertEqual(warten_agent.runde(self.con, T0 + 2 * 3600), [])            # B ist startklar → CC1 hat Arbeit
         kern.aufgabe_status(self.con, self.pid, "CC1", b, "start")
         self.assertEqual(warten_agent.runde(self.con, T0 + 2 * 3600), [])            # läuft
-        kern.aufgabe_status(self.con, self.pid, "CC1", b, "wartet", auf="Entwickler")
+        from tests.test_wartegrund import frage_an_menschen
+        frage_an_menschen(self.con, self.pid, b)                                       # A2725: auf den Menschen über eine Frage
+        kern.aufgabe_status(self.con, self.pid, "CC1", b, "wartet")
         self.assertEqual(warten_agent.runde(self.con, T0 + 2 * 3600), [])            # wartet (auch) auf den Menschen
         self.assertEqual(self.post("TL"), [])
 

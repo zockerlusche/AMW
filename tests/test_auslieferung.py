@@ -134,7 +134,9 @@ class Kette(unittest.TestCase):
         betrieb.pruefbitte(self.con, self.pid, "CC1", "TL", "neu", self.sha, "x", geraet)
         betrieb.pruefung_ergebnis(self.con, self.pid, "TL", self.con.execute("SELECT max(id) FROM pruefung").fetchone()[0], "gruen")
         betrieb.freigabe_merge(self.con, self.pid, "TL", geraet)
-        kern.aufgabe_status(self.con, self.pid, "CC1", geraet, "wartet", auf="Entwickler")
+        from tests.test_wartegrund import frage_an_menschen
+        frage_an_menschen(self.con, self.pid, geraet)                       # A2725: „am Gerät bestätigen“ ist eine Frage (Grund F…)
+        kern.aufgabe_status(self.con, self.pid, "CC1", geraet, "wartet")
         self.gesamtlauf()
         self.kette().ausliefern("neu")
         a = self.con.execute("SELECT * FROM aufgabe WHERE id = ?", (self.aid,)).fetchone()

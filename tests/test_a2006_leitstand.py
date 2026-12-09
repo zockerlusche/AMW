@@ -77,7 +77,6 @@ class AlsNaechstes(Grund):
         spaeter = self.paket("Geplanter Meilenstein", "CC1", bogen=geplant)
         ohne = self.paket("Ohne Meilenstein", "CC2")
         fid = kern.frage_neu(self.con, self.pid, "TL", "entwickler", "Welche Farbe?", [("A", "rot")], "A", "weil", geprueft="keine Treffer")
-        wartegrund.anlegen(self.con, self.pid, "TL", mensch, "Entwickler")
         abnahme = kern.frage_neu(self.con, self.pid, "AMW", "entwickler", "Mockup abnehmen?", [("A", "Abnehmen"), ("B", "Ändern")], "A",
                                  "weil", aufgabe_id=mensch, pruefen=False)       # A2420: die Zeile verweist auf die offene Frage
         wartegrund.anlegen(self.con, self.pid, "TL", frage, f"F{fid}")

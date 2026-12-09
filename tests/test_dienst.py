@@ -106,8 +106,9 @@ class Wecker(unittest.TestCase):
         from amw import betrieb, wartegrund
         self.anmelden("CC1")
         aid = kern.aufgabe_neu(self.con, self.pid, "TL", "Heimnetz bauen", agent="CC1")
-        wartegrund.anlegen(self.con, self.pid, "CC1", aid, "Entwickler")
+        from tests.test_wartegrund import altfall_entwickler
         with db.schreiben(self.con):
+            altfall_entwickler(self.con, self.pid, aid, "CC1")                 # A2725: ein alter Grund „Entwickler“
             self.con.execute("UPDATE aufgabe SET status = 'wartet' WHERE id = ?", (aid,))
             lid = db.einfuegen(self.con, "lauf", projekt_id=self.pid, agent="CC1", beschreibung="Gesamtlauf abc", status="fertig", rc=0,
                                angemeldet_utc="2026-01-01T00:00:00Z", start_utc="2026-01-01T00:00:00Z", ende_utc="2099-01-01T00:00:00Z")

@@ -64,9 +64,9 @@ class Endzustand(unittest.TestCase):
         self.assertEqual(self.status(), "fertig")
 
     def test_offene_aufgabe_wechselt_weiter_frei(self):
-        kern.aufgabe_status(self.con, self.pid, "CC1", self.aid, "wartet", auf="Entwickler")
+        kern.aufgabe_status(self.con, self.pid, "CC1", self.aid, "wartet", auf="Monitor: Probe")
         self.assertEqual(self.status(), "wartet")
-        kern.aufgabe_status(self.con, self.pid, "CC1", self.aid, "blockiert", auf="Entwickler")
+        kern.aufgabe_status(self.con, self.pid, "CC1", self.aid, "blockiert", auf="Monitor: Probe")
         self.assertEqual(self.status(), "blockiert")
 
 

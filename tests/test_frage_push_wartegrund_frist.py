@@ -113,8 +113,9 @@ class Besitzer(Grund):
                 self.assertIn(rolle, wartegrund.FRIST_MIN)
         art, bezug = wartegrund.bezug_lesen(self.con, self.pid, "Monitor: Endbewertung")
         self.assertEqual(wartegrund.besitzer(self.con, self.pid, art, bezug, ohne), ("TL", "monitor"))   # ohne Bearbeiter: Lead (L4687)
-        self.warten(",".join(erwartet))                                     # alle zusammen angenommen
-        self.assertEqual(len(wartegrund.offene(self.con, self.a)), len(erwartet))
+        neu = [x for x in erwartet if x != "Entwickler"]                    # A2725: „Entwickler“ liest die AMW noch (Altfälle), nimmt ihn aber nicht mehr an
+        self.warten(",".join(neu))                                          # alle übrigen zusammen angenommen
+        self.assertEqual(len(wartegrund.offene(self.con, self.a)), len(neu))
 
     def test_frage_an_den_lead_gehoert_dem_lead(self):
         fid = kern.frage_neu(self.con, self.pid, "CC1", "tl", "Welcher Zweig?", [("A", "a1")], "A", "weil", pruefen=False)

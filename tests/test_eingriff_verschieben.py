@@ -17,6 +17,7 @@ from unittest import mock
 from amw import (ablauf_api, aktionen, arbeitsliste, arbeitspaket, cli, db, disponent, kern, paket_schieben, planung, reihenfolge, verlauf_quellen,
                  verteilen, waechter, wartegrund, workbench, zeitplan)
 from tests import test_disponent
+from tests.test_wartegrund import altfall_entwickler
 
 MENSCH = kern.ENTWICKLER
 
@@ -267,7 +268,7 @@ class Halten(Grund):
         a, b = self.p_paket("A", "L"), self.p_paket("B")
         self.schieben(b)
         with db.schreiben(self.con):
-            wartegrund.anlegen(self.con, self.pid, "TL", b, "Entwickler")
+            altfall_entwickler(self.con, self.pid, b)                          # A2725: alter Grund „Entwickler“ – nicht startbar
         self.assertEqual(self.reihe()[0], b)                                                         # die Stelle bleibt
         with db.schreiben(self.con):
             self.con.execute("UPDATE paket SET zustand = 'blockiert' WHERE aufgabe_id = ?", (b,))

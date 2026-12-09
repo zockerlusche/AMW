@@ -5,6 +5,7 @@ import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im 
 
 from amw import db, kern, stillstand, ueberwachung
 from tests import test_leitstand_daten as daten_test
+from tests.test_wartegrund import altfall_entwickler
 
 
 class LeerlaufMensch(daten_test.Grund):
@@ -30,7 +31,10 @@ class LeerlaufMensch(daten_test.Grund):
     def test_nur_pakete_mit_frage_an_den_menschen_kein_leerlauf(self):
         f = self.frage()
         a = self.wartet("Farbe", "CC1", f"F{f}")
-        b = self.wartet("Abnahme", "CC2", "Entwickler")
+        b = self.paket("Abnahme", agent="CC2", bogen=self.m)                   # A2725: ein alter Grund „Entwickler“ (neu geht es nicht mehr)
+        with db.schreiben(self.con):
+            altfall_entwickler(self.con, self.pid, b, "CC2")
+            self.con.execute("UPDATE aufgabe SET status = 'wartet' WHERE id = ?", (b,))
         self.assertEqual(self.offen(), [])
         self.assertEqual(ueberwachung.leerlauf(self.con, self.pid), [])
         self.assertFalse(self.leerlauf_erkannt())                             # die Uhr läuft gar nicht erst an
