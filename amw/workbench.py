@@ -1948,8 +1948,8 @@ def baue_handler(port, token, netz=None):
 
         def _post(self):
             nein, daten = workbench_zugang.schreiben(self, port, token, netz)   # Paket 2729: Rechner, Host/Origin, Schlüssel, Körper
-            if nein:
-                return self._senden(*nein)
+            if nein or daten is None:
+                return self._senden(*(nein or (400, {"fehler": "JSON"})))
             u = urlparse(self.path)
             q = parse_qs(u.query)
             try:
