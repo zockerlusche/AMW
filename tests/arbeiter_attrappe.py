@@ -17,7 +17,8 @@ art = wert("--attrappe-art") or os.environ.get("ATTRAPPE_ART", "ok")       # Bef
 auftrag = sys.stdin.read()
 if os.environ.get("ATTRAPPE_UMGEBUNG"):
     with open(os.environ["ATTRAPPE_UMGEBUNG"], "w", encoding="utf-8") as f:
-        json.dump({"umgebung": dict(os.environ), "argv": sys.argv, "auftrag": auftrag, "dateien": sorted(os.listdir("."))}, f)
+        json.dump({"umgebung": dict(os.environ), "argv": sys.argv, "auftrag": auftrag, "dateien": sorted(os.listdir(".")),
+                   "dateien_md": open("dateien.md", encoding="utf-8").read() if os.path.exists("dateien.md") else None}, f)   # A2107
 modell = {"haiku": "claude-haiku-5-5", "opus": "claude-opus-5-5"}.get(wert("--model"), wert("--model"))
 init = {"type": "system", "subtype": "init", "cwd": os.getcwd(), "session_id": "00000000-0000-4000-8000-000000000001",
         "tools": (wert("--tools") or "").split(","), "mcp_servers": [], "model": modell, "permissionMode": wert("--permission-mode"),
