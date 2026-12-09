@@ -9,6 +9,8 @@ Diese Datei entscheidet nur (rein, ohne Datenbank und ohne Prozess); eingehängt
 """
 import re
 
+from . import browsertest
+
 # (Name, Muster). Der Name steht in der Warteschlange als Beschreibung, wenn der Agent keine eigene angibt.
 MUSTER = (
     ("Browser-Tests", r"\b(playwright\s+test|cypress\s+run)\b|-m\s+unittest\b[^|;&]*\btest_bedienung\b(?![\w.]*\.)"),
@@ -19,6 +21,7 @@ MUSTER = (
     ("Web-Abzug", r"\bgit\s+subtree\s+split\b"),
 )
 SCHON_ANGEMELDET = re.compile(r"\blauf\s+(ausfuehren|start|warte)\b")
+CD_VORN = re.compile(r"""^\s*cd\s+(?:/d\s+)?(["']?)([^"'&]+?)\1\s*&&\s*""", re.I)   # A2739: „cd <pfad> && …“ vorn
 VERKETTET = re.compile(r"&&|\|\||[|;<>]")
 
 
@@ -59,9 +62,10 @@ def _ohne_text(befehl):
     return "".join(aus)
 
 
-def erkennen(befehl, eigene=None):
+def erkennen(befehl, eigene=None, ordner=None):
     """Name der Art, wenn der Befehl schwer ist und nicht schon über die Warteschlange läuft – sonst None. A1975: nur was
-    ausgeführt wird, zählt – derselbe Text als Nachricht, Commit-Text oder Datei-Inhalt nicht."""
+    ausgeführt wird, zählt – derselbe Text als Nachricht, Commit-Text oder Datei-Inhalt nicht. A2739: jedes genannte Testmodul mit
+    Browser (browsertest.mit_browser, dieselbe Erkennung wie amw.testlauf) im Ordner des Befehls (ordner, „cd <pfad> &&“)."""
     roh = str(befehl or "")
     befehl = " ".join(roh.split())
     if not befehl or SCHON_ANGEMELDET.search(befehl):
@@ -70,6 +74,11 @@ def erkennen(befehl, eigene=None):
     for name, m in muster(eigene):
         if m.search(ausgefuehrt):
             return name
+    cd = CD_VORN.match(befehl)                                # A2739: „cd "<pfad>" &&“ – der Pfad steht in Anführungszeichen,
+    if cd:                                                    # die _ohne_text wegnimmt; er kommt aus dem Befehl selbst
+        ordner, ausgefuehrt = cd.group(2).strip(), re.sub(r"^\s*cd\s+[^&]*&&\s*", "", ausgefuehrt, count=1, flags=re.I)
+    if browsertest.mit_browser(ausgefuehrt, ordner):          # A2739: alle Seitentests, nicht nur test_bedienung
+        return "Browser-Tests"
     return None
 
 
@@ -111,7 +120,7 @@ def entscheide(eingabe, eigene=None, amw="amw"):
     if not erkennbar(eingabe):
         return None
     befehl = (eingabe.get("tool_input") or {}).get("command")
-    name = erkennen(befehl, eigene)
+    name = erkennen(befehl, eigene, eingabe.get("cwd"))     # A2739: Testmodule im Arbeitsordner der Sitzung
     if not name:
         return None
     grund = (f"{name}: Dieser Befehl ist ein schwerer Lauf und geht über die Warteschlange des Rechners – mehrere Projekte "

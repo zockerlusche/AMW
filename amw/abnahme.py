@@ -155,6 +155,7 @@ GESPERRT = (
     ("*/tox.ini", "fest", "automatisch geladen (Werkzeug-Einstellungen)"),
     ("amw/hook.py", "fest", "Hooks"),
     ("amw/schwer.py", "fest", "Hooks (schwere Befehle)"),
+    ("amw/browsertest.py", "fest", "Hooks (Browser-Tests erkennen, A2739)"),
     ("*.ps1", "fest", "Skripte"),
     ("*.bat", "fest", "Skripte"),
     ("*.cmd", "fest", "Skripte"),

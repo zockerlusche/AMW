@@ -45,13 +45,13 @@ import tempfile
 import time
 import typing
 import unittest
+from .browsertest import BROWSER, IMPORT_TEST, ist_browser   # noqa: F401 – A2739: die eine Erkennung (auch für den Lauf-Hook)
 
 TESTS = "tests"
 WAECHTER = ("test_sperrliste", "test_zeilenenden", "test_hilfen", "test_menue", "test_web_einbetten", "test_a2089_texte", "test_assistent", "test_paket",
             "test_dokumente_pruefen", "test_abschotten")  # A2103: schnell und ohne Browser; je Modul höchstens wenige Sekunden
 # A2701: test_abschotten (Pflicht-Import in jeder Testdatei) gehört dazu – sonst rechnet ihn kein Kurztest und keine Prüfung C
 MUSTER = re.compile(r"^test_\w+\.py$")
-BROWSER = re.compile(r"test_aktualisieren import|tests\.rundgang|from tests import rundgang|\bmsedge\b|--headless")
 DAUER_DATEI = os.path.join(os.environ.get("LOCALAPPDATA") or tempfile.gettempdir(), "AMW", "testdauer.json")
 PAKET_WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # dort liegt amw/ – nur für den Start eines Prozesses
 START = "import sys; sys.path.insert(1, {0!r}); from amw import testlauf; sys.exit(testlauf.main())"   # [0] = Arbeitsordner
@@ -63,26 +63,6 @@ def module(wurzel="."):
     alle = [(f[:-3], os.path.join(ordner, f)) for f in sorted(os.listdir(ordner)) if MUSTER.match(f)]
     nur = {x.strip() for x in (os.environ.get(NUR_MODULE) or "").split(",") if x.strip()}
     return [x for x in alle if x[0] in nur] if nur else alle     # A2437: beim Teilen nur die roten Module (ohne Wächter, ohne Klick-Wahl)
-
-
-IMPORT_TEST = re.compile(r"^\s*(?:from tests import ([\w ,]+)|from tests\.(test_\w+) import|import tests\.(test_\w+))", re.MULTILINE)
-
-
-def ist_browser(pfad):
-    """Startet das Modul einen Browser? Direkt (BROWSER) oder über ein importiertes Testmodul, das selbst einen startet – eine Ebene
-    (A2355, CCamwTL #41586: test_leitstand_scroll erbt die Seite aus test_a2214_jetzt_seite und lief sonst im Kurztest mit)."""
-    text = _lesen(pfad)
-    if BROWSER.search(text):
-        return True
-    ordner = os.path.dirname(pfad)
-    for liste, von, imp in IMPORT_TEST.findall(text):
-        namen = [n.split(" as ")[0].strip() for n in liste.split(",")] if liste else [von or imp]
-        for n in namen:
-            if n.startswith("test_"):
-                t = _lesen(os.path.join(ordner, n + ".py"))
-                if t and BROWSER.search(t):
-                    return True
-    return False
 
 
 # --- A2360 (Marcel 01.12. 13:40, B2949): Klick-Tests nur für die geänderten Bereiche -------------------------------------------
