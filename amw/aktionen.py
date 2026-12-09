@@ -9,7 +9,7 @@ import subprocess
 import sys
 import threading
 
-from . import db, kern
+from . import db, kern, rechte
 
 NACHRICHT_ARTEN = ("auftrag", "frage", "info", "korrektur", "freigabe")
 
@@ -30,10 +30,8 @@ def ausfuehren(con, pid, weg, daten, kanal="seite", speicher=None):
     name = daten.pop("_benutzer", None) if isinstance(daten, dict) else None
     if kanal != "netz":
         name = None                                  # am PC sitzt der Mensch selbst (System-Admin)
-    else:                                            # von der Online-Seite: immer prüfen, auch ohne Namen (dann nur Altbetrieb)
-        ok, grund = benutzer.darf(con, name, pid, benutzer.klasse(weg, daten))
-        if not ok:
-            raise Ungueltig(f"Nicht erlaubt: {grund}")
+    if fehler := rechte.aktion_fehler(con, pid, weg, daten, kanal, name):   # A2301: online Rolle/Zuweisung, dann Kanal je Aktion
+        raise Ungueltig(fehler)
     from . import planer_fortschritt
     klick = planer_fortschritt.KLICK.set({"ausloeser": kern.ENTWICKLER, "anlass": "klick"} if kanal == "seite" and weg in LAUF_KLICKS else None)
     marke = benutzer.AKTUELL.set(name if name and name != benutzer.ZUGANG else None)
@@ -55,8 +53,8 @@ def schirm_setzen(con, pid, d, kanal, wer=None):
     frei = bool(d.get("frei"))
     grund = (d.get("grund") or "").strip() or None
     if frei and kanal != "seite":
-        b = benutzer.finden(con, wer) if wer and wer != benutzer.ZUGANG else None
-        if not (wer == benutzer.ZUGANG or (b and b["rolle"] == "system_admin" and not b["gesperrt"])):
+        darf, b = rechte.schirm_frei_online(con, wer)
+        if not darf:
             raise Ungueltig("Bildschirm freigeben darf online nur ein System-Admin – belegen geht für alle")
         name = b["anzeige"] or b["name"] if b else kern.entwickler_name(con)
         grund = f"{grund or 'online freigegeben'} – online von {name}"
@@ -90,12 +88,11 @@ def benutzer_verwalten(con, was, d, speicher=None, kanal="seite", pid=None):
         wer = benutzer.AKTUELL.get() or benutzer.ZUGANG          # ohne Namen kommt online nur der Zugang der Seite bis hier
         if was == "code_online":
             return _code_online_nachpruefen(con, pid, wer, name, d.get("bis"), speicher)
-        if was == "freischalten":
-            raise Ungueltig("Den Freischalt-Code erzeugst du am PC")
+        if was == "freischalten":                    # auch in rechte.AKTION_KANAL – hier für den direkten Aufruf
+            raise Ungueltig(rechte.kanal_fehler("/api/benutzer/freischalten", kanal) or "Den Freischalt-Code erzeugst du am PC")
         g = d.get("gesperrt")
-        ok, grund = benutzer.darf_verwalten(con, wer, name, rolle, projekte, None if g is None else bool(g), neu=was == "neu")
-        if not ok:
-            raise Ungueltig(f"Nicht erlaubt: {grund}")
+        if fehler := rechte.benutzer_verwalten_fehler(con, wer, name, rolle, projekte, None if g is None else bool(g), was == "neu"):
+            raise Ungueltig(fehler)
     try:
         if was == "neu":
             benutzer.neu(con, kern.ENTWICKLER, name, rolle, d.get("anzeige"), d.get("email"), projekte or ())
@@ -116,10 +113,8 @@ def _code_online_nachpruefen(con, pid, wer, name, bis, speicher=None):
     """Die Online-Seite hat einen Freischalt-Code erzeugt (A1615 a, F1) – hier prüft der PC das Recht nach. Ist es nicht
     gedeckt, macht er genau diesen Code sofort ungültig; der Mensch erfährt es in beiden Fällen."""
     from . import abgleich, benutzer
-    b = benutzer.finden(con, name)
-    ok, grund = benutzer.darf_verwalten(con, wer, name, freischalten=True) if b else (False, f"Benutzer {name} gibt es nicht")
-    if ok and b["gesperrt"]:
-        ok, grund = False, f"{name} ist gesperrt"
+    grund = rechte.code_online_fehler(con, wer, name)
+    ok = grund is None
     anzeige = kern.entwickler_name(con) if wer == benutzer.ZUGANG else wer
     if not ok:
         sp = speicher if speicher is not None else abgleich.speicher_aus_zugang()
@@ -177,16 +172,12 @@ def _ausfuehren(con, pid, weg, daten, kanal="seite", speicher=None):
     if weg.startswith("/api/einstellungen/"):
         return einstellen(con, pid, weg.rsplit("/", 1)[1], daten, kanal, speicher)
     if weg == "/api/agent/startvorschlag_nein":       # A1867: „Nicht jetzt“ zu einem Startvorschlag – nur am PC
-        if kanal != "seite":
-            raise Ungueltig("Startvorschläge beantwortest du am PC")
         from . import steuerung
         try:
             return steuerung.startvorschlag_ablehnen(con, pid, daten.get("kennung") or "")
         except (kern.AmwFehler, LookupError) as e:
             raise Ungueltig(str(e)) from None
     if weg in ("/api/agent/start", "/api/agent/stop"):     # nur am PC: startet/beendet Programme auf diesem PC
-        if kanal != "seite":
-            raise Ungueltig("Agenten starten und beenden geht nur am PC")
         from . import steuerung
         try:
             if weg.endswith("start"):
@@ -200,8 +191,6 @@ def _ausfuehren(con, pid, weg, daten, kanal="seite", speicher=None):
         except (kern.AmwFehler, LookupError, OSError) as e:
             raise Ungueltig(str(e)) from None
     if weg in ("/api/agent/ende", "/api/agent/start-fehlende", "/api/dienst/neustart"):   # Steuerung – nur am PC
-        if kanal != "seite":
-            raise Ungueltig("Sitzungen und den Dienst steuerst du nur am PC")
         from . import steuerung
         try:
             if weg == "/api/agent/ende":             # sichern & beenden lassen: einer (kennung) oder alle laufenden
@@ -225,12 +214,8 @@ def _ausfuehren(con, pid, weg, daten, kanal="seite", speicher=None):
     if weg.startswith("/api/dokument/"):             # Dokumente: kommentieren, zuordnen, archivieren; löschen nur am PC
         return dokument(con, pid, weg.rsplit("/", 1)[1], daten, kanal, speicher)
     if weg == "/api/hochladen":                      # am PC: Teile in den Datenordner (online legt die Seite sie in den Speicher)
-        if kanal != "seite":
-            raise Ungueltig("Hochladen läuft online über die Seite")
         return hochladen(daten)
     if weg == "/api/aufgabe/abnehmen":                # A1939 (K3): Ja oder Zurück – der Mensch am PC, den Status setzt die AMW
-        if kanal != "seite":
-            raise Ungueltig("Abnehmen geht am PC (Workbench), im Fenster des Pakets")
         from . import urteil
         try:
             r = urteil.entscheiden(con, pid, kern.ENTWICKLER, int(daten.get("aufgabe") or 0), bool(daten.get("ja", True)), daten.get("grund"))
@@ -255,12 +240,10 @@ def _ausfuehren(con, pid, weg, daten, kanal="seite", speicher=None):
             raise Ungueltig(str(e)) from None
     if weg == "/api/benutzer/eingerichtet":          # von der Seite selbst: erstes Anmelden fertig → Meldung an den Menschen
         from . import benutzer
-        if kanal != "netz" or not benutzer.AKTUELL.get():
+        if not benutzer.AKTUELL.get():               # nur von der Online-Seite: rechte.AKTION_KANAL
             raise Ungueltig("Diese Meldung kommt nur von der Online-Seite")
         return benutzer.eingerichtet_melden(con, pid, benutzer.AKTUELL.get(), daten.get("weg"))
     if weg.startswith("/api/benutzer/"):             # Benutzer verwalten: am PC alles, online nach benutzer.darf_verwalten (A1615 a)
-        if kanal not in ("seite", "netz"):
-            raise Ungueltig("Benutzer verwaltest du am PC oder auf der Online-Seite")
         return benutzer_verwalten(con, weg.rsplit("/", 1)[1], daten, speicher, kanal, pid)
     if weg in ("/api/agent/entfernen", "/api/agent/wiederaufnehmen", "/api/agent/loeschen"):   # nur der Mensch (online: System-Admin)
         k = (daten.get("kennung") or "").strip()
@@ -270,8 +253,6 @@ def _ausfuehren(con, pid, weg, daten, kanal="seite", speicher=None):
         except kern.AmwFehler as e:
             raise Ungueltig(str(e)) from None
     if weg == "/api/projekt/neu":                    # nur am PC: richtet Ordner und Startskript auf diesem PC ein
-        if kanal != "seite":
-            raise Ungueltig("Ein neues Projekt legst du am PC an")
         return projekt_neu(con, daten)
     if weg in ("/api/projekt/loeschen", "/api/projekt/loeschen-vorschau"):   # A2336 (TH177 F6, G12): nur der Mensch am PC
         if kanal != "seite":
@@ -335,23 +316,16 @@ def _ausfuehren(con, pid, weg, daten, kanal="seite", speicher=None):
         except (kern.AmwFehler, ValueError, TypeError, OSError) as e:
             raise Ungueltig(str(e)) from None
     if weg == "/api/mcp/schluessel":                 # A1826: neuer MCP-Schlüssel – nur der Mensch am PC, Klartext einmal
-        if kanal == "netz":
-            raise Ungueltig("Den MCP-Schlüssel erzeugst du am PC")
         from . import mcp_schluessel
         name = con.execute("SELECT name FROM projekt WHERE id = ?", (pid,)).fetchone()[0]
         return {"schluessel": mcp_schluessel.erzeugen(name), "projekt": name}
-    if weg == "/api/bogen/abnehmen":                  # A1928 (TH158): Meilenstein abnehmen – der Mensch, danach veröffentlichen
-        if kanal not in ("seite", "netz"):            # A2224: auch online (nur System-Admin, benutzer.FREIGABE_WEGE)
-            raise Ungueltig("Einen Meilenstein nimmst du in der Workbench oder auf der Online-Seite ab, unter Projektweg › Abschluss")
+    if weg == "/api/bogen/abnehmen":                  # A1928 (TH158): Meilenstein abnehmen – der Mensch (am PC oder online, A2224)
         from . import veroeffentlichung
         try:
             return {"text": veroeffentlichung.abnehmen(con, pid, kern.ENTWICKLER, int(daten.get("bogen") or 0))}
         except (kern.AmwFehler, ValueError, TypeError) as e:
             raise Ungueltig(str(e)) from None
     if weg.startswith("/api/meilenstein/"):           # A1950 (K6): Grob-/Feinplanung – Freigeben, Zurück, Früher/Später, Jetzt starten
-        from . import benutzer
-        if kanal != "seite" and not (kanal == "netz" and weg in benutzer.FREIGABE_WEGE):   # A2224: Freigaben auch online
-            raise Ungueltig("Das geht nur am PC (Workbench) – online gibst du Meilensteine und Pläne frei")
         from . import planansicht
         was = weg.rsplit("/", 1)[1]
         try:
@@ -392,9 +366,6 @@ def _ausfuehren(con, pid, weg, daten, kanal="seite", speicher=None):
             raise Ungueltig(str(e)) from None
         raise LookupError("unbekannt")
     if weg.startswith("/api/projektweg/"):            # A2033: Projektweg – Konzept abschließen, Grobplan freigeben, Hinweis, Überarbeiten
-        from . import benutzer
-        if kanal != "seite" and not (kanal == "netz" and weg in benutzer.FREIGABE_WEGE):   # A2224: Freigaben auch online
-            raise Ungueltig("Das geht nur am PC (Workbench) – online gibst du den Grobplan frei, beantwortest Fragen und lässt überarbeiten")
         from . import grobplan, planhinweis
         was = weg.rsplit("/", 1)[1]
         try:
@@ -433,8 +404,6 @@ def _ausfuehren(con, pid, weg, daten, kanal="seite", speicher=None):
             raise Ungueltig(str(e)) from None
         raise LookupError("unbekannt")
     if weg.startswith("/api/thema/"):                 # A1896: Themen – Freigeben/Zurück/Bearbeiten/Löschen markieren, der Mensch am PC
-        if kanal != "seite":
-            raise Ungueltig("Themen freigeben und bearbeiten geht nur am PC (Workbench), online liest du mit")
         from . import themen
         was, tid = weg.rsplit("/", 1)[1], daten.get("thema")
         try:
@@ -454,8 +423,6 @@ def _ausfuehren(con, pid, weg, daten, kanal="seite", speicher=None):
             raise Ungueltig(str(e)) from None
         raise LookupError("unbekannt")
     if weg.startswith("/api/paket/"):                 # A1850: Eingriffe in p-Pakete – nur der Mensch am PC, nie online/Handy
-        if kanal != "seite":
-            raise Ungueltig("Arbeitspakete steuerst du nur am PC (Workbench), nicht online")
         from . import paketliste
         was = weg.rsplit("/", 1)[1]
         try:
@@ -501,8 +468,6 @@ def _ausfuehren(con, pid, weg, daten, kanal="seite", speicher=None):
             raise Ungueltig(f"Verschieben ging nicht: {e}") from None
         return {"verschoben": len(erg), "ziel": os.path.dirname(erg[0][1]) if erg else ""}
     if weg == "/api/push/probe":                     # nur am PC: verschickt wirklich
-        if kanal != "seite":
-            raise Ungueltig("Die Probe geht nur am PC")
         from . import push
         try:
             return {"probe": push.probe(daten.get("anbieter") or None)}
@@ -527,8 +492,6 @@ def _ausfuehren(con, pid, weg, daten, kanal="seite", speicher=None):
         except kern.AmwFehler as e:
             raise Ungueltig(str(e)) from None
     if weg == "/api/pause":                          # A2042: Pause für alles – an (mit Ende) oder aus; wie Halt: PC oder Online-Seite
-        if kanal not in ("seite", "netz"):
-            raise Ungueltig("Die Pause gibt es nur in der Workbench am PC oder auf der Online-Seite")
         from . import pause
         try:
             if daten.get("an"):
@@ -536,8 +499,6 @@ def _ausfuehren(con, pid, weg, daten, kanal="seite", speicher=None):
             return pause.aus(con, pid, kern.ENTWICKLER)
         except kern.AmwFehler as e:
             raise Ungueltig(str(e)) from None
-    if weg in ("/api/halt", "/api/weiter") and kanal not in ("seite", "netz"):   # A2038: nur Workbench am PC (Token) oder Online-Seite
-        raise Ungueltig("Halt und Weiter gibt es nur in der Workbench am PC oder auf der Online-Seite")
     if weg == "/api/halt":
         return {"halt": kern.halt(con, pid, kern.ENTWICKLER, daten.get("fuer") or "alle",
                                   (daten.get("text") or "Halt vom Entwickler").strip()[:2000])}
@@ -596,8 +557,6 @@ def dokument(con, pid, was, d, kanal, speicher=None):
             from . import ki
             return {"vermerk": ki.vermerken(con, pid, e, did, d.get("art"), d.get("text"), "workbench" if kanal == "seite" else "netz")}
         if was == "loeschen":
-            if kanal != "seite":
-                raise Ungueltig("Endgültig löschen geht nur am PC")
             return {"dateien": dokumente.loeschen(con, pid, e, did)}
     except (kern.AmwFehler, ValueError, TypeError) as x:
         raise Ungueltig(str(x)) from None
@@ -965,13 +924,10 @@ def _themen_entwurf(con, pid, themen_liste):
     return namen
 
 
-NUR_AM_PC = ("pc", "turso", "push", "profil")   # Profil: Ordner/Startsatz landen in einem Befehl auf diesem PC
-
-
 def einstellen(con, pid, teil, daten, kanal, speicher=None):
     from . import abgleich, einstellungen
-    if teil in NUR_AM_PC and kanal != "seite":
-        raise Ungueltig("Diese Einstellung lässt sich nur am PC ändern")
+    if fehler := rechte.kanal_fehler(f"/api/einstellungen/{teil}", kanal):   # A2301: auch beim direkten Aufruf (pc, turso, push, profil, sso)
+        raise Ungueltig(fehler)
     werte = {k: v for k, v in daten.items() if k not in ("kennung", "neu")}
     try:
         if teil == "projekt":
@@ -980,8 +936,6 @@ def einstellen(con, pid, teil, daten, kanal, speicher=None):
             return {"agent": kern.agent_einstellen(con, pid, kern.ENTWICKLER, daten.get("kennung"),
                                                    neu=bool(daten.get("neu")), **werte)}
         if teil == "sso":                             # Firmen-Anmeldung (R2): nur am PC, ohne Geheimnis (das liegt beim Webhoster)
-            if kanal != "seite":
-                raise Ungueltig("Die Firmen-Anmeldung stellst du am PC ein")
             sp = speicher or abgleich.speicher_aus_zugang(nur_wenn_an=False)
             if sp is None:
                 raise Ungueltig("Kein Online-Speicher eingerichtet")

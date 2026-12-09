@@ -12,7 +12,7 @@ import types
 import unittest
 from unittest import mock
 
-from amw import aktionen, db, kern, themen, workbench
+from amw import aktionen, db, kern, rechte, themen, workbench
 
 T = ["2026-11-01T08:%02d:00Z" % i for i in range(10)]                  # feste Zeiten, je Schritt eine
 
@@ -360,7 +360,7 @@ class Tor(Grund):
         themen.freigeben(self.con, self.pid, kern.ENTWICKLER, self.tid)
         a = types.SimpleNamespace(aktion="freigeben", projekt=None, von=kern.ENTWICKLER, suche=None, notiz=None, name=f"TH{self.zwei}")
         with mock.patch.object(cli, "_projekt", return_value=self.pid), mock.patch.object(cli, "_von", return_value=kern.ENTWICKLER), \
-                mock.patch.object(cli, "_aus_agenten_sitzung", return_value=False), contextlib.redirect_stdout(io.StringIO()) as aus:
+                mock.patch.object(rechte, "aus_agenten_sitzung", return_value=False), contextlib.redirect_stdout(io.StringIO()) as aus:
             cli.cmd_thema(a, self.con)
         self.assertIn("Damit ist der Schritt Konzept abgeschlossen – Grobplanung · Konzept fertig: 2 von 2 Themen freigegeben", aus.getvalue())
 

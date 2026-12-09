@@ -14,7 +14,7 @@ import types
 import unittest
 from unittest import mock
 
-from amw import cli, kern, testlauf
+from amw import cli, kern, rechte, testlauf
 from tests.test_projekte import ZweiProjekte
 
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -124,7 +124,7 @@ class Einstellung(ZweiProjekte):
             kern.projekt_einstellen(self.con, self.a, "TL", kurztest_min=500)
         with self.assertRaises(kern.AmwFehler):
             kern.projekt_einstellen(self.con, self.a, "Shop1", kurztest_min=3)
-        self.assertIn("kurztest_min", cli.RECHTE_EINSTELLUNGEN)
+        self.assertIn("kurztest_min", rechte.RECHTE_EINSTELLUNGEN)   # seit A2301 in rechte.py
 
     def test_fix_im_buendel_haelt_dasselbe_budget(self):                                 # TL #40591: buendel_auslieferung.fix_module
         from amw import buendel_auslieferung as ba

@@ -109,8 +109,6 @@ GESPERRT = (
     ("amw/zurueckrollen.py", "fest", "Zurückrollen nach Live und bei rotem Nacht-Volltest: main, Dienst, git revert (A2463)"),
     ("amw/buendel_version.py", "fest", "Vergibt Nummer, CHANGELOG und Versionshinweis eines Bündels (A2121)"),
     ("amw/buendel_nachfolger.py", "fest", "Nachfolger eines Pakets im Bündel: startklar, angehalten bei Rot (A2148)"),
-    ("amw/cli.py", "fest", "Befehle mit ihren Sperren"),
-    ("amw/aktionen.py", "fest", "Aktionen der Oberfläche mit ihren Sperren"),
     ("amw/schluessel.py", "fest", "Rechte (Schlüssel)"),
     ("amw/versionsnummer.py", "fest", "Auslieferung (Versionsnummer)"),
     ("amw/versionshinweise.py", "fest", "Auslieferung (Versionshinweise)"),
