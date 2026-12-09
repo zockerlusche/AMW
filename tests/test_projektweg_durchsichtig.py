@@ -7,6 +7,9 @@
 (3) Statustexte in Klartext („Nachweise fehlen noch“ statt „nicht prüfbar, Belege fehlen“).
 Bilder PC/Handy hell/dunkel über AMW_RUNDGANG_BILDER."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
+import json
+import os
+import unittest
 from unittest import mock
 
 from amw import abschlusslage, db, projektweg_seite, themen
@@ -113,3 +116,17 @@ class Durchsichtig(Seite):
                                                tun=f"zustand.pwSicht = PW_SCHRITTE.indexOf('{s}'); zustand.pwOffen = true; pwStand = null; zeige('projektweg', true)",
                                                danach=f"(e => !!e && (e.scrollIntoView({{ block: 'start' }}), true))(document.querySelector('.pjw-ast[data-schritt={s}].auf .pjw-ast-inhalt'))",
                                                g=g, t=t), [], f"{s} {g} {t}")
+
+
+class JedeLageHatKlartext(unittest.TestCase):
+    """P1717 (TL #43935): jede Lage aus abschlusslage.TEXT hat ihren Kopf-Text (pjw_l_*) und – außer „abnehmbar“, da ist der Mensch
+    immer dran – ihre Zeile „wartet auf … – für dich nichts zu tun“ (pjw_lw_*), deutsch und englisch. Eine neue Lage fehlt nie still."""
+    def test_texte(self):
+        ordner = os.path.join(os.path.dirname(__file__), "..", "amw", "workbench", "texte")
+        for sprache in ("de", "en"):
+            with open(os.path.join(ordner, f"{sprache}.json"), encoding="utf-8") as f:
+                texte = json.load(f)
+            for lage in abschlusslage.TEXT:
+                self.assertIn(f"pjw_l_{lage}", texte, sprache)
+                if lage != "abnehmbar":
+                    self.assertIn(f"pjw_lw_{lage}", texte, sprache)
