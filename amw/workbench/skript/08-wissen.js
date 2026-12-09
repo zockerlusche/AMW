@@ -183,7 +183,7 @@ function pwSuchen(d, text) {
 }
 /* A2519: im Neubau markieren (still: in der unsichtbaren Kopie, sonst ginge die Marke beim Tausch verloren); scrollen nur sichtbar */
 function pwGesuchtZeigen() {
-  const p = zustand.pwGesucht && $("#inhalt").querySelector(`.pjw-baum .pjw-paket[data-paket="${zustand.pwGesucht}"], .pjw-baum .pjw-zg-zeile[data-ding="A${zustand.pwGesucht}"]`);
+  const p = zustand.pwGesucht && $("#inhalt").querySelector(`.pjw-baum .pjw-paket[data-paket="${zustand.pwGesucht}"], .pjw-baum .pjw-zg-zeile[data-ding="${"A" + zustand.pwGesucht}"]`);
   if (!p || p.classList.contains("gesucht")) return;
   p.classList.add("gesucht"); if (!lsTausch) p.scrollIntoView({ block: "center" });
 }
@@ -760,7 +760,7 @@ function pwUmsetzung(d) {
         el("span", {}, el("b", {}, offen.length - jetzt), " ", t("pjw_noch_offen"))) : null,
       ...dich.map(x => pwEntscheidung(d, x)),
       ...mFragen.map(pwFrage),
-      offen.length ? pwStufen(offen, true) : null,
+      offen.length ? pwThemenBaum(d, offen) : null,                                                    /* A2733: M › TH › A aufklappbar */
       fertig.length ? el("details", { class: "pjw-fertig", open: fertig.some(p => p.id === zustand.pwGesucht) ? true : null },
         el("summary", {}, pwN("pjw_fertige_pakete", fertig.length)), pwStufen(fertig, true)) : null,
       pwMsVerwerfen(m)));                                                                               /* A2569 (7) */
@@ -792,6 +792,21 @@ function pwZurueck(d, s) {
   const auf = liste.some(z => z.art === "aufgabe" && z.id === zustand.pwGesucht);       /* gesucht: Gruppe offen */
   return el("details", { class: "pjw-wartet pjw-zurueckgestellt", "data-schritt": s, open: auf ? true : null }, el("summary", {}, t("pjw_zurueck_titel", { n: liste.length + karten.length })),
     ...liste.map(zeile), ...karten);
+}
+/* A2733 (Mockup D3675): im laufenden Meilenstein je Thema eine aufklappbare Zeile mit seinen offenen Paketen; Pakete ohne Thema unter
+   „ohne Thema“. Offen ist das Thema mit dem gesuchten Paket, sonst – gibt es nur eines – dieses. */
+function pwThemenBaum(d, offen) {
+  const je = new Map();
+  for (const p of offen) { const th = (p.themen || [])[0] ?? null; if (!je.has(th)) je.set(th, []); je.get(th).push(p); }
+  const gruppen = [...je.entries()].sort((a, b) => (a[0] == null) - (b[0] == null) || (a[0] ?? 0) - (b[0] ?? 0));
+  return el("div", { class: "pjw-th-baum" }, gruppen.map(([th, liste]) => {
+    const laeuft = liste.filter(p => p.status === "laeuft").length;
+    const auf = gruppen.length === 1 || liste.some(p => p.id === zustand.pwGesucht);
+    return el("details", { class: "pjw-th-gruppe", "data-thema": th ?? "", open: auf ? true : null },
+      el("summary", {}, th != null ? el("span", { class: "pjw-nr" }, kennung("TH", th)) : null, el("b", {}, th != null ? pwThemaName(d, th) : t("pjw_ohne_thema")),
+        el("span", { class: "sehrleise pjw-ums-zahl" }, laeuft ? pwN("pjw_laeuft_jetzt", laeuft) + " · " + pwPakete(liste.length) : pwPakete(liste.length))),
+      pwStufen(liste, true));
+  }));
 }
 /* A2088: Vorbehalte und Gründe {art, n} bzw. {art: "pruefer", text} in Worten – auch für Planung › Meilensteine */
 const pwVorbehalt = v => v.art === "pruefer" ? v.text : t("pjw_vb_" + v.art + (v.n === 1 ? "1" : ""), { n: v.n, z: v.zweig || "main" });

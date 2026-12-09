@@ -9,6 +9,7 @@ const t = (k, v = {}) => (TEXTE[sprache][k] ?? TEXTE.de[k] ?? k).replace(/\{(\w+
 let zustand = { sicht: "start", start: null, fragenSicht: "offen", arbeit: { sicht: "listen", agent: "", q: "" }, wissenQ: "", wissenReiter: "beschluesse" };
 
 /* Elemente nur über textContent – Inhalte aus der Datenbank werden nie als HTML gesetzt. */
+const NR_OHNE = new Set(["a", "button", "option", "select", "textarea", "input", "label", "title", "style", "script"]);   /* A2733 */
 function el(tag, attr, ...kinder) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attr || {})) {
@@ -18,7 +19,14 @@ function el(tag, attr, ...kinder) {
     else e.setAttribute(k, v === true ? "" : v);
   }
   const roh = tag === "textarea";              /* A2350: Text zum Bearbeiten bleibt, wie er gespeichert ist; sonst Nummern im Projekt */
-  for (const k of kinder.flat()) if (k != null && k !== false) e.append(k instanceof Node ? k : document.createTextNode(roh ? String(k) : nrText(String(k))));
+  const ohne = NR_OHNE.has(tag), links = typeof nrKnoten === "function";   /* A2733: in Knöpfen, Verweisen, Feldern keine Nummern-Links */
+  for (const k of kinder.flat()) {
+    if (k == null || k === false) continue;
+    if (k instanceof Node) { if (ohne && links) nrEntlinken(k); e.append(k); }
+    else if (roh) e.append(document.createTextNode(String(k)));
+    else if (ohne || !links) e.append(document.createTextNode(nrText(String(k))));
+    else e.append(...nrKnoten(nrText(String(k))));     /* A2733: jede Nummer dieses Projekts ein Link (22-nummern.js) */
+  }
   return e;
 }
 const gebiet = () => (sprache === "en" ? "en-GB" : "de-DE");

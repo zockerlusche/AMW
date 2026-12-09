@@ -91,6 +91,11 @@ function mitRefs(s) {
     if (m[1] === "/" && !/\d/.test(s[m.index - 1] || "")) continue;      /* /A1234 in einem Pfad */
     if (von > pos) aus.push(s.slice(pos, von));
     const ref = refIntern(roh), zeig = refZeigen(ref);                    /* A2350: Nummer im Projekt zeigen, die id öffnen */
+    const k = /^(TH|[MAFBD])(\d+)$/.exec(ref);                         /* A2733: M/TH/A/F/D/B öffnen die Karte (22-nummern.js), ein Weg */
+    if (k && !API && typeof nrDa === "function" && zustand.start?.nr_bereiche) {   /* online: wie bisher (keine Karte) */
+      if (nrDa(k[1], +k[2])) aus.push(el("a", { class: "verweis nr", "data-ref": ref }, zeig)); else aus.push(zeig);   /* anderes Projekt: Text */
+      pos = von + roh.length; continue;
+    }
     aus.push(el("a", { href: "#", class: "verweis", "data-ref": ref, onclick: e => { e.preventDefault(); e.stopPropagation(); refOeffnen(ref); } }, zeig));
     pos = von + roh.length;
   }

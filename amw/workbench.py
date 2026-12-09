@@ -696,8 +696,9 @@ def _projekte_aus_dem_stand(con, pid):
 def _nummern_karte(con, pid):
     """A2344 (P4b-2): Projekte mit nummern=je_projekt bekommen die Karte intern → Nummer im Projekt je Art (A, TH, F, B, D) –
     wie bogen_nr für M; die Anzeige im JS folgt in P4b-3. Andere Projekte (AMW …): kein Eintrag, die Antwort bleibt gleich."""
-    from . import nummern
-    return {"nummern": nummern.karte(con, pid)} if nummern.je_projekt(con, pid) else {}
+    from . import karte, nummern
+    aus = {"nr_bereiche": karte.nummern(con, pid)}                    # A2733: welche Nummern es gibt – die Seite verlinkt nur diese
+    return {"nummern": nummern.karte(con, pid), **aus} if nummern.je_projekt(con, pid) else aus
 
 
 def _verschoben(text):
@@ -1901,6 +1902,8 @@ def baue_handler(port, token, netz=None):
                     "/api/bestand": lambda c, p: __import__("amw.bestand_lesen", fromlist=["stand"]).stand(c, p),   # A2110
                     "/api/tore": lambda c, p: __import__("amw.tore", fromlist=["stand"]).stand(c, p),   # K7 (A1944)
                     "/api/thema": lambda c, p: daten_thema(c, p, q.get("id", ["0"])[0]),
+                    "/api/karte": lambda c, p: __import__("amw.karte", fromlist=["karte"]).karte(c, p, q.get("ref", [""])[0]),   # A2733
+                    "/api/nummern": lambda c, p: __import__("amw.karte", fromlist=["nummern"]).nummern(c, p),                  # A2733
                     "/api/aufgabe": lambda c, p: daten_aufgabe(c, p, q.get("id", ["0"])[0] or 0),
                     "/api/wissen": lambda c, p: daten_wissen(c, p, q),
                     "/api/suche": lambda c, p: daten_suche(c, p, q),

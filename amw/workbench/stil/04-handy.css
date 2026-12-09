@@ -217,6 +217,10 @@ button.pjw-karte:hover { background: var(--flaeche2); }
 .pjw-lang > div { margin-top: 4px; overflow-wrap: anywhere; }
 .pjw-verlauf-handy { display: none; }
 .pjw-schleier { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 40; }
+#nr-fenster .pjw-schleier { z-index: 44; } #nr-fenster .pjw-fenster { z-index: 45; }   /* A2733: die Karte liegt über dem Seitenfenster */
+.nr-liste { display: grid; gap: 2px; }
+.pjw-th-gruppe { border-top: 1px solid var(--linie); padding: 4px 0; } .pjw-th-gruppe > summary { cursor: pointer; display: flex; gap: 8px; align-items: baseline; padding: 6px 0; }
+.pjw-th-gruppe > summary .pjw-ums-zahl { margin-left: auto; } .nr-zurueck { align-self: flex-start; }
 .pjw-fenster { position: fixed; top: 0; right: 0; bottom: 0; width: min(440px, 100vw); background: var(--grund); border-left: 1px solid var(--linie2); z-index: 41; padding: 16px 20px 30px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
 .pjw-fenster h3 { font: 600 19px var(--titel); margin: 0; flex: 1 1 0; min-width: 0; }
 .pjw-fenster .pjw-kopf { flex-wrap: nowrap; align-items: flex-start; }

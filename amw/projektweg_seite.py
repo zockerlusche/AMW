@@ -164,7 +164,7 @@ def _pakete(con, pid, bid):
                     "groesse": r["groesse"], "auftrag": (r["auftrag"] or "")[:AUFTRAG_KURZ], "auftrag_mehr": len(r["auftrag"] or "") > AUFTRAG_KURZ, "pruefbefehl": r["pruefbefehl"],
                     "dateibereich": r["dateibereich"], "nach": nach, "beleg": r["beleg"],
                     "geparkt": r["einstufung"] == "geparkt",           # A2436: im Projektweg markiert
-                    "bezug": bezug(r["id"])})
+                    "bezug": bezug(r["id"]), "themen": list((bezug._th or {}).get(r["id"]) or [])})   # A2733: M › TH › A im Baum
     return aus
 
 
