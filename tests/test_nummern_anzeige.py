@@ -24,7 +24,7 @@ class Quelle(unittest.TestCase):
         self.assertGreaterEqual(s.count('kennung("'), 95)                       # die Stellen gehen über kennung()
         roh = re.findall(r"(?<![\w$])(?:TH|A|F|B|D)\$\{", s)                     # was noch selbst schreibt: Schlüssel, Vergleiche,
         self.assertLessEqual(len(roh), 22, roh)                                  # data-ref, an die API (intern) und A1…A6 im Assistenten
-        self.assertIn("document.createTextNode(roh ? String(k) : nrText(String(k)))", s)   # jeder Text in el() – außer zum Bearbeiten
+        self.assertIn("else e.append(...nrKnoten(nrText(String(k))));", s)              # jeder Text in el() – außer zum Bearbeiten (A2733: mit Links)
         self.assertIn("const ref = refIntern(roh), zeig = refZeigen(ref);", s)     # mitRefs: Nummer zeigen, id öffnen
 
     def test_neue_projekte_zaehlen_je_projekt(self):
@@ -80,8 +80,9 @@ class Seite(Rundgang):
         verweis = f"{dlg}.querySelector('.au-auftrag a.verweis')"
         self.assertEqual(self.tab.js(f"{verweis}.textContent"), "A2")
         self.assertEqual(self.tab.js(f"{verweis}.dataset.ref"), f"A{self.a2}")       # gespeichert und geöffnet: die interne id
-        self.tab.js(f"{verweis}.click()")                                              # Klick öffnet die richtige Zeile
-        self.warten("[...document.querySelectorAll('.dialog')].some(d => d.textContent.includes('A2 · Folgt auf A1'))")
+        self.tab.js(f"{verweis}.click()")                                              # Klick öffnet die richtige Zeile – A2733: als Karte
+        self.warten(f"document.querySelector('#nr-fenster .nr-karte[data-ref=\"A{self.a2}\"]')")
+        self.assertIn("A2 Folgt auf A1", self.tab.js("document.querySelector('#nr-fenster h3').textContent"))
 
     def test_suche_mit_nummer_im_projekt(self):
         self.oeffnen_in(self.pid, "start", "document.querySelector('#suche')")
