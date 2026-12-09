@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.243.23 – 09.12.2026 · Rechte.code_online_fehler: b vor dem Zugriff pruefen (Befund
+- **Behoben:** Rechte.code_online_fehler: b vor dem Zugriff pruefen (Befund Pruefung 1729)
+
 ## 1.243.22 – 09.12.2026 · Liegt nur noch Arbeit im Pool und ist ein Agent frei, meldet
 - **Behoben:** Liegt nur noch Arbeit im Pool und ist ein Agent frei, meldet die AMW das einmal dem Lead.
 
