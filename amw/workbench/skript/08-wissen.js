@@ -761,15 +761,13 @@ const pwTrotzdem = (liste, tun) => async () => { if (await rueckfrage(t("pjw_tro
 const pwDagegen = (lage, zaehlt, vorbehalte, alt) => ["laeuft", "bericht", "auslieferung"].includes(lage) ? null
   : [...(zaehlt ? [t("pjw_l_" + lage)] : []), ...(alt ? [t("pjw_a_alt_" + alt)] : []), ...(vorbehalte || []).map(pwVorbehalt)];
 function pwUrteil(x, name, p, text) {
-  /* je Thema ein Wort und ein kurzer Satz; Pakete, Commits und Dateien auf Klick */
+  /* A2721 (TH179 F6 Punkt 8, TH156 Regel 1): an der Karte nur das Wort – „TH… erfüllt“ – und beim nicht prüfbaren der Grund in Klartext;
+     Beleg-Satz des Prüfers, Commits und Dateien stehen im Abschlussbericht. Nur der Text zu „Fertig, wenn“ bleibt auf Klick. */
   const z = x.zustand || (x.erfuellt ? "erfuellt" : "nicht_erfuellt");
-  const satz = z === "nicht_pruefbar" ? (x.gruende || []).map(pwVorbehalt).join(" · ") : z === "erfuellt" ? x.beleg : x.fehlt;
-  const pakete = (p.pakete || []).filter(k => x.thema ? k.themen.includes(x.thema) : !k.themen.some(th => p.themen.some(y => y.thema === th)));
-  const kopf = [el("b", {}, t("pjw_z_" + z, { x: name })), satz ? " – " + satz : null];
-  if (!pakete.length && !text) return el("span", {}, kopf);
-  return el("details", { class: "pjw-beleg" }, el("summary", {}, kopf), text ? el("div", { class: "pjw-beleg-paket pjw-zielsatz" }, text) : null, z === "nicht_pruefbar" && (x.beleg || x.fehlt) ? el("div", { class: "pjw-beleg-paket leise" }, t("pjw_pruefer_sagt", { x: x.fehlt || x.beleg })) : null,
-    ...pakete.map(k => el("div", { class: "pjw-beleg-paket" }, el("div", {}, k.titel), el("div", { class: "leise" },
-      [[...new Set([...k.commits.slice(0, 3), ...(k.sha ? [k.sha] : [])])].join(", ") + (k.commits.length > 3 ? " …" : ""), k.grund ? t("pjw_bg_" + k.grund, { z: p.stand?.zweig || "main" }) : k.befund === "urteil" ? t("pjw_bg_urteil") : null, k.dateien.length ? k.dateien.join(", ") + (k.mehr ? " …" : "") : null].filter(Boolean).join(" · ")))));
+  const grund = z === "nicht_pruefbar" ? (x.gruende || []).map(pwVorbehalt).join(" · ") : "";
+  const kopf = [el("b", {}, t("pjw_z_" + z, { x: name })), grund ? " – " + grund : null];
+  if (!text) return el("span", {}, kopf);
+  return el("details", { class: "pjw-beleg" }, el("summary", {}, kopf), el("div", { class: "pjw-beleg-paket pjw-zielsatz" }, text));
 }
 function pwAbschlussKarte(x, einzig, haupt) {
   /* A2082 (B2938): x.lage kommt vom Server (abschlusslage.lage). Dran ist der Mensch nur, wenn x.bei_dir – sonst steht neutral da,

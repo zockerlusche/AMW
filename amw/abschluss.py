@@ -1023,6 +1023,15 @@ def bericht_teil(con, pid, bid):
         b = con.execute("SELECT * FROM bogen WHERE id = ?", (bid,)).fetchone()
         z.append(f"- {'Ziel' if (zielsatz(b) or ('',))[0] == 'ziel' else '„Fertig, wenn“'}: {_urteil(x)}" + (f" – {x['beleg']}" if x.get("beleg") else "")
                  + (f" – fehlt: {x['fehlt']}" if x.get("fehlt") else ""))
+    pakete = (e.get("belege") or {}).get("pakete") or []
+    if pakete:                                            # A2721: Commits und Dateien je Paket stehen hier, nicht auf der Karte
+        z += ["", "## Geprüfte Pakete", ""]
+        for p in pakete:
+            commits = [s[:8] for s in [*(p.get("commits") or []), *([p["sha"]] if p.get("sha") else [])]]
+            teile = [", ".join(dict.fromkeys(commits)) or "kein Commit",
+                     ", ".join(p.get("dateien") or []) + (" …" if p.get("mehr") else "") if p.get("dateien") else None,
+                     belege.text({"art": p["grund"], "n": 1}).split(": ", 1)[-1] if p.get("grund") in belege.TEXT else None]
+            z.append(f"- A{p['paket']} {p['titel']}: " + " · ".join(x for x in teile if x))
     if e.get("vorfuehrung"):
         z += ["", "## Vorführung", ""] + [f"{i}. {s}" for i, s in enumerate(e["vorfuehrung"], 1)]
     return z
