@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.243.27 – 09.12.2026 · Projekte, Start, Projektweg und Betrieb rechnet der Hintergr
+- **Verbessert:** Projekte, Start, Projektweg und Betrieb rechnet der Hintergrund-Takt
+
 ## 1.243.26 – 09.12.2026 · Der Gegenleser weiß je genannter Datei, ob sie im Projekt li
 - **Behoben:** Der Gegenleser weiß je genannter Datei, ob sie im Projekt liegt, und bemängelt vorhandene nicht mehr als fehlend.
 
