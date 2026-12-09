@@ -13,6 +13,9 @@
   (stillstand.loesen, ohne Tokens). Läuft LEERLAUF_MIN später immer noch nichts: Stufe 2 – auftrag an den Lead mit den Fakten
   (Pakete, Zustand, worauf sie warten, freie Agenten). Nach weiteren LEERLAUF_MENSCH_MIN: Stufe 3 – Frage unter „Für dich“ (die Frage
   meldet das Handy). Je Leerlauf jede Stufe einmal; läuft wieder etwas oder greift eine Sperre, endet er (plan_ereignis „leerlauf“).
+- Leerlauf mit Pool (A2727, Marcel 09.12. 06:42): nichts läuft, nichts aktiv Eingestuftes ist offen, aber der Pool hat Arbeit
+  (arbeitsliste.pool, wartet/blockiert) und mindestens ein Agent ist frei – nach LEERLAUF_MIN genau eine Meldung an den Lead mit
+  Pool-Liste und freien Agenten; je Pool-Stand einmal (plan_ereignis „leerlauf_pool“). Die AMW zieht nichts aus dem Pool.
 
 Der Startbefehl kommt nur über die Kommandozeile am PC in die Datenbank – nie über die Brücke des TL oder die
 Online-Seite (sonst könnte von außen ein Befehl auf diesem PC landen).
@@ -35,6 +38,7 @@ LIMIT_GRENZE = 90          # % der 5-Stunden-Grenze
 LEERLAUF_MIN = 15          # A2672: so lange nichts läuft (ohne Sperre) → Stufe 1, dieselbe Zeit danach → Stufe 2
 LEERLAUF_MENSCH_MIN = 30   # nach Stufe 2 so lange → Stufe 3 (Für dich)
 LEERLAUF = "leerlauf"      # plan_ereignis {"stufe": 0|1|2|3|"ende", "seit"[, "grund"]}
+LEERLAUF_POOL = "leerlauf_pool"   # A2727: plan_ereignis {"stand": [A…], "seit", "gemeldet": bool} – je Pool-Stand eine Meldung
 
 
 def _sek(utc):
@@ -333,7 +337,7 @@ def leerlauf(con, pid, jetzt=None):
         if offen_phase:
             _leerlauf_merken(con, pid, stufe="ende", seit=letzt.get("seit"),
                              grund="läuft wieder" if lage["laeuft"] else (sperre or "nichts offen"))
-        return []
+        return leerlauf_pool(con, pid, lage, sperre, jetzt)
     if not offen_phase:
         _leerlauf_merken(con, pid, stufe=0, seit=db.jetzt())
         return []
@@ -367,6 +371,55 @@ def leerlauf(con, pid, jetzt=None):
         _leerlauf_merken(con, pid, stufe=3, seit=seit, frage=fid)
         aus.append(f"Leerlauf seit {int(still_min)} min – Stufe 3: Frage F{fid}")
     return aus
+
+
+def _pool_letzt(con, pid, nur_gemeldet=False):
+    for r in con.execute("SELECT text FROM plan_ereignis WHERE projekt_id = ? AND art = ? ORDER BY id DESC", (pid, LEERLAUF_POOL)):
+        try:
+            d = json.loads(r[0] or "{}")
+        except ValueError:
+            continue
+        if not nur_gemeldet or d.get("gemeldet"):
+            return d
+    return None
+
+
+def leerlauf_pool(con, pid, lage, sperre, jetzt):
+    """A2727: nichts läuft, nichts aktiv Eingestuftes offen, keine Sperre – aber Arbeit im Pool und ein Agent frei: nach LEERLAUF_MIN
+    eine Meldung an den Lead (Pool-Liste, freie Agenten), je Pool-Stand einmal. Rückgabe: Sätze für das Protokoll."""
+    from . import arbeitsliste, verteilen
+    pool = [a for a in arbeitsliste.pool(con, pid) if a["status"] in ("wartet", "blockiert")] if not (lage["laeuft"] or lage["offen"] or sperre) else []
+    try:
+        frei = [k for k, _ in verteilen.freie_agenten(con, pid)] if pool else []
+    except Exception:                                   # noqa: BLE001 – ohne Sitzungsdaten kein freier Agent
+        frei = []
+    letzt = _pool_letzt(con, pid)
+    if not pool or not frei:
+        if letzt and letzt.get("stand") is not None:
+            _pool_merken(con, pid, stand=None, seit=None, gemeldet=False)            # Lage vorbei
+        return []
+    stand = sorted(a["id"] for a in pool)
+    if not letzt or letzt.get("stand") != stand:
+        gemeldet = (_pool_letzt(con, pid, nur_gemeldet=True) or {}).get("stand") == stand   # derselbe Stand wie gemeldet: nicht noch einmal
+        _pool_merken(con, pid, stand=stand, seit=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(jetzt)), gemeldet=gemeldet)
+        return []
+    if letzt.get("gemeldet") or (jetzt - _sek(letzt["seit"])) / 60 < LEERLAUF_MIN:
+        return []
+    lead = kern.lead(con, pid) or kern.ENTWICKLER
+    minuten = int((jetzt - _sek(letzt["seit"])) / 60)
+    zeilen = [f"- A{a['id']} „{(a['titel'] or '')[:60]}“ – {a['status']}" + (f", {a['agent']}" if a["agent"] else "") for a in pool[:20]]
+    text = (f"Seit {minuten} min läuft in diesem Projekt nichts und nichts Aktives ist offen – aber im Pool liegt Arbeit, und Agenten "
+            "sind frei. Die AMW zieht nichts selbst aus dem Pool. Bitte einstufen oder zuteilen:\n" + "\n".join(zeilen)
+            + (f"\n… und {len(pool) - 20} weitere" if len(pool) > 20 else "") + f"\nFreie Agenten: {', '.join(frei)}")
+    with db.schreiben(con):
+        kern._posten(con, pid, "AMW", lead, "meldung", f"Leerlauf: {len(pool)} im Pool, {len(frei)} Agent(en) frei – nichts läuft", text)
+    _pool_merken(con, pid, stand=stand, seit=letzt["seit"], gemeldet=True)
+    return [f"Leerlauf mit Pool seit {minuten} min: Meldung an {lead} ({len(pool)} im Pool, frei: {', '.join(frei)})"]
+
+
+def _pool_merken(con, pid, **d):
+    with db.schreiben(con):
+        db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=LEERLAUF_POOL, text=json.dumps(d, ensure_ascii=False))
 
 
 def leerlauf_beantwortet(con, pid, option, daten):
