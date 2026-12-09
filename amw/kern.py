@@ -1241,13 +1241,9 @@ def _posten(con, pid, von, an, art, kurz, text=None, antwort_auf=None, aufgabe_i
         if r:
             db.einfuegen(con, "frage_verlauf", frage_id=r["frage_id"], zeit_utc=db.jetzt(), von=von, art="nachtrag",
                          text=(kurz + ("\n" + text if text else "")).strip(), nachricht_id=nid)
-    if aufgabe_id and von != "AMW":                    # wer zur Aufgabe schreibt, erledigt „wartet auf <ihn>“ (L1)
-        from . import wartegrund
-        if rechte.ist_mensch(von):
-            wartegrund.erledige(con, pid, "entwickler", ENTWICKLER, f"{entwickler_name(con, pid)} hat geschrieben (#{nid})",
-                                aufgabe_id)
-        else:
-            wartegrund.erledige(con, pid, "agent", von, f"{von} hat geschrieben (#{nid})", aufgabe_id)
+    if aufgabe_id and von != "AMW" and not rechte.ist_mensch(von):   # wer zur Aufgabe schreibt, erledigt „wartet auf <ihn>“ (L1)
+        from . import wartegrund                     # A2725 (F5561 A): auf den Menschen wartet eine Aufgabe nur über eine Frage – die
+        wartegrund.erledige(con, pid, "agent", von, f"{von} hat geschrieben (#{nid})", aufgabe_id)   # erledigt seine Antwort
     return nid, namen
 
 
@@ -1712,7 +1708,7 @@ def _aufgabe_fuer_aenderung(con, pid, von, aid):
 
 def aufgabe_status(con, pid, von, aid, status, beleg=None, wartet_auf=None, bemerkung=None, zusammenfassung=None,
                    auf=None, erledigt=None, hinweise=None, hinweis=None, gruppe=None, automatik: bool | str = False, art=None):
-    """auf: Wartegründe als Verweise (F…, A…, L…, Agent, Entwickler, Monitor:…) – Pflicht bei wartet/blockiert.
+    """auf: Wartegründe als Verweise (F…, A…, L…, Agent, Monitor:…) – Pflicht bei wartet/blockiert; auf den Menschen nur F… (A2725).
     erledigt: Gründe von Hand abhaken; allein (ohne auf) ändert es den Status nicht.
     automatik (A1738, nur die AMW selbst – nie von der Befehlszeile): Besitz zählt nicht, offene Kriterien sperren „fertig“
     nicht (der Aufrufer meldet sie dem Lead). „pruefpunkt“ (A2096): das Ja zu einem Prüfpunkt bzw. sein Entfernen."""
@@ -1751,7 +1747,7 @@ def aufgabe_status(con, pid, von, aid, status, beleg=None, wartet_auf=None, beme
             if offen_p:                                # A2053: die neueste offene Prüfung dieser Aufgabe ist immer auch ein Grund
                 wartegrund.anlegen(con, pid, von, aid, f"P{offen_p}")
             if not wartegrund.offene(con, aid):
-                raise AmwFehler(f"{neu} nur mit --auf: worauf? F<nr>, A<nr>, L<nr>, Agent, Entwickler, Monitor:<was>"
+                raise AmwFehler(f"{neu} nur mit --auf: worauf? F<nr>, A<nr>, L<nr>, Agent, Monitor:<was>"
                                 " (Erklärung dazu mit --wartet-auf)")
         if neu == "laeuft" and a["status"] != "laeuft":
             from . import arbeitsliste, herausnehmen  # eins nach dem anderen: läuft schon ein Stück, wird abgewiesen
@@ -1836,7 +1832,7 @@ def aufgabe_status(con, pid, von, aid, status, beleg=None, wartet_auf=None, beme
                 taetigkeit_auto(con, pid, von, f"A{aid} · {a['titel']}", aid)
         if neu in ("fertig", "verworfen"):            # A2172: eine Aufräum-Stelle für jedes Paketende
             paketende(con, pid, {**dict(a), "status": neu})
-    if neu in ("wartet", "blockiert") and auf:       # A2420: wartet sie jetzt auf den Entwickler, legt die AMW ein Mockup selbst vor
+    if neu in ("wartet", "blockiert") and auf:       # A2420/A2725: liegt ein Mockup ohne Abnahme-Frage, legt die AMW es jetzt vor
         from . import dokumente
         dokumente.mockup_vorlegen_still(con, pid, aid=aid)
     return neu
@@ -2022,6 +2018,7 @@ def frage_neu(con, pid, von, an, kurz, optionen, empfehlung=None, grund=None, wo
         wissen.pruefung_verlangen(con, pid, f"{kurz} {worum or ''}", geprueft)
     # A2021 (Marcel 23.11. 20:28 „Nur noch der Teamleiter fragt“): eine Frage eines Agenten an den Menschen geht IMMER an den
     # Lead – unabhängig von agentenfragen; Lead und Co-Entwickler fragen direkt (A1887), die AMW selbst auch
+    an_den_menschen = an == "entwickler"            # A2725: auch über den Lead – die Aufgabe wartet auf diese Frage
     ueber_lead = (an == "entwickler" and pruefen and nur_lead_fragt(con, pid, von) and lead(con, pid))
     if ueber_lead:
         an = "tl"
@@ -2041,6 +2038,10 @@ def frage_neu(con, pid, von, an, kurz, optionen, empfehlung=None, grund=None, wo
                                                             ensure_ascii=False),
                            empfehlung=empfehlung, grund=grund, fundstellen=fundstellen, aufgabe_id=aufgabe_id,
                            blockiert=int(blockiert), folge_von=folge_von, geprueft=(geprueft or "").strip() or None)
+        if aufgabe_id and an_den_menschen and optionen and con.execute(
+                "SELECT 1 FROM aufgabe WHERE id = ? AND status NOT IN ('fertig', 'verworfen')", (aufgabe_id,)).fetchone():
+            from . import wartegrund                 # A2725 (F5561 A): der Grund F… setzt sich selbst – kein „wartet auf Entwickler“ mehr
+            wartegrund.anlegen(con, pid, von, aufgabe_id, f"F{fid}")
         if fix:                                      # A2447: Fix-Frage – die Antwort des Menschen gibt frei (frage_antworten)
             from . import buendel_auslieferung
             buendel_auslieferung.fix_frage_merken(con, pid, fid, fix)

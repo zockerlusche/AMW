@@ -144,8 +144,8 @@ FRIST_MIN = {"agent": 60, "monitor": 60, "lauf": 60, "pruefung": 240, "lead": 24
              "stapel": 24 * 60, "delta": 24 * 60}
 FRIST_ART = "wartegrund_frist"   # plan_ereignis: Frist eines Grundes abgelaufen und gemeldet (Text: Grund-Nummer) – einmal je Grund
 AMW = "AMW"
-GUELTIG = ("F<nr> (Frage), A<nr> (Paket), L<nr> (Lauf), P<nr> (Prüfung), stapel:<zweig>, Name eines Agenten, Entwickler,"
-           " Monitor:<was> (du beobachtest selbst)")
+GUELTIG = ("F<nr> (Frage), A<nr> (Paket), L<nr> (Lauf), P<nr> (Prüfung), stapel:<zweig>, Name eines Agenten,"
+           " Monitor:<was> (du beobachtest selbst) – auf den Menschen nur über eine Frage F<nr> (A2725)")
 
 
 def besitzer(con, pid, art, bezug, aid=None):
@@ -319,6 +319,8 @@ def anlegen(con, pid, von, aid, auf, art=None):
                                  f" erlaubt: {GUELTIG}")
         if bezug in schon or bezug in neu:
             continue
+        if art_db == "entwickler":                              # A2725 (F5561 A): auf den Menschen nur über eine Frage – auf jedem Weg
+            raise kern.AmwFehler(f"„{t.strip()}“: auf den Menschen wartet eine Aufgabe nur über eine Frage. {als_frage(aid)}")
         if art_db == "lauf" and lauf_tot(con, pid, bezug):      # A2074: ein abgebrochener Lauf endet nicht mehr
             raise kern.AmwFehler(f"{bezug} ist abgebrochen – nenne den Ersatz (--auf L<neu>)")
         db.einfuegen(con, "wartegrund", projekt_id=pid, aufgabe_id=aid, art=art_db, bezug=bezug, angelegt_utc=db.jetzt(),
@@ -353,6 +355,18 @@ def chat_agenten(con, pid):
                                       (pid,))}
 
 
+def wartet_auf_menschen(con, pid, aid):
+    """A2725: wartet die Aufgabe auf eine offene Frage (beim Menschen oder noch beim Lead, der sie weiterleitet) oder den alten Grund
+    „Entwickler“? Dann schließt sie keine Auslieferung und kein gemergter PR (etwa „am Gerät bestätigen“ – heute als Frage)."""
+    for g in offene(con, aid):
+        if g["art"] == "entwickler":
+            return True
+        if g["art"] == "frage" and con.execute("SELECT 1 FROM frage WHERE id = ? AND projekt_id = ? AND status = 'offen'",
+                                               (int(str(g["bezug"])[1:]), pid)).fetchone():
+            return True
+    return False
+
+
 def beim_menschen(con, pid, aid, chat=None):
     """A2702: Wartet die Aufgabe offen auf den Menschen (Frage an den Entwickler, „Entwickler“) oder auf einen Chat-Agenten? Dann
     kann kein Agent sie anstoßen – das ist kein Leerlauf. chat: chat_agenten() (sonst gelesen)."""
@@ -372,9 +386,10 @@ def _nennt_menschen(con, pid, text):
 
 
 def als_frage(aid):
-    """A2705 (5, B3017): der Weg, wenn eine Aufgabe auf eine Entscheidung des Menschen wartet – als Frage mit Knöpfen."""
-    return (f"amw frage neu --an entwickler --kurz … --option A=… --option B=… --empfehlung A --grund … --aufgabe {aid},"
-            f" danach amw aufgabe wartet {aid} --auf F<nr>")
+    """A2705 (5, B3017), A2725 (F5561 A): der Weg, wenn eine Aufgabe auf eine Entscheidung des Menschen wartet – als Frage mit Knöpfen;
+    den Grund F… setzt die AMW dabei selbst. Anhalten heißt parken."""
+    return (f"Stell die Frage mit amw frage neu --an entwickler --kurz … --option A=… --option B=… --empfehlung A --grund … --aufgabe {aid};"
+            f" der Wartegrund F… setzt sich dann selbst. Anhalten: amw aufgabe parken {aid} --grund …")
 
 
 def mensch_ohne_frage(con, pid, aid, auf, wartet_auf=None):
@@ -402,6 +417,60 @@ def ohne_frage(con, pid):
         if "frage" not in arten and ("entwickler" in arten or _nennt_menschen(con, pid, a["wartet_auf"])):
             aus.append(a)
     return aus
+
+
+ALTFAELLE = "entwickler_altfaelle"   # plan_ereignis: offene Gründe „Entwickler“ einmal an den Lead gemeldet (A2725, F5561 A)
+
+
+def entscheidung(con, pid, aids):
+    """A2725 (Marcel 09.12. 02:08): Wartet eine Aufgabe wirklich auf eine Entscheidung des Menschen? {aid: (zustand, wert)} mit
+    - ("frage", F-Nummer): eine offene Frage an den Entwickler zu ihr – „Entscheiden“ öffnet genau diese Frage;
+    - ("anderes", None): sie wartet noch auf etwas anderes (Paket, Lauf, Agent …) – nichts für den Menschen (z. B. ein Urteil, dessen
+      Paket noch an einem anderen hängt);
+    - ("altfall", None): nur noch der alte Grund „Entwickler“ ohne Frage – nichts zu entscheiden (altfaelle_melden);
+    - ("eintrag", None): nichts sonst offen – der Freigabe-/Abnahme-Eintrag mit Knöpfen gilt.
+    Eine Abfrage für die Fragen; die Gründe kommen aus offene() (in einer Runde einmal gelesen)."""
+    aids = [int(a) for a in aids]
+    if not aids:
+        return {}
+    fragen = {r[0]: r[1] for r in con.execute(
+        f"SELECT aufgabe_id, min(id) FROM frage WHERE projekt_id = ? AND an = 'entwickler' AND status = 'offen' AND geparkt_utc IS NULL"
+        f" AND aufgabe_id IN ({','.join('?' * len(aids))}) GROUP BY aufgabe_id", (pid, *aids))}
+    aus = {}
+    for aid in aids:
+        arten = {g["art"] for g in offene(con, aid)}
+        if aid in fragen:
+            aus[aid] = ("frage", fragen[aid])
+        elif arten - {"entwickler", "frage"}:
+            aus[aid] = ("anderes", None)
+        elif "entwickler" in arten:
+            aus[aid] = ("altfall", None)
+        else:
+            aus[aid] = ("eintrag", None)
+    return aus
+
+
+def altfaelle_melden(con, pid):
+    """A2725 (5, F5561 A: „wartet auf Entwickler“ gibt es nicht mehr): offene Gründe „Entwickler“ von früher EINMAL je Projekt als Liste
+    an dessen Lead (ohne Lead an den Menschen) – je Paket „Frage stellen oder parken“. Nichts wird gelöscht oder umgeschrieben.
+    Rückgabe: Sätze fürs Protokoll."""
+    if con.execute("SELECT 1 FROM plan_ereignis WHERE projekt_id = ? AND art = ?", (pid, ALTFAELLE)).fetchone():
+        return []
+    alt = con.execute("SELECT DISTINCT a.id, a.titel, a.agent, a.einstufung FROM wartegrund w JOIN aufgabe a ON a.id = w.aufgabe_id"
+                      " WHERE w.projekt_id = ? AND w.art = 'entwickler' AND w.erledigt_utc IS NULL"
+                      " AND a.status NOT IN ('fertig', 'verworfen') ORDER BY a.id", (pid,)).fetchall()
+    if not alt:
+        return []
+    an = kern.lead(con, pid) or kern.ENTWICKLER
+    zeilen = [f"- A{a['id']} {(a['titel'] or '')[:70]} ({a['agent'] or '–'}{', geparkt' if a['einstufung'] == 'geparkt' else ''})" for a in alt]
+    with db.schreiben(con):
+        kern._posten(con, pid, AMW, an, "auftrag", f"„wartet auf Entwickler“ gibt es nicht mehr: {len(alt)} Pakete warten noch so",
+                     "Auf den Menschen wartet ein Paket nur noch über eine Frage (Entscheidung F5561). Diese Pakete tragen noch den alten"
+                     " Grund – je Paket: Frage stellen (amw frage neu --an entwickler … --aufgabe <nr>, der Grund F… setzt sich selbst,"
+                     " danach amw aufgabe wartet <nr> --erledigt Entwickler) oder parken (amw aufgabe parken <nr> --grund …).\n" + "\n".join(zeilen))
+        db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=AMW, art=ALTFAELLE,
+                     text=json.dumps([a["id"] for a in alt]))
+    return [f"Altfälle „Entwickler“: {len(alt)} Pakete an {an}"]
 
 
 def anzeige(con, pid, g):
@@ -738,6 +807,7 @@ def leerlauf(con, jetzt=None):
         pid = p["id"]
         ereignisse += startklar_wecken(con, pid)        # A2053 (4)
         ereignisse += fristen(con, pid, jetzt)          # A2277: Frist je Grund abgelaufen → Besitzer und Lead
+        ereignisse += altfaelle_melden(con, pid)        # A2725 (5): alte Gründe „Entwickler“ einmal je Projekt an den Lead
         entwickler, leere = [], []
         leer_an = leer_lead(con, pid)                   # A1884: nur mit einem Lead im Terminal
         try:
@@ -769,7 +839,7 @@ def leerlauf(con, jetzt=None):
                     kern._posten(con, pid, "AMW", k, "meldung",
                                  f"Leerlauf: seit {int(frei_min)} min frei, Arbeit liegt vor – {liste}",
                                  text="Weiter mit der ersten – oder, wenn sie wirklich wartet: "
-                                      f"amw aufgabe wartet {arbeit[0]['id']} --auf F…/A…/L…/Agent/Entwickler/Monitor:… – "
+                                      f"amw aufgabe wartet {arbeit[0]['id']} --auf F…/A…/L…/Agent/Monitor:… – "
                                       f"oder, wenn du nicht weiterkommst, eine Übergabe-Notiz an den Lead (amw posten --an "
                                       f"{kern.lead(con, pid) or kern.ENTWICKLER} --aufgabe {arbeit[0]['id']} …)",
                                  aufgabe_id=arbeit[0]["id"])

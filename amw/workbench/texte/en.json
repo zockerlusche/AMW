@@ -2362,6 +2362,8 @@
   "pjw_wartet_dich": "waiting for you",
   "pjw_wartet_dich_n": "waiting for you ({n})",
   "pjw_entscheiden": "Decide",
+  "pjw_ohne_thema": "no topic",
+  "pjw_am_pc": "decide on the PC",
   "pjw_w_entscheidung": "{n} decisions",
   "pjw_w_entscheidung1": "one decision",
   "pjw_u_offen_fertig": "{o} open · {f} done",

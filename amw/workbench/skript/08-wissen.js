@@ -249,16 +249,22 @@ function pwFrage(f) {
 }
 /* A2705 (4, 7; B3017, B3037): eine Aufgabe, die auf dich wartet, steht an ihrem Meilenstein als Entscheidung – Pfad M › TH › A,
    „wartet auf dich“ und der gefüllte Knopf; er öffnet dieselbe Entscheidung wie unter „Für dich“ (mit Empfehlung). */
+/* A2725 (3): ohne Thema steht „ohne Thema“ im Pfad statt „–“ (der Leitstand bleibt kurz) */
+const pwPfad = b => String(b || "").replace(" › – › ", ` › ${t("pjw_ohne_thema")} › `);
 const pwPaketVon = (d, id) => d.fein.meilensteine.flatMap(m => m.pakete).find(p => p.id === id);
 function pwEntscheidung(d, ding) {
   const nr = Number(String(ding).replace(/^A/, "")), e = (zustand.start?.fuer_dich?.eintraege || []).find(x => x.id === ding);
   const p = pwPaketVon(d, nr);
-  const oeffnen = () => e ? dialog(t("pjw_wartet_dich"), fdMitEmpfehlung(e, zustand.start)) : aufgabeDialog(nr);
+  /* A2725 (1): steht eine offene Frage dahinter, öffnet „Entscheiden“ genau diese Frage (Optionen, Empfehlung) */
+  const fid = (zustand.start?.pw_frage || {})[ding], f = fid && (d.fragen || []).find(x => x.id === fid);
+  const oeffnen = () => f ? dialog(t("pjw_wartet_dich"), frageKarte(f)) : e ? dialog(t("pjw_wartet_dich"), fdMitEmpfehlung(e, zustand.start)) : aufgabeDialog(nr);
   return el("div", { class: "pjw-entscheidung", "data-ding": ding },
-    el("div", { class: "pjw-kopf" }, el("span", { class: "pjw-pfad sehrleise" }, p?.bezug || kennung("A", nr)), pwStatus(t("pjw_wartet_dich"), "dran")),
+    el("div", { class: "pjw-kopf" }, el("span", { class: "pjw-pfad sehrleise" }, p?.bezug ? pwPfad(p.bezug) : kennung("A", nr)), pwStatus(t("pjw_wartet_dich"), "dran")),
     el("div", { class: "pjw-t" }, e?.titel || p?.titel || kennung("A", nr)), e ? fdEmpfehlung(e) : null,
-    pwHandlungen(el("button", { class: "option haupt pjw-entscheiden", type: "button", onclick: oeffnen },   /* TL #43651: .option.haupt */
-      el("span", { class: "kenn" }, "›"), el("span", {}, t("pjw_entscheiden")))));
+    /* A2725 (TL #43974): online hat ein Freigabe-/Abnahme-Eintrag keine Knöpfe – dort kein gefüllter Knopf, leise „am PC entscheiden“ */
+    API && !f && (!e || ["aufgabe", "pruefpunkt"].includes(e.art)) ? el("div", { class: "leise pjw-am-pc" }, t("pjw_am_pc"))   /* Urteil: online „nur am PC“ */
+      : pwHandlungen(el("button", { class: "option haupt pjw-entscheiden", type: "button", onclick: oeffnen },   /* TL #43651: .option.haupt */
+        el("span", { class: "kenn" }, "›"), el("span", {}, t("pjw_entscheiden")))));
 }
 function pwStufen(pakete, mitStatus) {
   const stufen = [...new Set(pakete.map(p => p.stufe))].sort((a, b) => a - b);
@@ -266,7 +272,7 @@ function pwStufen(pakete, mitStatus) {
     el("div", { class: "pjw-pakete" }, pakete.filter(p => p.stufe === s).map(p => el("button", {
       class: "pjw-paket" + (mitStatus && p.status === "blockiert" ? " blockiert" : "") + (p.geparkt ? " geparkt" : ""), type: "button", "data-paket": p.id,
       onclick: () => pwOeffne({ art: "paket", id: p.id }) },
-      p.bezug ? el("span", { class: "pjw-pfad sehrleise" }, p.bezug) : null,      /* A2705 (6, B2992): M › TH › A wie im Leitstand */
+      p.bezug ? el("span", { class: "pjw-pfad sehrleise" }, pwPfad(p.bezug)) : null,      /* A2705 (6, B2992): M › TH › A wie im Leitstand */
       el("span", { class: "pjw-t" }, p.titel),
       el("span", { class: "pjw-u" }, el("span", {}, p.wer), mitStatus
         ? pwStatus(t("pjw_p_" + (["laeuft", "fertig", "blockiert", "wartet"].includes(p.status) ? p.status : "offen")),
@@ -939,7 +945,7 @@ function pwFensterBauen() {
   }
   const zu = () => { zustand.pwFenster = null; document.getElementById("pjw-fenster")?.remove(); };
   const teile = [el("div", { class: "pjw-kopf" }, el("h3", {}, titel), el("button", { class: "knopf still pjw-zu", type: "button", onclick: zu, "aria-label": t("pjw_schliessen") }, "✕")),
-    pfad ? el("div", { class: "pjw-pfad sehrleise" }, pfad) : null,
+    pfad ? el("div", { class: "pjw-pfad sehrleise" }, pwPfad(pfad)) : null,
     w.art === "hinten" ? felder[0][1] : el("div", { class: "pjw-felder" }, felder.flatMap(([k, v]) => [el("span", {}, k), el("span", {}, v)]))];
   if (w.art === "thema") {
     const x = d.konzept.themen.find(y => y.id === w.id) || {};

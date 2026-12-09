@@ -448,6 +448,17 @@ def _pw_meilensteine(con, pid, dinge):
     return aus, je
 
 
+def _nur_entscheidungen(con, pid, dinge):
+    """A2725 (Marcel 09.12. 02:08: „Wenn da eine Info ist, heißt das, ich muss eine Entscheidung treffen“): eine Aufgabe zählt nur, wenn
+    eine offene Frage an den Entwickler zu ihr steht oder ihr Freigabe-/Abnahme-Eintrag gilt, weil sie auf nichts anderes mehr wartet
+    (wartegrund.entscheidung). Wartet sie noch auf ein Paket, einen Lauf, einen Agenten – oder auf den Entwickler ohne Frage –, zählt
+    sie nicht. Rückgabe: (dinge ohne diese, {"A12": F-Nummer})."""
+    from . import wartegrund
+    lage = wartegrund.entscheidung(con, pid, [k[1] for k in dinge if k[0] == "A"])
+    frage = {f"A{a}": w for a, (z, w) in lage.items() if z == "frage"}
+    return {k: v for k, v in dinge.items() if k[0] != "A" or lage[k[1]][0] in ("frage", "eintrag")}, frage
+
+
 def _je_schritt(dinge):
     """A2513: {Schritt: Anzahl} für „wartet auf dich (n)“ – zusammen genau die Zahl am Menü."""
     aus = {}
@@ -604,6 +615,7 @@ def _start_rechnen(con, pid):
     fd = stand.teil(con, pid, "fuer_dich", _fuer_dich, "viertel")                               # A2389: auch die Zahl am Projektweg
     from . import grobplan
     pw_dinge = _projektweg_dinge(con, pid, planung_wartet, themen_dich, fd, grobplan.fragen_offen_nach_ja(con, pid))   # A2513 Punkt 8
+    pw_dinge, pw_frage = _nur_entscheidungen(con, pid, pw_dinge)   # A2725: nur, was wirklich auf eine Entscheidung des Menschen wartet
     zaehler["projektweg"] = len(pw_dinge)                     # A2018: Menüzahl (Freigaben und Themen)
     pw_dinge, pw_ms = _pw_meilensteine(con, pid, pw_dinge)    # A2705: je Ding sein Meilenstein, dieselbe Liste
     from . import hook, ueberwachung
@@ -631,6 +643,7 @@ def _start_rechnen(con, pid):
             "startvorschlaege": stand.teil(con, pid, "startvorschlaege", _startvorschlaege, "viertel"),   # A2158: „Nicht jetzt“ in Stunden
             "themen_fuer_dich": themen_dich,
             "pw_dich": _je_schritt(pw_dinge),   # A2513: „wartet auf dich (n)“ je Schritt – Summe = Zahl am Menü
+            "pw_frage": pw_frage,               # A2725: {"A12": F-Nummer} – „Entscheiden“ öffnet genau diese Frage
             "pw_dich_ms": pw_ms,                # A2705: {Schritt: {Bogen: [Dinge]}} – „wartet auf dich (n)“ an der Meilenstein-Zeile
             "fuer_dich": fd,   # A2158: „läuft“ bis LAEUFT_H, git-Stand; A2113: der EINE Ort (fuer_dich.sammeln, A2142) – Karte und Zahl
             "aufgaben_zur_abnahme": _aufgaben_zur_abnahme(con, pid), "pruefpunkte": _pruefpunkte(con, pid),

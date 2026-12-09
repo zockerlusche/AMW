@@ -578,10 +578,10 @@ def abnahme_frage(con, pid, fid):
 
 
 def mockup_vorlegen(con, pid, did=None, aid=None):
-    """Ein Mockup (Art mockup, Bezug Aufgabe) liegt zur Abnahme, solange seine Aufgabe auf den Entwickler wartet: die AMW legt selbst
-    eine Frage an ihn an – Abnehmen / Ändern, Anhang das Mockup. Je Fassung höchstens eine Frage; eine neue Fassung ersetzt die offene.
-    did: nach dem Ablegen oder einer neuen Fassung; aid: nachdem die Aufgabe auf den Entwickler wartet. Rückgabe: neue Fragen."""
-    from . import wartegrund
+    """Ein Mockup (Art mockup, Bezug Aufgabe) liegt zur Abnahme, solange seine Aufgabe offen ist: die AMW legt selbst eine Frage an
+    den Entwickler an – Abnehmen / Ändern, Anhang das Mockup; die Aufgabe wartet dann auf diese Frage (Grund F…, frage_neu). Je Fassung
+    höchstens eine Frage; eine neue Fassung ersetzt die offene. A2725 (F5561 A): der Auslöser ist das Mockup-Dokument, nicht mehr ein
+    Wartegrund „Entwickler“. did: nach dem Ablegen oder einer neuen Fassung; aid: nach „wartet“ der Aufgabe. Rückgabe: neue Fragen."""
     if did is not None:
         docs = con.execute("SELECT * FROM dokument WHERE id = ? AND projekt_id = ?", (did, pid)).fetchall()
     else:
@@ -592,9 +592,7 @@ def mockup_vorlegen(con, pid, did=None, aid=None):
         if d["art"] != "mockup" or d["bezug_art"] != "aufgabe" or d["status"] != "aktuell":
             continue
         a = con.execute("SELECT * FROM aufgabe WHERE id = ? AND projekt_id = ?", (d["bezug_id"], pid)).fetchone()
-        if not a or a["status"] not in ("wartet", "blockiert"):
-            continue
-        if not any(g["art"] == "entwickler" for g in wartegrund.offene(con, a["id"])):
+        if not a or a["status"] in ("fertig", "verworfen"):
             continue
         nr = con.execute("SELECT max(nr) FROM dokument_version WHERE dokument_id = ?", (d["id"],)).fetchone()[0]
         offen = _abnahme_fragen(con, pid, d["id"])
@@ -633,7 +631,7 @@ def mockup_vorlegen_still(con, pid, did=None, aid=None):
 
 def mockup_antwort(con, pid, f, antwort_art, antwort, anmerkung):
     """Antwort des Menschen auf eine Abnahme-Frage (in der Schreib-Transaktion von kern.frage_antworten). Abnehmen → Auftrag „weiter“
-    an den Agenten, der Wartegrund Entwickler wird abgehakt; Ändern oder Freitext → Auftrag mit dem Text, der Wartegrund bleibt.
+    an den Agenten (der Grund F… erledigt sich mit der Antwort); Ändern oder Freitext → Auftrag mit dem Text.
     Rückgabe: "abnehmen", "aendern" oder None (keine Abnahme-Frage)."""
     ab = abnahme_frage(con, pid, f["id"])
     if not ab:

@@ -106,7 +106,7 @@ def ausgeliefert(con, pid, version, sha, enthalten):
         if con.execute("SELECT 1 FROM pruefung WHERE projekt_id = ? AND aufgabe_id = ? AND id > ? AND ergebnis != 'gruen'",
                        (pid, aid, p["id"])).fetchone():
             continue                                     # danach neu zur Prüfung gegeben oder rot: nicht dieser Stand
-        if any(w["art"] == "entwickler" for w in wartegrund.offene(con, aid)):
+        if wartegrund.wartet_auf_menschen(con, pid, aid):   # A2725: offene Frage an ihn (oder alter Grund „Entwickler“) – bleibt offen
             continue
         if not enthalten(p["sha"]):
             continue
@@ -268,7 +268,7 @@ def github_projekt(con, pid, laufen=_laufen, jetzt=None):
             a = con.execute("SELECT * FROM aufgabe WHERE id = ? AND projekt_id = ?", (aid, pid)).fetchone()
             if not a or a["status"] in ("fertig", "verworfen"):
                 continue
-            if any(w["art"] == "entwickler" for w in wartegrund.offene(con, aid)):
+            if wartegrund.wartet_auf_menschen(con, pid, aid):   # A2725: wie oben
                 continue
             beleg = ((pr.get("mergeCommit") or {}).get("oid") or "")[:7] or f"PR #{pr.get('number')}"
             offen = [k["text"] for k in planung._json(a["kriterien"], []) if not k.get("erfuellt")]

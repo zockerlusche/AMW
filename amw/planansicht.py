@@ -451,7 +451,7 @@ def folgen_melden(con, pid, tid, anlass):
 
 def anhalten(con, pid, von, tid, bid=None):
     """Die nicht begonnenen Pakete eines Themas anhalten (alle betroffenen Meilensteine oder nur bid): p-Pakete zurückgestellt,
-    die übrigen „wartet“ auf den Lead (bzw. den Menschen) mit Grund. Lead, Co oder Mensch. Rückgabe: angehaltene Aufgaben."""
+    die übrigen „wartet“ auf den Lead mit Grund – ohne Lead geparkt (A2725). Lead, Co oder Mensch. Rückgabe: angehaltene Aufgaben."""
     from . import arbeitspaket
     if not darf_freigeben(con, pid, von):
         raise kern.AmwFehler("Pakete anhalten dürfen Lead, Co-Entwickler oder der Mensch")
@@ -470,6 +470,10 @@ def anhalten(con, pid, von, tid, bid=None):
                 if p.get("zustand") in ("zurueckgestellt",) or "zurueckgestellt" not in arbeitspaket.UEBERGAENGE.get(p.get("zustand"), ()):
                     continue
                 arbeitspaket.zustand_setzen(con, pid, von if von != kern.ENTWICKLER else lead, aid, "zurueckgestellt", grund=grund)
+            elif lead == kern.ENTWICKLER:            # A2725 (F5561 A): ohne Lead nicht „wartet auf den Menschen“ – anhalten heißt parken
+                from . import parken, wissen
+                wissen.einstufen(con, pid, von, aid, "geparkt")
+                parken.aufgabe_grund(con, pid, von, aid, grund)
             else:
                 kern.aufgabe_status(con, pid, von if von != kern.ENTWICKLER else lead, aid, "wartet", wartet_auf=grund, auf=lead)
             with db.schreiben(con):

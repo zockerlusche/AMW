@@ -4344,7 +4344,7 @@ def parser():
     x.add_argument("--pruefer")
     x.add_argument("--beleg")
     x.add_argument("--wartet-auf", help="wartet/blockiert: Erklärung als Text (zusätzlich zu --auf)")
-    x.add_argument("--auf", action=_Sammeln, help="wartet/blockiert: worauf, als Verweise – F12,A120,L7,CC2,Entwickler,Monitor:<was>"
+    x.add_argument("--auf", action=_Sammeln, help="wartet/blockiert: worauf, als Verweise – F12,A120,L7,CC2,Monitor:<was> (auf den Menschen nur F…, A2725)"
                                  " (Pflicht; erledigt sich von selbst und benachrichtigt dich). Fügt Gründe HINZU – alte bleiben"
                                  " offen, bis sie sich erledigen oder du sie mit --erledigt abhakst")
     x.add_argument("--erledigt", action=_Sammeln, help="wartet/blockiert: diese Gründe von Hand abhaken, z. B. F12 oder CCamw (allein: Status bleibt;"
