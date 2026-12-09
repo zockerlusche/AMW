@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.244.4 – 09.12.2026 · AMW-Karte: ehrlicher Zustand (arbeitet / wartet auf dich / f
+- **Verbessert:** AMW-Karte: ehrlicher Zustand (arbeitet / wartet auf dich / fertig gebaut / ✓ Ziel erreicht), Info-Knopf mit Projekt-Statistik, einmal Push bei Ziel erreicht
+
 ## 1.244.3 – 09.12.2026 · Freigegebenes Thema bleibt nie still liegen: Planer startet
 - **Behoben:** Freigegebenes Thema bleibt nie still liegen: Planer startet selbst nach 30 min, sonst Frage
 
