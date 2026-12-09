@@ -8,12 +8,12 @@ import unittest
 from amw import abnahme, pruefung_c
 
 PFLICHT = ("amw/arbeiter.py", "amw/waechter.py", "amw/entscheidung.py", "amw/pruefung_c.py", "amw/tokenprognose.py", "amw/db.py",
-           "amw/einstellungen.py", "amw/betrieb.py", "amw/laufdienst.py", "amw/belegung.py", "amw/rechte.py", "amw/steuerung.py",
+           "amw/einstellungen_ort.py", "amw/betrieb.py", "amw/laufdienst.py", "amw/belegung.py", "amw/rechte.py", "amw/steuerung.py",
            "amw/schluessel.py", "amw/versionsnummer.py", "amw/versionshinweise.py", "amw/__main__.py",
            "amw/disponent.py", "amw/rueckmeldung.py", "amw/abnahme.py", "amw/platz.py", "amw/auslieferung.py", "amw/dienst.py",
            "amw/vorlagen/auftrag_p.md", "amw-cli.py", "amw-arbeiter.py", "amw/versionsprobe.py", "amw-versionsprobe.py", "amw/anbieter.py", "amw/anbieter_schluessel.py", "amw/schalter.py", "amw/eignung.py", "amw/sicherung.py", "amw/fertigquelle.py", "amw/urteil.py", "amw/reihenfolge.py", "amw-anbieter-schluessel.py", "amw-gegenlesen.py", "amw/fragentopf.py", "amw-stil.py", "amw/vorpruefung.py", "amw-vorpruefung.py", "amw-planer.py", "amw/abschluss.py", "amw/belege.py", "amw/riskant.py", "amw/fensterpruefung.py", "amw-folgen.py", "amw/claude_start.py", "amw/verteilen.py", "amw/veroeffentlichung.py", "amw-rueckmeldung.py", "amw-hook.py", "start_dienst.pyw",
            # P274
-           "amw/schema.sql", "amw/migration_34.sql", "amw/workbench.py", "amw/abgleich.py", "amw/einrichtung.py", "amw/assistent.py",
+           "amw/schema.sql", "amw/migration_34.sql", "amw/workbench_zugang.py", "amw/abgleich.py", "amw/einrichtung.py", "amw/assistent.py",
            "amw/pruefstufe.py", "amw/schirm.py", "amw/ki.py", "amw/pipe.py", "amw/tray.py", "amw/paket.py", "amw/push.py",
            "amw/wissen.py", "amw/regelwerk.py", "amw/server/nginx-amw.conf", "bin/amw", "werkzeug/x.sh", "web/.htaccess",
            "web/inc/.htaccess", "web/daten/.htaccess", "web/sso.php", "web/inc/sso.php", "web/inc/lib.php")
@@ -24,6 +24,8 @@ EINGEORDNET_FREI = {
     "amw/kern.py": "Spalte „kanal“ der Fragen und Wortlaute, Wort „token“ – Rechte-Entscheidungen über rechte.py (A2300)",
     "amw/cli.py": "reicht den Kanal (KANAL) an rechte.py weiter – Rechte-Entscheidungen über rechte.py (A2301)",
     "amw/aktionen.py": "reicht den Kanal an rechte.aktion_fehler weiter – Rechte-Entscheidungen über rechte.py (A2301)",
+    "amw/workbench.py": "Ansichten und Aktionen der Seite – Kanal, Token und Zugriff in workbench_zugang.py (Paket 2729)",
+    "amw/einstellungen.py": "Felder der PC-Einstellungen – Ort der Datei und Datenbank-Pfad in einstellungen_ort.py (Paket 2729)",
     "amw/dokumente.py": "secrets.token_hex für Dateinamen, keine Rechte",
     "amw/gespraech.py": "Muster zum Ausblenden von Geheimnissen (Anzeige)",
     "amw/messung.py": "Wort „tokens“ in Kostenwerten",
@@ -97,7 +99,7 @@ def rechte_funde(quelle):
 AUTOMATISCH = ("sitecustomize.py", "lib/sitecustomize.py", "usercustomize.py", "tests/usercustomize.py", "conftest.py",
                "tests/conftest.py", "a/b/conftest.py", "x.pth", "lib/site/x.pth", "pyproject.toml", "web/pyproject.toml", "setup.cfg",
                "sub/setup.cfg", "tox.ini")
-FREI = ("amw/kern.py", "amw/cli.py", "amw/aktionen.py", "amw/hilfen.py", "amw/messung.py", "doc/hilfe/agenten.md", "web/hilfe/agenten.de.json", "amw/planung.py", "web/inc/seite.html")
+FREI = ("amw/kern.py", "amw/cli.py", "amw/aktionen.py", "amw/workbench.py", "amw/einstellungen.py", "amw/hilfen.py", "amw/messung.py", "doc/hilfe/agenten.md", "web/hilfe/agenten.de.json", "amw/planung.py", "web/inc/seite.html")
 
 
 def _module():
