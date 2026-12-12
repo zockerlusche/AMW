@@ -3796,7 +3796,7 @@
   "wirkt_h_alle": "Applies to every project in this AMW.",
   "rl_titel": "Guidelines",
   "rl_h": "The rules the agents work by – changing one creates a new version, the old one stays in the history.",
-  "rl_noch_nicht": "Not in effect yet: until the joint review, the agents get their rules from the previous source. After that they come from this list.",
+  "rl_noch_nicht": "Partly in effect: agents without a window already get their rules from this list. Agents with a window still read the previous source until the switch-over.",
   "rl_r_kr": "This project",
   "rl_r_g": "Template for new projects",
   "rl_r_ap": "Task without window",
