@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.250.15 – 12.12.2026 · Fenster-Agenten: Richtlinien im Pflichtkontext aus der Daten
+- **Verbessert:** Fenster-Agenten: Richtlinien im Pflichtkontext aus der Datenbank, Skill mit der Auftragsnachricht
+
 ## 1.250.14 – 12.12.2026 · Ablauf per Befehl: Haltepunkt setzen/entfernen/weiter und Ve
 - **Verbessert:** Ablauf per Befehl: Haltepunkt setzen/entfernen/weiter und Verwerfen für Co-Entwickler und Lead mit Grund (TH180 OP5)
 
