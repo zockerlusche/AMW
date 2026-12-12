@@ -3795,7 +3795,7 @@
   "wirkt_alle": "Applies to all projects",
   "wirkt_h_alle": "Applies to every project in this AMW.",
   "rl_titel": "Guidelines",
-  "rl_h": "The rules the agents work by. Changing one creates a new version; the old one stays in the history.",
+  "rl_h": "The rules the agents work by – changing one creates a new version, the old one stays in the history.",
   "rl_noch_nicht": "Not in effect yet: until the joint review, the agents get their rules from the previous source. After that they come from this list.",
   "rl_r_kr": "This project",
   "rl_r_g": "Template for new projects",
@@ -3832,5 +3832,5 @@
   "rl_bleibt": "The current version {n} stays readable in the history.",
   "rl_ok": "{k} – version {n} saved.",
   "rl_keine": "No guideline matches the search.",
-  "rl_noch_leer": "No guidelines taken over yet – the AMW takes them over by itself in its next round."
+  "rl_noch_leer": "The AMW takes over the guidelines in its next round."
 }

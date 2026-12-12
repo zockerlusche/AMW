@@ -1107,6 +1107,8 @@ def daten_richtlinien(con, pid):
             g = grund.get(r["kennung"])
             z["gruppe"] = v["gruppen"].get(g["gruppe"], g["gruppe"]) if g else ""
         aus[RICHTLINIE_REITER[r["art"]]].append(z)
+    folge = {name: i for i, name in enumerate(v["gruppen"].values())}     # Grundregeln nach Gruppe der Vorlage – je Gruppe eine Überschrift
+    aus["g"].sort(key=lambda z: folge.get(z["gruppe"], len(folge)))       # (stabil: in der Gruppe bleibt G1 … G22, W1 …)
     return aus
 
 

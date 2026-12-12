@@ -3795,7 +3795,7 @@
   "wirkt_alle": "Gilt für alle Projekte",
   "wirkt_h_alle": "Gilt für jedes Projekt dieser AMW.",
   "rl_titel": "Richtlinien",
-  "rl_h": "Die Regeln, nach denen die Agenten arbeiten. Ändern legt eine neue Fassung an; die alte bleibt im Verlauf.",
+  "rl_h": "Die Regeln, nach denen die Agenten arbeiten – Ändern legt eine neue Fassung an, die alte bleibt im Verlauf.",
   "rl_noch_nicht": "Noch nicht wirksam: Die Agenten bekommen ihre Regeln bis zur gemeinsamen Durchsicht aus dem bisherigen Stand. Danach kommen sie aus dieser Liste.",
   "rl_r_kr": "Dieses Projekt",
   "rl_r_g": "Vorlage für neue Projekte",
@@ -3832,5 +3832,5 @@
   "rl_bleibt": "Die geltende Fassung {n} bleibt im Verlauf lesbar.",
   "rl_ok": "{k} – Fassung {n} gespeichert.",
   "rl_keine": "Keine Richtlinie passt zur Suche.",
-  "rl_noch_leer": "Noch keine Richtlinien übernommen – die AMW übernimmt sie selbst in der nächsten Runde."
+  "rl_noch_leer": "Die AMW übernimmt die Richtlinien in ihrer nächsten Runde."
 }
