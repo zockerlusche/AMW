@@ -563,6 +563,31 @@ def von_hand_abschliessen(con, pid):
     return fertig
 
 
+LIVE_HALT = "Monitor: Live: "     # A2890: Wartegrund eines gehaltenen grünen Pakets – „Monitor: Live: <Grund>“ (Klartext im Leitstand)
+
+
+def live_halten(con, pid, kand):
+    """A2890 (TH180 OP4/OP6): vor „grün → live“ fragt jeder Kandidat live_haltepunkt.entscheidung (A2584). Gehaltene bleiben
+    zurück, ihr Grund steht als Wartegrund (einmal, ein geänderter Grund ersetzt den alten); wer nicht mehr gehalten wird, verliert
+    ihn. Rückgabe: die Kandidaten, die weiter dürfen."""
+    from . import live_haltepunkt, wartegrund
+    weiter = []
+    for p in kand:
+        e = live_haltepunkt.entscheidung(con, pid, p["id"])
+        soll = LIVE_HALT + re.sub(r"\s*[,;]\s*", " · ", e["grund"] or "") if e["halten"] else None   # Komma/Semikolon trennt Gründe
+        offen = [g for g in wartegrund.offene(con, p["id"]) if g["art"] == "monitor" and g["bezug"].startswith(LIVE_HALT)]
+        if [g["bezug"] for g in offen] != ([soll] if soll else []):
+            with db.schreiben(con):
+                for g in offen:
+                    con.execute("UPDATE wartegrund SET erledigt_utc = ?, erledigt_durch = ? WHERE id = ?",
+                                (db.jetzt(), "Live frei" if not soll else "Grund geändert", g["id"]))
+                if soll:
+                    wartegrund.anlegen(con, pid, "AMW", p["id"], soll)
+        if not soll:
+            weiter.append(p)
+    return weiter
+
+
 def runde(con, jetzt=None, starten=None):
     """Dienst: je Projekt mit buendel_ausliefern = an fragt der Auslöser (A2119), ob jetzt gebündelt wird. Rückgabe: Texte."""
     import time
@@ -586,6 +611,7 @@ def runde(con, jetzt=None, starten=None):
         from . import betrieb
         if betrieb.kette_an(con, pid):                                   # A2467 Punkt 11: Abnahme-Kette an – erst mit dem Merge-OK
             kand = [p for p in kand if betrieb.merge_ok(con, pid, p["id"], p.get("zweig"))]   # des Merge-Dienstes
+        kand = live_halten(con, pid, kand)                               # A2890: Prüfpunkt und „Live erst nach Freigabe“ halten
         bereit = [p["id"] for p in kand]
         zeiten.append(f"P{pid} Kandidaten {time.time() - t:.1f} s")
         w = wann(con, pid)                                               # A2456: kurzer Volltest sofort, langer nachts

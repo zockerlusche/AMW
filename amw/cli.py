@@ -1081,6 +1081,18 @@ def cmd_aufgabe(a, con):
         print(f"Frage F{nr} an den Menschen gestellt: A{a.id} dazwischenschieben? – „Ja“ führt es aus" if art == "frage"
               else f"A{a.id} kommt jetzt dran" + (f"; A{nr} wartet und kommt danach wieder dran" if nr else ""))
         return
+    if a.aktion == "live-freigeben":                      # A2890 (TH180 OP6): „Live erst nach Freigabe“ – nur der Mensch im eigenen Terminal
+        from . import live_haltepunkt
+        if not a.id:
+            raise kern.AmwFehler("amw aufgabe live-freigeben <nr> --von Entwickler (nur der Mensch)")
+        rolle = "mensch" if rechte.mensch_im_terminal(_von(a), KANAL.get()) else "agent"
+        try:
+            with db.schreiben(con):
+                live_haltepunkt.freigeben(con, pid, a.id, _von(a), rolle)
+        except live_haltepunkt.LiveHaltFehler as e:
+            raise kern.AmwFehler(str(e)) from None
+        print(f"A{a.id}: Live freigegeben – geht mit der nächsten Runde live, wenn kein Haltepunkt es hält")
+        return
     if a.aktion == "pruefpunkt":                          # A2096: hinter ein Paket setzen oder wegnehmen
         from . import zwischenpruefung
         if not a.id:
@@ -4334,7 +4346,8 @@ def parser():
                                      " testet; die Pakete hinter N warten) · pruefpunkt N --entfernen")
     x.add_argument("aktion", choices=["neu", "aendern", "liste", "zeige", "start", "blockiert", "wartet", "fertig", "verwerfen",
                                        "parken", "aktiv", "keine_prio", "pool", "kriterium", "plan", "planfrei", "nachtrag",
-                                       "dazwischen", "schieben", "frueher", "spaeter", "pruefpunkt", "bereit", "abnehmen", "hinweis"])
+                                       "dazwischen", "schieben", "frueher", "spaeter", "pruefpunkt", "bereit", "abnehmen", "hinweis",
+                                       "live-freigeben"])
     x.add_argument("id", type=nummern.typ, nargs="?")
     x.add_argument("nr", type=int, nargs="?", help="kriterium: Nummer des Kriteriums")
     x.add_argument("--titel")
