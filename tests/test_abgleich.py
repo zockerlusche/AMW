@@ -47,7 +47,37 @@ class Abgleich(unittest.TestCase):
         finally:
             o.close()
 
+    def rechner_fest(self):
+        """A2883 (L6928, L6957, L8160: erst rot, dann grün): die echten Messwerte des PCs sind hier fest. Dauer-Verbraucher sind
+        Programme ab 4 GB, die älter als 10 min sind (belegung.dauer). Am PC der AMW lag Firefox mit 4,75 GB knapp darüber. Fällt
+        ein solches Programm unter die Grenze oder kommt eines darüber, ist das zu Recht eine neue Aussage
+        (/api/start, /api/planung; siehe test_messwerte_…). Dazu kommt belegung._gemerkt: 15 s modulweit gemerkt. Ein Test davor
+        hinterlässt dort seine erfundenen Programme, und die Liste wechselt mitten im Test. Die Uhr läuft weiter echt: geprüft wird,
+        dass die Zeit allein keine Ansicht ändert."""
+        import collections
+        import datetime
+        from unittest import mock
+        from amw import belegung, betrieb, platte
+        Platz = collections.namedtuple("Platz", "total used free")
+        GB = 2 ** 30
+        seit = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=2)
+        prozesse = [{"pid": 5, "eltern": 1, "name": "llama-server", "gb": 16.4, "seit": seit}]   # ein Dauer-Verbraucher: der Weg bleibt geprüft
+        for p in (mock.patch.object(betrieb, "speicher_frei_gb", lambda: (14.5, 32.0)),
+                  mock.patch.object(platte.shutil, "disk_usage", lambda pfad: Platz(500 * GB, 300 * GB, 200 * GB)),
+                  mock.patch.object(belegung, "prozesse", lambda: prozesse),
+                  mock.patch.object(belegung, "_gemerkt", [0.0, None, []])):
+            p.start()
+            self.addCleanup(p.stop)
+        # Tageswechsel (Ortszeit: „Rechner – heute“; UTC: Tageslisten) ist eine neue Aussage – den Test nicht darüber legen
+        jetzt = datetime.datetime.now().astimezone()
+        morgen = [(jetzt + datetime.timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0),
+                  (jetzt.astimezone(datetime.timezone.utc) + datetime.timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)]
+        rest = min((m - jetzt).total_seconds() for m in morgen)
+        if rest < 60:
+            time.sleep(rest + 1)
+
     def test_hochladen_nur_bei_aenderung(self):
+        self.rechner_fest()
         n = self.ab.hochladen()
         self.assertEqual(n, len(abgleich.ansichten(self.con, self.pid)) + 1)      # + Suchindex beim ersten Mal
         self.assertEqual(self.ab.hochladen(), 0)
