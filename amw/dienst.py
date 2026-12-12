@@ -29,6 +29,37 @@ from . import anfragezeit, betrieb, db, einmal, kern, mitschrift, pipe, push, sc
 
 AUFSICHT_S = 30           # Puls-Prüfung und Wiederholung fehlgeschlagener Zustellungen
 NUR_IM_HALT = ("stopp", "freigabe")
+AN_DEN_MENSCHEN = ("frage", "meldung", "abgelehnt")   # A2852: was im Halt an den Lead ginge und wichtig ist, geht einmal an den Menschen
+HALT_WEITER = "halt_an_mensch"                        # plan_ereignis (Text: Nachrichten-Nr.): diese Nachricht ging im Halt an den Menschen
+
+
+def still(con, pid, agent):
+    """A2852 (Marcel 12.12. 06:40): weckt die AMW diesen Agenten gerade nicht (außer stopp/freigabe)? Eigener Halt, der Wochenlimit-Halt
+    des Projekts (gilt dann für alle, auch den Lead – keine Tokens) oder die Pause für alles. Ein fremder Halt eines Coders stillt
+    den Lead nicht. Die eine Stelle für Zustellen, Nachwecken und Rhythmus."""
+    from . import limithalt, pause
+    return bool(kern.halt_gilt(con, pid, agent) or limithalt.aktive(con, pid) or pause._letzte(con, pid))
+
+
+def an_den_menschen(con, pid, agent, zeilen):
+    """A2852: im Halt Wichtiges an den Lead (Frage, Meldung, Ablehnung) einmal als Meldung an den Menschen (Für dich, Push); die
+    Nachricht selbst bleibt beim Lead offen und weckt nach dem Halt. Rückgabe: weitergegebene Nummern."""
+    if kern.rechte.ist_mensch(agent) or not kern.ist_lead(con, pid, agent):   # der Mensch zählt als Lead – an ihn nicht noch einmal
+        return []
+    aus = []
+    for z in zeilen:
+        if z["art"] not in AN_DEN_MENSCHEN or con.execute(
+                "SELECT 1 FROM plan_ereignis WHERE projekt_id = ? AND art = ? AND text = ?", (pid, HALT_WEITER, str(z["nachricht_id"]))).fetchone():
+            continue
+        with db.schreiben(con):
+            kern._posten(con, pid, "AMW", kern.ENTWICKLER, "meldung", f"Im Halt statt an {agent}: {z['kurz']}"[:200],
+                         f"Während des Halts weckt die AMW den Lead nicht. Von {z['von']} an {agent} (#{z['nachricht_id']}):" + chr(10) * 2
+                         + z["kurz"] + ((chr(10) * 2 + z["text"]) if z["text"] else "") + chr(10) * 2 + f"Nach dem Halt bekommt {agent} sie auch.")
+            db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=HALT_WEITER, text=str(z["nachricht_id"]))
+        aus.append(z["nachricht_id"])
+    return aus
+
+
 ARBEITET_S = 120          # so frisch muss das Lebenszeichen sein, damit „arbeitet gerade“ gilt (sonst wecken wie bisher)
 LUECKEN_S = 600           # A1947: Lücken Thema ↔ Paket höchstens alle 10 min prüfen (Status je Thema kostet Abfragen)
 BUENDEL_S = 60            # A2465 (B3010 Punkt 5): die Bündel-Runde jede Minute – grün geht in Minuten live, nicht erst im 10-min-Block
@@ -234,7 +265,7 @@ class Dienst:
                 continue
             for lead in self.con.execute("SELECT kennung FROM agent WHERE projekt_id = ? AND rolle = 'lead'", (p["id"],)):
                 kennung = lead["kennung"]
-                if not aktive_sitzung(self.con, p["id"], kennung) or kern.halt_gilt(self.con, p["id"], kennung):
+                if not aktive_sitzung(self.con, p["id"], kennung) or still(self.con, p["id"], kennung):   # A2852
                     continue
                 letzte = self.con.execute("SELECT max(n.zeit_utc) FROM nachricht n JOIN empfang e ON e.nachricht_id = n.id"
                                           " WHERE n.projekt_id = ? AND n.art = 'takt' AND e.agent = ?",
@@ -348,8 +379,9 @@ class Dienst:
         for (pid, agent), zeilen in gruppen.items():
             if self.sperre_bis.get((pid, agent), 0) > time.time():
                 continue
-            halt = kern.halt_gilt(self.con, pid, agent)
+            halt = still(self.con, pid, agent)              # A2852: Wochenlimit-Halt und Pause stillen auch den Lead
             if halt:
+                an_den_menschen(self.con, pid, agent, zeilen)
                 zeilen = [z for z in zeilen if z["art"] in NUR_IM_HALT]
                 if not zeilen:
                     continue
@@ -424,7 +456,7 @@ class Dienst:
                 "   AND p.text = CAST(n.id AS TEXT)) ORDER BY n.id", (lead, pid, grenze)).fetchall()
             if not zeilen or self.sperre_bis.get((pid, lead), 0) > jetzt:
                 continue
-            halt = kern.halt_gilt(self.con, pid, lead)
+            halt = still(self.con, pid, lead)               # A2852
             if halt:
                 zeilen = [z for z in zeilen if z["art"] in NUR_IM_HALT]
             s = aktive_sitzung(self.con, pid, lead)

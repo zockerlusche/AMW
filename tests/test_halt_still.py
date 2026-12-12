@@ -45,8 +45,10 @@ class HaltStill(unittest.TestCase):
     def test_pause_fuer_alles_stillt_ebenso(self):
         pause.an(self.con, self.pid, kern.ENTWICKLER)
         self.assertTrue(dienst.still(self.con, self.pid, "TL"))
-        kern.posten(self.con, self.pid, "CC1", "TL", "auftrag", "bitte prüfen")
+        self.d.zustellen()                                                    # das STOPP der Pause selbst kommt durch
+        n, _ = kern.posten(self.con, self.pid, "CC1", "TL", "auftrag", "bitte prüfen")
         self.assertEqual(self.d.zustellen(), 0)
+        self.assertNotIn((n, "TL"), self.geweckt())
 
     def test_wichtiges_an_den_menschen_einmal_rest_bleibt_offen(self):
         self.wochenlimit_halt()
