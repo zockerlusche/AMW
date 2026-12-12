@@ -10,6 +10,7 @@ import os
 import sys
 import tempfile
 import unittest
+from typing import Any
 from unittest import mock
 
 from amw import arbeiter, arbeitspaket, cli, db, disponent, entscheidung, kern, versionsprobe, waechter
@@ -19,6 +20,9 @@ NEU = "9.9.9"
 
 
 class Basis(unittest.TestCase):
+    con: Any                                                                      # kommen aus td.Disponent.setUp (pyright)
+    pid: Any
+    ordner: Any
     setUp_disponent, plaetze, paket = td.Disponent.setUp, td.Disponent.plaetze, td.Disponent.paket   # ohne die Tests dort erneut
 
     def setUp(self):

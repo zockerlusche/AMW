@@ -17,6 +17,7 @@ from tests import test_auslieferung as ta
 class Ebenen(unittest.TestCase):
     con: Any                                                                      # kommt aus ta.Kette.setUp (A2224: pyright)
     pid: Any
+    repo: str
     setUp_kette, g, stand, extern, kette, gruen, gesamtlauf = (ta.Kette.setUp, ta.Kette.g, ta.Kette.stand, ta.Kette.extern, ta.Kette.kette,
                                                                ta.Kette.gruen, ta.Kette.gesamtlauf)        # die Kette ohne ihre Tests erneut
 
