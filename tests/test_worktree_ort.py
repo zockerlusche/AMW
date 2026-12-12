@@ -16,13 +16,14 @@ ARBEIT = "F:\\amw-work"
 
 class Pruefen(unittest.TestCase):
     def nein(self, befehl, cwd="F:\\amw", arbeit=ARBEIT):
-        return hook.worktree_pruefen(befehl, cwd, arbeit)
+        """Der Grund der Abweisung – „“ heißt erlaubt."""
+        return hook.worktree_pruefen(befehl, cwd, arbeit) or ""
 
     def test_innen_erlaubt(self):
         for befehl in ("git worktree add F:/amw-work/sdk/a1 -b a1 main", 'git worktree add "F:\\amw-work\\sdk\\a1" main',
                        "git worktree add --detach F:\\amw-work\\sdk\\a1-rot abc123", "git -C F:/amw worktree add F:/amw-work/x main"):
             with self.subTest(befehl=befehl):
-                self.assertIsNone(self.nein(befehl))
+                self.assertFalse(self.nein(befehl))
 
     def test_aussen_blockiert_mit_richtigem_pfad(self):
         for befehl in ("git worktree add F:/anderes/a1 -b a1 main", "git worktree add -b a1 C:\\temp\\a1 main",
@@ -34,7 +35,7 @@ class Pruefen(unittest.TestCase):
 
     def test_relativ_gegen_den_ordner_des_befehls(self):
         self.assertTrue(self.nein("git worktree add ../a1 main", cwd="F:\\amw"))          # F:\a1 – Wurzel
-        self.assertIsNone(self.nein("git worktree add sdk/a1 main", cwd=ARBEIT))
+        self.assertFalse(self.nein("git worktree add sdk/a1 main", cwd=ARBEIT))
 
     def test_laufwerkswurzel_blockiert(self):
         grund = self.nein("git worktree add F:/a1 main")
@@ -49,7 +50,7 @@ class Pruefen(unittest.TestCase):
     def test_anderes_bleibt_unberuehrt(self):
         for befehl in ("git worktree list", "git worktree remove --force F:/amw-work/sdk/a1", "git status", "python -m unittest"):
             with self.subTest(befehl=befehl):
-                self.assertIsNone(self.nein(befehl))
+                self.assertFalse(self.nein(befehl))
 
 
 class Hook(unittest.TestCase):
@@ -67,13 +68,14 @@ class Hook(unittest.TestCase):
     def antwort(self, befehl):
         e = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": befehl}, "cwd": "F:\\amw"}
         with mock.patch.object(hook, "projekt_der_sitzung", return_value=self.pid):
-            return hook.worktree_ort(e)
+            a = hook.worktree_ort(e)
+        return (a or {}).get("hookSpecificOutput") or {}                     # {} heißt erlaubt
 
     def test_hook_weist_ab_mit_deny(self):
         a = self.antwort("git worktree add F:/anderes/a1 main")
-        self.assertEqual(a["hookSpecificOutput"]["permissionDecision"], "deny")
-        self.assertIn("F:\\amw-work\\a1", a["hookSpecificOutput"]["permissionDecisionReason"])
-        self.assertIsNone(self.antwort("git worktree add F:/amw-work/sdk/a1 main"))
+        self.assertEqual(a["permissionDecision"], "deny")
+        self.assertIn("F:\\amw-work\\a1", a["permissionDecisionReason"])
+        self.assertEqual(self.antwort("git worktree add F:/amw-work/sdk/a1 main"), {})
 
     def test_arbeitsordner_ist_die_platz_wurzel_sonst_pfad_arbeit(self):
         con = db.verbinde()
@@ -83,8 +85,8 @@ class Hook(unittest.TestCase):
         finally:
             con.close()
         a = self.antwort("git worktree add F:/amw-work/sdk/a1 main")        # ohne platz_wurzel: pfad_arbeit (eine Quelle, A2849)
-        self.assertIn("F:\\P-Arbeit\\a1", a["hookSpecificOutput"]["permissionDecisionReason"])
-        self.assertIsNone(self.antwort("git worktree add F:/P-Arbeit/a1 main"))
+        self.assertIn("F:\\P-Arbeit\\a1", a["permissionDecisionReason"])
+        self.assertEqual(self.antwort("git worktree add F:/P-Arbeit/a1 main"), {})
         with open(hook.__file__, encoding="utf-8") as f:
             self.assertNotIn('"arbeitsordner"', f.read())                     # kein zweites Feld (TH156 Regel 13)
 
