@@ -81,8 +81,7 @@ function richtlinienKarte(d) {
     for (const x of liste) { if (z.reiter === "g" && x.gruppe !== gruppe) { teile.push(el("div", { class: "rl-gruppe" }, x.gruppe)); gruppe = x.gruppe; } teile.push(zeile(x)); }
     const art = z.reiter === "kr" ? "projekt" : "alle";
     return [el("h3", {}, t("rl_titel"), " ", el("span", { class: "wirkt", title: t("wirkt_h_" + art) }, t("wirkt_" + art))),
-      el("p", { class: "leise", style: "margin:0 0 8px" }, t("rl_h")),
-      el("p", { class: "bernstein-text", style: "margin:0 0 12px;font-size:13px" }, t("rl_noch_nicht")),
+      el("p", { class: "leise", style: "margin:0 0 12px" }, t("rl_h")),
       API ? el("p", { class: "leise", style: "margin:0 0 12px" }, t("nur_pc")) : null,
       reiter, el("p", { class: "leise rl-erkl" }, t("rl_e_" + z.reiter, { p: d.projekt?.name || "" })),
       el("div", { class: "rl-werkzeug" }, such, el("span", { class: "sehrleise" }, liste.length === alle.length ? t("rl_anzahl", { n: alle.length }) : t("rl_von", { n: liste.length, m: alle.length }))),
