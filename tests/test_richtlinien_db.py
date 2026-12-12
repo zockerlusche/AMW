@@ -1,7 +1,11 @@
 """Richtlinien in der Datenbank (Paket 2867, TH195 Punkt 5 und 15): eine Tabelle für die Arbeitsregeln eines Projekts (KR), die
 Grundregeln der Vorlage und die beiden festen Regelsätze des Headless-Auftrags (auftrag_p.md, A2708) – jede mit Fassung und Verlauf.
-Der Import übernimmt den heutigen Wortlaut unverändert; Ändern schreibt eine neue Fassung, die alte bleibt im Verlauf."""
+Der Import übernimmt den heutigen Wortlaut unverändert; Ändern schreibt eine neue Fassung, die alte bleibt im Verlauf.
+Schema über schema.sql und migration_40.sql (db.migrieren sichert vorher, KR17) – das Modul selbst legt nichts an."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
+import os
+import sqlite3
+from typing import Any
 
 from amw import db, regelwerk, richtlinien_db as rl
 from tests.test_projekte import ZweiProjekte
@@ -15,6 +19,12 @@ class Grund(ZweiProjekte):
         with db.schreiben(self.con):
             db.einfuegen(self.con, "regel", ebene=ebene, projekt_id=pid, nr=nr, text=text, vorlage=vorlage, stand_utc=db.jetzt())
 
+    def lies(self, kennung, pid=None, fassung=None) -> dict[str, Any]:
+        r = rl.lesen(self.con, kennung, pid, fassung)
+        self.assertIsNotNone(r, kennung)
+        assert r is not None
+        return r
+
     def setUp(self):
         super().setUp()
         self.regel(self.a, 1, "Versionen. Shop: jede Auslieferung bekommt eine Version.", "G1/7")
@@ -23,8 +33,63 @@ class Grund(ZweiProjekte):
         self.regel(self.b, 1, "Versionen. Spiel: eigene Fassung.", "G1/7")
 
 
+class Migration(Grund):
+    """Das Schema geht den EINEN Weg der AMW (TH156 Regel 13, G17): amw/schema.sql für neue Datenbanken, amw/migration_40.sql für
+    bestehende, über db.migrieren (sichert selbst vorher, A2846)."""
+    TABELLEN = ("richtlinie", "richtlinie_fassung")
+
+    def objekte(self):
+        return sorted(tuple(r) for r in self.con.execute(
+            "SELECT type, name, tbl_name, sql FROM sqlite_master WHERE tbl_name IN (?, ?)", self.TABELLEN))
+
+    def sicherungen(self, ordner):
+        return sorted(n for n in os.listdir(ordner) if n.startswith("sicherung") and n.endswith(".db"))
+
+    def test_neue_datenbank_hat_die_tabellen(self):
+        self.assertEqual({o[1] for o in self.objekte() if o[0] == "table"}, set(self.TABELLEN))
+        self.assertGreaterEqual(db.SCHEMA_VERSION, 40)
+        self.assertEqual(self.con.execute("PRAGMA user_version").fetchone()[0], db.SCHEMA_VERSION)
+
+    def test_39_nach_40_sichert_vorher_und_legt_wie_schema_sql_an(self):
+        pfad = os.environ["AMW_DB"]
+        ordner = os.path.dirname(pfad)
+        neu = self.objekte()
+        self.assertEqual({o[0] for o in neu}, {"table", "index", "trigger"})
+        with db.schreiben(self.con):
+            for t in ("richtlinie_fassung", "richtlinie"):                 # Stand von Schema 39: ohne Richtlinien
+                self.con.execute(f"DROP TABLE {t}")
+        self.con.execute("PRAGMA user_version = 39")
+        vorher = self.sicherungen(ordner)
+        self.con.close()
+        self.con = db.verbinde(pfad)                                       # erster Schreib-Zugriff migriert
+        self.assertEqual(self.con.execute("PRAGMA user_version").fetchone()[0], db.SCHEMA_VERSION)
+        self.assertEqual(self.objekte(), neu)                               # genau wie in schema.sql
+        dazu = sorted(set(self.sicherungen(ordner)) - set(vorher))
+        self.assertEqual(len(dazu), 1)                                      # KR17: erst gesichert – der Stand VOR der Migration
+        k = sqlite3.connect(os.path.join(ordner, dazu[0]))
+        try:
+            self.assertFalse(set(self.TABELLEN) & {r[0] for r in k.execute("SELECT name FROM sqlite_master WHERE type = 'table'")})
+        finally:
+            k.close()
+        self.assertGreater(rl.importieren(self.con, self.a), 0)             # Import und Zugriff gehen nach der Migration
+
+    def test_verlauf_wird_nie_geaendert_oder_geloescht(self):
+        rl.importieren(self.con)
+        for sql in ("UPDATE richtlinie_fassung SET text = 'anders'", "DELETE FROM richtlinie_fassung"):
+            with self.assertRaises(sqlite3.DatabaseError, msg=sql):
+                with db.schreiben(self.con):
+                    self.con.execute(sql)
+        self.assertEqual(self.lies("G1")["fassung"], 1)
+
+    def test_modul_ohne_schema_arbeit(self):
+        with open(rl.__file__, encoding="utf-8") as f:
+            quelle = f.read()
+        for wort in ("CREATE ", "ALTER ", "DROP ", "sqlite_master"):
+            self.assertNotIn(wort, quelle)
+
+
 class Import(Grund):
-    def test_ohne_import_leer_und_ohne_tabelle_kein_fehler(self):
+    def test_ohne_import_leer(self):
         self.assertEqual(rl.liste(self.con), [])
         self.assertIsNone(rl.lesen(self.con, "G1"))
         self.assertEqual(rl.kurzform(self.con, self.a), "")
@@ -52,9 +117,9 @@ class Import(Grund):
         rl.importieren(self.con, self.b)
         shop = rl.liste(self.con, self.a, art=rl.KR)
         self.assertEqual([r["kennung"] for r in shop], ["KR1", "KR9", "KR12"])
-        self.assertEqual(rl.lesen(self.con, "KR9", self.a)["text"], "Das Wort des Menschen gilt wörtlich. Shop: seine Aussagen wörtlich erfassen.")
-        self.assertEqual(rl.lesen(self.con, "KR9", self.a)["quelle"], "G9/7")
-        self.assertEqual(rl.lesen(self.con, "KR1", self.b)["text"], "Versionen. Spiel: eigene Fassung.")
+        self.assertEqual(self.lies("KR9", self.a)["text"], "Das Wort des Menschen gilt wörtlich. Shop: seine Aussagen wörtlich erfassen.")
+        self.assertEqual(self.lies("KR9", self.a)["quelle"], "G9/7")
+        self.assertEqual(self.lies("KR1", self.b)["text"], "Versionen. Spiel: eigene Fassung.")
         self.assertIsNone(rl.lesen(self.con, "KR9", self.b))                    # Projekte bleiben getrennt
 
     def test_nur_arbeitsregeln_als_kr(self):
@@ -67,7 +132,7 @@ class Import(Grund):
         self.assertEqual(n, len(regelwerk.vorlage("de")["regeln"]) + 2 + 3)
         rl.aendern(self.con, "KR9", "Neu gefasst.", "TL", pid=self.a)
         self.assertEqual(rl.importieren(self.con, self.a), 0)
-        self.assertEqual(rl.lesen(self.con, "KR9", self.a)["text"], "Neu gefasst.")   # eine geänderte Fassung bleibt
+        self.assertEqual(self.lies("KR9", self.a)["text"], "Neu gefasst.")   # eine geänderte Fassung bleibt
 
 
 class Fassungen(Grund):
@@ -76,25 +141,25 @@ class Fassungen(Grund):
         rl.importieren(self.con, self.a)
 
     def test_aendern_gibt_neue_fassung_und_verlauf(self):
-        alt = rl.lesen(self.con, "G9")["text"]
+        alt = self.lies("G9")["text"]
         self.assertEqual(rl.aendern(self.con, "G9", "Neuer Wortlaut.", "TL", grund="TH195"), 2)
-        r = rl.lesen(self.con, "G9")
+        r = self.lies("G9")
         self.assertEqual((r["text"], r["fassung"]), ("Neuer Wortlaut.", 2))
         v = rl.verlauf(self.con, "G9")
         self.assertEqual([(x["fassung"], x["text"]) for x in v], [(1, alt), (2, "Neuer Wortlaut.")])
         self.assertEqual((v[1]["von"], v[1]["grund"]), ("TL", "TH195"))
 
     def test_fassung_lesen(self):
-        alt = rl.lesen(self.con, "KR1", self.a)["text"]
+        alt = self.lies("KR1", self.a)["text"]
         rl.aendern(self.con, "KR1", "Zweite.", "TL", pid=self.a)
         rl.aendern(self.con, "KR1", "Dritte.", "TL", pid=self.a)
-        self.assertEqual(rl.lesen(self.con, "KR1", self.a, fassung=1)["text"], alt)
-        self.assertEqual(rl.lesen(self.con, "KR1", self.a, fassung=2)["text"], "Zweite.")
-        self.assertEqual(rl.lesen(self.con, "KR1", self.a)["fassung"], 3)
+        self.assertEqual(self.lies("KR1", self.a, fassung=1)["text"], alt)
+        self.assertEqual(self.lies("KR1", self.a, fassung=2)["text"], "Zweite.")
+        self.assertEqual(self.lies("KR1", self.a)["fassung"], 3)
         self.assertIsNone(rl.lesen(self.con, "KR1", self.a, fassung=9))
 
     def test_gleicher_wortlaut_keine_neue_fassung(self):
-        r = rl.lesen(self.con, "AP1")
+        r = self.lies("AP1")
         with self.assertRaises(ValueError):
             rl.aendern(self.con, "AP1", r["text"], "TL")
         self.assertEqual(len(rl.verlauf(self.con, "AP1")), 1)
@@ -107,8 +172,8 @@ class Fassungen(Grund):
 
     def test_titel_aendern(self):
         rl.aendern(self.con, "G1", "Neuer Text.", "TL", titel="Neuer Titel")
-        self.assertEqual(rl.lesen(self.con, "G1")["titel"], "Neuer Titel")
-        self.assertEqual(rl.lesen(self.con, "G1", fassung=1)["titel"], regelwerk.vorlage("de")["regeln"][0]["titel"])
+        self.assertEqual(self.lies("G1")["titel"], "Neuer Titel")
+        self.assertEqual(self.lies("G1", fassung=1)["titel"], regelwerk.vorlage("de")["regeln"][0]["titel"])
 
 
 class Kurzform(Grund):
