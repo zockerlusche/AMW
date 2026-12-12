@@ -19,7 +19,8 @@ class Grund(unittest.TestCase):
         self.addCleanup(lambda: self.con.close())
         with db.schreiben(self.con):
             self.pid = db.einfuegen(self.con, "projekt", name="P", angelegt_utc=db.jetzt(),   # A2833: Agenten arbeiten im Projektordner
-                                    einstellungen='{"ordner": %s}' % json.dumps(self.ordner.name))
+                                    einstellungen=json.dumps({"ordner": self.ordner.name,   # A2881: mit Arbeitsordner
+                                                              "platz_wurzel": self.ordner.name.rstrip("\\/") + "-Arbeit"}))
 
     def zeile(self, kennung):
         return kern.agent_zeile(self.con, self.pid, kennung)
