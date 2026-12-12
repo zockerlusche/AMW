@@ -1,5 +1,7 @@
 """A2866 (TH195 Punkt 6–8): Skill-Sammlung in der AMW-Datenbank – Tabellen, Migration mit Sicherung (KR17) und Zugriff.
 
+Schema über schema.sql und migration_39.sql (db.migrieren sichert vorher, KR17).
+
 Je Skill: Name, wofür (ein Satz), Art (regel | fach), Inhalt, Kategorien (Tätigkeit/Paketart, Rolle, Projektart), Ebene
 (allgemein | projektart | projekt), Quelle, Lizenz, Lizenztext, Urheber, Stand (Fassung oder Commit) und zugeordnete Projekte.
 Anlegen, Lesen, Ändern mit neuer Fassung, Auflisten. Ein übernommener Fach-Skill hat einen festen Stand und ändert sich nie
@@ -42,50 +44,48 @@ class Grund(unittest.TestCase):
 
 
 class Migration(Grund):
-    def test_legt_tabellen_an_und_sichert_vorher(self):
-        self.assertFalse(set(ss.TABELLEN) & self.tabellen())
-        self.assertEqual(self.sicherungen(), [])
-        self.assertTrue(ss.einrichten(self.con))
+    """Das Schema geht den EINEN Weg der AMW (TH156 Regel 13, G17): amw/schema.sql für neue Datenbanken, amw/migration_39.sql für
+    bestehende, über db.migrieren (sichert selbst vorher, A2846). Das Modul selbst legt nichts an."""
+
+    def objekte(self, con):
+        return sorted(tuple(r) for r in con.execute(
+            "SELECT type, name, tbl_name, sql FROM sqlite_master WHERE tbl_name IN (?, ?, ?)", ss.TABELLEN))
+
+    def test_neue_datenbank_hat_die_tabellen(self):
         self.assertTrue(set(ss.TABELLEN) <= self.tabellen())
+        self.assertEqual(self.con.execute("PRAGMA user_version").fetchone()[0], db.SCHEMA_VERSION)
+        self.assertGreaterEqual(db.SCHEMA_VERSION, 39)
+        self.assertEqual(self.sicherungen(), [])                           # neu angelegt: nichts zu sichern
+
+    def test_38_nach_39_sichert_vorher_und_legt_wie_schema_sql_an(self):
+        neu = self.objekte(self.con)
+        self.assertEqual({o[0] for o in neu}, {"table", "index", "trigger"})
+        with db.schreiben(self.con):
+            for t in ("skill_projekt", "skill_fassung", "skill"):          # Stand von Schema 38: ohne Skill-Sammlung
+                self.con.execute(f"DROP TABLE {t}")
+        self.con.execute("PRAGMA user_version = 38")
+        self.con.close()
+        self.con = db.verbinde(self.pfad)                                  # erster Schreib-Zugriff migriert
+        self.assertEqual(self.con.execute("PRAGMA user_version").fetchone()[0], db.SCHEMA_VERSION)
+        self.assertEqual(self.objekte(self.con), neu)                       # genau wie in schema.sql
+        self.assertEqual(self.con.execute("SELECT count(*) FROM projekt").fetchone()[0], 2)   # Bestand bleibt
         self.assertEqual(len(self.sicherungen()), 1)                        # KR17: erst gesichert …
         k = sqlite3.connect(os.path.join(self.daten, self.sicherungen()[0]))
         try:                                                                # … und zwar der Stand VOR der Migration
-            namen = {r[0] for r in k.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
-            self.assertFalse(set(ss.TABELLEN) & namen)
+            self.assertFalse(set(ss.TABELLEN) & {r[0] for r in k.execute("SELECT name FROM sqlite_master WHERE type = 'table'")})
             self.assertEqual(k.execute("SELECT count(*) FROM projekt").fetchone()[0], 2)
         finally:
             k.close()
-
-    def test_zweites_mal_nichts_keine_weitere_sicherung(self):
-        ss.einrichten(self.con)
-        self.assertFalse(ss.einrichten(self.con))
-        ss.anlegen(self.con, **FACH)
-        ss.liste(self.con)
+        ss.anlegen(self.con, **FACH)                                        # Zugriff und Trigger gehen nach der Migration
+        self.assertEqual(ss.lesen(self.con, "pdf-lesen")["stand"], "3f2a9c1")
         self.assertEqual(len(self.sicherungen()), 1)
 
-    def test_zugriff_richtet_selbst_ein(self):
-        ss.anlegen(self.con, **FACH)
-        self.assertTrue(set(ss.TABELLEN) <= self.tabellen())
-        self.assertEqual(len(self.sicherungen()), 1)
-
-    def test_lesen_ohne_tabellen_migriert_nicht(self):
-        self.assertEqual(ss.liste(self.con), [])
-        self.assertIsNone(ss.lesen(self.con, "gibt-es-nicht"))
-        self.assertFalse(set(ss.TABELLEN) & self.tabellen())
-        self.assertEqual(self.sicherungen(), [])
-
-    def test_fremder_code_migriert_nie(self):
-        self.con.fremd = "C:/anderer/ordner"
-        with self.assertRaises(db.LiveSchutz):
-            ss.einrichten(self.con)
-        self.assertFalse(set(ss.TABELLEN) & self.tabellen())
-        self.assertEqual(self.sicherungen(), [])
-
-    def test_fehler_in_der_migration_aendert_nichts(self):
-        with mock.patch.object(ss, "SCHEMA", ss.SCHEMA + ["CREATE TABLE kaputt (("]):
-            with self.assertRaises(sqlite3.Error):
-                ss.einrichten(self.con)
-        self.assertFalse(set(ss.TABELLEN) & self.tabellen())
+    def test_modul_ohne_schema_arbeit(self):
+        self.assertFalse(hasattr(ss, "einrichten"))
+        with open(ss.__file__, encoding="utf-8") as f:
+            quelle = f.read()
+        for wort in ("CREATE ", "ALTER ", "DROP ", "sichern("):
+            self.assertNotIn(wort, quelle)
 
 
 class Zugriff(Grund):
