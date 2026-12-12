@@ -36,7 +36,7 @@ HEADLESS = "Headless"
 WARUM = {1: "unvollständig", 2: "Dateikonflikt", 3: "Grafikkarte", 4: "belegt", 5: "geschützt", 6: "Abnahmebefehl", 7: "Live", 8: "Wochenlimit",
          9: "Pause", 10: "Einrichtung", 11: "Versionsprüfung", 12: "ausgeschaltet", 13: "Anbieter", 14: "Anbieterprüfung",
          15: "Konzeptänderung", 16: "nacheinander", 17: "Ausfall", 18: "Platte",      # 17: A2289 Anmeldung, Netz oder Limit; 18: A2280
-         19: "Arbeitsordner"}                                                          # 19: A2851
+         19: "Arbeitsordner", 20: "Pause"}                                             # 19: A2851; 20: A2855 Pause von Hand
 WARUM_SONST = "gesperrt"
 
 
@@ -398,15 +398,16 @@ def _bereit(con, pid, plan):
             grund.setdefault(r["aufgabe_id"], _grund_kurz(r["bezug"]))
     z = waechter.zustand()
     pause = z["pause"] or {}
-    # A2671: Regel 7 (Live/Auslieferung) und 9/17 (Pause) gelten für alle – sind sie vorbei, ist ein alter Eintrag kein Sperrgrund mehr
-    vorbei = ({7} if not (z["wartung"] or waechter.live_wartet()) else set()) | ({9, 17} if not z["pause"] else set())
+    # A2671: Regel 7 (Live/Auslieferung) und 9/17/20 (Pause; 20 von Hand, A2855) gelten für alle – sind sie vorbei, ist ein alter
+    # Eintrag kein Sperrgrund mehr
+    vorbei = ({7} if not (z["wartung"] or waechter.live_wartet()) else set()) | ({9, 17, 20} if not z["pause"] else set())
     gesperrt = {}
     for a, text in letzt.items():
         if m := paketliste._REGEL.match(text or ""):
             regel = int(m.group(1))
             if regel in vorbei:
                 continue
-            gesperrt[a] = {"regel": regel, "bis": pause.get("bis") if regel == 9 else None}
+            gesperrt[a] = {"regel": regel, "bis": pause.get("bis") if regel in (9, 20) else None}
     lead = _vor_beim_lead(con, pid, aktiv)
     return {a: (a in mensch, None if a in mensch else grund.get(a), None if a in mensch or a in grund else gesperrt.get(a), frage.get(a),
                 None if a in mensch else lead.get(a))

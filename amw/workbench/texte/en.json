@@ -3042,6 +3042,7 @@
   "lst_laeuft": "Running",
   "lst_pausiert": "Paused",
   "lst_pausieren": "pause",
+  "lst_fortsetzen": "Resume",
   "lst_weiter": "resume",
   "lst_pause_h": "Stop all agents: they finish their step and start nothing new",
   "lst_weiter_h": "Lift the stop – the agents carry on",

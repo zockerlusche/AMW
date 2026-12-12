@@ -38,9 +38,17 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") document.get
 /* A2371 (Leitstand neu 1/4, Mockup D2646 Fassung 6, Marcel B2954): oben nur die drei Knöpfe; ein Zustandswort nur, wenn die AMW
    nicht normal läuft (Pause, Wartung, Wochenlimit, Halt; A2430: kein „aus“ – der Schalter sperrt nichts) – im Normalbetrieb steht dort nichts (B2953: keine Erklärprosa). */
 const LS_WORT = { pause: "lst_w_pause", wartung: "lst_w_wartung", limit: "lst_w_limit" };
-function lsWort(d, s) {
+function lsWort(d, s, mitKnopf = false) {
   const k = (d.halt || []).length ? "lst_w_halt" : LS_WORT[s?.zustand];
-  return k ? el("span", { class: "ls-wort", "data-zustand": s?.zustand || "halt" }, t(k)) : null;
+  if (!k) return null;
+  const wort = el("span", { class: "ls-wort", "data-zustand": s?.zustand || "halt" }, t(k));
+  /* A2855 (Marcel 12.12.): neben „Pause“ der Knopf „Fortsetzen“ – nur bei der Pause von Hand (pause.an), über das vorhandene
+     /api/pause aus (wie pauseKnopf in der Planung); die Fehlserie und den Ausfall hebt das nicht auf. Kein zweiter Weg: steht der
+     Halt der Pause noch, hebt das Band „Angehalten“ sie mit auf – der Knopf fehlte, wenn der Halt weg ist und die Pause bleibt.
+     P1845 (TH156 Regel 13, ein Weg je Sache): nur oben im Kopf neben „Pause“ (mitKnopf) – auf der AMW-Karte bleibt das Wort ohne Knopf */
+  if (!mitKnopf || s?.zustand !== "pause" || s?.grund !== "von_hand" || (d.halt || []).length) return wort;
+  return el("span", { class: "ls-wort-gruppe" }, wort, el("button", { class: "klein-knopf ls-fortsetzen", type: "button", "data-eg": "pause-aus",
+    onclick: () => egTun("/api/pause", { an: false }, () => t("egr_pa_aus_ok")) }, t("lst_fortsetzen")));
 }
 function lsKopf(d) {
   return el("div", { class: "ls-kopf" }, el("span", { class: "ls-wort-platz" }),
@@ -571,7 +579,7 @@ async function sichtLeitstand(d, m) {
   const s = await sysHolen;
   if (zustand.sicht !== "start") return;
   const sOk = s && !s.fehler ? s : null, fehlt = sOk ? sOk.fehlt || [] : ["alles"];
-  document.querySelector(".ls-wort-platz")?.replaceChildren(...[lsWort(d, sOk?.status)].filter(Boolean));
+  document.querySelector(".ls-wort-platz")?.replaceChildren(...[lsWort(d, sOk?.status, true)].filter(Boolean));
   warn.replaceChildren(...[lsWarnungen(d, sOk)].filter(Boolean));
   luecke.replaceChildren(...(fehlt.length ? [lsSystemLuecke(fehlt)] : []));
   zahlen.replaceChildren(lsZahlen(d, l, sOk));

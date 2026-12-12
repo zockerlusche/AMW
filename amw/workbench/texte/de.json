@@ -3042,6 +3042,7 @@
   "lst_laeuft": "Läuft",
   "lst_pausiert": "Pausiert",
   "lst_pausieren": "pausieren",
+  "lst_fortsetzen": "Fortsetzen",
   "lst_weiter": "weiter",
   "lst_pause_h": "Alle Agenten anhalten: sie beenden ihren Schritt und fangen nichts Neues an",
   "lst_weiter_h": "Den Halt aufheben – die Agenten arbeiten weiter",

@@ -131,6 +131,8 @@ button.ls-kz:hover { border-color: var(--linie2); }
 /* L5647: der Kopf steht auf der Grundlinie (.kopf) – ein leerer Platz hätte eine andere als einer mit Wort; das unsichtbare Zeichen hält sie gleich */
 .ls-wort-platz::before { content: "\200b"; }
 .ls-wort { font: 600 13px var(--titel); letter-spacing: .06em; color: var(--rot); overflow: hidden; text-overflow: ellipsis; }
+.ls-wort-gruppe { display: inline-flex; align-items: center; gap: 8px; }   /* A2855: „Pause“ und „Fortsetzen“ */
+.ls-wort-platz:has(.ls-fortsetzen) { width: auto; overflow: visible; }
 .ls-wort[data-zustand="pause"], .ls-wort[data-zustand="wartung"] { color: var(--bernstein); }
 .ls-knoepfe { display: flex; gap: 6px; flex-wrap: wrap; }
 .ls-knoepfe button { background: none; border: 1px solid var(--linie2); color: var(--tinte); border-radius: 3px; padding: 6px 12px; font: 600 12.5px var(--titel); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }

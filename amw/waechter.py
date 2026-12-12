@@ -40,10 +40,11 @@ REGELN = {
     17: "ein Headless-Lauf fiel aus (Anmeldung, Netz oder Limit) – keine neuen Starts bis amw waechter weiter",   # A2289
     18: "Festplatte fast voll (rot) – kein neuer Headless-Start",                                       # A2280
     19: "kein Arbeitsordner für das Projekt – Frage an dich in „Für dich“",                              # A2851
+    20: "Pause für alles",                          # A2855: die Pause von Hand (pause.an, Workbench) – nicht Regel 9 (Fehlserie)
 }
 ARBEITSORDNER = 19
 ARBEITEND = ("laeuft", "abgegeben", "abnahme")   # A1925: zählt für die PC-Grenze (plaetze_pc) – merge_reihe arbeitet nicht mehr
-WARTEN = {2, 4, 7, 8, 9, 11, 14, 15, 16, 17, 18, 19}               # vorübergehend: später erneut prüfen; die anderen: nicht starten, Lead melden
+WARTEN = {2, 4, 7, 8, 9, 11, 14, 15, 16, 17, 18, 19, 20}               # vorübergehend: später erneut prüfen; die anderen: nicht starten, Lead melden
 def limit_grenze(con, pid):
     """A2178 (Marcel 26.11.): die Grenze für Headless ist die Einstellung limit_halt (Vorgabe 95, PC-weit; ein Projekt nur strenger),
     nicht fest 80 %. None = aus (keine Grenze)."""
@@ -136,9 +137,10 @@ def wartung_aus():
         _setzen(wartung=None)
 
 
-def pause_an(grund, bis=None):
-    """bis (A2042): UTC-ISO – danach gilt die Pause nicht mehr (zustand)."""
-    _setzen(pause={"seit": _jetzt(), "grund": grund, **({"bis": bis} if bis else {})})
+def pause_an(grund, bis=None, art="hand"):
+    """bis (A2042): UTC-ISO – danach gilt die Pause nicht mehr (zustand). art (A2855): hand (Pause für alles, Workbench – Regel 20) oder
+    fehlserie (Regel 9)."""
+    _setzen(pause={"seit": _jetzt(), "grund": grund, "art": art, **({"bis": bis} if bis else {})})
 
 
 def ausfall_an(art, beleg, aid=None):
@@ -171,7 +173,7 @@ def fehlserie_pause(con, pid, minuten=None):
     bis = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=minuten)).strftime("%Y-%m-%dT%H:%M:%SZ")
     with db.schreiben(con):
         db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=FEHLSERIE, text=f"Pause bis {bis}")
-    pause_an(f"zweimal hintereinander unklar oder abgebrochen – Pause bis {bis}", bis=bis)
+    pause_an(f"zweimal hintereinander unklar oder abgebrochen – Pause bis {bis}", bis=bis, art="fehlserie")
     return f"Pause bis {bis}, danach weiter (amw waechter weiter hebt sie früher auf)"
 
 
@@ -290,7 +292,7 @@ def pruefen(con, pid, aid, limit=None):
     if live_wartet():                                         # A2467 Punkt 13: grüne Pakete gehen vor – keine neuen p-Starts
         return _nein(7, "neue p-Pakete erst danach")
     if z["pause"]:
-        return _nein(17 if z["pause"].get("ausfall") else 9, z["pause"].get("grund"))
+        return pause_regel(z["pause"])
     from . import versionsprobe
     neu = versionsprobe.sperre(con)                           # A1906: ungeprüfte Version → kein Start, die Probe läuft
     if neu:
@@ -362,6 +364,25 @@ def arbeitsordner_fehlt(con, pid, fragen=True):
         from . import menschfrage
         menschfrage.arbeitsordner_fragen(con, pid, r["name"], ordner)
     return f"für {r['name']} ist kein Arbeitsordner festgelegt – die Frage dazu steht in „Für dich“"
+
+
+def pause_regel(p):
+    """A2855 (Marcel 12.12. 06:40): welche Regel eine aktive Pause ist – 17 Ausfall, 9 nur die echte Fehlserie (art fehlserie; eine
+    Pause von vor A2855 ohne art an ihrem Text), sonst 20 „Pause für alles bis HH:MM – <Grund>“ (die Pause von Hand)."""
+    grund = str(p.get("grund") or "")
+    if p.get("ausfall"):
+        return _nein(17, grund)
+    if p.get("art") == "fehlserie" or (not p.get("art") and grund.startswith("zweimal hintereinander")):
+        return _nein(9, grund)
+    g = grund.removeprefix("Pause für alles:").strip()
+    uhr = None
+    if p.get("bis"):
+        try:
+            uhr = datetime.datetime.fromisoformat(str(p["bis"]).replace("Z", "+00:00")).astimezone().strftime("%H:%M")
+        except ValueError:
+            uhr = None
+    text = REGELN[20] + (f" bis {uhr}" if uhr else "") + (f" – {g}" if g and g != "Pause" else "")
+    return {"ok": False, "regel": 20, "grund": text, "warten": True}
 
 
 def _nein(n, zusatz=None):
