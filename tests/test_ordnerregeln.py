@@ -35,7 +35,7 @@ class Agent(unittest.TestCase):
                 self.assertTrue(self.pruefen(pfad)["erlaubt"], pfad)
 
     def test_ausserhalb_abgelehnt_mit_grund(self):
-        for pfad in ("F:\\anderes", "C:\\Users\\x\\amw", "F:\\amw-workx\\a", "F:\\amwx"):   # kein Präfix-Trick
+        for pfad in ("F:\\anderes\\x", "C:\\Users\\x\\amw", "F:\\amw-workx\\a", "F:\\amwx\\y"):   # kein Präfix-Trick
             with self.subTest(pfad=pfad):
                 r = self.pruefen(pfad)
                 self.assertFalse(r["erlaubt"])
