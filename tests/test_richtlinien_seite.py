@@ -126,7 +126,9 @@ class Lesen(_Seite):
         self.oeffnen("einstellungen-richtlinien", BEREIT)
         self.assertEqual(self.tab.js(f"[...document.querySelectorAll('{KARTE} .reiter button')].map(b => b.textContent)"),
                          ["Dieses Projekt 3", f"Vorlage für neue Projekte {len(regelwerk.vorlage('de')['regeln'])}", "Auftrag ohne Fenster 2"])
-        self.assertIn("Noch nicht wirksam", self.tab.js(f"document.querySelector('{KARTE} .karte').textContent"))
+        karte = self.tab.js(f"document.querySelector('{KARTE} .karte').textContent")
+        self.assertIn("Noch nicht wirksam", karte)
+        self.assertNotIn("null", karte)                                   # Bild L8413: am PC stand „null“ statt des Online-Hinweises
         self.assertEqual(self.tab.js(f"[...document.querySelectorAll('{KARTE} .rl-kennung')].map(x => x.textContent)"), ["KR1", "KR14", "KR26"])
 
     def test_aufgeklappt_wortlaut_herkunft_abweichung(self):
@@ -175,6 +177,15 @@ class Aendern(_Seite):
         self.assertEqual(self.con.execute("SELECT count(*) FROM beschluss WHERE projekt_id = ?", (self.pid,)).fetchone()[0], 1)
         self.assertIn("KR14 – Fassung 2 gespeichert", self.tab.js("document.body.textContent"))
         self.assertIn("Fassung 1", self.tab.js(f"{self.zeile('KR14')}.querySelector('.rl-verlauf').textContent"))   # alte bleibt sichtbar
+
+    def test_aufklappen_und_sofort_aendern_bleibt_offen(self):
+        """Bild L8413: Aufklappen und gleich „Ändern“ – das toggle-Ereignis kommt erst nach dem Neuzeichnen; die Zeile blieb zu."""
+        self.oeffnen("einstellungen-richtlinien", BEREIT)
+        self.tab.js(f"(() => {{ const z = {self.zeile('KR14')}; z.querySelector('summary').click();"
+                    " [...z.querySelectorAll('.rl-knoepfe button')].find(b => b.textContent.startsWith('Ändern')).click(); })()")
+        self.warten(f"{self.zeile('KR14')}.querySelector('.rl-aendern textarea')")
+        self.assertTrue(self.tab.js(f"{self.zeile('KR14')}.open"))
+        self.assertTrue(self.tab.js(f"{self.zeile('KR14')}.querySelector('.rl-aendern textarea').getBoundingClientRect().height > 0"))
 
     def test_unveraendert_speichert_nicht(self):
         self.oeffnen("einstellungen-richtlinien", BEREIT)
