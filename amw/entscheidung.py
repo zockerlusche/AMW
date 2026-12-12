@@ -170,7 +170,8 @@ def anwenden(con, pid, aid, zeile, code, lauf=None, meldung=None, befund=None, p
                                       **({"quelle": "projekt", "platz_frei": frei} if frei is not None else {}),   # A2105
                                       **({"ohne_regression": (befund or {})["ohne_regression"]}
                                                                  if (befund or {}).get("ohne_regression") else {}),
-                                      **({"riskant": (befund or {})["riskant_beleg"]} if (befund or {}).get("riskant_beleg") else {})},   # A2054
+                                      **({"riskant": (befund or {})["riskant_beleg"]} if (befund or {}).get("riskant_beleg") else {}),   # A2054
+                                      **({"nachbessern": (befund or {})["nachbessern"]} if (befund or {}).get("nachbessern") else {})},   # A2897
                                      ensure_ascii=False))
         if an:
             kern._posten(con, pid, "AMW", an, "info" if zeile == "E1n" and not haenger else "meldung", f"{zeile} {code}: A{aid} {titel}"[:140], text,
@@ -245,16 +246,38 @@ def haenge_melder(pid, aid, pfad=None):
 
 def nachgebessert(con, pid, aid):
     """Gab es seit dem letzten (Neu-)Start dieses Pakets schon ein E5 (Nachbesserungslauf)? Dann ist das nächste C/rot E6.
-    P269 (2): „nochmal frisch“ (Zustand wieder startklar) beginnt von vorn."""
-    nach = False
+    P269 (2): „nochmal frisch“ (Zustand wieder startklar) beginnt von vorn. A2897: nicht nach E6 „Regel N“ – dieser Neustart setzt den
+    angehaltenen Nachbesserungslauf fort (fortsetzung), ein weiteres C/rot ist E6 C/rot."""
+    nach = regel = False
     for art, text in con.execute("SELECT art, text FROM plan_ereignis WHERE projekt_id = ? AND aufgabe_id = ? AND art IN"
                                  " ('paket_entscheidung', 'paket_zustand') ORDER BY id", (pid, aid)):
         if art == "paket_zustand" and "→ startklar" in (text or ""):
-            nach = False
+            nach = nach and regel
         elif art == "paket_entscheidung":
             try:
-                if json.loads(text).get("zeile") == "E5":
-                    nach = True
+                e = json.loads(text)
             except ValueError:
-                pass
+                continue
+            regel = _regel_halt(e)
+            if e.get("zeile") == "E5":
+                nach = True
     return nach
+
+
+def _regel_halt(e):
+    """A2897: E6 „Regel N“ – der Nachbesserungslauf wurde wegen einer Startsperre (Regel 7/8) nicht gestartet."""
+    return e.get("zeile") == "E6" and str(e.get("code") or "").startswith("Regel ")
+
+
+def fortsetzung(con, pid, aid):
+    """A2897: ist die letzte Entscheidung des Pakets E6 „Regel N“, setzt der nächste Start den angehaltenen Nachbesserungslauf fort:
+    {"fehler": Befund der Abnahme (Daten), "kopf": geprüfter Stand, "gesichert": Ref im Projekt-Repo oder None} – sonst None."""
+    r = con.execute("SELECT text FROM plan_ereignis WHERE projekt_id = ? AND aufgabe_id = ? AND art = 'paket_entscheidung' ORDER BY id DESC"
+                    " LIMIT 1", (pid, aid)).fetchone()
+    try:
+        e = json.loads(r[0] or "{}") if r else {}
+    except ValueError:
+        return None
+    if not _regel_halt(e):
+        return None
+    return {"fehler": e.get("nachbessern") or "", "kopf": e.get("kopf"), "gesichert": e.get("gesichert")}

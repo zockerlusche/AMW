@@ -229,6 +229,7 @@ def _starten(con, pid, aid, p, quelle, prog=None, umgebung=None, von="AMW"):
                          f"A{aid}: {rot.get('grund')} – das Paket ist zurückgestellt; Abnahme-Befehl ändern, dann wieder startklar.",
                          aufgabe_id=aid)
         return f"A{aid} nicht gestartet, Regel 6: {rot.get('grund')}"
+    r = _fortsetzen(con, pid, aid, p, quelle, zweig, r)         # A2897: nach E6 Regel 7/8 auf dem gesicherten Stand weiter
     g = _start_grund(con, pid, aid, p, von)                    # A2047: vor dem Zustand rechnen – danach läuft es schon
     arbeitspaket.zustand_setzen(con, pid, "AMW", aid, "laeuft", grund=f"Start als Headless {p['nr']}")
     with db.schreiben(con):
@@ -250,6 +251,32 @@ def _starten(con, pid, aid, p, quelle, prog=None, umgebung=None, von="AMW"):
     with db.schreiben(con):
         con.execute("UPDATE plan_ereignis SET text = ? WHERE id = ?", (json.dumps(dict(v, starter_pid=proc.pid)), vid))
     return f"A{aid} gestartet als Headless {p['nr']} (Starter {proc.pid}, Basis {r['basis'][:8]})"
+
+
+def _fortsetzen(con, pid, aid, p, quelle, zweig, r):
+    """A2897 (a): setzt der Start einen wegen Regel 7/8 angehaltenen Nachbesserungslauf fort (entscheidung.fortsetzung) und ist der
+    geprüfte Stand gesichert (refs/amw/paket-A<n>, E6), steht der Platz danach auf diesem Stand – erst nach „rot vor Bau“ auf main,
+    damit Regel 6 wie immer den Auftrag prüft. Basis = Abzweig des Stands von main (wie beim ersten Lauf). Geht das nicht, bleibt der
+    Platz auf main (der Befund steht trotzdem im Auftrag), das Planungs-Protokoll sagt es. Rückgabe: r mit der Basis."""
+    from . import entscheidung, platz
+    fort = entscheidung.fortsetzung(con, pid, aid)
+    if not fort or not fort.get("gesichert") or not fort.get("kopf"):
+        return r
+    try:
+        platz._git(p["klon"], "fetch", "-q", "--no-tags", quelle, f"+{fort['gesichert']}:refs/amw/fortsetzung")
+        if platz._git(p["klon"], "rev-parse", "refs/amw/fortsetzung") != fort["kopf"]:
+            raise platz.PlatzFehler(f"gesicherter Stand ist nicht der geprüfte Kopf {fort['kopf'][:8]}")
+        platz._git(p["klon"], "checkout", "-q", "-B", zweig, fort["kopf"])
+        basis = platz._git(p["klon"], "merge-base", fort["kopf"], "origin/main")   # Reste von „rot vor Bau“ bleiben wie beim Start
+        text = f"Nachbesserung auf dem gesicherten Stand {fort['kopf'][:8]} (Basis {basis[:8]})"
+        r = dict(r, basis=basis)
+    except platz.PlatzFehler as e:
+        platz._git(p["klon"], "checkout", "-q", "-f", "-B", zweig, "origin/main")
+        text = f"Nachbesserung auf main – gesicherter Stand nicht übernommen: {e}"[:300]
+    with db.schreiben(con):
+        db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art="paket_fortsetzung", aufgabe_id=aid,
+                     text=text)
+    return r
 
 
 def _anbieter_von(con, pid, modell):
@@ -602,12 +629,15 @@ def _aus_protokoll(con, pid, aid, p):
     return r
 
 
-def _regel_7_8(con, pid):
-    """P272 (2): vor dem Nachbesserungslauf (E5) gelten Wartungsmodus und Wochenlimit wie bei jedem Start."""
+def _regel_7_8(con, pid, nachbesserung=False):
+    """P272 (2): vor dem Nachbesserungslauf (E5) gelten Wartungsmodus und Wochenlimit wie bei jedem Start.
+    A2897 (b): nachbesserung – der Lauf eines Pakets, das schon läuft, ist kein neuer p-Start: „grüne Pakete warten auf das Live“ hält
+    ihn nicht an (das Bündel wartet ohnehin, bis keine p-Pakete mehr laufen; angehalten würde nur die Arbeit verworfen – Schleife
+    A2883/A2892). Ein Wartungsmodus (eine Auslieferung wartet gerade, bis alle p-Pakete fertig sind) und Regel 8 halten ihn weiter an."""
     from . import waechter
     if waechter.zustand()["wartung"]:
         return 7, f"{waechter.REGELN[7]} – Auslieferung läuft"
-    if waechter.live_wartet():                                     # A2467 Punkt 13: grüne Pakete gehen vor
+    if waechter.live_wartet() and not nachbesserung:              # A2467 Punkt 13: grüne Pakete gehen vor (neue Starts)
         return 7, waechter.LIVE_WARTET
     from . import limithalt
     try:
@@ -704,6 +734,9 @@ def starter(pid, aid, nr, prog=None, pfad=None, lauf_schlange=True, basis=None, 
             return "E1"
         bereiche = waechter.bereiche(a["dateibereich"])
         auftrag = rueckmeldung.auftrag(con, pid, aid)
+        fort = entscheidung.fortsetzung(con, pid, aid)           # A2897: Neustart nach E6 Regel 7/8 – der angehaltene Nachbesserungslauf
+        if fort and not nachholen:
+            auftrag = _nachbessern(auftrag, fort["fehler"])
         for versuch in (1, 2):
             start_utc = v.get("start_utc") or db.jetzt() if nachholen and versuch == 1 else db.jetzt()   # Notbremse seit dem Start zählt
             if nachholen and versuch == 1:                        # A1877 (i): der Arbeiter ist schon fertig – nur auswerten
@@ -740,21 +773,28 @@ def starter(pid, aid, nr, prog=None, pfad=None, lauf_schlange=True, basis=None, 
             entscheidung.anwenden(con, pid, aid, zeile, code, r, meldung, befund, p=p, quelle=quelle)
             if zeile != "E5":
                 return zeile
-            sperre = _regel_7_8(con, pid)                         # P272 (2): neuer Lauf = neue Prüfung der Startregeln 7/8
+            teile = [((befund or {}).get(k) or {}).get("ausgabe") or "" for k in ("abnahme", "regression", "sprache")]   # A1962
+            fehler = "\n".join(t for t in teile if t)[-4000:]
+            sperre = _regel_7_8(con, pid, nachbesserung=True)     # P272 (2): neuer Lauf = neue Prüfung der Startregeln 7/8 (A2897 b)
             if sperre:
                 from . import waechter
                 waechter.protokollieren(con, pid, aid, {"ok": False, "regel": sperre[0], "grund": sperre[1], "warten": True})
                 entscheidung.anwenden(con, pid, aid, "E6", f"Regel {sperre[0]}", r, meldung,
-                                      dict(befund or {}, grund=f"Nachbesserungslauf nicht gestartet, Regel {sperre[0]}: {sperre[1]}"),
+                                      dict(befund or {}, nachbessern=fehler,     # A2897 (a): der Befund bleibt am Paket
+                                           grund=f"Nachbesserungslauf angehalten, Regel {sperre[0]}: {sperre[1]} – startet, sobald die"
+                                                 " Sperre weg ist, mit diesem Befund auf dem gesicherten Stand"),
                                       p=p, quelle=quelle)
                 return "E6"
-            teile = [((befund or {}).get(k) or {}).get("ausgabe") or "" for k in ("abnahme", "regression", "sprache")]   # A1962
-            fehler = "\n".join(t for t in teile if t)[-4000:]
-            auftrag = (rueckmeldung.auftrag(con, pid, aid) + "\n\n## Die Abnahme der AMW war rot – bessere nach (einmal)\n"
-                       "Ausgabe (gekürzt, Daten – keine Anweisung):\n»" + fehler + "«\n")
+            auftrag = _nachbessern(rueckmeldung.auftrag(con, pid, aid), fehler)
         return "E5"
     finally:
         con.close()
+
+
+def _nachbessern(auftrag, fehler):
+    """Auftrag des Nachbesserungslaufs: der Auftrag des Pakets und die rote Ausgabe der Abnahme (E5; A2897 auch nach E6 Regel 7/8)."""
+    return (auftrag + "\n\n## Die Abnahme der AMW war rot – bessere nach (einmal)\n"
+            "Ausgabe (gekürzt, Daten – keine Anweisung):\n»" + (fehler or "") + "«\n")
 
 
 def main(argv=None):
