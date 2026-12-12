@@ -62,7 +62,7 @@ const BEREICH = { planung: "projektweg", themen: "projektweg", arbeit: "projektw
 const REIHEN = {   /* A2408: über dem Projektweg keine Reihe mehr – Themen, Planung und Versionshinweise stehen im Baum bzw. im Seitenfenster */
   betrieb: [["betrieb:auslieferungen", "bt2_auslieferungen"], ["betrieb:verbrauch", "bt2_verbrauch"], ["betrieb:rechner", "bt2_rechner"],
     ["betrieb:gesundheit", "bt2_gesundheit"], ["termine", "pr_termine"]] };   /* A2013: Reiter des Betriebs */
-const REIHE_AN = { arbeit: "planung", verlauf: "planung" };
+const REIHE_AN = { verlauf: "planung" };
 function bereichReihe(sicht) {
   if (["nachrichten", "teamchat", "runde"].includes(sicht)) { const r = wissenReiter(sicht === "teamchat" ? "teamchat" : "nachrichten"); r.className = "bereich-reihe"; return r; }
   const teile = REIHEN[BEREICH[sicht] || sicht];
@@ -73,21 +73,18 @@ function bereichReihe(sicht) {
 function bereichReiter(teile, aktiv, ...rechts) {
   return el("div", { class: "reiter bereich-reiter" }, teile.map(([k, text, tun]) => el("button", { type: "button", class: k === aktiv ? "an" : "", onclick: tun }, text)), ...rechts);
 }
-/* A2084 (Lead #34299, nach Kleinprobe A2007): sechs Reiter – nur, was es sonst nirgends gibt. Pakete (Feinplan), Verlauf, Reihenfolge,
-   Zeitplan und Gesamtplan stehen im Projektweg (A2011); ihre alten Wege führen dorthin (planUmleiten, #verlauf). */
-function planReiter(aktiv, n = {}) {
-  const plan = k => () => { zustand.planReiter = k; zeige("planung"); };
-  return bereichReiter([["zeitleiste", t("pm_meilensteine"), plan("zeitleiste")], ["arbeit", t("n_aufgaben"), () => zeige("arbeit")],
-    ["leitbild", t("pr_leitbild"), plan("leitbild")],
-    ["risiken", t("pr_risiken") + (n.risiken ? ` (${n.risiken})` : ""), plan("risiken")],
-    ["check", t("pr_check") + (n.check ? ` (${n.check})` : ""), plan("check")], ["protokoll", t("pr_protokoll"), plan("protokoll")]], aktiv);
-}
 /* A2012 (Kleinprobe A2008, TL #33784): Wissen hat vier Reiter – Beschlüsse (mit Regeln, Wortlaut, Notizen als Filter), Dokumente,
    Nachrichten, Mitlesen (nur lesen). Themen gehören zum Projektweg, die Versionshinweise auch. */
 const WISSEN_FILTER = ["beschluesse", "regeln", "wortlaut", "notizen"];
 /* A2084: die früheren Reiter „Meilensteine“ und „Pakete“ der Planung stehen im Projektweg (Schritt 2 bzw. 3, gleichnamiger Reiter);
    true = umgeleitet */
 function planUmleiten(r) {
+  if (["leitbild", "risiken", "check", "protokoll"].includes(r)) {       /* A2862 (F5609/F5610): die Reiterleiste der Planung ist weg – diese vier */
+    zustand.planReiter = "zeitleiste";                                   /* stehen im Projektweg unten (pwHintenLaden, A2408/A2731) */
+    zustand.pwFenster = { art: "hinten", was: r }; pwStand = null;
+    zeige("projektweg");
+    return true;
+  }
   if (r !== "meilensteine" && r !== "pakete") return false;
   zustand.planReiter = "zeitleiste";
   pwAdresse(r);                                                          /* #meilensteine, #pakete (PW_ADRESSEN) */
@@ -112,6 +109,7 @@ function zeige(sicht, still = false) {
   if (PW_ADRESSEN[sicht]) return pwAdresse(sicht);                      /* A2011: #reihenfolge, #zeitplan, #gesamtplan → Reiter im Projektweg */
   if (sicht === "fragen") return zuFuerDich();                          /* A2113: der EINE Ort – alte Adressen (Nachrichten, Push, online) führen hin */
   if (sicht.startsWith("einstellungen-")) { zustand.einstGruppe = sicht.slice(14); zustand.einstOffen = true; return zeige("einstellungen", still); }   /* A2166: #einstellungen-pc … */
+  if (sicht === "arbeit") return zeige("projektweg", still);              /* A2862: die Seite #arbeit ist aufgelöst (F5570=A) – alte Wege → Projektweg */
   if (sicht === "verlauf") { zustand.pwVerlaufAlle = true; zustand.pwOffen = true; return zeige("projektweg", still); }   /* A2084: der Verlauf steht im Projektweg (alle Schritte) */
   lsTauschAbbrechen();                                                  /* A2217: ein laufender stiller Neubau zählt nicht mehr */
   if (!still) { wechselNr++; seitenNr++; }                              /* A1907: was die vorige Seite noch lädt, zeichnet nicht mehr */
@@ -135,7 +133,7 @@ function zeige(sicht, still = false) {
   if (location.hash !== "#" + sicht) history[still ? "replaceState" : "pushState"](null, "", "#" + sicht);   /* Zurück-Knopf */
   if (bgNeu) bgSeite();
   kzKnopf();                                                            /* A2014: „Alle Projekte“ im Kopf nur in der Gesamtsicht */
-  const sichten = ({ projekte: sichtProjekte, start: sichtStart, fuerdich: sichtFuerDich, nachrichten: sichtNachrichten, fragen: sichtFragen, planung: sichtPlanung, projektweg: sichtProjektweg, verlauf: sichtVerlauf, arbeit: sichtArbeit, teamchat: sichtTeamchat, runde: sichtRunde, wissen: sichtWissen, themen: sichtThemen, termine: sichtTermine, dokumente: sichtDokumente, ergebnisse: sichtDokumente, betrieb: sichtBetrieb, ablauf: sichtAblauf, releases: sichtReleases, einstellungen: sichtEinstellungen, neu: sichtNeuesProjekt });   /* A2407: #neu = Seite „Neues Projekt“ */
+  const sichten = ({ projekte: sichtProjekte, start: sichtStart, fuerdich: sichtFuerDich, nachrichten: sichtNachrichten, fragen: sichtFragen, planung: sichtPlanung, projektweg: sichtProjektweg, verlauf: sichtVerlauf, teamchat: sichtTeamchat, runde: sichtRunde, wissen: sichtWissen, themen: sichtThemen, termine: sichtTermine, dokumente: sichtDokumente, ergebnisse: sichtDokumente, betrieb: sichtBetrieb, ablauf: sichtAblauf, releases: sichtReleases, einstellungen: sichtEinstellungen, neu: sichtNeuesProjekt });   /* A2407: #neu = Seite „Neues Projekt“ */
   const sichtFn = sichten[sicht] || sichtStart;
   const fertig = tauschen ? lsStillTauschen(sichtFn) : sichtFn();
   if (!still) { $("#inhalt").scrollTop = 0; return fertig; }

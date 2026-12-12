@@ -23,7 +23,7 @@ function alfChip(c, zone, gruende, bewegt, hinweis) {
   const titel = c.zurueck ? `${t("alf_zurueck")}: ${c.zurueck}` : gruende ? gruende.map(g => "✗ " + alfGrundText(g)).join("\n")
     : bewegt ? "✓ " + t("alf_passt") : c.titel;
   return el("button", { type: "button", class: `alf-chip ${zone}` + (c.zurueck ? " zurueck" : "") + (c.stufe ? " stufe-" + c.stufe : "")
-    + (gruende ? " rot" : bewegt ? " gut" : ""), "data-aid": c.aid, style: `--alf-ag:${alfFarbe(c.agent)}`, title: titel,
+    + (gruende ? " rot" : bewegt ? " gut" : ""), "data-aid": c.aid, "data-agent": c.agent || "", style: `--alf-ag:${alfFarbe(c.agent)}`, title: titel,
     onclick: () => { if (Date.now() - (zustand.alfNachZug || 0) > 400) alfFenster(c.aid); } },
     el("span", { class: "alf-n" }, zone === "offen" && !API ? el("span", { class: "alf-griff", title: t("alf_ziehen"), "aria-hidden": "true",
       onpointerdown: e => alfZiehStart(e, c.aid) }, "≡") : null,
@@ -82,7 +82,26 @@ async function sichtAblauf() {
   zustand.ablauf = d;
   if (zustand.alfEntwurf && !alfGeaendert()) alfEntwurfSetzen(null);        /* A2565: der Plan hat den Entwurf eingeholt */
   const m = rahmen(t("n_ablauf"));
-  m.append(...[alfKopf(d.kopf), alfLeiste(d)].filter(Boolean), el("section", { class: "karte alf-raster" }, ...alfInhalt(d)));
+  m.append(...[alfKopf(d.kopf), alfAgentWahl(d), alfLeiste(d)].filter(Boolean), el("section", { class: "karte alf-raster" }, ...alfInhalt(d)));
+  alfFilter();
+}
+/* A2862 (F5570=A, Marcel 12.12.): die frühere Arbeitsliste je Agent (Seite #arbeit) als Filter „nach Agent“ – gewählt, zeigt der Ablauf nur
+   dessen Pakete (gelaufen, läuft, offen); Zeilen ohne eines davon fallen weg. Ziehen nur ohne Filter: die Reihenfolge braucht den ganzen Plan.
+   Nur lesen – darum auch online. Die Wahl steht in zustand.alfAgent und gilt nach jedem Neuzeichnen (alfNeu, stiller Tausch). */
+function alfAgentWahl(d) {
+  const ks = [...new Set([...(d.gelaufen || []).flatMap(z => z.pakete), ...(d.laeuft || []), ...(d.offen || []).flat()].map(c => c.agent).filter(Boolean))].sort();
+  if (zustand.alfAgent && !ks.includes(zustand.alfAgent)) zustand.alfAgent = "";
+  return el("label", { class: "alf-filter" }, el("span", { class: "sehrleise" }, t("alf_nach_agent")),
+    el("select", { class: "alf-agent", onchange: e => { zustand.alfAgent = e.target.value; alfFilter(); } },
+      el("option", { value: "" }, t("alle_agenten")),
+      ks.map(k => el("option", { value: k, ...(k === zustand.alfAgent ? { selected: true } : {}) }, rufname(k)))));
+}
+function alfFilter() {
+  const r = document.querySelector("#inhalt .alf-raster"), k = zustand.alfAgent || "";
+  if (!r) return;
+  r.classList.toggle("gefiltert", !!k);
+  for (const s of r.querySelectorAll(".alf-stapel, .alf-gelaufen .alf-chip")) s.hidden = !!k && s.dataset.agent !== k;
+  for (const z of r.querySelectorAll(".alf-zeile")) z.hidden = !!k && ![...z.querySelectorAll(".alf-stapel, .alf-gelaufen .alf-chip")].some(s => !s.hidden);
 }
 /* Seitenfenster: sofort die Werte aus dem Ablauf, danach Auftrag, Wartegründe, Läufe und Prüfungen aus /api/aufgabe */
 function alfFinden(aid) {
@@ -153,7 +172,7 @@ function alfHpZeile(h, mitStelle) {
 }
 function alfStapel(c, zone, d, gruende, bewegt, hinweis) {
   const hp = alfHpAm(d, c.aid), schon = hp.map(h => h.art);
-  return el("div", { class: "alf-stapel", "data-aid": c.aid }, alfChip(c, zone, gruende, bewegt, hinweis), ...hp.map(h => alfHpZeile(h, false)),
+  return el("div", { class: "alf-stapel", "data-aid": c.aid, "data-agent": c.agent || "" }, alfChip(c, zone, gruende, bewegt, hinweis), ...hp.map(h => alfHpZeile(h, false)),
     !API && ALF_HP_CHIP.some(a => !schon.includes(a)) ? el("button", { type: "button", class: "alf-plus", title: t("alf_hp_nach_paket"), "aria-label": t("alf_hp_nach_paket"),
       onclick: e => alfMenue(e, ALF_HP_CHIP, schon, art => alfHpTun("setzen", { nach: { paket: c.aid }, art }), t("alf_hp_menue_chip", { x: kennung("A", c.aid) })) }, "＋") : null);
 }
@@ -274,6 +293,7 @@ function alfNeu() {
   const d = zustand.ablauf, r = document.querySelector("#inhalt .alf-raster");
   if (!d || !r) return;
   r.replaceChildren(...alfInhalt(d));
+  alfFilter();
   const l = document.querySelector("#inhalt .alf-leiste"), neu = alfLeiste(d);
   if (l && neu) l.replaceWith(neu);
 }
@@ -292,7 +312,7 @@ async function alfVerwerfen() {
 }
 /* Ziehen: ein Geist folgt dem Zeiger; das Ziel (Zeile oder Lücke) zeigt vorab grün/rot, ob der Chip dort passt */
 function alfZiehStart(e, aid) {
-  if (API || e.button > 0) return;
+  if (API || e.button > 0 || zustand.alfAgent) return;                  /* A2862: mit Filter kein Ziehen */
   e.preventDefault(); e.stopPropagation();
   const chip = e.currentTarget.closest(".alf-chip"), r = chip.getBoundingClientRect(), g = chip.cloneNode(true);
   g.classList.add("alf-geist"); g.classList.remove("rot", "gut"); g.style.width = r.width + "px";

@@ -173,7 +173,6 @@ async function sichtPlanung() {
   if (planUmleiten(zustand.planReiter)) return;                              /* A2084: Meilensteine/Pakete des Plans → Projektweg */
   let d; try { d = await holen("/api/planung"); } catch (e) { rahmen(t("n_planung")).append(el("div", { class: "leer" }, String(e))); return; }
   let pa = null; try { pa = await holen("/api/pause"); } catch (e) { /* ohne Pause-Stand kein Knopf */ }           /* A2159 */
-  const r = zustand.planReiter || "zeitleiste";
   const m = rahmen(t("n_planung"),
     pauseKnopf(pa),                                                                                                  /* A2159: Pause für alles */
     el("button", { class: "knopf haupt kopf-aktion", type: "button", onclick: () => bogenDialog(null) }, t("pl_bogen_neu")));   /* Hauptaktion oben, wie überall */
@@ -186,9 +185,8 @@ async function sichtPlanung() {
       el("a", { class: "verweis", onclick: weg[1] }, "› " + weg[0]));
   });
   if (abweichung.length) m.querySelector(".seitenkopf").append(el("div", { class: "pl-abweichungen" }, abweichung));
-  const reiter = ["zeitleiste", "leitbild", "risiken", "check", "protokoll"], offeneBefunde = d.pruefung.filter(x => !x.akzeptiert).length;
-  m.append(planReiter(reiter.includes(r) ? r : "zeitleiste", { check: offeneBefunde, risiken: d.risiken.filter(x => x.status !== "erledigt").length }));   /* direkt unter dem Titel */
-  if (r !== "zeitleiste" && reiter.includes(r)) return planReiterInhalt(m, d, r);
+  /* A2862 (F5610=A): keine Reiterleiste mehr – Leitbild, Risiken, Plan-Check und Protokoll im Projektweg (planUmleiten), Aufgaben im Ablauf;
+     die Seite bleibt für Zeitleiste und Freigaben (Spezifikation, Plan, Neuer Meilenstein), bis die einen eigenen Platz haben */
   /* was auf dich wartet, zuerst */
   const w = d.wartet, offen = w.spezifikationen.length + w.plaene.length;
   if (offen) m.append(el("div", { class: "band-warn" }, el("b", {}, t("pl_freigaben", { n: offen }).toUpperCase()),
@@ -206,11 +204,14 @@ async function sichtPlanung() {
   m.append(el("div", { class: "pl-wege sehrleise" }, el("a", { class: "verweis", onclick: () => pwAdresse("gesamtplan") }, t("pjw_t_gesamtplan") + " ›"),
     " · ", el("a", { class: "verweis", onclick: () => pwAdresse("zeitplan") }, t("pjw_t_zeitplan") + " ›")), rechnerHeute(d) || "", zeitleiste(d));   /* Läufe von heute: nur hier */
 }
-function planReiterInhalt(m, d, r) {
-  if (r === "leitbild") m.append(leitbildAnsicht(d.leitbild));
-  if (r === "risiken") m.append(risikoAnsicht(d));
-  if (r === "check") m.append(checkAnsicht(d));
-  if (r === "protokoll") m.append(protokollAnsicht(d));
+/* A2862: Plan-Check und Risiken stehen im Projektweg unten (die Reiter der Planung sind weg) – nach Annehmen, Wieder öffnen und Speichern
+   dort bleiben und das offene Seitenfenster neu laden, statt auf die Planung zu springen */
+function planNeu() {
+  if (zustand.sicht === "projektweg") {                                  /* der stille Neubau lässt ein offenes „hinten“-Fenster stehen */
+    document.getElementById("pjw-fenster")?.remove(); pwStand = null;      /* (pwFensterZeichnen) – weg damit, dann lädt es frisch */
+    return zeige("projektweg", true);
+  }
+  return zeige("planung", true);
 }
 /* das Protokoll der Planung (plan_ereignis) – auch im Projektweg unter dem Knopf „Protokoll“ (A2731) */
 const protokollAnsicht = d => d.ereignisse.length ? tabelle(["k_zeit", "k_von", "k_art", "k_text"], d.ereignisse.map(x =>
@@ -247,7 +248,7 @@ function checkAnsicht(d) {
       el("div", {}, el("span", { class: "etikett" }, t("st_" + x.stufe)), " ", checkText(d, x, 0),
         el("div", { class: "sehrleise" }, `${t("ck_grund")}: ${x.akzeptiert.grund} · ${x.akzeptiert.von} · ${zeit(x.akzeptiert.zeit_utc)}`)),
       el("button", { class: "klein-knopf", type: "button", onclick: async () => {
-        try { await schicken("/api/plan/check", { schluessel: x.schluessel, wieder: true }); zeige("planung", true); }
+        try { await schicken("/api/plan/check", { schluessel: x.schluessel, wieder: true }); planNeu(); }
         catch (e) { toast(t("fehler", { x: e.message }), true); } } }, t("ck_wieder"))))));
   return aus;
 }
@@ -280,7 +281,7 @@ function akzeptierenDialog(d, x) {
     el("p", { class: "leise" }, t("ck_akz_text")), grund,
     el("div", { class: "aktionen" }, el("button", { class: "knopf haupt", type: "button", onclick: async () => {
       if (!grund.value.trim()) { grund.focus(); return; }
-      try { await schicken("/api/plan/check", { schluessel: x.schluessel, grund: grund.value.trim() }); hg.remove(); toast(t("ck_akz_fertig")); zeige("planung", true); }
+      try { await schicken("/api/plan/check", { schluessel: x.schluessel, grund: grund.value.trim() }); hg.remove(); toast(t("ck_akz_fertig")); planNeu(); }
       catch (e) { toast(t("fehler", { x: e.message }), true); } } }, t("ck_akz_ok"))));
   grund.focus();
 }
@@ -1087,7 +1088,7 @@ function risikoDialog(r) {
     try { await schicken("/api/plan/risiko", { id: r?.id ?? null, titel: f.titel.value.trim(), ursache: f.ursache.value.trim(), wirkung: f.wirkung.value.trim(),
       wahrscheinlichkeit: Number(f.w.value), auswirkung: Number(f.a.value), strategie: f.strategie.value || null, massnahme: f.massnahme.value.trim(),
       verantwortlich: f.verantwortlich.value.trim(), ausloeser: f.ausloeser.value.trim(), status: f.status.value });
-      hg.remove(); zeige("planung", true); } catch (e) { toast(t("fehler", { x: e.message }), true); }
+      hg.remove(); planNeu(); } catch (e) { toast(t("fehler", { x: e.message }), true); }
   });
 }
 

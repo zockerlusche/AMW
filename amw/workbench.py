@@ -319,7 +319,6 @@ _STAND_QUELLEN = {
 }
 STAND_SICHTEN = {
     "fragen": ("frage", "frage_verlauf", "dokument"),
-    "arbeit": ("aufgabe", "abhaengigkeit", "frage", "pruefung", "lauf"),
     "termine": ("termin", "bogen"),                                                                                    # A2018
     "planung": ("bogen", "aufgabe", "abhaengigkeit", "spezifikation", "risiko", "rueckblick", "plan_ereignis", "termin", "frage"),
     "projektweg": ("bogen", "aufgabe", "abhaengigkeit", "plan_ereignis", "frage", "thema", "thema_fassung", "lauf"),   # A2033

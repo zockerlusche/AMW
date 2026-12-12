@@ -6,7 +6,6 @@ async function sichtVerlauf() {
   if (f.tage > d.tage) f.tage = d.tage;
   const beginn = new Date(); beginn.setHours(0, 0, 0, 0); beginn.setDate(beginn.getDate() - (f.tage - 1));
   const m = rahmen(t("n_planung"), el("span", { class: "leise" }, t("vl_zeitraum", { n: f.tage })));
-  m.append(planReiter("verlauf"));
   const arten = ["nachricht", "erledigt", "lauf", "pruefung", "frage", "beschluss", "plan", "sitzung", "dokument"];
   const tage = el("select", { onchange: e => { f.tage = Number(e.target.value); sichtVerlauf(); } }, [1, 3, 7, 14].filter(n => !API || n <= d.tage).map(n => el("option", { value: n, ...(n === f.tage ? { selected: true } : {}) }, t("vl_tage", { n }))));
   const agent = el("select", { onchange: e => { f.agent = e.target.value; sichtVerlauf(); } }, el("option", { value: "" }, t("alle_agenten")),

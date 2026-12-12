@@ -587,7 +587,6 @@ details > summary.mk-gruppe { cursor: pointer; }
 :has(> .ue-marke) { flex-wrap: wrap; } .gruen-text { color: var(--gruen); }
 .knopf-laeuft { cursor: progress; }                     /* A2680: Anfrage läuft – Knopf gesperrt mit „läuft …“ */
 .knopf-laeuft-text { grid-column: 1 / -1; white-space: nowrap; }   /* auch in Knöpfen mit Spalten (Optionen einer Frage) in einer Zeile */
-.karte.aufgabe.in-arbeit { border-left: 3px solid var(--gruen); }
 .band-termin { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; padding: 12px 16px; margin: 0 0 16px;
   border: 1px solid var(--linie); border-left: 3px solid var(--gruen); border-radius: 8px; background: var(--flaeche); }
 .band-termin.rot { border-left-color: var(--rot); } .band-termin > div { flex: 1; min-width: 200px; }

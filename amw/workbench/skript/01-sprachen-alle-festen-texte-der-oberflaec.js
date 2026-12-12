@@ -6,7 +6,7 @@ const TEXTE = {
 let sprache = "de", spracheGewaehlt = false;      /* gewählt = im Browser gemerkt oder per Adresse – dann gilt die Vorgabe der Installation nicht */
 const t = (k, v = {}) => (TEXTE[sprache][k] ?? TEXTE.de[k] ?? k).replace(/\{(\w+)\}/g, (_, n) => v[n] ?? "");
 
-let zustand = { sicht: "start", start: null, fragenSicht: "offen", arbeit: { sicht: "listen", agent: "", q: "" }, wissenQ: "", wissenReiter: "beschluesse" };
+let zustand = { sicht: "start", start: null, fragenSicht: "offen", wissenQ: "", wissenReiter: "beschluesse" };
 
 /* Elemente nur über textContent – Inhalte aus der Datenbank werden nie als HTML gesetzt. */
 const NR_OHNE = new Set(["a", "button", "option", "select", "textarea", "input", "label", "title", "style", "script"]);   /* A2733 */

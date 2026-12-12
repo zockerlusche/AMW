@@ -178,29 +178,7 @@ table.tab td { padding: 7px 8px; border-bottom: 1px solid var(--linie); vertical
 .dialog select { width: 100%; padding: 8px; background: var(--grund); border: 1px solid var(--linie); border-radius: 3px; }
 .neu-laden { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px);
   z-index: 30; display: flex; gap: 12px; align-items: center; padding: 10px 14px; border-color: var(--rot); }
-/* A1850 Arbeit › Pakete */
-.pk-kopf { display: grid; gap: 8px; margin: 4px 0 12px; } .pk-hinweis { margin: 0; font-size: 13px; }
-.pk-leiste { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; font-size: 13px; }
-.pk-platz { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 3px 8px; border: 1px solid var(--linie); border-radius: 4px; }
-.pk-liste { display: grid; gap: 0; }
-.pk-merge { margin-top: 18px; display: grid; gap: 10px; } .pk-merge h3 { margin: 0; font-size: 15px; }
-.pk-merge-paket { border: 1px solid var(--linie); border-radius: 8px; padding: 8px 10px; display: grid; gap: 6px; min-width: 0; }
-.pk-merge-kopf { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; min-width: 0; }
-.pk-merge-stat, .pk-merge-diff pre { margin: 0; font-size: 12px; line-height: 1.4; overflow-x: auto; white-space: pre; max-width: 100%; }
-.pk-merge-diff > summary { cursor: pointer; color: var(--leise); font-size: 13px; } .pk-merge-diff pre { max-height: 50vh; overflow-y: auto; }
-.pk-merge-alle { justify-content: flex-start; }
-.pk-zeile { display: grid; grid-template-columns: 60px minmax(0, 1fr) 80px 220px 70px minmax(0, 1.2fr) auto; gap: 4px 12px; align-items: baseline;
-  padding: 7px 4px; border-top: 1px solid var(--linie); font-size: 13.5px; }
-.pk-kopfzeile { border-top: 0; font-size: 12px; }
-.pk-titel { min-width: 0; overflow-wrap: anywhere; } .pk-grund { min-width: 0; overflow-wrap: anywhere; font-size: 12.5px; }
-.pk-kosten { text-align: right; } .pk-spanne { font-size: .85em; } .pk-kosten.klickbar { cursor: pointer; } .pk-knoepfe { display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-.pk-zuordnung { margin-top: 14px; font-size: 13px; } .pk-zuordnung > summary { cursor: pointer; color: var(--leise); }
-.pk-zuordnung table { border-collapse: collapse; margin-top: 6px; } .pk-zuordnung td, .pk-zuordnung th { padding: 3px 12px 3px 0; text-align: left; }
+/* Fenster der Lauf-Ausgabe (laufAusgabeDialog); die Paketliste der früheren Seite #arbeit ist weg (A2862) */
 .pk-mitlesen { max-height: 60vh; overflow-y: auto; font-size: 12px; line-height: 1.45; display: grid; gap: 3px; overflow-wrap: anywhere; }
-.pk-ml b { color: var(--leise); font-weight: 600; } .pk-ml.text b { color: var(--tinte); } .pk-ml.ende b { color: var(--bernstein); }
-@media (max-width: 760px) {
-  .pk-zeile { grid-template-columns: 50px minmax(0, 1fr) auto; } .pk-kopfzeile { display: none; }
-  .pk-zeile > .pk-zustand, .pk-zeile > .pk-grund, .pk-zeile > .pk-knoepfe { grid-column: 2 / 4; } .pk-kosten { text-align: left; }
-}
 .toast { position: fixed; bottom: 18px; right: 18px; left: auto; padding: 10px 14px; z-index: 20; animation: auf .3s both; overflow-wrap: anywhere; }   /* A1865: lange Pfade brechen um (Handy) */
 

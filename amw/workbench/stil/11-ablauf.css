@@ -113,3 +113,7 @@ body.alf-zieht .alf-gap { height: 22px; margin: 2px 0; border: 1px dashed var(--
   .alf-chip { flex: 1 1 100%; width: 100%; }
   .alf-version { flex: 1 1 100%; flex-direction: row; justify-content: flex-start; gap: 8px; align-items: baseline; }
 }
+/* A2862: Filter „nach Agent“ (frühere Arbeitsliste je Agent) – mit Filter kein Ziehen */
+.alf-filter { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 13px; }
+.alf-raster.gefiltert .alf-griff, .alf-raster.gefiltert .alf-gap { display: none; }   /* Ziehen und Haltepunkte zwischen Zeilen nur am ganzen Plan */
+.alf-raster .alf-stapel[hidden], .alf-raster .alf-zeile[hidden], .alf-raster .alf-chip[hidden] { display: none; }   /* sonst gewinnt display: flex */
