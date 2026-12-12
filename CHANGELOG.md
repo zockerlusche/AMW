@@ -4,6 +4,10 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.247.9 – 12.12.2026 · Gebündelte Pakete
+- **Verbessert:** Geheimnis-Prüfer anschließen: Prüfung C und Schreibwege für Texte
+- **Behoben:** Eine Pause von Hand heißt jetzt „Pause für alles bis HH:MM – Grund“ statt „zweimal abgebrochen“, und neben „Pause“ steht im Leitstand-Kopf der Knopf „Fortsetzen“.
+
 ## 1.247.8 – 12.12.2026 · Nachtrag A2851: Fix main: test_agenten_einstellungen
 - **Behoben:** Nachtrag A2851: Fix main: test_agenten_einstellungen
 
