@@ -182,6 +182,17 @@ def _lauf_zweck(beschreibung, aufgabe):
     return s if len(s) <= 50 else s[:49].rstrip() + "…"
 
 
+def _fehler_empfaenger(con, pid, kennung):
+    """A2853 (Marcel 12.12., TL #46628): Wer die Warnung „Abbruch mit Fehler“ bekommt – der Lead des Projekts; ist die betroffene
+    Sitzung der Lead selbst, gibt es keinen Lead oder gilt ein Halt (Wochenlimit-Halt oder Halt für den Lead): der Mensch. Sonst
+    weckt die Warnung eine Sitzung, die gerade nicht kann (Rückkopplung)."""
+    from . import limithalt
+    lead = kern.lead(con, pid)
+    if not lead or lead == kennung or kern.ist_lead(con, pid, kennung) or limithalt.aktive(con, pid) or kern.halt_gilt(con, pid, lead):
+        return kern.ENTWICKLER
+    return lead
+
+
 def warnungen(con, pid, jetzt=None):
     """Was gerade nicht stimmt: Server aus, Weckruf unbeantwortet, Lauf überfällig. Liste von
     {"art", "schluessel", "text", "an"} – schluessel bleibt gleich, solange der Zustand besteht."""
@@ -212,9 +223,10 @@ def warnungen(con, pid, jetzt=None):
             aus.append({"art": "freigabe", "schluessel": f"freigabe:{s['id']}:{s['ereignis_utc']}", "an": s["kennung"],
                         "text": f"{s['kennung']} wartet seit {int((jetzt - _sek(s['ereignis_utc'])) // 60)} min auf eine Freigabe"
                                 " im eigenen Fenster" + (f": {s['ereignis_text']}" if s["ereignis_text"] else "")})
-        if s["ereignis"] == "fehler":
-            aus.append({"art": "fehler", "schluessel": f"fehler:{s['id']}:{s['ereignis_utc']}", "an": s["kennung"],
-                        "text": f"{s['kennung']}: Abbruch mit Fehler ({s['ereignis_text'] or 'unbekannt'}) – arbeitet erst nach neuer Eingabe weiter"})
+        if s["ereignis"] == "fehler":                 # A2853: einmal je Sitzung und Fehlerart, nie an die betroffene Sitzung
+            fehlerart = s["ereignis_text"] or "unbekannt"
+            aus.append({"art": "fehler", "schluessel": f"fehler:{s['id']}:{fehlerart}", "an": _fehler_empfaenger(con, pid, s["kennung"]),
+                        "text": f"{s['kennung']}: Abbruch mit Fehler ({fehlerart}) – arbeitet erst nach neuer Eingabe weiter"})
         frisch = s["status_utc"] and jetzt - _sek(s["status_utc"]) < 1800
         if frisch and (s["kontext_prozent"] or 0) >= KONTEXT_GRENZE:
             aus.append({"art": "kontext", "schluessel": f"kontext:{s['id']}", "an": s["kennung"],
@@ -450,7 +462,8 @@ class Waechter:
                     continue                              # Server meldet server_pruefen selbst; eine Frage steht in „Für dich“ (A2532);
                     # eine Ablehnung weckt den Absender selbst und geht an den Berechtigten (A2673)
                 self.gemeldet.add(w["schluessel"])
-                an = ",".join(dict.fromkeys(_leads(self.con, p["id"])))
+                an = (w["an"] if w["art"] == "fehler"    # A2853: Lead oder Mensch, nie die betroffene Sitzung
+                      else ",".join(dict.fromkeys(_leads(self.con, p["id"]))))
                 if an:
                     with db.schreiben(self.con):
                         # „läuft länger als erwartet“ ist ein Zustand, kein Auftrag: Info (weckt nicht, steht in der Workbench) – A1641
