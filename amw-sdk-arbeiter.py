@@ -28,6 +28,10 @@ import shutil
 import sys
 
 STEUER = (".git", ".claude", "CLAUDE.md", ".mcp.json")
+# A2901: das SDK bricht den Lauf ab, sobald eine JSON-Zeile der CLI größer ist als max_buffer_size (Vorgabe 1 MB) – ein Werkzeug-
+# Ergebnis zu einer großen Datei (Edit an web/inc/seite.html, 12.12. rund 1,4 MB) sprengte ihn zweimal. 16 MB: mehr als das Zehnfache
+# der größten Datei heute; die Grenze schützt nur vor einer endlos wachsenden Zeile, Speicher kostet sie erst, wenn eine so groß wird.
+PUFFER_BYTES = 16 * 1024 * 1024
 
 
 def argumente(argv):
@@ -116,6 +120,7 @@ def optionen(a, cwd, aus, archiv):
         model=a.model, effort=a.effort, tools=[t for t in a.tools.split(",") if t], allowed_tools=[],
         permission_mode=a.modus, settings=a.settings, strict_mcp_config=a.strict, mcp_servers=a.mcp or {},
         setting_sources=[], extra_args=extra, session_id=a.sitzung, max_turns=a.max_turns, max_budget_usd=a.budget, cwd=cwd,
+        max_buffer_size=PUFFER_BYTES,
         system_prompt={"type": "preset", "preset": "claude_code"},
         hooks={"PreToolUse": [HookMatcher(matcher="Edit|Write|NotebookEdit", hooks=[sperre])],
                "PreCompact": [HookMatcher(hooks=[vor_kompakt])]},
