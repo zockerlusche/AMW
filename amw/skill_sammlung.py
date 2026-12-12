@@ -3,14 +3,11 @@
 Je Skill: Name, wofür (ein Satz), Art (regel | fach), Inhalt, Kategorien (Tätigkeit/Paketart, Rolle, Projektart), Ebene
 (allgemein | projektart | projekt), Quelle, Lizenz, Lizenztext, Urheber, Stand (Fassung oder Commit) und zugeordnete Projekte.
 
-Tabellen: skill (Name, einmal), skill_fassung (alles Inhaltliche, je Änderung eine neue Zeile – überschrieben oder gelöscht wird eine
-Fassung nie, Trigger) und skill_projekt (Zuordnung zu Projekten; fällt mit dem Projekt weg). Ein übernommener Fach-Skill hat einen
-festen Stand (Quelle und Stand sind Pflicht) und ändert sich nie von selbst: es gibt nichts, was ihn nachzieht – nur aendern(), und
-das legt eine neue Fassung an.
-
-Migration (KR17): einrichten() legt die Tabellen in einer Transaktion an – vorher eine vollständige Sicherung neben der Datenbank
-(db.sichern), nur wenn wirklich etwas anzulegen ist. Schreibende Zugriffe richten selbst ein; lesende migrieren nie (ohne Tabellen:
-leer). Fremder Code (Live-Schutz, A1862) migriert nicht. Zugriff nur über die Datenbank-Schicht (amw/db.py).
+Tabellen (amw/schema.sql, Schema 39 – migration_39.sql über db.migrieren, das vorher sichert, KR17): skill (Name, einmal),
+skill_fassung (alles Inhaltliche, je Änderung eine neue Zeile – überschrieben oder gelöscht wird eine Fassung nie, Trigger) und
+skill_projekt (Zuordnung zu Projekten; fällt mit dem Projekt weg). Ein übernommener Fach-Skill hat einen festen Stand (Quelle und
+Stand sind Pflicht) und ändert sich nie von selbst: es gibt nichts, was ihn nachzieht – nur aendern(), und das legt eine neue Fassung
+an. Zugriff nur über die Datenbank-Schicht (amw/db.py); dieses Modul legt kein Schema an.
 """
 import json
 import re
@@ -23,51 +20,7 @@ KATEGORIEN = ("taetigkeit", "rolle", "projektart")
 FELDER = ("wofuer", "art", "inhalt", "kategorien", "ebene", "quelle", "lizenz", "lizenztext", "urheber", "stand")
 TABELLEN = ("skill", "skill_fassung", "skill_projekt")
 
-SCHEMA = [
-    "CREATE TABLE skill ("
-    " id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, angelegt_utc TEXT NOT NULL, herkunft TEXT NOT NULL DEFAULT '')",
-    "CREATE TABLE skill_fassung ("
-    " id INTEGER PRIMARY KEY, skill_id INTEGER NOT NULL REFERENCES skill(id), nr INTEGER NOT NULL,"
-    " wofuer TEXT NOT NULL, art TEXT NOT NULL CHECK (art IN ('regel', 'fach')), inhalt TEXT NOT NULL,"
-    " kategorien TEXT NOT NULL DEFAULT '{}',"                                   # JSON: taetigkeit, rolle, projektart – je eine Liste
-    " ebene TEXT NOT NULL CHECK (ebene IN ('allgemein', 'projektart', 'projekt')),"
-    " quelle TEXT, lizenz TEXT, lizenztext TEXT, urheber TEXT, stand TEXT,"     # stand: Fassung oder Commit der Quelle (fest)
-    " angelegt_utc TEXT NOT NULL, herkunft TEXT NOT NULL DEFAULT '',"
-    " CHECK (art != 'fach' OR (quelle IS NOT NULL AND stand IS NOT NULL)), UNIQUE (skill_id, nr))",
-    "CREATE TABLE skill_projekt ("
-    " skill_id INTEGER NOT NULL REFERENCES skill(id), projekt_id INTEGER NOT NULL REFERENCES projekt(id),"
-    " angelegt_utc TEXT NOT NULL, herkunft TEXT NOT NULL DEFAULT '', PRIMARY KEY (skill_id, projekt_id))",
-    "CREATE INDEX skill_projekt_projekt ON skill_projekt (projekt_id)",
-    "CREATE TRIGGER skill_fassung_nie_aendern BEFORE UPDATE ON skill_fassung"
-    " BEGIN SELECT RAISE(ABORT, 'Skill-Sammlung: eine Fassung wird nie überschrieben – aendern() legt eine neue an'); END",
-    "CREATE TRIGGER skill_fassung_nie_loeschen BEFORE DELETE ON skill_fassung"
-    " BEGIN SELECT RAISE(ABORT, 'Skill-Sammlung: eine Fassung wird nie gelöscht'); END",
-]
-
 _OFFEN = object()                                  # aendern(): Feld nicht genannt
-
-
-# --- Migration -----------------------------------------------------------------------------------------------------------------
-
-def _vorhanden(con):
-    da = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (?, ?, ?)", TABELLEN)}
-    return len(da) == len(TABELLEN)
-
-
-def einrichten(con):
-    """Legt die Tabellen der Skill-Sammlung an, falls sie fehlen. Vorher eine Sicherung der Datenbank (KR17) – unter der Sperre,
-    damit zwei gleichzeitige Aufrufe nur einmal sichern. Rückgabe: True, wenn angelegt wurde."""
-    if _vorhanden(con):
-        return False
-    with db.schreiben(con):                        # fremder Code: LiveSchutz, bevor irgendetwas gesichert oder angelegt wird
-        if _vorhanden(con):                        # inzwischen von einem anderen Prozess erledigt
-            return False
-        datei = next((r[2] for r in con.execute("PRAGMA database_list") if r[1] == "main"), "")
-        if datei:
-            db.sichern(pfad=datei)                 # KR17: erst sichern, dann ändern
-        for sql in SCHEMA:
-            con.execute(sql)
-    return True
 
 
 # --- Prüfen --------------------------------------------------------------------------------------------------------------------
@@ -163,7 +116,6 @@ def _neue_fassung(con, sid, nr, f):
 def anlegen(con, name, wofuer, art, inhalt, kategorien=None, ebene="allgemein", quelle=None, lizenz=None, lizenztext=None,
             urheber=None, stand=None, projekte=None):
     """Neuer Skill mit Fassung 1. Rückgabe: seine id. ValueError bei ungültigen Feldern oder vergebenem Namen."""
-    einrichten(con)
     name = _name(name)
     with db.schreiben(con):
         projekte = _projekte(con, projekte)
@@ -190,8 +142,6 @@ def _zeile(con, s, f):
 
 def lesen(con, wer, fassung=None):
     """Ein Skill (Name oder id) als dict – die aktuelle Fassung oder die genannte. None, wenn es ihn (oder die Fassung) nicht gibt."""
-    if not _vorhanden(con):
-        return None
     s = _skill(con, wer)
     if not s:
         return None
@@ -204,8 +154,6 @@ def lesen(con, wer, fassung=None):
 
 def fassungen(con, wer):
     """Alle Fassungen eines Skills, älteste zuerst (je ein dict wie lesen())."""
-    if not _vorhanden(con):
-        return []
     s = _skill(con, wer)
     if not s:
         return []
@@ -219,7 +167,6 @@ def aendern(con, wer, *, wofuer=_OFFEN, art=_OFFEN, inhalt=_OFFEN, kategorien=_O
     Fassung. LookupError, wenn es den Skill nicht gibt."""
     neu = {k: v for k, v in dict(wofuer=wofuer, art=art, inhalt=inhalt, kategorien=kategorien, ebene=ebene, quelle=quelle,
                                  lizenz=lizenz, lizenztext=lizenztext, urheber=urheber, stand=stand).items() if v is not _OFFEN}
-    einrichten(con)
     with db.schreiben(con):
         s = _skill(con, wer)
         if not s:
@@ -241,8 +188,6 @@ def aendern(con, wer, *, wofuer=_OFFEN, art=_OFFEN, inhalt=_OFFEN, kategorien=_O
 def liste(con, art=None, ebene=None, projekt=None, taetigkeit=None, rolle=None, projektart=None):
     """Alle Skills in ihrer aktuellen Fassung, nach Name. Filter (je optional): Art, Ebene, zugeordnetes Projekt (id) und je eine
     Kategorie (Tätigkeit/Paketart, Rolle, Projektart)."""
-    if not _vorhanden(con):
-        return []
     aus = []
     for s in con.execute("SELECT * FROM skill ORDER BY name").fetchall():
         z = lesen(con, s["id"])
