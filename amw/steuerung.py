@@ -393,9 +393,10 @@ def starten(con, pid, kennung, neu=False, ausfuehren=None):
         raise kern.AmwFehler(f"{kennung}: Ordner {p['ordner']} gibt es nicht – amw agent profil {kennung} --ordner <Pfad>")
     if laeuft(con, pid, kennung):
         raise kern.AmwFehler(f"{kennung} läuft schon")
-    grund = zwilling(con, pid, p)
-    if grund:
-        raise kern.AmwFehler(f"{kennung} nicht gestartet: {grund}")
+    from . import startprofil_pruefung               # A2833 (TH169, B2897): vor jedem Start die Vorabprüfung des Startprofils (A2827)
+    rot = [b for b in startprofil_pruefung.pruefen(con, pid, kennung)["befunde"] if b["befund"] == "rot" and b["pruefung"] != "hook"]
+    if rot:                                           # der Hook folgt unten mit dem genauen Weg zum Einrichten
+        raise kern.AmwFehler(f"{kennung} nicht gestartet: " + " · ".join(b["grund"] for b in rot))
     if not amw_hook_da(p["ordner"]):                  # A1881 (D1301): sonst meldet sich die Sitzung nie an
         from . import einrichtung
         einrichten = f"{kern.BEFEHL} einrichten agenten-ordner {p['ordner']} --projekt {p['projekt']}"
