@@ -2750,6 +2750,13 @@ def cmd_rechner(a, con):
             return
         print(work_aufraeumen.uebersicht_md(work_aufraeumen.runde(con, probe=True)))
         return
+    if getattr(a, "aktion", None) == "ausserhalb":                    # A2848: nur lesen, Liste als Dokument und Meldung an den Lead
+        from . import ausserhalb
+        did, nid, eintraege = ausserhalb.bericht(con, _projekt(con, a))
+        print(ausserhalb.markdown(con, eintraege))
+        print(f"D{did} abgelegt (bericht)" + (f", Meldung #{nid} an den Lead" if nid else " – kein Lead, keine Meldung")
+              + " – nichts entfernt.")
+        return
     komma = lambda x: str(x).replace(".", ",")
     frei, gesamt = betrieb.speicher_frei_gb()
     print(f"Arbeitsspeicher: {komma(frei)} von {komma(gesamt)} GB frei · Reserve {komma(betrieb.reserve_gb())} GB")
@@ -4927,8 +4934,11 @@ def parser():
 
     x = s.add_parser("rechner", help="Der Rechner auf einen Blick: Arbeitsspeicher, was außerhalb der Warteschlange Speicher belegt,"
                                      " freier Platz je Laufwerk, Aufräumvorschläge für alte Sicherungen (nur Anzeige)")
-    x.add_argument("aktion", nargs="?", choices=["aufraeumen"], help="aufraeumen: was die AMW nach KR14 wegräumt (Liste, nichts wird"
-                                                                     " gelöscht) · mit --freigeben: scharf schalten (Lead/Mensch, A2460)")
+    x.add_argument("aktion", nargs="?", choices=["aufraeumen", "ausserhalb"],
+                   help="aufraeumen: was die AMW nach KR14 wegräumt (Liste, nichts wird gelöscht) · mit --freigeben: scharf schalten"
+                        " (Lead/Mensch, A2460) · ausserhalb: je Projekt Worktrees und Ordner in den Laufwerkswurzeln außerhalb von"
+                        " Projekt- und Arbeitsordner, dazu der alte Temp-Ort – Paket, Größe, sicher wegräumbar; als Dokument (bericht)"
+                        " und Meldung an den Lead, nichts wird entfernt (A2848)")
     x.add_argument("--freigeben", action="store_true", help="aufraeumen: nach der Liste das Löschen auf diesem PC freigeben")
     x.set_defaults(f=cmd_rechner)
 

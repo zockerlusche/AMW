@@ -1419,17 +1419,23 @@ options:
 ## rechner
 ```
 usage: amw rechner [-h] [--freigeben] [--von VON] [--projekt PROJEKT]
-                   [{aufraeumen}]
+                   [{aufraeumen,ausserhalb}]
 
 positional arguments:
-  {aufraeumen}       aufraeumen: was die AMW nach KR14 wegräumt (Liste, nichts
-                     wird gelöscht) · mit --freigeben: scharf schalten
-                     (Lead/Mensch, A2460)
+  {aufraeumen,ausserhalb}
+                        aufraeumen: was die AMW nach KR14 wegräumt (Liste,
+                        nichts wird gelöscht) · mit --freigeben: scharf
+                        schalten (Lead/Mensch, A2460) · ausserhalb: je Projekt
+                        Worktrees und Ordner in den Laufwerkswurzeln außerhalb
+                        von Projekt- und Arbeitsordner, dazu der alte Temp-Ort
+                        – Paket, Größe, sicher wegräumbar; als Dokument
+                        (bericht) und Meldung an den Lead, nichts wird
+                        entfernt (A2848)
 
 options:
-  -h, --help         show this help message and exit
-  --freigeben        aufraeumen: nach der Liste das Löschen auf diesem PC
-                     freigeben
+  -h, --help            show this help message and exit
+  --freigeben           aufraeumen: nach der Liste das Löschen auf diesem PC
+                        freigeben
   --von VON
   --projekt PROJEKT
 ```
