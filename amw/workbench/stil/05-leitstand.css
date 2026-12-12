@@ -135,12 +135,10 @@ button.ls-kz:hover { border-color: var(--linie2); }
 .ls-knoepfe { display: flex; gap: 6px; flex-wrap: wrap; }
 .ls-knoepfe button { background: none; border: 1px solid var(--linie2); color: var(--tinte); border-radius: 3px; padding: 6px 12px; font: 600 12.5px var(--titel); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
 .ls-knoepfe .ls-not { border-color: var(--rot); color: var(--rot); }
-.ls-warnungen, .ls-fuer-zeile, .ls-zahlen { padding: 10px 14px; margin: 0 0 10px; }
+.ls-warnungen, .ls-zahlen { padding: 10px 14px; margin: 0 0 10px; }
 .ls-warnungen { border-color: var(--bernstein); }
-.ls-warnungen .ls-lbl, .ls-fuer-zeile .ls-lbl { margin: 0; }
-.ls-warnungen .ls-lbl b, .ls-fuer-zeile .ls-lbl b { color: var(--tinte); margin-left: 6px; }
-.ls-fuer-zeile { display: flex; align-items: center; gap: 12px; }   /* A2677 */
-.ls-fuer-zeile a { margin-left: auto; }
+.ls-warnungen .ls-lbl { margin: 0; }
+.ls-warnungen .ls-lbl b { color: var(--tinte); margin-left: 6px; }
 .ls-w-zeile { margin-top: 4px; line-height: 1.7; }                          /* P1173: Warnungen als EINE Zeile mit Werten */
 .ls-w-trenner { color: var(--sehrleise); }
 .ls-zahlen { display: flex; flex-wrap: wrap; gap: 8px 32px; }

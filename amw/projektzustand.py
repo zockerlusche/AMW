@@ -1,7 +1,7 @@
 """Ehrlicher Zustand eines Projekts für die AMW-Karte und Projekt-Statistik (Paket 2734, Marcel 09.12. 17:35, über TL #44193).
 
-zustand(): genau einer von vier Zuständen – „arbeitet“ (etwas läuft: Ziel nächste Version), „wartet“ (nichts läuft, offene Fragen an den
-Menschen – nur echte Einträge, A2725), „fertig“ (ein offener Meilenstein steht im Schritt Abschluss
+zustand(): genau einer von vier Zuständen – „arbeitet“ (etwas läuft: Ziel nächste Version), „steht“ (nichts läuft, nur offene Fragen
+stehen an – neutral, ohne Fragen-Hinweis: Fragen stehen nur als Zahl am Menüpunkt, A2856), „fertig“ (ein offener Meilenstein steht im Schritt Abschluss
 als abnehmbar bzw. „wartet auf dich“ – dieselbe Quelle abschlusslage.lage/bei_mensch), „erreicht“ (kein Meilenstein mehr offen, alle
 fertigen abgeschlossen, nichts aktiv, Pool leer; zurückgestellte gezählt). Steht nichts davon fest, gilt „arbeitet“ wie bisher.
 push_runde(): beim Wechsel nach „erreicht“ EINMAL ein Push über den vorhandenen Weg (plan_ereignis ZIEL merkt den letzten Zustand).
@@ -14,7 +14,7 @@ import statistics
 
 from . import db
 
-ARTEN = ("arbeitet", "wartet", "fertig", "erreicht")
+ARTEN = ("arbeitet", "steht", "fertig", "erreicht")
 ZIEL = "projekt_ziel"                     # plan_ereignis {"art"}: der zuletzt gemeldete Zustand (für den Push nur beim Wechsel)
 OFFEN = "status NOT IN ('fertig', 'verworfen')"
 
@@ -35,7 +35,7 @@ _ZAHLEN = (f"SELECT (SELECT count(*) FROM frage WHERE projekt_id = :p AND an = '
 
 
 def zustand(con, pid):
-    """{"art": arbeitet | wartet | fertig | erreicht, "fragen": n, "zurueckgestellt": n} – siehe Kopf. A2857: alle Zählungen in einer
+    """{"art": arbeitet | steht | fertig | erreicht, "fragen": n, "zurueckgestellt": n} – siehe Kopf. A2857: alle Zählungen in einer
     Abfrage; die Lage im Schritt Abschluss nur je offenem Meilenstein und nur, wenn nichts läuft."""
     z = con.execute(_ZAHLEN, {"p": pid}).fetchone()
     aus = {"art": "arbeitet", "fragen": z["fragen"], "zurueckgestellt": z["zurueck"]}
@@ -54,7 +54,7 @@ def zustand(con, pid):
         if lage == "abnehmbar" or (lage and abschlusslage.bei_mensch(con, pid, lage)):
             return {**aus, "art": "fertig"}
     if z["fragen"]:
-        return {**aus, "art": "wartet"}
+        return {**aus, "art": "steht"}                           # A2856: kein „wartet auf dich“ – die Zahl steht am Menüpunkt
     return aus
 
 

@@ -49,13 +49,8 @@ function lsKopf(d) {
 }
 /* Warnungen als Werte statt Sätze („C: 39 GB frei (8,4 %)“); keine Warnung = kein Kasten */
 const lsProzent = x => Number(x).toLocaleString(gebiet(), { maximumFractionDigits: 1 });
-/* A2677 (TH179 F5 LEITSTAND Punkt 2): eine Zeile mit der Zahl wie am Menüpunkt (fragen_anzahl) und „Öffnen ›“ zu „Für dich“ – bei 0 nichts */
-function lsFuerZeile(d) {
-  const n = d.fragen_anzahl || 0;
-  if (!n) return null;
-  return el("section", { class: "karte ls-fuer-zeile" }, el("span", { class: "ls-lbl" }, t("uk_fuer_dich"), el("b", {}, String(n))),
-    el("a", { class: "verweis", onclick: () => zeige("fuerdich") }, t("lst_fd_oeffnen")));
-}
+/* A2856 (Marcel 12.12. 06:42): offene Fragen stehen NUR als Zahl am Menüpunkt „Fragen“ – im Leitstand kein weiterer Hinweis
+   (früher: Zeile „Fragen n · Öffnen ›“ A2677, Fragen als Warnung A2532, „Wartet auf dich · n Frage(n)“ auf der AMW-Karte A2734) */
 function lsWarnungen(d, s) {
   const w = [];
   for (const x of (d.rechner || {}).platte || []) w.push(t("lst_w_platte", { x: x.laufwerk, n: zahlKurz(x.frei_gb), p: lsProzent(x.frei_prozent) }));
@@ -84,7 +79,6 @@ function lsWarnungen(d, s) {
   const lsLaufZweck = x => x.aufgabe ? t("lst_w_lauf_test", { a: "A" + x.aufgabe }) : x.zweck || t("lst_lauf");
   for (const x of d.warnungen || []) w.push(x.art === "lauf" && x.lauf
     ? { text: t(x.erwartet ? "lst_w_lauf" : "lst_w_lauf_ohne", { a: x.an || "–", z: lsLaufZweck(x), n: x.min, e: x.erwartet }), an: x.an, title: x.text }
-    : x.art === "frage" ? { text: x.text, frage: x.frage }                       /* A2532: Entscheidung des Menschen → „Für dich“ */
     : { text: x.text, an: x.an });
   if (!w.length) return null;
   const bekannt = k => !!k && (d.agenten || []).some(a => a.kennung === k);
@@ -92,7 +86,6 @@ function lsWarnungen(d, s) {
     : el("span", { title: title || null }, text);
   const werte = w.map(x => typeof x === "string" ? el("span", { class: "ls-w" }, x)
     : x.namen ? el("span", { class: "ls-w", title: x.title }, x.text, " (", ...x.namen.flatMap((n, i) => [i ? ", " : "", verweis(n.k, n.an, n.title)]), ")")
-    : x.frage ? el("span", { class: "ls-w" }, el("a", { class: "verweis", "data-frage": x.frage, onclick: () => zeige("fuerdich") }, x.text))
     : el("span", { class: "ls-w" }, verweis(x.text, x.an, x.title)));
   return el("section", { class: "karte ls-warnungen" }, el("span", { class: "ls-lbl" }, t("lst_warnungen"), el("b", {}, String(w.length))),
     el("div", { class: "ls-w-zeile" }, ...werte.flatMap((e, i) => [i ? el("span", { class: "ls-w-trenner" }, " · ") : "", e])));
@@ -191,7 +184,7 @@ function lsAmw(d, a, status, teamHoehe) {
   if (!a) return el("section", { class: "karte ls-amw platz" });
   const handy = matchMedia("(max-width: 760px)").matches, hoch = handy ? null : Math.max(484, teamHoehe || 0);   /* B2954: so hoch wie das Team */
   const z = a.zustand || { art: "arbeitet" };                                 /* A2734: genau einer von vier Zuständen */
-  const ziel = z.art === "wartet" ? el("div", { class: "ls-ziel" }, el("a", { class: "verweis ls-z-wartet", onclick: () => zeige("fuerdich") }, t("amw_z_wartet", { n: z.fragen })))
+  const ziel = z.art === "steht" ? el("div", { class: "ls-ziel ls-z-steht" }, t("amw_z_steht"))   /* A2856: neutral, ohne Fragen-Hinweis */
     : z.art === "fertig" ? el("div", { class: "ls-ziel ls-z-fertig" }, t("amw_z_fertig"))
     : z.art === "erreicht" ? el("div", { class: "ls-ziel ls-z-erreicht" }, "✓ " + t("amw_z_erreicht"),
         z.zurueckgestellt ? el("small", {}, el("a", { class: "verweis", onclick: () => zeige("planung") }, t("amw_z_zurueck", { n: z.zurueckgestellt }))) : null)
@@ -563,11 +556,11 @@ async function sichtLeitstand(d, m) {
      springt nichts (A2217). Die früheren Blöcke (Ressourcen, Systemkacheln, Ablauf, Protokoll, Warten, Plätze, Lead-Aufgaben, Zeitplan,
      Entscheidungen) stehen als Wert in den Warnungen, sobald gestört, oder anderswo (Steuerung, Projektweg, Betrieb, Maschinenraum). */
   const pz = el("div"), luecke = el("div");
-  const warn = el("div", { class: "ls-warn-platz" }, lsWarnungen(d, null) || ""), fuer = el("div", { class: "ls-fuer-platz" }, lsFuerZeile(d) || ""), zahlen = el("div", { class: "ls-zahlen-platz" }, lsZahlen(d, null, null));
+  const warn = el("div", { class: "ls-warn-platz" }, lsWarnungen(d, null) || ""), zahlen = el("div", { class: "ls-zahlen-platz" }, lsZahlen(d, null, null));
   const amw = el("div", { class: "ls-amw-platz" }, lsAmw(d, null, null));            /* A2372: AMW-Karte neben dem Team */
   const team = el("div", { class: "ls-team-platz" }, lsTeam(null));                    /* A2373: das Team in einem Rahmen */
   const pakete = el("div", { class: "ls-pakete-platz" }, lsPakete(null));            /* A2374: Als Nächstes · Heute fertig */
-  m.append(pz, warn, fuer, zahlen, el("div", { class: "ls-amw-reihe" }, amw, team), pakete, luecke);   /* A2677: „Für dich“ wieder als eine Zeile */
+  m.append(pz, warn, zahlen, el("div", { class: "ls-amw-reihe" }, amw, team), pakete, luecke);   /* A2856: Fragen nur am Menüpunkt */
   const sysHolen = lsSystemDaten().catch(e => ({ fehler: e.message || String(e) }));   /* gleichzeitig mit /api/leitstand */
   let pause = null;                                  /* A2373: das Team kommt später – die Pause dann auch dort eintragen */
   if ((d.halt || []).length) holen("/api/pause").then(p => { if (zustand.sicht !== "start") return; pause = p; pz.replaceChildren(...[lsPause(p)].filter(Boolean)); lsPauseKacheln(p); })

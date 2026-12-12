@@ -242,9 +242,6 @@ def warnungen(con, pid, jetzt=None):
     if (v := veroeffentlichung.warnung(con, pid)):
         aus.append({"art": "veroeffentlichung", "schluessel": f"veroeffentlichung:{v['bogen']}:{v['grund'][:40]}", "an": None,
                     "text": f"Veröffentlichung ging nicht: {v['grund']}"})
-    from . import menschfrage                         # A2532 (Marcel 15:15): offene Entscheidungen der AMW an den Menschen – zur Frage
-    for q in menschfrage.offene(con, pid):
-        aus.append({"art": "frage", "schluessel": f"frage:{q['frage']}", "an": None, "frage": q["frage"], "text": q["kurz"]})
     return aus
 
 
