@@ -151,6 +151,40 @@ class Import(Grund):
         self.assertEqual(self.lies("KR9", self.a)["text"], "Neu gefasst.")   # eine geänderte Fassung bleibt
 
 
+class DienstRunde(Grund):
+    """Lead 12.12. (P1909): die AMW übernimmt den heutigen Wortlaut selbst – in der Aufsicht des Dienstes, einmal je Projekt,
+    nur Fehlendes, mit einem Ereignis über die Zahl neu angelegter Richtlinien. Kein Befehl, den sich jemand merken muss."""
+
+    def ereignisse(self):
+        return [(r["projekt_id"], r["von"], r["text"]) for r in self.con.execute(
+            "SELECT projekt_id, von, text FROM plan_ereignis WHERE art = ? ORDER BY id", (rl.EREIGNIS,))]
+
+    def test_aufsicht_legt_alles_an_zweite_runde_nichts(self):
+        from amw import dienst
+        self.assertEqual(rl.liste(self.con), [])
+        dienst.Dienst(self.con).aufsicht()
+        g = len(regelwerk.vorlage("de")["regeln"])
+        self.assertEqual(len(rl.liste(self.con, art=rl.GRUNDREGEL)), g)
+        self.assertEqual([r["kennung"] for r in rl.liste(self.con, art=rl.AUFTRAG)], ["AP1", "AP2"])
+        self.assertEqual([r["kennung"] for r in rl.liste(self.con, self.a, art=rl.KR) if r["projekt_id"] == self.a], ["KR1", "KR9", "KR12"])
+        self.assertEqual([r["kennung"] for r in rl.liste(self.con, self.b, art=rl.KR) if r["projekt_id"] == self.b], ["KR1"])
+        self.assertEqual(sorted(e[0] for e in self.ereignisse()), sorted([self.a, self.b]))
+        self.assertEqual(sum(int(e[2].split()[0]) for e in self.ereignisse()), g + 2 + 3 + 1)   # jede neue genau einmal gezählt
+        self.assertTrue(all(e[1] == "AMW" for e in self.ereignisse()))
+        vorher = self.ereignisse()
+        dienst.Dienst(self.con).aufsicht()                                     # zweite Runde (auch nach Neustart): 0 neu
+        self.assertEqual(self.ereignisse(), vorher)
+        self.assertEqual(len(rl.liste(self.con, art=rl.GRUNDREGEL)), g)
+
+    def test_runde_gibt_neu_je_projekt_und_aendert_nichts_vorhandenes(self):
+        self.assertEqual(rl.runde(self.con), {self.a: len(regelwerk.vorlage("de")["regeln"]) + 2 + 3, self.b: 1})
+        rl.aendern(self.con, "KR9", "Neu gefasst.", "TL", pid=self.a)
+        self.assertEqual(rl.runde(self.con), {})
+        self.assertEqual(self.lies("KR9", self.a)["text"], "Neu gefasst.")
+        self.regel(self.a, 13, "Neue Arbeitsregel. Kam nach dem ersten Import dazu.")
+        self.assertEqual(rl.runde(self.con), {self.a: 1})                    # eine neue KR kommt beim nächsten Mal dazu
+
+
 class Fassungen(Grund):
     def setUp(self):
         super().setUp()
