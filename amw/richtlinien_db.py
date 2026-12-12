@@ -6,7 +6,8 @@ Grundregeln der Vorlage (amw/vorlagen/grundregelwerk.de.json) und die beiden fes
 ändern heißt neue Fassung, die alte bleibt lesbar.
 
 Der Import übernimmt den heutigen Wortlaut unverändert und legt nur an, was noch fehlt – eine schon geänderte Fassung überschreibt
-er nie. Die Tabellen legt dieses Modul selbst an (beim ersten Schreiben), über die vorhandene Datenbank-Schicht (amw/db.py).
+er nie. Tabellen in amw/schema.sql (Schema 40 – migration_40.sql über db.migrieren, das vorher sichert, KR17); der Verlauf wird
+nie überschrieben oder gelöscht (Trigger). Zugriff über die vorhandene Datenbank-Schicht (amw/db.py); dieses Modul legt kein Schema an.
 """
 import os
 import re
@@ -21,46 +22,6 @@ ARTEN = (KR, GRUNDREGEL, AUFTRAG)
 AUFTRAG_VORLAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vorlagen", "auftrag_p.md")
 AUFTRAG_SAETZE = ("Baue nur, was im Ziel steht", "Klarstellungen und Nachträge im Ziel")   # A2708: Anfang der beiden Sätze
 IMPORT_VON = "Import"
-
-_TABELLEN = """
-CREATE TABLE IF NOT EXISTS richtlinie (
-  id            INTEGER PRIMARY KEY,
-  projekt_id    INTEGER REFERENCES projekt(id),     -- leer = gilt für alle Projekte (Grundregeln, Auftrags-Regelsätze)
-  art           TEXT NOT NULL CHECK (art IN ('kr', 'grundregel', 'auftrag')),
-  kennung       TEXT NOT NULL,                      -- KR9, G9, AP1
-  titel         TEXT,
-  text          TEXT NOT NULL,                      -- Wortlaut der geltenden Fassung
-  fassung       INTEGER NOT NULL DEFAULT 1,
-  quelle        TEXT,                               -- woher der erste Wortlaut kam (G9/7, grundregelwerk.de.json/7, auftrag_p.md)
-  stand_utc     TEXT NOT NULL,
-  herkunft      TEXT NOT NULL DEFAULT ''
-);
-CREATE UNIQUE INDEX IF NOT EXISTS richtlinie_kennung ON richtlinie (ifnull(projekt_id, 0), kennung);
-CREATE TABLE IF NOT EXISTS richtlinie_fassung (
-  id             INTEGER PRIMARY KEY,
-  richtlinie_id  INTEGER NOT NULL REFERENCES richtlinie(id),
-  fassung        INTEGER NOT NULL,
-  titel          TEXT,
-  text           TEXT NOT NULL,
-  von            TEXT NOT NULL,
-  grund          TEXT,
-  stand_utc      TEXT NOT NULL,
-  herkunft       TEXT NOT NULL DEFAULT ''
-);
-CREATE UNIQUE INDEX IF NOT EXISTS richtlinie_fassung_nr ON richtlinie_fassung (richtlinie_id, fassung);
-"""
-
-
-def _anlegen(con):
-    """Tabellen anlegen, falls es sie noch nicht gibt – nur innerhalb von db.schreiben aufrufen."""
-    for teil in _TABELLEN.split(";"):
-        if teil.strip():
-            con.execute(teil)
-
-
-def _da(con):
-    return bool(con.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'richtlinie'").fetchone())
-
 
 # --- Import des heutigen Stands --------------------------------------------------------------------------------------------
 
@@ -94,7 +55,6 @@ def importieren(con, pid=None, sprache="de"):
     eintraege = _grundregeln(sprache) + _auftrag_saetze() + (_kr(con, pid) if pid is not None else [])
     neu, jetzt = 0, db.jetzt()
     with db.schreiben(con):
-        _anlegen(con)
         for art, kennung, titel, text, quelle in eintraege:
             p = pid if art == KR else None
             if con.execute("SELECT 1 FROM richtlinie WHERE ifnull(projekt_id, 0) = ifnull(?, 0) AND kennung = ?", (p, kennung)).fetchone():
@@ -117,8 +77,6 @@ def _zeile(con, kennung, pid):
 
 def lesen(con, kennung, pid=None, fassung=None):
     """Eine Richtlinie als dict (geltende Fassung; mit fassung=n genau diese) – None, wenn es sie (oder die Fassung) nicht gibt."""
-    if not _da(con):
-        return None
     r = _zeile(con, kennung, pid)
     if not r:
         return None
@@ -138,8 +96,6 @@ def _nr(kennung):
 
 def liste(con, pid=None, art=None):
     """Alle geltenden Richtlinien (dicts): die für alle, mit pid dazu die des Projekts; art grenzt ein. Sortiert nach Art, Buchstaben und Nummer (G1 … G22, W1 …)."""
-    if not _da(con):
-        return []
     sql, par = "SELECT * FROM richtlinie WHERE (projekt_id IS NULL OR projekt_id = ?)", [pid]
     if art:
         sql += " AND art = ?"
@@ -150,8 +106,6 @@ def liste(con, pid=None, art=None):
 
 def verlauf(con, kennung, pid=None):
     """Alle Fassungen einer Richtlinie, älteste zuerst (dicts mit fassung, titel, text, von, grund, stand_utc)."""
-    if not _da(con):
-        return []
     r = _zeile(con, kennung, pid)
     if not r:
         return []
@@ -168,7 +122,6 @@ def aendern(con, kennung, text, von, grund=None, pid=None, titel=None):
     if not text:
         raise ValueError(f"{kennung}: leerer Wortlaut")
     with db.schreiben(con):
-        _anlegen(con)
         r = _zeile(con, kennung, pid)
         if not r:
             raise LookupError(f"Richtlinie {kennung} gibt es nicht")

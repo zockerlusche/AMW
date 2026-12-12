@@ -81,6 +81,22 @@ class Migration(Grund):
                     self.con.execute(sql)
         self.assertEqual(self.lies("G1")["fassung"], 1)
 
+    def test_projekt_loeschen_nimmt_seine_kr_samt_verlauf_mit(self):
+        from amw import projekt_loeschen
+        rl.importieren(self.con, self.a)
+        rl.importieren(self.con, self.b)
+        rl.aendern(self.con, "KR1", "Spiel: zweite Fassung.", "TL", pid=self.b)
+        r = projekt_loeschen.loeschen(self.con, self.b, "Entwickler", "Spiel", ziel=os.path.join(self.ordner.name, "vorher"),
+                                      ueberall=False)                         # die Schutz-Trigger ruhen dafür – nur hier, nie online
+        self.assertEqual(r["zeilen"].get("richtlinie"), 1)
+        self.assertEqual(r["zeilen"].get("richtlinie_fassung"), 2)
+        self.assertIsNone(rl.lesen(self.con, "KR1", self.b))
+        self.assertEqual(self.lies("KR1", self.a)["fassung"], 1)               # das andere Projekt und die Regeln für alle bleiben
+        self.assertEqual(self.lies("G1")["fassung"], 1)
+        with self.assertRaises(sqlite3.DatabaseError):                         # danach schützen die Trigger wieder
+            with db.schreiben(self.con):
+                self.con.execute("DELETE FROM richtlinie_fassung")
+
     def test_modul_ohne_schema_arbeit(self):
         with open(rl.__file__, encoding="utf-8") as f:
             quelle = f.read()
