@@ -152,15 +152,12 @@ class Seite(Wiederholt, Grund):
 
     def test_handy_unten_fuenf_eintraege_und_mehr(self):
         self.tab.senden("Emulation.setDeviceMetricsOverride", width=390, height=844, deviceScaleFactor=1, mobile=True)
-        self.oeffnen("arbeit", "document.querySelector('#mehr') && document.querySelector('.reiter')")
+        self.oeffnen("projektweg", "document.querySelector('#mehr') && document.querySelector('.pjw-seite')")   # A2862: #arbeit ist weg
         sichtbar = "[...document.querySelectorAll('nav a')].filter(a => a.offsetParent !== null).map(a => a.dataset.sicht || a.id)"
         self.assertEqual(self.tab.js(sichtbar), ["start", "fuerdich", "projektweg", "wissen", "mehr"])   # TH156 (A2018), A2371: „Für dich“ eigene Seite
-        self.assertTrue(self.tab.js("document.querySelector('nav a[data-sicht=projektweg]').classList.contains('an')"))   # Aufgaben gehören zum Projektweg
+        self.assertTrue(self.tab.js("document.querySelector('nav a[data-sicht=projektweg]').classList.contains('an')"))
         breite = self.tab.js("Math.min(...[...document.querySelectorAll('nav a')].filter(a => a.offsetParent !== null).map(a => a.getBoundingClientRect().width))")
         self.assertGreaterEqual(breite, 48)                                          # Daumen-Ziel
-        r = self.tab.js("(() => { const x = document.querySelector('.reiter .rechts select, .reiter .rechts input').getBoundingClientRect();"
-                        " return [x.left, x.right, innerWidth]; })()")
-        self.assertTrue(r[0] >= 0 and r[1] <= r[2], r)                               # Filter der Aufgaben sichtbar, nicht weggescrollt
         self.tab.js("document.getElementById('mehr').click()")
         self.warten("document.querySelectorAll('.mehr-liste button').length === 3")              # A2018; A2564: + Ablauf
         for x in ("Ablauf", "Betrieb", "Einstellungen"):

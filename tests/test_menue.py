@@ -30,10 +30,10 @@ class Menue(unittest.TestCase):
                                    "teamchat": "wissen", "runde": "wissen", "dokumente": "wissen", "ergebnisse": "wissen", "releases": "projektweg",
                                    "termine": "betrieb", "fragen": "start"})   # A2012: Versionshinweise beim Projektweg, #ergebnisse alte Adresse · A2113: Fragen in „Für dich“
         sichten = self.html.split("const sichten = ({")[1].split("});")[0]
-        for s in ("planung", "themen", "nachrichten", "arbeit", "verlauf", "teamchat", "runde", "dokumente", "releases", "termine"):   # alte Adressen gehen weiter
+        for s in ("planung", "themen", "nachrichten", "verlauf", "teamchat", "runde", "dokumente", "releases", "termine"):   # alte Adressen gehen weiter
             self.assertIn(f"{s}: sicht", sichten)
-        self.assertIn('m.append(planReiter("arbeit"))', self.html)
-        self.assertIn('m.append(planReiter("verlauf"))', self.html)
+        self.assertIn('if (sicht === "arbeit") return zeige("projektweg", still);', self.html)   # A2862: #arbeit aufgelöst – Weg zum Projektweg
+        self.assertNotIn("planReiter(", self.html)                                             # A2862 (F5610=A): keine Reiterleiste der Planung
         self.assertIn('m.append(wissenReiter("dokumente"))', self.html)                       # A2012: Mitlesen und Beschlüsse sind Reiter des Wissens
         self.assertIn('m.append(wissenReiter("beschluesse"))', self.html)
         self.assertNotIn('["releases", "n_releases"]', self.html)                              # A2408: keine Reihe mehr über dem Projektweg –

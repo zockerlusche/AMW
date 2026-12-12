@@ -285,8 +285,8 @@ class Rundgang(Wiederholt, Grund):
         self.besuche = getattr(self, "besuche", 0) + 1                    # neue Adresse = echtes Neuladen (nur #… lädt nicht neu,
         self.tab.senden("Page.navigate", url=f"{self.basis}?r={self.besuche}#{sicht}")   # Dialoge blieben offen)
         if reiter:                                                       # A1950: mit Themen startet die Planung auf „Meilensteine“ –
-            self.warten(f"{da} && typeof zustand === 'object'"
-                        " && document.querySelector('#inhalt .bereich-reiter')")   # wer die Zeitleiste prüft, wählt sie ausdrücklich
+            self.warten(f"{da} && typeof zustand === 'object'"           # wer die Zeitleiste prüft, wählt sie ausdrücklich
+                        " && document.querySelector('#inhalt .seitenkopf')")   # (A2862: ohne Reiterleiste – der Seitenkopf steht)
             self.tab.js(f"zustand.planReiter = {reiter!r}; void zeige({sicht!r}, true)")
         self.warten(f"{da} && ({bereit})")
 

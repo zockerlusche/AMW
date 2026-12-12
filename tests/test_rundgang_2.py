@@ -8,7 +8,6 @@ from amw import db, kern, wissen
 from tests.rundgang import OnlineRundgang, Rundgang
 from tests.test_rundgang import Daten as Grunddaten
 
-ARBEIT = ("listen", "offen", "geparkt", "pool", "erledigt")
 WISSEN = ("beschluesse", "regeln", "wortlaut", "notizen")   # A2012: Themen beim Projektweg
 
 
@@ -41,16 +40,11 @@ class Seiten(Daten, Rundgang):
     def test_planung(self):
         self.ueberall("planung", bereit="document.querySelector('#rechner-heute')", reiter="zeitleiste")
 
-    def test_aufgaben_jeder_reiter(self):
-        for r in ARBEIT:
-            with self.subTest(reiter=r):
-                self.ueberall("arbeit", f"aufgaben-{r}", bereit="document.querySelector('#inhalt .reiter')",
-                              tun=reiter("zustand.arbeit.sicht", r, "sichtArbeit"),
-                              danach=f"document.querySelector('#inhalt .reiter button.an') && zustand.arbeit.sicht === {r!r}"
-                                     " && document.querySelector('#inhalt .board, #inhalt .liste, #inhalt .leer, #inhalt .karte, #inhalt table')")
+    def test_ablauf_mit_filter(self):                                   # A2862: statt der Seite #arbeit (Reiter Listen, Offen, Pool, Erledigt)
+        self.ueberall("ablauf", "ablauf", bereit="document.querySelector('#inhalt .alf-filter')")
 
     def test_aufgaben_dialog(self):
-        self.ueberall("arbeit", "aufgabe-dialog", bereit="document.querySelector('#inhalt .reiter')", tun=f"aufgabeDialog({self.aid})",
+        self.ueberall("projektweg", "aufgabe-dialog", bereit="document.querySelector('.pjw-seite')", tun=f"aufgabeDialog({self.aid})",   # A2862: #arbeit ist weg
                       danach="document.querySelector('.dialog-hg .dialog-zu')")
 
     def test_verlauf(self):
@@ -117,11 +111,11 @@ class Postfach(Daten, Rundgang):
 class Kante(Daten, Rundgang):
     """Am Handy enden wischbare Untermenüs im Seitenkopf nicht stumm mitten im Wort: ein Verlauf an der Kante zeigt, dass
     es dort weitergeht (Klassen weiter-r / weiter-l), am PC gibt es keinen."""
-    ZEILE = "document.querySelector('.seitenkopf .reiter-zeile')"
+    ZEILE = "document.querySelector('.seitenkopf .bereich-reihe')"     # A2862: die Reiter der Planung sind weg – die Reihe des Betriebs
 
     def test_verlauf_an_der_kante(self):
         self.groesse("handy")
-        self.oeffnen("arbeit", "document.querySelector('.seitenkopf .reiter-zeile')")
+        self.oeffnen("betrieb", "document.querySelector('.seitenkopf .bereich-reihe')")
         z = self.ZEILE
         self.tab.js(f"{z}.scrollLeft = 0; {z}.dispatchEvent(new Event('scroll'))")
         self.warten(f"{z}.classList.contains('weiter-r') && !{z}.classList.contains('weiter-l')")
@@ -131,7 +125,7 @@ class Kante(Daten, Rundgang):
         self.warten(f"!{z}.classList.contains('weiter-r') && {z}.classList.contains('weiter-l')")
         self.assertIn("linear-gradient", self.tab.js(f"getComputedStyle({z}).maskImage || getComputedStyle({z}).webkitMaskImage"))
         self.groesse("pc")
-        self.oeffnen("arbeit", "document.querySelector('.seitenkopf .reiter')")
+        self.oeffnen("betrieb", "document.querySelector('.seitenkopf .bereich-reihe')")
         self.assertFalse(self.tab.js(f"!!document.querySelector('.seitenkopf .weiter-r, .seitenkopf .weiter-l')"))
 
 
@@ -140,16 +134,14 @@ class Online(Daten, OnlineRundgang):
 
     def test_seiten(self):
         self.ueberall("planung", "online-planung", bereit="document.querySelector('#rechner-heute')", reiter="zeitleiste")
-        self.ueberall("arbeit", "online-aufgaben", bereit="document.querySelector('#inhalt .reiter')",
-                      tun=reiter("zustand.arbeit.sicht", "offen", "sichtArbeit"),
-                      danach="zustand.arbeit.sicht === 'offen' && document.querySelector('#inhalt .board, #inhalt .leer')")
+        self.ueberall("arbeit", "online-arbeit-projektweg", bereit="zustand.sicht === 'projektweg' && document.querySelector('.pjw-seite')")   # A2862: #arbeit → Projektweg
         self.ueberall("verlauf", "online-verlauf", bereit="zustand.sicht === 'projektweg' && document.querySelector('#inhalt .pjw-baum .pjw-hinten')")   # A2408
         self.ueberall("releases", "online-versionshinweise", bereit="document.querySelector('#inhalt .vh-version, #inhalt .leer, #inhalt .reiter, #inhalt .seitenkopf')")
         self.ueberall("wissen", "online-wissen", bereit="document.querySelector('#inhalt .reiter')")
         self.ueberall("dokumente", "online-dokumente", bereit="document.querySelector('.dk-karte')")
 
     def test_dialoge(self):
-        self.ueberall("arbeit", "online-aufgabe-dialog", bereit="document.querySelector('#inhalt .reiter')", tun=f"aufgabeDialog({self.aid})",
+        self.ueberall("projektweg", "online-aufgabe-dialog", bereit="document.querySelector('.pjw-seite')", tun=f"aufgabeDialog({self.aid})",   # A2862
                       danach="document.querySelector('.dialog-hg .dialog-zu')")
         self.ueberall("dokumente", "online-dokument-dialog", bereit="document.querySelector('.dk-karte')",
                       tun=f"dokumentDialog({self.dok['bild']})", danach="document.querySelector('.dialog-hg .dialog-zu')")

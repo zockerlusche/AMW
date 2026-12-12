@@ -133,19 +133,7 @@ class Seitenwechsel(Rundgang):
         finally:
             self.tab.senden("Page.removeScriptToEvaluateOnNewDocument", identifier=(kennung or {}).get("identifier", ""))
 
-    def test_reiter_wechsel_waehrend_der_vorige_laedt(self):
-        """Arbeit: „Listen“ lädt langsam, sofort „Eingang“ (Pool) – das Listen-Ergebnis hängt sich nicht an (A1903-Verdacht)."""
-        for g in ("pc", "handy"):
-            with self.subTest(g=g):
-                self.groesse(g)
-                self.oeffnen("arbeit", "document.querySelector('#inhalt .reiter')")
-                self.tab.js("window.__langsamWeg = '/api/listen'; zustand.arbeit.sicht = 'listen'; sichtArbeit();"
-                            " zustand.arbeit.sicht = 'pool'; sichtArbeit()")
-                self.warten("document.querySelector('#inhalt .liste, #inhalt .leer')")
-                time.sleep(LANGSAM_MS / 1000 + 1)
-                self.assertFalse(self.tab.js("!!document.querySelector('#inhalt .board.listen')"))
-                self.assertEqual(self.tab.js("zustand.arbeit.sicht"), "pool")
-                self.tab.js("window.__langsamWeg = null")
+    # A2862: die Reiter der Seite #arbeit (Listen, Eingang) sind mit der Seite weg
 
     def test_dialog_kommt_trotz_neuzeichnen(self):
         """Dialoge holen ohne Lade-Nummer: zeichnet die Seite still neu, während ein Dialog lädt, öffnet er trotzdem."""

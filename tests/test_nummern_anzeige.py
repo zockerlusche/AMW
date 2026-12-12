@@ -57,18 +57,22 @@ class Seite(Rundgang):
         self.tab.senden("Page.navigate", url=f"{self.basis}?projekt={self.uid[pid]}&r={self.besuche}#{sicht}")
         self.warten(f"document.readyState === 'complete' && typeof zeige === 'function' && zustand.start && ({bereit})")
 
-    def arbeit(self, pid, bereit):
-        self.oeffnen_in(pid, "arbeit", "document.querySelector('#inhalt .reiter')")
-        self.tab.js("zustand.arbeit.sicht = 'listen'; zeige('arbeit')")
-        self.warten(bereit)
-        return self.tab.js("document.querySelector('#inhalt').innerText")
+    def treffer(self, pid, *begriffe):
+        """A2862: die Arbeitsliste (#arbeit) ist weg – die Nummern der Aufgaben stehen in den Treffern der Suche (Text aller Treffer)."""
+        self.oeffnen_in(pid, "start", "document.querySelector('#suche')")
+        text = []
+        for b in begriffe:
+            self.tab.js(f"{{ const s = document.querySelector('#suche'); s.focus(); s.value = {json.dumps(b)}; s.dispatchEvent(new Event('input')); }}")
+            self.warten(f"[...document.querySelectorAll('#kz-treffer .kz-tr')].some(x => x.innerText.includes({json.dumps(b)}))")
+            text.append(self.tab.js("document.querySelector('#kz-treffer').innerText"))
+        return " | ".join(text)
 
     def test_startdaten_mit_karte(self):
         self.assertEqual(workbench.daten_start(self.con, self.pid)["nummern"]["A"], {str(self.a1): 1, str(self.a2): 2, str(self.a3): 3})
         self.assertNotIn("nummern", workbench.daten_start(self.con, self.fremd))
 
     def test_listen_und_verweise_ab_1(self):
-        text = self.arbeit(self.pid, "document.querySelector('#inhalt').innerText.includes('Feinschliff')")
+        text = self.treffer(self.pid, "Grundgerüst", "Folgt auf", "Feinschliff")
         for teil in ("A1", "A2", "A3", "Folgt auf A1"):
             self.assertIn(teil, text)
         intern = re.compile(rf"\bA(?:{self.a1}|{self.a2}|{self.a3})\b")
@@ -102,7 +106,7 @@ class Seite(Rundgang):
         self.assertNotIn(f"TH{self.th}", text)
 
     def test_projekt_ohne_je_projekt_unveraendert(self):
-        text = self.arbeit(self.fremd, "document.querySelector('#inhalt').innerText.includes('Fremd 39')")
+        text = self.treffer(self.fremd, "Fremd 39")
         self.assertIn(f"A{self.f[39]}", text)                                          # die id wie bisher
         self.assertEqual(self.tab.js("[kennung('A', 2401), refZeigen('TH7'), nrText('siehe A12'), refEin('A3')]"),
                          ["A2401", "TH7", "siehe A12", "A3"])
@@ -110,10 +114,10 @@ class Seite(Rundgang):
     def test_bilder(self):
         if not os.environ.get("AMW_RUNDGANG_BILDER"):
             self.skipTest("Bilder nur mit AMW_RUNDGANG_BILDER")
-        self.arbeit(self.pid, "document.querySelector('#inhalt').innerText.includes('Feinschliff')")
+        self.treffer(self.pid, "Feinschliff")
         for g in ("pc", "handy"):
             self.groesse(g)
-            self.pruefen(f"a2350-arbeit-{g}", g, "hell")
+            self.pruefen(f"a2350-suche-{g}", g, "hell")
         self.groesse("pc")
         self.tab.js(f"aufgabeDialog({self.a3})")
         self.warten("[...document.querySelectorAll('.dialog')].some(d => d.textContent.includes('Feinschliff'))")

@@ -19,7 +19,7 @@ ALT = {"start": ("start", None), "projektweg": ("projektweg", None), "themen": (
        "betrieb": ("betrieb", "betrieb:auslieferungen"), "termine": ("betrieb", "termine"), "einstellungen": ("einstellungen", None)}
 MENUE = ["start", "fuerdich", "projektweg", "ablauf", "wissen", "betrieb", "einstellungen"]   # A2564: + Ablauf (TH156 F12)
 KENNT = "document.querySelector('#inhalt .seitenkopf h1') && zustand.sicht === '%s'"
-LANDET = {"fragen": "fuerdich", "verlauf": "projektweg"}                     # A2371: #fragen → eigene Seite „Für dich“; A2084: #verlauf im Projektweg
+LANDET = {"fragen": "fuerdich", "verlauf": "projektweg", "arbeit": "projektweg"}   # A2371: #fragen → „Für dich“; A2084: #verlauf; A2862: #arbeit im Projektweg
 
 
 def alle_adressen(test, sichten, g):
@@ -75,19 +75,19 @@ class Seite(Daten, Rundgang):
         self.oeffnen("projektweg", "document.querySelector('.pjw-baum')")
         self.assertFalse(self.tab.js("!!document.querySelector('#inhalt .bereich-reihe')"))
         self.assertTrue(self.tab.js("!!document.querySelector('.pjw-hinten button[data-was=releases]')"))
-        self.oeffnen("planung", "document.querySelector('#inhalt .bereich-reiter')")
+        self.oeffnen("planung", "document.querySelector('#inhalt .pl-wege')")
         self.assertFalse(self.tab.js("!!document.querySelector('#inhalt .bereich-reihe')"))
         self.oeffnen("betrieb", "document.querySelector('.bereich-reihe')")
         self.tab.js("document.querySelector('.bereich-reihe [data-s=termine]').click()")
         self.warten("zustand.sicht === 'termine' && ([...document.querySelectorAll('#inhalt .leer')].some(x => x.textContent === t('tm_leer'))"
                     " || document.querySelector('#inhalt .tm-tag'))")                               # die Termine selbst, nicht Reste der Seite davor
-        self.oeffnen("planung", "document.querySelector('#inhalt .bereich-reiter')")
-        self.assertFalse(self.tab.js("[...document.querySelectorAll('#inhalt .bereich-reiter button')].some(b => b.textContent === 'Termine')"))   # ein Ort
+        self.oeffnen("planung", "document.querySelector('#inhalt .pl-wege')")
+        self.assertFalse(self.tab.js("!!document.querySelector('#inhalt .bereich-reiter')"))   # A2862 (F5610=A): keine Reiterleiste mehr – Termine stehen im Betrieb
 
     def test_bilder(self):
         # A2408: #themen hat keine Reihe mehr – fertig, wenn die Themen-Seite steht
         for sicht, ort, bereit in (("start", "leitstand", "document.querySelector('.ls-kopf')"), ("projektweg", "projektweg", "document.querySelector('.pjw-seite')"),
-                                   ("themen", "themen", "document.querySelector('#inhalt .th-dich')"), ("planung", "planung", "document.querySelector('#inhalt .bereich-reiter')"),
+                                   ("themen", "themen", "document.querySelector('#inhalt .th-dich')"), ("planung", "planung", "document.querySelector('#inhalt .pl-wege')"),
                                    ("nachrichten", "nachrichten", "document.querySelector('.nr-reiter')"), ("termine", "termine", "document.querySelector('.bereich-reihe')")):
             for g in ("pc", "handy"):
                 for t in ("hell", "dunkel"):

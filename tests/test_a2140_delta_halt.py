@@ -317,8 +317,7 @@ class Seite(Rundgang):
                 self.oeffnen("planung", f"document.querySelector('#bogen-{self.m} .mk-lage')")
                 self.tab.js(f"sprache = '{sprache}'; void zeige('planung', true)")
                 self.warten(f"document.querySelector('#bogen-{self.m}')?.textContent.includes({json.dumps(karte + grund)})")
-                self.tab.js("zustand.arbeit.sicht = 'listen'; void zeige('arbeit')")
-                self.warten(f"[...document.querySelectorAll('.karte.aufgabe .w')].some(x => x.textContent === {json.dumps('⇢ ' + grund)})")
+                # A2862: die Arbeitsliste (#arbeit) ist weg – der Grund steht im Fenster der Aufgabe
                 self.tab.js(f"aufgabeDialog({self.a})")
                 self.warten(f"document.querySelector('.dialog')?.textContent.includes({json.dumps('⇢ ' + grund + ' · AMW')})")
                 self.esc()

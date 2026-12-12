@@ -122,12 +122,7 @@ class Zurueckgestellt(Rundgang):
         self.assertEqual(self.tab.js("[...document.querySelectorAll('.pjw-hinten .pjw-chip')].map(b => b.textContent).slice(0, 5)"),
                          ["Verlauf", "Leitbild", "Risiken", "Plan-Check", "Protokoll"])
 
-    def test_arbeit_ohne_reiter_geparkt(self):
-        """TL #44159: #arbeit bleibt vorerst, ohne den Reiter „Geparkt“ – das steht jetzt im Projektweg unter „Zurückgestellt“."""
-        self.oeffnen("arbeit", "document.querySelector('#inhalt .reiter:not(.bereich-reiter) button')")
-        reiter = self.tab.js("[...document.querySelectorAll('#inhalt .reiter:not(.bereich-reiter) button')].map(b => b.textContent)")
-        self.assertNotIn(self.tab.js("t('t_geparkt')"), reiter)
-        self.assertIn(self.tab.js("t('t_pool')"), reiter)
+    # A2862: #arbeit ist aufgelöst (alte Wege → Projektweg, tests/test_arbeit_weg.py) – „Geparkt“ steht hier unter „Zurückgestellt“
 
     def test_bilder(self):
         for g, t in (("pc", "hell"), ("pc", "dunkel"), ("handy", "hell"), ("handy", "dunkel")):

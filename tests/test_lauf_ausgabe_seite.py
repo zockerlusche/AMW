@@ -46,16 +46,7 @@ class LaufAusgabe(Rundgang):
         self.warten("document.querySelector('.dialog p.leise').innerText.includes('rc 0')", 10)
         self.assertFalse(self.tab.js("[...document.querySelectorAll('.dialog button')].some(b => /Neu laden|Reload/.test(b.textContent))"))
 
-    def test_mitlesen_laedt_selbst_nach(self):
-        self.oeffnen("arbeit", "document.querySelector('#inhalt .reiter')")
-        self.tab.js("zustand.arbeit.sicht = 'pakete'; zeige('arbeit'); (function los() { const b = [...document.querySelectorAll('.pk-platz button')]"
-                    ".find(x => x.textContent.startsWith(t('pk_mitlesen'))); if (!b) return setTimeout(los, 100); b.click(); })()")
-        self.warten("document.querySelector('.pk-mitlesen .pk-ml.start')")
-        self.assertFalse(self.tab.js("[...document.querySelectorAll('.dialog button')].some(b => b.textContent === t('pk_ml_neu'))"))
-        with open(self.jsonl, "a", encoding="utf-8") as f:
-            f.write(json.dumps({"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Read",
-                                                                               "input": {"file_path": "amw/betrieb.py"}}]}}) + "\n")
-        self.warten("document.querySelector('.pk-mitlesen').innerText.includes('amw/betrieb.py')", 10)
+    # A2862: „Mitlesen“ je Platz stand nur im Reiter Pakete der Seite #arbeit – mit ihr weg (Lücke, TL F5609 (3))
 
     def test_rundgang(self):
         for g in ("pc", "handy"):
