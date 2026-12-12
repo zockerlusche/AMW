@@ -1,6 +1,7 @@
 """Agenten-Einstellungen (Schema 22): Lead als Schalter, Fachgebiet, Arbeitsweise, Zuständig für / Fasst nicht an.
 Nur „Terminal“ startet die AMW selbst; ein Chat hat weder Sitzung noch Überwachung."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
+import json
 import os
 import tempfile
 import unittest
@@ -17,7 +18,8 @@ class Grund(unittest.TestCase):
         self.con = db.anlegen(self.pfad)
         self.addCleanup(lambda: self.con.close())
         with db.schreiben(self.con):
-            self.pid = db.einfuegen(self.con, "projekt", name="P", angelegt_utc=db.jetzt())
+            self.pid = db.einfuegen(self.con, "projekt", name="P", angelegt_utc=db.jetzt(),   # A2833: Agenten arbeiten im Projektordner
+                                    einstellungen='{"ordner": %s}' % json.dumps(self.ordner.name))
 
     def zeile(self, kennung):
         return kern.agent_zeile(self.con, self.pid, kennung)

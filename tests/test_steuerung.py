@@ -1,6 +1,7 @@
 """Tests für Agenten steuern: Profil, Befehl, Starten/Beenden (ohne echte Prozesse), Absturz-Neustart, Startskript."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import base64
+import json
 import os
 import tempfile
 import time
@@ -23,7 +24,8 @@ class Grund(unittest.TestCase):
         self.ordner = tempfile.TemporaryDirectory()
         self.con = db.anlegen(os.path.join(self.ordner.name, "t.db"))
         with db.schreiben(self.con):
-            self.pid = db.einfuegen(self.con, "projekt", name="P", angelegt_utc=db.jetzt())
+            self.pid = db.einfuegen(self.con, "projekt", name="P", angelegt_utc=db.jetzt(),   # A2833: Agenten arbeiten im Projektordner
+                                    einstellungen=json.dumps({"ordner": self.ordner.name}))
         kern.agent_neu(self.con, self.pid, "TL", rolle="lead")
         kern.agent_neu(self.con, self.pid, "CC1")
         p = mock.patch.dict(os.environ, {"LOCALAPPDATA": self.ordner.name,      # Claude-Einstellungen des Benutzers: leer
