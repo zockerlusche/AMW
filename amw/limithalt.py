@@ -100,6 +100,20 @@ def _an_lead_und_mensch(con, pid):
     return ",".join(dict.fromkeys([k for k in (kern.lead(con, pid), kern.ENTWICKLER) if k]))
 
 
+def _frage_schliessen(con, pid, grund):
+    """A2854 (Marcel 12.12. 06:40): hebt die AMW den Halt selbst auf, gilt die offene Wochenlimit-Frage an den Menschen als erledigt –
+    beantwortet von der AMW mit „von selbst weiter: <Grund>“ (normaler Antwort-Weg, Verlauf). Damit fällt auch die Warnung im Leitstand
+    weg, denn die zeigt nur offene Fragen der AMW (menschfrage.offene). Fehler stören die Runde nie."""
+    from . import menschfrage
+    for q in menschfrage.offene(con, pid):
+        if q.get("art") != menschfrage.WOCHENLIMIT:
+            continue
+        try:
+            kern.frage_antworten(con, pid, q["frage"], "text", f"von selbst weiter: {grund}", "amw", von="AMW")
+        except kern.AmwFehler:
+            pass
+
+
 def runde(con, lage=None, jetzt=None):
     """Dienst-Runde über alle Projekte. lage: {"wert", "letzter_reset_utc", "gemessen_utc", "angekuendigt_utc"} (Tests); sonst
     gemessen. Rückgabe: Ereignisse."""
@@ -126,6 +140,7 @@ def runde(con, lage=None, jetzt=None):
                 kern._posten(con, pid, "AMW", ",".join(dict.fromkeys(h["gilt_fuer"] for h in halte)), "freigabe",
                              f"WEITER: {grund}", "Der Halt beim Wochenlimit ist aufgehoben – weiter mit deiner Liste.")
                 kern._posten(con, pid, "AMW", _an_lead_und_mensch(con, pid), "info", f"Halt beim Wochenlimit aufgehoben: {grund}")
+            _frage_schliessen(con, pid, grund)          # A2854: die Frage an den Menschen (und damit ihre Warnung) erledigt sich
             ereignisse.append(f"P{pid}: Halt aufgehoben ({grund})")
             continue
         if s is None or wert is None or wert < s or halte:
