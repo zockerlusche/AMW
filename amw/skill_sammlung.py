@@ -40,8 +40,16 @@ def _text(wert, feld, pflicht=False):
     return wert
 
 
+def _pflicht(wert, feld) -> str:
+    """Wie _text, aber das Feld muss gefüllt sein: immer Text, sonst ValueError."""
+    aus = _text(wert, feld, pflicht=True)
+    if aus is None:                                # kommt nicht vor – _text wirft schon; für die Typen eindeutig
+        raise ValueError(f"Skill: {feld} fehlt")
+    return aus
+
+
 def _ein_satz(wofuer):
-    wofuer = _text(wofuer, "wofuer", pflicht=True)
+    wofuer = _pflicht(wofuer, "wofuer")
     if "\n" in wofuer or re.search(r"(?<!\b\w)[.!?]\s+\S", wofuer):
         raise ValueError("Skill: „wofür“ ist genau ein Satz")
     return wofuer
@@ -75,7 +83,7 @@ def _projekte(con, projekte):
 
 def _fassung(f, projekte):
     """Prüft und vereinheitlicht die Felder einer Fassung (dict mit allen FELDER)."""
-    aus = {"wofuer": _ein_satz(f["wofuer"]), "inhalt": _text(f["inhalt"], "inhalt", pflicht=True),
+    aus = {"wofuer": _ein_satz(f["wofuer"]), "inhalt": _pflicht(f["inhalt"], "inhalt"),
            "kategorien": _kategorien(f["kategorien"])}
     if f["art"] not in ARTEN:
         raise ValueError(f"Skill: Art ist {' oder '.join(ARTEN)}")
@@ -94,7 +102,7 @@ def _fassung(f, projekte):
 
 
 def _name(name):
-    name = _text(name, "name", pflicht=True)
+    name = _pflicht(name, "name")
     if "\n" in name:
         raise ValueError("Skill: Name ist eine Zeile")
     return name
@@ -172,6 +180,8 @@ def aendern(con, wer, *, wofuer=_OFFEN, art=_OFFEN, inhalt=_OFFEN, kategorien=_O
         if not s:
             raise LookupError(f"Skill: {wer} gibt es nicht")
         alt = lesen(con, s["id"])
+        if alt is None:                            # ein Skill ohne Fassung entsteht nicht (anlegen legt Fassung 1 mit an)
+            raise LookupError(f"Skill: {wer} hat keine Fassung")
         ziel = _projekte(con, projekte) if projekte is not _OFFEN else alt["projekte"]
         f = _fassung({k: neu.get(k, alt[k]) for k in FELDER}, ziel)
         nr = alt["fassung"]

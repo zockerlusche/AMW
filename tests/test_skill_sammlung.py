@@ -11,11 +11,12 @@ import os
 import sqlite3
 import tempfile
 import unittest
+from typing import Any
 from unittest import mock
 
 from amw import db, skill_sammlung as ss
 
-FACH = dict(name="pdf-lesen", wofuer="Liest Text und Tabellen aus PDF-Dateien.", art="fach", inhalt="# PDF lesen\n…",
+FACH: dict[str, Any] = dict(name="pdf-lesen", wofuer="Liest Text und Tabellen aus PDF-Dateien.", art="fach", inhalt="# PDF lesen\n…",
             kategorien={"taetigkeit": ["umsetzung"], "rolle": ["arbeiter"], "projektart": ["web"]},
             ebene="allgemein", quelle="https://example.org/skills", lizenz="MIT", lizenztext="MIT License …",
             urheber="Beispiel GmbH", stand="3f2a9c1")
@@ -35,6 +36,12 @@ class Grund(unittest.TestCase):
         with db.schreiben(self.con):
             self.pid = db.einfuegen(self.con, "projekt", name="P", angelegt_utc=db.jetzt())
             self.pid2 = db.einfuegen(self.con, "projekt", name="Q", angelegt_utc=db.jetzt())
+
+    def lies(self, wer, fassung=None) -> dict[str, Any]:
+        s = ss.lesen(self.con, wer, fassung)
+        self.assertIsNotNone(s, wer)
+        assert s is not None
+        return s
 
     def sicherungen(self):
         return sorted(n for n in os.listdir(self.daten) if n.startswith("sicherung") and n.endswith(".db"))
@@ -77,7 +84,7 @@ class Migration(Grund):
         finally:
             k.close()
         ss.anlegen(self.con, **FACH)                                        # Zugriff und Trigger gehen nach der Migration
-        self.assertEqual(ss.lesen(self.con, "pdf-lesen")["stand"], "3f2a9c1")
+        self.assertEqual(self.lies("pdf-lesen")["stand"], "3f2a9c1")
         self.assertEqual(len(self.sicherungen()), 1)
 
     def test_modul_ohne_schema_arbeit(self):
@@ -91,18 +98,18 @@ class Migration(Grund):
 class Zugriff(Grund):
     def test_anlegen_und_lesen_alle_felder(self):
         sid = ss.anlegen(self.con, projekte=[self.pid], **FACH)
-        s = ss.lesen(self.con, "pdf-lesen")
+        s = self.lies("pdf-lesen")
         self.assertEqual(s["id"], sid)
         for feld, wert in FACH.items():
             self.assertEqual(s[feld], wert, feld)
         self.assertEqual(s["projekte"], [self.pid])
         self.assertEqual(s["fassung"], 1)
-        self.assertEqual(ss.lesen(self.con, sid)["name"], "pdf-lesen")    # auch über die Nummer
+        self.assertEqual(self.lies(sid)["name"], "pdf-lesen")    # auch über die Nummer
 
     def test_kategorien_fehlende_als_leere_liste(self):
         ss.anlegen(self.con, name="kurz", wofuer="Hält Antworten kurz.", art="regel", inhalt="Kurz antworten.",
                    kategorien={"rolle": ["lead"]})
-        s = ss.lesen(self.con, "kurz")
+        s = self.lies("kurz")
         self.assertEqual(s["kategorien"], {"taetigkeit": [], "rolle": ["lead"], "projektart": []})
         self.assertEqual(s["ebene"], "allgemein")
         self.assertEqual(s["projekte"], [])
@@ -128,24 +135,24 @@ class Zugriff(Grund):
     def test_ebenen(self):
         ss.anlegen(self.con, **dict(FACH, name="art", ebene="projektart"))
         ss.anlegen(self.con, **dict(FACH, name="nur-p", ebene="projekt"), projekte=[self.pid])
-        self.assertEqual(ss.lesen(self.con, "art")["ebene"], "projektart")
-        self.assertEqual(ss.lesen(self.con, "nur-p")["projekte"], [self.pid])
+        self.assertEqual(self.lies("art")["ebene"], "projektart")
+        self.assertEqual(self.lies("nur-p")["projekte"], [self.pid])
 
     def test_aendern_gibt_neue_fassung_alte_bleibt(self):
         ss.anlegen(self.con, projekte=[self.pid], **FACH)
         nr = ss.aendern(self.con, "pdf-lesen", inhalt="# PDF lesen\nneu", stand="9b8e7d6")
         self.assertEqual(nr, 2)
-        s = ss.lesen(self.con, "pdf-lesen")
+        s = self.lies("pdf-lesen")
         self.assertEqual((s["fassung"], s["inhalt"], s["stand"]), (2, "# PDF lesen\nneu", "9b8e7d6"))
         self.assertEqual(s["wofuer"], FACH["wofuer"])                      # Ungenanntes geht in die neue Fassung mit
-        alt = ss.lesen(self.con, "pdf-lesen", fassung=1)
+        alt = self.lies("pdf-lesen", fassung=1)
         self.assertEqual((alt["fassung"], alt["inhalt"], alt["stand"]), (1, FACH["inhalt"], "3f2a9c1"))
         self.assertEqual([f["fassung"] for f in ss.fassungen(self.con, "pdf-lesen")], [1, 2])
 
     def test_aendern_projekte_und_kategorien(self):
         ss.anlegen(self.con, projekte=[self.pid], **FACH)
         ss.aendern(self.con, "pdf-lesen", projekte=[self.pid, self.pid2], kategorien={"rolle": ["lead", "arbeiter"]})
-        s = ss.lesen(self.con, "pdf-lesen")
+        s = self.lies("pdf-lesen")
         self.assertEqual(s["projekte"], [self.pid, self.pid2])
         self.assertEqual(s["kategorien"]["rolle"], ["lead", "arbeiter"])
         self.assertEqual(s["kategorien"]["taetigkeit"], [])
@@ -162,10 +169,10 @@ class Zugriff(Grund):
         with self.assertRaises(ValueError):
             ss.aendern(self.con, "pdf-lesen", stand="")                    # Fach-Skill ohne festen Stand gibt es nicht
         with self.assertRaises(TypeError):
-            ss.aendern(self.con, "pdf-lesen", farbe="rot")
+            ss.aendern(self.con, "pdf-lesen", farbe="rot")  # pyright: ignore[reportCallIssue] – gewollt: unbekanntes Feld
         with self.assertRaises(LookupError):
             ss.aendern(self.con, "gibt-es-nicht", inhalt="x")
-        self.assertEqual(ss.lesen(self.con, "pdf-lesen")["fassung"], 1)
+        self.assertEqual(self.lies("pdf-lesen")["fassung"], 1)
 
     def test_fach_skill_fester_stand(self):
         ss.anlegen(self.con, **FACH)
@@ -178,7 +185,7 @@ class Zugriff(Grund):
         with self.assertRaises(sqlite3.DatabaseError):                       # … und nie gelöscht
             with db.schreiben(self.con):
                 self.con.execute("DELETE FROM skill_fassung")
-        s = ss.lesen(self.con, "pdf-lesen")
+        s = self.lies("pdf-lesen")
         self.assertEqual((s["fassung"], s["stand"], s["inhalt"]), (1, "3f2a9c1", FACH["inhalt"]))
 
     def test_liste_mit_filtern(self):
@@ -200,7 +207,7 @@ class Zugriff(Grund):
         r = projekt_loeschen.loeschen(self.con, self.pid2, "Entwickler", "Q", ziel=os.path.join(self.ordner.name, "vorher"),
                                       ueberall=False)                         # nur hier – nie online
         self.assertEqual(r["zeilen"].get("skill_projekt"), 1)
-        self.assertEqual(ss.lesen(self.con, "pdf-lesen")["projekte"], [self.pid])
+        self.assertEqual(self.lies("pdf-lesen")["projekte"], [self.pid])
 
 
 if __name__ == "__main__":
