@@ -53,8 +53,23 @@ def merge_ok(con, pid, aufgabe_id, zweig=None):
             continue
         if r["art"] != "merge_ok" or (r["text"] and zweig and r["text"] != zweig):
             return None
-        return r
+        return r if _stand_gilt(con, pid, aufgabe_id, r["id"]) else None
     return None
+
+
+MERGE_OK_STAND = "merge_ok_stand"     # A2858: das Merge-OK aus dem GRÜN des Leads gilt nur für genau diesen Stand (text: Commit)
+
+
+def _stand_gilt(con, pid, aufgabe_id, ok_id):
+    """A2858: Kam das Merge-OK aus dem GRÜN des Leads (Vermerk merge_ok_stand gleich danach), gilt es nur, solange die jüngste Prüfung
+    des Pakets genau diesen Commit prüft – ein neuer Stand braucht ein neues GRÜN (A2375). Ein OK von Hand gilt wie bisher weiter."""
+    s = con.execute("SELECT text FROM plan_ereignis WHERE projekt_id = ? AND aufgabe_id = ? AND art = ? AND id > ? ORDER BY id LIMIT 1",
+                    (pid, aufgabe_id, MERGE_OK_STAND, ok_id)).fetchone()
+    if not s:
+        return True
+    p = con.execute("SELECT sha FROM pruefung WHERE projekt_id = ? AND aufgabe_id = ? AND zweig NOT LIKE 'buendel-%' ORDER BY id DESC LIMIT 1",
+                    (pid, aufgabe_id)).fetchone()
+    return bool(p and p["sha"] == s["text"])
 
 
 def buendel_beendet(con, pid, zweig):

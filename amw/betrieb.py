@@ -1834,16 +1834,27 @@ def pruefung_ergebnis(con, pid, pruefer, prid, ergebnis, bemerkung=None):
                 an.append(z)
         from . import buendel_auslieferung, wartegrund
         im_buendel = buendel_auslieferung.gruen_ins_buendel(con, pid, p, ergebnis)   # A2124: GRÜN mit buendel_ausliefern = an weckt nicht
-        kern._posten(con, pid, pruefer, ",".join(an), "info" if im_buendel else "meldung",
-                     f"P{prid} {ergebnis.upper()}: {p['zweig']}@{p['sha'][:8]}", bemerkung, aufgabe_id=p["aufgabe_id"])
-        # A2053: wer auf genau diese Prüfung wartet, wird geweckt – A2124: im Bündelbetrieb wartet er still auf das Bündel weiter
-        wartegrund.erledige(con, pid, *wartegrund.stichwort("wartet_pruefung", f"P{prid}"), f"P{prid} {ergebnis.upper()}", leise=im_buendel)
-        rueck = None
         from . import riskant
         agenten_aus = buendel_auslieferung.agenten_aus(con, pid)    # A2125: dann liefert die AMW aus – kein Auftrag an Agenten
         if ergebnis == "gruen" and p["aufgabe_id"] and agenten_aus:  # A2375: die Einstufung des Bündels schon jetzt, auf genau diesem Stand
             from . import buendel_zusammensetzen
             buendel_zusammensetzen.einstufen(con, pid, p["aufgabe_id"], p["sha"], offen=True)
+        text = bemerkung
+        if ergebnis == "gruen" and p["aufgabe_id"] and riskant.lead_liest(con, p["aufgabe_id"]):
+            if kern.ist_lead(con, pid, pruefer):              # A2858: GRÜN des Leads = Merge-OK für genau diesen Stand, im selben Schritt
+                if not merge_ok(con, pid, p["aufgabe_id"], p["zweig"]):   # (wie amw freigabe merge – vorher vergessen: drei Tage stapel:buendel)
+                    db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=pruefer, art="merge_ok",
+                                 aufgabe_id=p["aufgabe_id"], text=p["zweig"])
+                    db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=MERGE_OK_STAND,
+                                 aufgabe_id=p["aufgabe_id"], text=p["sha"])           # nur für genau diesen Stand (neuer Stand = neues GRÜN)
+            elif not merge_ok(con, pid, p["aufgabe_id"], p["zweig"]):     # A2858: ein anderer Prüfer – die Rückmeldung nennt den fehlenden Schritt
+                schritt = f"„Lead liest“: ins Bündel erst mit dem Merge-OK des Leads – amw freigabe merge A{p['aufgabe_id']}"
+                text = f"{bemerkung}\n{schritt}" if bemerkung else schritt
+        kern._posten(con, pid, pruefer, ",".join(an), "info" if im_buendel else "meldung",
+                     f"P{prid} {ergebnis.upper()}: {p['zweig']}@{p['sha'][:8]}", text, aufgabe_id=p["aufgabe_id"])
+        # A2053: wer auf genau diese Prüfung wartet, wird geweckt – A2124: im Bündelbetrieb wartet er still auf das Bündel weiter
+        wartegrund.erledige(con, pid, *wartegrund.stichwort("wartet_pruefung", f"P{prid}"), f"P{prid} {ergebnis.upper()}", leise=im_buendel)
+        rueck = None
         if ergebnis == "gruen" and p["aufgabe_id"] and agenten_aus and riskant.lead_liest(con, p["aufgabe_id"]) \
                 and not kern.ist_lead(con, pid, pruefer) and not merge_ok(con, pid, p["aufgabe_id"], p["zweig"]):   # A2375: GRÜN des Leads = OK
             lead = kern.lead(con, pid)
@@ -2165,7 +2176,7 @@ def pruefung_zuruecknehmen(con, pid, von, prid, grund):
 
 # --- Abnahme-Kette: steht in betrieb_kette.py (Paket 2728, gesperrt) – die Namen bleiben hier ----------------
 from .betrieb_kette import (_merge_bitte, _neuere_pruefung, _pruefer_recht, buendel_beendet, freigabe_merge,  # noqa: E402,F401
-                            gesamtlauf_ausnahme, kette_an, merge_dienst, merge_ok)
+                            gesamtlauf_ausnahme, kette_an, merge_dienst, merge_ok, MERGE_OK_STAND)
 
 
 def ist_gruen(con, pid, sha):

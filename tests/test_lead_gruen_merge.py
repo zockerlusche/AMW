@@ -7,6 +7,7 @@ import unittest
 
 from amw import betrieb, riskant
 from tests.test_buendel_merge_ok import KETTE, Fall
+from tests.test_buendel_zusammensetzen import T2
 
 
 class LeadGruenMerge(Fall):
@@ -25,6 +26,12 @@ class LeadGruenMerge(Fall):
         self.assertEqual(self.merge_oks(a), [("TL", f"fenster-A{a}")])                   # genau dieser Zweig, im selben Schritt
         self.assertTrue(betrieb.merge_ok(self.con, self.pid, a, f"fenster-A{a}"))
         self.assertEqual(self.meldungen("TL", "Merge-OK?"), [])                           # keine Frage nach dem zweiten Schritt
+
+    def test_neuer_stand_braucht_neues_gruen(self):
+        a, prid, _ = self.offen("Kette", KETTE)
+        betrieb.pruefung_ergebnis(self.con, self.pid, "TL", prid, "gruen")
+        self.pruefung(a, f"fenster-A{a}", self.commit(f"neu-A{a}", {"amw/auslieferung.py": "X = 2\n"}), T2, ergebnis="offen", pruefer="CC2")
+        self.assertIsNone(betrieb.merge_ok(self.con, self.pid, a, f"fenster-A{a}"))      # genau dieser Stand – nicht der nächste
 
     def test_anderer_pruefer_kein_merge_ok_hinweis_im_gruen(self):
         a, prid, _ = self.offen("Kette", KETTE, pruefer="CC2")
