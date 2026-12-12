@@ -143,8 +143,8 @@ class Zahl(Grund):
         self.assertEqual(self.zahl(), 2)
         themen.freigeben(self.con, self.pid, kern.ENTWICKLER, a)
         self.assertEqual(self.zahl(), 1)
-        with mock.patch("amw.projektweg._freigebende", return_value=["TL"]):                         # Co und Lead geben frei: nichts für den Menschen
-            self.assertEqual(self.zahl(), 0)
+        with mock.patch("amw.projektweg._freigebende", return_value=["TL"]):                         # Paket 2860: steht „wartet auf dich“ mit Knopf
+            self.assertEqual(self.zahl(), 1)                                                           # da, zählt es – auch wenn Co und Lead freigeben
 
     def test_eigene_aufgaben_ohne_geparkte_und_kein_ding_doppelt(self):
         a = kern.aufgabe_neu(self.con, self.pid, "TL", "Schlüssel eintragen", kern.ENTWICKLER)

@@ -396,12 +396,9 @@ def _projektweg_dinge(con, pid, wartet, themen_dich, fd=None, grob_fragen=()):
     dinge: dict[tuple, str] = {} if lead_frei else {("S", x["bogen_id"], x["teil"]): "fein" for x in wartet["spezifikationen"]}
     for a in wartet["plaene"] + [a for a in wartet["eigene"] if a.get("einstufung") != "geparkt"]:
         dinge.setdefault(("A", a["id"]), "umsetzung")
-    if themen_dich:
-        from . import projektweg
-        mensch = kern.entwickler_name(con, pid) in projektweg._freigebende(con, pid, "thema")
-        for x in themen_dich:
-            if x["status"] == "dich" and (mensch or x.get("nur_mensch")):
-                dinge.setdefault(("TH", x["id"]), "konzept")
+    for x in themen_dich or []:                       # A2860: „wartet auf dich“ trägt im Projektweg den Knopf Freigeben (themen.handlungen) –
+        if x["status"] == "dich":                     # dieselbe Quelle wie der Knopf, auch wenn laut Einstellung Co und Lead freigeben
+            dinge.setdefault(("TH", x["id"]), "konzept")
     for e in (fd or {}).get("eintraege") or []:
         if e["art"] in PW_FREIGABEN or (e["art"] == "plan" and (e.get("ziel") or {}).get("sicht") == "projektweg"):
             k = str(e["id"])
@@ -456,7 +453,8 @@ def _nur_entscheidungen(con, pid, dinge):
     from . import wartegrund
     lage = wartegrund.entscheidung(con, pid, [k[1] for k in dinge if k[0] == "A"])
     frage = {f"A{a}": w for a, (z, w) in lage.items() if z == "frage"}
-    return {k: v for k, v in dinge.items() if k[0] != "A" or lage[k[1]][0] in ("frage", "eintrag")}, frage
+    # A2860 (Marcel 12.12.): jede Entscheidung zählt an EINER Stelle – steht eine Frage dahinter, zählt sie bei „Fragen“, nicht hier
+    return {k: v for k, v in dinge.items() if k[0] != "A" or lage[k[1]][0] == "eintrag"}, frage
 
 
 def _je_schritt(dinge):

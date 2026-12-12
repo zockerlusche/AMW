@@ -54,3 +54,31 @@ class ProjektwegZahl(Grund):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+from tests.rundgang import Rundgang  # noqa: E402 – Seitenteil getrennt, damit die Datenprüfung oben schnell bleibt
+
+MENUE = "[...document.querySelectorAll('nav a, nav button, .menue a, .menue button')].find(x => /Projektweg/.test(x.textContent))"
+
+
+class Seite(Rundgang):
+    """Menüpunkt mit Kreis und Zahl wie bei „Fragen“, jede Schritt-Kopfzeile mit „wartet auf dich (n)“ – auch zugeklappt."""
+    def daten(self):
+        super().daten()
+        for name in ("Anmeldung", "Rechte"):
+            t = themen.neu(self.con, self.pid, "TL", name, pfleger="CC1")
+            themen.pflegen(self.con, self.pid, "CC1", t, f"{name}: so soll es sein.")
+        kern.aufgabe_neu(self.con, self.pid, "TL", "Schlüssel eintragen", kern.ENTWICKLER)
+
+    def test_menue_und_zugeklappte_schritte(self):
+        self.groesse("pc")
+        self.oeffnen("projektweg", "document.querySelector('.pjw-schritt[data-schritt=konzept]')")
+        self.warten(f"({MENUE}) && /3/.test(({MENUE}).textContent)")
+        kopf = self.tab.js("document.querySelector('.pjw-schritt[data-schritt=konzept]').textContent")
+        self.assertIn("wartet auf dich (2)", kopf)
+        self.assertIn("wartet auf dich (1)", self.tab.js("document.querySelector('.pjw-schritt[data-schritt=umsetzung]').textContent"))
+
+    def test_rundgang(self):
+        self.ueberall("projektweg", ort="a2860-projektweg-zahl", bereit="document.querySelector('.pjw-schritt[data-schritt=konzept]')",
+                      tun="zustand.pwAuf = []; pwStand = null; void zeige('projektweg', true)",
+                      danach="!document.querySelector('.pjw-ast.auf')")
