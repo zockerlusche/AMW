@@ -67,6 +67,16 @@ def _stand_gilt(con, pid, aufgabe_id, ok_id):
                     (pid, aufgabe_id, MERGE_OK_STAND, ok_id)).fetchone()
     if not s:
         return True
+    from . import arbeitspaket
+    if arbeitspaket.lesen(con, aufgabe_id).get("art") == "p":   # A2896: ein p-Paket – sein Stand ist der Kopf der jüngsten Entscheidung
+        e = con.execute("SELECT text FROM plan_ereignis WHERE projekt_id = ? AND aufgabe_id = ? AND art = 'paket_entscheidung'"
+                        " ORDER BY id DESC LIMIT 1", (pid, aufgabe_id)).fetchone()   # (wie im Bündel); auf agent umgestellt: die Prüfung
+        try:
+            kopf = json.loads((e[0] if e else None) or "{}").get("kopf")
+        except ValueError:
+            kopf = None
+        if kopf:
+            return kopf == s["text"]
     p = con.execute("SELECT sha FROM pruefung WHERE projekt_id = ? AND aufgabe_id = ? AND zweig NOT LIKE 'buendel-%' ORDER BY id DESC LIMIT 1",
                     (pid, aufgabe_id)).fetchone()
     return bool(p and p["sha"] == s["text"])

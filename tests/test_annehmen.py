@@ -43,7 +43,8 @@ class Annehmen(Grund):
         self.assertIn(f"amw paket annehmen {aid} --grund", self.con.execute(
             "SELECT text FROM nachricht WHERE kurz LIKE ?", (f"E4 test-schreiben: A{aid}%",)).fetchone()[0])
         self.assertEqual(mergeliste.liste(self.con, self.pid)["pakete"], [])                       # noch nicht in der Liste
-        mergeliste.annehmen(self.con, self.pid, "TL", aid, "Test gelesen: startet nur git im Temp-Repo, Fehlalarm C/aussen")
+        mergeliste.annehmen(self.con, self.pid, kern.ENTWICKLER, aid,           # A2896: nimmt der Lead an, gilt schon das als Merge-OK
+                            "Test gelesen: startet nur git im Temp-Repo, Fehlalarm C/aussen")
         self.assertEqual(arbeitspaket.lesen(self.con, aid)["zustand"], "merge_reihe")
         e = mergeliste.liste(self.con, self.pid)["pakete"]
         self.assertEqual([(x["aufgabe"], x["kopf"], x["fehler"], x["angenommen"]) for x in e], [(aid, kopf, None, True)])

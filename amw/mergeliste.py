@@ -102,7 +102,26 @@ def annehmen(con, pid, von, aid, grund):
                      text=json.dumps({"zeile": "E7", "code": "lead_nach_e4", "grund": grund[:300], "kopf": kopf, "quelle": "projekt",
                                       "von": von}, ensure_ascii=False))
     arbeitspaket.zustand_setzen(con, pid, von, aid, "merge_reihe", grund=f"E7 (Lead nach E4: {grund})"[:200], annahme=True)
-    return {"aufgabe": aid, "kopf": kopf, "zweig": zweig(aid)}
+    return {"aufgabe": aid, "kopf": kopf, "zweig": zweig(aid), "merge_ok": _lead_merge_ok(con, pid, von, aid, kopf)}
+
+
+def _lead_merge_ok(con, pid, von, aid, kopf):
+    """A2896: Nimmt der Lead ein Paket mit „Lead liest“ an – schon markiert oder durch die Annahme (E4 ist auffällig) –, gilt das wie
+    sein GRÜN (A2858) als Merge-OK für genau diesen Kopf; vorher blieb es danach aus dem Bündel („Merge-OK fehlt“). Der Mensch und
+    ein aufgehobenes „Lead liest“: wie bisher. Rückgabe: ob das Merge-OK gilt."""
+    from . import betrieb_kette, buendel_zusammensetzen, db, riskant
+    if von == kern.ENTWICKLER or not kern.ist_lead(con, pid, von):     # ist_lead zählt den Menschen mit
+        return False
+    if not riskant.lead_liest(con, aid):
+        buendel_zusammensetzen.einstufen(con, pid, aid, kopf)      # markiert nur, wenn noch nie etwas vermerkt ist
+    if not riskant.lead_liest(con, aid):
+        return False
+    if not betrieb_kette.merge_ok(con, pid, aid, zweig(aid)):
+        with db.schreiben(con):
+            db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=von, art="merge_ok", aufgabe_id=aid, text=zweig(aid))
+            db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=betrieb_kette.MERGE_OK_STAND,
+                         aufgabe_id=aid, text=kopf)                 # nur für genau diesen Stand
+    return True
 
 
 def _kopf(con, pid, aid):

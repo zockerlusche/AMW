@@ -971,8 +971,11 @@ def cmd_paket(a, con):
             raise kern.AmwFehler("amw paket annehmen <Aufgabe> --grund „was du gelesen hast und warum es passt“")
         rechte.nur_mensch_oder_lead(con, pid, _von(a), KANAL.get(), "Ein Paket annehmen")
         r = mergeliste.annehmen(con, pid, _von(a), a.id, a.grund)
-        print(f"A{r['aufgabe']} angenommen: {r['zweig']}@{r['kopf'][:8]} steht in der Merge-Liste (bereit zum Merge) –"
-              f" freigeben: amw paket freigeben {r['aufgabe']}")
+        if r.get("merge_ok"):                         # A2896: Annahme des Leads bei „Lead liest“ = Merge-OK für genau diesen Stand
+            print(f"A{r['aufgabe']} angenommen – Merge-OK für {r['zweig']}@{r['kopf'][:8]} (Lead liest): das Bündel nimmt es mit")
+        else:
+            print(f"A{r['aufgabe']} angenommen: {r['zweig']}@{r['kopf'][:8]} steht in der Merge-Liste (bereit zum Merge) –"
+                  f" freigeben: amw paket freigeben {r['aufgabe']}")
         return
     if a.aktion == "ausliefern-buendel":             # A2123: Bündel ohne Agent von Hand anstoßen (Lead, Mensch)
         from . import buendel_auslieferung
