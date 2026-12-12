@@ -28,6 +28,7 @@ EINGEORDNET_FREI = {
     "amw/einstellungen.py": "Felder der PC-Einstellungen – Ort der Datei und Datenbank-Pfad in einstellungen_ort.py (Paket 2729)",
     "amw/dokumente.py": "secrets.token_hex für Dateinamen, keine Rechte",
     "amw/gespraech.py": "Muster zum Ausblenden von Geheimnissen (Anzeige)",
+    "amw/geheimnis.py": "Muster zum Erkennen von Geheimnissen (Wort „token“), liest nur, schreibt nichts (A2826)",
     "amw/messung.py": "Wort „tokens“ in Kostenwerten",
     "amw/betrieb_seite.py": "Daten der Seite Betrieb (tokenprognose für die Woche) – liest nur (A2013)",
     "amw/buendel_messung.py": "Wort „Tokens“ in der Messung vorher/nachher – liest nur (A2128)",
