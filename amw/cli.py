@@ -1831,6 +1831,49 @@ def cmd_pause(a, con):
         print("Pause aus – alle bekommen „weiter“")
 
 
+def _ablauf_zeile(con, pid, text):
+    """--zeile: „A12“ = die Zeile, in der das Paket gerade steht (wie die Seite, A2568), sonst die Nummer der Zeile im Weg."""
+    t = str(text).strip()
+    m = re.fullmatch(r"[Aa](\d+)", t)
+    if m:
+        return f"A{nummern.zu_id(con, pid, 'A', int(m.group(1)))}"
+    try:
+        return int(t)
+    except ValueError:
+        raise kern.AmwFehler("--zeile: A<nr> (die Zeile, in der das Paket steht) oder die Nummer der Zeile") from None
+
+
+def cmd_ablauf(a, con):
+    """A2892 (TH180 OP5): Haltepunkte setzen/entfernen/weiter und die Ordnung verwerfen per Befehl – der Mensch, der Co-Entwickler
+    oder der Lead mit --grund (ablauf_api.befehl_recht); andere Agenten weist die AMW mit Grund ab."""
+    from . import ablauf_api, haltepunkte
+    pid, von = _projekt(con, a), _von(a)
+    rechte.kein_mensch_aus_sitzung(von, KANAL.get(), f"ablauf {a.was}")   # --von Entwickler nur im eigenen Terminal des Menschen
+    if a.was == "verwerfen":
+        if a.aktion or a.wert:
+            raise kern.AmwFehler("amw ablauf verwerfen [--grund …]")
+        r = ablauf_api.ordnung_verwerfen(con, pid, von, a.grund, befehl=True)
+        print("Ordnung verworfen – die AMW ordnet den Ablauf wieder selbst" if r["verworfen"] else "Keine gespeicherte Ordnung – nichts verworfen")
+        return
+    if a.aktion == "setzen":
+        if not a.wert or bool(a.nach) == bool(a.zeile):
+            raise kern.AmwFehler("amw ablauf haltepunkt setzen <" + "|".join(haltepunkte.ALLE) + "> --nach A<nr> | --zeile A<nr>|<zeile>"
+                                 " [--bis HH:MM|2h|90min] [--grund …]")
+        nach = {"paket": int(a.nach)} if a.nach else {"zeile": _ablauf_zeile(con, pid, a.zeile)}
+        r = ablauf_api.haltepunkt(con, pid, "setzen", {"nach": nach, "art": a.wert, "bis": a.bis}, von=von, grund=a.grund)
+        print(f"Haltepunkt {r['id']} gesetzt: {haltepunkte.text({'stelle': haltepunkte.stelle(nach), 'art': a.wert, 'bis': a.bis})}"
+              + (f" (entfernt: {', '.join(str(x) for x in r['entfernt'])})" if r["entfernt"] else ""))
+        return
+    if a.aktion not in ("entfernen", "weiter") or not a.wert or a.nach or a.zeile or a.bis:
+        raise kern.AmwFehler("amw ablauf haltepunkt setzen <art> --nach … | --zeile … · entfernen <id> · weiter <id> [--grund …]")
+    try:
+        hid = int(str(a.wert).lstrip("#"))
+    except ValueError:
+        raise kern.AmwFehler(f"Haltepunkt: eine Nummer, nicht „{a.wert}“") from None
+    ablauf_api.haltepunkt(con, pid, a.aktion, {"id": hid}, von=von, grund=a.grund)
+    print(f"Haltepunkt {hid} " + ("entfernt" if a.aktion == "entfernen" else "aufgehoben (weiter)"))
+
+
 def cmd_weiter(a, con):
     rechte.kein_mensch_aus_sitzung(_von(a), KANAL.get(), "weiter")
     n = kern.weiter(con, _projekt(con, a), _von(a), a.fuer)
@@ -4610,6 +4653,19 @@ def parser():
     x.add_argument("--bis", help="an: Ende – HH:MM (heute, sonst morgen), 2h oder 90min; ohne: bis „amw pause aus“")
     x.add_argument("--grund")
     x.set_defaults(f=cmd_pause)
+
+    x = s.add_parser("ablauf", help="Ablauf (A2892): haltepunkt setzen <art> --nach A12 | --zeile A12 [--bis …] · haltepunkt entfernen <id>"
+                                    " · haltepunkt weiter <id> · verwerfen (die gespeicherte Ordnung) – der Mensch, der Co-Entwickler,"
+                                    " der Lead nur mit --grund")
+    x.add_argument("was", choices=["haltepunkt", "verwerfen"])
+    x.add_argument("aktion", nargs="?", choices=["setzen", "entfernen", "weiter"], help="haltepunkt: setzen | entfernen | weiter")
+    x.add_argument("wert", nargs="?", help="setzen: die Art (stopp, pruefpunkt, backup, volltest, pause) · entfernen/weiter: die Nummer"
+                                           " des Haltepunkts")
+    x.add_argument("--nach", type=nummern.typ, help="setzen: hinter diesem Paket (am Chip), z. B. A12")
+    x.add_argument("--zeile", help="setzen: hinter der Zeile (für alle) – A12 = die Zeile, in der A12 steht, oder die Nummer der Zeile")
+    x.add_argument("--bis", help="setzen pause: Ende – HH:MM, 2h, 90min (ab dem Erreichen) oder UTC-ISO")
+    x.add_argument("--grund", help="warum (Pflicht für den Lead)")
+    x.set_defaults(f=cmd_ablauf)
 
     x = s.add_parser("halt", help="alle oder einen Agenten anhalten")
     x.add_argument("--fuer", default="alle")

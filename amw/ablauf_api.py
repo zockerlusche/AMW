@@ -11,7 +11,7 @@ Dazu der Kopf: Agenten, Headless-Plätze, freie Kerne, Läufe anderer Projekte.
 
 Nur Rechnung aus Daten, die es schon gibt (zeitplan, reihenfolge, release, pruefung, lauf). A2568: Haltepunkte (haltepunkte_der_ansicht,
 haltepunkt). A2565: Ordnen – Prüfung (pruefen), Speichern und Verwerfen der Ordnung (Ereignis ablauf_ordnung, reihenfolge.ordnung);
-mit einer gespeicherten Ordnung zeigt „offen“ deren Zeilen.
+mit einer gespeicherten Ordnung zeigt „offen“ deren Zeilen. A2892: Haltepunkte und Verwerfen auch per Befehl (amw ablauf …, befehl_recht).
 """
 import json
 import re
@@ -322,14 +322,40 @@ def ordnung_speichern(con, pid, zeilen, von):
     return {"zeilen": rein}
 
 
-def ordnung_verwerfen(con, pid, von):
-    """„Verwerfen“: die gespeicherte Ordnung endet, die AMW ordnet wieder selbst. {"verworfen": False}, wenn es keine gab."""
+def ordnung_verwerfen(con, pid, von, grund=None, befehl=False):
+    """„Verwerfen“: die gespeicherte Ordnung endet, die AMW ordnet wieder selbst. {"verworfen": False}, wenn es keine gab.
+    A2892: befehl=True (amw ablauf verwerfen) prüft das Recht (befehl_recht); ein Grund steht im Ereignis."""
     from . import db
+    if befehl:
+        grund = befehl_recht(con, pid, von, grund)
     if not reihenfolge.ordnung(con, pid):
         return {"verworfen": False}
     with db.schreiben(con):
-        db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=von, art=reihenfolge.ORDNUNG_ENDE, text="")
+        db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=von, art=reihenfolge.ORDNUNG_ENDE,
+                     text=json.dumps({"grund": grund}, ensure_ascii=False) if grund else "")
     return {"verworfen": True}
+
+
+# --- A2892 (TH180 OP5): Haltepunkte und Verwerfen per Befehl (amw ablauf …) -------------------------------------------------------
+# Die Seite ist der Mensch am PC. Per Befehl: der Mensch, der Co-Entwickler (rechte.steuert, A2380) und der Lead nur mit Grund; jeder
+# andere Agent wird mit Grund abgewiesen.
+
+BEFEHL_GRUND = "ablauf_befehl"                   # plan_ereignis: {"aktion", "haltepunkt", "grund"} – warum per Befehl (Haltepunkte)
+
+
+def befehl_recht(con, pid, von, grund=None):
+    """Darf `von` Haltepunkte setzen/entfernen/weiter und die Ordnung verwerfen? Rückgabe: der Grund (bereinigt, höchstens 300 Zeichen,
+    leer = keiner); sonst kern.AmwFehler mit dem Grund der Abweisung."""
+    from . import kern, rechte
+    grund = " ".join(str(grund or "").split())[:300]
+    if rechte.steuert(con, pid, von):
+        return grund
+    if rechte.ist_lead(con, pid, von):
+        if not grund:
+            raise kern.AmwFehler("Der Lead nur mit Grund: --grund … (Haltepunkte und die Ordnung des Ablaufs steuert sonst der Mensch)")
+        return grund
+    raise kern.AmwFehler(f"{von} darf das nicht: Haltepunkte und Verwerfen im Ablauf nur der Mensch, der Co-Entwickler oder der Lead"
+                         " mit --grund")
 
 
 # --- A2568 (TH180 Teil 3, Mockup D2813): Haltepunkte in der Ansicht – ＋ am Chip, ✕ zum Entfernen, Weiter am erreichten ----------------
@@ -352,22 +378,40 @@ def haltepunkte_der_ansicht(con, pid):
     return aus
 
 
-def haltepunkt(con, pid, aktion, daten):
+def haltepunkt(con, pid, aktion, daten, von=None, grund=None):
     """Aktionen der Seite (der Mensch am PC): setzen {nach, art, bis?} | entfernen {id} | weiter {id}. Die Regeln aus haltepunkte.py
-    gelten (HaltepunktFehler)."""
+    gelten (HaltepunktFehler). A2892: mit von (amw ablauf haltepunkt …) erst das Recht (befehl_recht) – dann handelt von wie der Mensch
+    (auch „weiter“); ein Grund steht als Ereignis BEFEHL_GRUND daneben."""
     from . import db, haltepunkte, kern, verteilen
+    if von is None:
+        von = kern.ENTWICKLER
+    else:
+        grund = befehl_recht(con, pid, von, grund)
+
+    def vermerk(hid):
+        if grund:
+            db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=von, art=BEFEHL_GRUND,
+                         text=json.dumps({"aktion": aktion, "haltepunkt": hid, "grund": grund}, ensure_ascii=False))
     if aktion == "setzen":
         fertig = {r[0] for r in con.execute("SELECT id FROM aufgabe WHERE projekt_id = ? AND status = 'fertig'", (pid,))}
         with db.schreiben(con):
-            return haltepunkte.setzen(con, pid, verteilen.haltepunkt_weg(con, pid), daten.get("nach"), daten.get("art"), kern.ENTWICKLER,
-                                      fertig, daten.get("bis") or None)
+            r = haltepunkte.setzen(con, pid, verteilen.haltepunkt_weg(con, pid), daten.get("nach"), daten.get("art"), von,
+                                   fertig, daten.get("bis") or None)
+            vermerk(r["id"])
+            return r
     try:
         hid = int(daten.get("id"))
     except (TypeError, ValueError):
         raise haltepunkte.HaltepunktFehler("id fehlt") from None
     if aktion == "entfernen":
         with db.schreiben(con):
-            return {"id": haltepunkte.entfernen(con, pid, hid, kern.ENTWICKLER)}
-    if aktion == "weiter":                           # ohne eigene Transaktion: eine Pause endet über pause.aus (schreibt selbst)
-        return {"id": haltepunkte.weiter(con, pid, hid, kern.ENTWICKLER, "mensch")}
-    raise LookupError(aktion)
+            r = {"id": haltepunkte.entfernen(con, pid, hid, von)}
+            vermerk(hid)
+            return r
+    if aktion != "weiter":
+        raise LookupError(aktion)
+    r = {"id": haltepunkte.weiter(con, pid, hid, von, "mensch")}   # ohne eigene Transaktion: eine Pause endet über pause.aus
+    if grund:
+        with db.schreiben(con):
+            vermerk(hid)
+    return r
