@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.247.3 – 12.12.2026 · Vorabprüfung des Startprofils vor jedem Agentenstart
+- **Verbessert:** Vorabprüfung des Startprofils vor jedem Agentenstart
+
 ## 1.247.2 – 12.12.2026 · Ohne Arbeitsordner kein Start
 - **Verbessert:** Ohne Arbeitsordner kein Start
 
