@@ -62,7 +62,7 @@ class Start(tfd.Grund):
     def test_plan_schon_frei_nur_starten(self):
         planansicht.freigeben(self.con, self.pid, MENSCH, self.zusatz, "grob")
         planansicht.freigeben(self.con, self.pid, MENSCH, self.zusatz, "plan")
-        self.assertNotIn("Zusatz", self.eintraege())                            # beides frei: wie bisher „Jetzt starten“ im Projektweg
+        self.assertEqual(self.eintraege()["Zusatz"]["art"], "start")             # A2861: beides frei – der Start an der Zeile zählt
         feinplanung.meilenstein_starten(self.con, self.pid, MENSCH, self.zusatz)
         self.assertEqual(self.status(self.zusatz), "aktiv")
 
