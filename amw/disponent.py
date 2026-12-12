@@ -773,8 +773,7 @@ def starter(pid, aid, nr, prog=None, pfad=None, lauf_schlange=True, basis=None, 
             entscheidung.anwenden(con, pid, aid, zeile, code, r, meldung, befund, p=p, quelle=quelle)
             if zeile != "E5":
                 return zeile
-            teile = [((befund or {}).get(k) or {}).get("ausgabe") or "" for k in ("abnahme", "regression", "sprache")]   # A1962
-            fehler = "\n".join(t for t in teile if t)[-4000:]
+            fehler = _fehler(befund)
             sperre = _regel_7_8(con, pid, nachbesserung=True)     # P272 (2): neuer Lauf = neue Prüfung der Startregeln 7/8 (A2897 b)
             if sperre:
                 from . import waechter
@@ -789,6 +788,25 @@ def starter(pid, aid, nr, prog=None, pfad=None, lauf_schlange=True, basis=None, 
         return "E5"
     finally:
         con.close()
+
+
+TEILPRUEFUNG_VERLANGT = {                                         # A2899: was die rote Teilprüfung verlangt, in einem Satz
+    "test-schreiben": "Verlangt: mindestens ein neuer Test unter tests/, der auf dem Start-Commit rot ist und auf deinem Stand grün.",
+    "test-ergaenzen": "Verlangt: der Prüfbefehl führt mindestens einen Test wirklich aus (nicht übersprungen).",
+}
+
+
+def _fehler(befund):
+    """Befund-Text für den Nachbesserungs-Auftrag: die rote Teilprüfung test-schreiben/test-ergaenzen mit ihrem Grund und dem, was
+    verlangt ist (A2899 – bei grüner Abnahme war der Auftrag sonst leer), dann die Ausgaben von Abnahme, Kurzsuite, Sprache (A1962)."""
+    b = befund or {}
+    teile = []
+    for teil, satz in TEILPRUEFUNG_VERLANGT.items():
+        grund = next((g.strip() for g in (b.get("grund") or "").split(";") if g.strip().startswith(teil + ":")), None)
+        if b.get("code") == "C/rot" and grund:
+            teile.append(f"Teilprüfung {grund}\n{satz}")
+    teile += [(b.get(k) or {}).get("ausgabe") or "" for k in ("abnahme", "regression", "sprache")]
+    return "\n".join(t for t in teile if t)[-4000:]
 
 
 def _nachbessern(auftrag, fehler):
