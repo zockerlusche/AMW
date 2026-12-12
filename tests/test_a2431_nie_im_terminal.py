@@ -92,7 +92,7 @@ class Start(Fall):
         schreiben(ordner, ".claude/settings.local.json", json.dumps(d))
         steuerung.profil_setzen(self.con, self.a, kern.ENTWICKLER, "Shop1", ordner=ordner, startsatz="Los.")
         with db.schreiben(self.con):                                   # A2833: der Agent arbeitet unter dem Projektordner
-            self.con.execute("UPDATE projekt SET einstellungen = ? WHERE id = ?", (json.dumps({"ordner": self.wurzel}), self.a))
+            self.con.execute("UPDATE projekt SET einstellungen = ? WHERE id = ?", (json.dumps({"ordner": self.wurzel, "platz_wurzel": self.wurzel.rstrip("\\/") + "-Arbeit"}), self.a))   # A2887: mit Arbeitsordner
         with mock.patch.object(steuerung, "amw_hook_da", return_value=True):
             steuerung.starten(self.con, self.a, "Shop1", neu=True, ausfuehren=lambda *a: None)
         with open(os.path.join(ordner, ".claude", "settings.local.json"), encoding="utf-8") as f:

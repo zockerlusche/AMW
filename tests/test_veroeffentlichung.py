@@ -24,6 +24,7 @@ class Ebenen(unittest.TestCase):
         self.setUp_kette()
         kern.projekt_einstellen(self.con, self.pid, "TL", veroeffentlichen="meilenstein")      # die Vorgabe
         kern.projekt_ordner_setzen(self.con, self.pid, self.repo)
+        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, platz_wurzel=self.repo.rstrip("\\/") + "-Arbeit")   # A2887: Arbeitsordner (A2851)
 
     def fern(self, ref):
         r = __import__("subprocess").run(["git", "rev-parse", "-q", "--verify", ref], cwd=self.ursprung, capture_output=True, text=True)

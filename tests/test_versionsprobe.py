@@ -23,6 +23,7 @@ class Basis(unittest.TestCase):
 
     def setUp(self):
         self.setUp_disponent()
+        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, platz_wurzel=os.path.join(self.ordner.name, "plaetze"))   # A2887: Arbeitsordner (A2851)
         u = mock.patch.dict(os.environ, {"AMW_CLAUDE_VERSION": NEU})
         u.start()
         self.addCleanup(u.stop)
