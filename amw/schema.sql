@@ -1030,13 +1030,13 @@ CREATE INDEX pruefung_aufgabe ON pruefung (aufgabe_id, id);
 CREATE INDEX frage_aufgabe ON frage (aufgabe_id);
 
 -- Schema 39 (A2866, TH195 Punkt 6–8): Skill-Sammlung – Skill, Fassungen (nie überschrieben), Zuordnung zu Projekten
-CREATE TABLE skill (
+CREATE TABLE IF NOT EXISTS skill (
   id            INTEGER PRIMARY KEY,
   name          TEXT NOT NULL UNIQUE,
   angelegt_utc  TEXT NOT NULL,
   herkunft      TEXT NOT NULL DEFAULT ''
 );
-CREATE TABLE skill_fassung (                     -- je Änderung eine neue Zeile; überschrieben oder gelöscht wird eine Fassung nie
+CREATE TABLE IF NOT EXISTS skill_fassung (                     -- je Änderung eine neue Zeile; überschrieben oder gelöscht wird eine Fassung nie
   id            INTEGER PRIMARY KEY,
   skill_id      INTEGER NOT NULL REFERENCES skill(id),
   nr            INTEGER NOT NULL,
@@ -1055,15 +1055,15 @@ CREATE TABLE skill_fassung (                     -- je Änderung eine neue Zeile
   CHECK (art != 'fach' OR (quelle IS NOT NULL AND stand IS NOT NULL)),
   UNIQUE (skill_id, nr)
 );
-CREATE TABLE skill_projekt (                     -- Zuordnung zu Projekten; fällt mit dem Projekt weg
+CREATE TABLE IF NOT EXISTS skill_projekt (                     -- Zuordnung zu Projekten; fällt mit dem Projekt weg
   skill_id      INTEGER NOT NULL REFERENCES skill(id),
   projekt_id    INTEGER NOT NULL REFERENCES projekt(id),
   angelegt_utc  TEXT NOT NULL,
   herkunft      TEXT NOT NULL DEFAULT '',
   PRIMARY KEY (skill_id, projekt_id)
 );
-CREATE INDEX skill_projekt_projekt ON skill_projekt (projekt_id);
-CREATE TRIGGER skill_fassung_nie_aendern BEFORE UPDATE ON skill_fassung
+CREATE INDEX IF NOT EXISTS skill_projekt_projekt ON skill_projekt (projekt_id);
+CREATE TRIGGER IF NOT EXISTS skill_fassung_nie_aendern BEFORE UPDATE ON skill_fassung
   BEGIN SELECT RAISE(ABORT, 'Skill-Sammlung: eine Fassung wird nie überschrieben – aendern() legt eine neue an'); END;
-CREATE TRIGGER skill_fassung_nie_loeschen BEFORE DELETE ON skill_fassung
+CREATE TRIGGER IF NOT EXISTS skill_fassung_nie_loeschen BEFORE DELETE ON skill_fassung
   BEGIN SELECT RAISE(ABORT, 'Skill-Sammlung: eine Fassung wird nie gelöscht'); END;
