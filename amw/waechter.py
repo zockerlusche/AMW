@@ -41,10 +41,12 @@ REGELN = {
     18: "Festplatte fast voll (rot) – kein neuer Headless-Start",                                       # A2280
     19: "kein Arbeitsordner für das Projekt – Frage an dich in „Für dich“",                              # A2851
     20: "Pause für alles",                          # A2855: die Pause von Hand (pause.an, Workbench) – nicht Regel 9 (Fehlserie)
+    21: "wartet hinter einem Haltepunkt im Ablauf – startet nach „weiter“",   # A2891: Stopp, Backup, Volltest, Pause (kein Prüfpunkt)
 }
 ARBEITSORDNER = 19
+HALTEPUNKT = 21
 ARBEITEND = ("laeuft", "abgegeben", "abnahme")   # A1925: zählt für die PC-Grenze (plaetze_pc) – merge_reihe arbeitet nicht mehr
-WARTEN = {2, 4, 7, 8, 9, 11, 14, 15, 16, 17, 18, 19, 20}               # vorübergehend: später erneut prüfen; die anderen: nicht starten, Lead melden
+WARTEN = {2, 4, 7, 8, 9, 11, 14, 15, 16, 17, 18, 19, 20, 21}               # vorübergehend: später erneut prüfen; die anderen: nicht starten, Lead melden
 def limit_grenze(con, pid):
     """A2178 (Marcel 26.11.): die Grenze für Headless ist die Einstellung limit_halt (Vorgabe 95, PC-weit; ein Projekt nur strenger),
     nicht fest 80 %. None = aus (keine Grenze)."""
@@ -285,6 +287,9 @@ def pruefen(con, pid, aid, limit=None):
     from . import delta_halt
     if g := delta_halt.haelt(con, aid):                   # A2140
         return _nein(15, f"wartet auf {g}")
+    from . import verteilen
+    if g := verteilen.haltepunkt_grund(con, pid, aid, "start"):   # A2891 (TH180 OP4): wie verteilen.kandidaten – ein Prüfpunkt hält nicht
+        return _nein(HALTEPUNKT, g)
     # Regel 12 (Projekt-Schalter aus/probe) gilt seit A2419 nicht mehr (B2985, Marcel 05.12.): der Schalter ist keine Sperre.
     z = zustand()
     if z["wartung"]:
