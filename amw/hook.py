@@ -11,6 +11,7 @@ Blockiert NIE: jeder Fehler endet mit Exit 0 und einem Hinweis im Kontext.
 """
 import json
 import os
+import re
 import sys
 
 from . import db, kern
@@ -230,6 +231,88 @@ def schwere_befehle(eingabe):
     return schwer.entscheide(eingabe, eigene, amw=kern.BEFEHL)
 
 
+# --- A2850 (Marcel 12.12. 06:20/06:25): git worktree add nur im Arbeitsordner des Projekts -----------------------------------
+_TEILE = re.compile(r"&&|\|\||[;|]")
+_WT_OPT_MIT_WERT = {"-b", "-B", "--reason", "--orphan"}
+
+
+def _woerter(teil):
+    import shlex
+    try:
+        return [w.strip('"').strip("'") for w in shlex.split(teil, posix=False)]
+    except ValueError:
+        return teil.split()
+
+
+def _worktree_ziele(befehl, cwd):
+    """Ziele aller `git [-C ordner] worktree add …` im Befehl (auch in Ketten mit && ; |) – absolut gegen den Ordner des Befehls."""
+    import ntpath
+    aus, ort = [], cwd or ""
+    for teil in _TEILE.split(befehl or ""):
+        w = _woerter(teil.strip())
+        if len(w) >= 2 and w[0] == "cd":
+            ort = w[1] if ntpath.isabs(w[1]) else ntpath.join(ort, w[1])
+            continue
+        if not w or w[0] not in ("git", "git.exe"):
+            continue
+        i, basis = 1, ort
+        while i < len(w) and w[i].startswith("-"):                       # git -C <ordner> / -c x=y vor dem Unterbefehl
+            if w[i] in ("-C", "-c") and i + 1 < len(w):
+                if w[i] == "-C":
+                    basis = w[i + 1] if ntpath.isabs(w[i + 1]) else ntpath.join(basis, w[i + 1])
+                i += 2
+            else:
+                i += 1
+        if w[i:i + 2] != ["worktree", "add"]:
+            continue
+        j = i + 2
+        while j < len(w):
+            if w[j] in _WT_OPT_MIT_WERT:
+                j += 2
+            elif w[j].startswith("-"):
+                j += 1
+            else:
+                aus.append(w[j] if ntpath.isabs(w[j]) else ntpath.join(basis, w[j]))
+                break
+    return aus
+
+
+def worktree_pruefen(befehl, cwd, arbeit):
+    """None (erlaubt) oder der Grund der Abweisung. Ziel außerhalb des Arbeitsordners (oder direkt in einer Laufwerkswurzel) →
+    abgewiesen mit dem richtigen Pfad <Arbeitsordner>/<name>; ohne Arbeitsordner wird jedes worktree add abgewiesen."""
+    import ntpath
+    from . import ordnerregeln
+    for ziel in _worktree_ziele(befehl, cwd):
+        name = ntpath.basename(ntpath.normpath(ziel)) or "name"
+        if not (arbeit or "").strip():
+            return (f"git worktree add nach {ziel}: das Projekt hat keinen Arbeitsordner – erst einstellen"
+                    " (Platz-Wurzel bzw. Arbeitsordner des Projekts), dann dorthin")
+        if not ordnerregeln.agent_ordner(ziel, projektordner=None, work=arbeit)["erlaubt"]:
+            richtig = ntpath.join(ntpath.normpath(arbeit), name)
+            return (f"git worktree add nur im Arbeitsordner des Projekts (Marcel 12.12.): {ntpath.normpath(ziel)} liegt außerhalb –"
+                    f" stattdessen {richtig}")
+    return None
+
+
+def worktree_ort(eingabe):
+    """PreToolUse: Antwort (deny mit Grund) für ein `git worktree add` außerhalb des Arbeitsordners – sonst None. Gilt immer,
+    unabhängig vom Schalter lauf_hook. Das Projekt kommt aus der Sitzung; ohne Projekt keine Prüfung."""
+    befehl = ((eingabe.get("tool_input") or {}).get("command") or "")
+    if "worktree" not in befehl or not _worktree_ziele(befehl, eingabe.get("cwd")):
+        return None
+    from . import ordnerregeln
+    con = db.verbinde(nur_lesen=True)
+    try:
+        pid = projekt_der_sitzung(con, os.environ.get("AMW_AGENT"), eingabe)
+        if pid is None:
+            return None
+        p = next((x for x in ordnerregeln.projekte(con) if x["id"] == pid), None)   # Arbeitsordner = platz_wurzel, sonst pfad_arbeit (A2849)
+    finally:
+        con.close()
+    grund = worktree_pruefen(befehl, eingabe.get("cwd"), (ordnerregeln.work(p) if p else None) or "")
+    return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": grund}} if grund else None
+
+
 def main():
     try:
         sys.stdout.reconfigure(encoding="utf-8")
@@ -241,7 +324,7 @@ def main():
         eingabe = {}
     if eingabe.get("hook_event_name") == "PreToolUse":   # vor einem Shell-Befehl: schwere Läufe über die Warteschlange
         try:
-            antwort = schwere_befehle(eingabe)
+            antwort = worktree_ort(eingabe) or schwere_befehle(eingabe)    # A2850: worktree add nur im Arbeitsordner
             if antwort:
                 sys.stdout.write(json.dumps(antwort, ensure_ascii=False))
         except Exception as e:                      # nie stören: im Zweifel läuft der Befehl – aber der Fehler wird notiert
