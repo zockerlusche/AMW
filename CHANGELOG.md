@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.248.0 – 12.12.2026 · Testklassen deklarieren die Attribute aus den übernommenen s
+- **Neu:** Testklassen deklarieren die Attribute aus den übernommenen setUp (pyright)
+
 ## 1.247.10 – 12.12.2026 · Gebündelte Pakete
 - **Verbessert:** SKILL.md lesen und prüfen: Format, Lizenz (Apache 2.0, MIT, CC-BY), Skripte
 - **Verbessert:** Fehlende Knöpfe im Projektweg: Ja/Verwerfen zu Meilenstein-Änderungen und „Jetzt starten“
