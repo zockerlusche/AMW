@@ -25,7 +25,8 @@ class Grund(unittest.TestCase):
         self.con = db.anlegen(os.path.join(self.ordner.name, "t.db"))
         with db.schreiben(self.con):
             self.pid = db.einfuegen(self.con, "projekt", name="P", angelegt_utc=db.jetzt(),   # A2833: Agenten arbeiten im Projektordner
-                                    einstellungen=json.dumps({"ordner": self.ordner.name}))
+                                    einstellungen=json.dumps({"ordner": self.ordner.name,   # A2880: mit Arbeitsordner (A2851)
+                                                              "platz_wurzel": self.ordner.name.rstrip("\\/") + "-Arbeit"}))
         kern.agent_neu(self.con, self.pid, "TL", rolle="lead")
         kern.agent_neu(self.con, self.pid, "CC1")
         p = mock.patch.dict(os.environ, {"LOCALAPPDATA": self.ordner.name,      # Claude-Einstellungen des Benutzers: leer
