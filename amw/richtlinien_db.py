@@ -20,7 +20,10 @@ AUFTRAG = "auftrag"       # fester Regelsatz des Headless-Auftrags – Kennung A
 ARTEN = (KR, GRUNDREGEL, AUFTRAG)
 
 AUFTRAG_VORLAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vorlagen", "auftrag_p.md")
-AUFTRAG_SAETZE = ("Baue nur, was im Ziel steht", "Klarstellungen und Nachträge im Ziel")   # A2708: Anfang der beiden Sätze
+# A2708: die beiden Regelsätze des Headless-Auftrags im Wortlaut – Fassung 1 beim Import. Seit A2873 stehen sie nicht mehr in
+# auftrag_p.md: die AMW fügt sie aus der Datenbank ein (rueckmeldung.auftrag → kurzform), eine geänderte Fassung gilt.
+AUFTRAG_SAETZE = ("Baue nur, was im Ziel steht – nichts Sichtbares dazu, nichts weglassen, was nicht ausdrücklich weg soll.",
+                  "Klarstellungen und Nachträge im Ziel gehen vor dem Titel.")
 IMPORT_VON = "Import"
 EREIGNIS = "richtlinien_import"   # plan_ereignis.art: die AMW hat Richtlinien übernommen (runde)
 
@@ -33,16 +36,8 @@ def _grundregeln(sprache="de"):
 
 
 def _auftrag_saetze():
-    """Die beiden festen Regelsätze aus auftrag_p.md – die Zeile genau so, wie sie dort steht (ohne „- “)."""
-    with open(AUFTRAG_VORLAGE, encoding="utf-8") as f:
-        zeilen = [z.rstrip("\n").removeprefix("- ").strip() for z in f]
-    aus = []
-    for i, anfang in enumerate(AUFTRAG_SAETZE, 1):
-        satz = next((z for z in zeilen if z.startswith(anfang)), None)
-        if satz is None:
-            raise LookupError(f"Regelsatz „{anfang} …“ steht nicht mehr in {AUFTRAG_VORLAGE}")
-        aus.append((AUFTRAG, f"AP{i}", None, satz, "auftrag_p.md"))
-    return aus
+    """Die beiden Regelsätze des Headless-Auftrags (A2708) im Wortlaut – seit A2873 nicht mehr aus auftrag_p.md gelesen."""
+    return [(AUFTRAG, f"AP{i}", None, satz, "auftrag_p.md") for i, satz in enumerate(AUFTRAG_SAETZE, 1)]
 
 
 def _kr(con, pid):

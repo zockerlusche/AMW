@@ -126,7 +126,7 @@ class Import(Grund):
         with open(rl.AUFTRAG_VORLAGE, encoding="utf-8") as f:
             vorlage = f.read()
         for r in a:
-            self.assertIn(f"- {r['text']}\n", vorlage)                           # Wortlaut genau wie in der Vorlage
+            self.assertNotIn(r["text"], vorlage)                                 # A2873: nur noch aus der Datenbank eingefügt
 
     def test_kr_je_projekt_im_wortlaut(self):
         rl.importieren(self.con, self.a)

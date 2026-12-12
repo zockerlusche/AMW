@@ -267,6 +267,27 @@ def auftrag(con, pid, aid):
         raise kern.AmwFehler(f"A{aid} gibt es nicht")
     with open(VORLAGE, encoding="utf-8") as f:
         v = f.read()
+    v = v.replace("{{RICHTLINIEN}}", _richtlinien(con, pid)).replace("{{SKILL}}", _skill(con, pid, aid))   # A2873
     return (v.replace("{{NUMMER}}", f"A{a['id']}").replace("{{TITEL}}", a["titel"] or "").replace("{{AUFTRAG}}", (a["auftrag"] or "").strip())
              .replace("{{BEREICHE}}", (a["dateibereich"] or "").strip()).replace("{{ABNAHME}}", (a["pruefbefehl"] or "").strip())
              .replace("{{BEISPIEL}}", BEISPIEL).replace("{{ORDNER}}", kern.arbeitsorte_satz(con, pid)))   # A2847
+
+
+def _richtlinien(con, pid):
+    """A2873 (TH195 Kern 3): die Kurzform der Richtlinien aus der Datenbank (richtlinien_db.kurzform). Fehlt dort noch etwas, übernimmt
+    die AMW es vorher (schreibt nur dann, nie in einer offenen Transaktion des Aufrufers)."""
+    from . import richtlinien_db
+    if not con.in_transaction:
+        richtlinien_db.importieren(con, pid)
+    return richtlinien_db.kurzform(con, pid)
+
+
+def _skill(con, pid, aid):
+    """A2873 (TH195 E2): der eine Skill, der im Projekt für die Paketart (paket.pakettyp) festgelegt ist – im Wortlaut, kein Verweis.
+    Ohne festgelegten Skill fällt der Abschnitt weg; der Auftrag bleibt gültig."""
+    from . import arbeitspaket, skill_zuordnung
+    s = skill_zuordnung.skill_fuer(con, pid, arbeitspaket.lesen(con, aid).get("pakettyp") or "normal")
+    if not s:
+        return ""
+    kopf = f"## Skill: {s['name']}" + (f" – {s['wofuer']}" if s.get("wofuer") else "")
+    return f"\n{kopf}\n{(s.get('inhalt') or '').strip()}\n"
