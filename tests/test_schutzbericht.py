@@ -1,4 +1,4 @@
-"""Schutzregel-Bericht (Paket 2831, M29 Kriterium „Bericht“, TH169): python -m amw.schutzbericht listet jede Regel aus TH169 (G13, G14,
+"""Schutzregel-Bericht (Paket 2831, M29 Kriterium „Bericht“, TH169 Fassung 3): python -m amw.schutzbericht listet jede Regel aus TH169 (G13, G14, G22, Sicherungen,
 G17, G21, Rechte, Startprofile, Ordner) mit der Stelle, an der sie geprüft wird (Modul, Test oder Anschluss – sonst „nicht geprüft“).
 Die Laufzeit-Prüfungen laufen mit: Geheimnis-Fundstellen in Repo und Datenbank-Texten (maskiert), Ordnerregeln samt Startprofilen.
 Je Regel ok oder Verstoß als Wert, ohne Erklärprosa (B2953). Nur lesend: nichts in amw.db."""
@@ -16,7 +16,7 @@ from amw import db, schutzbericht
 from tests.test_geheimnis import ANTHROPIC
 from tests.test_leitstand_daten import Grund
 
-REGELN = ["G13", "G14", "G17", "G21", "Rechte", "Startprofile", "Ordner"]
+REGELN = ["G13", "G14", "G22", "Sicherungen", "G17", "G21", "Rechte", "Startprofile", "Ordner", "Auto-Merge", "Sitzungs-ID"]
 WERTE = {"ok", "Verstoß", None}
 
 
@@ -49,9 +49,12 @@ class Bericht(Grund):
         self.assertEqual(list(b), REGELN)
         for r in b.values():
             self.assertIn(r["ergebnis"], WERTE, r)
-            self.assertTrue(r["stellen"], r)                                     # heute hat jede Regel eine Stelle
+            self.assertEqual(bool(r["stellen"]), not r["stufe2"], r)            # heute hat jede Regel eine Stelle, außer Stufe 2
             for s in r["stellen"]:
                 self.assertTrue(os.path.exists(os.path.join(schutzbericht.WURZEL, s)), s)
+        aus = schutzbericht.text(list(b.values()))
+        for k in ("Auto-Merge", "Sitzungs-ID"):
+            self.assertIn(f"{k}  – Stufe 2, nicht geprüft", aus)
         for k in ("G13", "Startprofile", "Ordner"):                             # Laufzeit-Prüfungen mit Wert
             self.assertEqual(b[k]["ergebnis"], "ok", b[k])
 
