@@ -367,6 +367,34 @@ def projekt_ordner(con, pid):
     return json.loads(r[0] or "{}").get("ordner") if r else None
 
 
+def arbeitsorte(con, pid):
+    """A2847 (Marcel 12.12.): (Projektordner, Arbeitsordner) aus den Einstellungen der AMW – Projektordner: Einstellung „ordner“, sonst
+    pfad_repo; Arbeitsordner: platz_wurzel, sonst pfad_arbeit. Fehlendes ist None."""
+    r = con.execute("SELECT pfad_repo, pfad_arbeit, einstellungen FROM projekt WHERE id = ?", (pid,)).fetchone()
+    if not r:
+        return None, None
+    try:
+        e = json.loads(r["einstellungen"] or "{}")
+    except ValueError:
+        e = {}
+    projekt = str(e.get("ordner") or r["pfad_repo"] or "").strip() or None
+    arbeit = str(e.get("platz_wurzel") or r["pfad_arbeit"] or "").strip() or None
+    return projekt, arbeit
+
+
+def arbeitsorte_satz(con, pid, temp=None):
+    """A2847: der Satz für den Start jedes Agenten (Pflicht-Kontext, auftrag_p.md) – im Projektordner wird das Projekt erstellt, im
+    Arbeitsordner liegt alles Temporäre und dort wird gelöscht, sonst nirgends. temp: der Temp-Ordner des Agenten darin (A2556)."""
+    projekt, arbeit = arbeitsorte(con, pid)
+    vorn = f"Projektordner: {projekt or '– (nicht eingetragen)'} – hier wird das Projekt erstellt. "
+    if not arbeit:
+        return vorn + "Arbeitsordner fehlt – kein Worktree anlegen, Lead fragen."
+    return (vorn + f"Arbeitsordner: {arbeit} – alles Temporäre liegt dort, gelöscht wird nur dort. Arbeitskopien (git worktree) und "
+            f"Temporäres nur unter {arbeit}, nie daneben oder unter einer Laufwerkswurzel."
+            + (f" Dein Temp-Ordner darin: {temp} (die AMW räumt ihn nach der Sitzung weg)." if temp else "")
+            + " Rekursiv löschen nur mit ${VAR:?}, eigene Worktrees nur mit `git worktree remove --force <pfad>`.")
+
+
 def projekt_ordner_setzen(con, pid, ordner):
     """Nur am PC (Assistent, Workbench „Neues Projekt“, amw projekt ordner). Den Ordner legt der Mensch selbst an; ein
     Ordner gehört zu genau einem Projekt."""
@@ -2361,11 +2389,9 @@ def kontext(con, pid, kennung):
          " version <D-nr> <datei> --notiz …`) · Frage an den Menschen nur über „Für dich“, nie im Terminal: `amw frage neu --an entwickler --kurz … --option A=… --empfehlung A"
          " --grund …` (Varianten zum Ansehen: `--anhang A=bild.png`) · Hilfe: `amw <befehl> --help`."]
 
-    try:                                            # A2556: Temp-Pfad des Agenten (nie unter einer Laufwerkswurzel)
+    try:                                            # A2847 (ersetzt A2556 „Dein Temp-Pfad“): beide Orte und die Worktree-Regel
         from . import laufdienst
-        if tp := laufdienst.agent_temp(con, pid, kennung):
-            z.append(f"Dein Temp-Pfad: {tp} – temporäre Ordner nur dort, nie direkt unter einer Laufwerkswurzel; rekursiv löschen nur dort"
-                     " (mit ${VAR:?}), eigene Worktrees nur mit `git worktree remove --force <pfad>`. Die AMW räumt ihn nach der Sitzung weg.")
+        z.append(arbeitsorte_satz(con, pid, laufdienst.agent_temp(con, pid, kennung)))
     except Exception:
         pass
     try:                                            # A1949: Konzept = Einstiegs-Thema + das Thema des laufenden Pakets

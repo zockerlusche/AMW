@@ -259,6 +259,7 @@ VORLAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vorlagen", "
 def auftrag(con, pid, aid):
     """Auftrag für einen -p-Lauf aus der versionierten Vorlage: Ziel, Bereiche, Abnahme-Befehl, Regeln, gültiges Beispiel.
     Der Auftragstext der Aufgabe stammt vom Lead (vertrauenswürdig); ein früherer `hinweis` eines Agenten kommt nie hinein."""
+    from . import kern
     a = con.execute("SELECT id, titel, auftrag, pruefbefehl, dateibereich FROM aufgabe WHERE id = ? AND projekt_id = ?",
                     (aid, pid)).fetchone()
     if not a:
@@ -268,4 +269,4 @@ def auftrag(con, pid, aid):
         v = f.read()
     return (v.replace("{{NUMMER}}", f"A{a['id']}").replace("{{TITEL}}", a["titel"] or "").replace("{{AUFTRAG}}", (a["auftrag"] or "").strip())
              .replace("{{BEREICHE}}", (a["dateibereich"] or "").strip()).replace("{{ABNAHME}}", (a["pruefbefehl"] or "").strip())
-             .replace("{{BEISPIEL}}", BEISPIEL))
+             .replace("{{BEISPIEL}}", BEISPIEL).replace("{{ORDNER}}", kern.arbeitsorte_satz(con, pid)))   # A2847

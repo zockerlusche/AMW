@@ -32,9 +32,11 @@ class AgentTemp(unittest.TestCase):
             db.einfuegen(self.con, "sitzung", agent_id=aid, gestartet_utc=db.jetzt(), zustand=zustand)
 
     def test_pflichtkontext_nennt_den_temp_pfad_und_legt_ihn_an(self):
+        with db.schreiben(self.con):                 # A2847: der Satz nennt den Temp-Ordner im Arbeitsordner des Projekts
+            self.con.execute("UPDATE projekt SET einstellungen = ? WHERE id = ?", ('{"platz_wurzel": "%s"}' % self.work.replace("\\", "\\\\"), self.pid))
         text = kern.kontext(self.con, self.pid, "CC1")
-        self.assertIn(f"Dein Temp-Pfad: {self.soll}", text)
-        self.assertIn("nie direkt unter einer Laufwerkswurzel", text)
+        self.assertIn(f"Dein Temp-Ordner darin: {self.soll}", text)
+        self.assertIn("nie daneben oder unter einer Laufwerkswurzel", text)
         self.assertIn("git worktree remove --force", text)
         self.assertTrue(os.path.isfile(os.path.join(self.soll, laufdienst.AGENT_MARKE)))
         self.assertNotEqual(os.path.splitdrive(self.soll)[1].strip("\/").count(os.sep), 0)    # nie direkt unter der Wurzel

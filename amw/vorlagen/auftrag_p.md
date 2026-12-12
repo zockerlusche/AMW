@@ -6,6 +6,9 @@ Du setzt genau ein Paket der AMW um: {{NUMMER}} – {{TITEL}}
 ## Bereiche (nur hier änderst du Dateien)
 {{BEREICHE}}
 
+## Ordner
+{{ORDNER}}
+
 ## Abnahme
 Die AMW prüft dein Ergebnis selbst mit diesem Befehl (plus einer festen Kurzsuite), in einem frischen Checkout:
 `{{ABNAHME}}`
