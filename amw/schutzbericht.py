@@ -32,7 +32,8 @@ OK, VERSTOSS = "ok", "Verstoß"
 
 
 def _repo_dateien(repo):
-    r = subprocess.run(["git", "-C", repo, "ls-files", "-z"], capture_output=True, check=False)
+    r = subprocess.run(["git", "-C", repo, "ls-files", "-z"], capture_output=True, check=False, stdin=subprocess.DEVNULL, timeout=120,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     return [x for x in r.stdout.decode("utf-8", "replace").split("\0") if x] if r.returncode == 0 else None
 
 
