@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.250.1 – 12.12.2026 · Leitstand nennt Regel 21 kurz „Haltepunkt“
+- **Verbessert:** Leitstand nennt Regel 21 kurz „Haltepunkt“
+
 ## 1.250.0 – 12.12.2026 · Freigabe Spezifikation/Plan und „Neuer Meilenstein“ in den P
 - **Neu:** Freigabe Spezifikation/Plan und „Neuer Meilenstein“ in den Projektweg, danach #planung weg
 
