@@ -384,14 +384,15 @@ PW_SCHRITT_DER_ART = {"grob": "grob", "aenderung": "fein", "start": "fein", "pla
                       "aufgabe": "umsetzung", "pruefpunkt": "umsetzung"}
 
 
-def _projektweg_dinge(con, pid, wartet, themen_dich, fd=None, grob_fragen=()):
+def _projektweg_dinge(con, pid, wartet, themen_dich, fd=None, grob_fragen=(), ms_ae=()):
     """A2018 (TH156): was die Zahl am Menüpunkt Projektweg zählt – jedes Ding einmal und nur, was der Mensch tun muss: seine Themen,
     vorgelegte Spezifikationen (wenn nicht der Lead sie freigibt), Pläne, für die er verantwortlich ist, und seine eigenen Aufgaben ohne
     geparkte. Entwürfe zählen nicht, auch keine zurückgestellten (A2118). Aus Daten, die die Startseite ohnehin lädt.
     A2389 (B2967 Punkt 6, Lead #39350): dazu alles, was bisher unter „Für dich“ stand und jetzt an seiner Stelle wartet – Grobplan,
     Plan-Änderung, Meilenstein-Start und fertiger Plan (Feinplanung), Abnahme, Urteil, Prüfpunkt (fd: fuer_dich.sammeln).
     A2513: {Ding: Schritt} – das erste Vorkommen bestimmt den Schritt (eine eigene Aufgabe ist Umsetzung, auch wenn „Für dich“ sie nennt);
-    Punkt 8: offene Fragen des Planers zum angenommenen Grobplan (grobplan.fragen_offen_nach_ja) – je Frage eins im Grobplan."""
+    Punkt 8: offene Fragen des Planers zum angenommenen Grobplan (grobplan.fragen_offen_nach_ja) – je Frage eins im Grobplan.
+    A2861: ms_ae (projektweg_seite.ms_aenderungen) – eigene Änderungen an einem Meilenstein nach der Prüfung, je eins im Grobplan."""
     lead_frei = bool(wartet["spezifikationen"]) and kern.projekt_wahl(con, pid, "spec_frei") == "lead" and kern.lead(con, pid)
     dinge: dict[tuple, str] = {} if lead_frei else {("S", x["bogen_id"], x["teil"]): "fein" for x in wartet["spezifikationen"]}
     for a in wartet["plaene"] + [a for a in wartet["eigene"] if a.get("einstufung") != "geparkt"]:
@@ -407,6 +408,9 @@ def _projektweg_dinge(con, pid, wartet, themen_dich, fd=None, grob_fragen=()):
         dinge.setdefault(("abnahme", f"M{x['nr']}"), "abschluss")
     for fassung, i in grob_fragen:
         dinge.setdefault(("grobfrage", fassung, i), "grob")
+    for x in ms_ae:                                    # A2861: eigene Änderung an einem Meilenstein, geprüft – Ja/Verwerfen an seiner Zeile
+        if x["stand"] != "prueft":
+            dinge.setdefault(("ms_aenderung", x["aenderung"], x["bogen"]), "grob")
     return dinge
 
 
@@ -439,6 +443,8 @@ def _pw_meilensteine(con, pid, dinge):
             b = k[1]
         elif k[0] == "abnahme":
             b = nr.get(k[1])
+        elif k[0] == "ms_aenderung":                  # A2861: die Änderung gehört zu ihrem Meilenstein
+            b = k[2]
         aus[k] = schritt
         if b is not None:
             je.setdefault(schritt, {}).setdefault(str(b), []).append(f"A{k[1]}" if k[0] == "A" else "-".join(str(x) for x in k))
@@ -612,7 +618,9 @@ def _start_rechnen(con, pid):
     themen_dich = stand.teil(con, pid, "themen_fuer_dich", _themen_fuer_dich)                       # A2158: nur Datenbank
     fd = stand.teil(con, pid, "fuer_dich", _fuer_dich, "viertel")                               # A2389: auch die Zahl am Projektweg
     from . import grobplan
-    pw_dinge = _projektweg_dinge(con, pid, planung_wartet, themen_dich, fd, grobplan.fragen_offen_nach_ja(con, pid))   # A2513 Punkt 8
+    from . import projektweg_seite
+    pw_dinge = _projektweg_dinge(con, pid, planung_wartet, themen_dich, fd, grobplan.fragen_offen_nach_ja(con, pid),   # A2513 Punkt 8
+                                 projektweg_seite.ms_aenderungen(con, pid))                                          # A2861
     pw_dinge, pw_frage = _nur_entscheidungen(con, pid, pw_dinge)   # A2725: nur, was wirklich auf eine Entscheidung des Menschen wartet
     zaehler["projektweg"] = len(pw_dinge)                     # A2018: Menüzahl (Freigaben und Themen)
     pw_dinge, pw_ms = _pw_meilensteine(con, pid, pw_dinge)    # A2705: je Ding sein Meilenstein, dieselbe Liste

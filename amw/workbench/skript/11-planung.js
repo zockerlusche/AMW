@@ -59,28 +59,6 @@ function pmStand(pa) {
     : t("pm_stand_grob", { n: offen.filter(m => m.grob.frei).length, g: offen.length });
   return el("div", { class: "th-stand pm-stand", "data-schritt": pa.tor }, el("span", {}, text));
 }
-function pmAbschluss(x, tun) {                                 /* K7 (A1944): Abschlussbericht und Ja dazu */
-  const ab = x.abschluss, k = el("div", { class: "th-kasten" }), ja = () => tun("freigeben", { art: "abschluss" }, t("pm_ab_ok"));
-  const dagegen = pwDagegen(ab.lage, ab.lage_zaehlt, ab.vorbehalte, ab.alt), fragen = dagegen || [];   /* A2088: wie auf Projektweg */
-  return el("div", { class: "pm-abschluss", "data-ab": ab.frei ? "frei" : !ab.bericht ? "kommt" : x.bei_dir || !ab.lage ? "wartet" : "ruhig" },   /* A2116: Farbe nur, wenn der Mensch dran ist (TH156 Regel 4) */
-    el("div", { class: "pm-entwuerfe-kopf" }, t("pm_ab_kopf")),
-    ab.bericht ? el("div", {}, el("a", { href: "#", class: "ref", onclick: e => { e.preventDefault(); dokumentDialog(ab.bericht); } }, kennung("D", ab.bericht)),
-      " ", t("pm_ab_bericht")) : el("div", { class: "sehrleise" }, t("pm_ab_kommt")),
-    ab.frei ? el("div", { class: "sehrleise" }, t("pm_ab_frei", { x: ab.durch ? t("pm_co_lead", { x: ab.durch.join(", ") }) : ab.von === "Entwickler" ? t("pm_du") : ab.von }))
-      : ab.ja_fehlt?.length ? el("div", { class: "pm-ja-fehlt sehrleise" }, t("pm_ja_fehlt", { x: ab.ja_fehlt.join(", ") })) : null,
-    !ab.frei && ab.notiz ? el("div", { class: "th-grund" }, t("pm_zurueck_notiz", { x: ab.notiz })) : null,
-    fragen.length ? el("div", { class: "pjw-vorbehalte" + (x.bei_dir || !ab.lage ? "" : " ruhig") }, el("div", { class: "pjw-lbl" }, t("pjw_vorbehalte")), el("ul", {}, fragen.map(v => el("li", {}, v)))) : null,
-    !ab.frei && ab.bericht && !API ? el("div", { class: "th-knoepfe" },
-      dagegen ? el("button", { class: "klein-knopf" + (ab.lage_zaehlt ? "" : " haupt"), type: "button", "data-h": "ab-ja", onclick: fragen.length ? pwTrotzdem(fragen, ja) : ja }, t(fragen.length ? "pjw_trotzdem" : "pm_ab_ja"))
-        : el("span", { class: "leise" }, pwLageLang({ ...x, lage: ab.lage })),
-      el("button", { class: "klein-knopf", type: "button", "data-h": "ab-zurueck", onclick: () => {
-        const feld = el("textarea", { class: "th-feld", placeholder: t("th2_notiz_ph") });
-        k.replaceChildren(feld, el("div", { class: "th-knoepfe" },
-          el("button", { class: "klein-knopf haupt", type: "button", onclick: () => { if (!feld.value.trim()) { feld.focus(); return; }
-            tun("zurueck", { art: "abschluss", notiz: feld.value }, t("th2_ok_zurueck")); } }, t("th2_zurueckgeben")),
-          el("button", { class: "klein-knopf", type: "button", onclick: () => k.replaceChildren() }, t("abbrechen"))));
-        feld.focus(); } }, t("th2_h_zurueck"))) : null, k);
-}
 function pmStatus(m, art) {                                       /* ein Status je Eintrag */
   if (m.status === "fertig") return art === "grob" && m.abschluss && m.abschluss.bericht && !m.abschluss.frei
     ? ["dich", t("pm_ab_wartet")] : ["frei", t("pm_fertig")];
@@ -98,23 +76,7 @@ const pmNeu = () => { pwStand = null; return zeige(zustand.sicht, true); };
 function pmAnsicht(pa, art) {
   const m = el("div", { class: "pm-ansicht", "data-pm": art });
   m.append(pmStand(pa));
-  if (art === "plan" && pa.starten && !API) m.append(el("div", { class: "pm-start" },   /* „Jetzt starten“ nur, wenn alles freigegeben ist */
-    el("span", {}, t("pm_start_text", { n: pa.meilensteine.filter(x => x.status === "geplant" && x.pakete.length).length })),
-    el("button", { class: "knopf pm-start-knopf", type: "button", onclick: async () => { if (!await rueckfrage(t("pm_start_frage"), { ja: t("pm_start") })) return;   /* A2146 */
-     
-      await einmalTun("ms/starten", async () => { const r = await schicken("/api/meilenstein/starten", {}); toast(t("pm_ok_start", { x: r.gestartet.join(", ") })); pmNeu(); }); } }, t("pm_start"))));
-  if (art === "grob" && (pa.aenderungen || []).length) m.append(el("div", { class: "pm-entwuerfe pm-aenderungen" },   /* A1957 */
-    el("div", { class: "pm-entwuerfe-kopf" }, t("pm_aenderungen", { n: pa.aenderungen.length })),
-    ...pa.aenderungen.map(x => el("div", { class: "pm-entwurf", "data-ae": x.aenderung, "data-stand": x.stand },
-      el("div", {}, el("b", {}, x.was), " · ", x.stand === "prueft" ? t("pm_ae_prueft", { z: pmZeit(x.seit_utc) })
-        : x.stand === "fehler" ? t("pm_ae_fehler") : t("pm_ae_wartet", { x: x.beruehrt.join(", ") })),
-      el("ul", { class: "pm-entwurf-zeilen" }, ...Object.keys(x.neu).map(k => el("li", {}, `${t("pm_feld_" + k)}: `, el("s", {}, String(x.alt[k] ?? "–")), " → ", String(x.neu[k] ?? "–"))),
-        ...x.folgen.map(f => el("li", { class: "sehrleise" }, f))),
-      x.stand !== "prueft" && !API ? el("div", { class: "th-knoepfe" },
-        el("button", { class: "klein-knopf haupt", type: "button", "data-h": "ae-ja", onclick: async () => {
-          await einmalTun("ae/" + x.aenderung, async () => { await schicken("/api/meilenstein/aenderung-ja", { aenderung: x.aenderung }); toast(t("pm_ae_ok_ja")); pmNeu(); }); } }, t("pm_ae_ja")),
-        el("button", { class: "klein-knopf", type: "button", "data-h": "ae-weg", onclick: async () => {
-          await einmalTun("ae/" + x.aenderung, async () => { await schicken("/api/meilenstein/aenderung-verwerfen", { aenderung: x.aenderung }); toast(t("pm_ae_ok_weg")); pmNeu(); }); } }, t("pm_ae_verwerfen"))) : null))));
+  /* A2861: „Jetzt starten“ und die Änderungen (A1957) stehen im Projektweg an der Meilenstein-Zeile */
   if (art === "grob" && ((pa.entwuerfe || []).length || (pa.planer_laeuft || []).length)) m.append(el("div", { class: "pm-entwuerfe" + (pa.entwuerfe.some(e => !e.wartet) ? "" : " ruhig") },   /* A1940: Entwürfe des Planers; A2118: Farbe nur, wenn einer auf das Ja wartet */
     el("div", { class: "pm-entwuerfe-kopf" }, t(pa.entwuerfe.some(e => e.ja) ? "pm_entwuerfe_n" : "pm_entwuerfe", { n: pa.entwuerfe.length })),   /* A2112: eine Änderung gibt man frei */
     ...pa.planer_laeuft.map(l => el("div", { class: "pm-entwurf sehrleise", "data-th": l.thema }, t("pm_planer_laeuft", { x: `${kennung("TH", l.thema)} ${l.name}`, z: pmZeit(l.seit_utc) }))),
@@ -198,7 +160,6 @@ function pmAnsicht(pa, art) {
             try { const r = await schicken("/api/meilenstein/anhalten", { thema: g.id, bogen: x.id }); toast(t("pm_ok_angehalten", { n: r.angehalten.length }));
               pmNeu(); } catch (e) { toast(t("fehler", { x: e.message }), true); } } }, t("pm_anhalten")) : null))),
       el("div", { class: "th-knoepfe" }, ...knoepfe), kasten,
-      art === "grob" && x.abschluss ? pmAbschluss(x, tun) : null,
       art === "grob" ? el("div", { class: "pm-themen" }, x.themen.length ? x.themen.map(th => el("span", { class: "pm-chip" }, el("b", {}, kennung("TH", th.id)), " " + th.name))
         : null)
         : x.pakete.length ? tabelle_() : el("p", { class: "sehrleise" }, t("pm_spaeter_lang"))].filter(Boolean));

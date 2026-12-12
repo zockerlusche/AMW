@@ -303,8 +303,23 @@ function pwListe(zeilen, klasse) {
 }
 const pwMsZahl = m => m.pakete ? el("span", { class: "sehrleise" }, t("pjw_f_von_n", { f: m.fertig, n: m.pakete })) : null;
 const pwMsWort = m => m.status === "fertig" ? pwStatus(t("pjw_p_fertig"), "frei") : m.status === "aktiv" ? pwStatus(t("pjw_laeuft")) : pwStatus(t("pjw_ms_geplant"));
-const pwMsAlle = d => pwListe((d.grob.alle || []).map(m => ({ nr: pwM(m), titel: m.titel, attr: { "data-bogen": m.bogen }, rechts: [pwMsWort(m), pwMsZahl(m)],
-  klick: () => pwOeffne({ art: "bogen", id: m.bogen }) })), "pjw-ms-alle");
+const pwMsAlle = d => pwListe((d.grob.alle || []).map(m => { const ae = pwMsAenderung(d, m);   /* A2861: die Änderung unter dem Titel, darf umbrechen */
+  return { nr: pwM(m), titel: ae.length ? [m.titel, ...ae] : m.titel, attr: { "data-bogen": m.bogen },
+    rechts: [pwMsWort(m), pwMsZahl(m)], klick: () => pwOeffne({ art: "bogen", id: m.bogen }) }; }), "pjw-ms-alle");
+/* A2861 (A1957, #44246 b): die eigene Änderung an einem Meilenstein an seiner Zeile – während der Prüfung nur „wird geprüft“, danach
+   „Ja“ (gefüllt, B3037) und „Verwerfen“; nur am PC (die Online-Seite liest nur). Zählt in die Zahl am Menüpunkt. */
+function pwMsAenderung(d, m) {
+  return (d.grob.aenderungen || []).filter(x => x.bogen === m.bogen).map(x => {
+    const felder = Object.keys(x.neu || {}).map(k => `${t("pm_feld_" + k)}: ${x.alt?.[k] ?? "–"} → ${x.neu[k] ?? "–"}`).join(" · ");
+    const tun = (weg, ok) => async e => { e.stopPropagation();
+      await einmalTun("ae/" + x.aenderung, async () => { await schicken(weg, { aenderung: x.aenderung }); toast(t(ok)); pwStand = null; zeige("projektweg", true); }); };
+    return el("div", { class: "pjw-ms-ae", "data-ae": x.aenderung, "data-stand": x.stand, title: [felder, ...(x.folgen || [])].filter(Boolean).join("\n") },
+      x.stand === "prueft" ? pwStatus(t("pm_ae_prueft", { z: pmZeit(x.seit_utc) }))
+        : [pwStatus(x.stand === "fehler" ? t("pm_ae_fehler") : t("pjw_ae_dich", { x: felder || x.was }), "dran"),
+           API ? null : el("button", { class: "knopf haupt pjw-frei-knopf", type: "button", "data-h": "ae-ja", onclick: tun("/api/meilenstein/aenderung-ja", "pm_ae_ok_ja") }, t("pm_ae_ja")),
+           API ? null : el("button", { class: "klein-knopf", type: "button", "data-h": "ae-weg", onclick: tun("/api/meilenstein/aenderung-verwerfen", "pm_ae_ok_weg") }, t("pm_ae_verwerfen"))]);
+  });
+}
 function pwKonzept(d) {
   const k = d.konzept; k.themen.sort((a, b) => a.name.localeCompare(b.name, gebiet(), { numeric: true }));   /* A2334: Konzept-Reihenfolge 1, 2, … 10 */
   if (!k.themen.length) return [el("p", { class: "leise", style: "margin:0" }, t("pjw_k_leer_wege")), el("div", { class: "npw-wege pjw-k-wege" },   /* A2315: zwei Wege ins Konzept */
@@ -641,7 +656,10 @@ function pwFeinZeile(d, m, auf, lead, od) {
       : m.fehler && lead ? pwStatus(t("pjw_lead_klaert", { x: lead })) : m.pakete.length && !m.frei ? pwStatus(t("pjw_wartet_dich"), "dran") : pwStatus(t("pjw_f_ohne_plan")),
     el("span", { class: "sehrleise" }, m.pakete.length ? `${m.pakete.length} ${t(m.pakete.length === 1 ? "pjw_paket_w" : "pjw_pakete_w")}` : ""),
     el("span", { class: "pjw-pfeil sehrleise" }, auf ? "▾" : "▸"));
-  if (!auf) return el("section", { class: "pjw-fein-ms", "data-bogen": m.bogen }, kopf);
+  /* A2861 (#44246 a): der Start eines freigegebenen, noch nicht gestarteten Meilensteins steht auch an der zugeklappten Zeile */
+  if (!auf) { const start = darfFreigeben() && m.frei && !m.delta_start && !m.laeuft && m.pakete.length && m.status === "geplant"
+      ? pwKnopf(t("pjw_ms_starten", { n: m.nr }), () => pwTun("/api/meilenstein/ms-starten", { bogen: m.bogen }, t("fd_ms_ok", { m: pwM(m) })), true) : null;
+    return el("section", { class: "pjw-fein-ms", "data-bogen": m.bogen }, kopf, start ? el("div", { class: "pjw-fein-zeilenknopf" }, start) : null); }
   const teile = [];
   if (m.start_fehlt.length) teile.push(el("div", { class: "pjw-fehler ruhig" }, t("pjw_start_fehlt", { x: m.start_fehlt.map(x => `„${x}“`).join(", ") })));   /* A2080 */
   if (m.delta_start?.fehler) teile.push(el("div", { class: "pjw-fehler" }, el("b", {}, t("pjw_delta_nicht_gestartet")), el("div", {}, m.delta_start.fehler)));   /* A2080 (4) */

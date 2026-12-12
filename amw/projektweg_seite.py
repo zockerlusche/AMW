@@ -120,8 +120,16 @@ def grob(con, pid):
                                      for m in x["meilensteine"] if m.get("schluessel") not in weg]
         fassungen.append(x)
     return {"fassungen": fassungen, "laeuft": bool(grobplan.laeuft(con, pid)), "bestand": bestand(con, pid), "alle": alle_meilensteine(con, pid),
+            "aenderungen": ms_aenderungen(con, pid),                                               # A2861: Ja/Verwerfen an der Zeile
             "angenommen": {"fassung": ja.get("fassung"), "angelegt": ja.get("angelegt") or {}, "n": _gueltige(con, pid, ja)} if ja else None,
             "hinweise": planhinweis.alle(con, pid, "grob") if fassungen else []}
+
+
+def ms_aenderungen(con, pid):
+    """A2861 (A1957): eigene Änderungen des Menschen an einem Meilenstein, über die noch nicht entschieden ist – je Eintrag der Bogen,
+    damit Ja/Verwerfen an seiner Zeile stehen. stand: prueft (ohne Knöpfe) | wartet | fehler."""
+    from . import planansicht
+    return [{**x, "bogen": x["id"]} for x in planansicht._aenderungen(con, pid) if x.get("ebene") == "meilenstein"]
 
 
 def _gueltige(con, pid, ja):

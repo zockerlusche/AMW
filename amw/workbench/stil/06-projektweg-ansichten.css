@@ -187,6 +187,7 @@
 @media (max-width: 760px) { .pjw-ms-zeile { grid-template-columns: 34px minmax(0, 1fr); } .pjw-ms-tun { grid-column: 2; justify-content: flex-start; } }
 /* A2596: der Begleiter steht nicht mehr im Projektweg, sondern auf jeder Seite (12-begleiter.css) */
 /* A2408 Teil 4: Feinplanung als Meilenstein-Zeilen */
+.pjw-fein-zeilenknopf { padding: 0 12px 10px; } .pjw-ms-ae { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 4px; } .pjw-ms-ae .pjw-status { white-space: normal; overflow-wrap: anywhere; }   /* A2861 */
 .pjw-fein-ms { border-bottom: 1px solid var(--linie); } .pjw-fein-ms:last-child { border-bottom: 0; }
 .pjw-fein-kopf { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; gap: 4px 10px; align-items: center; width: 100%; padding: 9px 12px;
   background: none; border: 0; text-align: left; cursor: pointer; font: inherit; color: inherit; }

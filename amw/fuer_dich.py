@@ -159,7 +159,9 @@ def _fein(con, pid, merk):
         if m["delta_start"]:
             aus.append(_eintrag(("bogen", bid), "start", f"M{m['nr']}", m["titel"], "starten", seit, {**ziel, "thema": m["delta_start"]["thema"]}))
             continue
-        if m["frei"]:
+        if m["frei"]:                                    # A2861: Plan frei, noch nicht gestartet – der Start (Knopf an der Zeile) zählt
+            if not ueber:
+                aus.append(_eintrag(("bogen", bid), "start", f"M{m['nr']}", m["titel"], "starten", seit, ziel))
             continue
         # A2353 (TH156 Regel 6, Marcel 01.12.): EIN Eintrag „M<n> starten?“ – ein Klick gibt Meilenstein und Plan frei und startet
         # ihn (feinplanung.meilenstein_starten). Er steht erst da, wenn der Plan da ist (Pakete); was noch frei werden muss, gibt der
