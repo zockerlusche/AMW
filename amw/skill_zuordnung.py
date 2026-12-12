@@ -1,0 +1,92 @@
+"""Zuordnung je Projekt: Tätigkeit/Paketart bzw. Rolle → genau ein Skill (A2871, TH195 Zuständigkeit).
+
+Je Projekt wird festgelegt, welcher Skill für welchen Wert einer Kategorie gilt – Tätigkeit (darin die Paketart) oder Rolle. Je
+Wert höchstens ein Skill; neu festlegen ersetzt. „Paketart“ heißt dasselbe wie in A2876 (amw/skill_messung.py): der Wert aus
+paket.pakettyp (arbeitspaket.PAKETTYPEN), abgelegt in der Skill-Kategorie Tätigkeit – keine zweite Bedeutung.
+
+Die Ebenen kommen aus der Skill-Sammlung (A2866): festlegen nimmt nur einen Skill, der zum Projekt passt – Ebene allgemein überall,
+Ebene projektart nur, wenn die Projektart des Projekts (projekt.einstellungen „projektart“) in seinen Kategorien steht, Ebene projekt
+nur für ein ihm zugeordnetes Projekt – und der den Wert in der Kategorie führt. Abgelegt wird die Zuordnung in projekt.einstellungen
+unter „skill_zuordnung“ ({taetigkeit: {wert: skill_id}, rolle: {…}}); andere Einstellungen bleiben unberührt.
+
+skill_fuer() und nachschlagen() schlagen nur nach und entscheiden nichts neu: genau der festgelegte Skill (aktuelle Fassung) oder None.
+"""
+import json
+
+from . import db, skill_sammlung as ss
+from .arbeitspaket import PAKETTYPEN
+
+KATEGORIEN = ("taetigkeit", "rolle")
+SCHLUESSEL = "skill_zuordnung"
+
+
+def _einstellungen(con, projekt):
+    r = con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (int(projekt),)).fetchone()
+    if not r:
+        raise LookupError(f"Zuordnung: Projekt {projekt} gibt es nicht")
+    return json.loads(r[0] or "{}")
+
+
+def _aus(e):
+    roh = e.get(SCHLUESSEL) or {}
+    return {k: {str(w): int(s) for w, s in (roh.get(k) or {}).items()} for k in KATEGORIEN}
+
+
+def zuordnung(con, projekt):
+    """Die Zuordnung eines Projekts: {taetigkeit: {wert: skill_id}, rolle: {wert: skill_id}}. LookupError ohne Projekt."""
+    return _aus(_einstellungen(con, projekt))
+
+
+def _kategorie(kategorie, wert):
+    if kategorie not in KATEGORIEN:
+        raise ValueError(f"Zuordnung: Kategorie ist {' oder '.join(KATEGORIEN)}")
+    if not isinstance(wert, str) or not wert.strip():
+        raise ValueError("Zuordnung: Wert fehlt")
+    return wert.strip()
+
+
+def _passt(con, projekt, e, s):
+    """ValueError, wenn der Skill nach seiner Ebene nicht zum Projekt passt."""
+    if s["ebene"] == "projektart":
+        art = (e.get("projektart") or "").strip()
+        if not art or art not in s["kategorien"]["projektart"]:
+            raise ValueError(f"Zuordnung: {s['name']} gilt nur für Projektart {', '.join(s['kategorien']['projektart'])}"
+                             f" – das Projekt hat {art or 'keine'}")
+    elif s["ebene"] == "projekt" and int(projekt) not in s["projekte"]:
+        raise ValueError(f"Zuordnung: {s['name']} ist einem anderen Projekt zugeordnet")
+
+
+def festlegen(con, projekt, kategorie, wert, skill):
+    """Legt für das Projekt fest, welcher Skill (Name oder id) für den Wert der Kategorie gilt; skill=None hebt die Zuordnung auf.
+    ValueError, wenn der Skill nicht passt; LookupError, wenn es Projekt oder Skill nicht gibt."""
+    wert = _kategorie(kategorie, wert)
+    with db.schreiben(con):
+        e = _einstellungen(con, projekt)
+        z = _aus(e)
+        if skill is None:
+            z[kategorie].pop(wert, None)
+        else:
+            s = ss.lesen(con, skill)
+            if not s:
+                raise LookupError(f"Zuordnung: Skill {skill} gibt es nicht")
+            if wert not in s["kategorien"][kategorie]:
+                raise ValueError(f"Zuordnung: {s['name']} führt {wert} nicht in der Kategorie {kategorie}")
+            _passt(con, projekt, e, s)
+            z[kategorie][wert] = s["id"]
+        e[SCHLUESSEL] = z
+        con.execute("UPDATE projekt SET einstellungen = ?, geaendert_utc = ? WHERE id = ?",
+                    (json.dumps(e, ensure_ascii=False), db.jetzt(), int(projekt)))
+
+
+def nachschlagen(con, projekt, kategorie, wert):
+    """Der für den Wert der Kategorie festgelegte Skill des Projekts (dict wie skill_sammlung.lesen) oder None. Entscheidet nichts."""
+    wert = _kategorie(kategorie, wert)
+    sid = zuordnung(con, projekt)[kategorie].get(wert)
+    return ss.lesen(con, sid) if sid is not None else None
+
+
+def skill_fuer(con, projekt, paketart):
+    """Der Skill des Projekts für die Paketart (paket.pakettyp, Kategorie Tätigkeit) – genau einer oder None."""
+    if paketart not in PAKETTYPEN:
+        raise ValueError(f"Zuordnung: Paketart ist {' | '.join(PAKETTYPEN)} (paket.pakettyp)")
+    return nachschlagen(con, projekt, "taetigkeit", paketart)
