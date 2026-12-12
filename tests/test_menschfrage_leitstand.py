@@ -63,18 +63,3 @@ class PlanerWert(Rundgang):
         self.oeffnen("start", FERTIG + f" && document.querySelector('{WERT}')")
         self.assertEqual(self.tab.js(f"document.querySelector('{WERT} b').textContent"), "–")
         self.assertEqual(self.tab.js(f"document.querySelector('{WERT} span').textContent"), "Planer heute")
-
-    def test_warnzeile_fuehrt_zur_frage(self):
-        """Die offene Entscheidung steht in der Warnzeile des Leitstands; ein Klick führt nach „Für dich“."""
-        self.kosten(5.01)
-        with db.schreiben(self.con):
-            planer._grenze_erreicht(self.con, self.pid, 7, 1, None)
-        fid = menschfrage.planer_grenze_fragen(self.con, self.pid)
-        w = f".ls-warnungen [data-frage=\"{fid}\"]"
-        for g, t in (("pc", "hell"), ("handy", "dunkel")):
-            self.assertEqual(self.besuchen("start", "a2532-warnzeile", bereit=FERTIG + f" && document.querySelector('{w}')", g=g, t=t), [])
-        self.groesse("pc")
-        self.oeffnen("start", FERTIG + f" && document.querySelector('{w}')")
-        self.assertIn("Tagesgrenze", self.tab.js(f"document.querySelector('{w}').textContent"))
-        self.tippen(w)
-        self.warten("zustand.sicht === 'fuerdich'")

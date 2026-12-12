@@ -49,16 +49,15 @@ class Wartet(Rundgang):
         kern.frage_neu(self.con, self.pid, "TL", "entwickler", "Welche Farbe?", [("A", "rot"), ("B", "blau")], empfehlung="A",
                        grund="rot passt", pruefen=False)
 
-    def test_wartet_auf_dich_fuehrt_nach_fuer_dich(self):
+    def test_steht_ohne_fragen_hinweis(self):
+        """A2856: offene Fragen nur am Menüpunkt – die Karte sagt neutral „Steht – nichts läuft“, kein Weg zu „Für dich“."""
         self.groesse("handy")
         self.oeffnen("start", KARTE)
-        n = self.con.execute("SELECT count(*) FROM frage WHERE an = 'entwickler' AND status = 'offen'").fetchone()[0]
-        self.assertEqual(self.tab.js("document.querySelector('.ls-amw .ls-ziel').textContent.trim()"), f"Wartet auf dich · {n} Frage(n)")
-        self.tab.js("document.querySelector('.ls-amw .ls-z-wartet').click()")
-        self.warten("document.querySelector('#fuer-dich')")
+        self.assertEqual(self.tab.js("document.querySelector('.ls-amw .ls-ziel').textContent.trim()"), "Steht – nichts läuft")
+        self.assertFalse(self.tab.js("!!document.querySelector('.ls-amw .ls-z-wartet')"))
 
     def test_rundgang(self):
-        self.ueberall("start", ort="a2734-wartet-auf-dich", bereit=KARTE)
+        self.ueberall("start", ort="a2856-steht", bereit=KARTE)
 
 
 if __name__ == "__main__":

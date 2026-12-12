@@ -39,7 +39,7 @@ class Zustand(daten_test.Grund):
         self.assertEqual(self.art(), "arbeitet")                               # ohne Frage: kein „wartet auf dich“
         self.frage()
         z = projektzustand.zustand(self.con, self.pid)
-        self.assertEqual((z["art"], z["fragen"]), ("wartet", 1))
+        self.assertEqual((z["art"], z["fragen"]), ("steht", 1))                 # A2856: neutral, ohne Fragen-Hinweis
         self.assertEqual(self.art(self.b), "arbeitet")                         # die Frage gehört nicht zum anderen Projekt
 
     def test_fertig_gebaut_wie_der_schritt_abschluss(self):

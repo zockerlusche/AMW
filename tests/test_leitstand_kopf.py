@@ -80,8 +80,7 @@ class Kopf(Rundgang):
     def test_fuer_dich_eigene_seite_zeile_nur_mit_zahl(self):
         self.groesse("pc")
         self.oeffnen("start", FERTIG)
-        n = int(self.tab.js("zustand.start.fragen_anzahl || 0"))                                      # A2677 (TH179 F5 Punkt 2): Zeile wieder da, bei 0 nicht
-        self.assertEqual(self.tab.js("document.querySelectorAll('.ls-fuer-zeile').length"), 1 if n else 0, n)
+        self.assertEqual(self.tab.js("document.querySelectorAll('.ls-fuer-zeile').length"), 0)       # A2856: Fragen nur am Menüpunkt
         self.assertFalse(self.tab.js("!!document.querySelector('#inhalt #fuer-dich')"))                 # die Einzelheiten nicht im Leitstand
         self.tab.js("document.querySelector('nav a[data-sicht=fuerdich]').click()")                    # der Menüpunkt „Fragen“
         self.warten("document.querySelector('#fuer-dich')", 10)
