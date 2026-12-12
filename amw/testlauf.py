@@ -305,12 +305,120 @@ def _karte(dateien, wurzel, vorher=None):
         return set(betroffene(dateien, wurzel))
 
 
-def kurz_plan(geaendert, wurzel=".", dauern=None, budget_s=None, prozesse=1, vorher=None):
+# --- A2865 (12.12.: A2734 → test_a2006_leitstand, A2733 → test_nummern_ausgabe, A2849 → test_hilfesaetze_kurz machten main rot) ------
+# (1) Übergreifende Tests laufen in jedem Kurztest mit – sie prüfen Texte, Hilfe und Obergrenzen über alle Dateien, eine Änderung
+#     irgendwo kann sie rot machen. Die eine Liste (Namen oder Muster wie test_texte*) steht hier.
+# (2) Tests, die einen im Diff geänderten oder neuen Funktionsnamen aus amw/ nennen (Suche über tests/), laufen mit – unabhängig vom
+#     Budget. Nur sehr häufige Namen (in mehr als FUNKTION_HOECHSTENS Modulen) zählen als gewöhnliche Treffer mit Budget.
+UEBERGREIFEND = ("test_hilfesaetze_kurz", "test_texte*", "test_*_texte", "test_a2006_leitstand", "test_sperrliste")
+FUNKTION_HOECHSTENS = 25
+DEF = re.compile(r"^\s*(?:async\s+)?def\s+([A-Za-z_]\w*)\s*\(")
+HUNK = re.compile(r"^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(.*)$")
+
+
+def uebergreifende(namen):
+    """A2865: die Module aus UEBERGREIFEND unter diesen Namen (Muster wie test_texte* über fnmatch)."""
+    import fnmatch
+    return {n for n in namen for m in UEBERGREIFEND if fnmatch.fnmatchcase(n, m)}
+
+
+def _umschliessende(quelltext, zeilen):
+    """Namen der Funktionen (auch Methoden und äußere Funktionen), die eine dieser Zeilen (1-basiert) enthalten – leer, wenn der
+    Quelltext nicht lesbar ist."""
+    import ast
+    try:
+        baum = ast.parse(quelltext)
+    except (SyntaxError, ValueError):
+        return set()
+    namen = set()
+    for k in ast.walk(baum):
+        if isinstance(k, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            anfang = min([k.lineno] + [d.lineno for d in k.decorator_list])
+            ende = getattr(k, "end_lineno", None) or k.lineno
+            if any(anfang <= z <= ende for z in zeilen):
+                namen.add(k.name)
+    return namen
+
+
+def geaenderte_funktionen(diff, wurzel="."):
+    """A2865: Namen der Funktionen aus amw/**.py, die ein Unified-Diff (git diff, gern -U0) ändert, neu anlegt oder entfernt –
+    aus den def-Zeilen des Diffs, dem Funktionskopf der Hunks und den Funktionen der Datei (in `wurzel`), die geänderte Zeilen
+    enthalten. Dunder-Namen (__init__ …) zählen nicht."""
+    namen, zeilen, datei = set(), {}, None
+    liste = (diff or "").splitlines()
+    for i, z in enumerate(liste):
+        if z.startswith("--- ") and i + 1 < len(liste) and liste[i + 1].startswith("+++ "):
+            continue                                      # Kopf einer Datei: „--- a/x“ und gleich danach „+++ b/x“
+        if z.startswith("+++ ") and i and liste[i - 1].startswith("--- "):
+            pfad = z[4:].strip().split("\t")[0]
+            if pfad == "/dev/null":                       # gelöschte Datei: ihre Funktionen zählen auch
+                pfad = liste[i - 1][4:].strip().split("\t")[0]
+            pfad = pfad[2:] if pfad[:2] in ("a/", "b/") else pfad
+            datei = pfad if pfad.startswith("amw/") and pfad.endswith(".py") else None
+            if datei:
+                zeilen.setdefault(datei, set())
+            continue
+        if z.startswith("diff --git "):
+            datei = None
+            continue
+        if datei is None:
+            continue
+        h = HUNK.match(z)
+        if h:
+            start, laenge = int(h.group(2)), int(h.group(3) if h.group(3) is not None else 1)
+            zeilen[datei] |= set(range(start, start + laenge)) if laenge else {start, start + 1}
+            namen |= set(re.findall(r"\bdef\s+([A-Za-z_]\w*)", h.group(4)))
+        elif z[:1] in "+-":
+            m = DEF.match(z[1:])
+            if m:
+                namen.add(m.group(1))
+    for d, nr in zeilen.items():
+        if nr:
+            namen |= _umschliessende(_lesen(os.path.join(wurzel, *d.split("/"))), nr)
+    return {n for n in namen if not (n.startswith("__") and n.endswith("__"))}
+
+
+def funktion_diff(basis=None, wurzel=".", dateien=None):
+    """A2865: Unified-Diff (-U0) der Python-Dateien unter amw/ – gegen die gemeinsame Basis mit `basis` (bis HEAD) bzw. für
+    `dateien` die Arbeitskopie gegen die gemeinsame Basis mit main. Leer, wenn git es nicht sagen kann."""
+    fl = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    try:
+        mb = subprocess.run(["git", "-C", wurzel, "merge-base", basis or "main", "HEAD"], capture_output=True, text=True, timeout=60,
+                            stdin=subprocess.DEVNULL, creationflags=fl)
+        if mb.returncode != 0 or not mb.stdout.strip():
+            return ""
+        pfade = [d.replace("\\", "/") for d in (dateien or [])]
+        pfade = [d for d in pfade if d.startswith("amw/") and d.endswith(".py")] if dateien else ["amw/"]
+        if not pfade:
+            return ""
+        befehl = ["git", "-C", wurzel, "diff", "-U0", "--no-color", "--no-ext-diff", mb.stdout.strip()] + ([] if dateien else ["HEAD"])
+        r = subprocess.run(befehl + ["--", *pfade], capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL,
+                           encoding="utf-8", errors="replace", creationflags=fl)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return r.stdout if r.returncode == 0 else ""
+
+
+def funktion_tests(funktionen, wurzel="."):
+    """A2865: (Module, die einen der Namen nennen – je Name höchstens FUNKTION_HOECHSTENS, Module zu häufiger Namen)."""
+    if not funktionen:
+        return set(), set()
+    texte = {n: _lesen(p) for n, p in module(wurzel)}
+    sicher, haeufig = set(), set()
+    for f in sorted(funktionen):
+        muster = re.compile(r"(?<![\w])%s(?![\w])" % re.escape(f))
+        nennen = {n for n, t in texte.items() if muster.search(t)}
+        (sicher if len(nennen) <= FUNKTION_HOECHSTENS else haeufig).update(nennen)
+    return sicher, haeufig - sicher
+
+
+def kurz_plan(geaendert, wurzel=".", dauern=None, budget_s=None, prozesse=1, vorher=None, diff=None):
     """A2443: (Module für diese Änderung, Module erst im Nachtlauf) – beide sortiert, nur vorhandene.
     A2459 (B3000): Module mit Browser (ist_browser) laufen je Paket nie – sie stehen immer unter „erst im Nachtlauf“.
-    Immer: Wächter/Immer-Tests, geänderte/neue Testmodule, alle Treffer von Dateien außerhalb amw/*.py und die direkten Tests eines
-    geänderten Moduls amw/<x>.py (Name nennt x). Die übrigen Treffer der Karte (Import, Name im Text) nach Dauer aufsteigend, solange
-    die geschätzte Summe auf `prozesse` verteilt (× KURZ_ANTEIL) im Budget bleibt; ohne budget_s alle (wie A2440)."""
+    Immer: Wächter/Immer-Tests, die übergreifenden Tests (A2865, UEBERGREIFEND), geänderte/neue Testmodule, alle Treffer von Dateien
+    außerhalb amw/*.py, die direkten Tests eines geänderten Moduls amw/<x>.py (Name nennt x) und die Tests, die eine im `diff`
+    (Unified-Diff) geänderte Funktion aus amw/ nennen (A2865). Die übrigen Treffer der Karte (Import, Name im Text) nach Dauer
+    aufsteigend, solange die geschätzte Summe auf `prozesse` verteilt (× KURZ_ANTEIL) im Budget bleibt; ohne budget_s alle (wie A2440)."""
     if not os.path.isdir(os.path.join(wurzel, TESTS)):  # Projekt ohne Python-Tests (z. B. nur .gd): keine Auswahl – wie vor A2443
         return [], []
     pfade = dict(module(wurzel))
@@ -318,9 +426,11 @@ def kurz_plan(geaendert, wurzel=".", dauern=None, budget_s=None, prozesse=1, vor
     py = [d for d in g if d.startswith("amw/") and d.endswith(".py") and d.count("/") == 1]
     neu = {os.path.basename(d)[:-3] for d in g if d.startswith(TESTS + "/") and MUSTER.match(os.path.basename(d))}
     stamm = [os.path.basename(d)[:-3] for d in py]
-    direkt = set(IMMER) | neu | _karte([d for d in g if d not in py], wurzel, vorher) | {n for n in pfade for s in stamm if nennt_datei(n, s)}
+    funk, funk_haeufig = funktion_tests(geaenderte_funktionen(diff, wurzel), wurzel) if diff else (set(), set())
+    direkt = set(IMMER) | uebergreifende(pfade) | neu | funk | _karte([d for d in g if d not in py], wurzel, vorher) \
+        | {n for n in pfade for s in stamm if nennt_datei(n, s)}
     direkt &= set(pfade)
-    treffer = (_karte(py, wurzel, vorher) & set(pfade)) - direkt
+    treffer = ((_karte(py, wurzel, vorher) | funk_haeufig) & set(pfade)) - direkt
     browser = {n for n in direkt | treffer if ist_browser(pfade[n])}   # A2459 (B3000): je Paket keine Browser-Tests – die rechnet die Nacht
     direkt, treffer = direkt - browser, treffer - browser
     if budget_s is None:
@@ -337,9 +447,9 @@ def kurz_plan(geaendert, wurzel=".", dauern=None, budget_s=None, prozesse=1, vor
     return sorted(direkt | rein), sorted(set(weg) | browser)
 
 
-def kurz_auswahl(geaendert, wurzel="."):
-    """Namen der Testmodule für diese Änderung (sortiert, nur vorhandene, ohne Browser) – ohne Zeitbudget."""
-    return kurz_plan(geaendert, wurzel)[0]
+def kurz_auswahl(geaendert, wurzel=".", diff=None):
+    """Namen der Testmodule für diese Änderung (sortiert, nur vorhandene, ohne Browser) – ohne Zeitbudget; diff: A2865."""
+    return kurz_plan(geaendert, wurzel, diff=diff)[0]
 
 
 def _geschaetzt(name, pfad, dauern):
@@ -1134,7 +1244,8 @@ def steuern(n=None, wurzel=".", aus=sys.stdout, dauer_datei=None, grenze_s=None,
                           f" ({ohne} Browser-Module erst im Nachtlauf){grenze}")
         else:
             n = n or prozesse()                           # A2443: das Budget gilt für die Prozesse dieses Laufs
-            namen, weg = kurz_plan(g, wurzel, dauern_lesen(dauer_datei), budget, n)
+            diff = funktion_diff(kurz, wurzel, kurz_dateien)   # A2865: Tests der geänderten Funktionen laufen mit
+            namen, weg = kurz_plan(g, wurzel, dauern_lesen(dauer_datei), budget, n, diff=diff)
             namen = set(namen)
             vorher = len(mods)
             mods, kurz_zeile = kurz_reihenfolge([x for x in mods if x[0] in namen], dauern_lesen(dauer_datei), browser)
