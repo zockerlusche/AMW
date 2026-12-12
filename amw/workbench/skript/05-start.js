@@ -108,7 +108,8 @@ const FD_ARTEN = ["frage", "thema", "grob", "plan", "aenderung", "start", "abnah
 const FD_NUR_PC = ["grob", "plan", "start", "aenderung"];
 function fdWeg(e) {
   return e.art === "grob" ? [t("n_projektweg"), t("pjw_s_grob"), t("pm_meilensteine"), e.id, t("th2_h_freigeben")]
-    : [t("n_projektweg"), t("pjw_s_fein"), e.id, e.art === "plan" ? t("pjw_plan_starten", { n: String(e.id).replace(/^M/, "") }) : t("fd_art_" + e.art)];
+    : [t("n_projektweg"), t("pjw_s_fein"), e.id, e.art === "plan" && !/^M\d+$/.test(e.id) ? t("th2_h_freigeben")   /* A2863: Spezifikation, Plan einer Aufgabe */
+      : e.art === "plan" ? t("pjw_plan_starten", { n: String(e.id).replace(/^M/, "") }) : t("fd_art_" + e.art)];
 }
 function fdProjektweg(e, z) {
   if (!darfFreigeben() && FD_NUR_PC.includes(e.art)) {                                     /* A2224: online für System-Admins */

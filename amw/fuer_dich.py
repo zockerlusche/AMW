@@ -247,9 +247,11 @@ def _planung(con, pid, merk):
         for s in p["spezifikationen"]:
             nr = _wert(con, "SELECT nr FROM bogen WHERE id = ?", s["bogen_id"])
             aus.append(_eintrag(f"S{s['bogen_id']}-{s['teil']}", "plan", f"M{nr}-{s['teil']}", s["titel"], "freigeben", s["geaendert_utc"],
-                                {"sicht": "planung", "nr": s["bogen_id"], "teil": s["teil"]}))
-    for a in p["plaene"]:
-        aus.append(_eintrag(f"A{a['id']}", "plan", f"A{a['id']}", a["titel"], "freigeben", a["geaendert_utc"], {"sicht": "aufgabe", "nr": a["id"]}))
+                                {"sicht": "projektweg", "schritt": "fein", "nr": s["bogen_id"]}))   # A2863: Knopf an der Zeile im Projektweg
+    for a in p["plaene"]:                               # A2863: „Entscheiden“ an seinem Meilenstein – geplant: Feinplanung, sonst Umsetzung
+        b = con.execute("SELECT b.id, b.status FROM aufgabe a LEFT JOIN bogen b ON b.id = a.bogen_id WHERE a.id = ?", (a["id"],)).fetchone()
+        ziel = {"sicht": "projektweg", "schritt": "fein" if b["status"] == "geplant" else "umsetzung", "nr": b["id"]} if b and b["id"] else {"sicht": "aufgabe", "nr": a["id"]}
+        aus.append(_eintrag(f"A{a['id']}", "plan", f"A{a['id']}", a["titel"], "freigeben", a["geaendert_utc"], ziel))
     for a in p["eigene"]:                               # geparkte auch: sammeln stellt sie unter „Geparkt“ mit Grund (A2291)
         r = con.execute("SELECT angelegt_utc FROM aufgabe WHERE id = ?", (a["id"],)).fetchone()
         aus.append(_eintrag(f"A{a['id']}", "eigene", f"A{a['id']}", a["titel"], "erledigen", r["angelegt_utc"], {"sicht": "aufgabe", "nr": a["id"]}))

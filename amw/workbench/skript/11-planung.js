@@ -173,9 +173,9 @@ async function sichtPlanung() {
   if (planUmleiten(zustand.planReiter)) return;                              /* A2084: Meilensteine/Pakete des Plans → Projektweg */
   let d; try { d = await holen("/api/planung"); } catch (e) { rahmen(t("n_planung")).append(el("div", { class: "leer" }, String(e))); return; }
   let pa = null; try { pa = await holen("/api/pause"); } catch (e) { /* ohne Pause-Stand kein Knopf */ }           /* A2159 */
-  const m = rahmen(t("n_planung"),
-    pauseKnopf(pa),                                                                                                  /* A2159: Pause für alles */
-    el("button", { class: "knopf haupt kopf-aktion", type: "button", onclick: () => bogenDialog(null) }, t("pl_bogen_neu")));   /* Hauptaktion oben, wie überall */
+  const m = rahmen(t("n_planung"), pauseKnopf(pa));                                                                 /* A2159: Pause für alles */
+  /* A2863: „Neuer Meilenstein“ steht im Projektweg › Grobplanung, die Freigaben an der Zeile ihres Meilensteins (F5614=A: die Seite bleibt
+     für die Zeitleiste) */
   /* A2084 (Lead #34299): Termin, Risiko, Qualität nur, wenn eine nicht grün ist – eine ruhige Zeile mit Grund und Weg; alles grün: nichts */
   const abweichung = ["termin", "risiko", "qualitaet"].filter(k => d.status[k] && d.status[k] !== "gruen").map(k => {
     const weg = k === "termin" ? [t("pjw_t_gesamtplan"), () => pwAdresse("gesamtplan")] : k === "risiko" ? [t("pr_risiken"), () => { zustand.planReiter = "risiken"; zeige("planung"); }]
@@ -186,13 +186,7 @@ async function sichtPlanung() {
   });
   if (abweichung.length) m.querySelector(".seitenkopf").append(el("div", { class: "pl-abweichungen" }, abweichung));
   /* A2862 (F5610=A): keine Reiterleiste mehr – Leitbild, Risiken, Plan-Check und Protokoll im Projektweg (planUmleiten), Aufgaben im Ablauf;
-     die Seite bleibt für Zeitleiste und Freigaben (Spezifikation, Plan, Neuer Meilenstein), bis die einen eigenen Platz haben */
-  /* was auf dich wartet, zuerst */
-  const w = d.wartet, offen = w.spezifikationen.length + w.plaene.length;
-  if (offen) m.append(el("div", { class: "band-warn" }, el("b", {}, t("pl_freigaben", { n: offen }).toUpperCase()),
-    ...w.spezifikationen.map(s => el("div", {}, el("a", { class: "verweis", onclick: () => specDialog(d.boegen.find(b => b.id === s.bogen_id), s.teil) },
-      t("pl_spec_frei", { b: bogenNr(s.bogen_id), x: s.titel, teil: t("teil_" + s.teil), v: s.version })))),
-    ...w.plaene.map(p => el("div", {}, el("a", { class: "verweis", onclick: () => planDialog(p) }, t("pl_plan_frei", { a: p.id, x: p.titel, ag: p.agent || "–" }))))));
+     A2863: die Seite bleibt für die Zeitleiste */
   const lu = d.luecken || { thema_ohne_paket: [], paket_ohne_thema: [] }, luT = lu.thema_ohne_paket.length, luP = lu.paket_ohne_thema.length;
   if (luT || luP) m.append(el("details", { class: "pl-luecken", "data-luecken": `${luT}/${luP}` },   /* A1947: Lücken Thema ↔ Paket als Fakt */
     el("summary", {}, el("b", {}, t("pl_luecken") + ": "), [luT ? t(luT === 1 ? "pl_luecken_t1" : "pl_luecken_t", { n: luT }) : null,
@@ -999,7 +993,7 @@ function specDialog(b, teil) {
   const s = b.specs[teil] || { status: "entwurf", text: "" };
   const kommentar = el("textarea", { rows: 3, placeholder: t("pl_kommentar_ph") });
   const entscheiden = async frei => {
-    try { await schicken("/api/plan/spec", { bogen: b.id, teil, frei, kommentar: kommentar.value }); hg.remove(); toast(frei ? t("pl_freigegeben") : t("pl_zurueck_gegeben")); zeige("planung", true); }
+    try { await schicken("/api/plan/spec", { bogen: b.id, teil, frei, kommentar: kommentar.value }); hg.remove(); toast(frei ? t("pl_freigegeben") : t("pl_zurueck_gegeben")); planNeu(); }
     catch (e) { toast(t("fehler", { x: e.message }), true); } };
   const klaer = b.klaerungen.filter(k => k.fundstellen === `bogen:${b.id}:${teil}`);
   const hg = dialog(`${bogenRef(b.id)} · ${t("teil_" + teil)}`,
@@ -1016,7 +1010,7 @@ function specDialog(b, teil) {
 function planDialog(p) {
   const kommentar = el("textarea", { rows: 3, placeholder: t("pl_kommentar_ph") });
   const entscheiden = async frei => {
-    try { await schicken("/api/plan/planfrei", { aufgabe: p.id, frei, kommentar: kommentar.value }); hg.remove(); zeige("planung", true); }
+    try { await schicken("/api/plan/planfrei", { aufgabe: p.id, frei, kommentar: kommentar.value }); hg.remove(); toast(frei ? t("pl_freigegeben") : t("pl_zurueck_gegeben")); planNeu(); }
     catch (e) { toast(t("fehler", { x: e.message }), true); } };
   const hg = dialog(`${kennung("A", p.id)} · ${p.titel}`, el("p", { class: "leise" }, t("pl_plan_von", { x: p.agent || "–" })),
     el("pre", { class: "spec-text" }, p.plan || "…"), kommentar, el("div", { class: "aktionen" },
@@ -1036,7 +1030,7 @@ function bogenDialog(b) {
   knopf.addEventListener("click", async () => {
     const daten = { titel: f.titel.value.trim(), ziel: f.ziel.value.trim(), abnahme: f.abnahme.value.trim(), zieldatum: f.zieldatum.value || null };
     try { await schicken("/api/plan/bogen", b ? { ...daten, bogen: b.id, grund: f.grund.value.trim() || null } : { ...daten, aktion: "neu" });
-      hg.remove(); zeige("planung", true); } catch (e) { toast(t("fehler", { x: e.message }), true); }
+      hg.remove(); planNeu(); } catch (e) { toast(t("fehler", { x: e.message }), true); }   /* A2863: auch aus dem Projektweg */
   });
 }
 function leitbildAnsicht(lb) {

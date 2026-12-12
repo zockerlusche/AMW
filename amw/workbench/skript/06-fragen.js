@@ -1,14 +1,16 @@
 /* --- Fragen -------------------------------------------------------------------------------- */
 /* A1657 (Marcel 14.11.): Fragen mit den Reitern Offen · Freigaben · Geparkt · Erledigt – „Freigaben“ sind vorgelegte
-   Spezifikationen und Pläne, die nur du freigibst (freigegeben wird in der Planung, dort steht alles dazu). */
+   Spezifikationen und Pläne, die nur du freigibst (A2863: freigegeben wird im Projektweg an der Zeile des Meilensteins). */
+const frFreigabeOeffnen = (id, sonst) => { const e = (zustand.start?.fuer_dich?.eintraege || []).find(x => x.art === "plan" && x.id === id);
+  return e ? fdOeffnen(e) : sonst(); };
 function freigabenListe() {
   const pw = zustand.start?.planung_wartet || { spezifikationen: [], plaene: [] };
-  const karten = [...pw.spezifikationen.map(s => el("div", { class: "karte klickbar", onclick: () => zuSchritt(null, s.bogen_id) },
+  const karten = [...pw.spezifikationen.map(s => el("div", { class: "karte klickbar", onclick: () => fdProjektweg({ art: "plan" }, { schritt: "fein", nr: s.bogen_id }) },
       el("div", { class: "meta" }, el("span", { class: "ref" }, bogenRef(s.bogen_id)), el("span", { class: "etikett bernstein" }, t("pl_freigabe_noetig"))),
       el("p", {}, t("pl_spec_frei", { b: bogenNr(s.bogen_id), x: s.titel, teil: t("teil_" + s.teil), v: s.version })),
       el("p", { class: "leise", style: "margin:0;font-size:12.5px" }, specWer({ ...s, status: "vorgelegt" }).slice(3)),
       el("div", { class: "sehrleise", style: "margin-top:6px" }, t("f_freigabe_weg")))),
-    ...pw.plaene.map(p => el("div", { class: "karte klickbar", onclick: () => zuSchritt(p.id, null) },
+    ...pw.plaene.map(p => el("div", { class: "karte klickbar", onclick: () => frFreigabeOeffnen(`A${p.id}`, () => aufgabeDialog(p.id)) },
       el("div", { class: "meta" }, el("span", { class: "ref" }, kennung("A", p.id)), el("span", { class: "etikett bernstein" }, t("pl_freigabe_noetig"))),
       el("p", {}, t("pl_plan_frei", { a: p.id, x: p.titel, ag: p.agent || "–" })),
       el("div", { class: "sehrleise", style: "margin-top:6px" }, t("f_freigabe_weg"))))];

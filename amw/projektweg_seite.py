@@ -132,6 +132,18 @@ def ms_aenderungen(con, pid):
     return [{**x, "bogen": x["id"]} for x in planansicht._aenderungen(con, pid) if x.get("ebene") == "meilenstein"]
 
 
+def freigaben(con, pid):
+    """A2863 (aus #planung): vorgelegte Spezifikationen und Pläne, die der Mensch freigibt – je Eintrag sein Meilenstein, damit der Knopf
+    an dessen Zeile steht. Gibt laut Einstellung der Lead Spezifikationen frei (spec_frei = lead), ist der Mensch dort nicht dran."""
+    from . import planung
+    w = planung.freigaben_offen(con, pid)
+    lead_frei = kern.projekt_wahl(con, pid, "spec_frei") == "lead" and kern.lead(con, pid)
+    return {"spezifikationen": [] if lead_frei else [{"bogen": x["bogen_id"], "teil": x["teil"], "version": x["version"], "titel": x["titel"],
+                                                       "von": x["vorgelegt_von"]} for x in w["spezifikationen"]],
+            "plaene": [{"id": a["id"], "titel": a["titel"], "agent": a["agent"], "plan": a["plan"],
+                        "bogen": con.execute("SELECT bogen_id FROM aufgabe WHERE id = ?", (a["id"],)).fetchone()[0]} for a in w["plaene"]]}
+
+
 def _gueltige(con, pid, ja):
     """A2075: Meilensteine des angenommenen Grobplans ohne die verworfenen – wie der Verlauf „Bestand übernommen: n“."""
     nrn = {int(str(v).lstrip("Mm")) for v in (ja.get("angelegt") or {}).values() if str(v).lstrip("Mm").isdigit()}
@@ -673,5 +685,6 @@ def daten(con, pid):
     return {"schritte": schritte, "dran": dran, "zeile": s["zeile"], "konzept": k, "grob": g,
             "fein": f, "umsetzung": u, "abschluss": ab, "laufende": laufende(con, pid), "fragen": fragen(con, pid),
             "zurueck": zurueckgestellt(con, pid),                                                   # A2731
+            "freigaben": freigaben(con, pid),                                                       # A2863
             "laeufe": laeufe(con, pid),
             "verlauf": verlauf_gesamt(con, pid, {t["id"]: t["name"] for t in g_themen})}

@@ -402,7 +402,9 @@ def _projektweg_dinge(con, pid, wartet, themen_dich, fd=None, grob_fragen=(), ms
     for e in (fd or {}).get("eintraege") or []:
         if e["art"] in PW_FREIGABEN or (e["art"] == "plan" and (e.get("ziel") or {}).get("sicht") == "projektweg"):
             k = str(e["id"])
-            dinge.setdefault(("A", int(k[1:])) if k[:1] == "A" and k[1:].isdigit() else (e["art"], k), PW_SCHRITT_DER_ART[e["art"]])
+            spec = e["art"] == "plan" and re.fullmatch(r"M\d+-(\w+)", k)   # A2863: eine Spezifikation (M<nr>-<teil>) springt jetzt auch in den
+            dinge.setdefault(("A", int(k[1:])) if k[:1] == "A" and k[1:].isdigit()       # Projektweg – dasselbe Ding wie oben (Bogen, Teil)
+                             else ("S", e["ziel"]["nr"], spec[1]) if spec else (e["art"], k), PW_SCHRITT_DER_ART[e["art"]])
     for x in (fd or {}).get("abnahmen_bei_dir") or []:   # A2570: auch „Prüfung fehlt/ging nicht“, wenn die Zeile „wartet auf dich“ sagt
         dinge.setdefault(("abnahme", f"M{x['nr']}"), "abschluss")
     for fassung, i in grob_fragen:

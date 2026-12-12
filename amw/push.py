@@ -338,10 +338,10 @@ def ereignisse(con, pid, cfg, jetzt=None):
     for s in con.execute("SELECT s.bogen_id, b.nr, s.teil, s.version, s.geaendert_utc FROM spezifikation s JOIN bogen b ON b.id = s.bogen_id"
                          " WHERE b.projekt_id = ? AND s.status = 'vorgelegt' AND s.geaendert_utc >= ?", (pid, seit)):
         aus.append(("freigabe", f"spec:{s['bogen_id']}:{s['teil']}:{s['version']}", f"Freigabe: M{s['nr']} {s['teil']}",
-                    f"Version {s['version']} wartet auf dich", "planung"))
+                    f"Version {s['version']} wartet auf dich", "projektweg"))   # A2863: Knopf an der Zeile
     for a in con.execute("SELECT id, agent, geaendert_utc FROM aufgabe WHERE projekt_id = ? AND plan_status = 'vorgelegt'"
                          " AND verantwortlich = ? AND geaendert_utc >= ?", (pid, kern.ENTWICKLER, seit)):
-        aus.append(("freigabe", f"plan:{a['id']}:{a['geaendert_utc']}", f"Plan A{a['id']} zur Freigabe", f"von {a['agent'] or '–'}", "planung"))
+        aus.append(("freigabe", f"plan:{a['id']}:{a['geaendert_utc']}", f"Plan A{a['id']} zur Freigabe", f"von {a['agent'] or '–'}", "projektweg"))
     grenze = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - STEHT_H * 3600))
     for e in con.execute("SELECT id, aufgabe_id, text FROM plan_ereignis WHERE projekt_id = ? AND art = 'ruhig_push' AND zeit_utc >= ?"
                          " AND zeit_utc >= ?", (pid, seit, grenze)):
