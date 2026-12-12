@@ -36,7 +36,7 @@ HEADLESS = "Headless"
 WARUM = {1: "unvollständig", 2: "Dateikonflikt", 3: "Grafikkarte", 4: "belegt", 5: "geschützt", 6: "Abnahmebefehl", 7: "Live", 8: "Wochenlimit",
          9: "Pause", 10: "Einrichtung", 11: "Versionsprüfung", 12: "ausgeschaltet", 13: "Anbieter", 14: "Anbieterprüfung",
          15: "Konzeptänderung", 16: "nacheinander", 17: "Ausfall", 18: "Platte",      # 17: A2289 Anmeldung, Netz oder Limit; 18: A2280
-         19: "Arbeitsordner", 20: "Pause"}                                             # 19: A2851; 20: A2855 Pause von Hand
+         19: "Arbeitsordner", 20: "Pause", 21: "Haltepunkt"}                           # 19: A2851; 20: A2855 Pause von Hand; 21: A2891
 WARUM_SONST = "gesperrt"
 
 
