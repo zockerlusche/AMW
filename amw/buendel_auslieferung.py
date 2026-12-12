@@ -62,6 +62,8 @@ GEBAUT = ("web/inc/seite.html", "web/hilfe/*.json", "web/inc/VERSION")
 TEILUNGEN_MAX = 3
 RC_FRIST = 124                                            # A2279: Gesamtlauf an der Frist – wie laufdienst.RC_FRIST
 ZUSAMMENSETZEN_MAX = 20                       # Konflikte hintereinander, dann Halt (je Runde fällt ein Paket heraus)
+BASIS_ROT_MIN, BASIS_ROT_VORGABE = "buendel_basis_rot_min", 120   # A2888 (P1877): spätestens nach so vielen Minuten neu
+FIX_MAIN = re.compile(r"main\s+(ist\s+)?rot|fix\s+main", re.I)   # A2888: so heißen Pakete, die ein rotes main reparieren (A2886, A2887)
 
 
 AGENTEN_AUS = ("Stapeln, Nummerieren und Ausliefern macht die AMW selbst (Bündeln ohne Agent, buendel_ausliefern = an) –"
@@ -627,7 +629,13 @@ def runde(con, jetzt=None, starten=None):
             continue
         if amw:
             waechter.live_wartet_aus()
-        if sofort_versucht(con, pid, bereit):                            # A2467: dieselben Pakete endeten ohne Live – erst ein neues
+        b = basis_rot(con, pid)                                          # A2888: main selbst rot – nicht die Schuld der Pakete:
+        rot = basis_rot_wartet(con, pid, kand, b, jetzt) if b else None         # erst neu bei neuem main oder grünem Fix, dann auch dieselben
+        if rot:
+            basis_rot_melden(con, pid, rot)
+            wartet_merken(con, pid, bereit, w, main_rot=rot["main"])
+            continue
+        if not b and sofort_versucht(con, pid, bereit):                  # A2467: dieselben Pakete endeten ohne Live – erst ein neues
             wartet_merken(con, pid, bereit, w)
             continue
         text = "grün → live: " + ", ".join(f"A{a}" for a in bereit)      # A2467 (B3010 Punkt 1/9/13): jedes grüne Paket, alle einer Runde
@@ -811,7 +819,79 @@ def fehlende(con, pid, ohne=()):
         " AND a.status NOT IN ('fertig', 'verworfen')", (pid,)) if r[0] and r[0] not in set(ohne)})
 
 
-def wartet_merken(con, pid, bereit, w=None):
+def _main_sha(con, pid):
+    repo = kern.projekt_ordner(con, pid)
+    if not repo:
+        return None
+    try:
+        r = subprocess.run(["git", "-C", repo, "rev-parse", "main"], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           timeout=30, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def basis_rot(con, pid):
+    """A2888: endete der letzte angestoßene Ablauf mit basis_rot (main ohne Pakete rot, main-Stand bekannt) – {"zeit", "d"}, sonst None."""
+    a = con.execute("SELECT max(id) FROM plan_ereignis WHERE projekt_id = ? AND art = ? AND text LIKE ?",
+                    (pid, ART, '%"schritt": "angestossen"%')).fetchone()[0]
+    r = con.execute("SELECT id, zeit_utc, text FROM plan_ereignis WHERE projekt_id = ? AND art = ? AND id > ? AND text LIKE ?"
+                    " ORDER BY id DESC LIMIT 1", (pid, ART, a or 0, '%"schritt": "geteilt"%')).fetchone()
+    try:
+        d = json.loads((r["text"] if r else None) or "{}")
+    except ValueError:
+        return None
+    if not isinstance(d, dict) or d.get("status") != "basis_rot" or not d.get("main"):
+        return None
+    return {"zeit": r["zeit_utc"], "d": d}
+
+
+def basis_rot_min(con, pid):
+    """A2888 (P1877): Rückfallgrenze nach basis_rot in Minuten – Projekteinstellung buendel_basis_rot_min, sonst die Vorgabe."""
+    r = con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (pid,)).fetchone()
+    try:
+        v = int(json.loads((r[0] if r else None) or "{}").get(BASIS_ROT_MIN) or 0)
+    except (ValueError, TypeError, AttributeError):
+        v = 0
+    return v if v > 0 else BASIS_ROT_VORGABE
+
+
+def basis_rot_wartet(con, pid, kand, b, jetzt=None):
+    """A2888 (12.12.: L8191, L8202, L8207 – jeder Versuch drei Gesamtläufe auf unverändert rotem main): nach basis_rot (b aus basis_rot)
+    wartet das Bündel, bis main sich ändert oder unter den Kandidaten `kand` ein Fix für main grün wird (FIX_MAIN im Titel, abgenommen
+    nach dem Abbruch). Rückfall (P1877): spätestens basis_rot_min Minuten nach dem Abbruch ein neuer Versuch – heißt ein Fix anders,
+    wartet das Bündel sonst für immer (main ändert sich nur durch ein Bündel). jetzt: UTC-Zeit (Tests), sonst die Uhr.
+    Rückgabe {"main", "lauf", "zeit", "min", "bis"} = warten, None = anstoßen."""
+    d = b["d"]
+    if _main_sha(con, pid) != d["main"]:
+        return None
+    frist = basis_rot_min(con, pid)
+    bis = db.utc_sek(b["zeit"]) + frist * 60
+    if (db.utc_sek(jetzt) if jetzt else time.time()) >= bis:
+        return None
+    for p in kand:                                                       # Kandidaten (kandidaten): titel, abgenommen = grün seit
+        if FIX_MAIN.search(p.get("titel") or "") and (p.get("abgenommen") or "") >= b["zeit"]:
+            return None
+    laeufe = [x.get("meldung") for x in d.get("laeufe") or [] if isinstance(x, dict) and not x.get("pakete")]
+    m = re.search(r"L(\d+)", laeufe[-1] or "") if laeufe else None
+    return {"main": d["main"], "lauf": int(m.group(1)) if m else d.get("lauf"), "zeit": b["zeit"], "min": frist,
+            "bis": time.strftime("%H:%M", time.localtime(bis))}
+
+
+def basis_rot_melden(con, pid, rot):
+    """A2888: der Lead erfährt das Warten einmal je main-Stand (die Lage buendel_wartet trägt main_rot)."""
+    if con.execute("SELECT 1 FROM plan_ereignis WHERE projekt_id = ? AND art = ? AND text LIKE ? LIMIT 1",
+                   (pid, WARTET, f'%"main_rot": "{rot["main"]}"%')).fetchone():
+        return False
+    _melden(con, pid, f"Bündel wartet: main rot ({rot['main'][:8]}" + (f", L{rot['lauf']}" if rot["lauf"] else "") + ")",
+            f"main {rot['main'][:8]} ist schon ohne Pakete rot" + (f" (Gesamtlauf L{rot['lauf']})" if rot["lauf"] else "") + ".\n"
+            "Das Bündel stößt erst wieder an, wenn main sich ändert oder ein Fix für main grün wird (Titel mit „main rot“ oder"
+            f" „Fix main“) – kein neuer Versuch je neuem grünem Paket. Spätestens um {rot['bis']} (nach {rot['min']} min,"
+            f" Einstellung {BASIS_ROT_MIN}) versucht es das Bündel trotzdem wieder.")
+    return True
+
+
+def wartet_merken(con, pid, bereit, w=None, main_rot=None):
     """A2372 (Lücke L2): eine Runde ohne Anstoß als Ereignis buendel_wartet – nur, wenn sich die Lage seit dem letzten geändert hat (die
     Runde läuft oft). A2456 (A2433 Punkt 5/6): bereit = die Nummern im Sammelstand; ohne den alten Auslöser-Wert n – n = bereit +
     fehlend; „neu“ = das zuletzt bereit gewordene Paket (Herzschlag-Zeile „A… bereit · k von n“); w = wann gebündelt wird."""
@@ -825,7 +905,7 @@ def wartet_merken(con, pid, bereit, w=None):
         alt = {}
     alt = alt if isinstance(alt, dict) else {}
     lage = {"bereit": k, "n": k + len(fehlen), "pakete": ids, "fehlen": fehlen,
-            **({x: w[x] for x in ("wann", "volltest_min", "nacht")} if w else {})}
+            **({x: w[x] for x in ("wann", "volltest_min", "nacht")} if w else {}), **({"main_rot": main_rot} if main_rot else {})}
     if {x: v for x, v in alt.items() if x != "neu"} == lage:
         return False
     neu = [a for a in ids if a not in set(alt.get("pakete") or [])]
@@ -1152,9 +1232,10 @@ class Lauf:
                                   beruehrt=beruehrt(self.repo, r["drin"], self.ziel) if rot["module"] else None)
         for b in t["befunde"]:
             befund(self.con, self.pid, b, "rot", {k: b.get(k) for k in ("agent", "zweig", "kopf", "meldung", "nach")})
+        main = self.git_repo("rev-parse", "main")[1].strip() if t["status"] == buendel_teilen.BASIS_ROT else None   # A2888
         self.schritt("geteilt", schritt="geteilt", status=t["status"], frei=[p["id"] for p in t["frei"]],
                      befunde=[b["aufgabe"] for b in t["befunde"]], wartet=[p["id"] for p in t["wartet"]], laeufe=t["laeufe"], lauf=lid,
-                     zusammen=paare, module=rote)
+                     zusammen=paare, module=rote, **({"main": main} if main else {}))
         if t["status"] == buendel_teilen.GETEILT and t["frei"]:                                  # A2437: Ergebnis der Hälften an den Lead
             raus = ", ".join(f"A{b['aufgabe']}" for b in t["befunde"]) or "keins"
             _melden(self.con, self.pid, f"Bündel geteilt: {raus} raus, Rest live – Hälften nur mit {', '.join(rote) or 'dem ganzen Test'}"[:200],

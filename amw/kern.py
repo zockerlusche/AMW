@@ -449,7 +449,8 @@ def projekt_einstellen(con, pid, von, **werte):
                "fragen_takt_h": (0, 24), "fragen_frist_h": (1, 168),   # A1945 (K10): Fragen gebündelt (0 = sofort), Frist                 # A1966: Prozesse des parallelen Gesamtlaufs (Vorgabe: halbe Kernzahl)
                "warten_agent_min": (5, 1440),                  # A1997: Funkstille beim Warten auf einen Agenten → Lead
                "ruhe_min": (15, 1440),                         # A2160: so lange ohne Aktivität am laufenden Paket, dann Frage an den Agenten
-               "buendel_sofort_min": (0, 600)}                 # A2456: Volltest bis so viele Minuten → tagsüber sofort bündeln (Vorgabe 10)
+               "buendel_sofort_min": (0, 600),                 # A2456: Volltest bis so viele Minuten → tagsüber sofort bündeln (Vorgabe 10)
+               "buendel_basis_rot_min": (10, 1440)}            # A2888: nach basis_rot spätestens so viele Minuten bis zum neuen Versuch (Vorgabe 120)
     with db.schreiben(con):
         e = json.loads(con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (pid,)).fetchone()[0] or "{}")
         alt = dict(e)
