@@ -188,6 +188,19 @@ class Aendern(_Seite):
         self.assertTrue(self.tab.js(f"{self.zeile('KR14')}.open"))
         self.assertTrue(self.tab.js(f"{self.zeile('KR14')}.querySelector('.rl-aendern textarea').getBoundingClientRect().height > 0"))
 
+    def test_langer_wortlaut_ganz_sichtbar_ab_anfang(self):
+        """Bild L8441 (echter Bestand, KR14 mit ~600 Zeichen): das Textfeld war 130 px hoch und zeigte nur das Ende – es wächst mit dem
+        Inhalt (bis zu einer Höchsthöhe) und steht am Anfang."""
+        with db.schreiben(self.con):
+            self.con.execute("UPDATE richtlinie SET text = ? WHERE kennung = 'KR26'", (" ".join(["Ein langer Satz der Regel."] * 30),))
+        self.oeffnen("einstellungen-richtlinien", BEREIT)
+        self.aufklappen("KR26")
+        self.knopf("KR26", "Ändern")
+        ta = f"{self.zeile('KR26')}.querySelector('.rl-aendern textarea')"
+        self.warten(f"{ta} && document.activeElement === {ta}")
+        self.assertEqual(self.tab.js(f"{ta}.scrollTop"), 0)
+        self.assertTrue(self.tab.js(f"{ta}.clientHeight + 2 >= Math.min({ta}.scrollHeight, 500)"), self.tab.js(f"[{ta}.clientHeight, {ta}.scrollHeight]"))
+
     def test_unveraendert_speichert_nicht(self):
         self.oeffnen("einstellungen-richtlinien", BEREIT)
         self.aufklappen("KR14")
