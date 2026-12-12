@@ -293,11 +293,11 @@ usage: amw aufgabe [-h] [--titel TITEL] [--agent AGENT] [--auftrag AUFTRAG]
                    [--nie-gleichzeitig NIE_GLEICHZEITIG]
                    [--gleiche-ressource GLEICHE_RESSOURCE] [--motor {cli,sdk}]
                    [--von VON] [--projekt PROJEKT]
-                   {neu,aendern,liste,zeige,start,blockiert,wartet,fertig,verwerfen,parken,aktiv,keine_prio,pool,kriterium,plan,planfrei,nachtrag,dazwischen,schieben,frueher,spaeter,pruefpunkt,bereit,abnehmen,hinweis}
+                   {neu,aendern,liste,zeige,start,blockiert,wartet,fertig,verwerfen,parken,aktiv,keine_prio,pool,kriterium,plan,planfrei,nachtrag,dazwischen,schieben,frueher,spaeter,pruefpunkt,bereit,abnehmen,hinweis,live-freigeben}
                    [id] [nr]
 
 positional arguments:
-  {neu,aendern,liste,zeige,start,blockiert,wartet,fertig,verwerfen,parken,aktiv,keine_prio,pool,kriterium,plan,planfrei,nachtrag,dazwischen,schieben,frueher,spaeter,pruefpunkt,bereit,abnehmen,hinweis}
+  {neu,aendern,liste,zeige,start,blockiert,wartet,fertig,verwerfen,parken,aktiv,keine_prio,pool,kriterium,plan,planfrei,nachtrag,dazwischen,schieben,frueher,spaeter,pruefpunkt,bereit,abnehmen,hinweis,live-freigeben}
   id
   nr                    kriterium: Nummer des Kriteriums
 
