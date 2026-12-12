@@ -385,7 +385,11 @@ class Disponent(unittest.TestCase):
         aid = self.paket()
         with self.assertRaises(kern.AmwFehler):
             disponent.handstart(self.con, self.pid, aid, "CC1")
-        with self.assertRaises(kern.AmwFehler) as e:                                              # ohne Plätze: Regel 10
+        with self.assertRaises(kern.AmwFehler) as e:                                              # A2851: ohne Arbeitsordner Regel 19
+            disponent.handstart(self.con, self.pid, aid, "TL")
+        self.assertIn("Regel 19", str(e.exception))
+        self.plaetze(0)                                                                           # Arbeitsordner da, keine Plätze: Regel 10
+        with self.assertRaises(kern.AmwFehler) as e:
             disponent.handstart(self.con, self.pid, aid, "TL")
         self.assertIn("Regel 10", str(e.exception))
 

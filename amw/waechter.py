@@ -39,9 +39,11 @@ REGELN = {
     16: "wartet auf ein Paket, mit dem es nacheinander laufen soll",      # A2153: nie gleichzeitig / gleiche Ressource
     17: "ein Headless-Lauf fiel aus (Anmeldung, Netz oder Limit) – keine neuen Starts bis amw waechter weiter",   # A2289
     18: "Festplatte fast voll (rot) – kein neuer Headless-Start",                                       # A2280
+    19: "kein Arbeitsordner für das Projekt – Frage an dich in „Für dich“",                              # A2851
 }
+ARBEITSORDNER = 19
 ARBEITEND = ("laeuft", "abgegeben", "abnahme")   # A1925: zählt für die PC-Grenze (plaetze_pc) – merge_reihe arbeitet nicht mehr
-WARTEN = {2, 4, 7, 8, 9, 11, 14, 15, 16, 17, 18}               # vorübergehend: später erneut prüfen; die anderen: nicht starten, Lead melden
+WARTEN = {2, 4, 7, 8, 9, 11, 14, 15, 16, 17, 18, 19}               # vorübergehend: später erneut prüfen; die anderen: nicht starten, Lead melden
 def limit_grenze(con, pid):
     """A2178 (Marcel 26.11.): die Grenze für Headless ist die Einstellung limit_halt (Vorgabe 95, PC-weit; ein Projekt nur strenger),
     nicht fest 80 %. None = aus (keine Grenze)."""
@@ -273,6 +275,8 @@ def pruefen(con, pid, aid, limit=None):
     f = arbeitspaket.lesen(con, aid)
     if f["art"] != "p":
         return {"ok": False, "regel": None, "grund": "kein Paket der Art p – der Wächter startet nur p", "warten": False}
+    if fehlt := arbeitsordner_fehlt(con, pid):             # A2851: vor Regel 10 – ohne Arbeitsordner gibt es auch keine Plätze
+        return _nein(ARBEITSORDNER, fehlt)
     plaetze = platz.plaetze(con, pid)
     if not plaetze:
         return _nein(10)
@@ -338,6 +342,26 @@ def pruefen(con, pid, aid, limit=None):
             return _nein(2, f"mit A{x['id']} „{(x['titel'] or '')[:60]}“ – "
                             + ("angenommen, aber noch nicht ausgeliefert; startet danach" if x["angenommen"] else "läuft noch"))
     return {"ok": True, "regel": None, "grund": None, "warten": False, "hinweis": hinweis}
+
+
+def arbeitsordner_fehlt(con, pid, fragen=True):
+    """A2851 (Marcel 12.12. 06:20/06:25): Im Projektordner wird das Projekt erstellt, im Arbeitsordner (platz_wurzel) liegt alles
+    Temporäre. Hat das Projekt einen Projektordner, aber keinen Arbeitsordner, startet kein Agent und kein Lauf. Rückgabe: None oder
+    der Grund in einem Satz. fragen: dann steht (höchstens eine offene) Frage an den Menschen in „Für dich“ – nie innerhalb einer
+    Schreib-Transaktion des Aufrufers."""
+    import json
+    r = con.execute("SELECT name, einstellungen FROM projekt WHERE id = ?", (pid,)).fetchone()
+    try:
+        e = json.loads((r["einstellungen"] if r else None) or "{}")
+    except ValueError:
+        return None
+    ordner = str(e.get("ordner") or "").strip()
+    if not ordner or str(e.get("platz_wurzel") or "").strip():
+        return None
+    if fragen and not con.in_transaction:
+        from . import menschfrage
+        menschfrage.arbeitsordner_fragen(con, pid, r["name"], ordner)
+    return f"für {r['name']} ist kein Arbeitsordner festgelegt – die Frage dazu steht in „Für dich“"
 
 
 def _nein(n, zusatz=None):

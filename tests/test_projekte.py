@@ -375,7 +375,7 @@ class NeuesProjekt(ZweiProjekte):
     def test_erster_start_im_neuen_projekt(self):
         """#18115: woher weiß der erste Agent alles – Startsatz, Pflicht-Kontext ohne Leitbild, amw ohne Rückfrage, Tab-Titel."""
         from amw import einrichtung, planung, steuerung
-        self.neu()
+        self.neu(arbeitsordner=os.path.join(self.ordner.name, "Laden-Arbeit"))   # A2851: ohne Arbeitsordner startet kein Agent
         pid = db.projekt_id(self.con, "Laden")
         satz = self.con.execute("SELECT startsatz FROM agent WHERE projekt_id = ? AND kennung = 'CC1'", (pid,)).fetchone()[0]
         self.assertIn("Du bist CC1", satz)

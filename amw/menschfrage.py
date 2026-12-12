@@ -81,7 +81,7 @@ def beantwortet(con, pid, fid, von, option):
     if not d or not rechte.ist_mensch(von):
         return None
     handlung = HANDLUNGEN.get(d.get("art"))
-    return handlung(con, pid, option, d.get("daten") or {}) if handlung else None
+    return handlung(con, pid, option, {**(d.get("daten") or {}), "frage": int(fid)}) if handlung else None   # A2851: mit F-Nummer
 
 
 # --- Teil 1: Tagesgrenze der Planer --------------------------------------------------------------------------------------------
@@ -213,6 +213,59 @@ def _einrichtung(con, pid, option, daten):
     return f"Einrichtung in {ordner}: {', '.join(aenderungen) or 'war schon da'} – {k} um Neustart gebeten"
 
 
+# --- A2851 (Marcel 12.12.): ohne Arbeitsordner kein Start – der Mensch legt ihn fest ---------------------------------------------
+ARBEITSORDNER = "arbeitsordner"
+
+
+def arbeitsordner_fragen(con, pid, projekt, ordner):
+    """Höchstens eine offene Frage je Projekt: A = Vorschlag, B = anderer Ordner (Pfad als Antworttext). Vorschlag nach TH169 Fassung 2
+    (B2987, Marcel 12.12. 06:40): „<Projektordner>-Arbeit“ – gibt es schon „<Projektordner>-work“, wird der übernommen.
+    Rückgabe: F-Nummer oder None (eine Frage ist schon offen)."""
+    import os
+    if offene_frage(con, pid, ARBEITSORDNER):
+        return None
+    stamm = ordner.rstrip("\\/")
+    vorschlag = stamm + "-work" if os.path.isdir(stamm + "-work") else stamm + "-Arbeit"
+    return stellen(con, pid, ARBEITSORDNER, f"Arbeitsordner für {projekt} festlegen",
+                   [("A", f"{vorschlag} (Vorschlag)"), ("B", "Anderer Ordner – den Pfad als Antwort schreiben")],
+                   "A", f"Ohne Arbeitsordner startet für {projekt} kein Agent und kein Lauf. Im Projektordner {ordner} wird nur das Projekt"
+                   " gebaut; alles Temporäre der Agenten liegt im Arbeitsordner.", daten={"vorschlag": vorschlag}, worum=projekt)
+
+
+def _anmerkung(con, pid, fid):
+    r = con.execute("SELECT text FROM wortlaut WHERE projekt_id = ? AND bemerkung LIKE ? ORDER BY id DESC LIMIT 1",
+                    (pid, f"Anmerkung zur Antwort auf F{int(fid)} (%")).fetchone()
+    return (r[0] if r else "").strip()
+
+
+def _arbeitsordner(con, pid, option, daten):
+    """A: der Vorschlag; B: der Pfad aus dem Antworttext bzw. der Anmerkung neben B. Gesetzt über kern.projekt_einstellen (dieselben
+    Prüfungen wie in den Einstellungen); der Ordner wird angelegt."""
+    import os
+    ziel = daten.get("vorschlag") if option == "A" else (daten.get("ordner") or _anmerkung(con, pid, daten.get("frage") or 0))
+    ziel = (ziel or "").strip().strip("\"'")
+    if not ziel:
+        return "Arbeitsordner: kein Pfad angegeben – die Frage kommt beim nächsten Start wieder"
+    try:
+        kern.projekt_einstellen(con, pid, kern.ENTWICKLER, platz_wurzel=ziel)
+        os.makedirs(ziel, exist_ok=True)
+    except (kern.AmwFehler, OSError) as e:
+        return f"Arbeitsordner {ziel} nicht gesetzt: {e} – die Frage kommt beim nächsten Start wieder"
+    return f"Arbeitsordner festgelegt: {ziel}"
+
+
+def _deuten_arbeitsordner(text, daten):
+    """Ein Text, der wie ein vollständiger Pfad aussieht → B mit diesem Ordner; „a“/„ja“/„vorschlag“ → A."""
+    import os
+    import re
+    t = (text or "").strip().strip("\"'")
+    if os.path.isabs(t) or re.match(r"^[A-Za-z]:[\\/]", t):
+        return "B", {**daten, "ordner": t}
+    if re.fullmatch(r"(?i)a|ja|ok|vorschlag|passt", t):
+        return "A", daten
+    return None
+
+
 # --- A2673: eine Ablehnung, die nur der Mensch lösen kann ---------------------------------------------------------------------
 ABLEHNUNG = "ablehnung"
 
@@ -255,7 +308,8 @@ def _leerlauf(con, pid, option, daten):
 
 
 HANDLUNGEN = {PLANER_GRENZE: _planer_grenze, WOCHENLIMIT: _wochenlimit, BILDSCHIRM: _bildschirm, EINRICHTUNG: _einrichtung,
-              ABLEHNUNG: _ablehnung, "leerlauf": _leerlauf, THEMA_STILL: _thema_still, PLAN_JA: _plan_ja}
+              ABLEHNUNG: _ablehnung, "leerlauf": _leerlauf, THEMA_STILL: _thema_still, PLAN_JA: _plan_ja,
+              ARBEITSORDNER: _arbeitsordner}
 
 
 # --- A2710: Text-Antwort des Menschen statt Option -------------------------------------------------------------------------------
@@ -277,7 +331,7 @@ def _deuten_grenze(text, daten):
     return None
 
 
-DEUTEN = {PLANER_GRENZE: _deuten_grenze}
+DEUTEN = {PLANER_GRENZE: _deuten_grenze, ARBEITSORDNER: _deuten_arbeitsordner}
 
 
 def _deuten_option(con, fid, text):

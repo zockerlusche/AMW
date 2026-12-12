@@ -1059,6 +1059,9 @@ def lauf_start(con, pid, agent, beschreibung, rezept=None, schwer=True, schirm=F
     und frist_min bis NEBEN_FRIST_MIN auch; nur Gesamtläufe untereinander und längere schwere Läufe warten auf ihn."""
     if kern.halt_gilt(con, pid, agent):
         raise kern.AmwFehler("HALT gilt – keine Läufe starten")
+    from . import waechter as _waechter                         # (Parameter „waechter“ ist der Warte-Prozess)
+    if fehlt := _waechter.arbeitsordner_fehlt(con, pid):         # A2851: ohne Arbeitsordner kein Lauf
+        raise kern.AmwFehler(f"Kein Lauf: {fehlt}")
     if dauerlauf:                                # A1759: kopflos, ohne KI/GPU/Fenster, feste Grenze
         if not braucht_gb:
             raise kern.AmwFehler("Dauerlauf nur mit --braucht-gb <GB> – das ist seine feste Grenze")

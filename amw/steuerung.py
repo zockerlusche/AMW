@@ -379,6 +379,9 @@ def starten(con, pid, kennung, neu=False, ausfuehren=None):
     """Startet den Agenten im neuen Terminal-Tab. neu=True: frische Sitzung statt Fortsetzen. Rückgabe: Beschreibung.
     Wer startet, prüft der Aufrufer: nur der Mensch am PC (Workbench mit Rückfrage, Befehlszeile --von Entwickler) und die
     Absturz-Überwachung bei eingeschaltetem Auto-Neustart – nie online, nie ein Agent (A1865, B2897)."""
+    from . import waechter
+    if fehlt := waechter.arbeitsordner_fehlt(con, pid):          # A2851: ohne Arbeitsordner startet kein Agent
+        raise kern.AmwFehler(f"{kennung} nicht gestartet: {fehlt}")
     p = profil(con, pid, kennung)
     weise = kern.agent_zeile(con, pid, kennung)["arbeitsweise"] or "terminal"
     if weise != "terminal":                        # Chat und Desktop-App startet der Mensch selbst
