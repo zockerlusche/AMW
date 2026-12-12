@@ -4,6 +4,13 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.247.10 – 12.12.2026 · Gebündelte Pakete
+- **Verbessert:** SKILL.md lesen und prüfen: Format, Lizenz (Apache 2.0, MIT, CC-BY), Skripte
+- **Verbessert:** Fehlende Knöpfe im Projektweg: Ja/Verwerfen zu Meilenstein-Änderungen und „Jetzt starten“
+- **Verbessert:** Die alte Seite „Aufgaben“ ist aufgelöst: die Liste je Agent steht als Filter „Nach Agent“ im Ablauf, Leitbild, Risiken und Plan-Check im Projektweg.
+- **Verbessert:** Testprojekte mit Projektordner bekommen einen Arbeitsordner: Versionsprobe, Veröffentlichung, Agentenstart
+- **Behoben:** Zwei Seitentests an den heutigen Stand (Fix main)
+
 ## 1.247.9 – 12.12.2026 · Gebündelte Pakete
 - **Verbessert:** Geheimnis-Prüfer anschließen: Prüfung C und Schreibwege für Texte
 - **Behoben:** Eine Pause von Hand heißt jetzt „Pause für alles bis HH:MM – Grund“ statt „zweimal abgebrochen“, und neben „Pause“ steht im Leitstand-Kopf der Knopf „Fortsetzen“.
