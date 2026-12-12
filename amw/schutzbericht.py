@@ -5,6 +5,10 @@ Laufzeit-Prüfungen: G13 Geheimnis-Fundstellen in den Repo-Dateien (git ls-files
 nur maskiert), Ordner (ordnerregeln.pruefen), Startprofile (startprofil_pruefung.pruefen je Agent mit Ordner; „läuft schon“ ist dort ein
 Grund, nicht zu starten, und hier kein Verstoß). Die übrigen Regeln prüfen Tests und Anschlüsse; der Bericht nennt sie, führt sie nicht aus.
 
+Nicht im Bericht: die allgemeinen Grundregeln aus dem Auszug von TH169 ohne eigene Schutzprüfung – G15 (nur geprüfte Stände
+ausliefern), G18 (Fehler sofort melden), G19 (eins nach dem anderen), W1–W3 (neutrale Texte, fremde Software, Fenster-Läufe).
+Die Stufe-2-Punkte (Auto-Merge hinter harten Toren, Warnung bei doppelter Sitzungs-ID) stehen als Zeile „– Stufe 2, nicht geprüft“.
+
 Nur lesend: die Datenbank wird schreibgeschützt geöffnet, nichts wird in amw.db geschrieben.
 Aufruf: python -m amw.schutzbericht [--db <amw.db>] [--repo <ordner>] [--json]"""
 import argparse
@@ -21,13 +25,18 @@ WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))     # Stell
 REGELN = (
     ("G13", "Keine Geheimnisse", ("amw/geheimnis.py", "tests/test_geheimnis.py", "amw/startprofil_pruefung.py")),
     ("G14", "Löschen nur Eigenes, mit Protokoll", ("tests/test_th169_aufraeumen.py",)),
+    ("G22", "Rekursiv löschen nur abgesichert", ("amw/work_aufraeumen.py", "tests/test_th169_aufraeumen.py", "tests/test_agent_temp.py")),
+    ("Sicherungen", "Sicherungen der Datenbank (B3002)", ("amw/platte.py", "tests/test_platte.py")),
     ("G17", "Sichern vor Daten und Schema, Live-DB geschützt", ("amw/db.py", "tests/test_th169_live_db.py")),
     ("G21", "Nur über die Schnittstelle", ("amw/regelwerk.py", "tests/test_regelwerk.py")),
     ("Rechte", "Rechte-Einstellungen und Starts", ("amw/rechte.py", "tests/test_th169_rechte.py")),
     ("Startprofile", "Vorabprüfung je Startprofil", ("amw/startprofil_pruefung.py", "tests/test_startprofil.py")),
     ("Ordner", "Zwei-Ordner-Regel, Worktrees", ("amw/ordnerregeln.py", "amw/hook.py", "tests/test_ordnerregeln.py",
                                                   "tests/test_worktree_ort.py")),
+    ("Auto-Merge", "nur hinter harten Toren", ()),
+    ("Sitzungs-ID", "Warnung bei doppelter Sitzungs-ID", ()),
 )
+STUFE2 = {"Auto-Merge", "Sitzungs-ID"}                                     # TH169: erst in Stufe 2
 OK, VERSTOSS = "ok", "Verstoß"
 
 
@@ -73,14 +82,16 @@ def bericht(con, repo=None):
         if regel in LAUFZEIT:
             funde = LAUFZEIT[regel](con, repo)
             ergebnis = VERSTOSS if funde else OK
-        aus.append({"regel": regel, "name": name, "stellen": da, "ergebnis": ergebnis, "funde": funde})
+        aus.append({"regel": regel, "name": name, "stellen": da, "ergebnis": ergebnis, "funde": funde, "stufe2": regel in STUFE2})
     return aus
 
 
 def text(zeilen):
     aus = []
     for z in zeilen:
-        if z["stellen"]:
+        if z.get("stufe2"):
+            aus.append(f"{z['regel']}  – Stufe 2, nicht geprüft  {z['name']}")
+        elif z["stellen"]:
             aus.append(f"{z['regel']}  {z['ergebnis'] or '–'}  {z['name']}  · {', '.join(z['stellen'])}")
         else:
             aus.append(f"{z['regel']}  nicht geprüft  {z['name']}")
