@@ -1098,3 +1098,16 @@ CREATE TRIGGER IF NOT EXISTS richtlinie_fassung_nie_aendern BEFORE UPDATE ON ric
   BEGIN SELECT RAISE(ABORT, 'Richtlinien: eine Fassung im Verlauf wird nie überschrieben – aendern() legt eine neue an'); END;
 CREATE TRIGGER IF NOT EXISTS richtlinie_fassung_nie_loeschen BEFORE DELETE ON richtlinie_fassung
   BEGIN SELECT RAISE(ABORT, 'Richtlinien: eine Fassung im Verlauf wird nie gelöscht'); END;
+
+-- A2874 (TH195 Kern 4): Nachladen eines weiteren Skills ist die Ausnahme – die AMW merkt sich den Hinweis (amw/skill_nachladen.py).
+-- Gemerkte Hinweise werden nie geändert. Schema 41 (migration_41.sql, gleicher Wortlaut).
+CREATE TABLE IF NOT EXISTS skill_nachladen (
+  id            INTEGER PRIMARY KEY,
+  projekt_id    INTEGER NOT NULL REFERENCES projekt(id),
+  agent         TEXT NOT NULL,                       -- wer nachgeladen hat
+  skill         TEXT NOT NULL,                       -- welcher Skill (Name)
+  hinweis       TEXT NOT NULL,                       -- warum die Zuordnung nicht reichte
+  aufgabe_id    INTEGER REFERENCES aufgabe(id),
+  zeit_utc      TEXT NOT NULL,
+  herkunft      TEXT NOT NULL DEFAULT ''
+);

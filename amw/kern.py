@@ -1255,6 +1255,21 @@ def bezuege_erledigen(con):
     return aus
 
 
+def auftrag_mit_skill(con, pid, aufgabe_id, text):
+    """A2874: die Auftragsnachricht an einen Fenster-Agenten trägt den Skill, den die Zuordnung des Projekts für die Tätigkeit
+    (Paketart, paket.pakettyp) liefert (skill_zuordnung.skill_fuer, A2871) – im Inhalt der geltenden Fassung. Ohne Zuordnung bleibt
+    der Text wie er ist. Einen weiteren Skill nachladen ist die Ausnahme; den Hinweis dazu merkt sich die AMW (skill_nachladen)."""
+    try:
+        from . import arbeitspaket, skill_zuordnung
+        s = skill_zuordnung.skill_fuer(con, pid, arbeitspaket.lesen(con, aufgabe_id).get("pakettyp") or "normal")
+    except Exception:                                # noqa: BLE001 – ohne Zuordnung (auch alte Datenbank) geht der Auftrag wie er ist
+        return text
+    if not s or not (s.get("inhalt") or "").strip():
+        return text
+    teil = f"Skill {s['name']} (Fassung {s['fassung']}) für diese Tätigkeit:\n{s['inhalt'].strip()}"
+    return f"{text}\n\n{teil}" if text else teil
+
+
 def _posten(con, pid, von, an, art, kurz, text=None, antwort_auf=None, aufgabe_id=None, bis=None, bezug=None):
     if not con.execute("SELECT 1 FROM nachricht_art WHERE art = ?", (art,)).fetchone():
         erlaubt = ", ".join(r[0] for r in con.execute("SELECT art FROM nachricht_art ORDER BY art"))
@@ -1273,6 +1288,8 @@ def _posten(con, pid, von, an, art, kurz, text=None, antwort_auf=None, aufgabe_i
             r = con.execute("SELECT bezug FROM nachricht WHERE id = ?", (antwort_auf,)).fetchone()
             bezug = r[0] if r else None
     dok = int(bezug[1:]) if bezug and bezug[0] == "D" else None
+    if art == "auftrag" and aufgabe_id and any(n != ENTWICKLER for n in namen):
+        text = auftrag_mit_skill(con, pid, aufgabe_id, text)
     nid = db.einfuegen(con, "nachricht", projekt_id=pid, zeit_utc=db.jetzt(), von=von, art=art, kurz=kurz,
                        text=text, antwort_auf=antwort_auf, aufgabe_id=aufgabe_id, bis=bis, bezug=bezug, dokument_id=dok)
     for n in namen:
@@ -2368,6 +2385,44 @@ KONTEXT_MAX = 9000   # Hook-Grenze 10 000 Zeichen, mit Luft
 WORTLAUT_REGELN = ("G9", "G10")      # A2708: Das Wort des Menschen gilt wörtlich · Nichts nebenbei erfinden – im Pflichtkontext ganz
 
 
+def richtlinien(con, pid):
+    """A2874: die Regeln für den Pflichtkontext – die Arbeitsregeln (KR) aus der Datenbank der Richtlinien (richtlinien_db, A2867),
+    beim Start übernommen, was dort noch fehlt (nur Fehlendes; eine geänderte Fassung bleibt). Projektregeln (PR) stehen nicht in den
+    Richtlinien und kommen weiter aus der Regel-Tabelle. Je Regel: kennung, titel (Kurztitel), text, vorlage (G1 …), stand_utc."""
+    from . import richtlinien_db
+    try:
+        if not con.in_transaction:                  # nie in einer offenen Transaktion des Aufrufers (BEGIN ginge dort nicht)
+            richtlinien_db.importieren(con, pid)
+    except Exception:                               # noqa: BLE001 – der Start geht vor; dann gilt, was in der Datenbank steht
+        pass
+    try:
+        db_kr = {r["kennung"]: r for r in richtlinien_db.liste(con, pid, art=richtlinien_db.KR) if r["projekt_id"] == pid}
+    except Exception:                               # noqa: BLE001 – ohne Richtlinien-Tabelle (alte Datenbank): die Regel-Tabelle
+        db_kr = {}
+    aus = []
+    for g in con.execute("SELECT nr, text, stand_utc, vorlage FROM regel WHERE projekt_id = ? AND ebene = 'arbeit' ORDER BY nr",
+                         (pid,)).fetchall():
+        k = f"KR{g['nr']}"
+        r = db_kr.pop(k, None)
+        if r is not None and (g["stand_utc"] or "") > (r["stand_utc"] or "") and g["text"] != r["text"]:
+            r = None                                # per Beschluss in der Regel-Tabelle geändert (wissen/regelwerk): der jüngere Stand gilt
+        if r is None:                               # noch nicht übernommen (Import ging nicht) oder jünger: der Wortlaut der Regel
+            aus.append({"kennung": k, "titel": richtlinien_db._titel({"titel": None, "text": g["text"]}), "text": g["text"],
+                        "vorlage": (g["vorlage"] or "").split("/")[0], "stand_utc": g["stand_utc"]})
+        else:                                       # Fassung 1 ist der übernommene Wortlaut: geändert ist sie seit der Regel
+            aus.append({"kennung": k, "titel": richtlinien_db._titel(r), "text": r["text"],
+                        "vorlage": (r["quelle"] or "").split("/")[0],
+                        "stand_utc": min(g["stand_utc"] or "", r["stand_utc"] or "") if r["fassung"] == 1 else r["stand_utc"]})
+    for r in db_kr.values():                        # nur in der Datenbank der Richtlinien
+        aus.append({"kennung": r["kennung"], "titel": richtlinien_db._titel(r), "text": r["text"],
+                    "vorlage": (r["quelle"] or "").split("/")[0], "stand_utc": r["stand_utc"]})
+    for r in con.execute("SELECT nr, text, stand_utc, vorlage FROM regel WHERE projekt_id = ? AND ebene = 'projekt' ORDER BY nr",
+                         (pid,)).fetchall():
+        aus.append({"kennung": f"PR{r['nr']}", "titel": richtlinien_db._titel({"titel": None, "text": r["text"]}), "text": r["text"],
+                    "vorlage": (r["vorlage"] or "").split("/")[0], "stand_utc": r["stand_utc"]})
+    return aus
+
+
 def kontext(con, pid, kennung):
     """Text, den der SessionStart-Hook nach Start/Komprimierung einspielt. Erzeugt aus den Daten, nie fest."""
     a = agent_zeile(con, pid, kennung)
@@ -2484,24 +2539,23 @@ def kontext(con, pid, kennung):
             f"#{x['id']} {x['von']} [{x['art']}] {x['kurz'][:80]}" for x in nachr)
             + (" …" if zahl > 8 else "") + " → `amw lesen`")
 
-    regeln = con.execute("SELECT nr, text, stand_utc, ebene, vorlage FROM regel WHERE projekt_id = ? ORDER BY ebene, nr",
-                         (pid,)).fetchall()
+    regeln = richtlinien(con, pid)
     if regeln:
         neu = [r for r in regeln if vorher and r["stand_utc"] > vorher]
-        from . import skills                         # A1956 (TH168 Hebel 7): Kurzregeln – je Regel nur der Titel, ganz bei Bedarf
-        z.append(f"Regeln ({len(regeln)}, ganz: `amw regeln KR<n>`): " + " · ".join(skills.kurzregeln(con, pid))
+        # A1956 (TH168 Hebel 7): Kurzregeln – je Regel nur der Titel, ganz bei Bedarf
+        z.append(f"Regeln ({len(regeln)}, ganz: `amw regeln KR<n>`): " + " · ".join(
+                     f"{r['kennung']} {r['titel']}" + (f" ({r['vorlage']})" if r["vorlage"] else "") for r in regeln)
                  + " · Vor Commit, Push, Release, Löschen, Daten- oder Schemaänderung und Freigabe: die Regel dazu ganz lesen."
                  + " · Prüfwerkzeuge (LSP/Lint): nur NEUE Meldungen in deinen eigenen Bereichen beheben, fremde und alte nicht anfassen."
-                 + (" GEÄNDERT seit deiner letzten Sitzung: " + " | ".join(
-                     f"{'KR' if r['ebene'] == 'arbeit' else 'PR'}{r['nr']}: {r['text']}" for r in neu) if neu else ""))
+                 + (" GEÄNDERT seit deiner letzten Sitzung: " + " | ".join(f"{r['kennung']}: {r['text']}" for r in neu) if neu else ""))
         for r in regeln:                              # A2708 (Marcel 08.12.): nichts dazu erfinden – G9/G10 im Wortlaut des Projekts
-            if (r["vorlage"] or "").split("/")[0] in WORTLAUT_REGELN:
-                z.append(f"{'KR' if r['ebene'] == 'arbeit' else 'PR'}{r['nr']} im Wortlaut: {r['text']}")
+            if r["vorlage"] in WORTLAUT_REGELN:
+                z.append(f"{r['kennung']} im Wortlaut: {r['text']}")
         # Ein Lead, der als Chat arbeitet, wird nicht geweckt – die Takt-Regel aus dem Grund-Regelwerk steht deshalb im Wortlaut da
         if a["rolle"] == "lead" and (a["arbeitsweise"] or "") == "chat":
             for r in regeln:
-                if (r["vorlage"] or "").startswith("W4/"):
-                    z.append(f"Dein Rhythmus (KR{r['nr']}): {r['text']}")
+                if r["vorlage"] == "W4" and r["kennung"].startswith("KR"):
+                    z.append(f"Dein Rhythmus ({r['kennung']}): {r['text']}")
     z.append("Ausführliche Anleitungen: Skills amw-befehle, amw-automatismen, amw-anleitungen, amw-hilfe, amw-fehlerbehebung (Claude Code lädt sie bei Bedarf), sonst `amw <befehl> --help`.")   # A1956
     version = con.execute("SELECT version FROM release WHERE projekt_id = ? AND art = 'version' ORDER BY id DESC LIMIT 1", (pid,)).fetchone()
     from . import buendel_auslieferung
