@@ -559,7 +559,7 @@ def karte(con, pid):
                 "herzschlag": herz, "schritte": schritte, "bahnen": _bahnen(con, pid), "team": team(con, pid, bezug, takt and takt["zeilen"][-1]["zeit"]),
                 "saetze": saetze(con, pid), "takt": takt,
                 "zustand": projektzustand.zustand(con, pid),                                    # A2734: ehrlicher Zustand
-                "statistik": stand.teil(con, pid, "statistik", projektzustand.statistik, "viertel")}   # A2734: im Stand, nicht je Abruf
+                "statistik": stand.teil(con, pid, "statistik", projektzustand.statistik, "viertel") if stand.in_rechnung() else None}   # A2734/A2857: nur im Stand, nie je Abruf
 
 
 # --- A2533 (Marcels Idee, TL #41734/#41739): die Tätigkeit nennt ein fertiges Paket → einmal nachfragen ---------------------------

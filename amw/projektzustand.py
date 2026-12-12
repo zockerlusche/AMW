@@ -42,10 +42,14 @@ def zustand(con, pid):
     if z["laeuft"]:
         return aus
     from . import abschlusslage
-    offen = con.execute("SELECT * FROM bogen WHERE projekt_id = ? AND status IN ('geplant', 'aktiv')", (pid,)).fetchall()
+    offen = con.execute("SELECT b.*, EXISTS (SELECT 1 FROM aufgabe a WHERE a.bogen_id = b.id AND a.status != 'verworfen')"
+                        " AND NOT EXISTS (SELECT 1 FROM aufgabe a WHERE a.bogen_id = b.id AND a.status NOT IN ('fertig', 'verworfen')) AS bereit"
+                        " FROM bogen b WHERE b.projekt_id = ? AND b.status IN ('geplant', 'aktiv')", (pid,)).fetchall()
     if not offen and z["fertig_ms"] and not z["aktiv"] and not z["pool"]:   # fertige Meilensteine sind abgeschlossen (Schritt Abschluss: ohne Lage)
         return {**aus, "art": "erreicht", "abgeschlossen_utc": z["fertig_bis"]}
     for b in offen:                                              # Befund P1759: eine Quelle wie der Schritt Abschluss (TH156 Regel 8)
+        if not b["bereit"]:                                      # A2857: ohne fertige Pakete kann er nicht abnehmbar sein (bereit_zur_abnahme)
+            continue
         lage = abschlusslage.lage(con, pid, b)
         if lage == "abnehmbar" or (lage and abschlusslage.bei_mensch(con, pid, lage)):
             return {**aus, "art": "fertig"}

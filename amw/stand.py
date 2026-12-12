@@ -221,6 +221,11 @@ def zeit_fein() -> bool:
         return True
 
 
+def in_rechnung() -> bool:
+    """A2857: rechnet dieser Faden gerade eine Ansicht des Stands (dann gelten gemerkte Teile – teil())?"""
+    return getattr(_rechnung, "wert", None) is not None and zeit_fein()
+
+
 def teil(con, pid, name: str, f: Callable, takt: str = "fest"):
     """Ein teurer Teil f(con, pid) einer Ansicht, gemerkt über den Minutentakt hinweg (Takt: TAKTE). Die Antwort ist eine eigene
     Kopie (der Aufrufer darf sie verändern). Außerhalb einer Rechnung des Stands oder mit „stand_zeit“ aus: f(con, pid) wie bisher."""
