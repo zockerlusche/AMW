@@ -60,7 +60,11 @@ def work_ordner():
 
 
 def temp_wurzel(con, pid):
-    """Der feste TEMP-Ort eines Projekts: <Work>/<projekt-kurzname>/temp."""
+    """Der feste TEMP-Ort eines Projekts: <Arbeitsordner des Projekts>/temp (A2847, Marcel 12.12.: alles Temporäre im Arbeitsordner);
+    ohne Arbeitsordner wie bisher <Work>/<projekt-kurzname>/temp."""
+    arbeit = kern.arbeitsorte(con, pid)[1]
+    if arbeit:
+        return os.path.join(arbeit, TEMP_ORDNER)
     r = con.execute("SELECT name FROM projekt WHERE id = ?", (pid,)).fetchone()
     return os.path.join(work_ordner(), db.kurzname(r[0] if r else "", f"projekt-{pid}"), TEMP_ORDNER)
 

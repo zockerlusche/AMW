@@ -68,8 +68,8 @@ class Grund(unittest.TestCase):
         mock.patch.object(laufdienst, "PRUEF_S", 0.2).start()
         self.addCleanup(mock.patch.stopall)
 
-    def wurzel(self):
-        return os.path.join(self.work, "mein-spiel", "temp")
+    def wurzel(self):                                   # A2847: alles Temporäre im Arbeitsordner des Projekts (platz_wurzel)
+        return os.path.join(self.plaetze, "temp")
 
     def an(self, lid, env=None):
         env, ordner = laufdienst.temp_an(self.con, self.pid, lid, env)
@@ -85,6 +85,8 @@ class Laufordner(Grund):
         self.assertEqual((env["TEMP"], env["TMP"], env["TMPDIR"], env["PATH"]), (ordner, ordner, ordner, "x"))
 
     def test_fester_ort_im_work_verzeichnis_neben_der_amw(self):
+        with db.schreiben(self.con):                    # ohne Arbeitsordner: wie bisher unter dem Work-Verzeichnis
+            self.con.execute("UPDATE projekt SET einstellungen = '{}', pfad_arbeit = NULL WHERE id = ?", (self.pid,))
         with mock.patch.dict(os.environ, {"AMW_WORK": "", "AMW_DB": os.path.join("F:\\", "amw", "daten", "amw.db")}):
             self.assertEqual(laufdienst.work_ordner(), os.path.join("F:\\", "amw-work"))
             self.assertEqual(laufdienst.temp_wurzel(self.con, self.pid), os.path.join("F:\\", "amw-work", "mein-spiel", "temp"))

@@ -368,18 +368,12 @@ def projekt_ordner(con, pid):
 
 
 def arbeitsorte(con, pid):
-    """A2847 (Marcel 12.12.): (Projektordner, Arbeitsordner) aus den Einstellungen der AMW – Projektordner: Einstellung „ordner“, sonst
-    pfad_repo; Arbeitsordner: platz_wurzel, sonst pfad_arbeit. Fehlendes ist None."""
-    r = con.execute("SELECT pfad_repo, pfad_arbeit, einstellungen FROM projekt WHERE id = ?", (pid,)).fetchone()
-    if not r:
-        return None, None
-    try:
-        e = json.loads(r["einstellungen"] or "{}")
-    except ValueError:
-        e = {}
-    projekt = str(e.get("ordner") or r["pfad_repo"] or "").strip() or None
-    arbeit = str(e.get("platz_wurzel") or r["pfad_arbeit"] or "").strip() or None
-    return projekt, arbeit
+    """A2847 (Marcel 12.12.): (Projektordner, Arbeitsordner) aus den Einstellungen der AMW – eine Quelle mit den Ordnerregeln
+    (ordnerregeln.projekte/work: Projektordner = Einstellung „ordner“, sonst pfad_repo; Arbeitsordner = platz_wurzel, sonst
+    pfad_arbeit). Fehlendes ist None."""
+    from . import ordnerregeln
+    p = next((x for x in ordnerregeln.projekte(con) if x["id"] == pid), None)
+    return (p["ordner"], ordnerregeln.work(p)) if p else (None, None)
 
 
 def arbeitsorte_satz(con, pid, temp=None):

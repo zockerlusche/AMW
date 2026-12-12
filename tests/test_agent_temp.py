@@ -35,10 +35,10 @@ class AgentTemp(unittest.TestCase):
         with db.schreiben(self.con):                 # A2847: der Satz nennt den Temp-Ordner im Arbeitsordner des Projekts
             self.con.execute("UPDATE projekt SET einstellungen = ? WHERE id = ?", ('{"platz_wurzel": "%s"}' % self.work.replace("\\", "\\\\"), self.pid))
         text = kern.kontext(self.con, self.pid, "CC1")
-        self.assertIn(f"Dein Temp-Ordner darin: {self.soll}", text)
+        self.assertIn(f"Dein Temp-Ordner darin: {os.path.join(self.work, 'temp', 'agenten', 'cc1')}", text)
         self.assertIn("nie daneben oder unter einer Laufwerkswurzel", text)
         self.assertIn("git worktree remove --force", text)
-        self.assertTrue(os.path.isfile(os.path.join(self.soll, laufdienst.AGENT_MARKE)))
+        self.assertTrue(os.path.isfile(os.path.join(self.work, "temp", "agenten", "cc1", laufdienst.AGENT_MARKE)))
         self.assertNotEqual(os.path.splitdrive(self.soll)[1].strip("\/").count(os.sep), 0)    # nie direkt unter der Wurzel
 
     def test_aufraeumen_nur_ohne_aktive_sitzung_und_nur_mit_marke(self):
