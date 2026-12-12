@@ -13,9 +13,10 @@ from tests.sdk_attrappe import claude_agent_sdk as attrappe
 from tests import test_sdk_motor as motor
 
 
-class Puffer(motor.EchterWeg):
-    test_laeuft_wie_claude_p = None                                                       # die geerbten Tests laufen in test_sdk_motor
-    test_fehler_endet_mit_result_und_rc_1 = None
+class Puffer(unittest.TestCase):
+    p: dict
+    setUp = motor.EchterWeg.setUp                                                         # derselbe echte Weg wie in test_sdk_motor
+    laufen = motor.EchterWeg.laufen
 
     def test_grenze_gesetzt_und_gross_genug(self):
         m = motor.starter_modul()
