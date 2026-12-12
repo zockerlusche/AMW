@@ -93,7 +93,8 @@ class Postfach(Daten, Rundgang):
         self.tab.js("try { localStorage.clear() } catch (e) {}")
         self.oeffnen("nachrichten", "document.querySelector('.nr-eintrag')")
         txt = self.tab.js("document.querySelector('#inhalt').innerText")
-        self.assertIn("Frage an dich offen", txt)                                                 # Hinweis statt Fragen im Postfach
+        self.assertRegex(txt, r"(1 Frage|\d+ Fragen) an dich offen")                               # Hinweis statt Fragen im Postfach;
+        #                                                                                              seit A2725 zählt auch die Mockup-Abnahme
         self.assertFalse(self.tab.js("[...document.querySelectorAll('.nr-reiter button')].some(b => /Fragen/.test(b.textContent))"))
         self.assertTrue(self.tab.js("!!document.querySelector('.nr-eintrag.system .nr-sym')"))   # ⚙ Meldung der Workbench
         offen = self.tab.js("document.querySelectorAll('.nr-wahl').length")

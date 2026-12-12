@@ -152,7 +152,7 @@ class Fenster(Lage, Rundgang):
         zeile = f"document.querySelector('.pjw-zurueckgestellt[open] .pjw-zg-zeile.gesucht[data-ding=\"A{self.a}\"]')"
         self.warten(zeile, 10)
         self.assertFalse(self.tab.js(f"!!document.querySelector('.pjw-zg-zeile[data-ding=\"A{self.b}\"]')"))   # das andere ist nicht geparkt
-        self.tab.js(f"{zeile}.querySelector('a.verweis').click()")
+        self.tab.js(f"{zeile}.querySelector('a.verweis:not(.nr)').click()")      # der Titel – seit A2733 sind die Nummern im Pfad eigene Links
         self.warten("document.querySelector('#pjw-fenster [data-eg=fortsetzen]')")
         self.tippen("#pjw-fenster [data-eg=fortsetzen]")
         self.warten(f"!document.querySelector('.pjw-zg-zeile[data-ding=\"A{self.a}\"]')")
