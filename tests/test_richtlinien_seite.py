@@ -1,8 +1,8 @@
 """Paket 2877 (TH195 Punkt 15, Mockup D3861 abgenommen in F5617): Einstellungen › Richtlinien – alle Richtlinien aus der Tabelle von
 Paket 2867 lesbar (drei Reiter: dieses Projekt, Vorlage für neue Projekte, Auftrag ohne Fenster), mit Fassung und Verlauf; der Mensch
 ändert am PC – das legt eine neue Fassung an (die alte bleibt) und dazu einen Beschluss (KR9, Lead #47295). Online nur lesen („Nur am
-PC änderbar“): der Weg zum Ändern liegt nur in der Workbench am PC, nicht im Abgleich. Agenten ohne Fenster bekommen die Richtlinien schon aus dieser Liste
-(A2873), Agenten mit Fenster bis A2874 noch aus dem bisherigen Stand – das sagt der Hinweis auf der Karte (P1932)."""
+PC änderbar“): der Weg zum Ändern liegt nur in der Workbench am PC, nicht im Abgleich. Seit A2873 (ohne Fenster) und A2874 (mit Fenster)
+bekommen alle Agenten die Richtlinien aus dieser Liste – der frühere Hinweis „Teils wirksam“ auf der Karte ist weg (A2900)."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import json
 import unittest
@@ -93,6 +93,13 @@ class Daten(LeereDb):
         self.assertEqual(rl.lesen(self.con, "KR14", self.pid)["fassung"], 1)   # type: ignore[index]
         self.assertEqual(self.beschluesse(), [])
 
+    def test_kein_text_fuer_den_alten_hinweis(self):
+        """A2900: der Hinweis „Teils wirksam“ ist mit A2874 überholt – sein Text steht in keiner Sprache mehr."""
+        import os
+        for sprache in ("de", "en"):
+            with open(os.path.join(os.path.dirname(workbench.__file__), "workbench", "texte", f"{sprache}.json"), encoding="utf-8") as f:
+                self.assertNotIn("rl_noch_nicht", json.load(f), sprache)
+
     def test_online_kein_weg(self):
         """Der Weg liegt nur in der Workbench am PC – über den Abgleich (Online-Seite) kommt er nicht an."""
         with self.assertRaises((aktionen.Ungueltig, LookupError, kern.AmwFehler)):
@@ -122,13 +129,13 @@ class _Seite(Rundgang):
 
 
 class Lesen(_Seite):
-    def test_reiter_mit_zahlen_und_hinweis(self):
+    def test_reiter_mit_zahlen_ohne_hinweis(self):
         self.oeffnen("einstellungen-richtlinien", BEREIT)
         self.assertEqual(self.tab.js(f"[...document.querySelectorAll('{KARTE} .reiter button')].map(b => b.textContent)"),
                          ["Dieses Projekt 3", f"Vorlage für neue Projekte {len(regelwerk.vorlage('de')['regeln'])}", "Auftrag ohne Fenster 2"])
         karte = self.tab.js(f"document.querySelector('{KARTE} .karte').textContent")
-        self.assertIn("Agenten ohne Fenster bekommen ihre Regeln schon aus dieser Liste", karte)   # P1932: seit A2873 teils wirksam
-        self.assertNotIn("Noch nicht wirksam", karte)
+        for alt in ("Teils wirksam", "Noch nicht wirksam", "bisherigen Stand"):   # A2900: seit A2874 wirkt die Liste für alle Agenten
+            self.assertNotIn(alt, karte)
         self.assertNotIn("null", karte)                                   # Bild L8413: am PC stand „null“ statt des Online-Hinweises
         self.assertEqual(self.tab.js(f"[...document.querySelectorAll('{KARTE} .rl-kennung')].map(x => x.textContent)"), ["KR1", "KR14", "KR26"])
 
