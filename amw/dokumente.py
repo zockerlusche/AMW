@@ -557,14 +557,15 @@ MOCKUP_ABNAHME = "mockup_abnahme"     # plan_ereignis je Frage: text „F<frage>
 ABNEHMEN, AENDERN = "A", "B"
 
 
-def _abnahme_fragen(con, pid, did):
-    """Offene Abnahme-Fragen zu einem Mockup: [(frage, fassung)]."""
+def _abnahme_fragen(con, pid, did, status=("offen",)):
+    """Abnahme-Fragen zu einem Mockup mit einem der Status (Vorgabe: nur offene): [(frage, fassung)]."""
     aus = []
     for (t,) in con.execute("SELECT text FROM plan_ereignis WHERE projekt_id = ? AND art = ? AND text LIKE ?",
                             (pid, MOCKUP_ABNAHME, f"F%|D{int(did)}|%")):
         f, _, nr = t.split("|")
         fid = int(f[1:])
-        if con.execute("SELECT 1 FROM frage WHERE id = ? AND status = 'offen'", (fid,)).fetchone():
+        r = con.execute("SELECT status FROM frage WHERE id = ?", (fid,)).fetchone()
+        if r and r["status"] in status:
             aus.append((fid, int(nr)))
     return aus
 
@@ -597,9 +598,9 @@ def mockup_vorlegen(con, pid, did=None, aid=None):
         if not a or a["status"] in ("fertig", "verworfen"):
             continue
         nr = con.execute("SELECT max(nr) FROM dokument_version WHERE dokument_id = ?", (d["id"],)).fetchone()[0]
+        if any(v == nr for _, v in _abnahme_fragen(con, pid, d["id"], ("offen", "beantwortet"))):
+            continue                                  # A2898 (F5619/F5620): schon gefragt – offen oder beantwortet; erst eine neue Fassung fragt neu
         offen = _abnahme_fragen(con, pid, d["id"])
-        if any(v == nr for _, v in offen):
-            continue
         andere = con.execute("SELECT id, kurz FROM frage WHERE projekt_id = ? AND aufgabe_id = ? AND an = 'entwickler'"
                              " AND status = 'offen' AND von <> 'AMW' ORDER BY id", (pid, a["id"])).fetchall()
         grund = (f"{a['agent'] or 'Der Agent'} wartet auf deine Abnahme von D{d['id']} (Fassung {nr}). Abnehmen: er baut so weiter."
