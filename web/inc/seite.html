@@ -12681,7 +12681,12 @@ function richtlinienKarte(d) {
     if (z.aendern === x.kennung && !API) innen.append(aendernForm(x));
     else innen.append(el("div", { class: "rl-knoepfe" },
       API ? null : el("button", { class: "klein-knopf", type: "button", onclick: () => { z.aendern = x.kennung; z.offen.add(x.kennung); neu();
-        setTimeout(() => karte.querySelector(`.rl-zeile[data-k="${x.kennung}"] textarea`)?.focus(), 0); } }, t("rl_aendern")),
+        setTimeout(() => {          /* Bild L8441: langer Wortlaut – das Feld wächst mit (bis 500 px) und steht am Anfang, nicht am Ende */
+          const ta = karte.querySelector(`.rl-zeile[data-k="${x.kennung}"] textarea`);
+          if (!ta) return;
+          ta.style.height = Math.min(ta.scrollHeight + 4, 500) + "px";
+          ta.focus({ preventScroll: true }); ta.setSelectionRange(0, 0); ta.scrollTop = 0;
+        }, 0); } }, t("rl_aendern")),
       el("button", { class: "klein-knopf", type: "button", "aria-expanded": z.verlauf.has(x.kennung) ? "true" : "false",
         onclick: () => { z.verlauf.has(x.kennung) ? z.verlauf.delete(x.kennung) : z.verlauf.add(x.kennung); z.offen.add(x.kennung); neu(); } },
         n === 1 ? t("rl_verlauf1") : t("rl_verlauf", { n }))));
