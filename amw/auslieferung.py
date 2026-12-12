@@ -80,6 +80,11 @@ class Stopp(kern.AmwFehler):
     """Die Kette hält an – mit Schritt und Grund."""
 
 
+class PLaufend(Stopp):
+    """A2895: die Kette hält an, weil p-Pakete noch laufen – nichts ist kaputt, der Stand bleibt geprüft. Das Bündel der AMW stellt
+    ihn zurück und liefert ihn ohne neuen Gesamtlauf aus, sobald keine p-Pakete mehr laufen."""
+
+
 def _laufen(befehl, ordner, frist=600):
     """(rc, Ausgabe) eines externen Befehls; nie interaktiv."""
     try:
@@ -123,11 +128,11 @@ class Kette:
             self.stopp(schritt, f"git {' '.join(args)}: {aus[-300:]}")
         return aus
 
-    def stopp(self, schritt, grund):
+    def stopp(self, schritt, grund, art=Stopp):
         fertig = ", ".join(self.erledigt) or "noch nichts"
         wartung = (" – der Wartungsmodus bleibt an (keine neuen p-Starts); aufheben: amw waechter weiter"
                    if getattr(self, "wartung_an", False) else "")
-        raise Stopp(f"Stopp bei „{schritt}“: {grund} – erledigt: {fertig}{wartung}")
+        raise art(f"Stopp bei „{schritt}“: {grund} – erledigt: {fertig}{wartung}")
 
     def schritt(self, name):
         self.erledigt.append(name)
@@ -583,7 +588,7 @@ class Kette:
             fertig, rest = waechter.vor_auslieferung(self.con, **({"frist_s": 0} if self.von == "AMW" else {}))
             if not fertig:
                 self.stopp("Wartungsmodus", "p-Pakete laufen noch: " + ", ".join(f"A{x}" for x in rest)
-                           + " – später erneut ausliefern")
+                           + " – später erneut ausliefern", art=PLaufend)            # A2895: der Stand bleibt geprüft
             self.schritt("Wartungsmodus – keine p-Pakete mehr laufend")
         from . import dokumente
         ziel = db.sichern(None)

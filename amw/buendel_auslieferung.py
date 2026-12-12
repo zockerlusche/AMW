@@ -55,6 +55,7 @@ NACHT, NACHT_VORGABE, NACHT_FENSTER_H, FIX = "buendel_nacht", "02:00", 4, "buend
 SOFORT, SOFORT_SCHWELLE, SOFORT_VORGABE, SOFORT_LAEUFE = "sofort", "buendel_sofort_min", 10, 5   # A2456: kurzer Volltest → sofort
 LIVE = "live"                                 # A2467 (B3010 Punkt 1): grün → sofort live, Kurztest als Beleg, kein Nacht-Bündel
 BEREIT = "bereit"                             # A2455: Anstoß wegen eines hängenden „bereit“-Bündels (ausliefern oder auflösen + neu)
+ZURUECK = "zurueckgestellt"                   # A2895: grün, aber die Kette hielt nur wegen laufender p-Pakete an
 VON_HAND = ("Bündel von Hand nur der Mensch – sonst bündelt die AMW nachts mit Volltest (buendel_nacht) oder als Fix mit"
             " amw freigabe fix A… (B2993)")
 BUENDEL_GRUND = "stapel:buendel"              # A2124: GRÜN im Bündelbetrieb – die Aufgabe wartet still auf das Bündel
@@ -603,7 +604,7 @@ def runde(con, jetzt=None, starten=None):
         if kern.projekt_wahl(con, pid, SCHALTER) != "an" or hindernis(con, pid):
             continue
         h = haengendes_bereit(con, pid)                                  # A2455: ein grünes „bereit“-Bündel hängt nie – gleich jetzt
-        if h:
+        if h and not h["zurueckgestellt"]:                               # A2895: zurückgestellt (p-Pakete liefen) – unten, nach p_laufend
             text = (f"Bündel {h['version']} lag bereit – " + ("ausliefern (main unverändert)" if h["ff"] else "main bewegt: auflösen, neu bündeln"))
             anstossen(con, pid, "AMW", text, starten, stufe=BEREIT)
             aus.append(f"P{pid}: Bündel angestoßen – {text}")
@@ -629,7 +630,12 @@ def runde(con, jetzt=None, starten=None):
             continue
         if amw:
             waechter.live_wartet_aus()
-        b = basis_rot(con, pid)                                          # A2888: main selbst rot – nicht die Schuld der Pakete:
+        if h and h["ff"] and sorted(h["drin"]) == sorted(bereit):        # A2895: derselbe grüne Stand – kein neuer Gesamtlauf
+            text = f"Bündel {h['version']} lag zurückgestellt (Gesamtlauf L{h['lauf']} grün) – ausliefern ohne neuen Gesamtlauf"
+            anstossen(con, pid, "AMW", text, starten, stufe=BEREIT)
+            aus.append(f"P{pid}: Bündel angestoßen – {text}")
+            continue
+        b = basis_rot(con, pid)                                        # A2888: main selbst rot – nicht die Schuld der Pakete:
         rot = basis_rot_wartet(con, pid, kand, b, jetzt) if b else None         # erst neu bei neuem main oder grünem Fix, dann auch dieselben
         if rot:
             basis_rot_melden(con, pid, rot)
@@ -683,7 +689,7 @@ def wann(con, pid):
 
 def sofort_versucht(con, pid, bereit):
     """A2456: der letzte Anstoß war ein Sofort-Bündel mit genau diesen Paketen und hat nichts ausgeliefert (Konflikt, Abbruch,
-    rot) – dann nicht immer wieder: erst ein neues Paket oder die Nacht."""
+    rot) – dann nicht immer wieder: erst ein neues Paket oder die Nacht. A2895: zurückgestellt (nur p-Pakete liefen) ist kein Fehlschlag."""
     r = con.execute("SELECT id, text FROM plan_ereignis WHERE projekt_id = ? AND art = ? AND text LIKE ? ORDER BY id DESC LIMIT 1",
                     (pid, ART, '%"schritt": "angestossen"%')).fetchone()
     try:
@@ -692,8 +698,8 @@ def sofort_versucht(con, pid, bereit):
         return False
     if d.get("art") not in (SOFORT, LIVE) or sorted(d.get("pakete") or []) != sorted(bereit):
         return False
-    return not con.execute("SELECT 1 FROM plan_ereignis WHERE projekt_id = ? AND art = ? AND id > ? AND text LIKE ? LIMIT 1",
-                           (pid, ART, r["id"], '%"schritt": "ausgeliefert"%')).fetchone()
+    return not con.execute("SELECT 1 FROM plan_ereignis WHERE projekt_id = ? AND art = ? AND id > ? AND (text LIKE ? OR text LIKE ?) LIMIT 1",
+                           (pid, ART, r["id"], '%"schritt": "ausgeliefert"%', f'%"schritt": "{ZURUECK}"%')).fetchone()
 
 
 def nacht_faellig(con, pid, jetzt):
@@ -1153,12 +1159,28 @@ class Lauf:
             self.wackler_melden(stand, lid, "bereit")
             return "bereit"
         self.freigeben(stand, lid, kurz)
-        self.kette(self.zweig, lid)
+        self.liefern(stand["version"], stand["sha"], stand["aufgaben"], lid)
         self.schritt(f"ausgeliefert {stand['version']}", schritt="ausgeliefert", zweig=self.zweig, version=stand["version"], lauf=lid,
                      aufgaben=stand["aufgaben"], **({"kurztest": list(kurz)} if kurz else {}))
         if lid:
             self.wackler_melden(stand, lid, "ausgeliefert")
         return "ausgeliefert"
+
+    def liefern(self, version, sha, aufgaben, lid):
+        """Die Kette. A2895 (#47213, #47223): hält sie nur an, weil p-Pakete laufen, bleibt der Stand mit seinem grünen Gesamtlauf
+        zurückgestellt – die Runde liefert genau ihn aus, sobald keine mehr laufen (gleiche Pakete, main unverändert), ohne neuen Lauf.
+        Ohne Gesamtlauf (Kurztest-Beleg) gibt es nichts zu bewahren: Abbruch wie bisher."""
+        from . import auslieferung
+        try:
+            self.kette(self.zweig, lid)
+        except auslieferung.PLaufend as x:
+            if not lid:
+                raise
+            _ereignis(self.con, self.pid, ART, schritt=ZURUECK, zweig=self.zweig, version=version, sha=sha, lauf=lid, aufgaben=list(aufgaben),
+                      grund=str(x)[:300])                       # ohne _zwischendurch: der Wartungsmodus der Kette ist noch an
+            self.erledigt.append(f"zurückgestellt {version}")
+            raise Abbruch(f"Bündel {version} zurückgestellt, Gesamtlauf L{lid} grün auf {sha[:8]} bleibt – die nächste Runde liefert ohne"
+                          f" neuen Gesamtlauf aus, sobald keine p-Pakete mehr laufen ({str(x)[:200]})") from x
 
     def bereit_ausliefern(self, alt):
         """A2455: ein grünes „bereit“-Bündel, main unverändert – ohne neuen Gesamtlauf freigeben und ausliefern wie nach Grün."""
@@ -1170,7 +1192,7 @@ class Lauf:
         self.schritt(f"bereit {alt['version']} wird ausgeliefert", schritt="bereit_ausliefern", zweig=self.zweig, version=alt["version"],
                      lauf=alt["lauf"])
         self.freigeben(stand, alt["lauf"])
-        self.kette(self.zweig, alt["lauf"])
+        self.liefern(alt["version"], alt["sha"], alt["drin"], alt["lauf"])
         self.schritt(f"ausgeliefert {alt['version']}", schritt="ausgeliefert", zweig=self.zweig, version=alt["version"], lauf=alt["lauf"],
                      aufgaben=alt["drin"])
         return "ausgeliefert"
@@ -1264,9 +1286,10 @@ class Lauf:
             self.aufloesen(aelter, "ein jüngeres liegt bereit")
         if haengend:                                                                    # das jüngste ausgeliefert, sonst neu
             alt = haengend[0]
-            if alt["ff"] and alt["lauf"] and alt["drin"]:
+            gleich = not alt["zurueckgestellt"] or self.stufe == BEREIT                 # A2895: zurückgestellt – nur der Anstoß „bereit“
+            if alt["ff"] and alt["lauf"] and alt["drin"] and gleich:                     # (gleiche Pakete); sonst neu mit Gesamtlauf
                 return self.bereit_ausliefern(alt)
-            self.aufloesen(alt, "main bewegt")
+            self.aufloesen(alt, "main bewegt" if not alt["ff"] else "andere Pakete")
         r, _ = self.zusammensetzen(nur=self.fix or self.pakete)
         if not r["drin"]:
             self.schritt("nichts", schritt="nichts", raus=[{"id": p["id"], "grund": p["grund"]} for p in r["raus"]])
@@ -1349,8 +1372,9 @@ def haengende_bereit(con, pid):
     if not repo:
         return []
     erledigt, aus = set(), []
-    for r in con.execute("SELECT text FROM plan_ereignis WHERE projekt_id = ? AND art = ? AND (text LIKE ? OR text LIKE ? OR text LIKE ?)"
-                         " ORDER BY id DESC LIMIT 200", (pid, ART, '%"schritt": "bereit"%', '%"schritt": "ausgeliefert"%', '%"schritt": "aufgeloest"%')):
+    for r in con.execute("SELECT text FROM plan_ereignis WHERE projekt_id = ? AND art = ? AND (text LIKE ? OR text LIKE ? OR text LIKE ? OR text LIKE ?)"
+                         " ORDER BY id DESC LIMIT 200", (pid, ART, '%"schritt": "bereit"%', '%"schritt": "ausgeliefert"%', '%"schritt": "aufgeloest"%',
+                                                         f'%"schritt": "{ZURUECK}"%')):
         try:
             d = json.loads(r["text"] or "{}")
         except ValueError:
@@ -1359,7 +1383,7 @@ def haengende_bereit(con, pid):
         if not zweig or zweig in erledigt:
             continue
         erledigt.add(zweig)                                                        # jüngstes Ereignis je Zweig zählt
-        if d.get("schritt") != "bereit":
+        if d.get("schritt") not in ("bereit", ZURUECK):
             continue
         try:
             v = buendel._vermerk(con, pid, zweig)
@@ -1373,7 +1397,8 @@ def haengende_bereit(con, pid):
             ff = git("merge-base", "--is-ancestor", "main", v["sha"])[0] == 0
         except Exception:                                                          # noqa: BLE001 – ohne Repo/Vermerk: hängt nicht
             continue
-        aus.append({"zweig": zweig, "version": version, "sha": v["sha"], "drin": list(v.get("drin") or []), "lauf": d.get("lauf"), "ff": ff})
+        aus.append({"zweig": zweig, "version": version, "sha": v["sha"], "drin": list(v.get("drin") or []), "lauf": d.get("lauf"), "ff": ff,
+                    "zurueckgestellt": d.get("schritt") == ZURUECK})
     return aus
 
 
