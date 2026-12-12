@@ -99,7 +99,8 @@ class Seite(Wiederholt, Grund):
         self.warten("document.querySelectorAll('.dk-karte').length === 1")
         self.assertEqual(self.titel(), ["Zebra"])
         self.assertEqual(self.tab.js("document.querySelector('.kopf .kopf-aktion')?.textContent"), "Hochladen")   # oben, immer gleich
-        self.oeffnen("planung", "document.querySelector('.kopf .kopf-aktion')?.textContent === 'Neuer Meilenstein'")   # nicht der Knopf der alten Sicht
+        self.oeffnen("planung", "document.querySelector('#inhalt .pl-wege')")   # A2863: „Neuer Meilenstein“ steht im Projektweg › Grobplanung
+        self.assertIsNone(self.tab.js("document.querySelector('.kopf .kopf-aktion')?.textContent || null"))
 
     def test_dialog_enter_schickt_ab_und_hat_ein_kreuz(self):
         self.oeffnen("start", "typeof nachrichtDialog === 'function' && document.querySelector('#team [data-k]')")

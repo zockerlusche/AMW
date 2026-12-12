@@ -346,7 +346,7 @@ class PlanungWartet(Grund):
         with db.schreiben(self.con):
             self.con.execute("UPDATE spezifikation SET status = 'vorgelegt' WHERE bogen_id = ? AND teil = 'anforderungen'", (b,))
         e, = self.art("plan")
-        self.assertEqual((e["id"], e["titel"], e["was"], e["ziel"]), ("M19-anforderungen", "Anmelden", "freigeben", {"sicht": "planung", "nr": b, "teil": "anforderungen"}))
+        self.assertEqual((e["id"], e["titel"], e["was"], e["ziel"]), ("M19-anforderungen", "Anmelden", "freigeben", {"sicht": "projektweg", "schritt": "fein", "nr": b}))   # A2863: Freigabe im Projektweg
         self.regel(spec_frei="lead")
         self.assertEqual(self.alle(), [])
 
