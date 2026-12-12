@@ -41,7 +41,12 @@ def beschluss_neu(con, pid, von, stichwort, regel, quelle, thema=None, zeit_utc=
     _nur_lead(con, pid, von, "Beschlüsse anlegen", co=True)
     if not (stichwort or "").strip() or not (regel or "").strip() or not (quelle or "").strip():
         raise kern.AmwFehler("beschluss neu braucht --stichwort, --text und --quelle")
-    from . import themen
+    from . import geheimnis, themen
+    funde = [f for ort, t in (("Stichwort", stichwort), ("Regel", regel), ("Quelle", quelle),
+                              ("Wortlaut", (wortlaut_neu or ("",))[0])) for f in geheimnis.pruefen(t or "", ort)]
+    if funde:                                          # A2832 (G13): kein Geheimnis in einem Beschluss
+        raise kern.AmwFehler("Der Beschluss enthält etwas, das wie ein Schlüssel oder Zugangsdaten aussieht – nicht angelegt: "
+                             + geheimnis.kurz(funde))
     thema = themen.zum_beschluss(con, pid, von, thema, neues_thema)
     if wortlaut_neu and not (wortlaut_neu[0] or "").strip():
         raise kern.AmwFehler("--wortlaut-text ist leer")

@@ -98,8 +98,10 @@ def _pruefen(roh, endung):
             roh = mp4.schnellstart(roh)
     suchtext = _suchtext(roh, endung)
     probe = roh.decode("utf-8", errors="replace") if endung in (".md", ".txt", ".html", ".htm", ".svg") else suchtext
-    if probe and GEHEIM.search(probe):                  # Rohtext: auch Skripte im Mockup
-        raise kern.AmwFehler("Die Datei enthält etwas, das wie ein Schlüssel oder Zugangsdaten aussieht – nicht abgelegt")
+    from . import geheimnis                             # A2832: der Geheimnis-Prüfer (G13); Rohtext: auch Skripte im Mockup
+    if probe and (funde := geheimnis.pruefen(probe, "Datei")):
+        raise kern.AmwFehler("Die Datei enthält etwas, das wie ein Schlüssel oder Zugangsdaten aussieht – nicht abgelegt: "
+                             + geheimnis.kurz(funde))
     return roh, endung, suchtext
 
 

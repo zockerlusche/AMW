@@ -35,7 +35,7 @@ class Berichtigen(Grund):
         with self.assertRaisesRegex(aktionen.Ungueltig, "Inzwischen gibt es v3"):
             aktionen.ausfuehren(self.con, self.pid, "/api/dokument/text", {"id": did, "basis": 2, "text": "mein Text"})
         for daten, fehler in (({"basis": 3, "text": "# Bericht\nvom Agenten"}, "Nichts geändert"), ({"basis": 3, "text": "  "}, "leer"),
-                              ({"basis": 3, "text": "key sk-ant-" + "x" * 30}, "Schlüssel")):
+                              ({"basis": 3, "text": "key sk-ant-" + "api03-q7Lm2Xv9Rt4Kp8Wn3Bz6Hc1Ys5Jd0Fg"}, "Schlüssel")):   # A2832: „xxx…“ ist ein Platzhalter
             with self.assertRaisesRegex(aktionen.Ungueltig, fehler):
                 aktionen.ausfuehren(self.con, self.pid, "/api/dokument/text", {"id": did, **daten})
         aktionen.ausfuehren(self.con, self.pid, "/api/dokument/text", {"id": did, "basis": 3, "text": "x", "melden": False})

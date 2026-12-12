@@ -29,12 +29,14 @@ ANBIETER = (
     ("stripe", re.compile(r"\b[sr]k_live_[0-9A-Za-z]{20,}")),
     ("jwt", re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}")),
 )
-PRIVAT = re.compile(r"-----BEGIN (?:[A-Z]+ )*PRIVATE KEY(?: BLOCK)?-----")
+# A2832 (P1851): nur mit Schlüssel-Inhalt (Base64 nach der Kopfzeile) – ein Platzhalter „-----BEGIN PRIVATE KEY-----“ ist keiner
+PRIVAT = re.compile(r"-----BEGIN (?:[A-Z]+ )*PRIVATE KEY(?: BLOCK)?-----(?=\s*(?:[A-Za-z-]+:[^\n]*\n\s*)*[A-Za-z0-9+/=]{40,})")
 NAME = (r"passw(?:or)?t|password|passwd|pwd|kennwort|secret|client[_-]?secret|token|access[_-]?token|auth[_-]?token|"
-        r"api[_-]?key|apikey|access[_-]?key|private[_-]?key|schl(?:ü|ue)ssel")
+        r"api[_-]?key|apikey|access[_-]?key|private[_-]?key")
+# A2832: „schluessel“ ist im Code meist der Schlüssel eines Eintrags (dict, Text-Schlüssel) – nur für die Nähe einer Zufallsfolge
 ZUWEISUNG = re.compile(r"(?i)(?<![A-Za-z0-9])[\"']?(?:[A-Za-z0-9]+[_-])*(?:" + NAME + r")[\"']?\s*(?::|=|:=)\s*"
-                       r"(\"[^\"\n]*\"|'[^'\n]*'|[^\s,;)\]}]+)")
-NAEHE = re.compile(r"(?i)\b(?:" + NAME + r"|bearer|authorization|zugang|credential)")
+                       r"(f?\"[^\"\n]*\"|f?'[^'\n]*'|[^\s,;)\]}]+)")
+NAEHE = re.compile(r"(?i)\b(?:" + NAME + r"|schl(?:ü|ue)ssel|bearer|authorization|zugang|credential)")
 ZUFALL = re.compile(r"(?<![A-Za-z0-9+/_=-])[A-Za-z0-9+/_=-]{32,}(?![A-Za-z0-9+/_=-])")
 
 PLATZHALTER = re.compile(
@@ -47,8 +49,17 @@ CODE = re.compile(r"(?i)^(?:[A-Za-z_][\w.]*\s*\(|[A-Za-z_][\w]*(?:\.[A-Za-z_]\w*
 
 
 def _platzhalter(wert):
-    w = wert.strip().strip("\"'").strip()
-    return not w or bool(PLATZHALTER.match(w) or PLATZHALTER_TEIL.search(w) or CODE.match(w))
+    """Kein Geheimnis als Wert: Platzhalter und Beispiele, Code (Aufruf, Attribut, Index), dazu (A2832, Fehlalarme auf main):
+    f-Strings und Vorlagen mit {…}, CSS-Farben (#c9a0ff), Platzhalter der gebauten Seite (__AMW_TOKEN__), Text mit Leerzeichen
+    (Beschriftung, Satz) und ein bloßes Wort oder ein Bezeichner ohne Ziffer und Sonderzeichen (Zugangstoken, frischesZeichen)."""
+    roh = wert.strip()
+    if roh[:2] in ('f"', "f'"):                                  # f-String: der Wert entsteht erst zur Laufzeit
+        return True
+    w = roh.strip("\"'").strip()
+    return (not w or bool(PLATZHALTER.match(w) or PLATZHALTER_TEIL.search(w) or CODE.match(w))
+            or "{" in w and "}" in w or bool(re.fullmatch(r"#[0-9a-fA-F]{3,8};?", w)) or bool(re.fullmatch(r"__\w+__", w))
+            or bool(re.search(r"\s", w)) or bool(re.fullmatch(r"[A-Za-zÄÖÜäöüß_./=:-]+", w))   # Wort, Bezeichner, Pfad ohne Ziffer
+            or w[:1] in "([")                                     # Ausdruck: (string)$k[…], (daten.get(…) or "")
 
 
 def _entropie(s):
@@ -75,20 +86,32 @@ def maske(wert, art):
 def pruefen(text, ort=""):
     """Fundstellen im Text: [{"art", "ort", "zeile", "spalte", "maske"}], nach Zeile und Spalte; je Stelle höchstens ein Fund
     (ein Anbieter-Schlüssel in einer Zuweisung zählt als Anbieter-Schlüssel). Der Wert steht nie im Ergebnis."""
-    funde, belegt = [], []
-
-    def frei(a, b):
-        return not any(a < y and x < b for x, y in belegt)
-
-    def dazu(art, a, b, wert):
-        if not frei(a, b):
-            return
-        belegt.append((a, b))
+    funde = []
+    for art, a, b in _stellen(text or ""):
         zeile = text.count("\n", 0, a) + 1
         spalte = a - (text.rfind("\n", 0, a) + 1) + 1
-        funde.append({"art": art, "ort": ort, "zeile": zeile, "spalte": spalte, "maske": maske(wert, art)})
+        funde.append({"art": art, "ort": ort, "zeile": zeile, "spalte": spalte, "maske": maske(text[a:b], art)})
+    return sorted(funde, key=lambda f: (f["zeile"], f["spalte"]))
 
-    for m in PRIVAT.finditer(text or ""):
+
+def verdecken(text, ersatz="•••"):
+    """A2832: jede Fundstelle durch `ersatz` ersetzen (Anzeige, z. B. das Gespräch eines Agenten) – dieselbe Erkennung wie pruefen."""
+    for _, a, b in sorted(_stellen(text or ""), key=lambda s: -s[1]):
+        text = text[:a] + ersatz + text[b:]
+    return text
+
+
+def _stellen(text):
+    """[(art, anfang, ende)] – die Stellen der Werte im Text, je Stelle höchstens eine (nur intern; nach außen nie der Wert)."""
+    stellen, belegt = [], []
+
+    def dazu(art, a, b, _wert=None):
+        if any(a < y and x < b for x, y in belegt):
+            return
+        belegt.append((a, b))
+        stellen.append((art, a, b))
+
+    for m in PRIVAT.finditer(text):
         ende = text.find("-----END", m.end())
         dazu("privater_schluessel", m.start(), (ende if ende >= 0 else m.end()) + 1, m.group(0))
     for art, muster in ANBIETER:
@@ -98,14 +121,23 @@ def pruefen(text, ort=""):
     for m in ZUWEISUNG.finditer(text or ""):
         wert = m.group(1)
         if len(wert.strip("\"'")) >= 6 and not _platzhalter(wert):
-            dazu("zuweisung", m.start(1), m.end(1), wert.strip("\"'"))
+            q = 1 if wert[:1] in "\"'" and wert[-1:] == wert[:1] else 0   # ohne die Anführungszeichen
+            dazu("zuweisung", m.start(1) + q, m.end(1) - q)
     for m in ZUFALL.finditer(text or ""):
         a = (text.rfind("\n", 0, m.start()) + 1)
         e = text.find("\n", m.end())
         zeile = text[a:e if e >= 0 else len(text)]
-        if _zufaellig(m.group(0)) and NAEHE.search(zeile) and not re.search(r"(?i)https?://\S*$", text[a:m.start()]):
+        vorn = text[a:m.start()]                                  # bcrypt-Hash ($2y$10$…) ist kein Schlüssel, eine Adresse auch nicht
+        if _zufaellig(m.group(0)) and NAEHE.search(zeile) and not re.search(r"(?i)https?://\S*$", vorn) \
+                and not re.search(r"\$2[aby]?\$\d\d\$$", vorn):
             dazu("zufall", m.start(), m.end(), m.group(0))
-    return sorted(funde, key=lambda f: (f["zeile"], f["spalte"]))
+    return stellen
+
+
+def kurz(funde, n=5):
+    """Die Fundstellen in einer Zeile für eine Meldung: „openai (notiz.md Zeile 3), zuweisung (Text Zeile 1)“ – nie der Wert."""
+    teile = [f"{f['art']} ({(f['ort'] + ' ') if f['ort'] else ''}Zeile {f['zeile']})" for f in funde[:n]]
+    return ", ".join(teile) + (f" und {len(funde) - n} weitere" if len(funde) > n else "")
 
 
 # --- Lesewege ------------------------------------------------------------------------------------------------------------------

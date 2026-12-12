@@ -28,7 +28,6 @@ UNSICHTBAR = ('"type":"api-request', '"type":"file-history', '"type":"queue-oper
               '"type":"permission-mode"', '"type":"atis-latch"', '"type":"last-prompt"', '"type":"bridge-session"',
               '"type":"cost-state"', '"type":"attachment"', '"type":"ai-title"')
 VERDECKT = "•••"
-_GEHEIM_WERT = re.compile(r"(?i)\b(passw(?:or)?t|password|passwd|secret|token|api[_-]?key)(\s*[:=]\s*)(\"[^\"]{4,}\"|'[^']{4,}'|\S{4,})")
 
 
 def claude_ordner():
@@ -36,9 +35,9 @@ def claude_ordner():
 
 
 def verdecken(text):
-    from .dokumente import GEHEIM
-    text = GEHEIM.sub(VERDECKT, text)
-    return _GEHEIM_WERT.sub(lambda m: m.group(1) + m.group(2) + VERDECKT, text)
+    """A2832: dieselbe Erkennung wie überall (amw/geheimnis.py, G13); die Anzeige verdeckt die Stelle selbst."""
+    from . import geheimnis
+    return geheimnis.verdecken(text, VERDECKT)
 
 
 def protokoll(sitzung, ordner=None):

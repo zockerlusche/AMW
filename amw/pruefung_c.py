@@ -77,15 +77,7 @@ def projekt_abnahme(con, pid):
 # (Besitzer Abnahme-Modul, D1258 §5); hier nur die Auswahl für den eigenen Befund „automatisch geladen“
 AUTOGELADEN = tuple(m for m, _, grund in abnahme.GESPERRT if grund.startswith("automatisch geladen")) + ("pytest.ini", "*/pytest.ini")
 GIT_NAME, GIT_EMAIL = "AMW-Arbeiter", "arbeiter@amw.invalid"
-# Geheimnis-Muster: nur der Name des Treffers wird gemeldet, nie der Wert
-GEHEIM = (("privater Schlüssel", r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
-          ("Anthropic-Schlüssel", r"sk-ant-[A-Za-z0-9_-]{16,}"),
-          ("GitHub-Token", r"\b(gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})"),
-          ("AWS-Schlüssel", r"\bAKIA[0-9A-Z]{16}\b"),
-          ("Slack-Token", r"\bxox[abprs]-[A-Za-z0-9-]{10,}"),
-          ("Google-Schlüssel", r"\bAIza[0-9A-Za-z_-]{35}\b"),
-          ("JWT", r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}"),
-          ("Zuweisung eines Geheimnisses", r"(?i)\b(password|passwort|secret|token|api[_-]?key|auth)\w*\s*[:=]\s*['\"][^'\"\s]{12,}['\"]"))
+# Geheimnisse: amw/geheimnis.py (A2832) – nur Art und Ort, nie der Wert
 # nach außen (§6a.5, automatisch für alle Pakete): Adressen fremder Hosts und gefährliche Aufrufe
 EIGENE_HOSTS = ("localhost", "127.0.0.1", "0.0.0.0", "::1", "example.com", "example.org", "example.net")
 AUFRUFE = (("Shell/Prozess", r"\b(os\.system|os\.popen|subprocess\.|shell_exec|proc_open|popen\(|passthru\()"),
@@ -267,8 +259,9 @@ def autogeladen(pfade):
 
 
 def geheimnisse(zeilen):
-    """[(pfad, art)] – nie der Wert selbst."""
-    return sorted({(p, art) for p, z in zeilen for art, m in GEHEIM if re.search(m, z)})
+    """[(pfad, art)] – nie der Wert selbst. A2832: mit dem Geheimnis-Prüfer (amw/geheimnis.py, G13) statt eigener Muster."""
+    from . import geheimnis
+    return sorted({(p, f["art"]) for p, z in zeilen for f in geheimnis.pruefen(z, p)})
 
 
 def nach_aussen(zeilen):

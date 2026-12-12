@@ -132,7 +132,7 @@ class PruefungC(Grund):
         self.schreiben(self.p["klon"], "lib/zugang.py", f"TOKEN = '{wert}'\n")
         b = self.pruefen()
         self.assertEqual(b["code"], "C/diff")
-        self.assertIn(("lib/zugang.py", "GitHub-Token"), b["geheim"])
+        self.assertIn(("lib/zugang.py", "github"), b["geheim"])                 # A2832: Art aus amw/geheimnis.py
         self.assertNotIn(wert, b["grund"])                                                       # nie der Wert selbst
 
     def test_nach_aussen(self):

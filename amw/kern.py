@@ -1441,6 +1441,11 @@ def posten(con, pid, von, an, art, kurz, text=None, antwort_auf=None, aufgabe_id
     bis: Bezug, mit dem sich die Meldung von selbst erledigt (leitbild | aufgabe | A<nr> | F<nr>).
     bezug: worum es geht (A/F/D/M/P/L/T/B<nr>, @Kennung); ohne: aus aufgabe_id, „bis“ oder der Nachricht, auf die sie antwortet.
     faden: schreibt ein Agent nur an den Menschen, ohne antwort_auf, hängt sich die Nachricht an dessen letzte offene an ihn."""
+    from . import geheimnis
+    funde = geheimnis.pruefen(kurz or "", "Kurztext") + geheimnis.pruefen(text or "", "Text")
+    if funde:                                          # A2832 (G13): keine Geheimnisse in Nachrichten
+        raise AmwFehler("Die Nachricht enthält etwas, das wie ein Schlüssel oder Zugangsdaten aussieht – nicht gesendet: "
+                        + geheimnis.kurz(funde))
     an = _nur_lead_umleiten(con, pid, von, an, art, kurz, hinweise)     # A2021: Fragen/Aufträge an den Menschen stellt der Lead
     bis = bis_pruefen(con, pid, bis)
     if (faden and not antwort_auf and not rechte.amw_oder_mensch(von)
