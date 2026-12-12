@@ -639,6 +639,13 @@ def laeufe(con, pid):
     return aus
 
 
+def ms_themen(con, pid):
+    """A2893 (3): Themen je Meilenstein {bogen_id: [TH-Nummern]} – dieselbe Ableitung wie tore._meilensteine (Themen seiner Pakete,
+    TH… im Ziel), nicht nur aus der angenommenen Grobplan-Fassung."""
+    from . import tore
+    return {m["id"]: sorted(m["themen"]) for m in tore._meilensteine(con, pid)}
+
+
 def daten(con, pid):
     """Alles für die Seite in einer Antwort (eine Anfrage je Neuzeichnen, auch online)."""
     s = projektweg.sicht(con, pid)
@@ -686,5 +693,5 @@ def daten(con, pid):
             "fein": f, "umsetzung": u, "abschluss": ab, "laufende": laufende(con, pid), "fragen": fragen(con, pid),
             "zurueck": zurueckgestellt(con, pid),                                                   # A2731
             "freigaben": freigaben(con, pid),                                                       # A2863
-            "laeufe": laeufe(con, pid),
+            "laeufe": laeufe(con, pid), "ms_themen": ms_themen(con, pid),                         # A2893 (3)
             "verlauf": verlauf_gesamt(con, pid, {t["id"]: t["name"] for t in g_themen})}

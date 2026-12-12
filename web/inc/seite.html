@@ -6883,7 +6883,8 @@ function pwThemaLage(x) {
     knopf: x.freigeben_ohne_ja ? knopf(t("pjw_th_ohne_ja"), false, () => pwThemaFreigeben(x, t("pjw_th_ohne_ja_frage", { t: kennung("TH", x.id), x: pwJaWer(x) }))) : null };
   if (x.status === "pruefen") return { text: t("pjw_th_veraltet", { b: pwVeraltetText(x) }), art: "dran",
     knopf: (x.handlungen || []).includes("freigeben") ? knopf(t("pjw_th_gilt_weiter"), false, () => pwThemaFreigeben(x, t("pjw_th_gilt_frage", { t: kennung("TH", x.id), b: pwVeraltetText(x) }), t("pjw_ok_gilt_weiter"))) : null };
-  if (x.status === "frei" && !x.veraltet && x.plan) return { text: t("pjw_th_plan_" + x.plan.art, { m: (x.plan.ms || []).map(n => "M" + n).join(", ") }),   /* A2738 (4): der echte Plan-Zustand */
+  if (x.status === "frei" && !x.veraltet && x.plan) return { text: x.plan.art === "in" && !(x.plan.ms || []).length ? t("pjw_ohne_ms")   /* A2893 (P1886): Pakete, keins in einem Meilenstein */
+    : t("pjw_th_plan_" + x.plan.art, { m: (x.plan.ms || []).map(n => "M" + n).join(", ") }),   /* A2738 (4): der echte Plan-Zustand */
     art: x.plan.art === "wartet" ? "dran" : "frei" };
   if (x.status === "frei") return { text: x.veraltet ? t("pjw_th_veraltet", { b: pwVeraltetText(x) }) + (x.pfleger ? ` · ${x.pfleger}` : "") : t("th2_frei"), art: x.veraltet ? "" : "frei" };
   const bei = x.gegenlesen ? thLiest(x.gegenlesen) : x.einwaende_offen ? thEinw(x.einwaende_offen) : x.pfleger;          /* in Arbeit: wer gerade dran ist */
@@ -7528,7 +7529,7 @@ function pwFensterBauen() {
     const pakete = m.pakete || [], fertig = pakete.filter(p => p.status === "fertig").length, offen = pakete.filter(p => !["fertig", "verworfen"].includes(p.status)).length;
     titel = `${pwM(m)} ${m.titel}`;
     felder = [[t("pjw_ziel"), m.ziel || g?.ziel || "–"], [t("pjw_fertig_wenn_k"), m.abnahme || g?.fertig_wenn || "–"],
-      [t("pjw_themen"), (g?.themen || []).map(n => `${kennung("TH", n)} ${pwThemaName(d, n)}`).join(" · ") || "–"],
+      [t("pjw_themen"), (d.ms_themen?.[m.bogen] || g?.themen || []).map(n =>`${kennung("TH", n)} ${pwThemaName(d, n)}`).join(" · ") || "–"],
       [t("pjw_pakete_k"), pakete.length ? t("pjw_u_offen_fertig", { o: offen, f: fertig }) : "–"], [t("pjw_status"), pwMsStand(m)]];
   }
   else if (w.art === "lauf") {                                           /* A2078: Modell, Dauer, Kosten nur hier */

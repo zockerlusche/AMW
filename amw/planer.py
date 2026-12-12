@@ -1303,13 +1303,15 @@ def plan_zustand(con, pid, tid):
     """A2738 (4): der echte Plan-Zustand eines freigegebenen Themas für den Projektweg – {"art": "laeuft" | "wartet" | "nichts" | "in" |
     "offen", "ms": [Meilenstein-Nummern]} (in: mit Paketen; wartet: ein Entwurf wartet auf das Ja)."""
     from . import themen
-    if _nichts_vermerkt(con, pid, tid):
-        return {"art": "nichts", "ms": []}
-    pakete = themen.aufgaben_zu(con, pid, tid, alle=True)
-    if pakete:
-        ids = sorted({a["bogen_id"] for a in pakete if a["bogen_id"]})
+    weg = {r[0] for r in con.execute("SELECT id FROM bogen WHERE projekt_id = ? AND status = 'verworfen'", (pid,))}
+    pakete = [a for a in themen.aufgaben_zu(con, pid, tid, alle=True)                  # A2893 (2): Verworfenes zählt nicht mit
+              if a["status"] != "verworfen" and a["bogen_id"] not in weg]
+    if pakete:                                                                          # A2893 (1): vor dem Vermerk – er verdeckt
+        ids = sorted({a["bogen_id"] for a in pakete if a["bogen_id"]})                  # vorhandene Meilensteine nicht
         nrs = [r[0] for r in con.execute(f"SELECT nr FROM bogen WHERE id IN ({','.join('?' * len(ids))}) ORDER BY nr", ids)] if ids else []
         return {"art": "in", "ms": nrs}
+    if _nichts_vermerkt(con, pid, tid):
+        return {"art": "nichts", "ms": []}
     if laeuft(con, pid, tid):
         return {"art": "laeuft", "ms": []}
     e = letzter_entwurf(con, pid, tid)
