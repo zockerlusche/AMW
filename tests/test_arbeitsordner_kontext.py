@@ -68,6 +68,26 @@ class Pflichtkontext(Grund):
         self.assertNotIn("Arbeitskopien (git worktree)", text)
 
 
+class TempImArbeitsordner(Grund):
+    """P1830 (TL #46786): alles Temporäre liegt im Arbeitsordner des Projekts – der Temp-Ordner (Läufe, Agenten) unter
+    <Arbeitsordner>/temp; ohne Arbeitsordner wie bisher unter dem Work-Verzeichnis. Eine Quelle: ordnerregeln.projekte/work."""
+    def test_temp_unter_dem_eigenen_arbeitsordner(self):
+        from amw import laufdienst
+        self.assertEqual(laufdienst.temp_wurzel(self.con, self.pid), os.path.join(self.arbeit, "temp"))
+        text = kern.kontext(self.con, self.pid, "CC1")
+        self.assertIn(f"Dein Temp-Ordner darin: {os.path.join(self.arbeit, 'temp', 'agenten', 'cc1')}", text)
+
+    def test_ohne_arbeitsordner_wie_bisher(self):
+        from amw import laufdienst
+        self.ohne_arbeitsordner()
+        self.assertEqual(laufdienst.temp_wurzel(self.con, self.pid), os.path.join(self.work, "mein-shop", "temp"))
+
+    def test_eine_quelle_mit_den_ordnerregeln(self):
+        from amw import ordnerregeln
+        p = next(x for x in ordnerregeln.projekte(self.con) if x["id"] == self.pid)
+        self.assertEqual(kern.arbeitsorte(self.con, self.pid), (p["ordner"], ordnerregeln.work(p)))
+
+
 class AuftragP(Grund):
     def test_gerenderte_vorlage_nennt_beide_pfade_und_die_regel(self):
         text = self.auftrag_p()
