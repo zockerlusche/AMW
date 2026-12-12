@@ -4,6 +4,11 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.250.12 – 12.12.2026 · Gebündelte Pakete
+- **Verbessert:** Messung nach E5: Vorher/Nachher je Paketart aus vorhandenen Daten
+- **Verbessert:** Zuordnung je Projekt: Tätigkeit/Paketart/Rolle → Skill nachschlagen
+- **Behoben:** Nachbesserung nach E5 nicht verlieren
+
 ## 1.250.11 – 12.12.2026 · Gebündelte Pakete
 - **Verbessert:** Übernahme eines Skills aus dem Katalog: Prüfung, Freigabe, fester Stand
 - **Behoben:** Wackler test_abgleich stabilisieren (3× rot, dann grün: L6928, L6957, L8160)
