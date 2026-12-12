@@ -144,9 +144,11 @@ class Karte(Grund):
         self.assertEqual((k["F"], k["B"], k["D"]), ({}, {}, {}))
 
     def test_api_start_nur_bei_je_projekt(self):
-        from amw import workbench
-        self.assertEqual(workbench._nummern_karte(self.con, self.neu), {"nummern": nummern.karte(self.con, self.neu)})
-        self.assertEqual(workbench._nummern_karte(self.con, self.amw), {})                  # AMW: Antwort ohne neuen Eintrag
+        from amw import karte, workbench
+        self.assertEqual(workbench._nummern_karte(self.con, self.neu), {"nummern": nummern.karte(self.con, self.neu),
+                                                                          "nr_bereiche": karte.nummern(self.con, self.neu)})
+        self.assertEqual(workbench._nummern_karte(self.con, self.amw),                       # AMW: keine Nummern-Karte, nur die
+                         {"nr_bereiche": karte.nummern(self.con, self.amw)})                 # vorhandenen Nummern (Paket 2733: Links)
         from amw import stand                                                               # A2154: Verhalten statt Quelltext –
         for d in (workbench.daten_start(self.con, self.neu), stand.lesen(self.con, self.neu, "start")):   # frisch und aus dem Stand
             self.assertEqual(d["nummern"], nummern.karte(self.con, self.neu))
