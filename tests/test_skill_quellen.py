@@ -194,6 +194,39 @@ class Bezug(Basis):
         json.dumps(d)                                           # speicherbar
 
 
+class KatalogZugriff(Basis):
+    """A2870: die Übernahme findet einen Eintrag per Name und seinen Skill-Ordner – nur innerhalb des geholten Ordners."""
+    def setUp(self):
+        super().setUp()
+        self.ordner = os.path.join(self.tmp, "bezug")
+        _skill(self.ordner, "skills/protokoll", "protokoll-schreiben", "Schreibt ein Protokoll.", "MIT")
+        _skill(self.ordner, "wurzel-skill", "wurzel", "Liegt oben.", "MIT")
+        self.k = skill_quellen.katalog_lesen(self.ordner, {"quelle": "https://github.com/anthropics/skills", "stand": "a" * 40})
+
+    def test_eintrag_per_name(self):
+        e = self.k.eintrag("protokoll-schreiben")
+        self.assertEqual(e.herkunft["pfad"], "skills/protokoll")
+        with self.assertRaises(LookupError):
+            self.k.eintrag("gibt-es-nicht")
+
+    def test_skill_ordner(self):
+        self.assertEqual(self.k.skill_ordner(self.k.eintrag("protokoll-schreiben")),
+                         os.path.join(self.ordner, "skills", "protokoll"))
+
+    def test_skill_ordner_nie_ausserhalb(self):
+        e = self.k.eintrag("protokoll-schreiben")
+        for falsch in ("../ausserhalb", "/etc", "C:/Windows", ".."):
+            with self.subTest(pfad=falsch):
+                e.herkunft["pfad"] = falsch
+                with self.assertRaises(ValueError):
+                    self.k.skill_ordner(e)
+
+    def test_katalog_aus_daten_zurueck(self):
+        k = skill_quellen.Katalog.aus_dict(self.k.als_dict())
+        self.assertEqual(k.eintrag("wurzel").herkunft["pfad"], "wurzel-skill")
+        self.assertEqual(k.stand, "a" * 40)
+
+
 class NurAufBefehl(Basis):
     def test_import_und_liste_rufen_nichts_auf(self):
         with mock.patch("subprocess.run") as lauf, mock.patch("subprocess.Popen") as auf:

@@ -280,6 +280,27 @@ class Katalog:
     def als_dict(self):
         return asdict(self)
 
+    @classmethod
+    def aus_dict(cls, d):
+        """Gegenstück zu als_dict (ein gespeicherter Katalog wird wieder lesbar)."""
+        return cls(quelle=d["quelle"], stand=d.get("stand"), ordner=d["ordner"], aus_marketplace=bool(d.get("aus_marketplace")),
+                   eintraege=[Eintrag(**e) for e in d.get("eintraege") or []],
+                   abgelehnt=[Abgelehnt(**a) for a in d.get("abgelehnt") or []])
+
+    def eintrag(self, name):
+        """Der zugelassene Eintrag dieses Namens – LookupError, wenn er nicht im Katalog steht (auch wenn abgelehnt)."""
+        for e in self.eintraege:
+            if e.name == name:
+                return e
+        raise LookupError(f"Skill {name} steht nicht im Katalog von {self.quelle}")
+
+    def skill_ordner(self, eintrag):
+        """Ordner des Eintrags im geholten Ordner – ValueError, wenn sein Pfad außerhalb des geholten Ordners läge."""
+        rel = str(eintrag.herkunft.get("pfad") or "")
+        if not rel or not _innen(self.ordner, rel):
+            raise ValueError(f"Skill-Pfad {rel[:120]} liegt außerhalb des geholten Ordners – wird nicht gelesen")
+        return self.ordner if rel == "." else os.path.join(self.ordner, *rel.split("/"))
+
 
 def _innen(wurzel, rel):
     """Liegt rel (relativ, mit /) innerhalb von wurzel – auch nach Auflösen von Verknüpfungen?"""
