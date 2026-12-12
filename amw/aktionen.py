@@ -933,6 +933,8 @@ def einstellen(con, pid, teil, daten, kanal, speicher=None):
     werte = {k: v for k, v in daten.items() if k not in ("kennung", "neu")}
     try:
         if teil == "projekt":
+            if kanal == "netz" and ({"ordner", "platz_wurzel"} & set(werte)):   # A2849: Ordner sind Pfade dieses PCs – nur am PC
+                raise Ungueltig("Projekt- und Arbeitsordner ändert der Mensch nur am PC")
             return {"projekt": kern.projekt_einstellen(con, pid, kern.ENTWICKLER, **werte)}
         if teil == "agent":
             return {"agent": kern.agent_einstellen(con, pid, kern.ENTWICKLER, daten.get("kennung"),

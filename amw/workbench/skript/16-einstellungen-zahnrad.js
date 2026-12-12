@@ -135,8 +135,19 @@ async function sichtEinstellungen() {
   const pwahl = el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap" }, pname,
     API ? null : el("button", { class: "klein-knopf", type: "button", onclick: projektNeuDialog }, "+ " + t("pw_neu")),
     el("button", { class: "klein-knopf", type: "button", onclick: projektAnleitung }, "? " + t("npa_link")));
-  const pordner = el("div", { class: d.projekt.ordner ? "mono" : "sehrleise", style: "padding-top:7px;font-size:13px;overflow-wrap:anywhere" },
-    d.projekt.ordner || t("e_ordner_leer"));
+  /* A2849 (Marcel 12.12.): Projektordner und Arbeitsordner sehen und ändern – am PC als Feld (nur der Mensch, der Dienst prüft wie beim
+     Anlegen), online nur lesen. Ein Wert, ein Ort: der Arbeitsordner ist platz_wurzel (TH156 Regel 13). */
+  const ordnerText = w => el("div", { class: w ? "mono" : "sehrleise", style: "padding-top:7px;font-size:13px;overflow-wrap:anywhere" }, w || t("e_ordner_leer"));
+  const ordnerVorher = { ordner: d.projekt.ordner || "", platz_wurzel: d.projekt.arbeitsordner || "" };
+  if (!API) {
+    pf.ordner = el("input", { id: "e-projektordner", value: ordnerVorher.ordner, autocomplete: "off", class: "mono", placeholder: t("np_ordner_ph") });
+    pf.platz_wurzel = el("input", { id: "e-arbeitsordner", value: ordnerVorher.platz_wurzel, autocomplete: "off", class: "mono",
+      placeholder: ordnerVorher.ordner ? arbeitsVorschlag(ordnerVorher.ordner) : t("np_ordner_ph") });
+  }
+  const pordner = API ? ordnerText(d.projekt.ordner) : pf.ordner;
+  const parbeit = API ? ordnerText(d.projekt.arbeitsordner) : pf.platz_wurzel;
+  const ordnerWerte = () => API ? {} : Object.fromEntries(["ordner", "platz_wurzel"].map(k => [k, pf[k].value.trim()])
+    .filter(([k, v]) => v !== ordnerVorher[k]));                                   /* nur, was sich geändert hat */
   /* A1826: Connector (MCP) je Projekt – Zeile für claude_desktop_config.json und Schlüssel (Klartext nur einmal im Dialog) */
   const mcpFeld = m => {
     const kopieren = async (text, ok) => { try { await navigator.clipboard.writeText(text); toast(ok); } catch (e) { prompt(t("e_mcp_zeile"), text); } };
@@ -168,11 +179,12 @@ async function sichtEinstellungen() {
         "abnahme_frist_min"].map(k => [k, wert(pf[k])])),
       versionen: pf.versionen.value, version_frist_tage: wert(pf.version_frist_tage),
       merge_blick: pf.merge_blick.value, merge_aussen_pruefung: pf.merge_aussen_pruefung.value, ende_frist_min: wert(pf.ende_frist_min),
-      schwere_befehle: schwereBefehle(),
+      schwere_befehle: schwereBefehle(), ...ordnerWerte(),
       empfehlung: Object.fromEntries(Object.entries(empfWahl).map(([gr, z]) => [gr, Object.fromEntries(Object.entries(z).map(([g, w]) => [g, w.value]))])) });
   const nur = keys => () => { const w = projektWerte(); return Object.fromEntries(keys.filter(k => k in w).map(k => [k, w[k]])); };
   const projektKarte = block([t("e_projekt"), " ", wirkt("projekt")], null,
     [[t("e_projekt_name"), pwahl, t("e_projekt_name_h")], [t("e_ordner"), pordner, t("e_ordner_h")],
+     [t("e_arbeitsordner"), parbeit, t("e_arbeitsordner_h")],
      [t("e_entwickler"), pf.entwickler_name, t("e_entwickler_h")], [t("e_farbe"), pf.farbe, t("e_farbe_h")],
      [t("e_dateien"), pf.dateien_online, t("e_dateien_h")],
      mitMeta("projekt", "takt_min", t("e_takt"), pf.takt_min, t("e_takt_h")), mitMeta("projekt", "speicher_grenze_gb", t("e_speicher"), pf.speicher_grenze_gb, t("e_speicher_h")),
@@ -187,7 +199,7 @@ async function sichtEinstellungen() {
      [t("e_eskalation"), pf.eskalation_min, t("e_eskalation_h")],
      [t("e_fragen_takt"), pf.fragen_takt_h, t("e_fragen_takt_h")], [t("e_fragen_frist"), pf.fragen_frist_h, t("e_fragen_frist_h")],
      ...(API || !d.mcp ? [] : [[t("e_mcp"), mcpFeld(d.mcp), t("e_mcp_h")]])],
-    "projekt", nur(["entwickler_name", "farbe", "dateien_online", "takt_min", "speicher_grenze_gb", "stillstand_min", "lauf_ohne_angabe_min",
+    "projekt", nur(["ordner", "platz_wurzel", "entwickler_name", "farbe", "dateien_online", "takt_min", "speicher_grenze_gb", "stillstand_min", "lauf_ohne_angabe_min",
                     "ende_frist_min", "info_ablage_h", "plan_automatik", "neue_aufgaben", "schwere_befehle", "verteilen", "ausfall_min", "ruhe_min",
                     "eskalation_min", "fragen_takt_h", "fragen_frist_h"]));
   const freigabenKarte = block([t("eg_freigaben"), " ", wirkt("projekt")], null,

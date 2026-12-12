@@ -431,7 +431,26 @@ def projekt_einstellen(con, pid, von, **werte):
     with db.schreiben(con):
         e = json.loads(con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (pid,)).fetchone()[0] or "{}")
         alt = dict(e)
-        for k, v in werte.items():
+        for k, v in sorted(werte.items(), key=lambda kv: kv[0] != "ordner"):   # A2849: der Projektordner zuerst (platz_wurzel prüft gegen ihn)
+            if k == "ordner":                            # A2849: Projektordner in Einstellungen › Projekt – nur der Mensch, wie projekt_ordner_setzen
+                v = str(v or "").strip().strip('"')
+                if v == (e.get("ordner") or ""):
+                    continue
+                if not rechte.ist_mensch(von):
+                    raise AmwFehler("ordner: den Projektordner ändert nur der Mensch (Workbench am PC)")
+                if not v or not os.path.isabs(v):
+                    raise AmwFehler("ordner: ein vollständiger Pfad, z. B. F:\\webshop")
+                v = os.path.abspath(v)
+                if not os.path.isdir(v):
+                    raise AmwFehler(f"ordner: {v} gibt es nicht – lege ihn zuerst an")
+                for r in con.execute("SELECT id, name FROM projekt WHERE id != ?", (pid,)).fetchall():
+                    if os.path.normcase(projekt_ordner(con, r["id"]) or "") == os.path.normcase(v):
+                        raise AmwFehler(f"ordner: {v} gehört schon zum Projekt {r['name']} – ein Ordner gehört zu genau einem Projekt")
+                pw = (e.get("platz_wurzel") or "").strip() if "platz_wurzel" not in werte else ""
+                if pw and os.path.normcase(os.path.abspath(pw)).startswith(os.path.normcase(v) + os.sep):
+                    raise AmwFehler("ordner: der Arbeitsordner läge dann im Projektordner – erst den Arbeitsordner ändern")
+                e["ordner"] = v
+                continue
             if k == "limit_halt":                        # A1888: Halt beim Wochenlimit – Prozent 1–100; 0, leer oder „aus“ = aus
                 try:
                     v = 0 if str(v if v is not None else "").strip().lower() in ("", "aus") else int(v)

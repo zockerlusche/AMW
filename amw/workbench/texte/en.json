@@ -2023,6 +2023,8 @@
   "e_ordner": "Project folder",
   "e_ordner_h": "Folder that holds the project’s code and where the agents work.",
   "e_ordner_leer": "not set",
+  "e_arbeitsordner": "Working folder",
+  "e_arbeitsordner_h": "AMW puts working copies and temporary files here and cleans up here – only here. Not inside the project folder, not on the system drive.",
   "pw_jetzt": "Now in project “{x}”",
   "pw_unbekannt": "The project from the link does not exist here – showing “{x}”.",
   "pw_nur_ansicht": "Switching only changes the view – all projects keep working.",

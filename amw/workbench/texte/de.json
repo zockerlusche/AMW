@@ -2023,6 +2023,8 @@
   "e_ordner": "Projektordner",
   "e_ordner_h": "Ordner, in dem der Code des Projekts liegt und die Agenten arbeiten.",
   "e_ordner_leer": "nicht eingetragen",
+  "e_arbeitsordner": "Arbeitsordner",
+  "e_arbeitsordner_h": "Hier legt die AMW Arbeitskopien und Temporäres an und räumt dort auf – nur hier. Nicht im Projektordner, nicht auf dem Systemlaufwerk.",
   "pw_jetzt": "Jetzt im Projekt „{x}“",
   "pw_unbekannt": "Das Projekt aus dem Link gibt es hier nicht – gezeigt wird „{x}“.",
   "pw_nur_ansicht": "Umschalten ändert nur die Ansicht – alle Projekte arbeiten weiter.",

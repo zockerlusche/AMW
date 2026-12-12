@@ -131,19 +131,26 @@ const hilfeKnopf = (thema, text) => el("button", { class: "klein-knopf hilfe-kno
   onclick: e => { e.stopPropagation(); hilfe(thema); } }, "? " + (text || t("npa_link")));
 const projektAnleitung = () => hilfe("neues-projekt");
 const mitHilfe = (thema, karte) => { karte?.querySelector("h3")?.append(hilfeKnopf(thema)); return karte; };
+/* A2849: Vorschlag für den Arbeitsordner – „<Projektordner>-Arbeit“ (Marcel B2987, wie onboarding_agent.arbeitsordner_vorschlag) */
+const arbeitsVorschlag = o => { const p = String(o || "").trim().replace(/[\\/]+$/, ""); return p ? p + "-Arbeit" : ""; };
 /* Neues Projekt (nur am PC): wie `amw einrichten` – Projekt, Lead, Agenten, Projektordner, Startskript, Regel-Kopie */
 function projektNeuDialog() {
   const feld = (b, x, h) => el("div", { class: "feld" }, el("label", {}, b), el("div", {}, x, h ? el("div", { class: "sehrleise", style: "font-size:12px;margin-top:2px" }, h) : null));
-  const name = el("input", { maxlength: 60, autocomplete: "off" }), ordner = el("input", { placeholder: t("np_ordner_ph"), autocomplete: "off" });
+  const name = el("input", { maxlength: 60, autocomplete: "off" }), ordner = el("input", { id: "np-ordner", placeholder: t("np_ordner_ph"), autocomplete: "off" });   /* A2849: id für den Vorschlag */
   const lead = el("input", { value: "TL", maxlength: 30 }), agenten = el("input", { value: "CC1,CC2" });
   const arbeitsordner = el("input", { id: "np-arbeitsordner", placeholder: t("np_ordner_ph"), autocomplete: "off" });   /* A2406 */
+  /* A2849: der Arbeitsordner folgt dem Projektordner als Vorschlag („<Projektordner>-Arbeit“, Marcel B2987) – bis der Mensch ihn selbst ändert */
+  let arbeitAuto = "";
+  const arbeitVorschlagen = () => { if (!arbeitsordner.value.trim() || arbeitsordner.value === arbeitAuto) {
+    arbeitAuto = arbeitsVorschlag(ordner.value); arbeitsordner.value = arbeitAuto; } };
+  ordner.addEventListener("input", arbeitVorschlagen);
   /* A2335: den Windows-Dialog „Ordner auswählen“ öffnet der Dienst auf dem PC; Abbrechen ändert nichts, das Feld bleibt die Alternative */
   const ordnerOffen = el("div", { class: "sehrleise np-ordner-offen", hidden: true }, t("np_ordner_offen"));
   const ordnerKnopf = el("button", { class: "knopf", type: "button", id: "np-ordner-waehlen", onclick: async () => {
     ordnerKnopf.disabled = true; ordnerOffen.hidden = false;
     try {
       const r = await schicken("/api/ordner/waehlen", { titel: t("np_ordner"), start: ordner.value.trim() });
-      if (r.pfad) { ordner.value = r.pfad; ordner.focus(); }
+      if (r.pfad) { ordner.value = r.pfad; arbeitVorschlagen(); ordner.focus(); }
     } catch (e) { toast(t("fehler", { x: e.message }), true); }
     ordnerKnopf.disabled = false; ordnerOffen.hidden = true; } }, t("np_ordner_waehlen"));
   const leadChat = el("input", { type: "checkbox" });
