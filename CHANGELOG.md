@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.247.7 – 12.12.2026 · Nachtrag A2851: Fix main: test_steuerung/test_startprofil_st
+- **Behoben:** Nachtrag A2851: Fix main: test_steuerung/test_startprofil_start
+
 ## 1.247.6 – 12.12.2026 · Nachtrag A2849: Nachtrag A2849: main rot
 - **Verbessert:** Nachtrag A2849: Nachtrag A2849: main rot
 
