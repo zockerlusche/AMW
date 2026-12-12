@@ -400,6 +400,7 @@ class SeiteMitLead(Seite):
         k = "document.querySelector('.pjw-ansicht button.haupt')"              # A2088: ohne Gesamttest steht der Knopf in der Karte, unter dem Hinweis
         self.assertIn("abnehmen", self.tab.js(k + ".textContent").lower())
         self.tab.js(k + ".click()")
+        self.rueckfrage(True)                                                            # A2894: erst die Rückfrage
         self.warten("!document.querySelector('.pjw-ab-karte')")
         self.assertEqual(self.con.execute("SELECT status FROM bogen WHERE id = ?", (self.m1,)).fetchone()[0], "fertig")
 

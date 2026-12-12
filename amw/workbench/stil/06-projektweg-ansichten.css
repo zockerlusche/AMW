@@ -235,3 +235,4 @@
   .pjw-th-tun .pjw-status { white-space: normal; }
 }
 .pjw-hinweise-platz:empty { display: none; }                         /* A2519: fester Platz für Hinweise – leer ohne Abstand */
+.pjw-ab-zurueck { margin-top: 6px; }   /* A2894: „Abnahme zurücknehmen“ unter dem Titel */

@@ -41,7 +41,7 @@ Gemeinsam für alle: `--von <Name>` (wer handelt; sonst `AMW_AGENT`), `--projekt
 | [`suche`](#suche) | Volltext über Aufgaben, Beschlüsse, Fragen, Deine Worte, Nachrichten, Dokumente: amw suche Modem |
 | [`zeige`](#zeige) | Einträge ganz lesen: amw zeige B5 F12 A120 W3 16000 D5 KR3 PR4 (Nachricht ohne #: in der Shell beginnt mit # ein Kommentar) |
 | [`leitbild`](#leitbild) | Projektziel, Kennzahlen, Nicht-Ziele, Prinzipien, Definition of Done: zeigen ¦ setzen |
-| [`bogen`](#bogen) | Meilensteine: liste ¦ neu ¦ zeigen N ¦ aendern N ¦ status N aktiv¦fertig¦geplant¦verworfen ¦ starten N (Jetzt starten: an den Disponenten) ¦ reihenfolge [N] (berechnet, kritischer Pfad) ¦ zeitplan [N] (geplante Start- und Endzeit je Paket, gleichzeitig, +n min – A2045) ¦ laufend N an¦aus (Lead/Mensch: Wartung ohne Ende, kommt erst mit vorlegen zur Abnahme) ¦ vorlegen N ¦ pruefung-starten N (Lead/Mensch: Abschlussprüfung nachholen oder nach einem Fehler erneut) ¦ abnehmen N (nur der Mensch: fertigen Meilenstein abnehmen, danach veröffentlicht die AMW) ¦ parken N --grund … ¦ aufnehmen N (bewusst liegen lassen: in „Für dich“ unter „Geparkt“) |
+| [`bogen`](#bogen) | Meilensteine: liste ¦ neu ¦ zeigen N ¦ aendern N ¦ status N aktiv¦fertig¦geplant¦verworfen ¦ starten N (Jetzt starten: an den Disponenten) ¦ reihenfolge [N] (berechnet, kritischer Pfad) ¦ zeitplan [N] (geplante Start- und Endzeit je Paket, gleichzeitig, +n min – A2045) ¦ laufend N an¦aus (Lead/Mensch: Wartung ohne Ende, kommt erst mit vorlegen zur Abnahme) ¦ vorlegen N ¦ pruefung-starten N (Lead/Mensch: Abschlussprüfung nachholen oder nach einem Fehler erneut) ¦ abnehmen N (nur der Mensch: fertigen Meilenstein abnehmen, danach veröffentlicht die AMW) ¦ zuruecknehmen N --grund … (nur der Mensch: Abnahme zurücknehmen, der Meilenstein läuft wieder) ¦ parken N --grund … ¦ aufnehmen N (bewusst liegen lassen: in „Für dich“ unter „Geparkt“) |
 | [`empfehlen`](#empfehlen) | Lead/Co: Empfehlung zu einem Eintrag in „Für dich“ – steht dort in einer Zeile mit ihrer Folge (A2291), z. B. empfehlen M22 --text „liegen lassen bis nach M17“; leerer Text nimmt sie zurück |
 | [`spec`](#spec) | Spezifikation je Meilenstein: zeigen N [teil] ¦ schreiben N teil --text/--datei ¦ vorlegen N teil ¦ frei N teil ¦ zurueck N teil --kommentar  (teil: anforderungen ¦ entwurf ¦ schritte) |
 | [`schritt`](#schritt) | naechster [--nehmen]: nächster bereiter Schritt (aktiver Meilenstein, ohne offene Vorgänger) |
@@ -1111,11 +1111,11 @@ usage: amw bogen [-h] [--titel TITEL] [--ziel ZIEL] [--abnahme ABNAHME]
                  [--art {grob,plan,abschluss}] [--notiz NOTIZ]
                  [--hinweis HINWEIS] [--starten] [--von VON]
                  [--projekt PROJEKT]
-                 {liste,neu,zeigen,aendern,status,abnehmen,freigeben,zurueck,bericht,tore,starten,reihenfolge,zeitplan,feinplanen,nacharbeit,laufend,vorlegen,pruefung-starten,parken,aufnehmen}
+                 {liste,neu,zeigen,aendern,status,abnehmen,freigeben,zurueck,bericht,tore,starten,reihenfolge,zeitplan,feinplanen,nacharbeit,laufend,vorlegen,pruefung-starten,parken,aufnehmen,zuruecknehmen}
                  [id] [wert]
 
 positional arguments:
-  {liste,neu,zeigen,aendern,status,abnehmen,freigeben,zurueck,bericht,tore,starten,reihenfolge,zeitplan,feinplanen,nacharbeit,laufend,vorlegen,pruefung-starten,parken,aufnehmen}
+  {liste,neu,zeigen,aendern,status,abnehmen,freigeben,zurueck,bericht,tore,starten,reihenfolge,zeitplan,feinplanen,nacharbeit,laufend,vorlegen,pruefung-starten,parken,aufnehmen,zuruecknehmen}
   id                    M<nr> = Projektnummer (M mit einer internen Nummer
                         wird abgelehnt); eine nackte Zahl ist die interne
                         Nummer (Skripte)
@@ -1135,7 +1135,7 @@ options:
   --nr NR               Reihenfolge
   --grund GRUND         nötig, wenn das Zieldatum nach der Baseline geändert
                         wird; parken: bis wann oder unter welcher Bedingung
-                        (Pflicht, A2291)
+                        (Pflicht, A2291); zuruecknehmen: warum (Pflicht)
   --erzwingen           status fertig: trotz offener Pakete (Lead) bzw. vor
                         der Auslieferung (nur der Mensch) abschließen
   --art {grob,plan,abschluss}

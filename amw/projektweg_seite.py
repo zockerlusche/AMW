@@ -475,7 +475,7 @@ def pruefung_starten(con, pid, von, bid):
 
 def abschluss(con, pid, freigaben):
     from . import abschluss as ab, abschlusslage, veroeffentlichung
-    aus = []
+    aus, ver = [], veroeffentlichung.modus(con, pid) == "meilenstein"
     for a in freigaben["abnahme"]:
         b = con.execute("SELECT * FROM bogen WHERE id = ?", (a["bogen"],)).fetchone()
         lage = abschlusslage.lage(con, pid, b)            # A2082: wie es steht und wer dran ist – die Seite rechnet nichts davon selbst
@@ -483,6 +483,7 @@ def abschluss(con, pid, freigaben):
         aus.append({"bogen": a["bogen"], "nr": a["nr"], "titel": a["titel"], "status": b["status"], "frei": a["frei"],
                     "bereit": lage is not None, "bericht": a["bericht"], "lage": lage,
                     "veroeffentlicht": veroeffentlichung.stand(con, pid, a["bogen"]) if a["frei"] else None,                   # A2679
+                    "veroeffentlichen": ver,                     # A2894: die Rückfrage vor der Abnahme sagt, dass danach veröffentlicht wird
                     "auslieferung": abschlusslage.auslieferung(con, pid, b) if lage == abschlusslage.AUSLIEFERUNG else [],               # A2116
                     "bei_dir": abschlusslage.bei_mensch(con, pid, lage),
                     "lage_zaehlt": abschlusslage.wie_vorbehalt(con, pid, lage),

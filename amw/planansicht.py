@@ -218,6 +218,30 @@ def zurueck(con, pid, von, bid, art, notiz):
                          + ("\nNach der Nacharbeit: amw bogen bericht M" + str(b["nr"]) + " (neuer Bericht)" if art == "abschluss" else ""))
 
 
+ABNAHME_ZURUECK = "bogen_abnahme_zurueck"
+
+
+def abnahme_zuruecknehmen(con, pid, von, bid, grund):
+    """A2894 (Marcel 12.12., TL #47178): „Abnahme zurücknehmen“ – nur der Mensch, nur ein fertiger Meilenstein, mit Grund. Der
+    Meilenstein läuft wieder (aktiv), sein Abschluss-Ja gilt nicht mehr; das Ereignis bogen_abnahme_zurueck hält wer, wann und Grund
+    fest. Eine schon erfolgte Veröffentlichung bleibt. Rückgabe: Text."""
+    if von != kern.ENTWICKLER:
+        raise kern.AmwFehler("Eine Abnahme nimmt nur der Mensch zurück")
+    grund = " ".join(str(grund or "").split())
+    if not grund:
+        raise kern.AmwFehler("Ohne Grund wird keine Abnahme zurückgenommen")
+    b = _bogen(con, pid, bid)
+    if b["status"] != "fertig":
+        raise kern.AmwFehler(f"M{b['nr']} ist {b['status']} – zurücknehmen lässt sich nur die Abnahme eines fertigen Meilensteins")
+    with db.schreiben(con):
+        con.execute("UPDATE bogen SET status = 'aktiv', fertig_utc = NULL, geaendert_utc = ? WHERE id = ?", (db.jetzt(), bid))
+        db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=von, art=FREI, bogen_id=bid,
+                     text=json.dumps({"bogen": bid, "art": "abschluss", "an": False, "notiz": grund[:2000]}, ensure_ascii=False))
+        db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=von, art=ABNAHME_ZURUECK, bogen_id=bid,
+                     text=json.dumps({"text": f"M{b['nr']}: Abnahme zurückgenommen (fertig → aktiv)", "grund": grund[:2000]}, ensure_ascii=False))
+    return f"M{b['nr']}: Abnahme zurückgenommen – der Meilenstein läuft wieder. Eine schon erfolgte Veröffentlichung bleibt."
+
+
 def verschieben(con, pid, von, bid, richtung):
     """Früher/Später (D1365 (d), keine Ziehen): mit dem Nachbarn (offene Meilensteine) die Nummer tauschen. Co, Lead, Mensch."""
     if not darf_freigeben(con, pid, von):

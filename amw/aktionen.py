@@ -392,6 +392,9 @@ def _ausfuehren(con, pid, weg, daten, kanal="seite", speicher=None):
                 from . import projektweg_seite
                 return projektweg_seite.meilenstein_verwerfen(con, pid, kern.ENTWICKLER, int(daten.get("bogen") or 0), daten.get("grund"),
                                                               daten.get("pakete") or "ohne")
+            if was == "abnahme-zuruecknehmen":        # A2894: nur der Mensch am PC, mit Grund (online nicht: kein Freigabe-Weg)
+                from . import planansicht
+                return {"text": planansicht.abnahme_zuruecknehmen(con, pid, kern.ENTWICKLER, int(daten.get("bogen") or 0), daten.get("grund"))}
             if was == "delta-starten":                # A2080: Meilenstein einer freigegebenen Änderung freigeben und starten (nachholen)
                 from . import delta_start
                 return delta_start.nachholen(con, pid, kern.ENTWICKLER, int(daten.get("bogen") or 0))

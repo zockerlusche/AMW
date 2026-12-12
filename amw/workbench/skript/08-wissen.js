@@ -850,7 +850,10 @@ function pwThemenBaum(d, offen) {
 }
 /* A2088: Vorbehalte und Gründe {art, n} bzw. {art: "pruefer", text} in Worten – auch für Planung › Meilensteine */
 const pwVorbehalt = v => v.art === "pruefer" ? v.text : t("pjw_vb_" + v.art + (v.n === 1 ? "1" : ""), { n: v.n, z: v.zweig || "main" });
-const pwTrotzdem = (liste, tun) => async () => { if (await rueckfrage(t("pjw_trotzdem_frage") + "\n\n" + liste.map(x => "– " + x).join("\n"), { ja: t("pjw_trotzdem") })) tun(); };   /* A2146 */
+/* A2894 (Marcel 12.12.: M27 per Fehlklick abgenommen): vor dem Abnehmen eine Rückfrage – Titel, was danach geschieht, Abnehmen / Abbrechen */
+const pwAbnahmeDanach = x => t(x.veroeffentlichen ? "pjw_abnehmen_danach_ver" : "pjw_abnehmen_danach");
+const pwAbnehmenFrage = (x, tun) => async () => { if (await rueckfrage(t("pjw_abnehmen_frage", { m: pwM(x), x: x.titel }) + "\n" + pwAbnahmeDanach(x), { ja: t("pjw_abnehmen") })) tun(); };
+const pwTrotzdem = (x, liste, tun) => async () => { if (await rueckfrage(t("pjw_trotzdem_frage_m", { m: pwM(x), x: x.titel }) + "\n" + pwAbnahmeDanach(x) + "\n\n" + liste.map(v => "– " + v).join("\n"), { ja: t("pjw_abnehmen") })) tun(); };   /* A2146 */
 /* A2088 (Lead #32824): was beim Abnehmen dagegen spricht – auf Projektweg und Planung gleich. null: gerade geht es nicht. */
 const pwDagegen = (lage, zaehlt, vorbehalte, alt) => ["laeuft", "bericht", "auslieferung"].includes(lage) ? null
   : [...(zaehlt ? [t("pjw_l_" + lage)] : []), ...(alt ? [t("pjw_a_alt_" + alt)] : []), ...(vorbehalte || []).map(pwVorbehalt)];
@@ -900,15 +903,15 @@ function pwAbschlussKarte(x, einzig, haupt) {
   const fragen = pwDagegen(x.lage, x.lage_zaehlt, p?.vorbehalte, p?.alt) || [];
   /* Die Handlung dieser Karte: abnehmen (Prüfliste vollständig) – oder die Prüfung nachholen (A2064, TL #32217: Meilensteine,
      die vor A2029 bereit wurden, bekommen sie nie von selbst). Hauptknopf nur auf der ersten Karte (eine Hauptaktion je Ansicht). */
-  const handlung = abnehmbar && !fragen.length ? pwKnopf(t("pjw_abnehmen_m", { m: pwM(x) }), abnehmen, true)   /* A2683 */
-    : abnehmbar ? pwKnopf(t("pjw_trotzdem"), pwTrotzdem(fragen, abnehmen), true)   /* abnehmbar heißt: du bist dran (abschlusslage.bei_mensch) */
+  const handlung = abnehmbar && !fragen.length ? pwKnopf(t("pjw_abnehmen_m"), pwAbnehmenFrage(x, abnehmen), true)   /* A2683, A2894 */
+    : abnehmbar ? pwKnopf(t("pjw_trotzdem"), pwTrotzdem(x, fragen, abnehmen), true)   /* abnehmbar heißt: du bist dran (abschlusslage.bei_mensch) */
     : !API && (!p || p.fehler) && !x.pruefung_laeuft && x.lage !== "auslieferung" ? pwKnopf(   /* A2224: die Prüfung nachholen bleibt am PC */t(p ? "pjw_a_erneut" : "pjw_a_starten"),       // A2072: nach einem Fehler erneut
         () => pwTun("/api/projektweg/pruefung-starten", { bogen: x.bogen }, t("pjw_ok_pruefung")), haupt && x.bei_dir) : null;
   const lage = abnehmbar || !x.bei_dir ? "" : (!p ? (API && !x.pruefung_laeuft ? t("pjw_a_ohne_lang_online") : "")   /* A2224: die Prüfung startet nur am PC; A2573: am PC sagt es der Knopf */
     : x.lage === "grenze" ? t("pjw_ll_grenze")                                                      /* A2681: vorgemerkt, die AMW startet sie selbst neu */
     : p.fehler ? "" : x.lage === "nicht_erfuellt" ? t("pjw_a_nicht_erfuellt") : unpruefbar ? t("pjw_ll_nicht_pruefbar_du") : t("pjw_bericht_kommt"));
   if (lage) mehr.unshift(el("div", { class: "leise pjw-a-lage" }, lage));   /* A2573: bei einem Prüfungsfehler kein Satz – Zeile und Knöpfe sagen es */
-  const trotzdem = !abnehmbar && x.lage_zaehlt && fragen.length && x.bericht ? pwKnopf(t("pjw_trotzdem"), pwTrotzdem(fragen, abnehmen), true) : null;   /* verboten ist es nicht; A2709: ohne dich hinter „Trotzdem selbst entscheiden ›“ (B3037: Entscheidung gefüllt) */
+  const trotzdem = !abnehmbar && x.lage_zaehlt && fragen.length && x.bericht ? pwKnopf(t("pjw_trotzdem"), pwTrotzdem(x, fragen, abnehmen), true) : null;   /* verboten ist es nicht; A2709: ohne dich hinter „Trotzdem selbst entscheiden ›“ (B3037: Entscheidung gefüllt) */
   einzig = einzig && x.bei_dir && !(abnehmbar && (fragen.length || !test.befehl));   /* A2088: Vorbehalt und „kein Gesamttest“ stehen über dem Knopf */                                       /* oben steht nur, was der Mensch tun soll */
   if (handlung && einzig) pwHaupt = handlung;
   const id = "pjw-hw-" + x.bogen;
@@ -932,12 +935,25 @@ function pwAbschlussListe(d) {
   const a = d.abschluss;
   const warten = a.filter(x => x.bereit && !x.frei).sort((x, y) => (y.bei_dir - x.bei_dir) || (y.bogen - x.bogen));   /* A2082: zuerst, was der Mensch tun kann */
   const laufend = (d.laufende || []).filter(x => x.ruht).map(x => el("div", { class: "leise pjw-a-laufend", "data-bogen": x.bogen }, t("pjw_a_laufend_z", { m: pwM(x), x: x.titel })));
+  const ab = pwAbgenommen(d);                                                /* A2894 */
   if (!warten.length) {
     const z = a.filter(x => x.frei).at(-1);
-    if (z) return [el("div", { class: "leise pjw-a-zuletzt" }, t("pjw_a_keiner_z", { m: pwM(z), x: z.titel })), pwVeroeffentlicht(z), ...laufend].filter(Boolean);   /* Inhalt, nicht „leer“: sonst zeigte der offene Schritt nur „So läuft …“ */
-    return laufend;                                                          /* A2573: Leeres bleibt leer */
+    if (z) return [el("div", { class: "leise pjw-a-zuletzt" }, t("pjw_a_keiner_z", { m: pwM(z), x: z.titel })), pwVeroeffentlicht(z), ...laufend, ab].filter(Boolean);   /* Inhalt, nicht „leer“: sonst zeigte der offene Schritt nur „So läuft …“ */
+    return [...laufend, ab].filter(Boolean);                                 /* A2573: Leeres bleibt leer */
   }
-  return [...warten.map((x, i) => pwAbschlussKarte(x, warten.length === 1, i === 0)), ...laufend].filter(Boolean);
+  return [...warten.map((x, i) => pwAbschlussKarte(x, warten.length === 1, i === 0)), ...laufend, ab].filter(Boolean);
+}
+/* A2894: die abgenommenen (fertigen) Meilensteine, zugeklappt; je Zeile „Abnahme zurücknehmen“ – nur der Mensch am PC, mit Grund.
+   Der Meilenstein läuft danach wieder; eine schon erfolgte Veröffentlichung bleibt (steht in der Rückfrage). */
+function pwAbgenommen(d) {
+  const fertig = (d.grob?.alle || []).filter(m => m.status === "fertig");
+  if (!fertig.length) return null;
+  const zurueck = m => API ? null : el("button", { type: "button", class: "klein-knopf pjw-zuruecknehmen", onclick: async e => { e.stopPropagation();
+    const grund = await rueckfrage(t("pjw_zuruecknehmen_frage", { m: pwM(m), x: m.titel }), { ja: t("pjw_zuruecknehmen"), eingabe: t("pjw_zuruecknehmen_ph") });
+    if (grund) pwTun("/api/projektweg/abnahme-zuruecknehmen", { bogen: m.bogen, grund }, t("pjw_ok_zurueckgenommen")); } }, t("pjw_zuruecknehmen"));
+  return el("details", { class: "pjw-abgenommen" }, el("summary", {}, pwN("pjw_abgenommen_liste", fertig.length)),
+    pwListe(fertig.map(m => ({ nr: pwM(m), titel: API ? m.titel : [m.titel, el("div", { class: "pjw-ab-zurueck" }, zurueck(m))],   /* unter dem Titel: am Handy kein abgeschnittener Knopf */
+      attr: { "data-bogen": m.bogen } }))));
 }
 function pwAuftragMehr(p) {
   /* A2075: der Anfang steht da, „mehr“ holt den ganzen Auftrag (wie der Aufgaben-Dialog, auch online für offene Pakete). */

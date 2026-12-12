@@ -62,6 +62,7 @@ class Klick(Rundgang):
         self.seite(g, t)
         self.neu_starten()
         self.tab.js(KNOPF + ".click()")
+        self.rueckfrage(True)                                                            # A2894: erst die Rückfrage
         self.warten(ZULETZT)
         self.assertEqual(self.fertig(), "fertig")
         self.assertEqual(len(self.ereignisse()), 1)
@@ -86,6 +87,7 @@ class Klick(Rundgang):
     def test_doppelklick_gibt_ein_ereignis(self):
         self.seite("pc")
         self.tab.js(f"const b = {KNOPF}; b.click(); b.click(); b.click()")
+        self.rueckfrage(True)                                                            # A2894: erst die Rückfrage
         self.warten(ZULETZT)
         self.assertEqual(len(self.ereignisse()), 1)
 
@@ -93,7 +95,8 @@ class Klick(Rundgang):
         """Zeichnet die Seite mitten in der Anfrage neu, ist der neue Knopf an – der zweite Klick schickt trotzdem nichts."""
         self.seite("pc")
         self.zaehlen()
-        self.tab.js(f"const b = {KNOPF}; b.click(); b.disabled = false; b.click()")
+        self.tab.js(f"const b = {KNOPF}; b.click(); document.querySelector('.rueckfrage-hg .knopf.haupt').click(); b.disabled = false; b.click();"
+                    " document.querySelector('.rueckfrage-hg .knopf.haupt')?.click()")                 # A2894: je Klick die Rückfrage bejaht
         self.warten(ZULETZT)
         self.assertEqual(self.tab.js("window.__post"), 1)
         self.assertEqual(len(self.ereignisse()), 1)
@@ -107,6 +110,7 @@ class Klick(Rundgang):
         self.seite("pc", "hell")
         self.tab.js("window.__fetch = window.fetch; window.fetch = (u, o) => o && o.method === 'POST' ? Promise.reject(new TypeError('Failed to fetch')) : window.__fetch(u, o)")
         self.tab.js(KNOPF + ".click()")
+        self.rueckfrage(True)                                                            # A2894: erst die Rückfrage
         self.warten("document.querySelector('.knopf-marke.rot-text')")          # A2680: der Fehler steht am Knopf, ohne Toast
         text = self.tab.js("document.querySelector('.knopf-marke.rot-text').textContent")
         self.assertFalse(self.tab.js("!!document.querySelector('.toast')"))
@@ -118,6 +122,7 @@ class Klick(Rundgang):
         self.assertEqual(self.ereignisse(), [])
         self.tab.js("window.fetch = window.__fetch")
         self.tab.js(KNOPF + ".click()")                                                  # der zweite Versuch geht
+        self.rueckfrage(True)                                                            # A2894: erst die Rückfrage
         self.warten(ZULETZT)
 
     def test_neustart_ohne_frisches_zeichen_wie_bisher(self):
@@ -125,6 +130,7 @@ class Klick(Rundgang):
         self.neu_starten()
         self.zaehlen("true")
         self.tab.js(KNOPF + ".click()")
+        self.rueckfrage(True)                                                            # A2894: erst die Rückfrage
         self.warten("document.getElementById('neu-laden')")
         self.warten(f"!{KNOPF}.disabled")
         self.assertEqual(self.tab.js("window.__post"), 1)                                # ohne frisches Zeichen schickt sie nicht noch einmal
@@ -141,6 +147,7 @@ class Klick(Rundgang):
         self.bleibt_stehen()
         self.assertEqual(self.tab.js("window.__zeige"), 0)                               # auch nicht begonnen: andere Seiten leeren sich zuerst
         self.tab.senden("Input.dispatchMouseEvent", type="mouseReleased", x=pos[0], y=pos[1], button="left", clickCount=1)
+        self.rueckfrage(True)                                                            # A2894: erst die Rückfrage
         self.assertFalse(self.tab.js("haeltGedrueckt()"))                                # losgelassen: sofort wieder frei, nicht erst nach 3 s
         self.warten(ZULETZT)
         self.assertEqual(len(self.ereignisse()), 1)
@@ -155,6 +162,7 @@ class Klick(Rundgang):
         self.tab.senden("Input.dispatchMouseEvent", type="mousePressed", x=pos[0], y=pos[1], button="left", clickCount=1)
         self.bleibt_stehen()
         self.tab.senden("Input.dispatchMouseEvent", type="mouseReleased", x=pos[0], y=pos[1], button="left", clickCount=1)
+        self.rueckfrage(True)                                                            # A2894: erst die Rückfrage
         self.warten(ZULETZT)
         self.assertEqual(len(self.ereignisse()), 1)
 

@@ -1460,6 +1460,14 @@ def cmd_bogen(a, con):
                                  " Workbench am PC, nicht aus einer Agenten-Sitzung")
         from . import veroeffentlichung
         print(veroeffentlichung.abnehmen(con, pid, kern.ENTWICKLER, a.id))
+    elif a.aktion == "zuruecknehmen":                 # A2894: Abnahme zurücknehmen – nur der Mensch im eigenen Terminal, mit Grund
+        if not a.id:
+            raise kern.AmwFehler("amw bogen zuruecknehmen M<n> --grund … --von Entwickler (nur der Mensch)")
+        if not rechte.mensch_im_terminal(_von(a), KANAL.get()):
+            raise kern.AmwFehler("Eine Abnahme nimmt nur der Mensch zurück – im eigenen Terminal (--von Entwickler) oder in der"
+                                 " Workbench am PC, nicht aus einer Agenten-Sitzung")
+        from . import planansicht
+        print(planansicht.abnahme_zuruecknehmen(con, pid, kern.ENTWICKLER, a.id, a.grund))
     elif a.aktion == "aendern":
         if rechte.mensch_im_terminal(_von(a), KANAL.get()):   # A1957: die eigene Änderung erst als Vorschlag
             from . import folgen
@@ -4765,10 +4773,11 @@ def parser():
                                    " laufend N an|aus (Lead/Mensch: Wartung ohne Ende, kommt erst mit vorlegen zur Abnahme) | vorlegen N |"
                                    " pruefung-starten N (Lead/Mensch: Abschlussprüfung nachholen oder nach einem Fehler erneut) |"
                                    " abnehmen N (nur der Mensch: fertigen Meilenstein abnehmen, danach veröffentlicht die AMW) |"
+                                   " zuruecknehmen N --grund … (nur der Mensch: Abnahme zurücknehmen, der Meilenstein läuft wieder) |"
                                    " parken N --grund … | aufnehmen N (bewusst liegen lassen: in „Für dich“ unter „Geparkt“)")
     x.add_argument("aktion", choices=["liste", "neu", "zeigen", "aendern", "status", "abnehmen", "freigeben", "zurueck", "bericht",
                                       "tore", "starten", "reihenfolge", "zeitplan", "feinplanen", "nacharbeit", "laufend", "vorlegen",
-                                      "pruefung-starten", "parken", "aufnehmen"])
+                                      "pruefung-starten", "parken", "aufnehmen", "zuruecknehmen"])
     x.add_argument("id", type=meilensteine.typ, nargs="?", help="M<nr> = Projektnummer (M mit einer internen Nummer wird abgelehnt); eine nackte Zahl ist die"
                                                                    " interne Nummer (Skripte)")
     x.add_argument("wert", nargs="?", help="status: aktiv | fertig | geplant | verworfen; laufend: an | aus")
@@ -4779,7 +4788,7 @@ def parser():
     x.add_argument("--federfuehrend", help="aendern: wer den Meilenstein führt (Lead/Entwickler; leer = weg)")
     x.add_argument("--nr", type=int, help="Reihenfolge")
     x.add_argument("--grund", help="nötig, wenn das Zieldatum nach der Baseline geändert wird; parken: bis wann oder unter welcher Bedingung"
-                   " (Pflicht, A2291)")
+                   " (Pflicht, A2291); zuruecknehmen: warum (Pflicht)")
     x.add_argument("--erzwingen", action="store_true", help="status fertig: trotz offener Pakete (Lead) bzw. vor der Auslieferung (nur der Mensch)"
                                                             " abschließen")
     x.add_argument("--art", choices=["grob", "plan", "abschluss"], help="freigeben/zurueck: Meilenstein (grob), sein Plan oder sein"
