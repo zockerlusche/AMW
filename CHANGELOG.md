@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.246.4 – 12.12.2026 · Halt: nur Frage und Ablehnung an den Menschen, Meldungen ble
+- **Verbessert:** Halt: nur Frage und Ablehnung an den Menschen, Meldungen bleiben beim Lead (Befund Pruefung 1829)
+
 ## 1.246.3 – 12.12.2026 · Offene Fragen stehen nur noch als Zahl am Menüpunkt „Fragen“
 - **Verbessert:** Offene Fragen stehen nur noch als Zahl am Menüpunkt „Fragen“ – der Leitstand zeigt keine weiteren Hinweise darauf.
 
