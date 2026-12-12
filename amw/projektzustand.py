@@ -23,28 +23,33 @@ def _zahl(con, sql, *par):
     return con.execute(sql, par).fetchone()[0] or 0
 
 
+_ZAHLEN = (f"SELECT (SELECT count(*) FROM frage WHERE projekt_id = :p AND an = 'entwickler' AND status = 'offen' AND geparkt_utc IS NULL) fragen,"
+           f" (SELECT count(*) FROM aufgabe WHERE projekt_id = :p AND {OFFEN} AND einstufung IN ('geparkt', 'keine_prio')) zurueck,"
+           f" (SELECT count(*) FROM aufgabe WHERE projekt_id = :p AND {OFFEN} AND einstufung = 'aktiv') aktiv,"
+           f" (SELECT count(*) FROM aufgabe WHERE projekt_id = :p AND {OFFEN} AND einstufung = 'pool') pool,"
+           " (SELECT count(*) FROM bogen WHERE projekt_id = :p AND status = 'fertig') fertig_ms,"
+           " (SELECT max(fertig_utc) FROM bogen WHERE projekt_id = :p AND status = 'fertig') fertig_bis,"
+           " (SELECT count(*) FROM lauf WHERE projekt_id = :p AND status IN ('angemeldet', 'laeuft'))"
+           " + (SELECT count(*) FROM aufgabe a LEFT JOIN paket k ON k.aufgabe_id = a.id WHERE a.projekt_id = :p AND (a.status = 'laeuft'"
+           " OR (k.art = 'p' AND k.zustand IN ('laeuft', 'abgegeben', 'abnahme')))) laeuft")   # A2857: eine Abfrage statt sieben (ARBEITET_P)
+
+
 def zustand(con, pid):
-    """{"art": arbeitet | wartet | fertig | erreicht, "fragen": n, "zurueckgestellt": n} – siehe Kopf."""
-    from . import ueberwachung
-    fragen = _zahl(con, "SELECT count(*) FROM frage WHERE projekt_id = ? AND an = 'entwickler' AND status = 'offen' AND geparkt_utc IS NULL", pid)
-    zurueck = _zahl(con, f"SELECT count(*) FROM aufgabe WHERE projekt_id = ? AND {OFFEN} AND einstufung IN ('geparkt', 'keine_prio')", pid)
-    aus = {"art": "arbeitet", "fragen": fragen, "zurueckgestellt": zurueck}
-    laeuft = bool(ueberwachung.leerlauf_lage(con, pid)["laeuft"]) or bool(_zahl(
-        con, "SELECT count(*) FROM lauf WHERE projekt_id = ? AND status IN ('angemeldet', 'laeuft')", pid))
-    if laeuft:
+    """{"art": arbeitet | wartet | fertig | erreicht, "fragen": n, "zurueckgestellt": n} – siehe Kopf. A2857: alle Zählungen in einer
+    Abfrage; die Lage im Schritt Abschluss nur je offenem Meilenstein und nur, wenn nichts läuft."""
+    z = con.execute(_ZAHLEN, {"p": pid}).fetchone()
+    aus = {"art": "arbeitet", "fragen": z["fragen"], "zurueckgestellt": z["zurueck"]}
+    if z["laeuft"]:
         return aus
-    aktiv = _zahl(con, f"SELECT count(*) FROM aufgabe WHERE projekt_id = ? AND {OFFEN} AND einstufung = 'aktiv'", pid)
-    pool = _zahl(con, f"SELECT count(*) FROM aufgabe WHERE projekt_id = ? AND {OFFEN} AND einstufung = 'pool'", pid)
     from . import abschlusslage
     offen = con.execute("SELECT * FROM bogen WHERE projekt_id = ? AND status IN ('geplant', 'aktiv')", (pid,)).fetchall()
-    fertig_ms = _zahl(con, "SELECT count(*) FROM bogen WHERE projekt_id = ? AND status = 'fertig'", pid)
-    if not offen and fertig_ms and not aktiv and not pool:       # fertige Meilensteine sind abgeschlossen (Schritt Abschluss: ohne Lage)
-        return {**aus, "art": "erreicht"}
+    if not offen and z["fertig_ms"] and not z["aktiv"] and not z["pool"]:   # fertige Meilensteine sind abgeschlossen (Schritt Abschluss: ohne Lage)
+        return {**aus, "art": "erreicht", "abgeschlossen_utc": z["fertig_bis"]}
     for b in offen:                                              # Befund P1759: eine Quelle wie der Schritt Abschluss (TH156 Regel 8)
         lage = abschlusslage.lage(con, pid, b)
         if lage == "abnehmbar" or (lage and abschlusslage.bei_mensch(con, pid, lage)):
             return {**aus, "art": "fertig"}
-    if fragen:
+    if z["fragen"]:
         return {**aus, "art": "wartet"}
     return aus
 
@@ -97,21 +102,22 @@ def _gruppe(name, zeilen):
 
 def statistik(con, pid):
     """[{"gruppe", "zeilen": [(Schlüssel, Wert)]}] – siehe Kopf. Werte roh (Zahlen, Text, {Name: Wert}); die Seite formatiert."""
-    p = con.execute("SELECT angelegt_utc FROM projekt WHERE id = ?", (pid,)).fetchone()
-    begonnen = _t(p["angelegt_utc"]) if p else None
-    erreicht = zustand(con, pid)["art"] == "erreicht"
-    ende = _t(con.execute("SELECT max(fertig_utc) FROM bogen WHERE projekt_id = ? AND status = 'fertig'", (pid,)).fetchone()[0]) if erreicht else None
+    u = con.execute("SELECT (SELECT angelegt_utc FROM projekt WHERE id = :p) angelegt,"           # A2857: Zeit und Umfang in einer Abfrage
+                    " (SELECT count(*) FROM bogen WHERE projekt_id = :p AND status != 'verworfen') meilensteine,"
+                    " (SELECT count(*) FROM thema WHERE projekt_id = :p) themen,"
+                    " (SELECT count(*) FROM aufgabe WHERE projekt_id = :p AND status != 'verworfen') pakete,"
+                    " (SELECT count(*) FROM release WHERE projekt_id = :p AND art = 'version') versionen,"
+                    " (SELECT count(DISTINCT tag) FROM (SELECT substr(fertig_utc, 1, 10) tag FROM aufgabe WHERE projekt_id = :p AND fertig_utc IS NOT NULL"
+                    "  UNION SELECT substr(angemeldet_utc, 1, 10) FROM lauf WHERE projekt_id = :p AND angemeldet_utc IS NOT NULL)) tage",
+                    {"p": pid}).fetchone()
+    begonnen = _t(u["angelegt"])
+    z = zustand(con, pid)
+    ende = _t(z.get("abgeschlossen_utc")) if z["art"] == "erreicht" else None
     bis = ende or datetime.datetime.now(datetime.timezone.utc)
-    tage = {str(x[0])[:10] for x in con.execute("SELECT fertig_utc FROM aufgabe WHERE projekt_id = ? AND fertig_utc IS NOT NULL UNION"
-                                                 " SELECT angemeldet_utc FROM lauf WHERE projekt_id = ? AND angemeldet_utc IS NOT NULL", (pid, pid))}
-    zeit = _gruppe("zeit", [("begonnen", p["angelegt_utc"] if p else None), ("abgeschlossen", ende.isoformat() if ende else None),
+    zeit = _gruppe("zeit", [("begonnen", u["angelegt"]), ("abgeschlossen", ende.isoformat() if ende else None),
                             ("dauer_tage", round((bis - begonnen).total_seconds() / 86400, 1) if begonnen else None),
-                            ("aktive_tage", len(tage) or None)])
-    umfang = _gruppe("umfang", [
-        ("meilensteine", _zahl(con, "SELECT count(*) FROM bogen WHERE projekt_id = ? AND status != 'verworfen'", pid) or None),
-        ("themen", _zahl(con, "SELECT count(*) FROM thema WHERE projekt_id = ?", pid) or None),
-        ("pakete", _zahl(con, "SELECT count(*) FROM aufgabe WHERE projekt_id = ? AND status != 'verworfen'", pid) or None),
-        ("versionen", _zahl(con, "SELECT count(*) FROM release WHERE projekt_id = ? AND art = 'version'", pid) or None)])
+                            ("aktive_tage", u["tage"] or None)])
+    umfang = _gruppe("umfang", [(k, u[k] or None) for k in ("meilensteine", "themen", "pakete", "versionen")])
     return [g for g in (zeit, umfang, _kosten(con, pid), _qualitaet(con, pid), _mensch(con, pid), _kurioses(con, pid)) if g]
 
 
