@@ -87,6 +87,42 @@ class SicherungVorMigration(unittest.TestCase):
         self.assertGreater(neustart, sichern)                                 # der neue Dienst migriert erst nach der Sicherung
 
 
+class MigrationSichertSelbst(Grund):
+    """A2846 (KR17, Befund A2828/B2): db.migrieren sichert selbst, bevor es migriert – auch beim Dienststart von Hand oder nach einem
+    Absturz mit neuem Code, nicht nur im Release-Weg. Ohne anstehende Migration keine Sicherung."""
+
+    def sicherungen(self):
+        ordner = os.path.dirname(self.pfad)
+        return sorted(n for n in os.listdir(ordner) if n.startswith("sicherung") and n.endswith(".db"))
+
+    def neue_stufe(self):
+        neu = db.SCHEMA_VERSION + 1
+        mig = os.path.join(self.ordner.name, "code", "amw")
+        os.makedirs(mig, exist_ok=True)
+        with open(os.path.join(mig, f"migration_{neu}.sql"), "w", encoding="utf-8") as f:
+            f.write("CREATE TABLE probe (x INTEGER);\n")
+        return mock.patch.multiple(db, SCHEMA_VERSION=neu, HIER=mig)
+
+    def test_aeltere_version_genau_eine_sicherung(self):
+        with mock.patch.dict(os.environ, {"AMW_DB": self.pfad}), self.neue_stufe():
+            db.verbinde(self.pfad).close()                                     # Start mit älterer user_version
+            self.assertEqual(self.roh("PRAGMA user_version")[0][0], db.SCHEMA_VERSION)
+            db.verbinde(self.pfad).close()                                     # zweiter Start: schon migriert
+        s = self.sicherungen()
+        self.assertEqual(len(s), 1, s)
+        c = sqlite3.connect(os.path.join(os.path.dirname(self.pfad), s[0]))
+        try:                                                                    # die Sicherung ist der Stand VOR der Migration
+            self.assertEqual(c.execute("PRAGMA user_version").fetchone()[0], db.SCHEMA_VERSION)
+            self.assertEqual(c.execute("SELECT name FROM sqlite_master WHERE name = 'probe'").fetchall(), [])
+        finally:
+            c.close()
+
+    def test_gleicher_stand_keine_sicherung(self):
+        with mock.patch.dict(os.environ, {"AMW_DB": self.pfad}):
+            db.verbinde(self.pfad).close()
+        self.assertEqual(self.sicherungen(), [])
+
+
 class DbSicherung(Grund):
     def test_ueberschreibt_nie(self):
         ziel = os.path.join(self.ordner.name, "s.db")
