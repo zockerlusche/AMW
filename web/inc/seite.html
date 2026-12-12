@@ -12642,7 +12642,7 @@ function richtlinienKarte(d) {
   const am = x => datumKurz((x || "").slice(0, 10));
   const wer = f => f.von === "Import" ? t("rl_uebernommen") + " – " + t("rl_import_" + z.reiter)
     : (f.von === "Entwickler" ? d.projekt?.entwickler_name || t("rl_mensch") : f.von) + (f.grund ? " – " + f.grund : "");
-  const neu = () => karte.replaceChildren(...inhalt());
+  const neu = () => karte.replaceChildren(...inhalt().filter(Boolean));     /* null (am PC kein Online-Hinweis) nicht als Text */
   function herkunft(x) {
     if (z.reiter === "g") return t("rl_gruppe", { x: x.gruppe });
     if (z.reiter === "ap") return t("rl_im_auftrag");
@@ -12680,10 +12680,10 @@ function richtlinienKarte(d) {
       el("p", { class: "rl-meta" }, t(x.fassung === 1 ? "rl_meta_import" : "rl_meta_neu", { n: x.fassung, d: am(x.stand_utc) }), " · ", herkunft(x)));
     if (z.aendern === x.kennung && !API) innen.append(aendernForm(x));
     else innen.append(el("div", { class: "rl-knoepfe" },
-      API ? null : el("button", { class: "klein-knopf", type: "button", onclick: () => { z.aendern = x.kennung; neu();
+      API ? null : el("button", { class: "klein-knopf", type: "button", onclick: () => { z.aendern = x.kennung; z.offen.add(x.kennung); neu();
         setTimeout(() => karte.querySelector(`.rl-zeile[data-k="${x.kennung}"] textarea`)?.focus(), 0); } }, t("rl_aendern")),
       el("button", { class: "klein-knopf", type: "button", "aria-expanded": z.verlauf.has(x.kennung) ? "true" : "false",
-        onclick: () => { z.verlauf.has(x.kennung) ? z.verlauf.delete(x.kennung) : z.verlauf.add(x.kennung); neu(); } },
+        onclick: () => { z.verlauf.has(x.kennung) ? z.verlauf.delete(x.kennung) : z.verlauf.add(x.kennung); z.offen.add(x.kennung); neu(); } },
         n === 1 ? t("rl_verlauf1") : t("rl_verlauf", { n }))));
     if (z.verlauf.has(x.kennung)) innen.append(el("div", { class: "rl-verlauf" }, ...[...f].reverse().map((v, i) => el("div", { class: "vf" + (i === 0 ? " gilt" : "") },
       el("div", { class: "vf-kopf" }, el("b", {}, t("rl_fassung", { n: v.fassung })), i === 0 ? " · " + t("rl_gilt") : "", ` · ${am(v.stand_utc)} · `, wer(v)),
