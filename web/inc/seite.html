@@ -2115,6 +2115,42 @@ button.ls-kz:hover { border-color: var(--linie2); }
 }
 /* A2184: „alt“ an Feldern, die mit dem Bündel ohne Agent nicht mehr gelten */
 .e-alt { font: 600 10.5px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--sehrleise); border: 1px solid var(--linie); border-radius: 4px; padding: 0 5px; vertical-align: 1px; }
+/* A2877: Einstellungen › Richtlinien (Mockup D3861) – je Richtlinie eine aufklappbare Zeile, Ändern und Verlauf darunter */
+.rl-werkzeug { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 0 0 10px; }
+.einst .rl-werkzeug input { max-width: 320px; flex: 1 1 200px; }
+.rl-erkl { margin: 0 0 10px; font-size: 13px; }
+.rl-gruppe { font: 600 12px var(--titel); letter-spacing: .12em; text-transform: uppercase; color: var(--sehrleise); margin: 16px 0 4px; }
+.rl-zeile { border-top: 1px solid var(--linie); }
+.rl-zeile:last-child { border-bottom: 1px solid var(--linie); }
+.rl-zeile > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 4px 12px; align-items: baseline;
+  padding: 10px 4px; min-height: 44px; }
+.rl-zeile > summary::-webkit-details-marker { display: none; }
+.rl-zeile > summary:hover { background: var(--flaeche2); }
+.rl-kennung { font: 600 13px var(--mono); color: var(--bernstein); }
+.rl-titel { font-weight: 600; overflow-wrap: anywhere; }
+.rl-fassung { font: 12px var(--mono); color: var(--sehrleise); white-space: nowrap; }
+.rl-fassung.geaendert { color: var(--bernstein); }
+.rl-innen { padding: 2px 4px 14px 68px; }
+.rl-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; margin: 0 0 8px; }
+.rl-meta { font-size: 12.5px; color: var(--sehrleise); margin: 0 0 10px; }
+.rl-meta .abw { color: var(--bernstein); }
+.rl-knoepfe { display: flex; flex-wrap: wrap; gap: 8px; }
+.rl-aendern { margin-top: 10px; display: grid; gap: 8px; max-width: 720px; }
+.einst .rl-aendern textarea { width: 100%; min-height: 130px; padding: 8px 10px; background: var(--grund); color: var(--tinte); border: 1px solid var(--linie2);
+  border-radius: 3px; line-height: 1.5; resize: vertical; }
+.einst .rl-aendern input { max-width: none; }
+.rl-verlauf { margin-top: 10px; border-left: 2px solid var(--linie2); padding-left: 12px; }
+.rl-verlauf .vf { margin: 0 0 10px; }
+.rl-verlauf .vf-kopf { font-size: 12.5px; color: var(--leise); }
+.rl-verlauf .vf-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; color: var(--leise); margin-top: 2px; }
+.rl-verlauf .vf.gilt .vf-text { color: var(--tinte); }
+.rl-leer { padding: 14px 4px; }
+@container (max-width: 600px) {
+  .rl-zeile > summary { grid-template-columns: 46px minmax(0, 1fr); }
+  .rl-fassung { grid-column: 2; }
+  .rl-innen { padding-left: 4px; }
+  .einst .rl-werkzeug input { max-width: none; flex-basis: 100%; }
+}
 /* A2341 → A2407 (B22/B23, Mockup D2814): Onboarding als eigene Seite „Neues Projekt“ – oben die Grunddaten als eine Zeile mit
    Stufen, links der Agent, rechts nur, was entsteht. Am Handy: zuerst die Leiste „was entsteht“ (aufklappbar), darunter der Chat.
    Jede Frage – vom Agenten oder von der AMW – ist dieselbe Karte (.ob-karte). */
@@ -3143,6 +3179,13 @@ const TEXTE = {
     alf_passt: "passt an diese Stelle", alf_speichern: "Speichern", alf_verwerfen: "Verwerfen", alf_verwerfen_plan: "zurück zum Plan der AMW", alf_gespeichert: "Reihenfolge gespeichert", alf_e_amw: "✓ Plan der AMW",
     alf_e_hand: "von Hand geordnet · {x}", alf_e_gut: "✓ Entwurf gültig · speicherbar", alf_e_rot: "✗ Konflikte bei {n} Paketen · Speichern gesperrt", alf_e_konflikt: "⚠ Konflikte bei {n} Paketen", alf_frueher: "▲ früher", alf_spaeter: "▼ später",
     alf_allein: "Allein stellen", lst_stufe_programmiert: "programmiert", lst_stufe_testet: "testet", lst_stufe_durchsicht: "Durchsicht", lst_stufe_live: "live ✓", lst_stufe_zurueckgerollt: "zurückgerollt",
+    eg_richtlinien: "Richtlinien", wirkt_alle: "Gilt für alle Projekte", wirkt_h_alle: "Gilt für jedes Projekt dieser AMW.", rl_titel: "Richtlinien", rl_h: "Die Regeln, nach denen die Agenten arbeiten. Ändern legt eine neue Fassung an; die alte bleibt im Verlauf.", rl_noch_nicht: "Noch nicht wirksam: Die Agenten bekommen ihre Regeln bis zur gemeinsamen Durchsicht aus dem bisherigen Stand. Danach kommen sie aus dieser Liste.",
+    rl_r_kr: "Dieses Projekt", rl_r_g: "Vorlage für neue Projekte", rl_r_ap: "Auftrag ohne Fenster", rl_e_kr: "Die Arbeitsregeln von {p} – sie gelten für alle Agenten dieses Projekts.", rl_e_g: "Die Grundregeln, aus denen ein neues Projekt seine Arbeitsregeln bekommt. Eine Änderung hier gilt für neue Projekte – bestehende behalten ihre Fassung.", rl_e_ap: "Diese Sätze stehen wörtlich in jedem Auftrag an einen Agenten ohne Fenster – für alle Projekte.",
+    rl_suchen: "Suchen in Kennung und Wortlaut", rl_anzahl: "{n} Richtlinien", rl_von: "{n} von {m}", rl_fassung: "Fassung {n}", rl_meta_import: "Fassung {n} · übernommen am {d}", rl_meta_neu: "Fassung {n} · geändert am {d}",
+    rl_aus_g: "Aus Grundregel", rl_gleich: "gleicher Wortlaut", rl_abw: "weicht von der Vorlage ab", rl_eigen: "Eigene Regel dieses Projekts (keine Vorlage)", rl_gruppe: "Gruppe „{x}“", rl_im_auftrag: "Steht wörtlich im Auftrag ohne Fenster",
+    rl_aendern: "Ändern", rl_verlauf1: "Verlauf (1 Fassung)", rl_verlauf: "Verlauf ({n} Fassungen)", rl_gilt: "gilt", rl_uebernommen: "übernommen", rl_import_kr: "aus den Arbeitsregeln des Projekts",
+    rl_import_g: "aus der Vorlage", rl_import_ap: "aus der Auftrags-Vorlage", rl_mensch: "Entwickler", rl_wortlaut: "Wortlaut", rl_grund_ph: "Grund (kommt in den Verlauf)", rl_speichern: "Als Fassung {n} speichern",
+    rl_leer: "Der Wortlaut darf nicht leer sein.", rl_unveraendert: "Der Wortlaut ist unverändert – es gibt keine neue Fassung.", rl_bleibt: "Die geltende Fassung {n} bleibt im Verlauf lesbar.", rl_ok: "{k} – Fassung {n} gespeichert.", rl_keine: "Keine Richtlinie passt zur Suche.", rl_noch_leer: "Noch keine Richtlinien übernommen – die AMW übernimmt sie selbst in der nächsten Runde.",
   },
   en: {
     marke: "Agent Management Workbench", suche: "Search everything", g_fuerdich: "Questions", g_arbeit: "Work", g_wissen: "Knowledge", g_betrieb: "Operations",
@@ -3777,6 +3820,13 @@ const TEXTE = {
     alf_passt: "fits here", alf_speichern: "Save", alf_verwerfen: "Discard", alf_verwerfen_plan: "back to the AMW plan", alf_gespeichert: "Order saved", alf_e_amw: "✓ AMW plan",
     alf_e_hand: "ordered by hand · {x}", alf_e_gut: "✓ draft valid · ready to save", alf_e_rot: "✗ conflicts in {n} packages · saving blocked", alf_e_konflikt: "⚠ conflicts in {n} packages", alf_frueher: "▲ earlier", alf_spaeter: "▼ later",
     alf_allein: "Own row", lst_stufe_programmiert: "programmed", lst_stufe_testet: "testing", lst_stufe_durchsicht: "review", lst_stufe_live: "live ✓", lst_stufe_zurueckgerollt: "rolled back",
+    eg_richtlinien: "Guidelines", wirkt_alle: "Applies to all projects", wirkt_h_alle: "Applies to every project in this AMW.", rl_titel: "Guidelines", rl_h: "The rules the agents work by. Changing one creates a new version; the old one stays in the history.", rl_noch_nicht: "Not in effect yet: until the joint review, the agents get their rules from the previous source. After that they come from this list.",
+    rl_r_kr: "This project", rl_r_g: "Template for new projects", rl_r_ap: "Task without window", rl_e_kr: "The working rules of {p} – they apply to all agents of this project.", rl_e_g: "The basic rules a new project takes its working rules from. A change here applies to new projects – existing ones keep their version.", rl_e_ap: "These sentences appear word for word in every task for an agent without a window – for all projects.",
+    rl_suchen: "Search ID and wording", rl_anzahl: "{n} guidelines", rl_von: "{n} of {m}", rl_fassung: "Version {n}", rl_meta_import: "Version {n} · taken over on {d}", rl_meta_neu: "Version {n} · changed on {d}",
+    rl_aus_g: "From basic rule", rl_gleich: "same wording", rl_abw: "differs from the template", rl_eigen: "This project's own rule (no template)", rl_gruppe: "Group “{x}”", rl_im_auftrag: "Appears word for word in the task without window",
+    rl_aendern: "Change", rl_verlauf1: "History (1 version)", rl_verlauf: "History ({n} versions)", rl_gilt: "in force", rl_uebernommen: "taken over", rl_import_kr: "from the project's working rules",
+    rl_import_g: "from the template", rl_import_ap: "from the task template", rl_mensch: "Developer", rl_wortlaut: "Wording", rl_grund_ph: "Reason (goes into the history)", rl_speichern: "Save as version {n}",
+    rl_leer: "The wording must not be empty.", rl_unveraendert: "The wording is unchanged – there is no new version.", rl_bleibt: "The current version {n} stays readable in the history.", rl_ok: "{k} – version {n} saved.", rl_keine: "No guideline matches the search.", rl_noch_leer: "No guidelines taken over yet – the AMW takes them over by itself in its next round.",
   },
 };
 let sprache = "de", spracheGewaehlt = false;      /* gewählt = im Browser gemerkt oder per Adresse – dann gilt die Vorgabe der Installation nicht */
@@ -10624,6 +10674,7 @@ async function sichtEinstellungen() {
       el("p", { class: "leise", style: "margin:0 0 12px" }, t("plo_h", { x: pname })), start, inhalt));
   })();
   const gruppen = [["projekt", [projektKarte, agentenEinstellungen(d, { text, zahl, schalter, wert, feld }), loeschenKarte]],
+    ["richtlinien", [richtlinienKarte(d)]],                                   /* A2877: skript/richtlinien.js */
     ["freigaben", [freigabenKarte]], ["auslieferung", [auslieferungKarte]], ["benachrichtigung", [pushKarte]], ["modelle", [modelleKarte]],
     ["laeufe", [laeufeKarte]], ["pc", [baKarte, pcKarte, speicherKarte]], ["benutzer", [benutzerKarte, seiteKarte]]]
     .map(([k, karten]) => [k, karten.filter(Boolean)]).filter(([, karten]) => karten.length);
@@ -12574,6 +12625,95 @@ async function karteZeichnen() {
   document.getElementById("nr-fenster")?.remove();
   document.body.append(el("div", { id: "nr-fenster" }, el("div", { class: "pjw-schleier", onclick: karteZu }),
     el("div", { class: "pjw-fenster nr-karte", role: "dialog", "data-ref": k.ref }, ...teile.filter(Boolean))));
+}
+/* --- Einstellungen › Richtlinien (A2877, TH195 Punkt 15; Mockup D3861, abgenommen in F5617) ------------------------------------
+   Alle Richtlinien aus der Datenbank (A2867) in drei Reitern: die Arbeitsregeln dieses Projekts (KR), die Grundregeln der Vorlage,
+   die festen Sätze im Auftrag ohne Fenster. Je Richtlinie Kennung, Kurztitel und Fassung; aufgeklappt der Wortlaut, die Herkunft und
+   der Verlauf. Ändern nur der Mensch am PC (/api/richtlinie/aendern liegt nur in der Workbench, nicht im Abgleich): neue Fassung,
+   die alte bleibt, dazu ein Beschluss. Der Zustand (Reiter, Suche, Aufgeklapptes) bleibt beim Neuzeichnen in zustand.rl. */
+const RL_REITER = ["kr", "g", "ap"];
+function richtlinienKarte(d) {
+  const r = d.richtlinien || { kr: [], g: [], ap: [] };
+  const z = zustand.rl ||= { reiter: "kr", suche: "", offen: new Set(), aendern: null, verlauf: new Set() };
+  const karte = el("div", { class: "karte rl-karte" });
+  /* Kurztitel wie in der AMW (richtlinien_db._titel): Titel, sonst der erste Satz, gekürzt */
+  const kurz = x => { if (x.titel) return x.titel; const s = (x.text || "").trim().split(/(?<=[.!?])\s/)[0].replace(/\.$/, "");
+    return s.length > 48 ? s.slice(0, 46).replace(/\s\S*$/, "") + " …" : s; };
+  const am = x => datumKurz((x || "").slice(0, 10));
+  const wer = f => f.von === "Import" ? t("rl_uebernommen") + " – " + t("rl_import_" + z.reiter)
+    : (f.von === "Entwickler" ? d.projekt?.entwickler_name || t("rl_mensch") : f.von) + (f.grund ? " – " + f.grund : "");
+  const neu = () => karte.replaceChildren(...inhalt());
+  function herkunft(x) {
+    if (z.reiter === "g") return t("rl_gruppe", { x: x.gruppe });
+    if (z.reiter === "ap") return t("rl_im_auftrag");
+    if (!x.vorlage) return t("rl_eigen");
+    return [t("rl_aus_g"), " ", el("b", {}, x.vorlage), " – ", x.abweichend ? el("span", { class: "abw" }, t("rl_abw")) : t("rl_gleich")];
+  }
+  function aendernForm(x) {
+    const n = x.fassung + 1;
+    const ta = el("textarea", { "aria-label": t("rl_wortlaut") }); ta.value = x.text;
+    const grund = el("input", { type: "text", maxlength: 500, placeholder: t("rl_grund_ph"), "aria-label": t("rl_grund_ph") });
+    const meldung = el("div", { class: "feld-meldung", role: "alert" });
+    const sp = el("button", { class: "knopf haupt", type: "button" }, t("rl_speichern", { n }));
+    sp.addEventListener("click", () => {
+      const text = ta.value.trim();
+      if (!text) { meldung.textContent = t("rl_leer"); return; }
+      if (text === x.text) { meldung.textContent = t("rl_unveraendert"); return; }
+      einmalTun("richtlinie/" + x.kennung, async () => {
+        const a = await schicken("/api/richtlinie/aendern", { kennung: x.kennung, text, grund: grund.value.trim() });
+        z.aendern = null; z.verlauf.add(x.kennung);
+        toast(t("rl_ok", { k: x.kennung, n: a.fassung ?? n }));
+        await zeige("einstellungen", true);
+      });
+    });
+    return el("div", { class: "rl-aendern" }, ta, grund, meldung,
+      el("div", { class: "rl-knoepfe" }, sp, el("button", { class: "klein-knopf", type: "button", onclick: () => { z.aendern = null; neu(); } }, t("abbrechen"))),
+      el("div", { class: "sehrleise", style: "font-size:12px" }, t("rl_bleibt", { n: x.fassung })));
+  }
+  function zeile(x) {
+    const f = x.fassungen || [], n = f.length || 1;
+    const det = el("details", { class: "rl-zeile", "data-k": x.kennung });
+    det.open = z.offen.has(x.kennung);
+    det.addEventListener("toggle", () => { det.open ? z.offen.add(x.kennung) : z.offen.delete(x.kennung); });
+    const innen = el("div", { class: "rl-innen" },
+      el("p", { class: "rl-text" }, z.reiter === "g" && x.titel ? el("b", {}, x.titel + ". ") : null, x.text),
+      el("p", { class: "rl-meta" }, t(x.fassung === 1 ? "rl_meta_import" : "rl_meta_neu", { n: x.fassung, d: am(x.stand_utc) }), " · ", herkunft(x)));
+    if (z.aendern === x.kennung && !API) innen.append(aendernForm(x));
+    else innen.append(el("div", { class: "rl-knoepfe" },
+      API ? null : el("button", { class: "klein-knopf", type: "button", onclick: () => { z.aendern = x.kennung; neu();
+        setTimeout(() => karte.querySelector(`.rl-zeile[data-k="${x.kennung}"] textarea`)?.focus(), 0); } }, t("rl_aendern")),
+      el("button", { class: "klein-knopf", type: "button", "aria-expanded": z.verlauf.has(x.kennung) ? "true" : "false",
+        onclick: () => { z.verlauf.has(x.kennung) ? z.verlauf.delete(x.kennung) : z.verlauf.add(x.kennung); neu(); } },
+        n === 1 ? t("rl_verlauf1") : t("rl_verlauf", { n }))));
+    if (z.verlauf.has(x.kennung)) innen.append(el("div", { class: "rl-verlauf" }, ...[...f].reverse().map((v, i) => el("div", { class: "vf" + (i === 0 ? " gilt" : "") },
+      el("div", { class: "vf-kopf" }, el("b", {}, t("rl_fassung", { n: v.fassung })), i === 0 ? " · " + t("rl_gilt") : "", ` · ${am(v.stand_utc)} · `, wer(v)),
+      el("div", { class: "vf-text" }, z.reiter === "g" && v.titel ? v.titel + ". " : "", v.text)))));
+    det.append(el("summary", {}, el("span", { class: "rl-kennung" }, x.kennung), el("span", { class: "rl-titel" }, kurz(x)),
+      el("span", { class: "rl-fassung" + (x.fassung > 1 ? " geaendert" : "") }, t("rl_fassung", { n: x.fassung }))), innen);
+    return det;
+  }
+  function inhalt() {
+    const alle = r[z.reiter] || [], s = z.suche.toLowerCase();
+    const liste = alle.filter(x => !s || `${x.kennung} ${x.titel || ""} ${x.text}`.toLowerCase().includes(s));
+    const such = el("input", { type: "search", placeholder: t("rl_suchen"), "aria-label": t("rl_suchen"), value: z.suche });
+    such.addEventListener("input", () => { z.suche = such.value; neu(); const f = karte.querySelector(".rl-werkzeug input"); f?.focus(); f?.setSelectionRange(f.value.length, f.value.length); });
+    const reiter = el("div", { class: "reiter", role: "tablist" }, RL_REITER.map(k => el("button", { type: "button", role: "tab", class: k === z.reiter ? "an" : "",
+      "aria-selected": k === z.reiter ? "true" : "false", onclick: () => { z.reiter = k; z.aendern = null; neu(); } }, t("rl_r_" + k), " ", el("span", { class: "zahl" }, (r[k] || []).length))));
+    const teile = [];
+    let gruppe = null;
+    for (const x of liste) { if (z.reiter === "g" && x.gruppe !== gruppe) { teile.push(el("div", { class: "rl-gruppe" }, x.gruppe)); gruppe = x.gruppe; } teile.push(zeile(x)); }
+    const art = z.reiter === "kr" ? "projekt" : "alle";
+    return [el("h3", {}, t("rl_titel"), " ", el("span", { class: "wirkt", title: t("wirkt_h_" + art) }, t("wirkt_" + art))),
+      el("p", { class: "leise", style: "margin:0 0 8px" }, t("rl_h")),
+      el("p", { class: "bernstein-text", style: "margin:0 0 12px;font-size:13px" }, t("rl_noch_nicht")),
+      API ? el("p", { class: "leise", style: "margin:0 0 12px" }, t("nur_pc")) : null,
+      reiter, el("p", { class: "leise rl-erkl" }, t("rl_e_" + z.reiter, { p: d.projekt?.name || "" })),
+      el("div", { class: "rl-werkzeug" }, such, el("span", { class: "sehrleise" }, liste.length === alle.length ? t("rl_anzahl", { n: alle.length }) : t("rl_von", { n: liste.length, m: alle.length }))),
+      !alle.length ? el("div", { class: "rl-leer sehrleise" }, t("rl_noch_leer"))
+        : teile.length ? el("div", {}, ...teile) : el("div", { class: "rl-leer sehrleise" }, t("rl_keine"))];
+  }
+  neu();
+  return karte;
 }
 </script>
 </body>
