@@ -4,6 +4,14 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.245.0 – 12.12.2026 · Gebündelte Pakete
+- **Neu:** Jede Nummer (M, TH, A, F, D, B) ist ein Link und öffnet ihre Karte; im Projektweg klappt ein Meilenstein in seine Themen und Pakete auf.
+- **Neu:** Ordnerregeln: Pruefung fuer Pfade - erlaubt oder abgelehnt mit Grund
+- **Verbessert:** Live-Datenbank-Schutz (G17) per Test festgeschrieben
+- **Verbessert:** Geheimnis-Prüfer amw/geheimnis.py (G13)
+- **Verbessert:** Aufräumen gegen die geltenden Beschlüsse festgeschrieben (Test)
+- **Verbessert:** Rechte-Regeln per Test festgeschrieben
+
 ## 1.244.5 – 09.12.2026 · Betrieb_kette.gesamtlauf_ausnahme: baum_gleich vor dem Aufru
 - **Verbessert:** Betrieb_kette.gesamtlauf_ausnahme: baum_gleich vor dem Aufruf pruefen (Befund Pruefung 1767)
 
