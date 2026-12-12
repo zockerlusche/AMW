@@ -1,10 +1,12 @@
 """Attrappe des Claude Agent SDK für tests/test_sdk_motor.py (A2323): genau die Teile, die amw-sdk-arbeiter.py benutzt.
 Merkt sich die Optionen (sdk-optionen.json neben den Einstellungen) und spielt einen kurzen Lauf wie die CLI: init, eine
-Antwort mit usage, result. SDK_ATTRAPPE_ART in den Einstellungen-Ordner geschrieben steuert Sonderfälle: ok | fehler."""
+Antwort mit usage, result. SDK_ATTRAPPE_ART in den Einstellungen-Ordner geschrieben steuert Sonderfälle: ok | fehler | gross (Werkzeug-Ergebnis über 1 MB, A2901)."""
 import json
 import os
 
 __version__ = "0.0.0-attrappe"
+STANDARD_PUFFER = 1024 * 1024          # wie _DEFAULT_MAX_BUFFER_SIZE im echten SDK (0.2.189)
+GROSS_BYTES = 1_500_000                # Art „gross“: ein Werkzeug-Ergebnis über 1 MB (seite.html hatte 12.12. rund 1,37 MB)
 
 
 class HookMatcher:
@@ -29,6 +31,13 @@ class _Query:
             art = open(datei, encoding="utf-8").read().strip()
         if art == "fehler":
             raise RuntimeError("CLI weg (Attrappe)")
+        if art == "gross":                                        # A2901: Werkzeug-Ergebnis über 1 MB (Edit an web/inc/seite.html)
+            zeile = {"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t0",
+                                                                            "content": "x" * (GROSS_BYTES)}]}}
+            grenze = getattr(o, "max_buffer_size", None) or STANDARD_PUFFER
+            if len(json.dumps(zeile)) > grenze:                   # wie das echte SDK (subprocess_cli.py): Abbruch des Laufs
+                raise RuntimeError(f"CLIJSONDecodeError: Failed to decode JSON: JSON message exceeded maximum buffer size of {grenze} bytes")
+            yield zeile
         yield {"type": "system", "subtype": "init", "cwd": o.cwd, "session_id": "00000000-0000-4000-8000-0000000000aa",
                "tools": list(o.tools), "mcp_servers": [], "model": {"haiku": "claude-haiku-5-5"}.get(o.model, o.model),
                "permissionMode": o.permission_mode, "slash_commands": [], "skills": [], "agents": [], "additional_directories": [],
