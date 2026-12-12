@@ -29,7 +29,7 @@ from . import anfragezeit, betrieb, db, einmal, kern, mitschrift, pipe, push, sc
 
 AUFSICHT_S = 30           # Puls-Prüfung und Wiederholung fehlgeschlagener Zustellungen
 NUR_IM_HALT = ("stopp", "freigabe")
-AN_DEN_MENSCHEN = ("frage", "meldung", "abgelehnt")   # A2852: was im Halt an den Lead ginge und wichtig ist, geht einmal an den Menschen
+AN_DEN_MENSCHEN = ("frage", "abgelehnt")             # A2852: Frage und Ablehnung an den Lead gehen im Halt einmal an den Menschen (Meldungen nicht – Befund P1829: Flut)
 HALT_WEITER = "halt_an_mensch"                        # plan_ereignis (Text: Nachrichten-Nr.): diese Nachricht ging im Halt an den Menschen
 
 
@@ -42,7 +42,7 @@ def still(con, pid, agent):
 
 
 def an_den_menschen(con, pid, agent, zeilen):
-    """A2852: im Halt Wichtiges an den Lead (Frage, Meldung, Ablehnung) einmal als Meldung an den Menschen (Für dich, Push); die
+    """A2852: im Halt Frage und Ablehnung an den Lead einmal als Meldung an den Menschen (Für dich, Push); die
     Nachricht selbst bleibt beim Lead offen und weckt nach dem Halt. Rückgabe: weitergegebene Nummern."""
     if kern.rechte.ist_mensch(agent) or not kern.ist_lead(con, pid, agent):   # der Mensch zählt als Lead – an ihn nicht noch einmal
         return []
