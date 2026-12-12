@@ -200,7 +200,8 @@ def verbinde(pfad=None, nur_lesen=False):
 
 
 def migrieren(con):
-    """Bringt eine ältere Datenbank auf SCHEMA_VERSION (je Stufe eine Datei migration_<n>.sql, in einer Transaktion)."""
+    """Bringt eine ältere Datenbank auf SCHEMA_VERSION (je Stufe eine Datei migration_<n>.sql, in einer Transaktion). A2846: vorher eine
+    Sicherung neben der Datenbank (db.sichern, überschreibt nie) – nur, wenn wirklich eine Stufe ansteht."""
     v = con.execute("PRAGMA user_version").fetchone()[0]
     if v == 0 or v >= SCHEMA_VERSION:              # 0 = gerade angelegt bzw. leer: anlegen() setzt die Version
         return
@@ -210,6 +211,10 @@ def migrieren(con):
     con.execute("BEGIN IMMEDIATE")                 # umschaltbar); vor dem Abschluss prüft foreign_key_check
     try:
         v = con.execute("PRAGMA user_version").fetchone()[0]   # inzwischen von einem anderen Prozess erledigt?
+        if v < SCHEMA_VERSION:                     # A2846 (KR17): erst sichern, dann migrieren – an dieser einen Stelle, auch beim
+            datei = next((r[2] for r in con.execute("PRAGMA database_list") if r[1] == "main"), "")   # Dienststart von Hand;
+            if datei:                              # unter der Sperre: zwei Starts zugleich sichern nur einmal (WAL: lesen geht)
+                sichern(pfad=datei)
         vorher = {tuple(r) for r in con.execute("PRAGMA foreign_key_check")}   # Altlasten (z. B. Import) zählen nicht
         for n in range(v + 1, SCHEMA_VERSION + 1):
             with open(os.path.join(HIER, f"migration_{n}.sql"), encoding="utf-8") as f:
