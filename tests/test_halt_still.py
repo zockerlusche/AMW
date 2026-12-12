@@ -1,8 +1,10 @@
 """Halt und Pause stillen auch die Leads (Paket 2852, Marcel 12.12. 06:40 über TL #46628; Befund 586 Weckrufe an CCamwTL im Halt, 570 davon
 Abbruch rate_limit). Während des Wochenlimit-Halts oder der Pause für alles weckt die AMW keinen Agenten – auch nicht den Lead – außer mit
-stopp und freigabe. Wichtiges an den Lead (Frage, Meldung, Ablehnung) geht stattdessen einmal an den Menschen (Für dich, Push); der Rest
-bleibt offen und weckt nach dem Halt. Eine Stelle: dienst.still()."""
+stopp und freigabe. Frage und Ablehnung an den Lead gehen stattdessen einmal an den Menschen (Für dich, Push); Meldungen und der Rest
+bleiben offen und wecken nach dem Halt. Eine Stelle: dienst.still()."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
+import sqlite3
+import tempfile
 import unittest
 
 from amw import db, dienst, kern, limithalt, pause
@@ -10,12 +12,23 @@ from tests import test_dienst
 
 
 class HaltStill(unittest.TestCase):
-    setUp_wecker, tearDown, anmelden, geweckt = (test_dienst.Wecker.setUp, test_dienst.Wecker.tearDown,
-                                                   test_dienst.Wecker.anmelden, test_dienst.Wecker.geweckt)   # nur das Gerüst, nicht seine Tests
+    con: sqlite3.Connection                                                    # gesetzt vom Gerüst aus test_dienst.Wecker.setUp
+    pid: int
+    d: dienst.Dienst
+    ordner: tempfile.TemporaryDirectory
 
     def setUp(self):
-        self.setUp_wecker()
+        test_dienst.Wecker.setUp(self)   # type: ignore[arg-type]  # nur das Gerüst, nicht seine Tests
         self.anmelden("TL")
+
+    def tearDown(self):
+        test_dienst.Wecker.tearDown(self)   # type: ignore[arg-type]
+
+    def anmelden(self, kennung):
+        test_dienst.Wecker.anmelden(self, kennung)   # type: ignore[arg-type]
+
+    def geweckt(self):
+        return test_dienst.Wecker.geweckt(self)   # type: ignore[arg-type]
 
     def wochenlimit_halt(self):
         with db.schreiben(self.con):
@@ -50,17 +63,18 @@ class HaltStill(unittest.TestCase):
         self.assertEqual(self.d.zustellen(), 0)
         self.assertNotIn((n, "TL"), self.geweckt())
 
-    def test_wichtiges_an_den_menschen_einmal_rest_bleibt_offen(self):
+    def test_frage_einmal_an_den_menschen_meldung_und_rest_bleiben_offen(self):
         self.wochenlimit_halt()
+        f, _ = kern.posten(self.con, self.pid, "CC1", "TL", "frage", "Welcher Schlüssel?")
         m, _ = kern.posten(self.con, self.pid, "AMW", "TL", "meldung", "Frist abgelaufen: A7")
         a, _ = kern.posten(self.con, self.pid, "CC1", "TL", "auftrag", "bitte prüfen")
         self.d.zustellen()
         self.d.zustellen()
-        kopien = [k for k in self.an_mensch() if "Frist abgelaufen: A7" in k]
-        self.assertEqual(len(kopien), 1)                                      # einmal, nicht je Runde
-        self.assertFalse([k for k in self.an_mensch() if "bitte prüfen" in k])   # Aufträge nicht
+        self.assertEqual(len([k for k in self.an_mensch() if "Welcher Schlüssel?" in k]), 1)   # Frage: genau einmal, nicht je Runde
+        self.assertFalse([k for k in self.an_mensch() if "Frist abgelaufen" in k])            # Befund P1829: Meldungen nicht (Flut)
+        self.assertFalse([k for k in self.an_mensch() if "bitte prüfen" in k])                # Aufträge nicht
         offen = {r[0] for r in self.con.execute("SELECT nachricht_id FROM empfang WHERE agent = 'TL' AND status = 'offen'")}
-        self.assertTrue({m, a} <= offen)
+        self.assertTrue({f, m, a} <= offen)
 
     def test_nach_dem_aufheben_wecken_die_offenen(self):
         self.wochenlimit_halt()
