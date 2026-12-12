@@ -540,6 +540,12 @@ class Dienst:
                 log.info("Meilenstein %s: %s", bid, was)
         except Exception as e:
             log.warning("Meilensteine: %s: %s", type(e).__name__, e)
+        try:                                                                 # A2867: Richtlinien – heutigen Wortlaut selbst übernehmen
+            from . import richtlinien_db
+            for pid, n in richtlinien_db.runde(self.con).items():
+                log.info("Richtlinien: Projekt %s – %s neu angelegt", pid, n)
+        except Exception as e:
+            log.warning("Richtlinien: %s: %s", type(e).__name__, e)
         try:                                                                 # A2419: Grob-Planer nach Konzept-Abschluss nachholen
             for z in grobplan_nachholen(self.con):
                 log.info("Grobplanung: %s", z)

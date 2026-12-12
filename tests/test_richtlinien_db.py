@@ -168,7 +168,7 @@ class DienstRunde(Grund):
         self.assertEqual([r["kennung"] for r in rl.liste(self.con, art=rl.AUFTRAG)], ["AP1", "AP2"])
         self.assertEqual([r["kennung"] for r in rl.liste(self.con, self.a, art=rl.KR) if r["projekt_id"] == self.a], ["KR1", "KR9", "KR12"])
         self.assertEqual([r["kennung"] for r in rl.liste(self.con, self.b, art=rl.KR) if r["projekt_id"] == self.b], ["KR1"])
-        self.assertEqual(sorted(e[0] for e in self.ereignisse()), sorted([self.a, self.b]))
+        self.assertEqual(sorted(e[0] for e in self.ereignisse()), [self.a, self.b])
         self.assertEqual(sum(int(e[2].split()[0]) for e in self.ereignisse()), g + 2 + 3 + 1)   # jede neue genau einmal gezählt
         self.assertTrue(all(e[1] == "AMW" for e in self.ereignisse()))
         vorher = self.ereignisse()

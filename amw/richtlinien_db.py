@@ -22,6 +22,7 @@ ARTEN = (KR, GRUNDREGEL, AUFTRAG)
 AUFTRAG_VORLAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vorlagen", "auftrag_p.md")
 AUFTRAG_SAETZE = ("Baue nur, was im Ziel steht", "Klarstellungen und Nachträge im Ziel")   # A2708: Anfang der beiden Sätze
 IMPORT_VON = "Import"
+EREIGNIS = "richtlinien_import"   # plan_ereignis.art: die AMW hat Richtlinien übernommen (runde)
 
 # --- Import des heutigen Stands --------------------------------------------------------------------------------------------
 
@@ -49,15 +50,22 @@ def _kr(con, pid):
             for r in con.execute("SELECT nr, text, vorlage FROM regel WHERE projekt_id = ? AND ebene = 'arbeit' ORDER BY nr", (pid,))]
 
 
+def _fehlt(con, p, kennung):
+    return not con.execute("SELECT 1 FROM richtlinie WHERE ifnull(projekt_id, 0) = ifnull(?, 0) AND kennung = ?", (p, kennung)).fetchone()
+
+
 def importieren(con, pid=None, sprache="de"):
     """Den heutigen Wortlaut übernehmen: Grundregeln und Auftrags-Regelsätze (für alle), mit pid dazu die KR dieses Projekts.
-    Legt nur an, was fehlt (Fassung 1, im Verlauf); Vorhandenes bleibt wie es ist. Rückgabe: Zahl neu angelegter Richtlinien."""
+    Legt nur an, was fehlt (Fassung 1, im Verlauf); Vorhandenes bleibt wie es ist. Fehlt nichts, wird nicht geschrieben (keine
+    Schreibsperre). Rückgabe: Zahl neu angelegter Richtlinien."""
     eintraege = _grundregeln(sprache) + _auftrag_saetze() + (_kr(con, pid) if pid is not None else [])
+    if not any(_fehlt(con, pid if e[0] == KR else None, e[1]) for e in eintraege):
+        return 0
     neu, jetzt = 0, db.jetzt()
     with db.schreiben(con):
         for art, kennung, titel, text, quelle in eintraege:
             p = pid if art == KR else None
-            if con.execute("SELECT 1 FROM richtlinie WHERE ifnull(projekt_id, 0) = ifnull(?, 0) AND kennung = ?", (p, kennung)).fetchone():
+            if not _fehlt(con, p, kennung):                 # unter der Sperre noch einmal: ein anderer Prozess war schneller
                 continue
             rid = db.einfuegen(con, "richtlinie", projekt_id=p, art=art, kennung=kennung, titel=titel, text=text, fassung=1,
                                quelle=quelle, stand_utc=jetzt)
@@ -65,6 +73,21 @@ def importieren(con, pid=None, sprache="de"):
                          grund=quelle, stand_utc=jetzt)
             neu += 1
     return neu
+
+
+def runde(con):
+    """Lead 12.12. (P1909): die AMW übernimmt den Wortlaut selbst – je Projekt importieren(), nur Fehlendes; kam etwas dazu, ein
+    Ereignis (plan_ereignis, art richtlinien_import, von AMW) mit der Zahl. Läuft in der Aufsicht des Dienstes; ohne Neues wird
+    nichts geschrieben. Rückgabe: {projekt_id: neu angelegt} – nur Projekte mit Neuem."""
+    aus = {}
+    for (pid,) in con.execute("SELECT id FROM projekt ORDER BY id").fetchall():
+        n = importieren(con, pid)
+        if n:
+            with db.schreiben(con):
+                db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=EREIGNIS,
+                             text=f"{n} Richtlinien neu angelegt (Wortlaut von heute, Fassung 1)")
+            aus[pid] = n
+    return aus
 
 
 # --- Lesen ------------------------------------------------------------------------------------------------------------------
