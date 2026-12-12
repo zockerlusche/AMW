@@ -1083,6 +1083,52 @@ def _limit_halt(con, pid):
     return limithalt.schwelle(con, pid)                  # None = aus (Feld leer)
 
 
+RICHTLINIE_REITER = {"kr": "kr", "grundregel": "g", "auftrag": "ap"}   # Art in der Tabelle → Reiter der Seite
+
+
+def daten_richtlinien(con, pid):
+    """A2877 (TH195 Punkt 15): Einstellungen › Richtlinien – alle geltenden Richtlinien aus der Tabelle von A2867 je Reiter (kr: die
+    Arbeitsregeln dieses Projekts, g: die Grundregeln der Vorlage, ap: die festen Sätze im Auftrag ohne Fenster), jede mit allen
+    Fassungen. KR dazu: aus welcher Grundregel (vorlage) und ob der Wortlaut von ihr abweicht; Grundregeln: ihre Gruppe."""
+    from . import regelwerk, richtlinien_db as rl
+    v = regelwerk.vorlage("de")
+    grund = {r["nr"]: r for r in v["regeln"]}
+    aus = {"kr": [], "g": [], "ap": []}
+    for r in rl.liste(con, pid):
+        if r["art"] == rl.KR and r["projekt_id"] != pid:
+            continue
+        z = {k: r[k] for k in ("kennung", "titel", "text", "fassung", "stand_utc", "quelle")}
+        z["fassungen"] = rl.verlauf(con, r["kennung"], r["projekt_id"])
+        if r["art"] == rl.KR:
+            g = grund.get((r["quelle"] or "").split("/")[0])
+            z["vorlage"] = g["nr"] if g else None
+            z["abweichend"] = bool(g) and r["text"] != regelwerk.regeltext(g)
+        elif r["art"] == rl.GRUNDREGEL:
+            g = grund.get(r["kennung"])
+            z["gruppe"] = v["gruppen"].get(g["gruppe"], g["gruppe"]) if g else ""
+        aus[RICHTLINIE_REITER[r["art"]]].append(z)
+    return aus
+
+
+def richtlinie_aendern(con, pid, d):
+    """A2877: der Mensch ändert eine Richtlinie in der Workbench am PC – neue Fassung (die alte bleibt im Verlauf) und dazu ein
+    Beschluss über den vorhandenen Weg (KR9, Lead #47295: Kennung, neue Fassung, Grund). Nur am PC: der Weg liegt im POST der
+    Workbench, nicht in aktionen – über den Abgleich (online) kommt er nicht an. Bis die Übergabe aus der Datenbank gebaut ist
+    (TH195 R2), schreibt er nur die Tabelle richtlinie (ein Stand, Lead #47295)."""
+    from . import regelwerk, richtlinien_db as rl, wissen
+    kennung = str(d.get("kennung") or "").strip()
+    grund = str(d.get("grund") or "").strip() or None
+    try:
+        n = rl.aendern(con, kennung, str(d.get("text") or ""), kern.ENTWICKLER, grund, pid=pid)
+    except (ValueError, LookupError) as e:
+        raise kern.AmwFehler(str(e)) from None
+    v = regelwerk.vorlage("de")
+    bid = wissen.beschluss_neu(con, pid, kern.ENTWICKLER, f"Richtlinie {kennung}",
+                               f"{kennung}: Fassung {n}" + (f" – Grund: {grund}" if grund else ""), "Einstellungen › Richtlinien",
+                               **regelwerk._thema(con, pid, v))
+    return {"kennung": kennung, "fassung": n, "beschluss": bid}
+
+
 def daten_einstellungen(con, pid, speicher=None):
     """Zahnrad: alles, was einstellbar ist – nie Schlüssel oder Passwörter (der Turso-Schlüssel nur als „gespeichert“)."""
     from . import __version__, abgleich, einstellungen, ueberwachung
@@ -1166,7 +1212,8 @@ def daten_einstellungen(con, pid, speicher=None):
             "turso": {"art": z.get("art") or "turso", "url": z.get("url", ""), "ca": z.get("ca", ""),
                       "abgleich": bool(z.get("abgleich")), "schluessel_gespeichert": bool(z.get("token")),
                       "datei": abgleich.zugang_pfad()},
-            "web": web, "web_grenzen": {k: [lo, hi] for k, (_, lo, hi) in abgleich.WEB_EINSTELLUNGEN.items()}}
+            "web": web, "web_grenzen": {k: [lo, hi] for k, (_, lo, hi) in abgleich.WEB_EINSTELLUNGEN.items()},
+            "richtlinien": daten_richtlinien(con, pid)}                        # A2877: online nur lesen
 
 
 def daten_regelwerk(sprache="de"):
@@ -1987,6 +2034,8 @@ def baue_handler(port, token, netz=None):
                                                                              daten.get("bestaetigung"))
                         except (OSError, ValueError, KeyError) as e:
                             code, aus = 400, {"fehler": str(e)}
+                    elif u.path == "/api/richtlinie/aendern":    # A2877: nur hier am PC, nie über den Abgleich (online nur lesen)
+                        code, aus = 200, richtlinie_aendern(con, self._projekt(con, q), daten)
                     elif u.path.startswith("/api/onboarding/"):   # A2340: Onboarding-Agent – nur hier am PC, nie über den Abgleich
                         from . import onboarding_agent
                         code, aus = 200, onboarding_agent.api(con, self._projekt(con, q), u.path, daten)

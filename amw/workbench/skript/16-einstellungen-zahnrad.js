@@ -414,6 +414,7 @@ async function sichtEinstellungen() {
       el("p", { class: "leise", style: "margin:0 0 12px" }, t("plo_h", { x: pname })), start, inhalt));
   })();
   const gruppen = [["projekt", [projektKarte, agentenEinstellungen(d, { text, zahl, schalter, wert, feld }), loeschenKarte]],
+    ["richtlinien", [richtlinienKarte(d)]],                                   /* A2877: skript/richtlinien.js */
     ["freigaben", [freigabenKarte]], ["auslieferung", [auslieferungKarte]], ["benachrichtigung", [pushKarte]], ["modelle", [modelleKarte]],
     ["laeufe", [laeufeKarte]], ["pc", [baKarte, pcKarte, speicherKarte]], ["benutzer", [benutzerKarte, seiteKarte]]]
     .map(([k, karten]) => [k, karten.filter(Boolean)]).filter(([, karten]) => karten.length);
