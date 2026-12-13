@@ -174,8 +174,8 @@ class Migration(Grund):
 
     def test_neue_datenbank_hat_die_tabelle(self):
         self.assertEqual([o[1] for o in self.objekte() if o[0] == "table"], ["skill_nachladen"])
-        self.assertEqual(db.SCHEMA_VERSION, 41)
-        self.assertEqual(self.con.execute("PRAGMA user_version").fetchone()[0], 41)
+        self.assertGreaterEqual(db.SCHEMA_VERSION, 41)
+        self.assertEqual(self.con.execute("PRAGMA user_version").fetchone()[0], db.SCHEMA_VERSION)
 
     def test_40_nach_41_sichert_vorher_und_legt_wie_schema_sql_an(self):
         import sqlite3
@@ -189,7 +189,7 @@ class Migration(Grund):
         self.con.close()
         self.con = db.verbinde(self.pfad)                                       # erster Schreib-Zugriff migriert
         self.addCleanup(self.con.close)
-        self.assertEqual(self.con.execute("PRAGMA user_version").fetchone()[0], 41)
+        self.assertEqual(self.con.execute("PRAGMA user_version").fetchone()[0], db.SCHEMA_VERSION)
         self.assertEqual(self.objekte(), neu)                                   # genau wie in schema.sql
         dazu = sorted(set(sicherungen()) - set(vorher))
         self.assertEqual(len(dazu), 1)                                          # KR17: erst gesichert – der Stand VOR der Migration
