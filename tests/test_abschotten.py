@@ -24,6 +24,21 @@ class Abschotten(unittest.TestCase):
         self.assertEqual(os.environ["LOCALAPPDATA"], tests.abschotten.ORDNER)
         self.assertIn("amw-test-lokal-", tests.abschotten.ORDNER)
 
+    def test_git_fragt_nie_nach_anmeldung_und_erreicht_github_nicht(self):
+        """Ein Testlauf öffnete beim Menschen das Anmeldefenster von git (Credential Manager) und stand still: ein Test rief git gegen
+        origin = GitHub. In Tests fragt git nie (kein Fenster, keine Eingabe), und GitHub-Adressen zeigen auf einen Ordner, den es
+        nicht gibt – ein solcher Aufruf scheitert sofort und lokal, statt zu warten."""
+        import subprocess
+        import time
+        self.assertEqual((os.environ.get("GIT_TERMINAL_PROMPT"), os.environ.get("GCM_INTERACTIVE")), ("0", "never"))
+        t0 = time.monotonic()
+        r = subprocess.run(["git", "ls-remote", "https://github.com/beispiel/gibt-es-nicht.git"], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=60, stdin=subprocess.DEVNULL,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn(tests.abschotten.KEIN_REMOTE.rstrip("/"), (r.stdout + r.stderr).replace("\\", "/"))   # umgelenkt, nicht im Netz
+        self.assertLess(time.monotonic() - t0, 20)
+
     def test_startskript_nie_ins_repo(self):
         """A1883: das Startskript (agenten-start.bat) landet in Tests im Temp-Ordner, nie im Arbeitsordner oder Prüfklon –
         auch über die Vorgaben von schnell() und startskript_fuer()."""
