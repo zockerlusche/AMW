@@ -688,7 +688,7 @@ def _nach_ausfall(con, pid, aid, p, v, umgebung=None):
     """A2289: nach `amw waechter weiter` das stehende Paket auf seinem Platz neu anlaufen lassen – gleicher Vermerk, gleiche Basis,
     der Klon bleibt, wie er ist. Solange Pause, Wartung oder Wochenlimit gelten, bleibt es stehen."""
     from . import waechter
-    if waechter.zustand()["pause"] or _regel_7_8(con, pid):
+    if waechter.pause_fuer(con, pid) or _regel_7_8(con, pid):     # A2989: die Pause dieses Projekts oder die des PCs
         return None
     vid = _vermerk_id(con, pid, aid)
     befehl = [sys.executable, "-I", "-X", "utf8", EINSTIEG, "--projekt-id", str(pid), "--aufgabe", str(aid), "--platz", str(p["nr"]),

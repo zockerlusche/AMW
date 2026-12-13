@@ -60,8 +60,9 @@ def _datei():
 
 
 def zustand():
-    """{"wartung": {"seit", "grund"} | None, "pause": {"seit", "grund", "bis"?} | None} – eine Pause mit abgelaufenem Ende
-    (A2042) gilt nicht mehr."""
+    """{"wartung": {"seit", "grund"} | None, "pause": {"seit", "grund", "bis"?} | None} – PC-weit, nur Ausfall (Regel 17) und Fehlserie
+    (Regel 9). Eine Pause mit abgelaufenem Ende (A2042) gilt nicht mehr. A2989: die Pause von Hand gilt nur im Projekt (pause_fuer) –
+    eine Hand-Pause, die noch in der Datei steht (art hand oder ohne art und nicht die Fehlserie), gilt nicht mehr für alle."""
     try:
         with open(_datei(), encoding="utf-8") as f:
             d = json.load(f)
@@ -70,7 +71,26 @@ def zustand():
     pause = d.get("pause")
     if pause and pause.get("bis") and pause["bis"] <= _jetzt():
         pause = None
+    if pause and not _pc_weit(pause):
+        pause = None
     return {"wartung": d.get("wartung"), "pause": pause}
+
+
+def _pc_weit(p):
+    """Ausfall oder Fehlserie (auch eine Fehlserie von vor A2855 ohne art, an ihrem Text) – sonst war es die Pause von Hand."""
+    return bool(p.get("ausfall")) or p.get("art") == "fehlserie" or (not p.get("art") and str(p.get("grund") or "").startswith("zweimal hintereinander"))
+
+
+def pause_fuer(con, pid):
+    """A2989: die Pause, die für das Projekt pid gilt – die des PCs (Ausfall, Fehlserie) oder die von Hand im Projekt (Ereignis pause_an,
+    pause.aktuell; mit abgelaufenem Ende nicht mehr) als {"seit", "grund", "bis"?, "art": "hand"}; sonst None."""
+    from . import pause
+    if p := zustand()["pause"]:
+        return p
+    h = pause.aktuell(con, pid)
+    if not h or (h.get("bis") and h["bis"] <= _jetzt()):
+        return None
+    return {"seit": h["seit"], "grund": h.get("grund"), "art": "hand", **({"bis": h["bis"]} if h.get("bis") else {})}
 
 
 def _roh():
@@ -139,10 +159,10 @@ def wartung_aus():
         _setzen(wartung=None)
 
 
-def pause_an(grund, bis=None, art="hand"):
-    """bis (A2042): UTC-ISO – danach gilt die Pause nicht mehr (zustand). art (A2855): hand (Pause für alles, Workbench – Regel 20) oder
-    fehlserie (Regel 9)."""
-    _setzen(pause={"seit": _jetzt(), "grund": grund, "art": art, **({"bis": bis} if bis else {})})
+def pause_an(grund, bis=None):
+    """Die PC-weite Pause nach einer Fehlserie (Regel 9). bis (A2042): UTC-ISO – danach gilt sie nicht mehr (zustand). A2989: die Pause
+    von Hand steht nicht hier, sondern im Projekt (pause.an)."""
+    _setzen(pause={"seit": _jetzt(), "grund": grund, "art": "fehlserie", **({"bis": bis} if bis else {})})
 
 
 def ausfall_an(art, beleg, aid=None):
@@ -175,7 +195,7 @@ def fehlserie_pause(con, pid, minuten=None):
     bis = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=minuten)).strftime("%Y-%m-%dT%H:%M:%SZ")
     with db.schreiben(con):
         db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=FEHLSERIE, text=f"Pause bis {bis}")
-    pause_an(f"zweimal hintereinander unklar oder abgebrochen – Pause bis {bis}", bis=bis, art="fehlserie")
+    pause_an(f"zweimal hintereinander unklar oder abgebrochen – Pause bis {bis}", bis=bis)
     return f"Pause bis {bis}, danach weiter (amw waechter weiter hebt sie früher auf)"
 
 
@@ -296,8 +316,8 @@ def pruefen(con, pid, aid, limit=None):
         return _nein(7, f"Auslieferung läuft: {z['wartung'].get('grund') or 'Wartung'}")
     if live_wartet():                                         # A2467 Punkt 13: grüne Pakete gehen vor – keine neuen p-Starts
         return _nein(7, "neue p-Pakete erst danach")
-    if z["pause"]:
-        return pause_regel(z["pause"])
+    if p := pause_fuer(con, pid):                             # A2989: PC (Ausfall, Fehlserie) oder die Pause von Hand dieses Projekts
+        return pause_regel(p)
     from . import versionsprobe
     neu = versionsprobe.sperre(con)                           # A1906: ungeprüfte Version → kein Start, die Probe läuft
     if neu:

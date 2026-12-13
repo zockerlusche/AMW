@@ -61,7 +61,7 @@ def daten(con, pid, am_pc=True):
     """{"plaetze", "aus", "pause", "wartung", "pakete": [...], "gruppen"} für die Ansicht Arbeit › Pakete."""
     from . import delta_halt, messung, platz, waechter
     plaetze = platz.plaetze(con, pid)
-    z = waechter.zustand()
+    z = {**waechter.zustand(), "pause": waechter.pause_fuer(con, pid)}   # A2989: die Pause dieses Projekts (oder die des PCs)
     pakete = []
     from . import eignung
     try:                                                    # A1955: Spanne P50–P85 je Paket – eine Tabelle für alle
@@ -192,15 +192,18 @@ def zurueckstellen(con, pid, aid):
 
 
 def pause(con, pid, an, grund=None):
-    """Pause = keine neuen Starts (Laufendes läuft zu Ende); aus = Pause und Wartung aufheben."""
-    from . import waechter
+    """Pause = keine neuen Starts (Laufendes läuft zu Ende), A2989: die Pause von Hand dieses Projekts (pause.an). Aus = die Pause des
+    Projekts aufheben; gibt es keine, wie bisher die des PCs (Fehlserie, Ausfall) und die Wartung."""
+    from . import pause as pause_mod, waechter
     if an:
-        waechter.pause_an(grund or "vom Menschen in der Workbench")
+        pause_mod.an(con, pid, kern.ENTWICKLER, grund=grund or "vom Menschen in der Workbench")
+    elif pause_mod.aktuell(con, pid):
+        pause_mod.aus(con, pid, kern.ENTWICKLER)
     else:                                             # P271: mit Projekt – sonst fehlt das Ereignis waechter_weiter und
         waechter.weiter(con, pid, kern.ENTWICKLER)  # Regel 9 zählte die alten Enden weiter (Pause sofort wieder da)
     with db.schreiben(con):
         _log(con, pid, "paket_pause", "Pause an – keine neuen Starts" + (f": {grund}" if grund else "") if an else "Pause aufgehoben")
-    return waechter.zustand()
+    return {**waechter.zustand(), "pause": waechter.pause_fuer(con, pid)}
 
 
 def notbremse(con, pid, nr, aid=None):

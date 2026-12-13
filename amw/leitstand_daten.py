@@ -397,17 +397,19 @@ def _bereit(con, pid, plan):
         elif r["art"] != "frage":                        # eine Frage an einen Agenten nennt der Agent selbst
             grund.setdefault(r["aufgabe_id"], _grund_kurz(r["bezug"]))
     z = waechter.zustand()
-    pause = z["pause"] or {}
-    # A2671: Regel 7 (Live/Auslieferung) und 9/17/20 (Pause; 20 von Hand, A2855) gelten für alle – sind sie vorbei, ist ein alter
-    # Eintrag kein Sperrgrund mehr
-    vorbei = ({7} if not (z["wartung"] or waechter.live_wartet()) else set()) | ({9, 17, 20} if not z["pause"] else set())
+    # A2671: Regel 7 (Live/Auslieferung) und 9/17/20 (Pause; 20 von Hand, A2855) – sind sie vorbei, ist ein alter Eintrag kein
+    # Sperrgrund mehr. A2989: die Pause dieses Projekts oder die des PCs, nur gelesen, wenn ein Eintrag sie nennt (Abfragen, A2006).
+    vorbei = {7} if not (z["wartung"] or waechter.live_wartet()) else set()
+    pause = None
     gesperrt = {}
     for a, text in letzt.items():
         if m := paketliste._REGEL.match(text or ""):
             regel = int(m.group(1))
-            if regel in vorbei:
+            if regel in (9, 17, 20) and pause is None:
+                pause = waechter.pause_fuer(con, pid) or {}
+            if regel in vorbei or (regel in (9, 17, 20) and not pause):
                 continue
-            gesperrt[a] = {"regel": regel, "bis": pause.get("bis") if regel in (9, 20) else None}
+            gesperrt[a] = {"regel": regel, "bis": (pause or {}).get("bis") if regel in (9, 20) else None}
     lead = _vor_beim_lead(con, pid, aktiv)
     return {a: (a in mensch, None if a in mensch else grund.get(a), None if a in mensch or a in grund else gesperrt.get(a), frage.get(a),
                 None if a in mensch else lead.get(a))

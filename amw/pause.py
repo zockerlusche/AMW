@@ -3,9 +3,10 @@
 „Pause an“ (Lead oder Mensch) setzt zugleich:
 - einen Halt für alle Agenten des Projekts (stopp-Nachricht: aktuelle Arbeit sauber beenden, nichts Neues anfangen) – er hält auch
   die Lauf-Schlange an, denn ein Halt lässt keinen Lauf starten oder nachrücken (betrieb),
-- die Wächter-Pause (keine neuen Headless-Pakete; laufende laufen zu Ende),
-- optional ein Ende (bis): danach gilt der Halt nicht mehr (sperre.bis_utc), die Wächter-Pause endet, und die AMW hebt die
+- keine neuen Headless-Pakete im Projekt (Wächter-Regel 20 liest dieses Ereignis, waechter.pause_fuer; laufende laufen zu Ende),
+- optional ein Ende (bis): danach gilt der Halt nicht mehr (sperre.bis_utc), Regel 20 hält nicht mehr, und die AMW hebt die
   Pause in ihrer nächsten Runde auf und gibt allen „weiter“.
+A2989: alles nur im eigenen Projekt – die Pause schreibt nichts mehr in den PC-weiten Zustand des Wächters.
 „Pause aus“ hebt alles wieder auf. Was gerade läuft, wird nicht abgebrochen – die Rückmeldung je Agent zeigt, wo jeder steht:
 „wird pausiert“ (stopp noch nicht zugestellt), „beendet Schritt“ (arbeitet noch), „pausiert“ (steht oder keine Sitzung); dazu
 „läuft zu Ende“ für Headless-Pakete und Läufe, die schon liefen – und für einen Agenten ohne laufenden Schritt, dessen eigener
@@ -72,7 +73,6 @@ def bis_aus(text, jetzt=None):
 def an(con, pid, von, bis=None, grund=None, haltepunkt=None) -> dict:
     """Pause für alles. bis: UTC-ISO (bis_aus) oder None (bis „Pause aus“). Lead oder Mensch.
     haltepunkt: id des Haltepunkts, der sie anschaltet (A2561) – aus() vermerkt ihn dann als gelaufen."""
-    from . import waechter
     if not kern.ist_lead(con, pid, von):
         raise kern.AmwFehler("Die Pause schalten der Lead oder der Mensch")
     if _letzte(con, pid):
@@ -89,13 +89,12 @@ def an(con, pid, von, bis=None, grund=None, haltepunkt=None) -> dict:
             daten["haltepunkt"] = haltepunkt
         db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=von, art=AN,
                      text=json.dumps(daten, ensure_ascii=False))
-    waechter.pause_an(f"Pause für alles: {grund}", bis=bis)
     return {"an": True, "bis": bis, "halt": sid}
 
 
 def aus(con, pid, von, durch=None):
-    """Pause aufheben: Halt weg (alle bekommen „weiter“), Wächter-Pause weg. Lead oder Mensch; die AMW selbst nach dem Ende."""
-    from . import waechter
+    """Pause aufheben: Halt weg (alle bekommen „weiter“). Lead oder Mensch; die AMW selbst nach dem Ende. A2989: Ausfall und Fehlserie
+    gelten für den PC und bleiben – die hebt `amw waechter weiter` auf."""
     p = _letzte(con, pid)
     if not p:
         raise kern.AmwFehler("Die Pause ist nicht an")
@@ -109,7 +108,6 @@ def aus(con, pid, von, durch=None):
         if p.get("haltepunkt") is not None:              # A2561: die Pause eines Haltepunkts ist vorbei – er ist gelaufen
             from . import haltepunkte
             haltepunkte.pause_vorbei(con, pid, p["haltepunkt"], von, f"Pause vorbei ({durch or von})")
-    waechter.weiter(con, pid, von)
     return {"an": False}
 
 

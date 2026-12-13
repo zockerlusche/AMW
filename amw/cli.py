@@ -2097,7 +2097,7 @@ def cmd_waechter(a, con):
               or "Kein startklares p-Paket ohne offene Vorgänger")
         return
     if a.aktion == "zustand":
-        z = waechter.zustand()
+        z = {**waechter.zustand(), "pause": waechter.pause_fuer(con, pid)}   # A2989: die Pause dieses Projekts oder die des PCs
         print("Wartungsmodus: " + (f"an seit {_zeit(z['wartung']['seit'])} – {z['wartung'].get('grund') or ''}" if z["wartung"] else "aus"))
         print("Pause: " + (f"an seit {_zeit(z['pause']['seit'])} – {z['pause'].get('grund') or ''}" if z["pause"] else "aus"))
         return
