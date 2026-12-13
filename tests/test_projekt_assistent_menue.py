@@ -310,9 +310,29 @@ class Begriffe(unittest.TestCase):
         self.assertIn("Claude desktop app", workbench.texte("en")["sgw_wie"])
         self.assertIn("Projektordner mit Code und Repository", workbench.texte("de")["npw_satz_ordner"])
 
+    @staticmethod
+    def assistent_code():
+        """A2986: nur die Skript-Bausteine des Assistenten (Neues Projekt .npw, Konzept-Übernahme .ku, imAblauf) – skills.js hat
+        seit A2878 zu Recht ein Feld Ebene (Einstellungen › Skills)."""
+        ordner = os.path.join(os.path.dirname(os.path.abspath(workbench.__file__)), "workbench", "skript")
+        merkmale = ("function projektNeuDialog(", "function konzeptUebernahmeDialog(", "function imAblauf(")
+        teile = {}
+        for name in sorted(os.listdir(ordner)):
+            if name.endswith(".js"):
+                with open(os.path.join(ordner, name), encoding="utf-8") as f:
+                    text = f.read()
+                if any(m in text for m in merkmale):
+                    teile[name] = text
+        for m in merkmale:                                                             # jeder Teil des Assistenten gefunden
+            assert any(m in x for x in teile.values()), m
+        return "\n".join(teile.values())
+
     def test_keine_ebene_kein_neuzeichnen(self):
         html = workbench.seite()
-        for weg in ('id: "ku-ebene"', "ebene: ebene.value", 'hilfeKnopf("takt-chat-lead"', 't("lade_text")));\n  const status'):
+        code = self.assistent_code()
+        for weg in ('id: "ku-ebene"', "ebene: ebene.value"):                            # A2334: im Assistenten kein Feld Ebene
+            self.assertNotIn(weg, code)
+        for weg in ('hilfeKnopf("takt-chat-lead"', 't("lade_text")));\n  const status'):
             self.assertNotIn(weg, html)
         self.assertIn('function imAblauf() { return !!document.querySelector(".npw, .ku, .ob-seite"); }', html)
 
