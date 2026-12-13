@@ -5,6 +5,7 @@ was der Mensch wirklich tun soll). Parken und wieder aufnehmen dürfen der Mensc
 
 Ereignisse (plan_ereignis, ohne Schemaänderung): bogen_geparkt (bogen_id) und aufgabe_parkgrund (aufgabe_id), text {"an": bool, "grund"}.
 Das jüngste Ereignis gilt. Ein Paket ist geparkt über seine Einstufung (wissen.einstufen); hier steht nur sein Grund.
+A2927: Ein Meilenstein ist geparkt, wenn sein gespeicherter Status „zurueckgestellt“ ist – das Ereignis ist die Entscheidung dazu.
 """
 import json
 
@@ -33,9 +34,11 @@ def bogen_parken(con, pid, von, bid, grund=None, an=True):
     jetzt = geparkte_boegen(con, pid).get(bid)
     if not an and not jetzt:
         raise kern.AmwFehler(f"M{b['nr']} ist nicht geparkt")
-    with db.schreiben(con):
+    from . import planung
+    with db.schreiben(con):                         # A2927: das Ereignis ist die Entscheidung, den Status schreibt der Sollwert
         db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=von, art=BOGEN, bogen_id=bid,
                      text=json.dumps({"an": bool(an), "grund": grund}, ensure_ascii=False))
+        planung.bogen_soll_setzen(con, pid, bid)
     return f"M{b['nr']} „{b['titel']}“: " + (f"geparkt – {grund}" if an else "wieder aufgenommen")
 
 
@@ -95,8 +98,21 @@ def _juengste(con, pid, art, spalte):
 
 
 def geparkte_boegen(con, pid):
-    """{bogen_id: {"grund", "von", "zeit_utc"}} – nur, was gerade geparkt ist."""
-    return _juengste(con, pid, BOGEN, "bogen_id")
+    """{bogen_id: {"grund", "von", "zeit_utc"}} – A2927 (KR28): was gerade zurückgestellt ist, nach dem gespeicherten Status
+    (bogen.status = 'zurueckgestellt', geschrieben vom Sollwert). Grund, wer und wann aus der jüngsten Entscheidung dazu
+    (Parken mit Grund oder bogen_status „… → zurueckgestellt“ ohne Grund)."""
+    aus = {}
+    for (bid,) in con.execute("SELECT id FROM bogen WHERE projekt_id = ? AND status = 'zurueckgestellt' ORDER BY nr, id", (pid,)):
+        e = con.execute("SELECT art, von, zeit_utc, text FROM plan_ereignis WHERE bogen_id = ? AND (art = ? OR (art = 'bogen_status'"
+                        " AND text LIKE '%→ zurueckgestellt')) ORDER BY zeit_utc DESC, id DESC LIMIT 1", (bid, BOGEN)).fetchone()
+        grund = ""
+        if e and e["art"] == BOGEN:
+            try:
+                grund = json.loads(e["text"] or "{}").get("grund") or ""
+            except ValueError:
+                pass
+        aus[bid] = {"grund": grund, "von": e["von"] if e else None, "zeit_utc": e["zeit_utc"] if e else None}
+    return aus
 
 
 def geparkte_aufgaben(con, pid):

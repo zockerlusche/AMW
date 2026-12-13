@@ -174,6 +174,14 @@ def _fein(con, pid, merk):
         if all(_mensch_gibt(con, pid, a) for a in offen):
             aus.append(_eintrag(("bogen", bid), "plan", f"M{m['nr']}", m["titel"], "warten" if ueber else "starten", seit, ziel,
                                 start=_start_werte(con, pid, m), **({"ueberarbeitet": True} if ueber else {})))
+    from . import parken                               # A2949: zurückgestellte Meilensteine zählen hier – _trennen legt sie unter „Geparkt“
+    da = {e["id"] for _, e in aus}
+    for bid in parken.geparkte_boegen(con, pid):
+        b = con.execute("SELECT nr, titel FROM bogen WHERE id = ?", (bid,)).fetchone()
+        if b and f"M{b['nr']}" not in da:
+            seit = con.execute("SELECT max(angelegt_utc) FROM aufgabe WHERE bogen_id = ? AND status != 'verworfen'", (bid,)).fetchone()[0]
+            aus.append(_eintrag(("bogen", bid), "plan", f"M{b['nr']}", b["titel"], "starten", seit,
+                                {"sicht": "projektweg", "schritt": "grob", "nr": bid}))
     ich = kern.entwickler_name(con, pid)
     for x in f["delta"]:
         if ich in x["wer"]:

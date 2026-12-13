@@ -658,8 +658,8 @@ def _bogen_pruefen(con, pid, a):
     von = _von(a)
     if not rechte.mensch_oder_lead(con, pid, von):
         return
-    offen = con.execute("SELECT id, nr, titel, status FROM bogen WHERE projekt_id = ? AND status IN ('aktiv', 'geplant')"
-                        " ORDER BY status = 'aktiv' DESC, zieldatum IS NULL, zieldatum, nr, id", (pid,)).fetchall()
+    offen = con.execute("SELECT id, nr, titel, status FROM bogen WHERE projekt_id = ? AND status IN ('aktiv', 'geplant', 'zurueckgestellt')"   # A2949: zählt
+                        " ORDER BY status = 'aktiv' DESC, status = 'zurueckgestellt', zieldatum IS NULL, zieldatum, nr, id", (pid,)).fetchall()
     if not offen:
         return
     liste = "\n".join(f"  --bogen M{b['nr']}   {b['titel']} ({b['status']})" for b in offen)

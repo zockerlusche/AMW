@@ -67,7 +67,7 @@ def alle_meilensteine(con, pid):
     return [{"bogen": r["id"], "nr": r["nr"], "titel": r["titel"], "status": r["status"], "pakete": r["n"] or 0, "fertig": r["f"] or 0}
             for r in con.execute("SELECT b.id, b.nr, b.titel, b.status, (SELECT count(*) FROM aufgabe a WHERE a.bogen_id = b.id AND a.status != 'verworfen') n,"
                                  " (SELECT count(*) FROM aufgabe a WHERE a.bogen_id = b.id AND a.status = 'fertig') f FROM bogen b"
-                                 " WHERE b.projekt_id = ? AND b.status IN ('geplant', 'aktiv', 'fertig')"
+                                 " WHERE b.projekt_id = ? AND b.status IN ('geplant', 'aktiv', 'fertig')"   # A2949: zurückgestellt zählt hier nicht (Teil „Zurückgestellt“)
                                  " ORDER BY CASE b.status WHEN 'aktiv' THEN 0 WHEN 'geplant' THEN 1 ELSE 2 END, b.id DESC", (pid,))]
 
 
@@ -188,7 +188,7 @@ def _pakete(con, pid, bid):
     return aus
 
 
-def _meilensteine(con, pid):
+def _meilensteine(con, pid):                         # A2949: zurückgestellte stehen im Teil „Zurückgestellt“ (zurueckgestellt())
     return con.execute("SELECT * FROM bogen WHERE projekt_id = ? AND status IN ('geplant', 'aktiv', 'fertig') ORDER BY nr, id",
                        (pid,)).fetchall()
 
@@ -511,7 +511,7 @@ def laufende(con, pid):
     """A2082: Meilensteine, die als laufend geschaltet sind – [{"bogen", "nr", "titel", "ruht"}]; ruht: noch nicht vorgelegt."""
     from . import abschlusslage
     return [{"bogen": b["id"], "nr": b["nr"], "titel": b["titel"], "ruht": abschlusslage.ruht(con, b)}
-            for b in con.execute("SELECT * FROM bogen WHERE projekt_id = ? AND status IN ('geplant', 'aktiv') ORDER BY nr, id", (pid,)).fetchall()
+            for b in con.execute("SELECT * FROM bogen WHERE projekt_id = ? AND status IN ('geplant', 'aktiv') ORDER BY nr, id", (pid,)).fetchall()   # A2949: zurückgestellt zählt hier nicht
             if abschlusslage.laufend(con, b["id"])]
 
 

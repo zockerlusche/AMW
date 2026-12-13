@@ -581,7 +581,7 @@ def uebernehmen(con, pid, von, tid, eid=None, geaendert=None):
     if e.get("fassung") is not None and s["fassung"] != e.get("fassung"):
         raise kern.AmwFehler(f"Der Entwurf gilt für Fassung {e.get('fassung')}, TH{tid} hat jetzt Fassung {s['fassung']} – neu planen lassen")
     for m in entwurf.get("meilensteine") or []:
-        if m.get("bestehend") and not con.execute("SELECT 1 FROM bogen WHERE projekt_id = ? AND nr = ? AND status IN ('geplant', 'aktiv')",
+        if m.get("bestehend") and not con.execute("SELECT 1 FROM bogen WHERE projekt_id = ? AND nr = ? AND status IN ('geplant', 'aktiv')",   # A2949: zurückgestellt zählt hier nicht
                                                   (pid, m["bestehend"])).fetchone():
             raise kern.AmwFehler(f"Meilenstein {m['bestehend']} aus dem Entwurf gibt es nicht mehr offen – neu planen lassen oder geändert übergeben")
     with db.schreiben(con):                          # P462 (4): angenommen wird einmal – Marke zuerst, in einer Transaktion
@@ -1044,7 +1044,7 @@ def _dateien(con, pid, t, fassung, ordner, delta=None, nachbessern=None):
     b = con.execute("SELECT id, stichwort, regel FROM beschluss WHERE projekt_id = ? AND thema = ? COLLATE NOCASE AND status = 'gilt'"
                     " ORDER BY id", (pid, t["name"])).fetchall()
     ms = con.execute("SELECT nr, titel, status, ziel FROM bogen WHERE projekt_id = ? AND status IN ('geplant', 'aktiv') ORDER BY nr",
-                     (pid,)).fetchall()                  # A1976: nur offene – fertige taugen nicht als „bestehend“
+                     (pid,)).fetchall()                  # A1976: nur offene – fertige taugen nicht als „bestehend“; A2949: zurückgestellte auch nicht
     verknuepft = themen.aufgaben_zu(con, pid, t["id"], alle=True)
     zum_thema = {a["id"] for a in verknuepft}
     th = f"TH{t['id']}"

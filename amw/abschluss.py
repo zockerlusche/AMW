@@ -174,7 +174,7 @@ def nachholen(con, pid):
     if not _luft(con, pid):
         return []
     aus = []
-    for b in con.execute("SELECT * FROM bogen WHERE projekt_id = ? AND status IN ('geplant', 'aktiv') ORDER BY nr, id", (pid,)).fetchall():
+    for b in con.execute("SELECT * FROM bogen WHERE projekt_id = ? AND status IN ('geplant', 'aktiv') ORDER BY nr, id", (pid,)).fetchall():   # A2949: zurückgestellt zählt hier nicht (Abschluss)
         st = abschlusslage.stand(con, b)
         if an_der_grenze(ergebnis(con, pid, b["id"], st)) and not _laeuft(con, pid, b["id"], st):
             if vor_bereit(con, pid, b, st) == "pruefung":
@@ -195,7 +195,7 @@ def laufende(con, pid):
     """A2078: laufende Abschlussprüfungen im Format von planer_fortschritt.laufende (sie führen keinen eigenen Stand)."""
     from . import planer_fortschritt
     aus = []
-    for (bid, nr) in con.execute("SELECT id, nr FROM bogen WHERE projekt_id = ? AND status IN ('geplant', 'aktiv')", (pid,)).fetchall():
+    for (bid, nr) in con.execute("SELECT id, nr FROM bogen WHERE projekt_id = ? AND status IN ('geplant', 'aktiv')", (pid,)).fetchall():   # A2949: zurückgestellt zählt hier nicht
         an = _ereignisse(con, pid, ANGESTOSSEN, bid)
         a = _laeuft(con, pid, bid, an[-1].get("stand")) if an else None
         if a:

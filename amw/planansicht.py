@@ -248,7 +248,8 @@ def verschieben(con, pid, von, bid, richtung):
     if not darf_freigeben(con, pid, von):
         raise kern.AmwFehler("Die Reihenfolge ändern Co, Lead oder der Mensch")
     b = _bogen(con, pid, bid)
-    offen = con.execute("SELECT * FROM bogen WHERE projekt_id = ? AND status IN ('geplant', 'aktiv') ORDER BY nr, id", (pid,)).fetchall()
+    offen = con.execute("SELECT * FROM bogen WHERE projekt_id = ? AND status IN ('geplant', 'aktiv', 'zurueckgestellt')"   # A2949: zählt
+                        " ORDER BY nr, id", (pid,)).fetchall()
     i = next((k for k, x in enumerate(offen) if x["id"] == bid), None)
     if i is None:                                    # P461 (3): fertige/verworfene Meilensteine verschiebt man nicht
         raise kern.AmwFehler(f"Meilenstein {b['nr']} ist {b['status']} – nur geplante und laufende lassen sich verschieben")

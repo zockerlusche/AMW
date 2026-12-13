@@ -1104,9 +1104,9 @@ def zustaendig(con, pid, aufgabe_id):
 
 
 def fuehrt(con, pid, kennung):
-    """Was ein Agent federführend leitet: (Bögen, Aufgaben) – nur offene."""
-    boegen = con.execute("SELECT id, nr, titel FROM bogen WHERE projekt_id = ? AND federfuehrend = ? AND status IN ('geplant', 'aktiv')"
-                         " ORDER BY id", (pid, kennung)).fetchall()
+    """Was ein Agent federführend leitet: (Bögen, Aufgaben) – nur offene; A2949: ein zurückgestellter Meilenstein bleibt geführt."""
+    boegen = con.execute("SELECT id, nr, titel FROM bogen WHERE projekt_id = ? AND federfuehrend = ?"
+                         " AND status IN ('geplant', 'aktiv', 'zurueckgestellt') ORDER BY id", (pid, kennung)).fetchall()
     aufgaben = con.execute("SELECT id, titel FROM aufgabe WHERE projekt_id = ? AND federfuehrend = ?"
                            " AND status IN ('wartet', 'laeuft', 'blockiert') ORDER BY id", (pid, kennung)).fetchall()
     return boegen, aufgaben

@@ -947,7 +947,7 @@ def prognose(con, pid, laeufe=1000, heute=None, zufall=None, jetzt=None):
         "SELECT a.id, a.agent, a.bogen_id, a.status, a.wartet_auf, a.geaendert_utc" + GEBAUT_SPALTEN +
         " FROM aufgabe a LEFT JOIN bogen b ON b.id = a.bogen_id WHERE a.projekt_id = ?"
         " AND a.status IN ('wartet', 'laeuft', 'blockiert') AND a.einstufung IN ('aktiv', 'keine_prio') AND a.bogen_id IS NOT NULL"
-        " AND b.status IN ('geplant', 'aktiv') ORDER BY b.status != 'aktiv', b.nr, a.status != 'laeuft', a.rang, a.id", (pid,)).fetchall()
+        " AND b.status IN ('geplant', 'aktiv') ORDER BY b.status != 'aktiv', b.nr, a.status != 'laeuft', a.rang, a.id", (pid,)).fetchall()   # A2949: zurückgestellt zählt hier nicht (Prognose)
     if not offen:
         return {"schritte": {}, "boegen": {}}
     from . import reihenfolge                            # A1941 (K5): Warteschlangen in der berechneten Reihenfolge

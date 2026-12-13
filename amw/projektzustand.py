@@ -28,6 +28,8 @@ _ZAHLEN = (f"SELECT (SELECT count(*) FROM frage WHERE projekt_id = :p AND an = '
            f" (SELECT count(*) FROM aufgabe WHERE projekt_id = :p AND {OFFEN} AND einstufung = 'aktiv') aktiv,"
            f" (SELECT count(*) FROM aufgabe WHERE projekt_id = :p AND {OFFEN} AND einstufung = 'pool') pool,"
            " (SELECT count(*) FROM bogen WHERE projekt_id = :p AND status = 'fertig') fertig_ms,"
+           " (SELECT count(*) FROM bogen WHERE projekt_id = :p AND status = 'zurueckgestellt') zurueck_ms,"   # A2949
+
            " (SELECT max(fertig_utc) FROM bogen WHERE projekt_id = :p AND status = 'fertig') fertig_bis,"
            " (SELECT count(*) FROM lauf WHERE projekt_id = :p AND status IN ('angemeldet', 'laeuft'))"
            " + (SELECT count(*) FROM aufgabe a LEFT JOIN paket k ON k.aufgabe_id = a.id WHERE a.projekt_id = :p AND (a.status = 'laeuft'"
@@ -44,8 +46,8 @@ def zustand(con, pid):
     from . import abschlusslage
     offen = con.execute("SELECT b.*, EXISTS (SELECT 1 FROM aufgabe a WHERE a.bogen_id = b.id AND a.status != 'verworfen')"
                         " AND NOT EXISTS (SELECT 1 FROM aufgabe a WHERE a.bogen_id = b.id AND a.status NOT IN ('fertig', 'verworfen')) AS bereit"
-                        " FROM bogen b WHERE b.projekt_id = ? AND b.status IN ('geplant', 'aktiv')", (pid,)).fetchall()
-    if not offen and z["fertig_ms"] and not z["aktiv"] and not z["pool"]:   # fertige Meilensteine sind abgeschlossen (Schritt Abschluss: ohne Lage)
+                        " FROM bogen b WHERE b.projekt_id = ? AND b.status IN ('geplant', 'aktiv')", (pid,)).fetchall()   # A2949: Lage im Abschluss – zurückgestellt nicht
+    if not offen and z["fertig_ms"] and not z["aktiv"] and not z["pool"] and not z["zurueck_ms"]:   # A2949: zurückgestellt zählt   # fertige Meilensteine sind abgeschlossen (Schritt Abschluss: ohne Lage)
         return {**aus, "art": "erreicht", "abgeschlossen_utc": z["fertig_bis"]}
     for b in offen:                                              # Befund P1759: eine Quelle wie der Schritt Abschluss (TH156 Regel 8)
         if not b["bereit"]:                                      # A2857: ohne fertige Pakete kann er nicht abnehmbar sein (bereit_zur_abnahme)

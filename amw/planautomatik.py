@@ -383,7 +383,7 @@ def meilenstein_projekt(con, pid):
     auto = kern.projekt_wahl(con, pid, "meilenstein_fertig") == "automatisch"
     lead = kern.lead(con, pid)
     aus = []
-    for b in con.execute(
+    for b in con.execute(   # A2949: zurückgestellt zählt hier nicht (Automatik)
             "SELECT b.* FROM bogen b WHERE b.projekt_id = ? AND b.status IN ('geplant', 'aktiv') AND EXISTS"
             " (SELECT 1 FROM aufgabe a WHERE a.bogen_id = b.id) AND NOT EXISTS (SELECT 1 FROM aufgabe a WHERE a.bogen_id = b.id"
             " AND a.status NOT IN ('fertig', 'verworfen'))", (pid,)).fetchall():
