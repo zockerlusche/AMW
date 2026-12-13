@@ -10,7 +10,9 @@ Art „leerlauf“), der Dienst, `aufgabe zeige` und der Leitstand gemeinsam bra
   (E1/E1n/E2, E6 „Regel N“) ist kein offener Grund – die AMW löst es selbst.
 - runde(): jede Runde des Dienstes – E6 „Regel 7/8“ und die Sperre gilt nicht mehr → startklar; E1 C/technik beim ersten Mal (ohne
   Nachricht an den Lead, entscheidung.bleibt_bei_amw) → startklar, die AMW versucht es noch einmal. Mit Grund im Planungs-Protokoll.
-- loesen(): Stufe 1 des Leerlaufs (ueberwachung.leerlauf) – alles ohne offenen Grund wieder startklar bzw. wartet.
+- loesen(): Stufe 1 des Leerlaufs (ueberwachung.leerlauf, A2951 auch bei teilweisem Betrieb) – alles ohne offenen Grund wieder
+  startklar bzw. wartet; dazu Entwürfe im aktiven Meilenstein ohne offenen Vorgänger und Pakete, deren Wartetext des Leads die AMW
+  geleert hat (wartetext_erfuellt).
 - warum(): sichtbarer Grund eines wartenden Pakets – „Entscheidung beim Lead seit …“, offene Vorgänger samt deren Grund.
 
 Ereignisse: plan_ereignis „selbst_geloest“ {"aufgabe", "von", "nach", "grund"} je Paket, das die AMW selbst gelöst hat.
@@ -97,6 +99,10 @@ def sperre_weg(con, pid, grund):
 def _startklar(con, pid, p, grund):
     from . import arbeitspaket
     arbeitspaket.zustand_setzen(con, pid, "AMW", p["id"], "startklar", grund=grund)
+    return _protokoll(con, pid, p, grund)
+
+
+def _protokoll(con, pid, p, grund):
     with db.schreiben(con):
         db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=EREIGNIS, aufgabe_id=p["id"],
                      text=json.dumps({"aufgabe": p["id"], "von": p["zustand"], "nach": "startklar", "grund": grund}, ensure_ascii=False))
@@ -118,15 +124,61 @@ def runde(con, pid):
     return aus
 
 
+def wartetext_erfuellt(con, p):
+    """A2951: der Lead hat an ein Paket in wartet_interaktiv einen Wartetext geschrieben (die Bedingung), und die AMW hat ihn danach
+    geleert (wartegrund.FREITEXT_GELEERT – sein letzter Grund ist erledigt); kein neuer Grund, kein neuer Text → der alte Text, sonst None."""
+    from . import wartegrund
+    if p["zustand"] != "wartet_interaktiv" or wartegrund.offene(con, p["id"]):
+        return None
+    if ((con.execute("SELECT wartet_auf FROM aufgabe WHERE id = ?", (p["id"],)).fetchone() or [None])[0] or "").strip():
+        return None
+    r = con.execute("SELECT id, text FROM plan_ereignis WHERE aufgabe_id = ? AND art = ? ORDER BY id DESC LIMIT 1",
+                    (p["id"], wartegrund.FREITEXT_GELEERT)).fetchone()
+    z = con.execute("SELECT max(id) FROM plan_ereignis WHERE aufgabe_id = ? AND art = 'paket_zustand'", (p["id"],)).fetchone()[0]
+    if not r or (z is not None and r["id"] < z):                     # geleert vor dem Weg zum Lead: das war nicht seine Bedingung
+        return None
+    try:
+        return (json.loads(r["text"] or "{}").get("text") or "").strip() or "Wartetext"
+    except ValueError:
+        return "Wartetext"
+
+
+def _entwuerfe(con, pid):
+    """A2951: p-Pakete im Entwurf in einem aktiven Meilenstein ohne offenen Vorgänger → startklar über reihenfolge.neue_startklar
+    (dieselben Pflichtfelder wie beim Anlegen im laufenden Meilenstein). Rückgabe: Sätze je Paket."""
+    from . import planung, reihenfolge
+    je_bogen = {}
+    for r in con.execute("SELECT a.id, a.bogen_id FROM aufgabe a JOIN bogen b ON b.id = a.bogen_id JOIN paket k ON k.aufgabe_id = a.id"
+                         " WHERE a.projekt_id = ? AND b.status = 'aktiv' AND a.einstufung = 'aktiv' AND a.status IN ('wartet', 'blockiert')"
+                         " AND k.art = 'p' AND coalesce(k.zustand, 'entwurf') = 'entwurf' ORDER BY a.id", (pid,)).fetchall():
+        if not planung.offene_vorgaenger(con, r["id"]):
+            je_bogen.setdefault(r["bogen_id"], []).append(r["id"])
+    aus = []
+    for bid, aids in je_bogen.items():
+        reihenfolge.neue_startklar(con, pid, "AMW", bid, aids)
+        for aid in aids:
+            p = {"id": aid, "zustand": "entwurf"}
+            if con.execute("SELECT zustand FROM paket WHERE aufgabe_id = ?", (aid,)).fetchone()[0] == "startklar":
+                aus.append(_protokoll(con, pid, p, "Leerlauf: Entwurf im aktiven Meilenstein, kein Vorgänger offen – die AMW startet"))
+    return aus
+
+
 def loesen(con, pid):
-    """Stufe 1 des Leerlaufs: p-Pakete beim Lead ohne echte Entscheidung → startklar; Aufgaben der Art agent auf blockiert ohne offenen
-    Grund (Wartegrund, Freitext, Vorgänger) → wartet. Eine Sperre, die noch gilt (E6 Regel 7/8), bleibt. Rückgabe: Sätze je Paket."""
+    """Stufe 1 des Leerlaufs: p-Pakete beim Lead ohne echte Entscheidung → startklar; A2951: auch mit echter Entscheidung, wenn der
+    Wartetext des Leads erfüllt ist (wartetext_erfuellt), und Entwürfe im aktiven Meilenstein (_entwuerfe); Aufgaben der Art agent auf
+    blockiert ohne offenen Grund (Wartegrund, Freitext, Vorgänger) → wartet. Eine Sperre, die noch gilt (E6 Regel 7/8), bleibt.
+    Rückgabe: Sätze je Paket."""
     from . import planung, wartegrund
     aus = []
     for p in beim_lead(con, pid):
-        if echte_entscheidung(con, p) or (SPERRE.match(p["grund"] or "") and sperre_weg(con, pid, p["grund"]) is None):
+        if SPERRE.match(p["grund"] or "") and sperre_weg(con, pid, p["grund"]) is None:
+            continue
+        if echte_entscheidung(con, p):
+            if (text := wartetext_erfuellt(con, p)) is not None:
+                aus.append(_startklar(con, pid, p, f"Wartetext des Leads erfüllt („{text[:120]}“), kein neuer Grund – die AMW startet neu"))
             continue
         aus.append(_startklar(con, pid, p, f"Leerlauf: kein offener Grund ({p['grund'] or p['zustand']}) – die AMW startet neu"))
+    aus += _entwuerfe(con, pid)
     for a in con.execute("SELECT a.id FROM aufgabe a JOIN bogen b ON b.id = a.bogen_id LEFT JOIN paket k ON k.aufgabe_id = a.id"
                          " WHERE a.projekt_id = ? AND b.status = 'aktiv' AND a.status = 'blockiert' AND a.einstufung = 'aktiv'"
                          " AND coalesce(k.art, 'agent') != 'p' ORDER BY a.id", (pid,)).fetchall():

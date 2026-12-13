@@ -13,6 +13,8 @@
   (stillstand.loesen, ohne Tokens). Läuft LEERLAUF_MIN später immer noch nichts: Stufe 2 – auftrag an den Lead mit den Fakten
   (Pakete, Zustand, worauf sie warten, freie Agenten). Nach weiteren LEERLAUF_MENSCH_MIN: Stufe 3 – Frage unter „Für dich“ (die Frage
   meldet das Handy). Je Leerlauf jede Stufe einmal; läuft wieder etwas oder greift eine Sperre, endet er (plan_ereignis „leerlauf“).
+- Teil-Leerlauf (A2951, Marcel 13.12. 09:24 „Die AMW verteilt, nicht der Lead“): läuft etwas, ist aber ein Headless-Platz oder Agent
+  frei und liegen Pakete offen (keine Sperre), nach LEERLAUF_MIN nur Stufe 1 – je Lage einmal (plan_ereignis „leerlauf_teil“).
 - Leerlauf mit Pool (A2727, Marcel 09.12. 06:42): nichts läuft, nichts aktiv Eingestuftes ist offen, aber der Pool hat Arbeit
   (arbeitsliste.pool, wartet/blockiert) und mindestens ein Agent ist frei – nach LEERLAUF_MIN genau eine Meldung an den Lead mit
   Pool-Liste und freien Agenten; je Pool-Stand einmal (plan_ereignis „leerlauf_pool“). Die AMW zieht nichts aus dem Pool.
@@ -39,6 +41,7 @@ LEERLAUF_MIN = 15          # A2672: so lange nichts läuft (ohne Sperre) → Stu
 LEERLAUF_MENSCH_MIN = 30   # nach Stufe 2 so lange → Stufe 3 (Für dich)
 LEERLAUF = "leerlauf"      # plan_ereignis {"stufe": 0|1|2|3|"ende", "seit"[, "grund"]}
 LEERLAUF_POOL = "leerlauf_pool"   # A2727: plan_ereignis {"stand": [A…], "seit", "gemeldet": bool} – je Pool-Stand eine Meldung
+LEERLAUF_TEIL = "leerlauf_teil"   # A2951: plan_ereignis {"stand": [A…], "seit", "geloest"} – Stufe 1 bei teilweisem Betrieb, je Lage einmal
 
 
 def _sek(utc):
@@ -346,7 +349,7 @@ def leerlauf(con, pid, jetzt=None):
         if offen_phase:
             _leerlauf_merken(con, pid, stufe="ende", seit=letzt.get("seit"),
                              grund="läuft wieder" if lage["laeuft"] else (sperre or "nichts offen"))
-        return leerlauf_pool(con, pid, lage, sperre, jetzt)
+        return leerlauf_teil(con, pid, lage, sperre, jetzt) + leerlauf_pool(con, pid, lage, sperre, jetzt)
     if not offen_phase:
         _leerlauf_merken(con, pid, stufe=0, seit=db.jetzt())
         return []
@@ -380,6 +383,56 @@ def leerlauf(con, pid, jetzt=None):
         _leerlauf_merken(con, pid, stufe=3, seit=seit, frage=fid)
         aus.append(f"Leerlauf seit {int(still_min)} min – Stufe 3: Frage F{fid}")
     return aus
+
+
+def _platz_oder_agent_frei(con, pid):
+    """A2951: ein Headless-Platz ohne Paket oder ein freier Agent (verteilen.freie_agenten)."""
+    from . import disponent, platz, verteilen
+    try:
+        belegt = disponent.belegte_plaetze(con, pid)
+        if any(p["nr"] not in belegt for p in platz.plaetze(con, pid)):
+            return True
+    except Exception:                                   # noqa: BLE001 – ohne Platz-Einstellung zählen nur die Agenten
+        pass
+    try:
+        return bool(verteilen.freie_agenten(con, pid))
+    except Exception:                                   # noqa: BLE001 – ohne Sitzungsdaten kein freier Agent
+        return False
+
+
+def leerlauf_teil(con, pid, lage, sperre, jetzt):
+    """A2951 (Marcel 13.12. 09:24): etwas läuft, aber ein Headless-Platz oder Agent ist frei und Pakete liegen offen, keine Sperre –
+    nach LEERLAUF_MIN Stufe 1 (stillstand.loesen), je Lage (offene Pakete) einmal. Stufe 2/3 nur im vollen Leerlauf (leerlauf).
+    plan_ereignis LEERLAUF_TEIL {"stand": [A…] | None, "seit", "geloest"}. Rückgabe: Sätze für das Protokoll."""
+    from . import stillstand
+    stand = sorted(a["id"] for a in lage["offen"]) if lage["laeuft"] and lage["offen"] and not sperre else []
+    letzt = _teil_letzt(con, pid)
+    if not stand or not _platz_oder_agent_frei(con, pid):
+        if letzt and letzt.get("stand") is not None:
+            _teil_merken(con, pid, stand=None, seit=None, geloest=None)                  # Lage vorbei
+        return []
+    if not letzt or letzt.get("stand") != stand:
+        _teil_merken(con, pid, stand=stand, seit=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(jetzt)), geloest=None)
+        return []
+    if letzt.get("geloest") is not None or (jetzt - _sek(letzt["seit"])) / 60 < LEERLAUF_MIN:
+        return []
+    geloest = stillstand.loesen(con, pid)
+    _teil_merken(con, pid, stand=stand, seit=letzt["seit"], geloest=geloest)
+    return [f"Teil-Leerlauf seit {int((jetzt - _sek(letzt['seit'])) / 60)} min (Platz oder Agent frei) – Stufe 1: "
+            + ("; ".join(geloest) if geloest else "nichts ohne Grund")]
+
+
+def _teil_letzt(con, pid):
+    r = con.execute("SELECT text FROM plan_ereignis WHERE projekt_id = ? AND art = ? ORDER BY id DESC LIMIT 1", (pid, LEERLAUF_TEIL)).fetchone()
+    try:
+        return json.loads(r[0] or "{}") if r else None
+    except ValueError:
+        return None
+
+
+def _teil_merken(con, pid, **d):
+    with db.schreiben(con):
+        db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=LEERLAUF_TEIL, text=json.dumps(d, ensure_ascii=False))
 
 
 def _pool_letzt(con, pid, nur_gemeldet=False):

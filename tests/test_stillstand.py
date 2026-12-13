@@ -221,10 +221,18 @@ class A2951(Basis):
     def test_1_ohne_freien_platz_und_agent_nichts(self):
         self.frei = []
         self.teilweise()
+        with mock.patch("amw.disponent.belegte_plaetze", return_value={1: 999}):              # der eine Platz des Projekts ist belegt
+            self.runde(0)
+            self.runde(ueberwachung.LEERLAUF_MIN + 1)
+            self.runde(5 * ueberwachung.LEERLAUF_MIN)
+        self.assertEqual(self.zustand_jetzt(), "abgebrochen")
+
+    def test_1_freier_platz_reicht(self):
+        self.frei = []                                                                         # kein Agent frei, Platz 1 ist frei
+        self.teilweise()
         self.runde(0)
         self.runde(ueberwachung.LEERLAUF_MIN + 1)
-        self.runde(5 * ueberwachung.LEERLAUF_MIN)
-        self.assertEqual(self.zustand_jetzt(), "abgebrochen")
+        self.assertEqual(self.zustand_jetzt(), "startklar")
 
     def test_1_sperre_haelt(self):
         self.teilweise()
