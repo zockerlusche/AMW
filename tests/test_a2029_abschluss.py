@@ -379,8 +379,9 @@ class EchterWeg(Grund):
             befehle.append(echt_befehl(*a, **k))
             raise Halt
 
-        def laufen(p, auftrag, *a, **k):
-            with mock.patch.object(arbeiter, "befehl", befehl):
+        def laufen(p, auftrag, *a, **k):                                   # A2944: programm() sucht claude im PATH des Prozesses –
+            with mock.patch.object(arbeiter, "befehl", befehl), \
+                    mock.patch.object(arbeiter, "programm", lambda: "claude.exe"):   # ohne claude dort warf befehl „claude nicht gefunden“
                 try:
                     echt_laufen(p, auftrag, *a, **k)
                 except Halt:
@@ -389,8 +390,8 @@ class EchterWeg(Grund):
                                                                "total_cost_usd": 0.1}}
         self.runde()
         with mock.patch("amw.arbeiter.laufen", laufen):
-            abschluss.ausfuehren(self.con, self.pid, self.m, self.stand())
-        self.assertEqual(len(befehle), 1, befehle)
+            e = abschluss.ausfuehren(self.con, self.pid, self.m, self.stand())
+        self.assertEqual(len(befehle), 1, (befehle, e.get("fehler")))                   # ausfuehren schluckt Ausnahmen: der Fehler im Text
         b = list(befehle[0])
         self.assertEqual((b[b.index("--model") + 1], b[b.index("--effort") + 1]), ("opus", "high"))
 
