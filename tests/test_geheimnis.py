@@ -118,12 +118,24 @@ class Fehlalarme(unittest.TestCase):
         self.assertEqual(arten("Zugang: q7Lm2Xv9Rt4Kp8Wn3Bz6Hc1Ys5Jd0Fg/Ua2Ve7Qi"), ["zufall"])        # geheimnis: beispiel – Schlüssel, kein Pfad
         self.assertEqual(arten(r"token = Kq9mZ2vLp\Rt4Kp8"), ["zuweisung"])  # geheimnis: beispiel
 
-    def test_n4_zeilenvermerk_beispiel(self):
-        self.assertEqual(geheimnis.pruefen('password = "Sommer2026!x"  # geheimnis: beispiel'), [])
-        self.assertEqual(geheimnis.pruefen("key " + ANTHROPIC + "  #geheimnis:beispiel"), [])
-        text = 'a = 1  # geheimnis: beispiel\npassword = "Sommer2026!x"\n'                  # nur die eigene Zeile
-        self.assertEqual([(f["art"], f["zeile"]) for f in geheimnis.pruefen(text)], [("zuweisung", 2)])
-        self.assertEqual(arten("key " + ANTHROPIC + "  # geheimnis: echt"), ["anthropic"])
+    def test_n4_zeilenvermerk_beispiel_nur_in_dateien_unter_tests(self):
+        """P1945: der Vermerk gilt nur beim Prüfen von Dateien unter tests/ – nie für Nachrichten, Dokumente, Gespräche, nie in amw/."""
+        mit = 'password = "Sommer2026!x"  # geheimnis: beispiel\nkey = "' + ANTHROPIC + '"  #geheimnis:beispiel\n'
+        ordner = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(ordner.cleanup)
+        for rel in ("tests/x.py", "amw/x.py"):
+            os.makedirs(os.path.join(ordner.name, os.path.dirname(rel)), exist_ok=True)
+            with open(os.path.join(ordner.name, rel), "w", encoding="utf-8") as f:
+                f.write(mit + ('a = 1  # geheimnis: beispiel\npassword = "Sommer2026!x"\n' if rel.startswith("tests") else ""))
+        f = geheimnis.dateien_pruefen(ordner.name, ["tests/x.py", "amw/x.py"])
+        self.assertEqual(sorted((x["ort"], x["art"], x["zeile"]) for x in f),
+                         [("amw/x.py", "anthropic", 2), ("amw/x.py", "zuweisung", 1), ("tests/x.py", "zuweisung", 4)])  # nur die eigene Zeile
+        f = geheimnis.dateien_pruefen(ordner.name)                                  # ohne Liste: Pfade mit os.sep
+        self.assertEqual(sorted(x["ort"].replace(os.sep, "/") for x in f), ["amw/x.py", "amw/x.py", "tests/x.py"])
+        # Nachricht, Dokument, Gespräch: der Vermerk bringt keinen Schlüssel durch
+        self.assertEqual(arten(mit), ["anthropic", "zuweisung"])
+        self.assertEqual(arten("key " + ANTHROPIC + "  # geheimnis: beispiel"), ["anthropic"])
+        self.assertNotIn(ANTHROPIC, geheimnis.verdecken("key " + ANTHROPIC + "  # geheimnis: beispiel"))
 
 
 class Dateien(unittest.TestCase):
@@ -157,7 +169,7 @@ class Datenbank(Grund):
     def test_text_eintraege_nur_lesend(self):
         with db.schreiben(self.con):
             db.einfuegen(self.con, "nachricht", projekt_id=self.pid, zeit_utc=db.jetzt(), von="CC1", art="info", kurz="Zugang",
-                         text="hier der Schlüssel: " + ANTHROPIC)
+                         text="hier der Schlüssel: " + ANTHROPIC + "  # geheimnis: beispiel")   # P1945: Vermerk zählt hier nicht
             db.einfuegen(self.con, "nachricht", projekt_id=self.pid, zeit_utc=db.jetzt(), von="CC1", art="info", kurz="harmlos",
                          text="api_key=<key> eintragen")
             db.einfuegen(self.con, "beschluss", projekt_id=self.pid, zeit_utc=db.jetzt(), stichwort="Zugang", regel="password: Kq9#mZ2vLp",  # geheimnis: beispiel
