@@ -34,6 +34,13 @@ sind (wirken, vom Dienst je Runde):
   pause     – Pause für alles über pause.py (A2138) mit Ende (bis: „HH:MM“, „2h“, „90min“ – gerechnet ab dem Erreichen – oder
               UTC-ISO). Sie endet mit bis (pause.runde) oder mit weiter vom Menschen (hebt die Pause auf); beides macht den
               Haltepunkt gelaufen (A2188).
+  aufraeumung – (A2959) Erledigung „Aufräumung“: an ihrer Stelle wie ein Backup – sie ruft nur das vorhandene Aufräumen auf
+              (work_aufraeumen.runde samt platte.sicherungen_rotieren, A2460, nach deren Regeln und Freigabe). Die Wirkung ist das
+              Protokoll: was gelöscht wurde und wie groß es war (geloescht, bytes); Fremdes (Worktrees außerhalb, im Archiv alles, was
+              keine Sicherung der AMW nach platte.SICHERUNG ist) steht nur in fremd – „außerhalb – bleibt“, nie gelöscht. Fertig: hebt
+              sich selbst auf; scheiterte ein Teil: rot, bis der Mensch weiter sagt.
+
+A2959: Stelle „am Ende“ ({"ende": True}) – nach der letzten Zeile (z. B. ein Backup). Erreicht, wenn alles im Weg davor fertig ist.
 Ereignis dazu (append-only): haltepunkt_wirkung {"haltepunkt": id, "ergebnis": "laeuft" | "gruen" | "rot" | "an", …}; ein
 selbst aufgehobener Haltepunkt bekommt haltepunkt_weiter von „AMW“ mit „durch“.
 """
@@ -45,10 +52,11 @@ import threading
 
 ART, WEITER, WEG, WIRKUNG = "haltepunkt", "haltepunkt_weiter", "haltepunkt_weg", "haltepunkt_wirkung"
 ARTEN = ("stopp", "pruefpunkt")
-WIRKUNGEN = ("backup", "volltest", "pause")              # A2561
+WIRKUNGEN = ("backup", "volltest", "pause", "aufraeumung")   # A2561, A2959
 ALLE = ARTEN + WIRKUNGEN
 SCHRITTE = ("start", "live")
-NAME = {"stopp": "Stopp", "pruefpunkt": "Prüfpunkt", "backup": "Backup", "volltest": "Volltest", "pause": "Pause"}
+NAME = {"stopp": "Stopp", "pruefpunkt": "Prüfpunkt", "backup": "Backup", "volltest": "Volltest", "pause": "Pause",
+        "aufraeumung": "Aufräumung"}
 ISO = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d)?Z$")
 
 AKTIV, ERREICHT, GELAUFEN, ENTFERNT, ROT = "aktiv", "erreicht", "gelaufen", "entfernt", "rot"
@@ -62,13 +70,16 @@ class HaltepunktFehler(ValueError):
 # --- Stellen im Weg --------------------------------------------------------------------------------------------------------
 
 def stelle(nach):
-    """{"zeile": z} oder {"paket": aid} (auch als ("zeile", z) / ("paket", aid)) → ("zeile", z) bzw. ("paket", aid)."""
+    """{"zeile": z} oder {"paket": aid} (auch als ("zeile", z) / ("paket", aid)) → ("zeile", z) bzw. ("paket", aid).
+    A2959: {"ende": True} (am Ende, nach der letzten Zeile) → ("ende", True)."""
     if isinstance(nach, dict) and len(nach) == 1:
         (k, v), = nach.items()
     elif isinstance(nach, (tuple, list)) and len(nach) == 2:
         k, v = nach
     else:
         raise HaltepunktFehler("nach: {\"zeile\": …} oder {\"paket\": …}")
+    if k == "ende" and v not in (None, False):
+        return ("ende", True)
     if k not in ("zeile", "paket") or v is None:
         raise HaltepunktFehler("nach: {\"zeile\": …} oder {\"paket\": …}")
     return (k, v)
@@ -101,6 +112,8 @@ def zeile_im_weg(plan, z):
 def _punkt(plan, st):
     """Index im Weg, ab dem „dahinter“ beginnt (alle Pakete mit Index >= Punkt stehen dahinter)."""
     folge, ende = _folge(plan)
+    if st[0] == "ende":                                  # A2959: hinter allem im Weg
+        return len(folge)
     if st[0] == "zeile":
         z = zeile_im_weg(plan, st[1])
         if z is None:
@@ -225,7 +238,9 @@ def wartegrund(plan, ereignisse, aid, schritt="start", fertig=()):
 
 
 def _wo(st):
-    """„Zeile 2“, „der Zeile mit A20“ (A2568: für alle über das Paket) oder „A20“ (am Chip)."""
+    """„Zeile 2“, „der Zeile mit A20“ (A2568: für alle über das Paket), „A20“ (am Chip) oder „dem Ende“ (A2959)."""
+    if st[0] == "ende":
+        return "dem Ende"
     if st[0] == "zeile":
         return f"der Zeile mit {st[1]}" if isinstance(st[1], str) and st[1].startswith("A") else f"Zeile {st[1]}"
     return f"A{st[1]}"
@@ -233,12 +248,16 @@ def _wo(st):
 
 def text(h):
     wo = _wo(h["stelle"])
-    kopf = f"{NAME.get(h['art'], h['art'])} hinter {wo}"
+    kopf = f"{NAME.get(h['art'], h['art'])} " + ("am Ende" if h["stelle"][0] == "ende" else f"hinter {wo}")
     w = h.get("wirkung") or {}
     if h["art"] == "backup":
         if w.get("ergebnis") == "rot":
             return f"{kopf} – Sicherung rot ({w.get('text') or '?'}), weiter nur vom Menschen"
         return f"{kopf} – amw sichern, hebt sich bei grün selbst auf"
+    if h["art"] == "aufraeumung":
+        if w.get("ergebnis") == "rot":
+            return f"{kopf} – Aufräumung rot ({w.get('text') or '?'}), weiter nur vom Menschen"
+        return f"{kopf} – Aufräumen nach KR14 (Fremdes nur gelistet), hebt sich danach selbst auf"
     if h["art"] == "volltest":
         if w.get("ergebnis") == "rot":
             return f"{kopf} – Volltest rot ({w.get('text') or '?'}), bis behoben oder zurückgerollt"
@@ -590,6 +609,56 @@ def _backup(con, pid, h):
     return f"Haltepunkt {h['id']}: Backup grün ({ziel}) – aufgehoben"
 
 
+def _archiv_fremd():
+    """Im Archiv (Einstellung archiv_ordner) alles, was keine Sicherung der AMW ist (platte.SICHERUNG samt „…-dokumente“): fremd."""
+    from . import einstellungen, platte
+    ziel = einstellungen.wert("archiv_ordner")
+    try:
+        namen = sorted(os.listdir(ziel)) if ziel and os.path.isdir(ziel) else []
+    except OSError:
+        return []
+    eigen = {n for n in namen if platte.SICHERUNG.match(n)}
+    eigen |= {os.path.splitext(n)[0] + "-dokumente" for n in eigen}
+    return [os.path.join(ziel, n) for n in namen if n not in eigen]
+
+
+def aufraeumung_protokoll(erg):
+    """Das Protokoll einer Aufräumung aus dem Ergebnis von work_aufraeumen.runde: {"geloescht": [{"was", "bytes"}], "bytes",
+    "fremd": [{"was", "grund"}], "fehler": [..], "warnung"}. Fremd (nur gelistet): Worktrees außerhalb der Arbeitswurzel."""
+    from . import work_aufraeumen
+    weg = [x for p in (erg.get("projekte") or {}).values() for x in p.get("entfernt") or []]
+    weg += [x for t in ("daten", "claude") for x in (erg.get(t) or {}).get("entfernt") or []]
+    geloescht = [{"was": x.get("pfad") or x.get("was"), "bytes": x.get("bytes")} for x in weg]
+    s = erg.get("sicherungen") or {}
+    groesse = {x["name"]: x.get("bytes") for x in (s.get("loeschen") or []) + (s.get("archiv_alt") or [])}
+    geloescht += [{"was": g, "bytes": groesse.get(os.path.basename(g))} for g in s.get("geloescht") or []]
+    fremd = [{"was": x["pfad"], "grund": x.get("grund") or work_aufraeumen.AUSSEN}
+             for p in (erg.get("projekte") or {}).values() for x in p.get("ausserhalb") or []]
+    fehler = [f"{t}: {erg[t]['fehler']}" for t in ("daten", "sicherungen", "claude") if (erg.get(t) or {}).get("fehler")]
+    return {"geloescht": geloescht, "bytes": sum(x["bytes"] or 0 for x in geloescht), "fremd": fremd, "fehler": fehler,
+            "warnung": s.get("warnung")}
+
+
+def _aufraeumung(con, pid, h):
+    """A2959: das vorhandene Aufräumen (work_aufraeumen.runde – darin platte.sicherungen_rotieren) unverändert an der Stelle; die
+    Wirkung ist das Protokoll. Fremdes im Archiv kommt dazu – nur gelistet. Fertig: aufgehoben; ein Teil gescheitert: rot."""
+    from . import work_aufraeumen
+    try:
+        erg = work_aufraeumen.runde(con)
+        p = aufraeumung_protokoll(erg)
+        p["fremd"] += [{"was": f, "grund": work_aufraeumen.AUSSEN} for f in _archiv_fremd()]
+    except Exception as x:                               # noqa: BLE001 – rot mit Grund, der Haltepunkt bleibt stehen
+        _wirkung(con, pid, h["id"], "rot", text=f"{type(x).__name__}: {x}"[:300])
+        return f"Haltepunkt {h['id']}: Aufräumung rot ({x})"
+    kurz = f"{len(p['geloescht'])} gelöscht, {p['bytes'] / 2 ** 30:.2f} GB; {len(p['fremd'])} fremd (bleibt)"
+    if p["fehler"]:
+        _wirkung(con, pid, h["id"], "rot", text=("; ".join(p["fehler"]) + f" – {kurz}")[:300], **p)
+        return f"Haltepunkt {h['id']}: Aufräumung rot ({'; '.join(p['fehler'])})"
+    _wirkung(con, pid, h["id"], "gruen", text=kurz, **p)
+    _selbst_weiter(con, pid, h["id"], "Aufräumung fertig")
+    return f"Haltepunkt {h['id']}: Aufräumung fertig ({kurz}) – aufgehoben"
+
+
 def _pause(con, pid, h, jetzt=None):
     """Pause für alles über pause.py mit dem Ende des Haltepunkts (ab jetzt). Ist schon eine Pause an, wartet er auf die nächste Runde."""
     from . import kern, pause
@@ -610,7 +679,8 @@ def wirken(con, pid, plan, fertig=(), pfad=None, jetzt=None):
     """Vom Dienst je Runde und Projekt: erreichte Haltepunkte mit Wirkung tun ihre Arbeit.
       backup   – erreicht, noch nicht gesichert → sichern (grün: aufgehoben, rot: bleibt rot),
       volltest – erreicht → Volltest (pfad: im Faden); rot → zurückgerollt? aufgehoben; main weiter? neuer Volltest (grün: behoben),
-      pause    – erreicht → pause.an mit bis; ist die Pause schon vorbei, ohne dass pause.aus es vermerkte → gelaufen.
+      pause    – erreicht → pause.an mit bis; ist die Pause schon vorbei, ohne dass pause.aus es vermerkte → gelaufen,
+      aufraeumung – (A2959) erreicht, noch nicht gelaufen → Aufräumen mit Protokoll (fertig: aufgehoben, rot: bleibt rot).
     Rückgabe: Zeilen fürs Protokoll."""
     from . import pause
     aus = []
@@ -621,6 +691,8 @@ def wirken(con, pid, plan, fertig=(), pfad=None, jetzt=None):
         z = None
         if h["art"] == "backup" and not w:
             z = _backup(con, pid, h)
+        elif h["art"] == "aufraeumung" and not w:
+            z = _aufraeumung(con, pid, h)
         elif h["art"] == "volltest":
             if h["zustand"] == ERREICHT and (not w or w.get("ergebnis") == "laeuft" and not _rechnet(h["id"])):
                 z = _volltest_starten(con, pid, h, pfad)
