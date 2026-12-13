@@ -50,7 +50,7 @@ class Soll(Grund):
     def test_fertig_nur_mit_entscheidung_und_abnahme_zurueck(self):
         bid = self.bid()
         aid = self.paket("fertig", bogen=bid)
-        self.setzen(aid, status="fertig", begonnen_utc=db.jetzt(), fertig_utc=db.jetzt())
+        self.setzen(aid, status="fertig", begonnen_utc=db.jetzt(), fertig_utc=db.jetzt(), beleg="abc1234")
         self.assertEqual(self.soll(bid), "aktiv")                                     # alle Arbeitsgänge fertig: noch keine Abnahme
         planung.bogen_status(self.con, self.pid, kern.ENTWICKLER, bid, "fertig", erzwingen=True)
         self.assertEqual(self.soll(bid), "fertig")

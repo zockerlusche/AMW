@@ -181,13 +181,49 @@ def bogen_vorziehen(con, pid, von, bid):
     return {"bogen": bid, "vor": alle[vor]["id"]}
 
 
+# A2926 (TH200 J1): gespeicherte Werte – „Entwurf“ und „wartet auf Abnahme“ sind nur Anzeige
+STATUS = ("geplant", "aktiv", "fertig", "verworfen", "zurueckgestellt")
+ENTSCHIEDEN = ("verworfen", "fertig", "zurueckgestellt", "aktiv")
+ABGLEICH = "bogen_status_abgleich"                       # Korrektur der Dienst-Runde (status_abgleich) – keine Entscheidung
+
+
+def bogen_soll(con, bid):
+    """A2926 (TH200 J1): der Sollwert des Meilenstein-Status → (status, grund). Entscheidungen sind die Wechsel im Verlauf
+    (plan_ereignis bogen_status „alt → neu“; Plan-Ja = Start → aktiv) und das Zurücknehmen einer Abnahme (→ aktiv); die jüngste gilt.
+    1. jüngste Entscheidung verworfen, fertig, zurückgestellt oder aktiv → dieser Wert
+    2. sonst ein begonnener Arbeitsgang (begonnen, läuft oder fertig) → aktiv
+    3. sonst geplant.
+    fertig nie aus den Arbeitsgängen allein – nur mit der Abnahme (bzw. dem Abschluss der Automatik, beide über bogen_status)."""
+    from .planansicht import ABNAHME_ZURUECK
+    letzte = None
+    for art, text in con.execute("SELECT art, text FROM plan_ereignis WHERE bogen_id = ? AND art IN ('bogen_status', ?)"
+                                 " ORDER BY zeit_utc, id", (bid, ABNAHME_ZURUECK)):
+        if art == ABNAHME_ZURUECK:
+            letzte = ("aktiv", "Abnahme zurückgenommen")
+        elif (neu := (text or "").rpartition("→")[2].strip()) in STATUS:
+            letzte = (neu, f"Entscheidung {' '.join((text or '').split())}")
+    if letzte and letzte[0] in ENTSCHIEDEN:
+        return letzte
+    n = con.execute("SELECT count(*) FROM aufgabe WHERE bogen_id = ? AND status != 'verworfen'"
+                    " AND (begonnen_utc IS NOT NULL OR status IN ('laeuft', 'fertig'))", (bid,)).fetchone()[0]
+    if n:
+        return "aktiv", f"{n} Arbeitsg{'ang' if n == 1 else 'änge'} begonnen"
+    return "geplant", letzte[1] if letzte else "kein Plan-Ja"
+
+
 def bogen_status(con, pid, von, bid, status, erzwingen=False, automatik=False):
     """automatik (A1742, nur die AMW selbst): ein Meilenstein, dessen Aufgaben alle fertig sind, schließt ohne Lead – die
-    Versions-Pflicht gilt trotzdem."""
+    Versions-Pflicht gilt trotzdem.
+    A2926: status None (nur automatik) schreibt den Sollwert (bogen_soll) – die Korrektur der Dienst-Runde; sie wird als
+    bogen_status_abgleich protokolliert, nicht als Entscheidung, und prüft nichts neu (die Entscheidung ist schon gefallen)."""
+    if status is None:
+        if not automatik:
+            raise kern.AmwFehler("Den Sollwert schreibt nur die AMW selbst")
+        return _soll_schreiben(con, pid, von, bid)
     if not automatik:
         _lead(con, pid, von, "Den Meilenstein-Status setzen")
-    if status not in ("geplant", "aktiv", "fertig", "verworfen"):
-        raise kern.AmwFehler("Status: geplant | aktiv | fertig | verworfen")
+    if status not in STATUS:
+        raise kern.AmwFehler("Status: " + " | ".join(STATUS))
     b = bogen_zeile(con, pid, bid)
     from . import meilensteine
     if status == "fertig" and not erzwingen:
@@ -213,6 +249,24 @@ def bogen_status(con, pid, von, bid, status, erzwingen=False, automatik=False):
             felder["fertig_utc"] = db.jetzt()
         con.execute(f"UPDATE bogen SET {', '.join(k + ' = ?' for k in felder)} WHERE id = ?", (*felder.values(), bid))
         _log(con, pid, von, "bogen_status", f"{b['status']} → {status}", bogen_id=bid)
+
+
+def _soll_schreiben(con, pid, von, bid):
+    """→ {"bogen", "alt", "soll", "grund"} oder None (stimmt schon)."""
+    b = bogen_zeile(con, pid, bid)
+    soll, grund = bogen_soll(con, bid)
+    if soll == b["status"]:
+        return None
+    with db.schreiben(con):
+        felder: dict = {"status": soll, "geaendert_utc": db.jetzt()}
+        if soll == "fertig" and not b["fertig_utc"]:
+            felder["fertig_utc"] = db.jetzt()
+        elif soll != "fertig" and b["fertig_utc"]:
+            felder["fertig_utc"] = None
+        con.execute(f"UPDATE bogen SET {', '.join(k + ' = ?' for k in felder)} WHERE id = ?", (*felder.values(), bid))
+        aus = {"bogen": bid, "alt": b["status"], "soll": soll, "grund": grund}
+        _log(con, pid, von, ABGLEICH, json.dumps(aus, ensure_ascii=False), bogen_id=bid)
+    return aus
 
 
 def boegen(con, pid):
