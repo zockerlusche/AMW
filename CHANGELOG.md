@@ -4,6 +4,10 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.252.2 – 13.12.2026 · Gebündelte Pakete
+- **Verbessert:** Haltepunkt und Erledigung am Ende der Reihe
+- **Behoben:** Bedingung „vor M<n>“ fällt weg, wenn der Meilenstein verworfen oder fertig ist
+
 ## 1.252.1 – 13.12.2026 · Gebündelte Pakete
 - **Verbessert:** Delta-Logik: Block 'Änderungen' je geändertem Thema
 - **Verbessert:** Begleiter-Kontext: Besprechen je Stück mit Kette und Verlauf
