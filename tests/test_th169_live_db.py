@@ -27,8 +27,11 @@ class Grund(unittest.TestCase):
         self.addCleanup(u.stop)
 
     def dienst_woanders(self, name="F:\\amw"):
+        ort = os.path.join(self.ordner.name, name)
+        # A2947: ein Name mit Laufwerk ergäbe hier F:\amw – aus F:\amw gestartet wäre der Dienst dann doch „hier“
+        self.assertTrue(ort.startswith(self.ordner.name), ort)
         with open(db.vermerk_pfad(self.pfad), "w", encoding="utf-8") as f:
-            f.write(os.path.join(self.ordner.name, name))
+            f.write(ort)
 
     def roh(self, sql):
         c = sqlite3.connect(self.pfad)

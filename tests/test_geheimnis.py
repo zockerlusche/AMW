@@ -86,6 +86,46 @@ class KeineFalschenTreffer(unittest.TestCase):
                 self.assertEqual(geheimnis.pruefen(text), [])
 
 
+class Fehlalarme(unittest.TestCase):
+    """A2947 (Schutzbericht D3877, G13): fünf Arten von Fehlalarmen – je Regel der Fehlalarm (kein Fund) und ein echtes
+    Schlüssel-Muster in gleicher Form (Fund)."""
+
+    def test_n1_f_string_ausdruck(self):
+        for zeile in ('f"X-AMW-Token: {self.token}\\r\\n"', 'f"ANTHROPIC_API_KEY={ANTHROPIC}"', "token={zugang.wert}"):
+            with self.subTest(zeile=zeile):
+                self.assertEqual(geheimnis.pruefen(zeile), [])
+        self.assertEqual(arten("f\"X-AMW-Token: {'Zr4Mb7Xq2Np9'}\\r\\n\""), ["zuweisung"])   # fester Wert im Ausdruck
+        self.assertEqual(arten('f"X-AMW-Token: Zr4Mb7Xq2Np9{rest}"'), ["zuweisung"])
+
+    def test_n2_deutsche_anfuehrungszeichen(self):
+        for zeile in ("CSS „--token: #c9a0ff“ bleibt", "CSS “--token: #c9a0ff” bleibt", "Wert „token: none“"):
+            with self.subTest(zeile=zeile):
+                self.assertEqual(geheimnis.pruefen(zeile), [])
+        f, = geheimnis.pruefen("Zugang „token: Kq9#mZ2vLp“ bitte")
+        self.assertEqual((f["art"], f["maske"]), ("zuweisung", "… (10 Zeichen)"))              # ohne die Anführungszeichen
+
+    def test_n3_wortliste_mit_schraegstrichen(self):
+        self.assertEqual(geheimnis.pruefen("Rückkehr mit Prüfung Signatur RS256/iss/aud/azp/exp/iat/nbf/nonce, Zugang über Token"), [])
+        self.assertEqual(arten("Zugang über Token q7Lm2Xv9/Rt4Kp8Wn3/Bz6Hc1Ys5Jd0Fg"), ["zufall"])   # Base64 mit Schrägstrichen
+
+    def test_n5_pfade(self):
+        for zeile in ('statusLine = {"command":"C:/Users/name/AppData/Local/Programs/Python/Python312/python.exe F:/x/s.py"} token',
+                      "Zugang: /home/name/Projekte/Werkzeug2026/bin/starten.sh",
+                      r"api_key = C:\Users\name\AppData\Roaming\Werkzeug\schluessel.txt",
+                      r"token = D:\Daten\Zugang\token2026.json"):
+            with self.subTest(zeile=zeile[:40]):
+                self.assertEqual(geheimnis.pruefen(zeile), [])
+        self.assertEqual(arten("Zugang: q7Lm2Xv9Rt4Kp8Wn3Bz6Hc1Ys5Jd0Fg/Ua2Ve7Qi"), ["zufall"])        # Schlüssel, kein Pfad
+        self.assertEqual(arten(r"token = Kq9mZ2vLp\Rt4Kp8"), ["zuweisung"])
+
+    def test_n4_zeilenvermerk_beispiel(self):
+        self.assertEqual(geheimnis.pruefen('password = "Sommer2026!x"  # geheimnis: beispiel'), [])
+        self.assertEqual(geheimnis.pruefen("key " + ANTHROPIC + "  #geheimnis:beispiel"), [])
+        text = 'a = 1  # geheimnis: beispiel\npassword = "Sommer2026!x"\n'                  # nur die eigene Zeile
+        self.assertEqual([(f["art"], f["zeile"]) for f in geheimnis.pruefen(text)], [("zuweisung", 2)])
+        self.assertEqual(arten("key " + ANTHROPIC + "  # geheimnis: echt"), ["anthropic"])
+
+
 class Dateien(unittest.TestCase):
     def setUp(self):
         self.ordner = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
