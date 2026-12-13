@@ -1488,8 +1488,9 @@ def cmd_bogen(a, con):
             print(f"{ms}: federführend {ff or '– (Lead)'}")
         print(f"{ms} geändert")
     elif a.aktion == "status":
-        planung.bogen_status(con, pid, _von(a), a.id, a.wert, a.erzwingen)
-        print(f"{ms} → {a.wert}")
+        st = planung.bogen_status(con, pid, _von(a), a.id, a.wert, a.erzwingen) or {}
+        print(f"{ms} → {st.get('status')}" + ("" if st.get("status") == a.wert
+                                                else f" (entschieden: {a.wert}; die AMW bestimmt den Status: {st.get('grund')})"))
     elif a.aktion == "starten":                       # A1941 (K5): Jetzt starten – an den Disponenten
         if not a.id:
             raise kern.AmwFehler("bogen starten <Nummer des Meilensteins>")

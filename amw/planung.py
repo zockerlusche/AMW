@@ -252,29 +252,42 @@ def bogen_status(con, pid, von, bid, status, erzwingen=False, automatik=False):
                 else " Ausgeliefert wird mit dem nächsten Bündel der AMW." if buendel_auslieferung.agenten_aus(con, pid)   # A2125
                 else " Erst ausliefern und die Version eintragen:"
                 f" amw release version --version {kern.versions_stand(con, pid)['vorschlag'][0]} --titel …"))
-    with db.schreiben(con):
-        felder = {"status": status, "geaendert_utc": db.jetzt()}
-        if status == "aktiv" and not b["baseline_datum"] and b["zieldatum"]:
-            felder["baseline_datum"] = b["zieldatum"]           # Baseline einfrieren
-        if status == "fertig":
+    with db.schreiben(con):                                  # A2927 (TH200 J1): die Entscheidung in den Verlauf, gespeichert wird
+        _log(con, pid, von, "bogen_status", f"{b['status']} → {status}", bogen_id=bid)   # der Sollwert, der daraus folgt
+        soll, grund = _soll_setzen(con, b)
+    return {"bogen": bid, "alt": b["status"], "entscheidung": status, "status": soll, "grund": grund}
+
+
+def _soll_setzen(con, b):
+    """A2927: der EINE Schreiber von bogen.status – schreibt den Sollwert (bogen_soll), in der Transaktion des Aufrufers, nachdem
+    dieser seine Entscheidung (plan_ereignis) eingetragen hat. Beim Wechsel nach aktiv friert die Baseline ein, fertig setzt
+    fertig_utc, jeder andere Wert leert es. → (soll, grund)."""
+    soll, grund = bogen_soll(con, b["id"])
+    if soll != b["status"]:
+        felder: dict = {"status": soll, "geaendert_utc": db.jetzt()}
+        if soll == "aktiv" and not b["baseline_datum"] and b["zieldatum"]:
+            felder["baseline_datum"] = b["zieldatum"]       # Baseline einfrieren
+        if soll == "fertig" and not b["fertig_utc"]:
             felder["fertig_utc"] = db.jetzt()
-        con.execute(f"UPDATE bogen SET {', '.join(k + ' = ?' for k in felder)} WHERE id = ?", (*felder.values(), bid))
-        _log(con, pid, von, "bogen_status", f"{b['status']} → {status}", bogen_id=bid)
+        elif soll != "fertig" and b["fertig_utc"]:
+            felder["fertig_utc"] = None
+        con.execute(f"UPDATE bogen SET {', '.join(k + ' = ?' for k in felder)} WHERE id = ?", (*felder.values(), b["id"]))
+    return soll, grund
+
+
+def bogen_soll_setzen(con, pid, bid):
+    """A2927: nach einer Entscheidung, die nicht über bogen_status läuft (Abnahme zurücknehmen), den Sollwert schreiben – in der
+    Transaktion des Aufrufers. → (soll, grund)."""
+    return _soll_setzen(con, bogen_zeile(con, pid, bid))
 
 
 def _soll_schreiben(con, pid, von, bid):
     """→ {"bogen", "alt", "soll", "grund"} oder None (stimmt schon)."""
     b = bogen_zeile(con, pid, bid)
-    soll, grund = bogen_soll(con, bid)
-    if soll == b["status"]:
+    if bogen_soll(con, bid)[0] == b["status"]:
         return None
     with db.schreiben(con):
-        felder: dict = {"status": soll, "geaendert_utc": db.jetzt()}
-        if soll == "fertig" and not b["fertig_utc"]:
-            felder["fertig_utc"] = db.jetzt()
-        elif soll != "fertig" and b["fertig_utc"]:
-            felder["fertig_utc"] = None
-        con.execute(f"UPDATE bogen SET {', '.join(k + ' = ?' for k in felder)} WHERE id = ?", (*felder.values(), bid))
+        soll, grund = _soll_setzen(con, b)
         aus = {"bogen": bid, "alt": b["status"], "soll": soll, "grund": grund}
         _log(con, pid, von, ABGLEICH, json.dumps(aus, ensure_ascii=False), bogen_id=bid)
     return aus

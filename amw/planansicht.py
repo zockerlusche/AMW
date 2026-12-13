@@ -233,12 +233,13 @@ def abnahme_zuruecknehmen(con, pid, von, bid, grund):
     b = _bogen(con, pid, bid)
     if b["status"] != "fertig":
         raise kern.AmwFehler(f"M{b['nr']} ist {b['status']} – zurücknehmen lässt sich nur die Abnahme eines fertigen Meilensteins")
+    from . import planung
     with db.schreiben(con):
-        con.execute("UPDATE bogen SET status = 'aktiv', fertig_utc = NULL, geaendert_utc = ? WHERE id = ?", (db.jetzt(), bid))
         db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=von, art=FREI, bogen_id=bid,
                      text=json.dumps({"bogen": bid, "art": "abschluss", "an": False, "notiz": grund[:2000]}, ensure_ascii=False))
         db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=von, art=ABNAHME_ZURUECK, bogen_id=bid,
                      text=json.dumps({"text": f"M{b['nr']}: Abnahme zurückgenommen (fertig → aktiv)", "grund": grund[:2000]}, ensure_ascii=False))
+        planung.bogen_soll_setzen(con, pid, bid)      # A2927: die Entscheidung steht oben; den Status schreibt der Sollwert (→ aktiv)
     return f"M{b['nr']}: Abnahme zurückgenommen – der Meilenstein läuft wieder. Eine schon erfolgte Veröffentlichung bleibt."
 
 
