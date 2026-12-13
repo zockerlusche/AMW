@@ -422,6 +422,10 @@ def _ausfuehren(con, pid, weg, daten, kanal="seite", speicher=None):
                 return {"thema": themen.anlegen_mensch(con, pid, kern.ENTWICKLER, daten.get("name") or "", daten.get("text") or "")}
             if was in ("markieren", "entmarkieren"):
                 return themen.markieren(con, pid, kern.ENTWICKLER, tid, an=was == "markieren")
+            if was in ("abloesen", "zurueckziehen"):     # A2935: ⋯ im Seitenfenster – derselbe Weg wie amw thema abloesen (A2931)
+                from . import thema_abloesen
+                return thema_abloesen.setzen(con, pid, kern.ENTWICKLER, tid, "abgeloest" if was == "abloesen" else "zurueckgezogen",
+                                             daten.get("grund"), daten.get("durch") or None)
         except kern.AmwFehler as e:
             raise Ungueltig(str(e)) from None
         raise LookupError("unbekannt")

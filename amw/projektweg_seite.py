@@ -23,34 +23,6 @@ VERLAUF_GRENZE = 400                            # A2063: je Schritt gefiltert �
 SCHRITT_NR = {s: i for i, s in enumerate(projektweg.SCHRITTE)}
 
 
-def _themen(con, pid):
-    from . import planer, themen
-    aus = []
-    texte = {}                                                       # A2408: der Thementext steht im Seitenfenster (kein Sprung ins Menü Themen)
-    for r in con.execute("SELECT f.thema_id, f.nr, f.text FROM thema_fassung f JOIN thema t ON t.id = f.thema_id WHERE t.projekt_id = ?", (pid,)):
-        texte.setdefault(r[0], {})[r[1]] = r[2]
-    for t in themen.liste(con, pid):
-        z = t.get("zustand") or {}
-        fs = texte.get(t["id"]) or {}                                  # P1292: die freigegebene Fassung, sonst die jüngste
-        nr = z.get("freigegeben") if z.get("freigegeben") in fs else max(fs, default=None)
-        aus.append({"id": t["id"], "name": t["name"], "status": z.get("status"), "markiert": bool(z.get("markiert")),
-                    "freigeben": "freigeben" in themen.handlungen(z),          # A2331: der Mensch gibt auch hier frei
-                    "handlungen": list(themen.handlungen(z)),                   # A2520 (1): Zurück/Bearbeiten im Seitenfenster statt Themen-Seite
-                    "pfleger": t.get("pfleger"), "grund": z.get("grund"),       # A2520 (2): wer dran ist; „neu prüfen“ seit B…
-                    "ja_fehlt": z.get("ja_fehlt") or [],                        # A2331: fehlendes Ja von Co/Lead
-                    "ja_warten": z.get("ja_warten") or [],                      # A2351: Status „ja“ – wessen Ja vor dem Menschen fehlt
-                    "ja_wer": z.get("ja_wer") or [],                            # A2555: mit Namen
-                    "freigeben_ohne_ja": bool(z.get("freigeben_ohne_ja")),      # A2555: der Mensch darf trotzdem (mit Rückfrage)
-                    "zur_freigabe": ({"fassung": z.get("fassung"), "text": fs.get(z.get("fassung"))}   # A2555: zur Freigabe nur die neueste
-                                     if z.get("status") in ("dich", "ja", "pruefen") and z.get("fassung") in fs else None),
-                    "veraltet": t.get("veraltet"),                              # A2555 (TL #42001): „veraltet seit B… (Titel)“
-                    "gegenlesen": z.get("gegenlesen"),                          # A2345: ohne Knopf steht der Grund im Fenster –
-                    "einwaende_offen": z.get("einwaende_offen"),               # dieselben Daten wie die Themen-Seite
-                    "text": fs.get(nr) if nr is not None else None, "fassung": nr,
-                    "plan": planer.plan_zustand(con, pid, t["id"]) if z.get("status") == "frei" else None})   # A2738 (4)
-    return aus
-
-
 def bestand(con, pid):
     """A2061: Meilensteine aus der Zeit vor dem Grobplan (Projekt mit Bestand, ohne Grobplan-Ja und ohne Grobplan-Fassung) –
     neueste zuerst; [] bei einem neuen Projekt oder sobald es einen Grobplan gibt. A2030 kennt noch keine Übernahme
@@ -72,10 +44,11 @@ def alle_meilensteine(con, pid):
 
 
 def konzept(con, pid, best=None):
-    from . import grobplan, themen
+    from . import grobplan, schritt_konzept, themen
     tor = themen.tor(con, pid)
     best = bestand(con, pid) if best is None else best
-    return {"themen": _themen(con, pid), "n": tor["n"], "g": tor["g"], "zu": bool(tor["konzept_zu"]),
+    liste = schritt_konzept.themen_liste(con, pid)                 # A2935: eine Liste nach Nummer, Zustand je Zeile (TH200 D, F8)
+    return {"themen": liste, "zaehler": schritt_konzept.zaehler(liste), "n": tor["n"], "g": tor["g"], "zu": bool(tor["konzept_zu"]),
             "abgeschlossen": bool(grobplan.abgeschlossen(con, pid)), "grob_angenommen": bool(grobplan.angenommen(con, pid)),
             "grob_laeuft": bool(grobplan.laeuft(con, pid)), "bestand": len(best)}
 
@@ -218,7 +191,7 @@ def fein(con, pid, freigaben):
                     "fassung": letzter.get("fassung") if letzter else None,
                     "start_fehlt": fehlt.get(b["id"]) or [],
                     "delta_start": (lambda w: {"thema": w["thema"], "fehler": w["fehler"]} if w else None)(warten.get(b["id"]))})
-    namen = {t["id"]: t["name"] for t in _themen(con, pid)}
+    namen = dict(con.execute("SELECT id, name FROM thema WHERE projekt_id = ?", (pid,)).fetchall())
     e = planansicht.entwuerfe(con, pid, namen)
     from . import planer
     delta, delta_fehler = [], []

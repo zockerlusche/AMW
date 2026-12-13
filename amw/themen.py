@@ -79,6 +79,7 @@ def liste(con, pid):
 
 
 def seite(con, pid, name):
+    from . import schritt_konzept
     t = finden(con, pid, name)
     s, seit = stand(con, t)
     f = _fassung(con, t["id"])
@@ -97,7 +98,8 @@ def seite(con, pid, name):
             "zustand": (z := status(con, t)), "handlungen": list(handlungen(z)),           # A1896
             "freigegeben_text": _freigegebener_text(con, t["id"], z),                     # F5358: Unterschied zur Freigabe
             "tor": tor(con, pid, t["id"]),                                                # A1913: Hinweis vor dem Schließen
-            "gegengelesen": _gegengelesen(con, pid, t["id"])}                             # A1914: Ergebnis des Gegenlesers
+            "gegengelesen": _gegengelesen(con, pid, t["id"]),                             # A1914: Ergebnis des Gegenlesers
+            "konzept": schritt_konzept.fenster(con, pid, t["id"])}                        # A2935: Seitenfenster im Projektweg (Baum, Verlauf)
 
 
 def _gegengelesen(con, pid, tid):

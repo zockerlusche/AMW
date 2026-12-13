@@ -140,11 +140,6 @@
 /* A2408 (Mockup D2844): der Projektweg als ein Baum – fünf Schritte untereinander, aufklappbar; hinten öffnet im Seitenfenster */
 .pjw-baum { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .pjw-ast { border: 1px solid var(--linie); border-radius: 8px; background: var(--flaeche); min-width: 0; }
-.pjw-ast > .pjw-schritt { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto; align-items: baseline; gap: 4px 14px; width: 100%;
-  border: 0; border-radius: 8px; text-align: left; cursor: pointer; }
-.pjw-ast > .pjw-schritt.gewaehlt { box-shadow: none; background: transparent; }
-.pjw-ast.auf > .pjw-schritt { border-bottom: 1px solid var(--linie); border-radius: 8px 8px 0 0; }
-.pjw-ast > .pjw-schritt.jetzt-z { box-shadow: inset 3px 0 0 var(--bernstein); }
 .pjw-ast-inhalt { padding: 12px 14px 14px; }
 .pjw-ast-leiste { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
 .pjw-ast-leiste:empty { display: none; }
@@ -153,8 +148,6 @@
 .pjw-thementext { white-space: pre-line; }
 .pjw-fenster.pjw-fenster-breit { width: min(720px, 100vw); }
 @media (max-width: 760px) {
-  .pjw-ast > .pjw-schritt { grid-template-columns: minmax(0, 1fr) auto; }
-  .pjw-ast > .pjw-schritt .pjw-wert { grid-column: 1 / -1; grid-row: 2; }
   .pjw-ast-inhalt { padding: 10px; }
 }
 /* A2408 Teil 2: Grobplan je Meilenstein durchsprechen */
@@ -197,9 +190,6 @@
 .pjw-fein-inhalt { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 10px; }
 @media (max-width: 760px) { .pjw-fein-kopf { grid-template-columns: auto minmax(0, 1fr) auto; } .pjw-fein-kopf .sehrleise { display: none; } }
 /* A2513 (B3014): Projektweg als Akkordeon – Marker „wartet auf dich (n)“ an der Schrittzeile, Umsetzung je Meilenstein eine Zeile, Suche nach A-Nummer */
-.pjw-ast > .pjw-schritt { grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto auto; }
-.pjw-ast > .pjw-schritt .pjw-pfeil { grid-column: -2; }
-.pjw-schritt .pjw-dich { color: var(--bernstein); font-weight: 600; font-size: 13px; white-space: nowrap; }
 .pjw-ums-liste .pjw-ums { gap: 0; padding-bottom: 0; } .pjw-ums-liste .pjw-ums:last-child { border-bottom: 0; }
 .pjw-ums-kopf { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto auto; gap: 4px 10px; align-items: center; width: 100%; padding: 9px 12px;
   background: none; border: 0; text-align: left; cursor: pointer; font: inherit; color: inherit; }
@@ -213,9 +203,6 @@
   color: var(--tinte); font: inherit; font-size: 14px; }
 .pjw-paket.gesucht { outline: 2px solid var(--bernstein); outline-offset: 2px; }
 @media (max-width: 760px) {
-  .pjw-ast > .pjw-schritt { grid-template-columns: minmax(0, 1fr) auto; }
-  .pjw-ast > .pjw-schritt .pjw-pfeil { grid-column: 2; grid-row: 1; }
-  .pjw-ast > .pjw-schritt .pjw-dich { grid-column: 1 / -1; grid-row: 3; white-space: normal; }
   .pjw-ums-kopf { grid-template-columns: auto minmax(0, 1fr) auto; }
   .pjw-ums-kopf .pjw-pfeil { grid-column: 3; grid-row: 1; }
   .pjw-ums-kopf .pjw-laufend { grid-column: 2 / -1; }

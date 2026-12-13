@@ -1,0 +1,52 @@
+/* A2935 (TH200 F8, Kleinprobe D3911 Fassung 4): Projektweg – fünf Kacheln oben (nur die offene Zahl), darunter der gewählte Schritt;
+   Rahmen der Seitenfenster (pjw-sf, 23-projektweg-rahmen.js): fester Kopf, Hinweis bei Bedarf, eigener Scrollbereich;
+   Schritt 1 Konzept: Kopf mit Zählern, eine Liste nach Nummer */
+.pjw-kacheln { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-bottom: 12px; }
+.pjw-kachel { display: flex; justify-content: space-between; align-items: center; gap: 4px; min-width: 0; padding: 8px 10px; border: 1px solid var(--linie);
+  border-radius: 8px; background: var(--flaeche); color: var(--leise); font: inherit; text-align: left; cursor: pointer; }
+.pjw-kachel:hover { background: var(--flaeche2); }
+.pjw-kachel.gewaehlt { border-color: var(--tinte); color: var(--tinte); background: var(--flaeche2); cursor: default; }
+.pjw-kachel .pjw-name { font: 600 13px var(--titel); letter-spacing: .03em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pjw-kachel .pjw-dich { display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 10px; background: var(--bernstein); color: var(--grund);
+  font: 700 11.5px var(--text); text-align: center; }
+.pjw-ast-inhalt > .pjw-ast-leiste { justify-content: flex-start; gap: 8px 16px; margin: -12px -14px 0; padding: 12px 14px; border-bottom: 1px solid var(--linie); }
+.pjw-ast-inhalt > .pjw-ast-leiste h2 { flex: 0 1 auto; font: 600 18px var(--titel); letter-spacing: normal; text-transform: none; margin: 0 6px 0 0; }
+.pjw-ast-inhalt > .pjw-ast-leiste > .knopf, .pjw-ast-inhalt > .pjw-ast-leiste > .pjw-k-neu { margin-left: auto; }
+.pjw-zaehler { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--leise); font-size: 13.5px; }
+.pjw-zaehler b { color: var(--tinte); font-weight: 650; }
+.pjw-zaehler .rot, .pjw-zaehler .rot b { color: var(--rot); }
+.pjw-th-liste .pjw-zeile { min-height: 46px; }
+.pjw-th-liste .pjw-zeile > span:nth-child(2) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pjw-th-liste .pjw-zeile.gewaehlt { box-shadow: inset 3px 0 0 var(--bernstein); background: var(--flaeche2); }
+.pjw-th-liste .pjw-zeile:focus-visible { outline: 2px solid var(--bernstein); outline-offset: -2px; }
+.pjw-th-unten > summary { font: 600 11.5px var(--titel); letter-spacing: .12em; text-transform: uppercase; }
+.pjw-th-neu { display: flex; flex-direction: column; gap: 8px; }
+.pjw-fenster.pjw-sf { width: min(480px, 100vw); padding: 0; gap: 0; overflow: hidden; background: var(--flaeche); }
+.pjw-sf-kopf { flex: none; padding: 12px 16px 10px; border-bottom: 1px solid var(--linie); display: flex; flex-direction: column; gap: 6px; }
+.pjw-sf-kopf .pjw-nr { padding-top: 4px; }
+.pjw-sf-meta { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.pjw-sf-knoepfe { flex-wrap: wrap; align-items: center; }
+.pjw-sf-mehr { position: relative; }
+.pjw-sf-mehr > summary { list-style: none; } .pjw-sf-mehr > summary::-webkit-details-marker { display: none; }
+.pjw-sf-menue { position: absolute; top: 40px; right: 0; z-index: 2; min-width: 210px; padding: 4px; background: var(--flaeche2); border: 1px solid var(--linie2);
+  border-radius: 8px; box-shadow: var(--schatten); }
+.pjw-sf-menue button { display: block; width: 100%; text-align: left; background: none; border: 0; color: var(--tinte); padding: 8px 10px; border-radius: 5px;
+  font: inherit; cursor: pointer; }
+.pjw-sf-menue button:hover { background: var(--flaeche); } .pjw-sf-menue button.gefahr { color: var(--rot); }
+.pjw-sf-hinweis { flex: none; padding: 9px 16px; border-bottom: 1px solid var(--linie); font-size: 13.5px; }
+.pjw-sf-hinweis.dran { background: var(--bernstein-weich); }
+.pjw-sf-inhalt { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 12px 16px 24px; display: flex; flex-direction: column; gap: 14px; }
+.pjw-sf-feld > h4, .pjw-sf-feld > summary { margin: 0 0 4px; font: 600 11px var(--titel); letter-spacing: .12em; text-transform: uppercase; color: var(--leise); }
+.pjw-sf-feld > summary { cursor: pointer; }
+.pjw-sf-feld ul { margin: 0; padding-left: 18px; font-size: 13.5px; }
+.pjw-k-baum li ul { margin-top: 2px; color: var(--leise); }
+@media (max-width: 760px) {
+  .pjw-kacheln { gap: 4px; }
+  .pjw-kachel { flex-direction: column; align-items: flex-start; padding: 6px; }
+  .pjw-kachel .pjw-name { font-size: 11px; white-space: normal; overflow-wrap: anywhere; hyphens: auto; max-width: 100%; }
+  .pjw-ast-inhalt > .pjw-ast-leiste { margin: -10px -10px 0; padding: 10px; }
+  .pjw-ast-inhalt > .pjw-ast-leiste > .knopf, .pjw-ast-inhalt > .pjw-ast-leiste > .pjw-k-neu { margin-left: 0; }
+  .pjw-th-liste .pjw-zeile { grid-template-columns: 50px minmax(0, 1fr); row-gap: 4px; }
+  .pjw-th-liste .pjw-zeile > span:nth-child(2) { white-space: normal; }
+  .pjw-th-liste .pjw-zeile > .pjw-rechts { grid-column: 2; justify-self: start; }
+}
