@@ -158,8 +158,9 @@ class Pruefung(unittest.TestCase):
     """A2565/A2566: ablauf_api.pruefen und alfPruefen (20-ablauf.js) rechnen dasselbe – rote Gründe und grüne Hinweise („vor M<n>“)."""
     CHIPS = {1: {"agent": "CC1", "meilenstein": 3}, 2: {"agent": "CC2", "meilenstein": 5, "nach": [3]}, 3: {"agent": "CC1", "meilenstein": 3},
              4: {"agent": "CC2", "meilenstein": 4, "bereiche": ["amw/a.py"]}, 5: {"agent": "CC3", "meilenstein": 2, "bereiche": ["amw/"]},
-             6: {"art": "headless", "meilenstein": None}}
-    FAELLE = [[[1], [2, 4], [3, 5, 6]], [[3], [2], [1]], [[5, 4], [1], [2, 3]], [[6], [4], [5], [1, 2], [3]]]
+             6: {"art": "headless", "meilenstein": None}, 7: {"agent": "CC4", "meilenstein": 1, "meilenstein_zu": True}}
+    FAELLE = [[[1], [2, 4], [3, 5, 6]], [[3], [2], [1]], [[5, 4], [1], [2, 3]], [[6], [4], [5], [1, 2], [3]],
+              [[4], [7]], [[4], [7], [1]], [[7], [4], [5]]]                                    # A2957: A7 in einem verworfenen M1
 
     def python(self, zeilen):
         hin = {}

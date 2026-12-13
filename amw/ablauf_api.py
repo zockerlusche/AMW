@@ -52,7 +52,8 @@ def _aufgaben(con, ids):
     if not ids:
         return {}
     return {r["id"]: r for r in con.execute(
-        "SELECT a.id, a.titel, a.agent, a.status, a.groesse, a.dateibereich, b.nr AS m_nr, k.nie_gleichzeitig, k.gleiche_ressource"
+        "SELECT a.id, a.titel, a.agent, a.status, a.groesse, a.dateibereich, b.nr AS m_nr, b.status AS m_status, k.nie_gleichzeitig,"
+        " k.gleiche_ressource"
         " FROM aufgabe a LEFT JOIN bogen b ON b.id = a.bogen_id LEFT JOIN paket k ON k.aufgabe_id = a.id"
         f" WHERE a.id IN ({','.join('?' * len(ids))})", ids)}
 
@@ -69,10 +70,14 @@ def _pruefmerkmale(a):
     return {"bereiche": waechter.bereiche(a["dateibereich"]), "nie": nie, "ressource": (a["gleiche_ressource"] or "").strip() or None}
 
 
+M_ZU = ("fertig", "verworfen")       # A2957: auf diese Meilensteine gibt es kein „vor M<n>“
+
+
 def _chip(aid, a, **mehr):
     a = a or {}
+    zu = {"meilenstein_zu": True} if a and a["m_nr"] is not None and a["m_status"] in M_ZU else {}
     return {"aid": aid, "titel": a["titel"] if a else f"A{aid}", "agent": (a["agent"] if a else None) or None,
-            "meilenstein": a["m_nr"] if a and a["m_nr"] is not None else None, "groesse": a["groesse"] if a else None, **mehr}
+            "meilenstein": a["m_nr"] if a and a["m_nr"] is not None else None, "groesse": a["groesse"] if a else None, **zu, **mehr}
 
 
 def _zurueck(con, pid):
@@ -252,7 +257,8 @@ def pruefen(zeilen, chips, plaetze, hinweise=None):
     so oft wie Plätze (mindestens einer), kein gemeinsamer Bereich, nicht „nie gleichzeitig“, nicht dieselbe Ressource; ein Vorgänger
     aus der Zone muss in einer früheren Zeile stehen (einer, der schon läuft, steht davor).
     A2566 (TH180 OP2): hinweise (ein dict) bekommt die grünen Hinweise – [["vor_m", {"n"}]] für ein Paket, das vor einem Paket eines
-    Meilensteins mit kleinerer Nummer steht (n: die kleinste); nur solange es nicht „vor“-rot ist (keine Abhängigkeit verletzt)."""
+    Meilensteins mit kleinerer Nummer steht (n: die kleinste); nur solange es nicht „vor“-rot ist (keine Abhängigkeit verletzt).
+    A2957: Pakete eines verworfenen oder fertigen Meilensteins (meilenstein_zu) zählen dafür nicht – kein „vor M<n>“ auf ihn."""
     bef = {}
 
     def dazu(aid, code, **werte):
@@ -298,7 +304,8 @@ def pruefen(zeilen, chips, plaetze, hinweise=None):
                 if m is None or any(g[0] == "vor" for g in bef.get(a, [])):
                     continue
                 kleiner = [chips[b]["meilenstein"] for y in zeilen[i + 1:] for b in y
-                           if chips[b].get("meilenstein") is not None and chips[b]["meilenstein"] < m]
+                           if chips[b].get("meilenstein") is not None and chips[b]["meilenstein"] < m
+                           and not chips[b].get("meilenstein_zu")]
                 if kleiner:
                     hinweise[a] = [["vor_m", {"n": min(kleiner)}]]
     return bef
