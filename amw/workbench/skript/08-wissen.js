@@ -755,8 +755,9 @@ function pwFensterZeichnen() {
 }
 function pwFensterBauen() {
   const w = zustand.pwFenster, d = zustand.pwDaten; if (!w || !d || zustand.sicht !== "projektweg") return null;
-  let titel = "", felder = [], hinweis = null, parkKnopf = null, pfad = null;
+  let titel = "", felder = [], hinweis = null, parkKnopf = null, pfad = null, bespr = null;
   if (w.art === "thema") return pwThemaFenster(d, w);           /* A2935: eigenes Seitenfenster (24-schritt-konzept.js) */
+  if (w.art === "neu") return pwNeuFenster();                   /* A2937: „Neues Thema“ mit dem Projektassistenten (25-besprechen.js) */
   if (w.art === "ms") return pwGrobFenster(d, w);               /* A2936: Meilenstein des Grob-Vorschlags (25-schritt-grob.js) */
   if (w.art === "sgthema") return pwGrobThemaFenster(d, w);     /* A2936: Thema im Schritt 2 */
   if (w.art === "paket") {
@@ -769,6 +770,7 @@ function pwFensterBauen() {
       [t("pjw_abnahme"), p.pruefbefehl || "–"], [t("pjw_nach_k"), p.nach.length ? p.nach.map(titelVon).join(" · ") : "–"], [t("pjw_auftrag"), p.auftrag_mehr ? pwAuftragMehr(p) : p.auftrag || "–"]];
     if (darfFreigeben() && !ms.frei && !ms.laeuft) hinweis = { bogen: ms.bogen, zu: `A${p.id}` };
     if (!["fertig", "verworfen"].includes(p.status)) parkKnopf = egParkKnopf(p, p.geparkt);          /* A2436 */
+    bespr = bspFeld("A", p.id);                                          /* A2937: Besprechen unten */
   }
   else if (w.art === "bogen") {                                          /* A2520 (3, TL #41445): der Meilenstein als Ganzes – Ziel, Themen, Pakete, Stand */
     const alle = [...d.umsetzung.meilensteine, ...d.fein.meilensteine, ...(d.fein.ohne_plan || []), ...(d.grob.alle || []).map(y => ({ ...y, pakete: [] }))], m = alle.find(y => y.bogen === w.id);
@@ -779,6 +781,7 @@ function pwFensterBauen() {
     felder = [[t("pjw_ziel"), m.ziel || g?.ziel || "–"], [t("pjw_fertig_wenn_k"), m.abnahme || g?.fertig_wenn || "–"],
       [t("pjw_themen"), (d.ms_themen?.[m.bogen] || g?.themen || []).map(n =>`${kennung("TH", n)} ${pwThemaName(d, n)}`).join(" · ") || "–"],
       [t("pjw_pakete_k"), pakete.length ? t("pjw_u_offen_fertig", { o: offen, f: fertig }) : "–"], [t("pjw_status"), pwMsStand(m)]];
+    bespr = bspFeld("M", m.bogen);                                       /* A2937: Besprechen unten */
   }
   else if (w.art === "lauf") {                                           /* A2078: Modell, Dauer, Kosten nur hier */
     const l = d.laeufe.find(y => y.lauf === w.id); if (!l) return;
@@ -806,6 +809,7 @@ function pwFensterBauen() {
       ? pwKnopf(t("pjw_mit_hinweis"), () => { const x = pwHinweisText("pjw-erg"); if (!x) return; pwTun("/api/meilenstein/fein-neu", { bogen: hinweis.bogen, hinweis: `${hinweis.zu}: ${x}` }, t("pjw_ok_ueberarbeiten")); }, true)
       : pwKnopf(t("pjw_als_hinweis"), () => { const x = pwHinweisText("pjw-erg"); if (!x) return; pwTun("/api/projektweg/hinweis", { plan: hinweis.plan, zu: hinweis.zu, text: x }, t("pjw_ok_hinweis")); }, true)));
   }
+  if (bespr) teile.push(bespr);
   return el("div", { id: "pjw-fenster" }, el("div", { class: "pjw-schleier", onclick: zu }), el("div", { class: "pjw-fenster" + (w.art === "hinten" ? " pjw-fenster-breit" : ""), role: "dialog" }, ...teile));
 }
 /* A2078: was läuft, in Worten; wer es ausgelöst hat, mit Rolle. Modell, Dauer und Kosten nur im Seitenfenster. */

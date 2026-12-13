@@ -50,3 +50,30 @@
   .pjw-th-liste .pjw-zeile > span:nth-child(2) { white-space: normal; }
   .pjw-th-liste .pjw-zeile > .pjw-rechts { grid-column: 2; justify-self: start; }
 }
+/* A2937: Besprechen unten im Seitenfenster (Kleinprobe D3960) */
+.bsp-verlauf { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.bsp { max-width: 88%; padding: 8px 10px; border-radius: 8px; font-size: 13.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bsp.mensch { align-self: flex-end; background: var(--flaeche2); border: 1px solid var(--linie2); }
+.bsp.agent { align-self: flex-start; background: var(--grund); border: 1px solid var(--linie); }
+.bsp.amw { align-self: flex-start; max-width: 100%; padding: 2px 0; color: var(--leise); font-size: 13px; }
+.bsp-wer { display: block; font: 600 11px var(--titel); letter-spacing: .08em; text-transform: uppercase; color: var(--leise); margin-bottom: 2px; }
+.bsp-zeit { font: 12px var(--text); color: var(--sehrleise); margin-left: 6px; text-transform: none; letter-spacing: 0; }
+.bsp-vorschlag { margin-top: 8px; border: 1px solid var(--bernstein); border-radius: 8px; padding: 8px 10px; background: var(--bernstein-weich); white-space: normal; }
+.bsp-vorschlag > b { display: block; font-size: 13px; margin-bottom: 4px; }
+.bsp-vorschlag.erledigt { border-color: var(--linie2); background: none; }
+.bsp-vtext, .bsp-vneu { white-space: pre-wrap; font-size: 13px; color: var(--tinte); }
+.bsp-ganz > summary { cursor: pointer; font-size: 13px; color: var(--leise); margin-top: 6px; }
+.bsp-ganz .bsp-vtext { margin-top: 6px; border-top: 1px solid var(--linie2); padding-top: 6px; }
+.bsp-neu-tag { font: 600 10px var(--text); color: var(--gruen); border: 1px solid var(--gruen); border-radius: 3px; padding: 0 4px; vertical-align: 1px; }
+.bsp-vk { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; align-items: center; }
+.bsp-ok { display: block; margin-top: 6px; color: var(--gruen); font-size: 13px; }
+.bsp-anders { display: block; margin-top: 6px; font-size: 13px; }
+.bsp-ordnet { display: flex; align-items: center; gap: 8px; color: var(--leise); font-size: 13px; padding: 4px 0 8px; }
+.bsp-ordnet i { width: 14px; height: 14px; flex: none; border: 2px solid var(--linie2); border-top-color: var(--bernstein); border-radius: 50%; animation: bsp-dreh 1s linear infinite; }
+@keyframes bsp-dreh { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .bsp-ordnet i { animation: none; } }
+.bsp-leer { font-size: 13px; margin-bottom: 8px; }
+.bsp-eingabe { display: flex; gap: 8px; align-items: flex-end; }
+.bsp-eingabe textarea { flex: 1 1 auto; width: auto; min-width: 0; resize: vertical; }
+.bsp-eingabe > .knopf { flex: none; width: auto; }
+.bsp-eingabe textarea:disabled { opacity: .55; }

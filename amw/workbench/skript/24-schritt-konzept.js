@@ -4,7 +4,8 @@
    darunter eingeklappt. Je Zeile Nr · Titel · ein Zustand – muss der Mensch handeln, steht dort der Knopf statt des Worts; ohne
    Verknüpfung zu einem Meilenstein bleibt die Stelle leer. Die Zustände leitet amw/schritt_konzept.py ab.
    Seitenfenster: fester Kopf mit den Knöpfen (Freigeben nur, wenn du dran bist · Bearbeiten · ⋯ Ablösen/Zurückziehen · Passt so nur,
-   wenn veraltet), darunter ein Hinweis nur bei Bedarf, dann Text der Fassung, Beschlüsse, Baum M › A und Verlauf (aufgeklappt bei Bedarf). */
+   wenn veraltet), darunter ein Hinweis nur bei Bedarf, dann Text der Fassung, Beschlüsse, Baum M › A, Verlauf (aufgeklappt bei Bedarf)
+   und Besprechen (A2937, 25-besprechen.js). „Neues Thema“ öffnet das Fenster mit dem Projektassistenten. */
 const PW_K_ART = { dich: "dran", anpassen: "dran", umsetzung: "laeuft", fertig: "frei", plan: "frei" };
 const pwKFreigebbar = x => !API && x.k === "dich" && x.status !== "pruefen" && !x.markiert && (x.freigeben || x.freigeben_ohne_ja);   /* A2408: nicht bei „wird geprüft“ */
 const pwKPasstSo = x => !API && x.k === "anpassen" && (x.handlungen || []).includes("freigeben");
@@ -27,7 +28,7 @@ function pwKonzept(d) {
       API ? null : el("div", { class: "aktionen" }, pwKnopf(t("bst_weg"), bestandDialog))))];
   const z = k.zaehler, zahl = (n, w, art) => el("span", { class: art || null }, el("b", {}, String(n)), " " + t(w));
   pwKopfZusatz = [el("div", { class: "pjw-zaehler" }, zahl(z.themen, "pjw_k_z_themen"), zahl(z.frei, "pjw_k_z_frei"), zahl(z.anpassen, "pjw_k_z_anpassen", z.anpassen ? "rot" : "")),
-    API ? null : el("button", { class: "knopf pjw-k-neu", type: "button", onclick: () => { zustand.pwThemaNeu = !zustand.pwThemaNeu; pwStand = null; zeige("projektweg", true); } }, t("pjw_k_neu"))];
+    API ? null : el("button", { class: "knopf pjw-k-neu", type: "button", onclick: () => pwOeffne({ art: "neu" }) }, t("pjw_k_neu"))];   /* A2937: mit dem Projektassistenten */
   const zeilen = l => pwListe(l.map(x => ({ nr: kennung("TH", x.id), titel: x.name, rk: "pjw-th-tun",
     attr: { "data-th": x.id, "data-k": x.k, role: "button", tabindex: "0", ...(zustand.pwFenster?.art === "thema" && zustand.pwFenster.id === x.id ? { class: "pjw-zeile gewaehlt" } : {}) },
     rechts: [pwKFreigebbar(x) && x.status !== "ja" ? el("button", { class: "knopf haupt pjw-frei-knopf", type: "button",            /* der Knopf öffnet das Fenster – dort wird freigegeben */
@@ -35,7 +36,7 @@ function pwKonzept(d) {
     klick: () => pwOeffne({ art: "thema", id: x.id }) })), "pjw-th-liste");
   const unten = g => { const l = k.themen.filter(x => x.gruppe === g);
     return l.length ? el("details", { class: "pjw-wartet pjw-th-unten", "data-gruppe": g }, el("summary", {}, t("pjw_k_g_" + g, { n: l.length })), zeilen(l)) : null; };
-  const teile = [zustand.pwThemaNeu && !API ? pwThemaNeu() : null, zeilen(k.themen.filter(x => !x.gruppe)), unten("zurueck"), unten("abgeloest")];
+  const teile = [zeilen(k.themen.filter(x => !x.gruppe)), unten("zurueck"), unten("abgeloest")];
   if (!k.zu) { /* noch nicht alle frei: kein „Konzept abschließen“ */ }
   else if (k.bestand) teile.push(el("div", { class: "leise" }, pwN("pjw_k_bestand", k.bestand)));   /* A2061: A2030 kennt keine Übernahme */
   else if (!k.abgeschlossen && !k.grob_angenommen && !k.grob_laeuft) {
@@ -43,15 +44,6 @@ function pwKonzept(d) {
     if (!API) pwHaupt = pwKnopf(t("pjw_k_abschliessen"), () => pwTun("/api/projektweg/konzept-abschliessen", {}, t("pjw_ok_abgeschlossen")), true);
   }
   return teile;
-}
-/* „Neues Thema“: bis zum Projektassistenten (A2934/A2937) der Weg der Themen-Seite – Titel und Text, danach „in Arbeit“ (F5360 A) */
-function pwThemaNeu() {
-  const name = el("input", { class: "th-feld th-titel", id: "pjw-th-neu", placeholder: t("th2_neu_titel") }), text = el("textarea", { class: "pjw-hinweis th-feld", placeholder: t("th2_neu_text") });
-  return el("div", { class: "pjw-th-neu" }, name, text, pwHandlungen(
-    pwKnopf(t("th2_anlegen"), async () => { if (!name.value.trim()) { name.focus(); return; }
-      const r = await pwTun("/api/thema/neu", { name: name.value.trim(), text: text.value }, t("th2_ok_neu"));
-      zustand.pwThemaNeu = false; if (r?.thema) pwOeffne({ art: "thema", id: r.thema }); }, true),
-    el("button", { type: "button", class: "knopf still", onclick: () => { zustand.pwThemaNeu = false; pwStand = null; zeige("projektweg", true); } }, t("abbrechen"))));
 }
 async function pwThemaFreigeben(x, frage, ok) {                         /* wie auf der Themen-Seite: Rückfrage, wenn es das Konzept schließt */
   if (frage && !await rueckfrage(frage, { ja: t("th2_h_freigeben") })) return;   /* ohne Ja / Passt so – eigens nachfragen */
@@ -94,7 +86,7 @@ function pwThemaFenster(d, w) {
     : x.status === "ja" ? t("pjw_th_ja", { x: pwJaWer(x) || thStatus(x) })
     : x.k === "dich" ? t("pjw_k_h_dich", { n: fassung ?? "–", x: x.grund || x.pfleger || "–" }) : null;
   const teile = [];
-  if (offen === "bearbeiten" || offen === "zurueck") {                    /* Bearbeiten bleibt der heutige Weg (Lead #48052), bis A2934/A2937 */
+  if (offen === "bearbeiten" || offen === "zurueck") {                    /* Bearbeiten bleibt der heutige Weg (Lead #48052) */
     const feld = el("textarea", { id: "pjw-th-feld", class: "pjw-hinweis th-feld", rows: offen === "bearbeiten" ? 12 : 3, placeholder: offen === "zurueck" ? t("th2_notiz_ph") : "" });
     if (offen === "bearbeiten") feld.value = text ?? "";
     teile.push(feld, pwHandlungen(
@@ -116,6 +108,7 @@ function pwThemaFenster(d, w) {
       el("ul", {}, fs.map(f => el("li", {}, t("pjw_k_v_fassung", { n: f.nr, v: f.von, z: zeit(f.zeit_utc) }))),
         ev.map(e => el("li", {}, `${zeit(e.zeit_utc)} · ${e.von} · ${t("pjw_k_e_" + e.art.replace(/^thema_/, ""))}`))), { auf: false, klasse: "pjw-k-verlauf" }));
   } else teile.push(el("div", { class: "sehrleise" }, t("pjw_laedt")));
+  teile.push(bspFeld("TH", x.id, text));                                   /* A2937: Besprechen unten – basis: der Text der Fassung */
   return pwSeitenfenster({ nr: kennung("TH", x.id), titel: x.name, meta: [meta, x.k === "dich" || x.k === "leer" ? null : pwKWort(x)], knoepfe, mehr: mehrMenue,
     hinweis, hinweisArt: x.k === "anpassen" || x.k === "dich" ? "dran" : null, inhalt: teile, zu, attr: { "data-th": x.id } });
 }
