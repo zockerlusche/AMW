@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.250.18 – 13.12.2026 · Wackler test_a2029_abschluss: test_pruefer_startet_mit_opus_
+- **Behoben:** Wackler test_a2029_abschluss: test_pruefer_startet_mit_opus_high findet 0 Startbefehle
+
 ## 1.250.17 – 12.12.2026 · Gebündelte Pakete
 - **Verbessert:** Richtlinien-Seite: web bauen
 - **Behoben:** Paket 2901: SDK-Arbeiter setzt max_buffer_size 16 MB (PUFFER_BYTES)
