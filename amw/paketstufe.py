@@ -17,17 +17,12 @@ FARBE = {PROGRAMMIERT: "grau", TESTET: "blau", DURCHSICHT: "gelb", LIVE: "gruen"
 
 def stufe(pruefung=None, lauf_laeuft=False, auto_fertig=False, ruecknahme=None):
     """{"stufe", "farbe", "grund"} nach TH188 Abschnitt 8. Vorrang: zurückgerollt (mit Grund) vor live (auto_fertig oder
-    Prüfung grün) – Durchsicht (Prüfung offen) vor live aus grüner Prüfung – testet (Lauf läuft) – sonst programmiert."""
-    if ruecknahme is not None:
-        s, grund = ZURUECKGEROLLT, str(ruecknahme)
-    elif auto_fertig:
-        s, grund = LIVE, None
-    elif pruefung == "offen":
-        s, grund = DURCHSICHT, None
-    elif pruefung == "gruen":
-        s, grund = LIVE, None
-    elif lauf_laeuft:
-        s, grund = TESTET, None
+    Prüfung grün) – Durchsicht (Prüfung offen) vor live aus grüner Prüfung – testet (Lauf läuft) – sonst programmiert.
+    A2904: abgeleitet aus zustand.zustand – nachbessern nach Rücknahme ist zurückgerollt, nach roter Prüfung programmiert."""
+    from . import zustand as zs
+    z = zs.zustand(status="laeuft", pruefung=pruefung, lauf_laeuft=lauf_laeuft, auto_fertig=auto_fertig, ruecknahme=ruecknahme)
+    if z["zustand"] == zs.NACHBESSERN:
+        s, grund = (ZURUECKGEROLLT, z["grund"]) if ruecknahme is not None else (PROGRAMMIERT, None)
     else:
-        s, grund = PROGRAMMIERT, None
+        s, grund = z["zustand"], None
     return {"stufe": s, "farbe": FARBE[s], "grund": grund}

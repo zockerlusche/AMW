@@ -48,6 +48,16 @@ class Stufen(unittest.TestCase):
         self.assertEqual(ps.STUFEN, ("programmiert", "testet", "durchsicht", "live", "zurueckgerollt"))
         self.assertEqual(set(ps.FARBE), set(ps.STUFEN))
 
+    def test_aus_der_zustandsfunktion(self):
+        """A2904: die Stufe kommt aus amw.zustand.zustand – gleiche Eingänge, gleiche Antwort wie die Zustandsfunktion."""
+        from amw import zustand as zs
+        for pr in (None, "offen", "gruen", "rot"):
+            for lauf in (False, True):
+                for auto in (False, True):
+                    z = zs.zustand(status="laeuft", pruefung=pr, lauf_laeuft=lauf, auto_fertig=auto)
+                    s = ps.stufe(pruefung=pr, lauf_laeuft=lauf, auto_fertig=auto)["stufe"]
+                    self.assertEqual(s, "programmiert" if z["zustand"] == "nachbessern" else z["zustand"])
+
 
 if __name__ == "__main__":
     unittest.main()
