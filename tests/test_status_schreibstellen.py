@@ -68,6 +68,41 @@ class Schreiber(Grund):
         self.assertEqual(self.entscheidungen(bid), [])
 
 
+class Parken(Schreiber):
+    """P1962 / #47600 (2), KR28: Parken ist die Entscheidung „zurückgestellt“ – es schreibt den Sollwert, und die Park-Anzeige
+    (parken.geparkte_boegen, projektweg_seite.zurueckgestellt) liest den gespeicherten Status, keine eigenen Ereignisse mehr."""
+
+    def test_parken_speichert_zurueckgestellt_und_aufnehmen_den_sollwert(self):
+        from amw import parken
+        bid = self.bid()
+        planung.bogen_status(self.con, self.pid, "TL", bid, "aktiv")
+        parken.bogen_parken(self.con, self.pid, "TL", bid, "bis nach M17")
+        self.assertEqual(self.gespeichert(bid), "zurueckgestellt")
+        g = parken.geparkte_boegen(self.con, self.pid)[bid]
+        self.assertEqual((g["grund"], g["von"]), ("bis nach M17", "TL"))
+        parken.bogen_parken(self.con, self.pid, "TL", bid, an=False)
+        self.assertEqual(self.gespeichert(bid), "aktiv")
+        self.assertNotIn(bid, parken.geparkte_boegen(self.con, self.pid))
+
+    def test_anzeige_liest_den_gespeicherten_status(self):
+        from amw import parken, projektweg_seite
+        bid = self.bid()
+        planung.bogen_status(self.con, self.pid, "TL", bid, "zurueckgestellt")          # Entscheidung ohne Park-Ereignis
+        self.assertEqual(parken.geparkte_boegen(self.con, self.pid)[bid]["von"], "TL")
+        self.assertEqual([x["id"] for x in projektweg_seite.zurueckgestellt(self.con, self.pid)["grob"]], [bid])
+        anderer = self.bid()
+        with db.schreiben(self.con):                                                    # nur ein Ereignis, Status nicht zurückgestellt
+            db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc=db.jetzt(), von="TL", art=parken.BOGEN,
+                         bogen_id=anderer, text='{"an": true, "grund": "alt"}')
+        self.assertNotIn(anderer, parken.geparkte_boegen(self.con, self.pid))
+        self.assertNotIn(anderer, [x["id"] for x in projektweg_seite.zurueckgestellt(self.con, self.pid)["grob"]])
+
+    def test_kein_zweiter_weg_ueber_die_ereignisse(self):
+        from amw import parken
+        self.assertNotIn("_juengste(", inspect.getsource(parken.geparkte_boegen))
+        self.assertIn("zurueckgestellt", inspect.getsource(parken.geparkte_boegen))
+
+
 class Quelltext(Grund):
     """Keine zweite Schreibstelle: bogen.status schreibt nur _soll_setzen in planung.py; die Aufrufer rufen bogen_status."""
 
