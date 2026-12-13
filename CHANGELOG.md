@@ -4,6 +4,10 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.250.21 – 13.12.2026 · Gebündelte Pakete
+- **Verbessert:** Paket 2922: Verknüpfungstabellen bogen_thema (mit Stufe) und aufgabe_thema über schema.sql + migration_42 (Schema 42), Lesen und Schreiben in amw/verknuepfung.py
+- **Behoben:** Paket 2945: Nacht-Klicktest
+
 ## 1.250.20 – 13.12.2026 · Paket 2947: Vermerk „geheimnis: beispiel“ gilt nur in Dateie
 - **Verbessert:** Paket 2947: Vermerk „geheimnis: beispiel“ gilt nur in Dateien unter tests/
 
