@@ -66,13 +66,12 @@ class Regel(Grund):
         self.assertEqual(self.pruefen()["regel"], 17)
 
     def test_alte_pause_ohne_art(self):
-        """Eine Pause aus der Datei von vor A2855 (ohne „art“): die Fehlserie erkennt man an ihrem Text, alles andere ist von Hand."""
+        """Eine Pause aus der Datei von vor A2855 (ohne „art“): die Fehlserie erkennt man an ihrem Text. Alles andere war von Hand und
+        gilt seit A2989 nicht mehr für den ganzen PC – die Pause von Hand steht im Projekt (Ereignis pause_an)."""
         waechter._setzen(pause={"seit": "2026-12-12T05:00:00Z", "grund": "zweimal hintereinander unklar oder abgebrochen – Pause bis 06:00"})
         self.assertEqual(self.pruefen()["regel"], 9)
         waechter._setzen(pause={"seit": "2026-12-12T05:00:00Z", "grund": "Pause für alles: Tokens verbraucht"})
-        r = self.pruefen()
-        self.assertNotEqual(r["regel"], 9)
-        self.assertEqual(r["grund"], "Pause für alles – Tokens verbraucht")
+        self.assertNotIn(self.pruefen()["regel"], (9, 20))
 
 
 class Seite(Rundgang):
