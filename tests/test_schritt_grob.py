@@ -1,11 +1,12 @@
-"""A2936 (TH200 E): Schritt 2 Grobplanung – die Daten der Seite (schritt_grob.daten), ohne Anzeige.
-Vorschlag mit Kopf „t Themen → m Meilensteine“, Thema vorne und Meilensteine darunter, ab dem 2. Mal „(siehe oben)“, Thema ohne
-Meilenstein rot, „Was der Planer gefunden hat“, Felder aus E3 mit Reihenfolge-Nummer und Änderungen gegenüber der vorigen Fassung,
-Knöpfe über die vorhandenen Wege; nach dem Ja ist der Schritt leer (E4), Änderungen kommen oben als Karten (A2933)."""
+"""A2936 (TH200 E, Fassung 9 „schlicht wie Schritt 1“, Marcel 13.12. 15:34–15:38): Schritt 2 Grobplanung – die Daten der Seite
+(schritt_grob.daten), ohne Anzeige. Kopf „n Themen → m Meilensteine“, Thema vorne und Meilensteine darunter (Reihenfolge-Zahl, „nach
+M…“, Aufwand, Kosten), ab dem 2. Mal „(siehe oben)“; ein geändertes Thema in seiner Zeile markiert, betroffene Meilensteine darunter;
+unten Zurückgestellt und Verworfen; „Meilensteine anlegen“ gesperrt nur, solange Fragen offen sind; nach dem Anlegen nur das Delta.
+Nicht: Funde, rotes Thema, Fragen-Zeile, Block „Änderungen“."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import inspect
 
-from amw import grobplan, kern, schritt_grob, themen
+from amw import db, grobplan, kern, schritt_grob, themen, verknuepfung
 from tests import test_grobplan as grob_test
 
 plan = grob_test.plan
@@ -19,33 +20,31 @@ class Daten(grob_test.Grund):
 
     def test_ohne_grobplan_leer(self):
         d = schritt_grob.daten(self.con, self.pid)
-        self.assertEqual((d["stand"], d["vorschlag"], d["aenderungen"]), ("leer", None, []))
+        self.assertEqual((d["stand"], d["vorschlag"], d["themen"]), ("leer", None, []))
 
-    def test_vorschlag_kopf_liste_funde_knoepfe(self):
+    def test_vorschlag_kopf_liste_seitenfenster(self):
         self.frei()
         self.eintragen(1, plan(self.t1, self.t2))
         d = schritt_grob.daten(self.con, self.pid)
         self.assertEqual(d["stand"], "vorschlag")
         v = d["vorschlag"]
-        self.assertEqual(v["kopf"] | {"zeit_utc": None}, {"fassung": 1, "zeit_utc": None, "themen": 2, "meilensteine": 2, "ohne": 0})
-        self.assertEqual([(t["id"], t["name"], [m["schluessel"] for m in t["meilensteine"]]) for t in v["themen"]],
-                         [(self.t1, "Anmeldung", ["M1"]), (self.t2, "Sicherung", ["M2"])])
-        m2 = v["meilensteine"]["M2"]
-        self.assertEqual((m2["titel"], m2["themen"], m2["nach"], m2["platz"], m2["tage"], m2["usd"], m2["endet_mit"]),
-                         ("Sichern", [self.t2], ["M1"], 2, 2, 8, "vorfuehrung"))
-        self.assertEqual(v["meilensteine"]["M1"]["platz"], 1)                                # Reihenfolge-Nummer nach Abhängigkeit (E6)
-        self.assertEqual(v["grund"], "erst anmelden, dann sichern")
-        (b,) = v["funde"]["befunde"]
-        self.assertEqual((b["art"], b["themen"]), ("doppelt", [self.t1, self.t2]))
-        (q,) = v["funde"]["fragen"]
-        self.assertEqual((q["nr"], q["empfehlung"], q["beantwortet"]), (0, "A", False))
-        k = v["knoepfe"]
-        self.assertEqual((k["uebernehmen"]["weg"], k["uebernehmen"]["fassung"], k["uebernehmen"]["geht"]),
-                         ("/api/projektweg/grob-freigeben", 1, False))                       # erst durchsprechen (A2408)
-        self.assertEqual(k["ueberarbeiten"]["weg"], "/api/projektweg/ueberarbeiten")
-        self.assertEqual([x["fassung"] for x in v["fassungen"]], [1])
+        self.assertEqual(v["kopf"], {"fassung": 1, "themen": 2, "meilensteine": 2})
+        self.assertEqual([(t["id"], t["name"], t["aenderung"]) for t in d["themen"]], [(self.t1, "Anmeldung", None), (self.t2, "Sicherung", None)])
+        (z,) = d["themen"][1]["meilensteine"]
+        self.assertEqual({k: z[k] for k in ("schluessel", "titel", "platz", "nach", "aufwand", "usd", "siehe_oben")},
+                         {"schluessel": "M2", "titel": "Sichern", "platz": 2, "nach": ["M1"], "aufwand": "S", "usd": 8, "siehe_oben": False})
+        m2 = v["meilensteine"]["M2"]                                                         # Seitenfenster: alle Felder aus E3
+        self.assertEqual((m2["ziel"], m2["fertig_wenn"], m2["themen"], m2["tage"], m2["endet_mit"]),
+                         (f"TH{self.t2} Sicherung läuft jede Nacht", "Sicherung und Rücksicherung vorgeführt", [self.t2], 2, "vorfuehrung"))
+        self.assertEqual(v["begruendung"], "erst anmelden, dann sichern")
+        self.assertEqual(v["fassung"]["nr"], 1)
+        self.assertEqual(v["knoepfe"]["anlegen"]["weg"], "/api/projektweg/grob-freigeben")
+        self.assertEqual(v["knoepfe"]["ueberarbeiten"]["weg"], "/api/projektweg/ueberarbeiten")
+        for weg in ("funde", "befunde", "ohne", "abdeckung", "fragen"):                      # TH200 E9: nicht auf der Seite
+            self.assertNotIn(weg, v)
+            self.assertNotIn(weg, v["kopf"])
 
-    def test_siehe_oben_und_thema_ohne_meilenstein(self):
+    def test_siehe_oben_und_thema_ohne_meilenstein_ohne_rot(self):
         t3 = themen.neu(self.con, self.pid, "TL", "Hilfe", pfleger="CC1")
         themen.pflegen(self.con, self.pid, "CC1", t3, "Hilfe im Programm.")
         self.frei()
@@ -54,13 +53,11 @@ class Daten(grob_test.Grund):
         d["meilensteine"][1]["themen"] = [f"TH{self.t1}", f"TH{self.t2}"]                    # M1 hat zwei Themen
         d["befunde"].append({"art": "abdeckung", "themen": [f"TH{t3}"], "text": "Hilfe ist schon gebaut.", "vorschlag": None})
         self.eintragen(1, d)
-        v = schritt_grob.daten(self.con, self.pid)["vorschlag"]
-        zeilen = {t["id"]: t for t in v["themen"]}
-        self.assertEqual(zeilen[self.t1]["meilensteine"], [{"schluessel": "M1", "siehe_oben": False}])
-        self.assertEqual(zeilen[self.t2]["meilensteine"], [{"schluessel": "M2", "siehe_oben": False}, {"schluessel": "M1", "siehe_oben": True}])
-        self.assertTrue(zeilen[t3]["ohne"])
-        self.assertEqual(zeilen[t3]["abdeckung"], "Hilfe ist schon gebaut.")
-        self.assertEqual((v["kopf"]["themen"], v["kopf"]["ohne"]), (3, 1))
+        zeilen = {t["id"]: t for t in schritt_grob.daten(self.con, self.pid)["themen"]}
+        self.assertEqual([(m["schluessel"], m["siehe_oben"]) for m in zeilen[self.t1]["meilensteine"]], [("M1", False)])
+        self.assertEqual([(m["schluessel"], m["siehe_oben"]) for m in zeilen[self.t2]["meilensteine"]], [("M1", True), ("M2", False)])
+        self.assertEqual(zeilen[t3]["meilensteine"], [])                                     # leer, ohne rote Markierung
+        self.assertNotIn("ohne", zeilen[t3])
 
     def test_aenderungen_gegenueber_voriger_fassung(self):
         self.frei()
@@ -74,31 +71,48 @@ class Daten(grob_test.Grund):
         self.assertEqual(v["meilensteine"]["M2"]["geaendert"], ["nach", "tage"])            # „nach“ über den Titel des Vorgängers
         self.assertFalse(v["meilensteine"]["M2"]["neu"])
         self.assertTrue(v["meilensteine"]["M1"]["neu"])
-        self.assertEqual(v["entfallen"], ["Anmelden"])
-        self.assertEqual([x["fassung"] for x in v["fassungen"]], [1, 2])
 
-    def test_uebernehmen_gesperrt_nur_durch_offene_fragen(self):
-        """TL #48355 (A): Plan übernehmen ersetzt das „passt“ je Meilenstein – gesperrt nur, solange Fragen offen sind."""
+    def test_anlegen_gesperrt_nur_durch_offene_fragen(self):
+        """TL #48355 (A): „Meilensteine anlegen“ ersetzt das „passt“ je Meilenstein – gesperrt nur, solange Fragen offen sind."""
         self.frei()
         self.eintragen(1, plan(self.t1, self.t2))
-        u = schritt_grob.daten(self.con, self.pid)["vorschlag"]["knoepfe"]["uebernehmen"]
-        self.assertEqual((u["geht"], u["fehlt"]), (False, ["erst 1 Frage unter „Fragen“ beantworten"]))
-        grobplan.frage_antwort(self.con, self.pid, kern.ENTWICKLER, 1, 0, "A")              # kein „passt“ je Meilenstein nötig
-        v = schritt_grob.daten(self.con, self.pid)["vorschlag"]
-        self.assertEqual((v["knoepfe"]["uebernehmen"]["geht"], v["knoepfe"]["uebernehmen"]["fehlt"]), (True, []))
-        self.assertTrue(v["funde"]["fragen"][0]["beantwortet"])
+        a = schritt_grob.daten(self.con, self.pid)["vorschlag"]["knoepfe"]["anlegen"]
+        self.assertEqual((a["geht"], a["grund"]), (False, "erst 1 Frage unter „Fragen“ beantworten"))
+        grobplan.frage_antwort(self.con, self.pid, kern.ENTWICKLER, 1, 0, "A")
+        a = schritt_grob.daten(self.con, self.pid)["vorschlag"]["knoepfe"]["anlegen"]
+        self.assertEqual((a["geht"], a["grund"]), (True, None))
 
-    def test_ohne_fragen_gleich_uebernehmen(self):
+    def test_ohne_fragen_gleich_anlegen(self):
         self.frei()
         self.eintragen(1, plan(self.t1, self.t2, fragen=[]))
-        self.assertTrue(schritt_grob.daten(self.con, self.pid)["vorschlag"]["knoepfe"]["uebernehmen"]["geht"])
+        self.assertTrue(schritt_grob.daten(self.con, self.pid)["vorschlag"]["knoepfe"]["anlegen"]["geht"])
 
-    def test_nach_dem_ja_leer(self):
+    def test_nach_dem_anlegen_nur_das_delta(self):
         self.frei()
         self.eintragen(1, plan(self.t1, self.t2))
         grobplan.annehmen(self.con, self.pid, kern.ENTWICKLER, 1)
         d = schritt_grob.daten(self.con, self.pid)
-        self.assertEqual((d["stand"], d["vorschlag"]), ("angenommen", None))
+        self.assertEqual((d["stand"], d["vorschlag"], d["themen"]), ("angenommen", None, []))   # Schritt leer (E4)
+        bid = self.con.execute("SELECT id FROM bogen WHERE projekt_id = ? AND titel = 'Sichern'", (self.pid,)).fetchone()[0]
+        verknuepfung.meilenstein_verknuepfen(self.con, bid, self.t2, "TL")                  # fest verknüpft (bogen_thema, A2922)
+        themen.pflegen(self.con, self.pid, "CC1", self.t2, "Jede Nacht eine Sicherung, dazu jede Woche eine Rücksicherung.")
+        themen.freigeben(self.con, self.pid, kern.ENTWICKLER, self.t2)                       # neue Fassung von TH2
+        (z,) = schritt_grob.daten(self.con, self.pid)["themen"]                              # nur das geänderte Thema (E5)
+        self.assertEqual((z["id"], z["aenderung"]["fassung"]), (self.t2, 2))
+        self.assertEqual([b["titel"] for b in z["betroffen"]], ["Sichern"])
+        self.assertTrue(z["betroffen"][0]["stand_text"])
+
+    def test_unten_zurueckgestellt_und_verworfen(self):
+        self.frei()
+        self.eintragen(1, plan(self.t1, self.t2))
+        grobplan.annehmen(self.con, self.pid, kern.ENTWICKLER, 1)
+        boegen = {r["titel"]: r["id"] for r in self.con.execute("SELECT id, titel FROM bogen WHERE projekt_id = ?", (self.pid,))}
+        with db.schreiben(self.con):
+            self.con.execute("UPDATE bogen SET status = 'zurueckgestellt' WHERE id = ?", (boegen["Sichern"],))
+            self.con.execute("UPDATE bogen SET status = 'verworfen' WHERE id = ?", (boegen["Anmelden"],))
+        d = schritt_grob.daten(self.con, self.pid)
+        self.assertEqual([b["titel"] for b in d["zurueckgestellt"]], ["Sichern"])
+        self.assertEqual([b["titel"] for b in d["verworfen"]], ["Anmelden"])
 
     def test_planer_laeuft_und_fehler(self):
         self.frei()
