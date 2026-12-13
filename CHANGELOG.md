@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.253.3 – 13.12.2026 · Wackler stabilisieren: test_stand_abgleich (5×) und test_umf
+- **Behoben:** Wackler stabilisieren: test_stand_abgleich (5×) und test_umfrage (2×)
+
 ## 1.253.2 – 13.12.2026 · Gebündelte Pakete
 - **Verbessert:** Benutzer-Test: Anleitung je Punkt für den Haltepunkt aus den Paketen davor
 - **Behoben:** Ablehnung: Antwort auf die Nachfrage und Erklärungen des Leads nicht als Ablehnung werten
