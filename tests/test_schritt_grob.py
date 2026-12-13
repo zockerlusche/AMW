@@ -77,15 +77,21 @@ class Daten(grob_test.Grund):
         self.assertEqual(v["entfallen"], ["Anmelden"])
         self.assertEqual([x["fassung"] for x in v["fassungen"]], [1, 2])
 
-    def test_uebernehmen_geht_nach_dem_durchsprechen(self):
+    def test_uebernehmen_gesperrt_nur_durch_offene_fragen(self):
+        """TL #48355 (A): Plan übernehmen ersetzt das „passt“ je Meilenstein – gesperrt nur, solange Fragen offen sind."""
         self.frei()
         self.eintragen(1, plan(self.t1, self.t2))
-        for ms in ("M1", "M2"):
-            grobplan.ms_passt(self.con, self.pid, kern.ENTWICKLER, 1, ms)
-        grobplan.frage_antwort(self.con, self.pid, kern.ENTWICKLER, 1, 0, "A")
+        u = schritt_grob.daten(self.con, self.pid)["vorschlag"]["knoepfe"]["uebernehmen"]
+        self.assertEqual((u["geht"], u["fehlt"]), (False, ["erst 1 Frage unter „Fragen“ beantworten"]))
+        grobplan.frage_antwort(self.con, self.pid, kern.ENTWICKLER, 1, 0, "A")              # kein „passt“ je Meilenstein nötig
         v = schritt_grob.daten(self.con, self.pid)["vorschlag"]
         self.assertEqual((v["knoepfe"]["uebernehmen"]["geht"], v["knoepfe"]["uebernehmen"]["fehlt"]), (True, []))
         self.assertTrue(v["funde"]["fragen"][0]["beantwortet"])
+
+    def test_ohne_fragen_gleich_uebernehmen(self):
+        self.frei()
+        self.eintragen(1, plan(self.t1, self.t2, fragen=[]))
+        self.assertTrue(schritt_grob.daten(self.con, self.pid)["vorschlag"]["knoepfe"]["uebernehmen"]["geht"])
 
     def test_nach_dem_ja_leer(self):
         self.frei()
