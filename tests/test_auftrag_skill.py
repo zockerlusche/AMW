@@ -13,7 +13,7 @@ INHALT = "# Tests zuerst\n\n1. Schreibe den Test, der heute rot ist.\n2. Erst da
 
 
 class Grund(ZweiProjekte):
-    def paket(self, pid=None, art="oberflaeche", pakettyp="normal"):
+    def paket(self, pid=None, art: str | None = "oberflaeche", pakettyp="normal"):
         """A2967: der Skill folgt der Art der Aufgabe (aufgabe.art), nicht dem Pakettyp."""
         pid = pid or self.a
         aid = kern.aufgabe_neu(self.con, pid, "TL", "Knopf", None, "Knopf rechts oben")

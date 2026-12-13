@@ -1,7 +1,8 @@
 """Messung nach E5 (A2876): Vorher/Nachher je Paketart und Skill – nur aus vorhandenen Daten, ohne Extra-Läufe.
 
 Liest nur, schreibt nichts und startet nichts. Quellen:
-- p-Pakete des Projekts mit mindestens einer Paket-Entscheidung (wie die Eignungstabelle): Paketart = pakettyp des Pakets,
+- p-Pakete des Projekts mit mindestens einer Paket-Entscheidung (wie die Eignungstabelle): Paketart = Art der Aufgabe
+  (aufgabe.art, empfehlung.ARTEN – seit A2967 wie die Skill-Zuordnung; ohne Art zählt das Paket nicht),
   Start = begonnen_utc (sonst angelegt_utc) der Aufgabe, Kosten und Dauer aus den Kosten-Ereignissen (eignung._kosten).
 - Nacharbeit: rot = Entscheidungen mit Prüfung C rot (E5/E6 oder Code C/rot), Nachträge = Aufgaben „Nachtrag A<nr>: …“
   (kern.aufgabe_nachtrag).
@@ -15,7 +16,7 @@ Nachtrag, Median Dauer (ohne Pakete: n 0, sonst None).
 import re
 
 from . import eignung, skill_sammlung
-from .arbeitspaket import PAKETTYPEN
+from .empfehlung import ARTEN
 
 _NACHTRAG = re.compile(r"^Nachtrag A(\d+):")
 
@@ -37,13 +38,13 @@ def paket_zeilen(con, pid):
     """[{"aufgabe", "paketart", "start_utc", "usd", "dauer_s", "rot", "nachtraege"}] je p-Paket mit Entscheidung, nach Nummer."""
     nach = _nachtraege(con, pid)
     aus = []
-    for r in con.execute("SELECT a.id, a.angelegt_utc, a.begonnen_utc, k.pakettyp FROM aufgabe a JOIN paket k ON k.aufgabe_id = a.id"
-                         " WHERE a.projekt_id = ? AND k.art = 'p' ORDER BY a.id", (pid,)).fetchall():
+    for r in con.execute("SELECT a.id, a.angelegt_utc, a.begonnen_utc, a.art FROM aufgabe a JOIN paket k ON k.aufgabe_id = a.id"
+                         " WHERE a.projekt_id = ? AND k.art = 'p' AND a.art IS NOT NULL ORDER BY a.id", (pid,)).fetchall():
         e = eignung._entscheidungen(con, r["id"])
         if not e:
             continue
         usd, dauer = eignung._kosten(con, r["id"])
-        aus.append({"aufgabe": r["id"], "paketart": r["pakettyp"] or "normal", "start_utc": r["begonnen_utc"] or r["angelegt_utc"],
+        aus.append({"aufgabe": r["id"], "paketart": r["art"], "start_utc": r["begonnen_utc"] or r["angelegt_utc"],
                     "usd": usd, "dauer_s": dauer, "rot": _rot(e), "nachtraege": nach.get(r["id"], 0)})
     return aus
 
@@ -67,7 +68,7 @@ def _werte(zs):
 
 
 def _reihe(art):
-    return (PAKETTYPEN.index(art) if art in PAKETTYPEN else len(PAKETTYPEN), art)
+    return (ARTEN.index(art) if art in ARTEN else len(ARTEN), art)
 
 
 def auswertung(con, pid, zeilen=None):
@@ -79,7 +80,7 @@ def auswertung(con, pid, zeilen=None):
         ein = _einfuehrung(con, pid, s)
         if ein is None:
             continue
-        arten = [t for t in s["kategorien"]["taetigkeit"] if t in PAKETTYPEN] or vorhanden
+        arten = [t for t in s["kategorien"]["taetigkeit"] if t in ARTEN] or vorhanden
         for art in sorted(set(arten), key=_reihe):
             zs = [z for z in zeilen if z["paketart"] == art and z["start_utc"]]
             aus.append({"skill": s["name"], "paketart": art, "einfuehrung_utc": ein,

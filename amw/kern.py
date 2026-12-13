@@ -1257,11 +1257,11 @@ def bezuege_erledigen(con):
 
 def auftrag_mit_skill(con, pid, aufgabe_id, text):
     """A2874: die Auftragsnachricht an einen Fenster-Agenten trägt den Skill, den die Zuordnung des Projekts für die Tätigkeit
-    (Paketart, paket.pakettyp) liefert (skill_zuordnung.skill_fuer, A2871) – im Inhalt der geltenden Fassung. Ohne Zuordnung bleibt
-    der Text wie er ist. Einen weiteren Skill nachladen ist die Ausnahme; den Hinweis dazu merkt sich die AMW (skill_nachladen)."""
+    (Paketart = Art der Aufgabe, aufgabe.art, A2967) liefert (skill_zuordnung, A2871) – im Inhalt der geltenden Fassung. Ohne Art
+    oder Zuordnung bleibt der Text wie er ist. Einen weiteren Skill nachladen ist die Ausnahme; den Hinweis dazu merkt sich die AMW (skill_nachladen)."""
     try:
-        from . import arbeitspaket, skill_zuordnung
-        s = skill_zuordnung.skill_fuer(con, pid, arbeitspaket.lesen(con, aufgabe_id).get("pakettyp") or "normal")
+        from . import skill_zuordnung
+        s = skill_zuordnung.skill_fuer_aufgabe(con, pid, aufgabe_id)
     except Exception:                                # noqa: BLE001 – ohne Zuordnung (auch alte Datenbank) geht der Auftrag wie er ist
         return text
     if not s or not (s.get("inhalt") or "").strip():

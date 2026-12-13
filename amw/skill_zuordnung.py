@@ -1,20 +1,22 @@
 """Zuordnung je Projekt: Tätigkeit/Paketart bzw. Rolle → genau ein Skill (A2871, TH195 Zuständigkeit).
 
 Je Projekt wird festgelegt, welcher Skill für welchen Wert einer Kategorie gilt – Tätigkeit (darin die Paketart) oder Rolle. Je
-Wert höchstens ein Skill; neu festlegen ersetzt. „Paketart“ heißt dasselbe wie in A2876 (amw/skill_messung.py): der Wert aus
-paket.pakettyp (arbeitspaket.PAKETTYPEN), abgelegt in der Skill-Kategorie Tätigkeit – keine zweite Bedeutung.
+Wert höchstens ein Skill; neu festlegen ersetzt. „Paketart“ ist seit A2967 (TH195 Fassung 10 Punkt 7/16) die inhaltliche Art der
+Aufgabe (aufgabe.art, Liste empfehlung.ARTEN), abgelegt in der Skill-Kategorie Tätigkeit – dieselbe Bedeutung wie in
+amw/skill_messung.py. Andere Werte nimmt die Tätigkeit nicht an; alte Werte hat Schema 45 entfernt (migration_45.sql).
 
 Die Ebenen kommen aus der Skill-Sammlung (A2866): festlegen nimmt nur einen Skill, der zum Projekt passt – Ebene allgemein überall,
 Ebene projektart nur, wenn die Projektart des Projekts (projekt.einstellungen „projektart“) in seinen Kategorien steht, Ebene projekt
 nur für ein ihm zugeordnetes Projekt – und der den Wert in der Kategorie führt. Abgelegt wird die Zuordnung in projekt.einstellungen
 unter „skill_zuordnung“ ({taetigkeit: {wert: skill_id}, rolle: {…}}); andere Einstellungen bleiben unberührt.
 
-skill_fuer() und nachschlagen() schlagen nur nach und entscheiden nichts neu: genau der festgelegte Skill (aktuelle Fassung) oder None.
+skill_fuer() und nachschlagen() schlagen nur nach und entscheiden nichts neu: genau der festgelegte Skill (aktuelle Fassung) oder None;
+ohne Art (Aufgabe ohne aufgabe.art) gibt es keinen Skill und keinen Fehler.
 """
 import json
 
 from . import db, skill_sammlung as ss
-from .arbeitspaket import PAKETTYPEN
+from .empfehlung import ARTEN
 
 KATEGORIEN = ("taetigkeit", "rolle")
 SCHLUESSEL = "skill_zuordnung"
@@ -42,6 +44,8 @@ def _kategorie(kategorie, wert):
         raise ValueError(f"Zuordnung: Kategorie ist {' oder '.join(KATEGORIEN)}")
     if not isinstance(wert, str) or not wert.strip():
         raise ValueError("Zuordnung: Wert fehlt")
+    if kategorie == "taetigkeit" and wert.strip() not in ARTEN:
+        raise ValueError(f"Zuordnung: Paketart ist {' | '.join(ARTEN)} (Art der Aufgabe)")
     return wert.strip()
 
 
@@ -85,8 +89,15 @@ def nachschlagen(con, projekt, kategorie, wert):
     return ss.lesen(con, sid) if sid is not None else None
 
 
-def skill_fuer(con, projekt, paketart):
-    """Der Skill des Projekts für die Paketart (paket.pakettyp, Kategorie Tätigkeit) – genau einer oder None."""
-    if paketart not in PAKETTYPEN:
-        raise ValueError(f"Zuordnung: Paketart ist {' | '.join(PAKETTYPEN)} (paket.pakettyp)")
-    return nachschlagen(con, projekt, "taetigkeit", paketart)
+def skill_fuer(con, projekt, art):
+    """Der Skill des Projekts für die Art der Aufgabe (aufgabe.art, Kategorie Tätigkeit) – genau einer oder None; ohne Art None.
+    ValueError bei einem Wert, der keine Art ist."""
+    if art is None or not str(art).strip():
+        return None
+    return nachschlagen(con, projekt, "taetigkeit", art)
+
+
+def skill_fuer_aufgabe(con, projekt, aufgabe_id):
+    """Der Skill für eine Aufgabe nach ihrer Art (aufgabe.art) – für die Übergabe an den Auftrag (Headless A2873, Fenster A2874)."""
+    r = con.execute("SELECT art FROM aufgabe WHERE id = ?", (int(aufgabe_id),)).fetchone()
+    return skill_fuer(con, projekt, r[0] if r else None)

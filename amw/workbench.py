@@ -1190,7 +1190,7 @@ def _skill_beschluss(con, pid, name, n, grund):
 def daten_skills(con, pid):
     """A2878: alles für Einstellungen › Skills – nur lesen. Holt nie etwas aus dem Netz (das tut nur der Knopf „Katalog holen“)."""
     from . import skill_messung, skill_quellen as sq, skill_sammlung as ss, skill_uebernahme as su, skill_zuordnung as sz
-    from .arbeitspaket import PAKETTYPEN
+    from .empfehlung import ARTEN
     gruende = _skill_gruende(con)
     sammlung = []
     for s in ss.liste(con):
@@ -1212,7 +1212,7 @@ def daten_skills(con, pid):
                          "eintraege": [{"name": e.name, "wofuer": su._ein_satz(e.beschreibung), "lizenz": e.lizenz, "skripte": list(e.skripte),
                                         "pfad": e.herkunft.get("pfad"), "in_sammlung": e.name in namen} for e in (k.eintraege if k else [])],
                          "abgelehnt": [{"pfad": a.pfad, "grund": a.grund} for a in (k.abgelehnt if k else [])]})
-    return {"sammlung": sammlung, "projekt": pid, "projekte": projekte, "paketarten": list(PAKETTYPEN), "eigen_quelle": ss.EIGEN_QUELLE,
+    return {"sammlung": sammlung, "projekt": pid, "projekte": projekte, "paketarten": list(ARTEN), "eigen_quelle": ss.EIGEN_QUELLE,
             "quellen": sq.laden(), "vorgabe": sq.VORGABE[0], "kataloge": kataloge,
             "messung": skill_messung.auswertung(con, pid) if sammlung else []}      # ohne Skill nichts zu rechnen
 

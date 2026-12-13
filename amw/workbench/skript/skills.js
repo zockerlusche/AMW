@@ -1,7 +1,7 @@
 /* --- Einstellungen › Skills (A2878, TH195 P13; Mockup D3872, abgenommen in F5621) ----------------------------------------------
    Vier Reiter: Sammlung (A2866: lesen, Neuer Skill, Ändern → neue Fassung, Verlauf mit Grund), Zuordnung (A2871: je Projekt
-   Paketart/Rolle → ein Skill), Katalog (A2869/A2870: Quellen-Liste, „Katalog holen“ nur auf Knopfdruck, Vorschlag mit Prüfung und
-   Freigabe), Messwerte (A2876: vorher/nachher je Skill und Paketart). Schreiben, Holen und Übernehmen nur am PC (/api/skill/… liegt
+   Paketart – seit A2967 die Art der Aufgabe – bzw. Rolle → ein Skill), Katalog (A2869/A2870: Quellen-Liste, „Katalog holen“ nur auf
+   Knopfdruck, Vorschlag mit Prüfung und Freigabe), Messwerte (A2876: vorher/nachher je Skill und Paketart). Schreiben, Holen und Übernehmen nur am PC (/api/skill/… liegt
    nur in der Workbench, nicht im Abgleich); online nur lesen. Ein eigener Skill trägt als Quelle d.skills.eigen_quelle (F5624) – die
    Seite erkennt ihn an der Kennzeichnung „eigen“ aus den Daten, nicht am Text. Zustand (Reiter, Aufgeklapptes …) in zustand.sk. */
 const SK_REITER = ["sammlung", "zuordnung", "katalog", "messwerte"];
@@ -15,7 +15,7 @@ function skillsKarte(d) {
   const S = sk.sammlung, alleKat = sk.kataloge.flatMap(k => k.eintraege);
   const neu = () => karte.replaceChildren(...inhalt().filter(Boolean));
   const am = x => datumKurz((x || "").slice(0, 10));
-  const pa = w => sk.paketarten.includes(w) ? t("sk_pa_" + w.replace("-", "_")) : w;
+  const pa = w => sk.paketarten.includes(w) ? t("ga_" + w) : w;       // A2967: Paketart = Art der Aufgabe, Texte wie in der Planung
   const projName = id => (sk.projekte.find(p => p.id === id) || {}).name || "#" + id;
   const marken = werte => werte.length ? werte.map(w => el("span", { class: "sk-marke" }, w)) : el("span", { class: "sehrleise" }, t("sk_alle"));
   const feld = (name, ...wert) => [el("dt", {}, name), el("dd", {}, ...wert)];
@@ -134,7 +134,7 @@ function skillsKarte(d) {
     const auswahl = (kat, wert) => {
       const moegl = S.filter(s => s.kategorien[kat].includes(wert) && passt(s, p));
       const jetzt = (S.find(s => s.id === p.zuordnung[kat][wert]) || {}).name || "";
-      const sel = el("select", { "aria-label": wert, "data-wert": wert },
+      const sel = el("select", { "aria-label": kat === "taetigkeit" ? pa(wert) : wert, "data-wert": wert },
         el("option", { value: "" }, moegl.length ? t("sk_kein") : t("sk_kein_wert")),
         ...moegl.map(s => el("option", { value: s.name, selected: s.name === jetzt }, `${s.name} – ${s.wofuer.length > 60 ? s.wofuer.slice(0, 58) + " …" : s.wofuer}`)));
       sel.disabled = !moegl.length || !!API;

@@ -231,7 +231,7 @@ class Umzug(Grund):
         self.assertEqual(_da(ss.lesen(self.con, "b"))["fassung"], 1)           # nur Arten: keine neue Fassung
         t = self.ereignisse("skill_taetigkeit_entfernt")                       # je entferntem Eintrag eines (Projekt, Skill, Wert)
         self.assertEqual([(p, x[x.index("Tätigkeit"):x.index(" entfernt")]) for p, _, x in t],
-                         [(p, f"Tätigkeit „{w}“") for p in sorted([self.pid, self.pid2]) for w in ("normal", "test-schreiben")])
+                         [(p, f"Tätigkeit „{w}“") for p in (self.pid, self.pid2) for w in ("normal", "test-schreiben")])
         self.assertTrue(all(x.startswith("Skill a:") and "neue Fassung 2" in x for _, _, x in t))   # die Sammlung gilt für alle Projekte
 
     def test_ohne_altlast_nichts(self):

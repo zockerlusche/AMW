@@ -283,10 +283,10 @@ def _richtlinien(con, pid):
 
 
 def _skill(con, pid, aid):
-    """A2873 (TH195 E2): der eine Skill, der im Projekt für die Paketart (paket.pakettyp) festgelegt ist – im Wortlaut, kein Verweis.
-    Ohne festgelegten Skill fällt der Abschnitt weg; der Auftrag bleibt gültig."""
-    from . import arbeitspaket, skill_zuordnung
-    s = skill_zuordnung.skill_fuer(con, pid, arbeitspaket.lesen(con, aid).get("pakettyp") or "normal")
+    """A2873 (TH195 E2): der eine Skill, der im Projekt für die Art der Aufgabe (aufgabe.art, A2967) festgelegt ist – im Wortlaut, kein
+    Verweis. Ohne Art oder ohne festgelegten Skill fällt der Abschnitt weg; der Auftrag bleibt gültig."""
+    from . import skill_zuordnung
+    s = skill_zuordnung.skill_fuer_aufgabe(con, pid, aid)
     if not s:
         return ""
     kopf = f"## Skill: {s['name']}" + (f" – {s['wofuer']}" if s.get("wofuer") else "")

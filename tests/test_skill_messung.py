@@ -31,7 +31,7 @@ class Grund(unittest.TestCase):
             self.pid = db.einfuegen(self.con, "projekt", name="P", angelegt_utc=db.jetzt())
             self.pid2 = db.einfuegen(self.con, "projekt", name="Q", angelegt_utc=db.jetzt())
 
-    def paket(self, start, art="oberflaeche", usd=None, dauer=None, zeilen=(("E7", "gruen"),), pid=None, typ="normal"):
+    def paket(self, start, art: str | None = "oberflaeche", usd=None, dauer=None, zeilen=(("E7", "gruen"),), pid=None, typ="normal"):
         pid = pid or self.pid
         with db.schreiben(self.con):
             aid = db.einfuegen(self.con, "aufgabe", projekt_id=pid, titel=f"Paket {start}", angelegt_von="TL",
