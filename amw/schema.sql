@@ -147,7 +147,7 @@ CREATE TABLE bogen (
   titel            TEXT NOT NULL,
   ziel             TEXT,
   abnahme          TEXT,                            -- prüfbares Kriterium (Gate)
-  status           TEXT NOT NULL DEFAULT 'geplant' CHECK (status IN ('geplant', 'aktiv', 'fertig', 'verworfen')),
+  status           TEXT NOT NULL DEFAULT 'geplant' CHECK (status IN ('geplant', 'aktiv', 'fertig', 'verworfen', 'zurueckgestellt')),
   zieldatum        TEXT,                            -- JJJJ-MM-TT
   federfuehrend    TEXT,                            -- Kennung: nimmt Prüfergebnisse, Merge-Bitten, Fragen zum Bogen an
   baseline_datum   TEXT,
