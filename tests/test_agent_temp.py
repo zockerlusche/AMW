@@ -63,7 +63,7 @@ class G22Fassung7(unittest.TestCase):
         for sprache, wurzel in (("de", "Laufwerkswurzel"), ("en", "drive root")):
             v = regelwerk.vorlage(sprache)
             g22 = next(r for r in v["regeln"] if r["nr"] == "G22")
-            self.assertEqual((v["nummer"], g22["geaendert"]), (7, 7))
+            self.assertEqual((v["nummer"], g22["geaendert"]), (8, 7))
             self.assertIn("git worktree remove --force", g22["text"])
             self.assertIn(wurzel, g22["text"])
         self.assertEqual(regelwerk.pruefen(), [])

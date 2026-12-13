@@ -58,11 +58,11 @@ class Uebernahme(Grund):
         regeln = self.regeln()
         g = regelwerk.vorgabe()                                                                # A2564: Zahlen aus der Vorlage
         self.assertEqual((erg["regeln"], len(regeln), erg["dod"]), (len(g) + 1, len(g) + 1, True))
-        self.assertEqual([r["vorlage"] for r in regeln], [f"{x}/7" for x in g] + ["W4/7"])
+        self.assertEqual([r["vorlage"] for r in regeln], [f"{x}/8" for x in g] + ["W4/8"])
         self.assertEqual({r["beleg"] for r in regeln}, {f"B{erg['beschluss']}"})                # Regeln brauchen einen Beschluss als Quelle
         self.assertTrue(regeln[0]["text"].startswith("Versionen. Jede Auslieferung bekommt eine Version"))
         b = self.con.execute("SELECT stichwort, regel, quelle FROM beschluss WHERE id = ?", (erg["beschluss"],)).fetchone()
-        self.assertIn("Grund-Regelwerk 7 übernommen: G1, G2", b["regel"])
+        self.assertIn("Grund-Regelwerk 8 übernommen: G1, G2", b["regel"])
         self.assertEqual(planung.leitbild(self.con, self.pid)["dod"], regelwerk.vorlage("de")["dod"])
         with self.assertRaises(kern.AmwFehler):                                                 # nur beim Anlegen
             regelwerk.uebernehmen(self.con, self.pid, kern.ENTWICKLER)
@@ -70,7 +70,7 @@ class Uebernahme(Grund):
     def test_auswahl_eigener_wortlaut_und_sprache(self):
         regelwerk.uebernehmen(self.con, self.pid, kern.ENTWICKLER, auswahl=["W1", "G13", "G1"], texte={"G13": "  Keine   Geheimnisse – nirgends. "}, sprache="en")
         regeln = self.regeln()
-        self.assertEqual([(r["nr"], r["vorlage"]) for r in regeln], [(1, "G1/7"), (2, "G13/7"), (3, "W1/7")])   # Reihenfolge der Vorlage
+        self.assertEqual([(r["nr"], r["vorlage"]) for r in regeln], [(1, "G1/8"), (2, "G13/8"), (3, "W1/8")])   # Reihenfolge der Vorlage
         self.assertEqual(regeln[1]["text"], "Keine Geheimnisse – nirgends.")
         self.assertTrue(regeln[0]["text"].startswith("Versions. Every delivery"))
         for falsch in (["G99"], []):
@@ -102,7 +102,7 @@ class Uebernahme(Grund):
         with db.schreiben(self.con):
             neu = db.einfuegen(self.con, "projekt", name="Zwei", angelegt_utc=db.jetzt())
         self.assertEqual(wissen.regeln_uebernehmen(self.con, neu, self.pid), 2)
-        self.assertEqual([r[0] for r in self.con.execute("SELECT vorlage FROM regel WHERE projekt_id = ? ORDER BY nr", (neu,))], ["G1/7", "G2/7"])
+        self.assertEqual([r[0] for r in self.con.execute("SELECT vorlage FROM regel WHERE projekt_id = ? ORDER BY nr", (neu,))], ["G1/8", "G2/8"])
 
     def test_pflicht_kontext_takt_fuer_den_chat_lead_und_version(self):
         regelwerk.uebernehmen(self.con, self.pid, kern.ENTWICKLER, lead_chat=True)
@@ -128,7 +128,7 @@ class Anlegen(unittest.TestCase):
         schritte = assistent.schnell("Neu", lead="Chef", agenten=("A1",), hooks=False, ausgabe=lambda *a: None, lead_chat=True,
                                      regelwerk={"auswahl": None, "texte": {}, "sprache": "de"})
         n = len(regelwerk.vorgabe()) + 1                                                       # alle G + W4 (A2564: aus der Vorlage)
-        self.assertTrue(any(f"Grund-Regelwerk 7: {n} Regeln übernommen" in s and "Definition of Done" in s for s in schritte), schritte)
+        self.assertTrue(any(f"Grund-Regelwerk 8: {n} Regeln übernommen" in s and "Definition of Done" in s for s in schritte), schritte)
         self.assertTrue(any("Version 0.1.0 eingetragen" in s for s in schritte), schritte)
         con = db.verbinde()
         self.addCleanup(con.close)
@@ -207,7 +207,7 @@ class SchnittstelleUndThemen(Grund):
 
     def test_ohne_themen_bleibt_es_ohne(self):
         self.cli("regelwerk", "uebernehmen", "G1,G21")
-        self.assertEqual([r["vorlage"] for r in self.regeln()], ["G1/7", "G21/7"])
+        self.assertEqual([r["vorlage"] for r in self.regeln()], ["G1/8", "G21/8"])
         self.assertFalse(self.con.execute("SELECT 1 FROM thema WHERE projekt_id = ?", (self.pid,)).fetchone())
 
     def test_widerspruch_zu_g21_wird_gemeldet(self):
@@ -235,7 +235,7 @@ class SchnittstelleUndThemen(Grund):
         self.assertIn("G14 neue Fassung in KR1", aus)
         r = self.regeln()
         self.assertEqual(len(r), 1)
-        self.assertEqual(r[0]["vorlage"], "G14/7")
+        self.assertEqual(r[0]["vorlage"], "G14/8")
         self.assertIn("git worktree remove", r[0]["text"])
         self.assertEqual(next(x for x in regelwerk.abgleich(self.con, self.pid)["regeln"] if x["nr"] == "G14")["status"], "drin")
         self.assertIn("schon übernommen", self.cli("regelwerk", "uebernehmen", "G14")[1])
@@ -264,3 +264,30 @@ class RekursivLoeschen(Grund):
         regelwerk.uebernehmen(self.con, self.pid, kern.ENTWICKLER, auswahl=[f"G{i}" for i in range(1, 22)])
         g22 = [x for x in regelwerk.abgleich(self.con, self.pid)["regeln"] if x["nr"] == "G22"]
         self.assertEqual([x["status"] for x in g22], ["fehlt"])
+
+
+class ErsetzenHeisstAltesEntfernen(Grund):
+    """A2948 (TH152 Fassung 5, B3056): Grundregel G23 „Ersetzen heißt Altes entfernen“ (im Projekt AMW KR28) in beiden Vorlagen, G14 grenzt
+    sich davon ab (Fassung 8) – der Abgleich bietet G23 und die neue Fassung von G14 jedem Projekt an."""
+
+    def test_g23_in_de_und_en(self):
+        nummern = []
+        for spr in ("de", "en"):
+            v = regelwerk.vorlage(spr)
+            nummern.append([x["nr"] for x in v["regeln"]])
+            g = {x["nr"]: x for x in v["regeln"]}
+            r = g["G23"]
+            self.assertEqual(r["gruppe"], "C", spr)
+            self.assertTrue(r.get("warum"), spr)
+            self.assertEqual(nummern[-1].index("G23"), nummern[-1].index("G22") + 1, spr)      # gleich nach G22
+            self.assertIn("G23", g["G14"]["text"], spr)                                       # Abgrenzung: Quellcode → G23
+            self.assertEqual(g["G14"]["geaendert"], v["nummer"], spr)
+        self.assertEqual(nummern[0], nummern[1])                                              # gleiche Nummernfolge DE/EN
+        self.assertIn("im selben Paket", regelwerk.vorlage("de")["regeln"][nummern[0].index("G23")]["text"])
+
+    def test_abgleich_bietet_g23_und_neue_g14_an(self):
+        regelwerk.uebernehmen(self.con, self.pid, kern.ENTWICKLER, auswahl=[f"G{i}" for i in range(1, 23)])
+        with db.schreiben(self.con):
+            self.con.execute("UPDATE regel SET vorlage = 'G14/7' WHERE vorlage LIKE 'G14/%'")
+        st = {x["nr"]: x["status"] for x in regelwerk.abgleich(self.con, self.pid)["regeln"] if x["nr"] in ("G14", "G22", "G23")}
+        self.assertEqual(st, {"G14": "neue_fassung", "G22": "drin", "G23": "fehlt"})
