@@ -50,6 +50,7 @@ CODE = re.compile(r"(?i)^(?:[A-Za-z_][\w.]*\s*\(|[A-Za-z_][\w]*(?:\.[A-Za-z_]\w*
 AUSDRUCK = re.compile(r"\{(?:[a-z_][a-z0-9_.]*|[A-Z_][A-Z0-9_]*)")
 ANFUEHRUNG = "\"'„“”"                                              # A2947: deutsche Anführungszeichen wie gerade
 VERMERK = re.compile(r"#\s*geheimnis:\s*beispiel\b")               # A2947: gewollter Testwert in dieser Zeile (wie gitleaks:allow)
+# P1945: der Vermerk gilt nur in Dateien unter tests/ (dateien_pruefen) – nie für Nachrichten, Dokumente, Gespräche, Diffs, amw/
 PFAD_TEIL = re.compile(r"[A-Za-zÄÖÜäöüß_][A-Za-zÄÖÜäöüß_-]*\d*(?:\.[A-Za-z0-9]{1,5})?")   # Wort, Ziffern nur am Ende, Endung
 GRENZE = r"[\s\"'`„“”,;()<>\[\]{}]"                                # Grenzen eines Worts um eine Zufallsfolge
 
@@ -101,11 +102,11 @@ def maske(wert, art):
 
 
 # --- Prüfen --------------------------------------------------------------------------------------------------------------------
-def pruefen(text, ort=""):
+def pruefen(text, ort="", vermerk=False):
     """Fundstellen im Text: [{"art", "ort", "zeile", "spalte", "maske"}], nach Zeile und Spalte; je Stelle höchstens ein Fund
     (ein Anbieter-Schlüssel in einer Zuweisung zählt als Anbieter-Schlüssel). Der Wert steht nie im Ergebnis."""
     funde = []
-    for art, a, b in _stellen(text or ""):
+    for art, a, b in _stellen(text or "", vermerk):
         zeile = text.count("\n", 0, a) + 1
         spalte = a - (text.rfind("\n", 0, a) + 1) + 1
         funde.append({"art": art, "ort": ort, "zeile": zeile, "spalte": spalte, "maske": maske(text[a:b], art)})
@@ -119,7 +120,7 @@ def verdecken(text, ersatz="•••"):
     return text
 
 
-def _stellen(text):
+def _stellen(text, vermerk=False):
     """[(art, anfang, ende)] – die Stellen der Werte im Text, je Stelle höchstens eine (nur intern; nach außen nie der Wert)."""
     stellen, belegt = [], []
 
@@ -154,6 +155,8 @@ def _stellen(text):
         if _zufaellig(m.group(0)) and NAEHE.search(zeile) and not re.search(r"(?i)https?://\S*$", vorn) \
                 and not re.search(r"\$2[aby]?\$\d\d\$$", vorn) and not _pfad(wort):
             dazu("zufall", m.start(), m.end(), m.group(0))
+    if not vermerk:
+        return stellen
     return [s for s in stellen if not VERMERK.search(_zeile_um(text, s[1]))]
 
 
@@ -199,7 +202,7 @@ def dateien_pruefen(ordner, dateien=None):
     for rel in dateien:
         text = _text_der_datei(os.path.join(ordner, rel))
         if text is not None:
-            funde += pruefen(text, rel)
+            funde += pruefen(text, rel, vermerk=rel.replace(os.sep, "/").startswith("tests/"))
     return funde
 
 
