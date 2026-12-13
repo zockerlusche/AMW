@@ -80,6 +80,12 @@ def themen_arbeitsgang(con, aufgabe_id):
         " ORDER BY t.name COLLATE NOCASE", (aufgabe_id,))]
 
 
+def arbeitsgaenge_meilenstein(con, bogen_id):
+    """A2923: die Arbeitsgänge des Meilensteins (dicts: aufgabe_id, titel, status), nach Nummer – aus aufgabe.bogen_id (B4)."""
+    return [dict(r) for r in con.execute(
+        "SELECT id AS aufgabe_id, titel, status FROM aufgabe WHERE bogen_id = ? ORDER BY id", (bogen_id,))]
+
+
 def arbeitsgaenge_thema(con, thema_id):
     """Die Arbeitsgänge des Themas (dicts: aufgabe_id, titel, status, bogen_id), nach Nummer."""
     return [dict(r) for r in con.execute(
