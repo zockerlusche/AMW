@@ -27,6 +27,18 @@ def schalter(**werte):
     return mock.patch.object(einstellungen, "wert", side_effect=lambda k: werte[k] if k in werte else echt(k))
 
 
+def statistik_nur_im_stand(test, aus_stand, frisch):
+    """A2857 (21905f52): die AMW-Karte nimmt die Statistik nur in der Rechnung des Stands (Takt viertel), ein direkter Abruf rechnet sie
+    nie – frisch ist sie None, im Stand eine Liste (oder None, wenn die Zeitsteuerung aus ist). Sonst gilt „gleich wie frisch“: beide
+    ohne sie vergleichen."""
+    if not (isinstance(frisch, dict) and isinstance(frisch.get("amw"), dict) and "statistik" in frisch["amw"]):
+        return aus_stand, frisch
+    test.assertIsNone(frisch["amw"]["statistik"])
+    test.assertIsInstance(aus_stand["amw"]["statistik"], (list, type(None)))
+    ohne = lambda d: {**d, "amw": {k: v for k, v in d["amw"].items() if k != "statistik"}}   # noqa: E731
+    return ohne(aus_stand), ohne(frisch)
+
+
 class Fall(Grund):
     def setUp(self):
         super().setUp()
@@ -69,7 +81,8 @@ class GleichWieFrisch(Fall):
         neu, alt = self.online(), self.online(mit_stand=False)
         for w in WEGE:
             with self.subTest(was=was, weg=w):
-                self.assertEqual(json.loads(json.dumps(abgleich._ruhig(neu[w]))), json.loads(json.dumps(abgleich._ruhig(alt[w]))))
+                n, f = statistik_nur_im_stand(self, neu[w], alt[w])
+                self.assertEqual(json.loads(json.dumps(abgleich._ruhig(n))), json.loads(json.dumps(abgleich._ruhig(f))))
 
     def test_nach_jeder_art_von_aenderung(self):
         self.vergleichen("leer")

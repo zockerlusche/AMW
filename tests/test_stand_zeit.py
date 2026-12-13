@@ -12,6 +12,7 @@ import unittest
 from unittest import mock
 
 from amw import abgleich, arbeitsliste, einstellungen, kern, leitstand_kosten, leitstand_protokoll, planung, stand, workbench
+from tests import test_stand_abgleich
 from tests.test_stand import Grund
 from tests.uhr import Uhr
 
@@ -115,6 +116,7 @@ class GleichWieFrisch(Fall):
             for a in ANSICHTEN:
                 frisch = FRISCH[a](self.con, self.pid)
                 neu = {k: v for k, v in aus_stand[a].items() if k != "_stand"}
+                neu, frisch = test_stand_abgleich.statistik_nur_im_stand(self, neu, frisch)   # A2857: Statistik nur im Stand
                 with self.subTest(was=was, versatz=versatz, ansicht=a):
                     self.assertEqual(json.loads(json.dumps(abgleich._ruhig(neu), default=str)),
                                      json.loads(json.dumps(abgleich._ruhig(frisch), default=str)))

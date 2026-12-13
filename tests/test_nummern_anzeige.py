@@ -23,7 +23,10 @@ class Quelle(unittest.TestCase):
         s = skript()
         self.assertGreaterEqual(s.count('kennung("'), 95)                       # die Stellen gehen über kennung()
         roh = re.findall(r"(?<![\w$])(?:TH|A|F|B|D)\$\{", s)                     # was noch selbst schreibt: Schlüssel, Vergleiche,
-        self.assertLessEqual(len(roh), 22, roh)                                  # data-ref, an die API (intern) und A1…A6 im Assistenten
+        self.assertLessEqual(len(roh), 23, roh)                                  # data-ref, an die API (intern) und A1…A6 im Assistenten
+        # 23 seit A2863: frFreigabeOeffnen(`A${p.id}`) sucht den Eintrag in „Für dich“, dessen id intern ist (fuer_dich: f"A{a['id']}") –
+        # ein Vergleich wie 05-start (`A${y.id}` === e.id); mit kennung() fände er ihn bei Nummern je Projekt nie
+        self.assertIn("frFreigabeOeffnen(`A${p.id}`, () => aufgabeDialog(p.id))", s)
         self.assertIn("else e.append(...nrKnoten(nrText(String(k))));", s)              # jeder Text in el() – außer zum Bearbeiten (A2733: mit Links)
         self.assertIn("const ref = refIntern(roh), zeig = refZeigen(ref);", s)     # mitRefs: Nummer zeigen, id öffnen
 
