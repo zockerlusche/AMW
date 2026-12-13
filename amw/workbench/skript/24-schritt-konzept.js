@@ -14,7 +14,7 @@ function pwKWort(x) {                                                      /* da
   if (x.k === "leer") return null;
   if (x.k === "markiert") return pwStatus(t("th2_markiert"));
   if (x.k === "dich" && x.status === "ja") return pwStatus(t("pjw_th_ja", { x: pwJaWer(x) || thStatus(x) }), "dran");
-  return pwStatus(t("pjw_k_" + x.k), PW_K_ART[x.k] || "");
+  return pwStatus(t(x.k === "nichts" ? "pm_entwurf_nichts" : "pjw_k_" + x.k), PW_K_ART[x.k] || "");   /* der Vermerk heißt überall gleich */
 }
 function pwKonzept(d) {
   const k = d.konzept;
