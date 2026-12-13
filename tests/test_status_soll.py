@@ -57,6 +57,19 @@ class Soll(Grund):
         planansicht.abnahme_zuruecknehmen(self.con, self.pid, kern.ENTWICKLER, bid, "Knopf fehlt")
         self.assertEqual(self.soll(bid), "aktiv")
 
+    def test_parken_ist_zurueckgestellt(self):
+        """KR28: das heutige Parken eines Meilensteins (A2731) ist die Entscheidung „zurückgestellt“ – keine zweite Quelle daneben."""
+        from amw import parken
+        bid = self.bid()
+        planung.bogen_status(self.con, self.pid, "TL", bid, "aktiv")
+        parken.bogen_parken(self.con, self.pid, "TL", bid, "bis nach M17")
+        self.assertEqual(planung.bogen_soll(self.con, bid), ("zurueckgestellt", "geparkt: bis nach M17"))
+        parken.bogen_parken(self.con, self.pid, "TL", bid, an=False)
+        self.assertEqual(self.soll(bid), "aktiv")                                     # wieder aufgenommen: wie vorher
+        parken.bogen_parken(self.con, self.pid, "TL", bid, "liegt")
+        planung.bogen_status(self.con, self.pid, "TL", bid, "verworfen")
+        self.assertEqual(self.soll(bid), "verworfen")                                 # verworfen geht dem Parken vor
+
     def test_gespeichert_nur_die_fuenf_werte(self):
         bid = self.bid()
         for anzeige in ("entwurf", "wartet_auf_abnahme", "laeuft"):
@@ -135,6 +148,17 @@ class Abgleich(Grund):
             aus = status_abgleich.runde(self.con)
         self.assertEqual([(d["bogen"], bool(d.get("fehler"))) for d in aus], [(a, True), (b, False)])
         self.assertEqual(planung.bogen_zeile(self.con, anderes, b)["status"], "geplant")
+
+    def test_dienst_aufsicht_gleicht_ab(self):
+        """Die Runde läuft in der Aufsicht des Dienstes – kein Befehl, den sich jemand merken muss."""
+        from amw import dienst
+        bid = self.bid()
+        self.roh_status(bid, "aktiv")
+        with self.assertLogs("amw", level="INFO") as l:
+            dienst.Dienst(self.con).aufsicht()
+        self.assertEqual(planung.bogen_zeile(self.con, self.pid, bid)["status"], "geplant")
+        self.assertTrue(any("Meilenstein-Status" in z and "aktiv → geplant" in z for z in l.output), l.output)
+        self.assertEqual(len(self.protokoll(bid)), 1)
 
     def test_runde_ruft_den_zentralen_schreiber(self):
         quelle = inspect.getsource(status_abgleich)

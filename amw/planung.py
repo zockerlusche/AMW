@@ -183,26 +183,37 @@ def bogen_vorziehen(con, pid, von, bid):
 
 # A2926 (TH200 J1): gespeicherte Werte – „Entwurf“ und „wartet auf Abnahme“ sind nur Anzeige
 STATUS = ("geplant", "aktiv", "fertig", "verworfen", "zurueckgestellt")
-ENTSCHIEDEN = ("verworfen", "fertig", "zurueckgestellt", "aktiv")
 ABGLEICH = "bogen_status_abgleich"                       # Korrektur der Dienst-Runde (status_abgleich) – keine Entscheidung
 
 
 def bogen_soll(con, bid):
     """A2926 (TH200 J1): der Sollwert des Meilenstein-Status → (status, grund). Entscheidungen sind die Wechsel im Verlauf
     (plan_ereignis bogen_status „alt → neu“; Plan-Ja = Start → aktiv) und das Zurücknehmen einer Abnahme (→ aktiv); die jüngste gilt.
-    1. jüngste Entscheidung verworfen, fertig, zurückgestellt oder aktiv → dieser Wert
-    2. sonst ein begonnener Arbeitsgang (begonnen, läuft oder fertig) → aktiv
-    3. sonst geplant.
+    Parken (parken.bogen_parken, A2731) ist die Entscheidung „zurückgestellt“, Wiederaufnehmen hebt sie auf.
+    1. jüngste Entscheidung verworfen oder fertig → dieser Wert (auch wenn er geparkt ist)
+    2. geparkt bzw. zurückgestellt → zurueckgestellt
+    3. jüngste Entscheidung aktiv → aktiv
+    4. sonst ein begonnener Arbeitsgang (begonnen, läuft oder fertig) → aktiv
+    5. sonst geplant.
     fertig nie aus den Arbeitsgängen allein – nur mit der Abnahme (bzw. dem Abschluss der Automatik, beide über bogen_status)."""
+    from .parken import BOGEN as GEPARKT
     from .planansicht import ABNAHME_ZURUECK
-    letzte = None
-    for art, text in con.execute("SELECT art, text FROM plan_ereignis WHERE bogen_id = ? AND art IN ('bogen_status', ?)"
-                                 " ORDER BY zeit_utc, id", (bid, ABNAHME_ZURUECK)):
-        if art == ABNAHME_ZURUECK:
-            letzte = ("aktiv", "Abnahme zurückgenommen")
+    letzte, geparkt = None, None
+    for art, text in con.execute("SELECT art, text FROM plan_ereignis WHERE bogen_id = ? AND art IN ('bogen_status', ?, ?)"
+                                 " ORDER BY zeit_utc, id", (bid, ABNAHME_ZURUECK, GEPARKT)):
+        if art == GEPARKT:
+            d = _json(text, {})
+            geparkt = ("zurueckgestellt", f"geparkt: {d.get('grund') or ''}".strip()) if d.get("an") else None
+        elif art == ABNAHME_ZURUECK:
+            letzte, geparkt = ("aktiv", "Abnahme zurückgenommen"), None
         elif (neu := (text or "").rpartition("→")[2].strip()) in STATUS:
             letzte = (neu, f"Entscheidung {' '.join((text or '').split())}")
-    if letzte and letzte[0] in ENTSCHIEDEN:
+            geparkt = letzte if neu == "zurueckgestellt" else None
+    if letzte and letzte[0] in ("verworfen", "fertig"):
+        return letzte
+    if geparkt:
+        return geparkt
+    if letzte and letzte[0] == "aktiv":
         return letzte
     n = con.execute("SELECT count(*) FROM aufgabe WHERE bogen_id = ? AND status != 'verworfen'"
                     " AND (begonnen_utc IS NOT NULL OR status IN ('laeuft', 'fertig'))", (bid,)).fetchone()[0]
