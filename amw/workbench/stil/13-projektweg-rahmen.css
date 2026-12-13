@@ -26,7 +26,7 @@
 .pjw-sf-kopf .pjw-nr { padding-top: 4px; }
 .pjw-sf-meta { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
 .pjw-sf-knoepfe { flex-wrap: wrap; align-items: center; }
-.pjw-sf-mehr { position: relative; }
+.pjw-sf-mehr { position: relative; margin-left: auto; }   /* ⋯ immer am rechten Rand: das Menü klappt nach innen auf */
 .pjw-sf-mehr > summary { list-style: none; } .pjw-sf-mehr > summary::-webkit-details-marker { display: none; }
 .pjw-sf-menue { position: absolute; top: 40px; right: 0; z-index: 2; min-width: 210px; padding: 4px; background: var(--flaeche2); border: 1px solid var(--linie2);
   border-radius: 8px; box-shadow: var(--schatten); }
@@ -41,9 +41,9 @@
 .pjw-sf-feld ul { margin: 0; padding-left: 18px; font-size: 13.5px; }
 .pjw-k-baum li ul { margin-top: 2px; color: var(--leise); }
 @media (max-width: 760px) {
-  .pjw-kacheln { gap: 4px; }
-  .pjw-kachel { flex-direction: column; align-items: flex-start; padding: 6px; }
-  .pjw-kachel .pjw-name { font-size: 11px; white-space: normal; overflow-wrap: anywhere; hyphens: auto; max-width: 100%; }
+  .pjw-kacheln { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }   /* 3 + 2: Namen bleiben ganz, kein Bruch im Wort */
+  .pjw-kachel { padding: 7px 8px; }
+  .pjw-kachel .pjw-name { font-size: 12px; letter-spacing: 0; }
   .pjw-ast-inhalt > .pjw-ast-leiste { margin: -10px -10px 0; padding: 10px; }
   .pjw-ast-inhalt > .pjw-ast-leiste > .knopf, .pjw-ast-inhalt > .pjw-ast-leiste > .pjw-k-neu { margin-left: 0; }
   .pjw-th-liste .pjw-zeile { grid-template-columns: 50px minmax(0, 1fr); row-gap: 4px; }
