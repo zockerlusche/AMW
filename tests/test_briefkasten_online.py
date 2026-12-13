@@ -111,7 +111,7 @@ class GanzerWeg(unittest.TestCase):
         o = h[19] & 0x0F
         zahl = str((struct.unpack(">I", h[o:o + 4])[0] & 0x7FFFFFFF) % 1000000).zfill(6)
         import urllib.parse
-        html = self.op.open(self.basis, urllib.parse.urlencode({"benutzer": "chef", "passwort": "chef-passwort-1", "code": zahl, "csrf": csrf}).encode()).read().decode()
+        html = self.op.open(self.basis, urllib.parse.urlencode({"benutzer": "chef", "passwort": "chef-passwort-1", "code": zahl, "csrf": csrf}).encode()).read().decode()  # geheimnis: beispiel
         self.token = re.search(r"([0-9a-f]{64})", html).group(1)
 
     def hole(self, weg):

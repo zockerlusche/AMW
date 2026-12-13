@@ -22,7 +22,7 @@ class Einstellungen(unittest.TestCase):
         self.online = os.path.join(self.ordner.name, "online.db")
         os.makedirs(os.path.join(self.ordner.name, "amw"))
         with open(abgleich.zugang_pfad(), "w", encoding="utf-8") as f:
-            json.dump({"sqlite": self.online, "url": "libsql://x.turso.io", "token": "GEHEIM-123"}, f)
+            json.dump({"sqlite": self.online, "url": "libsql://x.turso.io", "token": "GEHEIM-123"}, f)  # geheimnis: beispiel
         abgleich.SqliteSpeicher(self.online).ausfuehren([(s, []) for s in abgleich.SCHEMA])
 
     def tearDown(self):

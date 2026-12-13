@@ -124,7 +124,7 @@ class Verbindungen(Grund):
             json.dump({"url": "libsql://team.example.io", "token": "geheim", "abgleich": True}, f)
         with open(push.pfad(), "w", encoding="utf-8") as f:
             json.dump({"an": True, "link": "https://amw.example.de/x?y=1", "ntfy": {"an": True, "server": "https://ntfy.firma.lan", "topic": "kanal"},
-                       "telegram": {"an": True, "bot_token": "GEHEIM123", "chat_id": "7"}}, f)
+                       "telegram": {"an": True, "bot_token": "GEHEIM123", "chat_id": "7"}}, f)  # geheimnis: beispiel
 
     def test_liste_nennt_jede_adresse_ohne_schluessel_und_ohne_zu_verbinden(self):
         self.einrichten()

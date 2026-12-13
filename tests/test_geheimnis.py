@@ -41,8 +41,8 @@ class Erkennen(unittest.TestCase):
         self.assertEqual(arten(PRIVAT), ["privater_schluessel"])
 
     def test_zuweisungen(self):
-        for zeile in ('password = "Sommer2026!x"', "DB_PASSWORT=Kq9#mZ2v", "secret: 'w8Hn3Lp0Qz'", "api_key=7f3a9c2e1b8d",
-                      '"token": "Zr4Mb7Xq2Np9"', "export CLIENT_SECRET=Hz7Qk2Lm9Wp4"):
+        for zeile in ('password = "Sommer2026!x"', "DB_PASSWORT=Kq9#mZ2v", "secret: 'w8Hn3Lp0Qz'", "api_key=7f3a9c2e1b8d",  # geheimnis: beispiel
+                      '"token": "Zr4Mb7Xq2Np9"', "export CLIENT_SECRET=Hz7Qk2Lm9Wp4"):  # geheimnis: beispiel
             with self.subTest(zeile=zeile):
                 self.assertEqual(arten(zeile), ["zuweisung"])
 
@@ -58,7 +58,7 @@ class Erkennen(unittest.TestCase):
         self.assertNotIn(ANTHROPIC, alles)
         self.assertNotIn(Z40[:12], alles)                                        # auch kein längeres Stück
         self.assertIn("…", f["maske"])
-        f, = geheimnis.pruefen('password = "Sommer2026!x"')
+        f, = geheimnis.pruefen('password = "Sommer2026!x"')  # geheimnis: beispiel
         self.assertNotIn("Sommer", json.dumps(f))
 
     def test_ein_fund_je_stelle(self):
@@ -94,19 +94,19 @@ class Fehlalarme(unittest.TestCase):
         for zeile in ('f"X-AMW-Token: {self.token}\\r\\n"', 'f"ANTHROPIC_API_KEY={ANTHROPIC}"', "token={zugang.wert}"):
             with self.subTest(zeile=zeile):
                 self.assertEqual(geheimnis.pruefen(zeile), [])
-        self.assertEqual(arten("f\"X-AMW-Token: {'Zr4Mb7Xq2Np9'}\\r\\n\""), ["zuweisung"])   # fester Wert im Ausdruck
-        self.assertEqual(arten('f"X-AMW-Token: Zr4Mb7Xq2Np9{rest}"'), ["zuweisung"])
+        self.assertEqual(arten("f\"X-AMW-Token: {'Zr4Mb7Xq2Np9'}\\r\\n\""), ["zuweisung"])   # geheimnis: beispiel – fester Wert im Ausdruck
+        self.assertEqual(arten('f"X-AMW-Token: Zr4Mb7Xq2Np9{rest}"'), ["zuweisung"])  # geheimnis: beispiel
 
     def test_n2_deutsche_anfuehrungszeichen(self):
         for zeile in ("CSS „--token: #c9a0ff“ bleibt", "CSS “--token: #c9a0ff” bleibt", "Wert „token: none“"):
             with self.subTest(zeile=zeile):
                 self.assertEqual(geheimnis.pruefen(zeile), [])
-        f, = geheimnis.pruefen("Zugang „token: Kq9#mZ2vLp“ bitte")
+        f, = geheimnis.pruefen("Zugang „token: Kq9#mZ2vLp“ bitte")  # geheimnis: beispiel
         self.assertEqual((f["art"], f["maske"]), ("zuweisung", "… (10 Zeichen)"))              # ohne die Anführungszeichen
 
     def test_n3_wortliste_mit_schraegstrichen(self):
         self.assertEqual(geheimnis.pruefen("Rückkehr mit Prüfung Signatur RS256/iss/aud/azp/exp/iat/nbf/nonce, Zugang über Token"), [])
-        self.assertEqual(arten("Zugang über Token q7Lm2Xv9/Rt4Kp8Wn3/Bz6Hc1Ys5Jd0Fg"), ["zufall"])   # Base64 mit Schrägstrichen
+        self.assertEqual(arten("Zugang über Token q7Lm2Xv9/Rt4Kp8Wn3/Bz6Hc1Ys5Jd0Fg"), ["zufall"])   # geheimnis: beispiel – Base64 mit Schrägstrichen
 
     def test_n5_pfade(self):
         for zeile in ('statusLine = {"command":"C:/Users/name/AppData/Local/Programs/Python/Python312/python.exe F:/x/s.py"} token',
@@ -115,8 +115,8 @@ class Fehlalarme(unittest.TestCase):
                       r"token = D:\Daten\Zugang\token2026.json"):
             with self.subTest(zeile=zeile[:40]):
                 self.assertEqual(geheimnis.pruefen(zeile), [])
-        self.assertEqual(arten("Zugang: q7Lm2Xv9Rt4Kp8Wn3Bz6Hc1Ys5Jd0Fg/Ua2Ve7Qi"), ["zufall"])        # Schlüssel, kein Pfad
-        self.assertEqual(arten(r"token = Kq9mZ2vLp\Rt4Kp8"), ["zuweisung"])
+        self.assertEqual(arten("Zugang: q7Lm2Xv9Rt4Kp8Wn3Bz6Hc1Ys5Jd0Fg/Ua2Ve7Qi"), ["zufall"])        # geheimnis: beispiel – Schlüssel, kein Pfad
+        self.assertEqual(arten(r"token = Kq9mZ2vLp\Rt4Kp8"), ["zuweisung"])  # geheimnis: beispiel
 
     def test_n4_zeilenvermerk_beispiel(self):
         self.assertEqual(geheimnis.pruefen('password = "Sommer2026!x"  # geheimnis: beispiel'), [])
@@ -148,7 +148,7 @@ class Dateien(unittest.TestCase):
 
     def test_diff_nur_hinzugefuegte_zeilen(self):
         diff = ("diff --git a/app.py b/app.py\n--- a/app.py\n+++ b/app.py\n@@ -10,3 +10,4 @@ def f():\n     a = 1\n"
-                "-    password = 'Alt2025!xyz'\n+    password = 'Neu2026!xyz'\n+    b = 2\n     c = 3\n")
+                "-    password = 'Alt2025!xyz'\n+    password = 'Neu2026!xyz'\n+    b = 2\n     c = 3\n")  # geheimnis: beispiel
         f, = geheimnis.diff_pruefen(diff)
         self.assertEqual((f["art"], f["ort"], f["zeile"]), ("zuweisung", "app.py", 11))
 
@@ -160,7 +160,7 @@ class Datenbank(Grund):
                          text="hier der Schlüssel: " + ANTHROPIC)
             db.einfuegen(self.con, "nachricht", projekt_id=self.pid, zeit_utc=db.jetzt(), von="CC1", art="info", kurz="harmlos",
                          text="api_key=<key> eintragen")
-            db.einfuegen(self.con, "beschluss", projekt_id=self.pid, zeit_utc=db.jetzt(), stichwort="Zugang", regel="password: Kq9#mZ2vLp",
+            db.einfuegen(self.con, "beschluss", projekt_id=self.pid, zeit_utc=db.jetzt(), stichwort="Zugang", regel="password: Kq9#mZ2vLp",  # geheimnis: beispiel
                          quelle="Test", angelegt_von="TL", angelegt_utc=db.jetzt())
             did = db.einfuegen(self.con, "dokument", projekt_id=self.pid, titel="Notiz", art="bericht", angelegt_von="CC1",
                                angelegt_utc=db.jetzt())

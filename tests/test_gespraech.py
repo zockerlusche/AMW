@@ -67,10 +67,10 @@ class Gespraech(unittest.TestCase):
         self.schreiben([
             zeile(type="api-request-blob", message={"role": "user", "content": "geheim intern"}),
             zeile(type="ai-title", aiTitle="Agent baut A12", sessionId=SID),
-            mensch("Bitte A12 bauen, token=abc123456"),
+            mensch("Bitte A12 bauen, token=abc123456"),  # geheimnis: beispiel
             claude({"type": "thinking", "thinking": "…"}, {"type": "text", "text": "Mache ich."}),
             claude({"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": "ls -la", "description": "Ordner ansehen"}}),
-            ergebnis("t1", "datei.txt sk-ant-api03-ABCDEFGHIJKLMNOPQRSTUVWX", fehler=True),
+            ergebnis("t1", "datei.txt sk-ant-api03-ABCDEFGHIJKLMNOPQRSTUVWX", fehler=True),  # geheimnis: beispiel
             claude({"type": "text", "text": "Unteragent"}, sidechain=True),
             mensch("<task-notification>\n<summary>Lauf fertig</summary>\n</task-notification>", promptSource="system"),
             mensch("Another Claude session sent a message:\nAMW-Weckruf für CC1: 1 neue Nachricht", isMeta=True,

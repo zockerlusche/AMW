@@ -15,7 +15,7 @@ from unittest import mock
 from amw import anbieter, anbieter_schluessel as schluessel, arbeiter, arbeitspaket, cli, db, disponent, kern, versionsprobe, waechter
 from tests import test_arbeiter as ta
 
-GEHEIM = "sk-test-GEHEIM-0123456789abcdef"
+GEHEIM = "sk-test-GEHEIM-0123456789abcdef"  # geheimnis: beispiel
 
 
 class Grund(unittest.TestCase):

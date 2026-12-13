@@ -66,12 +66,12 @@ class Ablage(Grund):
         for name, inhalt in (("x.exe", b"MZ"), ("ohne", b"x")):
             with self.assertRaises(kern.AmwFehler):
                 dokumente.ablegen(self.con, self.pid, "CC1", self.datei(name, inhalt))
-        for geheim in ("key sk-ant-api03-abcdefghijklmnopqrstuvwxyz", "-----BEGIN RSA PRIVATE KEY-----" + chr(10) + "MIIEow" + "q7Lm2Xv9Rt4Kp8Wn3Bz6Hc1Ys5Jd0Fg" * 2,   # A2832: mit Inhalt
+        for geheim in ("key sk-ant-api03-abcdefghijklmnopqrstuvwxyz", "-----BEGIN RSA PRIVATE KEY-----" + chr(10) + "MIIEow" + "q7Lm2Xv9Rt4Kp8Wn3Bz6Hc1Ys5Jd0Fg" * 2,   # geheimnis: beispiel – A2832: mit Inhalt
                        "ghp_" + "a" * 36):
             with self.assertRaises(kern.AmwFehler):
                 dokumente.ablegen(self.con, self.pid, "CC1", self.datei("g.md", geheim))
         with self.assertRaises(kern.AmwFehler):                                         # auch im Skript eines Mockups
-            dokumente.ablegen(self.con, self.pid, "CC1", self.datei("m.html", "<script>var k='sk-abcdefghijklmnopqrstuvwxyz12'</script>"))
+            dokumente.ablegen(self.con, self.pid, "CC1", self.datei("m.html", "<script>var k='sk-abcdefghijklmnopqrstuvwxyz12'</script>"))  # geheimnis: beispiel
         with mock.patch.object(dokumente, "GROESSE_MAX", 10), self.assertRaises(kern.AmwFehler):
             dokumente.ablegen(self.con, self.pid, "CC1", self.datei("gross.png", b"x" * 11))
         with self.assertRaises(kern.AmwFehler):

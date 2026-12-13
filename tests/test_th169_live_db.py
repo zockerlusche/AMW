@@ -26,7 +26,7 @@ class Grund(unittest.TestCase):
         u.start()
         self.addCleanup(u.stop)
 
-    def dienst_woanders(self, name="F:\\amw"):
+    def dienst_woanders(self, name="dienst"):
         ort = os.path.join(self.ordner.name, name)
         # A2947: ein Name mit Laufwerk ergäbe hier F:\amw – aus F:\amw gestartet wäre der Dienst dann doch „hier“
         self.assertTrue(ort.startswith(self.ordner.name), ort)

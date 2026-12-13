@@ -80,7 +80,7 @@ class Uebernehmen(Grund):
         self.assertIsNone(self.zeile(lid)["ausfuehrer"])
 
     def test_umgebung_ohne_geheimnisse_und_kennung(self):
-        with mock.patch.dict(os.environ, {"CLAUDE_CODE_MESSAGING_TOKEN": "geheim-123", "AMW_AGENT": "CC1"}):
+        with mock.patch.dict(os.environ, {"CLAUDE_CODE_MESSAGING_TOKEN": "geheim-123", "AMW_AGENT": "CC1"}):  # geheimnis: beispiel
             lid, datei = self.lauf(self.py("import os; print('T=%s A=%s' % (os.environ.get('CLAUDE_CODE_MESSAGING_TOKEN'), os.environ.get('AMW_AGENT')))"))
             self.dienst.runde()
         with open(datei, encoding="utf-8") as f:

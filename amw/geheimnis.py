@@ -46,6 +46,24 @@ PLATZHALTER = re.compile(
 PLATZHALTER_TEIL = re.compile(r"(?i)x{4,}|\*{3,}|•{2,}|EXAMPLE|your[_-]|dein(?:en)?[_ -]|<[^>]+>|\$\{|changeme|placeholder|"
                               r"beispiel|redacted")
 CODE = re.compile(r"(?i)^(?:[A-Za-z_][\w.]*\s*\(|[A-Za-z_][\w]*(?:\.[A-Za-z_]\w*)+(?:\[|\(|$)|[A-Za-z_]\w*\[|os\.|self\.)")
+# A2947 (Schutzbericht D3877): f-String-Ausdruck „{self.token“, „{ANTHROPIC“ – ein Bezeichner, kein fester Wert („{'Zr4…'“ bleibt ein Fund)
+AUSDRUCK = re.compile(r"\{(?:[a-z_][a-z0-9_.]*|[A-Z_][A-Z0-9_]*)")
+ANFUEHRUNG = "\"'„“”"                                              # A2947: deutsche Anführungszeichen wie gerade
+VERMERK = re.compile(r"#\s*geheimnis:\s*beispiel\b")               # A2947: gewollter Testwert in dieser Zeile (wie gitleaks:allow)
+PFAD_TEIL = re.compile(r"[A-Za-zÄÖÜäöüß_][A-Za-zÄÖÜäöüß_-]*\d*(?:\.[A-Za-z0-9]{1,5})?")   # Wort, Ziffern nur am Ende, Endung
+GRENZE = r"[\s\"'`„“”,;()<>\[\]{}]"                                # Grenzen eines Worts um eine Zufallsfolge
+
+
+def _pfad(s):
+    """A2947: Pfad oder Wortliste statt Zufallswert – mit / oder \\ getrennte Wörter (RS256/iss/aud/…, C:/Users/…/python.exe):
+    mindestens drei, oder zwei mit Laufwerk bzw. Endung. Ein Teil mit Ziffern mitten im Wort (q7Lm2Xv9) ist kein Wort."""
+    laufwerk = bool(re.match(r"[A-Za-z]:[\\/]", s))
+    teile = re.split(r"[\\/]", s[2:] if laufwerk else s)
+    if teile and teile[0] == "":                                  # führender Trenner
+        teile = teile[1:]
+    if not teile or not all(PFAD_TEIL.fullmatch(t) for t in teile):
+        return False
+    return len(teile) >= 3 or len(teile) == 2 and (laufwerk or "." in teile[-1])
 
 
 def _platzhalter(wert):
@@ -55,8 +73,8 @@ def _platzhalter(wert):
     roh = wert.strip()
     if roh[:2] in ('f"', "f'"):                                  # f-String: der Wert entsteht erst zur Laufzeit
         return True
-    w = roh.strip("\"'").strip()
-    return (not w or bool(PLATZHALTER.match(w) or PLATZHALTER_TEIL.search(w) or CODE.match(w))
+    w = roh.strip(ANFUEHRUNG).strip()
+    return (not w or bool(PLATZHALTER.match(w) or PLATZHALTER_TEIL.search(w) or CODE.match(w) or AUSDRUCK.fullmatch(w)) or _pfad(w)
             or "{" in w and "}" in w or bool(re.fullmatch(r"#[0-9a-fA-F]{3,8};?", w)) or bool(re.fullmatch(r"__\w+__", w))
             or bool(re.search(r"\s", w)) or bool(re.fullmatch(r"[A-Za-zÄÖÜäöüß_./=:-]+", w))   # Wort, Bezeichner, Pfad ohne Ziffer
             or w[:1] in "([")                                     # Ausdruck: (string)$k[…], (daten.get(…) or "")
@@ -120,18 +138,29 @@ def _stellen(text):
                 dazu(art, m.start(), m.end(), m.group(0))
     for m in ZUWEISUNG.finditer(text or ""):
         wert = m.group(1)
-        if len(wert.strip("\"'")) >= 6 and not _platzhalter(wert):
-            q = 1 if wert[:1] in "\"'" and wert[-1:] == wert[:1] else 0   # ohne die Anführungszeichen
-            dazu("zuweisung", m.start(1) + q, m.end(1) - q)
+        if len(wert.strip(ANFUEHRUNG)) >= 6 and not _platzhalter(wert):
+            a, b = m.start(1), m.end(1)
+            if wert[:1] in "\"'" and wert[-1:] == wert[:1]:       # ohne die Anführungszeichen
+                a, b = a + 1, b - 1
+            else:                                                 # A2947: „…“ / “…” ohne die deutschen
+                a, b = a + len(wert) - len(wert.lstrip("„“”")), b - (len(wert) - len(wert.rstrip("„“”")))
+            dazu("zuweisung", a, b)
     for m in ZUFALL.finditer(text or ""):
         a = (text.rfind("\n", 0, m.start()) + 1)
         e = text.find("\n", m.end())
         zeile = text[a:e if e >= 0 else len(text)]
         vorn = text[a:m.start()]                                  # bcrypt-Hash ($2y$10$…) ist kein Schlüssel, eine Adresse auch nicht
+        wort = re.split(GRENZE, vorn)[-1] + m.group(0) + re.split(GRENZE, text[m.end():], maxsplit=1)[0]   # A2947: ganzes Wort
         if _zufaellig(m.group(0)) and NAEHE.search(zeile) and not re.search(r"(?i)https?://\S*$", vorn) \
-                and not re.search(r"\$2[aby]?\$\d\d\$$", vorn):
+                and not re.search(r"\$2[aby]?\$\d\d\$$", vorn) and not _pfad(wort):
             dazu("zufall", m.start(), m.end(), m.group(0))
-    return stellen
+    return [s for s in stellen if not VERMERK.search(_zeile_um(text, s[1]))]
+
+
+def _zeile_um(text, i):
+    a = text.rfind("\n", 0, i) + 1
+    e = text.find("\n", i)
+    return text[a:e if e >= 0 else len(text)]
 
 
 def kurz(funde, n=5):

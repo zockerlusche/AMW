@@ -146,7 +146,7 @@ class Push(Grund):
     def test_telegram_token_nie_in_fehlertexten(self):
         with mock.patch.object(push, "_anfrage", side_effect=push.Fehler("HTTP 401 bei /bot123:ABC/sendMessage", False)):
             with self.assertRaises(push.Fehler) as e:
-                push.telegram({"bot_token": "123:ABC", "chat_id": "9"}, "t", "x", 3, "")
+                push.telegram({"bot_token": "123:ABC", "chat_id": "9"}, "t", "x", 3, "")  # geheimnis: beispiel
         self.assertNotIn("123:ABC", str(e.exception))
 
 
