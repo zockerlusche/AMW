@@ -113,7 +113,7 @@ def _nr(kennung):
 
 
 def liste(con, pid=None, art=None):
-    """Alle geltenden Richtlinien (dicts): die für alle, mit pid dazu die des Projekts; art grenzt ein. Sortiert nach Art, Buchstaben und Nummer (G1 … G22, W1 …)."""
+    """Alle geltenden Richtlinien (dicts): die für alle, mit pid dazu die des Projekts; art grenzt ein. Sortiert nach Art, Buchstaben und Nummer (G1 … G23, W1 …)."""
     sql, par = "SELECT * FROM richtlinie WHERE (projekt_id IS NULL OR projekt_id = ?)", [pid]
     if art:
         sql += " AND art = ?"

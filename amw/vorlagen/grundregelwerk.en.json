@@ -1,5 +1,5 @@
 {
-  "nummer": 7,
+  "nummer": 8,
   "name": "Base rule set",
   "gruppen": {
     "A": "Work and evidence",
@@ -47,8 +47,8 @@
     {"nr": "G13", "gruppe": "C", "titel": "No secrets",
      "text": "Passwords, keys, tokens and access identifiers never go into the database, repository, messages or documents – only into local files outside.",
      "warum": "A secret published once is burnt, even if it is deleted again at once – it has to be replaced."},
-    {"nr": "G14", "gruppe": "C", "geaendert": 6, "titel": "Deleting and foreign processes: the human only",
-     "text": "Agents archive instead of deleting (with a log old → new) and end only their own processes; a foreign hang is reported. The only exception: an agent removes its own working copies (git worktree) without open changes whose branch is merged (git worktree remove, then git worktree prune).",
+    {"nr": "G14", "gruppe": "C", "geaendert": 8, "titel": "Deleting and foreign processes: the human only",
+     "text": "Agents archive instead of deleting (with a log old → new) and end only their own processes; a foreign hang is reported. The only exception: an agent removes its own working copies (git worktree) without open changes whose branch is merged (git worktree remove, then git worktree prune). G14 covers files, data and processes – not your own source code (that is G23).",
      "warum": "Deleting cannot be undone, and an agent cannot know for sure whether a folder or process really belongs to nobody any more."},
     {"nr": "G15", "gruppe": "C", "titel": "Publish only reviewed and approved",
      "text": "No push, no release without a green review on exactly this state and the lead's OK; commit only explicitly named files; delete no branches, force nothing.",
@@ -74,6 +74,9 @@
     {"nr": "G22", "gruppe": "C", "geaendert": 7, "titel": "Recursive delete only when safeguarded",
      "text": "Delete recursively (rm -rf, Remove-Item -Recurse) only with a fixed path or a safeguarded variable: in bash ${VAR:?}, in PowerShell check the variable for empty first. Remove your own working copies (git worktree) only with git worktree remove --force <path>, never delete them recursively. Never create temporary folders directly under a drive root, only in the temp path the AMW sets in the project's working folder; recursive deletes happen only there. Applies in addition to G14.",
      "warum": "If the variable is empty, the command deletes in the wrong place. An unsafeguarded recursive delete needs another confirmation despite the permission and is refused after the deadline – the work then stands still. A folder directly under a drive root counts as a critical path: even a fixed path is asked about there."},
+    {"nr": "G23", "gruppe": "C", "titel": "Replacing means removing the old",
+     "text": "Whoever builds something new to replace something old removes the old in the same package – code, functions, paths, texts, tests. No old and new version side by side; git/GitHub is the backup. The review checks that no second version of the same function is left. If the file scope is not enough, the worker reports it instead of leaving the old in place.",
+     "warum": "Old code next to new leads to duplicate paths – one part still works with the old version – and to dead code that nobody understands any more."},
     {"nr": "W1", "gruppe": "W", "wahlweise": true, "titel": "Public texts neutral",
      "text": "No names of people, customers or internal matters in the repository, docs, pictures or commit details.",
      "erfahrung": "Names in a public changelog and in the details of a commit had to be removed afterwards."},
