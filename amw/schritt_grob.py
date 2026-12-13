@@ -13,7 +13,8 @@ daten(con, pid) liefert, was die Liste und das Seitenfenster zeigen:
   funde {"befunde": [...], "fragen": [{"nr", "frage", "empfehlung", "themen", "beantwortet"}]} – „Was der Planer gefunden hat“;
     die Fragen selbst zählen nur im Menü „Fragen“ (C5);
   grund, modell, usd, fassungen (Verlauf), hinweise (offene Hinweise an den Planer);
-  knoepfe {"uebernehmen": {"weg", "fassung", "geht", "fehlt"}, "ueberarbeiten": {"weg"}} – die vorhandenen Wege
+  knoepfe {"uebernehmen": {"weg", "fassung", "geht", "fehlt"}, "ueberarbeiten": {"weg"}} – gesperrt nur bei offenen Fragen
+    („erst n Fragen unter Fragen beantworten“, TL #48355: Plan übernehmen ersetzt das „passt“ je Meilenstein); die vorhandenen Wege
     (/api/projektweg/grob-freigeben → grobplan.annehmen, /api/projektweg/ueberarbeiten → planhinweis), nichts Neues.
 Nur lesend."""
 from . import aenderungen_karten, grobplan, planhinweis
@@ -91,9 +92,8 @@ def vorschlag(con, pid, e):
     antworten = (grobplan.durchsprache(con, pid).get(e.get("fassung")) or {}).get("antworten") or {}
     fragen = [{"nr": i, "frage": q.get("frage"), "empfehlung": q.get("empfehlung"), "themen": [_tid(t) for t in q.get("themen") or []],
                "beantwortet": str(i) in antworten} for i, q in enumerate(d.get("fragen") or [])]
-    ohne_passt, ohne_antwort = grobplan.offen(con, pid, e.get("fassung"))
-    fehlt = ([f"{len(ohne_passt)} Meilenstein(e) ohne „passt“"] if ohne_passt else []) + \
-            ([f"{len(ohne_antwort)} Frage(n) ohne Antwort"] if ohne_antwort else [])
+    offen = sum(1 for q in fragen if not q["beantwortet"])         # TL #48355 (A): nur offene Fragen sperren, kein „passt“ je Meilenstein
+    fehlt = [f"erst {offen} Frage{'' if offen == 1 else 'n'} unter „Fragen“ beantworten"] if offen else []
     return {"kopf": {"fassung": e.get("fassung"), "zeit_utc": e["zeit_utc"], "themen": len(themen), "meilensteine": len(ms),
                      "ohne": sum(1 for t in themen if t["ohne"])},
             "themen": themen, "meilensteine": ms, "entfallen": _vergleich(d, vorige)["entfallen"], "funde": {"befunde": befunde, "fragen": fragen}, "grund": d.get("grund"),
