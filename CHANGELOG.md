@@ -4,6 +4,11 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.251.6 – 13.12.2026 · Gebündelte Pakete
+- **Verbessert:** Umzug der Text-Verweise in Verknüpfungen
+- **Verbessert:** Kette TH › M › A in einer Funktion (Reihenfolge umdrehen)
+- **Behoben:** Planer: Thema mit angenommenem Plan nicht ein zweites Mal ganz anlegen
+
 ## 1.251.5 – 13.12.2026 · Paket 2949: Zurückgestellte Meilensteine
 - **Verbessert:** Paket 2949: Zurückgestellte Meilensteine
 
