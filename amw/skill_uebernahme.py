@@ -32,7 +32,8 @@ from . import rechte, skill_format, skill_sammlung
 ARTEN = ("neu", "update")
 _STAND = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
 _SATZ_ENDE = re.compile(r"(?<!\b\w)[.!?](?=\s+\S)")       # wie skill_sammlung: ein Satz endet hier
-_COPYRIGHT = re.compile(r"^\s*(?:Copyright\s*(?:\(c\)|©)|Copyright\s+(?=\d{4})|©|\(c\))\s*(.*)$", re.IGNORECASE)
+# A2878: „©“ bzw. „(c)“ allein am Zeilenanfang nur mit Jahr – der volle Apache-Text hat den Listenpunkt „(c) You must retain …“
+_COPYRIGHT = re.compile(r"^\s*(?:Copyright\s*(?:\(c\)|©)|Copyright\s+(?=\d{4})|(?:©|\(c\))(?=\s*\d{4}))\s*(.*)$", re.IGNORECASE)
 _JAHRE = re.compile(r"^(?:\d{4}(?:\s*[-–]\s*\d{4})?\s*,?\s*)+")
 _VORBEHALT = re.compile(r"[.,;]?\s*All rights reserved\.?\s*$", re.IGNORECASE)
 
@@ -271,11 +272,14 @@ def _nur_mensch():
                         f" ({'AMW_AGENT=' + wer if wer else 'Claude-Sitzung'}); die AMW schlägt nur vor")
 
 
-def uebernehmen(con, katalog, freigabe):
+def uebernehmen(con, katalog, freigabe, *, am_pc=False):
     """Den freigegebenen Vorschlag übernehmen → neu: id des Skills, update: Nummer der neuen Fassung.
     NurMensch aus einer Agenten-Sitzung; FreigabeFehlt ohne passende Freigabe (bei Skripten: nicht gelesen); StandGeaendert,
-    wenn sich Ordner, Katalog oder Sammlung seit dem Vorschlag geändert haben; NichtUebernehmbar, wenn die Prüfung nicht besteht."""
-    _nur_mensch()
+    wenn sich Ordner, Katalog oder Sammlung seit dem Vorschlag geändert haben; NichtUebernehmbar, wenn die Prüfung nicht besteht.
+    am_pc=True setzt NUR der POST-Weg der Workbench hinter workbench_zugang (Rechner + Schlüssel) – der Mensch klickt dort am PC,
+    auch wenn der Dienst die Umgebung einer Agenten-Sitzung geerbt hat (A2878, F5626). Nie in der Befehlszeile."""
+    if not am_pc:
+        _nur_mensch()
     if not isinstance(freigabe, Freigabe):
         raise FreigabeFehlt("Skill übernehmen: ohne ausdrückliche Freigabe des Menschen wird nichts übernommen")
     v = _bauen(con, katalog, freigabe.name, freigabe.art)

@@ -415,6 +415,7 @@ async function sichtEinstellungen() {
   })();
   const gruppen = [["projekt", [projektKarte, agentenEinstellungen(d, { text, zahl, schalter, wert, feld }), loeschenKarte]],
     ["richtlinien", [richtlinienKarte(d)]],                                   /* A2877: skript/richtlinien.js */
+    ["skills", [skillsKarte(d)]],                                             /* A2878: skript/skills.js */
     ["freigaben", [freigabenKarte]], ["auslieferung", [auslieferungKarte]], ["benachrichtigung", [pushKarte]], ["modelle", [modelleKarte]],
     ["laeufe", [laeufeKarte]], ["pc", [baKarte, pcKarte, speicherKarte]], ["benutzer", [benutzerKarte, seiteKarte]]]
     .map(([k, karten]) => [k, karten.filter(Boolean)]).filter(([, karten]) => karten.length);

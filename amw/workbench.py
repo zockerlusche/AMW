@@ -1131,6 +1131,166 @@ def richtlinie_aendern(con, pid, d):
     return {"kennung": kennung, "fassung": n, "beschluss": bid}
 
 
+# --- A2878 (TH195 P13, Mockup D3872 abgenommen in F5621): Einstellungen › Skills ---------------------------------------------------
+# Sammlung (A2866), Zuordnung je Projekt (A2871), Katalog aus den Quellen (A2869) mit Übernahme (A2870), Messwerte (A2876). Lesen
+# über daten_skills (am PC und online); alles, was schreibt oder holt, nur über skill_api im POST der Workbench am PC – nie über den
+# Abgleich. Ein auf der Seite angelegter Skill hat als Quelle skill_sammlung.EIGEN_QUELLE und als Stand „Fassung n“ (F5624); zu jeder
+# neuen Fassung ein Beschluss wie bei den Richtlinien (KR9) – aus ihm zeigt der Verlauf den Grund.
+SKILL_KATALOG_DATEI = "katalog.json"
+SKILL_BESCHLUSS_QUELLE = "Einstellungen › Skills"
+
+
+def _skill_katalog_pfad(quelle):
+    """Der zuletzt geholte Katalog einer Quelle: neben ihren geholten Ordnern (%LOCALAPPDATA%\\amw\\skill_bezug\\<quelle>\\)."""
+    from . import skill_quellen as sq
+    return os.path.join(sq._ablage(), sq._kurzname(quelle), SKILL_KATALOG_DATEI)
+
+
+def skill_katalog_speichern(katalog):
+    """Den eben geholten Katalog ablegen – die Seite zeigt ihn, bis der Mensch wieder holt."""
+    pfad = _skill_katalog_pfad(katalog.quelle)
+    os.makedirs(os.path.dirname(pfad), exist_ok=True)
+    neu = pfad + ".neu"
+    with open(neu, "w", encoding="utf-8", newline="\n") as f:
+        json.dump({"geholt_utc": db.jetzt(), "katalog": katalog.als_dict()}, f, ensure_ascii=False, indent=1)
+    os.replace(neu, pfad)
+
+
+def _skill_katalog(quelle):
+    """(Katalog, geholt_utc) der Quelle – (None, None), solange nichts geholt wurde. Liest nur die abgelegte Datei, holt nie."""
+    from . import skill_quellen as sq
+    try:
+        with open(_skill_katalog_pfad(quelle), encoding="utf-8") as f:
+            d = json.load(f)
+        return sq.Katalog.aus_dict(d["katalog"]), d.get("geholt_utc")
+    except (OSError, ValueError, KeyError, TypeError):
+        return None, None
+
+
+_SKILL_FASSUNG = re.compile(r"^(?P<name>.+?): Fassung (?P<n>\d+)(?: – Grund: (?P<grund>.*))?$", re.S)
+
+
+def _skill_gruende(con):
+    """{(name, fassung): (Grund, Projekt des Beschlusses)} aus den Beschlüssen der Seite (der Skill gilt für alle Projekte, sein
+    Verlauf auch; online bleibt nur der Grund aus dem eigenen Projekt – abgleich.ansichten)."""
+    aus = {}
+    for regel, projekt in con.execute("SELECT regel, projekt_id FROM beschluss WHERE quelle = ? ORDER BY id", (SKILL_BESCHLUSS_QUELLE,)):
+        m = _SKILL_FASSUNG.match(regel or "")
+        if m:
+            aus[(m["name"], int(m["n"]))] = (m["grund"], projekt)
+    return aus
+
+
+def _skill_beschluss(con, pid, name, n, grund):
+    from . import regelwerk, wissen
+    return wissen.beschluss_neu(con, pid, kern.ENTWICKLER, f"Skill {name}", f"{name}: Fassung {n}" + (f" – Grund: {grund}" if grund else ""),
+                                SKILL_BESCHLUSS_QUELLE, **regelwerk._thema(con, pid, regelwerk.vorlage("de")))
+
+
+def daten_skills(con, pid):
+    """A2878: alles für Einstellungen › Skills – nur lesen. Holt nie etwas aus dem Netz (das tut nur der Knopf „Katalog holen“)."""
+    from . import skill_messung, skill_quellen as sq, skill_sammlung as ss, skill_uebernahme as su, skill_zuordnung as sz
+    from .arbeitspaket import PAKETTYPEN
+    gruende = _skill_gruende(con)
+    sammlung = []
+    for s in ss.liste(con):
+        s["eigen"] = s["quelle"] == ss.EIGEN_QUELLE
+        s["fassungen"] = [{"fassung": f["fassung"], "am": f["geaendert_utc"],
+                           **dict(zip(("grund", "grund_projekt"), gruende.get((s["name"], f["fassung"]), (None, None))))}
+                          for f in ss.fassungen(con, s["id"])]
+        sammlung.append(s)
+    namen = {s["name"] for s in sammlung}
+    projekte = []
+    for r in con.execute("SELECT id, name, einstellungen FROM projekt ORDER BY name").fetchall():
+        e = json.loads(r["einstellungen"] or "{}")
+        projekte.append({"id": r["id"], "name": r["name"], "projektart": str(e.get("projektart") or "").strip() or None,
+                         "zuordnung": sz.zuordnung(con, r["id"])})
+    kataloge = []
+    for q in sq.laden():
+        k, geholt = _skill_katalog(q)
+        kataloge.append({"quelle": q, "geholt_utc": geholt, "stand": k.stand if k else None,
+                         "eintraege": [{"name": e.name, "wofuer": su._ein_satz(e.beschreibung), "lizenz": e.lizenz, "skripte": list(e.skripte),
+                                        "pfad": e.herkunft.get("pfad"), "in_sammlung": e.name in namen} for e in (k.eintraege if k else [])],
+                         "abgelehnt": [{"pfad": a.pfad, "grund": a.grund} for a in (k.abgelehnt if k else [])]})
+    return {"sammlung": sammlung, "projekt": pid, "projekte": projekte, "paketarten": list(PAKETTYPEN), "eigen_quelle": ss.EIGEN_QUELLE,
+            "quellen": sq.laden(), "vorgabe": sq.VORGABE[0], "kataloge": kataloge,
+            "messung": skill_messung.auswertung(con, pid) if sammlung else []}      # ohne Skill nichts zu rechnen
+
+
+def _skill_felder(d):
+    kat = d.get("kategorien") or {}
+    return {"wofuer": str(d.get("wofuer") or ""), "inhalt": str(d.get("inhalt") or ""), "ebene": str(d.get("ebene") or "allgemein"),
+            "kategorien": {k: list(kat.get(k) or []) for k in ("taetigkeit", "rolle", "projektart")},
+            "projekte": [int(p) for p in d.get("projekte") or []]}
+
+
+def _skill_katalog_fuer(quelle):
+    k, _ = _skill_katalog(quelle)
+    if k is None:
+        raise ValueError(f"Für {quelle} ist noch kein Katalog geholt – erst „Katalog holen“")
+    return k
+
+
+def skill_api(con, pid, pfad, d):
+    """A2878: die schreibenden Wege der Skill-Seite – nur im POST der Workbench am PC hinter workbench_zugang (Rechner + Schlüssel;
+    nicht in aktionen, also nie online). Deshalb gilt der Aufruf als der Mensch am PC: am_pc=True (F5626) – nur hier."""
+    from . import skill_quellen as sq, skill_sammlung as ss, skill_uebernahme as su, skill_zuordnung as sz
+    name = str(d.get("name") or "").strip()
+    grund = str(d.get("grund") or "").strip() or None
+    try:
+        if pfad == "/api/skill/anlegen":
+            f = _skill_felder(d)
+            ss.anlegen(con, name, art="fach", quelle=ss.EIGEN_QUELLE, stand="Fassung 1", urheber=kern.ENTWICKLER, **f)
+            _skill_beschluss(con, pid, name, 1, grund)
+            return {"name": name, "fassung": 1}
+        if pfad == "/api/skill/aendern":
+            alt = ss.lesen(con, name)
+            if alt is None:
+                raise LookupError(f"Skill {name} gibt es nicht")
+            f = _skill_felder(d)
+            projekte = f.pop("projekte")
+            inhalt_neu = any((ss._kategorien(f["kategorien"]) if k == "kategorien" else (v.strip() if k == "wofuer" else v)) != alt[k]
+                             for k, v in f.items())
+            if not inhalt_neu and projekte == alt["projekte"]:
+                raise ValueError("Nichts geändert – es gibt keine neue Fassung.")
+            extra = {"stand": f"Fassung {alt['fassung'] + 1}"} if inhalt_neu and alt["quelle"] == ss.EIGEN_QUELLE else {}
+            n = ss.aendern(con, name, projekte=projekte, **f, **extra)
+            if n > alt["fassung"]:
+                _skill_beschluss(con, pid, name, n, grund)
+            return {"name": name, "fassung": n}
+        if pfad == "/api/skill/zuordnung":
+            sz.festlegen(con, int(d.get("projekt") or pid), str(d.get("kategorie") or ""), str(d.get("wert") or ""), d.get("skill") or None)
+            return {"ok": True}
+        if pfad == "/api/skill/quelle":
+            q = str(d.get("quelle") or "")
+            return {"quellen": sq.weg(q, am_pc=True) if d.get("weg") else sq.dazu(q, am_pc=True)}
+        if pfad == "/api/skill/holen":
+            k = sq.katalog_holen(str(d.get("quelle") or ""), am_pc=True)
+            skill_katalog_speichern(k)
+            return {"quelle": k.quelle, "stand": k.stand, "eintraege": len(k.eintraege), "abgelehnt": len(k.abgelehnt)}
+        if pfad == "/api/skill/vorschlag":
+            k = _skill_katalog_fuer(str(d.get("quelle") or ""))
+            v = (su.update_vorschlagen if d.get("art") == "update" else su.vorschlagen)(con, k, name)
+            import dataclasses
+            return {**dataclasses.asdict(v), "uebernehmbar": v.uebernehmbar}
+        if pfad == "/api/skill/uebernehmen":
+            k = _skill_katalog_fuer(str(d.get("quelle") or ""))
+            einordnung = {}
+            if d.get("wofuer") is not None:
+                f = _skill_felder(d)
+                einordnung = {"wofuer": f["wofuer"], "kategorien": f["kategorien"], "ebene": f["ebene"], "projekte": tuple(f["projekte"])}
+            art = "update" if d.get("art") == "update" else "neu"
+            frei = su.Freigabe(name=name, fingerabdruck=str(d.get("fingerabdruck") or ""), art=art,
+                               skripte_gelesen=bool(d.get("skripte_gelesen")), **einordnung)
+            r = su.uebernehmen(con, k, frei, am_pc=True)
+            n = 1 if art == "neu" else int(r)
+            _skill_beschluss(con, pid, name, n, grund or f"aus dem Katalog übernommen ({k.quelle} @ {(k.stand or '')[:12]})")
+            return {"name": name, "fassung": n}
+    except (ValueError, LookupError, PermissionError, OSError, sq.BezugFehler) as e:
+        raise kern.AmwFehler(str(e)) from None
+    raise LookupError(pfad)
+
+
 def daten_einstellungen(con, pid, speicher=None):
     """Zahnrad: alles, was einstellbar ist – nie Schlüssel oder Passwörter (der Turso-Schlüssel nur als „gespeichert“)."""
     from . import __version__, abgleich, einstellungen, ueberwachung
@@ -1215,7 +1375,8 @@ def daten_einstellungen(con, pid, speicher=None):
                       "abgleich": bool(z.get("abgleich")), "schluessel_gespeichert": bool(z.get("token")),
                       "datei": abgleich.zugang_pfad()},
             "web": web, "web_grenzen": {k: [lo, hi] for k, (_, lo, hi) in abgleich.WEB_EINSTELLUNGEN.items()},
-            "richtlinien": daten_richtlinien(con, pid)}                        # A2877: online nur lesen
+            "richtlinien": daten_richtlinien(con, pid),                        # A2877: online nur lesen
+            "skills": daten_skills(con, pid)}                                  # A2878: online nur lesen
 
 
 def daten_regelwerk(sprache="de"):
@@ -2038,6 +2199,8 @@ def baue_handler(port, token, netz=None):
                             code, aus = 400, {"fehler": str(e)}
                     elif u.path == "/api/richtlinie/aendern":    # A2877: nur hier am PC, nie über den Abgleich (online nur lesen)
                         code, aus = 200, richtlinie_aendern(con, self._projekt(con, q), daten)
+                    elif u.path.startswith("/api/skill/"):       # A2878: nur hier am PC, nie über den Abgleich (online nur lesen)
+                        code, aus = 200, skill_api(con, self._projekt(con, q), u.path, daten)
                     elif u.path.startswith("/api/onboarding/"):   # A2340: Onboarding-Agent – nur hier am PC, nie über den Abgleich
                         from . import onboarding_agent
                         code, aus = 200, onboarding_agent.api(con, self._projekt(con, q), u.path, daten)

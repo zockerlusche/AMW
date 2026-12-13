@@ -19,6 +19,7 @@ EBENEN = ("allgemein", "projektart", "projekt")
 KATEGORIEN = ("taetigkeit", "rolle", "projektart")
 FELDER = ("wofuer", "art", "inhalt", "kategorien", "ebene", "quelle", "lizenz", "lizenztext", "urheber", "stand")
 TABELLEN = ("skill", "skill_fassung", "skill_projekt")
+EIGEN_QUELLE = "AMW (eigener Skill)"   # A2878 (F5624): Quelle eines in der AMW angelegten Skills – sein Stand ist „Fassung n“
 
 _OFFEN = object()                                  # aendern(): Feld nicht genannt
 

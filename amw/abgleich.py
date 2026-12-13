@@ -494,6 +494,14 @@ def ansichten(con, pid, speicher=None, fehler=None):
         pc = a["/api/einstellungen"].get("pc") or {}
         pc["vorrang"] = {k: v for k, v in (pc.get("vorrang") or {}).items() if k == eigen}
         pc["vorrang_projekte"] = [eigen]
+        sk = a["/api/einstellungen"].get("skills")      # A2878 (F5627): Skills online nur mit dem eigenen Projekt – keine fremden
+        if isinstance(sk, dict):                        # Namen oder ids, auch nicht in den Projekten eines Skills oder im Grund
+            sk["projekte"] = [x for x in sk.get("projekte") or [] if x.get("id") == pid]
+            for skill in sk.get("sammlung") or []:
+                skill["projekte"] = [x for x in skill.get("projekte") or [] if x == pid]
+                for f in skill.get("fassungen") or []:
+                    if f.get("grund_projekt") not in (None, pid):
+                        f["grund"], f["grund_projekt"] = None, None
     for t in a.get("/api/themen") or []:
         weg = f"/api/thema?id={t['id']}"
         x = _sicher(fehler, weg, workbench.daten_thema, con, pid, t["id"])

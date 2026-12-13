@@ -52,9 +52,11 @@ class NurMensch(PermissionError):
     """Holen und die Quellen-Liste ändern darf nur der Mensch im eigenen Terminal – nicht aus einer Agenten-Sitzung."""
 
 
-def nur_mensch(was):
-    """Wirft NurMensch, wenn der Aufruf aus einer Agenten-Sitzung kommt (AMW_AGENT, CLAUDECODE …) – auch für den Lead."""
-    if rechte.aus_agenten_sitzung("cli"):                 # dieselbe Prüfung wie die Nur-Mensch-Befehle der Befehlszeile (A2301)
+def nur_mensch(was, *, am_pc=False):
+    """Wirft NurMensch, wenn der Aufruf aus einer Agenten-Sitzung kommt (AMW_AGENT, CLAUDECODE …) – auch für den Lead.
+    am_pc=True setzt NUR der POST-Weg der Workbench hinter workbench_zugang (Rechner + Schlüssel): dort klickt der Mensch am PC,
+    auch wenn der Dienst die Umgebung einer Agenten-Sitzung geerbt hat (A2878, F5626). Nie in der Befehlszeile."""
+    if not am_pc and rechte.aus_agenten_sitzung("cli"):                 # dieselbe Prüfung wie die Nur-Mensch-Befehle der Befehlszeile (A2301)
         wer = os.environ.get("AMW_AGENT")
         raise NurMensch(f"{was}: nur der Mensch im eigenen Terminal – nicht aus einer Agenten-Sitzung"
                         f" ({'AMW_AGENT=' + wer if wer else 'Claude-Sitzung'})")
@@ -121,10 +123,10 @@ def laden(datei=None):
     return [q for q in liste if isinstance(q, str) and q.strip()]
 
 
-def speichern(quellen, datei=None):
+def speichern(quellen, datei=None, *, am_pc=False):
     """Quellen prüfen, doppelte entfernen und speichern → die gespeicherte Liste. ValueError, wenn eine Quelle ungültig ist.
-    NurMensch aus einer Agenten-Sitzung."""
-    nur_mensch("Quellen-Liste ändern")
+    NurMensch aus einer Agenten-Sitzung (außer am_pc, siehe nur_mensch)."""
+    nur_mensch("Quellen-Liste ändern", am_pc=am_pc)
     aus = []
     for q in quellen:
         q = quelle_pruefen(q)
@@ -154,14 +156,14 @@ def in_liste(quelle, datei=None):
     raise NichtInListe(f"Quelle nicht in der Quellen-Liste: {q} – erst eintragen: python -m amw.skill_quellen dazu {q}")
 
 
-def dazu(quelle, datei=None):
+def dazu(quelle, datei=None, *, am_pc=False):
     """Eine Quelle an die Liste hängen (nur der Mensch) → die gespeicherte Liste."""
-    return speichern([*laden(datei), quelle], datei)
+    return speichern([*laden(datei), quelle], datei, am_pc=am_pc)
 
 
-def weg(quelle, datei=None):
+def weg(quelle, datei=None, *, am_pc=False):
     """Eine Quelle aus der Liste nehmen (nur der Mensch) → die gespeicherte Liste. ValueError, wenn sie nicht drinsteht."""
-    nur_mensch("Quellen-Liste ändern")
+    nur_mensch("Quellen-Liste ändern", am_pc=am_pc)
     alt = laden(datei)
     try:
         q = quelle_pruefen(quelle)
@@ -170,7 +172,7 @@ def weg(quelle, datei=None):
     rest = [x for x in alt if not _gleich_roh(q, x)]
     if len(rest) == len(alt):
         raise ValueError(f"steht nicht in der Quellen-Liste: {q}")
-    return speichern(rest, datei)
+    return speichern(rest, datei, am_pc=am_pc)
 
 
 def _gleich_roh(q, x):
@@ -219,11 +221,11 @@ def _git(args, frist=FRIST_S):
         raise BezugFehler(f"git {args[0] if args else ''}: {e}") from None
 
 
-def holen(quelle, einstellung=None, ablage=None, ziel=None):
+def holen(quelle, einstellung=None, ablage=None, ziel=None, *, am_pc=False):
     """Quelle per git clone in einen eigenen, leeren Ordner holen → Bezug. Nur vom Befehl `holen` aufrufen.
     NurMensch aus einer Agenten-Sitzung; NichtInListe, wenn die Quelle nicht in der Quellen-Liste steht; FileExistsError, wenn ziel
     schon Inhalt hat."""
-    nur_mensch("Skills holen")                          # zuerst: nur auf Befehl des Menschen (KR23, Lead 12.12.)
+    nur_mensch("Skills holen", am_pc=am_pc)             # zuerst: nur auf Befehl des Menschen (KR23, Lead 12.12.)
     q = in_liste(quelle, einstellung)                   # dann: ohne Eintrag geschieht nichts
     if ziel is None:
         ziel = _neuer_ordner(ablage or _ablage(), q)
@@ -398,9 +400,9 @@ def katalog_lesen(ordner, herkunft):
     return k
 
 
-def katalog_holen(quelle, einstellung=None, ablage=None):
-    """Holen und lesen → Katalog. Nur vom Befehl `holen` aufrufen."""
-    b = holen(quelle, einstellung=einstellung, ablage=ablage)
+def katalog_holen(quelle, einstellung=None, ablage=None, *, am_pc=False):
+    """Holen und lesen → Katalog. Nur vom Befehl `holen` oder vom Knopf „Katalog holen“ der Workbench (am_pc) aufrufen."""
+    b = holen(quelle, einstellung=einstellung, ablage=ablage, am_pc=am_pc)
     return katalog_lesen(b.ordner, {"quelle": b.quelle, "stand": b.stand})
 
 
