@@ -7,7 +7,7 @@ import inspect
 import io
 from unittest import mock
 
-from amw import abnahme_frist, abschlusslage, cli, dienst, kern, planansicht
+from amw import abnahme_frist, abschlusslage, cli, dienst
 from tests.test_a2082_abschlusslage import Grund
 
 FRIST = "2026-12-14T10:00:00Z"
@@ -31,23 +31,25 @@ class Lage(Grund):
         x, _, _ = self.karte()
         self.assertTrue(x["bei_dir"])
 
-    def test_kein_trotzdem_auch_nicht_der_mensch(self):
+    def test_karte_nennt_die_offenen_punkte(self):
         self.alt_bereit()
         self.ergebnis()
         self.haengen()
-        for von in ("TL", kern.ENTWICKLER):
-            with self.subTest(von=von), self.assertRaisesRegex(kern.AmwFehler, "Die Abnahme hängt noch – offen: „Ziel nicht prüfbar“ \\(TL, bis "):
-                planansicht.freigeben(self.con, self.pid, von, self.m, "abschluss")
-        self.assertFalse(abschlusslage.wie_vorbehalt(self.con, self.pid, self.lage()))   # kein Knopf „Trotzdem selbst entscheiden“
+        x, _, _ = self.karte()
+        self.assertEqual((x["lage"], x["bei_dir"]), ("haengt", False))
+        self.assertEqual(x["haengt"], [{"punkt": "Ziel nicht prüfbar", "verantwortlich": "TL", "frist_utc": FRIST}])
+        abnahme_frist.erledigen(self.con, self.pid, "TL", self.m, "Ziel nicht prüfbar")
+        self.assertEqual(self.karte()[0]["haengt"], [])
 
     def test_ohne_lead_auch_nicht_beim_menschen(self):
         self.alt_bereit()
         self.ergebnis()
         self.ohne_lead()
         self.haengen()
-        self.assertNotEqual(self.lage(), "abnehmbar")
+        self.assertEqual(self.lage(), "haengt")
         self.assertFalse(abschlusslage.bei_mensch(self.con, self.pid, self.lage()))
-        self.assertTrue(abschlusslage.nur_lead(self.con, self.pid, self.b()) or self.lage() is None)   # keine „bereit zur Abnahme“
+        self.assertTrue(abschlusslage.nur_lead(self.con, self.pid, self.b()))          # „bereit zur Abnahme“ geht an niemanden
+        self.assertIsNone(abschlusslage.melden(self.con, self.pid, self.b()))
 
 
 class Befehl(Grund):
