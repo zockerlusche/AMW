@@ -34,6 +34,7 @@ class LeerlaufAgentEinmal(unittest.TestCase):
                                         schluessel_datei="x.key", ereignis="frei", ereignis_utc=utc(self.jetzt - 12 * 60))
             self.bogen = db.einfuegen(self.con, "bogen", projekt_id=self.pid, nr=7, titel="Stufe 1", status="aktiv", angelegt_von="TL",
                                       angelegt_utc=db.jetzt())
+            self.con.execute("DROP TRIGGER aufgabe_geaendert")   # nur im Test: die Zeit der Zuteilung steht fest, nicht die Uhrzeit
 
     def aufgabe(self, titel, p=False, zeit=None):
         """Wartende Aufgabe von CC2 ohne Grund im aktiven Meilenstein; p: ein p-Paket (rechnet der Arbeiter der AMW)."""

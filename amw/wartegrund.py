@@ -24,6 +24,9 @@ LEER_MIN = 10             # A1884: so lange frei OHNE Arbeit, dann ein Weckruf a
 LEER_FREI_ZEIGEN = 8      # so viele freie Aufgaben der aktiven Meilensteine nennt dieser Weckruf
 ENTWICKLER_ZEILE_H = 6    # wartet alles auf den Entwickler: höchstens so oft eine Zeile an den Lead
 ARBEIT_ZEIGEN = 3         # so viele freie Aufgaben nennt der Weckruf
+LEERLAUF_AGENT = "leerlauf_agent"         # A2990: plan_ereignis „<Agent>:<Liste>“ – für dieselbe Liste weckt die AMW nur einmal
+LEERLAUF_ENDSTAND = "leerlauf_endstand"   # A2990: plan_ereignis „<Agent>:<Nachricht>“ – Endstand mit Arbeit einmal an den Lead
+ENDSTAND = re.compile(r"\s*(endstand|fertig)\b", re.I)   # A2990: so beginnt die Schlussmeldung eines Agenten
 
 ERLEDIGT_TEXT = {"frage": "beantwortet", "aufgabe": "abgeschlossen", "lauf": "zu Ende"}
 SORTEN = ("wartet_pruefung", "wartet_stapel", "wartet_lauf", "wartet_antwort", "wartet_paket")
@@ -633,14 +636,19 @@ def _melden(con, pid, a, durch):
 
 def freie_arbeit(con, pid, kennung):
     """Aufgaben, an denen der Agent arbeiten kann: läuft, oder wartet/blockiert ohne offenen Grund, ohne Freitext,
-    ohne offenen Vorgänger, nicht geparkt."""
-    from . import planung
-    aus = []
-    for a in con.execute("SELECT * FROM aufgabe WHERE projekt_id = ? AND agent = ? AND einstufung = 'aktiv'"
-                         " AND status IN ('wartet', 'laeuft', 'blockiert') ORDER BY rang, id", (pid, kennung)):
-        if a["status"] != "laeuft" and (offene(con, a["id"]) or (a["wartet_auf"] or "").strip()
-                                       or planung.offene_vorgaenger(con, a["id"])):
-            continue
+    ohne offenen Vorgänger, nicht geparkt. A2990: nur Startbares wie verteilen.kandidaten – kein p-Paket (das rechnet der Arbeiter
+    der AMW, nie der Agent; A1892) und keines hinter einem Stopp-Haltepunkt."""
+    from . import planung, verteilen
+    aus, halt = [], None
+    for a in con.execute("SELECT a.* FROM aufgabe a LEFT JOIN paket k ON k.aufgabe_id = a.id WHERE a.projekt_id = ? AND a.agent = ?"
+                         " AND a.einstufung = 'aktiv' AND a.status IN ('wartet', 'laeuft', 'blockiert')"
+                         " AND coalesce(k.art, 'agent') != 'p' ORDER BY a.rang, a.id", (pid, kennung)):
+        if a["status"] != "laeuft":
+            if offene(con, a["id"]) or (a["wartet_auf"] or "").strip() or planung.offene_vorgaenger(con, a["id"]):
+                continue
+            halt = verteilen.haltepunkt_gruende(con, pid) if halt is None else halt
+            if verteilen._haelt(halt, a["id"], "start"):
+                continue
         aus.append(a)
     from . import reihenfolge                             # A2669: dieselbe Auswahl, die Ablauf-Ordnung gilt auch hier
     return reihenfolge.nachziehen(con, pid, aus)
@@ -805,6 +813,36 @@ def _leer_weckruf(con, pid, lead, leere):
     return f"Lead {lead}: {kurz}"
 
 
+def _endstand(con, pid, kennung):
+    """A2990: Die letzte eigene Nachricht des Agenten ist ein Endstand („Endstand …“, „Fertig …“), und seither wurde ihm nichts
+    zugeteilt und er hat nichts gestartet (keine seiner Aufgaben geändert) – die Nachricht, sonst None."""
+    n = con.execute("SELECT id, kurz, zeit_utc FROM nachricht WHERE projekt_id = ? AND von = ? ORDER BY id DESC LIMIT 1",
+                    (pid, kennung)).fetchone()
+    if not n or not ENDSTAND.match(n["kurz"] or ""):
+        return None
+    if con.execute("SELECT 1 FROM aufgabe WHERE projekt_id = ? AND agent = ? AND geaendert_utc > ? LIMIT 1",
+                   (pid, kennung, n["zeit_utc"])).fetchone():
+        return None
+    return n
+
+
+def _endstand_melden(con, pid, lead, k, n, arbeit):
+    """A2990: einmal je Endstand an den Lead (wie leer_lead) – der Agent selbst wird dafür nicht geweckt."""
+    signatur = f"{k}:{n['id']}"
+    if not lead or con.execute("SELECT 1 FROM plan_ereignis WHERE projekt_id = ? AND art = ? AND text = ?",
+                               (pid, LEERLAUF_ENDSTAND, signatur)).fetchone():
+        return None
+    liste = "; ".join(f"A{a['id']} [{a['status']}] {a['titel'][:70]}" for a in arbeit[:ARBEIT_ZEIGEN])
+    with db.schreiben(con):
+        db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=LEERLAUF_ENDSTAND, text=signatur)
+        kern._posten(con, pid, "AMW", lead, "meldung", f"Leerlauf: {k} hat Endstand gemeldet, hat aber noch Arbeit – {liste}"[:140],
+                     f"{k} meldete {n['zeit_utc'][11:16]} UTC „{(n['kurz'] or '')[:120]}“; seither nichts zugeteilt und nichts "
+                     f"gestartet. Die AMW weckt {k} dafür nicht. Was fehlt: {k} die Aufgabe ausdrücklich geben "
+                     f"(amw posten --an {k} --aufgabe {arbeit[0]['id']} …) oder sie umhängen "
+                     f"(amw aufgabe aendern {arbeit[0]['id']} --agent …).", aufgabe_id=arbeit[0]["id"])
+    return f"Lead {lead}: {k} Endstand mit Arbeit (A{arbeit[0]['id']})"
+
+
 def leerlauf(con, jetzt=None):
     """Dienst-Runde: freie Sitzungen mit Arbeit wecken, „alles wartet auf den Entwickler“ höchstens alle 6 h an den Lead."""
     from . import herausnehmen
@@ -837,12 +875,21 @@ def leerlauf(con, jetzt=None):
             if arbeit:
                 if frei_min < LEERLAUF_MIN:
                     continue
-                if con.execute("SELECT 1 FROM nachricht n JOIN empfang e ON e.nachricht_id = n.id WHERE n.projekt_id = ?"
-                               " AND n.von = 'AMW' AND e.agent = ? AND n.kurz LIKE 'Leerlauf:%' AND n.zeit_utc >= ?",
-                               (pid, k, s["ereignis_utc"])).fetchone():
-                    continue                            # in dieser Ruhephase schon geweckt
+                n = _endstand(con, pid, k)
+                if n:                                   # A2990: Schluss gemeldet, nichts Neues – nicht wecken, einmal an den Lead
+                    e = _endstand_melden(con, pid, leer_an, k, n, arbeit)
+                    if e:
+                        ereignisse.append(e)
+                    continue
+                signatur = f"{k}:" + ",".join(f"{a['id']}/{a['status']}" for a in arbeit)
+                letzt = con.execute("SELECT text FROM plan_ereignis WHERE projekt_id = ? AND art = ? AND substr(text, 1, ?) = ?"
+                                    " ORDER BY id DESC LIMIT 1", (pid, LEERLAUF_AGENT, len(k) + 1, f"{k}:")).fetchone()
+                if letzt and letzt["text"] == signatur:
+                    continue                            # A2990: für dieselbe Liste schon geweckt – erst eine geänderte weckt wieder
                 liste = "; ".join(f"A{a['id']} [{a['status']}] {a['titel'][:70]}" for a in arbeit[:ARBEIT_ZEIGEN])
                 with db.schreiben(con):
+                    db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=LEERLAUF_AGENT,
+                                 text=signatur)
                     kern._posten(con, pid, "AMW", k, "meldung",
                                  f"Leerlauf: seit {int(frei_min)} min frei, Arbeit liegt vor – {liste}",
                                  text="Weiter mit der ersten – oder, wenn sie wirklich wartet: "
