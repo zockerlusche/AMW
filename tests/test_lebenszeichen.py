@@ -95,7 +95,18 @@ class OhneFesteFrist(unittest.TestCase):
         return rc, grund, time.monotonic() - t0
 
     def test_ausgabe_lebt_laeuft_bis_zum_ende(self):
-        rc, grund, dauer = self.rechnen("import time;[print(i, flush=True) or time.sleep(0.5) for i in range(8)]")
+        # A2978: unter Last brauchte schon der Start von Shell und Python länger als die Stille-Grenze im Zeitraffer (rc 124, „seit 0
+        # min still“) – die Stille zählt hier erst ab der ersten Ausgabe (der Befehl läuft), danach mit echter Uhr wie bisher
+        echt = laufdienst.still_seit
+
+        def still_seit(pfad, start):
+            try:
+                begonnen = os.path.getsize(pfad) > 0
+            except OSError:
+                begonnen = True
+            return echt(pfad, start) if begonnen else 0.0
+        with mock.patch.object(laufdienst, "still_seit", still_seit):
+            rc, grund, dauer = self.rechnen("import time;[print(i, flush=True) or time.sleep(0.25) for i in range(16)]")
         self.assertEqual((rc, grund), (0, None))
         self.assertGreater(dauer, 3)                                                     # länger als die Stille-Grenze, kein Abbruch
 
@@ -119,13 +130,24 @@ class OhneFesteFrist(unittest.TestCase):
 class FadenOhneSchlaf(unittest.TestCase):
     def test_ersetztes_time_sleep_laesst_den_faden_nicht_drehen(self):
         """A2393 (L5406): Der Lebenszeichen-Faden schlief mit time.sleep. Ersetzte ein Test time.sleep (test_umfrage), drehte er
-        ohne Pause und füllte die Aufrufliste des Ersatzes (18894 Aufrufe in 0,3 s) – wie die Wartemeldung in L1718."""
+        ohne Pause und füllte die Aufrufliste des Ersatzes (18894 Aufrufe in 0,3 s) – wie die Wartemeldung in L1718.
+        A2978 (a2952_suite4: 68 != 0): gezählt werden nur Aufrufe aus dem Faden, den _Leben startet. Andere Fäden im Prozess (etwa
+        „stand-vorrechnen“, den workbench.starten in früheren Tests startet und der nie endet) schlafen beim Ersatz echt weiter."""
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as ordner:
+            vorher = set(threading.enumerate())
             leben = testlauf._Leben(os.path.join(ordner, "leben.txt"), os.path.join(ordner, "stand.txt"), 0.5)
             self.addCleanup(lambda: getattr(leben, "halt", None) and leben.halt.set())
-            with mock.patch.object(time, "sleep") as schlaf:
+            eigene = set(threading.enumerate()) - vorher
+            self.assertTrue(eigene)                               # der Faden des Lebenszeichens läuft
+            echt, aufrufe = time.sleep, []
+
+            def schlaf(*a, **k):
+                if threading.current_thread() in eigene:
+                    aufrufe.append(a)
+                return echt(*a, **k)                              # ohne Drehen – auch der eigene Faden fiele schon auf
+            with mock.patch.object(time, "sleep", schlaf):
                 threading.Event().wait(0.3)
-            self.assertEqual(schlaf.call_count, 0)
+            self.assertEqual(aufrufe, [])
 
 
 if __name__ == "__main__":

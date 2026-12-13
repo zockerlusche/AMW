@@ -13,6 +13,7 @@ import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im 
 import json
 import os
 import sqlite3
+import threading
 import unittest
 from unittest import mock
 
@@ -39,8 +40,25 @@ def statistik_nur_im_stand(test, aus_stand, frisch):
     return ohne(aus_stand), ohne(frisch)
 
 
+def takt_anhalten(test):
+    """A2978 (L8844): workbench.starten (viele Tests im Gesamtlauf) startet den Faden „stand-vorrechnen“ – er endet nie und rechnet je
+    Sekunde die zuletzt abgerufenen Ansichten über AMW_DB, also auf der Datenbank des gerade laufenden Tests. Hält er dabei das Schloss
+    einer Ansicht, liest die Runde des Tests einen veralteten Eintrag (nachholen) und zählt seine Rechnungen mit – rot nur im Gesamtlauf.
+    Für die Dauer des Tests rechnet der Takt nichts; läuft er gerade, wartet der Test auf seinen nächsten Aufruf (Ende der Runde) statt
+    einer festen Zeit, dazu auf Rechnungen im Hintergrund aus früheren Tests."""
+    faden = getattr(stand, "_vorrechnen_faden", None)
+    runde_zu_ende = threading.Event()
+    p = mock.patch.object(stand, "vorrechnen_runde", lambda: runde_zu_ende.set() or 0)
+    p.start()
+    test.addCleanup(p.stop)
+    if faden is not None and faden.is_alive():
+        runde_zu_ende.wait(10)
+    stand.hintergrund_warten()
+
+
 class Fall(Grund):
     def setUp(self):
+        takt_anhalten(self)                                                   # vor Grund.setUp: weiter rechnet er erst nach stand.leeren
         super().setUp()
         abgleich.online_leeren()
         self.addCleanup(abgleich.online_leeren)

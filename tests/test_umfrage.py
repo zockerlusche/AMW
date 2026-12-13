@@ -787,15 +787,23 @@ class Wartemeldung(unittest.TestCase):
 
     def test_ersetztes_time_sleep_laesst_den_faden_nicht_drehen(self):
         """L1718 (14.11.): ein Test ersetzte time.sleep, der Faden drehte ohne Pause und füllte die Aufrufliste des Ersatzes –
-        der Gesamtlauf wuchs über 4 GB. Je Strom startet außerdem nur ein Faden, auch wenn cli.main hundertfach läuft."""
+        der Gesamtlauf wuchs über 4 GB. Je Strom startet außerdem nur ein Faden, auch wenn cli.main hundertfach läuft.
+        A2978 (L8844: 360 != 0): gezählt werden nur Aufrufe aus den Fäden der Wartemeldung. Andere Fäden im Prozess (etwa
+        „stand-vorrechnen“, den workbench.starten in früheren Tests startet und der nie endet) schlafen beim Ersatz echt weiter."""
         aus = io.StringIO()
         db.wartemeldung_an(aus, takt=0.05)
         vorher = sum(1 for f in threading.enumerate() if f.name == "amw-wartemeldung")
         db.wartemeldung_an(aus, takt=0.05)
         self.assertEqual(sum(1 for f in threading.enumerate() if f.name == "amw-wartemeldung"), vorher)
-        with mock.patch.object(time, "sleep") as schlaf:
+        echt, aufrufe = time.sleep, []
+
+        def schlaf(*a, **k):
+            if threading.current_thread().name == "amw-wartemeldung":
+                aufrufe.append(a)
+            return echt(*a, **k)                                  # ohne Drehen – auch ein Faden der Wartemeldung fiele schon auf
+        with mock.patch.object(time, "sleep", schlaf):
             threading.Event().wait(0.3)
-        self.assertEqual(schlaf.call_count, 0)
+        self.assertEqual(aufrufe, [])
 
     def test_belegt_gibt_klare_meldung(self):
         with mock.patch.object(cli, "parser") as p:
