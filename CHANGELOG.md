@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.251.1 – 13.12.2026 · Paket 2931: Thema abgelöst oder zurückgezogen (thema.status,
+- **Verbessert:** Paket 2931: Thema abgelöst oder zurückgezogen (thema.status, Schema 44)
+
 ## 1.251.0 – 13.12.2026 · Paket 2925: Statuswert zurueckgestellt für Meilensteine
 - **Neu:** Paket 2925: Statuswert zurueckgestellt für Meilensteine
 
