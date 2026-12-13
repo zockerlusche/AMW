@@ -16,6 +16,7 @@ header::before { content: ""; position: absolute; left: 0; right: 0; top: 0; hei
 .kopf-k { background: none; border: 1px solid var(--linie2); color: var(--tinte); border-radius: 3px; padding: 5px 10px; font: 600 11.5px var(--titel);
   letter-spacing: .08em; text-transform: uppercase; cursor: pointer; white-space: nowrap; }
 .kopf-k:hover { border-color: var(--leise); }
+.kopf-k.an { border-color: var(--bernstein); color: var(--bernstein); }     /* A2989: Pause steht – der Schalter hebt sie auf */
 .signale { display: flex; gap: 8px; align-items: center; flex: 0 1 auto; min-width: 0; overflow: hidden; }   /* ganze Wörter statt Kürzel: eine Zeile, die Suche gibt Platz ab */
 .signal { display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px; border: 1px solid var(--linie);
   border-radius: 3px; font: 12.5px var(--text); color: var(--leise); background: var(--flaeche); white-space: nowrap; flex: none; }

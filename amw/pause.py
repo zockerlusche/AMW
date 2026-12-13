@@ -92,6 +92,35 @@ def an(con, pid, von, bis=None, grund=None, haltepunkt=None) -> dict:
     return {"an": True, "bis": bis, "halt": sid}
 
 
+def an_alle(con, von, bis=None, grund=None) -> dict:
+    """A2989 (Marcel 13.12. 19:25): die Pause in allen Projekten – nur ausdrücklich und nur der Mensch. Je Projekt die Pause von Hand mit
+    eigenem Ereignis (kein PC-weiter Weg); ein Projekt, das schon pausiert, bleibt, wie es ist. Rückgabe {"projekte": [ids], "schon": [ids]}."""
+    from . import rechte
+    if not rechte.ist_mensch(von):
+        raise kern.AmwFehler("Die Pause in allen Projekten schaltet nur der Mensch – sonst „amw pause an“ für das eigene Projekt")
+    neu, schon = [], []
+    for (pid,) in con.execute("SELECT id FROM projekt ORDER BY id").fetchall():
+        if _letzte(con, pid):
+            schon.append(pid)
+            continue
+        an(con, pid, von, bis, grund)
+        neu.append(pid)
+    return {"an": True, "bis": bis, "projekte": neu, "schon": schon}
+
+
+def aus_alle(con, von) -> dict:
+    """A2989: die Pause in allen Projekten aufheben, in denen eine steht – nur der Mensch. Rückgabe {"projekte": [ids]}."""
+    from . import rechte
+    if not rechte.ist_mensch(von):
+        raise kern.AmwFehler("Die Pause in allen Projekten hebt nur der Mensch auf")
+    aus_ = []
+    for (pid,) in con.execute("SELECT id FROM projekt ORDER BY id").fetchall():
+        if _letzte(con, pid):
+            aus(con, pid, von)
+            aus_.append(pid)
+    return {"an": False, "projekte": aus_}
+
+
 def aus(con, pid, von, durch=None):
     """Pause aufheben: Halt weg (alle bekommen „weiter“). Lead oder Mensch; die AMW selbst nach dem Ende. A2989: Ausfall und Fehlserie
     gelten für den PC und bleiben – die hebt `amw waechter weiter` auf."""

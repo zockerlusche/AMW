@@ -2942,7 +2942,6 @@
   "lst_laeuft": "Running",
   "lst_pausiert": "Paused",
   "lst_pausieren": "pause",
-  "lst_fortsetzen": "Resume",
   "lst_weiter": "resume",
   "lst_pause_h": "Stop all agents: they finish their step and start nothing new",
   "lst_weiter_h": "Lift the stop – the agents carry on",
@@ -3997,5 +3996,10 @@
   "pjw_k_abloesen_frage": "Supersede {t} {x}? Milestones and work steps that hang only on this topic and are not done will be discarded.",
   "pjw_k_zurueckziehen_frage": "Withdraw {t} {x}? Milestones and work steps that hang only on this topic and are not done will be discarded.",
   "pjw_k_ok_abloesen": "Superseded",
-  "pjw_k_ok_zurueckziehen": "Withdrawn"
+  "pjw_k_ok_zurueckziehen": "Withdrawn",
+  "lst_pause_aus": "Pause off",
+  "lst_pause_weiter": "Continue",
+  "egr_pa_alle": "In all projects",
+  "egr_pa_alle_h": "Sets the pause in every project, not just this one.",
+  "egr_pa_ok_alle": "Paused in {n} projects"
 }

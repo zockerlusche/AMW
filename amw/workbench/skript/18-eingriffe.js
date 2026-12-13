@@ -110,6 +110,10 @@ function pauseDialog() {
     el("div", { class: "aktionen" }, el("button", { class: "knopf haupt", type: "button", "data-eg": "pause-an", onclick: () => {
         if (!grund.value.trim()) { toast(t("egr_grund_fehlt"), true); grund.focus(); return; }
         egTun("/api/pause", { an: true, grund: grund.value.trim(), bis: bis.value.trim() || null }, r => r.bis ? t("egr_pa_ok_bis", { x: zeit(r.bis) }) : t("egr_pa_ok"), () => hg.remove()); } }, t("egr_pa_setzen")),
+      /* A2989 (Marcel 13.12. 19:25): in allen Projekten nur ausdrücklich – ein eigener Knopf, nur der Mensch (die Workbench ist er) */
+      el("button", { class: "knopf", type: "button", "data-eg": "pause-alle", title: t("egr_pa_alle_h"), onclick: () => {
+        if (!grund.value.trim()) { toast(t("egr_grund_fehlt"), true); grund.focus(); return; }
+        egTun("/api/pause", { an: true, alle: true, grund: grund.value.trim(), bis: bis.value.trim() || null }, r => t("egr_pa_ok_alle", { n: r.projekte.length }), () => hg.remove()); } }, t("egr_pa_alle")),
       el("button", { class: "knopf", type: "button", onclick: () => hg.remove() }, t("abbrechen"))));
   grund.focus();
   return hg;

@@ -1816,6 +1816,11 @@ def cmd_pause(a, con):
             print(f"  L{x['lauf']:<13} {x['zustand']} – {x['beschreibung'][:60]}")
         return
     rechte.kein_mensch_aus_sitzung(_von(a), KANAL.get(), f"pause {a.aktion}")
+    if a.alle:                                       # A2989: alle Projekte – nur der Mensch, ausdrücklich
+        r = pause.an_alle(con, _von(a), pause.bis_aus(a.bis), a.grund) if a.aktion == "an" else pause.aus_alle(con, _von(a))
+        print(f"Pause {'an' if a.aktion == 'an' else 'aus'} in {len(r['projekte'])} Projekt(en)"
+              + (f" · schon pausiert: {len(r['schon'])}" if r.get("schon") else ""))
+        return
     if a.aktion == "an":
         r = pause.an(con, pid, _von(a), pause.bis_aus(a.bis), a.grund)
         print("Pause an – Halt für alle, keine neuen Headless-Pakete und Läufe" + (f", bis {_zeit(r['bis'])}" if r["bis"] else "")
@@ -4642,8 +4647,10 @@ def parser():
                                                      " erscheint als Variante zum Anklicken, auch online")
     x.set_defaults(f=cmd_frage)
 
-    x = s.add_parser("pause", help="Pause für alles (A2042): an [--bis HH:MM|2h|90min] [--grund …] | aus | zeige (Rückmeldung je Agent)")
+    x = s.add_parser("pause", help="Pause für alles im Projekt (A2042): an [--bis HH:MM|2h|90min] [--grund …] | aus | zeige (Rückmeldung je"
+                                   " Agent) · --alle: in allen Projekten (nur der Mensch)")
     x.add_argument("aktion", choices=["an", "aus", "zeige"])
+    x.add_argument("--alle", action="store_true", help="an/aus: in allen Projekten – nur der Mensch (A2989)")
     x.add_argument("--bis", help="an: Ende – HH:MM (heute, sonst morgen), 2h oder 90min; ohne: bis „amw pause aus“")
     x.add_argument("--grund")
     x.set_defaults(f=cmd_pause)

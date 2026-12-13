@@ -2942,7 +2942,6 @@
   "lst_laeuft": "Läuft",
   "lst_pausiert": "Pausiert",
   "lst_pausieren": "pausieren",
-  "lst_fortsetzen": "Fortsetzen",
   "lst_weiter": "weiter",
   "lst_pause_h": "Alle Agenten anhalten: sie beenden ihren Schritt und fangen nichts Neues an",
   "lst_weiter_h": "Den Halt aufheben – die Agenten arbeiten weiter",
@@ -3997,5 +3996,10 @@
   "pjw_k_abloesen_frage": "{t} {x} ablösen? Meilensteine und Arbeitsgänge, die nur an diesem Thema hängen und nicht fertig sind, werden verworfen.",
   "pjw_k_zurueckziehen_frage": "{t} {x} zurückziehen? Meilensteine und Arbeitsgänge, die nur an diesem Thema hängen und nicht fertig sind, werden verworfen.",
   "pjw_k_ok_abloesen": "Abgelöst",
-  "pjw_k_ok_zurueckziehen": "Zurückgezogen"
+  "pjw_k_ok_zurueckziehen": "Zurückgezogen",
+  "lst_pause_aus": "Pause aus",
+  "lst_pause_weiter": "Weiter",
+  "egr_pa_alle": "In allen Projekten",
+  "egr_pa_alle_h": "Setzt die Pause in jedem Projekt, nicht nur in diesem.",
+  "egr_pa_ok_alle": "Pause in {n} Projekten gesetzt"
 }

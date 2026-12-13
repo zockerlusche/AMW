@@ -501,6 +501,13 @@ def _ausfuehren(con, pid, weg, daten, kanal="seite", speicher=None):
     if weg == "/api/pause":                          # A2042: Pause für alles – an (mit Ende) oder aus; wie Halt: PC oder Online-Seite
         from . import pause
         try:
+            if daten.get("weiter"):                  # A2989 (TL #48773): Ausfall/Fehlserie aufheben – der Schalter „Weiter“, nur der Mensch
+                from . import waechter
+                waechter.weiter(con, pid, kern.ENTWICKLER)
+                return {"weiter": True}
+            if daten.get("alle"):                    # A2989: in allen Projekten – eigener Knopf, nur der Mensch
+                return (pause.an_alle(con, kern.ENTWICKLER, pause.bis_aus(daten.get("bis")), daten.get("grund")) if daten.get("an")
+                        else pause.aus_alle(con, kern.ENTWICKLER))
             if daten.get("an"):
                 return pause.an(con, pid, kern.ENTWICKLER, pause.bis_aus(daten.get("bis")), daten.get("grund"))
             return pause.aus(con, pid, kern.ENTWICKLER)

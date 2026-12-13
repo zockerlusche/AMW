@@ -22,8 +22,14 @@ async function kopfLaden() {
     const sp = d.speicher.frei;
     /* A2433 Punkt 4 (B2991): was rechnerweit wirkt, steht in der Kopfleiste neben der Projektauswahl, auf allen Seiten – Pausieren (Pause
        für alles) und Bildschirm; die Notbremse (je Projekt) bleibt im Leitstand-Kopf. Online steuert man nicht. */
+    /* A2989 (Marcel 13.12. 19:27: „es gibt kein Button/Schalter wo ich Pause deaktivieren kann“): „Pausieren“ ist der Schalter der Pause
+       dieses Projekts – steht sie, heißt er „Pause aus“ (/api/pause aus, auch mit ihrem Halt); bei Ausfall oder Fehlserie (gelten für den PC)
+       „Weiter“ (waechter.weiter, Grund im Tooltip; TL #48773). Ein Knopf, je nach Lage beschriftet. */
+    const pa = d.pause;
     $("#kopf-knoepfe").replaceChildren(...(API ? [] : [
-      el("button", { type: "button", class: "kopf-k", "data-kopf": "pause", onclick: () => pauseDialog() }, t("lst_k_pausieren")),
+      el("button", { type: "button", class: "kopf-k" + (pa ? " an" : ""), "data-kopf": "pause", title: pa?.lage === "pc" ? pa.grund || "" : t("lst_pause_h"),
+        onclick: () => !pa ? pauseDialog() : egTun("/api/pause", pa.lage === "hand" ? { an: false } : { weiter: true }, () => t("egr_pa_aus_ok"), kopfAktualisieren) },
+        t(!pa ? "lst_k_pausieren" : pa.lage === "hand" ? "lst_pause_aus" : "lst_pause_weiter")),
       el("button", { type: "button", class: "kopf-k", "data-kopf": "schirm", onclick: () => schirmDialog() }, t(d.schirm?.frei ? "lst_k_schirm_zu" : "lst_k_schirm_frei"))]));
     $("#signale").replaceChildren(...[
       d.online ? (d.online.pc_frisch && !d.online.briefkasten ? null : el("span", { class: "signal" }, el("span", { class: "punkt " + (d.online.pc_frisch ? "gruen" : "bernstein") }),

@@ -662,10 +662,12 @@ def _start_jetzt(con, pid):
     """A2154: was /api/start bei jedem Abruf frisch liest (Zeitklasse „abruf“, ohne Rechnung): Version, Einstellungen, Kontingent
     (eigener 60-s-Merker), Zustand des Dienstes, Arbeitsspeicher, Uhr."""
     from . import __version__
-    from . import einstellungen as _e
+    from . import einstellungen as _e, waechter
     gesund = herzschlag.gesundheit()
     frei, gesamt = speicher_frei_gb()
+    p = waechter.pause_fuer(con, pid)                # A2989: der Schalter in der Kopfleiste – Pause dieses Projekts (hand) oder des PCs (pc)
     return {"version": __version__, "sprache_vorgabe": sprache_vorgabe(), "heimnetz": _e.wert("heimnetz") or None,
+            "pause": {"lage": "hand" if p.get("art") == "hand" else "pc", "grund": p.get("grund"), "bis": p.get("bis")} if p else None,
             "token": _token_lage(con), "dienst_rot": [g["teil"] for g in gesund["teile"] if g["zustand"] == "rot"],
             "speicher": {"frei": frei, "gesamt": gesamt}, "zeit": db.jetzt()}
 
