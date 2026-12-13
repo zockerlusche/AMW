@@ -75,54 +75,66 @@ class Regel(Grund):
 
 
 class Seite(Rundgang):
-    """Kein zweiter Weg: solange der Halt der Pause steht, hebt das Band „Angehalten“ mit seinem „Fortsetzen“ (/api/weiter, beendet die
-    Pause mit, A2221) sie auf. Der Knopf neben „Pause“ fehlte genau dann, wenn der Halt weg ist, die Pause aber bleibt (so Marcels
-    Pause vom 10.12.: das Selbst-Weiter beim Wochenlimit hob die Sperren auf, die Pause blieb – #46573 Punkt 2/3)."""
+    """A2989 (Marcel 13.12. 19:27: „es gibt kein Button/Schalter wo ich Pause deaktivieren kann“): der Knopf „Pausieren“ in der Kopfleiste
+    (A2433, auf allen Seiten, PC und Handy) öffnete immer nur den Dialog zum Setzen. Jetzt ist er der Schalter für die Pause dieses
+    Projekts: „Pause aus“, solange sie steht (auch mit ihrem Halt), sonst „Pausieren“ mit dem vorhandenen Dialog; bei Ausfall oder
+    Fehlserie „Weiter“ (waechter.weiter, Grund im Tooltip; TL #48773). Ein Schalter, je nach Lage beschriftet – er ersetzt den Knopf
+    „Fortsetzen“ neben dem Wort „Pause“ (KR28); im Leitstand-Kopf bleibt nur die Notbremse."""
+    KNOPF = "document.querySelector('#kopf-knoepfe [data-kopf=pause]')"
 
     def setUp(self):
         super().setUp()
         self.addCleanup(waechter._setzen, pause=None)      # der Wächter-Zustand gilt je Testprozess (abschotten) – nichts für spätere Tests stehen lassen
 
-    def halt_weg(self):
-        with db.schreiben(self.con):
-            self.con.execute("UPDATE sperre SET aufgehoben_utc = ? WHERE projekt_id = ? AND art = 'halt' AND aufgehoben_utc IS NULL",
-                             (db.jetzt(), self.pid))
+    def schalter(self, erwartet):
+        self.warten(f"{self.KNOPF} && {self.KNOPF}.textContent === {erwartet!r}")
+        return self.tab.js(f"{self.KNOPF}.textContent")
 
-    def test_fortsetzen_neben_pause_wenn_kein_halt_mehr_steht(self):
+    def bis(self, bedingung):
+        import time
+        for _ in range(80):
+            if bedingung():
+                return True
+            time.sleep(0.1)
+        return False
+
+    def test_pause_aus_mit_halt_am_pc_und_handy(self):
         pause.an(self.con, self.pid, kern.ENTWICKLER, grund="Tokens verbraucht")
-        self.halt_weg()
         for g in ("pc", "handy"):
             self.groesse(g)
-            self.oeffnen("start", "document.querySelector('.ls-wort[data-zustand=pause]') || document.querySelector('.ls-wort')")
-            self.warten("document.querySelector('.ls-fortsetzen')")
-            self.assertEqual(self.tab.js("document.querySelector('.ls-fortsetzen').textContent"), "Fortsetzen", g)
+            self.oeffnen("start", "document.querySelector('.ls-kopf')")
+            self.assertEqual(self.schalter("Pause aus"), "Pause aus", g)
+            self.assertTrue(self.tab.js(f"{self.KNOPF}.getBoundingClientRect().width > 0"), g)              # sichtbar, auch am Handy
             self.warten("document.querySelector('.ls-amw .ls-wort')")                                       # die AMW-Karte steht
-            self.assertEqual(self.tab.js("document.querySelectorAll('.ls-fortsetzen').length"), 1, g)       # P1845: ein Weg je Sache –
-            self.assertTrue(self.tab.js("!!document.querySelector('.ls-kopf .ls-fortsetzen')"), g)          # nur oben im Kopf
-            self.assertFalse(self.tab.js("!!document.querySelector('.ls-amw .ls-fortsetzen')"), g)
-        self.tab.js("document.querySelector('.ls-fortsetzen').click()")
-        for _ in range(50):
-            if pause._letzte(self.con, self.pid) is None:
-                break
-            import time
-            time.sleep(0.1)
-        self.assertIsNone(pause._letzte(self.con, self.pid))                              # über das vorhandene /api/pause aus
-        self.assertIsNone(waechter.zustand()["pause"])
+            self.assertFalse(self.tab.js("!!document.querySelector('.ls-fortsetzen')"), g)                  # KR28: der alte Knopf ist weg
+            self.assertEqual(self.tab.js("[...document.querySelectorAll('.ls-kopf .ls-knoepfe button')].map(b => b.textContent.trim().toLowerCase())"),
+                             ["notbremse"], g)                                                              # kein zweiter Knopf
+        self.tab.js(f"{self.KNOPF}.click()")
+        self.assertTrue(self.bis(lambda: pause._letzte(self.con, self.pid) is None))                      # über das vorhandene /api/pause aus
+        self.schalter("Pausieren")
 
-    def test_steht_der_halt_nur_das_band(self):
-        pause.an(self.con, self.pid, kern.ENTWICKLER, grund="Tokens verbraucht")
-        self.groesse("pc")
-        self.oeffnen("start", "document.querySelector('.band-halt')")
-        self.warten("document.querySelector('.ls-wort')")
-        self.assertTrue(self.tab.js("!!document.querySelector('.band-halt button')"))       # der vorhandene Weg
-        self.assertFalse(self.tab.js("!!document.querySelector('.ls-fortsetzen')"))         # kein zweiter
-
-    def test_bei_der_fehlserie_kein_knopf(self):
-        waechter.fehlserie_pause(self.con, self.pid)
+    def test_pausieren_oeffnet_den_dialog_mit_allen_projekten(self):
         self.groesse("pc")
         self.oeffnen("start", "document.querySelector('.ls-kopf')")
-        self.warten("document.querySelector('.ls-wort')")
-        self.assertFalse(self.tab.js("!!document.querySelector('.ls-fortsetzen')"))
+        self.schalter("Pausieren")
+        self.tab.js(f"{self.KNOPF}.click()")
+        self.warten("document.querySelector('[data-eg=pause-an]') && document.querySelector('[data-eg=pause-alle]')")
+        self.tab.js("document.querySelector('.dialog input').value = 'Mittag'; document.querySelector('[data-eg=pause-an]').click()")
+        self.assertTrue(self.bis(lambda: pause._letzte(self.con, self.pid) is not None))
+        self.assertEqual((pause._letzte(self.con, self.pid) or {}).get("grund"), "Mittag")
+        self.assertIsNone(waechter.zustand()["pause"])                                                     # nur dieses Projekt
+        self.schalter("Pause aus")
+
+    def test_bei_der_fehlserie_heisst_er_weiter_mit_grund(self):
+        waechter.fehlserie_pause(self.con, self.pid)
+        for g in ("handy", "pc"):
+            self.groesse(g)
+            self.oeffnen("start", "document.querySelector('.ls-kopf')")
+            self.schalter("Weiter")
+            self.assertIn("zweimal hintereinander", self.tab.js(f"{self.KNOPF}.title"), g)
+        self.tab.js(f"{self.KNOPF}.click()")
+        self.assertTrue(self.bis(lambda: waechter.zustand()["pause"] is None))
+        self.schalter("Pausieren")
 
 
 if __name__ == "__main__":

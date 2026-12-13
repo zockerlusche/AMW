@@ -110,10 +110,12 @@ class Eingriffe(Grund):
             self.tun("zurueckstellen", {"aufgabe": self.a})
 
     def test_pause_an_und_aus_mit_protokoll(self):
+        from amw import pause
         self.tun("pause", {"an": True})
-        self.assertTrue(waechter.zustand()["pause"])
-        self.tun("pause", {"an": False})
+        self.assertTrue(pause.aktuell(self.con, self.pid))                   # A2989: die Pause dieses Projekts, nicht des PCs
         self.assertIsNone(waechter.zustand()["pause"])
+        self.tun("pause", {"an": False})
+        self.assertIsNone(pause.aktuell(self.con, self.pid))
         self.assertEqual(self.ereignisse("paket_pause"), ["Pause an – keine neuen Starts", "Pause aufgehoben"])
 
     def test_pause_aus_wirkt_auch_nach_regel_9(self):
