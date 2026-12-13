@@ -667,22 +667,6 @@ def _bogen_pruefen(con, pid, a):
                          f"{liste}\nVorschlag: --bogen M{offen[0]['nr']}. Bewusst ohne Meilenstein: --ohne-bogen")
 
 
-def _thema_pruefen(con, pid, a):
-    """A1947 (Marcel W2458): eine neue Aufgabe nennt ihr Thema (--thema TH3) – oder bewusst keins (--ohne-thema-grund …, interne
-    Pflege). Ohne beides: mit thema_pflicht=an Abbruch (vor dem Anlegen), sonst ein Hinweis. Nur, wenn das Projekt Themen hat."""
-    if a.thema or getattr(a, "ohne_thema_grund", None) or not getattr(a, "titel", None):
-        if getattr(a, "ohne_thema_grund", None) is not None and not a.ohne_thema_grund.strip():
-            raise kern.AmwFehler("--ohne-thema-grund: bitte einen Grund (z. B. Aufräumen, Fehlerbehebung)")
-        return None
-    if not con.execute("SELECT 1 FROM thema WHERE projekt_id = ? LIMIT 1", (pid,)).fetchone():
-        return None
-    text = ("Zu welchem Thema gehört die Aufgabe? --thema TH… (amw thema liste) – bewusst ohne (interne Pflege, z. B. Aufräumen,"
-            " Fehlerbehebung): --ohne-thema-grund \"…\"")
-    if kern.projekt_wahl(con, pid, "thema_pflicht") == "an":
-        raise kern.AmwFehler(text + " – nichts angelegt (Projekt-Einstellung thema_pflicht=an)")
-    return "Hinweis: " + text + " – ohne Thema steht sie in der Planung unter „Paket ohne Thema“."
-
-
 def _ohne(a):
     return [int(x.strip().lstrip("Aa")) for x in (a.ohne_vorgaenger or "").split(",") if x.strip()]
 
@@ -1130,7 +1114,8 @@ def cmd_aufgabe(a, con):
         return
     if a.aktion == "neu":
         _bogen_pruefen(con, pid, a)
-        thema_hinweis = _thema_pruefen(con, pid, a)          # A1947: kein Paket ohne Thema
+        from . import sperre_thema                           # A2929 (vorher A1947): kein Paket am Thema vorbei
+        thema_hinweise = sperre_thema.aufgabe_neu(con, pid, _von(a), a.thema, a.ohne_thema_grund, a.ohne_bogen) if a.titel else []
         einstufung = _einstufung(a, _kurz_vorgabe(con, pid))   # A2197: kein Paket ohne Einstufung – vor dem Anlegen prüfen
         werte, nach = _schritt_werte(a)
         if any(v is not None for k, v in werte.items() if k not in ("agent", "auftrag", "pruefer", "groesse", "art")) or nach:
@@ -1170,8 +1155,8 @@ def cmd_aufgabe(a, con):
         elif a.ohne_thema_grund:
             from . import themen
             themen.ohne_thema_vermerken(con, pid, _von(a), aid, a.ohne_thema_grund)
-        elif thema_hinweis:
-            print(thema_hinweis)
+        for h in thema_hinweise:
+            print(h)
         if einstufung:                                       # A2197: nach Thema und Fertig-Quelle – die zählen für startklar
             _einstufen(con, pid, a, aid, einstufung)
         if not (a.groesse and a.art):
@@ -1378,15 +1363,19 @@ def cmd_empfehlen(a, con):
 
 
 def cmd_bogen(a, con):
-    from . import meilensteine, planung
+    from . import meilensteine, planung, verknuepfung
     pid = _projekt(con, a)
     ms = meilensteine.nennen(con, a.id) if a.id else ""
     if a.aktion == "neu":
-        bid = planung.bogen_neu(con, pid, _von(a), a.titel, a.ziel, a.abnahme, a.zieldatum, a.nr)
+        hinweise = []                                     # A2929: ohne --thema ein Treffer der Sperre (Agenten)
+        bid = planung.bogen_neu(con, pid, _von(a), a.titel, a.ziel, a.abnahme, a.zieldatum, a.nr, thema=a.thema, hinweise=hinweise)
         vorschlag = planung.ist_vorschlag(con, pid, bid)  # A2517: von Lead/Agent ein Vorschlag im Grobplan
         print(f"{meilensteine.name(con, bid)} angelegt" + (" als Vorschlag im Grobplan – er gilt erst nach der Grob-Freigabe;" if vorschlag else " –")
               + " Ziel und Abnahme dürfen auf Themen und Dokumente verweisen (TH<n>, D<n>);"
-              " seine Themen kommen aus den Aufgaben (amw aufgabe aendern <nr> --thema TH<n>)")
+              + (f" Thema: TH{verknuepfung.themen_meilenstein(con, bid)[0]['thema_id']}" if a.thema
+                 else " seine Themen kommen aus den Aufgaben (amw aufgabe aendern <nr> --thema TH<n>)"))
+        for h in hinweise:
+            print(h)
     elif a.aktion in ("freigeben", "zurueck"):        # K6/K7: Ja (Co, Lead; der Mensch allein) bzw. zurück mit Notiz
         from . import planansicht
         rechte.kein_mensch_aus_sitzung(_von(a), KANAL.get(), f"bogen {a.aktion}")   # Vorab-Prüfung 1.164.0 (1)
@@ -1491,11 +1480,15 @@ def cmd_bogen(a, con):
         st = planung.bogen_status(con, pid, _von(a), a.id, a.wert, a.erzwingen) or {}
         print(f"{ms} → {st.get('status')}" + ("" if st.get("status") == a.wert
                                                 else f" (entschieden: {a.wert}; die AMW bestimmt den Status: {st.get('grund')})"))
+        if st.get("hinweis"):                         # A2929: Sperre, Stufe thema_pflicht=aus
+            print(st["hinweis"])
     elif a.aktion == "starten":                       # A1941 (K5): Jetzt starten – an den Disponenten
         if not a.id:
             raise kern.AmwFehler("bogen starten <Nummer des Meilensteins>")
         from . import reihenfolge
         r = reihenfolge.starten(con, pid, _von(a), a.id)
+        if r.get("hinweis"):                          # A2929: ohne Plan-Freigabe ein Treffer der Sperre
+            print(r["hinweis"])
         print(f"{ms} gestartet – {len(r['startklar'])} Pakete startklar" + (f", verteilt: {'; '.join(r['verteilt'])}" if r["verteilt"] else ""))
         for aid, f in r["fehlt"].items():
             print(f"  noch nicht startklar: A{aid} – fehlt {', '.join(f)}")
@@ -4853,6 +4846,7 @@ def parser():
     x.add_argument("--abnahme", help="prüfbares Abnahmekriterium")
     x.add_argument("--zieldatum", help="JJJJ-MM-TT")
     x.add_argument("--federfuehrend", help="aendern: wer den Meilenstein führt (Lead/Entwickler; leer = weg)")
+    x.add_argument("--thema", help="neu: das Thema des Meilensteins, z. B. TH3 – wird gleich verknüpft (A2929, TH200 A5)")
     x.add_argument("--nr", type=int, help="Reihenfolge")
     x.add_argument("--grund", help="nötig, wenn das Zieldatum nach der Baseline geändert wird; parken: bis wann oder unter welcher Bedingung"
                    " (Pflicht, A2291); zuruecknehmen: warum (Pflicht)")

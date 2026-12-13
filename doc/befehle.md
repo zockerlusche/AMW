@@ -1133,7 +1133,7 @@ options:
 ```
 usage: amw bogen [-h] [--titel TITEL] [--ziel ZIEL] [--abnahme ABNAHME]
                  [--zieldatum ZIELDATUM] [--federfuehrend FEDERFUEHREND]
-                 [--nr NR] [--grund GRUND] [--erzwingen]
+                 [--thema THEMA] [--nr NR] [--grund GRUND] [--erzwingen]
                  [--art {grob,plan,abschluss}] [--notiz NOTIZ]
                  [--hinweis HINWEIS] [--starten] [--von VON]
                  [--projekt PROJEKT]
@@ -1158,6 +1158,8 @@ options:
   --federfuehrend FEDERFUEHREND
                         aendern: wer den Meilenstein führt (Lead/Entwickler;
                         leer = weg)
+  --thema THEMA         neu: das Thema des Meilensteins, z. B. TH3 – wird
+                        gleich verknüpft (A2929, TH200 A5)
   --nr NR               Reihenfolge
   --grund GRUND         nötig, wenn das Zieldatum nach der Baseline geändert
                         wird; parken: bis wann oder unter welcher Bedingung

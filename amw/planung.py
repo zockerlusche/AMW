@@ -91,10 +91,14 @@ def bogen_zeile(con, pid, bid):
 VORSCHLAG = "ms_vorschlag"      # A2517: Meilenstein eines Agenten – wartet im Grobplan auf die Grob-Freigabe
 
 
-def bogen_neu(con, pid, von, titel, ziel=None, abnahme=None, zieldatum=None, nr=None, direkt=False):
+def bogen_neu(con, pid, von, titel, ziel=None, abnahme=None, zieldatum=None, nr=None, direkt=False, thema=None, hinweise=None):
     """A2517 (Marcel 12:17, TL #41394): neue Meilensteine nur über die Grobplanung – legt ein Agent (auch der Lead) an, ist es ein
     Vorschlag (VORSCHLAG): er steht im Grobplan und wartet auf die Grob-Freigabe (planansicht.freigeben). Direkt legt nur der Mensch
-    an – und direkt=True: das Grobplan-Ja und der Planer, die selbst das Ja des Menschen sind."""
+    an – und direkt=True: das Grobplan-Ja und der Planer, die selbst das Ja des Menschen sind.
+    A2929: thema (TH… oder Name) wird gleich verknüpft (bogen_thema, Stufe 1); ohne thema ist es für einen Agenten ein Treffer der
+    Sperre (sperre_thema) – ein Hinweis kommt in die Liste hinweise, bei thema_pflicht=an bricht es vor dem Anlegen ab."""
+    from . import sperre_thema, themen, verknuepfung
+    tid = themen.finden(con, pid, thema)["id"] if thema else None
     vorschlag = not direkt and not kern.rechte.ist_mensch(von)
     if vorschlag:
         if not con.execute("SELECT 1 FROM agent WHERE projekt_id = ? AND kennung = ? AND entfernt_utc IS NULL", (pid, von)).fetchone():
@@ -103,6 +107,9 @@ def bogen_neu(con, pid, von, titel, ziel=None, abnahme=None, zieldatum=None, nr=
         _lead(con, pid, von, "Meilensteine anlegen")
     if not (titel or "").strip():
         raise kern.AmwFehler("Titel fehlt")
+    hinweis = sperre_thema.bogen_neu(con, pid, von, thema, direkt)
+    if hinweis and hinweise is not None:
+        hinweise.append(hinweis)
     with db.schreiben(con):
         if nr is None:
             nr = (con.execute("SELECT max(nr) FROM bogen WHERE projekt_id = ?", (pid,)).fetchone()[0] or 0) + 1
@@ -117,6 +124,8 @@ def bogen_neu(con, pid, von, titel, ziel=None, abnahme=None, zieldatum=None, nr=
             if lead and lead != von:                     # der Lead erfährt den Vorschlag eines Agenten
                 kern._posten(con, pid, "AMW", lead, "meldung", f"Meilenstein-Vorschlag M{nr_} von {von}: {titel.strip()}"[:140],
                              f"M{nr_} „{titel.strip()}“ steht als Vorschlag im Grobplan und wartet auf die Grob-Freigabe.")
+    if tid:
+        verknuepfung.meilenstein_verknuepfen(con, bid, tid, von)
     return bid
 
 
@@ -235,6 +244,8 @@ def bogen_status(con, pid, von, bid, status, erzwingen=False, automatik=False):
         _lead(con, pid, von, "Den Meilenstein-Status setzen")
     if status not in STATUS:
         raise kern.AmwFehler("Status: " + " | ".join(STATUS))
+    from . import sperre_thema                        # A2929: den Status setzen nur der Mensch und die AMW (automatik)
+    hinweis = sperre_thema.bogen_status(con, pid, von, bid, status, automatik)
     b = bogen_zeile(con, pid, bid)
     from . import meilensteine
     if status == "fertig" and not erzwingen:
@@ -255,7 +266,8 @@ def bogen_status(con, pid, von, bid, status, erzwingen=False, automatik=False):
     with db.schreiben(con):                                  # A2927 (TH200 J1): die Entscheidung in den Verlauf, gespeichert wird
         _log(con, pid, von, "bogen_status", f"{b['status']} → {status}", bogen_id=bid)   # der Sollwert, der daraus folgt
         soll, grund = _soll_setzen(con, b)
-    return {"bogen": bid, "alt": b["status"], "entscheidung": status, "status": soll, "grund": grund}
+    return {"bogen": bid, "alt": b["status"], "entscheidung": status, "status": soll, "grund": grund,
+            **({"hinweis": hinweis} if hinweis else {})}
 
 
 def _soll_setzen(con, b):

@@ -339,7 +339,8 @@ def fehlende_felder(con, pid, a):
 def starten(con, pid, von, bid):
     """`amw bogen starten N` (Lead oder Mensch): Meilenstein aktiv, Plan-Stand merken, startklare Pakete an den Disponenten
     (Art p: Zustand startklar; Art agent: eine Verteil-Runde), Meldung an den Lead. Pakete ohne Pflichtfelder bleiben Entwurf
-    und stehen mit dem fehlenden Feld in der Meldung. Rückgabe {"startklar": [aid], "fehlt": {aid: [Felder]}, "verteilt": [Texte]}."""
+    und stehen mit dem fehlenden Feld in der Meldung. Rückgabe {"startklar": [aid], "fehlt": {aid: [Felder]}, "verteilt": [Texte],
+    "hinweis"?: Text der Sperre am Thema vorbei (A2929, ohne Plan-Freigabe)}."""
     from . import arbeitspaket, planung, verteilen
     if not kern.ist_lead(con, pid, von):
         raise kern.AmwFehler("Einen Meilenstein startet der Lead oder der Mensch")
@@ -350,9 +351,11 @@ def starten(con, pid, von, bid):
                          (bid,)).fetchall()
     if not pakete:
         raise kern.AmwFehler(f"M{b['nr']} hat keine offenen Pakete")
+    from . import sperre_thema                        # A2929: ohne Plan-Freigabe ein Treffer (thema_pflicht=an: Abbruch, nichts geändert)
+    hinweis = sperre_thema.bogen_starten(con, pid, von, bid)
     fehlt = {a["id"]: f for a in pakete if (f := fehlende_felder(con, pid, a))}
-    if b["status"] != "aktiv":
-        planung.bogen_status(con, pid, von, bid, "aktiv")
+    if b["status"] != "aktiv":                       # der Start ist der Weg der AMW – kein Status von Hand (A2929)
+        planung.bogen_status(con, pid, von, bid, "aktiv", automatik=True)
     klar = [a["id"] for a in pakete if a["id"] not in fehlt]
     for aid in klar:
         f = arbeitspaket.lesen(con, aid)
@@ -369,4 +372,4 @@ def starten(con, pid, von, bid):
                          "Reihenfolge (die AMW rechnet sie):\n" + "\n".join(f"{z['platz']}. A{z['aid']} {z['titel'][:70]} – {z['grund']}"
                                                                             for z in reihe[:30])
                          + ("\nNoch nicht startklar: " + "; ".join(f"A{k}: {', '.join(v)}" for k, v in fehlt.items()) if fehlt else ""))
-    return {"startklar": klar, "fehlt": fehlt, "verteilt": verteilt}
+    return {"startklar": klar, "fehlt": fehlt, "verteilt": verteilt, **({"hinweis": hinweis} if hinweis else {})}

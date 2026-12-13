@@ -124,7 +124,8 @@ class Anlegen(Grund):
         rc, aus = self.cli("--von", "TL", "aufgabe", "neu", "--titel", "Ohne", "--ohne-bogen")
         self.assertNotEqual(rc, 0)
         self.assertEqual(self.con.execute("SELECT count(*) FROM aufgabe").fetchone()[0], vorher)
-        rc, aus = self.cli("--von", "TL", "aufgabe", "neu", "--titel", "Pflege", "--ohne-bogen", "--ohne-thema-grund", "Aufräumen")
+        rc, aus = self.cli("--von", "TL", "aufgabe", "neu", "--titel", "Pflege", "--ohne-thema-grund", "Aufräumen")   # A2929: --ohne-bogen
+                                                                                # vom Agenten ist bei thema_pflicht=an selbst gesperrt
         self.assertEqual(rc, 0)
         self.assertEqual(self.l()[1], [])                                       # mit Grund: keine Lücke
 
