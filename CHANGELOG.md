@@ -4,6 +4,13 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.253.2 – 13.12.2026 · Gebündelte Pakete
+- **Verbessert:** Benutzer-Test: Anleitung je Punkt für den Haltepunkt aus den Paketen davor
+- **Behoben:** Ablehnung: Antwort auf die Nachfrage und Erklärungen des Leads nicht als Ablehnung werten
+- **Behoben:** Läufe, Auslieferung und Veröffentlichung öffnen nie mehr ein Anmeldefenster; fehlt die Anmeldung, steht das klar in der Meldung.
+- **Behoben:** Main rot: test_keine_ebene_kein_neuzeichnen schlägt seit A2878 an skills.js an
+- **Behoben:** Ein freier Agent wird für dieselbe Arbeitsliste nur einmal geweckt; nach seinem Endstand gar nicht, dann bekommt der Lead einmal Bescheid.
+
 ## 1.253.1 – 13.12.2026 · Skill-Zuordnung nach Art der Aufgabe statt Pakettyp
 - **Verbessert:** Skill-Zuordnung nach Art der Aufgabe statt Pakettyp
 
