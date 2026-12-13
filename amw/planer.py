@@ -8,6 +8,7 @@ Das Anstoßen bei der Freigabe, `amw thema planen` und die Ansicht kommen nach M
 
 Ereignisse (plan_ereignis, ohne Schemaänderung, Text JSON mit "thema" vorn wie alle Themen-Ereignisse):
   thema_planentwurf   {"thema", "fassung", "modell", "usd", "lauf", "entwurf" | "fehler"}   – ein geprüfter Entwurf (oder Fehler)
+                      A2943: + "schon_geplant" {"ja", "von", "zeit_utc", "meilensteine"} – voller Plan zu einem schon geplanten Thema
   thema_plan_ja       {"thema", "entwurf" (Ereignis-Nr.), "angelegt": {Schlüssel: "M12" | "A345"}, "geaendert"}
   thema_nichts_zu_bauen {"thema", "entwurf", "grund"}
 
@@ -453,12 +454,16 @@ def entwurf_eintragen(con, pid, tid, fassung, ergebnis, modell=None, usd=None, l
         befunde = planpruefung.pruefen(con, pid, entwurf)                  # A2263: fällt durch → nicht zum Ja, Meldung mit Befund
         if befunde:
             entwurf, fehler, durch = None, [b["text"] for b in befunde], planpruefung.regeln(befunde)
+    geplant = (frueheres_ja(con, pid, tid) if entwurf and not entwurf["nichts_zu_bauen"] and not entwurf.get("delta")
+               else None)                                # A2943: Thema schon geplant – kein Ja-oder-ändern-Auftrag
     lead = kern.lead(con, pid)
     kosten = f"{usd:.2f} $" if isinstance(usd, (int, float)) else "Kosten unbekannt"
     with db.schreiben(con):
         eid = _ereignis(con, pid, "AMW", ENTWURF, tid, fassung=fassung, modell=modell, usd=usd, lauf=lauf,
                         **({"entwurf": entwurf} if entwurf else {"fehler": fehler, **_delta_kurz(delta),
-                                                                **({"durchgefallen": durch} if durch else {})}))
+                                                                **({"durchgefallen": durch} if durch else {})}),
+                        **({"schon_geplant": {"ja": geplant["id"], "von": geplant["von"], "zeit_utc": geplant["zeit_utc"],
+                                              "meilensteine": geplant["meilensteine"]}} if geplant else {}))
         if lead and lead != kern.ENTWICKLER:
             if fehler or entwurf is None:
                 kern._posten(con, pid, "AMW", lead, "meldung", f"Planentwurf TH{tid} „{t['name'][:50]}“ "
@@ -471,6 +476,9 @@ def entwurf_eintragen(con, pid, tid, fassung, ergebnis, modell=None, usd=None, l
                              f"Grund des Planers: {entwurf['grund']}\n\nJa oder neu planen lassen. ({kosten})")
             elif _delta_melden(con, pid, lead, t, tid, entwurf, modell, kosten):   # A2027: Freigabe als Block
                 pass
+            elif geplant:                                # A2943: nur zur Kenntnis – ein Ja würde abgewiesen
+                kern._posten(con, pid, "AMW", lead, "meldung", f"Planentwurf TH{tid} „{t['name'][:50]}“: Thema schon geplant – kein Ja"[:140],
+                             schon_geplant_text(tid, geplant) + ".\n\n" + zusammenfassung(entwurf) + f"\n\n({modell or '–'}, {kosten})")
             else:
                 kern._posten(con, pid, "AMW", lead, "auftrag",
                              f"Planentwurf TH{tid} „{t['name'][:50]}“: {len(entwurf['meilensteine'])} Meilenstein(e), "
@@ -554,6 +562,33 @@ def geklaert(con, pid, tid, eid):
     return any(x["id"] > eid for art in (JA, tore.NICHTS_JA) for x in _ereignisse(con, pid, tid, art))
 
 
+def frueheres_ja(con, pid, tid):
+    """A2943: das jüngste Ja zum Thema, dessen angelegte Pakete noch offen sind (nicht fertig, nicht verworfen) – dann ist das Thema
+    schon geplant und ein voller Plan legte es ein zweites Mal an. Rückgabe: {"id", "von", "zeit_utc", "meilensteine", "offen"} oder
+    None."""
+    for j in reversed(_ereignisse(con, pid, tid, JA)):
+        werte = [str(v) for v in (j.get("angelegt") or {}).values()]
+        ids = [int(v[1:]) for v in werte if v[:1] == "A" and v[1:].isdigit()]
+        if not ids:
+            continue
+        offen = [r[0] for r in con.execute(
+            f"SELECT id FROM aufgabe WHERE projekt_id = ? AND id IN ({','.join('?' * len(ids))}) AND status NOT IN ('fertig', 'verworfen')"
+            " ORDER BY id", (pid, *ids))]
+        if offen:
+            ms = sorted({v for v in werte if v[:1] == "M" and v[1:].isdigit()}, key=lambda v: int(v[1:]))
+            return {"id": j["id"], "von": j["von"], "zeit_utc": j["zeit_utc"], "meilensteine": ms, "offen": [f"A{a}" for a in offen]}
+    return None
+
+
+def schon_geplant_text(tid, ja):
+    """A2943: der Grund, warum ein voller Plan zu einem schon geplanten Thema nicht angenommen wird – mit dem früheren Ja und dem Weg."""
+    zeit = (ja["zeit_utc"] or "").replace("T", " ").rstrip("Z")[:16]
+    offen = ", ".join(ja["offen"][:10]) + (f" … ({len(ja['offen'])})" if len(ja["offen"]) > 10 else "")
+    return (f"TH{tid} hat schon einen angenommenen Plan: Ja von {ja['von']} am {zeit} UTC – Meilensteine "
+            f"{', '.join(ja['meilensteine']) or '–'}, noch offen {offen}. Dieser Entwurf ist kein Delta und legte das Thema ein zweites"
+            " Mal an – Änderungen nur als Delta (neu planen lassen)")
+
+
 # --- Ja des Leads: anlegen -----------------------------------------------------------------------------------------------
 
 def uebernehmen(con, pid, von, tid, eid=None, geaendert=None):
@@ -575,6 +610,10 @@ def uebernehmen(con, pid, von, tid, eid=None, geaendert=None):
     if not entwurf:
         raise kern.AmwFehler(f"Der Planentwurf zu TH{tid} " + ("fiel durch die Plan-Prüfung" if (e or {}).get("durchgefallen")
                              else "passte nicht zum Schema") + " – neu planen lassen oder geändert übergeben")
+    if not ist_delta and not entwurf["nichts_zu_bauen"]:          # A2943: ein schon geplantes Thema nie ein zweites Mal ganz anlegen
+        ja = frueheres_ja(con, pid, tid)
+        if ja:
+            raise kern.AmwFehler(schon_geplant_text(tid, ja))
     s = themen.status(con, themen.finden(con, pid, tid))     # P462 (4): nur für die freigegebene Fassung, die er gelesen hat
     if s["status"] != "frei":
         raise kern.AmwFehler(f"TH{tid} ist nicht freigegeben ({s['text']}) – erst freigeben, dann planen lassen")
