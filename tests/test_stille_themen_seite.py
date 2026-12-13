@@ -1,5 +1,5 @@
-"""Freigegebenes Thema bleibt nie still liegen (Paket 2738) auf der Seite: Projektweg Schritt 1 zeigt an jeder freigegebenen Themenzeile den
-echten Plan-Zustand (Plan läuft / Plan wartet auf dich / Vermerk: nichts zu bauen / in M<n> / freigegeben · noch kein Plan), Schritt 2
+"""Freigegebenes Thema bleibt nie still liegen (Paket 2738) auf der Seite: Projektweg Schritt 1 zeigt den Zustand nach
+den verknüpften Meilensteinen, ohne Verknüpfung nur den Vermerk „nichts zu bauen“ (A2935, TH200 D F8), Schritt 2
 nennt wartende Pläne, „Für dich“ zeigt die zwei neuen Fragen (Jetzt planen / Nichts zu bauen; Ja, anlegen / Neu planen).
 Rundgang in allen Größen und Themen (Bilder mit AMW_RUNDGANG_BILDER)."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
@@ -10,7 +10,7 @@ from amw import db, kern, planer, planung, themen
 from tests.rundgang import Rundgang
 from tests.test_planer import ERGEBNIS
 
-SCHRITT1 = "(function k(){const b = document.querySelector('.pjw-schritt[data-schritt=konzept]'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); else if (!b) setTimeout(k, 50)})()"
+SCHRITT1 = "(function k(){const b = document.querySelector('.pjw-kachel[data-schritt=konzept]'); if (b) b.click(); else setTimeout(k, 50)})()"
 
 
 class Seite(Rundgang):
@@ -36,17 +36,21 @@ class Seite(Rundgang):
 
     def test_schritt_1_zeigt_den_plan_zustand(self):
         self.groesse("pc")
-        self.oeffnen("projektweg", "document.querySelector('.pjw-schritt[data-schritt=konzept]')")
+        self.oeffnen("projektweg", "document.querySelector('.pjw-kachel[data-schritt=konzept]')")
         self.tab.js(SCHRITT1)
-        self.warten("document.querySelector('.pjw-ast.auf[data-schritt=konzept]')")
-        text = self.tab.js("document.querySelector('.pjw-ast.auf[data-schritt=konzept]').textContent")
-        for teil in ("in M", "Plan wartet auf dich", "Vermerk: nichts zu bauen", "Plan läuft", "freigegeben · noch kein Plan"):
-            self.assertIn(teil, text)
-        self.assertIn("1 Plan wartet auf dich", self.tab.js("document.querySelector('.pjw-schritt[data-schritt=grob]').textContent"))
+        self.warten("document.querySelector('.pjw-ast.auf[data-schritt=konzept] .pjw-th-liste')")
+        # A2935 (TH200 D, F8): der Zustand kommt aus den verknüpften Meilensteinen – ohne Verknüpfung nur der Vermerk, sonst nichts geraten
+        rechts = self.tab.js("Object.fromEntries([...document.querySelectorAll('.pjw-th-liste .pjw-zeile')].map(z => [z.dataset.th, z.querySelector('.pjw-rechts').textContent]))")
+        self.assertEqual(rechts[str(self.t["Nichts zu bauen"])], "nichts zu bauen")
+        for name in ("Im Meilenstein", "Plan wartet", "Plan läuft", "Noch kein Plan"):
+            self.assertEqual(rechts[str(self.t[name])], "", name)
+        self.tab.js("document.querySelector('.pjw-kachel[data-schritt=grob]').click(); true")       # Schritt 2 nennt den wartenden Plan
+        self.warten("document.querySelector('.pjw-ast.auf[data-schritt=grob] .pjw-ast-leiste')")
+        self.assertIn("1 Plan wartet auf dich", self.tab.js("document.querySelector('.pjw-ast[data-schritt=grob] .pjw-ast-leiste').textContent"))
 
     def test_rundgang(self):
-        self.ueberall("projektweg", ort="a2738-schritt1", bereit="document.querySelector('.pjw-schritt[data-schritt=konzept]')", tun=SCHRITT1,
-                      danach="document.querySelector('.pjw-ast.auf[data-schritt=konzept]')")
+        self.ueberall("projektweg", ort="a2738-schritt1", bereit="document.querySelector('.pjw-kachel[data-schritt=konzept]')", tun=SCHRITT1,
+                      danach="document.querySelector('.pjw-ast.auf[data-schritt=konzept] .pjw-th-liste')")
         self.ueberall("fuerdich", ort="a2738-fragen", bereit="zustand.start && document.querySelector('#fuer-dich')")
 
 

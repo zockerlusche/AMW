@@ -157,11 +157,10 @@ class Seite(Rundgang):
         self.assertEqual(self.tab.js("document.querySelector('.pjw-delta .pjw-wartet summary').textContent"), f"wartet: {GRUND}")
         self.assertFalse(self.tab.js(f"!!{a2112.WEG}"))
         self.assertNotIn("wartet auf dich", self.tab.js("document.querySelector('.pjw-delta').innerText"))
-        # A2513 (3): die Schrittzeile zeigt „wartet auf dich (n)“ = Zahl am Menü – der zurückgestellte Entwurf zählt dort nicht mit
+        # A2513 (3), A2935: die Kachel zeigt die offene Zahl = Zahl am Menü – der zurückgestellte Entwurf zählt dort nicht mit
         n = self.tab.js("zustand.start.pw_dich.fein || 0")
         self.assertEqual(n, self.tab.js("zustand.start.zaehler.projektweg"))
-        if n:
-            self.assertIn(self.tab.js(f"t('pjw_wartet_dich_n', {{ n: {n} }})"), self.tab.js("document.querySelector('.pjw-schritt[data-schritt=fein]').innerText"))
+        self.assertEqual(self.tab.js("document.querySelector('.pjw-kachel[data-schritt=fein] .pjw-dich')?.textContent || ''"), str(n) if n else "")
 
     def test_trotzdem_freigeben_fragt_nach(self):
         self.groesse("pc")

@@ -433,7 +433,7 @@ class Ablauf(Rundgang):
 
 
 class Reihenfolge(Rundgang):
-    """A2334: Themen in Konzept-Reihenfolge 1, 2, … 10 – im Projektweg › Konzept und auf der Themen-Seite."""
+    """A2334: Themen in Konzept-Reihenfolge 1, 2, … 10 auf der Themen-Seite; im Projektweg › Konzept seit A2935 (TH200 D) nach Nummer."""
     def daten(self):
         sweep_themen(self.con, self.pid)
 
@@ -442,7 +442,8 @@ class Reihenfolge(Rundgang):
         self.oeffnen("projektweg", "document.querySelector('.pjw-schritt')")
         self.tab.js("zustand.pwSicht = 0; zeige('projektweg', true)")
         self.warten("document.querySelectorAll('.pjw-zeile[data-th]').length === 4")
-        self.assertEqual(self.tab.js("[...document.querySelectorAll('.pjw-zeile[data-th]')].map(z => z.children[1].textContent)"), erwartet)
+        nach_nr = [r[0] for r in self.con.execute("SELECT name FROM thema WHERE projekt_id = ? ORDER BY id", (self.pid,))]
+        self.assertEqual(self.tab.js("[...document.querySelectorAll('.pjw-zeile[data-th]')].map(z => z.children[1].textContent)"), nach_nr)   # A2935: nach Nummer
         self.oeffnen("themen", "document.querySelectorAll('.th-liste .th-zeile').length === 4")
         self.assertEqual(self.tab.js("[...document.querySelectorAll('.th-liste .th-zeile .th-name')].map(z => z.childNodes[1].textContent)"), erwartet)
 

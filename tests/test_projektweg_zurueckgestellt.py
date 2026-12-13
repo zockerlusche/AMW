@@ -51,8 +51,10 @@ class Zurueckgestellt(Rundgang):
             time.sleep(0.2)
         self.assertTrue(self.con.execute(sql, (nr,)).fetchone()[0], sql)
 
-    def kopf(self, s):
-        return self.tab.js(f"document.querySelector('.pjw-ast[data-schritt={s}] .pjw-wert').textContent")
+    def kopf(self, s):                                                     # A2935: der Wert steht im Kopf des gewählten Schritts
+        self.tab.js(f"document.querySelector('.pjw-kachel[data-schritt={s}]').click(); true")
+        self.warten(f"document.querySelector('.pjw-ast[data-schritt={s}] .pjw-ast-leiste')")
+        return self.tab.js(f"document.querySelector('.pjw-ast[data-schritt={s}] .pjw-ast-leiste').textContent")
 
     # --- Server ------------------------------------------------------------------------------------
 

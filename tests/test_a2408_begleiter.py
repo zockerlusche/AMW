@@ -95,7 +95,7 @@ class Seite(Rundgang):
         self.groesse("pc")
         self.oeffnen_mit_begleiter()
         self.assertTrue(self.tab.js("document.querySelector('#begleiter').innerText.includes('Meilenstein für Meilenstein')"))
-        self.tab.js("document.querySelector('.pjw-ast[data-schritt=konzept] .pjw-schritt').click(); true")   # anderer Schritt offen
+        self.tab.js("document.querySelector('.pjw-kachel[data-schritt=konzept]').click(); true")   # anderer Schritt offen
         self.warten("document.querySelector('.pjw-ast.auf[data-schritt=konzept]') && document.querySelector('#begleiter.auf')")
         self.tab.js("(i => { i.value = '1'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return true; })"
                     "(document.querySelector('#begleiter .bg-eingabe'))")
@@ -107,10 +107,9 @@ class Seite(Rundgang):
 
     def test_bleibt_beim_scrollen_sichtbar(self):
         """P1292-Bilder: der Begleiter lag in einer Spalte, die nur so hoch war wie er – beim Scrollen rollte er mit weg."""
-        self.tab.senden("Emulation.setDeviceMetricsOverride", width=1500, height=560, deviceScaleFactor=1, mobile=False)
-        self.oeffnen_mit_begleiter()
-        self.tab.js("document.querySelector('.pjw-ast[data-schritt=konzept] .pjw-schritt').click(); true")
-        self.warten("document.querySelector('.pjw-ast.auf[data-schritt=konzept]')")
+        self.tab.senden("Emulation.setDeviceMetricsOverride", width=1500, height=420, deviceScaleFactor=1, mobile=False)
+        self.oeffnen_mit_begleiter()                                                          # A2935: der wartende Grobplan ist offen
+        self.warten("document.querySelector('.pjw-ast.auf[data-schritt=grob]')")
         m = "document.querySelector('main:not([aria-hidden])')"
         self.tab.js(f"{m}.scrollTop = {m}.scrollHeight; true")
         self.warten(f"{m}.scrollTop > 100")                                                   # es wurde wirklich gescrollt

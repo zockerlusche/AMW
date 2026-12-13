@@ -104,7 +104,7 @@ class Projektweg(Rundgang):
         self.tab.js("zustand.pwSicht = 0; zeige('projektweg', true)")
         self.warten(f"document.querySelector('.pjw-zeile[data-th=\"{tid}\"]')")
         self.tab.js(f"document.querySelector('.pjw-zeile[data-th=\"{tid}\"]').click()")
-        self.warten(f"document.querySelector('.pjw-fenster h3')?.textContent.startsWith('TH{tid} ')")
+        self.warten(f"document.querySelector('.pjw-sf[data-th=\"{tid}\"] .pjw-sf-inhalt h4')")   # A2935: eigenes Seitenfenster
         return self.tab.js("document.querySelector('.pjw-fenster').innerText")
 
     def test_knopf_im_projektweg_freigabe_klappt(self):
@@ -170,7 +170,7 @@ class ProjektwegGrund(Rundgang):
         self.tab.js("zustand.pwSicht = 0; zeige('projektweg', true)")
         self.warten(f"document.querySelector('.pjw-zeile[data-th=\"{tid}\"]')")
         self.tab.js(f"document.querySelector('.pjw-zeile[data-th=\"{tid}\"]').click()")
-        self.warten(f"document.querySelector('.pjw-fenster h3')?.textContent.startsWith('TH{tid} ')")
+        self.warten(f"document.querySelector('.pjw-sf[data-th=\"{tid}\"] .pjw-sf-inhalt h4')")   # A2935: eigenes Seitenfenster
         return self.tab.js("document.querySelector('.pjw-fenster').innerText")
 
     def test_grund_in_einem_satz(self):

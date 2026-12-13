@@ -38,7 +38,9 @@ class Durchsichtig(Seite):
         self.warten(f"document.querySelector('.pjw-ast[data-schritt={s}].auf .pjw-ast-inhalt')")
 
     def zeile(self, s):
-        return self.tab.js(f"document.querySelector('.pjw-ast[data-schritt={s}] .pjw-schritt').innerText")
+        # A2935: der Wert steht im Kopf des gewählten Schritts, an der Kachel nur die offene Zahl
+        return self.tab.js(f"document.querySelector('.pjw-kachel[data-schritt={s}]').innerText + ' ' + "
+                           f"(document.querySelector('.pjw-ast[data-schritt={s}] .pjw-ast-leiste')?.innerText || '')")
 
     # --- Server ------------------------------------------------------------------------------------
 
@@ -86,6 +88,7 @@ class Durchsichtig(Seite):
         self.assertIn("wartet auf den Lead: er lässt die Prüfung laufen – für dich nichts zu tun", karte)
         self.assertIn("Prüfung noch offen", karte)                                         # Klartext statt „Prüfung fehlt“
         self.assertNotIn("wartet auf dich", karte + self.zeile("abschluss"))
+        self.assertFalse(self.tab.js("!!document.querySelector('.pjw-kachel[data-schritt=abschluss] .pjw-dich')"))
         sichtbar = f"[...{KARTE}.querySelectorAll('button, textarea')].filter(b => b.checkVisibility())"
         self.assertEqual(self.tab.js(f"{sichtbar}.length"), 0)                             # kein Knopf, kein Feld zu sehen
         self.assertEqual(self.tab.js("[...document.querySelectorAll('.pjw-ast[data-schritt=abschluss] button.haupt')].filter(b => b.checkVisibility()).length"), 0)

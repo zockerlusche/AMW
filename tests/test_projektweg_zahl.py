@@ -62,7 +62,7 @@ MENUE = "[...document.querySelectorAll('nav a, nav button, .menue a, .menue butt
 
 
 class Seite(Rundgang):
-    """Menüpunkt mit Kreis und Zahl wie bei „Fragen“, jede Schritt-Kopfzeile mit „wartet auf dich (n)“ – auch zugeklappt."""
+    """Menüpunkt mit Kreis und Zahl wie bei „Fragen“, jede Kachel mit der offenen Zahl (A2935)."""
     def daten(self):
         super().daten()
         for name in ("Anmeldung", "Rechte"):
@@ -74,11 +74,11 @@ class Seite(Rundgang):
         self.groesse("pc")
         self.oeffnen("projektweg", "document.querySelector('.pjw-schritt[data-schritt=konzept]')")
         self.warten(f"({MENUE}) && /3/.test(({MENUE}).textContent)")
-        kopf = self.tab.js("document.querySelector('.pjw-schritt[data-schritt=konzept]').textContent")
-        self.assertIn("wartet auf dich (2)", kopf)
-        self.assertIn("wartet auf dich (1)", self.tab.js("document.querySelector('.pjw-schritt[data-schritt=umsetzung]').textContent"))
+        zahl = "document.querySelector('.pjw-kachel[data-schritt={}] .pjw-dich')?.textContent"   # A2935: an der Kachel nur die Zahl
+        self.assertEqual(self.tab.js(zahl.format("konzept")), "2")
+        self.assertEqual(self.tab.js(zahl.format("umsetzung")), "1")
 
     def test_rundgang(self):
         self.ueberall("projektweg", ort="a2860-projektweg-zahl", bereit="document.querySelector('.pjw-schritt[data-schritt=konzept]')",
-                      tun="zustand.pwAuf = []; pwStand = null; void zeige('projektweg', true)",
-                      danach="!document.querySelector('.pjw-ast.auf')")
+                      tun="pwStand = null; void zeige('projektweg', true)",
+                      danach="document.querySelector('.pjw-kachel .pjw-dich')")

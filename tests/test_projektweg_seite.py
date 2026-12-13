@@ -748,9 +748,9 @@ class Seite(Rundgang):
 
     def test_leiste_ansicht_seitenfenster_esc(self):
         self.oeffnen("projektweg", "document.querySelector('.pjw-baum')")       # A2408: ein Baum statt der Leiste
-        self.assertEqual(self.tab.js("document.querySelectorAll('.pjw-baum > .pjw-ast > .pjw-schritt').length"), 5)
-        self.assertIn("wartet auf dich", self.tab.js("document.querySelector('.pjw-schritt[data-schritt=grob]').innerText"))   # A2513: Marker an der Schrittzeile
-        self.assertIn("gewaehlt", self.tab.js("document.querySelector('.pjw-schritt[data-schritt=grob]').className"))
+        self.assertEqual(self.tab.js("document.querySelectorAll('.pjw-kacheln > .pjw-kachel').length"), 5)   # A2935: Kacheln
+        self.assertTrue(self.tab.js("document.querySelector('.pjw-kachel[data-schritt=grob] .pjw-dich')?.textContent > 0"))   # offene Zahl
+        self.assertIn("gewaehlt", self.tab.js("document.querySelector('.pjw-kachel[data-schritt=grob]').className"))
         self.assertTrue(self.tab.js("[...document.querySelectorAll('.pjw-ansicht button')].some(b => b.textContent === 'Grobplan freigeben')"))
         self.assertIn("geändert", self.tab.js("document.querySelector('.pjw-ms-zeile[data-ms=M3]').innerText"))
         self.tab.js("document.querySelector('.pjw-ms-zeile[data-ms=M2] .pjw-ms-titel').click()")
@@ -850,6 +850,9 @@ class SeiteAbschluss(Rundgang):
             self.assertEqual(fehler, [], f"{g} {th}")
 
 
+FD = "document.querySelector('.pjw-kachel[data-schritt=fein] .pjw-dich')"
+UW = "document.querySelector('.pjw-ast[data-schritt=umsetzung] .pjw-ast-leiste .pjw-wert')"
+
 
 class SeiteBestand(Rundgang):
     """A2061 in der Seite: Nummern wie überall (M<Id>), kein „Konzept abschließen“ bei Bestand, Grob zeigt den Bestand.
@@ -869,22 +872,24 @@ class SeiteBestand(Rundgang):
         self.warten("document.querySelectorAll('.pjw-zeile[data-th]').length === 4")
         self.assertFalse(self.tab.js("[...document.querySelectorAll('.pjw-ansicht button')].some(b => b.textContent === t('pjw_k_abschliessen'))"))
         self.assertIn("Meilensteine", self.tab.js("document.querySelector('.pjw-ansicht').innerText"))
-        self.assertIn(f"M{self.nr_neu}", self.tab.js("document.querySelector('.pjw-schritt[data-schritt=umsetzung] .pjw-wert').innerText"))
-        self.assertNotIn("wartet", self.tab.js("document.querySelector('.pjw-schritt[data-schritt=fein]').innerText"))   # A2513: ganze Schrittzeile (Marker)
+        self.assertFalse(self.tab.js("!!document.querySelector('.pjw-kachel[data-schritt=fein] .pjw-dich')"))   # A2935: keine offene Zahl
         self.tab.js("zustand.pwSicht = 1; zeige('projektweg', true)")
         self.warten(f"document.querySelector('.pjw-ansicht .pjw-liste') && document.querySelector('.pjw-ansicht .pjw-liste').innerText.includes('M{self.nr_neu}')")
         # A2060: zweimal „still“ neu zeichnen ohne Änderung – das Element bleibt dasselbe (nichts verschwindet)
         self.tab.js("window._seite = document.querySelector('.pjw-seite'); zeige('projektweg', true).then(() => zeige('projektweg', true)).then(() => window._fertig = 1)")
         self.warten("window._fertig === 1")
         self.assertTrue(self.tab.js("window._seite === document.querySelector('.pjw-seite')"))
+        self.tab.js("zustand.pwSicht = 3; zeige('projektweg', true)")         # A2935: der Wert steht im Kopf des gewählten Schritts
+        self.warten(f"{UW}?.innerText.includes('M{self.nr_neu}')")
+        self.tab.js("window._seite = document.querySelector('.pjw-seite')")
         with db.schreiben(self.con):                                         # eine echte Änderung: jetzt wird neu gezeichnet
             self.con.execute("UPDATE aufgabe SET status = 'fertig', beleg = 'x', fertig_utc = ? WHERE bogen_id = ? AND status != 'fertig'",
                              (db.jetzt(), self.neu))
-        wert = self.tab.js("document.querySelector('.pjw-schritt[data-schritt=umsetzung] .pjw-wert').innerText")
+        wert = self.tab.js(f"{UW}.innerText")
         self.tab.js("window._fertig = 0; zeige('projektweg', true).then(() => window._fertig = 1)")
         self.warten("window._fertig === 1")
         # A2519 (TH156 Regel 12): die Änderung ist zu sehen, die Seite selbst bleibt dasselbe Element – getauscht wird nur Geändertes
-        self.warten(f"document.querySelector('.pjw-schritt[data-schritt=umsetzung] .pjw-wert').innerText !== {wert!r}")
+        self.warten(f"{UW}.innerText !== {wert!r}")
         self.assertTrue(self.tab.js("window._seite === document.querySelector('.pjw-seite')"))
 
     def test_rundgang(self):
@@ -916,8 +921,8 @@ class SeiteReste(Rundgang):
 
     def test_leiste(self):
         self.oeffnen("projektweg", "document.querySelector('.pjw-schritt')")
-        z = self.tab.js("[...document.querySelectorAll('.pjw-schritt')].map(x => x.dataset.schritt + x.querySelector('.pjw-zeichen').innerText + x.classList.contains('offen-z'))")
-        self.assertEqual((z[0], z[1], z[3]), ("konzept●false", "grob✓false", "umsetzung●false"))
+        z = self.tab.js("[...document.querySelectorAll('.pjw-kachel')].map(x => x.dataset.schritt)")   # A2935: Kacheln statt Schrittzeilen
+        self.assertEqual(z, ["konzept", "grob", "fein", "umsetzung", "abschluss"])
         self.assertIn("gewaehlt", self.tab.js("document.querySelector('.pjw-schritt[data-schritt=konzept]').className"))
 
     def test_handy_verlauf_im_schritt_und_kein_seitwaerts(self):
@@ -1147,7 +1152,7 @@ class SeiteDelta(Rundgang):
         self.assertEqual(self.tab.js("document.querySelectorAll('.pjw-delta .pjw-snr').length"), 2)
         knopf = self.tab.js("[...document.querySelectorAll('.pjw-ansicht button')].map(b => b.textContent).find(x => x.startsWith('Änderung TH'))")
         self.assertIn("2 Pakete in M", knopf)
-        self.assertIn("wartet auf dich", self.tab.js("document.querySelector('.pjw-schritt[data-schritt=fein]').innerText"))   # A2068; A2513: Marker an der Schrittzeile
+        self.assertTrue(self.tab.js(f"!!{FD}"))                                               # A2068; A2935: offene Zahl an der Kachel
         self.assertIn("1 geändert", knopf)
         # A2683 (Marcel 08.12. 11:29): jede Entscheidung gefüllt – oben „Plan M… freigeben und starten“ und an der Karte „Änderung TH…“
         gefuellt = self.tab.js("[...document.querySelectorAll('.pjw-ansicht .knopf.haupt')].map(b => b.textContent)")
@@ -1183,11 +1188,10 @@ class SeiteDeltaFehler(Rundgang):
 
     def test_grund_und_ueberarbeiten_klicken(self):
         self.oeffnen("projektweg", "document.querySelector('.pjw-schritt')")
-        leiste = self.tab.js("document.querySelector('.pjw-schritt[data-schritt=fein] .pjw-wert').innerText")
-        self.assertIn("Plan passte nicht", leiste)
-        self.assertNotIn("wartet auf dich", self.tab.js("document.querySelector('.pjw-schritt[data-schritt=fein]').innerText"))   # B2938: der Lead klärt es (A2513: ganze Zeile)
+        self.assertFalse(self.tab.js(f"!!{FD}"))                                              # B2938: der Lead klärt es (A2935: keine Zahl)
         self.tab.js("zustand.pwSicht = 2; zustand.pwOffen = true; zeige('projektweg', true)")
         self.warten("document.querySelector('.pjw-delta-fehler li')")
+        self.assertIn("Plan passte nicht", self.tab.js("document.querySelector('.pjw-ast[data-schritt=fein] .pjw-ast-leiste .pjw-wert').innerText"))
         text = self.tab.js("document.querySelector('.pjw-delta-fehler').innerText")
         self.assertIn("wird gerade gebaut", text)
         for wort in ("nacharbeit", "Schema", "verwerfen", "zu_ende"):
@@ -1234,7 +1238,7 @@ class SeiteAenderungStarten(Rundgang):
         karte = self.tab.js("document.querySelector('.pjw-delta').innerText")
         for teil in ("Das Ja gibt:", "in neuem Meilenstein", "1 Paket"):
             self.assertIn(teil, karte)
-        self.assertNotIn("1 Pakete", karte + self.tab.js("document.querySelector('.pjw-schritt[data-schritt=fein]').innerText"))
+        self.assertNotIn("1 Pakete", karte + self.tab.js("document.querySelector('.pjw-ast[data-schritt=fein] .pjw-ast-leiste').innerText"))
         self.tab.js(self.knopf("Änderung TH") + ".click(); 1")
         self.warten("!document.querySelector('.pjw-delta')")
         self.assertEqual(self.status(), "aktiv")
@@ -1290,8 +1294,8 @@ class SeiteTeilweise(Rundgang):
 
     def test_karte_sagt_was_offen_ist(self):
         self.oeffnen("projektweg", "document.querySelector('.pjw-schritt')")
-        self.assertIn("teilweise umgesetzt", self.tab.js("document.querySelectorAll('.pjw-schritt .pjw-wert')[2].innerText"))   # A2086 (4)
-        self.assertNotIn("passte nicht", self.tab.js("[...document.querySelectorAll('.pjw-schritt')].map(s => s.innerText).join(' ')"))   # A2408: die Köpfe im Baum statt der Leiste
+        self.assertIn("teilweise umgesetzt", self.tab.js("pwWert(zustand.pwDaten, 2)"))                    # A2086 (4); A2935: im Kopf des Schritts
+        self.assertNotIn("passte nicht", self.tab.js("pwWert(zustand.pwDaten, 2)"))
         leer = "{ ...zustand.pwDaten, fein: { ...zustand.pwDaten.fein, meilensteine: [], delta: [], delta_fehler: [], naechster: %s } }"
         self.assertEqual([self.tab.js(f"pwWert({leer % n}, 2)") for n in ("{ nr: 5 }", "null")], ["als Nächstes M5", "–"])   # A2086 (8)
         self.tab.js("zustand.pwSicht = 2; zustand.pwOffen = true; zeige('projektweg', true)")

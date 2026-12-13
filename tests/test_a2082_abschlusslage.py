@@ -352,8 +352,11 @@ class Seite(Rundgang):
     def text(self, sel=".pjw-ansicht"):
         return self.tab.js(f"document.querySelector('{sel}').innerText")
 
-    def leiste(self):
-        return self.tab.js("document.querySelector('.pjw-schritt[data-schritt=abschluss]').innerText")
+    def leiste(self):                                                               # A2935: der Wert steht im Kopf des Schritts
+        return self.tab.js("document.querySelector('.pjw-ast[data-schritt=abschluss] .pjw-ast-leiste').innerText")
+
+    def dich(self):                                                                 # A2935: an der Kachel nur die offene Zahl
+        return self.tab.js("document.querySelector('.pjw-kachel[data-schritt=abschluss] .pjw-dich')?.textContent || ''")
 
     def knopf(self, name):
         return f"[...document.querySelectorAll('.pjw-ansicht button')].find(b => b.textContent === t('{name}'))"
@@ -365,7 +368,7 @@ class SeiteMitLead(Seite):
         self.assertIn("wartet auf den Lead: er lässt die Prüfung laufen – für dich nichts zu tun", self.text())   # A2709 (B3041): Klartext
         self.assertNotIn("wartet auf dich", self.text())
         self.assertNotIn("dein Ja", self.text())
-        self.assertNotIn("wartet auf dich", self.leiste())
+        self.assertEqual(self.dich(), "")
         self.assertIn("Prüfung noch offen", self.leiste())
         self.assertEqual(self.tab.js("document.querySelectorAll('.pjw-ab-karte .pjw-nein').length"), 0)     # keine Farbe, solange der Lead dran ist
         k = self.knopf("pjw_a_starten")
@@ -385,7 +388,8 @@ class SeiteMitLead(Seite):
         self.ergebnis(fehler="kein JSON: x", ok=False, themen=[])
         self.zeigen()
         self.assertIn("wartet auf den Lead: die Prüfung brach ab, er startet sie neu – für dich nichts zu tun", self.text())   # A2709
-        self.assertNotIn("wartet auf dich", self.text() + self.leiste())
+        self.assertNotIn("wartet auf dich", self.text())
+        self.assertEqual(self.dich(), "")
         self.tab.js(self.knopf("pjw_a_erneut") + ".click()")
         self.warten("document.querySelector('.pjw-ab-karte') && document.querySelector('.pjw-ab-karte').dataset.lage === 'laeuft'")
         self.assertEqual(self.gestartet, [self.m1])
@@ -395,7 +399,7 @@ class SeiteMitLead(Seite):
         self.zeigen()
         self.assertIn("wartet auf dich", self.text())
         self.assertIn("dein Ja", self.text())
-        self.assertIn("wartet auf dich", self.leiste())
+        self.assertEqual(self.dich(), "1")
         self.assertEqual(self.tab.js("document.querySelectorAll('.pjw-ab-karte .pjw-nein').length"), 1)     # „dein Ja“
         k = "document.querySelector('.pjw-ansicht button.haupt')"              # A2088: ohne Gesamttest steht der Knopf in der Karte, unter dem Hinweis
         self.assertIn("abnehmen", self.tab.js(k + ".textContent").lower())
@@ -409,7 +413,7 @@ class SeiteMitLead(Seite):
         self.zeigen()
         self.assertIn(" · laufend", self.text())                                            # A2573: Wert statt Satz
         self.assertFalse(self.tab.js("!!document.querySelector('.pjw-ab-karte')"))
-        self.assertNotIn("wartet auf dich", self.leiste())
+        self.assertEqual(self.dich(), "")
         self.tab.js("zustand.pwSicht = 3; zeige('projektweg', true)")
         self.warten("document.querySelector('.pjw-laufend')")
         self.assertIn("laufend", self.text(".pjw-ums-kopf"))                            # A2513: Akkordeon – „laufend“ an der Meilenstein-Zeile

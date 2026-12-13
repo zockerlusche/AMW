@@ -94,7 +94,8 @@ class ThemenImMeilensteinFenster(Grund):
 
 
 class OhneMeilenstein(Grund):
-    """P1886: hat ein Thema Pakete, aber keins in einem Meilenstein, steht statt des leeren „in“ der vorhandene Text pjw_ohne_ms."""
+    """P1886: hat ein Thema Pakete, aber keins in einem Meilenstein, meldet der Plan-Zustand „in“ ohne Meilenstein (die Konzept-Zeile
+    zeigt seit A2935 den Zustand nach den verknüpften Meilensteinen)."""
 
     def test_pakete_ohne_meilenstein(self):
         weg = self.meilenstein("Verworfen", status="verworfen")
@@ -102,12 +103,3 @@ class OhneMeilenstein(Grund):
         self.paket(None, status="fertig")
         self.assertEqual(self.zustand(), {"art": "in", "ms": []})
 
-    def test_konzeptzeile_nennt_ohne_meilenstein(self):
-        import json
-        with open(os.path.join(WURZEL, "amw", "workbench", "skript", "08-wissen.js"), encoding="utf-8") as f:
-            js = f.read()
-        lage = js.split("function pwThemaLage(x) {", 1)[1].split("\n}", 1)[0]
-        self.assertIn('x.plan.art === "in" && !(x.plan.ms || []).length ? t("pjw_ohne_ms")', lage)
-        for spr, wort in (("de", "Ohne Meilenstein"), ("en", "Without milestone")):
-            with open(os.path.join(WURZEL, "amw", "workbench", "texte", f"{spr}.json"), encoding="utf-8") as f:
-                self.assertEqual(json.load(f)["pjw_ohne_ms"], wort)
