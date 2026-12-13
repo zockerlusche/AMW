@@ -45,7 +45,12 @@ def runde(con, pid=None):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="python -m amw.status_abgleich", description="Meilensteine, deren Status vom Sollwert abweicht (nur lesend)")
+    for strom in (sys.stdout, sys.stderr):                     # wie amw-cli: „→“ gibt es in cp1252 nicht
+        try:
+            strom.reconfigure(encoding="utf-8")                # type: ignore[union-attr]
+        except AttributeError:
+            pass
+    ap =argparse.ArgumentParser(prog="python -m amw.status_abgleich", description="Meilensteine, deren Status vom Sollwert abweicht (nur lesend)")
     ap.add_argument("--db", default=None, help="Datenbank (Vorgabe: die der AMW), wird nur gelesen")
     ap.add_argument("--projekt", type=int, default=None)
     a = ap.parse_args(argv)
