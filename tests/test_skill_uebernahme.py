@@ -99,6 +99,23 @@ class Vorschlag(Grund):
         self.assertEqual(v.lizenz, "MIT")
         self.assertIn("Copyright (c) 2025 Beispiel GmbH", v.lizenztext)
 
+    def test_urheber_nicht_aus_dem_listenpunkt_der_apache_lizenz(self):
+        """A2878 (Fund am echten Bestand: pdf, docx, pptx, xlsx, skill-creator): der volle Apache-Text hat keine eigene Copyright-Zeile,
+        aber den Listenpunkt „(c) You must retain …“ – das ist kein Urheber; richtig ist der Eigentümer der Quelle."""
+        _schreiben(self.ordner, "skills/protokoll/LICENSE.txt",
+                   APACHE + "\n   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n"
+                   "      (b) You must cause any modified files to carry prominent notices\n\n"
+                   "      (c) You must retain, in the Source form of any Derivative Works\n"
+                   "          that You distribute, all copyright, patent, trademark, and\n\n"
+                   "   Copyright [yyyy] [name of copyright owner]\n")
+        self.assertEqual(su.vorschlagen(self.con, self.katalog(), "protokoll-schreiben").urheber, "anthropics")
+
+    def test_urheber_mit_zeichen_und_jahr(self):
+        for zeile in ("(c) 2024 Muster AG", "© 2023-2025 Muster AG. All rights reserved."):
+            with self.subTest(zeile=zeile):
+                _schreiben(self.ordner, "skills/farben/LICENSE.txt", "MIT License\n\n" + zeile + "\n\nPermission is hereby granted.\n")
+                self.assertEqual(su.vorschlagen(self.con, self.katalog(), "farben-waehlen").urheber, "Muster AG")
+
     def test_urheber_aus_dem_kopf(self):
         _schreiben(self.ordner, "skills/protokoll/SKILL.md",
                    "---\nname: protokoll-schreiben\ndescription: Schreibt ein Protokoll.\nlicense: Apache 2.0\n"

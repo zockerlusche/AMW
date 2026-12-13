@@ -11,6 +11,7 @@ Lead 12.12. (Prüfung C E4): holen und die Quellen-Liste ändern nur der Mensch 
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -244,6 +245,12 @@ class NurAufBefehl(Basis):
             with open(os.path.join(amw, name), encoding="utf-8", errors="replace") as f:
                 text = f.read()
             with self.subTest(datei=name):
+                if name == "workbench.py":         # A2878 (F5626): nur der Knopf der Workbench am PC – jeder Aufruf mit am_pc=True
+                    aufrufe = re.findall(r"sq\.(holen|katalog_holen|dazu|weg|speichern)\(([^\n]*)", text)
+                    self.assertTrue(aufrufe)
+                    for fn, rest in aufrufe:
+                        self.assertIn("am_pc=True", rest, fn)
+                    continue
                 self.assertNotIn("skill_quellen", text)
 
     def test_befehl_nennt_zielort_und_befehl(self):

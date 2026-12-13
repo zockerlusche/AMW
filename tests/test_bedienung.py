@@ -474,16 +474,17 @@ class Seite(Wiederholt, Grund):
         self.warten("document.getElementById('marke-text').textContent === 'AgentManagementWorkbench'")
 
     def test_gruppen_der_einstellungen(self):
-        """A2166 (Kleinprobe A2009): links neun Gruppen (A2386: Läufe, A2877: Richtlinien), rechts ihre Blöcke – dieselben Blöcke wie vorher mit Wirkungsort; jede Gruppe hat
+        """A2166 (Kleinprobe A2009): links zehn Gruppen (A2386: Läufe, A2877: Richtlinien, A2878: Skills), rechts ihre Blöcke – dieselben Blöcke wie vorher mit Wirkungsort; jede Gruppe hat
         eine Adresse (#einstellungen-pc …), #einstellungen zeigt „Projekt“."""
         self.oeffnen("einstellungen", "document.querySelector('.eg-liste') && document.querySelector('.eg-inhalt .karte')")
         self.assertEqual(self.tab.js("[...document.querySelectorAll('.eg-zeile')].map(a => a.textContent)"),
-                         ["Projekt", "Richtlinien", "Freigaben", "Auslieferung", "Benachrichtigung", "Modelle und Kosten", "Läufe", "Dieser PC",
+                         ["Projekt", "Richtlinien", "Skills", "Freigaben", "Auslieferung", "Benachrichtigung", "Modelle und Kosten", "Läufe", "Dieser PC",
                           "Benutzer und Rechte"])
         bloecke = lambda: self.tab.js("[...document.querySelectorAll('.einst > .karte > h3')].map(h => [[...h.childNodes].filter(n => n.nodeType === 3)"
                                       ".map(n => n.textContent).join('').trim(), h.querySelector('.wirkt')?.textContent || null])")
         erwartet = {"projekt": [["Projekt", "Gilt für dieses Projekt"], ["Agenten", None], ["Projekt löschen", None]],   # A2336: nur am PC
                     "richtlinien": [["Richtlinien", "Gilt für dieses Projekt"]],   # A2877: Reiter KR zuerst
+                    "skills": [["Skills", "Gilt für alle Projekte"]],              # A2878: Sammlung für alle, Zuordnung je Projekt
                     "freigaben": [["Freigaben", "Gilt für dieses Projekt"]], "auslieferung": [["Auslieferung", "Gilt für dieses Projekt"]],
                     "benachrichtigung": [["Benachrichtigungen aufs Handy", "Gilt für diesen PC"]],
                     "modelle": [["Modelle und Kosten", "Gilt für dieses Projekt"]], "laeufe": [["Läufe", "Gilt für diesen PC"]],   # A2386
