@@ -153,8 +153,8 @@ class Migration(Grund):
 
     def test_neue_datenbank_hat_die_tabellen(self):
         self.assertEqual(sorted(o[1] for o in self.objekte() if o[0] == "table"), sorted(TABELLEN))
-        self.assertEqual(db.SCHEMA_VERSION, 42)
-        self.assertEqual(self.con.execute("PRAGMA user_version").fetchone()[0], 42)
+        self.assertGreaterEqual(db.SCHEMA_VERSION, 42)                                 # A2925: danach Schema 43
+        self.assertEqual(self.con.execute("PRAGMA user_version").fetchone()[0], db.SCHEMA_VERSION)
 
     def test_41_nach_42_auf_einer_kopie_sichert_vorher_und_legt_wie_schema_sql_an(self):
         ordner = os.path.dirname(self.pfad)
@@ -176,7 +176,7 @@ class Migration(Grund):
         vorher = sicherungen()
         self.con = db.verbinde(kopie)                                                   # erster Schreib-Zugriff migriert
         t = self.thema("Kasse")
-        self.assertEqual(self.con.execute("PRAGMA user_version").fetchone()[0], 42)
+        self.assertEqual(self.con.execute("PRAGMA user_version").fetchone()[0], db.SCHEMA_VERSION)
         self.assertEqual(self.objekte(), neu)                                           # genau wie in schema.sql
         dazu = sorted(set(sicherungen()) - set(vorher))
         self.assertEqual(len(dazu), 1)                                                  # KR17: erst gesichert – der Stand VOR der Migration
