@@ -59,7 +59,7 @@ class Werkzeug(unittest.TestCase):
             self.assertIsNone(w.vorschlag)
             r = w.vorschlagen(gut, text="Neuer Text", titel="Titel", hinweis="Hinweis")
             self.assertTrue(r["ok"], (art, gut, r))
-            self.assertEqual(w.vorschlag["aktion"], gut)
+            self.assertEqual((w.vorschlag or {}).get("aktion"), gut)
         self.assertFalse(self.w("X").vorschlagen("thema_fassung", text="x")["ok"])
 
     def test_pflichtangaben(self):

@@ -31,6 +31,7 @@ import time
 HIER = os.path.dirname(os.path.abspath(__file__))
 PROMPT = os.path.join(HIER, "vorlagen", "onboarding-agent.md")
 PROMPT_CO = os.path.join(HIER, "vorlagen", "co-konzept.md")     # A2342: nach Teil A – derselbe Chat als Co für das Konzept
+PROMPT_PA = os.path.join(HIER, "vorlagen", "projektassistent.md")   # A2937: Besprechen je Stück im Projektweg
 PLUGIN = os.path.join(HIER, "vorlagen", "onboarding-plugin")   # A2343: lokales Plugin mit dem Skill „Bestand sichten“ (D2491 v6)
 SKILL = "amw-onboarding:bestand-sichten"
 SKILL_NAMEN = (SKILL, "bestand-sichten")
@@ -38,7 +39,13 @@ SKRIPT_FRIST_S = 60                                   # A2343: skript_lesend –
 SKRIPT_AUSGABE = 20000
 VORSCHLAG = "Vorschlag des Agenten"                   # Fundstelle eines übernommenen Vorschlags (Skill, Abschnitt 3/4)
 SERVER = "onboarding"
-ROLLEN = ("assistent", "co")
+ROLLEN = ("assistent", "co", "projektassistent")       # A2937: projektassistent – Besprechen je Stück, nur lesen und vorschlagen
+NEU = "NEU"                                           # A2937: Besprechen ohne Stück („Neues Thema“)
+# A2937 (TH200 F1 A): was der Projektassistent je Stück vorschlagen darf – geschlossene Liste; „Ja, so“ führt es als der Mensch
+# über die vorhandene Funktion aus (amw/besprechen.py). Je Aktion die Pflichtangaben.
+PA_AKTIONEN = {"TH": ("thema_fassung",), "M": ("feinplan_hinweis", "nacharbeit"), "A": ("nachtrag",), NEU: ("thema_neu",)}
+PA_ANGABEN = {"thema_fassung": ("text",), "feinplan_hinweis": ("hinweis",), "nacharbeit": ("hinweis",), "nachtrag": ("titel", "text"),
+              "thema_neu": ("titel", "text")}
 CO_WAHL = ("1", "2", "3")                             # TH177 F8: 1 = Themen selbst · 2 = Übernommenes selbst · 3 = mit dem Agenten
 ARTEN = {
     "texte": {".md", ".txt", ".pdf", ".docx", ".doc", ".odt", ".rtf"},
@@ -172,8 +179,8 @@ _GEHEIM = re.compile(r"(?i)-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:sk-(?:ant-)?[
 
 
 def prompt_laden(rolle="assistent"):
-    """Auftrag des Agenten: Assistent (Teil A) oder – nach dem Anlegen – die Projekt-Anweisung des Co (A2342)."""
-    with open(PROMPT_CO if rolle == "co" else PROMPT, encoding="utf-8") as f:
+    """Auftrag des Agenten: Assistent (Teil A) oder – nach dem Anlegen – die Projekt-Anweisung des Co (A2342); A2937: Projektassistent."""
+    with open({"co": PROMPT_CO, "projektassistent": PROMPT_PA}.get(rolle, PROMPT), encoding="utf-8") as f:
         return f.read()
 
 
@@ -232,6 +239,8 @@ class Werkzeuge:
         self.auftraege = []                                           # A2342: Themen anlegen/ändern – der Dienst führt sie aus
         self.themen_vorschlag: dict | None = None                       # A2343: Themen mit Fundstellen (Vorschlag, nichts angelegt)
         self.arbeit: str | None = None                                  # A2343: Arbeitsordner der Sitzung (Skripte von skript_lesend)
+        self.stueck: dict | None = None                                 # A2937: das Stück, das besprochen wird ({art, nr, kennung})
+        self.vorschlag: dict | None = None                              # A2937: der Vorschlag dieses Zugs (der neueste gilt)
 
     # --- Co (A2342): Themen über die AMW --------------------------------------------------------------------------------
     def projekt_lesen(self):
@@ -325,6 +334,25 @@ class Werkzeuge:
         self.auftraege.append({"art": "aendern", "name": t["name"], "text": text})
         t["text"] = text
         return {"ok": True, "name": t["name"], "hinweis": "Neue Fassung nach deiner Antwort; freigeben tut der Mensch"}
+
+    # --- A2937: Projektassistent – ein Vorschlag aus der geschlossenen Liste, ausgeführt erst auf „Ja, so“ des Menschen ---------
+    def vorschlagen(self, aktion, text=None, titel=None, hinweis=None):
+        art = str((self.stueck or {}).get("art") or "")
+        if aktion not in PA_AKTIONEN.get(art, ()):
+            return {"ok": False, "fehler": f"Hier geht nur: {', '.join(PA_AKTIONEN.get(art, ())) or 'nichts'}"}
+        werte = {"text": str(text or "").strip(), "titel": " ".join(str(titel or "").split()), "hinweis": str(hinweis or "").strip()}
+        v = {"aktion": aktion}
+        for k in PA_ANGABEN[aktion]:
+            if not werte[k]:
+                return {"ok": False, "fehler": f"{k} fehlt"}
+            if _GEHEIM.search(werte[k]):
+                return {"ok": False, "fehler": "Sieht nach einem Schlüssel aus – so etwas gehört nicht hinein"}
+            if k == "titel" and len(werte[k]) > 120:
+                return {"ok": False, "fehler": "titel: höchstens 120 Zeichen"}
+            v[k] = werte[k][:20000]
+        self.vorschlag = v
+        return {"ok": True, "hinweis": "Auf „Ja, so“ legt die AMW ein neues Paket als Nachtrag an – der Auftrag des alten Pakets bleibt, "
+                                       "wie er ist" if aktion == "nachtrag" else "Ausgeführt wird erst auf „Ja, so“ des Menschen"}
 
     # --- Pfade -------------------------------------------------------------------------------------------------------
     def _pfad(self, pfad):
@@ -676,6 +704,13 @@ WERKZEUGE_CO = ("projekt_lesen", "themen_lesen", "thema_anlegen", "thema_aendern
                 "plan_lesen", "planer_frage_beantworten",                                   # A2529: Grob-/Feinplan
                 "frage_lesen", "aufgabe_lesen", "thema_lesen", "meilenstein_lesen")        # A2652: nur lesen, Projekt der Seite
 ERLAUBT_CO = tuple(f"mcp__{SERVER}__{w}" for w in WERKZEUGE_CO)
+WERKZEUGE_PA = ("projekt_lesen", "themen_lesen", "plan_lesen", "frage_lesen", "aufgabe_lesen", "thema_lesen", "meilenstein_lesen",
+                "vorschlagen")                                                       # A2937: nur lesen und vorschlagen
+ERLAUBT_PA = tuple(f"mcp__{SERVER}__{w}" for w in WERKZEUGE_PA)
+
+
+def _erlaubte(rolle):
+    return {"co": ERLAUBT_CO, "projektassistent": ERLAUBT_PA}.get(rolle, ERLAUBT)
 
 
 def erlaubt(werkzeug, rolle="assistent", eingabe=None):
@@ -683,8 +718,8 @@ def erlaubt(werkzeug, rolle="assistent", eingabe=None):
     A2342: als Co keine Felder und kein Bestand mehr, als Assistent keine Themen anlegen. A2343: als Assistent dazu das
     Skill-Werkzeug – nur für den eigenen Skill „Bestand sichten“."""
     if werkzeug == "Skill":
-        return rolle != "co" and isinstance(eingabe, dict) and str(eingabe.get("skill") or "") in SKILL_NAMEN
-    return werkzeug in (ERLAUBT_CO if rolle == "co" else ERLAUBT)
+        return rolle == "assistent" and isinstance(eingabe, dict) and str(eingabe.get("skill") or "") in SKILL_NAMEN
+    return werkzeug in _erlaubte(rolle)
 
 
 # --- SDK-Teil (nur in der SDK-venv) ------------------------------------------------------------------------------------
@@ -772,6 +807,15 @@ def server(w):
                 {"type": "object", "properties": {"feld": {"type": "string"}}, "required": ["feld"]},
                 lambda a: w.hilfe(a.get("feld"))),
     ]
+    lesen = [eintrag(f"{art}_lesen", f"{was} lesen (nur lesen, im Projekt der Seite): {inhalt}. nr: {bsp}.",   # A2652, A2937
+                     {"type": "object", "properties": {"nr": {"type": "string"}}, "required": ["nr"]},
+                     (lambda f: lambda a: f(a.get("nr")))(getattr(w, f"{art}_lesen")))
+             for art, was, inhalt, bsp in (
+                 ("frage", "Eine Frage an den Menschen oder den Lead", "Text, worum, Optionen, Empfehlung, Grund, Verlauf (Rückfragen, "
+                  "Nachträge, Antwort), offen oder beantwortet, Bezug A/M/TH", "z. B. F5490"),
+                 ("aufgabe", "Ein Paket", "Titel, Auftrag, Stand, Agent, worauf es wartet, Meilenstein, Themen", "z. B. A2652"),
+                 ("thema", "Ein Thema des Konzepts", "Name und jüngste Fassung", "z. B. TH179 oder der Name"),
+                 ("meilenstein", "Ein Meilenstein", "Titel, Ziel, Abnahme, Stand, Pakete", "z. B. M4"))]
     if w.rolle == "co":                              # A2342: der Co legt Themen an und ändert sie – über die AMW
         text = {"type": "object", "properties": {"name": {"type": "string"}, "text": {"type": "string"}}, "required": ["name", "text"]}
         werkzeuge = [
@@ -791,16 +835,23 @@ def server(w):
                                                       "option": {"type": "string"}, "wort": {"type": "string"}},
                      "required": ["fassung", "frage", "option", "wort"]},
                     lambda a: w.planer_frage_beantworten(a.get("fassung"), a.get("frage"), a.get("option"), a.get("wort"))),
-            *[eintrag(f"{art}_lesen", f"{was} lesen (nur lesen, im Projekt der Seite): {inhalt}. nr: {bsp}.",
-                      {"type": "object", "properties": {"nr": {"type": "string"}}, "required": ["nr"]},
-                      (lambda f: lambda a: f(a.get("nr")))(getattr(w, f"{art}_lesen")))
-              for art, was, inhalt, bsp in (
-                  ("frage", "Eine Frage an den Menschen oder den Lead", "Text, worum, Optionen, Empfehlung, Grund, Verlauf (Rückfragen, "
-                   "Nachträge, Antwort), offen oder beantwortet, Bezug A/M/TH", "z. B. F5490"),
-                  ("aufgabe", "Ein Paket", "Titel, Auftrag, Stand, Agent, worauf es wartet, Meilenstein, Themen", "z. B. A2652"),
-                  ("thema", "Ein Thema des Konzepts", "Name und jüngste Fassung", "z. B. TH179 oder der Name"),
-                  ("meilenstein", "Ein Meilenstein", "Titel, Ziel, Abnahme, Stand, Pakete", "z. B. M4"))],
+            *lesen,
             werkzeuge[-1],                           # hilfe
+        ]
+    if w.rolle == "projektassistent":                # A2937: lesen und einen Vorschlag aus der geschlossenen Liste machen
+        werkzeuge = [
+            eintrag("projekt_lesen", "Das Projekt: Name, Kennung, Sprache, Beschreibung.", leer, lambda a: w.projekt_lesen()),
+            eintrag("themen_lesen", "Die Themen des Projekts mit ihrem jüngsten Text.", leer, lambda a: w.themen_lesen()),
+            eintrag("plan_lesen", "Grobplan und Feinplan (Meilensteine mit ihren Paketen und Stand).", leer, lambda a: w.plan_lesen()),
+            *lesen,
+            eintrag("vorschlagen", "Einen Vorschlag unter deine Antwort setzen; der Mensch klickt „Ja, so“ oder schreibt „Anders …“. "
+                    "Nur, was zum Stück passt: Thema → thema_fassung (text = die ganze neue Fassung); Meilenstein, noch geplant → "
+                    "feinplan_hinweis (hinweis an den Feinplaner); Meilenstein, läuft → nacharbeit (hinweis, was fehlt); Arbeitsgang → "
+                    "nachtrag (titel, text = Auftrag; das ist ein NEUES Paket als Nachtrag, keine Ergänzung des alten Auftrags); "
+                    "ohne Stück → thema_neu (titel, text). Höchstens ein Vorschlag je Antwort, der letzte gilt.",
+                    {"type": "object", "properties": {"aktion": {"type": "string", "enum": sorted(PA_ANGABEN)}, "text": {"type": "string"},
+                                                      "titel": {"type": "string"}, "hinweis": {"type": "string"}}, "required": ["aktion"]},
+                    lambda a: w.vorschlagen(a.get("aktion"), a.get("text"), a.get("titel"), a.get("hinweis"))),
         ]
     return create_sdk_mcp_server(SERVER, tools=werkzeuge)
 
@@ -825,7 +876,7 @@ def optionen(w, modell, effort, abgelehnt, sitzung=None, fortsetzen=False, cwd=N
                                        "permissionDecisionReason": f"Gesperrt (AMW): {name}"}}
 
     return ClaudeAgentOptions(
-        model=modell, effort=effort, system_prompt=prompt_laden(w.rolle), allowed_tools=list(ERLAUBT_CO if w.rolle == "co" else ERLAUBT),
+        model=modell, effort=effort, system_prompt=prompt_laden(w.rolle), allowed_tools=list(_erlaubte(w.rolle)),
         mcp_servers={SERVER: server(w)}, strict_mcp_config=True, setting_sources=[], can_use_tool=darf, **skill_optionen(w.rolle),
         hooks={"PreToolUse": [HookMatcher(hooks=[zweite_linie])]}, cwd=cwd or w.arbeit or w.wurzel or os.getcwd(), max_turns=30,
         max_budget_usd=budget, **({"resume": sitzung} if sitzung and fortsetzen else {"session_id": sitzung} if sitzung else {}))
@@ -835,7 +886,7 @@ def skill_optionen(rolle):
     """A2343: der Skill „Bestand sichten“ kommt aus dem lokalen Plugin der AMW – ohne Dateieinstellungen (setting_sources bleibt
     leer: keine Hooks, kein CLAUDE.md, keine Benutzer-Skills); als eingebautes Werkzeug nur „Skill“, freigegeben nur für diesen
     Skill (skills=[…] filtert die Liste für das Modell, der Wächter prüft den Namen). Der Co hat keine eingebauten Werkzeuge."""
-    if rolle == "co":
+    if rolle != "assistent":                         # A2937: auch der Projektassistent hat keine eingebauten Werkzeuge
         return {"tools": []}
     return {"tools": ["Skill"], "plugins": [{"type": "local", "path": PLUGIN}], "skills": [SKILL]}
 
@@ -2273,12 +2324,13 @@ def zug_rechnen(eingabe, gespraech=None):
     w.vorschlaege = dict(z.get("vorschlaege") or {})
     w.arbeit = eingabe.get("arbeit")                                    # A2343: Skripte von skript_lesend liegen hier
     w.themen_vorschlag = z.get("themen_vorschlag")
+    w.stueck = z.get("stueck")                                          # A2937: Projektassistent – das besprochene Stück
     sitzung = z.get("sdk_sitzung") or str(uuid.uuid4())
     lauf = (gespraech or _ein_zug)(w, eingabe["text"], eingabe.get("modell") or MODELL, eingabe.get("effort") or EFFORT,
                                    sitzung, bool(z.get("sdk_sitzung")), eingabe.get("arbeit"), eingabe.get("budget") or SITZUNG_GRENZE_USD)
     e = asyncio.run(lauf) if asyncio.iscoroutine(lauf) else lauf
     return {**e, "vorschlaege": w.vorschlaege, "angebot": w.angebot, "aufrufe": w.aufrufe, "auftraege": w.auftraege,
-            "themen_vorschlag": w.themen_vorschlag}
+            "themen_vorschlag": w.themen_vorschlag, "vorschlag": w.vorschlag}
 
 
 def main(argv=None):
