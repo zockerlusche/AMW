@@ -86,9 +86,10 @@ class PLaufend(Stopp):
 
 
 def _laufen(befehl, ordner, frist=600):
-    """(rc, Ausgabe) eines externen Befehls; nie interaktiv."""
+    """(rc, Ausgabe) eines externen Befehls; nie interaktiv – auch keine Anmeldeabfrage von git (A2976)."""
+    from . import sicherung
     try:
-        r = subprocess.run(befehl, cwd=ordner, capture_output=True, text=True, encoding="utf-8", errors="replace",
+        r = subprocess.run(befehl, cwd=ordner, capture_output=True, text=True, encoding="utf-8", errors="replace", env=sicherung.umgebung(),
                            stdin=subprocess.DEVNULL, timeout=frist, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         return r.returncode, (r.stdout + r.stderr).strip()
     except (OSError, subprocess.TimeoutExpired) as e:
@@ -125,7 +126,9 @@ class Kette:
     def git(self, *args, schritt):
         rc, aus = self.extern(["git", *args], self.repo)
         if rc != 0:
-            self.stopp(schritt, f"git {' '.join(args)}: {aus[-300:]}")
+            from . import sicherung
+            self.stopp(schritt, (f"{sicherung.ANMELDUNG_FEHLT} – " if sicherung.ANMELDUNG.search(aus) else "")   # A2976
+                       + f"git {' '.join(args)}: {aus[-300:]}")
         return aus
 
     def stopp(self, schritt, grund, art=Stopp):

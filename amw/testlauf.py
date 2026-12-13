@@ -1373,6 +1373,8 @@ def _berichte(text):
 
 
 def main(argv=None):
+    from . import sicherung
+    os.environ.update(sicherung.ohne_anmeldung({}))       # A2976: alle Kindprozesse des Testlaufs ohne Anmeldeabfrage (eigener Prozess)
     argv = sys.argv[1:] if argv is None else argv
     if argv[:1] == ["--arbeiter"]:
         with open(argv[1], encoding="utf-8") as f:

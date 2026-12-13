@@ -42,11 +42,20 @@ ANMELDUNG = re.compile(r"Authentication failed|could not read Username|could not
 _FADEN = {"faden": None}
 
 
-def umgebung():
-    """P408 (1): git darf im Dienst nie nach einer Anmeldung fragen (kein Fenster, kein Hängen bis zur Frist)."""
-    u = dict(os.environ, GIT_TERMINAL_PROMPT="0", GCM_INTERACTIVE="never")
+ANMELDUNG_FEHLT = "Anmeldung fehlt – einmal git push von Hand (die AMW fragt nie nach einer Anmeldung)"
+
+
+def ohne_anmeldung(env):
+    """P408 (1), A2976: die Umgebung `env` (dict) mit der Abfrage-Sperre – git fragt nie nach einer Anmeldung (kein Fenster des Git
+    Credential Manager, kein Hängen bis zur Frist), ssh im BatchMode. Die eine Stelle für Sicherung, Läufe, Testlauf und Auslieferung."""
+    u = dict(env, GIT_TERMINAL_PROMPT="0", GCM_INTERACTIVE="never")
     u.setdefault("GIT_SSH_COMMAND", "ssh -o BatchMode=yes")
     return u
+
+
+def umgebung():
+    """Die Umgebung des Dienstes mit der Abfrage-Sperre (ohne_anmeldung)."""
+    return ohne_anmeldung(os.environ)
 
 
 def ziel_pruefen(v):

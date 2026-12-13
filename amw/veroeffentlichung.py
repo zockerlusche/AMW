@@ -34,8 +34,10 @@ def modus(con, pid):
 
 
 def _laufen(befehl, ordner):
+    from . import sicherung
     r = subprocess.run(befehl, cwd=ordner, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300,
-                       stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                       env=sicherung.umgebung(), stdin=subprocess.DEVNULL,                       # A2976: nie ein Anmeldefenster
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     return r.returncode, (r.stdout + r.stderr).strip()
 
 
@@ -87,6 +89,10 @@ def veroeffentlichen(con, pid, von, bogen_id=None, lauf=None, repo=None):
         raise kern.AmwFehler("origin nicht erreichbar – nichts veröffentlicht")
     rc, aus = lauf(["git", "push", "-q", "origin", "main", *tags], repo)
     if rc != 0:
+        from . import sicherung
+        if sicherung.ANMELDUNG.search(aus):                                                   # A2976: sauber scheitern, nie warten
+            melden("Veröffentlichung ging nicht – Anmeldung fehlt", f"{sicherung.ANMELDUNG_FEHLT}\ngit push: {aus[-300:]}")
+            raise kern.AmwFehler(f"Push: {sicherung.ANMELDUNG_FEHLT}")
         melden("Veröffentlichung ging nicht – Push abgewiesen", f"git push: {aus[-300:]}")
         raise kern.AmwFehler(f"Push: {aus[-300:]}")
     if not tags:

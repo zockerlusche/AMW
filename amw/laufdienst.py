@@ -81,7 +81,8 @@ def temp_bei(eltern, env=None):
 
 
 def _temp_anlegen(ordner, env):
-    env = dict(os.environ if env is None else env)
+    from . import sicherung
+    env = sicherung.ohne_anmeldung(os.environ if env is None else env)   # A2976: kein Anmeldefenster aus einem Lauf, auch nicht von Kindern
     try:
         os.makedirs(ordner, exist_ok=True)
         with open(os.path.join(ordner, TEMP_MARKE), "w", encoding="utf-8") as f:
