@@ -5,8 +5,7 @@ Zustand (G12) – alles kommt aus den Modulen, die den Weg schon führen:
 - Leiste: projektweg.sicht (A2023) – Zustand je Schritt, wer dran ist;
 - Konzept: themen (Status je Thema, Tor), grobplan.abgeschlossen (A2030);
 - Grobplan: grobplan.fassungen/entwurf (jede Fassung bleibt), planhinweis (A2028: Hinweise, Änderungen gegenüber der vorigen);
-- Feinplan: Meilensteine mit ihren Paketen in Stufen (planung.wellen), Freigaben (planansicht), Feinplaner (A2031), offene
-  Delta-Entwürfe der Planer je Thema (A2027, planansicht.entwuerfe);
+- Feinplan: Meilensteine mit ihren Paketen in Stufen (planung.wellen), Freigaben (planansicht), Feinplaner (A2031);
 - Umsetzung: laufende Meilensteine mit Paket-Status;
 - Abschluss: Prüf-Ergebnis (A2029), Abschlussbericht und Abnahme je Meilenstein;
 - Verlauf: verlauf.projektweg (A2024), Fortschritt: planer_fortschritt.laufende (A2025).
@@ -167,18 +166,16 @@ def _meilensteine(con, pid):                         # A2949: zurückgestellte s
 
 
 def fein(con, pid, freigaben):
-    """Je Meilenstein: Pakete in Stufen, Plan frei?, Feinplaner läuft?; dazu offene Entwürfe der Planer je Thema (Delta, A2027)."""
-    from . import delta_start, feinplanung, planansicht, planfunde, planhinweis
-    fehlt = delta_start.unvollstaendig(con, pid)
-    warten = delta_start.wartende(con, pid)                  # A2080: aus einer freigegebenen Änderung, noch nicht gestartet
+    """Je Meilenstein: Pakete in Stufen, Plan frei?, Feinplaner läuft? (A2950: ohne Entwürfe der Planer je Thema)."""
+    from . import feinplanung, planansicht, planfunde
     frei = {f["bogen"]: f["frei"] for f in freigaben["fein"]}
-    entwuerfe = feinplanung._ereignisse(con, pid, feinplanung.ENTWURF)
+    feinplaene = feinplanung._ereignisse(con, pid, feinplanung.ENTWURF)
     z = planansicht._zustaende(con, pid)
     aus = []
     for b in _meilensteine(con, pid):
         pakete = _pakete(con, pid, b["id"])
         laeuft = bool(feinplanung.laeuft(con, pid, [b["id"]]))
-        letzter = next((e for e in reversed(entwuerfe) if b["id"] in (e.get("boegen") or [])), None)
+        letzter = next((e for e in reversed(feinplaene) if b["id"] in (e.get("boegen") or [])), None)
         fehler = letzter.get("fehler") if letzter and not pakete and not laeuft else None   # A2056: ein abgelehnter Feinplan ist sichtbar
         if not pakete and not laeuft and not fehler:
             continue
@@ -188,33 +185,14 @@ def fein(con, pid, freigaben):
                     "ms_frei": bool((z.get((b["id"], "grob")) or {}).get("an")),   # A2569 (6): ist der Meilenstein selbst (grob) frei?
                     "fehler": ([fehler] if isinstance(fehler, str) else list(fehler)) if fehler else None,
                     "gruende": planfunde.deuten(con, pid, fehler) if fehler else [],          # A2076: in Menschensprache
-                    "fassung": letzter.get("fassung") if letzter else None,
-                    "start_fehlt": fehlt.get(b["id"]) or [],
-                    "delta_start": (lambda w: {"thema": w["thema"], "fehler": w["fehler"]} if w else None)(warten.get(b["id"]))})
-    namen = dict(con.execute("SELECT id, name FROM thema WHERE projekt_id = ?", (pid,)).fetchall())
-    e = planansicht.entwuerfe(con, pid, namen)
-    from . import planer
-    delta, delta_fehler = [], []
-    for x in e["entwuerfe"]:
-        letzter = planer.letzter_entwurf(con, pid, x["thema"]) or {}
-        d = letzter.get("entwurf") or {}
-        if letzter.get("fehler") and _ist_aenderung(con, pid, x["thema"], letzter):    # A2076: gescheiterte Änderung – mit Grund
-            delta_fehler.append({"thema": x["thema"], "name": x["name"], "eid": x["eid"], "fassung": letzter.get("fassung"),
-                                 "gruende": planfunde.deuten(con, pid, letzter["fehler"]),
-                                 "hinweise": planhinweis.offene(con, pid, x["thema"])})
-        if d.get("delta"):
-            ja = x.get("ja") or planansicht.aenderung_ja(con, pid, d)           # A2112: derselbe Knopf wie in Planung › Meilensteine
-            delta.append({**{k: v for k, v in x.items() if k != "zeilen"}, "wer": delta_start.wer(con, pid, d), "ja": ja,
-                          "neuer_ms": ja["neuer_ms"], "startet": ja["startet"], **_entwurf_karten(con, pid, d),
-                          "hinweise": planhinweis.offene(con, pid, x["thema"])})
-    delta_fehler += _teilweise(con, pid, namen)
+                    "fassung": letzter.get("fassung") if letzter else None})
     da = {x["bogen"] for x in aus}
     naechster = next(({"bogen": b["id"], "nr": b["nr"], "titel": b["titel"]} for b in _meilensteine(con, pid)      # A2086 (8)
                       if b["status"] == "geplant" and b["id"] not in da), None)
     ohne_plan = [{"bogen": b["id"], "nr": b["nr"], "titel": b["titel"], "status": b["status"],            # A2408: je offenem Meilenstein eine Zeile
                   "ziel": b["ziel"], "abnahme": b["abnahme"]}                                           # A2520 (3): fürs Seitenfenster
                  for b in _meilensteine(con, pid) if b["status"] in ("geplant", "aktiv") and b["id"] not in da]
-    return {"meilensteine": aus, "delta": delta, "delta_fehler": delta_fehler, "lead_klaert": lead_klaert(con, pid), "naechster": naechster,
+    return {"meilensteine": aus, "lead_klaert": lead_klaert(con, pid), "naechster": naechster,
             "ohne_plan": ohne_plan}
 
 
@@ -224,107 +202,13 @@ def lead_klaert(con, pid):
     return lead if lead and lead != kern.ENTWICKLER else None
 
 
-def _teilweise(con, pid, namen):
-    """A2080 (4): das jüngste Ja zu einer Änderung brach beim Anlegen ab – solange kein neuer Entwurf vorliegt, steht es da."""
-    from . import planer, planhinweis
-    aus = []
-    for tid, name in sorted(namen.items()):
-        ja = planer._ereignisse(con, pid, tid, planer.JA)
-        e = planer.letzter_entwurf(con, pid, tid) if ja and ja[-1].get("abgebrochen") else None
-        if e and e["id"] < ja[-1]["id"] and (e.get("entwurf") or {}).get("delta") and not planer.laeuft(con, pid, tid):
-            def titel(liste):
-                return ", ".join(f"„{t or a}“" for a in liste for t in [_paket_titel(con, pid, a)[1]])
-            j = ja[-1]
-            bestehend = {m["schluessel"] for m in (e.get("entwurf") or {}).get("meilensteine") or [] if m.get("bestehend")}
-            da = ", ".join(str(v) for k, v in (j.get("angelegt") or {}).items() if k not in bestehend)
-            gruende = [{"art": "teil_" + art, "x": {"x": text}} for art, text in (
-                ("angelegt", da), ("geaendert", titel(j.get("geaendert") or [])), ("verworfen", titel(j.get("verworfen") or [])),
-                ("offen", ", ".join(y for y in (titel(j.get("offen") or []), ", ".join(f"„{t}“" for t in j.get("offen_neu") or [])) if y))) if text]
-            aus.append({"thema": tid, "name": name, "eid": e["id"], "fassung": e.get("fassung"), "teilweise": True,
-                        "gruende": gruende + [{"art": "teil_lead", "x": {}}], "hinweise": planhinweis.offene(con, pid, tid)})
-    return aus
-
-
-def _fehler_wort(fehler):
-    """A2086 (4): nur teilweise umgesetzt ist kein „Plan passte nicht“."""
-    teil = sum(1 for x in fehler if x.get("teilweise"))
-    return "teilweise umgesetzt" if teil == len(fehler) else "der Plan passte nicht" if not teil else "zu klären"
-
-
-def _ist_aenderung(con, pid, tid, e):
-    """Gehört dieser abgelehnte Entwurf zur freigegebenen Fassung und war er eine Konzeptänderung? Ältere Ereignisse ohne das Feld
-    delta: nach dem heutigen Stand des Themas."""
-    from . import planer, planer_delta, themen
-    if themen.status(con, themen.finden(con, pid, tid)).get("freigegeben") != e.get("fassung") or planer.geklaert(con, pid, tid, e["id"]):
-        return False
-    return bool(e.get("delta")) or planer_delta.kontext(con, pid, tid) is not None
-
-
-def _paket_titel(con, pid, ref):
-    try:
-        aid = int(str(ref).lstrip("Aa"))
-    except ValueError:
-        return None, None
-    r = con.execute("SELECT id, titel FROM aufgabe WHERE id = ? AND projekt_id = ?", (aid, pid)).fetchone()
-    return (r["id"], r["titel"]) if r else (aid, None)
-
-
-def _entwurf_karten(con, pid, d):
-    """A2065: ein Entwurf des Planers (auch ein Delta) als Karten – neue Pakete in Stufen (aus „nach“ innerhalb des Entwurfs),
-    „wer“ in Worten, Ziel-Meilenstein mit Projektnummer (bestehend) oder als neu; dazu geändert/verworfen mit dem bisherigen Titel.
-    Auftrag, Abnahme-Befehl, Bereiche und Grund nur für das Seitenfenster."""
-    ms = {m.get("schluessel"): m for m in d.get("meilensteine") or []}
-
-    def ziel(k):
-        m = ms.get(k) or {}
-        if m.get("bestehend"):
-            r = con.execute("SELECT nr, titel FROM bogen WHERE projekt_id = ? AND nr = ?", (pid, m["bestehend"])).fetchone()   # die Projektnummer
-            return {"nr": m["bestehend"], "titel": r["titel"] if r else None, "neu": False}
-        return {"nr": None, "titel": m.get("titel") or k, "neu": True}
-    pakete = d.get("pakete") or []
-    nach_key = {x.get("schluessel"): [v for v in x.get("nach") or [] if v in {y.get("schluessel") for y in pakete}] for x in pakete}
-    stufe = {}
-
-    def tiefe(k, pfad=()):
-        if k in stufe:
-            return stufe[k]
-        if k in pfad:
-            return 1
-        stufe[k] = 1 + max((tiefe(v, pfad + (k,)) for v in nach_key.get(k) or []), default=0)
-        return stufe[k]
-    karten = []
-    for x in pakete:
-        modell = (x.get("modell") or "").capitalize()
-        karten.append({"schluessel": x.get("schluessel"), "titel": x.get("titel"), "stufe": tiefe(x.get("schluessel")),
-                       "wer": ("Headless" + (f" · {modell}" if modell else "")) if x.get("ausfuehrung") == "p" else "Fenster",
-                       "groesse": x.get("groesse"), "ziel": ziel(x.get("meilenstein")), "auftrag": x.get("auftrag") or "",
-                       "abnahme": x.get("abnahme_befehl"), "bereiche": x.get("bereiche"), "grund": x.get("interaktiv_grund"),
-                       "nach": x.get("nach") or []})
-    aendern, verwerfen, nacharbeit = [], [], []
-    for y in d.get("aendern") or []:
-        aid, alt = _paket_titel(con, pid, y.get("paket"))
-        aendern.append({"aufgabe": aid, "alt": alt, "titel": y.get("titel"), "grund": y.get("grund")})
-    for y in d.get("verwerfen") or []:
-        aid, alt = _paket_titel(con, pid, y.get("paket"))
-        verwerfen.append({"aufgabe": aid, "alt": alt, "grund": y.get("grund")})
-    for y in d.get("nacharbeit") or []:                      # A2059: nur, was der Planer ausdrücklich als Nacharbeit nennt
-        aid, alt = _paket_titel(con, pid, y.get("paket"))
-        nacharbeit.append({"aufgabe": aid, "alt": alt, "grund": y.get("grund")})
-    ziele = []
-    for k in karten:
-        z = k["ziel"]
-        if z not in ziele:
-            ziele.append(z)
-    return {"karten": karten, "aendern": aendern, "verwerfen": verwerfen, "nacharbeit": nacharbeit, "ziele": ziele}
-
-
 def umsetzung(con, pid, fein_):
     """Die laufenden Meilensteine mit ihren Paketen. A2513 (5, TL #41360): ALLE aktiven – auch einer, den die Feinplanung nicht kennt
     (ohne Pakete, z. B. von Hand angelegt), steht da; je Meilenstein fertig/offen für die zugeklappte Zeile."""
     laufend = [m for m in fein_["meilensteine"] if m["status"] == "aktiv"]
     da = {m["bogen"] for m in laufend}
     laufend += [{"bogen": b["id"], "nr": b["nr"], "titel": b["titel"], "status": b["status"], "ziel": b["ziel"], "abnahme": b["abnahme"],
-                 "frei": False, "laeuft": False, "pakete": [], "fehler": None, "gruende": [], "fassung": None, "start_fehlt": [], "delta_start": None}
+                 "frei": False, "laeuft": False, "pakete": [], "fehler": None, "gruende": [], "fassung": None}
                 for b in _meilensteine(con, pid) if b["status"] == "aktiv" and b["id"] not in da]
     laufend.sort(key=lambda m: (m["nr"], m["bogen"]))
     for m in laufend:
@@ -349,8 +233,7 @@ ZURUECK_MS = {"fein": ("geplant",), "umsetzung": (None, "aktiv", "verworfen"), "
 def zurueckgestellt(con, pid):
     """A2731 (Marcel F5568): je Schritt, was zurückgestellt ist – [{"art": "aufgabe"|"bogen", "id", "titel", "bezug", "grund", "von",
     "zeit_utc"}]. Grobplanung: geparkte Meilensteine; Feinplanung, Umsetzung, Abschluss: geparkte Pakete nach dem Stand ihres Meilensteins.
-    Themen kennen kein Parken – das Konzept bleibt leer (nichts erfunden). Zurückgestellte Plan-Entwürfe (A2118) zeigt die Seite in der
-    Feinplanung aus fein.delta."""
+    Themen kennen kein Parken – das Konzept bleibt leer (nichts erfunden)."""
     from . import leitstand_amw, parken
     aus = {s: [] for s in projektweg.SCHRITTE}
     for bid, g in parken.geparkte_boegen(con, pid).items():
@@ -644,22 +527,8 @@ def daten(con, pid):
         for x in schritte:
             if x["schritt"] == "fein" and x["zustand"] == "dran":
                 x.update(wer=wer_plan, bei_dir=ich in wer_plan)
-    start = [m for m in f["meilensteine"] if m["delta_start"]]         # A2080 (5): wartet auf „freigeben und starten“
-    delta = [x for x in f["delta"] if not x.get("wartet")]        # A2118: ein zurückgestellter Entwurf wartet auf niemanden
-    if delta or f["delta_fehler"] or start:                  # A2076: auch eine gescheiterte Änderung; A2068: eine offene Änderung wartet auf ihr Ja – auch nach erledigtem Feinplan
-        wer_plan = delta[0]["wer"] if delta else [ich] if start else fehler_wer
-        for x in schritte:
-            if x["schritt"] == "fein":
-                x.update(zustand="dran", zeichen=projektweg.ZEICHEN["dran"], wer=wer_plan, bei_dir=ich in wer_plan,
-                         fehlt=(f"{len(delta)} Änderung(en) am Konzept warten auf das Ja" if delta
-                                else f"{len(f['delta_fehler'])} Änderung(en) am Konzept: {_fehler_wort(f['delta_fehler'])}" if f["delta_fehler"]
-                                else f"{len(start)} Meilenstein(e) einer Änderung warten auf das Starten"))
-        nur_lead = lead and not delta and not start     # B2938: was der Lead klärt, holt den Menschen nicht von seinem Schritt weg
-        if not nur_lead and dran in (None, "umsetzung", "abschluss") or (dran == "grob" and start and g["angenommen"]):   # früher Offenes geht vor –
-            dran = "fein"                                # außer der Grobplan steht schon und nur der Start der Änderung fehlt
     k = konzept(con, pid, g["bestand"])
     g_themen = k["themen"]
-    g["plaene_warten"] = sum(1 for t in g_themen if (t.get("plan") or {}).get("art") == "wartet")   # A2738 (4): Kopfzeile von Schritt 2
     u, ab = umsetzung(con, pid, f), abschluss(con, pid, fr)
     dran = _abnahme_dran(con, pid, schritte, dran, f, u, ab, ich)
     _trotz_offenem_konzept(schritte, g, u, fr)

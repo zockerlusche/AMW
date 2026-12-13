@@ -20,7 +20,7 @@ class Ungueltig(ValueError):
 
 # A2078: Klicks, die einen Lauf starten, den der Mensch als Fenster sehen will – nicht die Freigabe eines Themas (Folge)
 LAUF_KLICKS = ("/api/projektweg/konzept-abschliessen", "/api/projektweg/ueberarbeiten", "/api/projektweg/pruefung-starten",
-               "/api/meilenstein/fein-neu", "/api/meilenstein/nacharbeit", "/api/meilenstein/neu-planen")
+               "/api/meilenstein/fein-neu", "/api/meilenstein/nacharbeit")
 
 
 def ausfuehren(con, pid, weg, daten, kanal="seite", speicher=None):
@@ -353,15 +353,11 @@ def _ausfuehren(con, pid, weg, daten, kanal="seite", speicher=None):
             if was == "bericht":                      # K7 (A1944): Abschlussbericht neu erstellen (nach einem Zurück)
                 from . import tore
                 return {"dokument": tore.bericht_erstellen(con, pid, bid)}
-            if was == "plan-ja":                      # A1940: Ja zum Entwurf des Planers
-                return {"angelegt": planansicht.entwurf_ja(con, pid, kern.ENTWICKLER, daten.get("thema"), daten.get("eid"))}
             if was == "anhalten":                     # K8 (A1942): nicht begonnene Pakete eines geänderten Themas anhalten
                 return {"angehalten": planansicht.anhalten(con, pid, kern.ENTWICKLER, int(daten.get("thema")), bid or None)}
             if was in ("aenderung-ja", "aenderung-verwerfen"):   # A1957: über die eigene Änderung entscheiden
                 from . import folgen
                 return {"stand": folgen.entscheiden(con, pid, kern.ENTWICKLER, int(daten.get("aenderung")), was == "aenderung-ja")}
-            if was == "neu-planen":
-                return {"text": planansicht.neu_planen(con, pid, kern.ENTWICKLER, daten.get("thema"))}
         except (kern.AmwFehler, ValueError, TypeError) as e:
             raise Ungueltig(str(e)) from None
         raise LookupError("unbekannt")
@@ -395,9 +391,6 @@ def _ausfuehren(con, pid, weg, daten, kanal="seite", speicher=None):
             if was == "abnahme-zuruecknehmen":        # A2894: nur der Mensch am PC, mit Grund (online nicht: kein Freigabe-Weg)
                 from . import planansicht
                 return {"text": planansicht.abnahme_zuruecknehmen(con, pid, kern.ENTWICKLER, int(daten.get("bogen") or 0), daten.get("grund"))}
-            if was == "delta-starten":                # A2080: Meilenstein einer freigegebenen Änderung freigeben und starten (nachholen)
-                from . import delta_start
-                return delta_start.nachholen(con, pid, kern.ENTWICKLER, int(daten.get("bogen") or 0))
             if was == "ueberarbeiten":                # A2028: Planer mit den offenen Hinweisen neu starten
                 plan = daten.get("plan") or "grob"
                 if (daten.get("text") or "").strip():
@@ -415,9 +408,7 @@ def _ausfuehren(con, pid, weg, daten, kanal="seite", speicher=None):
             if was == "zurueck":
                 return themen.zurueck(con, pid, kern.ENTWICKLER, tid, daten.get("notiz"))
             if was == "bearbeiten":
-                from . import planer                      # A2086 (7): plant der Planer jetzt? Die Seite sagt es nach dem Speichern
-                s = themen.bearbeiten(con, pid, kern.ENTWICKLER, tid, daten.get("text"), daten.get("fassung"))
-                return {**s, "planer": bool(planer.laeuft(con, pid, tid))}
+                return themen.bearbeiten(con, pid, kern.ENTWICKLER, tid, daten.get("text"), daten.get("fassung"))
             if was == "neu":                          # F5360 A: „+ Thema“ – Titel und Text, danach „in Arbeit“ für die KI
                 return {"thema": themen.anlegen_mensch(con, pid, kern.ENTWICKLER, daten.get("name") or "", daten.get("text") or "")}
             if was in ("markieren", "entmarkieren"):

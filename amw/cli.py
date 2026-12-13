@@ -3345,16 +3345,15 @@ def _tor_zeile(x):
 
 def _plan_aenderungen_zeigen(con, pid, plan, e, vorher):
     """A2028: Änderungen gegenüber der vorigen gültigen Fassung markieren und die Hinweise des Plans zeigen."""
-    from . import grobplan, planer, planhinweis
+    from . import grobplan, planhinweis
     alt = None
     for v in reversed(vorher):
-        x = grobplan.entwurf(con, pid, v["fassung"]) if plan == "grob" else next(
-            (y for y in planer._ereignisse(con, pid, int(plan[2:]), planer.ENTWURF) if y["id"] == v["id"]), None)
+        x = grobplan.entwurf(con, pid, v["fassung"])
         if x and x.get("entwurf"):
             alt = (x, v)
             break
     if alt and e.get("entwurf"):
-        gegen = f"Fassung {alt[1]['fassung']}" if plan == "grob" else f"Entwurf {alt[1]['nr']}"
+        gegen = f"Fassung {alt[1]['fassung']}"
         for z in planhinweis.zeilen(alt[0]["entwurf"], e["entwurf"], gegen):
             print(z)
     h = planhinweis.alle(con, pid, plan)
@@ -3505,69 +3504,6 @@ def cmd_thema(a, con):
             bid = a.meilenstein
         weg = planansicht.anhalten(con, pid, _von(a), t["id"], bid)
         print(f"TH{t['id']}: " + (f"angehalten: {', '.join(f'A{x}' for x in weg)}" if weg else "keine nicht begonnenen Pakete"))
-        return
-    if a.aktion in ("planen", "plan-ja", "entwurf-warten", "entwurf-weiter") and rechte.mensch_aus_sitzung(_von(a), KANAL.get()):   # P462 (3)
-        raise kern.AmwFehler(f"thema {a.aktion}: als Entwickler nur im eigenen Terminal des Menschen oder in der Workbench am PC –"
-                             " nicht aus einer Agenten-Sitzung")
-    if a.aktion in ("entwurf-warten", "entwurf-weiter"):     # A2118: einen offenen Entwurf zurückstellen
-        from . import entwurf_warten
-        if not a.name:
-            raise kern.AmwFehler(f"amw thema {a.aktion} TH<n>" + (" --grund …" if a.aktion == "entwurf-warten" else ""))
-        if a.aktion == "entwurf-warten":
-            print(f"TH{entwurf_warten.zurueckstellen(con, pid, _von(a), a.name, a.grund)}: Entwurf wartet")
-        else:
-            print(f"TH{entwurf_warten.freischalten(con, pid, _von(a), a.name)}: Entwurf ist wieder frei zum Ja")
-        return
-    if a.aktion in ("planen", "plan", "plan-ja"):     # A1940 (K4): Grobplanung aus Themen per -p-Planer
-        from . import planer
-        if not a.name:
-            raise kern.AmwFehler(f"amw thema {a.aktion} TH<n>")
-        t = themen.finden(con, pid, a.name)
-        if a.aktion == "planen":
-            if not (rechte.ist_lead(con, pid, _von(a)) or rechte.ist_co(con, pid, _von(a))):
-                raise kern.AmwFehler("Den Planer stoßen Lead, Mensch oder Co-Entwickler an")
-            s = themen.status(con, t)
-            if not s["fassung"]:
-                raise kern.AmwFehler(f"TH{t['id']} hat noch keinen Text – erst eine Fassung")
-            print(planer.anstossen(con, pid, t["id"], s["fassung"], von=_von(a), erneut=True))
-            return
-        e = planer.letzter_entwurf(con, pid, t["id"])
-        if a.aktion == "plan":
-            if not e:
-                print(f"TH{t['id']}: noch kein Planentwurf" + (" – der Planer läuft" if planer.laeuft(con, pid, t["id"]) else ""))
-                return
-            kopf = f"TH{t['id']} Planentwurf (Fassung {e.get('fassung')}, {e.get('modell') or '–'}" + (
-                f", {e['usd']:.2f} $" if isinstance(e.get("usd"), (int, float)) else "") + ")"
-            print(kopf + (" – schon angenommen" if planer.erledigt(con, pid, e["id"]) else ""))
-            print(planer.zusammenfassung(e["entwurf"]) if e.get("entwurf") else "Fehler:" + chr(10) + chr(10).join(f"- {x}" for x in e.get("fehler") or []))
-            alle = planer._ereignisse(con, pid, t["id"], planer.ENTWURF)                  # A2028: Änderungen und Hinweise
-            _plan_aenderungen_zeigen(con, pid, f"TH{t['id']}", e,
-                                     [{"id": x["id"], "nr": i, "fassung": x.get("fassung")} for i, x in enumerate(alle, 1) if x["id"] < e["id"]])
-            return
-        geaendert = None
-        if a.datei:
-            with open(a.datei, encoding="utf-8") as f:
-                geaendert = f.read()
-        angelegt = planer.uebernehmen(con, pid, _von(a), t["id"], geaendert=geaendert)
-        if "ja_fehlt" in angelegt:                         # A2027: Delta bei feinplan_freigabe = co+lead
-            print(f"TH{t['id']}: dein Ja zum Delta ist vermerkt – es fehlt noch: " + angelegt["ja_fehlt"])
-            return
-        if ((e or {}).get("entwurf") or {}).get("delta"):
-            from . import planer_delta
-            d = planer_delta.letzte(con, pid, t["id"])
-            print(f"TH{t['id']}: Delta freigegeben – " + "; ".join(x for x in (
-                ", ".join(f"{k} → {v}" for k, v in angelegt.items()) and "angelegt " + ", ".join(f"{k} → {v}" for k, v in angelegt.items()),
-                d.get("geaendert") and "geändert " + ", ".join(d["geaendert"]),
-                d.get("verworfen") and "verworfen " + ", ".join(d["verworfen"]),
-                d.get("uebersprungen") and "nicht angewandt: " + ", ".join(d["uebersprungen"])) if x))
-            return
-        print(f"TH{t['id']}: " + ("„nichts zu bauen“ vermerkt" if not angelegt else "angelegt – " + ", ".join(f"{k} → {v}" for k, v in angelegt.items())))
-        try:
-            ent = planer.pruefen(geaendert) if geaendert is not None else (e or {}).get("entwurf")
-        except planer.PlanFehler:
-            ent = None
-        for h in planer.achtung(ent):                     # A2004: p ist die Vorgabe
-            print(f"Achtung: {h} ({', '.join(f'{k} → {v}' for k, v in angelegt.items() if h.startswith(k + ' '))})")
         return
     if a.aktion == "zurueck" and _von(a) != kern.ENTWICKLER:      # A2351 (W2527): der Prüfer, auf dessen Ja das Thema wartet, gibt mit Grund zurück
         if not a.name:
@@ -4558,23 +4494,21 @@ def parser():
                                    " bei thema_freigabe=co+lead gibt freigeben von Co und Lead je ein Ja, B2913) |"
                                    " nur_mensch TH12 (Pfleger, Lead, Mensch) | nicht_nur_mensch TH12 (nur der Mensch) |"
                                    " vermerk TH12 --nichts-zu-bauen --grund … [--aufheben] | luecken (Thema ohne Paket, Paket ohne Thema) |"
-                                   " planen TH12 (Planer anstoßen, Lead/Co) | plan TH12 (Entwurf zeigen) | plan-ja TH12 [--datei geändert.json] (Lead) |"
                                    " anhalten TH12 [--meilenstein N] (nicht begonnene Pakete eines geänderten Themas, Lead/Co) |"
                                    " uebernehmen --datei konzept.md [--ebene 2] [--anlegen] (Konzept-Markdown aus dem Projektordner"
                                    " in Themen-Entwürfe, mit Zählprobe; ohne --anlegen nur Vorschau – Lead/Co) |"
                                    " konzept-abschliessen (alle Themen frei: Konzept-Ja, startet die Grobplanung über alle Themen) |"
                                    " grobplan [--fassung N] [--neu] (Fassungen und Entwurf zeigen, neu planen lassen) |"
                                    " grobplan-ja [--fassung N] (legt die Meilensteine an – wer Ja sagt wie bei den Themen) – A2030 |"
-                                   " hinweis grob|TH12 --text … [--zu TH3|M2|P4|A123] (Ergänzung an den Planer) |"
-                                   " ueberarbeiten grob|TH12 (Planer legt mit den offenen Hinweisen eine neue Fassung vor; Mensch, Lead, Co) – A2028 |"
-                                   " entwurf-warten TH12 --grund … (offenen Entwurf zurückstellen; Lead, Co, Mensch) | entwurf-weiter TH12"
-                                   " (wieder freischalten) – A2118 | einwaende-erledigt TH12 --text-datei … (offene Einwände des"
+                                   " hinweis grob --text … [--zu TH3|M2|P4|A123] (Ergänzung an den Grob-Planer) |"
+                                   " ueberarbeiten grob (Grob-Planer legt mit den offenen Hinweisen eine neue Fassung vor; Mensch, Lead, Co) – A2028 |"
+                                   " einwaende-erledigt TH12 --text-datei … (offene Einwände des"
                                    " Gegenlesers begründet erledigen, je Einwand eine Zeile; Pfleger oder Lead) – A2305")
     x.add_argument("aktion", nargs="?", default="liste", choices=["liste", "zeige", "neu", "einstellen", "pflegen", "bestaetigen",
                                                                   "dokument", "status", "freigeben", "zurueck", "markieren",
-                                                                  "entmarkieren", "nur_mensch", "nicht_nur_mensch", "vermerk", "luecken", "planen", "plan", "plan-ja", "anhalten",
+                                                                  "entmarkieren", "nur_mensch", "nicht_nur_mensch", "vermerk", "luecken", "anhalten",
                                                                   "uebernehmen", "konzept-abschliessen", "grobplan", "grobplan-ja",
-                                                                  "hinweis", "ueberarbeiten", "entwurf-warten", "entwurf-weiter",
+                                                                  "hinweis", "ueberarbeiten",
                                                                   "einwaende-erledigt"])
     x.add_argument("--zu", help="hinweis: die Karte – TH3, M2, P4 oder A123 (ohne: der ganze Plan) – A2028")
     x.add_argument("--fassung", type=int, help="grobplan, grobplan-ja: diese Fassung des Grobplans statt der neuesten – A2030")
@@ -4587,8 +4521,7 @@ def parser():
     x.add_argument("--aufheben", action="store_true", help="vermerk: den Vermerk „nichts zu bauen“ wieder aufheben")
     x.add_argument("--bestaetigen", action="store_true", help="vermerk: „nichts zu bauen“ bestätigen (Co-Entwickler oder Mensch) – K7")
     x.add_argument("--grund")
-    x.add_argument("--datei", help="plan-ja: geänderter Entwurf als JSON-Datei (gleiches Schema, wird neu geprüft) – A1940;"
-                                   " uebernehmen: die Konzept-Datei (.md) im Projektordner – A1994")
+    x.add_argument("--datei", help="uebernehmen: die Konzept-Datei (.md) im Projektordner – A1994")
     x.add_argument("--notiz", help="zurueck: was soll anders werden (Pflicht)")
     x.add_argument("name", nargs="?", help="TH-Nummer oder Name (eindeutiger Anfang reicht)")
     x.add_argument("--pfleger")

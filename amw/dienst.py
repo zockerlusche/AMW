@@ -744,12 +744,6 @@ class Dienst:
                             log.info("Tore: %s", e)
                     except Exception as e:
                         log.warning("Tore P%s: %s: %s", p["id"], type(e).__name__, e)
-                    try:                                                     # A2140: angehalten bis zum Ja (Fangnetz; sonst sofort)
-                        from . import delta_halt
-                        for e in delta_halt.abgleichen(self.con, p["id"]):
-                            log.info("Konzeptänderung: %s", e)
-                    except Exception as e:
-                        log.warning("Konzeptänderung P%s: %s: %s", p["id"], type(e).__name__, e)
                     try:                                                     # A2590 (A2169): Reste älter als 24 h → einmal an den Lead
                         from . import betrieb as _betrieb
                         for e in _betrieb.reste_alt(self.con, p["id"]):
@@ -770,10 +764,9 @@ class Dienst:
                                 log.info("Fehlerweg: %s", e)
                     except Exception as e:
                         log.warning("Fehlerweg: %s: %s", type(e).__name__, e)
-                    try:                                                     # A1970: Planer, die an der Tagesgrenze warteten
-                        from . import abschluss, feinplanung, planer         # A2681: auch Abschlussprüfung und Feinplan
-                        for e in (planer.nachholen(self.con, p["id"]) + abschluss.nachholen(self.con, p["id"]) + feinplanung.nachholen(self.con, p["id"])
-                                  + planer.stille_themen(self.con, p["id"])):   # A2738: freigegebenes Thema bleibt nie still liegen
+                    try:                                                     # A2681: Abschlussprüfung und Feinplan, die an der Tagesgrenze warteten
+                        from . import abschluss, feinplanung
+                        for e in abschluss.nachholen(self.con, p["id"]) + feinplanung.nachholen(self.con, p["id"]):
                             log.info("Planer: %s", e)
                     except Exception as e:
                         log.warning("Planer P%s: %s: %s", p["id"], type(e).__name__, e)

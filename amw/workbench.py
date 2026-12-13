@@ -377,9 +377,9 @@ def _themen_fuer_dich(con, pid):
         return []
 
 
-PW_FREIGABEN = ("grob", "aenderung", "start", "abnahme", "aufgabe", "pruefpunkt")   # A2389: früher nur unter „Für dich“
+PW_FREIGABEN = ("grob", "start", "abnahme", "aufgabe", "pruefpunkt")   # A2389: früher nur unter „Für dich“
 # A2513 (B3014): in welchem Schritt des Projektwegs ein Ding der Menüzahl wartet – „wartet auf dich (n)“ an der Schrittzeile
-PW_SCHRITT_DER_ART = {"grob": "grob", "aenderung": "fein", "start": "fein", "plan": "fein", "abnahme": "abschluss",
+PW_SCHRITT_DER_ART = {"grob": "grob", "start": "fein", "plan": "fein", "abnahme": "abschluss",
                       "aufgabe": "umsetzung", "pruefpunkt": "umsetzung"}
 
 
@@ -509,7 +509,7 @@ def daten_leitstand(con, pid):
 
 
 def daten_leitstand_system(con, pid):
-    """A2235 (Leitstand v4): die neuen Bausteine (Statuszeile, Sync, Version, Protokoll, Warten, Plätze, Abschluss, Konzeptänderung,
+    """A2235 (Leitstand v4): die neuen Bausteine (Statuszeile, Sync, Version, Protokoll, Warten, Plätze, Abschluss,
     Kosten) – eigener Abruf mit eigener Obergrenze, damit /api/leitstand bei höchstens 60 Abfragen bleibt (leitstand.system)."""
     from . import leitstand
     return leitstand.system(con, pid)

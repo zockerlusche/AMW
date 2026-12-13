@@ -69,6 +69,20 @@ def _arbeitsgang(con, pid, aid, beleg, aus):
         aus["laufen_zu_ende"].append(aid)
 
 
+def meilenstein_folgen(con, pid, bid, status, beleg):
+    """Folgen je Stand (TH200) für einen offenen Meilenstein, der an einem geänderten, weiter gültigen Thema hängt – EIN Weg für das
+    Ablösen hier und die Freigabe einer Fassung (themen.nach_freigabe, A2950). Rückgabe: "nichts" | "nacharbeit" | "neu_geplant"."""
+    if status == "zurueckgestellt":                                            # angehalten (A2925): geplant wird beim Wiederaufnehmen
+        return "nichts"
+    if status == "aktiv":                                                      # läuft oder wartet auf Abnahme → Nachtrag
+        feinplanung.anstossen(con, pid, [bid], hinweis=f"Nachtrag: {beleg}", nacharbeit=True)
+        return "nacharbeit"
+    if _fein_geplant(con, pid, bid):                                           # fein geplant, nicht gestartet → neu planen
+        feinplanung.anstossen(con, pid, [bid], hinweis=f"neu geplant wegen {beleg}")
+        return "neu_geplant"
+    return "nichts"                                                            # noch nicht fein geplant → später mit neuem Stand
+
+
 def folgen(con, pid, tid, beleg):
     """Die Folgen für Meilensteine und Arbeitsgänge am Thema tid (nach dem Setzen). Rückgabe: {"meilensteine_verworfen",
     "verworfen", "laufen_zu_ende", "neu_geplant", "nacharbeit", "nichts", "frage"}."""
@@ -89,16 +103,8 @@ def folgen(con, pid, tid, beleg):
                     _arbeitsgang(con, pid, aid, beleg, aus)
             planung.bogen_status(con, pid, "AMW", bid, "verworfen", automatik=True)
             aus["meilensteine_verworfen"].append(bid)
-        elif status == "zurueckgestellt":                                       # angehalten (A2925): geplant wird beim Wiederaufnehmen
-            aus["nichts"].append(bid)
-        elif status == "aktiv":                                                 # läuft oder wartet auf Abnahme → Nachtrag
-            feinplanung.anstossen(con, pid, [bid], hinweis=f"Nachtrag: {beleg}", nacharbeit=True)
-            aus["nacharbeit"].append(bid)
-        elif _fein_geplant(con, pid, bid):                                      # fein geplant, nicht gestartet → neu planen
-            feinplanung.anstossen(con, pid, [bid], hinweis=f"neu geplant wegen {beleg}")
-            aus["neu_geplant"].append(bid)
-        else:                                                                   # noch nicht fein geplant → später mit neuem Stand
-            aus["nichts"].append(bid)
+        else:
+            aus[meilenstein_folgen(con, pid, bid, status, beleg)].append(bid)
     if aus["laufen_zu_ende"]:
         liste = ", ".join(f"A{a}" for a in aus["laufen_zu_ende"])
         aus["frage"] = kern.frage_neu(

@@ -261,7 +261,7 @@ def ordnung_liste(con, pid, von, agent, ids, grund, streng=True):
 
 
 def neue_startklar(con, pid, starter, bid, aids):
-    """A2083 (aus delta_start, A2080): in einem LAUFENDEN Meilenstein nur diese – gerade angelegten – Pakete startklar setzen
+    """A2083: in einem LAUFENDEN Meilenstein nur diese – gerade angelegten – Pakete startklar setzen
     (Pflichtfelder wie starten) und verteilen. Kein anderes Paket (zurückgehaltene bleiben), der Plan-Stand bleibt – der erste
     Start eines Meilensteins ist starten. Rückgabe: {aid: [fehlende Felder]}."""
     from . import arbeitspaket, verteilen

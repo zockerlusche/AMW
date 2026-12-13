@@ -35,7 +35,6 @@ REGELN = {
     12: "Projekt ausgeschaltet (Projekt-Schalter aus oder probe)",
     13: "Anbieter in diesem Projekt nicht freigegeben (gibt nur der Mensch frei)",
     14: "Anbieter mit dieser Claude-Code-Version noch nicht geprüft – die AMW prüft ihn selbst (Negativprobe)",
-    15: "angehalten bis zum Ja zu einer Konzeptänderung",
     16: "wartet auf ein Paket, mit dem es nacheinander laufen soll",      # A2153: nie gleichzeitig / gleiche Ressource
     17: "ein Headless-Lauf fiel aus (Anmeldung, Netz oder Limit) – keine neuen Starts bis amw waechter weiter",   # A2289
     18: "Festplatte fast voll (rot) – kein neuer Headless-Start",                                       # A2280
@@ -304,9 +303,6 @@ def pruefen(con, pid, aid, limit=None):
     plaetze = platz.plaetze(con, pid)
     if not plaetze:
         return _nein(10)
-    from . import delta_halt
-    if g := delta_halt.haelt(con, aid):                   # A2140
-        return _nein(15, f"wartet auf {g}")
     from . import verteilen
     if g := verteilen.haltepunkt_grund(con, pid, aid, "start"):   # A2891 (TH180 OP4): wie verteilen.kandidaten – ein Prüfpunkt hält nicht
         return _nein(HALTEPUNKT, g)
@@ -460,7 +456,7 @@ def reihenfolge(con, pid):
     aktiver Meilenstein zuerst, dann der längste Rest-Pfad, dann Rang und Nummer); was die Berechnung nicht kennt, kommt danach
     nach Rang und Nummer. Pakete, deren Vorgänger („nach X“) noch nicht fertig/gemergt sind, fehlen. Die Regeln des Wächters
     gelten weiter (pruefen). [{"id", "titel", "rang", "platz"}]"""
-    from . import delta_halt, reihenfolge as rf
+    from . import reihenfolge as rf
     try:
         platz = {z["aid"]: z["platz"] for z in rf.berechnen(con, pid)}
     except Exception:                                    # noqa: BLE001 – ohne Berechnung startet der Disponent wie bisher
@@ -476,7 +472,7 @@ def reihenfolge(con, pid):
             "SELECT 1 FROM abhaengigkeit d JOIN aufgabe v ON v.id = d.vor LEFT JOIN paket pv ON pv.aufgabe_id = v.id"
             " WHERE d.nach = ? AND d.extern IS NULL AND NOT (v.status IN ('fertig', 'verworfen') OR coalesce(pv.zustand, '') IN ('gemergt', 'fertig'))",
             (k["id"],)).fetchone()
-        if not offen and not delta_halt.haelt(con, k["id"]):      # A2140: wartet auf das Ja zu einer Konzeptänderung
+        if not offen:
             aus.append({"id": k["id"], "titel": k["titel"], "rang": k["rang"], "platz": platz.get(k["id"])})
     return aus
 

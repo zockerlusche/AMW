@@ -93,8 +93,8 @@ def planer_grenze_fragen(con, pid):
     if grenze is None or gestellt(con, pid, PLANER_GRENZE, tag=tag):
         return None
     usd, neu = planer.heute_usd(con, pid), round(grenze * 2, 2)
-    wartet = sorted(t for t in planer._wartet(con, pid) if t is not None)
-    themen = ", ".join(f"TH{t}" for t in wartet) or "–"
+    wartet = planer.wartende(con, pid)                    # F5660: Grob-, Fein- und Abschlussplaner
+    themen = ", ".join(wartet) or "–"
     de = lambda x, f: format(x, f).replace(".", ",")      # noqa: E731 – Texte der AMW an den Menschen: deutsches Zahlenformat
     return stellen(con, pid, PLANER_GRENZE, f"Planer: Tagesgrenze {de(grenze, 'g')} $ erreicht ({de(usd, '.2f')} $) – heute weiter?",
                    [("A", f"Grenze heute auf {de(neu, 'g')} $ – die wartenden Planer laufen gleich weiter"),
@@ -279,36 +279,13 @@ def _ablehnung(con, pid, option, daten):
     return f"Ablehnung #{daten.get('nachricht')}: {text}"
 
 
-THEMA_STILL = "thema_still"                  # A2738: freigegebenes Thema, Planer kann nicht starten – Jetzt planen / Nichts zu bauen
-PLAN_JA = "plan_ja"                          # A2738: Planentwurf liegt vor – Ja, anlegen / Neu planen
-
-
-def _thema_still(con, pid, option, daten):
-    from . import planer, themen
-    tid = int(daten["thema"])
-    if option == "B":
-        themen.nichts_zu_bauen(con, pid, kern.ENTWICKLER, f"TH{tid}", "Für dich: nichts zu bauen")
-        return f"TH{tid}: nichts zu bauen vermerkt"
-    return planer.anstossen(con, pid, tid, daten.get("fassung"), von=kern.ENTWICKLER, erneut=True, trotz_aus=True) or f"TH{tid}: –"
-
-
-def _plan_ja(con, pid, option, daten):
-    from . import planer, themen
-    tid = int(daten["thema"])
-    if option == "B":
-        st = themen.status(con, themen.finden(con, pid, tid))
-        return planer.anstossen(con, pid, tid, st.get("fassung"), von=kern.ENTWICKLER, erneut=True, trotz_aus=True) or f"TH{tid}: –"
-    angelegt = planer.uebernehmen(con, pid, kern.ENTWICKLER, tid, int(daten["entwurf"]))
-    return f"TH{tid}: Plan angelegt ({', '.join(sorted(set(angelegt.values()))[:8])})"
-
-
 def _leerlauf(con, pid, option, daten):
     from . import ueberwachung                     # A2672 Stufe 3: nichts läuft, der Lead hat nicht angestoßen
     return ueberwachung.leerlauf_beantwortet(con, pid, option, daten)
 
 
 HANDLUNGEN = {PLANER_GRENZE: _planer_grenze, WOCHENLIMIT: _wochenlimit, BILDSCHIRM: _bildschirm, EINRICHTUNG: _einrichtung,
-              ABLEHNUNG: _ablehnung, "leerlauf": _leerlauf, THEMA_STILL: _thema_still, PLAN_JA: _plan_ja,
+              ABLEHNUNG: _ablehnung, "leerlauf": _leerlauf,
               ARBEITSORDNER: _arbeitsordner}
 
 

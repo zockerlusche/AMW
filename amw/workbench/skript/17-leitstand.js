@@ -68,7 +68,6 @@ function lsWarnungen(d, s) {
   if (y && y.zustand === "fehler") w.push(t("lst_w_sync_fehler", { x: zeit(y.fehler_seit_utc) }));
   else if (y && y.zustand === "verspaetet") w.push(t("lst_w_sync_spaet", { x: y.alter_s == null ? "–" : lsDauer(Math.round(y.alter_s / 60)) }));
   if (v && v.gesperrt && v.probe?.zustand !== "laeuft") w.push(t("lst_w_cc", { v: v.version || "–" }));
-  if (s?.konzept?.laeuft) w.push(t("lst_w_konzept", { x: (s.konzept.themen || []).map(x => x.nummer).join(", ") || "–" }));
   if (r.warten && !r.laufen) w.push(t("lst_w_schlange", { n: r.warten }));
   if (e.dringend && e.wert != null) w.push(t("lst_w_woche", { n: Math.round(e.wert) }));
   /* A2374 (Lead #38562, P1173): früher je eine Karte über dem Leitstand – jetzt EINE Zeile mit Werten; gleiche Art zusammengefasst
@@ -547,7 +546,7 @@ function lsPauseKacheln(p) {
 }
 /* Summe ohne einen einzigen Posten (n = 0) heißt: nichts verbraucht – 0 $, kein „–“; ein „–“ nur, wenn Posten den Betrag nicht kennen */
 const lsDollar = s => s.usd != null ? dollar(s.usd) : s.n === 0 ? dollar(0) : "–";
-const LS_SYS_TEILE = ["status", "sync", "version", "protokoll", "warten", "plaetze", "abschluss", "konzept", "kosten"];
+const LS_SYS_TEILE = ["status", "sync", "version", "protokoll", "warten", "plaetze", "abschluss", "kosten"];
 function lsSystemLuecke(fehlt) {
   const namen = fehlt.includes("alles") ? t("lst_sys_alles") : fehlt.filter(f => LS_SYS_TEILE.includes(f)).map(f => t("lst_sys_" + f)).join(", ");
   return el("p", { class: "ls-luecke leise" }, t("lst_sys_fehlt", { x: namen }));

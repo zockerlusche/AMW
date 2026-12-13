@@ -10,7 +10,7 @@ Der Zustand kommt aus dem, was die AMW schon führt (TH200 A3/A4, Lead #48052 F4
 - wartet auf dich: themen.status dich/ja/pruefen;
 - Entwurf / in Arbeit: themen.status arbeit, vor bzw. nach einer Freigabe;
 - freigegeben: nach den verknüpften Meilensteinen (bogen_thema, A2923) – alle fertig = fertig, einer aktiv = in Umsetzung,
-  sonst Plan läuft; ohne Verknüpfung „nichts zu bauen“ nur mit Vermerk (planer), sonst bleibt die Stelle leer (F8: nichts raten).
+  sonst Plan läuft; ohne Verknüpfung „nichts zu bauen“ nur mit Vermerk (themen.nichts_vermerkt), sonst bleibt die Stelle leer (F8: nichts raten).
 """
 from . import themen, verknuepfung
 
@@ -43,11 +43,11 @@ def _zustand(t, z, ms, status, nichts):
 
 def themen_liste(con, pid):
     """Alle Themen des Projekts mit Zustand – nach Nummer. Ersetzt projektweg_seite._themen (KR28); die Felder, die Schritt 2 und das
-    Seitenfenster brauchen (plan, handlungen, zur_freigabe …), bleiben dieselben."""
-    from . import planer
+    Seitenfenster brauchen (handlungen, zur_freigabe …), bleiben dieselben."""
     texte = {}                                                       # A2408: der Thementext steht im Seitenfenster
     for r in con.execute("SELECT f.thema_id, f.nr, f.text FROM thema_fassung f JOIN thema t ON t.id = f.thema_id WHERE t.projekt_id = ?", (pid,)):
         texte.setdefault(r[0], {})[r[1]] = r[2]
+    nichts = themen.nichts_vermerkt(con, pid)                     # A2950: der Vermerk statt des Plan-Zustands je Thema
     status = dict(con.execute("SELECT id, status FROM thema WHERE projekt_id = ?", (pid,)).fetchall())
     aus = []
     for t in themen.liste(con, pid):
@@ -55,8 +55,7 @@ def themen_liste(con, pid):
         fs = texte.get(t["id"]) or {}                                  # P1292: die freigegebene Fassung, sonst die jüngste
         nr = z.get("freigegeben") if z.get("freigegeben") in fs else max(fs, default=None)
         ms = verknuepfung.meilensteine_thema(con, t["id"])
-        plan = planer.plan_zustand(con, pid, t["id"]) if z.get("status") == "frei" else None   # A2738 (4): Schritt 2 zählt wartende Pläne
-        k, gruppe = _zustand(t, z, ms, status.get(t["id"]), (plan or {}).get("art") == "nichts")
+        k, gruppe = _zustand(t, z, ms, status.get(t["id"]), t["id"] in nichts)
         aus.append({"id": t["id"], "name": t["name"], "k": k, "gruppe": gruppe, "status": z.get("status"), "markiert": bool(z.get("markiert")),
                     "freigeben": "freigeben" in themen.handlungen(z),          # A2331: der Mensch gibt auch hier frei
                     "handlungen": list(themen.handlungen(z)),
@@ -68,8 +67,7 @@ def themen_liste(con, pid):
                                      if z.get("status") in ("dich", "ja", "pruefen") and z.get("fassung") in fs else None),
                     "veraltet": t.get("veraltet"), "gegenlesen": z.get("gegenlesen"), "einwaende_offen": z.get("einwaende_offen"),
                     "text": fs.get(nr) if nr is not None else None, "fassung": nr, "freigegeben": z.get("freigegeben"),
-                    "meilensteine": [{"bogen": m["bogen_id"], "nr": m["nr"], "status": m["status"]} for m in ms],
-                    "plan": plan})
+                    "meilensteine": [{"bogen": m["bogen_id"], "nr": m["nr"], "status": m["status"]} for m in ms]})
     aus.sort(key=lambda x: x["id"])
     return aus
 

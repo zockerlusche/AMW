@@ -685,7 +685,7 @@ def naechster(con, pid, von, nehmen=False):
     nehmen=True übernimmt ihn in derselben Transaktion (Bearbeiter = von, Status läuft)."""
     if nehmen and kern.halt_gilt(con, pid, von):
         raise kern.AmwFehler("HALT gilt – keine neuen Schritte")
-    from . import arbeitspaket, buendel_nachfolger, delta_halt, herausnehmen, wartegrund   # A2095, A2148, A2318
+    from . import arbeitspaket, buendel_nachfolger, herausnehmen, wartegrund   # A2095, A2148, A2318
     if t := herausnehmen.sperrtext(con, pid, von):
         raise kern.AmwFehler(t)
     from . import reihenfolge                            # A2669: dieselbe Auswahl, die Ablauf-Ordnung gilt auch hier
@@ -697,7 +697,7 @@ def naechster(con, pid, von, nehmen=False):
                 " AND (b.id IS NULL OR b.status = 'aktiv')"
                 " ORDER BY (b.id IS NULL), b.nr, (a.agent IS NULL), a.rang, a.id", (pid, von)).fetchall(),
                 key=lambda a: reihenfolge.prio_rang(merkmale, a["id"]))):
-            if buendel_nachfolger.offen(con, a["id"]) or delta_halt.haelt(con, a["id"]):      # A2140, A2148
+            if buendel_nachfolger.offen(con, a["id"]):      # A2148
                 continue
             if arbeitspaket.lesen(con, a["id"])["art"] == "p" or wartegrund.offene(con, a["id"]):
                 continue                                 # A2318: p-Pakete laufen nur headless; ein offener Wartegrund hält das Paket an

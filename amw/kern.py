@@ -285,8 +285,6 @@ PROJEKT_WAHL = {"dateien_online": ("wunsch", "bilder", "alle"),
                 # claude -p (nur Lesen) sie gegen und schickt dem Pfleger Einwände – haiku (Vorgabe) oder sonnet; aus = nie.
                 # Stellen Lead oder Mensch.
                 "themen_gegenlesen": ("opus", "haiku", "sonnet", "aus"),     # A1930: Vorgabe opus/high (TH159)
-                # Planer (A1940, K4): nach der Freigabe eines Themas entwirft ein frischer -p Meilensteine und Pakete als Daten
-                "themen_planer": ("sonnet", "aus"),
                 # Verteilen an interaktive Agenten (A1927, TH157): vorschlag = der Lead bekommt die Zuteilung als Frage (Vorgabe);
                 # an = die AMW teilt einem freien Agenten das nächste passende startklare Paket selbst zu; aus = nie. Neue Projekte: an.
                 "verteilen": ("vorschlag", "an", "aus"),
@@ -1817,9 +1815,6 @@ def aufgabe_status(con, pid, von, aid, status, beleg=None, wartet_auf=None, beme
             from . import arbeitsliste, herausnehmen  # eins nach dem anderen: läuft schon ein Stück, wird abgewiesen
             arbeitsliste.start_pruefen(con, pid, von, a)
             if t := herausnehmen.darf_starten(con, pid, a["agent"] or von, aid):      # A2095
-                raise AmwFehler(t)
-            from . import delta_halt
-            if not automatik and (t := delta_halt.darf_starten(con, von, aid)):       # A2140
                 raise AmwFehler(t)
         t = db.jetzt()
         felder = {"status": neu}

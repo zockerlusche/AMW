@@ -68,30 +68,12 @@ function pmStatus(m, art) {                                       /* ein Status 
   const z = m[art];
   return z.frei ? ["frei", t("th2_frei")] : z.notiz ? ["arbeit", t("pm_zurueck_an_lead")] : ["dich", t("th2_dich")];
 }
-async function pmPlanJa(e) {
-  await einmalTun("plan-ja/" + e.eid, async () => { await schicken("/api/meilenstein/plan-ja", { thema: e.thema, eid: e.eid }); toast(e.ja ? pwDeltaOk(e.ja) : t("pm_ok_angelegt")); pmNeu(); });
-}
 /* A2084: Grob- und Feinplan (pmAnsicht) stehen als Reiter im Projektweg – nach einer Handlung die gezeigte Seite neu (nicht die Planung) */
 const pmNeu = () => { pwStand = null; return zeige(zustand.sicht, true); };
 function pmAnsicht(pa, art) {
   const m = el("div", { class: "pm-ansicht", "data-pm": art });
   m.append(pmStand(pa));
   /* A2861: „Jetzt starten“ und die Änderungen (A1957) stehen im Projektweg an der Meilenstein-Zeile */
-  if (art === "grob" && ((pa.entwuerfe || []).length || (pa.planer_laeuft || []).length)) m.append(el("div", { class: "pm-entwuerfe" + (pa.entwuerfe.some(e => !e.wartet) ? "" : " ruhig") },   /* A1940: Entwürfe des Planers; A2118: Farbe nur, wenn einer auf das Ja wartet */
-    el("div", { class: "pm-entwuerfe-kopf" }, t(pa.entwuerfe.some(e => e.ja) ? "pm_entwuerfe_n" : "pm_entwuerfe", { n: pa.entwuerfe.length })),   /* A2112: eine Änderung gibt man frei */
-    ...pa.planer_laeuft.map(l => el("div", { class: "pm-entwurf sehrleise", "data-th": l.thema }, t("pm_planer_laeuft", { x: `${kennung("TH", l.thema)} ${l.name}`, z: pmZeit(l.seit_utc) }))),
-    ...pa.entwuerfe.map(e => el("details", { class: "pm-entwurf", "data-th": e.thema },
-      el("summary", {}, el("b", {}, `${kennung("TH", e.thema)} ${e.name}`), " · ",
-        e.fehler ? t("pm_entwurf_fehler") : e.wartet ? t("pjw_wartet") : e.nichts ? t("pm_entwurf_nichts") : t("pm_entwurf_umfang", { m: e.meilensteine, p: e.pakete }),
-        e.usd != null ? ` · ${pmGeld(e.usd)}` : ""),
-      e.fehler ? el("ul", { class: "pm-entwurf-zeilen" }, ...e.fehler.map(f => el("li", {}, f)))
-        : e.nichts ? el("p", { class: "sehrleise" }, e.grund) : el("ul", { class: "pm-entwurf-zeilen" }, ...e.zeilen.map(z => el("li", {}, z))),
-      e.wartet && !e.fehler ? pwZurueckgestellt(e.wartet, () => pmPlanJa(e)) : null,                       /* A2118 */
-      API ? (e.wartet ? null : el("span", { class: "sehrleise" }, t("pm_nur_pc"))) : el("div", { class: "th-knoepfe" },
-        !e.fehler && !e.wartet ? el("button", { class: "klein-knopf haupt", type: "button", "data-h": "plan-ja", onclick: () => pmPlanJa(e) }, e.ja ? pwDeltaKnopfText(e.thema, e.ja) : e.nichts ? t("pm_ja_nichts") : t("pm_ja_anlegen")) : null,
-        el("button", { class: "klein-knopf", type: "button", "data-h": "neu-planen", onclick: async () => {
-          try { await schicken("/api/meilenstein/neu-planen", { thema: e.thema }); toast(t("pm_ok_neu_planen")); pmNeu(); }
-          catch (x) { toast(t("fehler", { x: x.message }), true); } } }, t("pm_neu_planen")))))));
   const liste = pa.meilensteine.filter(x => art === "grob" || x.status !== "fertig");
   if (!liste.length) return m;
   const schluessel = art === "grob" ? "msOffen" : "planOffen";
@@ -151,9 +133,6 @@ function pmAnsicht(pa, art) {
       ...(x.geaendert || []).map(g => el("div", { class: "th-grund pm-geaendert", "data-th": g.id },   /* K8 (A1942): Thema geändert */
         t("pm_thema_geaendert", { x: `${kennung("TH", g.id)} ${g.name}`, n: g.fassung }),
         API ? null : el("span", { class: "pm-geaendert-knoepfe" },
-          el("button", { class: "klein-knopf", type: "button", "data-h": "neu-planen-k8", onclick: async () => {
-            try { await schicken("/api/meilenstein/neu-planen", { thema: g.id }); toast(t("pm_ok_neu_planen")); pmNeu(); }
-            catch (e) { toast(t("fehler", { x: e.message }), true); } } }, t("pm_neu_planen")),
           g.offen?.length ? el("button", { class: "klein-knopf", type: "button", "data-h": "anhalten", onclick: async () => {
             if (!confirm(t("pm_anhalten_frage", { n: g.offen.length }))) return;
             zustand.msOffen = x.id;                                                     /* vor dem Senden: schicken zeichnet neu */

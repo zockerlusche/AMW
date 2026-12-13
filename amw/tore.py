@@ -64,8 +64,6 @@ def nichts_bestaetigen(con, pid, von, name):
     with db.schreiben(con):
         db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=von, art=NICHTS_JA,
                      text=json.dumps({"thema": t["id"]}, ensure_ascii=False))
-    from . import delta_halt
-    delta_halt.abgleichen(con, pid, t["id"])         # A2140
     return t["id"]
 
 
@@ -123,7 +121,7 @@ def stand(con, pid):
     in_ms = {tid for m in ms for tid in m["themen"]}
     uebernommen = set()                                           # A2062 (b): Fassung 0 = Bestand gilt als angenommen – ihre
     from . import grobplan                                        # Zuordnung zählt, freigegebene Themen ohne Meilenstein (Befund
-    ja = grobplan.angenommen(con, pid)                            # „abdeckung“) plant der Planer je Thema
+    ja = grobplan.angenommen(con, pid)                            # „abdeckung“) bekommen einen Meilenstein über den Lead
     if ja and ja.get("uebernahme"):
         d = (grobplan.entwurf(con, pid, 0) or {}).get("entwurf") or {}
         in_ms |= {tid for m in d.get("meilensteine") or [] if m.get("status") != "verworfen" for tid in m.get("themen") or []}

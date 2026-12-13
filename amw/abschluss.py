@@ -338,6 +338,8 @@ def vor_bereit(con, pid, b, stand, erneut=False):
     if eid is None:
         eintragen(con, pid, b["id"], stand, None, None, fehler=f"Tagesgrenze der Planer erreicht ({usd:.2f} von {grenze:.2f} $) –"
                                                                " Abschlussprüfung nicht gestartet")
+        from . import menschfrage                        # F5660 (B3017): einmal am Tag die Frage an den Menschen
+        menschfrage.planer_grenze_fragen(con, pid)
         return "grenze"                                  # A2681: vorgemerkt – die AMW startet sie selbst neu (nachholen)
     try:
         prozess = STARTER(pid, b["id"], eid)

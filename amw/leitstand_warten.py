@@ -19,7 +19,6 @@ Arten (die AMW leitet jede selbst ab, nichts wird von Hand gepflegt):
 - wartet_paket (je Paket): ein Vorgänger („nach A…“) ist nicht fertig, ein Paket, mit dem es nie gleichzeitig laufen soll oder das
   dieselbe Ressource nennt, arbeitet (Regel 16), oder ein noch nicht ausgeliefertes Paket hat überschneidende Bereiche (Regel 2);
   bezug: das andere Paket. seit: seit beides gilt – das Paket startklar und der Vorgänger eingetragen bzw. das andere belegend.
-- konzeptaenderung (je Paket): angehalten bis zum Ja zu einer Konzeptänderung (Regel 15); bezug: der Wartegrund. seit: sein Anlegen.
 - lead_entscheid (je Paket, A2671): ein p-Paket liegt beim Lead (wartet_interaktiv, abgebrochen, blockiert); bezug: der Grund des
   Zustandswechsels (z. B. „E1 C/technik“). seit: der Zustandswechsel.
 
@@ -32,7 +31,7 @@ import re
 from . import db
 
 GLOBAL = ("pause", "fehlserie", "wartung", "wochenlimit", "headless_gesperrt", "version", "platz")
-JE_PAKET = ("wartet_paket", "konzeptaenderung", "lead_entscheid")
+JE_PAKET = ("wartet_paket", "lead_entscheid")
 ARTEN = GLOBAL + JE_PAKET
 
 
@@ -165,22 +164,19 @@ def _platz(con, pid, plaetze, startklar):
 
 
 def _je_paket_alle(con, pid, startklar):
-    """Gründe aller startklaren Pakete: Vorgänger, Nebenläufer, überschneidende Bereiche, Konzeptänderung – nach Paketnummer.
+    """Gründe aller startklaren Pakete: Vorgänger, Nebenläufer, überschneidende Bereiche – nach Paketnummer.
     A2235: gemeinsame Abfragen für alle Pakete (vorher mehrere je Paket – 39 → 603 Abfragen bei 20 → 400 Paketen). Die Regeln sind
     dieselben wie arbeitspaket.nebenlaeufer (A2153) und waechter._ueberschneiden (A2105)."""
-    from . import arbeitspaket, delta_halt, waechter
+    from . import arbeitspaket, waechter
     if not startklar:
         return []
     ids = _ids(p["id"] for p in startklar)
-    vor, monitor, eigen = {}, {}, {}
+    vor, eigen = {}, {}
     for r in con.execute(
             "SELECT d.nach, v.id, d.geaendert_utc FROM abhaengigkeit d JOIN aufgabe v ON v.id = d.vor LEFT JOIN paket pv ON pv.aufgabe_id = v.id"
             " WHERE d.nach IN (SELECT value FROM json_each(?)) AND d.extern IS NULL"
             " AND NOT (v.status IN ('fertig', 'verworfen') OR coalesce(pv.zustand, '') IN ('gemergt', 'fertig')) ORDER BY d.nach, v.id", (ids,)):
         vor.setdefault(r["nach"], []).append(r)
-    for r in con.execute("SELECT aufgabe_id, bezug, angelegt_utc FROM wartegrund WHERE aufgabe_id IN (SELECT value FROM json_each(?))"
-                         " AND erledigt_utc IS NULL AND art = 'monitor' ORDER BY id", (ids,)):
-        monitor.setdefault(r["aufgabe_id"], []).append(r)
     for r in con.execute("SELECT a.id, a.dateibereich, k.nie_gleichzeitig, k.gleiche_ressource FROM aufgabe a LEFT JOIN paket k"
                          " ON k.aufgabe_id = a.id WHERE a.id IN (SELECT value FROM json_each(?))", (ids,)):
         eigen[r["id"]] = r
@@ -195,10 +191,6 @@ def _je_paket_alle(con, pid, startklar):
         aid, ab = p["id"], p["zustand_utc"]
         e = eigen.get(aid)
         gruende = [_grund("wartet_paket", _spaetestes(ab, r["geaendert_utc"]), bezug=f"A{r['id']}", aid=aid) for r in vor.get(aid, [])]
-        for r in monitor.get(aid, []):
-            if delta_halt.ist("monitor", r["bezug"]):
-                gruende.append(_grund("konzeptaenderung", _spaetestes(ab, r["angelegt_utc"]), bezug=r["bezug"], aid=aid))
-                break
         andere = []
         n = _nebenlaeufer(aid, e, arbeiten)
         if n:

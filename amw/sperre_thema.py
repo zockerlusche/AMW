@@ -70,7 +70,7 @@ def plan_frei(con, pid, bid):
 
 
 def bogen_starten(con, pid, von, bid):
-    """In reihenfolge.starten (eine Stelle für alle Wege: cli, Workbench, Feinplanung, delta_start): ohne Plan-Freigabe ein Treffer –
+    """In reihenfolge.starten (eine Stelle für alle Wege: cli, Workbench, Feinplanung): ohne Plan-Freigabe ein Treffer –
     außer beim Menschen. Rückgabe: Hinweis oder None."""
     if rechte.ist_mensch(von) or plan_frei(con, pid, bid):
         return None

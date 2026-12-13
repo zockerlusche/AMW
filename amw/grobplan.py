@@ -6,7 +6,8 @@ Abdeckung) und schneidet Meilensteine mit Ziel als Verweis auf Themen, „fertig
 Reihenfolge und Abhängigkeiten (nach · gleichzeitig mit), grobem Aufwand und Kosten. Jeder Lauf ist eine Fassung, jede bleibt
 sichtbar. Fragen des Planers gehen an den Lead (nur der Lead fragt den Menschen, A2021). Mit dem Grobplan-Ja legt die AMW die
 Meilensteine an (Nummern je Projekt, bogen.nr), verknüpft sie über die TH-Verweise im Ziel mit den Themen und vermerkt die
-Grob-Freigabe je Meilenstein – das Ja ist diese Freigabe. Der Planer je Thema (planer.py, K4) bleibt für Änderungen danach.
+Grob-Freigabe je Meilenstein – das Ja ist diese Freigabe. Änderungen danach ziehen ihre Folgen über die Meilensteine
+(themen.nach_freigabe → Feinplaner, A2950); ein Thema ohne Meilenstein geht als Vorschlag an den Lead.
 
 Wer Ja sagt (Konzept abschließen, Grobplan): wie bei den Themen (themen.freigabe_regel) – der Mensch, oder bei co+lead
 Co-Entwickler und Lead je ein Ja; der Mensch jederzeit allein. Die einstellbaren Freigaben je Projekt baut A2032.
@@ -44,6 +45,7 @@ from . import claude_start, db, kern, planer, planer_fortschritt, rechte
 
 ABSCHLUSS_JA, ABSCHLUSS = "konzept_abschluss_ja", "konzept_abschluss"
 ANGESTOSSEN, ENTWURF = "grobplan_angestossen", "grobplan_entwurf"
+GRENZE = "grobplan_grenze"                      # F5660 (B3017): an der Tagesgrenze gescheitert – {}; „Heute weiter“ stößt ihn neu an
 JA_STIMME, JA = "grobplan_ja_stimme", "grobplan_ja"
 BEFUND_ARTEN = ("doppelt", "zu_gross", "unklar", "widerspruch", "abdeckung")
 AUFWAND = ("S", "M", "L", "XL")
@@ -159,7 +161,7 @@ def abgeschlossen(con, pid):
 
 
 def angenommen(con, pid):
-    """Das Grobplan-Ja (dict) oder None – es gibt höchstens eins; danach plant der Planer je Thema die Änderungen."""
+    """Das Grobplan-Ja (dict) oder None – es gibt höchstens eins; danach ziehen Freigaben ihre Folgen über die Meilensteine (themen.nach_freigabe, A2950)."""
     a = _ereignisse(con, pid, JA)
     return a[-1] if a else None
 
@@ -171,8 +173,8 @@ def aus_grobplan(con, pid, nr):
 
 
 BESTAND = ("Das Projekt hat schon {n} Meilenstein(e) – „Konzept abschließen“ ist bei Bestand gesperrt, sonst plante der Planer"
-           " alles neu. Die AMW übernimmt den Bestand in ihrer nächsten Runde als Grobplan Fassung 0 (A2062); Änderungen danach plant"
-           " der Planer je Thema.")
+           " alles neu. Die AMW übernimmt den Bestand in ihrer nächsten Runde als Grobplan Fassung 0 (A2062); Danach zieht eine"
+           " Freigabe ihre Folgen über die Meilensteine (Feinplaner); ein Thema ohne Meilenstein geht als Vorschlag an den Lead.")
 
 
 def bestand(con, pid):
@@ -186,7 +188,8 @@ def abschliessen(con, pid, von):
     "ja_fehlt" | "planer"}."""
     from . import themen
     if angenommen(con, pid):
-        raise kern.AmwFehler("Der Grobplan ist schon angenommen – Änderungen am Konzept plant der Planer je Thema")
+        raise kern.AmwFehler("Der Grobplan ist schon angenommen – Änderungen am Konzept plant der Feinplaner je Meilenstein;"
+                             " ein Thema ohne Meilenstein: amw bogen neu --thema TH…")
     n = bestand(con, pid)
     if n:                                           # A2062 (a): bei Bestand sofort gesperrt (Übernahme Fassung 0 kommt mit Teil b)
         raise kern.AmwFehler(BESTAND.format(n=n))
@@ -253,12 +256,19 @@ def anstossen(con, pid, von="AMW"):
             return "Es plant schon ein Grob-Planer"
         grenze = planer.tagesgrenze(con, pid)
         usd = planer.heute_usd(con, pid)
-        if grenze is not None and usd >= grenze:
-            return (f"Tagesgrenze der Planer erreicht ({usd:.2f} von {grenze:.2f} $) – Grenze erhöhen (amw projekt einstellen"
-                    " planer_tagesgrenze_usd=…) und neu planen lassen")
-        fassung = _naechste_fassung(con, pid)
-        wer = planer_fortschritt.ausloeser(von)               # A2078
-        eid = _ereignis(con, pid, von, ANGESTOSSEN, fassung=fassung, modell=MODELL, themen=_stand(frei), **wer)
+        an_grenze = grenze is not None and usd >= grenze
+        if an_grenze:
+            if not grenze_offen(con, pid):
+                _ereignis(con, pid, "AMW", GRENZE)
+        else:
+            fassung = _naechste_fassung(con, pid)
+            wer = planer_fortschritt.ausloeser(von)           # A2078
+            eid = _ereignis(con, pid, von, ANGESTOSSEN, fassung=fassung, modell=MODELL, themen=_stand(frei), **wer)
+    if an_grenze:                                         # F5660: nach der Transaktion einmal am Tag die Frage an den Menschen
+        from . import menschfrage
+        menschfrage.planer_grenze_fragen(con, pid)
+        return (f"Tagesgrenze der Planer erreicht ({usd:.2f} von {grenze:.2f} $) – vorgemerkt; der Grob-Planer startet, sobald"
+                " die Grenze Luft hat (höhere Grenze in „Für dich“ oder neu planen lassen)")
     try:
         prozess = STARTER(pid, fassung)
     except OSError as e:
@@ -269,6 +279,13 @@ def anstossen(con, pid, von="AMW"):
                     (json.dumps({"fassung": fassung, "modell": MODELL, "themen": _stand(frei), "prozess": prozess, **wer},
                                 ensure_ascii=False), eid))
     return f"Grobplan Fassung {fassung}: Planer ({MODELL}) angestoßen – {len(frei)} Themen"
+
+
+def grenze_offen(con, pid):
+    """F5660: wartet ein Grob-Planer auf die Tagesgrenze (Vormerken ohne späteres Anstoßen)?"""
+    g = con.execute("SELECT max(id) FROM plan_ereignis WHERE projekt_id = ? AND art = ?", (pid, GRENZE)).fetchone()[0]
+    a = con.execute("SELECT max(id) FROM plan_ereignis WHERE projekt_id = ? AND art = ?", (pid, ANGESTOSSEN)).fetchone()[0]
+    return bool(g and (a is None or a < g))
 
 
 def nachholen(con):
@@ -803,7 +820,7 @@ def uebernehmen(con, pid, von=UEBERNAHME):
     """A2062 (b, Lead #32160): Projekt mit Meilensteinen und ohne angenommenen Grobplan → Fassung 0 = Bestand (ohne Planer, ohne
     Kosten), sie gilt als angenommen: Grobplan-Ja mit angelegt {M<nr>: M<nr>} und Grob-Freigabe je Meilenstein („übernommen“).
     Die Zuordnung Thema → Meilenstein steht in der Fassung (themen je Meilenstein) – Daten für die Grob-Karten. Freigegebene Themen
-    ohne Meilenstein stehen als Befund „abdeckung“ da (der Planer je Thema plant sie). Rückgabe {"uebernommen", …} oder None."""
+    ohne Meilenstein stehen als Befund „abdeckung“ da (der Lead schlägt einen Meilenstein vor). Rückgabe {"uebernommen", …} oder None."""
     from . import planansicht, themen
     if angenommen(con, pid) or not bestand(con, pid):
         return None
@@ -824,7 +841,7 @@ def uebernehmen(con, pid, von=UEBERNAHME):
     offen = [t for t in sorted(frei) if t not in gedeckt and t not in nichts]
     entwurf_ = {"meilensteine": meilensteine, "fragen": [],
                 "befunde": [{"art": "abdeckung", "themen": list(offen), "text": "freigegeben, aber noch in keinem Meilenstein"
-                             " des Bestands – der Planer je Thema plant es", "vorschlag": None}] if offen else [],
+                             " des Bestands – der Lead schlägt einen Meilenstein vor", "vorschlag": None}] if offen else [],
                 "grund": f"Übernahme: Fassung 0 ist der Bestand ({len(meilensteine)} Meilensteine) und gilt als angenommen (A2062)."}
     with db.schreiben(con):
         eid = _ereignis(con, pid, "AMW", ENTWURF, fassung=0, modell=None, usd=0, lauf=None, themen=_stand(frei), entwurf=entwurf_,
@@ -842,7 +859,7 @@ def uebernehmen(con, pid, von=UEBERNAHME):
         if lead:
             kern._posten(con, pid, "AMW", lead, "meldung", f"Grobplan übernommen: Fassung 0 = Bestand ({len(meilensteine)} Meilensteine)"[:140],
                          "Der Bestand gilt als angenommener Grobplan (A2062): " + ", ".join(f"M{b['nr']} {b['titel'][:40]}" for b in boegen[:12])
-                         + (f"\nFreigegebene Themen ohne Meilenstein: {', '.join(f'TH{t}' for t in offen)} – der Planer je Thema plant sie."
+                         + (f"\nFreigegebene Themen ohne Meilenstein: {', '.join(f'TH{t}' for t in offen)} – Meilenstein vorschlagen (amw bogen neu --thema TH…), danach plant der Feinplaner."
                             if offen else "\nAlle freigegebenen Themen stecken in einem Meilenstein."))
     return {"uebernommen": True, "fassung": 0, "meilensteine": len(meilensteine), "offen": len(offen_b), "ohne_meilenstein": offen,
             "entwurf": eid}

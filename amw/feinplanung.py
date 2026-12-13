@@ -169,7 +169,7 @@ def _lead_beauftragen(con, pid, boegen, grund):
                      " und den Plan zur Freigabe stellen – das Ja startet ihn.")
 
 
-GRENZE = "feinplan_grenze"          # A2681 – {"boegen", "grund"}: an der Tagesgrenze gescheitert, die AMW holt es selbst nach
+GRENZE = "feinplan_grenze"          # A2681 – {"boegen", "grund", "hinweis", "nacharbeit"}: an der Tagesgrenze, die AMW holt es nach
 GRENZE_ERLEDIGT = "feinplan_grenze_erledigt"   # {"boegen", "warum"}
 
 
@@ -179,17 +179,7 @@ def _planer_anstossen(con, pid, boegen, grund):
     erg = anstossen(con, pid, [b["id"] for b in boegen])
     if erg["gestartet"]:
         return
-    if "Tagesgrenze" in erg["text"]:
-        ids = sorted(b["id"] for b in boegen)
-        lead = kern.lead(con, pid)
-        with db.schreiben(con):
-            if not _grenze_offen(con, pid, ids):
-                _ereignis(con, pid, "AMW", GRENZE, boegen=ids, grund=grund)
-                if lead:
-                    namen = ", ".join(f"M{b['nr']}" for b in boegen)
-                    kern._posten(con, pid, "AMW", lead, "info", f"Feinplan {namen} wartet auf die Tagesgrenze der Planer"[:140],
-                                 f"{grund}. {erg['text']}. Die AMW stößt den Feinplaner selbst neu an, sobald die Grenze wieder Luft hat"
-                                 " (neuer Tag oder höhere Grenze). Nichts zu tun.")
+    if "Tagesgrenze" in erg["text"]:                  # vorgemerkt und gefragt hat anstossen schon (F5660)
         return
     _lead_beauftragen(con, pid, boegen, f"{grund}. Feinplaner nicht gestartet: {erg['text']}")
 
@@ -224,7 +214,7 @@ def nachholen(con, pid):
             with db.schreiben(con):
                 _ereignis(con, pid, "AMW", GRENZE_ERLEDIGT, boegen=list(ids), warum=warum)
             continue
-        erg = anstossen(con, pid, list(ids))
+        erg = anstossen(con, pid, list(ids), hinweis=w.get("hinweis"), nacharbeit=bool(w.get("nacharbeit")))   # F5660: dieselben Werte
         if erg["gestartet"]:
             aus.append(erg["text"])
         elif "Tagesgrenze" in erg["text"]:
@@ -383,13 +373,20 @@ def anstossen(con, pid, boegen, von="AMW", hinweis=None, nacharbeit=False) -> di
             return {"gestartet": False, "text": "Es plant schon ein Feinplaner"}
         grenze = planer.tagesgrenze(con, pid)
         usd = planer.heute_usd(con, pid)
-        if grenze is not None and usd >= grenze:
-            return {"gestartet": False, "text": f"Tagesgrenze der Planer erreicht ({usd:.2f} von {grenze:.2f} $) – Grenze erhöhen"
-                                                " (amw projekt einstellen planer_tagesgrenze_usd=…) und neu planen lassen"}
-        fassung = _naechste_fassung(con, pid, boegen)
-        werte = {"boegen": boegen, "fassung": fassung, "modell": MODELL, "hinweis": (hinweis or "").strip()[:2000] or None,
-                 **({"nacharbeit": True} if nacharbeit else {}), **planer_fortschritt.ausloeser(von)}
-        eid = _ereignis(con, pid, von, ANGESTOSSEN, **werte)
+        an_grenze = grenze is not None and usd >= grenze
+        if an_grenze and not _grenze_offen(con, pid, boegen):   # F5660 (B3017): vormerken mit denselben Werten, dann einmal am Tag fragen
+            _ereignis(con, pid, "AMW", GRENZE, boegen=boegen, grund="Tagesgrenze der Planer", hinweis=(hinweis or "").strip()[:2000] or None,
+                      **({"nacharbeit": True} if nacharbeit else {}))
+        if not an_grenze:
+            fassung = _naechste_fassung(con, pid, boegen)
+            werte = {"boegen": boegen, "fassung": fassung, "modell": MODELL, "hinweis": (hinweis or "").strip()[:2000] or None,
+                     **({"nacharbeit": True} if nacharbeit else {}), **planer_fortschritt.ausloeser(von)}
+            eid = _ereignis(con, pid, von, ANGESTOSSEN, **werte)
+    if an_grenze:                                         # nach der Transaktion: die Frage an den Menschen (einmal am Tag)
+        from . import menschfrage
+        menschfrage.planer_grenze_fragen(con, pid)
+        return {"gestartet": False, "text": f"Tagesgrenze der Planer erreicht ({usd:.2f} von {grenze:.2f} $) – vorgemerkt; die AMW plant"
+                                            " neu, sobald die Grenze Luft hat (neuer Tag oder höhere Grenze in „Für dich“)"}
     try:
         prozess = STARTER(pid, boegen, fassung)
     except OSError as e:
@@ -666,7 +663,7 @@ def _verwerfen_alt(con, pid, boegen, fassung):
 
 
 def _anlegen(con, pid, zeilen, entwurf):
-    """Die Pakete eines geprüften Feinplans anlegen – wie planer._anlegen, mit dem Thema je Paket. Rückgabe {Schlüssel: "A<id>"}."""
+    """Die Pakete eines geprüften Feinplans anlegen – mit dem Thema je Paket (einziger Anlege-Weg für Pakete aus Themen, A2950). Rückgabe {Schlüssel: "A<id>"}."""
     from . import arbeitspaket, fertigquelle, planer, planung, themen
     von = kern.lead(con, pid) or kern.ENTWICKLER
     bogen = {f"M{b['nr']}": b["id"] for b in zeilen}

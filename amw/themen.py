@@ -189,8 +189,6 @@ def bestaetigen(con, pid, von, name):
             bis = con.execute("SELECT coalesce(max(id), 0) FROM beschluss").fetchone()[0]
             _ereignis(con, pid, von, "vorgelegt", t["id"], fassung=_fassung(con, t["id"])["nr"], bestaetigt=True, bis_beschluss=bis)
             _tor_nachher(con, pid, von, vorher)      # A1913: hebt sie das letzte „neu prüfen“ auf, schließt das Tor wieder
-    from . import delta_halt
-    delta_halt.abgleichen(con, pid, t["id"])         # A2140
 
 
 def dokument(con, pid, von, name, did, loesen=False):
@@ -649,9 +647,42 @@ def freigeben(con, pid, von, name, erwartet=None):
         if an:
             kern._posten(con, pid, "AMW", an, "info", f"Thema „{t['name'][:60]}“ freigegeben (Fassung {s['fassung']})",
                          f"TH{t['id']}: {kern.entwickler_name(con, pid)} hat Fassung {s['fassung']} freigegeben.")
-    from . import planer                             # A1940 (K4): ein freigegebenes Thema stößt den Planer an
-    planer.anstossen(con, pid, t["id"], s["fassung"])
+    nach_freigabe(con, pid, t["id"], s["fassung"])   # A2950: Grob → Fein, kein Planer je Thema mehr
     return status(con, finden(con, pid, t["id"]))
+
+
+OHNE_MEILENSTEIN = "thema_ohne_meilenstein"     # A2950 {"thema", "fassung"} – Auftrag an den Lead: Meilenstein vorschlagen
+
+
+def nach_freigabe(con, pid, tid, fassung, von="AMW"):
+    """A2950 (TH200 D „Folgen je Stand“, Grob → Fein für alle Projekte): eine Fassung ist freigegeben (Mensch, Co und Lead oder
+    eigene Bearbeitung). Je verknüpftem offenem Meilenstein dieselben Folgen wie beim Ablösen (thema_abloesen.meilenstein_folgen):
+    nicht fein geplant → nichts, fein geplant → Feinplaner plant neu, aktiv → Feinplaner mit Nacharbeit, fertig → nichts. Ein Thema
+    ohne Meilenstein in einem Projekt mit angenommenem Grobplan bekommt EINEN Auftrag an den Lead (je Fassung): Meilenstein
+    vorschlagen (Vorschlagsweg A2517, danach plant der Feinplaner). Ohne Grobplan geht es über „Konzept abschließen“ (Grobplaner).
+    Nichts bei „nichts zu bauen“ oder einem Thema, das nicht mehr aktiv ist. Rückgabe {"neu_geplant", "nacharbeit", "nichts",
+    "auftrag"}."""
+    from . import grobplan, thema_abloesen, verknuepfung
+    aus = {"neu_geplant": [], "nacharbeit": [], "nichts": [], "auftrag": None}
+    t = con.execute("SELECT status FROM thema WHERE id = ? AND projekt_id = ?", (int(tid), pid)).fetchone()
+    if not t or t["status"] != "aktiv" or int(tid) in nichts_vermerkt(con, pid):
+        return aus
+    beleg = f"TH{tid} Fassung {fassung}"
+    ms = verknuepfung.meilensteine_thema(con, tid)
+    for m in ms:
+        if m["status"] not in ("fertig", "verworfen"):
+            aus[thema_abloesen.meilenstein_folgen(con, pid, m["bogen_id"], m["status"], beleg)].append(m["bogen_id"])
+    lead = kern.lead(con, pid)
+    if not ms and lead and grobplan.angenommen(con, pid):
+        if any(d.get("thema") == int(tid) and d.get("fassung") == fassung for d in _json_zeilen(con, pid, OHNE_MEILENSTEIN)):
+            return aus
+        with db.schreiben(con):
+            _ereignis_frei(con, pid, von, OHNE_MEILENSTEIN, {"thema": int(tid), "fassung": fassung})
+            aus["auftrag"] = kern._posten(con, pid, "AMW", lead, "auftrag",
+                                          f"TH{tid} freigegeben, ohne Meilenstein – Meilenstein vorschlagen: amw bogen neu --thema TH{tid}",
+                                          f"{beleg} ist freigegeben und hängt an keinem Meilenstein. Schlage einen vor (amw bogen neu"
+                                          f" --thema TH{tid} …); nach der Grob-Freigabe plant der Feinplaner die Arbeitsgänge.")
+    return aus
 
 
 def ja_geben(con, pid, von, name):
@@ -685,9 +716,8 @@ def ja_geben(con, pid, von, name):
                 kern._posten(con, pid, "AMW", k, "info", f"Thema „{t['name'][:60]}“ freigegeben von Co und Lead (Fassung {s['fassung']})",
                              f"TH{t['id']}: {j['co']} (Co-Entwickler) und {j['lead']} (Lead) haben Fassung {s['fassung']} freigegeben (B2913)."
                              " Zurückholen kann der Mensch jederzeit: amw thema zurueck … --notiz …")
-    if frei:                                         # A1940 (P462): auch die Freigabe durch Co und Lead stößt den Planer an
-        from . import planer
-        planer.anstossen(con, pid, t["id"], s["fassung"])
+    if frei:                                         # A2950: auch die Freigabe durch Co und Lead zieht die Folgen
+        nach_freigabe(con, pid, t["id"], s["fassung"])
     return status(con, finden(con, pid, t["id"]))
 
 
@@ -749,9 +779,8 @@ def bearbeiten(con, pid, von, name, text, erwartet=None):
                          + ("sie gilt als freigegeben; prüfe die Folgen für andere Themen und Aufgaben." if BEARBEITEN_GIBT_FREI
                             else f"bitte einarbeiten und als neue Fassung liefern: amw thema pflegen TH{t['id']} --text-datei …"))
     thema_geaendert(con, pid, t["id"], nr)           # A1915: betroffene Aufgaben prüfen lassen
-    if BEARBEITEN_GIBT_FREI:                         # A1940: die eigene Bearbeitung gilt als Freigabe → Planer
-        from . import planer
-        planer.anstossen(con, pid, t["id"], nr)
+    if BEARBEITEN_GIBT_FREI:                         # A2950: die eigene Bearbeitung gilt als Freigabe → Folgen je Meilenstein
+        nach_freigabe(con, pid, t["id"], nr)
     return status(con, finden(con, pid, t["id"]))
 
 
@@ -1025,8 +1054,6 @@ def nichts_zu_bauen(con, pid, von, name, grund, aufheben=False):
     t = finden(con, pid, name)
     with db.schreiben(con):
         _ereignis_frei(con, pid, von, NICHTS_ZU_BAUEN, {"thema": t["id"], "grund": (grund or "").strip()[:1000], "an": not aufheben})
-    from . import delta_halt
-    delta_halt.abgleichen(con, pid, t["id"])         # A2140
     return t["id"]
 
 

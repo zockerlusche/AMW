@@ -3,7 +3,7 @@
 sammeln(con, pid) → {"eintraege": [...], "zahl": n, "geparkt": [...], "ueberarbeitet": [...], "fehler": [{"quelle", "text"}]}. Nichts wird hier neu entschieden: ob etwas auf den
 Menschen wartet, sagen die Module, die den Weg führen; hier kommt es zusammen.
 
-Eintrag: {"art": frage|thema|grob|plan|aenderung|start|abnahme|aufgabe|pruefpunkt|vorschlag|eigene|nachricht,
+Eintrag: {"art": frage|thema|grob|plan|start|abnahme|aufgabe|pruefpunkt|vorschlag|eigene|nachricht,
  "id": Kürzel zum Anzeigen (F12, TH3, G2 = Grobplan Fassung 2, M4 = Projektnummer, A7, N99, „M4-entwurf“ = Spezifikation, sonst die
        Kennung); mit art zusammen eindeutig,
  "titel", "was": beantworten|freigeben|abnehmen|testen|starten|lesen|erledigen, "seit_utc",
@@ -25,7 +25,7 @@ import re
 
 from . import einmal, kern, planung
 
-FREIGABEN = ("thema", "grob", "plan", "aenderung", "start", "abnahme", "aufgabe", "pruefpunkt")
+FREIGABEN = ("thema", "grob", "plan", "start", "abnahme", "aufgabe", "pruefpunkt")
 KLEINPROBE = re.compile(r"(?:[^:–]{0,60}[:–]\s*)?Kleinproben?(?![-\w])", re.IGNORECASE)      # „Kleinprobe …“ oder „Seite: Kleinprobe“
 # Meldungen, die nur sagen, was ein Eintrag schon zeigt (tore, grobplan, feinplanung, urteil, planung, kern)
 M_BEREIT = re.compile(r"Meilenstein (\d+) .*bereit zur Abnahme \(D")
@@ -156,9 +156,6 @@ def _fein(con, pid, merk):
         ueber = bool(m["laeuft"]) or m["nr"] in fragt                           # A2291: Plan in Überarbeitung – grau, keine Freigabe
         seit, stand = con.execute("SELECT max(angelegt_utc), max(geaendert_utc) FROM aufgabe WHERE bogen_id = ? AND status != 'verworfen'", (bid,)).fetchone()
         ziel = {"sicht": "projektweg", "schritt": "fein", "nr": bid}
-        if m["delta_start"]:
-            aus.append(_eintrag(("bogen", bid), "start", f"M{m['nr']}", m["titel"], "starten", seit, {**ziel, "thema": m["delta_start"]["thema"]}))
-            continue
         if m["frei"]:                                    # A2861: Plan frei, noch nicht gestartet – der Start (Knopf an der Zeile) zählt
             if not ueber:
                 aus.append(_eintrag(("bogen", bid), "start", f"M{m['nr']}", m["titel"], "starten", seit, ziel))
@@ -182,21 +179,7 @@ def _fein(con, pid, merk):
             seit = con.execute("SELECT max(angelegt_utc) FROM aufgabe WHERE bogen_id = ? AND status != 'verworfen'", (bid,)).fetchone()[0]
             aus.append(_eintrag(("bogen", bid), "plan", f"M{b['nr']}", b["titel"], "starten", seit,
                                 {"sicht": "projektweg", "schritt": "grob", "nr": bid}))
-    ich = kern.entwickler_name(con, pid)
-    for x in f["delta"]:
-        if ich in x["wer"]:
-            aus.append(_eintrag(f"E{x['eid']}", "aenderung", f"TH{x['thema']}", x["name"], "freigeben", x["zeit_utc"],
-                                {"sicht": "projektweg", "schritt": "fein", "nr": x["eid"], "thema": x["thema"]}, delta=_delta_werte(x)))
     return aus
-
-
-def _delta_werte(x):
-    """A2353 Punkt 7 (Marcel 01.12.: „TH156 ist doch frei, wieso noch mal freigeben?“): ein Plan-Delta sagt, was es startet –
-    „4 neue Pakete aus TH156 (Stil) – starten?“; Paketnamen und Nacharbeiten stehen auf Klick (aus projektweg_seite._entwurf_karten)."""
-    alt = lambda y: y.get("alt") or y.get("titel") or (f"A{y['aufgabe']}" if y.get("aufgabe") else "")
-    return {"thema": x["thema"], "name": x["name"], "neu": [k["titel"] for k in x.get("karten") or []],
-            "aendern": [alt(y) for y in x.get("aendern") or []], "verwerfen": [alt(y) for y in x.get("verwerfen") or []],
-            "nacharbeit": [{"aufgabe": y.get("aufgabe"), "titel": alt(y), "grund": y.get("grund") or ""} for y in x.get("nacharbeit") or []]}
 
 
 def _start_werte(con, pid, m):

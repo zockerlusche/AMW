@@ -308,14 +308,27 @@ DELTA = ("thema_delta_stimme", "thema_delta_angewandt", "thema_delta_start", "th
 _ROLLE = {"co": "Co-Entwickler", "lead": "Lead"}
 
 
+def _halt_text(art, d):
+    """Alte Einträge des Delta-Wegs (A2140, seit A2950 entfernt) bleiben im Verlauf lesbar – eine Zeile oder None."""
+    n, th = len(d.get("pakete") or []), f"TH{d.get('thema', '?')}"
+    pakete = f"{n} Paket{'e' if n != 1 else ''}"
+    if art == "delta_angehalten":
+        return f"{pakete} angehalten bis zur Freigabe der Änderung {th}" if n else None
+    v = len(d.get("verworfen") or [])
+    teile = ([f"{pakete} wieder frei"] if n else []) + ([f"{v} verworfen"] if v else [])
+    warum = {"ja": f"Änderung {th} freigegeben", "gilt": f"{th} gilt weiter", "nichts": f"{th}: nichts zu bauen"}.get(d.get("warum") or "",
+                                                                                                                    f"neuer Entwurf zu {th}")
+    return f"{warum}, {', '.join(teile)}" if teile else None
+
+
 def _delta(con, pid):
-    from . import delta_halt
+    """Verlauf: die Einträge des früheren Delta-Wegs (A2027–A2140) – nur noch Vergangenheit, neu entsteht keiner (A2950)."""
     aus = []
     for r in _neueste(con, "SELECT id, zeit_utc, von, art, text FROM plan_ereignis WHERE projekt_id = ? AND art IN (?, ?, ?, ?, ?, ?)"
                            " ORDER BY id DESC", (pid, *DELTA)):
         d = _json(r["text"])
-        if r["art"] in (delta_halt.ANGEHALTEN, delta_halt.FREI):    # A2140
-            if text := delta_halt.verlauf_text(r["art"], d):
+        if r["art"] in ("delta_angehalten", "delta_frei"):          # A2140
+            if text := _halt_text(r["art"], d):
                 aus.append(_eintrag("delta", r["id"], r["zeit_utc"], "amw", "AMW", r["art"], "umsetzung", None, None, text=text))
             continue
         th = f"TH{d.get('thema', '?')}"

@@ -23,7 +23,7 @@ ARTEN = ("grob", "plan", "abschluss")       # abschluss: Ja zum Abschlussbericht
 
 
 def plan_teil(con, a):
-    """Ein Paket, wie es der Fingerabdruck des Plans sieht (auch delta_start: was hat ein Ja geändert?)."""
+    """Ein Paket, wie es der Fingerabdruck des Plans sieht."""
     from . import arbeitspaket, planung
     return [a["id"], a["titel"], a["auftrag"], a["groesse"], a["art"], a["pruefbefehl"], planung.vorgaenger(con, a["id"]),
             arbeitspaket.lesen(con, a["id"]).get("art")]
@@ -304,8 +304,7 @@ def daten(con, pid):
     z = _zustaende(con, pid)
     js = _jas(con, pid)
     co_lead = {art: themen.freigabe_regel(con, pid, art) == "co+lead" for art in ARTEN}     # A2032: je Art
-    from . import delta_halt
-    halt = _angehalten(con, pid) | set(delta_halt.gehalten(con, pid))      # K8, A2140: schon angehaltene zählen nicht mehr als „nicht begonnen“
+    halt = _angehalten(con, pid)                                           # K8: schon angehaltene zählen nicht mehr als „nicht begonnen“
 
     def fehlt(bid, art, frei):
         if frei or not co_lead[art]:
@@ -362,7 +361,7 @@ def daten(con, pid):
             if t["zustand"]["status"] == "frei" and not t["zustand"]["markiert"] and t["id"] not in in_bogen]
     tor = "umsetzung" if any(m["status"] == "aktiv" for m in ms) else ("fein" if grob_zu else "grob")
     return {"meilensteine": ms, "tor": tor, "grob_zu": grob_zu, "fein_zu": fein_zu, "ohne_meilenstein": ohne,
-            "hat_themen": bool(namen), "starten": fein_zu, **entwuerfe(con, pid, namen), "aenderungen": _aenderungen(con, pid),
+            "hat_themen": bool(namen), "starten": fein_zu, "aenderungen": _aenderungen(con, pid),
             "tore": _tore(con, pid)}
 
 
@@ -455,7 +454,7 @@ def betroffen(con, pid, tid):
 
 def folgen_melden(con, pid, tid, anlass):
     """Nach einer Änderung des Themas (themen.thema_geaendert / zurueck): dem Lead die betroffenen Meilensteine und Pakete mit
-    dem Vorschlag – die Textfassung allein hält nichts an; das tut erst der Entwurf des Planers (A2140, delta_halt). Rückgabe: Liste
+    dem Vorschlag – die Textfassung allein hält nichts an. Rückgabe: Liste
     der Meilenstein-Nummern."""
     bt = betroffen(con, pid, tid)
     lead = kern.lead(con, pid)
@@ -516,68 +515,6 @@ def _geaendert_seit(con, pid, tid, seit_id):
     arten = (themen.EREIGNIS["vorgelegt"], themen.EREIGNIS["bearbeitet"], themen.EREIGNIS["zurueck"])
     z = [e for e in themen._ereignisse(con, pid, tid) if e["art"] in arten and e["id"] > seit_id]
     return z[-1].get("fassung") if z else None
-
-
-def aenderung_ja(con, pid, d):
-    """A2112: was das Ja zu einer Konzeptänderung tut – Projektweg und Planung zeigen daraus denselben Knopf: {"pakete", "aendern",
-    "verwerfen" (Zahlen), "ziele": [{"nr", "titel", "neu"}], "neuer_ms", "startet"}. startet: ein neuer Meilenstein oder ein laufendes
-    Ziel – auch, wenn dessen Plan gerade offen ist (A2118)."""
-    from . import delta_start, projektweg_seite
-    k = projektweg_seite._entwurf_karten(con, pid, d)
-    nummern = {m["bestehend"] for m in d.get("meilensteine") or [] if m.get("bestehend")}
-    neu = delta_start.legt_an(d)
-    startet = neu or any(r["nr"] in nummern for r in con.execute("SELECT nr FROM bogen WHERE projekt_id = ? AND status = 'aktiv'", (pid,)).fetchall())
-    return {"pakete": len(k["karten"]), "aendern": len(k["aendern"]), "verwerfen": len(k["verwerfen"]), "ziele": k["ziele"], "neuer_ms": neu,
-            "startet": startet}
-
-
-def entwuerfe(con, pid, namen):
-    """A1940 (K4): offene Entwürfe des Planers zum Ja/Neu-planen und Planer, die gerade laufen – je Thema. A2118: zurückgestellte tragen
-    "wartet" {"grund", "von", "seit_utc"}; was ein späterer Vermerk „nichts zu bauen“ überholt hat, steht nicht mehr da."""
-    from . import entwurf_warten, planer, planer_fortschritt
-    offen, laufend = [], []
-    for tid, name in sorted(namen.items()):
-        l = planer.laeuft(con, pid, tid)
-        if l:
-            f = planer_fortschritt.zum_thema(con, pid, tid, art="planer")      # A2025: was er tut, Dauer, Kosten
-            laufend.append({"thema": tid, "name": name, "seit_utc": l["zeit_utc"], "fortschritt": f,
-                            "fortschritt_zeile": planer_fortschritt.zeile(f) if f else None})
-            continue
-        e = planer.letzter_entwurf(con, pid, tid)
-        if not e or planer.erledigt(con, pid, e["id"]) or planer.geklaert(con, pid, tid, e["id"]):
-            continue
-        d = e.get("entwurf")
-        offen.append({"thema": tid, "name": name, "eid": e["id"], "zeit_utc": e["zeit_utc"], "modell": e.get("modell"), "usd": e.get("usd"),
-                      "fehler": e.get("fehler"), "nichts": bool(d and d["nichts_zu_bauen"]), "grund": d.get("grund") if d else None,
-                      "meilensteine": len(d["meilensteine"]) if d and not d["nichts_zu_bauen"] else 0,
-                      "pakete": len(d["pakete"]) if d and not d["nichts_zu_bauen"] else 0,
-                      "zeilen": planer.zusammenfassung(d).split(chr(10)) if d and not d["nichts_zu_bauen"] else [],
-                      "ja": aenderung_ja(con, pid, d) if d and d.get("delta") and not d["nichts_zu_bauen"] and not e.get("fehler") else None,     # A2112
-                      "wartet": entwurf_warten.stand(con, pid, e["id"])})
-    return {"entwuerfe": offen, "planer_laeuft": laufend}
-
-
-def entwurf_ja(con, pid, von, tid, eid=None):
-    """Ja zum Entwurf (A1940): legt Meilensteine und Pakete an – Lead oder Mensch (planer.uebernehmen prüft). eid (P462 (5)):
-    genau der Entwurf, den die Seite zeigte – ist inzwischen ein neuerer da, gilt das Ja nicht für ihn."""
-    from . import planer
-    if eid is not None:
-        neu = planer.letzter_entwurf(con, pid, int(tid))
-        if neu and neu["id"] != int(eid):
-            raise kern.AmwFehler("Inzwischen gibt es einen neueren Entwurf – bitte die Seite neu laden und ihn ansehen")
-    return planer.uebernehmen(con, pid, von, int(tid), eid=int(eid) if eid is not None else None)
-
-
-def neu_planen(con, pid, von, tid):
-    """Den Planer für die aktuelle Fassung noch einmal anstoßen (Lead, Co oder Mensch)."""
-    from . import planer, themen
-    if not darf_freigeben(con, pid, von):
-        raise kern.AmwFehler("Neu planen lassen Lead, Co-Entwickler oder der Mensch")
-    t = themen.finden(con, pid, int(tid))
-    s = themen.status(con, t)
-    if not s["fassung"]:
-        raise kern.AmwFehler(f"TH{t['id']} hat noch keinen Text")
-    return planer.anstossen(con, pid, t["id"], s["fassung"], von=von, erneut=True)
 
 
 def jetzt_starten(con, pid, von):

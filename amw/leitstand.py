@@ -14,7 +14,7 @@ log = logging.getLogger(__name__)
 
 
 def _bausteine():
-    from . import (leitstand_abschluss, leitstand_ccversion, leitstand_konzeptaenderung, leitstand_kosten, leitstand_plaetze,
+    from . import (leitstand_abschluss, leitstand_ccversion, leitstand_kosten, leitstand_plaetze,
                    leitstand_protokoll, leitstand_statuszeile, leitstand_sync, leitstand_warten)
     return (
         ("status", lambda con, pid: leitstand_statuszeile.statuszeile(con, pid)),                   # A2225
@@ -25,7 +25,6 @@ def _bausteine():
         ("warten", lambda con, pid: leitstand_warten.daten(con, pid)),                              # A2229
         ("plaetze", lambda con, pid: leitstand_plaetze.plaetze(con, pid)),                          # A2230
         ("abschluss", lambda con, pid: leitstand_abschluss.eintraege(con, pid, ABSCHLUSS)),         # A2231
-        ("konzept", lambda con, pid: leitstand_konzeptaenderung.daten(con, pid)),                   # A2232
         ("kosten", lambda con, pid: stand.teil(con, pid, "kosten", leitstand_kosten.kosten, "tag")),   # A2234; A2158: heute/Woche
     )
 

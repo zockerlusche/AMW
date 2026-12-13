@@ -2,13 +2,13 @@
 
 Eine Ergänzung oder Änderung an einer Karte – Thema, Meilenstein oder Paket – geht als Hinweis an den Planer (Ereignis
 plan_hinweis). „Überarbeiten lassen“ startet ihn wieder: Er bekommt seinen vorigen Entwurf und die offenen Hinweise, prüft sie
-und legt eine neue Fassung vor. Das geht beliebig oft; jede Fassung bleibt sichtbar (grobplan_entwurf bzw. thema_planentwurf),
+und legt eine neue Fassung vor. Das geht beliebig oft; jede Fassung bleibt sichtbar (grobplan_entwurf),
 und die Änderungen gegenüber der Fassung davor sind markiert (vergleich). Offen ist ein Hinweis, solange nach ihm noch kein
-neuer Entwurf desselben Plans kam. Gilt für den Grobplan über das ganze Konzept (plan „grob“) und den Plan je Thema (TH12);
-der Feinplan je Meilenstein (A2031) hängt sich mit seinem Plan-Schlüssel an dieselbe Stelle.
+neuer Entwurf desselben Plans kam. Gilt für den Grobplan über das ganze Konzept (plan „grob“); den Plan je Thema gibt es seit
+A2950 nicht mehr (alte Hinweise mit „TH12“ bleiben als Ereignis stehen).
 
-Ereignis (plan_ereignis, ohne Schemaänderung): plan_hinweis {"plan": "grob" | "TH12", "thema": 12 | null, "bezug": "TH3" |
-"M2" | "P4" | "A123" | null, "text"}. Der Verlauf (A2024) liest es.
+Ereignis (plan_ereignis, ohne Schemaänderung): plan_hinweis {"plan": "grob", "thema": null, "bezug": "TH3" | "M2" | "P4" | "A123" |
+null, "text"}. Der Verlauf (A2024) liest es.
 """
 import json
 import re
@@ -27,33 +27,25 @@ AUFTRAG = (
 
 
 def plan_schluessel(plan):
-    """„grob“ oder ein Thema (12, „TH12“) → („grob“, None) bzw. („TH12“, 12)."""
-    s = str(plan).strip()
-    if s.lower() == "grob":
+    """„grob“ → („grob“, None). Einen Plan je Thema gibt es seit A2950 nicht mehr."""
+    if str(plan).strip().lower() == "grob":
         return "grob", None
-    m = re.fullmatch(r"(?i)(?:TH)?(\d+)", s)
-    if not m:
-        raise kern.AmwFehler(f"Plan „{plan}“: grob oder TH<n>")
-    return f"TH{int(m.group(1))}", int(m.group(1))
+    raise kern.AmwFehler(f"Plan „{plan}“: nur grob – Pläne je Thema gibt es nicht mehr, Änderungen plant der Feinplaner je Meilenstein")
 
 
 def _letzter_entwurf_id(con, pid, plan):
-    from . import grobplan, planer
-    s, tid = plan_schluessel(plan)
-    if s == "grob":
-        e = grobplan.entwurf(con, pid)
-    else:
-        e = planer.letzter_entwurf(con, pid, tid)
+    from . import grobplan
+    plan_schluessel(plan)
+    e = grobplan.entwurf(con, pid)
     return e["id"] if e else None
 
 
 def hinweis(con, pid, von, plan, text, bezug=None):
     """Einen Hinweis zu einem Plan festhalten – der Mensch, der Lead oder der Co-Entwickler. bezug: die Karte (TH3, M2, P4,
     A123) oder None für den ganzen Plan. Rückgabe: Ereignis-Nummer."""
-    from . import themen
     if not (von == kern.ENTWICKLER or kern.ist_lead(con, pid, von) or kern.ist_co(con, pid, von)):
         raise kern.AmwFehler("Hinweise an den Planer geben der Mensch, der Lead und der Co-Entwickler")
-    s, tid = plan_schluessel(plan)
+    s, _ = plan_schluessel(plan)
     text = (text or "").strip()
     if not text:
         raise kern.AmwFehler("Text fehlt: was soll der Planer ergänzen oder ändern?")
@@ -64,13 +56,10 @@ def hinweis(con, pid, von, plan, text, bezug=None):
         if not _BEZUG.match(bezug):
             raise kern.AmwFehler(f"Karte „{bezug}“: TH3, M2, P4 oder A123")
     if _letzter_entwurf_id(con, pid, s) is None:
-        raise kern.AmwFehler(("Es gibt noch keinen Grobplan" if s == "grob" else f"TH{tid} hat noch keinen Planentwurf")
-                             + " – Hinweise gehen an einen vorliegenden Entwurf")
-    if tid is not None:
-        themen.finden(con, pid, tid)
+        raise kern.AmwFehler("Es gibt noch keinen Grobplan – Hinweise gehen an einen vorliegenden Entwurf")
     with db.schreiben(con):
         return db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=von, art=ART,
-                            text=json.dumps({"thema": tid, "plan": s, "bezug": bezug, "text": text}, ensure_ascii=False))
+                            text=json.dumps({"thema": None, "plan": s, "bezug": bezug, "text": text}, ensure_ascii=False))
 
 
 def alle(con, pid, plan):
@@ -92,28 +81,25 @@ def offene(con, pid, plan):
 
 def ueberarbeiten(con, pid, von, plan):
     """„Überarbeiten lassen“: den Planer mit den offenen Hinweisen neu starten. Rückgabe: Text."""
-    from . import grobplan, planer, themen
+    from . import grobplan
     if not (von == kern.ENTWICKLER or kern.ist_lead(con, pid, von) or kern.ist_co(con, pid, von)):
         raise kern.AmwFehler("Überarbeiten lassen dürfen der Mensch, der Lead und der Co-Entwickler")
-    s, tid = plan_schluessel(plan)
+    s, _ = plan_schluessel(plan)
     if not offene(con, pid, s):
         raise kern.AmwFehler("Keine offenen Hinweise – erst einen Hinweis geben (oder neu planen lassen)")
-    if s == "grob":
-        return grobplan.anstossen(con, pid, von=von)
-    st = themen.status(con, themen.finden(con, pid, tid))
-    return planer.anstossen(con, pid, tid, st["fassung"], von=von, erneut=True)
+    return grobplan.anstossen(con, pid, von=von)
 
 
 def dateien(con, pid, plan):
     """Für den Planer-Lauf: {"vorige.json", "hinweise.md"} – oder {} ohne offene Hinweise."""
-    from . import grobplan, planer
-    s, tid = plan_schluessel(plan)
+    from . import grobplan
+    s, _ = plan_schluessel(plan)
     h = offene(con, pid, s)
     if not h:
         return {}
-    e = grobplan.entwurf(con, pid) if s == "grob" else planer.letzter_entwurf(con, pid, tid)
+    e = grobplan.entwurf(con, pid)
     vorher = (e or {}).get("entwurf") or {}
-    md = [f"# Hinweise zum Plan ({'Grobplan' if s == 'grob' else s}), zur Fassung {(e or {}).get('fassung')}", ""]
+    md = [f"# Hinweise zum Plan (Grobplan), zur Fassung {(e or {}).get('fassung')}", ""]
     for x in h:
         md.append(f"- {x['von']}" + (f" zu {x['bezug']}" if x["bezug"] else " zum ganzen Plan") + f": {x['text']}")
     funde = (e or {}).get("fehler")
