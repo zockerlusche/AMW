@@ -1,27 +1,26 @@
-"""Schritt 2 Grobplanung nach TH200 E – die Daten der Seite (A2936), ohne Anzeige.
+"""Schritt 2 Grobplanung nach TH200 E (Fassung 9: „schlicht wie Schritt 1“, Marcel 13.12. 15:34–15:38) – die Daten der Seite
+(A2936), ohne Anzeige. Nur lesend.
 
-daten(con, pid) liefert, was die Liste und das Seitenfenster zeigen:
-- stand: "vorschlag" (jüngste Fassung wartet auf das Ja) · "laeuft" (der Planer schreibt eine Fassung) · "fehler" (die jüngste Fassung
-  passte nicht zum Schema) · "angenommen" (nach dem Ja ist der Schritt leer, E4 – nur noch das Delta, E5) · "leer" (noch kein Grobplan).
-- aenderungen: Block „Änderungen“ oben, eine Karte je geändertem Thema (aenderungen_karten, A2933).
-- vorschlag (nur bei stand "vorschlag"):
-  kopf {"fassung", "zeit_utc", "themen", "meilensteine", "ohne"} – „Vorschlag · t Themen → m Meilensteine“;
-  themen [{"id", "name", "fassung", "meilensteine": [{"schluessel", "siehe_oben"}], "ohne", "abdeckung"}] – Thema vorne, Meilensteine
-    darunter, ab dem 2. Mal „(siehe oben)“, ohne Meilenstein rot (mit dem Grund aus einem Befund „abdeckung“, falls genannt);
-  meilensteine {schluessel: alle Felder aus E3 + "platz" (Reihenfolge-Nummer, E6) + "neu" / "geaendert" gegenüber der vorigen Fassung};
-  entfallen [Titel] – Meilensteine der vorigen Fassung, die es nicht mehr gibt;
-  funde {"befunde": [...], "fragen": [{"nr", "frage", "empfehlung", "themen", "beantwortet"}]} – „Was der Planer gefunden hat“;
-    die Fragen selbst zählen nur im Menü „Fragen“ (C5);
-  grund, modell, usd, fassungen (Verlauf), hinweise (offene Hinweise an den Planer);
-  knoepfe {"uebernehmen": {"weg", "fassung", "geht", "fehlt"}, "ueberarbeiten": {"weg"}} – gesperrt nur bei offenen Fragen
-    („erst n Fragen unter Fragen beantworten“, TL #48355: Plan übernehmen ersetzt das „passt“ je Meilenstein); die vorhandenen Wege
-    (/api/projektweg/grob-freigeben → grobplan.annehmen, /api/projektweg/ueberarbeiten → planhinweis), nichts Neues.
-Nur lesend."""
+daten(con, pid):
+- stand: "vorschlag" (jüngste Fassung wartet auf „Meilensteine anlegen“) · "laeuft" (der Planer schreibt eine Fassung) · "fehler" (die
+  jüngste Fassung passte nicht zum Schema) · "angenommen" (die Meilensteine sind angelegt – der Schritt zeigt nur noch das Delta, E4/E5)
+  · "leer" (noch kein Grobplan).
+- kopf {"fassung", "themen", "meilensteine"} – „2 Grobplanung · n Themen → m Meilensteine“ (nur beim Vorschlag).
+- themen: eine Liste, Thema vorne, darunter seine Meilensteine mit Reihenfolge-Zahl, „nach M…“, Aufwand und Kosten, ab dem 2. Mal
+  „(siehe oben)“. Ein geändertes Thema trägt in seiner Zeile "aenderung" {"fassung", "betroffen_durch"} (aenderungen_karten, A2933);
+  seine betroffenen Meilensteine stehen darunter, markiert mit dem Stand – kein eigener Block „Änderungen“. Nach dem Anlegen stehen
+  nur noch geänderte Themen da.
+- meilensteine {schluessel: alle Felder aus E3, Reihenfolge-Zahl, "neu"/"geaendert" gegenüber der vorigen Fassung} – fürs
+  Seitenfenster; dazu begruendung (die des Planers) und fassung.
+- zurueckgestellt, verworfen: die Meilensteine dieser Stände (unten eingeklappt).
+- knoepfe: "anlegen" (gesperrt mit kurzem Grund, solange Fragen des Planers offen sind – TL #48355: kein „passt“ je Meilenstein)
+  und "ueberarbeiten" – die vorhandenen Wege grobplan.annehmen und planhinweis.
+Nicht (TH200 E9): „Was der Planer gefunden hat“, rotes Thema ohne Meilenstein, Fragen-Zeile – Fragen zählen nur im Menü „Fragen“."""
 from . import aenderungen_karten, grobplan, planhinweis
 
-WEG_UEBERNEHMEN = "/api/projektweg/grob-freigeben"
+WEG_ANLEGEN = "/api/projektweg/grob-freigeben"
 WEG_UEBERARBEITEN = "/api/projektweg/ueberarbeiten"
-FELDER = ("titel", "ziel", "fertig_wenn", "endet_mit", "themen", "nach", "gleichzeitig", "aufwand", "tage", "usd")
+FELDER = ("titel", "ziel", "fertig_wenn", "endet_mit", "nach", "gleichzeitig", "aufwand", "tage", "usd")
 
 
 def _tid(x):
@@ -41,12 +40,8 @@ def _vorige(con, pid, e):
     return vor
 
 
-def _vergleich(d, vorige):
-    return planhinweis.vergleich(vorige, d)["meilensteine"] if vorige else {"neu": [], "geaendert": [], "entfallen": []}
-
-
 def _meilensteine(d, vorige):
-    v = _vergleich(d, vorige)
+    v = planhinweis.vergleich(vorige, d)["meilensteine"] if vorige else {"neu": [], "geaendert": []}
     geaendert = dict(v["geaendert"])
     try:
         reihe = [m["schluessel"] for m in grobplan.reihenfolge(d)]
@@ -62,54 +57,60 @@ def _meilensteine(d, vorige):
     return aus
 
 
-def _themen(con, pid, e, ms, befunde):
+def _aenderung(k):
+    return {"fassung": k["fassung"], "betroffen_durch": k["betroffen_durch"]}
+
+
+def _betroffene(k):
+    return [{"bogen": m["bogen"], "nr": m["nr"], "titel": m["titel"], "stand": m["stand"], "stand_text": m["stand_text"]}
+            for m in k["meilensteine"]]
+
+
+def _zeilen_vorschlag(con, pid, e, ms, karten):
     stand = {int(k): v for k, v in (e.get("themen") or {}).items()}
     namen = {r["id"]: r["name"] for r in con.execute("SELECT id, name FROM thema WHERE projekt_id = ?", (pid,))}
-    abdeckung = {}
-    for b in befunde:
-        if b.get("art") == "abdeckung":
-            for t in b.get("themen") or []:
-                abdeckung.setdefault(_tid(t), b.get("text"))
     gesehen, aus = set(), []
     for tid in sorted(stand):
         zeilen = []
-        for m in ms.values():
+        for m in sorted(ms.values(), key=lambda x: x["platz"] or 0):
             if tid in m["themen"]:
-                zeilen.append({"schluessel": m["schluessel"], "siehe_oben": m["schluessel"] in gesehen})
+                zeilen.append({"schluessel": m["schluessel"], "titel": m["titel"], "platz": m["platz"], "nach": m["nach"],
+                               "aufwand": m["aufwand"], "usd": m["usd"], "siehe_oben": m["schluessel"] in gesehen})
                 gesehen.add(m["schluessel"])
+        k = karten.get(tid)
         aus.append({"id": tid, "name": namen.get(tid, f"TH{tid}"), "fassung": stand[tid], "meilensteine": zeilen,
-                    "ohne": not zeilen, "abdeckung": abdeckung.get(tid) if not zeilen else None})
+                    "aenderung": _aenderung(k) if k else None, "betroffen": _betroffene(k) if k else []})
     return aus
 
 
-def vorschlag(con, pid, e):
+def _boegen(con, pid, status):
+    return [{"bogen": r["id"], "nr": r["nr"], "titel": r["titel"]}
+            for r in con.execute("SELECT id, nr, titel FROM bogen WHERE projekt_id = ? AND status = ? ORDER BY nr, id", (pid, status))]
+
+
+def vorschlag(con, pid, e, karten):
     d = e["entwurf"]
-    vorige = _vorige(con, pid, e)
-    ms = _meilensteine(d, vorige)
-    befunde = [{"art": b.get("art"), "themen": [_tid(t) for t in b.get("themen") or []], "text": b.get("text"), "vorschlag": b.get("vorschlag")}
-               for b in d.get("befunde") or []]
-    themen = _themen(con, pid, e, ms, befunde)
+    ms = _meilensteine(d, _vorige(con, pid, e))
+    themen = _zeilen_vorschlag(con, pid, e, ms, karten)
     antworten = (grobplan.durchsprache(con, pid).get(e.get("fassung")) or {}).get("antworten") or {}
-    fragen = [{"nr": i, "frage": q.get("frage"), "empfehlung": q.get("empfehlung"), "themen": [_tid(t) for t in q.get("themen") or []],
-               "beantwortet": str(i) in antworten} for i, q in enumerate(d.get("fragen") or [])]
-    offen = sum(1 for q in fragen if not q["beantwortet"])         # TL #48355 (A): nur offene Fragen sperren, kein „passt“ je Meilenstein
-    fehlt = [f"erst {offen} Frage{'' if offen == 1 else 'n'} unter „Fragen“ beantworten"] if offen else []
-    return {"kopf": {"fassung": e.get("fassung"), "zeit_utc": e["zeit_utc"], "themen": len(themen), "meilensteine": len(ms),
-                     "ohne": sum(1 for t in themen if t["ohne"])},
-            "themen": themen, "meilensteine": ms, "entfallen": _vergleich(d, vorige)["entfallen"], "funde": {"befunde": befunde, "fragen": fragen}, "grund": d.get("grund"),
-            "modell": e.get("modell"), "usd": e.get("usd"),
-            "fassungen": [{k: f.get(k) for k in ("fassung", "zeit_utc", "modell", "usd", "fehler")} for f in grobplan.fassungen(con, pid)
-                          if not f.get("laeuft")],
+    offen = sum(1 for i in range(len(d.get("fragen") or [])) if str(i) not in antworten)
+    grund = f"erst {offen} Frage{'' if offen == 1 else 'n'} unter „Fragen“ beantworten" if offen else None
+    return {"kopf": {"fassung": e.get("fassung"), "themen": len(themen), "meilensteine": len(ms)}, "themen": themen,
+            "meilensteine": ms, "begruendung": d.get("grund"), "fassung": {"nr": e.get("fassung"), "zeit_utc": e["zeit_utc"],
+                                                                           "modell": e.get("modell"), "usd": e.get("usd")},
             "hinweise": planhinweis.offene(con, pid, "grob"),
-            "knoepfe": {"uebernehmen": {"weg": WEG_UEBERNEHMEN, "fassung": e.get("fassung"), "geht": not fehlt, "fehlt": fehlt},
+            "knoepfe": {"anlegen": {"weg": WEG_ANLEGEN, "fassung": e.get("fassung"), "geht": not offen, "grund": grund},
                         "ueberarbeiten": {"weg": WEG_UEBERARBEITEN}}}
 
 
 def daten(con, pid):
-    aus = {"stand": "leer", "aenderungen": aenderungen_karten.karten(con, pid), "vorschlag": None, "fehler": None,
-           "laeuft": bool(grobplan.laeuft(con, pid))}
+    karten = {k["thema"]: k for k in aenderungen_karten.karten(con, pid)}
+    aus = {"stand": "leer", "vorschlag": None, "fehler": None, "laeuft": bool(grobplan.laeuft(con, pid)), "themen": [],
+           "zurueckgestellt": _boegen(con, pid, "zurueckgestellt"), "verworfen": _boegen(con, pid, "verworfen")}
     if grobplan.angenommen(con, pid):
         aus["stand"] = "angenommen"
+        aus["themen"] = [{"id": k["thema"], "name": k["name"], "fassung": k["fassung"], "meilensteine": [],
+                          "aenderung": _aenderung(k), "betroffen": _betroffene(k)} for k in karten.values()]   # nur das Delta (E5)
         return aus
     e = grobplan.entwurf(con, pid)
     if aus["laeuft"]:
@@ -117,5 +118,6 @@ def daten(con, pid):
     elif e and not e.get("entwurf"):
         aus.update(stand="fehler", fehler={"fassung": e.get("fassung"), "funde": e.get("fehler") or []})
     elif e:
-        aus.update(stand="vorschlag", vorschlag=vorschlag(con, pid, e))
+        v = vorschlag(con, pid, e, karten)
+        aus.update(stand="vorschlag", vorschlag=v, themen=v["themen"])
     return aus
