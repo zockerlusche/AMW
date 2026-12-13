@@ -20,6 +20,12 @@ teilt die Lauf-Schlange beim Einlass; der Zeitplan rechnet in Paketen, nicht in 
 Zeilen für den Ablauf: Pakete mit gleicher geplanter Startminute bilden eine Zeile („zeilen“, nach Start geordnet; Pakete, die auf
 einen Menschen oder eine Pause ohne Ende warten, in einer letzten Zeile ohne Zeit). Jedes Paket trägt seine „stufe“: die Nummer
 seiner Zeile ab 1 – Laufendes Stufe 0 (es steht in keiner Zeile).
+
+A2956 (Marcels Hinweis 13.12., KR28): Pakete aus einem nicht gestarteten Meilenstein (Status geplant oder zurückgestellt) tragen
+„nicht_gestartet“ – die Ablauf-Reihe (ablauf_api.ansicht) zeigt sie mit diesem Zustand und ohne Uhrzeit; die Rechnung hier bleibt.
+Aufgaben ohne Agentenarbeit (Aufgabenart „Erledigung“, gelesen wie kern.merkmale – das neueste Ereignis) tragen gruppe
+„ohne_agentenarbeit“ und belegen weder Agent noch Platz noch eine Sperre (nur ihre Vorgänger begrenzen sie); die Ablauf-Reihe zeigt sie
+ohne Zeiten in einer eigenen Gruppe. Verteilen und Disponent bleiben, wie sie sind.
 """
 import datetime
 
@@ -27,6 +33,9 @@ from . import db
 
 UTC = datetime.timezone.utc
 PAUSE = "Pause"                                         # wartet_auf während einer Pause ohne Ende (A2138)
+NICHT_GESTARTET = "nicht_gestartet"                     # A2956: Zustand in der Ablauf-Reihe – Paket aus einem nicht gestarteten Meilenstein
+OHNE_ARBEIT = "ohne_agentenarbeit"                      # A2956: gruppe einer Aufgabe ohne Agentenarbeit (Aufgabenart „Erledigung“)
+BOGEN_NICHT_GESTARTET = ("geplant", "zurueckgestellt")
 
 
 def _iso(t):
@@ -72,8 +81,9 @@ def pause_lage(con, pid):
 
 def berechnen(con, pid, jetzt=None):
     """{"jetzt", "plaetze", "pakete": [{aid, titel, agent, art, ressource, zustand, platz, start_utc, ende_utc, dauer_min, plus_min,
-    gleichzeitig, nach, hinweis, wartet_auf}]} – wartet_auf: Name des Menschen (A2096, Prüfpunkt) oder „Pause“ (A2138, ohne Ende), die Zeit ist dann unbekannt – in der Reihenfolge von reihenfolge.berechnen."""
-    from . import arbeitspaket, planung, platz, reihenfolge
+    gleichzeitig, nach, hinweis, wartet_auf, gruppe, nicht_gestartet}]} – A2956: gruppe „ohne_agentenarbeit“ oder None, nicht_gestartet
+    True für ein nicht laufendes Paket aus einem nicht gestarteten Meilenstein; wartet_auf: Name des Menschen (A2096, Prüfpunkt) oder „Pause“ (A2138, ohne Ende), die Zeit ist dann unbekannt – in der Reihenfolge von reihenfolge.berechnen."""
+    from . import arbeitspaket, kern, planung, platz, reihenfolge
     jetzt = jetzt or datetime.datetime.now(UTC)
     reihe = reihenfolge.berechnen(con, pid)
     offen = {z["aid"] for z in reihe}
@@ -82,9 +92,11 @@ def berechnen(con, pid, jetzt=None):
     agenten = {}                                        # Agent → frei ab
     ende = {}                                           # aid → geplantes Ende
     vor = {z["aid"]: [v for v in planung.vorgaenger(con, z["aid"]) if v in offen] for z in reihe}
-    zeilen = {r["id"]: r for r in con.execute(
-        f"SELECT id, agent, begonnen_utc FROM aufgabe WHERE id IN ({','.join('?' * len(offen)) or 'NULL'})", tuple(offen))}
-    from . import kern, zwischenpruefung                # A2096: hinter einem Prüfpunkt ist die Zeit unbekannt – frühestens, und „wartet auf <Name>“
+    zeilen = {r["id"]: r for r in con.execute(           # A2956: Meilenstein-Status und Aufgabenart (das neueste Ereignis, wie kern.merkmale)
+        "SELECT a.id, a.agent, a.begonnen_utc, b.status AS b_status, (SELECT e.text FROM plan_ereignis e WHERE e.aufgabe_id = a.id"
+        " AND e.art = ? ORDER BY e.id DESC LIMIT 1) AS aufgabe_art FROM aufgabe a LEFT JOIN bogen b ON b.id = a.bogen_id"
+        f" WHERE a.id IN ({','.join('?' * len(offen)) or 'NULL'})", (kern.ART_AUFGABE, *offen))}
+    from . import zwischenpruefung              # A2096: hinter einem Prüfpunkt ist die Zeit unbekannt – frühestens, und „wartet auf <Name>“
     hinter, mensch = zwischenpruefung.dahinter(con, pid), None
     pakete_pp = {p["paket"]: zwischenpruefung.zustand(con, p["paket"]) for p in zwischenpruefung.offene(con, pid)}
     if hinter or pakete_pp:
@@ -103,19 +115,25 @@ def berechnen(con, pid, jetzt=None):
         res = _ressource(a, art)
         nie, gemeinsam = _merkmale(felder)
         dauer = datetime.timedelta(hours=z["dauer_h"])
+        gruppe = OHNE_ARBEIT if a["aufgabe_art"] == kern.ERLEDIGUNG else None
+        zustand = z["zustand"]
+        frei = gruppe is not None                       # A2956: ohne Agentenarbeit – belegt weder Agent noch Platz noch Sperre
         hinweis, plus, platz_nr = None, 0, None
         if res == "headless" and headless:
-            platz_nr = min(range(len(headless)), key=lambda k: headless[k])   # der Platz, der zuerst frei wird
+            platz_nr = None if frei else min(range(len(headless)), key=lambda k: headless[k])   # der Platz, der zuerst frei wird
         elif res == "headless":
             hinweis = "kein Platz"
         elif not res:
             hinweis = "ohne Agent"
-        if z["zustand"] == "laeuft":
+        if zustand == "laeuft":
             start = _zeit(a["begonnen_utc"]) or jetzt
             schluss = start + dauer
             if schluss < jetzt:                          # dauert länger als geplant: endet „jetzt“, +n min
                 plus = int((jetzt - schluss).total_seconds() // 60)
                 schluss = jetzt
+        elif frei:                                       # A2956: nur die Vorgänger begrenzen
+            start = max([ab] + [ende[v] for v in vor[aid] if v in ende])
+            schluss = start + dauer
         else:
             start = max([ab] + [ende[v] for v in vor[aid] if v in ende]
                         + [ende[b] for b, b_nie, b_res in gesperrt if _sperrt(aid, nie, gemeinsam, b, b_nie, b_res)])   # A2558
@@ -124,20 +142,24 @@ def berechnen(con, pid, jetzt=None):
             elif res and res != "headless":
                 start = max(start, agenten.get(res, jetzt))
             schluss = start + dauer
-        if platz_nr is not None:
+        if frei:
+            pass
+        elif platz_nr is not None:
             headless[platz_nr] = schluss
         elif res and res != "headless":
             agenten[res] = max(agenten.get(res, jetzt), schluss)
         ende[aid] = schluss
         erledigt.add(aid)
-        gesperrt.append((aid, nie, gemeinsam))
+        if not frei:
+            gesperrt.append((aid, nie, gemeinsam))
         wartet_auf = mensch if aid in hinter or pakete_pp.get(aid) == "wartet_mensch" else None
-        if wartet_auf is None and pause_an and pause_ende is None and z["zustand"] != "laeuft":
+        if wartet_auf is None and pause_an and pause_ende is None and zustand != "laeuft":
             wartet_auf = PAUSE
         aus.append({"aid": aid, "titel": z["titel"], "agent": z["agent"], "art": "headless" if art == "p" else "fenster",
-                    "ressource": res, "zustand": z["zustand"], "platz": z["platz"], "start_utc": _iso(start), "ende_utc": _iso(schluss),
+                    "ressource": res, "zustand": zustand, "platz": z["platz"], "start_utc": _iso(start), "ende_utc": _iso(schluss),
                     "dauer_min": int(round(z["dauer_h"] * 60)), "plus_min": plus, "nach": vor[aid], "hinweis": hinweis,
-                    "wartet_auf": wartet_auf})
+                    "wartet_auf": wartet_auf, "gruppe": gruppe,
+                    "nicht_gestartet": zustand != "laeuft" and a["b_status"] in BOGEN_NICHT_GESTARTET})   # A2956
     je_start = {}
     for x in aus:
         if x["zustand"] != "laeuft":

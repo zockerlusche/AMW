@@ -365,14 +365,31 @@ class Ordnung(Grund):
         self.assertIsNone(reihenfolge.ordnung(self.con, self.pid))
         self.assertEqual(self.meldungen(), [])
 
-    def test_neue_abhaengigkeit_zeigt_die_pruefung_rot(self):
+    def test_neue_abhaengigkeit_ordnet_die_ansicht_um(self):
+        """A2956 (Marcels Hinweis 13.12., KR28): die AMW löst den Konflikt selbst – die von Hand gespeicherte Ordnung (B vor A) verletzt
+        die neue Abhängigkeit; die Ansicht ordnet um, die Prüfung meldet dafür nichts mehr."""
         a, b = self.paket("A", groesse="L"), self.paket("B")
         self.schieben(b)
         planung.abhaengigkeit_setzen(self.con, self.pid, "TL", b, [a])
+        o = reihenfolge.ordnung(self.con, self.pid)
+        assert o is not None
+        self.assertEqual([x for z in o["zeilen"] for x in z], [b, a])                               # gespeichert bleibt, was gespeichert ist
         d = ablauf_api.ansicht(self.con, self.pid)
-        bef = ablauf_api.pruefen([[c["aid"] for c in z] for z in d["offen"]], {c["aid"]: c for z in d["offen"] for c in z}, 1)
-        self.assertEqual(bef, {b: [["vor", {"a": a}]]})
-        self.assertEqual(self.geht(a)["frueher"]["mit"], b)                                         # zurückschieben geht
+        zeilen = [[c["aid"] for c in z] for z in d["offen"]]
+        self.assertEqual(zeilen, [[a], [b]])
+        self.assertEqual(ablauf_api.pruefen(zeilen, {c["aid"]: c for z in d["offen"] for c in z}, 1), {})
+        self.assertEqual(d["konflikte"], [])
+
+    def test_was_sich_nicht_loesen_laesst_steht_mit_grund_in_den_daten(self):
+        """A2956: ein Kreis von Abhängigkeiten (z. B. aus einer alten Sicherung) lässt sich nicht auflösen – welcher und warum."""
+        a, b = self.paket("A"), self.paket("B", agent="CC2")
+        with db.schreiben(self.con):
+            self.con.execute("INSERT INTO abhaengigkeit (vor, nach, art) VALUES (?, ?, 'FS'), (?, ?, 'FS')", (a, b, b, a))
+        d = ablauf_api.ansicht(self.con, self.pid)
+        self.assertEqual(len(d["konflikte"]), 1, d["konflikte"])
+        k = d["konflikte"][0]
+        anderer = b if k["aid"] == a else a
+        self.assertEqual((k["code"], k["werte"], k["grund"]), ("vor", {"a": anderer}, f"wartet auf A{anderer} – steht nicht davor"))
 
     def test_alte_paare_wirken_nicht(self):
         a, b = self.paket("A", groesse="L"), self.paket("B")

@@ -12,6 +12,12 @@ Dazu der Kopf: Agenten, Headless-Plätze, freie Kerne, Läufe anderer Projekte.
 Nur Rechnung aus Daten, die es schon gibt (zeitplan, reihenfolge, release, pruefung, lauf). A2568: Haltepunkte (haltepunkte_der_ansicht,
 haltepunkt). A2565: Ordnen – Prüfung (pruefen), Speichern und Verwerfen der Ordnung (Ereignis ablauf_ordnung, reihenfolge.ordnung);
 mit einer gespeicherten Ordnung zeigt „offen“ deren Zeilen. A2892: Haltepunkte und Verwerfen auch per Befehl (amw ablauf …, befehl_recht).
+A2956 (Marcels Hinweis 13.12., KR28): Konflikte in „offen“ löst die AMW selbst (aufloesen) – Abhängigkeit, gemeinsamer Bereich,
+derselbe Agent in einer Zeile, zu viele Headless, „nie gleichzeitig“, gleiche Ressource: sie ordnet um oder legt Pakete in eigene
+Zeilen dahinter, auch in einer von Hand gespeicherten Ordnung. Was sich nicht lösen lässt (z. B. ein Kreis von Abhängigkeiten), steht in
+„konflikte“ mit welcher und warum. Pakete aus nicht gestarteten Meilensteinen stehen mit Zustand „nicht_gestartet“ ohne Uhrzeit hinter
+den Zeilen mit Zeit; Aufgaben ohne Agentenarbeit (Aufgabenart „Erledigung“) stehen nicht in „offen“, sondern in der eigenen Gruppe
+„ohne_agentenarbeit“ ohne Zeiten.
 """
 import json
 import re
@@ -144,26 +150,38 @@ def _kopf(con, pid, plan):
 
 
 def ansicht(con, pid, jetzt=None):
-    """{"jetzt", "kopf", "gelaufen": [Zeile], "laeuft": [Chip], "offen": [[Chip]]} – siehe Modul-Text."""
+    """{"jetzt", "kopf", "gelaufen": [Zeile], "laeuft": [Chip], "offen": [[Chip]], "ohne_agentenarbeit": [Chip],
+    "konflikte": [{"aid", "code", "werte", "grund"}], "haltepunkte", "ordnung"} – siehe Modul-Text."""
     from . import zeitplan
     plan = zeitplan.berechnen(con, pid, jetzt=jetzt)
     weg = _auf_dem_weg(con, pid)
-    laufend = [x for x in plan["pakete"] if x["zustand"] == "laeuft" or x["aid"] in weg]
-    ids_l = [x["aid"] for x in laufend] + [i for i in weg if i not in {x["aid"] for x in laufend}]
-    offen = [x for x in plan["pakete"] if x["aid"] not in ids_l]
-    a = _aufgaben(con, ids_l + [x["aid"] for x in offen])
+    ohne = [x["aid"] for x in plan["pakete"] if x.get("gruppe") == zeitplan.OHNE_ARBEIT]   # A2956: eigene Gruppe, ohne Zeiten
+    laufend = [x for x in plan["pakete"] if (x["zustand"] == "laeuft" or x["aid"] in weg) and x["aid"] not in ohne]
+    ids_l = [x["aid"] for x in laufend] + [i for i in weg if i not in {x["aid"] for x in laufend} and i not in ohne]
+    offen = [x for x in plan["pakete"] if x["aid"] not in ids_l and x["aid"] not in ohne]
+    a = _aufgaben(con, ids_l + [x["aid"] for x in offen] + ohne)
     stufe = _stufen(con, ids_l)
     zeit = {x["aid"]: x for x in plan["pakete"]}
 
     def chip(aid, **mehr):
         z = zeit.get(aid) or {}
+        if aid in ohne:                             # A2956: ohne Agentenarbeit – keine Zeiten
+            z = {k: v for k, v in z.items() if k not in ("start_utc", "ende_utc", "dauer_min", "wartet_auf")}
+        elif z.get("nicht_gestartet"):              # A2956: nicht gestarteter Meilenstein – Zustand „nicht gestartet“, keine Uhrzeit
+            z = {k: v for k, v in z.items() if k not in ("start_utc", "ende_utc", "wartet_auf")}
+            z["zustand"] = zeitplan.NICHT_GESTARTET
         return _chip(aid, a.get(aid), start_utc=z.get("start_utc"), ende_utc=z.get("ende_utc"), dauer_min=z.get("dauer_min"),
                      nach=z.get("nach") or [], wartet_auf=z.get("wartet_auf"), hinweis=z.get("hinweis"),
-                     art=z.get("art") or "fenster", **_pruefmerkmale(a.get(aid)), **mehr)
+                     art=z.get("art") or "fenster", zustand=z.get("zustand"), **_pruefmerkmale(a.get(aid)), **mehr)
+
+    def folge(x):                                   # A2956: erst mit Zeit, dann wartet auf …, dann nicht gestartet (ohne Uhrzeit)
+        if x.get("nicht_gestartet"):
+            return 2, "-"
+        return (1, "?") if x.get("wartet_auf") else (0, (x["start_utc"] or "")[:16])
 
     zeilen, je = [], {}
-    for x in sorted(offen, key=lambda x: (x["start_utc"] or "", x["platz"])):
-        schluessel = "?" if x.get("wartet_auf") else (x["start_utc"] or "")[:16]
+    for x in sorted(offen, key=lambda x: (folge(x), x["platz"] if x.get("nicht_gestartet") else 0, x["start_utc"] or "", x["platz"])):
+        schluessel = folge(x)
         if schluessel not in je:
             je[schluessel] = []
             zeilen.append(je[schluessel])
@@ -171,8 +189,11 @@ def ansicht(con, pid, jetzt=None):
     ordn = reihenfolge.ordnung(con, pid)
     if ordn:
         zeilen = _mit_ordnung(con, pid, ordn, zeilen, chip)
+    zeilen, rest = aufloesen(zeilen, plan.get("plaetze", 0))
     return {"jetzt": plan["jetzt"], "kopf": _kopf(con, pid, plan), "gelaufen": gelaufen(con, pid),
             "laeuft": [chip(i, stufe=stufe.get(i, "programmiert")) for i in ids_l], "offen": zeilen,
+            "ohne_agentenarbeit": [chip(i) for i in ohne],
+            "konflikte": [{"aid": x, "code": g[0], "werte": g[1], "grund": grund_text(g)} for x, gs in rest.items() for g in gs],
             "haltepunkte": haltepunkte_der_ansicht(con, pid),
             "ordnung": {"von": ordn["von"], "zeit_utc": ordn["zeit_utc"]} if ordn else None}
 
@@ -202,6 +223,7 @@ def _mit_ordnung(con, pid, ordn, zeilen, chip):
 # --- A2565 (TH180 Teil 2 Nr. 5–7, Mockup D2813): Ordnen – Prüfung, Speichern, Verwerfen ------------------------------------------
 # Dieselbe Prüfung rechnet die Seite live (alfPruefen in 20-ablauf.js, gleiche Codes – der Test vergleicht beide). Ein Grund ist
 # [Code, Werte]; die Seite macht daraus Text in der Sprache des Nutzers, grund_text den deutschen für Meldungen des Dienstes.
+# A2956: pruefen bewertet nur noch Entwürfe (Ziehen, Speichern, Schieben); die Zeilen der Ansicht löst aufloesen vorher auf.
 
 GRUND_TEXT = {"agent": "{x} hat in dieser Zeile schon ein Paket", "headless": "mehr als {n} Headless in dieser Zeile",
               "bereich": "Bereich „{x}“ auch in A{a}", "nie": "nie gleichzeitig mit A{a}", "ressource": "gleiche Ressource „{x}“ wie A{a}",
@@ -280,6 +302,62 @@ def pruefen(zeilen, chips, plaetze, hinweise=None):
                 if kleiner:
                     hinweise[a] = [["vor_m", {"n": min(kleiner)}]]
     return bef
+
+
+def _passt(c, zeile, grenze):
+    """A2956: Darf Chip c in diese Zeile, ohne dass pruefen dort rot wird (Agent, Headless, Bereich, nie gleichzeitig, Ressource)?"""
+    wer = lambda x: "headless" if x.get("art") == "headless" else x.get("agent")
+    w = wer(c)
+    if w == "headless" and sum(1 for b in zeile if wer(b) == "headless") >= grenze:
+        return False
+    if w and w != "headless" and any(wer(b) == w for b in zeile):
+        return False
+    r = (c.get("ressource") or "").strip().casefold()
+    for b in zeile:
+        if gemeinsam(c.get("bereiche") or [], b.get("bereiche") or []):
+            return False
+        if b["aid"] in (c.get("nie") or []) or c["aid"] in (b.get("nie") or []):
+            return False
+        if r and r == (b.get("ressource") or "").strip().casefold():
+            return False
+    return True
+
+
+def _danach(c, vorher):
+    """A2956: ein Chip mit Zeit beginnt nicht vor dem Ende der Chips, mit denen er nicht in einer Zeile stehen darf (Ende rückt mit)."""
+    from . import zeitplan
+    start, ende = zeitplan._zeit(c.get("start_utc")), zeitplan._zeit(c.get("ende_utc"))
+    enden = [t for t in (zeitplan._zeit(b.get("ende_utc")) for b in vorher) if t]
+    if not start or not enden or max(enden) <= start:
+        return
+    c["start_utc"] = zeitplan._iso(max(enden))
+    if ende:
+        c["ende_utc"] = zeitplan._iso(ende + (max(enden) - start))
+
+
+def aufloesen(zeilen, plaetze):
+    """A2956 (Marcels Hinweis 13.12.): die Zeilen der Zone „offen“ ([[Chip]]) ohne Konflikte – (neue Zeilen, Rest {aid: [[Code, Werte]]}).
+    Die Folge bleibt, wie sie war; ein Paket, dessen Vorgänger aus der Zone noch nicht steht, rückt hinter ihn (umordnen). Jedes Paket kommt
+    in die erste Zeile ab dem Anfang seiner alten Zeile und hinter seinen Vorgängern, in der es keinen Konflikt gibt – sonst in eine neue
+    Zeile dahinter (nacheinander). Eine alte Zeile beginnt hinter allem, was schon steht. Der Rest ist, was pruefen danach noch meldet
+    (z. B. ein Kreis von Abhängigkeiten)."""
+    grenze = max(int(plaetze or 0), 1)
+    da = {c["aid"] for z in zeilen for c in z}
+    warte = [(i, c) for i, z in enumerate(zeilen) for c in z]
+    neu, wo, anfang = [], {}, {}
+    while warte:
+        k = next((k for k, (_, c) in enumerate(warte) if all(v in wo or v not in da for v in c.get("nach") or [])), 0)
+        i, c = warte.pop(k)                          # k = 0 ohne Kandidat: ein Kreis – bleibt als Rest
+        anfang.setdefault(i, len(neu))
+        r = max([anfang[i]] + [wo[v] + 1 for v in c.get("nach") or [] if v in wo])
+        while r < len(neu) and not _passt(c, neu[r], grenze):
+            r += 1
+        if r == len(neu):
+            neu.append([])
+        _danach(c, [b for z in neu[:r] for b in z if not _passt(c, [b], grenze)])
+        neu[r].append(c)
+        wo[c["aid"]] = r
+    return neu, pruefen([[c["aid"] for c in z] for z in neu], {c["aid"]: c for z in neu for c in z}, plaetze)
 
 
 def grund_text(grund):
