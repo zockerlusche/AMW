@@ -10,6 +10,9 @@ Regeln:
   kette               eine Kette aus "nach" mit mehr als KETTE_MAX Gliedern, in der zwei aufeinanderfolgende Glieder keine
                       gemeinsame Datei haben – ein Glied, das das Ergebnis des anderen braucht, teilt fast immer eine Datei
   kleinprobe          ein eigenes Kleinprobe- oder Vorführungs-Paket (Fassung 10: Haltepunkte im Bau-Paket, keine Pakete)
+  bereich             (A2965) ein Bereich gegen den Projektordner: sein Ordner fehlt → Befund; eine neue Datei in einem vorhandenen
+                      Ordner nur, wenn der Auftrag sie ausdrücklich als neu nennt – sonst Befund mit den ähnlichsten vorhandenen
+                      Dateien im Ordner (gleicher Wortstamm). Ohne eingetragenen Projektordner entfällt die Regel.
 Regel 3 aus TH164 (Prognose gegen die Summe der Paketdauern) entfällt (Lead #37172 → A): die Prognose rechnet in Kalendertagen,
 die Paketdauern in Agentenstunden – ein Vergleich wäre geraten. Unnötiges Warten fängt die Regel kette ab; die längste Kette
 steht als Information in der Summe (anteil_text).
@@ -17,11 +20,111 @@ steht als Information in der Summe (anteil_text).
 Agentenzeit je Paket: Mitte der gemessenen Spanne P50–P85 seiner Zelle (Art-Gruppe × Größe, Modell/Effort des Pakets) ab
 eignung.MIN_N Messungen, sonst die Dauer der Reihenfolge (gemessen, sonst Vorgabe je Größe).
 """
+import os
 import re
 
 KETTE_MAX = 3
 P_ZIEL = 0.5
 KLEINPROBE = re.compile(r"^\W*(kleinprobe|vorf(?:ü|ue)hrung|vorf(?:ü|ue)hren)\b", re.IGNORECASE)   # das Paket IST eine – nicht „… mit Kleinprobe“
+NEU = re.compile(r"\bneu(?:e[mnrs]?)?\b", re.IGNORECASE)    # „neues Modul“, „neue Datei“, „neu anlegen“
+NEU_ABSTAND = 60                                         # Zeichen zwischen „neu…“ und der Nennung der Datei im Auftrag
+STAMM_MIN = 4                                            # gleicher Wortstamm: gemeinsamer Anfang ab so vielen Buchstaben
+AEHNLICH_MAX = 3
+WILDCARD = re.compile(r"[*?\[]")
+
+
+def _ordner(con, pid):
+    """Projektordner aus den Einstellungen der AMW (kern.arbeitsorte); None: nicht eingetragen oder nicht vorhanden."""
+    if con is None:
+        return None
+    from . import kern
+    try:
+        o = kern.arbeitsorte(con, pid)[0]
+    except Exception:                                    # noqa: BLE001 – ohne Projektordner keine Bereichsprüfung
+        return None
+    return o if o and os.path.isdir(o) else None
+
+
+def _woerter(name):
+    """Wörter eines Dateinamens ohne Endung (klein, ohne führendes test_) – für den Wortstamm."""
+    stamm = os.path.splitext(name)[0].lower()
+    stamm = re.sub(r"^test_", "", stamm)
+    return [w for w in re.split(r"[_\-.\s]+", stamm) if w]
+
+
+def _stamm_gleich(a, b):
+    """Länge des längsten gemeinsamen Anfangs zweier Wörter."""
+    n = 0
+    for x, y in zip(a, b):
+        if x != y:
+            break
+        n += 1
+    return n
+
+
+def aehnliche(verzeichnis, name):
+    """Die ähnlichsten vorhandenen Dateien im Ordner: gleicher Wortstamm (gemeinsamer Anfang ab STAMM_MIN Buchstaben), beste zuerst."""
+    try:
+        dateien = [d for d in os.listdir(verzeichnis) if os.path.isfile(os.path.join(verzeichnis, d))]
+    except OSError:
+        return []
+    gesucht = _woerter(name)
+    wertung = []
+    for d in dateien:
+        if d.lower() == name.lower():
+            continue
+        best = max((_stamm_gleich(a, b) for a in gesucht for b in _woerter(d)), default=0)
+        if best >= STAMM_MIN:
+            wertung.append((-best, d))
+    return [d for _, d in sorted(wertung)[:AEHNLICH_MAX]]
+
+
+def _als_neu_genannt(auftrag, eintrag):
+    """Nennt der Auftrag die Datei ausdrücklich als neu? Pfad oder Dateiname im Auftrag, „neu…“ höchstens NEU_ABSTAND Zeichen davor
+    oder danach."""
+    text = (auftrag or "").replace("\\", "/")
+    for nennung in {eintrag, eintrag.rsplit("/", 1)[-1]}:
+        for m in re.finditer(r"(?<![\w/.])" + re.escape(nennung) + r"(?![\w])", text, re.IGNORECASE):
+            umfeld = text[max(0, m.start() - NEU_ABSTAND):m.end() + NEU_ABSTAND]
+            if NEU.search(umfeld):
+                return True
+    return False
+
+
+def bereich_befunde(p, ordner):
+    """Befunde der Regel bereich für ein Paket gegen den Projektordner (A2965)."""
+    aus = []
+    for roh in _bereiche(p):
+        eintrag = re.sub(r"^(\./)+", "", roh.replace("\\", "/").strip()).rstrip("/")
+        if not eintrag or os.path.isabs(eintrag) or eintrag.startswith("../"):
+            continue
+        teile = eintrag.split("/")
+        muster = next((i for i, t in enumerate(teile) if WILDCARD.search(t)), None)
+        if muster is not None:                           # Muster (amw/web/*, tests/test_*.py): nur der Ordner davor muss es geben
+            vorn = "/".join(teile[:muster])
+            if vorn and not os.path.isdir(os.path.join(ordner, vorn)):
+                aus.append(_ordner_fehlt(p, eintrag, vorn))
+            continue
+        if os.path.exists(os.path.join(ordner, eintrag)):
+            continue
+        vorn, name = "/".join(teile[:-1]), teile[-1]
+        if vorn and not os.path.isdir(os.path.join(ordner, vorn)):
+            aus.append(_ordner_fehlt(p, eintrag, vorn))
+            continue
+        if _als_neu_genannt(p.get("auftrag"), eintrag):
+            continue
+        aehnlich = aehnliche(os.path.join(ordner, vorn) if vorn else ordner, name)
+        vorschlag = (" – ähnliche vorhandene Dateien: " + ", ".join(f"{vorn}/{d}" if vorn else d for d in aehnlich)) if aehnlich else ""
+        aus.append({"regel": "bereich", "paket": p["schluessel"],
+                    "text": f"{p['schluessel']} „{p['titel']}“: Bereich {eintrag} gibt es nicht{vorschlag}. Trage die vorhandene Datei ein,"
+                            " in der der Code liegt, oder nenne die Datei im Auftrag ausdrücklich als neues Modul"})
+    return aus
+
+
+def _ordner_fehlt(p, eintrag, vorn):
+    return {"regel": "bereich", "paket": p["schluessel"],
+            "text": f"{p['schluessel']} „{p['titel']}“: Bereich {eintrag} – den Ordner {vorn} gibt es im Projekt nicht. Trage die"
+                    " vorhandenen Dateien ein, in denen der Code liegt"}
 
 
 def _bereiche(p):
@@ -107,11 +210,14 @@ def ketten(pakete):
     return [weg(s) for s in namen if not vor[s]]
 
 
-def pruefen(con, pid, entwurf):
-    """Befunde des Entwurfs; leer = der Plan besteht. con/pid für spätere Regeln mit Messwerten – heute ohne Zugriff."""
+def pruefen(con, pid, entwurf, ordner=None):
+    """Befunde des Entwurfs; leer = der Plan besteht. con/pid: der Projektordner für die Regel bereich (ordner setzt ihn direkt)."""
     pakete = (entwurf or {}).get("pakete") or []
     befunde = []
+    ordner = ordner or _ordner(con, pid)
     for p in pakete:
+        if ordner:
+            befunde += bereich_befunde(p, ordner)
         if p.get("ausfuehrung") != "p" and not (p.get("interaktiv_grund") or "").strip():
             befunde.append({"regel": "fenster_ohne_grund", "paket": p["schluessel"],
                             "text": f"{p['schluessel']} „{p['titel']}“ läuft im Fenster ohne Grund – nenne den Grund (Oberfläche,"

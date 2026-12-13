@@ -3,6 +3,7 @@ import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im 
 import copy
 import json
 import os
+import tempfile
 import unittest
 from typing import Any, cast
 from unittest import mock
@@ -89,6 +90,67 @@ class Kleinprobe(unittest.TestCase):
         for titel in ("Knopf bauen und vorzeigen", "Login-Seite bauen, Kleinprobe als Haltepunkt", "Seite mit Vorführung am Ende"):
             e = {"pakete": [paket("P1", titel=titel)]}
             self.assertEqual(regeln(e), [], titel)
+
+
+class Bereich(unittest.TestCase):
+    """A2965: Bereiche gegen den Projektordner – erfundener Ordner fällt durch, neue Datei nur ausdrücklich genannt, sonst Vorschlag."""
+    def setUp(self):
+        t = tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        self.ordner = t.name
+        for d in ("amw/ablauf_api.py", "amw/haltepunkte.py", "amw/kern.py", "tests/test_kern.py", "workbench/skript/20-ablauf.js"):
+            pfad = os.path.join(self.ordner, *d.split("/"))
+            os.makedirs(os.path.dirname(pfad), exist_ok=True)
+            open(pfad, "w").close()
+
+    def pruefe(self, bereiche, auftrag="Baut die Ansicht."):
+        return pp.pruefen(None, None, {"pakete": [{**paket("P1", bereiche=bereiche), "auftrag": auftrag}]}, ordner=self.ordner)
+
+    def test_vorhandene_bereiche_bestehen(self):
+        self.assertEqual(self.pruefe("amw/ablauf_api.py, amw/haltepunkte.py; workbench/skript/20-ablauf.js, tests/test_kern.py"), [])
+        self.assertEqual(self.pruefe("workbench/skript/*, amw/, tests/test_*.py"), [])
+
+    def test_erfundener_ordner_faellt_durch(self):
+        for b, ordner in (("amw/web/schritt_konzept.py", "amw/web"), ("amw/web/static/*", "amw/web/static"),
+                          ("amw/static/ablauf.js", "amw/static")):
+            befunde = self.pruefe(f"amw/kern.py, {b}")
+            self.assertEqual([(x["regel"], x["paket"]) for x in befunde], [("bereich", "P1")], b)
+            self.assertIn(f"den Ordner {ordner} gibt es im Projekt nicht", befunde[0]["text"])
+            self.assertIn("fällt durch", pp.hinweis(befunde))
+
+    def test_erfundener_ordner_auch_als_neu_genannt(self):
+        self.assertEqual(len(self.pruefe("amw/web/schritt_konzept.py", "Neues Modul amw/web/schritt_konzept.py anlegen.")), 1)
+
+    def test_neue_datei_mit_nennung_besteht(self):
+        for auftrag in ("Neues Modul amw/zeitplan.py: rechnet die Zeiten.", "Lege zeitplan.py als neue Datei an.",
+                        "Die Zeiten rechnet amw/zeitplan.py (neu)."):
+            self.assertEqual(self.pruefe("amw/zeitplan.py, amw/kern.py", auftrag), [], auftrag)
+
+    def test_neue_datei_ohne_nennung_faellt_durch(self):
+        for auftrag in ("Baut die Zeiten.", "Die Zeiten kommen in amw/zeitplan.py.",
+                        "Neue Spalte in der Tabelle." + " Text" * 30 + " – die Zeiten kommen in amw/zeitplan.py."):
+            befunde = self.pruefe("amw/zeitplan.py", auftrag)
+            self.assertEqual([(x["regel"], x["paket"]) for x in befunde], [("bereich", "P1")], auftrag)
+            self.assertIn("Bereich amw/zeitplan.py gibt es nicht", befunde[0]["text"])
+            self.assertIn("ausdrücklich als neues Modul", befunde[0]["text"])
+
+    def test_vorschlag_aehnlicher_dateien(self):
+        text = self.pruefe("amw/haltepunkt.py")[0]["text"]
+        self.assertIn("ähnliche vorhandene Dateien: amw/haltepunkte.py", text)
+        text = self.pruefe("amw/ablauf_daten.py")[0]["text"]
+        self.assertIn("ähnliche vorhandene Dateien: amw/ablauf_api.py", text)
+        self.assertNotIn("haltepunkte", text)
+        text = self.pruefe("amw/erledigung.py")[0]["text"]
+        self.assertNotIn("ähnliche", text)                                     # kein gleicher Wortstamm im Ordner
+        self.assertEqual(pp.aehnliche(os.path.join(self.ordner, "tests"), "test_kernel.py"), ["test_kern.py"])
+
+    def test_projektordner_aus_den_einstellungen(self):
+        e = {"pakete": [paket("P1", bereiche="amw/web/schritt_konzept.py")]}
+        with mock.patch.object(kern, "arbeitsorte", return_value=(self.ordner, None)):
+            self.assertEqual([(b["regel"], b["paket"]) for b in pp.pruefen(object(), 1, e)], [("bereich", "P1")])
+        with mock.patch.object(kern, "arbeitsorte", return_value=(None, None)):                # nicht eingetragen: Regel entfällt
+            self.assertEqual(pp.pruefen(object(), 1, e), [])
+        self.assertEqual(regeln(e), [])                                                         # ohne con kein Projektordner
 
 
 class Anteil(unittest.TestCase):
