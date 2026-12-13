@@ -21,9 +21,37 @@ MUSTER = re.compile(r"\bdarf ich nicht\b|\bdarf ich leider nicht\b|\bgeht von mi
                     r"|\bnur (?:der )?(?:lead|mensch)\s*(?:/|oder|und)\s*(?:der )?(?:lead|mensch)\b", re.I)
 
 
-def ist_ablehnung(von, art, kurz, text):
-    """Eine info/antwort eines Agenten, die nach Ablehnung klingt (MUSTER) – wird als „abgelehnt“ gespeichert."""
-    return art in ("info", "antwort") and not rechte.amw_oder_mensch(von) and bool(MUSTER.search(f"{kurz or ''}\n{text or ''}"))
+FRAGE_NR = re.compile(r"\bF(\d+)\b")
+
+
+def ist_ablehnung(von, art, kurz, text, con=None, pid=None, antwort_auf=None, bezug=None):
+    """Eine info/antwort eines Agenten, die nach Ablehnung klingt (MUSTER) – wird als „abgelehnt“ gespeichert.
+    A2973: keine Ablehnung ist (mit con/pid) 1. die Antwort auf eine Nachfrage der AMW zu einer Ablehnung (MERK „nachfrage“) und
+    2. eine Erklärung, deren Fall schon beim Menschen liegt: eine offene Frage an den Menschen mit demselben Bezug (F<nr> oder die Aufgabe
+    A<nr>) oder eine offene F<nr> an den Menschen im Text."""
+    inhalt = f"{kurz or ''}\n{text or ''}"
+    if not (art in ("info", "antwort") and not rechte.amw_oder_mensch(von) and MUSTER.search(inhalt)):
+        return False
+    if con is None or pid is None:
+        return True
+    if antwort_auf and _merk(con, pid, nachfrage=antwort_auf):
+        return False
+    return not _beim_menschen(con, pid, bezug, inhalt)
+
+
+def _beim_menschen(con, pid, bezug, inhalt):
+    """Gibt es schon eine offene Frage an den Menschen zum Bezug oder eine im Text genannte offene F<nr>?"""
+    nummern = {int(m.group(1)) for m in FRAGE_NR.finditer(inhalt)}
+    if bezug and bezug[0] == "F" and bezug[1:].isdigit():
+        nummern.add(int(bezug[1:]))
+    for nr in nummern:
+        if con.execute("SELECT 1 FROM frage WHERE id = ? AND projekt_id = ? AND an = 'entwickler' AND status = 'offen'",
+                       (nr, pid)).fetchone():
+            return True
+    if bezug and bezug[0] == "A" and bezug[1:].isdigit():
+        return bool(con.execute("SELECT 1 FROM frage WHERE aufgabe_id = ? AND projekt_id = ? AND an = 'entwickler' AND status = 'offen'",
+                                (int(bezug[1:]), pid)).fetchone())
+    return False
 
 
 def auftrag_zu(con, pid, von, namen, antwort_auf, bezug):

@@ -1482,7 +1482,7 @@ def posten(con, pid, von, an, art, kurz, text=None, antwort_auf=None, aufgabe_id
     if bezug and bezug[0] == "A" and not aufgabe_id:                 # die alten Felder mit füllen (alte Abfragen laufen weiter)
         aufgabe_id = int(bezug[1:])
     from . import ablehnung                                          # A2673: „darf ich nicht“ ist eine Warnung (Art „abgelehnt“)
-    if ablehnung.ist_ablehnung(von, art, kurz, text):
+    if ablehnung.ist_ablehnung(von, art, kurz, text, con=con, pid=pid, antwort_auf=antwort_auf, bezug=bezug):
         art = ablehnung.ART
         if hinweise is not None:
             hinweise.append("Gespeichert als „abgelehnt“ (weckt den Absender, Warnung im Leitstand) – die AMW fragt kurz nach und gibt den"
