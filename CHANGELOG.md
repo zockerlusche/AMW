@@ -4,6 +4,12 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.252.1 – 13.12.2026 · Gebündelte Pakete
+- **Verbessert:** Delta-Logik: Block 'Änderungen' je geändertem Thema
+- **Verbessert:** Begleiter-Kontext: Besprechen je Stück mit Kette und Verlauf
+- **Verbessert:** Ablauf-Reihe richtig rechnen: Konflikte selbst lösen, nicht gestartet ohne Uhrzeit, Gruppe ohne Agentenarbeit
+- **Behoben:** Plan-Prüfung: Bereiche mit erfundenen Pfaden abweisen
+
 ## 1.252.0 – 13.12.2026 · Einstellungen › Skills: eigene Skill-Sammlung, Zuordnung je
 - **Neu:** Einstellungen › Skills: eigene Skill-Sammlung, Zuordnung je Projekt, Katalog mit geprüfter Übernahme und Messwerte vorher/nachher.
 
