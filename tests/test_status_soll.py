@@ -150,8 +150,10 @@ class Abgleich(Grund):
         self.assertEqual(planung.bogen_zeile(self.con, anderes, b)["status"], "geplant")
 
     def zeilen(self, d):
+        import logging
         with self.assertLogs("amw", level="INFO") as l:
             d.aufsicht()
+            logging.getLogger("amw.probe").info("Ende der Runde")                      # eine stille Runde ist kein Fehler
         return [z for z in l.output if "Meilenstein-Status" in z]
 
     def test_dienst_aufsicht_meldet_nur(self):
