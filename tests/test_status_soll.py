@@ -189,6 +189,12 @@ class Abgleich(Grund):
             self.assertEqual(status_abgleich.main(["--db", os.environ["AMW_DB"]]), 0)
         self.assertIn("aktiv → geplant", aus.getvalue())
         self.assertIn("kein Plan-Ja", aus.getvalue())
+        roh = io.BytesIO()                                                             # L8565: Konsole mit cp1252
+        konsole = io.TextIOWrapper(roh, encoding="cp1252")
+        with contextlib.redirect_stdout(konsole):
+            self.assertEqual(status_abgleich.main(["--db", os.environ["AMW_DB"]]), 0)
+        konsole.flush()
+        self.assertIn("aktiv → geplant", roh.getvalue().decode("utf-8"))
         self.con = db.verbinde(os.environ["AMW_DB"])
         self.assertEqual(planung.bogen_zeile(self.con, self.pid, bid)["status"], "aktiv")
 
