@@ -46,8 +46,8 @@ class Grund(unittest.TestCase):
 
 class NeueDatenbank(Grund):
     def test_schema_43_mit_zurueckgestellt(self):
-        self.assertEqual(db.SCHEMA_VERSION, 43)
-        self.assertEqual(self.con.execute("PRAGMA user_version").fetchone()[0], 43)
+        self.assertGreaterEqual(db.SCHEMA_VERSION, 43)                                 # A2931: danach Schema 44
+        self.assertEqual(self.con.execute("PRAGMA user_version").fetchone()[0], db.SCHEMA_VERSION)
         b = self.bogen("Kasse", status="zurueckgestellt")
         self.assertEqual(self.con.execute("SELECT status FROM bogen WHERE id = ?", (b,)).fetchone()[0], "zurueckgestellt")
 
@@ -110,7 +110,7 @@ class Migration(Grund):
         self.pfad = kopie
         vorher = sicherungen()
         self.con = db.verbinde(kopie)                                                   # Öffnen zum Schreiben migriert
-        self.assertEqual(self.con.execute("PRAGMA user_version").fetchone()[0], 43)
+        self.assertEqual(self.con.execute("PRAGMA user_version").fetchone()[0], db.SCHEMA_VERSION)
         self.assertEqual(zeilen(self.con), bestand)                                     # jede Zeile, jeder Wert, gleiche id
         self.assertEqual(spalten(self.con), neu)                                        # Spalten wie in schema.sql
         self.assertEqual(self.con.execute("PRAGMA foreign_key_check").fetchall(), [])

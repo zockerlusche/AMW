@@ -252,7 +252,8 @@ STATUS_TEXT = {"dich": "wartet auf dich", "ja": "wartet auf Ja", "pruefen": "neu
 VORRANG = ("markiert", "dich", "ja", "pruefen", "frei", "arbeit")   # A2351: „ja“ = wartet auf das Ja des Prüfers (W2527)        # D1326 A16: fester Vorrang, die Sortierung folgt ihm
 EREIGNIS = {"vorgelegt": "thema_vorgelegt", "freigegeben": "thema_freigegeben", "zurueck": "thema_zurueck",
             "bearbeitet": "thema_bearbeitet", "markiert": "thema_loeschen_markiert", "entmarkiert": "thema_markierung_aufgehoben",
-            "ja": "thema_ja", "nur_mensch": "thema_nur_mensch"}                    # A1937 (B2913): Ja von Co/Lead, nur der Mensch
+            "ja": "thema_ja", "nur_mensch": "thema_nur_mensch",                    # A1937 (B2913): Ja von Co/Lead, nur der Mensch
+            "abgeloest": "thema_abgeloest", "zurueckgezogen": "thema_zurueckgezogen"}   # A2931: thema_abloesen.setzen
 ROLLEN_JA = {"co": "Co-Entwickler", "lead": "Lead"}
 NUR_MENSCH = ("freigegeben", "zurueck", "bearbeitet", "markiert", "entmarkiert")
 HANDLUNGEN = {"dich": ("freigeben", "zurueck", "bearbeiten", "markieren"), "pruefen": ("freigeben", "zurueck", "bearbeiten", "markieren"),

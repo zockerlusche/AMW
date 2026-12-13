@@ -752,7 +752,9 @@ CREATE TABLE thema (
   angelegt_utc   TEXT NOT NULL,
   uid            TEXT NOT NULL UNIQUE DEFAULT (lower(hex(randomblob(16)))),
   herkunft       TEXT NOT NULL DEFAULT '',
-  geaendert_utc  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+  geaendert_utc  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  status         TEXT NOT NULL DEFAULT 'aktiv' CHECK (status IN ('aktiv', 'abgeloest', 'zurueckgezogen')),   -- A2931 (TH200, Schema 44)
+  abgeloest_durch INTEGER REFERENCES thema(id)    -- A2931: das Thema, das dieses ablöst (nur bei abgeloest)
 );
 CREATE UNIQUE INDEX thema_name ON thema (projekt_id, name COLLATE NOCASE);
 CREATE TRIGGER thema_geaendert AFTER UPDATE ON thema BEGIN UPDATE thema SET geaendert_utc = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = NEW.id; END;
