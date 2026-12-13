@@ -29,7 +29,7 @@ class Schreiber(Grund):
         bid = self.bid()
         aid = self.paket("läuft schon", bogen=bid)
         self.setzen(aid, status="laeuft", begonnen_utc=db.jetzt())
-        r = planung.bogen_status(self.con, self.pid, "TL", bid, "geplant")
+        r = planung.bogen_status(self.con, self.pid, "TL", bid, "geplant") or {}
         self.assertEqual(self.gespeichert(bid), "aktiv")
         self.assertEqual(self.gespeichert(bid), planung.bogen_soll(self.con, bid)[0])
         self.assertEqual((r["entscheidung"], r["status"]), ("geplant", "aktiv"))
@@ -41,7 +41,7 @@ class Schreiber(Grund):
         for entscheidung, erwartet in (("aktiv", "aktiv"), ("zurueckgestellt", "zurueckgestellt"), ("aktiv", "aktiv"),
                                        ("verworfen", "verworfen")):
             with self.subTest(entscheidung=entscheidung):
-                r = planung.bogen_status(self.con, self.pid, "TL", bid, entscheidung)
+                r = planung.bogen_status(self.con, self.pid, "TL", bid, entscheidung) or {}
                 self.assertEqual((r["status"], self.gespeichert(bid)), (erwartet, erwartet))
         self.assertEqual(planung.bogen_zeile(self.con, self.pid, bid)["baseline_datum"], "2027-03-01")   # beim Aktivieren eingefroren
 
