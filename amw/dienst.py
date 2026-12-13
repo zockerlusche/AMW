@@ -777,6 +777,12 @@ class Dienst:
                             log.info("Planer: %s", e)
                     except Exception as e:
                         log.warning("Planer P%s: %s: %s", p["id"], type(e).__name__, e)
+                    try:                                                     # Frist-Weg: hängende Abnahme nach Ablauf → Frage an den Menschen
+                        from . import abnahme_frist
+                        for fid in abnahme_frist.runde(self.con, p["id"]):
+                            log.info("Abnahme-Frist: Frage F%s", fid)
+                    except Exception as e:
+                        log.warning("Abnahme-Frist P%s: %s: %s", p["id"], type(e).__name__, e)
                     try:                                                     # A2046: Schätzung gegen Ist je fertigem Paket
                         from . import prognosemessung
                         for e in prognosemessung.runde(self.con, p["id"]):

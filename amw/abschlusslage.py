@@ -25,6 +25,7 @@ from . import db, kern
 
 LAUFEND, VORGELEGT, BEIM_LEAD, ABNEHMBAR = "bogen_laufend", "bogen_vorgelegt", "abschluss_beim_lead", "abschluss_abnehmbar"
 AUSLIEFERUNG = "auslieferung"
+HAENGT = "haengt"                                          # Frist-Weg: ein Punkt der Abnahme hängt (abnahme_frist)
 LEAD_KLAERT = ("fehlt", "fehler", "nicht_erfuellt", "nicht_pruefbar")
 
 
@@ -119,7 +120,7 @@ def vorlegen(con, pid, von, bid):
 
 # --- wie steht der Abschluss? ------------------------------------------------------------------------------------------------
 
-TEXT = {AUSLIEFERUNG: "wartet auf Auslieferung", "abnehmbar": "bereit zur Abnahme", "laeuft": "Prüfung läuft",
+TEXT = {AUSLIEFERUNG: "wartet auf Auslieferung", HAENGT: "Abnahme hängt – offene Punkte", "abnehmbar": "bereit zur Abnahme", "laeuft": "Prüfung läuft",
         "grenze": "Prüfung wartet auf die Tagesgrenze der Planer", "fehlt": "Prüfung fehlt", "fehler": "Prüfung ging nicht",
         "nicht_erfuellt": "Prüfung nicht erfüllt", "nicht_pruefbar": "nicht prüfbar, Belege fehlen", "bericht": "Abschlussbericht kommt",
         "nacht": "Gesamttest kommt mit dem Nacht-Volltest"}      # A2715
@@ -138,10 +139,12 @@ def auslieferung(con, pid, b):
 
 
 def lage(con, pid, b):
-    """„auslieferung“ (A2116) | „abnehmbar“ | „laeuft“ | „grenze“ (A2681) | „fehlt“ | „fehler“ | „nicht_erfuellt“ | „nicht_pruefbar“ (A2088: nur Belege fehlen) | „bericht“ – oder None: nicht bereit zur Abnahme."""
-    from . import abschluss, planautomatik, tore
+    """„haengt“ (Frist-Weg: ein Punkt der Abnahme ist offen, abnahme_frist.offen) | „auslieferung“ (A2116) | „abnehmbar“ | „laeuft“ | „grenze“ (A2681) | „fehlt“ | „fehler“ | „nicht_erfuellt“ | „nicht_pruefbar“ (A2088: nur Belege fehlen) | „bericht“ – oder None: nicht bereit zur Abnahme."""
+    from . import abnahme_frist, abschluss, planautomatik, tore
     if not planautomatik.bereit_zur_abnahme(con, b):
         return None
+    if abnahme_frist.offen(con, b["id"]):               # Frist-Weg: solange ein Punkt hängt, keine Vorlage zur Abnahme
+        return HAENGT
     if auslieferung(con, pid, b):
         return AUSLIEFERUNG
     if abschluss._laeuft(con, pid, b["id"], stand(con, b)):
@@ -167,7 +170,7 @@ def lage(con, pid, b):
 def bei_mensch(con, pid, lage_):
     """Ist der Mensch dran? Mit Lead nur, wenn er abnehmen kann; ohne Lead oder mit ausgeschaltetem Planer (dann kann niemand eine
     Prüfung nachholen) wie bisher, sobald der Meilenstein bereit ist – dieselbe Regel wie für die Nachricht (nur_lead)."""
-    if lage_ == AUSLIEFERUNG:
+    if lage_ in (AUSLIEFERUNG, HAENGT):
         return False
     return lage_ == "abnehmbar" or bool(lage_ and not (kern.lead(con, pid) and pruefer_geht(con, pid)))
 
@@ -186,7 +189,7 @@ def nur_lead(con, pid, b):
     """Geht „bereit zur Abnahme“ noch nicht an den Menschen und den Co? Mit Lead und Prüfer, solange nicht abnehmbar. Ist der Planer
     aus, kann niemand eine Prüfung nachholen – dann wie bisher."""
     l = lage(con, pid, b)
-    return l == AUSLIEFERUNG or bool(kern.lead(con, pid)) and pruefer_geht(con, pid) and l != "abnehmbar"
+    return l in (AUSLIEFERUNG, HAENGT) or bool(kern.lead(con, pid)) and pruefer_geht(con, pid) and l != "abnehmbar"
 
 
 def melden(con, pid, b):
@@ -196,6 +199,8 @@ def melden(con, pid, b):
     from . import tore
     lead = kern.lead(con, pid)
     l, st = lage(con, pid, b), stand(con, b)
+    if l == HAENGT:                                      # Frist-Weg: niemand wird gerufen; nach Ablauf der Frist fragt abnahme_frist.runde
+        return None
     if l == AUSLIEFERUNG:                                # A2116: niemand ist dran; gemeldet wird nach der Auslieferung
         neu = {"stand": st, "lage": l, "ergebnis": None}
         if _letztes(con, b["id"], BEIM_LEAD)[1] != neu:

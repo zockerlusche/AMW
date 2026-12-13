@@ -447,7 +447,7 @@ def pruefung_starten(con, pid, von, bid):
 
 
 def abschluss(con, pid, freigaben):
-    from . import abschluss as ab, abschlusslage, veroeffentlichung
+    from . import abnahme_frist, abschluss as ab, abschlusslage, veroeffentlichung
     aus, ver = [], veroeffentlichung.modus(con, pid) == "meilenstein"
     for a in freigaben["abnahme"]:
         b = con.execute("SELECT * FROM bogen WHERE id = ?", (a["bogen"],)).fetchone()
@@ -458,6 +458,8 @@ def abschluss(con, pid, freigaben):
                     "veroeffentlicht": veroeffentlichung.stand(con, pid, a["bogen"]) if a["frei"] else None,                   # A2679
                     "veroeffentlichen": ver,                     # A2894: die Rückfrage vor der Abnahme sagt, dass danach veröffentlicht wird
                     "auslieferung": abschlusslage.auslieferung(con, pid, b) if lage == abschlusslage.AUSLIEFERUNG else [],               # A2116
+                    "haengt": [{k: p[k] for k in ("punkt", "verantwortlich", "frist_utc")} for p in abnahme_frist.offen(con, b["id"])]
+                              if lage == abschlusslage.HAENGT else [],                     # Frist-Weg: die offenen Punkte stehen in der Lage
                     "bei_dir": abschlusslage.bei_mensch(con, pid, lage),
                     "lage_zaehlt": abschlusslage.wie_vorbehalt(con, pid, lage),
                     "pruefung_laeuft": lage == "laeuft",

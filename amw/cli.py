@@ -1401,6 +1401,20 @@ def cmd_bogen(a, con):
         if not a.id:
             raise kern.AmwFehler(f"amw bogen {a.aktion} <Nummer des Meilensteins>" + (" --grund „bis nach M17“" if a.aktion == "parken" else ""))
         print(parken.bogen_parken(con, pid, _von(a), a.id, a.grund, an=a.aktion == "parken"))
+    elif a.aktion == "haengt":                        # Frist-Weg: hängender Punkt der Abnahme mit Grund, Verantwortlichem und Frist
+        from . import abnahme_frist
+        rechte.nur_mensch_oder_lead(con, pid, _von(a), KANAL.get(), "Einen hängenden Punkt der Abnahme eintragen")
+        if not a.id or not a.punkt:
+            raise kern.AmwFehler("amw bogen haengt M<n> --punkt … --grund … --verantwortlich … --frist <UTC, z. B. 2026-12-20T10:00:00Z>"
+                                 " | amw bogen haengt M<n> --erledigt --punkt …")
+        if a.erledigt:
+            abnahme_frist.erledigen(con, pid, _von(a), a.id, a.punkt)
+        else:
+            abnahme_frist.haengen(con, pid, _von(a), a.id, a.punkt, a.grund, a.verantwortlich, a.frist)
+        b, offen = con.execute("SELECT nr FROM bogen WHERE id = ?", (a.id,)).fetchone(), abnahme_frist.offen(con, a.id)
+        rest = f"noch {len(offen)} offen" if offen else "nichts mehr offen – die Abnahme kann kommen"
+        print(f"M{b['nr']}: „{a.punkt.strip()}“ " + ("erledigt" if a.erledigt else
+              f"hängt – {a.verantwortlich.strip()} bis {offen[-1]['frist_utc']}, danach fragt die AMW den Menschen") + f" · {rest}")
     elif a.aktion == "nacharbeit":                    # A2029: „Nacharbeit anfordern“ – neue Pakete im selben Meilenstein, starten gleich
         from . import abschluss
         rechte.kein_mensch_aus_sitzung(_von(a), KANAL.get(), "bogen nacharbeit")
@@ -4841,10 +4855,12 @@ def parser():
                                    " pruefung-starten N (Lead/Mensch: Abschlussprüfung nachholen oder nach einem Fehler erneut) |"
                                    " abnehmen N (nur der Mensch: fertigen Meilenstein abnehmen, danach veröffentlicht die AMW) |"
                                    " zuruecknehmen N --grund … (nur der Mensch: Abnahme zurücknehmen, der Meilenstein läuft wieder) |"
-                                   " parken N --grund … | aufnehmen N (bewusst liegen lassen: in „Für dich“ unter „Geparkt“)")
+                                   " parken N --grund … | aufnehmen N (bewusst liegen lassen: in „Für dich“ unter „Geparkt“) |"
+                                   " haengt N --punkt … --grund … --verantwortlich … --frist <UTC> | haengt N --erledigt --punkt …"
+                                   " (Lead/Mensch: hängender Punkt der Abnahme; die Abnahme kommt erst, wenn nichts mehr offen ist)")
     x.add_argument("aktion", choices=["liste", "neu", "zeigen", "aendern", "status", "abnehmen", "freigeben", "zurueck", "bericht",
                                       "tore", "starten", "reihenfolge", "zeitplan", "feinplanen", "nacharbeit", "laufend", "vorlegen",
-                                      "pruefung-starten", "parken", "aufnehmen", "zuruecknehmen"])
+                                      "pruefung-starten", "parken", "aufnehmen", "zuruecknehmen", "haengt"])
     x.add_argument("id", type=meilensteine.typ, nargs="?", help="M<nr> = Projektnummer (M mit einer internen Nummer wird abgelehnt); eine nackte Zahl ist die"
                                                                    " interne Nummer (Skripte)")
     x.add_argument("wert", nargs="?", help="status: aktiv | fertig | geplant | verworfen; laufend: an | aus")
@@ -4856,7 +4872,11 @@ def parser():
     x.add_argument("--thema", help="neu: das Thema des Meilensteins, z. B. TH3 – wird gleich verknüpft (A2929, TH200 A5)")
     x.add_argument("--nr", type=int, help="Reihenfolge")
     x.add_argument("--grund", help="nötig, wenn das Zieldatum nach der Baseline geändert wird; parken: bis wann oder unter welcher Bedingung"
-                   " (Pflicht, A2291); zuruecknehmen: warum (Pflicht)")
+                   " (Pflicht, A2291); zuruecknehmen: warum (Pflicht); haengt: warum der Punkt hängt (Pflicht)")
+    x.add_argument("--punkt", help="haengt: welcher Punkt der Abnahme hängt, z. B. „Ziel nicht prüfbar“")
+    x.add_argument("--verantwortlich", help="haengt: wer den Punkt löst (Pflicht)")
+    x.add_argument("--frist", help="haengt: bis wann, UTC (Pflicht), z. B. 2026-12-20T10:00:00Z – danach fragt die AMW den Menschen")
+    x.add_argument("--erledigt", action="store_true", help="haengt: der Punkt hängt nicht mehr")
     x.add_argument("--erzwingen", action="store_true", help="status fertig: trotz offener Pakete (Lead) bzw. vor der Auslieferung (nur der Mensch)"
                                                             " abschließen")
     x.add_argument("--art", choices=["grob", "plan", "abschluss"], help="freigeben/zurueck: Meilenstein (grob), sein Plan oder sein"

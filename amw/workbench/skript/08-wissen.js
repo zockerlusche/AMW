@@ -242,6 +242,8 @@ function pwWert(d, i) {
 /* A2116: die Lage vor der Abnahme in Worten; wartet sie auf die Auslieferung, stehen die Pakete im langen Satz und in der Leiste. */
 const pwPaketListe = x => (x.auslieferung || []).slice(0, 4).map(a => kennung("A", a)).join(", ") + ((x.auslieferung || []).length > 4 ? ` +${x.auslieferung.length - 4}` : "");
 const pwLage = x => t("pjw_l_" + x.lage);
+/* Frist-Weg: hängt die Abnahme, nennt die Zeile die offenen Punkte – wer sie löst und bis wann */
+const pwHaengt = x => (x.haengt || []).map(p => t("pjw_haengt_punkt", { p: p.punkt, wer: p.verantwortlich, bis: zeit(p.frist_utc) })).join(" · ");
 const pwLageLang = x => t("pjw_ll_" + x.lage, { x: pwPaketListe(x) });
 const pwStatus = (text, art) => el("span", { class: "pjw-status" + (art ? " " + art : "") }, text);
 const pwKnopf = (text, onclick, haupt) => el("button", { class: "knopf" + (haupt ? " haupt" : ""), type: "button", onclick }, text);
@@ -844,7 +846,7 @@ function pwAbschlussKarte(x, einzig, haupt) {
   if (p && p.alt) mehr.push(el("div", { class: "leise pjw-a-alt" }, t("pjw_a_alt_" + p.alt)));
   if (vorbehalte.length) mehr.push(el("div", { class: "pjw-vorbehalte" + (x.bei_dir ? "" : " ruhig") }, el("div", { class: "pjw-lbl" }, t("pjw_vorbehalte")), el("ul", {}, vorbehalte.map(v => el("li", {}, v)))));
   const fertig = () => { if (x.bei_dir || abnehmbar) karte.append(...mehr);
-    else { karte.append(el("div", { class: "pjw-a-lage pjw-a-wartet" }, t("pjw_lw_" + x.lage, { x: pwPaketListe(x) })));
+    else { karte.append(el("div", { class: "pjw-a-lage pjw-a-wartet" }, t("pjw_lw_" + x.lage, { x: x.lage === "haengt" ? pwHaengt(x) : pwPaketListe(x) })));
       if (mehr.length) karte.append(el("details", { class: "pjw-wartet pjw-selbst" }, el("summary", {}, t("pjw_selbst")), ...mehr)); }
     return karte; };
   if (!darfFreigeben()) { if (x.bei_dir && x.bereit && !x.frei) mehr.push(nurAdminOnline("div")); return fertig(); }   /* A2224: statt des Knopfs */
