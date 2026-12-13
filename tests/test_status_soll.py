@@ -149,16 +149,46 @@ class Abgleich(Grund):
         self.assertEqual([(d["bogen"], bool(d.get("fehler"))) for d in aus], [(a, True), (b, False)])
         self.assertEqual(planung.bogen_zeile(self.con, anderes, b)["status"], "geplant")
 
-    def test_dienst_aufsicht_gleicht_ab(self):
-        """Die Runde läuft in der Aufsicht des Dienstes – kein Befehl, den sich jemand merken muss."""
+    def zeilen(self, d):
+        with self.assertLogs("amw", level="INFO") as l:
+            d.aufsicht()
+        return [z for z in l.output if "Meilenstein-Status" in z]
+
+    def test_dienst_aufsicht_meldet_nur(self):
+        """P1957 (TL): erst nur protokollierend – die Aufsicht korrigiert nichts und meldet jede Abweichung nur einmal (neu oder
+        anderer Sollwert), nicht jede Minute wieder. Einschalten (runde) macht später der Lead."""
         from amw import dienst
         bid = self.bid()
         self.roh_status(bid, "aktiv")
-        with self.assertLogs("amw", level="INFO") as l:
-            dienst.Dienst(self.con).aufsicht()
-        self.assertEqual(planung.bogen_zeile(self.con, self.pid, bid)["status"], "geplant")
-        self.assertTrue(any("Meilenstein-Status" in z and "aktiv → geplant" in z for z in l.output), l.output)
-        self.assertEqual(len(self.protokoll(bid)), 1)
+        d = dienst.Dienst(self.con)
+        z = self.zeilen(d)
+        self.assertEqual(len(z), 1, z)
+        self.assertIn(f"M{planung.bogen_zeile(self.con, self.pid, bid)['nr']} aktiv → geplant", z[0])
+        self.assertIn("nur gemeldet", z[0])
+        self.assertEqual(planung.bogen_zeile(self.con, self.pid, bid)["status"], "aktiv")      # nichts korrigiert
+        self.assertEqual(self.protokoll(bid), [])
+        self.assertEqual(self.zeilen(d), [])                                                    # zweite Runde: still
+        aid = self.paket("begonnen", bogen=bid)
+        self.setzen(aid, status="laeuft", begonnen_utc=db.jetzt())
+        self.roh_status(bid, "geplant")                                                         # anderer Stand → wieder gemeldet
+        z = self.zeilen(d)
+        self.assertEqual(len(z), 1, z)
+        self.assertIn("geplant → aktiv", z[0])
+
+    def test_liste_nur_lesend(self):
+        import contextlib
+        import io
+        import os
+        bid = self.bid()
+        self.roh_status(bid, "aktiv")
+        self.con.close()
+        aus = io.StringIO()
+        with contextlib.redirect_stdout(aus):
+            self.assertEqual(status_abgleich.main(["--db", os.environ["AMW_DB"]]), 0)
+        self.assertIn("aktiv → geplant", aus.getvalue())
+        self.assertIn("kein Plan-Ja", aus.getvalue())
+        self.con = db.verbinde(os.environ["AMW_DB"])
+        self.assertEqual(planung.bogen_zeile(self.con, self.pid, bid)["status"], "aktiv")
 
     def test_runde_ruft_den_zentralen_schreiber(self):
         quelle = inspect.getsource(status_abgleich)
