@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.253.1 – 13.12.2026 · Skill-Zuordnung nach Art der Aufgabe statt Pakettyp
+- **Verbessert:** Skill-Zuordnung nach Art der Aufgabe statt Pakettyp
+
 ## 1.253.0 – 13.12.2026 · Gebündelte Pakete
 - **Neu:** Paket 2929: Sperre am Thema vorbei
 - **Behoben:** Leerlauf-Meldung: nur startbare Aufgaben nennen, ohne startbare keine Meldung an den Lead
