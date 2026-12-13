@@ -63,8 +63,9 @@ class Auswahl(unittest.TestCase):
     def test_lauf_nur_mit_den_gewaehlten_modulen(self):
         aus = io.StringIO()
         with mock.patch.object(testlauf, "geaendert_seit", return_value=["amw/grobplan.py"]), \
+                mock.patch.object(testlauf, "funktion_diff", return_value=""), \
                 mock.patch.object(testlauf, "_Steuerung") as st, mock.patch.object(testlauf, "verteilen", return_value=[]) as v:
-            st.return_value.laufend = False
+            st.return_value.laufend = False   # funktion_diff: nicht der echte Diff des Zweigs, in dem der Test läuft (A2976)
             st.return_value.summe = {"failures": 0, "errors": 0, "unexpected_successes": 0, "ran": 0}
             st.return_value.rote = []
             try:
