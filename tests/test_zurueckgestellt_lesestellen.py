@@ -32,15 +32,19 @@ class ZaehltAlsOffen(Lage):
         planansicht.verschieben(self.con, self.pid, "TL", a, "spaeter")
         nr = {x: planung.bogen_zeile(self.con, self.pid, x)["nr"] for x in (a, b)}
         self.assertGreater(nr[a], nr[b])
-        planansicht.verschieben(self.con, self.pid, "TL", a, "frueher")                  # auch der zurückgestellte selbst
-        planansicht.verschieben(self.con, self.pid, "TL", b, "spaeter")
+        planansicht.verschieben(self.con, self.pid, "TL", b, "spaeter")                  # auch der zurückgestellte selbst
+        nr = {x: planung.bogen_zeile(self.con, self.pid, x)["nr"] for x in (a, b)}
+        self.assertGreater(nr[b], nr[a])
 
     def test_zuordnen_neuer_aufgaben_nennt_ihn(self):
         bid = self.bid()
         self.zurueck(bid)
         nr = planung.bogen_zeile(self.con, self.pid, bid)["nr"]
-        with self.assertRaisesRegex(kern.AmwFehler, rf"--bogen M{nr} .*\(zurueckgestellt\)"), contextlib.redirect_stdout(io.StringIO()):
-            cli.main(["aufgabe", "neu", "--titel", "Knopf", "--von", "TL"])
+        aus = io.StringIO()
+        with contextlib.redirect_stdout(aus), contextlib.redirect_stderr(aus):
+            rc = cli.main(["aufgabe", "neu", "--titel", "Knopf", "--von", "TL"])
+        self.assertNotEqual(rc, 0)
+        self.assertRegex(aus.getvalue(), rf"--bogen M{nr} .*\(zurueckgestellt\)")
 
     def test_fuer_dich_unter_geparkt(self):
         bid = self.bid()
