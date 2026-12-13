@@ -31,6 +31,19 @@ if not os.environ.get("AMW_TEST_LOKAL"):
     os.environ["AMW_STAND_WACHE"] = "aus"          # A2154: keine dauerhafte Verbindung auf die Probe-DB (Windows löscht sie sonst nicht)
     os.environ["AMW_STROM"] = "aus"                # A2156: Seiten fragen alle 15 s wie bisher – den Strom prüfen test_strom, test_strom_seite
     os.environ["AMW_SYSTEMLAUFWERK"] = "-"         # A1921: Test-Ordner liegen auf dem Systemlaufwerk – die Sperre prüft test_platz
+    # git fragt in Tests nie nach einer Anmeldung (kein Fenster des Credential Managers beim Menschen, keine Eingabe, die wartet),
+    # und GitHub-Adressen zeigen auf einen Ordner, den es nicht gibt: ein Test, der git gegen origin = GitHub ruft, scheitert sofort
+    # und lokal. Gilt auch für Kindprozesse (Läufe, Ketten im Test).
+    os.environ["GIT_TERMINAL_PROMPT"] = "0"
+    os.environ["GCM_INTERACTIVE"] = "never"
+    _git = [("credential.interactive", "never"),             # kein leerer Wert: unter Windows löscht "" die Variable, git bricht dann ab
+            (f"url.{(os.path.join(ORDNER, 'kein-remote') + '/').replace(os.sep, '/')}.insteadOf", "https://github.com/"),
+            (f"url.{(os.path.join(ORDNER, 'kein-remote') + '/').replace(os.sep, '/')}.insteadOf", "git@github.com:")]
+    _n = int(os.environ.get("GIT_CONFIG_COUNT") or 0)
+    for _i, (_k, _v) in enumerate(_git, _n):
+        os.environ[f"GIT_CONFIG_KEY_{_i}"], os.environ[f"GIT_CONFIG_VALUE_{_i}"] = _k, _v
+    os.environ["GIT_CONFIG_COUNT"] = str(_n + len(_git))
     atexit.register(shutil.rmtree, ORDNER, True)
 else:
     ORDNER = os.environ["AMW_TEST_LOKAL"]
+KEIN_REMOTE = (os.path.join(ORDNER, "kein-remote") + "/").replace(os.sep, "/")   # Ziel der umgelenkten GitHub-Adressen (gibt es nicht)
