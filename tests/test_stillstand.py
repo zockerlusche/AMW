@@ -9,9 +9,10 @@ import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im 
 import contextlib
 import io
 import json
+from unittest import mock
 
-from amw import (arbeitspaket as ap, cli, db, entscheidung, kern, leitstand_amw, leitstand_warten, stillstand, ueberwachung,
-                 waechter, wissen)
+from amw import (arbeitspaket as ap, cli, db, entscheidung, kern, leitstand_amw, leitstand_warten, reihenfolge, stillstand,
+                 ueberwachung, waechter, wartegrund, wissen)
 from tests import test_leitstand_daten as daten_test
 
 WEG_E6 = ["startklar", "laeuft", "abgegeben", "abnahme", "wartet_interaktiv"]
@@ -174,6 +175,120 @@ class Nacht0712(Basis):
         with contextlib.redirect_stdout(rc_aus):
             cli.main(["aufgabe", "zeige", str(nach[0]), "--kurz", "--von", "TL", "--projekt", "Laden"])
         self.assertIn(f"Vorgänger A{technik[0]}", rc_aus.getvalue())                          # der Nachfolger sagt, worauf er wartet
+
+
+class A2951(Basis):
+    """A2951 (Marcel 13.12. 09:24 „Die AMW verteilt, nicht der Lead“): startbare Pakete lagen stundenlang, obwohl Plätze und Agenten
+    frei waren. 1. Stufe 1 auch bei teilweisem Betrieb (etwas läuft, aber ein Platz oder Agent ist frei); 2. Entwurf im aktiven
+    Meilenstein ohne offenen Vorgänger → startklar über reihenfolge.neue_startklar; 3. wartet_interaktiv, dessen Wartetext die AMW
+    geleert hat (Bedingung erfüllt), ohne neuen Grund → startklar; 4. jede Änderung mit Grund im Planungs-Protokoll."""
+    def setUp(self):
+        super().setUp()
+        self.frei = [("CC2", "s2")]
+        p = mock.patch("amw.verteilen.freie_agenten", side_effect=lambda con, pid: list(self.frei))
+        p.start()
+        self.addCleanup(p.stop)
+
+    def geloest(self, aid):
+        return [json.loads(t) for (t,) in self.con.execute("SELECT text FROM plan_ereignis WHERE art = ? AND aufgabe_id = ? ORDER BY id",
+                                                           (stillstand.EREIGNIS, aid))]
+
+    # 1 – teilweiser Betrieb
+    def teilweise(self):
+        self.beim_lead(self.a, "E1 Prozess", ["startklar", "laeuft", "abgebrochen"])         # ohne offenen Grund
+        b = self.paket("Läuft schon", agent="CC1", bogen=self.m)
+        self.setzen(b, status="laeuft")
+        self.start = db.utc_sek(db.jetzt())
+
+    def runde(self, minuten):
+        return ueberwachung.leerlauf(self.con, self.pid, jetzt=self.start + minuten * 60)
+
+    def test_1_stufe_1_auch_wenn_etwas_laeuft(self):
+        self.teilweise()
+        self.assertEqual(self.runde(0), [])                                                    # erkannt, die Uhr läuft
+        self.runde(ueberwachung.LEERLAUF_MIN - 1)
+        self.assertEqual(self.zustand_jetzt(), "abgebrochen")
+        with mock.patch.object(stillstand, "loesen", wraps=stillstand.loesen) as loesen:
+            aus = self.runde(ueberwachung.LEERLAUF_MIN + 1)
+            self.assertEqual(self.zustand_jetzt(), "startklar", aus)
+            for m in (ueberwachung.LEERLAUF_MIN + 2, 3 * ueberwachung.LEERLAUF_MIN, 10 * ueberwachung.LEERLAUF_MIN):
+                self.runde(m)
+            self.assertEqual(loesen.call_count, 1)                                             # je Lage einmal
+        self.assertEqual(self.an_tl("auftrag"), [])                                            # Stufe 2/3 nicht bei teilweisem Betrieb
+        self.assertEqual(self.fragen(), [])
+        self.assertIn("Leerlauf", self.geloest(self.a)[-1]["grund"])
+
+    def test_1_ohne_freien_platz_und_agent_nichts(self):
+        self.frei = []
+        self.teilweise()
+        self.runde(0)
+        self.runde(ueberwachung.LEERLAUF_MIN + 1)
+        self.runde(5 * ueberwachung.LEERLAUF_MIN)
+        self.assertEqual(self.zustand_jetzt(), "abgebrochen")
+
+    def test_1_sperre_haelt(self):
+        self.teilweise()
+        waechter.wartung_an("Auslieferung der AMW")
+        self.runde(0)
+        self.runde(ueberwachung.LEERLAUF_MIN + 1)
+        self.assertEqual(self.zustand_jetzt(), "abgebrochen")
+
+    # 2 – Entwurf im aktiven Meilenstein
+    def test_2_entwurf_im_aktiven_meilenstein_startklar(self):
+        vor = self.paket("Vorgänger offen", agent="CC1", bogen=self.m)
+        haengt = self.paket("Hinter offenem Vorgänger", p=True, bogen=self.m, nach=[vor])
+        luecke = self.paket("Ohne Bereiche", p=True, bogen=self.m)
+        self.assertIn(self.zustand_jetzt(), (None, "entwurf"))
+        with mock.patch.object(reihenfolge, "fehlende_felder", side_effect=lambda c, p, a: ["Bereiche"] if a["id"] == luecke else []):
+            aus = stillstand.loesen(self.con, self.pid)
+        self.assertEqual(self.zustand_jetzt(), "startklar", aus)
+        self.assertIn(self.zustand_jetzt(haengt), (None, "entwurf"))                           # Vorgänger offen
+        self.assertIn(self.zustand_jetzt(luecke), (None, "entwurf"))                           # Pflichtfeld fehlt
+        (e,) = self.geloest(self.a)
+        self.assertEqual((e["von"], e["nach"]), ("entwurf", "startklar"))
+        self.assertIn("Entwurf", e["grund"])
+        self.assertEqual(self.geloest(haengt) + self.geloest(luecke), [])
+
+    def test_2_geplanter_meilenstein_bleibt_entwurf(self):
+        g = self.meilenstein("Später", status="geplant")
+        x = self.paket("Im geplanten", p=True, bogen=g)
+        with mock.patch.object(reihenfolge, "fehlende_felder", return_value=[]):
+            stillstand.loesen(self.con, self.pid)
+        self.assertIn(self.zustand_jetzt(x), (None, "entwurf"))
+
+    # 3 – vom Lead geschriebener Wartetext, von der AMW geleert
+    def lead_wartet(self, text="erneut abgeben nach A2944"):
+        self.beim_lead(self.a, "E6 C/rot")                                                    # echte Entscheidung, ging an den Lead
+        self.setzen(self.a, wartet_auf=text)
+
+    def leeren(self):
+        with db.schreiben(self.con):
+            self.assertIsNotNone(wartegrund.freitext_leeren(self.con, self.pid, self.a, "A2944 fertig"))
+
+    def test_3_wartetext_geleert_startklar(self):
+        self.lead_wartet()
+        stillstand.loesen(self.con, self.pid)
+        self.assertEqual(self.zustand_jetzt(), "wartet_interaktiv")                            # Bedingung noch offen
+        self.leeren()
+        aus = stillstand.loesen(self.con, self.pid)
+        self.assertEqual(self.zustand_jetzt(), "startklar", aus)
+        e = self.geloest(self.a)[-1]
+        self.assertEqual((e["von"], e["nach"]), ("wartet_interaktiv", "startklar"))
+        self.assertIn("erneut abgeben nach A2944", e["grund"])
+
+    def test_3_neuer_grund_haelt(self):
+        self.lead_wartet()
+        self.leeren()
+        self.setzen(self.a, wartet_auf="erst nach Rücksprache")                               # der Lead schreibt einen neuen Grund
+        stillstand.loesen(self.con, self.pid)
+        self.assertEqual(self.zustand_jetzt(), "wartet_interaktiv")
+
+    def test_3_geleert_vor_der_entscheidung_zaehlt_nicht(self):
+        self.setzen(self.a, wartet_auf="alt")
+        self.leeren()                                                                          # das Leeren war vor dem Weg zum Lead
+        self.beim_lead(self.a, "E6 C/rot")
+        stillstand.loesen(self.con, self.pid)
+        self.assertEqual(self.zustand_jetzt(), "wartet_interaktiv")
 
 
 class Parken(daten_test.Grund):
