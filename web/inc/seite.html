@@ -12335,7 +12335,8 @@ function alfPruefen(zeilen, chips, plaetze, hinweise) {
   if (hinweise) zeilen.forEach((z, i) => z.forEach(a => {                     /* A2566 (TH180 OP2): „vor M<n>“, solange nicht „vor“-rot */
     const m = chips[a].meilenstein;
     if (m == null || (bef[a] || []).some(g => g[0] === "vor")) return;
-    const kleiner = zeilen.slice(i + 1).flat().map(b => chips[b].meilenstein).filter(x => x != null && x < m);
+    const kleiner = zeilen.slice(i + 1).flat().filter(b => !chips[b].meilenstein_zu)     /* A2957: nicht auf verworfene/fertige */
+      .map(b => chips[b].meilenstein).filter(x => x != null && x < m);
     if (kleiner.length) hinweise[a] = [["vor_m", { n: Math.min(...kleiner) }]];
   }));
   return bef;
