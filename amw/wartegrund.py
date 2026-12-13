@@ -748,7 +748,7 @@ def leer_lead(con, pid):
 
 def _bekommt_paket(con, pid, kennung):
     """A2053 (3): Mit „Verteilen an“ und einem startklaren Paket, das passt, teilt die AMW selbst zu – dann keine Meldung an den
-    Lead. Die Meldung „nichts zu tun“ bleibt für den Fall ohne startklares (oder ohne passendes) Paket."""
+    Lead. Die Meldung „nichts zu tun“ bleibt für den Fall startklarer Pakete, die nicht passen (A2975: ohne startklares keine)."""
     from . import verteilen
     if verteilen.einstellung(con, pid) != "an":
         return False
@@ -772,7 +772,8 @@ def freie_bogen_aufgaben(con, pid):
 
 
 def _leer_weckruf(con, pid, lead, leere):
-    """A1884: ein Weckruf mit Inhalt an den Lead – je Agent höchstens einmal je Ruhephase (Signatur Agent + Beginn)."""
+    """A1884: ein Weckruf mit Inhalt an den Lead – je Agent höchstens einmal je Ruhephase (Signatur Agent + Beginn). A2975: die Liste
+    nennt nur Startbares (verteilen.kandidaten: Vorgänger, Wartegrund, Haltepunkt); ohne Startbares keine Meldung."""
     neu = []
     for k, seit, frei_min in leere:
         signatur = f"{k}:{seit}"
@@ -782,18 +783,20 @@ def _leer_weckruf(con, pid, lead, leere):
         neu.append((k, seit, frei_min, signatur))
     if not neu:
         return None
-    from . import meilensteine
-    frei = freie_bogen_aufgaben(con, pid)
+    from . import meilensteine, verteilen
+    frei = [a for a, _ in verteilen.kandidaten(con, pid)]   # A2975: nur Startbares – dieselbe Auswahl wie beim Verteilen
+    if not frei:                                        # A2975: nichts startbar – der Agent wartet zu Recht, keine Meldung an
+        with db.schreiben(con):                         # den Lead; die Ruhephase gilt trotzdem als gemerkt (kommt nicht später)
+            for *_, signatur in neu:
+                db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art="leerlauf_weckruf", text=signatur)
+        return None
     namen = ", ".join(k for k, *_ in neu)
     kurz = f"Leerlauf: {namen} {'hat' if len(neu) == 1 else 'haben'} nichts zu tun"
     zeilen = [f"{k}: seit {seit[11:16]} UTC frei ({int(frei_min)} min), keine Aufgabe in „läuft“ oder ohne Wartegrund,"
               " wartet auf keinen eigenen Lauf und keine Prüfung." for k, seit, frei_min, _ in neu]
-    if frei:
-        zeilen.append("Freie Aufgaben in aktiven Meilensteinen (ohne Bearbeiter): "
-                      + "; ".join(f"A{a['id']} {a['titel'][:70]} ({meilensteine.name(con, a['bogen_id'])})" for a in frei[:LEER_FREI_ZEIGEN])
-                      + (f" … und {len(frei) - LEER_FREI_ZEIGEN} weitere" if len(frei) > LEER_FREI_ZEIGEN else ""))
-    else:
-        zeilen.append("In den aktiven Meilensteinen gibt es keine freie Aufgabe ohne Bearbeiter.")
+    zeilen.append("Startbare Aufgaben in aktiven Meilensteinen (ohne Bearbeiter): "
+                  + "; ".join(f"A{a['id']} {a['titel'][:70]} ({meilensteine.name(con, a['bogen_id'])})" for a in frei[:LEER_FREI_ZEIGEN])
+                  + (f" … und {len(frei) - LEER_FREI_ZEIGEN} weitere" if len(frei) > LEER_FREI_ZEIGEN else ""))
     zeilen.append(f"Was fehlt: eine Aufgabe zuteilen (amw aufgabe aendern <nr> --agent {neu[0][0]}) oder neue schneiden.")
     with db.schreiben(con):
         for *_, signatur in neu:
