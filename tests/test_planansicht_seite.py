@@ -62,26 +62,9 @@ class PlanAnsicht(Rundgang):
         self.warten(f"({self.STAND} || '').startsWith('Umsetzung')")
         self.assertEqual(planung.bogen_zeile(self.con, self.pid, self.m1)["status"], "aktiv")
 
-    def test_entwurf_des_planers_ja_legt_an(self):
-        """A1940: ein offener Entwurf steht oben in „Meilensteine“; „Ja – anlegen“ legt Meilenstein und Pakete an."""
-        from amw import planer
-        th = self.con.execute("SELECT id FROM thema LIMIT 1").fetchone()[0]
-        themen.pflegen(self.con, self.pid, "CC1", th, "Text.")
-        themen.freigeben(self.con, self.pid, kern.ENTWICKLER, th)               # P462 (4): Ja nur zum freigegebenen Thema
-        planer.entwurf_eintragen(self.con, self.pid, th, 1, {"meilensteine": [{"schluessel": "M1", "titel": "Online anmelden",
-                                                                                "endet_mit": "vorfuehrung"}],
-                                                             "pakete": [{"schluessel": "P1", "meilenstein": "M1", "titel": "Login-Maske",
-                                                                         "auftrag": "Bauen.", "groesse": "S", "art": "oberflaeche", "interaktiv_grund": "Oberfläche",
-                                                                         "fertig_quelle": "release"}]}, modell="sonnet", usd=0.21)
-        self.groesse("pc")
-        self.oeffnen("meilensteine", "document.querySelector('#inhalt .pm-entwurf')")
-        self.assertIn("1 Meilenstein(e), 1 Pakete", self.tab.js("document.querySelector('.pm-entwurf summary').textContent"))
-        self.tab.js("document.querySelector('.pm-entwurf').open = true; document.querySelector('.pm-entwurf button[data-h=plan-ja]').click()")
-        self.warten("!document.querySelector('#inhalt .pm-entwurf') && [...document.querySelectorAll('.pm-zeile')].some(z => z.textContent.includes('Online anmelden'))")
-
     def test_k8_thema_geaendert_am_meilenstein(self):
-        """K8 (A1942): ändert sich ein Thema nach der Freigabe des Meilensteins, steht das am Meilenstein – mit „Neu planen“ und
-        „Nicht begonnene anhalten“ (hält nur nicht begonnene an)."""
+        """K8 (A1942): ändert sich ein Thema nach der Freigabe des Meilensteins, steht das am Meilenstein – mit „Nicht begonnene
+        anhalten“ (hält nur nicht begonnene an). Den Knopf „Neu planen“ (Planer je Thema) gibt es seit A2950 nicht mehr."""
         planansicht.freigeben(self.con, self.pid, kern.ENTWICKLER, self.m1, "grob")
         th = self.con.execute("SELECT id FROM thema LIMIT 1").fetchone()[0]
         themen.pflegen(self.con, self.pid, "CC1", th, "Neue Fassung.")
@@ -99,28 +82,6 @@ class PlanAnsicht(Rundgang):
                 tun = f"document.querySelector('#inhalt .th-zeile[data-ms=\"{self.m1}\"]').click()"
                 self.assertEqual(self.besuchen("meilensteine", "planung-k8", bereit="document.querySelector('#inhalt .pm-zeile')", tun=tun,
                                                danach="document.querySelector('.pm-geaendert')", g=g, t=th_), [], f"{g} {th_}")
-
-    def test_bilder_entwurf(self):
-        from amw import planer
-        th = self.con.execute("SELECT id FROM thema LIMIT 1").fetchone()[0]
-        themen.pflegen(self.con, self.pid, "CC1", th, "Text.")
-        themen.freigeben(self.con, self.pid, kern.ENTWICKLER, th)               # P462 (4): Ja nur zum freigegebenen Thema
-        planer.entwurf_eintragen(self.con, self.pid, th, 1, {"meilensteine": [{"schluessel": "M1", "titel": "Online anmelden",
-                                                                                "endet_mit": "vorfuehrung"}],
-                                                             "pakete": [{"schluessel": "P1", "meilenstein": "M1", "titel": "Login-Maske",
-                                                                         "auftrag": "Bauen.", "groesse": "S", "art": "oberflaeche", "interaktiv_grund": "Oberfläche",
-                                                                         "fertig_quelle": "release"},
-                                                                        {"schluessel": "P2", "meilenstein": "M1", "titel": "Tests",
-                                                                         "auftrag": "Tests.", "groesse": "S", "art": "mechanisch",
-                                                                         "ausfuehrung": "p", "modell": "sonnet", "fertig_quelle": "commit",
-                                                                         "nach": ["P1"], "abnahme_befehl": "python -m unittest tests.test_login",
-                                                                         "bereiche": "tests/test_login.py"}]},
-                                 modell="sonnet", usd=0.21)
-        for g in ("pc", "handy"):
-            for th_ in ("hell", "dunkel"):
-                self.assertEqual(self.besuchen("meilensteine", "planung-entwurf", bereit="document.querySelector('#inhalt .pm-entwurf')",
-                                               tun="document.querySelector('.pm-entwurf').open = true", danach="document.querySelector('.pm-entwurf').open",
-                                               g=g, t=th_), [], f"{g} {th_}")
 
     def test_bilder(self):
         planansicht.freigeben(self.con, self.pid, kern.ENTWICKLER, self.m1, "grob")

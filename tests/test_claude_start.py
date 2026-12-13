@@ -89,9 +89,8 @@ class Losgeloest(unittest.TestCase):
         self.assertTrue(issubclass(claude_start.StartFehler, OSError))
 
     def test_die_module_starten_nur_so(self):
-        from amw import feinplanung, folgen, gegenlesen, grobplan, planer, stil
-        faelle = ((planer._spawn, (1, 2, 3), "amw-planer.py", ["--projekt-id", "1", "--thema", "2", "--fassung", "3"]),
-                  (grobplan._spawn, (1, 4), "amw-planer.py", ["--projekt-id", "1", "--grob", "--fassung", "4"]),
+        from amw import feinplanung, folgen, gegenlesen, grobplan, stil
+        faelle = ((grobplan._spawn, (1, 4), "amw-planer.py", ["--projekt-id", "1", "--grob", "--fassung", "4"]),
                   (feinplanung._spawn, (1, [7, 8], 2), "amw-planer.py", ["--fein", "--projekt-id", "1", "--boegen", "7,8", "--fassung", "2"]),
                   (gegenlesen._spawn, (1, 2, 3), "amw-gegenlesen.py", ["--projekt-id", "1", "--thema", "2", "--fassung", "3"]),
                   (stil._spawn, (1, 9), "amw-stil.py", ["--projekt-id", "1", "--pruefung", "9"]),
@@ -187,11 +186,10 @@ class RechteGleich(unittest.TestCase):
                 except Exception as e:                                       # noqa: BLE001 – nur: nicht die Rechte-Sperre
                     self.assertNotRegex(str(e), meldung)
 
-    def test_die_fuenf_sperren(self):
-        from amw import feinplanung, folgen, grobplan, kern, planer
+    def test_die_vier_sperren(self):                                         # A2950: die Sperre des Planers je Thema entfiel mit ihm
+        from amw import feinplanung, folgen, grobplan, kern
         mensch_lead = (kern.ENTWICKLER, "TL")
         self.sperre(lambda v: feinplanung.neu_planen(self.con, self.pid, v, 999999), "Neu fein planen lassen", mensch_lead, "CC1")
-        self.sperre(lambda v: planer.uebernehmen(self.con, self.pid, v, 999999), "nimmt der Lead an", mensch_lead, "CC1")
         self.sperre(lambda v: folgen.vorschlagen(self.con, self.pid, v, "keine", 1), "Folgenprüfung gilt", (kern.ENTWICKLER,), "TL")
         self.sperre(lambda v: folgen.entscheiden(self.con, self.pid, v, 999999, True), "entscheidet der Mensch", (kern.ENTWICKLER,), "TL")
         self.assertEqual(grobplan._stimme(self.con, self.pid, kern.ENTWICKLER, "x", "b", "konzept"), ("mensch", [kern.ENTWICKLER]))

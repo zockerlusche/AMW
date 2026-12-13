@@ -4,7 +4,7 @@ import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im 
 import unittest
 from unittest import mock
 
-from amw import (abschlusslage, db, delta_start, feinplanung, fertigquelle, fragentopf, fuer_dich, grobplan, kern, planansicht, planer, planung, projektweg_seite, steuerung,
+from amw import (abschlusslage, db, feinplanung, fertigquelle, fragentopf, fuer_dich, grobplan, kern, planansicht, planung, projektweg_seite, steuerung,
                  themen, tore, urteil, veroeffentlichung, workbench, zwischenpruefung)
 from tests import test_planung
 from tests import test_projektweg_seite as pws
@@ -20,8 +20,7 @@ class Grund(pws.Grund):
         for e in d["eintraege"]:
             self.assertEqual(set(e), {"art", "id", "titel", "was", "seit_utc", "ziel", "blockiert", "empfehlung"}
                              | ({"gegen"} if e["art"] == "thema" else set())    # A2291: empfehlung · A2305: Themen sagen, was der Gegenleser meint
-                             | ({"start"} if e["art"] == "plan" and e["was"] == "starten" else set())    # A2353: „M<n> starten?“ mit Werten
-                             | ({"delta"} if e["art"] == "aenderung" else set()))   # A2353 Punkt 7: was das Delta startet
+                             | ({"start"} if e["art"] == "plan" and e["was"] == "starten" else set()))    # A2353: „M<n> starten?“ mit Werten
             self.assertTrue(e["empfehlung"] is None or isinstance(e["empfehlung"], dict), e)
             self.assertTrue(e["titel"] and e["was"] and e["seit_utc"] and e["ziel"]["sicht"], e)
             self.assertIs(type(e["blockiert"]), bool)
@@ -207,32 +206,6 @@ class Plan(Grund):
         self.assertEqual((self.art("grob"), sorted(e["titel"] for e in self.art("plan"))), ([], ["Welt sichtbar", "Zusatz"]))
 
 
-class Aenderung(Grund):
-    def test_aenderung_dann_start(self):
-        t = pws.wartende_aenderung(self.con, self.pid)
-        e, = self.art("aenderung", "start", "plan")
-        self.assertEqual((e["art"], e["titel"], e["was"], e["ziel"]["thema"]), ("aenderung", "Speichern und Laden", "freigeben", t[2]))
-        with mock.patch.object(delta_start, "nach_dem_ja", return_value=None):
-            planer.uebernehmen(self.con, self.pid, MENSCH, t[2])
-        b = self.bogen("Drei Speicherplätze")
-        e, = self.art("aenderung", "start", "plan", "grob")
-        self.assertEqual((e["art"], e["id"], e["titel"], e["was"], e["ziel"]["nr"]), ("start", f"M{b['nr']}", "Drei Speicherplätze", "starten", b["id"]))
-        self.regel(feinplan_freigabe="co+lead", grobplan_freigabe="co+lead", co_entwickler="CC1")
-        self.assertEqual([x["art"] for x in self.art("start")], ["start"])                      # nachholen kann nur der Mensch
-        delta_start.nachholen(self.con, self.pid, MENSCH, b["id"])
-        self.assertEqual(self.art("aenderung", "start", "plan", "grob"), [])
-
-    def test_co_und_lead_nicht(self):
-        pws.wartende_aenderung(self.con, self.pid)
-        self.regel(feinplan_freigabe="co+lead", grobplan_freigabe="co+lead", co_entwickler="CC1")
-        self.assertEqual(self.art("aenderung"), [])
-
-    def test_gescheiterte_klaert_der_lead(self):
-        pws.gescheiterte_aenderung(self.con, self.pid)
-        self.assertEqual(len(projektweg_seite.daten(self.con, self.pid)["fein"]["delta_fehler"]), 1)
-        self.assertEqual(self.alle(), [])
-
-
 class Abnahme(Grund):
     def bereit(self, bis="abschluss"):
         pws.demo(self.con, self.pid, bis)
@@ -410,10 +383,9 @@ class Getrennt(Grund):
         self.post(kurz="Platz schaffen")
         self.aufgabe(quelle="ja", bereit=True)
         self.aufgabe("Konto anlegen", agent=MENSCH)
-        pws.wartende_aenderung(self.con, self.pid)
         self.assertEqual(self.alle_von(q), [])
         pws.demo(self.con, q, "abschluss")
-        self.assertEqual(sorted(self.alle_von(self.pid)), ["aenderung", "aufgabe", "eigene", "frage", "nachricht"])
+        self.assertEqual(sorted(self.alle_von(self.pid)), ["aufgabe", "eigene", "frage", "nachricht"])   # A2950: keine Art „aenderung“ mehr
         self.assertEqual(self.alle_von(q), ["abnahme"])
 
     def alle_von(self, pid):

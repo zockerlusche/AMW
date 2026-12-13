@@ -5,7 +5,7 @@ Im Leitstand entfallen: die Zeile „Fragen n · Öffnen ›“ (A2677), Fragen 
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import json
 
-from amw import db, kern, menschfrage, planer, planung, projektzustand, ueberwachung
+from amw import db, kern, menschfrage, planung, projektzustand, ueberwachung
 from tests.rundgang import Rundgang
 from tests.test_leitstand_abnahme import FERTIG
 
@@ -20,9 +20,8 @@ class FragenEinOrt(Rundgang):
         kern.frage_neu(self.con, self.pid, "TL", "entwickler", "Welche Farbe?", [("A", "rot"), ("B", "blau")], empfehlung="A",
                        grund="rot passt", pruefen=False)
         with db.schreiben(self.con):                                       # dazu die Frage der AMW an der Tagesgrenze der Planer (A2532)
-            db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc=db.jetzt(), von="AMW", art=planer.ENTWURF,
-                         text=json.dumps({"thema": 1, "fassung": 1, "usd": 5.01}))
-            planer._grenze_erreicht(self.con, self.pid, 7, 1, None)
+            db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc=db.jetzt(), von="AMW", art="feinplan_entwurf",
+                         text=json.dumps({"boegen": [m], "fassung": 1, "usd": 5.01}))
         self.mfrage = menschfrage.planer_grenze_fragen(self.con, self.pid)
 
     # --- Server ------------------------------------------------------------------------------------

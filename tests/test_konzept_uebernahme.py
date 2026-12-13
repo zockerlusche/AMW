@@ -122,7 +122,7 @@ class Uebernahme(unittest.TestCase):
     def test_anlegen_nur_im_eigenen_projekt_nichts_freigegeben(self):
         g, x = self.pid["GlassWorld"], self.pid["Anderes"]
         fremd_vorher, sha = self.zeilen(x), self.sha()
-        with mock.patch.object(gegenlesen, "_spawn") as spawn, mock.patch("amw.planer.anstossen") as planer:
+        with mock.patch.object(gegenlesen, "_spawn") as spawn, mock.patch("amw.feinplanung.anstossen") as planer:
             r = ku.uebernehmen(self.con, g, "TL", self.datei, anlegen=True)
         spawn.assert_not_called()                                         # kein Gegenleser, kein Planer: nur Entwürfe
         planer.assert_not_called()

@@ -8,11 +8,10 @@ import unittest
 from typing import Any, cast
 from unittest import mock
 
-from amw import db, feinplanung, kern, planansicht, planer, planpruefung
+from amw import db, feinplanung, kern, planansicht, planpruefung
 from amw import planpruefung as pp
 from tests import test_a2031_feinplanung as fp      # als Modul: ihre Testklassen laufen hier nicht ein zweites Mal
 from tests import test_fuer_dich as tfd
-from tests import test_planer as tp
 from tests import test_projektweg_seite as pws
 
 OHNE_MESSUNG = (None, {})
@@ -269,50 +268,6 @@ class NichtInFuerDich(tfd.Grund):
         feinplanung.entwurf_eintragen(self.con, self.pid, [self.m["id"]], 2, plan)
         self.assertFalse(planpruefung.durchgefallen(self.con, self.pid, self.m["id"]))
         self.assertEqual(len(self.art("plan")), 1)
-
-
-class ThemaPlaner(unittest.TestCase):
-    """Planer je Thema: durchgefallen → kein Ja-Auftrag, Meldung mit Befund (wie ein Entwurf mit Funden); bestanden → Anteil in der Summe."""
-    con: Any
-    pid: int
-    tid: int
-    setUp = tp.Grund.setUp
-    post = tp.Grund.post
-
-    def ergebnis(self, grund: "str | None" = "Oberfläche"):
-        e = copy.deepcopy(tp.ERGEBNIS)
-        e["pakete"][0]["interaktiv_grund"] = grund
-        if not grund:
-            del e["pakete"][0]["interaktiv_grund"]
-        return e
-
-    def test_faellt_durch(self):
-        eid = planer.entwurf_eintragen(self.con, self.pid, self.tid, 1, self.ergebnis(None))
-        e = planer.letzter_entwurf(self.con, self.pid, self.tid) or {}
-        self.assertEqual((e["id"], e["durchgefallen"]), (eid, [{"regel": "fenster_ohne_grund", "paket": "P1"}]))
-        self.assertNotIn("entwurf", e)
-        self.assertEqual(self.post("TL")[-1][0], "meldung")
-        self.assertIn("fällt durch die Plan-Prüfung", self.post("TL")[-1][1])
-
-    def test_besteht_mit_anteil(self):
-        planer.entwurf_eintragen(self.con, self.pid, self.tid, 1, self.ergebnis())
-        self.assertEqual(self.post("TL")[-1][0], "auftrag")
-        text = self.con.execute("SELECT text FROM nachricht WHERE von = 'AMW' ORDER BY id DESC LIMIT 1").fetchone()[0]
-        self.assertIn("Headless", text)
-        self.assertIn("im Fenster: Oberfläche", text)
-
-    def test_ruecklauf_beim_planer(self):
-        t = self.con.execute("SELECT * FROM thema WHERE id = ?", (self.tid,)).fetchone()
-        laeufe, nach = [], []
-
-        def planen(con, pid, t, fassung, modell, prog=None, zusatz=None, nachbessern=None):
-            laeufe.append(1)
-            nach.append(nachbessern)
-            return {"ergebnis": json.dumps(self.ergebnis(None if len(laeufe) == 1 else "Oberfläche")), "usd": 0.1, "fehler": None, "delta": None}
-        with mock.patch.object(planer, "planen", planen), mock.patch.dict(os.environ, {"AMW_PLANER_AUS": ""}):
-            planer.planen_mit_nachbesserung(self.con, self.pid, t, 1, "sonnet")
-        self.assertEqual(len(laeufe), 2)
-        self.assertIn("läuft im Fenster ohne Grund", nach[1]["funde"][0])
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-"""A2262 (TH161, TH164 Fassung 8): Planer je Thema, Grob- und Feinplaner bekommen die vier Regeln ausdrücklich in ihren Auftrag –
+"""A2262 (TH161, TH164 Fassung 8): Grob- und Feinplaner (den Planer je Thema gibt es seit A2950 nicht mehr) bekommen die vier Regeln ausdrücklich in ihren Auftrag –
 geprüft als TEXT über den echten Weg (planen → Dateien im eigenen Ordner → arbeiter.laufen, Attrappe), wie A2029. Dazu p_vorgabe:
 Logik mit Abnahme-Befehl ist p, gleich welcher Größe und Art; Oberfläche nie. Und: Pakete mit gemeinsamen Dateien dürfen statt einer
 Kette nie_gleichzeitig tragen."""
@@ -49,16 +49,6 @@ def pruefe(test, auftrag):
     for nr, teile in enumerate(REGELN, 1):
         for t in teile:
             test.assertIn(t, text, f"Regel {nr}")
-
-
-class PlanerJeThema(test_planer.Grund):
-    def test_auftrag_enthaelt_die_vier_regeln(self):
-        themen.freigeben(self.con, self.pid, kern.ENTWICKLER, self.tid)
-        t = self.con.execute("SELECT * FROM thema WHERE id = ?", (self.tid,)).fetchone()
-        fassung = self.con.execute("SELECT MAX(nr) FROM thema_fassung WHERE thema_id = ?", (self.tid,)).fetchone()[0]
-        auftrag, dateien = eingefangen(self, lambda: planer.planen(self.con, self.pid, t, fassung, "sonnet"))
-        pruefe(self, auftrag)
-        self.assertIn("schema.md", dateien)
 
 
 class Grobplaner(test_grobplan.Grund):

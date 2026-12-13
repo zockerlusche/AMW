@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from amw import db, feinplanung, kern, planer, thema_abloesen as ta, verknuepfung as vk
+from amw import db, feinplanung, kern, thema_abloesen as ta, verknuepfung as vk
 
 
 class Grund(unittest.TestCase):
@@ -32,9 +32,6 @@ class Grund(unittest.TestCase):
         kern.agent_neu(self.con, self.pid, "CC1")
         self.angestossen = []                                                           # Feinplaner: nur mitschreiben
         p = mock.patch.object(feinplanung, "anstossen", lambda con, pid, boegen, **k: self.angestossen.append((boegen, k)) or {})
-        p.start()
-        self.addCleanup(p.stop)
-        p = mock.patch.object(planer, "anstossen", side_effect=AssertionError("nie der Themen-Planer"))
         p.start()
         self.addCleanup(p.stop)
 

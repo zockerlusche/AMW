@@ -5,7 +5,7 @@ import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im 
 import unittest
 from unittest import mock
 
-from amw import grobplan, kern, planer
+from amw import feinplanung, grobplan, kern
 from tests.rundgang import Rundgang
 from tests.test_projektweg_seite import demo
 
@@ -15,7 +15,7 @@ FEIN = ".pjw-ast[data-schritt=fein]"
 class Seite(Rundgang):
     def daten(self):
         kern.agent_neu(self.con, self.pid, "CC1")
-        for ziel in (grobplan, planer):
+        for ziel in (grobplan, feinplanung):                  # A2950: den Planer je Thema gibt es nicht mehr
             p = mock.patch.object(ziel, "STARTER", lambda *a, **k: 4711)
             p.start()
             self.addCleanup(p.stop)

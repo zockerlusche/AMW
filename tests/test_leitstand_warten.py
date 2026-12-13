@@ -129,15 +129,15 @@ class Warten(unittest.TestCase):
         g = self.daten()["gruende"]
         self.assertEqual([(x["art"], x["bezug"], x["aid"]) for x in g], [("wartet_paket", f"A{laeuft}", wartet)])
 
-    def test_konzeptaenderung(self):
-        from amw import delta_halt
+    def test_keine_konzeptaenderung_mehr(self):
+        """A2950: den Grund „angehalten bis zum Ja zu einer Konzeptänderung“ (Delta-Weg) gibt es nicht mehr – ein alter Wartegrund
+        dieser Form ist ein gewöhnlicher Monitor-Grund und erzeugt keinen eigenen Leitstand-Grund."""
         aid = self.paket()
         with db.schreiben(self.con):
-            db.einfuegen(self.con, "wartegrund", projekt_id=self.pid, aufgabe_id=aid, art="monitor", bezug=delta_halt.bezug(7),
+            db.einfuegen(self.con, "wartegrund", projekt_id=self.pid, aufgabe_id=aid, art="monitor", bezug="das Ja zur Änderung TH7",
                          angelegt_utc="2026-11-28T10:00:00Z", angelegt_von="AMW")
-        g = self.daten()["gruende"]
-        self.assertEqual(g, [{"art": "konzeptaenderung", "seit": "2026-11-28T10:00:00Z", "bis": None,
-                              "bezug": delta_halt.bezug(7), "aid": aid}])
+        self.assertNotIn("konzeptaenderung", leitstand_warten.ARTEN)
+        self.assertEqual([g for g in self.daten()["gruende"] if g["aid"] == aid and g["art"] == "konzeptaenderung"], [])
 
     def test_nur_werte_bekannte_arten(self):
         pause.an(self.con, self.pid, kern.ENTWICKLER)

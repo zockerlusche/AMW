@@ -10,7 +10,7 @@ import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im 
 import os
 import unittest
 
-from amw import aktionen, db, kern, planer, planung, projektweg_seite, themen, verknuepfung
+from amw import aktionen, db, kern, planung, projektweg_seite, themen, verknuepfung
 from tests.rundgang import Rundgang
 from tests.test_aktualisieren import Grund
 
@@ -51,7 +51,7 @@ def lage(con, pid):
     meilenstein(con, pid, t["fertig"], "fertig")
     t["nichts"] = thema(con, pid, "Frei, nichts zu bauen")
     with db.schreiben(con):
-        planer._ereignis(con, pid, "AMW", planer.NICHTS, t["nichts"], grund="schon da")
+        themen._ereignis_frei(con, pid, "AMW", themen.NICHTS_ZU_BAUEN, {"thema": t["nichts"], "grund": "schon da"})   # A2950: der Vermerk ohne Planer je Thema
     t["zurueck"] = thema(con, pid, "Frei, M zurückgestellt")
     meilenstein(con, pid, t["zurueck"], "zurueckgestellt")
     t["abgeloest"] = thema(con, pid, "Abgelöst")

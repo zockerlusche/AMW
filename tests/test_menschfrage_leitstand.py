@@ -5,7 +5,7 @@ Rückseite; Bilder über AMW_RUNDGANG_BILDER."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import json
 
-from amw import db, kern, menschfrage, planer
+from amw import db, kern, menschfrage
 from tests.rundgang import Rundgang
 from tests.test_leitstand_abnahme import FERTIG
 
@@ -19,8 +19,8 @@ class PlanerWert(Rundgang):
 
     def kosten(self, usd):
         with db.schreiben(self.con):
-            db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc=db.jetzt(), von="AMW", art=planer.ENTWURF,
-                         text=json.dumps({"thema": 1, "fassung": 1, "usd": usd}))
+            db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc=db.jetzt(), von="AMW", art="feinplan_entwurf",
+                         text=json.dumps({"boegen": [], "fassung": 1, "usd": usd}))
 
     def gegenlesen(self, usd):
         from amw import gegenlesen
@@ -45,8 +45,6 @@ class PlanerWert(Rundgang):
 
     def test_grenze_rot_und_weg_zur_frage(self):
         self.kosten(5.01)
-        with db.schreiben(self.con):
-            planer._grenze_erreicht(self.con, self.pid, 7, 1, None)
         self.assertTrue(menschfrage.planer_grenze_fragen(self.con, self.pid))
         self.oeffnen_start()
         self.assertEqual(self.tab.js(f"document.querySelector('{WERT} b').textContent"), "5,01 / 5 $")

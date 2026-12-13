@@ -1,13 +1,11 @@
 """Nachbesserungen aus P461 (K6/A1950) und P462 (K4/A1940): das Ja gilt zum gesehenen Stand (Fingerabdruck), Freigabe
 wird offen, wenn sich der Plan danach ändert; Verschieben fertiger Meilensteine sauber abgewiesen; „Jetzt starten“ nur Lead/
-Mensch; Planer auch bei Freigabe durch Co + Lead; Abnahme-Befehl wie beim Arbeiter geprüft und sichtbar; plan-ja/planen als
-Entwickler nur im eigenen Terminal; Ja nur zur aktuellen Fassung eines freigegebenen Themas, nur einmal, bestehender
-Meilenstein muss noch offen sein; der Knopf schickt die Entwurfsnummer."""
+Mensch; Folgen auch bei Freigabe durch Co + Lead; Abnahme-Befehl wie beim Arbeiter geprüft und sichtbar. (Die Teile zum Ja des
+Planentwurfs je Thema entfielen mit A2950.)"""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import contextlib
 import copy
 import io
-import os
 from unittest import mock
 
 from amw import cli, db, kern, planansicht, planer, planung, themen
@@ -68,17 +66,15 @@ class K6(test_planansicht.Grund):
 
 
 class K4(test_planer.Grund):
-    def test_planer_auch_bei_freigabe_durch_co_und_lead(self):
+    def test_folgen_auch_bei_freigabe_durch_co_und_lead(self):
+        """A2950: auch die Freigabe durch Co und Lead zieht die Folgen (themen.nach_freigabe) – erst mit dem zweiten Ja."""
         kern.agent_neu(self.con, self.pid, "Co")
         kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, co_entwickler="Co", thema_freigabe="co+lead", grobplan_freigabe="co+lead", feinplan_freigabe="co+lead", abschluss_freigabe="co+lead")
-        planung.bogen_neu(self.con, self.pid, "TL", "Bestand")        # A2030: bestehendes Projekt – Planer je Thema wie bisher
-        gestartet = []
-        with mock.patch.object(planer, "STARTER", lambda pid, tid, fassung: gestartet.append((tid, fassung)) or 1), \
-                mock.patch.dict(os.environ, {"AMW_PLANER_AUS": ""}):
+        with mock.patch.object(themen, "nach_freigabe") as folgen:
             themen.ja_geben(self.con, self.pid, "Co", f"TH{self.tid}")
-            self.assertEqual(gestartet, [])
+            folgen.assert_not_called()
             themen.ja_geben(self.con, self.pid, "TL", f"TH{self.tid}")
-        self.assertEqual(gestartet, [(self.tid, 1)])
+        folgen.assert_called_once_with(self.con, self.pid, self.tid, 1)
 
     def test_abnahme_befehl_wie_beim_arbeiter_und_sichtbar(self):
         for boese in ("python -m unittest && del x", "pytest | tee log", "pytest > aus.txt", "a; b"):
@@ -90,43 +86,4 @@ class K4(test_planer.Grund):
         self.assertIn("    Auftrag: SSO-Anmeldung bauen.", z)
         self.assertIn("    Abnahme-Befehl: python -m unittest tests.test_anmeldung", z)
 
-    def test_entwickler_nur_im_eigenen_terminal(self):
-        themen.freigeben(self.con, self.pid, kern.ENTWICKLER, f"TH{self.tid}")
-        planer.entwurf_eintragen(self.con, self.pid, self.tid, 1, ERGEBNIS)
-        for aktion in ("plan-ja", "planen"):
-            with mock.patch.dict(os.environ, {"CLAUDECODE": "1"}), contextlib.redirect_stdout(io.StringIO()), \
-                    contextlib.redirect_stderr(io.StringIO()) as fehler:
-                rc = cli.main(["thema", aktion, f"TH{self.tid}", "--projekt", "Produkt", "--von", "Entwickler"])
-            self.assertNotEqual(rc, 0, aktion)
-            self.assertIn("nicht aus einer Agenten-Sitzung", fehler.getvalue() + str(rc))
 
-    def test_ja_nur_zur_aktuellen_fassung_und_einmal(self):
-        planer.entwurf_eintragen(self.con, self.pid, self.tid, 1, ERGEBNIS)
-        with self.assertRaisesRegex(kern.AmwFehler, "nicht freigegeben"):
-            planer.uebernehmen(self.con, self.pid, "TL", self.tid)
-        themen.freigeben(self.con, self.pid, kern.ENTWICKLER, f"TH{self.tid}")
-        themen.pflegen(self.con, self.pid, "CC1", self.tid, "Neue Fassung.")
-        themen.freigeben(self.con, self.pid, kern.ENTWICKLER, f"TH{self.tid}")
-        with self.assertRaisesRegex(kern.AmwFehler, "Fassung 1, TH.* hat jetzt Fassung 2"):
-            planer.uebernehmen(self.con, self.pid, "TL", self.tid)
-        e = planer.entwurf_eintragen(self.con, self.pid, self.tid, 2, ERGEBNIS)
-        planer.uebernehmen(self.con, self.pid, "TL", self.tid, eid=e)
-        with self.assertRaisesRegex(kern.AmwFehler, "schon angenommen"):
-            planer.uebernehmen(self.con, self.pid, "TL", self.tid, eid=e)
-
-    def test_bestehender_meilenstein_weg_meldung_statt_absturz(self):
-        themen.freigeben(self.con, self.pid, kern.ENTWICKLER, f"TH{self.tid}")
-        b = planung.bogen_neu(self.con, self.pid, "TL", "Alt")
-        d = copy.deepcopy(ERGEBNIS)
-        d["meilensteine"] = [{"schluessel": "M1", "bestehend": planung.bogen_zeile(self.con, self.pid, b)["nr"]}]
-        planer.entwurf_eintragen(self.con, self.pid, self.tid, 1, d)
-        planung.bogen_status(self.con, self.pid, "TL", b, "verworfen")
-        with self.assertRaisesRegex(kern.AmwFehler, "gibt es nicht mehr offen"):
-            planer.uebernehmen(self.con, self.pid, "TL", self.tid)
-
-    def test_knopf_ja_gilt_dem_gezeigten_entwurf(self):
-        themen.freigeben(self.con, self.pid, kern.ENTWICKLER, f"TH{self.tid}")
-        alt = planer.entwurf_eintragen(self.con, self.pid, self.tid, 1, ERGEBNIS)
-        planer.entwurf_eintragen(self.con, self.pid, self.tid, 1, ERGEBNIS)
-        with self.assertRaisesRegex(kern.AmwFehler, "neueren Entwurf"):
-            planansicht.entwurf_ja(self.con, self.pid, kern.ENTWICKLER, self.tid, alt)

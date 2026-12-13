@@ -132,12 +132,11 @@ class Daten(Grund):
                             {"art": "plan", "id": "M4", "start": {"bogen": 4}, "ziel": {"sicht": "projektweg", "schritt": "fein", "nr": 4}},
                             {"art": "start", "id": "M5", "ziel": {"sicht": "projektweg", "schritt": "fein", "nr": 5}},
                             {"art": "grob", "id": "M6", "ziel": {"sicht": "projektweg", "schritt": "grob", "ms": 6}},
-                            {"art": "aenderung", "id": "TH7", "ziel": {"sicht": "projektweg", "schritt": "fein", "nr": 7}},
                             {"art": "frage", "id": "F1", "ziel": {"sicht": "fragen", "nr": 1}},              # Fragen zählen am Menüpunkt Fragen
                             {"art": "vorschlag", "id": "CC1", "ziel": {"sicht": "agent", "nr": "CC1"}}]}
-        self.assertEqual(workbench._projektweg_zahl(self.con, self.pid, leer, [], fd), 7)
+        self.assertEqual(workbench._projektweg_zahl(self.con, self.pid, leer, [], fd), 6)   # A2950: ohne Plan-Ja der Änderung
         with mock.patch("amw.fuer_dich.sammeln", return_value=dict(fd, zahl=9, fehler=[], geparkt=[], ueberarbeitet=[])):
-            self.assertEqual(workbench.daten_start(self.con, self.pid)["zaehler"]["projektweg"], 7)   # dieselbe Zahl aus den Startdaten
+            self.assertEqual(workbench.daten_start(self.con, self.pid)["zaehler"]["projektweg"], 6)   # dieselbe Zahl aus den Startdaten
 
     def test_5_texte_ohne_prosa(self):
         for sprache, ich in (("de", r"\b(ich|jetzt)\b"), ("en", r"\b(I|now)\b")):

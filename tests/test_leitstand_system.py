@@ -12,7 +12,7 @@ from tests import test_a2006_leitstand as t6
 from tests.test_leitstand_daten import Grund
 
 OBERGRENZE = 70           # gemessen L4454: 60 bei 20, 59 bei 400 Paketen; wichtig ist: wächst nicht mit den Paketen
-BAUSTEINE = {"status", "sync", "version", "protokoll", "warten", "plaetze", "abschluss", "konzept", "kosten"}
+BAUSTEINE = {"status", "sync", "version", "protokoll", "warten", "plaetze", "abschluss", "kosten"}
 
 
 class Grenze(t6.Obergrenze):

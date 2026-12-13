@@ -302,17 +302,16 @@ class Aufbau(jetzt_seite.Jetzt):
             x = echt(con, pid)
             x["sync"] = {"zustand": "fehler", "fehler_seit_utc": "2026-12-02T08:00:00Z", "alter_s": 900}
             x["version"] = {"version": "2.9.0", "gesperrt": True, "probe": None}
-            x["konzept"] = {"laeuft": True, "themen": [{"nummer": "TH9"}]}
             return x
         self.groesse("pc")
         self.oeffnen("start", FERTIG_AUFBAU)
         vorher = self.tab.js("document.querySelector('.ls-warnungen')?.innerText || ''")
-        for teil in ("Online-Abgleich", "gesperrt", "Konzeptänderung"):
+        for teil in ("Online-Abgleich", "gesperrt"):
             self.assertNotIn(teil, vorher)                                                         # ohne Störung kein Wert
         with mock.patch("amw.leitstand.system", side_effect=gestoert):
             self.oeffnen("start", FERTIG_AUFBAU + " && document.querySelector('.ls-warnungen')")
             w = " ".join(self.tab.js("document.querySelector('.ls-warnungen').innerText").split())
-        for teil in ("Online-Abgleich Fehler seit", "Claude Code 2.9.0 gesperrt", "Konzeptänderung TH9"):
+        for teil in ("Online-Abgleich Fehler seit", "Claude Code 2.9.0 gesperrt"):
             self.assertIn(teil, w)
 
     def test_fenster_und_achtung_als_werte_nicht_als_karten(self):

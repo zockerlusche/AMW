@@ -6,7 +6,7 @@ import contextlib
 import io
 from unittest import mock
 
-from amw import (aktionen, arbeitspaket, auslieferung, cli, db, dokumente, fertigquelle, kern, planer_delta, planung, reihenfolge, themen, urteil, verlauf_quellen, verteilen, waechter, wartegrund,
+from amw import (aktionen, arbeitspaket, auslieferung, cli, db, dokumente, fertigquelle, kern, planung, reihenfolge, urteil, verlauf_quellen, verteilen, waechter, wartegrund,
                  workbench, zeitplan, zwischenpruefung)
 from tests import test_eingriff_verschieben
 
@@ -379,7 +379,4 @@ class Anzeige(Grund):
         p = self.punkt()["paket"]
         self.assertEqual(arbeitspaket.lesen(self.con, p)["art"], "agent")                   # nie headless
         self.assertTrue(zwischenpruefung.ist(self.con, p))
-        self.assertFalse(zwischenpruefung.ist(self.con, self.a))
-        tid = themen.neu(self.con, self.pid, MENSCH, "Motor")
-        r = planer_delta.anwenden(self.con, self.pid, MENSCH, tid, 1, {"verwerfen": [{"paket": p, "grund": "weg"}], "aendern": [{"paket": p, "auftrag": "anders"}]})
-        self.assertEqual((r["geaendert"], r["verworfen"], r["uebersprungen"]), ([], [], [f"A{p} ist ein Prüfpunkt"] * 2))
+        self.assertFalse(zwischenpruefung.ist(self.con, self.a))         # A2950: den Delta-Planer, der Pakete änderte/verwarf, gibt es nicht mehr

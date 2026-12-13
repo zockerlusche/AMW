@@ -1,5 +1,5 @@
 """A2933 (TH200 D „Änderungen“): Block „Änderungen“ – je geändertem Thema eine Karte mit Übernehmen oder Nein, je Meilenstein
-„betroffen durch TH… Fassung …“ und dem Stand nach TH200 D; Übernehmen stößt den Feinplaner je Stand an, nie den Themen-Planer."""
+„betroffen durch TH… Fassung …“ und dem Stand nach TH200 D; Übernehmen stößt den Feinplaner je Stand an (A2950: den Themen-Planer gibt es nicht mehr)."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import json
 import os
@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from amw import aenderungen_karten as ak, db, feinplanung, kern, planer, themen, verknuepfung as vk
+from amw import aenderungen_karten as ak, db, feinplanung, kern, themen, verknuepfung as vk
 
 
 class Grund(unittest.TestCase):
@@ -29,9 +29,6 @@ class Grund(unittest.TestCase):
         kern.agent_neu(self.con, self.pid, "CC1")
         self.angestossen = []
         p = mock.patch.object(feinplanung, "anstossen", lambda con, pid, boegen, **k: self.angestossen.append((boegen, k)) or {})
-        p.start()
-        self.addCleanup(p.stop)
-        p = mock.patch.object(planer, "anstossen", side_effect=AssertionError("nie der Themen-Planer"))
         p.start()
         self.addCleanup(p.stop)
 

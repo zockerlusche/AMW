@@ -136,7 +136,7 @@ class Abrufe(Grund):
     NUR_DB = {"/api/start": ("fragen", "fragen_anzahl", "an_dich", "eingang", "zaehler", "planung_wartet", "stand", "fuer_dich",
                              "themen_fuer_dich", "bogen_nr", "halt", "ende", "aufgaben_zur_abnahme", "pruefpunkte"),   # A2719: zur_abnahme seit A2679 weg
               "/api/leitstand": ("zuletzt",),                                   # A2374: entscheidungen, lead_aufgaben entfallen
-              "/api/leitstand_system": ("abschluss", "konzept", "fehlt")}
+              "/api/leitstand_system": ("abschluss", "fehlt")}
 
     def setUp(self):
         super().setUp()

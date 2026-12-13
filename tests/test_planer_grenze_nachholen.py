@@ -61,14 +61,15 @@ class Feinplan(Grund):
         vorher = self.post("TL")
         feinplanung._planer_anstossen(self.con, self.pid, [b2], "Im laufenden Meilenstein läuft das letzte Paket")
         neu = self.post("TL")[len(vorher):]
-        self.assertEqual([a for a, _ in neu], ["info"])                        # kein Auftrag „jetzt fein planen“ an den Lead
+        self.assertEqual(neu, [])                                              # A2950 (F5660): kein Auftrag und keine Info an den Lead –
+        self.assertTrue(self.con.execute("SELECT 1 FROM frage WHERE projekt_id = ? AND an = 'entwickler'", (self.pid,)).fetchone())  # die Frage an den Menschen
         self.assertEqual(self.gestartet, [])
         self.assertEqual(feinplanung.nachholen(self.con, self.pid), [])        # heute noch voll
         with FREI:
             self.assertEqual(len(feinplanung.nachholen(self.con, self.pid)), 1)
             self.assertEqual(feinplanung.nachholen(self.con, self.pid), [])    # nur einmal
         self.assertEqual([x[:2] for x in self.gestartet], [("fein", [m2])])
-        self.assertEqual(self.post("TL")[len(vorher) + 1:], [])
+        self.assertEqual(self.post("TL")[len(vorher):], [])
 
 
 class Dienst(unittest.TestCase):

@@ -84,16 +84,20 @@ class Projektweg(Grund):
             verlauf.projektweg(self.con, self.pid, rolle="chef")
 
     def test_was_die_amw_schon_festhaelt_wird_gelesen_nicht_doppelt(self):
-        """Themen, Gegenlesen, Planer und Meilenstein-Freigaben stehen schon in der AMW – der Weg liest sie mit Rolle und Text."""
-        from amw import planansicht, planer, themen
+        """Themen, Gegenlesen, Planer und Meilenstein-Freigaben stehen schon in der AMW – der Weg liest sie mit Rolle und Text. Die
+        Einträge des früheren Planers je Thema (seit A2950 entfernt) bleiben als Verlauf lesbar – hier direkt als Ereignis angelegt."""
+        from amw import planansicht, themen
         tid = themen.neu(self.con, self.pid, "TL", "Anmeldung", pfleger="CC1")
         themen.pflegen(self.con, self.pid, "CC1", tid, "Wer die Seite öffnet, meldet sich an.")
         themen.freigeben(self.con, self.pid, kern.ENTWICKLER, tid)
         with db.schreiben(self.con):
-            planer._ereignis(self.con, self.pid, "AMW", planer.ANGESTOSSEN, tid, fassung=1, modell="sonnet")
+            db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc=db.jetzt(), von="AMW", art="thema_planer",
+                         text='{"thema": %d, "fassung": 1, "modell": "sonnet"}' % tid)
             db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc=db.jetzt(), von="TL", art="thema_gegengelesen",
                          text='{"thema": %d, "fassung": 1}' % tid)
-        planer.entwurf_eintragen(self.con, self.pid, tid, 1, None, modell="sonnet", fehler=["kein JSON"])
+        with db.schreiben(self.con):
+            db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc=db.jetzt(), von="AMW", art="thema_planentwurf",
+                         text='{"thema": %d, "fassung": 1, "modell": "sonnet", "fehler": ["kein JSON"]}' % tid)
         with db.schreiben(self.con):
             db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc=db.jetzt(), von="TL", art=planansicht.JA,
                          bogen_id=self.bid, text='{"bogen": %d, "art": "grob", "rolle": "lead"}' % self.bid)

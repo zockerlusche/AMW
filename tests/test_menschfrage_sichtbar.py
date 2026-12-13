@@ -3,7 +3,7 @@ heute“, an der Grenze rot „Grenze erreicht · weiter morgen“ mit Weg zur F
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import json
 
-from amw import db, leitstand_amw, menschfrage, planer
+from amw import db, leitstand_amw, menschfrage
 from tests.test_menschfrage import Grund
 
 
@@ -20,15 +20,11 @@ class PlanerImTeam(Grund):
 
     def test_grenze_erreicht_mit_frage(self):
         self.kosten(5.01)
-        with db.schreiben(self.con):
-            planer._grenze_erreicht(self.con, self.pid, 7, 1, "TL")
         fid = menschfrage.planer_grenze_fragen(self.con, self.pid)
         self.assertEqual(self.planer(), {"heute_usd": 5.01, "grenze": 5.0, "erreicht": True, "frage": fid})
 
     def test_beantwortet_keine_frage_mehr(self):
         self.kosten(5.01)
-        with db.schreiben(self.con):
-            planer._grenze_erreicht(self.con, self.pid, 7, 1, "TL")
         fid = menschfrage.planer_grenze_fragen(self.con, self.pid)
         from amw import kern
         kern.frage_antworten(self.con, self.pid, fid, "option", "B", "workbench")
@@ -70,8 +66,6 @@ class Warnzeile(Grund):
     def test_offene_frage_steht_nicht_in_den_warnungen(self):
         from amw import ueberwachung
         self.kosten(5.01)
-        with db.schreiben(self.con):
-            planer._grenze_erreicht(self.con, self.pid, 7, 1, "TL")
         self.assertTrue(menschfrage.planer_grenze_fragen(self.con, self.pid))
         self.assertFalse([x for x in ueberwachung.warnungen(self.con, self.pid) if x["art"] == "frage"])
 

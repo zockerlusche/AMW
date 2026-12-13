@@ -9,13 +9,13 @@ import re
 import unittest
 from unittest import mock
 
-from amw import db, grobplan, kern, planer
+from amw import db, feinplanung, grobplan, kern
 from tests.rundgang import Rundgang
 from tests.test_projektweg_seite import demo
 
 SKRIPT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "amw", "workbench", "skript")
-# Handlungen des Menschen im Projektweg: Starten, Freigeben (Thema, Plan-Ja der Änderung), Abnehmen (auch „trotzdem“)
-ENTSCHEIDUNG = re.compile(r"/api/meilenstein/(plan-starten|ms-starten)|/api/projektweg/delta-starten|pwThemaFreigeben|, frei, |abnehmen[,)]")
+# Handlungen des Menschen im Projektweg: Starten, Freigeben (Thema), Abnehmen (auch „trotzdem“) – das Plan-Ja der Änderung gibt es seit A2950 nicht mehr
+ENTSCHEIDUNG = re.compile(r"/api/meilenstein/(plan-starten|ms-starten)|pwThemaFreigeben|, frei, |abnehmen[,)]")
 
 
 class Waechter(unittest.TestCase):
@@ -38,7 +38,7 @@ class Waechter(unittest.TestCase):
 class Seite(Rundgang):
     def daten(self):
         kern.agent_neu(self.con, self.pid, "CC1")
-        for ziel in (grobplan, planer):
+        for ziel in (grobplan, feinplanung):                  # A2950: den Planer je Thema gibt es nicht mehr
             p = mock.patch.object(ziel, "STARTER", lambda *a, **k: 4711)
             p.start()
             self.addCleanup(p.stop)

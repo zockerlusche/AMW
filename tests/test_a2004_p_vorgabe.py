@@ -8,7 +8,6 @@ import copy
 import datetime
 import io
 import json
-import os
 
 from amw import arbeitspaket, cli, db, kern, messung, planer, themen, workbench
 from tests.test_planer import ERGEBNIS, Grund
@@ -53,43 +52,12 @@ class Planer(Grund):
         self.assertEqual(planer.achtung(e), ["P3 „Hilfetext anpassen“ (S · mechanisch) läuft interaktiv ohne Grund – p wäre die Vorgabe"])
         self.assertIn("Achtung (p ist die Vorgabe):", planer.zusammenfassung(e))
         self.assertIn("Interaktiv, Grund: Marcels Auge", planer.zusammenfassung(e))
-        planer.entwurf_eintragen(self.con, self.pid, self.tid, 1, d)                         # A2263: so fällt er durch die Plan-Prüfung
-        self.assertIsNone((planer.letzter_entwurf(self.con, self.pid, self.tid) or {}).get("entwurf"))
-        planer.entwurf_eintragen(self.con, self.pid, self.tid, 1, ERGEBNIS)                  # neuer Entwurf zur selben Fassung
-        a = planer.uebernehmen(self.con, self.pid, "TL", self.tid, geaendert=d)               # zum Ja nur noch vom Lead geändert
-        m = [k for art, k in self.post("TL") if art == "meldung" and "Achtung" in k]
-        self.assertEqual(m, [f"TH{self.tid}: Achtung – 1 Paket(e) interaktiv ohne Grund"])
-        p4 = self.con.execute("SELECT auftrag FROM aufgabe WHERE id = ?", (int(a["P4"][1:]),)).fetchone()[0]
-        self.assertTrue(p4.endswith("Interaktiv, Grund: Marcels Auge"))                       # der Grund steht im Paket
 
-    def test_p_paket_mit_bereichen_typ_und_empfehlung(self):
-        d = copy.deepcopy(ERGEBNIS)
-        del d["pakete"][1]["modell"], d["pakete"][1]["effort"]                                 # weglassen = Empfehlung
-        planer.entwurf_eintragen(self.con, self.pid, self.tid, 1, d)
-        a = planer.uebernehmen(self.con, self.pid, "TL", self.tid)
-        aid = int(a["P2"][1:])
-        f = arbeitspaket.lesen(self.con, aid)
-        self.assertEqual((f["art"], f["pakettyp"], f["modell"], f["effort"]), ("p", "test-schreiben", "sonnet", "medium"))
-        self.assertEqual(self.con.execute("SELECT dateibereich FROM aufgabe WHERE id = ?", (aid,)).fetchone()[0], "tests/test_anmeldung.py")
-        from amw import reihenfolge
-        self.assertEqual(reihenfolge.fehlende_felder(self.con, self.pid, self.con.execute("SELECT * FROM aufgabe WHERE id = ?",
-                                                                                           (aid,)).fetchone()), [])   # startklar
-
-    def test_plan_ja_im_terminal_nennt_achtung(self):
-        d = copy.deepcopy(ERGEBNIS)
-        d["pakete"].append(dict(S_AGENT))
-        planer.entwurf_eintragen(self.con, self.pid, self.tid, 1, ERGEBNIS)
-        datei = os.path.join(self.ordner.name, "geaendert.json")          # A2263: ohne Grund nur vom Lead geändert
-        with open(datei, "w", encoding="utf-8", newline="\n") as f:
-            json.dump(d, f, ensure_ascii=False)
-        rc, aus = self.befehl("thema", "plan-ja", f"TH{self.tid}", "--datei", datei, "--von", "TL")
-        self.assertEqual(rc, 0, aus)
-        self.assertIn("Achtung: P3 „Hilfetext anpassen“ (S · mechanisch) läuft interaktiv ohne Grund – p wäre die Vorgabe (P3 → A", aus)
-
-    def test_planer_auftrag_und_schema(self):
-        self.assertIn("p ist die Vorgabe", planer.AUFTRAG)
+    def test_paket_schema(self):                             # A2950: das Paket-Schema steht in planer.py (Grob- und Feinplaner)
+        schema = planer.__doc__ or ""
+        self.assertIn("p ist die Vorgabe", schema)
         for feld in ("bereiche", "pakettyp", "interaktiv_grund"):
-            self.assertIn(feld, planer.SCHEMA_TEXT)
+            self.assertIn(feld, schema)
 
     def test_aufgabe_neu_ohne_hinweis(self):                  # A2197: der Hinweis entfällt – im Meilenstein stuft aufgabe neu selbst ein
         rc, aus = self.befehl("aufgabe", "neu", "--titel", "Kleinigkeit", "--groesse", "S", "--art", "mechanisch", "--von", "TL")

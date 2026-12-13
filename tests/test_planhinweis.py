@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from amw import arbeiter, db, grobplan, kern, planer, planhinweis, themen, verlauf
+from amw import arbeiter, db, grobplan, kern, planhinweis, themen, verlauf
 
 PLAN = {"meilensteine": [{"schluessel": "M1", "titel": "Anmelden online", "endet_mit": "vorfuehrung"}],
         "pakete": [{"schluessel": "P1", "meilenstein": "M1", "titel": "Anmeldung mit Firmen-Konto", "auftrag": "SSO bauen.",
@@ -45,11 +45,9 @@ class Grund(unittest.TestCase):
         with db.schreiben(self.con):
             schalter._setzen(self.con, self.pid, "an")
         self.gestartet = []
-        for mod, f in ((planer, lambda pid, tid, fassung: self.gestartet.append(("thema", tid)) or 1),
-                       (grobplan, lambda pid, fassung: self.gestartet.append(("grob", fassung)) or 1)):
-            p = mock.patch.object(mod, "STARTER", f)
-            p.start()
-            self.addCleanup(p.stop)
+        p = mock.patch.object(grobplan, "STARTER", lambda pid, fassung: self.gestartet.append(("grob", fassung)) or 1)
+        p.start()
+        self.addCleanup(p.stop)
         self.tid = themen.neu(self.con, self.pid, "TL", "Anmeldung", pfleger="CC1")
         themen.pflegen(self.con, self.pid, "CC1", self.tid, "Anmelden mit Firmen-Konto.")
         themen.freigeben(self.con, self.pid, kern.ENTWICKLER, self.tid)
@@ -63,65 +61,17 @@ class Grund(unittest.TestCase):
 
 
 class Hinweise(Grund):
-    def test_erst_mit_entwurf_nur_mensch_lead_co(self):
-        with self.assertRaisesRegex(kern.AmwFehler, "noch keinen Planentwurf"):
-            planhinweis.hinweis(self.con, self.pid, "TL", f"TH{self.tid}", "Passkey auch")
-        planer.entwurf_eintragen(self.con, self.pid, self.tid, 1, PLAN)
-        with self.assertRaisesRegex(kern.AmwFehler, "der Mensch, der Lead und der Co-Entwickler"):
-            planhinweis.hinweis(self.con, self.pid, "CC1", f"TH{self.tid}", "x")
-        for bezug, text in (("Q1", "x"), (None, "  ")):
-            with self.assertRaises(kern.AmwFehler):
-                planhinweis.hinweis(self.con, self.pid, "TL", f"TH{self.tid}", text, bezug)
-        with self.assertRaises(kern.AmwFehler):
-            planhinweis.hinweis(self.con, self.pid, "TL", "irgendwas", "x")
-        planhinweis.hinweis(self.con, self.pid, kern.ENTWICKLER, self.tid, "Passkey auch", "p1")
-        h = planhinweis.offene(self.con, self.pid, f"TH{self.tid}")
-        self.assertEqual([(x["von"], x["bezug"], x["text"]) for x in h], [(kern.ENTWICKLER, "P1", "Passkey auch")])
-
-    def test_ueberarbeiten_gibt_dem_planer_vorigen_entwurf_und_hinweise(self):
-        planer.entwurf_eintragen(self.con, self.pid, self.tid, 1, PLAN)
-        with self.assertRaisesRegex(kern.AmwFehler, "Keine offenen Hinweise"):
-            planhinweis.ueberarbeiten(self.con, self.pid, "TL", f"TH{self.tid}")
-        rc, aus = self.befehl("hinweis", f"TH{self.tid}", "--text", "Abmelden entfällt, dafür Passkey", "--zu", "P2")
-        self.assertIn("Hinweis vermerkt (1 offen)", aus)
-        rc, aus = self.befehl("ueberarbeiten", f"TH{self.tid}")
-        self.assertIn("angestoßen", aus)
-        self.assertEqual(self.gestartet, [("thema", self.tid)])
-        gesehen = {}
-        neu = copy.deepcopy(PLAN)
-        neu["pakete"][1].update(titel="Passkey", auftrag="Passkey zur Anmeldung.")
-        neu["pakete"][0]["groesse"] = "L"
-
-        def laufen(p, auftrag, *_a, **_k):
-            gesehen["auftrag"] = auftrag
-            gesehen["vorige"] = json.load(open(os.path.join(p["klon"], "vorige.json"), encoding="utf-8"))
-            gesehen["hinweise"] = open(os.path.join(p["klon"], "hinweise.md"), encoding="utf-8").read()
-            return {"rc": 0, "ergebnis": {"result": json.dumps(neu), "total_cost_usd": 0.1}}
-        with mock.patch.object(arbeiter, "laufen", side_effect=laufen):
-            planer.ausfuehren(self.con, self.pid, self.tid, 1)
-        self.assertIn("ÜBERARBEITEN", gesehen["auftrag"])
-        self.assertEqual(gesehen["vorige"]["pakete"][1]["titel"], "Abmelden")
-        self.assertIn("TL zu P2: Abmelden entfällt, dafür Passkey", gesehen["hinweise"])
-        self.assertEqual(planhinweis.offene(self.con, self.pid, f"TH{self.tid}"), [])          # mit dem Entwurf bearbeitet
-        rc, aus = self.befehl("plan", f"TH{self.tid}")
-        self.assertIn("Änderungen gegenüber Entwurf 1:", aus)
-        self.assertIn("+ neu: Paket „Passkey“", aus)
-        self.assertIn("~ geändert: Paket „Anmeldung mit Firmen-Konto“ (groesse)", aus)
-        self.assertIn("− entfallen: Paket „Abmelden“", aus)
-        self.assertIn("bearbeitet · TL zu P2: Abmelden entfällt", aus)
-        self.assertEqual(len(planer._ereignisse(self.con, self.pid, self.tid, planer.ENTWURF)), 2)   # beide Fassungen bleiben
-
-    def test_ohne_hinweise_kein_ueberarbeiten_auftrag(self):
-        planer.entwurf_eintragen(self.con, self.pid, self.tid, 1, PLAN)
-        gesehen = {}
-
-        def laufen(p, auftrag, *_a, **_k):
-            gesehen["auftrag"], gesehen["dateien"] = auftrag, sorted(os.listdir(p["klon"]))
-            return {"rc": 0, "ergebnis": {"result": json.dumps(PLAN)}}
-        with mock.patch.object(arbeiter, "laufen", side_effect=laufen):
-            planer.planen(self.con, self.pid, themen.finden(self.con, self.pid, self.tid), 1, "sonnet")
-        self.assertNotIn("ÜBERARBEITEN", gesehen["auftrag"])
-        self.assertNotIn("hinweise.md", gesehen["dateien"])
+    def test_nur_der_grobplan(self):
+        """A2950: Pläne je Thema gibt es nicht mehr – Hinweise und Überarbeiten nur für den Grobplan."""
+        for tun in (lambda: planhinweis.hinweis(self.con, self.pid, "TL", f"TH{self.tid}", "Passkey auch"),
+                    lambda: planhinweis.hinweis(self.con, self.pid, "TL", self.tid, "Passkey auch"),
+                    lambda: planhinweis.ueberarbeiten(self.con, self.pid, "TL", f"TH{self.tid}"),
+                    lambda: planhinweis.offene(self.con, self.pid, f"TH{self.tid}")):
+            with self.assertRaisesRegex(kern.AmwFehler, "Pläne je Thema gibt es nicht mehr"):
+                tun()
+        with self.assertRaisesRegex(kern.AmwFehler, "noch keinen Grobplan"):
+            planhinweis.hinweis(self.con, self.pid, "TL", "grob", "Passkey auch")
+        self.assertEqual(self.gestartet, [])
 
 
 class Grobplan(Grund):
@@ -129,6 +79,20 @@ class Grobplan(Grund):
         super().setUp()
         grobplan.abschliessen(self.con, self.pid, kern.ENTWICKLER)
         grobplan.entwurf_eintragen(self.con, self.pid, 1, json.dumps(grob(self.tid)))
+
+    def test_nur_mensch_lead_co_und_gueltige_karte(self):
+        with self.assertRaisesRegex(kern.AmwFehler, "der Mensch, der Lead und der Co-Entwickler"):
+            planhinweis.hinweis(self.con, self.pid, "CC1", "grob", "x")
+        for bezug, text in (("Q1", "x"), (None, "  ")):
+            with self.assertRaises(kern.AmwFehler):
+                planhinweis.hinweis(self.con, self.pid, "TL", "grob", text, bezug)
+        with self.assertRaises(kern.AmwFehler):
+            planhinweis.hinweis(self.con, self.pid, "TL", "irgendwas", "x")
+        with self.assertRaisesRegex(kern.AmwFehler, "Keine offenen Hinweise"):
+            planhinweis.ueberarbeiten(self.con, self.pid, "TL", "grob")
+        planhinweis.hinweis(self.con, self.pid, kern.ENTWICKLER, "grob", "Passkey auch", "m1")
+        h = planhinweis.offene(self.con, self.pid, "grob")
+        self.assertEqual([(x["von"], x["bezug"], x["text"]) for x in h], [(kern.ENTWICKLER, "M1", "Passkey auch")])
 
     def test_hinweis_ueberarbeiten_neue_fassung_markiert(self):
         planhinweis.hinweis(self.con, self.pid, kern.ENTWICKLER, "grob", "Anmelden ist größer – L", "M1")

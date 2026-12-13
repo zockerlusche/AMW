@@ -1,11 +1,8 @@
 """A2133: kein Plan mit derselben Datei in zwei Paketen, die gleichzeitig laufen können – ein Fund mit beiden Schlüsseln und der Datei,
 im Planer je Thema und im Feinplaner; nacheinander (auch mittelbar) ist es erlaubt."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
-import json
-import os
 import unittest
 from typing import Any, cast
-from unittest import mock
 
 from amw import feinplanung, planer
 from tests import test_a2031_feinplanung as a2031
@@ -97,25 +94,6 @@ class Feinplaner(unittest.TestCase):
         e, f = self.plan(["P1"])
         self.assertIsNone(f)
         self.assertTrue(e)
-
-
-class Nachbesserung(unittest.TestCase):
-    """Der Fund geht wie jeder andere in die eine Nachbesserung."""
-    def test_einmal_mit_dem_fund(self):
-        falsch = json.dumps({"nichts_zu_bauen": False, "meilensteine": [{"schluessel": "M1", "titel": "Teil", "endet_mit": "bericht"}],
-                             "pakete": [paket("P1", "app/a.py"), paket("P2", "app/a.py")]})
-        gut = json.dumps({"nichts_zu_bauen": False, "meilensteine": [{"schluessel": "M1", "titel": "Teil", "endet_mit": "bericht"}],
-                          "pakete": [paket("P1", "app/a.py"), paket("P2", "app/a.py", ["P1"])]})
-        rufe = []
-
-        def planen(con, pid, t, fassung, modell, prog=None, zusatz=None, nachbessern=None):
-            rufe.append(nachbessern)
-            return {"ergebnis": gut if nachbessern else falsch, "usd": 0.1, "fehler": None}
-        echt = planer.pruefen
-        with mock.patch.object(planer, "planen", planen), mock.patch.object(planer, "pruefen", lambda d, *a, **k: echt(d)),                 mock.patch.object(planer, "tagesgrenze", return_value=None), mock.patch.object(planer, "heute_usd", return_value=0),                 mock.patch.object(planer, "schalter_text", return_value=None), mock.patch.object(planer, "einstellung", return_value="an"),                 mock.patch.dict(os.environ, {"AMW_PLANER_AUS": ""}):
-            planer.planen_mit_nachbesserung(None, 1, {"id": 1, "name": "x"}, 1, "sonnet")
-        self.assertEqual(len(rufe), 2)
-        self.assertTrue(any("app/a.py" in x for x in rufe[1]["funde"]), rufe[1])
 
 
 if __name__ == "__main__":

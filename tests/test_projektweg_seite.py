@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from amw import aktionen, arbeitspaket, db, grobplan, kern, planer, planer_fortschritt, planung, projektweg, projektweg_seite, themen
+from amw import aktionen, arbeitspaket, db, feinplanung, grobplan, kern, planer_fortschritt, planung, projektweg, projektweg_seite, themen
 from tests.rundgang import Rundgang
 
 THEMEN = (("Aquarium-Ansicht der Welt", "Die Welt liegt wie ein Aquarium vor dir; Kamera frei drehbar."),
@@ -111,7 +111,7 @@ class Grund(unittest.TestCase):
             self.pid = db.einfuegen(self.con, "projekt", name="P", angelegt_utc=db.jetzt())
         kern.agent_neu(self.con, self.pid, "TL", rolle="lead")
         kern.agent_neu(self.con, self.pid, "CC1")
-        for ziel, name in ((grobplan, "STARTER"), (planer, "STARTER")):
+        for ziel, name in ((grobplan, "STARTER"), (feinplanung, "STARTER")):     # A2950: den Planer je Thema gibt es nicht mehr
             p = mock.patch.object(ziel, name, lambda *a, **k: 4711)
             p.start()
             self.addCleanup(p.stop)
@@ -201,6 +201,12 @@ class Daten(Grund):
 
 
 class FeinFehler(Grund):
+    def test_jede_art_hat_texte_in_beiden_sprachen(self):
+        from amw import planfunde, workbench
+        arten = {a for _, a in planfunde._ARTEN} | {"sonst"}
+        for sp in ("de", "en"):
+            self.assertEqual([a for a in arten if "pjw_fx_" + a not in workbench.texte(sp)], [])
+
     def test_abgelehnter_feinplan_ist_sichtbar(self):
         """A2056: passt der Feinplan nicht (z. B. gesperrte Bereiche), legt die AMW nichts an – die Seite zeigt den Grund statt
         „Noch kein Feinplan“, und „Überarbeiten lassen“ plant mit Hinweis neu."""
@@ -271,24 +277,6 @@ class Bestand(Grund):
 
 
 class KartenUndVerlauf(Grund):
-    def test_delta_als_karten_mit_zielen(self):
-        """A2065: ein Entwurf als Karten in Stufen, „wer“ in Worten, Ziel-Meilenstein mit Projektnummer bzw. neu; geändert und
-        verworfen mit dem bisherigen Titel."""
-        demo(self.con, self.pid, "fein")
-        m1, nr = self.con.execute("SELECT id, nr FROM bogen WHERE titel = 'Welt sichtbar'").fetchone()
-        alt = self.con.execute("SELECT id, titel FROM aufgabe WHERE titel = 'Tests für Speichern'").fetchone()
-        d = {"delta": True, "meilensteine": [{"schluessel": "M1", "bestehend": m1}, {"schluessel": "M2", "titel": "Export"}],
-             "pakete": [{"schluessel": "P1", "meilenstein": "M1", "titel": "Schlagwort speichern", "ausfuehrung": "p", "modell": "sonnet",
-                         "groesse": "S", "nach": [], "abnahme_befehl": "python -m unittest tests.test_tag"},
-                        {"schluessel": "P2", "meilenstein": "M2", "titel": "Export als Markdown", "ausfuehrung": "agent", "groesse": "M",
-                         "nach": ["P1"], "interaktiv_grund": "gesperrter Bereich"}],
-             "aendern": [{"paket": f"A{alt[0]}", "titel": "Tests für Speichern mit Schlagwort", "grund": "Schlagwort"}],
-             "verwerfen": []}
-        k = projektweg_seite._entwurf_karten(self.con, self.pid, d)
-        self.assertEqual([(x["titel"], x["stufe"], x["wer"]) for x in k["karten"]],
-                         [("Schlagwort speichern", 1, "Headless · Sonnet"), ("Export als Markdown", 2, "Fenster")])
-        self.assertEqual(k["ziele"], [{"nr": nr, "titel": "Welt sichtbar", "neu": False}, {"nr": None, "titel": "Export", "neu": True}])
-        self.assertEqual((k["aendern"][0]["aufgabe"], k["aendern"][0]["alt"]), (alt[0], alt[1]))
 
     def test_verlauf_je_schritt_in_menschensprache(self):
         """A2063: jeder Eintrag hat einen Schritt; TH-Nummern werden zum Thema mit Namen, interne Kürzel fallen weg, Langes auf Klick."""
@@ -354,8 +342,9 @@ class Ausloeser(Grund):
         t = demo(self.con, self.pid, "fein")
         themen.pflegen(self.con, self.pid, "CC1", t[2], "Neue Fassung.")
         aktionen.ausfuehren(self.con, self.pid, "/api/thema/freigeben", {"thema": t[2]})
-        e = self.an("thema_planer")[-1]
-        self.assertEqual((e["ausloeser"], e.get("anlass")), ("AMW", None))
+        self.assertEqual(self.an("thema_planer"), [])                                     # A2950: kein Planer je Thema mehr
+        for e in self.an(feinplanung.ANGESTOSSEN):                                        # die Folge (nach_freigabe) stößt die AMW an
+            self.assertEqual((e["ausloeser"], e.get("anlass")), ("AMW", None))
 
     def test_laeufe_mit_schritt_rolle_und_mein(self):
         kern.agent_neu(self.con, self.pid, "Co")
@@ -372,15 +361,6 @@ class Ausloeser(Grund):
         self.assertEqual(x[("grobplaner", kern.ENTWICKLER, "klick")], ("grob", "mensch", True))
         self.assertEqual(x[("grobplaner", kern.ENTWICKLER, None)], ("grob", "mensch", False))
         self.assertEqual(x[("grobplaner", None, None)], ("grob", None, False))
-
-    def test_der_lauf_reicht_den_ausloeser_weiter(self):
-        t = demo(self.con, self.pid, "fein")
-        with db.schreiben(self.con):
-            planer._ereignis(self.con, self.pid, "AMW", planer.ANGESTOSSEN, t[0], fassung=1, modell="sonnet", ausloeser=kern.ENTWICKLER, anlass="klick")
-        with mock.patch.object(planer, "planen", return_value={"ergebnis": "kein JSON", "usd": 0.1, "fehler": None}):
-            planer.ausfuehren(self.con, self.pid, t[0], 1)
-        s = [l for l in planer_fortschritt.alle(self.con, self.pid) if l["art"] == "planer"][0]
-        self.assertEqual((s["ausloeser"], s["anlass"], s["fassung"]), (kern.ENTWICKLER, "klick", 1))
 
     def test_pruefung_starten_laeuft_als_mein(self):
         demo(self.con, self.pid, "abschluss-ohne")
@@ -466,22 +446,14 @@ class UebernahmeImVerlauf(Grund):
         self.assertEqual({x["auftrag_mehr"] for x in p if x["status"] == "fertig"}, {False})
 
 
-class FehlerWort(unittest.TestCase):
-    def test_teilweise_ist_kein_passte_nicht(self):
-        """A2086 (4)"""
-        t, n = {"teilweise": True}, {}
-        self.assertEqual([projektweg_seite._fehler_wort(x) for x in ([n, n], [t], [t, n])], ["der Plan passte nicht", "teilweise umgesetzt", "zu klären"])
-
-
 class Gespeichert(Grund):
     def test_nach_dem_speichern_weiss_die_seite_was_gilt(self):
-        """A2086 (7): eigene Bearbeitung gilt als freigegeben – und ob der Planer läuft."""
+        """A2086 (7): eigene Bearbeitung gilt als freigegeben. A2950: ein Feld „planer“ (Planer je Thema) gibt es nicht mehr."""
         t = demo(self.con, self.pid, "fein")[2]
-        for laeuft in (True, False):
-            f = self.con.execute("SELECT max(nr) FROM thema_fassung WHERE thema_id = ?", (t,)).fetchone()[0]
-            with mock.patch.object(planer, "laeuft", return_value=laeuft):
-                r = aktionen.ausfuehren(self.con, self.pid, "/api/thema/bearbeiten", {"thema": t, "text": f"Neu {laeuft}", "fassung": f})
-            self.assertEqual((r["status"], r["planer"]), ("frei", laeuft))
+        f = self.con.execute("SELECT max(nr) FROM thema_fassung WHERE thema_id = ?", (t,)).fetchone()[0]
+        r = aktionen.ausfuehren(self.con, self.pid, "/api/thema/bearbeiten", {"thema": t, "text": "Neu", "fassung": f})
+        self.assertEqual(r["status"], "frei")
+        self.assertNotIn("planer", r)
 
 
 class PruefungNachholen(Grund):
@@ -513,112 +485,6 @@ class PruefungNachholen(Grund):
             aktionen.ausfuehren(self.con, self.pid, "/api/projektweg/pruefung-starten", {"bogen": m3})
 
 
-class OffeneAenderung(Grund):
-    def test_offene_aenderung_macht_feinplanung_zu_wartet_auf_dich(self):
-        """A2068 (D1601): nach erledigtem Feinplan stand der Schritt auf ✓ „–“, obwohl ein Delta auf Marcel wartete."""
-        from amw import feinplanung, planansicht
-        t = demo(self.con, self.pid, "fein")
-        m1 = self.con.execute("SELECT id FROM bogen WHERE titel = 'Welt sichtbar'").fetchone()[0]
-        feinplanung.plan_starten(self.con, self.pid, kern.ENTWICKLER, m1)
-        d = self.daten()
-        fein = next(x for x in d["schritte"] if x["schritt"] == "fein")
-        self.assertEqual((fein["zustand"], fein["bei_dir"]), ("dran", False))               # ohne Änderung: M2/M3 noch geplant – A2513 (4): ● statt ✓, der Lead plant
-        entwurf = {"delta": True, "meilensteine": [{"schluessel": "M1", "bestehend": m1}],
-                   "pakete": [{"schluessel": "P1", "meilenstein": "M1", "titel": "Schlagwort", "ausfuehrung": "p", "groesse": "S", "nach": []}]}
-        offen = {"entwuerfe": [{"thema": t[2], "name": "Speichern und Laden", "eid": 999, "zeit_utc": "2026-11-24T16:00:00Z", "modell": "sonnet",
-                                "usd": 0.03, "fehler": None, "nichts": False, "grund": "x", "meilensteine": 0, "pakete": 1, "zeilen": []}],
-                 "planer_laeuft": []}
-        with mock.patch.object(planansicht, "entwuerfe", return_value=offen), \
-                mock.patch.object(planer, "letzter_entwurf", return_value={"id": 999, "entwurf": entwurf}):
-            d = self.daten()
-        fein = next(x for x in d["schritte"] if x["schritt"] == "fein")
-        self.assertEqual((fein["zustand"], fein["zeichen"], fein["bei_dir"]), ("dran", "●", True))
-        self.assertEqual(d["dran"], "fein")                                                 # die Seite öffnet dort
-
-
-def gescheiterte_aenderung(con, pid):
-    """A2076: M1 läuft (ein Paket fertig, eines läuft, eines offen), das Thema „Speichern und Laden“ wird geändert, der Planer nennt
-    zweimal das laufende Paket als Nacharbeit – wie in der Vorführung (L3452)."""
-    from amw import feinplanung, planer_delta
-    t = demo(con, pid, "fein")
-    m1 = con.execute("SELECT id FROM bogen WHERE titel = 'Welt sichtbar'").fetchone()[0]
-    feinplanung.plan_starten(con, pid, kern.ENTWICKLER, m1)
-    ids = {r["titel"]: r["id"] for r in con.execute("SELECT id, titel FROM aufgabe WHERE bogen_id = ?", (m1,))}
-    for titel in ("Projekt anlegen, Godot-Gerüst", "Speichern und Laden", "Tests für Speichern"):
-        themen.verweise_setzen(con, pid, "TL", ids[titel], [f"TH{t[2]}"])
-    with db.schreiben(con):
-        con.execute("UPDATE aufgabe SET status = 'fertig', beleg = 'abc1234' WHERE id = ?", (ids["Projekt anlegen, Godot-Gerüst"],))
-        con.execute("UPDATE aufgabe SET status = 'laeuft', begonnen_utc = ? WHERE id = ?", (db.jetzt(), ids["Speichern und Laden"]))
-    themen.bearbeiten(con, pid, kern.ENTWICKLER, t[2], "Die Welt bleibt erhalten, auch nach einem Neustart, mit drei Speicherplätzen.")
-    antwort = json.dumps({"meilensteine": [], "pakete": [], "nacharbeit": [{"paket": f"A{ids['Speichern und Laden']}", "grund": "Plätze"}],
-                          "verwerfen": [{"paket": f"A{ids['Tests für Speichern']}", "grund": "kommt neu"}]})
-    planer.entwurf_eintragen(con, pid, t[2], 2, antwort, modell="sonnet", usd=0.05, delta=planer_delta.kontext(con, pid, t[2]))
-    return t
-
-
-class GescheiterteAenderung(Grund):
-    def test_schritt_ist_dran_mit_grund_in_menschensprache(self):
-        t = gescheiterte_aenderung(self.con, self.pid)
-        d = self.daten()
-        x = d["fein"]["delta_fehler"]
-        self.assertEqual([(y["thema"], y["fassung"]) for y in x], [(t[2], 2)])
-        self.assertEqual(x[0]["gruende"], [{"art": "laeuft", "x": {"p": "Speichern und Laden"}}])
-        fein = next(s for s in d["schritte"] if s["schritt"] == "fein")
-        self.assertEqual((fein["zustand"], fein["wer"], fein["bei_dir"], d["fein"]["lead_klaert"]), ("dran", ["TL"], False, "TL"))   # B2938
-        self.assertEqual(d["dran"], "umsetzung")                                            # der Mensch bleibt bei seinem Schritt
-        e = [y for y in d["verlauf"] if y["art"] == "thema_planentwurf"][-1]
-        self.assertEqual(e["schritt"], "fein")
-        self.assertIn("Planer meldet einen Fehler", e["zeile"])
-        self.assertIn("wird gerade gebaut", e["lang"])
-        self.assertNotIn("nacharbeit 1", e["lang"])
-
-    def test_ohne_lead_wartet_es_auf_den_menschen(self):
-        gescheiterte_aenderung(self.con, self.pid)
-        with mock.patch.object(kern, "lead", return_value=None):
-            d = self.daten()
-        fein = next(s for s in d["schritte"] if s["schritt"] == "fein")
-        self.assertEqual((fein["zustand"], fein["bei_dir"], d["dran"], d["fein"]["lead_klaert"]), ("dran", True, "fein", None))
-
-    def test_nichts_zu_bauen_blendet_aus(self):
-        t = gescheiterte_aenderung(self.con, self.pid)
-        self.assertEqual(len(self.daten()["fein"]["delta_fehler"]), 1)
-        themen.nichts_zu_bauen(self.con, self.pid, "TL", f"TH{t[2]}", "gebaut mit A1")
-        self.assertEqual(self.daten()["fein"]["delta_fehler"], [])
-        themen.nichts_zu_bauen(self.con, self.pid, "TL", f"TH{t[2]}", "doch nicht", aufheben=True)
-        self.assertEqual(len(self.daten()["fein"]["delta_fehler"]), 1)
-
-    def test_ein_frueherer_vermerk_blendet_nicht_aus(self):
-        t = gescheiterte_aenderung(self.con, self.pid)
-        e = planer.letzter_entwurf(self.con, self.pid, t[2])
-        assert e is not None
-        themen.nichts_zu_bauen(self.con, self.pid, "TL", f"TH{t[2]}", "alter Vermerk")
-        with db.schreiben(self.con):                                                        # der Vermerk lag vor dem Entwurf
-            self.con.execute("UPDATE plan_ereignis SET id = 999999 WHERE id = ?", (e["id"],))
-        self.assertEqual(len(self.daten()["fein"]["delta_fehler"]), 1)
-
-    def test_ein_altes_ereignis_ohne_delta_feld_zaehlt_auch(self):
-        t = gescheiterte_aenderung(self.con, self.pid)
-        e = planer.letzter_entwurf(self.con, self.pid, t[2])
-        assert e is not None
-        with db.schreiben(self.con):
-            self.con.execute("UPDATE plan_ereignis SET text = ? WHERE id = ?", (json.dumps(
-                {"thema": t[2], "fassung": 2, "fehler": ["verwerfen 1: grund länger als 1000 Zeichen"]}, ensure_ascii=False), e["id"]))
-        self.assertEqual(self.daten()["fein"]["delta_fehler"][0]["gruende"], [{"art": "lang", "x": {"n": 1000}}])
-
-    def test_alte_fassung_und_erster_plan_stehen_nicht_da(self):
-        t = gescheiterte_aenderung(self.con, self.pid)
-        themen.bearbeiten(self.con, self.pid, kern.ENTWICKLER, t[2], "Noch eine Fassung.")
-        self.assertEqual(self.daten()["fein"]["delta_fehler"], [])
-        planer.entwurf_eintragen(self.con, self.pid, t[3], 1, "kein JSON")        # nie geplant: keine Konzeptänderung
-        self.assertEqual(self.daten()["fein"]["delta_fehler"], [])
-
-    def test_jede_art_hat_texte_in_beiden_sprachen(self):
-        from amw import planfunde, workbench
-        arten = {a for _, a in planfunde._ARTEN} | {"sonst"}
-        for s in ("de", "en"):
-            self.assertEqual([a for a in arten if "pjw_fx_" + a not in workbench.texte(s)], [])
-
-
 class AbnahmeDran(Grund):
     def schritt(self, name, d=None):
         return next(s for s in (d or self.daten())["schritte"] if s["schritt"] == name)
@@ -640,55 +506,6 @@ class AbnahmeDran(Grund):
         feinplanung.plan_starten(self.con, self.pid, kern.ENTWICKLER, m1)
         self.assertEqual(self.schritt("umsetzung")["zustand"], "dran")
         self.assertEqual(self.schritt("abschluss")["zustand"], "offen")
-
-
-def wartende_aenderung(con, pid):
-    """A2080: M1 läuft, das Thema „Speichern und Laden“ wurde geändert, der Planer schlägt einen neuen Meilenstein vor."""
-    from amw import feinplanung, planer_delta
-    t = demo(con, pid, "fein")
-    m1 = con.execute("SELECT id FROM bogen WHERE titel = 'Welt sichtbar'").fetchone()[0]
-    feinplanung.plan_starten(con, pid, kern.ENTWICKLER, m1)
-    for (aid,) in con.execute("SELECT id FROM aufgabe WHERE titel IN ('Speichern und Laden', 'Tests für Speichern')").fetchall():
-        themen.verweise_setzen(con, pid, "TL", aid, [f"TH{t[2]}"])
-    themen.bearbeiten(con, pid, kern.ENTWICKLER, t[2], "Die Welt bleibt erhalten, auch nach einem Neustart, mit drei Speicherplätzen.")
-    plan = {"meilensteine": [{"schluessel": "M9", "titel": "Drei Speicherplätze", "endet_mit": "vorfuehrung"}],
-            "pakete": [{"schluessel": "P1", "meilenstein": "M9", "titel": "Speicherplatz wählen", "auftrag": "Drei Plätze anbieten.", "groesse": "S",
-                        "art": "mechanisch", "ausfuehrung": "p", "fertig_quelle": "commit", "abnahme_befehl": "python -m unittest tests.test_platz",
-                        "bereiche": "scripts/speicher.gd"}]}
-    planer.entwurf_eintragen(con, pid, t[2], 2, plan, modell="sonnet", usd=0.05, delta=planer_delta.kontext(con, pid, t[2]))
-    return t
-
-
-class AenderungStarten(Grund):
-    def test_altfall_macht_feinplanung_dran(self):
-        from amw import delta_start
-        t = wartende_aenderung(self.con, self.pid)
-        d = self.daten()["fein"]["delta"][0]
-        self.assertEqual((d["startet"], d["neuer_ms"], d["wer"]), (True, True, [kern.entwickler_name(self.con, self.pid)]))
-        with mock.patch.object(delta_start, "nach_dem_ja", return_value=None):
-            planer.uebernehmen(self.con, self.pid, kern.ENTWICKLER, t[2])
-        d = self.daten()
-        m = next(x for x in d["fein"]["meilensteine"] if x["titel"] == "Drei Speicherplätze")
-        self.assertEqual((m["delta_start"]["thema"], m["delta_start"]["fehler"]), (t[2], None))
-        fein = next(s for s in d["schritte"] if s["schritt"] == "fein")
-        self.assertEqual((fein["zustand"], fein["bei_dir"], d["dran"]), ("dran", True, "fein"))
-
-
-class ZielDerAenderung(Grund):
-    def test_bestehend_ist_die_projektnummer(self):
-        """A2091: die Karte suchte die interne Id – „in Mnull“ oder ein falscher Meilenstein."""
-        with db.schreiben(self.con):
-            anderes = db.einfuegen(self.con, "projekt", name="Q", angelegt_utc=db.jetzt())
-        kern.agent_neu(self.con, anderes, "TLQ", rolle="lead")
-        fremd = planung.bogen_neu(self.con, anderes, "TLQ", "Fremder Meilenstein")          # gleiche Nummer, Id 1
-        m1, m2 = (planung.bogen_neu(self.con, self.pid, "TL", x) for x in ("Eigener erster", "Eigener zweiter"))
-        nr = {b: self.con.execute("SELECT nr FROM bogen WHERE id = ?", (b,)).fetchone()[0] for b in (fremd, m1, m2)}
-        self.assertEqual((nr[fremd], nr[m1], nr[m2]), (1, 1, 2))
-        self.assertNotIn(m2, (nr[m1], nr[m2]))                                              # Id und Nummer verschieden
-        paket = {"schluessel": "P1", "meilenstein": "M1", "titel": "Neu", "ausfuehrung": "p", "groesse": "S", "nach": []}
-        for n, titel in ((1, "Eigener erster"), (2, "Eigener zweiter")):
-            x = projektweg_seite._entwurf_karten(self.con, self.pid, {"meilensteine": [{"schluessel": "M1", "bestehend": n}], "pakete": [paket]})
-            self.assertEqual(x["ziele"], [{"nr": n, "titel": titel, "neu": False}])
 
 
 class KonzeptWiederOffen(Grund):
@@ -740,7 +557,7 @@ class Seite(Rundgang):
 
     def daten(self):
         kern.agent_neu(self.con, self.pid, "CC1")
-        for ziel in (grobplan, planer):
+        for ziel in (grobplan, feinplanung):
             p = mock.patch.object(ziel, "STARTER", lambda *a, **k: 4711)
             p.start()
             self.addCleanup(p.stop)
@@ -821,12 +638,11 @@ class SeiteFein(Seite):
                 self.assertEqual(fehler, [], f"{g} {th}")
 
 
-
 class SeiteAbschluss(Rundgang):
     """Der Klick auf „Abnehmen“ macht den Meilenstein fertig (vorher ging er an /api/bogen/abnehmen und scheiterte bei „aktiv“)."""
     def daten(self):
         kern.agent_neu(self.con, self.pid, "CC1")
-        for ziel in (grobplan, planer):
+        for ziel in (grobplan, feinplanung):
             p = mock.patch.object(ziel, "STARTER", lambda *a, **k: 4711)
             p.start()
             self.addCleanup(p.stop)
@@ -859,7 +675,7 @@ class SeiteBestand(Rundgang):
     A2060: ohne Änderung wird nichts neu gezeichnet (das Element bleibt dasselbe), mit Änderung schon."""
     def daten(self):
         kern.agent_neu(self.con, self.pid, "CC1")
-        for ziel in (grobplan, planer):
+        for ziel in (grobplan, feinplanung):
             p = mock.patch.object(ziel, "STARTER", lambda *a, **k: 4711)
             p.start()
             self.addCleanup(p.stop)
@@ -900,16 +716,15 @@ class SeiteBestand(Rundgang):
             self.assertEqual(fehler, [], f"{g} {th}")
 
 
-
 class SeiteReste(Rundgang):
     """A2091: Konzept wieder offen bei laufenden Paketen; Handy ohne Seitwärts-Scrollen und mit Verlauf im geöffneten Schritt."""
     def daten(self):
         kern.agent_neu(self.con, self.pid, "CC1")
-        for ziel in (grobplan, planer):
+        for ziel in (grobplan, feinplanung):
             p = mock.patch.object(ziel, "STARTER", lambda *a, **k: 4711)
             p.start()
             self.addCleanup(p.stop)
-        from amw import feinplanung, planansicht
+        from amw import planansicht
         t = demo(self.con, self.pid, "fein")
         m1, m3 = (self.con.execute("SELECT id FROM bogen WHERE titel = ?", (x,)).fetchone()[0] for x in ("Welt sichtbar", "Spieler greift ein"))
         feinplanung.plan_starten(self.con, self.pid, kern.ENTWICKLER, m1)
@@ -954,7 +769,7 @@ class SeiteUebernahme(Rundgang):
     """A2075: Übernahme im Verlauf und der ganze Auftrag im Seitenfenster."""
     def daten(self):
         kern.agent_neu(self.con, self.pid, "CC1")
-        for ziel in (grobplan, planer):
+        for ziel in (grobplan, feinplanung):
             p = mock.patch.object(ziel, "STARTER", lambda *a, **k: 4711)
             p.start()
             self.addCleanup(p.stop)
@@ -990,7 +805,7 @@ class SeiteLaeuft(Rundgang):
     """A2078: Lauf eines Agenten = Zeile am Schritt, kein Fenster; eigener Klick = Fenster, auch nach Neuladen; alter Eintrag = kein Fenster."""
     def daten(self):
         kern.agent_neu(self.con, self.pid, "CC1")
-        for ziel in (grobplan, planer):
+        for ziel in (grobplan, feinplanung):
             p = mock.patch.object(ziel, "STARTER", lambda *a, **k: 4711)
             p.start()
             self.addCleanup(p.stop)
@@ -1037,7 +852,7 @@ class SeiteOhnePruefung(Rundgang):
     """A2064: „ohne Abschlussprüfung“ und der Klick auf „Prüfung starten“ – danach „läuft“ statt Knopf."""
     def daten(self):
         kern.agent_neu(self.con, self.pid, "CC1")
-        for ziel in (grobplan, planer):
+        for ziel in (grobplan, feinplanung):
             p = mock.patch.object(ziel, "STARTER", lambda *a, **k: 4711)
             p.start()
             self.addCleanup(p.stop)
@@ -1073,7 +888,7 @@ class SeitePruefungErneut(Rundgang):
         from amw import abschluss, abschlusslage, schalter
         kern.agent_neu(self.con, self.pid, "CC1")
         self.gestartet = []
-        for ziel, f in ((grobplan, lambda *a, **k: 4711), (planer, lambda *a, **k: 4711),
+        for ziel, f in ((grobplan, lambda *a, **k: 4711), (feinplanung, lambda *a, **k: 4711),
                         (abschluss, lambda pid, bid, stand: self.gestartet.append(bid) or 4711)):
             p = mock.patch.object(ziel, "STARTER", f)
             p.start()
@@ -1113,202 +928,6 @@ class SeitePruefungErneut(Rundgang):
             fehler = self.besuchen("projektweg", "projektweg-pruefung-erneut", bereit="document.querySelector('.pjw-schritt')",
                                    tun="zustand.pwSicht = 4; zustand.pwOffen = true; zeige('projektweg', true)",
                                    danach="document.querySelector('.pjw-pruefung')", g=g, t=th)
-            self.assertEqual(fehler, [], f"{g} {th}")
-
-
-class SeiteDelta(Rundgang):
-    """A2065: eine Änderung als Karten in Stufen; der Knopf nennt den Umfang; eine Hauptaktion je Ansicht (TL #32217)."""
-    def daten(self):
-        from amw import planansicht
-        kern.agent_neu(self.con, self.pid, "CC1")
-        for ziel in (grobplan, planer):
-            p = mock.patch.object(ziel, "STARTER", lambda *a, **k: 4711)
-            p.start()
-            self.addCleanup(p.stop)
-        t = demo(self.con, self.pid, "fein")
-        m1 = self.con.execute("SELECT id FROM bogen WHERE titel = 'Welt sichtbar'").fetchone()[0]
-        alt = self.con.execute("SELECT id FROM aufgabe WHERE titel = 'Tests für Speichern'").fetchone()[0]
-        weg = self.con.execute("SELECT id FROM aufgabe WHERE titel = 'Farben und Schrift nach Stil'").fetchone()[0]
-        entwurf = {"delta": True, "meilensteine": [{"schluessel": "M1", "bestehend": m1}],
-                   "pakete": [{"schluessel": "P1", "meilenstein": "M1", "titel": "Schlagwort beim Speichern ablegen", "ausfuehrung": "p", "modell": "sonnet",
-                               "groesse": "S", "nach": [], "abnahme_befehl": "python -m unittest tests.test_tag", "bereiche": "scripts/speicher.gd"},
-                              {"schluessel": "P2", "meilenstein": "M1", "titel": "Schlagwort im Aquarium anzeigen", "ausfuehrung": "agent", "groesse": "M",
-                               "nach": ["P1"], "interaktiv_grund": "Optik – Marcels Auge"}],
-                   "aendern": [{"paket": f"A{alt}", "titel": "Tests für Speichern mit Schlagwort", "grund": "Schlagwort kommt dazu"}],
-                   "verwerfen": [{"paket": f"A{weg}", "grund": "Stil steht schon im Grundgerüst"}]}
-        offen = {"entwuerfe": [{"thema": t[2], "name": "Speichern und Laden", "eid": 999, "zeit_utc": "2026-11-24T16:00:00Z", "modell": "sonnet",
-                                "usd": 0.03, "fehler": None, "nichts": False, "grund": "Schlagwort", "meilensteine": 0, "pakete": 2, "zeilen": []}],
-                 "planer_laeuft": []}
-        for ziel, name, wert in ((planansicht, "entwuerfe", offen), (planer, "letzter_entwurf", {"id": 999, "entwurf": entwurf})):
-            p = mock.patch.object(ziel, name, return_value=wert)
-            p.start()
-            self.addCleanup(p.stop)
-
-    def test_karten_knopf_und_entscheidungen_gefuellt(self):
-        self.oeffnen("projektweg", "document.querySelector('.pjw-schritt')")
-        self.tab.js("zustand.pwSicht = 2; zeige('projektweg', true)")
-        self.warten("document.querySelector('.pjw-delta .pjw-paket')")
-        self.assertEqual(self.tab.js("document.querySelectorAll('.pjw-delta .pjw-paket').length"), 2)
-        self.assertEqual(self.tab.js("document.querySelectorAll('.pjw-delta .pjw-snr').length"), 2)
-        knopf = self.tab.js("[...document.querySelectorAll('.pjw-ansicht button')].map(b => b.textContent).find(x => x.startsWith('Änderung TH'))")
-        self.assertIn("2 Pakete in M", knopf)
-        self.assertTrue(self.tab.js(f"!!{FD}"))                                               # A2068; A2935: offene Zahl an der Kachel
-        self.assertIn("1 geändert", knopf)
-        # A2683 (Marcel 08.12. 11:29): jede Entscheidung gefüllt – oben „Plan M… freigeben und starten“ und an der Karte „Änderung TH…“
-        gefuellt = self.tab.js("[...document.querySelectorAll('.pjw-ansicht .knopf.haupt')].map(b => b.textContent)")
-        self.assertEqual(len(gefuellt), 2, gefuellt)
-        self.assertTrue(any(x.startswith("Plan M") for x in gefuellt) and any(x.startswith("Änderung TH") for x in gefuellt), gefuellt)
-        self.tab.js("document.querySelector('.pjw-delta .pjw-paket').click()")
-        self.warten("document.querySelector('#pjw-fenster .pjw-fenster') && document.querySelector('#pjw-fenster .pjw-fenster').innerText.includes('python -m unittest tests.test_tag')")
-
-    def test_rundgang(self):
-        for g, th in (("pc", "hell"), ("handy", "dunkel")):
-            fehler = self.besuchen("projektweg", "projektweg-delta", bereit="document.querySelector('.pjw-schritt')",
-                                   tun="zustand.pwSicht = 2; zustand.pwOffen = true; zeige('projektweg', true)",
-                                   danach="document.querySelector('.pjw-delta .pjw-paket')", g=g, t=th)
-            self.assertEqual(fehler, [], f"{g} {th}")
-
-
-class SeiteDeltaFehler(Rundgang):
-    """A2076: eine gescheiterte Konzeptänderung auf der Seite – Leiste, Grund, Hinweis, „Überarbeiten lassen“."""
-    def daten(self):
-        from amw import schalter
-        kern.agent_neu(self.con, self.pid, "CC1")
-        u = mock.patch.dict(os.environ)
-        u.start()
-        self.addCleanup(u.stop)
-        os.environ.pop("AMW_PLANER_AUS", None)
-        for ziel in (grobplan, planer):
-            p = mock.patch.object(ziel, "STARTER", lambda *a, **k: 4711)
-            p.start()
-            self.addCleanup(p.stop)
-        with db.schreiben(self.con):
-            schalter._setzen(self.con, self.pid, "an")
-        self.t = gescheiterte_aenderung(self.con, self.pid)
-
-    def test_grund_und_ueberarbeiten_klicken(self):
-        self.oeffnen("projektweg", "document.querySelector('.pjw-schritt')")
-        self.assertFalse(self.tab.js(f"!!{FD}"))                                              # B2938: der Lead klärt es (A2935: keine Zahl)
-        self.tab.js("zustand.pwSicht = 2; zustand.pwOffen = true; zeige('projektweg', true)")
-        self.warten("document.querySelector('.pjw-delta-fehler li')")
-        self.assertIn("Plan passte nicht", self.tab.js("document.querySelector('.pjw-ast[data-schritt=fein] .pjw-ast-leiste .pjw-wert').innerText"))
-        text = self.tab.js("document.querySelector('.pjw-delta-fehler').innerText")
-        self.assertIn("wird gerade gebaut", text)
-        for wort in ("nacharbeit", "Schema", "verwerfen", "zu_ende"):
-            self.assertNotIn(wort, text)
-        self.assertIn("klärt es", text)
-        self.assertEqual(self.tab.js("document.querySelectorAll('.pjw-delta-fehler .knopf.haupt').length"), 0)   # normaler Knopf
-        self.tab.js("document.querySelector('.pjw-delta-fehler textarea').value = 'Speicherplätze erst danach'; "
-                    "[...document.querySelectorAll('.pjw-delta-fehler button')].find(b => b.textContent === t('pjw_ueberarbeiten')).click(); 1")
-        self.warten("!document.querySelector('.pjw-delta-fehler')")
-        art = [r[0] for r in self.con.execute("SELECT art FROM plan_ereignis ORDER BY id DESC LIMIT 6")]
-        self.assertIn("plan_hinweis", art)
-        self.assertTrue(planer.laeuft(self.con, self.pid, self.t[2]))
-
-    def test_rundgang(self):
-        for g, th in (("pc", "hell"), ("handy", "dunkel")):
-            fehler = self.besuchen("projektweg", "projektweg-delta-fehler", bereit="document.querySelector('.pjw-schritt')",
-                                   tun="zustand.pwSicht = 2; zustand.pwOffen = true; zeige('projektweg', true)",
-                                   danach="document.querySelector('.pjw-delta-fehler')", g=g, t=th)
-            self.assertEqual(fehler, [], f"{g} {th}")
-
-
-class SeiteAenderungStarten(Rundgang):
-    """A2080: ein Klick gibt die Änderung frei und startet – und der Altfall holt es nach."""
-    def daten(self):
-        kern.agent_neu(self.con, self.pid, "CC1")
-        for ziel in (grobplan, planer):
-            p = mock.patch.object(ziel, "STARTER", lambda *a, **k: 4711)
-            p.start()
-            self.addCleanup(p.stop)
-        self.t = wartende_aenderung(self.con, self.pid)
-
-    def status(self):
-        r = self.con.execute("SELECT status FROM bogen WHERE titel = 'Drei Speicherplätze'").fetchone()
-        return r and r[0]
-
-    def knopf(self, anfang):
-        return f"[...document.querySelectorAll('.pjw-ansicht button')].find(b => b.textContent.startsWith('{anfang}'))"
-
-    def test_klick_gibt_frei_und_startet(self):
-        self.oeffnen("projektweg", "document.querySelector('.pjw-schritt')")
-        self.tab.js("zustand.pwSicht = 2; zustand.pwOffen = true; zeige('projektweg', true)")
-        self.warten(self.knopf("Änderung TH"))
-        self.assertIn("freigeben und starten (1 Paket, neuer Meilenstein)", self.tab.js(self.knopf("Änderung TH") + ".textContent"))
-        karte = self.tab.js("document.querySelector('.pjw-delta').innerText")
-        for teil in ("Das Ja gibt:", "in neuem Meilenstein", "1 Paket"):
-            self.assertIn(teil, karte)
-        self.assertNotIn("1 Pakete", karte + self.tab.js("document.querySelector('.pjw-ast[data-schritt=fein] .pjw-ast-leiste').innerText"))
-        self.tab.js(self.knopf("Änderung TH") + ".click(); 1")
-        self.warten("!document.querySelector('.pjw-delta')")
-        self.assertEqual(self.status(), "aktiv")
-
-    def test_altfall_klick_holt_es_nach(self):
-        from amw import delta_start
-        with mock.patch.object(delta_start, "nach_dem_ja", return_value=None):
-            planer.uebernehmen(self.con, self.pid, kern.ENTWICKLER, self.t[2])
-        self.assertEqual(self.status(), "geplant")
-        self.oeffnen("projektweg", "document.querySelector('.pjw-schritt')")
-        self.tab.js("zustand.pwSicht = 2; zustand.pwOffen = true; zeige('projektweg', true)")
-        self.warten("[...document.querySelectorAll('.pjw-ansicht button')].some(b => b.textContent.includes('aus Änderung TH'))")
-        self.assertEqual(self.tab.js("document.querySelectorAll('.pjw-ansicht .knopf.haupt').length"), 1)
-        self.tab.js("[...document.querySelectorAll('.pjw-ansicht button')].find(b => b.textContent.includes('aus Änderung TH')).click(); 1")
-        self.warten("![...document.querySelectorAll('.pjw-ansicht button')].some(b => b.textContent.includes('aus Änderung TH'))"
-                    " && !document.querySelector('.knopf-laeuft')")                       # A2680: erst „läuft …“, dann fertig
-        self.assertEqual(self.status(), "aktiv")
-
-    def test_rundgang(self):
-        for g, th in (("pc", "hell"), ("handy", "dunkel")):
-            fehler = self.besuchen("projektweg", "projektweg-aenderung-starten", bereit="document.querySelector('.pjw-schritt')",
-                                   tun="zustand.pwSicht = 2; zustand.pwOffen = true; zeige('projektweg', true)",
-                                   danach="document.querySelector('.pjw-delta')", g=g, t=th)
-            self.assertEqual(fehler, [], f"{g} {th}")
-
-
-class SeiteTeilweise(Rundgang):
-    """A2085: bricht eine Änderung beim Anwenden ab, sagt die Karte, was geändert und was offen ist – der Lead klärt es."""
-    def daten(self):
-        kern.agent_neu(self.con, self.pid, "CC1")
-        for ziel in (grobplan, planer):
-            p = mock.patch.object(ziel, "STARTER", lambda *a, **k: 4711)
-            p.start()
-            self.addCleanup(p.stop)
-        self.t = gescheiterte_aenderung(self.con, self.pid)
-        from amw import planer_delta
-        ids = [r[0] for r in self.con.execute("SELECT id FROM aufgabe WHERE titel IN ('Speichern und Laden', 'Tests für Speichern') ORDER BY id")]
-        with db.schreiben(self.con):
-            self.con.execute("UPDATE aufgabe SET status = 'wartet', begonnen_utc = NULL WHERE id IN (?, ?)", ids)
-        plan = {"meilensteine": [], "pakete": [], "aendern": [{"paket": f"A{a}", "titel": f"{t} mit drei Plätzen", "auftrag": "Drei Plätze.", "grund": "Plätze"}
-                                                             for a, t in zip(ids, ("Speichern und Laden", "Tests für Speichern"))]}
-        planer.entwurf_eintragen(self.con, self.pid, self.t[2], 2, plan, modell="sonnet", usd=0.05, delta=planer_delta.kontext(self.con, self.pid, self.t[2]))
-        echt, n = planung.schritt_setzen, [0]
-
-        def setzen(*a, **k):
-            n[0] += 1
-            if n[0] == 2:
-                raise kern.AmwFehler("Platte voll")
-            return echt(*a, **k)
-        with mock.patch.object(planung, "schritt_setzen", setzen):
-            with self.assertRaises(kern.AmwFehler):
-                planer.uebernehmen(self.con, self.pid, kern.ENTWICKLER, self.t[2])
-
-    def test_karte_sagt_was_offen_ist(self):
-        self.oeffnen("projektweg", "document.querySelector('.pjw-schritt')")
-        self.assertIn("teilweise umgesetzt", self.tab.js("pwWert(zustand.pwDaten, 2)"))                    # A2086 (4); A2935: im Kopf des Schritts
-        self.assertNotIn("passte nicht", self.tab.js("pwWert(zustand.pwDaten, 2)"))
-        leer = "{ ...zustand.pwDaten, fein: { ...zustand.pwDaten.fein, meilensteine: [], delta: [], delta_fehler: [], naechster: %s } }"
-        self.assertEqual([self.tab.js(f"pwWert({leer % n}, 2)") for n in ("{ nr: 5 }", "null")], ["als Nächstes M5", "–"])   # A2086 (8)
-        self.tab.js("zustand.pwSicht = 2; zustand.pwOffen = true; zeige('projektweg', true)")
-        self.warten("document.querySelector('.pjw-delta-fehler li')")
-        text = self.tab.js("document.querySelector('.pjw-delta-fehler').innerText")
-        for teil in ("nur teilweise umgesetzt", "Schon geändert: „Speichern und Laden mit drei Plätzen“.", "Noch offen: „Tests für Speichern“.", "Der Lead weiß Bescheid"):
-            self.assertIn(teil, text)
-
-    def test_rundgang(self):
-        for g, th in (("pc", "hell"), ("pc", "dunkel"), ("handy", "hell"), ("handy", "dunkel")):
-            fehler = self.besuchen("projektweg", "projektweg-teilweise", bereit="document.querySelector('.pjw-schritt')",
-                                   tun="zustand.pwSicht = 2; zustand.pwOffen = true; zeige('projektweg', true)",
-                                   danach="document.querySelector('.pjw-delta-fehler')", g=g, t=th)
             self.assertEqual(fehler, [], f"{g} {th}")
 
 

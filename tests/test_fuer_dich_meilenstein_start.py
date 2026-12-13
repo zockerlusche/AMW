@@ -108,72 +108,17 @@ class Start(tfd.Grund):
         kern.frage_neu(self.con, self.pid, "AMW", "tl", f"Feinplan M{self.m1['nr']}: welche Reihenfolge?", [("A", "so")], "A", "weil", pruefen=False)
 
 
-def delta(test, n):
-    """A2353 Punkt 7: ein Plan-Delta zu „Speichern und Laden“ mit n neuen Paketen (neue Fassung des Planers nach pws.wartende_aenderung)."""
-    from amw import planer, planer_delta
-    t = pws.wartende_aenderung(test.con, test.pid)
-    plan = {"meilensteine": [{"schluessel": "M9", "titel": "Drei Speicherplätze", "endet_mit": "vorfuehrung"}],
-            "pakete": [{"schluessel": f"P{i}", "meilenstein": "M9", "titel": f"Speicherplatz {i}", "auftrag": "Einen Platz anbieten.",
-                        "groesse": "S", "art": "mechanisch", "ausfuehrung": "p", "fertig_quelle": "commit",
-                        "abnahme_befehl": "python -m unittest tests.test_platz", "bereiche": f"scripts/platz{i}.gd"} for i in range(1, n + 1)]}
-    planer.entwurf_eintragen(test.con, test.pid, t[2], 3, plan, modell="sonnet", usd=0.05, delta=planer_delta.kontext(test.con, test.pid, t[2]))
-    return t
-
-
-class Delta(tfd.Grund):
-    """Punkt 7 (Marcel 01.12.: „TH156 ist doch frei, wieso noch mal freigeben?“): das Delta sagt, was es startet."""
-
-    def test_delta_traegt_die_neuen_pakete(self):
-        t = delta(self, 4)
-        e, = self.art("aenderung")
-        self.assertEqual((e["id"], e["titel"], e["delta"]["thema"], e["delta"]["name"]), (f"TH{t[2]}", "Speichern und Laden", t[2], "Speichern und Laden"))
-        self.assertEqual(e["delta"]["neu"], [f"Speicherplatz {i}" for i in range(1, 5)])
-        self.assertEqual((e["delta"]["aendern"], e["delta"]["verwerfen"], e["delta"]["nacharbeit"]), ([], [], []))
-
-    def test_nacharbeit_mit_paket_und_grund(self):
-        x = {"thema": 5, "name": "Stil", "karten": [{"titel": "Neu"}], "aendern": [{"aufgabe": 7, "alt": "Alt", "titel": "Neu 7"}],
-             "verwerfen": [{"aufgabe": 8, "alt": None}], "nacharbeit": [{"aufgabe": 9, "alt": "Knöpfe", "grund": "neue Farben"}]}
-        self.assertEqual(fuer_dich._delta_werte(x), {"thema": 5, "name": "Stil", "neu": ["Neu"], "aendern": ["Alt"], "verwerfen": ["A8"],
-                                                     "nacharbeit": [{"aufgabe": 9, "titel": "Knöpfe", "grund": "neue Farben"}]})
-
-
-DELTA = "document.querySelector('#fuer-dich .fd-delta-zeile')"
-# A2389: Plan-Deltas, Plan-Freigabe und Meilenstein-Start stehen im Projektweg › Feinplanung, nicht mehr in „Fragen“
+# A2389: Plan-Freigabe und Meilenstein-Start stehen im Projektweg › Feinplanung, nicht mehr in „Fragen“ (Plan-Deltas gibt es seit A2950 nicht mehr)
 FEIN = "zustand.pwSicht = PW_SCHRITTE.indexOf('fein'); zustand.pwOffen = true; zustand.pwMs = {b}; pwStand = null; void zeige('projektweg', true)"
-KARTE = "document.querySelector('.pjw-ansicht .pjw-delta[data-thema=\"{th}\"]')"
 KNOPF = "[...document.querySelectorAll('.pjw-ansicht button')].find(b => b.textContent === {text!r})"
 
 
 def feinplanung_oeffnen(test, b="null"):
     """A2389: erst „Fragen“ (nichts davon steht dort), dann Projektweg › Feinplanung – auf Meilenstein b, wenn angegeben."""
     test.oeffnen("fuerdich", "zustand.start && document.querySelector('#fuer-dich')")
-    test.assertFalse(test.tab.js("!!document.querySelector('#fuer-dich .fd-delta-zeile, #fuer-dich .ms-start-zeile,"
-                                 " #fuer-dich .fd-zeile:not([data-art=frage])')"))
+    test.assertFalse(test.tab.js("!!document.querySelector('#fuer-dich .ms-start-zeile, #fuer-dich .fd-zeile:not([data-art=frage])')"))
     test.tab.js(FEIN.format(b=b))
     test.warten("zustand.sicht === 'projektweg' && document.querySelector('.pjw-ansicht')")
-
-
-class DeltaSeite(Rundgang):
-    def daten(self):
-        kern.agent_neu(self.con, self.pid, "CC1")              # die Demo legt Themen mit Pfleger CC1 an
-        self.t = delta(self, 4)
-
-    def test_titel_sagt_was_startet_paketnamen_auf_klick(self):
-        """A2389: die Zeile „4 neue Pakete … – starten?“ in „Für dich“ gibt es nicht mehr; die Delta-Karte der Feinplanung zeigt die
-        neuen Pakete und hat den Knopf."""
-        feinplanung_oeffnen(self)
-        karte = KARTE.format(th=self.t[2])
-        self.warten(karte)
-        text = self.tab.js(karte + ".innerText")
-        for teil in (f"TH{self.t[2]}", "Speicherplatz 1", "Speicherplatz 4"):
-            self.assertIn(teil, text)
-        self.assertTrue(self.tab.js(f"[...document.querySelectorAll('.pjw-ansicht button')].some(b => b.textContent.startsWith('Änderung TH{self.t[2]}'))"))
-
-    def test_bilder(self):
-        if not os.environ.get("AMW_RUNDGANG_BILDER"):
-            self.skipTest("Bilder nur mit AMW_RUNDGANG_BILDER")
-        self.ueberall("projektweg", "a2353-delta", bereit="document.querySelector('.pjw-schritt')", tun=FEIN.format(b="null"),   # A2389
-                      danach=KARTE.format(th=self.t[2]) + " && !document.getElementById('ladeanzeige')")
 
 
 def lage(test):

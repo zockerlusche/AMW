@@ -318,10 +318,10 @@ class Seite(Rundgang):
     LEAD = True
 
     def daten(self):
-        from amw import grobplan, planer, schalter
+        from amw import grobplan, schalter
         kern.agent_neu(self.con, self.pid, "CC1")
         self.gestartet = []
-        for ziel, f in ((grobplan, lambda *a, **k: 4711), (planer, lambda *a, **k: 4711),
+        for ziel, f in ((grobplan, lambda *a, **k: 4711), (feinplanung, lambda *a, **k: 4711),
                         (abschluss, lambda pid, bid, stand: self.gestartet.append(bid) or 4711)):
             p = mock.patch.object(ziel, "STARTER", f)
             p.start()

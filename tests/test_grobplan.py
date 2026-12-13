@@ -51,9 +51,6 @@ class Grund(unittest.TestCase):
         p = mock.patch.object(grobplan, "STARTER", lambda pid, fassung: self.gestartet.append((pid, fassung)) or 4711)
         p.start()
         self.addCleanup(p.stop)
-        q = mock.patch.object(planer, "STARTER", lambda pid, tid, fassung: 1)      # Planer je Thema nach der Freigabe: Attrappe
-        q.start()
-        self.addCleanup(q.stop)
         self.t1 = themen.neu(self.con, self.pid, "TL", "Anmeldung", pfleger="CC1")
         themen.pflegen(self.con, self.pid, "CC1", self.t1, "Wer die Seite öffnet, meldet sich mit dem Firmen-Konto an.")
         self.t2 = themen.neu(self.con, self.pid, "TL", "Sicherung", pfleger="CC1")
@@ -137,12 +134,14 @@ class Tore(Grund):
         planung.bogen_neu(self.con, self.pid, "TL", "Fremd", ziel="TH9999 gibt es nicht")
         self.assertEqual((g()["n"], g()["g"]), (1, 2))
 
-    def test_neues_projekt_freigabe_ohne_planer_je_thema(self):
-        """TL #31613 A: Im neuen Projekt (keine Meilensteine, kein Abschluss) stößt die Freigabe keinen Planer je Thema an."""
-        gestartet = []
-        with mock.patch.object(planer, "STARTER", lambda pid, tid, fassung: gestartet.append(tid) or 1):
+    def test_neues_projekt_freigabe_stoesst_nichts_an(self):
+        """TL #31613 A / A2950: Im neuen Projekt (keine Meilensteine, kein Grobplan) stößt die Freigabe nichts an – weiter geht es
+        über „Konzept abschließen“; kein Feinplaner, kein Auftrag an den Lead."""
+        from amw import feinplanung
+        with mock.patch.object(feinplanung, "anstossen") as fein:
             self.frei()
-        self.assertEqual(gestartet, [])
+        fein.assert_not_called()
+        self.assertEqual(self.con.execute("SELECT count(*) FROM plan_ereignis WHERE art = ?", (themen.OHNE_MEILENSTEIN,)).fetchone()[0], 0)
 
 
 class Abschliessen(Grund):
@@ -182,6 +181,16 @@ class Abschliessen(Grund):
         self.assertEqual(planer.heute_usd(self.con, self.pid), 1.5)                           # gemeinsame Grenze der Planer
         self.assertIn("Tagesgrenze der Planer erreicht (1.50 von 1.00 $)", grobplan.anstossen(self.con, self.pid))
         self.assertEqual(self.gestartet, [])
+                                                                                              # F5660: vorgemerkt und gefragt
+        self.assertTrue(grobplan.grenze_offen(self.con, self.pid))
+        self.assertEqual(planer.wartende(self.con, self.pid), ["Grobplan"])
+        fragen = self.con.execute("SELECT kurz FROM frage WHERE projekt_id = ? AND an = 'entwickler'", (self.pid,)).fetchall()
+        self.assertEqual(len(fragen), 1)
+        self.assertIn("Tagesgrenze", fragen[0][0])
+        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, planer_tagesgrenze_usd=5)  # wieder Luft
+        planer.weiter_heute(self.con, self.pid)
+        self.assertEqual(len(self.gestartet), 1)
+        self.assertFalse(grobplan.grenze_offen(self.con, self.pid))
 
 
 class SchalterAus(Grund):

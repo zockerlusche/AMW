@@ -380,6 +380,31 @@ class Feinplaner(unittest.TestCase):
         r = aktionen.ausfuehren(self.con, self.pid, "/api/meilenstein/fein-neu", {"bogen": self.m1, "hinweis": "kleiner"}, kanal="seite")
         self.assertTrue(r["gestartet"])
 
+    def test_grenze_merkt_vor_fragt_einmal_und_a_plant_weiter(self):
+        """F5660 (B3017): an der Tagesgrenze merkt sich der Feinplaner den Lauf mit denselben Werten vor (hinweis, nacharbeit), fragt
+        den Menschen einmal am Tag (Für dich, PLANER_GRENZE); A gibt den Tag frei und stößt ihn mit denselben Werten neu an."""
+        from amw import abschluss, menschfrage, planer
+        kern.projekt_einstellen(self.con, self.pid, "TL", planer_tagesgrenze_usd="0.5")
+        feinplanung.entwurf_eintragen(self.con, self.pid, [self.m2], 1, None, usd=0.7, fehler="Zeitüberschreitung")   # kostete heute
+        r = feinplanung.anstossen(self.con, self.pid, [self.m1], hinweis="Nachtrag: TH9 Fassung 2", nacharbeit=True)
+        self.assertFalse(r["gestartet"])
+        self.assertIn("Tagesgrenze", r["text"])
+        self.assertFalse(feinplanung.anstossen(self.con, self.pid, [self.m1], hinweis="egal")["gestartet"])   # zweites Mal: nichts Neues
+        (w,) = feinplanung._ereignisse(self.con, self.pid, feinplanung.GRENZE)
+        self.assertEqual((w["boegen"], w["hinweis"], w["nacharbeit"]), ([self.m1], "Nachtrag: TH9 Fassung 2", True))
+        self.assertEqual(planer.wartende(self.con, self.pid), ["Feinplan M1"])
+        fragen = self.con.execute("SELECT id FROM frage WHERE projekt_id = ? AND an = 'entwickler'", (self.pid,)).fetchall()
+        self.assertEqual(len(fragen), 1)                                                        # einmal am Tag
+        self.assertTrue(menschfrage.gestellt(self.con, self.pid, menschfrage.PLANER_GRENZE, tag=planer._tag()))
+        self.assertEqual(self.gestartet, [])
+        with mock.patch.object(abschluss, "nachholen", return_value=[]):
+            kern.frage_antworten(self.con, self.pid, fragen[0][0], "option", "A", "workbench")
+        self.assertEqual(planer.tagesgrenze(self.con, self.pid), 1.0)                          # heute doppelt
+        self.assertEqual([b for b, _ in self.gestartet], [[self.m1]])                           # derselbe Meilenstein
+        an = feinplanung._ereignisse(self.con, self.pid, feinplanung.ANGESTOSSEN)[-1]
+        self.assertEqual((an["hinweis"], an.get("nacharbeit")), ("Nachtrag: TH9 Fassung 2", True))   # dieselben Werte
+        self.assertEqual(planer.wartende(self.con, self.pid), [])
+
     def test_einstieg_amw_planer_fein(self):
         from amw import planer
         with mock.patch.object(feinplanung, "ausfuehren") as aus, mock.patch("amw.db.verbinde", return_value=mock.MagicMock()):

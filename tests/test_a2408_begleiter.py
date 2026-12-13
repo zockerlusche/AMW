@@ -7,7 +7,7 @@ import time
 import unittest
 from unittest import mock
 
-from amw import db, grobplan, kern, onboarding_agent, planer
+from amw import db, feinplanung, grobplan, kern, onboarding_agent
 from tests.rundgang import Rundgang
 from tests.test_projektweg_seite import Grund, demo
 
@@ -71,7 +71,7 @@ class Daten(Grund):
 class Seite(Rundgang):
     def daten(self):
         kern.agent_neu(self.con, self.pid, "CC1")
-        for ziel in (grobplan, planer):
+        for ziel in (grobplan, feinplanung):                  # A2950: den Planer je Thema gibt es nicht mehr
             p = mock.patch.object(ziel, "STARTER", lambda *a, **k: 4711)
             p.start()
             self.addCleanup(p.stop)

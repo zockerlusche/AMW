@@ -1,6 +1,6 @@
 """Vorab-Prüfung des Bündels 1.164.0 (CCamwTL #30602): Sitzungssperre für --von Entwickler bei bogen freigeben|zurueck|bericht
 und thema vermerk --bestaetigen; Folgenprüfung entscheidet einmal und nur auf den gesehenen Stand, prüft das Zieldatum mit
-Baseline gleich; ein abgebrochenes Anlegen eines Planentwurfs legt beim nächsten Ja nichts doppelt an."""
+Baseline gleich. (Der Teil zum Planentwurf je Thema entfiel mit A2950.)"""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import contextlib
 import io
@@ -8,9 +8,8 @@ import json
 import os
 from unittest import mock
 
-from amw import cli, folgen, kern, planer, planung, themen
-from tests import test_folgen, test_planansicht, test_planer
-from tests.test_planer import ERGEBNIS
+from amw import cli, folgen, kern, planung
+from tests import test_folgen, test_planansicht
 
 
 class Sitzungssperre(test_planansicht.Grund):
@@ -54,25 +53,3 @@ class Folgen(test_folgen.Grund):
             folgen.vorschlagen(self.con, self.pid, kern.ENTWICKLER, "meilenstein", self.m, zieldatum="2026-12-24")
         r = folgen.vorschlagen(self.con, self.pid, kern.ENTWICKLER, "meilenstein", self.m, zieldatum="2026-12-24", grund="Urlaub")
         self.assertEqual(folgen.abschliessen(self.con, self.pid, r["aenderung"], json.dumps(test_folgen.NICHTS)), "gilt")
-
-
-class Planer(test_planer.Grund):
-    def test_abbruch_beim_anlegen_legt_nichts_doppelt_an(self):
-        themen.freigeben(self.con, self.pid, kern.ENTWICKLER, f"TH{self.tid}")
-        planer.entwurf_eintragen(self.con, self.pid, self.tid, 1, ERGEBNIS)
-        echt = planung.schritt_setzen
-        aufrufe = []
-
-        def bricht_beim_zweiten(*a, **k):
-            aufrufe.append(1)
-            if len(aufrufe) == 2:
-                raise kern.AmwFehler("Platte voll")
-            return echt(*a, **k)
-        with mock.patch.object(planung, "schritt_setzen", side_effect=bricht_beim_zweiten):
-            with self.assertRaisesRegex(kern.AmwFehler, "Platte voll"):
-                planer.uebernehmen(self.con, self.pid, "TL", self.tid)
-        vorher = self.con.execute("SELECT count(*) FROM aufgabe").fetchone()[0]
-        with self.assertRaisesRegex(kern.AmwFehler, "schon angenommen"):
-            planer.uebernehmen(self.con, self.pid, "TL", self.tid)
-        self.assertEqual(self.con.execute("SELECT count(*) FROM aufgabe").fetchone()[0], vorher)
-        self.assertIn("nur teilweise angelegt", self.post("TL")[-1][1])
