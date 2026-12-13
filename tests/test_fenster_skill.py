@@ -119,14 +119,21 @@ class Auftragsnachricht(Grund):
     def setUp(self):
         super().setUp()
         ss.anlegen(self.con, "tests-zuerst", wofuer="Hilft beim Bauen.", art="regel", inhalt="# Tests zuerst\nErst rot, dann grün.",
-                   kategorien={"taetigkeit": ["normal"], "rolle": [], "projektart": []})
-        self.aid = kern.aufgabe_neu(self.con, self.pid, "TL", "Knopf")
+                   kategorien={"taetigkeit": ["oberflaeche"], "rolle": [], "projektart": []})
+        self.aid = self.aufgabe("oberflaeche")
+
+    def aufgabe(self, art):
+        """A2967: der Skill folgt der Art der Aufgabe (aufgabe.art)."""
+        aid = kern.aufgabe_neu(self.con, self.pid, "TL", "Knopf")
+        with db.schreiben(self.con):
+            self.con.execute("UPDATE aufgabe SET art = ? WHERE id = ?", (art, aid))
+        return aid
 
     def text(self, nid):
         return self.con.execute("SELECT text FROM nachricht WHERE id = ?", (nid,)).fetchone()[0] or ""
 
     def test_auftrag_enthaelt_den_skill(self):
-        sz.festlegen(self.con, self.pid, "taetigkeit", "normal", "tests-zuerst")
+        sz.festlegen(self.con, self.pid, "taetigkeit", "oberflaeche", "tests-zuerst")
         nid, _ = kern.posten(self.con, self.pid, "TL", "CC1", "auftrag", "Bau den Knopf", "Bitte rechts oben.", aufgabe_id=self.aid)
         t = self.text(nid)
         self.assertIn("Bitte rechts oben.", t)
@@ -138,12 +145,19 @@ class Auftragsnachricht(Grund):
         self.assertEqual(self.text(nid), "Bitte rechts oben.")
 
     def test_info_ohne_skill(self):
-        sz.festlegen(self.con, self.pid, "taetigkeit", "normal", "tests-zuerst")
+        sz.festlegen(self.con, self.pid, "taetigkeit", "oberflaeche", "tests-zuerst")
         nid, _ = kern.posten(self.con, self.pid, "TL", "CC1", "info", "Zum Knopf", "Nur zur Info.", aufgabe_id=self.aid)
         self.assertNotIn("Tests zuerst", self.text(nid))
 
+    def test_andere_art_oder_ohne_art_kein_skill(self):
+        sz.festlegen(self.con, self.pid, "taetigkeit", "oberflaeche", "tests-zuerst")
+        for art in ("konzept", None):
+            nid, _ = kern.posten(self.con, self.pid, "TL", "CC1", "auftrag", "Bau den Knopf", "Bitte rechts oben.",
+                                 aufgabe_id=self.aufgabe(art))
+            self.assertEqual(self.text(nid), "Bitte rechts oben.")
+
     def test_auftrag_ohne_aufgabe_ohne_skill(self):
-        sz.festlegen(self.con, self.pid, "taetigkeit", "normal", "tests-zuerst")
+        sz.festlegen(self.con, self.pid, "taetigkeit", "oberflaeche", "tests-zuerst")
         nid, _ = kern.posten(self.con, self.pid, "TL", "CC1", "auftrag", "Schau mal", "Allgemein.")
         self.assertNotIn("Tests zuerst", self.text(nid))
 

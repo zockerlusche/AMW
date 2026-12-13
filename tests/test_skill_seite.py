@@ -14,7 +14,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from amw import aktionen, kern, skill_quellen as sq, skill_sammlung as ss, skill_zuordnung as sz, workbench
+from amw import aktionen, empfehlung, kern, skill_quellen as sq, skill_sammlung as ss, skill_zuordnung as sz, workbench
 from tests.rundgang import OnlineRundgang, Rundgang
 from tests.test_aktualisieren import Grund as LeereDb
 
@@ -78,7 +78,7 @@ class _Ort:
 
 def eigener_skill(con, name="godot-szenen", **kw):
     werte: dict = dict(wofuer="Baut Godot-Szenen.", art="fach", inhalt="# Godot\n\nSo baut man Szenen.\n",
-                 kategorien={"taetigkeit": ["normal"], "rolle": ["Programmierer"], "projektart": []}, ebene="allgemein",
+                 kategorien={"taetigkeit": ["oberflaeche"], "rolle": ["Programmierer"], "projektart": []}, ebene="allgemein",
                  quelle=ss.EIGEN_QUELLE, stand="Fassung 1", urheber="Entwickler")
     werte.update(kw)
     return ss.anlegen(con, name, **werte)
@@ -102,7 +102,7 @@ class Daten(_Ort, LeereDb):
     def test_leer(self):
         d = workbench.daten_skills(self.con, self.pid)
         self.assertEqual(d["sammlung"], [])
-        self.assertEqual(d["paketarten"], ["normal", "test-schreiben", "test-ergaenzen"])
+        self.assertEqual(d["paketarten"], list(empfehlung.ARTEN))     # A2967: die Arten der Aufgaben, nicht die Pakettypen
         self.assertEqual(d["quellen"], [QUELLE])
         self.assertEqual([(k["quelle"], k["geholt_utc"], k["eintraege"]) for k in d["kataloge"]], [(QUELLE, None, [])])
         self.assertEqual(d["messung"], [])
@@ -122,7 +122,7 @@ class Daten(_Ort, LeereDb):
 
     def test_neuer_skill_eigene_quelle_und_beschluss(self):
         aus = self.api("anlegen", {"name": "godot-szenen", "wofuer": "Baut Godot-Szenen.", "inhalt": "So geht es.",
-                                   "kategorien": {"taetigkeit": ["normal"], "rolle": ["Programmierer"], "projektart": []},
+                                   "kategorien": {"taetigkeit": ["oberflaeche"], "rolle": ["Programmierer"], "projektart": []},
                                    "ebene": "allgemein", "projekte": [], "grund": "für GlassWorld"})
         self.assertEqual(aus["fassung"], 1)
         s = ss.lesen(self.con, "godot-szenen")
@@ -171,21 +171,40 @@ class Daten(_Ort, LeereDb):
     def test_aendern_uebernommener_behaelt_quelle_und_stand(self):
         ss.anlegen(self.con, "notizen", "Schreibt Notizen.", "fach", "alt", quelle=QUELLE, stand=STAND, lizenz="MIT", urheber="anthropics")
         self.api("aendern", {"name": "notizen", "wofuer": "Schreibt Notizen.", "inhalt": "neu",
-                             "kategorien": {"taetigkeit": ["normal"], "rolle": [], "projektart": []}, "ebene": "allgemein", "projekte": []})
+                             "kategorien": {"taetigkeit": ["oberflaeche"], "rolle": [], "projektart": []}, "ebene": "allgemein", "projekte": []})
         s = ss.lesen(self.con, "notizen")
         assert s is not None
         self.assertEqual((s["fassung"], s["quelle"], s["stand"], s["inhalt"]), (2, QUELLE, STAND, "neu"))
 
     def test_zuordnung_festlegen_und_aufheben(self):
         eigener_skill(self.con)
-        self.api("zuordnung", {"projekt": self.pid, "kategorie": "taetigkeit", "wert": "normal", "skill": "godot-szenen"})
-        self.assertEqual(sz.skill_fuer(self.con, self.pid, "normal")["name"], "godot-szenen")   # type: ignore[index]
+        self.api("zuordnung", {"projekt": self.pid, "kategorie": "taetigkeit", "wert": "oberflaeche", "skill": "godot-szenen"})
+        self.assertEqual(sz.skill_fuer(self.con, self.pid, "oberflaeche")["name"], "godot-szenen")   # type: ignore[index]
         p = workbench.daten_skills(self.con, self.pid)["projekte"][0]
-        self.assertEqual(p["zuordnung"]["taetigkeit"], {"normal": ss.lesen(self.con, "godot-szenen")["id"]})   # type: ignore[index]
-        self.api("zuordnung", {"projekt": self.pid, "kategorie": "taetigkeit", "wert": "normal", "skill": None})
-        self.assertIsNone(sz.skill_fuer(self.con, self.pid, "normal"))
+        self.assertEqual(p["zuordnung"]["taetigkeit"], {"oberflaeche": ss.lesen(self.con, "godot-szenen")["id"]})   # type: ignore[index]
+        self.api("zuordnung", {"projekt": self.pid, "kategorie": "taetigkeit", "wert": "oberflaeche", "skill": None})
+        self.assertIsNone(sz.skill_fuer(self.con, self.pid, "oberflaeche"))
         with self.assertRaises(kern.AmwFehler):                  # führt die Paketart nicht
-            self.api("zuordnung", {"projekt": self.pid, "kategorie": "taetigkeit", "wert": "test-schreiben", "skill": "godot-szenen"})
+            self.api("zuordnung", {"projekt": self.pid, "kategorie": "taetigkeit", "wert": "konzept", "skill": "godot-szenen"})
+
+    def test_pakettyp_nicht_zuzuordnen(self):
+        """A2967: die Zuordnung nimmt nur die Arten der Aufgaben – ein Pakettyp-Wert wird abgewiesen."""
+        eigener_skill(self.con, kategorien={"taetigkeit": ["oberflaeche", "normal"], "rolle": [], "projektart": []})
+        with self.assertRaises(kern.AmwFehler):
+            self.api("zuordnung", {"projekt": self.pid, "kategorie": "taetigkeit", "wert": "normal", "skill": "godot-szenen"})
+        self.assertEqual(workbench.daten_skills(self.con, self.pid)["projekte"][0]["zuordnung"]["taetigkeit"], {})
+
+    def test_texte_der_pakettypen_entfernt(self):
+        """A2967 (KR28): die Seite beschriftet mit den vorhandenen Texten der Arten (ga_*); sk_pa_* gibt es nicht mehr."""
+        hier = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "amw", "workbench")
+        for sprache in ("de", "en"):
+            with open(os.path.join(hier, "texte", f"{sprache}.json"), encoding="utf-8") as f:
+                texte = json.load(f)
+            self.assertEqual([k for k in texte if k.startswith("sk_pa_")], [])
+            self.assertEqual([a for a in empfehlung.ARTEN if not texte.get("ga_" + a)], [])
+        with open(os.path.join(hier, "skript", "skills.js"), encoding="utf-8") as f:
+            js = f.read()
+        self.assertNotIn("sk_pa_", js)
 
     def test_quellen_dazu_und_weg(self):
         self.assertEqual(self.api("quelle", {"quelle": self.bezug})["quellen"], [QUELLE, os.path.normpath(self.bezug)])
@@ -224,7 +243,7 @@ class Daten(_Ort, LeereDb):
         self.assertEqual((v["urheber"], v["stand"], v["skripte"]), ("anthropics", STAND, ["scripts/fill.py"]))
         self.assertIn("Apache License", v["lizenztext"])
         frei = {"quelle": QUELLE, "name": "pdf", "art": "neu", "fingerabdruck": v["fingerabdruck"], "wofuer": "Liest PDF-Dateien.",
-                "kategorien": {"taetigkeit": ["normal"], "rolle": [], "projektart": []}, "ebene": "allgemein", "projekte": []}
+                "kategorien": {"taetigkeit": ["oberflaeche"], "rolle": [], "projektart": []}, "ebene": "allgemein", "projekte": []}
         with self.assertRaises(kern.AmwFehler):                  # Skripte nicht gelesen
             self.api("uebernehmen", dict(frei, skripte_gelesen=False))
         self.assertIsNone(ss.lesen(self.con, "pdf"))
@@ -276,7 +295,7 @@ class Daten(_Ort, LeereDb):
     def test_messwerte_je_skill(self):
         eigener_skill(self.con)
         m = workbench.daten_skills(self.con, self.pid)["messung"]
-        self.assertEqual([(x["skill"], x["paketart"]) for x in m], [("godot-szenen", "normal")])
+        self.assertEqual([(x["skill"], x["paketart"]) for x in m], [("godot-szenen", "oberflaeche")])
         self.assertEqual((m[0]["vorher"]["n"], m[0]["nachher"]["n"]), (0, 0))
 
     def test_online_nur_das_eigene_projekt(self):
@@ -392,7 +411,7 @@ class Sammlung(_Seite):
         self.tab.js(f"{self.zeile('godot-szenen')}.querySelector('summary').click()")
         self.warten(f"{self.zeile('godot-szenen')}.open")
         innen = self.tab.js(f"{self.zeile('godot-szenen')}.textContent")
-        for teil in ("Baut Godot-Szenen.", "Eigener Skill der AMW", "Programmierer", "Normal", "Fassung 1"):
+        for teil in ("Baut Godot-Szenen.", "Eigener Skill der AMW", "Programmierer", "Oberfläche", "Fassung 1"):
             self.assertIn(teil, innen)
         self.assertNotIn(ss.EIGEN_QUELLE, innen)                 # erkannt an der Konstante, nicht als Quelle gezeigt
 
@@ -446,12 +465,19 @@ class Zuordnung(_Seite):
     def test_paketart_zuordnen(self):
         self.oeffnen("einstellungen-skills", BEREIT)
         self.reiter(1)
-        sel = f"document.querySelector('{KARTE} .sk-zuo select[data-wert=normal]')"
+        sel = f"document.querySelector('{KARTE} .sk-zuo select[data-wert=oberflaeche]')"
         self.warten(sel)
         self.tab.js(f"(() => {{ const s = {sel}; s.value = 'godot-szenen'; s.dispatchEvent(new Event('change')); }})()")
         self.warten(f"{TOAST}.includes('Zuordnung gespeichert.')")
-        self.assertEqual(sz.skill_fuer(self.con, self.pid, "normal")["name"], "godot-szenen")   # type: ignore[index]
-        self.assertTrue(self.tab.js(f"document.querySelector('{KARTE} .sk-zuo select[data-wert=\"test-schreiben\"]').disabled"))
+        self.assertEqual(sz.skill_fuer(self.con, self.pid, "oberflaeche")["name"], "godot-szenen")   # type: ignore[index]
+        self.assertTrue(self.tab.js(f"document.querySelector('{KARTE} .sk-zuo select[data-wert=\"konzept\"]').disabled"))
+        beschriftung = self.tab.js(f"[...document.querySelectorAll('{KARTE} .sk-zuo select[data-wert]')].map(s => s.dataset.wert)")
+        self.assertEqual(beschriftung[:len(empfehlung.ARTEN)], list(empfehlung.ARTEN))        # A2967: die Arten, keine Pakettypen
+        text = self.tab.js(f"document.querySelector('{KARTE} .sk-zuo').textContent")
+        for teil in ("Oberfläche", "Fehlersuche", "Architektur/Konzept"):
+            self.assertIn(teil, text)
+        for alt in ("Normal", "Tests schreiben", "Tests ergänzen"):
+            self.assertNotIn(alt, text)
 
     def test_rundgang(self):
         self.ueberall("einstellungen-skills", "a2878-zuordnung", bereit=BEREIT, tun=f"document.querySelectorAll('{KARTE} .reiter button')[1].click()",
@@ -511,10 +537,10 @@ class Messwerte(_Seite):
         self.reiter(3)
         self.warten(f"document.querySelector('{KARTE} .sk-mess')")
         text = self.tab.js(f"document.querySelector('{KARTE} .sk-mess').textContent")
-        for teil in ("Normal", "vorher", "nachher", "Kosten (Median)"):
+        for teil in ("Oberfläche", "vorher", "nachher", "Kosten (Median)"):
             self.assertIn(teil, text)
         self.assertEqual(self.tab.js(f"[...document.querySelectorAll('{KARTE} .sk-mess tbody td:first-child b')].map(b => b.textContent)"),
-                         ["Normal – vorher", "Normal – nachher"])   # P1950 (2): vorher/nachher in der Überschrift des Blocks
+                         ["Oberfläche – vorher", "Oberfläche – nachher"])   # P1950 (2): vorher/nachher in der Überschrift des Blocks
 
     def test_handy_knopf_verdeckt_nichts(self):
         """P1950 (2), Bild D3882: am Handy lag die letzte Zeile unter dem runden Knopf rechts unten – ganz nach unten gescrollt steht

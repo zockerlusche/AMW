@@ -13,13 +13,16 @@ INHALT = "# Tests zuerst\n\n1. Schreibe den Test, der heute rot ist.\n2. Erst da
 
 
 class Grund(ZweiProjekte):
-    def paket(self, pid=None, pakettyp="normal"):
+    def paket(self, pid=None, art="oberflaeche", pakettyp="normal"):
+        """A2967: der Skill folgt der Art der Aufgabe (aufgabe.art), nicht dem Pakettyp."""
         pid = pid or self.a
         aid = kern.aufgabe_neu(self.con, pid, "TL", "Knopf", None, "Knopf rechts oben")
         arbeitspaket.setzen(self.con, pid, "TL", aid, art="p", pakettyp=pakettyp)
+        with db.schreiben(self.con):
+            self.con.execute("UPDATE aufgabe SET art = ? WHERE id = ?", (art, aid))
         return aid
 
-    def skill(self, name="tests-zuerst", taetigkeit=("test-schreiben",)):
+    def skill(self, name="tests-zuerst", taetigkeit=("konzept",)):
         return ss.anlegen(self.con, name, wofuer="Tests vor dem Code schreiben.", art="regel", inhalt=INHALT,
                           kategorien={"taetigkeit": list(taetigkeit), "rolle": [], "projektart": []}, ebene="allgemein")
 
@@ -61,10 +64,10 @@ class Richtlinien(Grund):
 class Skill(Grund):
     def test_der_eine_skill_des_pakets_im_wortlaut(self):
         self.skill()
-        self.skill("anderer", taetigkeit=("normal",))
-        sz.festlegen(self.con, self.a, "taetigkeit", "test-schreiben", "tests-zuerst")
-        sz.festlegen(self.con, self.a, "taetigkeit", "normal", "anderer")
-        text = rueckmeldung.auftrag(self.con, self.a, self.paket(pakettyp="test-schreiben"))
+        self.skill("anderer", taetigkeit=("oberflaeche",))
+        sz.festlegen(self.con, self.a, "taetigkeit", "konzept", "tests-zuerst")
+        sz.festlegen(self.con, self.a, "taetigkeit", "oberflaeche", "anderer")
+        text = rueckmeldung.auftrag(self.con, self.a, self.paket(art="konzept", pakettyp="test-schreiben"))
         self.assertIn("tests-zuerst", text)
         self.assertIn("Tests vor dem Code schreiben.", text)
         self.assertIn(INHALT.strip(), text)                                                  # Inhalt selbst, kein Verweis
@@ -73,14 +76,24 @@ class Skill(Grund):
 
     def test_ohne_skill_gueltig(self):
         self.skill()
-        sz.festlegen(self.con, self.a, "taetigkeit", "test-schreiben", "tests-zuerst")
-        for pid, typ in ((self.a, "normal"), (self.b, "test-schreiben")):                    # andere Paketart, anderes Projekt
-            text = rueckmeldung.auftrag(self.con, pid, self.paket(pid, typ))
+        sz.festlegen(self.con, self.a, "taetigkeit", "konzept", "tests-zuerst")
+        for pid, art in ((self.a, "oberflaeche"), (self.b, "konzept"), (self.a, None)):     # andere Art, anderes Projekt, ohne Art
+            text = rueckmeldung.auftrag(self.con, pid, self.paket(pid, art))
             self.assertNotIn(INHALT.strip(), text)
             self.assertNotIn("## Skill", text)
             self.assertNotIn("{{", text)
             self.assertIn("## Abnahme", text)
             self.assertIn(f"- {SATZ_1}", text)
+
+    def test_art_der_aufgabe_nicht_pakettyp(self):
+        """A2967: gleicher Pakettyp, andere Art → anderer Skill; der Pakettyp allein bringt keinen."""
+        self.skill()
+        self.skill("anderer", taetigkeit=("oberflaeche",))
+        sz.festlegen(self.con, self.a, "taetigkeit", "konzept", "tests-zuerst")
+        sz.festlegen(self.con, self.a, "taetigkeit", "oberflaeche", "anderer")
+        text = rueckmeldung.auftrag(self.con, self.a, self.paket(art="oberflaeche", pakettyp="test-schreiben"))
+        self.assertIn("## Skill: anderer", text)
+        self.assertNotIn("## Skill: tests-zuerst", text)
 
 
 if __name__ == "__main__":

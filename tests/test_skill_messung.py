@@ -1,6 +1,7 @@
 """A2876 (Messung nach E5): Vorher/Nachher je Paketart und Skill – nur aus vorhandenen Daten, ohne Extra-Läufe.
 
-Je p-Paket mit mindestens einer Entscheidung: Paketart (pakettyp), Start (begonnen, sonst angelegt), Kosten und Dauer aus den
+Je p-Paket mit mindestens einer Entscheidung: Paketart (seit A2967 die Art der Aufgabe, aufgabe.art – nicht der Pakettyp),
+Start (begonnen, sonst angelegt), Kosten und Dauer aus den
 Kosten-Ereignissen, rot (Entscheidungen mit Prüfung C rot: E5/E6 bzw. Code C/rot) und Nachträge (Aufgaben „Nachtrag A…: …“).
 Je Skill und Paketart, für die er gilt: die Pakete vor und ab seiner Einführung im Projekt, mit Anzahl, Median Kosten, Anteil
 rot, Anteil mit Nachtrag und Median Dauer."""
@@ -30,11 +31,11 @@ class Grund(unittest.TestCase):
             self.pid = db.einfuegen(self.con, "projekt", name="P", angelegt_utc=db.jetzt())
             self.pid2 = db.einfuegen(self.con, "projekt", name="Q", angelegt_utc=db.jetzt())
 
-    def paket(self, start, typ="normal", usd=None, dauer=None, zeilen=(("E7", "gruen"),), pid=None):
+    def paket(self, start, art="oberflaeche", usd=None, dauer=None, zeilen=(("E7", "gruen"),), pid=None, typ="normal"):
         pid = pid or self.pid
         with db.schreiben(self.con):
             aid = db.einfuegen(self.con, "aufgabe", projekt_id=pid, titel=f"Paket {start}", angelegt_von="TL",
-                               angelegt_utc=start, begonnen_utc=start)
+                               angelegt_utc=start, begonnen_utc=start, art=art)
             db.einfuegen(self.con, "paket", aufgabe_id=aid, art="p", pakettyp=typ, geaendert_utc=start)
             if usd is not None or dauer is not None:
                 db.einfuegen(self.con, "plan_ereignis", projekt_id=pid, zeit_utc=start, von="AMW", art="kosten", aufgabe_id=aid,
@@ -49,7 +50,7 @@ class Grund(unittest.TestCase):
             db.einfuegen(self.con, "aufgabe", projekt_id=self.pid, titel=f"Nachtrag A{aid}: noch etwas", angelegt_von="TL",
                          angelegt_utc=db.jetzt())
 
-    def skill(self, name="tests-zuerst", taetigkeit=("normal",), ebene="allgemein", projekte=None, seit=EIN):
+    def skill(self, name="tests-zuerst", taetigkeit=("oberflaeche",), ebene="allgemein", projekte=None, seit=EIN):
         sid = ss.anlegen(self.con, name, "Schreibt erst rote Tests.", "regel", "Inhalt", kategorien={"taetigkeit": list(taetigkeit)},
                          ebene=ebene, projekte=projekte)
         with db.schreiben(self.con):
@@ -63,13 +64,24 @@ class PaketZeilen(Grund):
         a = self.paket("2026-05-01T00:00:00Z", usd=2.0, dauer=600, zeilen=(("E5", "C/rot"), ("E7", "gruen")))
         self.nachtrag(a)
         self.nachtrag(a)
-        b = self.paket("2026-07-01T00:00:00Z", typ="test-schreiben", usd=1.0, dauer=300)
+        b = self.paket("2026-07-01T00:00:00Z", art="konzept", usd=1.0, dauer=300)
         z = {x["aufgabe"]: x for x in sm.paket_zeilen(self.con, self.pid)}
         self.assertEqual(set(z), {a, b})
         self.assertEqual((z[a]["paketart"], z[a]["usd"], z[a]["dauer_s"], z[a]["rot"], z[a]["nachtraege"]),
-                         ("normal", 2.0, 600, 1, 2))
+                         ("oberflaeche", 2.0, 600, 1, 2))
         self.assertEqual((z[b]["paketart"], z[b]["rot"], z[b]["nachtraege"], z[b]["start_utc"]),
-                         ("test-schreiben", 0, 0, "2026-07-01T00:00:00Z"))
+                         ("konzept", 0, 0, "2026-07-01T00:00:00Z"))
+
+    def test_art_der_aufgabe_nicht_pakettyp(self):
+        """A2967: gemessen wird je Art der Aufgabe; der Pakettyp spielt keine Rolle, ein Paket ohne Art zählt nicht."""
+        a = self.paket("2026-05-01T00:00:00Z", art="fehlersuche", typ="test-schreiben")
+        self.paket("2026-05-02T00:00:00Z", art=None)
+        self.assertEqual([(x["aufgabe"], x["paketart"]) for x in sm.paket_zeilen(self.con, self.pid)], [(a, "fehlersuche")])
+
+    def test_keine_zweite_liste(self):
+        import inspect
+        self.assertNotIn("PAKETTYPEN", inspect.getsource(sm))
+        self.assertNotIn("pakettyp", inspect.getsource(sm.paket_zeilen))
 
     def test_ohne_entscheidung_und_fremdes_projekt_zaehlen_nicht(self):
         self.paket("2026-05-01T00:00:00Z", zeilen=())
@@ -92,13 +104,13 @@ class VorherNachher(Grund):
         self.paket("2026-06-02T00:00:00Z", usd=1.0, dauer=300)
         self.paket("2026-06-03T00:00:00Z", usd=2.0, dauer=500, zeilen=(("E5", "C/rot"), ("E7", "gruen")))
         # andere Paketart – gehört nicht zum Skill
-        self.paket("2026-06-04T00:00:00Z", typ="test-schreiben", usd=9.0, dauer=9000)
+        self.paket("2026-06-04T00:00:00Z", art="konzept", usd=9.0, dauer=9000)
 
     def test_vorher_nachher_je_paketart_und_skill(self):
         self.beispiel()
         self.skill()
         aus = sm.auswertung(self.con, self.pid)
-        self.assertEqual([(x["skill"], x["paketart"]) for x in aus], [("tests-zuerst", "normal")])
+        self.assertEqual([(x["skill"], x["paketart"]) for x in aus], [("tests-zuerst", "oberflaeche")])
         x = aus[0]
         self.assertEqual(x["einfuehrung_utc"], EIN)
         self.assertEqual(x["vorher"], {"n": 3, "kosten_median": 3.0, "rot_anteil": 0.67, "nachtrag_anteil": 0.33,
@@ -110,7 +122,7 @@ class VorherNachher(Grund):
         self.beispiel()
         self.skill(taetigkeit=("umsetzung",))
         aus = sm.auswertung(self.con, self.pid)
-        self.assertEqual([x["paketart"] for x in aus], ["normal", "test-schreiben"])
+        self.assertEqual([x["paketart"] for x in aus], ["oberflaeche", "konzept"])
         t = aus[1]
         self.assertEqual((t["vorher"]["n"], t["nachher"]["n"], t["nachher"]["kosten_median"]), (0, 1, 9.0))
         self.assertIsNone(t["vorher"]["kosten_median"])
@@ -119,10 +131,10 @@ class VorherNachher(Grund):
     def test_mehrere_skills_und_paketarten(self):
         self.beispiel()
         self.skill()
-        self.skill("test-hilfe", taetigkeit=("test-schreiben", "normal"), seit="2026-05-02T12:00:00Z")
+        self.skill("test-hilfe", taetigkeit=("konzept", "oberflaeche"), seit="2026-05-02T12:00:00Z")
         aus = sm.auswertung(self.con, self.pid)
         self.assertEqual([(x["skill"], x["paketart"]) for x in aus],
-                         [("test-hilfe", "normal"), ("test-hilfe", "test-schreiben"), ("tests-zuerst", "normal")])
+                         [("test-hilfe", "oberflaeche"), ("test-hilfe", "konzept"), ("tests-zuerst", "oberflaeche")])
         self.assertEqual((aus[0]["vorher"]["n"], aus[0]["nachher"]["n"]), (2, 3))
 
     def test_projekt_skill_zaehlt_nur_im_zugeordneten_projekt_ab_zuordnung(self):

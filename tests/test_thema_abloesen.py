@@ -190,8 +190,8 @@ class Migration(Grund):
         return [tuple(r) for r in con.execute("PRAGMA table_info(thema)")]
 
     def test_neue_datenbank(self):
-        self.assertEqual(db.SCHEMA_VERSION, 44)
-        self.assertEqual(self.con.execute("PRAGMA user_version").fetchone()[0], 44)
+        self.assertGreaterEqual(db.SCHEMA_VERSION, 44)                                 # A2967: danach Schema 45
+        self.assertEqual(self.con.execute("PRAGMA user_version").fetchone()[0], db.SCHEMA_VERSION)
         self.assertEqual([s[1] for s in self.spalten(self.con)][-2:], ["status", "abgeloest_durch"])
         t = self.thema("Kasse")
         self.assertEqual(self.status("thema", t), "aktiv")
@@ -227,7 +227,7 @@ class Migration(Grund):
         self.addCleanup(p.stop)
         vorher = sicherungen()
         self.con = db.verbinde(kopie)                                                   # Öffnen zum Schreiben migriert
-        self.assertEqual(self.con.execute("PRAGMA user_version").fetchone()[0], 44)
+        self.assertEqual(self.con.execute("PRAGMA user_version").fetchone()[0], db.SCHEMA_VERSION)
         self.assertEqual(self.spalten(self.con), neu)                                   # Spalten wie in schema.sql
         self.assertEqual(sorted(tuple(r) for r in self.con.execute("SELECT type, name FROM sqlite_master WHERE tbl_name = 'thema'")),
                          objekte)                                                       # Trigger und Index bleiben
