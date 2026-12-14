@@ -114,6 +114,30 @@ body.alf-zieht .alf-gap { height: 22px; margin: 2px 0; border: 1px dashed var(--
   .alf-version { flex: 1 1 100%; flex-direction: row; justify-content: flex-start; gap: 8px; align-items: baseline; }
 }
 /* A2862: Filter „nach Agent“ (frühere Arbeitsliste je Agent) – mit Filter kein Ziehen */
-.alf-filter { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 13px; }
+.alf-filter { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 13px; color: var(--leise); }
+/* A2960 (TH156): das Feld wie die anderen Filter – Fläche, Linie, Tinte, auch die Liste (sonst weiß auf weiß bzw. Systemfarben) */
+.alf-filter select { background: var(--flaeche); border: 1px solid var(--linie); border-radius: 3px; padding: 5px 8px; color: var(--tinte); font: inherit;
+  font-size: 13px; max-width: 220px; }
+.alf-filter select option { background: var(--flaeche); color: var(--tinte); }
+@media (max-width: 760px) { .alf-filter { display: flex; } .alf-filter select { flex: 1 1 auto; max-width: none; min-height: 40px; } }
 .alf-raster.gefiltert .alf-griff, .alf-raster.gefiltert .alf-gap { display: none; }   /* Ziehen und Haltepunkte zwischen Zeilen nur am ganzen Plan */
 .alf-raster .alf-stapel[hidden], .alf-raster .alf-zeile[hidden], .alf-raster .alf-chip[hidden] { display: none; }   /* sonst gewinnt display: flex */
+/* A2960: Gruppe ohne Agentenarbeit (zugeklappt, ohne Zeiten) · nicht gestartet ohne Uhrzeit · Konflikte, die bleiben · ＋ am Ende · Benutzer-Test */
+.alf-ohne { display: none; }
+.alf-ohne.offen { display: block; }
+.alf-chip.ohne { border-left-style: dashed; }
+.alf-chip.nicht-gestartet { border-style: dashed; border-left-style: solid; }
+.alf-chip.nicht-gestartet .alf-b { color: var(--leise); }
+.alf-konflikte { display: flex; flex-direction: column; gap: 4px; margin: 0 0 10px; }
+.alf-konflikt { display: flex; gap: 8px; align-items: baseline; text-align: left; font: inherit; font-size: 13px; color: var(--rot); background: var(--rot-weich);
+  border: 1px solid var(--rot); border-radius: 4px; padding: 4px 10px; cursor: pointer; min-width: 0; overflow-wrap: anywhere; }
+.alf-konflikt .ref { font: 600 12px var(--mono); color: var(--tinte); flex: none; }
+.alf-hp .knopf.alf-hp-weiter { padding: 2px 12px; min-height: 0; font-size: 12.5px; }
+.alf-hp-anleitung { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; text-decoration: underline dotted; }
+.alf-anleitung { margin: 12px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; }
+.alf-anleitung li.fertig::marker { color: var(--gruen); }
+.alf-anleitung .ref { font: 600 12px var(--mono); color: var(--bernstein); cursor: pointer; }
+@media (max-width: 760px) {
+  .alf-hp .knopf.alf-hp-weiter { min-height: 36px; }
+  .alf-konflikt { padding: 8px 10px; }
+}

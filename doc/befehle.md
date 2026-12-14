@@ -18,7 +18,7 @@ Gemeinsam für alle: `--von <Name>` (wer handelt; sonst `AMW_AGENT`), `--projekt
 | [`liste`](#liste) | Arbeitsliste je Agent: liste [Agent¦pool] ¦ ordnen <Agent> A12 A15 … --grund … ¦ schieben A15 --vor A12 ¦ --nach ¦ --pos N ¦ --oben ¦ --unten [--grund …] (ordnen/schieben: Lead; die Reihenfolge rechnet sonst die AMW) |
 | [`frage`](#frage) | Fragen an den Entwickler oder Lead: neu ¦ liste [--geparkt] ¦ antworten ¦ nachtrag ¦ verlauf ¦ parken N [--grund] ¦ aufnehmen N ¦ weiterleiten N [--text] (Lead → Entwickler) |
 | [`pause`](#pause) | Pause für alles im Projekt (A2042): an [--bis HH:MM¦2h¦90min] [--grund …] ¦ aus ¦ zeige (Rückmeldung je Agent) · --alle: in allen Projekten (nur der Mensch) |
-| [`ablauf`](#ablauf) | Ablauf (A2892): haltepunkt setzen <art> --nach A12 ¦ --zeile A12 [--bis …] · haltepunkt entfernen <id> · haltepunkt weiter <id> · verwerfen (die gespeicherte Ordnung) – der Mensch, der Co-Entwickler, der Lead nur mit --grund |
+| [`ablauf`](#ablauf) | Ablauf (A2892): haltepunkt setzen <art> --nach A12 ¦ --zeile A12 ¦ --ende [--bis …] · haltepunkt entfernen <id> · haltepunkt weiter <id> · verwerfen (die gespeicherte Ordnung) – der Mensch, der Co-Entwickler, der Lead nur mit --grund |
 | [`halt`](#halt) | alle oder einen Agenten anhalten |
 | [`weiter`](#weiter) | Halt aufheben |
 | [`taetigkeit`](#taetigkeit) | was ich gerade tue (zeigt die Workbench), z. B. taetigkeit "A12 Login-Formular" |
@@ -698,7 +698,7 @@ options:
 
 ## ablauf
 ```
-usage: amw ablauf [-h] [--nach NACH] [--zeile ZEILE] [--bis BIS]
+usage: amw ablauf [-h] [--nach NACH] [--zeile ZEILE] [--ende] [--bis BIS]
                   [--grund GRUND] [--von VON] [--projekt PROJEKT]
                   {haltepunkt,verwerfen} [{setzen,entfernen,weiter}] [wert]
 
@@ -706,14 +706,17 @@ positional arguments:
   {haltepunkt,verwerfen}
   {setzen,entfernen,weiter}
                         haltepunkt: setzen | entfernen | weiter
-  wert                  setzen: die Art (stopp, pruefpunkt, backup, volltest,
-                        pause) · entfernen/weiter: die Nummer des Haltepunkts
+  wert                  setzen: die Art (stopp, pruefpunkt = Benutzer-Test,
+                        backup, volltest, pause, aufraeumung) ·
+                        entfernen/weiter: die Nummer des Haltepunkts
 
 options:
   -h, --help            show this help message and exit
   --nach NACH           setzen: hinter diesem Paket (am Chip), z. B. A12
   --zeile ZEILE         setzen: hinter der Zeile (für alle) – A12 = die Zeile,
                         in der A12 steht, oder die Nummer der Zeile
+  --ende                setzen: am Ende – nach der letzten Zeile, erreicht,
+                        wenn alles davor fertig ist
   --bis BIS             setzen pause: Ende – HH:MM, 2h, 90min (ab dem
                         Erreichen) oder UTC-ISO
   --grund GRUND         warum (Pflicht für den Lead)

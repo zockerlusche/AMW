@@ -1869,16 +1869,17 @@ def cmd_ablauf(a, con):
         print("Ordnung verworfen – die AMW ordnet den Ablauf wieder selbst" if r["verworfen"] else "Keine gespeicherte Ordnung – nichts verworfen")
         return
     if a.aktion == "setzen":
-        if not a.wert or bool(a.nach) == bool(a.zeile):
+        if not a.wert or sum(1 for x in (a.nach, a.zeile, a.ende) if x) != 1:
             raise kern.AmwFehler("amw ablauf haltepunkt setzen <" + "|".join(haltepunkte.ALLE) + "> --nach A<nr> | --zeile A<nr>|<zeile>"
-                                 " [--bis HH:MM|2h|90min] [--grund …]")
-        nach = {"paket": int(a.nach)} if a.nach else {"zeile": _ablauf_zeile(con, pid, a.zeile)}
+                                 " | --ende [--bis HH:MM|2h|90min] [--grund …]")
+        nach = ({"paket": int(a.nach)} if a.nach else {"ende": True} if a.ende    # A2960: --ende = nach der letzten Zeile (A2959)
+                else {"zeile": _ablauf_zeile(con, pid, a.zeile)})
         r = ablauf_api.haltepunkt(con, pid, "setzen", {"nach": nach, "art": a.wert, "bis": a.bis}, von=von, grund=a.grund)
         print(f"Haltepunkt {r['id']} gesetzt: {haltepunkte.text({'stelle': haltepunkte.stelle(nach), 'art': a.wert, 'bis': a.bis})}"
               + (f" (entfernt: {', '.join(str(x) for x in r['entfernt'])})" if r["entfernt"] else ""))
         return
-    if a.aktion not in ("entfernen", "weiter") or not a.wert or a.nach or a.zeile or a.bis:
-        raise kern.AmwFehler("amw ablauf haltepunkt setzen <art> --nach … | --zeile … · entfernen <id> · weiter <id> [--grund …]")
+    if a.aktion not in ("entfernen", "weiter") or not a.wert or a.nach or a.zeile or a.ende or a.bis:
+        raise kern.AmwFehler("amw ablauf haltepunkt setzen <art> --nach … | --zeile … | --ende · entfernen <id> · weiter <id> [--grund …]")
     try:
         hid = int(str(a.wert).lstrip("#"))
     except ValueError:
@@ -4602,15 +4603,16 @@ def parser():
     x.add_argument("--grund")
     x.set_defaults(f=cmd_pause)
 
-    x = s.add_parser("ablauf", help="Ablauf (A2892): haltepunkt setzen <art> --nach A12 | --zeile A12 [--bis …] · haltepunkt entfernen <id>"
+    x = s.add_parser("ablauf", help="Ablauf (A2892): haltepunkt setzen <art> --nach A12 | --zeile A12 | --ende [--bis …] · haltepunkt entfernen <id>"
                                     " · haltepunkt weiter <id> · verwerfen (die gespeicherte Ordnung) – der Mensch, der Co-Entwickler,"
                                     " der Lead nur mit --grund")
     x.add_argument("was", choices=["haltepunkt", "verwerfen"])
     x.add_argument("aktion", nargs="?", choices=["setzen", "entfernen", "weiter"], help="haltepunkt: setzen | entfernen | weiter")
-    x.add_argument("wert", nargs="?", help="setzen: die Art (stopp, pruefpunkt, backup, volltest, pause) · entfernen/weiter: die Nummer"
-                                           " des Haltepunkts")
+    x.add_argument("wert", nargs="?", help="setzen: die Art (stopp, pruefpunkt = Benutzer-Test, backup, volltest, pause, aufraeumung)"
+                                           " · entfernen/weiter: die Nummer des Haltepunkts")
     x.add_argument("--nach", type=nummern.typ, help="setzen: hinter diesem Paket (am Chip), z. B. A12")
     x.add_argument("--zeile", help="setzen: hinter der Zeile (für alle) – A12 = die Zeile, in der A12 steht, oder die Nummer der Zeile")
+    x.add_argument("--ende", action="store_true", help="setzen: am Ende – nach der letzten Zeile, erreicht, wenn alles davor fertig ist")
     x.add_argument("--bis", help="setzen pause: Ende – HH:MM, 2h, 90min (ab dem Erreichen) oder UTC-ISO")
     x.add_argument("--grund", help="warum (Pflicht für den Lead)")
     x.set_defaults(f=cmd_ablauf)

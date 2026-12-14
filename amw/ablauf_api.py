@@ -446,25 +446,28 @@ def befehl_recht(con, pid, von, grund=None):
 # --- A2568 (TH180 Teil 3, Mockup D2813): Haltepunkte in der Ansicht – ＋ am Chip, ✕ zum Entfernen, Weiter am erreichten ----------------
 
 def haltepunkte_der_ansicht(con, pid):
-    """Die Haltepunkte, die noch etwas halten (aktiv, erreicht, rot): [{"id", "art", "stelle": [paket|zeile, wert], "zustand", "bis",
-    "ergebnis"}] – Gelaufene und Entfernte fehlen. Leer ohne Haltepunkte (dann rechnet nichts)."""
-    from . import haltepunkte, verteilen
+    """Die Haltepunkte, die noch etwas halten (aktiv, erreicht, rot): [{"id", "art", "stelle": [paket|zeile|ende, wert], "zustand", "bis",
+    "ergebnis"}] – Gelaufene und Entfernte fehlen. Leer ohne Haltepunkte (dann rechnet nichts). A2960: ein Benutzer-Test (Art pruefpunkt)
+    trägt dazu „anleitung“ – die Punkte, die benutzertest.anleitung beim Lesen ableitet (A2958)."""
+    from . import benutzertest, haltepunkte, verteilen
     ereignisse = haltepunkte.lesen(con, pid)
     if not any(e["art"] == haltepunkte.ART for e in ereignisse):
         return []
     fertig = {r[0] for r in con.execute("SELECT id FROM aufgabe WHERE projekt_id = ? AND status = 'fertig'", (pid,))}
+    plan = verteilen.haltepunkt_weg(con, pid, ereignisse)
     aus = []
-    for h in haltepunkte.zustaende(verteilen.haltepunkt_weg(con, pid, ereignisse), ereignisse, fertig):
+    for h in haltepunkte.zustaende(plan, ereignisse, fertig):
         if h["zustand"] not in (haltepunkte.AKTIV, haltepunkte.ERREICHT, haltepunkte.ROT):
             continue
         w = h.get("wirkung") or {}
         aus.append({"id": h["id"], "art": h["art"], "stelle": list(h["stelle"]), "zustand": h["zustand"],
-                    "bis": w.get("bis") or h.get("bis"), "ergebnis": w.get("ergebnis")})
+                    "bis": w.get("bis") or h.get("bis"), "ergebnis": w.get("ergebnis"),
+                    **({"anleitung": benutzertest.anleitung(con, pid, h["id"], plan)} if h["art"] == "pruefpunkt" else {})})
     return aus
 
 
 def haltepunkt(con, pid, aktion, daten, von=None, grund=None):
-    """Aktionen der Seite (der Mensch am PC): setzen {nach, art, bis?} | entfernen {id} | weiter {id}. Die Regeln aus haltepunkte.py
+    """Aktionen der Seite (der Mensch am PC): setzen {nach (paket | zeile | ende), art, bis?} | entfernen {id} | weiter {id}. Die Regeln aus haltepunkte.py
     gelten (HaltepunktFehler). A2892: mit von (amw ablauf haltepunkt …) erst das Recht (befehl_recht) – dann handelt von wie der Mensch
     (auch „weiter“); ein Grund steht als Ereignis BEFEHL_GRUND daneben."""
     from . import db, haltepunkte, kern, verteilen
