@@ -17,7 +17,7 @@ folge} am Meilenstein, dann je Art:
 Einordnen dürfen Lead, Co und der Mensch (planansicht.darf_freigeben); ganz_weg nur der Mensch. Ohne Grund kein Rücksprung."""
 import json
 
-from . import benutzertest, db, kern
+from . import benutzertest, db, kern, rechte
 
 EREIGNIS = "abnahme_ruecksprung"
 ZIEL = {"fehler": "feinplanung", "anders_gewollt": "konzept", "falsch_geschnitten": "grobplanung", "ganz_weg": "zurueckrollen"}
@@ -75,7 +75,7 @@ def einordnen(con, pid, von, bid, art, grund, aid=None, thema=None):
     grund = " ".join(str(grund or "").split())
     if not grund:
         raise kern.AmwFehler("Ohne Grund kein Rücksprung")
-    if art == "ganz_weg" and von != kern.ENTWICKLER:
+    if art == "ganz_weg" and not rechte.ist_mensch(von):
         raise kern.AmwFehler("Zurückrollen entscheidet nur der Mensch")
     if not planansicht.darf_freigeben(con, pid, von):
         raise kern.AmwFehler("Eine Ablehnung ordnen Co, Lead oder der Mensch ein")
