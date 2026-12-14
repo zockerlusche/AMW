@@ -81,6 +81,22 @@ class Seite(Rundgang):
         self.assertIn("Neue Fassung", self.tab.js("document.querySelector('.pjw-bespr .bsp-vorschlag.erledigt').innerText"))
         self.assertIn(ZUSATZ, self.con.execute("SELECT text FROM thema_fassung WHERE thema_id = ? ORDER BY nr DESC", (tid,)).fetchone()[0])
 
+    def test_nach_ja_so_kurz(self):
+        """Nach „Ja, so“ (P2091): das Ergebnis steht einmal, die ganze Fassung ist zugeklappt – nicht der ganze Thementext im Verlauf."""
+        self.vorschlag = {"aktion": "thema_fassung", "text": "Text.\n\n" + ZUSATZ}
+        self.konzept()
+        self.thema_oeffnen("leer")
+        self.schreiben("Es fehlt eine Obergrenze je Projekt.")
+        self.frei.set()
+        self.warten("document.querySelector('.pjw-bespr [data-bsp=ja]')", 20)
+        self.tab.js("document.querySelector('.pjw-bespr [data-bsp=ja]').click()")
+        self.warten("document.querySelector('.pjw-bespr .bsp-vorschlag.erledigt')")
+        text = self.tab.js("document.querySelector('.pjw-bespr').innerText")
+        self.assertEqual(text.count("gespeichert"), 1, text)                                        # Ergebnis einmal, nicht doppelt
+        self.assertFalse(self.tab.js("!!document.querySelector('.pjw-bespr .bsp-vorschlag.erledigt > .bsp-vtext')"))
+        self.assertTrue(self.tab.js("!!document.querySelector('.pjw-bespr .bsp-vorschlag.erledigt details.bsp-ganz:not([open])')"))
+        self.assertNotIn(ZUSATZ, text)                                                               # zugeklappt: nicht sichtbar
+
     def test_anders_ins_textfeld(self):
         self.vorschlag = {"aktion": "thema_fassung", "text": "Ganz neu."}
         self.konzept()
