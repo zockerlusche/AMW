@@ -446,12 +446,9 @@ def fertig_aus_plan(wert, tid):
     return {"art": "ja", "aus_plan": wert}
 
 
-# --- der Planer-Lauf (frischer claude -p, nur Lesen) – #30117 ----------------------------------------------------------------
-# Auslöser: Freigabe eines Themas (auch die eigene Bearbeitung des Menschen, F5358 A) und `amw thema planen TH<n>` (Lead/Co).
-# Projekt-Einstellung themen_planer = sonnet (Vorgabe) | aus. Er läuft wie der Gegenleser als angemeldeter Lauf der
-# Lauf-Schlange (leicht) in einem losgelösten Prozess, liest Thema, Beschlüsse, Meilensteine und Pakete als Dateien und
+# --- gemeinsam für Grob-, Fein- und Abschlussplaner (A2950: den Planer je Thema gibt es nicht mehr) ----------------------------
 TAGESGRENZE_USD = 5.0                            # Vorgabe der Projekt-Einstellung planer_tagesgrenze_usd (0 = keine Grenze)
-REGELN_TH161 = (                    # A2262: steht im Auftrag aller drei Planer (je Thema, Grobplan, Feinplan)
+REGELN_TH161 = (                    # A2262: steht im Auftrag von Grob- und Feinplaner
     "Regeln für Ausführung und Reihenfolge (TH161, Maß nach TH164 Fassung 8):\n"
     "1. Logik mit Abnahme-Befehl ist p – unabhängig von Größe und Art. Auch fehlersuche und sicherheit sind kein Grund für agent.\n"
     "2. agent nur mit interaktiv_grund, und nur aus einem dieser Gründe: Oberfläche, Bildschirm- oder Fenster-Lauf, Konzepttext, "

@@ -1053,36 +1053,24 @@ dass der Pfleger daran denken muss.
   `amw thema nur_mensch TH…` (Pfleger, Lead oder Mensch), aufheben `amw thema nicht_nur_mensch TH…` (nur der Mensch).
 - **Anzeige:** `amw thema status` und die Seite zeigen, wessen Ja noch fehlt („Ja fehlt noch: Lead“) bzw. „Gibst nur du frei“.
   Die Tor-Zeile zählt diese Freigaben wie die des Menschen.
-### Planer: Grobplanung aus Themen (A1940, K4, D1304 v12 §2)
+### Folgen einer Themen-Freigabe: Grob → Fein (A2950, TH200)
 
-**Wozu:** Aus einem freigegebenen Thema entstehen Meilensteine und Pakete, ohne dass jemand sie von Hand schneidet – als Daten,
-die der Lead nur noch bestätigt oder ändert.
+**Wozu:** Ein freigegebenes Thema wird in jedem Projekt über dieselben zwei Stufen geplant – Grobplan über das ganze Konzept,
+dann Feinplan je Meilenstein. Einen eigenen Planer für ein einzelnes Thema und Änderungs-Entwürfe mit eigenem Ja gibt es seit
+A2950 nicht mehr (alte Ereignisse bleiben im Verlauf).
 
-- **Auslöser:** Freigabe eines Themas (auch die eigene Bearbeitung des Menschen, die als Freigabe gilt) und `amw thema planen
-  TH<n>` (Lead, Mensch, Co-Entwickler). Je Fassung ein Planer; nicht bei „nichts zu bauen“; auf Befehl auch noch einmal.
-- **Was läuft:** ein losgelöster Prozess (`amw-planer.py`) als leichter Lauf der Lauf-Schlange startet einen frischen
-  `claude -p` (Sonnet, Effort medium) nur lesend wie der Gegenleser, mit fester Frist (15 min, danach beendet). Er liest
-  `thema.md`, `beschluesse.md`, `meilensteine.md` (nur offene, ★ = Ziel verweist auf das Thema), `pakete.md` (die Pakete des
-  Themas mit Status, auch fertige, dann die übrigen offenen) und `schema.md` und antwortet nur mit JSON: Meilensteine (neu oder
-  bestehend) und Pakete (Größe, Art, agent oder p, Modell/Effort, Fertig-Quelle, Abhängigkeiten, Abnahme-Befehl) – oder
-  `nichts_zu_bauen` mit Grund. Der Auftrag sagt: Fertiges nie neu vorschlagen, einen passenden offenen Meilenstein nutzen,
-  Oberflächen-Pakete als agent mit Kleinprobe zuerst (A1976).
-- **Danach:** Die AMW prüft das Schema (alle Funde auf einmal; A1976 dazu: „bestehend“ nur ein offener Meilenstein, ein
-  Oberflächen-Paket nie als p, ein Paket mit fast gleichem Titel wie ein fertiges Paket des Themas → „schon gebaut: A…“) und trägt den Entwurf ein (`thema_planentwurf`, mit Modell,
-  Kosten und Lauf). Der Lead bekommt „Ja oder ändern“; bei Fehlern eine Meldung mit den Funden. Erst `amw thema plan-ja TH<n>`
-  (Lead oder Mensch, optional `--datei` mit einem geänderten Entwurf) legt Meilensteine und Pakete an und verknüpft jedes Paket
-  mit dem Thema; `amw thema plan TH<n>` zeigt den Entwurf. Kein Anlegen ohne Ja. Jedes Paket bekommt dabei seine
-  Fertig-Quelle (A1996): commit und release → `commit`, thema → `thema TH<n>` des Plans, ja und dokument → `ja`; frist → `ja`,
-  bis jemand Tage und Version setzt (die stehen nicht im Plan) – dazu eine Meldung an den Lead mit den Paketen.
-- **Ja zu einer Konzeptänderung (A2080, A2085):** gibt frei und startet als ein Block (neuer Meilenstein grob, fein, aktiv; freier Plan eines
-  bestehenden bleibt frei, nur die Pakete dieses Ja werden startklar). Bricht es mittendrin ab: ist nichts geschehen, gilt das Ja nicht und ein
-  neues geht; sonst steht am Ja, was angelegt, geändert, verworfen und offen ist (Lead-Meldung, Karte „nur teilweise umgesetzt“), und ein neues
-  Ja legt nichts doppelt an. Was seit dem Ja entstand, erkennt die AMW an Nummer und Titel – Grenze: legt jemand in denselben Sekunden im selben
-  Projekt ein gleich benanntes Paket an, hielte sie es für ihres.
-- **p als Vorgabe (A2004):** S – und M bei Art mechanisch –, keine Oberfläche: der Planer schneidet es als p mit
+- **Auslöser:** Freigabe einer Fassung (Mensch, Co und Lead oder die eigene Bearbeitung des Menschen, die als Freigabe gilt) →
+  `themen.nach_freigabe`. Nichts bei „nichts zu bauen“ oder einem Thema, das nicht mehr aktiv ist.
+- **Je verknüpftem offenem Meilenstein** dieselben Folgen wie beim Ablösen eines Themas (`thema_abloesen.meilenstein_folgen`):
+  noch nicht fein geplant → nichts (der Feinplaner nimmt später die neue Fassung); fein geplant, nicht gestartet → der
+  Feinplaner plant neu („neu geplant wegen TH<n> Fassung <f>“); aktiv → Feinplaner mit Nacharbeit; angehalten → erst beim
+  Wiederaufnehmen; fertig → nichts. Laufende Pakete bauen zu Ende.
+- **Ohne Meilenstein:** in einem Projekt mit angenommenem Grobplan EIN Auftrag an den Lead je Fassung (Ereignis
+  `thema_ohne_meilenstein`): Meilenstein vorschlagen (`amw bogen neu --thema TH<n>`, Vorschlagsweg A2517), danach plant der
+  Feinplaner. Ohne Grobplan geht es über „Konzept abschließen“ (Grobplanung, unten).
+- **p als Vorgabe (A2004):** S – und M bei Art mechanisch –, keine Oberfläche: Grob- und Feinplaner schneiden es als p mit
   Abnahme-Befehl, `bereiche` (Pflicht für p, keine gesperrten Pfade) und `pakettyp`; ohne Modell/Effort gilt die Empfehlung des
-  Projekts. Interaktiv nur mit `interaktiv_grund` (steht dann im Auftrag). Fehlt er, meldet das Ja „Achtung“ an den Lead
-  (auch `plan-ja` im Terminal).
+  Projekts. Interaktiv nur mit `interaktiv_grund` (steht dann im Auftrag); fehlt er, meldet die AMW „Achtung“ an den Lead.
 - **aufgabe neu stuft selbst ein (A2197, TH161):** Jede neue Aufgabe in einem Meilenstein bekommt eine Paketzeile. Ohne
   `--paket` wird sie p, wenn die Vorgabe oben erfüllt ist und `--pruefbefehl` und `--dateien` da sind, sonst agent; p im
   laufenden Meilenstein ist gleich startklar (fehlt Thema oder Fertig-Quelle, sagt die Ausgabe es). Abgelehnt – nichts angelegt –
@@ -1091,18 +1079,14 @@ die der Lead nur noch bestätigt oder ändert.
 - **Anteil p (A2004):** Je Aufsichtsrunde prüft der Dienst den Anteil p an den fertigen Paketen der letzten 7 Tage; liegt
   er unter 50 %, bekommt der Lead einmal je Tag eine Meldung (Ereignis `p_quote_meldung`) – nur in Projekten mit
   Arbeitsplätzen. Zahlen: `amw messung --p` (je Tag, Kosten und Wartezeiten p gegen interaktiv; dazu die p-Läufe je Motor cli/sdk nebeneinander: Median $/Lauf, n, Anteil sofort grün E7 – die Kosten-Notiz nennt seit A2333 den Motor, ältere zählen als cli), Betrieb › „Anteil Headless“.
-- **Projekt-Schalter (A1999):** wie der Gegenleser nur bei eingeschaltetem Projekt – steht `amw projekt schalter` auf aus
-  oder probe, stößt weder die Freigabe noch die Dienst-Runde einen Planer an; `amw thema planen` antwortet „Projekt ist
-  ausgeschaltet – Planer läuft erst nach dem Einschalten“ (bzw. „Projekt steht auf Probe – …“). Ein Thema, das an der
-  Tagesgrenze wartete, wird dann nicht nachgeholt (Warten erledigt, „Projekt ausgeschaltet“); nach dem Einschalten stößt der
-  Lead mit `amw thema planen` an.
-- **Einstellung:** `themen_planer` = sonnet (Vorgabe) | aus – Lead oder Mensch. `planer_tagesgrenze_usd` (A1970, Vorgabe 5,
-  0 = keine Grenze, Lead oder Mensch): haben die Planer-Läufe des Projekts heute (Ortszeit) so viel gekostet, startet keiner
-  mehr – das Thema wartet (Ereignis `thema_planer_wartet`), der Lead bekommt einmal am Tag eine Meldung, und die Dienst-Runde
-  stößt die wartenden Themen am nächsten Tag selbst an – nur, wenn das Thema noch freigegeben ist, die wartende Fassung die
-  freigegebene ist und kein „nichts zu bauen“ vermerkt ist; sonst ist das Warten erledigt (`thema_planer_wartet_erledigt`). Der Planer liest nur im eigenen Ordner: Read/Glob/Grep sind mit dem
-  Muster `./**` freigegeben (wie der Gegenleser), die Versionsprobe belegt, dass Lesen außerhalb abgelehnt wird. Tests stoßen nie einen echten Planer an
-  (`AMW_PLANER_AUS`). Die Ansicht dazu kommt mit der Grobplanung (A1916).
+- **Tagesgrenze (A1970, F5660):** `planer_tagesgrenze_usd` (Vorgabe 5, 0 = keine Grenze, Lead oder Mensch) gilt für alle
+  Planer-Läufe des Projekts zusammen (Grob-, Fein- und Abschlussplaner). Ist sie heute (Ortszeit) erreicht, startet keiner mehr:
+  Grob-Planer und Feinpläne werden vorgemerkt, Abschlussprüfungen warten, und der Mensch bekommt einmal am Tag die Frage unter
+  „Für dich“ (A heute weiter mit höherer Grenze, B morgen weiter). Mit A stößt die AMW das Vorgemerkte gleich an
+  (`planer.weiter_heute`), sonst holt die Dienst-Runde es nach, sobald wieder Luft ist (`feinplanung.nachholen`,
+  `abschluss.nachholen`).
+- **Lesen nur im eigenen Ordner:** Read/Glob/Grep sind mit dem Muster `./**` freigegeben (wie der Gegenleser), die
+  Versionsprobe belegt, dass Lesen außerhalb abgelehnt wird. Tests stoßen nie einen echten Planer an (`AMW_PLANER_AUS`).
 
 ### Grobplanung einmal fürs ganze Konzept (A2030, TH164 Schritt 2)
 
@@ -1113,7 +1097,7 @@ die der Lead nur noch bestätigt oder ändert.
   Meilenstein als Befund „abdeckung“ (ohne Themen mit Vermerk „nichts zu bauen“, A2071). Fassung 0 gilt als angenommen (`grobplan_ja` mit `uebernahme`) und jeder Meilenstein als
   grob freigegeben (Freigabe mit `quelle: uebernahme` und Bezug auf das Ja, Verlauf „Bestand übernommen“); fertige und verworfene
   Meilensteine stehen mit in Fassung 0, zählen aber nicht als offen. Das Grob-Tor zählt die Zuordnung der Fassung 0 und die Themen
-  des Befunds „abdeckung“ als zugeordnet. Der Lead bekommt eine Meldung. Danach plant der Planer je Thema (K4) Änderungen und Fehlendes.
+  des Befunds „abdeckung“ als zugeordnet. Der Lead bekommt eine Meldung. Danach gelten die Folgen einer Themen-Freigabe (oben).
 
 - **Auslöser:** `amw thema konzept-abschliessen` – nur bei geschlossenem Konzept-Tor (alle zählenden Themen frei) und solange
   kein Grobplan angenommen ist. Ja sagt der Mensch; bei `thema_freigabe = co+lead` (Grobplan-Ja: `grobplan_freigabe`) Co-Entwickler und Lead je ein Ja zum selben
@@ -1122,8 +1106,8 @@ die der Lead nur noch bestätigt oder ändert.
   Opus mit Effort high, Frist 30 min. Er liest alle freigegebenen Themen in ihrer freigegebenen Fassung (`uebersicht.md`,
   `themen/TH<n>.md`), alle geltenden Beschlüsse, die Meilensteine und die offenen Pakete und antwortet nur mit JSON: Befunde
   (doppelt, zu groß, unklar, Widerspruch, Abdeckung), Fragen mit Optionen und Empfehlung, Meilensteine (Ziel mit TH-Verweisen,
-  „fertig, wenn“, Vorführung oder Bericht, nach · gleichzeitig mit, Aufwand, Tage, Kosten) und Grund. Fortschritt wie beim
-  Planer je Thema (A2025), Kosten zählen zur gemeinsamen Tagesgrenze `planer_tagesgrenze_usd`.
+  „fertig, wenn“, Vorführung oder Bericht, nach · gleichzeitig mit, Aufwand, Tage, Kosten) und Grund. Fortschritt als
+  Planer-Stand (A2025), Kosten zählen zur gemeinsamen Tagesgrenze `planer_tagesgrenze_usd`.
 - **Danach:** Die AMW prüft das Schema, die Verweise, Kreise und die Abdeckung (jedes Thema in einem Meilenstein oder ein Befund
   „abdeckung“ mit Grund) und trägt eine Fassung ein (`grobplan_entwurf`, jede bleibt). Der Lead bekommt die Zusammenfassung;
   Fragen des Planers gehen als Fragen der AMW an den Lead. Ansehen: `amw thema grobplan [--fassung N]`, neu planen lassen:
@@ -1131,11 +1115,9 @@ die der Lead nur noch bestätigt oder ändert.
 - **Grobplan-Ja:** `amw thema grobplan-ja [--fassung N]` (wer Ja sagt wie oben) legt die Meilensteine in der Reihenfolge der
   Abhängigkeiten an (Nummern je Projekt), ergänzt fehlende TH-Verweise im Ziel und vermerkt je Meilenstein die Grob-Freigabe –
   das Ja ist diese Freigabe. Nur einmal, und nur, solange die freigegebenen Themen dieselben sind wie beim Planen. Das
-  Grob-Tor zählt Themen auch über die TH-Verweise im Ziel eines Meilensteins (nicht nur über Pakete). Danach plant der Planer
-  je Thema nur noch Änderungen.
-- **Neue Projekte (TL #31613):** Hat ein Projekt noch keinen Meilenstein und keinen Konzept-Abschluss, stößt die Freigabe
-  eines Themas keinen Planer je Thema an – erst kommt die Grobplanung über das ganze Konzept. Projekte mit Meilensteinen
-  bleiben wie bisher; `amw thema planen TH<n>` geht von Hand immer.
+  Grob-Tor zählt Themen auch über die TH-Verweise im Ziel eines Meilensteins (nicht nur über Pakete).
+- **Neue Projekte (TL #31613):** Vor dem Konzept-Abschluss stößt die Freigabe eines Themas keinen Planer an – erst kommt
+  die Grobplanung über das ganze Konzept.
 - **Fortschritt gegen den Laufstatus (P575):** Steht ein Planer-Stand auf „läuft“, der Lauf ist aber fertig oder
   abgebrochen, zeigt die AMW ihn als Fehler („L<n> ist abgebrochen, ohne dass der Planer ein Ende gemeldet hat“).
 
@@ -1170,40 +1152,14 @@ die der Lead nur noch bestätigt oder ändert.
   Beschlüsse, den ganzen Grobplan, offene und zu diesen Themen fertige Pakete und Hinweise des Menschen und antwortet mit
   Paketen nach dem Paket-Schema des Planers (zusätzlich je Paket sein Thema), Fragen und Grund. Fortschritt Art `feinplaner`,
   Kosten zählen zur gemeinsamen Tagesgrenze. Ist der Planer aus oder die Grenze erreicht, bekommt der Lead den Auftrag.
-- **Danach:** Die AMW prüft wie beim Planer je Thema (Schema, p-Regeln, Abnahme-Befehl, gesperrte Bereiche, kein Kreis) und
+- **Danach:** Die AMW prüft Schema, p-Regeln, Abnahme-Befehl, gesperrte Bereiche und Kreise und
   dazu: Thema gehört zum Meilenstein, jeder Meilenstein hat ein Paket, nichts schon Gebautes. Geprüft legt sie die Pakete an
   (wartet, nichts startet) und meldet dem Lead „wartet auf das Ja“; Fragen gehen an den Lead. Eine neue Fassung
   (`amw bogen feinplanen N --hinweis …`, Lead oder Mensch) verwirft die nicht begonnenen Pakete der vorigen.
 - **Ja = Start:** „Plan freigeben und starten“ (Workbench, `amw bogen freigeben N --art plan --starten`) gibt den Plan frei und
   übergibt den Meilenstein sofort an den Disponenten (`reihenfolge.starten`) – auch während der vorige auf seine Abnahme wartet.
   Bei `thema_freigabe = co+lead` startet er mit dem zweiten Ja.
-
-### Delta-Planer bei einer Konzeptänderung (A2027, TH164)
-
-- **Wann:** Der Planer je Thema läuft für ein Thema, das schon freigegeben und geplant war und eine neue freigegebene Fassung hat
-  (A2026: es gibt betroffene Pakete). Dann bekommt er zusätzlich `aenderung.md` (Unterschied alte/neue Fassung, betroffene
-  Meilensteine und Pakete mit stoppen / zu Ende / Nacharbeit) und den Auftrag, NUR die Änderung vorzuschlagen.
-- **Antwort:** neue Pakete (auch Nacharbeit für fertige) und nur nötige neue Meilensteine im gewohnten Schema, dazu `aendern`
-  (Titel/Auftrag) und `verwerfen` – beides nur für nicht begonnene betroffene Pakete; laufende und fertige ändert niemand.
-- **Freigabe als ein Block:** Der Lead bekommt eine Meldung „Delta … – Freigabe als Block“; frei gibt der Mensch
-  (`amw thema plan-ja TH<n>`), bei `feinplan_freigabe = co+lead` Co-Entwickler und Lead je ein Ja. Ändern lässt sich ein Delta
-  nicht (dann neu planen). Mit der Freigabe legt die AMW die neuen Pakete an und führt `aendern`/`verwerfen` aus (Ereignis
-  `thema_delta_angewandt`).
-- **Knopf (A2112, A2118):** Projektweg und Planung › Meilensteine zeigen denselben Text (`planansicht.aenderung_ja`); online steht „freigeben
-  am PC“. Läuft das Ziel, starten die Pakete dieses Ja auch dann, wenn sein Plan seit der Freigabe geändert ist – der Plan bleibt offen,
-  kein anderes Paket startet (`delta_start.nach_dem_ja`).
-- **Entwurf zurückstellen (A2118, `entwurf_warten.py`):** `amw thema entwurf-warten TH<n> --grund …` (Lead, Co, Mensch) – statt des Knopfs steht
-  „wartet: <Grund>“, der Entwurf zählt nicht als „wartet auf dich“ und hält die Schritt-Leiste nicht; der Mensch kann ihn mit Rückfrage
-  trotzdem freigeben, Lead und Co erst nach `amw thema entwurf-weiter TH<n>`. Ein neuer Entwurf wartet nicht. Ereignis `thema_entwurf_wartet`.
-- **Anhalten bis zum Ja (A2140, `delta_halt.py`):** Liegt so ein Entwurf vor, wartet jedes nicht begonnene Paket, das er ändert oder
-  verwirft, auf „das Ja zur Änderung TH<n>“ – ein eigener Wartegrund, auch ohne Lead. Status, Zustand eines Headless-Pakets und andere
-  Wartegründe bleiben, wie sie sind. Laufende bauen zu Ende (die Meldung an den Lead nennt beides). Verteilen, „nächster Schritt“ und
-  Wächter (Regel 15) lassen solche Pakete aus, von Hand startet sie nur der Mensch. Wieder frei: mit dem Ja (verworfene sind dann
-  verworfen), mit „gilt weiter“ (`amw thema bestaetigen`), mit „nichts zu bauen“ und mit einem neuen Entwurf, der sie nicht mehr nennt.
-  Ein zurückgestellter Entwurf hält weiter an, ein gescheiterter Planer-Lauf ändert nichts. Einzeln lösen Lead, Co oder Mensch:
-  `amw aufgabe wartet <nr> --erledigt "Änderung TH<n>"`; derselbe Entwurf hält es dann nicht noch einmal an. Verlauf: je eine Zeile beim
-  Anhalten und beim Lösen (Ereignisse `delta_angehalten`, `delta_frei`). Es geschieht sofort, dazu alle 10 Minuten im Dienst.
-- **Nacheinander: „nie gleichzeitig“ und „gleiche Ressource“ (A2153, TH165):** Planer und Feinplaner können beide Felder je
+- **Nacheinander: „nie gleichzeitig“ und „gleiche Ressource“ (A2153, TH165):** Der Feinplaner kann beide Felder je
   Paket setzen (`nie_gleichzeitig`: Pakete dieses Entwurfs oder A-Nummern; `gleiche_ressource`: ein Name), von Hand
   `amw aufgabe aendern <nr> --nie-gleichzeitig A12 | --gleiche-ressource <Name>`. Arbeitet ein Paket, mit dem ein anderes nie
   gleichzeitig laufen soll (in einer der beiden Listen) oder das dieselbe Ressource nennt, startet das andere nicht: der Wächter
@@ -1211,17 +1167,15 @@ die der Lead nur noch bestätigt oder ändert.
   („… – nie gleichzeitig mit A12 „…“, das noch arbeitet“). Arbeiten heißt: ein Headless-Paket läuft, ist abgegeben oder in der
   Abnahme (ab „bereit zum Merge“ ist es frei); eine andere Aufgabe hat den Status „läuft“. Eine Reihenfolge legt das nicht fest –
   dafür ist `nach` da. Der Zeitplan rechnet beides weiterhin nicht ein.
-- **Überholte Entwürfe (A2118):** Ein Vermerk „nichts zu bauen“ (oder ein angenommener Plan) nach dem Entwurf schließt ihn in jeder Anzeige
-  (`planer.geklaert`). Ein zu langer Grund bei „nichts zu bauen“ wird auf 1000 Zeichen gekürzt.
 
 ### Hinweise an den Planer und „Überarbeiten lassen“ (A2028, TH164)
 
-- **Hinweis:** `amw thema hinweis grob|TH<n> --text … [--zu TH3|M2|P4|A123]` – Mensch, Lead oder Co-Entwickler; nur zu einem
+- **Hinweis:** `amw thema hinweis grob --text … [--zu TH3|M2|P4|A123]` – Mensch, Lead oder Co-Entwickler; nur zu einem
   vorliegenden Entwurf (Ereignis `plan_hinweis`). Offen bleibt ein Hinweis, bis ein neuer Entwurf desselben Plans kommt.
-- **Überarbeiten lassen:** `amw thema ueberarbeiten grob|TH<n>` startet den Grob-Planer bzw. den Planer des Themas neu; er
+- **Überarbeiten lassen:** `amw thema ueberarbeiten grob` startet den Grob-Planer neu; er
   bekommt `vorige.json` (sein letzter Entwurf) und `hinweise.md` und den Auftrag, nur zu ändern, was die Hinweise verlangen.
   Beliebig oft; jede Fassung bleibt.
-- **Markiert:** `amw thema grobplan` bzw. `amw thema plan TH<n>` zeigen die Änderungen gegenüber der vorigen gültigen Fassung
+- **Markiert:** `amw thema grobplan` zeigt die Änderungen gegenüber der vorigen gültigen Fassung
   (neu / geändert mit Feldern / entfallen, verglichen über den Titel) und alle Hinweise (offen oder bearbeitet). Der Verlauf
   (Projektweg) nennt jeden Hinweis. Der Feinplan je Meilenstein (A2031) hängt sich an dieselbe Stelle an.
 
@@ -1349,11 +1303,12 @@ die der Lead nur noch bestätigt oder ändert.
 
 - **Auslöser:** ein freigegebenes Thema bekommt eine neue Fassung (wie A1915) oder wird zurückgegeben.
 - **Was geschieht:** Die AMW ermittelt die Meilensteine (geplant/aktiv), deren Pakete auf das Thema verweisen, und darunter die
-  Pakete nach Stand (nicht begonnen, laufend, fertig). Der Lead bekommt einen Auftrag mit dieser Liste und dem Vorschlag: neu
-  planen (`amw thema planen TH…`, K4) und die nicht begonnenen anhalten (`amw thema anhalten TH… [--meilenstein N]`). Die neue
-  Fassung allein hält nichts an, das tut erst ein Entwurf des Planers (A2140, siehe Delta-Planer); laufende bauen zu Ende.
+  Pakete nach Stand (nicht begonnen, laufend, fertig). Der Lead bekommt einen Auftrag mit dieser Liste und dem Vorschlag, die
+  nicht begonnenen anzuhalten, wenn sie nicht mehr passen (`amw thema anhalten TH… [--meilenstein N]`). Die neue Fassung allein
+  hält nichts an; mit ihrer Freigabe plant die AMW die betroffenen Meilensteine selbst neu (Folgen einer Themen-Freigabe,
+  A2950); laufende bauen zu Ende.
 - **Anzeige:** Planung › Meilensteine zeigt am Meilenstein „Thema geändert: TH… (Fassung n)“, abgeleitet aus den Ereignissen
-  (neue Fassung oder Zurück nach der Freigabe des Meilensteins), mit „Neu planen“ und „Nicht begonnene anhalten“. Anhalten:
+  (neue Fassung oder Zurück nach der Freigabe des Meilensteins), mit „Nicht begonnene anhalten“. Anhalten:
   p-Pakete zurückgestellt, die übrigen „wartet“ auf den Lead mit Grund (Ereignis paket_angehalten).
 
 ### Tore, Abschlussbericht und Prognose (K7, A1944, TH154 Fassung 4)

@@ -454,7 +454,8 @@ def betroffen(con, pid, tid):
 
 def folgen_melden(con, pid, tid, anlass):
     """Nach einer Änderung des Themas (themen.thema_geaendert / zurueck): dem Lead die betroffenen Meilensteine und Pakete mit
-    dem Vorschlag – die Textfassung allein hält nichts an. Rückgabe: Liste
+    dem Vorschlag, nicht begonnene anzuhalten – die Textfassung allein hält nichts an, neu geplant wird mit ihrer Freigabe
+    (themen.nach_freigabe, A2950). Rückgabe: Liste
     der Meilenstein-Nummern."""
     bt = betroffen(con, pid, tid)
     lead = kern.lead(con, pid)
@@ -467,10 +468,10 @@ def folgen_melden(con, pid, tid, anlass):
     with db.schreiben(con):
         kern._posten(con, pid, "AMW", lead, "auftrag",
                      f"Thema geändert: TH{tid} „{(t['name'] if t else '')[:50]}“ ({anlass}) – betrifft {len(bt)} Meilenstein(e)",
-                     "Betroffen:\n" + "\n".join(zeilen) + "\n\nVorschlag: neu planen (amw thema planen TH" + str(tid) + ") und die nicht"
-                     " begonnenen Pakete anhalten (amw thema anhalten TH" + str(tid) + " [--meilenstein N] oder Planung › Meilensteine)."
-                     " Laufende bauen zu Ende. Die neue Fassung allein hält nichts an; schlägt der Planer eine Änderung vor, hält die AMW"
-                     " genau die Pakete an, die er ändert oder verwirft, bis zum Ja.")
+                     "Betroffen:\n" + "\n".join(zeilen) + "\n\nVorschlag: die nicht begonnenen Pakete anhalten, wenn sie nicht mehr"
+                     " passen (amw thema anhalten TH" + str(tid) + " [--meilenstein N] oder Planung › Meilensteine)."
+                     " Laufende bauen zu Ende. Die neue Fassung allein hält nichts an; mit ihrer Freigabe plant die AMW die betroffenen"
+                     " Meilensteine selbst neu (fein geplant: neu, aktiv: Nacharbeit, A2950).")
     return [x["bogen"]["nr"] for x in bt]
 
 
