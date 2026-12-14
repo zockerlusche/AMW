@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.254.0 – 14.12.2026 · Schritt 2 Grobplanung zeigt den Vorschlag als Liste Thema →
+- **Neu:** Schritt 2 Grobplanung zeigt den Vorschlag als Liste Thema → Meilensteine mit Seitenfenster; Fragen des Planers stehen unter „Fragen“, nach dem Anlegen zeigt Schritt 2 nur noch Änderungen.
+
 ## 1.253.7 – 14.12.2026 · Nach der Freigabe eines Themas plant die AMW nur noch über G
 - **Verbessert:** Nach der Freigabe eines Themas plant die AMW nur noch über Grob- und Feinplanung weiter; die eigenen Entwurfs- und Änderungskarten je Thema entfallen.
 
