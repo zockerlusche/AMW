@@ -55,6 +55,20 @@ def verknuepfen(con, pid, von, aid, tids):
     for tid in dict.fromkeys(tids):
         db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=von, art=themen.VERWEIS, aufgabe_id=aid,
                      text=json.dumps({"aufgabe": aid, "thema": tid, "an": True}))
+        arbeitsgang_eintragen(con, aid, tid, von)
+
+
+def arbeitsgang_eintragen(con, aid, tid, von):
+    """A3008 (TH200 B3/E4): das Thema des Arbeitsgangs steht auch in aufgabe_thema – in der Transaktion des Aufrufers (db.schreiben
+    ist nicht verschachtelbar), sonst wie verknuepfung.arbeitsgang_verknuepfen: ein Arbeitsgang ohne Meilenstein bekommt keine
+    Zeile (B4), eine vorhandene bleibt."""
+    r = con.execute("SELECT a.bogen_id, a.projekt_id, t.projekt_id AS tp FROM aufgabe a, thema t WHERE a.id = ? AND t.id = ?",
+                    (aid, tid)).fetchone()
+    if r is None or r["bogen_id"] is None or r["projekt_id"] != r["tp"]:
+        return
+    if not con.execute("SELECT 1 FROM aufgabe_thema WHERE aufgabe_id = ? AND thema_id = ?", (aid, tid)).fetchone():
+        db.einfuegen(con, "aufgabe_thema", aufgabe_id=aid, thema_id=tid, angelegt_von=(von or "AMW").strip() or "AMW",
+                     angelegt_utc=db.jetzt())
 
 
 def zuordnen(con, pid, von, aid, tids, offen=False):

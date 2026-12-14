@@ -760,7 +760,7 @@ def annehmen(con, pid, von, fassung=None):
     """Grobplan-Ja: die Meilensteine der Fassung anlegen (in der Reihenfolge der Abhängigkeiten), je Meilenstein die Themen im
     Ziel und die Grob-Freigabe vermerken. Nur einmal; nur, solange die freigegebenen Themen dieselben sind wie beim Planen.
     Rückgabe: {"angenommen", "ja_fehlt" | "angelegt": {"M1": "M7"}}."""
-    from . import planansicht, planung
+    from . import planansicht, planung, verknuepfung
     e = entwurf(con, pid, fassung)
     if not e:
         raise kern.AmwFehler("Es gibt keinen Grobplan" + (f" in Fassung {fassung}" if fassung is not None else ""))
@@ -786,6 +786,9 @@ def annehmen(con, pid, von, fassung=None):
                                     abnahme=f"{m['fertig_wenn']} (endet mit {planer.ENDET_MIT[m['endet_mit']]})")
             bogen[m["schluessel"]] = bid
             angelegt[m["schluessel"]] = f"M{planung.bogen_zeile(con, pid, bid)['nr']}"
+            for t in dict.fromkeys(m["themen"]):          # A3008 (TH200 B3/E4): fest verknüpfen; Stufe je Thema weiter wie beim Umzug
+                stufe = (con.execute("SELECT max(stufe) FROM bogen_thema WHERE thema_id = ?", (t,)).fetchone()[0] or 0) + 1
+                verknuepfung.meilenstein_verknuepfen(con, bid, t, anleger, stufe=stufe)
         with db.schreiben(con):
             for bid in bogen.values():                    # das Ja zum Grobplan ist die Grob-Freigabe je Meilenstein
                 db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=von if wer == "mensch" else "AMW",

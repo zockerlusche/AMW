@@ -972,6 +972,7 @@ def verweise_setzen(con, pid, von, aid, namen, entfernen=False):
     """`amw aufgabe aendern N --thema TH3,TH5` (dazu) bzw. `--ohne-thema TH3` (lösen). Lead, Mensch, Co-Entwickler oder der
     Agent der Aufgabe. Rückgabe: die Themen danach."""
     import json
+    from . import bezug_erben
     a = con.execute("SELECT * FROM aufgabe WHERE id = ? AND projekt_id = ?", (aid, pid)).fetchone()
     if not a:
         raise kern.AmwFehler(f"A{aid} gibt es nicht")
@@ -986,6 +987,10 @@ def verweise_setzen(con, pid, von, aid, namen, entfernen=False):
             if (tid in vorher) != (not entfernen):           # nur echte Änderungen eintragen
                 db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=von, art=VERWEIS, aufgabe_id=aid,
                              text=json.dumps({"aufgabe": aid, "thema": tid, "an": not entfernen}))
+            if entfernen:                                    # A3008: die feste Verknüpfung folgt dem Verweis
+                con.execute("DELETE FROM aufgabe_thema WHERE aufgabe_id = ? AND thema_id = ?", (aid, tid))
+            else:
+                bezug_erben.arbeitsgang_eintragen(con, aid, tid, von)
     return verweise(con, pid, aid)
 
 
