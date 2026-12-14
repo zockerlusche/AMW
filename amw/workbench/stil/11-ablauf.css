@@ -140,4 +140,5 @@ body.alf-zieht .alf-gap { height: 22px; margin: 2px 0; border: 1px dashed var(--
 @media (max-width: 760px) {
   .alf-hp .knopf.alf-hp-weiter { min-height: 36px; }
   .alf-konflikt { padding: 8px 10px; }
+  .alf-raster { margin-bottom: 80px; }   /* P2090: Platz unter der letzten Zeile – der runde Begleiter-Knopf verdeckt sonst „aufklappen“ */
 }
