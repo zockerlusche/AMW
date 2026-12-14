@@ -56,6 +56,19 @@ class Team(Rundgang):
                 self.assertFalse(st.get("neben") and "Platz" in st["neben"], st)             # A2433: kein „Platz x von y“
                 self.assertNotRegex(st["s"], r"\bL\d")                                         # A2433: keine L-Nummer
 
+    def test_wartender_lauf_ohne_l_taetigkeit(self):
+        """A3002 (TL #49503, Marcel 17:46): auch ohne „L<nr>“ in der Tätigkeit findet die Kachel den angemeldeten Lauf des Agenten –
+        „wartet auf Test“ mit Paket-Chip statt „programmiert“; ohne L-Nummer und Platz (B2992)."""
+        self.groesse("pc")
+        self.oeffnen("start", FERTIG)
+        x = {"halt": False, "wartend": [], "team": {"laeufe": [{"id": 9326, "agent": "CC1", "status": "angemeldet", "aufgabe": 12, "gesamt": False}],
+                                                   "pakete": {"A12": {"bezug": "M3 › – › A12", "status": "laeuft"}}, "ruhe_min": 15}}
+        ag = {"kennung": "CC1", "zustand": "aktiv", "ereignis": "arbeitet", "aktiv_arbeitet": True, "taetigkeit": "wartet auf den Lauf"}
+        st = self.tab.js(f"lsTeamStatus({json.dumps(ag)}, {json.dumps(x)})")
+        self.assertEqual((st["s"], st.get("paket")), ("wartet auf Test", "A12"))
+        x["team"]["laeufe"][0]["agent"] = "CC2"                                         # fremder Lauf: nicht seiner
+        self.assertEqual(self.tab.js(f"lsTeamStatus({json.dumps(ag)}, {json.dumps(x)})")["s"], "programmiert")
+
     def test_ein_rahmen_mit_gruppen_und_klick(self):
         self.groesse("pc")
         self.oeffnen("start", FERTIG)
