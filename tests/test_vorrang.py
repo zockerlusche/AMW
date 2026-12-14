@@ -202,6 +202,77 @@ class Stufe2(Grund):
             c = betrieb.lauf_start(self.con, self.p["Zwei"], "A", "klein", warten=True, speicher_frei=8.0, braucht_gb=2)
             self.assertEqual(self.status(c), "laeuft")      # echtes hoch: der aufgerückte hält ihn nicht auf
 
+    def test_ueberfaellig_aufgerueckt_vor_spaeterem_hoch(self):
+        """A3003: wartet ein aufgerückter Lauf schon länger als aufruecken_min auf „hoch“, entscheidet gegen echte hoch-Läufe die
+        Ankunft – wer später kam, steht hinter ihm; wer früher kam, bleibt vorn."""
+        self.start("Eins", "C")                            # belegt die CPU-Spur
+        frueh = self.start("Zwei", "B")                     # echtes hoch, kam vor ihm
+        alt = self.start("Eins", "A")                       # normal
+        neu = self.start("Zwei", "A")                       # echtes hoch, kam später
+        self.alt(frueh, 70)
+        self.alt(alt, 58)                                   # seit 28 min auf hoch: noch nicht länger als aufruecken_min
+        self.assertEqual(self.reihenfolge(), [frueh, neu, alt])
+        self.assertFalse(betrieb.ueberfaellig(self.con, betrieb.lauf_zeile(self.con, self.p["Eins"], alt)))
+        self.alt(alt, 65)                                   # seit 35 min auf hoch
+        self.assertTrue(betrieb.ueberfaellig(self.con, betrieb.lauf_zeile(self.con, self.p["Eins"], alt)))
+        self.assertEqual(self.reihenfolge(), [frueh, alt, neu])
+        self.auf = 0                                        # Aufrücken aus: nie überfällig
+        self.assertEqual(self.reihenfolge(), [frueh, neu, alt])
+
+    def test_neuer_hoch_lauf_wartet_hinter_ueberfaelligem(self):
+        """A3003, lauf_start: ein neuer echter hoch-Lauf startet nicht vor einem überfälligen aufgerückten (gleiche Regel wie wartende())."""
+        with mock.patch.object(betrieb, "cpu_laeufe", return_value=3):
+            x = betrieb.lauf_start(self.con, self.p["Zwei"], "C", "läuft schon", warten=True, speicher_frei=14.0, braucht_gb=4)
+            self.assertEqual(self.status(x), "laeuft")
+            b = betrieb.lauf_start(self.con, self.p["Eins"], "A", "groß", warten=True, speicher_frei=14.0, braucht_gb=8)
+            self.assertEqual(self.status(b), "angemeldet")  # wartet auf Speicher (14 − 4 vorgemerkt − 3 Reserve = 7 < 8)
+            self.alt(b, 40)                                 # aufgerückt, aber noch nicht überfällig: der neue hoch-Lauf startet
+            c = betrieb.lauf_start(self.con, self.p["Zwei"], "A", "klein", warten=True, speicher_frei=14.0, braucht_gb=2)
+            self.assertEqual(self.status(c), "laeuft")
+            self.alt(b, 65)                                 # überfällig auf hoch
+            d = betrieb.lauf_start(self.con, self.p["Zwei"], "B", "klein", warten=True, speicher_frei=14.0, braucht_gb=2)
+            self.assertEqual(self.status(d), "angemeldet")  # hält den Platz für den überfälligen frei
+            self.assertEqual(self.reihenfolge(), [b, d])
+
+    def test_zeitachse_vorrang_sperrt_nie_aus(self):
+        """A3003 (Befund 14.12., SweepIt3D hinter AMW): das Vorrang-Projekt meldet alle 10 min einen schweren Lauf an (je 25 min);
+        ein normaler Lauf eines anderen Projekts startet spätestens nach 2 × aufruecken_min + Dauer eines Laufs."""
+        dauer, schritt, agenten = 25, 5, ("A", "B", "C", "Chef")
+        laufend, n = {}, [0]
+
+        def vorrang_lauf():
+            n[0] += 1
+            return betrieb.lauf_start(self.con, self.p["Zwei"], agenten[n[0] % 4], f"Lauf {n[0]}", warten=True, speicher_frei=32.0,
+                                      selbst=True, ohne_klon=True)
+
+        def neu_laufend():
+            for r in self.con.execute("SELECT id, agent, projekt_id FROM lauf WHERE status = 'laeuft'").fetchall():
+                laufend.setdefault(r[0], [r[2], r[1], dauer])
+
+        vorrang_lauf()
+        e = self.start("Eins", "A")
+        neu_laufend()
+        self.assertEqual(self.status(e), "angemeldet")
+        gestartet = None
+        for t in range(schritt, 300, schritt):
+            with db.schreiben(self.con):                    # die Zeit vergeht: Anmeldezeiten rücken zurück
+                self.con.execute("UPDATE lauf SET angemeldet_utc = strftime('%Y-%m-%dT%H:%M:%SZ', angemeldet_utc, ?)"
+                                 " WHERE status = 'angemeldet'", (f"-{schritt} minutes",))
+            for lid, (pid, agent, rest) in list(laufend.items()):
+                if rest - schritt <= 0:
+                    del laufend[lid]
+                    betrieb.lauf_ende(self.con, pid, agent, lid, 0, speicher_frei=32.0)
+                else:
+                    laufend[lid][2] = rest - schritt
+            if t % 10 == 0:
+                vorrang_lauf()
+            neu_laufend()
+            if self.status(e) == "laeuft":
+                gestartet = t
+                break
+        self.assertIsNotNone(gestartet, "der normale Lauf kam nie dran")
+        self.assertLessEqual(gestartet, 2 * self.auf + dauer)
+
     def test_platz_freihalten_fuer_vorrang(self):
         a = betrieb.lauf_start(self.con, self.p["Eins"], "C", "GPU", warten=True, gpu=True, speicher_frei=32.0, braucht_gb=2)
         h = betrieb.lauf_start(self.con, self.p["Zwei"], "A", "GPU", warten=True, gpu=True, speicher_frei=32.0, braucht_gb=6)
