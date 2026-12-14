@@ -4,6 +4,7 @@ Reihenfolge Thema › Meilenstein › Arbeitsgang, aus den gespeicherten Verknü
 Eine Kette hat immer drei Stellen; was fehlt, steht als „–“ (wie A2385). Hat ein Meilenstein mehrere Themen (B2), steht das erste
 (nach Stufe, dann Name) und die Anzahl der weiteren. Die Themen eines Arbeitsgangs sind seine eigenen (aufgabe_thema); hat er keine,
 die seines Meilensteins. Nach unten gehört ein Arbeitsgang genau dann zu einem Thema, wenn das Thema in seiner Kette nach oben steht.
+erstes_thema (A2938): nur das erste Thema eines Meilensteins oder Arbeitsgangs plus die Anzahl weiterer – für Feinplanung und Umsetzung.
 """
 from . import verknuepfung as vk
 
@@ -88,3 +89,15 @@ def kette(con, art, nr):
             boegen.append(a["bogen_id"])
     unten = [k for b in boegen for k in _unten_m(con, b, thema=nr)]
     return {"oben": _glied([nr], None, None, None), "unten": unten}
+
+
+def erstes_thema(con, art, nr):
+    """A2938: das erste Thema eines Stücks (Meilenstein „M“ oder Arbeitsgang „A“) aus seiner Kette nach oben plus die Anzahl der
+    weiteren – {"th", "name", "weitere", "text"} (text „TH5 +2“); ohne Thema th/name None und text „–“. Unbekanntes → ValueError."""
+    if art not in ("M", "A"):
+        raise ValueError(f"Kette: erstes Thema gibt es für M oder A, nicht {art!r}")
+    oben = kette(con, art, nr)["oben"]
+    th = oben["th"]
+    r = con.execute("SELECT name FROM thema WHERE id = ?", (th,)).fetchone() if th is not None else None
+    return {"th": th, "name": r["name"] if r else None, "weitere": oben["th_weitere"],
+            "text": "–" if th is None else f"TH{th}" + (f" +{oben['th_weitere']}" if oben["th_weitere"] else "")}
