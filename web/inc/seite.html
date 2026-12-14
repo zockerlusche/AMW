@@ -11140,7 +11140,8 @@ function lsTeamStatus(a, x) {
     : { s: t("lt_s_aus"), f: "", neben: wartetText };
   if (x.halt) return { s: t("lt_s_pausiert"), f: "b" };
   const m = (a.taetigkeit || "").match(/^L(\d+)\b/), lf = m ? (T.laeufe || []).find(y => y.id === +m[1])
-    : (T.laeufe || []).find(y => y.agent === a.kennung && y.status === "laeuft" && !y.gesamt) || null;   /* A2374: sein laufender Lauf (früher „Lauf im Hintergrund“) */
+    : (T.laeufe || []).find(y => y.agent === a.kennung && y.status === "laeuft" && !y.gesamt)   /* A2374: sein laufender Lauf (früher „Lauf im Hintergrund“) */
+      || (T.laeufe || []).find(y => y.agent === a.kennung && y.status === "angemeldet" && !y.gesamt) || null;   /* A3002 (TL #49503): sonst sein wartender */
   const paket = lf?.aufgabe ? `A${lf.aufgabe}` : a.gerade_aufgabe && !a.gerade_geparkt ? `A${a.gerade_aufgabe}` : null;   /* A2385: geparkt ist keine Arbeit */
   if (a.in_arbeit && a.hook_fehlt) return { s: t("lst_hook_fehlt"), f: "b", paket };                    /* A2658: statt „still“; A2670: Bezug bleibt */
   if (a.in_arbeit && !a.aktiv_arbeitet && a.aktiv_seit && min(a.aktiv_seit) >= (T.ruhe_min || 15)) return { s: t("lt_s_still", { x: lsDauer(min(a.aktiv_seit)) }), f: "b" };
