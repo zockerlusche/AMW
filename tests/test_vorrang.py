@@ -271,6 +271,7 @@ class Stufe2(Grund):
                 gestartet = t
                 break
         self.assertIsNotNone(gestartet, "der normale Lauf kam nie dran")
+        assert gestartet is not None                        # für die Sprachprüfung: ab hier int
         self.assertLessEqual(gestartet, 2 * self.auf + dauer)
 
     def test_platz_freihalten_fuer_vorrang(self):
