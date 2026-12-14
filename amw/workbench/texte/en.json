@@ -3926,6 +3926,8 @@
   "sg_geaendert": "version {n} changed",
   "sg_uebernehmen": "Apply",
   "sg_ok_uebernommen": "{t} applied – the follow-ups per milestone are running.",
+  "sg_nein": "No",
+  "sg_ok_nein": "{t}: change declined – nothing changes in the milestones.",
   "sg_siehe_oben": "(see above)",
   "sg_platz": "place {n}",
   "sg_platz_von": "place {n} of {g}",

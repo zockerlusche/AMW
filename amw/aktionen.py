@@ -377,9 +377,10 @@ def _ausfuehren(con, pid, weg, daten, kanal="seite", speicher=None):
             if was == "hinweis":                      # A2028: Hinweis an den Planer (ganzer Plan oder eine Karte)
                 return {"hinweis": planhinweis.hinweis(con, pid, kern.ENTWICKLER, daten.get("plan") or "grob", daten.get("text"),
                                                        daten.get("zu") or None)}
-            if was == "thema-uebernehmen":            # A2936 (TH200 E9): „Übernehmen“ an der Zeile eines geänderten Themas (A2933)
+            if was in ("thema-uebernehmen", "thema-nein"):   # A2936 (TH200 E9) „Übernehmen“, A3005 (TH200 D) „Nein“ an einem geänderten Thema (A2933)
                 from . import aenderungen_karten
-                return aenderungen_karten.entscheiden(con, pid, kern.ENTWICKLER, daten.get("thema"), "uebernehmen", daten.get("fassung"))
+                return aenderungen_karten.entscheiden(con, pid, kern.ENTWICKLER, daten.get("thema"),
+                                                      "uebernehmen" if was == "thema-uebernehmen" else "nein", daten.get("fassung"))
             if was == "pruefung-starten":             # A2064: Abschlussprüfung für Meilensteine nachholen, die vor A2029 bereit wurden
                 from . import projektweg_seite
                 return projektweg_seite.pruefung_starten(con, pid, kern.ENTWICKLER, int(daten.get("bogen") or 0))

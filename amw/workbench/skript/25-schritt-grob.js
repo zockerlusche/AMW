@@ -33,14 +33,17 @@ function pwGrob(d) {
     pwListe(g.verworfen.map(b => ({ nr: `M${b.nr}`, titel: b.titel, attr: { "data-bogen": b.bogen }, klick: () => pwOeffne({ art: "bogen", id: b.bogen }) })))));
   return teile;
 }
+/* A3005 (TH200 D): „Nein“ zur Änderung eines Themas – die Karte verschwindet, an den Meilensteinen ändert sich nichts */
+const sgNein = (th, ae) => pwTun("/api/projektweg/thema-nein", { thema: th.id, fassung: ae.fassung }, t("sg_ok_nein", { t: kennung("TH", th.id) }));
 function sgZeilen(g) {
   const zeilen = [], gewaehlt = zustand.pwFenster;
   for (const th of g.themen) {
     const ae = th.aenderung;
     zeilen.push({ nr: kennung("TH", th.id), titel: ae ? [th.name, el("span", { class: "pjw-marke" }, t("sg_geaendert", { n: ae.fassung }))] : th.name,
       attr: { "data-th": th.id, role: "button", tabindex: "0", class: "pjw-zeile sg-thema" + (ae ? " geaendert" : "") + (gewaehlt?.art === "sgthema" && gewaehlt.id === th.id ? " gewaehlt" : "") },
-      rechts: [ae && sgDarf() ? el("button", { class: "knopf haupt pjw-frei-knopf sg-uebernehmen", type: "button", onclick: e => { e.stopPropagation();
-        pwTun("/api/projektweg/thema-uebernehmen", { thema: th.id, fassung: ae.fassung }, t("sg_ok_uebernommen", { t: kennung("TH", th.id) })); } }, t("sg_uebernehmen")) : null],
+      rechts: ae && sgDarf() ? [el("button", { class: "knopf haupt pjw-frei-knopf sg-uebernehmen", type: "button", onclick: e => { e.stopPropagation();
+        pwTun("/api/projektweg/thema-uebernehmen", { thema: th.id, fassung: ae.fassung }, t("sg_ok_uebernommen", { t: kennung("TH", th.id) })); } }, t("sg_uebernehmen")),
+        el("button", { class: "knopf sg-nein", type: "button", onclick: e => { e.stopPropagation(); sgNein(th, ae); } }, t("sg_nein"))] : [null],   /* A3005 (TH200 D) */
       klick: () => pwOeffne({ art: "sgthema", id: th.id }) });
     for (const m of th.meilensteine) zeilen.push({ nr: m.schluessel, titel: m.siehe_oben ? [m.titel, el("span", { class: "sehrleise" }, " " + t("sg_siehe_oben"))] : m.titel,
       attr: { "data-ms": m.schluessel, role: "button", tabindex: "0", class: "pjw-zeile sg-ms" + (gewaehlt?.art === "ms" && gewaehlt.id === m.schluessel ? " gewaehlt" : "") },
@@ -99,6 +102,7 @@ function pwGrobThemaFenster(d, w) {
   return pwSeitenfenster({ nr: kennung("TH", th.id), titel: th.name, meta: th.fassung ? t("pjw_k_frei_n", { n: th.fassung }) : null,
     knoepfe: [ae && sgDarf() ? pwKnopf(t("sg_uebernehmen"), () => pwTun("/api/projektweg/thema-uebernehmen", { thema: th.id, fassung: ae.fassung },
       t("sg_ok_uebernommen", { t: kennung("TH", th.id) })), true) : null,
+      ae && sgDarf() ? pwKnopf(t("sg_nein"), () => sgNein(th, ae)) : null,
       sgOffen(d.grob_schritt) ? pwKnopf(t("th2_h_bearbeiten"), () => sgHinweis(kennung("TH", th.id), t("sg_bearbeiten_frage", { m: kennung("TH", th.id) }))) : null],
     mehr: sgOffen(d.grob_schritt) ? [{ text: t("sg_zuordnen") + " …", tun: () => sgHinweis(kennung("TH", th.id), t("sg_zuordnen_frage", { t: kennung("TH", th.id) })) }] : [],
     hinweis: ae ? t("sg_h_geaendert", { n: ae.fassung, x: th.betroffen.map(b => `M${b.nr}`).join(", ") || "–" }) : null, hinweisArt: ae ? "dran" : null,

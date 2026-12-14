@@ -3926,6 +3926,8 @@
   "sg_geaendert": "Fassung {n} geändert",
   "sg_uebernehmen": "Übernehmen",
   "sg_ok_uebernommen": "{t} übernommen – die Folgen je Meilenstein laufen.",
+  "sg_nein": "Nein",
+  "sg_ok_nein": "{t}: Änderung abgelehnt – an den Meilensteinen ändert sich nichts.",
   "sg_siehe_oben": "(siehe oben)",
   "sg_platz": "Stelle {n}",
   "sg_platz_von": "Stelle {n} von {g}",
