@@ -5,6 +5,7 @@ import json
 from unittest import mock
 
 from amw import abschluss, abschlusslage, db, dokumente, kern, planansicht, planung, projektweg_seite, tore
+from tests import mit_thema
 from tests import test_a2088_abschluss
 
 FERTIG = "Bericht: Probe an einer Kopie (Probe durch den anderen Lead)"
@@ -94,7 +95,7 @@ class EchterWeg(Grund):
 
 class Nachweise(Grund):
     def test_dokumente_und_antworten_liegen_beim_pruefer(self):
-        anderer = planung.bogen_neu(self.con, self.pid, "TL", "Anderer", ziel="x", abnahme="y")
+        anderer = mit_thema.bogen_neu(self.con, self.pid, "TL", "Anderer", ziel="x", abnahme="y")
         self.dokument(bogen=self.m)
         self.dokument(text=b"Am Paket gemessen: 3 s.", aufgabe=self.a1)
         self.dokument(text=b"gehoert woanders hin", bogen=anderer)

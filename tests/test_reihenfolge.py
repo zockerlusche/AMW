@@ -11,6 +11,7 @@ import unittest
 from unittest import mock
 
 from amw import arbeitsliste, arbeitspaket, cli, db, fertigquelle, kern, planung, reihenfolge, themen, verteilen
+from tests import mit_thema
 
 
 class Reihenfolge(unittest.TestCase):
@@ -29,7 +30,7 @@ class Reihenfolge(unittest.TestCase):
             self.pid = db.einfuegen(self.con, "projekt", name="Produkt", angelegt_utc=db.jetzt())
         for k, r in (("TL", "lead"), ("CC1", None), ("CC2", None)):
             kern.agent_neu(self.con, self.pid, k, rolle=r)
-        self.bid = planung.bogen_neu(self.con, self.pid, "TL", "Lieferung 1")
+        self.bid = mit_thema.bogen_neu(self.con, self.pid, "TL", "Lieferung 1")
 
     def paket(self, titel, agent: str | None = "CC1", groesse=None, nach=None, bogen=True, **werte):
         aid = kern.aufgabe_neu(self.con, self.pid, "TL", titel, agent)
@@ -82,7 +83,7 @@ class Reihenfolge(unittest.TestCase):
     def test_meilenstein_und_zustand(self):
         ohne = self.paket("Ohne Meilenstein", groesse="XL", bogen=False)
         geplant = self.paket("Geplant", groesse="S")
-        b2 = planung.bogen_neu(self.con, self.pid, "TL", "Lieferung 2")
+        b2 = mit_thema.bogen_neu(self.con, self.pid, "TL", "Lieferung 2")
         planung.bogen_status(self.con, self.pid, "TL", b2, "aktiv")
         aktiv = kern.aufgabe_neu(self.con, self.pid, "TL", "Aktiv", "CC2")
         planung.schritt_setzen(self.con, self.pid, "TL", aid=aktiv, bogen_id=b2, groesse="S")
@@ -188,7 +189,7 @@ class Reihenfolge(unittest.TestCase):
         self.assertIn(str(voll), json.loads(stand[0])["pakete"])
         ab = reihenfolge.abweichung(self.con, self.pid, self.bid)
         self.assertEqual((ab["bogen"], ab["pakete"].get(voll)), (0, 0))                   # gleich nach dem Start: keine Abweichung
-        self.assertIsNone(reihenfolge.abweichung(self.con, self.pid, planung.bogen_neu(self.con, self.pid, "TL", "Ohne Start")))
+        self.assertIsNone(reihenfolge.abweichung(self.con, self.pid, mit_thema.bogen_neu(self.con, self.pid, "TL", "Ohne Start")))
         info = self.con.execute("SELECT text FROM nachricht WHERE kurz LIKE 'M1 „%“ gestartet%'").fetchone()[0]
         self.assertIn(f"Noch nicht startklar: A{luecke}: Ziel (Auftrag), Thema, Fertig-Quelle", info)
         self.assertIn("Reihenfolge (die AMW rechnet sie)", info)

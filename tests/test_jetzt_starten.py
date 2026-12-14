@@ -8,6 +8,7 @@ import unittest
 from unittest import mock
 
 from amw import arbeitspaket, db, fertigquelle, kern, planansicht, planung, reihenfolge, themen, verteilen
+from tests import mit_thema
 
 
 class JetztStarten(unittest.TestCase):
@@ -26,7 +27,7 @@ class JetztStarten(unittest.TestCase):
         kern.agent_neu(self.con, self.pid, "TL", rolle="lead")
         kern.agent_neu(self.con, self.pid, "CC1")
         self.th = themen.neu(self.con, self.pid, "TL", "Anmeldung", pfleger="CC1")
-        self.bid = planung.bogen_neu(self.con, self.pid, "TL", "Anmelden", abnahme="Vorführung")
+        self.bid = mit_thema.bogen_neu(self.con, self.pid, "TL", "Anmelden", abnahme="Vorführung")
         self.voll = planung.schritt_setzen(self.con, self.pid, "TL", titel="SSO bauen", bogen_id=self.bid, agent="CC1",
                                            groesse="M", auftrag="Login mit Firmenkonto.")
         self.p = planung.schritt_setzen(self.con, self.pid, "TL", titel="Test", bogen_id=self.bid, groesse="S",

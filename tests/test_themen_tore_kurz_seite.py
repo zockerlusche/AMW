@@ -3,6 +3,7 @@
 über AMW_RUNDGANG_BILDER."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 from amw import kern, planung, themen, tore
+from tests import mit_thema
 from tests.rundgang import Rundgang
 
 UNTER = ("(() => { const k = document.querySelector('#inhalt .seitenkopf'); const z = [];"
@@ -19,7 +20,7 @@ class ToreKurz(Rundgang):
         self.dich = themen.neu(self.con, self.pid, "TL", "Anmeldung", pfleger="CC1")
         themen.pflegen(self.con, self.pid, "CC1", self.dich, "Wer die Online-Seite öffnet, meldet sich mit seinem Firmen-Konto an.")
         themen.nichts_zu_bauen(self.con, self.pid, "TL", f"TH{self.frei}", "nur Rahmen")   # Co/Lead-Intern: nie auf dieser Seite
-        self.m1 = planung.bogen_neu(self.con, self.pid, "TL", "Anmelden und Nachrichten", abnahme="Vorführung")
+        self.m1 = mit_thema.bogen_neu(self.con, self.pid, "TL", "Anmelden und Nachrichten", abnahme="Vorführung")
 
     LISTE = "document.querySelector('.th-liste .th-zeile')"
     DICH = "document.querySelector('#inhalt .tore-dich')"

@@ -60,12 +60,12 @@ class Planer(Grund):
             self.assertIn(feld, schema)
 
     def test_aufgabe_neu_ohne_hinweis(self):                  # A2197: der Hinweis entfällt – im Meilenstein stuft aufgabe neu selbst ein
-        rc, aus = self.befehl("aufgabe", "neu", "--titel", "Kleinigkeit", "--groesse", "S", "--art", "mechanisch", "--von", "TL")
+        rc, aus = self.befehl("aufgabe", "neu", "--titel", "Kleinigkeit", "--groesse", "S", "--art", "mechanisch", "--thema", f"TH{self.tid}", "--von", "TL")
         self.assertEqual(rc, 0, aus)
         self.assertNotIn("p möglich", aus)
         for extra in (["--paket", "p"], ["--auftrag", "Interaktiv, Grund: Erkundung"], []):
             groesse = ["--groesse", "L"] if not extra else ["--groesse", "S"]
-            rc, aus = self.befehl("aufgabe", "neu", "--titel", "Noch was", *groesse, "--art", "mechanisch", *extra, "--von", "TL")
+            rc, aus = self.befehl("aufgabe", "neu", "--titel", "Noch was", *groesse, "--art", "mechanisch", *extra, "--thema", f"TH{self.tid}", "--von", "TL")
             self.assertNotIn("p möglich", aus, extra)
 
 

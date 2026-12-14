@@ -11,6 +11,7 @@ import unittest
 from unittest import mock
 
 from amw import aktionen, arbeitspaket, db, feinplanung, grobplan, kern, planer_fortschritt, planhinweis, planung, projektweg, projektweg_seite, themen
+from tests import mit_thema
 from tests.rundgang import Rundgang
 
 THEMEN = (("Aquarium-Ansicht der Welt", "Die Welt liegt wie ein Aquarium vor dir; Kamera frei drehbar."),
@@ -244,8 +245,8 @@ class FeinFehler(Grund):
 def bestand(con, pid):
     """Projekt mit Bestand (A2061): Themen frei, alte Meilensteine mit Paketen – einer läuft, einer fertig –, kein Grobplan."""
     t = demo(con, pid, "konzept")
-    alt = planung.bogen_neu(con, pid, "TL", "Altbestand fertig")
-    neu = planung.bogen_neu(con, pid, "TL", "Laufender Bestand")
+    alt = mit_thema.bogen_neu(con, pid, "TL", "Altbestand fertig")
+    neu = mit_thema.bogen_neu(con, pid, "TL", "Laufender Bestand")
     for bid, n, status in ((alt, 2, "fertig"), (neu, 3, "laeuft")):
         for i in range(n):
             aid = planung.schritt_setzen(con, pid, "TL", titel=f"Paket {bid}-{i}", bogen_id=bid, groesse="S", art="mechanisch", agent="CC1")
@@ -388,7 +389,7 @@ class UebernahmeImVerlauf(Grund):
 
     def test_leiste_zaehlt_verworfene_nicht_mit(self):
         _, alt, neu = bestand(self.con, self.pid)
-        weg = planung.bogen_neu(self.con, self.pid, "TL", "Verworfen")
+        weg = mit_thema.bogen_neu(self.con, self.pid, "TL", "Verworfen")
         with db.schreiben(self.con):
             self.con.execute("UPDATE bogen SET status = 'verworfen' WHERE id = ?", (weg,))
         grobplan.uebernehmen(self.con, self.pid)
@@ -399,7 +400,7 @@ class UebernahmeImVerlauf(Grund):
     def test_verworfene_auch_nicht_in_liste_und_zuordnung(self):
         """A2086 (1): nur die Anzeige – der angenommene Grobplan selbst bleibt, wie er ist."""
         _, alt, neu = bestand(self.con, self.pid)
-        weg = planung.bogen_neu(self.con, self.pid, "TL", "Verworfen")
+        weg = mit_thema.bogen_neu(self.con, self.pid, "TL", "Verworfen")
         nr = self.con.execute("SELECT nr FROM bogen WHERE id = ?", (weg,)).fetchone()[0]
         grobplan.uebernehmen(self.con, self.pid)
         ja = grobplan.angenommen(self.con, self.pid) or {}
@@ -424,7 +425,7 @@ class UebernahmeImVerlauf(Grund):
         """A2086 (8): nach der Abnahme nennt die Feinplanung den Meilenstein, der als Nächstes geplant wird."""
         bestand(self.con, self.pid)
         self.assertIsNone(self.daten()["fein"]["naechster"])
-        m = planung.bogen_neu(self.con, self.pid, "TL", "Noch ohne Plan")
+        m = mit_thema.bogen_neu(self.con, self.pid, "TL", "Noch ohne Plan")
         n = self.daten()["fein"]["naechster"]
         self.assertEqual((n["bogen"], n["titel"]), (m, "Noch ohne Plan"))
 

@@ -3,7 +3,7 @@ Paketzeile: p (und im laufenden Meilenstein startklar), wenn planer.p_vorgabe er
 sind, sonst agent. agent ohne „Interaktiv, Grund: …“ wird abgelehnt (außer Art oberflaeche/konzept/text), ohne Abnahme-Befehl
 ebenso (außer Art text/konzept). Ohne Meilenstein (Eingang) bleibt alles wie bisher; der Hinweis „p möglich“ entfällt."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
-from amw import arbeitspaket, planung, themen
+from amw import arbeitspaket, kern, planung, themen
 from tests.test_planung_stand import Grund
 
 PRUEF = ["--pruefbefehl", "python -m unittest tests.test_x"]
@@ -27,7 +27,7 @@ class Einstufung(Grund):
         return self.con.execute("SELECT 1 FROM paket p JOIN aufgabe a ON a.id = p.aufgabe_id WHERE a.titel = ?", (titel,)).fetchone()
 
     def test_s_mechanisch_mit_bereichen_und_abnahme_befehl_wird_p_startklar(self):
-        planung.bogen_status(self.con, self.pid, "TL", self.bid, "aktiv")
+        planung.bogen_status(self.con, self.pid, kern.ENTWICKLER, self.bid, "aktiv")
         rc, aus = self.neu("Klein", "--groesse", "S", "--art", "mechanisch", "--auftrag", "Ziel: x", "--dateien", "amw/x.py",
                            "--fertig-wenn", "commit", *PRUEF)
         self.assertEqual(rc, 0, aus)
@@ -80,11 +80,11 @@ class Einstufung(Grund):
         self.assertEqual(self.zeile("Hilfetext")["art"], "agent")
 
     def test_ohne_meilenstein_unveraendert(self):
-        rc, aus = self.cli("aufgabe", "neu", "--titel", "Eingang", "--von", "CC1", "--projekt", "Eins", "--groesse", "S", "--art",
+        rc, aus = self.cli("aufgabe", "neu", "--titel", "Eingang", "--von", "CC1", "--agent", "CC1", "--projekt", "Eins", "--thema", f"TH{self.tid}", "--groesse", "S", "--art",
                            "mechanisch")
         self.assertEqual(rc, 0, aus)
         self.assertIsNone(self.gespeichert("Eingang"))                              # keine Paketzeile, keine Ablehnung
         self.assertNotIn("p möglich", aus)
-        rc, aus = self.cli("aufgabe", "neu", "--titel", "Bewusst ohne", "--von", "TL", "--projekt", "Eins", "--ohne-bogen")
+        rc, aus = self.cli("aufgabe", "neu", "--titel", "Bewusst ohne", "--von", kern.ENTWICKLER, "--projekt", "Eins", "--thema", f"TH{self.tid}", "--ohne-bogen")
         self.assertEqual(rc, 0, aus)
         self.assertIsNone(self.gespeichert("Bewusst ohne"))

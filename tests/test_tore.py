@@ -29,7 +29,7 @@ class Basis(Grund):
 
     def bis_umsetzung(self):
         themen.freigeben(self.con, self.pid, kern.ENTWICKLER, self.th)
-        planung.bogen_status(self.con, self.pid, "TL", self.m2, "verworfen")
+        planung.bogen_status(self.con, self.pid, kern.ENTWICKLER, self.m2, "verworfen")
         planansicht.freigeben(self.con, self.pid, kern.ENTWICKLER, self.m1, "grob")
         planansicht.freigeben(self.con, self.pid, kern.ENTWICKLER, self.m1, "plan")
         planansicht.jetzt_starten(self.con, self.pid, kern.ENTWICKLER)
@@ -74,7 +74,7 @@ class Ableitung(Basis):
         for a in (self.a1, self.a2):
             with db.schreiben(self.con):
                 self.con.execute("UPDATE aufgabe SET status = 'fertig', fertig_utc = ?, beleg = 'abc1234' WHERE id = ?", (db.jetzt(), a))
-        planung.bogen_status(self.con, self.pid, "TL", self.m1, "fertig")
+        planung.bogen_status(self.con, self.pid, kern.ENTWICKLER, self.m1, "fertig")
         self.assertEqual(tore.stand(self.con, self.pid)["aktuell"], "abschluss")
         with self.assertRaisesRegex(kern.AmwFehler, "Abschlussbericht fehlt"):
             planansicht.freigeben(self.con, self.pid, kern.ENTWICKLER, self.m1, "abschluss")
@@ -126,7 +126,7 @@ class Ableitung(Basis):
         self.bis_umsetzung()
         with db.schreiben(self.con):
             self.con.execute("UPDATE aufgabe SET status = 'fertig', fertig_utc = ?, beleg = 'abc1234' WHERE bogen_id = ?", (db.jetzt(), self.m1))
-        planung.bogen_status(self.con, self.pid, "TL", self.m1, "fertig")
+        planung.bogen_status(self.con, self.pid, kern.ENTWICKLER, self.m1, "fertig")
         tore.runde(self.con, self.pid)
         self.assertIn("Abschlussbericht", self.post("Co")[-1][1])                              # co+lead: an Co und Lead
         self.assertIn("Abschlussbericht", self.post("TL")[-1][1])

@@ -11,6 +11,7 @@ import unittest
 from unittest import mock
 
 from amw import abschluss, db, feinplanung, kern, planautomatik, planer, planung, themen
+from tests import mit_thema
 
 
 class Grund(unittest.TestCase):
@@ -31,11 +32,11 @@ class Grund(unittest.TestCase):
         kern.agent_neu(self.con, self.pid, "CC1")
         self.t1 = themen.neu(self.con, self.pid, "TL", "Anmeldung", pfleger="CC1")
         self.t2 = themen.neu(self.con, self.pid, "TL", "Sicherung", pfleger="CC1")
-        self.m = planung.bogen_neu(self.con, self.pid, "TL", "Anmelden", ziel=f"TH{self.t1} Anmeldung, TH{self.t2} Sicherung",
+        self.m = mit_thema.bogen_neu(self.con, self.pid, "TL", "Anmelden", ziel=f"TH{self.t1} Anmeldung, TH{self.t2} Sicherung",
                                    abnahme="Vorführung beim Menschen")
         self.a1 = planung.schritt_setzen(self.con, self.pid, "TL", titel="Login", bogen_id=self.m, agent="CC1")
         self.a2 = planung.schritt_setzen(self.con, self.pid, "TL", titel="Nachtsicherung", bogen_id=self.m, agent="CC1")
-        planung.bogen_status(self.con, self.pid, "TL", self.m, "aktiv")
+        planung.bogen_status(self.con, self.pid, kern.ENTWICKLER, self.m, "aktiv")
         with db.schreiben(self.con):
             self.con.execute("UPDATE aufgabe SET status = 'fertig', beleg = 'abc1234', fertig_utc = ? WHERE bogen_id = ?", (db.jetzt(), self.m))
         self.gestartet = []
@@ -471,7 +472,7 @@ class OhneThemen(Grund):
 
     def setUp(self):
         super().setUp()
-        self.w = planung.bogen_neu(self.con, self.pid, "TL", "Wartung", ziel="Fehler aus dem Betrieb beheben", abnahme="Bericht")
+        self.w = mit_thema.bogen_neu(self.con, self.pid, "TL", "Wartung", ziel="Fehler aus dem Betrieb beheben", abnahme="Bericht")
         planung.schritt_setzen(self.con, self.pid, "TL", titel="Fehler 1", bogen_id=self.w, agent="CC1")
         self.b = planung.bogen_zeile(self.con, self.pid, self.w)
         self.assertEqual(feinplanung.themen_der(self.con, self.pid, self.b), [])

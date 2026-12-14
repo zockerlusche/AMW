@@ -1,6 +1,7 @@
 """A1947 (Marcel W2458, Co #30113): Lücken Thema ↔ Paket – freigegebenes Thema ohne Paket und offenes Paket ohne Thema; Vermerke
 „nichts zu bauen“ (Lead, Mensch, Co) und „ohne Thema“ (Grund beim Anlegen); Meldung an den Lead einmal je neuer Lücke;
-„aufgabe neu“ ohne --thema: Hinweis, mit thema_pflicht=an Abbruch vor dem Anlegen; Planung liefert die Lücken."""
+„aufgabe neu“ ohne --thema: Abbruch vor dem Anlegen (A2930: ohne Einführungs-Stufe; ohne fachliches Thema --thema "gilt für alle");
+alte Vermerke „ohne Thema“ werden noch gelesen; Planung liefert die Lücken."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import contextlib
 import io
@@ -77,7 +78,8 @@ class Luecken(Grund):
         themen.nichts_zu_bauen(self.con, self.pid, kern.ENTWICKLER, self.tid, None, aufheben=True)
         self.assertEqual(self.l()[0], [self.tid])
         aid = kern.aufgabe_neu(self.con, self.pid, "TL", "Aufräumen", "CC1")
-        themen.ohne_thema_vermerken(self.con, self.pid, "TL", aid, "interne Pflege: Aufräumen")
+        with db.schreiben(self.con):                       # ein alter Vermerk (vor A2930) wird noch gelesen
+            themen._ereignis_frei(self.con, self.pid, "TL", themen.OHNE_THEMA, {"aufgabe": aid, "grund": "Aufräumen"}, aufgabe_id=aid)
         self.assertEqual(self.l()[1], [])
 
     def test_ohne_themen_keine_luecken(self):
@@ -109,25 +111,19 @@ class Luecken(Grund):
 
 
 class Anlegen(Grund):
-    def test_hinweis_ohne_pflicht_und_verknuepfen(self):
-        rc, aus = self.cli("--von", "TL", "aufgabe", "neu", "--titel", "Ohne", "--ohne-bogen")
-        self.assertEqual(rc, 0)
-        self.assertIn("Hinweis: Zu welchem Thema gehört die Aufgabe?", aus)
-        rc, aus = self.cli("--von", "TL", "aufgabe", "neu", "--titel", "Mit", "--ohne-bogen", "--thema", f"TH{self.tid}")
+    def test_ohne_thema_abbruch_mit_thema_verknuepft(self):
+        rc, aus = self.cli("--von", kern.ENTWICKLER, "aufgabe", "neu", "--titel", "Ohne", "--ohne-bogen")
+        self.assertNotEqual(rc, 0)
+        self.assertIsNone(self.con.execute("SELECT id FROM aufgabe WHERE titel = 'Ohne'").fetchone())
+        rc, aus = self.cli("--von", kern.ENTWICKLER, "aufgabe", "neu", "--titel", "Mit", "--ohne-bogen", "--thema", f"TH{self.tid}")
         aid = self.con.execute("SELECT id FROM aufgabe WHERE titel = 'Mit'").fetchone()[0]
         self.assertEqual((rc, themen.verweise(self.con, self.pid, aid)), (0, [self.tid]))
         self.assertIn(f"Thema: TH{self.tid}", aus)
 
-    def test_pflicht_an_bricht_vor_dem_anlegen_ab(self):
-        kern.projekt_einstellen(self.con, self.pid, "TL", thema_pflicht="an")
-        vorher = self.con.execute("SELECT count(*) FROM aufgabe").fetchone()[0]
-        rc, aus = self.cli("--von", "TL", "aufgabe", "neu", "--titel", "Ohne", "--ohne-bogen")
-        self.assertNotEqual(rc, 0)
-        self.assertEqual(self.con.execute("SELECT count(*) FROM aufgabe").fetchone()[0], vorher)
-        rc, aus = self.cli("--von", "TL", "aufgabe", "neu", "--titel", "Pflege", "--ohne-thema-grund", "Aufräumen")   # A2929: --ohne-bogen
-                                                                                # vom Agenten ist bei thema_pflicht=an selbst gesperrt
-        self.assertEqual(rc, 0)
-        self.assertEqual(self.l()[1], [])                                       # mit Grund: keine Lücke
+    def test_auffang_thema_schliesst_die_luecke(self):
+        rc, aus = self.cli("--von", kern.ENTWICKLER, "aufgabe", "neu", "--titel", "Pflege", "--ohne-bogen", "--thema", "gilt für alle")
+        self.assertEqual(rc, 0, aus)
+        self.assertEqual(self.l()[1], [])                                       # im Auffang-Thema: keine Lücke
 
     def test_befehle_vermerk_und_luecken(self):
         rc, aus = self.cli("--von", "TL", "thema", "luecken")

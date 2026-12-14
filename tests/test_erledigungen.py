@@ -106,7 +106,7 @@ class Befehl(Grund):
 
     def test_neu_mit_prio_und_erledigung(self):
         rc, aus = self.cli("aufgabe", "neu", "--titel", "Zugang verlängern", "--agent", "CC1", "--erledigung", "--prio", "sofort",
-                           "--ohne-thema-grund", "Handgriff")
+                           "--thema", "gilt für alle")
         self.assertEqual(rc, 0, aus)
         m = re.search(r"A(\d+) angelegt", aus)
         assert m is not None, aus

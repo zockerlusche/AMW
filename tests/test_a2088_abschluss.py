@@ -8,6 +8,7 @@ import subprocess
 from unittest import mock
 
 from amw import abschluss, abschlusslage, belege, db, kern, planansicht, planautomatik, planung, projektweg_seite, themen, tore
+from tests import mit_thema
 from tests import test_a2082_abschlusslage
 from tests.rundgang import Rundgang
 
@@ -232,7 +233,7 @@ class Rechte(Grund):
     def bereit(self, **mehr):
         kern.agent_neu(self.con, self.pid, "CO")
         kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, co_entwickler="CO", abschluss_freigabe="co+lead")
-        planung.bogen_status(self.con, self.pid, "TL", self.m, "aktiv") if self.b()["status"] != "aktiv" else None
+        planung.bogen_status(self.con, self.pid, kern.ENTWICKLER, self.m, "aktiv") if self.b()["status"] != "aktiv" else None
         with mock.patch.object(abschluss, "vor_bereit", return_value="melden"):
             self.laufen(self.text(**mehr))
             planautomatik.meilenstein_projekt(self.con, self.pid)
@@ -393,11 +394,11 @@ class Seite(Rundgang):
         for t in (t1, t2):
             themen.pflegen(self.con, self.pid, "CC1", t, "Konzept")
             themen.freigeben(self.con, self.pid, kern.ENTWICKLER, t)
-        m = self.m = planung.bogen_neu(self.con, self.pid, "TL", "Anmelden", ziel=f"TH{t1} Anmeldung, TH{t2} Sicherung", abnahme="Vorführung beim Menschen")
+        m = self.m = mit_thema.bogen_neu(self.con, self.pid, "TL", "Anmelden", ziel=f"TH{t1} Anmeldung, TH{t2} Sicherung", abnahme="Vorführung beim Menschen")
         for titel, th in (("Login", t1), ("Nachtsicherung", t2)):
             aid = planung.schritt_setzen(self.con, self.pid, "TL", titel=titel, bogen_id=m, agent="CC1")
             themen.verweise_setzen(self.con, self.pid, "TL", aid, [th])
-        planung.bogen_status(self.con, self.pid, "TL", m, "aktiv")
+        planung.bogen_status(self.con, self.pid, kern.ENTWICKLER, m, "aktiv")
         with db.schreiben(self.con):
             self.con.execute("UPDATE aufgabe SET status = 'fertig', beleg = 'abc1234', fertig_utc = ? WHERE bogen_id = ?", (db.jetzt(), m))
         with mock.patch.object(abschluss, "vor_bereit", return_value="melden"), mock.patch.object(abschlusslage, "nur_lead", return_value=False):

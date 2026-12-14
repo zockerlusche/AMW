@@ -13,6 +13,7 @@ import time
 from unittest import mock
 
 from amw import abschluss, abschlusslage, aktionen, cli, db, kern, planansicht, planautomatik, planung, themen
+from tests import mit_thema
 from tests import test_a2029_abschluss as a2029
 from tests.rundgang import Rundgang
 
@@ -113,11 +114,11 @@ class _Karte(Rundgang):
         for t in (t1, t2):
             themen.pflegen(self.con, self.pid, "CC1", t, "Konzept")
             themen.freigeben(self.con, self.pid, kern.ENTWICKLER, t)
-        m = self.m = planung.bogen_neu(self.con, self.pid, "TL", "Anmelden", ziel=f"TH{t1} Anmeldung, TH{t2} Sicherung", abnahme="Vorführung beim Menschen")
+        m = self.m = mit_thema.bogen_neu(self.con, self.pid, "TL", "Anmelden", ziel=f"TH{t1} Anmeldung, TH{t2} Sicherung", abnahme="Vorführung beim Menschen")
         for titel, th in (("Login", t1), ("Nachtsicherung", t2)):
             aid = planung.schritt_setzen(self.con, self.pid, "TL", titel=titel, bogen_id=m, agent="CC1")
             themen.verweise_setzen(self.con, self.pid, "TL", aid, [th])
-        planung.bogen_status(self.con, self.pid, "TL", m, "aktiv")
+        planung.bogen_status(self.con, self.pid, kern.ENTWICKLER, m, "aktiv")
         with db.schreiben(self.con):
             self.con.execute("UPDATE aufgabe SET status = 'fertig', beleg = 'abc1234', fertig_utc = ? WHERE bogen_id = ?", (db.jetzt(), m))
         with mock.patch.object(abschluss, "vor_bereit", return_value="melden"), mock.patch.object(abschlusslage, "nur_lead", return_value=False):

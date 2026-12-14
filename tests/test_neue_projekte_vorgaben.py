@@ -1,4 +1,4 @@
-"""A2319 (D2099): Vorgaben neuer Projekte – takt_min 0, thema_pflicht an, versionen pflicht, verteilen an,
+"""A2319 (D2099): Vorgaben neuer Projekte – takt_min 0, versionen pflicht, verteilen an (thema_pflicht fiel mit A2930 weg),
 meilenstein_fertig automatisch. Nur neue Projekte (über kern.NEUE_PROJEKTE, alle Anlegewege); bestehende bleiben unverändert."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import argparse
@@ -13,8 +13,8 @@ from unittest import mock
 from amw import cli, db, kern
 from amw import projekt_assistent_regeln as par
 
-SOLL = {"takt_min": 0, "thema_pflicht": "an", "versionen": "pflicht", "verteilen": "an", "meilenstein_fertig": "automatisch"}
-WAHLEN = ("thema_pflicht", "versionen", "verteilen", "meilenstein_fertig")
+SOLL = {"takt_min": 0, "versionen": "pflicht", "verteilen": "an", "meilenstein_fertig": "automatisch"}
+WAHLEN = ("versionen", "verteilen", "meilenstein_fertig")
 
 
 class Vorgaben(unittest.TestCase):
@@ -60,7 +60,6 @@ class Vorgaben(unittest.TestCase):
         kern.neue_projekt_einstellungen()
         self.assertEqual(self.einst(self.alt), self.vorher[self.alt])
         self.assertEqual(kern.projekt_wahl(self.con, self.alt, "versionen"), "empfohlen")
-        self.assertEqual(kern.projekt_wahl(self.con, self.alt, "thema_pflicht"), "aus")
         self.assertEqual(kern.projekt_wahl(self.con, self.alt, "verteilen"), "vorschlag")
         self.assertEqual(kern.projekt_wahl(self.con, self.alt, "meilenstein_fertig"), "vorschlag")
         self.assertEqual(json.loads(self.einst(self.alt_mit)), {"takt_min": 60, "versionen": "empfohlen"})

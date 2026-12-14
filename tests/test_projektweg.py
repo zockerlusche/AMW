@@ -17,7 +17,7 @@ class Projektweg(Basis):
         with db.schreiben(self.con):
             self.con.execute("UPDATE aufgabe SET status = 'fertig', fertig_utc = ?, beleg = 'abc1234' WHERE bogen_id = ?",
                              (db.jetzt(), self.m1))
-        planung.bogen_status(self.con, self.pid, "TL", self.m1, "fertig")
+        planung.bogen_status(self.con, self.pid, kern.ENTWICKLER, self.m1, "fertig")
 
     def test_anfang_konzept_ist_dran(self):
         s = projektweg.sicht(self.con, self.pid)
@@ -50,7 +50,7 @@ class Projektweg(Basis):
         s = projektweg.sicht(self.con, self.pid)
         self.assertEqual([(f["bogen"], f["frei"]) for f in s["freigaben"]["fein"]], [(self.m1, True)])
         self.assertEqual((s["dran"], s["schritte"][2]["wer"]), ("fein", ["TL"]))   # jetzt „Jetzt starten“
-        planung.bogen_status(self.con, self.pid, "TL", self.m2, "verworfen")
+        planung.bogen_status(self.con, self.pid, kern.ENTWICKLER, self.m2, "verworfen")
         planansicht.jetzt_starten(self.con, self.pid, kern.ENTWICKLER)
         s = projektweg.sicht(self.con, self.pid)
         self.assertEqual(self.zustaende(), ["erledigt", "erledigt", "erledigt", "dran", "offen"])

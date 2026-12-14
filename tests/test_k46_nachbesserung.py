@@ -48,7 +48,7 @@ class K6(test_planansicht.Grund):
         self.assertTrue(self.m(self.m1)["plan"]["frei"])
 
     def test_verschieben_fertig_und_starten_nur_lead_oder_mensch(self):
-        planung.bogen_status(self.con, self.pid, "TL", self.m2, "verworfen")
+        planung.bogen_status(self.con, self.pid, kern.ENTWICKLER, self.m2, "verworfen")
         with self.assertRaisesRegex(kern.AmwFehler, "nur geplante und laufende"):
             planansicht.verschieben(self.con, self.pid, "TL", self.m2, "frueher")
         with self.assertRaisesRegex(kern.AmwFehler, "Lead oder der Mensch"):

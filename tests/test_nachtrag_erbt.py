@@ -1,6 +1,6 @@
-"""Nachtrag erbt (Paket 2697): „amw aufgabe nachtrag N“ übernimmt das Thema (oder den Ohne-Thema-Grund) und den Meilenstein der
-Aufgabe N, den Bearbeiter nur, solange N noch nicht fertig ist; --agent/--bogen überschreiben. „aufgabe aendern --ohne-thema-grund“
-speichert den Grund wie beim Anlegen – sonst meldete die AMW für jeden Nachtrag eine Thema-Lücke."""
+"""Nachtrag erbt (Paket 2697): „amw aufgabe nachtrag N“ übernimmt das Thema und den Meilenstein der Aufgabe N, den Bearbeiter nur,
+solange N noch nicht fertig ist; --agent/--bogen überschreiben. A2930: hat N kein Thema, bekommt der Nachtrag das Auffang-Thema
+„gilt für alle“ (statt des früheren Ohne-Thema-Grunds) – sonst meldete die AMW für jeden Nachtrag eine Thema-Lücke."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import unittest
 
@@ -40,13 +40,11 @@ class NachtragErbt(Grund):
         neu = kern.aufgabe_nachtrag(self.con, self.pid, "TL", alt, "Rand", "Rand fehlt noch")
         self.assertEqual(self.zeile(neu)["agent"], "CC1")
 
-    def test_ohne_thema_grund_wird_geerbt(self):
-        rc, _ = self.cli("aufgabe", "neu", "--titel", "Aufräumen", "--agent", "CC1", "--ohne-thema-grund", "Pflege",
-                         "--ohne-bogen", "--von", "TL")
-        self.assertEqual(rc, 0)
-        alt = self.con.execute("SELECT max(id) FROM aufgabe").fetchone()[0]
+    def test_ohne_thema_im_ursprung_keine_luecke(self):
+        alt = kern.aufgabe_neu(self.con, self.pid, "TL", "Aufräumen", "CC1")       # ein altes Paket ohne Thema
         neu = kern.aufgabe_nachtrag(self.con, self.pid, "TL", alt, "Rest", "noch ein Ordner")
         self.assertNotIn(neu, self.l()[1])
+        self.assertEqual(themen.finden(self.con, self.pid, themen.verweise(self.con, self.pid, neu)[0])["name"], "gilt für alle")
 
     def test_agent_und_bogen_ueberschreiben(self):
         alt = self.ursprung(fertig=False)
@@ -56,15 +54,6 @@ class NachtragErbt(Grund):
         neu = self.con.execute("SELECT max(id) FROM aufgabe").fetchone()[0]
         self.assertEqual((self.zeile(neu)["agent"], self.zeile(neu)["bogen_id"]), ("CC2", self.m2))
         self.assertEqual(themen.verweise(self.con, self.pid, neu), [self.tid])
-
-    def test_aendern_speichert_ohne_thema_grund(self):
-        aid = kern.aufgabe_neu(self.con, self.pid, "TL", "Altlast", "CC1")
-        self.assertIn(aid, self.l()[1])
-        rc, aus = self.cli("aufgabe", "aendern", str(aid), "--ohne-thema-grund", "Fehlerbehebung", "--von", "TL")
-        self.assertEqual(rc, 0, aus)
-        self.assertNotIn(aid, self.l()[1])
-        rc, _ = self.cli("aufgabe", "aendern", str(aid), "--ohne-thema-grund", " ", "--von", "TL")
-        self.assertNotEqual(rc, 0)                                            # leerer Grund: Abbruch
 
 
 if __name__ == "__main__":

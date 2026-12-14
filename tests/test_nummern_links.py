@@ -5,6 +5,7 @@ Meilenstein › Thema › Pakete, Pakete ohne Thema unter „ohne Thema“. Zwei
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 
 from amw import db, karte, kern, parken, planung, themen
+from tests import mit_thema
 from tests.rundgang import Rundgang
 
 FENSTER = "document.querySelector('#nr-fenster .nr-karte')"
@@ -14,8 +15,8 @@ class NummernLinks(Rundgang):
     def daten(self):
         kern.agent_neu(self.con, self.pid, "CC1")
         self.th = themen.neu(self.con, self.pid, "TL", "Anmeldung", pfleger="CC1")
-        self.m = planung.bogen_neu(self.con, self.pid, "TL", "Anmelden", ziel="Z", abnahme="Vorführung")
-        planung.bogen_status(self.con, self.pid, "TL", self.m, "aktiv")
+        self.m = mit_thema.bogen_neu(self.con, self.pid, "TL", "Anmelden", ziel="Z", abnahme="Vorführung")
+        planung.bogen_status(self.con, self.pid, kern.ENTWICKLER, self.m, "aktiv")
         self.nr = self.con.execute("SELECT nr FROM bogen WHERE id = ?", (self.m,)).fetchone()[0]
         self.a = planung.schritt_setzen(self.con, self.pid, "TL", titel="Login bauen", bogen_id=self.m, agent="CC1")
         themen.verweise_setzen(self.con, self.pid, "TL", self.a, [self.th])

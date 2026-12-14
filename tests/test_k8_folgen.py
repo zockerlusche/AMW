@@ -11,6 +11,7 @@ import unittest
 from unittest import mock
 
 from amw import arbeitspaket, cli, db, kern, planansicht, planung, themen
+from tests import mit_thema
 
 
 class K8(unittest.TestCase):
@@ -34,7 +35,7 @@ class K8(unittest.TestCase):
             self.con.execute("UPDATE thema_fassung SET zeit_utc = '2026-11-01T08:00:00Z'")
             self.con.execute("UPDATE plan_ereignis SET zeit_utc = '2026-11-01T08:00:00Z'")
         themen.freigeben(self.con, self.pid, kern.ENTWICKLER, self.th)
-        self.m = planung.bogen_neu(self.con, self.pid, "TL", "Anmelden", abnahme="Vorführung")
+        self.m = mit_thema.bogen_neu(self.con, self.pid, "TL", "Anmelden", abnahme="Vorführung")
         self.laeuft = planung.schritt_setzen(self.con, self.pid, "TL", titel="SSO bauen", bogen_id=self.m, agent="CC1")
         self.offen = planung.schritt_setzen(self.con, self.pid, "TL", titel="Abmelden", bogen_id=self.m, agent="CC1")
         self.p = planung.schritt_setzen(self.con, self.pid, "TL", titel="Tests", bogen_id=self.m, pruefbefehl="python -m unittest")

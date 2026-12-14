@@ -9,6 +9,7 @@ import os
 from unittest import mock
 
 from amw import aktionen, feinplanung, fuer_dich, kern, planansicht, planung
+from tests import mit_thema
 from tests import test_fuer_dich as tfd
 from tests import test_projektweg_seite as pws
 from tests.rundgang import OnlineRundgang, Rundgang
@@ -21,7 +22,7 @@ class Start(tfd.Grund):
         super().setUp()
         pws.demo(self.con, self.pid, "fein")                  # M1 „Welt sichtbar“: Meilenstein frei, Plan mit 5 Paketen wartet
         self.m1 = self.bogen("Welt sichtbar")
-        self.zusatz = planung.bogen_neu(self.con, self.pid, "TL", "Zusatz", ziel="Noch ein Ziel")   # Meilenstein noch nicht frei
+        self.zusatz = mit_thema.bogen_neu(self.con, self.pid, "TL", "Zusatz", ziel="Noch ein Ziel")   # Meilenstein noch nicht frei
         planung.schritt_setzen(self.con, self.pid, "TL", titel="Schritt", bogen_id=self.zusatz, agent="CC1")
         self.nr = self.con.execute("SELECT nr FROM bogen WHERE id = ?", (self.zusatz,)).fetchone()[0]
 
@@ -67,7 +68,7 @@ class Start(tfd.Grund):
         self.assertEqual(self.status(self.zusatz), "aktiv")
 
     def test_ohne_plan_kein_eintrag(self):
-        planung.bogen_neu(self.con, self.pid, "TL", "Leer")
+        mit_thema.bogen_neu(self.con, self.pid, "TL", "Leer")
         self.assertNotIn("Leer", self.eintraege())
         b = self.con.execute("SELECT id FROM bogen WHERE titel = 'Leer'").fetchone()[0]
         with self.assertRaises(kern.AmwFehler):
@@ -123,7 +124,7 @@ def feinplanung_oeffnen(test, b="null"):
 
 def lage(test):
     kern.agent_neu(test.con, test.pid, "CC1")
-    b = planung.bogen_neu(test.con, test.pid, "TL", "Anmelden", ziel="Man kann sich anmelden", abnahme="Vorführung")
+    b = mit_thema.bogen_neu(test.con, test.pid, "TL", "Anmelden", ziel="Man kann sich anmelden", abnahme="Vorführung")
     for titel in ("Anmeldung bauen", "Anmeldung testen"):
         planung.schritt_setzen(test.con, test.pid, "TL", titel=titel, bogen_id=b, agent="CC1")
     return b, "M" + str(test.con.execute("SELECT nr FROM bogen WHERE id = ?", (b,)).fetchone()[0])

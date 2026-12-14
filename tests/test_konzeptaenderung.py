@@ -8,6 +8,7 @@ import unittest
 from unittest import mock
 
 from amw import arbeitspaket, db, kern, konzeptaenderung, planung, themen
+from tests import mit_thema
 
 
 class Konzeptaenderung(unittest.TestCase):
@@ -35,7 +36,7 @@ class Konzeptaenderung(unittest.TestCase):
         themen.freigeben(self.con, self.pid, kern.ENTWICKLER, self.th)
         themen.freigeben(self.con, self.pid, kern.ENTWICKLER, self.anderes)
         # Meilenstein 1: verweist auf „Anmeldung“ – je ein Paket nicht begonnen, laufend, fertig, dazu ein p-Paket
-        self.m1 = planung.bogen_neu(self.con, self.pid, "TL", "Anmelden", abnahme="Vorführung")
+        self.m1 = mit_thema.bogen_neu(self.con, self.pid, "TL", "Anmelden", abnahme="Vorführung")
         self.offen = self.paket(self.m1, "Abmelden", self.th)
         self.laeuft = self.paket(self.m1, "SSO bauen", self.th)
         self.fertig = self.paket(self.m1, "Login-Seite", self.th)
@@ -47,10 +48,10 @@ class Konzeptaenderung(unittest.TestCase):
         with db.schreiben(self.con):
             self.con.execute("UPDATE aufgabe SET status = 'fertig', beleg = 'abc123', begonnen_utc = '2026-11-02T08:00:00Z' WHERE id = ?", (self.fertig,))
         # Meilenstein 2: nur das andere Thema – darf nie betroffen sein
-        self.m2 = planung.bogen_neu(self.con, self.pid, "TL", "Grafik", abnahme="Bilder")
+        self.m2 = mit_thema.bogen_neu(self.con, self.pid, "TL", "Grafik", abnahme="Bilder")
         self.m2_paket = self.paket(self.m2, "Figuren", self.anderes)
         # Meilenstein 3: verworfen, verweist trotzdem auf „Anmeldung“
-        self.m3 = planung.bogen_neu(self.con, self.pid, "TL", "Alt", abnahme="–")
+        self.m3 = mit_thema.bogen_neu(self.con, self.pid, "TL", "Alt", abnahme="–")
         self.m3_paket = self.paket(self.m3, "Altes Login", self.th)
         with db.schreiben(self.con):
             self.con.execute("UPDATE bogen SET status = 'verworfen' WHERE id = ?", (self.m3,))

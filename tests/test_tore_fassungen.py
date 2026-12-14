@@ -31,7 +31,7 @@ class ToreFassungen(Basis):
         with db.schreiben(self.con):
             self.con.execute("UPDATE aufgabe SET status = 'fertig', fertig_utc = ?, beleg = 'abc1234' WHERE bogen_id = ?",
                              (db.jetzt(), self.m1))
-        planung.bogen_status(self.con, self.pid, "TL", self.m1, "fertig")
+        planung.bogen_status(self.con, self.pid, kern.ENTWICKLER, self.m1, "fertig")
 
     def test_grobplanung(self):
         self.grob_zu()

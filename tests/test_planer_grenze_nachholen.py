@@ -6,6 +6,7 @@ import unittest
 from unittest import mock
 
 from amw import abschluss, abschlusslage, feinplanung, kern, planer, planung
+from tests import mit_thema
 from tests.test_a2029_abschluss import Grund
 
 FREI = mock.patch.object(planer, "heute_usd", lambda *_a, **_k: 0.0)   # der Tag hat gewechselt: heute noch nichts verbraucht
@@ -54,7 +55,7 @@ class Abschluss(Grund):
 
 class Feinplan(Grund):
     def test_feinplan_an_der_grenze_vorgemerkt_statt_lead_auftrag(self):
-        m2 = planung.bogen_neu(self.con, self.pid, "TL", "Weiter", ziel="mehr")
+        m2 = mit_thema.bogen_neu(self.con, self.pid, "TL", "Weiter", ziel="mehr")
         b2 = self.con.execute("SELECT * FROM bogen WHERE id = ?", (m2,)).fetchone()
         kern.projekt_einstellen(self.con, self.pid, "TL", planer_tagesgrenze_usd="0.5")
         abschluss.eintragen(self.con, self.pid, self.m, "[alter Stand]", {"befehl": None, "rc": None}, self.urteil(), usd=0.7)

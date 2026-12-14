@@ -10,6 +10,7 @@ import unittest
 from unittest import mock
 
 from amw import db, grobplan, kern, planer, planer_fortschritt, planung, projektweg, themen, tore, verlauf
+from tests import mit_thema
 
 
 def plan(t1, t2, **mehr):
@@ -126,12 +127,12 @@ class Tore(Grund):
     def test_thema_zaehlt_ueber_den_verweis_im_ziel(self):
         """Gegenprobe zu tore.stand: ein Meilenstein ohne Pakete zählt ein Thema nur, wenn sein Ziel auf das Thema verweist."""
         self.frei()
-        planung.bogen_neu(self.con, self.pid, "TL", "Anmelden", ziel="Anmeldung mit Firmen-Konto")
+        mit_thema.bogen_neu(self.con, self.pid, "TL", "Anmelden", ziel="Anmeldung mit Firmen-Konto")
         g = lambda: next(x for x in tore.stand(self.con, self.pid)["tore"] if x["tor"] == "grobplanung")
         self.assertEqual((g()["n"], g()["g"]), (0, 2))
-        planung.bogen_neu(self.con, self.pid, "TL", "Sichern", ziel=f"TH{self.t2} Sicherung")
+        mit_thema.bogen_neu(self.con, self.pid, "TL", "Sichern", ziel=f"TH{self.t2} Sicherung")
         self.assertEqual(g()["n"], 1)
-        planung.bogen_neu(self.con, self.pid, "TL", "Fremd", ziel="TH9999 gibt es nicht")
+        mit_thema.bogen_neu(self.con, self.pid, "TL", "Fremd", ziel="TH9999 gibt es nicht")
         self.assertEqual((g()["n"], g()["g"]), (1, 2))
 
     def test_neues_projekt_freigabe_stoesst_nichts_an(self):
@@ -245,7 +246,7 @@ class Bestand(Grund):
 
     def test_bestand_sperrt_ohne_bestand_startet(self):
         self.frei()
-        planung.bogen_neu(self.con, self.pid, "TL", "Schon da")
+        mit_thema.bogen_neu(self.con, self.pid, "TL", "Schon da")
         with self.assertRaisesRegex(kern.AmwFehler, "1 Meilenstein.*bei Bestand gesperrt.*A2062"):
             grobplan.abschliessen(self.con, self.pid, kern.ENTWICKLER)
         self.assertEqual(self.gestartet, [])
@@ -267,14 +268,14 @@ class Uebernahme(Grund):
     def test_bestand_wird_fassung_0_und_gilt(self):
         from amw import projektweg, projektweg_seite
         self.frei()
-        m1 = planung.bogen_neu(self.con, self.pid, "TL", "Anmelden", ziel=f"TH{self.t1} Anmeldung")
-        planung.bogen_status(self.con, self.pid, "TL", m1, "aktiv")
+        m1 = mit_thema.bogen_neu(self.con, self.pid, "TL", "Anmelden", ziel=f"TH{self.t1} Anmeldung")
+        planung.bogen_status(self.con, self.pid, kern.ENTWICKLER, m1, "aktiv")
         aid = kern.aufgabe_neu(self.con, self.pid, "TL", "Sichern bauen", "CC1")
         with db.schreiben(self.con):
             self.con.execute("UPDATE aufgabe SET bogen_id = ? WHERE id = ?", (m1, aid))
         themen.verweise_setzen(self.con, self.pid, "TL", aid, [self.t2])
-        alt = planung.bogen_neu(self.con, self.pid, "TL", "Früher fertig")
-        weg = planung.bogen_neu(self.con, self.pid, "TL", "Abgebrochen")
+        alt = mit_thema.bogen_neu(self.con, self.pid, "TL", "Früher fertig")
+        weg = mit_thema.bogen_neu(self.con, self.pid, "TL", "Abgebrochen")
         with db.schreiben(self.con):
             self.con.execute("UPDATE bogen SET status = 'fertig' WHERE id = ?", (alt,))
             self.con.execute("UPDATE bogen SET status = 'verworfen' WHERE id = ?", (weg,))
@@ -310,7 +311,7 @@ class Uebernahme(Grund):
         self.frei()
         self.assertIsNone(grobplan.uebernehmen(self.con, self.pid))                               # Gegenprobe: kein Bestand
         self.assertEqual(grobplan.uebernahme_runde(self.con), [])
-        planung.bogen_neu(self.con, self.pid, "TL", "Sichern", ziel=f"TH{self.t2}")
+        mit_thema.bogen_neu(self.con, self.pid, "TL", "Sichern", ziel=f"TH{self.t2}")
         aus = grobplan.uebernahme_runde(self.con)
         self.assertEqual(len(aus), 1)
         r = grobplan.angenommen(self.con, self.pid) or {}
@@ -321,7 +322,7 @@ class Uebernahme(Grund):
     def test_nichts_zu_bauen_ist_keine_luecke(self):
         """A2071 (Lead A2069 (3)): ein Thema mit Vermerk „nichts zu bauen“ steht nicht im Befund „abdeckung“."""
         self.frei()
-        planung.bogen_neu(self.con, self.pid, "TL", "Sichern", ziel=f"TH{self.t2}")
+        mit_thema.bogen_neu(self.con, self.pid, "TL", "Sichern", ziel=f"TH{self.t2}")
         themen.nichts_zu_bauen(self.con, self.pid, "TL", f"TH{self.t1}", "nur Vorgabe, kein Code")
         r = grobplan.uebernehmen(self.con, self.pid) or {}
         self.assertEqual(r["ohne_meilenstein"], [])
@@ -391,7 +392,7 @@ class Annehmen(Grund):
         super().setUp()
         self.frei()
         grobplan.abschliessen(self.con, self.pid, kern.ENTWICKLER)              # A2062 (a): vor jedem Meilenstein – Bestand sperrt
-        self.alt = planung.bogen_neu(self.con, self.pid, "TL", "Bestand")        # danach angelegt: neue Nummern zählen weiter
+        self.alt = mit_thema.bogen_neu(self.con, self.pid, "TL", "Bestand")        # danach angelegt: neue Nummern zählen weiter
         grobplan.entwurf_eintragen(self.con, self.pid, 1, json.dumps(plan(self.t1, self.t2)), modell="opus", usd=1.0, lauf=None)
 
     def test_ja_legt_meilensteine_an_und_gibt_sie_grob_frei(self):

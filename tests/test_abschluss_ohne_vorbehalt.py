@@ -11,6 +11,7 @@ import os
 from unittest import mock
 
 from amw import abschluss, abschlusslage, db, feinplanung, planansicht, planhinweis, planung
+from tests import mit_thema
 from tests import test_a2082_abschlusslage
 from tests.test_a2082_abschlusslage import KEIN_TEST
 
@@ -40,7 +41,7 @@ class Grund(test_a2082_abschlusslage.Grund):
 
     def spaeter(self, angelegt=FRUEH, fein_geplant=True):
         """Ein späterer Meilenstein M2 – fein geplant mit einem Paket (angelegt zu dieser Zeit) oder noch ohne Pakete."""
-        m2 = planung.bogen_neu(self.con, self.pid, "TL", "Ausbau", ziel=f"TH{self.t1} Anmeldung")
+        m2 = mit_thema.bogen_neu(self.con, self.pid, "TL", "Ausbau", ziel=f"TH{self.t1} Anmeldung")
         if not fein_geplant:
             return m2, None
         aid = planung.schritt_setzen(self.con, self.pid, "TL", titel="Weitere Anbieter", bogen_id=m2, agent="CC1")

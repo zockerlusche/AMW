@@ -10,6 +10,7 @@ import unittest
 from unittest import mock
 
 from amw import db, kern, planer, planung, themen
+from tests import mit_thema
 
 ERGEBNIS = {
     "meilensteine": [{"schluessel": "M1", "titel": "Anmelden online", "endet_mit": "vorfuehrung"}],
@@ -103,8 +104,8 @@ class Schema(Grund):
         themen.verweise_setzen(self.con, self.pid, "TL", fremd, [f"TH{anderes}"])
         with db.schreiben(self.con):
             self.con.execute("UPDATE aufgabe SET status = 'fertig', beleg = 'abc1234' WHERE id IN (?, ?)", (gebaut, fremd))
-        fertig = planung.bogen_neu(self.con, self.pid, "TL", "Alt")
-        planung.bogen_status(self.con, self.pid, "TL", fertig, "fertig")
+        fertig = mit_thema.bogen_neu(self.con, self.pid, "TL", "Alt")
+        planung.bogen_status(self.con, self.pid, kern.ENTWICKLER, fertig, "fertig")
         d = copy.deepcopy(ERGEBNIS)
         d["pakete"].append({**ERGEBNIS["pakete"][0], "schluessel": "P3", "titel": "Release-Modus je Projekt"})
         d["pakete"].append({**ERGEBNIS["pakete"][1], "schluessel": "P4", "titel": "Knopf auf der Seite", "art": "oberflaeche", "nach": []})

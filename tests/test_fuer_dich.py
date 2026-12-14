@@ -6,6 +6,7 @@ from unittest import mock
 
 from amw import (abschlusslage, db, feinplanung, fertigquelle, fragentopf, fuer_dich, grobplan, kern, planansicht, planung, projektweg_seite, steuerung,
                  themen, tore, urteil, veroeffentlichung, workbench, zwischenpruefung)
+from tests import mit_thema
 from tests import test_planung
 from tests import test_projektweg_seite as pws
 
@@ -198,7 +199,7 @@ class Plan(Grund):
         self.assertEqual([e["art"] for e in self.sammeln()["eintraege"]], ["plan"])
 
     def test_ein_eintrag_je_meilenstein_erst_mit_plan(self):
-        b = planung.bogen_neu(self.con, self.pid, "TL", "Zusatz")
+        b = mit_thema.bogen_neu(self.con, self.pid, "TL", "Zusatz")
         self.assertEqual([e["titel"] for e in self.art("grob", "plan")], ["Welt sichtbar"])     # noch ohne Pakete: nicht da
         planung.schritt_setzen(self.con, self.pid, "TL", titel="Schritt", bogen_id=b, agent="CC1")
         self.assertEqual((self.art("grob"), sorted(e["titel"] for e in self.art("plan"))), ([], ["Welt sichtbar", "Zusatz"]))   # A2353: Meilenstein und Plan in einem
@@ -255,7 +256,7 @@ class Abnahme(Grund):
         self.assertEqual(self.alle(), [("abnahme", f"M{self.m['nr']}")])
 
     def test_fertig_und_noch_nicht_veroeffentlicht(self):
-        b = planung.bogen_neu(self.con, self.pid, "TL", "Anmelden")
+        b = mit_thema.bogen_neu(self.con, self.pid, "TL", "Anmelden")
         self.setze("bogen", b, status="fertig", fertig_utc=db.jetzt())
         self.assertEqual(self.alle(), [])                                                       # nichts ausgeliefert
         with db.schreiben(self.con):
@@ -289,7 +290,7 @@ class Aufgaben(Grund):
         self.assertEqual(self.alle(), [])
 
     def test_pruefpunkt(self):
-        b = planung.bogen_neu(self.con, self.pid, "TL", "Motor")
+        b = mit_thema.bogen_neu(self.con, self.pid, "TL", "Motor")
         a = planung.schritt_setzen(self.con, self.pid, "TL", titel="Motor", bogen_id=b, agent="CC1", groesse="S", art="mechanisch")
         planung.schritt_setzen(self.con, self.pid, "TL", titel="Ton", bogen_id=b, agent="CC1", groesse="S", art="mechanisch", nach=[a])
         p = zwischenpruefung.einfuegen(self.con, self.pid, MENSCH, a)["paket"]
@@ -313,7 +314,7 @@ class Vorschlag(Grund):
 
 class PlanungWartet(Grund):
     def test_spezifikation(self):
-        b = planung.bogen_neu(self.con, self.pid, "TL", "Anmelden", nr=19)                      # Projektnummer ≠ interne Nummer
+        b = mit_thema.bogen_neu(self.con, self.pid, "TL", "Anmelden", nr=19)                      # Projektnummer ≠ interne Nummer
         test_planung.alter_bestand(self.con, b)
         self.assertEqual(self.alle(), [])                                                       # Entwurf
         with db.schreiben(self.con):

@@ -5,6 +5,7 @@ import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im 
 import unittest
 
 from amw import kern, planung, themen, workbench
+from tests import mit_thema
 from tests.rundgang import Rundgang
 
 
@@ -39,11 +40,11 @@ class Seite(Rundgang):
         self.neu = themen.neu(self.con, self.pid, "TL", "Neues Projekt anlegen", pfleger="CC1")
         themen.pflegen(self.con, self.pid, "CC1", self.neu, "Ein Assistent führt durch das Anlegen.")
         themen.freigeben(self.con, self.pid, kern.ENTWICKLER, self.neu)
-        b = planung.bogen_neu(self.con, self.pid, "TL", "Assistent", ziel="Assistent zum Anlegen", abnahme="Vorführung")
+        b = mit_thema.bogen_neu(self.con, self.pid, "TL", "Assistent", ziel="Assistent zum Anlegen", abnahme="Vorführung")
         aid = planung.schritt_setzen(self.con, self.pid, "TL", titel="Assistent bauen", bogen_id=b, agent="CC1")
         themen.verweise_setzen(self.con, self.pid, "TL", aid, [f"TH{self.neu}"])            # echter Verweis: ein Paket zum Thema
         self.m = self.con.execute("SELECT nr FROM bogen WHERE id = ?", (b,)).fetchone()[0]
-        planung.bogen_neu(self.con, self.pid, "TL", "Umbau", ziel=f"Umbau parallel zu TH{self.geaendert}", abnahme="Vorführung")   # nennt nur
+        mit_thema.bogen_neu(self.con, self.pid, "TL", "Umbau", ziel=f"Umbau parallel zu TH{self.geaendert}", abnahme="Vorführung")   # nennt nur
 
     def zeile(self, tid):
         return f"document.querySelector('.th-zeile[data-th=\"{tid}\"]')"

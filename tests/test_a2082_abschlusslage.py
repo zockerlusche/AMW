@@ -8,6 +8,7 @@ import unittest
 from unittest import mock
 
 from amw import abschluss, abschlusslage, aktionen, cli, db, feinplanung, kern, planansicht, planautomatik, planung, projektweg_seite
+from tests import mit_thema
 from tests import test_a2029_abschluss, test_a2031_feinplanung, test_projektweg_seite
 from tests.rundgang import Rundgang
 
@@ -303,9 +304,9 @@ class Feinplanung(test_a2031_feinplanung.Grund):
     def test_neben_einem_normalen_zaehlt_nur_der_normale(self):
         self.grob_alle()
         feinplanung.plan_starten(self.con, self.pid, kern.ENTWICKLER, self.m1)
-        wartung = planung.bogen_neu(self.con, self.pid, "TL", "Wartung", abnahme="Laufend")
+        wartung = mit_thema.bogen_neu(self.con, self.pid, "TL", "Wartung", abnahme="Laufend")
         self.paket("Fehler", wartung, agent="CC1")
-        planung.bogen_status(self.con, self.pid, "TL", wartung, "aktiv")
+        planung.bogen_status(self.con, self.pid, kern.ENTWICKLER, wartung, "aktiv")
         self.status(self.a1, "fertig")
         self.status(self.a2, "fertig")
         self.assertIsNone(feinplanung.anlass(self.con, self.pid))

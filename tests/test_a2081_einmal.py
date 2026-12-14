@@ -11,6 +11,7 @@ import urllib.request
 from unittest import mock
 
 from amw import abgleich, aufwand, db, einmal, empfehlung, kern, planung, projektweg_seite, reihenfolge, themen, workbench
+from tests import mit_thema
 from tests.rundgang import freier_port
 
 
@@ -40,8 +41,8 @@ class Grund(unittest.TestCase):
     def bestand(self):
         """Zwei Agenten mit je sechs fertigen und zwei offenen Aufgaben in einem Meilenstein, Themen-Verweise, Kosten der Sitzungen."""
         self.t = [themen.neu(self.con, self.pid, "TL", n, pfleger="CC1") for n in ("Anmeldung", "Sicherung", "Anzeige")]
-        self.m = planung.bogen_neu(self.con, self.pid, "TL", "Bauen", ziel=f"TH{self.t[0]}")
-        planung.bogen_status(self.con, self.pid, "TL", self.m, "aktiv")
+        self.m = mit_thema.bogen_neu(self.con, self.pid, "TL", "Bauen", ziel=f"TH{self.t[0]}")
+        planung.bogen_status(self.con, self.pid, kern.ENTWICKLER, self.m, "aktiv")
         self.ids = []
         for k in ("CC1", "CC2"):
             for i in range(8):

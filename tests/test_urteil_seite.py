@@ -3,6 +3,7 @@ der Meilenstein zeigt seine Themen und löst Verweise in Ziel und Abnahme auf; k
 Rundgang PC/Handy hell/dunkel (Bilder über AMW_RUNDGANG_BILDER)."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 from amw import db, fertigquelle, kern, planung, themen, urteil
+from tests import mit_thema
 from tests.rundgang import Rundgang
 
 
@@ -12,7 +13,7 @@ class UrteilSeite(Rundgang):
         self.tid = themen.neu(self.con, self.pid, "TL", "Marktlage", pfleger="CC1")
         themen.pflegen(self.con, self.pid, "CC1", self.tid, "Wer baut so etwas schon?")
         themen.freigeben(self.con, self.pid, kern.ENTWICKLER, self.tid)
-        self.b = planung.bogen_neu(self.con, self.pid, "TL", "Konzept AMW 2.0", ziel=f"Konzept steht (TH{self.tid})",
+        self.b = mit_thema.bogen_neu(self.con, self.pid, "TL", "Konzept AMW 2.0", ziel=f"Konzept steht (TH{self.tid})",
                                    abnahme=f"TH{self.tid} freigegeben")
         with db.schreiben(self.con):
             self.con.execute("UPDATE bogen SET status = 'aktiv' WHERE id = ?", (self.b,))
