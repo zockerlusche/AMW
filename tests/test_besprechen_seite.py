@@ -144,6 +144,18 @@ class Seite(Rundgang):
         self.tab.js(f"pwOeffne({{ art: 'bogen', id: {bid} }})")
         self.warten(f"document.querySelector('#pjw-fenster .pjw-bespr[data-stueck=\"M{bid}\"] textarea')")
 
+    def test_arbeitsgang_ohne_altes_feld(self):
+        """TL #49414 (TH200 A16, KR28): im Seitenfenster des Arbeitsgangs nur Besprechen – „Ergänzen oder ändern“ ist weg."""
+        bid = self.con.execute("SELECT id FROM bogen WHERE titel LIKE '%(geplant)'").fetchone()[0]
+        with db.schreiben(self.con):
+            aid = db.einfuegen(self.con, "aufgabe", projekt_id=self.pid, titel="Knopf", angelegt_von="TL", angelegt_utc=db.jetzt(),
+                               bogen_id=bid, status="wartet", agent="CC1")
+        self.konzept()
+        self.tab.js(f"pwOeffne({{ art: 'paket', id: {aid} }})")
+        self.warten(f"document.querySelector('#pjw-fenster .pjw-bespr[data-stueck=\"A{aid}\"] textarea')")
+        self.assertFalse(self.tab.js("!!document.getElementById('pjw-erg')"))
+        self.assertNotIn("Ergänzen oder ändern", self.tab.js("document.getElementById('pjw-fenster').innerText"))
+
     def test_bilder(self):
         self.vorschlag = {"aktion": "thema_fassung", "text": "Text.\n\n" + ZUSATZ}
         besprechen.beitrag(self.con, self.pid, "TH", self.t["dich"], "Es fehlt eine Obergrenze je Projekt.")
@@ -166,6 +178,18 @@ class Quelle(unittest.TestCase):
             js = f.read()
         paket = js.split('w.art === "paket"')[1].split("else if (w.art")[0]
         self.assertIn('bspFeld("A", p.id)', paket)
+
+    def test_altes_hinweisfeld_weg(self):
+        """TL #49414: das Feld „Ergänzen oder ändern“ im Seitenfenster samt seinen Texten ist entfernt (KR28).
+        pjw_als_hinweis, pjw_ergaenzen_ph und pjw_ok_hinweis bleiben: „Bearbeiten“ im Grobplan-Fenster (A2936) nutzt sie."""
+        with open(os.path.join(WURZEL, "amw", "workbench", "skript", "08-wissen.js"), encoding="utf-8") as f:
+            js = f.read()
+        self.assertNotIn("pjw-erg", js)
+        for sp in ("de", "en"):
+            with open(os.path.join(WURZEL, "amw", "workbench", "texte", f"{sp}.json"), encoding="utf-8") as f:
+                texte = f.read()
+            for k in ("pjw_ergaenzen", "pjw_mit_hinweis"):
+                self.assertNotIn(f'"{k}"', texte, (sp, k))
 
     def test_altes_formular_weg(self):
         with open(os.path.join(WURZEL, "amw", "workbench", "skript", "24-schritt-konzept.js"), encoding="utf-8") as f:

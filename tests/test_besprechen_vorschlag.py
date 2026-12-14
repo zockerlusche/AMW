@@ -6,6 +6,7 @@ Funktion, die es schon gibt: Thema → neue Fassung, Meilenstein → Hinweis an 
 Arbeitsgang → ein neues Paket als Nachtrag, ohne Stück → neues Thema. Kosten wie beim Begleiter: je Stück höchstens
 SITZUNG_GRENZE_USD, danach startet kein Aufruf mehr."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
+import os
 import re
 import unittest
 from unittest import mock
@@ -52,6 +53,7 @@ class Werkzeug(unittest.TestCase):
     def test_nur_was_zum_stueck_passt(self):
         for art, gut, schlecht in (("TH", "thema_fassung", "nachtrag"), ("M", "nacharbeit", "thema_fassung"),
                                    ("M", "feinplan_hinweis", "thema_neu"), ("A", "nachtrag", "nacharbeit"),
+                                   ("A", "feinplan_hinweis", "thema_fassung"),            # TL #49414: statt des alten Hinweisfelds
                                    (besprechen.NEU, "thema_neu", "thema_fassung")):
             w = self.w(art)
             r = w.vorschlagen(schlecht, text="x", titel="x", hinweis="x")
@@ -227,6 +229,21 @@ class JaSo(Basis):
         with mock.patch.object(abschluss, "nacharbeit", return_value={}) as f:
             besprechen.ja(self.con, self.pid, "M", self.m, i)
         f.assert_called_once_with(self.con, self.pid, kern.ENTWICKLER, self.m, "Beleg fehlt")
+
+    def test_arbeitsgang_hinweis_an_den_feinplaner(self):
+        """TL #49414 (TH200 A16): am Arbeitsgang plant „Ja, so“ den Meilenstein des Pakets mit „A<n>: …“ neu – wie das alte Feld."""
+        from amw import feinplanung
+        i = self.vorschlag("A", self.a, {"aktion": "feinplan_hinweis", "hinweis": "Knopf vor der Liste"})
+        with mock.patch.object(feinplanung, "neu_planen", return_value={}) as f:
+            k = besprechen.ja(self.con, self.pid, "A", self.a, i)
+        f.assert_called_once_with(self.con, self.pid, kern.ENTWICKLER, self.m, f"A{self.a}: Knopf vor der Liste")
+        self.assertEqual(k["verlauf"][i]["vorschlag"]["status"], "ja")
+
+    def test_vorlage_nennt_den_hinweis_am_arbeitsgang(self):
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "amw", "vorlagen", "projektassistent.md"),
+                  encoding="utf-8") as f:
+            zeile = next(z for z in f if z.startswith("- **Arbeitsgang**"))
+        self.assertIn("`feinplan_hinweis`", zeile)
 
     def test_arbeitsgang_neues_paket_als_nachtrag(self):
         vorher = self.con.execute("SELECT COUNT(*) FROM aufgabe").fetchone()[0]
