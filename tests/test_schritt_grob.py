@@ -115,6 +115,28 @@ class Daten(grob_test.Grund):
         with self.assertRaisesRegex(aktionen.Ungueltig, "keine offene Änderung"):
             aktionen.ausfuehren(self.con, self.pid, "/api/projektweg/thema-uebernehmen", {"thema": self.t2, "fassung": 2})
 
+    def test_nein_aendert_nichts(self):
+        """A3005 (TH200 D): „Nein“ an der Karte eines geänderten Themas – schreibt thema_aenderung_wahl mit wahl=nein, stößt keinen
+        Feinplaner an, und die Zeile fällt aus Schritt 2."""
+        self.frei()
+        self.eintragen(1, plan(self.t1, self.t2))
+        grobplan.annehmen(self.con, self.pid, kern.ENTWICKLER, 1)
+        bid = self.con.execute("SELECT id FROM bogen WHERE projekt_id = ? AND titel = 'Sichern'", (self.pid,)).fetchone()[0]
+        verknuepfung.meilenstein_verknuepfen(self.con, bid, self.t2, "TL")
+        themen.pflegen(self.con, self.pid, "CC1", self.t2, "Jede Nacht eine Sicherung, dazu jede Woche eine Rücksicherung.")
+        themen.freigeben(self.con, self.pid, kern.ENTWICKLER, self.t2)
+        self.assertEqual([z["id"] for z in schritt_grob.daten(self.con, self.pid)["themen"]], [self.t2])
+        with mock.patch.object(feinplanung, "anstossen") as an:
+            r = aktionen.ausfuehren(self.con, self.pid, "/api/projektweg/thema-nein", {"thema": self.t2, "fassung": 2})   # „Nein“
+        self.assertEqual((r["thema"], r["fassung"], r["wahl"], r["neu_geplant"], r["nacharbeit"]), (self.t2, 2, "nein", [], []))
+        an.assert_not_called()                                                               # kein Feinplaner
+        (e,) = self.con.execute("SELECT von, text FROM plan_ereignis WHERE projekt_id = ? AND art = 'thema_aenderung_wahl'",
+                                (self.pid,)).fetchall()
+        self.assertEqual((e["von"], json.loads(e["text"])["wahl"]), (kern.ENTWICKLER, "nein"))
+        self.assertEqual(schritt_grob.daten(self.con, self.pid)["themen"], [])               # die Zeile ist weg
+        with self.assertRaisesRegex(aktionen.Ungueltig, "keine offene Änderung"):
+            aktionen.ausfuehren(self.con, self.pid, "/api/projektweg/thema-nein", {"thema": self.t2, "fassung": 2})
+
     def test_unten_zurueckgestellt_und_verworfen(self):
         self.frei()
         self.eintragen(1, plan(self.t1, self.t2))
@@ -293,6 +315,35 @@ class Seite(Rundgang):
         self.warten("document.querySelector('.rueckfrage-hg') && document.querySelector('.rueckfrage-hg').innerText.includes('1 gemerkter Hinweis')")
         self.rueckfrage("und M1 kleiner")
         self.assertTrue(self.hinweis_da(None, "M1 kleiner"))
+
+    def test_nein_an_zeile_und_seitenfenster(self):
+        """A3005 (TH200 D): ein geändertes Thema hat an der Zeile und im Seitenfenster „Übernehmen“ und „Nein“; „Nein“ schreibt
+        wahl=nein, kein Feinplaner, und die Zeile fällt aus Schritt 2."""
+        grobplan.annehmen(self.con, self.pid, kern.ENTWICKLER, 1)
+        tid, name = self.con.execute("SELECT id, name FROM thema WHERE projekt_id = ? ORDER BY id LIMIT 1", (self.pid,)).fetchone()
+        bid = self.con.execute("SELECT id FROM bogen WHERE projekt_id = ? ORDER BY id LIMIT 1", (self.pid,)).fetchone()[0]
+        verknuepfung.meilenstein_verknuepfen(self.con, bid, tid, "TL")
+        themen.pflegen(self.con, self.pid, "CC1", tid, "Neue Fassung: dazu ein Knopf zum Zurücksetzen.")
+        themen.freigeben(self.con, self.pid, kern.ENTWICKLER, tid)
+        an = mock.patch.object(feinplanung, "anstossen")
+        angestossen = an.start()
+        self.addCleanup(an.stop)
+        zeile = f"document.querySelector('.sg-thema.geaendert[data-th=\"{tid}\"]')"
+        self.groesse("pc")
+        self.oeffnen("projektweg", "document.querySelector('.pjw-kachel[data-schritt=grob]')")
+        self.tab.js("document.querySelector('.pjw-kachel[data-schritt=grob]').click(); true")
+        self.warten(zeile)
+        self.assertEqual(self.tab.js(f"[...{zeile}.querySelectorAll('button')].map(b => b.textContent)"), ["Übernehmen", "Nein"])
+        self.tab.js(f"{zeile}.click(); true")                                                # Seitenfenster des Themas
+        self.warten(f"{FENSTER} && {FENSTER}.innerText.includes({json.dumps(name)})")
+        knoepfe = self.tab.js(f"[...{FENSTER}.querySelectorAll('button')].map(b => b.textContent.trim())")
+        self.assertIn("Übernehmen", knoepfe)
+        self.assertIn("Nein", knoepfe)
+        self.tab.js(f"{zeile}.querySelector('.sg-nein').click(); true")                      # „Nein“ an der Zeile
+        self.warten(f"!{zeile}")
+        (e,) = self.con.execute("SELECT text FROM plan_ereignis WHERE projekt_id = ? AND art = 'thema_aenderung_wahl'", (self.pid,)).fetchall()
+        self.assertEqual(json.loads(e["text"])["wahl"], "nein")
+        angestossen.assert_not_called()
 
     def test_rundgang(self):
         for g in ("pc", "handy"):
