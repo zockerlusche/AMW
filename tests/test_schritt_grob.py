@@ -316,15 +316,20 @@ class Seite(Rundgang):
         self.rueckfrage("und M1 kleiner")
         self.assertTrue(self.hinweis_da(None, "M1 kleiner"))
 
-    def test_nein_an_zeile_und_seitenfenster(self):
-        """A3005 (TH200 D): ein geändertes Thema hat an der Zeile und im Seitenfenster „Übernehmen“ und „Nein“; „Nein“ schreibt
-        wahl=nein, kein Feinplaner, und die Zeile fällt aus Schritt 2."""
+    def geaendert(self):
+        """Grobplan angenommen, das erste Thema mit einem Meilenstein verknüpft und in neuer Fassung freigegeben – (id, name)."""
         grobplan.annehmen(self.con, self.pid, kern.ENTWICKLER, 1)
         tid, name = self.con.execute("SELECT id, name FROM thema WHERE projekt_id = ? ORDER BY id LIMIT 1", (self.pid,)).fetchone()
         bid = self.con.execute("SELECT id FROM bogen WHERE projekt_id = ? ORDER BY id LIMIT 1", (self.pid,)).fetchone()[0]
         verknuepfung.meilenstein_verknuepfen(self.con, bid, tid, "TL")
         themen.pflegen(self.con, self.pid, "CC1", tid, "Neue Fassung: dazu ein Knopf zum Zurücksetzen.")
         themen.freigeben(self.con, self.pid, kern.ENTWICKLER, tid)
+        return tid, name
+
+    def test_nein_an_zeile_und_seitenfenster(self):
+        """A3005 (TH200 D): ein geändertes Thema hat an der Zeile und im Seitenfenster „Übernehmen“ und „Nein“; „Nein“ schreibt
+        wahl=nein, kein Feinplaner, und die Zeile fällt aus Schritt 2."""
+        tid, name = self.geaendert()
         an = mock.patch.object(feinplanung, "anstossen")
         angestossen = an.start()
         self.addCleanup(an.stop)
@@ -344,6 +349,20 @@ class Seite(Rundgang):
         (e,) = self.con.execute("SELECT text FROM plan_ereignis WHERE projekt_id = ? AND art = 'thema_aenderung_wahl'", (self.pid,)).fetchall()
         self.assertEqual(json.loads(e["text"])["wahl"], "nein")
         angestossen.assert_not_called()
+
+    def test_nein_bilder(self):
+        """A3005: Bilder PC/Handy hell/dunkel – die Zeile des geänderten Themas mit „Übernehmen“ und „Nein“, dazu das Seitenfenster."""
+        tid, _ = self.geaendert()
+        zeile = f"document.querySelector('.sg-thema.geaendert[data-th=\"{tid}\"] .sg-nein')"
+        grob = "document.querySelector('.pjw-kachel[data-schritt=grob]')"
+        for g in ("pc", "handy"):
+            for th in ("hell", "dunkel"):
+                self.assertEqual(self.besuchen("projektweg", "a3005-nein", bereit=grob, tun=f"{grob}.click(); true", danach=zeile, g=g, t=th),
+                                 [], f"{g} {th}")
+                self.assertEqual(self.besuchen("projektweg", "a3005-nein-fenster", bereit=grob,
+                                               tun=f"{grob}.click(); pwOeffne({{art: 'sgthema', id: {tid}}}); true",
+                                               danach=f"{FENSTER} && [...{FENSTER}.querySelectorAll('button')].some(b => b.textContent.trim() === 'Nein')",
+                                               g=g, t=th), [], f"Fenster {g} {th}")
 
     def test_rundgang(self):
         for g in ("pc", "handy"):
