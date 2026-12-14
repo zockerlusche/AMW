@@ -391,7 +391,7 @@
   "re_dauer_eintrag": "{name} {n} GB since {x}",
   "re_dauerlaeufe": "Continuous runs: {x}.",
   "re_l_laeuft": "running since {x}",
-  "re_l_platz": "place {p} · waiting since {x}",
+  "re_platz": "place {p} · waiting since {x}",
   "re_l_wartet": "waiting since {x}",
   "re_l_grund": "waiting because: {x}",
   "re_vorziehen": "Move up",

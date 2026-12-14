@@ -474,7 +474,7 @@ function rechnerFeld(r, feld) {
   const sl = r.schlange || [];
   if (sl.length) f.querySelector(".zeile")?.replaceWith(el("div", { class: "re-schlange", id: "re-schlange" }, sl.map(x => {
     const laeuft = x.status === "laeuft";
-    const stand = laeuft ? t("re_l_laeuft", { x: zeit(x.seit_utc) }) : x.platz ? t("re_l_platz", { p: x.platz, x: zeit(x.seit_utc) }) : t("re_l_wartet", { x: zeit(x.seit_utc) });
+    const stand = laeuft ? t("re_l_laeuft", { x: zeit(x.seit_utc) }) : x.platz ? t("re_platz", { p: x.platz, x: zeit(x.seit_utc) }) : t("re_l_wartet", { x: zeit(x.seit_utc) });
     return el("div", { class: "re-l" + (laeuft ? " laeuft" : ""), "data-lauf": x.id },
       el("div", { class: "re-l-kopf" }, el("b", {}, `L${x.id}`), [x.projekt, x.agent, stand].filter(Boolean).join(" · ")),
       el("div", { class: "re-l-text" }, x.text || ""),

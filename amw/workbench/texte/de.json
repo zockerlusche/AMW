@@ -391,7 +391,7 @@
   "re_dauer_eintrag": "{name} {n} GB seit {x}",
   "re_dauerlaeufe": "Dauerläufe: {x}.",
   "re_l_laeuft": "läuft seit {x}",
-  "re_l_platz": "Platz {p} · wartet seit {x}",
+  "re_platz": "Platz {p} · wartet seit {x}",
   "re_l_wartet": "wartet seit {x}",
   "re_l_grund": "wartet, weil: {x}",
   "re_vorziehen": "Vorziehen",
