@@ -150,6 +150,25 @@ class Seite(Rundgang):
             self.js("document.querySelector('#inhalt .alf-zone.ohne button').click(); true")
             self.warten("document.querySelector('#inhalt .alf-ohne .alf-chip').offsetParent === null")
 
+    def test_gruppe_am_ende_nicht_verdeckt(self):
+        """P2090: am Handy steht der Knopf der Gruppe ganz unten rechts – ganz nach unten gescrollt verdeckt ihn der runde Knopf
+        des Begleiters nicht (die Seite lässt darunter Platz). Mit vielen Zeilen, damit die Seite scrollt wie im Bestand."""
+        lang = dict(ABLAUF, offen=ABLAUF["offen"] + [[{"aid": 100 + i, "titel": f"Paket {i}", "agent": "CC1", "meilenstein": 31,
+                                                        "start_utc": "2026-12-12T12:00:00Z", "ende_utc": "2026-12-12T13:00:00Z",
+                                                        "zustand": "geplant"}] for i in range(12)])
+        self.ablauf_mit(lang, "handy")
+        self.assertGreater(self.js("Math.max(...[document.scrollingElement, document.querySelector('main')]"
+                                   ".map(s => s ? s.scrollHeight - s.clientHeight : 0))"), 300)            # die Seite scrollt
+        self.assertTrue(self.js("(() => { const i = document.querySelector('#bg-icon');"               # fest positioniert:
+                                " return !!i && getComputedStyle(i).display !== 'none' && i.getClientRects().length > 0; })()"))   # offsetParent ist null
+        self.js("document.querySelector('#inhalt .alf-zone.ohne button').scrollIntoView({block: 'end'});"
+                " for (const s of [document.scrollingElement, ...document.querySelectorAll('main, #inhalt')]) s.scrollTop = s.scrollHeight; true")
+        self.stabil("document.querySelector('#inhalt .alf-zone.ohne button')")
+        lage = self.js("(() => { const r = e => { const b = document.querySelector(e).getBoundingClientRect();"
+                       " return [b.left, b.top, b.right, b.bottom]; }; return [r('#inhalt .alf-zone.ohne button'), r('#bg-icon')]; })()")
+        k, i = lage                                    # nicht nur die Mitte: L9352 – Mitte frei, rechte Hälfte unter dem Icon
+        self.assertFalse(k[0] < i[2] and i[0] < k[2] and k[1] < i[3] and i[1] < k[3], f"„aufklappen“ {k} unter dem Begleiter-Knopf {i}")
+
     def test_feld_nach_agent_lesbar(self):
         self.ablauf_mit(ABLAUF)
         for t in ("hell", "dunkel"):
