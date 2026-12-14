@@ -2,7 +2,7 @@
 (a) Eine vorgelegte Spezifikation steht als Knopf an der Zeile ihres Meilensteins in der Feinplanung (auch zugeklappt), ein vorgelegter
     Plan einer Aufgabe öffnet über „Entscheiden“ seine Freigabe – beides nur, wenn der Mensch dran ist, und beides zählt in die Zahl am
     Menüpunkt (dieselbe Quelle). „Für dich“, die Freigaben unter Fragen und der Push springen in den Projektweg.
-(b) „Neuer Meilenstein“ steht im Schritt Grobplanung.
+(b) „Neuer Meilenstein“ stand im Schritt Grobplanung – A2936 (TH200 Schritt 2) nimmt ihn dort weg, der Befehlsweg bleibt.
 Auf #planung fallen das Freigabe-Band und der Knopf „Neuer Meilenstein“ weg; die Seite bleibt für die Zeitleiste (F5614=A).
 Bilder PC/Handy hell/dunkel über AMW_RUNDGANG_BILDER."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
@@ -141,24 +141,11 @@ class Plan(Grund):
 
 
 class NeuerMeilenstein(Grund):
-    def test_im_schritt_grobplanung(self):
+    def test_nicht_im_schritt_grobplanung(self):
+        """A2936 (TH200 Schritt 2, Marcel 13.12.: „Nicht: … „Neuer Meilenstein“ …“, TL #49120): Schritt 2 hat den Knopf nicht mehr;
+        der Befehlsweg (amw bogen neu) bleibt."""
         self.schritt("grob")
-        knopf = "document.querySelector('.pjw-ast[data-schritt=grob] button[data-h=ms-neu]')"
-        self.assertEqual(self.tab.js(f"{knopf}.textContent"), "Neuer Meilenstein")
-        self.tab.js(f"{knopf}.click()")
-        self.warten("document.querySelector('.dialog-hg input')", 10)
-        self.tab.js("const i = document.querySelector('.dialog-hg input'); i.value = 'Futter fällt'; i.dispatchEvent(new Event('input'))")
-        self.tab.js("document.querySelector('.dialog-hg button.haupt').click()")
-        self.warten("!document.querySelector('.dialog-hg')", 15)
-        self.assertEqual(self.con.execute("SELECT count(*) FROM bogen WHERE projekt_id = ? AND titel = 'Futter fällt'", (self.pid,)).fetchone()[0], 1)
-        self.assertEqual(self.tab.js("zustand.sicht"), "projektweg")
-
-    def test_bilder(self):
-        for g, t in (("pc", "hell"), ("handy", "dunkel")):
-            self.assertEqual(self.besuchen("projektweg", "a2863-neuer-meilenstein", bereit="document.querySelector('.pjw-schritt')",
-                                           tun="zustand.pwSicht = PW_SCHRITTE.indexOf('grob'); zustand.pwOffen = true; pwStand = null; zeige('projektweg', true)",
-                                           danach="(e => !!e && (e.scrollIntoView({ block: 'center' }), true))(document.querySelector('button[data-h=ms-neu]'))",
-                                           g=g, t=t), [], f"{g} {t}")
+        self.assertFalse(self.tab.js("!!document.querySelector('button[data-h=ms-neu]')"))
 
 
 class AlteSeite(Grund):

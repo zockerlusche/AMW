@@ -62,16 +62,12 @@ class Durchsichtig(Seite):
         self.assertEqual(self.tab.js("document.querySelectorAll('.pjw-ast[data-schritt=konzept] .pjw-zeile').length"),
                          self.con.execute("SELECT count(*) FROM thema WHERE projekt_id = ?", (self.pid,)).fetchone()[0])
 
-    def test_grob_alle_meilensteine_mit_stand(self):
+    def test_grob_zaehlt_alle_meilensteine_mit_stand(self):
+        """A2936 (TH200 E9): nach dem Anlegen zeigt die Grobplanung nur das Delta – die Zahl im Kopf zählt weiter alle (auch den alten,
+        fertigen); die ganze Liste steht in der Feinplanung (test_fein_zahl_statt_strich_und_alle_meilensteine)."""
         self.schritt("grob")
-        nrs = self.tab.js("[...document.querySelectorAll('.pjw-ms-alle .pjw-zeile .pjw-nr')].map(e => e.textContent)")
-        self.assertEqual(sorted(nrs), ["M1", "M2", "M3", "M9"])
         self.assertIn("4 Meilensteine · 1 fertig", self.zeile("grob"))
-        m9 = "document.querySelector('.pjw-ms-alle .pjw-zeile[data-bogen=\"%d\"]')" % self.alt
-        self.assertIn("fertig", self.tab.js(f"{m9}.innerText"))
-        self.tab.js(f"{m9}.click()")                                                       # Klick → Seitenfenster
-        self.warten("document.querySelector('#pjw-fenster .pjw-fenster')")
-        self.assertIn("Alter Meilenstein", self.tab.js("document.querySelector('#pjw-fenster').innerText"))
+        self.assertEqual(self.tab.js("document.querySelectorAll('.pjw-ast[data-schritt=grob] .pjw-ms-alle .pjw-zeile').length"), 0)
 
     def test_fein_zahl_statt_strich_und_alle_meilensteine(self):
         self.schritt("fein")
@@ -79,6 +75,9 @@ class Durchsichtig(Seite):
         rest = self.tab.js("[...document.querySelectorAll('.pjw-fein-alle .pjw-zeile')].map(e => e.innerText.replace(/\\s+/g, ' '))")
         self.assertTrue(any(r.startswith("M1 ") and "5 Pakete" in r for r in rest), rest)
         self.assertTrue(any(r.startswith("M9 ") for r in rest), rest)                       # nichts rutscht heraus
+        self.tab.js("[...document.querySelectorAll('.pjw-fein-alle .pjw-zeile')].find(e => e.innerText.replace(/\s+/g, ' ').startsWith('M9 ')).click()")   # Klick → Seitenfenster
+        self.warten("document.querySelector('#pjw-fenster .pjw-fenster')")
+        self.assertIn("Alter Meilenstein", self.tab.js("document.querySelector('#pjw-fenster').innerText"))
 
     # --- (2)+(3) Abschluss --------------------------------------------------------------------------
 

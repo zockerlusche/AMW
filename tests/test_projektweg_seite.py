@@ -577,10 +577,12 @@ class Seite(Rundgang):
         self.assertEqual(namen[:3], ["Ziel", "Fertig, wenn", "Themen"])                   # A2072 (CCamwTL #32485): nicht „Ziel und …“
         self.tab.js("[...document.querySelectorAll('#pjw-fenster button')].find(b => b.textContent === 'Bearbeiten').click()")
         self.warten("document.querySelector('.rueckfrage-hg input')")
-        self.tab.js("document.querySelector('.rueckfrage-hg input').value = 'M2 mit zwei Bewohnern';"
+        self.tab.js("{ const i = document.querySelector('.rueckfrage-hg input'); i.value = 'M2 mit zwei Bewohnern';"
+                    " i.dispatchEvent(new Event('input')); }"                      # wie Tippen: erst dann ist der Knopf frei
                     " document.querySelector('.rueckfrage-hg .knopf.haupt').click(); true")
         self.warten(f"!{FENSTER}")
         self.assertEqual([(h["bezug"], h["text"]) for h in planhinweis.offene(self.con, self.pid, "grob")], [("M2", "M2 mit zwei Bewohnern")])
+        self.stabil("!document.querySelector('main[aria-hidden]')", ruhe=1)              # das Neuzeichnen nach dem Hinweis ist durch
         self.tab.js("document.querySelector('.sg-thema[data-th]').click()")
         self.warten(FENSTER)
         self.esc()

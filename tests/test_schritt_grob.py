@@ -234,7 +234,8 @@ class Seite(Rundgang):
 
     def rueckfrage(self, text):
         self.warten("document.querySelector('.rueckfrage-hg input')")
-        self.tab.js(f"document.querySelector('.rueckfrage-hg input').value = {json.dumps(text)};"
+        self.tab.js(f"{{ const i = document.querySelector('.rueckfrage-hg input'); i.value = {json.dumps(text)};"
+                    " i.dispatchEvent(new Event('input')); }"                      # wie Tippen: erst dann ist „Als Hinweis“ frei
                     " document.querySelector('.rueckfrage-hg .knopf.haupt').click(); true")
 
     def hinweis_da(self, bezug, wort):
@@ -284,7 +285,7 @@ class Seite(Rundgang):
                     " [...document.querySelectorAll('#pjw-fenster .pjw-sf-menue button')].find(b => b.textContent.startsWith('Früher')).click(); true")
         self.rueckfrage("M3 vor M2, sonst fehlt der Speicher")
         self.assertTrue(self.hinweis_da("M3", "vor M2"))
-        self.warten(f"!{FENSTER} && {ANLEGEN}")
+        self.warten(f"!{FENSTER} && {ANLEGEN} && zustand.pwDaten.grob_schritt.vorschlag.hinweise.length === 1")   # neu geladen
         self.tab.js("document.querySelector('.pjw-ast-leiste .sg-ueberarbeiten').click(); true")
         self.warten("document.querySelector('.rueckfrage-hg') && document.querySelector('.rueckfrage-hg').innerText.includes('1 gemerkter Hinweis')")
         self.rueckfrage("und M1 kleiner")
