@@ -115,6 +115,45 @@ class OhneThemen(Basis):
         self.assertIsNone(self.con.execute("SELECT 1 FROM thema WHERE projekt_id = ?", (pid,)).fetchone())
 
 
+class Querschnitt(Basis):
+    """P2100 (TL #49558): das Auffang-Thema ist ein Querschnitt-Thema (TH200 B5/D5) – eigener Status „quer“ an einer Stelle
+    (themen._status): zählt nicht im Tor Konzept, wartet nie auf dich, geht nicht in den Grobplan, ist keine Lücke."""
+
+    def setUp(self):
+        super().setUp()
+        self.quer = bezug_erben.auffang(self.con, self.pid)
+        self.t = self.con.execute("SELECT * FROM thema WHERE id = ?", (self.quer,)).fetchone()
+
+    def test_status_quer_ohne_handlungen(self):
+        s = themen.status(self.con, self.t)
+        self.assertEqual((s["status"], s["text"], s["markiert"], s["freigegeben"]), ("quer", "gilt für alle", False, None))
+        self.assertEqual(themen.handlungen(s), ())
+        with self.assertRaises(kern.AmwFehler):                    # kein Freigabe-Weg
+            themen.freigeben(self.con, self.pid, kern.ENTWICKLER, self.quer)
+
+    def test_auch_mit_text_nie_wartet_auf_dich(self):
+        themen.pflegen(self.con, self.pid, "TL", self.quer, "Was keinem fachlichen Thema gehört.")
+        self.assertEqual(themen.status(self.con, self.con.execute("SELECT * FROM thema WHERE id = ?", (self.quer,)).fetchone())["status"], "quer")
+        self.assertNotIn(self.quer, [x["id"] for x in themen.fuer_dich(self.con, self.pid)])
+
+    def test_tor_konzept_schliesst_mit_auffang_thema(self):
+        aus = themen.tor(self.con, self.pid)                       # Anmeldung (Grund) ist freigegeben – das Auffang-Thema zählt nicht
+        self.assertTrue(aus["konzept_zu"], aus)
+        self.assertEqual((aus["n"], aus["g"]), (1, 1))
+
+    def test_schritt_konzept_ruhige_zeile_zaehlt_nicht(self):
+        from amw import schritt_konzept
+        liste = schritt_konzept.themen_liste(self.con, self.pid)
+        x = next(x for x in liste if x["id"] == self.quer)
+        self.assertEqual((x["k"], x["gruppe"], x["freigeben"], x["handlungen"]), ("quer", None, False, []))
+        self.assertEqual(schritt_konzept.zaehler(liste), {"themen": 1, "frei": 1, "anpassen": 0})   # nur Anmeldung
+
+    def test_nicht_im_grobplan_und_keine_luecke(self):
+        from amw import grobplan
+        self.assertEqual(list(grobplan.themen_frei(self.con, self.pid)), [self.tid])
+        self.assertNotIn(self.quer, [t["id"] for t in themen.luecken(self.con, self.pid)["thema_ohne_paket"]])
+
+
 class Weg(Basis):
     def test_ohne_thema_grund_und_schreibweg_sind_weg(self):
         self.assertFalse(hasattr(themen, "ohne_thema_vermerken"))
