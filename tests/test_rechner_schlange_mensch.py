@@ -89,7 +89,7 @@ class Seite(Rundgang):
         kern.agent_neu(self.con, self.fremd, "CCsw1")
         self.l1 = betrieb.lauf_start(self.con, self.pid, "CC1", "A12: Seitentests Leitstand", warten=True, speicher_frei=32.0)
         self.l2 = betrieb.lauf_start(self.con, self.fremd, "CCsw1", "A3000: Suite mit Fenster", warten=True, speicher_frei=32.0, schirm=True)
-        self.l3 = betrieb.lauf_start(self.con, self.pid, "CC1", "A12: Bilder", warten=True, speicher_frei=32.0)
+        self.l3 = betrieb.lauf_start(self.con, self.pid, "CC1", "A12: Bilder", warten=True, speicher_frei=32.0, schirm=True)   # die Kopfzeile zählt die eigenen Läufe mit Fenster
 
     def rechner(self):
         self.oeffnen("betrieb", "document.querySelector('#inhalt .bt-karte')")
