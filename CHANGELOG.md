@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.253.6 – 14.12.2026 · Paket 2952: Tests fragen git nie nach Anmeldung, GitHub-Adre
+- **Verbessert:** Paket 2952: Tests fragen git nie nach Anmeldung, GitHub-Adressen zeigen im Test auf einen Ordner, den es nicht gibt
+
 ## 1.253.5 – 14.12.2026 · Paket 2989: web bauen
 - **Behoben:** Paket 2989: web bauen
 
