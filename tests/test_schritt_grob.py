@@ -281,6 +281,9 @@ class Seite(Rundgang):
         felder = self.tab.js("[...document.querySelectorAll('#pjw-fenster .pjw-sf-feld > h4, #pjw-fenster .pjw-sf-feld > summary')].map(x => x.textContent.trim())")
         for f in ("Ziel", "Fertig, wenn", "Themen", "Reihenfolge und Abhängigkeiten", "Begründung des Planers", "Verlauf"):
             self.assertIn(f, felder)
+        text = self.tab.js(f"{FENSTER}.innerText")
+        self.assertIn("endet mit Vorführung", text)                                            # Klartext, nicht der Schlüssel
+        self.assertNotIn("vorfuehrung", text)
         self.tab.js("document.querySelector('#pjw-fenster .pjw-sf-mehr > summary').click();"
                     " [...document.querySelectorAll('#pjw-fenster .pjw-sf-menue button')].find(b => b.textContent.startsWith('Früher')).click(); true")
         self.rueckfrage("M3 vor M2, sonst fehlt der Speicher")
