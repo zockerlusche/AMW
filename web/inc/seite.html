@@ -2424,9 +2424,34 @@ body.alf-zieht .alf-gap { height: 22px; margin: 2px 0; border: 1px dashed var(--
   .alf-version { flex: 1 1 100%; flex-direction: row; justify-content: flex-start; gap: 8px; align-items: baseline; }
 }
 /* A2862: Filter „nach Agent“ (frühere Arbeitsliste je Agent) – mit Filter kein Ziehen */
-.alf-filter { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 13px; }
+.alf-filter { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 13px; color: var(--leise); }
+/* A2960 (TH156): das Feld wie die anderen Filter – Fläche, Linie, Tinte, auch die Liste (sonst weiß auf weiß bzw. Systemfarben) */
+.alf-filter select { background: var(--flaeche); border: 1px solid var(--linie); border-radius: 3px; padding: 5px 8px; color: var(--tinte); font: inherit;
+  font-size: 13px; max-width: 220px; }
+.alf-filter select option { background: var(--flaeche); color: var(--tinte); }
+@media (max-width: 760px) { .alf-filter { display: flex; } .alf-filter select { flex: 1 1 auto; max-width: none; min-height: 40px; } }
 .alf-raster.gefiltert .alf-griff, .alf-raster.gefiltert .alf-gap { display: none; }   /* Ziehen und Haltepunkte zwischen Zeilen nur am ganzen Plan */
 .alf-raster .alf-stapel[hidden], .alf-raster .alf-zeile[hidden], .alf-raster .alf-chip[hidden] { display: none; }   /* sonst gewinnt display: flex */
+/* A2960: Gruppe ohne Agentenarbeit (zugeklappt, ohne Zeiten) · nicht gestartet ohne Uhrzeit · Konflikte, die bleiben · ＋ am Ende · Benutzer-Test */
+.alf-ohne { display: none; }
+.alf-ohne.offen { display: block; }
+.alf-chip.ohne { border-left-style: dashed; }
+.alf-chip.nicht-gestartet { border-style: dashed; border-left-style: solid; }
+.alf-chip.nicht-gestartet .alf-b { color: var(--leise); }
+.alf-konflikte { display: flex; flex-direction: column; gap: 4px; margin: 0 0 10px; }
+.alf-konflikt { display: flex; gap: 8px; align-items: baseline; text-align: left; font: inherit; font-size: 13px; color: var(--rot); background: var(--rot-weich);
+  border: 1px solid var(--rot); border-radius: 4px; padding: 4px 10px; cursor: pointer; min-width: 0; overflow-wrap: anywhere; }
+.alf-konflikt .ref { font: 600 12px var(--mono); color: var(--tinte); flex: none; }
+.alf-hp .knopf.alf-hp-weiter { padding: 2px 12px; min-height: 0; font-size: 12.5px; }
+.alf-hp-anleitung { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; text-decoration: underline dotted; }
+.alf-anleitung { margin: 12px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; }
+.alf-anleitung li.fertig::marker { color: var(--gruen); }
+.alf-anleitung .ref { font: 600 12px var(--mono); color: var(--bernstein); cursor: pointer; }
+@media (max-width: 760px) {
+  .alf-hp .knopf.alf-hp-weiter { min-height: 36px; }
+  .alf-konflikt { padding: 8px 10px; }
+  .alf-raster { margin-bottom: 80px; }   /* P2090: Platz unter der letzten Zeile – der runde Begleiter-Knopf verdeckt sonst „aufklappen“ */
+}
 /* A2596 (Mockup D3335): der Begleiter auf jeder Seite – Icon rechts unten; am PC eine eigene Spalte des Rahmens (schiebt den Inhalt,
    Breite ziehbar); bis 1100 px Breite Vollbild mit „Zurück“ (A2224: als Spalte bliebe am iPad zu wenig für die Seite). */
 .bg-icon { position: fixed; right: 22px; bottom: 22px; z-index: 40; width: 52px; height: 52px; border-radius: 50%; border: 0;
@@ -3258,60 +3283,61 @@ const TEXTE = {
     bg_f_ms: "was fehlt und was als Nächstes kommt", bg_v_abnahmen: "Abnahmen der Reihe nach", bg_f_abnahmen: "eine nach der anderen; du entscheidest je Meilenstein", bg_v_reihenfolge: "Reihenfolge erklären", bg_f_reihenfolge: "warum was zuerst kommt", bg_v_thema: "{x} in drei Sätzen",
     bg_f_thema: "nur das Gültige", bg_v_heute: "Was hat sich heute geändert?", bg_f_heute: "neue Fassungen und Beschlüsse von heute", bg_v_wunsch: "Thema ergänzen", bg_f_wunsch: "Wortlaut als Konzeptpunkt an den Lead", bg_v_laeufe: "Was läuft auf dem PC?",
     bg_f_laeufe: "Läufe jetzt und in der Schlange", bg_v_lauf: "Warum war {x} rot?", bg_f_lauf: "die Ursache in zwei Sätzen", bg_v_einst: "Was bewirkt das?", bg_f_einst: "was sich ändert, was es kostet", alf_hp_nach_paket: "nach diesem Paket",
-    alf_hp_menue_chip: "nur nach {x} – die anderen laufen weiter", alf_hp_stopp: "Stopp", alf_hp_pruefpunkt: "Prüfpunkt", alf_hp_backup: "Backup", alf_hp_volltest: "Volltest jetzt", alf_hp_pause: "Pause",
+    alf_hp_menue_chip: "nur nach {x} – die anderen laufen weiter", alf_hp_stopp: "Stopp", alf_hp_pruefpunkt: "Benutzer-Test", alf_hp_backup: "Backup", alf_hp_volltest: "Volltest jetzt", alf_hp_pause: "Pause",
     alf_hp_bis: "bis {x}", alf_hp_weiter: "Weiter", alf_hp_weg: "Haltepunkt entfernen", alf_hp_schon: "schon drin", alf_hp_rot: "rot", alf_hp_laeuft: "läuft",
     alf_hp_wartet: "wartet auf dich", alf_hp_zeile: "Zeile {n}", alf_hp_fuer_alle: "für alle", alf_hp_menue_alle: "für alle Pakete dahinter", alf_hp_pause_bis: "Pause bis", alf_hp_ok: "OK",
-    alf_ziehen: "ziehen – rauf oder runter", alf_p_agent: "{x} hat in dieser Zeile schon ein Paket", alf_p_headless: "mehr als {n} Headless in dieser Zeile", alf_p_bereich: "Bereich „{x}“ auch in {a}", alf_p_nie: "nie gleichzeitig mit {a}", alf_p_ressource: "gleiche Ressource „{x}“ wie {a}",
-    alf_p_vor: "wartet auf {a} – steht nicht davor", alf_p_vor_m: "vor M{n}", alf_passt: "passt an diese Stelle", alf_speichern: "Speichern", alf_verwerfen: "Verwerfen", alf_verwerfen_plan: "zurück zum Plan der AMW",
-    alf_gespeichert: "Reihenfolge gespeichert", alf_e_amw: "✓ Plan der AMW", alf_e_hand: "von Hand geordnet · {x}", alf_e_gut: "✓ Entwurf gültig · speicherbar", alf_e_rot: "✗ Konflikte bei {n} Paketen · Speichern gesperrt", alf_e_konflikt: "⚠ Konflikte bei {n} Paketen",
-    alf_frueher: "▲ früher", alf_spaeter: "▼ später", alf_allein: "Allein stellen", lst_stufe_programmiert: "programmiert", lst_stufe_testet: "testet", lst_stufe_durchsicht: "Durchsicht",
-    lst_stufe_live: "live ✓", lst_stufe_zurueckgerollt: "zurückgerollt", eg_richtlinien: "Richtlinien", wirkt_alle: "Gilt für alle Projekte", wirkt_h_alle: "Gilt für jedes Projekt dieser AMW.", rl_titel: "Richtlinien",
-    rl_h: "Die Regeln, nach denen die Agenten arbeiten – Ändern legt eine neue Fassung an, die alte bleibt im Verlauf.", rl_r_kr: "Dieses Projekt", rl_r_g: "Vorlage für neue Projekte", rl_r_ap: "Auftrag ohne Fenster", rl_e_kr: "Die Arbeitsregeln von {p} – sie gelten für alle Agenten dieses Projekts.", rl_e_g: "Die Grundregeln, aus denen ein neues Projekt seine Arbeitsregeln bekommt. Eine Änderung hier gilt für neue Projekte – bestehende behalten ihre Fassung.",
-    rl_e_ap: "Diese Sätze stehen wörtlich in jedem Auftrag an einen Agenten ohne Fenster – für alle Projekte.", rl_suchen: "Suchen in Kennung und Wortlaut", rl_anzahl: "{n} Richtlinien", rl_von: "{n} von {m}", rl_fassung: "Fassung {n}", rl_meta_import: "Fassung {n} · übernommen am {d}",
-    rl_meta_neu: "Fassung {n} · geändert am {d}", rl_aus_g: "Aus Grundregel", rl_gleich: "gleicher Wortlaut", rl_abw: "weicht von der Vorlage ab", rl_eigen: "Eigene Regel dieses Projekts (keine Vorlage)", rl_gruppe: "Gruppe „{x}“",
-    rl_im_auftrag: "Steht wörtlich im Auftrag ohne Fenster", rl_aendern: "Ändern", rl_verlauf1: "Verlauf (1 Fassung)", rl_verlauf: "Verlauf ({n} Fassungen)", rl_gilt: "gilt", rl_uebernommen: "übernommen",
-    rl_import_kr: "aus den Arbeitsregeln des Projekts", rl_import_g: "aus der Vorlage", rl_import_ap: "aus der Auftrags-Vorlage", rl_mensch: "Entwickler", rl_wortlaut: "Wortlaut", rl_grund_ph: "Grund (kommt in den Verlauf)",
-    rl_speichern: "Als Fassung {n} speichern", rl_leer: "Der Wortlaut darf nicht leer sein.", rl_unveraendert: "Der Wortlaut ist unverändert – es gibt keine neue Fassung.", rl_bleibt: "Die geltende Fassung {n} bleibt im Verlauf lesbar.", rl_ok: "{k} – Fassung {n} gespeichert.", rl_keine: "Keine Richtlinie passt zur Suche.",
-    rl_noch_leer: "Die AMW übernimmt die Richtlinien in ihrer nächsten Runde.", eg_skills: "Skills", sk_titel: "Skills", sk_noch_nicht: "Noch nicht wirksam für die festen Skills: Die Agenten bekommen amw-befehle & Co. bis zur Durchsicht der Richtlinien aus den bisherigen Dateien.", sk_r_sammlung: "Sammlung", sk_r_zuordnung: "Zuordnung",
-    sk_r_katalog: "Katalog", sk_r_messwerte: "Messwerte", sk_e_sammlung: "Die Skills der AMW: wie ein Agent eine bestimmte Arbeit macht. Ändern legt eine neue Fassung an; die alte bleibt im Verlauf.", sk_e_zuordnung: "Welcher Skill in einem Projekt für welche Paketart und Rolle gilt.", sk_e_katalog: "Skills aus den Quellen. Übernommen wird nur, was die Prüfung besteht und du freigibst.", sk_e_messwerte: "Was ein Skill bewirkt: Kosten, Nacharbeit und Dauer vor und nach seiner Einführung.",
-    sk_suchen: "Suchen in Name, wofür und Inhalt", sk_anzahl: "{n} Skills", sk_neuer: "Neuer Skill", sk_leer: "Die Sammlung ist leer – Skills kommen über „Neuer Skill“ oder aus dem Katalog.", sk_keiner: "Kein Skill passt zur Suche.", sk_alle: "alle",
-    sk_fach: "Fach", sk_regel: "Regel", sk_ebk_allgemein: "allgemein", sk_ebk_projektart: "Projektart", sk_ebk_projekt: "Projekt", sk_eb_allgemein: "Allgemein – jedes Projekt",
-    sk_eb_projektart: "Projektart – nur Projekte dieser Art", sk_eb_projekt: "Projekt – nur zugeordnete Projekte", sk_fest: "Fester Stand – ändert sich nicht, wenn sich die Quelle ändert. Eine neuere Fassung der Quelle zeigt der Katalog als Änderung.", sk_art: "Art", sk_art_fach: "Fach-Skill – Handwerk", sk_art_regel: "Regel-Skill – aus den Richtlinien zusammengestellt",
-    sk_ebene: "Ebene", sk_paketart: "Paketart", sk_rolle: "Rolle", sk_projektart: "Projektart", sk_projekte: "Projekte", sk_herkunft: "Herkunft",
-    sk_eigen: "Eigener Skill der AMW", sk_quelle: "Quelle", sk_stand: "Stand", sk_uebernommen_am: "übernommen am {d}", sk_lizenz: "Lizenz", sk_urheber: "Urheber",
-    sk_urheber_x: "Urheber {x}", sk_fassung_t: "Fassung", sk_fassung_vom: "{n} vom {d}", sk_inhalt_zeilen: "Inhalt ({n} Zeilen)", sk_name: "Name", sk_name_ph: "z. B. godot-szenen",
-    sk_wofuer: "Wofür", sk_wofuer_satz: "Wofür (ein Satz)", sk_inhalt: "Inhalt", sk_inhalt_lang: "Inhalt (die Anleitung, wie in SKILL.md unter dem Kopf)", sk_rolle_ph: "z. B. Programmierer, Tester", sk_rolle_komma: "Rolle (mit Komma getrennt)",
-    sk_projektart_ph: "z. B. Spiel, Web", sk_projektart_komma: "Projektart (mit Komma getrennt)", sk_paketart_leer: "Paketart – leer heißt: alle", sk_projekte_nur: "Projekte (nur bei Ebene Projekt)", sk_anlegen: "Anlegen", sk_name_falsch: "Name: nur Kleinbuchstaben, Ziffern und Bindestriche (z. B. godot-szenen).",
-    sk_name_da: "{k} steht schon in der Sammlung.", sk_wofuer_leer: "Wofür: ein Satz gehört dazu.", sk_inhalt_leer: "Der Inhalt darf nicht leer sein.", sk_projekt_fehlt: "Ebene Projekt: mindestens ein Projekt wählen.", sk_neu_h: "Neu angelegt wird ein eigener Fach-Skill; Regel-Skills stellt die AMW aus den Richtlinien zusammen.", sk_ok_neu: "{k} – angelegt als Fassung 1.",
-    sk_projekt: "Projekt", sk_projektart_ist: "Projektart: {x}", sk_projektart_keine: "Projektart: nicht gesetzt (kommt aus dem Onboarding)", sk_zuo_h: "Je Paketart und Rolle gilt höchstens ein Skill, den die AMW jedem Auftrag dieser Art mitgibt.", sk_kein: "kein Skill", sk_kein_wert: "kein Skill – keiner führt diesen Wert",
-    sk_keine_rolle: "Rollen erscheinen hier, sobald ein Skill eine Rolle nennt.", sk_zuo_ok: "Zuordnung gespeichert.", sk_quelle_ph: "https://github.com/… oder Ordner auf diesem PC", sk_quelle_neu: "Neue Quelle", sk_quelle_dazu: "Quelle hinzufügen", sk_quelle_leer: "Eine Quelle ist eine https-Adresse eines Git-Repos oder ein vollständiger Ordnerpfad.",
-    sk_quelle_ok: "Quelle hinzugefügt.", sk_quelle_weg: "Quelle entfernt.", sk_quellen_n: "Quellen ({n})", sk_vorgabe: "Vorgabe", sk_entfernen: "Entfernen", sk_keine_quelle: "Keine Quelle – ohne Quelle gibt es keinen Katalog.",
-    sk_holen: "Katalog holen", sk_holen_h: "Holt die Quellen per Git und prüft jeden Skill – nur auf diesen Knopf, ausgeführt wird nichts.", sk_holen_ok: "Katalog geholt: {n} übernehmbar, {m} nicht.", sk_uebernehmbar: "{n} Skills übernehmbar", sk_nicht_n: "{n} nicht", sk_geholt: "Geholt {d} · Stand {s}",
-    sk_geholt_ohne: "Geholt {d}", sk_nie_geholt: "Noch nicht geholt", sk_skript1: "1 Skript", sk_skripte_n: "{n} Skripte", sk_keine_skripte: "keine Skripte", sk_in_sammlung: "in der Sammlung",
-    sk_pruefen: "Prüfen und übernehmen …", sk_aenderung: "Änderung ansehen …", sk_nicht_uebernehmbar: "Nicht übernehmbar ({n})", sk_v_neu: "{k} übernehmen?", sk_v_update: "{k} – Änderung gegenüber der Sammlung", sk_v_h: "Übernommen wird genau dieser eben geprüfte Stand – ändert er sich vor dem Klick, gilt die Freigabe nicht.",
-    sk_lizenz_ok: "zugelassen (Apache 2.0, MIT, CC-BY)", sk_v_nicht: "Nicht übernehmbar:", sk_v_inhalt: "Inhalt (SKILL.md, {n} Zeilen)", sk_v_lizenztext: "Lizenztext (wird mitgespeichert, {n} Zeichen)", sk_v_skripte: "Enthält {n} Skripte. Die AMW führt sie nie aus – ein Agent könnte es. Bitte vorher lesen.", sk_v_skripte1: "Enthält 1 Skript. Die AMW führt es nie aus – ein Agent könnte es. Bitte vorher lesen.",
-    sk_v_gelesen: "Ich habe die Skripte gelesen", sk_einordnung: "Einordnung", sk_freigeben: "Freigeben und übernehmen", sk_schliessen: "Schließen", sk_ok_uebernommen: "{k} – übernommen als Fassung {n}.", sk_skill: "Skill",
-    sk_eingefuehrt: "eingeführt: {d}", sk_nicht_eingefuehrt: "in diesem Projekt nicht eingeführt", sk_mess_h: "Headless-Pakete des Projekts je Paketart vor und ab Einführung – aus vorhandenen Daten, ohne Extra-Läufe.", sk_pakete: "Pakete", sk_kosten: "Kosten (Median)", sk_rot: "rot",
-    sk_nachtrag: "mit Nachtrag", sk_dauer: "Dauer (Median)", sk_vorher: "vorher", sk_nachher: "nachher", sk_min: "{n} min", sk_keine_pakete: "Vorher und nachher füllen sich, sobald das Projekt Headless-Pakete hat.",
-    pjw_k_entwurf: "Entwurf", pjw_k_arbeit: "in Arbeit", pjw_k_anpassen: "muss angepasst werden", pjw_k_dich: "wartet auf dich", pjw_k_plan: "Plan läuft", pjw_k_umsetzung: "in Umsetzung",
-    pjw_k_fertig: "fertig", pjw_k_abgeloest: "abgelöst", pjw_k_zurueckgezogen: "zurückgezogen", pjw_k_z_themen: "Themen", pjw_k_z_frei: "freigegeben", pjw_k_z_anpassen: "anzupassen",
-    pjw_k_neu: "Neues Thema", pjw_k_g_zurueck: "Zurückgestellt ({n})", pjw_k_g_abgeloest: "Abgelöst/zurückgezogen ({n})", pjw_k_freigeben_zeile: "Freigeben ›", pjw_k_frei_n: "(frei: {n})", pjw_k_pfleger: "Pfleger {x}",
-    pjw_k_text: "Thementext · Fassung {n}", pjw_k_gilt_n: "(zur Freigabe; gilt: Fassung {n})", pjw_k_beschluesse: "Beschlüsse", pjw_k_baum: "Meilensteine ({m}) · Arbeitsgänge ({a})", pjw_k_verlauf: "Verlauf ({n} Fassungen)", pjw_k_v_fassung: "Fassung {n} · {v} · {z}",
-    pjw_k_ms_geplant: "geplant", pjw_k_ms_aktiv: "läuft", pjw_k_ms_fertig: "fertig", pjw_k_ms_zurueckgestellt: "zurückgestellt", pjw_k_ms_verworfen: "verworfen", pjw_k_e_vorgelegt: "vorgelegt",
-    pjw_k_e_freigegeben: "freigegeben", pjw_k_e_zurueck: "zurück an den Pfleger", pjw_k_e_bearbeitet: "bearbeitet", pjw_k_e_loeschen_markiert: "zum Löschen markiert", pjw_k_e_markierung_aufgehoben: "Markierung aufgehoben", pjw_k_e_ja: "Ja des Prüfers",
-    pjw_k_e_nur_mensch: "nur der Mensch", pjw_k_e_abgeloest: "abgelöst", pjw_k_e_zurueckgezogen: "zurückgezogen", pjw_k_h_anpassen: "{b} ändert dieses Thema – neue Fassung nötig", pjw_k_h_dich: "Fassung {n} wartet auf deine Freigabe – {x}", pjw_k_passt: "Passt so",
-    pjw_weitere: "Weitere", pjw_k_zurueck: "Zurück an den Pfleger", pjw_k_abloesen: "Ablösen", pjw_k_zurueckziehen: "Zurückziehen", pjw_k_grund: "Grund", pjw_k_durch: "{t} ablösen – durch welches Thema? (Nummer, leer = keins)",
-    pjw_k_abloesen_frage: "{t} {x} ablösen? Meilensteine und Arbeitsgänge, die nur an diesem Thema hängen und nicht fertig sind, werden verworfen.", pjw_k_zurueckziehen_frage: "{t} {x} zurückziehen? Meilensteine und Arbeitsgänge, die nur an diesem Thema hängen und nicht fertig sind, werden verworfen.", pjw_k_ok_abloesen: "Abgelöst", pjw_k_ok_zurueckziehen: "Zurückgezogen", lst_pause_aus: "Pause aus", lst_pause_weiter: "Weiter",
-    egr_pa_alle: "In allen Projekten", egr_pa_alle_h: "Setzt die Pause in jedem Projekt, nicht nur in diesem.", egr_pa_ok_alle: "Pause in {n} Projekten gesetzt", sg_themen: "Themen", sg_meilensteine: "Meilensteine", sg_anlegen: "Meilensteine anlegen",
-    sg_ok_angelegt: "Meilensteine angelegt – geplant, gestartet wird nichts.", sg_ueberarbeiten_frage: "Was soll der Planer ändern? Er schreibt eine neue Fassung, die Änderungen sind markiert.", sg_geaendert: "Fassung {n} geändert", sg_uebernehmen: "Übernehmen", sg_ok_uebernommen: "{t} übernommen – die Folgen je Meilenstein laufen.", sg_siehe_oben: "(siehe oben)",
-    sg_platz: "Stelle {n}", sg_platz_von: "Stelle {n} von {g}", sg_betroffen: "betroffen durch {t} Fassung {n} – {x}", sg_verworfen: "Verworfen ({n})", sg_vorschlag_fassung: "Vorschlag: Fassung {n}", sg_endet_vorfuehrung: "Vorführung",
-    sg_endet_bericht: "Bericht", sg_reihe: "Reihenfolge und Abhängigkeiten", sg_aufwand: "Aufwand · Dauer · Kosten", sg_begruendung: "Begründung des Planers", sg_v_fassung: "Vorschlag: Fassung {n} · {x}", sg_bearbeiten_frage: "Was soll sich an {m} ändern? Es geht als Hinweis an den Planer.",
-    sg_frueher: "Früher einplanen", sg_frueher_frage: "{m} früher einplanen – warum? Geht es wegen einer Abhängigkeit nicht, sagt der Planer, warum.", sg_spaeter: "Später einplanen", sg_spaeter_frage: "{m} später einplanen – warum?", sg_heraus: "Herausnehmen", sg_heraus_frage: "{m} aus dem Vorschlag nehmen – warum?",
-    sg_h_geaendert: "Fassung {n} geändert – betroffen: {x}. „Übernehmen“ zieht die Folgen je Stand.", sg_im_vorschlag: "Meilensteine im Vorschlag", sg_betroffene: "Betroffene Meilensteine", sg_zuordnen: "Anders zuordnen", sg_zuordnen_frage: "{t} anders zuordnen – wie? Es geht als Hinweis an den Planer.", sg_hinweise_offen: "{n} gemerkte Hinweise gehen mit.",
-    sg_hinweise_offen1: "1 gemerkter Hinweis geht mit.", bsp_titel: "Besprechen", bsp_pa: "Projektassistent", bsp_ordnet: "Projektassistent ordnet ein … ca. {n} min", bsp_leer: "Schreib, was sich ändern soll. Der Projektassistent ordnet es ein und macht einen Vorschlag.", bsp_leer_neu: "Schreib, worum es gehen soll. Der Projektassistent schlägt ein neues Thema vor; freigeben tust du.",
-    bsp_ph: "Was soll anders werden?", bsp_ph_neu: "Worum geht es?", bsp_ph_anders: "Wie anders?", bsp_ja: "Ja, so", bsp_anders: "Anders …", bsp_anders_gewuenscht: "Anders gewünscht",
-    bsp_neu: "neu", bsp_ganz: "ganze Fassung zeigen", bsp_v_thema_fassung: "Vorschlag: Neue Fassung des Themas", bsp_v_feinplan_hinweis: "Vorschlag: Hinweis an den Feinplaner", bsp_v_nacharbeit: "Vorschlag: Nacharbeit anfordern", bsp_v_nachtrag: "Vorschlag: Neues Paket als Nachtrag",
-    bsp_v_thema_neu: "Vorschlag: Neues Thema",
+    alf_nicht_gestartet: "nicht gestartet", alf_ohne: "ohne Agentenarbeit", alf_hp_aufraeumung: "Aufräumung", alf_hp_am_ende: "am Ende", alf_hp_menue_ende: "am Ende – wenn alles davor fertig ist", alf_bt_anleitung: "Anleitung ansehen",
+    alf_bt_punkte: "{n} Punkte", alf_bt_stelle: "Stelle", alf_bt_wo: "Wo:", alf_bt_klickweg: "Klickweg:", alf_bt_leer: "Keine Pakete seit dem letzten Benutzer-Test", alf_ziehen: "ziehen – rauf oder runter",
+    alf_p_agent: "{x} hat in dieser Zeile schon ein Paket", alf_p_headless: "mehr als {n} Headless in dieser Zeile", alf_p_bereich: "Bereich „{x}“ auch in {a}", alf_p_nie: "nie gleichzeitig mit {a}", alf_p_ressource: "gleiche Ressource „{x}“ wie {a}", alf_p_vor: "wartet auf {a} – steht nicht davor",
+    alf_p_vor_m: "vor M{n}", alf_passt: "passt an diese Stelle", alf_speichern: "Speichern", alf_verwerfen: "Verwerfen", alf_verwerfen_plan: "zurück zum Plan der AMW", alf_gespeichert: "Reihenfolge gespeichert",
+    alf_e_amw: "✓ Plan der AMW", alf_e_hand: "von Hand geordnet · {x}", alf_e_gut: "✓ Entwurf gültig · speicherbar", alf_e_rot: "✗ Konflikte bei {n} Paketen · Speichern gesperrt", alf_e_konflikt: "⚠ Konflikte bei {n} Paketen", alf_frueher: "▲ früher",
+    alf_spaeter: "▼ später", alf_allein: "Allein stellen", lst_stufe_programmiert: "programmiert", lst_stufe_testet: "testet", lst_stufe_durchsicht: "Durchsicht", lst_stufe_live: "live ✓",
+    lst_stufe_zurueckgerollt: "zurückgerollt", eg_richtlinien: "Richtlinien", wirkt_alle: "Gilt für alle Projekte", wirkt_h_alle: "Gilt für jedes Projekt dieser AMW.", rl_titel: "Richtlinien", rl_h: "Die Regeln, nach denen die Agenten arbeiten – Ändern legt eine neue Fassung an, die alte bleibt im Verlauf.",
+    rl_r_kr: "Dieses Projekt", rl_r_g: "Vorlage für neue Projekte", rl_r_ap: "Auftrag ohne Fenster", rl_e_kr: "Die Arbeitsregeln von {p} – sie gelten für alle Agenten dieses Projekts.", rl_e_g: "Die Grundregeln, aus denen ein neues Projekt seine Arbeitsregeln bekommt. Eine Änderung hier gilt für neue Projekte – bestehende behalten ihre Fassung.", rl_e_ap: "Diese Sätze stehen wörtlich in jedem Auftrag an einen Agenten ohne Fenster – für alle Projekte.",
+    rl_suchen: "Suchen in Kennung und Wortlaut", rl_anzahl: "{n} Richtlinien", rl_von: "{n} von {m}", rl_fassung: "Fassung {n}", rl_meta_import: "Fassung {n} · übernommen am {d}", rl_meta_neu: "Fassung {n} · geändert am {d}",
+    rl_aus_g: "Aus Grundregel", rl_gleich: "gleicher Wortlaut", rl_abw: "weicht von der Vorlage ab", rl_eigen: "Eigene Regel dieses Projekts (keine Vorlage)", rl_gruppe: "Gruppe „{x}“", rl_im_auftrag: "Steht wörtlich im Auftrag ohne Fenster",
+    rl_aendern: "Ändern", rl_verlauf1: "Verlauf (1 Fassung)", rl_verlauf: "Verlauf ({n} Fassungen)", rl_gilt: "gilt", rl_uebernommen: "übernommen", rl_import_kr: "aus den Arbeitsregeln des Projekts",
+    rl_import_g: "aus der Vorlage", rl_import_ap: "aus der Auftrags-Vorlage", rl_mensch: "Entwickler", rl_wortlaut: "Wortlaut", rl_grund_ph: "Grund (kommt in den Verlauf)", rl_speichern: "Als Fassung {n} speichern",
+    rl_leer: "Der Wortlaut darf nicht leer sein.", rl_unveraendert: "Der Wortlaut ist unverändert – es gibt keine neue Fassung.", rl_bleibt: "Die geltende Fassung {n} bleibt im Verlauf lesbar.", rl_ok: "{k} – Fassung {n} gespeichert.", rl_keine: "Keine Richtlinie passt zur Suche.", rl_noch_leer: "Die AMW übernimmt die Richtlinien in ihrer nächsten Runde.",
+    eg_skills: "Skills", sk_titel: "Skills", sk_noch_nicht: "Noch nicht wirksam für die festen Skills: Die Agenten bekommen amw-befehle & Co. bis zur Durchsicht der Richtlinien aus den bisherigen Dateien.", sk_r_sammlung: "Sammlung", sk_r_zuordnung: "Zuordnung", sk_r_katalog: "Katalog",
+    sk_r_messwerte: "Messwerte", sk_e_sammlung: "Die Skills der AMW: wie ein Agent eine bestimmte Arbeit macht. Ändern legt eine neue Fassung an; die alte bleibt im Verlauf.", sk_e_zuordnung: "Welcher Skill in einem Projekt für welche Paketart und Rolle gilt.", sk_e_katalog: "Skills aus den Quellen. Übernommen wird nur, was die Prüfung besteht und du freigibst.", sk_e_messwerte: "Was ein Skill bewirkt: Kosten, Nacharbeit und Dauer vor und nach seiner Einführung.", sk_suchen: "Suchen in Name, wofür und Inhalt",
+    sk_anzahl: "{n} Skills", sk_neuer: "Neuer Skill", sk_leer: "Die Sammlung ist leer – Skills kommen über „Neuer Skill“ oder aus dem Katalog.", sk_keiner: "Kein Skill passt zur Suche.", sk_alle: "alle", sk_fach: "Fach",
+    sk_regel: "Regel", sk_ebk_allgemein: "allgemein", sk_ebk_projektart: "Projektart", sk_ebk_projekt: "Projekt", sk_eb_allgemein: "Allgemein – jedes Projekt", sk_eb_projektart: "Projektart – nur Projekte dieser Art",
+    sk_eb_projekt: "Projekt – nur zugeordnete Projekte", sk_fest: "Fester Stand – ändert sich nicht, wenn sich die Quelle ändert. Eine neuere Fassung der Quelle zeigt der Katalog als Änderung.", sk_art: "Art", sk_art_fach: "Fach-Skill – Handwerk", sk_art_regel: "Regel-Skill – aus den Richtlinien zusammengestellt", sk_ebene: "Ebene",
+    sk_paketart: "Paketart", sk_rolle: "Rolle", sk_projektart: "Projektart", sk_projekte: "Projekte", sk_herkunft: "Herkunft", sk_eigen: "Eigener Skill der AMW",
+    sk_quelle: "Quelle", sk_stand: "Stand", sk_uebernommen_am: "übernommen am {d}", sk_lizenz: "Lizenz", sk_urheber: "Urheber", sk_urheber_x: "Urheber {x}",
+    sk_fassung_t: "Fassung", sk_fassung_vom: "{n} vom {d}", sk_inhalt_zeilen: "Inhalt ({n} Zeilen)", sk_name: "Name", sk_name_ph: "z. B. godot-szenen", sk_wofuer: "Wofür",
+    sk_wofuer_satz: "Wofür (ein Satz)", sk_inhalt: "Inhalt", sk_inhalt_lang: "Inhalt (die Anleitung, wie in SKILL.md unter dem Kopf)", sk_rolle_ph: "z. B. Programmierer, Tester", sk_rolle_komma: "Rolle (mit Komma getrennt)", sk_projektart_ph: "z. B. Spiel, Web",
+    sk_projektart_komma: "Projektart (mit Komma getrennt)", sk_paketart_leer: "Paketart – leer heißt: alle", sk_projekte_nur: "Projekte (nur bei Ebene Projekt)", sk_anlegen: "Anlegen", sk_name_falsch: "Name: nur Kleinbuchstaben, Ziffern und Bindestriche (z. B. godot-szenen).", sk_name_da: "{k} steht schon in der Sammlung.",
+    sk_wofuer_leer: "Wofür: ein Satz gehört dazu.", sk_inhalt_leer: "Der Inhalt darf nicht leer sein.", sk_projekt_fehlt: "Ebene Projekt: mindestens ein Projekt wählen.", sk_neu_h: "Neu angelegt wird ein eigener Fach-Skill; Regel-Skills stellt die AMW aus den Richtlinien zusammen.", sk_ok_neu: "{k} – angelegt als Fassung 1.", sk_projekt: "Projekt",
+    sk_projektart_ist: "Projektart: {x}", sk_projektart_keine: "Projektart: nicht gesetzt (kommt aus dem Onboarding)", sk_zuo_h: "Je Paketart und Rolle gilt höchstens ein Skill, den die AMW jedem Auftrag dieser Art mitgibt.", sk_kein: "kein Skill", sk_kein_wert: "kein Skill – keiner führt diesen Wert", sk_keine_rolle: "Rollen erscheinen hier, sobald ein Skill eine Rolle nennt.",
+    sk_zuo_ok: "Zuordnung gespeichert.", sk_quelle_ph: "https://github.com/… oder Ordner auf diesem PC", sk_quelle_neu: "Neue Quelle", sk_quelle_dazu: "Quelle hinzufügen", sk_quelle_leer: "Eine Quelle ist eine https-Adresse eines Git-Repos oder ein vollständiger Ordnerpfad.", sk_quelle_ok: "Quelle hinzugefügt.",
+    sk_quelle_weg: "Quelle entfernt.", sk_quellen_n: "Quellen ({n})", sk_vorgabe: "Vorgabe", sk_entfernen: "Entfernen", sk_keine_quelle: "Keine Quelle – ohne Quelle gibt es keinen Katalog.", sk_holen: "Katalog holen",
+    sk_holen_h: "Holt die Quellen per Git und prüft jeden Skill – nur auf diesen Knopf, ausgeführt wird nichts.", sk_holen_ok: "Katalog geholt: {n} übernehmbar, {m} nicht.", sk_uebernehmbar: "{n} Skills übernehmbar", sk_nicht_n: "{n} nicht", sk_geholt: "Geholt {d} · Stand {s}", sk_geholt_ohne: "Geholt {d}",
+    sk_nie_geholt: "Noch nicht geholt", sk_skript1: "1 Skript", sk_skripte_n: "{n} Skripte", sk_keine_skripte: "keine Skripte", sk_in_sammlung: "in der Sammlung", sk_pruefen: "Prüfen und übernehmen …",
+    sk_aenderung: "Änderung ansehen …", sk_nicht_uebernehmbar: "Nicht übernehmbar ({n})", sk_v_neu: "{k} übernehmen?", sk_v_update: "{k} – Änderung gegenüber der Sammlung", sk_v_h: "Übernommen wird genau dieser eben geprüfte Stand – ändert er sich vor dem Klick, gilt die Freigabe nicht.", sk_lizenz_ok: "zugelassen (Apache 2.0, MIT, CC-BY)",
+    sk_v_nicht: "Nicht übernehmbar:", sk_v_inhalt: "Inhalt (SKILL.md, {n} Zeilen)", sk_v_lizenztext: "Lizenztext (wird mitgespeichert, {n} Zeichen)", sk_v_skripte: "Enthält {n} Skripte. Die AMW führt sie nie aus – ein Agent könnte es. Bitte vorher lesen.", sk_v_skripte1: "Enthält 1 Skript. Die AMW führt es nie aus – ein Agent könnte es. Bitte vorher lesen.", sk_v_gelesen: "Ich habe die Skripte gelesen",
+    sk_einordnung: "Einordnung", sk_freigeben: "Freigeben und übernehmen", sk_schliessen: "Schließen", sk_ok_uebernommen: "{k} – übernommen als Fassung {n}.", sk_skill: "Skill", sk_eingefuehrt: "eingeführt: {d}",
+    sk_nicht_eingefuehrt: "in diesem Projekt nicht eingeführt", sk_mess_h: "Headless-Pakete des Projekts je Paketart vor und ab Einführung – aus vorhandenen Daten, ohne Extra-Läufe.", sk_pakete: "Pakete", sk_kosten: "Kosten (Median)", sk_rot: "rot", sk_nachtrag: "mit Nachtrag",
+    sk_dauer: "Dauer (Median)", sk_vorher: "vorher", sk_nachher: "nachher", sk_min: "{n} min", sk_keine_pakete: "Vorher und nachher füllen sich, sobald das Projekt Headless-Pakete hat.", pjw_k_entwurf: "Entwurf",
+    pjw_k_arbeit: "in Arbeit", pjw_k_anpassen: "muss angepasst werden", pjw_k_dich: "wartet auf dich", pjw_k_plan: "Plan läuft", pjw_k_umsetzung: "in Umsetzung", pjw_k_fertig: "fertig",
+    pjw_k_abgeloest: "abgelöst", pjw_k_zurueckgezogen: "zurückgezogen", pjw_k_z_themen: "Themen", pjw_k_z_frei: "freigegeben", pjw_k_z_anpassen: "anzupassen", pjw_k_neu: "Neues Thema",
+    pjw_k_g_zurueck: "Zurückgestellt ({n})", pjw_k_g_abgeloest: "Abgelöst/zurückgezogen ({n})", pjw_k_freigeben_zeile: "Freigeben ›", pjw_k_frei_n: "(frei: {n})", pjw_k_pfleger: "Pfleger {x}", pjw_k_text: "Thementext · Fassung {n}",
+    pjw_k_gilt_n: "(zur Freigabe; gilt: Fassung {n})", pjw_k_beschluesse: "Beschlüsse", pjw_k_baum: "Meilensteine ({m}) · Arbeitsgänge ({a})", pjw_k_verlauf: "Verlauf ({n} Fassungen)", pjw_k_v_fassung: "Fassung {n} · {v} · {z}", pjw_k_ms_geplant: "geplant",
+    pjw_k_ms_aktiv: "läuft", pjw_k_ms_fertig: "fertig", pjw_k_ms_zurueckgestellt: "zurückgestellt", pjw_k_ms_verworfen: "verworfen", pjw_k_e_vorgelegt: "vorgelegt", pjw_k_e_freigegeben: "freigegeben",
+    pjw_k_e_zurueck: "zurück an den Pfleger", pjw_k_e_bearbeitet: "bearbeitet", pjw_k_e_loeschen_markiert: "zum Löschen markiert", pjw_k_e_markierung_aufgehoben: "Markierung aufgehoben", pjw_k_e_ja: "Ja des Prüfers", pjw_k_e_nur_mensch: "nur der Mensch",
+    pjw_k_e_abgeloest: "abgelöst", pjw_k_e_zurueckgezogen: "zurückgezogen", pjw_k_h_anpassen: "{b} ändert dieses Thema – neue Fassung nötig", pjw_k_h_dich: "Fassung {n} wartet auf deine Freigabe – {x}", pjw_k_passt: "Passt so", pjw_weitere: "Weitere",
+    pjw_k_zurueck: "Zurück an den Pfleger", pjw_k_abloesen: "Ablösen", pjw_k_zurueckziehen: "Zurückziehen", pjw_k_grund: "Grund", pjw_k_durch: "{t} ablösen – durch welches Thema? (Nummer, leer = keins)", pjw_k_abloesen_frage: "{t} {x} ablösen? Meilensteine und Arbeitsgänge, die nur an diesem Thema hängen und nicht fertig sind, werden verworfen.",
+    pjw_k_zurueckziehen_frage: "{t} {x} zurückziehen? Meilensteine und Arbeitsgänge, die nur an diesem Thema hängen und nicht fertig sind, werden verworfen.", pjw_k_ok_abloesen: "Abgelöst", pjw_k_ok_zurueckziehen: "Zurückgezogen", lst_pause_aus: "Pause aus", lst_pause_weiter: "Weiter", egr_pa_alle: "In allen Projekten",
+    egr_pa_alle_h: "Setzt die Pause in jedem Projekt, nicht nur in diesem.", egr_pa_ok_alle: "Pause in {n} Projekten gesetzt", sg_themen: "Themen", sg_meilensteine: "Meilensteine", sg_anlegen: "Meilensteine anlegen", sg_ok_angelegt: "Meilensteine angelegt – geplant, gestartet wird nichts.",
+    sg_ueberarbeiten_frage: "Was soll der Planer ändern? Er schreibt eine neue Fassung, die Änderungen sind markiert.", sg_geaendert: "Fassung {n} geändert", sg_uebernehmen: "Übernehmen", sg_ok_uebernommen: "{t} übernommen – die Folgen je Meilenstein laufen.", sg_siehe_oben: "(siehe oben)", sg_platz: "Stelle {n}",
+    sg_platz_von: "Stelle {n} von {g}", sg_betroffen: "betroffen durch {t} Fassung {n} – {x}", sg_verworfen: "Verworfen ({n})", sg_vorschlag_fassung: "Vorschlag: Fassung {n}", sg_endet_vorfuehrung: "Vorführung", sg_endet_bericht: "Bericht",
+    sg_reihe: "Reihenfolge und Abhängigkeiten", sg_aufwand: "Aufwand · Dauer · Kosten", sg_begruendung: "Begründung des Planers", sg_v_fassung: "Vorschlag: Fassung {n} · {x}", sg_bearbeiten_frage: "Was soll sich an {m} ändern? Es geht als Hinweis an den Planer.", sg_frueher: "Früher einplanen",
+    sg_frueher_frage: "{m} früher einplanen – warum? Geht es wegen einer Abhängigkeit nicht, sagt der Planer, warum.", sg_spaeter: "Später einplanen", sg_spaeter_frage: "{m} später einplanen – warum?", sg_heraus: "Herausnehmen", sg_heraus_frage: "{m} aus dem Vorschlag nehmen – warum?", sg_h_geaendert: "Fassung {n} geändert – betroffen: {x}. „Übernehmen“ zieht die Folgen je Stand.",
+    sg_im_vorschlag: "Meilensteine im Vorschlag", sg_betroffene: "Betroffene Meilensteine", sg_zuordnen: "Anders zuordnen", sg_zuordnen_frage: "{t} anders zuordnen – wie? Es geht als Hinweis an den Planer.", sg_hinweise_offen: "{n} gemerkte Hinweise gehen mit.", sg_hinweise_offen1: "1 gemerkter Hinweis geht mit.",
+    bsp_titel: "Besprechen", bsp_pa: "Projektassistent", bsp_ordnet: "Projektassistent ordnet ein … ca. {n} min", bsp_leer: "Schreib, was sich ändern soll. Der Projektassistent ordnet es ein und macht einen Vorschlag.", bsp_leer_neu: "Schreib, worum es gehen soll. Der Projektassistent schlägt ein neues Thema vor; freigeben tust du.", bsp_ph: "Was soll anders werden?",
+    bsp_ph_neu: "Worum geht es?", bsp_ph_anders: "Wie anders?", bsp_ja: "Ja, so", bsp_anders: "Anders …", bsp_anders_gewuenscht: "Anders gewünscht", bsp_neu: "neu",
+    bsp_ganz: "ganze Fassung zeigen", bsp_v_thema_fassung: "Vorschlag: Neue Fassung des Themas", bsp_v_feinplan_hinweis: "Vorschlag: Hinweis an den Feinplaner", bsp_v_nacharbeit: "Vorschlag: Nacharbeit anfordern", bsp_v_nachtrag: "Vorschlag: Neues Paket als Nachtrag", bsp_v_thema_neu: "Vorschlag: Neues Thema",
   },
   en: {
     marke: "Agent Management Workbench", suche: "Search everything", g_fuerdich: "Questions", g_arbeit: "Work", g_wissen: "Knowledge", g_betrieb: "Operations",
@@ -3920,60 +3946,61 @@ const TEXTE = {
     bg_f_ms: "what is missing and what comes next", bg_v_abnahmen: "Acceptances one by one", bg_f_abnahmen: "one after another; you decide per milestone", bg_v_reihenfolge: "Explain the order", bg_f_reihenfolge: "why what comes first", bg_v_thema: "{x} in three sentences",
     bg_f_thema: "only what is valid", bg_v_heute: "What changed today?", bg_f_heute: "new versions and decisions from today", bg_v_wunsch: "Add to a topic", bg_f_wunsch: "your words as a concept point for the lead", bg_v_laeufe: "What is running on the PC?",
     bg_f_laeufe: "runs now and in the queue", bg_v_lauf: "Why did {x} fail?", bg_f_lauf: "the cause in two sentences", bg_v_einst: "What does this do?", bg_f_einst: "what changes, what it costs", alf_hp_nach_paket: "after this package",
-    alf_hp_menue_chip: "only after {x} – the others carry on", alf_hp_stopp: "Stop", alf_hp_pruefpunkt: "Checkpoint", alf_hp_backup: "Backup", alf_hp_volltest: "Full test now", alf_hp_pause: "Pause",
+    alf_hp_menue_chip: "only after {x} – the others carry on", alf_hp_stopp: "Stop", alf_hp_pruefpunkt: "User test", alf_hp_backup: "Backup", alf_hp_volltest: "Full test now", alf_hp_pause: "Pause",
     alf_hp_bis: "until {x}", alf_hp_weiter: "Continue", alf_hp_weg: "Remove stop point", alf_hp_schon: "already set", alf_hp_rot: "red", alf_hp_laeuft: "running",
     alf_hp_wartet: "waiting for you", alf_hp_zeile: "row {n}", alf_hp_fuer_alle: "for all", alf_hp_menue_alle: "for all packages after this", alf_hp_pause_bis: "Pause until", alf_hp_ok: "OK",
-    alf_ziehen: "drag up or down", alf_p_agent: "{x} already has a package in this row", alf_p_headless: "more than {n} headless in this row", alf_p_bereich: "area “{x}” also in {a}", alf_p_nie: "never at the same time as {a}", alf_p_ressource: "same resource “{x}” as {a}",
-    alf_p_vor: "waits for {a} – not placed before it", alf_p_vor_m: "before M{n}", alf_passt: "fits here", alf_speichern: "Save", alf_verwerfen: "Discard", alf_verwerfen_plan: "back to the AMW plan",
-    alf_gespeichert: "Order saved", alf_e_amw: "✓ AMW plan", alf_e_hand: "ordered by hand · {x}", alf_e_gut: "✓ draft valid · ready to save", alf_e_rot: "✗ conflicts in {n} packages · saving blocked", alf_e_konflikt: "⚠ conflicts in {n} packages",
-    alf_frueher: "▲ earlier", alf_spaeter: "▼ later", alf_allein: "Own row", lst_stufe_programmiert: "programmed", lst_stufe_testet: "testing", lst_stufe_durchsicht: "review",
-    lst_stufe_live: "live ✓", lst_stufe_zurueckgerollt: "rolled back", eg_richtlinien: "Guidelines", wirkt_alle: "Applies to all projects", wirkt_h_alle: "Applies to every project in this AMW.", rl_titel: "Guidelines",
-    rl_h: "The rules the agents work by – changing one creates a new version, the old one stays in the history.", rl_r_kr: "This project", rl_r_g: "Template for new projects", rl_r_ap: "Task without window", rl_e_kr: "The working rules of {p} – they apply to all agents of this project.", rl_e_g: "The basic rules a new project takes its working rules from. A change here applies to new projects – existing ones keep their version.",
-    rl_e_ap: "These sentences appear word for word in every task for an agent without a window – for all projects.", rl_suchen: "Search ID and wording", rl_anzahl: "{n} guidelines", rl_von: "{n} of {m}", rl_fassung: "Version {n}", rl_meta_import: "Version {n} · taken over on {d}",
-    rl_meta_neu: "Version {n} · changed on {d}", rl_aus_g: "From basic rule", rl_gleich: "same wording", rl_abw: "differs from the template", rl_eigen: "This project's own rule (no template)", rl_gruppe: "Group “{x}”",
-    rl_im_auftrag: "Appears word for word in the task without window", rl_aendern: "Change", rl_verlauf1: "History (1 version)", rl_verlauf: "History ({n} versions)", rl_gilt: "in force", rl_uebernommen: "taken over",
-    rl_import_kr: "from the project's working rules", rl_import_g: "from the template", rl_import_ap: "from the task template", rl_mensch: "Developer", rl_wortlaut: "Wording", rl_grund_ph: "Reason (goes into the history)",
-    rl_speichern: "Save as version {n}", rl_leer: "The wording must not be empty.", rl_unveraendert: "The wording is unchanged – there is no new version.", rl_bleibt: "The current version {n} stays readable in the history.", rl_ok: "{k} – version {n} saved.", rl_keine: "No guideline matches the search.",
-    rl_noch_leer: "The AMW takes over the guidelines in its next round.", eg_skills: "Skills", sk_titel: "Skills", sk_noch_nicht: "Not yet in effect for the built-in skills: until the guidelines are reviewed, agents get amw-befehle and the others from the existing files.", sk_r_sammlung: "Collection", sk_r_zuordnung: "Assignment",
-    sk_r_katalog: "Catalog", sk_r_messwerte: "Measurements", sk_e_sammlung: "The AMW's skills: how an agent does a particular kind of work. Editing creates a new version; the old one stays in the history.", sk_e_zuordnung: "Which skill applies in a project to which package type and role.", sk_e_katalog: "Skills from the sources. Only what passes the check and you approve is taken over.", sk_e_messwerte: "What a skill changes: cost, rework and duration before and after it was introduced.",
-    sk_suchen: "Search name, purpose and content", sk_anzahl: "{n} skills", sk_neuer: "New skill", sk_leer: "The collection is empty – add skills with “New skill” or from the catalog.", sk_keiner: "No skill matches the search.", sk_alle: "all",
-    sk_fach: "Craft", sk_regel: "Rule", sk_ebk_allgemein: "general", sk_ebk_projektart: "project type", sk_ebk_projekt: "project", sk_eb_allgemein: "General – every project",
-    sk_eb_projektart: "Project type – only projects of this type", sk_eb_projekt: "Project – only assigned projects", sk_fest: "Fixed version – it does not change when the source changes. The catalog shows a newer version of the source as a change.", sk_art: "Kind", sk_art_fach: "Craft skill – how to do the work", sk_art_regel: "Rule skill – put together from the guidelines",
-    sk_ebene: "Level", sk_paketart: "Package type", sk_rolle: "Role", sk_projektart: "Project type", sk_projekte: "Projects", sk_herkunft: "Origin",
-    sk_eigen: "The AMW's own skill", sk_quelle: "Source", sk_stand: "Version", sk_uebernommen_am: "taken over on {d}", sk_lizenz: "License", sk_urheber: "Author",
-    sk_urheber_x: "author {x}", sk_fassung_t: "Version", sk_fassung_vom: "{n} of {d}", sk_inhalt_zeilen: "Content ({n} lines)", sk_name: "Name", sk_name_ph: "e.g. godot-scenes",
-    sk_wofuer: "Purpose", sk_wofuer_satz: "Purpose (one sentence)", sk_inhalt: "Content", sk_inhalt_lang: "Content (the instructions, as in SKILL.md below the header)", sk_rolle_ph: "e.g. programmer, tester", sk_rolle_komma: "Role (separated by commas)",
-    sk_projektart_ph: "e.g. game, web", sk_projektart_komma: "Project type (separated by commas)", sk_paketart_leer: "Package type – none ticked means all", sk_projekte_nur: "Projects (only for level Project)", sk_anlegen: "Create", sk_name_falsch: "Name: only lowercase letters, digits and hyphens (e.g. godot-scenes).",
-    sk_name_da: "{k} is already in the collection.", sk_wofuer_leer: "Purpose: one sentence is needed.", sk_inhalt_leer: "The content must not be empty.", sk_projekt_fehlt: "Level Project: choose at least one project.", sk_neu_h: "This creates your own craft skill; the AMW builds rule skills from the guidelines.", sk_ok_neu: "{k} – created as version 1.",
-    sk_projekt: "Project", sk_projektart_ist: "Project type: {x}", sk_projektart_keine: "Project type: not set (comes from onboarding)", sk_zuo_h: "Per package type and role at most one skill applies; the AMW sends it with every task of that kind.", sk_kein: "no skill", sk_kein_wert: "no skill – none lists this value",
-    sk_keine_rolle: "Roles appear here once a skill names one.", sk_zuo_ok: "Assignment saved.", sk_quelle_ph: "https://github.com/… or a folder on this PC", sk_quelle_neu: "New source", sk_quelle_dazu: "Add source", sk_quelle_leer: "A source is the https address of a Git repository or a full folder path.",
-    sk_quelle_ok: "Source added.", sk_quelle_weg: "Source removed.", sk_quellen_n: "Sources ({n})", sk_vorgabe: "default", sk_entfernen: "Remove", sk_keine_quelle: "No source – without a source there is no catalog.",
-    sk_holen: "Fetch catalog", sk_holen_h: "Fetches the sources with Git and checks every skill – only on this button, nothing is run.", sk_holen_ok: "Catalog fetched: {n} can be taken over, {m} cannot.", sk_uebernehmbar: "{n} skills can be taken over", sk_nicht_n: "{n} cannot", sk_geholt: "Fetched {d} · version {s}",
-    sk_geholt_ohne: "Fetched {d}", sk_nie_geholt: "Not fetched yet", sk_skript1: "1 script", sk_skripte_n: "{n} scripts", sk_keine_skripte: "no scripts", sk_in_sammlung: "in the collection",
-    sk_pruefen: "Check and take over …", sk_aenderung: "View change …", sk_nicht_uebernehmbar: "Cannot be taken over ({n})", sk_v_neu: "Take over {k}?", sk_v_update: "{k} – change compared with the collection", sk_v_h: "Exactly this just-checked version is taken over – if it changes before you click, the approval no longer applies.",
-    sk_lizenz_ok: "allowed (Apache 2.0, MIT, CC-BY)", sk_v_nicht: "Cannot be taken over:", sk_v_inhalt: "Content (SKILL.md, {n} lines)", sk_v_lizenztext: "License text (saved with it, {n} characters)", sk_v_skripte: "Contains {n} scripts. The AMW never runs them – an agent could. Please read them first.", sk_v_skripte1: "Contains 1 script. The AMW never runs it – an agent could. Please read it first.",
-    sk_v_gelesen: "I have read the scripts", sk_einordnung: "Classification", sk_freigeben: "Approve and take over", sk_schliessen: "Close", sk_ok_uebernommen: "{k} – taken over as version {n}.", sk_skill: "Skill",
-    sk_eingefuehrt: "introduced: {d}", sk_nicht_eingefuehrt: "not introduced in this project", sk_mess_h: "The project's headless packages per package type before and since introduction – from existing data, no extra runs.", sk_pakete: "Packages", sk_kosten: "Cost (median)", sk_rot: "red",
-    sk_nachtrag: "with follow-up", sk_dauer: "Duration (median)", sk_vorher: "before", sk_nachher: "after", sk_min: "{n} min", sk_keine_pakete: "Before and after fill in once the project has headless packages.",
-    pjw_k_entwurf: "Draft", pjw_k_arbeit: "in progress", pjw_k_anpassen: "needs an update", pjw_k_dich: "waiting for you", pjw_k_plan: "Plan running", pjw_k_umsetzung: "being built",
-    pjw_k_fertig: "done", pjw_k_abgeloest: "superseded", pjw_k_zurueckgezogen: "withdrawn", pjw_k_z_themen: "topics", pjw_k_z_frei: "approved", pjw_k_z_anpassen: "to update",
-    pjw_k_neu: "New topic", pjw_k_g_zurueck: "On hold ({n})", pjw_k_g_abgeloest: "Superseded/withdrawn ({n})", pjw_k_freigeben_zeile: "Approve ›", pjw_k_frei_n: "(approved: {n})", pjw_k_pfleger: "Owner {x}",
-    pjw_k_text: "Topic text · version {n}", pjw_k_gilt_n: "(for approval; in force: version {n})", pjw_k_beschluesse: "Decisions", pjw_k_baum: "Milestones ({m}) · work steps ({a})", pjw_k_verlauf: "History ({n} versions)", pjw_k_v_fassung: "Version {n} · {v} · {z}",
-    pjw_k_ms_geplant: "planned", pjw_k_ms_aktiv: "running", pjw_k_ms_fertig: "done", pjw_k_ms_zurueckgestellt: "on hold", pjw_k_ms_verworfen: "discarded", pjw_k_e_vorgelegt: "submitted",
-    pjw_k_e_freigegeben: "approved", pjw_k_e_zurueck: "returned to the owner", pjw_k_e_bearbeitet: "edited", pjw_k_e_loeschen_markiert: "marked for deletion", pjw_k_e_markierung_aufgehoben: "mark removed", pjw_k_e_ja: "reviewer's yes",
-    pjw_k_e_nur_mensch: "human only", pjw_k_e_abgeloest: "superseded", pjw_k_e_zurueckgezogen: "withdrawn", pjw_k_h_anpassen: "{b} changes this topic – a new version is needed", pjw_k_h_dich: "Version {n} is waiting for your approval – {x}", pjw_k_passt: "Still fits",
-    pjw_weitere: "More", pjw_k_zurueck: "Back to the owner", pjw_k_abloesen: "Supersede", pjw_k_zurueckziehen: "Withdraw", pjw_k_grund: "Reason", pjw_k_durch: "Supersede {t} – by which topic? (number, empty = none)",
-    pjw_k_abloesen_frage: "Supersede {t} {x}? Milestones and work steps that hang only on this topic and are not done will be discarded.", pjw_k_zurueckziehen_frage: "Withdraw {t} {x}? Milestones and work steps that hang only on this topic and are not done will be discarded.", pjw_k_ok_abloesen: "Superseded", pjw_k_ok_zurueckziehen: "Withdrawn", lst_pause_aus: "Pause off", lst_pause_weiter: "Continue",
-    egr_pa_alle: "In all projects", egr_pa_alle_h: "Sets the pause in every project, not just this one.", egr_pa_ok_alle: "Paused in {n} projects", sg_themen: "topics", sg_meilensteine: "milestones", sg_anlegen: "Create milestones",
-    sg_ok_angelegt: "Milestones created – planned, nothing started.", sg_ueberarbeiten_frage: "What should the planner change? It writes a new version with the changes marked.", sg_geaendert: "version {n} changed", sg_uebernehmen: "Apply", sg_ok_uebernommen: "{t} applied – the follow-ups per milestone are running.", sg_siehe_oben: "(see above)",
-    sg_platz: "place {n}", sg_platz_von: "place {n} of {g}", sg_betroffen: "affected by {t} version {n} – {x}", sg_verworfen: "Discarded ({n})", sg_vorschlag_fassung: "Proposal: version {n}", sg_endet_vorfuehrung: "demo",
-    sg_endet_bericht: "report", sg_reihe: "Order and dependencies", sg_aufwand: "Effort · duration · cost", sg_begruendung: "Planner's reasoning", sg_v_fassung: "Proposal: version {n} · {x}", sg_bearbeiten_frage: "What should change about {m}? It goes to the planner as a note.",
-    sg_frueher: "Plan earlier", sg_frueher_frage: "Plan {m} earlier – why? If a dependency prevents it, the planner says why.", sg_spaeter: "Plan later", sg_spaeter_frage: "Plan {m} later – why?", sg_heraus: "Take out", sg_heraus_frage: "Take {m} out of the proposal – why?",
-    sg_h_geaendert: "Version {n} changed – affected: {x}. “Apply” starts the follow-ups per state.", sg_im_vorschlag: "Milestones in the proposal", sg_betroffene: "Affected milestones", sg_zuordnen: "Assign differently", sg_zuordnen_frage: "Assign {t} differently – how? It goes to the planner as a note.", sg_hinweise_offen: "{n} saved notes go along.",
-    sg_hinweise_offen1: "1 saved note goes along.", bsp_titel: "Discuss", bsp_pa: "Project assistant", bsp_ordnet: "Project assistant is sorting it in … about {n} min", bsp_leer: "Write what should change. The project assistant sorts it in and makes a suggestion.", bsp_leer_neu: "Write what it should be about. The project assistant suggests a new topic; you approve it.",
-    bsp_ph: "What should change?", bsp_ph_neu: "What is it about?", bsp_ph_anders: "Different how?", bsp_ja: "Yes, like this", bsp_anders: "Differently …", bsp_anders_gewuenscht: "You asked for something different",
-    bsp_neu: "new", bsp_ganz: "Show the whole version", bsp_v_thema_fassung: "Suggestion: New version of the topic", bsp_v_feinplan_hinweis: "Suggestion: Note to the detail planner", bsp_v_nacharbeit: "Suggestion: Request follow-up work", bsp_v_nachtrag: "Suggestion: New package as an addendum",
-    bsp_v_thema_neu: "Suggestion: New topic",
+    alf_nicht_gestartet: "not started", alf_ohne: "no agent work", alf_hp_aufraeumung: "Clean-up", alf_hp_am_ende: "at the end", alf_hp_menue_ende: "at the end – once everything before is done", alf_bt_anleitung: "View instructions",
+    alf_bt_punkte: "{n} items", alf_bt_stelle: "Position", alf_bt_wo: "Where:", alf_bt_klickweg: "Click path:", alf_bt_leer: "No packages since the last user test", alf_ziehen: "drag up or down",
+    alf_p_agent: "{x} already has a package in this row", alf_p_headless: "more than {n} headless in this row", alf_p_bereich: "area “{x}” also in {a}", alf_p_nie: "never at the same time as {a}", alf_p_ressource: "same resource “{x}” as {a}", alf_p_vor: "waits for {a} – not placed before it",
+    alf_p_vor_m: "before M{n}", alf_passt: "fits here", alf_speichern: "Save", alf_verwerfen: "Discard", alf_verwerfen_plan: "back to the AMW plan", alf_gespeichert: "Order saved",
+    alf_e_amw: "✓ AMW plan", alf_e_hand: "ordered by hand · {x}", alf_e_gut: "✓ draft valid · ready to save", alf_e_rot: "✗ conflicts in {n} packages · saving blocked", alf_e_konflikt: "⚠ conflicts in {n} packages", alf_frueher: "▲ earlier",
+    alf_spaeter: "▼ later", alf_allein: "Own row", lst_stufe_programmiert: "programmed", lst_stufe_testet: "testing", lst_stufe_durchsicht: "review", lst_stufe_live: "live ✓",
+    lst_stufe_zurueckgerollt: "rolled back", eg_richtlinien: "Guidelines", wirkt_alle: "Applies to all projects", wirkt_h_alle: "Applies to every project in this AMW.", rl_titel: "Guidelines", rl_h: "The rules the agents work by – changing one creates a new version, the old one stays in the history.",
+    rl_r_kr: "This project", rl_r_g: "Template for new projects", rl_r_ap: "Task without window", rl_e_kr: "The working rules of {p} – they apply to all agents of this project.", rl_e_g: "The basic rules a new project takes its working rules from. A change here applies to new projects – existing ones keep their version.", rl_e_ap: "These sentences appear word for word in every task for an agent without a window – for all projects.",
+    rl_suchen: "Search ID and wording", rl_anzahl: "{n} guidelines", rl_von: "{n} of {m}", rl_fassung: "Version {n}", rl_meta_import: "Version {n} · taken over on {d}", rl_meta_neu: "Version {n} · changed on {d}",
+    rl_aus_g: "From basic rule", rl_gleich: "same wording", rl_abw: "differs from the template", rl_eigen: "This project's own rule (no template)", rl_gruppe: "Group “{x}”", rl_im_auftrag: "Appears word for word in the task without window",
+    rl_aendern: "Change", rl_verlauf1: "History (1 version)", rl_verlauf: "History ({n} versions)", rl_gilt: "in force", rl_uebernommen: "taken over", rl_import_kr: "from the project's working rules",
+    rl_import_g: "from the template", rl_import_ap: "from the task template", rl_mensch: "Developer", rl_wortlaut: "Wording", rl_grund_ph: "Reason (goes into the history)", rl_speichern: "Save as version {n}",
+    rl_leer: "The wording must not be empty.", rl_unveraendert: "The wording is unchanged – there is no new version.", rl_bleibt: "The current version {n} stays readable in the history.", rl_ok: "{k} – version {n} saved.", rl_keine: "No guideline matches the search.", rl_noch_leer: "The AMW takes over the guidelines in its next round.",
+    eg_skills: "Skills", sk_titel: "Skills", sk_noch_nicht: "Not yet in effect for the built-in skills: until the guidelines are reviewed, agents get amw-befehle and the others from the existing files.", sk_r_sammlung: "Collection", sk_r_zuordnung: "Assignment", sk_r_katalog: "Catalog",
+    sk_r_messwerte: "Measurements", sk_e_sammlung: "The AMW's skills: how an agent does a particular kind of work. Editing creates a new version; the old one stays in the history.", sk_e_zuordnung: "Which skill applies in a project to which package type and role.", sk_e_katalog: "Skills from the sources. Only what passes the check and you approve is taken over.", sk_e_messwerte: "What a skill changes: cost, rework and duration before and after it was introduced.", sk_suchen: "Search name, purpose and content",
+    sk_anzahl: "{n} skills", sk_neuer: "New skill", sk_leer: "The collection is empty – add skills with “New skill” or from the catalog.", sk_keiner: "No skill matches the search.", sk_alle: "all", sk_fach: "Craft",
+    sk_regel: "Rule", sk_ebk_allgemein: "general", sk_ebk_projektart: "project type", sk_ebk_projekt: "project", sk_eb_allgemein: "General – every project", sk_eb_projektart: "Project type – only projects of this type",
+    sk_eb_projekt: "Project – only assigned projects", sk_fest: "Fixed version – it does not change when the source changes. The catalog shows a newer version of the source as a change.", sk_art: "Kind", sk_art_fach: "Craft skill – how to do the work", sk_art_regel: "Rule skill – put together from the guidelines", sk_ebene: "Level",
+    sk_paketart: "Package type", sk_rolle: "Role", sk_projektart: "Project type", sk_projekte: "Projects", sk_herkunft: "Origin", sk_eigen: "The AMW's own skill",
+    sk_quelle: "Source", sk_stand: "Version", sk_uebernommen_am: "taken over on {d}", sk_lizenz: "License", sk_urheber: "Author", sk_urheber_x: "author {x}",
+    sk_fassung_t: "Version", sk_fassung_vom: "{n} of {d}", sk_inhalt_zeilen: "Content ({n} lines)", sk_name: "Name", sk_name_ph: "e.g. godot-scenes", sk_wofuer: "Purpose",
+    sk_wofuer_satz: "Purpose (one sentence)", sk_inhalt: "Content", sk_inhalt_lang: "Content (the instructions, as in SKILL.md below the header)", sk_rolle_ph: "e.g. programmer, tester", sk_rolle_komma: "Role (separated by commas)", sk_projektart_ph: "e.g. game, web",
+    sk_projektart_komma: "Project type (separated by commas)", sk_paketart_leer: "Package type – none ticked means all", sk_projekte_nur: "Projects (only for level Project)", sk_anlegen: "Create", sk_name_falsch: "Name: only lowercase letters, digits and hyphens (e.g. godot-scenes).", sk_name_da: "{k} is already in the collection.",
+    sk_wofuer_leer: "Purpose: one sentence is needed.", sk_inhalt_leer: "The content must not be empty.", sk_projekt_fehlt: "Level Project: choose at least one project.", sk_neu_h: "This creates your own craft skill; the AMW builds rule skills from the guidelines.", sk_ok_neu: "{k} – created as version 1.", sk_projekt: "Project",
+    sk_projektart_ist: "Project type: {x}", sk_projektart_keine: "Project type: not set (comes from onboarding)", sk_zuo_h: "Per package type and role at most one skill applies; the AMW sends it with every task of that kind.", sk_kein: "no skill", sk_kein_wert: "no skill – none lists this value", sk_keine_rolle: "Roles appear here once a skill names one.",
+    sk_zuo_ok: "Assignment saved.", sk_quelle_ph: "https://github.com/… or a folder on this PC", sk_quelle_neu: "New source", sk_quelle_dazu: "Add source", sk_quelle_leer: "A source is the https address of a Git repository or a full folder path.", sk_quelle_ok: "Source added.",
+    sk_quelle_weg: "Source removed.", sk_quellen_n: "Sources ({n})", sk_vorgabe: "default", sk_entfernen: "Remove", sk_keine_quelle: "No source – without a source there is no catalog.", sk_holen: "Fetch catalog",
+    sk_holen_h: "Fetches the sources with Git and checks every skill – only on this button, nothing is run.", sk_holen_ok: "Catalog fetched: {n} can be taken over, {m} cannot.", sk_uebernehmbar: "{n} skills can be taken over", sk_nicht_n: "{n} cannot", sk_geholt: "Fetched {d} · version {s}", sk_geholt_ohne: "Fetched {d}",
+    sk_nie_geholt: "Not fetched yet", sk_skript1: "1 script", sk_skripte_n: "{n} scripts", sk_keine_skripte: "no scripts", sk_in_sammlung: "in the collection", sk_pruefen: "Check and take over …",
+    sk_aenderung: "View change …", sk_nicht_uebernehmbar: "Cannot be taken over ({n})", sk_v_neu: "Take over {k}?", sk_v_update: "{k} – change compared with the collection", sk_v_h: "Exactly this just-checked version is taken over – if it changes before you click, the approval no longer applies.", sk_lizenz_ok: "allowed (Apache 2.0, MIT, CC-BY)",
+    sk_v_nicht: "Cannot be taken over:", sk_v_inhalt: "Content (SKILL.md, {n} lines)", sk_v_lizenztext: "License text (saved with it, {n} characters)", sk_v_skripte: "Contains {n} scripts. The AMW never runs them – an agent could. Please read them first.", sk_v_skripte1: "Contains 1 script. The AMW never runs it – an agent could. Please read it first.", sk_v_gelesen: "I have read the scripts",
+    sk_einordnung: "Classification", sk_freigeben: "Approve and take over", sk_schliessen: "Close", sk_ok_uebernommen: "{k} – taken over as version {n}.", sk_skill: "Skill", sk_eingefuehrt: "introduced: {d}",
+    sk_nicht_eingefuehrt: "not introduced in this project", sk_mess_h: "The project's headless packages per package type before and since introduction – from existing data, no extra runs.", sk_pakete: "Packages", sk_kosten: "Cost (median)", sk_rot: "red", sk_nachtrag: "with follow-up",
+    sk_dauer: "Duration (median)", sk_vorher: "before", sk_nachher: "after", sk_min: "{n} min", sk_keine_pakete: "Before and after fill in once the project has headless packages.", pjw_k_entwurf: "Draft",
+    pjw_k_arbeit: "in progress", pjw_k_anpassen: "needs an update", pjw_k_dich: "waiting for you", pjw_k_plan: "Plan running", pjw_k_umsetzung: "being built", pjw_k_fertig: "done",
+    pjw_k_abgeloest: "superseded", pjw_k_zurueckgezogen: "withdrawn", pjw_k_z_themen: "topics", pjw_k_z_frei: "approved", pjw_k_z_anpassen: "to update", pjw_k_neu: "New topic",
+    pjw_k_g_zurueck: "On hold ({n})", pjw_k_g_abgeloest: "Superseded/withdrawn ({n})", pjw_k_freigeben_zeile: "Approve ›", pjw_k_frei_n: "(approved: {n})", pjw_k_pfleger: "Owner {x}", pjw_k_text: "Topic text · version {n}",
+    pjw_k_gilt_n: "(for approval; in force: version {n})", pjw_k_beschluesse: "Decisions", pjw_k_baum: "Milestones ({m}) · work steps ({a})", pjw_k_verlauf: "History ({n} versions)", pjw_k_v_fassung: "Version {n} · {v} · {z}", pjw_k_ms_geplant: "planned",
+    pjw_k_ms_aktiv: "running", pjw_k_ms_fertig: "done", pjw_k_ms_zurueckgestellt: "on hold", pjw_k_ms_verworfen: "discarded", pjw_k_e_vorgelegt: "submitted", pjw_k_e_freigegeben: "approved",
+    pjw_k_e_zurueck: "returned to the owner", pjw_k_e_bearbeitet: "edited", pjw_k_e_loeschen_markiert: "marked for deletion", pjw_k_e_markierung_aufgehoben: "mark removed", pjw_k_e_ja: "reviewer's yes", pjw_k_e_nur_mensch: "human only",
+    pjw_k_e_abgeloest: "superseded", pjw_k_e_zurueckgezogen: "withdrawn", pjw_k_h_anpassen: "{b} changes this topic – a new version is needed", pjw_k_h_dich: "Version {n} is waiting for your approval – {x}", pjw_k_passt: "Still fits", pjw_weitere: "More",
+    pjw_k_zurueck: "Back to the owner", pjw_k_abloesen: "Supersede", pjw_k_zurueckziehen: "Withdraw", pjw_k_grund: "Reason", pjw_k_durch: "Supersede {t} – by which topic? (number, empty = none)", pjw_k_abloesen_frage: "Supersede {t} {x}? Milestones and work steps that hang only on this topic and are not done will be discarded.",
+    pjw_k_zurueckziehen_frage: "Withdraw {t} {x}? Milestones and work steps that hang only on this topic and are not done will be discarded.", pjw_k_ok_abloesen: "Superseded", pjw_k_ok_zurueckziehen: "Withdrawn", lst_pause_aus: "Pause off", lst_pause_weiter: "Continue", egr_pa_alle: "In all projects",
+    egr_pa_alle_h: "Sets the pause in every project, not just this one.", egr_pa_ok_alle: "Paused in {n} projects", sg_themen: "topics", sg_meilensteine: "milestones", sg_anlegen: "Create milestones", sg_ok_angelegt: "Milestones created – planned, nothing started.",
+    sg_ueberarbeiten_frage: "What should the planner change? It writes a new version with the changes marked.", sg_geaendert: "version {n} changed", sg_uebernehmen: "Apply", sg_ok_uebernommen: "{t} applied – the follow-ups per milestone are running.", sg_siehe_oben: "(see above)", sg_platz: "place {n}",
+    sg_platz_von: "place {n} of {g}", sg_betroffen: "affected by {t} version {n} – {x}", sg_verworfen: "Discarded ({n})", sg_vorschlag_fassung: "Proposal: version {n}", sg_endet_vorfuehrung: "demo", sg_endet_bericht: "report",
+    sg_reihe: "Order and dependencies", sg_aufwand: "Effort · duration · cost", sg_begruendung: "Planner's reasoning", sg_v_fassung: "Proposal: version {n} · {x}", sg_bearbeiten_frage: "What should change about {m}? It goes to the planner as a note.", sg_frueher: "Plan earlier",
+    sg_frueher_frage: "Plan {m} earlier – why? If a dependency prevents it, the planner says why.", sg_spaeter: "Plan later", sg_spaeter_frage: "Plan {m} later – why?", sg_heraus: "Take out", sg_heraus_frage: "Take {m} out of the proposal – why?", sg_h_geaendert: "Version {n} changed – affected: {x}. “Apply” starts the follow-ups per state.",
+    sg_im_vorschlag: "Milestones in the proposal", sg_betroffene: "Affected milestones", sg_zuordnen: "Assign differently", sg_zuordnen_frage: "Assign {t} differently – how? It goes to the planner as a note.", sg_hinweise_offen: "{n} saved notes go along.", sg_hinweise_offen1: "1 saved note goes along.",
+    bsp_titel: "Discuss", bsp_pa: "Project assistant", bsp_ordnet: "Project assistant is sorting it in … about {n} min", bsp_leer: "Write what should change. The project assistant sorts it in and makes a suggestion.", bsp_leer_neu: "Write what it should be about. The project assistant suggests a new topic; you approve it.", bsp_ph: "What should change?",
+    bsp_ph_neu: "What is it about?", bsp_ph_anders: "Different how?", bsp_ja: "Yes, like this", bsp_anders: "Differently …", bsp_anders_gewuenscht: "You asked for something different", bsp_neu: "new",
+    bsp_ganz: "Show the whole version", bsp_v_thema_fassung: "Suggestion: New version of the topic", bsp_v_feinplan_hinweis: "Suggestion: Note to the detail planner", bsp_v_nacharbeit: "Suggestion: Request follow-up work", bsp_v_nachtrag: "Suggestion: New package as an addendum", bsp_v_thema_neu: "Suggestion: New topic",
   },
 };
 let sprache = "de", spracheGewaehlt = false;      /* gewählt = im Browser gemerkt oder per Adresse – dann gilt die Vorgabe der Installation nicht */
@@ -11822,6 +11849,8 @@ const alfMs = c => c.meilenstein != null ? "M" + c.meilenstein : null;
 function alfUnter(c, zone) {
   if (zone === "gelaufen") return c.zurueck ? "✗ " + t("alf_zurueck") : [alfMs(c), c.groesse].filter(Boolean).join(" · ");
   if (zone === "laeuft") return t("alf_s_" + c.stufe);
+  if (zone === "ohne") return alfMs(c) || "";                                    /* A2960: ohne Agentenarbeit – keine Zeiten */
+  if (c.zustand === "nicht_gestartet") return [alfMs(c), t("alf_nicht_gestartet")].filter(Boolean).join(" · ");   /* A2956: ohne Uhrzeit */
   if (c.wartet_auf) return t("lst_wartet_auf", { x: c.wartet_auf });
   return [alfMs(c), t("alf_ab", { x: alfUhr(c.start_utc) })].filter(Boolean).join(" · ");
 }
@@ -11829,6 +11858,7 @@ function alfChip(c, zone, gruende, bewegt, hinweis) {
   const titel = c.zurueck ? `${t("alf_zurueck")}: ${c.zurueck}` : gruende ? gruende.map(g => "✗ " + alfGrundText(g)).join("\n")
     : bewegt ? "✓ " + t("alf_passt") : c.titel;
   return el("button", { type: "button", class: `alf-chip ${zone}` + (c.zurueck ? " zurueck" : "") + (c.stufe ? " stufe-" + c.stufe : "")
+    + (c.zustand === "nicht_gestartet" ? " nicht-gestartet" : "")
     + (gruende ? " rot" : bewegt ? " gut" : ""), "data-aid": c.aid, "data-agent": c.agent || "", style: `--alf-ag:${alfFarbe(c.agent)}`, title: titel,
     onclick: () => { if (Date.now() - (zustand.alfNachZug || 0) > 400) alfFenster(c.aid); } },
     el("span", { class: "alf-n" }, zone === "offen" && !API ? el("span", { class: "alf-griff", title: t("alf_ziehen"), "aria-hidden": "true",
@@ -11849,19 +11879,24 @@ function alfKopf(k) {
 function alfZone(art, titel, ...rest) {
   return el("div", { class: "alf-zone " + art }, el("span", {}, titel), ...rest);
 }
-/* gelaufen ist zugeklappt; der Knopf sucht seine Zone beim Klick (der stille Tausch kann sie ersetzt haben) */
-function alfGelaufenUmschalten() {
-  zustand.alfGelaufen = !zustand.alfGelaufen;
-  document.querySelector(".alf-gelaufen")?.classList.toggle("offen", !!zustand.alfGelaufen);
-  const b = document.querySelector(".alf-zone.gelaufen button");
-  if (b) b.textContent = t(zustand.alfGelaufen ? "alf_zu" : "alf_auf");
+/* gelaufen und ohne Agentenarbeit (A2960) sind zugeklappt; der Knopf sucht seine Gruppe beim Klick (der stille Tausch kann sie ersetzt haben) */
+const ALF_KLAPP = { gelaufen: "alfGelaufen", ohne: "alfOhne" };
+function alfUmschalten(art) {
+  const k = ALF_KLAPP[art];
+  zustand[k] = !zustand[k];
+  document.querySelector(".alf-" + art)?.classList.toggle("offen", !!zustand[k]);
+  const b = document.querySelector(`.alf-zone.${art} button`);
+  if (b) b.textContent = t(zustand[k] ? "alf_zu" : "alf_auf");
+}
+function alfKlappZone(art, titel, n) {
+  return alfZone(art, titel, el("span", { class: "alf-zahl" }, String(n)),
+    el("button", { type: "button", class: "klein-knopf", onclick: () => alfUmschalten(art) }, t(zustand[ALF_KLAPP[art]] ? "alf_zu" : "alf_auf")));
 }
 function alfInhalt(d) {
   const g = d.gelaufen || [], n = g.reduce((s, z) => s + z.pakete.length, 0);
   const teile = [];
   if (g.length) {
-    teile.push(alfZone("gelaufen", t("alf_gelaufen"), el("span", { class: "alf-zahl" }, String(n)),
-      el("button", { type: "button", class: "klein-knopf", onclick: alfGelaufenUmschalten }, t(zustand.alfGelaufen ? "alf_zu" : "alf_auf"))));
+    teile.push(alfKlappZone("gelaufen", t("alf_gelaufen"), n));
     teile.push(el("div", { class: "alf-gelaufen" + (zustand.alfGelaufen ? " offen" : "") },
       ...g.map(z => el("div", { class: "alf-zeile", "data-version": z.version },
         el("span", { class: "alf-version", title: zeit(z.zeit_utc) }, z.version, el("small", {}, alfUhr(z.zeit_utc))),
@@ -11874,12 +11909,16 @@ function alfInhalt(d) {
     teile.push(alfZone("laeuft", t("alf_laeuft")), el("div", { class: "alf-zeile" }, ...laeuft.map(c => alfStapel(c, "laeuft", d))),
       offen.length ? alfZwischen(d, laeuft) : null);
   if (offen.length) {                                                           /* A2565: Zeilen aus dem Entwurf, Prüfung live */
-    const zeilen = alfZeilen(d), chips = alfChips(d), hin = {}, bef = alfPruefen(zeilen, chips, d.kopf?.plaetze, hin);
+    const zeilen = alfZeilen(d), chips = alfChips(d), hin = {}, pr = alfPruefen(zeilen, chips, d.kopf?.plaetze, hin), bef = alfRot(d, pr);
     const bewegt = a => !!zustand.alfEntwurf && !!zustand.alfBewegt?.has(a);   /* grün nur, was der Mensch gezogen hat */
     teile.push(alfZone("offen", t("alf_offen")), alfGap(0), ...zeilen.flatMap((z, i) => [
       el("div", { class: "alf-zeile", "data-row": i }, ...z.map(a => alfStapel(chips[a], "offen", d, bef[a], bewegt(a), hin[a]))),
       i < zeilen.length - 1 ? alfZwischen(d, z.map(a => chips[a])) : null, alfGap(i + 1)]));
   }
+  if (offen.length || laeuft.length || alfHpEnde(d).length) teile.push(alfEnde(d));   /* A2960: ＋ nach der letzten Zeile (A2959) */
+  const ohne = d.ohne_agentenarbeit || [];                                      /* A2960 (A2956): eigene Gruppe, zugeklappt, ohne Zeiten */
+  if (ohne.length) teile.push(alfKlappZone("ohne", t("alf_ohne"), ohne.length),
+    el("div", { class: "alf-ohne" + (zustand.alfOhne ? " offen" : "") }, el("div", { class: "alf-zeile" }, ...ohne.map(c => alfChip(c, "ohne")))));
   return teile.filter(Boolean);
 }
 async function sichtAblauf() {
@@ -11888,16 +11927,17 @@ async function sichtAblauf() {
   zustand.ablauf = d;
   if (zustand.alfEntwurf && !alfGeaendert()) alfEntwurfSetzen(null);        /* A2565: der Plan hat den Entwurf eingeholt */
   const m = rahmen(t("n_ablauf"));
-  m.append(...[alfKopf(d.kopf), alfAgentWahl(d), alfLeiste(d)].filter(Boolean), el("section", { class: "karte alf-raster" }, ...alfInhalt(d)));
+  m.append(...[alfKopf(d.kopf), alfAgentWahl(d), alfLeiste(d), alfKonflikte(d)].filter(Boolean), el("section", { class: "karte alf-raster" }, ...alfInhalt(d)));
   alfFilter();
 }
 /* A2862 (F5570=A, Marcel 12.12.): die frühere Arbeitsliste je Agent (Seite #arbeit) als Filter „nach Agent“ – gewählt, zeigt der Ablauf nur
    dessen Pakete (gelaufen, läuft, offen); Zeilen ohne eines davon fallen weg. Ziehen nur ohne Filter: die Reihenfolge braucht den ganzen Plan.
    Nur lesen – darum auch online. Die Wahl steht in zustand.alfAgent und gilt nach jedem Neuzeichnen (alfNeu, stiller Tausch). */
 function alfAgentWahl(d) {
-  const ks = [...new Set([...(d.gelaufen || []).flatMap(z => z.pakete), ...(d.laeuft || []), ...(d.offen || []).flat()].map(c => c.agent).filter(Boolean))].sort();
+  const ks = [...new Set([...(d.gelaufen || []).flatMap(z => z.pakete), ...(d.laeuft || []), ...(d.offen || []).flat(), ...(d.ohne_agentenarbeit || [])]
+    .map(c => c.agent).filter(Boolean))].sort();
   if (zustand.alfAgent && !ks.includes(zustand.alfAgent)) zustand.alfAgent = "";
-  return el("label", { class: "alf-filter" }, el("span", { class: "sehrleise" }, t("alf_nach_agent")),
+  return el("label", { class: "alf-filter" }, el("span", {}, t("alf_nach_agent")),                  /* A2960 (TH156): lesbar, hell und dunkel */
     el("select", { class: "alf-agent", onchange: e => { zustand.alfAgent = e.target.value; alfFilter(); } },
       el("option", { value: "" }, t("alle_agenten")),
       ks.map(k => el("option", { value: k, ...(k === zustand.alfAgent ? { selected: true } : {}) }, rufname(k)))));
@@ -11906,8 +11946,9 @@ function alfFilter() {
   const r = document.querySelector("#inhalt .alf-raster"), k = zustand.alfAgent || "";
   if (!r) return;
   r.classList.toggle("gefiltert", !!k);
-  for (const s of r.querySelectorAll(".alf-stapel, .alf-gelaufen .alf-chip")) s.hidden = !!k && s.dataset.agent !== k;
-  for (const z of r.querySelectorAll(".alf-zeile")) z.hidden = !!k && ![...z.querySelectorAll(".alf-stapel, .alf-gelaufen .alf-chip")].some(s => !s.hidden);
+  const sel = ".alf-stapel, .alf-gelaufen .alf-chip, .alf-ohne .alf-chip";
+  for (const s of r.querySelectorAll(sel)) s.hidden = !!k && s.dataset.agent !== k;
+  for (const z of r.querySelectorAll(".alf-zeile")) z.hidden = !!k && ![...z.querySelectorAll(sel)].some(s => !s.hidden);
 }
 /* Seitenfenster: sofort die Werte aus dem Ablauf, danach Auftrag, Wartegründe, Läufe und Prüfungen aus /api/aufgabe */
 function alfFinden(aid) {
@@ -11916,6 +11957,8 @@ function alfFinden(aid) {
   const l = (d.laeuft || []).find(x => x.aid === aid);
   if (l) return [l, "laeuft", null];
   for (const z of d.offen || []) { const c = z.find(x => x.aid === aid); if (c) return [c, "offen", null]; }
+  const o = (d.ohne_agentenarbeit || []).find(x => x.aid === aid);
+  if (o) return [o, "ohne", null];
   return [{ aid, titel: "" }, "offen", null];
 }
 async function alfFenster(aid) {
@@ -11925,6 +11968,7 @@ async function alfFenster(aid) {
     v ? [t("alf_f_live"), `${v.version} · ${zeit(v.zeit_utc)}`] : null,
     c.zurueck ? [t("alf_zurueck"), c.zurueck] : null,
     zone !== "gelaufen" && c.start_utc ? [t("alf_f_zeit"), c.wartet_auf ? t("lst_wartet_auf", { x: c.wartet_auf }) : `${alfUhr(c.start_utc)}–${alfUhr(c.ende_utc)}`] : null,
+    c.zustand === "nicht_gestartet" ? [t("alf_f_zeit"), t("alf_nicht_gestartet")] : zone === "ohne" ? [t("alf_f_zeit"), t("alf_ohne")] : null,
     (c.nach || []).length ? [t("alf_f_nach"), c.nach.map(x => kennung("A", x)).join(", ")] : null];
   lsFenster(`${kennung("A", aid)} · ${c.titel}`, felder, ...(zone === "offen" ? [alfFensterOrdnen(aid)] : []), el("div", { class: "alf-mehr" }));
   let a;
@@ -11945,14 +11989,24 @@ async function alfFenster(aid) {
 /* A2568 (TH180 Teil 3, Mockup D2813): Haltepunkte ohne Wortprosa – ＋ am Chip (danach: Stopp oder Prüfpunkt), darunter „↳ Stopp“ mit ✕
    (entfernt einen, der noch nichts tut) bzw. „Weiter“ am erreichten. Die Regeln rechnet die AMW (haltepunkte.py); ein Verstoß kommt als
    Meldung. Nur am PC (wie die Reihenfolge) – online nur ansehen. Daten: /api/ablauf „haltepunkte“ (die noch etwas halten). */
-const ALF_HP_CHIP = ["stopp", "pruefpunkt"];
+const ALF_HP_CHIP = ["stopp", "pruefpunkt", "aufraeumung"];             /* A2960: pruefpunkt heißt auf der Seite „Benutzer-Test“ */
 const alfHpAm = (d, aid) => (d.haltepunkte || []).filter(h => h.stelle[0] === "paket" && h.stelle[1] === aid);
 /* für alle zwischen Zeilen: die Stelle ist das letzte Paket der Zeile ("A<aid>" – die AMW findet die Zeile, in der es gerade steht) */
-const ALF_HP_ALLE = ["pruefpunkt", "backup", "volltest", "pause", "stopp"];
+const ALF_HP_ALLE = ["pruefpunkt", "backup", "aufraeumung", "volltest", "pause", "stopp"];
 const alfHpPaket = h => h.stelle[0] === "paket" ? h.stelle[1] : /^A\d+$/.test(String(h.stelle[1])) ? Number(String(h.stelle[1]).slice(1)) : null;
 function alfHpVorne(d) {
   const sichtbar = new Set([...(d.laeuft || []), ...(d.offen || []).flat()].map(c => c.aid));
-  return (d.haltepunkte || []).filter(h => !sichtbar.has(alfHpPaket(h)));
+  return (d.haltepunkte || []).filter(h => h.stelle[0] !== "ende" && !sichtbar.has(alfHpPaket(h)));
+}
+/* A2960 (A2959): am Ende – nach der letzten Zeile; erreicht, wenn alles davor fertig ist. ＋ wie zwischen den Zeilen (alle Arten). */
+const alfHpEnde = d => (d.haltepunkte || []).filter(h => h.stelle[0] === "ende");
+function alfEnde(d) {
+  const hp = alfHpEnde(d), schon = hp.map(h => h.art);
+  const menue = e => alfMenue(e, ALF_HP_ALLE, schon, (art, bis) => alfHpTun("setzen", { nach: { ende: true }, art, ...(bis ? { bis } : {}) }), t("alf_hp_menue_ende"));
+  if (!hp.length)
+    return API ? null : el("button", { type: "button", class: "alf-luecke alf-ende", title: t("alf_hp_am_ende"), "aria-label": t("alf_hp_am_ende"), onclick: menue }, el("span", {}, "＋"));
+  return el("div", { class: "alf-halt alf-ende" }, el("span", { class: "alf-halt-lbl" }, "⏸"), ...hp.map(h => alfHpZeile(h, false)),
+    !API && ALF_HP_ALLE.some(a => !schon.includes(a)) ? el("button", { type: "button", class: "alf-plus", title: t("alf_hp_am_ende"), "aria-label": t("alf_hp_am_ende"), onclick: menue }, "＋") : null);
 }
 function alfZwischen(d, zeile) {
   const ids = new Set(zeile.map(c => c.aid)), nach = zeile[zeile.length - 1].aid;
@@ -11967,14 +12021,26 @@ const alfBis = b => /^\d{4}-\d\d-\d\dT/.test(b || "") ? alfUhr(b) : b || "";
 function alfHpZeile(h, mitStelle) {
   const erreicht = h.zustand === "erreicht" || h.zustand === "rot";
   const lage = h.zustand === "rot" ? t("alf_hp_rot") : h.ergebnis === "laeuft" ? t("alf_hp_laeuft") : h.zustand === "erreicht" ? t("alf_hp_wartet") : "";
-  const wo = h.stelle[0] === "paket" ? kennung("A", h.stelle[1]) : t("alf_hp_zeile", { n: h.stelle[1] });
+  const wo = h.stelle[0] === "paket" ? kennung("A", h.stelle[1]) : h.stelle[0] === "ende" ? t("alf_hp_am_ende") : t("alf_hp_zeile", { n: h.stelle[1] });
   const name = t("alf_hp_" + h.art) + (h.art === "pause" && h.bis ? " " + t("alf_hp_bis", { x: alfBis(h.bis) }) : "");
   return el("div", { class: `alf-hp ${h.zustand}`, "data-hp": h.id },
-    el("span", { class: "alf-hp-name" }, (mitStelle ? wo + " " : "") + "↳ " + name),
+    h.art === "pruefpunkt" ? el("button", { type: "button", class: "alf-hp-name alf-hp-anleitung", title: t("alf_bt_anleitung"),   /* A2960 (A2958) */
+      onclick: e => { e.stopPropagation(); alfAnleitung(h); } }, (mitStelle ? wo + " " : "") + "↳ " + name + " · " + t("alf_bt_punkte", { n: (h.anleitung || []).length }))
+      : el("span", { class: "alf-hp-name" }, (mitStelle ? wo + " " : "") + "↳ " + name),
     lage ? el("span", { class: "alf-hp-zustand" }, lage) : null,
-    !API && erreicht ? el("button", { type: "button", class: "klein-knopf alf-hp-weiter", onclick: e => { e.stopPropagation(); alfHpTun("weiter", { id: h.id }); } }, t("alf_hp_weiter")) : null,
+    !API && erreicht ? el("button", { type: "button", class: "knopf haupt alf-hp-weiter",                 /* Entscheidung gefüllt (B3037) */ onclick: e => { e.stopPropagation(); alfHpTun("weiter", { id: h.id }); } }, t("alf_hp_weiter")) : null,
     !API && !erreicht ? el("button", { type: "button", class: "alf-hp-x", title: t("alf_hp_weg"), "aria-label": t("alf_hp_weg"),
       onclick: e => { e.stopPropagation(); alfHpTun("entfernen", { id: h.id }); } }, "✕") : null);
+}
+/* A2960 (A2958): der Benutzer-Test – je Paket ein Punkt: Was (Satz für die Versionshinweise, sonst Titel), Wo (Bilder, Mockups) */
+function alfAnleitung(h) {
+  const p = h.anleitung || [];
+  const wo = h.stelle[0] === "ende" ? t("alf_hp_am_ende") : h.stelle[0] === "paket" ? kennung("A", h.stelle[1]) : t("alf_hp_zeile", { n: h.stelle[1] });
+  lsFenster(t("alf_hp_pruefpunkt"), [[t("alf_bt_stelle"), wo]],
+    el("ol", { class: "alf-anleitung" }, ...(p.length ? p.map(x => el("li", { "data-aid": x.aid, class: x.fertig ? "fertig" : "" },
+      el("a", { class: "ref", onclick: () => alfFenster(x.aid) }, kennung("A", x.aid)), " ", x.was,
+      x.wo.length ? el("div", { class: "leise" }, t("alf_bt_wo"), " ", ...x.wo.flatMap((w, i) => [i ? " · " : "", el("a", { class: "verweis", onclick: () => dokumentDialog(w.id) }, w.text)])) : null,
+      x.klickweg ? el("div", { class: "leise" }, t("alf_bt_klickweg"), " ", x.klickweg) : null)) : [el("li", { class: "leise" }, t("alf_bt_leer"))])));
 }
 function alfStapel(c, zone, d, gruende, bewegt, hinweis) {
   const hp = alfHpAm(d, c.aid), schon = hp.map(h => h.art);
@@ -12083,11 +12149,24 @@ function alfEntwurfSetzen(zeilen, aid) {
   if (aid != null) (zustand.alfBewegt ||= new Set()).add(aid);
   if (!alfGeaendert()) { zustand.alfEntwurf = null; zustand.alfBewegt = null; }
 }
+/* A2960: rot ist ohne Entwurf, was die AMW nicht lösen konnte (d.konflikte); mit Entwurf rechnet die Seite (alfPruefen) */
+function alfRot(d, pr) {
+  if (alfGeaendert()) return pr ?? alfPruefen(alfZeilen(d), alfChips(d), d.kopf?.plaetze);
+  const aus = {};
+  for (const k of d.konflikte || []) (aus[k.aid] ||= []).push([k.code, k.werte || {}]);
+  return aus;
+}
+function alfKonflikte(d) {
+  const k = d.konflikte || [];
+  if (!k.length) return null;
+  return el("div", { class: "alf-konflikte" }, ...k.map(x => el("button", { type: "button", class: "alf-konflikt", "data-aid": x.aid, onclick: () => alfFenster(x.aid) },
+    el("span", { class: "ref" }, kennung("A", x.aid)), el("span", {}, "✗ " + alfGrundText([x.code, x.werte || {}])))));
+}
 const alfGap = i => API ? null : el("div", { class: "alf-gap", "data-gap": i }, el("span", {}));
 /* Leiste über dem Raster: Lage (Plan der AMW / von Hand geordnet / Entwurf gültig / n Konflikte) · Verwerfen · Speichern */
 function alfLeiste(d) {
   if (API) return null;
-  const n = Object.keys(alfPruefen(alfZeilen(d), alfChips(d), d.kopf?.plaetze)).length, g = alfGeaendert(), rot = n > 0;
+  const n = Object.keys(alfRot(d)).length, g = alfGeaendert(), rot = n > 0;
   const [art, text] = g ? (rot ? ["rot", t("alf_e_rot", { n })] : ["ok", t("alf_e_gut")])
     : rot ? ["rot", t("alf_e_konflikt", { n })] : d.ordnung ? ["hand", t("alf_e_hand", { x: zeit(d.ordnung.zeit_utc) })] : ["ok", t("alf_e_amw")];
   return el("div", { class: "alf-leiste" }, el("span", { class: "alf-lage " + art }, text),
@@ -12103,6 +12182,8 @@ function alfNeu() {
   alfFilter();
   const l = document.querySelector("#inhalt .alf-leiste"), neu = alfLeiste(d);
   if (l && neu) l.replaceWith(neu);
+  const k = document.querySelector("#inhalt .alf-konflikte"), kn = alfKonflikte(d);
+  if (k && kn) k.replaceWith(kn); else if (k) k.remove();
 }
 async function alfSpeichern() {
   const d = zustand.ablauf;
@@ -12161,7 +12242,7 @@ function alfZiehEnde() {
 }
 /* Seitenfenster eines offenen Chips: Befund der Prüfung, dazu ▲ früher · ▼ später · allein (dasselbe wie Ziehen, auch am Handy ohne Ziehen) */
 function alfFensterOrdnen(aid) {
-  const d = zustand.ablauf, gruende = d ? alfPruefen(alfZeilen(d), alfChips(d), d.kopf?.plaetze)[aid] : null;
+  const d = zustand.ablauf, gruende = d ? alfRot(d)[aid] : null;
   const befund = el("div", { class: "alf-befund" }, ...(gruende ? gruende.map(g => el("div", { class: "rot" }, "✗ " + alfGrundText(g)))
     : [el("div", { class: "ok" }, "✓ " + t("alf_passt"))]));
   if (API) return befund;
