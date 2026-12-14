@@ -11121,9 +11121,11 @@ window.addEventListener("amw-strom", e => {
    Arbeiter der AMW; je Zeile ein Fakten-Status (B2907) und der Bezug M › TH › A. Daten: d.agenten (/api/start), l.amw.team und
    sOk.plaetze – geholt über lsTeamDaten, damit A2154/A2156 später nur die Quelle tauschen. B2954: AMW und Team gleich hoch. */
 const LS_TEAM_ZEILE = 58, LS_TEAM_KURZ = 58, LS_TEAM_KOPF = 52, LS_TEAM_GRUPPE = 26, LS_AMW_FEST = 239;   /* feste Höhen (px), siehe CSS */
+/* A3002: die eigenen wartenden Läufe mit Platz aus der Schlange des Rechners ([{id, platz, …}]) */
+const lsWartend = d => (d.rechner?.schlange || []).filter(x => x.eigen && x.status === "wartet" && x.platz);
 function lsTeamDaten(d, l, s) {
   return { agenten: (d.agenten || []).filter(a => a.soll !== "aus" || a.zustand === "aktiv"), team: l?.amw?.team || { laeufe: [], kurz: [], pakete: {} },
-           plaetze: s?.plaetze || [], halt: (d.halt || []).length > 0, wartend: d.rechner?.eigene_wartend || [] };
+           plaetze: s?.plaetze || [], halt: (d.halt || []).length > 0, wartend: lsWartend(d) };
 }
 /* A2433 Punkt 2/3 (B2992): Wartegründe in Klartext – nie interne Schlüssel wie „stapel:buendel“, „pruefung:P1292“ oder „L5645“ */
 function lsWorauf(liste) {
@@ -11242,7 +11244,7 @@ function lsPaketSatz(nummer, titel, a, n) {
   return [k, " ", el("span", { class: "ls-luecke-marke", title: t("lp_luecke") }, "◌")];
 }
 /* A2433 Punkt 3 (CCamwTL #40858): die Test-Schlange = die Lauf-Schlange – je Paket mit eigenem Testlauf, der laufende zuerst („Test als 1.“),
-   dann die angemeldeten in der Reihenfolge der Schlange (rechner.eigene_wartend); ein Paket mit mehreren Läufen steht einmal. */
+   dann die angemeldeten in der Reihenfolge der Schlange (rechner.schlange, A3002); ein Paket mit mehreren Läufen steht einmal. */
 function lsTestSchlange(a, wartend) {
   const platz = new Map((wartend || []).map(w => [w.id, w.platz]));
   const rang = x => x.status === "laeuft" ? 0 : (platz.get(x.id) ?? 1e6);
@@ -11341,7 +11343,7 @@ async function sichtLeitstand(d, m) {
   amw.replaceChildren(lsAmw(d, l.amw, sOk?.status, th));
   team.replaceChildren(lsTeam(tx, th));
   if (pause) lsPauseKacheln(pause);
-  pakete.replaceChildren(lsPakete(l, d.rechner?.eigene_wartend));
+  pakete.replaceChildren(lsPakete(l, lsWartend(d)));
 }
 /* A2217: Nachladen ohne Springen – der stille Neubau des Leitstands (15-s-Takt, nach Aktionen) zeichnet in eine unsichtbare
    Kopie von #inhalt; danach wandern nur die geänderten Teile in die sichtbare Seite (Vergleich je Knoten mit isEqualNode, gleiche
