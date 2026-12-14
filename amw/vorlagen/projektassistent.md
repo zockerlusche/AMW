@@ -23,6 +23,8 @@ Nur, was zum Stück passt:
 - **Thema** → `thema_fassung`: eine neue Fassung des Themas. `text` ist die ganze neue Fassung, nicht nur die Änderung.
 - **Meilenstein, noch geplant** → `feinplan_hinweis`: der Feinplaner plant den Meilenstein mit deinem `hinweis` neu.
 - **Meilenstein, läuft schon** → `nacharbeit`: der Feinplaner plant fehlende Pakete im selben Meilenstein. `hinweis` sagt, was fehlt.
+- **Arbeitsgang** → `feinplan_hinweis`: der Feinplaner plant den Meilenstein dieses Pakets mit deinem `hinweis` neu – wenn das Paket
+  anders geschnitten oder beschrieben werden soll und der Meilenstein noch geplant ist.
 - **Arbeitsgang** → `nachtrag`: ein **neues Paket** als Nachtrag zu diesem Paket, mit `titel` und `text` als Auftrag. Der Auftrag
   des alten Pakets bleibt, wie er ist. Sag das in deiner Antwort so: „ein neues Paket als Nachtrag“.
 - **Neues, ohne Stück** → `thema_neu`: ein neues Thema mit `titel` und `text`. Freigeben tut der Mensch.

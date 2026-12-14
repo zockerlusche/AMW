@@ -228,13 +228,19 @@ def _vorschlag(art, v):
     return {**w.vorschlag, "status": "offen"}
 
 
-def _ausfuehren(con, pid, nr, v):
+def _ausfuehren(con, pid, art, nr, v):
     """Den Vorschlag als der Mensch über die vorhandene Funktion ausführen → Ergebnis als Satz."""
     from . import abschluss, feinplanung, themen
     mensch, a = kern.ENTWICKLER, v["aktion"]
     if a == "thema_fassung":
         name = con.execute("SELECT name FROM thema WHERE id = ?", (nr,)).fetchone()[0]
         return f"Neue Fassung {themen.pflegen(con, pid, mensch, name, v['text'])} von „{name}“ gespeichert"
+    if a == "feinplan_hinweis" and art == "A":       # TL #49414: am Arbeitsgang der Meilenstein des Pakets, Hinweis „A<n>: …“ wie bisher
+        bid = con.execute("SELECT bogen_id FROM aufgabe WHERE id = ? AND projekt_id = ?", (nr, pid)).fetchone()
+        if not bid or not bid[0]:
+            raise kern.AmwFehler(f"Besprechen: A{nr} gehört zu keinem Meilenstein")
+        feinplanung.neu_planen(con, pid, mensch, bid[0], f"A{nr}: {v['hinweis']}")
+        return f"Der Feinplaner plant M{bid[0]} mit deinem Hinweis zu A{nr} neu"
     if a == "feinplan_hinweis":
         feinplanung.neu_planen(con, pid, mensch, nr, v["hinweis"])
         return "Der Feinplaner plant den Meilenstein mit deinem Hinweis neu"
@@ -265,7 +271,7 @@ def ja(con, pid, art, nr, index):
             v = None
         if not v or v.get("status") != "offen" or v.get("aktion") not in oa.PA_AKTIONEN.get(art, ()):
             raise kern.AmwFehler("Besprechen: an dieser Stelle steht kein offener Vorschlag")
-        ergebnis = _ausfuehren(con, pid, nr, v)
+        ergebnis = _ausfuehren(con, pid, art, nr, v)
         assert z is not None
         z["besprechen"][kennung][int(index)]["vorschlag"].update(status="ja", ergebnis=ergebnis)
         z["besprechen"][kennung].append(_eintrag("amw", ergebnis))

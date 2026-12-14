@@ -43,7 +43,7 @@ ROLLEN = ("assistent", "co", "projektassistent")       # A2937: projektassistent
 NEU = "NEU"                                           # A2937: Besprechen ohne Stück („Neues Thema“)
 # A2937 (TH200 F1 A): was der Projektassistent je Stück vorschlagen darf – geschlossene Liste; „Ja, so“ führt es als der Mensch
 # über die vorhandene Funktion aus (amw/besprechen.py). Je Aktion die Pflichtangaben.
-PA_AKTIONEN = {"TH": ("thema_fassung",), "M": ("feinplan_hinweis", "nacharbeit"), "A": ("nachtrag",), NEU: ("thema_neu",)}
+PA_AKTIONEN = {"TH": ("thema_fassung",), "M": ("feinplan_hinweis", "nacharbeit"), "A": ("nachtrag", "feinplan_hinweis"), NEU: ("thema_neu",)}
 PA_ANGABEN = {"thema_fassung": ("text",), "feinplan_hinweis": ("hinweis",), "nacharbeit": ("hinweis",), "nachtrag": ("titel", "text"),
               "thema_neu": ("titel", "text")}
 CO_WAHL = ("1", "2", "3")                             # TH177 F8: 1 = Themen selbst · 2 = Übernommenes selbst · 3 = mit dem Agenten
