@@ -744,14 +744,26 @@ def lauf_stufe(con, l, v=None, jetzt=None):
     return basis
 
 
-def _halten_fuer(con, kandidaten, stufe_neu, v=None, speicher_frei=None):
+def ueberfaellig(con, l, v=None, jetzt=None):
+    """A3003: ein aufgerückter Lauf, der schon länger als aufruecken_min() auf Stufe „hoch“ wartet – gegen echte hoch-Läufe
+    entscheidet dann die Ankunft (wartende, lauf_start). So beschleunigt Vorrang, sperrt aber nie aus."""
+    n = aufruecken_min()
+    basis = VORRANG[vorrang_stufe(con, l["projekt_id"], v)]
+    if not n or basis >= VORRANG["hoch"] or l["status"] != "angemeldet":
+        return False
+    return _minuten_seit(l["angemeldet_utc"], jetzt) - (VORRANG["hoch"] - basis) * n > n
+
+
+def _halten_fuer(con, kandidaten, stufe_neu, v=None, speicher_frei=None, lid=None):
     """Platz freihalten (A1623 V2): der größte Speicherbedarf eines wartenden Laufs mit „hoch“, der vor einem Lauf der
-    Stufe stufe_neu steht – (GB, Lauf) oder (0, None). Aus, wenn die Einstellung aus ist."""
+    Stufe stufe_neu steht – (GB, Lauf) oder (0, None). Aus, wenn die Einstellung aus ist. A3003: ein überfälliger aufgerückter
+    Lauf steht auch vor einem „hoch“-Lauf, der nach ihm kam (lid: der Lauf, der starten will; None = ein neuer)."""
     if not platz_freihalten():
         return 0.0, None
     beste = (0.0, None)
     for h in kandidaten:
-        if lauf_stufe(con, h, v) == VORRANG["hoch"] and stufe_neu < VORRANG["hoch"] and _bedarf(con, h) > beste[0] \
+        if lauf_stufe(con, h, v) == VORRANG["hoch"] and _bedarf(con, h) > beste[0] \
+                and (stufe_neu < VORRANG["hoch"] or (ueberfaellig(con, h, v) and (lid is None or h["id"] < lid))) \
                 and not _passt_nie(con, h, speicher_frei_gb()[0] if speicher_frei is None else speicher_frei):
             beste = (float(_bedarf(con, h)), h)
     return beste
@@ -1020,7 +1032,7 @@ def wartende(con, pid=None):
     stufe = {z["id"]: lauf_stufe(con, z, v) for z in zeilen}      # mit Aufrücken nach Wartezeit (A1623 V2)
     basis = {p: VORRANG[vorrang_stufe(con, p, v)] for p in {z["projekt_id"] for z in zeilen}}
     rang = projekt_rang_stellen(con)
-    # bei gleicher Stufe zuerst die Stufe des Projekts (echtes „hoch“ vor aufgerücktem, TL #23284), dann die Rangfolge der
+    # bei gleicher Stufe zuerst die Stufe des Projekts (echtes „hoch“ vor aufgerücktem, TL #23284 – außer überfällig, A3003), dann die Rangfolge der
     # Projekte (A1924, PC-Einstellung projekt_rang des Menschen; nicht genannte danach), dann Ankunft
     # A2451: Projekte reihum – innerhalb derselben Stufe zuerst der 1. Lauf jedes Projekts, dann der 2. … (ein fremdes Projekt steht
     # nie hinter vielen Läufen eines anderen); erst danach die Rangfolge der Projekte und die Ankunft
@@ -1031,6 +1043,10 @@ def wartende(con, pid=None):
         gezaehlt[k] = runde[z["id"]] + 1
     rest = sorted((z for z in zeilen if z["rang"] < MENSCH_RANG),
                   key=lambda z: (-stufe[z["id"]], -basis[z["projekt_id"]], runde[z["id"]], rang.get(z["projekt_id"], len(rang)), z["id"]))
+    # A3003: wer aufgerückt schon länger als aufruecken_min auf „hoch“ wartet, steht vor jedem hoch-Lauf, der später kam
+    for u in sorted((z for z in rest if stufe[z["id"]] == VORRANG["hoch"] and ueberfaellig(con, z, v)), key=lambda z: z["id"]):
+        rest.remove(u)
+        rest.insert(next((i for i, y in enumerate(rest) if stufe[y["id"]] == VORRANG["hoch"] and y["id"] > u["id"]), len(rest)), u)
     je_projekt = {}
     for z in rest:
         je_projekt.setdefault(z["projekt_id"], []).append(z)
@@ -1099,7 +1115,8 @@ def lauf_start(con, pid, agent, beschreibung, rezept=None, schwer=True, schirm=F
         rang = projekt_rang_stellen(con)
         w_vor = [x for x in w if x["rang"] >= MENSCH_RANG             # ein neuer Lauf hat noch nicht gewartet: Stufe = Projekt-Stufe;
                  or (lauf_stufe(con, x), VORRANG[vorrang_stufe(con, x["projekt_id"])], -rang.get(x["projekt_id"], len(rang)))
-                 >= (eigene, eigene, -rang.get(pid, len(rang)))]   # Gleichstand wie wartende() (A1924: dann projekt_rang)
+                 >= (eigene, eigene, -rang.get(pid, len(rang)))   # Gleichstand wie wartende() (A1924: dann projekt_rang)
+                 or ueberfaellig(con, x)]                     # A3003: kam früher und wartet überfällig auf „hoch“
         schirm_zu = schirm_mod.sperrgrund(con) if schirm or any(x["schirm"] for x in w) else None
         grund = sperre or (schirm_zu if schirm else None) or _besetzt(con, pid, plaetze)[0]
         if schwer and not dazu and not selbst:     # A2451: wartet schon ein schwerer Lauf dieses Agenten, wird der neue gemerkt
@@ -1361,7 +1378,7 @@ def wartegrund(con, pid, l, speicher_frei=None):
         gruende.append("vor dir: " + ", ".join(_vordermann(con, pid, x, frei) for x in vor))
     g = _speicher_fehlt(con, pid, _bedarf(con, l), frei)
     if not g and _bedarf(con, l):
-        halten, h = _halten_fuer(con, [x for x in w if x["id"] != l["id"]], lauf_stufe(con, l), speicher_frei=frei)
+        halten, h = _halten_fuer(con, [x for x in w if x["id"] != l["id"]], lauf_stufe(con, l), speicher_frei=frei, lid=l["id"])
         if halten and _speicher_fehlt(con, pid, _bedarf(con, l) + halten, frei):
             gruende.append(f"Platz frei gehalten für L{h['id']} ({h['agent'] if h['projekt_id'] == pid else 'anderes Projekt'}) mit Vorrang: braucht {halten:g} GB")
     if g and speicher_frei is None:                     # echte Messung: sagen, wer den Speicher außerhalb der Warteschlange hält
