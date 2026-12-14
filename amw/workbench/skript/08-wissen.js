@@ -732,7 +732,7 @@ function pwAuftragMehr(p) {
     catch (e) { toast(t("fehler", { x: e.message }), true); } } }, t("pjw_mehr")));
   return text;
 }
-function pwOeffne(was) { zustand.pwFenster = was; pwFensterZeichnen(); pwZeileWahl(was?.art === "thema" ? was.id : null); }   /* A2935 */
+function pwOeffne(was) { zustand.pwFenster = was; pwFensterZeichnen(); pwZeileWahl(was?.art === "thema" ? was.id : null); sgZeileWahl(was); }   /* A2935, A2936 */
 /* Grund ohne Freigeben-Knopf in einem Satz – Themen-Seite und Projektweg (A2345) zeigen dieselben Texte */
 /* A2351 (W2527): Status eines Themas als Wort – „wartet auf Ja: Lead“ nennt, wessen Ja vor dem Menschen fehlt (kein Knopf bis dahin) */
 function thStatus(z) {

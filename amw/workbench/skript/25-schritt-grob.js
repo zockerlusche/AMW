@@ -22,7 +22,7 @@ function pwGrob(d) {
     if (sgOffen(g)) {
       const a = v.knoepfe.anlegen;
       pwHaupt = el("span", { class: "sg-knoepfe" }, a.geht ? null : el("span", { class: "leise sg-grund" }, a.grund),
-        el("button", { class: "knopf sg-ueberarbeiten", type: "button", onclick: () => sgUeberarbeiten(v) }, t("pjw_ueberarbeiten")),
+        el("button", { class: "knopf sg-ueberarbeiten", type: "button", onclick: () => sgUeberarbeiten(zustand.pwDaten?.grob_schritt?.vorschlag || v) }, t("pjw_ueberarbeiten")),   /* der jüngste Stand, nicht der beim Zeichnen */
         el("button", { class: "knopf haupt sg-anlegen", type: "button", disabled: a.geht ? null : true, title: a.grund || null,
           onclick: () => pwTun(a.weg, { fassung: a.fassung }, t("sg_ok_angelegt")) }, t("sg_anlegen")));
     }
@@ -61,6 +61,10 @@ async function sgUeberarbeiten(v) {                                       /* E6:
 async function sgHinweis(zu, frage) {                                     /* ⋯ Früher/Später/Herausnehmen und Ergänzen: ein Hinweis mit Bezug */
   const x = await rueckfrage(frage, { ja: t("pjw_als_hinweis"), eingabe: t("pjw_ergaenzen_ph") });
   if (x) pwTun("/api/projektweg/hinweis", { plan: "grob", zu, text: x }, t("pjw_ok_hinweis"));
+}
+function sgZeileWahl(w) {                                                 /* die offene Zeile ist markiert – sofort, wie Schritt 1 */
+  document.querySelectorAll("#inhalt .sg-liste .pjw-zeile").forEach(z => z.classList.toggle("gewaehlt",
+    w?.art === "ms" ? z.dataset.ms === w.id : w?.art === "sgthema" ? z.dataset.th === String(w.id) : false));
 }
 function sgZu() { zustand.pwFenster = null; document.getElementById("pjw-fenster")?.remove(); document.querySelectorAll("#inhalt .sg-liste .gewaehlt").forEach(z => z.classList.remove("gewaehlt")); }
 /* Seitenfenster eines Meilensteins im Vorschlag: Felder aus E3, Begründung des Planers, Verlauf (die Fassung) */
