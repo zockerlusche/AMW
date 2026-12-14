@@ -2715,7 +2715,7 @@ const TEXTE = {
     rh_wartet: "wartet", rh_laeuft: "läuft", rh_abgebrochen: "abgebrochen", rh_jetzt: "jetzt", rh_seit: "seit {x}", rh_dauer: "außerhalb der Warteschlange",
     rh_l_eigen: "Lauf dieses Projekts", rh_l_fremd: "anderes Projekt", rh_l_wartet: "wartet", rh_l_dauer: "außerhalb der Warteschlange belegt", rh_l_fuellung: "Füllung = Arbeitsspeicher", rh_spur: "Rechner",
     rh_l_tage: "Rechner belegt (je Tag)", rh_tag: "{x}: {n} Läufe, {h} Stunden belegt", rh_tag1: "{x}: 1 Lauf, {h} Stunden belegt", re_dauer_kurz: "{n} GB dauerhaft belegt", re_dauer: "Außerhalb der Warteschlange belegt: {x}", re_dauer_eintrag: "{name} {n} GB seit {x}",
-    re_dauerlaeufe: "Dauerläufe: {x}.", re_l_laeuft: "läuft seit {x}", re_l_platz: "Platz {p} · wartet seit {x}", re_l_wartet: "wartet seit {x}", re_l_grund: "wartet, weil: {x}", re_vorziehen: "Vorziehen",
+    re_dauerlaeufe: "Dauerläufe: {x}.", re_l_laeuft: "läuft seit {x}", re_platz: "Platz {p} · wartet seit {x}", re_l_wartet: "wartet seit {x}", re_l_grund: "wartet, weil: {x}", re_vorziehen: "Vorziehen",
     re_vorziehen_frage: "L{l} „{x}“ an die Spitze der Warteschlange stellen? Laufende Läufe werden nicht abgebrochen.", re_vorgezogen: "L{l} steht jetzt vorn", re_dl_eigen: "L{l} ({a}) {n} von {g} GB", re_dl_fremd: "anderes Projekt {n} von {g} GB", re_dl_eigen_o: "L{l} ({a}) bis {g} GB", re_dl_fremd_o: "anderes Projekt bis {g} GB",
     re_art_ki: "lokale KI", re_art_vm: "virtuelle Maschine", e_dauer: "Dauerhaft belegt anzeigen ab (GB)", e_dauer_h: "Programme, die länger als 10 Minuten so viel Arbeitsspeicher belegen, erscheinen unter „Rechner“; 0 = aus.", re_platte_kurz: "Laufwerk {x} fast voll", re_platte: "Laufwerk {x} {n} GB frei ({p} %)",
     e_platte_gelb: "Warnen, wenn auf einem Laufwerk weniger frei ist als (%)", e_platte_rot: "Dringend warnen unter (%)", e_platte_h: "Darunter bekommen Lead und du eine Nachricht; gilt für Datenbank und Projektordner.", e_sich: "Sicherungen: alle behalten (Tage)", e_sich_h: "Ältere: je Woche die neueste ins Archiv, dort 2 Monate; die übrigen löscht die AMW.", e_laufwerke: "Laufwerke",
@@ -3376,7 +3376,7 @@ const TEXTE = {
     rh_wartet: "waiting", rh_laeuft: "running", rh_abgebrochen: "cancelled", rh_jetzt: "now", rh_seit: "since {x}", rh_dauer: "outside the queue",
     rh_l_eigen: "run of this project", rh_l_fremd: "other project", rh_l_wartet: "waiting", rh_l_dauer: "in use outside the queue", rh_l_fuellung: "fill = memory", rh_spur: "Computer",
     rh_l_tage: "computer in use (per day)", rh_tag: "{x}: {n} runs, {h} hours in use", rh_tag1: "{x}: 1 run, {h} hours in use", re_dauer_kurz: "{n} GB in long-term use", re_dauer: "In use outside the queue: {x}", re_dauer_eintrag: "{name} {n} GB since {x}",
-    re_dauerlaeufe: "Continuous runs: {x}.", re_l_laeuft: "running since {x}", re_l_platz: "place {p} · waiting since {x}", re_l_wartet: "waiting since {x}", re_l_grund: "waiting because: {x}", re_vorziehen: "Move up",
+    re_dauerlaeufe: "Continuous runs: {x}.", re_l_laeuft: "running since {x}", re_platz: "place {p} · waiting since {x}", re_l_wartet: "waiting since {x}", re_l_grund: "waiting because: {x}", re_vorziehen: "Move up",
     re_vorziehen_frage: "Move L{l} “{x}” to the front of the queue? Running runs are not stopped.", re_vorgezogen: "L{l} is now at the front", re_dl_eigen: "L{l} ({a}) {n} of {g} GB", re_dl_fremd: "other project {n} of {g} GB", re_dl_eigen_o: "L{l} ({a}) up to {g} GB", re_dl_fremd_o: "other project up to {g} GB",
     re_art_ki: "local AI", re_art_vm: "virtual machine", e_dauer: "Show long-term memory use from (GB)", e_dauer_h: "Programs using this much memory for over 10 minutes appear under “Computer”; 0 = off.", re_platte_kurz: "Drive {x} almost full", re_platte: "Drive {x} {n} GB free ({p} %)",
     e_platte_gelb: "Warn when a drive has less free space than (%)", e_platte_rot: "Warn urgently below (%)", e_platte_h: "Below this the lead and you get a message; applies to the database and project folders.", e_sich: "Backups: keep all (days)", e_sich_h: "Older: the newest of each week goes to the archive for 2 months; the AMW deletes the rest.", e_laufwerke: "Drives",
@@ -5905,7 +5905,7 @@ function rechnerFeld(r, feld) {
   const sl = r.schlange || [];
   if (sl.length) f.querySelector(".zeile")?.replaceWith(el("div", { class: "re-schlange", id: "re-schlange" }, sl.map(x => {
     const laeuft = x.status === "laeuft";
-    const stand = laeuft ? t("re_l_laeuft", { x: zeit(x.seit_utc) }) : x.platz ? t("re_l_platz", { p: x.platz, x: zeit(x.seit_utc) }) : t("re_l_wartet", { x: zeit(x.seit_utc) });
+    const stand = laeuft ? t("re_l_laeuft", { x: zeit(x.seit_utc) }) : x.platz ? t("re_platz", { p: x.platz, x: zeit(x.seit_utc) }) : t("re_l_wartet", { x: zeit(x.seit_utc) });
     return el("div", { class: "re-l" + (laeuft ? " laeuft" : ""), "data-lauf": x.id },
       el("div", { class: "re-l-kopf" }, el("b", {}, `L${x.id}`), [x.projekt, x.agent, stand].filter(Boolean).join(" · ")),
       el("div", { class: "re-l-text" }, x.text || ""),
