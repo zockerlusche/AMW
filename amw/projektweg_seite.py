@@ -5,6 +5,7 @@ Zustand (G12) – alles kommt aus den Modulen, die den Weg schon führen:
 - Leiste: projektweg.sicht (A2023) – Zustand je Schritt, wer dran ist;
 - Konzept: themen (Status je Thema, Tor), grobplan.abgeschlossen (A2030);
 - Grobplan: grobplan.fassungen/entwurf (jede Fassung bleibt), planhinweis (A2028: Hinweise, Änderungen gegenüber der vorigen);
+- Schritt 2 Grobplanung (A2936, TH200 E9): schritt_grob.daten – Themen mit Meilensteinen, Änderungen in der Zeile, Knöpfe;
 - Feinplan: Meilensteine mit ihren Paketen in Stufen (planung.wellen), Freigaben (planansicht), Feinplaner (A2031);
 - Umsetzung: laufende Meilensteine mit Paket-Status;
 - Abschluss: Prüf-Ergebnis (A2029), Abschlussbericht und Abnahme je Meilenstein;
@@ -64,7 +65,7 @@ def grob(con, pid):
     fassungen, vorige = [], None
     ja = grobplan.angenommen(con, pid)
     weg = _verworfene_schluessel(con, pid, ja)
-    sprache = grobplan.durchsprache(con, pid)                          # A2408: passt je Meilenstein, Antworten auf Planer-Fragen
+    sprache = grobplan.durchsprache(con, pid)                          # A2408: Antworten auf Planer-Fragen (A2936: kein „passt“ mehr)
     for f in grobplan.fassungen(con, pid):
         if f.get("laeuft"):
             continue
@@ -72,7 +73,7 @@ def grob(con, pid):
         d = e.get("entwurf")
         x = {"fassung": f["fassung"], "id": f["id"], "zeit_utc": f["zeit_utc"], "modell": f.get("modell"), "usd": f.get("usd"),
              "fehler": f.get("fehler"), "angenommen": f.get("angenommen"), "meilensteine": [], "befunde": [], "fragen": [],
-             "grund": None, "aenderung": None, "passt": [], "antworten": {}, "antwort_zeit": {}, "durchgesprochen": False}
+             "grund": None, "aenderung": None, "antworten": {}}
         if d:
             x.update(meilensteine=[_meilenstein(m) for m in d.get("meilensteine") or []], befunde=d.get("befunde") or [],
                      fragen=d.get("fragen") or [], grund=d.get("grund"))
@@ -81,12 +82,7 @@ def grob(con, pid):
                 x["aenderung"] = {"neu": v["neu"], "geaendert": [{"titel": t, "felder": fe} for t, fe in v["geaendert"]],
                                   "entfallen": v["entfallen"]}
             vorige = d
-            sp = sprache.get(f["fassung"]) or {"passt": set(), "antworten": {}}
-            x["passt"] = [m["schluessel"] for m in x["meilensteine"] if m["schluessel"] in sp["passt"]]
-            x["antworten"] = sp["antworten"]
-            x["antwort_zeit"] = sp.get("zeit") or {}                # A2513 Punkt 8: wann beantwortet (Zeile oder „Fragen“)
-            x["durchgesprochen"] = (len(x["passt"]) == len(x["meilensteine"]) > 0
-                                    and all(str(i) in sp["antworten"] for i in range(len(x["fragen"]))))
+            x["antworten"] = (sprache.get(f["fassung"]) or {}).get("antworten") or {}
             if ja and weg and f["fassung"] == ja.get("fassung"):           # A2086 (1): verworfene auch in Liste und Zuordnung weglassen
                 x["meilensteine"] = [{**m, **{k: [y for y in m.get(k) or [] if y not in weg] for k in ("nach", "gleichzeitig")}}
                                      for m in x["meilensteine"] if m.get("schluessel") not in weg]
@@ -470,18 +466,6 @@ def _trotz_offenem_konzept(schritte, g, u, fr):
             je[s].update(zustand=z, zeichen=projektweg.ZEICHEN[z])
 
 
-def _grob_fragen_offen(schritte, g, ich):
-    """A2513 Punkt 8 (Marcel 14:46): kein ✓ am Grobplan, solange eine Frage des Planers zum angenommenen Grobplan offen ist – ● und bei
-    dir (die Antwort gibt der Mensch, an der Meilenstein-Zeile). Nur die Anzeige; das Tor und die Freigaben bleiben."""
-    ja = (g.get("angenommen") or {}).get("fassung")
-    f = next((x for x in g["fassungen"] if x["fassung"] == ja), None) if ja is not None else None
-    if not f or not any(str(i) not in (f.get("antworten") or {}) for i in range(len(f.get("fragen") or []))):
-        return
-    x = next(s for s in schritte if s["schritt"] == "grob")
-    if x["zustand"] == "erledigt":
-        x.update(zustand="dran", zeichen=projektweg.ZEICHEN["dran"], wer=[ich], bei_dir=True)
-
-
 LAUF_SCHRITT = {"gegenlesen": "konzept", "grobplaner": "grob", "feinplaner": "fein", "planer": "fein", "abschluss": "abschluss"}
 
 
@@ -533,8 +517,9 @@ def daten(con, pid):
     dran = _abnahme_dran(con, pid, schritte, dran, f, u, ab, ich)
     _trotz_offenem_konzept(schritte, g, u, fr)
     _fein_wirklich_fertig(con, pid, schritte, f, ich)
-    _grob_fragen_offen(schritte, g, ich)
+    from . import schritt_grob
     return {"schritte": schritte, "dran": dran, "zeile": s["zeile"], "konzept": k, "grob": g,
+            "grob_schritt": schritt_grob.daten(con, pid),                                          # A2936: Schritt 2 nach TH200 E9
             "fein": f, "umsetzung": u, "abschluss": ab, "laufende": laufende(con, pid), "fragen": fragen(con, pid),
             "zurueck": zurueckgestellt(con, pid),                                                   # A2731
             "freigaben": freigaben(con, pid),                                                       # A2863

@@ -19,7 +19,6 @@ Ereignisse (plan_ereignis, ohne Schemaänderung, Text JSON):
   grobplan_entwurf      {"fassung", "modell", "usd", "lauf", "themen", "entwurf" | "fehler"}
   grobplan_ja_stimme    {"bezug", "rolle"}                       – ein Ja von Co oder Lead zum Grobplan
   grobplan_ja           {"fassung", "entwurf", "angelegt": {"M1": "M7"}, "durch"}
-  grobplan_ms_passt     {"fassung", "ms", "an"}                   – A2408: der Mensch sagt je Meilenstein „passt“ (Einzelfreigabe)
   grobplan_frage_antwort {"fassung", "frage", "option"}           – A2408: Antwort auf eine Frage des Planers (geht als Hinweis an ihn)
 
 Schema des Grobplans (JSON):
@@ -324,6 +323,10 @@ def _dateien(con, pid, frei, ordner):
     teile["pakete.md"] = "# Offene Pakete des Projekts\n\n" + ("\n".join(f"- A{x['id']} [{x['status']}] {x['titel']}" for x in offen)
                                                              or "(keine)") + "\n"
     teile["schema.md"] = "# Antwort-Format\n\n" + SCHEMA_TEXT + "\n"
+    antworten = kern.antworten_an_amw(con, pid, "Grobplan Fassung ")          # A2936 (TL #48979): wie der Feinplaner (A2195)
+    if antworten:
+        teile["antworten.md"] = "# Antworten auf deine Fragen (gelten für diesen Plan)\n\n" + "\n".join(
+            f"- F{f['id']} {f['kurz']}\n  Antwort ({f['von'] or '–'}): {f['antwort']}" for f in antworten) + "\n"
     for name, text in teile.items():
         with open(os.path.join(ordner, *name.split("/")), "w", encoding="utf-8", newline="\n") as d:
             d.write(text)
@@ -559,8 +562,9 @@ def reihenfolge(entwurf):
 
 
 def entwurf_eintragen(con, pid, fassung, ergebnis, modell=None, usd=None, lauf=None, fehler=None, frei=None):
-    """Das Ergebnis eines Laufs als Fassung eintragen (geprüft – oder mit den Funden als Fehler). Fragen des Planers gehen als
-    Fragen der AMW an den Lead (A2021: nur der Lead fragt den Menschen), der Lead bekommt eine Meldung. Rückgabe: das Ereignis."""
+    """Das Ergebnis eines Laufs als Fassung eintragen (geprüft – oder mit den Funden als Fehler). A2936 (TL #48979, TH200 E2/C5): Fragen
+    des Planers gehen als Fragen der AMW an den Menschen (unter „Fragen“, dort zählen sie); eine neue gültige Fassung schließt die
+    offenen Fragen der älteren (verworfen, Grund im Verlauf). Der Lead bekommt eine Meldung. Rückgabe: das Ereignis."""
     frei = themen_frei(con, pid) if frei is None else frei
     entwurf, funde = None, None
     if fehler:
@@ -586,13 +590,41 @@ def entwurf_eintragen(con, pid, fassung, ergebnis, modell=None, usd=None, lauf=N
                          f"Grobplan Fassung {fassung}: {len(entwurf['meilensteine'])} Meilensteine, {len(entwurf['befunde'])} Befunde,"
                          f" {len(entwurf['fragen'])} Fragen – Ja oder neu planen"[:140],
                          zusammenfassung(entwurf) + f"\n\n({modell or '–'}, {kosten})\nAnsehen: amw thema grobplan · Ja: amw thema grobplan-ja")
-    for q in (entwurf or {}).get("fragen") or []:
+    if entwurf:
+        _alte_fragen_schliessen(con, pid, fassung)
+    for i, q in enumerate((entwurf or {}).get("fragen") or []):
         try:
-            kern.frage_neu(con, pid, "AMW", "tl", FRAGE_KURZ.format(fassung=fassung, frage=q["frage"])[:200], list(q["optionen"].items()),
-                           empfehlung=q["empfehlung"], grund=q["grund"], pruefen=False)
+            kern.frage_neu(con, pid, "AMW", "entwickler", FRAGE_KURZ.format(fassung=fassung, frage=q["frage"])[:200],
+                           list(q["optionen"].items()), empfehlung=q["empfehlung"], grund=q["grund"], pruefen=False,
+                           worum=f"Grobplan Fassung {fassung} · Frage {i + 1}" + (f" · {q['meilenstein']}" if q.get("meilenstein") else "")
+                           + (" · " + ", ".join(f"TH{t}" for t in q["themen"]) if q.get("themen") else ""))
         except kern.AmwFehler:
             pass                                          # eine Frage, die nicht durchgeht, hält den Entwurf nicht auf
     return {**werte, "id": eid}
+
+
+def _offene_fragen(con, pid):
+    """Offene Fragen des Grobplaners (frage, von der AMW) – [(id, Fassung)]."""
+    aus = []
+    for r in con.execute("SELECT id, kurz FROM frage WHERE projekt_id = ? AND von = 'AMW' AND status = 'offen'"
+                         " AND kurz LIKE 'Grobplan Fassung %: %'", (pid,)):
+        nr = r["kurz"].partition(": ")[0].removeprefix("Grobplan Fassung ").strip()
+        if nr.isdigit():
+            aus.append((r["id"], int(nr)))
+    return aus
+
+
+def _alte_fragen_schliessen(con, pid, fassung):
+    """A2936 (TL #48979): eine neue gültige Fassung schließt die offenen Fragen der älteren – nichts steht doppelt unter „Fragen“."""
+    alt = [fid for fid, f in _offene_fragen(con, pid) if f < int(fassung)]
+    if not alt:
+        return
+    with db.schreiben(con):
+        t = db.jetzt()
+        for fid in alt:
+            con.execute("UPDATE frage SET status = 'verworfen' WHERE id = ? AND status = 'offen'", (fid,))
+            db.einfuegen(con, "frage_verlauf", frage_id=fid, zeit_utc=t, von="AMW", art="nachtrag",
+                         text=f"Erledigt durch Grobplan Fassung {fassung} – der Planer hat neu geplant")
 
 
 def zusammenfassung(entwurf):
@@ -610,7 +642,7 @@ def zusammenfassung(entwurf):
     return "\n".join(z)
 
 
-PASST, ANTWORT = "grobplan_ms_passt", "grobplan_frage_antwort"
+ANTWORT = "grobplan_frage_antwort"          # A2936 (TL #48355): kein „passt“ je Meilenstein mehr – nur offene Fragen halten das Anlegen
 
 
 def _fassung_entwurf(con, pid, fassung):
@@ -620,21 +652,10 @@ def _fassung_entwurf(con, pid, fassung):
     return e["entwurf"]
 
 
-def ms_passt(con, pid, von, fassung, ms, an=True):
-    """A2408 (B27 b, B28 h): „passt“ je Meilenstein – die Einzelfreigabe vor dem Gesamt-Ja. Nur der Mensch."""
-    if not rechte.ist_mensch(von):
-        raise kern.AmwFehler("„passt“ je Meilenstein sagt nur der Mensch")
-    d = _fassung_entwurf(con, pid, fassung)
-    ms = str(ms or "").strip().upper()
-    if ms not in {m["schluessel"] for m in d.get("meilensteine") or []}:
-        raise kern.AmwFehler(f"{ms or '–'} gibt es in Grobplan Fassung {fassung} nicht")
-    with db.schreiben(con):
-        _ereignis(con, pid, von, PASST, fassung=int(fassung), ms=ms, an=bool(an))
-    return {"fassung": int(fassung), "ms": ms, "an": bool(an)}
-
-
 def frage_antwort(con, pid, von, fassung, frage, option):
-    """A2408 (B27 d): Antwort auf eine Frage des Planers an ihrer Meilenstein-Zeile – geht als Hinweis an den Planer (mit Bezug)."""
+    """A2408 (B27 d): Antwort auf eine Frage des Planers aus dem Begleiter (onboarding_agent). A2936 (TL #48979): Steht sie als Frage
+    unter „Fragen“, beantwortet dies genau diese Frage (kern.frage_antworten – wie ein Klick dort; der Planer liest die Antwort beim
+    nächsten Lauf, antworten.md). Nur alte Fassungen ohne diese Frage: Ereignis und Hinweis an den Planer wie früher."""
     from . import planhinweis
     if not rechte.ist_mensch(von):
         raise kern.AmwFehler("Fragen des Planers beantwortet der Mensch")
@@ -647,20 +668,16 @@ def frage_antwort(con, pid, von, fassung, frage, option):
     option = str(option or "").strip()
     if option not in (q.get("optionen") or {}):
         raise kern.AmwFehler(f"Option {option or '–'} gibt es bei dieser Frage nicht")
+    kurz = FRAGE_KURZ.format(fassung=int(fassung), frage=q.get("frage") or "")[:200]
+    f = con.execute("SELECT id FROM frage WHERE projekt_id = ? AND von = 'AMW' AND status = 'offen' AND kurz = ? ORDER BY id DESC LIMIT 1",
+                    (pid, kurz)).fetchone()
+    if f:
+        kern.frage_antworten(con, pid, f["id"], "option", option, "chat", von=von)
+        return {"fassung": int(fassung), "frage": int(frage), "option": option, "frage_id": f["id"]}
     with db.schreiben(con):
         _ereignis(con, pid, von, ANTWORT, fassung=int(fassung), frage=int(frage), option=option)
     planhinweis.hinweis(con, pid, von, "grob", f"Frage „{q['frage']}“: {option} – {q['optionen'][option]}", q.get("meilenstein") or None)
     return {"fassung": int(fassung), "frage": int(frage), "option": option}
-
-
-def fragen_offen_nach_ja(con, pid):
-    """A2513 Punkt 8 (Marcel 14:46): Fragen des Planers, die beim Grobplan-Ja noch offen waren und es noch sind – [(Fassung, Nr.)].
-    Sie warten auf den Menschen (Menüzahl, Schrittzeile), beantworten geht auch nach dem Ja (frage_antwort, als Hinweis an den Planer)."""
-    ja = angenommen(con, pid)
-    if not ja or ja.get("fassung") is None:
-        return []
-    fassung = int(ja["fassung"])
-    return [(fassung, i) for i in offen(con, pid, fassung)[1]]
 
 
 FRAGE_KURZ = "Grobplan Fassung {fassung}: {frage}"          # so stellt der Planer seine Fragen auch unter „Fragen“ (entwurf_eintragen)
@@ -687,28 +704,24 @@ def _beantwortete_fragen(con, pid):
 
 
 def durchsprache(con, pid):
-    """{fassung: {"passt": {ms}, "antworten": {frage: option}, "zeit": {frage: UTC}}} – der letzte Stand je Meilenstein bzw. Frage.
-    A2513 Punkt 8: Antworten kommen von der Zeile im Projektweg (ANTWORT) und von „Fragen“ (dieselbe Frage dort beantwortet) – die
+    """{fassung: {"antworten": {frage: option}, "zeit": {frage: UTC}}} – die letzte Antwort je Frage des Planers.
+    A2513 Punkt 8: Antworten kommen von „Fragen“ (dort stellt der Planer sie, FRAGE_KURZ) und aus dem Begleiter (ANTWORT) – die
     jüngere gilt."""
     aus = {}
-    for e in _ereignisse(con, pid, PASST):
-        x = aus.setdefault(e.get("fassung"), {"passt": set(), "antworten": {}, "zeit": {}})
-        (x["passt"].add if e.get("an", True) else x["passt"].discard)(e.get("ms"))
     antworten = [(e.get("fassung"), e.get("frage"), e.get("option"), e["zeit_utc"]) for e in _ereignisse(con, pid, ANTWORT)]
     for fassung, frage, option, zeit in sorted(antworten + _beantwortete_fragen(con, pid), key=lambda x: x[3] or ""):
-        x = aus.setdefault(fassung, {"passt": set(), "antworten": {}, "zeit": {}})
+        x = aus.setdefault(fassung, {"antworten": {}, "zeit": {}})
         x["antworten"][str(frage)], x["zeit"][str(frage)] = option, zeit
     return aus
 
 
 def offen(con, pid, fassung=None):
-    """A2408 (P1292): was vor dem Gesamt-Ja des Menschen noch durchzusprechen ist – (Meilensteine ohne „passt“, Fragen ohne Antwort)
-    der Fassung (jüngste ohne Angabe). Dieselbe Regel wie die Seite (projektweg_seite: durchgesprochen)."""
+    """Die Fragen des Planers ohne Antwort in der Fassung (jüngste ohne Angabe) – [Nr.]. A2936 (TL #48355): nur sie halten
+    „Meilensteine anlegen“ (schritt_grob, aktionen grob-freigeben); ein „passt“ je Meilenstein gibt es nicht mehr."""
     e = entwurf(con, pid, fassung) or {}
     d = e.get("entwurf") or {}
-    sp = durchsprache(con, pid).get(e.get("fassung")) or {"passt": set(), "antworten": {}}
-    return ([m["schluessel"] for m in d.get("meilensteine") or [] if m.get("schluessel") not in sp["passt"]],
-            [i for i in range(len(d.get("fragen") or [])) if str(i) not in sp["antworten"]])
+    sp = durchsprache(con, pid).get(e.get("fassung")) or {"antworten": {}}
+    return [i for i in range(len(d.get("fragen") or [])) if str(i) not in sp["antworten"]]
 
 
 def fassungen(con, pid):

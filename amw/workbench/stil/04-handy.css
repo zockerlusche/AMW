@@ -144,9 +144,6 @@ button.pjw-karte:hover { background: var(--flaeche2); }
 .pjw-oben { display: flex; gap: 10px; align-items: baseline; }
 .pjw-oben b { font: 600 15px var(--titel); }
 .pjw-marke { font-size: 13px; color: var(--tinte); font-style: italic; }
-.pjw-fund { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 2px 10px; padding: 8px 0; border-bottom: 1px solid var(--linie); font-size: 14px; }
-.pjw-fund:last-child { border-bottom: 0; }
-.pjw-art { font: 600 13px var(--titel); color: var(--leise); }
 .pjw-frage { display: flex; flex-direction: column; gap: 6px; }
 .pjw-frage > .pjw-lbl { color: var(--bernstein); }
 .pjw-hinweise { font-size: 14px; display: flex; flex-direction: column; gap: 4px; }
@@ -229,7 +226,6 @@ button.pjw-karte:hover { background: var(--flaeche2); }
   .pjw-zurueck { display: inline-block; }
   .pjw-zwei { grid-template-columns: minmax(0, 1fr); }
   .pjw-zeile { grid-template-columns: 46px minmax(0, 1fr) auto; }
-  .pjw-fund { grid-template-columns: minmax(0, 1fr); }
   .pjw-felder { grid-template-columns: minmax(0, 1fr); gap: 0; } .pjw-felder > span:nth-child(even) { margin-bottom: 8px; }
   .pjw-fenster { padding: 14px 16px 30px; }
 }

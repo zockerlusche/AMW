@@ -241,7 +241,7 @@ class Werkzeuge:
         """Die Themen des Projekts; A2343: dazu der Themenvorschlag aus der Sichtung des Bestands (noch nicht angelegt)."""
         return {"themen": self.themen, **({"vorschlag_aus_der_sichtung": self.themen_vorschlag} if self.themen_vorschlag else {})}
 
-    # --- A2529 (Marcel 14:53: „sehe Grobplan nicht“): Grob-/Feinplan lesen, Planer-Frage beantworten, „passt“ setzen ---------------
+    # --- A2529 (Marcel 14:53: „sehe Grobplan nicht“): Grob-/Feinplan lesen, Planer-Frage beantworten (A2936: kein „passt“ mehr) ------
     def plan_lesen(self):
         return {"plan": self.plan}
 
@@ -288,18 +288,6 @@ class Werkzeuge:
             return {"ok": False, "fehler": f"Option {option or '–'} gibt es bei dieser Frage nicht: {', '.join(f.get('optionen') or {})}"}
         self.auftraege.append({"art": "frage_antwort", "fassung": g["fassung"], "frage": f["nr"], "option": option, "wort": w})
         return {"ok": True, "hinweis": "Die AMW trägt die Antwort nach deiner Antwort ein – als Antwort des Menschen"}
-
-    def meilenstein_passt(self, fassung, ms, wort):
-        """„passt“ an einer Meilenstein-Zeile – nur auf das ausdrückliche Wort des Menschen aus dieser Nachricht."""
-        w = self._wort(wort)
-        if not w:
-            return {"ok": False, "fehler": "Nur auf das ausdrückliche Wort des Menschen – zitiere es"}
-        g = self.plan.get("grobplan") or {}
-        ms = str(ms or "").strip().upper()
-        if not g or _zahl(fassung) != g.get("fassung") or ms not in {m["schluessel"] for m in g.get("meilensteine") or []}:
-            return {"ok": False, "fehler": f"{ms or '–'} gibt es in Grobplan Fassung {fassung} nicht – plan_lesen"}
-        self.auftraege.append({"art": "passt", "fassung": g["fassung"], "ms": ms, "wort": w})
-        return {"ok": True, "hinweis": "Die AMW setzt „passt“ nach deiner Antwort – als Wort des Menschen"}
 
     def _thema(self, name):
         n = str(name or "").strip()
@@ -685,7 +673,7 @@ WERKZEUGE = ("felder_lesen", "feld_vorschlagen", "bedienelement_anbieten", "frag
              "themen_vorschlagen", "skript_lesend")                                   # A2343: Skill „Bestand sichten“
 ERLAUBT = tuple(f"mcp__{SERVER}__{w}" for w in WERKZEUGE)
 WERKZEUGE_CO = ("projekt_lesen", "themen_lesen", "thema_anlegen", "thema_aendern", "hilfe",    # A2342: statt der Assistent-Werkzeuge
-                "plan_lesen", "planer_frage_beantworten", "meilenstein_passt",              # A2529: Grob-/Feinplan
+                "plan_lesen", "planer_frage_beantworten",                                   # A2529: Grob-/Feinplan
                 "frage_lesen", "aufgabe_lesen", "thema_lesen", "meilenstein_lesen")        # A2652: nur lesen, Projekt der Seite
 ERLAUBT_CO = tuple(f"mcp__{SERVER}__{w}" for w in WERKZEUGE_CO)
 
@@ -794,7 +782,7 @@ def server(w):
                     "Die AMW legt es an; freigeben tut der Mensch.", text, lambda a: w.thema_anlegen(a.get("name"), a.get("text"))),
             eintrag("thema_aendern", "Den Text eines Themas neu fassen (Name oder TH-Nummer). Freigeben tut der Mensch.", text,
                     lambda a: w.thema_aendern(a.get("name"), a.get("text"))),
-            eintrag("plan_lesen", "Grobplan (jüngste Fassung: Meilensteine mit „passt“ ja/nein, Fragen des Planers mit Optionen und "
+            eintrag("plan_lesen", "Grobplan (jüngste Fassung: Meilensteine, Fragen des Planers mit Optionen und "
                     "Antwort, ob angenommen) und Feinplan (Meilensteine des Projekts mit ihren Paketen und Stand).", leer,
                     lambda a: w.plan_lesen()),
             eintrag("planer_frage_beantworten", "Eine Frage des Planers im Auftrag des Menschen beantworten – nur, wenn er die Wahl "
@@ -803,11 +791,6 @@ def server(w):
                                                       "option": {"type": "string"}, "wort": {"type": "string"}},
                      "required": ["fassung", "frage", "option", "wort"]},
                     lambda a: w.planer_frage_beantworten(a.get("fassung"), a.get("frage"), a.get("option"), a.get("wort"))),
-            eintrag("meilenstein_passt", "„passt“ an einer Meilenstein-Zeile des Grobplans setzen – nur auf sein ausdrückliches Wort in "
-                    "dieser Nachricht. wort: sein Wort wörtlich.",
-                    {"type": "object", "properties": {"fassung": {"type": "integer"}, "ms": {"type": "string"}, "wort": {"type": "string"}},
-                     "required": ["fassung", "ms", "wort"]},
-                    lambda a: w.meilenstein_passt(a.get("fassung"), a.get("ms"), a.get("wort"))),
             *[eintrag(f"{art}_lesen", f"{was} lesen (nur lesen, im Projekt der Seite): {inhalt}. nr: {bsp}.",
                       {"type": "object", "properties": {"nr": {"type": "string"}}, "required": ["nr"]},
                       (lambda f: lambda a: f(a.get("nr")))(getattr(w, f"{art}_lesen")))
@@ -1698,8 +1681,8 @@ def _pw_dich(con, pid):
 
 
 def projektweg_stand(d, pw_dich=None):
-    """A2408 (B21b, Lead #40026): der Stand je Schritt in Kurzform – Zählungen „0 von 0 …“ fallen weg; dazu, wie weit der offene
-    Grobplan durchgesprochen ist. A2574: „wartet auf dich (n)“ aus pw_dich wie an den Schrittzeilen (ohne Zahl: bei_dir)."""
+    """A2408 (B21b, Lead #40026): der Stand je Schritt in Kurzform – Zählungen „0 von 0 …“ fallen weg; dazu der offene
+    Grobplan (Fassung, Meilensteine, offene Fragen). A2574: „wartet auf dich (n)“ aus pw_dich wie an den Schrittzeilen (ohne Zahl: bei_dir)."""
     aus = []
     for x in d.get("schritte") or []:
         teile = [t for t in str(x.get("text") or "").split(" · ") if t.strip() and not NULL_VON_NULL.match(t.strip())]
@@ -1711,7 +1694,7 @@ def projektweg_stand(d, pw_dich=None):
     f = (g.get("fassungen") or [None])[-1]
     if f and f.get("meilensteine") and not g.get("angenommen") and not g.get("laeuft"):
         offen = sum(1 for i in range(len(f.get("fragen") or [])) if str(i) not in (f.get("antworten") or {}))
-        aus.append(f"Grobplan Fassung {f['fassung']} · {len(f.get('passt') or [])} von {len(f['meilensteine'])} passt"
+        aus.append(f"Grobplan Fassung {f['fassung']} · {len(f['meilensteine'])} Meilensteine"
                    + ((" · 1 Frage offen" if offen == 1 else f" · {offen} Fragen offen") if offen else ""))
     return aus
 
@@ -1726,9 +1709,9 @@ def angebot(d):
             {"nr": "2", "titel": "selbst in der Liste", "folge": "ich warte; Fragen gehen hier"}]}
     g = d.get("grob") or {}
     f = (g.get("fassungen") or [None])[-1]
-    if f and f.get("meilensteine") and not g.get("angenommen") and not g.get("laeuft") and not f.get("durchgesprochen"):
-        return {"text": f"Grobplan Fassung {f['fassung']} · {len(f.get('passt') or [])} von {len(f['meilensteine'])} passt", "wahl": [
-            {"nr": "1", "titel": "Meilenstein für Meilenstein mit mir", "folge": "ich zeige Ziel, Fertig-wenn und die Frage dazu; du sagst passt oder ändern", "empfohlen": True},
+    if f and f.get("meilensteine") and not g.get("angenommen") and not g.get("laeuft"):      # A2936: kein „passt“ je Meilenstein mehr
+        return {"text": f"Grobplan Fassung {f['fassung']} · {len(f['meilensteine'])} Meilensteine", "wahl": [
+            {"nr": "1", "titel": "Meilenstein für Meilenstein mit mir", "folge": "ich zeige Ziel, Fertig-wenn und die Frage dazu; du sagst anlegen oder überarbeiten lassen", "empfohlen": True},
             {"nr": "2", "titel": "selbst an den Zeilen", "folge": "ich warte; Fragen gehen hier"}]}
     fein = next((m for m in (d.get("fein") or {}).get("meilensteine") or []                 # A2408: ein Feinplan wartet auf das Ja
                  if m.get("pakete") and not m.get("frei") and not m.get("laeuft") and m.get("status") == "geplant"), None)
@@ -1971,16 +1954,16 @@ def _themen_stand(con, z):
 
 
 def _plan_stand(con, z):
-    """A2529: Grob- und Feinplan des Projekts für plan_lesen – Grobplan (jüngste Fassung) mit „passt“ je Meilenstein und Antwort je
+    """A2529: Grob- und Feinplan des Projekts für plan_lesen – Grobplan (jüngste Fassung) mit Meilensteinen und Antwort je
     Frage, Feinplan: die Meilensteine des Projekts mit ihren Paketen."""
     from . import grobplan
     npid = _projekt_pid(con, z)
     e = grobplan.entwurf(con, npid) or {}
     d = e.get("entwurf") or {}
-    sp = grobplan.durchsprache(con, npid).get(e.get("fassung")) or {"passt": set(), "antworten": {}}
+    sp = grobplan.durchsprache(con, npid).get(e.get("fassung")) or {"antworten": {}}
     ja = grobplan.angenommen(con, npid)
     grob = {"fassung": e.get("fassung"), "angenommen": bool(ja and ja.get("entwurf") == e.get("id")),
-            "meilensteine": [{k: m.get(k) for k in ("schluessel", "titel", "ziel", "themen", "fertig_wenn")} | {"passt": m.get("schluessel") in sp["passt"]}
+            "meilensteine": [{k: m.get(k) for k in ("schluessel", "titel", "ziel", "themen", "fertig_wenn")}
                              for m in d.get("meilensteine") or []],
             "fragen": [{"nr": i, "frage": f.get("frage"), "optionen": f.get("optionen") or {}, "empfehlung": f.get("empfehlung"),
                         "antwort": sp["antworten"].get(str(i))} for i, f in enumerate(d.get("fragen") or [])]} if e else {}
@@ -2001,15 +1984,12 @@ def _auftraege_ausfuehren(con, z, auftraege):
     for a in auftraege[:20]:
         r = {"art": a.get("art"), "name": a.get("name")}
         try:
-            if a.get("art") in ("frage_antwort", "passt"):                  # A2529: im Auftrag des Menschen – nur mit seinem Wort
-                r.update({k: a.get(k) for k in ("fassung", "frage", "option", "ms")})
+            if a.get("art") == "frage_antwort":                             # A2529: im Auftrag des Menschen – nur mit seinem Wort
+                r.update({k: a.get(k) for k in ("fassung", "frage", "option")})
                 if not a.get("wort") or a["wort"].casefold() not in " ".join(mensch.split()).casefold():
                     raise kern.AmwFehler("Das Wort des Menschen steht nicht in seiner Nachricht – erst fragen, dann eintragen")
                 from . import grobplan
-                if a["art"] == "frage_antwort":
-                    grobplan.frage_antwort(con, npid, kern.ENTWICKLER, a["fassung"], a["frage"], a["option"])
-                else:
-                    grobplan.ms_passt(con, npid, kern.ENTWICKLER, a["fassung"], a["ms"])
+                grobplan.frage_antwort(con, npid, kern.ENTWICKLER, a["fassung"], a["frage"], a["option"])
                 r["ok"] = True
                 aus.append(r)
                 continue

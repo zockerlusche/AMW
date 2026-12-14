@@ -1,0 +1,20 @@
+/* A2936 (TH200 E Fassung 9, Kleinprobe D3930 Fassung 2): Projektweg › 2 Grobplanung (25-schritt-grob.js) – Rahmen, Liste und Seitenfenster
+   aus 13-projektweg-rahmen.css; hier nur, was Schritt 2 eigen ist: Knöpfe im Kopf, Meilensteine eingerückt unter ihrem Thema */
+.pjw-ast-inhalt > .pjw-ast-leiste > .sg-knoepfe { margin-left: auto; display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
+.sg-grund { font-size: 13px; }
+.sg-anlegen[disabled] { background: transparent; border-color: var(--linie); color: var(--leise); opacity: 1; }   /* gesperrt ohne Bernstein-Fläche (P1305) */
+.sg-liste .pjw-zeile { min-height: 44px; }
+.sg-liste .pjw-zeile.gewaehlt { box-shadow: inset 3px 0 0 var(--bernstein); background: var(--flaeche2); }
+.sg-liste .pjw-zeile:focus-visible { outline: 2px solid var(--bernstein); outline-offset: -2px; }
+.sg-liste .sg-thema > span:nth-child(2) { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.sg-liste .sg-thema .pjw-marke { margin-left: 8px; font-weight: 400; }
+.sg-liste .sg-ms > .pjw-nr, .sg-liste .sg-ms > span:nth-child(2) { padding-left: 14px; }
+.sg-liste .sg-ms > span:nth-child(2) { min-width: 0; overflow-wrap: anywhere; }
+.sg-liste .sg-ms > .pjw-rechts { font-size: 12.5px; text-align: right; }
+.sg-liste .sg-betroffen { background: var(--bernstein-weich); }
+.sg-stand { font-size: 12.5px; margin-top: 2px; }
+@media (max-width: 760px) {
+  .pjw-ast-inhalt > .pjw-ast-leiste > .sg-knoepfe { margin-left: 0; justify-content: flex-start; }
+  .sg-liste .pjw-zeile { grid-template-columns: 50px minmax(0, 1fr); row-gap: 3px; }
+  .sg-liste .pjw-zeile > .pjw-rechts { grid-column: 2; justify-self: start; text-align: left; }
+}

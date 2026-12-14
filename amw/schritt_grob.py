@@ -12,7 +12,8 @@ daten(con, pid):
   nur noch geänderte Themen da.
 - meilensteine {schluessel: alle Felder aus E3, Reihenfolge-Zahl, "neu"/"geaendert" gegenüber der vorigen Fassung} – fürs
   Seitenfenster; dazu begruendung (die des Planers) und fassung.
-- zurueckgestellt, verworfen: die Meilensteine dieser Stände (unten eingeklappt).
+- verworfen: die verworfenen Meilensteine (unten eingeklappt). Zurückgestellte zeigt die Seite schon für jeden Schritt
+  (projektweg_seite.zurueckgestellt, „Fortsetzen“) – hier nicht doppelt.
 - knoepfe: "anlegen" (gesperrt mit kurzem Grund, solange Fragen des Planers offen sind – TL #48355: kein „passt“ je Meilenstein)
   und "ueberarbeiten" – die vorhandenen Wege grobplan.annehmen und planhinweis.
 Nicht (TH200 E9): „Was der Planer gefunden hat“, rotes Thema ohne Meilenstein, Fragen-Zeile – Fragen zählen nur im Menü „Fragen“."""
@@ -92,8 +93,7 @@ def vorschlag(con, pid, e, karten):
     d = e["entwurf"]
     ms = _meilensteine(d, _vorige(con, pid, e))
     themen = _zeilen_vorschlag(con, pid, e, ms, karten)
-    antworten = (grobplan.durchsprache(con, pid).get(e.get("fassung")) or {}).get("antworten") or {}
-    offen = sum(1 for i in range(len(d.get("fragen") or [])) if str(i) not in antworten)
+    offen = len(grobplan.offen(con, pid, e.get("fassung")))      # dieselbe Regel wie aktionen grob-freigeben
     grund = f"erst {offen} Frage{'' if offen == 1 else 'n'} unter „Fragen“ beantworten" if offen else None
     return {"kopf": {"fassung": e.get("fassung"), "themen": len(themen), "meilensteine": len(ms)}, "themen": themen,
             "meilensteine": ms, "begruendung": d.get("grund"), "fassung": {"nr": e.get("fassung"), "zeit_utc": e["zeit_utc"],
@@ -106,7 +106,7 @@ def vorschlag(con, pid, e, karten):
 def daten(con, pid):
     karten = {k["thema"]: k for k in aenderungen_karten.karten(con, pid)}
     aus = {"stand": "leer", "vorschlag": None, "fehler": None, "laeuft": bool(grobplan.laeuft(con, pid)), "themen": [],
-           "zurueckgestellt": _boegen(con, pid, "zurueckgestellt"), "verworfen": _boegen(con, pid, "verworfen")}
+           "verworfen": _boegen(con, pid, "verworfen")}
     if grobplan.angenommen(con, pid):
         aus["stand"] = "angenommen"
         aus["themen"] = [{"id": k["thema"], "name": k["name"], "fassung": k["fassung"], "meilensteine": [],

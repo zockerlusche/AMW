@@ -150,34 +150,6 @@
 @media (max-width: 760px) {
   .pjw-ast-inhalt { padding: 10px; }
 }
-/* A2408 Teil 2: Grobplan je Meilenstein durchsprechen */
-.pjw-ms-zeile { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 4px 10px; align-items: start; padding: 9px 12px; border-bottom: 1px solid var(--linie); }
-.pjw-ms-zeile:last-child { border-bottom: 0; }
-.pjw-ms-zeile.passt .pjw-ms-titel b { color: var(--leise); font-weight: 400; }
-.pjw-ms-titel { cursor: pointer; min-width: 0; } .pjw-ms-titel b { font-weight: 600; }
-.pjw-ms-meta { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 12.5px; margin-top: 2px; }
-.pjw-ms-th { font: 12px var(--mono); color: var(--bernstein); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline dotted; }
-.pjw-ms-tun { display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-.pjw-ms-unten { grid-column: 2 / -1; display: flex; flex-direction: column; gap: 6px; }
-.pjw-ms-aendern-feld { display: flex; gap: 6px; align-items: flex-start; } .pjw-ms-aendern-feld textarea { flex: 1; min-width: 0; }
-.pjw-ms-frage { padding: 8px 10px; border: 1px solid var(--bernstein); border-radius: 7px; background: var(--bernstein-weich); }
-.pjw-ms-frage > b { display: block; font-size: 13px; margin-bottom: 5px; }
-/* A2513 Punkt 8: beantwortet abgesetzt (ruhig, ohne Bernstein) – offen bleibt bernstein; „ändern“ mit Warnung */
-.pjw-ms-frage.beantwortet { border-color: var(--linie); background: transparent; display: flex; flex-direction: column; gap: 5px; }
-.pjw-ms-frage-kopf { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; font-size: 13px; color: var(--leise); }
-.pjw-ms-frage-kopf > span { min-width: 0; overflow-wrap: anywhere; }
-.pjw-ms-antwort { font-size: 13.5px; overflow-wrap: anywhere; } .pjw-ms-antwort b { font-weight: 600; }
-.pjw-ms-option.gewaehlt { border-color: var(--gruen); }
-.pjw-ms-frage-warn { font-size: 13px; }
-.pjw-ms-optionen { display: flex; flex-direction: column; gap: 5px; }
-.pjw-ms-option { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 2px 8px; text-align: left; padding: 6px 9px; border: 1px solid var(--linie2);
-  border-radius: 6px; background: var(--flaeche); cursor: pointer; font: inherit; color: inherit; }
-.pjw-ms-option:hover:not([disabled]) { border-color: var(--bernstein); } .pjw-ms-option b { color: var(--bernstein); }
-.pjw-ms-empf { font-size: 11.5px; color: var(--bernstein); white-space: nowrap; } .pjw-ms-grund { grid-column: 2 / -1; font-size: 12px; }
-.pjw-grob-gesamt { display: inline-flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-/* P1305: gesperrt ohne Bernstein-Fläche – am Handy (volle Breite) sah die blasse Fläche sonst fast aktiv aus */
-.pjw-grob-ja[disabled] { background: transparent; border-color: var(--linie); color: var(--leise); opacity: 1; }
-@media (max-width: 760px) { .pjw-ms-zeile { grid-template-columns: 34px minmax(0, 1fr); } .pjw-ms-tun { grid-column: 2; justify-content: flex-start; } }
 /* A2596: der Begleiter steht nicht mehr im Projektweg, sondern auf jeder Seite (12-begleiter.css) */
 /* A2408 Teil 4: Feinplanung als Meilenstein-Zeilen */
 .pjw-fein-zeilenknopf { padding: 0 12px 10px; } .pjw-ms-ae { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 4px; } .pjw-ms-ae .pjw-status { white-space: normal; overflow-wrap: anywhere; }   /* A2861 */
@@ -221,5 +193,4 @@
   .pjw-zeile > .pjw-th-tun { grid-column: 2 / -1; justify-content: flex-start; margin-left: 0; }
   .pjw-th-tun .pjw-status { white-space: normal; }
 }
-.pjw-hinweise-platz:empty { display: none; }                         /* A2519: fester Platz für Hinweise – leer ohne Abstand */
 .pjw-ab-zurueck { margin-top: 6px; }   /* A2894: „Abnahme zurücknehmen“ unter dem Titel */

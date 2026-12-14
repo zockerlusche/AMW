@@ -282,16 +282,6 @@ function pwStufen(pakete, mitStatus) {
                    { laeuft: "laeuft", fertig: "frei", blockiert: "dran" }[p.status] || "")
         : el("span", { class: "pjw-rechts" }, p.groesse || ""))))))));
 }
-function pwFrageMs(f, q) {
-  const ks = f.meilensteine.map(m => m.schluessel);
-  if (q.meilenstein && ks.includes(q.meilenstein)) return q.meilenstein;
-  const genannt = ((q.frage || "") + " " + (q.grund || "")).match(/\bM\d+\b/g) || [];
-  const k = genannt.find(x => ks.includes(x)); if (k) return k;
-  const th = new Set(q.themen || []);
-  let best = ks[0], n = -1;
-  for (const m of f.meilensteine) { const x = (m.themen || []).filter(y => th.has(y)).length; if (x > n) { n = x; best = m.schluessel; } }
-  return best;
-}
 /* A2709 (B3041 Punkt 1, TL #43689): EINE Liste für Konzept, Grob- und Feinplanung – Nummer, Name, rechts der Stand; Klick ins Seitenfenster */
 function pwListe(zeilen, klasse) {
   return el("div", { class: "pjw-liste" + (klasse ? " " + klasse : "") }, zeilen.map(z => el("div", { class: "pjw-zeile", ...(z.attr || {}), onclick: z.klick || null },
@@ -299,7 +289,7 @@ function pwListe(zeilen, klasse) {
 }
 const pwMsZahl = m => m.pakete ? el("span", { class: "sehrleise" }, t("pjw_f_von_n", { f: m.fertig, n: m.pakete })) : null;
 const pwMsWort = m => m.status === "fertig" ? pwStatus(t("pjw_p_fertig"), "frei") : m.status === "aktiv" ? pwStatus(t("pjw_laeuft")) : pwStatus(t("pjw_ms_geplant"));
-const pwMsAlle = d => pwListe((d.grob.alle || []).map(m => { const ae = pwMsAenderung(d, m);   /* A2861: die Änderung unter dem Titel, darf umbrechen */
+const pwMsAlle = (d, nurAe) => pwListe((d.grob.alle || []).filter(m => !nurAe || pwMsAenderung(d, m).length).map(m => { const ae = pwMsAenderung(d, m);   /* A2861: die Änderung unter dem Titel, darf umbrechen; nurAe (A2936): nur diese */
   return { nr: pwM(m), titel: ae.length ? [m.titel, ...ae] : m.titel, attr: { "data-bogen": m.bogen },
     rechts: [pwMsWort(m), pwMsZahl(m)], klick: () => pwOeffne({ art: "bogen", id: m.bogen }) }; }), "pjw-ms-alle");
 /* A2861 (A1957, #44246 b): die eigene Änderung an einem Meilenstein an seiner Zeile – während der Prüfung nur „wird geprüft“, danach
@@ -441,108 +431,6 @@ async function bestandDialog() {
   neu();
   await laden();
   ordner.focus();
-}
-/* A2863 (b): „Neuer Meilenstein“ (bogenDialog, vorher Kopf der Seite #planung) im Schritt Grobplanung – nur der Mensch am PC */
-function pwGrob(d) {
-  const x = [].concat(pwGrobPlan(d));
-  return API || !darfFreigeben() ? x : [...x, pwHandlungen(el("button", { class: "knopf pjw-ms-neu", type: "button", "data-h": "ms-neu", onclick: () => bogenDialog(null) }, t("pl_bogen_neu")))];
-}
-function pwGrobPlan(d) {
-  const g = d.grob, teile = [];
-  if (g.laeuft) teile.push(el("div", { class: "leer" }, t("pjw_g_laeuft")));
-  if (!g.fassungen.length && (g.bestand || []).length) return [el("div", { class: "leise" }, pwN("pjw_g_bestand", g.bestand.length)), pwMsAlle(d)];   /* A2061 */
-  if (!g.fassungen.length) return g.laeuft ? teile : [];
-  const nrs = g.fassungen.map(f => f.fassung);
-  const gew = nrs.includes(zustand.pwFassung) ? zustand.pwFassung : (g.angenommen?.fassung ?? nrs.at(-1));
-  const f = g.fassungen.find(x => x.fassung === gew), neueste = gew === nrs.at(-1);
-  const ae = f.aenderung, nAe = ae ? ae.neu.length + ae.geaendert.length + ae.entfallen.length : 0;
-  const markiert = titel => ae && (ae.neu.includes(titel) ? "neu" : ae.geaendert.some(x => x.titel === titel) ? "geaendert" : null);
-  teile.push(el("div", { class: "pjw-kopf" }, nrs.length > 1 ? el("span", { class: "pjw-seg" }, [...nrs].reverse().map(n => el("button", { type: "button", class: n === gew ? "an" : "",
-    onclick: () => { zustand.pwFassung = n; zeige("projektweg", true); } }, t("pjw_fassung", { n })))) : el("span", { class: "leise" }, t("pjw_fassung", { n: gew })),
-    nAe ? el("span", { class: "pjw-marke" }, nAe === 1 ? t("pjw_aenderung1") : t("pjw_aenderungen", { n: nAe })) : null,
-    f.angenommen ? pwStatus(t("pjw_freigegeben"), "frei") : null));
-  if (f.fehler) teile.push(el("div", { class: "leer" }, t("pjw_fehler_fassung", { n: f.fassung, x: f.fehler })));
-  else {
-    /* A2408 (Mockup D2844, B27 b–d): je Meilenstein eine Zeile – „passt“ (Einzelfreigabe) oder „ändern …“ (Hinweis an den Planer mit
-       Bezug, dann neue Fassung); die Fragen des Planers stehen an ihrer Zeile. Nur die neueste offene Fassung hat Knöpfe. */
-    const offenF = darfFreigeben() && !g.angenommen && !g.laeuft && neueste;
-    teile.push(el("div", { class: "pjw-liste pjw-ms-liste" }, f.meilensteine.map(m => {
-      const k = m.schluessel, mk = markiert(m.titel), passt = (f.passt || []).includes(k);
-      const fragen = f.fragen.map((q, i) => [q, i]).filter(([q]) => pwFrageMs(f, q) === k);
-      const tun = !offenF ? (passt ? pwStatus(t("pjw_ms_passt_ist"), "frei") : null)
-        : el("span", { class: "pjw-ms-tun" }, passt ? pwStatus(t("pjw_ms_passt_ist"), "frei")
-          : el("button", { class: "knopf pjw-ms-passt", type: "button", onclick: e => { e.stopPropagation(); pwTun("/api/projektweg/ms-passt", { fassung: f.fassung, ms: k }, t("pjw_ok_ms_passt", { m: k })); } }, t("pjw_ms_passt")),
-          el("button", { class: "knopf still pjw-ms-aendern", type: "button", onclick: e => { e.stopPropagation(); zustand.pwAendern = zustand.pwAendern === k ? null : k; pwStand = null; zeige("projektweg", true); } }, t("pjw_ms_aendern")));
-      const unten = [];
-      if (offenF && zustand.pwAendern === k) {
-        const feld = el("textarea", { rows: 2, class: "pjw-hinweis", placeholder: t("pjw_ms_aendern_ph", { m: k }) });
-        unten.push(el("div", { class: "pjw-ms-aendern-feld" }, feld, el("button", { class: "knopf haupt pjw-ms-senden", type: "button", onclick: e => {
-          const fd = e.currentTarget.closest(".pjw-ms-aendern-feld").querySelector("textarea");   /* A2519: beim Klick suchen (stiller Tausch) */
-          const x = fd.value.trim(); if (!x) { fd.focus(); return; } zustand.pwAendern = null;
-          pwTun("/api/projektweg/ueberarbeiten", { plan: "grob", text: x, zu: k }, t("pjw_ok_ueberarbeiten")); } }, t("pjw_ms_an_planer"))));
-      }
-      const antwortbar = darfFreigeben() && (offenF || f.angenommen);   /* A2513 Punkt 8 (Marcel 14:46): auch nach dem Ja – offene Fragen warten auf dich */
-      for (const [q, i] of fragen) {
-        /* A2513 Punkt 8 (TL #41683/#41684): offen und beantwortet klar getrennt – beantwortet (an der Zeile oder unter „Fragen“) steht
-           abgesetzt mit Antwort und Datum; „ändern“ zeigt die Optionen mit Warnung, was die Änderung trifft, und fragt vor dem Senden. */
-        const ant = (f.antworten || {})[String(i)], wann = (f.antwort_zeit || {})[String(i)], schl = `${f.fassung}:${i}`;
-        const aendern = ant && zustand.pwFrageAendern === schl;
-        const optionen = () => el("div", { class: "pjw-ms-optionen" }, Object.entries(q.optionen).map(([o, txt]) => el("button", { type: "button", "data-option": o,
-          class: "pjw-ms-option" + (o === q.empfehlung ? " empfohlen" : "") + (o === ant ? " gewaehlt" : ""), disabled: antwortbar && o !== ant ? null : true,
-          onclick: async () => {
-            if (ant && !(await rueckfrage(t("pjw_ms_frage_rueckfrage", { a: ant, n: o }), { ja: t("pjw_ms_frage_ersetzen") }))) return;
-            zustand.pwFrageAendern = null;
-            pwTun("/api/projektweg/frage-antwort", { fassung: f.fassung, frage: i, option: o }, t("pjw_ok_antwort")); } },
-          el("b", {}, o), el("span", {}, txt), o === q.empfehlung ? el("span", { class: "pjw-ms-empf" }, t("pjw_ms_empfehlung")) : null,
-          o === q.empfehlung && q.grund ? el("span", { class: "sehrleise pjw-ms-grund" }, q.grund) : null)));
-        if (!ant) { unten.push(el("div", { class: "pjw-ms-frage", "data-frage": i }, el("b", {}, t("pjw_ms_frage", { x: q.frage })), optionen())); continue; }
-        const datum = wann ? new Date(wann).toLocaleString(gebiet(), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : null;
-        unten.push(el("div", { class: "pjw-ms-frage beantwortet", "data-frage": i },
-          el("div", { class: "pjw-ms-frage-kopf" }, el("span", {}, t("pjw_ms_frage", { x: q.frage })),
-            antwortbar ? el("button", { type: "button", class: "klein-knopf pjw-ms-frage-aendern", onclick: () => { zustand.pwFrageAendern = aendern ? null : schl; pwStand = null; zeige("projektweg", true); } },
-              aendern ? t("abbrechen") : t("pjw_ms_frage_aendern")) : null),
-          el("div", { class: "pjw-ms-antwort" }, el("b", {}, t("pjw_ms_antwort", { o: ant, x: q.optionen[ant] || "" })),
-            datum ? el("span", { class: "sehrleise" }, " · " + t("pjw_ms_beantwortet_am", { x: datum })) : null),
-          aendern ? el("div", { class: "pjw-fehler ruhig pjw-ms-frage-warn" }, t("pjw_ms_frage_warn", { m: k }),
-            f.angenommen ? " " + t("pjw_ms_frage_warn_ja") : "") : null,
-          aendern ? optionen() : null));
-      }
-      return el("div", { class: "pjw-ms-zeile" + (passt ? " passt" : "") + (mk ? " geaendert" : ""), "data-ms": k },
-        el("span", { class: "pjw-nr" }, k),
-        el("span", { class: "pjw-ms-titel", onclick: () => pwOeffne({ art: "ms", id: k, fassung: f.fassung }) }, el("b", {}, m.titel),
-          el("span", { class: "pjw-ms-meta sehrleise" }, m.tage ? el("span", {}, m.tage === 1 ? t("pjw_tag1") : t("pjw_tage", { n: m.tage })) : null,
-            ...(m.themen || []).map(n => el("button", { type: "button", class: "pjw-ms-th", onclick: e => { e.stopPropagation(); pwOeffne({ art: "thema", id: n }); } }, kennung("TH", n))),
-            (m.nach || []).length ? el("span", {}, t("pjw_nach", { x: m.nach.join(", ") })) : null,
-            (m.gleichzeitig || []).length ? el("span", {}, t("pjw_gleichzeitig", { x: m.gleichzeitig.join(", ") })) : null),
-          mk ? el("span", { class: "pjw-marke" }, t(mk === "neu" ? "pjw_neu" : "pjw_geaendert")) : null),
-        tun, unten.length ? el("div", { class: "pjw-ms-unten" }, unten) : null);
-    })), ae && ae.entfallen.length ? el("div", { class: "sehrleise" }, t("pjw_entfallen", { x: ae.entfallen.join(", ") })) : null);
-    if (f.befunde.length) teile.push(el("div", {}, el("div", { class: "pjw-lbl" }, t("pjw_funde")), f.befunde.map(b => el("div", { class: "pjw-fund" },
-      el("span", { class: "pjw-art" }, t("pjw_b_" + b.art)), el("span", {}, [(b.themen || []).map(n => kennung("TH", n)).join(", "), b.text].filter(Boolean).join(": "),
-        b.vorschlag ? el("span", { class: "leise" }, " → " + b.vorschlag) : null)))));
-    /* A2408: die Fragen des Planers stehen an ihrer Meilenstein-Zeile */
-  }
-  teile.push(...pwFragenIn(d, 1).map(pwFrage));
-  const offen = g.hinweise.filter(h => h.offen);
-  /* A2519: fester Platz (leer = unsichtbar) – kommt ein Hinweis dazu, rutscht im stillen Tausch nichts dahinter (Feld, Knöpfe) */
-  teile.push(el("div", { class: "pjw-hinweise-platz" }, offen.length ? el("div", { class: "pjw-hinweise" }, el("div", { class: "pjw-lbl" }, t("pjw_hinweise")),
-    offen.map(h => el("div", {}, h.bezug ? el("b", {}, h.bezug + ": ") : null, h.text, el("span", { class: "sehrleise" }, ` · ${h.von === "Entwickler" ? t("du") : h.von}`)))) : null));
-  if (darfFreigeben() && !g.angenommen && !g.laeuft && neueste) {   /* A2224: online für System-Admins */
-    teile.push(pwHinweisFeld(t("pjw_hinweis_ph")));
-    if (!f.fehler) {                                                     /* A2408 (B27 c, B28 h): erst nach dem Durchsprechen, mit „danach …“ */
-      const n = f.meilensteine.length - (f.passt || []).length, q = f.fragen.filter((x, i) => !(f.antworten || {})[String(i)]).length;
-      const knopf = el("button", { class: "knopf haupt pjw-grob-ja", type: "button", disabled: f.durchgesprochen ? null : true,
-        onclick: () => pwTun("/api/projektweg/grob-freigeben", { fassung: f.fassung }, t("pjw_ok_grob")) }, t("pjw_g_freigeben"));
-      pwHaupt = el("span", { class: "pjw-grob-gesamt" }, knopf, el("span", { class: "leise pjw-grob-danach" },
-        f.durchgesprochen ? t("pjw_grob_danach") : t("pjw_grob_offen", { x: [n ? t(n === 1 ? "pjw_grob_offen_ms1" : "pjw_grob_offen_ms", { n }) : null,
-          q ? t(q === 1 ? "pjw_grob_offen_fr1" : "pjw_grob_offen_fr", { n: q }) : null].filter(Boolean).join(" · ") }) + " · " + t("pjw_grob_danach")));
-    }
-    teile.push(pwHandlungen(pwKnopf(t("pjw_ueberarbeiten"), () => { const x = pwHinweisText(); if (!x && !offen.length) { toast(t("pjw_text_fehlt"), true); return; }
-        pwTun("/api/projektweg/ueberarbeiten", { plan: "grob", text: x }, t("pjw_ok_ueberarbeiten")); })));
-  }
-  /* A2709: ist der Grobplan freigegeben, stehen ALLE Meilensteine da (auch die später dazugekommenen); die freigegebene Fassung auf Klick */
-  if (g.angenommen) return [pwMsAlle(d), el("details", { class: "pjw-wartet pjw-grob-fassung" }, el("summary", {}, t("pjw_g_fassung_mehr", { n: gew })), ...teile)];
-  return teile;
 }
 const pwFeinDich = () => Object.values((zustand.start?.pw_dich_ms || {}).fein || {}).flat().filter(x => /^A\d+$/.test(x));   /* A2705 (4) */
 function pwFein(d) {
@@ -868,18 +756,10 @@ function pwFensterZeichnen() {
 function pwFensterBauen() {
   const w = zustand.pwFenster, d = zustand.pwDaten; if (!w || !d || zustand.sicht !== "projektweg") return null;
   let titel = "", felder = [], hinweis = null, parkKnopf = null, pfad = null;
-  const grobOffen = darfFreigeben() && d.grob.fassungen.length && !d.grob.angenommen && !d.grob.laeuft;
-  if (w.art === "thema") return pwThemaFenster(d, w);           /* A2935: eigenes Seitenfenster (23-schritt-konzept.js) */
-  if (w.art === "ms") {
-    const f = d.grob.fassungen.find(y => y.fassung === w.fassung) || d.grob.fassungen.at(-1), m = f.meilensteine.find(y => y.schluessel === w.id);
-    if (!m) return;
-    titel = `${m.schluessel} ${m.titel}`;
-    felder = [[t("pjw_ziel"), m.ziel || "–"], [t("pjw_fertig_wenn_k"), m.fertig_wenn || "–"], [t("pjw_themen"), (m.themen || []).map(n => `${kennung("TH", n)} ${pwThemaName(d, n)}`).join(" · ") || "–"],
-      [t("pjw_reihenfolge"), [(m.nach || []).length ? t("pjw_nach", { x: m.nach.join(", ") }) : t("pjw_ohne_vorgaenger"), (m.gleichzeitig || []).length ? t("pjw_gleichzeitig", { x: m.gleichzeitig.join(", ") }) : null].filter(Boolean).join(" · ")],
-      [t("pjw_aufwand"), [m.aufwand, m.tage ? (m.tage === 1 ? t("pjw_tag1") : t("pjw_tage", { n: m.tage })) : null].filter(Boolean).join(" · ") || "–"],
-      [t("pjw_kosten"), typeof m.usd === "number" ? `≈ ${m.usd.toFixed(2)} $` : "–"]];
-    if (grobOffen && w.fassung === d.grob.fassungen.at(-1).fassung) hinweis = { plan: "grob", zu: m.schluessel };
-  } else if (w.art === "paket") {
+  if (w.art === "thema") return pwThemaFenster(d, w);           /* A2935: eigenes Seitenfenster (24-schritt-konzept.js) */
+  if (w.art === "ms") return pwGrobFenster(d, w);               /* A2936: Meilenstein des Grob-Vorschlags (25-schritt-grob.js) */
+  if (w.art === "sgthema") return pwGrobThemaFenster(d, w);     /* A2936: Thema im Schritt 2 */
+  if (w.art === "paket") {
     const ms = d.fein.meilensteine.find(y => y.pakete.some(p => p.id === w.id)), p = ms?.pakete.find(y => y.id === w.id);
     if (!p) return;
     const titelVon = id => { const q = ms.pakete.find(y => y.id === id); return q ? q.titel : kennung("A", id); };
