@@ -7,13 +7,12 @@
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import json
 import os
-import subprocess
 import time
 import unittest
 import urllib.request
 
 from amw import db, dokumente, kern, wissen, workbench
-from tests.test_aktualisieren import EDGE, Grund, Wiederholt, _Tab, edge_beenden, freier_port, warte_auf
+from tests.test_aktualisieren import EDGE, Grund, Wiederholt, _Tab, edge_beenden, edge_starten, freier_port, warte_auf
 
 
 class Zahlen(Grund):
@@ -47,9 +46,7 @@ class Seite(Wiederholt, Grund):
         self.port = freier_port()
         self.srv = workbench.starten(self.port)
         dt = freier_port()
-        self.edge = subprocess.Popen([EDGE, "--headless=new", "--disable-gpu", "--no-first-run", f"--remote-debugging-port={dt}",
-                                      f"--user-data-dir={os.path.join(self.ordner.name, 'edge')}", "about:blank"],
-                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.edge = edge_starten(os.path.join(self.ordner.name, 'edge'), dt)
         self.addCleanup(edge_beenden, self.edge)        # auch wenn setUp danach scheitert (Edge meldet sich nicht):
                                                          # sonst bleibt der Browser ohne Eltern liegen (13.11.: 8 Stück)
         ziel = None

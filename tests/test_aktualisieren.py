@@ -69,6 +69,24 @@ def seitenzustand(test):
         return f"Browser nicht erreichbar: {type(e).__name__}: {e}"
 
 
+# A3001: ein frisches Profil meldet sich sonst still mit dem Windows-Konto an (Konto-Broker); viele Starts in kurzer Zeit bringen
+# das Windows-Fenster „zu viele Anfragen“ (0x80860010). Gemessen (L9373, je zwei frische Profile): ohne Schalter, mit --inprivate,
+# --disable-sync oder --no-default-browser-check trägt das Profil danach das Windows-Konto (Preferences account_info); nur mit
+# msImplicitSignin aus bleibt es ohne Konto. Darum nur dieser Schalter.
+OHNE_ANMELDUNG = ["--disable-features=msImplicitSignin"]
+
+
+def edge_befehl(profil, port=None, zusatz=()):
+    """Der Befehl für Edge in Tests (A3001: die einzige Stelle): ohne Fenster, ohne Anmeldung, mit eigenem Profil."""
+    return [EDGE or "msedge", "--headless=new", "--disable-gpu", "--no-first-run", *OHNE_ANMELDUNG, *zusatz,
+            *([f"--remote-debugging-port={port}"] if port else []), f"--user-data-dir={profil}", "about:blank"]
+
+
+def edge_starten(profil, port=None, zusatz=()):
+    """Edge für einen Test starten – alle Tests nutzen diese Stelle (Quelltext-Test test_edge_start)."""
+    return subprocess.Popen(edge_befehl(profil, port, zusatz), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
 def edge_beenden(prozess):
     """Den Test-Browser mit allen Kindprozessen beenden – sonst halten sie Dateien im Temp-Ordner des Tests fest."""
     if os.name == "nt":
@@ -243,9 +261,7 @@ class Seite(Wiederholt, Grund):
         self.port = freier_port()
         self.srv = workbench.starten(self.port)
         dt = freier_port()
-        self.edge = subprocess.Popen([EDGE, "--headless=new", "--disable-gpu", "--no-first-run", f"--remote-debugging-port={dt}",
-                                      f"--user-data-dir={os.path.join(self.ordner.name, 'edge')}", "about:blank"],
-                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.edge = edge_starten(os.path.join(self.ordner.name, 'edge'), dt)
         self.addCleanup(edge_beenden, self.edge)        # auch wenn setUp danach scheitert (Edge meldet sich nicht):
                                                          # sonst bleibt der Browser ohne Eltern liegen (13.11.: 8 Stück)
         ziel = None

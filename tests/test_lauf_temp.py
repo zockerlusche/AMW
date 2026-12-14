@@ -9,7 +9,6 @@ import datetime
 import io
 import json
 import os
-import shutil
 import sys
 import tempfile
 import time
@@ -17,20 +16,19 @@ import unittest
 from unittest import mock
 
 from amw import betrieb, db, kern, laufdienst, platte
+from tests.test_aktualisieren import EDGE, edge_befehl
 
 TOT = 2 ** 22 + 7
-EDGE = next((p for p in (shutil.which("msedge"), r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-                         r"C:\Program Files\Microsoft\Edge\Application\msedge.exe") if p and os.path.exists(p)), None)
 # Der Befehl des Laufs: wie ein Testlauf – tempfile-Ordner mit einer DB-Kopie liegen lassen, Edge headless starten (entpackt
 # Komponenten nach %TEMP%) und beenden; schreibt auf, welchen TEMP er sah.
 KIND = """import json, os, subprocess, sys, tempfile, time
 d = tempfile.mkdtemp(prefix="tmp")
 with open(os.path.join(d, "kopie.db"), "wb") as f:
     f.write(b"0" * 4096)
-edge = sys.argv[2]
-if edge:
-    p = subprocess.Popen([edge, "--headless=new", "--disable-gpu", "--no-first-run", "--user-data-dir=" + os.path.join(d, "edge"),
-                          "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+if sys.argv[2]:                                   # A3001: der Befehl kommt von tests/test_aktualisieren.edge_befehl (edge.json)
+    with open("edge.json", encoding="utf-8") as f:
+        befehl = [a.replace("<PROFIL>", os.path.join(d, "edge")) for a in json.load(f)]
+    p = subprocess.Popen(befehl, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(4)
     if os.name == "nt":
         subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True)
@@ -65,6 +63,8 @@ class Grund(unittest.TestCase):
             self.con.execute("UPDATE agent SET ordner = ? WHERE kennung = 'CC1'", (self.ordner.name,))
         with open(os.path.join(self.ordner.name, "kind.py"), "w", encoding="utf-8") as f:
             f.write(KIND)
+        with open(os.path.join(self.ordner.name, "edge.json"), "w", encoding="utf-8") as f:
+            json.dump(edge_befehl("<PROFIL>"), f)
         mock.patch.object(laufdienst, "PRUEF_S", 0.2).start()
         self.addCleanup(mock.patch.stopall)
 
@@ -166,7 +166,7 @@ class EchterLauf(Grund):
     """Punkt 3: ein Lauf mit Browser hinterlässt nichts unter dem TEMP des Benutzers, sein Laufordner ist danach weg."""
 
     def befehl(self, info):
-        return [sys.executable, "kind.py", info, EDGE or ""]
+        return [sys.executable, "kind.py", info, EDGE or ""]   # der Pfad im Befehl: als Browser-Lauf erkannt (A2151)
 
     def pruefen(self, info, lid):
         with open(info, encoding="utf-8") as f:

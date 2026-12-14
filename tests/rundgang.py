@@ -29,7 +29,7 @@ import unittest
 import urllib.request
 
 from amw import kern, workbench
-from tests.test_aktualisieren import EDGE, ZEIT, Grund, Wiederholt, _Tab, edge_beenden, freier_port, seitenzustand, warte_auf, OHNE_KOPIE
+from tests.test_aktualisieren import EDGE, ZEIT, Grund, Wiederholt, _Tab, edge_beenden, edge_starten, freier_port, seitenzustand, warte_auf, OHNE_KOPIE
 
 GROESSEN = {"pc": dict(width=1440, height=900, deviceScaleFactor=1, mobile=False),
             "handy": dict(width=390, height=844, deviceScaleFactor=2, mobile=True),
@@ -210,9 +210,7 @@ class Rundgang(Wiederholt, Grund):
         self.daten()
         self.basis = self.server_starten()
         dt = freier_port()
-        self.edge = subprocess.Popen([EDGE, "--headless=new", "--disable-gpu", "--no-first-run", "--hide-scrollbars",
-                                      f"--remote-debugging-port={dt}", f"--user-data-dir={os.path.join(self.ordner.name, 'edge')}",
-                                      "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.edge = edge_starten(os.path.join(self.ordner.name, 'edge'), dt, ["--hide-scrollbars"])
         self.addCleanup(edge_beenden, self.edge)        # auch wenn setUp danach scheitert (Edge meldet sich nicht):
                                                          # sonst bleibt der Browser ohne Eltern liegen (13.11.: 8 Stück)
         ziel = None
