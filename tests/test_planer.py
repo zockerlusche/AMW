@@ -213,6 +213,21 @@ class OhnePlanerJeThema(Grund):
         with self.assertRaises(kern.AmwFehler):
             kern.projekt_einstellen(self.con, self.pid, "TL", themen_planer="sonnet")
 
+    def test_hilfe_und_automatismen_ohne_alten_weg(self):
+        """P2062: Hilfe (auch online gebaut), Automatismen und der Quelltext des Planers beschreiben den entfernten Weg nicht mehr."""
+        import inspect
+        wurzel = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        alt = ("amw thema planen", "plan-ja TH", "amw thema plan TH", "entwurf-warten", "entwurf-weiter", "themen_planer",
+               "Planer je Thema", "Delta-Planer", "topic's plan", "Plan eines Themas")
+        for datei in ("doc/automatismen.md", "doc/hilfe/themen.md", "doc/hilfe/en/themen.md", "web/hilfe/themen.de.json",
+                      "web/hilfe/themen.en.json"):
+            s = open(os.path.join(wurzel, datei), encoding="utf-8").read()
+            for w in alt:
+                self.assertNotIn(w, s, (datei, w))
+        quelle = inspect.getsource(planer)
+        self.assertNotIn("amw thema planen", quelle)
+        self.assertNotIn("themen_planer = sonnet", quelle)
+
     def test_einstieg_nur_grob_fein_abschluss(self):
         with self.assertRaises(SystemExit):
             planer.main(["--projekt-id", str(self.pid), "--thema", str(self.tid), "--fassung", "1"])
