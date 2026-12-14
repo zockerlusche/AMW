@@ -490,6 +490,7 @@ def ansichten(con, pid, speicher=None, fehler=None):
         re_ = a["/api/start"].get("rechner")
         if isinstance(re_, dict):                     # Vorrang der Projekte (A1623): fremde Projektnamen bleiben am PC
             re_["vorrang"] = [x for x in re_.get("vorrang") or [] if x["projekt"] == eigen]
+            re_["schlange"] = [{**x, "grund": None, "seit_utc": None} for x in re_.get("schlange") or [] if x.get("eigen")]   # A3002: alle nur am PC
     if "/api/einstellungen" in a:
         pc = a["/api/einstellungen"].get("pc") or {}
         pc["vorrang"] = {k: v for k, v in (pc.get("vorrang") or {}).items() if k == eigen}

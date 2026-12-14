@@ -16,7 +16,8 @@ SPEICHER_GRENZE_GB = 8.0      # Vorgabe, je Projekt überschreibbar: einstellung
 def auslastung(con, pid):
     """Der Rechner aus Sicht eines Projekts: wie viele Läufe laufen und warten (alle Projekte zusammen), wie viele davon
     eigene sind, wann er voraussichtlich frei wird (spätestes erwartetes Ende der laufenden, soweit angegeben) und wie
-    viel Arbeitsspeicher frei ist. Über fremde Läufe steht hier nur die Anzahl."""
+    viel Arbeitsspeicher frei ist. schlange (A3002): jeder laufende und wartende Lauf des Rechners mit Projekt, Agent, Text,
+    seit wann und Wartegrund – für den Menschen am PC; online bleiben nur die eigenen (abgleich.ansichten)."""
     import datetime
     laufen = con.execute("SELECT l.projekt_id, l.start_utc, l.erwartet_min, l.braucht_gb FROM lauf l WHERE l.status = 'laeuft' AND " + HIER,
                          (rechner(),)).fetchall()
@@ -39,9 +40,32 @@ def auslastung(con, pid):
             "frei_ab_utc": max(enden).strftime("%Y-%m-%dT%H:%M:%SZ") if enden and len(enden) == len(laufen) else None,
             "angemeldet_gb": round(sum(l["braucht_gb"] or 0 for l in laufen), 1) or None,     # so viel haben die laufenden angemeldet
             "dauerlaeufe": dauerlaeufe(con, pid),
-            "eigene_wartend": [{"id": l["id"], "agent": l["agent"], "beschreibung": (l["beschreibung"] or "")[:90], "platz": i}
-                               for i, l in enumerate(wartende(con), 1) if l["projekt_id"] == pid][:8],   # A1764: zum Vorziehen
+            "schlange": schlange(con, pid, frei),
             "frei_gb": frei, "gesamt_gb": gesamt, "rechner": rechner(), "vorrang": vorrang_liste(con)}
+SCHLANGE_HOECHSTENS = 12                           # A3002: so viele wartende mit Grund; der Grund rechnet die Schlange je Lauf nach
+
+
+def schlange(con, pid, speicher_frei=None):
+    """A3002: die Läufe dieses Rechners, wie der Mensch sie sieht – erst die laufenden, dann die wartenden in der Reihenfolge der
+    Schlange (gemerkte dahinter): [{id, projekt, eigen, agent, text, status laeuft|wartet, seit_utc, platz, grund, schirm}].
+    grund: warum er noch nicht dran ist, ohne „Platz n von m“ (der steht in platz). eigen: Lauf des Projekts pid (Vorziehen)."""
+    namen = {r[0]: r[1] for r in con.execute("SELECT id, name FROM projekt")}
+    zeile = lambda l, status, platz, grund: {
+        "id": l["id"], "projekt": namen.get(l["projekt_id"]), "eigen": l["projekt_id"] == pid, "agent": l["agent"],
+        "text": kurzfassung(l["beschreibung"], 90), "status": status, "seit_utc": l["start_utc"] if status == "laeuft" else l["angemeldet_utc"],
+        "platz": platz, "grund": grund, "schirm": bool(l["schirm"])}
+    aus = [zeile(l, "laeuft", None, None) for l in con.execute("SELECT l.* FROM lauf l WHERE l.status = 'laeuft' AND " + HIER
+                                                                 + " ORDER BY l.start_utc, l.id", (rechner(),)).fetchall()]
+    w = wartende(con)
+    gm = gemerkte(con)
+    gemerkt = [l for l in _angemeldet(con) if l["id"] in gm]
+    for i, l in enumerate(w + gemerkt, 1):
+        if i > SCHLANGE_HOECHSTENS:
+            break
+        aus.append(zeile(l, "wartet", i if i <= len(w) else None, wartegrund(con, l["projekt_id"], l, speicher_frei, kopf=False)))
+    return aus
+
+
 def dauerlaeufe(con, pid, liste=None):
     """Laufende Dauerläufe dieses Rechners (A1759): [{id, agent, eigen, grenze_gb, ist_gb}] – fremde ohne Nummer und Agent."""
     r = con.execute("SELECT l.* FROM lauf l WHERE l.status = 'laeuft' AND " + DAUERLAUF + " AND " + HIER + " ORDER BY l.id",
@@ -1343,8 +1367,9 @@ def gemerkt_text(vorder):
     return f"gemerkt hinter L{vorder} – je Agent wartet ein schwerer Lauf, dieser rückt nach, sobald L{vorder} startet"
 
 
-def wartegrund(con, pid, l, speicher_frei=None):
-    """Warum ein eingereihter Lauf noch nicht dran ist – dieselben Regeln wie warteschlange(), als Text."""
+def wartegrund(con, pid, l, speicher_frei=None, kopf=True):
+    """Warum ein eingereihter Lauf noch nicht dran ist – dieselben Regeln wie warteschlange(), als Text. kopf=False (A3002): ohne
+    „Platz n von m – “ vorn, nur die Gründe."""
     vorder = gemerkte(con).get(l["id"]) if l["status"] == "angemeldet" else None
     if vorder:                                           # A2451: eine Zeile, kein Platz in der Schlange
         return gemerkt_text(vorder)
@@ -1402,13 +1427,16 @@ def wartegrund(con, pid, l, speicher_frei=None):
                         " die AMW beendet nur, was sie selbst gestartet hat). Sonst weniger anfordern (--braucht-vram-gb) oder ohne --gpu")
     if g:
         gruende.append(g)
+    rest = " · ".join(gruende) if gruende else "gleich dran (nächste Runde des Dienstes)"
+    if not kopf:
+        return rest
     kopf = f"Platz {platz} von {len(w)}" if platz else "nicht in der Schlange"
     if platz and l["rang"]:
         kopf += f" ({vorgezogen_text(l['rang'])})"
     st = vorrang_stufe(con, pid)
     if platz and st != "normal":
         kopf += f" ({t_vorrang(st)} für {projekt_name(con, pid)})"
-    return kopf + (" – " + " · ".join(gruende) if gruende else " – gleich dran (nächste Runde des Dienstes)")
+    return kopf + " – " + rest
 
 
 def warteposition(con, pid, l):

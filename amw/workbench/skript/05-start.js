@@ -312,8 +312,9 @@ async function sichtStart() {
     const laeuft = sl.filter(l => l.status === "laeuft"), wartet = sl.filter(l => l.status === "angemeldet");
     m.append(el("div", { class: "band-schirm" + (sz.frei ? " frei" : "") }, el("b", {}, t(sz.frei ? "schirm_frei" : "schirm_zu_b")),
       el("div", {}, [sz.seit_utc ? t("schirm_seit", { x: seit(sz.seit_utc) }) : null, sz.bis_utc ? t("schirm_bis", { x: zeit(sz.bis_utc) }) : null,
-        sz.grund, laeuft.length ? t("schirm_laeuft", { x: laeuft.map(l => `L${l.id} ${l.agent}`).join(", ") }) : null,
-        wartet.length ? t("schirm_wartet", { n: wartet.length }) : null].filter(Boolean).join(" · ")),
+        sz.grund, laeuft.length ? t("schirm_laeuft", { x: laeuft.map(l => `L${l.id} ${l.agent}`).join(", ") }) : null].filter(Boolean).join(" · "),
+        wartet.length ? [" · ", el("a", { class: "verweis schirm-schlange", href: "#", onclick: e => { e.preventDefault(); zurSteuerung(); } },   /* A3002: führt zur Schlange */
+          t("schirm_wartet", { n: wartet.length }))] : null),
       el("button", { class: "klein-knopf", type: "button", title: t("schirm_zur_steuerung_h"),
         onclick: () => zumSchirm() }, t("schirm_zur_steuerung"))));
   }
@@ -452,8 +453,8 @@ function steuerungTeil(d, teile) {
       return f; })() : null].filter(Boolean);
 }
 const ohnePunkt = s => s.replace(/\.$/, "");           /* A2381 (P1198): Werte ohne Satzpunkt */
-/* Steuerung › Rechner: schwere Läufe aller Projekte auf diesem PC teilen sich eine Warteschlange. Gezeigt werden nur
-   Zahlen – wie viele laufen und warten, wie viele davon aus diesem Projekt, wann der Rechner voraussichtlich frei ist. */
+/* Steuerung › Rechner: schwere Läufe aller Projekte auf diesem PC teilen sich eine Warteschlange. Oben die Zahlen –
+   wie viele laufen und warten, wie viele davon aus diesem Projekt, wann der Rechner voraussichtlich frei ist; darunter (A3002) jeder Lauf. */
 function rechnerFeld(r, feld) {
   if (!r) return null;
   const heim = zustand.start?.heimnetz;                 /* Heimnetz offen (A1643): solange an, steht es hier */
@@ -468,13 +469,21 @@ function rechnerFeld(r, feld) {
   const f = feld(t("re_titel"), knapp.some(l => l.stufe === "rot") ? "rot" : r.warten || knapp.length || heim ? "bernstein" : r.laufen ? "gruen" : "",
     (heim ? t("re_heimnetz", { x: heim }).split(" – ")[0] + " · " : "") + stand + (r.dauer_gb ? " · " + t("re_dauer_kurz", { n: zahlKurz(r.dauer_gb) }) : "") + (knapp.length ? " · " + t("re_platte_kurz", { x: knapp.map(l => l.laufwerk).join(", ") }) : ""), erkl);
   f.id = "ls-rechner";
-  /* A1764: wartende Läufe dieses Projekts – vorziehen (nur der Mensch; online nur System-Admin, mit Rückfrage) */
-  if ((r.eigene_wartend || []).length && darfFreigeben()) f.querySelector(".zeile")?.replaceWith(el("div", { class: "re-wartend" },
-    r.eigene_wartend.map(w => el("div", { class: "re-w" }, el("span", { class: "re-w-text" }, `L${w.id} · ${w.agent} · ${t("re_platz", { p: w.platz })} – ${w.beschreibung}`),
-      el("button", { class: "klein-knopf", type: "button", onclick: async () => {
-        if (!confirm(t("re_vorziehen_frage", { l: w.id, x: w.beschreibung }))) return;
-        try { await schicken("/api/lauf/vorziehen", { lauf: w.id }); toast(t("re_vorgezogen", { l: w.id })); zeige(zustand.sicht, true); }
-        catch (e) { toast(t("fehler", { x: e.message }), true); } } }, t("re_vorziehen"))))));
+  /* A3002 (Marcel 14.12.: „wer wartet da auf wen?“): jeder Lauf des Rechners – Projekt, L-Nummer, Agent, Text, seit wann, Wartegrund.
+     Am PC alle Projekte, online nur die eigenen. A1764: eigene wartende vorziehen (nur der Mensch; online nur System-Admin, mit Rückfrage) */
+  const sl = r.schlange || [];
+  if (sl.length) f.querySelector(".zeile")?.replaceWith(el("div", { class: "re-schlange", id: "re-schlange" }, sl.map(x => {
+    const laeuft = x.status === "laeuft";
+    const stand = laeuft ? t("re_l_laeuft", { x: zeit(x.seit_utc) }) : x.platz ? t("re_l_platz", { p: x.platz, x: zeit(x.seit_utc) }) : t("re_l_wartet", { x: zeit(x.seit_utc) });
+    return el("div", { class: "re-l" + (laeuft ? " laeuft" : ""), "data-lauf": x.id },
+      el("div", { class: "re-l-kopf" }, el("b", {}, `L${x.id}`), [x.projekt, x.agent, stand].filter(Boolean).join(" · ")),
+      el("div", { class: "re-l-text" }, x.text || ""),
+      x.grund ? el("div", { class: "re-l-grund" }, t("re_l_grund", { x: x.grund })) : null,
+      x.eigen && !laeuft && darfFreigeben() ? el("button", { class: "klein-knopf", type: "button", onclick: async () => {
+        if (!confirm(t("re_vorziehen_frage", { l: x.id, x: x.text }))) return;
+        try { await schicken("/api/lauf/vorziehen", { lauf: x.id }); toast(t("re_vorgezogen", { l: x.id })); zeige(zustand.sicht, true); }
+        catch (e) { toast(t("fehler", { x: e.message }), true); } } }, t("re_vorziehen")) : null);
+  })));
   return f;
 }
 /* A2381: #steuerung und „Zur Steuerung“ führen nach Betrieb › Rechner (dort Warteschlange und Sitzungen); der Bildschirm steht in den Einstellungen */
