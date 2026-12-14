@@ -64,6 +64,13 @@ class Daten(Grund):
         self.assertEqual([x["eigen"] for x in b["schlange"]], [False, True])
         self.assertNotIn("eigene_wartend", a)                                            # KR28: ersetzt durch die Schlange
 
+    def test_kein_skript_liest_die_alte_liste(self):
+        """Der Leitstand (Test-Schlange der Pakete, Team) ordnet nach der Schlange – kein Skript liest mehr „eigene_wartend“."""
+        ordner = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "amw", "workbench", "skript")
+        for name in sorted(os.listdir(ordner)):
+            with open(os.path.join(ordner, name), encoding="utf-8") as f:
+                self.assertNotIn("eigene_wartend", f.read(), name)
+
     def test_am_pc_mit_namen_online_nur_eigene_ohne_grund(self):
         self.start("Zwei", "A", "Suite SweepIt3D geheim")
         eigen = self.start("Eins", "B", "Bilder Rechner")
