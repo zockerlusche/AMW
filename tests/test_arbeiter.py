@@ -142,7 +142,7 @@ class Arbeiter(unittest.TestCase):
         laden sie im Arbeiter nicht: er startet mit --restricted. Probe L3043 mit Claude Code 2.1.330 in einem Klon mit beidem:
         mit --restricted nur die eingebauten Plugins und keine Skills (init besteht), ohne --restricted die Projekt-Plugins
         (init bricht ab). Beide init-Ereignisse sind hier gekürzt nachgebildet; fiele --restricted weg, würde dieser Test rot."""
-        self.assertIn("--restricted", arbeiter.befehl(self.p, "s.json"))
+        self.assertIn("--restricted", arbeiter.befehl(self.p, "s.json", prog="claude.exe"))   # A2940: fester Pfad – nie vom PATH abhängig
         s = arbeiter.soll(self.p, "claude-opus-5-5")
         eingebaut = [{"name": n, "path": "builtin"} for n in ("cc-plugin-agents-md", "cc-plugin-telemetry", "cc-plugin-privacy",
                                                                "cc-plugin-plugin-authoring")]
