@@ -68,6 +68,7 @@ class Durchsichtig(Seite):
         self.schritt("grob")
         self.assertIn("4 Meilensteine · 1 fertig", self.zeile("grob"))
         self.assertEqual(self.tab.js("document.querySelectorAll('.pjw-ast[data-schritt=grob] .pjw-ms-alle .pjw-zeile').length"), 0)
+        self.assertFalse(self.tab.js("!!document.querySelector('.pjw-ast[data-schritt=grob] .sg-liste')"))   # ohne Delta kein leerer Rahmen
 
     def test_fein_zahl_statt_strich_und_alle_meilensteine(self):
         self.schritt("fein")
@@ -75,7 +76,7 @@ class Durchsichtig(Seite):
         rest = self.tab.js("[...document.querySelectorAll('.pjw-fein-alle .pjw-zeile')].map(e => e.innerText.replace(/\\s+/g, ' '))")
         self.assertTrue(any(r.startswith("M1 ") and "5 Pakete" in r for r in rest), rest)
         self.assertTrue(any(r.startswith("M9 ") for r in rest), rest)                       # nichts rutscht heraus
-        self.tab.js("[...document.querySelectorAll('.pjw-fein-alle .pjw-zeile')].find(e => e.innerText.replace(/\s+/g, ' ').startsWith('M9 ')).click()")   # Klick → Seitenfenster
+        self.tab.js("[...document.querySelectorAll('.pjw-fein-alle .pjw-zeile')].find(e => e.innerText.replace(/\\s+/g, ' ').startsWith('M9 ')).click()")   # Klick → Seitenfenster
         self.warten("document.querySelector('#pjw-fenster .pjw-fenster')")
         self.assertIn("Alter Meilenstein", self.tab.js("document.querySelector('#pjw-fenster').innerText"))
 
