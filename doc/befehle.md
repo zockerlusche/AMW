@@ -279,8 +279,7 @@ usage: amw aufgabe [-h] [--titel TITEL] [--agent AGENT] [--auftrag AUFTRAG]
                    [--anforderungen ANFORDERUNGEN]
                    [--zusammenfassung ZUSAMMENFASSUNG]
                    [--ohne-vorgaenger OHNE_VORGAENGER] [--thema THEMA]
-                   [--ohne-thema OHNE_THEMA]
-                   [--ohne-thema-grund OHNE_THEMA_GRUND] [--text TEXT]
+                   [--ohne-thema OHNE_THEMA] [--text TEXT]
                    [--text-datei TEXT_DATEI] [--nein] [--zurueck]
                    [--kommentar KOMMENTAR] [--kurz]
                    [--federfuehrend FEDERFUEHREND] [--pool] [--grund GRUND]
@@ -372,12 +371,10 @@ options:
                         aendern: diese Vorgänger lösen, z. B. 115
   --thema THEMA         neu/aendern: verweist auf diese Themen, z. B. TH3,TH5
                         – ändert sich ein freigegebenes Thema, meldet die AMW
-                        die Aufgabe zum Prüfen (A1915)
+                        die Aufgabe zum Prüfen (A1915); ohne fachliches Thema:
+                        "gilt für alle" (A2930)
   --ohne-thema OHNE_THEMA
                         aendern: diese Themen-Verweise lösen, z. B. TH3
-  --ohne-thema-grund OHNE_THEMA_GRUND
-                        neu/aendern: bewusst ohne Thema (interne Pflege, z. B.
-                        Aufräumen, Fehlerbehebung) – mit Grund (A1947)
   --text TEXT           plan: der Plan; nachtrag: der Auftrag (wie --auftrag)
   --text-datei TEXT_DATEI
                         nachtrag: der Auftrag aus einer Datei (UTF-8)

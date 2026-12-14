@@ -663,8 +663,9 @@ def _verwerfen_alt(con, pid, boegen, fassung):
 
 
 def _anlegen(con, pid, zeilen, entwurf):
-    """Die Pakete eines geprüften Feinplans anlegen – mit dem Thema je Paket (einziger Anlege-Weg für Pakete aus Themen, A2950). Rückgabe {Schlüssel: "A<id>"}."""
-    from . import arbeitspaket, fertigquelle, planer, planung, themen
+    """Die Pakete eines geprüften Feinplans anlegen – mit dem Thema je Paket (einziger Anlege-Weg für Pakete aus Themen, A2950), auch
+    bei der Nacharbeit; ohne Thema im Plan erben sie den Bezug des Meilensteins (A2930, bezug_erben). Rückgabe {Schlüssel: "A<id>"}."""
+    from . import arbeitspaket, bezug_erben, fertigquelle, planer, planung, themen
     von = kern.lead(con, pid) or kern.ENTWICKLER
     bogen = {f"M{b['nr']}": b["id"] for b in zeilen}
     angelegt = {}
@@ -680,6 +681,8 @@ def _anlegen(con, pid, zeilen, entwurf):
                             **({"gleiche_ressource": p["gleiche_ressource"]} if p.get("gleiche_ressource") else {}))   # A2153
         if p.get("thema"):
             themen.verweise_setzen(con, pid, von, aid, [p["thema"]])
+        else:                                                       # A2930: ohne Thema im Plan die des Meilensteins, sonst Auffang
+            bezug_erben.zuordnen(con, pid, von, aid, bezug_erben.meilenstein_themen(con, bogen[p["meilenstein"]]))
         with db.schreiben(con):
             db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=von, art=fertigquelle.ART, aufgabe_id=aid,
                          text=json.dumps(planer.fertig_aus_plan(p["fertig_quelle"] if p.get("thema") or p["fertig_quelle"] != "thema"

@@ -265,9 +265,6 @@ PROJEKT_WAHL = {"dateien_online": ("wunsch", "bilder", "alle"),
                 # Neue Aufgaben (A1740): meilenstein = wie bisher (der Lead nennt --bogen oder bewusst --ohne-bogen); eingang =
                 # ohne --bogen landen sie im Eingang (Einstufung pool), der Lead zieht sie bewusst in einen Meilenstein.
                 "neue_aufgaben": ("meilenstein", "eingang"),
-                # Thema-Pflicht (A1947, Marcel W2458): an = „aufgabe neu“ ohne --thema bricht ab, außer mit --ohne-thema-grund
-                # (interne Pflege); aus = nur ein Hinweis. Gilt nur, wenn das Projekt Themen hat. Lead oder Mensch.
-                "thema_pflicht": ("aus", "an"),
                 # Meilenstein fertig (A1742): sind alle Aufgaben fertig, schlägt die AMW dem Lead das Abschließen vor (vorschlag)
                 # oder schließt selbst ab (automatisch) – die Versions-Pflicht gilt in beiden Fällen. Neue Projekte: automatisch (A2152).
                 "meilenstein_fertig": ("vorschlag", "automatisch"),
@@ -299,8 +296,8 @@ PROJEKT_WAHL = {"dateien_online": ("wunsch", "bilder", "alle"),
                 "nummern": ("intern", "je_projekt")}
 # A2152 (M14 D1974, TH155/TH164): neue Projekte – alle Anlegewege – schließen Meilensteine ohne Urteil selbst und verteilen selbst;
 # bestehende Projekte ohne Eintrag behalten die Vorgabe oben (erster Wert). A2319 (D2099): dazu takt_min 0 (aus),
-# thema_pflicht an, versionen pflicht. Einzige Quelle – auch der Projekt-Assistent (TH177) liest nur diese Konstante.
-NEUE_PROJEKTE = {"takt_min": 0, "thema_pflicht": "an", "versionen": "pflicht", "verteilen": "an",
+# versionen pflicht (thema_pflicht fiel mit A2930 weg). Einzige Quelle – auch der Projekt-Assistent (TH177) liest nur diese Konstante.
+NEUE_PROJEKTE = {"takt_min": 0, "versionen": "pflicht", "verteilen": "an",
                  "meilenstein_fertig": "automatisch",
                  "nummern": "je_projekt"}   # A2350 (Lead F5423 A): erst mit der Anzeige in der Workbench – Eingabe, Ausgabe, Anzeige gleich
 

@@ -1041,7 +1041,7 @@ def thema_geaendert(con, pid, tid, nr):
 # Schemaänderung als Ereignisse: „nichts zu bauen“ je Thema (Grund; auch der Planer aus A1940 schreibt es) und „ohne Thema“ je
 # Aufgabe (Grund: interne Pflege – Aufräumen, Fehlerbehebung).
 NICHTS_ZU_BAUEN = "thema_nichts_zu_bauen"      # {"thema", "grund", "an"} – ohne "an" (Planer, A1940) gilt es als gesetzt
-OHNE_THEMA = "aufgabe_ohne_thema"              # {"aufgabe", "grund"}
+OHNE_THEMA = "aufgabe_ohne_thema"              # {"aufgabe", "grund"} – alte Vermerke, nur noch gelesen (A2930: Auffang-Thema statt Grund)
 LUECKE_GEMELDET = "luecke_gemeldet"            # {"art": "thema" | "paket", "id"} – je Lücke einmal an den Lead
 
 
@@ -1063,40 +1063,11 @@ def _ereignis_frei(con, pid, von, art, daten, aufgabe_id=None):
                  text=json.dumps(daten, ensure_ascii=False))
 
 
-def ohne_thema_vermerken(con, pid, von, aid, grund, pruefen=False):
-    """Beim Anlegen (--ohne-thema-grund): die Aufgabe ist bewusst ohne Thema – interne Pflege. Kein Grund, kein Vermerk.
-    pruefen (A2697, aufgabe aendern): nur wer auch Themen der Aufgabe setzt (Lead, Mensch, Co-Entwickler, ihr Agent)."""
-    if not (grund or "").strip():
-        raise kern.AmwFehler("--ohne-thema-grund: bitte einen Grund (z. B. Aufräumen, Fehlerbehebung)")
-    if pruefen:
-        a = con.execute("SELECT agent FROM aufgabe WHERE id = ? AND projekt_id = ?", (aid, pid)).fetchone()
-        if not a:
-            raise kern.AmwFehler(f"A{aid} gibt es nicht")
-        if not (kern.ist_lead(con, pid, von) or kern.ist_co(con, pid, von) or (a["agent"] and a["agent"] == von)):
-            raise kern.AmwFehler("Themen einer Aufgabe setzen Lead, Entwickler, Co-Entwickler oder ihr Agent")
-    with db.schreiben(con):
-        _ereignis_frei(con, pid, von, OHNE_THEMA, {"aufgabe": aid, "grund": grund.strip()[:300]}, aufgabe_id=aid)
-
-
-def ohne_thema_grund(con, pid, aid):
-    """Der Ohne-Thema-Grund der Aufgabe (jüngster Vermerk) – oder None."""
-    grund = None
-    for d in _json_zeilen(con, pid, OHNE_THEMA):
-        if d.get("aufgabe") == aid:
-            grund = d.get("grund")
-    return grund
-
-
 def erben(con, pid, von, alt, neu):
-    """A2697: der Nachtrag `neu` übernimmt die Themen-Verweise der Aufgabe `alt` – oder ihren Ohne-Thema-Grund. In der Transaktion
-    des Aufrufers, ohne Rechteprüfung (die hat aufgabe_nachtrag schon gemacht)."""
-    import json
-    tids = verweise(con, pid, alt)
-    for tid in tids:
-        db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=von, art=VERWEIS, aufgabe_id=neu,
-                     text=json.dumps({"aufgabe": neu, "thema": tid, "an": True}))
-    if not tids and (grund := ohne_thema_grund(con, pid, alt)):
-        _ereignis_frei(con, pid, von, OHNE_THEMA, {"aufgabe": neu, "grund": grund}, aufgabe_id=neu)
+    """A2697/A2930: der Nachtrag `neu` übernimmt die Themen-Verweise der Aufgabe `alt` – ohne sie das Auffang-Thema „gilt für alle“
+    (bezug_erben). In der Transaktion des Aufrufers, ohne Rechteprüfung (die hat aufgabe_nachtrag schon gemacht)."""
+    from . import bezug_erben
+    return bezug_erben.zuordnen(con, pid, von, neu, verweise(con, pid, alt), offen=True)
 
 
 def _json_zeilen(con, pid, art):
@@ -1195,8 +1166,8 @@ def luecken_melden(con, pid):
             + "".join(f"\n- A{x['id']} {x['titel'][:80]} ({x['agent'] or '–'}, {x['status']}) – ohne Thema" for x in neu_p[:40])
             + (f"\n- … und {len(neu_p) - 40} weitere" if len(neu_p) > 40 else "")
             + "\n\nSchließen: Paket anlegen bzw. verknüpfen (amw aufgabe aendern <nr> --thema TH…), „nichts zu bauen“ vermerken"
-              " (amw thema vermerk TH… --nichts-zu-bauen --grund …) oder die Aufgabe ist interne Pflege (beim Anlegen"
-              " --ohne-thema-grund …). Jede Lücke meldet die AMW nur einmal; offen stehen sie in der Planung.")
+              " (amw thema vermerk TH… --nichts-zu-bauen --grund …) oder ohne fachliches Thema an das Auffang-Thema"
+              " (amw aufgabe aendern <nr> --thema \"gilt für alle\"). Jede Lücke meldet die AMW nur einmal; offen stehen sie in der Planung.")
     with db.schreiben(con):
         kern._posten(con, pid, "AMW", lead, "frage", LUECKE_KURZ + " · ".join(teile), text)
         for x in neu_t:

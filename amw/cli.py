@@ -1115,7 +1115,8 @@ def cmd_aufgabe(a, con):
     if a.aktion == "neu":
         _bogen_pruefen(con, pid, a)
         from . import sperre_thema                           # A2929 (vorher A1947): kein Paket am Thema vorbei
-        thema_hinweise = sperre_thema.aufgabe_neu(con, pid, _von(a), a.thema, a.ohne_thema_grund, a.ohne_bogen) if a.titel else []
+        if a.titel:                                          # A2930: ohne --thema Abbruch – ohne fachliches Thema --thema "gilt für alle"
+            sperre_thema.aufgabe_neu(con, pid, _von(a), a.thema, a.ohne_bogen)
         einstufung = _einstufung(a, _kurz_vorgabe(con, pid))   # A2197: kein Paket ohne Einstufung – vor dem Anlegen prüfen
         werte, nach = _schritt_werte(a)
         if any(v is not None for k, v in werte.items() if k not in ("agent", "auftrag", "pruefer", "groesse", "art")) or nach:
@@ -1150,13 +1151,9 @@ def cmd_aufgabe(a, con):
         _paket_setzen(con, pid, a, aid)
         _fertig_wenn(con, pid, a, aid)
         if a.thema:                                          # A1947: gleich beim Anlegen mit dem Thema verknüpfen (A1915)
-            from . import themen
-            print("Thema: " + ", ".join(f"TH{t}" for t in themen.verweise_setzen(con, pid, _von(a), aid, a.thema.split(","))))
-        elif a.ohne_thema_grund:
-            from . import themen
-            themen.ohne_thema_vermerken(con, pid, _von(a), aid, a.ohne_thema_grund)
-        for h in thema_hinweise:
-            print(h)
+            from . import bezug_erben, themen
+            print("Thema: " + ", ".join(f"TH{t}" for t in themen.verweise_setzen(
+                con, pid, _von(a), aid, bezug_erben.namen(con, pid, _von(a), a.thema.split(",")))))
         if einstufung:                                       # A2197: nach Thema und Fertig-Quelle – die zählen für startklar
             _einstufen(con, pid, a, aid, einstufung)
         if not (a.groesse and a.art):
@@ -1187,14 +1184,11 @@ def cmd_aufgabe(a, con):
             if hinweis := arbeitspaket.gesperrt_umstellen(con, pid, a.id):
                 print(f"  Achtung: {hinweis}")
         _fertig_wenn(con, pid, a, a.id)
-        if a.ohne_thema_grund is not None:                      # A2697: wie beim Anlegen – bewusst ohne Thema, mit Grund
-            from . import themen
-            themen.ohne_thema_vermerken(con, pid, _von(a), a.id, a.ohne_thema_grund, pruefen=True)
-            print(f"A{a.id}: bewusst ohne Thema ({a.ohne_thema_grund.strip()[:80]})")
         if a.thema or a.ohne_thema:                             # A1915: Verweise auf Themen (Themen → Pakete)
             from . import themen
             if a.thema:
-                themen.verweise_setzen(con, pid, _von(a), a.id, a.thema.split(","))
+                from . import bezug_erben                       # A2930: „gilt für alle“ = das Auffang-Thema (beim ersten Bedarf angelegt)
+                themen.verweise_setzen(con, pid, _von(a), a.id, bezug_erben.namen(con, pid, _von(a), a.thema.split(",")))
             if a.ohne_thema:
                 themen.verweise_setzen(con, pid, _von(a), a.id, a.ohne_thema.split(","), entfernen=True)
             print(f"A{a.id}: Themen " + (", ".join(f"TH{x}" for x in themen.verweise(con, pid, a.id)) or "–"))
@@ -1367,15 +1361,12 @@ def cmd_bogen(a, con):
     pid = _projekt(con, a)
     ms = meilensteine.nennen(con, a.id) if a.id else ""
     if a.aktion == "neu":
-        hinweise = []                                     # A2929: ohne --thema ein Treffer der Sperre (Agenten)
-        bid = planung.bogen_neu(con, pid, _von(a), a.titel, a.ziel, a.abnahme, a.zieldatum, a.nr, thema=a.thema, hinweise=hinweise)
+        bid = planung.bogen_neu(con, pid, _von(a), a.titel, a.ziel, a.abnahme, a.zieldatum, a.nr, thema=a.thema)
         vorschlag = planung.ist_vorschlag(con, pid, bid)  # A2517: von Lead/Agent ein Vorschlag im Grobplan
         print(f"{meilensteine.name(con, bid)} angelegt" + (" als Vorschlag im Grobplan – er gilt erst nach der Grob-Freigabe;" if vorschlag else " –")
               + " Ziel und Abnahme dürfen auf Themen und Dokumente verweisen (TH<n>, D<n>);"
               + (f" Thema: TH{verknuepfung.themen_meilenstein(con, bid)[0]['thema_id']}" if a.thema
                  else " seine Themen kommen aus den Aufgaben (amw aufgabe aendern <nr> --thema TH<n>)"))
-        for h in hinweise:
-            print(h)
     elif a.aktion in ("freigeben", "zurueck"):        # K6/K7: Ja (Co, Lead; der Mensch allein) bzw. zurück mit Notiz
         from . import planansicht
         rechte.kein_mensch_aus_sitzung(_von(a), KANAL.get(), f"bogen {a.aktion}")   # Vorab-Prüfung 1.164.0 (1)
@@ -1494,15 +1485,11 @@ def cmd_bogen(a, con):
         st = planung.bogen_status(con, pid, _von(a), a.id, a.wert, a.erzwingen) or {}
         print(f"{ms} → {st.get('status')}" + ("" if st.get("status") == a.wert
                                                 else f" (entschieden: {a.wert}; die AMW bestimmt den Status: {st.get('grund')})"))
-        if st.get("hinweis"):                         # A2929: Sperre, Stufe thema_pflicht=aus
-            print(st["hinweis"])
     elif a.aktion == "starten":                       # A1941 (K5): Jetzt starten – an den Disponenten
         if not a.id:
             raise kern.AmwFehler("bogen starten <Nummer des Meilensteins>")
         from . import reihenfolge
         r = reihenfolge.starten(con, pid, _von(a), a.id)
-        if r.get("hinweis"):                          # A2929: ohne Plan-Freigabe ein Treffer der Sperre
-            print(r["hinweis"])
         print(f"{ms} gestartet – {len(r['startklar'])} Pakete startklar" + (f", verteilt: {'; '.join(r['verteilt'])}" if r["verteilt"] else ""))
         for aid, f in r["fehlt"].items():
             print(f"  noch nicht startklar: A{aid} – fehlt {', '.join(f)}")
@@ -4402,9 +4389,8 @@ def parser():
     x.add_argument("--zusammenfassung", help="fertig: Pflicht für Schritte in einem Meilenstein; aendern: nachtragen")
     x.add_argument("--ohne-vorgaenger", help="aendern: diese Vorgänger lösen, z. B. 115")
     x.add_argument("--thema", help="neu/aendern: verweist auf diese Themen, z. B. TH3,TH5 – ändert sich ein freigegebenes Thema, meldet"
-                                   " die AMW die Aufgabe zum Prüfen (A1915)")
+                                   " die AMW die Aufgabe zum Prüfen (A1915); ohne fachliches Thema: \"gilt für alle\" (A2930)")
     x.add_argument("--ohne-thema", help="aendern: diese Themen-Verweise lösen, z. B. TH3")
-    x.add_argument("--ohne-thema-grund", help="neu/aendern: bewusst ohne Thema (interne Pflege, z. B. Aufräumen, Fehlerbehebung) – mit Grund (A1947)")
     x.add_argument("--text", help="plan: der Plan; nachtrag: der Auftrag (wie --auftrag)")
     x.add_argument("--text-datei", help="nachtrag: der Auftrag aus einer Datei (UTF-8)")
     x.add_argument("--nein", action="store_true", help="kriterium: wieder als offen markieren")

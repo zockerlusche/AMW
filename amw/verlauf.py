@@ -240,8 +240,10 @@ def massnahme_uebernehmen(con, pid, von, rid, als, agent=None):
     herkunft = f"Rückblick {rid}" + (f" zu {meilensteine.name(con, r['bogen_id'])}" if r["bogen_id"] else "")
     if als == "aufgabe":
         aid = kern.aufgabe_neu(con, pid, von, r["text"][:200], agent, auftrag=f"{r['text']}\n\n(aus {herkunft})", sofort=False)
+        from . import bezug_erben                    # A2930: die Themen des Meilensteins des Rückblicks, sonst das Auffang-Thema
         with db.schreiben(con):
             con.execute("UPDATE rueckblick SET aufgabe_id = ? WHERE id = ?", (aid, rid))
+            bezug_erben.zuordnen(con, pid, von, aid, bezug_erben.meilenstein_themen(con, r["bogen_id"]), offen=True)
         return aid
     if als == "beschluss":
         from . import wissen
