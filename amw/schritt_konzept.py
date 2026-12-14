@@ -9,6 +9,7 @@ Der Zustand kommt aus dem, was die AMW schon führt (TH200 A3/A4, Lead #48052 F4
 - muss angepasst werden: ein Beschluss nach der Zusammenfassung (themen.veraltet);
 - wartet auf dich: themen.status dich/ja/pruefen;
 - Entwurf / in Arbeit: themen.status arbeit, vor bzw. nach einer Freigabe;
+- gilt für alle: das Auffang-Thema (themen.status quer, A2930) – ruhig, zählt nicht im Kopf;
 - freigegeben: nach den verknüpften Meilensteinen (bogen_thema, A2923) – alle fertig = fertig, einer aktiv = in Umsetzung,
   sonst Plan läuft; ohne Verknüpfung „nichts zu bauen“ nur mit Vermerk (themen.nichts_vermerkt), sonst bleibt die Stelle leer (F8: nichts raten).
 """
@@ -21,6 +22,8 @@ def _zustand(t, z, ms, status, nichts):
     """(k, gruppe) – k ist der Schlüssel für Wort und Farbe in der Workbench (pjw_k_<k>)."""
     if status in ("abgeloest", "zurueckgezogen"):
         return status, "abgeloest"
+    if z.get("status") == "quer":                    # A2930: das Auffang-Thema – eine ruhige Zeile, kein Freigabe-Weg
+        return "quer", None
     gruppe = "zurueck" if ms and all(m["status"] == "zurueckgestellt" for m in ms) else None
     if z.get("markiert"):
         return "markiert", gruppe
@@ -73,8 +76,8 @@ def themen_liste(con, pid):
 
 
 def zaehler(liste):
-    """Kopf: Themen (ohne Abgelöste/Zurückgezogene) · freigegeben · anzupassen."""
-    lebend = [x for x in liste if x["gruppe"] != "abgeloest"]
+    """Kopf: Themen (ohne Abgelöste/Zurückgezogene und ohne das Auffang-Thema, A2930) · freigegeben · anzupassen."""
+    lebend = [x for x in liste if x["gruppe"] != "abgeloest" and x["k"] != "quer"]
     return {"themen": len(lebend), "frei": sum(1 for x in lebend if x["status"] == "frei" and x["k"] != "anpassen"),
             "anpassen": sum(1 for x in lebend if x["k"] == "anpassen")}
 

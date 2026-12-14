@@ -33,7 +33,7 @@ async function themaDialog(id) {
 }
 /* A1896 (D1319, W2429–W2431): Themen – ein Status je Thema, der Text als Ganzes, nur die gerade möglichen Handlungen.
    Was intern zwischen AMW und Agenten läuft (Beschlüsse, Gegenlesen, Fassungen), zeigt diese Ansicht nicht. Handy: erst die Liste. */
-const TH_VORRANG = ["markiert", "dich", "ja", "pruefen", "frei", "arbeit"];   /* A2351: „ja“ = wartet auf das Ja des Prüfers */          /* D1326 A16: die Sortierung folgt dem Vorrang */
+const TH_VORRANG = ["markiert", "dich", "ja", "pruefen", "frei", "arbeit", "quer"];   /* A2930: das Auffang-Thema „gilt für alle“ ans Ende */   /* A2351: „ja“ = wartet auf das Ja des Prüfers */          /* D1326 A16: die Sortierung folgt dem Vorrang */
 const thRang = z => TH_VORRANG.indexOf(z.markiert ? "markiert" : z.status);
 async function sichtThemen() {
   const m = rahmen(t("n_themen"));

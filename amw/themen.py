@@ -248,8 +248,12 @@ def nach_beschluss(con, pid, von, bid, thema):
 # --- Themen-Bereich für den Menschen (A1896, D1319, W2429–W2431, Einordnung D1326 Teil A): ein Status je Thema (B2907) -------
 # Fakten: Fassungen (thema_fassung.nr), Beschlüsse im Thema und feste Ereignisse je Handlung (plan_ereignis, Text JSON mit
 # "thema" vorn) – ohne Schemaänderung. Den Status setzt niemand von Hand.
-STATUS_TEXT = {"dich": "wartet auf dich", "ja": "wartet auf Ja", "pruefen": "neu prüfen", "arbeit": "in Arbeit", "frei": "freigegeben"}
-VORRANG = ("markiert", "dich", "ja", "pruefen", "frei", "arbeit")   # A2351: „ja“ = wartet auf das Ja des Prüfers (W2527)        # D1326 A16: fester Vorrang, die Sortierung folgt ihm
+STATUS_TEXT = {"dich": "wartet auf dich", "ja": "wartet auf Ja", "pruefen": "neu prüfen", "arbeit": "in Arbeit", "frei": "freigegeben",
+               "quer": "gilt für alle"}
+# A2930 (P2100, TH200 B5/D5): „quer“ = das Auffang-Thema (bezug_erben.ist_auffang) – ein Querschnitt-Thema ohne Freigabe: es wartet
+# nie auf dich, zählt nicht im Tor Konzept, geht nicht in den Grobplan (keine Freigabe → nicht in grobplan.themen_frei) und ist keine
+# Lücke „freigegeben ohne Paket“. Die eine Stelle dafür ist _status; dazu nimmt nur _tor_aus es aus der Zählung.
+VORRANG = ("markiert", "dich", "ja", "pruefen", "frei", "arbeit", "quer")   # A2351: „ja“ = wartet auf das Ja des Prüfers (W2527)        # D1326 A16: fester Vorrang, die Sortierung folgt ihm
 EREIGNIS = {"vorgelegt": "thema_vorgelegt", "freigegeben": "thema_freigegeben", "zurueck": "thema_zurueck",
             "bearbeitet": "thema_bearbeitet", "markiert": "thema_loeschen_markiert", "entmarkiert": "thema_markierung_aufgehoben",
             "ja": "thema_ja", "nur_mensch": "thema_nur_mensch",                    # A1937 (B2913): Ja von Co/Lead, nur der Mensch
@@ -259,7 +263,7 @@ NUR_MENSCH = ("freigegeben", "zurueck", "bearbeitet", "markiert", "entmarkiert")
 HANDLUNGEN = {"dich": ("freigeben", "zurueck", "bearbeiten", "markieren"), "pruefen": ("freigeben", "zurueck", "bearbeiten", "markieren"),
               "ja": ("zurueck", "bearbeiten", "markieren"),                    # A2351 (W2527): kein Hauptknopf vor dem Ja des Prüfers –
               # A2555 (KR12): der Mensch gibt trotzdem frei (freigeben_ohne_ja; die Seite fragt eigens nach, A2520)
-              "frei": ("zurueck", "bearbeiten", "markieren"), "arbeit": ("bearbeiten", "markieren")}
+              "frei": ("zurueck", "bearbeiten", "markieren"), "arbeit": ("bearbeiten", "markieren"), "quer": ()}
 # Marcels offene Antworten (D1326 B) – je eine Stelle; bis zur Antwort gilt die Empfehlung A des Leads
 BEARBEITEN_GIBT_FREI = True      # F5358 A: deine eigene Bearbeitung gilt als von dir freigegeben (B: zurück auf „in Arbeit“)
 NEU_PRUEFEN_FUER_DICH = False    # F5359 A: „neu prüfen“ prüft erst die KI, nicht unter „Für dich“ (B: auch unter „Für dich“)
@@ -334,6 +338,10 @@ def _status(con, t):
     „neu prüfen“ auf, bis danach wieder ein Beschluss kommt."""
     f = _fassung(con, t["id"])
     nr = f["nr"] if f else None
+    from . import bezug_erben
+    if bezug_erben.ist_auffang(t["name"]):                  # A2930: Querschnitt-Thema – kein Freigabe-Weg
+        return {"status": "quer", "text": STATUS_TEXT["quer"], "grund": None, "markiert": False, "fassung": nr, "freigegeben": None,
+                "frei_utc": None, "gegenlesen": None, "einwaende_offen": None}
     ev = _ereignisse(con, t["projekt_id"], t["id"])
     markiert = False
     for e in ev:
@@ -824,7 +832,7 @@ def fuer_dich(con, pid):
 
 # --- Tor Konzept (A1913, D1304 v12 §2, Marcel W2449): kein Knopf „Tor schließen“ – das Tor schließt automatisch mit der letzten
 # nötigen Freigabe; vorher sagt die Oberfläche „Damit schließt das Tor Konzept“. Der Zustand wird abgeleitet (kein Statusfeld):
-# zu, wenn es zählende Themen gibt und alle freigegeben sind (markierte zählen nicht). Wird danach eines zurückgegeben, neu
+# zu, wenn es zählende Themen gibt und alle freigegeben sind (markierte und das Auffang-Thema zählen nicht, A2930). Wird danach eines zurückgegeben, neu
 # angelegt, neu vorgelegt oder auf „neu prüfen“ gesetzt, ist es wieder offen. Das Ereignis tor_geschlossen (Themen mit
 # Fassungsnummern) hält nur fest, wann und womit es schloss – zur Nachvollziehbarkeit.
 TORE = ("konzept", "grobplanung", "feinplanung", "umsetzung", "abschluss")
@@ -836,7 +844,7 @@ def _zustaende(con, pid):
 
 
 def _tor_aus(z):
-    zaehlt = {k: s for k, s in z.items() if not s["markiert"]}
+    zaehlt = {k: s for k, s in z.items() if not s["markiert"] and s["status"] != "quer"}     # A2930: das Auffang-Thema zählt nicht
     n = sum(s["status"] == "frei" for s in zaehlt.values())
     zu = bool(zaehlt) and n == len(zaehlt)
     return {"tor": TORE[1] if zu else TORE[0], "konzept_zu": zu, "n": n, "g": len(zaehlt)}
@@ -865,7 +873,7 @@ def _tor_nachher(con, pid, von, vorher):
     z = _zustaende(con, pid)
     if vorher["konzept_zu"] or not _tor_aus(z)["konzept_zu"]:
         return
-    themen_ = [{"thema": k, "fassung": s["fassung"]} for k, s in sorted(z.items()) if not s["markiert"]]
+    themen_ = [{"thema": k, "fassung": s["fassung"]} for k, s in sorted(z.items()) if not s["markiert"] and s["status"] != "quer"]
     db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=von, art=TOR_GESCHLOSSEN,
                  text=json.dumps({"tor": TORE[0], "themen": themen_}, ensure_ascii=False))
 
