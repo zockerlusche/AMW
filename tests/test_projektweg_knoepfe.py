@@ -62,7 +62,7 @@ class Aenderung(Grund):
 
     def dinge_args(self):
         from amw import fuer_dich, planung
-        return (planung.freigaben_offen(self.con, self.pid), [], fuer_dich.sammeln(self.con, self.pid), (),
+        return (planung.freigaben_offen(self.con, self.pid), [], fuer_dich.sammeln(self.con, self.pid),
                 projektweg_seite.ms_aenderungen(self.con, self.pid))
 
     def test_waehrend_der_pruefung_ohne_knoepfe(self):
@@ -82,7 +82,7 @@ class Aenderung(Grund):
         self.assertTrue(self.tab.js(f"!!{z}.querySelector('button[data-h=ae-weg]')"))
         self.assertGreaterEqual(self.menue(), 1)
         self.tab.js(f"{ja}.click()")
-        self.warten(f"!{z}.querySelector('button[data-h=ae-ja]')", 15)
+        self.warten(f"!{z} || !{z}.querySelector('button[data-h=ae-ja]')", 15)   # A2936: erledigt fällt die Zeile ganz weg
         self.assertEqual(planansicht._aenderungen(self.con, self.pid), [])
 
     def test_verwerfen_an_der_zeile(self):
@@ -90,7 +90,7 @@ class Aenderung(Grund):
         self.schritt("grob")
         z = ZEILE.format(b=self.m2)
         self.tab.js(f"{z}.querySelector('button[data-h=ae-weg]').click()")
-        self.warten(f"!{z}.querySelector('button[data-h=ae-weg]')", 15)
+        self.warten(f"!{z} || !{z}.querySelector('button[data-h=ae-weg]')", 15)   # A2936: erledigt fällt die Zeile ganz weg
         self.assertEqual(planansicht._aenderungen(self.con, self.pid), [])
         self.assertEqual(self.con.execute("SELECT titel FROM bogen WHERE id = ?", (self.m2,)).fetchone()[0], "Ein Bewohner lebt")
 

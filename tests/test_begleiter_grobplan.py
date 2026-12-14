@@ -1,8 +1,8 @@
 """A2529 (Marcel 14:53, TL #41662/#41665: der Begleiter sagt „sehe Grobplan nicht“): der Begleiter (Onboarding-Agent als Co) bekommt
-Werkzeuge – (1) Grob- und Feinplan des Projekts lesen (Meilensteine mit passt/offen, Fragen des Planers mit Antwort, Pakete je Meilenstein),
-(2) eine Frage des Planers im Auftrag des Menschen beantworten, (3) „passt“ an einer Meilenstein-Zeile setzen – (2) und (3) nur mit dem
-ausdrücklichen Wort des Menschen: das Werkzeug nennt es, die AMW prüft, dass es in seiner Nachricht dieses Zugs steht. Der echte Weg:
-Beispielprojekt (demo), Sitzung als Co, Werkzeuge, Ausführen über die AMW (grobplan.frage_antwort / ms_passt als der Mensch)."""
+Werkzeuge – (1) Grob- und Feinplan des Projekts lesen (Meilensteine, Fragen des Planers mit Antwort, Pakete je Meilenstein),
+(2) eine Frage des Planers im Auftrag des Menschen beantworten – nur mit dem ausdrücklichen Wort des Menschen: das Werkzeug nennt es,
+die AMW prüft, dass es in seiner Nachricht dieses Zugs steht. Der echte Weg: Beispielprojekt (demo), Sitzung als Co, Werkzeuge,
+Ausführen über die AMW (grobplan.frage_antwort als der Mensch). A2936 (TL #48355/#48362): „passt“ je Meilenstein gibt es nicht mehr."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 from amw import grobplan, onboarding_agent as oa
 from tests.test_a2408_begleiter import sitzung
@@ -21,17 +21,19 @@ class Begleiter(Grund):
         z["verlauf"].append({"wer": "agent", "text": "…", "zeit_utc": "2026-12-06T14:00:05Z"})
 
     def test_werkzeuge_des_begleiters(self):
-        for w in ("plan_lesen", "planer_frage_beantworten", "meilenstein_passt"):
+        for w in ("plan_lesen", "planer_frage_beantworten"):
             self.assertIn(w, oa.WERKZEUGE_CO)
             self.assertTrue(oa.erlaubt(f"mcp__{oa.SERVER}__{w}", "co"))
             self.assertFalse(oa.erlaubt(f"mcp__{oa.SERVER}__{w}", "assistent"))
+        self.assertNotIn("meilenstein_passt", oa.WERKZEUGE_CO)                              # A2936: kein „passt“ mehr
+        self.assertFalse(hasattr(oa.Werkzeuge, "meilenstein_passt"))
 
     def test_plan_lesen_grobplan(self):
         z, st, w = self.co("grob1")
         g = st["grobplan"]
         self.assertEqual(g["fassung"], 1)
         self.assertTrue(g["meilensteine"])
-        self.assertTrue(all(m["passt"] is False for m in g["meilensteine"]))
+        self.assertTrue(all("passt" not in m for m in g["meilensteine"]))
         self.assertTrue(g["fragen"] and g["fragen"][0]["optionen"] and g["fragen"][0]["antwort"] is None)
         self.assertEqual(w.plan_lesen(), {"plan": st})
 
@@ -56,13 +58,3 @@ class Begleiter(Grund):
         self.assertTrue(r["ok"], r)
         self.assertEqual(grobplan.durchsprache(self.con, self.pid)[1]["antworten"], {"0": k})
 
-    def test_meilenstein_passt_nur_auf_ausdrueckliches_wort(self):
-        z, st, w = self.co("grob1")
-        ms = st["grobplan"]["meilensteine"][0]["schluessel"]
-        self.assertFalse(w.meilenstein_passt(1, ms, "")["ok"])
-        self.assertTrue(w.meilenstein_passt(1, ms, f"{ms} passt")["ok"])
-        self.mensch(z, f"{ms} passt so.")
-        (r,) = oa._auftraege_ausfuehren(self.con, z, w.auftraege)
-        self.assertTrue(r["ok"], r)
-        self.assertIn(ms, grobplan.durchsprache(self.con, self.pid)[1]["passt"])
-        self.assertTrue(oa._plan_stand(self.con, z)["grobplan"]["meilensteine"][0]["passt"])

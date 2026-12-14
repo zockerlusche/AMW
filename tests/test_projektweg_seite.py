@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from amw import aktionen, arbeitspaket, db, feinplanung, grobplan, kern, planer_fortschritt, planung, projektweg, projektweg_seite, themen
+from amw import aktionen, arbeitspaket, db, feinplanung, grobplan, kern, planer_fortschritt, planhinweis, planung, projektweg, projektweg_seite, themen
 from tests.rundgang import Rundgang
 
 THEMEN = (("Aquarium-Ansicht der Welt", "Die Welt liegt wie ein Aquarium vor dir; Kamera frei drehbar."),
@@ -184,15 +184,14 @@ class Daten(Grund):
         an.assert_called_once()
         with self.assertRaisesRegex(aktionen.Ungueltig, "Text fehlt"):
             aktionen.ausfuehren(self.con, self.pid, "/api/projektweg/hinweis", {"plan": "grob", "text": " "})
-        with self.assertRaisesRegex(aktionen.Ungueltig, "Erst durchsprechen"):                # A2408 (P1292): auch der Server sperrt das Gesamt-Ja
+        fr = grobplan.offen(self.con, self.pid, 1)
+        self.assertTrue(fr)                                                                  # die Demo hat eine Frage des Planers
+        with self.assertRaisesRegex(aktionen.Ungueltig, "unter „Fragen“ beantworten"):     # A2936: nur offene Fragen sperren, auch am Server
             aktionen.ausfuehren(self.con, self.pid, "/api/projektweg/grob-freigeben", {"fassung": 1})
-        ms, fr = grobplan.offen(self.con, self.pid, 1)
-        for k in ms:
-            aktionen.ausfuehren(self.con, self.pid, "/api/projektweg/ms-passt", {"fassung": 1, "ms": k})
         for i in fr:
             opt = next(iter((grobplan.entwurf(self.con, self.pid, 1) or {})["entwurf"]["fragen"][i]["optionen"]))
-            aktionen.ausfuehren(self.con, self.pid, "/api/projektweg/frage-antwort", {"fassung": 1, "frage": i, "option": opt})
-        self.assertEqual(grobplan.offen(self.con, self.pid, 1), ([], []))
+            grobplan.frage_antwort(self.con, self.pid, kern.ENTWICKLER, 1, i, opt)
+        self.assertEqual(grobplan.offen(self.con, self.pid, 1), [])
         r = aktionen.ausfuehren(self.con, self.pid, "/api/projektweg/grob-freigeben", {"fassung": 1})
         self.assertTrue(r["angenommen"])
         self.assertEqual(self.daten()["dran"], "fein")
@@ -568,16 +567,21 @@ class Seite(Rundgang):
         self.assertEqual(self.tab.js("document.querySelectorAll('.pjw-kacheln > .pjw-kachel').length"), 5)   # A2935: Kacheln
         self.assertTrue(self.tab.js("document.querySelector('.pjw-kachel[data-schritt=grob] .pjw-dich')?.textContent > 0"))   # offene Zahl
         self.assertIn("gewaehlt", self.tab.js("document.querySelector('.pjw-kachel[data-schritt=grob]').className"))
-        self.assertTrue(self.tab.js("[...document.querySelectorAll('.pjw-ansicht button')].some(b => b.textContent === 'Grobplan freigeben')"))
-        self.assertIn("geändert", self.tab.js("document.querySelector('.pjw-ms-zeile[data-ms=M3]').innerText"))
-        self.tab.js("document.querySelector('.pjw-ms-zeile[data-ms=M2] .pjw-ms-titel').click()")
+        # A2936 (TH200 E9): Kopf „n Themen → m Meilensteine“ mit „Meilensteine anlegen“; Thema vorne, seine Meilensteine darunter
+        self.assertTrue(self.tab.js("!!document.querySelector('.pjw-ast-leiste .sg-anlegen') && document.querySelector('.pjw-ast-leiste').innerText.includes('→')"))
+        self.assertEqual(self.tab.js("document.querySelector('.sg-liste .pjw-zeile').className.includes('sg-thema')"), True)
+        self.assertFalse(self.tab.js("!!document.querySelector('.pjw-ms-passt, .pjw-ms-frage, .pjw-fund, .pjw-hinweise')"))   # KR28: weg
+        self.tab.js("document.querySelector('.sg-ms[data-ms=M2]').click()")
         self.warten(f"{FENSTER} && {FENSTER}.innerText.includes('Ein Bewohner lebt')")
-        namen = self.tab.js("[...document.querySelectorAll('#pjw-fenster .pjw-felder > span:nth-child(odd)')].map(x => x.textContent)")
+        namen = self.tab.js("[...document.querySelectorAll('#pjw-fenster .pjw-sf-feld > h4')].map(x => x.textContent.trim())")
         self.assertEqual(namen[:3], ["Ziel", "Fertig, wenn", "Themen"])                   # A2072 (CCamwTL #32485): nicht „Ziel und …“
-        self.tab.js("document.querySelector('#pjw-erg').value = 'M2 mit zwei Bewohnern'; [...document.querySelectorAll('#pjw-fenster button')]"
-                    ".find(b => b.textContent === 'Als Hinweis an den Planer').click()")
-        self.warten(f"!{FENSTER} && document.querySelector('.pjw-hinweise') && document.querySelector('.pjw-hinweise').innerText.includes('M2 mit zwei Bewohnern')")
-        self.tab.js("document.querySelector('.pjw-zeile[data-th]') || document.querySelector('.pjw-ms-zeile[data-ms=M1] .pjw-ms-titel').click()")
+        self.tab.js("[...document.querySelectorAll('#pjw-fenster button')].find(b => b.textContent === 'Bearbeiten').click()")
+        self.warten("document.querySelector('.rueckfrage-hg input')")
+        self.tab.js("document.querySelector('.rueckfrage-hg input').value = 'M2 mit zwei Bewohnern';"
+                    " document.querySelector('.rueckfrage-hg .knopf.haupt').click(); true")
+        self.warten(f"!{FENSTER}")
+        self.assertEqual([(h["bezug"], h["text"]) for h in planhinweis.offene(self.con, self.pid, "grob")], [("M2", "M2 mit zwei Bewohnern")])
+        self.tab.js("document.querySelector('.sg-thema[data-th]').click()")
         self.warten(FENSTER)
         self.esc()
         self.warten(f"!{FENSTER}")
@@ -598,16 +602,16 @@ class Seite(Rundgang):
     def test_rundgang(self):
         for g in ("pc", "handy"):
             for th in ("hell", "dunkel"):
-                fehler = self.besuchen("projektweg", "projektweg-grob", bereit="document.querySelector('.pjw-ms-zeile[data-ms=M3]')"
+                fehler = self.besuchen("projektweg", "projektweg-grob", bereit="document.querySelector('.sg-ms[data-ms=M3]')"
                                        + (" || document.querySelector('.pjw-schritt')" if g == "handy" else ""), g=g, t=th)
                 self.assertEqual(fehler, [], f"{g} {th}")
                 fehler = self.besuchen("projektweg", "projektweg-grob-offen", bereit="document.querySelector('.pjw-schritt')",
                                        tun="zustand.pwSicht = 1; zustand.pwOffen = true; zeige('projektweg', true)",
-                                       danach="[...document.querySelectorAll('.pjw-ansicht > .pjw-kopf button')].some(b => b.textContent === t('pjw_g_freigeben'))",
+                                       danach="document.querySelector('.pjw-ast-leiste .sg-anlegen')",
                                        g=g, t=th)                         # TL #31991: die Handlung steht oben neben der Überschrift
                 self.assertEqual(fehler, [], f"offen {g} {th}")
                 fehler = self.besuchen("projektweg", "projektweg-fenster", bereit="document.querySelector('.pjw-schritt')",
-                                       tun="zustand.pwSicht = 1; zustand.pwOffen = true; zeige('projektweg', true).then(() => pwOeffne({art: 'ms', id: 'M3', fassung: 2}))",
+                                       tun="zustand.pwSicht = 1; zustand.pwOffen = true; zeige('projektweg', true).then(() => pwOeffne({art: 'ms', id: 'M3'}))",
                                        danach=FENSTER, g=g, t=th)
                 self.assertEqual(fehler, [], f"Fenster {g} {th}")
 

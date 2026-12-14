@@ -1,13 +1,13 @@
-"""A2519 (TH156 Regel 12, Verfahren aus A2355): der Projektweg bleibt beim stillen Neuzeichnen ruhig. Ein Schritt ist offen, an einer
-Meilenstein-Zeile steht begonnener Text („ändern …“), das Seitenfenster ist offen, die Seite gescrollt – eine Takt-Runde mit einer
-Änderung an anderer Stelle: nur der geänderte Teil ist neu, alles andere bleibt dasselbe Element, nichts springt, keine Ladeanzeige.
-Danach funktionieren die Knöpfe (sie zeigen in die sichtbare Seite, nicht in die verworfene Kopie). Seitenfenster „hinten“ lädt im
-Takt nicht neu; ein gesuchtes Paket bleibt markiert; am Handy bleibt alles offen."""
+"""A2519 (TH156 Regel 12, Verfahren aus A2355): der Projektweg bleibt beim stillen Neuzeichnen ruhig. Ein Schritt ist offen, das
+Seitenfenster ist offen, die Seite gescrollt – eine Takt-Runde mit einer Änderung an anderer Stelle: nur der geänderte Teil ist neu,
+alles andere bleibt dasselbe Element, nichts springt, keine Ladeanzeige. Danach funktionieren die Knöpfe (sie zeigen in die sichtbare
+Seite, nicht in die verworfene Kopie). Seitenfenster „hinten“ lädt im Takt nicht neu; ein gesuchtes Paket bleibt markiert; am Handy
+bleibt alles offen. A2936 (TH200 E9): Schritt 2 hat kein Textfeld an der Zeile mehr – geändert wird ein anderes Thema der Liste."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import time
 from unittest import mock
 
-from amw import db, feinplanung, grobplan, kern, planhinweis, projektweg_seite
+from amw import db, feinplanung, grobplan, kern, projektweg_seite
 from tests.rundgang import Rundgang
 from tests.test_leitstand_scroll import LADER
 from tests.test_projektweg_seite import demo
@@ -15,7 +15,6 @@ from tests.test_projektweg_seite import demo
 ALT = "for (const e of document.querySelectorAll('#inhalt *')) e.__alt = true; true"
 RUHIG = "!document.querySelector('main[aria-hidden]')"                       # kein stiller Neubau mehr unterwegs
 FENSTER = "document.querySelector('#pjw-fenster')"
-FELD = "document.querySelector('.pjw-ms-zeile[data-ms=M2] .pjw-ms-aendern-feld textarea')"
 NEU_AUSSER = """(() => {{ const frei = [...document.querySelectorAll({frei!r})];
   return [...document.querySelectorAll('#inhalt *')].filter(e => e.__alt !== true && !frei.some(f => f.contains(e))).map(e => e.className || e.nodeName); }})()"""
 
@@ -37,21 +36,25 @@ class Grund(Rundgang):
         time.sleep(1)
         self.warten("!document.querySelector('main[aria-hidden]')", 15)
 
-    def hinweis(self, text):
-        return lambda: planhinweis.hinweis(self.con, self.pid, kern.ENTWICKLER, "grob", text, "M1")
+    def anderes_thema(self):
+        """Ein Thema der Liste, das M1 (im Seitenfenster) nicht nennt – seine Zeile ist die Änderung an anderer Stelle."""
+        v = projektweg_seite.daten(self.con, self.pid)["grob_schritt"]["vorschlag"]
+        return next(t["id"] for t in v["themen"] if t["id"] not in v["meilensteine"]["M1"]["themen"])
+
+    def umbenennen(self, tid, name):
+        def tun():
+            with db.schreiben(self.con):
+                self.con.execute("UPDATE thema SET name = ? WHERE id = ?", (name, tid))
+        return tun
 
     def lage(self):
         return self.tab.js("[document.querySelector('#inhalt').scrollTop, Math.round(scrollY)]")
 
     def vorbereiten(self, groesse):
         self.groesse(groesse)
-        self.oeffnen("projektweg", "document.querySelector('.pjw-ms-zeile[data-ms=M2] .pjw-ms-aendern')")
+        self.oeffnen("projektweg", "document.querySelector('.sg-ms[data-ms=M1]')")
         self.stabil("document.querySelector('.pjw-baum')")
-        self.tab.js("document.querySelector('.pjw-ms-zeile[data-ms=M2] .pjw-ms-aendern').click(); true")
-        self.warten(f"!!{FELD}")
-        self.stabil(RUHIG, ruhe=1)                                                      # der Klick zeichnet still neu – erst danach tippen
-        self.tab.js(f"{{ const f = {FELD}; f.focus(); f.value = 'M2 kleiner schneiden'; f.blur(); }} true")   # begonnen, nicht gesendet
-        self.tab.js("document.querySelector('.pjw-ms-zeile[data-ms=M1] .pjw-ms-titel').click(); true")
+        self.tab.js("document.querySelector('.sg-ms[data-ms=M1]').click(); true")
         self.warten(f"{FENSTER} && {FENSTER}.innerText.includes('Welt sichtbar')")
         self.stabil(RUHIG, ruhe=1)                                                      # sonst scrollt der Test die unsichtbare Kopie
         self.tab.js("document.querySelector('#inhalt').scrollTop = 120; window.scrollTo(0, 120); true")
@@ -64,30 +67,24 @@ class Grund(Rundgang):
 
 
 class ProjektwegTakt(Grund):
-    def test_pc_schritt_feld_fenster_und_scroll_bleiben(self):
+    def test_pc_schritt_fenster_und_scroll_bleiben(self):
         self.vorbereiten("pc")
+        tid = self.anderes_thema()
         lage = self.lage()
         self.alt()
-        self.takt(self.hinweis("M1 bitte mit Sound"))                                  # eine Änderung an anderer Stelle
-        self.warten("[...document.querySelectorAll('#inhalt .pjw-hinweise')].some(h => h.textContent.includes('Sound'))", 10)
-        neu = self.tab.js(NEU_AUSSER.format(frei="#inhalt .pjw-hinweise-platz, #inhalt .pjw-bg-platz"))
-        self.assertEqual(neu, [], "nur der Platz der Hinweise ist neu")
+        self.takt(self.umbenennen(tid, "Ganz anders benannt"))                        # eine Änderung an anderer Stelle
+        self.warten(f"document.querySelector('.sg-thema[data-th=\"{tid}\"]').textContent.includes('Ganz anders')", 10)
+        neu = self.tab.js(NEU_AUSSER.format(frei=f'#inhalt .sg-thema[data-th="{tid}"], #inhalt .pjw-bg-platz'))
+        self.assertEqual(neu, [], "nur die Zeile des Themas ist neu")
         self.assertTrue(self.tab.js("document.querySelector('.pjw-ast.auf[data-schritt=grob]').__alt === true"))   # der offene Schritt bleibt
-        self.assertTrue(self.tab.js(f"{FELD}.__alt === true && {FELD}.value === 'M2 kleiner schneiden'"))         # begonnener Text bleibt
         self.assertTrue(self.tab.js(f"{FENSTER}.__alt === true && {FENSTER}.innerText.includes('Welt sichtbar')"))  # Seitenfenster bleibt
         self.assertEqual(self.lage(), lage)                                             # nichts springt
         self.assertEqual(self.tab.js("window.__lader"), 0)                               # keine Ladeanzeige im Takt
         self.assertEqual(self.tab.js("document.querySelectorAll('main').length"), 1)
         self.tab.js("document.querySelector('#pjw-fenster .pjw-zu').click(); true")      # der Knopf im Fenster wirkt
         self.warten(f"!{FENSTER}")
-        self.tab.js("document.querySelector('.pjw-ms-zeile[data-ms=M2] .pjw-ms-senden').click(); true")   # sendet den Text aus der sichtbaren Seite
-        for _ in range(50):
-            if any("M2 kleiner schneiden" in h["text"] for h in projektweg_seite.daten(self.con, self.pid)["grob"]["hinweise"]):
-                break
-            time.sleep(0.2)
-        else:
-            self.fail("Hinweis aus dem Feld kam nicht an")
-        self.warten(f"!{FELD}", 10)                                                  # gesendet: das Feld ist weg (A2519)
+        self.tab.js("document.querySelector('.sg-ms[data-ms=M2]').click(); true")       # die Zeile zeigt in die sichtbare Seite
+        self.warten(f"{FENSTER} && {FENSTER}.querySelector('[data-ms=M2]')", 10)
 
     def test_aenderung_im_fenster_tauscht_nur_das_fenster(self):
         self.vorbereiten("pc")
@@ -101,7 +98,6 @@ class ProjektwegTakt(Grund):
         self.warten(f"{FENSTER}.innerText.includes('Aquarium neu benannt')", 10)
         self.assertFalse(self.tab.js(f"{FENSTER}.__alt === true"))                      # neu gezeichnet …
         self.assertEqual(self.tab.js("document.querySelectorAll('#pjw-fenster').length"), 1)   # … und nur einmal da
-        self.assertTrue(self.tab.js(f"{FELD}.__alt === true && {FELD}.value === 'M2 kleiner schneiden'"))
         self.assertEqual(self.tab.js("window.__lader"), 0)
 
     def test_hinten_laedt_im_takt_nicht_neu(self):
@@ -112,19 +108,20 @@ class ProjektwegTakt(Grund):
         self.warten(f"{FENSTER} && {FENSTER}.querySelector('.pjw-verlauf-liste')")
         self.assertTrue(self.tab.js(LADER))
         self.alt()
-        self.takt(self.hinweis("Verlauf bitte weiter zeigen"))
-        self.warten("[...document.querySelectorAll('#inhalt .pjw-hinweise')].some(h => h.textContent.includes('weiter zeigen'))", 10)
+        tid = self.anderes_thema()
+        self.takt(self.umbenennen(tid, "Weiter zeigen"))
+        self.warten(f"document.querySelector('.sg-thema[data-th=\"{tid}\"]').textContent.includes('Weiter zeigen')", 10)
         self.assertTrue(self.tab.js(f"{FENSTER}.__alt === true && !!{FENSTER}.querySelector('.pjw-verlauf-liste')"))
         self.assertNotIn("lädt", self.tab.js(f"{FENSTER}.innerText"))
         self.assertEqual(self.tab.js("window.__lader"), 0)
 
-    def test_handy_schritt_feld_und_fenster_bleiben(self):
+    def test_handy_schritt_und_fenster_bleiben(self):
         self.vorbereiten("handy")
+        tid = self.anderes_thema()
         self.alt()
-        self.takt(self.hinweis("M1 am Handy"))
-        self.warten("[...document.querySelectorAll('#inhalt .pjw-hinweise')].some(h => h.textContent.includes('am Handy'))", 10)
+        self.takt(self.umbenennen(tid, "Am Handy benannt"))
+        self.warten(f"document.querySelector('.sg-thema[data-th=\"{tid}\"]').textContent.includes('Am Handy')", 10)
         self.assertTrue(self.tab.js("document.querySelector('.pjw-ast.auf[data-schritt=grob]').__alt === true"))
-        self.assertTrue(self.tab.js(f"{FELD}.__alt === true && {FELD}.value === 'M2 kleiner schneiden'"))
         self.assertTrue(self.tab.js(f"{FENSTER}.__alt === true"))
         self.assertEqual(self.tab.js("window.__lader"), 0)
 

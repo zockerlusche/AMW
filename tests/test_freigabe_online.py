@@ -22,8 +22,8 @@ WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PHP = shutil.which("php")
 FREIGABE = ["/api/meilenstein/freigeben", "/api/meilenstein/zurueck", "/api/meilenstein/plan-starten", "/api/meilenstein/ms-starten",
             "/api/meilenstein/fein-neu", "/api/meilenstein/nacharbeit", "/api/meilenstein/aenderung-ja",
-            "/api/meilenstein/aenderung-verwerfen", "/api/projektweg/grob-freigeben", "/api/projektweg/ms-passt",
-            "/api/projektweg/frage-antwort",                          # A2950: plan-ja und delta-starten gibt es nicht mehr
+            "/api/meilenstein/aenderung-verwerfen", "/api/projektweg/grob-freigeben",
+            "/api/projektweg/thema-uebernehmen",                      # A2950: plan-ja und delta-starten gibt es nicht mehr
             "/api/projektweg/hinweis", "/api/projektweg/ueberarbeiten", "/api/bogen/abnehmen"]
 NUR_PC = ["/api/meilenstein/frueher", "/api/meilenstein/spaeter", "/api/meilenstein/starten",
           "/api/meilenstein/anhalten", "/api/meilenstein/bericht", "/api/projektweg/konzept-abschliessen", "/api/projektweg/pruefung-starten",
