@@ -3918,6 +3918,8 @@
   "sg_betroffen": "affected by {t} version {n} – {x}",
   "sg_verworfen": "Discarded ({n})",
   "sg_vorschlag_fassung": "Proposal: version {n}",
+  "sg_endet_vorfuehrung": "demo",
+  "sg_endet_bericht": "report",
   "sg_reihe": "Order and dependencies",
   "sg_aufwand": "Effort · duration · cost",
   "sg_begruendung": "Planner's reasoning",

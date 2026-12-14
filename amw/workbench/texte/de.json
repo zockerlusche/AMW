@@ -3918,6 +3918,8 @@
   "sg_betroffen": "betroffen durch {t} Fassung {n} – {x}",
   "sg_verworfen": "Verworfen ({n})",
   "sg_vorschlag_fassung": "Vorschlag: Fassung {n}",
+  "sg_endet_vorfuehrung": "Vorführung",
+  "sg_endet_bericht": "Bericht",
   "sg_reihe": "Reihenfolge und Abhängigkeiten",
   "sg_aufwand": "Aufwand · Dauer · Kosten",
   "sg_begruendung": "Begründung des Planers",

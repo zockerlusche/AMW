@@ -27,7 +27,7 @@ function pwGrob(d) {
           onclick: () => pwTun(a.weg, { fassung: a.fassung }, t("sg_ok_angelegt")) }, t("sg_anlegen")));
     }
   }
-  const teile = [pwListe(sgZeilen(g), "sg-liste")];
+  const zeilen = sgZeilen(g), teile = zeilen.length ? [pwListe(zeilen, "sg-liste")] : [];   /* ohne Delta kein leerer Rahmen */
   if (g.stand === "angenommen" && (d.grob.aenderungen || []).length) teile.push(pwMsAlle(d, true));   /* A2861: eigene Änderungen an einem Meilenstein */
   if (g.verworfen.length) teile.push(el("details", { class: "pjw-wartet sg-verworfen" }, el("summary", {}, t("sg_verworfen", { n: g.verworfen.length })),
     pwListe(g.verworfen.map(b => ({ nr: `M${b.nr}`, titel: b.titel, attr: { "data-bogen": b.bogen }, klick: () => pwOeffne({ art: "bogen", id: b.bogen }) })))));
@@ -79,7 +79,7 @@ function pwGrobFenster(d, w) {
   const themen = (m.themen || []).map(n => el("div", {}, el("a", { class: "verweis", onclick: () => pwOeffne({ art: "sgthema", id: n }) }, kennung("TH", n)), " " + pwThemaName(d, n)));
   const offen = sgOffen(g);
   return pwSeitenfenster({ nr: m.schluessel, titel: m.titel,
-    meta: [t("sg_vorschlag_fassung", { n: f.nr }), m.endet_mit ? `${t("pm_endet")} ${m.endet_mit}` : null, m.neu ? t("pjw_neu") : null].filter(Boolean).join(" · "),
+    meta: [t("sg_vorschlag_fassung", { n: f.nr }), m.endet_mit ? `${t("pm_endet")} ${t("sg_endet_" + m.endet_mit)}` : null, m.neu ? t("pjw_neu") : null].filter(Boolean).join(" · "),
     knoepfe: [offen ? pwKnopf(t("th2_h_bearbeiten"), () => sgHinweis(m.schluessel, t("sg_bearbeiten_frage", { m: m.schluessel }))) : null],
     mehr: offen ? [{ text: t("sg_frueher") + " …", tun: () => sgHinweis(m.schluessel, t("sg_frueher_frage", { m: m.schluessel })) },
       { text: t("sg_spaeter") + " …", tun: () => sgHinweis(m.schluessel, t("sg_spaeter_frage", { m: m.schluessel })) },
