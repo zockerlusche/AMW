@@ -23,8 +23,9 @@ function bspNeu(k, d) {                                                  /* neue
 }
 function bspVorschlag(v, i, aktiv, basis, art, nr) {
   const neu = v.aktion === "thema_fassung" && basis && v.text.startsWith(basis) ? v.text.slice(basis.length).trim() : null;
-  const inhalt = neu ? [el("div", { class: "bsp-vneu" }, el("span", { class: "bsp-neu-tag" }, t("bsp_neu")), " " + neu),
-    el("details", { class: "bsp-ganz" }, el("summary", {}, t("bsp_ganz")), el("div", { class: "bsp-vtext" }, v.text))]
+  const ganz = () => el("details", { class: "bsp-ganz" }, el("summary", {}, t("bsp_ganz")), el("div", { class: "bsp-vtext" }, v.text || v.hinweis || ""));
+  const inhalt = v.status === "ja" ? [ganz()]                             /* erledigt (P2091): nur Titel, zugeklappt, „✓ Ergebnis“ */
+    : neu ? [el("div", { class: "bsp-vneu" }, el("span", { class: "bsp-neu-tag" }, t("bsp_neu")), " " + neu), ganz()]
     : [el("div", { class: "bsp-vtext" }, v.text || v.hinweis || "")];
   const ende = v.status === "ja" ? el("span", { class: "bsp-ok" }, "✓ " + (v.ergebnis || ""))
     : aktiv ? el("div", { class: "bsp-vk" },
@@ -47,7 +48,8 @@ function bspFeld(art, nr, basis) {
   const letzterMensch = vl.map(v => v.wer).lastIndexOf("mensch");
   const aktivIdx = laeuft ? -1 : vl.findLastIndex(v => v.vorschlag?.status === "offen");
   const zeit = z => new Date(z).toLocaleTimeString(gebiet(), { hour: "2-digit", minute: "2-digit" });
-  const beitrag = (v, i) => v.wer === "amw" ? el("div", { class: "bsp amw" }, v.text)
+  const ergebnisse = new Set(vl.map(v => v.vorschlag?.status === "ja" ? v.vorschlag.ergebnis : null).filter(Boolean));
+  const beitrag = (v, i) => v.wer === "amw" ? (ergebnisse.has(v.text) ? null : el("div", { class: "bsp amw" }, v.text))   /* steht schon am Vorschlag */
     : el("div", { class: "bsp " + v.wer }, el("span", { class: "bsp-wer" }, v.wer === "mensch" ? t("du") : t("bsp_pa"), el("span", { class: "bsp-zeit" }, zeit(v.zeit_utc))),
       v.text, v.vorschlag ? bspVorschlag(v.vorschlag, i, i === aktivIdx && i > letzterMensch, basis, art, nr) : null);
   const feld = el("textarea", { rows: 2, placeholder: laeuft ? "" : t(art === "NEU" ? "bsp_ph_neu" : "bsp_ph"), disabled: laeuft || null });
