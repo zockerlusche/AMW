@@ -360,8 +360,8 @@ class Anzeige(Grund):
         self.assertEqual((z["laufen"], z["warten"], z["eigene_laufen"], z["eigene_warten"]), (1, 2, 0, 1))
         start = workbench.daten_start(self.con, self.p["Zwei"])["rechner"]
         self.assertEqual((start["laufen"], start["warten"]), (1, 2))
-        self.assertNotIn("Eins geheim", str(start))                              # fremde: nur Zahlen
-        self.assertEqual([w["id"] for w in start["eigene_wartend"]], [zwei])      # eigene wartende mit Nummer (A1764: Vorziehen)
+        self.assertIn("Eins geheim", str(start))                                 # A3002: am PC sieht der Mensch jeden Lauf
+        self.assertEqual([w["id"] for w in start["schlange"] if w["eigen"] and w["status"] == "wartet"], [zwei])   # A1764: Vorziehen
 
 
 class Tagesverlauf(unittest.TestCase):

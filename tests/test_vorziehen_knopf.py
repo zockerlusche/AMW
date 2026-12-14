@@ -34,7 +34,7 @@ class Vorziehen(unittest.TestCase):
         fremd = self.lauf("Zwei", "fremd wartet")
         eigen = self.lauf("Eins", "Gesamtlauf")
         r = betrieb.auslastung(self.con, self.p["Eins"])
-        self.assertEqual([(w["id"], w["platz"]) for w in r["eigene_wartend"]], [(eigen, 2)])     # fremde nicht mit Nummer
+        self.assertEqual([(w["id"], w["platz"]) for w in r["schlange"] if w["eigen"] and w["status"] == "wartet"], [(eigen, 2)])   # A3002
         aktionen.ausfuehren(self.con, self.p["Eins"], "/api/lauf/vorziehen", {"lauf": eigen})
         self.assertEqual([l["id"] for l in betrieb.wartende(self.con)], [eigen, fremd])
         with self.assertRaises(aktionen.Ungueltig):
