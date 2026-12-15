@@ -420,8 +420,9 @@ def kurz_plan(geaendert, wurzel=".", dauern=None, budget_s=None, prozesse=1, vor
 
 
 def kurz_teile(geaendert, wurzel=".", dauern=None, budget_s=None, prozesse=1, vorher=None, diff=None):
-    """A3017: (direkte Module, Füller, Module erst im Nachtlauf) – je sortiert, nur vorhandene. Die direkten muss der Kurztest
-    rechnen (an der Zeitgrenze offen: nicht grün), die Füller nur, solange die Zeit reicht.
+    """A3017: (direkte Module, Füller, Module erst im Nachtlauf) – je sortiert, nur vorhandene. Direkt ist, was die Änderung selbst
+    wählt; der Kurztest muss es rechnen (an der Zeitgrenze offen: nicht grün). Füller: die nicht gewählten IMMER-Module (laufen
+    unabhängig vom Budget immer mit, offen zählen sie wie ein Füller – TL #50077) und die Treffer, solange die Zeit reicht.
     A2459 (B3000): Module mit Browser (ist_browser) laufen je Paket nie – sie stehen immer unter „erst im Nachtlauf“.
     Immer: Wächter/Immer-Tests, die übergreifenden Tests (A2865, UEBERGREIFEND), geänderte/neue Testmodule, alle Treffer von Dateien
     außerhalb amw/*.py, die direkten Tests eines geänderten Moduls amw/<x>.py (Name nennt x) und die Tests, die eine im `diff`
@@ -435,16 +436,18 @@ def kurz_teile(geaendert, wurzel=".", dauern=None, budget_s=None, prozesse=1, vo
     neu = {os.path.basename(d)[:-3] for d in g if d.startswith(TESTS + "/") and MUSTER.match(os.path.basename(d))}
     stamm = [os.path.basename(d)[:-3] for d in py]
     funk, funk_haeufig = funktion_tests(geaenderte_funktionen(diff, wurzel), wurzel) if diff else (set(), set())
-    direkt = set(IMMER) | uebergreifende(pfade) | neu | funk | _karte([d for d in g if d not in py], wurzel, vorher) \
+    direkt = uebergreifende(pfade) | neu | funk | _karte([d for d in g if d not in py], wurzel, vorher) \
         | {n for n in pfade for s in stamm if nennt_datei(n, s)}
     direkt &= set(pfade)
-    treffer = ((_karte(py, wurzel, vorher) | funk_haeufig) & set(pfade)) - direkt
-    browser = {n for n in direkt | treffer if ist_browser(pfade[n])}   # A2459 (B3000): je Paket keine Browser-Tests – die rechnet die Nacht
-    direkt, treffer = direkt - browser, treffer - browser
+    immer = (set(IMMER) & set(pfade)) - direkt           # A3017 (TL #50077): laufen immer mit, offen wie ein Füller
+    treffer = ((_karte(py, wurzel, vorher) | funk_haeufig) & set(pfade)) - direkt - immer
+    browser = {n for n in direkt | immer | treffer if ist_browser(pfade[n])}   # A2459 (B3000): je Paket keine Browser-Tests – die rechnet die Nacht
+    direkt, immer, treffer = direkt - browser, immer - browser, treffer - browser
     if budget_s is None:
-        return sorted(direkt), sorted(treffer), sorted(browser)
+        return sorted(direkt), sorted(immer | treffer), sorted(browser)
     dauern = dauern or {}
-    summe, rein, weg = sum(_geschaetzt(n, pfade[n], dauern) for n in direkt), set(), []
+    rein: set[str] = set(immer)                          # IMMER unabhängig vom Budget
+    summe, weg = sum(_geschaetzt(n, pfade[n], dauern) for n in direkt | immer), []
     for n in sorted(treffer, key=lambda x: (_geschaetzt(x, pfade[x], dauern), x)):
         d = _geschaetzt(n, pfade[n], dauern)
         if d <= budget_s and (summe + d) / max(1.0, prozesse * KURZ_ANTEIL) <= budget_s:
