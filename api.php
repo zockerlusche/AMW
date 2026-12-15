@@ -313,6 +313,7 @@ try {
         $pfad === '/api/dokument' => '/api/dokument?id=' . (int)($q['id'] ?? 0),
         $pfad === '/api/thema' => '/api/thema?id=' . (int)($q['id'] ?? 0),
         $pfad === '/api/aufgabe' => '/api/aufgabe?id=' . (int)($q['id'] ?? 0),
+        $pfad === '/api/projektweg/arbeitsgaenge' => '/api/projektweg/arbeitsgaenge?bogen=' . (int)($q['bogen'] ?? 0),   // A2941
         default => $pfad,
     };
     $zeile = ansicht_zeile($schluessel);
