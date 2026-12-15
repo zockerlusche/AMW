@@ -271,6 +271,7 @@ def geaendert_seit(basis, wurzel=".", direkt=False, stand=None):
 KURZ_BEFEHL = "python -X utf8 -m amw.testlauf --kurz"
 IMMER = WAECHTER + ("test_ohne_fenster", "test_platz", "test_speicher_eigen", "test_claude_start")   # A2459: nur Module ohne Browser
 KURZ_GRENZE_S = 300
+ZEITGRENZE_DIREKT = "Zeitgrenze: direkte Module nicht gelaufen – Kurztest nicht grün"   # A3017 (L9692)
 KURZ_RESERVE_S = 10                                       # A2459: so früh vor der harten Grenze werden die Arbeiter beendet
 
 
@@ -413,14 +414,21 @@ def funktion_tests(funktionen, wurzel="."):
 
 
 def kurz_plan(geaendert, wurzel=".", dauern=None, budget_s=None, prozesse=1, vorher=None, diff=None):
-    """A2443: (Module für diese Änderung, Module erst im Nachtlauf) – beide sortiert, nur vorhandene.
+    """A2443: (Module für diese Änderung, Module erst im Nachtlauf) – beide sortiert, nur vorhandene (Teile: kurz_teile)."""
+    direkt, fueller, weg = kurz_teile(geaendert, wurzel, dauern, budget_s, prozesse, vorher, diff)
+    return sorted(direkt + fueller), weg
+
+
+def kurz_teile(geaendert, wurzel=".", dauern=None, budget_s=None, prozesse=1, vorher=None, diff=None):
+    """A3017: (direkte Module, Füller, Module erst im Nachtlauf) – je sortiert, nur vorhandene. Die direkten muss der Kurztest
+    rechnen (an der Zeitgrenze offen: nicht grün), die Füller nur, solange die Zeit reicht.
     A2459 (B3000): Module mit Browser (ist_browser) laufen je Paket nie – sie stehen immer unter „erst im Nachtlauf“.
     Immer: Wächter/Immer-Tests, die übergreifenden Tests (A2865, UEBERGREIFEND), geänderte/neue Testmodule, alle Treffer von Dateien
     außerhalb amw/*.py, die direkten Tests eines geänderten Moduls amw/<x>.py (Name nennt x) und die Tests, die eine im `diff`
     (Unified-Diff) geänderte Funktion aus amw/ nennen (A2865). Die übrigen Treffer der Karte (Import, Name im Text) nach Dauer
     aufsteigend, solange die geschätzte Summe auf `prozesse` verteilt (× KURZ_ANTEIL) im Budget bleibt; ohne budget_s alle (wie A2440)."""
     if not os.path.isdir(os.path.join(wurzel, TESTS)):  # Projekt ohne Python-Tests (z. B. nur .gd): keine Auswahl – wie vor A2443
-        return [], []
+        return [], [], []
     pfade = dict(module(wurzel))
     g = [x.replace("\\", "/") for x in geaendert]
     py = [d for d in g if d.startswith("amw/") and d.endswith(".py") and d.count("/") == 1]
@@ -434,7 +442,7 @@ def kurz_plan(geaendert, wurzel=".", dauern=None, budget_s=None, prozesse=1, vor
     browser = {n for n in direkt | treffer if ist_browser(pfade[n])}   # A2459 (B3000): je Paket keine Browser-Tests – die rechnet die Nacht
     direkt, treffer = direkt - browser, treffer - browser
     if budget_s is None:
-        return sorted(direkt | treffer), sorted(browser)
+        return sorted(direkt), sorted(treffer), sorted(browser)
     dauern = dauern or {}
     summe, rein, weg = sum(_geschaetzt(n, pfade[n], dauern) for n in direkt), set(), []
     for n in sorted(treffer, key=lambda x: (_geschaetzt(x, pfade[x], dauern), x)):
@@ -444,7 +452,7 @@ def kurz_plan(geaendert, wurzel=".", dauern=None, budget_s=None, prozesse=1, vor
             rein.add(n)
         else:
             weg.append(n)
-    return sorted(direkt | rein), sorted(set(weg) | browser)
+    return sorted(direkt), sorted(rein), sorted(set(weg) | browser)
 
 
 def kurz_auswahl(geaendert, wurzel=".", diff=None):
@@ -1144,6 +1152,7 @@ class _Steuerung:
 
 
 RC_BAUM = 3
+RC_OFFEN = 4                                              # A3017: Kurztest – ein direktes Modul blieb an der Zeitgrenze offen
 AUSGENOMMEN = ("daten/",)                                 # Daten der AMW im Baum zählen nicht als Änderung
 
 
@@ -1230,7 +1239,7 @@ def steuern(n=None, wurzel=".", aus=sys.stdout, dauer_datei=None, grenze_s=None,
     basis = (os.environ.get(KLICK_BASIS) or "").strip()
     liste = [x.strip() for x in (os.environ.get(KLICK_DATEIEN) or "").split(";") if x.strip()]
     rot = sorted({x.strip() for x in (os.environ.get(KLICK_ROT) or "").split(",") if x.strip()} & browser) if basis else []
-    art, kurz_zeile, zuletzt, kurz_ende = "Gesamtlauf", "", [], None
+    art, kurz_zeile, zuletzt, kurz_ende, direkt = "Gesamtlauf", "", [], None, set()
     if kurz or kurz_dateien:                              # A2440: Kurztest – nur die Module dieser Änderung
         art, basis, liste = "Kurztest", "", []
         budget = kurz_budget_s()
@@ -1245,8 +1254,8 @@ def steuern(n=None, wurzel=".", aus=sys.stdout, dauer_datei=None, grenze_s=None,
         else:
             n = n or prozesse()                           # A2443: das Budget gilt für die Prozesse dieses Laufs
             diff = funktion_diff(kurz, wurzel, kurz_dateien)   # A2865: Tests der geänderten Funktionen laufen mit
-            namen, weg = kurz_plan(g, wurzel, dauern_lesen(dauer_datei), budget, n, diff=diff)
-            namen = set(namen)
+            d, fueller, weg = kurz_teile(g, wurzel, dauern_lesen(dauer_datei), budget, n, diff=diff)
+            direkt, namen = set(d), set(d) | set(fueller)
             vorher = len(mods)
             mods, kurz_zeile = kurz_reihenfolge([x for x in mods if x[0] in namen], dauern_lesen(dauer_datei), browser)
             nb = len(set(weg) & browser)
@@ -1280,6 +1289,8 @@ def steuern(n=None, wurzel=".", aus=sys.stdout, dauer_datei=None, grenze_s=None,
     else:
         m, spuren, vom_rechner = aufteilung()                                   # A2445: eine Rechnung für beide Zahlen
         gruppen = verteilen([x for x in mods if x[0] not in zuerst], m, dauern_lesen(dauer_datei), browser, spuren=spuren)
+    if direkt:                                            # A3017: je Prozess die direkten Module vor den Füllern – die Zeitgrenze
+        gruppen = [[x for x in g if x in direkt] + [x for x in g if x not in direkt] for g in gruppen]   # trifft nur Füller
     if zuletzt and "zuletzt" in kurz_zeile:              # A2440: je Prozess die Browser-Module in der Kurztest-Reihenfolge ans Ende
         rang = {name: i for i, name in enumerate(zuletzt)}
         gruppen = [[x for x in g if x not in rang] + sorted((x for x in g if x in rang), key=lambda x: rang[x]) for g in gruppen]
@@ -1327,6 +1338,9 @@ def steuern(n=None, wurzel=".", aus=sys.stdout, dauer_datei=None, grenze_s=None,
     if s.offen:                                           # A2459: nie stilles Weglassen – die Zahl und die Namen stehen da
         print(f"\n!! Zeitgrenze {_zeit(kurz_budget_s())} erreicht – {len(s.offen)} Module nicht gelaufen, erst im Nachtlauf:"
               f" {', '.join(s.offen)}", file=aus, flush=True)
+    offen_direkt = [m for m in s.offen if m in direkt]
+    if offen_direkt:                                      # A3017: was die Änderung braucht, lief nicht – nicht grün
+        print(f"!! {ZEITGRENZE_DIREKT}: {len(offen_direkt)} – {', '.join(offen_direkt)}", file=aus, flush=True)
     dauern_schreiben(s.dauern, dauer_datei)
     shutil.rmtree(s.basis, ignore_errors=True)
     print("-" * 70, file=aus)
@@ -1340,12 +1354,16 @@ def steuern(n=None, wurzel=".", aus=sys.stdout, dauer_datei=None, grenze_s=None,
     zeile = ergebnis_zeile(s.summe)
     if geaendert:
         zeile = "FAILED (baum geaendert" + (", " + zeile.split("(", 1)[1] if "(" in zeile else ")")
+    elif offen_direkt and zeile.startswith("OK"):
+        zeile = f"FAILED (nicht gelaufen={len(offen_direkt)}" + (", " + zeile.split("(", 1)[1] if "(" in zeile else ")")
     print(zeile, file=aus, flush=True)
     if frist:
         return 124
     if geaendert:
         return RC_BAUM
-    return 0 if not (s.summe["failures"] or s.summe["errors"] or s.summe["unexpected_successes"]) else 1
+    if s.summe["failures"] or s.summe["errors"] or s.summe["unexpected_successes"]:
+        return 1
+    return RC_OFFEN if offen_direkt else 0
 
 
 def haenger(text):
@@ -1372,6 +1390,22 @@ def _berichte(text):
     return aus
 
 
+class _Beide:
+    """A3017: schreibt in zwei Ströme – Standardausgabe und Datei."""
+
+    def __init__(self, *stroeme):
+        self.stroeme = stroeme
+
+    def write(self, text):
+        for s in self.stroeme:
+            s.write(text)
+        return len(text)
+
+    def flush(self):
+        for s in self.stroeme:
+            s.flush()
+
+
 def main(argv=None):
     from . import sicherung
     os.environ.update(sicherung.ohne_anmeldung({}))       # A2976: alle Kindprozesse des Testlaufs ohne Anmeldeabfrage (eigener Prozess)
@@ -1384,7 +1418,11 @@ def main(argv=None):
         def wert(k, vorgabe=None):
             return argv[argv.index(k) + 1] if k in argv and argv.index(k) + 1 < len(argv) else vorgabe
         dateien = [x.strip() for x in (wert("--dateien") or "").split(";") if x.strip()]
-        return steuern(kurz=None if dateien else wert("--basis", "main"), kurz_dateien=dateien or None)
+        datei = wert("--ausgabe")                         # A3017: die ganze Ausgabe auch in diese Datei (Vorprüfung, L<nr>.txt)
+        if not datei:
+            return steuern(kurz=None if dateien else wert("--basis", "main"), kurz_dateien=dateien or None)
+        with open(datei, "w", encoding="utf-8", newline="\n") as f:
+            return steuern(kurz=None if dateien else wert("--basis", "main"), kurz_dateien=dateien or None, aus=_Beide(sys.stdout, f))
     return steuern()
 
 

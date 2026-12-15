@@ -371,7 +371,7 @@ def kurztest_befehl(basis):
 def kurztest_rechnen(con, pid, sha, basis, arbeit, minuten, werkzeuge=None):
     """amw.testlauf --kurz auf `sha` gegen `basis` in einem frischen Checkout unter `arbeit` – dieselbe Umgebung wie die Prüfung C.
     Rückgabe: {"rc", "ausgabe", "befund": None | "C/rot" | "C/technik", "grund"?}."""
-    from . import pruefung_c
+    from . import pruefung_c, testlauf
     ordner = kern.projekt_ordner(con, pid)
     if not ordner or not os.path.isdir(ordner):
         return {"rc": None, "ausgabe": "", "befund": "C/technik", "grund": "kein Projektordner"}
@@ -384,8 +384,19 @@ def kurztest_rechnen(con, pid, sha, basis, arbeit, minuten, werkzeuge=None):
     except RuntimeError:
         return {"rc": None, "ausgabe": "", "befund": "C/technik", "grund": f"{sha[:8]} steht in keinem Zweig des Projekts"}
     q = pruefung_c._frisch(p, sha, wurzel=arbeit)    # A3015: …/L<nr>/stand, TEMP der Tests …/L<nr>/lauf-temp – kurze Pfade für git
-    return pruefung_c._laufen(q, " ".join(kurztest_befehl(basis)), minuten * 60 + KURZ_RESERVE_S, werkzeuge=werkzeuge,
-                              extra={"AMW_KURZTEST_MIN": str(minuten)})
+    datei = os.path.join(arbeit, "ausgabe.txt")      # A3017: die ganze Ausgabe – die Rückgabe von _laufen ist nur ihr Ende
+    r = pruefung_c._laufen(q, subprocess.list2cmdline(kurztest_befehl(basis) + ["--ausgabe", datei]), minuten * 60 + KURZ_RESERVE_S,
+                           werkzeuge=werkzeuge, extra={"AMW_KURZTEST_MIN": str(minuten)})
+    try:
+        with open(datei, encoding="utf-8", errors="replace") as f:
+            r["ausgabe"] = f.read() or r.get("ausgabe")
+    except OSError:
+        pass
+    if r.get("rc") == testlauf.RC_OFFEN:             # A3017 (L9692): ein direktes Modul lief an der Zeitgrenze nicht – nicht grün
+        r["befund"] = "C/technik"
+        r["grund"] = next((z.strip() for z in (r.get("ausgabe") or "").splitlines() if testlauf.ZEITGRENZE_DIREKT in z),
+                          testlauf.ZEITGRENZE_DIREKT)
+    return r
 
 
 def rote_module(ausgabe):
