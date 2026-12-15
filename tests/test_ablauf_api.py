@@ -1,5 +1,5 @@
 """A2564 (TH180 F4 Schnitt P1, Mockup D2813): Menü „Ablauf“ – nur lesen. Drei Zonen: gelaufen (eine Zeile je Version, zurückgenommene
-Pakete mit Grund), läuft (Stufe nach TH188: programmiert → Kurztest → Durchsicht → live), offen (eine Zeile je geplanter Startminute);
+Pakete mit Grund), läuft (Zustand wie in der Umsetzung, A3030: zustand.zustand), offen (eine Zeile je geplanter Startminute);
 Kopf mit Kapazität. Dazu die Seite: Menüpunkt, Sicht, stiller Tausch im Takt, Texte DE/EN. Feste Uhr wie test_zeitplan."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import json
@@ -10,7 +10,7 @@ import subprocess
 import unittest
 from unittest import mock
 
-from amw import ablauf_api, db, workbench
+from amw import ablauf_api, db, workbench, zustand
 from tests.test_zeitplan import JETZT, Grund, um
 
 WB = os.path.join(os.path.dirname(workbench.__file__), "workbench")
@@ -55,7 +55,8 @@ class Daten(Grund):
         self.assertTrue(x["start_utc"] and x["ende_utc"])
         self.assertEqual(d["laeuft"], [])
 
-    def test_laeuft_mit_stufe_programmiert_kurztest_durchsicht_live(self):
+    def test_laeuft_mit_zustand_wie_umsetzung(self):
+        """A3030 (TH200 G4/L, KR28): Zustand und Grund aus zustand.zustand (wie fein_umsetzung_daten.zustaende), keine Stufe mehr."""
         prog = self.paket("programmiert", "CC1", laeuft_seit=10)
         kurz = self.paket("im Kurztest", "CC2", laeuft_seit=20)
         self.lauf(kurz, "Kurztest ccamw-x@abc gegen main", status="angemeldet")
@@ -64,18 +65,30 @@ class Daten(Grund):
         live = self.paket("grün, noch nicht live", "CC2")
         self.pruefung(live, "rot")
         self.pruefung(live, "gruen")
+        rot = self.paket("rot, bessert nach", "CC1", laeuft_seit=5)
+        self.pruefung(rot, "rot")
         frei = self.paket("noch offen", "CC1")
         self.pruefung(frei, "rot")                                   # rot zurück: wieder offen, nicht auf dem Weg
         d = self.ansicht()
-        stufe = {x["aid"]: x["stufe"] for x in d["laeuft"]}
-        self.assertEqual(stufe, {prog: "programmiert", kurz: "kurztest", durch: "durchsicht", live: "live"})
+        zustand = {x["aid"]: (x["zustand"], x["grund"]) for x in d["laeuft"]}
+        self.assertEqual(zustand, {prog: ("programmiert", None), kurz: ("testet", None), durch: ("durchsicht", None),
+                                   live: ("live", None), rot: ("nachbessern", "rot")})
+        self.assertTrue(all("stufe" not in x for x in d["laeuft"]))
         self.assertEqual([x["aid"] for z in d["offen"] for x in z], [frei])
 
-    def test_kurztest_zaehlt_nur_solange_er_laeuft(self):
+    def test_gesperrt_mit_grund(self):
+        a = self.paket("wartet auf eine Frage", "CC1", laeuft_seit=10)
+        with db.schreiben(self.con):
+            db.einfuegen(self.con, "wartegrund", projekt_id=self.pid, aufgabe_id=a, art="frage", bezug="F12", angelegt_utc=um(-2),
+                         angelegt_von="TL")
+        x, = self.ansicht()["laeuft"]
+        self.assertEqual((x["zustand"], x["grund"]), ("gesperrt", "wartet auf F12"))
+
+    def test_lauf_zaehlt_nur_solange_er_laeuft(self):
         a = self.paket("Kurztest fertig", "CC1", laeuft_seit=10)
         self.lauf(a, "Kurztest ccamw-x@abc gegen main", status="fertig")
-        self.lauf(a, "Teil-Lauf rot/grün", status="laeuft")
-        self.assertEqual(self.ansicht()["laeuft"][0]["stufe"], "programmiert")
+        self.lauf(a, "Gesamtlauf main", status="laeuft")              # der Gesamtlauf ist kein Test dieses Pakets
+        self.assertEqual(self.ansicht()["laeuft"][0]["zustand"], "programmiert")
 
     def test_gelaufen_eine_zeile_je_version_aelteste_zuerst_zurueckgenommen_mit_grund(self):
         a = self.paket("erstes", "CC1")
@@ -144,13 +157,24 @@ class Seite(unittest.TestCase):
     def test_texte_deutsch_und_englisch(self):
         s = _lesen("skript", "20-ablauf.js") + _lesen("seite.html")
         schluessel = set(re.findall(r't\("((?:alf|n)_[a-z_]*[a-z])"', s)) | set(re.findall(r'data-t="(n_ablauf)"', s))
-        schluessel |= {"alf_s_" + x for x in ("programmiert", "kurztest", "durchsicht", "live")}
+        schluessel |= {"fu_z_" + x for x in zustand.ZUSTAENDE}        # A3030: Zone „läuft“ mit den Texten der Umsetzung
         de, en = (json.loads(_lesen("texte", f"{x}.json")) for x in ("de", "en"))
         self.assertIn("n_ablauf", schluessel)
         for k in schluessel:
             self.assertIn(k, de, k)
             self.assertIn(k, en, k)
         self.assertEqual((de["n_ablauf"], en["n_ablauf"]), ("Ablauf", "Flow"))
+
+    def test_keine_eigenen_stufen_texte(self):
+        """A3030 (KR28): die alten Stufen-Texte alf_s_* und die Stufe am Chip sind weg; das Seitenfenster heißt „Zustand“ statt „Stufe“."""
+        de, en = (json.loads(_lesen("texte", f"{x}.json")) for x in ("de", "en"))
+        self.assertEqual([k for k in [*de, *en] if k.startswith("alf_s_") or k == "alf_f_stufe"], [])
+        self.assertEqual((de["alf_f_zustand"], en["alf_f_zustand"]), ("Zustand", "State"))
+        s = _lesen("skript", "20-ablauf.js")
+        self.assertNotIn("alf_s_", s)
+        self.assertNotIn("alf_f_stufe", s)
+        self.assertNotIn("c.stufe", s)
+        self.assertIn('t("fu_z_" + c.zustand)', s)
 
 
 

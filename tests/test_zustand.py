@@ -1,12 +1,14 @@
 """A2904: eine Zustandsfunktion für Leitstand und Umsetzung – wartet, gesperrt (mit Grund), programmiert, testet, Durchsicht,
 nachbessern und live aus Prüfung, Lauf und Auslieferung (amw.zustand.zustand, reine Funktion).
 A3027: der Leitstand zeigt sie auch – für dasselbe Paket derselbe Zustand wie die Umsetzung (LeitstandWieUmsetzung).
+A3030: ebenso die Zone „läuft“ im Ablauf – Ablauf, Leitstand und Umsetzung liefern für dasselbe Paket denselben Zustand (AblaufWieUmsetzung).
 """
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import json
 import unittest
+from unittest import mock
 
-from amw import db, fein_umsetzung_daten as fu, leitstand_amw, zustand as zs
+from amw import ablauf_api, db, fein_umsetzung_daten as fu, leitstand_amw, zustand as zs
 from tests import test_fein_umsetzung_daten as fud_test
 
 
@@ -121,3 +123,58 @@ class LeitstandWieUmsetzung(fud_test.Grund):
         import importlib.util
         self.assertIsNone(importlib.util.find_spec("amw.paketstufe"))
         self.assertFalse(hasattr(leitstand_amw, "_stufen"))
+
+
+class AblaufWieUmsetzung(fud_test.Grund):
+    """A3030 (TH200 G4/L, KR28): die Zone „läuft“ im Ablauf zeigt je Paket denselben Zustand (mit Grund) wie Umsetzung und Leitstand –
+    keine eigene Stufen-Abbildung (ablauf_api._stufen) mehr."""
+
+    def setUp(self):
+        super().setUp()
+        k = mock.patch("amw.betrieb._kerne_rechnung", return_value=({"frei_kerne": 6}, 16, 0.1))
+        k.start()
+        self.addCleanup(k.stop)
+
+    def dreimal(self, aid, erwartet, grund=None):
+        u = fu.zustaende(self.con, self.pid, self.con.execute("SELECT id, status FROM aufgabe WHERE id = ?", (aid,)).fetchall())[aid]
+        self.assertEqual(u, {"zustand": erwartet, "grund": grund})
+        laeuft = {c["aid"]: c for c in ablauf_api.ansicht(self.con, self.pid)["laeuft"]}
+        self.assertIn(aid, laeuft, "steht in der Zone „läuft“")
+        self.assertEqual({k: laeuft[aid][k] for k in ("zustand", "grund")}, u, "Ablauf wie Umsetzung")
+        self.assertNotIn("stufe", laeuft[aid])
+        self.assertEqual((leitstand_amw.team(self.con, self.pid, lambda i: f"A{i}")["pakete"].get(f"A{aid}") or {}).get("zustand"), u,
+                         "Leitstand wie Umsetzung")
+
+    def test_programmiert(self):
+        self.dreimal(self.ag("läuft", self.bogen("läuft", 1, status="aktiv"), status="laeuft"), zs.PROGRAMMIERT)
+
+    def test_testet(self):
+        a = self.ag("im Test", self.bogen("läuft", 1, status="aktiv"), status="laeuft")
+        with db.schreiben(self.con):
+            db.einfuegen(self.con, "lauf", projekt_id=self.pid, agent="CC1", beschreibung="Kurztest ccamw-x@abc gegen main",
+                         status="angemeldet", angemeldet_utc=db.jetzt(), aufgabe_id=a)
+        self.dreimal(a, zs.TESTET)
+
+    def test_durchsicht(self):
+        a = self.ag("Prüfbitte offen", self.bogen("läuft", 1, status="aktiv"))
+        self.pruefung(a, "offen")
+        self.dreimal(a, zs.DURCHSICHT)
+
+    def test_live(self):
+        a = self.ag("grün", self.bogen("läuft", 1, status="aktiv"))
+        self.pruefung(a, "rot")
+        self.pruefung(a, "gruen")
+        self.dreimal(a, zs.LIVE)
+
+    def test_nachbessern_mit_grund(self):
+        a = self.ag("rot", self.bogen("läuft", 1, status="aktiv"), status="laeuft")
+        self.pruefung(a, "rot")
+        self.dreimal(a, zs.NACHBESSERN, "rot")
+
+    def test_gesperrt_mit_grund(self):
+        a = self.ag("gesperrt", self.bogen("läuft", 1, status="aktiv"), status="laeuft")
+        self.sperre(a, "F12")
+        self.dreimal(a, zs.GESPERRT, "wartet auf F12")
+
+    def test_keine_eigene_abbildung_mehr(self):
+        self.assertFalse(hasattr(ablauf_api, "_stufen"))

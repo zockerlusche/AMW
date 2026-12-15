@@ -7,7 +7,8 @@
 5. Nach der letzten Zeile ein ＋ (am Ende, A2959). Das ＋ bietet überall „Benutzer-Test“ (statt Prüfpunkt, mit Anleitung je Punkt, A2958)
    und „Aufräumung“; per Befehl: amw ablauf haltepunkt setzen … --ende.
 6. „vor M<n>“ nicht auf verworfene oder fertige Meilensteine (A2957) – auch auf der Seite.
-7. „Weiter“ ist eine Entscheidung: gefüllt im Bernstein-Stil (B3037)."""
+7. „Weiter“ ist eine Entscheidung: gefüllt im Bernstein-Stil (B3037).
+A3030: Zone „läuft“ mit dem Zustand der Umsetzung (fu_z_*), bei gesperrt und nachbessern mit Grund."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import json
 import os
@@ -78,7 +79,7 @@ class Befehl(befehl.AblaufBefehl):
 ABLAUF = {
     "kopf": {"agenten": 2, "plaetze": 1},
     "gelaufen": [{"version": "1.0.0", "zeit_utc": "2026-12-12T06:00:00Z", "pakete": [{"aid": 10, "titel": "Gelaufen", "agent": "CC2"}]}],
-    "laeuft": [{"aid": 11, "titel": "Läuft bei CC1", "agent": "CC1", "stufe": "programmiert"}],
+    "laeuft": [{"aid": 11, "titel": "Läuft bei CC1", "agent": "CC1", "zustand": "programmiert", "grund": None}],
     "offen": [[{"aid": 12, "titel": "Offen bei CC2", "agent": "CC2", "meilenstein": 31, "start_utc": "2026-12-12T09:00:00Z",
                 "ende_utc": "2026-12-12T10:00:00Z", "zustand": "geplant"},
                {"aid": 13, "titel": "Auch CC2 – ungelöst", "agent": "CC2", "meilenstein": 31, "start_utc": "2026-12-12T09:00:00Z",
@@ -268,6 +269,26 @@ class Seite(Rundgang):
         vm = self.js("Object.fromEntries([...document.querySelectorAll('#inhalt .alf-stapel')].filter(s => +s.dataset.aid > 20)"   # A11 läuft
                      ".map(s => [s.dataset.aid, s.querySelector('.alf-vm')?.textContent || '']))")
         self.assertEqual(vm, {"21": "vor M30", "22": "", "23": "vor M30", "24": ""})             # nie „vor M13“
+
+    def test_laeuft_zustand_wie_umsetzung_mit_grund(self):
+        """A3030 (TH200 G4/L): der Chip in „läuft“ zeigt den Zustand mit den Texten der Umsetzung (fu_z_*), bei gesperrt und nachbessern
+        mit Grund – auch im Seitenfenster. PC und Handy, hell und dunkel."""
+        daten = dict(OHNE_KONFLIKT, laeuft=[
+            {"aid": 11, "titel": "Läuft bei CC1", "agent": "CC1", "zustand": "programmiert", "grund": None},
+            {"aid": 19, "titel": "Wartet auf eine Frage", "agent": "CC2", "zustand": "gesperrt", "grund": "wartet auf F12"},
+            {"aid": 20, "titel": "Prüfung rot", "agent": "CC1", "zustand": "nachbessern", "grund": "rot"},
+            {"aid": 21, "titel": "Grün", "agent": "CC2", "zustand": "live", "grund": None}])
+        for g in ("pc", "handy"):
+            for th in ("hell", "dunkel"):
+                self.ablauf_mit(daten, g)
+                self.thema(th)
+                unter = self.js("[...document.querySelectorAll('#inhalt .alf-chip.laeuft')].map(c => [+c.dataset.aid, c.querySelector('.alf-b').textContent])")
+                self.assertEqual(unter, [[11, "programmiert"], [19, "gesperrt: wartet auf F12"], [20, "nachbessern: rot"], [21, "live"]], (g, th))
+        self.js("document.querySelector('#inhalt .alf-chip.laeuft[data-aid=\"19\"]').click(); true")
+        self.warten("document.querySelector('#ls-fenster')")
+        fenster = self.js("document.querySelector('#ls-fenster').textContent")
+        self.assertIn("Zustand" + "gesperrt: wartet auf F12", fenster)
+        self.assertNotIn("Stufe", fenster)
 
     def test_ueberall_ohne_fehler(self):
         """Rundgang über PC, Handy, iPad, hell und dunkel – mit Gruppe offen und Anleitung im Seitenfenster."""
