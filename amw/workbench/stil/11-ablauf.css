@@ -35,6 +35,10 @@
 .alf-b:empty { display: none; }
 .alf-vm { font-size: 11.5px; color: var(--gruen); white-space: nowrap; }   /* A2566: „vor M<n>“ */
 .alf-chip.gelaufen { opacity: .7; }
+/* A3024 (TH180 OP4): gelaufener Haltepunkt – leise Zeile in „gelaufen“, Art-Symbol und Zeit wie die Version, nur ansehen */
+.alf-hp-gelaufen { align-items: center; color: var(--leise); }
+.alf-hp-gelaufen .alf-hp-sym { font: 400 14px var(--text); color: var(--leise); }
+.alf-hp-gelaufen .alf-hp-name { font-size: 12.5px; }
 .alf-chip.zurueck { opacity: 1; border-color: var(--rot); border-left-color: var(--alf-ag); background: var(--rot-weich); }
 .alf-chip.zurueck .alf-b { color: var(--rot); }
 .alf-chip.laeuft { border-top-color: color-mix(in srgb, var(--bernstein) 55%, var(--linie));
@@ -112,6 +116,7 @@ body.alf-zieht .alf-gap { height: 22px; margin: 2px 0; border: 1px dashed var(--
   .alf-luecke { height: 34px; }
   .alf-chip { flex: 1 1 100%; width: 100%; }
   .alf-version { flex: 1 1 100%; flex-direction: row; justify-content: flex-start; gap: 8px; align-items: baseline; }
+  .alf-hp-gelaufen .alf-version { flex: 0 0 auto; }
 }
 /* A2862: Filter „nach Agent“ (frühere Arbeitsliste je Agent) – mit Filter kein Ziehen */
 .alf-filter { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 13px; color: var(--leise); }

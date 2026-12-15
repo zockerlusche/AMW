@@ -59,15 +59,25 @@ function alfKlappZone(art, titel, n) {
   return alfZone(art, titel, el("span", { class: "alf-zahl" }, String(n)),
     el("button", { type: "button", class: "klein-knopf", onclick: () => alfUmschalten(art) }, t(zustand[ALF_KLAPP[art]] ? "alf_zu" : "alf_auf")));
 }
+/* A3024 (TH180 OP4): ein gelaufener Haltepunkt ist verbraucht – eine Zeile in „gelaufen“ mit Art-Symbol, Art und Zeit des Weiter;
+   nur ansehen (kein ✕, kein Weiter). Nach der Zeit zwischen den Versionen. */
+const ALF_HP_SYM = { stopp: "⏹", pruefpunkt: "✓", backup: "⤓", volltest: "▶", pause: "⏸", aufraeumung: "♻" };
+function alfHpGelaufen(h) {
+  return el("div", { class: "alf-zeile alf-hp-gelaufen", "data-hp": h.id },
+    el("span", { class: "alf-version", title: zeit(h.zeit_utc) }, el("span", { class: "alf-hp-sym", "aria-hidden": "true" }, ALF_HP_SYM[h.art] || "⏸"),
+      el("small", {}, alfUhr(h.zeit_utc))),
+    el("span", { class: "alf-hp-name" }, t("alf_hp_" + h.art)));
+}
 function alfInhalt(d) {
-  const g = d.gelaufen || [], n = g.reduce((s, z) => s + z.pakete.length, 0);
+  const g = d.gelaufen || [], hg = d.gelaufen_haltepunkte || [], n = g.reduce((s, z) => s + z.pakete.length, 0) + hg.length;
   const teile = [];
-  if (g.length) {
-    teile.push(alfKlappZone("gelaufen", t("alf_gelaufen"), n));
-    teile.push(el("div", { class: "alf-gelaufen" + (zustand.alfGelaufen ? " offen" : "") },
-      ...g.map(z => el("div", { class: "alf-zeile", "data-version": z.version },
+  if (g.length || hg.length) {
+    const zeilen = [...g.map(z => [z.zeit_utc || "", el("div", { class: "alf-zeile", "data-version": z.version },
         el("span", { class: "alf-version", title: zeit(z.zeit_utc) }, z.version, el("small", {}, alfUhr(z.zeit_utc))),
-        ...z.pakete.map(c => alfChip(c, "gelaufen"))))));
+        ...z.pakete.map(c => alfChip(c, "gelaufen")))]),
+      ...hg.map(h => [h.zeit_utc || "", alfHpGelaufen(h)])].sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
+    teile.push(alfKlappZone("gelaufen", t("alf_gelaufen"), n));
+    teile.push(el("div", { class: "alf-gelaufen" + (zustand.alfGelaufen ? " offen" : "") }, ...zeilen.map(z => z[1])));
   }
   const vorne = alfHpVorne(d);                                                  /* A2568: Haltepunkte ohne sichtbaren Chip stehen vorne */
   if (vorne.length) teile.push(el("div", { class: "alf-halt" }, el("span", { class: "alf-halt-lbl" }, "⏸"), ...vorne.map(h => alfHpZeile(h, true))));

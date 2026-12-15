@@ -156,14 +156,14 @@ def _kopf(con, pid, plan):
 
 def ansicht(con, pid, jetzt=None):
     """{"jetzt", "kopf", "gelaufen": [Zeile], "laeuft": [Chip], "offen": [[Chip]], "ohne_agentenarbeit": [Chip],
-    "konflikte": [{"aid", "code", "werte", "grund"}], "haltepunkte", "ordnung"} – siehe Modul-Text."""
+    "konflikte": [{"aid", "code", "werte", "grund"}], "haltepunkte", "gelaufen_haltepunkte", "ordnung"} – siehe Modul-Text."""
     z = _zonen(con, pid, jetzt)
     plan, ordn, chip = z["plan"], z["ordnung"], z["chip"]
     return {"jetzt": plan["jetzt"], "kopf": _kopf(con, pid, plan), "gelaufen": gelaufen(con, pid),
             "laeuft": [chip(i, stufe=z["stufe"].get(i, "programmiert")) for i in z["laeuft"]], "offen": z["offen"],
             "ohne_agentenarbeit": [chip(i) for i in z["ohne"]],
             "konflikte": [{"aid": x, "code": g[0], "werte": g[1], "grund": grund_text(g)} for x, gs in z["rest"].items() for g in gs],
-            "haltepunkte": haltepunkte_der_ansicht(con, pid),
+            "haltepunkte": haltepunkte_der_ansicht(con, pid), "gelaufen_haltepunkte": gelaufene_haltepunkte(con, pid),
             "ordnung": {"von": ordn["von"], "zeit_utc": ordn["zeit_utc"]} if ordn else None}
 
 
@@ -478,6 +478,25 @@ def haltepunkte_der_ansicht(con, pid):
                     "bis": w.get("bis") or h.get("bis"), "ergebnis": w.get("ergebnis"),
                     **({"anleitung": benutzertest.anleitung(con, pid, h["id"], plan)} if h["art"] == "pruefpunkt" else {})})
     return aus
+
+
+def gelaufene_haltepunkte(con, pid, n=GELAUFEN):
+    """A3024 (TH180 OP4): die verbrauchten Haltepunkte (haltepunkte.GELAUFEN – „weiter“ gesagt, von Hand oder selbst) für die Zone
+    „gelaufen“: [{"id", "art", "stelle", "zeit_utc"}], die letzten n, älteste zuerst; zeit_utc ist die Zeit des Weiter. Ohne Plan:
+    ihre Stelle muss nicht mehr im Weg stehen."""
+    from . import haltepunkte
+    zeit = {}
+    for r in con.execute("SELECT zeit_utc, text FROM plan_ereignis WHERE projekt_id = ? AND art = ? ORDER BY id",
+                         (pid, haltepunkte.WEITER)):
+        try:
+            d = json.loads(r[1] or "{}")
+        except ValueError:
+            continue
+        if isinstance(d, dict):
+            zeit.setdefault(d.get("haltepunkt"), r[0])
+    aus = [{"id": h["id"], "art": h["art"], "stelle": list(h["stelle"]), "zeit_utc": zeit.get(h["id"])}
+           for h in haltepunkte.haltepunkte(haltepunkte.lesen(con, pid)) if h["weiter"] and not h["entfernt"]]
+    return sorted(aus, key=lambda h: (h["zeit_utc"] or "", h["id"]))[-n:] if n else []
 
 
 def haltepunkt(con, pid, aktion, daten, von=None, grund=None):
