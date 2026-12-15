@@ -6,6 +6,8 @@ Zustand (G12) – alles kommt aus den Modulen, die den Weg schon führen:
 - Konzept: themen (Status je Thema, Tor), grobplan.abgeschlossen (A2030);
 - Grobplan: grobplan.fassungen/entwurf (jede Fassung bleibt), planhinweis (A2028: Hinweise, Änderungen gegenüber der vorigen);
 - Schritt 2 Grobplanung (A2936, TH200 E9): schritt_grob.daten – Themen mit Meilensteinen, Änderungen in der Zeile, Knöpfe;
+- Schritt 3 und 4 (A2941, TH200 F/G): schritt_fein_umsetzung – der nächste Meilenstein mit Arbeitsgängen in Stufen, die laufenden
+  mit Fortschritt und ⚠ (Arbeitsgänge erst beim Aufklappen);
 - Feinplan: Meilensteine mit ihren Paketen in Stufen (planung.wellen), Freigaben (planansicht), Feinplaner (A2031);
 - Umsetzung: laufende Meilensteine mit Paket-Status;
 - Abschluss: Prüf-Ergebnis (A2029), Abschlussbericht und Abnahme je Meilenstein;
@@ -210,20 +212,19 @@ def umsetzung(con, pid, fein_):
     for m in laufend:
         m["fertig"] = sum(p["status"] == "fertig" for p in m["pakete"])
         m["offen"] = sum(p["status"] not in ("fertig", "verworfen") and not p.get("geparkt") for p in m["pakete"])   # A2731: ohne Zurückgestellte
-    return {"meilensteine": laufend, "ohne_ms": _ohne_ms(con, pid)}
-
-
-def _ohne_ms(con, pid):
-    """A2731: offene Pakete ohne Meilenstein (Eingang) – eine eigene Zeile „Ohne Meilenstein“ in der Umsetzung."""
-    from . import leitstand_amw
-    bezug = leitstand_amw._Bezug(con, pid)
-    return [{"id": r["id"], "titel": r["titel"], "status": r["status"], "agent": r["agent"], "stufe": 1, "nach": [], "bezug": bezug(r["id"])}
-            for r in con.execute("SELECT id, titel, status, agent FROM aufgabe WHERE projekt_id = ? AND bogen_id IS NULL"
-                                 " AND status IN ('wartet', 'laeuft', 'blockiert') AND einstufung != 'geparkt' ORDER BY rang, id", (pid,))]
+    return {"meilensteine": laufend}
 
 
 # A2731: in welchem Schritt ein geparktes Paket steht – nach dem Stand seines Meilensteins (ohne Meilenstein: Umsetzung, wie der Eingang)
 ZURUECK_MS = {"fein": ("geplant",), "umsetzung": (None, "aktiv", "verworfen"), "abschluss": ("fertig",)}
+
+
+def _ohne_luecken(bezug):
+    """A2941 (TH200 F8): fehlt eine Stelle der Kette, bleibt sie leer, und die Kette steht wie überall in TH200 als TH › M › A –
+    „M1 › TH5 › A2“ wird „TH5 › M1 › A2“, „M1 › – › A2“ wird „M1 › A2“, „– › – › A4“ wird „A4“."""
+    teile = [x.strip() for x in (bezug or "").split(" › ") if x.strip() not in ("", "–")]
+    rang = lambda x: 0 if x.startswith("TH") else 1 if x.startswith("M") else 2
+    return " › ".join(sorted(teile, key=rang))
 
 
 def zurueckgestellt(con, pid):
@@ -244,7 +245,7 @@ def zurueckgestellt(con, pid):
                              f" WHERE a.id IN ({','.join('?' * len(gp))}) ORDER BY a.id", tuple(gp)):
             s = next((k for k, ms in ZURUECK_MS.items() if r["ms"] in ms), "umsetzung")
             g = gp[r["id"]]
-            aus[s].append({"art": "aufgabe", "id": r["id"], "titel": r["titel"], "bezug": bezug(r["id"]), "grund": g.get("grund") or "",
+            aus[s].append({"art": "aufgabe", "id": r["id"], "titel": r["titel"], "bezug": _ohne_luecken(bezug(r["id"])), "grund": g.get("grund") or "",
                            "von": g.get("von"), "zeit_utc": g.get("zeit_utc")})
     return aus
 
@@ -517,9 +518,11 @@ def daten(con, pid):
     dran = _abnahme_dran(con, pid, schritte, dran, f, u, ab, ich)
     _trotz_offenem_konzept(schritte, g, u, fr)
     _fein_wirklich_fertig(con, pid, schritte, f, ich)
-    from . import schritt_grob
+    from . import schritt_fein_umsetzung, schritt_grob
     return {"schritte": schritte, "dran": dran, "zeile": s["zeile"], "konzept": k, "grob": g,
             "grob_schritt": schritt_grob.daten(con, pid),                                          # A2936: Schritt 2 nach TH200 E9
+            "fein_schritt": schritt_fein_umsetzung.fein(con, pid, f),                             # A2941: Schritt 3 nach TH200 F
+            "umsetzung_schritt": schritt_fein_umsetzung.umsetzung(con, pid),                      # A2941: Schritt 4 nach TH200 G
             "fein": f, "umsetzung": u, "abschluss": ab, "laufende": laufende(con, pid), "fragen": fragen(con, pid),
             "zurueck": zurueckgestellt(con, pid),                                                   # A2731
             "freigaben": freigaben(con, pid),                                                       # A2863

@@ -1,0 +1,29 @@
+/* A2941 (TH200 F und G): Projektweg › 3 Feinplanung und 4 Umsetzung (26-schritt-fein-umsetzung.js) – Rahmen, Liste und Seitenfenster
+   aus 13-projektweg-rahmen.css, Knöpfe im Kopf wie Schritt 2 (.sg-knoepfe); hier nur, was Schritt 3 und 4 eigen ist */
+.fu-kopf { display: inline-flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; min-width: 0; }
+.fu-kopf .fu-ms { font-weight: 600; overflow-wrap: anywhere; }
+.fu-summe { font-size: 13.5px; }
+.fu-stufen { display: flex; flex-direction: column; gap: 10px; }
+.fu-stufe-titel { font: 600 12px var(--titel); letter-spacing: .06em; text-transform: uppercase; margin: 0 0 4px 2px; }
+.fu-liste .pjw-zeile { min-height: 44px; }
+.fu-liste .pjw-zeile > span:nth-child(2) { min-width: 0; overflow-wrap: anywhere; }
+.fu-liste .pjw-zeile > .pjw-rechts { font-size: 12.5px; text-align: right; }
+.fu-liste .pjw-zeile.gewaehlt { box-shadow: inset 3px 0 0 var(--bernstein); background: var(--flaeche2); }
+.fu-liste .pjw-zeile:focus-visible, .fu-ums-kopf:focus-visible { outline: 2px solid var(--bernstein); outline-offset: -2px; }
+.fu-ag.gesucht { outline: 2px solid var(--bernstein); outline-offset: -2px; }
+/* Zustand wie im Leitstand (.ls-stufe): ruhig, Farbe nur bei live und bei Gesperrtem/Nachbessern */
+.fu-zustand { display: inline-block; padding: 0 8px; line-height: 18px; border: 1px solid var(--linie2); border-radius: 999px; font: 500 12px var(--titel); color: var(--leise); white-space: nowrap; }
+.fu-zustand.live { color: var(--gruen); border-color: color-mix(in srgb, var(--gruen) 55%, var(--linie)); }
+.fu-zustand.gesperrt, .fu-zustand.nachbessern { color: var(--bernstein); border-color: var(--bernstein); white-space: normal; }
+.fu-ums { border-bottom: 1px solid var(--linie); } .fu-ums:last-child { border-bottom: 0; }
+.fu-ums-kopf { grid-template-columns: minmax(52px, auto) minmax(0, 1fr) auto; width: 100%; background: none; border: 0; border-bottom: 0; text-align: left; font: inherit; color: inherit; }
+.fu-ums.auf .fu-ums-kopf { background: var(--flaeche2); }
+.fu-ums-kopf .pjw-rechts { display: inline-flex; gap: 10px; align-items: center; }
+.fu-warn { color: var(--bernstein); font-weight: 600; cursor: help; }
+.fu-ums-inhalt { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 10px; }
+.fu-warn-grund { font-size: 13px; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .fu-liste .pjw-zeile { grid-template-columns: 50px minmax(0, 1fr); row-gap: 3px; }
+  .fu-ums-kopf { grid-template-columns: minmax(50px, auto) minmax(0, 1fr); row-gap: 3px; }
+  .fu-liste .pjw-zeile > .pjw-rechts, .fu-ums-kopf > .pjw-rechts { grid-column: 2; justify-self: start; text-align: left; }
+}

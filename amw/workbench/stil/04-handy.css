@@ -115,7 +115,6 @@
 .pjw-kopf h3 { font-size: 17px; }
 .pjw-zurueck { display: none; }
 .pjw-status { font-size: 13px; padding: 1px 10px; border-radius: 11px; border: 1px solid var(--linie2); color: var(--leise); white-space: nowrap; }
-.pjw-laufend { color: var(--sehrleise); font-weight: 400; font-size: 13px; white-space: nowrap; }
 .pjw-status.umbruch { white-space: normal; }
 .pjw-status.dran { border-color: var(--bernstein); color: var(--bernstein); font-weight: 600; }
 .pjw-status.frei { border-color: transparent; color: var(--sehrleise); }
@@ -134,7 +133,7 @@ textarea.pjw-hinweis { width: 100%; min-height: 60px; border-radius: 6px; border
 .pjw-zeile.pjw-zeile-statisch { cursor: default; } .pjw-zeile.pjw-zeile-statisch:hover { background: transparent; }
 .pjw-nr { font: 600 13px var(--titel); color: var(--sehrleise); }
 .pjw-rechts { font: 600 13px var(--titel); color: var(--leise); white-space: nowrap; margin-left: auto; }
-.pjw-ms-alle .pjw-rechts, .pjw-fein-alle .pjw-rechts { display: inline-flex; align-items: center; gap: 10px; }   /* A2709: Stand und Zahl nebeneinander */
+.pjw-ms-alle .pjw-rechts { display: inline-flex; align-items: center; gap: 10px; }   /* A2709: Stand und Zahl nebeneinander */
 .pjw-zwei { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 18px; align-items: start; }
 .pjw-karten { display: flex; flex-direction: column; gap: 8px; }
 .pjw-karte { display: flex; flex-direction: column; gap: 4px; padding: 10px 14px; border: 1px solid var(--linie); border-radius: 8px; background: var(--flaeche); cursor: pointer; text-align: left; width: 100%; color: var(--tinte); font: inherit; }
@@ -144,29 +143,15 @@ button.pjw-karte:hover { background: var(--flaeche2); }
 .pjw-oben { display: flex; gap: 10px; align-items: baseline; }
 .pjw-oben b { font: 600 15px var(--titel); }
 .pjw-marke { font-size: 13px; color: var(--tinte); font-style: italic; }
-.pjw-frage { display: flex; flex-direction: column; gap: 6px; }
-.pjw-frage > .pjw-lbl { color: var(--bernstein); }
 .pjw-hinweise { font-size: 14px; display: flex; flex-direction: column; gap: 4px; }
 .pjw-seg { display: inline-flex; border: 1px solid var(--linie2); border-radius: 6px; overflow: hidden; }
 .pjw-seg button { border: 0; background: transparent; padding: 4px 12px; cursor: pointer; font-size: 13px; color: var(--leise); }
 .pjw-seg button.an { background: var(--flaeche2); color: var(--tinte); font-weight: 600; }
 .pjw-seg button + button { border-left: 1px solid var(--linie2); }
-.pjw-stufen { display: flex; flex-direction: column; gap: 10px; }
-.pjw-stufe { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 10px; align-items: start; }
-.pjw-snr { width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--linie2); display: flex; align-items: center; justify-content: center; font: 600 13px var(--titel); color: var(--leise); margin-top: 6px; }
-.pjw-pakete { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr)); gap: 8px; }
 .pjw-wartet > summary { cursor: pointer; color: var(--leise); padding: 6px 0; } .pjw-wartet > button { margin-top: 4px; }
 .pjw-zg-zeile { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 8px 0; border-top: 1px solid var(--linie); }   /* A2731 */
 .pjw-zg-zeile.gesucht { outline: 2px solid var(--bernstein); outline-offset: 2px; border-radius: 4px; }
 .pjw-zg-zeile > .leise { grid-column: 1; } .pjw-zg-zeile > button { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
-.pjw-paket { display: flex; flex-direction: column; gap: 4px; padding: 9px 12px; border: 1px solid var(--linie); border-radius: 8px; background: var(--flaeche); cursor: pointer; text-align: left; color: var(--tinte); font: inherit; }
-.pjw-paket:hover { background: var(--flaeche2); }
-.pjw-paket.blockiert { border-color: var(--bernstein); }
-.pjw-paket.geparkt { border-style: dashed; opacity: .7; }   /* A2436 */
-.pjw-paket.geparkt .pjw-t::before { content: "⏸ "; color: var(--leise); }
-.pjw-paket .pjw-t { font-size: 14px; }
-.pjw-paket .pjw-u { display: flex; gap: 8px; font-size: 12px; color: var(--sehrleise); align-items: center; flex-wrap: wrap; }
-.pjw-paket .pjw-u .pjw-status { font-size: 12px; padding: 0 8px; margin-left: auto; }
 .pjw-pfad { font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* A2705 (6): M › TH › A */
 .pjw-entscheidung { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--bernstein); border-radius: 8px; }   /* A2705 (4, 7) */
 .pjw-entscheidung > .pjw-kopf { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
@@ -187,8 +172,6 @@ button.pjw-karte:hover { background: var(--flaeche2); }
 .pjw-ok { color: var(--gruen); } .pjw-nein { color: var(--bernstein); }
 .pjw-beleg summary { cursor: pointer; } .pjw-beleg-paket { padding: 6px 0 0 14px; font-size: 14px; overflow-wrap: anywhere; }
 .pjw-vorbehalte { border-left: 3px solid var(--bernstein); padding: 4px 0 4px 12px; } .pjw-vorbehalte.ruhig { border-left-color: var(--linie2); } .pjw-vorbehalte ul { margin: 4px 0 0; padding-left: 18px; } .pjw-vorbehalte li { overflow-wrap: anywhere; }
-.pjw-ums { display: flex; flex-direction: column; gap: 10px; padding-bottom: 14px; border-bottom: 1px solid var(--linie); }
-.pjw-fertig summary { cursor: pointer; color: var(--leise); font-size: 14px; padding: 4px 0; }
 .pjw-ab-karte { cursor: default; gap: 10px; }
 .pjw-fehler { border: 1px solid var(--bernstein); border-radius: 8px; padding: 10px 14px; background: var(--flaeche); font-size: 14px; }
 .pjw-fehler.ruhig { border-color: var(--linie2); }
@@ -206,8 +189,7 @@ button.pjw-karte:hover { background: var(--flaeche2); }
 .pjw-schleier { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 40; }
 #nr-fenster .pjw-schleier { z-index: 44; } #nr-fenster .pjw-fenster { z-index: 45; }   /* A2733: die Karte liegt über dem Seitenfenster */
 .nr-liste { display: grid; gap: 2px; }
-.pjw-th-gruppe { border-top: 1px solid var(--linie); padding: 4px 0; } .pjw-th-gruppe > summary { cursor: pointer; display: flex; gap: 8px; align-items: baseline; padding: 6px 0; }
-.pjw-th-gruppe > summary .pjw-ums-zahl { margin-left: auto; } .nr-zurueck { align-self: flex-start; }
+.nr-zurueck { align-self: flex-start; }
 .pjw-fenster { position: fixed; top: 0; right: 0; bottom: 0; width: min(440px, 100vw); background: var(--grund); border-left: 1px solid var(--linie2); z-index: 41; padding: 16px 20px 30px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
 .pjw-fenster h3 { font: 600 19px var(--titel); margin: 0; flex: 1 1 0; min-width: 0; }
 .pjw-fenster .pjw-kopf { flex-wrap: nowrap; align-items: flex-start; }

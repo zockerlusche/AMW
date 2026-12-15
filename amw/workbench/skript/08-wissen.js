@@ -156,12 +156,6 @@ const pwStartNr = d => { const i = d.schritte.findIndex(s => pwDich(s.schritt) >
   return i >= 0 ? i : j >= 0 ? j : pwDranNr(d); };                              /* sonst der Schritt, der bei dir ist (z. B. Abnahme), sonst der, der dran ist */
 /* A2705 (Nachtrag A2513): was auf dich wartet, je Schritt und Meilenstein – dieselbe Liste wie pw_dich (Summe = Schrittzeile = Menü) */
 const pwDichMs = (s, bogen) => ((zustand.start?.pw_dich_ms || {})[s] || {})[String(bogen)] || [];
-function pwUmsGewaehlt(d, liste, fragen) {
-  if (zustand.pwUms === 0) return null;                                         /* zugeklappt (Klick) */
-  if (liste.some(m => m.bogen === zustand.pwUms)) return zustand.pwUms;
-  const dich = liste.find(m => pwDichMs("umsetzung", m.bogen).length || fragen.some(f => f.bogen === m.bogen));   /* A2705: der erste mit n > 0 */
-  return dich ? dich.bogen : liste.length === 1 ? liste[0].bogen : null;
-}
 /* A2513 (5): Suche nach A-Nummer – springt zum Meilenstein, klappt ihn auf und hebt das Paket hervor */
 function pwSuchen(d, text) {
   const id = Number(String(text || "").trim().replace(/^A/i, ""));
@@ -176,14 +170,14 @@ function pwSuchen(d, text) {
   const fein = ums ? null : d.fein.meilensteine.find(m => m.pakete.some(p => p.id === id));
   if (!ums && !fein) { toast(t("pjw_suche_nicht", { x: kennung("A", id) }), true); return; }
   zustand.pwGesucht = id;
-  if (ums) { zustand.pwAuf = [3]; zustand.pwUms = ums.bogen; }
-  else { zustand.pwAuf = [2]; zustand.pwMs = fein.bogen; zustand.pwFeinZu = false; }
+  if (ums) { zustand.pwAuf = [3]; zustand.fuAuf = [...new Set([...(zustand.fuAuf || []), ums.bogen])]; }   /* A2941: aufgeklappt, lädt seine Arbeitsgänge */
+  else { zustand.pwAuf = [2]; zustand.pwMs = fein.bogen; }
   pwStand = null;
-  Promise.resolve(zeige("projektweg", true)).then(() => document.querySelector(`#inhalt .pjw-paket.gesucht[data-paket="${id}"]`)?.scrollIntoView({ block: "center" }));
+  Promise.resolve(zeige("projektweg", true)).then(() => document.querySelector(`#inhalt .fu-ag.gesucht[data-paket="${id}"]`)?.scrollIntoView({ block: "center" }));
 }
 /* A2519: im Neubau markieren (still: in der unsichtbaren Kopie, sonst ginge die Marke beim Tausch verloren); scrollen nur sichtbar */
 function pwGesuchtZeigen() {
-  const p = zustand.pwGesucht && $("#inhalt").querySelector(`.pjw-baum .pjw-paket[data-paket="${zustand.pwGesucht}"], .pjw-baum .pjw-zg-zeile[data-ding="${"A" + zustand.pwGesucht}"]`);
+  const p = zustand.pwGesucht && $("#inhalt").querySelector(`.pjw-baum .fu-ag[data-paket="${zustand.pwGesucht}"], .pjw-baum .pjw-zg-zeile[data-ding="${"A" + zustand.pwGesucht}"]`);
   if (!p || p.classList.contains("gesucht")) return;
   p.classList.add("gesucht"); if (!lsTausch) p.scrollIntoView({ block: "center" });
 }
@@ -245,10 +239,6 @@ function pwHinweisFeld(platz, id = "pjw-hw") {
   return el("div", { class: "pjw-hw-feld" }, el("label", { class: "pjw-lbl", for: id }, t("pjw_hinweis")), el("textarea", { id, class: "pjw-hinweis", placeholder: platz }));
 }
 const pwHinweisText = (id = "pjw-hw") => (document.getElementById(id)?.value || "").trim();
-function pwFrage(f) {
-  const wer = f.vom_lead ? t("pjw_lead_fragt") : t("pjw_fragt", { x: f.von });          /* ohne Paket: nur wer fragt – die Herkunft steht in der Frage */
-  return el("div", { class: "pjw-frage" }, el("span", { class: "pjw-lbl" }, f.paket ? `${wer} · ${t("pjw_aus_paket", { x: f.paket })}` : wer), frageKarte(f));
-}
 /* A2705 (4, 7; B3017, B3037): eine Aufgabe, die auf dich wartet, steht an ihrem Meilenstein als Entscheidung – Pfad M › TH › A,
    „wartet auf dich“ und der gefüllte Knopf; er öffnet dieselbe Entscheidung wie unter „Für dich“ (mit Empfehlung). */
 /* A2725 (3): ohne Thema steht „ohne Thema“ im Pfad statt „–“ (der Leitstand bleibt kurz) */
@@ -268,19 +258,6 @@ function pwEntscheidung(d, ding) {
     API && !f && (!e || ["aufgabe", "pruefpunkt"].includes(e.art)) ? el("div", { class: "leise pjw-am-pc" }, t("pjw_am_pc"))   /* Urteil: online „nur am PC“ */
       : pwHandlungen(el("button", { class: "option haupt pjw-entscheiden", type: "button", onclick: oeffnen },   /* TL #43651: .option.haupt */
         el("span", { class: "kenn" }, "›"), el("span", {}, t("pjw_entscheiden")))));
-}
-function pwStufen(pakete, mitStatus) {
-  const stufen = [...new Set(pakete.map(p => p.stufe))].sort((a, b) => a - b);
-  return el("div", { class: "pjw-stufen" }, stufen.map(s => el("div", { class: "pjw-stufe" }, el("span", { class: "pjw-snr" }, s),
-    el("div", { class: "pjw-pakete" }, pakete.filter(p => p.stufe === s).map(p => el("button", {
-      class: "pjw-paket" + (mitStatus && p.status === "blockiert" ? " blockiert" : "") + (p.geparkt ? " geparkt" : ""), type: "button", "data-paket": p.id,
-      onclick: () => pwOeffne({ art: "paket", id: p.id }) },
-      p.bezug ? el("span", { class: "pjw-pfad sehrleise" }, pwPfad(p.bezug)) : null,      /* A2705 (6, B2992): M › TH › A wie im Leitstand */
-      el("span", { class: "pjw-t" }, p.titel),
-      el("span", { class: "pjw-u" }, el("span", {}, p.wer), mitStatus
-        ? pwStatus(t("pjw_p_" + (["laeuft", "fertig", "blockiert", "wartet"].includes(p.status) ? p.status : "offen")),
-                   { laeuft: "laeuft", fertig: "frei", blockiert: "dran" }[p.status] || "")
-        : el("span", { class: "pjw-rechts" }, p.groesse || ""))))))));
 }
 /* A2709 (B3041 Punkt 1, TL #43689): EINE Liste für Konzept, Grob- und Feinplanung – Nummer, Name, rechts der Stand; Klick ins Seitenfenster */
 function pwListe(zeilen, klasse) {
@@ -433,40 +410,13 @@ async function bestandDialog() {
   ordner.focus();
 }
 const pwFeinDich = () => Object.values((zustand.start?.pw_dich_ms || {}).fein || {}).flat().filter(x => /^A\d+$/.test(x));   /* A2705 (4) */
-function pwFein(d) {
-  const f = d.fein, teile = pwFeinDich().map(x => pwEntscheidung(d, x));
-  const offenerPlan = pwFeinOffen(d), lead = f.lead_klaert;
-  const planWartet = darfFreigeben() && !!offenerPlan && !(offenerPlan.fehler && lead);                         /* eine Hauptaktion je Ansicht (TH156, TL #32217): zuerst der Plan */
-  if (!f.meilensteine.length) return teile;
-  const ohne = (f.ohne_plan || []).map(m => ({ ...m, ohne: true, pakete: [], gruende: [] }));   /* A2408: offen, noch ohne Feinplan */
-  const alle = [...f.meilensteine, ...ohne].sort((a, b) => a.nr - b.nr);
-  /* A2569 (9, TH179 F5 Projektweg 6): nur, was in der Feinplanung wartet – geplante Meilensteine (Plan wartet auf das Ja, oder der Planer
-     zerlegt noch). Laufende und fertige stehen unter Umsetzung bzw. Abschluss (vorher standen M12–M26 „läuft“ auch hier). */
-  const offen = alle.filter(m => m.status === "geplant");
-  const gew = zustand.pwFeinZu ? null : (offen.find(m => m.bogen === zustand.pwMs) || offen.find(m => m === pwFeinOffen(d)) || offen.find(m => m.laeuft) || offen[0]);
-  /* A2408 Teil 4 (B27 b, B28 h): je offenem Meilenstein eine Zeile – kein Chip-Menü darüber; der wartende ist offen, an der Zeile
-     „Plan freigeben und starten“ (Einzelfreigabe) und „ändern …“ (Hinweis an den Feinplaner, neue Fassung). */
-  if (offen.length) teile.push(el("div", { class: "pjw-liste pjw-fein-liste" }, offen.map(m => pwFeinZeile(d, m, m === gew, lead))));
-  /* A2709 (TL #43689, Marcel 19:28 „rutschen die da raus?“): darunter alle übrigen Meilensteine mit ihrem Plan-Stand – nichts verschwindet */
-  const da = new Set(alle.map(m => m.bogen));                              /* auch Meilensteine ohne Feinplan (Bestand, fertig ohne Pakete) */
-  const rest = [...alle.filter(m => !offen.includes(m)), ...(d.grob.alle || []).filter(m => !da.has(m.bogen)).map(m => ({ ...m, ohne: true, pakete: [] }))].sort((a, b) => b.nr - a.nr);
-  if (rest.length) teile.push(pwListe(rest.map(m => ({ nr: pwM(m), titel: pwSpecFreigaben(d, m).length ? [m.titel, ...pwSpecFreigaben(d, m)] : m.titel,   /* A2863 */
-    attr: { "data-bogen": m.bogen }, klick: () => pwOeffne({ art: "bogen", id: m.bogen }),
-    rechts: [m.status === "geplant" ? pwStatus(m.laeuft ? t("pjw_in_arbeit") : m.frei ? t("pjw_plan_frei_am", { x: m.frei_utc ? datumKurz(m.frei_utc.slice(0, 10)) : "–" }) : m.ohne ? t("pjw_f_ohne_plan") : t("pjw_plan_offen"), m.frei ? "frei" : "")
-      : pwMsWort(m),                                                         /* laufend oder fertig: der Plan galt, der Meilenstein steht in Umsetzung bzw. Abschluss */
-      m.pakete.length ? el("span", { class: "sehrleise" }, `${m.pakete.length} ${t(m.pakete.length === 1 ? "pjw_paket_w" : "pjw_pakete_w")}`) : null] })), "pjw-fein-alle"));
-  teile.push(...pwFragenIn(d, 2).map(pwFrage));
-  return teile;
-}
-/* A2569 (7, TL #41367): „Meilenstein verwerfen“ an der Zeile – nur der Mensch am PC, mit Grund. Die offenen Pakete stehen da und gehen
+/* A2569 (7, TL #41367): „Meilenstein verwerfen“ – seit A2941 im Seitenfenster des Meilensteins; nur der Mensch am PC, mit Grund. Die offenen Pakete stehen da und gehen
    ohne Meilenstein weiter (Vorgabe) oder werden mit verworfen; vor dem Senden eine Rückfrage. */
-/* A2520 (3): der Meilenstein als Ganzes im Seitenfenster – ruhig am Ende der offenen Zeile, neben „verwerfen“ */
 const pwMsStand = m => m.status === "aktiv" ? t("pjw_laeuft") : m.laeuft ? t("pjw_in_arbeit") : (m.pakete || []).length ? (m.frei ? t("pjw_freigegeben") : t("pjw_wartet_dich")) : t("pjw_f_ohne_plan");
 function pwMsVerwerfen(m) {
-  const ansehen = el("button", { type: "button", class: "klein-knopf pjw-ms-ansehen", onclick: () => pwOeffne({ art: "bogen", id: m.bogen }) }, t("pjw_ms_ansehen"));
-  if (API || !["geplant", "aktiv"].includes(m.status)) return el("div", { class: "pjw-ms-verwerfen" }, ansehen);
+  if (API || !["geplant", "aktiv"].includes(m.status)) return null;
   if (zustand.pwVerwerfen !== m.bogen)
-    return el("div", { class: "pjw-ms-verwerfen" }, ansehen, el("button", { type: "button", class: "klein-knopf pjw-ms-verwerfen-auf",
+    return el("div", { class: "pjw-ms-verwerfen" }, el("button", { type: "button", class: "klein-knopf pjw-ms-verwerfen-auf",
       onclick: () => { zustand.pwVerwerfen = m.bogen; pwStand = null; zeige("projektweg", true); } }, t("pjw_ms_verwerfen", { n: m.nr })));
   const offen = (m.pakete || []).filter(p => !["fertig", "verworfen"].includes(p.status));
   const id = "pjw-vw-" + m.bogen, name = "pjw-vw-wie-" + m.bogen;
@@ -498,91 +448,6 @@ async function pwSpecOeffnen(bogen, teil) {                    /* der Dialog bra
   const b = (p.boegen || []).find(x => x.id === bogen);
   if (b) specDialog(b, teil); else toast(t("ck_nicht_gefunden"), true);
 }
-function pwFeinZeile(d, m, auf, lead) {
-  const kopf = el("button", { type: "button", class: "pjw-fein-kopf", "aria-expanded": auf ? "true" : "false",
-    onclick: () => { if (auf) zustand.pwFeinZu = true; else { zustand.pwFeinZu = false; zustand.pwMs = m.bogen; } zustand.pwAendern = null; pwStand = null; zeige("projektweg", true); } },
-    el("span", { class: "pjw-nr" }, pwM(m)), el("b", {}, m.titel),
-    m.laeuft ? pwStatus(t("pjw_in_arbeit")) : m.status === "aktiv" ? pwStatus(t("pjw_laeuft")) : m.status === "fertig" ? pwStatus(t("pjw_p_fertig"), "frei")
-      : m.fehler && lead ? pwStatus(t("pjw_lead_klaert", { x: lead })) : m.pakete.length && !m.frei ? pwStatus(t("pjw_wartet_dich"), "dran") : pwStatus(t("pjw_f_ohne_plan")),
-    el("span", { class: "sehrleise" }, m.pakete.length ? `${m.pakete.length} ${t(m.pakete.length === 1 ? "pjw_paket_w" : "pjw_pakete_w")}` : ""),
-    el("span", { class: "pjw-pfeil sehrleise" }, auf ? "▾" : "▸"));
-  /* A2861 (#44246 a): der Start eines freigegebenen, noch nicht gestarteten Meilensteins steht auch an der zugeklappten Zeile */
-  if (!auf) { const start = darfFreigeben() && m.frei && !m.laeuft && m.pakete.length && m.status === "geplant"
-      ? pwKnopf(t("pjw_ms_starten", { n: m.nr }), () => pwTun("/api/meilenstein/ms-starten", { bogen: m.bogen }, t("fd_ms_ok", { m: pwM(m) })), true) : null;
-    const spec = pwSpecFreigaben(d, m);                                 /* A2863: auch zugeklappt */
-    return el("section", { class: "pjw-fein-ms", "data-bogen": m.bogen }, kopf, start || spec.length ? el("div", { class: "pjw-fein-zeilenknopf" }, start, ...spec) : null); }
-  const teile = [...pwSpecFreigaben(d, m)];
-  if (m.laeuft) teile.push(el("div", { class: "leer" }, t("pjw_f_laeuft", { n: m.nr })));
-  if (m.fehler) teile.push(el("div", { class: "pjw-fehler" + (lead ? " ruhig" : "") }, el("b", {}, t("pjw_f_fehler", { n: m.nr, f: m.fassung || 1 })),   /* A2056 */
-    el("ul", {}, m.gruende.slice(0, 8).map(g => el("li", {}, t("pjw_fx_" + g.art, g.x))))));
-  if (m.pakete.length) {
-    teile.push(el("div", { class: "pjw-werte" }, el("span", {}, el("b", {}, m.pakete.length), " ", t(m.pakete.length === 1 ? "pjw_paket_w" : "pjw_pakete_w")),
-      el("span", {}, el("b", {}, m.pakete.filter(p => p.art === "p").length), " Headless")));
-    teile.push(pwStufen(m.pakete, m.frei));
-  }
-  const aendern = (ph, haupt) => {                                     /* „ändern …“: Hinweis an den Feinplaner, er legt eine neue Fassung vor */
-    if (zustand.pwAendern !== m.bogen) return pwKnopf(t("pjw_ms_aendern"), () => { zustand.pwAendern = m.bogen; pwStand = null; zeige("projektweg", true); }, haupt);
-    teile.push(pwHinweisFeld(ph));
-    return pwKnopf(t("pjw_ms_an_planer"), () => { const x = pwHinweisText(); if (!x) { toast(t("pjw_text_fehlt"), true); return; } zustand.pwAendern = null;
-      pwTun("/api/meilenstein/fein-neu", { bogen: m.bogen, hinweis: x }, t("pjw_ok_ueberarbeiten")); }, haupt);
-  };
-  if (darfFreigeben() && m.fehler) teile.push(pwHandlungen(aendern(t("pjw_f_fehler_ph"), !lead)));   /* A2056: abgelehnter Feinplan → mit Hinweis neu */
-  else if (darfFreigeben() && !m.frei && !m.laeuft && m.pakete.length && m.status === "geplant") {
-    const ja = m.ms_frei ? pwKnopf(t("pjw_plan_starten", { n: m.nr }), () => pwTun("/api/meilenstein/plan-starten", { bogen: m.bogen }, t("pjw_ok_plan")), true)
-      /* A2569 (6, TL #41374): der Meilenstein selbst ist noch nicht frei – ein Klick gibt Meilenstein und Plan frei und startet (A2353) */
-      : pwKnopf(t("pjw_ms_plan_starten", { n: m.nr }), () => pwTun("/api/meilenstein/ms-starten", { bogen: m.bogen }, t("fd_ms_ok", { m: pwM(m) })), true);
-    teile.push(pwHandlungen(ja, aendern(t("pjw_f_hinweis_ph"), false)));
-  } else if (darfFreigeben() && m.frei && !m.laeuft && m.pakete.length && m.status === "geplant")   /* A2389: Plan frei, noch nicht gestartet – der Start (A2353) */
-    teile.push(pwHandlungen(pwKnopf(t("pjw_ms_starten", { n: m.nr }), () => pwTun("/api/meilenstein/ms-starten", { bogen: m.bogen }, t("fd_ms_ok", { m: pwM(m) })), true)));
-  else if (!darfFreigeben() && !m.laeuft && m.pakete.length && m.status === "geplant") teile.push(nurAdminOnline("div"));   /* A2224: statt des Knopfs */
-  teile.push(pwMsVerwerfen(m));                                                                         /* A2569 (7) */
-  return el("section", { class: "pjw-fein-ms auf", "data-bogen": m.bogen }, kopf, el("div", { class: "pjw-fein-inhalt" }, ...teile.filter(Boolean)));
-}
-function pwUmsetzung(d) {
-  /* A2066 (Marcel 24.11.): die laufenden Meilensteine, der jüngste oben – je Meilenstein Fortschritt, was gerade läuft, Fragen;
-     fertige Pakete eingeklappt (vorher ~50 fertige Karten in einer Stufe). */
-  /* A2513 (B3014, TL #41360): ein Akkordeon – je laufendem Meilenstein eine Zeile mit offen/fertig, nur einer offen; offen ist, was auf
-     dich wartet (eine Frage dazu), sonst der gesuchte bzw. gewählte; läuft nur einer, ist er offen. */
-  const u = d.umsetzung;
-  if (!u.meilensteine.length) return [el("div", { class: "leer" }, t("pjw_u_leer"))];
-  const teile = [], fragen = pwFragenIn(d, 3);
-  teile.push(...fragen.filter(f => !f.bogen || !u.meilensteine.some(m => m.bogen === f.bogen)).map(pwFrage));
-  const ums = (zustand.start?.pw_dich_ms || {}).umsetzung || {};                  /* A2705: Wartendes ohne eigene Zeile steht oben */
-  teile.push(...Object.keys(ums).filter(b => !u.meilensteine.some(m => String(m.bogen) === b)).flatMap(b => ums[b]).map(x => pwEntscheidung(d, x)));
-  const liste = [...u.meilensteine].sort((a, b) => b.nr - a.nr || b.bogen - a.bogen);
-  const gew = pwUmsGewaehlt(d, liste, fragen);
-  const zeilen = liste.map(m => {
-    const auf = m.bogen === gew, mFragen = fragen.filter(f => f.bogen === m.bogen), dich = pwDichMs("umsetzung", m.bogen);
-    const offen = m.pakete.filter(p => p.status !== "fertig" && !p.geparkt), fertig = m.pakete.filter(p => p.status === "fertig");   /* A2731: Geparkte stehen unter „Zurückgestellt“ */
-    const jetzt = offen.filter(p => p.status === "laeuft").length;
-    const kopf = el("button", { type: "button", class: "pjw-ums-kopf", "aria-expanded": auf ? "true" : "false",
-      onclick: () => { zustand.pwUms = auf ? 0 : m.bogen; zustand.pwGesucht = null; pwStand = null; zeige("projektweg", true); } },
-      el("span", { class: "pjw-nr" }, pwM(m)), el("b", {}, m.titel),
-      (d.laufende || []).some(x => x.bogen === m.bogen) ? el("span", { class: "pjw-laufend sehrleise" }, t("pjw_laufend")) : null,
-      dich.length ? pwStatus(t("pjw_wartet_dich_n", { n: dich.length }), "dran") : null,   /* A2705: aus pw_dich_ms – Summe = Schrittzeile */
-      mFragen.length ? pwStatus(mFragen.length === 1 ? t("pjw_frage1") : t("pjw_fragen", { n: mFragen.length }), "dran") : null,
-      el("span", { class: "sehrleise pjw-ums-zahl" }, t("pjw_u_offen_fertig", { o: m.offen ?? offen.length, f: m.fertig })),
-      el("span", { class: "pjw-pfeil sehrleise" }, auf ? "▾" : "▸"));
-    if (!auf) return el("section", { class: "pjw-ums", "data-bogen": m.bogen }, kopf);
-    return el("section", { class: "pjw-ums auf", "data-bogen": m.bogen }, kopf, el("div", { class: "pjw-ums-inhalt" },
-      m.pakete.length ? el("div", { class: "pjw-balken" }, el("span", { style: `width:${Math.round(m.fertig / m.pakete.length * 100)}%` })) : null,   /* TH156 F12 Regel 4: Leeres bleibt leer */
-      offen.length ? el("div", { class: "pjw-werte" }, el("span", {}, el("b", {}, jetzt), " ", pwN("pjw_laeuft_jetzt", jetzt)),
-        el("span", {}, el("b", {}, offen.length - jetzt), " ", t("pjw_noch_offen"))) : null,
-      ...dich.map(x => pwEntscheidung(d, x)),
-      ...mFragen.map(pwFrage),
-      offen.length ? pwThemenBaum(d, offen) : null,                                                    /* A2733: M › TH › A aufklappbar */
-      fertig.length ? el("details", { class: "pjw-fertig", open: fertig.some(p => p.id === zustand.pwGesucht) ? true : null },
-        el("summary", {}, pwN("pjw_fertige_pakete", fertig.length)), pwStufen(fertig, true)) : null,
-      pwMsVerwerfen(m)));                                                                               /* A2569 (7) */
-  });
-  /* A2731: Eingang ohne Meilenstein als eigene Zeile – zugeklappt mit Zahl, aufgeklappt die Pakete */
-  if ((u.ohne_ms || []).length) zeilen.push(el("details", { class: "pjw-ums pjw-ohne-ms" },
-    el("summary", { class: "pjw-ums-kopf" }, el("span", { class: "pjw-nr" }, "–"), el("b", {}, t("pjw_ohne_ms")),
-      el("span", { class: "sehrleise pjw-ums-zahl" }, pwPakete(u.ohne_ms.length))), el("div", { class: "pjw-ums-inhalt" }, pwStufen(u.ohne_ms, true))));
-  teile.push(el("div", { class: "pjw-liste pjw-ums-liste" }, zeilen));
-  teile.push(el("div", { class: "pjw-werte" }, el("a", { href: "#start", onclick: e => { e.preventDefault(); zeige("start"); } }, t("pjw_lagebild"))));
-  return teile.filter(Boolean);
-}
 /* A2731 (Marcel F5568): „Zurückgestellt“ als leise Gruppe im Schritt – je Eintrag M › TH › A, Grund, wer und wann, „Fortsetzen“ (der
    vorhandene Weg: Paket wieder aufnehmen); die Zahl steht auch in der Schrittzeile. */
 const pwZurueckN = (d, s) => ((d.zurueck || {})[s] || []).length;
@@ -601,21 +466,6 @@ function pwZurueck(d, s) {
   const auf = liste.some(z => z.art === "aufgabe" && z.id === zustand.pwGesucht);       /* gesucht: Gruppe offen */
   return el("details", { class: "pjw-wartet pjw-zurueckgestellt", "data-schritt": s, open: auf ? true : null }, el("summary", {}, t("pjw_zurueck_titel", { n: liste.length })),
     ...liste.map(zeile));
-}
-/* A2733 (Mockup D3675): im laufenden Meilenstein je Thema eine aufklappbare Zeile mit seinen offenen Paketen; Pakete ohne Thema unter
-   „ohne Thema“. Offen ist das Thema mit dem gesuchten Paket, sonst – gibt es nur eines – dieses. */
-function pwThemenBaum(d, offen) {
-  const je = new Map();
-  for (const p of offen) { const th = (p.themen || [])[0] ?? null; if (!je.has(th)) je.set(th, []); je.get(th).push(p); }
-  const gruppen = [...je.entries()].sort((a, b) => (a[0] == null) - (b[0] == null) || (a[0] ?? 0) - (b[0] ?? 0));
-  return el("div", { class: "pjw-th-baum" }, gruppen.map(([th, liste]) => {
-    const laeuft = liste.filter(p => p.status === "laeuft").length;
-    const auf = gruppen.length === 1 || liste.some(p => p.id === zustand.pwGesucht);
-    return el("details", { class: "pjw-th-gruppe", "data-thema": th ?? "", open: auf ? true : null },
-      el("summary", {}, th != null ? el("span", { class: "pjw-nr" }, kennung("TH", th)) : null, el("b", {}, th != null ? pwThemaName(d, th) : t("pjw_ohne_thema")),
-        el("span", { class: "sehrleise pjw-ums-zahl" }, laeuft ? pwN("pjw_laeuft_jetzt", laeuft) + " · " + pwPakete(liste.length) : pwPakete(liste.length))),
-      pwStufen(liste, true));
-  }));
 }
 /* A2088: Vorbehalte und Gründe {art, n} bzw. {art: "pruefer", text} in Worten – auch für Planung › Meilensteine */
 const pwVorbehalt = v => v.art === "pruefer" ? v.text : t("pjw_vb_" + v.art + (v.n === 1 ? "1" : ""), { n: v.n, z: v.zweig || "main" });
@@ -732,7 +582,7 @@ function pwAuftragMehr(p) {
     catch (e) { toast(t("fehler", { x: e.message }), true); } } }, t("pjw_mehr")));
   return text;
 }
-function pwOeffne(was) { zustand.pwFenster = was; pwFensterZeichnen(); pwZeileWahl(was?.art === "thema" ? was.id : null); sgZeileWahl(was); }   /* A2935, A2936 */
+function pwOeffne(was) { zustand.pwFenster = was; pwFensterZeichnen(); pwZeileWahl(was?.art === "thema" ? was.id : null); sgZeileWahl(was); fuZeileWahl(was); }   /* A2935, A2936, A2941 */
 /* Grund ohne Freigeben-Knopf in einem Satz – Themen-Seite und Projektweg (A2345) zeigen dieselben Texte */
 /* A2351 (W2527): Status eines Themas als Wort – „wartet auf Ja: Lead“ nennt, wessen Ja vor dem Menschen fehlt (kein Knopf bis dahin) */
 function thStatus(z) {
@@ -760,6 +610,7 @@ function pwFensterBauen() {
   if (w.art === "neu") return pwNeuFenster();                   /* A2937: „Neues Thema“ mit dem Projektassistenten (25-besprechen.js) */
   if (w.art === "ms") return pwGrobFenster(d, w);               /* A2936: Meilenstein des Grob-Vorschlags (25-schritt-grob.js) */
   if (w.art === "sgthema") return pwGrobThemaFenster(d, w);     /* A2936: Thema im Schritt 2 */
+  if (w.art === "fuag") return pwArbeitsgangFenster(d, w);      /* A2941: Arbeitsgang in Schritt 3 und 4 (26-schritt-fein-umsetzung.js) */
   if (w.art === "paket") {
     const ms = d.fein.meilensteine.find(y => y.pakete.some(p => p.id === w.id)), p = ms?.pakete.find(y => y.id === w.id);
     if (!p) return;
@@ -780,6 +631,7 @@ function pwFensterBauen() {
     felder = [[t("pjw_ziel"), m.ziel || g?.ziel || "–"], [t("pjw_fertig_wenn_k"), m.abnahme || g?.fertig_wenn || "–"],
       [t("pjw_themen"), (d.ms_themen?.[m.bogen] || g?.themen || []).map(n =>`${kennung("TH", n)} ${pwThemaName(d, n)}`).join(" · ") || "–"],
       [t("pjw_pakete_k"), pakete.length ? t("pjw_u_offen_fertig", { o: offen, f: fertig }) : "–"], [t("pjw_status"), pwMsStand(m)]];
+    if (["geplant", "aktiv"].includes(m.status)) parkKnopf = pwMsVerwerfen(m);   /* A2941: vorher an der Zeile in Schritt 3 und 4 */
     bespr = bspFeld("M", m.bogen);                                       /* A2937: Besprechen unten */
   }
   else if (w.art === "lauf") {                                           /* A2078: Modell, Dauer, Kosten nur hier */
@@ -863,10 +715,10 @@ async function sichtProjektweg() {
   if (!zustand.start) await kopfAktualisieren().catch(() => {});                 /* A2389: Abschluss zeigt die Abnahme aus den Startdaten */
   const startNr = pwStartNr(d);
   if (!Array.isArray(zustand.pwAuf) || zustand.pwAufFuer !== projekt) {                /* B28 (e), A2513 (2): offen ist, was auf dich wartet */
-    zustand.pwAuf = [startNr]; zustand.pwAufFuer = projekt; zustand.pwUms = null; zustand.pwGesucht = null; }
+    zustand.pwAuf = [startNr]; zustand.pwAufFuer = projekt; zustand.fuAuf = []; zustand.pwGesucht = null; }
   if (zustand.pwSicht != null && zustand.pwSicht !== zustand.pwSichtAlt) zustand.pwAuf = [zustand.pwSicht];   /* Sprung (Fragen, Zahl am Menü, alte Adresse): genau dieser Schritt ist offen */
   zustand.pwSichtAlt = zustand.pwSicht;
-  const stand = JSON.stringify([d, zustand.start?.pw_dich || {}, zustand.pwAuf, zustand.pwMs, zustand.pwUms, zustand.pwGesucht,
+  const stand = JSON.stringify([d, zustand.start?.pw_dich || {}, zustand.pwAuf, zustand.pwMs, zustand.fuAuf, zustand.pwGesucht,
     zustand.pwFassung, zustand.pwLaufZu, zustand.pwVerlaufAlle, sprache, darfFreigeben()]);   /* A2224: andere Rolle online → neu zeichnen */
   if (stand === pwStand && document.querySelector("#inhalt .pjw-seite")) { pwNachsehen(d); return; }
   pwStand = stand;

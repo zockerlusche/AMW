@@ -1638,6 +1638,16 @@ def daten_lauf_ausgabe(con, pid, q):
     return betrieb.ausgabe(con, pid, lid)
 
 
+def daten_arbeitsgaenge(con, pid, bogen):
+    """A2941 (TH200 G9): die Arbeitsgänge eines laufenden Meilensteins – erst beim Aufklappen in Schritt 4."""
+    from . import schritt_fein_umsetzung
+    try:
+        bid = int(bogen)
+    except (TypeError, ValueError):
+        raise LookupError(bogen) from None
+    return schritt_fein_umsetzung.arbeitsgaenge(con, pid, bid)
+
+
 def daten_projektweg(con, pid):
     """A2033: die Seite „Projektweg“ – Leiste, Ansicht je Schritt, Verlauf, Fortschritt der Planer (projektweg_seite.daten)."""
     from . import projektweg_seite
@@ -2146,6 +2156,7 @@ def baue_handler(port, token, netz=None):
                     "/api/begleiter": lambda c, p: __import__("amw.onboarding_agent", fromlist=["begleiter"]).begleiter(c, p),   # A2408
                     "/api/testlauf": lambda c, p: _testlauf(c, p),                                   # A2385: Test-% live
                     "/api/gesamtsicht": lambda c, p: daten_gesamtsicht(c, p),
+                    "/api/projektweg/arbeitsgaenge": lambda c, p: daten_arbeitsgaenge(c, p, q.get("bogen", ["0"])[0]),   # A2941 (G9)
                     "/api/projektweg": lambda c, p: {k: v for k, v in stand.lesen(c, p, "projektweg").items() if k != "_stand"},   # A2155: ohne
                     # _stand – die Seite vergleicht die ganze Antwort und zeichnet nur bei Änderung neu (A2060, kein Flackern)
                     "/api/agent/ende-stand": lambda c, p: daten_ende_stand(c, p),

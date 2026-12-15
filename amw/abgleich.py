@@ -519,6 +519,11 @@ def ansichten(con, pid, speicher=None, fehler=None):
         x = _sicher(fehler, weg, workbench.daten_aufgabe, con, pid, aid)
         if x is not None:
             a[weg] = x
+    for (bid,) in con.execute("SELECT id FROM bogen WHERE projekt_id = ? AND status = 'aktiv'", (pid,)).fetchall():
+        weg = f"/api/projektweg/arbeitsgaenge?bogen={bid}"   # A2941 (TH200 G9): Schritt 4 lädt sie erst beim Aufklappen
+        x = _sicher(fehler, weg, workbench.daten_arbeitsgaenge, con, pid, bid)
+        if x is not None:
+            a[weg] = x
     a.update(_sicher(fehler, "dokumente", dokument_ansichten, con, pid) or {})
     return a
 
