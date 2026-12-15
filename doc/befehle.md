@@ -50,7 +50,7 @@ Gemeinsam für alle: `--von <Name>` (wer handelt; sonst `AMW_AGENT`), `--projekt
 | [`rueckblick`](#rueckblick) | Rückblick je Meilenstein: amw rueckblick <bogen> [--gut … --schlecht … --massnahme … --gelernt …] ¦ --uebernehmen <nr> --als aufgabe¦beschluss |
 | [`verlauf`](#verlauf) | was passiert ist: amw verlauf [--stunden 24] [--agent CC1] [--art erledigt --art pruefung] [--zusammenfassung] |
 | [`plan`](#plan) | pruefen (Lücken mit Bedeutung und Abhilfe) ¦ akzeptieren <schlüssel> --grund … ¦ wieder <schlüssel> ¦ prognose (P50/P85 je Schritt und Meilenstein) ¦ status (Ampel je Dimension) |
-| [`test`](#test) | kurz [--zweig X ¦ --dateien a b …] [--basis main] [--aufgabe N] [--ergebnis datei]: Kurztest dieser Änderung – die AMW wählt die Testmodule aus den geänderten Dateien (Karte + Immer-Tests) und reiht amw.testlauf --kurz über die Schlange ein (schwer); im Projekt AMW Pflicht-Lauf jeder Prüfbitte |
+| [`test`](#test) | kurz [--zweig X ¦ --dateien a b …] [--basis main] [--aufgabe N] [--ergebnis datei]: Kurztest dieser Änderung – die AMW wählt die Testmodule aus den geänderten Dateien (Karte + Immer-Tests) und reiht amw.testlauf --kurz über die Schlange ein (schwer); freiwillig beim Bauen – zur Prüfbitte startet die AMW den Kurztest selbst, wenn auf genau dem Stand noch keiner grün ist |
 | [`lauf`](#lauf) | Rechen-Läufe: start [--warten] prüft Halt, Bildschirm, Speicher je Lauf, zwei Spuren (Grafikkarte/Bildschirm: einer zur Zeit; schwere ohne Fenster: parallel bis cpu_laeufe, je Agent einer), Warteschlange · warte <nr> blockiert, bis er dran ist · zeige <nr> mit Wartegrund · ausfuehren --beschreibung … [--schirm] [--ergebnis datei] -- <befehl …> (einreihen, warten, starten, rc durchreichen, Ende melden; bei Bildschirm zu den eigenen Befehl beenden) |
 | [`benutzer`](#benutzer) | Benutzer der Online-Seite (nur der Mensch): neu NAME --rolle … [--projekte A,B] ¦ liste ¦ aendern NAME ¦ sperren NAME ¦ entsperren NAME |
 | [`rechner`](#rechner) | Der Rechner auf einen Blick: Arbeitsspeicher, was außerhalb der Warteschlange Speicher belegt, freier Platz je Laufwerk, Aufräumvorschläge für alte Sicherungen (nur Anzeige) |
@@ -1565,7 +1565,7 @@ options:
   --rot L<nr>           bitte: roter Lauf auf dem Test-Commit oder Basis-Stand
                         (Test zuerst; nicht bei nur Doku/Texten)
   --gruen L<nr>         bitte: grüner Lauf auf genau --sha (den Kurztest
-                        findet die AMW selbst)
+                        findet oder startet die AMW selbst)
   --von VON
   --projekt PROJEKT
 ```
