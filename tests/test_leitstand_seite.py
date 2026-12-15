@@ -26,7 +26,7 @@ import time
 import unittest
 from unittest import mock
 
-from amw import db, einstellungen, kern, leitstand_amw
+from amw import db, einstellungen, kern, leitstand_amw, themen, verknuepfung
 from tests import test_a2214_jetzt_seite as jetzt_seite   # A2442: Modul, nicht die Klasse – sonst läuft Jetzt hier noch einmal
 from tests.rundgang import Rundgang
 from tests.test_leitstand_amw_karte import buendel, ereignis
@@ -50,11 +50,12 @@ class Daten(Grund):
         m = self.meilenstein("Laden")
         nr = self.con.execute("SELECT nr FROM bogen WHERE id = ?", (m,)).fetchone()[0]
         a, b = self.paket("Mit Thema", bogen=m), self.paket("Ohne Thema", bogen=m)
-        ereignis(self.con, self.pid, "aufgabe_thema", aufgabe=a, thema=5, an=True)
+        th = themen.neu(self.con, self.pid, "TL", "Anmelden")
+        verknuepfung.arbeitsgang_verknuepfen(self.con, a, th, "TL")   # A3013: das Thema des Arbeitsgangs steht in aufgabe_thema
         bz = leitstand_amw._Bezug(self.con, self.pid)
-        self.assertEqual(bz(a), f"M{nr} › TH5 › A{a}")
+        self.assertEqual(bz(a), f"M{nr} › TH{th} › A{a}")
         self.assertEqual(bz(b), f"M{nr} › – › A{b}")                                   # A2385 (W2563): immer dreistellig, ersetzt F5436
-        self.assertEqual(bz(thema=5), f"M{nr} › TH5 › –")
+        self.assertEqual(bz(thema=th), f"M{nr} › TH{th} › –")
         self.assertEqual(bz(thema=9), "– › TH9 › –")
         self.assertEqual(bz(), "")
 

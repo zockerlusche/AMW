@@ -25,7 +25,7 @@ import json
 import time
 import unittest
 
-from amw import db, kern, leitstand_amw, workbench
+from amw import db, kern, leitstand_amw, themen, verknuepfung, workbench
 from tests.rundgang import Rundgang
 from tests.test_leitstand_amw_karte import ereignis
 from tests.test_leitstand_daten import Grund
@@ -65,12 +65,13 @@ class Daten(Grund):
         m = self.meilenstein("Laden")
         nr = self.con.execute("SELECT nr FROM bogen WHERE id = ?", (m,)).fetchone()[0]
         a, b, c = self.paket("Mit Thema", bogen=m), self.paket("Ohne Thema", bogen=m), self.paket("Ohne alles")
-        ereignis(self.con, self.pid, "aufgabe_thema", aufgabe=a, thema=5, an=True)
+        th = themen.neu(self.con, self.pid, "TL", "Anmelden")
+        verknuepfung.arbeitsgang_verknuepfen(self.con, a, th, "TL")   # A3013: das Thema des Arbeitsgangs steht in aufgabe_thema
         bz = leitstand_amw._Bezug(self.con, self.pid)
-        self.assertEqual(bz(a), f"M{nr} › TH5 › A{a}")
+        self.assertEqual(bz(a), f"M{nr} › TH{th} › A{a}")
         self.assertEqual(bz(b), f"M{nr} › – › A{b}")
         self.assertEqual(bz(c), f"– › – › A{c}")
-        self.assertEqual(bz(thema=5), f"M{nr} › TH5 › –")
+        self.assertEqual(bz(thema=th), f"M{nr} › TH{th} › –")
         self.assertEqual(bz(), "")                                                      # ohne Bezug bleibt es leer
 
     def test_5_amw_laeufe_im_team(self):
