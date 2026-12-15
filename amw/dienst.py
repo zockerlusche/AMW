@@ -557,6 +557,15 @@ class Dienst:
                              d["grund"][:80])
         except Exception as e:
             log.warning("Meilenstein-Status: %s: %s", type(e).__name__, e)
+        try:                                                                 # A3049 (TH200 D): Thema durch Beschluss veraltet →
+            from . import thema_veraltet                                     # eine Aufgabe an den Pfleger (A3048)
+            for p in self.con.execute("SELECT id FROM projekt").fetchall():
+                aus = thema_veraltet.runde(self.con, p["id"])
+                for was, liste in (("angelegt", aus["neu"]), ("erledigt", aus["erledigt"])):
+                    for tid, aid in liste:
+                        log.info("Thema veraltet: Projekt %s TH%s – Aufgabe A%s %s", p["id"], tid, aid, was)
+        except Exception as e:
+            log.warning("Thema veraltet: %s: %s", type(e).__name__, e)
         try:                                                                 # A2419: Grob-Planer nach Konzept-Abschluss nachholen
             for z in grobplan_nachholen(self.con):
                 log.info("Grobplanung: %s", z)
