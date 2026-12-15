@@ -75,6 +75,8 @@ PLATZ_GEWOEHNLICH = {
 AUSNAHMEN = {
     ("de", "pm_entwurf_nichts"): "„nichts zu bauen“ ist der Name des Vermerks an einem Thema, kein Satz über einen leeren Zustand",
     ("en", "pm_entwurf_nichts"): "„nothing to build“ ist der Name des Vermerks an einem Thema, kein Satz über einen leeren Zustand",
+    ("de", "fu_nichts"): "TH200 F verlangt in Schritt 3 diesen Satz wörtlich (Lead A3040)",
+    ("en", "fu_nichts"): "TH200 F verlangt in Schritt 3 diesen Satz wörtlich (Lead A3040)",
     ("de", "pv_zugang_f"): "Ergebnis eines Tests, den du selbst anstößt: nennt, woran die Verbindung scheitert",
     ("en", "pv_zugang_f"): "Ergebnis eines Tests, den du selbst anstößt: nennt, woran die Verbindung scheitert",
     ("de", "pv_adresse_f"): "Ergebnis eines Tests, den du selbst anstößt: nennt, woran die Prüfung der Seite scheitert",
