@@ -22,7 +22,21 @@ from tests.test_a2459_testbestand import LANGSAM
 from tests.test_pruefbitte_kurztest import Kurztest
 from tests.test_testlauf import GRUEN, LaufGrund
 
+WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FUELLER = LANGSAM + "# " + "x" * 4000 + "\n"           # groß: geschätzt länger als das direkte Modul – ohne A3017 lief es zuerst
+
+
+class Auswahl(unittest.TestCase):
+    def test_direkt_ist_was_die_aenderung_waehlt_nicht_immer(self):
+        """TL #50077 (C): direkt = übergreifende, geänderte/neue Testmodule, direkte Tests, Funktions-Treffer; IMMER ist Füller,
+        läuft aber unabhängig vom Budget immer mit."""
+        direkt, fueller, weg = testlauf.kurz_teile(["README.md"], WURZEL, dauern={}, budget_s=1, prozesse=1)
+        self.assertIn("test_hilfesaetze_kurz", direkt)
+        self.assertIn("test_sperrliste", direkt)                                         # Wächter und übergreifend: gewählt
+        for n in ("test_platz", "test_ohne_fenster", "test_zeilenenden"):
+            self.assertIn(n, fueller)
+            self.assertNotIn(n, direkt + weg)
+        self.assertIn("test_platz", testlauf.kurz_teile(["tests/test_platz.py"], WURZEL, dauern={}, budget_s=1)[0])   # geändert: gewählt
 
 
 class Zeitgrenze(LaufGrund):
@@ -51,6 +65,25 @@ class Zeitgrenze(LaufGrund):
         self.assertIn(f"!! {testlauf.ZEITGRENZE_DIREKT}: 1 – test_direkt_lang", aus)
         self.assertEqual(aus.splitlines()[-1], "FAILED (nicht gelaufen=1)")
         self.assertIn("Ran 3 tests", aus)
+
+    def immer_und_uebergreifend(self, langsam):
+        """Echte Auswahl (kurz_teile) für eine Änderung an README.md: test_platz (IMMER) und test_hilfesaetze_kurz (übergreifend)."""
+        for name in ("test_platz", "test_hilfesaetze_kurz"):
+            self.datei(f"{name}.py", LANGSAM if name == langsam else GRUEN)
+        with mock.patch.object(testlauf, "kurz_budget_s", return_value=testlauf.KURZ_RESERVE_S + 6):
+            return self.lauf(2, kurz_dateien=["README.md"])
+
+    def test_immer_modul_offen_ist_gruen_mit_zeitgrenze_zeile(self):
+        """TL #50077 (C, L9727): IMMER-Module laufen immer mit, offen zählen sie wie ein Füller."""
+        rc, aus = self.immer_und_uebergreifend("test_platz")
+        self.assertEqual(rc, 0, aus)
+        self.assertRegex(aus, r"!! Zeitgrenze .* erreicht – 1 Module nicht gelaufen, erst im Nachtlauf: test_platz")
+        self.assertNotIn(testlauf.ZEITGRENZE_DIREKT, aus)
+
+    def test_uebergreifendes_modul_offen_ist_nicht_gruen(self):
+        rc, aus = self.immer_und_uebergreifend("test_hilfesaetze_kurz")
+        self.assertEqual(rc, testlauf.RC_OFFEN, aus)
+        self.assertIn(f"!! {testlauf.ZEITGRENZE_DIREKT}: 1 – test_hilfesaetze_kurz", aus)
 
     def test_ausgabe_ganz_auch_in_der_datei(self):
         self.datei("test_direkt.py", GRUEN)
