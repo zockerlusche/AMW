@@ -45,10 +45,14 @@ class UrteilSeite(Rundgang):
 
     def test_meilenstein_themen_und_verweise(self):
         self.oeffnen("planung", f"document.querySelector('#bogen-{self.b} .mk-details')", reiter="zeitleiste")
-        self.tab.js(f"document.querySelector('#bogen-{self.b} .mk-details').open = true")
-        text = self.tab.js(f"document.querySelector('#bogen-{self.b} .mk-details').innerText")
+        d = f"document.querySelector('#bogen-{self.b} .mk-details')"
+        # A3010 (L9401, L9491): erst lesen, wenn der Inhalt steht – ein stilles Neuzeichnen ersetzt das Element (wieder zu, nur „Details“).
+        # Darum öffnet die Bedingung es jedes Mal neu, muss eine Weile am Stück gelten, und Öffnen + Lesen geschehen in einem Schritt.
+        self.stabil(f"({d}.open = true) && {d}.querySelector('.mk-themen') && {d}.innerText.includes('→ TH{self.tid} Marktlage')")
+        text, themen_text = self.tab.js(f"(() => {{ const e = {d}; e.open = true;"
+                                        f" return [e.innerText, e.querySelector('.mk-themen').innerText]; }})()")
         self.assertIn(f"→ TH{self.tid} Marktlage · freigegeben · Fassung 1", text)
-        self.assertIn(f"TH{self.tid} Marktlage", self.tab.js(f"document.querySelector('#bogen-{self.b} .mk-themen').innerText"))
+        self.assertIn(f"TH{self.tid} Marktlage", themen_text)
         self.assertNotIn("Anforderungen", text)                         # neue Meilensteine: keine Spezifikation
 
     def test_rundgang(self):

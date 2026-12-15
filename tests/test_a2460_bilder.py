@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from amw import db, work_aufraeumen
+from amw import db, stand, work_aufraeumen
 from tests.rundgang import Rundgang
 
 ZEILE = "bt-aufraeumen-stand"
@@ -24,11 +24,16 @@ class Bilder(Rundgang):
         u = mock.patch.dict(os.environ, {"LOCALAPPDATA": lokal})
         u.start()
         self.addCleanup(u.stop)
+        stand.leeren()                                                   # A3010 (L9342, L9491): kein gemerkter Betrieb-Stand der
+        self.addCleanup(stand.leeren)                                    # Klasse davor (gleiche Projekt-Nr. in jedem Test)
         if self.FREI:
             work_aufraeumen.freigeben("Entwickler")
             m = work_aufraeumen._merk_lesen()
             m["letzte"] = {"zeit_utc": db.jetzt(), "anzahl": 42, "bytes": 3 * 2 ** 30}
             work_aufraeumen._merk_schreiben(m)
+        else:                                                            # eigener, leerer Merk-Stand – unabhängig von der Reihenfolge
+            work_aufraeumen._merk_schreiben({})
+            self.assertEqual(work_aufraeumen.stand(), {"frei": False, "zeit_utc": None, "anzahl": 0, "bytes": 0})
 
     def test_betrieb_zeigt_die_letzte_runde(self):
         self.ueberall("betrieb", ort="a2460-betrieb-aufgeraeumt", tun="zumBetrieb('rechner'); " + SCROLLEN % f"document.getElementById('{ZEILE}')",
