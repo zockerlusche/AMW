@@ -4,12 +4,15 @@ schloss nur offene Abhängigkeiten aus. Soll: ein startklares p-Paket mit offene
 hat noch keinen eigenen Lauf, auf den es warten könnte) ist kein Kandidat; ist der Grund erledigt, ist es wieder dabei."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import unittest
+from typing import Any
 
 from amw import db, kern, waechter, wartegrund
 from tests import test_waechter
 
 
 class Grund(unittest.TestCase):
+    con: Any
+    pid: int
     setUp = test_waechter.Waechter.setUp                 # Datenbank, Projekt, Lead TL, ein Platz – ohne die Tests von test_waechter
     paket = test_waechter.Waechter.paket
 
