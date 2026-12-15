@@ -3,8 +3,8 @@
 Drei Zonen von oben nach unten, je Zone Zeilen, je Zeile Chips (ein Chip = ein Paket):
 - gelaufen: die letzten Versionen des Projekts (release, art 'version'), eine Zeile je Version, älteste zuerst. Ein Paket, das der
   Fehlerweg zurückgenommen hat (plan_ereignis „fehlerweg“, A2463), trägt „zurueck“ mit dem Grund.
-- läuft: was gerade gebaut, getestet, durchgesehen oder ausgeliefert wird – mit Stufe (TH188: programmiert → Kurztest → Durchsicht
-  → live). Eine Zeile; die Reihenfolge ist fest.
+- läuft: was gerade gebaut, getestet, durchgesehen oder ausgeliefert wird – mit Zustand und Grund wie in Umsetzung und Leitstand
+  (A3030: zustand.zustand über fein_umsetzung_daten.zustaende, keine eigene Abbildung). Eine Zeile; die Reihenfolge ist fest.
 - offen: die übrigen offenen Pakete aus zeitplan.berechnen, eine Zeile je geplanter Startminute (Pakete, die zusammen laufen), in der
   Reihenfolge ihres Starts.
 Dazu der Kopf: Agenten, Headless-Plätze, freie Kerne, Läufe anderer Projekte.
@@ -110,20 +110,11 @@ def gelaufen(con, pid, n=GELAUFEN):
     return aus
 
 
-def _stufen(con, ids):
-    """{Aufgabe: Stufe} für die Pakete auf dem Weg nach TH188: durchsicht (Prüfbitte offen), live (grün, noch nicht fertig),
-    kurztest (Kurztest-Lauf angemeldet oder läuft), sonst programmiert. Nur die jüngste Prüfung je Paket zählt."""
-    ids = sorted(set(ids))
-    if not ids:
-        return {}
-    marke = ",".join("?" * len(ids))
-    pr = {}
-    for r in con.execute(f"SELECT aufgabe_id, ergebnis FROM pruefung WHERE aufgabe_id IN ({marke}) ORDER BY id", ids):
-        pr[r["aufgabe_id"]] = r["ergebnis"]
-    test = {r[0] for r in con.execute(f"SELECT DISTINCT aufgabe_id FROM lauf WHERE aufgabe_id IN ({marke})"
-                                      " AND status IN ('angemeldet', 'laeuft') AND beschreibung LIKE 'Kurztest%'", ids)}
-    return {i: "durchsicht" if pr.get(i) == "offen" else "live" if pr.get(i) == "gruen" else "kurztest" if i in test else "programmiert"
-            for i in ids}
+def _zustaende(con, pid, ids, a):
+    """A3030 (TH200 G4/L, KR28): {Aufgabe: {"zustand", "grund"}} für die Zone „läuft“ – dieselbe Abbildung wie Umsetzung und Leitstand
+    (fein_umsetzung_daten.zustaende → zustand.zustand), keine eigene Stufe mehr."""
+    from . import fein_umsetzung_daten
+    return fein_umsetzung_daten.zustaende(con, pid, [{"id": i, "status": a[i]["status"] if a.get(i) else None} for i in ids])
 
 
 def _auf_dem_weg(con, pid):
@@ -159,8 +150,9 @@ def ansicht(con, pid, jetzt=None):
     "konflikte": [{"aid", "code", "werte", "grund"}], "haltepunkte", "gelaufen_haltepunkte", "ordnung"} – siehe Modul-Text."""
     z = _zonen(con, pid, jetzt)
     plan, ordn, chip = z["plan"], z["ordnung"], z["chip"]
+    zst = _zustaende(con, pid, z["laeuft"], z["aufgaben"])            # A3030: Zustand und Grund wie in der Umsetzung
     return {"jetzt": plan["jetzt"], "kopf": _kopf(con, pid, plan), "gelaufen": gelaufen(con, pid),
-            "laeuft": [chip(i, stufe=z["stufe"].get(i, "programmiert")) for i in z["laeuft"]], "offen": z["offen"],
+            "laeuft": [{**chip(i), **zst[i]} for i in z["laeuft"]], "offen": z["offen"],
             "ohne_agentenarbeit": [chip(i) for i in z["ohne"]],
             "konflikte": [{"aid": x, "code": g[0], "werte": g[1], "grund": grund_text(g)} for x, gs in z["rest"].items() for g in gs],
             "haltepunkte": haltepunkte_der_ansicht(con, pid), "gelaufen_haltepunkte": gelaufene_haltepunkte(con, pid),
@@ -184,7 +176,6 @@ def _zonen(con, pid, jetzt=None):
     ids_l = [x["aid"] for x in laufend] + [i for i in weg if i not in {x["aid"] for x in laufend} and i not in ohne]
     offen = [x for x in plan["pakete"] if x["aid"] not in ids_l and x["aid"] not in ohne]
     a = _aufgaben(con, ids_l + [x["aid"] for x in offen] + ohne)
-    stufe = _stufen(con, ids_l)
     zeit = {x["aid"]: x for x in plan["pakete"]}
 
     def chip(aid, **mehr):
@@ -214,7 +205,7 @@ def _zonen(con, pid, jetzt=None):
     if ordn:
         zeilen = _mit_ordnung(con, pid, ordn, zeilen, chip)
     zeilen, rest = aufloesen(zeilen, plan.get("plaetze", 0))
-    return {"plan": plan, "laeuft": ids_l, "offen": zeilen, "ohne": ohne, "rest": rest, "ordnung": ordn, "chip": chip, "stufe": stufe}
+    return {"plan": plan, "laeuft": ids_l, "offen": zeilen, "ohne": ohne, "rest": rest, "ordnung": ordn, "chip": chip, "aufgaben": a}
 
 
 def _mit_ordnung(con, pid, ordn, zeilen, chip):

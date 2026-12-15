@@ -1,6 +1,6 @@
 /* A2564 (TH180 F4 Schnitt P1, Mockup D2813 – B2975): Menü „Ablauf“ – nur lesen. Leitstand-Stil, eine Spalte senkrecht, am Handy gleich.
    Kopf: Kapazität als Werte. Drei Zonen von oben: gelaufen (zugeklappt; eine Zeile je Version, zurückgenommene Pakete rot mit Grund) ·
-   läuft (Stufe nach TH188) · offen (eine Zeile je geplanter Startminute). Chips brechen um: Nummer, Kurztitel, Agent als Name und
+   läuft (Zustand wie in der Umsetzung, A3030) · offen (eine Zeile je geplanter Startminute). Chips brechen um: Nummer, Kurztitel, Agent als Name und
    Farbrand. Klick auf einen Chip → Seitenfenster wie im Leitstand (lsFenster). Daten: /api/ablauf (ablauf_api.ansicht).
    Regel 12: still im Takt (STILL_TAUSCHEN) – Knöpfe suchen Daten und Behälter beim Klick (zustand.ablauf, querySelector). */
 const ALF_FARBEN = 8;
@@ -13,9 +13,12 @@ function alfFarbe(k) {
 const alfUhr = iso => iso ? new Date(iso).toLocaleTimeString(gebiet(), { hour: "2-digit", minute: "2-digit" }) : "–";
 const alfWer = c => c.agent ? rufname(c.agent) : c.art === "headless" ? "Headless" : "–";
 const alfMs = c => c.meilenstein != null ? "M" + c.meilenstein : null;
+/* A3030 (TH200 G4/L): Zone „läuft“ – Zustand wie in Umsetzung und Leitstand (zustand.zustand, Texte fu_z_*), bei gesperrt und
+   nachbessern mit Grund (wie der Hinweis der Umsetzung) */
+const alfZustand = c => c.zustand ? t("fu_z_" + c.zustand) + (c.grund && (c.zustand === "gesperrt" || c.zustand === "nachbessern") ? ": " + c.grund : "") : "";
 function alfUnter(c, zone) {
   if (zone === "gelaufen") return c.zurueck ? "✗ " + t("alf_zurueck") : [alfMs(c), c.groesse].filter(Boolean).join(" · ");
-  if (zone === "laeuft") return t("alf_s_" + c.stufe);
+  if (zone === "laeuft") return alfZustand(c);
   if (zone === "ohne") return alfMs(c) || "";                                    /* A2960: ohne Agentenarbeit – keine Zeiten */
   if (c.zustand === "nicht_gestartet") return [alfMs(c), t("alf_nicht_gestartet")].filter(Boolean).join(" · ");   /* A2956: ohne Uhrzeit */
   if (c.wartet_auf) return t("lst_wartet_auf", { x: c.wartet_auf });
@@ -24,7 +27,7 @@ function alfUnter(c, zone) {
 function alfChip(c, zone, gruende, bewegt, hinweis) {
   const titel = c.zurueck ? `${t("alf_zurueck")}: ${c.zurueck}` : gruende ? gruende.map(g => "✗ " + alfGrundText(g)).join("\n")
     : bewegt ? "✓ " + t("alf_passt") : c.titel;
-  return el("button", { type: "button", class: `alf-chip ${zone}` + (c.zurueck ? " zurueck" : "") + (c.stufe ? " stufe-" + c.stufe : "")
+  return el("button", { type: "button", class: `alf-chip ${zone}` + (c.zurueck ? " zurueck" : "")
     + (c.zustand === "nicht_gestartet" ? " nicht-gestartet" : "")
     + (gruende ? " rot" : bewegt ? " gut" : ""), "data-aid": c.aid, "data-agent": c.agent || "", style: `--alf-ag:${alfFarbe(c.agent)}`, title: titel,
     onclick: () => { if (Date.now() - (zustand.alfNachZug || 0) > 400) alfFenster(c.aid); } },
@@ -141,7 +144,7 @@ function alfFinden(aid) {
 async function alfFenster(aid) {
   const [c, zone, v] = alfFinden(aid);
   const felder = [[t("alf_f_agent"), alfWer(c)], alfMs(c) ? [t("alf_f_meilenstein"), alfMs(c)] : null,
-    zone === "laeuft" ? [t("alf_f_stufe"), t("alf_s_" + c.stufe)] : null,
+    zone === "laeuft" ? [t("alf_f_zustand"), alfZustand(c)] : null,
     v ? [t("alf_f_live"), `${v.version} · ${zeit(v.zeit_utc)}`] : null,
     c.zurueck ? [t("alf_zurueck"), c.zurueck] : null,
     zone !== "gelaufen" && c.start_utc ? [t("alf_f_zeit"), c.wartet_auf ? t("lst_wartet_auf", { x: c.wartet_auf }) : `${alfUhr(c.start_utc)}–${alfUhr(c.ende_utc)}`] : null,
