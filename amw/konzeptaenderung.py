@@ -3,7 +3,7 @@
 Wird ein freigegebenes Thema geändert (neue Fassung nach einer Freigabe) oder kommt eins dazu (zum ersten Mal freigegeben),
 bestimmt die AMW über die Verknüpfungen, welche Meilensteine und Pakete es betrifft:
 
-- Thema → Paket: die geltenden Themen-Verweise der Aufgaben (themen.VERWEIS, A1915).
+- Thema → Paket: die Themen der Arbeitsgänge aus der Verknüpfung aufgabe_thema (themen.verweise_alle, A3013).
 - Paket → Meilenstein: aufgabe.bogen_id. Ein Meilenstein ist betroffen, wenn mindestens eins seiner Pakete auf das Thema
   verweist; betroffen sind genau diese Pakete. Verworfene Meilensteine und Pakete zählen nicht, Pakete ohne Meilenstein auch
   nicht (der Weg geht über den Meilenstein).
@@ -17,8 +17,6 @@ Die betroffenen Pakete teilt sie ein in
 Nur lesen: nichts wird gesetzt, angehalten oder gemeldet. Nicht betroffene Meilensteine bleiben unberührt – sie stehen
 nur als Nummern unter „unberuehrt“, damit die Anzeige zeigen kann, dass sie geprüft wurden.
 """
-import json
-
 GRUPPEN = ("stoppen", "zu_ende", "fertig")
 TEXT = {"stoppen": "nicht begonnen – stoppen", "zu_ende": "laufend – zu Ende bauen", "fertig": "fertig – Planer prüft, ob betroffen"}
 ART_TEXT = {"geaendert": "freigegebenes Thema geändert", "neu": "Thema neu dazugekommen"}
@@ -46,21 +44,6 @@ def einteilen(con, a):
     return "stoppen"
 
 
-def _verweise(con, pid):
-    """{Aufgabe: {Themen}} – die geltenden Themen-Verweise; der jüngste Eintrag je (Aufgabe, Thema) gilt."""
-    from . import themen
-    aus = {}
-    for aid, text in con.execute("SELECT aufgabe_id, text FROM plan_ereignis WHERE projekt_id = ? AND art = ? ORDER BY id",
-                                 (pid, themen.VERWEIS)):
-        try:
-            d = json.loads(text)
-        except (TypeError, ValueError):
-            continue
-        s = aus.setdefault(aid, set())
-        (s.add if d.get("an") else s.discard)(d.get("thema"))
-    return aus
-
-
 def _thema_ids(con, pid, themen_):
     from . import themen
     if isinstance(themen_, (int, str)):
@@ -76,10 +59,11 @@ def betroffene(con, pid, themen_):
     "unberuehrt": [Meilenstein-Nummern (id) ohne betroffenes Paket]}."""
     tids = _thema_ids(con, pid, themen_)
     gesucht = set(tids)
-    vw = _verweise(con, pid)
+    from . import themen
+    vw = themen.verweise_alle(con, pid)                    # A3013: aus aufgabe_thema
     je, pakete = {}, {}
     for aid in sorted(vw):
-        treffer = vw[aid] & gesucht
+        treffer = set(vw[aid]) & gesucht
         if not treffer:
             continue
         a = con.execute("SELECT * FROM aufgabe WHERE id = ? AND projekt_id = ?", (aid, pid)).fetchone()

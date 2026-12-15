@@ -170,8 +170,7 @@ class _Bezug:
         if self._ms is None:
             self._ms = {r[0]: r[1] for r in self.con.execute(
                 "SELECT a.id, b.nr FROM aufgabe a LEFT JOIN bogen b ON b.id = a.bogen_id WHERE a.projekt_id = ?", (self.pid,))}
-            self._th = einmal.einmal(self.con, ("verweise", self.pid), lambda: themen._verweise_aus(self.con.execute(
-                "SELECT aufgabe_id, text FROM plan_ereignis WHERE projekt_id = ? AND art = ? ORDER BY id", (self.pid, themen.VERWEIS))))
+            self._th = themen.verweise_alle(self.con, self.pid)   # A3013: aus aufgabe_thema
             je = {}
             for aid, ths in self._th.items():                # Meilenstein eines Themas über seine Pakete: der höchste (TL #38182)
                 if self._ms.get(aid) is not None:

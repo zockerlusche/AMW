@@ -59,14 +59,8 @@ def _bezug(con, pid):
     return leitstand_amw._Bezug(con, pid)
 
 
-def _themen_je_paket(con, pid):
-    from . import einmal, themen
-    return einmal.einmal(con, ("verweise", pid), lambda: themen._verweise_aus(con.execute(
-        "SELECT aufgabe_id, text FROM plan_ereignis WHERE projekt_id = ? AND art = ? ORDER BY id", (pid, themen.VERWEIS))))
-
-
 def _meilenstein(con, pid, b):
-    from . import parken
+    from . import parken, themen as themen_
     k = _leer("meilenstein", f"M{b['nr']}", b["titel"])
     pakete = con.execute("SELECT id, status, einstufung FROM aufgabe WHERE bogen_id = ? AND status != 'verworfen' ORDER BY id", (b["id"],)).fetchall()
     fertig = [p["id"] for p in pakete if p["status"] == "fertig"]
@@ -77,7 +71,7 @@ def _meilenstein(con, pid, b):
         k["fortsetzen"] = {"art": "bogen", "id": b["id"]}
     if b["ziel"]:
         k["felder"].append(["ziel", b["ziel"]])
-    je = _themen_je_paket(con, pid)
+    je = themen_.verweise_alle(con, pid)                   # A3013: aus aufgabe_thema
     themen = sorted({t for p in pakete for t in je.get(p["id"]) or []})
     k["listen"] = [[n, refs] for n, refs in (
         ("themen", [f"TH{t}" for t in themen]),
@@ -95,7 +89,7 @@ def _thema(con, pid, t):
     k["felder"] = [["stand", zust.get("status") or "arbeit"]] + ([["fassung", str(zust["freigegeben"])]] if zust.get("freigegeben") else [])
     if t["pfleger"]:
         k["felder"].append(["wer", t["pfleger"]])
-    je = _themen_je_paket(con, pid)
+    je = themen.verweise_alle(con, pid)                    # A3013: aus aufgabe_thema
     ids = sorted(a for a, ths in je.items() if t["id"] in ths)
     zeilen = con.execute(f"SELECT a.id, a.status, b.nr FROM aufgabe a LEFT JOIN bogen b ON b.id = a.bogen_id WHERE a.projekt_id = ?"
                          f" AND a.id IN ({','.join('?' * len(ids)) or 'NULL'})", (pid, *ids)).fetchall() if ids else []

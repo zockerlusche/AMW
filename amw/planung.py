@@ -592,6 +592,10 @@ def schritt_setzen(con, pid, von, aid=None, titel=None, nach=None, **werte):
                         (*satz.values(), db.jetzt(), aid))      # Spaltennamen nur aus FELDER
             if "bogen_id" in satz and satz["bogen_id"] != alt["bogen_id"]:   # Zuwachs je Meilenstein (A1739): wann hineingezogen
                 _log(con, pid, von, "aufgabe_bogen", f"{alt['bogen_id'] or '–'} → {satz['bogen_id']}", bogen_id=satz["bogen_id"], aufgabe_id=aid)
+                if alt["bogen_id"] is None:                  # A3013 (B4): mit dem Meilenstein wird der Verweis zur Verknüpfung
+                    from . import bezug_erben, themen
+                    for tid in themen.verweise_protokoll(con, pid, aid).get(aid, []):
+                        bezug_erben.arbeitsgang_eintragen(con, aid, tid, von)
     if nach:
         abhaengigkeit_setzen(con, pid, von, aid, nach)
     return aid

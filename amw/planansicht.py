@@ -405,19 +405,6 @@ def _aenderungen(con, pid):
 ANGEHALTEN = "paket_angehalten"           # {"aufgabe", "thema", "bogen"} – zur Nachvollziehbarkeit
 
 
-def _verweise_alle(con, pid):
-    """{Aufgabe: {Themen}} – die geltenden Themen-Verweise (A1915) in einem Durchgang."""
-    from . import themen
-    aus = {}
-    for r in con.execute("SELECT aufgabe_id, text FROM plan_ereignis WHERE projekt_id = ? AND art = ? ORDER BY id", (pid, themen.VERWEIS)):
-        try:
-            d = json.loads(r[1])
-        except ValueError:
-            continue
-        (aus.setdefault(r[0], set()).add if d.get("an") else aus.setdefault(r[0], set()).discard)(d.get("thema"))
-    return aus
-
-
 def _nicht_begonnen(a):
     return a["status"] not in ("laeuft", "fertig", "verworfen") and not a["begonnen_utc"]
 
@@ -436,7 +423,8 @@ def _angehalten(con, pid):
 def betroffen(con, pid, tid):
     """[{"bogen": {id, nr, titel, status}, "offen": [A…], "laeuft": [A…], "fertig": [A…]}] – Meilensteine, deren Pakete auf
     das Thema verweisen (geplante und laufende Meilensteine), mit ihren Paketen nach Stand."""
-    vw = _verweise_alle(con, pid)
+    from . import themen
+    vw = themen.verweise_alle(con, pid)                    # A3013: aus aufgabe_thema
     je = {}
     for aid, ts in vw.items():
         if tid not in ts:

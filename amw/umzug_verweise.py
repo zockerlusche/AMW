@@ -1,7 +1,7 @@
 """Umzug der Text-Verweise in die Verknüpfungen (A2928, TH200): einmalig, nur auf Kommando.
 
 Heute stehen die Themen eines Meilensteins als Text-Verweis „TH…“ in seinem Ziel oder Titel (so legt sie der Grobplan an,
-feinplanung.themen_der), die eines Arbeitsgangs als Verweis-Ereignisse (themen.verweise). Der Umzug überträgt sie in die
+feinplanung.themen_der), die eines Arbeitsgangs als Verweis-Ereignisse (themen.verweise_protokoll). Der Umzug überträgt sie in die
 Verknüpfungstabellen bogen_thema und aufgabe_thema (A2922, amw/verknuepfung.py) – dieses Modul legt kein Schema an.
 
 Ablauf von umziehen():
@@ -53,8 +53,9 @@ def plan(con, pid):
         if fehlt:
             aus["unklar"].append({"art": "meilenstein", "nr": b["id"], "titel": b["titel"], "status": b["status"], "themen": fehlt,
                                   "grund": "gibt_es_nicht", "anzeige": f"M{b['nr']}"})
+    protokoll = themen.verweise_protokoll(con, pid)          # A3013: verweise() liest jetzt die Verknüpfung – hier zählt das Protokoll
     for a in con.execute("SELECT id, titel, status, bogen_id FROM aufgabe WHERE projekt_id = ? ORDER BY id", (pid,)).fetchall():
-        tids = themen.verweise(con, pid, a["id"])
+        tids = protokoll.get(a["id"], [])
         if not tids:
             continue
         fehlt = [t for t in tids if t not in vorhanden]

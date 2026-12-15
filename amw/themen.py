@@ -940,20 +940,48 @@ def kontext_zeilen(con, pid, kennung):
 
 
 # --- Themen → Aufgaben (A1915, D1304 v12 §1.3/§6d): Änderungen wirken von oben nach unten, nur Betroffenes wird gemeldet ---------
-# Verweis einer Aufgabe auf Themen ohne Schemaänderung: je Setzen/Lösen ein Ereignis „aufgabe_thema“ (aufgabe_id, Text JSON
-# {"aufgabe", "thema", "an"}); der jüngste Eintrag je Thema gilt. Den Status einer Aufgabe ändert das nie.
+# Je Setzen/Lösen ein Ereignis „aufgabe_thema“ (aufgabe_id, Text JSON {"aufgabe", "thema", "an"}) als Protokoll; die Quelle ist seit
+# A3013 die Verknüpfung aufgabe_thema (verknuepfung, A3008 schreibt sie mit) – außer B4 (ohne Meilenstein). Den Status ändert das nie.
 VERWEIS = "aufgabe_thema"
 
 
 def verweise(con, pid, aid):
-    """Themen (Nummern), auf die die Aufgabe gerade verweist."""
-    from . import einmal
+    """Themen (Nummern), zu denen der Arbeitsgang gehört – A3013 (TH200 B3/E4): aus der Verknüpfung aufgabe_thema; die
+    Verweis-Ereignisse sind nur Protokoll. Ausnahme B4: ein Arbeitsgang ohne Meilenstein hat keine Zeile, für ihn gilt der Verweis."""
     if getattr(con, "merker", None) is None:
-        return _verweise_aus(con.execute("SELECT aufgabe_id, text FROM plan_ereignis WHERE projekt_id = ? AND art = ? AND aufgabe_id = ?"
-                                         " ORDER BY id", (pid, VERWEIS, aid))).get(aid, [])
-    # A2081: in einer Anfrage oder Runde alle Verweise des Projekts mit einer Abfrage
-    return list(einmal.einmal(con, ("verweise", pid), lambda: _verweise_aus(con.execute(
-        "SELECT aufgabe_id, text FROM plan_ereignis WHERE projekt_id = ? AND art = ? ORDER BY id", (pid, VERWEIS)))).get(aid, []))
+        return _verweise_alle(con, pid, aid).get(aid, [])
+    return list(verweise_alle(con, pid).get(aid, []))       # A2081: in einer Anfrage oder Runde alle des Projekts mit einem Abruf
+
+
+def verweise_alle(con, pid):
+    """A3013: {Arbeitsgang: [Themen]} des ganzen Projekts wie verweise() – die eine Stelle, an der Leser die Themen ihrer Pakete
+    holen (Karte, Leitstand, Planansicht, Konzeptänderung, Lücken). Nicht verändern: im Merker teilen sich alle denselben Wert."""
+    from . import einmal
+    return einmal.einmal(con, ("verweise", pid), lambda: _verweise_alle(con, pid))
+
+
+def _verweise_alle(con, pid, aid=None):
+    nur = "" if aid is None else " AND a.id = ?"
+    arg = (pid,) if aid is None else (pid, aid)
+    je = {}
+    for a, t in con.execute("SELECT v.aufgabe_id, v.thema_id FROM aufgabe_thema v JOIN aufgabe a ON a.id = v.aufgabe_id"
+                            " WHERE a.projekt_id = ?" + nur + " ORDER BY v.aufgabe_id, v.thema_id", arg):
+        je.setdefault(a, []).append(t)
+    # B4: ohne Meilenstein keine Zeile – dort bleibt der jüngste Verweis je Thema die Angabe, bis der Arbeitsgang einen Meilenstein hat
+    lose = {r[0] for r in con.execute("SELECT a.id FROM aufgabe a WHERE a.projekt_id = ? AND a.bogen_id IS NULL" + nur, arg)} - set(je)
+    if lose:
+        for a, ts in verweise_protokoll(con, pid, aid).items():
+            if a in lose and ts:
+                je[a] = ts
+    return je
+
+
+def verweise_protokoll(con, pid, aid=None):
+    """{Arbeitsgang: [Themen]} nach den Verweis-Ereignissen (der jüngste Eintrag je Thema gilt) – nur das Protokoll; gelesen nur für
+    B4 (oben) und vom einmaligen Umzug in die Verknüpfungen (umzug_verweise). Alle anderen lesen verweise()/verweise_alle()."""
+    return _verweise_aus(con.execute("SELECT aufgabe_id, text FROM plan_ereignis WHERE projekt_id = ? AND art = ?"
+                                     + ("" if aid is None else " AND aufgabe_id = ?") + " ORDER BY id",
+                                     (pid, VERWEIS) + (() if aid is None else (aid,))))
 
 
 def _verweise_aus(zeilen):
@@ -997,12 +1025,10 @@ def verweise_setzen(con, pid, von, aid, namen, entfernen=False):
 def aufgaben_zu(con, pid, tid, alle=False):
     """Offene Aufgaben (nicht fertig/verworfen), die gerade auf das Thema verweisen – mit alle=True auch fertige und verworfene
     (A1976: der Planer sieht, was zum Thema schon gebaut ist)."""
-    ids = [r[0] for r in con.execute("SELECT DISTINCT aufgabe_id FROM plan_ereignis WHERE projekt_id = ? AND art = ? AND text LIKE ?",
-                                     (pid, VERWEIS, f'%"thema": {int(tid)},%'))]
     aus = []
-    for aid in sorted(ids):
+    for aid in sorted(a for a, ts in verweise_alle(con, pid).items() if int(tid) in ts):   # A3013: aus aufgabe_thema (B4: Verweis)
         a = con.execute("SELECT * FROM aufgabe WHERE id = ? AND projekt_id = ?", (aid, pid)).fetchone()
-        if a and (alle or a["status"] not in ("fertig", "verworfen")) and tid in verweise(con, pid, aid):
+        if a and (alle or a["status"] not in ("fertig", "verworfen")):
             aus.append(a)
     return aus
 
@@ -1111,15 +1137,8 @@ def luecken(con, pid):
     themen_ = con.execute("SELECT * FROM thema WHERE projekt_id = ? ORDER BY name", (pid,)).fetchall()
     if not themen_:
         return {"thema_ohne_paket": [], "paket_ohne_thema": []}
-    import json
-    verweis = {}                                     # Aufgabe → Themen (der jüngste Eintrag je Paar gilt)
-    for r in con.execute("SELECT aufgabe_id, text FROM plan_ereignis WHERE projekt_id = ? AND art = ? ORDER BY id", (pid, VERWEIS)):
-        try:
-            d = json.loads(r[1])
-        except ValueError:
-            continue
-        (verweis.setdefault(r[0], set()).add if d.get("an") else verweis.setdefault(r[0], set()).discard)(d.get("thema"))
-    status = dict(con.execute("SELECT id, status FROM aufgabe WHERE projekt_id = ?", (pid,)).fetchall())
+    verweis = verweise_alle(con, pid)                # A3013: Aufgabe → Themen aus aufgabe_thema (B4: Verweis)
+    status =dict(con.execute("SELECT id, status FROM aufgabe WHERE projekt_id = ?", (pid,)).fetchall())
     verknuepft = {t for aid, ts in verweis.items() if status.get(aid) not in (None, "verworfen") for t in ts}
     nichts = nichts_vermerkt(con, pid)
     ohne = {d.get("aufgabe") for d in _json_zeilen(con, pid, OHNE_THEMA)}
