@@ -147,6 +147,10 @@ MASKE = (
          "name": {"de": "Live-Befehl", "en": "Release command"},
          "hilfe": {"de": "Optional: ein Befehl, der nach dem Tag live stellt (z. B. Seite hochladen). Leer: live heißt main mit Tag.",
                    "en": "Optional: a command that goes live after the tag (e.g. upload the site). Empty: live means main with a tag."}},
+        {"feld": "ansehen", "art": "text", "element": "feld", "pflicht": False, "max": 300,           # A3012 (TH200 H6)
+         "name": {"de": "Ansehen", "en": "View"},
+         "hilfe": {"de": "Optional: womit du den Live-Stand bei der Abnahme ansiehst – eine Adresse (https://…) oder ein Befehl, den die AMW im Projektordner startet (z. B. das Spiel). Leer: kein Knopf „Ansehen“.",
+                   "en": "Optional: how you view the live version at acceptance – an address (https://…) or a command AMW starts in the project folder (e.g. the game). Empty: no “View” button."}},
     )},
     {"schritt": "fehlerweg", "titel": {"de": "Nach dem Live", "en": "After release"}, "felder": (
         {"feld": "gesundheit_befehl", "art": "text", "element": "feld", "pflicht": False, "max": 300, "probe": True,   # Knopf „Probelauf“

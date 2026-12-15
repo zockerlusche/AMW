@@ -101,7 +101,8 @@ def _aufgabe(con, pid, nr):
 
 # --- A2466 (B2 Technik im Assistenten): Vorschlag aus dem Projektordner, einmal proben, der Mensch bestätigt -------------------
 # Felder des Onboardings, die beim Anlegen ins Projekt gehen – Live-Weg (TL #41210: die zwei Schalter plus live_befehl) und Fehlerweg
-ONBOARDING = ("buendel_ausliefern", "veroeffentlichen", "live_befehl", "gesundheit_befehl", "sofort_zurueck")
+ONBOARDING = ("buendel_ausliefern", "veroeffentlichen", "live_befehl", "gesundheit_befehl", "sofort_zurueck",
+              "ansehen")                                 # A3012 (TH200 H6): womit der Mensch den Live-Stand ansieht
 PYTHON = "python"                                        # „python …“ im Vorschlag – beim Probelauf dieser Aufruf
 PROBE_S = 120
 

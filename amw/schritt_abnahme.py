@@ -26,12 +26,29 @@ nachbessern(con, pid, von, bid, punkte): „Nachbessern …“ (H9, H10) – der
 (punkte: [{"aid": A oder None für „Sonst“, "text", "dokumente": [D…]}]; die Dateien hat die Seite vorher über den vorhandenen
 Hochlade-Weg als Dokumente am Paket abgelegt). Die AMW ordnet nichts selbst ein (A16): Auftrag an den Lead mit den Punkten und
 D-Nummern; er ordnet mit `amw abnahme einordnen` ein (abnahme_ruecksprung.einordnen). Ereignis abnahme_nachbessern am Meilenstein.
-zurueckrollen(con, pid, von, bid, grund): „Zurückrollen …“ (H8, H11 ganz weg) – nur der Mensch, Grund Pflicht: einordnen(ganz_weg)."""
+zurueckrollen(con, pid, von, bid, grund): „Zurückrollen …“ (H8, H11 ganz weg) – nur der Mensch, Grund Pflicht: einordnen(ganz_weg).
+
+A3012 (TH200 H6) „Ansehen“: Einstellung ansehen je Projekt (kern.FEHLERWEG_EINSTELLUNGEN, Lead oder Mensch, Onboarding-Schritt Live,
+Einstellungen › Projekt). ansehen(con, pid): None (leer – kein Knopf, auch beim Projekt AMW: keine Sonderregel, B3091) |
+{"art": "adresse", "wert"} (http/https: die Seite öffnet sie, auch online) | {"art": "befehl"} (der Befehl bleibt am PC);
+ansehen_starten(con, pid, von): startet den Befehl losgelöst im Projektordner, ohne zu warten – nur der Mensch."""
 import json
+import os
+import subprocess
 
 from . import db, kern
 
 KNOEPFE = ("abnehmen", "nachbessern", "zurueckrollen")
+LOSGELOEST = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+
+
+def _starten(befehl, ordner):
+    """Startet den Befehl des Projekts losgelöst (Spiel, App) – die AMW wartet nicht und beendet ihn nie (KR14: der Mensch schließt es)."""
+    return subprocess.Popen(befehl, cwd=ordner, shell=True, creationflags=LOSGELOEST, stdin=subprocess.DEVNULL,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).pid
+
+
+STARTER = _starten
 NACHBESSERN = "abnahme_nachbessern"
 VERLAUF_ARTEN = ("meilenstein_frei", "bogen_abnahme_zurueck", "abnahme_ruecksprung", NACHBESSERN)
 
@@ -116,9 +133,37 @@ def archiv(con, pid):
     return aus
 
 
+def _ansehen_wert(con, pid):
+    r = con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (pid,)).fetchone()
+    return str(json.loads((r[0] if r else None) or "{}").get("ansehen") or "").strip()
+
+
+def ansehen(con, pid):
+    """Siehe Kopf."""
+    v = _ansehen_wert(con, pid)
+    if not v:
+        return None
+    return {"art": "adresse", "wert": v} if v.lower().startswith(("http://", "https://")) else {"art": "befehl"}
+
+
+def ansehen_starten(con, pid, von):
+    """Siehe Kopf. Rückgabe: Text."""
+    from . import rechte
+    if not rechte.ist_mensch(von):
+        raise kern.AmwFehler("„Ansehen“ startet nur der Mensch (Workbench am PC)")
+    a = ansehen(con, pid)
+    if not a or a["art"] != "befehl":
+        raise kern.AmwFehler("Kein Befehl zum Ansehen eingestellt (Einstellungen › Projekt › Ansehen)")
+    ordner = kern.projekt_ordner(con, pid)
+    if not ordner or not os.path.isdir(ordner):
+        raise kern.AmwFehler("Ansehen: der Projektordner fehlt (Einstellungen › Projekt)")
+    STARTER(_ansehen_wert(con, pid), ordner)
+    return "Gestartet – im eigenen Fenster"
+
+
 def daten(con, pid):
     a, k = archiv(con, pid), karten(con, pid)
-    return {"karten": k, "archiv": a, "n": len(a),
+    return {"karten": k, "archiv": a, "n": len(a), "ansehen": ansehen(con, pid),   # A3012
             "fenster": {str(x["bogen"]): fenster(con, pid, x["bogen"], anleitung=False) for x in [*k, *a]}}
 
 

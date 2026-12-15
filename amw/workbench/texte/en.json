@@ -3940,5 +3940,12 @@
   "sa_nb_h_online": "Write for each point what isn't right. The lead sorts it in and asks under “Questions” if anything is unclear. Pictures and files of your own only work on the PC.",
   "sa_nb_leer": "Write what isn't right for at least one point.",
   "sa_nb_ok": "Sent to the lead – they sort it in.",
-  "sa_nb_laeuft": "Fixes: {an} is sorting them in … ({n})"
+  "sa_nb_laeuft": "Fixes: {an} is sorting them in … ({n})",
+  "sa_ansehen": "View",
+  "sa_ansehen_ok": "Started – in its own window.",
+  "sa_ansehen_befehl_h": "Starts the live version here on the PC (Settings › Project › View)",
+  "e_ansehen": "View",
+  "e_ansehen_ph": "https://… or a command",
+  "e_ansehen_h": "How you view the live version at acceptance: the “View” button opens an address, or AMW starts a command in the project folder. Empty: no button.",
+  "e_ansehen_h_online": "How you view the live version at acceptance: online only an address (https://…) – enter a command on the PC. Empty: no button."
 }

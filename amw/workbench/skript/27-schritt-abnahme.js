@@ -5,7 +5,9 @@
    Knöpfe nur, wenn der Mensch dran ist (A13): „Meilenstein abnehmen (fertig)“ mit Rückfrage, „Nachbessern …“ und „Zurückrollen …“
    (H8). Kein „Trotzdem selbst entscheiden“ (H3), kein „Ansehen“ (H6: A3012).
    Darunter eingeklappt „Abgenommen (n)“: TH › M · Titel · wann · von bzw. „ohne Abnahme“ (I1, I2). Seitenfenster je Meilenstein: Ziel,
-   „Endet mit“, Prüfanleitung, Abnahme, Verlauf, Besprechen; „Abnahme zurücknehmen“ nur hier, unter ⋯ (H13). */
+   „Endet mit“, Prüfanleitung, Abnahme, Verlauf, Besprechen; „Abnahme zurücknehmen“ nur hier, unter ⋯ (H13).
+   A3012 (H6): „Ansehen“ neben den Knöpfen, wenn das Projekt es eingestellt hat – eine Adresse öffnet ein neues Fenster (auch online),
+   ein Befehl startet am PC im Projektordner (online kein Knopf). */
 const saDarf = () => !API || darfFreigeben();                             /* online nur System-Admins (A2224), wie die Freigaben */
 const saBezug = (themen, m) => [themen?.length ? kennung("TH", themen[0].id) + (themen.length > 1 ? ` +${themen.length - 1}` : "") : null, m].filter(Boolean).join(" › ");
 const saJaNein = x => x === true ? "✓" : x === false ? "✕" : x === "nicht_pruefbar" ? t("sa_nicht_pruefbar") : "–";
@@ -33,6 +35,13 @@ const saVorbehaltListe = x => { const v = saVorbehalte(x);
 const saAbnehmenFrage = (x, tun) => async () => { const v = saVorbehalte(x);
   if (await rueckfrage(t("pjw_abnehmen_frage", { m: pwM(x), x: x.titel }) + "\n" + t(x.veroeffentlichen ? "pjw_abnehmen_danach_ver" : "pjw_abnehmen_danach")
     + (v.length ? "\n\n" + v.map(z => "– " + z).join("\n") : ""), { ja: t("pjw_abnehmen") })) tun(); };
+function saAnsehen() {
+  const a = zustand.pwDaten?.abnahme_schritt?.ansehen;
+  if (!a || (a.art === "befehl" && API)) return null;
+  const tun = a.art === "adresse" ? () => window.open(a.wert, "_blank", "noopener")
+    : async () => { try { await schicken("/api/projektweg/ansehen", {}); toast(t("sa_ansehen_ok")); } catch (e) { toast(t("fehler", { x: e.message || e }), true); } };
+  return el("button", { class: "knopf sa-ansehen", type: "button", title: a.art === "adresse" ? a.wert : t("sa_ansehen_befehl_h"), onclick: tun }, t("sa_ansehen"));
+}
 function saKnoepfe(x, haupt) {
   if (!x.bei_dir) return null;                                            /* A13: wartet es auf den Lead, kein Knopf – nur der Satz */
   if (!saDarf()) return nurAdminOnline("div");
@@ -40,7 +49,7 @@ function saKnoepfe(x, haupt) {
   /* A2064/A2072: ohne Lead ist der Mensch auch für die Prüfung dran – sie nachholen bzw. nach einem Fehler neu (nur am PC) */
   const pruefen = !API && ["fehlt", "fehler"].includes(x.lage) && !x.pruefung_laeuft ? pwKnopf(t(x.pruefung ? "pjw_a_erneut" : "pjw_a_starten"),
     () => pwTun("/api/projektweg/pruefung-starten", { bogen: x.bogen }, t("pjw_ok_pruefung")), haupt) : null;
-  return pwHandlungen(pruefen,
+  return pwHandlungen(pruefen, saAnsehen(),
     k.includes("abnehmen") ? pwKnopf(t("pjw_abnehmen_m"), saAbnehmenFrage(x, () => pwTun("/api/meilenstein/freigeben", { bogen: x.bogen, art: "abschluss" }, t("pjw_ok_abgenommen"))), haupt) : null,
     k.includes("nachbessern") ? el("button", { class: "knopf sa-nachbessern", type: "button", onclick: () => saNachbessern(x) }, t("sa_nachbessern")) : null,
     k.includes("zurueckrollen") && !API ? el("button", { class: "knopf still sa-zurueckrollen", type: "button", onclick: () => saZurueckrollen(x) }, t("sa_zurueckrollen")) : null);
@@ -83,7 +92,8 @@ function pwAbnahmeFenster(d, w) {
   return pwSeitenfenster({ nr: saBezug(f.themen, pwM(f)), titel: f.titel,
     meta: f.themen.map(x => `${kennung("TH", x.id)} ${x.name}`).join(" · ") || null,
     knoepfe: k ? [k.bei_dir && k.knoepfe.includes("abnehmen") && saDarf() ? pwKnopf(t("pjw_abnehmen_m"),
-      saAbnehmenFrage(k, () => pwTun("/api/meilenstein/freigeben", { bogen: k.bogen, art: "abschluss" }, t("pjw_ok_abgenommen"))), true) : null] : [],
+      saAbnehmenFrage(k, () => pwTun("/api/meilenstein/freigeben", { bogen: k.bogen, art: "abschluss" }, t("pjw_ok_abgenommen"))), true) : null,
+      k.bei_dir && saDarf() ? saAnsehen() : null] : [],
     mehr: [zurueck],
     hinweis: k && !k.bei_dir && k.lage !== "abnehmbar" ? (k.lage === "haengt" ? t("pjw_l_haengt") : t("pjw_lw_" + k.lage, { x: pwPaketListe(k) })) : null,
     inhalt: [wert(t("pjw_ziel"), f.ziel), wert(t("sa_endet_mit"), f.endet_mit),

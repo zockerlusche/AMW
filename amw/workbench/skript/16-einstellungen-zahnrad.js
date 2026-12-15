@@ -90,6 +90,7 @@ async function sichtEinstellungen() {
   const pf = { takt_min: zahl(d.projekt.takt_min, 0, 1440), speicher_grenze_gb: zahl(d.projekt.speicher_grenze_gb, 1, 512, 0.5),
     stillstand_min: zahl(d.projekt.stillstand_min, 5, 1440), lauf_ohne_angabe_min: zahl(d.projekt.lauf_ohne_angabe_min, 5, 1440),
     entwickler_name: text(d.projekt.entwickler_name || ""),
+    ansehen: text(d.projekt.ansehen || ""),                                  /* A3012 (TH200 H6): Adresse oder Befehl*/
     dateien_online: el("select", {}, ["wunsch", "bilder", "alle"].map(w => el("option", { value: w }, t("e_dateien_" + w)))) };
   pf.dateien_online.value = d.projekt.dateien_online || "wunsch";
   /* A2184 (D2099, W2498): spec_*, pruefstufen und release_takt/-zeit stehen nicht mehr hier (gespeicherte Werte bleiben); dazu, was das
@@ -128,6 +129,7 @@ async function sichtEinstellungen() {
   const schwereBefehle = () => pf.schwere_befehle.value.split("\n").map(z => z.trim()).filter(Boolean).map(z => { const i = z.indexOf("=");
     return i < 0 ? { name: z, muster: "" } : { name: z.slice(0, i).trim(), muster: z.slice(i + 1).trim() }; });
   pf.entwickler_name.placeholder = t("e_entwickler_ph"); pf.entwickler_name.maxLength = 30;
+  pf.ansehen.placeholder = t("e_ansehen_ph"); pf.ansehen.maxLength = 300;
   const pname = el("select", { onchange: e => projektWechseln(e.target.value), disabled: API || projekte.length < 2 },
     (projekte.length ? projekte : [{ uid: "", name: d.projekt.name }]).map(p => el("option", { value: p.uid, ...(p.uid === projekt ? { selected: true } : {}) }, p.name)));
   pf.farbe = el("select", {}, Object.keys(FARBEN).map(f => el("option", { value: f }, t("farbe_" + f))));
@@ -169,7 +171,7 @@ async function sichtEinstellungen() {
      Kosten – dieselben Felder, derselbe Speicherweg „projekt“ (der Dienst übernimmt nur die genannten Werte) */
   const projektWerte = () => ({ takt_min: wert(pf.takt_min), speicher_grenze_gb: wert(pf.speicher_grenze_gb),
       stillstand_min: wert(pf.stillstand_min), lauf_ohne_angabe_min: wert(pf.lauf_ohne_angabe_min),
-      entwickler_name: pf.entwickler_name.value.trim(), dateien_online: pf.dateien_online.value, farbe: pf.farbe.value,
+      entwickler_name: pf.entwickler_name.value.trim(), ansehen: pf.ansehen.value.trim(), dateien_online: pf.dateien_online.value, farbe: pf.farbe.value,
       info_ablage_h: wert(pf.info_ablage_h), limit_halt: wert(pf.limit_halt), abnahme_kette: pf.abnahme_kette.value, merge_dienst: pf.merge_dienst.value,
       plan_automatik: pf.plan_automatik.value, neue_aufgaben: pf.neue_aufgaben.value, meilenstein_fertig: pf.meilenstein_fertig.value,
       ...Object.fromEntries(["verteilen", "veroeffentlichen", "buendel_ausliefern", "thema_freigabe", "grobplan_freigabe", "feinplan_freigabe", "abschluss_freigabe",
@@ -187,6 +189,7 @@ async function sichtEinstellungen() {
      [t("e_arbeitsordner"), parbeit, t("e_arbeitsordner_h")],
      [t("e_entwickler"), pf.entwickler_name, t("e_entwickler_h")], [t("e_farbe"), pf.farbe, t("e_farbe_h")],
      [t("e_dateien"), pf.dateien_online, t("e_dateien_h")],
+     [t("e_ansehen"), pf.ansehen, t(API ? "e_ansehen_h_online" : "e_ansehen_h")],                           /* A3012 */
      mitMeta("projekt", "takt_min", t("e_takt"), pf.takt_min, t("e_takt_h")), mitMeta("projekt", "speicher_grenze_gb", t("e_speicher"), pf.speicher_grenze_gb, t("e_speicher_h")),
      mitMeta("projekt", "stillstand_min", t("e_stillstand"), pf.stillstand_min, t("e_stillstand_h")), mitMeta("projekt", "lauf_ohne_angabe_min", t("e_lauf_ohne"), pf.lauf_ohne_angabe_min, t("e_lauf_ohne_h")),
      mitMeta("projekt", "ende_frist_min", t("e_ende_frist"), pf.ende_frist_min, t("e_ende_frist_h")),
@@ -199,7 +202,7 @@ async function sichtEinstellungen() {
      [t("e_eskalation"), pf.eskalation_min, t("e_eskalation_h")],
      [t("e_fragen_takt"), pf.fragen_takt_h, t("e_fragen_takt_h")], [t("e_fragen_frist"), pf.fragen_frist_h, t("e_fragen_frist_h")],
      ...(API || !d.mcp ? [] : [[t("e_mcp"), mcpFeld(d.mcp), t("e_mcp_h")]])],
-    "projekt", nur(["ordner", "platz_wurzel", "entwickler_name", "farbe", "dateien_online", "takt_min", "speicher_grenze_gb", "stillstand_min", "lauf_ohne_angabe_min",
+    "projekt", nur(["ordner", "platz_wurzel", "entwickler_name", "ansehen", "farbe", "dateien_online", "takt_min", "speicher_grenze_gb", "stillstand_min", "lauf_ohne_angabe_min",
                     "ende_frist_min", "info_ablage_h", "plan_automatik", "neue_aufgaben", "schwere_befehle", "verteilen", "ausfall_min", "ruhe_min",
                     "eskalation_min", "fragen_takt_h", "fragen_frist_h"]));
   const freigabenKarte = block([t("eg_freigaben"), " ", wirkt("projekt")], null,

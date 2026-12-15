@@ -391,6 +391,9 @@ def _ausfuehren(con, pid, weg, daten, kanal="seite", speicher=None):
             if was == "nachbessern":                  # A2942 (TH200 H9/H10): je Punkt, was nicht passt – Auftrag an den Lead, er ordnet ein
                 from . import schritt_abnahme
                 return schritt_abnahme.nachbessern(con, pid, kern.ENTWICKLER, int(daten.get("bogen") or 0), daten.get("punkte"))
+            if was == "ansehen":                      # A3012 (TH200 H6): den Befehl des Projekts losgelöst starten – nur am PC
+                from . import schritt_abnahme
+                return {"text": schritt_abnahme.ansehen_starten(con, pid, kern.ENTWICKLER)}
             if was == "zurueckrollen":                # A2942 (TH200 H8/H11 ganz weg): nur der Mensch am PC, mit Grund
                 from . import schritt_abnahme
                 return {"text": schritt_abnahme.zurueckrollen(con, pid, kern.ENTWICKLER, int(daten.get("bogen") or 0), daten.get("grund"))}
@@ -943,6 +946,10 @@ def einstellen(con, pid, teil, daten, kanal, speicher=None):
         if teil == "projekt":
             if kanal == "netz" and ({"ordner", "platz_wurzel"} & set(werte)):   # A2849: Ordner sind Pfade dieses PCs – nur am PC
                 raise Ungueltig("Projekt- und Arbeitsordner ändert der Mensch nur am PC")
+            a = str(werte.get("ansehen") or "").strip()                  # A3012: ein Befehl läuft später am PC – nur am PC eintragen
+            from . import schritt_abnahme                                # (die Seite schickt alle Felder: Unverändertes bleibt erlaubt)
+            if kanal == "netz" and a and a != schritt_abnahme._ansehen_wert(con, pid) and not a.lower().startswith(("http://", "https://")):
+                raise Ungueltig("Ansehen: online nur eine Adresse (https://…) – einen Befehl trägst du am PC ein")
             return {"projekt": kern.projekt_einstellen(con, pid, kern.ENTWICKLER, **werte)}
         if teil == "agent":
             return {"agent": kern.agent_einstellen(con, pid, kern.ENTWICKLER, daten.get("kennung"),

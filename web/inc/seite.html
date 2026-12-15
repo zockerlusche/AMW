@@ -3311,6 +3311,8 @@ const TEXTE = {
     sa_v_zurueckgenommen: "Abnahme zurückgenommen", sa_v_ruecksprung: "Rücksprung", sa_v_nachbessern: "Nachbessern", sa_art_fehler: "→ 3 Feinplanung", sa_art_anders_gewollt: "→ 1 Konzept", sa_art_falsch_geschnitten: "→ 2 Grobplanung",
     sa_art_ganz_weg: "ganz weg", sa_wo_mehr: "+{n} weitere", sa_sonst: "Sonst", sa_nb_ph: "Was passt nicht?", sa_nb_dateien: "Eigenes Bild oder eigene Datei", sa_nb_senden: "An den Lead senden",
     sa_nb_titel: "{m} „{x}“ nachbessern", sa_nb_h: "Schreib je Punkt, was nicht passt – gern mit eigenem Bildschirmfoto oder eigener Datei. Der Lead ordnet es ein und fragt bei Unklarem unter „Fragen“.", sa_nb_h_online: "Schreib je Punkt, was nicht passt. Der Lead ordnet es ein und fragt bei Unklarem unter „Fragen“. Eigene Bilder und Dateien gehen nur am PC.", sa_nb_leer: "Schreib bei mindestens einem Punkt, was nicht passt.", sa_nb_ok: "An den Lead gesendet – er ordnet ein.", sa_nb_laeuft: "Nachbessern: {an} ordnet ein … ({n})",
+    sa_ansehen: "Ansehen", sa_ansehen_ok: "Gestartet – im eigenen Fenster.", sa_ansehen_befehl_h: "Startet den Live-Stand hier am PC (Einstellungen › Projekt › Ansehen)", e_ansehen: "Ansehen", e_ansehen_ph: "https://… oder ein Befehl", e_ansehen_h: "Womit du den Live-Stand bei der Abnahme ansiehst: eine Adresse öffnet der Knopf „Ansehen“, einen Befehl startet die AMW im Projektordner. Leer: kein Knopf.",
+    e_ansehen_h_online: "Womit du den Live-Stand bei der Abnahme ansiehst: online nur eine Adresse (https://…) – einen Befehl trägst du am PC ein. Leer: kein Knopf.",
   },
   en: {
     marke: "Agent Management Workbench", suche: "Search everything", g_fuerdich: "Questions", g_arbeit: "Work", g_wissen: "Knowledge", g_betrieb: "Operations",
@@ -3970,6 +3972,8 @@ const TEXTE = {
     sa_v_zurueckgenommen: "acceptance withdrawn", sa_v_ruecksprung: "sent back", sa_v_nachbessern: "fixes requested", sa_art_fehler: "→ 3 Detailed planning", sa_art_anders_gewollt: "→ 1 Concept", sa_art_falsch_geschnitten: "→ 2 Rough planning",
     sa_art_ganz_weg: "removed entirely", sa_wo_mehr: "+{n} more", sa_sonst: "Other", sa_nb_ph: "What isn't right?", sa_nb_dateien: "Your own picture or file", sa_nb_senden: "Send to the lead",
     sa_nb_titel: "{m} “{x}”: request fixes", sa_nb_h: "Write for each point what isn't right – a screenshot or file of your own helps. The lead sorts it in and asks under “Questions” if anything is unclear.", sa_nb_h_online: "Write for each point what isn't right. The lead sorts it in and asks under “Questions” if anything is unclear. Pictures and files of your own only work on the PC.", sa_nb_leer: "Write what isn't right for at least one point.", sa_nb_ok: "Sent to the lead – they sort it in.", sa_nb_laeuft: "Fixes: {an} is sorting them in … ({n})",
+    sa_ansehen: "View", sa_ansehen_ok: "Started – in its own window.", sa_ansehen_befehl_h: "Starts the live version here on the PC (Settings › Project › View)", e_ansehen: "View", e_ansehen_ph: "https://… or a command", e_ansehen_h: "How you view the live version at acceptance: the “View” button opens an address, or AMW starts a command in the project folder. Empty: no button.",
+    e_ansehen_h_online: "How you view the live version at acceptance: online only an address (https://…) – enter a command on the PC. Empty: no button.",
   },
 };
 let sprache = "de", spracheGewaehlt = false;      /* gewählt = im Browser gemerkt oder per Adresse – dann gilt die Vorgabe der Installation nicht */
@@ -9838,6 +9842,7 @@ async function sichtEinstellungen() {
   const pf = { takt_min: zahl(d.projekt.takt_min, 0, 1440), speicher_grenze_gb: zahl(d.projekt.speicher_grenze_gb, 1, 512, 0.5),
     stillstand_min: zahl(d.projekt.stillstand_min, 5, 1440), lauf_ohne_angabe_min: zahl(d.projekt.lauf_ohne_angabe_min, 5, 1440),
     entwickler_name: text(d.projekt.entwickler_name || ""),
+    ansehen: text(d.projekt.ansehen || ""),                                  /* A3012 (TH200 H6): Adresse oder Befehl*/
     dateien_online: el("select", {}, ["wunsch", "bilder", "alle"].map(w => el("option", { value: w }, t("e_dateien_" + w)))) };
   pf.dateien_online.value = d.projekt.dateien_online || "wunsch";
   /* A2184 (D2099, W2498): spec_*, pruefstufen und release_takt/-zeit stehen nicht mehr hier (gespeicherte Werte bleiben); dazu, was das
@@ -9876,6 +9881,7 @@ async function sichtEinstellungen() {
   const schwereBefehle = () => pf.schwere_befehle.value.split("\n").map(z => z.trim()).filter(Boolean).map(z => { const i = z.indexOf("=");
     return i < 0 ? { name: z, muster: "" } : { name: z.slice(0, i).trim(), muster: z.slice(i + 1).trim() }; });
   pf.entwickler_name.placeholder = t("e_entwickler_ph"); pf.entwickler_name.maxLength = 30;
+  pf.ansehen.placeholder = t("e_ansehen_ph"); pf.ansehen.maxLength = 300;
   const pname = el("select", { onchange: e => projektWechseln(e.target.value), disabled: API || projekte.length < 2 },
     (projekte.length ? projekte : [{ uid: "", name: d.projekt.name }]).map(p => el("option", { value: p.uid, ...(p.uid === projekt ? { selected: true } : {}) }, p.name)));
   pf.farbe = el("select", {}, Object.keys(FARBEN).map(f => el("option", { value: f }, t("farbe_" + f))));
@@ -9917,7 +9923,7 @@ async function sichtEinstellungen() {
      Kosten – dieselben Felder, derselbe Speicherweg „projekt“ (der Dienst übernimmt nur die genannten Werte) */
   const projektWerte = () => ({ takt_min: wert(pf.takt_min), speicher_grenze_gb: wert(pf.speicher_grenze_gb),
       stillstand_min: wert(pf.stillstand_min), lauf_ohne_angabe_min: wert(pf.lauf_ohne_angabe_min),
-      entwickler_name: pf.entwickler_name.value.trim(), dateien_online: pf.dateien_online.value, farbe: pf.farbe.value,
+      entwickler_name: pf.entwickler_name.value.trim(), ansehen: pf.ansehen.value.trim(), dateien_online: pf.dateien_online.value, farbe: pf.farbe.value,
       info_ablage_h: wert(pf.info_ablage_h), limit_halt: wert(pf.limit_halt), abnahme_kette: pf.abnahme_kette.value, merge_dienst: pf.merge_dienst.value,
       plan_automatik: pf.plan_automatik.value, neue_aufgaben: pf.neue_aufgaben.value, meilenstein_fertig: pf.meilenstein_fertig.value,
       ...Object.fromEntries(["verteilen", "veroeffentlichen", "buendel_ausliefern", "thema_freigabe", "grobplan_freigabe", "feinplan_freigabe", "abschluss_freigabe",
@@ -9935,6 +9941,7 @@ async function sichtEinstellungen() {
      [t("e_arbeitsordner"), parbeit, t("e_arbeitsordner_h")],
      [t("e_entwickler"), pf.entwickler_name, t("e_entwickler_h")], [t("e_farbe"), pf.farbe, t("e_farbe_h")],
      [t("e_dateien"), pf.dateien_online, t("e_dateien_h")],
+     [t("e_ansehen"), pf.ansehen, t(API ? "e_ansehen_h_online" : "e_ansehen_h")],                           /* A3012 */
      mitMeta("projekt", "takt_min", t("e_takt"), pf.takt_min, t("e_takt_h")), mitMeta("projekt", "speicher_grenze_gb", t("e_speicher"), pf.speicher_grenze_gb, t("e_speicher_h")),
      mitMeta("projekt", "stillstand_min", t("e_stillstand"), pf.stillstand_min, t("e_stillstand_h")), mitMeta("projekt", "lauf_ohne_angabe_min", t("e_lauf_ohne"), pf.lauf_ohne_angabe_min, t("e_lauf_ohne_h")),
      mitMeta("projekt", "ende_frist_min", t("e_ende_frist"), pf.ende_frist_min, t("e_ende_frist_h")),
@@ -9947,7 +9954,7 @@ async function sichtEinstellungen() {
      [t("e_eskalation"), pf.eskalation_min, t("e_eskalation_h")],
      [t("e_fragen_takt"), pf.fragen_takt_h, t("e_fragen_takt_h")], [t("e_fragen_frist"), pf.fragen_frist_h, t("e_fragen_frist_h")],
      ...(API || !d.mcp ? [] : [[t("e_mcp"), mcpFeld(d.mcp), t("e_mcp_h")]])],
-    "projekt", nur(["ordner", "platz_wurzel", "entwickler_name", "farbe", "dateien_online", "takt_min", "speicher_grenze_gb", "stillstand_min", "lauf_ohne_angabe_min",
+    "projekt", nur(["ordner", "platz_wurzel", "entwickler_name", "ansehen", "farbe", "dateien_online", "takt_min", "speicher_grenze_gb", "stillstand_min", "lauf_ohne_angabe_min",
                     "ende_frist_min", "info_ablage_h", "plan_automatik", "neue_aufgaben", "schwere_befehle", "verteilen", "ausfall_min", "ruhe_min",
                     "eskalation_min", "fragen_takt_h", "fragen_frist_h"]));
   const freigabenKarte = block([t("eg_freigaben"), " ", wirkt("projekt")], null,
@@ -12621,7 +12628,9 @@ document.addEventListener("keydown", e => {                               /* Zei
    Knöpfe nur, wenn der Mensch dran ist (A13): „Meilenstein abnehmen (fertig)“ mit Rückfrage, „Nachbessern …“ und „Zurückrollen …“
    (H8). Kein „Trotzdem selbst entscheiden“ (H3), kein „Ansehen“ (H6: A3012).
    Darunter eingeklappt „Abgenommen (n)“: TH › M · Titel · wann · von bzw. „ohne Abnahme“ (I1, I2). Seitenfenster je Meilenstein: Ziel,
-   „Endet mit“, Prüfanleitung, Abnahme, Verlauf, Besprechen; „Abnahme zurücknehmen“ nur hier, unter ⋯ (H13). */
+   „Endet mit“, Prüfanleitung, Abnahme, Verlauf, Besprechen; „Abnahme zurücknehmen“ nur hier, unter ⋯ (H13).
+   A3012 (H6): „Ansehen“ neben den Knöpfen, wenn das Projekt es eingestellt hat – eine Adresse öffnet ein neues Fenster (auch online),
+   ein Befehl startet am PC im Projektordner (online kein Knopf). */
 const saDarf = () => !API || darfFreigeben();                             /* online nur System-Admins (A2224), wie die Freigaben */
 const saBezug = (themen, m) => [themen?.length ? kennung("TH", themen[0].id) + (themen.length > 1 ? ` +${themen.length - 1}` : "") : null, m].filter(Boolean).join(" › ");
 const saJaNein = x => x === true ? "✓" : x === false ? "✕" : x === "nicht_pruefbar" ? t("sa_nicht_pruefbar") : "–";
@@ -12649,6 +12658,13 @@ const saVorbehaltListe = x => { const v = saVorbehalte(x);
 const saAbnehmenFrage = (x, tun) => async () => { const v = saVorbehalte(x);
   if (await rueckfrage(t("pjw_abnehmen_frage", { m: pwM(x), x: x.titel }) + "\n" + t(x.veroeffentlichen ? "pjw_abnehmen_danach_ver" : "pjw_abnehmen_danach")
     + (v.length ? "\n\n" + v.map(z => "– " + z).join("\n") : ""), { ja: t("pjw_abnehmen") })) tun(); };
+function saAnsehen() {
+  const a = zustand.pwDaten?.abnahme_schritt?.ansehen;
+  if (!a || (a.art === "befehl" && API)) return null;
+  const tun = a.art === "adresse" ? () => window.open(a.wert, "_blank", "noopener")
+    : async () => { try { await schicken("/api/projektweg/ansehen", {}); toast(t("sa_ansehen_ok")); } catch (e) { toast(t("fehler", { x: e.message || e }), true); } };
+  return el("button", { class: "knopf sa-ansehen", type: "button", title: a.art === "adresse" ? a.wert : t("sa_ansehen_befehl_h"), onclick: tun }, t("sa_ansehen"));
+}
 function saKnoepfe(x, haupt) {
   if (!x.bei_dir) return null;                                            /* A13: wartet es auf den Lead, kein Knopf – nur der Satz */
   if (!saDarf()) return nurAdminOnline("div");
@@ -12656,7 +12672,7 @@ function saKnoepfe(x, haupt) {
   /* A2064/A2072: ohne Lead ist der Mensch auch für die Prüfung dran – sie nachholen bzw. nach einem Fehler neu (nur am PC) */
   const pruefen = !API && ["fehlt", "fehler"].includes(x.lage) && !x.pruefung_laeuft ? pwKnopf(t(x.pruefung ? "pjw_a_erneut" : "pjw_a_starten"),
     () => pwTun("/api/projektweg/pruefung-starten", { bogen: x.bogen }, t("pjw_ok_pruefung")), haupt) : null;
-  return pwHandlungen(pruefen,
+  return pwHandlungen(pruefen, saAnsehen(),
     k.includes("abnehmen") ? pwKnopf(t("pjw_abnehmen_m"), saAbnehmenFrage(x, () => pwTun("/api/meilenstein/freigeben", { bogen: x.bogen, art: "abschluss" }, t("pjw_ok_abgenommen"))), haupt) : null,
     k.includes("nachbessern") ? el("button", { class: "knopf sa-nachbessern", type: "button", onclick: () => saNachbessern(x) }, t("sa_nachbessern")) : null,
     k.includes("zurueckrollen") && !API ? el("button", { class: "knopf still sa-zurueckrollen", type: "button", onclick: () => saZurueckrollen(x) }, t("sa_zurueckrollen")) : null);
@@ -12699,7 +12715,8 @@ function pwAbnahmeFenster(d, w) {
   return pwSeitenfenster({ nr: saBezug(f.themen, pwM(f)), titel: f.titel,
     meta: f.themen.map(x => `${kennung("TH", x.id)} ${x.name}`).join(" · ") || null,
     knoepfe: k ? [k.bei_dir && k.knoepfe.includes("abnehmen") && saDarf() ? pwKnopf(t("pjw_abnehmen_m"),
-      saAbnehmenFrage(k, () => pwTun("/api/meilenstein/freigeben", { bogen: k.bogen, art: "abschluss" }, t("pjw_ok_abgenommen"))), true) : null] : [],
+      saAbnehmenFrage(k, () => pwTun("/api/meilenstein/freigeben", { bogen: k.bogen, art: "abschluss" }, t("pjw_ok_abgenommen"))), true) : null,
+      k.bei_dir && saDarf() ? saAnsehen() : null] : [],
     mehr: [zurueck],
     hinweis: k && !k.bei_dir && k.lage !== "abnehmbar" ? (k.lage === "haengt" ? t("pjw_l_haengt") : t("pjw_lw_" + k.lage, { x: pwPaketListe(k) })) : null,
     inhalt: [wert(t("pjw_ziel"), f.ziel), wert(t("sa_endet_mit"), f.endet_mit),

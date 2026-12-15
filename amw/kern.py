@@ -310,7 +310,8 @@ def neue_projekt_einstellungen():
 # NUR_MENSCH_WAHL, LEAD_ODER_MENSCH_WAHL, LEAD_GRUND: rechte.py (A2300)
 BUENDEL_EINSTELLUNGEN = ("version_datei", "changelog_datei", "buendel_schritt", "gesamtlauf_befehl")   # A1876 (D1306 F2)
 # A2463 (B3011): Fehlerweg je Projekt – Befehle, die die AMW im Projektordner ausführt (setzt der Lead oder der Mensch)
-FEHLERWEG_EINSTELLUNGEN = ("kurztest_befehl", "gesundheit_befehl", "live_befehl")   # A2466: live_befehl (TL #41210)
+# A3012 (TH200 H6): ansehen – Adresse (http/https) oder Befehl im Projektordner, mit dem der Mensch den Live-Stand ansieht
+FEHLERWEG_EINSTELLUNGEN = ("kurztest_befehl", "gesundheit_befehl", "live_befehl", "ansehen")   # A2466: live_befehl (TL #41210)
 VERSION_FRIST_TAGE = 14            # so lange darf Fertiges ohne Version liegen, bevor der Plan-Check warnt (Projekt: version_frist_tage)
 VERSION_FORM = re.compile(r"(\d+)\.(\d+)\.(\d+)(?:[-+][0-9A-Za-z.-]+)?")
 
@@ -703,6 +704,8 @@ def projekt_einstellen(con, pid, von, **werte):
                     if os.path.isabs(v) or ".." in v.replace("\\", "/").split("/"):
                         raise AmwFehler(f"{k}: ein Pfad im Projekt, z. B. amw/__init__.py (ohne Laufwerk, ohne ..)")
                     v = v.replace("\\", "/")
+                if k == "ansehen" and len(v) > 300:          # A3012: wie die Felder des Onboardings
+                    raise AmwFehler("ansehen: höchstens 300 Zeichen – eine Adresse oder ein Befehl")
                 if v and k == "buendel_schritt" and v.startswith("{"):
                     try:
                         s = json.loads(v)
