@@ -22,7 +22,7 @@ class NacharbeitGrund(Grund):
             self.assertIn(f"ergab: Vorbehalte des Prüfers – {paket}: {V}.", texte[0])
 
     def test_langer_vorbehalt_gekuerzt(self):
-        lang = "Ein sehr langer Vorbehalt " + "x" * 300
+        lang = "Ein sehr langer Vorbehalt " + "x" * 124          # 150 Zeichen: unter VORBEHALT_ZEICHEN (160), über VORBEHALT_KURZ
         e = self.pruefen({"text": lang, "nacharbeit": "N1"}, nacharbeit=[self.p("N1", "Zweiten Anbieter zeigen")])
         text = self.post("TL")[0]
         self.assertIn(f"{e['angelegt']['N1']}: {lang[:abschluss.VORBEHALT_KURZ - 1]}…", text)
