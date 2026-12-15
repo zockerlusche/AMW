@@ -138,11 +138,11 @@ function lsAmwSatz(z) {
   return t("amw_s_" + k, w);
 }
 const lsUhrSek = iso => new Date(iso).toLocaleTimeString(gebiet(), { hour: "2-digit", minute: "2-digit", second: "2-digit" });   /* A2381: Schritte mit Sekunden */
-/* A2516: Stufen-Chip je Paket (paketstufe) – programmiert → testet → Durchsicht → live ✓ / zurückgerollt (rot, Grund im Tooltip).
-   Farbe nur bei live und zurückgerollt (TH156 Regel 5), sonst ruhig. */
-function lsStufeChip(st) {
-  if (!st) return null;
-  return el("span", { class: "ls-stufe " + st.stufe, title: st.grund || "", "data-stufe": st.stufe }, t("lst_stufe_" + st.stufe));
+/* A3027 (TH200 G4/L): Zustands-Chip je Paket wie in der Umsetzung (zustand.zustand, Texte fu_z_*) – Grund im Tooltip bei gesperrt und
+   nachbessern. Farbe nur bei live (grün) und gesperrt/nachbessern (Bernstein), sonst ruhig (TH156 Regel 5). */
+function lsZustandChip(z) {
+  if (!z) return null;
+  return el("span", { class: "ls-zustand " + z.zustand, title: z.grund || "", "data-zustand": z.zustand }, t("fu_z_" + z.zustand));
 }
 /* A2385 (W2563): läuft ein Gesamtlauf, fragt die Seite alle 10 s nur /api/testlauf und tauscht die Kette (kein Neubau, keine
    Ladeanzeige); A2389: bei offenem Maschinenraum alle 3 s, dort mit den Testzeilen des Laufs (Punkt 9) */
@@ -421,7 +421,7 @@ function lsTeamZeilen(x) {
   const ag = a => { const st = lsTeamStatus(a, x), p = st.paket ? P[st.paket] : null;
     const neben = [st.neben, a.zustand === "aktiv" && a.kontext_prozent != null ? t("lt_gedaechtnis", { n: Math.round(a.kontext_prozent) }) : null].filter(Boolean).join(" · ");
     const r = zeile(a.kennung, rufname(a.kennung), st, p ? p.bezug || st.paket : st.paket, p?.titel || neben, "", () => agentDialog(a.kennung));
-    const chip = lsStufeChip(p?.stufe);                                          /* A2516: Stufe des Pakets neben dem Status */
+    const chip = lsZustandChip(p?.zustand);                                      /* A3027: Zustand des Pakets neben dem Status */
     /* A2707 (Marcel 19:44): EIN Status – sagt der Text dasselbe wie der Chip (programmiert, Testlauf läuft), steht nur der Chip; DE = EN */
     const gleich = [t("lt_s_programmiert"), t("lt_s_testlauf"), t("lt_s_wartet_test")].includes(st.s);
     if (chip) { if (gleich) r.querySelector(".st").replaceChildren(chip); else r.querySelector(".st").append(" ", chip); }
@@ -499,19 +499,19 @@ function lsPakete(l, wartend) {
   if (!l) return el("section", { class: "karte ls-pakete platz" });
   const a = l.amw, P = a?.team?.pakete || {};
   /* A2433 Punkt 3 (B2992, D2931): Agent vor Nummer und Titel – der Satz für Menschen wie bisher (B2954), einzeilig mit „…“; rechts der
-     Stand in Klartext. Zuerst die Test-Schlange, danach die übrigen; A2516: rechts der Stufen-Chip statt „Test als n.“. */
+     Stand in Klartext. Zuerst die Test-Schlange, danach die übrigen; rechts der Zustands-Chip (A3027) statt „Test als n.“. */
   const alle = (l.als_naechstes || []).flatMap(g => g.pakete), je = new Map(alle.map(p => [p.nummer, p]));
   const test = lsTestSchlange(a, wartend).map(x => ({ ...(je.get(x.nummer) || { nummer: x.nummer, titel: P[x.nummer]?.titel }), wer: je.get(x.nummer)?.wer || x.agent }));
   const zeile = (p, rechts) => el("div", { class: "ls-pk", "data-nr": p.nummer },
     el("div", { class: "ls-pk-z", title: p.titel || "" }, el("span", { class: "wer" }, p.wer || "–"), el("span", { class: "ref" }, p.nummer), " ",
       ...lsPaketSatz(p.nummer, p.titel, a, 90)),
     el("span", { class: "r" }, rechts));
-  const stufe = p => lsStufeChip(P[p.nummer]?.stufe);                          /* A2516: kein „Test als n.“ – die Stufe */
-  /* A2707 Punkt 2: jedes Paket mit Stufe steht hier vom Start bis „live ✓“ (und bis zum nächsten Takt mit Tat) */
-  const imLauf = Object.entries(P).filter(([k, v]) => v?.stufe && !test.some(x => x.nummer === k))
+  const stufe = p => lsZustandChip(P[p.nummer]?.zustand);                      /* kein „Test als n.“ – der Zustand (A3027) */
+  /* A2707 Punkt 2: jedes Paket mit Zustand steht hier vom Start bis „live“ (und bis zum nächsten Takt mit Tat) */
+  const imLauf = Object.entries(P).filter(([k, v]) => v?.zustand && !test.some(x => x.nummer === k))
     .map(([k, v]) => ({ ...(je.get(k) || { nummer: k, titel: v.titel }), wer: je.get(k)?.wer || "–" }));
   const gezeigt = k => test.some(x => x.nummer === k) || imLauf.some(x => x.nummer === k);
-  const naechst = [...test.map(p => zeile(p, stufe(p) || lsStufeChip({ stufe: "testet" }))), ...imLauf.map(p => zeile(p, stufe(p))),
+  const naechst = [...test.map(p => zeile(p, stufe(p) || lsZustandChip({ zustand: "testet" }))), ...imLauf.map(p => zeile(p, stufe(p))),
     ...alle.filter(p => !gezeigt(p.nummer)).slice(0, 5).map(p => zeile(p, stufe(p) || lsPaketZustand(p, a)))];
   const fertig = l.heute?.fertig || [];                                        /* A2522: nicht mehr aus zuletzt (Pause/Wartung verdrängten Pakete) */
   return el("section", { class: "karte ls-pakete" }, el("span", { class: "ls-lbl" }, t("lp_titel")),

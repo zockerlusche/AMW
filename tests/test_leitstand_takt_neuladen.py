@@ -45,7 +45,7 @@ class Daten(Grund):
         ereignis(self.con, self.pid, "nachgeweckt", zeit=vor(12), nr="1")
         ereignis(self.con, self.pid, "auto_fertig", aufgabe=a, zeit=vor(10))
         p = leitstand_amw.karte(self.con, self.pid)["team"]["pakete"]
-        self.assertEqual((p.get(f"A{a}") or {}).get("stufe", {}).get("stufe"), "live", p)
+        self.assertEqual((p.get(f"A{a}") or {}).get("zustand", {}).get("zustand"), "live", p)
         ereignis(self.con, self.pid, "limit_halt", zeit=vor(-60))                       # ein späterer Takt mit Tat
         p = leitstand_amw.karte(self.con, self.pid)["team"]["pakete"]
         self.assertNotIn(f"A{a}", p)
@@ -124,8 +124,8 @@ class Seite(Rundgang):
         self.groesse("pc")
         self.oeffnen("start", FERTIG)
         n = self.tab.js("const l = { amw: { ...zustand.lsAmw.a, team: { ...(zustand.lsAmw.a.team || {}), pakete: {"
-                        " A901: { titel: 'Hilfesätze kurz', stufe: { stufe: 'live' } }, A902: { titel: 'Takt', stufe: { stufe: 'durchsicht' } } } } } };"
-                        " const k = lsPakete(l, []); [...k.querySelectorAll('.ls-pk')].map(p => p.dataset.nr + ':' + (p.querySelector('.ls-stufe')?.dataset.stufe || ''))")
+                        " A901: { titel: 'Hilfesätze kurz', zustand: { zustand: 'live' } }, A902: { titel: 'Takt', zustand: { zustand: 'durchsicht' } } } } } };"
+                        " const k = lsPakete(l, []); [...k.querySelectorAll('.ls-pk')].map(p => p.dataset.nr + ':' + (p.querySelector('.ls-zustand')?.dataset.zustand || ''))")
         self.assertIn("A901:live", n)
         self.assertIn("A902:durchsicht", n)
 
@@ -133,10 +133,10 @@ class Seite(Rundgang):
         self.groesse("pc")
         self.oeffnen("start", FERTIG)
         js = ("(sp => { sprache = sp; const x = (ag, laeufe, st) => lsTeamZeilen({ agenten: [{ kennung: 'CC1', ...ag }], team: { laeufe,"
-              " pakete: { A12: { status: 'laeuft', titel: 'Takt', stufe: { stufe: st } } } }, plaetze: [] })[0][1][0].querySelector('.st');"
+              " pakete: { A12: { status: 'laeuft', titel: 'Takt', zustand: { zustand: st } } } }, plaetze: [] })[0][1][0].querySelector('.st');"
               " const a = x({ zustand: 'aktiv', taetigkeit: 'L9 Tests' }, [{ id: 9, status: 'laeuft', aufgabe: 12, agent: 'CC1' }], 'testet');"
               " const b = x({ zustand: 'aktiv', gerade_aufgabe: 12, ereignis: 'arbeitet' }, [], 'programmiert');"
-              " return [a, b].map(s => [s.textContent.trim(), s.querySelector('.ls-stufe')?.textContent || null]); })('%s')")
+              " return [a, b].map(s => [s.textContent.trim(), s.querySelector('.ls-zustand')?.textContent || null]); })('%s')")
         for sp in ("de", "en"):
             z = self.tab.js(js % sp)
             self.assertTrue(all(c and t == c for t, c in z), (sp, z))                  # nur der Chip, nie Text und Chip

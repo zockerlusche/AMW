@@ -94,13 +94,17 @@ class LeitstandWieUmsetzung(fud_test.Grund):
             db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc="2999-01-01T00:00:00Z", von="AMW", art="fehlerweg",
                          text=json.dumps({"zurueck": [a], "grund": "Gesamtlauf rot"}))
         self.gleich(a, zs.NACHBESSERN)
-        self.assertEqual(self.zustand_leitstand(a)["grund"], "Gesamtlauf rot")
+        z = self.zustand_leitstand(a)
+        assert z is not None
+        self.assertEqual(z["grund"], "Gesamtlauf rot")
 
     def test_gesperrt(self):
         a = self.ag("gesperrt", self.bogen("läuft", 1, status="aktiv"), status="laeuft")
         self.sperre(a, "F12")
         self.gleich(a, zs.GESPERRT)
-        self.assertEqual(self.zustand_leitstand(a)["grund"], "wartet auf F12")
+        z = self.zustand_leitstand(a)
+        assert z is not None
+        self.assertEqual(z["grund"], "wartet auf F12")
 
     def test_wartend_ohne_spur_ohne_chip(self):
         """A2516 Regel 8 bleibt (Lead #50129): ein wartendes Paket ohne Prüfung, Lauf, Live oder Rücknahme bekommt keinen Chip."""

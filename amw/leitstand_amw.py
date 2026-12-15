@@ -18,7 +18,7 @@ karte(con, pid) liefert, was die Karte zeigt, ohne eigenen Abruf der Seite (Schl
 - saetze (A2374): je Paket der Satz für den Menschen (hinweis), für „Als Nächstes“ und „Heute fertig“.
 - nacht (A2516, TH188 Abschnitt 8): der letzte Nacht-Volltest als eine Zeile – {"zustand": gruen|zurueck|suche|gemeldet, "text"
   (nachtzeile, deutsch), "pakete", "zeit", "lauf", "module"} oder None ohne Ergebnis. Der Herzschlag zeigt kein „Bündel wartet“ mehr.
-- team.pakete[…]["stufe"] (A2516): die Stufe je Paket aus paketstufe.stufe – {"stufe", "farbe", "grund"}.
+- team.pakete[…]["zustand"] (A3027): der Zustand je Paket wie in der Umsetzung (zustand.zustand) – {"zustand", "grund"}.
 
 Abfragen: eine feste Zahl je Aufruf, unabhängig von der Zahl der Ereignisse (Bezüge gesammelt in je einer Abfrage).
 """
@@ -431,10 +431,9 @@ def team(con, pid, bezug, live_seit=None):
                          (pid, pid, pid, live_seit or "9")).fetchall():                # A2707 Punkt 2: live ✓ bis zum nächsten Takt mit Tat
         pakete[f"A{r['id']}"] = {"bezug": bezug(r["id"]), "satz": (r["hinweis"] or "").strip() or r["titel"], "titel": r["titel"], "status": r["status"], "buendel": r["id"] in buendel,
                                  "worauf": worauf.get(r["id"], []), "motor": r["motor"], "p": r["paket_art"] == "p"}
-    stufen = _stufen(con, pid, {int(k[1:]): v["status"] for k, v in pakete.items()},
-                     {x["aufgabe"] for x in laeufe if x["aufgabe"] and not x["gesamt"]})
+    zustaende = _zustaende(con, pid, {int(k[1:]): v["status"] for k, v in pakete.items()})
     for k, v in pakete.items():
-        v["stufe"] = stufen[int(k[1:])]                                          # A2516: Stufen-Chip je Paket
+        v["zustand"] = zustaende[int(k[1:])]                                     # A3027: Zustand je Paket wie in der Umsetzung
     from . import gegenlesen, planer
     return {"laeufe": laeufe, "kurz": kurz, "pakete": pakete, "ruhe_min": verteilen._ruhe_min(con, pid),
             "planer": planer.stand(con, pid),                                   # A2532: Tagesgrenze der Planer sichtbar
@@ -468,32 +467,13 @@ def _ruecknahmen(con, pid):
     return aus
 
 
-def _stufen(con, pid, status, laufend):
-    """A2516 (TH188 Abschnitt 8): je Paket {Aufgabe: Status} die Stufe aus paketstufe.stufe – jüngste Prüfung, eigener Lauf,
-    auto_fertig, Rücknahme. Eine Rücknahme zählt nicht mehr, wenn danach eine neue Prüfung angefragt wurde (neu gebaut). Ein wartendes
-    Paket ohne jede Spur (keine Prüfung, kein Lauf, nicht live, nicht zurückgenommen) ist noch nicht programmiert: None (Regel 8)."""
-    ids = list(status)
-    from . import paketstufe
-    if not ids:
-        return {}
-    platz = ",".join("?" * len(ids))
-    pruefung, auto = {}, set()
-    for r in con.execute(f"SELECT 'p', aufgabe_id, ergebnis, angefragt_utc, id FROM pruefung WHERE projekt_id = ? AND aufgabe_id IN ({platz})"
-                         f" UNION ALL SELECT 'a', aufgabe_id, NULL, NULL, id FROM plan_ereignis WHERE projekt_id = ? AND art = 'auto_fertig'"
-                         f" AND aufgabe_id IN ({platz}) ORDER BY 1, 5", (pid, *ids, pid, *ids)):   # eine Abfrage: Prüfungen und auto_fertig
-        if r[0] == "a":
-            auto.add(r[1])
-        else:
-            pruefung[r[1]] = (r[2], r[3] or "")
-    rueck = _ruecknahmen(con, pid)
-    aus = {}
-    for i in ids:
-        p, z = pruefung.get(i, (None, ""))
-        r = rueck.get(i)
-        zurueck = r[1] if r and r[0] >= z else None
-        spur = p is not None or i in laufend or i in auto or zurueck is not None
-        aus[i] = paketstufe.stufe(pruefung=p, lauf_laeuft=i in laufend, auto_fertig=i in auto, ruecknahme=zurueck)             if spur or status[i] == "laeuft" else None
-    return aus
+def _zustaende(con, pid, status):
+    """A3027 (TH200 G4/L): je Paket {Aufgabe: Status} der Zustand wie in der Umsetzung (fein_umsetzung_daten.zustaende →
+    zustand.zustand, mit Grund bei gesperrt und nachbessern). A2516 Regel 8 bleibt: ein Paket, das nicht läuft und keine Spur hat
+    (keine Prüfung, kein Lauf, nicht live, nicht zurückgenommen – also wartet oder gesperrt), bekommt keinen Chip: None."""
+    from . import fein_umsetzung_daten, zustand as zs
+    z = fein_umsetzung_daten.zustaende(con, pid, [{"id": i, "status": s} for i, s in status.items()])
+    return {i: z[i] if status[i] == "laeuft" or z[i]["zustand"] not in (zs.WARTET, zs.GESPERRT) else None for i in status}
 
 
 def letzter_takt(herz, takt_s=None):
