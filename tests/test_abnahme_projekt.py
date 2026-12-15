@@ -1,6 +1,7 @@
 """A1920 (TH160 F2, Mehrprojekt 2): Rückschritt-Tests (Regressions-Kurzsuite) und Zeitlimit der Abnahme je Projekt –
-regression_befehl (Befehl | aus | leer = Vorgabe) und abnahme_frist_min (1–720, Vorgabe 30). Ohne Einstellung gilt die
-Kurzsuite der AMW nur für das Projekt, das die AMW selbst ist; andere Projekte laufen ohne und bekommen das klar gemeldet."""
+regression_befehl (Befehl | aus | leer = Vorgabe) und abnahme_frist_min (1–720, Vorgabe 30). Ohne Einstellung gilt für jedes
+Projekt dieselbe Regel wie beim Kurztest (A3019: kurztest_befehl, sonst gesamtlauf_befehl – die AMW: amw.testlauf --kurz); ein
+Projekt ganz ohne Befehl läuft ohne und bekommt das klar gemeldet."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import contextlib
 import io
@@ -9,7 +10,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from amw import abnahme, cli, db, kern, pruefung_c
+from amw import abnahme, cli, db, einrichtung, kern, pruefung_c, testlauf
 
 
 class Einstellungen(unittest.TestCase):
@@ -34,13 +35,16 @@ class Einstellungen(unittest.TestCase):
         for f in ("amw-cli.py", os.path.join("amw", "pruefung_c.py")):
             open(os.path.join(o, f), "w").close()
         kern.projekt_ordner_setzen(self.con, self.amw, o)
+        w = mock.patch.object(einrichtung, "WURZEL", o)                         # Projekt AMW = Projektordner ist der AMW-Ordner
+        w.start()
+        self.addCleanup(w.stop)
         s = os.path.join(self.ordner.name, "spiel")
         os.makedirs(s)
         kern.projekt_ordner_setzen(self.con, self.spiel, s)
 
     def test_vorgabe_je_projekt(self):
         a = pruefung_c.projekt_abnahme(self.con, self.amw)
-        self.assertEqual(a, {"regression": pruefung_c.REGRESSION, "hinweis": None, "frist_s": abnahme.FRIST_S, "sprache": "auto"})
+        self.assertEqual(a, {"regression": testlauf.KURZ_BEFEHL, "hinweis": None, "frist_s": abnahme.FRIST_S, "sprache": "auto"})
         s = pruefung_c.projekt_abnahme(self.con, self.spiel)
         self.assertEqual((s["regression"], s["hinweis"], s["frist_s"]), (None, pruefung_c.OHNE_REGRESSION, abnahme.FRIST_S))
 
@@ -53,7 +57,7 @@ class Einstellungen(unittest.TestCase):
         a = pruefung_c.projekt_abnahme(self.con, self.amw)
         self.assertEqual((a["regression"], a["hinweis"]), (None, pruefung_c.AUS_REGRESSION))
         kern.projekt_einstellen(self.con, self.amw, "TL", regression_befehl="")                    # leer = wieder die Vorgabe
-        self.assertEqual(pruefung_c.projekt_abnahme(self.con, self.amw)["regression"], pruefung_c.REGRESSION)
+        self.assertEqual(pruefung_c.projekt_abnahme(self.con, self.amw)["regression"], testlauf.KURZ_BEFEHL)
 
     def test_pruefung_der_werte(self):
         for falsch in ({"regression_befehl": "a\nb"}, {"regression_befehl": "x" * 501}, {"abnahme_frist_min": "0"},
