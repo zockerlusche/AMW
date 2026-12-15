@@ -323,11 +323,14 @@ def ausfuehren(con, pid, prid, werkzeuge=None):
 # --kurz gegen den Start-Commit in einem frischen Checkout des SHA – wie die Prüfung C (pruefung_c._frisch/_laufen). Grün: die Bitte
 # geht mit „Kurztest L<nr>“ an den Prüfer, danach Stil und Sprachprüfung (betrieb.nach_annahme). Rot: die AMW setzt die Prüfbitte auf
 # ROT, Meldung an den Bauer mit den roten Modulen, Fehlerblöcken (gekürzt) und der Ausgabe-Datei. Technik (Zeitlimit, nicht
-# ausführbar, nicht drangekommen): Meldung an den Lead, die Bitte bleibt zurückgehalten.
+# ausführbar, nicht drangekommen): Meldung an den Lead, die Bitte bleibt zurückgehalten. A3054 (TH188): fehlen NUR direkte Module an der
+# Zeitgrenze (rc testlauf.RC_OFFEN, sonst nichts rot), ist der Stand „unvollstaendig“: die Bitte geht an den Prüfer mit KURZ_UNVOLLSTAENDIG;
+# der Lauf bleibt nicht grün (rc 4) – kein Sofort-Live (B3010), das Paket geht mit dem Bündel und dessen Gesamtlauf.
 #   kurztest_angestossen {"pruefung", "basis", "prozess", "meldung": {"von", "an", "kurz", "text", "aufgabe", "bilder"}}
-#   kurztest_befund      {"pruefung", "stand": "gruen" | "rot" | "technik", "lauf", "grund"}
+#   kurztest_befund      {"pruefung", "stand": "gruen" | "rot" | "unvollstaendig" | "technik", "lauf", "grund"}
 KURZ_ANGESTOSSEN, KURZ_BEFUND = "kurztest_angestossen", "kurztest_befund"
 KURZ_FOLGT = "Kurztest läuft (automatisch)"     # steht in „Läufe: …“, bis der Lauf grün ist – dann „Kurztest L<nr>“
+KURZ_UNVOLLSTAENDIG = "Kurztest unvollständig ({lauf}): nicht gelaufen {module} – kein Sofort-Live; die rechnet der Gesamtlauf des Bündels"
 KURZ_RESERVE_S = 300                             # über die Grenze des Kurztests hinaus, bevor die AMW ihn als hängend beendet
 
 
@@ -395,6 +398,19 @@ def kurztest_rechnen(con, pid, sha, basis, arbeit, minuten, werkzeuge=None):
     return r                                         # rc RC_OFFEN (direktes Modul an der Zeitgrenze offen): Technik aus _laufen
 
 
+def nur_zeitgrenze(r):
+    """A3054: Kurztest-Ergebnis, das nur an der Zeitgrenze unvollständig ist – rc testlauf.RC_OFFEN (nichts rot, kein Hänger, Baum gleich)
+    und die Zeile ZEITGRENZE_DIREKT in der Ausgabe. Rückgabe: die nicht gelaufenen direkten Module (Liste) oder None."""
+    from . import testlauf
+    if r.get("rc") != testlauf.RC_OFFEN:
+        return None
+    zeile = next((z for z in (r.get("ausgabe") or "").splitlines() if testlauf.ZEITGRENZE_DIREKT in z), None)
+    if zeile is None:
+        return None
+    rest = zeile.split(testlauf.ZEITGRENZE_DIREKT, 1)[1]          # „: 2 – test_a, test_b“ (testlauf, A3017)
+    return [m.strip() for m in (rest.split(" – ", 1)[1] if " – " in rest else "").split(",") if m.strip()]
+
+
 def rote_module(ausgabe):
     """Die roten Testmodule aus der Ausgabe von amw.testlauf: Fortschritt „[n/N] modul ROT …“ und Fehlerblöcke „FAIL: x (modul.Klasse.x)“."""
     import re
@@ -445,21 +461,25 @@ def kurztest_ausfuehren(con, pid, prid, werkzeuge=None):
                     except OSError:
                         pfad = None
                 letzte = next((z.strip() for z in reversed((r.get("ausgabe") or "").splitlines()) if z.strip()), "")
-                if r["befund"] == "C/technik":
+                if r["befund"] == "C/technik" and nur_zeitgrenze(r) is None:
                     ergebnis = f"nicht gerechnet: {r.get('grund') or letzte}"
                 else:                                         # frischer Checkout genau dieses Stands – sauber
                     ergebnis = f"rc {r['rc']} · Stand {p['sha']} sauber" + (f" · Ausgabe: {pfad}" if pfad else "") + (f" · {letzte}" if letzte else "")
                 betrieb.lauf_ende(con, pid, agent, lid, r["rc"] if r["rc"] is not None else 1, ergebnis[:500])
             finally:
                 belegung.lauf_vergessen(lid)
-    stand = "gruen" if r["befund"] is None else "rot" if r["befund"] == "C/rot" else "technik"
-    grund = r.get("grund") or (testlauf.haenger(r.get("ausgabe") or "") or [""])[0] if stand == "technik" else None
+    offen = nur_zeitgrenze(r) if r["befund"] == "C/technik" else None
+    stand = ("gruen" if r["befund"] is None else "rot" if r["befund"] == "C/rot" else "unvollstaendig" if offen is not None
+             else "technik")
+    grund = (", ".join(offen or []) if stand == "unvollstaendig" else
+             r.get("grund") or (testlauf.haenger(r.get("ausgabe") or "") or [""])[0] if stand == "technik" else None)
     kurztest_abschliessen(con, pid, prid, stand, lid, ausgabe=r.get("ausgabe"), pfad=pfad, grund=grund)
     return stand
 
 
 def kurztest_abschliessen(con, pid, prid, stand, lid, ausgabe=None, pfad=None, grund=None):
     """Befund eintragen und weitergeben: grün → die zurückgehaltene Prüfbitte an den Prüfer (mit dem Lauf), dann Stil und Sprachprüfung;
+    unvollstaendig (A3054, grund = die nicht gelaufenen Module) → ebenso, aber mit KURZ_UNVOLLSTAENDIG statt „Kurztest L<nr>“;
     rot → Prüfbitte ROT, Meldung an den Bauer; technik → Meldung an den Lead. Ist die Prüfbitte inzwischen nicht mehr offen (ersetzt,
     zurückgezogen), nur der Befund."""
     from . import betrieb, mitschrift, testlauf, wartegrund
@@ -471,12 +491,14 @@ def kurztest_abschliessen(con, pid, prid, stand, lid, ausgabe=None, pfad=None, g
                      text=json.dumps({"pruefung": prid, "stand": stand, "lauf": lid, "grund": grund}, ensure_ascii=False))
         if not p or p["ergebnis"] != "offen":
             return stand
-        if stand == "gruen":
-            con.execute("UPDATE pruefung SET punkte = replace(punkte, ?, ?) WHERE id = ?", (KURZ_FOLGT, f"Kurztest {lauf}", prid))
+        if stand in ("gruen", "unvollstaendig"):
+            kurz = f"Kurztest {lauf}" if stand == "gruen" else KURZ_UNVOLLSTAENDIG.format(lauf=lauf, module=grund or "?")
+            con.execute("UPDATE pruefung SET punkte = replace(punkte, ?, ?) WHERE id = ?", (KURZ_FOLGT, kurz, prid))
             kern._posten(con, pid, m.get("von") or p["bauer"], m.get("an") or p["pruefer"], "pruefbitte",
                          m.get("kurz") or f"Prüfbitte P{prid}: {p['zweig']}@{p['sha'][:8]}",
-                         (m.get("text") or "").replace(KURZ_FOLGT, f"Kurztest {lauf}"), aufgabe_id=p["aufgabe_id"])
-            mitschrift.zeile("prüfung", f"P{prid} an den Prüfer", f"A{p['aufgabe_id']}" if p["aufgabe_id"] else None, f"Kurztest {lauf} grün")
+                         (m.get("text") or "").replace(KURZ_FOLGT, kurz), aufgabe_id=p["aufgabe_id"])
+            mitschrift.zeile("prüfung", f"P{prid} an den Prüfer", f"A{p['aufgabe_id']}" if p["aufgabe_id"] else None,
+                             f"Kurztest {lauf} grün" if stand == "gruen" else f"Kurztest {lauf} unvollständig (Zeitgrenze)")
         elif stand == "rot":
             module = rote_module(ausgabe)
             bloecke = "\n".join(testlauf._berichte(ausgabe or ""))
@@ -495,7 +517,7 @@ def kurztest_abschliessen(con, pid, prid, stand, lid, ausgabe=None, pfad=None, g
             kern._posten(con, pid, "AMW", lead, "meldung", f"P{prid}: Kurztest nicht gelaufen ({lauf}) – Prüfbitte zurückgehalten",
                          f"Der Kurztest der AMW zu P{prid} ({p['zweig']}@{p['sha'][:8]}, {p['bauer']}) lief technisch nicht: {grund or 'ohne Grund'}."
                          + (f"\nAusgabe: {pfad}" if pfad else "") + f"\nDie Prüfbitte liegt noch nicht bei {p['pruefer']}.", aufgabe_id=p["aufgabe_id"])
-    if stand == "gruen":
+    if stand in ("gruen", "unvollstaendig"):
         betrieb.nach_annahme(con, pid, prid, bool(m.get("bilder")))
     return stand
 
