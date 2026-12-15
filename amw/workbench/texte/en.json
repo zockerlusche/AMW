@@ -3936,8 +3936,8 @@
   "sa_nb_dateien": "Your own picture or file",
   "sa_nb_senden": "Send to the lead",
   "sa_nb_titel": "{m} “{x}”: request fixes",
-  "sa_nb_h": "Write for each point what isn't right – a screenshot or file of your own helps. The lead sorts it in and asks under “Questions” if anything is unclear.",
-  "sa_nb_h_online": "Write for each point what isn't right. The lead sorts it in and asks under “Questions” if anything is unclear. Pictures and files of your own only work on the PC.",
+  "sa_nb_h": "Write per point what isn't right; the lead sorts it in.",
+  "sa_nb_h_online": "Write per point what isn't right; pictures and files only work on the PC.",
   "sa_nb_leer": "Write what isn't right for at least one point.",
   "sa_nb_ok": "Sent to the lead – they sort it in.",
   "sa_nb_laeuft": "Fixes: {an} is sorting them in … ({n})",
@@ -3946,6 +3946,6 @@
   "sa_ansehen_befehl_h": "Starts the live version here on the PC (Settings › Project › View)",
   "e_ansehen": "View",
   "e_ansehen_ph": "https://… or a command",
-  "e_ansehen_h": "How you view the live version at acceptance: the “View” button opens an address, or AMW starts a command in the project folder. Empty: no button.",
-  "e_ansehen_h_online": "How you view the live version at acceptance: online only an address (https://…) – enter a command on the PC. Empty: no button."
+  "e_ansehen_h": "Address or command for viewing the live version at acceptance.",
+  "e_ansehen_h_online": "Address for viewing the live version at acceptance; enter a command on the PC."
 }

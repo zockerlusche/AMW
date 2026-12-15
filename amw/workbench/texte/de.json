@@ -3936,8 +3936,8 @@
   "sa_nb_dateien": "Eigenes Bild oder eigene Datei",
   "sa_nb_senden": "An den Lead senden",
   "sa_nb_titel": "{m} „{x}“ nachbessern",
-  "sa_nb_h": "Schreib je Punkt, was nicht passt – gern mit eigenem Bildschirmfoto oder eigener Datei. Der Lead ordnet es ein und fragt bei Unklarem unter „Fragen“.",
-  "sa_nb_h_online": "Schreib je Punkt, was nicht passt. Der Lead ordnet es ein und fragt bei Unklarem unter „Fragen“. Eigene Bilder und Dateien gehen nur am PC.",
+  "sa_nb_h": "Schreib je Punkt, was nicht passt; der Lead ordnet es ein.",
+  "sa_nb_h_online": "Schreib je Punkt, was nicht passt; Bilder und Dateien gehen nur am PC.",
   "sa_nb_leer": "Schreib bei mindestens einem Punkt, was nicht passt.",
   "sa_nb_ok": "An den Lead gesendet – er ordnet ein.",
   "sa_nb_laeuft": "Nachbessern: {an} ordnet ein … ({n})",
@@ -3946,6 +3946,6 @@
   "sa_ansehen_befehl_h": "Startet den Live-Stand hier am PC (Einstellungen › Projekt › Ansehen)",
   "e_ansehen": "Ansehen",
   "e_ansehen_ph": "https://… oder ein Befehl",
-  "e_ansehen_h": "Womit du den Live-Stand bei der Abnahme ansiehst: eine Adresse öffnet der Knopf „Ansehen“, einen Befehl startet die AMW im Projektordner. Leer: kein Knopf.",
-  "e_ansehen_h_online": "Womit du den Live-Stand bei der Abnahme ansiehst: online nur eine Adresse (https://…) – einen Befehl trägst du am PC ein. Leer: kein Knopf."
+  "e_ansehen_h": "Adresse oder Befehl, mit dem du bei der Abnahme den Live-Stand ansiehst.",
+  "e_ansehen_h_online": "Adresse, mit der du bei der Abnahme den Live-Stand ansiehst; einen Befehl trägst du am PC ein."
 }
