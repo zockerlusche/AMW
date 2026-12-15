@@ -6,12 +6,15 @@ L9692.txt war die der nicht gelaufenen Module; ihre Kopfzeile fehlte, weil die A
    den Füllern – die Zeitgrenze trifft nur Füller (offen, kein Fehler, Nachtlauf).
 2. Bleibt ein direktes Modul an der Grenze offen: nicht grün (rc RC_OFFEN, „FAILED (nicht gelaufen=…)“); die Vorprüfung macht daraus
    den Befund Technik mit der Zeile als Grund.
-3. Die Ausgabe des automatischen Kurztests steht ungekürzt in L<nr>.txt (testlauf --ausgabe, die Vorprüfung liest die Datei)."""
+3. Die Ausgabe des automatischen Kurztests steht ungekürzt in L<nr>.txt (testlauf --ausgabe, die Vorprüfung liest die Datei).
+4. A3044: die Testdauern liegen an festem Ort (AMW_TESTDAUER, sonst neben der Datenbank) – auch der automatische Kurztest sieht sie."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import io
 import json
 import os
 import shlex
+import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -238,6 +241,51 @@ class Vorpruefung(Kurztest):
         r = self.rechnen(testlauf.RC_OFFEN, OFFEN_AUSGABE)
         self.assertEqual(r["befund"], "C/technik")
         self.assertEqual(r["grund"], OFFEN_ZEILE)
+
+
+class DauerFest(unittest.TestCase):
+    """A3044: der automatische Kurztest lief mit LOCALAPPDATA/TEMP im Lauf-Ordner – testlauf.DAUER_DATEI zeigte dorthin (leer, danach
+    gelöscht), jeder Kurztest schätzte ohne Messwerte. Jetzt: AMW_TESTDAUER, sonst testdauer.json neben der Datenbank; unter Tests
+    (tests/abschotten) wie bisher im abgeschotteten LOCALAPPDATA."""
+
+    def test_variable_sonst_neben_der_datenbank_unter_tests_abgeschottet(self):
+        with tempfile.TemporaryDirectory() as t:
+            db = os.path.join(t, "daten", "amw.db")
+            self.assertEqual(testlauf.dauer_pfad({"AMW_TESTDAUER": os.path.join(t, "fest.json"), "AMW_DB": db}),
+                             os.path.join(t, "fest.json"))
+            self.assertEqual(testlauf.dauer_pfad({"AMW_DB": db, "LOCALAPPDATA": os.path.join(t, "lauf")}),
+                             os.path.join(t, "daten", "testdauer.json"))
+            self.assertEqual(testlauf.dauer_pfad({"AMW_TEST_LOKAL": t, "LOCALAPPDATA": t, "AMW_TESTDAUER": "x.json", "AMW_DB": db}),
+                             os.path.join(t, "AMW", "testdauer.json"))
+        self.assertEqual(testlauf.DAUER_DATEI, testlauf.dauer_pfad())                    # dieser Testprozess: abgeschottet
+
+    def test_umgebung_von_kurztest_platz_und_laufdienst_traegt_den_festen_pfad(self):
+        from amw import arbeiter, laufdienst, platz
+        fest = os.path.join("F:" + os.sep, "fest", "testdauer.json")
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(testlauf, "dauer_pfad", return_value=fest):
+            q = {"nr": 0, "daten": t, "db": os.path.join(t, "amw.db"), "lad": os.path.join(t, "lad"), "tmp": os.path.join(t, "tmp"),
+                 "claude": os.path.join(t, "claude"), "port": 0}
+            self.assertEqual(arbeiter.umgebung(q)["AMW_TESTDAUER"], fest)                # Kurztest/Prüfung C (pruefung_c._laufen)
+            self.assertEqual(platz.umgebung(q, {})["AMW_TESTDAUER"], fest)
+            self.assertEqual(laufdienst.umgebung()["AMW_TESTDAUER"], fest)              # Läufe und Nachtlauf des Dienstes
+
+    def test_lauf_mit_temp_im_lauf_ordner_schreibt_in_die_feste_datei(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
+            baum, lauf, fest = os.path.join(t, "baum"), os.path.join(t, "lauf"), os.path.join(t, "daten", "testdauer.json")
+            os.makedirs(os.path.join(baum, "tests"))
+            os.makedirs(lauf)
+            with open(os.path.join(baum, "tests", "test_m.py"), "w", encoding="utf-8") as f:
+                f.write(GRUEN)
+            env = {k: v for k, v in os.environ.items() if k not in ("AMW_TEST_LOKAL", "AMW_TESTDAUER")}
+            env.update(LOCALAPPDATA=lauf, TEMP=lauf, TMP=lauf, AMW_TESTDAUER=fest, AMW_DB=os.path.join(t, "daten", "amw.db"),
+                       PYTHONPATH=WURZEL)
+            r = subprocess.run([sys.executable, "-X", "utf8", "-m", "amw.testlauf"], cwd=baum, env=env, capture_output=True, text=True,
+                               encoding="utf-8", errors="replace", timeout=300, stdin=subprocess.DEVNULL,
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            self.assertEqual(r.returncode, 0, r.stdout[-2000:] + r.stderr[-2000:])
+            with open(fest, encoding="utf-8") as f:
+                self.assertIn("test_m", json.load(f))
+            self.assertFalse(os.path.exists(os.path.join(lauf, "AMW", "testdauer.json")))
 
 
 if __name__ == "__main__":
