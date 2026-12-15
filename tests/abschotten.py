@@ -25,6 +25,7 @@ if not os.environ.get("AMW_TEST_LOKAL"):
     os.environ["AMW_BESTAND_AUS"] = "1"            # A2110: in Tests startet nie ein echter Lese-Agent für den Bestand
     os.environ["AMW_STIL_AUS"] = "1"               # A1973: eine Prüfbitte mit Bildern stößt in Tests nie einen echten Stil-Leser an
     os.environ["AMW_SPRACHE_AUS"] = "1"            # A2004: eine Prüfbitte stößt in Tests nie eine echte Sprachprüfung an
+    os.environ["AMW_KURZTEST_AUS"] = "1"           # A3011: eine Prüfbitte stößt in Tests nie einen echten Kurztest an
     os.environ["AMW_FOLGEN_AUS"] = "1"             # A1957: eigene Änderungen des Menschen gelten in Tests sofort (ohne Prüfer)
     os.environ["AMW_PLANER_AUS"] = "1"             # A1940: thema freigeben stößt in Tests nie einen echten Planer an
     os.environ["AMW_STAND_RUHE_S"] = "0"           # A2154: Tests schreiben und lesen sofort – die 10-s-Ruhe prüft test_stand eigens

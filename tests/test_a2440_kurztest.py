@@ -4,7 +4,8 @@ Dateien, nicht der Agent.
   diese Module. Über 5 min (bekannte Dauern): die langsamsten Browser-Module laufen zuletzt, Meldung mit Zahl – nichts weggelassen.
   Ein Kurztest ist kein Gesamtlauf.
 - amw test kurz [--zweig X | --dateien …]: reiht genau diesen Lauf über die Schlange ein.
-- Prüfbitte im Projekt AMW: ohne grünen Kurztest auf genau dem SHA abgelehnt, mit Grund.
+- Prüfbitte im Projekt AMW: der grüne Kurztest auf genau dem SHA ist ihr Beleg (A3011: fehlt er, startet die AMW ihn selbst –
+  tests/test_pruefbitte_kurztest.py).
 - Der Prüfbefehl bleibt die Abnahme (rot vor dem Bau, Regel 6); ein Interaktiv-Paket ohne eigenen Prüfbefehl bekommt den Kurztest."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import io
@@ -125,15 +126,6 @@ class Pruefbitte(ZweiProjekte):
 
     def bitte(self):
         return betrieb.pruefbitte(self.con, self.a, "Shop1", "TL", "ccamw-a1", self.sha, "Punkte", self.aid, ohne_bild="nur Code")
-
-    def test_ohne_gruenen_kurztest_abgelehnt(self):
-        self.lauf(testlauf.KURZ_BEFEHL, rc=1)
-        self.lauf(testlauf.KURZ_BEFEHL, sha="b" * 40)
-        self.lauf("python -X utf8 -m unittest tests.test_x")
-        with self.assertRaises(kern.AmwFehler) as e:
-            self.bitte()
-        self.assertIn("Kurztest", str(e.exception))
-        self.assertIn("amw test kurz", str(e.exception))
 
     def test_mit_gruenem_kurztest_auf_dem_sha_geht_es_weiter(self):
         lid = self.lauf(testlauf.KURZ_BEFEHL + " --basis main")

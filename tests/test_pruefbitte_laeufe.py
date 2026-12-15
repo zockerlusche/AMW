@@ -1,6 +1,6 @@
 """A2688 (TL, 08.12.: P1605/P1616/P1619/P1622 ohne Beleg der Testläufe – mehrfach → Automatismus): `amw pruefung bitte` und `paket fertig`
 nehmen im Projekt AMW eine Prüfbitte für ein Paket mit Code nur mit Belegen an – (a) ein roter Lauf auf dem Test-Commit oder Basis-Stand
-(--rot L<nr>), (b) ein grüner Lauf auf genau dem SHA (--gruen L<nr>), (c) der grüne Kurztest auf genau dem SHA (findet die AMW selbst).
+(--rot L<nr>), (b) ein grüner Lauf auf genau dem SHA (--gruen L<nr>). Den Kurztest findet oder startet die AMW selbst (A3011).
 Ausnahmen: nur Doku/Texte (rot entfällt), Fix-OK."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import io
@@ -105,11 +105,6 @@ class Laeufe(Grund):
         self.assertIn(f"L{offen} ist noch nicht fertig", f(None, f"L{offen}"))
         self.assertIn("L99999 gibt es nicht", f("L99999", None))
         self.assertEqual(f(f"L{self.lauf(self.basis, rc=1)}", f"L{self.lauf(fix)}"), "")     # rot auf dem Basis-Stand zählt auch
-
-    def test_kurztest_fehlt_wird_genannt(self):
-        test, fix = self.code_paket()
-        rot, gruen = self.lauf(test, rc=1), self.lauf(fix)
-        self.assertIn("Kurztest", " ".join(betrieb.laeufe_fehlen(self.con, self.a, fix, self.aid, f"L{rot}", f"L{gruen}")))
 
     def test_doku_paket_ohne_rot_angenommen(self):
         self.schreiben("doc/hilfe/x.md", "# Hilfe\n")
