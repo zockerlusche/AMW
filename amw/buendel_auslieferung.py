@@ -618,6 +618,9 @@ def runde(con, jetzt=None, starten=None):
         bereit = [p["id"] for p in kand]
         zeiten.append(f"P{pid} Kandidaten {time.time() - t:.1f} s")
         w = wann(con, pid)                                               # A2456: kurzer Volltest sofort, langer nachts
+        # A3020 (B3091): einzige Ausnahme mit technischem Grund – nur das Live der AMW startet den Dienst neu (die AMW liefert sich selbst
+        # aus, auslieferung.Kette mit Wartungsmodus); dabei darf kein p-Paket laufen. live_wartet ist ein Schalter des Wächters für den
+        # ganzen PC. Das Live eines anderen Projekts ist ein Fast-Forward in dessen Ordner – laufende p-Pakete stören es nicht.
         amw = ist_amw(con, pid)
         if not bereit:
             if amw:
@@ -734,8 +737,8 @@ def _fix_eintragen(con, pid, von, aid, protokoll):
         db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=von, art=FIX, aufgabe_id=aid, text=protokoll)
 
 
-# A2447 (B2995, Marcel W2598): Fix-OK ohne Terminal – (1) Antwort des Menschen auf eine Fix-Frage unter „Fragen“ (alle Projekte),
-# (2) im Projekt AMW der TL (Co-Entwickler) mit einem jungen Wortlaut des Menschen als Beleg
+# A2447 (B2995, Marcel W2598): Fix-OK ohne Terminal – (1) Antwort des Menschen auf eine Fix-Frage unter „Fragen“, (2) der TL
+# (Co-Entwickler) mit einem jungen Wortlaut des Menschen als Beleg – beides in allen Projekten gleich (A3020, B3091)
 FIX_FRAGE, FIX_OPTION, WORTLAUT_FRIST_H = "buendel_fix_frage", "A", 24
 FIX_OPTIONEN = [(FIX_OPTION, "Ja – jetzt als Fix live (Kurztest, ohne Volltest)"), ("B", "Nein – nachts mit dem Volltest")]
 
@@ -768,12 +771,9 @@ def fix_aus_antwort(con, pid, fid, von, option):
 
 
 def fix_freigeben_lead(con, pid, von, aid, wortlaut):
-    """Nur im Projekt AMW: der TL (Co-Entwickler, hält das Chat-OK des Menschen – B2995) gibt einen Fix frei, belegt mit einem Wortlaut
-    des Menschen (W<nr>, dieses Projekt, < 24 h). Der Lead des Projekts nicht."""
-    from . import buendel, rechte
-    if not buendel.ist_amw(con, pid):
-        raise kern.AmwFehler("Fix-OK über den TL mit Wortlaut gibt es nur im Projekt AMW – sonst: Fix-Frage unter „Fragen“"
-                             " (amw frage neu … --fix A…) oder der Mensch selbst (amw freigabe fix A… --von Entwickler)")
+    """Der TL (Co-Entwickler des Projekts, hält das Chat-OK des Menschen – B2995) gibt einen Fix frei, belegt mit einem Wortlaut des
+    Menschen (W<nr>, dieses Projekt, < 24 h). Der Lead des Projekts nicht. A3020 (B3091): in allen Projekten gleich."""
+    from . import rechte
     if rechte.ist_mensch(von) or not rechte.ist_co(con, pid, von):
         raise kern.AmwFehler("Fix-OK mit Wortlaut gibt nur der TL (Co-Entwickler, mit dem Chat-OK des Menschen) – nicht der Lead,"
                              " kein anderer Agent")
@@ -782,7 +782,8 @@ def fix_freigeben_lead(con, pid, von, aid, wortlaut):
         raise kern.AmwFehler("Fix-OK über den TL braucht den Wortlaut des Menschen als Beleg: --wortlaut W<nr>")
     w = con.execute("SELECT id, zeit_utc FROM wortlaut WHERE id = ? AND projekt_id = ?", (int(m.group(1)), pid)).fetchone()
     if not w:
-        raise kern.AmwFehler(f"W{m.group(1)} gibt es im Projekt AMW nicht – nur ein Wortlaut des Menschen aus diesem Projekt belegt das OK")
+        raise kern.AmwFehler(f"W{m.group(1)} gibt es im Projekt {db.projekt_name(con, pid)} nicht – nur ein Wortlaut des Menschen aus"
+                             " diesem Projekt belegt das OK")
     alter_h = (time.time() - db.utc_sek(w["zeit_utc"])) / 3600
     if alter_h > WORTLAUT_FRIST_H:
         raise kern.AmwFehler(f"W{w['id']} ist älter als {WORTLAUT_FRIST_H} h ({alter_h:.0f} h) – für einen Fix zählt nur ein frisches OK")
@@ -1129,6 +1130,8 @@ class Lauf:
 
     def _kette(self, zweig, lid):
         from . import auslieferung
+        # A3020 (B3091): amw=ist_amw mit technischem Grund – es wählt in der Kette Dienst-Neustart, Schema und Web (die AMW liefert sich
+        # selbst aus); alle übrigen Schritte (Sicherung, Fast-Forward, Tag, Aufgaben fertig) sind für jedes Projekt dieselben.
         k = auslieferung.Kette(self.con, self.pid, "AMW", self.repo, ausgabe=lambda _: None, amw=ist_amw(self.con, self.pid))
         k.ausliefern(zweig, gesamtlauf=lid)
 

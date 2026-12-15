@@ -1,10 +1,10 @@
 """A2447 (B2995, Marcel 05.12. 19:57 W2598; Fix-Fenster B2994): Fix-OK ohne Terminal.
 1. Fix-Frage (amw frage neu … --fix A…): beantwortet der Mensch sie unter „Fragen“ mit der Fix-Option (A), gibt das jedes genannte Paket
    als Fix frei – wie amw freigabe fix, in allen Projekten. Protokoll „Fix-OK <Name> (Fragen F…)“.
-2. Nur im Projekt AMW: amw freigabe fix A… --von <TL> --wortlaut W<nr> – nur der TL (Co-Entwickler, P1286), nicht der Lead; W gibt es
-   im Projekt AMW und ist jünger als 24 h. Protokoll „Fix-OK <Name> (über <TL>, W…)“. Ohne/fremde/alte W → abgelehnt; Lead oder anderer
-   Agent → abgelehnt; TL in einem anderen Projekt → abgelehnt; --von Entwickler bleibt
-   nur dem Menschen im eigenen Terminal.
+2. amw freigabe fix A… --von <TL> --wortlaut W<nr> – nur der TL (Co-Entwickler, P1286), nicht der Lead; W gibt es im selben Projekt
+   und ist jünger als 24 h. Protokoll „Fix-OK <Name> (über <TL>, W…)“. Ohne/fremde/alte W → abgelehnt; Lead oder anderer Agent →
+   abgelehnt; --von Entwickler bleibt nur dem Menschen im eigenen Terminal. Seit A3020 (B3091) in allen Projekten gleich
+   (tests/test_projekt_gleich_buendel).
 3. Das Paket muss im Sammelstand sein (grün) – wie bisher.
 Echter Weg wie test_a2438_teststufen_nacht. Seit A2467 geht jedes grüne Paket ohnehin in der nächsten Runde live (alle grünen
 gemeinsam) – das Fix-OK schadet nicht und bleibt als Protokoll; die Runde stößt keinen eigenen Fix mehr an (A2595)."""
@@ -15,7 +15,7 @@ import json
 from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
 
-from amw import buendel, buendel_auslieferung as ba, cli, db, kern, wissen
+from amw import buendel_auslieferung as ba, cli, db, kern, wissen
 from tests.test_a2438_teststufen_nacht import TAG, Teststufen
 
 
@@ -87,9 +87,6 @@ class FixFrage(Teststufen):
 class TlMitWortlaut(Teststufen):
     def setUp(self):
         super().setUp()
-        p = mock.patch.object(buendel, "ist_amw", side_effect=lambda con, pid: pid == self.pid)
-        p.start()
-        self.addCleanup(p.stop)
         kern.agent_neu(self.con, self.pid, "CoTL")                                          # der TL = Co-Entwickler (B2995), nicht der Lead
         kern.projekt_einstellen(self.con, self.pid, "TL", co_entwickler="CoTL")
 
@@ -114,14 +111,9 @@ class TlMitWortlaut(Teststufen):
                 ba.fix_freigeben_lead(self.con, self.pid, "CoTL", self.a, w)
         with db.schreiben(self.con):
             anderes = db.einfuegen(self.con, "projekt", name="SweepIt3D", angelegt_utc=db.jetzt())
-        kern.agent_neu(self.con, anderes, "TL", rolle="lead")
-        kern.agent_neu(self.con, anderes, "CoTL")
-        kern.projekt_einstellen(self.con, anderes, "TL", co_entwickler="CoTL")
         fremd = self.w(pid=anderes)
         with self.assertRaisesRegex(kern.AmwFehler, f"W{fremd}"):
             ba.fix_freigeben_lead(self.con, self.pid, "CoTL", self.a, f"W{fremd}")            # Wortlaut aus einem anderen Projekt
-        with self.assertRaisesRegex(kern.AmwFehler, "Projekt AMW"):
-            ba.fix_freigeben_lead(self.con, anderes, "CoTL", self.a, f"W{fremd}")           # TL im Projekt SweepIt3D
         self.assertEqual(self.fix_ereignisse(), [])
 
     def test_nur_der_tl_nicht_der_lead_nicht_jeder_agent(self):

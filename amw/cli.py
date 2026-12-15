@@ -3087,14 +3087,14 @@ def cmd_freigabe(a, con):
     pid = _projekt(con, a)
     if a.was == "fix":                               # A2438 (B2993 Punkt 5): Fix jederzeit live – nur der Mensch im eigenen Terminal
         from . import buendel_auslieferung
-        if a.wortlaut and _von(a) != kern.ENTWICKLER:   # A2447 (B2995): im Projekt AMW der TL (Co-Entwickler), belegt mit dem Wortlaut
+        if a.wortlaut and _von(a) != kern.ENTWICKLER:   # A2447 (B2995), A3020: der TL (Co-Entwickler), belegt mit dem Wortlaut
             buendel_auslieferung.fix_freigeben_lead(con, pid, _von(a), a.aufgabe, a.wortlaut)
             print(f"A{a.aufgabe} als Fix freigegeben (über {_von(a)}, {a.wortlaut}) – die AMW liefert es mit der nächsten Runde allein aus")
             return
         lead = _von(a) != kern.ENTWICKLER and kern.ist_lead(con, pid, _von(a))   # A2468 (D3038 Z. 12): Lead für Pakete ohne „Lead liest“
         if not lead and (_von(a) != kern.ENTWICKLER or _aus_agenten_sitzung()):
             raise kern.AmwFehler("Einen Fix gibt nur der Mensch frei (amw freigabe fix A… --von Entwickler im eigenen Terminal) – sonst"
-                                 " über eine Fix-Frage (amw frage neu … --fix A…) oder im Projekt AMW der TL mit --wortlaut W<nr>")
+                                 " über eine Fix-Frage (amw frage neu … --fix A…) oder der TL mit --wortlaut W<nr>")
         buendel_auslieferung.fix_freigeben(con, pid, _von(a), a.aufgabe)
         print(f"A{a.aufgabe} als Fix freigegeben – die AMW liefert es mit der nächsten Runde allein aus (Kurztest, ohne Volltest)")
         return
@@ -5048,7 +5048,7 @@ def parser():
     x.set_defaults(f=cmd_pruefung)
     x = s.add_parser("freigabe", help="Merge-OK (Lead/Entwickler oder der Prüfer der jüngsten grünen Prüfung): freigabe merge A<nr> [--zweig z] [--zurueck] – Abnahme-Kette:"
                                       " nach grüner Prüfung geht die Merge-Bitte von selbst an den Merge-Dienst · freigabe fix A<nr> (Mensch; Lead ohne „Lead liest“):"
-                                      " das Paket geht mit der nächsten Runde allein live, ohne Volltest; im Projekt AMW auch der TL"
+                                      " das Paket geht mit der nächsten Runde allein live, ohne Volltest; auch der TL"
                                       " mit --wortlaut W<nr>")
     x.add_argument("was", choices=["merge", "fix"])
     x.add_argument("aufgabe", type=nummern.typ)
@@ -5056,7 +5056,7 @@ def parser():
                                    " ohne: der Zweig der jüngsten grünen Prüfung (vor der ersten Prüfung: jeder Zweig)")
     x.add_argument("--zurueck", action="store_true", help="OK zurücknehmen")
     x.add_argument("--ausnahme", help="ohne eigenen Gesamtlauf ausliefern dürfen – mit Grund (liest amw release ausliefern)")
-    x.add_argument("--wortlaut", help="fix (nur Projekt AMW, der TL/Co-Entwickler): W<nr> – das OK des Menschen als Wortlaut, jünger als 24 h")
+    x.add_argument("--wortlaut", help="fix (der TL/Co-Entwickler): W<nr> – das OK des Menschen als Wortlaut, jünger als 24 h")
     x.set_defaults(f=cmd_freigabe)
 
     x = s.add_parser("hinweis", help="Anweisung an einen Agenten oder alle (z. B. „keine Rechen-Jobs“)")
