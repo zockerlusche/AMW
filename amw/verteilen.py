@@ -196,13 +196,13 @@ def kandidaten(con, pid, p_ids=()):
 # hält er, statt zu verschwinden.
 
 def haltepunkt_weg(con, pid, ereignisse=None):
-    """Der Weg für haltepunkte: [{"zeile", "pakete"}] in Reihenfolge – Stellen, die nicht mehr im Weg stehen, vorne."""
-    from . import haltepunkte, zeitplan
+    """Der Weg für haltepunkte: [{"zeile", "pakete"}] in Reihenfolge – Stellen, die nicht mehr im Weg stehen, vorne.
+    A3007: dieselben Zeilen, die Marcel im Ablauf sieht (ablauf_api.weg_zeilen – Handordnung und aufloesen eingerechnet, Zeile n = n-te
+    Zeile der Zone „offen“); Laufendes als Zeile 0 (A2675); Aufgaben ohne Agentenarbeit stehen nicht im Weg (sie halten „am Ende“ nicht)."""
+    from . import ablauf_api, haltepunkte
     ereignisse = haltepunkte.lesen(con, pid) if ereignisse is None else ereignisse
-    z = zeitplan.berechnen(con, pid)
-    laeuft = [x["aid"] for x in z["pakete"] if x["zustand"] == "laeuft"]   # A2675: ein laufendes Paket steht noch im Weg (Zeile 0)
-    plan = ([{"zeile": 0, "pakete": laeuft}] if laeuft else []) + [{"zeile": x["stufe"], "pakete": list(x["pakete"])}
-                                                                   for x in z.get("zeilen") or [] if x["stufe"] != 0]
+    laeuft, offen = ablauf_api.weg_zeilen(con, pid)
+    plan = ([{"zeile": 0, "pakete": laeuft}] if laeuft else []) + [{"zeile": i, "pakete": z} for i, z in enumerate(offen, 1)]
     im_weg, zeilen = {a for x in plan for a in x["pakete"]}, {x["zeile"] for x in plan}
     vorne, gelaufen = [], []
     for h in haltepunkte.haltepunkte(ereignisse):

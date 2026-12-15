@@ -157,6 +157,25 @@ def _kopf(con, pid, plan):
 def ansicht(con, pid, jetzt=None):
     """{"jetzt", "kopf", "gelaufen": [Zeile], "laeuft": [Chip], "offen": [[Chip]], "ohne_agentenarbeit": [Chip],
     "konflikte": [{"aid", "code", "werte", "grund"}], "haltepunkte", "ordnung"} – siehe Modul-Text."""
+    z = _zonen(con, pid, jetzt)
+    plan, ordn, chip = z["plan"], z["ordnung"], z["chip"]
+    return {"jetzt": plan["jetzt"], "kopf": _kopf(con, pid, plan), "gelaufen": gelaufen(con, pid),
+            "laeuft": [chip(i, stufe=z["stufe"].get(i, "programmiert")) for i in z["laeuft"]], "offen": z["offen"],
+            "ohne_agentenarbeit": [chip(i) for i in z["ohne"]],
+            "konflikte": [{"aid": x, "code": g[0], "werte": g[1], "grund": grund_text(g)} for x, gs in z["rest"].items() for g in gs],
+            "haltepunkte": haltepunkte_der_ansicht(con, pid),
+            "ordnung": {"von": ordn["von"], "zeit_utc": ordn["zeit_utc"]} if ordn else None}
+
+
+def weg_zeilen(con, pid):
+    """A3007: die Zeilen, die Marcel im Ablauf sieht – (laufend: [aid], offen: [[aid]]), dieselbe Rechnung wie ansicht (Handordnung,
+    aufloesen, ohne Aufgaben ohne Agentenarbeit). Grundlage des Wegs der Haltepunkte (verteilen.haltepunkt_weg)."""
+    z = _zonen(con, pid)
+    return list(z["laeuft"]), [[c["aid"] for c in zeile] for zeile in z["offen"]]
+
+
+def _zonen(con, pid, jetzt=None):
+    """Die Zonen „läuft“ und „offen“ samt Gruppe „ohne_agentenarbeit“ – gemeinsam für ansicht und weg_zeilen (A3007: eine Rechnung)."""
     from . import zeitplan
     plan = zeitplan.berechnen(con, pid, jetzt=jetzt)
     weg = _auf_dem_weg(con, pid)
@@ -195,12 +214,7 @@ def ansicht(con, pid, jetzt=None):
     if ordn:
         zeilen = _mit_ordnung(con, pid, ordn, zeilen, chip)
     zeilen, rest = aufloesen(zeilen, plan.get("plaetze", 0))
-    return {"jetzt": plan["jetzt"], "kopf": _kopf(con, pid, plan), "gelaufen": gelaufen(con, pid),
-            "laeuft": [chip(i, stufe=stufe.get(i, "programmiert")) for i in ids_l], "offen": zeilen,
-            "ohne_agentenarbeit": [chip(i) for i in ohne],
-            "konflikte": [{"aid": x, "code": g[0], "werte": g[1], "grund": grund_text(g)} for x, gs in rest.items() for g in gs],
-            "haltepunkte": haltepunkte_der_ansicht(con, pid),
-            "ordnung": {"von": ordn["von"], "zeit_utc": ordn["zeit_utc"]} if ordn else None}
+    return {"plan": plan, "laeuft": ids_l, "offen": zeilen, "ohne": ohne, "rest": rest, "ordnung": ordn, "chip": chip, "stufe": stufe}
 
 
 def _mit_ordnung(con, pid, ordn, zeilen, chip):
