@@ -33,7 +33,7 @@ class Auswahl(unittest.TestCase):
         direkt, fueller, weg = testlauf.kurz_teile(["README.md"], WURZEL, dauern={}, budget_s=1, prozesse=1)
         self.assertIn("test_hilfesaetze_kurz", direkt)
         self.assertIn("test_sperrliste", direkt)                                         # Wächter und übergreifend: gewählt
-        for n in ("test_platz", "test_ohne_fenster", "test_zeilenenden"):
+        for n in ("test_platz", "test_ohne_fenster", "test_speicher_eigen", "test_claude_start"):   # nur IMMER, von README nicht gewählt
             self.assertIn(n, fueller)
             self.assertNotIn(n, direkt + weg)
         self.assertIn("test_platz", testlauf.kurz_teile(["tests/test_platz.py"], WURZEL, dauern={}, budget_s=1)[0])   # geändert: gewählt
