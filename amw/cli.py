@@ -3280,7 +3280,7 @@ def cmd_rezept(a, con):
 
 
 # A2087: welche Unterbefehle --text/--text-datei überhaupt nehmen – bei allen anderen ging der Text still verloren
-TEXT_AKTIONEN = {"aufgabe": ("plan", "nachtrag"), "thema": ("hinweis", "pflegen", "einwaende-erledigt"), "termin": ("bereit",),
+TEXT_AKTIONEN = {"aufgabe": ("plan", "nachtrag", "klickweg"), "thema": ("hinweis", "pflegen", "einwaende-erledigt"), "termin": ("bereit",),
                  "frage": ("antworten", "nachtrag", "weiterleiten"), "runde": ("schreiben",), "spec": ("schreiben",), "hinweis": ("setzen",),
                  "ki": ("vermerk",), "beschluss": ("neu",), "dokument": ("kommentar", "ueberarbeiten"), "notiz": ("setzen",),
                  "regelwerk": ("uebernehmen",), "release": ("merge", "version")}

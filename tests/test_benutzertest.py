@@ -4,7 +4,7 @@ import io
 import os
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
 
 from amw import benutzertest as bt
@@ -192,10 +192,10 @@ class Punkt(Grund):
         kern.agent_neu(self.con, self.pid, "CC1")
         with db.schreiben(self.con):
             self.con.execute("UPDATE aufgabe SET agent = 'CC1' WHERE id = ?", (a,))
-        aus = io.StringIO()
-        with mock.patch.dict(os.environ, {"AMW_DB": os.path.join(self.ordner.name, "t.db")}), redirect_stdout(aus):
+        aus, fehler = io.StringIO(), io.StringIO()
+        with mock.patch.dict(os.environ, {"AMW_DB": os.path.join(self.ordner.name, "t.db")}), redirect_stdout(aus), redirect_stderr(fehler):
             rc = cli.main(["aufgabe", "klickweg", f"A{a}", "--text", "Projektweg › Schritt 5", "--von", "CC1", "--projekt", "P"])
-        self.assertEqual(rc, 0, aus.getvalue())
+        self.assertEqual(rc, 0, aus.getvalue() + fehler.getvalue())
         self.assertEqual(self.feld(a), "Projektweg › Schritt 5")
         self.assertIn(f"A{a}", aus.getvalue())
 
