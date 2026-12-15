@@ -5,13 +5,14 @@ Prüfung C gelten nicht mehr nur im Projekt, das die AMW selbst ist (ist_amw).
 - Kurztest-Befehl für jedes Projekt in derselben Reihenfolge: Einstellung kurztest_befehl, sonst gesamtlauf_befehl
   (cli._kurz_vorgabe, cli._kurztest_befehl).
 - Prüfung C eines p-Pakets in einem Projekt ≠ AMW hat einen Rückschritt-Befehl (regression_befehl, sonst dieselbe Regel) –
-  „ohne Rückschritt-Tests“ nur, wenn das Projekt gar keinen Befehl hat."""
+  „ohne Rückschritt-Tests“ nur, wenn das Projekt gar keinen Befehl hat.
+- Ganz ohne Befehl (TL #50100, 3): Belege bleiben Pflicht, kein Kurztest-Lauf, „Läufe:“ sagt, wie man ihn einstellt."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import json
 import os
 from unittest import mock
 
-from amw import buendel, cli, db, einrichtung, pruefung_c, vorpruefung
+from amw import buendel, cli, db, einrichtung, kern, pruefung_c, vorpruefung
 from tests.test_pruefbitte_kurztest import Kurztest
 from tests.test_pruefbitte_laeufe import Grund
 
@@ -53,6 +54,28 @@ class KurztestLauf(Kurztest, Fremd):
         self.assertEqual(self.gestartet, [(self.a, prid)])
         self.assertTrue(vorpruefung.kurztest_offen(self.con, self.a, prid))
         self.assertEqual(self.an("TL", "pruefbitte"), [])
+
+
+class OhneBefehl(Kurztest, Fremd):
+    """TL #50100 (3): Projekt ohne kurztest_befehl und gesamtlauf_befehl – Belege trotzdem, kein Kurztest-Lauf, die Bitte geht gleich
+    an den Prüfer mit dem Satz, wie man ihn einstellt; Prüfung C ohne Rückschritt-Tests mit diesem Grund."""
+    def test_pruefbitte_ohne_kurztest_mit_hinweis(self):
+        fix, prid = self.gestellt()
+        self.assertEqual(self.gestartet, [])
+        self.assertFalse(vorpruefung.kurztest_offen(self.con, self.a, prid))
+        (art, kurz, text), = self.an("TL", "pruefbitte")
+        self.assertIn(pruefung_c.OHNE_KURZTEST, text)
+
+    def test_ohne_belege_trotzdem_abgewiesen(self):
+        test, fix = self.code_paket()
+        self.abgewiesen(fix)
+
+    def test_pruefung_c_ohne_rueckschritt_und_amw_test_kurz_sagt_wie(self):
+        a = pruefung_c.projekt_abnahme(self.con, self.a)
+        self.assertEqual((a["regression"], a["hinweis"]), (None, pruefung_c.OHNE_REGRESSION))
+        with self.assertRaises(kern.AmwFehler) as e:
+            cli._kurztest_befehl(self.con, self.a)
+        self.assertEqual(str(e.exception), pruefung_c.OHNE_KURZTEST)
 
 
 class Befehl(Fremd):
