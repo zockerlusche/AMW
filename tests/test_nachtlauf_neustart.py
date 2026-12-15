@@ -59,7 +59,7 @@ class Versuche(_nk.Basis):
     def test_versuch_am_neustart_gestorben_zaehlt_nicht(self):
         eins = self.neustart_lauf()
         self.abgebrochen(lauf=eins)
-        self.rechnen(zeit(3), rc=None, lid=None)                               # zweiter Versuch …
+        self.rechnen(zeit(3), rc=None, lid=0)                               # zweiter Versuch …
         zwei = self.neustart_lauf("c" * 40)                                     # … stirbt beim nächsten Live ebenso
         with db.schreiben(self.con):
             e = nachtlauf._ereignisse(self.con, self.pid)[0]
@@ -73,7 +73,7 @@ class Versuche(_nk.Basis):
 
     def test_faden_weg_ohne_lauf_zaehlt_nicht(self):
         self.abgebrochen(fehler="abgebrochen (Dienst neu)")
-        self.rechnen(zeit(3), rc=None, lid=None)
+        self.rechnen(zeit(3), rc=None, lid=0)
         with db.schreiben(self.con):
             e = nachtlauf._ereignisse(self.con, self.pid)[0]
             self.con.execute("UPDATE plan_ereignis SET text = ? WHERE id = ?",
@@ -83,7 +83,7 @@ class Versuche(_nk.Basis):
     def test_zwei_echte_abbrueche_dann_keiner_mehr(self):
         eins = self.lauf("abgebrochen", ergebnis="abgebrochen: von CCamwTL beendet")
         self.abgebrochen(lauf=eins)
-        self.rechnen(zeit(3), rc=None, lid=None)
+        self.rechnen(zeit(3), rc=None, lid=0)
         zwei = self.lauf("abgebrochen", "c" * 40, "abgebrochen: von CCamwTL beendet")
         with db.schreiben(self.con):
             e = nachtlauf._ereignisse(self.con, self.pid)[0]
@@ -93,7 +93,7 @@ class Versuche(_nk.Basis):
     def test_neustart_zaehlt_nicht_echter_schon(self):
         eins = self.neustart_lauf()
         self.abgebrochen(lauf=eins)
-        self.rechnen(zeit(3), rc=None, lid=None)
+        self.rechnen(zeit(3), rc=None, lid=0)
         zwei = self.lauf("abgebrochen", "c" * 40, "abgebrochen: von CCamwTL beendet")
         with db.schreiben(self.con):
             e = nachtlauf._ereignisse(self.con, self.pid)[0]
