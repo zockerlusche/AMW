@@ -978,7 +978,7 @@ def _verweise_alle(con, pid, aid=None):
 
 def verweise_protokoll(con, pid, aid=None):
     """{Arbeitsgang: [Themen]} nach den Verweis-Ereignissen (der jüngste Eintrag je Thema gilt) – nur das Protokoll; gelesen nur für
-    B4 (oben) und vom einmaligen Umzug in die Verknüpfungen (umzug_verweise). Alle anderen lesen verweise()/verweise_alle()."""
+    B4 (oben) und vom einmaligen Umzug der Verweise in die Verknüpfungen (A2928). Alle anderen lesen verweise()/verweise_alle()."""
     return _verweise_aus(con.execute("SELECT aufgabe_id, text FROM plan_ereignis WHERE projekt_id = ? AND art = ?"
                                      + ("" if aid is None else " AND aufgabe_id = ?") + " ORDER BY id",
                                      (pid, VERWEIS) + (() if aid is None else (aid,))))
