@@ -329,6 +329,19 @@ class Seite(Rundgang):
         self.rueckfrage("und M1 kleiner")
         self.assertTrue(self.hinweis_da(None, "M1 kleiner"))
 
+    def test_thema_fenster_mit_besprechen(self):
+        """A3023 (TH200 A17): das Seitenfenster eines Themas in Schritt 2 hat unten das Feld „Besprechen“ – wie in Schritt 1."""
+        self.groesse("pc")
+        self.oeffnen("projektweg", GROB)
+        self.tab.js(f"{GROB}.click(); true")
+        self.warten("zustand.pwDaten && zustand.pwDaten.grob_schritt && zustand.pwDaten.grob_schritt.themen.length > 0")
+        tid = self.tab.js("zustand.pwDaten.grob_schritt.themen[0].id")
+        self.tab.js(f"pwOeffne({{art: 'sgthema', id: {tid}}}); true")
+        feld = f"{FENSTER} && {FENSTER}.querySelector('.pjw-bespr[data-stueck=\"TH{tid}\"]')"
+        self.warten(feld)
+        self.assertEqual(self.tab.js(f"{FENSTER}.getAttribute('data-th')"), str(tid))
+        self.assertEqual(self.tab.js(f"[...{FENSTER}.querySelectorAll('.pjw-sf-feld')].pop().classList.contains('pjw-bespr')"), True)   # unten
+
     def geaendert(self):
         return geaendert(self.con, self.pid)
 
