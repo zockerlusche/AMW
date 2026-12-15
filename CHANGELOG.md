@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.262.2 – 16.12.2026 · Test_b3010_sofort_live in drei Module geteilt
+- **Behoben:** Test_b3010_sofort_live in drei Module geteilt
+
 ## 1.262.1 – 15.12.2026 · Fehlen im Kurztest nur Module an der Zeitgrenze, geht die Pr
 - **Behoben:** Fehlen im Kurztest nur Module an der Zeitgrenze, geht die Prüfbitte trotzdem an den Prüfer – ohne Sofort-Live, mit dem Bündel.
 
