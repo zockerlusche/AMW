@@ -2595,12 +2595,13 @@ body.alf-zieht .alf-gap { height: 22px; margin: 2px 0; border: 1px dashed var(--
 .sg-liste .sg-ms > .pjw-nr, .sg-liste .sg-ms > span:nth-child(2) { padding-left: 14px; }
 .sg-liste .sg-ms > span:nth-child(2) { min-width: 0; overflow-wrap: anywhere; }
 .sg-liste .sg-ms > .pjw-rechts { font-size: 12.5px; text-align: right; }
+.sg-liste .sg-thema > .pjw-rechts { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }   /* A3005: „Übernehmen“ und „Nein“ mit Abstand wie die Knöpfe im Kopf */
 .sg-liste .sg-betroffen { background: var(--bernstein-weich); }
 .sg-stand { font-size: 12.5px; margin-top: 2px; }
 @media (max-width: 760px) {
   .pjw-ast-inhalt > .pjw-ast-leiste > .sg-knoepfe { margin-left: 0; justify-content: flex-start; }
   .sg-liste .pjw-zeile { grid-template-columns: 50px minmax(0, 1fr); row-gap: 3px; }
-  .sg-liste .pjw-zeile > .pjw-rechts { grid-column: 2; justify-self: start; text-align: left; }
+  .sg-liste .pjw-zeile > .pjw-rechts { grid-column: 2; justify-self: start; text-align: left; justify-content: flex-start; }
 }
 </style>
 </head>
