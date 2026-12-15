@@ -211,10 +211,12 @@ class Neustart(Basis):
     def test_nach_zwei_versuchen_keiner_mehr_und_lief_nicht_nennt_beide(self):
         self.abgebrochen(lauf=5)
         self.rechnen(zeit(3), rc=None, lid=12)                                                # auch der zweite rechnete nicht
-        with db.schreiben(self.con):                                                          # wie nach einem Dienst-Neustart im zweiten
+        with db.schreiben(self.con):                                                          # A3014: von außen beendet (ein Neustart des
+            db.einfuegen(self.con, "lauf", id=12, projekt_id=self.pid, agent="TL", beschreibung=nachtlauf.titel("c" * 40),   # Dienstes
+                         status="abgebrochen", angemeldet_utc=db.jetzt(), ergebnis="abgebrochen: von TL beendet")   # zählte nicht)
             e = nachtlauf._ereignisse(self.con, self.pid)[0]
             self.con.execute("UPDATE plan_ereignis SET text = ? WHERE id = ?",
-                             (json.dumps(dict(nachtlauf._ohne(e), fehler="abgebrochen (Dienst neu)")), e["id"]))
+                             (json.dumps(dict(nachtlauf._ohne(e), fehler="Gesamtlauf L12 abgebrochen")), e["id"]))
         self.assertFalse(nachtlauf.faellig(self.con, self.pid, zeit(4)))
         self.assertEqual(nachtlauf.melden(self.con, self.pid, zeit(7)), "Klick-Test der Nacht lief nicht")
         text = self.con.execute("SELECT text FROM nachricht ORDER BY id DESC").fetchone()[0]
