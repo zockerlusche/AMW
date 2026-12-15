@@ -5,6 +5,8 @@
 - Grün: die Prüfbitte geht an den Prüfer, „Läufe: …“ nennt „Kurztest L<nr>“; erst dann Stil und Sprachprüfung (betrieb.nach_annahme).
 - Rot: die AMW setzt die Prüfbitte auf ROT, Meldung an den Bauer mit den roten Modulen, Fehlerblock und Ausgabe-Datei – nicht an den Prüfer.
 - Technik (Zeitlimit, nicht ausführbar): Meldung an den Lead, die Prüfbitte bleibt zurückgehalten.
+- A3054: fehlen NUR direkte Module an der Zeitgrenze (rc RC_OFFEN), geht die Bitte trotzdem an den Prüfer – mit „Kurztest unvollständig
+  (L…): nicht gelaufen … – kein Sofort-Live“; der Kurztest bleibt nicht grün, das Paket geht mit dem Bündel und dessen Gesamtlauf.
 - Liegt schon ein grüner Kurztest auf genau dem SHA vor, startet keiner; die Bitte geht gleich an den Prüfer.
 - Der Lauf trägt „Stand <sha> sauber“ und den Kurztest-Befehl – betrieb.kurztest_gruen findet ihn als Beleg."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
@@ -127,6 +129,41 @@ class Befund(Kurztest):
         self.assertIn("Zeitlimit 600 s", meldung[0][2])
         self.assertEqual(self.an("TL", "pruefbitte"), [])
         self.assertEqual(self.pruefung(prid)["ergebnis"], "offen")
+
+    def test_nur_zeitgrenze_geht_an_den_pruefer_ohne_sofort_live(self):
+        """A3054 (TH188): fehlen nur direkte Module an der Zeitgrenze (sonst nichts rot), geht die Bitte an den Prüfer – mit der Zeile
+        „Kurztest unvollständig“; der Kurztest bleibt nicht grün (kein Sofort-Live, B3010), keine Meldung „zurückgehalten“ an den Lead."""
+        fix, prid = self.gestellt()
+        grenze = f"!! {testlauf.ZEITGRENZE_DIREKT}: 2 – test_b3010_sofort_live, test_platz"
+        ausgabe = f"[1/3] test_x ok 2.0s (p1)\n!! Zeitgrenze 5 min erreicht – 2 Module nicht gelaufen\n{grenze}\nRan 40 tests in 300s\n\nFAILED (nicht gelaufen=2)\n"
+        r = {"rc": testlauf.RC_OFFEN, "ausgabe": ausgabe, "befund": "C/technik", "grund": grenze}
+        self.assertEqual(self.ausfuehren(prid, r), "unvollstaendig")
+        self.assertIsNone(betrieb.kurztest_gruen(self.con, self.a, fix))                      # kein Sofort-Live
+        lid = self.con.execute("SELECT id FROM lauf WHERE beschreibung LIKE ? ORDER BY id DESC", (f"Kurztest P{prid}%",)).fetchone()[0]
+        l = betrieb.lauf_zeile(self.con, self.a, lid)
+        self.assertEqual((l["status"], l["rc"]), ("fertig", testlauf.RC_OFFEN))
+        zeile = (f"Kurztest unvollständig (L{lid}): nicht gelaufen test_b3010_sofort_live, test_platz – kein Sofort-Live;"
+                 " die rechnet der Gesamtlauf des Bündels")
+        (_, kurz, text), = self.an("TL", "pruefbitte")
+        self.assertIn(f"P{prid}", kurz)
+        self.assertIn(zeile, text)
+        self.assertNotIn(vorpruefung.KURZ_FOLGT, text)
+        p = self.pruefung(prid)
+        self.assertIn(zeile, p["punkte"])
+        self.assertEqual(p["ergebnis"], "offen")
+        self.assertEqual([m for m in self.an("TL", "meldung") if "Kurztest nicht gelaufen" in m[1]], [])
+        self.assertFalse(vorpruefung.kurztest_offen(self.con, self.a, prid))
+        self.nach_annahme.assert_called_once_with(self.con, self.a, prid, False)
+
+    def test_haenger_an_der_zeitgrenze_bleibt_zurueck(self):
+        """A3054: ein Hänger (Frist, rc 124) bleibt Technik – auch wenn die Ausgabe zusätzlich die Zeitgrenze nennt."""
+        _, prid = self.gestellt()
+        ausgabe = f"Läuft gerade: test_platz\n!! {testlauf.ZEITGRENZE_DIREKT}: 1 – test_platz\n"
+        self.assertEqual(self.ausfuehren(prid, {"rc": 124, "ausgabe": ausgabe, "befund": "C/technik"}), "technik")
+        self.assertEqual(len([m for m in self.an("TL", "meldung") if "Kurztest nicht gelaufen" in m[1]]), 1)
+        self.assertEqual(self.an("TL", "pruefbitte"), [])
+        self.assertEqual(self.pruefung(prid)["ergebnis"], "offen")
+        self.nach_annahme.assert_not_called()
 
     def test_ersetzte_pruefbitte_bekommt_nur_den_befund(self):
         _, prid = self.gestellt()
