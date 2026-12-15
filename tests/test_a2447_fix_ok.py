@@ -111,6 +111,7 @@ class TlMitWortlaut(Teststufen):
                 ba.fix_freigeben_lead(self.con, self.pid, "CoTL", self.a, w)
         with db.schreiben(self.con):
             anderes = db.einfuegen(self.con, "projekt", name="SweepIt3D", angelegt_utc=db.jetzt())
+        kern.agent_neu(self.con, anderes, "TL", rolle="lead")                               # er erfasst dort den Wortlaut
         fremd = self.w(pid=anderes)
         with self.assertRaisesRegex(kern.AmwFehler, f"W{fremd}"):
             ba.fix_freigeben_lead(self.con, self.pid, "CoTL", self.a, f"W{fremd}")            # Wortlaut aus einem anderen Projekt

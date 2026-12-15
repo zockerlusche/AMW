@@ -72,6 +72,7 @@ class FixOkTl(Grund):
                 ba.fix_freigeben_lead(self.con, self.pid, wer, self.a, f"W{w}")
         with db.schreiben(self.con):
             anderes = db.einfuegen(self.con, "projekt", name="SweepIt3D", angelegt_utc=db.jetzt())
+        kern.agent_neu(self.con, anderes, "TL", rolle="lead")                               # er erfasst dort den Wortlaut
         fremd = self.w(pid=anderes)
         with self.assertRaises(kern.AmwFehler) as f:                                       # ein Wortlaut aus einem anderen Projekt
             ba.fix_freigeben_lead(self.con, self.pid, "CoTL", self.a, f"W{fremd}")
