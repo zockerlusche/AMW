@@ -33,7 +33,7 @@ function fuStufen(stufen, umsetzung, bogen) {
 const fuGezeigt = d => { const ms = d.fein_schritt.meilensteine; return ms.find(m => m.bogen === zustand.pwMs) || ms.find(m => m.stand !== "leer") || ms[0]; };
 function pwFein(d) {
   const n = fuGezeigt(d), teile = pwFeinDich().map(x => pwEntscheidung(d, x));   /* A2705: Entscheidungen mit Knopf */
-  if (!n) return teile;                                                  /* TH156 Regel 4: Leeres bleibt leer */
+  if (!n) return [...teile, el("div", { class: "leer fu-nichts" }, t("fu_nichts"))];   /* A3040 (TH200 F): leise „Nichts zu planen.“ */
   pwKopfZusatz = el("div", { class: "pjw-zaehler fu-kopf" }, el("span", { class: "pjw-pfad sehrleise" }, fuBezug(n.thema, pwM(n))),
     el("a", { class: "verweis fu-ms", "data-bogen": n.bogen, onclick: () => pwOeffne({ art: "bogen", id: n.bogen }) }, n.titel),
     n.stand === "entwurf" ? el("span", { class: "leise" }, "· " + pwN("fu_arbeitsgaenge", n.anzahl)) : null,

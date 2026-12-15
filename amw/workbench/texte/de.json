@@ -3870,6 +3870,7 @@
   "bsp_v_nachtrag": "Vorschlag: Neues Paket als Nachtrag",
   "bsp_v_thema_neu": "Vorschlag: Neues Thema",
   "fu_arbeitsgaenge": "{n} Arbeitsgänge",
+  "fu_nichts": "Nichts zu planen.",
   "fu_arbeitsgaenge1": "1 Arbeitsgang",
   "fu_stufe": "Stufe {n}",
   "fu_headless_anteil": "{x} % Headless",

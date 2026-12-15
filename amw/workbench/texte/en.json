@@ -3870,6 +3870,7 @@
   "bsp_v_nachtrag": "Suggestion: New package as an addendum",
   "bsp_v_thema_neu": "Suggestion: New topic",
   "fu_arbeitsgaenge": "{n} work items",
+  "fu_nichts": "Nothing to plan.",
   "fu_arbeitsgaenge1": "1 work item",
   "fu_stufe": "Stage {n}",
   "fu_headless_anteil": "{x} % headless",
