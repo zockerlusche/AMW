@@ -5282,7 +5282,7 @@ def parser():
 
     x = s.add_parser("regelwerk", help="Grund-Regelwerk im bestehenden Projekt: abgleich [--ablegen] | uebernehmen G7 [--text …]")
     x.add_argument("aktion", choices=["abgleich", "uebernehmen"])
-    x.add_argument("nr", nargs="?", help="uebernehmen: Nummer der Grundregel (G1 … G19, W1 … W4)")
+    x.add_argument("nr", nargs="?", help="uebernehmen: Nummer der Grundregel (z. B. G7, W1 – die Liste zeigt amw regelwerk abgleich)")
     x.add_argument("--text", help="uebernehmen: eigener Wortlaut statt dem der Vorlage")
     x.add_argument("--ablegen", action="store_true", help="abgleich: als Dokument ablegen und dem Lead schicken")
     x.set_defaults(f=cmd_regelwerk)

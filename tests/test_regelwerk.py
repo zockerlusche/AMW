@@ -61,9 +61,9 @@ class Uebernahme(Grund):
         self.assertEqual((erg["regeln"], len(regeln), erg["dod"]), (len(g) + 1, len(g) + 1, True))
         self.assertEqual([r["vorlage"] for r in regeln], [f"{x}/{N}" for x in g] + [f"W4/{N}"])
         self.assertEqual({r["beleg"] for r in regeln}, {f"B{erg['beschluss']}"})                # Regeln brauchen einen Beschluss als Quelle
-        self.assertTrue(regeln[0]["text"].startswith("Versionen. Jede Auslieferung bekommt eine Version"))
+        self.assertTrue(regeln[0]["text"].startswith("Versionen. Versionen vergibt die AMW"))
         b = self.con.execute("SELECT stichwort, regel, quelle FROM beschluss WHERE id = ?", (erg["beschluss"],)).fetchone()
-        self.assertIn("Grund-Regelwerk 8 übernommen: G1, G2", b["regel"])
+        self.assertIn(f"Grund-Regelwerk {N} übernommen: G1, G2", b["regel"])
         self.assertEqual(planung.leitbild(self.con, self.pid)["dod"], regelwerk.vorlage("de")["dod"])
         with self.assertRaises(kern.AmwFehler):                                                 # nur beim Anlegen
             regelwerk.uebernehmen(self.con, self.pid, kern.ENTWICKLER)
@@ -73,7 +73,7 @@ class Uebernahme(Grund):
         regeln = self.regeln()
         self.assertEqual([(r["nr"], r["vorlage"]) for r in regeln], [(1, f"G1/{N}"), (2, f"G13/{N}"), (3, f"W1/{N}")])   # Reihenfolge der Vorlage
         self.assertEqual(regeln[1]["text"], "Keine Geheimnisse – nirgends.")
-        self.assertTrue(regeln[0]["text"].startswith("Versions. Every delivery"))
+        self.assertTrue(regeln[0]["text"].startswith("Versions. The AMW assigns"))
         for falsch in (["G99"], []):
             with self.assertRaises(kern.AmwFehler):
                 regelwerk.uebernehmen(self.con, self.pid, kern.ENTWICKLER, auswahl=falsch)
@@ -129,7 +129,7 @@ class Anlegen(unittest.TestCase):
         schritte = assistent.schnell("Neu", lead="Chef", agenten=("A1",), hooks=False, ausgabe=lambda *a: None, lead_chat=True,
                                      regelwerk={"auswahl": None, "texte": {}, "sprache": "de"})
         n = len(regelwerk.vorgabe()) + 1                                                       # alle G + W4 (A2564: aus der Vorlage)
-        self.assertTrue(any(f"Grund-Regelwerk 8: {n} Regeln übernommen" in s and "Definition of Done" in s for s in schritte), schritte)
+        self.assertTrue(any(f"Grund-Regelwerk {N}: {n} Regeln übernommen" in s and "Definition of Done" in s for s in schritte), schritte)
         self.assertTrue(any("Version 0.1.0 eingetragen" in s for s in schritte), schritte)
         con = db.verbinde()
         self.addCleanup(con.close)

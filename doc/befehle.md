@@ -2074,7 +2074,8 @@ usage: amw regelwerk [-h] [--text TEXT] [--ablegen] [--von VON]
 
 positional arguments:
   {abgleich,uebernehmen}
-  nr                    uebernehmen: Nummer der Grundregel (G1 … G19, W1 … W4)
+  nr                    uebernehmen: Nummer der Grundregel (z. B. G7, W1 – die
+                        Liste zeigt amw regelwerk abgleich)
 
 options:
   -h, --help            show this help message and exit
