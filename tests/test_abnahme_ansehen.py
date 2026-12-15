@@ -3,9 +3,12 @@ Mensch): eine Adresse (http/https) öffnet der Knopf, sonst ist es ein Befehl, d
 der Mensch, nur am PC. Leer: kein Knopf – auch beim Projekt AMW (keine Sonderregel, B3091)."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import os
+import time
 from unittest import mock
 
-from amw import aktionen, einrichtung, kern, schritt_abnahme
+from amw import aktionen, einrichtung, feinplanung, grobplan, kern, schritt_abnahme
+from tests.rundgang import Rundgang
+from tests.test_projektweg_seite import demo
 from tests.test_schritt_abnahme import Grund
 
 
@@ -38,6 +41,26 @@ class Einstellung(Grund):
             self.assertIsNone(schritt_abnahme.ansehen(self.con, self.pid))
 
 
+class Wege(Grund):
+    def test_online_nur_eine_adresse(self):
+        """Ein Befehl läuft später am PC – online eingetragen wäre er ein Weg von außen auf den PC (wie Ordner, A2849)."""
+        with self.assertRaises(aktionen.Ungueltig):
+            aktionen.einstellen(self.con, self.pid, "projekt", {"ansehen": "calc.exe"}, "netz")
+        aktionen.einstellen(self.con, self.pid, "projekt", {"ansehen": "https://example.test"}, "netz")
+        aktionen.einstellen(self.con, self.pid, "projekt", {"ansehen": "godot --path ."}, "seite")
+        self.assertEqual(schritt_abnahme.ansehen(self.con, self.pid), {"art": "befehl"})
+        aktionen.einstellen(self.con, self.pid, "projekt", {"ansehen": "godot --path .", "takt_min": 5}, "netz")   # unverändert mitgeschickt
+        with self.assertRaises(aktionen.Ungueltig):
+            aktionen.einstellen(self.con, self.pid, "projekt", {"ansehen": "godot --path . --anders"}, "netz")
+
+    def test_aus_dem_onboarding(self):
+        from amw import onboarding_agent, zurueckrollen
+        self.assertIn("ansehen", zurueckrollen.ONBOARDING)
+        live = next(s for s in onboarding_agent.MASKE if s["schritt"] == "live")             # im Schritt „Live-Weg“
+        f = next(f for f in live["felder"] if f["feld"] == "ansehen")
+        self.assertEqual((f["art"], f["max"], f["pflicht"]), ("text", 300, False))
+
+
 class Starten(Grund):
     def setUp(self):
         super().setUp()
@@ -66,6 +89,71 @@ class Starten(Grund):
         with self.assertRaises(kern.AmwFehler):
             schritt_abnahme.ansehen_starten(self.con, self.pid, kern.ENTWICKLER)
         self.assertEqual(self.gestartet, [])
+
+
+class Seite(Rundgang):
+    """Im echten Browser: an der Karte (der Mensch ist dran) steht „Ansehen“ nur mit Einstellung; eine Adresse öffnet ein Fenster, ein
+    Befehl geht an die AMW."""
+    ANSEHEN = None
+
+    def daten(self):
+        kern.agent_neu(self.con, self.pid, "CC1")
+        for ziel in (grobplan, feinplanung):
+            p = mock.patch.object(ziel, "STARTER", lambda *a, **k: 4711)
+            p.start()
+            self.addCleanup(p.stop)
+        demo(self.con, self.pid, "abschluss")
+        if self.ANSEHEN:
+            kern.projekt_einstellen(self.con, self.pid, "TL", ansehen=self.ANSEHEN)
+
+    KNOPF = "document.querySelector('.sa-karte .sa-ansehen')"
+
+    def auf(self):
+        self.oeffnen("projektweg", "document.querySelector('.pjw-kacheln')")
+        self.tab.js("document.querySelector('.pjw-kachel[data-schritt=abschluss]').click(); true")
+        self.warten("document.querySelector('.sa-karte button.haupt')")
+
+
+class SeiteOhne(Seite):
+    def test_ohne_einstellung_kein_knopf(self):
+        self.auf()
+        self.assertFalse(self.tab.js(f"!!{self.KNOPF}"))
+
+
+class SeiteAdresse(Seite):
+    ANSEHEN = "https://example.test/spiel"
+
+    def test_adresse_oeffnet_ein_fenster(self):
+        self.auf()
+        self.tab.js("window.__offen = []; window.open = (...a) => { window.__offen.push(a); return null; }; true")
+        self.assertEqual(self.tab.js(f"{self.KNOPF}.textContent"), "Ansehen")
+        self.tab.js(f"{self.KNOPF}.click(); true")
+        self.assertEqual(self.tab.js("window.__offen[0].slice(0, 2)"), ["https://example.test/spiel", "_blank"])
+
+    def test_bilder(self):
+        for g, t in (("pc", "hell"), ("pc", "dunkel"), ("handy", "hell"), ("handy", "dunkel")):
+            self.assertEqual(self.besuchen("projektweg", "a3012-ansehen-adresse", bereit="document.querySelector('.pjw-kacheln')",
+                                           tun="document.querySelector('.pjw-kachel[data-schritt=abschluss]').click()",
+                                           danach="document.querySelector('.sa-karte .sa-ansehen')", g=g, t=t), [], f"{g} {t}")
+
+
+class SeiteBefehl(Seite):
+    ANSEHEN = "godot --path ."
+
+    def test_befehl_geht_an_die_amw(self):
+        gestartet = []
+        p = mock.patch.object(schritt_abnahme, "STARTER", lambda befehl, ordner: gestartet.append(befehl) or 1)
+        p.start()
+        self.addCleanup(p.stop)
+        ordner = os.path.join(self.ordner.name, "projekt")
+        os.makedirs(ordner, exist_ok=True)
+        kern.projekt_ordner_setzen(self.con, self.pid, ordner)
+        self.auf()
+        self.tab.js(f"{self.KNOPF}.click(); true")
+        ende = time.time() + 8
+        while not gestartet and time.time() < ende:
+            time.sleep(0.2)
+        self.assertEqual(gestartet, ["godot --path ."])
 
 
 if __name__ == "__main__":
