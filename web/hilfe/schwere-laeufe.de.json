@@ -121,7 +121,7 @@
   ],
   [
    "Wie lange darf ein eigener schwerer Lauf eines Agenten dauern?",
-   "Tagsüber höchstens so lange wie ein Kurztest (Projekt-Einstellung `kurztest_min`, Vorgabe 5 Minuten). Beim Anmelden steht die Frist da; an der Frist endet der Lauf, und was noch nicht fertig war, steht mit Namen in der Ausgabe. Länger nur mit `--nacht` – dann startet der Lauf erst nachts (im KI-Fenster, sonst 22–06 Uhr) – oder wenn du ihn vorziehst. Kurztest, Gesamtlauf und die Läufe der AMW selbst sind ausgenommen."
+   "Tagsüber höchstens so lange wie ein Kurztest (Projekt-Einstellung `kurztest_min`, Vorgabe 5 Minuten). Beim Anmelden steht die Frist da; an der Frist endet der Lauf, und was noch nicht fertig war, steht mit Namen in der Ausgabe. Länger nur mit `--nacht` – dann startet der Lauf erst nachts (im KI-Fenster, sonst 22–06 Uhr) – oder wenn du ihn vorziehst. Ausgenommen sind der Kurztest und die Läufe der AMW selbst. Die ganze Suite eines Agenten fällt auch darunter – sie rechnet die AMW beim Bündeln und nachts."
   ],
   [
    "Was passiert, wenn das Fenster des Agenten den wartenden Befehl beendet?",

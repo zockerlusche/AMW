@@ -121,7 +121,7 @@
   ],
   [
    "How long may an agent's own heavy run take?",
-   "During the day at most as long as a short test (project setting `kurztest_min`, default 5 minutes). The limit is shown at registration; at the limit the run ends, and whatever was not finished is named in the output. Longer only with `--nacht` – the run then starts at night (in the AI window, otherwise 22–06) – or if you move it up. Short tests, full runs and the AMW's own runs are exempt."
+   "During the day at most as long as a short test (project setting `kurztest_min`, default 5 minutes). The limit is shown at registration; at the limit the run ends, and whatever was not finished is named in the output. Longer only with `--nacht` – the run then starts at night (in the AI window, otherwise 22–06) – or if you move it up. Short tests and the AMW's own runs are exempt. An agent's full suite falls under the limit too – AMW runs it when bundling and at night."
   ],
   [
    "What happens if the agent's window ends the waiting command?",

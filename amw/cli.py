@@ -2621,14 +2621,15 @@ def _lauf_ausfuehren(con, pid, a):
     von = _von(a)
     from . import laufdienst
     gesamt = laufdienst.ist_gesamtlauf(con, pid, befehl, beschreibung)
-    if gesamt and not a.frist:                       # A2386: Frist nur, wenn das Projekt sie bewusst einstellt (Vorgabe 0 = keine)
-        a.frist = laufdienst.gesamtlauf_frist(con, pid) or None
     if not gesamt and a.schwer and not a.frist and betrieb.kurz_genug(a.dauer, betrieb.NEBEN_FRIST_MIN):
         a.frist = betrieb.NEBEN_FRIST_MIN            # A2324: kurz angegeben → spätestens nach der doppelten Grenze beendet
     nacht = bool(getattr(a, "nacht", False))
-    eigene = None if a.frist else betrieb.eigene_frist(con, pid, befehl, a.schwer, gesamt, nacht, 0, von)   # A2531: tagsüber hart
+    eigene = None if a.frist else betrieb.eigene_frist(con, pid, befehl, a.schwer, nacht, 0, von)   # A2531: tagsüber hart (A3011: auch die Suite)
+    if gesamt and not a.frist and not eigene:        # A2386: Frist nur, wenn das Projekt sie bewusst einstellt (Vorgabe 0 = keine)
+        a.frist = laufdienst.gesamtlauf_frist(con, pid) or None
     if eigene:
-        print(f"Frist {eigene} min (tagsüber für eigene schwere Läufe) – für mehr: --nacht", flush=True)
+        print(f"Frist {eigene} min (tagsüber für eigene schwere Läufe" + (" – die ganze Suite rechnet die AMW beim Bündeln und nachts"
+              if gesamt else "") + ") – für mehr: --nacht", flush=True)
     lid = betrieb.lauf_start(con, pid, von, beschreibung, a.rezept, _schwer(a, a.rezept, getattr(a, "dauerlauf", False)), a.schirm, a.aufgabe, warten=True,
                              erwartet_min=a.dauer, gpu=a.gpu, braucht_gb=a.braucht_gb, braucht_vram_gb=a.braucht_vram_gb,
                              braucht_platte_gb=a.braucht_platte_gb, befehl=befehl, ordner=os.getcwd(),
@@ -2658,7 +2659,7 @@ def _lauf_ausfuehren(con, pid, a):
         belegung.lauf_vergessen(lid)
         return _lauf_vom_dienst(con, pid, lid)
     if not a.frist:                                  # A2531: beim Start entscheiden – inzwischen Nacht oder vom Menschen vorgezogen: keine
-        a.frist = betrieb.eigene_frist(con, pid, befehl, a.schwer, gesamt, nacht, betrieb.lauf_zeile(con, pid, lid)["rang"], von)
+        a.frist = betrieb.eigene_frist(con, pid, befehl, a.schwer, nacht, betrieb.lauf_zeile(con, pid, lid)["rang"], von)             or ((laufdienst.gesamtlauf_frist(con, pid) or None) if gesamt else None)
     befehl = laufdienst.mit_pipefail(befehl)         # A2182: sh -c '… | grep …' meldet kein rc 0 mehr bei rotem Test
     stand = betrieb.stand_text(betrieb.pruefstand(befehl, os.getcwd()))   # was beim Start wirklich im Ordner liegt (TL #24259)
     # A1904: die ganze Ausgabe immer auch in eine Datei – ohne --ergebnis nach daten/laeufe/L<nr>.txt (laufdienst.ergebnis_pfad),

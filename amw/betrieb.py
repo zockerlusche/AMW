@@ -899,11 +899,12 @@ def _kurztest_min(con, pid):
     return max(1, testlauf.kurz_budget_s(e.get("kurztest_min")) // 60)
 
 
-def eigene_frist(con, pid, befehl, schwer, gesamt, nacht, rang, von, jetzt=None):
+def eigene_frist(con, pid, befehl, schwer, nacht, rang, von, jetzt=None):
     """Harte Frist in Minuten für einen Lauf, den ein Agent selbst ausführt – oder None (keine). Tagsüber bekommt ein schwerer Lauf eines
-    Agenten kurztest_min (Vorgabe 5); nicht: Kurztest (eigene Grenze), Gesamtlauf, die AMW selbst, --nacht, vom Menschen vorgezogen
-    (rang ≥ MENSCH_RANG), nachts."""
-    if not schwer or gesamt or nacht or ist_kurztest(befehl) or rechte.amw_oder_mensch(von) or (rang or 0) >= MENSCH_RANG:
+    Agenten kurztest_min (Vorgabe 5); nicht: Kurztest (eigene Grenze), die AMW selbst, --nacht, vom Menschen vorgezogen
+    (rang ≥ MENSCH_RANG), nachts. A3011 (Marcel 15.12.): auch die ganze Suite eines Agenten – die ganze Suite rechnet die AMW selbst
+    (Bündel-Gesamtlauf, Nachtlauf, von AMW)."""
+    if not schwer or nacht or ist_kurztest(befehl) or rechte.amw_oder_mensch(von) or (rang or 0) >= MENSCH_RANG:
         return None
     if ist_nacht(jetzt):
         return None
