@@ -24,6 +24,7 @@ FREIGABE = ["/api/meilenstein/freigeben", "/api/meilenstein/zurueck", "/api/meil
             "/api/meilenstein/fein-neu", "/api/meilenstein/nacharbeit", "/api/meilenstein/aenderung-ja",
             "/api/meilenstein/aenderung-verwerfen", "/api/projektweg/grob-freigeben",
             "/api/projektweg/thema-uebernehmen",                      # A2950: plan-ja und delta-starten gibt es nicht mehr
+            "/api/projektweg/thema-nein",                             # A3005: Gegenstück zu Übernehmen (TL #49724)
             "/api/projektweg/hinweis", "/api/projektweg/ueberarbeiten", "/api/bogen/abnehmen"]
 NUR_PC = ["/api/meilenstein/frueher", "/api/meilenstein/spaeter", "/api/meilenstein/starten",
           "/api/meilenstein/anhalten", "/api/meilenstein/bericht", "/api/projektweg/konzept-abschliessen", "/api/projektweg/pruefung-starten",

@@ -15,7 +15,7 @@ from unittest import mock
 from amw import aktionen, db, feinplanung, grobplan, kern, planer, planhinweis, projektweg_seite, schritt_grob, themen, verknuepfung, workbench
 from tests import test_grobplan as grob_test
 from tests import test_projektweg_seite as seite_test
-from tests.rundgang import Rundgang
+from tests.rundgang import OnlineRundgang, Rundgang
 
 plan = grob_test.plan
 
@@ -240,6 +240,19 @@ class AusA2408(seite_test.Grund):
 
 
 FENSTER = "document.querySelector('#pjw-fenster .pjw-fenster')"
+GROB = "document.querySelector('.pjw-kachel[data-schritt=grob]')"
+
+
+def geaendert(con, pid):
+    """A3005: Grobplan (Fassung 1 aus demo grob1) angenommen, das erste Thema mit einem Meilenstein verknüpft und in neuer Fassung
+    freigegeben – (id, name)."""
+    grobplan.annehmen(con, pid, kern.ENTWICKLER, 1)
+    tid, name = con.execute("SELECT id, name FROM thema WHERE projekt_id = ? ORDER BY id LIMIT 1", (pid,)).fetchone()
+    bid = con.execute("SELECT id FROM bogen WHERE projekt_id = ? ORDER BY id LIMIT 1", (pid,)).fetchone()[0]
+    verknuepfung.meilenstein_verknuepfen(con, bid, tid, "TL")
+    themen.pflegen(con, pid, "CC1", tid, "Neue Fassung: dazu ein Knopf zum Zurücksetzen.")
+    themen.freigeben(con, pid, kern.ENTWICKLER, tid)
+    return tid, name
 ANLEGEN = "document.querySelector('.pjw-ast-leiste .sg-anlegen')"
 FLAECHE = f"(k => [k.disabled, getComputedStyle(k).backgroundColor])({ANLEGEN})"
 DURCHSICHTIG = ("rgba(0, 0, 0, 0)", "transparent")
@@ -317,14 +330,7 @@ class Seite(Rundgang):
         self.assertTrue(self.hinweis_da(None, "M1 kleiner"))
 
     def geaendert(self):
-        """Grobplan angenommen, das erste Thema mit einem Meilenstein verknüpft und in neuer Fassung freigegeben – (id, name)."""
-        grobplan.annehmen(self.con, self.pid, kern.ENTWICKLER, 1)
-        tid, name = self.con.execute("SELECT id, name FROM thema WHERE projekt_id = ? ORDER BY id LIMIT 1", (self.pid,)).fetchone()
-        bid = self.con.execute("SELECT id FROM bogen WHERE projekt_id = ? ORDER BY id LIMIT 1", (self.pid,)).fetchone()[0]
-        verknuepfung.meilenstein_verknuepfen(self.con, bid, tid, "TL")
-        themen.pflegen(self.con, self.pid, "CC1", tid, "Neue Fassung: dazu ein Knopf zum Zurücksetzen.")
-        themen.freigeben(self.con, self.pid, kern.ENTWICKLER, tid)
-        return tid, name
+        return geaendert(self.con, self.pid)
 
     def test_nein_an_zeile_und_seitenfenster(self):
         """A3005 (TH200 D): ein geändertes Thema hat an der Zeile und im Seitenfenster „Übernehmen“ und „Nein“; „Nein“ schreibt
@@ -372,6 +378,43 @@ class Seite(Rundgang):
                 fehler = self.besuchen("projektweg", "projektweg-grob-e9-fenster", bereit="document.querySelector('.sg-liste')",
                                        tun="pwOeffne({art: 'ms', id: 'M2'})", danach=FENSTER, g=g, t=th)
                 self.assertEqual(fehler, [], f"Fenster {g} {th}")
+
+
+class Online(OnlineRundgang):
+    """A3005 (TL #49724): „Nein“ geht online wie „Übernehmen“ – für den System-Admin beide Knöpfe, „Nein“ über den Briefkasten."""
+    def daten(self):
+        kern.agent_neu(self.con, self.pid, "CC1")
+        for ziel in (grobplan, feinplanung):
+            p = mock.patch.object(ziel, "STARTER", lambda *a, **k: 4711)
+            p.start()
+            self.addCleanup(p.stop)
+        seite_test.demo(self.con, self.pid, "grob1")
+        self.tid, _ = geaendert(self.con, self.pid)
+
+    def zeile(self, knopf=""):
+        return f"document.querySelector('.sg-thema.geaendert[data-th=\"{self.tid}\"] {knopf}')"
+
+    def test_nein_online_ueber_den_briefkasten(self):
+        self.groesse("handy")
+        self.oeffnen("projektweg", GROB)
+        self.tab.js(f"{GROB}.click(); true")
+        self.warten(self.zeile(".sg-nein"))
+        self.assertEqual(self.tab.js(f"[...{self.zeile()}.querySelectorAll('button')].map(b => b.textContent)"), ["Übernehmen", "Nein"])
+        an = mock.patch.object(feinplanung, "anstossen")
+        angestossen = an.start()
+        self.addCleanup(an.stop)
+        self.tab.js(f"{self.zeile('.sg-nein')}.click(); true")
+        ende = time.time() + 15
+        while time.time() < ende and not self.con.execute("SELECT 1 FROM plan_ereignis WHERE art = 'thema_aenderung_wahl'").fetchone():
+            self.ab.eingang()                                                                   # der PC holt ab und führt aus
+            time.sleep(0.3)
+        (e,) = self.con.execute("SELECT text FROM plan_ereignis WHERE projekt_id = ? AND art = 'thema_aenderung_wahl'", (self.pid,)).fetchall()
+        self.assertEqual(json.loads(e["text"])["wahl"], "nein")
+        angestossen.assert_not_called()
+
+    def test_bilder_online(self):
+        self.ueberall("projektweg", "a3005-nein-online", bereit=GROB, tun=f"{GROB}.click(); true",
+                      danach=self.zeile(".sg-nein") + " && !document.getElementById('ladeanzeige')")
 
 
 if __name__ == "__main__":
