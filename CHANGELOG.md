@@ -4,6 +4,13 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.260.0 – 15.12.2026 · Gebündelte Pakete
+- **Neu:** Ablauf: verbrauchte Haltepunkte stehen in „gelaufen“ mit Symbol und Zeit.
+- **Neu:** Projektweg Schritt 2: im Seitenfenster eines Themas kann man das Thema jetzt besprechen.
+- **Neu:** Projektweg: Laufende Pflege steht in einem eigenen Bereich neben dem Projektweg und kommt nie zur Abnahme.
+- **Verbessert:** Der Leitstand zeigt je Paket denselben Zustand wie die Umsetzung, bei gesperrt und nachbessern mit Grund.
+- **Behoben:** Der Kurztest verteilt die Tests wieder nach echten Laufzeiten und läuft nicht mehr unnötig in die Zeitgrenze.
+
 ## 1.258.4 – 15.12.2026 · Offene Arbeitsgänge ohne Thema einmalig zuordnen
 - **Verbessert:** Offene Arbeitsgänge ohne Thema einmalig zuordnen
 
