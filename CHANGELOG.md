@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.261.2 – 15.12.2026 · Kurztest: ein direktes Modul, das allein länger als die Zeit
+- **Behoben:** Kurztest: ein direktes Modul, das allein länger als die Zeitgrenze braucht, macht jede Prüfbitte rot
+
 ## 1.261.1 – 15.12.2026 · Pakete mit offenem Wartegrund starten nicht mehr headless un
 - **Behoben:** Pakete mit offenem Wartegrund starten nicht mehr headless und blockieren dann sofort.
 
