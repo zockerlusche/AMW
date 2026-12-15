@@ -16,7 +16,28 @@ from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
 
 from amw import buendel_auslieferung as ba, cli, db, kern, wissen
-from tests.test_a2438_teststufen_nacht import TAG, Teststufen
+from tests import test_a2123_buendel_ohne_agent as a2123, test_a2438_teststufen_nacht as a2438
+
+TAG = a2438.TAG
+
+
+class Teststufen(a2123.Grund):
+    """Wie a2438.Teststufen (zwei grüne p-Pakete, langer Volltest), aber ohne deren Tests – die liefen hier sonst je Klasse noch einmal
+    mit (darunter eine ganze Auslieferung), A3020: 179 s → Kurztest-Grenze."""
+
+    def setUp(self):
+        super().setUp()
+        self.an()
+        from tests.test_a2456_sofort_buendeln import volltest
+        volltest(self.con, self.pid, 50)
+        self.a = self.p_paket("Plus", a2123.T1, {"lib/a.py": "A = 1\n", "tests/test_plus.py": a2438.TEST_PLUS})
+        self.b = self.p_paket("Minus", a2123.T2, {"lib/b.py": "B = 1\n"})
+
+    def runde(self, jetzt):
+        return ba.runde(self.con, jetzt=jetzt, starten=[].append)
+
+    def angestossen(self):
+        return [e for e in self.ereignisse() if e.get("schritt") == "angestossen"]
 
 
 def vor(stunden):
