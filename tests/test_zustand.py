@@ -1,10 +1,13 @@
 """A2904: eine Zustandsfunktion für Leitstand und Umsetzung – wartet, gesperrt (mit Grund), programmiert, testet, Durchsicht,
 nachbessern und live aus Prüfung, Lauf und Auslieferung (amw.zustand.zustand, reine Funktion).
+A3027: der Leitstand zeigt sie auch – für dasselbe Paket derselbe Zustand wie die Umsetzung (LeitstandWieUmsetzung).
 """
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
+import json
 import unittest
 
-from amw import zustand as zs
+from amw import db, fein_umsetzung_daten as fu, leitstand_amw, zustand as zs
+from tests import test_fein_umsetzung_daten as fud_test
 
 
 class Zustaende(unittest.TestCase):
@@ -65,3 +68,52 @@ class Zustaende(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+
+class LeitstandWieUmsetzung(fud_test.Grund):
+    """A3027 (TH200 G4/L): der Leitstand zeigt je Paket denselben Zustand wie die Umsetzung – eine Abbildung, kein Stufen-Sonderweg."""
+
+    def zustand_leitstand(self, aid):
+        return (leitstand_amw.team(self.con, self.pid, lambda i: f"A{i}")["pakete"].get(f"A{aid}") or {}).get("zustand")
+
+    def gleich(self, aid, erwartet):
+        u = fu.zustaende(self.con, self.pid, self.con.execute("SELECT id, status FROM aufgabe WHERE id = ?", (aid,)).fetchall())[aid]
+        self.assertEqual(u["zustand"], erwartet)
+        self.assertEqual(self.zustand_leitstand(aid), u)
+
+    def test_rot_geprueft(self):
+        a = self.ag("rot", self.bogen("läuft", 1, status="aktiv"), status="laeuft")
+        self.pruefung(a, "rot")
+        self.gleich(a, zs.NACHBESSERN)
+
+    def test_zurueckgenommen(self):
+        a = self.ag("zurück", self.bogen("läuft", 1, status="aktiv"))
+        self.pruefung(a, "gruen")
+        with db.schreiben(self.con):
+            db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc="2999-01-01T00:00:00Z", von="AMW", art="fehlerweg",
+                         text=json.dumps({"zurueck": [a], "grund": "Gesamtlauf rot"}))
+        self.gleich(a, zs.NACHBESSERN)
+        self.assertEqual(self.zustand_leitstand(a)["grund"], "Gesamtlauf rot")
+
+    def test_gesperrt(self):
+        a = self.ag("gesperrt", self.bogen("läuft", 1, status="aktiv"), status="laeuft")
+        self.sperre(a, "F12")
+        self.gleich(a, zs.GESPERRT)
+        self.assertEqual(self.zustand_leitstand(a)["grund"], "wartet auf F12")
+
+    def test_wartend_ohne_spur_ohne_chip(self):
+        """A2516 Regel 8 bleibt (Lead #50129): ein wartendes Paket ohne Prüfung, Lauf, Live oder Rücknahme bekommt keinen Chip."""
+        a = self.ag("wartet", self.bogen("läuft", 1, status="aktiv"))
+        self.sperre(a, "F12")
+        self.assertIsNone(self.zustand_leitstand(a))
+
+    def test_live(self):
+        a = self.ag("grün", self.bogen("läuft", 1, status="aktiv"))
+        self.pruefung(a, "gruen")
+        self.gleich(a, zs.LIVE)
+
+    def test_keine_zweite_abbildung(self):
+        import importlib.util
+        self.assertIsNone(importlib.util.find_spec("amw.paketstufe"))
+        self.assertFalse(hasattr(leitstand_amw, "_stufen"))
