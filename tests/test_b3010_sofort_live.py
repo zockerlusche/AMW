@@ -8,18 +8,72 @@ import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im 
 import datetime
 import json
 import os
+import shutil
+import subprocess
 import tempfile
 import time
 import unittest
 from unittest import mock
 
-from amw import betrieb, buendel_auslieferung as ba, buendel_zusammensetzen as bz, db, dienst, kern, pipe, vorpruefung
+from amw import betrieb, buendel_auslieferung as ba, buendel_zusammensetzen as bz, db, dienst, kern, pipe, testlauf
 from tests.test_a2123_buendel_ohne_agent import Grund as A2123
 from tests.test_a2438_teststufen_nacht import TAG
-from tests.test_buendel_zusammensetzen import T1, T2
+from tests.test_buendel_zusammensetzen import OHNE, T1, T2
 
 
 class Grund(A2123):
+    """A3019 (TL #50201: das Modul brauchte 180–212 s und blieb im Kurztest an der Zeitgrenze offen): dieselben Stände mit weniger
+    git-Aufrufen – das Grund-Repo von ZGrund/A2123.setUp entsteht einmal je Testprozess per git und wird je Test kopiert; Paket-Zweige
+    (commit) entstehen in einem git-Aufruf (fast-import). Der geprüfte Weg (Bündel, Kette, runde) bleibt echtes git."""
+    _vorlage = None                     # (Ordner, [main nach „basis“, main nach „version“]) – nach dem ersten setUp dieses Prozesses
+    _vorlage_ordner = None
+
+    def setUp(self):
+        v = Grund._vorlage
+        self._aus_vorlage, self._merken = (list(v[1]), None) if v else (None, [])
+        super().setUp()
+        if v:
+            self.assertEqual(self._aus_vorlage, [], "setUp der Vorlage fragte main seltener ab als beim Anlegen")
+        else:
+            Grund._vorlage_ordner = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)    # bis zum Ende des Testprozesses
+            ziel = os.path.join(Grund._vorlage_ordner.name, "projekt")
+            shutil.copytree(self.repo, ziel)
+            Grund._vorlage = (ziel, list(self._merken))
+        self._aus_vorlage = self._merken = None
+
+    def git(self, *a, ordner=None):
+        if self._aus_vorlage is not None and ordner is None:               # nur während setUp: die Schritte von ZGrund/A2123
+            if a[0] == "init":
+                shutil.copytree(Grund._vorlage[0], self.repo, dirs_exist_ok=True)
+                return ""
+            if a[0] in ("add", "commit"):
+                return ""                                                  # dieselben Dateien stehen schon so in der Vorlage
+            if a[:2] == ("rev-parse", "main"):
+                return self._aus_vorlage.pop(0)
+            raise AssertionError(f"git {' '.join(a)} im setUp – die Vorlage kennt den Schritt nicht")
+        aus = super().git(*a, ordner=ordner)
+        if self._merken is not None and a[:2] == ("rev-parse", "main"):
+            self._merken.append(aus)
+        return aus
+
+    def commit(self, zweig, *staende):
+        """Wie ZGrund.commit – Zweig von main mit einem Commit je Stand ({pfad: text}), die Arbeitskopie bleibt auf main; Rückgabe: Kopf –
+        in einem git-Aufruf (fast-import) statt checkout/add/commit/rev-parse/checkout."""
+        jetzt, strom = int(time.time()), []
+        for nr, dateien in enumerate(staende, 1):
+            text = f"{zweig} {nr}".encode()
+            strom += [f"commit refs/heads/{zweig}".encode(), f"mark :{nr}".encode(), f"committer t <t@t> {jetzt} +0000".encode(),
+                      b"data %d" % len(text), text] + ([f"from {self.main}".encode()] if nr == 1 else [])
+            for rel, inhalt in dateien.items():
+                b = inhalt.encode("utf-8")
+                strom += [f"M 100644 inline {rel}".encode(), b"data %d" % len(b), b]
+            strom.append(b"")
+        marken = os.path.join(self.ordner.name, f"marken-{zweig.replace('/', '_')}.txt")
+        subprocess.run(["git", "-C", self.repo, "fast-import", "--quiet", f"--export-marks={marken}"], input=b"\n".join(strom) + b"\n",
+                       check=True, capture_output=True, creationflags=OHNE)
+        with open(marken, encoding="utf-8") as f:
+            return dict(z.split() for z in f.read().splitlines() if z.strip())[f":{len(staende)}"]
+
     def hand(self, kopf, version, quetschen=False, nur=None, ohne=(), dazu=None):
         """Wie 1.221.0 „Fix von Hand“: die Commits des Pakets als Kopie auf main (andere SHAs), Versions-Commit, Tag.
         ohne: Dateien, die beim Live-Gang gelöscht werden; dazu: {pfad: text}, beim Live-Gang neu geschrieben (gebaute Dateien)."""
@@ -243,11 +297,12 @@ class SofortLive(Grund):
     def setUp(self):
         super().setUp()
         self.an()
+        kern.projekt_einstellen(self.con, self.pid, "TL", kurztest_befehl=testlauf.KURZ_BEFEHL)   # A3019: wie die AMW (vorgaben_amw)
 
     def kurztest(self, sha):
         with db.schreiben(self.con):
             return db.einfuegen(self.con, "lauf", projekt_id=self.pid, agent="CC1", beschreibung=f"Kurztest @{sha[:8]}", status="fertig", rc=0,
-                                befehl=json.dumps(vorpruefung.kurztest_befehl(self.con, self.pid, "main")), ergebnis=f"Stand {sha} sauber",   # A3019: der des Projekts
+                                befehl=json.dumps(testlauf.KURZ_BEFEHL.split() + ["--basis", "main"]), ergebnis=f"Stand {sha} sauber",
                                 angemeldet_utc=db.jetzt(), start_utc=db.jetzt(), ende_utc=db.jetzt())
 
     def gruen(self, titel, zeit, *staende, kurz=True):
@@ -265,7 +320,9 @@ class SofortLive(Grund):
         return self.git("tag", "--list").split()
 
     def test_gruen_mit_kurztest_geht_ohne_zweiten_lauf_live(self):
+        """Mit dem Kurztest-Beleg (A3019: früher ein eigener Test mit demselben Ablauf): nur mit Marke und grünem Kurztest."""
         a, kl = self.gruen("Brett", T1, {"lib/a.py": "A = 1\n"})
+        self.assertIsNone(ba.kurztest_beleg(self.con, self.pid, "buendel-1.2.4", "f" * 40))     # ohne Bündel: nichts
         n = self.laeufe()
         self.assertEqual(len(self.runde()), 1)                                                # am Tag, ohne Fix-OK
         (e,) = self.anstoesse()
@@ -274,8 +331,13 @@ class SofortLive(Grund):
         self.assertEqual(self.laeufe(), n)                                                     # kein zweiter Testlauf
         self.assertEqual(self.git("rev-parse", "main"), self.git("rev-parse", "buendel-1.2.4"))
         self.assertEqual(self.tags(), ["v1.2.4"])
-        self.assertEqual(ba.kurztest_beleg(self.con, self.pid, "buendel-1.2.4", self.git("rev-parse", "main")), [kl])
+        sha = self.git("rev-parse", "main")
+        self.assertEqual(ba.kurztest_beleg(self.con, self.pid, "buendel-1.2.4", sha), [kl])
         self.assertEqual(self.runde(), [])                                                     # danach nichts mehr
+        self.assertIsNone(ba.kurztest_beleg(self.con, self.pid, "buendel-1.2.4", "e" * 40))     # anderer Stand: keine Marke
+        with db.schreiben(self.con):
+            self.con.execute("UPDATE lauf SET rc = 1 WHERE id = ?", (kl,))
+        self.assertIsNone(ba.kurztest_beleg(self.con, self.pid, "buendel-1.2.4", sha))          # Kurztest nicht grün: kein Beleg
 
     def test_mehrere_gruene_gemeinsam_ein_live(self):
         a, _ = self.gruen("Brett", T1, {"lib/a.py": "A = 1\n"})
@@ -292,17 +354,6 @@ class SofortLive(Grund):
         self.runde()
         self.assertEqual(self.los(), "ausgeliefert")
         self.assertEqual(self.laeufe(), n + 1)
-
-    def test_kurztest_beleg_nur_mit_marke_und_gruenem_kurztest(self):
-        a, kl = self.gruen("Brett", T1, {"lib/a.py": "A = 1\n"})
-        self.assertIsNone(ba.kurztest_beleg(self.con, self.pid, "buendel-1.2.4", "f" * 40))     # ohne Bündel: nichts
-        self.runde()
-        self.los()
-        sha = self.git("rev-parse", "main")
-        self.assertIsNone(ba.kurztest_beleg(self.con, self.pid, "buendel-1.2.4", "e" * 40))     # anderer Stand: keine Marke
-        with db.schreiben(self.con):
-            self.con.execute("UPDATE lauf SET rc = 1 WHERE id = ?", (kl,))
-        self.assertIsNone(ba.kurztest_beleg(self.con, self.pid, "buendel-1.2.4", sha))          # Kurztest nicht grün: kein Beleg
 
     def test_paket_tests_beim_live_geloescht(self):
         a = kern.aufgabe_neu(self.con, self.pid, "TL", "Brett", "CC1")
