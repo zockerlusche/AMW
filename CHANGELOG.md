@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.258.1 – 15.12.2026 · Haltepunkte im Ablauf halten genau die Pakete hinter der Zei
+- **Behoben:** Haltepunkte im Ablauf halten genau die Pakete hinter der Zeile, die du siehst; „am Ende“ wartet nicht mehr auf Erledigungen.
+
 ## 1.258.0 – 15.12.2026 · Abnahme: Knopf „Ansehen“ öffnet den Live-Stand – eine Adress
 - **Neu:** Abnahme: Knopf „Ansehen“ öffnet den Live-Stand – eine Adresse oder ein Befehl, eingestellt unter Einstellungen › Projekt.
 
