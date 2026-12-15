@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.254.5 – 15.12.2026 · Die alte Wartungs-Liste M18 zieht als Laufende Pflege neben
+- **Verbessert:** Die alte Wartungs-Liste M18 zieht als Laufende Pflege neben den Projektweg.
+
 ## 1.254.4 – 15.12.2026 · Grobplan-Ja und Anlegen von Arbeitsgängen schreiben in die V
 - **Verbessert:** Grobplan-Ja und Anlegen von Arbeitsgängen schreiben in die Verknüpfungstabellen
 
