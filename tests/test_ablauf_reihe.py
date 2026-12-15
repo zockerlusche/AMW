@@ -10,7 +10,7 @@ import datetime
 import json
 import unittest
 
-from amw import ablauf_api, arbeitspaket, db, kern, planung, reihenfolge, zeitplan
+from amw import ablauf_api, arbeitspaket, db, haltepunkte, kern, planung, reihenfolge, verteilen, zeitplan
 from tests.test_eingriff_verschieben import MENSCH, Grund
 
 JETZT = datetime.datetime(2026, 12, 13, 10, 0, tzinfo=datetime.timezone.utc)
@@ -209,6 +209,48 @@ class OhneAgentenarbeit(Reihe):
         kern.merkmal_setzen(self.con, self.pid, "TL", a, erledigung=False)
         d = self.ansicht()
         self.assertEqual((self.zeilen(d), d["ohne_agentenarbeit"]), ([[a]], []))
+
+
+class HaltepunktWeg(OhneAgentenarbeit):
+    """A3007 (M28 Nacharbeit): der Weg der Haltepunkte (verteilen.haltepunkt_weg) steht auf denselben Zeilen wie die Zone „offen“ der
+    Ansicht – Handordnung und aufloesen eingerechnet, Laufendes als Zeile 0 (A2675), ohne Aufgaben ohne Agentenarbeit."""
+    def setzen(self, nach, art):
+        with db.schreiben(self.con):
+            return haltepunkte.setzen(self.con, self.pid, verteilen.haltepunkt_weg(self.con, self.pid), nach, art, MENSCH)["id"]
+
+    def test_stopp_hinter_der_zeile_wie_die_ansicht(self):
+        """(1) Die Handordnung legt A2 und A3 in eine Zeile, die der Zeitplan trennt – ein Stopp für alle hinter der Zeile mit A2 hält
+        A3 nicht (Marcel sieht A3 in derselben Zeile)."""
+        a1 = self.paket("Erst CC2", agent="CC2", rang=1)
+        a2 = self.paket("CC1", agent="CC1", rang=2)
+        a3 = self.paket("Dann CC2", agent="CC2", rang=3)
+        self.assertEqual(self.zeilen(), [[a1, a2], [a3]])                                   # der Zeitplan trennt A2 und A3
+        ablauf_api.ordnung_speichern(self.con, self.pid, [[a1], [a2, a3]], MENSCH)
+        self.assertEqual(self.zeilen(), [[a1], [a2, a3]])                                   # die Ansicht zeigt sie in einer Zeile
+        self.setzen({"zeile": f"A{a2}"}, "stopp")
+        self.assertIsNone(verteilen.haltepunkt_grund(self.con, self.pid, a3))
+        self.assertIsNone(verteilen.haltepunkt_grund(self.con, self.pid, a2))
+
+    def test_am_ende_ohne_erledigungen(self):
+        """(2) Ein Backup am Ende ist erreicht, sobald alle Pakete fertig sind – eine offene Erledigung (ohne Agentenarbeit) hält es nicht."""
+        a = self.paket("Arbeit", agent="CC1")
+        e = self.erledigung("Merkposten")
+        self.setzen({"ende": True}, "backup")
+        with db.schreiben(self.con):
+            self.con.execute("UPDATE aufgabe SET status = 'fertig', beleg = 'abc1234' WHERE id = ?", (a,))
+        weg = verteilen.haltepunkt_weg(self.con, self.pid)
+        self.assertNotIn(e, [p for z in weg for p in z["pakete"]])
+        zustand = haltepunkte.zustaende(weg, haltepunkte.lesen(self.con, self.pid), {a})[0]["zustand"]
+        self.assertEqual(zustand, haltepunkte.ERREICHT)
+
+    def test_laufendes_bleibt_zeile_0(self):
+        a = self.paket("Baut", agent="CC1")
+        b = self.paket("Wartet", agent="CC2")
+        kern.aufgabe_status(self.con, self.pid, "CC1", a, "start")
+        weg = verteilen.haltepunkt_weg(self.con, self.pid)
+        self.assertEqual(weg[0], {"zeile": 0, "pakete": [a]})
+        self.assertEqual([z["pakete"] for z in weg[1:]], self.zeilen())
+        self.assertIn(b, weg[1]["pakete"])
 
 
 if __name__ == "__main__":
