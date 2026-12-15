@@ -6,7 +6,7 @@ daten(con, pid):
   (Lage, wer dran ist, hängende Punkte mit Grund/wer/Frist – H1/H2, Prüf-Ergebnis) und dazu:
     themen      [{"id", "name"}] – „TH › M“ (TH200 G2: mehrere Themen zeigt die Seite als erstes + „+n“)
     geprueft    eine Zeile (H7): {"test": True|False|None (kein Gesamttest), "konzept": True|False|"nicht_pruefbar"|None (noch kein Urteil)}
-    anleitung   Prüfanleitung je Punkt (H5) aus abnahme_ruecksprung.pruefanleitung – Was, Wo, Klickweg (leer bis zum Feld)
+    anleitung   Prüfanleitung je Punkt (H5) aus abnahme_ruecksprung.pruefanleitung – Was, Wo, Klickweg (aufgabe.klickweg, A3026 – leer entfällt er)
     haengt      hängende Punkte mit Grund, wer und Frist (H2 – vollständig aus abnahme_frist.offen)
     knoepfe     "abnehmen" (nur wenn abnehmbar – H1: sonst Frage, nie Abnahme), "nachbessern", "zurueckrollen" (H8; Zurückrollen
                 entscheidet nur der Mensch – die Rechte prüft der Weg dahinter); "nachbessern" fehlt, solange der Lead die letzte
