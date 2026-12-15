@@ -115,6 +115,18 @@ class Laeufe(Grund):
         self.angenommen(doku, gruen=f"L{gruen}")
         self.assertEqual(betrieb.laeufe_fehlen(self.con, self.a, doku, self.aid, None, f"L{gruen}"), [])
 
+    def test_test_ergaenzen_braucht_kein_rot(self):
+        """A3015 (Lead #49935, A3010): ein Paket vom Typ test-ergaenzen (A1895: nur Tests für bestehenden Code) braucht keinen roten
+        Lauf – grün auf genau dem SHA bleibt Pflicht. Ein normales Paket mit denselben Dateien braucht rot weiter."""
+        from amw import arbeitspaket
+        self.schreiben("tests/test_x.py", "import tests.abschotten  # noqa – stabiler\n")
+        nur_tests = self.commit("A1: Test stabilisiert")
+        gruen = self.lauf(nur_tests)
+        self.assertIn("rot", " ".join(betrieb.laeufe_fehlen(self.con, self.a, nur_tests, self.aid, None, f"L{gruen}")))
+        arbeitspaket.setzen(self.con, self.a, "TL", self.aid, art="p", pakettyp="test-ergaenzen")
+        self.assertEqual(betrieb.laeufe_fehlen(self.con, self.a, nur_tests, self.aid, None, f"L{gruen}"), [])
+        self.assertIn("grün", " ".join(betrieb.laeufe_fehlen(self.con, self.a, nur_tests, self.aid, None, None)))
+
     def test_fix_ok_braucht_kein_rot_grün(self):
         _, fix = self.code_paket()
         self.lauf(fix, befehl=testlauf.KURZ_BEFEHL + " --basis main")
