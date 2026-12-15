@@ -53,6 +53,7 @@ WAECHTER = ("test_sperrliste", "test_zeilenenden", "test_hilfen", "test_menue", 
 # A2701: test_abschotten (Pflicht-Import in jeder Testdatei) gehört dazu – sonst rechnet ihn kein Kurztest und keine Prüfung C
 MUSTER = re.compile(r"^test_\w+\.py$")
 DAUER_DATEI = os.path.join(os.environ.get("LOCALAPPDATA") or tempfile.gettempdir(), "AMW", "testdauer.json")
+DAUER_HOECHSTENS = 3600   # A3043: ab 1 h je Modul unplausibel (das längste gemessene ≈ 785 s; Zweige vor A3033 schrieben 10000 s)
 PAKET_WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # dort liegt amw/ – nur für den Start eines Prozesses
 START = "import sys; sys.path.insert(1, {0!r}); from amw import testlauf; sys.exit(testlauf.main())"   # [0] = Arbeitsordner
 
@@ -510,14 +511,14 @@ def dauern_lesen(datei=DAUER_DATEI):
     try:
         with open(datei, encoding="utf-8") as f:
             d = json.load(f)
-        return {k: float(v) for k, v in d.items() if isinstance(v, (int, float))}
+        return {k: float(v) for k, v in d.items() if isinstance(v, (int, float)) and v < DAUER_HOECHSTENS}
     except (OSError, ValueError):
         return {}
 
 
 def dauern_schreiben(neu, datei=DAUER_DATEI):
-    d = dauern_lesen(datei)
-    d.update({k: round(v, 2) for k, v in neu.items()})
+    d = dauern_lesen(datei)                               # A3043: unplausible Werte schon beim Lesen weg – sie gehen nicht zurück
+    d.update({k: round(v, 2) for k, v in neu.items() if v < DAUER_HOECHSTENS})
     try:
         os.makedirs(os.path.dirname(datei), exist_ok=True)
         tmp = datei + ".neu"

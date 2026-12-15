@@ -64,6 +64,41 @@ class ZuLang(unittest.TestCase):
         self.assertEqual(testlauf.kurz_zu_lang(["test_a", "test_b"], {"test_a": g, "test_b": g - 1}), ["test_a"])
 
 
+class DauerPlausibel(unittest.TestCase):
+    """A3043 (15.12.): Zweige vor A3033 schrieben KNAPP = 10000 s je Modul in die Dauer-Datei – Werte ab DAUER_HOECHSTENS (1 h) sind
+    unplausibel und werden weder gelesen noch (beim Zusammenführen oder neu) geschrieben."""
+
+    def setUp(self):
+        ordner = tempfile.TemporaryDirectory()
+        self.addCleanup(ordner.cleanup)
+        self.datei = os.path.join(ordner.name, "testdauer.json")
+        with open(self.datei, "w", encoding="utf-8") as f:
+            json.dump({"a": 10000, "b": 12}, f)
+
+    def roh(self):
+        with open(self.datei, encoding="utf-8") as f:
+            return json.load(f)
+
+    def test_grenze_ist_eine_stunde(self):
+        self.assertEqual(testlauf.DAUER_HOECHSTENS, 3600)
+
+    def test_lesen_verwirft_unplausible_werte(self):
+        self.assertEqual(testlauf.dauern_lesen(self.datei), {"b": 12.0})
+
+    def test_lesen_verwirft_genau_die_grenze(self):
+        with open(self.datei, "w", encoding="utf-8") as f:
+            json.dump({"a": testlauf.DAUER_HOECHSTENS, "b": testlauf.DAUER_HOECHSTENS - 1}, f)
+        self.assertEqual(testlauf.dauern_lesen(self.datei), {"b": float(testlauf.DAUER_HOECHSTENS - 1)})
+
+    def test_schreiben_laesst_gelesene_unplausible_werte_weg(self):
+        testlauf.dauern_schreiben({"c": 5}, self.datei)
+        self.assertEqual(self.roh(), {"b": 12.0, "c": 5})
+
+    def test_schreiben_schreibt_neuen_unplausiblen_wert_nicht(self):
+        testlauf.dauern_schreiben({"c": 10000, "d": 7.5}, self.datei)
+        self.assertEqual(self.roh(), {"b": 12.0, "d": 7.5})
+
+
 class Zeitgrenze(LaufGrund):
     def kurz(self, direkt, fueller, n=1):
         with mock.patch.object(testlauf, "kurz_budget_s", return_value=testlauf.KURZ_RESERVE_S + 6), \
