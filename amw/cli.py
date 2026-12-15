@@ -3791,14 +3791,20 @@ def cmd_release(a, con):
 
 def cmd_richtlinie(a, con):
     """A3041 (B3092): eine Richtlinie im Wortlaut ändern – neue Fassung über richtlinien_db.aendern, die alte bleibt im Verlauf.
-    Lead oder Mensch; KR… gehört zum Projekt, Grundregeln (G…) und Auftrags-Regelsätze (AP…) gelten für alle."""
-    from . import richtlinien_db
+    KR… gehört zum Projekt: dessen Lead oder der Mensch. Grundregeln (G…) und Auftrags-Regelsätze (AP…) gelten für alle Projekte: nur
+    der Mensch oder der Lead des Projekts, in dem die AMW selbst gebaut wird (P2200)."""
+    from . import buendel, richtlinien_db
     pid = _projekt(con, a)
     if not kern.ist_lead(con, pid, _von(a)):
         raise kern.AmwFehler("Richtlinien ändern Lead oder Mensch")
     kennung = (a.kennung or "").strip().upper()
     if not kennung or a.text is None:
         raise kern.AmwFehler("amw richtlinie aendern <Kennung> --text „neuer Wortlaut“ [--grund …] – z. B. AP1, G3, KR5")
+    # Echter Grund im Sinne von B3091 (keine Sonderregel je Projekt): Vorlage und Auftragssätze gehören dem Produkt AMW und gelten für
+    # alle – ein Lead eines anderen Projekts schriebe sie sonst für die AMW und alle anderen um (Projekte getrennt).
+    if not kennung.startswith("KR") and _von(a) != kern.ENTWICKLER and not buendel.ist_amw(con, pid):
+        raise kern.AmwFehler(f"{kennung} gilt für alle Projekte – ändern nur der Mensch oder der Lead des Projekts AMW; im eigenen"
+                             " Projekt die Arbeitsregeln (KR…)")
     try:
         n = richtlinien_db.aendern(con, kennung, a.text, _von(a), grund=a.grund, pid=pid if kennung.startswith("KR") else None)
     except (ValueError, LookupError) as e:
