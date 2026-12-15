@@ -31,6 +31,7 @@ FREIGABE_WEGE = ("/api/meilenstein/freigeben",
                  "/api/meilenstein/aenderung-verwerfen",
                  "/api/projektweg/grob-freigeben",
                  "/api/projektweg/thema-uebernehmen",
+                 "/api/projektweg/thema-nein",
                  "/api/projektweg/hinweis",
                  "/api/projektweg/ueberarbeiten",
                  "/api/bogen/abnehmen")
