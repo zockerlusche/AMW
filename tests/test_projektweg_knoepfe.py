@@ -103,19 +103,15 @@ class Aenderung(Grund):
 
 
 class Start(Grund):
-    def test_startknopf_an_der_zugeklappten_zeile_genau_einmal(self):
+    def test_startknopf_genau_einmal(self):
+        """A2941 (TH200 F5): Plan frei, noch nicht gestartet – genau ein gefüllter Knopf „Umsetzung starten“ im Kopf der Feinplanung."""
         from amw import planansicht as pa
         pa.freigeben(self.con, self.pid, kern.ENTWICKLER, self.m1, "plan")       # Plan frei, noch nicht gestartet
         self.schritt("fein")
-        z = f"document.querySelector('.pjw-fein-ms[data-bogen=\"{self.m1}\"]')"
-        self.tab.js(f"{z}.classList.contains('auf') && {z}.querySelector('.pjw-fein-kopf').click()")   # zuklappen
-        self.warten(f"!document.querySelector('.pjw-fein-ms[data-bogen=\"{self.m1}\"]').classList.contains('auf')", 10)
-        knopf = f"document.querySelectorAll('.pjw-fein-ms[data-bogen=\"{self.m1}\"] button.haupt')"
-        self.assertEqual(self.tab.js(f"{knopf}.length"), 1)
-        self.assertIn("M1", self.tab.js(f"{knopf}[0].textContent"))
-        self.tab.js(f"document.querySelector('.pjw-fein-ms[data-bogen=\"{self.m1}\"] .pjw-fein-kopf').click()")   # aufklappen: weiter genau einer
-        self.warten(f"document.querySelector('.pjw-fein-ms[data-bogen=\"{self.m1}\"]').classList.contains('auf')", 10)
-        self.assertEqual(self.tab.js(f"{knopf}.length"), 1)
+        knopf = "document.querySelectorAll('.pjw-ast[data-schritt=fein] button.haupt')"
+        self.warten(f"{knopf}.length === 1", 10)
+        self.assertEqual(self.tab.js(f"{knopf}[0].textContent"), "Umsetzung starten")
+        self.assertIn("M1", self.tab.js("document.querySelector('.pjw-ast[data-schritt=fein] .fu-kopf').innerText"))
 
     def test_start_zaehlt_in_die_menuezahl(self):
         from amw import fuer_dich, planansicht as pa, planung
@@ -137,8 +133,8 @@ class Start(Grund):
         pa.freigeben(self.con, self.pid, kern.ENTWICKLER, self.m1, "plan")
         for g, t in (("pc", "hell"), ("handy", "dunkel")):
             self.assertEqual(self.besuchen("projektweg", "a2861-start", bereit="document.querySelector('.pjw-schritt')",
-                                           tun="zustand.pwSicht = PW_SCHRITTE.indexOf('fein'); zustand.pwOffen = true; zustand.pwFeinZu = true; pwStand = null; zeige('projektweg', true)",
-                                           danach="!!document.querySelector('.pjw-fein-ms button.haupt')", g=g, t=t), [], f"{g} {t}")
+                                           tun="zustand.pwSicht = PW_SCHRITTE.indexOf('fein'); zustand.pwOffen = true; pwStand = null; zeige('projektweg', true)",
+                                           danach="!!document.querySelector('.fu-knoepfe button.haupt')", g=g, t=t), [], f"{g} {t}")
         time.sleep(0)
 
 

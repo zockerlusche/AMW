@@ -64,21 +64,22 @@ class Durchsichtig(Seite):
 
     def test_grob_zaehlt_alle_meilensteine_mit_stand(self):
         """A2936 (TH200 E9): nach dem Anlegen zeigt die Grobplanung nur das Delta – die Zahl im Kopf zählt weiter alle (auch den alten,
-        fertigen); die ganze Liste steht in der Feinplanung (test_fein_zahl_statt_strich_und_alle_meilensteine)."""
+        fertigen); seit A2941 steht jeder Meilenstein in seinem Schritt (test_fein_nur_geplante)."""
         self.schritt("grob")
         self.assertIn("4 Meilensteine · 1 fertig", self.zeile("grob"))
         self.assertEqual(self.tab.js("document.querySelectorAll('.pjw-ast[data-schritt=grob] .pjw-ms-alle .pjw-zeile').length"), 0)
         self.assertFalse(self.tab.js("!!document.querySelector('.pjw-ast[data-schritt=grob] .sg-liste')"))   # ohne Delta kein leerer Rahmen
 
-    def test_fein_zahl_statt_strich_und_alle_meilensteine(self):
+    def test_fein_nur_geplante(self):
+        """A2941 (TH200 F2, K4): die Feinplanung zeigt nur geplante Meilensteine – auch ohne Plan, die übrigen eingeklappt; laufende und
+        fertige (M1, der alte M9) stehen in Umsetzung bzw. Abschluss, die alte Liste aller Meilensteine ist weg."""
         self.schritt("fein")
-        self.assertIn("1 Plan freigegeben · 0 warten", self.zeile("fein"))
-        rest = self.tab.js("[...document.querySelectorAll('.pjw-fein-alle .pjw-zeile')].map(e => e.innerText.replace(/\\s+/g, ' '))")
-        self.assertTrue(any(r.startswith("M1 ") and "5 Pakete" in r for r in rest), rest)
-        self.assertTrue(any(r.startswith("M9 ") for r in rest), rest)                       # nichts rutscht heraus
-        self.tab.js("[...document.querySelectorAll('.pjw-fein-alle .pjw-zeile')].find(e => e.innerText.replace(/\\s+/g, ' ').startsWith('M9 ')).click()")   # Klick → Seitenfenster
-        self.warten("document.querySelector('#pjw-fenster .pjw-fenster')")
-        self.assertIn("Alter Meilenstein", self.tab.js("document.querySelector('#pjw-fenster').innerText"))
+        self.assertIn("M2", self.zeile("fein"))
+        self.tab.js("document.querySelector('.fu-weitere').open = true")                       # zugeklappt hat innerText nichts
+        weitere = self.tab.js("[...document.querySelectorAll('.fu-weitere .pjw-zeile')].map(e => e.innerText.replace(/\\s+/g, ' '))")
+        self.assertTrue(any(r.startswith("M3 ") for r in weitere), weitere)
+        self.assertFalse(any(r.startswith(("M1 ", "M9 ")) for r in weitere), weitere)
+        self.assertFalse(self.tab.js("!!document.querySelector('.pjw-fein-alle')"))
 
     # --- (2)+(3) Abschluss --------------------------------------------------------------------------
 

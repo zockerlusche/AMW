@@ -12,11 +12,12 @@ import os
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
 
 from amw import aktionen, benutzer, db, kern, planansicht
 from tests.rundgang import ALS_BEARBEITER, OnlineRundgang
-from tests.test_fuer_dich_ziele import FEIN, lage
+from tests.test_fuer_dich_ziele import FEIN, KOPF, lage
 
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PHP = shutil.which("php")
@@ -117,7 +118,7 @@ class AmPcAusgefuehrt(unittest.TestCase):
             self.netz("/api/projektweg/pruefung-starten", {"bogen": self.grob}, "sam")
 
 
-PLAN = "[...document.querySelectorAll('.pjw-fein-ms.auf button')].find(b => b.textContent === t('pjw_plan_starten', {{ n: '{n}' }}))"
+PLAN = "[...document.querySelectorAll('.pjw-ast-leiste button')].find(b => b.textContent === t('fu_starten'))"   # A2941: im Kopf der Feinplanung
 
 
 class Seite(OnlineRundgang):
@@ -128,19 +129,22 @@ class Seite(OnlineRundgang):
     def fein_auf(self):
         self.oeffnen("projektweg", "document.querySelector('.pjw-schritt')")
         self.tab.js(FEIN.format(b=self.fein))
-        self.warten(f"[...document.querySelectorAll('.pjw-fein-ms.auf .pjw-nr')].some(h => h.textContent === '{self.m_fein}')")
+        self.warten(KOPF.format(m=self.m_fein))
 
     def test_admin_gibt_den_plan_online_frei_ueber_den_briefkasten(self):
         self.groesse("handy")
         self.fein_auf()
-        knopf = PLAN.format(n=self.m_fein[1:])
+        knopf = PLAN
         self.warten(knopf)                                                                          # derselbe Knopf wie am PC
         self.assertFalse(self.tab.js("document.body.innerText.includes(t('nur_admin_online'))"))
         self.tab.js(f"({knopf}).click(); true")
         self.warten("document.body.innerText.includes('wird übertragen') || document.body.innerText.includes('gespeichert')"
-                    " || !document.querySelector('.pjw-fein-ms.auf')", 15)
-        self.ab.eingang()                                                                           # der PC holt ab und führt aus
-        self.assertEqual(self.con.execute("SELECT status FROM bogen WHERE id = ?", (self.fein,)).fetchone()[0], "aktiv")
+                    f" || !({PLAN})", 15)
+        status = lambda: self.con.execute("SELECT status FROM bogen WHERE id = ?", (self.fein,)).fetchone()[0]
+        ende = time.time() + 15                                                                     # „wird übertragen“ steht schon vor der Ablage
+        while self.ab.eingang() == 0 and time.time() < ende:                                        # der PC holt ab und führt aus
+            time.sleep(0.3)
+        self.assertEqual(status(), "aktiv")
 
     def test_bearbeiter_sieht_den_satz_statt_des_knopfs(self):
         for g in ("pc", "handy"):
@@ -149,14 +153,14 @@ class Seite(OnlineRundgang):
                 self.fein_auf()
                 self.tab.js(ALS_BEARBEITER)
                 self.tab.js(FEIN.format(b=self.fein))
-                self.warten("document.querySelector('.pjw-fein-ms.auf .pjw-nur-pc')")
-                self.assertIn("Online nur für System-Admins", self.tab.js("document.querySelector('.pjw-fein-ms.auf').innerText"))
-                self.assertFalse(self.tab.js(f"!!({PLAN.format(n=self.m_fein[1:])})"), g)
+                self.warten("(document.querySelector('.pjw-ast-leiste')?.innerText || '').includes(t('nur_admin_online'))")
+                self.assertIn("Online nur für System-Admins", self.tab.js("document.querySelector('.pjw-ast-leiste').innerText"))
+                self.assertFalse(self.tab.js(f"!!({PLAN})"), g)
                 self.tab.js("window.fetch = window.__fetchEcht || window.fetch; delete window.__fetchEcht; true")
 
     def test_bilder_online(self):
         self.ueberall("projektweg", "a2224-online-feinplanung", bereit="document.querySelector('.pjw-schritt')", tun=FEIN.format(b=self.fein),
-                      danach=PLAN.format(n=self.m_fein[1:]) + " && !document.getElementById('ladeanzeige')")
+                      danach=PLAN + " && !document.getElementById('ladeanzeige')")
 
 
 if __name__ == "__main__":

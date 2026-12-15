@@ -1,7 +1,7 @@
 """A2733 (Marcel 09.12. 17:28, Mockup D3675): jede Nummer M/TH/A/F/D/B ist ein Link – über EINE Stelle (el() → nrKnoten), nur für
 Nummern dieses Projekts (/api/nummern); in Knöpfen und Verweisen nie. Klick → Karte im Seitenfenster (/api/karte): Art, Nummer, Titel,
 Pfad, Stand, Bezüge; Links in der Karte führen weiter, „‹ zurück zu …“ zurück; bei Zurückgestelltem „Fortsetzen“. Projektweg Schritt 4:
-Meilenstein › Thema › Pakete, Pakete ohne Thema unter „ohne Thema“. Zwei Projekte. Bilder PC/Handy hell/dunkel über AMW_RUNDGANG_BILDER."""
+seit A2941 die Arbeitsgänge in Stufen (TH200 G3), die Nummer als Link. Zwei Projekte. Bilder PC/Handy hell/dunkel über AMW_RUNDGANG_BILDER."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 
 from amw import db, karte, kern, parken, planung, themen
@@ -59,8 +59,8 @@ class NummernLinks(Rundgang):
 
     def oeffnen_ums(self):
         self.oeffnen("projektweg", "document.querySelector('.pjw-schritt') && zustand.start?.nr_bereiche")
-        self.tab.js(f"zustand.pwSicht = PW_SCHRITTE.indexOf('umsetzung'); zustand.pwOffen = true; zustand.pwUms = {self.m}; pwStand = null; zeige('projektweg', true)")
-        self.warten("document.querySelector('.pjw-th-baum')")
+        self.tab.js(f"zustand.pwSicht = PW_SCHRITTE.indexOf('umsetzung'); zustand.pwOffen = true; zustand.fuAuf = [{self.m}]; pwStand = null; zeige('projektweg', true)")
+        self.warten("document.querySelector('.fu-ums-inhalt .fu-ag')", 15)                          # A2941 (G9): aufgeklappt geladen
 
     def test_zentrale_funktion_nur_eigene_nummern_nicht_in_knoepfen(self):
         self.oeffnen_ums()
@@ -71,18 +71,14 @@ class NummernLinks(Rundgang):
         self.assertNotIn(f"A{self.fremd}", self.links())
         self.assertEqual(self.tab.js("document.querySelectorAll('button a.nr, a a.nr, summary a.nr.x').length"), 0)
 
-    def test_themen_baum_im_schritt_4(self):
+    def test_arbeitsgaenge_im_schritt_4(self):
+        """A2941 (TH200 G3): aufgeklappt die Arbeitsgänge in den Stufen der Feinplanung – die Nummer ist ein Link (A2733)."""
         self.oeffnen_ums()
-        gruppen = self.tab.js("[...document.querySelectorAll('.pjw-th-gruppe')].map(g => [g.dataset.thema, g.querySelector('summary').textContent])")
-        self.assertEqual([g[0] for g in gruppen], [str(self.th), ""])                                         # „ohne Thema“ zuletzt
-        self.assertIn("Anmeldung", gruppen[0][1])
-        self.assertIn("ohne Thema", gruppen[1][1])
+        self.assertTrue(self.tab.js(f"!!document.querySelector('.fu-ums-inhalt .fu-ag[data-paket=\"{self.a}\"] a.nr[data-ref=\"A{self.a}\"]')"))
 
     def test_karte_weiter_und_zurueck(self):
         self.oeffnen_ums()
-        self.tab.js(f"document.querySelector('.pjw-th-gruppe a.nr[data-ref=\"TH{self.th}\"]').click()")   # die Nummer im Themen-Baum
-        self.warten(f"{FENSTER} && {FENSTER}.dataset.ref === 'TH{self.th}'")
-        self.tab.js(f"{FENSTER}.querySelector('a.nr[data-ref=\"A{self.a}\"]').click()")
+        self.tab.js(f"document.querySelector('.fu-ums-inhalt a.nr[data-ref=\"A{self.a}\"]').click()")   # die Nummer in der Zeile
         self.warten(f"{FENSTER} && {FENSTER}.dataset.ref === 'A{self.a}'")
         text = self.tab.js(f"{FENSTER}.innerText")
         for teil in ("Login bauen", "Paket", f"TH{self.th}", f"A{self.b}"):
@@ -116,5 +112,5 @@ class NummernLinks(Rundgang):
     def test_bilder(self):
         for g, t in (("pc", "hell"), ("pc", "dunkel"), ("handy", "hell"), ("handy", "dunkel")):
             self.assertEqual(self.besuchen("projektweg", "a2733-karte", bereit="document.querySelector('.pjw-schritt') && zustand.start?.nr_bereiche",
-                                           tun=f"zustand.pwSicht = PW_SCHRITTE.indexOf('umsetzung'); zustand.pwOffen = true; zustand.pwUms = {self.m}; pwStand = null; zeige('projektweg', true); karteOeffnen('A{self.a}')",
+                                           tun=f"zustand.pwSicht = PW_SCHRITTE.indexOf('umsetzung'); zustand.pwOffen = true; zustand.fuAuf = [{self.m}]; pwStand = null; zeige('projektweg', true); karteOeffnen('A{self.a}')",
                                            danach=f"!!{FENSTER}", g=g, t=t), [], f"{g} {t}")

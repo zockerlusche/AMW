@@ -27,6 +27,11 @@ ZEILE = "document.querySelector('#fuer-dich .fd-zeile[data-id=\"{id}\"]')"
 FEIN = "zustand.pwSicht = PW_SCHRITTE.indexOf('fein'); zustand.pwOffen = true; zustand.pwMs = {b}; pwStand = null; void zeige('projektweg', true)"
 
 
+# A2941 (TH200 F): der geöffnete Meilenstein steht im Kopf der Feinplanung, „Umsetzung starten“ daneben (Meilenstein und Plan)
+KOPF = "(document.querySelector('.pjw-ast-leiste .fu-kopf')?.innerText || '').includes('{m}')"
+STARTEN = "[...document.querySelectorAll('#inhalt .pjw-ast-leiste button')].some(b => b.textContent === t('fu_starten'))"
+
+
 def feinplanung(test, b):
     test.oeffnen("projektweg", "document.querySelector('.pjw-schritt')")
     test.tab.js(FEIN.format(b=b))
@@ -51,16 +56,16 @@ class Daten(Rundgang):
     def test_meilenstein_noch_nicht_frei_oeffnet_die_feinplanung(self):
         feinplanung(self, self.grob)                                                     # A2389: direkt in der Feinplanung
         self.warten(f"zustand.sicht === 'projektweg' && zustand.pwSicht === 2 && zustand.pwMs === {self.grob}"   # A2569 (6): ein Knopf für beides
-                    f" && [...document.querySelectorAll('#inhalt button')].some(b => b.textContent === t('pjw_ms_plan_starten', {{ n: '{self.m_grob[1:]}' }}))")
+                    f" && {KOPF.format(m=self.m_grob)} && {STARTEN}")
 
     def test_feinplan_oeffnet_den_meilenstein_mit_knopf(self):
         feinplanung(self, self.fein)                                                     # A2389: direkt in der Feinplanung
         self.warten(f"zustand.sicht === 'projektweg' && zustand.pwSicht === 2 && zustand.pwMs === {self.fein}"
-                    f" && [...document.querySelectorAll('#inhalt button')].some(b => b.textContent === t('pjw_plan_starten', {{ n: '{self.m_fein[1:]}' }}))")
+                    f" && {KOPF.format(m=self.m_fein)} && {STARTEN}")
 
     def test_bilder(self):
         self.ueberall("projektweg", "a2222-fuer-dich", bereit="document.querySelector('.pjw-schritt')", tun=FEIN.format(b=self.fein),   # A2389
-                      danach=f"zustand.pwMs === {self.fein} && document.querySelector('.pjw-ansicht .pjw-fein-ms.auf') && !document.getElementById('ladeanzeige')")
+                      danach=f"zustand.pwMs === {self.fein} && {KOPF.format(m=self.m_fein)} && !document.getElementById('ladeanzeige')")
 
 
 class Online(OnlineRundgang):
@@ -71,9 +76,9 @@ class Online(OnlineRundgang):
         """A2389: online steht der Plan in der Feinplanung. A2224 (TL #42147): mit Knopf für den System-Admin (der Zugang des Tests),
         vorher online nie ein Knopf; ein Bearbeiter sieht „Online nur für System-Admins“ (test_freigabe_online)."""
         feinplanung(self, self.fein)
-        self.warten(f"[...document.querySelectorAll('.pjw-ansicht .pjw-fein-ms.auf .pjw-nr')].some(h => h.textContent === '{self.m_fein}')")
-        self.assertTrue(self.tab.js(f"[...document.querySelectorAll('#inhalt button')].some(b => b.textContent === t('pjw_plan_starten', {{ n: '{self.m_fein[1:]}' }}))"))
+        self.warten(KOPF.format(m=self.m_fein))
+        self.assertTrue(self.tab.js(STARTEN))
 
     def test_bilder_online(self):
         self.ueberall("projektweg", "a2222-online", bereit="document.querySelector('.pjw-schritt')", tun=FEIN.format(b=self.fein),   # A2389
-                      danach=f"zustand.pwMs === {self.fein} && document.querySelector('.pjw-ansicht .pjw-fein-ms.auf') && !document.getElementById('ladeanzeige')")
+                      danach=f"zustand.pwMs === {self.fein} && {KOPF.format(m=self.m_fein)} && !document.getElementById('ladeanzeige')")

@@ -11,7 +11,8 @@ from tests import test_projektweg_seite as pw
 from tests.rundgang import Rundgang
 from tests.test_planung import alter_bestand
 
-FEIN = "document.querySelector('.pjw-fein-ms[data-bogen=\"{b}\"]')"
+FEIN = "document.querySelector('.fu-weitere .pjw-zeile[data-bogen=\"{b}\"]')"      # A2941: unter „Weitere geplante“ (offen, wenn dort etwas wartet)
+OFFEN = "document.querySelector('.pjw-ast[data-schritt=fein] .pjw-ast-inhalt')"           # der geöffnete Meilenstein (Für dich, Fragen)
 
 
 class Grund(Rundgang):
@@ -89,12 +90,11 @@ class Server(Grund):
 
 
 class Spezifikation(Grund):
-    def test_knopf_an_der_zugeklappten_zeile_und_freigeben(self):
+    def test_knopf_an_der_zeile_und_freigeben(self):
         self.spec()
         self.schritt("fein")
-        self.tab.js("zustand.pwFeinZu = true; pwStand = null; zeige('projektweg', true)")
         z = FEIN.format(b=self.m2)
-        self.warten(f"!!{z} && !{z}.classList.contains('auf')", 10)
+        self.warten(f"!!{z} && {z}.closest('details').open", 10)
         knopf = f"{z}.querySelector('button[data-h=spec-frei]')"
         self.assertTrue(self.tab.js(f"{knopf}.classList.contains('knopf') && {knopf}.classList.contains('haupt')"))   # Bernstein (B3037)
         self.assertIn("Anforderungen", self.tab.js(f"{z}.textContent"))
@@ -115,13 +115,13 @@ class Spezifikation(Grund):
         self.spec()
         self.oeffnen("start", "typeof fdOeffnen === 'function'")
         self.tab.js(f"fdOeffnen({{ art: 'plan', id: 'M2-anforderungen', ziel: {{ sicht: 'projektweg', schritt: 'fein', nr: {self.m2} }} }})")
-        self.warten(f"{FEIN.format(b=self.m2)}?.querySelector('button[data-h=spec-frei]')", 15)
+        self.warten(f"zustand.pwMs === {self.m2} && {OFFEN}?.querySelector('button[data-h=spec-frei]')", 15)
 
     def test_bilder(self):
         self.spec()
         for g, t in (("pc", "hell"), ("pc", "dunkel"), ("handy", "hell"), ("handy", "dunkel")):
             self.assertEqual(self.besuchen("projektweg", "a2863-spezifikation", bereit="document.querySelector('.pjw-schritt')",
-                                           tun="zustand.pwSicht = PW_SCHRITTE.indexOf('fein'); zustand.pwOffen = true; zustand.pwFeinZu = true; pwStand = null; zeige('projektweg', true)",
+                                           tun="zustand.pwSicht = PW_SCHRITTE.indexOf('fein'); zustand.pwOffen = true; pwStand = null; zeige('projektweg', true)",
                                            danach="(e => !!e && (e.scrollIntoView({ block: 'center' }), true))(document.querySelector('button[data-h=spec-frei]'))",
                                            g=g, t=t), [], f"{g} {t}")
 
@@ -162,7 +162,7 @@ class AlteSeite(Grund):
         self.tab.js("zustand.sicht = 'fragen'; zustand.fragenSicht = 'freigaben'; sichtFragen()")
         self.warten("document.querySelector('.zeile-reveal .karte.klickbar')", 10)
         self.tab.js("document.querySelector('.zeile-reveal .karte.klickbar').click()")
-        self.warten(f"{FEIN.format(b=self.m2)}?.querySelector('button[data-h=spec-frei]')", 15)
+        self.warten(f"zustand.pwMs === {self.m2} && {OFFEN}?.querySelector('button[data-h=spec-frei]')", 15)
         self.assertEqual(self.tab.js("zustand.sicht"), "projektweg")
 
 

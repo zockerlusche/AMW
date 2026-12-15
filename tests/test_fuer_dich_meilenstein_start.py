@@ -13,6 +13,7 @@ from tests import mit_thema
 from tests import test_fuer_dich as tfd
 from tests import test_projektweg_seite as pws
 from tests.rundgang import OnlineRundgang, Rundgang
+from tests.test_fuer_dich_ziele import KOPF
 
 MENSCH = kern.ENTWICKLER
 
@@ -137,29 +138,21 @@ class Seite(Rundgang):
     def daten(self):
         self.b, self.m = lage(self)
 
-    def plan_knopf(self):
-        return KNOPF.format(text=f"Plan {self.m} freigeben und starten")
-
-    def ms_plan_knopf(self):
-        return KNOPF.format(text=f"{self.m} und Plan freigeben und starten")   # A2569 (6): Meilenstein noch nicht frei – ein Knopf für beides
-
     def start_knopf(self):
-        return KNOPF.format(text=f"{self.m} starten")                         # A2389: pjw_ms_starten
+        return KNOPF.format(text="Umsetzung starten")                         # A2941 (TH200 F5): ein Knopf – Meilenstein, Plan und Start
 
     def test_eine_zeile_mit_werten_und_knopf(self):
         """A2389: kein Eintrag „M<n> starten?“ mehr in „Fragen“. Projektweg › Feinplanung: solange der Plan nicht frei ist „Plan … freigeben
         und starten“ (mit „Überarbeiten“ samt Hinweis statt „Zurück mit Grund“); ist er frei, aber nicht gestartet, „M<n> starten“
         (/api/meilenstein/ms-starten) – ein Klick startet ihn."""
         feinplanung_oeffnen(self, self.b)
-        self.warten(self.ms_plan_knopf())                                          # A2569 (6): vorher „Plan … freigeben und starten“ – Fehler beim Klick
-        self.assertTrue(self.tab.js("[...document.querySelectorAll('.pjw-ansicht button')].some(b => b.textContent === t('pjw_ms_aendern'))"))
+        self.warten(self.start_knopf())                                            # A2569 (6): Meilenstein noch nicht frei – ms-starten
+        self.assertTrue(self.tab.js("[...document.querySelectorAll('.pjw-ansicht button')].some(b => b.textContent === t('pjw_ueberarbeiten'))"))
         self.assertIn("Anmelden", self.tab.js("document.querySelector('.pjw-ansicht').textContent"))
         planansicht.freigeben(self.con, self.pid, MENSCH, self.b, "grob")       # beide frei, noch nicht gestartet
         planansicht.freigeben(self.con, self.pid, MENSCH, self.b, "plan")
         self.tab.js(FEIN.format(b=self.b))
         self.warten(self.start_knopf())
-        self.assertIsNone(self.tab.js(self.plan_knopf()))
-        self.assertIsNone(self.tab.js(self.ms_plan_knopf()))
         self.tab.js(self.start_knopf() + ".click()")
         self.warten(f"!{self.start_knopf()} && !document.querySelector('.knopf-laeuft')")   # A2680: erst „läuft …“, dann fertig
         self.con.commit()
@@ -168,29 +161,29 @@ class Seite(Rundgang):
     def test_handy_text_volle_breite(self):
         self.groesse("handy")                                                      # L4952: ohne Umbruch stand der Text einen Buchstaben breit
         feinplanung_oeffnen(self, self.b)                                          # A2389: der Knopf im Projektweg
-        self.warten(self.ms_plan_knopf())                                          # A2569 (6)
-        r = self.tab.js(f"(() => {{ const x = {self.ms_plan_knopf()}.getBoundingClientRect(); return [x.width, x.right, innerWidth]; }})()")
+        self.warten(self.start_knopf())                                            # A2569 (6)
+        r = self.tab.js(f"(() => {{ const x = {self.start_knopf()}.getBoundingClientRect(); return [x.width, x.right, innerWidth]; }})()")
         self.assertGreater(r[0], 100)
         self.assertLessEqual(r[1], r[2])
 
     def test_zeile_oeffnet_den_plan(self):
         feinplanung_oeffnen(self, self.b)                                          # A2389: nicht in „Fragen“ – der Plan steht in der Feinplanung
-        self.warten(f"zustand.pwMs === {self.b} && [...document.querySelectorAll('.pjw-ansicht .pjw-fein-ms.auf .pjw-nr')].some(h => h.textContent === '{self.m}')")
+        self.warten(f"zustand.pwMs === {self.b} && {KOPF.format(m=self.m)}")
 
     def test_bilder(self):
         if not os.environ.get("AMW_RUNDGANG_BILDER"):
             self.skipTest("Bilder nur mit AMW_RUNDGANG_BILDER")
         self.ueberall("projektweg", "a2353-fuer-dich", bereit="document.querySelector('.pjw-schritt')", tun=FEIN.format(b=self.b),   # A2389
-                      danach=self.ms_plan_knopf() + " && !document.getElementById('ladeanzeige')")   # A2569 (6): Meilenstein noch nicht frei
+                      danach=self.start_knopf() + " && !document.getElementById('ladeanzeige')")   # A2569 (6): Meilenstein noch nicht frei
 
 
 class Online(OnlineRundgang):
     def daten(self):
         self.b, self.m = lage(self)
 
-    def test_online_ohne_knopf(self):
-        """A2389: online weder in „Fragen“ noch in der Feinplanung ein Start-Knopf."""
+    def test_online_knopf_fuer_den_admin(self):
+        """A2389: online nicht in „Fragen“. A2224/A2941: in der Feinplanung „Umsetzung starten“ für den System-Admin (der Zugang des
+        Tests); ein Bearbeiter sieht den Satz statt des Knopfs (test_freigabe_online)."""
         feinplanung_oeffnen(self, self.b)
-        self.warten(f"[...document.querySelectorAll('.pjw-ansicht .pjw-fein-ms.auf .pjw-nr')].some(h => h.textContent === '{self.m}')")
-        self.assertIsNone(self.tab.js(KNOPF.format(text=f"Plan {self.m} freigeben und starten")))
-        self.assertIsNone(self.tab.js(KNOPF.format(text=f"{self.m} starten")))
+        self.warten(KOPF.format(m=self.m))
+        self.warten(KNOPF.format(text="Umsetzung starten"))

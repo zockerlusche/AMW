@@ -1,8 +1,8 @@
 """A2731 (Marcel F5568, Kleinprobe F5569 „Ja, so ausbauen“; TL #44135, #44148): Projektweg – „Zurückgestellt“ als leise Gruppe in jedem
 Schritt, die Zahl in der Kopfzeile („· n zurückgestellt“, bei 0 nichts); je Eintrag M › TH › A, Grund, wer, wann und „Fortsetzen“ (der
 vorhandene Weg, vorhandener Knopf-Stil). Grobplanung: geparkte Meilensteine; Feinplanung/Umsetzung/Abschluss: geparkte Pakete nach dem
-Stand ihres Meilensteins (ohne Meilenstein: Umsetzung). Themen kennen kein Parken. Eingang ohne Meilenstein als Zeile „Ohne Meilenstein“
-in der Umsetzung; „o offen“ an der Meilenstein-Zeile ohne Zurückgestellte. Plan-Check und Protokoll als Knöpfe unten. Zwei Projekte.
+Stand ihres Meilensteins (ohne Meilenstein: Umsetzung). Themen kennen kein Parken. Seit A2941 (TH200 G1) keine Zeile „Ohne Meilenstein“
+mehr in der Umsetzung; „o offen“ ohne Zurückgestellte. Plan-Check und Protokoll als Knöpfe unten. Zwei Projekte.
 Bilder PC/Handy hell/dunkel über AMW_RUNDGANG_BILDER."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 
@@ -69,6 +69,10 @@ class Zurueckgestellt(Rundgang):
         x = next(x for x in z["umsetzung"] if x["id"] == self.park_akt)
         self.assertEqual((x["art"], x["grund"], x["von"]), ("aufgabe", "wartet auf Rückmeldung", kern.ENTWICKLER))
         self.assertIn(f"A{self.park_akt}", x["bezug"])
+        self.assertNotIn("–", x["bezug"])                                                       # A2941 (TH200 F8): Lücken bleiben leer
+        self.assertEqual(projektweg_seite._ohne_luecken("M1 › TH5 +1 › A2"), "TH5 +1 › M1 › A2")             # TH › M › A wie überall
+        self.assertEqual(projektweg_seite._ohne_luecken("– › – › A4"), "A4")
+        self.assertEqual(next(y for y in z["umsetzung"] if y["id"] == self.park_ohne)["bezug"], f"A{self.park_ohne}")
         self.assertEqual(z["grob"][0]["grund"], "bis nach M1")
         self.assertNotIn(self.dort, [y["id"] for s in z for y in z[s]])                          # anderes Projekt
         self.assertEqual([y["id"] for y in projektweg_seite.zurueckgestellt(self.con, self.p2)["umsetzung"]], [self.dort])
@@ -77,7 +81,7 @@ class Zurueckgestellt(Rundgang):
         d = projektweg_seite.daten(self.con, self.pid)
         m = next(m for m in d["umsetzung"]["meilensteine"] if m["bogen"] == self.m_akt)
         self.assertEqual(m["offen"], 1)                                                          # nur „Offen im Laufenden“
-        self.assertEqual([p["id"] for p in d["umsetzung"]["ohne_ms"]], [self.eingang])            # der geparkte nicht
+        self.assertNotIn("ohne_ms", d["umsetzung"])                                              # A2941 (TH200 G1): keine Zeile „Ohne Meilenstein“
 
     # --- Seite -------------------------------------------------------------------------------------
 
@@ -98,11 +102,9 @@ class Zurueckgestellt(Rundgang):
         for teil in ("Geparkt im Laufenden", "wartet auf Rückmeldung", f"A{self.park_akt}"):
             self.assertIn(teil, text)
         self.assertEqual(self.tab.js(f"{zeile}.querySelector('button').className"), "klein-knopf")   # vorhandener Knopf, keine neue Farbe
-        ohne = f"{UMS}.querySelector('.pjw-ohne-ms')"
-        self.assertIn("Ohne Meilenstein", self.tab.js(f"{ohne}.textContent"))
-        self.assertIn("1 Paket", self.tab.js(f"{ohne}.textContent").replace("\\n", " "))
-        zeilen = self.tab.js(f"[...{UMS}.querySelectorAll('.pjw-ums-kopf')].map(k => k.textContent)")
-        self.assertTrue(any("1 offen" in z for z in zeilen), zeilen)                              # ohne den geparkten
+        self.assertFalse(self.tab.js(f"!!{UMS}.querySelector('.pjw-ohne-ms')"))                   # A2941 (TH200 G1): nur laufende Meilensteine
+        zeilen = self.tab.js(f"[...{UMS}.querySelectorAll('.fu-ums-kopf')].map(k => k.textContent)")
+        self.assertTrue(zeilen and all(" von " in z for z in zeilen), zeilen)                     # Fortschritt „x von y“
 
     def test_fortsetzen_paket_und_meilenstein(self):
         self.schritt("umsetzung")

@@ -414,10 +414,7 @@ class SeiteMitLead(Seite):
         self.zeigen()
         self.assertIn(" · laufend", self.text())                                            # A2573: Wert statt Satz
         self.assertFalse(self.tab.js("!!document.querySelector('.pjw-ab-karte')"))
-        self.assertEqual(self.dich(), "")
-        self.tab.js("zustand.pwSicht = 3; zeige('projektweg', true)")
-        self.warten("document.querySelector('.pjw-laufend')")
-        self.assertIn("laufend", self.text(".pjw-ums-kopf"))                            # A2513: Akkordeon – „laufend“ an der Meilenstein-Zeile
+        self.assertEqual(self.dich(), "")                                                # A2941 (TH200 G2): in der Umsetzungs-Zeile kein „laufend“ mehr
 
     def test_rundgang(self):
         for g, th in (("pc", "hell"), ("handy", "dunkel")):

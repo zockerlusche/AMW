@@ -136,7 +136,7 @@ class ProjektwegSuche(Grund):
         self.oeffnen("projektweg", "document.querySelector('.pjw-suche input')")
         self.stabil("document.querySelector('.pjw-baum')")
         self.tab.js(f"{{ const f = document.querySelector('.pjw-suche'); f.elements.a.value = 'A{aid}'; f.requestSubmit(); }} true")
-        self.warten(f"!!document.querySelector('.pjw-paket.gesucht[data-paket=\"{aid}\"]')", 10)
+        self.warten(f"!!document.querySelector('.fu-ag.gesucht[data-paket=\"{aid}\"]')", 10)
         self.assertTrue(self.tab.js(LADER))
         self.alt()
 
@@ -144,8 +144,8 @@ class ProjektwegSuche(Grund):
             with db.schreiben(self.con):
                 self.con.execute("UPDATE aufgabe SET titel = 'Tests für Speichern und Laden' WHERE id = ?", (anderes,))
         self.takt(umbenennen)
-        self.warten(f"document.querySelector('.pjw-paket[data-paket=\"{anderes}\"]').textContent.includes('und Laden')", 10)
-        self.assertTrue(self.tab.js(f"(p => p.__alt === true && p.classList.contains('gesucht'))(document.querySelector('.pjw-paket[data-paket=\"{aid}\"]'))"))
+        self.warten(f"document.querySelector('.fu-ag[data-paket=\"{anderes}\"]').textContent.includes('und Laden')", 10)
+        self.assertTrue(self.tab.js(f"(p => p.__alt === true && p.classList.contains('gesucht'))(document.querySelector('.fu-ag[data-paket=\"{aid}\"]'))"))
         self.assertEqual(self.tab.js("window.__lader"), 0)
 
 
