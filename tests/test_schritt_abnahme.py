@@ -82,6 +82,53 @@ class Karte(Grund):
         self.assertEqual(g({"pruefung": nb})["konzept"], False)
 
 
+class LaufendePflege(Grund):
+    """A3025 (TH200 B5/K3): ein als Laufende Pflege markierter M18 steht nicht in Schritt 4 und nicht in Schritt 5, sondern im eigenen
+    Bereich neben dem Projektweg – und lässt sich nicht vorlegen, nicht aus „laufend“ nehmen und kommt nie zur Abnahme."""
+    def markieren(self):
+        from amw import abschlusslage, umzug_altlasten
+        with db.schreiben(self.con):
+            self.con.execute("UPDATE bogen SET nr = 18 WHERE id = ?", (self.m,))
+            abschlusslage._ereignis(self.con, self.pid, "AMW", abschlusslage.LAUFEND, self.m, an=True)
+            abschlusslage._ereignis(self.con, self.pid, "AMW", umzug_altlasten.PFLEGE, self.m, an=True)
+
+    def test_nicht_in_schritt_4_und_5_sondern_daneben(self):
+        from amw import fein_umsetzung_daten, schritt_fein_umsetzung
+        self.bereit()
+        self.assertEqual([k["bogen"] for k in schritt_abnahme.daten(self.con, self.pid)["karten"]], [self.m])     # vorher: Karte da
+        self.assertIn(self.m, [m["bogen"] for m in fein_umsetzung_daten.umsetzung(self.con, self.pid)["meilensteine"]])
+        self.markieren()
+        self.runde()
+        self.assertEqual(schritt_abnahme.daten(self.con, self.pid)["karten"], [])
+        u = schritt_fein_umsetzung.umsetzung(self.con, self.pid)
+        self.assertNotIn(self.m, [m["bogen"] for m in u["meilensteine"]])
+        self.assertNotIn(self.m, [m["bogen"] for m in fein_umsetzung_daten.umsetzung(self.con, self.pid)["meilensteine"]])
+        p, = u["pflege"]
+        self.assertEqual((p["bogen"], p["nr"], p["titel"]), (self.m, 18, "Anmelden"))
+        self.assertEqual(p["fortschritt"]["text"], f"{p['fortschritt']['x']} von {p['fortschritt']['y']}")
+        self.assertNotIn("knoepfe", p)                                                    # keine Abnahme-Knöpfe
+        d = projektweg_seite.daten(self.con, self.pid)
+        self.assertIn(self.m, [m["bogen"] for m in d["umsetzung_schritt"]["pflege"]])
+        self.assertNotIn(self.m, [m["bogen"] for m in d["umsetzung"]["meilensteine"]])     # auch nicht im Kopf „n Meilensteine laufen“
+
+    def test_nie_zur_abnahme(self):
+        from amw import abschlusslage
+        self.bereit()
+        self.markieren()
+        b = self.con.execute("SELECT * FROM bogen WHERE id = ?", (self.m,)).fetchone()
+        for weg in (lambda: abschlusslage.vorlegen(self.con, self.pid, kern.ENTWICKLER, self.m),
+                    lambda: abschlusslage.schalten(self.con, self.pid, kern.ENTWICKLER, self.m, False)):
+            with self.assertRaises(kern.AmwFehler) as f:
+                weg()
+            self.assertIn("Laufende Pflege", str(f.exception))
+        self.assertIsNone(abschlusslage.lage(self.con, self.pid, b))
+        self.assertTrue(abschlusslage.ruht(self.con, b))
+        with db.schreiben(self.con):                                                      # auch eine alte Vorlage öffnet den Weg nicht
+            abschlusslage._ereignis(self.con, self.pid, "TL", abschlusslage.VORGELEGT, self.m, stand=abschlusslage.stand(self.con, b))
+        self.assertTrue(abschlusslage.ruht(self.con, b))
+        self.assertEqual(schritt_abnahme.daten(self.con, self.pid)["karten"], [])
+
+
 class Archiv(Grund):
     def test_abgenommen_mit_wann_und_von(self):
         self.abnehmen()

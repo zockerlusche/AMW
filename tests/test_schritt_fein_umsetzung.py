@@ -224,6 +224,29 @@ class Seite(Rundgang):
         self.tab.js("document.querySelector('.fu-ums-inhalt .fu-ag').click(); true")
         self.warten("document.querySelector('#pjw-fenster .fu-verlauf')")
 
+    def test_laufende_pflege_neben_dem_projektweg(self):
+        """A3025 (TH200 B5/K3): ein laufender Meilenstein mit der Markierung Laufende Pflege steht nicht in Schritt 4, sondern im
+        eingeklappten Bereich „Laufende Pflege (1)“ unter dem gewählten Schritt – auf jeder Kachel, ohne Knöpfe."""
+        from amw import abschlusslage, db, umzug_altlasten
+        feinplanung.plan_starten(self.con, self.pid, kern.ENTWICKLER, self.m1)
+        with db.schreiben(self.con):
+            abschlusslage._ereignis(self.con, self.pid, "AMW", abschlusslage.LAUFEND, self.m1, an=True)
+            abschlusslage._ereignis(self.con, self.pid, "AMW", umzug_altlasten.PFLEGE, self.m1, an=True)
+        for g in ("pc", "handy"):
+            self.groesse(g)
+            for nr in (3, 0):
+                self.schritt(nr, "document.querySelector('.pjw-baum > .pjw-pflege')")
+                self.assertFalse(self.tab.js(f"!!document.querySelector('.fu-ums-kopf')"), (g, nr))     # nicht in Schritt 4
+                self.assertFalse(self.tab.js("document.querySelector('.pjw-pflege').open"), (g, nr))     # eingeklappt
+                self.assertEqual(self.tab.js("document.querySelector('.pjw-pflege > summary').textContent"), "Laufende Pflege (1)")
+            self.tab.js("document.querySelector('.pjw-pflege > summary').click(); true")
+            self.warten("document.querySelector('.pjw-pflege').open")
+            zeile = self.tab.js(f"document.querySelector('.pjw-pflege [data-bogen=\"{self.m1}\"]').innerText")
+            self.assertIn("M1", zeile)
+            self.assertIn("0 von 5", zeile)
+            self.assertEqual(self.tab.js("document.querySelectorAll('.pjw-pflege button, .pjw-pflege .knopf').length"), 0, g)
+            self.assertTrue(self.tab.js("document.documentElement.scrollWidth <= innerWidth"), g)
+
     def test_handy_nichts_ueber_den_rand(self):                       # aus dem abgelösten A2408-Test
         self.groesse("handy")
         self.schritt(2, "document.querySelector('.fu-liste .fu-ag')")
