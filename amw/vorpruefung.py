@@ -371,7 +371,7 @@ def kurztest_befehl(basis):
 def kurztest_rechnen(con, pid, sha, basis, arbeit, minuten, werkzeuge=None):
     """amw.testlauf --kurz auf `sha` gegen `basis` in einem frischen Checkout unter `arbeit` – dieselbe Umgebung wie die Prüfung C.
     Rückgabe: {"rc", "ausgabe", "befund": None | "C/rot" | "C/technik", "grund"?}."""
-    from . import pruefung_c, testlauf
+    from . import pruefung_c
     ordner = kern.projekt_ordner(con, pid)
     if not ordner or not os.path.isdir(ordner):
         return {"rc": None, "ausgabe": "", "befund": "C/technik", "grund": "kein Projektordner"}
@@ -392,11 +392,7 @@ def kurztest_rechnen(con, pid, sha, basis, arbeit, minuten, werkzeuge=None):
             r["ausgabe"] = f.read() or r.get("ausgabe")
     except OSError:
         pass
-    if r.get("rc") == testlauf.RC_OFFEN:             # A3017 (L9692): ein direktes Modul lief an der Zeitgrenze nicht – nicht grün
-        r["befund"] = "C/technik"
-        r["grund"] = next((z.strip() for z in (r.get("ausgabe") or "").splitlines() if testlauf.ZEITGRENZE_DIREKT in z),
-                          testlauf.ZEITGRENZE_DIREKT)
-    return r
+    return r                                         # rc RC_OFFEN (direktes Modul an der Zeitgrenze offen): Technik aus _laufen
 
 
 def rote_module(ausgabe):

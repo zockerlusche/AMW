@@ -310,7 +310,7 @@ NICHT_GEFUNDEN = re.compile(r"(konnte nicht gefunden werden|ist entweder falsch 
 
 def _laufen(q, befehl, frist, werkzeuge=None, extra=None):
     from . import arbeiter
-    from . import laufdienst
+    from . import laufdienst, testlauf
     umgebung = dict(arbeiter.umgebung(q, werkzeuge=werkzeuge), **(extra or {}))
     umgebung, temp = laufdienst.temp_bei(os.path.dirname(q["klon"]), umgebung)   # A2370: TEMP im Prüfordner, nie %TEMP% auf C:
     try:
@@ -320,6 +320,10 @@ def _laufen(q, befehl, frist, werkzeuge=None, extra=None):
     nicht_da = r["rc"] not in (0, None) and NICHT_GEFUNDEN.search((r.get("ausgabe") or "")[:600])
     if r.get("fehler") or r["zeitlimit"] or r["rc"] in TECHNIK_RC or r["rc"] is None or nicht_da:
         r["befund"] = "C/technik"
+    elif r["rc"] == testlauf.RC_OFFEN and testlauf.KURZ_BEFEHL in befehl:   # A3017: Kurztest – ein direktes Modul lief an der
+        r["befund"] = "C/technik"                                           # Zeitgrenze nicht: nicht gerechnet, nicht rot
+        r["grund"] = next((z.strip() for z in (r.get("ausgabe") or "").splitlines() if testlauf.ZEITGRENZE_DIREKT in z),
+                          testlauf.ZEITGRENZE_DIREKT)
     elif r["rc"] != 0:
         r["befund"] = "C/rot"
     else:
