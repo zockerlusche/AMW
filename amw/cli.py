@@ -1224,6 +1224,12 @@ def cmd_aufgabe(a, con):
             gruende = ", ".join(wartegrund.anzeige(con, pid, g) for g in wartegrund.offene(con, r["id"]))
             print(f"A{r['id']:<5} {r['agent'] or '–':<8} [{r['status']}/{r['einstufung']}] {r['titel'][:110]}"
                   + (f"  ⇢ {gruende}" if gruende else "") + (f"  ⇢ {r['wartet_auf']}" if r["wartet_auf"] else ""))
+    elif a.aktion == "klickweg":                      # A3026 (TH200 H5): wo der Punkt in der Prüfanleitung zu finden ist
+        if not a.id or a.text is None:
+            raise kern.AmwFehler("amw aufgabe klickweg A<nr> --text „Seite › Menü › …“ (leer: entfernen)")
+        from . import benutzertest
+        k = benutzertest.klickweg_setzen(con, pid, _von(a), a.id, a.text)
+        print(f"A{a.id}: Klickweg " + (f"„{k}“" if k else "entfernt"))
     elif a.aktion == "hinweis":                       # A1978: Versionshinweis ändern oder zurücknehmen (intern), auch nach fertig
         if not a.id:
             raise kern.AmwFehler("amw aufgabe hinweis <nr> --gruppe neu|verbessert|behoben|intern [--hinweis „Satz“]")
@@ -4362,11 +4368,12 @@ def parser():
                                      " plan N --text | planfrei N [--zurueck --kommentar] | nachtrag N --titel … (Folgearbeit"
                                      " zu einer fertigen Aufgabe) | schieben N (was geht) · frueher N | spaeter N --grund …"
                                      " (Paket im Meilenstein verschieben, Mensch und Lead) | pruefpunkt N --grund … (Stand packen, der Mensch"
-                                     " testet; die Pakete hinter N warten) · pruefpunkt N --entfernen")
+                                     " testet; die Pakete hinter N warten) · pruefpunkt N --entfernen · klickweg N --text „Seite › Menü › …“ (Prüfanleitung,"
+                                     " A3026; leer entfernt)")
     x.add_argument("aktion", choices=["neu", "aendern", "liste", "zeige", "start", "blockiert", "wartet", "fertig", "verwerfen",
                                        "parken", "aktiv", "keine_prio", "pool", "kriterium", "plan", "planfrei", "nachtrag",
                                        "dazwischen", "schieben", "frueher", "spaeter", "pruefpunkt", "bereit", "abnehmen", "hinweis",
-                                       "live-freigeben"])
+                                       "live-freigeben", "klickweg"])
     x.add_argument("id", type=nummern.typ, nargs="?")
     x.add_argument("nr", type=int, nargs="?", help="kriterium: Nummer des Kriteriums")
     x.add_argument("--titel")

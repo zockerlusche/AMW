@@ -15,12 +15,13 @@ Je Punkt (Quelle je Punkt, nichts erfinden – KR10):
   Was      – aufgabe.hinweis (der Satz für die Versionshinweise, in Nutzersprache); fehlt er, aufgabe.titel.
   Wo       – die aktuellen Bild- und Mockup-Dokumente des Pakets (bezug_art aufgabe, bezug_id = Paket) als „D<nr> <Titel>“;
              fehlen sie, entfällt Wo.
-  Klickweg – gibt es heute nicht als Feld: entfällt. Sobald A2939 (M33, Prüfanleitung je Punkt) ein Feld an aufgabe liefert, trägt
-             KLICKWEG_FELD dessen Namen ein; klickweg() liest es dann.
+  Klickweg – aufgabe.klickweg (A3026, Schema 46): wo der Punkt zu finden ist (Seite › Menü › …), gesetzt mit klickweg_setzen
+             (amw aufgabe klickweg A<nr> --text „…“); leer entfällt er.
 """
 from . import haltepunkte
 
-KLICKWEG_FELD = None          # A2939 liefert das Feld; bis dahin kein Klickweg
+KLICKWEG_FELD = "klickweg"    # A3026: das Feld an aufgabe (Schema 46)
+KLICKWEG_LAENGE = 200
 WO_ARTEN = ("bild", "mockup")
 
 
@@ -73,13 +74,30 @@ def pakete(plan, ereignisse, hid, aufgaben, zeiten):
 
 
 def klickweg(aufgabe):
-    """Der Klickweg eines Pakets aus dem Feld, das A2939 liefert – bis dahin None (entfällt)."""
+    """Der Klickweg eines Pakets aus aufgabe.klickweg – leer: None (entfällt)."""
     if not KLICKWEG_FELD:
         return None
     try:
         return aufgabe[KLICKWEG_FELD] or None
     except (KeyError, IndexError):
         return None
+
+
+def klickweg_setzen(con, pid, von, aid, text):
+    """A3026 (TH200 H5): den Klickweg eines Pakets setzen – der Bearbeiter (beim Abliefern), der Lead oder der Mensch. Leerraum wird
+    zusammengezogen; leer löscht ihn (der Punkt zeigt dann keinen Klickweg). Höchstens KLICKWEG_LAENGE Zeichen."""
+    from . import db, kern, rechte
+    a = con.execute("SELECT agent FROM aufgabe WHERE id = ? AND projekt_id = ?", (aid, pid)).fetchone()
+    if not a:
+        raise kern.AmwFehler(f"A{aid} gibt es in diesem Projekt nicht")
+    if von != a["agent"] and not rechte.ist_mensch(von) and not kern.ist_lead(con, pid, von):
+        raise kern.AmwFehler("Den Klickweg setzen der Bearbeiter des Pakets, der Lead oder der Mensch")
+    text = " ".join((text or "").split())
+    if len(text) > KLICKWEG_LAENGE:
+        raise kern.AmwFehler(f"Klickweg höchstens {KLICKWEG_LAENGE} Zeichen ({len(text)}) – nur der Weg, z. B. „Ablauf › Zeile 2 › Haltepunkt“")
+    with db.schreiben(con):
+        con.execute(f"UPDATE aufgabe SET {KLICKWEG_FELD} = ? WHERE id = ?", (text or None, aid))
+    return text or None
 
 
 def punkt(aufgabe, dokumente):

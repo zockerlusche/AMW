@@ -3,7 +3,7 @@ der Oberfläche).
 
 Prüfanleitung (H5): je Paket des Meilensteins (nicht verworfen; fertige zuerst nach fertig_utc, dann die offenen) ein Punkt über
 benutzertest.punkt – dieselbe Quelle wie der Benutzer-Test, kein zweiter Weg: Was = aufgabe.hinweis, sonst Titel; Wo = aktuelle
-Bild-/Mockup-Dokumente; Klickweg = benutzertest.klickweg (leer, solange KLICKWEG_FELD None ist – Lead #49657).
+Bild-/Mockup-Dokumente; Klickweg = benutzertest.klickweg (aufgabe.klickweg, A3026 – leer entfällt er).
 
 Rücksprung (H10, H11): eine Ablehnung des Menschen wird eingeordnet; Ereignis abnahme_ruecksprung {art, ziel, grund, aid, thema,
 folge} am Meilenstein, dann je Art:

@@ -214,6 +214,7 @@ CREATE TABLE aufgabe (
   hinweis_gruppe TEXT CHECK (hinweis_gruppe IN ('neu', 'verbessert', 'behoben')),
   groesse        TEXT CHECK (groesse IN ('S', 'M', 'L', 'XL')),       -- Größe und Art (Schema 30): Empfehlung
   art            TEXT CHECK (art IN ('text', 'mechanisch', 'fehlersuche', 'oberflaeche', 'sicherheit', 'konzept')),   -- Modell/Denkaufwand
+  klickweg       TEXT,                              -- Prüfanleitung: wo der Punkt zu finden ist (Schema 46, A3026)
   uid            TEXT NOT NULL UNIQUE DEFAULT (lower(hex(randomblob(16)))),
   herkunft       TEXT NOT NULL DEFAULT '',
   geaendert_utc  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
