@@ -38,7 +38,7 @@ def zustaende(con, pid, aufgaben):
     pruefung, auto, lauf, sperre = {}, set(), set(), {}
     # A3027: eine Abfrage für Prüfungen, auto_fertig, eigene Läufe und offene Wartegründe – auch der Leitstand ruft das je Abruf
     # (tests/test_a2006_leitstand: Obergrenze der Abfragen)
-    for art, aid, a, b in con.execute(
+    for art, aid, a, b, _ in con.execute(
             f"SELECT 'p', aufgabe_id, ergebnis, angefragt_utc, id FROM pruefung WHERE projekt_id = ? AND aufgabe_id IN ({platz})"
             f" UNION ALL SELECT 'a', aufgabe_id, NULL, NULL, id FROM plan_ereignis WHERE projekt_id = ? AND art = 'auto_fertig'"
             f" AND aufgabe_id IN ({platz})"
