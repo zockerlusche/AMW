@@ -10,7 +10,7 @@ import sys
 import unittest
 from unittest import mock
 
-from amw import buendel_auslieferung, db, leitstand_amw, leitstand_daten
+from amw import buendel_auslieferung, db, leitstand_amw, leitstand_daten, themen, verknuepfung
 from tests.rundgang import Rundgang
 from tests.test_leitstand_daten import Grund
 
@@ -50,20 +50,21 @@ class Daten(Grund):
         nr = self.con.execute("SELECT nr FROM bogen WHERE id = ?", (m,)).fetchone()[0]
         a = self.paket("Anmeldung", bogen=m)
         b = self.paket("Ohne Thema", bogen=m)
-        ereignis(self.con, self.pid, "aufgabe_thema", aufgabe=a, thema=5, an=True)
+        th = themen.neu(self.con, self.pid, "TL", "Anmelden")
+        verknuepfung.arbeitsgang_verknuepfen(self.con, a, th, "TL")   # A3013: das Thema des Arbeitsgangs steht in aufgabe_thema
         ereignis(self.con, self.pid, "headless_start", aufgabe=a, platz=2)
         ereignis(self.con, self.pid, "verteilt", aufgabe=b, agent="CC1", grund="frei; passt")
-        ereignis(self.con, self.pid, "thema_gegenlesen", thema=5, fassung=2, modell="sonnet")
+        ereignis(self.con, self.pid, "thema_gegenlesen", thema=th, fassung=2, modell="sonnet")
         ereignis(self.con, self.pid, "limit_halt")
         with db.schreiben(self.con):
             db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc=db.jetzt(), von="AMW", art="nachgeweckt", text="4711")
         h = leitstand_amw.karte(self.con, self.pid)["herzschlag"]
         self.assertGreaterEqual(len(h), 5)
         je = {z["art"]: z for z in h}
-        self.assertEqual(je["headless_start"]["bezug"], f"M{nr} › TH5 › A{a}")         # Bezug vollständig, wo es ihn gibt
+        self.assertEqual(je["headless_start"]["bezug"], f"M{nr} › TH{th} › A{a}")      # Bezug vollständig, wo es ihn gibt
         self.assertEqual(je["headless_start"]["w"], {"a": f"A{a}", "platz": 2})
         self.assertEqual(je["verteilt"]["bezug"], f"M{nr} › – › A{b}")                   # A2385 (W2563): immer dreistellig
-        self.assertEqual(je["gegenlesen"]["bezug"], f"M{nr} › TH5 › –")                       # Meilenstein eines Themas über seine Pakete
+        self.assertEqual(je["gegenlesen"]["bezug"], f"M{nr} › TH{th} › –")                    # Meilenstein eines Themas über seine Pakete
         self.assertEqual(je["limit_halt"]["bezug"], "")                                   # ohne jeden Bezug leer
         self.assertEqual(je["nachgeweckt"]["w"], {"nr": "4711"})
         self.assertTrue(all(z["gruppe"] in leitstand_amw.GRUPPEN for z in h))
