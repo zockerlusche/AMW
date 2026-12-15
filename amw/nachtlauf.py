@@ -4,8 +4,9 @@ Beim Bündel rechnet der Gesamtlauf die Klick-Tests nur für die geänderten Ber
 unbemerkt bricht, rechnet die AMW einmal je Nacht den ganzen Gesamtlauf auf main – mit allen Klick-Tests:
 - Projekte: Auslieferung durch die AMW (buendel_ausliefern = an) mit Ordner der Arbeitsplätze (platz_wurzel).
 - Zeit: ab NACHT (Ortszeit, Projekt-Einstellung klick_nacht HH:MM, „aus“ schaltet ab) bis MORGEN, höchstens einmal je Nacht.
-  Bricht er ab (Lauf abgebrochen oder Faden weg ohne rc, z. B. Dienst neu bei einer Auslieferung), startet er vor MORGEN einmal
-  neu auf dem dann aktuellen main (A2391); das Ereignis hält den ersten Versuch unter „vorher“.
+  Bricht er ab (Lauf abgebrochen oder Faden weg ohne rc), startet er vor MORGEN einmal neu auf dem dann aktuellen main (A2391);
+  das Ereignis hält die früheren Versuche unter „vorher“. A3014: stirbt ein Versuch nur am Neustart des Dienstes (Auslieferung),
+  zählt er nicht – die nächste Runde setzt ihn bis ENDE neu an (neustart()).
 - Ort: eigener Arbeitsbaum <platz_wurzel>/nachtlauf auf main (wie der Bündel-Arbeitsbaum, nie der Live-Ordner), über die
   Lauf-Schlange wie jeder Gesamtlauf (buendel.gesamtlauf_rechnen ohne Klick-Basis), in einem eigenen Faden – die Dienst-Runde wartet nie.
 - Ergebnis: Ereignis klick_nacht {datum, sha, lauf, rc, rot: [{modul, zeile}], wackler}. Rote Module gehen ab MORGEN als EINE
@@ -92,6 +93,24 @@ def abgebrochen(con, pid, e):
     return not fehler or str(fehler).startswith("abgebrochen") or _lauf(con, pid, e)[1] == "abgebrochen"
 
 
+def neustart(con, pid, v):
+    """A3014: starb dieser Versuch (Ereignis oder Eintrag unter „vorher“) nur am Neustart des Dienstes – Lauf als „Warte-Prozess weg“
+    oder „Rechner-Neustart“ abgebrochen (laufabbruch, laufdienst bei Läufen der AMW), als liegen geblieben markiert, oder der Faden starb,
+    bevor er einen Lauf anmeldete? Dann zählt er nicht zu den zwei Versuchen je Nacht."""
+    from . import laufabbruch
+    if v.get("rc") is not None:
+        return False
+    fehler = str(v.get("fehler") or "")
+    if fehler.startswith("abgebrochen (Dienst neu)"):
+        return True
+    lid = v.get("lauf") or _lauf(con, pid, v)[0]
+    if not lid:
+        return not fehler
+    r = con.execute("SELECT status, ergebnis FROM lauf WHERE id = ?", (lid,)).fetchone()
+    return bool(r) and r["status"] == "abgebrochen" and (r["ergebnis"] or "").startswith(
+        (f"abgebrochen: {laufabbruch.WARTE_WEG}", f"abgebrochen: {laufabbruch.NEUSTART}"))
+
+
 def nacht_buendel(con, pid, jetzt):
     """A2468 (B3010, D3038 Zeile 19): rechnet in dieser Nacht schon das Nacht-Bündel den Volltest (alle Klick-Tests)? True, wenn es
     seit Beginn dieser Nacht angestoßen wurde – oder jetzt fällig ist und Pakete hat (dann wartet der Nachtlauf, sonst liefen beide)."""
@@ -106,8 +125,8 @@ def nacht_buendel(con, pid, jetzt):
 
 
 def _versuch(con, pid, jetzt):
-    """Was ist jetzt dran? None: nichts · 0: der erste Versuch der Nacht · ein Ereignis: dessen zweiter Versuch (A2391: nach einem
-    Abbruch einmal neu, höchstens zwei je Nacht)."""
+    """Was ist jetzt dran? None: nichts · 0: der erste Versuch der Nacht · ein Ereignis: dessen nächster Versuch (A2391: nach einem
+    Abbruch einmal neu, höchstens zwei echte je Nacht – A3014: Versuche, die nur am Neustart des Dienstes starben, zählen nicht)."""
     if not an(con, pid):
         return None
     uhr, start = jetzt.strftime("%H:%M"), str(_wahl(con, pid, "klick_nacht") or NACHT)
@@ -117,7 +136,10 @@ def _versuch(con, pid, jetzt):
     if not nacht:
         return None if nacht_buendel(con, pid, jetzt) else 0      # A2468: nicht doppelt zum Nacht-Bündel
     e = nacht[-1]
-    return e if len(nacht) == 1 and not e.get("vorher") and abgebrochen(con, pid, e) else None
+    if len(nacht) != 1 or not abgebrochen(con, pid, e):
+        return None
+    echte = [v for v in (e.get("vorher") or []) + [e] if not neustart(con, pid, v)]   # A3014: Neustarts des Dienstes zählen nicht
+    return e if len(echte) < 2 else None
 
 
 def faellig(con, pid, jetzt=None):
@@ -154,11 +176,12 @@ def rechnen(con, pid, jetzt=None, warte=None):
     alt = _versuch(con, pid, jetzt)
     if alt:                                              # A2391: zweiter Versuch im selben Ereignis, der erste bleibt unter „vorher“
         eid = alt["id"]
-        e["vorher"] = [{"sha": alt.get("sha"), "lauf": _lauf(con, pid, alt)[0], "rc": alt.get("rc"), "fehler": alt.get("fehler")}]
+        e["vorher"] = (alt.get("vorher") or []) + [{"sha": alt.get("sha"), "lauf": _lauf(con, pid, alt)[0], "rc": alt.get("rc"),
+                                                    "fehler": alt.get("fehler")}]   # A3014: auch dritte und weitere Versuche
         with db.schreiben(con):
             con.execute("UPDATE plan_ereignis SET text = ? WHERE id = ?", (json.dumps(e, ensure_ascii=False), eid))
     else:
-        with db.schreiben(con):                          # gleich vormerken: höchstens zwei Versuche je Nacht
+        with db.schreiben(con):                          # gleich vormerken: höchstens zwei echte Versuche je Nacht
             eid = db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=ART,
                                text=json.dumps(e, ensure_ascii=False))
     try:
@@ -225,7 +248,7 @@ def melden(con, pid, jetzt=None):
         else:
             kurz = "Klick-Test der Nacht lief nicht"
             text = f"{e['fehler']}" + (f" (L{e['lauf']})" if e.get("lauf") else "") + "".join(
-                f"\nErster Versuch: {v.get('fehler') or 'abgebrochen'}" + (f" (L{v['lauf']})" if v.get("lauf") else "")
+                f"\nFrüherer Versuch: {v.get('fehler') or 'abgebrochen'}" + (f" (L{v['lauf']})" if v.get("lauf") else "")
                 for v in e.get("vorher") or [])
         with db.schreiben(con):
             kern._posten(con, pid, "AMW", lead, "meldung", kurz[:140], text)

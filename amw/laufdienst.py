@@ -9,6 +9,9 @@
 - Neustart des Dienstes: Lebt ein vom Dienst gestarteter Befehl noch, passt die neue Runde weiter auf ihn auf (Rückgabewert
   dann unbekannt); ist er weg, endet der Lauf mit diesem Hinweis. Die Nummer allein zählt nicht – auch die Startzeit (A2074).
 - Tote Läufe (Rechner-Neustart, Warte-Prozess weg): laufabbruch, zu Beginn jeder Runde.
+- Läufe der AMW selbst (A3014: Nachtlauf, Bündel, Kurztest der Prüfbitte – betrieb.selbst_gestartet) rechnet der Dienst nie ohne
+  ihren Besitzer: ist der Warte-Prozess weg (Dienst neu), gilt der Lauf als „Warte-Prozess weg“ abgebrochen; die AMW setzt ihn auf
+  ihrem eigenen Weg neu an. Keine Ordner-Prüfung wie bei Agenten-Läufen.
 - Spitze: je laufendem Lauf mit bekanntem Prozess der belegte Speicher des Prozessbaums, das Maximum steht in lauf.spitze_gb.
 - Keine feste Testzeit (A2386, Marcel W2564): ein Gesamtlauf hat keine Frist mehr, es sei denn, jemand wählt sie bewusst (--frist
   oder Projekt-Einstellung gesamtlauf_frist_min, Vorgabe 0 = keine); das Ende geht dann als AMW_LAUF_ENDE an den Befehl. Statt der
@@ -549,6 +552,13 @@ class Laufdienst:
             if lid in self.faeden:
                 continue
             if l["ausfuehrer"] is None and not prozesse.warte_prozess(l):
+                if betrieb.selbst_gestartet(self.con, lid):   # A3014: ein Lauf der AMW selbst – nur ihr Besitzer verwertet ihn
+                    try:                                     # (Nachtlauf, Bündel, Kurztest der Prüfbitte); sie setzt ihn neu an
+                        laufabbruch.abschliessen(self.con, l, laufabbruch.WARTE_WEG)
+                        ereignisse.append(f"L{lid} abgebrochen: {laufabbruch.WARTE_WEG} (Lauf der AMW, nicht vom Dienst gerechnet)")
+                    except kern.AmwFehler as e:              # im selben Moment von seinem Besitzer beendet
+                        log.info("L%s: %s", lid, e)
+                    continue
                 if betrieb.lauf_uebernehmen(self.con, lid, "dienst"):
                     self.faeden[lid] = True
                     grund = darf_ausfuehren(self.con, l)
