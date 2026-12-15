@@ -961,19 +961,23 @@ def verweise_alle(con, pid):
 
 
 def _verweise_alle(con, pid, aid=None):
+    # Eine Abfrage (wie vorher – die Leitstand-Obergrenze zählt Abfragen, A2006): die Zeilen aus aufgabe_thema und, für B4, die
+    # Verweis-Ereignisse der Arbeitsgänge ohne Meilenstein – ohne Zeile bleibt dort der jüngste Verweis je Thema die Angabe.
     nur = "" if aid is None else " AND a.id = ?"
     arg = (pid,) if aid is None else (pid, aid)
-    je = {}
-    for a, t in con.execute("SELECT v.aufgabe_id, v.thema_id FROM aufgabe_thema v JOIN aufgabe a ON a.id = v.aufgabe_id"
-                            " WHERE a.projekt_id = ?" + nur + " ORDER BY v.aufgabe_id, v.thema_id", arg):
-        je.setdefault(a, []).append(t)
-    # B4: ohne Meilenstein keine Zeile – dort bleibt der jüngste Verweis je Thema die Angabe, bis der Arbeitsgang einen Meilenstein hat
-    lose = {r[0] for r in con.execute("SELECT a.id FROM aufgabe a WHERE a.projekt_id = ? AND a.bogen_id IS NULL" + nur, arg)} - set(je)
-    if lose:
-        for a, ts in verweise_protokoll(con, pid, aid).items():
-            if a in lose and ts:
-                je[a] = ts
-    return je
+    je, b4 = {}, []
+    for r in con.execute("SELECT 0 AS q, v.id AS n, v.aufgabe_id, v.thema_id, NULL AS text FROM aufgabe_thema v"
+                         " JOIN aufgabe a ON a.id = v.aufgabe_id WHERE a.projekt_id = ?" + nur +
+                         " UNION ALL SELECT 1, e.id, e.aufgabe_id, NULL, e.text FROM plan_ereignis e JOIN aufgabe a ON a.id = e.aufgabe_id"
+                         " WHERE e.projekt_id = ? AND e.art = ? AND a.bogen_id IS NULL" + nur + " ORDER BY 1, 2", arg + arg[:1] + (VERWEIS,) + arg[1:]):
+        if r["q"] == 0:
+            je.setdefault(r["aufgabe_id"], []).append(r["thema_id"])
+        else:
+            b4.append(r)
+    for a, ts in _verweise_aus(b4).items():
+        if a not in je and ts:
+            je[a] = ts
+    return {a: sorted(ts) for a, ts in je.items()}
 
 
 def verweise_protokoll(con, pid, aid=None):
