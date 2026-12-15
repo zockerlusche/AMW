@@ -22,7 +22,8 @@ ARTEN = (KR, GRUNDREGEL, AUFTRAG)
 AUFTRAG_VORLAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vorlagen", "auftrag_p.md")
 # A2708: die beiden Regelsätze des Headless-Auftrags im Wortlaut – Fassung 1 beim Import. Seit A2873 stehen sie nicht mehr in
 # auftrag_p.md: die AMW fügt sie aus der Datenbank ein (rueckmeldung.auftrag → kurzform), eine geänderte Fassung gilt.
-AUFTRAG_SAETZE = ("Baue nur, was im Ziel steht – nichts Sichtbares dazu, nichts weglassen, was nicht ausdrücklich weg soll.",
+# A3041 (B3092): AP1 „nichts vom Auftrag weglassen; Abgelöstes entfernen“ – im Bestand setzt der Lead ihn mit amw richtlinie aendern.
+AUFTRAG_SAETZE = ("Baue nur, was im Ziel steht – nichts Sichtbares dazu, nichts vom Auftrag weglassen; was du ablöst, entfernst du (KR28).",
                   "Klarstellungen und Nachträge im Ziel gehen vor dem Titel.")
 IMPORT_VON = "Import"
 EREIGNIS = "richtlinien_import"   # plan_ereignis.art: die AMW hat Richtlinien übernommen (runde)

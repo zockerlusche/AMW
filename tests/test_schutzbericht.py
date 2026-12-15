@@ -1,4 +1,4 @@
-"""Schutzregel-Bericht (Paket 2831, M29 Kriterium „Bericht“, TH169 Fassung 3): python -m amw.schutzbericht listet jede Regel aus TH169 (G13, G14, G22, Sicherungen,
+"""Schutzregel-Bericht (Paket 2831, M29 Kriterium „Bericht“, TH169 Fassung 3): python -m amw.schutzbericht listet jede Regel aus TH169 (G13, G14 – seit A3041 mit G22 –, Sicherungen,
 G17, G21, Rechte, Startprofile, Ordner) mit der Stelle, an der sie geprüft wird (Modul, Test oder Anschluss – sonst „nicht geprüft“).
 Die Laufzeit-Prüfungen laufen mit: Geheimnis-Fundstellen in Repo und Datenbank-Texten (maskiert), Ordnerregeln samt Startprofilen.
 Je Regel ok oder Verstoß als Wert, ohne Erklärprosa (B2953). Nur lesend: nichts in amw.db."""
@@ -16,7 +16,7 @@ from amw import db, schutzbericht
 from tests.test_geheimnis import ANTHROPIC
 from tests.test_leitstand_daten import Grund
 
-REGELN = ["G13", "G14", "G22", "Sicherungen", "G17", "G21", "Rechte", "Startprofile", "Ordner", "Auto-Merge", "Sitzungs-ID"]
+REGELN = ["G13", "G14", "Sicherungen", "G17", "G21", "Rechte", "Startprofile", "Ordner", "Auto-Merge", "Sitzungs-ID"]
 WERTE = {"ok", "Verstoß", None}
 
 

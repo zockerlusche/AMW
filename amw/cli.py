@@ -3283,7 +3283,7 @@ def cmd_rezept(a, con):
 TEXT_AKTIONEN = {"aufgabe": ("plan", "nachtrag", "klickweg"), "thema": ("hinweis", "pflegen", "einwaende-erledigt"), "termin": ("bereit",),
                  "frage": ("antworten", "nachtrag", "weiterleiten"), "runde": ("schreiben",), "spec": ("schreiben",), "hinweis": ("setzen",),
                  "ki": ("vermerk",), "beschluss": ("neu",), "dokument": ("kommentar", "ueberarbeiten"), "notiz": ("setzen",),
-                 "regelwerk": ("uebernehmen",), "release": ("merge", "version")}
+                 "regelwerk": ("uebernehmen",), "release": ("merge", "version"), "richtlinie": ("aendern",)}
 
 TEXT_STATT = {("frage", "neu"): "--kurz (die Frage) und --worum (der Zusammenhang)", ("aufgabe", "neu"): "--auftrag", ("aufgabe", "aendern"): "--auftrag",
               ("aufgabe", "fertig"): "--zusammenfassung", ("aufgabe", "wartet"): "--wartet-auf", ("frage", "parken"): "--grund"}
@@ -3787,6 +3787,23 @@ def cmd_release(a, con):
     else:
         for r in con.execute("SELECT * FROM release WHERE projekt_id = ? ORDER BY zeit_utc DESC LIMIT 30", (pid,)):
             print(f"R{r['id']:<5} {r['art']:<7} {r['version'] or '(offen)':<9} {_zeit(r['zeit_utc'])} {r['titel']}")
+
+
+def cmd_richtlinie(a, con):
+    """A3041 (B3092): eine Richtlinie im Wortlaut ändern – neue Fassung über richtlinien_db.aendern, die alte bleibt im Verlauf.
+    Lead oder Mensch; KR… gehört zum Projekt, Grundregeln (G…) und Auftrags-Regelsätze (AP…) gelten für alle."""
+    from . import richtlinien_db
+    pid = _projekt(con, a)
+    if not kern.ist_lead(con, pid, _von(a)):
+        raise kern.AmwFehler("Richtlinien ändern Lead oder Mensch")
+    kennung = (a.kennung or "").strip().upper()
+    if not kennung or a.text is None:
+        raise kern.AmwFehler("amw richtlinie aendern <Kennung> --text „neuer Wortlaut“ [--grund …] – z. B. AP1, G3, KR5")
+    try:
+        n = richtlinien_db.aendern(con, kennung, a.text, _von(a), grund=a.grund, pid=pid if kennung.startswith("KR") else None)
+    except (ValueError, LookupError) as e:
+        raise kern.AmwFehler(str(e).strip("'\"")) from None
+    print(f"{kennung}: Fassung {n}")
 
 
 def cmd_regelwerk(a, con):
@@ -5269,6 +5286,14 @@ def parser():
     x.add_argument("--text", help="uebernehmen: eigener Wortlaut statt dem der Vorlage")
     x.add_argument("--ablegen", action="store_true", help="abgleich: als Dokument ablegen und dem Lead schicken")
     x.set_defaults(f=cmd_regelwerk)
+
+    x = s.add_parser("richtlinie", help="Richtlinie im Wortlaut ändern (Lead oder Mensch): aendern AP1 --text „…“ [--grund …] – neue"
+                                         " Fassung, die alte bleibt im Verlauf (A3041)")
+    x.add_argument("aktion", choices=["aendern"])
+    x.add_argument("kennung", nargs="?", help="AP1, G3, KR5 …")
+    x.add_argument("--text", help="der neue Wortlaut")
+    x.add_argument("--grund", help="warum (Beschluss, Paket)")
+    x.set_defaults(f=cmd_richtlinie)
 
     x = s.add_parser("befehle", help="Befehlsreferenz als Markdown (für doc/befehle.md)")
     x.set_defaults(f=_befehle_ausgeben, ohne_db=True)

@@ -74,6 +74,7 @@ Gemeinsam für alle: `--von <Name>` (wer handelt; sonst `AMW_AGENT`), `--projekt
 | [`abmelden`](#abmelden) | Sitzung ruht: nicht mehr benachrichtigen, nicht automatisch neu starten (bis anmelden) |
 | [`einrichten`](#einrichten) | ohne Angabe: geführte Einrichtung (fragt nach) ¦ schnell --projekt-name … (ohne Fragen) ¦ agenten-ordner <pfad> (Hooks, Statusline-Anbindung, Sperren) ¦ betriebsart [pc¦server¦cloud] ¦ verbindungen [--pruefen] (jede Adresse, zu der die AMW eine Verbindung aufbaut) |
 | [`regelwerk`](#regelwerk) | Grund-Regelwerk im bestehenden Projekt: abgleich [--ablegen] ¦ uebernehmen G7 [--text …] |
+| [`richtlinie`](#richtlinie) | Richtlinie im Wortlaut ändern (Lead oder Mensch): aendern AP1 --text „…“ [--grund …] – neue Fassung, die alte bleibt im Verlauf (A3041) |
 | [`befehle`](#befehle) | Befehlsreferenz als Markdown (für doc/befehle.md) |
 | [`sichern`](#sichern) | Sicherung der Datenbank (vollständige Kopie, auch während des Betriebs); mit --projekt <name> nur dieses Projekt als eigene Datenbank (z. B. zum Umziehen auf einen anderen Rechner) |
 | [`push`](#push) | Benachrichtigungen aufs Handy: status ¦ probe ¦ an ¦ aus ¦ ntfy ¦ pushover ¦ telegram ¦ ruhe 22:00-07:00¦aus ¦ link URL ¦ ereignis art=an¦aus |
@@ -2079,6 +2080,24 @@ options:
   -h, --help            show this help message and exit
   --text TEXT           uebernehmen: eigener Wortlaut statt dem der Vorlage
   --ablegen             abgleich: als Dokument ablegen und dem Lead schicken
+  --von VON
+  --projekt PROJEKT
+```
+
+## richtlinie
+```
+usage: amw richtlinie [-h] [--text TEXT] [--grund GRUND] [--von VON]
+                      [--projekt PROJEKT]
+                      {aendern} [kennung]
+
+positional arguments:
+  {aendern}
+  kennung            AP1, G3, KR5 …
+
+options:
+  -h, --help         show this help message and exit
+  --text TEXT        der neue Wortlaut
+  --grund GRUND      warum (Beschluss, Paket)
   --von VON
   --projekt PROJEKT
 ```

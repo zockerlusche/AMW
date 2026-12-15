@@ -6,7 +6,7 @@ nur maskiert), Ordner (ordnerregeln.pruefen), Startprofile (startprofil_pruefung
 Grund, nicht zu starten, und hier kein Verstoß). Die übrigen Regeln prüfen Tests und Anschlüsse; der Bericht nennt sie, führt sie nicht aus.
 
 Nicht im Bericht: die allgemeinen Grundregeln aus dem Auszug von TH169 ohne eigene Schutzprüfung – G15 (nur geprüfte Stände
-ausliefern), G18 (Fehler sofort melden), G19 (eins nach dem anderen), W1–W3 (neutrale Texte, fremde Software, Fenster-Läufe).
+ausliefern, seit A3041 in G12), G18 (Fehler sofort melden), G19 (eins nach dem anderen), W1–W2 (neutrale Texte, fremde Software).
 Die Stufe-2-Punkte (Auto-Merge hinter harten Toren, Warnung bei doppelter Sitzungs-ID) stehen als Zeile „– Stufe 2, nicht geprüft“.
 
 Nur lesend: die Datenbank wird schreibgeschützt geöffnet, nichts wird in amw.db geschrieben.
@@ -24,8 +24,8 @@ WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))     # Stell
 # (Regel, Kurzname, Stellen: Modul, Test oder Anschluss)
 REGELN = (
     ("G13", "Keine Geheimnisse", ("amw/geheimnis.py", "tests/test_geheimnis.py", "amw/startprofil_pruefung.py")),
-    ("G14", "Löschen nur Eigenes, mit Protokoll", ("tests/test_th169_aufraeumen.py",)),
-    ("G22", "Rekursiv löschen nur abgesichert", ("amw/work_aufraeumen.py", "tests/test_th169_aufraeumen.py", "tests/test_agent_temp.py")),
+    ("G14", "Löschen nur Eigenes, rekursiv nur abgesichert", ("amw/work_aufraeumen.py", "tests/test_th169_aufraeumen.py",   # A3041: mit G22
+                                                                 "tests/test_agent_temp.py")),
     ("Sicherungen", "Sicherungen der Datenbank (B3002)", ("amw/platte.py", "tests/test_platte.py")),
     ("G17", "Sichern vor Daten und Schema, Live-DB geschützt", ("amw/db.py", "tests/test_th169_live_db.py")),
     ("G21", "Nur über die Schnittstelle", ("amw/regelwerk.py", "tests/test_regelwerk.py")),
