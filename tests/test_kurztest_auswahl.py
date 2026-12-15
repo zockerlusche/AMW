@@ -14,6 +14,15 @@ ALLE = {n for n, _ in testlauf.module(WURZEL)}
 KNAPP = {"budget_s": 1, "dauern": {n: 10_000.0 for n in ALLE}}   # Budget reicht für keinen gewöhnlichen Treffer
 
 
+def _stand(datei):
+    """Inhalt und Zeitstempel einer Datei – None, wenn es sie nicht gibt."""
+    try:
+        with open(datei, "rb") as f:
+            return f.read(), os.stat(datei).st_mtime_ns
+    except OSError:
+        return None
+
+
 def _zeile(datei, text):
     with open(os.path.join(WURZEL, *datei.split("/")), encoding="utf-8") as f:
         return next(i for i, z in enumerate(f.read().splitlines(), 1) if text in z)
@@ -82,7 +91,15 @@ class Funktionen(unittest.TestCase):
 
     def test_kurztest_rechnet_den_diff_und_waehlt_die_tests(self):
         aus = io.StringIO()
-        with mock.patch.object(testlauf, "geaendert_seit", return_value=["amw/workbench.py"]), \
+        echt, geschrieben, schreiben = testlauf.DAUER_DATEI, [], testlauf.dauern_schreiben
+        vorher = _stand(echt)
+
+        def spion(neu, datei=echt):
+            """A3033: merkt das Ziel; in die echte Testdauer-Datei schreibt der Test nie (auch nicht, wenn der Schutz fehlt)."""
+            geschrieben.append(datei)
+            if os.path.normcase(os.path.abspath(datei)) != os.path.normcase(os.path.abspath(echt)):
+                schreiben(neu, datei)
+        with mock.patch.object(testlauf, "dauern_schreiben", spion), mock.patch.object(testlauf, "geaendert_seit", return_value=["amw/workbench.py"]), \
                 mock.patch.object(testlauf, "funktion_diff", return_value=diff_nummern_karte()) as fd, \
                 mock.patch.object(testlauf, "dauern_lesen", return_value=KNAPP["dauern"]), \
                 mock.patch.object(testlauf, "kurz_budget_s", return_value=1), \
@@ -99,6 +116,9 @@ class Funktionen(unittest.TestCase):
         self.assertIn("test_nummern_ausgabe", gewaehlt)
         self.assertIn("test_hilfesaetze_kurz", gewaehlt)
         self.assertIn("test_a2006_leitstand", gewaehlt)
+        self.assertTrue(geschrieben)                                            # steuern schreibt die Dauern am Ende
+        self.assertNotIn(echt, geschrieben)                                     # A3033: nie die echte Datei (KNAPP: 10000 s je Modul)
+        self.assertEqual(_stand(echt), vorher)
 
 
 if __name__ == "__main__":
