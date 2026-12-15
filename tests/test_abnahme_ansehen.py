@@ -53,6 +53,15 @@ class Wege(Grund):
         with self.assertRaises(aktionen.Ungueltig):
             aktionen.einstellen(self.con, self.pid, "projekt", {"ansehen": "godot --path . --anders"}, "netz")
 
+    def test_einstellungen_zeigen_wert_und_farbe(self):
+        """P2158: daten_einstellungen nennt „ansehen“ und weiter die Projektfarbe (sie war in einen Kommentar gerutscht)."""
+        from amw import workbench
+        kern.projekt_einstellen(self.con, self.pid, "TL", ansehen="https://example.test")
+        p = workbench.daten_einstellungen(self.con, self.pid)["projekt"]
+        self.assertEqual(p["ansehen"], "https://example.test")
+        self.assertEqual(p["farbe"], kern.projekt_wahl(self.con, self.pid, "farbe"))
+        self.assertIn("dateien_online", p)
+
     def test_aus_dem_onboarding(self):
         from amw import onboarding_agent, zurueckrollen
         self.assertIn("ansehen", zurueckrollen.ONBOARDING)
