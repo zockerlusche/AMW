@@ -2,9 +2,11 @@
 festem Bezug auf das Thema; eine zweite Runde legt keine zweite an; „Passt so“ (themen.bestaetigen) oder eine neue Fassung → die
 Runde erledigt die Aufgabe."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
+import inspect
 import unittest
+from unittest import mock
 
-from amw import kern, thema_veraltet, themen
+from amw import dienst, kern, thema_veraltet, themen
 from tests.test_themen_bereich import Grund
 
 
@@ -72,6 +74,34 @@ class Veraltet(Grund):
                          regel="x", quelle="W1", thema="Abrechnung", angelegt_von="TL", angelegt_utc="2026-11-01T08:05:00Z")
         thema_veraltet.runde(self.con, self.pid)
         self.assertEqual([a["agent"] for a in self.aufgaben()], [kern.lead(self.con, self.pid)])
+
+
+class DienstRunde(Grund):
+    """A3049: die Dienst-Runde ruft thema_veraltet.runde je Projekt im selben Takt und auf demselben Weg wie status_abgleich.runde
+    (A3009); ein Fehler darin bricht die Runde nicht ab und steht als Warnung im Log."""
+    aufgaben = Veraltet.aufgaben                                                       # nur die Hilfe, nicht Veraltets Tests
+
+    def test_runde_legt_die_aufgabe_an_und_protokolliert(self):
+        self.vorlage(0)
+        self.beschluss(1)
+        with self.assertLogs("amw", level="INFO") as l:
+            dienst.Dienst(self.con).aufsicht()
+        a, = self.aufgaben()
+        self.assertIn("muss angepasst werden", a["titel"])
+        self.assertIn(f"Thema veraltet: Projekt {self.pid} TH{self.tid} – Aufgabe A{a['id']} angelegt",
+                      [r.getMessage() for r in l.records])
+        dienst.Dienst(self.con).aufsicht()                                             # zweite Runde: keine zweite Aufgabe
+        self.assertEqual(len(self.aufgaben()), 1)
+
+    def test_fehler_bricht_die_runde_nicht_ab(self):
+        with mock.patch.object(thema_veraltet, "runde", side_effect=RuntimeError("Probe")),                 self.assertLogs("amw", level="INFO") as l:
+            dienst.Dienst(self.con).aufsicht()
+        self.assertIn(("WARNING", "Thema veraltet: RuntimeError: Probe"), [(r.levelname, r.getMessage()) for r in l.records])
+
+    def test_im_selben_takt_wie_status_abgleich(self):
+        quelle = inspect.getsource(dienst.Dienst.aufsicht)
+        self.assertIn("thema_veraltet.runde(self.con, ", quelle)
+        self.assertLess(quelle.index("status_abgleich.runde("), quelle.index("thema_veraltet.runde("))
 
 
 if __name__ == "__main__":
