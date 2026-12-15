@@ -8,6 +8,7 @@
 .sa-anleitung { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; }
 .sa-anleitung li { overflow-wrap: anywhere; }
 .sa-was { display: flex; gap: 8px; align-items: baseline; }
+.sa-was > .pjw-nr { flex: none; white-space: nowrap; }
 .sa-wo { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13px; margin-top: 2px; }
 .sa-klickweg { font-size: 13px; margin-top: 2px; }
 .sa-haengt { margin: 0; padding-left: 18px; color: var(--bernstein); font-size: 13.5px; overflow-wrap: anywhere; }
@@ -18,7 +19,7 @@
 .sa-liste .pjw-zeile > .pjw-rechts { font-size: 12.5px; text-align: right; display: inline-flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .sa-liste .pjw-zeile.gewaehlt { box-shadow: inset 3px 0 0 var(--bernstein); background: var(--flaeche2); }
 .sa-liste .pjw-zeile:focus-visible { outline: 2px solid var(--bernstein); outline-offset: -2px; }
-.sa-nb-punkt { display: flex; flex-direction: column; gap: 4px; }
+.sa-nb-punkt > div { display: flex; flex-direction: column; gap: 4px; }
 .sa-nb-punkt textarea { width: 100%; box-sizing: border-box; }
 @media (max-width: 760px) {
   .sa-liste .pjw-zeile { grid-template-columns: 70px minmax(0, 1fr); row-gap: 3px; }

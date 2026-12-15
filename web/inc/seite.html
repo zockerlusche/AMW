@@ -2559,6 +2559,7 @@ body:has(#pjw-fenster) > .dialog-hg { z-index: 50; }
 .sa-anleitung { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; }
 .sa-anleitung li { overflow-wrap: anywhere; }
 .sa-was { display: flex; gap: 8px; align-items: baseline; }
+.sa-was > .pjw-nr { flex: none; white-space: nowrap; }
 .sa-wo { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13px; margin-top: 2px; }
 .sa-klickweg { font-size: 13px; margin-top: 2px; }
 .sa-haengt { margin: 0; padding-left: 18px; color: var(--bernstein); font-size: 13.5px; overflow-wrap: anywhere; }
@@ -2569,7 +2570,7 @@ body:has(#pjw-fenster) > .dialog-hg { z-index: 50; }
 .sa-liste .pjw-zeile > .pjw-rechts { font-size: 12.5px; text-align: right; display: inline-flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .sa-liste .pjw-zeile.gewaehlt { box-shadow: inset 3px 0 0 var(--bernstein); background: var(--flaeche2); }
 .sa-liste .pjw-zeile:focus-visible { outline: 2px solid var(--bernstein); outline-offset: -2px; }
-.sa-nb-punkt { display: flex; flex-direction: column; gap: 4px; }
+.sa-nb-punkt > div { display: flex; flex-direction: column; gap: 4px; }
 .sa-nb-punkt textarea { width: 100%; box-sizing: border-box; }
 @media (max-width: 760px) {
   .sa-liste .pjw-zeile { grid-template-columns: 70px minmax(0, 1fr); row-gap: 3px; }
@@ -3308,8 +3309,8 @@ const TEXTE = {
     sa_zurueckrollen: "Zurückrollen …", sa_zurueckrollen_ja: "Zurückrollen", sa_zr_frage: "{m} „{x}“ zurückrollen – ganz weg?\nDer Auftrag geht an den Lead; ein abgenommener Meilenstein läuft danach wieder.", sa_zr_ok: "Zurückrollen beauftragt.", sa_abgenommen_n: "Abgenommen ({n})", sa_ohne_abnahme: "ohne Abnahme",
     sa_endet_mit: "Endet mit", sa_anleitung: "Prüfanleitung", sa_abgenommen: "Abgenommen", sa_veroeffentlicht: "Veröffentlicht", sa_v_abgenommen: "abgenommen", sa_v_zurueck: "Abnahme aufgehoben",
     sa_v_zurueckgenommen: "Abnahme zurückgenommen", sa_v_ruecksprung: "Rücksprung", sa_v_nachbessern: "Nachbessern", sa_art_fehler: "→ 3 Feinplanung", sa_art_anders_gewollt: "→ 1 Konzept", sa_art_falsch_geschnitten: "→ 2 Grobplanung",
-    sa_art_ganz_weg: "ganz weg", sa_sonst: "Sonst", sa_nb_ph: "Was passt nicht?", sa_nb_dateien: "Eigenes Bild oder eigene Datei", sa_nb_senden: "An den Lead senden", sa_nb_titel: "{m} „{x}“ nachbessern",
-    sa_nb_h: "Schreib je Punkt, was nicht passt – gern mit eigenem Bildschirmfoto oder eigener Datei. Der Lead ordnet es ein und fragt bei Unklarem unter „Fragen“.", sa_nb_h_online: "Schreib je Punkt, was nicht passt. Der Lead ordnet es ein und fragt bei Unklarem unter „Fragen“. Eigene Bilder und Dateien gehen nur am PC.", sa_nb_leer: "Schreib bei mindestens einem Punkt, was nicht passt.", sa_nb_ok: "An den Lead gesendet – er ordnet ein.", sa_nb_laeuft: "Nachbessern: {an} ordnet ein … ({n})",
+    sa_art_ganz_weg: "ganz weg", sa_wo_mehr: "+{n} weitere", sa_sonst: "Sonst", sa_nb_ph: "Was passt nicht?", sa_nb_dateien: "Eigenes Bild oder eigene Datei", sa_nb_senden: "An den Lead senden",
+    sa_nb_titel: "{m} „{x}“ nachbessern", sa_nb_h: "Schreib je Punkt, was nicht passt – gern mit eigenem Bildschirmfoto oder eigener Datei. Der Lead ordnet es ein und fragt bei Unklarem unter „Fragen“.", sa_nb_h_online: "Schreib je Punkt, was nicht passt. Der Lead ordnet es ein und fragt bei Unklarem unter „Fragen“. Eigene Bilder und Dateien gehen nur am PC.", sa_nb_leer: "Schreib bei mindestens einem Punkt, was nicht passt.", sa_nb_ok: "An den Lead gesendet – er ordnet ein.", sa_nb_laeuft: "Nachbessern: {an} ordnet ein … ({n})",
   },
   en: {
     marke: "Agent Management Workbench", suche: "Search everything", g_fuerdich: "Questions", g_arbeit: "Work", g_wissen: "Knowledge", g_betrieb: "Operations",
@@ -3967,8 +3968,8 @@ const TEXTE = {
     sa_zurueckrollen: "Roll back …", sa_zurueckrollen_ja: "Roll back", sa_zr_frage: "Roll back {m} “{x}” – remove it entirely?\nThe order goes to the lead; an accepted milestone runs again afterwards.", sa_zr_ok: "Rollback requested.", sa_abgenommen_n: "Accepted ({n})", sa_ohne_abnahme: "without acceptance",
     sa_endet_mit: "Ends with", sa_anleitung: "How to check", sa_abgenommen: "Accepted", sa_veroeffentlicht: "Published", sa_v_abgenommen: "accepted", sa_v_zurueck: "acceptance lifted",
     sa_v_zurueckgenommen: "acceptance withdrawn", sa_v_ruecksprung: "sent back", sa_v_nachbessern: "fixes requested", sa_art_fehler: "→ 3 Detailed planning", sa_art_anders_gewollt: "→ 1 Concept", sa_art_falsch_geschnitten: "→ 2 Rough planning",
-    sa_art_ganz_weg: "removed entirely", sa_sonst: "Other", sa_nb_ph: "What isn't right?", sa_nb_dateien: "Your own picture or file", sa_nb_senden: "Send to the lead", sa_nb_titel: "{m} “{x}”: request fixes",
-    sa_nb_h: "Write for each point what isn't right – a screenshot or file of your own helps. The lead sorts it in and asks under “Questions” if anything is unclear.", sa_nb_h_online: "Write for each point what isn't right. The lead sorts it in and asks under “Questions” if anything is unclear. Pictures and files of your own only work on the PC.", sa_nb_leer: "Write what isn't right for at least one point.", sa_nb_ok: "Sent to the lead – they sort it in.", sa_nb_laeuft: "Fixes: {an} is sorting them in … ({n})",
+    sa_art_ganz_weg: "removed entirely", sa_wo_mehr: "+{n} more", sa_sonst: "Other", sa_nb_ph: "What isn't right?", sa_nb_dateien: "Your own picture or file", sa_nb_senden: "Send to the lead",
+    sa_nb_titel: "{m} “{x}”: request fixes", sa_nb_h: "Write for each point what isn't right – a screenshot or file of your own helps. The lead sorts it in and asks under “Questions” if anything is unclear.", sa_nb_h_online: "Write for each point what isn't right. The lead sorts it in and asks under “Questions” if anything is unclear. Pictures and files of your own only work on the PC.", sa_nb_leer: "Write what isn't right for at least one point.", sa_nb_ok: "Sent to the lead – they sort it in.", sa_nb_laeuft: "Fixes: {an} is sorting them in … ({n})",
   },
 };
 let sprache = "de", spracheGewaehlt = false;      /* gewählt = im Browser gemerkt oder per Adresse – dann gilt die Vorgabe der Installation nicht */
@@ -12629,11 +12630,13 @@ function saGeprueft(g, ohneTitel) {                                       /* H7:
     el("span", { class: "sa-gp" + (g.test === false ? " nein" : "") }, `${t("sa_gesamttest")} ${saJaNein(g.test)}`),
     el("span", { class: "sa-gp" + (g.konzept === false || g.konzept === "nicht_pruefbar" ? " nein" : "") }, `${t("sa_konzept")} ${saJaNein(g.konzept)}`));
 }
+const SA_WO = 3;                                                          /* je Punkt so viele Bilder/Dokumente, der Rest als Zahl */
 function saAnleitung(punkte) {                                            /* H5: je Punkt was, wo, Klickweg – fehlt ein Wert, bleibt er leer */
   if (!punkte?.length) return null;
   return el("ol", { class: "sa-anleitung" }, punkte.map(p => el("li", { "data-paket": p.aid },
-    el("div", { class: "sa-was" }, el("span", { class: "pjw-nr" }, kennung("A", p.aid)), el("span", {}, p.was)),
-    p.wo?.length ? el("div", { class: "sa-wo" }, p.wo.map(w => el("a", { class: "verweis", href: "#", onclick: e => { e.preventDefault(); dokumentDialog(w.id); } }, w.text))) : null,
+    el("div", { class: "sa-was" }, el("a", { class: "pjw-nr verweis", href: "#", onclick: e => { e.preventDefault(); aufgabeDialog(p.aid); } }, kennung("A", p.aid)), el("span", {}, p.was)),
+    p.wo?.length ? el("div", { class: "sa-wo" }, p.wo.slice(0, SA_WO).map(w => el("a", { class: "verweis", href: "#", onclick: e => { e.preventDefault(); dokumentDialog(w.id); } }, w.text)),
+      p.wo.length > SA_WO ? el("span", { class: "sehrleise" }, t("sa_wo_mehr", { n: p.wo.length - SA_WO })) : null) : null,   /* die übrigen im Paket (Klick auf A…) */
     p.klickweg ? el("div", { class: "sa-klickweg sehrleise" }, p.klickweg) : null)));
 }
 const saHaengt = h => el("ul", { class: "sa-haengt" }, h.map(p => el("li", {}, t("sa_haengt_punkt", { p: p.punkt, g: p.grund || "", wer: p.verantwortlich || "", bis: p.frist_utc ? zeit(p.frist_utc) : "" }))));
@@ -12678,7 +12681,7 @@ function pwAbschluss(d) {
   if (a.n) teile.push(el("details", { class: "pjw-wartet sa-archiv" }, el("summary", {}, t("sa_abgenommen_n", { n: a.n })),
     pwListe(a.archiv.map(m => ({ nr: saBezug(m.themen, pwM(m)), titel: m.titel, rk: "sehrleise",
       attr: { "data-bogen": m.bogen, role: "button", tabindex: "0", class: "pjw-zeile sa-zeile" + (zustand.pwFenster?.art === "sa" && zustand.pwFenster.id === m.bogen ? " gewaehlt" : "") },
-      rechts: [m.ohne_abnahme ? t("sa_ohne_abnahme") : null, [m.wann ? datumKurz(m.wann.slice(0, 10)) : null, m.von].filter(Boolean).join(" · ")],
+      rechts: [[m.ohne_abnahme ? t("sa_ohne_abnahme") : null, m.wann ? datumKurz(m.wann.slice(0, 10)) : null, m.von].filter(Boolean).join(" · ")],
       klick: () => pwOeffne({ art: "sa", id: m.bogen }) })), "sa-liste")));
   return teile;
 }
@@ -12718,7 +12721,7 @@ function saNachbessern(x) {
       dateien: API ? null : el("input", { type: "file", multiple: true, class: "sa-nb-dateien", accept: HOCH_ENDUNGEN.join(",") + ",image/*", "aria-label": t("sa_nb_dateien") }) }));
   const los = el("button", { class: "knopf haupt sa-nb-los", type: "button", onclick: senden }, t("sa_nb_senden"));
   const hg = dialog(t("sa_nb_titel", { m: pwM(x), x: x.titel }), el("p", { class: "leise" }, t(API ? "sa_nb_h_online" : "sa_nb_h")),
-    ...zeilen.map(z => el("div", { class: "feld sa-nb-punkt", "data-paket": z.aid ?? "" }, el("label", {}, z.titel), z.text, z.dateien)),
+    ...zeilen.map(z => el("div", { class: "feld sa-nb-punkt", "data-paket": z.aid ?? "" }, el("label", {}, z.titel), el("div", {}, z.text, z.dateien))),
     el("div", { class: "dk-aktionen" }, el("button", { class: "knopf still", type: "button", onclick: () => hg.remove() }, t("abbrechen")), los));
   async function senden() {
     const punkte = [];

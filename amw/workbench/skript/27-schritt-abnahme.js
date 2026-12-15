@@ -14,11 +14,13 @@ function saGeprueft(g, ohneTitel) {                                       /* H7:
     el("span", { class: "sa-gp" + (g.test === false ? " nein" : "") }, `${t("sa_gesamttest")} ${saJaNein(g.test)}`),
     el("span", { class: "sa-gp" + (g.konzept === false || g.konzept === "nicht_pruefbar" ? " nein" : "") }, `${t("sa_konzept")} ${saJaNein(g.konzept)}`));
 }
+const SA_WO = 3;                                                          /* je Punkt so viele Bilder/Dokumente, der Rest als Zahl */
 function saAnleitung(punkte) {                                            /* H5: je Punkt was, wo, Klickweg – fehlt ein Wert, bleibt er leer */
   if (!punkte?.length) return null;
   return el("ol", { class: "sa-anleitung" }, punkte.map(p => el("li", { "data-paket": p.aid },
-    el("div", { class: "sa-was" }, el("span", { class: "pjw-nr" }, kennung("A", p.aid)), el("span", {}, p.was)),
-    p.wo?.length ? el("div", { class: "sa-wo" }, p.wo.map(w => el("a", { class: "verweis", href: "#", onclick: e => { e.preventDefault(); dokumentDialog(w.id); } }, w.text))) : null,
+    el("div", { class: "sa-was" }, el("a", { class: "pjw-nr verweis", href: "#", onclick: e => { e.preventDefault(); aufgabeDialog(p.aid); } }, kennung("A", p.aid)), el("span", {}, p.was)),
+    p.wo?.length ? el("div", { class: "sa-wo" }, p.wo.slice(0, SA_WO).map(w => el("a", { class: "verweis", href: "#", onclick: e => { e.preventDefault(); dokumentDialog(w.id); } }, w.text)),
+      p.wo.length > SA_WO ? el("span", { class: "sehrleise" }, t("sa_wo_mehr", { n: p.wo.length - SA_WO })) : null) : null,   /* die übrigen im Paket (Klick auf A…) */
     p.klickweg ? el("div", { class: "sa-klickweg sehrleise" }, p.klickweg) : null)));
 }
 const saHaengt = h => el("ul", { class: "sa-haengt" }, h.map(p => el("li", {}, t("sa_haengt_punkt", { p: p.punkt, g: p.grund || "", wer: p.verantwortlich || "", bis: p.frist_utc ? zeit(p.frist_utc) : "" }))));
@@ -63,7 +65,7 @@ function pwAbschluss(d) {
   if (a.n) teile.push(el("details", { class: "pjw-wartet sa-archiv" }, el("summary", {}, t("sa_abgenommen_n", { n: a.n })),
     pwListe(a.archiv.map(m => ({ nr: saBezug(m.themen, pwM(m)), titel: m.titel, rk: "sehrleise",
       attr: { "data-bogen": m.bogen, role: "button", tabindex: "0", class: "pjw-zeile sa-zeile" + (zustand.pwFenster?.art === "sa" && zustand.pwFenster.id === m.bogen ? " gewaehlt" : "") },
-      rechts: [m.ohne_abnahme ? t("sa_ohne_abnahme") : null, [m.wann ? datumKurz(m.wann.slice(0, 10)) : null, m.von].filter(Boolean).join(" · ")],
+      rechts: [[m.ohne_abnahme ? t("sa_ohne_abnahme") : null, m.wann ? datumKurz(m.wann.slice(0, 10)) : null, m.von].filter(Boolean).join(" · ")],
       klick: () => pwOeffne({ art: "sa", id: m.bogen }) })), "sa-liste")));
   return teile;
 }
@@ -103,7 +105,7 @@ function saNachbessern(x) {
       dateien: API ? null : el("input", { type: "file", multiple: true, class: "sa-nb-dateien", accept: HOCH_ENDUNGEN.join(",") + ",image/*", "aria-label": t("sa_nb_dateien") }) }));
   const los = el("button", { class: "knopf haupt sa-nb-los", type: "button", onclick: senden }, t("sa_nb_senden"));
   const hg = dialog(t("sa_nb_titel", { m: pwM(x), x: x.titel }), el("p", { class: "leise" }, t(API ? "sa_nb_h_online" : "sa_nb_h")),
-    ...zeilen.map(z => el("div", { class: "feld sa-nb-punkt", "data-paket": z.aid ?? "" }, el("label", {}, z.titel), z.text, z.dateien)),
+    ...zeilen.map(z => el("div", { class: "feld sa-nb-punkt", "data-paket": z.aid ?? "" }, el("label", {}, z.titel), el("div", {}, z.text, z.dateien))),
     el("div", { class: "dk-aktionen" }, el("button", { class: "knopf still", type: "button", onclick: () => hg.remove() }, t("abbrechen")), los));
   async function senden() {
     const punkte = [];
