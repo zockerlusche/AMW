@@ -88,7 +88,15 @@ BELEG_ZEICHEN, FEHLT_ZEICHEN = 220, 300       # A2088: angefordert, nie abgeschn
 VORBEHALTE_MAX, VORBEHALT_ZEICHEN = 8, 160
 DATEIEN_IM_ERGEBNIS = 8
 NACHWEIS_ZEICHEN, NACHWEISE_ZEICHEN = 6000, 60000      # A2098: je Dokument, insgesamt – was fehlt, steht da
-MAX_RUNDEN = 2                 # TL #31785 (b): höchstens so viele automatische Nacharbeits-Runden je Meilenstein
+VORBEHALT_KURZ = 120           # A3029: so viel eines Vorbehalts steht im Grund der Nacharbeits-Meldung
+
+
+def _kuerzen(text):
+    text = " ".join(str(text).split())
+    return text if len(text) <= VORBEHALT_KURZ else text[:VORBEHALT_KURZ - 1] + "…"
+
+
+MAX_RUNDEN = 2                # TL #31785 (b): höchstens so viele automatische Nacharbeits-Runden je Meilenstein
 SCHEMA_TEXT = (__doc__ or "")[(__doc__ or "").find("Schema des Prüfers"):].strip()
 
 AUFTRAG = (
@@ -886,7 +894,10 @@ def eintragen(con, pid, bid, stand, test, ergebnis_, usd=None, fehler=None, roh=
         eid = _ereignis(con, pid, ERGEBNIS, **werte)
         if angelegt:
             nicht = [t["thema"] for t in werte["themen"] if not t["erfuellt"]]
-            grund = ", ".join(([f"Gesamttest rot (L{test.get('lauf')})"] if rot else []) + ([f"nicht erfüllt: {', '.join(nicht)}"] if nicht else []))
+            vb = [f"{v['nacharbeit']}: {_kuerzen(v.get('text') or '')}" for v in werte.get("vorbehalte") or []
+                  if v.get("art") == "pruefer" and v.get("nacharbeit")]       # A3029: Nacharbeit aus Vorbehalten des Prüfers
+            grund = ", ".join(([f"Gesamttest rot (L{test.get('lauf')})"] if rot else []) + ([f"nicht erfüllt: {', '.join(nicht)}"] if nicht else [])
+                              + ([f"Vorbehalte des Prüfers – {'; '.join(vb)}"] if vb else [])) or "Vorbehalte des Prüfers"
             for wer, art in ((lead, "meldung"), (kern.ENTWICKLER, "info")):
                 if wer == kern.ENTWICKLER and lead == kern.ENTWICKLER and art == "info":
                     continue
