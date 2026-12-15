@@ -58,19 +58,25 @@ class AgentTemp(unittest.TestCase):
         self.assertTrue(os.path.isdir(fremd))
 
 
-class G22Fassung7(unittest.TestCase):
-    def test_g22_nennt_worktree_remove_und_keine_laufwerkswurzel(self):
-        for sprache, wurzel in (("de", "Laufwerkswurzel"), ("en", "drive root")):
+class G14Fassung9(unittest.TestCase):
+    """A3041 (B3092): G22 „Rekursiv löschen nur abgesichert“ ist in G14 „Löschen“ aufgegangen (Fassung 9) – Worktrees nur per
+    git worktree remove --force, rekursiv nur im Temp-Pfad der AMW."""
+
+    def test_g14_nennt_worktree_remove_und_den_temp_pfad(self):
+        for sprache, temp in (("de", "Temp-Pfad"), ("en", "temp path")):
             v = regelwerk.vorlage(sprache)
-            g22 = next(r for r in v["regeln"] if r["nr"] == "G22")
-            self.assertEqual((v["nummer"], g22["geaendert"]), (8, 7))
-            self.assertIn("git worktree remove --force", g22["text"])
-            self.assertIn(wurzel, g22["text"])
+            g14 = next(r for r in v["regeln"] if r["nr"] == "G14")
+            self.assertEqual((v["nummer"], g14["geaendert"]), (9, 9))
+            self.assertIn("git worktree remove --force", g14["text"])
+            self.assertIn("${VAR:?}", g14["text"])
+            self.assertIn(temp, g14["text"])
+            self.assertNotIn("G22", [r["nr"] for r in v["regeln"]])
         self.assertEqual(regelwerk.pruefen(), [])
 
-    def test_aeltere_g22_ist_neue_fassung(self):
-        self.assertTrue(regelwerk._veraltet("G22/6", next(r for r in regelwerk.vorlage()["regeln"] if r["nr"] == "G22")))
-        self.assertFalse(regelwerk._veraltet("G22/7", next(r for r in regelwerk.vorlage()["regeln"] if r["nr"] == "G22")))
+    def test_aeltere_g14_ist_neue_fassung(self):
+        g14 = next(r for r in regelwerk.vorlage()["regeln"] if r["nr"] == "G14")
+        self.assertTrue(regelwerk._veraltet("G14/8", g14))
+        self.assertFalse(regelwerk._veraltet("G14/9", g14))
 
 
 if __name__ == "__main__":

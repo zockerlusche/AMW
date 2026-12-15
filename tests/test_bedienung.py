@@ -298,7 +298,7 @@ class Seite(Wiederholt, Grund):
         self.assertEqual(self.tab.js("[...document.querySelectorAll('#np-regeln option')].map(o => o.value)"), ["grund", "kopie:P", ""])
         self.assertEqual(self.tab.js("document.querySelector('.np-regelwerk summary').textContent"), f"{grund} von {alle} Regeln gewählt – ansehen und anpassen")
         self.assertEqual(self.tab.js("[...document.querySelectorAll('.np-rw-regel')].filter(x => !x.querySelector('input').checked).map(x => x.dataset.nr)"),
-                         ["W1", "W2", "W3", "W4"])                                              # wahlweise: nicht vorgewählt
+                         ["W1", "W2", "W4"])                                                    # wahlweise: nicht vorgewählt (W3 in G16, A3041)
         self.tab.js("[...document.querySelectorAll('.dialog input[type=checkbox], dialog input[type=checkbox], .einst input[type=checkbox]')]"
                     ".find(x => !x.closest('.np-regelwerk')).click()")                           # „Lead als Chat“
         self.warten(f"document.querySelector('.np-regelwerk summary').textContent.startsWith('{grund + 1} von {alle}')")   # die Takt-Regel kommt dazu

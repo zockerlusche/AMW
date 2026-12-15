@@ -8,22 +8,23 @@ from unittest import mock
 
 from amw import assistent, db, kern, planung, regelwerk, wissen, workbench
 
+N = regelwerk.vorlage()["nummer"]                    # die laufende Fassung der Vorlage – Übernahmen tragen „Gx/N“
+
 
 class Vorlage(unittest.TestCase):
     def test_beide_sprachen_sind_vollstaendig_und_deckungsgleich(self):
         self.assertEqual(regelwerk.pruefen(), [])
         de = regelwerk.vorlage("de")
-        nrs = [r["nr"] for r in de["regeln"]]                                                  # A2564: G1..Gn lückenlos, dann W1–W4
-        g = [x for x in nrs if x.startswith("G")]
-        self.assertEqual(nrs, [f"G{i}" for i in range(1, len(g) + 1)] + ["W1", "W2", "W3", "W4"])
+        nrs = [r["nr"] for r in de["regeln"]]                  # A3041 (B3092): G15, G22, W3 entfernt, Nummern der übrigen bleiben, G24 neu
+        self.assertEqual(nrs, [f"G{i}" for i in range(1, 25) if i not in (15, 22)] + ["W1", "W2", "W4"])
         self.assertEqual(de["versionen"], {"schema": "MAJOR.MINOR.PATCH", "erste": "0.1.0"})
         self.assertEqual(regelwerk.vorlage("xx")["name"], de["name"])                       # unbekannte Sprache: Deutsch
 
     def test_erfahrung_nur_wo_sie_belegt_ist(self):
         """Eine „Erfahrung“ steht nur an den Regeln, deren Anlass belegt ist – alle anderen haben ein „Warum“ aus der Regel selbst."""
         de = regelwerk.vorlage("de")
-        self.assertEqual([r["nr"] for r in de["regeln"] if "erfahrung" in r], ["G1", "G2", "G4", "G7", "G15", "G17", "G19", "W1", "W4"])
-        self.assertEqual(sum("warum" in r for r in de["regeln"]), len(de["regeln"]) - 9)       # alle anderen: Warum (A2564)
+        self.assertEqual([r["nr"] for r in de["regeln"] if "erfahrung" in r], ["G1", "G2", "G4", "G7", "G17", "G19", "W1", "W4"])
+        self.assertEqual(sum("warum" in r for r in de["regeln"]), len(de["regeln"]) - 8)       # alle anderen: Warum (A2564)
 
     def test_vorgabe_alle_grundregeln_takt_nur_fuer_chat_leads(self):
         g = [r["nr"] for r in regelwerk.vorlage()["regeln"] if r["nr"].startswith("G")]
@@ -58,7 +59,7 @@ class Uebernahme(Grund):
         regeln = self.regeln()
         g = regelwerk.vorgabe()                                                                # A2564: Zahlen aus der Vorlage
         self.assertEqual((erg["regeln"], len(regeln), erg["dod"]), (len(g) + 1, len(g) + 1, True))
-        self.assertEqual([r["vorlage"] for r in regeln], [f"{x}/8" for x in g] + ["W4/8"])
+        self.assertEqual([r["vorlage"] for r in regeln], [f"{x}/{N}" for x in g] + [f"W4/{N}"])
         self.assertEqual({r["beleg"] for r in regeln}, {f"B{erg['beschluss']}"})                # Regeln brauchen einen Beschluss als Quelle
         self.assertTrue(regeln[0]["text"].startswith("Versionen. Jede Auslieferung bekommt eine Version"))
         b = self.con.execute("SELECT stichwort, regel, quelle FROM beschluss WHERE id = ?", (erg["beschluss"],)).fetchone()
@@ -70,7 +71,7 @@ class Uebernahme(Grund):
     def test_auswahl_eigener_wortlaut_und_sprache(self):
         regelwerk.uebernehmen(self.con, self.pid, kern.ENTWICKLER, auswahl=["W1", "G13", "G1"], texte={"G13": "  Keine   Geheimnisse – nirgends. "}, sprache="en")
         regeln = self.regeln()
-        self.assertEqual([(r["nr"], r["vorlage"]) for r in regeln], [(1, "G1/8"), (2, "G13/8"), (3, "W1/8")])   # Reihenfolge der Vorlage
+        self.assertEqual([(r["nr"], r["vorlage"]) for r in regeln], [(1, f"G1/{N}"), (2, f"G13/{N}"), (3, f"W1/{N}")])   # Reihenfolge der Vorlage
         self.assertEqual(regeln[1]["text"], "Keine Geheimnisse – nirgends.")
         self.assertTrue(regeln[0]["text"].startswith("Versions. Every delivery"))
         for falsch in (["G99"], []):
@@ -102,7 +103,7 @@ class Uebernahme(Grund):
         with db.schreiben(self.con):
             neu = db.einfuegen(self.con, "projekt", name="Zwei", angelegt_utc=db.jetzt())
         self.assertEqual(wissen.regeln_uebernehmen(self.con, neu, self.pid), 2)
-        self.assertEqual([r[0] for r in self.con.execute("SELECT vorlage FROM regel WHERE projekt_id = ? ORDER BY nr", (neu,))], ["G1/8", "G2/8"])
+        self.assertEqual([r[0] for r in self.con.execute("SELECT vorlage FROM regel WHERE projekt_id = ? ORDER BY nr", (neu,))], [f"G1/{N}", f"G2/{N}"])
 
     def test_pflicht_kontext_takt_fuer_den_chat_lead_und_version(self):
         regelwerk.uebernehmen(self.con, self.pid, kern.ENTWICKLER, lead_chat=True)
@@ -207,7 +208,7 @@ class SchnittstelleUndThemen(Grund):
 
     def test_ohne_themen_bleibt_es_ohne(self):
         self.cli("regelwerk", "uebernehmen", "G1,G21")
-        self.assertEqual([r["vorlage"] for r in self.regeln()], ["G1/8", "G21/8"])
+        self.assertEqual([r["vorlage"] for r in self.regeln()], [f"G1/{N}", f"G21/{N}"])
         self.assertFalse(self.con.execute("SELECT 1 FROM thema WHERE projekt_id = ?", (self.pid,)).fetchone())
 
     def test_widerspruch_zu_g21_wird_gemeldet(self):
@@ -235,7 +236,7 @@ class SchnittstelleUndThemen(Grund):
         self.assertIn("G14 neue Fassung in KR1", aus)
         r = self.regeln()
         self.assertEqual(len(r), 1)
-        self.assertEqual(r[0]["vorlage"], "G14/8")
+        self.assertEqual(r[0]["vorlage"], f"G14/{N}")
         self.assertIn("git worktree remove", r[0]["text"])
         self.assertEqual(next(x for x in regelwerk.abgleich(self.con, self.pid)["regeln"] if x["nr"] == "G14")["status"], "drin")
         self.assertIn("schon übernommen", self.cli("regelwerk", "uebernehmen", "G14")[1])
@@ -245,30 +246,9 @@ if __name__ == "__main__":
     unittest.main()
 
 
-class RekursivLoeschen(Grund):
-    """A2518 (Marcel 12:25, B3015, TH152): neue Grundregel – rekursiv löschen nur mit festem Pfad oder abgesicherter Variable. Im Auftrag
-    „G20“; die Nummer G20 trägt schon „Lead-Runde: nur Information“ – die neue Regel ist G22, zusätzlich zu G14. Der Abgleich bietet sie
-    jedem Projekt an, das sie noch nicht hat (im Projekt AMW steht sie als KR26)."""
-
-    def test_in_der_vorlage_de_en(self):
-        for spr in ("de", "en"):
-            g = {x["nr"]: x for x in regelwerk.vorlage(spr)["regeln"]}
-            self.assertEqual(g["G20"]["titel"][:4], "Lead", spr)                           # G20 bleibt die Lead-Runde
-            r = g["G22"]
-            self.assertEqual(r["gruppe"], "C", spr)
-            for wort in ("rm -rf", "Remove-Item -Recurse", "${VAR:?}", "G14"):
-                self.assertIn(wort, regelwerk.regeltext(r), (spr, wort))
-            self.assertTrue(r.get("warum"), spr)
-
-    def test_abgleich_bietet_sie_an(self):
-        regelwerk.uebernehmen(self.con, self.pid, kern.ENTWICKLER, auswahl=[f"G{i}" for i in range(1, 22)])
-        g22 = [x for x in regelwerk.abgleich(self.con, self.pid)["regeln"] if x["nr"] == "G22"]
-        self.assertEqual([x["status"] for x in g22], ["fehlt"])
-
-
 class ErsetzenHeisstAltesEntfernen(Grund):
-    """A2948 (TH152 Fassung 5, B3056): Grundregel G23 „Ersetzen heißt Altes entfernen“ (im Projekt AMW KR28) in beiden Vorlagen, G14 grenzt
-    sich davon ab (Fassung 8) – der Abgleich bietet G23 und die neue Fassung von G14 jedem Projekt an."""
+    """A2948 (TH152 Fassung 5, B3056): Grundregel G23 „Ersetzen heißt Altes entfernen“ (im Projekt AMW KR28) in beiden Vorlagen; seit
+    A3041 (B3092) grenzt G23 sich von G14 (Löschen) ab – der Abgleich bietet G23 und die neue Fassung von G14 jedem Projekt an."""
 
     def test_g23_in_de_und_en(self):
         nummern = []
@@ -279,15 +259,66 @@ class ErsetzenHeisstAltesEntfernen(Grund):
             r = g["G23"]
             self.assertEqual(r["gruppe"], "C", spr)
             self.assertTrue(r.get("warum"), spr)
-            self.assertEqual(nummern[-1].index("G23"), nummern[-1].index("G22") + 1, spr)      # gleich nach G22
-            self.assertIn("G23", g["G14"]["text"], spr)                                       # Abgrenzung: Quellcode → G23
+            self.assertIn("G14", r["text"], spr)                                              # Abgrenzung: Löschen → G14
             self.assertEqual(g["G14"]["geaendert"], v["nummer"], spr)
         self.assertEqual(nummern[0], nummern[1])                                              # gleiche Nummernfolge DE/EN
         self.assertIn("im selben Paket", regelwerk.vorlage("de")["regeln"][nummern[0].index("G23")]["text"])
 
     def test_abgleich_bietet_g23_und_neue_g14_an(self):
-        regelwerk.uebernehmen(self.con, self.pid, kern.ENTWICKLER, auswahl=[f"G{i}" for i in range(1, 23)])
+        regelwerk.uebernehmen(self.con, self.pid, kern.ENTWICKLER, auswahl=[x for x in regelwerk.vorgabe() if x != "G23"])
         with db.schreiben(self.con):
             self.con.execute("UPDATE regel SET vorlage = 'G14/7' WHERE vorlage LIKE 'G14/%'")
-        st = {x["nr"]: x["status"] for x in regelwerk.abgleich(self.con, self.pid)["regeln"] if x["nr"] in ("G14", "G22", "G23")}
-        self.assertEqual(st, {"G14": "neue_fassung", "G22": "drin", "G23": "fehlt"})
+        st = {x["nr"]: x["status"] for x in regelwerk.abgleich(self.con, self.pid)["regeln"] if x["nr"] in ("G14", "G23")}
+        self.assertEqual(st, {"G14": "neue_fassung", "G23": "fehlt"})
+
+
+# A3041 (B3092, Marcel 15.12. 17:28, D4348; TL #50299): die Grundregeln im Wortlaut der KR des Projekts AMW (amw regeln, Stand 15.12.)
+KR_WORTLAUT = {
+    "G1": "Versionen. Versionen vergibt die AMW beim Ausliefern, nach dem Schema des Projekts (MAJOR.MINOR.PATCH). Kein Agent setzt eine"
+          " Versionsnummer.",
+    "G3": "Weg einer Änderung. Aufgabe → eigener Zweig → Prüfbitte auf genau diesen Stand. Die AMW startet den Kurztest, der Prüfer urteilt,"
+          " die AMW führt zusammen und liefert aus. Neuer Stand = neue Prüfung.",
+    "G5": "Warten melden, weiterarbeiten. Wer wartet, setzt den Wartegrund und nimmt das nächste Stück – den Rest regelt die AMW.",
+    "G12": "Der Lead führt, der Mensch entscheidet. Der Lead plant, verteilt, prüft und gibt in seinem Rahmen frei; Freigaben mit Außenwirkung"
+           " (Veröffentlichen, Kosten, Löschen, Schema) gibt nur der Mensch. Veröffentlicht wird nur, was auf genau diesem Stand grün geprüft"
+           " ist – nur benannte Dateien committen, keine Zweige löschen, nichts erzwingen.",
+    "G14": "Löschen. Fremdes – Prozesse, Dateien, Daten, die nicht die AMW oder ein Agent selbst angelegt hat – löscht nur der Mensch; ein"
+           " fremder Hänger wird gemeldet, Agenten beenden nur eigene Prozesse. Rekursiv nur abgesichert (fester Pfad oder ${VAR:?}) und nur im"
+           " Temp-Pfad der AMW; eigene Worktrees nur mit git worktree remove --force.",
+    "G16": "Gemeinsame Mittel. Bildschirm, Grafikkarte und schwere Läufe nur über die Lauf-Schlange – sie startet, wenn frei ist; Fenster-Läufe"
+           " nur bei freigegebenem Bildschirm.",
+    "G19": "Eins nach dem anderen. Ein Stück zu Ende, bevor das nächste beginnt; dazwischenschieben entscheidet nur der Mensch.",
+    "G24": "AMW gleich für alle. Die AMW ist für alle Projekte gleich: dieselben Funktionen, dasselbe Aussehen, keine Sonderwege je Projekt."
+           " Verschieden sind nur echte Projektwerte (Ordner, Befehle, Farbe, Fristen).",
+}
+
+
+class B3092(unittest.TestCase):
+    def test_wortlaute_wie_die_kr_des_projekts_amw(self):
+        g = {r["nr"]: r for r in regelwerk.vorlage("de")["regeln"]}
+        for nr, text in KR_WORTLAUT.items():
+            self.assertIn(nr, g)
+            self.assertEqual(regelwerk.regeltext(g[nr]), text, nr)
+
+    def test_entfernt_neu_und_fassung(self):
+        for spr in regelwerk.SPRACHEN:
+            v = regelwerk.vorlage(spr)
+            g = {r["nr"]: r for r in v["regeln"]}
+            self.assertEqual(v["nummer"], 9, spr)
+            for weg in ("G15", "G22", "W3"):
+                self.assertNotIn(weg, g, (spr, weg))
+            for nr in ("G1", "G3", "G5", "G12", "G14", "G16", "G19", "G23"):
+                self.assertEqual(g[nr].get("geaendert"), 9, (spr, nr))     # die Projekte sehen „neue Fassung“ (abgleich)
+            self.assertIn("G24", g, spr)
+            self.assertEqual((g["G24"]["gruppe"], bool(g["G24"].get("warum"))), ("C", True), spr)
+            self.assertIn("B3091", g["G24"]["warum"], spr)
+            self.assertIn("G14", g["G23"]["text"], spr)                    # Abgrenzung nur noch die Löschen-Regel
+            self.assertNotIn("G22", " ".join(r["text"] for r in v["regeln"]), spr)
+
+    def test_dod_kurztest_und_version_von_der_amw(self):
+        de, en = regelwerk.vorlage("de")["dod"], regelwerk.vorlage("en")["dod"]
+        self.assertIn("Kurztest grün je Paket, ganze Suite nachts im Bündel grün", de)
+        self.assertIn("Beleg und Zusammenfassung eingetragen (die Version vergibt die AMW)", de)       # Lead #50352: nicht gegen G1
+        self.assertNotIn("Tests und Proben grün", de)
+        self.assertEqual(len(de), len(en))
+        self.assertFalse(any("version entered" in x for x in en))

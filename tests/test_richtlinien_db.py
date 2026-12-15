@@ -3,14 +3,16 @@ Grundregeln der Vorlage und die beiden festen Regelsätze des Headless-Auftrags 
 Der Import übernimmt den heutigen Wortlaut unverändert; Ändern schreibt eine neue Fassung, die alte bleibt im Verlauf.
 Schema über schema.sql und migration_40.sql (db.migrieren sichert vorher, KR17) – das Modul selbst legt nichts an."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
+import io
 import os
 import sqlite3
+from contextlib import redirect_stderr, redirect_stdout
 from typing import Any
 
-from amw import db, regelwerk, richtlinien_db as rl
+from amw import cli, db, regelwerk, richtlinien_db as rl
 from tests.test_projekte import ZweiProjekte
 
-SATZ_1 = "Baue nur, was im Ziel steht – nichts Sichtbares dazu, nichts weglassen, was nicht ausdrücklich weg soll."
+SATZ_1 = "Baue nur, was im Ziel steht – nichts Sichtbares dazu, nichts vom Auftrag weglassen; was du ablöst, entfernst du (KR28)."   # B3092
 SATZ_2 = "Klarstellungen und Nachträge im Ziel gehen vor dem Titel."
 
 
@@ -225,6 +227,52 @@ class Fassungen(Grund):
         self.assertEqual(self.lies("G1")["titel"], "Neuer Titel")
         self.assertEqual(self.lies("G1", fassung=1)["titel"], regelwerk.vorlage("de")["regeln"][0]["titel"])
 
+
+
+class Befehl(Grund):
+    """A3041 (B3092): „amw richtlinie aendern <Kennung> --text …“ – Lead oder Mensch, neue Fassung über richtlinien_db.aendern; damit setzt
+    der Lead AP1 im Bestand, ohne die Seite des Menschen zu bedienen."""
+
+    def setUp(self):
+        super().setUp()
+        rl.importieren(self.con, self.a)
+
+    def cli(self, *args):
+        aus, fehler = io.StringIO(), io.StringIO()
+        with redirect_stdout(aus), redirect_stderr(fehler):
+            rc = cli.main([*args, "--projekt", "Webshop"])
+        return rc, aus.getvalue() + fehler.getvalue()
+
+    def test_auftragssatz_ap1_neu(self):
+        self.assertEqual(rl.AUFTRAG_SAETZE[0], SATZ_1)
+
+    def test_lead_aendert_mit_neuer_fassung(self):
+        rc, aus = self.cli("richtlinie", "aendern", "AP1", "--text", "Neuer Satz.", "--grund", "B3092", "--von", "TL")
+        self.assertEqual(rc, 0, aus)
+        self.assertIn("AP1", aus)
+        r = self.lies("AP1")
+        self.assertEqual((r["text"], r["fassung"]), ("Neuer Satz.", 2))
+        v = rl.verlauf(self.con, "AP1")
+        self.assertEqual((v[-1]["von"], v[-1]["grund"]), ("TL", "B3092"))
+
+    def test_kr_des_projekts(self):
+        rc, aus = self.cli("richtlinie", "aendern", "KR9", "--text", "Neu im Shop.", "--von", "TL")
+        self.assertEqual(rc, 0, aus)
+        self.assertEqual(self.lies("KR9", self.a)["text"], "Neu im Shop.")
+
+    def test_anderer_agent_abgewiesen(self):
+        rc, aus = self.cli("richtlinie", "aendern", "AP1", "--text", "Von Shop1.", "--von", "Shop1")
+        self.assertNotEqual(rc, 0)
+        self.assertIn("Lead", aus)
+        self.assertEqual(self.lies("AP1")["fassung"], 1)
+
+    def test_unbekannt_und_unveraendert(self):
+        rc, aus = self.cli("richtlinie", "aendern", "AP9", "--text", "x.", "--von", "TL")
+        self.assertNotEqual(rc, 0)
+        self.assertIn("AP9", aus)
+        rc, aus = self.cli("richtlinie", "aendern", "AP2", "--text", SATZ_2, "--von", "TL")
+        self.assertNotEqual(rc, 0)
+        self.assertIn("unverändert", aus)
 
 class Kurzform(Grund):
     def setUp(self):
