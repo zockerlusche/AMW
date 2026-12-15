@@ -46,6 +46,26 @@ class Befehl(befehl.AblaufBefehl):
         rc, aus = self.cli(MENSCH, "haltepunkt", "entfernen", "1", "--ende")
         self.assertEqual(rc, 1)
 
+    def test_gelaufener_haltepunkt_steht_in_gelaufen(self):
+        """A3024 (TH180 OP4): ein Haltepunkt nach „weiter“ ist verbraucht – er steht in gelaufen_haltepunkte (Art, Stelle, Zeit des
+        Weiter), nicht mehr in haltepunkte; ein entfernter steht in keiner der beiden Listen."""
+        hid, _ = self.setzen(MENSCH)
+        d = ablauf_api.ansicht(self.con, self.pid)
+        self.assertEqual(d["gelaufen_haltepunkte"], [])
+        self.assertIn(hid, [h["id"] for h in d["haltepunkte"]])
+        rc, aus = self.cli(MENSCH, "haltepunkt", "weiter", str(hid))
+        self.assertEqual(rc, 0, aus)
+        rc, aus = self.cli(MENSCH, "haltepunkt", "setzen", "pruefpunkt", "--zeile", f"A{self.b}")
+        self.assertEqual(rc, 0, aus)
+        weg = max(self.halte())
+        rc, aus = self.cli(MENSCH, "haltepunkt", "entfernen", str(weg))
+        self.assertEqual(rc, 0, aus)
+        d = ablauf_api.ansicht(self.con, self.pid)
+        self.assertNotIn(hid, [h["id"] for h in d["haltepunkte"]])
+        g, = d["gelaufen_haltepunkte"]
+        zeit = self.con.execute("SELECT zeit_utc FROM plan_ereignis WHERE art = ? ORDER BY id DESC", (haltepunkte.WEITER,)).fetchone()[0]
+        self.assertEqual(g, {"id": hid, "art": "stopp", "stelle": ["paket", self.a], "zeit_utc": zeit})
+
     def test_hilfe_nennt_ende_und_die_arten(self):
         with open(os.path.join(WURZEL, "doc", "befehle.md"), encoding="utf-8") as f:
             teil = f.read().split("usage: amw ablauf")[1].split("\n## ")[0]
@@ -215,6 +235,28 @@ class Seite(Rundgang):
             self.assertEqual(punkte, [[11, "A11 Neue Spalte im AblaufWo: D3001 Ablauf PC"], [12, "A12 Offen bei CC2"]], g)
             self.js(f"document.querySelector('{hp} .alf-hp-weiter').click(); true")
             self.warten("window.ALF_GESCHICKT.some(x => x[0] === '/api/ablauf/haltepunkt-weiter')")
+
+    def test_gelaufene_haltepunkte_zugeklappt_nur_ansehen(self):
+        """A3024 (TH180 OP4): gelaufene Haltepunkte stehen in der zugeklappten Zone „gelaufen“ als eigene Zeile mit Art-Symbol und Zeit,
+        nach der Zeit zwischen den Versionen; ohne ✕, ohne „Weiter“. Auch ohne Version erscheint die Zone."""
+        daten = dict(ABLAUF, gelaufen_haltepunkte=[{"id": 5, "art": "stopp", "stelle": ["paket", 9], "zeit_utc": "2026-12-12T05:00:00Z"},
+                                                   {"id": 6, "art": "backup", "stelle": ["zeile", "A10"], "zeit_utc": "2026-12-12T07:00:00Z"}])
+        for g in ("pc", "handy"):
+            self.ablauf_mit(daten, g)
+            self.assertEqual(self.js("document.querySelector('#inhalt .alf-zone.gelaufen .alf-zahl').textContent"), "3", g)
+            zeile = "#inhalt .alf-gelaufen .alf-hp-gelaufen"
+            self.assertFalse(self.js(f"document.querySelector('{zeile}').offsetParent !== null"), g)              # zugeklappt
+            self.js("document.querySelector('#inhalt .alf-zone.gelaufen button').click(); true")
+            self.warten(f"document.querySelector('{zeile}').offsetParent !== null")
+            folge = self.js("[...document.querySelectorAll('#inhalt .alf-gelaufen > .alf-zeile')].map(z => z.dataset.hp || z.dataset.version)")
+            self.assertEqual(folge, ["5", "1.0.0", "6"], g)                                                    # nach der Zeit
+            z = self.js(f"[...document.querySelectorAll('{zeile}')].map(z => [z.querySelector('.alf-hp-sym').textContent,"
+                        " z.querySelector('.alf-hp-name').textContent, z.querySelector('small').textContent])")
+            self.assertEqual([x[:2] for x in z], [["⏹", "Stopp"], ["⤓", "Backup"]], g)
+            self.assertTrue(all(x[2] for x in z), z)                                                           # die Zeit
+            self.assertEqual(self.js(f"document.querySelectorAll('{zeile} button').length"), 0, g)            # nur ansehen
+        self.ablauf_mit(dict(daten, gelaufen=[]))
+        self.assertEqual(self.js("document.querySelector('#inhalt .alf-zone.gelaufen .alf-zahl').textContent"), "2")
 
     def test_vor_m_nicht_auf_verworfene(self):
         daten = json.loads(json.dumps(OHNE_KONFLIKT))
