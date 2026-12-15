@@ -36,18 +36,24 @@ def zustaende(con, pid, aufgaben):
         return {}
     platz = ",".join("?" * len(ids))
     pruefung, auto, lauf, sperre = {}, set(), set(), {}
-    for r in con.execute(f"SELECT aufgabe_id, ergebnis, angefragt_utc FROM pruefung WHERE projekt_id = ? AND aufgabe_id IN ({platz})"
-                         " ORDER BY id", (pid, *ids)):
-        pruefung[r["aufgabe_id"]] = (r["ergebnis"], r["angefragt_utc"] or "")
-    for r in con.execute(f"SELECT DISTINCT aufgabe_id FROM plan_ereignis WHERE projekt_id = ? AND art = 'auto_fertig'"
-                         f" AND aufgabe_id IN ({platz})", (pid, *ids)):
-        auto.add(r[0])
-    for r in con.execute(f"SELECT DISTINCT aufgabe_id FROM lauf WHERE projekt_id = ? AND aufgabe_id IN ({platz})"
-                         " AND status IN ('angemeldet', 'laeuft') AND beschreibung NOT LIKE 'Gesamtlauf%'", (pid, *ids)):
-        lauf.add(r[0])
-    for r in con.execute(f"SELECT aufgabe_id, bezug FROM wartegrund WHERE projekt_id = ? AND aufgabe_id IN ({platz})"
-                         " AND erledigt_utc IS NULL ORDER BY id", (pid, *ids)):
-        sperre.setdefault(r["aufgabe_id"], []).append(r["bezug"])
+    # A3027: eine Abfrage für Prüfungen, auto_fertig, eigene Läufe und offene Wartegründe – auch der Leitstand ruft das je Abruf
+    # (tests/test_a2006_leitstand: Obergrenze der Abfragen)
+    for art, aid, a, b in con.execute(
+            f"SELECT 'p', aufgabe_id, ergebnis, angefragt_utc, id FROM pruefung WHERE projekt_id = ? AND aufgabe_id IN ({platz})"
+            f" UNION ALL SELECT 'a', aufgabe_id, NULL, NULL, id FROM plan_ereignis WHERE projekt_id = ? AND art = 'auto_fertig'"
+            f" AND aufgabe_id IN ({platz})"
+            f" UNION ALL SELECT 'l', aufgabe_id, NULL, NULL, id FROM lauf WHERE projekt_id = ? AND aufgabe_id IN ({platz})"
+            " AND status IN ('angemeldet', 'laeuft') AND beschreibung NOT LIKE 'Gesamtlauf%'"
+            f" UNION ALL SELECT 'w', aufgabe_id, bezug, NULL, id FROM wartegrund WHERE projekt_id = ? AND aufgabe_id IN ({platz})"
+            " AND erledigt_utc IS NULL ORDER BY 1, 5", (pid, *ids) * 4).fetchall():
+        if art == "p":
+            pruefung[aid] = (a, b or "")
+        elif art == "a":
+            auto.add(aid)
+        elif art == "l":
+            lauf.add(aid)
+        else:
+            sperre.setdefault(aid, []).append(a)
     rueck = leitstand_amw._ruecknahmen(con, pid)
     aus = {}
     for a in aufgaben:
