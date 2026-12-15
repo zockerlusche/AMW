@@ -278,10 +278,11 @@ def nach_aussen(zeilen):
     return sorted(aus)
 
 
-def _frisch(p, kopf):
-    """Frischer, sauberer Checkout genau dieses Commits mit frischem Datenordner (eigener Port wie der Platz)."""
+def _frisch(p, kopf, wurzel=None):
+    """Frischer, sauberer Checkout genau dieses Commits mit frischem Datenordner (eigener Port wie der Platz). wurzel (A3015): fester,
+    kurzer Ort statt <daten>/pruefung/abnahme/<Stempel> – der automatische Kurztest rechnet direkt in seinem Lauf-Ordner."""
     stempel = datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
-    wurzel = os.path.join(p["daten"], "pruefung", "abnahme", f"{kopf[:10]}-{stempel}")
+    wurzel = wurzel or os.path.join(p["daten"], "pruefung", "abnahme", f"{kopf[:10]}-{stempel}")
     klon = os.path.join(wurzel, "stand")
     # A1911: der Wert steht auch in der Konfiguration des Klons – git in den Tests (Umgebung des Arbeiters, ohne System-
     # Konfiguration) sieht dann dieselben Zeilenenden wie der Checkout

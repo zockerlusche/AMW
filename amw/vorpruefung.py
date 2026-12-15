@@ -19,11 +19,11 @@ A2135: gleicher Stand, gleiche Basis, gleiches pyright, gleiche Einstellung (ken
 übernommen (eigener Eintrag, „übernommen von P…“, ohne Lauf); rechnet gerade eine frühere Prüfung daran, wartet die neue auf sie. „nicht
 gelaufen“ wird nie übernommen, und ist der Prozess der früheren weg, rechnet die nächste selbst. Der Prüfer bekommt je Kennung eine Meldung.
 """
+import contextlib
 import json
 import os
 import subprocess
 import sys
-import tempfile
 import time
 
 from . import db, kern
@@ -256,6 +256,22 @@ def letzter_befund(con, pid, prid):
     return None
 
 
+@contextlib.contextmanager
+def arbeitsordner(con, pid, lid):
+    """A3015: Arbeitsordner eines Laufs der Vorprüfung (Sprachprüfung, Kurztest der Prüfbitte) am TEMP-Ort der AMW –
+    <Arbeitsordner>/temp/L<nr> wie jeder Lauf der Schlange (laufdienst.temp_an, A2370) –, nie %TEMP% auf C: (dort wurde der Pfad für
+    git zu lang). Danach weg; was belegt bleibt, räumt die Runde des Laufdienstes nach. Geht er nicht anzulegen: Fehler (Befund
+    „nicht gelaufen“/Technik), kein Ausweichen nach C:."""
+    from . import laufdienst
+    _, ordner = laufdienst.temp_an(con, pid, lid, {})
+    if not ordner:
+        raise RuntimeError(f"Arbeitsordner {os.path.join(laufdienst.temp_wurzel(con, pid), f'L{lid}')} lässt sich nicht anlegen")
+    try:
+        yield ordner
+    finally:
+        laufdienst.temp_weg(ordner)
+
+
 def ausfuehren(con, pid, prid, werkzeuge=None):
     """Im losgelösten Prozess: als leichter Lauf anmelden, warten bis er dran ist, prüfen, Befund eintragen. A2135: rechnet schon eine
     frühere Prüfung an demselben Stand, erst auf sie warten und ihren Befund übernehmen."""
@@ -286,7 +302,7 @@ def ausfuehren(con, pid, prid, werkzeuge=None):
         betrieb.lauf_uebernehmen(con, lid, "agent")
         if not p:
             raise kern.AmwFehler(f"P{prid} gibt es nicht")
-        with tempfile.TemporaryDirectory(prefix="amw-vorpruefung-", ignore_cleanup_errors=True) as arbeit:
+        with arbeitsordner(con, pid, lid) as arbeit:
             aus = pruefen(con, pid, p["sha"], arbeit, werkzeuge=werkzeuge, basis=gemerkte_basis(con, pid, prid))
     except Exception as e:                                    # noqa: BLE001 – niemand sieht die Ausgabe: als Befund eintragen
         aus = {"stand": "nicht_gelaufen", "text": f"{NICHT_GELAUFEN}: {type(e).__name__}: {e}"[:400]}
@@ -367,7 +383,7 @@ def kurztest_rechnen(con, pid, sha, basis, arbeit, minuten, werkzeuge=None):
         _git(["--git-dir", repo, "cat-file", "-e", f"{sha}^{{commit}}"], u)
     except RuntimeError:
         return {"rc": None, "ausgabe": "", "befund": "C/technik", "grund": f"{sha[:8]} steht in keinem Zweig des Projekts"}
-    q = pruefung_c._frisch(p, sha)
+    q = pruefung_c._frisch(p, sha, wurzel=arbeit)    # A3015: …/L<nr>/stand, TEMP der Tests …/L<nr>/lauf-temp – kurze Pfade für git
     return pruefung_c._laufen(q, " ".join(kurztest_befehl(basis)), minuten * 60 + KURZ_RESERVE_S, werkzeuge=werkzeuge,
                               extra={"AMW_KURZTEST_MIN": str(minuten)})
 
@@ -406,7 +422,7 @@ def kurztest_ausfuehren(con, pid, prid, werkzeuge=None):
             time.sleep(5)
         betrieb.lauf_uebernehmen(con, lid, "agent")
         pfad = laufdienst.ergebnis_pfad(betrieb.lauf_zeile(con, pid, lid))
-        with tempfile.TemporaryDirectory(prefix="amw-kurztest-", ignore_cleanup_errors=True) as arbeit:
+        with arbeitsordner(con, pid, lid) as arbeit:
             r = kurztest_rechnen(con, pid, p["sha"], e.get("basis"), arbeit, minuten, werkzeuge=werkzeuge)
     except Exception as x:                                    # noqa: BLE001 – niemand sieht die Ausgabe: als Befund eintragen
         r = {"rc": None, "ausgabe": "", "befund": "C/technik", "grund": f"{type(x).__name__}: {x}"[:400]}
