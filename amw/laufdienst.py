@@ -39,9 +39,12 @@ RC_FRIST, RC_BEENDET = 124, 202          # wie „amw lauf ausfuehren“
 
 
 def umgebung():
-    """Umgebung für einen Dienst-Lauf: die des Dienstes, ohne Kennung des Agenten und ohne alles von Claude Code."""
-    return {k: v for k, v in os.environ.items()
-            if k not in ("AMW_AGENT", "AMW_PROJEKT") and not k.startswith("CLAUDE_CODE_") and k != "CLAUDECODE"}
+    """Umgebung für einen Dienst-Lauf: die des Dienstes, ohne Kennung des Agenten und ohne alles von Claude Code; mit der festen
+    Datei der Testdauern (A3044 – der Lauf bekommt einen eigenen TEMP, die Messwerte bleiben die des Dienstes)."""
+    from . import testlauf
+    return {**{k: v for k, v in os.environ.items()
+               if k not in ("AMW_AGENT", "AMW_PROJEKT") and not k.startswith("CLAUDE_CODE_") and k != "CLAUDECODE"},
+            "AMW_TESTDAUER": testlauf.dauer_pfad()}
 
 
 # A2370 (Marcel 02.12. 06:03–06:06, B2955, W2550): Testläufe hinterließen ~60 GB in %TEMP% auf C: (Edge entpackt bei jedem Start

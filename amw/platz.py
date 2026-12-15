@@ -83,7 +83,9 @@ def umgebung(p, basis=None):
     u = dict(os.environ if basis is None else basis)
     for k in ("AMW_AGENT", "AMW_PROJEKT", "AMW_TEST_LOKAL", "CLAUDE_CODE_MESSAGING_SOCKET"):
         u.pop(k, None)
-    u.update(AMW_DB=p["db"], LOCALAPPDATA=p["lad"], TEMP=p["tmp"], TMP=p["tmp"], AMW_CLAUDE_BASIS=p["claude"], AMW_PLATZ=str(p["nr"]))
+    from . import testlauf                                # A3044: die Testdauern des Dienstes, nicht die (leere) Datei des Platzes
+    u.update(AMW_DB=p["db"], LOCALAPPDATA=p["lad"], TEMP=p["tmp"], TMP=p["tmp"], AMW_CLAUDE_BASIS=p["claude"], AMW_PLATZ=str(p["nr"]),
+             AMW_TESTDAUER=testlauf.dauer_pfad())
     return u
 
 

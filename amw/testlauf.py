@@ -52,7 +52,37 @@ WAECHTER = ("test_sperrliste", "test_zeilenenden", "test_hilfen", "test_menue", 
             "test_dokumente_pruefen", "test_abschotten")  # A2103: schnell und ohne Browser; je Modul höchstens wenige Sekunden
 # A2701: test_abschotten (Pflicht-Import in jeder Testdatei) gehört dazu – sonst rechnet ihn kein Kurztest und keine Prüfung C
 MUSTER = re.compile(r"^test_\w+\.py$")
-DAUER_DATEI = os.path.join(os.environ.get("LOCALAPPDATA") or tempfile.gettempdir(), "AMW", "testdauer.json")
+def _dauer_alt(umgebung):
+    return os.path.join(umgebung.get("LOCALAPPDATA") or tempfile.gettempdir(), "AMW", "testdauer.json")
+
+
+def dauer_pfad(umgebung=None):
+    """A3044: die Datei der gemessenen Testdauern an festem Ort – AMW_TESTDAUER (der Dienst gibt sie Kurztest, Platz und Läufen mit),
+    sonst testdauer.json neben der Datenbank. Vorher lag sie unter LOCALAPPDATA – im automatischen Kurztest ist das der Lauf-Ordner
+    (leer, danach gelöscht). Unter Tests (tests/abschotten: AMW_TEST_LOKAL) bleibt sie im abgeschotteten LOCALAPPDATA."""
+    u = os.environ if umgebung is None else umgebung
+    if u.get("AMW_TEST_LOKAL"):
+        return _dauer_alt(u)
+    if u.get("AMW_TESTDAUER"):
+        return u["AMW_TESTDAUER"]
+    from . import db
+    pfad = u.get("AMW_DB") or db.db_pfad()
+    return os.path.join(os.path.dirname(os.path.abspath(pfad)), "testdauer.json")
+
+
+def _dauer_uebernehmen(neu):
+    """A3044: einmal die bisherige Datei unter %LOCALAPPDATA%\\AMW übernehmen, wenn die am festen Ort fehlt."""
+    alt = _dauer_alt(os.environ)
+    if os.path.normcase(alt) == os.path.normcase(neu) or os.path.exists(neu) or not os.path.isfile(alt) or not os.path.isdir(os.path.dirname(neu)):
+        return
+    try:
+        shutil.copyfile(alt, neu)
+    except OSError:
+        pass                                              # Messung ist Zusatz – ohne sie wird geschätzt
+
+
+DAUER_DATEI = dauer_pfad()
+_dauer_uebernehmen(DAUER_DATEI)
 DAUER_HOECHSTENS = 3600   # A3043: ab 1 h je Modul unplausibel (das längste gemessene ≈ 785 s; Zweige vor A3033 schrieben 10000 s)
 PAKET_WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # dort liegt amw/ – nur für den Start eines Prozesses
 START = "import sys; sys.path.insert(1, {0!r}); from amw import testlauf; sys.exit(testlauf.main())"   # [0] = Arbeitsordner
