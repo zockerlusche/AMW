@@ -27,7 +27,8 @@ class Grund(unittest.TestCase):
                 with db.schreiben(self.con):
                     db.einfuegen(self.con, "sitzung", agent_id=aid, claude_sitzung=f"{name}-{k}", gestartet_utc=db.jetzt(),
                                  schluessel_datei="x.json", zustand="aktiv")
-        for ziel, name, wert in ((betrieb, "cpu_laeufe", 1), (betrieb, "speicher_frei_gb", (32.0, 32.0))):
+        for ziel, name, wert in ((betrieb, "cpu_laeufe", 1), (betrieb, "speicher_frei_gb", (32.0, 32.0)),
+                                 (betrieb, "_kerne_belegt", None)):   # A3002 (TL #49731): Kerne/Last des echten Rechners zählen hier nicht (L9207, L9475)
             p = mock.patch.object(ziel, name, return_value=wert)
             p.start()
             self.addCleanup(p.stop)
