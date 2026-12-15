@@ -4,6 +4,7 @@ Tests, die eine im Diff geänderte oder neue Funktion aus amw/ nennen – auch, 
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import io
 import os
+import tempfile
 import unittest
 from unittest import mock
 
@@ -99,7 +100,11 @@ class Funktionen(unittest.TestCase):
             geschrieben.append(datei)
             if os.path.normcase(os.path.abspath(datei)) != os.path.normcase(os.path.abspath(echt)):
                 schreiben(neu, datei)
-        with mock.patch.object(testlauf, "dauern_schreiben", spion), mock.patch.object(testlauf, "geaendert_seit", return_value=["amw/workbench.py"]), \
+        ordner = tempfile.TemporaryDirectory()
+        self.addCleanup(ordner.cleanup)
+        with mock.patch.object(testlauf, "DAUER_DATEI", os.path.join(ordner.name, "testdauer.json")), \
+                mock.patch.object(testlauf, "dauern_schreiben", spion), \
+                mock.patch.object(testlauf, "geaendert_seit", return_value=["amw/workbench.py"]), \
                 mock.patch.object(testlauf, "funktion_diff", return_value=diff_nummern_karte()) as fd, \
                 mock.patch.object(testlauf, "dauern_lesen", return_value=KNAPP["dauern"]), \
                 mock.patch.object(testlauf, "kurz_budget_s", return_value=1), \
