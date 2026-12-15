@@ -12,7 +12,8 @@ from amw import testlauf
 
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ALLE = {n for n, _ in testlauf.module(WURZEL)}
-KNAPP = {"budget_s": 1, "dauern": {n: 10_000.0 for n in ALLE}}   # Budget reicht für keinen gewöhnlichen Treffer
+# Budget reicht für keinen gewöhnlichen Treffer; A3035: 100 s liegt unter KURZ_GRENZE_S × KURZ_ANTEIL – die direkten bleiben direkt
+KNAPP = {"budget_s": 1, "dauern": {n: 100.0 for n in ALLE}}
 
 
 def _stand(datei):
@@ -122,7 +123,7 @@ class Funktionen(unittest.TestCase):
         self.assertIn("test_hilfesaetze_kurz", gewaehlt)
         self.assertIn("test_a2006_leitstand", gewaehlt)
         self.assertTrue(geschrieben)                                            # steuern schreibt die Dauern am Ende
-        self.assertNotIn(echt, geschrieben)                                     # A3033: nie die echte Datei (KNAPP: 10000 s je Modul)
+        self.assertNotIn(echt, geschrieben)                                     # A3033: nie die echte Datei (KNAPP: 100 s je Modul)
         self.assertEqual(_stand(echt), vorher)
 
 

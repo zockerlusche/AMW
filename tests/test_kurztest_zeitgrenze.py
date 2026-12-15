@@ -9,6 +9,7 @@ L9692.txt war die der nicht gelaufenen Module; ihre Kopfzeile fehlte, weil die A
 3. Die Ausgabe des automatischen Kurztests steht ungekürzt in L<nr>.txt (testlauf --ausgabe, die Vorprüfung liest die Datei)."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import io
+import json
 import os
 import shlex
 import tempfile
@@ -37,6 +38,30 @@ class Auswahl(unittest.TestCase):
             self.assertIn(n, fueller)
             self.assertNotIn(n, direkt + weg)
         self.assertIn("test_platz", testlauf.kurz_teile(["tests/test_platz.py"], WURZEL, dauern={}, budget_s=1)[0])   # geändert: gewählt
+
+
+class ZuLang(unittest.TestCase):
+    """A3035 (15.12., P2186/L9843): ein direktes Modul, das allein länger braucht als KURZ_GRENZE_S × KURZ_ANTEIL, kann den Kurztest
+    nie bestehen – es steht vorab unter „erst im Nachtlauf“ und zählt nicht als offenes direktes Modul; ohne Messwert bleibt es direkt."""
+
+    def test_direktes_modul_mit_messwert_400_s_steht_unter_nachtlauf(self):
+        direkt, fueller, weg = testlauf.kurz_teile(["README.md"], WURZEL, dauern={"test_hilfesaetze_kurz": 400.0}, budget_s=300,
+                                                   prozesse=4)
+        self.assertIn("test_hilfesaetze_kurz", weg)
+        self.assertNotIn("test_hilfesaetze_kurz", direkt + fueller)
+        self.assertIn("test_sperrliste", direkt)                                         # die übrigen direkten bleiben direkt
+        self.assertEqual(testlauf.kurz_zu_lang(["test_hilfesaetze_kurz", "test_sperrliste"], {"test_hilfesaetze_kurz": 400.0}),
+                         ["test_hilfesaetze_kurz"])
+
+    def test_direktes_modul_ohne_messwert_bleibt_direkt(self):
+        direkt, _, weg = testlauf.kurz_teile(["README.md"], WURZEL, dauern={}, budget_s=300, prozesse=4)
+        self.assertIn("test_hilfesaetze_kurz", direkt)
+        self.assertNotIn("test_hilfesaetze_kurz", weg)
+        self.assertEqual(testlauf.kurz_zu_lang(["test_hilfesaetze_kurz"], {}), [])
+
+    def test_grenze_ist_kurz_grenze_mal_anteil(self):
+        g = testlauf.KURZ_GRENZE_S * testlauf.KURZ_ANTEIL
+        self.assertEqual(testlauf.kurz_zu_lang(["test_a", "test_b"], {"test_a": g, "test_b": g - 1}), ["test_a"])
 
 
 class Zeitgrenze(LaufGrund):
@@ -84,6 +109,17 @@ class Zeitgrenze(LaufGrund):
         rc, aus = self.immer_und_uebergreifend("test_hilfesaetze_kurz")
         self.assertEqual(rc, testlauf.RC_OFFEN, aus)
         self.assertIn(f"!! {testlauf.ZEITGRENZE_DIREKT}: 1 – test_hilfesaetze_kurz", aus)
+
+    def test_direktes_modul_zu_lang_fuer_den_kurztest_rechnet_der_nachtlauf(self):
+        """A3035: gemessen 400 s – vorab unter „erst im Nachtlauf“ mit eigener Kopfzeile, kein rc 4."""
+        with open(self.dauer, "w", encoding="utf-8") as f:
+            json.dump({"test_hilfesaetze_kurz": 400.0}, f)
+        rc, aus = self.immer_und_uebergreifend("test_hilfesaetze_kurz")
+        self.assertNotEqual(rc, testlauf.RC_OFFEN, aus)
+        self.assertEqual(rc, 0, aus)
+        self.assertIn("\nzu lang für den Kurztest: test_hilfesaetze_kurz (gemessen 400 s) – rechnet der Nachtlauf\n", aus)
+        self.assertNotIn(testlauf.ZEITGRENZE_DIREKT, aus)
+        self.assertEqual(aus.splitlines()[-1], "OK")
 
     def test_ausgabe_ganz_auch_in_der_datei(self):
         self.datei("test_direkt.py", GRUEN)

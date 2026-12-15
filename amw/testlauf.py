@@ -419,11 +419,13 @@ def kurz_plan(geaendert, wurzel=".", dauern=None, budget_s=None, prozesse=1, vor
     return sorted(direkt + fueller), weg
 
 
-def kurz_teile(geaendert, wurzel=".", dauern=None, budget_s=None, prozesse=1, vorher=None, diff=None):
+def kurz_teile(geaendert, wurzel=".", dauern=None, budget_s=None, prozesse=1, vorher=None, diff=None, zu_lang=None):
     """A3017: (direkte Module, Füller, Module erst im Nachtlauf) – je sortiert, nur vorhandene. Direkt ist, was die Änderung selbst
     wählt; der Kurztest muss es rechnen (an der Zeitgrenze offen: nicht grün). Füller: die nicht gewählten IMMER-Module (laufen
     unabhängig vom Budget immer mit, offen zählen sie wie ein Füller – TL #50077) und die Treffer, solange die Zeit reicht.
     A2459 (B3000): Module mit Browser (ist_browser) laufen je Paket nie – sie stehen immer unter „erst im Nachtlauf“.
+    A3035: ebenso ein direktes Modul, dessen gemessene Dauer allein ≥ KURZ_GRENZE_S × KURZ_ANTEIL ist (kurz_zu_lang; ohne Messwert
+    bleibt es direkt) – seine Namen hängt kurz_teile an die Liste `zu_lang` an, falls angegeben.
     Immer: Wächter/Immer-Tests, die übergreifenden Tests (A2865, UEBERGREIFEND), geänderte/neue Testmodule, alle Treffer von Dateien
     außerhalb amw/*.py, die direkten Tests eines geänderten Moduls amw/<x>.py (Name nennt x) und die Tests, die eine im `diff`
     (Unified-Diff) geänderte Funktion aus amw/ nennen (A2865). Die übrigen Treffer der Karte (Import, Name im Text) nach Dauer
@@ -443,9 +445,14 @@ def kurz_teile(geaendert, wurzel=".", dauern=None, budget_s=None, prozesse=1, vo
     treffer = ((_karte(py, wurzel, vorher) | funk_haeufig) & set(pfade)) - direkt - immer
     browser = {n for n in direkt | immer | treffer if ist_browser(pfade[n])}   # A2459 (B3000): je Paket keine Browser-Tests – die rechnet die Nacht
     direkt, immer, treffer = direkt - browser, immer - browser, treffer - browser
+    dauern = dauern or {}
+    lang = kurz_zu_lang(direkt, dauern)                  # A3035: allein zu lang für den Kurztest – rechnet der Nachtlauf
+    if zu_lang is not None:
+        zu_lang.extend(lang)
+    direkt -= set(lang)
+    browser |= set(lang)
     if budget_s is None:
         return sorted(direkt), sorted(immer | treffer), sorted(browser)
-    dauern = dauern or {}
     rein: set[str] = set(immer)                          # IMMER unabhängig vom Budget
     summe, weg = sum(_geschaetzt(n, pfade[n], dauern) for n in direkt | immer), []
     for n in sorted(treffer, key=lambda x: (_geschaetzt(x, pfade[x], dauern), x)):
@@ -456,6 +463,20 @@ def kurz_teile(geaendert, wurzel=".", dauern=None, budget_s=None, prozesse=1, vo
         else:
             weg.append(n)
     return sorted(direkt), sorted(rein), sorted(set(weg) | browser)
+
+
+def kurz_zu_lang(namen, dauern):
+    """A3035 (15.12., P2186/L9843): die Module unter `namen` (sortiert), deren gemessene Dauer allein ≥ KURZ_GRENZE_S × KURZ_ANTEIL
+    ist – sie können den Kurztest nie bestehen. Ohne Messwert: nicht dabei."""
+    return sorted(n for n in namen if (dauern or {}).get(n, 0) >= KURZ_GRENZE_S * KURZ_ANTEIL)
+
+
+def kurz_zu_lang_zeile(namen, dauern):
+    """A3035: Kopfzeile für die Module, die allein zu lang für den Kurztest sind – leer, wenn keins."""
+    if not namen:
+        return ""
+    return (f"zu lang für den Kurztest: {', '.join(f'{n} (gemessen {round(dauern[n])} s)' for n in namen)}"
+            " – rechnet der Nachtlauf")
 
 
 def kurz_auswahl(geaendert, wurzel=".", diff=None):
@@ -1242,7 +1263,7 @@ def steuern(n=None, wurzel=".", aus=sys.stdout, dauer_datei=None, grenze_s=None,
     basis = (os.environ.get(KLICK_BASIS) or "").strip()
     liste = [x.strip() for x in (os.environ.get(KLICK_DATEIEN) or "").split(";") if x.strip()]
     rot = sorted({x.strip() for x in (os.environ.get(KLICK_ROT) or "").split(",") if x.strip()} & browser) if basis else []
-    art, kurz_zeile, zuletzt, kurz_ende, direkt = "Gesamtlauf", "", [], None, set()
+    art, kurz_zeile, zuletzt, kurz_ende, direkt, lang_zeile = "Gesamtlauf", "", [], None, set(), ""
     if kurz or kurz_dateien:                              # A2440: Kurztest – nur die Module dieser Änderung
         art, basis, liste = "Kurztest", "", []
         budget = kurz_budget_s()
@@ -1257,18 +1278,21 @@ def steuern(n=None, wurzel=".", aus=sys.stdout, dauer_datei=None, grenze_s=None,
         else:
             n = n or prozesse()                           # A2443: das Budget gilt für die Prozesse dieses Laufs
             diff = funktion_diff(kurz, wurzel, kurz_dateien)   # A2865: Tests der geänderten Funktionen laufen mit
-            d, fueller, weg = kurz_teile(g, wurzel, dauern_lesen(dauer_datei), budget, n, diff=diff)
+            lang: list[str] = []                          # A3035: direkte Module, allein zu lang für den Kurztest
+            d, fueller, weg = kurz_teile(g, wurzel, dauern_lesen(dauer_datei), budget, n, diff=diff, zu_lang=lang)
             direkt, namen = set(d), set(d) | set(fueller)
+            lang_zeile = kurz_zu_lang_zeile(lang, dauern_lesen(dauer_datei))
             vorher = len(mods)
             mods, kurz_zeile = kurz_reihenfolge([x for x in mods if x[0] in namen], dauern_lesen(dauer_datei), browser)
             nb = len(set(weg) & browser)
+            nl = len(set(weg) - browser - set(lang))      # A3035: die zu langen nennt ihre eigene Zeile
             browser &= namen                              # leer: kurz_plan nimmt keine Browser-Module (A2459)
             zuletzt = [x[0] for x in mods if x[0] in browser]
             kurz_zeile = (f"Kurztest: {len(mods)} von {vorher} Modulen ({'Basis ' + kurz if kurz else 'Dateien'}, {len(g)} Dateien"
                           f" geändert) · {kurz_zeile}"
                           + (f" · {nb} Browser-Module erst im Nachtlauf" if nb else "")
-                          + (f" · Budget {budget // 60} min auf {n} Prozessen: {len(weg) - nb} Module erst im Nachtlauf (Volltest)"
-                             if len(weg) > nb else "") + grenze)
+                          + (f" · Budget {budget // 60} min auf {n} Prozessen: {nl} Module erst im Nachtlauf (Volltest)"
+                             if nl else "") + grenze)
     if (basis or liste) and browser:                      # A2360: Klick-Tests nur für die geänderten Bereiche
         stand = []
         g = liste or geaendert_seit(basis, wurzel, direkt=bool(os.environ.get(KLICK_ROT)), stand=stand)
@@ -1301,6 +1325,8 @@ def steuern(n=None, wurzel=".", aus=sys.stdout, dauer_datei=None, grenze_s=None,
     s.leben_s, s.grenze_s = leben_s, grenze_s
     if kurz_zeile:
         print(kurz_zeile, file=aus, flush=True)
+    if lang_zeile:                                        # A3035: eigene Zeile im Kopf
+        print(lang_zeile, file=aus, flush=True)
     print(f"{art} parallel: {len(mods)} Module auf {len(gruppen)} Prozesse"
           + (rechner_text() if vom_rechner else "")
           + (f" (Browser-Tests: {len(browser)} Module in {sum(1 for g in gruppen if set(g) & browser)} Prozessen)" if browser else "")

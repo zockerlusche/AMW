@@ -58,7 +58,8 @@ class Budget(unittest.TestCase):
         self.assertLess(testlauf.KURZ_ANTEIL, 0.5)
 
     def test_direkte_tests_auch_ueber_dem_budget(self):
-        namen, weg = testlauf.kurz_plan(["amw/testlauf.py"], WURZEL, dauern={n: 500.0 for n in PFADE}, budget_s=60, prozesse=1)
+        # A3035: 100 s – über dem Budget, unter KURZ_GRENZE_S × KURZ_ANTEIL (darüber rechnet ein direktes Modul der Nachtlauf)
+        namen, weg = testlauf.kurz_plan(["amw/testlauf.py"], WURZEL, dauern={n: 100.0 for n in PFADE}, budget_s=60, prozesse=1)
         self.assertIn("test_testlauf", namen)
         self.assertTrue(set(testlauf.IMMER) <= set(namen))
         self.assertTrue(weg)
@@ -77,7 +78,7 @@ class Budget(unittest.TestCase):
 
     def test_neue_testdatei_ist_direkt(self):
         namen, _ = testlauf.kurz_plan(["amw/testlauf.py", "tests/test_a2443_kurz_budget.py"], WURZEL,
-                                      dauern={n: 500.0 for n in PFADE}, budget_s=60, prozesse=1)
+                                      dauern={n: 100.0 for n in PFADE}, budget_s=60, prozesse=1)   # A3035: unter der Grenze
         self.assertIn("test_a2443_kurz_budget", namen)
 
     def test_budget_aus_der_umgebung(self):
