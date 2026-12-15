@@ -107,7 +107,8 @@ function pwGrobThemaFenster(d, w) {
     mehr: sgOffen(d.grob_schritt) ? [{ text: t("sg_zuordnen") + " …", tun: () => sgHinweis(kennung("TH", th.id), t("sg_zuordnen_frage", { t: kennung("TH", th.id) })) }] : [],
     hinweis: ae ? t("sg_h_geaendert", { n: ae.fassung, x: th.betroffen.map(b => `M${b.nr}`).join(", ") || "–" }) : null, hinweisArt: ae ? "dran" : null,
     inhalt: [th.meilensteine.length ? pwFeld(t("sg_im_vorschlag"), liste(th.meilensteine.map(m => ({ text: `${m.schluessel} ${m.titel}`, klick: () => pwOeffne({ art: "ms", id: m.schluessel }) })))) : null,
-      th.betroffen.length ? pwFeld(t("sg_betroffene"), liste(th.betroffen.map(b => ({ text: `M${b.nr} ${b.titel} · ${b.stand_text}`, klick: () => pwOeffne({ art: "bogen", id: b.bogen }) })))) : null],
+      th.betroffen.length ? pwFeld(t("sg_betroffene"), liste(th.betroffen.map(b => ({ text: `M${b.nr} ${b.titel} · ${b.stand_text}`, klick: () => pwOeffne({ art: "bogen", id: b.bogen }) })))) : null,
+      bspFeld("TH", th.id)],                                              /* A3023 (TH200 A17): Besprechen unten, wie in Schritt 1 */
     zu: sgZu, attr: { "data-th": th.id } });
 }
 document.addEventListener("keydown", e => {                               /* Zeile mit Enter/Leertaste öffnen (role=button), wie Schritt 1 */
