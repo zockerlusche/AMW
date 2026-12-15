@@ -2595,12 +2595,13 @@ body.alf-zieht .alf-gap { height: 22px; margin: 2px 0; border: 1px dashed var(--
 .sg-liste .sg-ms > .pjw-nr, .sg-liste .sg-ms > span:nth-child(2) { padding-left: 14px; }
 .sg-liste .sg-ms > span:nth-child(2) { min-width: 0; overflow-wrap: anywhere; }
 .sg-liste .sg-ms > .pjw-rechts { font-size: 12.5px; text-align: right; }
+.sg-liste .sg-thema > .pjw-rechts { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }   /* A3005: „Übernehmen“ und „Nein“ mit Abstand wie die Knöpfe im Kopf */
 .sg-liste .sg-betroffen { background: var(--bernstein-weich); }
 .sg-stand { font-size: 12.5px; margin-top: 2px; }
 @media (max-width: 760px) {
   .pjw-ast-inhalt > .pjw-ast-leiste > .sg-knoepfe { margin-left: 0; justify-content: flex-start; }
   .sg-liste .pjw-zeile { grid-template-columns: 50px minmax(0, 1fr); row-gap: 3px; }
-  .sg-liste .pjw-zeile > .pjw-rechts { grid-column: 2; justify-self: start; text-align: left; }
+  .sg-liste .pjw-zeile > .pjw-rechts { grid-column: 2; justify-self: start; text-align: left; justify-content: flex-start; }
 }
 </style>
 </head>
@@ -3331,14 +3332,15 @@ const TEXTE = {
     pjw_k_abloesen: "Ablösen", pjw_k_zurueckziehen: "Zurückziehen", pjw_k_grund: "Grund", pjw_k_durch: "{t} ablösen – durch welches Thema? (Nummer, leer = keins)", pjw_k_abloesen_frage: "{t} {x} ablösen? Meilensteine und Arbeitsgänge, die nur an diesem Thema hängen und nicht fertig sind, werden verworfen.", pjw_k_zurueckziehen_frage: "{t} {x} zurückziehen? Meilensteine und Arbeitsgänge, die nur an diesem Thema hängen und nicht fertig sind, werden verworfen.",
     pjw_k_ok_abloesen: "Abgelöst", pjw_k_ok_zurueckziehen: "Zurückgezogen", lst_pause_aus: "Pause aus", lst_pause_weiter: "Weiter", egr_pa_alle: "In allen Projekten", egr_pa_alle_h: "Setzt die Pause in jedem Projekt, nicht nur in diesem.",
     egr_pa_ok_alle: "Pause in {n} Projekten gesetzt", sg_themen: "Themen", sg_meilensteine: "Meilensteine", sg_anlegen: "Meilensteine anlegen", sg_ok_angelegt: "Meilensteine angelegt – geplant, gestartet wird nichts.", sg_ueberarbeiten_frage: "Was soll der Planer ändern? Er schreibt eine neue Fassung, die Änderungen sind markiert.",
-    sg_geaendert: "Fassung {n} geändert", sg_uebernehmen: "Übernehmen", sg_ok_uebernommen: "{t} übernommen – die Folgen je Meilenstein laufen.", sg_siehe_oben: "(siehe oben)", sg_platz: "Stelle {n}", sg_platz_von: "Stelle {n} von {g}",
-    sg_betroffen: "betroffen durch {t} Fassung {n} – {x}", sg_verworfen: "Verworfen ({n})", sg_vorschlag_fassung: "Vorschlag: Fassung {n}", sg_endet_vorfuehrung: "Vorführung", sg_endet_bericht: "Bericht", sg_reihe: "Reihenfolge und Abhängigkeiten",
-    sg_aufwand: "Aufwand · Dauer · Kosten", sg_begruendung: "Begründung des Planers", sg_v_fassung: "Vorschlag: Fassung {n} · {x}", sg_bearbeiten_frage: "Was soll sich an {m} ändern? Es geht als Hinweis an den Planer.", sg_frueher: "Früher einplanen", sg_frueher_frage: "{m} früher einplanen – warum? Geht es wegen einer Abhängigkeit nicht, sagt der Planer, warum.",
-    sg_spaeter: "Später einplanen", sg_spaeter_frage: "{m} später einplanen – warum?", sg_heraus: "Herausnehmen", sg_heraus_frage: "{m} aus dem Vorschlag nehmen – warum?", sg_h_geaendert: "Fassung {n} geändert – betroffen: {x}. „Übernehmen“ zieht die Folgen je Stand.", sg_im_vorschlag: "Meilensteine im Vorschlag",
-    sg_betroffene: "Betroffene Meilensteine", sg_zuordnen: "Anders zuordnen", sg_zuordnen_frage: "{t} anders zuordnen – wie? Es geht als Hinweis an den Planer.", sg_hinweise_offen: "{n} gemerkte Hinweise gehen mit.", sg_hinweise_offen1: "1 gemerkter Hinweis geht mit.", bsp_titel: "Besprechen",
-    bsp_pa: "Projektassistent", bsp_ordnet: "Projektassistent ordnet ein … ca. {n} min", bsp_leer: "Schreib, was sich ändern soll. Der Projektassistent ordnet es ein und macht einen Vorschlag.", bsp_leer_neu: "Schreib, worum es gehen soll. Der Projektassistent schlägt ein neues Thema vor; freigeben tust du.", bsp_ph: "Was soll anders werden?", bsp_ph_neu: "Worum geht es?",
-    bsp_ph_anders: "Wie anders?", bsp_ja: "Ja, so", bsp_anders: "Anders …", bsp_anders_gewuenscht: "Anders gewünscht", bsp_neu: "neu", bsp_ganz: "ganze Fassung zeigen",
-    bsp_v_thema_fassung: "Vorschlag: Neue Fassung des Themas", bsp_v_feinplan_hinweis: "Vorschlag: Hinweis an den Feinplaner", bsp_v_nacharbeit: "Vorschlag: Nacharbeit anfordern", bsp_v_nachtrag: "Vorschlag: Neues Paket als Nachtrag", bsp_v_thema_neu: "Vorschlag: Neues Thema",
+    sg_geaendert: "Fassung {n} geändert", sg_uebernehmen: "Übernehmen", sg_ok_uebernommen: "{t} übernommen – die Folgen je Meilenstein laufen.", sg_nein: "Nein", sg_ok_nein: "{t}: Änderung abgelehnt – an den Meilensteinen ändert sich nichts.", sg_siehe_oben: "(siehe oben)",
+    sg_platz: "Stelle {n}", sg_platz_von: "Stelle {n} von {g}", sg_betroffen: "betroffen durch {t} Fassung {n} – {x}", sg_verworfen: "Verworfen ({n})", sg_vorschlag_fassung: "Vorschlag: Fassung {n}", sg_endet_vorfuehrung: "Vorführung",
+    sg_endet_bericht: "Bericht", sg_reihe: "Reihenfolge und Abhängigkeiten", sg_aufwand: "Aufwand · Dauer · Kosten", sg_begruendung: "Begründung des Planers", sg_v_fassung: "Vorschlag: Fassung {n} · {x}", sg_bearbeiten_frage: "Was soll sich an {m} ändern? Es geht als Hinweis an den Planer.",
+    sg_frueher: "Früher einplanen", sg_frueher_frage: "{m} früher einplanen – warum? Geht es wegen einer Abhängigkeit nicht, sagt der Planer, warum.", sg_spaeter: "Später einplanen", sg_spaeter_frage: "{m} später einplanen – warum?", sg_heraus: "Herausnehmen", sg_heraus_frage: "{m} aus dem Vorschlag nehmen – warum?",
+    sg_h_geaendert: "Fassung {n} geändert – betroffen: {x}. „Übernehmen“ zieht die Folgen je Stand.", sg_im_vorschlag: "Meilensteine im Vorschlag", sg_betroffene: "Betroffene Meilensteine", sg_zuordnen: "Anders zuordnen", sg_zuordnen_frage: "{t} anders zuordnen – wie? Es geht als Hinweis an den Planer.", sg_hinweise_offen: "{n} gemerkte Hinweise gehen mit.",
+    sg_hinweise_offen1: "1 gemerkter Hinweis geht mit.", bsp_titel: "Besprechen", bsp_pa: "Projektassistent", bsp_ordnet: "Projektassistent ordnet ein … ca. {n} min", bsp_leer: "Schreib, was sich ändern soll. Der Projektassistent ordnet es ein und macht einen Vorschlag.", bsp_leer_neu: "Schreib, worum es gehen soll. Der Projektassistent schlägt ein neues Thema vor; freigeben tust du.",
+    bsp_ph: "Was soll anders werden?", bsp_ph_neu: "Worum geht es?", bsp_ph_anders: "Wie anders?", bsp_ja: "Ja, so", bsp_anders: "Anders …", bsp_anders_gewuenscht: "Anders gewünscht",
+    bsp_neu: "neu", bsp_ganz: "ganze Fassung zeigen", bsp_v_thema_fassung: "Vorschlag: Neue Fassung des Themas", bsp_v_feinplan_hinweis: "Vorschlag: Hinweis an den Feinplaner", bsp_v_nacharbeit: "Vorschlag: Nacharbeit anfordern", bsp_v_nachtrag: "Vorschlag: Neues Paket als Nachtrag",
+    bsp_v_thema_neu: "Vorschlag: Neues Thema",
   },
   en: {
     marke: "Agent Management Workbench", suche: "Search everything", g_fuerdich: "Questions", g_arbeit: "Work", g_wissen: "Knowledge", g_betrieb: "Operations",
@@ -3995,14 +3997,15 @@ const TEXTE = {
     pjw_k_abloesen: "Supersede", pjw_k_zurueckziehen: "Withdraw", pjw_k_grund: "Reason", pjw_k_durch: "Supersede {t} – by which topic? (number, empty = none)", pjw_k_abloesen_frage: "Supersede {t} {x}? Milestones and work steps that hang only on this topic and are not done will be discarded.", pjw_k_zurueckziehen_frage: "Withdraw {t} {x}? Milestones and work steps that hang only on this topic and are not done will be discarded.",
     pjw_k_ok_abloesen: "Superseded", pjw_k_ok_zurueckziehen: "Withdrawn", lst_pause_aus: "Pause off", lst_pause_weiter: "Continue", egr_pa_alle: "In all projects", egr_pa_alle_h: "Sets the pause in every project, not just this one.",
     egr_pa_ok_alle: "Paused in {n} projects", sg_themen: "topics", sg_meilensteine: "milestones", sg_anlegen: "Create milestones", sg_ok_angelegt: "Milestones created – planned, nothing started.", sg_ueberarbeiten_frage: "What should the planner change? It writes a new version with the changes marked.",
-    sg_geaendert: "version {n} changed", sg_uebernehmen: "Apply", sg_ok_uebernommen: "{t} applied – the follow-ups per milestone are running.", sg_siehe_oben: "(see above)", sg_platz: "place {n}", sg_platz_von: "place {n} of {g}",
-    sg_betroffen: "affected by {t} version {n} – {x}", sg_verworfen: "Discarded ({n})", sg_vorschlag_fassung: "Proposal: version {n}", sg_endet_vorfuehrung: "demo", sg_endet_bericht: "report", sg_reihe: "Order and dependencies",
-    sg_aufwand: "Effort · duration · cost", sg_begruendung: "Planner's reasoning", sg_v_fassung: "Proposal: version {n} · {x}", sg_bearbeiten_frage: "What should change about {m}? It goes to the planner as a note.", sg_frueher: "Plan earlier", sg_frueher_frage: "Plan {m} earlier – why? If a dependency prevents it, the planner says why.",
-    sg_spaeter: "Plan later", sg_spaeter_frage: "Plan {m} later – why?", sg_heraus: "Take out", sg_heraus_frage: "Take {m} out of the proposal – why?", sg_h_geaendert: "Version {n} changed – affected: {x}. “Apply” starts the follow-ups per state.", sg_im_vorschlag: "Milestones in the proposal",
-    sg_betroffene: "Affected milestones", sg_zuordnen: "Assign differently", sg_zuordnen_frage: "Assign {t} differently – how? It goes to the planner as a note.", sg_hinweise_offen: "{n} saved notes go along.", sg_hinweise_offen1: "1 saved note goes along.", bsp_titel: "Discuss",
-    bsp_pa: "Project assistant", bsp_ordnet: "Project assistant is sorting it in … about {n} min", bsp_leer: "Write what should change. The project assistant sorts it in and makes a suggestion.", bsp_leer_neu: "Write what it should be about. The project assistant suggests a new topic; you approve it.", bsp_ph: "What should change?", bsp_ph_neu: "What is it about?",
-    bsp_ph_anders: "Different how?", bsp_ja: "Yes, like this", bsp_anders: "Differently …", bsp_anders_gewuenscht: "You asked for something different", bsp_neu: "new", bsp_ganz: "Show the whole version",
-    bsp_v_thema_fassung: "Suggestion: New version of the topic", bsp_v_feinplan_hinweis: "Suggestion: Note to the detail planner", bsp_v_nacharbeit: "Suggestion: Request follow-up work", bsp_v_nachtrag: "Suggestion: New package as an addendum", bsp_v_thema_neu: "Suggestion: New topic",
+    sg_geaendert: "version {n} changed", sg_uebernehmen: "Apply", sg_ok_uebernommen: "{t} applied – the follow-ups per milestone are running.", sg_nein: "No", sg_ok_nein: "{t}: change declined – nothing changes in the milestones.", sg_siehe_oben: "(see above)",
+    sg_platz: "place {n}", sg_platz_von: "place {n} of {g}", sg_betroffen: "affected by {t} version {n} – {x}", sg_verworfen: "Discarded ({n})", sg_vorschlag_fassung: "Proposal: version {n}", sg_endet_vorfuehrung: "demo",
+    sg_endet_bericht: "report", sg_reihe: "Order and dependencies", sg_aufwand: "Effort · duration · cost", sg_begruendung: "Planner's reasoning", sg_v_fassung: "Proposal: version {n} · {x}", sg_bearbeiten_frage: "What should change about {m}? It goes to the planner as a note.",
+    sg_frueher: "Plan earlier", sg_frueher_frage: "Plan {m} earlier – why? If a dependency prevents it, the planner says why.", sg_spaeter: "Plan later", sg_spaeter_frage: "Plan {m} later – why?", sg_heraus: "Take out", sg_heraus_frage: "Take {m} out of the proposal – why?",
+    sg_h_geaendert: "Version {n} changed – affected: {x}. “Apply” starts the follow-ups per state.", sg_im_vorschlag: "Milestones in the proposal", sg_betroffene: "Affected milestones", sg_zuordnen: "Assign differently", sg_zuordnen_frage: "Assign {t} differently – how? It goes to the planner as a note.", sg_hinweise_offen: "{n} saved notes go along.",
+    sg_hinweise_offen1: "1 saved note goes along.", bsp_titel: "Discuss", bsp_pa: "Project assistant", bsp_ordnet: "Project assistant is sorting it in … about {n} min", bsp_leer: "Write what should change. The project assistant sorts it in and makes a suggestion.", bsp_leer_neu: "Write what it should be about. The project assistant suggests a new topic; you approve it.",
+    bsp_ph: "What should change?", bsp_ph_neu: "What is it about?", bsp_ph_anders: "Different how?", bsp_ja: "Yes, like this", bsp_anders: "Differently …", bsp_anders_gewuenscht: "You asked for something different",
+    bsp_neu: "new", bsp_ganz: "Show the whole version", bsp_v_thema_fassung: "Suggestion: New version of the topic", bsp_v_feinplan_hinweis: "Suggestion: Note to the detail planner", bsp_v_nacharbeit: "Suggestion: Request follow-up work", bsp_v_nachtrag: "Suggestion: New package as an addendum",
+    bsp_v_thema_neu: "Suggestion: New topic",
   },
 };
 let sprache = "de", spracheGewaehlt = false;      /* gewählt = im Browser gemerkt oder per Adresse – dann gilt die Vorgabe der Installation nicht */
@@ -12804,14 +12807,17 @@ function pwGrob(d) {
     pwListe(g.verworfen.map(b => ({ nr: `M${b.nr}`, titel: b.titel, attr: { "data-bogen": b.bogen }, klick: () => pwOeffne({ art: "bogen", id: b.bogen }) })))));
   return teile;
 }
+/* A3005 (TH200 D): „Nein“ zur Änderung eines Themas – die Karte verschwindet, an den Meilensteinen ändert sich nichts */
+const sgNein = (th, ae) => pwTun("/api/projektweg/thema-nein", { thema: th.id, fassung: ae.fassung }, t("sg_ok_nein", { t: kennung("TH", th.id) }));
 function sgZeilen(g) {
   const zeilen = [], gewaehlt = zustand.pwFenster;
   for (const th of g.themen) {
     const ae = th.aenderung;
     zeilen.push({ nr: kennung("TH", th.id), titel: ae ? [th.name, el("span", { class: "pjw-marke" }, t("sg_geaendert", { n: ae.fassung }))] : th.name,
       attr: { "data-th": th.id, role: "button", tabindex: "0", class: "pjw-zeile sg-thema" + (ae ? " geaendert" : "") + (gewaehlt?.art === "sgthema" && gewaehlt.id === th.id ? " gewaehlt" : "") },
-      rechts: [ae && sgDarf() ? el("button", { class: "knopf haupt pjw-frei-knopf sg-uebernehmen", type: "button", onclick: e => { e.stopPropagation();
-        pwTun("/api/projektweg/thema-uebernehmen", { thema: th.id, fassung: ae.fassung }, t("sg_ok_uebernommen", { t: kennung("TH", th.id) })); } }, t("sg_uebernehmen")) : null],
+      rechts: ae && sgDarf() ? [el("button", { class: "knopf haupt pjw-frei-knopf sg-uebernehmen", type: "button", onclick: e => { e.stopPropagation();
+        pwTun("/api/projektweg/thema-uebernehmen", { thema: th.id, fassung: ae.fassung }, t("sg_ok_uebernommen", { t: kennung("TH", th.id) })); } }, t("sg_uebernehmen")),
+        el("button", { class: "knopf sg-nein", type: "button", onclick: e => { e.stopPropagation(); sgNein(th, ae); } }, t("sg_nein"))] : [null],   /* A3005 (TH200 D) */
       klick: () => pwOeffne({ art: "sgthema", id: th.id }) });
     for (const m of th.meilensteine) zeilen.push({ nr: m.schluessel, titel: m.siehe_oben ? [m.titel, el("span", { class: "sehrleise" }, " " + t("sg_siehe_oben"))] : m.titel,
       attr: { "data-ms": m.schluessel, role: "button", tabindex: "0", class: "pjw-zeile sg-ms" + (gewaehlt?.art === "ms" && gewaehlt.id === m.schluessel ? " gewaehlt" : "") },
@@ -12870,6 +12876,7 @@ function pwGrobThemaFenster(d, w) {
   return pwSeitenfenster({ nr: kennung("TH", th.id), titel: th.name, meta: th.fassung ? t("pjw_k_frei_n", { n: th.fassung }) : null,
     knoepfe: [ae && sgDarf() ? pwKnopf(t("sg_uebernehmen"), () => pwTun("/api/projektweg/thema-uebernehmen", { thema: th.id, fassung: ae.fassung },
       t("sg_ok_uebernommen", { t: kennung("TH", th.id) })), true) : null,
+      ae && sgDarf() ? pwKnopf(t("sg_nein"), () => sgNein(th, ae)) : null,
       sgOffen(d.grob_schritt) ? pwKnopf(t("th2_h_bearbeiten"), () => sgHinweis(kennung("TH", th.id), t("sg_bearbeiten_frage", { m: kennung("TH", th.id) }))) : null],
     mehr: sgOffen(d.grob_schritt) ? [{ text: t("sg_zuordnen") + " …", tun: () => sgHinweis(kennung("TH", th.id), t("sg_zuordnen_frage", { t: kennung("TH", th.id) })) }] : [],
     hinweis: ae ? t("sg_h_geaendert", { n: ae.fassung, x: th.betroffen.map(b => `M${b.nr}`).join(", ") || "–" }) : null, hinweisArt: ae ? "dran" : null,

@@ -837,7 +837,7 @@ function benutzer_liste_online(?array $ich, array $verzeichnis): array {
 
 /** Klasse einer Eingabe wie amw/benutzer.py klasse(). */
 /** A2224: Plan-Freigaben (wie amw/benutzer.py FREIGABE_WEGE) – gehen online über den Briefkasten, nur für System-Admins. */
-const FREIGABE_WEGE = ['/api/meilenstein/freigeben', '/api/meilenstein/zurueck', '/api/meilenstein/plan-starten', '/api/meilenstein/ms-starten', '/api/meilenstein/fein-neu', '/api/meilenstein/nacharbeit', '/api/meilenstein/aenderung-ja', '/api/meilenstein/aenderung-verwerfen', '/api/projektweg/grob-freigeben', '/api/projektweg/thema-uebernehmen', '/api/projektweg/hinweis', '/api/projektweg/ueberarbeiten', '/api/bogen/abnehmen'];
+const FREIGABE_WEGE = ['/api/meilenstein/freigeben', '/api/meilenstein/zurueck', '/api/meilenstein/plan-starten', '/api/meilenstein/ms-starten', '/api/meilenstein/fein-neu', '/api/meilenstein/nacharbeit', '/api/meilenstein/aenderung-ja', '/api/meilenstein/aenderung-verwerfen', '/api/projektweg/grob-freigeben', '/api/projektweg/thema-uebernehmen', '/api/projektweg/thema-nein', '/api/projektweg/hinweis', '/api/projektweg/ueberarbeiten', '/api/bogen/abnehmen'];
 
 function eingabe_klasse(string $pfad): string {
     if (str_starts_with($pfad, '/api/benutzer')) return 'benutzer';
