@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.255.2 – 15.12.2026 · Paket 3002: Test
+- **Verbessert:** Paket 3002: Test
+
 ## 1.255.1 – 15.12.2026 · Die AMW korrigiert den Status eines Meilensteins jetzt selbs
 - **Verbessert:** Die AMW korrigiert den Status eines Meilensteins jetzt selbst, wenn er nicht zu seinen Arbeitsgängen und Entscheidungen passt, und hält jede Korrektur im Verlauf fest.
 
