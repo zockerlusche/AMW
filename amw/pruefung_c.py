@@ -25,8 +25,8 @@ from typing import Any
 from . import abnahme
 
 # nicht je Paket wählbar (§6a.3.4): kurz, ohne Fenster, ohne Netz. A1919/A1920 (TH160 F2): je Projekt (regression_befehl);
-# ohne Einstellung gilt diese Kurzsuite nur für das Projekt, das die AMW selbst ist (ist_amw), andere Projekte ohne
-REGRESSION = "python -X utf8 -m unittest tests.test_abschotten tests.test_live_schutz tests.test_abnahme tests.test_hilfen"
+# ohne Einstellung der Kurztest des Projekts (kurztest_vorgabe, A3019). REGRESSION: frühere feste Auswahl – regression_fuer erkennt sie
+REGRESSION ="python -X utf8 -m unittest tests.test_abschotten tests.test_live_schutz tests.test_abnahme tests.test_hilfen"
 KURZTEST = "python -X utf8 -m amw.testlauf --kurz --basis {basis}"
 VOLLER_TESTLAUF = re.compile(r"-m\s+amw\.testlauf\b")
 
@@ -36,16 +36,37 @@ def regression_fuer(ab, basis):
     Die feste Auswahl (REGRESSION) und ein voller amw.testlauf (regression_befehl des Projekts AMW) werden zum Kurztest dieser Änderung
     gegen die Basis – sonst rechnete die Prüfung 310 Module bis zur Frist (A2514/A2515). Ein Kurztest und andere eigene Befehle
     bleiben, „aus“ (None) bleibt aus, ohne Basis wie bisher."""
+    from . import testlauf
     r = ab.get("regression")
     if not r or not basis:
         return r
-    if r == REGRESSION or (VOLLER_TESTLAUF.search(r) and "--kurz" not in r):
+    if r == REGRESSION or r.strip() == testlauf.KURZ_BEFEHL or (VOLLER_TESTLAUF.search(r) and "--kurz" not in r):
         return KURZTEST.format(basis=basis)
     return r
 
 
 OHNE_REGRESSION = "ohne Rückschritt-Tests geprüft (für dieses Projekt keine eingestellt: amw projekt einstellen regression_befehl=…)"
 AUS_REGRESSION = "ohne Rückschritt-Tests geprüft (für dieses Projekt ausgeschaltet: regression_befehl=aus)"
+OHNE_KURZTEST = "Kurztest: für dieses Projekt keiner eingestellt (amw projekt einstellen kurztest_befehl=…)"
+
+
+def kurztest_vorgabe(con, pid):
+    """A3019 (B3091): der Kurztest-Befehl eines Projekts – für jedes Projekt dieselbe Reihenfolge: Einstellung kurztest_befehl, sonst
+    gesamtlauf_befehl (das Projekt AMW hat ihn aus buendel.vorgaben_amw). Ein voller amw.testlauf wird der Kurztest der Änderung
+    (testlauf.KURZ_BEFEHL – --basis/--dateien setzt der Aufrufer). Ohne beides: None. Prüfbefehl-Vorgabe, amw test kurz, automatischer
+    Kurztest der Prüfbitte und Rückschritt-Test der Prüfung C nehmen ihn alle von hier."""
+    import json
+    from . import buendel, testlauf
+    r = con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (pid,)).fetchone()
+    try:
+        e = json.loads((r[0] if r else None) or "{}")
+    except ValueError:
+        e = {}
+    befehl = (str(e.get("kurztest_befehl") or "").strip() or str(e.get("gesamtlauf_befehl") or "").strip()
+              or (buendel.vorgaben_amw()["gesamtlauf_befehl"] if buendel.ist_amw(con, pid) else ""))
+    if VOLLER_TESTLAUF.search(befehl) and "--kurz" not in befehl:
+        return testlauf.KURZ_BEFEHL
+    return befehl or None
 
 
 def ist_amw(ordner):
@@ -68,10 +89,9 @@ def projekt_abnahme(con, pid):
     befehl = str(e.get("regression_befehl") or "").strip()
     if befehl.lower() == "aus":
         return {"regression": None, "hinweis": AUS_REGRESSION, "frist_s": frist, "sprache": sprache}
+    befehl = befehl or kurztest_vorgabe(con, pid)                 # A3019: ohne eigenen dieselbe Regel wie der Kurztest
     if befehl:
         return {"regression": befehl, "hinweis": None, "frist_s": frist, "sprache": sprache}
-    if ist_amw(kern.projekt_ordner(con, pid)):
-        return {"regression": REGRESSION, "hinweis": None, "frist_s": frist, "sprache": sprache}
     return {"regression": None, "hinweis": OHNE_REGRESSION, "frist_s": frist, "sprache": sprache}
 # Dateien, die Python/Werkzeuge beim Start von selbst laden (§6a.3.3): die Liste gibt es genau einmal – in abnahme.GESPERRT
 # (Besitzer Abnahme-Modul, D1258 §5); hier nur die Auswahl für den eigenen Befund „automatisch geladen“

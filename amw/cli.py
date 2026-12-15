@@ -810,9 +810,9 @@ GRUND_DURCH_ART = ("oberflaeche", "konzept", "text", "pruefung")      # A2197 (T
 
 
 def _kurz_vorgabe(con, pid):
-    """A2440: im Projekt AMW ist der Kurztest der Prüfbefehl eines Interaktiv-Pakets ohne eigenen – sonst None."""
-    from . import buendel, testlauf
-    return testlauf.KURZ_BEFEHL if buendel.ist_amw(con, pid) else None
+    """A2440, A3019: der Kurztest des Projekts (pruefung_c.kurztest_vorgabe) ist der Prüfbefehl eines Interaktiv-Pakets ohne eigenen."""
+    from . import pruefung_c
+    return pruefung_c.kurztest_vorgabe(con, pid)
 
 
 def _einstufung(a, kurz=None):
@@ -2878,19 +2878,13 @@ def _kurztest_min(con, pid):
 
 
 def _kurztest_befehl(con, pid):
-    """A2463 (B3011): der Kurztest-Befehl des Projekts (kurztest_befehl). Leer: die AMW selbst nimmt amw.testlauf --kurz (None),
-    ein anderes Projekt seinen gesamtlauf_befehl."""
-    from . import buendel
-    try:
-        e = json.loads(con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (pid,)).fetchone()[0] or "{}")
-    except (TypeError, ValueError, AttributeError):
-        return None
-    eigen = str(e.get("kurztest_befehl") or "").strip()
-    if eigen:
-        return eigen
-    if buendel.ist_amw(con, pid):
-        return None
-    return str(e.get("gesamtlauf_befehl") or "").strip() or None
+    """A2463 (B3011), A3019: der Kurztest-Befehl des Projekts nach pruefung_c.kurztest_vorgabe – None: amw.testlauf --kurz mit den
+    geänderten Dateien bzw. der Basis. Hat das Projekt keinen: Fehler mit dem Weg zum Einstellen."""
+    from . import pruefung_c, testlauf
+    v = pruefung_c.kurztest_vorgabe(con, pid)
+    if not v:
+        raise kern.AmwFehler(pruefung_c.OHNE_KURZTEST)
+    return None if v == testlauf.KURZ_BEFEHL else v
 
 
 def cmd_test(a, con):
@@ -2906,7 +2900,7 @@ def cmd_test(a, con):
         return r.stdout.strip() if r.returncode == 0 else ""
     zweig, sha = git("rev-parse", "--abbrev-ref", "HEAD"), git("rev-parse", "--short=8", "HEAD")   # der Lauf nennt den Stand selbst
     pid = _projekt(con, a)
-    eigen = _kurztest_befehl(con, pid)                # A2463 (B3011): je Projekt – leer = amw.testlauf --kurz bzw. gesamtlauf_befehl
+    eigen = _kurztest_befehl(con, pid)                # A2463 (B3011), A3019: je Projekt dieselbe Regel – None = amw.testlauf --kurz
     if eigen:
         import shlex
         befehl = shlex.split(eigen, posix=False)

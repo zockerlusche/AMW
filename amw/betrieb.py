@@ -1593,15 +1593,21 @@ from .betrieb_kette import fremde_a_nummern  # noqa: E402,F401 – Paket 2728: R
 
 
 def kurztest_gruen(con, pid, sha):
-    """A2440: der jüngste grüne Kurztest (amw.testlauf --kurz) auf genau `sha` („Stand <sha> sauber“ im Ergebnis) – Lauf-Nr. oder None."""
-    from . import testlauf
+    """A2440: der jüngste grüne Kurztest auf genau `sha` („Stand <sha> sauber“ im Ergebnis) – Lauf-Nr. oder None. A3019: erkannt am
+    Befehl des Projekts (pruefung_c.kurztest_vorgabe; amw.testlauf --kurz mit beliebiger Basis)."""
+    import shlex
+    from . import pruefung_c
+    vorgabe = pruefung_c.kurztest_vorgabe(con, pid)
+    if not vorgabe:
+        return None
+    kopf = " ".join(shlex.split(vorgabe, posix=False))
     for l in con.execute("SELECT id, befehl FROM lauf WHERE projekt_id = ? AND status = 'fertig' AND rc = 0 AND ergebnis LIKE ?"
                          " ORDER BY id DESC", (pid, f"%Stand {sha} sauber%")):
         try:
             befehl = " ".join(json.loads(l["befehl"] or "[]"))
         except (ValueError, TypeError):
             continue
-        if befehl.startswith(testlauf.KURZ_BEFEHL):
+        if befehl.startswith(kopf):
             return l["id"]
     return None
 
@@ -1658,10 +1664,10 @@ def _vorfahr(ordner, alt, neu):
 
 def laeufe_fehlen(con, pid, sha, aufgabe_id, rot=None, gruen=None):
     """A2688: was an den Belegen der Testläufe für eine Prüfbitte auf `sha` fehlt oder nicht passt – Liste von Sätzen, leer = in Ordnung.
-    Nur im Projekt AMW und mit Aufgabe."""
+    Mit Aufgabe, in jedem Projekt (A3019)."""
     import fnmatch
-    from . import buendel as _buendel, buendel_auslieferung, pruefstufe
-    if not aufgabe_id or not _buendel.ist_amw(con, pid):
+    from . import buendel_auslieferung, pruefstufe
+    if not aufgabe_id:
         return []
     aus = []                                             # A3011: den Kurztest startet die AMW selbst (vorpruefung.kurztest_anstossen)
     if con.execute("SELECT 1 FROM plan_ereignis WHERE projekt_id = ? AND aufgabe_id = ? AND art = ?",
@@ -1764,16 +1770,17 @@ def pruefbitte(con, pid, bauer, pruefer, zweig, sha, punkte=None, aufgabe_id=Non
             raise kern.AmwFehler("Betreff nennt eine andere Aufgabe – die Release-Kette zählt sie als Aufgabe dieses Stands und hält beim"
                                  " Ausliefern: " + ", ".join(f"Commit {c[:8]} nennt A{n}" for c, n in fremd)
                                  + " – Betreff umformulieren (Verweis in den Text des Commits, ohne „A“ vor der Nummer)")
-    from . import buendel as _buendel, vorpruefung   # A2440: im Projekt AMW ein grüner Kurztest auf genau diesem Stand – A3011: fehlt er,
-    amw_kurz = bool(aufgabe_id) and _buendel.ist_amw(con, pid)   # startet ihn die AMW selbst; der Prüfer bekommt die Bitte erst bei Grün
-    lid = kurztest_gruen(con, pid, sha) if amw_kurz else None
-    kurz_folgt = amw_kurz and not lid
+    from . import pruefung_c, vorpruefung            # A2440: ein grüner Kurztest auf genau diesem Stand – A3011: fehlt er, startet ihn die
+    kurz = bool(aufgabe_id) and bool(pruefung_c.kurztest_vorgabe(con, pid))   # AMW selbst; der Prüfer bekommt die Bitte erst bei Grün.
+    lid = kurztest_gruen(con, pid, sha) if kurz else None                   # A3019: in jedem Projekt mit Kurztest-Befehl
+    kurz_folgt = kurz and not lid
     if belege:                                       # A2688: rot und grün als Läufe – sonst nicht angenommen
         fehlt = laeufe_fehlen(con, pid, sha, aufgabe_id, rot, gruen)
         if fehlt:
             raise kern.AmwFehler("Prüfbitte ohne Beleg der Testläufe – " + "; ".join(fehlt))
     belegt = [f"rot L{_lauf_nr(rot)}" if belege and rot else None, f"grün L{_lauf_nr(gruen)}" if belege and gruen else None,
-              f"Kurztest L{lid}" if belege and lid else vorpruefung.KURZ_FOLGT if kurz_folgt else None]
+              f"Kurztest L{lid}" if belege and lid else vorpruefung.KURZ_FOLGT if kurz_folgt
+              else pruefung_c.OHNE_KURZTEST if belege and aufgabe_id and not kurz else None]
     if any(belegt):
         punkte = "Läufe: " + " · ".join(x for x in belegt if x) + ("\n\n" + punkte if punkte else "")
     from . import auslieferung                      # A2103: die Kette hielte erst nach dem Gesamtlauf an

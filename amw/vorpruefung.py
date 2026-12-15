@@ -365,16 +365,26 @@ def kurztest_anstossen(con, pid, prid):
     return prozess
 
 
-def kurztest_befehl(basis):
-    """Der Befehl des Laufs – beginnt mit testlauf.KURZ_BEFEHL, daran erkennt betrieb.kurztest_gruen den Kurztest."""
-    from . import testlauf
-    return testlauf.KURZ_BEFEHL.split() + ["--basis", basis or "main"]
+def kurztest_befehl(con, pid, basis):
+    """Der Befehl des Laufs nach pruefung_c.kurztest_vorgabe (A3019, jedes Projekt): amw.testlauf --kurz gegen `basis`, sonst der Befehl
+    des Projekts – daran erkennt betrieb.kurztest_gruen den Kurztest. Ohne Befehl: None."""
+    import shlex
+    from . import pruefung_c, testlauf
+    v = pruefung_c.kurztest_vorgabe(con, pid)
+    if not v:
+        return None
+    if v == testlauf.KURZ_BEFEHL:
+        return v.split() + ["--basis", basis or "main"]
+    return shlex.split(v, posix=False)
 
 
 def kurztest_rechnen(con, pid, sha, basis, arbeit, minuten, werkzeuge=None):
-    """amw.testlauf --kurz auf `sha` gegen `basis` in einem frischen Checkout unter `arbeit` – dieselbe Umgebung wie die Prüfung C.
-    Rückgabe: {"rc", "ausgabe", "befund": None | "C/rot" | "C/technik", "grund"?}."""
-    from . import pruefung_c
+    """Der Kurztest des Projekts (kurztest_befehl) auf `sha` in einem frischen Checkout unter `arbeit` – dieselbe Umgebung wie die
+    Prüfung C. Rückgabe: {"rc", "ausgabe", "befund": None | "C/rot" | "C/technik", "grund"?}."""
+    from . import pruefung_c, testlauf
+    befehl = kurztest_befehl(con, pid, basis)
+    if not befehl:
+        return {"rc": None, "ausgabe": "", "befund": "C/technik", "grund": pruefung_c.OHNE_KURZTEST}
     ordner = kern.projekt_ordner(con, pid)
     if not ordner or not os.path.isdir(ordner):
         return {"rc": None, "ausgabe": "", "befund": "C/technik", "grund": "kein Projektordner"}
@@ -388,8 +398,9 @@ def kurztest_rechnen(con, pid, sha, basis, arbeit, minuten, werkzeuge=None):
         return {"rc": None, "ausgabe": "", "befund": "C/technik", "grund": f"{sha[:8]} steht in keinem Zweig des Projekts"}
     q = pruefung_c._frisch(p, sha, wurzel=arbeit)    # A3015: …/L<nr>/stand, TEMP der Tests …/L<nr>/lauf-temp – kurze Pfade für git
     datei = os.path.join(arbeit, "ausgabe.txt")      # A3017: die ganze Ausgabe – die Rückgabe von _laufen ist nur ihr Ende
-    r = pruefung_c._laufen(q, subprocess.list2cmdline(kurztest_befehl(basis) + ["--ausgabe", datei]), minuten * 60 + KURZ_RESERVE_S,
-                           werkzeuge=werkzeuge, extra={"AMW_KURZTEST_MIN": str(minuten)})
+    amw_kurz = befehl[:len(testlauf.KURZ_BEFEHL.split())] == testlauf.KURZ_BEFEHL.split()   # nur amw.testlauf kennt --ausgabe
+    zeile = subprocess.list2cmdline(befehl + ["--ausgabe", datei]) if amw_kurz else pruefung_c.kurztest_vorgabe(con, pid)
+    r = pruefung_c._laufen(q, zeile, minuten * 60 + KURZ_RESERVE_S, werkzeuge=werkzeuge, extra={"AMW_KURZTEST_MIN": str(minuten)})
     try:
         with open(datei, encoding="utf-8", errors="replace") as f:
             r["ausgabe"] = f.read() or r.get("ausgabe")
@@ -423,18 +434,21 @@ def rote_module(ausgabe):
 
 def kurztest_ausfuehren(con, pid, prid, werkzeuge=None):
     """Im losgelösten Prozess: als Lauf anmelden, warten bis er dran ist, rechnen, Lauf beenden („Stand <sha> sauber“), abschließen."""
-    from . import belegung, betrieb, laufdienst, testlauf
+    from . import belegung, betrieb, laufdienst, pruefung_c, testlauf
     p = con.execute("SELECT * FROM pruefung WHERE id = ? AND projekt_id = ?", (prid, pid)).fetchone()
     e = _kurz_angestossen(con, pid, prid)[1]
     if not p or not e:
         return None
+    befehl = kurztest_befehl(con, pid, e.get("basis"))
+    if not befehl:                                            # Einstellung inzwischen weg – der Lead erfährt es (Technik)
+        return kurztest_abschliessen(con, pid, prid, "technik", None, grund=pruefung_c.OHNE_KURZTEST)
     agent = kern.lead(con, pid) or kern.ENTWICKLER
     minuten = betrieb._kurztest_min(con, pid)
     r, lid, pfad = None, None, None
     try:
         lid = betrieb.lauf_start(con, pid, agent, f"Kurztest P{prid} (automatisch) {p['zweig']}@{p['sha'][:8]}", None, True, False,
                                  p["aufgabe_id"], warten=True, erwartet_min=minuten, frist_min=betrieb.NEBEN_FRIST_MIN,
-                                 waechter=os.getpid(), befehl=kurztest_befehl(e.get("basis")), ordner=None, selbst=True, ohne_klon=True)
+                                 waechter=os.getpid(), befehl=befehl, ordner=None, selbst=True, ohne_klon=True)
         belegung.lauf_merken(lid, os.getpid())
         while True:
             l = betrieb.lauf_zeile(con, pid, lid)
@@ -456,7 +470,7 @@ def kurztest_ausfuehren(con, pid, prid, werkzeuge=None):
                 if pfad:
                     try:
                         with open(pfad, "w", encoding="utf-8", errors="replace") as f:
-                            f.write(f"# AMW L{lid} · Kurztest P{prid} (automatisch)\n# Befehl: {' '.join(kurztest_befehl(e.get('basis')))}\n"
+                            f.write(f"# AMW L{lid} · Kurztest P{prid} (automatisch)\n# Befehl: {' '.join(befehl)}\n"
                                     f"# Stand {p['sha']} sauber\n{r.get('ausgabe') or r.get('grund') or ''}\n")
                     except OSError:
                         pfad = None
