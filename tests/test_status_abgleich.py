@@ -59,6 +59,59 @@ class DienstRunde(Abgleich):
         self.assertIn("status_abgleich.runde(self.con)", quelle)
 
 
+class Historie(Abgleich):
+    """A3047 (TH200 J2): jeder Wechsel des gespeicherten Status steht mit alt, neu, Auslöser und Uhrzeit im Verlauf
+    (plan_ereignis bogen_status_wechsel); planung.status_historie liefert ihn zeitlich sortiert."""
+
+    def wechsel(self, bid):
+        return [(h["alt"], h["neu"], h["von"]) for h in planung.status_historie(self.con, bid)]
+
+    def test_plan_ja_mit_name_und_uhrzeit(self):
+        bid = self.bid()
+        planung.bogen_status(self.con, self.pid, "TL", bid, "aktiv")                 # Plan-Ja
+        h, = planung.status_historie(self.con, bid)
+        self.assertEqual((h["alt"], h["neu"], h["von"]), ("geplant", "aktiv", "TL"))
+        self.assertTrue(h["zeit_utc"])
+
+    def test_dienst_korrektur(self):
+        bid = self.bid()
+        self.roh_status(bid, "aktiv")                                                  # ohne Plan-Ja, nichts begonnen
+        status_abgleich.runde(self.con)
+        h, = planung.status_historie(self.con, bid)
+        self.assertEqual((h["alt"], h["neu"], h["von"]), ("aktiv", "geplant", "AMW Dienst-Abgleich"))
+        self.assertTrue(h["zeit_utc"])
+
+    def test_entscheidungen_des_menschen_und_parken(self):
+        from amw import parken, planansicht
+        name = kern.entwickler_name(self.con, self.pid)
+        bid = self.bid()
+        planung.bogen_status(self.con, self.pid, "TL", bid, "aktiv")
+        parken.bogen_parken(self.con, self.pid, "TL", bid, "bis nach M17")
+        parken.bogen_parken(self.con, self.pid, "TL", bid, an=False)
+        planung.bogen_status(self.con, self.pid, kern.ENTWICKLER, bid, "fertig", erzwingen=True)   # Abnahme
+        planansicht.abnahme_zuruecknehmen(self.con, self.pid, kern.ENTWICKLER, bid, "Knopf fehlt")
+        self.assertEqual(self.wechsel(bid), [("geplant", "aktiv", "TL"), ("aktiv", "zurueckgestellt", "TL"),
+                                             ("zurueckgestellt", "aktiv", "TL"), ("aktiv", "fertig", name), ("fertig", "aktiv", name)])
+        zeiten = [h["zeit_utc"] for h in planung.status_historie(self.con, bid)]
+        self.assertTrue(all(zeiten))
+        self.assertEqual(zeiten, sorted(zeiten))
+
+    def test_unveraenderter_sollwert_ohne_eintrag(self):
+        bid = self.bid()
+        planung.bogen_status(self.con, self.pid, "TL", bid, "aktiv")
+        planung.bogen_status(self.con, self.pid, "TL", bid, "aktiv")                 # nochmals aktiv: Sollwert gleich
+        aid = self.paket("begonnen", bogen=bid)
+        self.setzen(aid, status="laeuft")
+        status_abgleich.runde(self.con)                                                 # nichts abzugleichen
+        planung.bogen_soll_setzen(self.con, self.pid, bid)
+        self.assertEqual(self.wechsel(bid), [("geplant", "aktiv", "TL")])
+
+    def test_ohne_entscheidung_kein_eintrag(self):
+        bid = self.bid()
+        status_abgleich.runde(self.con)
+        self.assertEqual(planung.status_historie(self.con, bid), [])
+
+
 if __name__ == "__main__":
     import unittest
     unittest.main()

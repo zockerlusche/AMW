@@ -191,6 +191,8 @@ def bogen_vorziehen(con, pid, von, bid):
 # A2926 (TH200 J1): gespeicherte Werte – „Entwurf“ und „wartet auf Abnahme“ sind nur Anzeige
 STATUS = ("geplant", "aktiv", "fertig", "verworfen", "zurueckgestellt")
 ABGLEICH = "bogen_status_abgleich"                       # Korrektur der Dienst-Runde (status_abgleich) – keine Entscheidung
+WECHSEL = "bogen_status_wechsel"                         # A3047 (TH200 J2): Status-Historie je Meilenstein
+DIENST_AUSLOESER = "AMW Dienst-Abgleich"                 # Auslöser eines Wechsels ohne Entscheidung
 
 
 def bogen_soll(con, bid):
@@ -203,30 +205,38 @@ def bogen_soll(con, bid):
     4. sonst ein begonnener Arbeitsgang (begonnen, läuft oder fertig) → aktiv
     5. sonst geplant.
     fertig nie aus den Arbeitsgängen allein – nur mit der Abnahme (bzw. dem Abschluss der Automatik, beide über bogen_status)."""
+    return _soll(con, bid)[:2]
+
+
+def _soll(con, bid):
+    """bogen_soll mit Auslöser (A3047): → (status, grund, von) – von ist der Absender der Entscheidung, die den Sollwert bestimmt
+    (bzw. des Wiederaufnehmens, das ihn freigibt), sonst None (Arbeitsgänge, kein Plan-Ja)."""
     from .parken import BOGEN as GEPARKT
     from .planansicht import ABNAHME_ZURUECK
-    letzte, geparkt = None, None
-    for art, text in con.execute("SELECT art, text FROM plan_ereignis WHERE bogen_id = ? AND art IN ('bogen_status', ?, ?)"
-                                 " ORDER BY zeit_utc, id", (bid, ABNAHME_ZURUECK, GEPARKT)):
+    letzte, geparkt, aufgenommen = None, None, None
+    for art, text, von in con.execute("SELECT art, text, von FROM plan_ereignis WHERE bogen_id = ? AND art IN ('bogen_status', ?, ?)"
+                                      " ORDER BY zeit_utc, id", (bid, ABNAHME_ZURUECK, GEPARKT)):
+        aufgenommen = None
         if art == GEPARKT:
             d = _json(text, {})
-            geparkt = ("zurueckgestellt", f"geparkt: {d.get('grund') or ''}".strip()) if d.get("an") else None
+            geparkt = ("zurueckgestellt", f"geparkt: {d.get('grund') or ''}".strip(), von) if d.get("an") else None
+            aufgenommen = None if d.get("an") else von
         elif art == ABNAHME_ZURUECK:
-            letzte, geparkt = ("aktiv", "Abnahme zurückgenommen"), None
+            letzte, geparkt = ("aktiv", "Abnahme zurückgenommen", von), None
         elif (neu := (text or "").rpartition("→")[2].strip()) in STATUS:
-            letzte = (neu, f"Entscheidung {' '.join((text or '').split())}")
+            letzte = (neu, f"Entscheidung {' '.join((text or '').split())}", von)
             geparkt = letzte if neu == "zurueckgestellt" else None
     if letzte and letzte[0] in ("verworfen", "fertig"):
         return letzte
     if geparkt:
         return geparkt
     if letzte and letzte[0] == "aktiv":
-        return letzte
+        return letzte[0], letzte[1], aufgenommen or letzte[2]
     n = con.execute("SELECT count(*) FROM aufgabe WHERE bogen_id = ? AND status != 'verworfen'"
                     " AND (begonnen_utc IS NOT NULL OR status IN ('laeuft', 'fertig'))", (bid,)).fetchone()[0]
     if n:
-        return "aktiv", f"{n} Arbeitsg{'ang' if n == 1 else 'änge'} begonnen"
-    return "geplant", letzte[1] if letzte else "kein Plan-Ja"
+        return "aktiv", f"{n} Arbeitsg{'ang' if n == 1 else 'änge'} begonnen", aufgenommen
+    return "geplant", letzte[1] if letzte else "kein Plan-Ja", aufgenommen or (letzte[2] if letzte else None)
 
 
 def bogen_status(con, pid, von, bid, status, erzwingen=False, automatik=False):
@@ -270,9 +280,14 @@ def bogen_status(con, pid, von, bid, status, erzwingen=False, automatik=False):
 def _soll_setzen(con, b):
     """A2927: der EINE Schreiber von bogen.status – schreibt den Sollwert (bogen_soll), in der Transaktion des Aufrufers, nachdem
     dieser seine Entscheidung (plan_ereignis) eingetragen hat. Beim Wechsel nach aktiv friert die Baseline ein, fertig setzt
-    fertig_utc, jeder andere Wert leert es. → (soll, grund)."""
-    soll, grund = bogen_soll(con, b["id"])
+    fertig_utc, jeder andere Wert leert es. → (soll, grund).
+    A3047 (TH200 J2): jeder Wechsel steht als plan_ereignis bogen_status_wechsel {"alt", "neu", "von"} im Verlauf – von ist der
+    Name dessen, dessen Entscheidung den Sollwert bestimmt, sonst „AMW Dienst-Abgleich“."""
+    soll, grund, von = _soll(con, b["id"])
     if soll != b["status"]:
+        name = (kern.entwickler_name(con, b["projekt_id"]) if von == kern.ENTWICKLER else von) or DIENST_AUSLOESER
+        _log(con, b["projekt_id"], von or kern.rechte.AMW, WECHSEL,
+             json.dumps({"alt": b["status"], "neu": soll, "von": name}, ensure_ascii=False), bogen_id=b["id"])
         felder: dict = {"status": soll, "geaendert_utc": db.jetzt()}
         if soll == "aktiv" and not b["baseline_datum"] and b["zieldatum"]:
             felder["baseline_datum"] = b["zieldatum"]       # Baseline einfrieren
@@ -288,6 +303,17 @@ def bogen_soll_setzen(con, pid, bid):
     """A2927: nach einer Entscheidung, die nicht über bogen_status läuft (Abnahme zurücknehmen), den Sollwert schreiben – in der
     Transaktion des Aufrufers. → (soll, grund)."""
     return _soll_setzen(con, bogen_zeile(con, pid, bid))
+
+
+def status_historie(con, bid):
+    """A3047 (TH200 J2): die Status-Wechsel eines Meilensteins, zeitlich sortiert (älteste zuerst) →
+    [{"zeit_utc", "alt", "neu", "von"}] – Grundlage für Liste und Seitenfenster (J3)."""
+    aus = []
+    for zeit, text in con.execute("SELECT zeit_utc, text FROM plan_ereignis WHERE bogen_id = ? AND art = ? ORDER BY zeit_utc, id",
+                                  (bid, WECHSEL)):
+        d = _json(text, {})
+        aus.append({"zeit_utc": zeit, "alt": d.get("alt"), "neu": d.get("neu"), "von": d.get("von")})
+    return aus
 
 
 def _soll_schreiben(con, pid, von, bid):
