@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.255.7 – 15.12.2026 · Paket 3005: web bauen
+- **Verbessert:** Paket 3005: web bauen
+
 ## 1.255.6 – 15.12.2026 · Der automatische Kurztest rechnet im Arbeitsordner statt unt
 - **Behoben:** Der automatische Kurztest rechnet im Arbeitsordner statt unter C:, lange Pfade scheitern nicht mehr.
 
