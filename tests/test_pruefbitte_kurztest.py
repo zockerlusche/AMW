@@ -159,7 +159,7 @@ class Rechnen(Kurztest):
             r = vorpruefung.kurztest_rechnen(self.con, self.a, fix, basis, arbeit, 5)
         self.assertIsNone(r["befund"])
         self.assertEqual(gesehen["kopf"], fix)
-        self.assertEqual(gesehen["befehl"], f"{testlauf.KURZ_BEFEHL} --basis {basis}")
+        self.assertEqual(gesehen["befehl"], f"{testlauf.KURZ_BEFEHL} --basis {basis} --ausgabe {os.path.join(arbeit, 'ausgabe.txt')}")   # A3017
         self.assertEqual(gesehen["extra"], {"AMW_KURZTEST_MIN": "5"})
         self.assertGreater(gesehen["frist"], 5 * 60)
 

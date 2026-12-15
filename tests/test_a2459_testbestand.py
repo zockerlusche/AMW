@@ -38,7 +38,9 @@ class KurzOhneBrowser(unittest.TestCase):
 
 
 class HarteGrenze(LaufGrund):
-    def test_an_der_grenze_endet_er_ohne_fehler_und_nennt_den_rest(self):
+    def test_an_der_grenze_endet_er_und_nennt_den_rest(self):
+        """A3017: test_langsam ist ein geändertes Testmodul (direkt) – offen an der Grenze heißt nicht grün; offene Füller:
+        test_kurztest_zeitgrenze."""
         self.datei("test_schnell.py", GRUEN)
         self.datei("test_langsam.py", LANGSAM)
         self.datei("test_klick.py", KLICK)
@@ -46,12 +48,12 @@ class HarteGrenze(LaufGrund):
         with mock.patch.object(testlauf, "kurz_budget_s", return_value=testlauf.KURZ_RESERVE_S + 6):
             rc, aus = self.lauf(2, kurz_dateien=["tests/test_schnell.py", "tests/test_langsam.py", "tests/test_klick.py"])
         self.assertLess(time.monotonic() - t0, 60, aus)                                  # nicht die 120 s des langsamen Tests
-        self.assertEqual(rc, 0, aus)
+        self.assertEqual(rc, testlauf.RC_OFFEN, aus)
         self.assertIn("1 Browser-Module erst im Nachtlauf", aus)
         self.assertIn("harte Grenze", aus.splitlines()[0])
         self.assertRegex(aus, r"!! Zeitgrenze .* erreicht – 1 Module nicht gelaufen, erst im Nachtlauf: test_langsam")
         self.assertIn("Ran 3 tests", aus)                                                # test_schnell lief ganz
-        self.assertEqual(aus.splitlines()[-1], "OK")
+        self.assertEqual(aus.splitlines()[-1], "FAILED (nicht gelaufen=1)")
         self.assertNotIn("test_klick ", aus)
 
     def test_rote_module_bleiben_rot_wenn_die_wiederholung_nicht_mehr_laeuft(self):
