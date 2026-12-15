@@ -88,7 +88,7 @@ BELEG_ZEICHEN, FEHLT_ZEICHEN = 220, 300       # A2088: angefordert, nie abgeschn
 VORBEHALTE_MAX, VORBEHALT_ZEICHEN = 8, 160
 DATEIEN_IM_ERGEBNIS = 8
 NACHWEIS_ZEICHEN, NACHWEISE_ZEICHEN = 6000, 60000      # A2098: je Dokument, insgesamt – was fehlt, steht da
-VORBEHALT_KURZ = 120           # A3029: so viel eines Vorbehalts steht im Grund der Nacharbeits-Meldung
+VORBEHALT_KURZ = 80            # A3029: so viel eines Vorbehalts steht im Grund der Nacharbeits-Meldung
 
 
 def _kuerzen(text):
