@@ -102,6 +102,29 @@ class Versuche(_nk.Basis):
         self.assertFalse(nachtlauf.faellig(self.con, self.pid, zeit(6, 1)))  # ab 06:00 keiner mehr
 
 
+class UeberlebtNeustart(_nk.Basis):
+    """Lead #49899: der echte Weg – Versuch der Nacht wartet unter dem alten Dienst in der Schlange, der Dienst startet neu, laufdienst
+    bricht den verwaisten Lauf ab, die nächste Runde setzt den Nachtlauf neu an, das Ergebnis landet in klick_nacht."""
+    rechnen = _nk.Neustart.rechnen
+
+    def test_nachtlauf_nach_dienst_neustart_neu_angesetzt_ergebnis_im_ereignis(self):
+        from amw import laufdienst
+        with tempfile.TemporaryDirectory() as nachtbaum:
+            lid = betrieb.lauf_start(self.con, self.pid, "TL", nachtlauf.titel("a" * 40), warten=True, speicher_frei=32.0, braucht_gb=1,
+                                     befehl=["python", "-c", "print(1)"], ordner=nachtbaum, waechter=_ld.TOT, selbst=True, ohne_klon=True)
+            self.ereignis(datum=nachtlauf._nacht(zeit(2, 30)), sha="a" * 40, lauf=None, rc=None)   # erster Versuch, Faden mit dem Dienst weg
+            laufdienst.Laufdienst(self.con, starten=lambda ziel, *args: self.fail("nie vom Dienst gerechnet")).runde()
+        z = self.con.execute("SELECT status, ergebnis FROM lauf WHERE id = ?", (lid,)).fetchone()
+        self.assertEqual(z["status"], "abgebrochen")
+        self.assertNotIn("Arbeitsordner", z["ergebnis"])
+        self.assertTrue(nachtlauf.faellig(self.con, self.pid, zeit(3)))
+        self.rechnen(zeit(3), rc=1, lid=40)
+        e, = nachtlauf._ereignisse(self.con, self.pid)
+        self.assertEqual((e["rc"], e["lauf"]), (1, 40))                        # Ergebnis im Ereignis der Nacht
+        self.assertEqual([v["lauf"] for v in e["vorher"]], [lid])
+        self.assertTrue(nachtlauf.faellig(self.con, self.pid, zeit(3, 30)) is False)
+
+
 zeit = _nk.zeit
 
 
