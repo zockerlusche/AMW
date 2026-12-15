@@ -2,7 +2,7 @@
 und die Anzeige (26-schritt-fein-umsetzung.js).
 
 3: rollend nur der nächste Meilenstein mit Arbeitsgängen in Stufen, Summe, „Umsetzung starten“ und „Überarbeiten lassen“; weitere
-geplante eingeklappt; ohne geplanten Meilenstein leer (TH156 Regel 4); Seitenfenster mit den Feldern aus F3.
+geplante eingeklappt; ohne geplanten Meilenstein der leise Satz „Nichts zu planen.“ (A3040, TH200 F); Seitenfenster mit den Feldern aus F3.
 4: nur laufende Meilensteine mit „x von y“ und ⚠ mit Grund, Arbeitsgänge erst beim Aufklappen (eigener Weg, auch online), keine Knöpfe,
 Zurückgestellte unten mit „Fortsetzen“ (der Weg aller Schritte)."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
@@ -246,6 +246,18 @@ class Seite(Rundgang):
             self.assertIn("0 von 5", zeile)
             self.assertEqual(self.tab.js("document.querySelectorAll('.pjw-pflege button, .pjw-pflege .knopf').length"), 0, g)
             self.assertTrue(self.tab.js("document.documentElement.scrollWidth <= innerWidth"), g)
+
+    def test_ohne_geplanten_meilenstein_der_leise_satz(self):
+        """A3040 (TH200 F): ohne geplanten Meilenstein zeigt Schritt 3 den leisen Satz „Nichts zu planen.“ – sonst nichts."""
+        with db.schreiben(self.con):
+            self.con.execute("UPDATE bogen SET status = 'aktiv' WHERE projekt_id = ? AND status = 'geplant'", (self.pid,))
+        self.assertEqual(sfu.fein(self.con, self.pid), {"meilensteine": []})
+        for g in ("pc", "handy"):
+            self.groesse(g)
+            self.schritt(2, "document.querySelector('.pjw-ast .fu-nichts')")
+            self.assertEqual(self.tab.js("document.querySelector('.pjw-ast .fu-nichts').textContent"), "Nichts zu planen.")
+            self.assertTrue(self.tab.js("document.querySelector('.pjw-ast .fu-nichts').classList.contains('leer')"))   # leise wie „Noch läuft kein Meilenstein.“
+            self.assertFalse(self.tab.js("!!document.querySelector('.fu-liste, .fu-knoepfe')"), g)
 
     def test_handy_nichts_ueber_den_rand(self):                       # aus dem abgelösten A2408-Test
         self.groesse("handy")
