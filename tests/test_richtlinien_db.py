@@ -8,8 +8,9 @@ import os
 import sqlite3
 from contextlib import redirect_stderr, redirect_stdout
 from typing import Any
+from unittest import mock
 
-from amw import cli, db, regelwerk, richtlinien_db as rl
+from amw import buendel, cli, db, regelwerk, richtlinien_db as rl
 from tests.test_projekte import ZweiProjekte
 
 SATZ_1 = "Baue nur, was im Ziel steht – nichts Sichtbares dazu, nichts vom Auftrag weglassen; was du ablöst, entfernst du (KR28)."   # B3092
@@ -230,17 +231,23 @@ class Fassungen(Grund):
 
 
 class Befehl(Grund):
-    """A3041 (B3092): „amw richtlinie aendern <Kennung> --text …“ – Lead oder Mensch, neue Fassung über richtlinien_db.aendern; damit setzt
-    der Lead AP1 im Bestand, ohne die Seite des Menschen zu bedienen."""
+    """A3041 (B3092): „amw richtlinie aendern <Kennung> --text …“ – neue Fassung über richtlinien_db.aendern; damit setzt der Lead AP1 im
+    Bestand, ohne die Seite des Menschen zu bedienen. KR… ändert der Lead des Projekts (oder der Mensch); Grundregeln und Auftragssätze
+    (G…, AP… – ohne Projekt, für alle) nur der Mensch oder der Lead des Projekts, in dem die AMW gebaut wird (P2200). Hier spielt
+    „Webshop“ das Projekt AMW."""
 
     def setUp(self):
         super().setUp()
         rl.importieren(self.con, self.a)
+        rl.importieren(self.con, self.b)
+        p = mock.patch.object(buendel, "ist_amw", side_effect=lambda con, pid: pid == self.a)
+        p.start()
+        self.addCleanup(p.stop)
 
-    def cli(self, *args):
+    def cli(self, *args, projekt="Webshop"):
         aus, fehler = io.StringIO(), io.StringIO()
         with redirect_stdout(aus), redirect_stderr(fehler):
-            rc = cli.main([*args, "--projekt", "Webshop"])
+            rc = cli.main([*args, "--projekt", projekt])
         return rc, aus.getvalue() + fehler.getvalue()
 
     def test_auftragssatz_ap1_neu(self):
@@ -265,6 +272,23 @@ class Befehl(Grund):
         self.assertNotEqual(rc, 0)
         self.assertIn("Lead", aus)
         self.assertEqual(self.lies("AP1")["fassung"], 1)
+
+    def test_lead_eines_anderen_projekts_nur_seine_kr(self):
+        for kennung in ("AP1", "G14"):                                      # gelten für alle – nicht der Lead von „Spiel“
+            rc, aus = self.cli("richtlinie", "aendern", kennung, "--text", "Vom Spiel.", "--von", "TL", projekt="Spiel")
+            self.assertNotEqual(rc, 0, kennung)
+            self.assertIn("Mensch", aus)
+            self.assertEqual(self.lies(kennung)["fassung"], 1, kennung)
+        rc, aus = self.cli("richtlinie", "aendern", "KR1", "--text", "Spiel: neu.", "--von", "TL", projekt="Spiel")
+        self.assertEqual(rc, 0, aus)
+        self.assertEqual(self.lies("KR1", self.b)["text"], "Spiel: neu.")
+        self.assertEqual(self.lies("KR1", self.a)["fassung"], 1)           # das andere Projekt bleibt, wie es ist
+
+    def test_mensch_darf_alles(self):
+        with mock.patch.object(cli, "_aus_agenten_sitzung", return_value=False):        # der Mensch im eigenen Terminal
+            rc, aus = self.cli("richtlinie", "aendern", "G14", "--text", "Vom Menschen.", "--von", "Entwickler", projekt="Spiel")
+        self.assertEqual(rc, 0, aus)
+        self.assertEqual(self.lies("G14")["text"], "Vom Menschen.")
 
     def test_unbekannt_und_unveraendert(self):
         rc, aus = self.cli("richtlinie", "aendern", "AP9", "--text", "x.", "--von", "TL")
