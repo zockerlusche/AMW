@@ -369,6 +369,32 @@ class Seite(Rundgang):
                                                tun=f"{grob}.click(); pwOeffne({{art: 'sgthema', id: {tid}}}); true",
                                                danach=f"{FENSTER} && [...{FENSTER}.querySelectorAll('button')].some(b => b.textContent.trim() === 'Nein')",
                                                g=g, t=th), [], f"Fenster {g} {th}")
+                self.groesse(g)                                                             # A3005 (TL P2132): nach „Nein“ Karte weg, Meldung da
+                self.oeffnen("projektweg", grob)
+                self.thema(th)
+                self.tab.js(f"{grob}.click(); true")
+                self.warten(zeile)
+                self.tab.js(f"{zeile}.click(); true")
+                self.warten(f"!{zeile} && [...document.querySelectorAll('.toast')].some(x => x.textContent.includes('abgelehnt'))")
+                self.assertEqual(self.pruefen("a3005-nein-danach", g, th), [], f"danach {g} {th}")
+                self.con.execute("DELETE FROM plan_ereignis WHERE projekt_id = ? AND art = 'thema_aenderung_wahl'", (self.pid,))
+                self.con.commit()                                                           # Änderung wieder offen für das nächste Bild
+
+    def test_knoepfe_mit_abstand(self):
+        """A3005 (TL P2132): „Übernehmen“ und „Nein“ kleben nicht aneinander – Abstand wie bei den Knöpfen im Kopf (8 px), PC und Handy."""
+        tid, _ = self.geaendert()
+        zeile = f"document.querySelector('.sg-thema.geaendert[data-th=\"{tid}\"]')"
+        grob = "document.querySelector('.pjw-kachel[data-schritt=grob]')"
+        for g in ("pc", "handy"):
+            self.groesse(g)
+            self.oeffnen("projektweg", grob)
+            self.tab.js(f"{grob}.click(); true")
+            self.warten(f"{zeile} && {zeile}.querySelector('.sg-nein')")
+            ue, nein = self.tab.js(f"['.sg-uebernehmen', '.sg-nein'].map(s => (r => [r.left, r.right, r.top])({zeile}.querySelector(s).getBoundingClientRect()))")
+            if abs(ue[2] - nein[2]) < 1:                                                    # nebeneinander
+                self.assertGreaterEqual(nein[0] - ue[1], 8, g)
+            else:                                                                           # umgebrochen: nicht übereinander geschoben
+                self.assertGreater(nein[2], ue[2], g)
 
     def test_rundgang(self):
         for g in ("pc", "handy"):
