@@ -467,113 +467,6 @@ function pwZurueck(d, s) {
   return el("details", { class: "pjw-wartet pjw-zurueckgestellt", "data-schritt": s, open: auf ? true : null }, el("summary", {}, t("pjw_zurueck_titel", { n: liste.length })),
     ...liste.map(zeile));
 }
-/* A2088: Vorbehalte und Gründe {art, n} bzw. {art: "pruefer", text} in Worten – auch für Planung › Meilensteine */
-const pwVorbehalt = v => v.art === "pruefer" ? v.text : t("pjw_vb_" + v.art + (v.n === 1 ? "1" : ""), { n: v.n, z: v.zweig || "main" });
-/* A2894 (Marcel 12.12.: M27 per Fehlklick abgenommen): vor dem Abnehmen eine Rückfrage – Titel, was danach geschieht, Abnehmen / Abbrechen */
-const pwAbnahmeDanach = x => t(x.veroeffentlichen ? "pjw_abnehmen_danach_ver" : "pjw_abnehmen_danach");
-const pwAbnehmenFrage = (x, tun) => async () => { if (await rueckfrage(t("pjw_abnehmen_frage", { m: pwM(x), x: x.titel }) + "\n" + pwAbnahmeDanach(x), { ja: t("pjw_abnehmen") })) tun(); };
-const pwTrotzdem = (x, liste, tun) => async () => { if (await rueckfrage(t("pjw_trotzdem_frage_m", { m: pwM(x), x: x.titel }) + "\n" + pwAbnahmeDanach(x) + "\n\n" + liste.map(v => "– " + v).join("\n"), { ja: t("pjw_abnehmen") })) tun(); };   /* A2146 */
-/* A2088 (Lead #32824): was beim Abnehmen dagegen spricht – auf Projektweg und Planung gleich. null: gerade geht es nicht. */
-const pwDagegen = (lage, zaehlt, vorbehalte, alt) => ["laeuft", "bericht", "auslieferung"].includes(lage) ? null
-  : [...(zaehlt ? [t("pjw_l_" + lage)] : []), ...(alt ? [t("pjw_a_alt_" + alt)] : []), ...(vorbehalte || []).map(pwVorbehalt)];
-function pwUrteil(x, name, p, text) {
-  /* A2721 (TH179 F6 Punkt 8, TH156 Regel 1): an der Karte nur das Wort – „TH… erfüllt“ – und beim nicht prüfbaren der Grund in Klartext;
-     Beleg-Satz des Prüfers, Commits und Dateien stehen im Abschlussbericht. Nur der Text zu „Fertig, wenn“ bleibt auf Klick. */
-  const z = x.zustand || (x.erfuellt ? "erfuellt" : "nicht_erfuellt");
-  const grund = z === "nicht_pruefbar" ? (x.gruende || []).map(pwVorbehalt).join(" · ") : "";
-  const kopf = [el("b", {}, t("pjw_z_" + z, { x: name })), grund ? " – " + grund : null];
-  if (!text) return el("span", {}, kopf);
-  return el("details", { class: "pjw-beleg" }, el("summary", {}, kopf), el("div", { class: "pjw-beleg-paket pjw-zielsatz" }, text));
-}
-function pwAbschlussKarte(x, einzig, haupt) {
-  /* A2082 (B2938): x.lage kommt vom Server (abschlusslage.lage). Dran ist der Mensch nur, wenn x.bei_dir – sonst steht neutral da,
-     was fehlt und dass der Lead es klärt; die Knöpfe bleiben, als normale Knöpfe. */
-  /* A2064: Abnehmen nur mit Prüfliste – Gesamttest ✓ (oder keiner eingestellt), jedes Thema erfüllt, Prüfer ohne Fehler,
-     Abschlussbericht da. Sonst steht da, was noch fehlt; Nacharbeit geht immer. */
-  const p = x.pruefung, test = (p && p.test) || {};
-  const zeile = (ok, text) => el("div", {}, el("span", { class: ok === null ? "leise" : ok ? "pjw-ok" : x.bei_dir ? "pjw-nein" : "leise" }, ok === null ? "–" : ok ? "✓" : "○"), el("span", {}, text));   /* A2082: Farbe nur, wenn der Mensch dran ist (TH156 Regel 4) */
-  const testOk = !!p && (!test.befehl || test.rc === 0), abnehmbar = x.lage === "abnehmbar";
-  const karte = el("div", { class: "pjw-karte pjw-ab-karte", "data-bogen": x.bogen, "data-lage": x.lage },
-    el("div", { class: "pjw-kopf" }, el("h3", {}, `${pwM(x)} ${x.titel}`), x.bei_dir ? pwStatus(t("pjw_wartet_dich"), "dran") : pwStatus(pwLage(x), "umbruch")));
-  const ja = x.bei_dir ? zeile(false, t("pjw_dein_ja")) : null;
-  if (!p) karte.append(el("div", { class: "pjw-pruefung" }, zeile(false, x.pruefung_laeuft ? t("pjw_a_laeuft") : t("pjw_a_ohne")), ja));
-  else {
-    karte.append(el("div", { class: "pjw-pruefung" },
-      p.vorbehalte.some(v => v.art === "kein_gesamttest") ? null : zeile(test.befehl ? testOk : null, !test.befehl ? t("pjw_test_kein") : test.rc === 0 ? pwN("pjw_test_gruen", x.pakete, { l: test.lauf }) : t("pjw_test_rot", { l: test.lauf })),
-      ...p.themen.map(th => zeile(th.erfuellt, pwUrteil(th, th.thema, p))),
-      p.ziel ? zeile(p.ziel.erfuellt, pwUrteil(p.ziel, t(p.zielsatz?.[0] === "ziel" ? "pjw_ziel" : "pjw_ziel_fertig"), p, p.zielsatz?.[1])) : null,   /* A2098: „fertig, wenn“ wie ein Thema, sein Text auf Klick */
-      p.fehler ? zeile(false, t("pjw_a_pruefer_fehler_z", { x: p.gruende.map(g => t("pjw_ax_" + g.art, g.x)).join(" · ") })) : null, ja));
-  }
-  /* A2709 (B3041 Punkt 2): ist der Mensch nicht dran, steht nur eine Zeile Klartext „wartet auf … – für dich nichts zu tun“; Vorführung,
-     Vorbehalte, Hinweis und Knöpfe liegen hinter „Trotzdem selbst entscheiden ›“ – verboten wird nichts, aber nichts sieht nach Handeln aus */
-  const mehr = [];
-  if (p && p.vorfuehrung.length) mehr.push(el("div", { class: "pjw-wie" }, el("span", { class: "pjw-lbl" }, t("pjw_vorfuehrung")), el("ol", {}, p.vorfuehrung.map(s => el("li", {}, s)))));
-  if (x.bericht) karte.append(el("div", { class: "pjw-werte" }, el("a", { href: "#", onclick: e => { e.preventDefault(); dokumentDialog(x.bericht); } }, t("pjw_bericht"))));
-  /* A2088: Vorbehalte über dem Knopf; gibt es welche, heißt er „Trotz Vorbehalt abnehmen“ und fragt nach. Verboten wird es nicht. */
-  const vorbehalte = p ? p.vorbehalte.map(pwVorbehalt) : [], unpruefbar = x.lage === "nicht_pruefbar";
-  if (p && p.alt) mehr.push(el("div", { class: "leise pjw-a-alt" }, t("pjw_a_alt_" + p.alt)));
-  if (vorbehalte.length) mehr.push(el("div", { class: "pjw-vorbehalte" + (x.bei_dir ? "" : " ruhig") }, el("div", { class: "pjw-lbl" }, t("pjw_vorbehalte")), el("ul", {}, vorbehalte.map(v => el("li", {}, v)))));
-  const fertig = () => { if (x.bei_dir || abnehmbar) karte.append(...mehr);
-    else { karte.append(el("div", { class: "pjw-a-lage pjw-a-wartet" }, t("pjw_lw_" + x.lage, { x: x.lage === "haengt" ? pwHaengt(x) : pwPaketListe(x) })));
-      if (mehr.length) karte.append(el("details", { class: "pjw-wartet pjw-selbst" }, el("summary", {}, t("pjw_selbst")), ...mehr)); }
-    return karte; };
-  if (!darfFreigeben()) { if (x.bei_dir && x.bereit && !x.frei) mehr.push(nurAdminOnline("div")); return fertig(); }   /* A2224: statt des Knopfs */
-  const abnehmen = () => pwTun("/api/meilenstein/freigeben", { bogen: x.bogen, art: "abschluss" }, t("pjw_ok_abgenommen"));
-  const fragen = pwDagegen(x.lage, x.lage_zaehlt, p?.vorbehalte, p?.alt) || [];
-  /* Die Handlung dieser Karte: abnehmen (Prüfliste vollständig) – oder die Prüfung nachholen (A2064, TL #32217: Meilensteine,
-     die vor A2029 bereit wurden, bekommen sie nie von selbst). Hauptknopf nur auf der ersten Karte (eine Hauptaktion je Ansicht). */
-  const handlung = abnehmbar && !fragen.length ? pwKnopf(t("pjw_abnehmen_m"), pwAbnehmenFrage(x, abnehmen), true)   /* A2683, A2894 */
-    : abnehmbar ? pwKnopf(t("pjw_trotzdem"), pwTrotzdem(x, fragen, abnehmen), true)   /* abnehmbar heißt: du bist dran (abschlusslage.bei_mensch) */
-    : !API && (!p || p.fehler) && !x.pruefung_laeuft && x.lage !== "auslieferung" ? pwKnopf(   /* A2224: die Prüfung nachholen bleibt am PC */t(p ? "pjw_a_erneut" : "pjw_a_starten"),       // A2072: nach einem Fehler erneut
-        () => pwTun("/api/projektweg/pruefung-starten", { bogen: x.bogen }, t("pjw_ok_pruefung")), haupt && x.bei_dir) : null;
-  const lage = abnehmbar || !x.bei_dir ? "" : (!p ? (API && !x.pruefung_laeuft ? t("pjw_a_ohne_lang_online") : "")   /* A2224: die Prüfung startet nur am PC; A2573: am PC sagt es der Knopf */
-    : x.lage === "grenze" ? t("pjw_ll_grenze")                                                      /* A2681: vorgemerkt, die AMW startet sie selbst neu */
-    : p.fehler ? "" : x.lage === "nicht_erfuellt" ? t("pjw_a_nicht_erfuellt") : unpruefbar ? t("pjw_ll_nicht_pruefbar_du") : t("pjw_bericht_kommt"));
-  if (lage) mehr.unshift(el("div", { class: "leise pjw-a-lage" }, lage));   /* A2573: bei einem Prüfungsfehler kein Satz – Zeile und Knöpfe sagen es */
-  const trotzdem = !abnehmbar && x.lage_zaehlt && fragen.length && x.bericht ? pwKnopf(t("pjw_trotzdem"), pwTrotzdem(x, fragen, abnehmen), true) : null;   /* verboten ist es nicht; A2709: ohne dich hinter „Trotzdem selbst entscheiden ›“ (B3037: Entscheidung gefüllt) */
-  einzig = einzig && x.bei_dir && !(abnehmbar && (fragen.length || !test.befehl));   /* A2088: Vorbehalt und „kein Gesamttest“ stehen über dem Knopf */                                       /* oben steht nur, was der Mensch tun soll */
-  if (handlung && einzig) pwHaupt = handlung;
-  const id = "pjw-hw-" + x.bogen;
-  mehr.push(pwHinweisFeld(t("pjw_nacharbeit_ph"), id),
-    pwHandlungen(handlung && !einzig ? handlung : null, pwKnopf(t("pjw_nacharbeit"), () => { const h = pwHinweisText(id); if (!h) { toast(t("pjw_text_fehlt"), true); return; }
-      pwTun("/api/meilenstein/nacharbeit", { bogen: x.bogen, hinweis: h }, t("pjw_ok_nacharbeit")); }), trotzdem));
-  return fertig();
-}
-function pwAbschluss(d) {
-  return pwAbschlussListe(d);                     /* A2679: das Abschluss-Ja ist die Freigabe – kein zweiter Knopf „Abnehmen“ mehr */
-}
-/* A2679: nach dem Abschluss-Ja eine Zeile als Wert – „veröffentlicht 1.2xx“ (oder dass es gleich geschieht bzw. nicht ging) */
-function pwVeroeffentlicht(x) {
-  const v = x && x.veroeffentlicht;
-  if (!v || v.ohne_ziel) return null;
-  return el("div", { class: "leise pjw-a-veroeffentlicht", "data-bogen": x.bogen },
-    v.version ? t("pjw_veroeffentlicht", { v: v.version }) : v.fehler ? t("pjw_veroeffentlicht_fehler") : t("pjw_veroeffentlicht_gleich"));
-}
-function pwAbschlussListe(d) {
-  /* A2064 (Marcel 24.11.): alle Meilensteine, die auf die Abnahme warten, als Liste – nicht nur einer. */
-  const a = d.abschluss;
-  const warten = a.filter(x => x.bereit && !x.frei).sort((x, y) => (y.bei_dir - x.bei_dir) || (y.bogen - x.bogen));   /* A2082: zuerst, was der Mensch tun kann */
-  const laufend = (d.laufende || []).filter(x => x.ruht).map(x => el("div", { class: "leise pjw-a-laufend", "data-bogen": x.bogen }, t("pjw_a_laufend_z", { m: pwM(x), x: x.titel })));
-  const ab = pwAbgenommen(d);                                                /* A2894 */
-  if (!warten.length) {
-    const z = a.filter(x => x.frei).at(-1);
-    if (z) return [el("div", { class: "leise pjw-a-zuletzt" }, t("pjw_a_keiner_z", { m: pwM(z), x: z.titel })), pwVeroeffentlicht(z), ...laufend, ab].filter(Boolean);   /* Inhalt, nicht „leer“: sonst zeigte der offene Schritt nur „So läuft …“ */
-    return [...laufend, ab].filter(Boolean);                                 /* A2573: Leeres bleibt leer */
-  }
-  return [...warten.map((x, i) => pwAbschlussKarte(x, warten.length === 1, i === 0)), ...laufend, ab].filter(Boolean);
-}
-/* A2894: die abgenommenen (fertigen) Meilensteine, zugeklappt; je Zeile „Abnahme zurücknehmen“ – nur der Mensch am PC, mit Grund.
-   Der Meilenstein läuft danach wieder; eine schon erfolgte Veröffentlichung bleibt (steht in der Rückfrage). */
-function pwAbgenommen(d) {
-  const fertig = (d.grob?.alle || []).filter(m => m.status === "fertig");
-  if (!fertig.length) return null;
-  const zurueck = m => API ? null : el("button", { type: "button", class: "klein-knopf pjw-zuruecknehmen", onclick: async e => { e.stopPropagation();
-    const grund = await rueckfrage(t("pjw_zuruecknehmen_frage", { m: pwM(m), x: m.titel }), { ja: t("pjw_zuruecknehmen"), eingabe: t("pjw_zuruecknehmen_ph") });
-    if (grund) pwTun("/api/projektweg/abnahme-zuruecknehmen", { bogen: m.bogen, grund }, t("pjw_ok_zurueckgenommen")); } }, t("pjw_zuruecknehmen"));
-  return el("details", { class: "pjw-abgenommen" }, el("summary", {}, pwN("pjw_abgenommen_liste", fertig.length)),
-    pwListe(fertig.map(m => ({ nr: pwM(m), titel: API ? m.titel : [m.titel, el("div", { class: "pjw-ab-zurueck" }, zurueck(m))],   /* unter dem Titel: am Handy kein abgeschnittener Knopf */
-      attr: { "data-bogen": m.bogen } }))));
-}
 function pwAuftragMehr(p) {
   /* A2075: der Anfang steht da, „mehr“ holt den ganzen Auftrag (wie der Aufgaben-Dialog, auch online für offene Pakete). */
   const text = el("span", { class: "pjw-auftrag" }, p.auftrag + " … ");
@@ -582,7 +475,7 @@ function pwAuftragMehr(p) {
     catch (e) { toast(t("fehler", { x: e.message }), true); } } }, t("pjw_mehr")));
   return text;
 }
-function pwOeffne(was) { zustand.pwFenster = was; pwFensterZeichnen(); pwZeileWahl(was?.art === "thema" ? was.id : null); sgZeileWahl(was); fuZeileWahl(was); }   /* A2935, A2936, A2941 */
+function pwOeffne(was) { zustand.pwFenster = was; pwFensterZeichnen(); pwZeileWahl(was?.art === "thema" ? was.id : null); sgZeileWahl(was); fuZeileWahl(was); saZeileWahl(was); }   /* A2935, A2936, A2941, A2942 */
 /* Grund ohne Freigeben-Knopf in einem Satz – Themen-Seite und Projektweg (A2345) zeigen dieselben Texte */
 /* A2351 (W2527): Status eines Themas als Wort – „wartet auf Ja: Lead“ nennt, wessen Ja vor dem Menschen fehlt (kein Knopf bis dahin) */
 function thStatus(z) {
@@ -611,6 +504,7 @@ function pwFensterBauen() {
   if (w.art === "ms") return pwGrobFenster(d, w);               /* A2936: Meilenstein des Grob-Vorschlags (25-schritt-grob.js) */
   if (w.art === "sgthema") return pwGrobThemaFenster(d, w);     /* A2936: Thema im Schritt 2 */
   if (w.art === "fuag") return pwArbeitsgangFenster(d, w);      /* A2941: Arbeitsgang in Schritt 3 und 4 (26-schritt-fein-umsetzung.js) */
+  if (w.art === "sa") return pwAbnahmeFenster(d, w);            /* A2942: Meilenstein in Schritt 5 (27-schritt-abnahme.js) */
   if (w.art === "paket") {
     const ms = d.fein.meilensteine.find(y => y.pakete.some(p => p.id === w.id)), p = ms?.pakete.find(y => y.id === w.id);
     if (!p) return;
@@ -691,7 +585,9 @@ function pwNachsehen(d) {
    untereinander, aufklappbar, der wartende offen, mehrere zugleich; keine Leiste, keine Reiter darüber oder in den Schritten.
    Was früher Reiter oder Menü war (Verlauf, Leitbild, Risiken, Versionshinweise, Zeitplan, Reihenfolge, Gesamtplan, Meilensteine),
    steht ganz hinten und öffnet im Seitenfenster. */
-const PW_HINTEN = ["verlauf", "leitbild", "risiken", "check", "protokoll", "releases", "zeitplan", "reihenfolge", "gesamtplan"];   /* A2731: Plan-Check und Protokoll */   /* B30: „Meilensteine“ war doppelt zum Grobplan */
+/* A2942 (TH200 K4): die Chip-Reihe unten ist weg – diese Seitenfenster öffnen nur noch über ihre Adressen (pwAdresse, planUmleiten);
+   das Leitbild steht unter Einstellungen › Projekt. */
+const PW_HINTEN = ["verlauf", "risiken", "check", "protokoll", "releases", "zeitplan", "reihenfolge", "gesamtplan"];   /* A2731: Plan-Check und Protokoll */   /* B30: „Meilensteine“ war doppelt zum Grobplan */
 function pwEintrag(e) {
   const heute = new Date().toDateString();
   const wann = z => { const x = new Date(z); return x.toLocaleString(gebiet(), x.toDateString() === heute ? { hour: "2-digit", minute: "2-digit" } : { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); };
@@ -702,8 +598,8 @@ function pwEintrag(e) {
 async function pwHintenLaden(was, d) {
   if (was === "verlauf") { const x = d.verlauf.slice(-200).reverse(); return x.length ? el("div", { class: "pjw-liste pjw-verlauf-liste" }, x.map(pwEintrag)) : null; }
   if (was === "releases") { const v = await abrufen("/api/versionshinweise"); return vhInhalt(v, !!zustand.vhAufgaben); }
-  if (["leitbild", "risiken", "check", "protokoll"].includes(was)) { const p = await abrufen("/api/planung");   /* A2731: Plan-Check und Protokoll wie Leitbild/Risiken */
-    return was === "leitbild" ? leitbildAnsicht(p.leitbild) : was === "risiken" ? risikoAnsicht(p) : was === "check" ? checkAnsicht(p) : protokollAnsicht(p); }
+  if (["risiken", "check", "protokoll"].includes(was)) { const p = await abrufen("/api/planung");   /* A2731: Plan-Check und Protokoll wie Risiken */
+    return was === "risiken" ? risikoAnsicht(p) : was === "check" ? checkAnsicht(p) : protokollAnsicht(p); }
   if (was === "gesamtplan") return pwGesamtplan(d);
   const z = await pwZeitplanDaten();
   return was === "reihenfolge" ? pwReihenfolge(d, z) : pwZeitplan(d, z);
@@ -741,13 +637,11 @@ async function sichtProjektweg() {
     pwKopfZusatz || el("span", { class: "pjw-wert leise" }, pwWert(d, gew) + pwZurueckZahl(d, s.schritt)), pwHaupt);
   const alles = [kopf, ...pwLaufZeilen(d, s.schritt), ...inhalt, pwZurueck(d, s.schritt)].filter(Boolean);   /* A2731: leise Gruppe am Ende */
   const ast = el("section", { class: "pjw-ast auf", "data-schritt": s.schritt }, el("div", { class: "pjw-ast-inhalt pjw-ansicht" }, ...alles));
-  const hinten = el("div", { class: "pjw-hinten" }, PW_HINTEN.map(w => el("button", { class: "pjw-chip", type: "button", "data-was": w,
-    onclick: () => pwOeffne({ art: "hinten", was: w }) }, t("pjw_h_" + w))));
   const suche = el("form", { class: "pjw-suche", onsubmit: e => { e.preventDefault(); pwSuchen(d, e.target.elements.a.value); } },   /* A2513 (5) */
     el("input", { name: "a", type: "search", inputmode: "numeric", placeholder: t("pjw_suche_ph"), "aria-label": t("pjw_suche_ph"),
       value: zustand.pwGesucht ? kennung("A", zustand.pwGesucht) : "" }),
     el("button", { class: "knopf still", type: "submit" }, t("pjw_suche_los")));
-  m.append(el("div", { class: "pjw-seite pjw-baum-seite" }, kacheln, el("div", { class: "pjw-baum" }, suche, ast, hinten)));
+  m.append(el("div", { class: "pjw-seite pjw-baum-seite" }, kacheln, el("div", { class: "pjw-baum" }, suche, ast)));
   pwUeberZeichnen(d);
   pwFensterZeichnen();
   pwNachsehen(d);

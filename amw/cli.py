@@ -1356,6 +1356,17 @@ def cmd_empfehlen(a, con):
     print(empfehlungen.setzen(con, _projekt(con, a), _von(a), a.bezug, a.text, a.folge))
 
 
+def cmd_abnahme(a, con):
+    """A2942 (TH200 H10/H11): eine Ablehnung bei der Abnahme einordnen – abnahme_ruecksprung.einordnen. Zurückrollen (ganz_weg)
+    entscheidet nur der Mensch, im eigenen Terminal oder am Knopf in der Workbench."""
+    from . import abnahme_ruecksprung
+    if a.art == "ganz_weg" and not rechte.mensch_im_terminal(_von(a), KANAL.get()):
+        raise kern.AmwFehler("Zurückrollen entscheidet nur der Mensch – im eigenen Terminal (--von Entwickler) oder am Knopf"
+                             " „Zurückrollen …“ in der Workbench am PC")
+    aid = int(str(a.aufgabe).upper().removeprefix("A")) if a.aufgabe else None
+    print(abnahme_ruecksprung.einordnen(con, _projekt(con, a), _von(a), a.bogen, a.art, a.grund, aid=aid, thema=a.thema))
+
+
 def cmd_bogen(a, con):
     from . import meilensteine, planung, verknuepfung
     pid = _projekt(con, a)
@@ -4824,6 +4835,18 @@ def parser():
     x.add_argument("--text", required=True, help="die Empfehlung in wenigen Worten (freigeben, liegen lassen bis …); leer = zurücknehmen")
     x.add_argument("--folge", help="was daraus folgt; ohne: bei Meilensteinen Pakete und Tage aus Plan und Prognose")
     x.set_defaults(f=cmd_empfehlen)
+
+    x = s.add_parser("abnahme", help="Lead/Co: Ablehnung bei der Abnahme einordnen (TH200 H10/H11) – einordnen M<nr> --art fehler"
+                                     " --aufgabe A<nr> (→ 3 Feinplanung, Nachtrag im selben Meilenstein) | --art anders_gewollt [--thema TH<nr>]"
+                                     " (→ 1 Konzept, neue Fassung) | --art falsch_geschnitten (→ 2 Grobplanung) | --art ganz_weg (Zurückrollen,"
+                                     " nur der Mensch); immer --grund")
+    x.add_argument("aktion", choices=["einordnen"])
+    x.add_argument("bogen", type=meilensteine.typ, help="M<nr> = Projektnummer des Meilensteins")
+    x.add_argument("--art", required=True, choices=["fehler", "anders_gewollt", "falsch_geschnitten", "ganz_weg"])
+    x.add_argument("--grund", required=True, help="was der Mensch nicht passend fand, in seinen Worten (Pflicht)")
+    x.add_argument("--aufgabe", help="fehler: das Paket des Punkts, z. B. A123 (Pflicht)")
+    x.add_argument("--thema", help="anders_gewollt: TH<nr>, wenn der Meilenstein mehrere Themen hat")
+    x.set_defaults(f=cmd_abnahme)
 
     x = s.add_parser("spec", help="Spezifikation je Meilenstein: zeigen N [teil] | schreiben N teil --text/--datei | vorlegen N teil |"
                                   " frei N teil | zurueck N teil --kommentar  (teil: anforderungen | entwurf | schritte)")

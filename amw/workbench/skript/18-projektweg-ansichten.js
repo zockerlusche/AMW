@@ -1,12 +1,7 @@
-/* A2011 (Kleinprobe A2007, D1481 v4, TH156): Unteransichten im Projektweg – Schritt 3 · Feinplanung „Feinplan · Gesamtplan“,
-   Schritt 4 · Umsetzung „Pakete · Reihenfolge · Zeitplan“. „Feinplan“ und „Pakete“ sind die bisherigen Ansichten (pwFein,
-   pwUmsetzung). Reihenfolge und Zeitplan rechnet /api/zeitplan (A2045), der Gesamtplan nimmt die Meilensteine des Projektwegs und
-   die Prognose je Meilenstein aus /api/leitstand. Beides wird erst beim Öffnen des Reiters geholt. */
-/* A2084 (Lead #34302): Grob- und Feinplan der früheren Planungsseite (pmAnsicht, mit allen ihren Handlungen) als Reiter in Schritt 2
-   und 3 – „Meilensteine“ und „Pakete“; nur ein anderer Ort, keine neue Logik */
-const PW_REITER = { 1: ["grob", "meilensteine"], 2: ["feinplan", "pmpakete", "gesamtplan"], 3: ["pakete", "reihenfolge", "zeitplan"] };
-const PW_REIHE_ERST = 14;
-const PW_UNTER_ZULETZT = {};                                              /* Reiter → zuletzt gezeigter Inhalt (Knoten, beim Neuzeichnen umgehängt) */
+/* A2011 (Kleinprobe A2007, D1481 v4, TH156): Reihenfolge, Zeitplan und Gesamtplan des Projektwegs – seit A2408 im Seitenfenster
+   (pwHintenLaden), seit A2942 (TH200 K4: keine Reiter, keine Chips unten) nur noch über ihre Adressen. Reihenfolge und Zeitplan rechnet
+   /api/zeitplan (A2045), der Gesamtplan nimmt die Meilensteine des Projektwegs und die Prognose je Meilenstein aus /api/leitstand. */
+const PW_REIHE_ERST = 14;                                                 /* so viele Pakete „als Nächstes“, der Rest hinter „n weitere“ */
 /* A2011 (Lead #34150): eigene Adressen der drei Ansichten – Schritt (Index wie PW_SCHRITTE) und Reiter */
 const PW_ADRESSEN = { reihenfolge: [3, "reihenfolge"], zeitplan: [3, "zeitplan"], gesamtplan: [2, "gesamtplan"],
   meilensteine: [1, "meilensteine"], pakete: [2, "pmpakete"] };   /* A2084: Grob- und Feinplan der früheren Planung */
@@ -15,30 +10,6 @@ function pwAdresse(sicht) {
   zustand.pwSicht = schritt; zustand.pwFenster = PW_HINTEN.includes(wahl) ? { art: "hinten", was: wahl } : null;   /* B30: Meilensteine/Pakete = der Schritt selbst */
   pwStand = null;
   return zeige("projektweg");
-}                         /* so viele Pakete „als Nächstes“, der Rest hinter „n weitere“ */
-function pwReiterWahl(v) {
-  const r = PW_REITER[v];
-  if (!r) return null;
-  const w = (zustand.pwReiter || {})[v];
-  return r.includes(w) ? w : r[0];
-}
-function pwMitReitern(v, d) {
-  const alt = [pwKonzept, pwGrob, pwFein, pwUmsetzung, pwAbschluss][v];
-  const r = PW_REITER[v];
-  if (!r) return alt(d);
-  const wahl = pwReiterWahl(v);
-  const reiter = el("div", { class: "pjw-seg", role: "tablist" }, r.map(k => el("button", { type: "button", role: "tab", "data-reiter": k,
-    class: k === wahl ? "an" : "", "aria-selected": k === wahl ? "true" : "false",
-    onclick: () => { zustand.pwReiter = { ...(zustand.pwReiter || {}), [v]: k }; pwStand = null; zeige("projektweg", true); } }, t("pjw_t_" + k))));
-  if (wahl === r[0]) return [reiter, ...alt(d)];
-  /* A2084: beim Neuzeichnen (Takt) bleibt der letzte Inhalt des Reiters stehen, bis der neue da ist – kein Aufblitzen von „lädt“ */
-  const platz = el("div", { class: "pjw-unter", "data-ansicht": wahl }, ...(PW_UNTER_ZULETZT[wahl] || [el("div", { class: "sehrleise" }, t("pjw_laedt"))]));
-  /* abrufen statt holen: holen kehrt nach einem Seitenwechsel nie zurück – zeichnet die Seite neu, bliebe der Reiter bei „lädt“ */
-  (wahl === "meilensteine" || wahl === "pmpakete" ? abrufen("/api/planung").then(p => pmAnsicht(p.planansicht, wahl === "meilensteine" ? "grob" : "plan"))
-    : wahl === "gesamtplan" ? pwGesamtplan(d) : pwZeitplanDaten().then(z => wahl === "reihenfolge" ? pwReihenfolge(d, z) : pwZeitplan(d, z)))
-    .then(x => { const neu = [].concat(x); PW_UNTER_ZULETZT[wahl] = neu; platz.replaceChildren(...neu); })
-    .catch(e => platz.replaceChildren(el("div", { class: "leer" }, t("fehler", { x: e.message || e }))));
-  return [reiter, platz];
 }
 async function pwZeitplanDaten() { return holen("/api/zeitplan"); }
 /* Pakete aller Meilensteine des Projektwegs: Nummer → {status, bogen-Nr} – für M… und „blockiert“ */

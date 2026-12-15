@@ -1,10 +1,5 @@
-/* A2011 (Kleinprobe D1481 v4): Reiter und Unteransichten im Projektweg – Reihenfolge, Zeitplan, Gesamtplan. Ruhig; Bernstein nur bei
+/* A2011 (Kleinprobe D1481 v4): Unteransichten im Projektweg (seit A2942 nur im Seitenfenster) – Reihenfolge, Zeitplan, Gesamtplan. Ruhig; Bernstein nur bei
    Handlungsbedarf (blockiert, wartet auf dich). */
-.pjw-seg { display: inline-flex; flex-wrap: wrap; max-width: 100%; border: 1px solid var(--linie); border-radius: 8px; overflow: hidden; margin: 4px 0 14px auto; align-self: flex-end; }
-.pjw-seg button { background: var(--flaeche); color: var(--leise); border: 0; border-left: 1px solid var(--linie); padding: 8px 16px; font: 500 13.5px var(--titel); cursor: pointer; min-height: 38px; flex: 1 1 auto; min-width: 0; }
-.pjw-seg button:first-child { border-left: 0; }
-.pjw-seg button.an { background: var(--flaeche2); color: var(--text); font-weight: 700; }
-.pjw-unter { min-height: 120px; container-type: inline-size; }   /* schmal nach eigener Breite (iPad: neben dem Verlauf) */
 .pjw-chip-s { display: inline-block; border: 1px solid var(--linie2); border-radius: 999px; padding: 0 9px; font-size: 12px; color: var(--leise); white-space: nowrap; justify-self: end; }
 .pjw-chip-s.an { color: var(--text); border-color: var(--text); }
 .pjw-chip-s.bernstein { color: var(--bernstein); border-color: var(--bernstein); }
@@ -43,10 +38,6 @@
 .pjw-gs-alt > summary { color: var(--leise); }
 .pjw-gs-fort { display: flex; align-items: center; gap: 8px; color: var(--leise); }
 .pjw-gs-fort .pjw-balken { width: 80px; flex: none; margin: 0; }
-@media (max-width: 760px) {
-  .pjw-seg { align-self: stretch; margin-left: 0; }
-  .pjw-seg button { flex: 1; padding: 8px 6px; }
-}
 @container (max-width: 620px) {
   .pjw-rf-zeile { grid-template-columns: 24px minmax(0, 1fr) auto; }
   .pjw-rf-zeile > :nth-child(2), .pjw-rf-zeile > :nth-child(4) { display: none; }
@@ -143,7 +134,6 @@
 .pjw-ast-inhalt { padding: 12px 14px 14px; }
 .pjw-ast-leiste { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
 .pjw-ast-leiste:empty { display: none; }
-.pjw-hinten { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 2px; }
 .pjw-th-tun { display: inline-flex; gap: 8px; align-items: center; }
 .pjw-thementext { white-space: pre-line; }
 .pjw-fenster.pjw-fenster-breit { width: min(720px, 100vw); }
@@ -172,4 +162,3 @@
   .pjw-zeile > .pjw-th-tun { grid-column: 2 / -1; justify-content: flex-start; margin-left: 0; }
   .pjw-th-tun .pjw-status { white-space: normal; }
 }
-.pjw-ab-zurueck { margin-top: 6px; }   /* A2894: „Abnahme zurücknehmen“ unter dem Titel */

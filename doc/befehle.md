@@ -44,6 +44,7 @@ Gemeinsam für alle: `--von <Name>` (wer handelt; sonst `AMW_AGENT`), `--projekt
 | [`leitbild`](#leitbild) | Projektziel, Kennzahlen, Nicht-Ziele, Prinzipien, Definition of Done: zeigen ¦ setzen |
 | [`bogen`](#bogen) | Meilensteine: liste ¦ neu ¦ zeigen N ¦ aendern N ¦ status N aktiv¦fertig¦geplant¦verworfen ¦ starten N (Jetzt starten: an den Disponenten) ¦ reihenfolge [N] (berechnet, kritischer Pfad) ¦ zeitplan [N] (geplante Start- und Endzeit je Paket, gleichzeitig, +n min – A2045) ¦ laufend N an¦aus (Lead/Mensch: Wartung ohne Ende, kommt erst mit vorlegen zur Abnahme) ¦ vorlegen N ¦ pruefung-starten N (Lead/Mensch: Abschlussprüfung nachholen oder nach einem Fehler erneut) ¦ abnehmen N (nur der Mensch: fertigen Meilenstein abnehmen, danach veröffentlicht die AMW) ¦ zuruecknehmen N --grund … (nur der Mensch: Abnahme zurücknehmen, der Meilenstein läuft wieder) ¦ parken N --grund … ¦ aufnehmen N (bewusst liegen lassen: in „Für dich“ unter „Geparkt“) ¦ haengt N --punkt … --grund … --verantwortlich … --frist <UTC> ¦ haengt N --erledigt --punkt … (Lead/Mensch: hängender Punkt der Abnahme; die Abnahme kommt erst, wenn nichts mehr offen ist) |
 | [`empfehlen`](#empfehlen) | Lead/Co: Empfehlung zu einem Eintrag in „Für dich“ – steht dort in einer Zeile mit ihrer Folge (A2291), z. B. empfehlen M22 --text „liegen lassen bis nach M17“; leerer Text nimmt sie zurück |
+| [`abnahme`](#abnahme) | Lead/Co: Ablehnung bei der Abnahme einordnen (TH200 H10/H11) – einordnen M<nr> --art fehler --aufgabe A<nr> (→ 3 Feinplanung, Nachtrag im selben Meilenstein) ¦ --art anders_gewollt [--thema TH<nr>] (→ 1 Konzept, neue Fassung) ¦ --art falsch_geschnitten (→ 2 Grobplanung) ¦ --art ganz_weg (Zurückrollen, nur der Mensch); immer --grund |
 | [`spec`](#spec) | Spezifikation je Meilenstein: zeigen N [teil] ¦ schreiben N teil --text/--datei ¦ vorlegen N teil ¦ frei N teil ¦ zurueck N teil --kommentar  (teil: anforderungen ¦ entwurf ¦ schritte) |
 | [`schritt`](#schritt) | naechster [--nehmen]: nächster bereiter Schritt (aktiver Meilenstein, ohne offene Vorgänger) |
 | [`risiko`](#risiko) | liste ¦ neu --titel … ¦ setzen N --status … |
@@ -1204,6 +1205,30 @@ options:
                      lassen bis …); leer = zurücknehmen
   --folge FOLGE      was daraus folgt; ohne: bei Meilensteinen Pakete und Tage
                      aus Plan und Prognose
+  --von VON
+  --projekt PROJEKT
+```
+
+## abnahme
+```
+usage: amw abnahme [-h] --art
+                   {fehler,anders_gewollt,falsch_geschnitten,ganz_weg} --grund
+                   GRUND [--aufgabe AUFGABE] [--thema THEMA] [--von VON]
+                   [--projekt PROJEKT]
+                   {einordnen} bogen
+
+positional arguments:
+  {einordnen}
+  bogen                 M<nr> = Projektnummer des Meilensteins
+
+options:
+  -h, --help            show this help message and exit
+  --art {fehler,anders_gewollt,falsch_geschnitten,ganz_weg}
+  --grund GRUND         was der Mensch nicht passend fand, in seinen Worten
+                        (Pflicht)
+  --aufgabe AUFGABE     fehler: das Paket des Punkts, z. B. A123 (Pflicht)
+  --thema THEMA         anders_gewollt: TH<nr>, wenn der Meilenstein mehrere
+                        Themen hat
   --von VON
   --projekt PROJEKT
 ```

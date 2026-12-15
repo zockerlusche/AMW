@@ -115,7 +115,6 @@
 .pjw-kopf h3 { font-size: 17px; }
 .pjw-zurueck { display: none; }
 .pjw-status { font-size: 13px; padding: 1px 10px; border-radius: 11px; border: 1px solid var(--linie2); color: var(--leise); white-space: nowrap; }
-.pjw-status.umbruch { white-space: normal; }
 .pjw-status.dran { border-color: var(--bernstein); color: var(--bernstein); font-weight: 600; }
 .pjw-status.frei { border-color: transparent; color: var(--sehrleise); }
 .pjw-status.laeuft { border-color: var(--tinte); color: var(--tinte); }
@@ -123,8 +122,6 @@
 .pjw-werte b { color: var(--tinte); font-weight: 600; }
 .pjw-werte a { color: var(--leise); }
 .pjw-handlungen { display: flex; gap: 8px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--linie); }
-.pjw-wie { border: 1px dashed var(--linie2); border-radius: 8px; padding: 12px 16px; }
-.pjw-wie ol { margin: 6px 0 0; padding-left: 20px; } .pjw-wie li { margin: 0 0 4px; }
 textarea.pjw-hinweis { width: 100%; min-height: 60px; border-radius: 6px; border: 1px solid var(--linie2); background: var(--grund); color: var(--tinte); padding: 8px 10px; resize: vertical; font: inherit; }
 .pjw-liste { border: 1px solid var(--linie); border-radius: 8px; background: var(--flaeche); }
 .pjw-zeile { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--linie); cursor: pointer; }
@@ -144,10 +141,6 @@ button.pjw-karte:hover { background: var(--flaeche2); }
 .pjw-oben b { font: 600 15px var(--titel); }
 .pjw-marke { font-size: 13px; color: var(--tinte); font-style: italic; }
 .pjw-hinweise { font-size: 14px; display: flex; flex-direction: column; gap: 4px; }
-.pjw-seg { display: inline-flex; border: 1px solid var(--linie2); border-radius: 6px; overflow: hidden; }
-.pjw-seg button { border: 0; background: transparent; padding: 4px 12px; cursor: pointer; font-size: 13px; color: var(--leise); }
-.pjw-seg button.an { background: var(--flaeche2); color: var(--tinte); font-weight: 600; }
-.pjw-seg button + button { border-left: 1px solid var(--linie2); }
 .pjw-wartet > summary { cursor: pointer; color: var(--leise); padding: 6px 0; } .pjw-wartet > button { margin-top: 4px; }
 .pjw-zg-zeile { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 8px 0; border-top: 1px solid var(--linie); }   /* A2731 */
 .pjw-zg-zeile.gesucht { outline: 2px solid var(--bernstein); outline-offset: 2px; border-radius: 4px; }
@@ -156,8 +149,6 @@ button.pjw-karte:hover { background: var(--flaeche2); }
 .pjw-entscheidung { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--bernstein); border-radius: 8px; }   /* A2705 (4, 7) */
 .pjw-entscheidung > .pjw-kopf { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
 .pjw-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.pjw-chip { font: inherit; font-size: 13px; padding: 1px 10px; border-radius: 11px; border: 1px solid var(--linie); color: var(--sehrleise); background: transparent; white-space: nowrap; cursor: pointer; }
-.pjw-chip.an { border-color: var(--linie2); color: var(--tinte); }
 .pjw-balken { position: relative; height: 6px; border-radius: 3px; background: var(--flaeche2); overflow: hidden; }
 .pjw-balken span { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: var(--gruen); }
 .pjw-laeuft { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; border: 0; background: none; padding: 2px 0; color: var(--leise); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
@@ -167,12 +158,6 @@ button.pjw-karte:hover { background: var(--flaeche2); }
 @keyframes pjw-puls { 50% { opacity: .3; } }
 @media (prefers-reduced-motion: reduce) { .pjw-puls { animation: none; } }
 .pjw-lauf-ueber { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(560px, calc(100vw - 32px)); z-index: 41; box-shadow: 0 10px 40px rgba(0,0,0,.55); }
-.pjw-pruefung { display: flex; flex-direction: column; gap: 6px; }
-.pjw-pruefung > div { display: grid; grid-template-columns: 22px minmax(0, 1fr); }
-.pjw-ok { color: var(--gruen); } .pjw-nein { color: var(--bernstein); }
-.pjw-beleg summary { cursor: pointer; } .pjw-beleg-paket { padding: 6px 0 0 14px; font-size: 14px; overflow-wrap: anywhere; }
-.pjw-vorbehalte { border-left: 3px solid var(--bernstein); padding: 4px 0 4px 12px; } .pjw-vorbehalte.ruhig { border-left-color: var(--linie2); } .pjw-vorbehalte ul { margin: 4px 0 0; padding-left: 18px; } .pjw-vorbehalte li { overflow-wrap: anywhere; }
-.pjw-ab-karte { cursor: default; gap: 10px; }
 .pjw-fehler { border: 1px solid var(--bernstein); border-radius: 8px; padding: 10px 14px; background: var(--flaeche); font-size: 14px; }
 .pjw-fehler.ruhig { border-color: var(--linie2); }
 .pjw-fehler ul { margin: 6px 0 0; padding-left: 18px; } .pjw-fehler li { margin-bottom: 3px; overflow-wrap: anywhere; }
@@ -204,7 +189,6 @@ button.pjw-karte:hover { background: var(--flaeche2); }
   .pjw-verlauf-handy .pjw-eintrag { padding: 6px 14px; }
   .pjw-verlauf-handy > summary { cursor: pointer; color: var(--leise); padding: 6px 0; }
   .pjw-seite:not(.offen):not(.pjw-baum-seite) .pjw-ansicht { display: none; }   /* A2408: im Baum steht der offene Schritt immer da */
-  .pjw-chip { white-space: normal; overflow-wrap: anywhere; text-align: left; max-width: 100%; }
   .pjw-zurueck { display: inline-block; }
   .pjw-zwei { grid-template-columns: minmax(0, 1fr); }
   .pjw-zeile { grid-template-columns: 46px minmax(0, 1fr) auto; }

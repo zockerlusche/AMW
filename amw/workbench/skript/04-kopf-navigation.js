@@ -85,8 +85,9 @@ const WISSEN_FILTER = ["beschluesse", "regeln", "wortlaut", "notizen"];
 /* A2084: die früheren Reiter „Meilensteine“ und „Pakete“ der Planung stehen im Projektweg (Schritt 2 bzw. 3, gleichnamiger Reiter);
    true = umgeleitet */
 function planUmleiten(r) {
-  if (["leitbild", "risiken", "check", "protokoll"].includes(r)) {       /* A2862 (F5609/F5610): die Reiterleiste der Planung ist weg – diese vier */
-    zustand.planReiter = "zeitleiste";                                   /* stehen im Projektweg unten (pwHintenLaden, A2408/A2731) */
+  if (r === "leitbild") { zustand.planReiter = "zeitleiste"; zeige("einstellungen-projekt"); return true; }   /* A2942 (TH200 D6): Einstellungen › Projekt */
+  if (["risiken", "check", "protokoll"].includes(r)) {                   /* A2862 (F5609/F5610): die Reiterleiste der Planung ist weg – diese drei */
+    zustand.planReiter = "zeitleiste";                                   /* öffnen im Projektweg das Seitenfenster (pwHintenLaden, A2408/A2731) */
     zustand.pwFenster = { art: "hinten", was: r }; pwStand = null;
     zeige("projektweg");
     return true;
@@ -116,7 +117,8 @@ function zeige(sicht, still = false) {
   if (sicht === "fragen") return zuFuerDich();                          /* A2113: der EINE Ort – alte Adressen (Nachrichten, Push, online) führen hin */
   if (sicht.startsWith("einstellungen-")) { zustand.einstGruppe = sicht.slice(14); zustand.einstOffen = true; return zeige("einstellungen", still); }   /* A2166: #einstellungen-pc … */
   if (sicht === "arbeit") return zeige("projektweg", still);              /* A2862: die Seite #arbeit ist aufgelöst (F5570=A) – alte Wege → Projektweg */
-  if (sicht === "verlauf") { zustand.pwVerlaufAlle = true; zustand.pwOffen = true; return zeige("projektweg", still); }   /* A2084: der Verlauf steht im Projektweg (alle Schritte) */
+  if (sicht === "verlauf") { zustand.pwVerlaufAlle = true; zustand.pwOffen = true; zustand.pwFenster = { art: "hinten", was: "verlauf" };   /* A2084: der Verlauf steht */
+    return zeige("projektweg", still); }                                /* im Projektweg (alle Schritte); A2942: ohne Chips öffnet die Adresse das Seitenfenster */
   lsTauschAbbrechen();                                                  /* A2217: ein laufender stiller Neubau zählt nicht mehr */
   if (!still) { wechselNr++; seitenNr++; }                              /* A1907: was die vorige Seite noch lädt, zeichnet nicht mehr */
   else if (zustand.sicht !== sicht) wechselNr++;                        /* A2411: still auf eine andere Seite ist auch ein Wechsel – sonst zeichnete der

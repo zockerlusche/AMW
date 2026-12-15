@@ -8,6 +8,8 @@ Zustand (G12) – alles kommt aus den Modulen, die den Weg schon führen:
 - Schritt 2 Grobplanung (A2936, TH200 E9): schritt_grob.daten – Themen mit Meilensteinen, Änderungen in der Zeile, Knöpfe;
 - Schritt 3 und 4 (A2941, TH200 F/G): schritt_fein_umsetzung – der nächste Meilenstein mit Arbeitsgängen in Stufen, die laufenden
   mit Fortschritt und ⚠ (Arbeitsgänge erst beim Aufklappen);
+- Schritt 5 Abnahme und Archiv (A2942, TH200 H/I): schritt_abnahme – Karte mit Prüfanleitung, eine Zeile „geprüft“, Knöpfe nach
+  Lage, Archiv „Abgenommen (n)“, Seitenfenster je Meilenstein;
 - Feinplan: Meilensteine mit ihren Paketen in Stufen (planung.wellen), Freigaben (planansicht), Feinplaner (A2031);
 - Umsetzung: laufende Meilensteine mit Paket-Status;
 - Abschluss: Prüf-Ergebnis (A2029), Abschlussbericht und Abnahme je Meilenstein;
@@ -518,11 +520,12 @@ def daten(con, pid):
     dran = _abnahme_dran(con, pid, schritte, dran, f, u, ab, ich)
     _trotz_offenem_konzept(schritte, g, u, fr)
     _fein_wirklich_fertig(con, pid, schritte, f, ich)
-    from . import schritt_fein_umsetzung, schritt_grob
+    from . import schritt_abnahme, schritt_fein_umsetzung, schritt_grob
     return {"schritte": schritte, "dran": dran, "zeile": s["zeile"], "konzept": k, "grob": g,
             "grob_schritt": schritt_grob.daten(con, pid),                                          # A2936: Schritt 2 nach TH200 E9
             "fein_schritt": schritt_fein_umsetzung.fein(con, pid, f),                             # A2941: Schritt 3 nach TH200 F
             "umsetzung_schritt": schritt_fein_umsetzung.umsetzung(con, pid),                      # A2941: Schritt 4 nach TH200 G
+            "abnahme_schritt": schritt_abnahme.daten(con, pid),                                   # A2942: Schritt 5 nach TH200 H und I
             "fein": f, "umsetzung": u, "abschluss": ab, "laufende": laufende(con, pid), "fragen": fragen(con, pid),
             "zurueck": zurueckgestellt(con, pid),                                                   # A2731
             "freigaben": freigaben(con, pid),                                                       # A2863

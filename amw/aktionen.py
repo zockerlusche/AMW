@@ -20,7 +20,7 @@ class Ungueltig(ValueError):
 
 # A2078: Klicks, die einen Lauf starten, den der Mensch als Fenster sehen will – nicht die Freigabe eines Themas (Folge)
 LAUF_KLICKS = ("/api/projektweg/konzept-abschliessen", "/api/projektweg/ueberarbeiten", "/api/projektweg/pruefung-starten",
-               "/api/meilenstein/fein-neu", "/api/meilenstein/nacharbeit")
+               "/api/meilenstein/fein-neu")
 
 
 def ausfuehren(con, pid, weg, daten, kanal="seite", speicher=None):
@@ -344,9 +344,6 @@ def _ausfuehren(con, pid, weg, daten, kanal="seite", speicher=None):
             if was == "ms-starten":                   # A2353: „M<n> starten?“ in „Für dich“ – Meilenstein und Plan frei, gestartet
                 from . import feinplanung
                 return feinplanung.meilenstein_starten(con, pid, kern.ENTWICKLER, bid)
-            if was == "nacharbeit":                   # A2029: „Nacharbeit anfordern“ – neue Pakete im selben Meilenstein
-                from . import abschluss
-                return abschluss.nacharbeit(con, pid, kern.ENTWICKLER, bid, daten.get("hinweis"))
             if was == "fein-neu":                     # A2031: „Überarbeiten lassen“ – neue Fassung des Feinplans mit Hinweis
                 from . import feinplanung
                 return feinplanung.neu_planen(con, pid, kern.ENTWICKLER, bid, daten.get("hinweis"))
@@ -391,6 +388,12 @@ def _ausfuehren(con, pid, weg, daten, kanal="seite", speicher=None):
             if was == "abnahme-zuruecknehmen":        # A2894: nur der Mensch am PC, mit Grund (online nicht: kein Freigabe-Weg)
                 from . import planansicht
                 return {"text": planansicht.abnahme_zuruecknehmen(con, pid, kern.ENTWICKLER, int(daten.get("bogen") or 0), daten.get("grund"))}
+            if was == "nachbessern":                  # A2942 (TH200 H9/H10): je Punkt, was nicht passt – Auftrag an den Lead, er ordnet ein
+                from . import schritt_abnahme
+                return schritt_abnahme.nachbessern(con, pid, kern.ENTWICKLER, int(daten.get("bogen") or 0), daten.get("punkte"))
+            if was == "zurueckrollen":                # A2942 (TH200 H8/H11 ganz weg): nur der Mensch am PC, mit Grund
+                from . import schritt_abnahme
+                return {"text": schritt_abnahme.zurueckrollen(con, pid, kern.ENTWICKLER, int(daten.get("bogen") or 0), daten.get("grund"))}
             if was == "ueberarbeiten":                # A2028: Planer mit den offenen Hinweisen neu starten
                 plan = daten.get("plan") or "grob"
                 if (daten.get("text") or "").strip():

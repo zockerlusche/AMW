@@ -413,7 +413,11 @@ async function sichtEinstellungen() {
     return mitHilfe("projekt-loeschen", el("div", { class: "karte", id: "e-projekt-loeschen" }, el("h3", {}, t("plo_titel")),
       el("p", { class: "leise", style: "margin:0 0 12px" }, t("plo_h", { x: pname })), start, inhalt));
   })();
-  const gruppen = [["projekt", [projektKarte, agentenEinstellungen(d, { text, zahl, schalter, wert, feld }), loeschenKarte]],
+  /* A2942 (TH200 D6/K4): das Leitbild steht hier statt im Projektweg – derselbe Inhalt und Weg wie bisher (leitbildAnsicht, /api/planung) */
+  const leitbildKarte = el("div", { class: "karte", id: "e-leitbild" }, el("h3", {}, t("e_leitbild")), el("div", { class: "sehrleise" }, t("pjw_laedt")));
+  abrufen("/api/planung").then(p => leitbildKarte.lastChild.replaceWith(...leitbildAnsicht(p.leitbild).childNodes))
+    .catch(e => leitbildKarte.lastChild.replaceWith(el("div", { class: "leer" }, t("fehler", { x: e.message || e }))));
+  const gruppen = [["projekt", [projektKarte, leitbildKarte, agentenEinstellungen(d, { text, zahl, schalter, wert, feld }), loeschenKarte]],
     ["richtlinien", [richtlinienKarte(d)]],                                   /* A2877: skript/richtlinien.js */
     ["skills", [skillsKarte(d)]],                                             /* A2878: skript/skills.js */
     ["freigaben", [freigabenKarte]], ["auslieferung", [auslieferungKarte]], ["benachrichtigung", [pushKarte]], ["modelle", [modelleKarte]],

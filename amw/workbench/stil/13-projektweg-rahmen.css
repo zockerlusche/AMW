@@ -77,3 +77,6 @@
 .bsp-eingabe textarea { flex: 1 1 auto; width: auto; min-width: 0; resize: vertical; }
 .bsp-eingabe > .knopf { flex: none; width: auto; }
 .bsp-eingabe textarea:disabled { opacity: .55; }
+/* A2942: Dialoge und Rückfragen, die aus dem Seitenfenster aufgehen (Abnahme zurücknehmen, Bearbeiten, Dokument), liegen darüber –
+   sonst deckte der Schleier (z 40) sie zu */
+body:has(#pjw-fenster) > .dialog-hg { z-index: 50; }

@@ -1,0 +1,29 @@
+/* A2942 (TH200 H und I): Projektweg › 5 Abnahme (27-schritt-abnahme.js) – Rahmen, Liste und Seitenfenster aus 13-projektweg-rahmen.css,
+   Karte aus .pjw-karte; hier nur, was Schritt 5 eigen ist. Farbe nur, wo etwas nicht stimmt (TH156 Regel 4). */
+.sa-karte { display: flex; flex-direction: column; gap: 10px; }
+.sa-kopf { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.sa-kopf .sa-titel { font: 600 16px var(--titel); overflow-wrap: anywhere; cursor: pointer; }
+.sa-geprueft { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13.5px; }
+.sa-gp.nein { color: var(--bernstein); }
+.sa-anleitung { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; }
+.sa-anleitung li { overflow-wrap: anywhere; }
+.sa-was { display: flex; gap: 8px; align-items: baseline; }
+.sa-wo { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13px; margin-top: 2px; }
+.sa-klickweg { font-size: 13px; margin-top: 2px; }
+.sa-haengt { margin: 0; padding-left: 18px; color: var(--bernstein); font-size: 13.5px; overflow-wrap: anywhere; }
+.sa-lage, .sa-nb-laeuft { font-size: 13.5px; overflow-wrap: anywhere; }
+.sa-verlauf { margin: 0; padding-left: 18px; font-size: 13px; overflow-wrap: anywhere; }
+.sa-liste .pjw-zeile { min-height: 44px; }
+.sa-liste .pjw-zeile > span:nth-child(2) { min-width: 0; overflow-wrap: anywhere; }
+.sa-liste .pjw-zeile > .pjw-rechts { font-size: 12.5px; text-align: right; display: inline-flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.sa-liste .pjw-zeile.gewaehlt { box-shadow: inset 3px 0 0 var(--bernstein); background: var(--flaeche2); }
+.sa-liste .pjw-zeile:focus-visible { outline: 2px solid var(--bernstein); outline-offset: -2px; }
+.sa-nb-punkt { display: flex; flex-direction: column; gap: 4px; }
+.sa-nb-punkt textarea { width: 100%; box-sizing: border-box; }
+@media (max-width: 760px) {
+  .sa-liste .pjw-zeile { grid-template-columns: 70px minmax(0, 1fr); row-gap: 3px; }
+  .sa-liste .pjw-zeile > .pjw-rechts { grid-column: 2; justify-self: start; justify-content: flex-start; text-align: left; }
+}
+.sa-vorbehalte { font-size: 13.5px; color: var(--bernstein); overflow-wrap: anywhere; }
+.sa-vorbehalte.ruhig { color: var(--leise); }
+.sa-vorbehalte ul { margin: 2px 0 0; padding-left: 18px; }
