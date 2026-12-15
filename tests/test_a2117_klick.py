@@ -10,8 +10,8 @@ from amw import feinplanung, grobplan, kern, workbench
 from tests.rundgang import Rundgang
 from tests.test_projektweg_seite import demo
 
-KNOPF = "[...document.querySelectorAll('.pjw-ansicht > .pjw-kopf button')].find(b => /abnehmen/.test(b.textContent))"
-ZULETZT = "document.querySelector('.pjw-ansicht .pjw-a-zuletzt')?.textContent.includes('Zuletzt abgenommen')"
+KNOPF = "[...document.querySelectorAll('.pjw-ansicht .sa-karte button')].find(b => /abnehmen/.test(b.textContent))"   # A2942: an der Karte
+ZULETZT = "!document.querySelector('.sa-karte') && !!document.querySelector('.pjw-ansicht .sa-archiv')?.textContent.includes('Welt sichtbar')"   # im Archiv
 
 
 class Klick(Rundgang):

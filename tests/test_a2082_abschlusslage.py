@@ -348,13 +348,10 @@ class Seite(Rundgang):
     def zeigen(self):
         self.oeffnen("projektweg", "document.querySelector('.pjw-schritt')")
         self.tab.js("zustand.pwSicht = 4; zustand.pwOffen = true; zeige('projektweg', true)")
-        self.warten("document.querySelector('.pjw-ab-karte') || document.querySelector('.pjw-a-laufend')")
+        self.warten("document.querySelector('.pjw-ast[data-schritt=abschluss]')")
 
     def text(self, sel=".pjw-ansicht"):
         return self.tab.js(f"document.querySelector('{sel}').innerText")
-
-    def leiste(self):                                                               # A2935: der Wert steht im Kopf des Schritts
-        return self.tab.js("document.querySelector('.pjw-ast[data-schritt=abschluss] .pjw-ast-leiste').innerText")
 
     def dich(self):                                                                 # A2935: an der Kachel nur die offene Zahl
         return self.tab.js("document.querySelector('.pjw-kachel[data-schritt=abschluss] .pjw-dich')?.textContent || ''")
@@ -364,73 +361,69 @@ class Seite(Rundgang):
 
 
 class SeiteMitLead(Seite):
-    def test_fehlt_neutral_und_klick(self):
+    """A2942 (TH200 A13, Lead #49764 (2)): wartet die Karte auf den Lead, steht dort nur der Satz – kein Knopf, kein „wartet auf dich“;
+    ist der Mensch dran, steht statt eines Satzes der Knopf."""
+    KARTE = "document.querySelector('.sa-karte')"
+
+    def knoepfe(self):
+        return self.tab.js(f"[...{self.KARTE}.querySelectorAll('button')].map(b => b.textContent)")
+
+    def test_fehlt_neutral_ohne_knopf(self):
         self.zeigen()
+        self.warten(self.KARTE)
         self.assertIn("wartet auf den Lead: er lässt die Prüfung laufen – für dich nichts zu tun", self.text())   # A2709 (B3041): Klartext
         self.assertNotIn("wartet auf dich", self.text())
         self.assertNotIn("dein Ja", self.text())
         self.assertEqual(self.dich(), "")
-        self.assertIn("Prüfung noch offen", self.leiste())
-        self.assertEqual(self.tab.js("document.querySelectorAll('.pjw-ab-karte .pjw-nein').length"), 0)     # keine Farbe, solange der Lead dran ist
-        k = self.knopf("pjw_a_starten")
-        self.assertFalse(self.tab.js(f"{k}.classList.contains('haupt')"))                       # normaler Knopf
-        oben = "[...document.querySelectorAll('.pjw-ansicht > .pjw-kopf button')].map(b => b.textContent)"
-        self.assertNotIn(self.tab.js("t('pjw_a_starten')"), self.tab.js(oben))                     # oben steht nur, was der Mensch tun soll
-        self.assertTrue(self.tab.js("!!" + self.knopf("pjw_nacharbeit")))
-        self.assertFalse(self.tab.js(f"{k}.checkVisibility()"))                                  # A2709: hinter „Trotzdem selbst entscheiden ›“
-        self.tab.js("document.querySelector('.pjw-ab-karte details.pjw-selbst summary').click()")
-        self.warten(f"{k}.checkVisibility()")
-        self.tab.js(k + ".click()")
-        self.warten("document.querySelector('.pjw-ab-karte') && document.querySelector('.pjw-ab-karte').dataset.lage === 'laeuft'")
-        self.assertEqual(self.gestartet, [self.m1])
-        self.assertIn("die Prüfung läuft – für dich nichts zu tun", self.text())
+        self.assertEqual(self.knoepfe(), [])                                                  # A13: der Lead startet sie (amw bogen pruefung-starten)
 
-    def test_ging_nicht_neutral_und_klick(self):
+    def test_ging_nicht_neutral_ohne_knopf(self):
         self.ergebnis(fehler="kein JSON: x", ok=False, themen=[])
         self.zeigen()
+        self.warten(self.KARTE)
         self.assertIn("wartet auf den Lead: die Prüfung brach ab, er startet sie neu – für dich nichts zu tun", self.text())   # A2709
         self.assertNotIn("wartet auf dich", self.text())
         self.assertEqual(self.dich(), "")
-        self.tab.js(self.knopf("pjw_a_erneut") + ".click()")
-        self.warten("document.querySelector('.pjw-ab-karte') && document.querySelector('.pjw-ab-karte').dataset.lage === 'laeuft'")
-        self.assertEqual(self.gestartet, [self.m1])
+        self.assertEqual(self.knoepfe(), [])
 
-    def test_abnehmbar_wartet_auf_dich_und_klick(self):
+    def test_abnehmbar_knopf_statt_satz_und_klick(self):
         self.ergebnis()
         self.zeigen()
-        self.assertIn("wartet auf dich", self.text())
-        self.assertIn("dein Ja", self.text())
+        self.warten(self.KARTE)
+        self.assertNotIn("wartet auf dich", self.text())                                     # Lead #49764 (2): dort steht ein Knopf
         self.assertEqual(self.dich(), "1")
-        self.assertEqual(self.tab.js("document.querySelectorAll('.pjw-ab-karte .pjw-nein').length"), 1)     # „dein Ja“
-        k = "document.querySelector('.pjw-ansicht button.haupt')"              # A2088: ohne Gesamttest steht der Knopf in der Karte, unter dem Hinweis
-        self.assertIn("abnehmen", self.tab.js(k + ".textContent").lower())
+        k = f"{self.KARTE}.querySelector('button.haupt')"
+        self.assertEqual(self.tab.js(k + ".textContent"), "Meilenstein abnehmen (fertig)")
         self.tab.js(k + ".click()")
         self.rueckfrage(True)                                                            # A2894: erst die Rückfrage
-        self.warten("!document.querySelector('.pjw-ab-karte')")
+        self.warten("!document.querySelector('.sa-karte')")
         self.assertEqual(self.con.execute("SELECT status FROM bogen WHERE id = ?", (self.m1,)).fetchone()[0], "fertig")
 
-    def test_laufend_leises_wort_und_englisch(self):
+    def test_laufend_keine_karte(self):
         abschlusslage.schalten(self.con, self.pid, kern.ENTWICKLER, self.m1, True)
         self.zeigen()
-        self.assertIn(" · laufend", self.text())                                            # A2573: Wert statt Satz
-        self.assertFalse(self.tab.js("!!document.querySelector('.pjw-ab-karte')"))
+        self.assertFalse(self.tab.js("!!document.querySelector('.sa-karte')"))
         self.assertEqual(self.dich(), "")                                                # A2941 (TH200 G2): in der Umsetzungs-Zeile kein „laufend“ mehr
 
     def test_rundgang(self):
         for g, th in (("pc", "hell"), ("handy", "dunkel")):
             self.assertEqual(self.besuchen("projektweg", "a2082-fehlt", bereit="document.querySelector('.pjw-schritt')",
                                            tun="zustand.pwSicht = 4; zustand.pwOffen = true; zeige('projektweg', true)",
-                                           danach="document.querySelector('.pjw-ab-karte')", g=g, t=th), [], f"{g} {th}")
+                                           danach="document.querySelector('.sa-karte')", g=g, t=th), [], f"{g} {th}")
 
 
 class SeiteOhneLead(Seite):
     LEAD = False
 
-    def test_wie_bisher(self):
+    def test_mensch_startet_die_pruefung(self):
         self.zeigen()
-        self.assertIn("wartet auf dich", self.text())
-        self.assertTrue(self.tab.js("!!" + self.knopf("pjw_a_starten")))
-        self.assertTrue(self.tab.js("document.querySelector('.pjw-ansicht > .pjw-kopf button.haupt') !== null"))
+        self.warten("document.querySelector('.sa-karte')")
+        self.assertNotIn("wartet auf den Lead", self.text())
+        k = self.knopf("pjw_a_starten")
+        self.assertTrue(self.tab.js(f"!!{k} && {k}.classList.contains('haupt')"))          # ohne Lead ist der Mensch dran: Hauptknopf
+        self.tab.js(k + ".click()")
+        self.warten("document.querySelector('.sa-karte') && document.querySelector('.sa-karte').dataset.lage === 'laeuft'")
+        self.assertEqual(self.gestartet, [self.m1])
 
 
 class KnopfGehtWeiter(Grund):

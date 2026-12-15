@@ -102,9 +102,9 @@ class ProjektwegTakt(Grund):
 
     def test_hinten_laedt_im_takt_nicht_neu(self):
         self.groesse("pc")
-        self.oeffnen("projektweg", "document.querySelector('.pjw-hinten .pjw-chip[data-was=verlauf]')")
+        self.oeffnen("projektweg", "document.querySelector('.pjw-baum')")
         self.stabil("document.querySelector('.pjw-baum')")
-        self.tab.js("document.querySelector('.pjw-hinten .pjw-chip[data-was=verlauf]').click(); true")
+        self.tab.js("zeige('verlauf'); true")                                          # A2942: ohne Chips über die Adresse
         self.warten(f"{FENSTER} && {FENSTER}.querySelector('.pjw-verlauf-liste')")
         self.assertTrue(self.tab.js(LADER))
         self.alt()

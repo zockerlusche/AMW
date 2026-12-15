@@ -658,18 +658,18 @@ class SeiteAbschluss(Rundgang):
     def test_abnehmen_klicken(self):
         self.oeffnen("projektweg", "document.querySelector('.pjw-schritt[data-schritt=abschluss]')")
         self.tab.js("zustand.pwSicht = 4; zeige('projektweg', true)")
-        knopf = "[...document.querySelectorAll('.pjw-ansicht > .pjw-kopf button')].find(b => /abnehmen/.test(b.textContent))"           # „M… abnehmen“ (A2064)
+        knopf = "[...document.querySelectorAll('.pjw-ansicht .sa-karte button')].find(b => /abnehmen/.test(b.textContent))"   # A2942: an der Karte
         self.warten(knopf)
         self.tab.js(knopf + ".click()")
         self.rueckfrage(True)                                                            # A2894: erst die Rückfrage
-        self.warten("document.querySelector('.pjw-ansicht .pjw-a-zuletzt') &&document.querySelector('.pjw-ansicht .pjw-a-zuletzt').textContent.includes('Zuletzt abgenommen')")
+        self.warten("!document.querySelector('.sa-karte') && !!document.querySelector('.pjw-ansicht .sa-archiv')?.textContent.includes('Welt sichtbar')")   # I1
         self.assertEqual(self.con.execute("SELECT status FROM bogen WHERE titel = 'Welt sichtbar'").fetchone()[0], "fertig")
 
     def test_rundgang(self):
         for g, th in (("pc", "hell"), ("handy", "dunkel")):
             fehler = self.besuchen("projektweg", "projektweg-abschluss", bereit="document.querySelector('.pjw-schritt')",
                                    tun="zustand.pwSicht = 4; zustand.pwOffen = true; zeige('projektweg', true)",
-                                   danach="document.querySelector('.pjw-pruefung')", g=g, t=th)
+                                   danach="document.querySelector('.sa-geprueft')", g=g, t=th)
             self.assertEqual(fehler, [], f"{g} {th}")
 
 
@@ -754,12 +754,9 @@ class SeiteReste(Rundgang):
         self.warten("document.querySelector('.pjw-ast[data-schritt=fein] .pjw-ast-inhalt')")
         self.assertFalse(self.tab.js("[...document.querySelectorAll('.pjw-ast[data-schritt=fein] .pjw-ast-inhalt *')]"
                                      ".some(x => x.getBoundingClientRect().right > innerWidth + 1)"))
-        # A2408: kein Verlauf mehr im Schritt – „Verlauf“ steht hinten im Baum, sichtbar unter dem offenen Schritt, und öffnet im Seitenfenster
+        # A2408: kein Verlauf mehr im Schritt; A2942 (TH200 K4): keine Chips unten – die Adresse #verlauf öffnet das Seitenfenster
         self.assertTrue(self.tab.js("document.querySelector('.pjw-ansicht').offsetParent !== null"))        # der offene Schritt ist am Handy zu sehen
-        self.assertTrue(self.tab.js("(v => v.offsetParent !== null && v.getBoundingClientRect().top >= document.querySelector('.pjw-ansicht').getBoundingClientRect().bottom)"
-                                    "(document.querySelector('.pjw-hinten button[data-was=verlauf]'))"))
-        self.assertFalse(self.tab.js("[...document.querySelectorAll('.pjw-hinten .pjw-chip')].some(x => x.getBoundingClientRect().right > innerWidth)"))
-        self.tab.js("document.querySelector('.pjw-hinten button[data-was=verlauf]').click(); 1")
+        self.tab.js("zeige('verlauf'); 1")
         self.warten("document.querySelector('#pjw-fenster .pjw-hinten-inhalt[data-was=verlauf] .pjw-eintrag')")
         self.assertIn("Verlauf", self.tab.js("document.querySelector('#pjw-fenster h3').innerText"))
         self.assertFalse(self.tab.js("document.querySelector('#pjw-fenster .pjw-fenster').getBoundingClientRect().right > innerWidth + 1"))
@@ -798,7 +795,7 @@ class SeiteUebernahme(Rundgang):
         self.warten("document.querySelector('#pjw-fenster').innerText.includes('Das ist das Ende.')")
         self.assertFalse(self.tab.js("!!document.querySelector('#pjw-fenster .pjw-mehr')"))
         # A2408: der Verlauf steht hinten im Baum (alle Schritte, nicht mehr je Schritt) und öffnet im Seitenfenster
-        self.tab.js("zustand.pwFenster = null; document.getElementById('pjw-fenster').remove(); document.querySelector('.pjw-hinten button[data-was=verlauf]').click(); 1")
+        self.tab.js("zustand.pwFenster = null; document.getElementById('pjw-fenster').remove(); zeige('verlauf'); 1")
         self.warten("(x => x && x.innerText.includes('Bestand übernommen: 2 Meilensteine'))(document.querySelector('#pjw-fenster .pjw-hinten-inhalt[data-was=verlauf]'))")
 
     def test_rundgang(self):
@@ -877,20 +874,18 @@ class SeiteOhnePruefung(Rundgang):
         p.start()
         self.addCleanup(p.stop)
 
-    def test_pruefung_starten_klicken(self):
+    def test_pruefung_fehlt_beim_lead(self):
+        """A2942 (TH200 A13): mit Lead startet er die Prüfung – an der Karte nur der Satz, kein Knopf (ohne Lead: test_a2082_abschlusslage)."""
         self.oeffnen("projektweg", "document.querySelector('.pjw-schritt')")
         self.tab.js("zustand.pwSicht = 4; zeige('projektweg', true)")
-        knopf = "[...document.querySelectorAll('.pjw-ab-karte button')].find(b => b.textContent === t('pjw_a_starten'))"
-        self.warten(knopf)
-        self.assertIn(self.tab.js("t('pjw_a_ohne')"), self.tab.js("document.querySelector('.pjw-ab-karte').innerText"))
-        self.tab.js(knopf + ".click()")
-        self.warten("document.querySelector('.pjw-ab-karte') && document.querySelector('.pjw-ab-karte').innerText.includes(t('pjw_a_laeuft'))")
-        self.assertFalse(self.tab.js(f"!!({knopf})"))
+        self.warten("document.querySelector('.sa-karte')")
+        self.assertIn(self.tab.js("t('pjw_lw_fehlt')"), self.tab.js("document.querySelector('.sa-karte').innerText"))
+        self.assertEqual(self.tab.js("document.querySelectorAll('.sa-karte button').length"), 0)
 
 
 class SeitePruefungErneut(Rundgang):
-    """A2072 (P633): die Prüfung ging nicht – die Karte nennt den Grund in Menschensprache, ein nicht eingestellter Gesamttest hat
-    keinen Haken, und der Klick auf „Prüfung erneut starten“ startet sie wirklich (danach „läuft“)."""
+    """A2072 (P633): die Prüfung ging nicht – die Karte sagt es in Menschensprache (keine Technik), ein nicht eingestellter Gesamttest hat
+    keinen Haken. A2942 (TH200 A13): mit Lead startet er sie neu – kein Knopf an der Karte."""
     FEHLER = "kein JSON: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
 
     def daten(self):
@@ -914,29 +909,23 @@ class SeitePruefungErneut(Rundgang):
         p.start()
         self.addCleanup(p.stop)
 
-    KNOPF = "[...document.querySelectorAll('.pjw-ab-karte button')].find(b => b.textContent === t('pjw_a_erneut'))"     # A2082: mit Lead kein Hauptknopf oben
-
-    def test_grund_und_klick(self):
+    def test_grund_ohne_technik(self):
         self.oeffnen("projektweg", "document.querySelector('.pjw-schritt')")
         self.tab.js("zustand.pwSicht = 4; zeige('projektweg', true)")
-        self.warten(self.KNOPF)
-        text = self.tab.js("document.querySelector('.pjw-ab-karte').innerText")
-        self.assertIn("Prüfung ging nicht: Antwort des Prüfers nicht lesbar", text)
+        self.warten("document.querySelector('.sa-karte')")
+        text = self.tab.js("document.querySelector('.sa-karte').innerText")
+        self.assertIn(self.tab.js("t('pjw_lw_fehler')"), text)
         for wort in ("JSON", "Expecting", "column", "(char"):
             self.assertNotIn(wort, text)
-        erste = "document.querySelector('.pjw-pruefung > div > span')"
-        self.assertEqual(self.tab.js(erste + ".textContent"), "–")                       # nicht gelaufen: kein Haken
-        self.assertNotIn("pjw-ok", self.tab.js(erste + ".className"))
-        self.tab.js(self.KNOPF + ".click()")
-        self.warten("document.querySelector('.pjw-ab-karte') && document.querySelector('.pjw-ab-karte').innerText.includes(t('pjw_a_laeuft'))")
-        self.assertFalse(self.tab.js(f"!!({self.KNOPF})"))
-        self.assertEqual(self.gestartet, [self.m1])
+        self.assertIn("Gesamttest –", text)                                               # nicht gelaufen: kein Haken
+        self.assertEqual(self.tab.js("document.querySelectorAll('.sa-karte button').length"), 0)
+        self.assertEqual(self.gestartet, [])
 
     def test_rundgang(self):
         for g, th in (("pc", "hell"), ("handy", "dunkel")):
             fehler = self.besuchen("projektweg", "projektweg-pruefung-erneut", bereit="document.querySelector('.pjw-schritt')",
                                    tun="zustand.pwSicht = 4; zustand.pwOffen = true; zeige('projektweg', true)",
-                                   danach="document.querySelector('.pjw-pruefung')", g=g, t=th)
+                                   danach="document.querySelector('.sa-geprueft')", g=g, t=th)
             self.assertEqual(fehler, [], f"{g} {th}")
 
 

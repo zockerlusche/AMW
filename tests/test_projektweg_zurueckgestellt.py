@@ -117,14 +117,14 @@ class Zurueckgestellt(Rundgang):
         self.warten(f"!{GRUPPE.format(s='grob')}", 15)
         self.assertNotIn(self.m_park, parken.geparkte_boegen(self.con, self.pid))
 
-    def test_plan_check_und_protokoll_unten(self):
+    def test_plan_check_und_protokoll_ueber_die_adresse(self):
+        """A2942 (TH200 K4): keine Chips unten – Plan-Check und Protokoll öffnen über ihre Adresse (planUmleiten) das Seitenfenster."""
         self.schritt("umsetzung")
         for was in ("check", "protokoll"):
-            self.tab.js(f"document.querySelector('.pjw-hinten [data-was={was}]').click()")
+            self.tab.js(f"zustand.planReiter = '{was}'; zeige('planung')")
             self.warten(f"document.querySelector('.pjw-hinten-inhalt[data-was={was}]') && !document.querySelector('.pjw-hinten-inhalt[data-was={was}]').textContent.includes(t('pjw_laedt'))")
             self.tab.js("zustand.pwFenster = null; document.getElementById('pjw-fenster')?.remove()")
-        self.assertEqual(self.tab.js("[...document.querySelectorAll('.pjw-hinten .pjw-chip')].map(b => b.textContent).slice(0, 5)"),
-                         ["Verlauf", "Leitbild", "Risiken", "Plan-Check", "Protokoll"])
+        self.assertFalse(self.tab.js("!!document.querySelector('.pjw-hinten, .pjw-chip')"))
 
     # A2862: #arbeit ist aufgelöst (alte Wege → Projektweg, tests/test_arbeit_weg.py) – „Geparkt“ steht hier unter „Zurückgestellt“
 

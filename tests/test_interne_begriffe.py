@@ -98,8 +98,8 @@ _BEGRIFFE_HEUTE = [                                     # in de und en dieselben
     "amw_s_freigabe", "amw_s_freigabe0", "amw_s_gesamtlauf_gruen", "amw_s_gesamtlauf_rot", "amw_s_gesamtlauf_rot_m",
     "amw_s_lauf_gruen", "amw_s_lauf_rot", "amw_s_lauf_rot_m", "amw_s_lauf_start", "amw_s_wackelt", "amw_takt_test",
     "amw_takt_test_p", "bt2_naechste_hand", "bt2_stand_im_buendel", "e_alt_gesperrt", "e_alt_h", "e_buendel_ausliefern",
-    "e_buendel_ausliefern_h", "egr_lauf", "la_titel", "lw_buendel", "pjw_e_git_h", "pjw_test_gruen", "pjw_test_gruen1",
-    "pjw_test_rot", "re_dl_eigen", "re_dl_eigen_o", "re_vorgezogen", "re_vorziehen_frage", "vt_g_wartet_stapel",
+    "e_buendel_ausliefern_h", "egr_lauf", "la_titel", "lw_buendel", "pjw_e_git_h",
+    "re_dl_eigen", "re_dl_eigen_o", "re_vorgezogen", "re_vorziehen_frage", "vt_g_wartet_stapel",
 ]
 BEKANNT = {
     "begriffe": {                                       # BUENDEL

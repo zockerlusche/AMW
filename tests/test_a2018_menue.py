@@ -74,7 +74,7 @@ class Seite(Daten, Rundgang):
         # A2408: über dem Projektweg und der Planung keine Reihe mehr (Themen, Planung, Versionshinweise stehen im Baum bzw. hinten im Seitenfenster)
         self.oeffnen("projektweg", "document.querySelector('.pjw-baum')")
         self.assertFalse(self.tab.js("!!document.querySelector('#inhalt .bereich-reihe')"))
-        self.assertTrue(self.tab.js("!!document.querySelector('.pjw-hinten button[data-was=releases]')"))
+        self.assertFalse(self.tab.js("!!document.querySelector('.pjw-hinten')"))       # A2942 (TH200 K4): auch keine Chips unten
         self.oeffnen("planung", "document.querySelector('#inhalt .pl-wege')")
         self.assertFalse(self.tab.js("!!document.querySelector('#inhalt .bereich-reihe')"))
         self.oeffnen("betrieb", "document.querySelector('.bereich-reihe')")

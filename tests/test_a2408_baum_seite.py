@@ -50,11 +50,7 @@ class Baum(Basis):
         self.assertEqual(self.tab.js("[...document.querySelectorAll('.pjw-kacheln > .pjw-kachel')].map(a => a.dataset.schritt)"), SCHRITTE)
         self.assertEqual(self.tab.js("[...document.querySelectorAll('.pjw-baum > .pjw-ast')].map(a => a.dataset.schritt)"), ["grob"])
         self.assertEqual(self.tab.js("document.querySelectorAll('#inhalt .bereich-reihe, #inhalt .pjw-schritte, .pjw-baum [role=tablist]').length"), 0)
-        hinten = self.tab.js("[...document.querySelectorAll('.pjw-hinten button')].map(b => b.dataset.was)")
-        for w in ("verlauf", "leitbild", "risiken", "releases", "zeitplan", "reihenfolge", "gesamtplan"):
-            self.assertIn(w, hinten)
-        self.assertTrue(self.tab.js("(b => b.compareDocumentPosition(document.querySelector('.pjw-hinten')) & Node.DOCUMENT_POSITION_FOLLOWING)"
-                                    "(document.querySelector('.pjw-baum > .pjw-ast'))"))   # ganz hinten
+        self.assertFalse(self.tab.js("!!document.querySelector('.pjw-hinten, .pjw-chip')"))    # A2942 (TH200 K4): keine losen Reiter unten
 
     def test_wartender_schritt_offen_nur_einer_auf(self):
         self.groesse("pc")
@@ -67,15 +63,16 @@ class Baum(Basis):
         self.warten("document.querySelector('.pjw-ast[data-schritt=grob]').classList.contains('auf')")
         self.assertEqual(self.auf(), ["grob"])
 
-    def test_hinten_oeffnet_im_seitenfenster(self):
+    def test_adressen_oeffnen_im_seitenfenster(self):
+        """A2942 (TH200 K4, Lead #50008): die Chips unten sind weg – die Adressen öffnen weiter das Seitenfenster."""
         self.groesse("pc")
         self.oeffnen("projektweg", "document.querySelector('.pjw-baum')")
-        self.tab.js("document.querySelector('.pjw-hinten button[data-was=verlauf]').click(); true")
+        self.tab.js("zeige('verlauf'); true")
         self.warten(f"{FENSTER} && {FENSTER}.querySelectorAll('.pjw-eintrag').length > 0")
         self.assertEqual(self.tab.js("zustand.sicht"), "projektweg")                     # kein Sprung
         self.esc()
         self.warten(f"!{FENSTER}")
-        self.tab.js("document.querySelector('.pjw-hinten button[data-was=zeitplan]').click(); true")
+        self.tab.js("zeige('zeitplan'); true")
         self.warten(f"{FENSTER} && {FENSTER}.querySelector('[data-was=zeitplan]')")
         self.assertEqual(self.tab.js("zustand.sicht"), "projektweg")
 

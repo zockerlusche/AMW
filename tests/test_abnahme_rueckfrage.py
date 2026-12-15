@@ -2,8 +2,9 @@
 (vermutlich ein Fehlklick bei verzögerter Seite). (1) Der Knopf auf der Abschluss-Karte heißt eindeutig „Meilenstein abnehmen (fertig)“
 („Trotz Vorbehalt abnehmen (fertig)“) und fragt vor dem Auslösen zurück: Titel des Meilensteins, „wird danach veröffentlicht“, Abnehmen
 oder Abbrechen – Abbrechen ändert nichts. (2) „Abnahme zurücknehmen“ nur für den Menschen: fertig → aktiv mit Pflicht-Grund und Ereignis
-bogen_abnahme_zurueck (wer, wann, Grund) – als Knopf in Schritt 5 (Liste der abgenommenen, nur am PC) und als Befehl
-„amw bogen zuruecknehmen M<n> --grund …“ (nur der Mensch im eigenen Terminal). Eine schon erfolgte Veröffentlichung bleibt."""
+bogen_abnahme_zurueck (wer, wann, Grund) – als Knopf in Schritt 5 (seit A2942, TH200 H13: nur im Seitenfenster des abgenommenen
+Meilensteins unter ⋯, nur am PC) und als Befehl „amw bogen zuruecknehmen M<n> --grund …“ (nur der Mensch im eigenen Terminal). Eine schon
+erfolgte Veröffentlichung bleibt. A2942 (TH200 H3): kein „Trotz Vorbehalt abnehmen“ mehr."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import contextlib
 import io
@@ -138,7 +139,7 @@ class _Karte(Rundgang):
     def auf(self):
         self.oeffnen("projektweg", "document.querySelector('.pjw-schritt')")
         self.tab.js("zustand.pwSicht = 4; zustand.pwOffen = true; zeige('projektweg', true)")
-        self.warten("document.querySelector('.pjw-ab-karte')")
+        self.warten("document.querySelector('.sa-karte')")
 
     def knopf(self, schluessel):
         return f"[...document.querySelectorAll('.pjw-ansicht button')].find(b => b.textContent === t('{schluessel}'))"
@@ -183,19 +184,15 @@ class Abnehmen(_Karte):
             self.rueckfrage(False)
 
 
-class TrotzVorbehalt(_Karte):
+class OhneTrotzdem(_Karte):
+    """A2942 (TH200 H3): kein „Trotzdem selbst entscheiden“ und kein „Trotz Vorbehalt abnehmen“ – auch mit Vorbehalt nicht."""
     VORBEHALT = True
 
-    def test_trotz_vorbehalt_fragt_mit_titel_und_vorbehalt(self):
+    def test_kein_trotz_vorbehalt(self):
         self.auf()
-        k = self.knopf("pjw_trotzdem")
-        self.assertEqual(self.tab.js(f"{k}.textContent"), "Trotz Vorbehalt abnehmen (fertig)")
-        self.tab.js(f"{k}.click()")
-        frage = self.rueckfrage(False)
-        for teil in ("Anmelden", "veröffentlicht", "Der Ausfall des Firmenkontos"):
-            self.assertIn(teil, frage)
-        time.sleep(0.5)
-        self.assertEqual(self.status(), "aktiv")
+        texte = self.tab.js("[...document.querySelectorAll('.sa-karte button, .sa-karte summary')].map(b => b.textContent)")
+        self.assertNotIn("Trotz Vorbehalt abnehmen (fertig)", texte)
+        self.assertNotIn("Trotzdem selbst entscheiden ›", texte)
 
 
 class ZuruecknehmenSeite(_Karte):
@@ -206,13 +203,19 @@ class ZuruecknehmenSeite(_Karte):
     def auf(self):
         self.oeffnen("projektweg", "document.querySelector('.pjw-schritt')")
         self.tab.js("zustand.pwSicht = 4; zustand.pwOffen = true; zeige('projektweg', true)")
-        self.warten("document.querySelector('.pjw-abgenommen')")
+        self.warten("document.querySelector('.sa-archiv')")
+
+    def menue(self):
+        return f"[...document.querySelectorAll('#pjw-fenster .pjw-sf-menue button')].find(b => b.textContent === t('pjw_zuruecknehmen'))"
 
     def test_knopf_in_schritt_5_mit_grund(self):
         self.auf()
-        self.tab.js("document.querySelector('.pjw-abgenommen').open = true")
-        self.assertIn("Anmelden", self.tab.js("document.querySelector('.pjw-abgenommen').innerText"))
-        k = self.knopf("pjw_zuruecknehmen")
+        self.assertFalse(self.tab.js("!!" + self.knopf("pjw_zuruecknehmen")))                       # H13: nur im Seitenfenster
+        self.tab.js("document.querySelector('.sa-archiv').open = true")
+        self.assertIn("Anmelden", self.tab.js("document.querySelector('.sa-archiv').innerText"))
+        self.tab.js(f"document.querySelector('.sa-archiv .sa-zeile[data-bogen=\"{self.m}\"]').click()")
+        self.warten(f"!!{self.menue()}")
+        k = self.menue()
         self.assertEqual(self.tab.js(f"{k}.textContent"), "Abnahme zurücknehmen")
         self.tab.js(f"{k}.click()")
         self.warten("document.querySelector('.rueckfrage-hg .knopf.haupt')")
@@ -222,6 +225,7 @@ class ZuruecknehmenSeite(_Karte):
         self.assertIn("bleibt", frage)                                                           # die Veröffentlichung bleibt
         time.sleep(0.5)
         self.assertEqual(self.status(), "fertig")                                                # Abbrechen ändert nichts
+        self.warten(f"!!{k}")
         self.tab.js(f"{k}.click()")
         self.rueckfrage(True, GRUND)
         self.warten_status("aktiv")
@@ -230,8 +234,8 @@ class ZuruecknehmenSeite(_Karte):
 
     def test_rundgang(self):
         tun = ("zustand.pwSicht = 4; zustand.pwOffen = true; zeige('projektweg', true);"
-               " (function klick() { const d = document.querySelector('.pjw-abgenommen'); const k = " + self.knopf("pjw_zuruecknehmen") + ";"
-               " if (d && k) { d.open = true; k.click(); } else setTimeout(klick, 100); })()")
+               f" (function klick() {{ const k = {self.menue()};"
+               f" if (k) k.click(); else {{ pwOeffne({{ art: 'sa', id: {self.m} }}); setTimeout(klick, 100); }} }})()")
         for g, th in (("pc", "hell"), ("pc", "dunkel"), ("handy", "hell"), ("handy", "dunkel")):
             fehler = self.besuchen("projektweg", "abnahme-zuruecknehmen", bereit="document.querySelector('.pjw-schritt')", tun=tun,
                                    danach="document.querySelector('.rueckfrage-hg')", g=g, t=th)

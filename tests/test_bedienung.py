@@ -479,7 +479,7 @@ class Seite(Wiederholt, Grund):
                           "Benutzer und Rechte"])
         bloecke = lambda: self.tab.js("[...document.querySelectorAll('.einst > .karte > h3')].map(h => [[...h.childNodes].filter(n => n.nodeType === 3)"
                                       ".map(n => n.textContent).join('').trim(), h.querySelector('.wirkt')?.textContent || null])")
-        erwartet = {"projekt": [["Projekt", "Gilt für dieses Projekt"], ["Agenten", None], ["Projekt löschen", None]],   # A2336: nur am PC
+        erwartet = {"projekt": [["Projekt", "Gilt für dieses Projekt"], ["Leitbild", None], ["Agenten", None], ["Projekt löschen", None]],   # A2336: nur am PC; A2942: Leitbild
                     "richtlinien": [["Richtlinien", "Gilt für dieses Projekt"]],   # A2877: Reiter KR zuerst
                     "skills": [["Skills", "Gilt für alle Projekte"]],              # A2878: Sammlung für alle, Zuordnung je Projekt
                     "freigaben": [["Freigaben", "Gilt für dieses Projekt"]], "auslieferung": [["Auslieferung", "Gilt für dieses Projekt"]],

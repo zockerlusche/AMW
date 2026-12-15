@@ -172,17 +172,16 @@ class Vorher(Grund):
 
 
 class Seite(test_a2088_abschluss.Seite):
-    """Die Zeile „Fertig, wenn“ auf der Karte wie ein Thema; ihr Text auf Klick."""
-    def ziel(self):
-        self.auf()
-        return "[...document.querySelectorAll('.pjw-ab-karte .pjw-pruefung details')].find(x => x.querySelector('summary').textContent.includes(t('pjw_ziel_fertig')))"
+    """A2942 (TH200 H7): „Fertig, wenn“ zählt in der einen Zeile „geprüft“ mit (Abgleich mit dem Konzept); sein Text steht im
+    Seitenfenster unter „Endet mit“."""
+    KONZEPT = "[...document.querySelectorAll('.sa-karte .sa-geprueft .sa-gp')].find(x => x.textContent.startsWith(t('sa_konzept')))"
 
     def test_vorbehalt_ueber_dem_knopf_mit_rueckfrage(self):
-        z = self.ziel()
-        self.assertEqual(self.tab.js(f"{z}.querySelector('summary').innerText"), "„Fertig, wenn“ erfüllt")   # A2721: Beleg-Satz im Abschlussbericht
-        self.assertFalse(self.tab.js(f"{z}.open"))
-        self.tab.js(f"{z}.querySelector('summary').click()")
-        self.assertEqual(self.tab.js(f"{z}.querySelector('.pjw-zielsatz').innerText"), "Vorführung beim Menschen")
+        self.auf()
+        self.assertEqual(self.tab.js(f"{self.KONZEPT}.textContent"), "Abgleich mit dem Konzept ✓")
+        self.tab.js("document.querySelector('.sa-karte .sa-titel').click()")
+        self.warten("document.querySelector('#pjw-fenster .pjw-sf-inhalt')")
+        self.assertIn("Endet mitVorführung beim Menschen", self.tab.js("document.querySelector('#pjw-fenster .pjw-sf-inhalt').textContent"))
 
 
     def test_rundgang(self):
@@ -202,7 +201,6 @@ class SeiteNichtPruefbar(Seite):
             self.con.execute("UPDATE plan_ereignis SET text = ? WHERE id = ?", (json.dumps(e), r["id"]))
 
     def test_vorbehalt_ueber_dem_knopf_mit_rueckfrage(self):
-        z = self.ziel()
-        self.assertEqual(self.tab.js(f"{z}.querySelector('summary').innerText"), "„Fertig, wenn“ nicht prüfbar – der Beleg dafür fehlt")
-        self.tab.js(f"{z}.querySelector('summary').click()")
-        self.assertNotIn("Der Prüfer sagt", self.tab.js(f"{z}.innerText"))                    # A2721: der Satz des Prüfers steht im Abschlussbericht
+        self.auf()
+        self.assertEqual(self.tab.js(f"{self.KONZEPT}.textContent"), "Abgleich mit dem Konzept nicht prüfbar")   # A2092: nicht „✕“
+        self.assertNotIn("Der Prüfer sagt", self.tab.js("document.querySelector('.sa-karte').innerText"))   # A2721: der Satz steht im Abschlussbericht

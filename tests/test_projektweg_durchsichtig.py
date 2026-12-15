@@ -2,8 +2,8 @@
 (1) Konzept zeigt ALLE Themen (auch Entwürfe), Grobplanung ALLE Meilensteine mit Stand (auch die nach dem Grobplan dazugekommenen und
     fertige ohne Pakete), Feinplanung alle Meilensteine mit Plan-Stand und an der Schrittzeile eine Zahl statt „–“ (TL #43689) – eine
     Listen-Funktion für alle drei, Klick ins Seitenfenster.
-(2) Abschluss: Knöpfe nur, wenn der Mensch dran ist. Sonst eine Zeile Klartext „wartet auf … – für dich nichts zu tun“, kein gefüllter
-    Knopf; Hinweis, Vorbehalte und Knöpfe hinter „Trotzdem selbst entscheiden ›“.
+(2) Abschluss: Knöpfe nur, wenn der Mensch dran ist. Sonst eine Zeile Klartext „wartet auf … – für dich nichts zu tun“, kein Knopf
+    (A2942, TH200 H3: auch kein „Trotzdem selbst entscheiden ›“ mehr).
 (3) Statustexte in Klartext („Nachweise fehlen noch“ statt „nicht prüfbar, Belege fehlen“).
 Bilder PC/Handy hell/dunkel über AMW_RUNDGANG_BILDER."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
@@ -15,8 +15,7 @@ from unittest import mock
 from amw import abschlusslage, db, projektweg_seite, themen
 from tests.test_a2082_abschlusslage import Seite
 
-KARTE = "document.querySelector('.pjw-ab-karte')"
-SELBST = f"{KARTE}.querySelector('details.pjw-selbst')"
+KARTE = "document.querySelector('.sa-karte')"
 
 
 class Durchsichtig(Seite):
@@ -87,25 +86,16 @@ class Durchsichtig(Seite):
         self.schritt("abschluss")
         karte = self.tab.js(f"{KARTE}.innerText")
         self.assertIn("wartet auf den Lead: er lässt die Prüfung laufen – für dich nichts zu tun", karte)
-        self.assertIn("Prüfung noch offen", karte)                                         # Klartext statt „Prüfung fehlt“
         self.assertNotIn("wartet auf dich", karte + self.zeile("abschluss"))
         self.assertFalse(self.tab.js("!!document.querySelector('.pjw-kachel[data-schritt=abschluss] .pjw-dich')"))
-        sichtbar = f"[...{KARTE}.querySelectorAll('button, textarea')].filter(b => b.checkVisibility())"
-        self.assertEqual(self.tab.js(f"{sichtbar}.length"), 0)                             # kein Knopf, kein Feld zu sehen
+        self.assertEqual(self.tab.js(f"{KARTE}.querySelectorAll('button, textarea, details').length"), 0)   # kein Knopf, kein Feld, nichts versteckt
         self.assertEqual(self.tab.js("[...document.querySelectorAll('.pjw-ast[data-schritt=abschluss] button.haupt')].filter(b => b.checkVisibility()).length"), 0)
-        self.assertEqual(self.tab.js(f"{SELBST}.querySelector('summary').textContent"), "Trotzdem selbst entscheiden ›")
-        self.tab.js(f"{SELBST}.querySelector('summary').click()")
-        self.warten(f"{SELBST}.open")
-        texte = self.tab.js(f"{sichtbar}.map(b => b.textContent)")
-        self.assertIn(self.tab.js("t('pjw_a_starten')"), texte)
-        self.assertIn(self.tab.js("t('pjw_nacharbeit')"), texte)
 
-    def test_abschluss_bei_dir_wie_bisher(self):
+    def test_abschluss_bei_dir_knopf(self):
         self.ergebnis()
         self.schritt("abschluss")
-        self.assertIn("wartet auf dich", self.tab.js(f"{KARTE}.innerText"))
-        self.assertFalse(self.tab.js(f"!!{SELBST}"))                                       # nichts versteckt
-        self.assertTrue(self.tab.js("!!document.querySelector('.pjw-ansicht button.haupt')"))
+        self.assertNotIn("wartet auf", self.tab.js(f"{KARTE}.innerText"))                   # Lead #49764 (2): ein Knopf statt Text
+        self.assertTrue(self.tab.js(f"!!{KARTE}.querySelector('button.haupt')"))
 
     def test_lage_klartext(self):
         self.schritt("abschluss")

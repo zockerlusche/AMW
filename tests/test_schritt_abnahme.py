@@ -1,10 +1,16 @@
 """A2942 (TH200 H, I): Daten für Schritt 5 Abnahme und Archiv – Karte mit Prüfanleitung, eine Zeile „geprüft“, Knöpfe nur nach Lage,
 Archiv „Abgenommen (n)“ mit wann/von und „ohne Abnahme“, Seitenfenster mit „Abnahme zurücknehmen“ nur am abgenommenen Meilenstein."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
+import contextlib
+import glob
+import io
 import json
+import os
 import unittest
+from unittest import mock
 
-from amw import abnahme_frist, abnahme_ruecksprung, abschluss, db, kern, planansicht, planung, schritt_abnahme, verknuepfung
+from amw import (abnahme_frist, abnahme_ruecksprung, abschluss, aktionen, cli, db, kern, planansicht, planung, projektweg_seite,
+                 schritt_abnahme, verknuepfung)
 from tests import test_a2029_abschluss as a2029
 
 
@@ -52,7 +58,8 @@ class Karte(Grund):
         k, = schritt_abnahme.daten(self.con, self.pid)["karten"]
         self.assertEqual(k["lage"], "haengt")
         self.assertNotIn("abnehmen", k["knoepfe"])
-        self.assertEqual(k["haengt"][0]["punkt"], "Vorführung am Gerät")
+        self.assertEqual(k["haengt"][0], {"punkt": "Vorführung am Gerät", "grund": "kein Gerät da", "verantwortlich": "CC1",
+                                          "frist_utc": "2026-12-20T10:00:00Z"})                    # H2: Grund + wer + Frist
 
     def test_nicht_erfuellt_keine_karte(self):
         """TH200 G7: Nacharbeit → zurück nach 4 – ein nicht erfülltes Ergebnis zeigt keine Abnahme-Karte."""
@@ -69,6 +76,10 @@ class Karte(Grund):
         p = {"test": {}, "themen": [{"erfuellt": True}], "ziel": {"erfuellt": True}, "fehler": False}
         self.assertEqual(g({"pruefung": p}), {"test": None, "konzept": True})                # kein Gesamttest eingestellt
         self.assertEqual(g({"pruefung": {**p, "fehler": True}})["konzept"], False)
+        nb = {"test": {}, "themen": [{"erfuellt": True}], "ziel": {"erfuellt": False, "zustand": "nicht_pruefbar"}, "fehler": False}
+        self.assertEqual(g({"pruefung": nb})["konzept"], "nicht_pruefbar")                   # A2092: fehlende Belege sind nicht „nicht erfüllt“
+        nb["themen"] = [{"erfuellt": False, "zustand": "nicht_erfuellt"}]
+        self.assertEqual(g({"pruefung": nb})["konzept"], False)
 
 
 class Archiv(Grund):
@@ -120,9 +131,125 @@ class Fenster(Grund):
         self.assertFalse(f["zuruecknehmen"])                                                # läuft wieder
         self.assertIsNone(f["abgenommen"])
 
+    def test_fenster_in_den_daten_ohne_nachladen(self):
+        """J3: das Seitenfenster zeigt denselben Stand wie die Liste – je Karte und Archiv-Eintrag in daten, ohne Prüfanleitung (die
+        steht an der Karte)."""
+        self.bereit()
+        d = schritt_abnahme.daten(self.con, self.pid)
+        f = d["fenster"][str(self.m)]
+        self.assertIsNone(f["anleitung"])
+        self.assertEqual({k: v for k, v in f.items() if k != "anleitung"},
+                         {k: v for k, v in schritt_abnahme.fenster(self.con, self.pid, self.m).items() if k != "anleitung"})
+
+    def test_daten_im_projektweg(self):
+        self.bereit()
+        self.assertEqual(projektweg_seite.daten(self.con, self.pid)["abnahme_schritt"]["karten"][0]["bogen"], self.m)
+
     def test_unbekannter_meilenstein(self):
         with self.assertRaises(kern.AmwFehler):
             schritt_abnahme.fenster(self.con, self.pid, 9999)
+
+
+class Nachbessern(Grund):
+    """H9/H10: je Punkt, was nicht passt (mit D-Nummern eigener Dateien) – Auftrag an den Lead, an der Karte „Lead ordnet ein …“, bis
+    er einordnet (amw abnahme einordnen)."""
+    def auftraege(self):
+        return self.con.execute("SELECT kurz, text FROM nachricht WHERE von = 'AMW' AND kurz LIKE 'Abnahme M%nachbessern%'").fetchall()
+
+    def test_auftrag_an_den_lead_mit_punkten_und_dokumenten(self):
+        self.bereit()
+        r = schritt_abnahme.nachbessern(self.con, self.pid, kern.ENTWICKLER, self.m,
+                                        [{"aid": self.a1, "text": "Knopf fehlt", "dokumente": ["D7"]}, {"aid": self.a2, "text": "  "},
+                                         {"aid": None, "text": "Farbe zu grell"}])
+        self.assertEqual(r["an"], "TL")
+        n, = self.auftraege()
+        self.assertIn(f"A{self.a1} (Anmelden mit Firmenkonto): Knopf fehlt [D7]", n["text"])
+        self.assertIn("Sonst: Farbe zu grell", n["text"])
+        self.assertNotIn(f"A{self.a2}", n["text"])                                         # leere Punkte zählen nicht
+        self.assertIn("amw abnahme einordnen M", n["text"])
+        k, = schritt_abnahme.daten(self.con, self.pid)["karten"]
+        self.assertEqual((k["nachbessern"]["an"], k["nachbessern"]["n"]), ("TL", 2))
+        self.assertNotIn("nachbessern", k["knoepfe"])                                       # einmal gesendet: der Lead ist dran
+        self.assertEqual(schritt_abnahme.fenster(self.con, self.pid, self.m)["verlauf"][-1]["was"], "nachbessern")
+
+    def test_eingeordnet_dann_wieder_frei(self):
+        self.bereit()
+        schritt_abnahme.nachbessern(self.con, self.pid, kern.ENTWICKLER, self.m, [{"aid": self.a1, "text": "Knopf fehlt"}])
+        abnahme_ruecksprung.einordnen(self.con, self.pid, "TL", self.m, "falsch_geschnitten", "zu groß")
+        k, = schritt_abnahme.daten(self.con, self.pid)["karten"] or [None]
+        if k:                                                                               # Karte noch da: wieder offen
+            self.assertIsNone(k["nachbessern"])
+        self.assertIsNone(schritt_abnahme._offen_nachbessern(self.con, self.pid, self.m))
+
+    def test_nur_der_mensch_mit_text_an_einem_punkt_des_meilensteins(self):
+        self.bereit()
+        with self.assertRaises(kern.AmwFehler):
+            schritt_abnahme.nachbessern(self.con, self.pid, "TL", self.m, [{"aid": self.a1, "text": "x"}])
+        with self.assertRaises(kern.AmwFehler):
+            schritt_abnahme.nachbessern(self.con, self.pid, kern.ENTWICKLER, self.m, [{"aid": self.a1, "text": " "}])
+        with self.assertRaises(kern.AmwFehler):
+            schritt_abnahme.nachbessern(self.con, self.pid, kern.ENTWICKLER, self.m, [{"aid": 99999, "text": "x"}])
+        self.assertEqual(self.auftraege(), [])
+
+    def test_route_auch_online(self):
+        self.bereit()
+        aktionen.ausfuehren(self.con, self.pid, "/api/projektweg/nachbessern", {"bogen": self.m, "punkte": [{"aid": self.a1, "text": "x"}]})
+        self.assertEqual(len(self.auftraege()), 1)
+        with self.assertRaises(LookupError):                                                # KR28: die alte Route gibt es nicht mehr
+            aktionen.ausfuehren(self.con, self.pid, "/api/meilenstein/nacharbeit", {"bogen": self.m, "hinweis": "x"})
+
+
+class Zurueckrollen(Grund):
+    def test_ganz_weg_nur_der_mensch_mit_grund(self):
+        self.bereit()
+        with self.assertRaises(kern.AmwFehler):
+            schritt_abnahme.zurueckrollen(self.con, self.pid, "TL", self.m, "weg damit")
+        with self.assertRaises(aktionen.Ungueltig):
+            aktionen.ausfuehren(self.con, self.pid, "/api/projektweg/zurueckrollen", {"bogen": self.m, "grund": " "})
+        with self.assertRaises(aktionen.Ungueltig):                                         # online nicht
+            aktionen.ausfuehren(self.con, self.pid, "/api/projektweg/zurueckrollen", {"bogen": self.m, "grund": "weg"}, kanal="netz")
+        aktionen.ausfuehren(self.con, self.pid, "/api/projektweg/zurueckrollen", {"bogen": self.m, "grund": "weg damit"})
+        e = self.con.execute("SELECT text FROM plan_ereignis WHERE bogen_id = ? AND art = ?", (self.m, abnahme_ruecksprung.EREIGNIS)).fetchone()
+        self.assertEqual(json.loads(e["text"])["art"], "ganz_weg")
+
+
+class Befehl(Grund):
+    def amw(self, *args, von="TL"):
+        aus = io.StringIO()
+        with mock.patch.dict(os.environ, {"AMW_AGENT": "", "CLAUDECODE": "", "CLAUDE_CODE_MESSAGING_SOCKET": ""}), \
+                contextlib.redirect_stdout(aus), contextlib.redirect_stderr(aus):
+            rc = cli.main(["--projekt", "P", "--von", von, *args])
+        return rc, aus.getvalue()
+
+    def nr(self):
+        return self.con.execute("SELECT nr FROM bogen WHERE id = ?", (self.m,)).fetchone()[0]
+
+    def test_lead_ordnet_ein(self):
+        self.bereit()
+        rc, text = self.amw("abnahme", "einordnen", f"M{self.nr()}", "--art", "fehler", "--aufgabe", f"A{self.a1}", "--grund", "Knopf fehlt")
+        self.assertEqual(rc, 0, text)
+        self.assertIn("Nachtrag", text)
+        e = self.con.execute("SELECT von, text FROM plan_ereignis WHERE bogen_id = ? AND art = ?", (self.m, abnahme_ruecksprung.EREIGNIS)).fetchone()
+        self.assertEqual((e["von"], json.loads(e["text"])["aid"]), ("TL", self.a1))
+
+    def test_ganz_weg_nicht_vom_lead(self):
+        self.bereit()
+        rc, text = self.amw("abnahme", "einordnen", f"M{self.nr()}", "--art", "ganz_weg", "--grund", "weg")
+        self.assertNotEqual(rc, 0, text)
+        self.assertIn("nur der Mensch", text)
+
+
+class AltesWegWeg(unittest.TestCase):
+    """KR28: die alte Abschluss-Karte, die Reiter, die Chips unten und der tote Grob-/Feinplan der alten Planung sind weg."""
+    def test_alte_wege_weg(self):
+        wurzel = os.path.join(os.path.dirname(__file__), "..", "amw", "workbench")
+        js = "".join(open(f, encoding="utf-8").read() for f in glob.glob(os.path.join(wurzel, "skript", "*.js")))
+        css = "".join(open(f, encoding="utf-8").read() for f in glob.glob(os.path.join(wurzel, "stil", "*.css")))
+        for weg in ("function pwAbschlussKarte", "function pwAbschlussListe", "function pwAbgenommen", "pwTrotzdem", "pjw_trotzdem",
+                    "function pwMitReitern", "PW_REITER", "class: \"pjw-hinten\"", "function pmAnsicht", "/api/meilenstein/nacharbeit"):
+            self.assertNotIn(weg, js, weg)
+        for weg in (".pjw-seg", ".pjw-unter", ".pjw-hinten {", ".pjw-chip {"):
+            self.assertNotIn(weg, css, weg)
 
 
 if __name__ == "__main__":

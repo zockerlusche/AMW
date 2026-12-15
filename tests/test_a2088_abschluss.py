@@ -376,13 +376,12 @@ class TexteVollstaendig(Grund):
             for art in set(belege.TEXT) - allgemein:
                 for k in (f"pjw_vb_{art}", f"pjw_vb_{art}1"):                                   # A2721: je Paket steht der Grund im Abschlussbericht (belege.TEXT)
                     self.assertIn(k, t, s)
-            for z in ("erfuellt", "nicht_erfuellt", "nicht_pruefbar"):
-                self.assertIn(f"pjw_z_{z}", t, s)
         self.assertIn("nicht_pruefbar", abschlusslage.TEXT)
 
 
 class Seite(Rundgang):
-    """Die Karte: je Thema ein Wort, Vorbehalte über dem Knopf, „Trotz Vorbehalt abnehmen“ mit Rückfrage."""
+    """Die Karte: Vorbehalte über dem Knopf, sie stehen in der Rückfrage vor dem Abnehmen. A2942 (TH200 H3, H7): kein eigener Knopf „Trotz
+    Vorbehalt abnehmen“ mehr, „geprüft“ ist eine Zeile (die Wörter je Thema stehen im Abschlussbericht)."""
     BELEG = "neben"
 
     def daten(self):
@@ -418,18 +417,19 @@ class Seite(Rundgang):
     def auf(self):
         self.oeffnen("projektweg", "document.querySelector('.pjw-schritt')")
         self.tab.js("zustand.pwSicht = 4; zustand.pwOffen = true; zeige('projektweg', true)")
-        self.warten("document.querySelector('.pjw-ab-karte')")
-        return self.tab.js("document.querySelector('.pjw-ab-karte').innerText")
+        self.warten("document.querySelector('.sa-karte')")
+        return self.tab.js("document.querySelector('.sa-karte').innerText")
+
+    KNOPF = "[...document.querySelectorAll('.sa-karte button')].find(b => b.textContent === t('pjw_abnehmen_m'))"
 
     def test_vorbehalt_ueber_dem_knopf_mit_rueckfrage(self):
         text = self.auf()
-        for teil in ("erfüllt", "ohne Gesamttest", "1 Paket: Commit gefunden, liegt aber nicht auf main", "Der Ausfall des Firmenkontos"):
+        for teil in ("ohne Gesamttest", "1 Paket: Commit gefunden, liegt aber nicht auf main", "Der Ausfall des Firmenkontos"):
             self.assertIn(teil, text)
-        self.assertEqual(text.count("ohne Gesamttest"), 1)                                   # A2573: Wert statt Satz
-        self.assertFalse(self.tab.js("document.querySelector('.pjw-vorbehalte').classList.contains('ruhig')"))
-        knopf = "[...document.querySelectorAll('.pjw-ansicht button')].find(b => b.textContent === t('pjw_trotzdem'))"
-        self.assertTrue(self.tab.js(f"!!{knopf} && {knopf}.getBoundingClientRect().top > document.querySelector('.pjw-vorbehalte').getBoundingClientRect().bottom"))
-        self.assertEqual(self.tab.js("[...document.querySelectorAll('.pjw-ansicht button')].filter(b => b.textContent.startsWith(t('pjw_abnehmen_m', { m: '' }).trim())).length"), 0)
+        self.assertFalse(self.tab.js("document.querySelector('.sa-vorbehalte').classList.contains('ruhig')"))
+        knopf = self.KNOPF
+        self.assertTrue(self.tab.js(f"!!{knopf} && {knopf}.getBoundingClientRect().top > document.querySelector('.sa-vorbehalte').getBoundingClientRect().bottom"))
+        self.assertNotIn("Trotz Vorbehalt abnehmen (fertig)", self.tab.js("[...document.querySelectorAll('.sa-karte button')].map(b => b.textContent)"))
         self.tab.js(f"{knopf}.click()")
         self.assertIn("Der Ausfall des Firmenkontos", self.rueckfrage(False))
         self.assertEqual(self.con.execute("SELECT status FROM bogen WHERE id = ?", (self.m,)).fetchone()[0], "aktiv")      # Nein gesagt: nichts geschieht
@@ -449,12 +449,12 @@ class Seite(Rundgang):
         for g, th in (("pc", "hell"), ("pc", "dunkel"), ("handy", "hell"), ("handy", "dunkel")):
             fehler = self.besuchen("projektweg", f"projektweg-vorbehalt-{self.BELEG}", bereit="document.querySelector('.pjw-schritt')",
                                    tun="zustand.pwSicht = 4; zustand.pwOffen = true; zeige('projektweg', true)",
-                                   danach="document.querySelector('.pjw-ab-karte')", g=g, t=th)
+                                   danach="document.querySelector('.sa-karte')", g=g, t=th)
             self.assertEqual(fehler, [], f"{g} {th}")
 
 
 class SeiteAlt(Seite):
-    """Eine Prüfung von vor dieser Version: „Trotz Vorbehalt abnehmen“, der Satz steht in der Rückfrage – auf beiden Seiten."""
+    """Eine Prüfung von vor dieser Version: der Satz steht an der Karte über dem Knopf und in der Rückfrage."""
     def daten(self):
         super().daten()
         with db.schreiben(self.con):
@@ -464,19 +464,16 @@ class SeiteAlt(Seite):
 
     def test_vorbehalt_ueber_dem_knopf_mit_rueckfrage(self):
         self.assertIn("Prüfung von vor dieser Version", self.auf())
-        knopf = "[...document.querySelectorAll('.pjw-ansicht button')].find(b => b.textContent === t('pjw_trotzdem'))"
-        self.assertFalse(self.tab.js("[...document.querySelectorAll('.pjw-ansicht button')].some(b => b.textContent === t('pjw_abnehmen_m', { m: 'M1' }))"))
+        knopf = self.KNOPF
         self.tab.js(f"{knopf}.click()")
         self.assertIn("der Prüfer sah den Code nicht", self.rueckfrage(False))
-        # A2408 (B30): die Planansicht „Meilensteine“ entfällt – derselbe Zweck im Baum: der Hinweis auf die alte Prüfung steht im Schritt
-        # Abschluss über dem Knopf (eine Prüfung von vor dieser Version hat keine Vorbehalte-Liste, ihr Satz steht in der Rückfrage)
         self.assertTrue(self.tab.js("(v => !!v && !!v.closest('.pjw-ast[data-schritt=abschluss]') && !!(v.compareDocumentPosition("
-                                    f"{knopf}) & Node.DOCUMENT_POSITION_FOLLOWING))(document.querySelector('.pjw-a-alt'))"))
+                                    f"{knopf}) & Node.DOCUMENT_POSITION_FOLLOWING))(document.querySelector('.sa-vorbehalte'))"))
         self.assertEqual(self.con.execute("SELECT status FROM bogen WHERE id = ?", (self.m,)).fetchone()[0], "aktiv")
 
     def test_rundgang(self):
         fehler = self.besuchen("projektweg", "projektweg-alt", bereit="document.querySelector('.pjw-schritt')",
-                               tun="zustand.pwSicht = 4; zustand.pwOffen = true; zeige('projektweg', true)", danach="document.querySelector('.pjw-ab-karte')", g="handy", t="hell")
+                               tun="zustand.pwSicht = 4; zustand.pwOffen = true; zeige('projektweg', true)", danach="document.querySelector('.sa-karte')", g="handy", t="hell")
         self.assertEqual(fehler, [])
 
 
@@ -491,17 +488,10 @@ class SeiteNichtPruefbar(Seite):
 
     def test_vorbehalt_ueber_dem_knopf_mit_rueckfrage(self):
         text = self.auf()
-        for teil in ("nicht prüfbar – 1 Paket ohne gefundenen Commit", "wartet auf den Lead: er reicht noch Nachweise nach – für dich nichts zu tun"):   # A2709
+        for teil in ("Abgleich mit dem Konzept nicht prüfbar", "wartet auf den Lead: er reicht noch Nachweise nach – für dich nichts zu tun"):   # A2709; A2942: H7
             self.assertIn(teil, text)
         self.assertNotIn("wartet auf dich", text)                                           # zuerst der Lead (B2938)
-        self.assertTrue(self.tab.js("document.querySelector('.pjw-vorbehalte').classList.contains('ruhig')"))     # Farbe nur, wenn der Mensch dran ist
-        knopf = "[...document.querySelectorAll('.pjw-ansicht button')].find(b => b.textContent === t('pjw_trotzdem'))"
-        self.assertFalse(self.tab.js(f"{knopf}.checkVisibility()"))                          # A2709 (B3041): hinter „Trotzdem selbst entscheiden ›“
-        self.assertTrue(self.tab.js(f"!!{knopf}"))                                          # verboten ist es dem Menschen nicht
-        self.tab.js(f"{knopf}.click()")
-        self.assertIn("Nachweise fehlen noch", self.rueckfrage(False))                      # A2709: Klartext
-        # A2408 (B30): die Planansicht „Meilensteine“ entfällt – derselbe Zweck im Baum: der Vorbehalt steht im Schritt Abschluss über dem Knopf
-        self.assertTrue(self.tab.js("(v => !!v && !!v.closest('.pjw-ast[data-schritt=abschluss]') && !!(v.compareDocumentPosition("
-                                    f"{knopf}) & Node.DOCUMENT_POSITION_FOLLOWING))(document.querySelector('.pjw-vorbehalte'))"))
+        self.assertTrue(self.tab.js("document.querySelector('.sa-vorbehalte').classList.contains('ruhig')"))     # Farbe nur, wenn der Mensch dran ist
+        self.assertEqual(self.tab.js("document.querySelectorAll('.sa-karte button').length"), 0)   # A2942 (TH200 A13, H3): kein Knopf, kein „Trotzdem“
         self.assertEqual(self.con.execute("SELECT status FROM bogen WHERE id = ?", (self.m,)).fetchone()[0], "aktiv")
 
