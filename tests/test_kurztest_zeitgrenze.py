@@ -13,6 +13,7 @@ import os
 import shlex
 import tempfile
 import time
+import unittest
 from contextlib import redirect_stdout
 from unittest import mock
 
@@ -70,19 +71,55 @@ class Zeitgrenze(LaufGrund):
         self.assertIn("Ran 3 tests", text)
 
 
+def ausfuehren_als(rc, ganz, gesehen):
+    """Ersatz für abnahme.ausfuehren: schreibt `ganz` in die Datei hinter --ausgabe (falls im Befehl) und gibt wie abnahme nur das
+    Ende zurück – pruefung_c._laufen selbst läuft echt."""
+    def ausfuehren(befehl, ordner, umgebung, frist=None, stdout_datei=None):
+        teile = shlex.split(befehl, posix=False)
+        gesehen["befehl"] = befehl
+        if "--ausgabe" in teile:
+            gesehen["datei"] = teile[teile.index("--ausgabe") + 1]
+            with open(gesehen["datei"], "w", encoding="utf-8") as f:
+                f.write(ganz)
+        return {"rc": rc, "ausgabe": ganz[-4000:], "zeitlimit": False, "dauer_s": 1.0}
+    return ausfuehren
+
+
+OFFEN_ZEILE = f"!! {testlauf.ZEITGRENZE_DIREKT}: 1 – test_hilfesaetze_kurz"
+OFFEN_AUSGABE = "Kurztest: …\n" + OFFEN_ZEILE + "\nRan 1476 tests in 299.860s\n\nFAILED (nicht gelaufen=1)\n"
+
+
+class PruefungC(unittest.TestCase):
+    """P2164: die Regressions-Kurzsuite der Prüfung C (pruefung_c.KURZTEST) läuft auch über _laufen – rc RC_OFFEN ist dort Technik,
+    nicht ROT „Regressions-Kurzsuite rot“; ein anderer Befehl mit rc 4 bleibt rot."""
+
+    def laufen(self, befehl, rc, ganz):
+        with tempfile.TemporaryDirectory() as ordner, \
+                mock.patch.object(pruefung_c.abnahme, "ausfuehren", ausfuehren_als(rc, ganz, {})), \
+                mock.patch("amw.arbeiter.umgebung", return_value={}):
+            os.makedirs(os.path.join(ordner, "stand"))
+            return pruefung_c._laufen({"klon": os.path.join(ordner, "stand")}, befehl, 60)
+
+    def test_kurzsuite_mit_offenem_direktem_modul_ist_technik(self):
+        r = self.laufen(pruefung_c.KURZTEST.format(basis="main"), testlauf.RC_OFFEN, OFFEN_AUSGABE)
+        self.assertEqual(r["befund"], "C/technik")
+        self.assertEqual(r["grund"], OFFEN_ZEILE)
+
+    def test_kurzsuite_rot_bleibt_rot(self):
+        self.assertEqual(self.laufen(pruefung_c.KURZTEST.format(basis="main"), 1, "FAILED (failures=1)\n")["befund"], "C/rot")
+
+    def test_anderer_befehl_mit_rc_4_bleibt_rot(self):
+        self.assertEqual(self.laufen("godot --headless -s tests/kurz.gd", testlauf.RC_OFFEN, "4 Fehler\n")["befund"], "C/rot")
+
+
 class Vorpruefung(Kurztest):
     def rechnen(self, rc, ganz):
         fix, prid = self.gestellt()
         basis = vorpruefung._kurz_angestossen(self.con, self.a, prid)[1]["basis"]
         gesehen = {}
-
-        def laufen(q, befehl, frist, werkzeuge=None, extra=None):
-            teile = shlex.split(befehl, posix=False)
-            gesehen["datei"] = teile[teile.index("--ausgabe") + 1]
-            with open(gesehen["datei"], "w", encoding="utf-8") as f:
-                f.write(ganz)
-            return {"rc": rc, "ausgabe": ganz[-100:], "befund": "C/rot" if rc else None}
-        with tempfile.TemporaryDirectory() as arbeit, mock.patch.object(pruefung_c, "_laufen", laufen):
+        with tempfile.TemporaryDirectory() as arbeit, \
+                mock.patch.object(pruefung_c.abnahme, "ausfuehren", ausfuehren_als(rc, ganz, gesehen)), \
+                mock.patch("amw.arbeiter.umgebung", return_value={}):
             r = vorpruefung.kurztest_rechnen(self.con, self.a, fix, basis, arbeit, 5)
             self.assertEqual(os.path.dirname(gesehen["datei"]), arbeit)                  # im Arbeitsordner des Laufs
         return r
@@ -94,12 +131,10 @@ class Vorpruefung(Kurztest):
         self.assertIsNone(r["befund"])
 
     def test_offenes_direktes_modul_ist_technik(self):
-        zeile = f"!! {testlauf.ZEITGRENZE_DIREKT}: 1 – test_hilfesaetze_kurz"
-        r = self.rechnen(testlauf.RC_OFFEN, "Kurztest: …\n" + zeile + "\nRan 1476 tests in 299.860s\n\nFAILED (nicht gelaufen=1)\n")
+        r = self.rechnen(testlauf.RC_OFFEN, OFFEN_AUSGABE)
         self.assertEqual(r["befund"], "C/technik")
-        self.assertEqual(r["grund"], zeile)
+        self.assertEqual(r["grund"], OFFEN_ZEILE)
 
 
 if __name__ == "__main__":
-    import unittest
     unittest.main()
