@@ -42,14 +42,15 @@ def einstellung(con, pid):
     return kern.projekt_wahl(con, pid, "sprachpruefung")
 
 
-def _spawn(pid, prid, umgebung=None):
-    befehl = [sys.executable, "-I", "-X", "utf8", EINSTIEG, "--projekt-id", str(pid), "--pruefung", str(prid)]
+def _spawn(pid, prid, umgebung=None, kurztest=False):
+    befehl = [sys.executable, "-I", "-X", "utf8", EINSTIEG, "--projekt-id", str(pid), "--pruefung", str(prid)] + (["--kurztest"] if kurztest else [])
     flags = (0x00000008 | 0x00000200 | OHNE_FENSTER) if os.name == "nt" else 0        # DETACHED, NEW_GROUP wie der Stil-Leser
     return subprocess.Popen(befehl, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True,
                             creationflags=flags, env=umgebung, start_new_session=os.name != "nt").pid
 
 
 STARTER = _spawn             # Tests setzen eine Attrappe; tests/abschotten schaltet das Anstoßen ganz ab (AMW_SPRACHE_AUS)
+KURZ_STARTER = lambda pid, prid: _spawn(pid, prid, kurztest=True)   # A3011 – Tests: Attrappe; tests/abschotten: AMW_KURZTEST_AUS
 
 
 def gilt(con, pid):
@@ -300,14 +301,191 @@ def ausfuehren(con, pid, prid, werkzeuge=None):
     return aus
 
 
+# --- A3011 (Marcel 15.12., TH188): den Kurztest der Prüfbitte startet die AMW selbst --------------------------------------------
+# Fehlt im Projekt AMW der grüne Kurztest auf genau dem SHA, nimmt pruefbitte die Bitte trotzdem an, hält die Meldung an den Prüfer
+# zurück (kurztest_merken) und stößt diesen losgelösten Prozess an: als Lauf der Schlange (selbst, ohne Klon des Agenten), amw.testlauf
+# --kurz gegen den Start-Commit in einem frischen Checkout des SHA – wie die Prüfung C (pruefung_c._frisch/_laufen). Grün: die Bitte
+# geht mit „Kurztest L<nr>“ an den Prüfer, danach Stil und Sprachprüfung (betrieb.nach_annahme). Rot: die AMW setzt die Prüfbitte auf
+# ROT, Meldung an den Bauer mit den roten Modulen, Fehlerblöcken (gekürzt) und der Ausgabe-Datei. Technik (Zeitlimit, nicht
+# ausführbar, nicht drangekommen): Meldung an den Lead, die Bitte bleibt zurückgehalten.
+#   kurztest_angestossen {"pruefung", "basis", "prozess", "meldung": {"von", "an", "kurz", "text", "aufgabe", "bilder"}}
+#   kurztest_befund      {"pruefung", "stand": "gruen" | "rot" | "technik", "lauf", "grund"}
+KURZ_ANGESTOSSEN, KURZ_BEFUND = "kurztest_angestossen", "kurztest_befund"
+KURZ_FOLGT = "Kurztest läuft (automatisch)"     # steht in „Läufe: …“, bis der Lauf grün ist – dann „Kurztest L<nr>“
+KURZ_RESERVE_S = 300                             # über die Grenze des Kurztests hinaus, bevor die AMW ihn als hängend beendet
+
+
+def kurztest_merken(con, pid, prid, meldung):
+    """In der Transaktion der Prüfbitte: Meldung an den Prüfer zurückhalten, Start-Commit festhalten (wie A2057)."""
+    p = con.execute("SELECT sha, aufgabe_id FROM pruefung WHERE id = ?", (prid,)).fetchone()
+    db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=KURZ_ANGESTOSSEN, aufgabe_id=p["aufgabe_id"],
+                 text=json.dumps({"pruefung": prid, "basis": start_commit(con, pid, p["sha"]), "meldung": meldung}, ensure_ascii=False))
+
+
+def _kurz_angestossen(con, pid, prid):
+    return next(((i, e) for i, _, e in _ereignisse(con, pid, KURZ_ANGESTOSSEN) if e.get("pruefung") == prid), (0, {}))
+
+
+def kurztest_offen(con, pid, prid):
+    """Wartet die Prüfbitte auf den Kurztest der AMW (angestoßen, noch kein Befund)?"""
+    return bool(_kurz_angestossen(con, pid, prid)[0]) and not any(e.get("pruefung") == prid for _, _, e in _ereignisse(con, pid, KURZ_BEFUND))
+
+
+def kurztest_anstossen(con, pid, prid):
+    """Nach der Prüfbitte: den losgelösten Kurztest-Prozess starten. Startet er nicht, erfährt es der Lead (Technik)."""
+    if os.environ.get("AMW_KURZTEST_AUS"):
+        return None
+    eid, e = _kurz_angestossen(con, pid, prid)
+    try:
+        prozess = KURZ_STARTER(pid, prid)
+    except OSError as x:
+        kurztest_abschliessen(con, pid, prid, "technik", None, grund=f"ließ sich nicht starten ({x})")
+        return None
+    with db.schreiben(con):
+        con.execute("UPDATE plan_ereignis SET text = ? WHERE id = ?", (json.dumps({**e, "prozess": prozess}, ensure_ascii=False), eid))
+    return prozess
+
+
+def kurztest_befehl(basis):
+    """Der Befehl des Laufs – beginnt mit testlauf.KURZ_BEFEHL, daran erkennt betrieb.kurztest_gruen den Kurztest."""
+    from . import testlauf
+    return testlauf.KURZ_BEFEHL.split() + ["--basis", basis or "main"]
+
+
+def kurztest_rechnen(con, pid, sha, basis, arbeit, minuten, werkzeuge=None):
+    """amw.testlauf --kurz auf `sha` gegen `basis` in einem frischen Checkout unter `arbeit` – dieselbe Umgebung wie die Prüfung C.
+    Rückgabe: {"rc", "ausgabe", "befund": None | "C/rot" | "C/technik", "grund"?}."""
+    from . import pruefung_c
+    ordner = kern.projekt_ordner(con, pid)
+    if not ordner or not os.path.isdir(ordner):
+        return {"rc": None, "ausgabe": "", "befund": "C/technik", "grund": "kein Projektordner"}
+    p = {"nr": 0, "daten": arbeit, "port": 0, "autocrlf": pruefung_c.autocrlf_projekt(ordner)}
+    u = pruefung_c._umgebung(p)
+    repo = pruefung_c.repo_anlegen(p)                # eigenes Prüf-Repo (bare) – nie das .git des Projekts
+    _git(["--git-dir", repo, "fetch", "-q", "--no-tags", ordner, "+refs/heads/*:refs/heads/*"], u)
+    try:
+        _git(["--git-dir", repo, "cat-file", "-e", f"{sha}^{{commit}}"], u)
+    except RuntimeError:
+        return {"rc": None, "ausgabe": "", "befund": "C/technik", "grund": f"{sha[:8]} steht in keinem Zweig des Projekts"}
+    q = pruefung_c._frisch(p, sha)
+    return pruefung_c._laufen(q, " ".join(kurztest_befehl(basis)), minuten * 60 + KURZ_RESERVE_S, werkzeuge=werkzeuge,
+                              extra={"AMW_KURZTEST_MIN": str(minuten)})
+
+
+def rote_module(ausgabe):
+    """Die roten Testmodule aus der Ausgabe von amw.testlauf: Fortschritt „[n/N] modul ROT …“ und Fehlerblöcke „FAIL: x (modul.Klasse.x)“."""
+    import re
+    aus = re.findall(r"^\[\d+/\d+\] (\S+) ROT\b", ausgabe or "", re.M)
+    for m in re.findall(r"^(?:FAIL|ERROR): \S+ \(([\w.]+)\)", ausgabe or "", re.M):
+        mod = ".".join(m.split(".")[:2]) if m.startswith("tests.") else m.split(".")[0]
+        aus.append(mod.removeprefix("tests."))
+    return list(dict.fromkeys(aus))
+
+
+def kurztest_ausfuehren(con, pid, prid, werkzeuge=None):
+    """Im losgelösten Prozess: als Lauf anmelden, warten bis er dran ist, rechnen, Lauf beenden („Stand <sha> sauber“), abschließen."""
+    from . import belegung, betrieb, laufdienst, testlauf
+    p = con.execute("SELECT * FROM pruefung WHERE id = ? AND projekt_id = ?", (prid, pid)).fetchone()
+    e = _kurz_angestossen(con, pid, prid)[1]
+    if not p or not e:
+        return None
+    agent = kern.lead(con, pid) or kern.ENTWICKLER
+    minuten = betrieb._kurztest_min(con, pid)
+    r, lid, pfad = None, None, None
+    try:
+        lid = betrieb.lauf_start(con, pid, agent, f"Kurztest P{prid} (automatisch) {p['zweig']}@{p['sha'][:8]}", None, True, False,
+                                 p["aufgabe_id"], warten=True, erwartet_min=minuten, frist_min=betrieb.NEBEN_FRIST_MIN,
+                                 waechter=os.getpid(), befehl=kurztest_befehl(e.get("basis")), ordner=None, selbst=True, ohne_klon=True)
+        belegung.lauf_merken(lid, os.getpid())
+        while True:
+            l = betrieb.lauf_zeile(con, pid, lid)
+            if l["status"] == "laeuft":
+                break
+            if l["status"] in ("fertig", "abgebrochen"):
+                raise RuntimeError(f"L{lid} ist {l['status']} – in der Lauf-Schlange nicht drangekommen")
+            time.sleep(5)
+        betrieb.lauf_uebernehmen(con, lid, "agent")
+        pfad = laufdienst.ergebnis_pfad(betrieb.lauf_zeile(con, pid, lid))
+        with tempfile.TemporaryDirectory(prefix="amw-kurztest-", ignore_cleanup_errors=True) as arbeit:
+            r = kurztest_rechnen(con, pid, p["sha"], e.get("basis"), arbeit, minuten, werkzeuge=werkzeuge)
+    except Exception as x:                                    # noqa: BLE001 – niemand sieht die Ausgabe: als Befund eintragen
+        r = {"rc": None, "ausgabe": "", "befund": "C/technik", "grund": f"{type(x).__name__}: {x}"[:400]}
+    finally:
+        r = r or {"rc": None, "ausgabe": "", "befund": "C/technik", "grund": "abgebrochen"}
+        if lid:
+            try:
+                if pfad:
+                    try:
+                        with open(pfad, "w", encoding="utf-8", errors="replace") as f:
+                            f.write(f"# AMW L{lid} · Kurztest P{prid} (automatisch)\n# Befehl: {' '.join(kurztest_befehl(e.get('basis')))}\n"
+                                    f"# Stand {p['sha']} sauber\n{r.get('ausgabe') or r.get('grund') or ''}\n")
+                    except OSError:
+                        pfad = None
+                letzte = next((z.strip() for z in reversed((r.get("ausgabe") or "").splitlines()) if z.strip()), "")
+                if r["befund"] == "C/technik":
+                    ergebnis = f"nicht gerechnet: {r.get('grund') or letzte}"
+                else:                                         # frischer Checkout genau dieses Stands – sauber
+                    ergebnis = f"rc {r['rc']} · Stand {p['sha']} sauber" + (f" · Ausgabe: {pfad}" if pfad else "") + (f" · {letzte}" if letzte else "")
+                betrieb.lauf_ende(con, pid, agent, lid, r["rc"] if r["rc"] is not None else 1, ergebnis[:500])
+            finally:
+                belegung.lauf_vergessen(lid)
+    stand = "gruen" if r["befund"] is None else "rot" if r["befund"] == "C/rot" else "technik"
+    grund = r.get("grund") or (testlauf.haenger(r.get("ausgabe") or "") or [""])[0] if stand == "technik" else None
+    kurztest_abschliessen(con, pid, prid, stand, lid, ausgabe=r.get("ausgabe"), pfad=pfad, grund=grund)
+    return stand
+
+
+def kurztest_abschliessen(con, pid, prid, stand, lid, ausgabe=None, pfad=None, grund=None):
+    """Befund eintragen und weitergeben: grün → die zurückgehaltene Prüfbitte an den Prüfer (mit dem Lauf), dann Stil und Sprachprüfung;
+    rot → Prüfbitte ROT, Meldung an den Bauer; technik → Meldung an den Lead. Ist die Prüfbitte inzwischen nicht mehr offen (ersetzt,
+    zurückgezogen), nur der Befund."""
+    from . import betrieb, mitschrift, testlauf, wartegrund
+    p = con.execute("SELECT * FROM pruefung WHERE id = ? AND projekt_id = ?", (prid, pid)).fetchone()
+    m = _kurz_angestossen(con, pid, prid)[1].get("meldung") or {}
+    lauf = f"L{lid}" if lid else "kein Lauf"
+    with db.schreiben(con):
+        db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=KURZ_BEFUND, aufgabe_id=p["aufgabe_id"] if p else None,
+                     text=json.dumps({"pruefung": prid, "stand": stand, "lauf": lid, "grund": grund}, ensure_ascii=False))
+        if not p or p["ergebnis"] != "offen":
+            return stand
+        if stand == "gruen":
+            con.execute("UPDATE pruefung SET punkte = replace(punkte, ?, ?) WHERE id = ?", (KURZ_FOLGT, f"Kurztest {lauf}", prid))
+            kern._posten(con, pid, m.get("von") or p["bauer"], m.get("an") or p["pruefer"], "pruefbitte",
+                         m.get("kurz") or f"Prüfbitte P{prid}: {p['zweig']}@{p['sha'][:8]}",
+                         (m.get("text") or "").replace(KURZ_FOLGT, f"Kurztest {lauf}"), aufgabe_id=p["aufgabe_id"])
+            mitschrift.zeile("prüfung", f"P{prid} an den Prüfer", f"A{p['aufgabe_id']}" if p["aufgabe_id"] else None, f"Kurztest {lauf} grün")
+        elif stand == "rot":
+            module = rote_module(ausgabe)
+            bloecke = "\n".join(testlauf._berichte(ausgabe or ""))
+            text = (f"Der Kurztest der AMW auf genau {p['sha'][:8]} ist rot ({lauf}) – die Prüfbitte ging nicht an {p['pruefer']}."
+                    + (f"\nRote Module: {', '.join(module)}" if module else "")
+                    + (f"\n\n{bloecke[:1500]}" + (" …" if len(bloecke) > 1500 else "") if bloecke else "")
+                    + (f"\n\nGanze Ausgabe: {pfad}" if pfad else "") + "\n\nNachbessern, dann neue Prüfbitte auf dem neuen Stand.")
+            con.execute("UPDATE pruefung SET ergebnis = 'rot', bemerkung = ?, ergebnis_utc = ? WHERE id = ?",
+                        (f"Kurztest {lauf} rot" + (f": {', '.join(module)}" if module else ""), db.jetzt(), prid))
+            kern._posten(con, pid, "AMW", p["bauer"], "meldung", f"P{prid} ROT: Kurztest {lauf} rot"
+                         + (f" – {', '.join(module[:3])}" if module else ""), text, aufgabe_id=p["aufgabe_id"])
+            mitschrift.zeile("prüfung", f"P{prid}", f"A{p['aufgabe_id']}" if p["aufgabe_id"] else None, "rot", "AMW (Kurztest)")
+            wartegrund.erledige(con, pid, *wartegrund.stichwort("wartet_pruefung", f"P{prid}"), f"P{prid} ROT", leise=True)   # die Meldung weckt
+        else:
+            lead = kern.lead(con, pid) or kern.ENTWICKLER
+            kern._posten(con, pid, "AMW", lead, "meldung", f"P{prid}: Kurztest nicht gelaufen ({lauf}) – Prüfbitte zurückgehalten",
+                         f"Der Kurztest der AMW zu P{prid} ({p['zweig']}@{p['sha'][:8]}, {p['bauer']}) lief technisch nicht: {grund or 'ohne Grund'}."
+                         + (f"\nAusgabe: {pfad}" if pfad else "") + f"\nDie Prüfbitte liegt noch nicht bei {p['pruefer']}.", aufgabe_id=p["aufgabe_id"])
+    if stand == "gruen":
+        betrieb.nach_annahme(con, pid, prid, bool(m.get("bilder")))
+    return stand
+
+
 def main(argv=None):
     import argparse
     ap = argparse.ArgumentParser(prog="amw-vorpruefung")
     ap.add_argument("--projekt-id", type=int, required=True)
     ap.add_argument("--pruefung", type=int, required=True)
+    ap.add_argument("--kurztest", action="store_true", help="A3011: der Kurztest der Prüfbitte statt der Sprachprüfung")
     x = ap.parse_args(argv)
     con = db.verbinde()
     try:
-        ausfuehren(con, x.projekt_id, x.pruefung)
+        (kurztest_ausfuehren if x.kurztest else ausfuehren)(con, x.projekt_id, x.pruefung)
     finally:
         con.close()

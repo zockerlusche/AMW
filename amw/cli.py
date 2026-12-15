@@ -777,7 +777,7 @@ def _paket_fertig(con, pid, a):
     else:
         prid = betrieb.pruefbitte(con, pid, von, pruefer, zweig, a.sha, a.punkte, aid, gruppe=a.gruppe, hinweis=a.hinweis,
                                   ohne_bild=a.ohne_bild, rot=getattr(a, "rot", None), gruen=getattr(a, "gruen", None), belege=True)
-        print(f"P{prid} an {pruefer}")
+        print(_pruefbitte_zeile(con, pid, prid, pruefer))
         neu = kern.aufgabe_status(con, pid, von, aid, "wartet", auf=f"P{prid}", wartet_auf=f"Prüfung P{prid} bei {pruefer}")
         print(f"A{aid} → {neu} · wartet auf P{prid} ({pruefer})")
     holen = con.execute("SELECT 1 FROM plan_ereignis WHERE aufgabe_id = ? AND art IN ('paket_holen', 'startwissen')", (aid,)).fetchone()
@@ -2994,13 +2994,22 @@ def cmd_lauf(a, con):
                   f"{' GPU' if r['gpu'] else ''} {_zeit(r['start_utc'])}–{_zeit(r['ende_utc']) or '…'} rc {r['rc'] if r['rc'] is not None else '–'}  {r['beschreibung']}")
 
 
+def _pruefbitte_zeile(con, pid, prid, pruefer):
+    """A3011: geht die Prüfbitte gleich an den Prüfer, oder rechnet erst der Kurztest der AMW?"""
+    from . import vorpruefung
+    if vorpruefung.kurztest_offen(con, pid, prid):
+        return (f"P{prid} angenommen – die AMW rechnet den Kurztest auf genau diesem Stand selbst; grün: an {pruefer} (mit dem Lauf),"
+                " rot: ROT an dich mit den roten Modulen")
+    return f"P{prid} an {pruefer}"
+
+
 def cmd_pruefung(a, con):
     pid = _projekt(con, a)
     if a.aktion == "bitte":
         prid = betrieb.pruefbitte(con, pid, _von(a), a.pruefer, a.zweig, a.sha, a.punkte, a.aufgabe, stufe=a.stufe,
                                   gruppe=a.gruppe, hinweis=a.hinweis, ohne_bild=a.ohne_bild, teil=a.teil, rot=a.rot, gruen=a.gruen,
                                   belege=_von(a) != kern.ENTWICKLER)
-        print(f"P{prid} an {a.pruefer}" + (" (Teil-Lieferung: die Aufgabe bleibt nach dem Live offen)" if a.teil else ""))
+        print(_pruefbitte_zeile(con, pid, prid, a.pruefer) + (" (Teil-Lieferung: die Aufgabe bleibt nach dem Live offen)" if a.teil else ""))
     elif a.aktion in ("gruen", "rot"):
         if a.grund and a.bemerkung:                   # A1991: --grund nie still verwerfen – gleichwertig zu --bemerkung
             raise kern.AmwFehler(f"pruefung {a.aktion}: --bemerkung oder --grund, nicht beides")
@@ -4875,7 +4884,8 @@ def parser():
 
     x = s.add_parser("test", help="kurz [--zweig X | --dateien a b …] [--basis main] [--aufgabe N] [--ergebnis datei]: Kurztest dieser"
                                   " Änderung – die AMW wählt die Testmodule aus den geänderten Dateien (Karte + Immer-Tests) und reiht"
-                                  " amw.testlauf --kurz über die Schlange ein (schwer); im Projekt AMW Pflicht-Lauf jeder Prüfbitte")
+                                  " amw.testlauf --kurz über die Schlange ein (schwer); freiwillig beim Bauen – zur Prüfbitte startet die AMW"
+                                  " den Kurztest selbst, wenn auf genau dem Stand noch keiner grün ist")
     x.add_argument("aktion", choices=["kurz"])
     x.add_argument("--zweig", help="Zweig, der geprüft wird (der Baum muss darauf stehen)")
     x.add_argument("--dateien", nargs="+", help="statt der Änderungen gegen --basis: genau diese Dateien")
@@ -4986,7 +4996,7 @@ def parser():
     x.add_argument("--teil", action="store_true",
                    help="bitte: der Stand liefert nur einen Teil der Aufgabe – nach dem Live bleibt sie offen")
     x.add_argument("--rot", metavar="L<nr>", help="bitte: roter Lauf auf dem Test-Commit oder Basis-Stand (Test zuerst; nicht bei nur Doku/Texten)")
-    x.add_argument("--gruen", metavar="L<nr>", help="bitte: grüner Lauf auf genau --sha (den Kurztest findet die AMW selbst)")
+    x.add_argument("--gruen", metavar="L<nr>", help="bitte: grüner Lauf auf genau --sha (den Kurztest findet oder startet die AMW selbst)")
     x.set_defaults(f=cmd_pruefung)
     x = s.add_parser("freigabe", help="Merge-OK (Lead/Entwickler oder der Prüfer der jüngsten grünen Prüfung): freigabe merge A<nr> [--zweig z] [--zurueck] – Abnahme-Kette:"
                                       " nach grüner Prüfung geht die Merge-Bitte von selbst an den Merge-Dienst · freigabe fix A<nr> (Mensch; Lead ohne „Lead liest“):"

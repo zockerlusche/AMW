@@ -1632,10 +1632,10 @@ PRUEFUNG_TEIL = "pruefung_teil"                    # A2465: die Prüfbitte liefe
 
 # --- A2688: Belege der Testläufe an der Prüfbitte ---------------------------------------------------------------------------
 # Am 08.12. kamen vier Prüfbitten ohne Beleg (P1605, P1616, P1619, P1622) – der Lead rechnete rot/grün selbst nach. Im Projekt AMW nimmt
-# die AMW die Prüfbitte eines Agenten (pruefung bitte, paket fertig) für ein Paket mit Code nur mit drei Läufen an: rot auf dem
-# Test-Commit oder dem Basis-Stand (--rot L<nr>), grün auf genau dem SHA (--gruen L<nr>), der grüne Kurztest auf genau dem SHA (sucht die
-# AMW selbst, kurztest_gruen). Nur Doku/Texte: rot entfällt. Fix-OK: keins von beiden. Prüfung C und Rückmeldungen der Arbeiter rechnet
-# die AMW selbst (belege=False).
+# die AMW die Prüfbitte eines Agenten (pruefung bitte, paket fertig) für ein Paket mit Code nur mit zwei Läufen an: rot auf dem
+# Test-Commit oder dem Basis-Stand (--rot L<nr>), grün auf genau dem SHA (--gruen L<nr>). Den Kurztest auf genau dem SHA findet oder
+# startet die AMW selbst (A3011, vorpruefung.kurztest_anstossen). Nur Doku/Texte: rot entfällt. Fix-OK: keins von beiden. Prüfung C und
+# Rückmeldungen der Arbeiter rechnet die AMW selbst (belege=False).
 OHNE_CODE = ("doc/*", "*.md", "web/*", "amw/workbench/texte/*.json")
 _STAND = re.compile(r"Stand ([0-9a-f]{40})")
 
@@ -1662,9 +1662,7 @@ def laeufe_fehlen(con, pid, sha, aufgabe_id, rot=None, gruen=None):
     from . import buendel as _buendel, buendel_auslieferung, pruefstufe
     if not aufgabe_id or not _buendel.ist_amw(con, pid):
         return []
-    aus = []
-    if not kurztest_gruen(con, pid, sha):
-        aus.append(f"Kurztest: kein grüner Kurztest auf genau {sha[:8]} – `amw test kurz --zweig <zweig> --aufgabe {aufgabe_id}` im Baum des Zweigs")
+    aus = []                                             # A3011: den Kurztest startet die AMW selbst (vorpruefung.kurztest_anstossen)
     if con.execute("SELECT 1 FROM plan_ereignis WHERE projekt_id = ? AND aufgabe_id = ? AND art = ?",
                    (pid, aufgabe_id, buendel_auslieferung.FIX)).fetchone():
         return aus                                       # Fix-OK: der Mensch hat entschieden
@@ -1762,20 +1760,19 @@ def pruefbitte(con, pid, bauer, pruefer, zweig, sha, punkte=None, aufgabe_id=Non
             raise kern.AmwFehler("Betreff nennt eine andere Aufgabe – die Release-Kette zählt sie als Aufgabe dieses Stands und hält beim"
                                  " Ausliefern: " + ", ".join(f"Commit {c[:8]} nennt A{n}" for c, n in fremd)
                                  + " – Betreff umformulieren (Verweis in den Text des Commits, ohne „A“ vor der Nummer)")
-    from . import buendel as _buendel                # A2440 (TL #40362): im Projekt AMW Pflicht – grüner Kurztest auf genau diesem Stand
-    if belege:                                       # A2688: rot, grün und Kurztest als Läufe – sonst nicht angenommen
+    from . import buendel as _buendel, vorpruefung   # A2440: im Projekt AMW ein grüner Kurztest auf genau diesem Stand – A3011: fehlt er,
+    amw_kurz = bool(aufgabe_id) and _buendel.ist_amw(con, pid)   # startet ihn die AMW selbst; der Prüfer bekommt die Bitte erst bei Grün
+    lid = kurztest_gruen(con, pid, sha) if amw_kurz else None
+    kurz_folgt = amw_kurz and not lid
+    if belege:                                       # A2688: rot und grün als Läufe – sonst nicht angenommen
         fehlt = laeufe_fehlen(con, pid, sha, aufgabe_id, rot, gruen)
         if fehlt:
             raise kern.AmwFehler("Prüfbitte ohne Beleg der Testläufe – " + "; ".join(fehlt))
-        lid = kurztest_gruen(con, pid, sha) if aufgabe_id and _buendel.ist_amw(con, pid) else None
-        belegt = [f"rot L{_lauf_nr(rot)}" if rot else None, f"grün L{_lauf_nr(gruen)}" if gruen else None, f"Kurztest L{lid}" if lid else None]
-        if any(belegt):
-            punkte = "Läufe: " + " · ".join(x for x in belegt if x) + ("\n\n" + punkte if punkte else "")
-    if aufgabe_id and _buendel.ist_amw(con, pid) and not kurztest_gruen(con, pid, sha):
-        raise kern.AmwFehler(f"Prüfbitte ohne grünen Kurztest auf {sha[:8]}: erst im Baum des Zweigs `amw test kurz --zweig {zweig}"
-                             f" --aufgabe {aufgabe_id}` – die AMW wählt die Tests aus den geänderten Dateien; grün auf genau diesem Stand,"
-                             " dann die Prüfbitte (nennt den Lauf).")
-    from . import auslieferung                       # A2103: die Kette hielte erst nach dem Gesamtlauf an
+    belegt = [f"rot L{_lauf_nr(rot)}" if belege and rot else None, f"grün L{_lauf_nr(gruen)}" if belege and gruen else None,
+              f"Kurztest L{lid}" if belege and lid else vorpruefung.KURZ_FOLGT if kurz_folgt else None]
+    if any(belegt):
+        punkte = "Läufe: " + " · ".join(x for x in belegt if x) + ("\n\n" + punkte if punkte else "")
+    from . import auslieferung                      # A2103: die Kette hielte erst nach dem Gesamtlauf an
     fehler = auslieferung.versions_fehler(con, pid, kern.projekt_ordner(con, pid), sha)
     if fehler:
         raise kern.AmwFehler("; ".join(fehler))
@@ -1813,16 +1810,30 @@ def pruefbitte(con, pid, bauer, pruefer, zweig, sha, punkte=None, aufgabe_id=Non
         taetigkeit.merken(con, pid, bauer, "pruefen_lassen", aufgabe_id)
         from . import mitschrift                      # A2390
         mitschrift.zeile("prüfung", f"P{prid} angefragt", f"A{aufgabe_id}" if aufgabe_id else None, f"{zweig}@{sha[:8]}", f"{bauer} → {pruefer}")
-        kern._posten(con, pid, bauer, pruefer, "pruefbitte", f"Prüfbitte P{prid}: {zweig}@{sha[:8]}",
-                     stufe + leer + ("\n\n" + punkte if punkte else "") + vh + bilder
-                     + (f"\n\nFrage an dich als Prüfer: {SICHTBAR_FRAGE}" if sichtbar else ""), aufgabe_id=aufgabe_id)
+        meldung = {"von": bauer, "an": pruefer, "kurz": f"Prüfbitte P{prid}: {zweig}@{sha[:8]}", "aufgabe": aufgabe_id,
+                   "text": stufe + leer + ("\n\n" + punkte if punkte else "") + vh + bilder
+                   + (f"\n\nFrage an dich als Prüfer: {SICHTBAR_FRAGE}" if sichtbar else ""), "bilder": bilder.startswith("\n\nBilder:")}
+        if kurz_folgt:                               # A3011: zurückgehalten, bis der Kurztest der AMW grün ist
+            vorpruefung.kurztest_merken(con, pid, prid, meldung)
+        else:
+            kern._posten(con, pid, bauer, pruefer, "pruefbitte", meldung["kurz"], meldung["text"], aufgabe_id=aufgabe_id)
     if aufgabe_id:                                   # A2053: wartet die Aufgabe des Bauers schon, wartet sie jetzt auch auf diese
         a = con.execute("SELECT agent, status FROM aufgabe WHERE id = ?", (aufgabe_id,)).fetchone()   # Prüfung. Den Status
         if a and a["agent"] == bauer and a["status"] in ("wartet", "blockiert"):    # ändert die Prüfbitte nie (L3357: ein
             from . import wartegrund                 # laufendes Paket darf während der Prüfung nachbessern); setzt er sie
             with db.schreiben(con):                  # später auf „wartet“, kommt die offene Prüfung dazu (kern.aufgabe_status)
                 wartegrund.anlegen(con, pid, bauer, aufgabe_id, f"P{prid}")
-    if bilder.startswith("\n\nBilder:"):              # A1973: sichtbar und mit Bildern → Stil-Leser (Befund kommt als Meldung)
+    if kurz_folgt:                                   # A3011: Kurztest als losgelöster Lauf; Stil und Sprache erst bei Grün
+        vorpruefung.kurztest_anstossen(con, pid, prid)
+    else:
+        nach_annahme(con, pid, prid, meldung["bilder"])
+    return prid
+
+
+def nach_annahme(con, pid, prid, bilder):
+    """Was der Prüfer zur Prüfbitte dazubekommt, sobald sie bei ihm ist: Stil-Leser (A1973, nur sichtbar mit Bildern) und
+    Sprachprüfung (A2004). A3011: mit Kurztest der AMW erst, wenn er grün ist."""
+    if bilder:                                       # A1973: sichtbar und mit Bildern → Stil-Leser (Befund kommt als Meldung)
         from . import stil
         try:
             stil.anstossen(con, pid, prid, True)
@@ -1836,7 +1847,6 @@ def pruefbitte(con, pid, bauer, pruefer, zweig, sha, punkte=None, aufgabe_id=Non
             vorpruefung.abschliessen(con, pid, prid, {"stand": "nicht_gelaufen", "text": f"{vorpruefung.NICHT_GELAUFEN}: {type(e).__name__}: {e}"[:400]})
         except Exception:                            # noqa: BLE001
             pass
-    return prid
 
 
 def pruefung_teil(con, prid):
