@@ -288,7 +288,8 @@ def leerlauf_lage(con, pid):
     """{"laeuft": [A…], "offen": [{"id", "titel", "status", "agent", "zustand"}], "beim_menschen": [A…]} – laufende und offene Pakete
     in aktiven Meilensteinen. A2702: was nur noch auf den Menschen wartet (offener Wartegrund an den Entwickler) oder einem Chat-Agenten
     gehört bzw. auf ihn wartet, zählt nicht als offen, sondern unter beim_menschen – das stößt kein Agent an. A2722: wer auf seinen eigenen
-    laufenden Lauf wartet, steht unter laeuft; Nachfolger, die nur an laufenden Paketen hängen, unter folgt."""
+    laufenden Lauf wartet, steht unter laeuft; Nachfolger, die nur an laufenden Paketen hängen, unter folgt. A3018: Nachfolger, die nur
+    an Paketen unter beim_menschen hängen (auch über eine Kette), stehen selbst unter beim_menschen."""
     from . import arbeitspaket, wartegrund
     laeuft = [r[0] for r in con.execute(
         "SELECT a.id FROM aufgabe a LEFT JOIN paket k ON k.aufgabe_id = a.id WHERE a.projekt_id = ? AND (a.status = 'laeuft'"
@@ -303,6 +304,13 @@ def leerlauf_lage(con, pid):
         " AND a.status IN ('wartet', 'blockiert') ORDER BY a.id", (pid,))]
     chat = wartegrund.chat_agenten(con, pid)
     mensch = [a["id"] for a in offen if a["agent"] in chat or wartegrund.beim_menschen(con, pid, a["id"], chat)]
+    # A3018: wessen offene Gründe nur Pakete sind, die (transitiv) beim Menschen stehen, steht selbst dort – wiederholt bis stabil;
+    # jede Runde fügt nur hinzu, also endet es auch bei Zyklen
+    neu = True
+    while neu:
+        neu = [a["id"] for a in offen if a["id"] not in mensch and a["id"] not in laeuft and (g := wartegrund.offene(con, a["id"]))
+               and all(x["art"] == "aufgabe" and str(x["bezug"])[1:].isdigit() and int(str(x["bezug"])[1:]) in mensch for x in g)]
+        mensch += neu
     offen = [a for a in offen if a["id"] not in mensch and a["id"] not in laeuft]
     # A2722: ein Nachfolger, dessen offene Gründe nur Pakete sind, die gerade laufen, ist kein Leerlauf
     folgt = [a["id"] for a in offen if (g := wartegrund.offene(con, a["id"])) and all(

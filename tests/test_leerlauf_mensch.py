@@ -53,6 +53,35 @@ class LeerlaufMensch(daten_test.Grund):
         self.assertEqual(self.offen(), [c])
         self.assertIn("wartet auf CC1 (CC1)", stillstand.warum(self.con, self.pid, c))
 
+    def test_kette_hinter_chat_agent_zaehlt_nicht(self):
+        """A3018: A wartet auf einen Chat-Agenten, B auf A, C auf B – keiner davon ist offen, alle stehen unter beim_menschen."""
+        kern.agent_neu(self.con, self.pid, "CCTL2", arbeitsweise="chat")
+        a = self.wartet("Bei TL", "CC1", "CCTL2")
+        b = self.wartet("Nach A", "CC2", f"A{a}")
+        c = self.wartet("Nach B", "CC1", f"A{b}")
+        lage = ueberwachung.leerlauf_lage(self.con, self.pid)
+        self.assertEqual(lage["offen"], [])
+        self.assertEqual(set(lage["beim_menschen"]), {a, b, c})
+
+    def test_kette_mit_weiterem_grund_bleibt_offen(self):
+        """A3018: B wartet auf A (beim Chat-Agenten) und zusätzlich auf einen Nicht-Chat-Agenten – B bleibt offen, C dahinter auch."""
+        kern.agent_neu(self.con, self.pid, "CCTL2", arbeitsweise="chat")
+        a = self.wartet("Bei TL", "CC1", "CCTL2")
+        b = self.wartet("Nach A und CC1", "CC2", f"A{a},CC1")
+        c = self.wartet("Nach B", "CC1", f"A{b}")
+        lage = ueberwachung.leerlauf_lage(self.con, self.pid)
+        self.assertEqual(lage["beim_menschen"], [a])
+        self.assertEqual([x["id"] for x in lage["offen"]], [b, c])
+
+    def test_zyklus_ohne_menschen_endet_und_bleibt_offen(self):
+        """A3018: zwei Pakete, die aufeinander warten, hängen die Kette nicht auf und bleiben offen."""
+        d = self.paket("D", agent="CC1", bogen=self.m)
+        e = self.wartet("E", "CC2", f"A{d}")
+        kern.aufgabe_status(self.con, self.pid, "CC1", d, "wartet", auf=f"A{e}")
+        lage = ueberwachung.leerlauf_lage(self.con, self.pid)
+        self.assertEqual(lage["beim_menschen"], [])
+        self.assertEqual([x["id"] for x in lage["offen"]], [d, e])
+
     def test_beantwortete_frage_zaehlt_wieder(self):
         f = self.frage()
         a = self.wartet("Farbe", "CC1", f"F{f}")
