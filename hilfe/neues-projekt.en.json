@@ -36,7 +36,7 @@
   },
   {
    "titel": "Before the first start: mission and first task",
-   "text": "“Go to project” › Planning › Mission: goal, non-goals, principles. Then a first task (Work) or a milestone (Planning) – otherwise the agent finds nothing to do. Project knowledge (tech, build, style) goes into a CLAUDE.md in the project folder; AMW does not create one.",
+   "text": "“Go to project” › Settings › Project › Mission: goal, non-goals, principles. Then a first task (Work) or a milestone (Planning) – otherwise the agent finds nothing to do. Project knowledge (tech, build, style) goes into a CLAUDE.md in the project folder; AMW does not create one.",
    "bilder": [
     {
      "name": "np-leitbild",
