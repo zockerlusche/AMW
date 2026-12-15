@@ -4,7 +4,7 @@ geltende Fassung aus der Regel-Tabelle, die übrigen Regeln bleiben Titel; (3) e
 Frage für den Prüfer, und der Bauer beantwortet sie („Sichtbar außerhalb des Auftrags: nein | ja: …“) – sonst nimmt die AMW sie nicht an."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 
-from amw import betrieb, db, kern, rueckmeldung, testlauf
+from amw import betrieb, db, kern, richtlinien_db, rueckmeldung, testlauf
 from tests.test_pruefbitte_laeufe import Grund as PruefGrund
 from tests.test_projekte import ZweiProjekte
 
@@ -15,7 +15,7 @@ class Vorlage(ZweiProjekte):
     def test_auftrag_sagt_nur_was_im_ziel_steht(self):
         aid = kern.aufgabe_neu(self.con, self.a, "TL", "Knopf", None, "Knopf rechts oben")
         text = rueckmeldung.auftrag(self.con, self.a, aid)
-        self.assertIn("Baue nur, was im Ziel steht – nichts Sichtbares dazu, nichts weglassen, was nicht ausdrücklich weg soll.", text)
+        self.assertIn(richtlinien_db.AUFTRAG_SAETZE[0], text)                  # A3041 (B3092): der geltende AP1
         self.assertIn("Klarstellungen und Nachträge im Ziel gehen vor dem Titel.", text)
 
 

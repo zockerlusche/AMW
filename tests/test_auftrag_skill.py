@@ -7,7 +7,7 @@ import unittest
 from amw import arbeitspaket, db, kern, richtlinien_db as rl, rueckmeldung, skill_sammlung as ss, skill_zuordnung as sz
 from tests.test_projekte import ZweiProjekte
 
-SATZ_1 = "Baue nur, was im Ziel steht – nichts Sichtbares dazu, nichts weglassen, was nicht ausdrücklich weg soll."
+SATZ_1 = rl.AUFTRAG_SAETZE[0]                     # A3041 (B3092): der geltende AP1 – nicht der Wortlaut ein zweites Mal
 SATZ_2 = "Klarstellungen und Nachträge im Ziel gehen vor dem Titel."
 INHALT = "# Tests zuerst\n\n1. Schreibe den Test, der heute rot ist.\n2. Erst dann den Code.\n"
 
