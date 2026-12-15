@@ -76,11 +76,14 @@ class Seite(Rundgang):
 
 
     def test_planung_ohne_reiter_die_vier_im_projektweg(self):
-        """F5610=A: #planung bleibt für Zeitleiste und Freigaben, ohne Reiterleiste; Leitbild, Risiken, Plan-Check, Protokoll öffnen im
-        Projektweg unten (dieselben Ansichten, pwHintenLaden)."""
+        """F5610=A: #planung bleibt für Zeitleiste und Freigaben, ohne Reiterleiste; Risiken, Plan-Check, Protokoll öffnen im Projektweg
+        das Seitenfenster (dieselben Ansichten, pwHintenLaden). Seit dem Umbau von Schritt 5 (TH200 K4) steht das Leitbild unter
+        Einstellungen › Projekt – die alte Adresse führt dorthin."""
         self.groesse("pc")
         self.oeffnen("start", "typeof zeige === 'function'")
-        for r in ("leitbild", "risiken", "check", "protokoll"):
+        self.tab.js("zustand.planReiter = 'leitbild'; zeige('planung'); true")
+        self.warten("zustand.sicht === 'einstellungen' && zustand.einstGruppe === 'projekt' && !!document.querySelector('#e-leitbild')")
+        for r in ("risiken", "check", "protokoll"):
             self.tab.js(f"zustand.planReiter = '{r}'; zeige('planung'); true")
             self.warten("zustand.sicht === 'projektweg'")
             self.assertEqual(self.tab.js("zustand.pwFenster && zustand.pwFenster.was"), r)
