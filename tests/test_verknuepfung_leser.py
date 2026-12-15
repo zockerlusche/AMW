@@ -60,6 +60,12 @@ class Leser(Grund):
         self.assertEqual(je.get(self.alt, []), [])
         self.assertEqual(je.get(self.lose), [self.t2])
 
+    def test_lose_bekommt_meilenstein_und_behaelt_ihr_thema(self):
+        """B4-Übergang: kommt der Arbeitsgang ohne Meilenstein in einen, wird sein Verweis zur Zeile – das Thema geht nicht verloren."""
+        planung.schritt_setzen(self.con, self.pid, "TL", aid=self.lose, bogen_id=self.bid)
+        self.assertEqual([t["thema_id"] for t in verknuepfung.themen_arbeitsgang(self.con, self.lose)], [self.t2])
+        self.assertEqual(themen.verweise(self.con, self.pid, self.lose), [self.t2])
+
     def test_aufgaben_zu(self):
         self.assertEqual({a["id"] for a in themen.aufgaben_zu(self.con, self.pid, self.t2)}, {self.tab, self.lose})
         self.assertEqual(themen.aufgaben_zu(self.con, self.pid, self.t1), [])
