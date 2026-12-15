@@ -12,7 +12,10 @@ Ablauf von umziehen():
    Meilenstein bzw. Arbeitsgang eine, nur für nicht abgeschlossene, und nie doppelt, solange die gleiche Karte offen ist.
    Unklar ist: ein Verweis auf ein Thema, das es in diesem Projekt nicht gibt, und ein Arbeitsgang mit Themen-Verweis, der zu
    keinem Meilenstein gehört (B4: ohne Meilenstein kein Thema);
-4. danach den Status neu berechnen (status_abgleich.runde).
+4. offene Arbeitsgänge ohne aufgabe_thema-Zeile (A3028, TH200 M2): mit Meilenstein bekommen sie dessen Themen (bogen_thema) über
+   bezug_erben.zuordnen, ohne solche Themen das Auffang-Thema „gilt für alle“; ohne Meilenstein kommt eine Entscheidungskarte
+   (B4). Fertiges und Verworfenes bleibt unangetastet. Die Ausgabe nennt die Anzahl je Projekt;
+5. danach den Status neu berechnen (status_abgleich.runde).
 
 Kommando: python -m amw.umzug_verweise [--db <amw.db>] [--projekt N] – ohne --projekt alle Projekte. Nichts ruft den Umzug von
 selbst auf.
@@ -21,7 +24,7 @@ import argparse
 import re
 import sys
 
-from . import db, kern, status_abgleich, themen, verknuepfung
+from . import bezug_erben, db, kern, status_abgleich, themen, verknuepfung
 
 VON = "AMW"
 _TH = re.compile(r"\bTH(\d+)\b")
@@ -93,6 +96,11 @@ def _karte(u):
         worum = ("Beim Umzug der Text-Verweise in die Verknüpfungen (A2928) ließ sich der Verweis keinem Thema dieses Projekts "
                  "zuordnen. Er wurde nicht verknüpft.")
         optionen = [("A", "Verweis nicht übernehmen"), ("B", "Ein anderes Thema verknüpfen (Nummer als Antwort nennen)")]
+    elif u["grund"] == "ohne_thema":
+        kurz = f"Umzug der Text-Verweise: {wer} hat kein Thema und gehört zu keinem Meilenstein. Wie weiter?"
+        worum = ("Beim Zuordnen offener Arbeitsgänge ohne Thema (A3028): ein Arbeitsgang bekommt ein Thema nur über seinen "
+                 "Meilenstein (B4). Er wurde nicht zugeordnet.")
+        optionen = [("A", "Einem Meilenstein zuordnen (Meilenstein als Antwort nennen)"), ("B", "Ohne Thema lassen")]
     else:
         kurz = f"Umzug der Text-Verweise: {wer} verweist auf {ths}, gehört aber zu keinem Meilenstein. Wie weiter?"
         worum = ("Beim Umzug der Text-Verweise in die Verknüpfungen (A2928): ein Arbeitsgang bekommt ein Thema nur über seinen "
@@ -110,6 +118,32 @@ def _sichern(con):
     if not datei:
         raise kern.AmwFehler("Umzug der Text-Verweise: die Datenbank hat keine Datei – ohne Sicherung kein Umzug")
     return db.sichern(pfad=datei)
+
+
+def _offene_zuordnen(con, pid, von, fragen):
+    """A3028: offene Arbeitsgänge ohne aufgabe_thema-Zeile – mit Meilenstein erben sie dessen Themen (sonst „gilt für alle“), ohne
+    Meilenstein kommt eine Karte. Rückgabe: [(aufgabe_id, [thema_id])]; neue Karten werden an fragen angehängt."""
+    zugeordnet = []
+    protokoll = themen.verweise_protokoll(con, pid)
+    offene = con.execute(
+        "SELECT id, titel, status, bogen_id FROM aufgabe WHERE projekt_id = ? AND status NOT IN (?, ?) "
+        "AND NOT EXISTS (SELECT 1 FROM aufgabe_thema x WHERE x.aufgabe_id = aufgabe.id) ORDER BY id",
+        (pid, *ABGESCHLOSSEN_AUFGABE)).fetchall()
+    for a in offene:
+        if a["bogen_id"] is None:
+            if protokoll.get(a["id"]):
+                continue                                     # trägt schon die Karte „ohne Meilenstein“ aus plan()
+            kurz, worum, optionen, empfehlung = _karte({"nr": a["id"], "titel": a["titel"], "themen": [], "grund": "ohne_thema",
+                                                         "anzeige": f"A{a['id']}"})
+            if not _karte_offen(con, pid, kurz):
+                fragen.append(kern.frage_neu(con, pid, von, "tl", kurz, optionen, empfehlung=empfehlung, worum=worum,
+                                             grund="A3028: Ohne Meilenstein kein Thema (B4) – das wird entschieden.",
+                                             aufgabe_id=a["id"], pruefen=False))
+            continue
+        tids = bezug_erben.zuordnen(con, pid, von, a["id"], bezug_erben.meilenstein_themen(con, a["bogen_id"]))
+        if tids:
+            zugeordnet.append((a["id"], tids))
+    return zugeordnet
 
 
 def _projekt_umziehen(con, pid, von):
@@ -131,9 +165,10 @@ def _projekt_umziehen(con, pid, von):
         fragen.append(kern.frage_neu(con, pid, von, "tl", kurz, optionen, empfehlung=empfehlung, worum=worum,
                                      grund="A2928: Unklares wird nicht geraten, sondern entschieden.",
                                      aufgabe_id=u["nr"] if u["art"] == "arbeitsgang" else None, pruefen=False))
+    zugeordnet = _offene_zuordnen(con, pid, von, fragen)
     status = status_abgleich.runde(con, pid)
     return {"meilensteine": p["meilensteine"], "arbeitsgaenge": p["arbeitsgaenge"], "fragen": fragen,
-            "ohne_karte": ohne_karte, "status": status}
+            "ohne_karte": ohne_karte, "zugeordnet": zugeordnet, "status": status}
 
 
 def umziehen(con, pid=None, von=VON):
@@ -173,7 +208,7 @@ def main(argv=None):
     print(f"Sicherung: {aus['sicherung']}")
     for p, r in aus["projekte"].items():
         print(f"Projekt {p}: {len(r['meilensteine'])} Meilenstein-, {len(r['arbeitsgaenge'])} Arbeitsgang-Verknüpfung(en), "
-              f"{len(r['fragen'])} Entscheidungskarte(n)" + (f" ({', '.join(f'F{f}' for f in r['fragen'])})" if r["fragen"] else "")
+              f"{len(r['zugeordnet'])} offene(r) Arbeitsgang/-gänge ohne Thema zugeordnet, {len(r['fragen'])} Entscheidungskarte(n)" + (f" ({', '.join(f'F{f}' for f in r['fragen'])})" if r["fragen"] else "")
               + (f", {len(r['ohne_karte'])} unklar bei Abgeschlossenem" if r["ohne_karte"] else "")
               + f", Status neu berechnet: {len(r['status'])} korrigiert")
     return 0

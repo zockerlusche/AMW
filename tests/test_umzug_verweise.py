@@ -155,6 +155,36 @@ class Arbeitsgaenge(Grund):
         self.assertEqual(self.con.execute("SELECT count(*) FROM aufgabe_thema").fetchone()[0], 0)
 
 
+class OffeneOhneThema(Grund):
+    """A3028 (TH200 M2): offene Arbeitsgänge ohne aufgabe_thema-Zeile."""
+
+    def _themen_von(self, a):
+        return {r[0] for r in self.con.execute("SELECT thema_id FROM aufgabe_thema WHERE aufgabe_id = ?", (a,))}
+
+    def test_erbt_vom_meilenstein_sonst_gilt_fuer_alle_fertiges_bleibt(self):
+        from amw import bezug_erben
+        t = self.thema("Kasse")
+        m1 = self.bogen("Mit Thema", ziel=f"TH{t}", nr=1)
+        m2 = self.bogen("Ohne Thema", nr=2)
+        a1 = self.aufgabe("Erbt", m1)
+        a2 = self.aufgabe("Auffang", m2)
+        a3 = self.aufgabe("Fertig", m1, status="fertig")
+        r = uz.umziehen(self.con, self.pid)
+        self.assertEqual(self._themen_von(a1), {t})
+        auffang = bezug_erben.auffang(self.con, self.pid)
+        self.assertEqual(self._themen_von(a2), {auffang})
+        self.assertEqual(self._themen_von(a3), set())
+        self.assertEqual({x[0] for x in r["projekte"][self.pid]["zugeordnet"]}, {a1, a2})
+
+    def test_ohne_meilenstein_wird_karte(self):
+        self.thema("Kasse")
+        a = self.aufgabe("Lose", None)
+        r = uz.umziehen(self.con, self.pid)
+        self.assertEqual(self._themen_von(a), set())
+        self.assertEqual(len(r["projekte"][self.pid]["fragen"]), 1)
+        self.assertEqual(uz.umziehen(self.con, self.pid)["projekte"][self.pid]["fragen"], [])
+
+
 class Ablauf(Grund):
     def test_zweiter_lauf_aendert_nichts_und_fragt_nicht_doppelt(self):
         t = self.thema("Kasse")
