@@ -1635,7 +1635,7 @@ PRUEFUNG_TEIL = "pruefung_teil"                    # A2465: die Prüfbitte liefe
 # Am 08.12. kamen vier Prüfbitten ohne Beleg (P1605, P1616, P1619, P1622) – der Lead rechnete rot/grün selbst nach. Im Projekt AMW nimmt
 # die AMW die Prüfbitte eines Agenten (pruefung bitte, paket fertig) für ein Paket mit Code nur mit zwei Läufen an: rot auf dem
 # Test-Commit oder dem Basis-Stand (--rot L<nr>), grün auf genau dem SHA (--gruen L<nr>). Den Kurztest auf genau dem SHA findet oder
-# startet die AMW selbst (A3011, vorpruefung.kurztest_anstossen). Nur Doku/Texte: rot entfällt. Fix-OK: keins von beiden. Prüfung C und
+# startet die AMW selbst (A3011, vorpruefung.kurztest_anstossen). Nur Doku/Texte oder Pakettyp test-ergaenzen (A3015): rot entfällt. Fix-OK: keins von beiden. Prüfung C und
 # Rückmeldungen der Arbeiter rechnet die AMW selbst (belege=False).
 OHNE_CODE = ("doc/*", "*.md", "web/*", "amw/workbench/texte/*.json")
 _STAND = re.compile(r"Stand ([0-9a-f]{40})")
@@ -1696,6 +1696,9 @@ def laeufe_fehlen(con, pid, sha, aufgabe_id, rot=None, gruen=None):
             aus.append(f"grün: L{l['id']} lief nicht auf genau {sha[:8]}" + (f" (Stand {stand[:8]})" if stand else " (kein sauberer Stand genannt)"))
     if not code:
         return aus                                       # nur Doku/Texte: rot entfällt
+    from . import abnahme, arbeitspaket                  # A3015 (Lead #49935): Pakettyp test-ergaenzen (A1895) – nur Tests für bestehenden
+    if arbeitspaket.lesen(con, aufgabe_id).get("pakettyp") == abnahme.TEST_ERGAENZEN:   # Code, grün reicht: rot entfällt
+        return aus
     if not rot:
         test = _test_commit(ordner, sha)
         aus.append("rot: kein roter Lauf genannt – `--rot L<nr>` (Test zuerst: Lauf auf dem Test-Commit"
