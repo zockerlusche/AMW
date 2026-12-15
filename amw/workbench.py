@@ -1338,7 +1338,8 @@ def daten_einstellungen(con, pid, speicher=None):
                         "speicher_grenze_gb": pe.get("speicher_grenze_gb", SPEICHER_GRENZE_GB),
                         "stillstand_min": pe.get("stillstand_min", ueberwachung.STILLSTAND_MIN),
                         "lauf_ohne_angabe_min": pe.get("lauf_ohne_angabe_min", ueberwachung.LAUF_OHNE_ANGABE_MIN),
-                        "entwickler_name": pe.get("entwickler_name", ""), "ansehen": pe.get("ansehen", ""),   # A3012 "farbe": kern.projekt_wahl(con, pid, "farbe"),
+                        "entwickler_name": pe.get("entwickler_name", ""), "farbe": kern.projekt_wahl(con, pid, "farbe"),
+                        "ansehen": pe.get("ansehen", ""),                                         # A3012 (TH200 H6)
                         "dateien_online": kern.projekt_wahl(con, pid, "dateien_online"),
                         "agentenfragen": kern.projekt_wahl(con, pid, "agentenfragen"),
                         "spec_vorlegen": kern.projekt_wahl(con, pid, "spec_vorlegen"),
