@@ -59,7 +59,8 @@ def _geprueft(karte):
 
 
 def _wer(con, pid, von):
-    return kern.entwickler_name(con, pid) if von == kern.ENTWICKLER else von
+    from . import rechte                                   # A2300: wer der Mensch ist, entscheidet nur rechte.py
+    return kern.entwickler_name(con, pid) if rechte.ist_mensch(von) else von
 
 
 def _abnahmen(con, pid):
