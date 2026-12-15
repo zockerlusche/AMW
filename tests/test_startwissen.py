@@ -117,7 +117,14 @@ class Befehle(Grund):
         g(baum, "add", "-A")
         g(baum, "commit", "-q", "-m", f"A{a}: plus rundet")
         sha = g(baum, "rev-parse", "HEAD")
-        rc, aus = self.cli("paket", "fertig", str(a), "--sha", sha, "--punkte", "test_rechnen grün", "--von", "CC1")
+        laeufe = []                                                                            # A3019: Belege in jedem Projekt
+        for stand, rc in ((g(baum, "rev-parse", "HEAD~1"), 1), (sha, 0)):
+            with db.schreiben(self.con):
+                laeufe.append(db.einfuegen(self.con, "lauf", projekt_id=self.pid, agent="CC1", beschreibung="Lauf", status="fertig", rc=rc,
+                                           angemeldet_utc=db.jetzt(), befehl=json.dumps(["python", "-m", "unittest", "tests.test_rechnen"]),
+                                           ergebnis=f"rc {rc} · Stand {stand} sauber"))
+        rc, aus = self.cli("paket", "fertig", str(a), "--sha", sha, "--punkte", "test_rechnen grün", "--rot", f"L{laeufe[0]}",
+                           "--gruen", f"L{laeufe[1]}", "--von", "CC1")
         self.assertEqual(rc, 0, aus)
         self.assertIn("Tests zu den geänderten Dateien: test_rechnen", aus)
         self.assertIn("an TL", aus)

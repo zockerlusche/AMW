@@ -13,7 +13,7 @@ import time
 import unittest
 from unittest import mock
 
-from amw import betrieb, buendel_auslieferung as ba, buendel_zusammensetzen as bz, db, dienst, kern, pipe, testlauf
+from amw import betrieb, buendel_auslieferung as ba, buendel_zusammensetzen as bz, db, dienst, kern, pipe, vorpruefung
 from tests.test_a2123_buendel_ohne_agent import Grund as A2123
 from tests.test_a2438_teststufen_nacht import TAG
 from tests.test_buendel_zusammensetzen import T1, T2
@@ -247,7 +247,7 @@ class SofortLive(Grund):
     def kurztest(self, sha):
         with db.schreiben(self.con):
             return db.einfuegen(self.con, "lauf", projekt_id=self.pid, agent="CC1", beschreibung=f"Kurztest @{sha[:8]}", status="fertig", rc=0,
-                                befehl=json.dumps(testlauf.KURZ_BEFEHL.split() + ["--basis", "main"]), ergebnis=f"Stand {sha} sauber",
+                                befehl=json.dumps(vorpruefung.kurztest_befehl(self.con, self.pid, "main")), ergebnis=f"Stand {sha} sauber",   # A3019: der des Projekts
                                 angemeldet_utc=db.jetzt(), start_utc=db.jetzt(), ende_utc=db.jetzt())
 
     def gruen(self, titel, zeit, *staende, kurz=True):

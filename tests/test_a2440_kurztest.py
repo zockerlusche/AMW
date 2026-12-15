@@ -82,6 +82,15 @@ class Auswahl(unittest.TestCase):
 
 
 class Befehl(ZweiProjekte):
+    def setUp(self):
+        super().setUp()
+        repo = os.path.join(self.ordner.name, "repo")
+        os.makedirs(repo)
+        kern.projekt_ordner_setzen(self.con, self.a, repo)
+        p = mock.patch.object(einrichtung, "WURZEL", repo)                     # A3019: Projekt AMW – sein Kurztest ist amw.testlauf --kurz
+        p.start()
+        self.addCleanup(p.stop)
+
     def test_amw_test_kurz_reiht_den_kurztest_ein(self):
         gesehen = {}
 

@@ -1,5 +1,5 @@
 """A2688 (TL, 08.12.: P1605/P1616/P1619/P1622 ohne Beleg der Testläufe – mehrfach → Automatismus): `amw pruefung bitte` und `paket fertig`
-nehmen im Projekt AMW eine Prüfbitte für ein Paket mit Code nur mit Belegen an – (a) ein roter Lauf auf dem Test-Commit oder Basis-Stand
+nehmen in jedem Projekt (A3019) eine Prüfbitte für ein Paket mit Code nur mit Belegen an – (a) ein roter Lauf auf dem Test-Commit oder Basis-Stand
 (--rot L<nr>), (b) ein grüner Lauf auf genau dem SHA (--gruen L<nr>). Den Kurztest findet oder startet die AMW selbst (A3011).
 Ausnahmen: nur Doku/Texte (rot entfällt), Fix-OK."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
@@ -142,11 +142,6 @@ class Laeufe(Grund):
             betrieb.pruefbitte(self.con, self.a, "Shop1", "TL", "a1", fix, "Punkte", self.aid, ohne_bild="nur Code")
         except kern.AmwFehler as e:
             self.assertNotIn("Prüfbitte ohne Beleg der Testläufe", str(e))
-
-    def test_andere_projekte_nicht(self):
-        _, fix = self.code_paket()
-        with mock.patch.object(einrichtung, "WURZEL", os.path.join(self.ordner.name, "anderswo")):
-            self.assertEqual(betrieb.laeufe_fehlen(self.con, self.a, fix, self.aid, None, None), [])
 
 
 class Befehl(Grund):
