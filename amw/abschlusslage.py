@@ -53,8 +53,19 @@ def laufend(con, bid):
     return bool(_letztes(con, bid, LAUFEND)[1].get("an"))
 
 
+def pflege(con, bid):
+    """A3025 (TH200 B5/K3): als Laufende Pflege markiert (umzug_altlasten) – steht neben dem Projektweg und kommt nie zur Abnahme."""
+    from . import umzug_altlasten
+    return umzug_altlasten.pflege(con, bid)
+
+
+PFLEGE_NIE = "ist Laufende Pflege neben dem Projektweg – sie kommt nie zur Abnahme"
+
+
 def ruht(con, b):
-    """Laufend und (zum aktuellen Stand) nicht vorgelegt – er kommt nicht zur Abnahme."""
+    """Laufend und (zum aktuellen Stand) nicht vorgelegt – er kommt nicht zur Abnahme. A3025: Laufende Pflege ruht immer."""
+    if pflege(con, b["id"]):
+        return True
     sid, schalter = _letztes(con, b["id"], LAUFEND)
     if not schalter.get("an"):
         return False
@@ -82,6 +93,8 @@ def schalten(con, pid, von, bid, an):
     _darf(con, pid, von, "Einen Meilenstein als laufend schalten")
     b = _bogen(con, pid, bid)
     name = f"M{b['nr']} „{b['titel']}“"
+    if not an and pflege(con, bid):                      # A3025: aus „laufend“ käme sie von selbst zur Abnahme
+        raise kern.AmwFehler(f"{name} {PFLEGE_NIE}")
     if laufend(con, bid) == an:
         return f"{name} ist schon {'laufend' if an else 'nicht laufend'}"
     with db.schreiben(con):
@@ -96,6 +109,8 @@ def vorlegen(con, pid, von, bid):
     _darf(con, pid, von, "Einen Meilenstein vorlegen")
     b = _bogen(con, pid, bid)
     name = f"M{b['nr']} „{b['titel']}“"
+    if pflege(con, bid):                                 # A3025 (TH200 B5/K3)
+        raise kern.AmwFehler(f"{name} {PFLEGE_NIE}")
     if not laufend(con, bid):
         raise kern.AmwFehler(f"{name} ist nicht laufend – sind alle Pakete fertig, kommt er von selbst zur Abnahme")
     n = con.execute("SELECT count(*), sum(status NOT IN ('fertig', 'verworfen')) FROM aufgabe WHERE bogen_id = ?", (bid,)).fetchone()

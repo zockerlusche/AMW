@@ -2230,6 +2230,7 @@
   "pjw_zurueck_ok_ms": "{m} continues",
   "pjw_zurueck_n": "{n} on hold",
   "pjw_zurueck_titel": "On hold ({n})",
+  "pjw_pflege_titel": "Ongoing maintenance ({n})",
   "pjw_zurueck_ohne_grund": "no reason given",
   "kt_zurueck_zu": "‹ back to {x}",
   "kt_oeffnen": "Open",

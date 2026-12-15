@@ -9,7 +9,7 @@ feinplanung(con, pid):
   in Stunden, Kosten in $ (None ohne jeden Wert, wie planansicht „summe“).
 
 umsetzung(con, pid):
-- nur laufende Meilensteine (bogen.status „aktiv“), nach Nummer;
+- nur laufende Meilensteine (bogen.status „aktiv“), nach Nummer; A3025: Laufende Pflege (umzug_altlasten.pflege) gesondert unter „pflege“;
 - Fortschritt „x von y“: y Arbeitsgänge (ohne verworfene), x davon im Zustand live;
 - Hinweis ⚠ mit Grund, sobald ein Arbeitsgang einen Zustand mit Grund hat (gesperrt, nachbessern) – Grund je Arbeitsgang „A12: …“;
 - erstes Thema plus Anzahl weiterer (kette.erstes_thema).
@@ -126,14 +126,17 @@ def hinweis(zeilen):
 
 
 def umsetzung(con, pid):
-    """{"meilensteine": [{"bogen", "nr", "titel", "fortschritt": {"x", "y", "text"}, "hinweis", "thema"}]} – nur laufende."""
-    aus = []
+    """{"meilensteine": [{"bogen", "nr", "titel", "fortschritt": {"x", "y", "text"}, "hinweis", "thema"}], "pflege": [dieselben Zeilen]}
+    – nur laufende; A3025 (TH200 B5/K3): die als Laufende Pflege markierten stehen nicht in „meilensteine“, sondern in „pflege“."""
+    from . import umzug_altlasten
+    aus, pflege = [], []
     for b in con.execute("SELECT * FROM bogen WHERE projekt_id = ? AND status = 'aktiv' ORDER BY nr, id", (pid,)).fetchall():
+        ziel = pflege if umzug_altlasten.pflege(con, b["id"]) else aus
         ags = _arbeitsgaenge(con, pid, b["id"])
         z = zustaende(con, pid, ags)
         zeilen = [{"id": a["id"], **z[a["id"]]} for a in ags]
         x = sum(1 for r in zeilen if r["zustand"] == zs.LIVE)
-        aus.append({"bogen": b["id"], "nr": b["nr"], "titel": b["titel"],
-                    "fortschritt": {"x": x, "y": len(zeilen), "text": f"{x} von {len(zeilen)}"},
-                    "hinweis": hinweis(zeilen), "thema": kette.erstes_thema(con, "M", b["id"])})
-    return {"meilensteine": aus}
+        ziel.append({"bogen": b["id"], "nr": b["nr"], "titel": b["titel"],
+                     "fortschritt": {"x": x, "y": len(zeilen), "text": f"{x} von {len(zeilen)}"},
+                     "hinweis": hinweis(zeilen), "thema": kette.erstes_thema(con, "M", b["id"])})
+    return {"meilensteine": aus, "pflege": pflege}

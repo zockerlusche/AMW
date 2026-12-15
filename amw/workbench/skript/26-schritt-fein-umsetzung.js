@@ -5,7 +5,8 @@
       weitere geplante eingeklappt darunter; ohne geplanten Meilenstein leer (TH156 Regel 4). Seitenfenster: alle Felder aus F3, Ergänzung → Hinweis an den Planer.
    4: nur laufende Meilensteine – TH › M · Titel · „x von y“ · ⚠ mit Grund; aufgeklappt (erst dann geladen, G9) die Arbeitsgänge in
       den Stufen der Feinplanung mit Nr · Titel · Zustand. Keine Knöpfe (G6), kein Agent in der Zeile (G5: im Seitenfenster).
-      Zurückgestellte stehen eingeklappt unten mit „Fortsetzen“ (pwZurueck, der Weg aller Schritte). */
+      Zurückgestellte stehen eingeklappt unten mit „Fortsetzen“ (pwZurueck, der Weg aller Schritte). Laufende Pflege steht nicht hier,
+      sondern neben dem Projektweg (pwPflege, A3025). */
 const fuDarf = () => !API || darfFreigeben();                             /* online nur System-Admins (A2224), wie die Freigaben */
 const fuBezug = (th, m) => [th ? kennung("TH", th.th) + (th.weitere ? ` +${th.weitere}` : "") : null, m].filter(Boolean).join(" › ");
 const fuStunden = h => typeof h === "number" ? t("fu_h", { x: (Math.round(h * 10) / 10).toLocaleString(gebiet()) }) : null;
@@ -81,6 +82,17 @@ function pwUmsetzung(d) {
     return el("section", { class: "fu-ums" + (auf ? " auf" : ""), "data-bogen": m.bogen }, kopf, platz);
   })));
   return teile;
+}
+/* A3025 (TH200 B5/K3): Laufende Pflege – eigener, eingeklappter Bereich neben dem Projektweg (unter dem gewählten Schritt, auf jeder
+   Kachel). Kein Schritt, keine Knöpfe, keine Abnahme: je Meilenstein TH › M · Titel · „x von y“ · ⚠ mit Grund, wie in Schritt 4. */
+function pwPflege(d) {
+  const p = d.umsetzung_schritt?.pflege || [];
+  if (!p.length) return null;
+  return el("details", { class: "pjw-wartet pjw-pflege" }, el("summary", {}, t("pjw_pflege_titel", { n: p.length })),
+    ...p.map(m => el("div", { class: "pjw-zg-zeile", "data-bogen": m.bogen },
+      el("div", {}, el("span", { class: "pjw-pfad sehrleise" }, fuBezug(m.thema, pwM(m))), " ", el("span", {}, m.titel)),
+      el("div", { class: "leise" }, [m.hinweis ? `${m.hinweis.zeichen} ${m.hinweis.grund}` : null,
+        t("fu_fortschritt", { x: m.fortschritt.x, y: m.fortschritt.y })].filter(Boolean).join(" · ")))));
 }
 async function fuLaden(weg, bogen) {
   let x; try { x = await holen(`${weg}?bogen=${bogen}`); } catch (e) {

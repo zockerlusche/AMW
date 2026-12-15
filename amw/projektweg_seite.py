@@ -204,13 +204,15 @@ def lead_klaert(con, pid):
 
 def umsetzung(con, pid, fein_):
     """Die laufenden Meilensteine mit ihren Paketen. A2513 (5, TL #41360): ALLE aktiven – auch einer, den die Feinplanung nicht kennt
-    (ohne Pakete, z. B. von Hand angelegt), steht da; je Meilenstein fertig/offen für die zugeklappte Zeile."""
+    (ohne Pakete, z. B. von Hand angelegt), steht da; je Meilenstein fertig/offen für die zugeklappte Zeile. A3025 (TH200 B5/K3): ohne
+    Laufende Pflege – sie steht neben dem Projektweg, nicht in Schritt 4 (Kopf, „alles fertig“, Fragen je Schritt)."""
+    from . import umzug_altlasten
     laufend = [m for m in fein_["meilensteine"] if m["status"] == "aktiv"]
     da = {m["bogen"] for m in laufend}
     laufend += [{"bogen": b["id"], "nr": b["nr"], "titel": b["titel"], "status": b["status"], "ziel": b["ziel"], "abnahme": b["abnahme"],
                  "frei": False, "laeuft": False, "pakete": [], "fehler": None, "gruende": [], "fassung": None}
                 for b in _meilensteine(con, pid) if b["status"] == "aktiv" and b["id"] not in da]
-    laufend.sort(key=lambda m: (m["nr"], m["bogen"]))
+    laufend = sorted((m for m in laufend if not umzug_altlasten.pflege(con, m["bogen"])), key=lambda m: (m["nr"], m["bogen"]))
     for m in laufend:
         m["fertig"] = sum(p["status"] == "fertig" for p in m["pakete"])
         m["offen"] = sum(p["status"] not in ("fertig", "verworfen") and not p.get("geparkt") for p in m["pakete"])   # A2731: ohne Zurückgestellte

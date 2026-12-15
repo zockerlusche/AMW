@@ -17,6 +17,8 @@ fein_alt ist projektweg_seite.fein (Freigabe, Planer läuft, Fehler je Meilenste
 ohne fein_alt rechnet fein sie selbst.
 
 umsetzung(con, pid) – nur laufende Meilensteine (G1), je Zeile TH › M · Titel · „x von y“ · ⚠ mit Grund (G2); keine Knöpfe (G6).
+A3025 (TH200 B5/K3): Laufende Pflege steht nicht darin, sondern unter „pflege“ (gleiche Zeilen) – die Seite zeigt sie eingeklappt
+neben dem Projektweg, ohne Abnahme-Knöpfe. arbeitsgaenge lädt auch ihre Arbeitsgänge (aktiv).
 arbeitsgaenge(con, pid, bid) – erst beim Aufklappen (G9): die Stufen der Feinplanung, je Nr · Titel · Zustand (G3/G4), dazu für das
 Seitenfenster die Felder aus F3 und der Agent (G5).
 """
@@ -108,7 +110,7 @@ def fein(con, pid, fein_alt=None):
 def umsetzung(con, pid):
     """Die laufenden Meilensteine ohne ihre Arbeitsgänge (die lädt arbeitsgaenge beim Aufklappen)."""
     u = fud.umsetzung(con, pid)
-    for m in u["meilensteine"]:
+    for m in u["meilensteine"] + u["pflege"]:
         m["thema"] = m["thema"] if m["thema"]["th"] is not None else None
     return {**u, "weg": WEG_ARBEITSGAENGE}
 

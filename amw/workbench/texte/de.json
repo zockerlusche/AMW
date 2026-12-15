@@ -2230,6 +2230,7 @@
   "pjw_zurueck_ok_ms": "{m} geht weiter",
   "pjw_zurueck_n": "{n} zurückgestellt",
   "pjw_zurueck_titel": "Zurückgestellt ({n})",
+  "pjw_pflege_titel": "Laufende Pflege ({n})",
   "pjw_zurueck_ohne_grund": "ohne Grund",
   "kt_zurueck_zu": "‹ zurück zu {x}",
   "kt_oeffnen": "Öffnen",

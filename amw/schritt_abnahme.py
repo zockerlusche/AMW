@@ -109,10 +109,10 @@ def _offen_nachbessern(con, pid, bid):
 
 
 def karten(con, pid):
-    from . import abnahme_frist, abnahme_ruecksprung, projektweg, projektweg_seite
+    from . import abnahme_frist, abnahme_ruecksprung, projektweg, projektweg_seite, umzug_altlasten
     aus = []
     for k in projektweg_seite.abschluss(con, pid, projektweg.freigaben(con, pid)):
-        if not k["bereit"] or k["frei"]:
+        if not k["bereit"] or k["frei"] or umzug_altlasten.pflege(con, k["bogen"]):    # A3025: Laufende Pflege nie in Schritt 5
             continue
         haengt = [{x: p.get(x) for x in ("punkt", "grund", "verantwortlich", "frist_utc")} for p in abnahme_frist.offen(con, k["bogen"])] if k["haengt"] else []
         nb = _offen_nachbessern(con, pid, k["bogen"])

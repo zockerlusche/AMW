@@ -641,7 +641,7 @@ async function sichtProjektweg() {
     el("input", { name: "a", type: "search", inputmode: "numeric", placeholder: t("pjw_suche_ph"), "aria-label": t("pjw_suche_ph"),
       value: zustand.pwGesucht ? kennung("A", zustand.pwGesucht) : "" }),
     el("button", { class: "knopf still", type: "submit" }, t("pjw_suche_los")));
-  m.append(el("div", { class: "pjw-seite pjw-baum-seite" }, kacheln, el("div", { class: "pjw-baum" }, suche, ast)));
+  m.append(el("div", { class: "pjw-seite pjw-baum-seite" }, kacheln, el("div", { class: "pjw-baum" }, suche, ast, pwPflege(d))));   /* A3025: neben dem Projektweg */
   pwUeberZeichnen(d);
   pwFensterZeichnen();
   pwNachsehen(d);
