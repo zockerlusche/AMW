@@ -121,7 +121,7 @@
   ],
   [
    "How long may an agent's own heavy run take?",
-   "During the day at most as long as a short test (project setting `kurztest_min`, default 5 minutes). The limit is shown at registration; at the limit the run ends, and whatever was not finished is named in the output. Longer only with `--nacht` – the run then starts at night (in the AI window, otherwise 22–06) – or if you move it up. Short tests, full runs and the AMW's own runs are exempt."
+   "During the day at most as long as a short test (project setting `kurztest_min`, default 5 minutes). The limit is shown at registration; at the limit the run ends, and whatever was not finished is named in the output. Longer only with `--nacht` – the run then starts at night (in the AI window, otherwise 22–06) – or if you move it up. Short tests and the AMW's own runs are exempt. An agent's full suite falls under the limit too – AMW runs it when bundling and at night."
   ],
   [
    "What happens if the agent's window ends the waiting command?",
@@ -133,11 +133,11 @@
   ],
   [
    "When does a release go live?",
-   "In the next minute after the GREEN. The way: quick test on exactly that state (`amw test kurz`), review request, GREEN from the lead – AMW's bundle round runs every minute and releases the package itself: onto main, version, tag, for AMW itself a service restart. No second test run: the green quick test on the package state is the proof; without one, AMW runs only the tests of the change. If several packages turn green in the same minute, they go live together (one version, one restart). If a package can't be put onto the current main (conflict), its agent gets the finding and rebases. Package tests (`tests/test_a<number>_…`) leave the code base when the package goes live – they stay in Git. With the approval chain on (`abnahme_kette=an`) the package waits for the merge OK of the merge service. If p packages are running for AMW, the green package waits until they are done – meanwhile AMW starts no new ones. Once a night AMW runs all tests on main (setting “Full test at night at”, `klick_nacht`, default 02:00) and reports failing modules. Only you can start a bundle by hand (`amw paket ausliefern-buendel --von Entwickler`); agents and the lead cannot."
+   "In the next minute after the GREEN. The way: review request (AMW starts the quick test on exactly that state itself), GREEN from the lead – AMW's bundle round runs every minute and releases the package itself: onto main, version, tag, for AMW itself a service restart. No second test run: the green quick test on the package state is the proof; without one, AMW runs only the tests of the change. If several packages turn green in the same minute, they go live together (one version, one restart). If a package can't be put onto the current main (conflict), its agent gets the finding and rebases. Package tests (`tests/test_a<number>_…`) leave the code base when the package goes live – they stay in Git. With the approval chain on (`abnahme_kette=an`) the package waits for the merge OK of the merge service. If p packages are running for AMW, the green package waits until they are done – meanwhile AMW starts no new ones. Once a night AMW runs all tests on main (setting “Full test at night at”, `klick_nacht`, default 02:00) and reports failing modules. Only you can start a bundle by hand (`amw paket ausliefern-buendel --von Entwickler`); agents and the lead cannot."
   ],
   [
    "How does an urgent fix go live?",
-   "Like every package: quick test, review request, GREEN – AMW releases it in the next minute. A fix OK is no longer needed; `amw freigabe fix A<number>` still exists but changes nothing about the way."
+   "Like every package: review request with AMW's quick test, GREEN – AMW releases it in the next minute. A fix OK is no longer needed; `amw freigabe fix A<number>` still exists but changes nothing about the way."
   ],
   [
    "What happens if the full test fails?",
@@ -153,7 +153,7 @@
   ],
   [
    "What is the quick test?",
-   "The test of a single change: `amw test kurz --zweig <branch>` in the branch's tree. AMW picks the test modules from the changed files (plus the fast guards such as block list, line endings, help) – not the agent. Tests in the browser (click tests) never run here, not even the package's own; the night test runs them. The quick test has a hard limit (project setting `kurztest_min`, default 5 minutes): the guards, changed and new test modules and the direct tests of a changed file (tests whose name names the file, e.g. `test_kern` for `amw/kern.py`) always run; the other tests that merely load a changed module are added by run time, fastest first, while the measured run times fit. When the limit is reached, the quick test ends – that is not a failure. What did not run is counted in the first line and named at the end (“Zeitgrenze … erreicht – … erst im Nachtlauf”); it runs in the nightly full test, which runs everything. A quick test is not a full run. In the AMW project every review request needs a green quick test on exactly the reviewed state."
+   "The test of a single change: `amw test kurz --zweig <branch>` in the branch's tree. AMW picks the test modules from the changed files (plus the fast guards such as block list, line endings, help) – not the agent. Tests in the browser (click tests) never run here, not even the package's own; the night test runs them. The quick test has a hard limit (project setting `kurztest_min`, default 5 minutes): the guards, changed and new test modules and the direct tests of a changed file (tests whose name names the file, e.g. `test_kern` for `amw/kern.py`) always run; the other tests that merely load a changed module are added by run time, fastest first, while the measured run times fit. When the limit is reached, the quick test ends – that is not a failure. What did not run is counted in the first line and named at the end (“Zeitgrenze … erreicht – … erst im Nachtlauf”); it runs in the nightly full test, which runs everything. A quick test is not a full run. In the AMW project AMW starts the quick test for every review request itself if none is green on exactly that state yet; the review request reaches the reviewer only once it is green. `amw test kurz` stays optional while building."
   ],
   [
    "How long does the night test run?",

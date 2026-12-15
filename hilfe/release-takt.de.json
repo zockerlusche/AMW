@@ -56,7 +56,7 @@
  "fehler": [
   [
    "„Prüfbitte ohne Beleg der Testläufe“",
-   "Im Projekt AMW nimmt die AMW die Prüfbitte eines Agenten für Code nur mit drei Läufen an: rot auf dem Test-Commit oder dem Stand davor (`--rot L<nr>`), grün auf genau dem Stand (`--gruen L<nr>`) und der grüne Kurztest auf genau dem Stand (`amw test kurz`, den findet sie selbst). Ändert der Stand nur Doku oder Texte, entfällt rot. Die Meldung sagt, was fehlt oder nicht passt. Die Läufe stehen danach oben in der Prüfbitte."
+   "Im Projekt AMW nimmt die AMW die Prüfbitte eines Agenten für Code nur mit zwei Läufen an: rot auf dem Test-Commit oder dem Stand davor (`--rot L<nr>`) und grün auf genau dem Stand (`--gruen L<nr>`). Ändert der Stand nur Doku oder Texte, entfällt rot. Den Kurztest auf genau dem Stand startet die AMW selbst, wenn dort noch keiner grün ist: Ist er grün, geht die Prüfbitte mit dem Lauf an den Prüfer; ist er rot, setzt die AMW sie auf ROT und schickt dir die roten Module. Die Meldung sagt, was fehlt oder nicht passt. Die Läufe stehen danach oben in der Prüfbitte."
   ],
   [
    "„Der Stand ändert Oberflächen-Dateien“",
