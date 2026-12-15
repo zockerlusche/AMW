@@ -546,12 +546,15 @@ class Dienst:
                 log.info("Richtlinien: Projekt %s – %s neu angelegt", pid, n)
         except Exception as e:
             log.warning("Richtlinien: %s: %s", type(e).__name__, e)
-        try:                                                                 # A2926 (TH200 J1): Meilenstein-Status gegen den Sollwert
-            from . import status_abgleich                                    # P1957: erst nur melden, je Abweichung einmal (runde: später)
-            neu, self._status_abweichung = status_abgleich.neue(self.con, getattr(self, "_status_abweichung", {}))
-            for d in neu:
-                log.info("Meilenstein-Status: Projekt %s M%s %s → %s (%s) – nur gemeldet", d["projekt"], d["nr"], d["alt"], d["soll"],
-                         d["grund"][:80])
+        try:                                                                 # A3009 (TH200 J1): Meilenstein-Status auf den Sollwert
+            from . import status_abgleich                                    # korrigiert, je Korrektur bogen_status_abgleich + Log-Zeile
+            for d in status_abgleich.runde(self.con):
+                if d.get("fehler"):                                          # ein Fehler hält die Runde nicht an
+                    log.warning("Meilenstein-Status: Projekt %s M%s %s → %s – nicht korrigiert: %s", d["projekt"], d["nr"], d["alt"],
+                                d["soll"], d["fehler"])
+                else:
+                    log.info("Meilenstein-Status: Projekt %s M%s %s → %s (%s) – korrigiert", d["projekt"], d["nr"], d["alt"], d["soll"],
+                             d["grund"][:80])
         except Exception as e:
             log.warning("Meilenstein-Status: %s: %s", type(e).__name__, e)
         try:                                                                 # A2419: Grob-Planer nach Konzept-Abschluss nachholen

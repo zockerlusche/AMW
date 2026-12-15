@@ -1,12 +1,11 @@
 """Dienst-Abgleich des Meilenstein-Status (A2926, TH200 J1): vergleicht je Meilenstein den Sollwert (planung.bogen_soll) mit dem
 gespeicherten Wert und korrigiert Abweichungen über den zentralen Schreiber planung.bogen_status (Wert None = Sollwert). Jede
 Korrektur steht als plan_ereignis bogen_status_abgleich {"bogen", "alt", "soll", "grund"} von AMW im Verlauf – keine
-Entscheidung. Erst nur lesend: ohne Abweichung wird nichts geschrieben. Ein Fehler an einem Meilenstein hält die Runde nicht an.
+Entscheidung. Ohne Abweichung wird nichts geschrieben. Ein Fehler an einem Meilenstein hält die Runde nicht an.
 
 abweichungen(con, pid=None) → [{"bogen", "projekt", "nr", "alt", "soll", "grund"}] (nur lesend)
-neue(con, bekannt)          → (Abweichungen, die neu sind oder einen anderen Stand haben; Stand zum Merken) – nur lesend
 runde(con, pid=None)        → die korrigierten Abweichungen, bei einem Fehler mit "fehler".
-P1957 (TL): der Dienst meldet erst nur (neue, je Abweichung einmal); runde() schaltet später der Lead mit einer Zeile ein.
+A3009: die Dienst-Runde (dienst.Dienst.aufsicht) ruft runde() und schreibt je Korrektur eine Log-Zeile.
 Liste zum Ansehen: python -m amw.status_abgleich [--db <amw.db>] [--projekt N] (nur lesend)."""
 import argparse
 import sys
@@ -24,13 +23,6 @@ def abweichungen(con, pid=None):
         if soll != b["status"]:
             aus.append({"bogen": b["id"], "projekt": b["projekt_id"], "nr": b["nr"], "alt": b["status"], "soll": soll, "grund": grund})
     return aus
-
-
-def neue(con, bekannt):
-    """bekannt: {bogen: (alt, soll)} aus der letzten Runde. Zurück: (neue oder geänderte Abweichungen, Stand für die nächste Runde)."""
-    liste = abweichungen(con)
-    stand = {d["bogen"]: (d["alt"], d["soll"]) for d in liste}
-    return [d for d in liste if (bekannt or {}).get(d["bogen"]) != stand[d["bogen"]]], stand
 
 
 def runde(con, pid=None):
