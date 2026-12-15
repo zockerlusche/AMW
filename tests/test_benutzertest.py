@@ -1,11 +1,14 @@
 """A2958: Benutzer-Test – Anleitung je Punkt für den Prüfpunkt aus den Paketen davor (abgeleitet beim Lesen)."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
+import io
 import os
 import tempfile
 import unittest
+from contextlib import redirect_stdout
+from unittest import mock
 
 from amw import benutzertest as bt
-from amw import db
+from amw import cli, db, kern
 from amw import haltepunkte as hp
 
 
@@ -154,16 +157,50 @@ class Punkt(Grund):
         self.assertIn(f"  Wo: D{m} Mockup Liste; D{b} Bildschirm", z)
         self.assertEqual(sum(1 for x in z if x.startswith("  Wo:")), 1)
 
-    def test_klickweg_entfaellt_bis_es_das_feld_gibt(self):
+    def test_gesetzter_klickweg_im_punkt_leerer_entfaellt(self):
+        """A3026 (TH200 H5): der Klickweg steht im Feld aufgabe.klickweg – gesetzt erscheint er im Punkt, leer entfällt er."""
+        a, b = self.a["a"], self.a["b"]
+        bt.klickweg_setzen(self.con, self.pid, kern.ENTWICKLER, a, "  Ablauf › Zeile 1 ›  Haltepunkt ")
         h = self.setzen({"zeile": 1}, "2026-12-01T08:00:00Z")
-        self.assertTrue(all(p["klickweg"] is None for p in self.anleitung(h)))
-        self.assertFalse(any("Klickweg" in x for x in bt.zeilen(self.anleitung(h))))
-        alt = bt.KLICKWEG_FELD
-        self.addCleanup(setattr, bt, "KLICKWEG_FELD", alt)
-        bt.KLICKWEG_FELD = "klickweg"                                  # die Stelle für A2939: liest ein vorhandenes Feld
-        self.assertEqual(bt.klickweg({"klickweg": "Menü › Liste"}), "Menü › Liste")
-        self.assertIsNone(bt.klickweg({"titel": "ohne Feld"}))
+        punkte = {p["aid"]: p for p in self.anleitung(h)}
+        self.assertEqual(punkte[a]["klickweg"], "Ablauf › Zeile 1 › Haltepunkt")
+        self.assertIsNone(punkte[b]["klickweg"])
+        z = bt.zeilen(self.anleitung(h))
+        self.assertIn("  Klickweg: Ablauf › Zeile 1 › Haltepunkt", z)
+        self.assertEqual(sum(1 for x in z if x.startswith("  Klickweg:")), 1)
+        self.assertEqual(bt.KLICKWEG_FELD, "klickweg")
 
+    def test_klickweg_setzen_wer_laenge_leeren(self):
+        a = self.a["a"]
+        kern.agent_neu(self.con, self.pid, "CC1")
+        kern.agent_neu(self.con, self.pid, "CC2")
+        with db.schreiben(self.con):
+            self.con.execute("UPDATE aufgabe SET agent = 'CC1' WHERE id = ?", (a,))
+        with self.assertRaisesRegex(kern.AmwFehler, "Bearbeiter"):
+            bt.klickweg_setzen(self.con, self.pid, "CC2", a, "Menü › Liste")              # ein anderer Agent nicht
+        with self.assertRaisesRegex(kern.AmwFehler, str(bt.KLICKWEG_LAENGE)):
+            bt.klickweg_setzen(self.con, self.pid, "CC1", a, "x" * (bt.KLICKWEG_LAENGE + 1))
+        with self.assertRaisesRegex(kern.AmwFehler, "A99999"):
+            bt.klickweg_setzen(self.con, self.pid, "CC1", 99999, "Menü")
+        bt.klickweg_setzen(self.con, self.pid, "CC1", a, "Menü › Liste")                    # der Bearbeiter beim Abliefern
+        self.assertEqual(self.feld(a), "Menü › Liste")
+        bt.klickweg_setzen(self.con, self.pid, "CC1", a, "")                                # leer: entfällt wieder
+        self.assertIsNone(self.feld(a))
+
+    def test_cli_klickweg(self):
+        a = self.a["a"]
+        kern.agent_neu(self.con, self.pid, "CC1")
+        with db.schreiben(self.con):
+            self.con.execute("UPDATE aufgabe SET agent = 'CC1' WHERE id = ?", (a,))
+        aus = io.StringIO()
+        with mock.patch.dict(os.environ, {"AMW_DB": os.path.join(self.ordner.name, "t.db")}), redirect_stdout(aus):
+            rc = cli.main(["aufgabe", "klickweg", f"A{a}", "--text", "Projektweg › Schritt 5", "--von", "CC1", "--projekt", "P"])
+        self.assertEqual(rc, 0, aus.getvalue())
+        self.assertEqual(self.feld(a), "Projektweg › Schritt 5")
+        self.assertIn(f"A{a}", aus.getvalue())
+
+    def feld(self, aid):
+        return self.con.execute("SELECT klickweg FROM aufgabe WHERE id = ?", (aid,)).fetchone()[0]
 
 if __name__ == "__main__":
     unittest.main()

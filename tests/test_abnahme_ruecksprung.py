@@ -1,7 +1,7 @@
 """A2939 (TH200 H5, H10–H13): Prüfanleitung je Punkt und Rücksprung je Art der Ablehnung (Lead #49657).
 
-- Prüfanleitung je Paket des Meilensteins über benutzertest.punkt (Was = Hinweis, sonst Titel; Wo = Bild/Mockup; Klickweg leer,
-  solange benutzertest.KLICKWEG_FELD None ist); verworfene fehlen, fertige zuerst.
+- Prüfanleitung je Paket des Meilensteins über benutzertest.punkt (Was = Hinweis, sonst Titel; Wo = Bild/Mockup; Klickweg aus
+  aufgabe.klickweg – A3026, leer entfällt er); verworfene fehlen, fertige zuerst.
 - fehler → Nachtrag im selben Meilenstein, zurück in die Umsetzung · anders_gewollt → themen.zurueck als der Mensch (Auftrag an den
   Pfleger) · falsch_geschnitten → Auftrag an den Lead · ganz_weg → nur der Mensch; fertig → abnahme_zuruecknehmen, sonst Auftrag
   an den Lead. Ohne Grund kein Rücksprung; je Rücksprung ein Ereignis abnahme_ruecksprung am Meilenstein."""
@@ -47,7 +47,11 @@ class Pruefanleitung(Grund):
         p = punkte[1]
         self.assertEqual((p["was"], [w["id"] for w in p["wo"]], p["klickweg"], p["fertig"]), ("Anmelden mit Firmenkonto", [d], None, True))
         self.assertEqual(punkte[0]["was"], "Nachtsicherung")                                # ohne Hinweis der Titel
-        self.assertIsNone(benutzertest.KLICKWEG_FELD)
+        self.assertIsNone(punkte[0]["klickweg"])                                            # leer: entfällt
+        benutzertest.klickweg_setzen(self.con, self.pid, kern.ENTWICKLER, self.a1, "Projektweg › Schritt 5 › Anmeldung")   # A3026
+        p = ar.pruefanleitung(self.con, self.pid, self.m)[1]
+        self.assertEqual(p["klickweg"], "Projektweg › Schritt 5 › Anmeldung")
+        self.assertIn("  Klickweg: Projektweg › Schritt 5 › Anmeldung", ar.zeilen([p]))
         self.assertIn(f"A{self.a1}: Anmelden mit Firmenkonto", ar.zeilen(punkte))
         self.assertIn(f"  Wo: D{d} Anmeldeseite", ar.zeilen(punkte))
 
