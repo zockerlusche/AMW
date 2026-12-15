@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.262.1 – 15.12.2026 · Fehlen im Kurztest nur Module an der Zeitgrenze, geht die Pr
+- **Behoben:** Fehlen im Kurztest nur Module an der Zeitgrenze, geht die Prüfbitte trotzdem an den Prüfer – ohne Sofort-Live, mit dem Bündel.
+
 ## 1.262.0 – 15.12.2026 · Ein Thema, das ein neuerer Beschluss überholt hat, bekommt j
 - **Neu:** Ein Thema, das ein neuerer Beschluss überholt hat, bekommt jetzt selbst eine Aufgabe an seinen Pfleger.
 
