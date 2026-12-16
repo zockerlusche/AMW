@@ -11,7 +11,9 @@ samt Stand nach TH200 D:
 - fertig → bleibt, wie er ist.
 Verworfene Meilensteine zählen nicht; ohne einen zählenden Meilenstein gibt es keine Karte (nichts zu übernehmen).
 
-entscheiden(): Übernehmen zieht die Folgen je Stand (Planer = Feinplaner je Meilenstein, nie der Themen-Planer), Nein ändert nichts.
+entscheiden(): Übernehmen zieht die Folgen je Stand (Planer = Feinplaner, nie der Themen-Planer) über denselben einen Anstoß wie die
+Freigabe (feinplanung.folgen_anstossen, A3075: einmal je Thema und Fassung – kam er schon, stößt Übernehmen nicht noch einmal an),
+Nein ändert nichts.
 Beides darf der Mensch oder der Lead; die Wahl steht als Ereignis im Verlauf (plan_ereignis, kein Schema):
   thema_aenderung_wahl  {"thema", "fassung", "wahl": "uebernehmen"|"nein", "neu_geplant": [bogen], "nacharbeit": [bogen]}
 """
@@ -110,9 +112,5 @@ def entscheiden(con, pid, von, thema, wahl, fassung=None):
     with db.schreiben(con):
         db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von=von, art=WAHL,
                      text=json.dumps(d, ensure_ascii=False))
-    beleg = f"TH{t['id']} Fassung {k['fassung']} übernommen"
-    if neu:
-        feinplanung.anstossen(con, pid, neu, hinweis=f"neu geplant wegen {beleg}")
-    if nach:
-        feinplanung.anstossen(con, pid, nach, hinweis=f"Nachtrag: {beleg}", nacharbeit=True)
+    feinplanung.folgen_anstossen(con, pid, t["id"], k["fassung"], neu, nach, f"TH{t['id']} Fassung {k['fassung']} übernommen", von=von)
     return d

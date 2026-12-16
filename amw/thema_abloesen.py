@@ -12,8 +12,8 @@ im Ziel zieht erst A2928 in die Verknüpfungen um. „Lebt“ heißt: hängt noc
   seinen offenen Arbeitsgängen wie oben. Fertig oder schon verworfen → nie angefasst.
 - Meilenstein mit einem weiteren aktiven Thema – Folgen je Stand (TH200): noch nicht fein geplant → nichts (geplant wird später mit
   dem neuen Stand); fein geplant, nicht gestartet → der Feinplaner plant neu; läuft (auch: wartet auf Abnahme) → Feinplaner mit
-  Nacharbeit (Nachtrag); die Arbeitsgänge des Themas sind schon oben behandelt, die übrigen laufen weiter. Planer = Feinplaner je
-  Meilenstein (feinplanung.anstossen), nie der Themen-Planer.
+  Nacharbeit (Nachtrag); die Arbeitsgänge des Themas sind schon oben behandelt, die übrigen laufen weiter. Planer = Feinplaner,
+  nie der Themen-Planer – A3075: EIN Anstoß für alle betroffenen Meilensteine zusammen (feinplanung.folgen_anstossen).
 """
 from . import db, feinplanung, kern, planung, rechte, themen, verknuepfung
 
@@ -69,16 +69,15 @@ def _arbeitsgang(con, pid, aid, beleg, aus):
         aus["laufen_zu_ende"].append(aid)
 
 
-def meilenstein_folgen(con, pid, bid, status, beleg):
-    """Folgen je Stand (TH200) für einen offenen Meilenstein, der an einem geänderten, weiter gültigen Thema hängt – EIN Weg für das
-    Ablösen hier und die Freigabe einer Fassung (themen.nach_freigabe, A2950). Rückgabe: "nichts" | "nacharbeit" | "neu_geplant"."""
+def meilenstein_folgen(con, pid, bid, status):
+    """Folge je Stand (TH200) für einen offenen Meilenstein, der an einem geänderten, weiter gültigen Thema hängt – EIN Weg für das
+    Ablösen hier und die Freigabe einer Fassung (themen.nach_freigabe, A2950). Stößt selbst nichts an: die Aufrufer sammeln und
+    stoßen EINMAL für alle an (feinplanung.folgen_anstossen, A3075). Rückgabe: "nichts" | "nacharbeit" | "neu_geplant"."""
     if status == "zurueckgestellt":                                            # angehalten (A2925): geplant wird beim Wiederaufnehmen
         return "nichts"
     if status == "aktiv":                                                      # läuft oder wartet auf Abnahme → Nachtrag
-        feinplanung.anstossen(con, pid, [bid], hinweis=f"Nachtrag: {beleg}", nacharbeit=True)
         return "nacharbeit"
     if _fein_geplant(con, pid, bid):                                           # fein geplant, nicht gestartet → neu planen
-        feinplanung.anstossen(con, pid, [bid], hinweis=f"neu geplant wegen {beleg}")
         return "neu_geplant"
     return "nichts"                                                            # noch nicht fein geplant → später mit neuem Stand
 
@@ -104,7 +103,8 @@ def folgen(con, pid, tid, beleg):
             planung.bogen_status(con, pid, "AMW", bid, "verworfen", automatik=True)
             aus["meilensteine_verworfen"].append(bid)
         else:
-            aus[meilenstein_folgen(con, pid, bid, status, beleg)].append(bid)
+            aus[meilenstein_folgen(con, pid, bid, status)].append(bid)
+    feinplanung.folgen_anstossen(con, pid, tid, None, aus["neu_geplant"], aus["nacharbeit"], beleg)   # A3075: einmal für alle
     if aus["laufen_zu_ende"]:
         liste = ", ".join(f"A{a}" for a in aus["laufen_zu_ende"])
         aus["frage"] = kern.frage_neu(

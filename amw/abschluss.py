@@ -741,7 +741,7 @@ def _nacharbeit_teilen(nach, con, pid, b):
         weiter = False
         for i, p in list(offen):
             try:
-                pakete = feinplanung.pruefen({"pakete": [*gut, p]}, con, pid, [b["id"]])["pakete"]
+                pakete = feinplanung.pruefen({"pakete": [*gut, p]}, con, pid, [b["id"]], bestand=False)["pakete"]   # A3075: mit Doppelprüfung
             except planer.PlanFehler as x:
                 gruende[i] = list(x.fehler)
                 continue

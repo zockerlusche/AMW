@@ -11,7 +11,6 @@ und was sie anlegt:
   „Übernehmen“ in den Änderungen stößt nicht noch einmal an), der Planer bekommt nur den Unterschied, eine leere Liste ist gültig,
   kein Paket, das einem verworfenen gleicht; Nacharbeit geht durch die Plan-Prüfung."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
-import inspect
 import os
 import subprocess
 import tempfile
@@ -207,8 +206,15 @@ class Fall3EinNachtrag(Grund):
         self.assertEqual(e.get("fehler"), ["P1: erst eine Kleinprobe"])
         self.assertEqual(self.pakete(self.m33), [])
 
-    def test_abschluss_prueft_auf_doppelte(self):
-        self.assertIn("feinplanung.doppelte(", inspect.getsource(abschluss.eintragen))
+    def test_abschlusspruefung_legt_nichts_doppeltes_an(self):
+        """Die Nacharbeit der Abschlussprüfung geht durch dieselbe Doppelprüfung (ohne Bestand-Feld: der Prüfer liest den Code selbst)."""
+        self.aufgabe(self.m33, VERWORFEN, status="verworfen", beleg="schon gebaut")
+        b = self.con.execute("SELECT * FROM bogen WHERE id = ?", (self.m33,)).fetchone()
+        gut, unpassend = abschluss._nacharbeit_teilen([self.paket(NOCHMAL, bestand=None), self.paket(schluessel="P2", bestand=None)],
+                                                      self.con, self.pid, b)
+        self.assertEqual([p["schluessel"] for p in gut], ["P2"])
+        self.assertEqual([u["titel"] for u in unpassend], [NOCHMAL])
+        self.assertIn("gibt es schon", unpassend[0]["gruende"][0])
 
 
 class Doppelte(Grund):

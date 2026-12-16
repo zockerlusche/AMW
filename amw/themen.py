@@ -668,12 +668,13 @@ OHNE_MEILENSTEIN = "thema_ohne_meilenstein"     # A2950 {"thema", "fassung"} –
 def nach_freigabe(con, pid, tid, fassung, von="AMW"):
     """A2950 (TH200 D „Folgen je Stand“, Grob → Fein für alle Projekte): eine Fassung ist freigegeben (Mensch, Co und Lead oder
     eigene Bearbeitung). Je verknüpftem offenem Meilenstein dieselben Folgen wie beim Ablösen (thema_abloesen.meilenstein_folgen):
-    nicht fein geplant → nichts, fein geplant → Feinplaner plant neu, aktiv → Feinplaner mit Nacharbeit, fertig → nichts. Ein Thema
+    nicht fein geplant → nichts, fein geplant → Feinplaner plant neu, aktiv → Feinplaner mit Nacharbeit, fertig → nichts – A3075:
+    angestoßen wird EINMAL je Thema und Fassung für alle zusammen (feinplanung.folgen_anstossen, nur der Unterschied). Ein Thema
     ohne Meilenstein in einem Projekt mit angenommenem Grobplan bekommt EINEN Auftrag an den Lead (je Fassung): Meilenstein
     vorschlagen (Vorschlagsweg A2517, danach plant der Feinplaner). Ohne Grobplan geht es über „Konzept abschließen“ (Grobplaner).
     Nichts bei „nichts zu bauen“ oder einem Thema, das nicht mehr aktiv ist. Rückgabe {"neu_geplant", "nacharbeit", "nichts",
     "auftrag"}."""
-    from . import grobplan, thema_abloesen, verknuepfung
+    from . import feinplanung, grobplan, thema_abloesen, verknuepfung
     aus = {"neu_geplant": [], "nacharbeit": [], "nichts": [], "auftrag": None}
     t = con.execute("SELECT status FROM thema WHERE id = ? AND projekt_id = ?", (int(tid), pid)).fetchone()
     if not t or t["status"] != "aktiv" or int(tid) in nichts_vermerkt(con, pid):
@@ -682,7 +683,8 @@ def nach_freigabe(con, pid, tid, fassung, von="AMW"):
     ms = verknuepfung.meilensteine_thema(con, tid)
     for m in ms:
         if m["status"] not in ("fertig", "verworfen"):
-            aus[thema_abloesen.meilenstein_folgen(con, pid, m["bogen_id"], m["status"], beleg)].append(m["bogen_id"])
+            aus[thema_abloesen.meilenstein_folgen(con, pid, m["bogen_id"], m["status"])].append(m["bogen_id"])
+    feinplanung.folgen_anstossen(con, pid, int(tid), fassung, aus["neu_geplant"], aus["nacharbeit"], beleg, von=von)
     lead = kern.lead(con, pid)
     if not ms and lead and grobplan.angenommen(con, pid):
         if any(d.get("thema") == int(tid) and d.get("fassung") == fassung for d in _json_zeilen(con, pid, OHNE_MEILENSTEIN)):
@@ -1044,6 +1046,14 @@ def _war_freigegeben(con, pid, tid, nr):
     """Gab es vor Fassung `nr` eine Freigabe (bzw. eine eigene Bearbeitung des Menschen, F5358 A)?"""
     arten = (EREIGNIS["freigegeben"], EREIGNIS["bearbeitet"]) if BEARBEITEN_GIBT_FREI else (EREIGNIS["freigegeben"],)
     return any(e["art"] in arten and (e.get("fassung") or 0) < nr for e in _ereignisse(con, pid, tid))
+
+
+def fassung_vorher(con, pid, tid, nr):
+    """A3075: die zuletzt freigegebene Fassung vor Fassung `nr` (wie _war_freigegeben) – Grundlage des Unterschieds für den
+    Nachtrag – oder None."""
+    arten = (EREIGNIS["freigegeben"], EREIGNIS["bearbeitet"]) if BEARBEITEN_GIBT_FREI else (EREIGNIS["freigegeben"],)
+    vor = [e["fassung"] for e in _ereignisse(con, pid, tid) if e["art"] in arten and 0 < (e.get("fassung") or 0) < nr]
+    return max(vor) if vor else None
 
 
 def thema_geaendert(con, pid, tid, nr):

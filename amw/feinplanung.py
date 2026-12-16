@@ -21,7 +21,8 @@ Tagesgrenze der Planer (planer.heute_usd), der Fortschritt erscheint wie bei den
 
 Ereignisse (plan_ereignis, ohne Schemaänderung, Text JSON):
   feinplan_faellig      {"bogen", "nr", "anlass"}                                    – einmal je Meilenstein
-  feinplan_angestossen  {"boegen", "fassung", "modell", "hinweis", "prozess"}
+  feinplan_angestossen  {"boegen", "fassung", "modell", "hinweis", "prozess", "nacharbeit"?, "aenderung"?: {"thema", "alt", "neu"}}
+  feinplan_nachtrag     {"thema", "fassung", "neu_geplant", "nacharbeit"}           – A3075: einmal je Thema und Fassung
   feinplan_entwurf      {"boegen", "fassung", "modell", "usd", "lauf", "entwurf", "angelegt"} | {…, "fehler"}
 
 Schema des Feinplans (JSON):
@@ -31,7 +32,8 @@ Schema des Feinplans (JSON):
                "nach": ["P0", "A1234"], "abnahme_befehl": "python -m unittest tests.test_x" | null,
                "bereiche": "amw/x.py, tests/test_x.py" | null, "pakettyp": "normal|test-schreiben|test-ergaenzen" | null,
                "interaktiv_grund": "…" | null, "lead_liest": true | false,
-               "nie_gleichzeitig": ["P2", "A1234"] | [], "gleiche_ressource": "Testdatenbank" | null}],
+               "nie_gleichzeitig": ["P2", "A1234"] | [], "gleiche_ressource": "Testdatenbank" | null,
+               "bestand": "amw/x.py:120" | "fehlt: …"}],
    "fragen": [{"frage": "…", "optionen": {"A": "…", "B": "…"}, "empfehlung": "A", "grund": "…"}],
    "grund": "warum dieser Schnitt und diese Reihenfolge"}
 
@@ -45,6 +47,9 @@ Schema des Feinplans (JSON):
   gemeinsame Dateien regelt "nie_gleichzeitig" (TH161). Die Arbeitsschritte im Paket plant niemand vorher.
   "nie_gleichzeitig": diese Pakete arbeiten nie zur selben Zeit, auch mit getrennten Dateien (z. B. dieselbe Testumgebung);
   "gleiche_ressource": Pakete mit demselben Namen laufen nacheinander (A2153, TH165). Eine Reihenfolge legt erst "nach" fest.
+  "bestand" (Pflicht, A3075): was du im Projektordner zu diesem Paket vorgefunden hast – Datei:Zeile des Vorhandenen, das das Paket
+  erweitert (mehrere mit Komma), oder „fehlt: <was>“. Ohne Beleg oder mit einer Datei, die es nicht gibt, legt die AMW nichts an.
+  Ein Nachtrag (hinweise.md) darf "pakete": [] liefern – dann ist nichts zu bauen.
 """
 import datetime
 import functools
@@ -68,8 +73,9 @@ _TH = re.compile(r"\bTH(\d+)\b")
 AUFTRAG = (
     "Du bist der Planer eines Software-Projekts und machst die Feinplanung für den nächsten Meilenstein (oder die Meilensteine, "
     "die gleichzeitig laufen dürfen). Lies meilenstein.md (was zu planen ist: Ziel, fertig wenn, Themen), jede Datei unter "
-    "themen/, beschluesse.md, meilensteine.md (der ganze Grobplan), pakete.md (offene Pakete), gebaut.md (fertige Pakete zu "
-    "diesen Themen – nichts davon noch einmal planen), hinweise.md (Hinweise des Menschen, falls vorhanden), sperrliste.md (Pfade, "
+    "themen/, beschluesse.md, meilensteine.md (der ganze Grobplan), pakete.md (offene Pakete), gebaut.md (alle Pakete dieser "
+    "Meilensteine mit Status, auch verworfene, und die fertigen zu diesen Themen – nichts davon noch einmal planen, Verworfenes kommt "
+    "nicht wieder), hinweise.md (Hinweise des Menschen, falls vorhanden), sperrliste.md (Pfade, "
     "die ein p-Paket nie ändern darf), befehle.md (Befehle, die als Abnahme-Befehl gesperrt sind – kein python -c, nichts Verkettetes) und schema.md (das Antwort-Format). Zerlege jeden Meilenstein in Arbeitspakete: je Paket Ziel (auftrag), Thema, Dateien (bereiche), Abnahme "
     "mit Prüfbefehl, Abhängigkeiten (nach), Größe und Art, und die Entscheidung, wer es ausführt: p (headless) ist die Vorgabe "
     "für jedes Paket ohne Oberfläche mit Abnahme-Befehl, sonst ein Agent im Fenster mit Grund (Regeln unten); Modell und Denkstufe nur, wenn sie von der "
@@ -77,7 +83,8 @@ AUFTRAG = (
     "pakettyp test-schreiben oder test-ergaenzen; braucht ein Paket andere gesperrte Pfade, läuft es als agent mit interaktiv_grund "
     "„gesperrter Bereich“ (A2067). Pakete, die gleichzeitig laufen, ändern nie dieselben Dateien – teilen sie Dateien, bekommen "
     "sie nie_gleichzeitig, keine Kette. Die Arbeitsschritte im Paket "
-    "planst du nicht. Unklares, das den Schnitt ändert, stellst du als Frage mit Optionen, Empfehlung und Grund. Antworte NUR "
+    "planst du nicht. Der Ordner, in dem du arbeitest, ist der Stand des Projekts (nur lesen): sieh vor jedem Paket nach, was es "
+    "schon gibt, und trag es in bestand ein (Datei:Zeile oder „fehlt: …“). Unklares, das den Schnitt ändert, stellst du als Frage mit Optionen, Empfehlung und Grund. Antworte NUR "
     "mit dem JSON-Objekt nach schema.md – kein Text davor oder danach. Du änderst nichts, du schreibst keine Dateien, du führst "
     "nichts aus.\n\n" + planer.REGELN_TH161)
 
@@ -214,7 +221,8 @@ def nachholen(con, pid):
             with db.schreiben(con):
                 _ereignis(con, pid, "AMW", GRENZE_ERLEDIGT, boegen=list(ids), warum=warum)
             continue
-        erg = anstossen(con, pid, list(ids), hinweis=w.get("hinweis"), nacharbeit=bool(w.get("nacharbeit")))   # F5660: dieselben Werte
+        erg = anstossen(con, pid, list(ids), hinweis=w.get("hinweis"), nacharbeit=bool(w.get("nacharbeit")),   # F5660: dieselben Werte
+                        aenderung=w.get("aenderung"))
         if erg["gestartet"]:
             aus.append(erg["text"])
         elif "Tagesgrenze" in erg["text"]:
@@ -359,10 +367,11 @@ def _spawn(pid, boegen, fassung):
 STARTER = _spawn             # Tests setzen eine Attrappe; tests/abschotten schaltet das Anstoßen ganz ab (AMW_PLANER_AUS)
 
 
-def anstossen(con, pid, boegen, von="AMW", hinweis=None, nacharbeit=False) -> dict:
+def anstossen(con, pid, boegen, von="AMW", hinweis=None, nacharbeit=False, aenderung=None) -> dict:
     """Den Feinplaner für diese Meilensteine anstoßen (nacharbeit, A2029: neue Pakete in einem laufenden Meilenstein, die gleich
     starten) – außer er ist aus, einer läuft schon oder die Tagesgrenze der Planer ist erreicht. A2419: der Projekt-Schalter
-    sperrt ihn nicht (der Planer liest nur; der Schalter sperrt die Umsetzung). Rückgabe {"gestartet": bool, "text"}."""
+    sperrt ihn nicht (der Planer liest nur; der Schalter sperrt die Umsetzung). aenderung (A3075) {"thema", "alt", "neu"}: der
+    Planer bekommt für dieses Thema nur den Unterschied der Fassungen. Rückgabe {"gestartet": bool, "text"}."""
     from . import planer, planer_fortschritt
     boegen = sorted(boegen)
     if os.environ.get("AMW_PLANER_AUS"):
@@ -376,11 +385,12 @@ def anstossen(con, pid, boegen, von="AMW", hinweis=None, nacharbeit=False) -> di
         an_grenze = grenze is not None and usd >= grenze
         if an_grenze and not _grenze_offen(con, pid, boegen):   # F5660 (B3017): vormerken mit denselben Werten, dann einmal am Tag fragen
             _ereignis(con, pid, "AMW", GRENZE, boegen=boegen, grund="Tagesgrenze der Planer", hinweis=(hinweis or "").strip()[:2000] or None,
-                      **({"nacharbeit": True} if nacharbeit else {}))
+                      **({"nacharbeit": True} if nacharbeit else {}), **({"aenderung": aenderung} if aenderung else {}))
         if not an_grenze:
             fassung = _naechste_fassung(con, pid, boegen)
             werte = {"boegen": boegen, "fassung": fassung, "modell": MODELL, "hinweis": (hinweis or "").strip()[:2000] or None,
-                     **({"nacharbeit": True} if nacharbeit else {}), **planer_fortschritt.ausloeser(von)}
+                     **({"nacharbeit": True} if nacharbeit else {}), **({"aenderung": aenderung} if aenderung else {}),
+                     **planer_fortschritt.ausloeser(von)}
             eid = _ereignis(con, pid, von, ANGESTOSSEN, **werte)
     if an_grenze:                                         # nach der Transaktion: die Frage an den Menschen (einmal am Tag)
         from . import menschfrage
@@ -396,6 +406,32 @@ def anstossen(con, pid, boegen, von="AMW", hinweis=None, nacharbeit=False) -> di
         con.execute("UPDATE plan_ereignis SET text = ? WHERE id = ?", (json.dumps({**werte, "prozess": prozess}, ensure_ascii=False), eid))
     namen = ", ".join(f"M{b['nr']}" for b in zeilen)
     return {"gestartet": True, "text": f"Feinplan {namen} Fassung {fassung}: Planer ({MODELL}) angestoßen"}
+
+
+NACHTRAG = "feinplan_nachtrag"      # A3075 {"thema", "fassung", "neu_geplant", "nacharbeit"} – einmal je Thema und Fassung
+
+
+def folgen_anstossen(con, pid, tid, fassung, neu, nach, beleg, von="AMW"):
+    """A3075: der EINE Anstoß nach einer Änderung am Thema tid (neue Fassung; fassung None beim Ablösen) – themen.nach_freigabe,
+    thema_abloesen.folgen und aenderungen_karten.entscheiden rufen nur diese Funktion. Einmal je Thema und Fassung (das Ereignis
+    sperrt jeden weiteren Anstoß): die fein geplanten, nicht gestarteten Meilensteine (neu) plant der Feinplaner neu, die
+    laufenden (nach) bekommen zusammen EINEN Nachtrag – bei einer neuen Fassung nur mit dem Unterschied zur vorigen. Rückgabe:
+    True, wenn angestoßen wurde (False: schon einmal für diese Fassung, oder nichts betroffen)."""
+    from . import themen
+    neu, nach = sorted(neu or []), sorted(nach or [])
+    if not neu and not nach:
+        return False
+    with db.schreiben(con):
+        if any(e.get("thema") == tid and e.get("fassung") == fassung for e in _ereignisse(con, pid, NACHTRAG)):
+            return False
+        _ereignis(con, pid, von, NACHTRAG, thema=tid, fassung=fassung, neu_geplant=neu, nacharbeit=nach)
+    if neu:
+        anstossen(con, pid, neu, von=von, hinweis=f"neu geplant wegen {beleg}")
+    if nach:
+        alt = themen.fassung_vorher(con, pid, tid, fassung) if fassung else None
+        anstossen(con, pid, nach, von=von, hinweis=f"Nachtrag: {beleg}", nacharbeit=True,
+                  aenderung={"thema": tid, "alt": alt, "neu": fassung} if alt else None)
+    return True
 
 
 def neu_planen(con, pid, von, bid, hinweis=None) -> dict:
@@ -424,8 +460,33 @@ def antworten_text(con, pid, zeilen):
     return ("\n## Antworten auf deine Fragen (gelten für diesen Plan)\n\n" + "\n".join(aus) + "\n") if aus else ""
 
 
-def _dateien(con, pid, zeilen, hinweis, ordner):
-    from . import grobplan, planer
+def unterschied(con, tid, alt, neu):
+    """A3075: themen/TH….md eines Nachtrags – nur der Unterschied der Fassungen alt → neu (unified diff ohne Kontext)."""
+    import difflib
+    text = {nr: (con.execute("SELECT text FROM thema_fassung WHERE thema_id = ? AND nr = ?", (tid, nr)).fetchone() or [""])[0] or ""
+            for nr in (alt, neu)}
+    t = con.execute("SELECT name FROM thema WHERE id = ?", (tid,)).fetchone()
+    diff = list(difflib.unified_diff(text[alt].splitlines(), text[neu].splitlines(), f"Fassung {alt}", f"Fassung {neu}", n=0, lineterm=""))
+    return (f"# TH{tid} {t['name'] if t else ''} – Unterschied Fassung {alt} → {neu}\n\nNur diese Zeilen sind neu (+) oder entfallen"
+            " (-); alles andere ist schon geplant.\n\n```diff\n" + ("\n".join(diff) or "(kein Unterschied)") + "\n```\n")
+
+
+def bestand_text(con, pid, zeilen, themen):
+    """A3075: gebaut.md – alle Pakete der Meilensteine (jeder Status, auch verworfen) und die fertigen Pakete der Themen."""
+    from . import planer
+    ms = [f"- M{b['nr']}: A{a['id']} [{a['status']}] {a['titel']}" for b in zeilen
+          for a in con.execute("SELECT id, titel, status FROM aufgabe WHERE bogen_id = ? ORDER BY id", (b["id"],)).fetchall()]
+    th = [f"- TH{tid}: A{i} [fertig] {t}" for tid in themen for i, t in planer.gebaut_zum_thema(con, pid, tid)]
+    return ("# Bestand – nichts davon noch einmal planen, Verworfenes kommt nicht wieder\n\n## Pakete dieser Meilensteine\n\n"
+            + ("\n".join(ms) or "(keine)") + "\n\n## Fertig zu diesen Themen\n\n" + ("\n".join(th) or "(nichts)") + "\n")
+
+
+LEER_GUELTIG = ("\n## Nachtrag\n\nPlane nur für das, was neu oder geändert ist. Ist nichts zu bauen, ist die leere Liste die richtige"
+                " Antwort: {\"pakete\": []}.\n")
+
+
+def _dateien(con, pid, zeilen, hinweis, ordner, aenderung=None, nacharbeit=False):
+    from . import grobplan
     os.makedirs(os.path.join(ordner, "themen"), exist_ok=True)
     themen = []
     for b in zeilen:
@@ -439,6 +500,8 @@ def _dateien(con, pid, zeilen, hinweis, ordner):
         t = con.execute("SELECT name FROM thema WHERE id = ?", (tid,)).fetchone()
         frei = (grobplan.themen_frei(con, pid).get(tid) or {})
         teile[f"themen/TH{tid}.md"] = grobplan.thema_datei(tid, {"name": t["name"] if t else "", **frei})   # A2194: wartende Fassung als Entwurf
+    if aenderung and aenderung.get("thema") in themen:                       # A3075: beim Nachtrag nur der Unterschied
+        teile[f"themen/TH{aenderung['thema']}.md"] = unterschied(con, aenderung["thema"], aenderung["alt"], aenderung["neu"])
     b = con.execute("SELECT id, thema, stichwort, regel FROM beschluss WHERE projekt_id = ? AND status = 'gilt' ORDER BY thema, id",
                     (pid,)).fetchall()
     teile["beschluesse.md"] = "# Geltende Beschlüsse\n\n" + ("\n".join(f"- B{x['id']} [{x['thema'] or '–'}] {x['stichwort']}: {x['regel']}"
@@ -457,9 +520,9 @@ def _dateien(con, pid, zeilen, hinweis, ordner):
                         " ORDER BY id DESC LIMIT 200", (pid,)).fetchall()
     teile["pakete.md"] = "# Offene Pakete des Projekts\n\n" + ("\n".join(f"- A{x['id']} [{x['status']}] {x['titel']}" for x in offen)
                                                              or "(keine)") + "\n"
-    gebaut = [f"- TH{tid}: A{i} {t}" for tid in themen for i, t in planer.gebaut_zum_thema(con, pid, tid)]
-    teile["gebaut.md"] = "# Schon gebaut zu diesen Themen\n\n" + ("\n".join(gebaut) or "(nichts)") + "\n"
-    teile["hinweise.md"] = "# Hinweise des Menschen\n\n" + ((hinweis or "").strip() or "(keine)") + "\n" + antworten_text(con, pid, zeilen)
+    teile["gebaut.md"] = bestand_text(con, pid, zeilen, themen)              # A3075
+    teile["hinweise.md"] = ("# Hinweise des Menschen\n\n" + ((hinweis or "").strip() or "(keine)") + "\n" + antworten_text(con, pid, zeilen)
+                            + (LEER_GUELTIG if aenderung or nacharbeit else ""))
     teile["schema.md"] = "# Antwort-Format\n\n" + SCHEMA_TEXT + "\n"
     teile["sperrliste.md"] = sperrliste_text(con, pid)                       # A2067
     from . import arbeiter
@@ -485,15 +548,17 @@ def sperrliste_text(con, pid):
             + "\n\n## Muster des Projekts\n\n" + ("\n".join(projekt) or "(keine)") + "\n")
 
 
-def planen_mit_nachbesserung(con, pid, boegen, zeilen, hinweis, modell, prog=None, zusatz=None, melden=None):
+def planen_mit_nachbesserung(con, pid, boegen, zeilen, hinweis, modell, prog=None, zusatz=None, melden=None, nacharbeit=False,
+                             aenderung=None):
     """A2067: planen; passt die Antwort nicht zum Schema (pruefen), geht der Fund EINMAL automatisch zurück an den Planer – erst
     eine zweite Antwort, die nicht passt, sieht der Mensch als „Plan passte nicht“. Kosten beider Läufe zählen zusammen."""
     from . import planer, planpruefung
-    aus = planen(con, pid, zeilen, hinweis, modell, prog=prog, zusatz=zusatz)
+    mehr = {**({"nacharbeit": True} if nacharbeit else {}), **({"aenderung": aenderung} if aenderung else {})}   # A3075
+    aus = planen(con, pid, zeilen, hinweis, modell, prog=prog, zusatz=zusatz, **mehr)
     if aus.get("fehler") or aus.get("ergebnis") is None:
         return aus
     try:
-        befunde = planpruefung.pruefen(con, pid, pruefen(aus["ergebnis"], con, pid, boegen))   # A2263: Plan-Prüfung
+        befunde = planpruefung.pruefen(con, pid, pruefen(aus["ergebnis"], con, pid, boegen, nacharbeit=nacharbeit))   # A2263: Plan-Prüfung
         if not befunde:
             return aus
         warum = planer.nachbessern_geht_nicht(con, pid, aus.get("usd"))   # Rücklauf nur innerhalb der Tagesgrenze
@@ -508,16 +573,25 @@ def planen_mit_nachbesserung(con, pid, boegen, zeilen, hinweis, modell, prog=Non
         melden(f"Antwort passte nicht ({len(befunde)} Funde) – eine Nachbesserung")
     zweiter = ((hinweis or "").strip() + "\n\n" if (hinweis or "").strip() else "") + text + (
         "" if text.startswith("Deine") else "\nAntworte wieder nur mit dem JSON.")
-    neu = planen(con, pid, zeilen, zweiter, modell, prog=prog, zusatz=zusatz)
+    neu = planen(con, pid, zeilen, zweiter, modell, prog=prog, zusatz=zusatz, **mehr)
     usd = [x for x in (aus.get("usd"), neu.get("usd")) if isinstance(x, (int, float))]
     return {**neu, "usd": round(sum(usd), 4) if usd else None,
             "nachgebessert": [x["text"] if isinstance(x, dict) else x for x in befunde]}
 
 
-def planen(con, pid, zeilen, hinweis, modell, prog=None, zusatz=None):
-    """Der Feinplaner selbst, in einem leeren eigenen Ordner (wie ein Platz). Rückgabe {"ergebnis", "usd", "fehler"}."""
-    r = claude_start.zuarbeit(con, "feinplan", lambda klon: AUFTRAG + "\n\nDateien: " + ", ".join(_dateien(con, pid, zeilen, hinweis, klon)),
-                              modell, EFFORT, prog=prog, zusatz=zusatz, frist_s=FRIST_S)    # A2304
+PLAN_ORDNER = "_amw_plan"            # A3075: die Dateien der AMW neben dem Stand des Projekts, nicht darin
+
+
+def planen(con, pid, zeilen, hinweis, modell, prog=None, zusatz=None, nacharbeit=False, aenderung=None):
+    """Der Feinplaner selbst, in einem eigenen Ordner (wie ein Platz) – A3075: ein Klon des Projektordners (nur lesen), die Dateien
+    der AMW darin unter PLAN_ORDNER. Rückgabe {"ergebnis", "usd", "fehler"}."""
+    quelle = (con.execute("SELECT pfad_repo FROM projekt WHERE id = ?", (pid,)).fetchone() or [None])[0]
+
+    def vorbereiten(klon):
+        namen = _dateien(con, pid, zeilen, hinweis, os.path.join(klon, PLAN_ORDNER), aenderung=aenderung, nacharbeit=nacharbeit)
+        return AUFTRAG + f"\n\nDateien (im Ordner {PLAN_ORDNER}/): " + ", ".join(namen)
+    r = claude_start.zuarbeit(con, "feinplan", vorbereiten, modell, EFFORT, prog=prog, zusatz=zusatz, frist_s=FRIST_S,   # A2304
+                              quelle=quelle)
     erg = r.get("ergebnis") or {}
     usd = erg.get("total_cost_usd")
     if r.get("abweichungen"):
@@ -556,7 +630,8 @@ def ausfuehren(con, pid, boegen, fassung, prog=None, zusatz=None):
         betrieb.lauf_uebernehmen(con, lid, "agent")
         fortschritt(was=f"Feinplan {namen} Fassung {fassung}: Meilenstein wird in Pakete zerlegt", sofort=True)
         aus = planen_mit_nachbesserung(con, pid, boegen, zeilen, an.get("hinweis"), modell, prog=prog, zusatz=zusatz,   # A2067
-                                       melden=lambda t: fortschritt(was=f"Feinplan {namen} Fassung {fassung}: {t}", sofort=True))
+                                       melden=lambda t: fortschritt(was=f"Feinplan {namen} Fassung {fassung}: {t}", sofort=True),
+                                       nacharbeit=bool(an.get("nacharbeit")), aenderung=an.get("aenderung"))
     except Exception as e:                                # noqa: BLE001 – niemand sieht die Ausgabe: als Fehler eintragen
         aus = {"ergebnis": None, "usd": None, "fehler": f"{type(e).__name__}: {e}"[:300]}
     finally:
@@ -580,10 +655,70 @@ def ausfuehren(con, pid, boegen, fassung, prog=None, zusatz=None):
 
 # --- Entwurf prüfen, Pakete anlegen ----------------------------------------------------------------------------------------
 
-def pruefen(daten, con, pid, boegen):
+ERSETZT = "Feinplan Fassung % ersetzt"     # Beleg von _verwerfen_alt – so verworfen zählt nicht als Bestand (A3075)
+
+
+def _ersetzbar(con, pid, boegen):
+    """Die nicht begonnenen Pakete früherer Fassungen dieser Meilensteine – die nächste Fassung ersetzt sie (_verwerfen_alt)."""
+    alt = [int(v[1:]) for e in _ereignisse(con, pid, ENTWURF, boegen) for v in (e.get("angelegt") or {}).values()]
+    if not alt:
+        return []
+    return [r[0] for r in con.execute(f"SELECT id FROM aufgabe WHERE id IN ({','.join('?' * len(alt))}) AND status = 'wartet'"
+                                      " AND begonnen_utc IS NULL", alt)]
+
+
+def doppelte(con, pid, boegen, themen, pakete, ausser=()):
+    """A3075: Doppelprüfung – je Paket, dessen Titel einem Paket dieser Meilensteine (jeder Status, auch verworfen: Verworfenes kommt
+    nicht wieder) oder einem fertigen Paket der Themen gleicht (planer.aehnlich), ein Fund. Nicht gezählt: was eine neue Fassung des
+    Feinplans ersetzt hat (ERSETZT) und `ausser` (die die nächste Fassung ersetzt). Für Feinplaner und Abschlussprüfung (über
+    pruefen, abschluss._nacharbeit_teilen)."""
+    from . import planer
+    bestand, ausser = {}, set(ausser)
+    for bid in boegen:
+        for a in con.execute("SELECT id, titel, status FROM aufgabe WHERE bogen_id = ? AND NOT (status = 'verworfen' AND"
+                             " coalesce(beleg, '') LIKE ?) ORDER BY id", (bid, ERSETZT)).fetchall():
+            if a["id"] not in ausser:
+                bestand[a["id"]] = (a["titel"], a["status"])
+    for tid in themen:
+        for i, t in planer.gebaut_zum_thema(con, pid, tid):
+            bestand.setdefault(i, (t, "fertig"))
+    aus = []
+    for p in pakete:
+        treffer = [f"A{i} „{t}“ [{st}]" for i, (t, st) in bestand.items() if planer.aehnlich(p.get("titel"), t)]
+        if treffer:
+            aus.append(f"Paket {p.get('schluessel')}: gibt es schon: " + ", ".join(treffer[:3]))
+    return aus
+
+
+def bestand_fund(con, pid, p):
+    """A3075: das Feld „bestand“ eines Pakets – „fehlt: …“ oder Datei:Zeile im Projektordner (mehrere mit Komma). Rückgabe: der Fund
+    oder None. Ohne Projektordner prüft die AMW nur die Form."""
+    wo = f"Paket {p.get('schluessel')}"
+    v = str(p.get("bestand") or "").strip()
+    if not v:
+        return f"{wo}: bestand fehlt – Datei:Zeile des Vorhandenen oder „fehlt: <was>“"
+    if v.lower().startswith("fehlt"):
+        return None if v[5:].strip(" :") else f"{wo}: bestand „{v}“ – was fehlt?"
+    wurzel = (con.execute("SELECT pfad_repo FROM projekt WHERE id = ?", (pid,)).fetchone() or [None])[0]
+    for teil in (x.strip() for x in v.replace(";", ",").split(",") if x.strip()):
+        m = re.fullmatch(r"(.+?):(\d+)(?:-\d+)?", teil)
+        if not m:
+            return f"{wo}: bestand „{teil}“ – Datei:Zeile oder „fehlt: …“"
+        if wurzel and os.path.isdir(wurzel):
+            pfad = os.path.normpath(os.path.join(wurzel, m.group(1)))
+            if not pfad.startswith(os.path.normpath(wurzel)) or not os.path.isfile(pfad):
+                return f"{wo}: bestand nennt {m.group(1)} – die Datei gibt es im Projektordner nicht"
+            with open(pfad, encoding="utf-8", errors="replace") as d:
+                if int(m.group(2)) > sum(1 for _ in d):
+                    return f"{wo}: bestand nennt {m.group(1)}:{m.group(2)} – so viele Zeilen hat die Datei nicht"
+    return None
+
+
+def pruefen(daten, con, pid, boegen, nacharbeit=False, bestand=True):
     """Prüft einen Feinplan gegen das Schema: das Paket-Schema von planer.py (über planer.pruefen, mit den Meilensteinen als
-    „bestehend“), dazu je Paket ein Thema seines Meilensteins, jeder Meilenstein mit Paketen, nichts schon Gebautes, Fragen.
-    Rückgabe vereinheitlicht; Fehler: planer.PlanFehler mit allen Funden."""
+    „bestehend“), dazu je Paket ein Thema seines Meilensteins, jeder Meilenstein mit Paketen (Nacharbeit: auch keins – A3075),
+    der Bestand belegt (bestand – nur der Feinplaner, nicht die Nacharbeit der Abschlussprüfung) und nichts, was es schon gibt
+    (doppelte, für beide), Fragen. Rückgabe vereinheitlicht; Fehler: planer.PlanFehler mit allen Funden."""
     from . import planer
     if isinstance(daten, str):
         try:
@@ -613,22 +748,26 @@ def pruefen(daten, con, pid, boegen):
             f.append(f"{wo}: {t} gehört nicht zu {m} (Themen: {', '.join(f'TH{x}' for x in themen[m])})")
         if n:
             zu[str(p.get("schluessel") or "").strip()] = int(n.group(1))
-    try:
-        e = planer.pruefen({"nichts_zu_bauen": False, "meilensteine": [{"schluessel": f"M{b['nr']}", "bestehend": b["nr"]} for b in zeilen],
-                            "pakete": pakete}, con, pid)
-    except planer.PlanFehler as x:
-        f += x.fehler
-        e = None
+        fund = bestand_fund(con, pid, p) if bestand else None                # A3075: was vorgefunden, belegt
+        if fund:
+            f.append(fund)
+    if nacharbeit and isinstance(roh, list) and not roh:                     # A3075: beim Nachtrag ist nichts zu bauen gültig
+        e = {"pakete": []}
+    else:
+        try:
+            e = planer.pruefen({"nichts_zu_bauen": False, "meilensteine": [{"schluessel": f"M{b['nr']}", "bestehend": b["nr"]}
+                                                                          for b in zeilen], "pakete": pakete}, con, pid)
+        except planer.PlanFehler as x:
+            f += x.fehler
+            e = None
     if e:
-        for m in themen:
+        for m in themen if not nacharbeit else ():
             if not any(p["meilenstein"] == m for p in e["pakete"]):
                 f.append(f"{m}: kein Paket – jeder Meilenstein bekommt mindestens eins")
         for p in e["pakete"]:
             p["thema"] = zu.get(p["schluessel"])
-            if p["thema"]:
-                treffer = [f"A{i} „{t}“" for i, t in planer.gebaut_zum_thema(con, pid, p["thema"]) if planer.aehnlich(p["titel"], t)]
-                if treffer:
-                    f.append(f"Paket {p['schluessel']}: schon gebaut: " + ", ".join(treffer[:3]))
+        f += doppelte(con, pid, boegen, sorted({t for x in themen.values() for t in x}), e["pakete"],
+                      ausser=() if nacharbeit else _ersetzbar(con, pid, boegen))
     fragen = daten.get("fragen") or []
     if not isinstance(fragen, list) or len(fragen) > MAX_FRAGEN:
         f.append(f"fragen: Liste mit höchstens {MAX_FRAGEN}")
@@ -649,11 +788,9 @@ def pruefen(daten, con, pid, boegen):
 
 def _verwerfen_alt(con, pid, boegen, fassung):
     """Die nicht begonnenen Pakete früherer Fassungen dieser Meilensteine verwerfen (nie löschen) – die neue Fassung ersetzt sie."""
-    alt = [int(v[1:]) for e in _ereignisse(con, pid, ENTWURF, boegen) for v in (e.get("angelegt") or {}).values()]
-    if not alt:
+    weg = _ersetzbar(con, pid, boegen)
+    if not weg:
         return []
-    weg = [r[0] for r in con.execute(f"SELECT id FROM aufgabe WHERE id IN ({','.join('?' * len(alt))}) AND status = 'wartet'"
-                                     " AND begonnen_utc IS NULL", alt)]
     with db.schreiben(con):
         for aid in weg:
             con.execute("UPDATE aufgabe SET status = 'verworfen', beleg = ?, geaendert_utc = ? WHERE id = ?",
@@ -716,7 +853,8 @@ def entwurf_eintragen(con, pid, boegen, fassung, ergebnis, modell=None, usd=None
         funde = [f"Feinplaner-Lauf: {fehler}"]
     else:
         try:
-            entwurf = pruefen(planer.json_aus_text(ergebnis) if isinstance(ergebnis, str) else ergebnis, con, pid, boegen)
+            entwurf = pruefen(planer.json_aus_text(ergebnis) if isinstance(ergebnis, str) else ergebnis, con, pid, boegen,
+                              nacharbeit=nacharbeit)
         except planer.PlanFehler as e:
             funde = e.fehler
     if entwurf and nacharbeit:
@@ -726,14 +864,15 @@ def entwurf_eintragen(con, pid, boegen, fassung, ergebnis, modell=None, usd=None
         if any(b["status"] != "geplant" for b in zeilen) or any((_zustaende(con, pid).get((b["id"], "plan")) or {}).get("an") for b in zeilen):
             entwurf, funde = None, [f"{namen} läuft schon oder der Plan ist freigegeben – Entwurf nicht angelegt"]
     durch, anteil = None, []
-    if entwurf and not nacharbeit:                        # A2263: Plan-Prüfung – durchgefallen kommt nicht zum Ja und nicht in Für dich
+    if entwurf and entwurf["pakete"]:                     # A2263: Plan-Prüfung – durchgefallen kommt nicht zum Ja und nicht in Für dich;
+                                                          # A3075: auch die Nacharbeit, sie startet erst danach
         from . import planpruefung
         befunde = planpruefung.pruefen(con, pid, entwurf)
         if befunde:
             entwurf, funde, durch = None, [b["text"] for b in befunde], planpruefung.regeln(befunde)
         else:
             anteil = planpruefung.anteil_text(con, pid, entwurf)
-    if entwurf:
+    if entwurf is not None:
         verworfen = [] if nacharbeit else _verwerfen_alt(con, pid, boegen, fassung)
         angelegt = _anlegen(con, pid, zeilen, entwurf)
         if nacharbeit:                                    # kein neues Start-Ja: der Meilenstein läuft schon
@@ -742,12 +881,16 @@ def entwurf_eintragen(con, pid, boegen, fassung, ergebnis, modell=None, usd=None
                 fehlt.update(reihenfolge.neue_startklar(con, pid, kern.lead(con, pid) or kern.ENTWICKLER, b["id"],
                                                         [int(v[1:]) for v in angelegt.values()]))
     werte = {"boegen": boegen, "fassung": fassung, "modell": modell, "usd": usd, "lauf": lauf, **({"nacharbeit": True} if nacharbeit else {})}
-    werte.update({"entwurf": entwurf, "angelegt": angelegt} if entwurf else {"fehler": funde, **({"durchgefallen": durch} if durch else {})})
+    werte.update({"entwurf": entwurf, "angelegt": angelegt} if entwurf is not None else
+                 {"fehler": funde, **({"durchgefallen": durch} if durch else {})})
     lead = kern.lead(con, pid) or kern.ENTWICKLER
     kosten = f"{usd:.2f} $" if isinstance(usd, (int, float)) else "Kosten unbekannt"
     with db.schreiben(con):
         eid = _ereignis(con, pid, "AMW", ENTWURF, **werte)
-        if not entwurf:
+        if entwurf is not None and not angelegt:              # A3075: Nachtrag ohne Pakete – nichts zu bauen
+            kern._posten(con, pid, "AMW", lead, "info", f"Nacharbeit {namen}: nichts zu bauen"[:140],
+                         (entwurf.get("grund") or "Der Planer fand nichts Neues zu bauen.") + f"\n\n({modell or '–'}, {kosten})")
+        elif entwurf is None:
             kern._posten(con, pid, "AMW", lead, "meldung", (f"Feinplan {namen} Fassung {fassung}: "
                                                             + ("fällt durch die Plan-Prüfung" if durch else "Planer-Ergebnis passt nicht"))[:140],
                          ("Befunde (nicht in Für dich):\n" if durch else "Funde:\n") + "\n".join(f"- {x}" for x in (funde or ["kein Entwurf"])[:20])
