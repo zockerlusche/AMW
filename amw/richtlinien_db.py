@@ -74,15 +74,22 @@ def importieren(con, pid=None, sprache="de"):
 def runde(con):
     """Lead 12.12. (P1909): die AMW übernimmt den Wortlaut selbst – je Projekt importieren(), nur Fehlendes; kam etwas dazu, ein
     Ereignis (plan_ereignis, art richtlinien_import, von AMW) mit der Zahl. Läuft in der Aufsicht des Dienstes; ohne Neues wird
-    nichts geschrieben. Rückgabe: {projekt_id: neu angelegt} – nur Projekte mit Neuem."""
+    nichts geschrieben. Rückgabe: {projekt_id: neu angelegt} – nur Projekte mit Neuem.
+    A2884 (#51041): am Ende je Projekt skill_regeln.zusammenstellen – die Regel-Skills ziehen nach einer Änderung einer Richtlinie
+    oder des Stil-Themas in dieser Runde nach (geschrieben nur bei geänderter Quelle); ein Fehler eines Projekts wird als Ereignis
+    gemeldet und hält die anderen nicht auf."""
+    from . import skill_regeln
     aus = {}
-    for (pid,) in con.execute("SELECT id FROM projekt ORDER BY id").fetchall():
+    projekte = [pid for (pid,) in con.execute("SELECT id FROM projekt ORDER BY id").fetchall()]
+    for pid in projekte:
         n = importieren(con, pid)
         if n:
             with db.schreiben(con):
                 db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=EREIGNIS,
                              text=f"{n} Richtlinien neu angelegt (Wortlaut von heute, Fassung 1)")
             aus[pid] = n
+    for pid in projekte:
+        skill_regeln.runde(con, pid)
     return aus
 
 
