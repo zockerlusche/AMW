@@ -3821,6 +3821,7 @@
   "bsp_ganz": "Show the whole version",
   "bsp_v_thema_fassung": "Suggestion: New version of the topic",
   "bsp_v_feinplan_hinweis": "Suggestion: Note to the detail planner",
+  "bsp_v_grobplan_hinweis": "Suggestion: Note to the planner",
   "bsp_v_nacharbeit": "Suggestion: Request follow-up work",
   "bsp_v_nachtrag": "Suggestion: New package as an addendum",
   "bsp_v_thema_neu": "Suggestion: New topic",

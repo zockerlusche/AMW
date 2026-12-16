@@ -11,8 +11,14 @@ A2937: der Projektassistent antwortet. anfragen speichert den Beitrag und starte
 Stück. Bis die Antwort da ist, steht „laeuft“ mit „ca. n min“ (Median der gemessenen Dauer im Projekt, ohne Messwert 2). Eine Antwort
 kann einen Vorschlag aus der geschlossenen Liste tragen (onboarding_agent.PA_AKTIONEN); „Ja, so“ (ja) führt ihn als der Mensch über die
 vorhandene Funktion aus. „Anders …“ ist ein neuer Beitrag. Ohne Stück (NEU, „Neues Thema“) liegt der Verlauf unter der Kennung NEU.
+
+A3092 (TH200 E, A17): auch ein Meilenstein im Vorschlag der Grobplanung (Schritt 2) – noch nicht angelegt, also ohne Tabellen-Id. Er
+heißt nach seinem Schlüssel in der jüngsten Grob-Fassung (Art VORSCHLAG = "G", Kennung „G“ + Schlüssel, z. B. „GM1“); Kette und Inhalt
+kommen über die Themen des Vorschlags, „Ja, so“ (grobplan_hinweis) wird ein Hinweis an den Planer (planhinweis, plan grob) mit Bezug
+auf den Schlüssel – er geht mit „Überarbeiten lassen“ mit, wie die Hinweise aus dem Seitenfenster.
 """
 import math
+import re
 import statistics
 import threading
 import time
@@ -21,6 +27,7 @@ from . import db, kern, kette as kette_mod, onboarding_agent as oa
 
 TABELLE = {"TH": "thema", "M": "bogen", "A": "aufgabe"}
 NEU = oa.NEU
+VORSCHLAG = oa.VORSCHLAG                             # A3092: Meilenstein im Vorschlag der Grobplanung, nr = sein Schlüssel
 WER = ("mensch", "agent", "amw")                     # wie im Verlauf des Begleiters
 CA_MIN = 2                                           # ohne Messwert: „ca. 2 min“
 LAEUFT, SDK = "besprechen_laeuft", "besprechen_sdk"  # in der Begleiter-Sitzung: je Kennung der laufende Zug und die SDK-Sitzung
@@ -32,6 +39,11 @@ def _pruefen(con, pid, art, nr):
     """Art und Nummer des Stücks prüfen → (art, nr, kennung). Das Stück muss im Projekt pid liegen; NEU hat keine Nummer."""
     if art == NEU:
         return NEU, None, NEU
+    if art == VORSCHLAG:
+        schluessel = str(nr or "").strip()
+        if _vorschlag_ms(con, pid, schluessel) is None:
+            raise kern.AmwFehler(f"Besprechen: {schluessel or '–'} steht in keinem offenen Vorschlag der Grobplanung")
+        return VORSCHLAG, schluessel, f"{VORSCHLAG}{schluessel}"
     if art not in TABELLE:
         raise kern.AmwFehler(f"Besprechen: Art ist eine von {', '.join(TABELLE)}, nicht {art!r}")
     try:
@@ -42,6 +54,39 @@ def _pruefen(con, pid, art, nr):
     if r is None or r[0] != pid:
         raise kern.AmwFehler(f"Besprechen: {art}{nr} gibt es in diesem Projekt nicht")
     return art, nr, f"{art}{nr}"
+
+
+def _vorschlag_ms(con, pid, schluessel):
+    """A3092: (Meilenstein, Fassung) des Schlüssels im jüngsten Grob-Vorschlag, solange er offen ist (nicht angelegt) – sonst None."""
+    from . import grobplan
+    if not schluessel or grobplan.angenommen(con, pid):
+        return None
+    e = grobplan.entwurf(con, pid)
+    m = next((x for x in ((e or {}).get("entwurf") or {}).get("meilensteine") or [] if x.get("schluessel") == schluessel), None)
+    return (m, e.get("fassung")) if m and e else None
+
+
+def _vorschlag_da(con, pid, schluessel):
+    """Wie _vorschlag_ms, aber der Vorschlag muss da sein (nach _pruefen) – sonst AmwFehler."""
+    v = _vorschlag_ms(con, pid, schluessel)
+    if v is None:
+        raise kern.AmwFehler(f"Besprechen: {schluessel} steht in keinem offenen Vorschlag der Grobplanung")
+    return v
+
+
+def _vorschlag_themen(m):
+    return [int(str(t).upper().removeprefix("TH")) for t in m.get("themen") or [] if str(t).upper().removeprefix("TH").isdigit()]
+
+
+def _kette(con, pid, art, nr):
+    """Die Kette des Stücks (kette.kette); beim Vorschlag über seine Themen – „TH5 › M1 › –“, darunter noch nichts."""
+    if art == NEU:
+        return {"oben": None, "unten": []}
+    if art == VORSCHLAG:
+        th = _vorschlag_themen(_vorschlag_da(con, pid, nr)[0])
+        glied = kette_mod._glied(th, None, None, None)
+        return {"oben": {**glied, "m": nr, "text": glied["text"].replace(" › – › ", f" › {nr} › ", 1)}, "unten": []}
+    return kette_mod.kette(con, art, nr)
 
 
 def _verlauf(z, kennung):
@@ -77,7 +122,7 @@ def kontext(con, pid, art, nr):
     art, nr, kennung = _pruefen(con, pid, art, nr)
     z = oa.begleiter_sitzung(con, pid)
     return {"stueck": {"art": art, "nr": nr, "kennung": kennung},
-            "kette": {"oben": None, "unten": []} if art == NEU else kette_mod.kette(con, art, nr),
+            "kette": _kette(con, pid, art, nr),
             "verlauf": _verlauf(z, kennung), "sitzung": z["id"] if z else None, "laeuft": _laeuft(z, kennung), "ca_min": ca_min(z)}
 
 
@@ -146,7 +191,7 @@ def _faden(dbpfad, pid, art, nr, laeufer=None):
         try:
             zug(c, pid, art, nr, laeufer)
         except Exception as e:                       # noqa: BLE001 – der Fehler steht im Verlauf, nichts bricht ab
-            kennung = NEU if art == NEU else f"{art}{nr}"
+            kennung = NEU if art == NEU else f"{art}{nr}"            # auch beim Vorschlag: „G“ + Schlüssel
 
             def fehler(z):
                 (z.get(LAEUFT) or {}).pop(kennung, None)
@@ -166,6 +211,16 @@ def _anfrage(con, pid, art, nr, kennung, vl):
     if art == NEU:
         zeilen.append("Der Mensch bespricht etwas Neues, noch ohne Stück. Passt es, schlag ein neues Thema vor (thema_neu).")
         kennungen = []
+    elif art == VORSCHLAG:                           # A3092: noch nicht angelegt – die Felder kommen aus dem Vorschlag
+        m, fassung = _vorschlag_da(con, pid, nr)
+        k = _kette(con, pid, art, nr)
+        kennungen = [f"TH{t}" for t in k["oben"]["th_alle"]]
+        felder = [f"{n}: {m.get(f)}" for f, n in (("titel", "Titel"), ("ziel", "Ziel"), ("fertig_wenn", "Fertig, wenn"),
+                                                    ("endet_mit", "Endet mit"), ("aufwand", "Aufwand")) if m.get(f)]
+        felder += [f"Nach: {', '.join(m['nach'])}"] if m.get("nach") else []
+        zeilen.append(f"Besprochen wird {nr}, ein Meilenstein im Vorschlag der Grobplanung (Fassung {fassung}) – noch nicht angelegt. "
+                      f"Kette: {k['oben']['text']}\n" + "\n".join(f"- {x}" for x in felder)
+                      + "\nPasst etwas nicht, schlag einen Hinweis an den Planer vor (grobplan_hinweis).")
     else:
         k = kette_mod.kette(con, art, nr)
         kennungen = [kennung, k["oben"]["text"]] + [x["text"] for x in k["unten"]]
@@ -250,6 +305,11 @@ def _ausfuehren(con, pid, art, nr, v):
     if a == "nachtrag":
         neu = kern.aufgabe_nachtrag(con, pid, mensch, nr, v["titel"], v["text"])
         return f"Neues Paket A{neu} als Nachtrag zu A{nr} angelegt"
+    if a == "grobplan_hinweis":                      # A3092: wie „Bearbeiten“ im Seitenfenster – ein Hinweis mit Bezug auf den Schlüssel
+        from . import planhinweis
+        bezug = nr if re.fullmatch(r"M\d+", str(nr)) else None
+        planhinweis.hinweis(con, pid, mensch, "grob", v["hinweis"] if bezug else f"{nr}: {v['hinweis']}", bezug=bezug)
+        return f"Hinweis zu {nr} an den Planer gespeichert – er geht mit „Überarbeiten lassen“ mit"
     if a == "thema_neu":
         themen.neu(con, pid, mensch, v["titel"])
         themen.pflegen(con, pid, mensch, v["titel"], v["text"])

@@ -6,7 +6,8 @@
    und „Übernehmen“, die betroffenen Meilensteine stehen darunter mit ihrem Stand – kein eigener Block. Unten eingeklappt:
    Zurückgestellt (pwZurueck, der Weg aller Schritte) und Verworfen. Nach dem Anlegen zeigt der Schritt nur noch das Delta (E4/E5).
    Seitenfenster: Meilenstein des Vorschlags (Felder aus E3, Begründung des Planers, Verlauf) und Thema (seine Meilensteine im
-   Vorschlag); Ergänzungen gehen als Hinweis an den Planer. */
+   Vorschlag); Ergänzungen gehen als Hinweis an den Planer. A3092: beide mit „Besprechen“ unten (bspFeld) – am Meilenstein des Vorschlags
+   heißt das Stück nach seinem Schlüssel („G“ + M…), „Ja, so“ wird ein Hinweis an den Planer. */
 const sgDarf = () => !API || darfFreigeben();                             /* online nur System-Admins (A2224), wie die Freigaben */
 const sgOffen = g => g.stand === "vorschlag" && sgDarf();
 const sgWerte = m => [t("sg_platz", { n: m.platz }), (m.nach || []).length ? t("pjw_nach", { x: m.nach.join(", ") }) : null, m.aufwand || null,
@@ -91,7 +92,8 @@ function pwGrobFenster(d, w) {
       themen.length ? pwFeld(t("pjw_themen"), themen) : null, pwFeld([t("sg_reihe"), " ", mark("nach")], el("div", {}, reihe)),
       wert(t("sg_aufwand"), aufwand, (m.geaendert || []).find(x => ["aufwand", "tage", "usd"].includes(x))),
       v.begruendung ? pwFeld(t("sg_begruendung"), el("div", { class: "pjw-thementext" }, v.begruendung), { auf: false }) : null,
-      pwFeld(t("pjw_verlauf"), el("ul", {}, el("li", {}, t("sg_v_fassung", { n: f.nr, x: [f.modell, zeit(f.zeit_utc), typeof f.usd === "number" ? `${f.usd.toFixed(2)} $` : null].filter(Boolean).join(" · ") }))), { auf: false })],
+      pwFeld(t("pjw_verlauf"), el("ul", {}, el("li", {}, t("sg_v_fassung", { n: f.nr, x: [f.modell, zeit(f.zeit_utc), typeof f.usd === "number" ? `${f.usd.toFixed(2)} $` : null].filter(Boolean).join(" · ") }))), { auf: false }),
+      offen ? bspFeld("G", m.schluessel) : null],                       /* A3092 (TH200 E, A17): Besprechen unten, wie am Thema; nur am offenen Vorschlag */
     zu: sgZu, attr: { "data-ms": m.schluessel } });
 }
 /* Seitenfenster eines Themas im Schritt 2: seine Meilensteine im Vorschlag bzw. die betroffenen nach einer Änderung */
