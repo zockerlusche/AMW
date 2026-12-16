@@ -1,31 +1,11 @@
 {
- "titel": "Release-Takt und Prüfstufen",
- "kurz": "Die AMW kann zwei Dinge für dich regeln: wie streng eine Änderung geprüft wird (Prüfstufe) und wann sie meldet, dass etwas ausgeliefert werden kann (Release-Takt). Beides ist aus, bis der Lead es einschaltet.",
+ "titel": "Prüfstufe und Auslieferung",
+ "kurz": "Jede Prüfbitte nennt ihre Prüfstufe – hoch, mittel oder niedrig, nach den geänderten Dateien. Die Stufe ist ein Hinweis für den Prüfer; ausgeliefert wird von selbst mit dem nächsten Bündel der AMW.",
  "brauchst": [],
  "schritte": [
   {
-   "titel": "Prüfstufen einschalten",
-   "text": "Einstellungen › Projekt › Prüfstufen auf „an“. Ab dann steht oben in jeder Prüfbitte die Stufe und welche Dateien sie bestimmen.",
-   "bilder": []
-  },
-  {
-   "titel": "Wer prüft",
-   "text": "Hoch – alles mit Rechte- oder Sicherheitsprüfungen: Datenbank, Anmeldung, Befehlszeile, Online-Aktionen, Dienst, Dateiaustausch, Warteschlange, Auslieferung, PHP der Online-Seite – prüft der Lead. Mittel – Oberfläche, Hilfe und anderer Code – prüft ein anderer Agent als der, der gebaut hat. Niedrig – nur Doku und Tests – braucht keine Prüfbitte.",
-   "bilder": []
-  },
-  {
-   "titel": "Niedrig ausliefern",
-   "text": "Mit Merge-OK des Leads und einem grünen Gesamtlauf auf genau diesem Stand: `amw release ausliefern --zweig <zweig> --aufgabe <nr>`.",
-   "bilder": []
-  },
-  {
    "titel": "Höher einstufen",
    "text": "Wer baut, kann eine Prüfbitte höher einstufen: `amw pruefung bitte … --stufe hoch`. Niedriger geht nicht. Ändert der Versions-Commit mehr als CHANGELOG, Versionsdatei und `web/inc/VERSION`, sagt es schon die Prüfbitte, und ein Gesamtlauf startet dort nur mit `--trotzdem \"Grund\"`.",
-   "bilder": []
-  },
-  {
-   "titel": "Release-Takt wählen",
-   "text": "Einstellungen › Projekt › Release-Takt: sofort, täglich um eine Uhrzeit oder je Meilenstein. Ist etwas bereit – grüne Prüfung, Merge-OK, Gesamtlauf auf genau dem Stand –, bekommt der Zuständige für Merges (sonst der Lead) einmal eine Nachricht. Ausliefern tut die AMW nie selbst.",
    "bilder": []
   },
   {
@@ -35,19 +15,11 @@
   },
   {
    "titel": "Lokal live, veröffentlicht wird bei der Abnahme",
-   "text": "`amw release ausliefern` macht die AMW auf dem PC neu (und AMW online), pusht aber nichts und legt kein GitHub-Release an. Ist ein Meilenstein fertig, steht er unter Projektweg › Abschluss mit „Abnehmen“. Nimmst du ihn ab (am PC oder `amw bogen abnehmen <nr>`), veröffentlicht die AMW einmal alle Versionen seit der letzten Veröffentlichung – mit einem GitHub-Release. Wie früher bei jeder Auslieferung: Einstellung `veroeffentlichen=sofort`.",
+   "text": "`amw release ausliefern` macht die AMW auf dem PC neu (und AMW online), pusht aber nichts und legt kein GitHub-Release an. Ist ein Meilenstein fertig, steht er unter Projektweg › Abschluss mit „Abnehmen“. Nimmst du ihn ab (am PC oder `amw bogen abnehmen <nr>`), veröffentlicht die AMW einmal alle Versionen seit der letzten Veröffentlichung – mit einem GitHub-Release.",
    "bilder": []
   }
  ],
  "werte": [
-  [
-   "Prüfstufen",
-   "an oder aus (Vorgabe aus)"
-  ],
-  [
-   "Release-Takt",
-   "aus, sofort, täglich um HH:MM, je Meilenstein"
-  ],
   [
    "Eigene Muster",
    "Befehlszeile: `amw projekt einstellen 'pruef_muster={\"hoch\": [\"src/db/*\"], \"mittel\": [\"ui/*\"], \"niedrig\": [\"docs/*\", \"tests/*\"]}'`"
@@ -75,16 +47,8 @@
    "Eine andere Aufgabe trägt diese Nummer schon (offene oder grüne, noch nicht ausgelieferte Prüfung), sie liegt nicht über main oder es gibt den Tag schon. Die Meldung nennt die nächste freie Nummer; die im Stand ändern und neu einreichen. Ein Zweig ohne eigene Version (dieselbe wie dort, wo er von main abzweigt) wird nicht geprüft – die Nummer bekommt erst der Stapel."
   ],
   [
-   "„Prüfstufe hoch – prüfen muss …“",
-   "Die Prüfbitte ging an einen Agenten, die Stufe verlangt den Lead. Prüfbitte an den Lead stellen."
-  ],
-  [
    "„Prüfstufe unbekannt“",
    "Die AMW konnte die geänderten Dateien nicht lesen: Projektordner fehlt oder der Stand ist dort unbekannt. Sie zählt dann wie hoch."
-  ],
-  [
-   "Keine Nachricht im Takt „je Meilenstein“",
-   "Es meldet sich erst, wenn jede offene Aufgabe des Meilensteins bereit ist."
   ]
  ],
  "danach": [],

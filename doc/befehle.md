@@ -478,8 +478,8 @@ options:
   --diff                mergeliste: auch den gekürzten Diff zeigen
   --alle                freigeben: alle Pakete, die bereit zum Merge sind
                         (außer denen, die einen Blick brauchen)
-  --blick               freigeben N: du hast in den Diff gesehen (nötig laut
-                        merge_blick)
+  --blick               freigeben N: du hast in den Diff gesehen (nötig bei
+                        Server-Code web/*.php)
   --titel TITEL         buendeln: Titel des Abschnitts in den
                         Versionshinweisen (sonst aus dem Hinweis bzw.
                         „Gebündelte Pakete“)
