@@ -537,7 +537,8 @@ def kurz_reihenfolge(mods, dauern, browser):
             zeile + f" (über {KURZ_GRENZE_S // 60} min): {len(b)} Browser-Module laufen zuletzt, das langsamste am Ende – {b[-1][0]}")
 
 
-def dauern_lesen(datei=DAUER_DATEI):
+def dauern_lesen(datei=None):
+    datei = datei or DAUER_DATEI                          # A3087: zur Laufzeit – tests/abschotten zieht den Pfad nach
     try:
         with open(datei, encoding="utf-8") as f:
             d = json.load(f)
@@ -546,7 +547,8 @@ def dauern_lesen(datei=DAUER_DATEI):
         return {}
 
 
-def dauern_schreiben(neu, datei=DAUER_DATEI):
+def dauern_schreiben(neu, datei=None):
+    datei = datei or DAUER_DATEI                          # A3087: wie dauern_lesen
     d = dauern_lesen(datei)                               # A3043: unplausible Werte schon beim Lesen weg – sie gehen nicht zurück
     d.update({k: round(v, 2) for k, v in neu.items() if v < DAUER_HOECHSTENS})
     try:

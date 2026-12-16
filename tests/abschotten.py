@@ -9,6 +9,7 @@ brauchen, setzen LOCALAPPDATA weiter selbst.
 import atexit
 import os
 import shutil
+import sys
 import tempfile
 
 if not os.environ.get("AMW_TEST_LOKAL"):
@@ -47,4 +48,9 @@ if not os.environ.get("AMW_TEST_LOKAL"):
     atexit.register(shutil.rmtree, ORDNER, True)
 else:
     ORDNER = os.environ["AMW_TEST_LOKAL"]
+# A3087: nie die echte Datei der Testdauern – Läufe des Dienstes geben AMW_TESTDAUER mit (A3044), und der Arbeiter des parallelen
+# Laufs lädt amw.testlauf vor diesem Modul (testlauf.START): dort den beim Import festgelegten Pfad nachziehen
+os.environ.pop("AMW_TESTDAUER", None)
+if "amw.testlauf" in sys.modules:
+    setattr(sys.modules["amw.testlauf"], "DAUER_DATEI", sys.modules["amw.testlauf"].dauer_pfad())
 KEIN_REMOTE = (os.path.join(ORDNER, "kein-remote") + "/").replace(os.sep, "/")   # Ziel der umgelenkten GitHub-Adressen (gibt es nicht)

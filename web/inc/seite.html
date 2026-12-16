@@ -12665,7 +12665,7 @@ function saKnoepfe(x, haupt) {
   const pruefen = !API && ["fehlt", "fehler"].includes(x.lage) && !x.pruefung_laeuft ? pwKnopf(t(x.pruefung ? "pjw_a_erneut" : "pjw_a_starten"),
     () => pwTun("/api/projektweg/pruefung-starten", { bogen: x.bogen }, t("pjw_ok_pruefung")), haupt) : null;
   return pwHandlungen(pruefen, saAnsehen(),
-    k.includes("abnehmen") ? pwKnopf(t("pjw_abnehmen_m"), saAbnehmenFrage(x, () => pwTun("/api/meilenstein/freigeben", { bogen: x.bogen, art: "abschluss" }, t("pjw_ok_abgenommen"))), haupt) : null,
+    k.includes("abnehmen") ? pwKnopf(t("pjw_abnehmen_m"), saAbnehmenFrage(x, () => pwTun("/api/meilenstein/freigeben", { bogen: x.bogen, art: "abschluss" }, t("pjw_ok_abgenommen"))), true) : null,   /* A2683, A3087: Abnehmen auf jeder Karte gefüllt */
     k.includes("nachbessern") ? el("button", { class: "knopf sa-nachbessern", type: "button", onclick: () => saNachbessern(x) }, t("sa_nachbessern")) : null,
     k.includes("zurueckrollen") && !API ? el("button", { class: "knopf still sa-zurueckrollen", type: "button", onclick: () => saZurueckrollen(x) }, t("sa_zurueckrollen")) : null);
 }
