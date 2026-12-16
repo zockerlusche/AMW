@@ -1293,7 +1293,8 @@ class Lauf:
         return self.teilen(r, lid)
 
     def aufraeumen(self, fehler):
-        """Nach einem Abbruch: Arbeitsbaum auf main, eigener Wartungsmodus aus, Meldung an den Lead."""
+        """Nach einem Abbruch: Arbeitsbaum auf main, eigener Wartungsmodus aus, Meldung an den Lead. A3090: die Meldung sagt, was danach
+        gilt – aufgehoben, oder (von Hand bzw. von einem anderen Ablauf gesetzt) bleibt an; fehler ohne den Wartungs-Satz der Kette."""
         from . import buendel, waechter
         try:
             buendel.baum_auf(self.repo, self.ziel, self.daten, "main")
@@ -1306,7 +1307,8 @@ class Lauf:
         _melden(self.con, self.pid, f"Bündel ohne Agent abgebrochen: {str(fehler)[:120]}",
                 f"{fehler}\nErledigt: {', '.join(self.erledigt) or 'nichts'}\n"
                 + (f"Zweig {self.zweig} liegt noch (nicht ausgeliefert, main unverändert)." if self.zweig else "Kein Zweig angelegt, main unverändert.")
-                + "\nWartungsmodus dieser Auslieferung ist aufgehoben.")
+                + ("\nWartungsmodus dieser Auslieferung ist aufgehoben." if not waechter.zustand()["wartung"] else
+                   "\nDer Wartungsmodus bleibt an (keine neuen p-Starts) – nicht von dieser Auslieferung gesetzt; aufheben: amw waechter weiter"))
 
 
 def kurztest_beleg(con, pid, zweig, sha):
@@ -1450,7 +1452,7 @@ def ausfuehren(con, pid, rechnen=None, kette=None, warte=None):
             ende = l.los()
             return ende
         except Exception as x:                                         # noqa: BLE001 – jeder Abbruch wird gemeldet
-            l.aufraeumen(f"{type(x).__name__}: {x}" if not isinstance(x, kern.AmwFehler) else str(x))
+            l.aufraeumen(getattr(x, "ohne_wartung", None) or (f"{type(x).__name__}: {x}" if not isinstance(x, kern.AmwFehler) else str(x)))
             return "abgebrochen"
         finally:
             if l.zweig:

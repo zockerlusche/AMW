@@ -84,6 +84,10 @@ def patch_ids(repo, basis, sha):
 
 class Stopp(kern.AmwFehler):
     """Die Kette hält an – mit Schritt und Grund."""
+    ohne_wartung: str | None = None                  # A3090: der Text ohne den Satz zum Wartungsmodus (Kette.stopp)
+
+
+WARTUNG_BLEIBT = " – der Wartungsmodus bleibt an (keine neuen p-Starts); aufheben: amw waechter weiter"
 
 
 class PLaufend(Stopp):
@@ -137,9 +141,10 @@ class Kette:
 
     def stopp(self, schritt, grund, art=Stopp):
         fertig = ", ".join(self.erledigt) or "noch nichts"
-        wartung = (" – der Wartungsmodus bleibt an (keine neuen p-Starts); aufheben: amw waechter weiter"
-                   if getattr(self, "wartung_an", False) else "")
-        raise art(f"Stopp bei „{schritt}“: {grund} – erledigt: {fertig}{wartung}")
+        text = f"Stopp bei „{schritt}“: {grund} – erledigt: {fertig}"
+        e = art(text + (WARTUNG_BLEIBT if getattr(self, "wartung_an", False) else ""))
+        e.ohne_wartung = text                          # A3090: wer danach aufräumt (Bündel), sagt selbst, was mit der Wartung gilt
+        raise e
 
     def schritt(self, name):
         self.erledigt.append(name)
