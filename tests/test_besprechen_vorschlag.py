@@ -300,5 +300,75 @@ class Api(Basis):
         self.assertIn("besprechen.api(con", quelle)
 
 
+class VorschlagMeilenstein(Basis):
+    """A3092 (TH200 E, A17; Nacharbeit M32): Besprechen auch im Seitenfenster eines Meilensteins im Vorschlag der Grobplanung (Schritt 2).
+    Das Stück ist noch nicht angelegt – es heißt nach seinem Schlüssel in der Grob-Fassung (Art G, z. B. „GM1“); Kette und Inhalt kommen
+    über die Themen des Vorschlags; „Ja, so“ geht als Hinweis an den Planer (planhinweis, plan grob, mit Bezug auf den Schlüssel)."""
+
+    def setUp(self):
+        super().setUp()
+        from amw import grobplan
+        plan = {"befunde": [], "fragen": [], "meilensteine": [
+            {"schluessel": "M1", "titel": "Kasse mit Beleg", "ziel": f"TH{self.th} Beleg drucken", "themen": [f"TH{self.th}"],
+             "fertig_wenn": "Beleg vorgeführt", "endet_mit": "vorfuehrung", "nach": [], "gleichzeitig": [], "aufwand": "S"}]}
+        grobplan.entwurf_eintragen(self.con, self.pid, 1, plan, frei={self.th: {"name": "Kasse", "fassung": 1, "text": "Kasse."}})
+
+    def test_kontext_mit_kennung_aus_dem_schluessel(self):
+        k = besprechen.kontext(self.con, self.pid, "G", "M1")
+        self.assertEqual(k["stueck"], {"art": "G", "nr": "M1", "kennung": "GM1"})
+        self.assertEqual(k["kette"]["oben"]["th_alle"], [self.th])
+        self.assertEqual(k["kette"]["oben"]["text"], f"TH{self.th} › M1 › –")
+        self.assertEqual((k["kette"]["unten"], k["verlauf"]), ([], []))
+        with self.assertRaises(kern.AmwFehler):                       # nur Schlüssel des jüngsten Vorschlags
+            besprechen.kontext(self.con, self.pid, "G", "M9")
+
+    def test_zug_bringt_den_vorschlag_und_seine_themen(self):
+        besprechen.anfragen(self.con, self.pid, "G", "M1", "Der Beleg kommt später.", starten=lambda *a: None)
+        besprechen.zug(self.con, self.pid, "G", "M1", self.laeufer("Hinweis:", {"aktion": "grobplan_hinweis", "hinweis": "Beleg erst in M2"}))
+        z, text = self.zuege[0]
+        self.assertEqual(z["stueck"]["kennung"], "GM1")
+        self.assertIn("Vorschlag der Grobplanung", text)
+        self.assertIn("Kasse mit Beleg", text)
+        self.assertIn("Beleg vorgeführt", text)
+        self.assertIn(f"TH{self.th}", text)
+        self.assertEqual(self.verlauf("G", "M1")[-1]["vorschlag"]["aktion"], "grobplan_hinweis")
+        self.assertEqual(self.verlauf("M", self.m), [])                # eigener Verlauf, nicht der des angelegten Meilensteins
+
+    def test_nur_der_hinweis_an_den_planer(self):
+        w = oa.Werkzeuge(rolle="projektassistent")
+        w.stueck = {"art": "G", "nr": "M1"}
+        for schlecht in ("feinplan_hinweis", "nacharbeit", "thema_fassung", "nachtrag", "thema_neu"):
+            self.assertFalse(w.vorschlagen(schlecht, text="x", titel="x", hinweis="x")["ok"], schlecht)
+        self.assertTrue(w.vorschlagen("grobplan_hinweis", hinweis="Beleg später")["ok"])
+        self.assertFalse(w.vorschlagen("grobplan_hinweis")["ok"])        # ohne Hinweis nicht
+
+    def test_ja_so_geht_als_hinweis_an_den_planer(self):
+        from amw import planhinweis
+        besprechen.anfragen(self.con, self.pid, "G", "M1", "Bitte", starten=lambda *a: None)
+        besprechen.zug(self.con, self.pid, "G", "M1", self.laeufer("Vorschlag:", {"aktion": "grobplan_hinweis", "hinweis": "Beleg erst in M2"}))
+        i = len(self.verlauf("G", "M1")) - 1
+        k = besprechen.ja(self.con, self.pid, "G", "M1", i)
+        h = planhinweis.offene(self.con, self.pid, "grob")
+        self.assertEqual([(x["bezug"], x["text"], x["von"]) for x in h], [("M1", "Beleg erst in M2", kern.ENTWICKLER)])
+        self.assertEqual(k["verlauf"][i]["vorschlag"]["status"], "ja")
+        self.assertIn("Überarbeiten lassen", k["verlauf"][-1]["text"])
+
+    def test_vorlage_nennt_den_vorschlag(self):
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "amw", "vorlagen", "projektassistent.md"),
+                  encoding="utf-8") as f:
+            self.assertIn("`grobplan_hinweis`", f.read())
+
+    def test_seitenfenster_des_vorschlags_hat_besprechen(self):
+        wurzel = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(wurzel, "amw", "workbench", "skript", "25-schritt-grob.js"), encoding="utf-8") as f:
+            js = f.read()
+        fenster = js[js.index("function pwGrobFenster"):js.index("function pwGrobThemaFenster")]
+        self.assertIn('bspFeld("G", m.schluessel)', fenster)
+        import json
+        for sprache in ("de", "en"):
+            with open(os.path.join(wurzel, "amw", "workbench", "texte", f"{sprache}.json"), encoding="utf-8") as f:
+                self.assertTrue(json.load(f).get("bsp_v_grobplan_hinweis"), sprache)
+
+
 if __name__ == "__main__":
     unittest.main()
