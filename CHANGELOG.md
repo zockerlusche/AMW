@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.264.2 – 16.12.2026 · Die AMW behandelt ihr eigenes Projekt wie jedes andere: ihre
+- **Verbessert:** Die AMW behandelt ihr eigenes Projekt wie jedes andere: ihre Einstellungen sind Projektwerte, das SDK-Python ist ein Wert dieses PCs.
+
 ## 1.264.1 – 16.12.2026 · Test_live_haltepunkt_runde ohne den entfernten Schalter-Helf
 - **Verbessert:** Test_live_haltepunkt_runde ohne den entfernten Schalter-Helfer (das Bündel liefert für alle aus)
 
