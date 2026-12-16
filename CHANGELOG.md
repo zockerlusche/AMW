@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.264.5 – 16.12.2026 · Der Ablauf zeigt bei laufenden Paketen denselben Zustand wie
+- **Verbessert:** Der Ablauf zeigt bei laufenden Paketen denselben Zustand wie Umsetzung und Leitstand, bei gesperrt und nachbessern mit Grund.
+
 ## 1.264.4 – 16.12.2026 · Abbruch nach dem Fast-Forward nennt den Stand von main statt
 - **Behoben:** Abbruch nach dem Fast-Forward nennt den Stand von main statt „main unverändert“, Wartungsgrund vor der Auslieferung projektneutral
 
