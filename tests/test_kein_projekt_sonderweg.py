@@ -111,16 +111,46 @@ class Waechter(unittest.TestCase):
 
 
 @unittest.skipUnless(ta.GIT, "git nicht installiert")
-class Gleich(unittest.TestCase):
+class _Kette(unittest.TestCase):
     """Dieselbe Kette mit echten Git-Repositories (Aufbau aus test_auslieferung, nicht dessen Tests); Dienst und „gh“ nachgebildet. Der
-    Ordner ist nie der AMW-Ordner."""
-    setUp, g, stand, extern, gruen, gesamtlauf = (ta.Kette.setUp, ta.Kette.g, ta.Kette.stand, ta.Kette.extern, ta.Kette.gruen,
-                                                  ta.Kette.gesamtlauf)
+    Ordner ist nie der AMW-Ordner. versionsdatei: wo der Stand seine Nummer trägt (die einzige Datei des Versions-Commits)."""
+    versionsdatei = "amw/__init__.py"
+    g, extern, gruen, gesamtlauf = ta.Kette.g, ta.Kette.extern, ta.Kette.gruen, ta.Kette.gesamtlauf
     con: Any
     pid: int
     repo: str
     sha: str
     extern_aufrufe: list
+
+    def setUp(self):
+        ta.Kette.setUp(self)
+        self.einstellen(version_datei=self.versionsdatei)
+
+    def stand(self, version, titel):
+        """Wie test_auslieferung.Kette.stand – die Nummer nur in versionsdatei."""
+        for d in ("amw", "web"):
+            os.makedirs(os.path.join(self.repo, d), exist_ok=True)
+        nummer = f'__version__ = "{version}"
+' if self.versionsdatei.endswith("__init__.py") else f"{version}
+"
+        dateien = {self.versionsdatei: nummer, "amw/db.py": f"SCHEMA_VERSION = {db.SCHEMA_VERSION}
+",
+                   **({"web/VERSION": "1
+"} if version == "1.0.0" else {}),
+                   "CHANGELOG.md": f"# Änderungen
+
+## {version} – 13.11.2026 · {titel}
+- **Neu:** {titel} für alle.
+
+## 0.1.0 – alt
+- alt
+"}
+        for pfad, inhalt in dateien.items():
+            with open(os.path.join(self.repo, pfad), "w", encoding="utf-8", newline="") as f:
+                f.write(inhalt)
+        self.g("add", *dateien)
+        self.g("-c", "commit.gpgsign=false", "commit", "-q", "-m", f"{version}: {titel}")
+        return self.g("rev-parse", "HEAD")
 
     def kette(self, version="1.1.0"):
         return auslieferung.Kette(self.con, self.pid, "TL", self.repo, extern=self.extern, start_version=lambda: version,
@@ -134,9 +164,12 @@ class Gleich(unittest.TestCase):
     def dienst(self):
         return [b for b in self.extern_aufrufe if "dienst" in b]
 
+
+class GleichWieDieAmw(_Kette):
+    versionsdatei = "VERSION"                                                   # eigene Versionsquelle, nicht die der AMW
+
     def test_projekt_mit_den_einstellungen_liefert_wie_die_amw(self):
-        self.einstellen(version_datei="CHANGELOG.md", changelog_datei="CHANGELOG.md",      # eigene Versionsquelle, nicht die der AMW
-                        **{k: "an" for k in EINSTELLUNGEN})
+        self.einstellen(**{k: "an" for k in EINSTELLUNGEN})
         self.gruen()
         self.gesamtlauf()
         from amw import waechter
@@ -157,24 +190,11 @@ class Gleich(unittest.TestCase):
         self.assertTrue(any(s.startswith("Sicherung") for s in k.erledigt), k.erledigt)
         self.assertTrue(any(s.startswith("Dienst 1.1.0, Schema") for s in k.erledigt), k.erledigt)
 
-    def test_ohne_die_einstellungen_wie_ein_projekt(self):
-        amw_werte.setzen(self.con, self.pid)                                    # die Werte aus migration_48, ohne die neuen Schalter
-        self.gruen()
-        self.gesamtlauf()
-        k = self.kette()
-        r = k.ausliefern(ta.NEU)
-        self.assertEqual(self.g("rev-parse", "main"), self.sha)                 # Fast-Forward und Tag wie immer
-        self.assertEqual(self.g("rev-parse", "v1.1.0^{commit}"), self.sha)
-        self.assertEqual((self.dienst(), r["web_lauf"]), ([], None))            # kein Dienst, kein Web
-        self.assertFalse(any(s.startswith(("Sicherung", "Wartungsmodus")) for s in k.erledigt), k.erledigt)
-        self.assertTrue(r["release"])                                           # Versionszeile für jedes Projekt
-        self.assertEqual(r["gesundheit"], "ok")                                 # Gesundheits-Check für jedes Projekt
-
     def test_nach_dem_fast_forward_wird_nichts_mehr_geladen(self):
         """TL #51270 (1.264.0): ein Modul, das die Kette erst nach dem Fast-Forward lädt, käme in der NEUEN Fassung – dort fehlte eine
         Funktion, die Kette brach nach Tag und Neustart ab. Nachgestellt: die Module der Kette sind vorher nicht geladen; beim
         Fast-Forward wird festgehalten, was geladen ist – danach darf kein amw-Modul dazukommen."""
-        self.einstellen(version_datei="CHANGELOG.md", **{k: "an" for k in EINSTELLUNGEN})
+        self.einstellen(**{k: "an" for k in EINSTELLUNGEN})
         self.gruen()
         self.gesamtlauf()
         import amw
@@ -199,6 +219,21 @@ class Gleich(unittest.TestCase):
         self.kette().ausliefern(ta.NEU)
         self.assertTrue(beim_ff, "kein Fast-Forward")
         self.assertEqual(sorted({n for n in sys.modules if n.startswith("amw.")} - beim_ff["module"]), [])
+
+
+class OhneDieEinstellungen(_Kette):
+    def test_ohne_die_einstellungen_wie_ein_projekt(self):
+        amw_werte.setzen(self.con, self.pid)                                    # die Werte aus migration_48, ohne die neuen Schalter
+        self.gruen()
+        self.gesamtlauf()
+        k = self.kette()
+        r = k.ausliefern(ta.NEU)
+        self.assertEqual(self.g("rev-parse", "main"), self.sha)                 # Fast-Forward und Tag wie immer
+        self.assertEqual(self.g("rev-parse", "v1.1.0^{commit}"), self.sha)
+        self.assertEqual((self.dienst(), r["web_lauf"]), ([], None))            # kein Dienst, kein Web
+        self.assertFalse(any(s.startswith(("Sicherung", "Wartungsmodus")) for s in k.erledigt), k.erledigt)
+        self.assertTrue(r["release"])                                           # Versionszeile für jedes Projekt
+        self.assertEqual(r["gesundheit"], "ok")                                 # Gesundheits-Check für jedes Projekt
 
 
 class Migration49(MigrationsGrund):
