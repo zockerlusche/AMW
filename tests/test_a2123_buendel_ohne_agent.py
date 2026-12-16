@@ -7,6 +7,7 @@ import os
 from unittest import mock
 
 from amw import auslieferung, betrieb, buendel, buendel_auslieferung as ba, db, kern, waechter
+from tests import gleich_schalter
 from tests.test_buendel_zusammensetzen import T1, T2, T3, Grund as ZGrund
 
 BOESE = "python -c \"import os, sys; sys.exit(3 if os.path.exists('lib/boese.py') else 0)\""
@@ -25,6 +26,7 @@ class Grund(ZGrund):
         w.start()
         self.addCleanup(w.stop)
         self.ausgeliefert = []
+        gleich_schalter.alt(self.con, self.pid, "buendel_ausliefern")   # A3021: Test des alten Wegs
 
     def an(self):
         with db.schreiben(self.con):                              # Einschalten nur durch den Menschen (NUR_MENSCH_WAHL)
@@ -247,8 +249,8 @@ class Anstossen(Grund):
         self.assertEqual(len(ba.runde(self.con, jetzt=NACHT, starten=gestartet.append)), 1)
         self.assertEqual(gestartet, [self.pid])
 
-    def test_schalter_setzt_nur_der_mensch(self):
-        with self.assertRaises(kern.AmwFehler):
-            kern.projekt_einstellen(self.con, self.pid, "TL", **{ba.SCHALTER: "an"})
-        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, **{ba.SCHALTER: "an"})
-        self.assertEqual(kern.projekt_wahl(self.con, self.pid, ba.SCHALTER), "an")
+    def test_schalter_gleich_fuer_alle(self):
+        """A3021: Bündeln ohne Agent gilt für alle Projekte (an) – niemand stellt es je Projekt um, auch der Mensch nicht."""
+        for von in ("TL", kern.ENTWICKLER):
+            with self.assertRaisesRegex(kern.AmwFehler, "gleich für alle Projekte"):
+                kern.projekt_einstellen(self.con, self.pid, von, **{ba.SCHALTER: "aus"})

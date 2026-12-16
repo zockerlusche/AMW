@@ -13,6 +13,7 @@ import unittest
 from unittest import mock
 
 from amw import arbeitspaket, betrieb, db, disponent, kern, mergeliste, planautomatik, platz, pruefung_c
+from tests import gleich_schalter
 
 OHNE = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
@@ -81,6 +82,7 @@ class Grund(unittest.TestCase):
         kern.agent_neu(self.con, self.pid, "PR1")
         self.repo = os.path.join(o, "projekt")
         projekt_repo(self.con, self.pid, self.repo)
+        gleich_schalter.alt(self.con, self.pid, "buendel_ausliefern")   # A3021: Test des alten Wegs
 
     def plaetze(self, n):
         kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, platz_wurzel=os.path.join(self.ordner.name, "plaetze"), plaetze=n)
@@ -108,9 +110,9 @@ class Liste(Grund):
         self.assertEqual((e[b]["server"], e[b]["blick"]), (["web/api.php"], True))            # Vorgabe server: Blick bei web/*.php
         self.assertEqual(e[b]["aussen"], ["lib/neu.py: Adresse fremd.example.net", "lib/neu.py: Shell/Prozess"])
         self.assertEqual((d["merge_blick"], d["merge_aussen_pruefung"]), ("server", "an"))
-        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, merge_blick="alle")
+        gleich_schalter.setzen(self.con, self.pid, merge_blick='alle')
         self.assertTrue(all(x["blick"] for x in mergeliste.liste(self.con, self.pid, diff=False)["pakete"]))
-        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, merge_blick="aus")
+        gleich_schalter.setzen(self.con, self.pid, merge_blick='aus')
         self.assertFalse(any(x["blick"] for x in mergeliste.liste(self.con, self.pid, diff=False)["pakete"]))
 
     def test_diff_gekuerzt(self):
@@ -178,13 +180,14 @@ class Freigabe(Grund):
         self.assertEqual(r["text"], "1 von 1 freigegeben")
         self.assertEqual(self.con.execute("SELECT pruefer FROM pruefung WHERE aufgabe_id = ?", (a,)).fetchone()[0], kern.ENTWICKLER)
 
-    def test_einstellungen_nur_der_mensch(self):
+    def test_einstellungen_gleich_fuer_alle(self):
+        """A3021: merge_blick und merge_aussen_pruefung gelten für alle Projekte gleich (server, an) – niemand stellt sie je Projekt."""
         for k, v in (("merge_blick", "alle"), ("merge_aussen_pruefung", "aus")):
-            with self.assertRaisesRegex(kern.AmwFehler, "nur der Mensch"):
-                kern.projekt_einstellen(self.con, self.pid, "TL", **{k: v})
-            kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, **{k: v})
-            self.assertEqual(kern.projekt_wahl(self.con, self.pid, k), v)
-        kern.projekt_einstellen(self.con, self.pid, "TL", merge_blick="alle")                    # unverändert mitgeschickt: erlaubt
+            for von in ("TL", kern.ENTWICKLER):
+                with self.assertRaisesRegex(kern.AmwFehler, "gleich für alle Projekte"):
+                    kern.projekt_einstellen(self.con, self.pid, von, **{k: v})
+        kern.projekt_einstellen(self.con, self.pid, "TL", merge_blick="server")   # derselbe Wert mitgeschickt: nichts
+        self.assertEqual(kern.projekt_wahl(self.con, self.pid, "merge_blick"), "server")
 
 
 class Ausgeliefert(Grund):

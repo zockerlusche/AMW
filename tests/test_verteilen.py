@@ -9,6 +9,7 @@ import time
 import unittest
 
 from amw import arbeitspaket, db, kern, verteilen
+from tests import gleich_schalter
 
 
 def utc(sek):
@@ -34,6 +35,7 @@ class Grund(unittest.TestCase):
                              ereignis="frei", ereignis_utc=utc(self.jetzt - (40 if k == "CC1" else 20) * 60))
             self.bogen = db.einfuegen(self.con, "bogen", projekt_id=self.pid, nr=1, titel="Stufe 1", status="aktiv", angelegt_von="TL",
                                       angelegt_utc=db.jetzt())
+        gleich_schalter.alt(self.con, self.pid, "verteilen")   # A3021: Test des alten Wegs
 
     def aufgabe(self, titel, rang=50, art=None, groesse=None, bogen=True):
         aid = kern.aufgabe_neu(self.con, self.pid, "TL", titel)
@@ -65,7 +67,7 @@ class Verteilen(Grund):
         self.assertEqual(verteilen.verteilen(self.con, self.pid), [])                    # nicht jede Runde wieder
 
     def test_an_teilt_zu_nach_rang_und_kritischem_pfad(self):
-        kern.projekt_einstellen(self.con, self.pid, "TL", verteilen="an")
+        gleich_schalter.setzen(self.con, self.pid, verteilen='an')
         spaet = self.aufgabe("Später", rang=10, art="mechanisch")
         kurz = self.aufgabe("Allein", rang=5, art="mechanisch")
         lang = self.aufgabe("Mit Nachfolgern", rang=5, art="mechanisch")
@@ -87,7 +89,7 @@ class Verteilen(Grund):
         self.assertEqual(verteilen.verteilen(self.con, self.pid), [])                    # CC1 hat jetzt Arbeit, CC2 passt nicht
 
     def test_passt_groesse_und_fachgebiet(self):
-        kern.projekt_einstellen(self.con, self.pid, "TL", verteilen="an")
+        gleich_schalter.setzen(self.con, self.pid, verteilen='an')
         with db.schreiben(self.con):
             self.con.execute("UPDATE agent SET modell = 'sonnet', denkstufe = 'low' WHERE kennung = 'CC1'")
         heikel = self.aufgabe("Rechte prüfen", rang=1, art="sicherheit", groesse="L")      # Empfehlung opus/high
@@ -156,7 +158,7 @@ class Verteilen(Grund):
         eigene = kern.aufgabe_neu(self.con, self.pid, "TL", "Läuft schon", agent="CC1")
         kern.aufgabe_status(self.con, self.pid, "CC1", eigene, "start")
         self.assertEqual([k for k, _ in verteilen.freie_agenten(self.con, self.pid)], ["CC2"])   # CC1 arbeitet
-        kern.projekt_einstellen(self.con, self.pid, "TL", verteilen="aus")
+        gleich_schalter.setzen(self.con, self.pid, verteilen='aus')
         self.assertEqual(verteilen.verteilen(self.con, self.pid), [])
         self.assertIsNone(self.agent_von(a))
 
@@ -168,6 +170,7 @@ class Ausfall(Grund):
         kern.aufgabe_status(self.con, self.pid, "CC1", self.a, "start")
         with db.schreiben(self.con):
             self.con.execute("UPDATE aufgabe SET begonnen_utc = ? WHERE id = ?", (utc(self.jetzt - 3600), self.a))
+        gleich_schalter.alt(self.con, self.pid, "verteilen")   # A3021: Test des alten Wegs
 
     def beenden(self, vor_min):
         with db.schreiben(self.con):
@@ -212,6 +215,7 @@ class Haltepunkte(Grund):
         self.hp = haltepunkte
         self.a = self.aufgabe("Vorne", rang=5, art="mechanisch")
         self.b = self.aufgabe("Dahinter", rang=10, art="mechanisch")
+        gleich_schalter.alt(self.con, self.pid, "verteilen")   # A3021: Test des alten Wegs
 
     def ids(self):
         return [a["id"] for a, _ in verteilen.kandidaten(self.con, self.pid)]

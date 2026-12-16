@@ -1,6 +1,6 @@
 """A2350 (TH177 F6 P4b-3, Lead F5423 A): Nummern je Projekt in der Workbench. Eine Anzeige-Funktion (kennung, refZeigen, nrText) statt
 der Stellen, die die id selbst schrieben; Verweise in Texten zeigen die Nummer im Projekt und öffnen die interne id. Neue Projekte zählen
-ab jetzt je Projekt (kern.NEUE_PROJEKTE). Interne id und Nummer im Projekt sind hier immer verschieden (ein fremdes Projekt hat die
+ab jetzt je Projekt (kern.neue_projekt_einstellungen). Interne id und Nummer im Projekt sind hier immer verschieden (ein fremdes Projekt hat die
 ersten ids), sonst prüfte der Test nichts. Projekte ohne nummern=je_projekt (AMW …) zeigen weiter die id."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import json
@@ -31,7 +31,6 @@ class Quelle(unittest.TestCase):
         self.assertIn("const ref = refIntern(roh), zeig = refZeigen(ref);", s)     # mitRefs: Nummer zeigen, id öffnen
 
     def test_neue_projekte_zaehlen_je_projekt(self):
-        self.assertEqual(kern.NEUE_PROJEKTE["nummern"], "je_projekt")
         self.assertEqual(json.loads(kern.neue_projekt_einstellungen())["nummern"], "je_projekt")
 
 

@@ -31,7 +31,7 @@ class Grund(unittest.TestCase):
             self.pid = db.einfuegen(self.con, "projekt", name="Produkt", angelegt_utc=db.jetzt())
         for k, r in (("TL", "lead"), ("CO", None), ("CC1", None)):
             kern.agent_neu(self.con, self.pid, k, rolle=r)
-        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, co_entwickler="CO", thema_freigabe="co+lead")
+        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, co_entwickler="CO")
 
     def thema(self, autor, name="Anmeldung", text="Fassung eins."):
         tid = themen.neu(self.con, self.pid, "TL", name, pfleger=autor)
@@ -83,7 +83,7 @@ class Regel(Grund):
         tid = self.thema("CO")
         themen.nur_mensch_setzen(self.con, self.pid, "CO", tid)
         self.assertEqual(self.st(tid)["status"], "dich")                                  # „nur der Mensch“: kein Ja davor
-        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, thema_freigabe="mensch")
+        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, co_entwickler="")
         t2 = self.thema("CO", name="Abmelden")
         self.assertEqual(self.st(t2)["status"], "dich")
         self.assertNotIn("ja_warten", self.st(t2))
@@ -180,7 +180,7 @@ class Abfragen(Grund):
 
     def test_projekt_mensch_ohne_abfrage_auf_themen(self):
         self.thema("CO")
-        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, thema_freigabe="mensch")
+        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, co_entwickler="")
         n, x = self.zaehlen()
         self.assertEqual([s for s in n if "thema" in s], [])
         self.assertEqual([y for y in x if y["art"] == "thema_ja"], [])

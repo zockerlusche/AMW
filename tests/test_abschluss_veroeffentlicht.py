@@ -9,6 +9,7 @@ import unittest
 from typing import Any
 
 from amw import db, fuer_dich, kern, planansicht, projektweg, projektweg_seite, ueberwachung, veroeffentlichung, workbench
+from tests import gleich_schalter
 from tests import test_auslieferung as ta
 from tests.test_veroeffentlichung import Ebenen
 
@@ -94,7 +95,7 @@ class AbschlussJa(unittest.TestCase):
         self.assertEqual(self.runde(), [])                                                    # kein Dauerversuch je Runde
 
     def test_sofort_aendert_das_ja_nichts(self):
-        kern.projekt_einstellen(self.con, self.pid, "TL", veroeffentlichen="sofort")
+        gleich_schalter.setzen(self.con, self.pid, veroeffentlichen='sofort')
         bid = self.bogen_fertig()
         self.ja(bid)
         self.assertIsNone(veroeffentlichung.abgenommen(self.con, self.pid, bid))

@@ -6,8 +6,8 @@ Schritt 7 „rang_kosten“: Rang (PC-Einstellung projekt_rang, Vorrang), Zeitfe
 (Arbeitsplätze plaetze), Wochenlimit-Anteil (limit_halt) und Tagesgrenze der Planer (planer_tagesgrenze_usd).
 Schritt 9 „benutzer_rechte“ (TH150): vorerst nur Zustand und Hinweistext – ist online noch nichts da, gilt er als „offen, später“.
 
-Vorgaben neuer Projekte kommen nur aus kern.NEUE_PROJEKTE (A2185) bzw. dem ersten Wert in kern.PROJEKT_WAHL – hier wird
-nichts doppelt gepflegt. Freigaben und Kosten setzt nur der Mensch (A2186): *_freigabe, sicherung_ziel und eine höhere
+Vorgaben neuer Projekte kommen nur aus kern.neue_projekt_einstellungen (A2185, seit A3021 nur Anlegewerte) bzw. dem ersten Wert
+in kern.PROJEKT_WAHL – hier wird nichts doppelt gepflegt. Freigaben und Kosten setzt nur der Mensch (A2186): *_freigabe, sicherung_ziel und eine höhere
 planer_tagesgrenze_usd; senken darf auch der Lead.
 """
 
@@ -18,7 +18,7 @@ import json
 from . import kern, rechte
 from .projekt_assistent import GEPRUEFT, OFFEN, UEBERSPRUNGEN, AssistentFehler
 
-FREIGABEN = ("thema_freigabe", "grobplan_freigabe", "feinplan_freigabe", "abschluss_freigabe")   # A2032 (+ A1937)
+FREIGABEN = ("grobplan_freigabe", "feinplan_freigabe", "abschluss_freigabe")   # A2032; thema_freigabe ist seit A3021 eine Regel (kern)
 NUR_MENSCH = FREIGABEN + ("sicherung_ziel",)                                                     # A2186
 SCHALTER = ("aus", "probe", "an")
 RANG_KOSTEN_PROJEKT = ("lauf_fenster", "plaetze", "limit_halt", "planer_tagesgrenze_usd")
@@ -45,9 +45,10 @@ def _projekt_name(con, pid):
 
 
 def vorgaben_neu():
-    """Was ein neues Projekt ohne Eintrag bekommt: kern.NEUE_PROJEKTE, sonst der erste Wert in kern.PROJEKT_WAHL."""
+    """Was ein neues Projekt ohne Eintrag bekommt: die Anlegewerte (kern.neue_projekt_einstellungen), sonst der erste Wert in
+    kern.PROJEKT_WAHL."""
     aus = {k: kern.PROJEKT_WAHL[k][0] for k in FREIGABEN}
-    aus.update(kern.NEUE_PROJEKTE)
+    aus.update(json.loads(kern.neue_projekt_einstellungen()))
     return aus
 
 

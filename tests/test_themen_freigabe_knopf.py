@@ -19,7 +19,7 @@ def wie_th157(test):
     """Thema „Wecken“ (Pfleger TL = Lead) im Stand von TH157 vor dem Lead-Ja; dazu ein zweites, offenes Thema (das Tor bleibt offen)."""
     con, pid = test.con, test.pid
     kern.agent_neu(con, pid, "CO")
-    kern.projekt_einstellen(con, pid, kern.ENTWICKLER, co_entwickler="CO", thema_freigabe="co+lead")
+    kern.projekt_einstellen(con, pid, kern.ENTWICKLER, co_entwickler="CO")
     tid = themen.neu(con, pid, "TL", "Wecken", pfleger="CO")                     # wie TH177: der Co schreibt
     themen.pflegen(con, pid, "CO", tid, "Die AMW weckt mit Inhalt.")
     themen.ja_geben(con, pid, "TL", tid)                                           # A2351: erst das Ja des Leads (Prüfer) …

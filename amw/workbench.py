@@ -1065,8 +1065,7 @@ def _einst_konzept(con, pid, pe):
     """A2184: die Projektwerte, die D2099 als „fehlt in der Oberfläche“ führte – je mit der Vorgabe, wenn nichts gesetzt ist."""
     from . import abnahme, buendel_ausloeser, fragentopf, planer, verteilen
     b = buendel_ausloeser.einstellung(con, pid)
-    wahl = {k: kern.projekt_wahl(con, pid, k) for k in ("verteilen", "veroeffentlichen", "buendel_ausliefern", "thema_freigabe",
-                                                         "grobplan_freigabe", "feinplan_freigabe", "abschluss_freigabe", "sprachpruefung")}
+    wahl = {k: kern.projekt_wahl(con, pid, k) for k in ("grobplan_freigabe", "feinplan_freigabe", "abschluss_freigabe", "sprachpruefung")}
     return {**wahl, "buendel_n": b["n"], "buendel_x_h": b["x_h"],
             "klick_nacht": str(pe.get("klick_nacht") or ""),     # A2467: „Volltest nachts um“ (Nacht-Volltest auf main), leer = 02:00
             "planer_tagesgrenze_usd": pe.get("planer_tagesgrenze_usd", planer.TAGESGRENZE_USD),
@@ -1343,15 +1342,10 @@ def daten_einstellungen(con, pid, speicher=None):
                         "dateien_online": kern.projekt_wahl(con, pid, "dateien_online"),
                         "agentenfragen": kern.projekt_wahl(con, pid, "agentenfragen"),
                         "spec_vorlegen": kern.projekt_wahl(con, pid, "spec_vorlegen"),
-                        "spec_frei": kern.projekt_wahl(con, pid, "spec_frei"),
-                        "abnahme_kette": kern.projekt_wahl(con, pid, "abnahme_kette"), "merge_dienst": pe.get("merge_dienst", ""),
-                        "pruefstufen": kern.projekt_wahl(con, pid, "pruefstufen"), "release_takt": kern.projekt_wahl(con, pid, "release_takt"),
+                        # A3021: die Schalter in kern.GLEICH_FUER_ALLE gelten für alle Projekte gleich – kein Feld, kein Wert je Projekt
                         "release_zeit": pe.get("release_zeit", ""), "plan_automatik": kern.projekt_wahl(con, pid, "plan_automatik"),
                         "neue_aufgaben": kern.projekt_wahl(con, pid, "neue_aufgaben"),
-                        "meilenstein_fertig": kern.projekt_wahl(con, pid, "meilenstein_fertig"),
-                        "merge_blick": kern.projekt_wahl(con, pid, "merge_blick"),             # A1858: nur der Mensch stellt sie
-                        "merge_aussen_pruefung": kern.projekt_wahl(con, pid, "merge_aussen_pruefung"),
-                        "versionen": kern.projekt_wahl(con, pid, "versionen"), "version_frist_tage": pe.get("version_frist_tage", kern.VERSION_FRIST_TAGE),
+                        "version_frist_tage": pe.get("version_frist_tage", kern.VERSION_FRIST_TAGE),
                         "ende_frist_min": pe.get("ende_frist_min", 5),
                         "schwere_befehle": pe.get("schwere_befehle") or [],
                         "info_ablage_h": pe.get("info_ablage_h", INFO_ABLAGE_H),

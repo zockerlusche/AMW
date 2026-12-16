@@ -129,28 +129,17 @@ MASKE = (
     )},
     # A2466 (A2463 Punkt 6, B3011): was nach dem Live geprüft wird und ob die AMW ohne Frist zurücknimmt – Vorschlag aus dem
     # Projektordner (zurueckrollen.gesundheit_vorschlag), einmal geprobt im Projektordner, gesetzt nach der Wahl des Menschen
-    # A2466 (TL #41210): Live-Weg = die beiden Schalter (wer liefert aus, wann wird gepusht) und ein optionaler Live-Befehl
+    # A2466 (TL #41210): Live-Weg – ein optionaler Live-Befehl. A3021: wer ausliefert und wann gepusht wird, ist für alle Projekte gleich
+    # (kern.GLEICH_FUER_ALLE: die AMW liefert aus, veröffentlicht beim Meilenstein) – keine Wahl mehr beim Anlegen
     {"schritt": "live", "titel": {"de": "Live-Weg", "en": "Release route"}, "felder": (
-        {"feld": "buendel_ausliefern", "art": "wahl", "element": "wahl", "pflicht": False,
-         "name": {"de": "Wer liefert aus", "en": "Who releases"},
-         "hilfe": {"de": "Wie heute liefert der Lead aus – oder die AMW liefert geprüfte Pakete selbst aus.",
-                   "en": "As today the lead releases – or AMW releases reviewed packages itself."},
-         "werte": ({"wert": "aus", "wort": {"de": "der Lead", "en": "the lead"}},
-                   {"wert": "an", "wort": {"de": "die AMW selbst", "en": "AMW itself"}})},
-        {"feld": "veroeffentlichen", "art": "wahl", "element": "wahl", "pflicht": False,
-         "name": {"de": "Push und Release", "en": "Push and release"},
-         "hilfe": {"de": "Wann die AMW nach außen veröffentlicht (Push, Release-Notiz): bei der Abnahme des Meilensteins oder bei jeder Auslieferung.",
-                   "en": "When AMW publishes (push, release note): when the milestone is accepted or on every release."},
-         "werte": ({"wert": "meilenstein", "wort": {"de": "beim Meilenstein", "en": "at the milestone"}},
-                   {"wert": "sofort", "wort": {"de": "bei jeder Auslieferung", "en": "on every release"}})},
         {"feld": "live_befehl", "art": "text", "element": "feld", "pflicht": False, "max": 300,
          "name": {"de": "Live-Befehl", "en": "Release command"},
          "hilfe": {"de": "Optional: ein Befehl, der nach dem Tag live stellt (z. B. Seite hochladen). Leer: live heißt main mit Tag.",
                    "en": "Optional: a command that goes live after the tag (e.g. upload the site). Empty: live means main with a tag."}},
         {"feld": "ansehen", "art": "text", "element": "feld", "pflicht": False, "max": 300,           # A3012 (TH200 H6)
          "name": {"de": "Ansehen", "en": "View"},
-         "hilfe": {"de": "Optional: womit du den Live-Stand bei der Abnahme ansiehst – eine Adresse (https://…) oder ein Befehl, den die AMW im Projektordner startet (z. B. das Spiel). Leer: kein Knopf „Ansehen“.",
-                   "en": "Optional: how you view the live version at acceptance – an address (https://…) or a command AMW starts in the project folder (e.g. the game). Empty: no “View” button."}},
+         "hilfe": {"de": "Optional: womit du den Live-Stand bei der Abnahme ansiehst – Adresse (https://…) oder Befehl im Projektordner (z. B. das Spiel). Leer: kein Knopf „Ansehen“.",
+                   "en": "Optional: how you view the live version at acceptance – an address (https://…) or a command in the project folder (e.g. the game). Empty: no “View” button."}},
     )},
     {"schritt": "fehlerweg", "titel": {"de": "Nach dem Live", "en": "After release"}, "felder": (
         {"feld": "gesundheit_befehl", "art": "text", "element": "feld", "pflicht": False, "max": 300, "probe": True,   # Knopf „Probelauf“

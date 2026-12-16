@@ -7,6 +7,7 @@ import time
 from unittest import mock
 
 from amw import aktionen, einrichtung, feinplanung, grobplan, kern, schritt_abnahme
+from tests import gleich_schalter
 from tests.rundgang import Rundgang
 from tests.test_projektweg_seite import demo
 from tests.test_schritt_abnahme import Grund
@@ -80,6 +81,7 @@ class Starten(Grund):
         p = mock.patch.object(schritt_abnahme, "STARTER", lambda befehl, ordner: self.gestartet.append((befehl, ordner)) or 4711)
         p.start()
         self.addCleanup(p.stop)
+        gleich_schalter.alt(self.con, self.pid, "buendel_ausliefern", "versionen")   # A3021: Test des alten Wegs
 
     def test_befehl_im_projektordner_nur_der_mensch_am_pc(self):
         kern.projekt_einstellen(self.con, self.pid, "TL", ansehen="godot --path .")
@@ -106,6 +108,7 @@ class Seite(Rundgang):
     ANSEHEN = None
 
     def daten(self):
+        gleich_schalter.alt(self.con, self.pid, "buendel_ausliefern", "versionen")   # A3021: Test des alten Wegs
         kern.agent_neu(self.con, self.pid, "CC1")
         for ziel in (grobplan, feinplanung):
             p = mock.patch.object(ziel, "STARTER", lambda *a, **k: 4711)

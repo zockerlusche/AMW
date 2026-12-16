@@ -12,6 +12,7 @@ import unittest
 from unittest import mock
 
 from amw import auslieferung, betrieb, db, kern, wissen
+from tests import gleich_schalter
 
 GIT = shutil.which("git")
 
@@ -30,7 +31,7 @@ class Kette(unittest.TestCase):
             self.pid = db.einfuegen(self.con, "projekt", name="P", angelegt_utc=db.jetzt())
         kern.agent_neu(self.con, self.pid, "TL", rolle="lead")
         kern.agent_neu(self.con, self.pid, "CC1")
-        kern.projekt_einstellen(self.con, self.pid, "TL", veroeffentlichen="sofort")   # A1928: hier die Kette wie bisher (mit Push)
+        gleich_schalter.setzen(self.con, self.pid, veroeffentlichen='sofort')   # A1928: hier die Kette wie bisher (mit Push)
         self.ursprung = os.path.join(self.ordner.name, "ursprung.git")
         self.repo = os.path.join(self.ordner.name, "repo")
         self.g("init", "-q", "--bare", "-b", "main", self.ursprung, ordner=self.ordner.name)
@@ -43,6 +44,7 @@ class Kette(unittest.TestCase):
         self.sha = self.stand("1.1.0", "Neues Ding")
         self.g("switch", "-q", "main")
         self.extern_aufrufe = []
+        gleich_schalter.alt(self.con, self.pid, "buendel_ausliefern")   # A3021: Test des alten Wegs
 
     def g(self, *args, ordner=None):
         r = subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=ordner or self.repo,
@@ -422,7 +424,8 @@ class Kette(unittest.TestCase):
         """Befund 14.11.: Prüfbitten mit kurzem SHA („39ca74a“) fand die Kette nie. Neue Prüfbitten speichern den vollen Stand
         (Projektordner), ältere mit kurzem SHA zählen trotzdem."""
         with db.schreiben(self.con):
-            self.con.execute("UPDATE projekt SET einstellungen = ? WHERE id = ?", (json.dumps({"ordner": self.repo}), self.pid))
+            self.con.execute("UPDATE projekt SET einstellungen = ? WHERE id = ?", (json.dumps({"ordner": self.repo, "buendel_ausliefern": "aus"}),
+                                                                                    self.pid))   # A3021: alter Weg
         aid = kern.aufgabe_neu(self.con, self.pid, "TL", "Kurz", "CC1")
         prid = betrieb.pruefbitte(self.con, self.pid, "CC1", "TL", "neu", self.sha[:7], "x", aid)
         self.assertEqual(self.con.execute("SELECT sha FROM pruefung WHERE id = ?", (prid,)).fetchone()[0], self.sha)   # voll gespeichert
@@ -439,7 +442,7 @@ class Kette(unittest.TestCase):
         aid = kern.aufgabe_neu(self.con, self.pid, "TL", "Nur Doku", "CC1")
         betrieb.freigabe_merge(self.con, self.pid, "TL", aid)
         self.ohne_aenderung("keine grüne Prüfung")                                           # Stufen aus: wie bisher
-        kern.projekt_einstellen(self.con, self.pid, "TL", pruefstufen="an")
+        gleich_schalter.setzen(self.con, self.pid, pruefstufen='an')
         self.ohne_aenderung("--aufgabe")
         betrieb.freigabe_merge(self.con, self.pid, "TL", aid, ausnahme="geht schon")
         with self.assertRaises(auslieferung.Stopp) as e:

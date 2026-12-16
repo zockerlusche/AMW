@@ -100,8 +100,9 @@ def _aufgabe(con, pid, nr):
 
 
 # --- A2466 (B2 Technik im Assistenten): Vorschlag aus dem Projektordner, einmal proben, der Mensch bestätigt -------------------
-# Felder des Onboardings, die beim Anlegen ins Projekt gehen – Live-Weg (TL #41210: die zwei Schalter plus live_befehl) und Fehlerweg
-ONBOARDING = ("buendel_ausliefern", "veroeffentlichen", "live_befehl", "gesundheit_befehl", "sofort_zurueck",
+# Felder des Onboardings, die beim Anlegen ins Projekt gehen – Live-Weg (live_befehl; die zwei Schalter sind seit A3021 für alle gleich)
+# und Fehlerweg
+ONBOARDING = ("live_befehl", "gesundheit_befehl", "sofort_zurueck",
               "ansehen")                                 # A3012 (TH200 H6): womit der Mensch den Live-Stand ansieht
 PYTHON = "python"                                        # „python …“ im Vorschlag – beim Probelauf dieser Aufruf
 PROBE_S = 120
@@ -130,11 +131,10 @@ def gesundheit_vorschlag(ordner):
 
 
 def live_vorschlag(ordner):
-    """Live-Weg (TL #41210): die beiden Schalter mit ihrer Vorgabe – wie heute liefert der Lead aus, gepusht wird beim Meilenstein –
-    und live_befehl nur, wenn ein Deploy erkennbar ist (deploy.py/deploy.cmd/deploy.ps1, npm „deploy“), sonst nichts."""
+    """Live-Weg (TL #41210): live_befehl nur, wenn ein Deploy erkennbar ist (deploy.py/deploy.cmd/deploy.ps1, npm „deploy“), sonst
+    nichts. A3021: wer ausliefert und wann gepusht wird, ist für alle Projekte gleich (kern.GLEICH_FUER_ALLE) – kein Vorschlag mehr."""
     from . import buendel
-    v = {"buendel_ausliefern": {"wert": "aus", "grund": "wie heute: der Lead liefert aus"},
-         "veroeffentlichen": {"wert": "meilenstein", "grund": "Push und Release bei der Abnahme des Meilensteins"}}
+    v = {}
     if ordner and os.path.isdir(ordner):
         da = lambda rel: os.path.isfile(os.path.join(ordner, *rel.split("/")))
         skript = next((d for d in ("deploy.py", "deploy.cmd", "deploy.ps1", "tools/deploy.py") if da(d)), None)

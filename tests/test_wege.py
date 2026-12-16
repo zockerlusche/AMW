@@ -10,6 +10,7 @@ import unittest
 from unittest import mock
 
 from amw import bruecke, db, kern, planung, wissen, workbench
+from tests import gleich_schalter
 
 
 class Grund(unittest.TestCase):
@@ -113,7 +114,7 @@ class Spezifikation(Grund):
         planung.spec_vorlegen(self.con, self.pid, "TL", bid, "anforderungen")
         with self.assertRaises(kern.AmwFehler):
             planung.spec_entscheiden(self.con, self.pid, "TL", bid, "anforderungen", True)
-        kern.projekt_einstellen(self.con, self.pid, "Entwickler", spec_frei="lead")
+        gleich_schalter.setzen(self.con, self.pid, spec_frei='lead')
         with self.assertRaises(kern.AmwFehler):
             planung.spec_entscheiden(self.con, self.pid, "GW1", bid, "anforderungen", True)     # Agent nie
         planung.spec_entscheiden(self.con, self.pid, "TL", bid, "anforderungen", True)

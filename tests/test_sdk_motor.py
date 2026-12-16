@@ -19,6 +19,7 @@ import unittest
 from unittest import mock
 
 from amw import arbeiter, arbeitspaket, cli, db, disponent, kern, platz
+from tests import gleich_schalter
 
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 START = [sys.executable, "-X", "utf8", os.path.join(WURZEL, "tests", "sdk_attrappe", "start.py")]
@@ -67,7 +68,7 @@ class Felder(Grund):
         self.assertEqual((f["motor"], "motor" in f["standard"]), ("cli", True))
         arbeitspaket.setzen(self.con, self.pid, "TL", self.aid, art="p")
         self.assertEqual(arbeiter.motor(self.con, self.pid, arbeitspaket.lesen(self.con, self.aid)), "cli")
-        kern.projekt_einstellen(self.con, self.pid, "TL", p_motor="sdk")                  # Vorgabe des Projekts gilt ohne eigenes Feld
+        gleich_schalter.sdk_python(self.con, self.pid)   # A3021: Vorgabe sdk gilt mit sdk_python (sonst cli)
         self.assertEqual(arbeiter.motor(self.con, self.pid, arbeitspaket.lesen(self.con, self.aid)), "sdk")
         arbeitspaket.setzen(self.con, self.pid, "TL", self.aid, motor="cli")              # eigenes Feld geht vor
         self.assertEqual(arbeiter.motor(self.con, self.pid, arbeitspaket.lesen(self.con, self.aid)), "cli")

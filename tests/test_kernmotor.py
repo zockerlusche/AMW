@@ -18,6 +18,7 @@ import unittest
 from unittest import mock
 
 from amw import betrieb, buendel_auslieferung as ba, db, kern, pause, push, verteilen, wartegrund, workbench
+from tests import gleich_schalter
 
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -44,6 +45,7 @@ class Grund(unittest.TestCase):
             self.con.execute("UPDATE agent SET arbeitsweise = 'terminal'")
             self.con.execute("UPDATE projekt SET einstellungen = ? WHERE id = ?", (json.dumps({"co_entwickler": "CO"}), self.pid))
         self.t0 = time.time()
+        gleich_schalter.alt(self.con, self.pid, "verteilen")   # A3021: Test des alten Wegs
 
     def uhr(self, minuten):
         return self.t0 + minuten * 60
@@ -214,6 +216,7 @@ class GruenWartetAufStapel(Grund):
 
     def test_gruen_bei_aus_wartet_sichtbar_und_gibt_frei(self):
         self.sitzung("CC1", "frei", vor_min=20)
+        gleich_schalter.alt(self.con, self.pid, "buendel_ausliefern")             # A3021: alter Weg (Lead liefert aus)
         self.assertNotEqual(kern.projekt_wahl(self.con, self.pid, ba.SCHALTER), "an")
         aid, prid = self.warten_auf_pruefung()
         betrieb.pruefung_ergebnis(self.con, self.pid, "TL", prid, "gruen")
@@ -241,6 +244,7 @@ class LeadBekommtNachschub(Grund):
         with db.schreiben(self.con):
             self.bogen = db.einfuegen(self.con, "bogen", projekt_id=self.pid, nr=1, titel="Stufe 1", status="aktiv", angelegt_von="TL",
                                       angelegt_utc=db.jetzt())
+        gleich_schalter.alt(self.con, self.pid, "verteilen")   # A3021: Test des alten Wegs
 
     def kandidat(self, titel, rang=5):
         aid = kern.aufgabe_neu(self.con, self.pid, "TL", titel)
@@ -257,7 +261,7 @@ class LeadBekommtNachschub(Grund):
         frei = [k for k, _ in verteilen.freie_agenten(self.con, self.pid)]
         self.assertIn("TL", frei)
         self.assertNotIn("CO", frei)
-        kern.projekt_einstellen(self.con, self.pid, "TL", verteilen="an")
+        gleich_schalter.setzen(self.con, self.pid, verteilen='an')
         a = self.kandidat("Nachschub")
         verteilen.verteilen(self.con, self.pid)
         self.assertEqual(self.con.execute("SELECT agent FROM aufgabe WHERE id = ?", (a,)).fetchone()[0], "TL")

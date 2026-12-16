@@ -12,6 +12,7 @@ import unittest
 from amw import buendel_nachfolger as bn
 from amw import db, kern, planung, verteilen
 from amw import wartegrund
+from tests import gleich_schalter
 from tests.test_verteilen import Grund, utc
 
 
@@ -44,7 +45,7 @@ class Basis(Grund):
         return [a["id"] for a, _ in verteilen.kandidaten(self.con, self.pid)]
 
     def zuteilen(self):
-        kern.projekt_einstellen(self.con, self.pid, "TL", verteilen="an")
+        gleich_schalter.setzen(self.con, self.pid, verteilen='an')
         return verteilen.verteilen(self.con, self.pid)
 
     def halt(self):
@@ -121,7 +122,8 @@ class Auftrag(Basis):
 
     def test_vorschlag_nennt_den_zweig_auch(self):
         self.stapel()
-        verteilen.verteilen(self.con, self.pid)                            # Vorgabe: vorschlag an den Lead
+        gleich_schalter.alt(self.con, self.pid, "verteilen")              # A3021: alter Weg (Vorschlag an den Lead)
+        verteilen.verteilen(self.con, self.pid)
         texte = [t for _, k, t in self.post("TL", "frage") if f"A{self.nach}" in k]
         self.assertTrue(texte)
         self.assertIn("Baut auf: A", texte[-1])

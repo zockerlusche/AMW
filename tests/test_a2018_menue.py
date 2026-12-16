@@ -7,6 +7,7 @@ import unittest
 from unittest import mock
 
 from amw import db, kern, planung, push, themen, workbench
+from tests import gleich_schalter
 from tests.rundgang import PHP, OnlineRundgang, Rundgang
 from tests.test_rundgang_2 import Daten
 from tests.test_wege import Grund
@@ -158,7 +159,7 @@ class Zahl(Grund):
     def test_spezifikation_beim_lead_zaehlt_nicht(self):
         wartet = {"spezifikationen": [{"bogen_id": 1, "teil": "entwurf"}], "plaene": [], "eigene": []}
         self.assertEqual(workbench._projektweg_zahl(self.con, self.pid, wartet, []), 1)
-        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, spec_frei="lead")
+        gleich_schalter.setzen(self.con, self.pid, spec_frei='lead')
         self.assertEqual(workbench._projektweg_zahl(self.con, self.pid, wartet, []), 0)
 
     def test_startdaten_ohne_viele_abfragen(self):

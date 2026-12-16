@@ -9,7 +9,7 @@ class ThemaFreigabeSeite(Rundgang):
     def daten(self):                                                     # TL (Lead) legt schon das Gerüst an
         for k in ("CO", "CC1"):
             kern.agent_neu(self.con, self.pid, k)
-        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, co_entwickler="CO", thema_freigabe="co+lead")
+        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, co_entwickler="CO")
         self.tid = themen.neu(self.con, self.pid, "TL", "Anmeldung", pfleger="CC1")
         themen.pflegen(self.con, self.pid, "CC1", self.tid, "Wer die Online-Seite öffnet, meldet sich mit seinem Firmen-Konto an.")
         themen.ja_geben(self.con, self.pid, "CO", self.tid)                                     # Co hat Ja gesagt, der Lead noch nicht

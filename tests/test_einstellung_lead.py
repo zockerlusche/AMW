@@ -35,21 +35,21 @@ class EinstellungLead(unittest.TestCase):
                 self.con.execute("SELECT text, von FROM plan_ereignis WHERE art = 'einstellung_lead' ORDER BY id")]
 
     def test_lead_setzt_beide_mit_protokoll(self):
-        kern.projekt_einstellen(self.con, self.pid, "TL", thema_freigabe="co+lead", sicherung_ziel="https://github.com/k/r.git")
-        self.assertEqual(kern.projekt_wahl(self.con, self.pid, "thema_freigabe"), "co+lead")
+        kern.projekt_einstellen(self.con, self.pid, "TL", grobplan_freigabe="co+lead", sicherung_ziel="https://github.com/k/r.git")
+        self.assertEqual(kern.projekt_wahl(self.con, self.pid, "grobplan_freigabe"), "co+lead")
         self.assertEqual([(p["schluessel"], p["neu"], p["grund"], p["von"]) for p in self.protokoll()],
-                         [("thema_freigabe", "co+lead", "W2460/B2914", "TL"), ("sicherung_ziel", "https://github.com/k/r.git", "W2460/B2914", "TL")])
-        kern.projekt_einstellen(self.con, self.pid, "TL", thema_freigabe="co+lead")               # unverändert: kein Eintrag
-        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, thema_freigabe="mensch")      # der Mensch: wie bisher
+                         [("sicherung_ziel", "https://github.com/k/r.git", "W2460/B2914", "TL"), ("grobplan_freigabe", "co+lead", "W2460/B2914", "TL")])
+        kern.projekt_einstellen(self.con, self.pid, "TL", grobplan_freigabe="co+lead")            # unverändert: kein Eintrag
+        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, grobplan_freigabe="mensch")   # der Mensch: wie bisher
         self.assertEqual(len(self.protokoll()), 2)
-        self.assertEqual(kern.projekt_wahl(self.con, self.pid, "thema_freigabe"), "mensch")
+        self.assertEqual(kern.projekt_wahl(self.con, self.pid, "grobplan_freigabe"), "mensch")
 
     def test_coder_nicht_und_merge_blick_nur_mensch(self):
-        for k, v in (("thema_freigabe", "co+lead"), ("sicherung_ziel", "https://github.com/k/r.git")):
+        for k, v in (("grobplan_freigabe", "co+lead"), ("sicherung_ziel", "https://github.com/k/r.git")):
             with self.assertRaisesRegex(kern.AmwFehler, "nur Lead und Entwickler"):
                 kern.projekt_einstellen(self.con, self.pid, "CC1", **{k: v})
         neu = "an" if kern.projekt_wahl(self.con, self.pid, "merge_blick") != "an" else "aus"
-        with self.assertRaisesRegex(kern.AmwFehler, "stellt nur der Mensch"):
+        with self.assertRaisesRegex(kern.AmwFehler, "gleich für alle Projekte"):                # A3021: merge_blick gilt für alle gleich
             kern.projekt_einstellen(self.con, self.pid, "TL", merge_blick=neu)
         with self.assertRaisesRegex(kern.AmwFehler, "keine Zugangsdaten"):                        # G13 gilt auch für den Lead
             kern.projekt_einstellen(self.con, self.pid, "TL", sicherung_ziel="https://u:p@github.com/k/r.git")
@@ -62,17 +62,17 @@ class EinstellungLead(unittest.TestCase):
             return cli.main(["--projekt", "Produkt", "--von", von, "projekt", "einstellen", wert]), aus.getvalue()
 
     def test_befehlszeile(self):
-        rc, t = self.befehl("TL", "thema_freigabe=co+lead", sitzung=True)                         # der Lead aus seiner Sitzung
+        rc, t = self.befehl("TL", "grobplan_freigabe=co+lead", sitzung=True)                         # der Lead aus seiner Sitzung
         self.assertEqual(rc, 0, t)
         rc, t = self.befehl("TL", "sicherung_ziel=origin", sitzung=True)
         self.assertEqual((rc, t.strip()), (0, "sicherung_ziel = origin"))
-        rc, t = self.befehl("CC1", "thema_freigabe=mensch", sitzung=True)
+        rc, t = self.befehl("CC1", "grobplan_freigabe=mensch", sitzung=True)
         self.assertNotEqual(rc, 0)
         self.assertIn("nur der Lead oder der Mensch", t)
-        rc, t = self.befehl(kern.ENTWICKLER, "thema_freigabe=mensch", sitzung=True)               # nie --von Entwickler aus einer Sitzung
+        rc, t = self.befehl(kern.ENTWICKLER, "grobplan_freigabe=mensch", sitzung=True)               # nie --von Entwickler aus einer Sitzung
         self.assertNotEqual(rc, 0)
         self.assertIn("nicht aus einer Agenten-Sitzung", t)
-        rc, t = self.befehl(kern.ENTWICKLER, "thema_freigabe=mensch", sitzung=False)              # der Mensch im eigenen Terminal
+        rc, t = self.befehl(kern.ENTWICKLER, "grobplan_freigabe=mensch", sitzung=False)              # der Mensch im eigenen Terminal
         self.assertEqual(rc, 0, t)
 
 

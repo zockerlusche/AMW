@@ -54,11 +54,13 @@ class Vorschlag(Fall):
 
 
 class LiveWeg(Fall):
-    """TL #41210: Live-Weg = die beiden Schalter (Vorgabe wie heute) plus optional live_befehl, nur wenn ein Deploy erkennbar ist."""
+    """TL #41210: Live-Weg = optional live_befehl, nur wenn ein Deploy erkennbar ist. A3021: die beiden Schalter (wer liefert aus, wann
+    wird gepusht) sind für alle Projekte gleich – kein Vorschlag mehr."""
 
     def test_vorschlag_schalter_wie_heute_live_befehl_nur_wenn_erkennbar(self):
         v = zurueckrollen.gesundheit_vorschlag(self.bestand)
-        self.assertEqual((v["buendel_ausliefern"]["wert"], v["veroeffentlichen"]["wert"]), ("aus", "meilenstein"))
+        self.assertNotIn("buendel_ausliefern", v)
+        self.assertNotIn("veroeffentlichen", v)
         self.assertNotIn("live_befehl", v)
         schreiben(self.bestand, "deploy.py", "print('hoch')\n")
         self.assertEqual(zurueckrollen.gesundheit_vorschlag(self.bestand)["live_befehl"]["wert"], "python deploy.py")

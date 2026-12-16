@@ -46,17 +46,17 @@ class Grund(unittest.TestCase):
 
 class R1RechteEinstellungen(Grund):
     def test_kein_agent_und_kein_mensch_aus_einer_sitzung(self):
-        vorher = self.wahl("verteilen")
+        vorher = self.wahl("sprachpruefung")
         for von, sitzung in (("CC1", False), ("CO", False), (kern.ENTWICKLER, True)):
             with self.subTest(von=von, sitzung=sitzung):
-                rc, aus = self.cli("projekt", "einstellen", "verteilen=aus", "--von", von, sitzung=sitzung)
+                rc, aus = self.cli("projekt", "einstellen", "sprachpruefung=aus", "--von", von, sitzung=sitzung)
                 self.assertNotEqual(rc, 0, aus)
-                self.assertEqual(self.wahl("verteilen"), vorher)
+                self.assertEqual(self.wahl("sprachpruefung"), vorher)
 
     def test_der_mensch_im_eigenen_terminal(self):
-        rc, aus = self.cli("projekt", "einstellen", "verteilen=aus", "--von", kern.ENTWICKLER, sitzung=False)
+        rc, aus = self.cli("projekt", "einstellen", "sprachpruefung=aus", "--von", kern.ENTWICKLER, sitzung=False)
         self.assertEqual(rc, 0, aus)
-        self.assertEqual(self.wahl("verteilen"), "aus")
+        self.assertEqual(self.wahl("sprachpruefung"), "aus")
 
 
 class R2Agentenstart(Grund):
@@ -127,9 +127,10 @@ class R5Themen(Grund):
         self.assertEqual(self.status(), "frei")
 
     def test_co_und_lead_nur_gemeinsam_und_nur_wenn_eingestellt(self):
-        with self.assertRaises(kern.AmwFehler):                                # Vorgabe: der Mensch gibt frei
+        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, co_entwickler="")    # A3021: ohne Co gibt der Mensch frei
+        with self.assertRaises(kern.AmwFehler):
             themen.ja_geben(self.con, self.pid, "CO", self.tid)
-        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, thema_freigabe="co+lead")
+        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, co_entwickler="CO")  # mit Co: Co und Lead gemeinsam
         with self.assertRaises(kern.AmwFehler):                                # ein gewöhnlicher Agent gibt kein Ja
             themen.ja_geben(self.con, self.pid, "CC1", self.tid)
         themen.ja_geben(self.con, self.pid, "CO", self.tid)

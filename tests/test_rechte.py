@@ -80,15 +80,15 @@ class Einstellungen(Grund):
         self.assertFalse(rechte.lead_statt_mensch("TL", k, "auto", "auto"))
 
     def test_kern_wie_vorher(self):
-        """projekt_einstellen: Nur-Mensch-Einstellung – der Lead darf nicht, der Mensch darf; ein Bauer darf gar nichts."""
-        k = "merge_blick"
-        alt = kern.projekt_wahl(self.con, self.pid, k)
-        neu = next(w for w in kern.PROJEKT_WAHL[k] if w != alt)
-        with self.assertRaises(kern.AmwFehler) as f:
-            kern.projekt_einstellen(self.con, self.pid, "TL", **{k: neu})
-        self.assertIn("stellt nur der Mensch", str(f.exception))
-        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, **{k: neu})
-        self.assertEqual(kern.projekt_wahl(self.con, self.pid, k), neu)
+        """projekt_einstellen: die bisherigen Nur-Mensch-Einstellungen sind seit A3021 für alle Projekte gleich – auch der Mensch stellt
+        sie nicht mehr je Projekt; ein Bauer darf gar nichts, der Lead die Lead-oder-Mensch-Werte."""
+        for k in rechte.NUR_MENSCH_WAHL:
+            self.assertIn(k, kern.GLEICH_FUER_ALLE)
+            neu = next(w for w in kern.PROJEKT_WAHL[k] if w != kern.projekt_wahl(self.con, self.pid, k))
+            for von in ("TL", kern.ENTWICKLER):
+                with self.assertRaises(kern.AmwFehler) as f:
+                    kern.projekt_einstellen(self.con, self.pid, von, **{k: neu})
+                self.assertIn("gleich für alle Projekte", str(f.exception))
         with self.assertRaises(kern.AmwFehler):
             kern.projekt_einstellen(self.con, self.pid, "CC1", takt_min=5)
         kern.projekt_einstellen(self.con, self.pid, "TL", planer_tagesgrenze_usd="3")   # Lead oder Mensch: der Lead darf

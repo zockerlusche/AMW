@@ -29,7 +29,6 @@ class Freigabe(unittest.TestCase):
             self.pid = db.einfuegen(self.con, "projekt", name="Produkt", angelegt_utc=db.jetzt())
         for k, r in (("TL", "lead"), ("CO", None), ("CC1", None)):
             kern.agent_neu(self.con, self.pid, k, rolle=r)
-        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, co_entwickler="CO")
         self.tid = themen.neu(self.con, self.pid, "TL", "Anmeldung", pfleger="CC1")
         themen.pflegen(self.con, self.pid, "CC1", "Anmeldung", "Fassung eins.")
 
@@ -37,7 +36,8 @@ class Freigabe(unittest.TestCase):
         return themen.status(self.con, themen.finden(self.con, self.pid, self.tid))
 
     def co_lead(self):
-        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, thema_freigabe="co+lead")
+        """A3021: thema_freigabe ist eine Regel – mit Co-Entwickler geben Co und Lead frei, ohne der Mensch."""
+        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, co_entwickler="CO")
 
     def test_vorgabe_mensch(self):
         self.assertEqual(themen.freigabe_regel(self.con, self.pid), "mensch")

@@ -8,14 +8,16 @@ import json
 from unittest import mock
 
 from amw import cli, db, kern, planansicht, planung, themen, tore
+from tests import gleich_schalter
 from tests.test_planansicht import Grund
 
 
 class Basis(Grund):
     def setUp(self):
         super().setUp()
+        kern.projekt_einstellen(self.con, self.pid, "TL", co_entwickler="")   # A3021: ohne Co gibt der Mensch Themen frei (Regel)
         themen.pflegen(self.con, self.pid, "CC1", self.th, "Text.")
-        kern.projekt_einstellen(self.con, self.pid, "TL", versionen="aus")
+        gleich_schalter.setzen(self.con, self.pid, versionen='aus')
         tore.runde(self.con, self.pid)                       # erste Dienst-Runde: Stichtag für Abschlussberichte
 
     def tor(self, name):
@@ -49,6 +51,7 @@ class Ableitung(Basis):
         self.assertEqual((s["aktuell"], self.tor("grobplanung")["zu"]), ("feinplanung", True))
 
     def test_thema_ohne_meilenstein_haelt_die_grobplanung(self):
+        kern.projekt_einstellen(self.con, self.pid, "TL", co_entwickler="Co")   # A3021: wie vor dem Paket mit Co-Entwickler
         th2 = themen.neu(self.con, self.pid, "TL", "Online-Seite", pfleger="CC1")
         themen.pflegen(self.con, self.pid, "CC1", th2, "Text.")
         for t in (self.th, th2):
@@ -102,7 +105,7 @@ class Ableitung(Basis):
         self.assertEqual(f(), {"themen": 0, "meilensteine": 1})                     # m1 hat Pakete: der Plan wartet auf dich
         planansicht.freigeben(self.con, self.pid, kern.ENTWICKLER, self.m1, "plan")
         self.assertEqual(f(), {"themen": 0, "meilensteine": 0})
-        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, thema_freigabe="co+lead", grobplan_freigabe="co+lead", feinplan_freigabe="co+lead", abschluss_freigabe="co+lead")
+        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, co_entwickler="Co", grobplan_freigabe="co+lead", feinplan_freigabe="co+lead", abschluss_freigabe="co+lead")
         planansicht.zurueck(self.con, self.pid, kern.ENTWICKLER, self.m1, "plan", "Tests fehlen")
         self.assertEqual(f()["meilensteine"], 0)
 
@@ -121,7 +124,7 @@ class Ableitung(Basis):
             self.assertIn(teil, t)
 
     def test_co_und_lead_bestaetigen_den_bericht(self):
-        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, thema_freigabe="co+lead", grobplan_freigabe="co+lead", feinplan_freigabe="co+lead", abschluss_freigabe="co+lead")
+        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, co_entwickler="Co", grobplan_freigabe="co+lead", feinplan_freigabe="co+lead", abschluss_freigabe="co+lead")
         themen.ja_geben(self.con, self.pid, "TL", self.th)                       # A2351 (W2527): erst das Ja des Prüfers (Autor CC1 → Lead)
         self.bis_umsetzung()
         with db.schreiben(self.con):
@@ -167,7 +170,7 @@ class Altbestand(Grund):
     def test_vor_dem_stichtag_fertig_kein_bericht_und_kein_ja(self):
         """Vorab-Prüfung 1.164.0 (2): Meilensteine, die schon vor K7 fertig waren, bekommen keinen Bericht und halten das Tor nicht."""
         themen.pflegen(self.con, self.pid, "CC1", self.th, "Text.")
-        kern.projekt_einstellen(self.con, self.pid, "TL", versionen="aus")
+        gleich_schalter.setzen(self.con, self.pid, versionen='aus')
         with db.schreiben(self.con):
             self.con.execute("UPDATE aufgabe SET status = 'fertig', fertig_utc = '2026-01-01T00:00:00Z', beleg = 'abc1234' WHERE bogen_id = ?",
                              (self.m1,))

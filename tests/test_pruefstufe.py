@@ -9,6 +9,7 @@ import unittest
 from unittest import mock
 
 from amw import betrieb, db, kern, pruefstufe
+from tests import gleich_schalter
 
 
 class Einstufen(unittest.TestCase):
@@ -120,7 +121,7 @@ class MitRepo(unittest.TestCase):
         mittel = {"stufe": "mittel", "treffer": ["amw/workbench/skript/05-start.js"], "dateien": ["amw/workbench/skript/05-start.js"]}
         kern.agent_neu(self.con, self.pid, "CC2")
         self.assertEqual(pruefstufe.regel(self.con, self.pid, hoch, "CC1", "CC2"), "hoch")          # aus: nur anzeigen
-        kern.projekt_einstellen(self.con, self.pid, "TL", pruefstufen="an")
+        gleich_schalter.setzen(self.con, self.pid, pruefstufen='an')
         with self.assertRaises(kern.AmwFehler) as e:
             pruefstufe.regel(self.con, self.pid, hoch, "CC1", "CC2")
         self.assertIn("--pruefer TL", str(e.exception))

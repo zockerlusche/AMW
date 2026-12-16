@@ -38,12 +38,13 @@ class Basis(unittest.TestCase):
 class Vorgaben(unittest.TestCase):
     def test_vorgaben_nur_aus_kern(self):
         v = par.vorgaben_neu()
-        for k, wert in kern.NEUE_PROJEKTE.items():
+        for k, wert in json.loads(kern.neue_projekt_einstellungen()).items():   # A3021: nur noch Anlegewerte
             self.assertEqual(v[k], wert)
         for k in par.FREIGABEN:
             self.assertEqual(v[k], kern.PROJEKT_WAHL[k][0])
-        with mock.patch.dict(kern.NEUE_PROJEKTE, {"verteilen": "aus"}):     # nichts doppelt: folgt kern
-            self.assertEqual(par.vorgaben_neu()["verteilen"], "aus")
+        self.assertNotIn("thema_freigabe", par.FREIGABEN)                    # A3021: Regel statt Wahl
+        with mock.patch.object(kern, "neue_projekt_einstellungen", lambda: json.dumps({"takt_min": 7})):   # nichts doppelt: folgt kern
+            self.assertEqual(par.vorgaben_neu()["takt_min"], 7)
         self.assertIn("sicherung_ziel", par.NUR_MENSCH)
 
 

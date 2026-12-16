@@ -7,6 +7,7 @@ import unittest
 from unittest import mock
 
 from amw import betrieb, bruecke, db, kern, planung
+from tests import gleich_schalter
 
 
 class Kette(unittest.TestCase):
@@ -25,9 +26,11 @@ class Kette(unittest.TestCase):
         for k, r in (("TL", "lead"), ("CC1", None), ("CC2", None), ("CC3", None)):
             kern.agent_neu(self.con, self.pid, k, rolle=r)
         self.a = kern.aufgabe_neu(self.con, self.pid, "TL", "Feature bauen", agent="CC1", auftrag="bauen")
+        gleich_schalter.alt(self.con, self.pid, "buendel_ausliefern")   # A3021: Test des alten Wegs
 
     def an(self):
-        kern.projekt_einstellen(self.con, self.pid, "TL", abnahme_kette="an", merge_dienst="CC3")
+        gleich_schalter.setzen(self.con, self.pid, abnahme_kette='an')
+        kern.projekt_einstellen(self.con, self.pid, 'TL', merge_dienst='CC3')
 
     def gruen(self, sha="abc1234567", zweig="feat", ergebnis="gruen"):
         prid = betrieb.pruefbitte(self.con, self.pid, "CC1", "CC2", zweig, sha, aufgabe_id=self.a)
@@ -128,7 +131,7 @@ class Kette(unittest.TestCase):
             kern.projekt_einstellen(self.con, self.pid, "TL", merge_dienst="Niemand")
         with self.assertRaises(kern.AmwFehler):
             kern.projekt_einstellen(self.con, self.pid, "TL", abnahme_kette="vielleicht")
-        kern.projekt_einstellen(self.con, self.pid, "TL", abnahme_kette="an")
+        gleich_schalter.setzen(self.con, self.pid, abnahme_kette='an')
         self.assertFalse(betrieb.kette_an(self.con, self.pid))              # ohne Merge-Dienst bleibt sie aus
         self.an()
         self.assertTrue(betrieb.kette_an(self.con, self.pid))

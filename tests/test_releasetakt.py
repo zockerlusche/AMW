@@ -10,6 +10,7 @@ import unittest
 from unittest import mock
 
 from amw import betrieb, db, kern, releasetakt
+from tests import gleich_schalter
 
 
 class Takt(unittest.TestCase):
@@ -32,6 +33,7 @@ class Takt(unittest.TestCase):
         self.commit("a.txt", "start")
         with db.schreiben(self.con):
             self.con.execute("UPDATE projekt SET einstellungen = ? WHERE id = ?", (json.dumps({"ordner": self.repo}), self.pid))
+        gleich_schalter.alt(self.con, self.pid, "buendel_ausliefern")   # A3021: Test des alten Wegs
 
     def g(self, *args):
         return subprocess.run(["git", "-C", self.repo, "-c", "user.name=t", "-c", "user.email=t@t", *args], capture_output=True,
@@ -69,7 +71,7 @@ class Takt(unittest.TestCase):
         aid, sha = self.fertig_zum_ausliefern("eins")
         self.fertig_zum_ausliefern("ohne_lauf", mit_lauf=False)                 # ohne passenden Gesamtlauf nie bereit
         self.assertEqual(releasetakt.anstossen(self.con, self.pid), [])         # Vorgabe aus
-        kern.projekt_einstellen(self.con, self.pid, "TL", release_takt="sofort")
+        gleich_schalter.setzen(self.con, self.pid, release_takt='sofort')
         self.assertEqual(len(releasetakt.anstossen(self.con, self.pid)), 1)
         self.assertEqual(releasetakt.anstossen(self.con, self.pid), [])         # derselbe Stand nicht noch einmal
         self.assertIn(f"A{aid} z{aid}@{sha[:8]}", self.auftraege()[0])
@@ -86,7 +88,8 @@ class Takt(unittest.TestCase):
 
     def test_taeglich_ab_uhrzeit_einmal_am_tag(self):
         self.fertig_zum_ausliefern("eins")
-        kern.projekt_einstellen(self.con, self.pid, "TL", release_takt="taeglich", release_zeit="18:00")
+        gleich_schalter.setzen(self.con, self.pid, release_takt='taeglich')
+        kern.projekt_einstellen(self.con, self.pid, 'TL', release_zeit='18:00')
         tag = datetime.datetime(2026, 11, 14, 17, 59).astimezone()
         self.assertEqual(releasetakt.anstossen(self.con, self.pid, jetzt=tag), [])
         self.assertEqual(len(releasetakt.anstossen(self.con, self.pid, jetzt=tag.replace(hour=18, minute=1))), 1)
@@ -97,7 +100,7 @@ class Takt(unittest.TestCase):
             kern.projekt_einstellen(self.con, self.pid, "TL", release_zeit="25:00")
 
     def test_meilenstein_erst_wenn_alle_bereit(self):
-        kern.projekt_einstellen(self.con, self.pid, "TL", release_takt="meilenstein")
+        gleich_schalter.setzen(self.con, self.pid, release_takt='meilenstein')
         self.fertig_zum_ausliefern("eins")
         offen = kern.aufgabe_neu(self.con, self.pid, "TL", "noch offen", "CC1")
         with db.schreiben(self.con):

@@ -16,7 +16,7 @@ from tests.test_planer import ERGEBNIS
 class K6(test_planansicht.Grund):
     def setUp(self):
         super().setUp()
-        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, thema_freigabe="co+lead", grobplan_freigabe="co+lead", feinplan_freigabe="co+lead", abschluss_freigabe="co+lead")
+        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, grobplan_freigabe="co+lead", feinplan_freigabe="co+lead", abschluss_freigabe="co+lead")
 
     def test_ja_gilt_nur_zum_gesehenen_stand(self):
         planansicht.freigeben(self.con, self.pid, kern.ENTWICKLER, self.m1, "grob")
@@ -69,7 +69,7 @@ class K4(test_planer.Grund):
     def test_folgen_auch_bei_freigabe_durch_co_und_lead(self):
         """A2950: auch die Freigabe durch Co und Lead zieht die Folgen (themen.nach_freigabe) – erst mit dem zweiten Ja."""
         kern.agent_neu(self.con, self.pid, "Co")
-        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, co_entwickler="Co", thema_freigabe="co+lead", grobplan_freigabe="co+lead", feinplan_freigabe="co+lead", abschluss_freigabe="co+lead")
+        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, co_entwickler="Co", grobplan_freigabe="co+lead", feinplan_freigabe="co+lead", abschluss_freigabe="co+lead")
         with mock.patch.object(themen, "nach_freigabe") as folgen:
             themen.ja_geben(self.con, self.pid, "Co", f"TH{self.tid}")
             folgen.assert_not_called()

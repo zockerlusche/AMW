@@ -4,6 +4,7 @@ weist `aufgabe fertig` einen Agenten ab, solange der grüne Stand nicht auf main
 Paket („Lead liest, Merge-OK fehlt“) ist danach als „Lead liest“ markiert – sonst lehnte freigabe_merge das Merge-OK des Leads ab."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 from amw import betrieb, buendel_zusammensetzen as bz, db, kern, riskant
+from tests import gleich_schalter
 from tests import test_buendel_zusammensetzen as tbz
 
 T1 = tbz.T1
@@ -22,7 +23,7 @@ class Grund(tbz.Grund):
         return [p["id"] for p in bz.kandidaten(self.con, self.pid)]
 
     def schalter(self, wert):
-        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, buendel_ausliefern=wert)
+        gleich_schalter.setzen(self.con, self.pid, buendel_ausliefern=wert)
 
 
 class FertigImBuendel(Grund):

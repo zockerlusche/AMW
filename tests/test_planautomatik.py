@@ -8,6 +8,7 @@ import unittest
 from unittest import mock
 
 from amw import betrieb, db, kern, planautomatik
+from tests import gleich_schalter
 
 
 class Grund(unittest.TestCase):
@@ -243,11 +244,11 @@ class MeilensteinFertig(Grund):
         self.assertEqual(self.bstatus(offen), "geplant")
 
     def test_automatisch_und_versions_pflicht(self):
-        kern.projekt_einstellen(self.con, self.pid, "TL", meilenstein_fertig="automatisch", versionen="empfohlen")
+        gleich_schalter.setzen(self.con, self.pid, meilenstein_fertig='automatisch', versionen='empfohlen')
         bid = self.bogen("fertig", "fertig")
         self.assertEqual(planautomatik.meilenstein_projekt(self.con, self.pid), [(bid, "fertig")])
         self.assertEqual(self.bstatus(bid), "fertig")
-        kern.projekt_einstellen(self.con, self.pid, "TL", versionen="pflicht")
+        gleich_schalter.setzen(self.con, self.pid, versionen='pflicht')
         bid2 = self.bogen("fertig")
         self.assertEqual(planautomatik.meilenstein_projekt(self.con, self.pid), [(bid2, "vorschlag")])   # Version fehlt
         self.assertEqual(self.bstatus(bid2), "geplant")

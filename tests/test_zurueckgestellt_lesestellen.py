@@ -7,6 +7,7 @@ import contextlib
 import io
 
 from amw import cli, db, fuer_dich, kern, parken, planansicht, planautomatik, planung, projektzustand
+from tests import gleich_schalter
 from tests.test_leitstand_daten import Grund
 
 
@@ -79,7 +80,8 @@ class ZaehltNicht(Lage):
         aid = self.paket("fertig", bogen=bid)
         self.setzen(aid, status="fertig", begonnen_utc=db.jetzt(), fertig_utc=db.jetzt(), beleg="abc1234")
         self.zurueck(bid)
-        kern.projekt_einstellen(self.con, self.pid, "TL", plan_automatik="an", meilenstein_fertig="automatisch")
+        gleich_schalter.setzen(self.con, self.pid, meilenstein_fertig='automatisch')
+        kern.projekt_einstellen(self.con, self.pid, 'TL', plan_automatik='an')
         with contextlib.redirect_stdout(io.StringIO()):
             planautomatik.meilenstein_projekt(self.con, self.pid)
         self.assertEqual(planung.bogen_zeile(self.con, self.pid, bid)["status"], "zurueckgestellt")

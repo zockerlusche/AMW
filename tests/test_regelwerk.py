@@ -112,7 +112,7 @@ class Uebernahme(Grund):
         self.assertIn(f"Dein Rhythmus (KR{len(regelwerk.vorgabe()) + 1}): Rhythmus für einen Lead, der als Chat arbeitet.", chef)   # nach allen G (A2564)
         self.assertNotIn("Dein Rhythmus", maler)                                                    # nur der Chat-Lead
         for text in (chef, maler):
-            self.assertIn("Version: aktuell 0.1.0 · Schema MAJOR.MINOR.PATCH", text)
+            self.assertIn("Version: aktuell 0.1.0 · Stapeln, Nummerieren und Ausliefern macht die AMW", text)   # A3021: Bündeln ohne Agent für alle
 
 
 class Anlegen(unittest.TestCase):

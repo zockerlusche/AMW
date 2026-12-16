@@ -7,6 +7,7 @@ import json
 import unittest
 
 from amw import arbeiter, arbeitspaket, cli, db, kern, messung
+from tests import gleich_schalter
 from tests.test_planer import Grund
 
 
@@ -36,7 +37,7 @@ class Motor(Grund):
         self.lauf(a_sdk)
         self.assertEqual(self.notizen(a_cli), ["p cli Platz-Lauf s-cli"])
         self.assertEqual(self.notizen(a_sdk), ["p sdk Platz-Lauf s-sdk", "p sdk ohne Ergebnis-Ereignis"])
-        kern.projekt_einstellen(self.con, self.pid, "TL", p_motor="sdk")               # Projekt-Vorgabe gilt ohne eigenes Feld
+        gleich_schalter.sdk_python(self.con, self.pid)   # A3021: Vorgabe sdk gilt mit sdk_python (sonst cli)
         a_vorgabe = self.paket()
         self.lauf(a_vorgabe, 2.0, "s-v")
         self.assertEqual(self.notizen(a_vorgabe), ["p sdk Platz-Lauf s-v"])

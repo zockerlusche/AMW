@@ -196,11 +196,17 @@ SDK_BUDGET_USD = 25.0
 
 
 def motor(con, pid, felder):
-    """A2323: Motor eines p-Pakets – das eigene Feld, sonst die Projekt-Vorgabe p_motor (cli)."""
+    """A2323: Motor eines p-Pakets – das eigene Feld, sonst die Vorgabe p_motor (sdk, gleich für alle Projekte, A3021); ohne
+    eingestelltes sdk_python fällt die Vorgabe auf cli zurück (Lead F5744: eine Regel für alle statt eines AMW-Sonderwerts)."""
     if felder.get("motor") and "motor" not in felder.get("standard", ()):
         return felder["motor"]
     from . import kern
-    return kern.projekt_wahl(con, pid, "p_motor")
+    m = kern.projekt_wahl(con, pid, "p_motor")
+    if m == "sdk":
+        r = con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (pid,)).fetchone()
+        if not (json.loads((r[0] if r else None) or "{}")).get("sdk_python"):
+            return "cli"
+    return m
 
 
 def sdk_programm(con, pid):

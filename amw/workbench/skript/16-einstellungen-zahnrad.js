@@ -93,13 +93,12 @@ async function sichtEinstellungen() {
     ansehen: text(d.projekt.ansehen || ""),                                  /* A3012 (TH200 H6): Adresse oder Befehl*/
     dateien_online: el("select", {}, ["wunsch", "bilder", "alle"].map(w => el("option", { value: w }, t("e_dateien_" + w)))) };
   pf.dateien_online.value = d.projekt.dateien_online || "wunsch";
-  /* A2184 (D2099, W2498): spec_*, pruefstufen und release_takt/-zeit stehen nicht mehr hier (gespeicherte Werte bleiben); dazu, was das
-     Konzept vorsieht – Verteilen, Veröffentlichen, Bündel ohne Agent, die vier Freigaben, Sprachprüfung */
-  for (const [k, werte] of [["abnahme_kette", ["aus", "an"]], ["versionen", ["empfohlen", "pflicht", "aus"]],
-                            ["plan_automatik", ["an", "aus"]], ["neue_aufgaben", ["meilenstein", "eingang"]], ["meilenstein_fertig", ["vorschlag", "automatisch"]],
-                            ["merge_blick", ["server", "alle", "aus"]], ["merge_aussen_pruefung", ["an", "aus"]],
-                            ["verteilen", ["vorschlag", "an", "aus"]], ["veroeffentlichen", ["meilenstein", "sofort"]], ["buendel_ausliefern", ["aus", "an"]],
-                            ["thema_freigabe", ["mensch", "co+lead"]], ["grobplan_freigabe", ["mensch", "co+lead"]], ["feinplan_freigabe", ["mensch", "co+lead"]],
+  /* A2184 (D2099, W2498): spec_*, pruefstufen und release_takt/-zeit stehen nicht mehr hier; dazu, was das Konzept vorsieht – die drei
+     Freigaben, Sprachprüfung. A3021 (B3091): Schalter, die für alle Projekte gleich sind (kern.GLEICH_FUER_ALLE), haben kein Feld mehr –
+     Abnahme-Kette mit Merge-Dienst, Versionen, Meilenstein fertig, Merge-Blick, Prüfung nach außen, Verteilen, Veröffentlichen, Bündel
+     ausliefern, Themen-Freigabe (Regel: mit Co-Entwickler Co und Lead, sonst du) */
+  for (const [k, werte] of [["plan_automatik", ["an", "aus"]], ["neue_aufgaben", ["meilenstein", "eingang"]],
+                            ["grobplan_freigabe", ["mensch", "co+lead"]], ["feinplan_freigabe", ["mensch", "co+lead"]],
                             ["abschluss_freigabe", ["mensch", "co+lead"]], ["sprachpruefung", ["auto", "pyright", "aus"]]]) {
     pf[k] = el("select", {}, werte.map(w => el("option", { value: w }, t(`e_${k}_${w.replace("+", "")}`)))); pf[k].value = d.projekt[k] || werte[0]; }   /* Textschlüssel ohne „+“ */
   pf.info_ablage_h = zahl(d.projekt.info_ablage_h, 1, 168);
@@ -109,9 +108,6 @@ async function sichtEinstellungen() {
   for (const [k, lo, hi, s] of [["planer_tagesgrenze_usd", 0, 1000, 0.5], ["ausfall_min", 5, 1440],
                                 ["ruhe_min", 15, 1440], ["eskalation_min", 0, 1440], ["fragen_takt_h", 0, 24], ["fragen_frist_h", 1, 168], ["abnahme_frist_min", 1, 720]])
     pf[k] = zahl(d.projekt[k], lo, hi, s);                                                        /* A2184 */
-  /* A2184: Abnahme-Kette und Merge-Dienst sind alt – solange Bündel ohne Agent ausliefern an ist, gelten sie nicht und sind gesperrt */
-  const altGesperrt = d.projekt.buendel_ausliefern === "an";
-  const alt = k => [t("e_" + k), " ", el("span", { class: "e-alt", title: t("e_alt_h") }, t("e_alt"))];
   const EMPF_WERTE = ["haiku", "sonnet", "opus", "fable"].flatMap(m => ["low", "medium", "high", "xhigh", "max"].map(s => `${m}/${s}`));
   const empfWahl = {};
   const empfTabelle = el("table", { class: "empf-tabelle" }, el("tr", {}, el("th", {}, t("e_empf_art")), ["S", "M", "L", "XL"].map(g => el("th", {}, g))),
@@ -122,9 +118,6 @@ async function sichtEinstellungen() {
       (empfWahl[gr] ||= {})[g] = w; return el("td", { "data-k": g }, w); }))));                   /* A2306: Handy nennt die Größe */
   pf.version_frist_tage = zahl(d.projekt.version_frist_tage, 1, 365);
   pf.ende_frist_min = zahl(d.projekt.ende_frist_min, 1, 60);
-  pf.merge_dienst = el("select", {}, el("option", { value: "" }, t("e_merge_dienst_keiner")),
-    (d.agenten || []).map(a => el("option", { value: a.kennung }, a.kennung)));
-  pf.merge_dienst.value = d.projekt.merge_dienst || "";
   pf.schwere_befehle = el("textarea", { rows: 3, placeholder: t("e_schwer_ph") }, (d.projekt.schwere_befehle || []).map(x => `${x.name} = ${x.muster}`).join("\n"));
   const schwereBefehle = () => pf.schwere_befehle.value.split("\n").map(z => z.trim()).filter(Boolean).map(z => { const i = z.indexOf("=");
     return i < 0 ? { name: z, muster: "" } : { name: z.slice(0, i).trim(), muster: z.slice(i + 1).trim() }; });
@@ -172,15 +165,13 @@ async function sichtEinstellungen() {
   const projektWerte = () => ({ takt_min: wert(pf.takt_min), speicher_grenze_gb: wert(pf.speicher_grenze_gb),
       stillstand_min: wert(pf.stillstand_min), lauf_ohne_angabe_min: wert(pf.lauf_ohne_angabe_min),
       entwickler_name: pf.entwickler_name.value.trim(), ansehen: pf.ansehen.value.trim(), dateien_online: pf.dateien_online.value, farbe: pf.farbe.value,
-      info_ablage_h: wert(pf.info_ablage_h), limit_halt: wert(pf.limit_halt), abnahme_kette: pf.abnahme_kette.value, merge_dienst: pf.merge_dienst.value,
-      plan_automatik: pf.plan_automatik.value, neue_aufgaben: pf.neue_aufgaben.value, meilenstein_fertig: pf.meilenstein_fertig.value,
-      ...Object.fromEntries(["verteilen", "veroeffentlichen", "buendel_ausliefern", "thema_freigabe", "grobplan_freigabe", "feinplan_freigabe", "abschluss_freigabe",
-        "sprachpruefung"].map(k => [k, pf[k].value])),
+      info_ablage_h: wert(pf.info_ablage_h), limit_halt: wert(pf.limit_halt),
+      plan_automatik: pf.plan_automatik.value, neue_aufgaben: pf.neue_aufgaben.value,
+      ...Object.fromEntries(["grobplan_freigabe", "feinplan_freigabe", "abschluss_freigabe", "sprachpruefung"].map(k => [k, pf[k].value])),
       klick_nacht: pf.klick_nacht.value.trim(),
       ...Object.fromEntries(["planer_tagesgrenze_usd", "ausfall_min", "ruhe_min", "eskalation_min", "fragen_takt_h", "fragen_frist_h",
         "abnahme_frist_min"].map(k => [k, wert(pf[k])])),
-      versionen: pf.versionen.value, version_frist_tage: wert(pf.version_frist_tage),
-      merge_blick: pf.merge_blick.value, merge_aussen_pruefung: pf.merge_aussen_pruefung.value, ende_frist_min: wert(pf.ende_frist_min),
+      version_frist_tage: wert(pf.version_frist_tage), ende_frist_min: wert(pf.ende_frist_min),
       schwere_befehle: schwereBefehle(), ...ordnerWerte(),
       empfehlung: Object.fromEntries(Object.entries(empfWahl).map(([gr, z]) => [gr, Object.fromEntries(Object.entries(z).map(([g, w]) => [g, w.value]))])) });
   const nur = keys => () => { const w = projektWerte(); return Object.fromEntries(keys.filter(k => k in w).map(k => [k, w[k]])); };
@@ -197,33 +188,22 @@ async function sichtEinstellungen() {
      [t("e_plan_automatik"), el("div", {}, pf.plan_automatik, " ", hilfeKnopf("planung")), t("e_plan_automatik_h")],
      [t("e_neue_aufgaben"), el("div", {}, pf.neue_aufgaben, " ", hilfeKnopf("planung")), t("e_neue_aufgaben_h")],
      [t("e_schwer"), el("div", {}, pf.schwere_befehle, hilfeKnopf("schwere-laeufe")), t("e_schwer_h")],
-     [t("e_verteilen"), pf.verteilen, t("e_verteilen_h")],
      [t("e_ausfall"), pf.ausfall_min, t("e_ausfall_h")], [t("e_ruhe"), pf.ruhe_min, t("e_ruhe_h")],
      [t("e_eskalation"), pf.eskalation_min, t("e_eskalation_h")],
      [t("e_fragen_takt"), pf.fragen_takt_h, t("e_fragen_takt_h")], [t("e_fragen_frist"), pf.fragen_frist_h, t("e_fragen_frist_h")],
      ...(API || !d.mcp ? [] : [[t("e_mcp"), mcpFeld(d.mcp), t("e_mcp_h")]])],
     "projekt", nur(["ordner", "platz_wurzel", "entwickler_name", "ansehen", "farbe", "dateien_online", "takt_min", "speicher_grenze_gb", "stillstand_min", "lauf_ohne_angabe_min",
-                    "ende_frist_min", "info_ablage_h", "plan_automatik", "neue_aufgaben", "schwere_befehle", "verteilen", "ausfall_min", "ruhe_min",
+                    "ende_frist_min", "info_ablage_h", "plan_automatik", "neue_aufgaben", "schwere_befehle", "ausfall_min", "ruhe_min",
                     "eskalation_min", "fragen_takt_h", "fragen_frist_h"]));
   const freigabenKarte = block([t("eg_freigaben"), " ", wirkt("projekt")], null,
-    [[t("e_thema_freigabe"), pf.thema_freigabe, t("e_thema_freigabe_h")], [t("e_grobplan_freigabe"), pf.grobplan_freigabe, t("e_grobplan_freigabe_h")],
-     [t("e_feinplan_freigabe"), pf.feinplan_freigabe, t("e_feinplan_freigabe_h")], [t("e_abschluss_freigabe"), pf.abschluss_freigabe, t("e_abschluss_freigabe_h")],
-     [t("e_meilenstein_fertig"), el("div", {}, pf.meilenstein_fertig, " ", hilfeKnopf("planung")), t("e_meilenstein_fertig_h")],
-     [alt("abnahme_kette"), pf.abnahme_kette, altGesperrt ? t("e_alt_gesperrt") : t("e_abnahme_kette_h")],
-     [alt("merge_dienst"), pf.merge_dienst, altGesperrt ? t("e_alt_gesperrt") : t("e_merge_dienst_h")],
-     [t("e_merge_blick"), el("div", {}, pf.merge_blick, " ", hilfeKnopf("p-pakete")), t("e_merge_blick_h")],
-     [t("e_merge_aussen_pruefung"), el("div", {}, pf.merge_aussen_pruefung, " ", hilfeKnopf("p-pakete")), t("e_merge_aussen_pruefung_h")]],
-    "projekt", nur(["thema_freigabe", "grobplan_freigabe", "feinplan_freigabe", "abschluss_freigabe", "meilenstein_fertig", "merge_blick", "merge_aussen_pruefung",
-                    ...(altGesperrt ? [] : ["abnahme_kette", "merge_dienst"])]));
-  if (altGesperrt) { pf.abnahme_kette.disabled = true; pf.merge_dienst.disabled = true; }
+    [[t("e_grobplan_freigabe"), pf.grobplan_freigabe, t("e_grobplan_freigabe_h")],
+     [t("e_feinplan_freigabe"), pf.feinplan_freigabe, t("e_feinplan_freigabe_h")], [t("e_abschluss_freigabe"), pf.abschluss_freigabe, t("e_abschluss_freigabe_h")]],
+    "projekt", nur(["grobplan_freigabe", "feinplan_freigabe", "abschluss_freigabe"]));
   const auslieferungKarte = block([t("eg_auslieferung"), " ", wirkt("projekt")], null,
-    [[t("e_buendel_ausliefern"), pf.buendel_ausliefern, t("e_buendel_ausliefern_h")],
-     [t("e_volltest_nacht"), pf.klick_nacht, t("e_volltest_nacht_h")],
-     [t("e_veroeffentlichen"), pf.veroeffentlichen, t("e_veroeffentlichen_h")],
-     [t("e_versionen"), el("div", {}, pf.versionen, " ", hilfeKnopf("versionen")), t("e_versionen_h")],
+    [[t("e_volltest_nacht"), pf.klick_nacht, t("e_volltest_nacht_h")],
      mitMeta("projekt", "version_frist_tage", t("e_version_frist"), pf.version_frist_tage, t("e_version_frist_h")),
      [t("e_abnahme_frist"), pf.abnahme_frist_min, t("e_abnahme_frist_h")], [t("e_sprachpruefung"), pf.sprachpruefung, t("e_sprachpruefung_h")]],
-    "projekt", nur(["buendel_ausliefern", "klick_nacht", "veroeffentlichen", "versionen", "version_frist_tage", "abnahme_frist_min", "sprachpruefung"]));
+    "projekt", nur(["klick_nacht", "version_frist_tage", "abnahme_frist_min", "sprachpruefung"]));
   const modelleKarte = block([t("eg_modelle"), " ", wirkt("projekt")], null,
     [[t("e_empfehlung"), el("div", { style: "overflow-x:auto" }, empfTabelle, hilfeKnopf("agenten")), t("e_empfehlung_h")],
      [t("e_planer_grenze"), pf.planer_tagesgrenze_usd, t("e_planer_grenze_h")],

@@ -131,7 +131,7 @@ class NeuerBeschluss(Grund):                                                    
 class Rechte(Grund):                                                                 # Regel 4
     def co_lead(self):
         kern.agent_neu(self.con, self.pid, "CO")
-        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, co_entwickler="CO", thema_freigabe="co+lead")
+        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, co_entwickler="CO")
 
     def test_niemand_bekommt_ein_neues_recht(self):
         kern.agent_neu(self.con, self.pid, "CC2")

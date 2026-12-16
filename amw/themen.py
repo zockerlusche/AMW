@@ -439,7 +439,10 @@ def regel_aus(einstellungen, stufe="thema"):
     """A2351 (Lead #37756): freigabe_regel aus dem schon gelesenen projekt.einstellungen – ohne eigene Abfrage (/api/leitstand)."""
     import json
     k = FREIGABE_EINSTELLUNG[stufe]
-    v = json.loads(einstellungen or "{}").get(k)
+    e = json.loads(einstellungen or "{}")
+    if k == "thema_freigabe":                                  # A3021: Regel wie kern.projekt_wahl – mit Co-Entwickler co+lead, sonst der Mensch
+        return "co+lead" if str(e.get("co_entwickler") or "").strip() else "mensch"
+    v = e.get(k)
     return v if v in kern.PROJEKT_WAHL[k] else kern.PROJEKT_WAHL[k][0]
 
 

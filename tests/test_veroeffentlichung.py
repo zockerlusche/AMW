@@ -11,6 +11,7 @@ from typing import Any
 from unittest import mock
 
 from amw import aktionen, auslieferung, cli, db, kern, planung, veroeffentlichung, workbench
+from tests import gleich_schalter
 from tests import test_auslieferung as ta
 
 
@@ -23,9 +24,10 @@ class Ebenen(unittest.TestCase):
 
     def setUp(self):
         self.setUp_kette()
-        kern.projekt_einstellen(self.con, self.pid, "TL", veroeffentlichen="meilenstein")      # die Vorgabe
+        gleich_schalter.setzen(self.con, self.pid, veroeffentlichen='meilenstein')   # die Vorgabe
         kern.projekt_ordner_setzen(self.con, self.pid, self.repo)
         kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, platz_wurzel=self.repo.rstrip("\\/") + "-Arbeit")   # A2887: Arbeitsordner (A2851)
+        gleich_schalter.alt(self.con, self.pid, "buendel_ausliefern")   # A3021: Test des alten Wegs
 
     def fern(self, ref):
         r = __import__("subprocess").run(["git", "rev-parse", "-q", "--verify", ref], cwd=self.ursprung, capture_output=True, text=True)
@@ -131,7 +133,7 @@ class Ebenen(unittest.TestCase):
         self.assertEqual(veroeffentlichung.modus(self.con, self.pid), "meilenstein")
 
     def test_sofort_wie_frueher_und_keine_abnahme_noetig(self):
-        kern.projekt_einstellen(self.con, self.pid, "TL", veroeffentlichen="sofort")
+        gleich_schalter.setzen(self.con, self.pid, veroeffentlichen='sofort')
         self.gruen()
         self.gesamtlauf()
         self.kette().ausliefern("neu")

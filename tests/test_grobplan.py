@@ -147,6 +147,7 @@ class Tore(Grund):
 
 class Abschliessen(Grund):
     def test_erst_wenn_alle_themen_frei(self):
+        kern.projekt_einstellen(self.con, self.pid, "TL", co_entwickler="")     # A3021: ohne Co gibt der Mensch frei
         themen.freigeben(self.con, self.pid, kern.ENTWICKLER, self.t1)
         with self.assertRaisesRegex(kern.AmwFehler, "Erst alle Themen freigeben: 1 von 2"):
             grobplan.abschliessen(self.con, self.pid, kern.ENTWICKLER)
@@ -164,7 +165,6 @@ class Abschliessen(Grund):
 
     def test_co_und_lead_je_ein_ja(self):
         self.frei()
-        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, thema_freigabe="co+lead")
         with self.assertRaisesRegex(kern.AmwFehler, "Co-Entwickler und der Lead"):
             grobplan.abschliessen(self.con, self.pid, "CC1")
         self.assertEqual(grobplan.abschliessen(self.con, self.pid, "Co"), {"abgeschlossen": False, "ja_fehlt": ["Lead"]})
@@ -482,6 +482,7 @@ class NeueFassungWartet(Grund):
 
     def setUp(self):
         super().setUp()
+        kern.projekt_einstellen(self.con, self.pid, "TL", co_entwickler="")   # A3021: ohne Co gibt der Mensch Themen frei
         self.frei()
         themen.pflegen(self.con, self.pid, "CC1", self.t1, "Neue Fassung: Anmeldung auch mit Passkey.")   # wartet auf das Ja
         self.assertNotEqual(themen.status(self.con, self.con.execute("SELECT * FROM thema WHERE id = ?", (self.t1,)).fetchone())["status"],

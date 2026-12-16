@@ -233,8 +233,8 @@ PROJEKT_TEXTE = {"entwickler_name": 30,       # Text-Einstellungen: Schlüssel �
 # dateien_online: welche Dateien von Dokumenten von selbst „auch online“ stehen (wunsch = nur auf Wunsch, wie bis 1.10.0)
 PROJEKT_WAHL = {"dateien_online": ("wunsch", "bilder", "alle"),
                 "release_modus": ("datei", "tag"),                      # A1923: Version in version_datei oder aus dem Tag
-                "buendel_ausliefern": ("aus", "an"),                    # A2123: Bündel ohne Agent bis „bereit“ oder bis live (nur der Mensch)
-                "thema_freigabe": ("mensch", "co+lead"),                # A1937 (B2913): Co und Lead geben Themen gemeinsam frei
+                "buendel_ausliefern": ("an", "aus"),                    # A2123: Bündel ohne Agent bis „bereit“ oder bis live; A3021: an für alle
+                "thema_freigabe": ("mensch", "co+lead"),                # A1937 (B2913); A3021: Regel statt Wahl – projekt_wahl, freigabe_thema
                 # A2032 (TH164 „Freigaben“): wer Grobplan, Feinplan und Abschluss je Meilenstein freigibt – Vorgabe der Mensch
                 "grobplan_freigabe": ("mensch", "co+lead"),
                 "feinplan_freigabe": ("mensch", "co+lead"),
@@ -267,12 +267,12 @@ PROJEKT_WAHL = {"dateien_online": ("wunsch", "bilder", "alle"),
                 "neue_aufgaben": ("meilenstein", "eingang"),
                 # Meilenstein fertig (A1742): sind alle Aufgaben fertig, schlägt die AMW dem Lead das Abschließen vor (vorschlag)
                 # oder schließt selbst ab (automatisch) – die Versions-Pflicht gilt in beiden Fällen. Neue Projekte: automatisch (A2152).
-                "meilenstein_fertig": ("vorschlag", "automatisch"),
+                "meilenstein_fertig": ("automatisch", "vorschlag"),
                 # farbe: Streifen über dem Kopf und Marke in der Projekt-Auswahl (Farbtöne setzt die Oberfläche)
                 "farbe": ("bernstein", "gruen", "blau", "violett", "tuerkis", "rot", "grau"),
                 # Versionen (Grund-Regelwerk G-2): pflicht = Plan-Check meldet Fehler ohne Version, Meilenstein schließt nur mit
                 # Version nach seiner letzten fertigen Aufgabe; empfohlen = nur Hinweise; aus = nichts. Neue Projekte: pflicht.
-                "versionen": ("empfohlen", "pflicht", "aus"),
+                "versionen": ("pflicht", "empfohlen", "aus"),
                 # Merge-Freigabe der p-Pakete (A1858, Marcel W2382/B2900) – nur der Mensch stellt sie: merge_blick = wann der Prüfer
                 # vor der Freigabe in den Diff sieht (server = nur bei Online-Server-Code web/*.php); merge_aussen_pruefung = ob
                 # Adressen nach außen / gefährliche Aufrufe das Paket anhalten (Befund C/aussen) oder nur als Hinweis gelten.
@@ -284,27 +284,29 @@ PROJEKT_WAHL = {"dateien_online": ("wunsch", "bilder", "alle"),
                 "themen_gegenlesen": ("opus", "haiku", "sonnet", "aus"),     # A1930: Vorgabe opus/high (TH159)
                 # Verteilen an interaktive Agenten (A1927, TH157): vorschlag = der Lead bekommt die Zuteilung als Frage (Vorgabe);
                 # an = die AMW teilt einem freien Agenten das nächste passende startklare Paket selbst zu; aus = nie. Neue Projekte: an.
-                "verteilen": ("vorschlag", "an", "aus"),
+                "verteilen": ("an", "vorschlag", "aus"),
                 # Releases in drei Ebenen (A1928, TH158): meilenstein = release ausliefern ist lokal live (ohne Push und GitHub-
                 # Release); veröffentlicht wird nach der Abnahme des Meilensteins durch den Menschen; sofort = wie früher.
                 "veroeffentlichen": ("meilenstein", "sofort"),
                 # A2323 (D2386, TH159 F6 Motor 3): womit p-Pakete ohne eigenen Motor arbeiten – cli = claude -p (Vorgabe),
                 # sdk = Claude Agent SDK über amw-sdk-arbeiter.py mit dem Python aus sdk_python. Lead oder Mensch.
-                "p_motor": ("cli", "sdk"),
+                "p_motor": ("sdk", "cli"),
                 # A2338 (TH177 F6, D2429): Nummern A/TH/F/B/D – intern = die interne Nummer (bestehende Projekte, auch AMW);
                 # je_projekt = jedes Projekt zählt ab 1 (Reihenfolge der id im Projekt). Nur beim Anlegen gesetzt (seit A2350 in NEUE_PROJEKTE).
                 "nummern": ("intern", "je_projekt")}
-# A2152 (M14 D1974, TH155/TH164): neue Projekte – alle Anlegewege – schließen Meilensteine ohne Urteil selbst und verteilen selbst;
-# bestehende Projekte ohne Eintrag behalten die Vorgabe oben (erster Wert). A2319 (D2099): dazu takt_min 0 (aus),
-# versionen pflicht (thema_pflicht fiel mit A2930 weg). Einzige Quelle – auch der Projekt-Assistent (TH177) liest nur diese Konstante.
-NEUE_PROJEKTE = {"takt_min": 0, "versionen": "pflicht", "verteilen": "an",
-                 "meilenstein_fertig": "automatisch",
-                 "nummern": "je_projekt"}   # A2350 (Lead F5423 A): erst mit der Anzeige in der Workbench – Eingabe, Ausgabe, Anzeige gleich
+# A3021 (B3091, Marcel W2720, Lead F5744 A): Funktions-Schalter, die in allen Projekten gleich sind – die eine Vorgabe ist der erste Wert
+# oben (so, wie AMW am 15.12. lief); je Projekt nicht mehr einstellbar (projekt_einstellen lehnt einen anderen Wert ab), alte
+# Projektwerte entfernt migration_47. thema_freigabe ist eine Regel: co+lead, wenn das Projekt einen Co-Entwickler hat, sonst der Mensch.
+# Echte Projektwerte bleiben je Projekt: ordner, platz_wurzel, schalter (Betriebszustand), plaetze (Kapazität), takt_min (Zeitwert),
+# Fristen und Grenzen, co_entwickler, sdk_python, merge_dienst, farbe, sprache.
+GLEICH_FUER_ALLE = ("abnahme_kette", "buendel_ausliefern", "verteilen", "meilenstein_fertig", "versionen", "veroeffentlichen",
+                    "merge_blick", "merge_aussen_pruefung", "pruefstufen", "release_takt", "spec_frei", "p_motor", "thema_freigabe")
 
 
 def neue_projekt_einstellungen():
-    """Einstellungen (JSON) für ein neu angelegtes Projekt."""
-    return json.dumps(NEUE_PROJEKTE)
+    """Einstellungen (JSON) für ein neu angelegtes Projekt – nur echte Projektwerte, die beim Anlegen feststehen: nummern je_projekt
+    (A2338/A2350, bestehende Projekte behalten „intern“) und takt_min 0 (A2319). Schalter haben keine eigenen Vorgaben (A3021)."""
+    return json.dumps({"nummern": "je_projekt", "takt_min": 0})
 
 
 # NUR_MENSCH_WAHL, LEAD_ODER_MENSCH_WAHL, LEAD_GRUND: rechte.py (A2300)
@@ -341,6 +343,8 @@ def versions_stand(con, pid):
 
 
 def projekt_wahl(con, pid, schluessel):
+    if schluessel == "thema_freigabe":                   # A3021 (Lead F5744): eine Regel für alle – ohne Co bliebe ein Thema hängen
+        return "co+lead" if co_entwickler(con, pid) else "mensch"
     r = con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (pid,)).fetchone()
     v = json.loads(r[0] or "{}").get(schluessel) if r else None
     return v if v in PROJEKT_WAHL[schluessel] else PROJEKT_WAHL[schluessel][0]
@@ -481,6 +485,11 @@ def projekt_einstellen(con, pid, von, **werte):
                 continue
             if k == "nummern" and v != e.get("nummern", PROJEKT_WAHL["nummern"][0]):   # A2338: sonst verschieben sich alle Nummern
                 raise AmwFehler("nummern: legt die AMW beim Anlegen eines Projekts fest – bestehende Projekte behalten ihre Nummern")
+            if k in GLEICH_FUER_ALLE:                     # A3021: gleich für alle Projekte – derselbe Wert (z. B. vom Speichern) ändert nichts
+                soll = projekt_wahl(con, pid, k) if k == "thema_freigabe" else PROJEKT_WAHL[k][0]   # die eine Vorgabe bzw. die Regel
+                if v != soll:
+                    raise AmwFehler(f"{k}: gleich für alle Projekte ({soll}) – je Projekt nicht mehr einstellbar")
+                continue
             if k in PROJEKT_WAHL:
                 if k in NUR_MENSCH_WAHL and (f := rechte.nur_mensch_wahl(von, k, v, projekt_wahl(con, pid, k))):
                     raise AmwFehler(f)

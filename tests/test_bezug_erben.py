@@ -159,7 +159,7 @@ class Weg(Basis):
         self.assertFalse(hasattr(themen, "ohne_thema_vermerken"))
         self.assertFalse(hasattr(themen, "ohne_thema_grund"))
         self.assertNotIn("thema_pflicht", kern.PROJEKT_WAHL)
-        self.assertNotIn("thema_pflicht", kern.NEUE_PROJEKTE)
+        self.assertNotIn("thema_pflicht", kern.neue_projekt_einstellungen())
 
     def test_lueckenmeldung_nennt_das_auffang_thema(self):
         kern.aufgabe_neu(self.con, self.pid, "TL", "Paket ohne Thema", "CC1")

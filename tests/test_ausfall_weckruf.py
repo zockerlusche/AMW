@@ -11,6 +11,7 @@ import time
 import unittest
 
 from amw import db, dienst, kern, pause, verteilen
+from tests import gleich_schalter
 from tests import test_dienst as td
 
 
@@ -33,7 +34,7 @@ class Still(unittest.TestCase):
 
     def vorbereiten(self, wer="CC1", verteilen="an"):
         self.t0 = time.time()
-        kern.projekt_einstellen(self.con, self.pid, "TL", verteilen=verteilen)
+        gleich_schalter.setzen(self.con, self.pid, verteilen=verteilen)
         self.anmelden(wer)
         self.aid = kern.aufgabe_neu(self.con, self.pid, "TL", "Speichern bauen", wer)
         kern.aufgabe_status(self.con, self.pid, wer, self.aid, "start")

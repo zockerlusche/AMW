@@ -51,7 +51,7 @@ class Einwaende(Basis):
 
     def test_ja_von_co_und_lead_abgewiesen(self):
         kern.agent_neu(self.con, self.pid, "CO")
-        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, co_entwickler="CO", thema_freigabe="co+lead")
+        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, co_entwickler="CO")
         self.eingereicht()
         for von in ("TL", "CO"):
             with self.subTest(von=von), self.assertRaises(kern.AmwFehler) as f:
@@ -120,7 +120,7 @@ class Einwaende(Basis):
 
     def test_f4c_nach_zwei_runden_entscheidet_der_mensch_und_f4e_freigabe_schliesst(self):
         kern.agent_neu(self.con, self.pid, "CO")
-        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, co_entwickler="CO", thema_freigabe="co+lead")
+        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, co_entwickler="CO")
         self.eingereicht()
         self.assertEqual(self.st()["status"], "arbeit")                                       # erste Runde: der Pfleger ist dran
         nr2 = themen.pflegen(self.con, self.pid, "CC1", self.tid, "F2")

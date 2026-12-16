@@ -10,6 +10,7 @@ from unittest import mock
 
 from amw import auslieferung, betrieb, buendel, cli, kern, veroeffentlichung
 from amw.auslieferung import _laufen
+from tests import gleich_schalter
 from tests.test_buendel import Basis
 from tests.test_mergeliste import g, schreiben
 
@@ -36,6 +37,7 @@ class Projekt(Basis):
         rc, self.lid = buendel.lauf_und_meldung(self.con, self.pid, "buendel-1.4.3", warte=lambda s: None)
         self.assertEqual(rc, 0)
         betrieb.freigabe_merge(self.con, self.pid, "TL", self.a, "buendel-1.4.3")
+        gleich_schalter.alt(self.con, self.pid, "buendel_ausliefern")   # A3021: Test des alten Wegs
 
     def extern(self, befehl, ordner):
         self.befehle.append(befehl)
@@ -64,7 +66,7 @@ class Projekt(Basis):
         self.assertEqual(self.con.execute("SELECT status FROM aufgabe WHERE id = ?", (self.a,)).fetchone()[0], "fertig")
 
     def test_sofort_push_und_release_notiz(self):
-        kern.projekt_einstellen(self.con, self.pid, "TL", veroeffentlichen="sofort")
+        gleich_schalter.setzen(self.con, self.pid, veroeffentlichen='sofort')
         sha = self.kette().ausliefern("buendel-1.4.3", gesamtlauf=self.lid)["sha"]
         self.assertEqual(self.fern_tags(), ["v1.4.2", "v1.4.3"])
         self.assertEqual(g(self.fern, "rev-parse", "main"), sha)
@@ -100,7 +102,7 @@ class Projekt(Basis):
         self.assertTrue(any(s.startswith("Sicherung") for s in k.erledigt), k.erledigt)
 
     def test_notizen_aus_dem_changelog_des_projekts(self):
-        kern.projekt_einstellen(self.con, self.pid, "TL", veroeffentlichen="sofort")
+        gleich_schalter.setzen(self.con, self.pid, veroeffentlichen='sofort')
         self.kette().ausliefern("buendel-1.4.3", gesamtlauf=self.lid)
         neu, text = veroeffentlichung.notizen(self.repo, ["1.4.3"], changelog="CHANGELOG.md")
         self.assertEqual(neu, "1.4.3")
