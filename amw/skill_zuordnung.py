@@ -20,6 +20,7 @@ from .empfehlung import ARTEN
 
 KATEGORIEN = ("taetigkeit", "rolle")
 SCHLUESSEL = "skill_zuordnung"
+SEIT = "skill_zuordnung_seit"                # A3094: {kategorie: {wert: Zeit der Zuordnung}} – Einführung für die Messung (E5)
 
 
 def _einstellungen(con, projekt):
@@ -78,8 +79,22 @@ def festlegen(con, projekt, kategorie, wert, skill):
             _passt(con, projekt, e, s)
             z[kategorie][wert] = s["id"]
         e[SCHLUESSEL] = z
+        seit_ = {k: dict(v) for k, v in (e.get(SEIT) or {}).items()}
+        if skill is None:
+            seit_.get(kategorie, {}).pop(wert, None)
+        else:
+            seit_.setdefault(kategorie, {})[wert] = db.jetzt()
+        e[SEIT] = seit_
         con.execute("UPDATE projekt SET einstellungen = ?, geaendert_utc = ? WHERE id = ?",
                     (json.dumps(e, ensure_ascii=False), db.jetzt(), int(projekt)))
+
+
+def seit(con, projekt, kategorie, wert):
+    """Zeit (UTC) der Zuordnung des Werts zum festgelegten Skill – None ohne Zuordnung oder ohne gespeicherte Zeit."""
+    wert = _kategorie(kategorie, wert)
+    if wert not in zuordnung(con, projekt)[kategorie]:
+        return None
+    return ((_einstellungen(con, projekt).get(SEIT) or {}).get(kategorie) or {}).get(wert)
 
 
 def nachschlagen(con, projekt, kategorie, wert):

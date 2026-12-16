@@ -60,6 +60,16 @@ class Nachschlagen(Grund):
         self.assertIsNone(sz.skill_fuer(self.con, self.pid, "oberflaeche"))     # andere Paketart: keiner
         self.assertIsNone(sz.skill_fuer(self.con, self.pid2, "konzept"))   # anderes Projekt: keiner
 
+    def test_zeit_der_zuordnung_wird_gemerkt(self):
+        """A3094: festlegen speichert die Zeit; aufheben löscht sie; die Schnittstelle von nachschlagen bleibt."""
+        _skill(self.con, "tests-zuerst", taetigkeit=("konzept",))
+        self.assertIsNone(sz.seit(self.con, self.pid, "taetigkeit", "konzept"))
+        sz.festlegen(self.con, self.pid, "taetigkeit", "konzept", "tests-zuerst")
+        self.assertTrue(sz.seit(self.con, self.pid, "taetigkeit", "konzept"))
+        self.assertEqual(_da(sz.nachschlagen(self.con, self.pid, "taetigkeit", "konzept"))["name"], "tests-zuerst")
+        sz.festlegen(self.con, self.pid, "taetigkeit", "konzept", None)
+        self.assertIsNone(sz.seit(self.con, self.pid, "taetigkeit", "konzept"))
+
     def test_je_projekt_eigene_zuordnung(self):
         _skill(self.con, "a")
         _skill(self.con, "b")

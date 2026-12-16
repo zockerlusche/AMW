@@ -147,6 +147,27 @@ class VorherNachher(Grund):
         x = sm.auswertung(self.con, self.pid)[0]
         self.assertEqual((x["einfuehrung_utc"], x["vorher"]["n"], x["nachher"]["n"]), (EIN, 3, 2))
 
+    def test_einfuehrung_ab_zuordnung_zur_paketart(self):
+        """A3094: Skill früh angelegt, später der Paketart zugeordnet → Pakete dazwischen zählen als vorher."""
+        from amw import skill_zuordnung as sz
+        self.beispiel()
+        self.skill(seit="2026-01-01T00:00:00Z")
+        sid = self.con.execute("SELECT id FROM skill").fetchone()[0]
+        sz.festlegen(self.con, self.pid, "taetigkeit", "oberflaeche", sid)
+        with db.schreiben(self.con):                      # Zeit der Zuordnung festnageln
+            e = json.loads(self.con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (self.pid,)).fetchone()[0])
+            e["skill_zuordnung_seit"]["taetigkeit"]["oberflaeche"] = EIN
+            self.con.execute("UPDATE projekt SET einstellungen = ? WHERE id = ?", (json.dumps(e), self.pid))
+        x = sm.auswertung(self.con, self.pid)[0]
+        self.assertEqual(x["einfuehrung_utc"], EIN)
+        self.assertEqual((x["vorher"]["n"], x["nachher"]["n"]), (3, 2))
+
+    def test_fenster_paket_wird_gezaehlt(self):
+        a = self.paket("2026-05-01T00:00:00Z")
+        with db.schreiben(self.con):
+            self.con.execute("UPDATE paket SET art = 'agent' WHERE aufgabe_id = ?", (a,))
+        self.assertEqual([z["aufgabe"] for z in sm.paket_zeilen(self.con, self.pid)], [a])
+
     def test_liest_nur_schreibt_nichts(self):
         self.beispiel()
         self.skill()

@@ -1,21 +1,22 @@
 """Messung nach E5 (A2876): Vorher/Nachher je Paketart und Skill – nur aus vorhandenen Daten, ohne Extra-Läufe.
 
 Liest nur, schreibt nichts und startet nichts. Quellen:
-- p-Pakete des Projekts mit mindestens einer Paket-Entscheidung (wie die Eignungstabelle): Paketart = Art der Aufgabe
+- Pakete des Projekts (p- und Fenster-Pakete, A3094) mit mindestens einer Paket-Entscheidung (wie die Eignungstabelle): Paketart = Art der Aufgabe
   (aufgabe.art, empfehlung.ARTEN – seit A2967 wie die Skill-Zuordnung; ohne Art zählt das Paket nicht),
   Start = begonnen_utc (sonst angelegt_utc) der Aufgabe, Kosten und Dauer aus den Kosten-Ereignissen (eignung._kosten).
 - Nacharbeit: rot = Entscheidungen mit Prüfung C rot (E5/E6 oder Code C/rot), Nachträge = Aufgaben „Nachtrag A<nr>: …“
   (kern.aufgabe_nachtrag).
 - Skills aus der Skill-Sammlung (skill_sammlung): Paketarten aus der Kategorie Tätigkeit/Paketart – nennt ein Skill keine
-  Paketart, gilt er für alle vorhandenen. Ebene projekt gilt nur in zugeordneten Projekten. Einführung = Anlage des Skills,
-  bei einer Zuordnung zum Projekt die spätere der beiden Zeiten.
+  Paketart, gilt er für alle vorhandenen. Ebene projekt gilt nur in zugeordneten Projekten. Einführung je Paketart = Zeit der Zuordnung
+  des Skills zur Paketart (skill_zuordnung.festlegen, A3094); ohne gespeicherte Zuordnung wie früher die Anlage des Skills bzw.
+  bei einer Zuordnung zum Projekt die spätere der beiden Zeiten. Gehört die Paketart einem anderen Skill, zählt sie nicht.
 
 auswertung() gibt je Skill und Paketart die Pakete vor und ab der Einführung: Anzahl, Median Kosten, Anteil rot, Anteil mit
 Nachtrag, Median Dauer (ohne Pakete: n 0, sonst None).
 """
 import re
 
-from . import eignung, skill_sammlung
+from . import eignung, skill_sammlung, skill_zuordnung
 from .empfehlung import ARTEN
 
 _NACHTRAG = re.compile(r"^Nachtrag A(\d+):")
@@ -39,7 +40,7 @@ def paket_zeilen(con, pid):
     nach = _nachtraege(con, pid)
     aus = []
     for r in con.execute("SELECT a.id, a.angelegt_utc, a.begonnen_utc, a.art FROM aufgabe a JOIN paket k ON k.aufgabe_id = a.id"
-                         " WHERE a.projekt_id = ? AND k.art = 'p' AND a.art IS NOT NULL ORDER BY a.id", (pid,)).fetchall():
+                         " WHERE a.projekt_id = ? AND a.art IS NOT NULL ORDER BY a.id", (pid,)).fetchall():
         e = eignung._entscheidungen(con, r["id"])
         if not e:
             continue
@@ -56,6 +57,16 @@ def _einfuehrung(con, pid, s):
         return None
     beginn = con.execute("SELECT angelegt_utc FROM skill WHERE id = ?", (s["id"],)).fetchone()[0]
     return max(beginn, zu[0]) if zu else beginn
+
+
+def _einfuehrung_art(con, pid, s, art, grund):
+    """Einführung des Skills für die Paketart: Zeit der Zuordnung; None, wenn die Art einem anderen Skill gehört; sonst `grund`."""
+    sid = skill_zuordnung.zuordnung(con, pid)["taetigkeit"].get(art)
+    if sid is None:
+        return grund
+    if sid != s["id"]:
+        return None
+    return skill_zuordnung.seit(con, pid, "taetigkeit", art) or grund
 
 
 def _anteil(zs, feld):
@@ -77,11 +88,14 @@ def auswertung(con, pid, zeilen=None):
     vorhanden = sorted({z["paketart"] for z in zeilen}, key=_reihe)
     aus = []
     for s in skill_sammlung.liste(con):
-        ein = _einfuehrung(con, pid, s)
-        if ein is None:
+        grund = _einfuehrung(con, pid, s)
+        if grund is None:
             continue
         arten = [t for t in s["kategorien"]["taetigkeit"] if t in ARTEN] or vorhanden
         for art in sorted(set(arten), key=_reihe):
+            ein = _einfuehrung_art(con, pid, s, art, grund)
+            if ein is None:
+                continue
             zs = [z for z in zeilen if z["paketart"] == art and z["start_utc"]]
             aus.append({"skill": s["name"], "paketart": art, "einfuehrung_utc": ein,
                         "vorher": _werte([z for z in zs if z["start_utc"] < ein]),
