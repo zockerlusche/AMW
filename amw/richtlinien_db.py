@@ -77,8 +77,10 @@ def runde(con):
     nichts geschrieben. Rückgabe: {projekt_id: neu angelegt} – nur Projekte mit Neuem.
     A2884 (#51041): am Ende je Projekt skill_regeln.zusammenstellen – die Regel-Skills ziehen nach einer Änderung einer Richtlinie
     oder des Stil-Themas in dieser Runde nach (geschrieben nur bei geänderter Quelle); ein Fehler eines Projekts wird als Ereignis
-    gemeldet und hält die anderen nicht auf."""
-    from . import skill_regeln
+    gemeldet und hält die anderen nicht auf.
+    A2885 (#51073): danach je Projekt agenten_dateien.runde – die Dateien der Agenten aus der Skill-Sammlung (geschrieben nur bei
+    Änderung; ein Fehler eines Projekts wird als Ereignis gemeldet und hält die anderen nicht auf)."""
+    from . import agenten_dateien, skill_regeln
     aus = {}
     projekte = [pid for (pid,) in con.execute("SELECT id FROM projekt ORDER BY id").fetchall()]
     for pid in projekte:
@@ -90,6 +92,7 @@ def runde(con):
             aus[pid] = n
     for pid in projekte:
         skill_regeln.runde(con, pid)
+        agenten_dateien.runde(con, pid)
     return aus
 
 

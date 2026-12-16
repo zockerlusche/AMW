@@ -1931,9 +1931,9 @@ def _messung_zeile(m):
 
 
 def cmd_skills(a, con):
-    """A1956: die Hilfe-Seiten als Skills ins Repo schreiben (Quelle bleibt doc/hilfe)."""
+    """A1956: die festen Skills ins Repo schreiben – seit A2885 aus der Skill-Sammlung (agenten_dateien), nicht mehr aus doc/."""
     from . import skills
-    namen, verwaist = skills.bauen(os.path.join(a.ziel, ".claude", "skills") if a.ziel else skills.ZIEL)
+    namen, verwaist = skills.bauen(con, os.path.join(a.ziel, ".claude", "skills") if a.ziel else skills.ZIEL)
     ziel = a.ziel or skills.WURZEL
     print(f"{len(namen)} Skills in {ziel}" + (f" · ohne Hilfe-Seite (liegen gelassen): {', '.join(verwaist)}" if verwaist else ""))
 

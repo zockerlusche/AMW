@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from amw import cli, db, kern, regelwerk, skills
+from amw import agenten_dateien, cli, db, kern, regelwerk, skills
 
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -62,7 +62,7 @@ class Kontext(Grund):
 
     def test_genannte_skills_gibt_es(self):
         t = kern.kontext(self.con, self.pid, "CC1")
-        namen = {r.split("/")[0] for r in skills.skills()}
+        namen = set(agenten_dateien.FESTE_SKILLS)
         genannt = re.findall(r"\b(amw-[a-z-]*[a-z])\b", t.split("Ausführliche Anleitungen:")[1].splitlines()[0])
         self.assertTrue(genannt)
         for n in genannt:
@@ -82,19 +82,27 @@ class Regeln(Grund):
         self.assertNotEqual(self.befehl("regeln", "XY", "--von", "CC1")[0], 0)
 
 
-class Skills(unittest.TestCase):
-    def test_skills_im_repo_passen_zu_den_quellen(self):
-        """Je Quelle ein Skill, jeder Skill verweist auf seine Quelle. Der Beschreibungstext darf nachhinken (ein Arbeiter am
-        Arbeitsplatz darf .claude/** nicht ändern – eine Doku-Änderung soll ihn nicht rot machen); `amw skills bauen` zieht ihn nach."""
+class Skills(Grund):
+    """A2885: der Inhalt der festen Skills steht in der Skill-Sammlung; die Dateien erzeugt agenten_dateien daraus (kein doc/-Weg)."""
+    def setUp(self):
+        super().setUp()
+        agenten_dateien.importieren(self.con)
+        self.skills: dict[str, str] = {}
+        for n in agenten_dateien.FESTE_SKILLS:
+            t = agenten_dateien.inhalt(self.con, n)
+            assert t is not None, n
+            self.skills[f"{n}/SKILL.md"] = t
+
+    def test_skills_im_repo_passen_zur_sammlung(self):
         da = sorted(d for d in os.listdir(os.path.join(WURZEL, ".claude", "skills")) if d.startswith("amw-"))
-        self.assertEqual(da, sorted(r.split("/")[0] for r in skills.skills()), "Skills passen nicht zu doc/ – `amw skills bauen`")
-        for name, rel in skills.quellen():
-            with open(os.path.join(WURZEL, ".claude", "skills", name, "SKILL.md"), encoding="utf-8") as f:
-                self.assertIn(f"steht in `{rel}`", f.read(), name)
+        self.assertEqual(da, sorted(agenten_dateien.FESTE_SKILLS))
+        for rel, inhalt in self.skills.items():
+            with open(os.path.join(WURZEL, ".claude", "skills", *rel.split("/")), encoding="utf-8") as f:
+                self.assertEqual(f.read(), inhalt, rel)
 
     def test_form_und_verweise(self):
         namen = set()
-        for rel, inhalt in skills.skills().items():
+        for rel, inhalt in self.skills.items():
             m = re.match(r"---\nname: ([a-z0-9-]+)\ndescription: (\".*\")\n---\n", inhalt)
             self.assertTrue(m, rel)
             namen.add(m.group(1))
@@ -108,12 +116,12 @@ class Skills(unittest.TestCase):
     def test_beschreibungen_kurz(self):
         """Name und Beschreibung jedes Skills stehen in jeder Sitzung – zusammen klein halten (sonst frisst das den Gewinn)."""
         gesamt = 0
-        for rel, inhalt in skills.skills().items():
+        for rel, inhalt in self.skills.items():
             b = json.loads(re.search(r"description: (\".*\")", inhalt).group(1))
             self.assertLessEqual(len(b), 200, rel)
             gesamt += len(b) + len(rel)
         self.assertLess(gesamt, 1200)
-        hilfe = skills.skills()["amw-hilfe/SKILL.md"]
+        hilfe = self.skills["amw-hilfe/SKILL.md"]
         self.assertIn("steht in `doc/hilfe/planung.md`", hilfe)
         self.assertNotIn("README", hilfe)
 
@@ -121,7 +129,7 @@ class Skills(unittest.TestCase):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
             ziel = os.path.join(d, ".claude", "skills")
             os.makedirs(os.path.join(ziel, "amw-alt"))
-            namen, verwaist = skills.bauen(ziel)
+            namen, verwaist = skills.bauen(self.con, ziel)
             self.assertEqual(verwaist, ["amw-alt"])
             self.assertTrue(os.path.isdir(os.path.join(ziel, "amw-alt")))
             with open(os.path.join(ziel, "amw-befehle", "SKILL.md"), encoding="utf-8") as f:

@@ -2,8 +2,8 @@
 
 Der Pflichtkontext beim Start bleibt kurz (Rolle, Konzept, Kurzregeln, Arbeitsweise); die ausführlichen Anleitungen stehen als
 Claude-Code-Skills im Repo (.claude/skills/amw-<thema>/SKILL.md) – Claude Code lädt einen Skill erst, wenn seine Beschreibung zur
-Aufgabe passt. Quelle bleiben doc/befehle.md, doc/automatismen.md, doc/fehlerbehebung.md, doc/anleitung-*.md und doc/hilfe/*.md (eine Stelle, nichts geht verloren) – ein Skill ist nur Beschreibung + Verweis; `amw skills bauen` erzeugt sie,
-ein Test prüft, dass sie zu den Quellen passen (wie doc/befehle.md).
+Aufgabe passt. Seit A2885 steht der Inhalt der Skills in der Skill-Sammlung der Datenbank (die einzige Quelle); `amw skills bauen`
+und die Runde der Richtlinien erzeugen die Dateien daraus (agenten_dateien) – der frühere Weg aus doc/ ist entfallen (KR28).
 
 Messung vorher/nachher (TH168 „Messen“): kontext_masse() je Agent (Zeilen/Zeichen von Pflichtkontext und Regeln) und die Kosten
 je abgenommenem Paket (Median der letzten 10 je Agent) – `amw messung --hebel7 [--basis]` schreibt mit --basis das Ereignis
@@ -20,70 +20,20 @@ ZIEL = os.path.join(WURZEL, ".claude", "skills")
 BASIS = "basis_hebel7"
 
 
-SKILLS = (   # wenige Skills mit kurzer Beschreibung: Name und Beschreibung jedes Skills stehen in JEDER Sitzung im Kontext
-    ("amw-befehle", "AMW-Befehlsreferenz (amw …) mit allen Optionen – wenn du einen Befehl oder seine genaue Schreibweise brauchst.",
-     ["doc/befehle.md"]),
-    ("amw-automatismen", "Was die AMW selbst tut (Weckrufe, Läufe, Prüfungen, Releases, Planer) – ob etwas automatisch geregelt ist.",
-     ["doc/automatismen.md"]),
-    ("amw-fehlerbehebung", "Bekannte Fehler und Abhilfen – wenn ein amw-Befehl, Dienst, Hook, Lauf (hängt, rot) oder Test nicht wie"
-                           " erwartet arbeitet.",
-     ["doc/fehlerbehebung.md"]),
-    ("amw-anleitungen", "Anleitungen: Ergebnisse/Bilder/Mockups ablegen, ein Projekt planen, mehrere Projekte, Push aufs Handy.",
-     "doc/anleitung-*.md"),
-    ("amw-hilfe", "Hilfe je Funktion: Agenten, Themen, Planung, p-Pakete, Versionen, Release-Takt, schwere Läufe, Bildschirm,"
-                  " Reihenfolge, Lead-Runde, Dienst, Termine.",
-     "doc/hilfe/*.md"),
-)
-
-
-def _titel(rel):
-    with open(os.path.join(WURZEL, rel), encoding="utf-8") as f:
-        return next((z[2:].strip() for z in f.read().splitlines() if z.startswith("# ")), os.path.basename(rel))
-
-
-def quellen():
-    """[(Skill-Name, Pfad relativ zum Repo)] – jede Quelle unter doc/, die ein Skill nennt."""
-    aus = []
-    for name, _, q in SKILLS:
-        if isinstance(q, str):
-            ordner, muster = os.path.split(q)
-            vorn = muster.split("*")[0]
-            q = [f"{ordner}/{d}" for d in sorted(os.listdir(os.path.join(WURZEL, ordner)))
-                 if d.startswith(vorn) and d.endswith(".md") and d.lower() != "readme.md"]
-        aus += [(name, r) for r in q]
-    return aus
-
-
-def skills(absolut=False):
-    """{relativer Pfad: Inhalt} – je Skill name/description für Claude Code und die Verweise auf seine Quellen (der Inhalt steht nur
-    einmal im Repo). absolut: Pfade zum AMW-Ordner (für Agenten-Ordner anderer Projekte)."""
-    q = quellen()
-    aus = {}
-    for name, beschreibung, _ in SKILLS:
-        if not re.fullmatch(r"[a-z0-9-]{1,64}", name):
-            raise kern.AmwFehler(f"Skill-Name „{name}“: nur Kleinbuchstaben, Ziffern und Bindestriche")
-        dateien = [r for n, r in q if n == name]
-        zeilen = [f"- {_titel(r)}: steht in `{os.path.join(WURZEL, r).replace(os.sep, '/') if absolut else r}`" for r in dateien]
-        wo = "" if absolut else " (Pfade vom Repo-Wurzelordner aus)"
-        aus[name + "/SKILL.md"] = (
-            f"---\nname: {name}\ndescription: {json.dumps(beschreibung, ensure_ascii=False)}\n---\n\n"
-            f"<!-- erzeugt von amw skills bauen – nicht von Hand ändern -->\n\n"
-            f"Lies die passende Seite mit dem Read-Werkzeug, bevor du handelst{wo}. Sie ist die einzige Quelle, dieser Skill nur ein"
-            f" Verzeichnis.\n\n" + "\n".join(zeilen) + "\n")
-    return aus
-
-
-def bauen(ziel=ZIEL):
-    """Skills schreiben (LF); verwaiste amw-* Skills bleiben liegen und werden genannt (nichts löschen, B2894)."""
-    s = skills(absolut=os.path.abspath(ziel) != os.path.abspath(ZIEL))
-    for rel, inhalt in s.items():
-        pfad = os.path.join(ziel, rel)
-        os.makedirs(os.path.dirname(pfad), exist_ok=True)
-        with open(pfad, "w", encoding="utf-8", newline="\n") as f:
-            f.write(inhalt)
+def bauen(con, ziel=ZIEL):
+    """Die festen Skills (agenten_dateien.FESTE_SKILLS) aus der Skill-Sammlung nach <ziel> schreiben – über agenten_dateien.erzeugen
+    (A2885, KR28: kein Weg mehr aus den Doku-Seiten; was in der Sammlung fehlt, wird vorher einmal aus dem heutigen Wortlaut
+    übernommen). Nur Geändertes wird geschrieben; in einem anderen Ordner zeigen die Verweise absolut auf den AMW-Ordner. Verwaiste
+    amw-* Skills bleiben liegen und werden genannt (nichts löschen, B2894). Rückgabe: (["<name>/SKILL.md", …], [verwaiste Ordner])."""
+    from . import agenten_dateien as ad
+    ad.importieren(con)
+    wurzel = os.path.dirname(os.path.dirname(os.path.abspath(ziel)))       # ziel = <wurzel>/.claude/skills
+    fremd = os.path.normcase(wurzel) != os.path.normcase(os.path.abspath(ad.WURZEL))
+    ad.erzeugen(con, wurzel=wurzel, namen=ad.FESTE_SKILLS, absolut=fremd)
+    namen = [n for n in ad.FESTE_SKILLS if ad.inhalt(con, n) is not None]
     da = {d for d in os.listdir(ziel) if d.startswith("amw-")} if os.path.isdir(ziel) else set()
-    verwaist = sorted(da - {r.split("/")[0] for r in s})
-    return sorted(s), verwaist
+    verwaist = sorted(da - set(namen))
+    return sorted(f"{n}/SKILL.md" for n in namen), verwaist
 
 
 def kurzregeln(con, pid):
