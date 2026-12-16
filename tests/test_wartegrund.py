@@ -8,6 +8,7 @@ import unittest
 from contextlib import redirect_stdout
 
 from amw import betrieb, cli, db, kern, wartegrund, wissen, workbench
+from tests import gleich_schalter
 
 
 def utc(sek):
@@ -308,6 +309,7 @@ class LeerWeckruf(Grund):
 
     def setUp(self):
         super().setUp()
+        gleich_schalter.alt(self.con, self.pid, "verteilen")   # A3084: sonst teilt die AMW selbst zu und meldet nichts (A2053)
         self.jetzt = time.time()
         with db.schreiben(self.con):
             self.cc2 = self.con.execute("SELECT id FROM agent WHERE kennung = 'CC2'").fetchone()[0]

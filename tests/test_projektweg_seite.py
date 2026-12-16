@@ -11,7 +11,7 @@ import unittest
 from unittest import mock
 
 from amw import aktionen, arbeitspaket, db, feinplanung, grobplan, kern, planer_fortschritt, planhinweis, planung, projektweg, projektweg_seite, themen
-from tests import mit_thema
+from tests import gleich_schalter, mit_thema
 from tests.rundgang import Rundgang
 
 THEMEN = (("Aquarium-Ansicht der Welt", "Die Welt liegt wie ein Aquarium vor dir; Kamera frei drehbar."),
@@ -75,6 +75,7 @@ def demo(con, pid, bis="grob2"):
     if bis == "fein":
         return t
     from amw import feinplanung, planautomatik, abschluss
+    gleich_schalter.alt(con, pid, "versionen")                              # A3084: bereit ohne Auslieferung je Paket (vor A3021)
     feinplanung.plan_starten(con, pid, kern.ENTWICKLER, m1)
     for aid in ids.values():
         with db.schreiben(con):                                              # Umsetzung im Zeitraffer: alle Pakete fertig

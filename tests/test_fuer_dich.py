@@ -6,7 +6,7 @@ from unittest import mock
 
 from amw import (abschlusslage, db, feinplanung, fertigquelle, fragentopf, fuer_dich, grobplan, kern, planansicht, planung, projektweg_seite, steuerung,
                  themen, tore, urteil, veroeffentlichung, workbench, zwischenpruefung)
-from tests import mit_thema
+from tests import gleich_schalter, mit_thema
 from tests import test_planung
 from tests import test_projektweg_seite as pws
 
@@ -122,7 +122,7 @@ class Themen(Grund):
         self.assertEqual(self.art("thema"), [])
 
     def test_co_und_lead_geben_frei(self):
-        self.regel(thema_freigabe="co+lead", co_entwickler="CC1")
+        self.regel(co_entwickler="CC1")                                  # A3021: Co-Entwickler gesetzt → Themen co+lead (Regel)
         t = self.thema()
         self.assertEqual(self.art("thema"), [])
         themen.nur_mensch_setzen(self.con, self.pid, "TL", t)
@@ -321,7 +321,7 @@ class PlanungWartet(Grund):
             self.con.execute("UPDATE spezifikation SET status = 'vorgelegt' WHERE bogen_id = ? AND teil = 'anforderungen'", (b,))
         e, = self.art("plan")
         self.assertEqual((e["id"], e["titel"], e["was"], e["ziel"]), ("M19-anforderungen", "Anmelden", "freigeben", {"sicht": "projektweg", "schritt": "fein", "nr": b}))   # A2863: Freigabe im Projektweg
-        self.regel(spec_frei="lead")
+        gleich_schalter.setzen(self.con, self.pid, spec_frei="lead")     # A3084: der alte Weg (seit A3021 für alle entwickler)
         self.assertEqual(self.alle(), [])
 
     def test_plan_und_seine_nachricht_einmal(self):

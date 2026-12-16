@@ -48,7 +48,7 @@ class Daten(Grund):
         d = betrieb_seite.auslieferungen(self.con, self.pid)
         self.assertEqual((d["letzte"]["version"], d["letzte"]["pakete"]), ("1.4.0", 3))
         self.assertEqual((d["naechste"]["version"], d["naechste"]["bereit"]), ("1.5.0", 1))
-        self.assertFalse(d["naechste"]["automatisch"])                                    # buendel_ausliefern: Vorgabe aus
+        self.assertTrue(d["naechste"]["automatisch"])                                     # buendel_ausliefern: an für alle (A3021)
         self.assertEqual([(w["id"], w["agent"]) for w in d["wartend"]], [(a, "CC1")])
         self.assertTrue(d["naechste"]["spaetestens_utc"] > d["letzte"]["zeit_utc"])
 

@@ -61,7 +61,7 @@ class CoSteuert(Grund):
         with self.assertRaisesRegex(kern.AmwFehler, "löschen darf nur der Entwickler"):
             dokumente.loeschen(self.con, self.eins, "Co", 1)
         with self.assertRaisesRegex(kern.AmwFehler, "Projekt-Einstellungen dürfen nur"):  # Einstellungen: nicht Teil der Steuerrechte
-            kern.projekt_einstellen(self.con, self.eins, "Co", merge_blick="aus")
+            kern.projekt_einstellen(self.con, self.eins, "Co", planer_tagesgrenze_usd="0")
         kern.projekt_einstellen(self.con, self.eins, kern.ENTWICKLER, co_entwickler="Chef")    # wie heute: der Lead ist der Co
         with self.assertRaisesRegex(kern.AmwFehler, "stellt nur der Mensch"):
-            kern.projekt_einstellen(self.con, self.eins, "Chef", merge_blick="aus")
+            kern.projekt_einstellen(self.con, self.eins, "Chef", planer_tagesgrenze_usd="0")   # A3084: lockern (merge_blick seit A3021 gleich für alle)

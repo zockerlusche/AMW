@@ -157,11 +157,12 @@ class Seiten(Daten, Rundgang):
         self.ueberall("start", "start-dienst-rot", bereit="[...document.querySelectorAll('.band-halt b')].some(b => /^(Dienst: Hauptschleife steht|Service: Main loop stalled)$/.test(b.textContent))")
 
     def test_einstellungen_freigaben_und_auslieferung(self):
-        """A2184 (vorher A1656): Einstellungen › Freigaben mit den vier Freigaben, › Auslieferung mit dem Bündel ohne Agent."""
-        finde = "[...document.querySelectorAll('#inhalt label')].find(e => e.textContent === t('e_thema_freigabe'))"
+        """A2184 (vorher A1656): Einstellungen › Freigaben, › Auslieferung. A3021: thema_freigabe ist eine Regel und Bündeln ohne
+        Agent gilt für alle – Freigaben zeigt Grobplan, Feinplan, Abschluss; Auslieferung den nächtlichen Volltest."""
+        finde = "[...document.querySelectorAll('#inhalt label')].find(e => e.textContent === t('e_grobplan_freigabe'))"
         self.ueberall("einstellungen-freigaben", "einstellungen-release", bereit=finde,
                       tun=f"{finde}.scrollIntoView({{ block: 'center' }})", danach="true")
-        self.oeffnen("einstellungen-auslieferung", "[...document.querySelectorAll('#inhalt label')].some(e => e.textContent === t('e_buendel_ausliefern'))")
+        self.oeffnen("einstellungen-auslieferung", "[...document.querySelectorAll('#inhalt label')].some(e => e.textContent === t('e_volltest_nacht'))")
 
     def test_einstellungen(self):
         self.ueberall("einstellungen", bereit="document.querySelector('#inhalt .einst, #inhalt .karte')")

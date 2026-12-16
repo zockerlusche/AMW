@@ -11,6 +11,7 @@ import time
 import unittest
 
 from amw import db, kern, wartegrund
+from tests import gleich_schalter
 
 
 def utc(sek):
@@ -28,6 +29,7 @@ class LeerWeckrufStartbar(unittest.TestCase):
         for k, r in (("TL", "lead"), ("CC1", None), ("CC2", None)):
             kern.agent_neu(self.con, self.pid, k, rolle=r)
         kern.projekt_einstellen(self.con, self.pid, "TL", co_entwickler="CC1")
+        gleich_schalter.alt(self.con, self.pid, "verteilen")   # A3084: sonst teilt die AMW selbst zu und meldet nichts (A2053)
         self.laeuft = kern.aufgabe_neu(self.con, self.pid, "TL", "Läuft noch bei CC1", agent="CC1")
         kern.aufgabe_status(self.con, self.pid, "CC1", self.laeuft, "start")
         self.jetzt = time.time()

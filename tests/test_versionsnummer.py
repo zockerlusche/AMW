@@ -6,6 +6,7 @@ import tempfile
 import unittest
 
 from amw import betrieb, db, kern, versionsnummer
+from tests import gleich_schalter
 
 
 class Nummer(unittest.TestCase):
@@ -16,6 +17,7 @@ class Nummer(unittest.TestCase):
         self.addCleanup(self.con.close)
         with db.schreiben(self.con):
             self.pid = db.einfuegen(self.con, "projekt", name="P", angelegt_utc=db.jetzt())
+        gleich_schalter.alt(self.con, self.pid, "buendel_ausliefern")       # A3084: Prüfbitten auf Stapel – der alte Weg (vor A3021)
         kern.agent_neu(self.con, self.pid, "TL", rolle="lead")
         for k in ("CC1", "CC2"):
             kern.agent_neu(self.con, self.pid, k)

@@ -109,8 +109,8 @@ class Folgen(Grund):
         themen.pflegen(self.con, self.pid, "CC1", self.th, "Anmelden mit Firmen-Konto.")
         themen.freigeben(self.con, self.pid, kern.ENTWICKLER, self.th)
         self.regel(grobplan_freigabe="co+lead")
-        with self.assertRaisesRegex(kern.AmwFehler, r"thema_freigabe = mensch"):
-            grobplan.abschliessen(self.con, self.pid, "Co")                    # Konzept-Ja nach thema_freigabe
+        self.assertEqual(grobplan.abschliessen(self.con, self.pid, "Co"), {"abgeschlossen": False, "ja_fehlt": ["Lead"]})
+        # Konzept-Ja nach der thema_freigabe-Regel (A3021): Co-Entwickler gesetzt → co+lead
         grobplan.abschliessen(self.con, self.pid, kern.ENTWICKLER)
         plan = {"befunde": [], "fragen": [], "meilensteine": [{"schluessel": "M1", "titel": "Anmelden", "ziel": f"TH{self.th}",
                 "themen": [f"TH{self.th}"], "fertig_wenn": "vorgeführt", "endet_mit": "vorfuehrung", "nach": [], "gleichzeitig": [],

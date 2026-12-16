@@ -8,7 +8,7 @@ import subprocess
 from unittest import mock
 
 from amw import abschluss, abschlusslage, belege, db, kern, planansicht, planautomatik, planung, projektweg_seite, themen, tore
-from tests import mit_thema
+from tests import gleich_schalter, mit_thema
 from tests import test_a2082_abschlusslage
 from tests.rundgang import Rundgang
 
@@ -389,6 +389,7 @@ class Seite(Rundgang):
         g = self.g = Grund()
         g.ordner, g.con, g.pid = self.ordner, self.con, self.pid
         kern.projekt_einstellen(self.con, self.pid, "TL", plan_automatik="an")
+        gleich_schalter.alt(self.con, self.pid, "buendel_ausliefern", "versionen")   # A3084: wie Grund (A3021: Test des alten Wegs)
         t1, t2 = (themen.neu(self.con, self.pid, "TL", n, pfleger="CC1") for n in ("Anmeldung", "Sicherung"))
         for t in (t1, t2):
             themen.pflegen(self.con, self.pid, "CC1", t, "Konzept")

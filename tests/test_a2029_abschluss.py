@@ -11,7 +11,7 @@ import unittest
 from unittest import mock
 
 from amw import abschluss, db, feinplanung, kern, planautomatik, planer, planung, themen
-from tests import mit_thema
+from tests import gleich_schalter, mit_thema
 
 
 class Grund(unittest.TestCase):
@@ -28,6 +28,7 @@ class Grund(unittest.TestCase):
             self.pid = db.einfuegen(self.con, "projekt", name="P", angelegt_utc=db.jetzt())
             from amw import schalter
             schalter._setzen(self.con, self.pid, "an")
+        gleich_schalter.alt(self.con, self.pid, "versionen")     # A3084: Abschluss ohne Auslieferung je Paket (vor A3021 empfohlen)
         kern.agent_neu(self.con, self.pid, "TL", rolle="lead")
         kern.agent_neu(self.con, self.pid, "CC1")
         self.t1 = themen.neu(self.con, self.pid, "TL", "Anmeldung", pfleger="CC1")
