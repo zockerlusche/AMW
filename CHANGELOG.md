@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.262.5 – 16.12.2026 · Die Tests passen wieder zu den Funktions-Schaltern, die für
+- **Behoben:** Die Tests passen wieder zu den Funktions-Schaltern, die für alle Projekte gleich sind.
+
 ## 1.262.4 – 16.12.2026 · Alle Projekte haben dieselben Funktionen: Schalter wie Verte
 - **Verbessert:** Alle Projekte haben dieselben Funktionen: Schalter wie Verteilen, Versionen oder Bündel ausliefern gelten überall gleich und stehen nicht mehr in den Projekt-Einstellungen.
 
