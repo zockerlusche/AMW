@@ -135,7 +135,8 @@ class Gleich(unittest.TestCase):
         return [b for b in self.extern_aufrufe if "dienst" in b]
 
     def test_projekt_mit_den_einstellungen_liefert_wie_die_amw(self):
-        self.einstellen(version_datei="amw/__init__.py", changelog_datei="CHANGELOG.md", **{k: "an" for k in EINSTELLUNGEN})
+        self.einstellen(version_datei="CHANGELOG.md", changelog_datei="CHANGELOG.md",      # eigene Versionsquelle, nicht die der AMW
+                        **{k: "an" for k in EINSTELLUNGEN})
         self.gruen()
         self.gesamtlauf()
         from amw import waechter
@@ -173,7 +174,7 @@ class Gleich(unittest.TestCase):
         """TL #51270 (1.264.0): ein Modul, das die Kette erst nach dem Fast-Forward lädt, käme in der NEUEN Fassung – dort fehlte eine
         Funktion, die Kette brach nach Tag und Neustart ab. Nachgestellt: die Module der Kette sind vorher nicht geladen; beim
         Fast-Forward wird festgehalten, was geladen ist – danach darf kein amw-Modul dazukommen."""
-        self.einstellen(version_datei="amw/__init__.py", **{k: "an" for k in EINSTELLUNGEN})
+        self.einstellen(version_datei="CHANGELOG.md", **{k: "an" for k in EINSTELLUNGEN})
         self.gruen()
         self.gesamtlauf()
         import amw
