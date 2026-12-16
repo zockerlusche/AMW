@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.262.7 – 16.12.2026 · Im Projektweg ist „Meilenstein abnehmen“ wieder auf jeder Ka
+- **Behoben:** Im Projektweg ist „Meilenstein abnehmen“ wieder auf jeder Karte hervorgehoben.
+
 ## 1.262.6 – 16.12.2026 · Der Planer plant nach einer neuen Themen-Fassung nur noch de
 - **Behoben:** Der Planer plant nach einer neuen Themen-Fassung nur noch den Unterschied, einmal für alle betroffenen Meilensteine, und legt nichts an, was schon gebaut oder verworfen ist.
 
