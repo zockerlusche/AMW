@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.264.3 – 16.12.2026 · Wartung, Sicherung, Dienst-Neustart und Web-Abzug beim Ausli
+- **Verbessert:** Wartung, Sicherung, Dienst-Neustart und Web-Abzug beim Ausliefern sind jetzt Einstellungen jedes Projekts unter Einstellungen › Auslieferung.
+
 ## 1.264.2 – 16.12.2026 · Die AMW behandelt ihr eigenes Projekt wie jedes andere: ihre
 - **Verbessert:** Die AMW behandelt ihr eigenes Projekt wie jedes andere: ihre Einstellungen sind Projektwerte, das SDK-Python ist ein Wert dieses PCs.
 
