@@ -12,7 +12,6 @@ from unittest import mock
 
 from amw import (aktionen, arbeitsliste, arbeitspaket, cli, db, dienst, herausnehmen, kern, planung, steuerung, verlauf_quellen, verteilen,
                  wartegrund, workbench)
-from tests import gleich_schalter
 
 MENSCH = kern.ENTWICKLER
 
@@ -41,7 +40,6 @@ class Grund(unittest.TestCase):
                 self.con.execute("UPDATE agent SET soll = 'an' WHERE projekt_id = ? AND kennung = ?", (self.pid, k))
                 db.einfuegen(self.con, "sitzung", agent_id=kern.agent_zeile(self.con, self.pid, k)["id"], claude_sitzung=k, gestartet_utc="2026-11-25T08:00:00Z",
                              schluessel_datei="x.json", zustand="aktiv", ereignis="frei", ereignis_utc="2026-11-25T08:00:00Z")
-        gleich_schalter.setzen(self.con, self.pid, verteilen='an')
         kern.projekt_einstellen(self.con, self.pid, MENSCH, entwickler_name='Alex')
         self.bid = planung.bogen_neu(self.con, self.pid, "TL", "Lieferung 1")
         planung.bogen_status(self.con, self.pid, "TL", self.bid, "aktiv")
@@ -320,11 +318,6 @@ class Anzeige(Grund):
         self.assertIn("nur mit Grund", rufen("herausnehmen", "CC1")[1])
         self.assertIn("CC1 ist herausgenommen", rufen("herausnehmen", "CC1", "--grund", "krank", "--laufendes", "zu_ende")[1])
         self.assertIn("wieder freigegeben", rufen("freigeben", "CC1")[1])
-
-    def test_verteilen_aus_wird_genannt(self):
-        gleich_schalter.setzen(self.con, self.pid, verteilen='aus')
-        self.paket("A")
-        self.assertTrue(any("Das Verteilen ist aus" in h for h in self.nehmen()["hinweise"]))
 
 
 if __name__ == "__main__":

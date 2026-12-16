@@ -5,7 +5,7 @@ import unittest
 
 from amw import abnahme, betrieb
 
-NAMEN = ("fremde_a_nummern", "merge_dienst", "kette_an", "merge_ok", "buendel_beendet", "gesamtlauf_ausnahme", "freigabe_merge")
+NAMEN = ("fremde_a_nummern", "merge_ok", "buendel_beendet", "gesamtlauf_ausnahme", "freigabe_merge")
 
 
 class Kette(unittest.TestCase):

@@ -106,12 +106,11 @@ def ms_aenderungen(con, pid):
 
 def freigaben(con, pid):
     """A2863 (aus #planung): vorgelegte Spezifikationen und Pläne, die der Mensch freigibt – je Eintrag sein Meilenstein, damit der Knopf
-    an dessen Zeile steht. Gibt laut Einstellung der Lead Spezifikationen frei (spec_frei = lead), ist der Mensch dort nicht dran."""
+    an dessen Zeile steht."""
     from . import planung
     w = planung.freigaben_offen(con, pid)
-    lead_frei = kern.projekt_wahl(con, pid, "spec_frei") == "lead" and kern.lead(con, pid)
-    return {"spezifikationen": [] if lead_frei else [{"bogen": x["bogen_id"], "teil": x["teil"], "version": x["version"], "titel": x["titel"],
-                                                       "von": x["vorgelegt_von"]} for x in w["spezifikationen"]],
+    return {"spezifikationen": [{"bogen": x["bogen_id"], "teil": x["teil"], "version": x["version"], "titel": x["titel"],
+                                 "von": x["vorgelegt_von"]} for x in w["spezifikationen"]],
             "plaene": [{"id": a["id"], "titel": a["titel"], "agent": a["agent"], "plan": a["plan"],
                         "bogen": con.execute("SELECT bogen_id FROM aufgabe WHERE id = ?", (a["id"],)).fetchone()[0]} for a in w["plaene"]]}
 
@@ -332,7 +331,7 @@ def pruefung_starten(con, pid, von, bid):
 
 def abschluss(con, pid, freigaben):
     from . import abnahme_frist, abschluss as ab, abschlusslage, veroeffentlichung
-    aus, ver = [], veroeffentlichung.modus(con, pid) == "meilenstein"
+    aus = []
     for a in freigaben["abnahme"]:
         b = con.execute("SELECT * FROM bogen WHERE id = ?", (a["bogen"],)).fetchone()
         lage = abschlusslage.lage(con, pid, b)            # A2082: wie es steht und wer dran ist – die Seite rechnet nichts davon selbst
@@ -340,7 +339,7 @@ def abschluss(con, pid, freigaben):
         aus.append({"bogen": a["bogen"], "nr": a["nr"], "titel": a["titel"], "status": b["status"], "frei": a["frei"],
                     "bereit": lage is not None, "bericht": a["bericht"], "lage": lage,
                     "veroeffentlicht": veroeffentlichung.stand(con, pid, a["bogen"]) if a["frei"] else None,                   # A2679
-                    "veroeffentlichen": ver,                     # A2894: die Rückfrage vor der Abnahme sagt, dass danach veröffentlicht wird
+                    "veroeffentlichen": True,                    # A2894: die Rückfrage vor der Abnahme sagt, dass danach veröffentlicht wird
                     "auslieferung": abschlusslage.auslieferung(con, pid, b) if lage == abschlusslage.AUSLIEFERUNG else [],               # A2116
                     "haengt": [{k: p[k] for k in ("punkt", "verantwortlich", "frist_utc")} for p in abnahme_frist.offen(con, b["id"])]
                               if lage == abschlusslage.HAENGT else [],                     # Frist-Weg: die offenen Punkte stehen in der Lage

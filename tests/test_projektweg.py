@@ -6,6 +6,7 @@ import os
 import unittest
 
 from amw import db, kern, planansicht, planung, projektweg, themen, tore
+from tests import gleich_schalter
 from tests.test_tore import Basis
 
 
@@ -17,6 +18,7 @@ class Projektweg(Basis):
         with db.schreiben(self.con):
             self.con.execute("UPDATE aufgabe SET status = 'fertig', fertig_utc = ?, beleg = 'abc1234' WHERE bogen_id = ?",
                              (db.jetzt(), self.m1))
+        gleich_schalter.ausgeliefert(self.con, self.pid)                          # A3074: Versionen sind Pflicht
         planung.bogen_status(self.con, self.pid, kern.ENTWICKLER, self.m1, "fertig")
 
     def test_anfang_konzept_ist_dran(self):

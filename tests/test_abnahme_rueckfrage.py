@@ -33,7 +33,7 @@ def abgenommen_setzen(con, pid, bid):
 class Zuruecknehmen(a2029.Grund):
     def setUp(self):
         super().setUp()
-        gleich_schalter.alt(self.con, self.pid, "buendel_ausliefern", "versionen")   # A3021: Test des alten Wegs
+        gleich_schalter.ausgeliefert(self.con, self.pid, zeit="2099-01-01T00:00:00Z")   # A3074: Versionen Pflicht – alles ausgeliefert
         abgenommen_setzen(self.con, self.pid, self.m)
         self.nr = self.con.execute("SELECT nr FROM bogen WHERE id = ?", (self.m,)).fetchone()[0]
 
@@ -111,9 +111,8 @@ class _Karte(Rundgang):
     VORBEHALT = False
 
     def daten(self):
-        gleich_schalter.alt(self.con, self.pid, "buendel_ausliefern", "versionen")   # A3021: Test des alten Wegs
+        gleich_schalter.ausgeliefert(self.con, self.pid, zeit="2099-01-01T00:00:00Z")   # A3074: Versionen Pflicht – alles ausgeliefert
         kern.agent_neu(self.con, self.pid, "CC1")
-        gleich_schalter.setzen(self.con, self.pid, veroeffentlichen='meilenstein')
         kern.projekt_einstellen(self.con, self.pid, 'TL', plan_automatik='an')
         t1, t2 = (themen.neu(self.con, self.pid, "TL", n, pfleger="CC1") for n in ("Anmeldung", "Sicherung"))
         for t in (t1, t2):
@@ -202,7 +201,6 @@ class OhneTrotzdem(_Karte):
 class ZuruecknehmenSeite(_Karte):
     def daten(self):
         super().daten()
-        gleich_schalter.alt(self.con, self.pid, "buendel_ausliefern", "versionen")   # A3021: Test des alten Wegs
         abgenommen_setzen(self.con, self.pid, self.m)
 
     def auf(self):

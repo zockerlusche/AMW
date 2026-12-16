@@ -6,6 +6,7 @@ import datetime
 import unittest
 
 from amw import buendel, kern
+from tests import gleich_schalter
 from tests.test_buendel import Basis
 from tests.test_mergeliste import g, schreiben
 
@@ -76,7 +77,7 @@ class Tag(Basis):
         a = self.paket("plus", {"lib/rechnen.py": "def plus(a, b):\n    return a + b\n"}, 1, hinweis="Plus stimmt.", gruppe="behoben")
         buendel.buendeln(self.con, self.pid, "TL", starten=False)
         rc, lid = buendel.lauf_und_meldung(self.con, self.pid, "buendel-1.4.3", warte=lambda s: None)
-        betrieb.freigabe_merge(self.con, self.pid, "TL", a, "buendel-1.4.3")
+        gleich_schalter.merge_ok(self.con, self.pid, a, "buendel-1.4.3")
         k = auslieferung.Kette(self.con, self.pid, "TL", self.repo, ausgabe=lambda _: None, amw=True)
         v = k.pruefen("buendel-1.4.3", gesamtlauf=lid)
         self.assertEqual(v["version"], "1.4.3")                                              # aus [1.4.3], nicht aus amw/__init__.py

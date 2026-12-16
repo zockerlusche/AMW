@@ -993,10 +993,7 @@ def main(argv=None):
                 mitschrift.zeile("aufsicht", f"Runde {time.time() - letzte_aufsicht:.1f} s")   # A2390
                 with anfragezeit.taetig("Takt: takt"):
                     d.takt()
-                from . import releasetakt           # A1656: bereit zum Ausliefern anstoßen (pusht nie selbst)
-                with anfragezeit.taetig("Takt: Release-Takt"):
-                    for z in releasetakt.runde(con):
-                        log.info("Release-Takt: %s", z)
+
                 from . import nachtlauf             # A2360: voller Klick-Test in der Nacht (eigener Faden), morgens Meldung
                 with anfragezeit.taetig("Takt: Nachtlauf"):
                     for z in nachtlauf.runde(con, con.execute("PRAGMA database_list").fetchone()[2]):

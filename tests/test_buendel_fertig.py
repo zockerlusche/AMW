@@ -4,7 +4,7 @@ weist `aufgabe fertig` einen Agenten ab, solange der grüne Stand nicht auf main
 Paket („Lead liest, Merge-OK fehlt“) ist danach als „Lead liest“ markiert – sonst lehnte freigabe_merge das Merge-OK des Leads ab."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 from amw import betrieb, buendel_zusammensetzen as bz, db, kern, riskant
-from tests import gleich_schalter
+
 from tests import test_buendel_zusammensetzen as tbz
 
 T1 = tbz.T1
@@ -21,9 +21,6 @@ class Grund(tbz.Grund):
 
     def ids(self):
         return [p["id"] for p in bz.kandidaten(self.con, self.pid)]
-
-    def schalter(self, wert):
-        gleich_schalter.setzen(self.con, self.pid, buendel_ausliefern=wert)
 
 
 class FertigImBuendel(Grund):
@@ -60,20 +57,15 @@ class FertigImBuendel(Grund):
         self.fertig_setzen(b, "x")
         self.assertEqual([x for x in self.ids() if x in (a, b)], [a])
 
-    def test_aufgabe_fertig_bei_an_abgewiesen_bei_aus_angenommen(self):
+    def test_aufgabe_fertig_abgewiesen(self):
         a = self.fenster("Paket", T1, {"lib/g.py": "G = 1\n"})
-        self.schalter("an")
         with self.assertRaises(kern.AmwFehler) as f:
             kern.aufgabe_status(self.con, self.pid, "CC1", a, "fertig", beleg=self.kopf(a)[:8], zusammenfassung="fertig")
         self.assertIn("mit dem nächsten Bündel", str(f.exception))
         self.assertEqual(self.con.execute("SELECT status FROM aufgabe WHERE id = ?", (a,)).fetchone()[0], "wartet")
-        self.schalter("aus")
-        kern.aufgabe_status(self.con, self.pid, "CC1", a, "fertig", beleg=self.kopf(a)[:8], zusammenfassung="fertig")
-        self.assertEqual(self.con.execute("SELECT status FROM aufgabe WHERE id = ?", (a,)).fetchone()[0], "fertig")
 
     def test_aufgabe_fertig_nach_auslieferung_und_vom_menschen(self):
         a = self.fenster("ausgeliefert", T1, {"lib/h.py": "H = 1\n"})
-        self.schalter("an")
         kern.aufgabe_status(self.con, self.pid, kern.ENTWICKLER, a, "fertig", beleg="Mensch", zusammenfassung="selbst")   # der Mensch darf
         b = self.fenster("auf main", T1, {"lib/i.py": "I = 1\n"})
         self.git("merge", "-q", "--ff-only", f"fenster-A{b}")
@@ -85,7 +77,6 @@ class FertigImBuendel(Grund):
 class LeadLiestMarkierung(Grund):
     def test_ausgelassenes_riskantes_paket_ist_lead_liest_und_merge_ok_geht(self):
         a = self.fenster("Server", T1, {"web/x.php": "<?php echo 1;\n"})          # riskant (Server-Code), nicht Release-Kette
-        self.schalter("an")
         self.assertFalse(riskant.lead_liest(self.con, a))
         r = bz.zusammensetzen(self.con, self.pid)
         self.assertIn("Lead liest, Merge-OK fehlt", {p["id"]: p["grund"] for p in r["raus"]}[a])

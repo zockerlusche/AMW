@@ -104,7 +104,7 @@ class Regeln(Grund):
         self.migrieren()
         for k in sorted(kern.GLEICH_FUER_ALLE):
             with self.assertRaises(kern.AmwFehler, msg=k) as f:
-                kern.projekt_einstellen(self.con, self.pid["LayerIT"], kern.ENTWICKLER, **{k: kern.PROJEKT_WAHL[k][-1]})
+                kern.projekt_einstellen(self.con, self.pid["LayerIT"], kern.ENTWICKLER, **{k: "anders"})   # A3074: je Schalter nur noch die Vorgabe
             self.assertIn("gleich für alle Projekte", str(f.exception))
         kern.projekt_einstellen(self.con, self.pid["LayerIT"], kern.ENTWICKLER, verteilen="an")   # derselbe Wert (Speichern): nichts
         self.assertNotIn("verteilen", self.einst("LayerIT"))

@@ -45,9 +45,8 @@ def _wahl(con, pid, schluessel):
 
 
 def an(con, pid):
-    """Rechnet das Projekt nachts den vollen Klick-Test? (Auslieferung durch die AMW, platz_wurzel, nicht „aus“)"""
-    return (kern.projekt_wahl(con, pid, "buendel_ausliefern") == "an" and bool(str(_wahl(con, pid, "platz_wurzel") or "").strip())
-            and str(_wahl(con, pid, "klick_nacht") or "").strip() != "aus")
+    """Rechnet das Projekt nachts den vollen Klick-Test? (platz_wurzel, nicht „aus“; die AMW liefert in jedem Projekt aus, A3074)"""
+    return bool(str(_wahl(con, pid, "platz_wurzel") or "").strip()) and str(_wahl(con, pid, "klick_nacht") or "").strip() != "aus"
 
 
 def _nacht(jetzt):

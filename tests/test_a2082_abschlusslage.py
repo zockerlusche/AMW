@@ -8,8 +8,7 @@ import unittest
 from unittest import mock
 
 from amw import abschluss, abschlusslage, aktionen, cli, db, feinplanung, kern, planansicht, planautomatik, planung, projektweg_seite
-from tests import gleich_schalter
-from tests import mit_thema
+from tests import gleich_schalter, mit_thema
 from tests import test_a2029_abschluss, test_a2031_feinplanung, test_projektweg_seite
 from tests.rundgang import Rundgang
 
@@ -20,7 +19,7 @@ class Grund(test_a2029_abschluss.Grund):
     def setUp(self):
         super().setUp()
         kern.projekt_einstellen(self.con, self.pid, "TL", plan_automatik="an")
-        gleich_schalter.alt(self.con, self.pid, "buendel_ausliefern", "versionen")   # A3021: Test des alten Wegs
+        gleich_schalter.ausgeliefert(self.con, self.pid, zeit="2099-01-01T00:00:00Z")   # A3074: Versionen Pflicht – alles ausgeliefert
 
     def b(self):
         return self.con.execute("SELECT * FROM bogen WHERE id = ?", (self.m,)).fetchone()
@@ -280,7 +279,6 @@ class Laufend(Grund):
     def test_ohne_fertig_wenn_schliesst_die_amw_ihn_nicht(self):
         with db.schreiben(self.con):
             self.con.execute("UPDATE bogen SET abnahme = '' WHERE id = ?", (self.m,))
-        gleich_schalter.setzen(self.con, self.pid, meilenstein_fertig='automatisch')
         self.an()
         self.assertEqual(self.runde(), [])
         self.assertEqual(self.b()["status"], "aktiv")
@@ -321,7 +319,6 @@ class Seite(Rundgang):
     LEAD = True
 
     def daten(self):
-        gleich_schalter.alt(self.con, self.pid, "buendel_ausliefern", "versionen")   # A3021: Test des alten Wegs
         from amw import grobplan, schalter
         kern.agent_neu(self.con, self.pid, "CC1")
         self.gestartet = []
@@ -331,6 +328,7 @@ class Seite(Rundgang):
             p.start()
             self.addCleanup(p.stop)
         test_projektweg_seite.demo(self.con, self.pid, "abschluss-ohne")
+        gleich_schalter.ausgeliefert(self.con, self.pid, zeit="2099-01-01T00:00:00Z")   # A3074: Versionen Pflicht – alles ausgeliefert
         self.m1 = self.con.execute("SELECT id FROM bogen WHERE titel = 'Welt sichtbar'").fetchone()[0]
         with db.schreiben(self.con):
             schalter._setzen(self.con, self.pid, "an")

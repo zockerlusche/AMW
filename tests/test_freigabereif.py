@@ -51,38 +51,11 @@ class Basis(unittest.TestCase):
 
 
 class Freigabereif(Basis):
-    def test_gruener_gesamtlauf_meldet_dem_pruefer(self):
-        prid = self.pruefung()
-        lid = self.gesamtlauf()
-        self.assertEqual(self.an(f"A{self.aid} freigabereif"), [("CC1", "info"), ("PR", "meldung")])
-        text = self.con.execute("SELECT kurz FROM nachricht WHERE kurz LIKE ?", (f"A{self.aid} freigabereif%",)).fetchone()[0]
-        self.assertEqual(text, f"A{self.aid} freigabereif: P{prid} grün, Gesamtlauf L{lid} grün auf genau {SHA[:8]} – Merge-OK:"
-                               f" amw freigabe merge {self.aid} --zweig a1")
-        self.gesamtlauf()                                                                         # eine Meldung je Stand
-        self.assertEqual(len(self.an(f"A{self.aid} freigabereif")), 2)
-
-    def test_anderer_stand_merge_ok_oder_kein_gesamtlauf_keine_meldung(self):
-        self.pruefung(ANDERER)
-        self.gesamtlauf()                                                                         # anderer SHA
-        self.gesamtlauf(beschreibung="Proben test_x")                                             # kein Gesamtlauf
-        self.assertEqual(self.an(f"A{self.aid} freigabereif"), [])
-        self.pruefung()
-        betrieb.freigabe_merge(self.con, self.pid, "TL", self.aid, "a1")                          # schon Merge-OK
-        self.gesamtlauf()
-        self.assertEqual(self.an(f"A{self.aid} freigabereif"), [])
-
     def test_rot_meldet_rot(self):
         self.pruefung()
         lid = self.gesamtlauf(rc=1)
         self.assertEqual(self.an(f"A{self.aid}: Gesamtlauf L{lid} rot"), [("CC1", "meldung"), ("PR", "meldung")])
         self.assertEqual(self.an(f"A{self.aid} freigabereif"), [])
-
-    def test_pruefung_erst_nach_dem_lauf(self):
-        self.gesamtlauf()
-        prid = self.pruefung(ergebnis="offen")
-        betrieb.pruefung_ergebnis(self.con, self.pid, "PR", prid, "gruen")
-        self.assertEqual(self.an(f"A{self.aid} freigabereif"), [("CC1", "info"), ("PR", "meldung")])
-
 
 class BitteAlsInfo(Basis):
     def test_info_mit_bitte_an_den_lead_abgewiesen(self):

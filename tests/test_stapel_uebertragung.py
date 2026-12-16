@@ -7,6 +7,7 @@ import os
 import unittest
 
 from amw import auslieferung, betrieb, kern
+from tests import gleich_schalter
 from tests import test_auslieferung as ta
 
 
@@ -18,10 +19,10 @@ class Stapel(unittest.TestCase):
         self.a = kern.aufgabe_neu(self.con, self.pid, "TL", "Erstes im Stapel", "CC1")
         self.b = kern.aufgabe_neu(self.con, self.pid, "TL", "Zweites im Stapel", "CC1")
         for aid in (self.a, self.b):                                                       # beide auf genau demselben SHA
-            betrieb.pruefbitte(self.con, self.pid, "CC1", "TL", "neu", self.sha, "x", aid)
+            betrieb.pruefbitte(self.con, self.pid, "CC1", "TL", ta.NEU, self.sha, "x", aid)
             prid = self.con.execute("SELECT max(id) FROM pruefung").fetchone()[0]
             betrieb.pruefung_ergebnis(self.con, self.pid, "TL", prid, "gruen")
-            betrieb.freigabe_merge(self.con, self.pid, "TL", aid, "neu", ausnahme="Baum bitgleich mit dem grünen Lauf")
+            gleich_schalter.merge_ok(self.con, self.pid, aid, ta.NEU, ausnahme="Baum bitgleich mit dem grünen Lauf")
         baum = self.g("rev-parse", f"{self.sha}^{{tree}}")                                 # nur der Betreff anders
         self.sha2 = self.g("commit-tree", baum, "-p", "main", "-m", "1.1.0: Neues Ding (Betreff ohne fremde Nummer)")
         self.g("branch", "neu2", self.sha2)
@@ -49,7 +50,7 @@ class Stapel(unittest.TestCase):
         self.assertIsNotNone(betrieb.gesamtlauf_ausnahme(self.con, self.pid, self.a, baum_gleich=lambda s: True))
         self.assertIsNone(betrieb.gesamtlauf_ausnahme(self.con, self.pid, self.a, baum_gleich=lambda s: False))
         self.assertIsNone(betrieb.gesamtlauf_ausnahme(self.con, self.pid, self.a))         # ohne Baumvergleich wie bisher
-        betrieb.freigabe_merge(self.con, self.pid, "TL", self.a, "neu2")                   # ein OK des Leads ohne Ausnahme zählt
+        gleich_schalter.merge_ok(self.con, self.pid, self.a, "neu2")                   # ein OK des Leads ohne Ausnahme zählt
         self.assertIsNone(betrieb.gesamtlauf_ausnahme(self.con, self.pid, self.a, baum_gleich=lambda s: True))
 
 
@@ -85,7 +86,7 @@ class StapelAusSauberenZweigen(unittest.TestCase):
     def test_gruen_auf_der_spitze_wird_nicht_verdraengt(self):
         self.gruen(self.a, "einzel", self.einzel)
         self.gruen(self.a, "stapel", self.spitze)
-        betrieb.freigabe_merge(self.con, self.pid, "TL", self.a, "stapel")
+        gleich_schalter.merge_ok(self.con, self.pid, self.a, "stapel")
         self.assertEqual(self.kette().uebertragen(self.spitze, "stapel"), [])
         self.assertIsNone(self.con.execute("SELECT 1 FROM pruefung WHERE sha = ?", (self.innen,)).fetchone())
         self.assertEqual(self.kette().staende(self.spitze), [])
@@ -134,8 +135,8 @@ class StapelMitAufgeloestemKonflikt(unittest.TestCase):
         self.gruen(self.a, "zweig-a", self.einzel_a)
         self.gruen(self.b, "zweig-b", self.einzel_b)
         self.gruen(self.a, "stapel", self.spitze)                                            # Lead prüft den Stapel (wie P482)
-        betrieb.freigabe_merge(self.con, self.pid, "TL", self.a, "stapel")
-        betrieb.freigabe_merge(self.con, self.pid, "TL", self.b, "zweig-b")                  # geht mit der Übertragung mit
+        gleich_schalter.merge_ok(self.con, self.pid, self.a, "stapel")
+        gleich_schalter.merge_ok(self.con, self.pid, self.b, "zweig-b")                  # geht mit der Übertragung mit
         aus = self.kette().uebertragen(self.spitze, "stapel")
         self.assertEqual(len(aus), 1, aus)                                                    # B: gleicher Inhalt, A: nicht
         self.assertTrue(self.con.execute("SELECT 1 FROM pruefung WHERE aufgabe_id = ? AND sha = ? AND ergebnis = 'gruen'",

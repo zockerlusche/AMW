@@ -747,11 +747,9 @@ def leer_lead(con, pid):
 
 
 def _bekommt_paket(con, pid, kennung):
-    """A2053 (3): Mit „Verteilen an“ und einem startklaren Paket, das passt, teilt die AMW selbst zu – dann keine Meldung an den
-    Lead. Die Meldung „nichts zu tun“ bleibt für den Fall startklarer Pakete, die nicht passen (A2975: ohne startklares keine)."""
+    """A2053 (3): Mit einem startklaren Paket, das passt, teilt die AMW selbst zu (Verteilen an, A3074: in jedem Projekt) – dann keine
+    Meldung an den Lead. Die Meldung „nichts zu tun“ bleibt für den Fall startklarer Pakete, die nicht passen (A2975: ohne startklares keine)."""
     from . import verteilen
-    if verteilen.einstellung(con, pid) != "an":
-        return False
     return any(verteilen.passt(con, pid, kennung, a)[0] == "ja" for a, _ in verteilen.kandidaten(con, pid))
 
 

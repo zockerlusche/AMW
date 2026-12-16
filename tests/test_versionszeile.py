@@ -6,6 +6,7 @@ import json
 import unittest
 
 from amw import betrieb, db, kern, versionshinweise, wissen
+from tests import gleich_schalter
 from tests import test_auslieferung as ta
 
 
@@ -18,11 +19,11 @@ class Versionszeile(unittest.TestCase):
 
     def test_zeile_traegt_den_hinweis_dieses_stands(self):
         aid = kern.aufgabe_neu(self.con, self.pid, "TL", "Neues Ding", "CC1")
-        betrieb.pruefbitte(self.con, self.pid, "CC1", "TL", "neu", self.sha, "x", aid, gruppe="neu", hinweis="Das neue Ding ist da.")
+        betrieb.pruefbitte(self.con, self.pid, "CC1", "TL", ta.NEU, self.sha, "x", aid, gruppe="neu", hinweis="Das neue Ding ist da.")
         betrieb.pruefung_ergebnis(self.con, self.pid, "TL", self.con.execute("SELECT max(id) FROM pruefung").fetchone()[0], "gruen")
-        betrieb.freigabe_merge(self.con, self.pid, "TL", aid)
+        gleich_schalter.merge_ok(self.con, self.pid, aid)
         self.gesamtlauf()
-        self.kette().ausliefern("neu")
+        self.kette().ausliefern(ta.NEU)
         r = self.text("1.1.0")
         self.assertIn("Das neue Ding ist da.", r["text_oeffentlich"] or "")              # nicht erst in der nächsten Version
         self.assertEqual(r["aufgaben"], f"A{aid}")

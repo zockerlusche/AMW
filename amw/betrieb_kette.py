@@ -1,6 +1,6 @@
 """Release-Kette und Merge-OK (Paket 2728, D2290 Gruppe 3; vorher in betrieb.py): die Regel der Prüfbitte zu fremden A-Nummern
-im Betreff (A1988), die Abnahme-Kette (Projekt-Einstellung abnahme_kette, Merge-Dienst), das Merge-OK des Leads bzw. Entwicklers
-(merge_ok, freigabe_merge) und die Gesamtlauf-Ausnahme. Gesperrt (abnahme.GESPERRT, Grund „Merge-Reihe, Auslieferung“) –
+im Betreff (A1988), das Merge-OK des Leads bzw. Entwicklers (merge_ok, freigabe_merge) und die Gesamtlauf-Ausnahme. Die
+Abnahme-Kette mit Merge-Dienst ist weg (A3074: abnahme_kette ist für alle aus – das Bündel der AMW liefert aus). Gesperrt (abnahme.GESPERRT, Grund „Merge-Reihe, Auslieferung“) –
 betrieb.py mit Läufen, Prüfungen und Meldungen ist frei und reicht die Namen weiter.
 """
 import json
@@ -30,16 +30,7 @@ def fremde_a_nummern(con, pid, sha, aufgabe_id):
     return fremd
 
 
-# --- Abnahme-Kette (Projekt-Einstellung abnahme_kette, Vorgabe aus) --------------------------------
-
-def merge_dienst(con, pid):
-    r = con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (pid,)).fetchone()
-    return json.loads(r[0] or "{}").get("merge_dienst") if r else None
-
-
-def kette_an(con, pid):
-    return kern.projekt_wahl(con, pid, "abnahme_kette") == "an" and bool(merge_dienst(con, pid))
-
+# --- Merge-OK ---------------------------------------------------------------------------------------
 
 def merge_ok(con, pid, aufgabe_id, zweig=None):
     """Gilt das Merge-OK des Leads (bzw. Entwicklers) für diese Aufgabe (und diesen Zweig)? Der jüngste Eintrag zählt.
@@ -91,36 +82,6 @@ def buendel_beendet(con, pid, zweig):
                                   (pid, v, muster)).fetchone())
 
 
-def _neuere_pruefung(con, pid, p):
-    return con.execute("SELECT id, sha, ergebnis FROM pruefung WHERE projekt_id = ? AND aufgabe_id = ? AND zweig = ? AND id > ?"
-                       " ORDER BY id DESC LIMIT 1", (pid, p["aufgabe_id"], p["zweig"], p["id"])).fetchone()
-
-
-def _merge_bitte(con, pid, p, ok):
-    """Merge-Bitte an den Merge-Dienst für genau den grünen Stand – höchstens einmal je Prüfung, nie für einen überholten
-    Stand. In der Transaktion des Aufrufers. Rückgabe: Text, was geschah."""
-    neuer = _neuere_pruefung(con, pid, p)
-    if neuer:
-        return f"keine Merge-Bitte: P{p['id']} ist überholt (P{neuer['id']} auf {neuer['sha'][:8]}, {neuer['ergebnis']})"
-    if con.execute("SELECT 1 FROM plan_ereignis WHERE projekt_id = ? AND art = 'merge_bitte' AND text = ?",
-                   (pid, f"P{p['id']}")).fetchone():
-        return f"Merge-Bitte für P{p['id']} ist schon raus"
-    dienst = merge_dienst(con, pid)
-    a = p["aufgabe_id"]
-    kurz = f"Merge-Bitte A{a}: {p['zweig']}@{p['sha'][:8]} (P{p['id']} GRÜN, Merge-OK {ok['von']})"
-    kern._posten(con, pid, "AMW", dienst, "auftrag", kurz,
-                 f"Zweig {p['zweig']}, genau dieser Stand: {p['sha']}\nPrüfung P{p['id']} von {p['pruefer']}: GRÜN"
-                 f"\nMerge-OK: {ok['von']} am {ok['zeit_utc'][:16].replace('T', ' ')} UTC\nGebaut von: {p['bauer']}"
-                 "\n\nNur genau diesen SHA mergen (anderer Stand = neue Prüfung). Ergebnis bitte mit"
-                 f" `amw posten --an zustaendig --aufgabe {a} --art meldung --kurz …` melden.", aufgabe_id=a)
-    kopie = [x for x in dict.fromkeys([p["bauer"], kern.zustaendig(con, pid, a), kern.lead(con, pid)]) if x and x != dienst]
-    if kopie:
-        kern._posten(con, pid, "AMW", ",".join(kopie), "info", f"Kopie: {kurz} → {dienst}", aufgabe_id=a)
-    db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art="merge_bitte", aufgabe_id=a,
-                 text=f"P{p['id']}")
-    return f"Merge-Bitte an {dienst}: {p['zweig']}@{p['sha'][:8]} (P{p['id']})"
-
-
 def gesamtlauf_ausnahme(con, pid, aufgabe_id, baum_gleich=None):
     """Ausnahme vom Gesamtlauf, die Lead/Entwickler mit dem Merge-OK vermerkt hat (freigabe merge … --ausnahme „Grund“) –
     die Zeile oder None. Gilt nur, solange danach kein neues Merge-OK ohne Ausnahme und keine Rücknahme kam (A1644, TL P138).
@@ -160,20 +121,19 @@ def _pruefer_recht(con, pid, von, aufgabe_id, zweig, ausnahme):
 
 def freigabe_merge(con, pid, von, aufgabe_id, zweig=None, zurueck=False, ausnahme=None):
     """Merge-OK des Leads/Entwicklers für eine Aufgabe (optional nur einen Zweig) – „bei grüner Prüfung gilt mein OK“.
-    Liegt schon ein GRÜN auf dem neuesten Stand vor, geht die Merge-Bitte sofort. zurueck: OK zurücknehmen.
-    ausnahme: Grund, warum ohne eigenen Gesamtlauf ausgeliefert werden darf (liest amw release ausliefern)."""
+    zurueck: OK zurücknehmen. ausnahme: Grund, warum ohne eigenen Gesamtlauf ausgeliefert werden darf (liest amw release ausliefern)."""
     if not con.execute("SELECT 1 FROM aufgabe WHERE id = ? AND projekt_id = ?", (aufgabe_id, pid)).fetchone():
         raise kern.AmwFehler(f"A{aufgabe_id} gibt es nicht")
     zweig = (zweig or "").strip() or None
     ausnahme = (ausnahme or "").strip() or None
     if not kern.ist_lead(con, pid, von):
         _pruefer_recht(con, pid, von, aufgabe_id, zweig, ausnahme)
-    if not zurueck and von not in ("AMW", kern.ENTWICKLER):     # A2125: bei Bündeln ohne Agent gibt das Merge-OK die AMW –
-        from . import buendel_auslieferung, riskant              # der Lead nur noch für „Lead liest“ (Riskantes, TH167 F4)
-        if buendel_auslieferung.agenten_aus(con, pid) and kern.ist_lead(con, pid, von) and not riskant.lead_liest(con, aufgabe_id):
+    if not zurueck and von not in ("AMW", kern.ENTWICKLER):     # A2125: im Bündel gibt das Merge-OK die AMW – der Lead nur
+        from . import buendel_auslieferung, riskant              # noch für „Lead liest“ (Riskantes, TH167 F4)
+        if kern.ist_lead(con, pid, von) and not riskant.lead_liest(con, aufgabe_id):
             from . import buendel_zusammensetzen                 # A2375: noch nicht eingestuft → jetzt, statt das OK abzulehnen
             buendel_zusammensetzen.einstufen(con, pid, aufgabe_id)
-        if buendel_auslieferung.agenten_aus(con, pid) and not (kern.ist_lead(con, pid, von) and riskant.lead_liest(con, aufgabe_id)):
+        if not (kern.ist_lead(con, pid, von) and riskant.lead_liest(con, aufgabe_id)):
             raise kern.AmwFehler(f"Merge-OK A{aufgabe_id}: {buendel_auslieferung.AGENTEN_AUS} – der Lead gibt es nur bei „Lead liest“")
     if ausnahme and zurueck:
         raise kern.AmwFehler("--ausnahme gehört zu einem Merge-OK, nicht zur Rücknahme")
@@ -197,14 +157,6 @@ def freigabe_merge(con, pid, von, aufgabe_id, zweig=None, zurueck=False, ausnahm
         if zurueck:
             return f"Merge-OK für A{aufgabe_id} zurückgenommen"
         status = con.execute("SELECT status FROM aufgabe WHERE id = ?", (aufgabe_id,)).fetchone()[0]
-        if status in ("fertig", "verworfen"):            # z. B. schon von Hand gemergt – keine Bitte, kein Weckruf
-            return f"Merge-OK für A{aufgabe_id} vermerkt – die Aufgabe ist {status}, keine Merge-Bitte"
-        if not kette_an(con, pid):
-            return (f"Merge-OK für A{aufgabe_id} vermerkt – die Abnahme-Kette ist aus (amw projekt einstellen abnahme_kette=an"
-                    " merge_dienst=<Name>); die Merge-Bitte schickst du wie bisher selbst")
-        sql = "SELECT * FROM pruefung WHERE projekt_id = ? AND aufgabe_id = ?" + (" AND zweig = ?" if zweig else "")
-        p = con.execute(sql + " ORDER BY id DESC LIMIT 1", (pid, aufgabe_id, *([zweig] if zweig else []))).fetchone()
-        if p and p["ergebnis"] == "gruen":
-            return f"Merge-OK für A{aufgabe_id}: " + _merge_bitte(con, pid, p, merge_ok(con, pid, aufgabe_id, p["zweig"]))
-        return (f"Merge-OK für A{aufgabe_id} vermerkt – die Merge-Bitte geht von selbst an {merge_dienst(con, pid)}, sobald eine"
-                " Prüfung dieser Aufgabe GRÜN ist")
+        if status in ("fertig", "verworfen"):            # z. B. schon von Hand gemergt
+            return f"Merge-OK für A{aufgabe_id} vermerkt – die Aufgabe ist {status}"
+        return f"Merge-OK für A{aufgabe_id} vermerkt – das Bündel der AMW nimmt das Paket mit"

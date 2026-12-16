@@ -234,11 +234,10 @@ def _startvorschlaege(con, pid, merk):
 def _planung(con, pid, merk):
     """Vorgelegte Spezifikationen und Pläne, für die er verantwortlich ist, und seine eigenen Aufgaben (ohne geparkte)."""
     p, aus = planung.freigaben_offen(con, pid), []
-    if not (kern.projekt_wahl(con, pid, "spec_frei") == "lead" and kern.lead(con, pid)):
-        for s in p["spezifikationen"]:
-            nr = _wert(con, "SELECT nr FROM bogen WHERE id = ?", s["bogen_id"])
-            aus.append(_eintrag(f"S{s['bogen_id']}-{s['teil']}", "plan", f"M{nr}-{s['teil']}", s["titel"], "freigeben", s["geaendert_utc"],
-                                {"sicht": "projektweg", "schritt": "fein", "nr": s["bogen_id"]}))   # A2863: Knopf an der Zeile im Projektweg
+    for s in p["spezifikationen"]:                      # A3074: Spezifikationen gibt der Mensch frei (spec_frei gleich für alle)
+        nr = _wert(con, "SELECT nr FROM bogen WHERE id = ?", s["bogen_id"])
+        aus.append(_eintrag(f"S{s['bogen_id']}-{s['teil']}", "plan", f"M{nr}-{s['teil']}", s["titel"], "freigeben", s["geaendert_utc"],
+                            {"sicht": "projektweg", "schritt": "fein", "nr": s["bogen_id"]}))   # A2863: Knopf an der Zeile im Projektweg
     for a in p["plaene"]:                               # A2863: „Entscheiden“ an seinem Meilenstein – geplant: Feinplanung, sonst Umsetzung
         b = con.execute("SELECT b.id, b.status FROM aufgabe a LEFT JOIN bogen b ON b.id = a.bogen_id WHERE a.id = ?", (a["id"],)).fetchone()
         ziel = {"sicht": "projektweg", "schritt": "fein" if b["status"] == "geplant" else "umsetzung", "nr": b["id"]} if b and b["id"] else {"sicht": "aufgabe", "nr": a["id"]}

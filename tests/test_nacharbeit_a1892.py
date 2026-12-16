@@ -38,13 +38,12 @@ class Grund(unittest.TestCase):
 
 class RechteEinstellungen(Grund):
     def test_entwickler_aus_agenten_sitzung_abgewiesen(self):
-        for wert in ("paket_pruefer=CC1", "leerlauf_lead=CC1", "limit_halt=80", "merge_blick=alle", "merge_aussen_pruefung=aus"):
+        for wert in ("paket_pruefer=CC1", "leerlauf_lead=CC1", "limit_halt=80"):
             for env in ({"CLAUDECODE": "1"}, {"CLAUDE_CODE_MESSAGING_SOCKET": r"\\.\pipe\x"}):
                 rc, aus = self.cli("projekt", "einstellen", wert, "--von", "Entwickler", env=env)
                 self.assertNotEqual(rc, 0, (wert, env))
                 self.assertIn("nicht aus einer Agenten-Sitzung", aus)
         self.assertEqual(limithalt.schwelle(self.con, self.pid), 95)                               # nichts geändert
-        self.assertEqual(kern.projekt_wahl(self.con, self.pid, "merge_blick"), "server")
 
     def test_mensch_im_terminal_und_lead_erlaubt(self):
         rc, aus = self.cli("projekt", "einstellen", "limit_halt=80", "--von", "Entwickler")

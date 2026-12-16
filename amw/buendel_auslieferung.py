@@ -47,7 +47,7 @@ from . import db, kern
 ART, BEFUND, SPERRE = "buendel_auslieferung", "buendel_befund", "buendel_ablauf"
 WARTET = "buendel_wartet"                       # A2372 (L2): Runde ohne Anstoß, {"bereit", "n"} – nur bei Änderung
 PULS_S, PULS_TOT_S, START_S = 60, 15 * 60, 180   # A2294: Herzschlag; ohne ihn so lange gilt ein Ablauf als tot; so lange darf der Start dauern
-SCHALTER = "buendel_ausliefern"
+
 # A2438 (Teststufen 2/4, B2993 Punkte 3, 5, 7): tagsüber sammeln sich grüne Pakete (Merge-OK) – kein Volltest. EINMAL nachts
 # (buendel_nacht, Vorgabe 02:00, Fenster NACHT_FENSTER_H) ein Bündel mit Volltest (alle Klick-Tests). Ein Fix geht jederzeit, aber nur mit
 # dem OK des Menschen (Ereignis FIX je Paket): nur diese Pakete, Kurztest und die betroffenen Klick-Tests. Von Hand nur der Mensch.
@@ -67,19 +67,12 @@ BASIS_ROT_MIN, BASIS_ROT_VORGABE = "buendel_basis_rot_min", 120   # A2888 (P1877
 FIX_MAIN = re.compile(r"main\s+(ist\s+)?rot|fix\s+main", re.I)   # A2888: so heißen Pakete, die ein rotes main reparieren (A2886, A2887)
 
 
-AGENTEN_AUS = ("Stapeln, Nummerieren und Ausliefern macht die AMW selbst (Bündeln ohne Agent, buendel_ausliefern = an) –"
-               " nicht ein Agent (A2125)")
-
-
-def agenten_aus(con, pid):
-    """A2125 (F5402 A): Ist Bündeln ohne Agent eingeschaltet? Dann stapeln, nummerieren und liefern Agenten nicht mehr aus, und die
-    AMW schickt ihnen dafür keine Aufträge. Bei „aus“ (Vorgabe) bleibt alles wie vorher – sonst könnte niemand ausliefern."""
-    return kern.projekt_wahl(con, pid, SCHALTER) == "an"
+AGENTEN_AUS = ("Stapeln, Nummerieren und Ausliefern macht die AMW selbst (Bündeln ohne Agent) – nicht ein Agent (A2125)")
 
 
 def nur_ablauf(con, pid, von, was, mensch_am_terminal=False):
-    """A2125: bei buendel_ausliefern = an nur die AMW selbst – und der Mensch in seinem eigenen Terminal. Sonst AmwFehler."""
-    if not agenten_aus(con, pid) or von == "AMW" or (von == kern.ENTWICKLER and mensch_am_terminal):
+    """A2125: nur die AMW selbst – und der Mensch in seinem eigenen Terminal (A3074: in jedem Projekt). Sonst AmwFehler."""
+    if von == "AMW" or (von == kern.ENTWICKLER and mensch_am_terminal):
         return
     raise kern.AmwFehler(f"{was}: {AGENTEN_AUS}")
 
@@ -189,11 +182,10 @@ def waechter_fehler(con, pid, lid):
 
 
 def gruen_ins_buendel(con, pid, p, ergebnis):
-    """A2124: GRÜN auf ein Fenster-Paket bei buendel_ausliefern = an weckt nicht – die Aufgabe wartet still auf das Bündel (Grund
-    BUENDEL_GRUND, Sorte wartet_stapel: gibt den Agenten frei, A2053) statt „alle Gründe erledigt – weiter“. A2316 (Kernmotor): den
-    Grund bekommt die Aufgabe immer, auch bei aus – sonst wartet sie ohne Grund beim Agenten, er gilt als beschäftigt und bekommt
-    keinen Nachschub (CCamw2, 29.11.); eine noch „laufende“ Aufgabe geht dabei auf „wartet“. Nur das stille Wecken gilt allein bei an.
-    p = Zeile der Prüfung; läuft im Schreibvorgang des Aufrufers. Rückgabe: True = Bündelbetrieb (der Aufrufer weckt nicht)."""
+    """A2124: GRÜN auf ein Fenster-Paket weckt nicht – die Aufgabe wartet still auf das Bündel (Grund BUENDEL_GRUND, Sorte
+    wartet_stapel: gibt den Agenten frei, A2053) statt „alle Gründe erledigt – weiter“. A2316 (Kernmotor): sonst wartete sie ohne Grund
+    beim Agenten, er gälte als beschäftigt und bekäme keinen Nachschub (CCamw2, 29.11.); eine noch „laufende“ Aufgabe geht dabei auf
+    „wartet“. p = Zeile der Prüfung; läuft im Schreibvorgang des Aufrufers. Rückgabe: True = Bündelbetrieb (der Aufrufer weckt nicht)."""
     if ergebnis != "gruen" or not p["aufgabe_id"] or str(p["zweig"] or "").startswith("buendel-"):
         return False
     a = con.execute("SELECT status FROM aufgabe WHERE id = ?", (p["aufgabe_id"],)).fetchone()
@@ -202,7 +194,7 @@ def gruen_ins_buendel(con, pid, p, ergebnis):
         if a["status"] == "laeuft":
             con.execute("UPDATE aufgabe SET status = 'wartet', geaendert_utc = ? WHERE id = ?", (db.jetzt(), p["aufgabe_id"]))
         wartegrund.anlegen(con, pid, "AMW", p["aufgabe_id"], BUENDEL_GRUND)
-    return kern.projekt_wahl(con, pid, SCHALTER) == "an"
+    return True
 
 
 def befund_offen(con, pid, aid, kopf):
@@ -477,16 +469,15 @@ def starter_starten(pid):
 
 
 def anstossen(con, pid, von, grund, starten=None, stufe=None, fix=None, pakete=None):
-    """Vom Dienst (von „AMW“: stufe nacht | fix) oder von Hand – A2438: nur der Mensch (stufe hand). Rückgabe {"starter", "ausliefern"}."""
+    """Vom Dienst (von „AMW“: stufe nacht | fix) oder von Hand – A2438: nur der Mensch (stufe hand). Rückgabe {"starter"}."""
     if von not in ("AMW", kern.ENTWICKLER):
         raise kern.AmwFehler(VON_HAND)
     stufe = stufe or ("hand" if von != "AMW" else "nacht")
     h = hindernis(con, pid)
     if h:
         raise kern.AmwFehler(f"Jetzt kein Bündel: {h}")
-    an = kern.projekt_wahl(con, pid, SCHALTER) == "an"
     sid = sperre_setzen(con, pid)                                      # A2294: ab jetzt stößt niemand ein zweites an
-    _ereignis(con, pid, ART, schritt="angestossen", von=von, grund=grund, ausliefern=an, sperre=sid, art=stufe, fix=list(fix or []),
+    _ereignis(con, pid, ART, schritt="angestossen", von=von, grund=grund, sperre=sid, art=stufe, fix=list(fix or []),
               pakete=sorted(pakete or []))                              # A2456: welche Pakete bereitstanden
     try:
         starter = (starten or starter_starten)(pid)
@@ -495,7 +486,7 @@ def anstossen(con, pid, von, grund, starten=None, stufe=None, fix=None, pakete=N
         raise
     if starter:
         _sperre_schreiben(con, sid, prozess=starter, puls=db.jetzt())
-    return {"starter": starter, "ausliefern": an}
+    return {"starter": starter}
 
 
 def _letzte_auslieferung(con, pid):
@@ -592,7 +583,7 @@ def live_halten(con, pid, kand):
 
 
 def runde(con, jetzt=None, starten=None):
-    """Dienst: je Projekt mit buendel_ausliefern = an fragt der Auslöser (A2119), ob jetzt gebündelt wird. Rückgabe: Texte."""
+    """Dienst: je Projekt fragt der Auslöser (A2119), ob jetzt gebündelt wird. Rückgabe: Texte."""
     import time
     from . import buendel_zusammensetzen, mitschrift, waechter
     aus, zeiten = [], []
@@ -601,7 +592,7 @@ def runde(con, jetzt=None, starten=None):
         von_hand_abschliessen(con, pid)                                  # A2462 Punkt 7: meldet selbst (Lead, auto_fertig); aus = nur Anstöße
         releases_nachtragen(con, pid)                                    # A2527 Punkt 17: Versions-Tags ohne Release-Eintrag
         zeiten.append(f"P{pid} Hand-Abschluss {time.time() - t:.1f} s")   # A2523: Zeit je Schritt in die mitschrift
-        if kern.projekt_wahl(con, pid, SCHALTER) != "an" or hindernis(con, pid):
+        if hindernis(con, pid):
             continue
         h = haengendes_bereit(con, pid)                                  # A2455: ein grünes „bereit“-Bündel hängt nie – gleich jetzt
         if h and not h["zurueckgestellt"]:                               # A2895: zurückgestellt (p-Pakete liefen) – unten, nach p_laufend
@@ -611,9 +602,6 @@ def runde(con, jetzt=None, starten=None):
             continue
         t = time.time()
         kand = [p for p in buendel_zusammensetzen.kandidaten(con, pid) if not p.get("befund")]   # A2124: Befund offen zählt nicht
-        from . import betrieb
-        if betrieb.kette_an(con, pid):                                   # A2467 Punkt 11: Abnahme-Kette an – erst mit dem Merge-OK
-            kand = [p for p in kand if betrieb.merge_ok(con, pid, p["id"], p.get("zweig"))]   # des Merge-Dienstes
         kand = live_halten(con, pid, kand)                               # A2890: Prüfpunkt und „Live erst nach Freigabe“ halten
         bereit = [p["id"] for p in kand]
         zeiten.append(f"P{pid} Kandidaten {time.time() - t:.1f} s")
@@ -937,7 +925,7 @@ class Lauf:
         self.kette = kette or self._kette
         self.warte = warte
         self.waechter = waechter or (lambda lid: waechter_fehler(con, pid, lid))       # A2298: Wächter-Fehler eines Teil-Laufs
-        self.ausliefern = kern.projekt_wahl(con, pid, SCHALTER) == "an"     # A2455: jedes Projekt (ohne Dienst/Web/GitHub außer AMW)
+
         self.zweig = None
         self.erledigt = []
         self.teilungen = 0
@@ -1153,14 +1141,7 @@ class Lauf:
         return sorted(set(da)) if ids and len(da) == len(ids) else None
 
     def gruen(self, stand, lid, kurz=None):
-        from . import buendel
         self.zweig_setzen(stand)
-        if not self.ausliefern:
-            v = {"version": stand["version"], "sha": stand["sha"], "drin": stand["aufgaben"]}
-            buendel.bereit_melden(self.con, self.pid, self.zweig, v, 0, lid, self.e["gesamtlauf_befehl"])
-            self.schritt(f"bereit {stand['version']}", schritt="bereit", zweig=self.zweig, version=stand["version"], lauf=lid)
-            self.wackler_melden(stand, lid, "bereit")
-            return "bereit"
         self.freigeben(stand, lid, kurz)
         self.liefern(stand["version"], stand["sha"], stand["aufgaben"], lid)
         self.schritt(f"ausgeliefert {stand['version']}", schritt="ausgeliefert", zweig=self.zweig, version=stand["version"], lauf=lid,
@@ -1284,7 +1265,7 @@ class Lauf:
         h = hindernis(self.con, self.pid, eigener=True)
         if h:
             raise Abbruch(f"jetzt nicht: {h}")
-        haengend = haengende_bereit(self.con, self.pid) if self.ausliefern else []   # A2455: erst die hängenden „bereit“-Bündel –
+        haengend = haengende_bereit(self.con, self.pid)                                 # A2455: erst die hängenden „bereit“-Bündel –
         for aelter in haengend[1:]:                                                     # ältere aufgelöst (CCamwTL #40826),
             self.aufloesen(aelter, "ein jüngeres liegt bereit")
         if haengend:                                                                    # das jüngste ausgeliefert, sonst neu

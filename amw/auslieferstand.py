@@ -73,9 +73,8 @@ def ohne_code(con, a):
 
 
 def fehlt(con, pid, bid):
-    """Nummern der fertigen Pakete des Meilensteins, die noch nicht ausgeliefert sind – [] heißt: alles ausgeliefert (oder keine Pflicht)."""
-    if kern.projekt_wahl(con, pid, "versionen") != "pflicht":
-        return []
+    """Nummern der fertigen Pakete des Meilensteins, die noch nicht ausgeliefert sind – [] heißt: alles ausgeliefert (Versionen sind
+    Pflicht in jedem Projekt, A3074)."""
     zeilen = con.execute("SELECT id, beleg, fertig_utc FROM aufgabe WHERE bogen_id = ? AND projekt_id = ? AND status = 'fertig' ORDER BY id",
                          (bid, pid)).fetchall()
     if not zeilen:

@@ -37,7 +37,7 @@ GESPERRT = (
     ("amw/dienst.py", "fest", "Disponent (Dienst)"),
     ("amw/arbeitspaket*.py", "fest", "Pakete und Zustände"),
     ("amw/auslieferung.py", "fest", "Auslieferung und Merge-Reihe"),
-    ("amw/releasetakt.py", "fest", "Auslieferung"),
+
     ("amw/benutzer.py", "fest", "Rechte"),
     ("amw/bruecke.py", "fest", "Rechte (Dateiaustausch)"),
     ("amw/mcp_server.py", "fest", "Rechte (Connector)"),

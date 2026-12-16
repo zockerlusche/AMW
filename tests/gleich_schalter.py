@@ -1,30 +1,29 @@
-"""A3021 (B3091, Lead F5746 A): Hilfe für Tests. Die Schalter in kern.GLEICH_FUER_ALLE gelten für alle Projekte gleich und lassen sich
-nicht mehr je Projekt einstellen (kern.projekt_einstellen lehnt ab). Tests, die einen der anderen Wege prüfen (bis das Folgepaket sie
-entfernt), schreiben den Wert direkt in die Test-DB – nie in eine echte."""
+"""A3021 (B3091, Lead F5746 A): Hilfe für Tests. Die Schalter in kern.GLEICH_FUER_ALLE gelten für alle Projekte gleich; die Wege der
+anderen Werte sind weg (A3074). Tests, die lebenden Code prüfen (Release-Kette, Abschlusslage, Veröffentlichen), nehmen im setUp den
+lebenden Weg: Merge-OK vom Menschen (merge_ok), Stände mit Versions-Commit auf einem Zweig wie im Bündel (buendel-X.Y.Z). Schreibt nur
+in die Test-DB, nie in eine echte."""
 import json
 
-from amw import db, kern
+from amw import db
 
 
-# die Vorgaben vor A3021 – für Tests der alten Wege (Lead liefert aus, Vorschlag an den Lead, Versionen empfohlen …)
-ALT = {"buendel_ausliefern": "aus", "verteilen": "vorschlag", "versionen": "empfohlen", "meilenstein_fertig": "vorschlag", "p_motor": "cli"}
+def merge_ok(con, pid, aufgabe_id, zweig=None, **kw):
+    """A3074: das Merge-OK auf dem lebenden Weg – der Mensch gibt es (der Lead nur noch bei „Lead liest“, A2125)."""
+    from amw import betrieb, kern
+    return betrieb.freigabe_merge(con, pid, kern.ENTWICKLER, aufgabe_id, zweig, **kw)
 
 
-def alt(con, pid, *schluessel):
-    """Die alte Vorgabe dieser Schalter in die Test-DB schreiben (wie ein Projekt ohne Eintrag vor A3021)."""
-    setzen(con, pid, **{k: ALT[k] for k in schluessel})
-
-
-def setzen(con, pid, **werte):
-    """Schalter aus kern.GLEICH_FUER_ALLE direkt in projekt.einstellungen der Test-DB schreiben. thema_freigabe ist eine Regel
-    (Co-Entwickler gesetzt → co+lead) und lässt sich so nicht setzen – dafür co_entwickler setzen."""
-    fremd = sorted(set(werte) - set(kern.GLEICH_FUER_ALLE))
-    if fremd or "thema_freigabe" in werte:
-        raise ValueError(f"nur für gleiche Schalter (ohne thema_freigabe): {fremd or ['thema_freigabe']}")
-    with db.schreiben(con):
-        e = json.loads(con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (pid,)).fetchone()[0] or "{}")
-        e.update(werte)
-        con.execute("UPDATE projekt SET einstellungen = ? WHERE id = ?", (json.dumps(e), pid))
+def ausgeliefert(con, pid, titel="ausgeliefert", zeit=None):
+    """A3074: Versionen sind in jedem Projekt Pflicht – nach fertigen Paketen die nächste Version eintragen, wie es die Auslieferung tut
+    (sonst wartet der Meilenstein auf die Auslieferung). zeit: Zeitpunkt der Version (für Tests mit fertig_utc in der Zukunft).
+    Rückgabe: die Version."""
+    from amw import kern, wissen
+    version = kern.versions_stand(con, pid)["vorschlag"][0]
+    wissen.release_version(con, pid, kern.ENTWICKLER, version, titel)
+    if zeit:
+        with db.schreiben(con):
+            con.execute("UPDATE release SET zeit_utc = ? WHERE projekt_id = ? AND art = 'version' AND version = ?", (zeit, pid, version))
+    return version
 
 
 def sdk_python(con, pid, pfad="python"):

@@ -7,7 +7,6 @@ Auf #planung fallen das Freigabe-Band und der Knopf „Neuer Meilenstein“ weg;
 Bilder PC/Handy hell/dunkel über AMW_RUNDGANG_BILDER."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 from amw import db, fuer_dich, kern, planung, projektweg_seite, push, workbench
-from tests import gleich_schalter
 from tests import test_projektweg_seite as pw
 from tests.rundgang import Rundgang
 from tests.test_planung import alter_bestand
@@ -59,13 +58,6 @@ class Server(Grund):
         f = projektweg_seite.daten(self.con, self.pid)["freigaben"]
         self.assertEqual([(s["bogen"], s["teil"], s["version"]) for s in f["spezifikationen"]], [(self.m2, "anforderungen", 2)])
         self.assertEqual([(p["id"], p["bogen"], p["plan"]) for p in f["plaene"]], [(self.a, self.m1, "Szene zuerst, dann Kamera.")])
-
-    def test_gibt_der_lead_frei_ist_der_mensch_nicht_dran(self):
-        self.spec()
-        if not kern.lead(self.con, self.pid):
-            kern.agent_neu(self.con, self.pid, "LEAD", rolle="lead")
-        gleich_schalter.setzen(self.con, self.pid, spec_frei='lead')
-        self.assertEqual(projektweg_seite.daten(self.con, self.pid)["freigaben"]["spezifikationen"], [])
 
     def test_zaehlt_in_die_menuezahl(self):
         vorher = len(self.dinge())

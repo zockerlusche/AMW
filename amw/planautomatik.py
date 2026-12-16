@@ -372,15 +372,13 @@ def bereit_melden(con, pid, b):
 
 
 def meilenstein_projekt(con, pid):
-    """Geplante oder aktive Meilensteine mit mindestens einer Aufgabe und keiner offenen: Vorschlag an den Lead (einmal je Stand)
-    oder – Projekt-Einstellung meilenstein_fertig = automatisch – selbst abschließen; hält die Versions-Pflicht das auf, wird es
-    ein Vorschlag mit Grund. A2002: endet er mit einem Urteil, bleibt er offen und ist „bereit zur Abnahme“ (Abschlussbericht,
+    """Geplante oder aktive Meilensteine mit mindestens einer Aufgabe und keiner offenen: selbst abschließen (A3074: für alle
+    Projekte); hält die Versions-Pflicht das auf, wird es ein Vorschlag an den Lead mit Grund (einmal je Stand). A2002: endet er mit einem Urteil, bleibt er offen und ist „bereit zur Abnahme“ (Abschlussbericht,
     Meldung an Lead und Co) – fertig wird er erst mit dem Ja zum Abschluss (planansicht.freigeben). Rückgabe [(Bogen-Nr,
     „fertig“ | „vorschlag“ | „bereit“)]."""
     from . import abschlusslage, planung
     if not an(con, pid):
         return []
-    auto = kern.projekt_wahl(con, pid, "meilenstein_fertig") == "automatisch"
     lead = kern.lead(con, pid)
     aus = []
     for b in con.execute(   # A2949: zurückgestellt zählt hier nicht (Automatik)
@@ -403,28 +401,24 @@ def meilenstein_projekt(con, pid):
                        (b["id"], VORSCHLAG, letzte)).fetchone():
             continue                                     # schon vorgeschlagen, seitdem nichts Neues fertig
         n = con.execute("SELECT count(*), sum(status = 'fertig') FROM aufgabe WHERE bogen_id = ?", (b["id"],)).fetchone()
-        grund = None
-        if auto:
-            try:
-                planung.bogen_status(con, pid, "AMW", b["id"], "fertig", automatik=True)
-                if lead:
-                    with db.schreiben(con):
-                        kern._posten(con, pid, "AMW", lead, "info", f"M{b['nr']} „{b['titel'][:80]}“ abgeschlossen – alle Aufgaben fertig",
-                                     f"{n[1] or 0} von {n[0]} Aufgaben fertig, der Rest verworfen. Die AMW hat ihn abgeschlossen"
-                                     " (Einstellungen › Projekt › Meilenstein fertig: automatisch).")
-                aus.append((b["id"], "fertig"))
-                continue
-            except kern.AmwFehler as e:
-                grund = str(e)
+        try:
+            planung.bogen_status(con, pid, "AMW", b["id"], "fertig", automatik=True)
+            if lead:
+                with db.schreiben(con):
+                    kern._posten(con, pid, "AMW", lead, "info", f"M{b['nr']} „{b['titel'][:80]}“ abgeschlossen – alle Aufgaben fertig",
+                                 f"{n[1] or 0} von {n[0]} Aufgaben fertig, der Rest verworfen. Die AMW hat ihn abgeschlossen.")
+            aus.append((b["id"], "fertig"))
+            continue
+        except kern.AmwFehler as e:
+            grund = str(e)
         with db.schreiben(con):
             db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art=VORSCHLAG, bogen_id=b["id"],
-                         text=f"{n[1] or 0}/{n[0]} fertig" + (f" · {grund[:200]}" if grund else ""))
+                         text=f"{n[1] or 0}/{n[0]} fertig · {grund[:200]}")
             if lead:
                 kern._posten(con, pid, "AMW", lead, "meldung",
                              f"M{b['nr']} „{b['titel'][:80]}“: alle Aufgaben fertig – abschließen?",
                              f"{n[1] or 0} von {n[0]} Aufgaben fertig, keine offen. Abschließen: Planung › Meilenstein › „Abschließen“"
-                             f" oder amw bogen status M{b['nr']} fertig."
-                             + (f" Automatisch ging es nicht: {grund}" if grund else ""))
+                             f" oder amw bogen status M{b['nr']} fertig. Automatisch ging es nicht: {grund}")
         aus.append((b["id"], "vorschlag"))
     return aus
 

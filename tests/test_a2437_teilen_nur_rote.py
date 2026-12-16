@@ -40,7 +40,6 @@ class NurModule(LaufGrund):
 
 class TeilenNurRote(Grund):
     def test_haelften_rechnen_nur_die_roten_module(self):
-        self.an()
         a = self.p_paket("Gut", T1, {"lib/a.py": "A = 1\n"})
         b = self.p_paket("Auch gut", T2, {"lib/b.py": "B = 1\n"})
         c = self.p_paket("Böse", T3, {"lib/boese.py": "C = 1\n"})
@@ -66,7 +65,6 @@ class TeilenNurRote(Grund):
 
     def test_ohne_erkennbare_rote_module_wie_bisher(self):
         """Ohne Liste (z. B. ein anderer Testbefehl als amw.testlauf): die Hälften rechnen den Befehl ganz – wie vor A2437."""
-        self.an()
         self.p_paket("Gut", T1, {"lib/a.py": "A = 1\n"})
         self.p_paket("Böse", T2, {"lib/boese.py": "B = 1\n"})
         aufrufe, orig = [], buendel.gesamtlauf_rechnen

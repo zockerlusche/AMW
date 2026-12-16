@@ -382,7 +382,6 @@ class NurMain(AGrund):
     Attrappen-Befehl BOESE) – vorher BuendelFehler „Kein Paket im Bündel – keine Version“, Teilen hielt mit UNKLAR an."""
 
     def boese_zuerst(self):
-        self.an()
         b = self.p_paket("Böse", T1, {"lib/boese.py": "B = 1\n"})                 # das erste Paket auf main: main läuft allein
         a = self.p_paket("Gut", T2, {"lib/a.py": "A = 1\n"})
         return a, b

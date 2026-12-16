@@ -8,7 +8,6 @@ from unittest import mock
 
 from amw import (aktionen, arbeitspaket, auslieferung, cli, db, dokumente, fertigquelle, kern, planung, reihenfolge, urteil, verlauf_quellen, verteilen, waechter, wartegrund,
                  workbench, zeitplan, zwischenpruefung)
-from tests import gleich_schalter
 from tests import test_eingriff_verschieben
 
 MENSCH = kern.ENTWICKLER
@@ -366,7 +365,6 @@ class Anzeige(Grund):
         self.assertEqual(self.con.execute("SELECT agent FROM aufgabe WHERE id = ?", (r["paket"],)).fetchone()[0], "CC2")
 
     def test_verteilen_und_weckruf_lassen_die_wartenden(self):
-        gleich_schalter.setzen(self.con, self.pid, verteilen='an')
         p = self.punkt()["paket"]
         self.setze(self.b, agent=None)
         self.fertig(self.a)

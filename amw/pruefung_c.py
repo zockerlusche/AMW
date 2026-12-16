@@ -372,7 +372,7 @@ def _tests_uebersprungen(ausgabe):
     return int(m[-1]) if m else 0
 
 
-def zweig_befund(quelle, zweig, bereiche, typ=None, haupt="main", aussen=True, sperrmuster=None):
+def zweig_befund(quelle, zweig, bereiche, typ=None, haupt="main", sperrmuster=None):
     """Interaktive Pakete (§6a.6): der leichte Teil von C sofort und ohne schweren Lauf – Netto-Diff des Zweigs gegen main,
     Diff-Tor, automatisch geladene Dateien, Geheimnis-Muster, nach außen. Die Abnahme im frischen Checkout läuft über die
     Lauf-Schlange (Disponent, S6c). Rückgabe wie pruefen() ohne abnahme/regression."""
@@ -411,16 +411,13 @@ def zweig_befund(quelle, zweig, bereiche, typ=None, haupt="main", aussen=True, s
                         b["gesperrt"] and f"gesperrt: {', '.join(x for x, _ in b['gesperrt'][:5])}",
                         b["autogeladen"] and f"automatisch geladen: {', '.join(b['autogeladen'][:5])}",
                         b["geheim"] and f"Geheimnis-Muster: {', '.join(f'{x} ({a})' for x, a in b['geheim'][:5])}") if x))
-    if b["aussen"] and aussen:
+    if b["aussen"]:                                   # A1858, A3074: nach außen hält das Paket immer an
         return dict(b, code="C/aussen", grund="nach außen: " + "; ".join(f"{x}: {w}" for x, w in b["aussen"][:8]))
-    if b["aussen"]:                                   # A1858: merge_aussen_pruefung = aus – nur Hinweis, kein Befund
-        return dict(b, grund="Diff-Tor ohne Befund; nach außen nur als Hinweis (Außen-Prüfung aus): "
-                    + "; ".join(f"{x}: {w}" for x, w in b["aussen"][:8]))
     return dict(b, grund="Diff-Tor ohne Befund; Geheimnis- und Außen-Muster: keine Treffer (Muster-Prüfung, kein Beweis – §6a.5)")
 
 
 def pruefen(p, quelle, basis, aid, pruefbefehl, bereiche, typ=None, frist=abnahme.FRIST_S, nachricht=None, regression: str | None = REGRESSION,
-           aussen=True, sperrmuster=None, ohne_regression=None, werkzeuge=None, sprache="aus", wiederholen=False) -> dict[str, Any]:
+           sperrmuster=None, ohne_regression=None, werkzeuge=None, sprache="aus", wiederholen=False) -> dict[str, Any]:
     """Prüfung C für Paket `aid` im Platz `p`. Rückgabe: Befund mit "code" (None = alles grün) und allen Einzelheiten.
     sprache (A1962): auto | pyright | aus – Schritt 7 nach Abnahme und Kurzsuite (auch wenn die Abnahme rot ist).
     wiederholen (A2360, TH167 F5): ist Abnahme oder Kurzsuite rot, läuft derselbe Befehl auf demselben Stand einmal neu; grün
@@ -457,10 +454,8 @@ def pruefen(p, quelle, basis, aid, pruefbefehl, bereiche, typ=None, frist=abnahm
                         b["gesperrt"] and f"gesperrt: {', '.join(x for x, _ in b['gesperrt'][:5])}",
                         b["autogeladen"] and f"automatisch geladen: {', '.join(b['autogeladen'][:5])}",
                         b["geheim"] and f"Geheimnis-Muster: {', '.join(f'{x} ({a})' for x, a in b['geheim'][:5])}") if x))
-    if b["aussen"] and aussen:
+    if b["aussen"]:                                   # A1858, A3074: nach außen hält das Paket immer an
         return dict(b, code="C/aussen", grund="nach außen: " + "; ".join(f"{x}: {w}" for x, w in b["aussen"][:8]))
-    if b["aussen"]:                                   # A1858: merge_aussen_pruefung = aus – grün geht weiter, mit Hinweis
-        b["grund"] = "nach außen nur als Hinweis (Außen-Prüfung aus): " + "; ".join(f"{x}: {w}" for x, w in b["aussen"][:8])
     try:
         q = _frisch(dict(p, autocrlf=autocrlf_projekt(quelle)), kopf)   # A1911: frischer Checkout mit den Zeilenenden des Projekts
     except (PruefFehler, subprocess.SubprocessError, OSError) as e:

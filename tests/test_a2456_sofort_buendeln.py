@@ -30,7 +30,6 @@ def volltest(con, pid, minuten, rc=0, n=3):
 class Grund(A2123):
     def setUp(self):
         super().setUp()
-        self.an()
         self.gestartet = []
 
     def runde(self, jetzt=TAG):

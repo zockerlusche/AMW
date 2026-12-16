@@ -385,15 +385,14 @@ PW_SCHRITT_DER_ART = {"grob": "grob", "start": "fein", "plan": "fein", "abnahme"
 
 def _projektweg_dinge(con, pid, wartet, themen_dich, fd=None, ms_ae=()):
     """A2018 (TH156): was die Zahl am Menüpunkt Projektweg zählt – jedes Ding einmal und nur, was der Mensch tun muss: seine Themen,
-    vorgelegte Spezifikationen (wenn nicht der Lead sie freigibt), Pläne, für die er verantwortlich ist, und seine eigenen Aufgaben ohne
+    vorgelegte Spezifikationen, Pläne, für die er verantwortlich ist, und seine eigenen Aufgaben ohne
     geparkte. Entwürfe zählen nicht, auch keine zurückgestellten (A2118). Aus Daten, die die Startseite ohnehin lädt.
     A2389 (B2967 Punkt 6, Lead #39350): dazu alles, was bisher unter „Für dich“ stand und jetzt an seiner Stelle wartet – Grobplan,
     Plan-Änderung, Meilenstein-Start und fertiger Plan (Feinplanung), Abnahme, Urteil, Prüfpunkt (fd: fuer_dich.sammeln).
     A2513: {Ding: Schritt} – das erste Vorkommen bestimmt den Schritt (eine eigene Aufgabe ist Umsetzung, auch wenn „Für dich“ sie nennt);
     A2936 (TH200 C5): Fragen des Planers zählen nur am Menü „Fragen“ (dort stehen sie als echte Fragen), nicht hier.
     A2861: ms_ae (projektweg_seite.ms_aenderungen) – eigene Änderungen an einem Meilenstein nach der Prüfung, je eins im Grobplan."""
-    lead_frei = bool(wartet["spezifikationen"]) and kern.projekt_wahl(con, pid, "spec_frei") == "lead" and kern.lead(con, pid)
-    dinge: dict[tuple, str] = {} if lead_frei else {("S", x["bogen_id"], x["teil"]): "fein" for x in wartet["spezifikationen"]}
+    dinge: dict[tuple, str] = {("S", x["bogen_id"], x["teil"]): "fein" for x in wartet["spezifikationen"]}
     for a in wartet["plaene"] + [a for a in wartet["eigene"] if a.get("einstufung") != "geparkt"]:
         dinge.setdefault(("A", a["id"]), "umsetzung")
     for x in themen_dich or []:                       # A2860: „wartet auf dich“ trägt im Projektweg den Knopf Freigeben (themen.handlungen) –
@@ -1343,7 +1342,7 @@ def daten_einstellungen(con, pid, speicher=None):
                         "agentenfragen": kern.projekt_wahl(con, pid, "agentenfragen"),
                         "spec_vorlegen": kern.projekt_wahl(con, pid, "spec_vorlegen"),
                         # A3021: die Schalter in kern.GLEICH_FUER_ALLE gelten für alle Projekte gleich – kein Feld, kein Wert je Projekt
-                        "release_zeit": pe.get("release_zeit", ""), "plan_automatik": kern.projekt_wahl(con, pid, "plan_automatik"),
+                        "plan_automatik": kern.projekt_wahl(con, pid, "plan_automatik"),
                         "neue_aufgaben": kern.projekt_wahl(con, pid, "neue_aufgaben"),
                         "version_frist_tage": pe.get("version_frist_tage", kern.VERSION_FRIST_TAGE),
                         "ende_frist_min": pe.get("ende_frist_min", 5),

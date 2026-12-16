@@ -5,14 +5,14 @@ fertig, Web-Abzug (AMW online). (3) Veröffentlichung – Push von main und den 
 wenn ein Meilenstein fertig ist und der Mensch ihn abgenommen hat (`amw bogen abnehmen N` bzw. „Abnehmen“ unter „Für dich“):
 einmal, gebündelt über alle Versionen seit der letzten Veröffentlichung, die CHANGELOG-Abschnitte zusammen in einem Release.
 
-Projekt-Einstellung veroeffentlichen = meilenstein (Vorgabe) | sofort (wie früher: Push und Release bei jeder Auslieferung).
+A3074: so in jedem Projekt (veroeffentlichen = meilenstein, gleich für alle) – kein Push bei jeder Auslieferung mehr.
 
 A2679 (Marcel 08.12. 06:46, TH158 F6 Ebene 3): Das Abschluss-Ja des Menschen im Projektweg ist die Freigabe (KR15) – es gibt keinen
 zweiten Knopf „Abnehmen“ mehr. nach_abschluss_ja() schreibt mit dem Ja die Abnahme (bogen_abgenommen, quelle abschluss_ja); die Runde
 des Dienstes (runde) veröffentlicht danach einmal – auch für Meilensteine, die der Mensch vor A2679 per Abschluss-Ja abgenommen hat
 (seit der letzten Veröffentlichung fertig, Ereignis meilenstein_frei abschluss vom Menschen). Ohne Remote origin wird nichts
 veröffentlicht (nur Protokoll: veroeffentlichung_ohne_ziel); ein Fehler bei Push oder Release steht als Warnung im Leitstand
-(veroeffentlichung_fehler, bis eine Veröffentlichung gelingt). Bei „sofort“ ändert das Abschluss-Ja nichts.
+(veroeffentlichung_fehler, bis eine Veröffentlichung gelingt).
 Ohne Schemaänderung: Ereignisse lokal_live {version, sha}, bogen_abgenommen (bogen_id), veroeffentlicht {version, versionen,
 bogen}. Welche Versionen noch nicht veröffentlicht sind, sagt git selbst: lokale Tags v…, die es bei origin noch nicht gibt.
 """
@@ -28,9 +28,6 @@ LOKAL, ABNAHME, FERTIG = "lokal_live", "bogen_abgenommen", "veroeffentlicht"
 OHNE_ZIEL, FEHLER = "veroeffentlichung_ohne_ziel", "veroeffentlichung_fehler"     # A2679
 QUELLE_JA = "abschluss_ja"                                                         # A2679: Abnahme durch das Abschluss-Ja
 
-
-def modus(con, pid):
-    return kern.projekt_wahl(con, pid, "veroeffentlichen")
 
 
 def _laufen(befehl, ordner):
@@ -147,9 +144,9 @@ def abnehmen(con, pid, von, bid, lauf=None, repo=None):
 
 def nach_abschluss_ja(con, pid, von, bid):
     """A2679: Das Abschluss-Ja des Menschen ist die Abnahme zur Veröffentlichung – schreibt bogen_abgenommen (quelle abschluss_ja),
-    veröffentlicht wird in der nächsten Runde des Dienstes (runde). Nur der Mensch, nur bei veroeffentlichen = meilenstein, nur ein
-    fertiger Meilenstein, nur einmal. Eigene Transaktion. Rückgabe: True, wenn die Abnahme neu geschrieben wurde."""
-    if von != kern.ENTWICKLER or modus(con, pid) != "meilenstein" or abgenommen(con, pid, bid):
+    veröffentlicht wird in der nächsten Runde des Dienstes (runde). Nur der Mensch, nur ein fertiger Meilenstein, nur einmal. Eigene
+    Transaktion. Rückgabe: True, wenn die Abnahme neu geschrieben wurde."""
+    if von != kern.ENTWICKLER or abgenommen(con, pid, bid):
         return False
     b = con.execute("SELECT nr, status FROM bogen WHERE id = ? AND projekt_id = ?", (bid, pid)).fetchone()
     if not b or b["status"] != "fertig":
@@ -194,8 +191,6 @@ def runde(con, pid, lauf=None, repo=None):
     """A2679, je Runde des Dienstes: (1) fertige Meilensteine seit der letzten Veröffentlichung mit Abschluss-Ja des Menschen, aber
     ohne Abnahme (vor A2679 abgenommen, z. B. M16/M23 am 08.12.) → Abnahme schreiben; (2) jede Abnahme aus dem Abschluss-Ja ohne
     Versuch danach → einmal veröffentlichen (alle zusammen, ein Push, ein Release). Rückgabe: Sätze für das Protokoll."""
-    if modus(con, pid) != "meilenstein":
-        return []
     for b in zur_abnahme(con, pid):
         if _abschluss_ja_mensch(con, pid, b["id"]):
             nach_abschluss_ja(con, pid, kern.ENTWICKLER, b["id"])
@@ -277,8 +272,6 @@ def zur_abnahme(con, pid):
     """Für „Für dich“: fertige Meilensteine ohne Abnahme, die seit der letzten Veröffentlichung fertig wurden – nur mit
     veroeffentlichen = meilenstein und wenn seit der letzten Veröffentlichung etwas lokal live ging. Alte Meilensteine von vor
     A1928 stehen so nicht da."""
-    if modus(con, pid) != "meilenstein":
-        return []
     letzte = con.execute("SELECT max(zeit_utc) FROM plan_ereignis WHERE projekt_id = ? AND art = ?", (pid, FERTIG)).fetchone()[0]
     erste_lokal = con.execute("SELECT min(zeit_utc) FROM plan_ereignis WHERE projekt_id = ? AND art = ? AND zeit_utc > ?",
                               (pid, LOKAL, letzte or "")).fetchone()[0]

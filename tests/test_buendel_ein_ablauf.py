@@ -21,7 +21,6 @@ class EinAblauf(Grund):
         return sum(1 for e in self.ereignisse() if e.get("schritt") == "angestossen")
 
     def test_zwischen_zwei_teil_laeufen_stoesst_runde_nichts_an(self):
-        self.an()
         a, b = self.pakete()
         runden, gestartet = [], []
 
@@ -36,7 +35,6 @@ class EinAblauf(Grund):
         self.assertIn("teil", [e.get("schritt") for e in self.ereignisse()])
 
     def test_nach_dem_ende_stoesst_runde_wieder_an(self):
-        self.an()
         self.pakete()
         self.assertEqual(self.los(rechnen=lambda stand: (None, None, "kein Platz")), "abgebrochen")
         self.assertIsNone(ba.ablauf_sperre(self.con, self.pid))
@@ -76,7 +74,6 @@ class EinAblauf(Grund):
         self.assertEqual(self.ereignisse(ba.SPERRE)[-1]["grund"], "nicht gestartet")
 
     def test_fremder_lebender_ablauf_fasst_nichts_an(self):
-        self.an()
         self.pakete()
         ba.sperre_setzen(self.con, self.pid, prozess=4711)
         with mock.patch.object(ba, "_lebt", return_value=True), mock.patch.object(ba.Lauf, "aufraeumen") as aufraeumen:
@@ -86,7 +83,6 @@ class EinAblauf(Grund):
         self.assertEqual(self.git("rev-parse", "main"), self.main)
 
     def test_eigene_sperre_vom_anstossen_wird_uebernommen(self):
-        self.an()
         self.pakete()
         ba.anstossen(self.con, self.pid, kern.ENTWICKLER, "x", starten=lambda pid: None)
         self.assertEqual(self.los(rechnen=lambda stand: (None, None, "kein Platz")), "abgebrochen")

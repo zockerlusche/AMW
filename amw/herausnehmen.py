@@ -242,19 +242,13 @@ def nehmen(con, pid, von, agent, laufendes, grund=None):
         if lead and lead != von:
             kern._posten(con, pid, von, lead, "meldung", f"{k} herausgenommen – {len(pool)} Paket{'e' if len(pool) != 1 else ''} im Pool"[:140],
                          "\n".join(([f"Grund: {grund}"] if grund else []) + ([f"Pool: {weg}"] if weg else [])
-                                   + ([f"läuft zu Ende: A{stueck}"] if stueck else []) + vorschau["hinweise"] + _hinweis_verteilen(con, pid)))
+                                   + ([f"läuft zu Ende: A{stueck}"] if stueck else []) + vorschau["hinweise"]))
     nachher = _prognose(con, pid, bogen)
     nr = {r["id"]: r["nr"] for r in con.execute("SELECT id, nr FROM bogen WHERE projekt_id = ?", (pid,))}
     return {"agent": k, "laufendes": laufendes, "stueck": stueck, "pool": [a["id"] for a in pool], "bleibt": bleibt,
-            "hinweise": vorschau["hinweise"] + _hinweis_verteilen(con, pid),
+            "hinweise": vorschau["hinweise"],
             "prognose": {f"M{nr[b]}": (vorher[b], nachher[b]) for b in bogen if b in nr}}
 
-
-def _hinweis_verteilen(con, pid):
-    from . import verteilen
-    w = str(verteilen.einstellung(con, pid))
-    return {"an": [], "vorschlag": ["Das Verteilen steht auf „vorschlag“: der Lead teilt die Pakete im Pool zu."],
-            "aus": ["Das Verteilen ist aus: die Pakete bleiben im Pool, bis jemand sie zuteilt."]}.get(w, [])
 
 
 def freigeben(con, pid, von, agent, grund=None):

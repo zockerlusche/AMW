@@ -18,7 +18,6 @@ import unittest
 from unittest import mock
 
 from amw import betrieb, buendel_auslieferung as ba, db, kern, pause, push, verteilen, wartegrund, workbench
-from tests import gleich_schalter
 
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -45,7 +44,6 @@ class Grund(unittest.TestCase):
             self.con.execute("UPDATE agent SET arbeitsweise = 'terminal'")
             self.con.execute("UPDATE projekt SET einstellungen = ? WHERE id = ?", (json.dumps({"co_entwickler": "CO"}), self.pid))
         self.t0 = time.time()
-        gleich_schalter.alt(self.con, self.pid, "verteilen")   # A3021: Test des alten Wegs
 
     def uhr(self, minuten):
         return self.t0 + minuten * 60
@@ -214,17 +212,13 @@ class GruenWartetAufStapel(Grund):
                 wartegrund.anlegen(self.con, self.pid, "CC1", aid, f"P{prid}")
         return aid, prid
 
-    def test_gruen_bei_aus_wartet_sichtbar_und_gibt_frei(self):
+    def test_gruen_wartet_sichtbar_und_gibt_frei(self):
         self.sitzung("CC1", "frei", vor_min=20)
-        gleich_schalter.alt(self.con, self.pid, "buendel_ausliefern")             # A3021: alter Weg (Lead liefert aus)
-        self.assertNotEqual(kern.projekt_wahl(self.con, self.pid, ba.SCHALTER), "an")
         aid, prid = self.warten_auf_pruefung()
         betrieb.pruefung_ergebnis(self.con, self.pid, "TL", prid, "gruen")
         self.assertEqual([g["bezug"] for g in wartegrund.offene(self.con, aid)], [ba.BUENDEL_GRUND])
         self.assertEqual(wartegrund.freie_arbeit(self.con, self.pid, "CC1"), [])
         self.assertIn("CC1", [k for k, _ in verteilen.freie_agenten(self.con, self.pid)])
-        weck = [k for a, k in self.post("CC1") if "P" in k]
-        self.assertTrue(any("noch offen: " + ba.BUENDEL_GRUND in k for k in weck), weck)            # sichtbar: worauf er wartet
         self.assertEqual(self.ruhig(60), [])                                                         # wartet nur auf den Stapel: keine Eskalation
 
     def test_gruen_auf_laufende_aufgabe(self):
@@ -244,7 +238,6 @@ class LeadBekommtNachschub(Grund):
         with db.schreiben(self.con):
             self.bogen = db.einfuegen(self.con, "bogen", projekt_id=self.pid, nr=1, titel="Stufe 1", status="aktiv", angelegt_von="TL",
                                       angelegt_utc=db.jetzt())
-        gleich_schalter.alt(self.con, self.pid, "verteilen")   # A3021: Test des alten Wegs
 
     def kandidat(self, titel, rang=5):
         aid = kern.aufgabe_neu(self.con, self.pid, "TL", titel)
@@ -261,7 +254,6 @@ class LeadBekommtNachschub(Grund):
         frei = [k for k, _ in verteilen.freie_agenten(self.con, self.pid)]
         self.assertIn("TL", frei)
         self.assertNotIn("CO", frei)
-        gleich_schalter.setzen(self.con, self.pid, verteilen='an')
         a = self.kandidat("Nachschub")
         verteilen.verteilen(self.con, self.pid)
         self.assertEqual(self.con.execute("SELECT agent FROM aufgabe WHERE id = ?", (a,)).fetchone()[0], "TL")
@@ -272,15 +264,6 @@ class LeadBekommtNachschub(Grund):
         with db.schreiben(self.con):
             self.con.execute("UPDATE agent SET arbeitsweise = 'chat' WHERE kennung = 'TL'")
         self.assertNotIn("TL", [k for k, _ in verteilen.freie_agenten(self.con, self.pid)])
-
-    def test_vorschlag_an_den_lead_fuer_sich_selbst(self):
-        self.sitzung("TL", "frei", vor_min=30)
-        with db.schreiben(self.con):
-            self.con.execute("UPDATE agent SET fachgebiet = 'Code' WHERE kennung = 'TL'")
-        a = self.kandidat("Nachschub")
-        verteilen.verteilen(self.con, self.pid)
-        self.assertEqual([x for x, _ in self.post("TL", f"Vorschlag: A{a} an TL?")], ["frage"])
-
 
 class Leerlauf(Grund):
     """Punkt 5 (Co-Entwickler): alte Post hält den Leerlauf-Weckruf nicht auf; 10 statt 30 min."""

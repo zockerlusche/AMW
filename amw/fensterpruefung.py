@@ -126,7 +126,7 @@ def pruefen(con, pid, aid, zweig, kopf) -> dict:
     a = con.execute("SELECT pruefbefehl, dateibereich FROM aufgabe WHERE id = ?", (aid,)).fetchone()
     typ = arbeitspaket.lesen(con, aid).get("pakettyp")
     b = pruefung_c.zweig_befund(quelle, zweig, rueckmeldung.abnahme_bereiche(a["dateibereich"]), abnahme.fenster_typ(typ),
-                                aussen=kern.projekt_wahl(con, pid, "merge_aussen_pruefung") == "an", sperrmuster=abnahme.projekt_muster(con, pid))
+                                sperrmuster=abnahme.projekt_muster(con, pid))
     if b["code"] or b["kopf"] != kopf:
         return b if b["code"] else dict(b, code="C/technik", grund=f"Zweig {zweig} steht inzwischen auf {b['kopf'][:8]}, gemeldet war {kopf[:8]}")
     stempel = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")

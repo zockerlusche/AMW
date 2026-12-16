@@ -17,7 +17,6 @@
   .eg-zurueck { display: inline-block; }
 }
 /* A2184: „alt“ an Feldern, die mit dem Bündel ohne Agent nicht mehr gelten */
-.e-alt { font: 600 10.5px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--sehrleise); border: 1px solid var(--linie); border-radius: 4px; padding: 0 5px; vertical-align: 1px; }
 /* A2877: Einstellungen › Richtlinien (Mockup D3861) – je Richtlinie eine aufklappbare Zeile, Ändern und Verlauf darunter */
 .rl-werkzeug { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 0 0 10px; }
 .einst .rl-werkzeug input { max-width: 320px; flex: 1 1 200px; }

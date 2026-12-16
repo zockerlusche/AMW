@@ -9,7 +9,7 @@ import json
 import os
 import time
 
-from . import db, kern
+from . import db
 
 DB_PRUEFUNG_S = 3600            # quick_check höchstens einmal je Stunde (die Datenbank ist groß; die Seite soll schnell bleiben)
 _db_pruefung = {}               # Pfad → (Zeitpunkt, Ergebnis)
@@ -49,7 +49,7 @@ def auslieferungen(con, pid):
     return {"letzte": {"version": letzte["version"], "zeit_utc": letzte["zeit_utc"], "pakete": pakete,
                        **_letzte_ablauf(con, ab, letzte["version"])} if letzte else None,
             "naechste": {"version": naechste, "bereit": len([p for p in wartend if p["stand"] == "bereit"]), "n": e["n"], "x_h": e["x_h"],
-                         "spaetestens_utc": spaetestens, "automatisch": kern.projekt_wahl(con, pid, buendel_auslieferung.SCHALTER) == "an",
+                         "spaetestens_utc": spaetestens, "automatisch": True,   # A3074: die AMW liefert in jedem Projekt aus
                          "kommt": [{"id": p["id"], "art": p["stand"]} for p in wartend if p["stand"] in ("konflikt", "rot")]},
             "ablauf": jetzt, "wartend": wartend}
 

@@ -17,7 +17,6 @@ class Basis(Grund):
         super().setUp()
         kern.projekt_einstellen(self.con, self.pid, "TL", co_entwickler="")   # A3021: ohne Co gibt der Mensch Themen frei (Regel)
         themen.pflegen(self.con, self.pid, "CC1", self.th, "Text.")
-        gleich_schalter.setzen(self.con, self.pid, versionen='aus')
         tore.runde(self.con, self.pid)                       # erste Dienst-Runde: Stichtag für Abschlussberichte
 
     def tor(self, name):
@@ -77,6 +76,7 @@ class Ableitung(Basis):
         for a in (self.a1, self.a2):
             with db.schreiben(self.con):
                 self.con.execute("UPDATE aufgabe SET status = 'fertig', fertig_utc = ?, beleg = 'abc1234' WHERE id = ?", (db.jetzt(), a))
+        gleich_schalter.ausgeliefert(self.con, self.pid)                          # A3074: Versionen sind Pflicht
         planung.bogen_status(self.con, self.pid, kern.ENTWICKLER, self.m1, "fertig")
         self.assertEqual(tore.stand(self.con, self.pid)["aktuell"], "abschluss")
         with self.assertRaisesRegex(kern.AmwFehler, "Abschlussbericht fehlt"):
@@ -129,6 +129,7 @@ class Ableitung(Basis):
         self.bis_umsetzung()
         with db.schreiben(self.con):
             self.con.execute("UPDATE aufgabe SET status = 'fertig', fertig_utc = ?, beleg = 'abc1234' WHERE bogen_id = ?", (db.jetzt(), self.m1))
+        gleich_schalter.ausgeliefert(self.con, self.pid)                          # A3074: Versionen sind Pflicht
         planung.bogen_status(self.con, self.pid, kern.ENTWICKLER, self.m1, "fertig")
         tore.runde(self.con, self.pid)
         self.assertIn("Abschlussbericht", self.post("Co")[-1][1])                              # co+lead: an Co und Lead
@@ -170,7 +171,6 @@ class Altbestand(Grund):
     def test_vor_dem_stichtag_fertig_kein_bericht_und_kein_ja(self):
         """Vorab-Prüfung 1.164.0 (2): Meilensteine, die schon vor K7 fertig waren, bekommen keinen Bericht und halten das Tor nicht."""
         themen.pflegen(self.con, self.pid, "CC1", self.th, "Text.")
-        gleich_schalter.setzen(self.con, self.pid, versionen='aus')
         with db.schreiben(self.con):
             self.con.execute("UPDATE aufgabe SET status = 'fertig', fertig_utc = '2026-01-01T00:00:00Z', beleg = 'abc1234' WHERE bogen_id = ?",
                              (self.m1,))

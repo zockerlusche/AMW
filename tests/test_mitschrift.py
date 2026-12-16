@@ -95,7 +95,6 @@ class Buendel(BGrund):
 
     def test_schritte_eines_gruenen_buendels(self):
         self.addCleanup(mitschrift.schliessen)
-        self.an()
         a = self.p_paket("Plus", T1, {"lib/a.py": "A = 1\n"})
         b = self.p_paket("Minus", T2, {"lib/b.py": "B = 1\n"})
         self.assertEqual(self.los(), "ausgeliefert")

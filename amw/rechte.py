@@ -1,5 +1,5 @@
 """Rechte-Kern der AMW (A2300, D2290 Gruppe 3): wer der Mensch ist, wer Lead und wer Co-Entwickler, und welche Projekt-Einstellungen
-nur der Mensch bzw. Lead oder Mensch umstellen. Jede Rechte-Entscheidung läuft hierüber – kern.py und die Fach-Module rufen diese
+Lead oder Mensch umstellen. Jede Rechte-Entscheidung läuft hierüber – kern.py und die Fach-Module rufen diese
 Funktionen auf, statt selbst mit ENTWICKLER zu vergleichen (tests/test_sperrliste.py, Gegenrichtung). Gesperrt (abnahme.GESPERRT).
 Wie in kern.py: die Prüfungen schützen vor Versehen, nicht vor Absicht – Agenten laufen unter dem Benutzer des Entwicklers."""
 import json
@@ -10,8 +10,6 @@ from . import db
 ENTWICKLER = "Entwickler"       # der Mensch: Absender für Eingaben über die Workbench
 AMW = "AMW"                     # die AMW selbst als Absender
 
-# Projekt-Einstellungen, die nur der Mensch umstellt (Workbench › Einstellungen oder --von Entwickler)
-NUR_MENSCH_WAHL = ("merge_blick", "merge_aussen_pruefung", "buendel_ausliefern")
 # A1951 (Marcel W2460, B2914: „Wir sind Dev und TL“): Lead oder Mensch – nie ein anderer Agent; ändert der Lead, steht es im Protokoll
 LEAD_ODER_MENSCH_WAHL = ("thema_freigabe", "sicherung_ziel", "grobplan_freigabe", "feinplan_freigabe", "abschluss_freigabe")
 LEAD_GRUND = "W2460/B2914"
@@ -75,20 +73,13 @@ def steuert(con, pid, von):
     """A2380 (Marcel W2555, B2959: „Ein Co-Dev ist ein Dev.“): Steuerrechte des Menschen – der Mensch oder der Co-Entwickler.
     Gilt für vorziehen (auch über Projekte), Reihenfolge, Zuteilung, Pakete anlegen/ändern, Halt setzen/lösen, herausnehmen,
     dazwischenschieben. Nicht dafür: G12 (Veröffentlichen ohne Prüfkette, Kosten, Löschen, Schema), Agenten starten (B2897),
-    eigene Themen-Texte freigeben, Nur-Mensch-Einstellungen (nur_mensch_wahl) – die prüfen weiter ist_mensch."""
+    eigene Themen-Texte freigeben – die prüfen weiter ist_mensch."""
     return ist_mensch(von) or ist_co(con, pid, von)
 
 
 def lenkt(con, pid, von):
     """A2380: steuert oder Lead – die Steuer-Prüfung, die früher „nur Lead und Entwickler“ hieß."""
     return steuert(con, pid, von) or ist_lead(con, pid, von)
-
-
-def nur_mensch_wahl(von, schluessel, neu, alt):
-    """Fehlertext, wenn jemand anderes als der Mensch eine Nur-Mensch-Einstellung ändern will (sonst None)."""
-    if schluessel in NUR_MENSCH_WAHL and not ist_mensch(von) and neu != alt:
-        return f"{schluessel}: stellt nur der Mensch (Workbench › Einstellungen oder --von Entwickler)"
-    return None
 
 
 def _grenze(v, vorgabe):
@@ -164,12 +155,11 @@ def lead_statt_mensch(von, schluessel, neu, alt):
 PC_NUR_MENSCH = ("projekt_rang", "limit_projekte")       # A1925 (E1), A2288: Einstellungen dieses PCs – nur der Mensch im eigenen Terminal
 PC_LEAD_ODER_MENSCH = ("plaetze_pc", "limit_halt")        # A1925 (E2, E4): Lead oder Mensch, gesperrt wie RECHTE_EINSTELLUNGEN
 # A1892 (P294): Projekt-Einstellungen, die Rechte vergeben (Freigeben in der Merge-Liste, Weckrufe, Halt) – gleiche Sperre wie
-# „agent lead“; merge_blick/merge_aussen_pruefung setzt zusätzlich nur der Mensch (NUR_MENSCH_WAHL); thema_freigabe und
-# sicherung_ziel Lead oder Mensch (A1951, LEAD_ODER_MENSCH_WAHL)
-RECHTE_EINSTELLUNGEN = ("paket_pruefer", "leerlauf_lead", "limit_halt", "merge_blick", "merge_aussen_pruefung",
+# „agent lead“; thema_freigabe und sicherung_ziel Lead oder Mensch (A1951, LEAD_ODER_MENSCH_WAHL). Die Schalter in
+# kern.GLEICH_FUER_ALLE lassen sich je Projekt nicht einstellen (A3021) und stehen hier nicht (A3074).
+RECHTE_EINSTELLUNGEN = ("paket_pruefer", "leerlauf_lead", "limit_halt",
                         "co_entwickler",                  # A1908 (P352): der Co-Entwickler legt Themen an
-                        "verteilen", "verteilen_fach",    # A1927 (#29773, P374): ob und wem die AMW Arbeit zuteilt
-                        "veroeffentlichen",               # A1928 (#29781): wann die AMW nach außen veröffentlicht
+                        "verteilen_fach",                 # A1927 (#29773, P374): wem die AMW Arbeit zuteilt
                         "sperrmuster",                    # A1919: was p-Pakete im Projekt nie ändern dürfen
                         "packen_befehl",                  # A2096: was „Stand packen“ im Projekt heißt (nur ein Auftragstext)
                         "regression_befehl", "abnahme_frist_min",   # A1920: was Prüfung C je Projekt ausführt

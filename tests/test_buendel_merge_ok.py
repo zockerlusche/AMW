@@ -6,7 +6,7 @@ auf genau dem Stand gilt als Merge-OK, die Rücknahme bleibt möglich; (3) fehlt
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import unittest
 
-from amw import betrieb, buendel_auslieferung, kern, riskant
+from amw import betrieb, kern, riskant
 from tests.test_buendel_zusammensetzen import T1, T2, Grund
 
 KETTE = {"amw/auslieferung.py": "X = 1\n"}               # Release-Kette → „Lead liest“
@@ -16,7 +16,6 @@ class Fall(Grund):
     def setUp(self):
         super().setUp()
         kern.agent_neu(self.con, self.pid, "CC2")
-        kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, **{buendel_auslieferung.SCHALTER: "an"})
 
     def offen(self, titel, dateien, pruefer="TL"):
         """Fenster-Paket mit offener Prüfbitte – (Aufgabe, Prüfung, Kopf)."""

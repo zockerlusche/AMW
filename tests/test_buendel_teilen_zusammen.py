@@ -110,7 +110,6 @@ class Echt(AGrund):
 
     def test_korrektur_bleibt_bei_ihrem_modul(self):
         self.befehl(False)
-        self.an()
         m = self.p_paket("Neues Modul", T1, {"amw/neu.py": "X = 1\n"})
         b = self.p_paket("Böse", T2, {"lib/boese.py": "B = 1\n"})
         f = self.p_paket("Sperrliste kennt neu", T3, {"tests/test_liste.py": 'NEU = ("amw/neu.py",)\n'})
@@ -133,7 +132,6 @@ class Echt(AGrund):
 
     def test_waechter_rot_befund_an_lead_kein_weiterer_lauf(self):
         self.befehl(True)
-        self.an()
         self.p_paket("Böse", T1, {"lib/boese.py": "B = 1\n"})
         for i, t in enumerate((T2, T3, T4, T5)):
             self.p_paket(f"P{i}", t, {f"lib/p{i}.py": "X = 1\n"})
@@ -170,7 +168,6 @@ class EchtZuordnen(AGrund):
         self.git("add", "-A")
         self.git("commit", "-q", "-m", "tests")
         self.main = self.git("rev-parse", "main")
-        self.an()
         b = self.p_paket("B", T1, {"amw/b.py": "B = 1\n"})
         a = self.p_paket("A", T2, {"tests/test_a.py": "from amw import b\n"})
         c = self.p_paket("C", T3, {"tests/test_c.py": "from amw import b\n"})

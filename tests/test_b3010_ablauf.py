@@ -126,10 +126,6 @@ class AblaufHaengt(Grund):
     Auslieferung im Projekt AMW 94 min): endet der Lauf als „abgebrochen“, beendet sich der Ablauf selbst (frei, Meldung an den Lead);
     ein Ablauf ohne Fortschritt > 15 min gibt das Projekt frei – der Prozess wird gemeldet, nicht beendet."""
 
-    def setUp(self):
-        super().setUp()
-        self.an()
-
     def test_abgebrochener_lauf_beendet_den_ablauf(self):
         self.fenster("Brett", T1, {"lib/a.py": "A = 1\n"})                                    # ohne Kurztest: das Bündel rechnet
         with db.schreiben(self.con):
@@ -184,20 +180,6 @@ class SofortLiveRunde(SofortLiveGrund):
 
     def test_wann_sagt_live(self):
         self.assertEqual(ba.wann(self.con, self.pid)["wann"], ba.LIVE)
-
-    def test_abnahme_kette_an_erst_mit_merge_ok(self):
-        """A2467 Punkt 11 (#41127): die Projekt-Wahl abnahme_kette (A1858 „Freigabe über alle“) bleibt – mit „an“ geht ein grünes Paket erst
-        mit dem Merge-OK des Merge-Dienstes live (im Projekt AMW ist sie aus)."""
-        with db.schreiben(self.con):
-            e = json.loads(self.con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (self.pid,)).fetchone()[0] or "{}")
-            e.update({"abnahme_kette": "an", "merge_dienst": "TL"})
-            self.con.execute("UPDATE projekt SET einstellungen = ? WHERE id = ?", (json.dumps(e), self.pid))
-        a, _ = self.gruen("Brett", T1, {"lib/a.py": "A = 1\n"})
-        self.assertEqual(self.runde(), [])
-        self.assertEqual(self.anstoesse(), [])
-        self.merge_ereignis(a, f"fenster-A{a}")
-        self.assertEqual(len(self.runde()), 1)
-        self.assertEqual(self.anstoesse()[-1]["pakete"], [a])
 
     def test_p_pakete_laufen_kein_warten_keine_neuen_starts(self):
         """A2467 Punkt 13 (CCamwTL #41322): laufen p-Pakete, wartet die AMW nicht 30 min im Wartungsmodus – die Runde liefert nicht aus

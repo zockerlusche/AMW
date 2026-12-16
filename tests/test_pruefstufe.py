@@ -9,7 +9,6 @@ import unittest
 from unittest import mock
 
 from amw import betrieb, db, kern, pruefstufe
-from tests import gleich_schalter
 
 
 class Einstufen(unittest.TestCase):
@@ -114,28 +113,17 @@ class MitRepo(unittest.TestCase):
         self.assertNotIn("klein.md", text)
         self.assertEqual(pruefstufe.nur_leerzeichen(None, sha), [])                            # ohne Ordner: nichts
 
-    def test_regel_nur_wenn_eingeschaltet(self):
-        """pruefstufen = an: hoch → der Lead prüft; mittel → nicht der Bauer selbst; höher einstufen ja, niedriger nie."""
+    def test_regel_nur_anzeigen(self):
+        """Die Stufe wird nur angezeigt (A3074: keine Prüfstufen-Regel); höher einstufen ja, niedriger nie."""
         self.ordner_setzen()
         hoch = {"stufe": "hoch", "treffer": ["amw/bruecke.py"], "dateien": ["amw/bruecke.py"]}
         mittel = {"stufe": "mittel", "treffer": ["amw/workbench/skript/05-start.js"], "dateien": ["amw/workbench/skript/05-start.js"]}
         kern.agent_neu(self.con, self.pid, "CC2")
-        self.assertEqual(pruefstufe.regel(self.con, self.pid, hoch, "CC1", "CC2"), "hoch")          # aus: nur anzeigen
-        gleich_schalter.setzen(self.con, self.pid, pruefstufen='an')
-        with self.assertRaises(kern.AmwFehler) as e:
-            pruefstufe.regel(self.con, self.pid, hoch, "CC1", "CC2")
-        self.assertIn("--pruefer TL", str(e.exception))
-        self.assertEqual(pruefstufe.regel(self.con, self.pid, hoch, "CC1", "TL"), "hoch")
-        with self.assertRaises(kern.AmwFehler):
-            pruefstufe.regel(self.con, self.pid, mittel, "CC1", "CC1")
-        self.assertEqual(pruefstufe.regel(self.con, self.pid, mittel, "CC1", "CC2"), "mittel")
+        self.assertEqual(pruefstufe.regel(self.con, self.pid, hoch, "CC1", "CC2"), "hoch")
+        self.assertEqual(pruefstufe.regel(self.con, self.pid, mittel, "CC1", "CC1"), "mittel")
+        self.assertEqual(pruefstufe.regel(self.con, self.pid, mittel, "CC1", "CC2", "hoch"), "hoch")
         with self.assertRaises(kern.AmwFehler):                                                 # niedriger einstufen geht nicht
             pruefstufe.regel(self.con, self.pid, mittel, "CC1", "CC2", "niedrig")
-        with self.assertRaises(kern.AmwFehler):                                                 # höher: dann prüft der Lead
-            pruefstufe.regel(self.con, self.pid, mittel, "CC1", "CC2", "hoch")
-        with self.assertRaises(kern.AmwFehler):                                                 # über die Prüfbitte genauso
-            betrieb.pruefbitte(self.con, self.pid, "CC1", "CC2", "zweig", self.sha)
-        self.assertTrue(betrieb.pruefbitte(self.con, self.pid, "CC1", "TL", "zweig", self.sha))
 
     def test_muster_je_projekt(self):
         self.ordner_setzen(pruef_muster={"hoch": [], "mittel": ["doc.md"]})

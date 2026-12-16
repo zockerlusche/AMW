@@ -75,8 +75,8 @@ def hoeher(a, b):
 
 
 def regel(con, pid, info, bauer, pruefer, angegeben=None):
-    """Nur mit Projekt-Wahl „pruefstufen = an“: hoch → der Lead prüft, mittel → nicht der Bauer selbst. angegeben: der
-    Bauer stuft höher ein (nie niedriger). Rückgabe: die geltende Stufe; Verstoß → AmwFehler."""
+    """Die geltende Stufe – nur zur Anzeige (A3074: keine Prüfstufen-Regel mehr, wer prüft, entscheidet sie nicht). angegeben: der
+    Bauer stuft höher ein (nie niedriger, sonst AmwFehler). con, pid, bauer, pruefer: wie beim Aufruf aus der Prüfbitte."""
     from . import kern
     s = info["stufe"]
     if angegeben:
@@ -85,14 +85,6 @@ def regel(con, pid, info, bauer, pruefer, angegeben=None):
         if hoeher(angegeben, s) != angegeben:
             raise kern.AmwFehler(f"Prüfstufe {s} aus den geänderten Dateien – niedriger einstufen geht nicht")
         s = angegeben
-    if kern.projekt_wahl(con, pid, "pruefstufen") != "an":
-        return s
-    if s in ("hoch", UNBEKANNT) and not kern.ist_lead(con, pid, pruefer):
-        lead = kern.lead(con, pid) or "der Lead"
-        raise kern.AmwFehler(f"Prüfstufe {s} ({', '.join(info['treffer'][:3]) or 'geänderte Dateien unbekannt'}) – prüfen muss {lead}:"
-                             f" --pruefer {lead}")
-    if s == "mittel" and pruefer == bauer:
-        raise kern.AmwFehler("Prüfstufe mittel – ein anderer Agent prüft, nicht der Bauer selbst")
     return s
 
 

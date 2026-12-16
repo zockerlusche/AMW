@@ -10,7 +10,7 @@ import unittest
 from unittest import mock
 
 from amw import bruecke, db, kern, planung, wissen, workbench
-from tests import gleich_schalter
+
 
 
 class Grund(unittest.TestCase):
@@ -108,18 +108,14 @@ class Spezifikation(Grund):
         planung.spec_schreiben(self.con, self.pid, "GW1", bid, "anforderungen", "Die Welt ist aus Glas. Neu.")
         planung.spec_vorlegen(self.con, self.pid, "GW1", bid, "anforderungen")            # umgestellt: jeder Agent
 
-    def test_lead_gibt_frei_nur_wenn_eingeschaltet(self):
+    def test_nur_der_mensch_gibt_frei(self):
+        """A3074: Spezifikationen gibt in jedem Projekt nur der Entwickler frei – Lead und Agent nie."""
         bid = self.bogen()
         planung.spec_schreiben(self.con, self.pid, "GW1", bid, "anforderungen", "A")
         planung.spec_vorlegen(self.con, self.pid, "TL", bid, "anforderungen")
-        with self.assertRaises(kern.AmwFehler):
-            planung.spec_entscheiden(self.con, self.pid, "TL", bid, "anforderungen", True)
-        gleich_schalter.setzen(self.con, self.pid, spec_frei='lead')
-        with self.assertRaises(kern.AmwFehler):
-            planung.spec_entscheiden(self.con, self.pid, "GW1", bid, "anforderungen", True)     # Agent nie
-        planung.spec_entscheiden(self.con, self.pid, "TL", bid, "anforderungen", True)
-        self.assertEqual(planung.spec(self.con, bid, "anforderungen")["status"], "frei")
-        self.assertEqual(planung.spec_wer(self.con, bid, "anforderungen", 1), ("TL", "TL"))
+        for wer in ("TL", "GW1"):
+            with self.assertRaises(kern.AmwFehler):
+                planung.spec_entscheiden(self.con, self.pid, wer, bid, "anforderungen", True)
 
     def test_neue_fassung_hebt_freigabe_nicht_still_auf(self):
         bid = self.bogen()
@@ -179,8 +175,8 @@ class Fragen(Grund):
 
 class Bruecke(unittest.TestCase):
     def test_lead_stellt_ueber_die_bruecke_nur_ein(self):
-        self.assertEqual(bruecke.argumente({"args": ["projekt", "einstellen", "spec_frei=lead"]})[:3],
-                         ["projekt", "einstellen", "spec_frei=lead"])
+        self.assertEqual(bruecke.argumente({"args": ["projekt", "einstellen", "agentenfragen=direkt"]})[:3],
+                         ["projekt", "einstellen", "agentenfragen=direkt"])
         for verboten in (["projekt", "neu", "X"], ["projekt", "ordner", "X", "--ordner", "C:/"], ["projekt"]):
             with self.assertRaises(ValueError):
                 bruecke.argumente({"args": verboten})

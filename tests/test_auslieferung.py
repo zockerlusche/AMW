@@ -17,6 +17,11 @@ from tests import gleich_schalter
 GIT = shutil.which("git")
 
 
+# A3074: Stände mit Versions-Commit liegen wie im Bündel auf buendel-X.Y.Z (eine Prüfbitte auf einen anderen Stapel nimmt die AMW
+# nicht an, A2125); das Merge-OK gibt der Mensch (gleich_schalter.merge_ok).
+NEU, STAPEL, PAKET = "buendel-1.1.0", "buendel-1.1.1", "buendel-1.2.0"
+
+
 @unittest.skipUnless(GIT, "git nicht installiert")
 class Kette(unittest.TestCase):
     def setUp(self):
@@ -31,7 +36,6 @@ class Kette(unittest.TestCase):
             self.pid = db.einfuegen(self.con, "projekt", name="P", angelegt_utc=db.jetzt())
         kern.agent_neu(self.con, self.pid, "TL", rolle="lead")
         kern.agent_neu(self.con, self.pid, "CC1")
-        gleich_schalter.setzen(self.con, self.pid, veroeffentlichen='sofort')   # A1928: hier die Kette wie bisher (mit Push)
         self.ursprung = os.path.join(self.ordner.name, "ursprung.git")
         self.repo = os.path.join(self.ordner.name, "repo")
         self.g("init", "-q", "--bare", "-b", "main", self.ursprung, ordner=self.ordner.name)
@@ -40,11 +44,10 @@ class Kette(unittest.TestCase):
             self.con.execute("UPDATE agent SET ordner = ? WHERE kennung = 'CC1'", (self.repo,))
         self.stand("1.0.0", "Anfang")
         self.g("push", "-q", "origin", "main")
-        self.g("switch", "-q", "-c", "neu")
+        self.g("switch", "-q", "-c", NEU)
         self.sha = self.stand("1.1.0", "Neues Ding")
         self.g("switch", "-q", "main")
         self.extern_aufrufe = []
-        gleich_schalter.alt(self.con, self.pid, "buendel_ausliefern")   # A3021: Test des alten Wegs
 
     def g(self, *args, ordner=None):
         r = subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=ordner or self.repo,
@@ -81,11 +84,11 @@ class Kette(unittest.TestCase):
 
     def gruen(self, merge_ok=True):
         self.aid = kern.aufgabe_neu(self.con, self.pid, "TL", "Neues Ding", "CC1")
-        betrieb.pruefbitte(self.con, self.pid, "CC1", "TL", "neu", self.sha, "x", self.aid)
+        betrieb.pruefbitte(self.con, self.pid, "CC1", "TL", NEU, self.sha, "x", self.aid)
         prid = self.con.execute("SELECT max(id) FROM pruefung").fetchone()[0]
         betrieb.pruefung_ergebnis(self.con, self.pid, "TL", prid, "gruen")
         if merge_ok:
-            betrieb.freigabe_merge(self.con, self.pid, "TL", self.aid)
+            gleich_schalter.merge_ok(self.con, self.pid, self.aid)
 
     def gesamtlauf(self, sha=None, sauber=True):
         """Ein grüner Lauf, der beim Start diesen Stand gemerkt hat (wie amw lauf ausfuehren ihn ins Ergebnis schreibt)."""
@@ -97,14 +100,11 @@ class Kette(unittest.TestCase):
     def test_ganze_kette(self):
         self.gruen()
         self.gesamtlauf()
-        r = self.kette().ausliefern("neu")
+        r = self.kette().ausliefern(NEU)
         self.assertEqual(r["version"], "1.1.0")
         self.assertEqual(self.g("rev-parse", "main"), self.sha)                                   # Fast-Forward
         self.assertEqual(self.g("rev-parse", "v1.1.0^{commit}"), self.sha)                        # Tag
-        self.assertEqual(self.g("rev-parse", "main", ordner=self.ursprung), self.sha)             # gepusht
-        self.assertEqual(self.g("rev-parse", "v1.1.0^{commit}", ordner=self.ursprung), self.sha)
-        self.assertIn("**Neu:** Neues Ding für alle.", self.notizen)                              # Notizen aus dem CHANGELOG
-        self.assertTrue(any(b[0] == "gh" and "v1.1.0" in b for b in self.extern_aufrufe))
+        self.assertEqual(self.g("rev-parse", "main", ordner=self.ursprung), self.g("rev-parse", "main~1"))   # nicht gepusht (A1928)
         self.assertEqual([b[-4:] for b in self.extern_aufrufe if "dienst" in b], [["dienst", "neustart", "--von", "AMW"]])   # A2039
         w = self.con.execute("SELECT * FROM lauf WHERE id = ?", (r["web_lauf"],)).fetchone()        # Web-Abzug: rechnet die Kette selbst
         self.assertEqual((w["schwer"], w["status"], w["rc"], w["ordner"]), (0, "fertig", 0, self.repo))
@@ -114,8 +114,8 @@ class Kette(unittest.TestCase):
         rel = self.con.execute("SELECT version, titel FROM release WHERE id = ?", (r["release"],)).fetchone()
         self.assertEqual(tuple(rel), ("1.1.0", "Neues Ding"))                                      # Versionszeile ohne TL
         info = self.con.execute("SELECT n.art, n.kurz FROM nachricht n JOIN empfang e ON e.nachricht_id = n.id WHERE e.agent = 'TL'"
-                                " AND n.kurz LIKE 'Version 1.1.0 live%'").fetchall()
-        self.assertEqual([tuple(x) for x in info], [("info", "Version 1.1.0 live – Neues Ding")])  # eine Info, weckt nicht
+                                " AND n.kurz LIKE 'Version 1.1.0 lokal live%'").fetchall()
+        self.assertEqual([tuple(x) for x in info], [("info", "Version 1.1.0 lokal live – Neues Ding")])  # eine Info, weckt nicht
         self.assertTrue(any(n.endswith(".db") for n in os.listdir(os.path.dirname(db.db_pfad())) if n.startswith("sicherung")))
 
     def test_ausgelieferte_aufgaben_werden_fertig(self):
@@ -126,21 +126,21 @@ class Kette(unittest.TestCase):
         self.aid = kern.aufgabe_neu(self.con, self.pid, "TL", "Neues Ding", "CC1")
         planung.schritt_setzen(self.con, self.pid, "TL", aid=self.aid, kriterien=["Handy-Bild in der Prüfbitte"])
         with self.assertRaises(kern.AmwFehler):                                                    # Hinweis nur mit Aufgabe
-            betrieb.pruefbitte(self.con, self.pid, "CC1", "TL", "neu", self.sha, "x", None, hinweis="ohne Aufgabe")
-        betrieb.pruefbitte(self.con, self.pid, "CC1", "TL", "neu", self.sha, "x", self.aid, gruppe="neu", hinweis="Neues Ding für alle.")
+            betrieb.pruefbitte(self.con, self.pid, "CC1", "TL", NEU, self.sha, "x", None, hinweis="ohne Aufgabe")
+        betrieb.pruefbitte(self.con, self.pid, "CC1", "TL", NEU, self.sha, "x", self.aid, gruppe="neu", hinweis="Neues Ding für alle.")
         self.assertIn("Versionshinweis (neu): Neues Ding für alle.",
                       self.con.execute("SELECT text FROM nachricht WHERE kurz LIKE 'Prüfbitte%' ORDER BY id DESC").fetchone()[0])
         betrieb.pruefung_ergebnis(self.con, self.pid, "TL", self.con.execute("SELECT max(id) FROM pruefung").fetchone()[0], "gruen")
-        betrieb.freigabe_merge(self.con, self.pid, "TL", self.aid)
+        gleich_schalter.merge_ok(self.con, self.pid, self.aid)
         geraet = kern.aufgabe_neu(self.con, self.pid, "TL", "Erst am iPad bestätigen", "CC1")
-        betrieb.pruefbitte(self.con, self.pid, "CC1", "TL", "neu", self.sha, "x", geraet)
+        betrieb.pruefbitte(self.con, self.pid, "CC1", "TL", NEU, self.sha, "x", geraet)
         betrieb.pruefung_ergebnis(self.con, self.pid, "TL", self.con.execute("SELECT max(id) FROM pruefung").fetchone()[0], "gruen")
-        betrieb.freigabe_merge(self.con, self.pid, "TL", geraet)
+        gleich_schalter.merge_ok(self.con, self.pid, geraet)
         from tests.test_wartegrund import frage_an_menschen
         frage_an_menschen(self.con, self.pid, geraet)                       # A2725: „am Gerät bestätigen“ ist eine Frage (Grund F…)
         kern.aufgabe_status(self.con, self.pid, "CC1", geraet, "wartet")
         self.gesamtlauf()
-        self.kette().ausliefern("neu")
+        self.kette().ausliefern(NEU)
         a = self.con.execute("SELECT * FROM aufgabe WHERE id = ?", (self.aid,)).fetchone()
         self.assertEqual((a["status"], a["beleg"], a["hinweis_gruppe"], a["hinweis"]), ("fertig", self.sha[:7], "neu", "Neues Ding für alle."))
         self.assertIn("Ausgeliefert in 1.1.0", a["zusammenfassung"])
@@ -148,7 +148,7 @@ class Kette(unittest.TestCase):
         self.assertEqual(self.con.execute("SELECT status FROM aufgabe WHERE id = ?", (geraet,)).fetchone()[0], "wartet")
         e = self.con.execute("SELECT von, text FROM plan_ereignis WHERE art = 'auto_fertig'").fetchall()
         self.assertEqual([(x["von"], x["text"][:5]) for x in e], [("AMW", "1.1.0")])
-        info = self.con.execute("SELECT text FROM nachricht WHERE kurz LIKE 'Version 1.1.0 live%'").fetchone()[0]
+        info = self.con.execute("SELECT text FROM nachricht WHERE kurz LIKE 'Version 1.1.0 lokal live%'").fetchone()[0]
         self.assertIn(f"Fertig gesetzt: A{self.aid}.", info)
         self.assertIn(f"A{self.aid} hat offene Kriterien: Handy-Bild in der Prüfbitte.", info)
 
@@ -156,7 +156,7 @@ class Kette(unittest.TestCase):
         kern.projekt_einstellen(self.con, self.pid, "TL", plan_automatik="aus")
         self.gruen()
         self.gesamtlauf()
-        self.kette().ausliefern("neu")
+        self.kette().ausliefern(NEU)
         self.assertEqual(self.con.execute("SELECT status FROM aufgabe WHERE id = ?", (self.aid,)).fetchone()[0], "wartet")
 
     def lad(self):
@@ -180,11 +180,11 @@ class Kette(unittest.TestCase):
         self.gesamtlauf()
         echt, gesehen = self.extern, []
         def extern(befehl, ordner):
-            if befehl[:1] == ["gh"]:
+            if "dienst" in befehl:
                 gesehen.append(bool(waechter.zustand()["wartung"]))
             return echt(befehl, ordner)
         self.extern = extern
-        self.kette().ausliefern("neu")
+        self.kette().ausliefern(NEU)
         self.assertTrue(gesehen and all(gesehen))                                                 # während der Kette an
         self.assertIsNone(waechter.zustand()["wartung"])                                          # danach aufgehoben
 
@@ -196,7 +196,7 @@ class Kette(unittest.TestCase):
         self.gesamtlauf()
         self.web_kaputt()
         with self.assertRaises(auslieferung.Stopp) as e:
-            self.kette().ausliefern("neu")
+            self.kette().ausliefern(NEU)
         self.assertIn("amw waechter weiter", str(e.exception))
         self.assertEqual(waechter.zustand()["wartung"]["grund"], "Auslieferung der AMW")
 
@@ -208,10 +208,10 @@ class Kette(unittest.TestCase):
         self.gesamtlauf()
         with mock.patch.object(db, "sichern", side_effect=FileExistsError("gibt es schon")):
             with self.assertRaises(auslieferung.Stopp):
-                self.kette().ausliefern("neu")
+                self.kette().ausliefern(NEU)
         self.assertTrue(waechter.zustand()["wartung"])
         db.sichern()                                                                              # gerade von Hand gesichert: gleiche Minute
-        self.kette().ausliefern("neu")
+        self.kette().ausliefern(NEU)
         self.assertIsNone(waechter.zustand()["wartung"])
 
     def test_wartung_einer_noch_laufenden_kette_bleibt(self):
@@ -234,7 +234,7 @@ class Kette(unittest.TestCase):
         waechter.wartung_an("von Hand")
         self.gruen()
         self.gesamtlauf()
-        self.kette().ausliefern("neu")
+        self.kette().ausliefern(NEU)
         self.assertEqual(waechter.zustand()["wartung"]["grund"], "von Hand")
 
     def test_web_abzug_wenn_der_agent_einen_lauf_hat(self):
@@ -245,7 +245,7 @@ class Kette(unittest.TestCase):
         self.gruen()
         self.gesamtlauf()
         eigen = betrieb.lauf_start(self.con, self.pid, "CC1", "Gesamtlauf nächster Stapel", schwer=False)
-        r = self.kette().ausliefern("neu")
+        r = self.kette().ausliefern(NEU)
         w = self.con.execute("SELECT agent, status, rc FROM lauf WHERE id = ?", (r["web_lauf"],)).fetchone()
         self.assertEqual(tuple(w), (auslieferung.KETTE, "fertig", 0))
         self.assertEqual(self.con.execute("SELECT status FROM lauf WHERE id = ?", (eigen,)).fetchone()[0], "laeuft")   # bleibt
@@ -264,7 +264,7 @@ class Kette(unittest.TestCase):
             return echt(befehl, ordner)
         self.extern = extern
         with self.assertRaises(auslieferung.Stopp) as e:
-            self.kette().ausliefern("neu")
+            self.kette().ausliefern(NEU)
         self.assertIn("Web-Abzug", str(e.exception))
         self.assertIn("Versionszeilen und Aufgaben sind schon eingetragen", str(e.exception))
         self.assertIn("Versionszeile R", str(e.exception))                                         # in „erledigt: …“
@@ -294,7 +294,7 @@ class Kette(unittest.TestCase):
 
     def ohne_aenderung(self, wort, **kw):
         with self.assertRaises(auslieferung.Stopp) as e:
-            self.kette().ausliefern("neu", **kw)
+            self.kette().ausliefern(NEU, **kw)
         self.assertIn(wort, str(e.exception))
         self.assertIn("erledigt: noch nichts", str(e.exception))
         self.assertNotEqual(self.g("rev-parse", "main"), self.sha)                                # nichts verändert
@@ -309,38 +309,38 @@ class Kette(unittest.TestCase):
         self.ohne_aenderung("Gesamtlauf")
         with self.assertRaises(kern.AmwFehler):                                                     # Ausnahme nie vom Coder
             betrieb.freigabe_merge(self.con, self.pid, "CC1", self.aid, ausnahme="ich finde das reicht")
-        betrieb.freigabe_merge(self.con, self.pid, "TL", self.aid, ausnahme="L1412 + Gesamtlauf auf dem Vorgänger")   # nur vom Lead
-        r = self.kette().ausliefern("neu")
+        gleich_schalter.merge_ok(self.con, self.pid, self.aid, ausnahme="L1412 + Gesamtlauf auf dem Vorgänger")   # nur vom Lead
+        r = self.kette().ausliefern(NEU)
         self.assertEqual(r["version"], "1.1.0")
-        info = self.con.execute("SELECT n.text FROM nachricht n WHERE n.kurz LIKE 'Version 1.1.0 live%'").fetchone()[0]
-        self.assertIn("Ohne Gesamtlauf: von TL: L1412", info)                                    # A1961: „von <Lead>“
+        info = self.con.execute("SELECT n.text FROM nachricht n WHERE n.kurz LIKE 'Version 1.1.0 lokal live%'").fetchone()[0]
+        self.assertIn("Ohne Gesamtlauf: von Entwickler: L1412", info)                                    # A1961: „von <Lead>“
 
     def test_ohne_merge_ok_halt_und_ruecknahme_zaehlt(self):
         self.gesamtlauf()
         self.gruen(merge_ok=False)
         self.ohne_aenderung("Merge-OK: keins für A")
-        betrieb.freigabe_merge(self.con, self.pid, "TL", self.aid)
-        betrieb.freigabe_merge(self.con, self.pid, "TL", self.aid, zurueck=True)                  # zurückgenommen: gilt nicht
+        gleich_schalter.merge_ok(self.con, self.pid, self.aid)
+        gleich_schalter.merge_ok(self.con, self.pid, self.aid, zurueck=True)                  # zurückgenommen: gilt nicht
         self.ohne_aenderung("Merge-OK: keins für A")
         with self.assertRaises(kern.AmwFehler) as e:                                                # A1754: ein Zweig ohne Prüfung
-            betrieb.freigabe_merge(self.con, self.pid, "TL", self.aid, zweig="anderer")           # wird gar nicht erst angenommen
-        self.assertIn("passend: neu (GRÜN", str(e.exception))
+            gleich_schalter.merge_ok(self.con, self.pid, self.aid, zweig="anderer")           # wird gar nicht erst angenommen
+        self.assertIn("passend: buendel-1.1.0 (GRÜN", str(e.exception))
         self.ohne_aenderung("Merge-OK: keins für A")
 
     def test_merge_ok_ohne_zweig_nimmt_den_der_gruenen_pruefung(self):
         """A1754 (14.11.: Merge-OK auf b199-2 statt a1675-3 → Auslieferung hing 2 h): ohne --zweig gilt das OK für den Zweig der
         jüngsten grünen Prüfung dieser Aufgabe – und genau den liefert die Kette aus."""
         self.gruen(merge_ok=False)
-        betrieb.freigabe_merge(self.con, self.pid, "TL", self.aid)
-        self.assertEqual(self.con.execute("SELECT text FROM plan_ereignis WHERE art = 'merge_ok' ORDER BY id DESC").fetchone()[0], "neu")
+        gleich_schalter.merge_ok(self.con, self.pid, self.aid)
+        self.assertEqual(self.con.execute("SELECT text FROM plan_ereignis WHERE art = 'merge_ok' ORDER BY id DESC").fetchone()[0], NEU)
         self.gesamtlauf()
-        self.assertEqual(self.kette().ausliefern("neu")["version"], "1.1.0")
+        self.assertEqual(self.kette().ausliefern(NEU)["version"], "1.1.0")
 
     def test_ausnahme_endet_mit_neuem_merge_ok(self):
         self.gruen(merge_ok=False)
-        betrieb.freigabe_merge(self.con, self.pid, "TL", self.aid, ausnahme="Grund")
+        gleich_schalter.merge_ok(self.con, self.pid, self.aid, ausnahme="Grund")
         self.assertIsNotNone(betrieb.gesamtlauf_ausnahme(self.con, self.pid, self.aid))
-        betrieb.freigabe_merge(self.con, self.pid, "TL", self.aid)                                  # neues OK ohne Ausnahme
+        gleich_schalter.merge_ok(self.con, self.pid, self.aid)                                  # neues OK ohne Ausnahme
         self.assertIsNone(betrieb.gesamtlauf_ausnahme(self.con, self.pid, self.aid))
         self.ohne_aenderung("Gesamtlauf")
 
@@ -351,12 +351,12 @@ class Kette(unittest.TestCase):
         lid = self.gesamtlauf(sha=anderer)                                                   # Beschreibung passt, Stand nicht
         self.ohne_aenderung("genau")
         with self.assertRaises(auslieferung.Stopp) as e:
-            self.kette().ausliefern("neu", gesamtlauf=f"L{lid}")
+            self.kette().ausliefern(NEU, gesamtlauf=f"L{lid}")
         self.assertIn("nicht genau", str(e.exception))
         self.gesamtlauf(sauber=False)                                                          # richtiger Stand, aber geändert
         self.ohne_aenderung("genau")
         self.gesamtlauf()                                                                      # so zählt er
-        self.assertEqual(self.kette().ausliefern("neu")["version"], "1.1.0")
+        self.assertEqual(self.kette().ausliefern(NEU)["version"], "1.1.0")
 
     def teillauf(self, befehl, beschreibung="Wiederholung test_kopf_handy (3×)"):
         """A1961: ein grüner Lauf auf genau diesem sauberen Stand mit eigenem Befehl (wie amw lauf ausfuehren ihn ablegt)."""
@@ -373,13 +373,13 @@ class Kette(unittest.TestCase):
         self.teillauf("python -X utf8 -m unittest " + "discover -s tests -k kopf", beschreibung="Gesamtlauf (nur kopf)")
         self.ohne_aenderung("Gesamtlauf")                                                       # kein Beleg gefunden
         with self.assertRaises(auslieferung.Stopp) as e:
-            self.kette().ausliefern("neu", gesamtlauf=f"L{teil}")
+            self.kette().ausliefern(NEU, gesamtlauf=f"L{teil}")
         self.assertIn(f"L{teil} ist kein Gesamtlauf", str(e.exception))
         ganz = self.teillauf("cd /d x && set AMW_AGENT= && python -X utf8 -m unittest " + "discover -s tests > aus.txt",
                              beschreibung="Lauf ohne das Wort")
         zeilen = []
         auslieferung.Kette(self.con, self.pid, "CC1", self.repo, extern=self.extern, start_version=lambda: "1.1.0",
-                           ausgabe=zeilen.append).ausliefern("neu")
+                           ausgabe=zeilen.append).ausliefern(NEU)
         self.assertIn(f"Gesamtlauf L{ganz}", zeilen[0])
 
     def test_paralleler_gesamtlauf_zaehlt_wie_der_serielle(self):
@@ -393,24 +393,24 @@ class Kette(unittest.TestCase):
         self.assertEqual([freigabereif.ist_gesamtlauf(self.con, self.pid, zeile(x), amw=True) for x in (arbeiter, ganz)], [False, True])
         zeilen = []
         auslieferung.Kette(self.con, self.pid, "CC1", self.repo, extern=self.extern, start_version=lambda: "1.1.0",
-                           ausgabe=zeilen.append).ausliefern("neu")
+                           ausgabe=zeilen.append).ausliefern(NEU)
         self.assertIn(f"Gesamtlauf L{ganz}", zeilen[0])
 
     def test_ausnahme_statt_l_nummer(self):
         """A1961: Mit Merge-OK-Ausnahme und ohne Gesamtlauf nennt die Kette „Ausnahme (von <Lead>: Grund)“ – nie einen Teil-Lauf."""
         self.gruen(merge_ok=False)
-        betrieb.freigabe_merge(self.con, self.pid, "TL", self.aid, ausnahme="Wackler test_kopf_handy, sonst grün")
+        gleich_schalter.merge_ok(self.con, self.pid, self.aid, ausnahme="Wackler test_kopf_handy, sonst grün")
         self.teillauf("python -X utf8 -m unittest tests.test_kopf_handy")
         zeilen = []
         k = auslieferung.Kette(self.con, self.pid, "CC1", self.repo, extern=self.extern, start_version=lambda: "1.1.0", ausgabe=zeilen.append)
-        k.ausliefern("neu")
+        k.ausliefern(NEU)
         kopf = zeilen[0]
-        self.assertIn("Ausnahme (von TL: Wackler test_kopf_handy, sonst grün)", kopf)
+        self.assertIn("Ausnahme (von Entwickler: Wackler test_kopf_handy, sonst grün)", kopf)
         self.assertNotIn("Gesamtlauf L", kopf)
         e = self.con.execute("SELECT text FROM plan_ereignis WHERE art = 'auslieferung_ausnahme'").fetchone()
-        self.assertIn("ohne Gesamtlauf – Ausnahme (von TL: Wackler", e[0])
-        info = self.con.execute("SELECT text FROM nachricht WHERE kurz LIKE 'Version 1.1.0 live%'").fetchone()[0]
-        self.assertIn("Ohne Gesamtlauf: von TL: Wackler", info)
+        self.assertIn("ohne Gesamtlauf – Ausnahme (von Entwickler: Wackler", e[0])
+        info = self.con.execute("SELECT text FROM nachricht WHERE kurz LIKE 'Version 1.1.0 lokal live%'").fetchone()[0]
+        self.assertIn("Ohne Gesamtlauf: von Entwickler: Wackler", info)
 
     def test_pruefstand_folgt_dem_cd_und_merkt_aenderungen(self):
         self.assertEqual(betrieb.pruefstand([f"cd /d {self.repo} && echo x"], self.ordner.name)[1:], (self.g("rev-parse", "HEAD"), True))
@@ -427,7 +427,7 @@ class Kette(unittest.TestCase):
             self.con.execute("UPDATE projekt SET einstellungen = ? WHERE id = ?", (json.dumps({"ordner": self.repo, "buendel_ausliefern": "aus"}),
                                                                                     self.pid))   # A3021: alter Weg
         aid = kern.aufgabe_neu(self.con, self.pid, "TL", "Kurz", "CC1")
-        prid = betrieb.pruefbitte(self.con, self.pid, "CC1", "TL", "neu", self.sha[:7], "x", aid)
+        prid = betrieb.pruefbitte(self.con, self.pid, "CC1", "TL", NEU, self.sha[:7], "x", aid)
         self.assertEqual(self.con.execute("SELECT sha FROM pruefung WHERE id = ?", (prid,)).fetchone()[0], self.sha)   # voll gespeichert
         with db.schreiben(self.con):
             self.con.execute("UPDATE pruefung SET sha = ?, ergebnis = 'gruen' WHERE id = ?", (self.sha[:7], prid))     # wie eine alte Prüfbitte
@@ -436,62 +436,43 @@ class Kette(unittest.TestCase):
             self.con.execute("UPDATE pruefung SET sha = ? WHERE id = ?", (self.sha[:5], prid))                         # zu kurz: zählt nicht
         self.assertIsNone(betrieb.ist_gruen(self.con, self.pid, self.sha))
 
-    def test_pruefstufe_niedrig_ohne_pruefbitte(self):
-        """A1656 (TL 14.11.): nur Doku/Tests (+ Versionsnummer) geht mit „pruefstufen = an“ ohne Prüfbitte – aber nur mit
-        Merge-OK und einem echten grünen Gesamtlauf auf genau dem Stand, nie mit der Ausnahme."""
-        aid = kern.aufgabe_neu(self.con, self.pid, "TL", "Nur Doku", "CC1")
-        betrieb.freigabe_merge(self.con, self.pid, "TL", aid)
-        self.ohne_aenderung("keine grüne Prüfung")                                           # Stufen aus: wie bisher
-        gleich_schalter.setzen(self.con, self.pid, pruefstufen='an')
-        self.ohne_aenderung("--aufgabe")
-        betrieb.freigabe_merge(self.con, self.pid, "TL", aid, ausnahme="geht schon")
-        with self.assertRaises(auslieferung.Stopp) as e:
-            self.kette().ausliefern("neu", aufgabe=aid)
-        self.assertIn("Gesamtlauf", str(e.exception))                                         # Ausnahme zählt hier nicht
-        self.gesamtlauf()
-        r = self.kette().ausliefern("neu", aufgabe=aid)
-        self.assertEqual(r["version"], "1.1.0")
-
     def gruen_auf(self, zweig, sha, titel):
         aid = kern.aufgabe_neu(self.con, self.pid, "TL", titel, "CC1")
         prid = betrieb.pruefbitte(self.con, self.pid, "CC1", "TL", zweig, sha, "x", aid)
         betrieb.pruefung_ergebnis(self.con, self.pid, "TL", prid, "gruen")
-        betrieb.freigabe_merge(self.con, self.pid, "TL", aid, zweig)
+        gleich_schalter.merge_ok(self.con, self.pid, aid, zweig)
         return aid
 
     def test_zwischenversion_wird_mit_getaggt_und_eingetragen(self):
         """TL #24530: 1.94.1 ging über die Kette, 1.94.0 darunter blieb ohne Versionszeile. Jetzt bekommt jede Zwischenversion
         im selben Stand Tag, GitHub-Release (nicht „neueste“) und Versionszeile – aufsteigend vor der obersten."""
-        self.gruen_auf("neu", self.sha, "Zwischen")                                              # A1866: eigene grüne Prüfung
-        self.g("switch", "-q", "neu")
+        self.gruen_auf(NEU, self.sha, "Zwischen")                                              # A1866: eigene grüne Prüfung
+        self.g("switch", "-q", NEU)
         oben = self.stand("1.1.1", "Kleiner Nachtrag")
         self.g("switch", "-q", "main")
-        self.gruen_auf("neu", oben, "Nachtrag")
+        self.gruen_auf(NEU, oben, "Nachtrag")
         self.gesamtlauf(sha=oben)
-        r = self.kette("1.1.1").ausliefern("neu")
+        r = self.kette("1.1.1").ausliefern(NEU)
         self.assertEqual(r["version"], "1.1.1")
         self.assertEqual(self.g("rev-parse", "v1.1.0^{commit}"), self.sha)                       # Zwischenversion getaggt
-        self.assertEqual(self.g("rev-parse", "v1.1.0^{commit}", ordner=self.ursprung), self.sha)  # und gepusht
-        gh = [b for b in self.extern_aufrufe if b[0] == "gh"]
-        self.assertEqual([(b[3], b[-1]) for b in gh], [("v1.1.0", "--latest=false"), ("v1.1.1", "--latest")])
         self.assertEqual([x[0] for x in self.con.execute("SELECT version FROM release WHERE art = 'version' ORDER BY id")], ["1.1.0", "1.1.1"])
 
     def stapel(self, unten_ergebnis, mit_pruefung=True):
         """Zweig „stapel“: unten A<a> (1.1.0), oben A<b> (1.1.1, grün + Merge-OK) – für A1875."""
         a = kern.aufgabe_neu(self.con, self.pid, "TL", "Unten", "CC1")
         b = kern.aufgabe_neu(self.con, self.pid, "TL", "Oben", "CC1")
-        self.g("switch", "-q", "-c", "stapel", "main")
+        self.g("switch", "-q", "-c", STAPEL, "main")
         unten = self.stand("1.1.0", f"A{a} unten")
         oben = self.stand("1.1.1", f"A{b} oben")
         self.g("switch", "-q", "main")
         if mit_pruefung:
-            pa = betrieb.pruefbitte(self.con, self.pid, "CC1", "TL", "stapel", unten, "x", a)
+            pa = betrieb.pruefbitte(self.con, self.pid, "CC1", "TL", STAPEL, unten, "x", a)
             betrieb.pruefung_ergebnis(self.con, self.pid, "TL", pa, unten_ergebnis, "Befund")
             if unten_ergebnis == "gruen":
-                betrieb.freigabe_merge(self.con, self.pid, "TL", a, "stapel")
-        pb = betrieb.pruefbitte(self.con, self.pid, "CC1", "TL", "stapel", oben, "x", b)
+                gleich_schalter.merge_ok(self.con, self.pid, a, STAPEL)
+        pb = betrieb.pruefbitte(self.con, self.pid, "CC1", "TL", STAPEL, oben, "x", b)
         betrieb.pruefung_ergebnis(self.con, self.pid, "TL", pb, "gruen")
-        betrieb.freigabe_merge(self.con, self.pid, "TL", b, "stapel")
+        gleich_schalter.merge_ok(self.con, self.pid, b, STAPEL)
         self.gesamtlauf(sha=oben)
         return a, b
 
@@ -499,7 +480,7 @@ class Kette(unittest.TestCase):
         """A1875: ein roter Stand darunter geht nie mit einer grünen Spitze live – Stopp mit Liste, nichts erledigt."""
         a, b = self.stapel("rot")
         with self.assertRaises(auslieferung.Stopp) as e:
-            self.kette("1.1.1").ausliefern("stapel")
+            self.kette("1.1.1").ausliefern(STAPEL)
         self.assertIn(f"Stände: A{a} – neueste Prüfung", str(e.exception))
         self.assertIn("ist rot", str(e.exception))
         self.assertIn("erledigt: noch nichts", str(e.exception))
@@ -507,31 +488,29 @@ class Kette(unittest.TestCase):
     def test_aufgabe_ohne_pruefung_im_bereich_stoppt(self):
         a, b = self.stapel(None, mit_pruefung=False)
         with self.assertRaises(auslieferung.Stopp) as e:
-            self.kette("1.1.1").ausliefern("stapel")
+            self.kette("1.1.1").ausliefern(STAPEL)
         self.assertIn(f"Stände: A{a} hat einen Commit", str(e.exception))
         self.assertIn("keine Prüfung", str(e.exception))
 
     def test_alles_gruen_buendel_wie_heute(self):
         a, b = self.stapel("gruen")
-        r = self.kette("1.1.1").ausliefern("stapel")
+        r = self.kette("1.1.1").ausliefern(STAPEL)
         self.assertEqual(r["version"], "1.1.1")
-        self.assertEqual([b2[3] for b2 in self.extern_aufrufe if b2[0] == "gh"], ["v1.1.0", "v1.1.1"])   # Bündel B2630
 
     def test_zwischenversion_ohne_eigene_pruefung_kein_release(self):
         """A1866 (17.11.: nach dem Umnummerieren gingen 1.132.0/1.133.0 als eigene Releases mit): eine Versionsnummer im Bereich
         ohne grüne Prüfung auf genau ihrem Stand bekommt kein Tag, kein GitHub-Release, keine Versionszeile – sie geht in der
         obersten auf."""
-        self.g("switch", "-q", "neu")
+        self.g("switch", "-q", NEU)
         oben = self.stand("1.1.1", "Neu nummeriert")
         self.g("switch", "-q", "main")
-        self.gruen_auf("neu", oben, "Oben")
+        self.gruen_auf(NEU, oben, "Oben")
         self.gesamtlauf(sha=oben)
         aus = []
         k = self.kette("1.1.1")
         k.ausgabe = aus.append
-        self.assertEqual(k.ausliefern("neu")["version"], "1.1.1")
+        self.assertEqual(k.ausliefern(NEU)["version"], "1.1.1")
         self.assertNotEqual(self.extern(["git", "rev-parse", "-q", "--verify", "refs/tags/v1.1.0"], self.repo)[0], 0)
-        self.assertEqual([b[3] for b in self.extern_aufrufe if b[0] == "gh"], ["v1.1.1"])
         self.assertEqual([x[0] for x in self.con.execute("SELECT version FROM release WHERE art = 'version'")], ["1.1.1"])
         self.assertTrue(any("kein eigenes Release: 1.1.0" in z for z in aus), aus)
 
@@ -539,41 +518,40 @@ class Kette(unittest.TestCase):
         """A1878 (#29128: 1.142.0 grün auf b5359ce, danach committete A1867 erst Arbeit – noch unter 1.142.0 – und hob die
         Nummer später): die Zwischenversion bekommt ihr Tag auf dem neuesten GEPRÜFTEN Commit mit ihrer Nummer, statt in der
         obersten aufzugehen – und nicht auf dem Arbeits-Commit der nächsten Aufgabe."""
-        self.gruen_auf("neu", self.sha, "Zwischen")                                              # grün auf dem 1.1.0-Stand
-        self.g("switch", "-q", "neu")
+        self.gruen_auf(NEU, self.sha, "Zwischen")                                              # grün auf dem 1.1.0-Stand
+        self.g("switch", "-q", NEU)
         arbeit = self.stand("1.1.0", "Arbeit der nächsten Aufgabe")                              # noch Nummer 1.1.0, ungeprüft
         oben = self.stand("1.1.1", "Nächste Aufgabe")
         self.g("switch", "-q", "main")
-        self.gruen_auf("neu", oben, "Nächste")
+        self.gruen_auf(NEU, oben, "Nächste")
         self.gesamtlauf(sha=oben)
         aus = []
         k = self.kette("1.1.1")
         k.ausgabe = aus.append
-        self.assertEqual(k.ausliefern("neu")["version"], "1.1.1")
+        self.assertEqual(k.ausliefern(NEU)["version"], "1.1.1")
         self.assertEqual(self.g("rev-parse", "v1.1.0^{commit}"), self.sha)                       # der geprüfte Stand …
         self.assertNotEqual(self.sha, arbeit)                                                    # … nicht der Arbeits-Commit
-        self.assertEqual([b[3] for b in self.extern_aufrufe if b[0] == "gh"], ["v1.1.0", "v1.1.1"])
         self.assertEqual([x[0] for x in self.con.execute("SELECT version FROM release WHERE art = 'version' ORDER BY id")], ["1.1.0", "1.1.1"])
         self.assertFalse(any("kein eigenes Release" in z for z in aus), aus)
 
     def test_zwischenversion_kurzer_sha_zaehlt_nicht(self):
         """P265 (a): eine grüne Prüfung mit sehr kurzem SHA gibt keine fremde Zwischenversion frei (mindestens 7 Zeichen)."""
-        self.g("switch", "-q", "neu")
+        self.g("switch", "-q", NEU)
         oben = self.stand("1.1.1", "Neu nummeriert")
         self.g("switch", "-q", "main")
-        self.gruen_auf("neu", oben, "Oben")
+        self.gruen_auf(NEU, oben, "Oben")
         with db.schreiben(self.con):                                                             # grüne Prüfung mit 4-Zeichen-SHA
             db.einfuegen(self.con, "pruefung", projekt_id=self.pid, zweig="x", sha=self.sha[:4], bauer="CC1", pruefer="TL",
                          ergebnis="gruen", angefragt_utc=db.jetzt())
         self.gesamtlauf(sha=oben)
-        self.kette("1.1.1").ausliefern("neu")
+        self.kette("1.1.1").ausliefern(NEU)
         self.assertNotEqual(self.extern(["git", "rev-parse", "-q", "--verify", "refs/tags/v1.1.0"], self.repo)[0], 0)
 
     def test_zweig_der_wie_ein_hash_aussieht(self):
         """17.11.: der Zweig „a1848“ war zugleich ein abgekürzter Hash (git warnt „refname is ambiguous“) – die Kette nahm die
         Warnung als Stand. Jetzt löst sie refs/heads/<zweig> auf und nimmt nur die 40-stellige Hex-Zeile."""
         kurz = self.g("rev-parse", "HEAD")[:6]                                                  # ein Name, der auch ein Objekt ist
-        self.g("branch", kurz, "neu")
+        self.g("branch", kurz, NEU)
         self.gruen_auf(kurz, self.sha, "Hash-Name")
         self.gesamtlauf()
         self.assertEqual(self.kette().ausliefern(kurz)["sha"], self.sha)
@@ -587,12 +565,12 @@ class Kette(unittest.TestCase):
         self.gesamtlauf()
         echt = self.extern
         def extern(befehl, ordner):
-            if befehl[:1] == ["gh"]:
+            if "dienst" in befehl:
                 raise RuntimeError("Netz weg")
             return echt(befehl, ordner)
         self.extern = extern
         with self.assertRaises(auslieferung.Stopp) as e:
-            self.kette().ausliefern("neu")
+            self.kette().ausliefern(NEU)
         self.assertIn("Unerwarteter Fehler", str(e.exception))
         self.assertIn("RuntimeError: Netz weg", str(e.exception))
         self.assertIn("amw waechter weiter", str(e.exception))
@@ -602,7 +580,7 @@ class Kette(unittest.TestCase):
         self.assertIn("Netz weg", tb)
 
     def test_reihenfolge_kleinere_gruene_version_zuerst(self):
-        self.gruen_auf("neu", self.sha, "Kleiner")                                                 # 1.1.0 grün + Merge-OK, nicht draußen
+        self.gruen_auf(NEU, self.sha, "Kleiner")                                                 # 1.1.0 grün + Merge-OK, nicht draußen
         self.g("switch", "-q", "-c", "anders", "main")
         anders = self.stand("1.2.0", "Größer")
         self.g("switch", "-q", "main")
@@ -632,21 +610,21 @@ class Kette(unittest.TestCase):
             self.con.execute("UPDATE aufgabe SET status = 'fertig', beleg = 'x', fertig_utc = ? WHERE id = ?", (db.jetzt(), fertig))
         self.gruen()
         self.gesamtlauf()
-        self.assertEqual(self.kette().ausliefern("neu")["version"], "1.1.0")
+        self.assertEqual(self.kette().ausliefern(NEU)["version"], "1.1.0")
 
     def test_reihenfolge_nur_neueste_gruene_pruefung_je_aufgabe(self):
         """17.11.: eine Aufgabe wurde neu aufgesetzt; ihre alte grüne Prüfung (gleicher Zweig, Stand nicht im Ziel) hielt die
         Kette an, obwohl die neuere grüne Prüfung im Ziel steckt. Jetzt zählt je Aufgabe nur die neueste."""
-        self.g("switch", "-q", "-c", "paket", "main")
+        self.g("switch", "-q", "-c", PAKET, "main")
         alt = self.stand("1.1.0", "Vor dem Neuaufsetzen")
-        aid = self.gruen_auf("paket", alt, "Paket")                                               # alte Prüfung, grün + Merge-OK
+        aid = self.gruen_auf(PAKET, alt, "Paket")                                               # alte Prüfung, grün + Merge-OK
         self.g("reset", "-q", "--hard", "main")                                                   # derselbe Zweig neu aufgesetzt
         neu = self.stand("1.2.0", "Neu aufgesetzt")
         self.g("switch", "-q", "main")
-        prid = betrieb.pruefbitte(self.con, self.pid, "CC1", "TL", "paket", neu, "x", aid)
+        prid = betrieb.pruefbitte(self.con, self.pid, "CC1", "TL", PAKET, neu, "x", aid)
         betrieb.pruefung_ergebnis(self.con, self.pid, "TL", prid, "gruen")
         self.gesamtlauf(sha=neu)
-        self.assertEqual(self.kette("1.2.0").ausliefern("paket")["version"], "1.2.0")
+        self.assertEqual(self.kette("1.2.0").ausliefern(PAKET)["version"], "1.2.0")
 
     def test_version_nachtragen_nur_kleiner_und_mit_tag(self):
         with db.schreiben(self.con):
@@ -677,7 +655,7 @@ class Kette(unittest.TestCase):
         ausgaben = []
         k = auslieferung.Kette(self.con, self.pid, "CC1", self.repo, extern=self.extern, start_version=lambda: "1.1.0",
                                ausgabe=ausgaben.append)
-        self.assertEqual(k.ausliefern("neu")["version"], "1.1.0")
+        self.assertEqual(k.ausliefern(NEU)["version"], "1.1.0")
         self.assertTrue(any("unversioniert" in z and "_to_delete" in z for z in ausgaben))
         self.assertTrue(os.path.exists(os.path.join(self.repo, "_to_delete", "leer.db")))       # die AMW löscht nichts
 
@@ -698,7 +676,7 @@ class Kette(unittest.TestCase):
         self.gesamtlauf()
         with mock.patch.object(auslieferung, "DIENST_WARTEN_S", 0), mock.patch.object(auslieferung.time, "sleep"):
             with self.assertRaises(auslieferung.Stopp) as e:
-                self.kette(version="1.0.0").ausliefern("neu")
+                self.kette(version="1.0.0").ausliefern(NEU)
         self.assertIn("Dienst neu", str(e.exception))
         self.assertIn("Tag v1.1.0", str(e.exception))                                            # was schon erledigt ist
         self.assertEqual(self.g("rev-parse", "main", ordner=self.ursprung), self.g("rev-parse", "main~1"))   # nicht gepusht
@@ -706,7 +684,7 @@ class Kette(unittest.TestCase):
     def test_nur_im_terminal(self):
         from amw import bruecke
         with self.assertRaises(ValueError):
-            bruecke.argumente({"args": ["release", "ausliefern", "--zweig", "neu"]}, self.ordner.name, von="TL", projekt="P")
+            bruecke.argumente({"args": ["release", "ausliefern", "--zweig", NEU]}, self.ordner.name, von="TL", projekt="P")
 
     # --- A1814: Neu-Aufsetzen mit gleichem Inhalt – Grün und Merge-OK gehen mit (git patch-id) ----------------------------
 
@@ -729,7 +707,7 @@ class Kette(unittest.TestCase):
         return neu
 
     def test_gleicher_inhalt_gruen_und_merge_ok_gehen_mit(self):
-        self.gruen_auf("neu", self.sha, "Neues Ding")
+        self.gruen_auf(NEU, self.sha, "Neues Ding")
         neu = self.neu_aufsetzen()
         self.assertNotEqual(neu, self.sha)
         self.gesamtlauf(sha=neu)
@@ -741,7 +719,7 @@ class Kette(unittest.TestCase):
         self.assertTrue(self.con.execute("SELECT 1 FROM plan_ereignis WHERE art = 'freigabe_uebernommen'").fetchone())
 
     def test_geaenderter_inhalt_braucht_neue_freigabe_und_alles_steht_in_einer_meldung(self):
-        self.gruen_auf("neu", self.sha, "Neues Ding")
+        self.gruen_auf(NEU, self.sha, "Neues Ding")
         neu = self.neu_aufsetzen("X = 1\n")
         with self.assertRaises(auslieferung.Stopp) as e:
             self.kette().ausliefern("neu2")
@@ -756,7 +734,7 @@ class Kette(unittest.TestCase):
         """A1834 (16.11.: 99df76e ging ungeprüft mit): Beim Neu-Aufsetzen kommt unter den geprüften Commit ein neuer Commit.
         Das Grün darf nicht übertragen werden, solange der neue Commit ungeprüft ist; der Stopp nennt ihn. Ist er grün,
         geht das alte Grün mit."""
-        self.gruen_auf("neu", self.sha, "Neues Ding")
+        self.gruen_auf(NEU, self.sha, "Neues Ding")
         self.g("switch", "-q", "-c", "neu3", "main")
         with open(os.path.join(self.repo, "test.txt"), "w", encoding="utf-8") as f:
             f.write("Test-Fix\n")

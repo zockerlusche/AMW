@@ -132,9 +132,9 @@ def cmd_projekt(a, con):
         n = wissen.regeln_uebernehmen(con, pid, quelle) if quelle else 0
         print(f"Projekt {a.name} angelegt" + (f" – {n} Arbeitsregeln aus {a.regeln_von} übernommen (eigene Kopie)" if quelle
                                                else " – ohne Regeln (eigene: amw beschluss neu …, dann amw regel …)"))
-    elif a.aktion == "einstellen":                    # Lead/Entwickler: amw projekt einstellen spec_frei=lead
+    elif a.aktion == "einstellen":                    # Lead/Entwickler: amw projekt einstellen agentenfragen=direkt
         if not a.name or "=" not in a.name:
-            raise kern.AmwFehler("amw projekt einstellen <schluessel>=<wert>, z. B. spec_frei=lead | agentenfragen=direkt |"
+            raise kern.AmwFehler("amw projekt einstellen <schluessel>=<wert>, z. B. agentenfragen=direkt |"
                                  " spec_vorlegen=alle | info_ablage_h=24")
         k, _, v = a.name.partition("=")
         if k.strip() in GESPERRTE_EINSTELLUNGEN:     # A1876/A1892: Befehle oder Rechte – --von Entwickler nur im eigenen Terminal
@@ -797,7 +797,7 @@ def _fenster_pruefung(con, pid, von, aid, r, zweig, sha):
         return None
     b = pruefung_c.zweig_befund(kern.projekt_ordner(con, pid), zweig, rueckmeldung.abnahme_bereiche(r["dateibereich"]),
                                 abnahme.fenster_typ(arbeitspaket.lesen(con, aid).get("pakettyp")),
-                                aussen=kern.projekt_wahl(con, pid, "merge_aussen_pruefung") == "an", sperrmuster=abnahme.projekt_muster(con, pid))
+                                sperrmuster=abnahme.projekt_muster(con, pid))
     if b["code"] or not b["kopf"] or not b["kopf"].startswith(sha.strip().lower()):
         if b["code"]:
             print(f"Prüfung C (leichter Teil): {b['code']} – {b['grund']}")
@@ -901,7 +901,7 @@ def cmd_paket(a, con):
     if a.aktion == "mergeliste":                      # A1858: Liste „bereit zum Merge“
         from . import mergeliste
         d = mergeliste.liste(con, pid, diff=a.diff)
-        print(f"Bereit zum Merge: {len(d['pakete'])} · Blick: {d['merge_blick']} · Außen-Prüfung: {d['merge_aussen_pruefung']}")
+        print(f"Bereit zum Merge: {len(d['pakete'])}")
         for e in d["pakete"]:
             marken = [m for m, ja in (("freigegeben", e["freigegeben"]), ("Server-Code", e["server"]),
                                       ("Blick nötig", e["blick"] and not e["freigegeben"])) if ja]
@@ -965,9 +965,8 @@ def cmd_paket(a, con):
         from . import buendel_auslieferung
         rechte.nur_mensch_im_terminal(_von(a), KANAL.get(), buendel_auslieferung.VON_HAND)   # A2438 (B2993 Punkt 7): von Hand nur der Mensch
         r = buendel_auslieferung.anstossen(con, pid, _von(a), "von Hand")
-        print(f"Bündel ohne Agent angestoßen (Prozess {r['starter']}) – "
-              + ("liefert bei grünem Gesamtlauf selbst aus" if r["ausliefern"] else "endet bei „bereit“ (buendel_ausliefern = aus)")
-              + "; die Meldung kommt an den Lead")
+        print(f"Bündel ohne Agent angestoßen (Prozess {r['starter']}) – liefert bei grünem Gesamtlauf selbst aus; die Meldung kommt an"
+              " den Lead")
         return
     if a.aktion == "buendeln":                        # A1876 (D1306): freigegebene Pakete zu einem Release-Stand (Lead, Mensch)
         from . import buendel, buendel_auslieferung
@@ -3025,8 +3024,8 @@ def cmd_pruefung(a, con):
     elif a.aktion in ("gruen", "rot"):
         if a.grund and a.bemerkung:                   # A1991: --grund nie still verwerfen – gleichwertig zu --bemerkung
             raise kern.AmwFehler(f"pruefung {a.aktion}: --bemerkung oder --grund, nicht beides")
-        kette = betrieb.pruefung_ergebnis(con, pid, _von(a), a.id, a.aktion, a.bemerkung or a.grund)
-        print(f"P{a.id} → {a.aktion}" + (f" · {kette}" if kette else ""))
+        betrieb.pruefung_ergebnis(con, pid, _von(a), a.id, a.aktion, a.bemerkung or a.grund)
+        print(f"P{a.id} → {a.aktion}")
     elif a.aktion == "ersetzt":                         # A2219: überholt durch einen neueren Stand – kein Fehler
         if not a.id:
             raise kern.AmwFehler("pruefung ersetzt <nr> --durch <Zweig@SHA oder P<nr>>")
@@ -4518,7 +4517,7 @@ def parser():
     x.add_argument("--nur", help="liste: nur diese Zustände, z. B. startklar,laeuft")
     x.add_argument("--diff", action="store_true", help="mergeliste: auch den gekürzten Diff zeigen")
     x.add_argument("--alle", action="store_true", help="freigeben: alle Pakete, die bereit zum Merge sind (außer denen, die einen Blick brauchen)")
-    x.add_argument("--blick", action="store_true", help="freigeben N: du hast in den Diff gesehen (nötig laut merge_blick)")
+    x.add_argument("--blick", action="store_true", help="freigeben N: du hast in den Diff gesehen (nötig bei Server-Code web/*.php)")
     x.add_argument("--titel", help="buendeln: Titel des Abschnitts in den Versionshinweisen (sonst aus dem Hinweis bzw. „Gebündelte Pakete“)")
     x.add_argument("--gesamtlauf", metavar="ZWEIG", help="buendeln: den Gesamtlauf eines vorhandenen Bündels (buendel-X.Y.Z) neu anstoßen")
     x.add_argument("--json", help="ergebnis: „-“ = die Meldung als JSON von stdin")

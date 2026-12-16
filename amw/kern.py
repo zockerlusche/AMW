@@ -10,7 +10,7 @@ import os
 import re
 
 from . import db, rechte
-from .rechte import ENTWICKLER, LEAD_GRUND, LEAD_ODER_MENSCH_WAHL, NUR_MENSCH_WAHL, co_entwickler, ist_co, ist_lead  # noqa: F401 – A2300: Rechte nur in rechte.py
+from .rechte import ENTWICKLER, LEAD_GRUND, LEAD_ODER_MENSCH_WAHL, co_entwickler, ist_co, ist_lead  # noqa: F401 – A2300: Rechte nur in rechte.py
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # so ruft ein Agent AMW auf – in jeder Shell (Git Bash kennt amw.cmd nicht)
 BEFEHL = f"python {WURZEL.replace(os.sep, '/')}/amw-cli.py"
@@ -108,11 +108,6 @@ def agent_umbenennen(con, pid, von, alt, neu):
             anzahl["wartegrund.bezug"] = n
         aliase = [x for x in _aliase(a) if x != neu] + [alt]
         con.execute("UPDATE agent SET kennung = ?, alias = ? WHERE id = ?", (neu, ",".join(dict.fromkeys(aliase)), a["id"]))
-        e = json.loads(con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (pid,)).fetchone()[0] or "{}")
-        if e.get("merge_dienst") == alt:                 # Abnahme-Kette: der Merge-Dienst heißt jetzt anders
-            e["merge_dienst"] = neu
-            con.execute("UPDATE projekt SET einstellungen = ? WHERE id = ?", (json.dumps(e), pid))
-            anzahl["projekt.merge_dienst"] = 1
     return anzahl
 
 
@@ -233,7 +228,7 @@ PROJEKT_TEXTE = {"entwickler_name": 30,       # Text-Einstellungen: Schlüssel �
 # dateien_online: welche Dateien von Dokumenten von selbst „auch online“ stehen (wunsch = nur auf Wunsch, wie bis 1.10.0)
 PROJEKT_WAHL = {"dateien_online": ("wunsch", "bilder", "alle"),
                 "release_modus": ("datei", "tag"),                      # A1923: Version in version_datei oder aus dem Tag
-                "buendel_ausliefern": ("an", "aus"),                    # A2123: Bündel ohne Agent bis „bereit“ oder bis live; A3021: an für alle
+                "buendel_ausliefern": ("an",),                          # A2123: Bündel ohne Agent bis live; A3021/A3074: an für alle
                 "thema_freigabe": ("mensch", "co+lead"),                # A1937 (B2913); A3021: Regel statt Wahl – projekt_wahl, freigabe_thema
                 # A2032 (TH164 „Freigaben“): wer Grobplan, Feinplan und Abschluss je Meilenstein freigibt – Vorgabe der Mensch
                 "grobplan_freigabe": ("mensch", "co+lead"),
@@ -245,52 +240,45 @@ PROJEKT_WAHL = {"dateien_online": ("wunsch", "bilder", "alle"),
                 "nacht_volltest": ("aus", "an"),                        # A2463 (B3011): Volltest nachts auf main, rot → Fehlerweg
                 "sofort_zurueck": ("aus", "an"),                        # A2463: nach rotem Gesundheits-Check ohne Frist zurücknehmen
                 # Wege (Fehlerbericht aus einem Projekt, Entscheid des Entwicklers): Fragen der Agenten an den Entwickler gehen zuerst an den
-                # Lead (er beantwortet selbst oder leitet weiter), Spezifikationen legt nur der Lead vor; freigeben darf
-                # der Lead nur, wo es eingeschaltet ist (spec_frei = lead).
+                # Lead (er beantwortet selbst oder leitet weiter), Spezifikationen legt nur der Lead vor; frei gibt sie der Entwickler.
                 "agentenfragen": ("lead", "direkt"),
                 "spec_vorlegen": ("lead", "alle"),
-                "spec_frei": ("entwickler", "lead"),
-                # Abnahme-Kette (doc/plan-federfuehrung.md B): nach grüner Prüfung + Merge-OK des Leads geht die
-                # Merge-Bitte von selbst an den Merge-Dienst (Projekt-Einstellung merge_dienst). Vorgabe aus, der Lead schaltet ein.
-                "abnahme_kette": ("aus", "an"),
-                # Prüfstufen (A1656): an = hoch prüft der Lead, mittel ein anderer Agent, niedrig (nur Doku/Tests) geht ohne
-                # Prüfbitte mit grünem Gesamtlauf auf genau dem Stand. Vorgabe aus – der Lead schaltet ein.
-                "pruefstufen": ("aus", "an"),
-                # Release-Takt (A1656): wann der Dienst „bereit zum Ausliefern“ anstößt (er pusht nie selbst); täglich zur
-                # Uhrzeit release_zeit (HH:MM, Ortszeit), meilenstein = erst wenn alle Aufgaben des Meilensteins bereit sind.
-                "release_takt": ("aus", "sofort", "taeglich", "meilenstein"),
+                # A3021/A3074: gleich für alle Projekte, nur noch die eine Vorgabe – Spezifikationen gibt der Entwickler frei, keine
+                # Abnahme-Kette (das Bündel der AMW liefert aus), keine Prüfstufen, kein Release-Takt (die AMW liefert selbst aus)
+                "spec_frei": ("entwickler",),
+                "abnahme_kette": ("aus",),
+                "pruefstufen": ("aus",),
+                "release_takt": ("aus",),
                 # Planung automatisch (A1741 …, Marcel W2153): die AMW passt den Plan an, was passiert ist (Lauf zu einer Aufgabe
                 # → läuft). Vorgabe an; aus = alles nur von Hand.
                 "plan_automatik": ("an", "aus"),
                 # Neue Aufgaben (A1740): meilenstein = wie bisher (der Lead nennt --bogen oder bewusst --ohne-bogen); eingang =
                 # ohne --bogen landen sie im Eingang (Einstufung pool), der Lead zieht sie bewusst in einen Meilenstein.
                 "neue_aufgaben": ("meilenstein", "eingang"),
-                # Meilenstein fertig (A1742): sind alle Aufgaben fertig, schlägt die AMW dem Lead das Abschließen vor (vorschlag)
-                # oder schließt selbst ab (automatisch) – die Versions-Pflicht gilt in beiden Fällen. Neue Projekte: automatisch (A2152).
-                "meilenstein_fertig": ("automatisch", "vorschlag"),
+                # Meilenstein fertig (A1742, A3074): sind alle Aufgaben fertig, schließt die AMW ihn selbst ab (mit Versions-Pflicht)
+                "meilenstein_fertig": ("automatisch",),
                 # farbe: Streifen über dem Kopf und Marke in der Projekt-Auswahl (Farbtöne setzt die Oberfläche)
                 "farbe": ("bernstein", "gruen", "blau", "violett", "tuerkis", "rot", "grau"),
-                # Versionen (Grund-Regelwerk G-2): pflicht = Plan-Check meldet Fehler ohne Version, Meilenstein schließt nur mit
-                # Version nach seiner letzten fertigen Aufgabe; empfohlen = nur Hinweise; aus = nichts. Neue Projekte: pflicht.
-                "versionen": ("pflicht", "empfohlen", "aus"),
-                # Merge-Freigabe der p-Pakete (A1858, Marcel W2382/B2900) – nur der Mensch stellt sie: merge_blick = wann der Prüfer
-                # vor der Freigabe in den Diff sieht (server = nur bei Online-Server-Code web/*.php); merge_aussen_pruefung = ob
-                # Adressen nach außen / gefährliche Aufrufe das Paket anhalten (Befund C/aussen) oder nur als Hinweis gelten.
-                "merge_blick": ("server", "alle", "aus"),
-                "merge_aussen_pruefung": ("an", "aus"),
+                # Versionen (Grund-Regelwerk G-2, A3074): Pflicht – Plan-Check meldet Fehler ohne Version, Meilenstein schließt nur mit
+                # Version nach seiner letzten fertigen Aufgabe.
+                "versionen": ("pflicht",),
+                # Merge-Freigabe der p-Pakete (A1858, A3074): der Prüfer sieht vor der Freigabe nur bei Online-Server-Code (web/*.php) in
+                # den Diff; Adressen nach außen / gefährliche Aufrufe halten das Paket an (Befund C/aussen).
+                "merge_blick": ("server",),
+                "merge_aussen_pruefung": ("an",),
                 # Gegenlesen der Themen (A1914, D1304 v12 §4): liefert ein Pfleger eine neue Fassung, liest ein frischer
                 # claude -p (nur Lesen) sie gegen und schickt dem Pfleger Einwände – haiku (Vorgabe) oder sonnet; aus = nie.
                 # Stellen Lead oder Mensch.
                 "themen_gegenlesen": ("opus", "haiku", "sonnet", "aus"),     # A1930: Vorgabe opus/high (TH159)
-                # Verteilen an interaktive Agenten (A1927, TH157): vorschlag = der Lead bekommt die Zuteilung als Frage (Vorgabe);
-                # an = die AMW teilt einem freien Agenten das nächste passende startklare Paket selbst zu; aus = nie. Neue Projekte: an.
-                "verteilen": ("an", "vorschlag", "aus"),
-                # Releases in drei Ebenen (A1928, TH158): meilenstein = release ausliefern ist lokal live (ohne Push und GitHub-
-                # Release); veröffentlicht wird nach der Abnahme des Meilensteins durch den Menschen; sofort = wie früher.
-                "veroeffentlichen": ("meilenstein", "sofort"),
-                # A2323 (D2386, TH159 F6 Motor 3): womit p-Pakete ohne eigenen Motor arbeiten – cli = claude -p (Vorgabe),
-                # sdk = Claude Agent SDK über amw-sdk-arbeiter.py mit dem Python aus sdk_python. Lead oder Mensch.
-                "p_motor": ("sdk", "cli"),
+                # Verteilen an interaktive Agenten (A1927, TH157, A3074): die AMW teilt einem freien Agenten das nächste passende
+                # startklare Paket selbst zu.
+                "verteilen": ("an",),
+                # Releases in drei Ebenen (A1928, TH158, A3074): release ausliefern ist lokal live (ohne Push und GitHub-Release);
+                # veröffentlicht wird nach der Abnahme des Meilensteins durch den Menschen.
+                "veroeffentlichen": ("meilenstein",),
+                # A2323 (D2386, TH159 F6 Motor 3, A3074): p-Pakete ohne eigenen Motor arbeiten mit dem Claude Agent SDK über
+                # amw-sdk-arbeiter.py mit dem Python aus sdk_python – ohne sdk_python mit claude -p (arbeiter.motor).
+                "p_motor": ("sdk",),
                 # A2338 (TH177 F6, D2429): Nummern A/TH/F/B/D – intern = die interne Nummer (bestehende Projekte, auch AMW);
                 # je_projekt = jedes Projekt zählt ab 1 (Reihenfolge der id im Projekt). Nur beim Anlegen gesetzt (seit A2350 in NEUE_PROJEKTE).
                 "nummern": ("intern", "je_projekt")}
@@ -298,7 +286,7 @@ PROJEKT_WAHL = {"dateien_online": ("wunsch", "bilder", "alle"),
 # oben (so, wie AMW am 15.12. lief); je Projekt nicht mehr einstellbar (projekt_einstellen lehnt einen anderen Wert ab), alte
 # Projektwerte entfernt migration_47. thema_freigabe ist eine Regel: co+lead, wenn das Projekt einen Co-Entwickler hat, sonst der Mensch.
 # Echte Projektwerte bleiben je Projekt: ordner, platz_wurzel, schalter (Betriebszustand), plaetze (Kapazität), takt_min (Zeitwert),
-# Fristen und Grenzen, co_entwickler, sdk_python, merge_dienst, farbe, sprache.
+# Fristen und Grenzen, co_entwickler, sdk_python, farbe, sprache. A3074: die Wege der übrigen Werte sind weg (auch merge_dienst).
 GLEICH_FUER_ALLE = ("abnahme_kette", "buendel_ausliefern", "verteilen", "meilenstein_fertig", "versionen", "veroeffentlichen",
                     "merge_blick", "merge_aussen_pruefung", "pruefstufen", "release_takt", "spec_frei", "p_motor", "thema_freigabe")
 
@@ -309,7 +297,7 @@ def neue_projekt_einstellungen():
     return json.dumps({"nummern": "je_projekt", "takt_min": 0})
 
 
-# NUR_MENSCH_WAHL, LEAD_ODER_MENSCH_WAHL, LEAD_GRUND: rechte.py (A2300)
+# LEAD_ODER_MENSCH_WAHL, LEAD_GRUND: rechte.py (A2300)
 BUENDEL_EINSTELLUNGEN = ("version_datei", "changelog_datei", "buendel_schritt", "gesamtlauf_befehl")   # A1876 (D1306 F2)
 # A2463 (B3011): Fehlerweg je Projekt – Befehle, die die AMW im Projektordner ausführt (setzt der Lead oder der Mensch)
 # A3012 (TH200 H6): ansehen – Adresse (http/https) oder Befehl im Projektordner, mit dem der Mensch den Live-Stand ansieht
@@ -337,7 +325,7 @@ def versions_stand(con, pid):
     f = con.execute("SELECT count(*), min(fertig_utc) FROM aufgabe WHERE projekt_id = ? AND status = 'fertig' AND fertig_utc > ?",
                     (pid, seit)).fetchone()
     t = version_teile(letzte["version"]) if letzte else None
-    return {"versionen": projekt_wahl(con, pid, "versionen"), "frist_tage": int(e.get("version_frist_tage", VERSION_FRIST_TAGE)),
+    return {"frist_tage": int(e.get("version_frist_tage", VERSION_FRIST_TAGE)),
             "letzte": letzte["version"] if letzte else None, "letzte_utc": seit or None, "fertig_seit": f[0], "aeltestes_utc": f[1],
             "vorschlag": [f"{t[0]}.{t[1] + 1}.0", f"{t[0]}.{t[1]}.{t[2] + 1}"] if t else ["0.1.0"]}
 
@@ -491,8 +479,6 @@ def projekt_einstellen(con, pid, von, **werte):
                     raise AmwFehler(f"{k}: gleich für alle Projekte ({soll}) – je Projekt nicht mehr einstellbar")
                 continue
             if k in PROJEKT_WAHL:
-                if k in NUR_MENSCH_WAHL and (f := rechte.nur_mensch_wahl(von, k, v, projekt_wahl(con, pid, k))):
-                    raise AmwFehler(f)
                 if v not in PROJEKT_WAHL[k]:
                     raise AmwFehler(f"{k}: {' | '.join(PROJEKT_WAHL[k])}")
                 e[k] = v
@@ -727,15 +713,7 @@ def projekt_einstellen(con, pid, von, **werte):
                 else:
                     e.pop(k, None)
                 continue
-            if k == "release_zeit":                      # Release-Takt täglich: Uhrzeit HH:MM (Ortszeit), leer = Vorgabe 18:00 (A1656)
-                v = str(v or "").strip()
-                if v and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", v):
-                    raise AmwFehler("release_zeit: HH:MM, z. B. 18:00")
-                if v:
-                    e[k] = v
-                else:
-                    e.pop(k, None)
-                continue
+
             if k == "klick_nacht":                       # A2360: voller Klick-Test in der Nacht ab HH:MM (Ortszeit), „aus“, leer = 02:00
                 v = str(v or "").strip()
                 if v and v != "aus" and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", v):
@@ -761,13 +739,7 @@ def projekt_einstellen(con, pid, von, **werte):
                     raise AmwFehler("pruef_muster: {\"hoch\": [Muster …], \"mittel\": […], \"niedrig\": […]}")
                 e[k] = {s: list(v.get(s) or []) for s in ("hoch", "mittel", "niedrig")}
                 continue
-            if k == "merge_dienst":                      # wer mergt (Abnahme-Kette): ein Agent dieses Projekts oder leer
-                v = str(v or "").strip()
-                if v:
-                    e[k] = agent_zeile(con, pid, v)["kennung"]
-                else:
-                    e.pop(k, None)
-                continue
+
             if k == "sdk_python":                        # A2323: Python der SDK-venv – führt Code aus, also nur der Mensch
                 if not rechte.ist_mensch(von):
                     raise AmwFehler("sdk_python: stellt nur der Mensch (--von Entwickler)")
@@ -2562,15 +2534,12 @@ def kontext(con, pid, kennung):
                     z.append(f"Dein Rhythmus ({r['kennung']}): {r['text']}")
     z.append("Ausführliche Anleitungen: Skills amw-befehle, amw-automatismen, amw-anleitungen, amw-hilfe, amw-fehlerbehebung (Claude Code lädt sie bei Bedarf), sonst `amw <befehl> --help`.")   # A1956
     version = con.execute("SELECT version FROM release WHERE projekt_id = ? AND art = 'version' ORDER BY id DESC LIMIT 1", (pid,)).fetchone()
-    from . import buendel_auslieferung
-    if version and buendel_auslieferung.agenten_aus(con, pid):   # A2125: dann stapelt, nummeriert und liefert die AMW selbst aus
+    if version:                                       # A2125/A3074: Stapeln, Nummerieren und Ausliefern macht die AMW selbst
         z.append(f"Version: aktuell {version['version']} · Stapeln, Nummerieren und Ausliefern macht die AMW (Bündeln ohne Agent) –"
                  " Prüfbitte auf deinen Paket-Zweig, kein Stapel, keine Versionsnummer, kein Merge-OK")
-    elif version:
-        z.append(f"Version: aktuell {version['version']} · Schema MAJOR.MINOR.PATCH · jede Auslieferung eintragen: `amw release version`")
-    elif projekt_wahl(con, pid, "versionen") != "aus":
+    else:
         z.append("Version: noch keine eingetragen (Schema MAJOR.MINOR.PATCH) – die erste: `amw release version --version 0.1.0"
-                 " --titel …`" + (" · Pflicht in diesem Projekt" if projekt_wahl(con, pid, "versionen") == "pflicht" else ""))
+                 " --titel …` · Pflicht in diesem Projekt")
     if a["rolle"] == "lead":                          # Lead-Runde (A1658): nur Leads, nur Information
         from . import runde
         n = runde.neu(con, pid)

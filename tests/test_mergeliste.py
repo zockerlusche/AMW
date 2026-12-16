@@ -13,7 +13,6 @@ import unittest
 from unittest import mock
 
 from amw import arbeitspaket, betrieb, db, disponent, kern, mergeliste, planautomatik, platz, pruefung_c
-from tests import gleich_schalter
 
 OHNE = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
@@ -82,7 +81,6 @@ class Grund(unittest.TestCase):
         kern.agent_neu(self.con, self.pid, "PR1")
         self.repo = os.path.join(o, "projekt")
         projekt_repo(self.con, self.pid, self.repo)
-        gleich_schalter.alt(self.con, self.pid, "buendel_ausliefern")   # A3021: Test des alten Wegs
 
     def plaetze(self, n):
         kern.projekt_einstellen(self.con, self.pid, kern.ENTWICKLER, platz_wurzel=os.path.join(self.ordner.name, "plaetze"), plaetze=n)
@@ -109,11 +107,7 @@ class Liste(Grund):
         self.assertEqual((e[a]["server"], e[a]["blick"], e[a]["freigegeben"]), ([], False, False))
         self.assertEqual((e[b]["server"], e[b]["blick"]), (["web/api.php"], True))            # Vorgabe server: Blick bei web/*.php
         self.assertEqual(e[b]["aussen"], ["lib/neu.py: Adresse fremd.example.net", "lib/neu.py: Shell/Prozess"])
-        self.assertEqual((d["merge_blick"], d["merge_aussen_pruefung"]), ("server", "an"))
-        gleich_schalter.setzen(self.con, self.pid, merge_blick='alle')
-        self.assertTrue(all(x["blick"] for x in mergeliste.liste(self.con, self.pid, diff=False)["pakete"]))
-        gleich_schalter.setzen(self.con, self.pid, merge_blick='aus')
-        self.assertFalse(any(x["blick"] for x in mergeliste.liste(self.con, self.pid, diff=False)["pakete"]))
+
 
     def test_diff_gekuerzt(self):
         self.plaetze(1)
@@ -128,25 +122,25 @@ class Freigabe(Grund):
         self.plaetze(2)
         a, ka, _ = self.bereit("plus reparieren", {"lib/rechnen.py": "def plus(a, b):\n    return a + b\n"})
         b, kb, _ = self.bereit("minus dazu", {"lib/minus.py": "def minus(a, b):\n    return a - b\n"}, nr=2)
-        r = mergeliste.freigeben(self.con, self.pid, "TL")
+        r = mergeliste.freigeben(self.con, self.pid, kern.ENTWICKLER)
         self.assertEqual([(x["aufgabe"], x["ok"]) for x in r], [(a, True), (b, True)], r)
         for aid, kopf in ((a, ka), (b, kb)):
             self.assertEqual(g(self.repo, "rev-parse", f"refs/heads/paket-A{aid}"), kopf)    # genau der eine Ref im Projekt
             p = self.con.execute("SELECT * FROM pruefung WHERE aufgabe_id = ?", (aid,)).fetchone()
-            self.assertEqual((p["ergebnis"], p["sha"], p["zweig"], p["bauer"], p["pruefer"]), ("gruen", kopf, f"paket-A{aid}", "AMW", "TL"))
-            self.assertEqual(p["bemerkung"], "Prüfung C (AMW) + Freigabe TL")
+            self.assertEqual((p["ergebnis"], p["sha"], p["zweig"], p["bauer"], p["pruefer"]), ("gruen", kopf, f"paket-A{aid}", "AMW", "Entwickler"))
+            self.assertEqual(p["bemerkung"], "Prüfung C (AMW) + Freigabe Entwickler")
             self.assertTrue(betrieb.merge_ok(self.con, self.pid, aid, f"paket-A{aid}"))
         self.assertEqual(g(self.repo, "rev-parse", "--abbrev-ref", "HEAD"), "main")             # Projekt: nichts ausgecheckt
-        self.assertEqual([x["text"] for x in mergeliste.freigeben(self.con, self.pid, "TL", [a])], ["ist schon freigegeben"])
+        self.assertEqual([x["text"] for x in mergeliste.freigeben(self.con, self.pid, kern.ENTWICKLER, [a])], ["ist schon freigegeben"])
 
     def test_blick_noetig_nur_einzeln_mit_blick(self):
         self.plaetze(1)
         a, _, _ = self.bereit("API", {"web/api.php": "<?php\necho 1;\n"})
-        r = mergeliste.freigeben(self.con, self.pid, "TL")
+        r = mergeliste.freigeben(self.con, self.pid, kern.ENTWICKLER)
         self.assertFalse(r[0]["ok"])
         self.assertIn("Blick", r[0]["text"])
         self.assertNotIn(f"paket-A{a}", g(self.repo, "branch", "--list"))
-        r = mergeliste.freigeben(self.con, self.pid, "TL", [a], blick=[a])
+        r = mergeliste.freigeben(self.con, self.pid, kern.ENTWICKLER, [a], blick=[a])
         self.assertTrue(r[0]["ok"], r)
         self.assertIn("mit Blick", self.con.execute("SELECT bemerkung FROM pruefung WHERE aufgabe_id = ?", (a,)).fetchone()[0])
 
@@ -155,14 +149,13 @@ class Freigabe(Grund):
         self.bereit("plus", {"lib/rechnen.py": "def plus(a, b):\n    return a + b\n"})
         with self.assertRaisesRegex(kern.AmwFehler, "Freigeben dürfen"):
             mergeliste.freigeben(self.con, self.pid, "CC1")
-        kern.projekt_einstellen(self.con, self.pid, "TL", paket_pruefer="PR1")
-        self.assertTrue(mergeliste.freigeben(self.con, self.pid, "PR1")[0]["ok"])                # der Prüfer der Pakete
+        self.assertTrue(mergeliste.freigeben(self.con, self.pid, kern.ENTWICKLER)[0]["ok"])      # A3074: das Merge-OK gibt der Mensch
 
     def test_vorhandener_zweig_wird_nicht_ueberschrieben(self):
         self.plaetze(1)
         a, _, _ = self.bereit("plus", {"lib/rechnen.py": "def plus(a, b):\n    return a + b\n"})
         g(self.repo, "branch", f"paket-A{a}", "main")
-        r = mergeliste.freigeben(self.con, self.pid, "TL")
+        r = mergeliste.freigeben(self.con, self.pid, kern.ENTWICKLER)
         self.assertFalse(r[0]["ok"])
         self.assertIn("schon mit anderem Stand", r[0]["text"])
         self.assertEqual(g(self.repo, "rev-parse", f"paket-A{a}"), g(self.repo, "rev-parse", "main"))
@@ -194,7 +187,7 @@ class Ausgeliefert(Grund):
     def test_gemergt_fertig_platz_frei(self):
         self.plaetze(1)
         a, kopf, p = self.bereit("plus", {"lib/rechnen.py": "def plus(a, b):\n    return a + b\n"})
-        mergeliste.freigeben(self.con, self.pid, "TL")
+        mergeliste.freigeben(self.con, self.pid, kern.ENTWICKLER)
         g(self.repo, "merge", "-q", "--ff-only", f"paket-A{a}")
         self.assertEqual(disponent.belegte_plaetze(self.con, self.pid), {1: a})
         aus = planautomatik.ausgeliefert(self.con, self.pid, "1.0.1", kopf, lambda s: True)
@@ -226,7 +219,7 @@ class ServerCode(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("git") and os.name == "nt", "git/Windows fehlt")
 class AussenPruefung(Grund):
-    def test_aus_nur_hinweis(self):
+    def test_nach_aussen_haelt_an(self):
         self.plaetze(1)
         aid = kern.aufgabe_neu(self.con, self.pid, "TL", "fremd", "CC1")
         p = platz.plaetze(self.con, self.pid)[0]
@@ -235,9 +228,6 @@ class AussenPruefung(Grund):
         befehl = f"{sys.executable.replace(chr(92), '/')} -c pass"
         an = pruefung_c.pruefen(p, self.repo, basis, aid, befehl, ["lib/"], regression=None)
         self.assertEqual(an["code"], "C/aussen")
-        aus = pruefung_c.pruefen(p, self.repo, basis, aid, befehl, ["lib/"], regression=None, aussen=False)
-        self.assertIsNone(aus["code"], aus)
-        self.assertIn("nur als Hinweis", aus["grund"])
 
 
 if __name__ == "__main__":

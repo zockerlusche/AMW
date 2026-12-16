@@ -304,7 +304,7 @@ class LeadLiest(Grund):
                 self.assertEqual(bz.einordnen(self.con, self.pid, self.repo, p), [])
 
     def test_pfade_der_kette(self):
-        for pfad in ("amw/auslieferung.py", "amw/releasetakt.py", "amw/buendel.py", "amw/buendel_zusammensetzen.py", "amw/mergeliste.py",
+        for pfad in ("amw/auslieferung.py", "amw/buendel.py", "amw/buendel_zusammensetzen.py", "amw/mergeliste.py",
                      "amw/veroeffentlichung.py", "amw/versionsnummer.py", "amw/freigabereif.py", "AMW/Auslieferung.py"):
             self.assertTrue(bz.release_main({"geaendert": [pfad], "plus": [], "minus": []}), pfad)
         for pfad in ("amw/hilfen.py", "tests/test_buendel.py", "doc/automatismen.md"):

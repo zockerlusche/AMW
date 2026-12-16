@@ -1,16 +1,13 @@
-"""„freigabereif“ von selbst (A1897, Befund Marcel 21.11. ~09:40: „es arbeitet keiner“): Endet ein Gesamtlauf grün auf genau
-dem Stand einer grünen Prüfung ohne Merge-OK, meldet die AMW dem Prüfer „A<n> freigabereif …“ (weckt) und dem Bauer zur Info.
-Bisher meldete sie ein Lauf-Ende nur, wenn vorher jemand „aufgabe wartet --auf L<nr>“ gesetzt hatte – ein Gebot statt eines
-Automatismus: der Lead wartete auf den Coder, der Coder auf das Merge-OK.
+"""Gesamtlauf-Erkennung und „Gesamtlauf rot“ an Prüfer und Bauer (A1897, Befund Marcel 21.11. ~09:40: „es arbeitet keiner“). Die
+Meldung „freigabereif“ an den Prüfer ist weg (A3074): das Merge-OK gibt in jedem Projekt die AMW im Bündel (A2125).
 
-- Gesamtlauf (A1961, eine Erkennung für freigabereif, Release-Kette und Release-Takt): hat der Lauf einen Befehl, zählt nur
+- Gesamtlauf (A1961, eine Erkennung für Release-Kette und Bündel): hat der Lauf einen Befehl, zählt nur
   der Befehl – er enthält den gesamtlauf_befehl des Projekts, und danach folgt kein weiteres Argument (also kein -k, -p, kein
   einzelnes Modul), nur das Ende oder ein Trenner der Shell. Ohne Befehl (von Hand angemeldet) zählt wie bisher „Gesamtlauf“
   in der Beschreibung. Ein Teil-Lauf mit „Gesamtlauf“ in der Beschreibung zählt nicht (#30422: L3033, 3× ein Test).
 - Stand = „Stand <sha> sauber“ im Ergebnis des Laufs (dasselbe Merkmal, an dem die Release-Kette den Lauf erkennt).
 - Rot (rc ≠ 0) → „Gesamtlauf rot“ an Prüfer und Bauer der Prüfungen auf diesem Stand.
-- Kommt die grüne Prüfung erst nach dem grünen Lauf, gilt dieselbe Meldung beim Grün-Setzen.
-- Eine Meldung je Prüfung und Stand (plan_ereignis „freigabereif“ bzw. „gesamtlauf_rot“), keine Doppelungen.
+- Eine Meldung je Prüfung, Stand und Lauf (plan_ereignis „gesamtlauf_rot“), keine Doppelungen.
 """
 import json
 import re
@@ -87,26 +84,6 @@ def _pruefungen(con, pid, sha, ergebnisse=("gruen",)):
     return aus
 
 
-def _freigabereif(con, pid, p, lid, sha):
-    from . import betrieb
-    if not p["aufgabe_id"] or betrieb.merge_ok(con, pid, p["aufgabe_id"], p["zweig"]):
-        return None
-    from . import buendel_auslieferung
-    if buendel_auslieferung.agenten_aus(con, pid):              # A2125: das Merge-OK gibt die AMW im Bündel – kein Auftrag an den Prüfer
-        return None
-    schluessel = f"P{p['id']}:{sha}"
-    if _schon(con, pid, "freigabereif", schluessel):
-        return None
-    kurz = (f"A{p['aufgabe_id']} freigabereif: P{p['id']} grün, Gesamtlauf L{lid} grün auf genau {sha[:8]} – Merge-OK: amw freigabe"
-            f" merge {p['aufgabe_id']} --zweig {p['zweig']}")
-    with db.schreiben(con):
-        db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art="freigabereif", aufgabe_id=p["aufgabe_id"],
-                     text=schluessel)
-        kern._posten(con, pid, "AMW", p["pruefer"], "meldung", kurz[:200], kurz, aufgabe_id=p["aufgabe_id"])
-        if p["bauer"] and p["bauer"] not in (p["pruefer"], "AMW"):
-            kern._posten(con, pid, "AMW", p["bauer"], "info", kurz[:200], "Zur Info – das Merge-OK gibt der Prüfer.", aufgabe_id=p["aufgabe_id"])
-    return kurz
-
 
 BUENDEL_LAUF = re.compile(r"^Gesamtlauf Bündel \S+ @([0-9a-f]{7,40})\b")
 
@@ -129,10 +106,10 @@ def buendel_pakete(con, pid, l):
 
 
 def nach_lauf(con, pid, lid):
-    """Nach dem Ende eines Laufs (betrieb.lauf_ende): freigabereif bzw. Gesamtlauf rot. Rückgabe: Texte. A2294: bei einem Bündel-Lauf
+    """Nach dem Ende eines Laufs (betrieb.lauf_ende): Gesamtlauf rot. Rückgabe: Texte. A2294: bei einem Bündel-Lauf
     nur an die Pakete genau dieses Bündels – nie an die einer früheren Auslieferung, auf deren Stand der Baum zufällig stand."""
     l = con.execute("SELECT * FROM lauf WHERE id = ? AND projekt_id = ?", (lid, pid)).fetchone()
-    if not l or l["status"] != "fertig" or not ist_gesamtlauf(con, pid, l):
+    if not l or l["status"] != "fertig" or l["rc"] == 0 or not ist_gesamtlauf(con, pid, l):
         return []
     sha = stand(l)
     if not sha:
@@ -142,8 +119,6 @@ def nach_lauf(con, pid, lid):
         return []                                    # A2294: der Bündel-Lauf hat gar nicht seinen Stand gerechnet – niemand ist gemeint
     nur = buendel_pakete(con, pid, l)
     gehoert = lambda p: nur is None or p["aufgabe_id"] in nur
-    if l["rc"] == 0:
-        return [t for t in (_freigabereif(con, pid, p, lid, sha) for p in _pruefungen(con, pid, sha) if gehoert(p)) if t]
     aus = []
     for p in filter(gehoert, _pruefungen(con, pid, sha, ("gruen", "offen"))):
         schluessel = f"P{p['id']}:{sha}:L{lid}"
@@ -159,17 +134,3 @@ def nach_lauf(con, pid, lid):
                              aufgabe_id=p["aufgabe_id"])
         aus.append(kurz)
     return aus
-
-
-def nach_gruen(con, pid, prid):
-    """Nach dem Grün-Setzen einer Prüfung (betrieb.pruefung_ergebnis): gibt es schon einen grünen Gesamtlauf auf genau diesem
-    Stand, dieselbe Meldung „freigabereif“. Rückgabe: Text oder None."""
-    p = con.execute("SELECT * FROM pruefung WHERE id = ? AND projekt_id = ?", (prid, pid)).fetchone()
-    if not p or p["ergebnis"] != "gruen" or len(p["sha"] or "") < 7:
-        return None
-    for l in con.execute("SELECT * FROM lauf WHERE projekt_id = ? AND status = 'fertig' AND rc = 0 AND ergebnis LIKE ? ORDER BY id DESC",
-                         (pid, f"%Stand {p['sha'][:7]}%sauber%")).fetchall():
-        sha = stand(l)
-        if sha and sha.startswith(p["sha"]) and ist_gesamtlauf(con, pid, l):
-            return _freigabereif(con, pid, p, l["id"], sha)
-    return None

@@ -66,13 +66,6 @@ class Rollen(Grund):
 
 
 class Einstellungen(Grund):
-    def test_nur_mensch_wahl(self):
-        k = rechte.NUR_MENSCH_WAHL[0]
-        self.assertIsNone(rechte.nur_mensch_wahl(kern.ENTWICKLER, k, "an", "aus"))
-        self.assertIn("stellt nur der Mensch", rechte.nur_mensch_wahl("TL", k, "an", "aus") or "")
-        self.assertIsNone(rechte.nur_mensch_wahl("TL", k, "aus", "aus"))            # unverändert: kein Fehler
-        self.assertIsNone(rechte.nur_mensch_wahl("TL", "takt_min", 5, 0))           # keine Nur-Mensch-Einstellung
-
     def test_lead_statt_mensch(self):
         k = rechte.LEAD_ODER_MENSCH_WAHL[0]
         self.assertTrue(rechte.lead_statt_mensch("TL", k, "auto", "mensch"))
@@ -82,9 +75,9 @@ class Einstellungen(Grund):
     def test_kern_wie_vorher(self):
         """projekt_einstellen: die bisherigen Nur-Mensch-Einstellungen sind seit A3021 für alle Projekte gleich – auch der Mensch stellt
         sie nicht mehr je Projekt; ein Bauer darf gar nichts, der Lead die Lead-oder-Mensch-Werte."""
-        for k in rechte.NUR_MENSCH_WAHL:
+        for k in ("merge_blick", "merge_aussen_pruefung", "buendel_ausliefern"):     # A3074: die früheren Nur-Mensch-Schalter
             self.assertIn(k, kern.GLEICH_FUER_ALLE)
-            neu = next(w for w in kern.PROJEKT_WAHL[k] if w != kern.projekt_wahl(self.con, self.pid, k))
+            neu = "anders"                                                  # A3074: nur noch ein Wert
             for von in ("TL", kern.ENTWICKLER):
                 with self.assertRaises(kern.AmwFehler) as f:
                     kern.projekt_einstellen(self.con, self.pid, von, **{k: neu})
@@ -97,7 +90,7 @@ class Einstellungen(Grund):
 class AusKern(unittest.TestCase):
     def test_dieselben_objekte(self):
         """kern.py entscheidet nicht selbst: ist_lead, ist_co, co_entwickler und die Listen sind die aus rechte.py."""
-        for name in ("ist_lead", "ist_co", "co_entwickler", "NUR_MENSCH_WAHL", "LEAD_ODER_MENSCH_WAHL", "LEAD_GRUND", "ENTWICKLER"):
+        for name in ("ist_lead", "ist_co", "co_entwickler", "LEAD_ODER_MENSCH_WAHL", "LEAD_GRUND", "ENTWICKLER"):
             with self.subTest(name=name):
                 self.assertIs(getattr(kern, name), getattr(rechte, name))
 

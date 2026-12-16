@@ -11,7 +11,7 @@ import time
 import unittest
 
 from amw import db, dienst, kern, pause, verteilen
-from tests import gleich_schalter
+
 from tests import test_dienst as td
 
 
@@ -32,9 +32,8 @@ class Still(unittest.TestCase):
     def uhr(self, minuten):
         return self.t0 + minuten * 60
 
-    def vorbereiten(self, wer="CC1", verteilen="an"):
+    def vorbereiten(self, wer="CC1"):
         self.t0 = time.time()
-        gleich_schalter.setzen(self.con, self.pid, verteilen=verteilen)
         self.anmelden(wer)
         self.aid = kern.aufgabe_neu(self.con, self.pid, "TL", "Speichern bauen", wer)
         kern.aufgabe_status(self.con, self.pid, wer, self.aid, "start")
@@ -71,23 +70,6 @@ class Still(unittest.TestCase):
         self.assertEqual(self.con.execute("SELECT zustand FROM sitzung").fetchone()[0], "aktiv")   # kein Prozess beendet
         self.assertEqual(verteilen.still(self.con, self.pid, self.uhr(80)), [])                  # nur einmal
 
-    def test_verteilen_vorschlag_nur_ein_vorschlag_an_den_lead(self):
-        self._nur_vorschlag("vorschlag")
-
-    def test_verteilen_aus_nur_ein_vorschlag_an_den_lead(self):
-        self._nur_vorschlag("aus")
-
-    def _nur_vorschlag(self, wie):
-        self.vorbereiten(verteilen=wie)
-        self.nachgeweckt()
-        self.assertEqual(verteilen.still(self.con, self.pid, self.uhr(42)), [f"Vorschlag: A{self.aid} von CC1 zurück in den Pool (CC1 still)"])
-        self.assertEqual(tuple(self.aufgabe()), ("CC1", "laeuft"))                     # nichts geändert
-        m = self.con.execute("SELECT n.art, n.text FROM nachricht n JOIN empfang e ON e.nachricht_id = n.id"
-                             " WHERE e.agent = 'TL' AND n.von = 'AMW' AND n.kurz LIKE 'Vorschlag: A%zurück in den Pool%'").fetchone()
-        self.assertEqual(m["art"], "frage")
-        self.assertIn(f"amw aufgabe aendern {self.aid} --agent", m["text"])
-        self.assertIsNone(self.con.execute("SELECT 1 FROM frage WHERE aufgabe_id = ?", (self.aid,)).fetchone())
-        self.assertEqual(verteilen.still(self.con, self.pid, self.uhr(80)), [])         # einmal
 
     def test_wer_antwortet_behaelt_sein_paket(self):
         self.vorbereiten()

@@ -104,10 +104,6 @@ class R4CoEntwickler(Grund):
 
     def test_aber_keine_nur_mensch_rechte(self):
         self.assertFalse(rechte.ist_mensch("CO"))
-        for k in sorted(rechte.NUR_MENSCH_WAHL):
-            with self.subTest(k=k):
-                self.assertTrue(rechte.nur_mensch_wahl("CO", k, "neu", "alt"))
-                self.assertIsNone(rechte.nur_mensch_wahl(kern.ENTWICKLER, k, "neu", "alt"))
 
 
 class R5Themen(Grund):

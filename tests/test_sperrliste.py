@@ -66,8 +66,8 @@ FACH_SPERREN_EINGEFROREN = frozenset({
     "amw/verlauf_quellen.py"})
 AKTEUR = {"von", "wer", "kennung", "absender", "fuer"}
 RECHTE_NAMEN = {"ist_lead", "ist_co", "ist_mensch", "ist_mensch_name", "mensch_oder_lead", "co_entwickler", "amw_oder_mensch", "ohne_agent",
-                "nur_mensch_wahl", "lead_statt_mensch"}
-RECHTE_LISTEN = {"NUR_MENSCH_WAHL", "LEAD_ODER_MENSCH_WAHL", "LEAD_GRUND", "ENTWICKLER"}
+                "lead_statt_mensch"}
+RECHTE_LISTEN = {"LEAD_ODER_MENSCH_WAHL", "LEAD_GRUND", "ENTWICKLER"}
 
 
 def rechte_funde(quelle):
@@ -175,7 +175,7 @@ class Sperrliste(unittest.TestCase):
                        "def f(con, pid, von):\n    return von != kern.ENTWICKLER and 1\n",
                        "def f(wer):\n    return wer.lower() in (kern.ENTWICKLER.lower(), 'x')\n",
                        "def ist_lead(con, pid, k):\n    return True\n",
-                       "NUR_MENSCH_WAHL = ('a',)\n"):
+                       "LEAD_ODER_MENSCH_WAHL = ('a',)\n"):
             with self.subTest(quelle=quelle):
                 self.assertTrue(rechte_funde(quelle))
         self.assertEqual(rechte_funde("def f(n):\n    return n['von'] == ENTWICKLER\n"), [])

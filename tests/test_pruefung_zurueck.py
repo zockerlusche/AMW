@@ -8,6 +8,7 @@ import os
 from unittest import mock
 
 from amw import auslieferung, betrieb, buendel, cli, db, kern, mergeliste
+from tests import gleich_schalter
 from tests.test_buendel import Basis
 
 
@@ -61,7 +62,7 @@ class Zuruecknehmen(Basis):
         r = buendel.buendeln(self.con, self.pid, "TL", starten=False)
         rc, lid = buendel.lauf_und_meldung(self.con, self.pid, r["zweig"], warte=lambda s: None)
         self.assertEqual(rc, 0)
-        betrieb.freigabe_merge(self.con, self.pid, "TL", self.a, r["zweig"])
+        gleich_schalter.merge_ok(self.con, self.pid, self.a, r["zweig"])
         k = auslieferung.Kette(self.con, self.pid, "TL", self.repo, ausgabe=lambda _: None)
         self.assertEqual(k.pruefen(r["zweig"], gesamtlauf=lid)["sha"], r["sha"])           # vorher: auslieferbar
         gruen = betrieb.ist_gruen(self.con, self.pid, r["sha"])

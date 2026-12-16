@@ -326,11 +326,10 @@ class Kette:
                 je.setdefault(v, []).append(c)
         return sorted(je.items(), key=lambda x: kern.version_teile(x[0]))
 
-    def staende(self, sha, ausnahme_aufgabe=None):
+    def staende(self, sha):
         """A1875 (P275/#29058): jeder Stand unter der Spitze ist geprüft. Für jeden Commit in main..sha: die Aufgaben aus seiner
         Betreffzeile („1.141.0: A1872 – …“) müssen als NEUESTE Prüfung GRÜN haben, auf einem Stand, der diesen Commit enthält –
-        sonst ginge ein roter Stand mit einer grünen Spitze live. Ausnahme: die Aufgabe einer Auslieferung ohne Prüfbitte
-        (Prüfstufe niedrig, --aufgabe). Rückgabe: Liste der Mängel (Aufgabe, Commit, Prüfung)."""
+        sonst ginge ein roter Stand mit einer grünen Spitze live. Rückgabe: Liste der Mängel (Aufgabe, Commit, Prüfung)."""
         rc, aus = self.extern(["git", "log", "--format=%H%x09%s", f"main..{sha}"], self.repo)
         if rc != 0:
             return [f"Stände: git log main..{sha[:8]} ging nicht"]
@@ -345,8 +344,6 @@ class Kette:
                 continue
             versions_commit = re.match(r"\d+\.\d+\.\d+:", betreff) is not None
             for nr in dict.fromkeys(int(x) for x in re.findall(r"\bA(\d{1,6})\b", betreff)):
-                if nr == ausnahme_aufgabe:
-                    continue
                 if not self.con.execute("SELECT 1 FROM aufgabe WHERE id = ? AND projekt_id = ?", (nr, self.pid)).fetchone():
                     continue                                    # keine Aufgabe dieses Projekts (z. B. Zitat)
                 if nr not in gesehen:
@@ -433,23 +430,13 @@ class Kette:
             self.ausgabe(f"Freigabe übernommen – {z}")
         fehlt = []                                       # A1814: alle fehlenden Freigaben auf einmal nennen
         g = betrieb.ist_gruen(self.con, self.pid, sha)
-        niedrig = False                                 # A1656: Prüfstufe niedrig (nur Doku/Tests) geht ohne Prüfbitte
         if g:
             p = self.con.execute("SELECT * FROM pruefung WHERE id = ?", (g["id"],)).fetchone()
         else:
-            from . import kern, pruefstufe
-            an = kern.projekt_wahl(self.con, self.pid, "pruefstufen") == "an"
-            stufe, _ = pruefstufe.einstufen(pruefstufe.dateien(self.repo, sha), pruefstufe.muster(self.con, self.pid)) if an else (None, None)
-            if stufe != "niedrig":
-                offen = self.ungeprueft(self.reihe(sha))  # A1834: welche Commits keine Prüfung deckt
-                fehlt.append(f"Prüfung: keine grüne Prüfung auf genau {sha[:8]} – erst Prüfbitte, dann GRÜN"
-                             + (f" (Prüfstufe {stufe})" if an else "")
-                             + (f"; ungeprüft: {', '.join(c[:8] for c in offen[:6])}" if len(offen) > 1 else ""))
-                p = {"id": None, "aufgabe_id": int(aufgabe) if aufgabe else None, "zweig": zweig}
-            elif not aufgabe:
-                self.stopp("Prüfung", f"Prüfstufe niedrig: ohne Prüfbitte mit --aufgabe <nr> (für das Merge-OK des Leads)")
-            else:
-                p, niedrig = {"id": None, "aufgabe_id": int(aufgabe), "zweig": zweig}, True
+            offen = self.ungeprueft(self.reihe(sha))      # A1834: welche Commits keine Prüfung deckt
+            fehlt.append(f"Prüfung: keine grüne Prüfung auf genau {sha[:8]} – erst Prüfbitte, dann GRÜN"
+                         + (f"; ungeprüft: {', '.join(c[:8] for c in offen[:6])}" if len(offen) > 1 else ""))
+            p = {"id": None, "aufgabe_id": int(aufgabe) if aufgabe else None, "zweig": zweig}
         ok = None
         if not p["aufgabe_id"]:
             if p["id"]:
@@ -465,7 +452,7 @@ class Kette:
                              f" {p['aufgabe_id']} --zweig {p['zweig']}")
         ausnahme = betrieb.gesamtlauf_ausnahme(self.con, self.pid, p["aufgabe_id"], baum_gleich=lambda s: self.baum(s) == self.baum(sha)) \
             if p["aufgabe_id"] else None                 # A1932: ein übertragenes OK hebt sie bei gleichem Baum nicht auf
-        ausnahme = f"von {ausnahme['von']}: {ausnahme['text']}" if ausnahme and not niedrig else None   # ohne Prüfbitte: nur echter Lauf
+        ausnahme = f"von {ausnahme['von']}: {ausnahme['text']}" if ausnahme else None
         # Gesamtlauf: zählt nur, wenn der beim tatsächlichen Start gemerkte Stand genau dieser ist und sauber war (TL #24259) –
         # die Beschreibung kann veralten (Arbeitsbaum zwischen Einreihen und Start gewechselt)
         lauf = None
@@ -511,7 +498,7 @@ class Kette:
         fehlt += self.reihenfolge(sha, version)
         fehlt += self.versions_commits(sha, a)            # A2054 (TH167 F4 Merge-Tor 4)
         fehlt += self.pruefpunkte(p["aufgabe_id"], aufgabe)       # A2096
-        fehlt += self.staende(sha, ausnahme_aufgabe=aufgabe if niedrig else None)
+        fehlt += self.staende(sha)
         if fehlt:                                        # A1814: alles auf einmal – nicht eine Freigabe nach der anderen
             self.stopp("Freigaben", f"{len(fehlt)} fehlt: " + " · ".join(fehlt))
         zwischen, aufgegangen = [], []
@@ -529,7 +516,7 @@ class Kette:
         if aufgegangen:
             self.ausgabe(f"Ohne eigene grüne Prüfung auf ihrem Stand, kein eigenes Release: {', '.join(aufgegangen)} – geht in {version} auf")
         return {"sha": sha, "version": version, "lauf": lauf["id"] if lauf else None, "ausnahme": None if lauf else ausnahme, "kurztest": kurz,
-                "titel": titel, "text": text, "niedrig": niedrig, "zwischen": zwischen,
+                "titel": titel, "text": text, "zwischen": zwischen,
                 "merge_ok": ok["von"] if ok else None}
 
     # --- die Kette ------------------------------------------------------------------------------------------------------
@@ -574,7 +561,7 @@ class Kette:
         sha, version, ausnahme = v["sha"], v["version"], v["ausnahme"]
         if not v["lauf"] and v.get("kurztest"):          # A2467: Beleg sind die grünen Kurztests der Pakete (B3010 Punkt 1)
             ausnahme = "Kurztest " + ", ".join(f"L{x}" for x in v["kurztest"]) + " grün auf den Paket-Ständen"
-        self.ausgabe(f"Version {version} = {sha[:8]} · {'Prüfstufe niedrig (ohne Prüfbitte)' if v['niedrig'] else 'Prüfung grün'} · Merge-OK {v['merge_ok']} · "
+        self.ausgabe(f"Version {version} = {sha[:8]} · Prüfung grün · Merge-OK {v['merge_ok']} · "
                      + (f"Gesamtlauf L{v['lauf']}" if v["lauf"] else "Kurztest " + ", ".join(f"L{x}" for x in v["kurztest"]) if v.get("kurztest")
                         else f"Ausnahme ({ausnahme})"))
         if not self.amw:                                # A1933: ein Projekt, das nicht die AMW ist – ohne Dienst, Schema, Web
@@ -621,13 +608,7 @@ class Kette:
         if uv != schema or qc != "ok":
             self.stopp("Datenbank prüfen", f"Schema {uv} (erwartet {schema}), quick_check {qc}")
         self.schritt(f"Dienst {version}, Schema {schema}, quick_check ok")
-        from . import veroeffentlichung                 # A1928 (TH158): Push und GitHub-Release erst bei der Abnahme des Meilensteins
-        sofort = veroeffentlichung.modus(self.con, self.pid) == "sofort"
-        if not sofort:
-            self.schritt("Lokal live – Push und GitHub-Release bei der Abnahme des Meilensteins (veroeffentlichen = meilenstein)")
-        else:
-            self._veroeffentlichen(version, v)
-        self.lokal_live = not sofort
+        self.schritt("Lokal live – Push und GitHub-Release bei der Abnahme des Meilensteins")   # A1928 (TH158), A3074: für alle
         # A1756: erst Versionszeilen und fertige Aufgaben, dann der Web-Abzug – scheitert er (14.11.: Zeitlimit unter Last),
         # ist alles andere schon eingetragen, und die Meldung nennt, wie er nachgeholt wird.
         return self._nach_dienst(sha, version, v, ausnahme, wartung)
@@ -656,15 +637,11 @@ class Kette:
             self.git("tag", f"v{z['version']}", z["sha"], schritt="Tag")
         self.git("tag", f"v{version}", sha, schritt="Tag")
         self.schritt(f"Tag v{version}" + "".join(f" + v{z['version']}" for z in v["zwischen"]))
-        from . import planautomatik, veroeffentlichung
-        sofort = veroeffentlichung.modus(self.con, self.pid) == "sofort" and not von_buendel   # A2455: die AMW pusht nie selbst (Außenwirkung)
-        if sofort:
-            self._veroeffentlichen(version, v)
-        else:
-            with db.schreiben(self.con):
-                db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc=db.jetzt(), von=self.von, art=veroeffentlichung.LOKAL,
-                             text=json.dumps({"version": version, "sha": sha}))
-            self.schritt("Lokal fertig – Push und Release-Notiz bei der Abnahme des Meilensteins (veroeffentlichen = meilenstein)")
+        from . import planautomatik, veroeffentlichung   # A2455, A3074: die AMW pusht nie selbst (Außenwirkung) – bei der Abnahme
+        with db.schreiben(self.con):
+            db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc=db.jetzt(), von=self.von, art=veroeffentlichung.LOKAL,
+                         text=json.dumps({"version": version, "sha": sha}))
+        self.schritt("Lokal fertig – Push und Release-Notiz bei der Abnahme des Meilensteins")
         try:
             fertig = planautomatik.ausgeliefert(self.con, self.pid, version, sha,
                                                 lambda s: self.extern(["git", "merge-base", "--is-ancestor", s, sha], self.repo)[0] == 0)
@@ -679,11 +656,10 @@ class Kette:
         if an and an != self.von:
             liste = ", ".join(f"A{x}" for x in sorted(x["aufgabe"] for x in ok))
             kurz = (f"{version} live" + (f" ({liste})" if liste else "") if von_buendel   # A2455: „x.y.z live (A…)“, aufsteigend
-                    else f"Version {version} {'veröffentlicht' if sofort else 'fertig (lokal)'} – {v['titel']}")
+                    else f"Version {version} fertig (lokal) – {v['titel']}")
             with db.schreiben(self.con):
                 kern._posten(self.con, self.pid, "AMW", an, "info", kurz,
-                             f"main {sha[:8]}, Tag v{version}, " + ("Push und Release-Notiz" if sofort else
-                                                                    "noch nicht gepusht (veröffentlicht wird bei der Abnahme des Meilensteins)")
+                             f"main {sha[:8]}, Tag v{version}, noch nicht gepusht (veröffentlicht wird bei der Abnahme des Meilensteins)"
                              + (f". Gesamtlauf L{v['lauf']}." if v["lauf"] else f". Ohne Gesamtlauf: {ausnahme}.")
                              + (f" Fertig gesetzt: {fertig_liste}." if ok else ""))
         from . import zurueckrollen                      # A2463 (B3011): Gesundheits-Check nach dem Live, rot → Fehlerweg
@@ -692,25 +668,8 @@ class Kette:
                                        f"rot – {', '.join(f'A{n}' for n in g['pakete']) or 'kein Paket'}"
                                        + (f" zurückgenommen" if g["status"] == "zurueck" else
                                           f" an ihre Agenten, Frist {str(g['frist_utc'])[11:16]} UTC" if g["status"] == "frist" else "")))
-        self.ausgabe(f"Version {version} {'veröffentlicht' if sofort else 'lokal fertig'}.")
+        self.ausgabe(f"Version {version} lokal fertig.")
         return {"version": version, "sha": sha, "web_lauf": None, "release": None, "gesundheit": g["status"]}
-
-    def _veroeffentlichen(self, version, v):
-        """Wie bis 1.15x bei jeder Auslieferung (veroeffentlichen = sofort): Push main + Tags, GitHub-Release je Version."""
-        self.git("push", "-q", "origin", "main", *[f"v{z['version']}" for z in v["zwischen"]], f"v{version}", schritt="Push")
-        self.schritt("Push main + Tag")
-        for nummer, notiztext, neueste in [(z["version"], z["notizen"][1], False) for z in v["zwischen"]] + [(version, v["text"], True)]:
-            notiz = os.path.join(os.path.dirname(db.db_pfad()), f"notizen-{nummer}.md")
-            with open(notiz, "w", encoding="utf-8", newline="") as f:
-                f.write(notiztext + "\n")
-            try:
-                rc, aus = self.extern(["gh", "release", "create", f"v{nummer}", "--title", nummer, "--notes-file", notiz,
-                                       "--latest" if neueste else "--latest=false"], self.repo)
-            finally:
-                os.remove(notiz)
-            if rc != 0:
-                self.stopp("GitHub-Release", f"v{nummer}: {aus[-300:]}")
-        self.schritt("GitHub-Release" + (f" (+ {', '.join(z['version'] for z in v['zwischen'])})" if v["zwischen"] else ""))
 
     def _nach_dienst(self, sha, version, v, ausnahme, wartung):
         from . import planautomatik, waechter, wissen
@@ -731,11 +690,10 @@ class Kette:
             with db.schreiben(self.con):
                 db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc=db.jetzt(), von=self.von, art="auslieferung_ausnahme",
                              text=f"{version} ({sha[:8]}) ohne Gesamtlauf – Ausnahme ({ausnahme})"[:500])
-        if self.lokal_live:                             # A1928: was noch nicht veröffentlicht ist (Für dich → Abnehmen)
-            from . import veroeffentlichung
-            with db.schreiben(self.con):
-                db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc=db.jetzt(), von=self.von, art=veroeffentlichung.LOKAL,
-                             text=json.dumps({"version": version, "sha": sha}))
+        from . import veroeffentlichung                 # A1928: was noch nicht veröffentlicht ist (Für dich → Abnehmen)
+        with db.schreiben(self.con):
+            db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc=db.jetzt(), von=self.von, art=veroeffentlichung.LOKAL,
+                         text=json.dumps({"version": version, "sha": sha}))
         self.schritt(f"Versionszeile R{rid}" + (f" (+ {', '.join(z['version'] for z in v['zwischen'])})" if v["zwischen"] else ""))
         ok = [x for x in fertig if not x.get("fehler")]   # A1738: was dieser Stand enthält, ist fertig (oben, vor der Versionszeile)
         if fertig:
@@ -770,14 +728,13 @@ class Kette:
         an = kern.lead(self.con, self.pid)
         if an and an != self.von:
             with db.schreiben(self.con):
-                kern._posten(self.con, self.pid, "AMW", an, "info", f"Version {version} {'lokal ' if self.lokal_live else ''}live – {v['titel']}",
-                             f"main {sha[:8]}, Tag v{version}, " + ("lokal (veröffentlicht wird bei der Abnahme des Meilensteins)"
-                                                                    if self.lokal_live else "GitHub-Release")
+                kern._posten(self.con, self.pid, "AMW", an, "info", f"Version {version} lokal live – {v['titel']}",
+                             f"main {sha[:8]}, Tag v{version}, lokal (veröffentlicht wird bei der Abnahme des Meilensteins)"
                              + f", Web-Abzug L{lid}, Versionszeile R{rid}."
                              + (f" Gesamtlauf L{v['lauf']}." if v["lauf"] else f" Ohne Gesamtlauf: {ausnahme}.")
                              + (f" Fertig gesetzt: {fertig_liste}." if ok else "") + kriterien)
         if wartung:
             waechter.wartung_aus()
             self.ausgabe("Wartungsmodus aufgehoben")
-        self.ausgabe(f"Version {version} {'lokal ' if self.lokal_live else ''}live.")
+        self.ausgabe(f"Version {version} lokal live.")
         return {"version": version, "sha": sha, "web_lauf": lid, "release": rid}

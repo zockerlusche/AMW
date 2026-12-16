@@ -1788,7 +1788,7 @@ def pruefbitte(con, pid, bauer, pruefer, zweig, sha, punkte=None, aufgabe_id=Non
     if fehler:
         raise kern.AmwFehler("; ".join(fehler))
     from . import buendel_auslieferung
-    if buendel_auslieferung.agenten_aus(con, pid) and not str(zweig).startswith("buendel-") \
+    if not str(zweig).startswith("buendel-") \
             and not con.execute("SELECT 1 FROM pruefung WHERE projekt_id = ? AND zweig = ?", (pid, zweig)).fetchone() \
             and _hand_stapel(con, pid, zweig, sha, aufgabe_id):
         raise kern.AmwFehler(f"Prüfbitte auf einen neuen Stapel {zweig}: {buendel_auslieferung.AGENTEN_AUS} – Prüfbitte auf den"
@@ -1901,8 +1901,7 @@ def pruefung_ergebnis(con, pid, pruefer, prid, ergebnis, bemerkung=None):
         from . import buendel_auslieferung, wartegrund
         im_buendel = buendel_auslieferung.gruen_ins_buendel(con, pid, p, ergebnis)   # A2124: GRÜN mit buendel_ausliefern = an weckt nicht
         from . import riskant
-        agenten_aus = buendel_auslieferung.agenten_aus(con, pid)    # A2125: dann liefert die AMW aus – kein Auftrag an Agenten
-        if ergebnis == "gruen" and p["aufgabe_id"] and agenten_aus:  # A2375: die Einstufung des Bündels schon jetzt, auf genau diesem Stand
+        if ergebnis == "gruen" and p["aufgabe_id"]:               # A2375: die Einstufung des Bündels schon jetzt, auf genau diesem Stand
             from . import buendel_zusammensetzen
             buendel_zusammensetzen.einstufen(con, pid, p["aufgabe_id"], p["sha"], offen=True)
         text = bemerkung
@@ -1920,32 +1919,13 @@ def pruefung_ergebnis(con, pid, pruefer, prid, ergebnis, bemerkung=None):
                      f"P{prid} {ergebnis.upper()}: {p['zweig']}@{p['sha'][:8]}", text, aufgabe_id=p["aufgabe_id"])
         # A2053: wer auf genau diese Prüfung wartet, wird geweckt – A2124: im Bündelbetrieb wartet er still auf das Bündel weiter
         wartegrund.erledige(con, pid, *wartegrund.stichwort("wartet_pruefung", f"P{prid}"), f"P{prid} {ergebnis.upper()}", leise=im_buendel)
-        rueck = None
-        if ergebnis == "gruen" and p["aufgabe_id"] and agenten_aus and riskant.lead_liest(con, p["aufgabe_id"]) \
+        if ergebnis == "gruen" and p["aufgabe_id"] and riskant.lead_liest(con, p["aufgabe_id"]) \
                 and not kern.ist_lead(con, pid, pruefer) and not merge_ok(con, pid, p["aufgabe_id"], p["zweig"]):   # A2375: GRÜN des Leads = OK
             lead = kern.lead(con, pid)
             if lead and lead != pruefer:
                 kern._posten(con, pid, "AMW", lead, "meldung", f"A{p['aufgabe_id']} GRÜN (P{prid}), „Lead liest“ – Merge-OK?"
                              f" amw freigabe merge A{p['aufgabe_id']}", "Riskantes Paket: erst mit deinem OK nimmt die AMW es ins Bündel.",
                              aufgabe_id=p["aufgabe_id"])
-        if ergebnis == "gruen" and p["aufgabe_id"] and kette_an(con, pid) and not agenten_aus:
-            ok = merge_ok(con, pid, p["aufgabe_id"], p["zweig"])
-            if ok:
-                rueck = _merge_bitte(con, pid, p, ok)
-            else:
-                lead = kern.lead(con, pid)
-                if lead and lead != pruefer:
-                    kern._posten(con, pid, "AMW", lead, "meldung",
-                                 f"A{p['aufgabe_id']} GRÜN auf {p['zweig']}@{p['sha'][:8]} (P{prid}) – Merge-OK? amw freigabe merge"
-                                 f" A{p['aufgabe_id']}", "Abnahme-Kette: Mit deinem OK geht die Merge-Bitte für genau diesen Stand"
-                                 f" an {merge_dienst(con, pid)}. Neuer Stand = neue Prüfung.", aufgabe_id=p["aufgabe_id"])
-    if ergebnis == "gruen":                          # A1897: lief der Gesamtlauf auf genau diesem Stand schon grün → „freigabereif“
-        try:
-            from . import freigabereif
-            freigabereif.nach_gruen(con, pid, prid)
-        except Exception:                            # noqa: BLE001 – das Grün gilt trotzdem
-            pass
-    return rueck
 
 
 VERALTET_ART = "pruefung_veraltet"            # A2169: {"pruefung", "grund", "neu"} – die AMW schloss eine Prüfbitte, deren Stand überholt ist
@@ -2240,9 +2220,9 @@ def pruefung_zuruecknehmen(con, pid, von, prid, grund):
     return text
 
 
-# --- Abnahme-Kette: steht in betrieb_kette.py (Paket 2728, gesperrt) – die Namen bleiben hier ----------------
-from .betrieb_kette import (_merge_bitte, _neuere_pruefung, _pruefer_recht, buendel_beendet, freigabe_merge,  # noqa: E402,F401
-                            gesamtlauf_ausnahme, kette_an, merge_dienst, merge_ok, MERGE_OK_STAND)
+# --- Merge-OK: steht in betrieb_kette.py (Paket 2728, gesperrt) – die Namen bleiben hier ----------------
+from .betrieb_kette import (_pruefer_recht, buendel_beendet, freigabe_merge, gesamtlauf_ausnahme, merge_ok,  # noqa: E402,F401
+                            MERGE_OK_STAND)
 
 
 def ist_gruen(con, pid, sha):

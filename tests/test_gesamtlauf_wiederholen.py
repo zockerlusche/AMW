@@ -177,7 +177,6 @@ class BuendelFrist(BuendelGrund):
         return rechnen
 
     def test_erste_frist_neu_dann_gruen_ausgeliefert(self):
-        self.an()
         self.p_paket("Plus", T1, {"lib/a.py": "A = 1\n"})
         geliefert = []
         self.assertEqual(self.los(rechnen=self.folge(124, 0), kette=lambda zweig, lid: geliefert.append(lid)), "ausgeliefert")
@@ -187,7 +186,6 @@ class BuendelFrist(BuendelGrund):
         self.assertNotIn("geteilt", [e.get("schritt") for e in self.ereignisse()])     # die Frist ist kein Rot – kein Teilen
 
     def test_zweite_frist_abbruch_mit_meldung_ohne_release(self):
-        self.an()
         self.p_paket("Plus", T1, {"lib/a.py": "A = 1\n"})
         geliefert = []
         self.assertEqual(self.los(rechnen=self.folge(124, 124, 0), kette=lambda zweig, lid: geliefert.append(lid)), "abgebrochen")
@@ -203,7 +201,6 @@ class BuendelFrist(BuendelGrund):
             f.write(aus)
         befehl = f"\"{sys.executable}\" -c \"import sys; sys.stdout.write(open(r'{datei}', encoding='utf-8').read()); sys.exit({rc})\""
         kern.projekt_einstellen(self.con, self.pid, "TL", gesamtlauf_befehl=befehl)
-        self.an()
         self.p_paket("Plus", T1, {"lib/a.py": "A = 1\n"})
         self.assertNotEqual(self.los(), "ausgeliefert")
         self.assertEqual((self.ausgeliefert, self.git("rev-parse", "main")), ([], self.main))
@@ -216,7 +213,6 @@ class BuendelFrist(BuendelGrund):
             f.write(f"{testlauf.WACKELT} test_x – im ersten Durchgang rot, bei der Wiederholung grün\nRan 3 tests\n\nOK\n")
         befehl = f"\"{sys.executable}\" -c \"import sys; sys.stdout.write(open(r'{datei}', encoding='utf-8').read())\""
         kern.projekt_einstellen(self.con, self.pid, "TL", gesamtlauf_befehl=befehl)
-        self.an()
         self.p_paket("Plus", T1, {"lib/a.py": "A = 1\n"})
         self.assertEqual(self.los(), "ausgeliefert")
         self.assertTrue([k for k in self.an_lead() if k.startswith("Bündel 1.2.4 ausgeliefert – wackelt: test_x")], self.an_lead())

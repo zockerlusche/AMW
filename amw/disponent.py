@@ -757,12 +757,11 @@ def starter(pid, aid, nr, prog=None, pfad=None, lauf_schlange=True, basis=None, 
             befund = None
             meldung = r.get("meldung")
             if not notbremse and not r.get("abweichungen") and r.get("rc") == 0 and meldung and meldung.get("status") == "erledigt":
-                aussen = kern.projekt_wahl(con, pid, "merge_aussen_pruefung") == "an"   # A1858: aus = nur Hinweis in der Merge-Liste
                 from . import abnahme as _abnahme
                 sperr = _abnahme.projekt_muster(con, pid)                      # A1919: Muster des Projekts im Diff-Tor
                 ab = pruefung_c.projekt_abnahme(con, pid)                     # A1920: Kurzsuite und Frist des Projekts
                 pruefen = lambda: pruefung_c.pruefen(p, quelle, v["basis"], aid, a["pruefbefehl"], bereiche, f.get("pakettyp"),
-                                                     frist=ab["frist_s"], regression=pruefung_c.regression_fuer(ab, v["basis"]), aussen=aussen,
+                                                     frist=ab["frist_s"], regression=pruefung_c.regression_fuer(ab, v["basis"]),
                                                      sperrmuster=sperr, ohne_regression=ab["hinweis"],
                                                      werkzeuge=arbeiter.projekt_werkzeuge(con, pid), sprache=ab["sprache"],
                                                      wiederholen=not entscheidung.nachgebessert(con, pid, aid))   # A2360: rot → einmal neu

@@ -7,6 +7,7 @@ import os
 from unittest import mock
 
 from amw import arbeitspaket, betrieb, buendel, db, kern, mergeliste
+from tests import gleich_schalter
 from tests.test_mergeliste import Grund, g, schreiben
 
 
@@ -27,7 +28,7 @@ class Basis(Grund):
         if hinweis:
             with db.schreiben(self.con):
                 self.con.execute("UPDATE aufgabe SET hinweis = ?, hinweis_gruppe = ? WHERE id = ?", (hinweis, gruppe, aid))
-        r = mergeliste.freigeben(self.con, self.pid, "TL", [aid])
+        r = mergeliste.freigeben(self.con, self.pid, kern.ENTWICKLER, [aid])          # A3074: das Merge-OK gibt der Mensch
         self.assertTrue(r[0]["ok"], r)
         return aid
 
@@ -181,7 +182,7 @@ class GesamtlaufUndRelease(Basis):
         k = auslieferung.Kette(self.con, self.pid, "TL", self.repo, ausgabe=lambda _: None)
         with self.assertRaisesRegex(auslieferung.Stopp, "Merge-OK: keins für A"):                  # übernommenes OK zählt nicht
             k.pruefen("buendel-1.3.0", gesamtlauf=lid)
-        betrieb.freigabe_merge(self.con, self.pid, "TL", a, "buendel-1.3.0")                       # der Lead gibt frei
+        gleich_schalter.merge_ok(self.con, self.pid, a, "buendel-1.3.0")                       # der Lead gibt frei
         v = k.pruefen("buendel-1.3.0", gesamtlauf=lid)
         self.assertEqual((v["version"], v["sha"], v["lauf"]), ("1.3.0", r["sha"], lid))
 
@@ -222,8 +223,8 @@ class P298(Basis):
         self.paket("plus", {"lib/rechnen.py": "def plus(a, b):\n    return a + b\n"}, 1)
         rc, aus = self.cli("paket", "buendeln", "--alle", "--von", "Entwickler", CLAUDECODE="1")
         self.assertNotEqual(rc, 0)
-        self.assertIn("nicht aus einer Agenten-Sitzung", aus)
-        rc, aus = self.cli("paket", "buendeln", "--alle", "--von", "TL")
+        self.assertIn("macht die AMW selbst", aus)                                  # A2125: nicht aus einer Agenten-Sitzung
+        rc, aus = self.cli("paket", "buendeln", "--alle", "--von", "Entwickler")
         self.assertEqual(rc, 0, aus)
         self.assertIn("Bündel 1.2.4: buendel-1.2.4@", aus)
 
@@ -353,7 +354,7 @@ class A1909(Basis):
         with mock.patch.object(buendel, "starter_starten", return_value=4711), \
                 mock.patch.dict(os.environ, {"AMW_AGENT": "", "CLAUDECODE": "", "CLAUDE_CODE_MESSAGING_SOCKET": ""}), \
                 contextlib.redirect_stdout(aus), contextlib.redirect_stderr(aus):
-            rc = cli.main(["--projekt", "Spiel", "--von", "TL", "paket", "buendeln", "--gesamtlauf", r["zweig"]])
+            rc = cli.main(["--projekt", "Spiel", "--von", "Entwickler", "paket", "buendeln", "--gesamtlauf", r["zweig"]])
         self.assertEqual(rc, 0, aus.getvalue())
         self.assertIn(f"Gesamtlauf für {r['zweig']}@{r['sha'][:8]} neu angestoßen (Prozess 4711)", aus.getvalue())
         self.assertEqual(buendel.offenes_buendel(self.con, self.pid)["zweig"], r["zweig"])         # offen, bis der Lauf endet
@@ -379,7 +380,7 @@ class A1911(Basis):
         for aid in (a, b):
             self.assertTrue(betrieb.merge_ok(self.con, self.pid, aid, r["zweig"]))
             self.assertIsNone(betrieb.merge_ok(self.con, self.pid, aid, mergeliste.zweig(aid)))       # Bündel offen: wie bisher
-        betrieb.freigabe_merge(self.con, self.pid, "TL", a, r["zweig"])                                # auch ein OK des Leads
+        gleich_schalter.merge_ok(self.con, self.pid, a, r["zweig"])                                # auch ein OK des Leads
         buendel._ende(self.con, self.pid, r["zweig"], {"rc": None, "lauf": 1})                          # wie L2896: ohne Release
         self.assertTrue(betrieb.buendel_beendet(self.con, self.pid, r["zweig"]))
         for aid in (a, b):
@@ -387,7 +388,7 @@ class A1911(Basis):
             self.assertTrue(betrieb.merge_ok(self.con, self.pid, aid, r["zweig"]), aid)                # das Bündel-OK bleibt
         self.assertTrue(mergeliste.eintrag(self.con, self.pid, a, False)["freigegeben"])
         self.assertEqual([p["id"] for p in buendel.kandidaten(self.con, self.pid)], [a, b])
-        betrieb.freigabe_merge(self.con, self.pid, "TL", b, zurueck=True)                              # Rücknahme zählt immer
+        gleich_schalter.merge_ok(self.con, self.pid, b, zurueck=True)                              # Rücknahme zählt immer
         self.assertIsNone(betrieb.merge_ok(self.con, self.pid, b, mergeliste.zweig(b)))
         g(self.repo, "branch", "-m", r["zweig"], "alt-" + r["zweig"])                                  # Name frei, main unverändert
         r2 = buendel.buendeln(self.con, self.pid, "TL", starten=False)                                 # ohne neue Freigabe
@@ -410,7 +411,7 @@ class A1912(Basis):
         r0 = buendel.buendeln(self.con, self.pid, "TL", starten=False)
         buendel._ende(self.con, self.pid, r0["zweig"], {"rc": 1, "lauf": 1})                          # wie L2919: rot
         for aid in (a, b):                                                                              # der Lead gibt neu frei
-            betrieb.freigabe_merge(self.con, self.pid, "TL", aid, mergeliste.zweig(aid))
+            gleich_schalter.merge_ok(self.con, self.pid, aid, mergeliste.zweig(aid))
         schreiben(self.repo, "amw/__init__.py", '__version__ = "1.2.4"\n')                              # main geht weiter
         g(self.repo, "commit", "-qam", "1.2.4: etwas anderes")
         r = buendel.buendeln(self.con, self.pid, "TL", starten=False)
@@ -420,7 +421,7 @@ class A1912(Basis):
             self.assertTrue(betrieb.merge_ok(self.con, self.pid, aid, r["zweig"]), aid)                # das OK ging mit
         rc, _ = buendel.lauf_und_meldung(self.con, self.pid, r["zweig"], warte=lambda s: None)
         self.assertEqual(rc, 0)
-        betrieb.freigabe_merge(self.con, self.pid, "TL", a, r["zweig"])                                # der Lead gibt das Bündel frei
+        gleich_schalter.merge_ok(self.con, self.pid, a, r["zweig"])                                # der Lead gibt das Bündel frei
         g(self.repo, "merge", "-q", "--ff-only", r["zweig"])                                           # wie ausgeliefert
         fertig = planautomatik.ausgeliefert(self.con, self.pid, r["version"], r["sha"],
                                             lambda s: g(self.repo, "merge-base", "--is-ancestor", s, r["sha"]) == "")

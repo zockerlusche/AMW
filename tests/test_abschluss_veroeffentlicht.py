@@ -9,7 +9,6 @@ import unittest
 from typing import Any
 
 from amw import db, fuer_dich, kern, planansicht, projektweg, projektweg_seite, ueberwachung, veroeffentlichung, workbench
-from tests import gleich_schalter
 from tests import test_auslieferung as ta
 from tests.test_veroeffentlichung import Ebenen
 
@@ -27,7 +26,7 @@ class AbschlussJa(unittest.TestCase):
     def ausgeliefert(self):
         self.gruen()
         self.gesamtlauf()
-        self.kette().ausliefern("neu")                                                        # v1.1.0 lokal live, nicht gepusht
+        self.kette().ausliefern(ta.NEU)                                                        # v1.1.0 lokal live, nicht gepusht
 
     def bericht(self, bid):
         with db.schreiben(self.con):
@@ -93,13 +92,6 @@ class AbschlussJa(unittest.TestCase):
         self.assertIn("Bad credentials", w[0]["text"])
         self.assertIn("fehler", veroeffentlichung.stand(self.con, self.pid, bid) or {})
         self.assertEqual(self.runde(), [])                                                    # kein Dauerversuch je Runde
-
-    def test_sofort_aendert_das_ja_nichts(self):
-        gleich_schalter.setzen(self.con, self.pid, veroeffentlichen='sofort')
-        bid = self.bogen_fertig()
-        self.ja(bid)
-        self.assertIsNone(veroeffentlichung.abgenommen(self.con, self.pid, bid))
-        self.assertEqual(self.runde(), [])
 
     def test_vor_a2679_abgenommen_wird_einmal_veroeffentlicht(self):
         self.ausgeliefert()

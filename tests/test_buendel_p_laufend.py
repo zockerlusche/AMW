@@ -19,7 +19,6 @@ STOPP = "Stopp bei „Wartungsmodus“: p-Pakete laufen noch: A2883, A2892 – s
 class Grund(B3010):
     def setUp(self):
         super().setUp()
-        self.an()
         self.a = self.fenster("Brett", T1, {"lib/a.py": "A = 1\n"})        # ohne Kurztest: das Bündel rechnet einen Gesamtlauf
 
     def runde(self, p=False):
@@ -115,7 +114,7 @@ class KetteMeldetPLaufend(Grund):
         """Die Kette meldet diesen Stopp unterscheidbar (PLaufend, eine Art Stopp) – andere Stopps bleiben Abbrüche wie bisher."""
         self.assertTrue(issubclass(auslieferung.PLaufend, auslieferung.Stopp))
         k = auslieferung.Kette(self.con, self.pid, "AMW", self.repo, ausgabe=lambda _: None, amw=True)
-        v = {"sha": self.main, "version": "1.2.4", "ausnahme": None, "lauf": 1, "kurztest": None, "niedrig": False, "merge_ok": "AMW",
+        v = {"sha": self.main, "version": "1.2.4", "ausnahme": None, "lauf": 1, "kurztest": None, "merge_ok": "AMW",
              "zwischen": [], "titel": "", "text": ""}
         with mock.patch.object(k, "pruefen", return_value=v), mock.patch.object(k, "nur_amw", return_value=True), \
                 mock.patch.object(waechter, "p_laufend", return_value=True), \

@@ -31,7 +31,7 @@ import subprocess
 from . import buendel, db, kern
 
 RELEASE_MAIN = "release_main"
-RELEASE_KETTE = ("amw/auslieferung*.py", "amw/releasetakt*.py", "amw/buendel*.py", "amw/mergeliste*.py", "amw/freigabereif*.py",
+RELEASE_KETTE = ("amw/auslieferung*.py", "amw/buendel*.py", "amw/mergeliste*.py", "amw/freigabereif*.py",
                  "amw/veroeffentlichung*.py", "amw/versionsnummer*.py", "amw/versionshinweise*.py", "amw/planautomatik*.py",
                  ".github/workflows/*", ".githooks/*")
 # git auf main im Code: verändernde git-Befehle als Argument ("push") oder Befehlszeile (git push); bei mehrdeutigen nur mit main

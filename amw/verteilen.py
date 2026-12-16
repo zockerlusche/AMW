@@ -13,8 +13,8 @@ schlägt sie vor.
   sind (Wächter-Regel 9, 10, 17: Pause, keine Plätze, Ausfall), darf ein startklares p-Paket an einen freien
   Fenster-Coder – es wird dann Art agent, und der Lead bekommt eine Meldung mit dem Grund (A2198).
 - Passt: passt() – Größe gegen das Profil (empfehlung) und Fachgebiet gegen die Art (Projekt-Einstellung verteilen_fach).
-- Projekt-Einstellung verteilen = vorschlag (Vorgabe: der Lead bekommt die Zuteilung als Frage) | an (die AMW teilt zu: Auftrag
-  an den Agenten mit Begründung, Meldung an den Lead) | aus.
+- Die AMW teilt zu (A3074: in jedem Projekt): Auftrag an den Agenten mit Begründung, Meldung an den Lead; ist das Profil schwächer
+  als die Empfehlung, nur ein Vorschlag an den Lead.
 - Ausfall: ein Agent mit Aufgabe in „läuft“, dessen Sitzung seit ausfall_min (Vorgabe 30) beendet ist (die Aufsicht des Dienstes
   prüft die Pipe – ein stiller, wartender Agent hat Puls) und keine neue hat. Die Aufgabe geht in den Pool zurück (ohne
   Bearbeiter, wartet) mit Übergabe-Notiz (letzter Commit, letzte Tätigkeit, offene Punkte); Meldung an den Lead; der Mensch
@@ -57,9 +57,6 @@ FACH_VORGABE = {"text": ["text", "doku", "code"], "mechanisch": ["code"], "fehle
 MODELL_RANG = ("haiku", "sonnet", "opus", "fable")
 STUFE_RANG = ("low", "medium", "high", "xhigh", "max")
 
-
-def einstellung(con, pid):
-    return kern.projekt_wahl(con, pid, "verteilen")
 
 
 def _einst(con, pid, k):
@@ -305,10 +302,8 @@ def _schon(con, pid, art, text):
 
 
 def verteilen(con, pid):
-    """Eine Runde für ein Projekt: je freiem Agenten das erste passende Paket – zugeteilt (an) oder vorgeschlagen. Rückgabe: Texte."""
-    wie = einstellung(con, pid)
-    if wie == "aus":
-        return []
+    """Eine Runde für ein Projekt: je freiem Agenten das erste passende Paket – zugeteilt, bei schwächerem Profil vorgeschlagen.
+    Rückgabe: Texte."""
     lead = kern.lead(con, pid)
     frei = freie_agenten(con, pid)
     if not frei:
@@ -348,43 +343,28 @@ def verteilen(con, pid):
                 break                                            # der Plan geht vor: nicht am kritischen Pfad vorbei zuteilen
             basis = buendel_nachfolger.basis(con, a["id"])               # A2148: baut auf einem Paket im Bündel
             auf = ("\n" + buendel_nachfolger.text(basis)) if basis else ""
-            if wie == "an":
-                with db.schreiben(con):
-                    n = con.execute("UPDATE aufgabe SET agent = ? WHERE id = ? AND coalesce(agent, '') = ''", (k, a["id"])).rowcount
-                    if not n:
-                        continue                                 # inzwischen von jemandem zugeteilt
-                    db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art="verteilt", aufgabe_id=a["id"],
-                                 text=json.dumps({"aufgabe": a["id"], "agent": k, "grund": grund}, ensure_ascii=False))
-                    kern._posten(con, pid, "AMW", k, "auftrag", f"A{a['id']} ist dir zugeteilt: {a['titel'][:90]}",
-                                 f"Du warst frei, und A{a['id']} ist das nächste passende startklare Paket nach dem Plan ({grund}).\n"
-                                 f"Starten: amw aufgabe start {a['id']} · ganz lesen: amw aufgabe zeige {a['id']}" + auf, aufgabe_id=a["id"])
-                    buendel_nachfolger.merken(con, pid, a["id"], basis)
-                    if lead and lead != k and p:                 # A2198: immer melden, auch ohne Verteilt-Meldung
-                        kern._posten(con, pid, "AMW", lead, "meldung", f"p-Paket A{a['id']} an {k}, weil Headless gesperrt: {p}"[:200],
-                                     f"A{a['id']} „{a['titel'][:90]}“ ist ein p-Paket und läuft sonst nur headless. Die Headless sind gesperrt"
-                                     f" ({p}), {k} war frei – deshalb bekommt {k} es interaktiv (Paket jetzt Art agent). {grund}.\nZurück"
-                                     f" an die Headless: amw aufgabe aendern {a['id']} --paket p und den Bearbeiter zurücknehmen", aufgabe_id=a["id"])
-                    elif lead and lead != k:
-                        kern._posten(con, pid, "AMW", lead, "meldung", f"Verteilt: A{a['id']} an {k}",
-                                     f"{k} war frei. A{a['id']} „{a['titel'][:90]}“ – {grund}. Zurück: amw aufgabe aendern {a['id']}"
-                                     " --agent <andere> · abschalten: amw projekt einstellen verteilen=vorschlag|aus", aufgabe_id=a["id"])
-                if p:                                            # sonst startete der Disponent es zusätzlich, sobald ein Platz frei wird
-                    arbeitspaket.setzen(con, pid, "AMW", a["id"], art="agent")
-                aus.append(f"A{a['id']} an {k} ({grund})")
-            else:
-                zeichen = f"{k}:{a['id']}"
-                if _schon(con, pid, "verteil_vorschlag", zeichen) or not lead:
-                    vergeben.add(a["id"])
-                    break                                        # schon vorgeschlagen: nicht jede Runde wieder
-                with db.schreiben(con):
-                    db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art="verteil_vorschlag",
-                                 aufgabe_id=a["id"], text=zeichen)
-                    kern._posten(con, pid, "AMW", lead, "frage", f"Vorschlag: A{a['id']} an {k}? ({a['titel'][:70]})",
-                                 f"{k} ist frei. Nächstes passendes startklares Paket nach deinem Plan: A{a['id']} „{a['titel'][:90]}“ –"
-                                 f" {grund}.\nZuteilen: amw aufgabe aendern {a['id']} --agent {k}" + (" --paket agent" if p else "")
-                                 + " · die AMW selbst zuteilen lassen:"
-                                 " amw projekt einstellen verteilen=an" + auf, aufgabe_id=a["id"])
-                aus.append(f"Vorschlag A{a['id']} an {k} ({grund})")
+            with db.schreiben(con):
+                n = con.execute("UPDATE aufgabe SET agent = ? WHERE id = ? AND coalesce(agent, '') = ''", (k, a["id"])).rowcount
+                if not n:
+                    continue                                 # inzwischen von jemandem zugeteilt
+                db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art="verteilt", aufgabe_id=a["id"],
+                             text=json.dumps({"aufgabe": a["id"], "agent": k, "grund": grund}, ensure_ascii=False))
+                kern._posten(con, pid, "AMW", k, "auftrag", f"A{a['id']} ist dir zugeteilt: {a['titel'][:90]}",
+                             f"Du warst frei, und A{a['id']} ist das nächste passende startklare Paket nach dem Plan ({grund}).\n"
+                             f"Starten: amw aufgabe start {a['id']} · ganz lesen: amw aufgabe zeige {a['id']}" + auf, aufgabe_id=a["id"])
+                buendel_nachfolger.merken(con, pid, a["id"], basis)
+                if lead and lead != k and p:                 # A2198: immer melden, auch ohne Verteilt-Meldung
+                    kern._posten(con, pid, "AMW", lead, "meldung", f"p-Paket A{a['id']} an {k}, weil Headless gesperrt: {p}"[:200],
+                                 f"A{a['id']} „{a['titel'][:90]}“ ist ein p-Paket und läuft sonst nur headless. Die Headless sind gesperrt"
+                                 f" ({p}), {k} war frei – deshalb bekommt {k} es interaktiv (Paket jetzt Art agent). {grund}.\nZurück"
+                                 f" an die Headless: amw aufgabe aendern {a['id']} --paket p und den Bearbeiter zurücknehmen", aufgabe_id=a["id"])
+                elif lead and lead != k:
+                    kern._posten(con, pid, "AMW", lead, "meldung", f"Verteilt: A{a['id']} an {k}",
+                                 f"{k} war frei. A{a['id']} „{a['titel'][:90]}“ – {grund}. Zurück: amw aufgabe aendern {a['id']}"
+                                 " --agent <andere>", aufgabe_id=a["id"])
+            if p:                                            # sonst startete der Disponent es zusätzlich, sobald ein Platz frei wird
+                arbeitspaket.setzen(con, pid, "AMW", a["id"], art="agent")
+            aus.append(f"A{a['id']} an {k} ({grund})")
             vergeben.add(a["id"])
             break
     return aus
@@ -807,8 +787,7 @@ def still(con, pid, jetzt=None):
     """A2147 (TH157 Ausfälle): Ein Agent (nicht Lead) mit lebender Sitzung und laufendem Paket wurde geweckt, hat nicht geantwortet
     und wurde einmal nachgeweckt (Dienst.nachwecken, Ereignis „nachgeweckt“). Ist das Nachwecken `ausfall_min` her, die Nachricht
     noch ungelesen, hat er seit dem ersten Weckruf nichts gesendet und arbeitet er nicht gerade, geht sein Paket mit Übergabe-Notiz
-    in den Pool mit Meldung an den Lead – aber nur mit `verteilen = an`; sonst bekommt der Lead einen Vorschlag (TL #33782; keine
-    Frage an den Menschen). Nie im Halt oder in der Pause; kein Prozess wird beendet, nichts neu gestartet. Rückgabe: Texte."""
+    in den Pool mit Meldung an den Lead (TL #33782, A3074: in jedem Projekt; keine Frage an den Menschen). Nie im Halt oder in der Pause; kein Prozess wird beendet, nichts neu gestartet. Rückgabe: Texte."""
     from . import pause
     from .dienst import arbeitet_gerade
     jetzt = jetzt or time.time()
@@ -837,22 +816,10 @@ def still(con, pid, jetzt=None):
         zeichen = f"still:{k}:{s['id']}:{a['id']}"
         warum = (f"{k} hat auf den Weckruf zu #{n['id']} „{(n['kurz'] or '')[:60]}“ ({n['geweckt_utc'][11:16]} UTC) und das Nachwecken"
                  f" ({n['nachgeweckt'][11:16]} UTC) über {grenze_min} min nicht reagiert und arbeitet nicht.")
-        if einstellung(con, pid) == "an":                        # TL #33782: die AMW verteilt selbst – dann gibt sie auch zurück
-            if _schon(con, pid, "ausfall", zeichen):
-                continue
-            _in_pool(con, pid, a, k, s, zeichen, lead, f"Still: {k} – A{a['id']} zurück in den Pool", warum)
-            aus.append(f"Still {k}: A{a['id']} zurück in den Pool")
+        if _schon(con, pid, "ausfall", zeichen):                 # TL #33782: die AMW verteilt selbst – dann gibt sie auch zurück
             continue
-        if _schon(con, pid, "ausfall_vorschlag", zeichen) or not lead:   # vorschlag (und aus): nur ein Vorschlag an den Lead
-            continue
-        with db.schreiben(con):
-            db.einfuegen(con, "plan_ereignis", projekt_id=pid, zeit_utc=db.jetzt(), von="AMW", art="ausfall_vorschlag", aufgabe_id=a["id"],
-                         text=zeichen)
-            kern._posten(con, pid, "AMW", lead, "frage", f"Vorschlag: A{a['id']} von {k} zurück in den Pool? – {k} ist still",
-                         f"{warum} A{a['id']} „{a['titel'][:90]}“ läuft bei {k}.\nÜbergabe, falls du neu zuteilst: {uebergabe(con, pid, a, s)}\n"
-                         f"Neu zuteilen: amw aufgabe aendern {a['id']} --agent <Agent> · die AMW selbst zurückgeben lassen:"
-                         " amw projekt einstellen verteilen=an. Die AMW beendet und startet keine Sitzung.", aufgabe_id=a["id"])
-        aus.append(f"Vorschlag: A{a['id']} von {k} zurück in den Pool ({k} still)")
+        _in_pool(con, pid, a, k, s, zeichen, lead, f"Still: {k} – A{a['id']} zurück in den Pool", warum)
+        aus.append(f"Still {k}: A{a['id']} zurück in den Pool")
     return aus
 
 

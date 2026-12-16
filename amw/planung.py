@@ -264,13 +264,9 @@ def bogen_status(con, pid, von, bid, status, erzwingen=False, automatik=False):
                                  " – erst abschließen")
     if status == "fertig" and not (erzwingen and von == kern.ENTWICKLER):   # Versions-Pflicht: nur der Mensch kann darüber hinweg
         from . import auslieferstand                  # A2116: dieselbe Frage wie vor der Abnahme
-        if fehlt := auslieferstand.fehlt(con, pid, bid):
-            from . import buendel_auslieferung
-            raise kern.AmwFehler(auslieferstand.satz(b["nr"], fehlt) + (  # dem Menschen nie ein Befehl; der Lead im Terminal bekommt ihn
-                "" if von == kern.ENTWICKLER or automatik
-                else " Ausgeliefert wird mit dem nächsten Bündel der AMW." if buendel_auslieferung.agenten_aus(con, pid)   # A2125
-                else " Erst ausliefern und die Version eintragen:"
-                f" amw release version --version {kern.versions_stand(con, pid)['vorschlag'][0]} --titel …"))
+        if fehlt := auslieferstand.fehlt(con, pid, bid):            # dem Menschen nie ein Befehl; A2125/A3074: die AMW liefert aus
+            raise kern.AmwFehler(auslieferstand.satz(b["nr"], fehlt) + (
+                "" if von == kern.ENTWICKLER or automatik else " Ausgeliefert wird mit dem nächsten Bündel der AMW."))
     with db.schreiben(con):                                  # A2927 (TH200 J1): die Entscheidung in den Verlauf, gespeichert wird
         _log(con, pid, von, "bogen_status", f"{b['status']} → {status}", bogen_id=bid)   # der Sollwert, der daraus folgt
         soll, grund = _soll_setzen(con, b)
@@ -460,11 +456,10 @@ def spec_vorlegen(con, pid, von, bid, teil):
 
 
 def spec_entscheiden(con, pid, von, bid, teil, frei, kommentar=None):
-    """Der Mensch gibt frei (Gate) – und der Lead, wo das Projekt es erlaubt (spec_frei = lead). Offene Klärungen blockieren
-    die Freigabe. Der Verfasser wird benachrichtigt."""
-    if von != MENSCH and not (kern.projekt_wahl(con, pid, "spec_frei") == "lead" and kern.ist_lead(con, pid, von)):
-        raise kern.AmwFehler("Spezifikationen gibt nur der Entwickler frei" + ("" if kern.projekt_wahl(con, pid, "spec_frei") == "lead"
-                             else " (der Lead nur, wenn das Projekt es erlaubt: Einstellung spec_frei = lead)"))
+    """Der Mensch gibt frei (Gate, A3074: in jedem Projekt nur er). Offene Klärungen blockieren die Freigabe. Der Verfasser wird
+    benachrichtigt."""
+    if von != MENSCH:
+        raise kern.AmwFehler("Spezifikationen gibt nur der Entwickler frei")
     from . import meilensteine
     b = bogen_zeile(con, pid, bid)
     s = spec(con, bid, teil)
@@ -668,11 +663,11 @@ def plan_entscheiden(con, pid, von, aid, frei, kommentar=None):
 
 
 def fertig_im_buendel(con, a, von):
-    """A2292: Bei Bündeln ohne Agent (buendel_ausliefern = an) schließt die AMW ein Fenster-Paket mit dem Bündel ab. Ein Agent, der
+    """A2292: Die AMW schließt ein Fenster-Paket mit dem Bündel ab (Bündeln ohne Agent, A3074: in jedem Projekt). Ein Agent, der
     es nach dem Grün selbst auf „fertig“ setzt, nähme es aus dem Bündel – abgewiesen, solange der grüne Stand nicht auf main ist.
     Der Mensch und die AMW selbst dürfen weiter."""
-    from . import arbeitspaket, buendel_auslieferung, buendel_zusammensetzen as bz
-    if von in ("AMW", kern.ENTWICKLER) or not buendel_auslieferung.agenten_aus(con, a["projekt_id"]):
+    from . import arbeitspaket, buendel_zusammensetzen as bz
+    if von in ("AMW", kern.ENTWICKLER):
         return
     if arbeitspaket.lesen(con, a["id"]).get("art") == "p":
         return
@@ -1136,13 +1131,6 @@ CHECKS = {
         "en": ("No version recorded yet",
                "Versions are mandatory in this project. Without a recorded version nobody knows what has been shipped; release notes and milestones have no reference point.",
                "Record the current version: amw release version --version {vorschlag} --titel … (lead or human).")}),
-    "ohne_version_hinweis": ("hinweis", "lead", "versionen", {
-        "de": ("Noch keine Version eingetragen",
-               "Versionen sind empfohlen: Mit ihnen sieht jeder, was ausgeliefert ist, und die Versionshinweise ordnen sich danach.",
-               "Die aktuelle Version eintragen: amw release version --version {vorschlag} --titel … – oder Versionen in den Projekt-Einstellungen ausschalten."),
-        "en": ("No version recorded yet",
-               "Versions are recommended: they show everyone what has been shipped, and release notes are grouped by them.",
-               "Record the current version: amw release version --version {vorschlag} --titel … – or switch versions off in the project settings.")}),
     "unveroeffentlicht": ("warnung", "lead", "versionen", {
         "de": ("{n} fertige Aufgaben seit {tage} Tagen ohne Version",
                "Seit der letzten Version ({letzte}) ist Fertiges liegen geblieben, das ältere seit {seit}. Ausgeliefert oder nicht – die Liste weiß es nicht.",
@@ -1285,9 +1273,9 @@ def pruefen(con, pid, prog=None, mit_akzeptierten=False):
     if not lb["dod"]:
         add("keine_dod", None)
     vs = kern.versions_stand(con, pid)                 # Grund-Regelwerk G-2: Versionen
-    if vs["versionen"] != "aus" and not vs["letzte"]:
-        add("ohne_version" if vs["versionen"] == "pflicht" else "ohne_version_hinweis", None, vorschlag=vs["vorschlag"][0])
-    elif vs["versionen"] != "aus" and vs["fertig_seit"] and vs["aeltestes_utc"]:
+    if not vs["letzte"]:                             # A3074: Pflicht in jedem Projekt
+        add("ohne_version", None, vorschlag=vs["vorschlag"][0])
+    elif vs["fertig_seit"] and vs["aeltestes_utc"]:
         tage = (datetime.datetime.now(datetime.timezone.utc)
                 - datetime.datetime.fromisoformat(vs["aeltestes_utc"].replace("Z", "+00:00"))).days
         if tage >= vs["frist_tage"]:
@@ -1439,22 +1427,10 @@ def kontext_zeilen(con, pid, kennung):
                         " beantworten oder `amw frage weiterleiten <F> [--text …]`")
         if kern.projekt_wahl(con, pid, "spec_vorlegen") == "lead":
             wege.append("Spezifikationen legst nur du vor (nach deiner Prüfung)")
-        if kern.projekt_wahl(con, pid, "spec_frei") == "lead":
-            wege.append("konforme Spezifikationen gibst du selbst frei (`amw spec frei <Meilenstein> <teil>`), an den Entwickler nur"
-                        " Einzelfragen")
         wege.append("veraltete Meldungen an den Entwickler schließt du mit `amw erledigt <nr> --fuer Entwickler --bemerkung …`")
-        from . import betrieb, buendel_auslieferung
-        if buendel_auslieferung.agenten_aus(con, pid):              # A2125: Bündeln ohne Agent
-            wege.append("Bündeln ohne Agent an: Stapeln, Nummerieren, Merge-OK und Ausliefern macht die AMW – dein Merge-OK"
-                        " (`amw freigabe merge A<nr>`) nur noch für Pakete mit „Lead liest“")
-        elif betrieb.kette_an(con, pid):
-            wege.append(f"Abnahme-Kette an: dein Merge-OK je Aufgabe (`amw freigabe merge A<nr>`) – nach grüner Prüfung geht die"
-                        f" Merge-Bitte für genau diesen Stand von selbst an {betrieb.merge_dienst(con, pid)}")
+        wege.append("Bündeln ohne Agent: Stapeln, Nummerieren, Merge-OK und Ausliefern macht die AMW – dein Merge-OK"   # A2125
+                    " (`amw freigabe merge A<nr>`) nur noch für Pakete mit „Lead liest“")
         z.append("Wege im Projekt: " + "; ".join(wege) + ".")
-    from . import betrieb, buendel_auslieferung
-    if betrieb.kette_an(con, pid) and betrieb.merge_dienst(con, pid) == kennung and not buendel_auslieferung.agenten_aus(con, pid):
-        z.append("Du bist Merge-Dienst (Abnahme-Kette): Merge-Bitten kommen von der AMW mit Zweig und genauem SHA – nur genau"
-                 " diesen Stand mergen, Ergebnis mit `--aufgabe` melden.")
     pe = db.produkt_entwickler_name()                 # A1758: kein Entwickler-Kanal mehr – Wünsche über die Lead-Runde
     heim = con.execute("SELECT g.projekt_id, p.name FROM agent g JOIN projekt p ON p.id = g.projekt_id WHERE lower(g.kennung) = lower(?)"
                        " ORDER BY g.id LIMIT 1", (pe,)).fetchone() if pe else None

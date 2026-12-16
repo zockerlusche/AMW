@@ -7,7 +7,6 @@ import unittest
 from unittest import mock
 
 from amw import db, kern, planung, push, themen, workbench
-from tests import gleich_schalter
 from tests.rundgang import PHP, OnlineRundgang, Rundgang
 from tests.test_rundgang_2 import Daten
 from tests.test_wege import Grund
@@ -155,12 +154,6 @@ class Zahl(Grund):
             self.con.execute("UPDATE aufgabe SET einstufung = 'geparkt' WHERE id = ?", (b,))
             self.con.execute("UPDATE aufgabe SET plan_status = 'vorgelegt', verantwortlich = ? WHERE id = ?", (planung.MENSCH, a))
         self.assertEqual(self.zahl(), 1)                                                               # als eigene Aufgabe und als Plan: einmal
-
-    def test_spezifikation_beim_lead_zaehlt_nicht(self):
-        wartet = {"spezifikationen": [{"bogen_id": 1, "teil": "entwurf"}], "plaene": [], "eigene": []}
-        self.assertEqual(workbench._projektweg_zahl(self.con, self.pid, wartet, []), 1)
-        gleich_schalter.setzen(self.con, self.pid, spec_frei='lead')
-        self.assertEqual(workbench._projektweg_zahl(self.con, self.pid, wartet, []), 0)
 
     def test_startdaten_ohne_viele_abfragen(self):
         """Ohne Offenes kostet die Zahl keine Abfrage; mit Themen nur die Projekt-Einstellung."""

@@ -10,7 +10,6 @@ import unittest
 from unittest import mock
 
 from amw import arbeitspaket, db, kern, verteilen, waechter
-from tests import gleich_schalter
 from tests import test_dienst as td
 from tests.test_a2160_ruhig import iso
 from tests.test_verteilen import Grund
@@ -29,7 +28,6 @@ class PNurHeadless(Grund):
         return aid
 
     def test_headless_frei_p_bleibt_beim_disponenten(self):
-        gleich_schalter.setzen(self.con, self.pid, verteilen='an')
         a = self.p_paket()
         with mock.patch.object(waechter, "pruefen", return_value=FREI):
             self.assertEqual(verteilen.verteilen(self.con, self.pid), [])
@@ -40,7 +38,6 @@ class PNurHeadless(Grund):
         self.assertEqual(self.post("TL"), [])
 
     def test_sperre_ohne_bezug_zu_den_headless_haelt_das_p_paket_zurueck(self):
-        gleich_schalter.setzen(self.con, self.pid, verteilen='an')
         a = self.p_paket()
         for regel in (2, 4, 5, 16):                              # Bereiche, belegt, gesperrter Bereich, nacheinander: kein Ausweichen
             with self.subTest(regel=regel), mock.patch.object(waechter, "pruefen", return_value=waechter._nein(regel)):
@@ -48,7 +45,6 @@ class PNurHeadless(Grund):
         self.assertIsNone(self.agent_von(a))
 
     def test_ohne_plaetze_an_den_fenster_coder_mit_meldung(self):
-        gleich_schalter.setzen(self.con, self.pid, verteilen='an')
         a = self.p_paket()                                       # echter Wächter: keine Headless-Plätze eingerichtet (Regel 10)
         aus = verteilen.verteilen(self.con, self.pid)
         self.assertEqual(self.agent_von(a), "CC1", aus)
@@ -60,7 +56,6 @@ class PNurHeadless(Grund):
 
     def test_wochenlimit_haelt_das_p_paket_zurueck(self):
         """P1048: Regel 8 ist ein Kostenhalt für alle – kein Fenster-Coder und kein Lead (den limithalt nicht anhält) überbrückt ihn."""
-        gleich_schalter.setzen(self.con, self.pid, verteilen='an')
         a = self.p_paket()
         with mock.patch.object(waechter, "pruefen", return_value=waechter._nein(8, "96 % verbraucht, Grenze 95 %")):
             verteilen.verteilen(self.con, self.pid)
@@ -69,7 +64,6 @@ class PNurHeadless(Grund):
         self.assertFalse([k for _, k, _ in self.post("TL", "meldung") if k.startswith("p-Paket")])
 
     def test_pause_sperrt_die_headless(self):
-        gleich_schalter.setzen(self.con, self.pid, verteilen='an')
         for regel, zusatz in ((9, None), (17, "Ausfall anmeldung")):
             with self.subTest(regel=regel):
                 a = self.p_paket(f"Paket Regel {regel}")
@@ -81,17 +75,7 @@ class PNurHeadless(Grund):
                 with db.schreiben(self.con):                     # CC1 wieder frei für die nächste Regel
                     self.con.execute("UPDATE aufgabe SET status = 'fertig', beleg = 'abc1234' WHERE id = ?", (a,))
 
-    def test_vorschlag_nennt_paket_agent(self):
-        a = self.p_paket()
-        with mock.patch.object(waechter, "pruefen", return_value=waechter._nein(10)):     # keine Plätze (8 sperrt seit P1048 nicht mehr)
-            self.assertIn(f"Vorschlag A{a} an CC1", verteilen.verteilen(self.con, self.pid)[0])
-        _, kurz, text = self.post("TL", "frage")[-1]
-        self.assertIn(f"amw aufgabe aendern {a} --agent CC1 --paket agent", text)
-        self.assertIn("p-Paket, Headless gesperrt:", text)
-        self.assertEqual(arbeitspaket.lesen(self.con, a)["art"], "p")          # nur vorgeschlagen – nichts umgestellt
-
     def test_agent_pakete_unveraendert(self):
-        gleich_schalter.setzen(self.con, self.pid, verteilen='an')
         a = self.aufgabe("Normales Paket", art="mechanisch")
         with mock.patch.object(waechter, "pruefen", return_value=waechter._nein(8, "96 %")) as w:
             verteilen.verteilen(self.con, self.pid)

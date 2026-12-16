@@ -2,8 +2,8 @@
 Marcel F5348/B2900/W2382, TL #29096).
 
 - liste(): je p-Paket in `merge_reihe` den Stand aus Prüfung C (Kopf im Prüf-Repo des Platzes, Basis aus dem Belegungs-Vermerk),
-  `diff --stat` und den gekürzten Diff, Online-Server-Code (web/*.php), ob der Prüfer laut `merge_blick` hineinsehen muss, und
-  Treffer nach außen (bei `merge_aussen_pruefung = aus` nur als Hinweis – mit „an“ hätte C das Paket schon angehalten).
+  `diff --stat` und den gekürzten Diff, Online-Server-Code (web/*.php) – dann muss der Prüfer hineinsehen –, und Treffer nach
+  außen (Prüfung C hält ein Paket damit schon an).
 - freigeben(): eine Freigabe über alle (oder die genannten) Pakete. Je Paket holt die AMW genau den einen Ref `paket-A<nr>` aus
   ihrem Prüf-Repo ins Projekt-Repo (git fetch mit neutraler Konfiguration, ohne Hooks – es wird nichts ausgeführt), vermerkt die
   Prüfung als „Prüfung C (AMW) + Freigabe <wer>“ (GRÜN auf genau diesen Kopf, nie ein eigenes Urteil des Prüfers) und das Merge-OK.
@@ -148,10 +148,6 @@ def server_code(pfade):
     return sorted(x for x in pfade if any(fnmatch.fnmatchcase(x.lower(), m) for m in SERVER))
 
 
-def blick_noetig(con, pid, server):
-    w = kern.projekt_wahl(con, pid, "merge_blick")
-    return w == "alle" or (w == "server" and bool(server))
-
 
 def eintrag(con, pid, aid, diff=True):
     from . import betrieb, pruefung_c
@@ -199,16 +195,15 @@ def eintrag(con, pid, aid, diff=True):
     except (pruefung_c.PruefFehler, OSError, subprocess.SubprocessError) as f:
         e["fehler"] = f"Stand nicht lesbar: {f}"[:300]
     e["server"] = server_code(e["geaendert"])
-    e["blick"] = blick_noetig(con, pid, e["server"])
+    e["blick"] = bool(e["server"])                                     # A3074: Blick in den Diff bei Server-Code
     return e
 
 
 def liste(con, pid, diff=True):
-    """{"pakete": [Eintrag …] nach Rang, "merge_blick", "merge_aussen_pruefung", "pruefliste"}."""
+    """{"pakete": [Eintrag …] nach Rang, "pruefliste"}."""
     aids = [r[0] for r in con.execute("SELECT k.aufgabe_id FROM paket k JOIN aufgabe a ON a.id = k.aufgabe_id WHERE a.projekt_id = ?"
                                       " AND k.art = 'p' AND k.zustand = 'merge_reihe' ORDER BY a.rang IS NULL, a.rang, a.id", (pid,))]
-    return {"pakete": [eintrag(con, pid, aid, diff) for aid in aids], "merge_blick": kern.projekt_wahl(con, pid, "merge_blick"),
-            "merge_aussen_pruefung": kern.projekt_wahl(con, pid, "merge_aussen_pruefung"), "pruefliste": list(PRUEFLISTE)}
+    return {"pakete": [eintrag(con, pid, aid, diff) for aid in aids], "pruefliste": list(PRUEFLISTE)}
 
 
 def darf_freigeben(con, pid, von):
@@ -261,8 +256,8 @@ def _aus_gesichert(con, pid, quelle, e):
 
 
 def freigeben(con, pid, von, aids=None, blick=()):
-    """Eine Freigabe über alle Pakete in merge_reihe (aids=None) oder die genannten. Pakete, die laut merge_blick einen Blick
-    brauchen, nur wenn sie in `blick` stehen (der Freigebende hat hineingesehen). Rückgabe [{aufgabe, ok, text}]."""
+    """Eine Freigabe über alle Pakete in merge_reihe (aids=None) oder die genannten. Pakete mit Server-Code brauchen einen Blick
+    und gehen nur, wenn sie in `blick` stehen (der Freigebende hat hineingesehen). Rückgabe [{aufgabe, ok, text}]."""
     from . import betrieb, db
     if not darf_freigeben(con, pid, von):
         raise kern.AmwFehler("Freigeben dürfen der Prüfer der Pakete (paket_pruefer), der Lead und der Mensch")
@@ -287,8 +282,8 @@ def freigeben(con, pid, von, aids=None, blick=()):
             aus.append({"aufgabe": aid, "ok": False, "text": "ist schon freigegeben"})
             continue
         if e["blick"] and aid not in blick:
-            warum = f"Server-Code: {', '.join(e['server'][:3])}" if e["server"] else "Einstellung merge_blick = alle"
-            aus.append({"aufgabe": aid, "ok": False, "text": f"braucht erst deinen Blick in den Diff ({warum}) – danach einzeln mit Blick"
+            aus.append({"aufgabe": aid, "ok": False, "text": f"braucht erst deinen Blick in den Diff (Server-Code: {', '.join(e['server'][:3])})"
+                        " – danach einzeln mit Blick"
                         " freigeben"})
             continue
         p, _ = _platz(con, pid, aid)

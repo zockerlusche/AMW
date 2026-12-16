@@ -9,7 +9,6 @@ import time
 import unittest
 
 from amw import arbeitspaket, db, kern, verteilen
-from tests import gleich_schalter
 
 
 def utc(sek):
@@ -35,7 +34,6 @@ class Grund(unittest.TestCase):
                              ereignis="frei", ereignis_utc=utc(self.jetzt - (40 if k == "CC1" else 20) * 60))
             self.bogen = db.einfuegen(self.con, "bogen", projekt_id=self.pid, nr=1, titel="Stufe 1", status="aktiv", angelegt_von="TL",
                                       angelegt_utc=db.jetzt())
-        gleich_schalter.alt(self.con, self.pid, "verteilen")   # A3021: Test des alten Wegs
 
     def aufgabe(self, titel, rang=50, art=None, groesse=None, bogen=True):
         aid = kern.aufgabe_neu(self.con, self.pid, "TL", titel)
@@ -54,20 +52,7 @@ class Grund(unittest.TestCase):
 
 
 class Verteilen(Grund):
-    def test_vorschlag_ist_die_vorgabe_einmal_je_paar(self):
-        a = self.aufgabe("Liste schneller machen", art="fehlersuche")
-        self.assertEqual(verteilen.einstellung(self.con, self.pid), "vorschlag")
-        aus = verteilen.verteilen(self.con, self.pid)
-        self.assertEqual(len(aus), 1)
-        self.assertIn(f"Vorschlag A{a} an CC1", aus[0])                                 # CC1 am längsten frei, Code passt
-        self.assertIsNone(self.agent_von(a))                                             # nur vorgeschlagen
-        art, kurz, text = self.post("TL", "frage")[-1]
-        self.assertEqual(kurz, f"Vorschlag: A{a} an CC1? (Liste schneller machen)")
-        self.assertIn(f"amw aufgabe aendern {a} --agent CC1", text)
-        self.assertEqual(verteilen.verteilen(self.con, self.pid), [])                    # nicht jede Runde wieder
-
     def test_an_teilt_zu_nach_rang_und_kritischem_pfad(self):
-        gleich_schalter.setzen(self.con, self.pid, verteilen='an')
         spaet = self.aufgabe("Später", rang=10, art="mechanisch")
         kurz = self.aufgabe("Allein", rang=5, art="mechanisch")
         lang = self.aufgabe("Mit Nachfolgern", rang=5, art="mechanisch")
@@ -89,7 +74,6 @@ class Verteilen(Grund):
         self.assertEqual(verteilen.verteilen(self.con, self.pid), [])                    # CC1 hat jetzt Arbeit, CC2 passt nicht
 
     def test_passt_groesse_und_fachgebiet(self):
-        gleich_schalter.setzen(self.con, self.pid, verteilen='an')
         with db.schreiben(self.con):
             self.con.execute("UPDATE agent SET modell = 'sonnet', denkstufe = 'low' WHERE kennung = 'CC1'")
         heikel = self.aufgabe("Rechte prüfen", rang=1, art="sicherheit", groesse="L")      # Empfehlung opus/high
@@ -124,31 +108,8 @@ class Verteilen(Grund):
         self.assertNotEqual(rc, 0)
         self.assertIn("nicht aus einer Agenten-Sitzung", aus.getvalue())
         self.assertEqual(verteilen.fach_tabelle(self.con, self.pid)["konzept"], ["konzept"])
-        aus = io.StringIO()                                                               # P374 (1): auch verteilen selbst
-        with mock.patch.dict(os.environ, {"AMW_DB": os.path.join(self.ordner.name, "t.db"), "AMW_AGENT": "", "CLAUDECODE": "1",
-                                          "CLAUDE_CODE_MESSAGING_SOCKET": ""}), contextlib.redirect_stdout(aus), contextlib.redirect_stderr(aus):
-            rc = cli.main(["--projekt", "P", "--von", "Entwickler", "projekt", "einstellen", "verteilen=an"])
-        self.assertNotEqual(rc, 0)
-        self.assertIn("nicht aus einer Agenten-Sitzung", aus.getvalue())
-        self.assertEqual(verteilen.einstellung(self.con, self.pid), "vorschlag")
 
-    def test_kein_leerlauf_weckruf_bei_offenem_vorschlag(self):
-        """P374 (2): solange zu einem Agenten ein Vorschlag offen ist, kommt kein zweiter Weckruf „hat nichts zu tun“."""
-        from amw import wartegrund
-        with db.schreiben(self.con):
-            self.con.execute("UPDATE agent SET arbeitsweise = 'terminal'")
-            self.con.execute("UPDATE sitzung SET ereignis_utc = ?", (utc(self.jetzt - 15 * 60),))
-        a = self.aufgabe("Liste schneller machen", art="fehlersuche")
-        verteilen.verteilen(self.con, self.pid)                                          # Vorschlag A… an CC1 (CC2: Grafik passt nicht)
-        self.assertEqual(verteilen.offener_vorschlag(self.con, self.pid, "CC1"), a)
-        wartegrund.leerlauf(self.con, self.jetzt)
-        weckrufe = [k for _, k, _ in self.post("TL") if k.startswith("Leerlauf:") and "nichts zu tun" in k]
-        self.assertEqual(weckrufe, ["Leerlauf: CC2 hat nichts zu tun"])                  # CC1 nicht, CC2 schon
-        with db.schreiben(self.con):                                                     # vergeben → Vorschlag nicht mehr offen
-            self.con.execute("UPDATE aufgabe SET agent = 'CC2' WHERE id = ?", (a,))
-        self.assertIsNone(verteilen.offener_vorschlag(self.con, self.pid, "CC1"))
-
-    def test_nur_freie_terminal_agenten_keine_p_pakete_nichts_bei_aus(self):
+    def test_nur_freie_terminal_agenten_keine_p_pakete(self):
         p = self.aufgabe("Paket", rang=1, art="mechanisch")
         with db.schreiben(self.con):
             self.con.execute("UPDATE aufgabe SET pruefbefehl = 'python -m unittest x', dateibereich = 'a/' WHERE id = ?", (p,))
@@ -158,8 +119,6 @@ class Verteilen(Grund):
         eigene = kern.aufgabe_neu(self.con, self.pid, "TL", "Läuft schon", agent="CC1")
         kern.aufgabe_status(self.con, self.pid, "CC1", eigene, "start")
         self.assertEqual([k for k, _ in verteilen.freie_agenten(self.con, self.pid)], ["CC2"])   # CC1 arbeitet
-        gleich_schalter.setzen(self.con, self.pid, verteilen='aus')
-        self.assertEqual(verteilen.verteilen(self.con, self.pid), [])
         self.assertIsNone(self.agent_von(a))
 
 
@@ -170,7 +129,6 @@ class Ausfall(Grund):
         kern.aufgabe_status(self.con, self.pid, "CC1", self.a, "start")
         with db.schreiben(self.con):
             self.con.execute("UPDATE aufgabe SET begonnen_utc = ? WHERE id = ?", (utc(self.jetzt - 3600), self.a))
-        gleich_schalter.alt(self.con, self.pid, "verteilen")   # A3021: Test des alten Wegs
 
     def beenden(self, vor_min):
         with db.schreiben(self.con):
@@ -215,7 +173,6 @@ class Haltepunkte(Grund):
         self.hp = haltepunkte
         self.a = self.aufgabe("Vorne", rang=5, art="mechanisch")
         self.b = self.aufgabe("Dahinter", rang=10, art="mechanisch")
-        gleich_schalter.alt(self.con, self.pid, "verteilen")   # A3021: Test des alten Wegs
 
     def ids(self):
         return [a["id"] for a, _ in verteilen.kandidaten(self.con, self.pid)]

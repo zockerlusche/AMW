@@ -18,7 +18,6 @@ class Grund(a2123.Grund):
 
     def setUp(self):
         super().setUp()
-        self.an()
         from tests.test_a2456_sofort_buendeln import volltest
         volltest(self.con, self.pid, 50)
         self.a = self.p_paket("Plus", a2123.T1, {"lib/a.py": "A = 1\n", "tests/test_plus.py": a2438.TEST_PLUS})

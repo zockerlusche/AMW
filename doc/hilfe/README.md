@@ -18,7 +18,7 @@ auseinander.
 | [agenten.md](agenten.md) | Agenten: Ordner einrichten, umbenennen, starten | Einstellungen › Agenten |
 | [server.md](server.md) | Projekt-Server überwachen | Betrieb › Projekt-Server |
 | [dienst.md](dienst.md) | Den Dienst im Blick behalten | Betrieb › Dienst |
-| [release-takt.md](release-takt.md) | Release-Takt und Prüfstufen | Einstellungen › Projekt |
+| [release-takt.md](release-takt.md) | Prüfstufe und Auslieferung | Prüfbitte, Auslieferung |
 | [lokale-ki.md](lokale-ki.md) | Lokale KI einrichten und beauftragen | Betrieb › Lokale KI |
 | [termine.md](termine.md) | Testtermine und Fristen | Betrieb › Termine |
 | [verbrauch.md](verbrauch.md) | Verbrauch: Kosten, Wartezeit und Limits | Betrieb › Verbrauch |
