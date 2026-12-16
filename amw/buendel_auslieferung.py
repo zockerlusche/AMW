@@ -277,12 +277,6 @@ def befund(con, pid, b, art, felder):
     return an
 
 
-def ist_amw(con, pid):
-    from . import einrichtung
-    ordner = kern.projekt_ordner(con, pid)
-    return bool(ordner) and os.path.normcase(os.path.abspath(ordner)) == os.path.normcase(os.path.abspath(einrichtung.WURZEL))
-
-
 # --- Ein Ablauf je Projekt (A2294) ----------------------------------------------------------------------------------------------
 
 def _sek(iso):
@@ -606,20 +600,20 @@ def runde(con, jetzt=None, starten=None):
         bereit = [p["id"] for p in kand]
         zeiten.append(f"P{pid} Kandidaten {time.time() - t:.1f} s")
         w = wann(con, pid)                                               # A2456: kurzer Volltest sofort, langer nachts
-        # A3020 (B3091): einzige Ausnahme mit technischem Grund – nur das Live der AMW startet den Dienst neu (die AMW liefert sich selbst
-        # aus, auslieferung.Kette mit Wartungsmodus); dabei darf kein p-Paket laufen. live_wartet ist ein Schalter des Wächters für den
-        # ganzen PC. Das Live eines anderen Projekts ist ein Fast-Forward in dessen Ordner – laufende p-Pakete stören es nicht.
-        amw = ist_amw(con, pid)
+        # A3077: liefert das Projekt mit Wartung aus (Einstellung live_wartung, die Kette wartet dann auf laufende p-Pakete), hält
+        # live_wartet bis dahin neue p-Starts an – ein Schalter des Wächters für den ganzen PC. Ohne die Einstellung stören laufende
+        # p-Pakete das Live nicht.
+        mit_wartung = kern.projekt_wahl(con, pid, "live_wartung") == "an"
         if not bereit:
-            if amw:
+            if mit_wartung:
                 waechter.live_wartet_aus()
             wartet_merken(con, pid, [], w)
             continue
-        if amw and waechter.p_laufend(con):                              # A2467 Punkt 13: p-Pakete laufen – nicht warten, nächste
+        if mit_wartung and waechter.p_laufend(con):                      # A2467 Punkt 13: p-Pakete laufen – nicht warten, nächste
             waechter.live_wartet_an(bereit)                              # Minute neu; bis dahin keine neuen p-Starts
             wartet_merken(con, pid, bereit, w)
             continue
-        if amw:
+        if mit_wartung:
             waechter.live_wartet_aus()
         if h and h["ff"] and sorted(h["drin"]) == sorted(bereit):        # A2895: derselbe grüne Stand – kein neuer Gesamtlauf
             text = f"Bündel {h['version']} lag zurückgestellt (Gesamtlauf L{h['lauf']} grün) – ausliefern ohne neuen Gesamtlauf"
@@ -1117,10 +1111,8 @@ class Lauf:
                                          ensure_ascii=False))
 
     def _kette(self, zweig, lid):
-        from . import auslieferung
-        # A3020 (B3091): amw=ist_amw mit technischem Grund – es wählt in der Kette Dienst-Neustart, Schema und Web (die AMW liefert sich
-        # selbst aus); alle übrigen Schritte (Sicherung, Fast-Forward, Tag, Aufgaben fertig) sind für jedes Projekt dieselben.
-        k = auslieferung.Kette(self.con, self.pid, "AMW", self.repo, ausgabe=lambda _: None, amw=ist_amw(self.con, self.pid))
+        from . import auslieferung                                     # A3077: was die Kette tut, sagen die Einstellungen des Projekts
+        k = auslieferung.Kette(self.con, self.pid, "AMW", self.repo, ausgabe=lambda _: None)
         k.ausliefern(zweig, gesamtlauf=lid)
 
     def zweig_setzen(self, stand):

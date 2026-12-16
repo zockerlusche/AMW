@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 
 from . import anfragezeit
 
-SCHEMA_VERSION = 48        # Änderungen: amw/migration_<n>.sql, laufen beim ersten Schreib-Zugriff
+SCHEMA_VERSION = 49        # Änderungen: amw/migration_<n>.sql, laufen beim ersten Schreib-Zugriff
 HIER = os.path.dirname(os.path.abspath(__file__))
 STANDARD_DB = os.path.join(os.path.dirname(HIER), "daten", "amw.db")
 CODE = os.path.dirname(HIER)                       # Ordner dieses Codes (Live-Ordner, Entwicklungsbaum, Prüfbaum, Platz)
@@ -242,7 +242,7 @@ def migrieren(con):
             if datei:                              # unter der Sperre: zwei Starts zugleich sichern nur einmal (WAL: lesen geht)
                 sichern(pfad=datei)
         vorher = {tuple(r) for r in con.execute("PRAGMA foreign_key_check")}   # Altlasten (z. B. Import) zählen nicht
-        con.create_function("amw_ordner", 1, _amw_ordner, deterministic=True)   # A3076: migration_48 (Projekt im AMW-Ordner)
+        con.create_function("amw_ordner", 1, _amw_ordner, deterministic=True)   # A3076/A3077: migration_48/49 (Projekt im AMW-Ordner)
         for n in range(v + 1, SCHEMA_VERSION + 1):
             with open(os.path.join(HIER, f"migration_{n}.sql"), encoding="utf-8") as f:
                 stueck = ""

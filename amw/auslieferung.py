@@ -10,6 +10,7 @@ Fast-Forward nachziehen; Arbeitsbaum sauber; Tag gibt es noch nicht.
 Fehler: Stopp mit einer klaren Zeile – was schon erledigt ist und was fehlt. Nichts wird zurückgedreht (ein gepushter Tag
 bleibt), es geht auch nichts halb weiter.
 """
+import importlib
 import json
 import os
 import re
@@ -27,6 +28,11 @@ from . import betrieb, db, freigabereif, kern
 WEB_AUTOR = ["-c", "user.name=AMW", "-c", "user.email=amw@invalid"]
 DIENST_WARTEN_S = 90
 WEB_FRIST_S = 600
+# TL #51270 (1.264.0): was die Kette nach dem Fast-Forward braucht, lädt sie vorher – ein Modul, das erst danach geladen wird, käme
+# in der NEUEN Fassung (die Kette selbst läuft in der alten). Die Liste hält tests/test_kein_projekt_sonderweg fest.
+VORLADEN = ("anbieter", "anbieter_schluessel", "belegung", "buendel_auslieferung", "buendel_nachfolger", "dokumente", "fenster",
+            "fertigquelle", "laufdienst", "planautomatik", "sicherung", "startwissen", "taetigkeit", "themen", "veroeffentlichung",
+            "versionshinweise", "verteilen", "waechter", "wartegrund", "wissen", "zurueckrollen")
 KETTE = "AMW"                    # A1952: Läufe der Kette selbst (Web-Abzug) – nie gegen die Läufe des ausliefernden Agenten
 
 
@@ -111,16 +117,14 @@ def versions_fehler(con, pid, ordner, sha):
 class Kette:
     """extern(befehl, ordner) → (rc, Ausgabe) für git/gh/Dienst; start_version() → Version, die der Dienst meldet (Tests)."""
 
-    def __init__(self, con, pid, von, repo, extern=None, start_version=None, ausgabe=print, amw=None):
-        """amw (A1933): liefert die Kette die AMW selbst aus (Dienst, Schema, Versionszeile, Web) oder ein anderes Projekt
-        (Fast-Forward, Tag, Push und Release-Notiz)? Die CLI sagt es (pruefung_c.ist_amw des Projektordners); ohne Angabe
-        nach der Versionsquelle: amw/__init__.py im Modus datei = die AMW."""
+    def __init__(self, con, pid, von, repo, extern=None, start_version=None, ausgabe=print):
+        """A3077: dieselbe Kette für jedes Projekt – was sie über Fast-Forward, Tag, Versionszeile und Gesundheit hinaus tut (Wartung,
+        Sicherung, Dienst, Web), sagen die Projekt-Einstellungen (wahl), nie der Ordner oder der Name des Projekts."""
         self.con, self.pid, self.von, self.repo = con, pid, von, os.path.abspath(repo)
         self.extern = extern or _laufen
         self.start_version = start_version or self._start_version
         self.ausgabe = ausgabe
         self.erledigt = []
-        self.amw = self.nur_amw() if amw is None else bool(amw)
 
     # --- Hilfen --------------------------------------------------------------------------------------------------------
     def git(self, *args, schritt):
@@ -267,16 +271,11 @@ class Kette:
 
     def release_art(self):
         """A1923: woher die Version kommt – {"modus": datei | tag, "version_datei", "changelog"} aus den Projekt-Einstellungen
-        (release_modus, version_datei, changelog_datei); ohne Einstellung wie die AMW (amw/__init__.py, CHANGELOG.md)."""
+        (release_modus, version_datei, changelog_datei). A3077: ohne version_datei keine – kein Rückfall auf die der AMW."""
         r = self.con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (self.pid,)).fetchone()
         e = json.loads((r[0] if r else None) or "{}")
         return {"modus": kern.projekt_wahl(self.con, self.pid, "release_modus"),
-                "version_datei": e.get("version_datei") or "amw/__init__.py", "changelog": e.get("changelog_datei") or "CHANGELOG.md"}
-
-    def nur_amw(self):
-        """A1923: Versionsquelle wie die AMW (amw/__init__.py, Modus datei)? Vorgabe für Kette(amw=None)."""
-        a = self.release_art()
-        return a["modus"] == "datei" and a["version_datei"] == "amw/__init__.py"
+                "version_datei": e.get("version_datei") or None, "changelog": e.get("changelog_datei") or "CHANGELOG.md"}
 
     def notizen(self, sha, version):
         """Abschnitt der Version aus dem CHANGELOG des Stands: (Titel, Text). A1923: auch Keep a Changelog („## [X.Y.Z] - Datum“)."""
@@ -294,20 +293,20 @@ class Kette:
         return mergeliste.server_code([z.strip() for z in aus.splitlines() if z.strip()]) if rc == 0 else []
 
     def version_an(self, sha):
-        """Version an einem Stand, None wenn nicht lesbar: __version__ aus amw/__init__.py (die AMW). A1923: aus der
-        version_datei des Projekts (erste Nummer X.Y.Z) bzw. bei release_modus = tag aus dem obersten Abschnitt des CHANGELOG
+        """Version an einem Stand, None wenn nicht lesbar. A1923: aus der version_datei des Projekts (__version__ = "X.Y.Z", sonst
+        die erste Nummer X.Y.Z – A3077: für jede Datei gleich) bzw. bei release_modus = tag aus dem obersten Abschnitt des CHANGELOG
         unter [Unreleased] – dort schreibt das Bündel die Nummer hin."""
         a = self.release_art()
         pfad = a["changelog"] if a["modus"] == "tag" else a["version_datei"]
+        if not pfad:
+            return None
         rc, text = self.extern(["git", "show", f"{sha}:{pfad}"], self.repo)
         if rc != 0:
             return None
         if a["modus"] == "tag":
             m = re.search(r"^## \[?v?(\d+\.\d+\.\d+)\b", text, re.M)
-        elif pfad == "amw/__init__.py":
-            m = re.search(r'__version__ = "([^"]+)"', text)
         else:
-            m = re.search(r"\b(\d+\.\d+\.\d+)\b", text)
+            m = re.search(r'__version__ = "([^"]+)"', text) or re.search(r"\b(\d+\.\d+\.\d+)\b", text)
         return m.group(1) if m else None
 
     def zwischenversionen(self, sha, version):
@@ -556,7 +555,17 @@ class Kette:
         except Exception:                                        # noqa: BLE001 – ausgeliefert ist ausgeliefert
             pass
 
+    def wahl(self, schluessel):
+        """A3077: eine Auslieferungs-Einstellung des Projekts (kern.PROJEKT_WAHL, Vorgabe „aus“) – an?"""
+        return kern.projekt_wahl(self.con, self.pid, schluessel) == "an"
+
     def _ausliefern(self, zweig, gesamtlauf=None, aufgabe=None):
+        """A3077 (ein Kern für alle Projekte): EIN Weg für jedes Projekt. Was früher nur das Live der AMW tat, steht in den
+        Projekt-Einstellungen: live_wartung (Wartungsmodus, warten bis kein p-Paket läuft), release_sicherung (Datenbank und
+        Dokumente), live_neustart (Dienst im Projektordner neu, Version abwarten, Datenbank prüfen), live_web (Web-Abzug)."""
+        for name in VORLADEN:                            # TL #51270 (1.264.0): nach dem Fast-Forward nichts mehr in neuer Fassung laden
+            importlib.import_module(f"{__package__}.{name}")
+        from . import buendel_auslieferung, dokumente, planautomatik, veroeffentlichung, waechter, wissen, zurueckrollen
         v = self.pruefen(zweig, gesamtlauf, aufgabe)
         sha, version, ausnahme = v["sha"], v["version"], v["ausnahme"]
         if not v["lauf"] and v.get("kurztest"):          # A2467: Beleg sind die grünen Kurztests der Pakete (B3010 Punkt 1)
@@ -564,34 +573,96 @@ class Kette:
         self.ausgabe(f"Version {version} = {sha[:8]} · Prüfung grün · Merge-OK {v['merge_ok']} · "
                      + (f"Gesamtlauf L{v['lauf']}" if v["lauf"] else "Kurztest " + ", ".join(f"L{x}" for x in v["kurztest"]) if v.get("kurztest")
                         else f"Ausnahme ({ausnahme})"))
-        if not self.amw:                                # A1933: ein Projekt, das nicht die AMW ist – ohne Dienst, Schema, Web
-            return self._ausliefern_projekt(sha, version, v, ausnahme, zweig)
-        if not self.nur_amw():                          # die AMW mit einer anderen Versionsquelle: nicht raten
-            self.stopp("Projekt", f"Version {version}: die AMW liest ihre Version aus amw/__init__.py (release_modus datei) –"
-                       " Einstellung des Projekts prüfen; nichts geändert, kein Tag gesetzt")
-        from . import waechter                         # A1847/P253: während jeder Auslieferung keine neuen p-Starts
-        wartung = not waechter.zustand()["wartung"] or waechter.wartung_von_kette()   # von Hand an: bleibt; von einer abgebrochenen Kette (A2136): übernehmen
-        if wartung:
-            waechter.wartung_an("Auslieferung der AMW", kette=os.getpid())
-        self.wartung_an = True                           # bricht die Kette ab, bleibt er an – stopp() sagt es
-        if waechter.p_laufend(self.con):                   # A2467 Punkt 13: die Bündel-Runde (von AMW) wartet nicht – nächste Minute neu
-            fertig, rest = waechter.vor_auslieferung(self.con, **({"frist_s": 0} if self.von == "AMW" else {}))
-            if not fertig:
-                self.stopp("Wartungsmodus", "p-Pakete laufen noch: " + ", ".join(f"A{x}" for x in rest)
-                           + " – später erneut ausliefern", art=PLaufend)            # A2895: der Stand bleibt geprüft
-            self.schritt("Wartungsmodus – keine p-Pakete mehr laufend")
-        from . import dokumente
-        ziel = db.sichern(None)
-        dokumente.sichern(os.path.splitext(ziel)[0] + "-dokumente")
-        self.schritt(f"Sicherung {os.path.basename(ziel)}")
+        # A1933/A2455: der Lead des Projekts, der Mensch oder das Bündel (Marke auf genau diesem Stand) – ein Tag kann Workflows starten
+        von_buendel = self.von == "AMW" and bool(zweig) and buendel_auslieferung.marke(self.con, self.pid, zweig, sha)
+        if not (von_buendel or self.von == kern.ENTWICKLER or kern.ist_lead(self.con, self.pid, self.von)):
+            self.stopp("Wer liefert aus", f"ausliefern dürfen der Lead des Projekts, der Mensch und das Bündel – nicht {self.von}")
+        kopf = self.git("symbolic-ref", "--short", "HEAD", schritt="Projektordner").strip()   # sauber: prüft schon pruefen()
+        if kopf != "main":
+            self.stopp("Projektordner", f"{self.repo} ist auf {kopf or '?'} – für den Fast-Forward muss main ausgecheckt sein;"
+                       " nichts geändert")
+        wartung = False
+        if self.wahl("live_wartung"):                    # A1847/P253: während der Auslieferung keine neuen p-Starts
+            wartung = not waechter.zustand()["wartung"] or waechter.wartung_von_kette()   # von Hand an: bleibt; abgebrochene Kette (A2136): übernehmen
+            if wartung:
+                waechter.wartung_an("Auslieferung", kette=os.getpid())
+            self.wartung_an = True                       # bricht die Kette ab, bleibt er an – stopp() sagt es
+            if waechter.p_laufend(self.con):             # A2467 Punkt 13: die Bündel-Runde (von AMW) wartet nicht – nächste Minute neu
+                fertig, rest = waechter.vor_auslieferung(self.con, **({"frist_s": 0} if self.von == "AMW" else {}))
+                if not fertig:
+                    self.stopp("Wartungsmodus", "p-Pakete laufen noch: " + ", ".join(f"A{x}" for x in rest)
+                               + " – später erneut ausliefern", art=PLaufend)            # A2895: der Stand bleibt geprüft
+                self.schritt("Wartungsmodus – keine p-Pakete mehr laufend")
+        if self.wahl("release_sicherung"):               # A1933: Datenbank und Dokumente, wie bisher beim Live der AMW
+            ziel = db.sichern(None)
+            dokumente.sichern(os.path.splitext(ziel)[0] + "-dokumente")
+            self.schritt(f"Sicherung {os.path.basename(ziel)}")
+        vorher = self.git("rev-parse", "HEAD", schritt="Fast-Forward").strip()   # A2463: Bereich der Pakete für den Fehlerweg
         self.git("merge", "--ff-only", "-q", sha, schritt="Fast-Forward")
         self.schritt(f"main → {sha[:8]}")
         for z in v["zwischen"]:                         # Zwischenversionen im selben Stand: eigene Tags (TL #24530)
             self.git("tag", f"v{z['version']}", z["sha"], schritt="Tag")
         self.git("tag", f"v{version}", sha, schritt="Tag")
         self.schritt(f"Tag v{version}" + "".join(f" + v{z['version']}" for z in v["zwischen"]))
+        if self.wahl("live_neustart"):                   # nach dem Ausliefern den Dienst im Projektordner neu starten
+            self._neustart(sha, version)
+        with db.schreiben(self.con):                     # A1928, A3074: gepusht wird bei der Abnahme des Meilensteins, für alle
+            db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc=db.jetzt(), von=self.von, art=veroeffentlichung.LOKAL,
+                         text=json.dumps({"version": version, "sha": sha}))
+        self.schritt("Lokal live – Push und Release-Notiz bei der Abnahme des Meilensteins")
+        # A1985 (Befund 23.11.): erst die Aufgaben dieses Stands fertig, DANN die Versionszeile – sie fasst die seit der letzten
+        # Version fertigen Aufgaben zusammen
+        try:
+            fertig = planautomatik.ausgeliefert(self.con, self.pid, version, sha,
+                                                lambda s: self.extern(["git", "merge-base", "--is-ancestor", s, sha], self.repo)[0] == 0)
+        except Exception as e:                           # ausgeliefert ist ausgeliefert – nur melden
+            fertig = [{"aufgabe": 0, "titel": "", "fehler": f"{type(e).__name__}: {e}"}]
+        for z in v["zwischen"]:                         # aufsteigend vor der obersten – „größer als die letzte“ bleibt wahr
+            if not self.con.execute("SELECT 1 FROM release WHERE projekt_id = ? AND art = 'version' AND version = ?",
+                                    (self.pid, z["version"])).fetchone():
+                wissen.release_version(self.con, self.pid, self.von, z["version"], z["notizen"][0], z["sha"][:7],
+                                       oeffentlich=z["notizen"][1], kette=True)
+        rid, _ = wissen.release_version(self.con, self.pid, self.von, version, v["titel"], sha[:7], kette=True)
+        if not v["lauf"]:                               # A1961: ohne Gesamtlauf steht die Ausnahme im Protokoll, nie eine L-Nummer
+            with db.schreiben(self.con):
+                db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc=db.jetzt(), von=self.von, art="auslieferung_ausnahme",
+                             text=f"{version} ({sha[:8]}) ohne Gesamtlauf – Ausnahme ({ausnahme})"[:500])
+        self.schritt(f"Versionszeile R{rid}" + (f" (+ {', '.join(z['version'] for z in v['zwischen'])})" if v["zwischen"] else ""))
+        ok = [x for x in fertig if not x.get("fehler")]   # A1738: was dieser Stand enthält, ist fertig
+        if fertig:
+            self.schritt("Aufgaben fertig: " + (", ".join(f"A{x['aufgabe']}" for x in ok) or "keine")
+                         + "".join(f" · A{x['aufgabe']} nicht: {x['fehler'][:120]}" for x in fertig if x.get("fehler"))
+                         + "".join(f" · A{x['aufgabe']} Paket {x['paket'][:120]}" for x in ok if x.get("paket")))
+        lid = self._web(version, sha) if self.wahl("live_web") else None
+        an = kern.lead(self.con, self.pid)
+        if an and an != self.von:
+            liste = ", ".join(f"A{x}" for x in sorted(x["aufgabe"] for x in ok))
+            kriterien = "".join(f" A{x['aufgabe']} hat offene Kriterien: {' | '.join(x['kriterien_offen'][:3])}." for x in ok
+                                if x.get("kriterien_offen"))
+            kurz = (f"{version} live" + (f" ({liste})" if liste else "") if von_buendel   # A2455: „x.y.z live (A…)“, aufsteigend
+                    else f"Version {version} lokal live – {v['titel']}")
+            with db.schreiben(self.con):
+                kern._posten(self.con, self.pid, "AMW", an, "info", kurz[:140],
+                             f"main {sha[:8]}, Tag v{version}, lokal (veröffentlicht wird bei der Abnahme des Meilensteins)"
+                             + (f", Web-Abzug L{lid}" if lid else "") + f", Versionszeile R{rid}."
+                             + (f" Gesamtlauf L{v['lauf']}." if v["lauf"] else f" Ohne Gesamtlauf: {ausnahme}.")
+                             + (f" Fertig gesetzt: {liste}." if ok else "") + kriterien)
+        g = zurueckrollen.nach_live(self.con, self.pid, self.repo, version, vorher, zurueckrollen.live_ausfuehren(self.con, self.pid, self.repo))
+        self.schritt("Gesundheit: " + (g["text"] if g["status"] == "ok" else          # A2463 (B3011): rot → Fehlerweg
+                                       f"rot – {', '.join(f'A{n}' for n in g['pakete']) or 'kein Paket'}"
+                                       + (" zurückgenommen" if g["status"] == "zurueck" else
+                                          f" an ihre Agenten, Frist {str(g['frist_utc'])[11:16]} UTC" if g["status"] == "frist" else "")))
+        if wartung:
+            waechter.wartung_aus()
+            self.ausgabe("Wartungsmodus aufgehoben")
+        self.ausgabe(f"Version {version} lokal live.")
+        return {"version": version, "sha": sha, "web_lauf": lid, "release": rid, "gesundheit": g["status"]}
+
+    def _neustart(self, sha, version):
+        """live_neustart: der Dienst im Projektordner neu (als AMW, A2039), bis er die neue Version meldet; dann die Datenbank – Schema
+        wie im Stand (amw/db.py) und quick_check. Gilt für ein Projekt, dessen Ordner eine AMW ist."""
         rc, aus = self.extern([sys.executable, "-X", "utf8", os.path.join(self.repo, "amw-cli.py"), "dienst", "neustart",
-                              "--von", "AMW"], self.repo)                 # A2039: die Kette startet als AMW neu, nicht als Agent
+                              "--von", "AMW"], self.repo)
         if rc != 0:
             self.stopp("Dienst neu", aus[-300:])
         ende = time.time() + DIENST_WARTEN_S
@@ -608,103 +679,11 @@ class Kette:
         if uv != schema or qc != "ok":
             self.stopp("Datenbank prüfen", f"Schema {uv} (erwartet {schema}), quick_check {qc}")
         self.schritt(f"Dienst {version}, Schema {schema}, quick_check ok")
-        self.schritt("Lokal live – Push und GitHub-Release bei der Abnahme des Meilensteins")   # A1928 (TH158), A3074: für alle
-        # A1756: erst Versionszeilen und fertige Aufgaben, dann der Web-Abzug – scheitert er (14.11.: Zeitlimit unter Last),
-        # ist alles andere schon eingetragen, und die Meldung nennt, wie er nachgeholt wird.
-        return self._nach_dienst(sha, version, v, ausnahme, wartung)
 
-    def _ausliefern_projekt(self, sha, version, v, ausnahme, zweig=None):
-        """A1933 (Mehrprojekt 9): ein Projekt, das nicht die AMW ist. Nur der Lead des Projekts oder der Mensch (ein Tag kann im
-        Projekt Workflows starten – Außenwirkung, nie automatisch). Projektordner auf main und sauber; Sicherung der Projektdaten
-        nur mit release_sicherung = an; Fast-Forward, Tags, dann Push und Release-Notiz nach veroeffentlichen (A1928); Aufgaben
-        fertig, Meldung an den Lead. Dienst, Schema, Versionszeile und Web-Abzug gibt es hier nicht."""
-        from . import buendel_auslieferung               # A2455: das Bündel der AMW – nur mit ihrer Marke auf genau diesem Stand
-        von_buendel = self.von == "AMW" and bool(zweig) and buendel_auslieferung.marke(self.con, self.pid, zweig, sha)
-        if not (von_buendel or self.von == kern.ENTWICKLER or kern.ist_lead(self.con, self.pid, self.von)):
-            self.stopp("Wer liefert aus", f"ein Projekt, das nicht die AMW ist, liefert nur sein Lead oder der Mensch aus – nicht {self.von}")
-        kopf = self.git("symbolic-ref", "--short", "HEAD", schritt="Projektordner").strip()   # sauber: prüft schon pruefen()
-        if kopf != "main":
-            self.stopp("Projektordner", f"{self.repo} ist auf {kopf or '?'} – für den Fast-Forward muss main ausgecheckt sein;"
-                       " nichts geändert")
-        if kern.projekt_wahl(self.con, self.pid, "release_sicherung") == "an":
-            name = (self.con.execute("SELECT name FROM projekt WHERE id = ?", (self.pid,)).fetchone() or ["projekt"])[0]
-            ziel = db.sichern(None, pid=self.pid, name=name)
-            self.schritt(f"Sicherung {os.path.basename(ziel)}")
-        vorher = self.git("rev-parse", "HEAD", schritt="Fast-Forward").strip()   # A2463: Bereich der Pakete für den Fehlerweg
-        self.git("merge", "--ff-only", "-q", sha, schritt="Fast-Forward")
-        self.schritt(f"main → {sha[:8]}")
-        for z in v["zwischen"]:
-            self.git("tag", f"v{z['version']}", z["sha"], schritt="Tag")
-        self.git("tag", f"v{version}", sha, schritt="Tag")
-        self.schritt(f"Tag v{version}" + "".join(f" + v{z['version']}" for z in v["zwischen"]))
-        from . import planautomatik, veroeffentlichung   # A2455, A3074: die AMW pusht nie selbst (Außenwirkung) – bei der Abnahme
-        with db.schreiben(self.con):
-            db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc=db.jetzt(), von=self.von, art=veroeffentlichung.LOKAL,
-                         text=json.dumps({"version": version, "sha": sha}))
-        self.schritt("Lokal fertig – Push und Release-Notiz bei der Abnahme des Meilensteins")
-        try:
-            fertig = planautomatik.ausgeliefert(self.con, self.pid, version, sha,
-                                                lambda s: self.extern(["git", "merge-base", "--is-ancestor", s, sha], self.repo)[0] == 0)
-        except Exception as e:                           # ausgeliefert ist ausgeliefert – nur melden
-            fertig = [{"aufgabe": 0, "titel": "", "fehler": f"{type(e).__name__}: {e}"}]
-        ok = [x for x in fertig if not x.get("fehler")]
-        if fertig:
-            self.schritt("Aufgaben fertig: " + (", ".join(f"A{x['aufgabe']}" for x in ok) or "keine")
-                         + "".join(f" · A{x['aufgabe']} nicht: {x['fehler'][:120]}" for x in fertig if x.get("fehler")))
-        an = kern.lead(self.con, self.pid)
-        fertig_liste = ", ".join(f"A{x['aufgabe']}" for x in ok)
-        if an and an != self.von:
-            liste = ", ".join(f"A{x}" for x in sorted(x["aufgabe"] for x in ok))
-            kurz = (f"{version} live" + (f" ({liste})" if liste else "") if von_buendel   # A2455: „x.y.z live (A…)“, aufsteigend
-                    else f"Version {version} fertig (lokal) – {v['titel']}")
-            with db.schreiben(self.con):
-                kern._posten(self.con, self.pid, "AMW", an, "info", kurz,
-                             f"main {sha[:8]}, Tag v{version}, noch nicht gepusht (veröffentlicht wird bei der Abnahme des Meilensteins)"
-                             + (f". Gesamtlauf L{v['lauf']}." if v["lauf"] else f". Ohne Gesamtlauf: {ausnahme}.")
-                             + (f" Fertig gesetzt: {fertig_liste}." if ok else ""))
-        from . import zurueckrollen                      # A2463 (B3011): Gesundheits-Check nach dem Live, rot → Fehlerweg
-        g = zurueckrollen.nach_live(self.con, self.pid, self.repo, version, vorher, zurueckrollen.live_ausfuehren(self.con, self.pid, self.repo))
-        self.schritt("Gesundheit: " + (g["text"] if g["status"] == "ok" else
-                                       f"rot – {', '.join(f'A{n}' for n in g['pakete']) or 'kein Paket'}"
-                                       + (f" zurückgenommen" if g["status"] == "zurueck" else
-                                          f" an ihre Agenten, Frist {str(g['frist_utc'])[11:16]} UTC" if g["status"] == "frist" else "")))
-        self.ausgabe(f"Version {version} lokal fertig.")
-        return {"version": version, "sha": sha, "web_lauf": None, "release": None, "gesundheit": g["status"]}
-
-    def _nach_dienst(self, sha, version, v, ausnahme, wartung):
-        from . import planautomatik, waechter, wissen
-        # A1985 (Befund 23.11.): erst die Aufgaben dieses Stands fertig, DANN die Versionszeile – sie fasst die seit der letzten
-        # Version fertigen Aufgaben zusammen; umgekehrt trug jede Version die Hinweise der vorigen Auslieferung (1.165.1 = 1.165.0 …)
-        try:
-            fertig = planautomatik.ausgeliefert(self.con, self.pid, version, sha,
-                                                lambda s: self.extern(["git", "merge-base", "--is-ancestor", s, sha], self.repo)[0] == 0)
-        except Exception as e:                           # ausgeliefert ist ausgeliefert – nur melden
-            fertig = [{"aufgabe": 0, "titel": "", "fehler": f"{type(e).__name__}: {e}"}]
-        for z in v["zwischen"]:                         # aufsteigend vor der obersten – „größer als die letzte“ bleibt wahr
-            if not self.con.execute("SELECT 1 FROM release WHERE projekt_id = ? AND art = 'version' AND version = ?",
-                                    (self.pid, z["version"])).fetchone():
-                wissen.release_version(self.con, self.pid, self.von, z["version"], z["notizen"][0], z["sha"][:7],
-                                       oeffentlich=z["notizen"][1], kette=True)
-        rid, _ = wissen.release_version(self.con, self.pid, self.von, version, v["titel"], sha[:7], kette=True)
-        if not v["lauf"]:                               # A1961: ohne Gesamtlauf steht die Ausnahme im Protokoll, nie eine L-Nummer
-            with db.schreiben(self.con):
-                db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc=db.jetzt(), von=self.von, art="auslieferung_ausnahme",
-                             text=f"{version} ({sha[:8]}) ohne Gesamtlauf – Ausnahme ({ausnahme})"[:500])
-        from . import veroeffentlichung                 # A1928: was noch nicht veröffentlicht ist (Für dich → Abnehmen)
-        with db.schreiben(self.con):
-            db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc=db.jetzt(), von=self.von, art=veroeffentlichung.LOKAL,
-                         text=json.dumps({"version": version, "sha": sha}))
-        self.schritt(f"Versionszeile R{rid}" + (f" (+ {', '.join(z['version'] for z in v['zwischen'])})" if v["zwischen"] else ""))
-        ok = [x for x in fertig if not x.get("fehler")]   # A1738: was dieser Stand enthält, ist fertig (oben, vor der Versionszeile)
-        if fertig:
-            self.schritt("Aufgaben fertig: " + (", ".join(f"A{x['aufgabe']}" for x in ok) or "keine")
-                         + "".join(f" · A{x['aufgabe']} nicht: {x['fehler'][:120]}" for x in fertig if x.get("fehler"))
-                         + "".join(f" · A{x['aufgabe']} Paket {x['paket'][:120]}" for x in ok if x.get("paket")))
-        fertig_liste = ", ".join(f"A{x['aufgabe']}" for x in ok)
-        kriterien = "".join(f" A{x['aufgabe']} hat offene Kriterien: {' | '.join(x['kriterien_offen'][:3])}." for x in ok if x["kriterien_offen"])
+    def _web(self, version, sha):
+        """live_web: der Web-Abzug als leichter Lauf der Kette (A1952: Agent „AMW“, zählt nicht gegen die Läufe des Ausliefernden).
+        A1756: Versionszeilen und Aufgaben stehen schon – scheitert er, nennt die Meldung, wie er nachgeholt wird. Rückgabe: Lauf."""
         kurz = version.replace(".", "")
-        # A1952 (#30271, 1.158.0): der Web-Abzug ist ein Lauf der Kette (Agent „AMW“) – er zählt nicht gegen die Läufe des
-        # ausliefernden Agenten („nie zwei Läufe zugleich“), sonst stoppte die Kette, wenn der gerade einen Gesamtlauf hatte
         try:
             lid = betrieb.lauf_start(self.con, self.pid, KETTE, f"Web-Abzug {version} (leicht) – Auslieferung von {self.von}",
                                      schwer=False, ordner=self.repo)
@@ -725,16 +704,4 @@ class Kette:
             self.stopp("Web-Abzug", f"{'L' + str(lid) if lid else 'kein Lauf'}: {aus[-300:]} – Versionszeilen und Aufgaben sind"
                                     f" schon eingetragen; {nachholen}")
         self.schritt(f"Web-Abzug L{lid}")
-        an = kern.lead(self.con, self.pid)
-        if an and an != self.von:
-            with db.schreiben(self.con):
-                kern._posten(self.con, self.pid, "AMW", an, "info", f"Version {version} lokal live – {v['titel']}",
-                             f"main {sha[:8]}, Tag v{version}, lokal (veröffentlicht wird bei der Abnahme des Meilensteins)"
-                             + f", Web-Abzug L{lid}, Versionszeile R{rid}."
-                             + (f" Gesamtlauf L{v['lauf']}." if v["lauf"] else f" Ohne Gesamtlauf: {ausnahme}.")
-                             + (f" Fertig gesetzt: {fertig_liste}." if ok else "") + kriterien)
-        if wartung:
-            waechter.wartung_aus()
-            self.ausgabe("Wartungsmodus aufgehoben")
-        self.ausgabe(f"Version {version} lokal live.")
-        return {"version": version, "sha": sha, "web_lauf": lid, "release": rid}
+        return lid

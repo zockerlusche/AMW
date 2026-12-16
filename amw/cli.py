@@ -3753,14 +3753,11 @@ def cmd_release(a, con):
             raise kern.AmwFehler("release ausliefern --zweig <zweig|stand> [--gesamtlauf L<nr>]")
         if KANAL.get() != "cli":
             raise kern.AmwFehler("release ausliefern geht nur im Terminal")
-        wurzel = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # das Repository dieser AMW
-        from . import pruefung_c
-        ordner = kern.projekt_ordner(con, pid)
-        if ordner and not pruefung_c.ist_amw(ordner):        # A1933: ein Projekt, das nicht die AMW ist – sein eigener Ordner
-            rechte.nur_mensch_oder_lead(con, pid, _von(a), KANAL.get(), "release ausliefern für dieses Projekt")
-            auslieferung.Kette(con, pid, _von(a), ordner, amw=False).ausliefern(a.zweig, a.gesamtlauf, a.aufgabe)
-        else:
-            auslieferung.Kette(con, pid, _von(a), wurzel, amw=True).ausliefern(a.zweig, a.gesamtlauf, a.aufgabe)
+        ordner = kern.projekt_ordner(con, pid)             # A3077: für jedes Projekt sein Ordner und dieselbe Kette
+        if not ordner:
+            raise kern.AmwFehler("release ausliefern: das Projekt hat keinen Ordner – amw projekt einstellen --ordner …")
+        rechte.nur_mensch_oder_lead(con, pid, _von(a), KANAL.get(), "release ausliefern")
+        auslieferung.Kette(con, pid, _von(a), ordner).ausliefern(a.zweig, a.gesamtlauf, a.aufgabe)
     elif a.aktion == "entscheiden":                  # A2463 (B3011): Fehlerweg – der Agent des Pakets entscheidet vor der Frist
         from . import zurueckrollen
         if not a.aufgabe or a.wahl not in zurueckrollen.WAHL:

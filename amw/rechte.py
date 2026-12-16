@@ -174,7 +174,8 @@ RECHTE_EINSTELLUNGEN = ("paket_pruefer", "leerlauf_lead", "limit_halt",
                         "thema_freigabe",                 # A1937/A1951: wer Themen freigibt (Lead oder Mensch)
                         "grobplan_freigabe", "feinplan_freigabe", "abschluss_freigabe",   # A2032: wer Meilensteine freigibt
                         "release_modus", "changelog_format",   # A1923: wie Bündel ihre Version und ihren CHANGELOG schreiben
-                        "release_sicherung")              # A1933: Sicherung vor der Auslieferung eines Projekts
+                        "release_sicherung",              # A1933: Sicherung vor der Auslieferung eines Projekts
+                        "live_wartung", "live_neustart", "live_web")   # A3077: Wartung, Dienst-Neustart und Web-Abzug beim Live
 
 
 def aus_agenten_sitzung(kanal):

@@ -68,11 +68,6 @@ def kurztest_vorgabe(con, pid):
     return befehl or None
 
 
-def ist_amw(ordner):
-    """A1920: Ist der Projektordner die AMW selbst? (eigener Code und Befehl darin – nicht am Namen des Projekts erkannt)"""
-    return bool(ordner) and os.path.isfile(os.path.join(ordner, "amw", "pruefung_c.py")) and os.path.isfile(os.path.join(ordner, "amw-cli.py"))
-
-
 def projekt_abnahme(con, pid):
     """A1920: {"regression": Befehl oder None, "hinweis": Text oder None, "frist_s"} für Pakete des Projekts – aus den
     Projekt-Einstellungen regression_befehl (Befehl | aus) und abnahme_frist_min; ohne Einstellung wie oben."""

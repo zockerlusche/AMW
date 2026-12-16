@@ -236,7 +236,11 @@ PROJEKT_WAHL = {"dateien_online": ("wunsch", "bilder", "alle"),
                 "abschluss_freigabe": ("mensch", "co+lead"),
                 "sprachpruefung": ("auto", "pyright", "aus"),           # A1962: Prüfung C Schritt 7 – auto = mit pyrightconfig.json
                 "changelog_format": ("amw", "keepachangelog"),          # A1923: Abschnitte wie die AMW oder Keep a Changelog
-                "release_sicherung": ("aus", "an"),                     # A1933: Sicherung der Projektdaten vor einer Auslieferung
+                "release_sicherung": ("aus", "an"),                     # A1933/A3077: Datenbank und Dokumente vor einer Auslieferung sichern
+                # A3077 (ein Kern für alle Projekte): was früher nur das Live der AMW tat – jedes Projekt kann es haben, Vorgabe aus
+                "live_wartung": ("aus", "an"),                          # Wartungsmodus, warten bis kein p-Paket läuft
+                "live_neustart": ("aus", "an"),                         # nach dem Ausliefern den Dienst im Projektordner neu starten
+                "live_web": ("aus", "an"),                              # Web-Abzug auf den web-Zweig
                 "nacht_volltest": ("aus", "an"),                        # A2463 (B3011): Volltest nachts auf main, rot → Fehlerweg
                 "sofort_zurueck": ("aus", "an"),                        # A2463: nach rotem Gesundheits-Check ohne Frist zurücknehmen
                 # Wege (Fehlerbericht aus einem Projekt, Entscheid des Entwicklers): Fragen der Agenten an den Entwickler gehen zuerst an den

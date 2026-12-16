@@ -87,6 +87,7 @@ async function sichtEinstellungen() {
   const box = el("div", { class: "einst" + (ruhig ? "" : " zeile-reveal") });
 
   // Projekt
+  const AUSL_WAHL = ["release_sicherung", "live_wartung", "live_neustart", "live_web"];   /* A3077: Auslieferung je Projekt */
   const pf = { takt_min: zahl(d.projekt.takt_min, 0, 1440), speicher_grenze_gb: zahl(d.projekt.speicher_grenze_gb, 1, 512, 0.5),
     stillstand_min: zahl(d.projekt.stillstand_min, 5, 1440), lauf_ohne_angabe_min: zahl(d.projekt.lauf_ohne_angabe_min, 5, 1440),
     entwickler_name: text(d.projekt.entwickler_name || ""),
@@ -99,7 +100,8 @@ async function sichtEinstellungen() {
      ausliefern, Themen-Freigabe (Regel: mit Co-Entwickler Co und Lead, sonst du) */
   for (const [k, werte] of [["plan_automatik", ["an", "aus"]], ["neue_aufgaben", ["meilenstein", "eingang"]],
                             ["grobplan_freigabe", ["mensch", "co+lead"]], ["feinplan_freigabe", ["mensch", "co+lead"]],
-                            ["abschluss_freigabe", ["mensch", "co+lead"]], ["sprachpruefung", ["auto", "pyright", "aus"]]]) {
+                            ["abschluss_freigabe", ["mensch", "co+lead"]], ["sprachpruefung", ["auto", "pyright", "aus"]],
+                            ...["release_sicherung", "live_wartung", "live_neustart", "live_web"].map(k => [k, ["aus", "an"]])]) {   /* A3077 */
     pf[k] = el("select", {}, werte.map(w => el("option", { value: w }, t(`e_${k}_${w.replace("+", "")}`)))); pf[k].value = d.projekt[k] || werte[0]; }   /* Textschlüssel ohne „+“ */
   pf.info_ablage_h = zahl(d.projekt.info_ablage_h, 1, 168);
   pf.limit_halt = zahl(d.projekt.limit_halt, 1, 100);                 /* A1888: Halt beim Wochenlimit; A1925: leer = Wert des PCs */
@@ -167,7 +169,7 @@ async function sichtEinstellungen() {
       entwickler_name: pf.entwickler_name.value.trim(), ansehen: pf.ansehen.value.trim(), dateien_online: pf.dateien_online.value, farbe: pf.farbe.value,
       info_ablage_h: wert(pf.info_ablage_h), limit_halt: wert(pf.limit_halt),
       plan_automatik: pf.plan_automatik.value, neue_aufgaben: pf.neue_aufgaben.value,
-      ...Object.fromEntries(["grobplan_freigabe", "feinplan_freigabe", "abschluss_freigabe", "sprachpruefung"].map(k => [k, pf[k].value])),
+      ...Object.fromEntries(["grobplan_freigabe", "feinplan_freigabe", "abschluss_freigabe", "sprachpruefung", ...AUSL_WAHL].map(k => [k, pf[k].value])),
       klick_nacht: pf.klick_nacht.value.trim(),
       ...Object.fromEntries(["planer_tagesgrenze_usd", "ausfall_min", "ruhe_min", "eskalation_min", "fragen_takt_h", "fragen_frist_h",
         "abnahme_frist_min"].map(k => [k, wert(pf[k])])),
@@ -199,11 +201,14 @@ async function sichtEinstellungen() {
     [[t("e_grobplan_freigabe"), pf.grobplan_freigabe, t("e_grobplan_freigabe_h")],
      [t("e_feinplan_freigabe"), pf.feinplan_freigabe, t("e_feinplan_freigabe_h")], [t("e_abschluss_freigabe"), pf.abschluss_freigabe, t("e_abschluss_freigabe_h")]],
     "projekt", nur(["grobplan_freigabe", "feinplan_freigabe", "abschluss_freigabe"]));
+  /* A3077 (ein Kern für alle Projekte): was beim Live geschieht, stellt jedes Projekt gleich ein – Sicherung, Wartung, Dienst-Neustart,
+     Web-Abzug (Vorgabe aus; nur der Mensch, rechte.RECHTE_EINSTELLUNGEN) */
   const auslieferungKarte = block([t("eg_auslieferung"), " ", wirkt("projekt")], null,
     [[t("e_volltest_nacht"), pf.klick_nacht, t("e_volltest_nacht_h")],
      mitMeta("projekt", "version_frist_tage", t("e_version_frist"), pf.version_frist_tage, t("e_version_frist_h")),
-     [t("e_abnahme_frist"), pf.abnahme_frist_min, t("e_abnahme_frist_h")], [t("e_sprachpruefung"), pf.sprachpruefung, t("e_sprachpruefung_h")]],
-    "projekt", nur(["klick_nacht", "version_frist_tage", "abnahme_frist_min", "sprachpruefung"]));
+     [t("e_abnahme_frist"), pf.abnahme_frist_min, t("e_abnahme_frist_h")], [t("e_sprachpruefung"), pf.sprachpruefung, t("e_sprachpruefung_h")],
+     ...AUSL_WAHL.map(k => [t("e_" + k), pf[k], t("e_" + k + "_h")])],
+    "projekt", nur(["klick_nacht", "version_frist_tage", "abnahme_frist_min", "sprachpruefung", ...AUSL_WAHL]));
   const modelleKarte = block([t("eg_modelle"), " ", wirkt("projekt")], null,
     [[t("e_empfehlung"), el("div", { style: "overflow-x:auto" }, empfTabelle, hilfeKnopf("agenten")), t("e_empfehlung_h")],
      [t("e_planer_grenze"), pf.planer_tagesgrenze_usd, t("e_planer_grenze_h")],

@@ -1064,7 +1064,8 @@ def _einst_konzept(con, pid, pe):
     """A2184: die Projektwerte, die D2099 als „fehlt in der Oberfläche“ führte – je mit der Vorgabe, wenn nichts gesetzt ist."""
     from . import abnahme, buendel_ausloeser, fragentopf, planer, verteilen
     b = buendel_ausloeser.einstellung(con, pid)
-    wahl = {k: kern.projekt_wahl(con, pid, k) for k in ("grobplan_freigabe", "feinplan_freigabe", "abschluss_freigabe", "sprachpruefung")}
+    wahl = {k: kern.projekt_wahl(con, pid, k) for k in ("grobplan_freigabe", "feinplan_freigabe", "abschluss_freigabe", "sprachpruefung",
+                                                       "release_sicherung", "live_wartung", "live_neustart", "live_web")}   # A3077
     return {**wahl, "buendel_n": b["n"], "buendel_x_h": b["x_h"],
             "klick_nacht": str(pe.get("klick_nacht") or ""),     # A2467: „Volltest nachts um“ (Nacht-Volltest auf main), leer = 02:00
             "planer_tagesgrenze_usd": pe.get("planer_tagesgrenze_usd", planer.TAGESGRENZE_USD),
