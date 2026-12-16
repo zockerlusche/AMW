@@ -28,15 +28,14 @@ class Grund(ZGrund):
 
     def kette(self, zweig, lid):
         """Die echte Kette prüft alle Vorbedingungen (auch die Marke); Fast-Forward und Tag wie sie, ohne Dienst-Neustart."""
-        k = auslieferung.Kette(self.con, self.pid, "AMW", self.repo, ausgabe=lambda _: None, amw=False)
+        k = auslieferung.Kette(self.con, self.pid, "AMW", self.repo, ausgabe=lambda _: None)
         v = k.pruefen(zweig, gesamtlauf=lid)
         self.git("merge", "--ff-only", "-q", v["sha"])
         self.git("tag", f"v{v['version']}", v["sha"])
         self.ausgeliefert.append((zweig, v["version"], v["sha"]))
 
     def los(self, **mehr):
-        with mock.patch.object(ba, "ist_amw", return_value=True):
-            return ba.ausfuehren(self.con, self.pid, kette=mehr.pop("kette", self.kette), warte=lambda s: None, **mehr)
+        return ba.ausfuehren(self.con, self.pid, kette=mehr.pop("kette", self.kette), warte=lambda s: None, **mehr)
 
     def ereignisse(self, art=ba.ART):
         return [json.loads(r[0]) for r in self.con.execute("SELECT text FROM plan_ereignis WHERE art = ? ORDER BY id", (art,))]
@@ -80,7 +79,7 @@ class Marke(Grund):
         with db.schreiben(self.con):                                                      # ohne die Marke dieses Ablaufs
             self.con.execute("UPDATE plan_ereignis SET text = replace(text, '\"schritt\": \"freigabe\"', '\"schritt\": \"x\"')"
                              " WHERE art = ?", (ba.ART,))
-        k = auslieferung.Kette(self.con, self.pid, "AMW", self.repo, ausgabe=lambda _: None, amw=False)
+        k = auslieferung.Kette(self.con, self.pid, "AMW", self.repo, ausgabe=lambda _: None)
         with self.assertRaisesRegex(auslieferung.Stopp, "Merge-OK: keins für A"):
             k.pruefen("buendel-1.2.4", gesamtlauf=lid)
 

@@ -1,12 +1,11 @@
 """A3020 (B3091 2/3, Marcel 15.12. W2720: gleiche Funktionen für alle Projekte): Bündel-Kette und Fix-OK über den TL.
 1. Fix-OK über den TL (amw freigabe fix A… --von <TL> --wortlaut W<nr>) gilt in jedem Projekt gleich: der Co-Entwickler des Projekts,
    belegt mit einem Wortlaut des Menschen aus genau diesem Projekt (< 24 h) – dieselben Prüfungen, dasselbe Protokoll wie im Projekt AMW.
-2. Die Bündel-Runde stößt in jedem Projekt dieselben Schritte an. Einzige Ausnahme mit technischem Grund: nur das Live der AMW startet
-   den Dienst neu (die AMW liefert sich selbst aus) – darum wartet nur sie, solange p-Pakete laufen (live_wartet hält neue p-Starts an);
-   ein anderes Projekt geht trotzdem live und lässt den Schalter des Wächters in Ruhe.
+2. Die Bündel-Runde stößt in jedem Projekt dieselben Schritte an. A3077: ob das Live wartet, solange p-Pakete laufen (live_wartet hält
+   neue p-Starts an), sagt die Projekt-Einstellung live_wartung – nicht mehr, ob es die AMW ist; ohne sie geht ein Projekt trotzdem live
+   und lässt den Schalter des Wächters in Ruhe.
 Echter Weg mit temporärem Repo wie test_a2438_teststufen_nacht (Basis ohne deren Tests)."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
-import contextlib
 import os
 from unittest import mock
 
@@ -25,9 +24,10 @@ class Grund(a2123.Grund):
         self.b = self.p_paket("Minus", a2123.T2, {"lib/b.py": "B = 1\n"})
         self.addCleanup(waechter.live_wartet_aus)
 
-    def runde(self, amw=None, p=False):
-        mit = mock.patch.object(ba, "ist_amw", return_value=amw) if amw is not None else contextlib.nullcontext()   # None: echt
-        with mit, mock.patch.object(waechter, "p_laufend", return_value=p):
+    def runde(self, wartung=None, p=False):
+        if wartung is not None:                                                             # A3077: die Einstellung, nicht der Ordner
+            kern.projekt_einstellen(self.con, self.pid, "TL", live_wartung="an" if wartung else "aus")
+        with mock.patch.object(waechter, "p_laufend", return_value=p):
             return ba.runde(self.con, jetzt=a2438.TAG, starten=[].append)
 
     def angestossen(self):
@@ -85,23 +85,23 @@ class FixOkTl(Grund):
 
 class RundeGleich(Grund):
     def test_ohne_p_pakete_projekt(self):
-        self.assertEqual(len(self.runde(amw=False)), 1)
+        self.assertEqual(len(self.runde(wartung=False)), 1)
         self.assertEqual(self.angestossen(), [(ba.LIVE, [self.a, self.b])])
 
-    def test_ohne_p_pakete_amw_dieselben_schritte(self):
-        self.assertEqual(len(self.runde(amw=True)), 1)
+    def test_ohne_p_pakete_mit_wartung_dieselben_schritte(self):
+        self.assertEqual(len(self.runde(wartung=True)), 1)
         self.assertEqual(self.angestossen(), [(ba.LIVE, [self.a, self.b])])
         self.assertIsNone(waechter.live_wartet())
 
     def test_mit_p_paketen_geht_ein_projekt_live(self):
-        """Ein anderes Projekt startet keinen Dienst neu – es geht live und hält keine p-Starts an."""
-        self.assertEqual(len(self.runde(amw=False, p=True)), 1)
+        """Ohne live_wartung geht ein Projekt live und hält keine p-Starts an."""
+        self.assertEqual(len(self.runde(wartung=False, p=True)), 1)
         self.assertEqual(self.angestossen(), [(ba.LIVE, [self.a, self.b])])
         self.assertIsNone(waechter.live_wartet())
 
-    def test_mit_p_paketen_wartet_nur_die_amw(self):
-        """Der begründete Schritt: nur das Live der AMW startet den Dienst neu."""
-        self.assertEqual(self.runde(amw=True, p=True), [])
+    def test_mit_p_paketen_wartet_nur_mit_wartung(self):
+        """A3077: mit live_wartung wartet das Live, solange p-Pakete laufen – für jedes Projekt gleich."""
+        self.assertEqual(self.runde(wartung=True, p=True), [])
         self.assertEqual(self.angestossen(), [])
         lw = waechter.live_wartet()
         assert lw is not None

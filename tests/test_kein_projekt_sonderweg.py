@@ -124,7 +124,7 @@ class _Kette(unittest.TestCase):
 
     def setUp(self):
         ta.Kette.setUp(self)  # type: ignore[arg-type] – nur der Aufbau, nicht die Tests von test_auslieferung
-        self.einstellen(version_datei=self.versionsdatei)
+        self.einstellen(version_datei=self.versionsdatei, **{k: "aus" for k in EINSTELLUNGEN})   # der Aufbau dort stellt die AMW ein
 
     def stand(self, version, titel):
         """Wie test_auslieferung.Kette.stand – die Nummer nur in versionsdatei."""

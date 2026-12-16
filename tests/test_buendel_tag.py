@@ -70,24 +70,20 @@ class Tag(Basis):
         self.assertIn("## [1.4.3] - ", m["text"])
         self.assertIn("### Fixed\n- Von Hand eingetragen.\n- Plus stimmt.", m["text"])
 
-    def test_kette_liest_die_version_und_die_amw_kette_stoppt(self):
+    def test_kette_liest_die_version_aus_dem_changelog(self):
         """#29877 (Zuschnitt A): die Kette liest Nummer und Notizen aus dem CHANGELOG. Seit Mehrprojekt 9 liefert sie ein solches
-        Projekt selbst aus (test_auslieferung_projekt); die Kette der AMW (amw=True) stoppt bei fremder Versionsquelle weiter klar."""
+        Projekt selbst aus (test_auslieferung_projekt); A3077: eine Kette für alle, kein Stopp „die AMW liest …“ mehr."""
         from amw import auslieferung, betrieb
         a = self.paket("plus", {"lib/rechnen.py": "def plus(a, b):\n    return a + b\n"}, 1, hinweis="Plus stimmt.", gruppe="behoben")
         buendel.buendeln(self.con, self.pid, "TL", starten=False)
         rc, lid = buendel.lauf_und_meldung(self.con, self.pid, "buendel-1.4.3", warte=lambda s: None)
         gleich_schalter.merge_ok(self.con, self.pid, a, "buendel-1.4.3")
-        k = auslieferung.Kette(self.con, self.pid, "TL", self.repo, ausgabe=lambda _: None, amw=True)
+        k = auslieferung.Kette(self.con, self.pid, "TL", self.repo, ausgabe=lambda _: None)
         v = k.pruefen("buendel-1.4.3", gesamtlauf=lid)
         self.assertEqual(v["version"], "1.4.3")                                              # aus [1.4.3], nicht aus amw/__init__.py
         titel, text = k.notizen(v["sha"], "1.4.3")
         self.assertEqual(titel, "1.4.3")
         self.assertIn("### Fixed\n- Von Hand eingetragen.\n- Plus stimmt.", text)
-        main = g(self.repo, "rev-parse", "main")
-        with self.assertRaisesRegex(auslieferung.Stopp, "Stopp bei „Projekt“: Version 1.4.3: die AMW liest .*erledigt: noch nichts"):
-            k.ausliefern("buendel-1.4.3", gesamtlauf=lid)
-        self.assertEqual((g(self.repo, "rev-parse", "main"), g(self.repo, "tag", "--list").split()), (main, ["v1.4.2"]))
 
     def test_eigene_versionsdatei(self):
         from amw import auslieferung
@@ -97,9 +93,8 @@ class Tag(Basis):
         g(self.repo, "commit", "-q", "-m", "pyproject")
         k = auslieferung.Kette(self.con, self.pid, "TL", self.repo, ausgabe=lambda _: None)
         self.assertEqual(k.version_an("main"), "2.0.1")
-        self.assertFalse(k.nur_amw())
         kern.projekt_einstellen(self.con, self.pid, "TL", version_datei="amw/__init__.py")
-        self.assertEqual((k.version_an("main"), k.nur_amw()), ("1.2.3", True))                # wie die AMW: Kette wie bisher
+        self.assertEqual(k.version_an("main"), "1.2.3")                                      # A3077: dieselbe Regel für jede Datei
 
     def test_datei_ist_vorgabe_und_braucht_die_versionsdatei(self):
         kern.projekt_einstellen(self.con, self.pid, "TL", release_modus="datei")

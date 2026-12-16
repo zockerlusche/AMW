@@ -184,10 +184,11 @@ class SofortLiveRunde(SofortLiveGrund):
     def test_p_pakete_laufen_kein_warten_keine_neuen_starts(self):
         """A2467 Punkt 13 (CCamwTL #41322): laufen p-Pakete, wartet die AMW nicht 30 min im Wartungsmodus – die Runde liefert nicht aus
         und versucht es in der nächsten Minute wieder; solange ein grünes Paket wartet, startet die AMW keine NEUEN p-Pakete, die
-        laufenden enden normal. Nur im Projekt AMW (dort startet die Auslieferung den Dienst neu)."""
+        laufenden enden normal. A3077: mit der Projekt-Einstellung live_wartung (früher: nur im Projekt AMW)."""
         from amw import waechter
         a, _ = self.gruen("Brett", T1, {"lib/a.py": "A = 1\n"})
-        with mock.patch.object(ba, "ist_amw", return_value=True), mock.patch.object(waechter, "p_laufend", return_value=True):
+        kern.projekt_einstellen(self.con, self.pid, "TL", live_wartung="an")
+        with mock.patch.object(waechter, "p_laufend", return_value=True):
             self.assertEqual(self.runde(), [])
         self.assertEqual(self.anstoesse(), [])
         lw = waechter.live_wartet()
@@ -200,7 +201,7 @@ class SofortLiveRunde(SofortLiveGrund):
         r = waechter.pruefen(self.con, self.pid, p)
         self.assertFalse(r["ok"])
         self.assertIn("Grüne Pakete warten", r["grund"])                                       # kein neuer p-Start
-        with mock.patch.object(ba, "ist_amw", return_value=True), mock.patch.object(waechter, "p_laufend", return_value=False):
+        with mock.patch.object(waechter, "p_laufend", return_value=False):
             self.assertEqual(len(self.runde()), 1)                                             # nächste Minute: live
         self.assertIsNone(waechter.live_wartet())
         self.assertEqual((waechter.vor_auslieferung.__defaults__ or (None,))[0], 1800)         # von Hand: wie bisher
@@ -208,8 +209,8 @@ class SofortLiveRunde(SofortLiveGrund):
     def test_p_pakete_anderes_projekt_haelt_nicht_auf(self):
         from amw import waechter
         self.gruen("Brett", T1, {"lib/a.py": "A = 1\n"})
-        with mock.patch.object(ba, "ist_amw", return_value=False), mock.patch.object(waechter, "p_laufend", return_value=True):
-            self.assertEqual(len(self.runde()), 1)                                             # ohne Dienst-Neustart: nicht warten
+        with mock.patch.object(waechter, "p_laufend", return_value=True):                    # A3077: ohne live_wartung (Vorgabe aus)
+            self.assertEqual(len(self.runde()), 1)                                             # nicht warten
         self.assertIsNone(waechter.live_wartet())
 
 

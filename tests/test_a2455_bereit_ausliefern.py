@@ -4,7 +4,7 @@ buendel_ausliefern = an darf der Lead nicht von Hand mergen (A2125), und die AMW
    Dienst, web-Zweig, GitHub-Release (die nur im Projekt AMW) – und ohne Push (Außenwirkung: bei der Abnahme des Meilensteins).
 2. Ein hängendes „bereit“-Bündel: die nächste Runde liefert es aus, wenn main sich nicht bewegt hat; sonst aufgelöst und neu gebündelt.
 3. Meldung an den Lead des Projekts: „x.y.z live (A…)“.
-Der echte Weg: temporäres Repo, Gesamtlauf über die Lauf-Schlange, die echte Release-Kette (auslieferung.Kette, amw=False)."""
+Der echte Weg: temporäres Repo, Gesamtlauf über die Lauf-Schlange, die echte Release-Kette (auslieferung.Kette, A3077: ein Weg)."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 from amw import buendel, buendel_auslieferung as ba
 from tests.test_a2123_buendel_ohne_agent import Grund as A2123
@@ -13,7 +13,7 @@ from tests.test_buendel_zusammensetzen import T1, T2
 
 class Grund(A2123):
     def los(self, **mehr):
-        """Wie der Dienst den Ablauf startet – ohne Attrappe für ist_amw und Kette: ein Projekt, das nicht die AMW ist."""
+        """Wie der Dienst den Ablauf startet – ohne Attrappe für die Kette: ein Projekt ohne die Einstellungen der AMW (A3077)."""
         return ba.ausfuehren(self.con, self.pid, warte=lambda s: None, **mehr)
 
     def schritte(self):

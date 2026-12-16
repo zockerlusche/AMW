@@ -585,7 +585,8 @@ class Kette:
         if self.wahl("live_wartung"):                    # A1847/P253: während der Auslieferung keine neuen p-Starts
             wartung = not waechter.zustand()["wartung"] or waechter.wartung_von_kette()   # von Hand an: bleibt; abgebrochene Kette (A2136): übernehmen
             if wartung:
-                waechter.wartung_an("Auslieferung", kette=os.getpid())
+                name = (self.con.execute("SELECT name FROM projekt WHERE id = ?", (self.pid,)).fetchone() or ["?"])[0]
+                waechter.wartung_an(f"Auslieferung von {name}", kette=os.getpid())
             self.wartung_an = True                       # bricht die Kette ab, bleibt er an – stopp() sagt es
             if waechter.p_laufend(self.con):             # A2467 Punkt 13: die Bündel-Runde (von AMW) wartet nicht – nächste Minute neu
                 fertig, rest = waechter.vor_auslieferung(self.con, **({"frist_s": 0} if self.von == "AMW" else {}))
@@ -622,7 +623,8 @@ class Kette:
                                     (self.pid, z["version"])).fetchone():
                 wissen.release_version(self.con, self.pid, self.von, z["version"], z["notizen"][0], z["sha"][:7],
                                        oeffentlich=z["notizen"][1], kette=True)
-        rid, _ = wissen.release_version(self.con, self.pid, self.von, version, v["titel"], sha[:7], kette=True)
+        da = self.con.execute("SELECT id FROM release WHERE projekt_id = ? AND art = 'version' AND version = ?", (self.pid, version)).fetchone()
+        rid = da[0] if da else wissen.release_version(self.con, self.pid, self.von, version, v["titel"], sha[:7], kette=True)[0]   # wie die Zwischenversionen
         if not v["lauf"]:                               # A1961: ohne Gesamtlauf steht die Ausnahme im Protokoll, nie eine L-Nummer
             with db.schreiben(self.con):
                 db.einfuegen(self.con, "plan_ereignis", projekt_id=self.pid, zeit_utc=db.jetzt(), von=self.von, art="auslieferung_ausnahme",

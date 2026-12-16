@@ -210,10 +210,12 @@ class Kurztest(unittest.TestCase):
         self.assertEqual(argv[argv.index("--") + 1:], ["godot", "--headless", "-s", "tests/kurz.gd"])
 
 
-class AmwOhneRueckweg(unittest.TestCase):
-    def test_die_kette_der_amw_hat_keinen_automatischen_rueckweg(self):
-        self.assertNotIn("zurueckrollen", inspect.getsource(auslieferung.Kette._ausliefern))
-        self.assertIn("zurueckrollen", inspect.getsource(auslieferung.Kette._ausliefern_projekt))
+class RueckwegFuerJedes(unittest.TestCase):
+    def test_die_kette_hat_den_rueckweg_fuer_jedes_projekt(self):
+        """A3077: ein Weg – der Gesundheits-Check mit Fehlerweg nach dem Live gilt für jedes Projekt (ohne gesundheit_befehl und
+        live_befehl ist er grün, sobald main auf einem Stand mit Versions-Tag steht)."""
+        self.assertIn("zurueckrollen.nach_live(", inspect.getsource(auslieferung.Kette._ausliefern))
+        self.assertFalse(hasattr(auslieferung.Kette, "_ausliefern_projekt"))
 
 
 if __name__ == "__main__":

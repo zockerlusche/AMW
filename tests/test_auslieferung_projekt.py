@@ -1,7 +1,8 @@
 """A1933 (Mehrprojekt 9): `release ausliefern` für ein Projekt, das nicht die AMW ist – Prüfungen und Merge-OK wie bisher,
 Projektordner auf main und sauber, Sicherung nur mit release_sicherung = an, Fast-Forward, Tag (Nummer nach release_modus),
-Push und Release-Notiz nach veroeffentlichen; Dienst, Schema, Versionszeile und Web-Abzug entfallen. Nur der Lead des
-Projekts oder der Mensch (ein Tag kann im Projekt Workflows starten). Wegwerf-Projekt mit eigenem origin."""
+Push und Release-Notiz nach veroeffentlichen; Dienst, Schema und Web-Abzug nur mit ihren Einstellungen (A3077: ein Weg, die
+Versionszeile für jedes Projekt). Nur der Lead des Projekts oder der Mensch (ein Tag kann im Projekt Workflows starten).
+Wegwerf-Projekt mit eigenem origin."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import contextlib
 import io
@@ -46,7 +47,7 @@ class Projekt(Basis):
         return _laufen(befehl, ordner)
 
     def kette(self, von="TL"):
-        return auslieferung.Kette(self.con, self.pid, von, self.repo, extern=self.extern, ausgabe=lambda _: None, amw=False,
+        return auslieferung.Kette(self.con, self.pid, von, self.repo, extern=self.extern, ausgabe=lambda _: None,
                                   start_version=lambda: self.fail("Dienst gefragt"))
 
     def fern_tags(self):
@@ -55,12 +56,12 @@ class Projekt(Basis):
     def test_meilenstein_lokal_ohne_dienst_und_web(self):
         sha = g(self.repo, "rev-parse", "buendel-1.4.3")
         r = self.kette().ausliefern("buendel-1.4.3", gesamtlauf=self.lid)
-        self.assertEqual((r["version"], r["sha"], r["web_lauf"], r["release"]), ("1.4.3", sha, None, None))
+        self.assertEqual((r["version"], r["sha"], r["web_lauf"]), ("1.4.3", sha, None))
+        self.assertTrue(r["release"])                                                                  # A3077: Versionszeile für jedes Projekt
         self.assertEqual(g(self.repo, "rev-parse", "main"), sha)                                       # Fast-Forward
         self.assertIn("v1.4.3", g(self.repo, "tag", "--list").split())
         self.assertEqual(self.fern_tags(), ["v1.4.2"])                                                 # noch nicht gepusht
         self.assertFalse(any("dienst" in " ".join(b) or b[0] == "gh" for b in self.befehle), self.befehle)
-        self.assertIsNone(self.con.execute("SELECT 1 FROM release WHERE projekt_id = ?", (self.pid,)).fetchone())   # keine Versionszeile
         self.assertTrue(self.con.execute("SELECT 1 FROM plan_ereignis WHERE art = ? AND projekt_id = ?",
                                          (veroeffentlichung.LOKAL, self.pid)).fetchone())
         self.assertEqual(self.con.execute("SELECT status FROM aufgabe WHERE id = ?", (self.a,)).fetchone()[0], "fertig")

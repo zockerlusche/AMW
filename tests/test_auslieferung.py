@@ -48,6 +48,8 @@ class Kette(unittest.TestCase):
         self.sha = self.stand("1.1.0", "Neues Ding")
         self.g("switch", "-q", "main")
         self.extern_aufrufe = []
+        kern.projekt_einstellen(self.con, self.pid, "TL", version_datei="amw/__init__.py", release_sicherung="an", live_wartung="an",
+                                live_neustart="an", live_web="an")       # A3077: so liefert die AMW aus (migration_49), kein Ordner-Zweig
 
     def g(self, *args, ordner=None):
         r = subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=ordner or self.repo,
@@ -80,7 +82,8 @@ class Kette(unittest.TestCase):
         return auslieferung._laufen(befehl, ordner)
 
     def kette(self, version="1.1.0"):
-        return auslieferung.Kette(self.con, self.pid, "CC1", self.repo, extern=self.extern, start_version=lambda: version, ausgabe=lambda _: None)
+        return auslieferung.Kette(self.con, self.pid, kern.ENTWICKLER, self.repo, extern=self.extern, start_version=lambda: version,
+                                  ausgabe=lambda _: None)                 # A3077: ausliefern dürfen Lead, Mensch und Bündel
 
     def gruen(self, merge_ok=True):
         self.aid = kern.aufgabe_neu(self.con, self.pid, "TL", "Neues Ding", "CC1")
@@ -198,7 +201,7 @@ class Kette(unittest.TestCase):
         with self.assertRaises(auslieferung.Stopp) as e:
             self.kette().ausliefern(NEU)
         self.assertIn("amw waechter weiter", str(e.exception))
-        self.assertEqual(waechter.zustand()["wartung"]["grund"], "Auslieferung der AMW")
+        self.assertEqual(waechter.zustand()["wartung"]["grund"], "Auslieferung von P")         # A3077: das Projekt, das ausliefert
 
     def test_zwei_sicherungen_in_einer_minute_und_die_naechste_kette_beendet_die_wartung(self):
         """A2136 (1.196.0, 25.11.): die erste Kette brach an der Sicherung ab und ließ die Wartung an – die zweite hielt sie für von Hand."""
@@ -379,7 +382,7 @@ class Kette(unittest.TestCase):
         ganz = self.teillauf("cd /d x && set AMW_AGENT= && python -X utf8 -m unittest " + "discover -s tests > aus.txt",
                              beschreibung="Lauf ohne das Wort")
         zeilen = []
-        auslieferung.Kette(self.con, self.pid, "CC1", self.repo, extern=self.extern, start_version=lambda: "1.1.0",
+        auslieferung.Kette(self.con, self.pid, kern.ENTWICKLER, self.repo, extern=self.extern, start_version=lambda: "1.1.0",
                            ausgabe=zeilen.append).ausliefern(NEU)
         self.assertIn(f"Gesamtlauf L{ganz}", zeilen[0])
 
@@ -394,7 +397,7 @@ class Kette(unittest.TestCase):
         zeile = lambda lid: self.con.execute("SELECT * FROM lauf WHERE id = ?", (lid,)).fetchone()   # noqa: E731
         self.assertEqual([freigabereif.ist_gesamtlauf(self.con, self.pid, zeile(x)) for x in (arbeiter, ganz)], [False, True])
         zeilen = []
-        auslieferung.Kette(self.con, self.pid, "CC1", self.repo, extern=self.extern, start_version=lambda: "1.1.0",
+        auslieferung.Kette(self.con, self.pid, kern.ENTWICKLER, self.repo, extern=self.extern, start_version=lambda: "1.1.0",
                            ausgabe=zeilen.append).ausliefern(NEU)
         self.assertIn(f"Gesamtlauf L{ganz}", zeilen[0])
 
@@ -404,7 +407,7 @@ class Kette(unittest.TestCase):
         gleich_schalter.merge_ok(self.con, self.pid, self.aid, ausnahme="Wackler test_kopf_handy, sonst grün")
         self.teillauf("python -X utf8 -m unittest tests.test_kopf_handy")
         zeilen = []
-        k = auslieferung.Kette(self.con, self.pid, "CC1", self.repo, extern=self.extern, start_version=lambda: "1.1.0", ausgabe=zeilen.append)
+        k = auslieferung.Kette(self.con, self.pid, kern.ENTWICKLER, self.repo, extern=self.extern, start_version=lambda: "1.1.0", ausgabe=zeilen.append)
         k.ausliefern(NEU)
         kopf = zeilen[0]
         self.assertIn("Ausnahme (von Entwickler: Wackler test_kopf_handy, sonst grün)", kopf)
@@ -655,7 +658,7 @@ class Kette(unittest.TestCase):
         with open(os.path.join(self.repo, "_to_delete", "leer.db"), "w") as f:
             f.write("")
         ausgaben = []
-        k = auslieferung.Kette(self.con, self.pid, "CC1", self.repo, extern=self.extern, start_version=lambda: "1.1.0",
+        k = auslieferung.Kette(self.con, self.pid, kern.ENTWICKLER, self.repo, extern=self.extern, start_version=lambda: "1.1.0",
                                ausgabe=ausgaben.append)
         self.assertEqual(k.ausliefern(NEU)["version"], "1.1.0")
         self.assertTrue(any("unversioniert" in z and "_to_delete" in z for z in ausgaben))

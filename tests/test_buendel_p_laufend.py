@@ -8,7 +8,7 @@ import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im 
 import os
 from unittest import mock
 
-from amw import auslieferung, buendel, buendel_auslieferung as ba, waechter
+from amw import auslieferung, buendel, buendel_auslieferung as ba, kern, waechter
 from tests.test_a2438_teststufen_nacht import TAG
 from tests.test_b3010_sofort_live import Grund as B3010
 from tests.test_buendel_zusammensetzen import T1, T2
@@ -22,7 +22,8 @@ class Grund(B3010):
         self.a = self.fenster("Brett", T1, {"lib/a.py": "A = 1\n"})        # ohne Kurztest: das Bündel rechnet einen Gesamtlauf
 
     def runde(self, p=False):
-        with mock.patch.object(ba, "ist_amw", return_value=True), mock.patch.object(waechter, "p_laufend", return_value=p):
+        kern.projekt_einstellen(self.con, self.pid, "TL", live_wartung="an")             # A3077: die Einstellung, nicht der Ordner
+        with mock.patch.object(waechter, "p_laufend", return_value=p):
             return ba.runde(self.con, jetzt=TAG, starten=[].append)
 
     def anstoesse(self):
@@ -113,10 +114,11 @@ class KetteMeldetPLaufend(Grund):
     def test_stopp_wegen_p_paketen_ist_eigene_art(self):
         """Die Kette meldet diesen Stopp unterscheidbar (PLaufend, eine Art Stopp) – andere Stopps bleiben Abbrüche wie bisher."""
         self.assertTrue(issubclass(auslieferung.PLaufend, auslieferung.Stopp))
-        k = auslieferung.Kette(self.con, self.pid, "AMW", self.repo, ausgabe=lambda _: None, amw=True)
+        kern.projekt_einstellen(self.con, self.pid, "TL", live_wartung="an")             # A3077: Wartung per Einstellung
+        k = auslieferung.Kette(self.con, self.pid, "AMW", self.repo, ausgabe=lambda _: None)
         v = {"sha": self.main, "version": "1.2.4", "ausnahme": None, "lauf": 1, "kurztest": None, "merge_ok": "AMW",
              "zwischen": [], "titel": "", "text": ""}
-        with mock.patch.object(k, "pruefen", return_value=v), mock.patch.object(k, "nur_amw", return_value=True), \
+        with mock.patch.object(k, "pruefen", return_value=v), mock.patch.object(ba, "marke", return_value=True), \
                 mock.patch.object(waechter, "p_laufend", return_value=True), \
                 mock.patch.object(waechter, "vor_auslieferung", return_value=(False, [2883])):
             with self.assertRaises(auslieferung.PLaufend) as f:

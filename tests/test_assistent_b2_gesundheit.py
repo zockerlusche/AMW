@@ -100,9 +100,8 @@ class LiveWeg(Fall):
     def test_die_kette_fuehrt_ihn_vor_dem_gesundheits_check_aus(self):
         import inspect
         from amw import auslieferung
-        q = inspect.getsource(auslieferung.Kette._ausliefern_projekt)
+        q = inspect.getsource(auslieferung.Kette._ausliefern)                               # A3077: ein Weg für jedes Projekt
         self.assertLess(q.index("live_ausfuehren"), q.index("nach_live(") + 200)
-        self.assertNotIn("live_ausfuehren", inspect.getsource(auslieferung.Kette._ausliefern))   # die AMW selbst nicht
 
 
 class mock_gesund:
