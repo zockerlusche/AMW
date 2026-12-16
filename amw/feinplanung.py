@@ -425,12 +425,13 @@ def folgen_anstossen(con, pid, tid, fassung, neu, nach, beleg, von="AMW"):
         if any(e.get("thema") == tid and e.get("fassung") == fassung for e in _ereignisse(con, pid, NACHTRAG)):
             return False
         _ereignis(con, pid, von, NACHTRAG, thema=tid, fassung=fassung, neu_geplant=neu, nacharbeit=nach)
+    wer: dict = {"von": von} if von != "AMW" else {}                     # nur Abweichendes – der Aufruf bleibt wie bisher
     if neu:
-        anstossen(con, pid, neu, von=von, hinweis=f"neu geplant wegen {beleg}")
+        anstossen(con, pid, neu, hinweis=f"neu geplant wegen {beleg}", **wer)
     if nach:
         alt = themen.fassung_vorher(con, pid, tid, fassung) if fassung else None
-        anstossen(con, pid, nach, von=von, hinweis=f"Nachtrag: {beleg}", nacharbeit=True,
-                  aenderung={"thema": tid, "alt": alt, "neu": fassung} if alt else None)
+        mehr: dict = {"aenderung": {"thema": tid, "alt": alt, "neu": fassung}} if alt else {}
+        anstossen(con, pid, nach, hinweis=f"Nachtrag: {beleg}", nacharbeit=True, **wer, **mehr)
     return True
 
 

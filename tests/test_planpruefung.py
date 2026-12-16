@@ -237,12 +237,18 @@ class Einhaengen(unittest.TestCase):
         feinplanung.entwurf_eintragen(self.con, self.pid, [self.m1], 3, self.plan())                    # neue Fassung besteht
         self.assertFalse(planpruefung.durchgefallen(self.con, self.pid, self.m1))
 
-    def test_nacharbeit_wird_nicht_geprueft(self):
-        """A2029: Pakete in einem laufenden Meilenstein starten gleich – sie stehen nie in Für dich."""
+    def test_nacharbeit_wird_geprueft(self):
+        """A3075 (D4410 Fall 3): auch Nacharbeit geht durch die Plan-Prüfung – durchgefallen wird nichts angelegt und nichts gestartet;
+        bestanden starten die Pakete gleich (A2029, ohne neues Ja)."""
         with db.schreiben(self.con):
             self.con.execute("UPDATE bogen SET status = 'aktiv' WHERE id = ?", (self.m1,))
         feinplanung.anstossen(self.con, self.pid, [self.m1], nacharbeit=True)
         e = feinplanung.entwurf_eintragen(self.con, self.pid, [self.m1], 1, self.schlecht())
+        self.assertNotIn("angelegt", e)
+        self.assertTrue(e["durchgefallen"])
+        self.assertEqual(self.pakete(self.m1), [])
+        feinplanung.anstossen(self.con, self.pid, [self.m1], nacharbeit=True)
+        e = feinplanung.entwurf_eintragen(self.con, self.pid, [self.m1], 2, self.plan())
         self.assertEqual(sorted(e["angelegt"]), ["P1", "P2"])
 
     def nachricht(self):

@@ -153,7 +153,8 @@ class NurDieEigenen(Grund):
 
     def paket(self, schluessel="N1"):
         return {"schluessel": schluessel, "meilenstein": "M1", "thema": f"TH{self.t1}", "titel": "SSO ergänzen", "auftrag": "Firmenkonto anbinden.", "groesse": "S",
-                "art": "mechanisch", "ausfuehrung": "p", "fertig_quelle": "commit", "abnahme_befehl": "python -m unittest tests.test_sso", "bereiche": "app/sso.py"}
+                "art": "mechanisch", "ausfuehrung": "p", "fertig_quelle": "commit", "abnahme_befehl": "python -m unittest tests.test_sso", "bereiche": "app/sso.py",
+                "bestand": "fehlt: Firmenkonto"}
 
     def automatisch(self):
         abschluss.eintragen(self.con, self.pid, self.m, "[Probe]", {"lauf": 7, "rc": 0, "befehl": "x"}, self.urteil((False, True), [self.paket()]))
@@ -194,7 +195,7 @@ class NacharbeitAnfordern(Grund):
         self.assertTrue(r["gestartet"], r)
         self.assertEqual(self.gestartet[-1], ("fein", [self.m], 1))
         plan = {"pakete": [{"schluessel": "P1", "meilenstein": "M1", "thema": f"TH{self.t1}", "titel": "Firmenkonto anbinden",
-                            "auftrag": "SSO.", "groesse": "M", "art": "sicherheit", "ausfuehrung": "agent", "fertig_quelle": "commit",
+                            "auftrag": "SSO.", "groesse": "M", "art": "sicherheit", "ausfuehrung": "agent", "fertig_quelle": "commit", "bestand": "fehlt: Probe",
                             "interaktiv_grund": "gesperrter Bereich"}]}
         e = feinplanung.entwurf_eintragen(self.con, self.pid, [self.m], 1, plan)
         self.assertTrue(e.get("nacharbeit"))

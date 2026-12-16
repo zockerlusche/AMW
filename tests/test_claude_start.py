@@ -137,8 +137,12 @@ class Zuarbeit(unittest.TestCase):
         """L4446: der Erfolgsweg nach zuarbeit (JSON aus der Antwort) – vorher fehlte dort der Import von planer."""
         from amw import feinplanung
         r = {"rc": 0, "ergebnis": {"result": '{"pakete": []}', "total_cost_usd": 0.12}}
+        import sqlite3
+        con = sqlite3.connect(":memory:")                                  # A3075: planen liest den Projektordner (pfad_repo)
+        self.addCleanup(con.close)
+        con.execute("CREATE TABLE projekt (id INTEGER PRIMARY KEY, pfad_repo TEXT)")
         with mock.patch.object(claude_start, "zuarbeit", return_value=r) as z:
-            aus = feinplanung.planen(None, 1, [], None, "sonnet")
+            aus = feinplanung.planen(con, 1, [], None, "sonnet")
         self.assertEqual(aus, {"ergebnis": "{\"pakete\": []}", "usd": 0.12, "fehler": None})
         self.assertEqual(z.call_args.args[1], "feinplan")
 

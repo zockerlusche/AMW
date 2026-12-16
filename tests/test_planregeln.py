@@ -72,7 +72,7 @@ class Feinplaner(unittest.TestCase):
         zeilen = feinplanung._zeilen(self.con, self.pid, [self.m1])
         auftrag, dateien = eingefangen(self, lambda: feinplanung.planen(self.con, self.pid, zeilen, None, "opus"))
         pruefe(self, auftrag)
-        self.assertIn("schema.md", dateien)
+        self.assertIn(os.path.join(feinplanung.PLAN_ORDNER, "schema.md"), dateien)   # A3075: neben dem Klon des Projekts
 
 
 class PVorgabe(unittest.TestCase):

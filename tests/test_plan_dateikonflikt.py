@@ -10,7 +10,8 @@ from tests import test_a2031_feinplanung as a2031
 
 def paket(s, bereiche, nach=(), m="M1", **mehr):
     return {"schluessel": s, "meilenstein": m, "titel": f"Paket {s}", "auftrag": "Bauen.", "groesse": "S", "art": "mechanisch", "ausfuehrung": "agent",
-            "interaktiv_grund": "Erkundung", "fertig_quelle": "commit", "nach": list(nach), "bereiche": bereiche, **mehr}
+            "interaktiv_grund": "Erkundung", "fertig_quelle": "commit", "nach": list(nach), "bereiche": bereiche, "bestand": "fehlt: Probe",
+            **mehr}
 
 
 def funde(*pakete, ms=("M1",)):

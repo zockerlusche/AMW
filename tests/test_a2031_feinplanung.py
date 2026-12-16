@@ -206,10 +206,10 @@ class Feinplaner(unittest.TestCase):
     def plan(self, m="M1", th=None, **mehr):
         th = th or f"TH{self.t1}"
         return {"pakete": [{"schluessel": "P1", "meilenstein": m, "thema": th, "titel": "Login-Seite bauen", "auftrag": "Seite mit Firmenkonto.",
-                            "groesse": "M", "art": "oberflaeche", "ausfuehrung": "agent", "fertig_quelle": "commit",
+                            "groesse": "M", "art": "oberflaeche", "ausfuehrung": "agent", "fertig_quelle": "commit", "bestand": "fehlt: Probe",
                             "interaktiv_grund": "Oberfläche"},
                            {"schluessel": "P2", "meilenstein": m, "thema": th, "titel": "Tests für die Anmeldung", "auftrag": "Tests.",
-                            "groesse": "S", "art": "mechanisch", "ausfuehrung": "p", "fertig_quelle": "commit", "nach": ["P1"],
+                            "groesse": "S", "art": "mechanisch", "ausfuehrung": "p", "fertig_quelle": "commit", "nach": ["P1"], "bestand": "fehlt: Probe",
                             "abnahme_befehl": "python -m unittest tests.test_anmeldung", "bereiche": "tests/test_anmeldung.py",
                             "pakettyp": "test-schreiben"}], "grund": "erst die Seite, dann die Tests", **mehr}
 
@@ -362,7 +362,7 @@ class Feinplaner(unittest.TestCase):
         self.assertEqual(self.gestartet, [(sorted([self.m1, self.m2]), 1)])                    # ein Lauf für beide
         plan = self.plan(m=f"M{nr[self.m1]}")
         plan["pakete"].append({"schluessel": "P3", "meilenstein": f"M{nr[self.m2]}", "thema": f"TH{self.t2}", "titel": "Nachtsicherung",
-                               "auftrag": "Jede Nacht.", "groesse": "M", "art": "sicherheit", "ausfuehrung": "agent", "fertig_quelle": "commit",
+                               "auftrag": "Jede Nacht.", "groesse": "M", "art": "sicherheit", "ausfuehrung": "agent", "fertig_quelle": "commit", "bestand": "fehlt: Probe",
                                "nach": ["P2"], "interaktiv_grund": "gesperrter Bereich"})
         e = feinplanung.entwurf_eintragen(self.con, self.pid, [self.m1, self.m2], 1, plan)
         self.assertEqual((len(self.pakete(self.m1)), len(self.pakete(self.m2))), (2, 1))
