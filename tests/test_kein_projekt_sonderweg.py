@@ -123,28 +123,17 @@ class _Kette(unittest.TestCase):
     extern_aufrufe: list
 
     def setUp(self):
-        ta.Kette.setUp(self)
+        ta.Kette.setUp(self)  # type: ignore[arg-type] – nur der Aufbau, nicht die Tests von test_auslieferung
         self.einstellen(version_datei=self.versionsdatei)
 
     def stand(self, version, titel):
         """Wie test_auslieferung.Kette.stand – die Nummer nur in versionsdatei."""
         for d in ("amw", "web"):
             os.makedirs(os.path.join(self.repo, d), exist_ok=True)
-        nummer = f'__version__ = "{version}"
-' if self.versionsdatei.endswith("__init__.py") else f"{version}
-"
-        dateien = {self.versionsdatei: nummer, "amw/db.py": f"SCHEMA_VERSION = {db.SCHEMA_VERSION}
-",
-                   **({"web/VERSION": "1
-"} if version == "1.0.0" else {}),
-                   "CHANGELOG.md": f"# Änderungen
-
-## {version} – 13.11.2026 · {titel}
-- **Neu:** {titel} für alle.
-
-## 0.1.0 – alt
-- alt
-"}
+        nummer = f'__version__ = "{version}"\n' if self.versionsdatei.endswith("__init__.py") else f"{version}\n"
+        dateien = {self.versionsdatei: nummer, "amw/db.py": f"SCHEMA_VERSION = {db.SCHEMA_VERSION}\n",
+                   **({"web/VERSION": "1\n"} if version == "1.0.0" else {}),
+                   "CHANGELOG.md": f"# Änderungen\n\n## {version} – 13.11.2026 · {titel}\n- **Neu:** {titel} für alle.\n\n## 0.1.0 – alt\n- alt\n"}
         for pfad, inhalt in dateien.items():
             with open(os.path.join(self.repo, pfad), "w", encoding="utf-8", newline="") as f:
                 f.write(inhalt)
