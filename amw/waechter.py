@@ -7,7 +7,7 @@ Regel 10 ist der Aus-Schalter: ohne eingerichtete Plätze (plaetze = 0) startet 
 Regel 6 („Abnahme vor dem Bau rot“) braucht den vorbereiteten Platz – der Starter (S5) prüft sie mit abnahme.rot_vor_bau
 und meldet das Ergebnis über `regel6`.
 
-Wartungsmodus und Pause sind ein Zustand dieses PCs (%LOCALAPPDATA%\\amw\\waechter.json): eine Auslieferung der AMW setzt
+Wartungsmodus und Pause sind ein Zustand dieses PCs (%LOCALAPPDATA%\\amw\\waechter.json): eine Auslieferung (jedes Projekts) setzt
 den Wartungsmodus und wartet, bis laufende p-Pakete enden; zweimal hintereinander „unklar“/„abgebrochen“ setzt die Pause.
 Beides hebt der Lead oder der Mensch auf (amw waechter weiter); die Pause nach einer Fehlserie endet seit A2280 auch von selbst
 (FEHLSERIE_PAUSE_MIN), danach zählen nur neue Enden.
@@ -491,8 +491,9 @@ def p_laufend(con):
         return False
 
 
-def vor_auslieferung(con, frist_s=1800, warte_s=15, schlafen=time.sleep):
-    """Auslieferung der AMW: Wartungsmodus setzen und warten, bis an keinem p-Paket mehr gearbeitet wird (alle Projekte dieses PCs). Ein
+def vor_auslieferung(con, frist_s=1800, warte_s=15, schlafen=time.sleep, grund="Auslieferung"):
+    """Vor einer Auslieferung (jedes Projekts; die Kette setzt vorher selbst „Auslieferung von <Projekt>“, A3077): Wartungsmodus mit
+    `grund` setzen, falls noch keiner an ist, und warten, bis an keinem p-Paket mehr gearbeitet wird (alle Projekte dieses PCs). Ein
     angenommenes Paket (merge_reihe) hält sie nie auf, ob es seinen Platz schon abgegeben hat oder nicht: frei wird es erst durch sie
     (1.194.0 wartete am 25.11. auf zwei solche und wäre nie fertig geworden; A2105).
     Rückgabe (fertig: bool, noch_laufend: [A-Nummern]). Ohne laufende p-Pakete sofort fertig."""
@@ -502,7 +503,7 @@ def vor_auslieferung(con, frist_s=1800, warte_s=15, schlafen=time.sleep):
         f" AND k.zustand IN ({','.join('?' * len(ARBEITEND))}) ORDER BY k.aufgabe_id", ARBEITEND).fetchall()
         if disponent.ausfall_offen(con, r["projekt_id"], r["aufgabe_id"]) is None]
     if not zustand()["wartung"]:
-        wartung_an("Auslieferung der AMW")
+        wartung_an(grund)                                # A3090: projektneutral (vorher „Auslieferung der AMW“)
     ende = time.monotonic() + frist_s
     while True:
         lauf = ids()

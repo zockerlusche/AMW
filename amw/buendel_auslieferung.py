@@ -1303,12 +1303,38 @@ class Lauf:
         w = waechter.zustand()["wartung"] or {}
         if w.get("kette") == os.getpid() or (w.get("kette") and waechter.wartung_von_kette()):
             waechter.wartung_aus()
+        main = self.main_auf_buendel()
         _ereignis(self.con, self.pid, ART, schritt="abgebrochen", grund=str(fehler)[:500], zweig=self.zweig, erledigt=self.erledigt)
         _melden(self.con, self.pid, f"Bündel ohne Agent abgebrochen: {str(fehler)[:120]}",
                 f"{fehler}\nErledigt: {', '.join(self.erledigt) or 'nichts'}\n"
-                + (f"Zweig {self.zweig} liegt noch (nicht ausgeliefert, main unverändert)." if self.zweig else "Kein Zweig angelegt, main unverändert.")
+                + (f"Zweig {self.zweig}: main steht auf {main[0][:8]}" + (f", Tag {', '.join(main[1])}" if main[1] else "")
+                   + f"; nicht erledigt: {_ab_schritt(fehler)}." if main else
+                   f"Zweig {self.zweig} liegt noch (nicht ausgeliefert, main unverändert)." if self.zweig else "Kein Zweig angelegt, main unverändert.")
                 + ("\nWartungsmodus dieser Auslieferung ist aufgehoben." if not waechter.zustand()["wartung"] else
                    "\nDer Wartungsmodus bleibt an (keine neuen p-Starts) – nicht von dieser Auslieferung gesetzt; aufheben: amw waechter weiter"))
+
+
+    def main_auf_buendel(self):
+        """A3090 (P2246, 1.264.0): Steht main schon auf dem Stand des Bündels (die Kette brach nach dem Fast-Forward ab)? Dann (main-SHA,
+        [Tags v… auf main]), sonst None – auch, wenn git nicht antwortet."""
+        if not self.zweig:
+            return None
+        try:
+            _, kopf = self.git_repo("rev-parse", self.zweig)
+            rc, _ = self.git_repo("merge-base", "--is-ancestor", kopf, "main", ok=(0, 1))
+            if rc != 0:
+                return None
+            _, sha = self.git_repo("rev-parse", "main")
+            _, tags = self.git_repo("tag", "--points-at", "main")
+        except Exception:                                              # noqa: BLE001 – die Meldung geht trotzdem
+            return None
+        return sha, [t for t in tags.split() if t.startswith("v")]
+
+
+def _ab_schritt(fehler):
+    """A3090: „ab „Dienst neu““ aus „Stopp bei „Dienst neu“: …“ – sonst der Hinweis auf den Grund oben."""
+    m = re.match(r"Stopp bei „([^“]+)“", str(fehler or ""))
+    return f"ab „{m.group(1)}“" if m else "der Rest der Auslieferung (Grund oben)"
 
 
 def kurztest_beleg(con, pid, zweig, sha):

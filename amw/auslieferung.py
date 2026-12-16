@@ -594,7 +594,8 @@ class Kette:
                 waechter.wartung_an(f"Auslieferung von {name}", kette=os.getpid())
             self.wartung_an = True                       # bricht die Kette ab, bleibt er an – stopp() sagt es
             if waechter.p_laufend(self.con):             # A2467 Punkt 13: die Bündel-Runde (von AMW) wartet nicht – nächste Minute neu
-                fertig, rest = waechter.vor_auslieferung(self.con, **({"frist_s": 0} if self.von == "AMW" else {}))
+                fertig, rest = (waechter.vor_auslieferung(self.con, frist_s=0) if self.von == "AMW"
+                                else waechter.vor_auslieferung(self.con))
                 if not fertig:
                     self.stopp("Wartungsmodus", "p-Pakete laufen noch: " + ", ".join(f"A{x}" for x in rest)
                                + " – später erneut ausliefern", art=PLaufend)            # A2895: der Stand bleibt geprüft
