@@ -1,5 +1,6 @@
 """Tests für Wartegründe und Wecken (B2419 Teil 2, L1–L6) und die Frage-Prüfung gegen die Datenbank (B2422)."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
+from tests import gleich_schalter
 import io
 import os
 import tempfile
@@ -8,7 +9,6 @@ import unittest
 from contextlib import redirect_stdout
 
 from amw import betrieb, cli, db, kern, wartegrund, wissen, workbench
-from tests import gleich_schalter
 
 
 def utc(sek):
@@ -309,7 +309,6 @@ class LeerWeckruf(Grund):
 
     def setUp(self):
         super().setUp()
-        gleich_schalter.alt(self.con, self.pid, "verteilen")   # A3084: sonst teilt die AMW selbst zu und meldet nichts (A2053)
         self.jetzt = time.time()
         with db.schreiben(self.con):
             self.cc2 = self.con.execute("SELECT id FROM agent WHERE kennung = 'CC2'").fetchone()[0]
@@ -320,6 +319,7 @@ class LeerWeckruf(Grund):
         self.frei = kern.aufgabe_neu(self.con, self.pid, "TL", "Liste schneller machen")
         with db.schreiben(self.con):
             self.con.execute("UPDATE aufgabe SET bogen_id = ? WHERE id = ?", (self.bogen, self.frei))
+        gleich_schalter.passt_nicht(self.con, self.pid, "CC2", self.frei)              # A3074: sonst teilt die AMW selbst zu (A2053)
 
     def weckrufe(self, an="TL"):
         return [(r["kurz"], r["text"]) for r in self.con.execute(

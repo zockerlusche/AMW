@@ -28,7 +28,7 @@ class Grund(unittest.TestCase):
             self.pid = db.einfuegen(self.con, "projekt", name="P", angelegt_utc=db.jetzt())
             from amw import schalter
             schalter._setzen(self.con, self.pid, "an")
-        gleich_schalter.alt(self.con, self.pid, "versionen")     # A3084: Abschluss ohne Auslieferung je Paket (vor A3021 empfohlen)
+        gleich_schalter.ausgeliefert(self.con, self.pid, zeit="2099-01-01T00:00:00Z")   # A3074: Versionen Pflicht – Version eingetragen
         kern.agent_neu(self.con, self.pid, "TL", rolle="lead")
         kern.agent_neu(self.con, self.pid, "CC1")
         self.t1 = themen.neu(self.con, self.pid, "TL", "Anmeldung", pfleger="CC1")

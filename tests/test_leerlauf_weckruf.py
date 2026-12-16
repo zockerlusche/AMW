@@ -2,6 +2,7 @@
 Auswahl wie beim Verteilen (verteilen.kandidaten: Vorgänger, Wartegrund, Haltepunkt). Ohne Startbares keine Meldung an den Lead (der
 Agent wartet zu Recht); die Ruhephase gilt trotzdem als gemerkt (leerlauf_weckruf), damit die Meldung nicht später doch kommt."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
+from tests import gleich_schalter
 import glob
 import inspect
 import os
@@ -11,7 +12,6 @@ import time
 import unittest
 
 from amw import db, kern, wartegrund
-from tests import gleich_schalter
 
 
 def utc(sek):
@@ -29,7 +29,6 @@ class LeerWeckrufStartbar(unittest.TestCase):
         for k, r in (("TL", "lead"), ("CC1", None), ("CC2", None)):
             kern.agent_neu(self.con, self.pid, k, rolle=r)
         kern.projekt_einstellen(self.con, self.pid, "TL", co_entwickler="CC1")
-        gleich_schalter.alt(self.con, self.pid, "verteilen")   # A3084: sonst teilt die AMW selbst zu und meldet nichts (A2053)
         self.laeuft = kern.aufgabe_neu(self.con, self.pid, "TL", "Läuft noch bei CC1", agent="CC1")
         kern.aufgabe_status(self.con, self.pid, "CC1", self.laeuft, "start")
         self.jetzt = time.time()
@@ -73,6 +72,7 @@ class LeerWeckrufStartbar(unittest.TestCase):
         kern.frage_neu(self.con, self.pid, "TL", "entwickler", "Am Gerät bestätigt?", [("A", "ja"), ("B", "nein")], "A", "weil",
                        geprueft="keine Treffer", aufgabe_id=mensch)
         startbar = self.aufgabe("Liste schneller machen")
+        gleich_schalter.passt_nicht(self.con, self.pid, "CC2", startbar)                # A3074: sonst teilt die AMW selbst zu (A2053)
         self.assertEqual(wartegrund.leerlauf(self.con, self.jetzt), ["Lead TL: Leerlauf: CC2 hat nichts zu tun"])
         (kurz, text), = self.weckrufe()
         self.assertIn(f"A{startbar} Liste schneller machen (M7)", text)

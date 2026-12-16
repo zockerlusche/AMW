@@ -10,7 +10,6 @@ import unittest
 from unittest import mock
 
 from amw import betrieb, db, kern, versionsnummer
-from tests import gleich_schalter
 from tests import test_dienst as td
 
 SHA = "a" * 40
@@ -31,7 +30,6 @@ class Basis(unittest.TestCase):
         kern.agent_neu(self.con, self.pid, "TL", rolle="lead")
         kern.agent_neu(self.con, self.pid, "PR")
         kern.agent_neu(self.con, self.pid, "CC1")
-        gleich_schalter.alt(self.con, self.pid, "buendel_ausliefern")       # A3084: Merge-OK des Leads – der alte Weg (vor A3021)
         self.aid = kern.aufgabe_neu(self.con, self.pid, "TL", "Etwas", "CC1")
 
     def pruefung(self, sha=SHA, ergebnis="gruen"):

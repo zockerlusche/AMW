@@ -26,6 +26,14 @@ def ausgeliefert(con, pid, titel="ausgeliefert", zeit=None):
     return version
 
 
+def passt_nicht(con, pid, kennung, aufgabe_id):
+    """A3074: Verteilen ist für alle an – damit die AMW ein startklares Paket nicht selbst zuteilt (etwa für die Leerlauf-Meldung an den
+    Lead), passt es fachlich nicht zum Agenten: Fachgebiet Grafik, Art konzept (verteilen.passt → „nein“)."""
+    with db.schreiben(con):
+        con.execute("UPDATE agent SET fachgebiet = 'Grafik' WHERE projekt_id = ? AND kennung = ?", (pid, kennung))
+        con.execute("UPDATE aufgabe SET art = 'konzept' WHERE id = ?", (aufgabe_id,))
+
+
 def sdk_python(con, pid, pfad="python"):
     """A3021: p_motor ist für alle sdk, fällt ohne sdk_python aber auf cli zurück – Tests, die den SDK-Weg als Projekt-Vorgabe brauchen,
     tragen ein sdk_python in die Test-DB ein (direkt, ohne Prüfung der Datei)."""

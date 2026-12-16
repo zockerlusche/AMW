@@ -6,7 +6,6 @@ import tempfile
 import unittest
 
 from amw import betrieb, db, kern, versionsnummer
-from tests import gleich_schalter
 
 
 class Nummer(unittest.TestCase):
@@ -17,7 +16,6 @@ class Nummer(unittest.TestCase):
         self.addCleanup(self.con.close)
         with db.schreiben(self.con):
             self.pid = db.einfuegen(self.con, "projekt", name="P", angelegt_utc=db.jetzt())
-        gleich_schalter.alt(self.con, self.pid, "buendel_ausliefern")       # A3084: Prüfbitten auf Stapel – der alte Weg (vor A3021)
         kern.agent_neu(self.con, self.pid, "TL", rolle="lead")
         for k in ("CC1", "CC2"):
             kern.agent_neu(self.con, self.pid, k)
@@ -121,27 +119,27 @@ class Nummer(unittest.TestCase):
         Stand halten die Nummer nicht fest. Ein Stand mit Inhalt, der im neuen fehlt, oder ein fremder Stand belegt weiter."""
         a1, a2 = (kern.aufgabe_neu(self.con, self.pid, "TL", t, "CC1") for t in ("Eins", "Zwei"))
         a3 = kern.aufgabe_neu(self.con, self.pid, "TL", "Drei", "CC2")
-        self.g("switch", "-q", "-c", "st14", "main")
+        self.g("switch", "-q", "-c", "buendel-st14", "main")
         i1 = self.commit({"a.txt": "Eins\n"}, "A1: eins")
         i2 = self.commit({"b.txt": "Zwei\n"}, "A2: zwei")
         alt = self.commit({"amw/__init__.py": '__version__ = "1.1.0"\n', "CHANGELOG.md": "## 1.1.0\n"}, f"1.1.0: Stapel – A{a1} + A{a2}")
         self.g("switch", "-q", "main")
         for a in (a1, a2):
-            betrieb.pruefung_ergebnis(self.con, self.pid, "TL", self.bitte("CC1", "st14", alt, a), "gruen", "ok")
+            betrieb.pruefung_ergebnis(self.con, self.pid, "TL", self.bitte("CC1", "buendel-st14", alt, a), "gruen", "ok")
         self.stand("1.0.1")
         self.g("tag", "v1.0.1")                                                                   # main geht weiter
-        self.g("switch", "-q", "-c", "st15", "main")
+        self.g("switch", "-q", "-c", "buendel-st15", "main")
         self.g("-c", "commit.gpgsign=false", "cherry-pick", i1, i2)
         neu = self.commit({"amw/__init__.py": '__version__ = "1.1.0"\n', "CHANGELOG.md": "## 1.1.0\n## 1.0.1\n"},
                           f"1.1.0: Stapel – A{a1} + A{a2} neu")
         self.g("switch", "-q", "main")
-        self.assertTrue(self.bitte("CC1", "st15", neu, a2))                                         # A1 auf st14: ersetzt
-        self.g("switch", "-q", "-c", "st15-halb", "main")                                          # nur A1 übernommen: A2s
+        self.assertTrue(self.bitte("CC1", "buendel-st15", neu, a2))                                         # A1 auf st14: ersetzt
+        self.g("switch", "-q", "-c", "buendel-st15-halb", "main")                                          # nur A1 übernommen: A2s
         self.g("-c", "commit.gpgsign=false", "cherry-pick", i1)                                     # alter Stand trägt mehr
         halb = self.commit({"amw/__init__.py": '__version__ = "1.1.0"\n'}, f"1.1.0: Stapel – A{a1} + A{a3}")
         self.g("switch", "-q", "main")
         with self.assertRaisesRegex(kern.AmwFehler, "schon vergeben"):
-            self.bitte("CC2", "st15-halb", halb, a3)
+            self.bitte("CC2", "buendel-st15-halb", halb, a3)
         with self.assertRaises(kern.AmwFehler) as e:                                                  # fremder Stand: belegt weiter
             self.bitte("CC2", "anders", self.stand("1.1.0", "anders"), a3)
         self.assertIn("Version 1.1.0 ist schon vergeben (A", str(e.exception))

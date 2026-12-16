@@ -75,7 +75,7 @@ def demo(con, pid, bis="grob2"):
     if bis == "fein":
         return t
     from amw import feinplanung, planautomatik, abschluss
-    gleich_schalter.alt(con, pid, "versionen")                              # A3084: bereit ohne Auslieferung je Paket (vor A3021)
+    gleich_schalter.ausgeliefert(con, pid, zeit="2099-01-01T00:00:00Z")   # A3074: Versionen Pflicht – Version eingetragen
     feinplanung.plan_starten(con, pid, kern.ENTWICKLER, m1)
     for aid in ids.values():
         with db.schreiben(con):                                              # Umsetzung im Zeitraffer: alle Pakete fertig

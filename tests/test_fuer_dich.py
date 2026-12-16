@@ -321,8 +321,6 @@ class PlanungWartet(Grund):
             self.con.execute("UPDATE spezifikation SET status = 'vorgelegt' WHERE bogen_id = ? AND teil = 'anforderungen'", (b,))
         e, = self.art("plan")
         self.assertEqual((e["id"], e["titel"], e["was"], e["ziel"]), ("M19-anforderungen", "Anmelden", "freigeben", {"sicht": "projektweg", "schritt": "fein", "nr": b}))   # A2863: Freigabe im Projektweg
-        gleich_schalter.setzen(self.con, self.pid, spec_frei="lead")     # A3084: der alte Weg (seit A3021 für alle entwickler)
-        self.assertEqual(self.alle(), [])
 
     def test_plan_und_seine_nachricht_einmal(self):
         mein, seiner = self.aufgabe("Umbau"), self.aufgabe("Anderes")
