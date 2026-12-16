@@ -259,6 +259,27 @@ class DauerFest(unittest.TestCase):
                              os.path.join(t, "AMW", "testdauer.json"))
         self.assertEqual(testlauf.DAUER_DATEI, testlauf.dauer_pfad())                    # dieser Testprozess: abgeschottet
 
+    def test_arbeiter_laedt_testlauf_vor_der_abschottung(self):
+        """A3087: der Arbeiter des parallelen Laufs (testlauf.START) lädt amw.testlauf mit der Umgebung des Laufs – AMW_TESTDAUER zeigt
+        auf die echte Datei – und erst danach die Testmodule mit tests.abschotten. Danach gilt auch dort die abgeschottete Datei:
+        DAUER_DATEI wie dauer_pfad(), AMW_TESTDAUER weg, dauern_schreiben() ohne Pfad schreibt nie in die echte Datei."""
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
+            echt = os.path.join(t, "daten", "testdauer.json")
+            env = {k: v for k, v in os.environ.items() if k not in ("AMW_TEST_LOKAL", "AMW_TESTDAUER")}
+            env.update(AMW_TESTDAUER=echt, AMW_DB=os.path.join(t, "daten", "amw.db"), LOCALAPPDATA=os.path.join(t, "lad"), PYTHONPATH=WURZEL)
+            skript = ("import json, os; from amw import testlauf; import tests.abschotten; "
+                      "testlauf.dauern_schreiben({'x': 1.0}); "
+                      "print(json.dumps([testlauf.DAUER_DATEI, testlauf.dauer_pfad(), os.environ.get('AMW_TESTDAUER')]))")
+            r = subprocess.run([sys.executable, "-X", "utf8", "-c", skript], cwd=WURZEL, env=env, capture_output=True, text=True,
+                               encoding="utf-8", errors="replace", timeout=120, stdin=subprocess.DEVNULL,
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            datei, pfad, variable = json.loads(r.stdout.strip().splitlines()[-1])
+            self.assertEqual(datei, pfad)                                                 # wie ein Test es prüft (oben)
+            self.assertNotEqual(os.path.normcase(datei), os.path.normcase(echt))
+            self.assertIsNone(variable)                                                   # Kindprozesse der Tests erben sie nicht
+            self.assertFalse(os.path.exists(echt))                                        # nichts in die echte Datei geschrieben
+
     def test_umgebung_von_kurztest_platz_und_laufdienst_traegt_den_festen_pfad(self):
         from amw import arbeiter, laufdienst, platz
         fest = os.path.join("F:" + os.sep, "fest", "testdauer.json")

@@ -14,17 +14,20 @@ from tests.rundgang import Rundgang
 from tests.test_projektweg_seite import demo
 
 SKRIPT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "amw", "workbench", "skript")
-# Handlungen des Menschen im Projektweg: Starten, Freigeben (Thema), Abnehmen (auch „trotzdem“) – das Plan-Ja der Änderung gibt es seit A2950 nicht mehr
-ENTSCHEIDUNG = re.compile(r"/api/meilenstein/(plan-starten|ms-starten)|pwThemaFreigeben|, frei, |abnehmen[,)]")
+# Handlungen des Menschen im Projektweg: Freigeben (Thema) und Abnehmen – A3087: seit A2935–A2942 in den Schritt-Dateien; „Passt so“ und
+# „Freigeben ohne Ja“ (mit Rückfrage) sind nach TH200 nicht hervorgehoben, Starten (Schritt 4) ist ein eigener Knopf „knopf haupt“
+ENTSCHEIDUNG = re.compile(r"th2_h_freigeben|/api/meilenstein/freigeben")
 
 
 class Waechter(unittest.TestCase):
     def test_projektweg_entscheidungen_immer_gefuellt(self):
         """Jeder pwKnopf mit einer Entscheidung bekommt haupt=true – nicht „nur auf der ersten Karte“ (haupt-Variable)."""
-        with open(glob.glob(os.path.join(SKRIPT, "08-wissen.js"))[0], encoding="utf-8") as f:
-            zeilen = [(n, z) for n, z in enumerate(f, 1) if "pwKnopf(" in z and ENTSCHEIDUNG.search(z)]
-        self.assertGreaterEqual(len(zeilen), 7, zeilen)
-        ohne = [f"08-wissen.js:{n}" for n, z in zeilen if not re.search(r",\s*true\)", z)]
+        zeilen = []
+        for datei in sorted(glob.glob(os.path.join(SKRIPT, "*.js"))):
+            with open(datei, encoding="utf-8") as f:
+                zeilen += [(os.path.basename(datei), n, z) for n, z in enumerate(f, 1) if "pwKnopf(" in z and ENTSCHEIDUNG.search(z)]
+        self.assertGreaterEqual(len(zeilen), 2, zeilen)                     # Thema freigeben, Abnehmen auf der Karte (im Seitenfenster: zwei Zeilen, true)
+        ohne = [f"{d}:{n}" for d, n, z in zeilen if not re.search(r",\s*true\)", z)]
         self.assertEqual(ohne, [])
 
     def test_antwort_optionen_tragen_die_klasse(self):
@@ -61,7 +64,7 @@ class Seite(Rundgang):
         self.oeffnen("projektweg", "document.querySelector('.pjw-schritt')")
         self.thema(t)
         self.tab.js("zustand.pwSicht = 4; zustand.pwOffen = true; zeige('projektweg', true)")
-        self.warten("document.querySelector('.pjw-pruefung')")
+        self.warten("document.querySelector('.pjw-ansicht .sa-karte')")   # A3087: Schritt 5 seit A2942
 
     def test_optionen_und_abnehmen_gefuellt(self):
         self.fuer_dich("pc", "hell")
@@ -85,7 +88,7 @@ class Seite(Rundgang):
                 fehler += self.pruefen("entscheidung-fuerdich", g, t)
                 self.abschluss(g, t)
                 self.tab.js("document.querySelector('.pjw-ansicht').scrollIntoView({ block: 'start' }); true")
-                self.stabil("!document.getElementById('ladeanzeige') && document.querySelector('.pjw-pruefung')")
+                self.stabil("!document.getElementById('ladeanzeige') && document.querySelector('.pjw-ansicht .sa-karte')")
                 fehler += self.pruefen("entscheidung-abschluss", g, t)
         self.assertEqual(fehler, [])
 

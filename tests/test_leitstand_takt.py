@@ -408,7 +408,8 @@ class Seite(Rundgang):
         knoepfe = self.tab.js(f"uebersichtKarten({json.dumps(d)}).querySelectorAll('button.ue-knopf').length")
         self.assertEqual(knoepfe, 0)                                                    # keine Freigabe-Knöpfe auf der Seite
         self.tab.js(f"zustand.start = {{ ...zustand.start, ...{json.dumps({k: d[k] for k in ('zur_abnahme', 'aufgaben_zur_abnahme')})} }}; true")
-        self.assertEqual(self.tab.js("pwAbschluss({ abschluss: [], laufende: [] }).filter(x => x.matches?.('.ab-zeile')).length"), 0)   # A2679: kein zweiter Knopf – das Abschluss-Ja gilt
+        leer = "{ abschluss: [], laufende: [], abnahme_schritt: { karten: [], archiv: [], n: 0, fenster: {} } }"   # A3087: Form seit A2942
+        self.assertEqual(self.tab.js(f"pwAbschluss({leer}).filter(x => x.matches?.('.ab-zeile')).length"), 0)   # A2679: kein zweiter Knopf – das Abschluss-Ja gilt
 
 
 if __name__ == "__main__":
