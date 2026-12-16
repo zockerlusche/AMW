@@ -19,7 +19,6 @@ class Grund(b3010.Grund):
 
     def setUp(self):
         super().setUp()
-        self.an()
         self.vor = kern.aufgabe_neu(self.con, self.pid, "TL", "Vorher", "CC1", auftrag="noch nicht fertig")
 
     def einstellen(self, **werte):
