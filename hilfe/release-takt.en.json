@@ -1,31 +1,11 @@
 {
- "titel": "Release rhythm and review levels",
- "kurz": "AMW can handle two things for you: how strictly a change is reviewed (review level) and when it reports that something can be released (release rhythm). Both stay off until the lead switches them on.",
+ "titel": "Review level and releasing",
+ "kurz": "Every review request names its review level – high, medium or low, based on the changed files. The level is a hint for the reviewer; releasing happens by itself with AMW's next bundle.",
  "brauchst": [],
  "schritte": [
   {
-   "titel": "Switch on review levels",
-   "text": "Settings › Project › Review levels to “on”. From then on every review request starts with its level and the files that decide it.",
-   "bilder": []
-  },
-  {
-   "titel": "Who reviews",
-   "text": "High – everything with permission or security checks: database, sign-in, command line, online actions, service, file exchange, queue, release, PHP of the online page – is reviewed by the lead. Medium – interface, help and other code – by an agent other than the builder. Low – docs and tests only – needs no review request.",
-   "bilder": []
-  },
-  {
-   "titel": "Release low-level changes",
-   "text": "With the lead's merge approval and a green full run on exactly this commit: `amw release ausliefern --zweig <branch> --aufgabe <nr>`.",
-   "bilder": []
-  },
-  {
    "titel": "Raise the level",
    "text": "The builder can raise a review request: `amw pruefung bitte … --stufe hoch`. Lowering is not possible. If the version commit changes more than CHANGELOG, the version file and `web/inc/VERSION`, the review request already says so, and a full run only starts there with `--trotzdem \"reason\"`.",
-   "bilder": []
-  },
-  {
-   "titel": "Pick a release rhythm",
-   "text": "Settings › Project › Release rhythm: immediately, daily at a time, or per milestone. When something is ready – green review, merge approval, full run on exactly this commit – whoever handles merges (otherwise the lead) gets one message. AMW never releases by itself.",
    "bilder": []
   },
   {
@@ -35,19 +15,11 @@
   },
   {
    "titel": "Live locally, published on acceptance",
-   "text": "`amw release ausliefern` updates AMW on the PC (and AMW online), but pushes nothing and creates no GitHub release. When a milestone is done, it appears under “For you” with “Accept”. When you accept it (on the PC or `amw bogen abnehmen <no>`), AMW publishes all versions since the last publication once – with one GitHub release. As before on every delivery: setting `veroeffentlichen=sofort`.",
+   "text": "`amw release ausliefern` updates AMW on the PC (and AMW online), but pushes nothing and creates no GitHub release. When a milestone is done, it appears under “For you” with “Accept”. When you accept it (on the PC or `amw bogen abnehmen <no>`), AMW publishes all versions since the last publication once – with one GitHub release.",
    "bilder": []
   }
  ],
  "werte": [
-  [
-   "Review levels",
-   "on or off (default off)"
-  ],
-  [
-   "Release rhythm",
-   "off, immediately, daily at HH:MM, per milestone"
-  ],
   [
    "Own patterns",
    "Command line: `amw projekt einstellen 'pruef_muster={\"hoch\": [\"src/db/*\"], \"mittel\": [\"ui/*\"], \"niedrig\": [\"docs/*\", \"tests/*\"]}'`"
@@ -75,16 +47,8 @@
    "Another task already carries this number (open or green review not yet released), it is not above main, or the tag exists. The message names the next free number; change it in the commit and submit again. A branch without its own version (the same as where it branched off main) is not checked – only the stack gets the number."
   ],
   [
-   "“Prüfstufe hoch – prüfen muss …”",
-   "The review request went to an agent, the level requires the lead. Ask the lead instead."
-  ],
-  [
    "“Prüfstufe unbekannt”",
    "AMW could not read the changed files: the project folder is missing or the commit is unknown there. It then counts as high."
-  ],
-  [
-   "No message with “per milestone”",
-   "It only reports once every open task of the milestone is ready."
   ]
  ],
  "danach": [],
