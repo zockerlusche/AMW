@@ -178,6 +178,37 @@ class Nachladen(Grund):
         with self.assertRaises(ValueError):
             skill_nachladen.merken(self.con, self.pid, "CC1", "", "Grund")
 
+    def befehl(self, *args):
+        import contextlib
+        import io
+        from amw import cli
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            rc = cli.main(["--projekt", "Shop", "skill", "nachgeladen", *args])
+        return rc, out.getvalue(), err.getvalue()
+
+    def test_befehl_legt_eintrag_an(self):
+        aid = kern.aufgabe_neu(self.con, self.pid, "TL", "Knopf")
+        rc, _, err = self.befehl("css-raster", "--grund", "Der Knopf braucht das Raster.", "--aufgabe", str(aid), "--von", "CC1")
+        self.assertEqual(rc, 0, err)
+        h = skill_nachladen.hinweise(self.con, self.pid)
+        self.assertEqual(len(h), 1)
+        self.assertEqual((h[0]["agent"], h[0]["skill"], h[0]["hinweis"], h[0]["aufgabe_id"]),
+                         ("CC1", "css-raster", "Der Knopf braucht das Raster.", aid))
+
+    def test_befehl_ohne_aufgabe(self):
+        rc, _, err = self.befehl("css-raster", "--grund", "Raster gebraucht.", "--von", "CC1")
+        self.assertEqual(rc, 0, err)
+        self.assertIsNone(skill_nachladen.hinweise(self.con, self.pid)[0]["aufgabe_id"])
+
+    def test_befehl_ohne_grund_abgewiesen(self):
+        rc, _, err = self.befehl("css-raster", "--von", "CC1")
+        self.assertEqual(rc, 1)
+        self.assertIn("FEHLER", err)
+        rc, _, _ = self.befehl("css-raster", "--grund", "  ", "--von", "CC1")
+        self.assertEqual(rc, 1)
+        self.assertEqual(skill_nachladen.hinweise(self.con, self.pid), [])
+
 
 class Migration(Grund):
     """P1933: die Tabelle skill_nachladen geht den EINEN Schema-Weg der AMW (TH156 Regel 13, wie A2866/A2867): amw/schema.sql für neue

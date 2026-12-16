@@ -3806,6 +3806,25 @@ def cmd_richtlinie(a, con):
     print(f"{kennung}: Fassung {n}")
 
 
+def cmd_skill(a, con):
+    """A3093 (TH195 Kern 4): ein Agent meldet, dass er zusätzlich einen Skill nachgeladen hat – die AMW merkt sich den Hinweis
+    (skill_nachladen.merken). Absender = der eigene Agent."""
+    from . import skill_nachladen
+    pid = _projekt(con, a)
+    skill, grund = (a.skill or "").strip(), (a.grund or "").strip()
+    if not skill or not grund:
+        raise kern.AmwFehler("amw skill nachgeladen <Skill> --grund „warum der weitere Skill nötig war“ [--aufgabe A<nr>]")
+    aid = a.aufgabe
+    if aid is not None and not isinstance(aid, int):
+        raise kern.AmwFehler("--aufgabe: eine Aufgabe, z. B. A12")
+    aufgabe_id = aid
+    try:
+        n = skill_nachladen.merken(con, pid, _von(a), skill, grund, aufgabe_id=aufgabe_id)
+    except ValueError as e:
+        raise kern.AmwFehler(str(e)) from None
+    print(f"Nachladen von {skill} gemerkt (Eintrag {n})")
+
+
 def cmd_regelwerk(a, con):
     """Grund-Regelwerk für Bestandsprojekte: abgleich (nur lesen; --ablegen: als Dokument an den Lead) | uebernehmen Gx."""
     from . import dokumente, regelwerk
@@ -5294,6 +5313,14 @@ def parser():
     x.add_argument("--text", help="der neue Wortlaut")
     x.add_argument("--grund", help="warum (Beschluss, Paket)")
     x.set_defaults(f=cmd_richtlinie)
+
+    x = s.add_parser("skill", help="Nachladen eines weiteren Skills melden (A3093): nachgeladen <Skill> --grund … [--aufgabe A<nr>] –"
+                                    " die AMW merkt sich den Hinweis; Absender ist der eigene Agent")
+    x.add_argument("aktion", choices=["nachgeladen"])
+    x.add_argument("skill", help="der zusätzlich nachgeladene Skill")
+    x.add_argument("--grund", help="warum der weitere Skill nötig war (Pflicht)")
+    x.add_argument("--aufgabe", type=nummern.typ, help="zu welcher Aufgabe")
+    x.set_defaults(f=cmd_skill)
 
     x = s.add_parser("befehle", help="Befehlsreferenz als Markdown (für doc/befehle.md)")
     x.set_defaults(f=_befehle_ausgeben, ohne_db=True)
