@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 
 from . import anfragezeit
 
-SCHEMA_VERSION = 47        # Änderungen: amw/migration_<n>.sql, laufen beim ersten Schreib-Zugriff
+SCHEMA_VERSION = 48        # Änderungen: amw/migration_<n>.sql, laufen beim ersten Schreib-Zugriff
 HIER = os.path.dirname(os.path.abspath(__file__))
 STANDARD_DB = os.path.join(os.path.dirname(HIER), "daten", "amw.db")
 CODE = os.path.dirname(HIER)                       # Ordner dieses Codes (Live-Ordner, Entwicklungsbaum, Prüfbaum, Platz)
@@ -199,6 +199,32 @@ def verbinde(pfad=None, nur_lesen=False):
     return con
 
 
+def _amw_ordner(pfad):
+    """A3076: 1, wenn pfad der Ordner dieser AMW ist (Schreibweise egal) – nur für Migrationen, die einmalig Werte als Projektwerte
+    übernehmen; der laufende Code verzweigt nie nach dem Ordner."""
+    if not pfad:
+        return 0
+    return int(os.path.normcase(os.path.abspath(str(pfad))) == os.path.normcase(os.path.abspath(os.path.dirname(HIER))))
+
+
+def _sdk_python_auf_den_pc(con):
+    """A3076 (Lead P2241): sdk_python ist ein Wert dieses PCs. Steht dort noch keiner, übernimmt die Migration einmal den ersten gesetzten
+    Projektwert (nach id – nicht nach Name oder Ordner) in die PC-Datei; der Projektwert bleibt und geht weiter vor."""
+    from . import einstellungen
+    if einstellungen.wert("sdk_python"):
+        return
+    for r in con.execute("SELECT json_extract(einstellungen, '$.sdk_python') FROM projekt WHERE json_valid(einstellungen)"
+                         " AND coalesce(json_extract(einstellungen, '$.sdk_python'), '') != '' ORDER BY id"):
+        try:
+            einstellungen.speichern({"sdk_python": r[0]})
+            return
+        except ValueError:                         # Datei gibt es nicht mehr – der nächste
+            continue
+
+
+NACH_MIGRATION = {48: _sdk_python_auf_den_pc}       # A3076: Schritte in Python nach der SQL-Datei derselben Stufe
+
+
 def migrieren(con):
     """Bringt eine ältere Datenbank auf SCHEMA_VERSION (je Stufe eine Datei migration_<n>.sql, in einer Transaktion). A2846: vorher eine
     Sicherung neben der Datenbank (db.sichern, überschreibt nie) – nur, wenn wirklich eine Stufe ansteht."""
@@ -216,6 +242,7 @@ def migrieren(con):
             if datei:                              # unter der Sperre: zwei Starts zugleich sichern nur einmal (WAL: lesen geht)
                 sichern(pfad=datei)
         vorher = {tuple(r) for r in con.execute("PRAGMA foreign_key_check")}   # Altlasten (z. B. Import) zählen nicht
+        con.create_function("amw_ordner", 1, _amw_ordner, deterministic=True)   # A3076: migration_48 (Projekt im AMW-Ordner)
         for n in range(v + 1, SCHEMA_VERSION + 1):
             with open(os.path.join(HIER, f"migration_{n}.sql"), encoding="utf-8") as f:
                 stueck = ""
@@ -224,6 +251,8 @@ def migrieren(con):
                     if sqlite3.complete_statement(stueck):
                         con.execute(stueck)
                         stueck = ""
+            if n in NACH_MIGRATION:
+                NACH_MIGRATION[n](con)
             con.execute(f"PRAGMA user_version = {n}")
         kaputt = sorted({tuple(r) for r in con.execute("PRAGMA foreign_key_check")} - vorher)
         if kaputt:

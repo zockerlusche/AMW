@@ -12,7 +12,7 @@ import unittest
 from unittest import mock
 
 from amw import auslieferung, betrieb, db, kern, wissen
-from tests import gleich_schalter
+from tests import amw_werte, gleich_schalter
 
 GIT = shutil.which("git")
 
@@ -369,6 +369,7 @@ class Kette(unittest.TestCase):
         """A1961 (#30422, 1.161.0): ohne --gesamtlauf nahm die Kette L3033 (3× ein Test) als Gesamtlauf. Ein Teil-Lauf zählt nie –
         auch nicht mit „Gesamtlauf“ in der Beschreibung; mit --gesamtlauf wird er abgewiesen; die ganze Suite zählt."""
         self.gruen()
+        amw_werte.setzen(self.con, self.pid)                    # A3076: der Gesamtlauf-Befehl der AMW ist ein Projektwert
         teil = self.teillauf("cd /d x && python -X utf8 -m unittest tests.test_kopf_handy")
         self.teillauf("python -X utf8 -m unittest " + "discover -s tests -k kopf", beschreibung="Gesamtlauf (nur kopf)")
         self.ohne_aenderung("Gesamtlauf")                                                       # kein Beleg gefunden
@@ -386,11 +387,12 @@ class Kette(unittest.TestCase):
         """A1966: python -X utf8 -m amw.testlauf ist dieselbe ganze Suite – ein Arbeiter-Aufruf mit Argumenten nie."""
         from amw import freigabereif
         self.gruen()
+        amw_werte.setzen(self.con, self.pid)                    # A3076: der Gesamtlauf-Befehl der AMW ist ein Projektwert
         arbeiter = self.teillauf("python -X utf8 -m amw.testlauf --arbeiter m.json b.json", beschreibung="Gesamtlauf Teil")
         self.ohne_aenderung("Gesamtlauf")
         ganz = self.teillauf("cd /d x && set AMW_AGENT= && python -X utf8 -m amw.testlauf", beschreibung="Lauf ohne das Wort")
         zeile = lambda lid: self.con.execute("SELECT * FROM lauf WHERE id = ?", (lid,)).fetchone()   # noqa: E731
-        self.assertEqual([freigabereif.ist_gesamtlauf(self.con, self.pid, zeile(x), amw=True) for x in (arbeiter, ganz)], [False, True])
+        self.assertEqual([freigabereif.ist_gesamtlauf(self.con, self.pid, zeile(x)) for x in (arbeiter, ganz)], [False, True])
         zeilen = []
         auslieferung.Kette(self.con, self.pid, "CC1", self.repo, extern=self.extern, start_version=lambda: "1.1.0",
                            ausgabe=zeilen.append).ausliefern(NEU)

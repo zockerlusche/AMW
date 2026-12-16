@@ -464,13 +464,13 @@ class Kette:
             elif betrieb.stand_text(("", sha, True)) not in (lauf["ergebnis"] or ""):
                 fehlt.append(f"Gesamtlauf: L{gesamtlauf} hat nicht genau {sha[:8]} sauber geprüft (Ergebnis: {(lauf['ergebnis'] or '')[:80]})")
                 lauf = None
-            elif not freigabereif.ist_gesamtlauf(self.con, self.pid, lauf, self.amw):   # A1961: nur die ganze Suite
+            elif not freigabereif.ist_gesamtlauf(self.con, self.pid, lauf):   # A1961: nur die ganze Suite
                 fehlt.append(f"Gesamtlauf: L{gesamtlauf} ist kein Gesamtlauf – sein Befehl prüft nicht die ganze Suite"
-                             f" ({freigabereif._gesamtlauf_befehl(self.con, self.pid, self.amw) or 'gesamtlauf_befehl'})")
+                             f" ({freigabereif._gesamtlauf_befehl(self.con, self.pid) or 'gesamtlauf_befehl'})")
                 lauf = None
         kurz = None
         if not gesamtlauf:                              # ein grüner Gesamtlauf geht vor; ohne ihn nur die Ausnahme des Leads
-            lauf = freigabereif.gruener_gesamtlauf(self.con, self.pid, sha, self.amw)   # A1961: ein Teil-Lauf zählt nie
+            lauf = freigabereif.gruener_gesamtlauf(self.con, self.pid, sha)   # A1961: ein Teil-Lauf zählt nie
             if not lauf and not ausnahme:               # A2467 (B3010): oder die grünen Kurztests der Pakete – nur mit der Bündel-Marke
                 from . import buendel_auslieferung
                 kurz = buendel_auslieferung.kurztest_beleg(self.con, self.pid, zweig, sha)

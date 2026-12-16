@@ -1536,18 +1536,17 @@ def bilder_verkleinern(ordner, arbeit, grenze=200):
 
 
 def _sdk_python(con, pid):
-    from . import kern
-    for r in (con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (pid,)).fetchone(),   # A2406 (B6): das gewählte
-              con.execute("SELECT einstellungen FROM projekt WHERE name = 'AMW'").fetchone()):    # Projekt, sonst die AMW
-        py = json.loads((r[0] if r else None) or "{}").get("sdk_python")
-        if py and os.path.isfile(py):
-            return py
+    """A2406 (B6): das Python der SDK-venv für das gewählte Projekt. A3076 (Lead P2241): arbeiter.sdk_python – Projektwert, sonst der Wert
+    dieses PCs; kein Rückgriff auf ein anderes Projekt nach Namen."""
+    from . import arbeiter, kern
+    py = arbeiter.sdk_python(con, pid)
+    if py and os.path.isfile(py):
+        return py
     raise kern.AmwFehler(PYTHON_FEHLT)
 
 
-PYTHON_FEHLT = ("Der Agent startet nicht: In der AMW ist kein Python mit dem Claude-SDK eingetragen. Lösung: den Lead bitten, es "
-                "einzutragen (amw projekt einstellen sdk_python=<Pfad zu python.exe der SDK-venv> --projekt AMW --von Entwickler), dann "
-                "nochmal senden – oder die Felder selbst ausfüllen.")
+PYTHON_FEHLT = ("Der Agent startet nicht: Auf diesem PC ist kein Python mit dem Claude-SDK eingetragen. Lösung: es eintragen "
+                "(amw pc einstellen sdk_python=<Pfad zu python.exe der SDK-venv>), dann nochmal senden – oder die Felder selbst ausfüllen.")
 STARTER = "import sys; sys.path.insert(0, sys.argv[1]); from amw import onboarding_agent as o; sys.exit(o.main(sys.argv[2:]))"
 
 

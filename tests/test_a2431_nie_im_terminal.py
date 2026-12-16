@@ -16,6 +16,7 @@ import unittest
 from unittest import mock
 
 from amw import aktionen, arbeitspaket, buendel, db, einrichtung, kern, planung, steuerung
+from tests import amw_werte
 from amw import onboarding_agent as oa
 from tests.test_bestand_uebernehmen import Fall, git
 
@@ -271,10 +272,11 @@ class FuerDich(Fall):
         kern.frage_antworten(self.con, self.b, self.fragen()[0]["id"], "option", "A", "cli", von="TL")
         self.assertNotIn("gesamtlauf_befehl", einstellungen(self.con, self.b))              # ausführbarer Befehl: nur der Mensch
 
-    def test_die_amw_selbst_fragt_nie(self):
+    def test_die_amw_mit_ihren_projektwerten_fragt_nie(self):
+        amw_werte.setzen(self.con, self.b)                                                  # A3076: Projektwerte statt Vorgaben
         with mock.patch.object(einrichtung, "WURZEL", self.projekt):
             self.paket()
-            self.assertEqual(buendel.auslieferung_fehlt(self.con, self.b), [])               # Vorgaben der AMW
+            self.assertEqual(buendel.auslieferung_fehlt(self.con, self.b), [])
 
 
 if __name__ == "__main__":

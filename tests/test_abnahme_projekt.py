@@ -11,6 +11,7 @@ import unittest
 from unittest import mock
 
 from amw import abnahme, cli, db, einrichtung, kern, pruefung_c, testlauf
+from tests import amw_werte
 
 
 class Einstellungen(unittest.TestCase):
@@ -35,6 +36,7 @@ class Einstellungen(unittest.TestCase):
         for f in ("amw-cli.py", os.path.join("amw", "pruefung_c.py")):
             open(os.path.join(o, f), "w").close()
         kern.projekt_ordner_setzen(self.con, self.amw, o)
+        amw_werte.setzen(self.con, self.amw)                                    # A3076: Projekt AMW = seine Projektwerte
         w = mock.patch.object(einrichtung, "WURZEL", o)                         # Projekt AMW = Projektordner ist der AMW-Ordner
         w.start()
         self.addCleanup(w.stop)

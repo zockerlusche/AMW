@@ -855,9 +855,10 @@ def einzige_instanz():
 
 
 def dienst_projekt(con):
-    """Wohin PC-weite Meldungen des Dienstes gehen: ins Projekt „AMW“, sonst ins erste Projekt (TL 14.11.: nie in ein
-    fremdes Projekt, wenn es AMW gibt)."""
-    p = con.execute("SELECT id FROM projekt WHERE name = 'AMW' COLLATE NOCASE").fetchone() or         con.execute("SELECT id FROM projekt ORDER BY id LIMIT 1").fetchone()
+    """Wohin PC-weite Meldungen des Dienstes gehen: ins Projekt mit dem Projektwert dienst_meldungen = an, sonst ins erste Projekt.
+    A3076 (Lead F5757 A): ein Projektwert statt des Namens „AMW“ – migration_48 setzt ihn für das Projekt im AMW-Ordner."""
+    p = con.execute("SELECT id FROM projekt WHERE json_valid(einstellungen) AND json_extract(einstellungen, '$.dienst_meldungen') = 'an'"
+                    " ORDER BY id LIMIT 1").fetchone() or con.execute("SELECT id FROM projekt ORDER BY id LIMIT 1").fetchone()
     return p["id"] if p else None
 
 

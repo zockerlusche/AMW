@@ -11,6 +11,7 @@ from contextlib import redirect_stdout
 from unittest import mock
 
 from amw import betrieb, buendel_auslieferung, cli, db, einrichtung, kern, testlauf
+from tests import amw_werte
 from tests.test_projekte import ZweiProjekte
 
 OHNE = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -32,6 +33,7 @@ class Grund(ZweiProjekte):
         g(self.repo, "checkout", "-q", "-b", "a1")
         kern.projekt_ordner_setzen(self.con, self.a, self.repo)
         self.aid = kern.aufgabe_neu(self.con, self.a, "TL", "Etwas", "Shop1", "Interaktiv, Grund: Test")
+        amw_werte.setzen(self.con, self.a)                                      # A3076: Projekt AMW = seine Projektwerte
         p = mock.patch.object(einrichtung, "WURZEL", self.repo)                # Projekt AMW = Projektordner ist der AMW-Ordner
         p.start()
         self.addCleanup(p.stop)

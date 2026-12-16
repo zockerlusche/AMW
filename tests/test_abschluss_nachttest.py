@@ -19,7 +19,7 @@ class NachtVolltest(test_a2082_abschlusslage.Grund):
         self.gestartet = []
         for ziel, name, wert in ((abschluss, "STARTER", lambda pid, bid, eid: self.gestartet.append(eid) or 4711),
                                  (nachtlauf, "an", lambda con, pid: True),
-                                 (freigabereif, "_gesamtlauf_befehl", lambda con, pid, amw: "python -X utf8 -m amw.testlauf"),
+                                 (freigabereif, "_gesamtlauf_befehl", lambda con, pid: "python -X utf8 -m amw.testlauf"),
                                  (abschluss.kern, "projekt_ordner", lambda con, pid: self.ordner_name()),
                                  (abschluss, "_vorhandener", lambda *a: None)):       # kein Lauf auf genau dem ausgelieferten Stand
             p = mock.patch.object(ziel, name, wert)

@@ -277,13 +277,12 @@ def _norm(p):
 def gesamtlauf(con, l):
     """Der eingestellte Gesamtlauf-Befehl des Projekts, wenn dieser Lauf ihn gerechnet hat – sonst None. Verlangt einen
     gespeicherten Befehl; die Beschreibung allein reicht nicht."""
-    from . import einrichtung, freigabereif
+    from . import freigabereif
     if not _befehl(l):
         return None
     pid = l["projekt_id"]
-    amw = bool(_norm(kern.projekt_ordner(con, pid))) and _norm(kern.projekt_ordner(con, pid)) == _norm(einrichtung.WURZEL)
-    b = freigabereif._gesamtlauf_befehl(con, pid, amw)
-    return b if b and freigabereif.ist_gesamtlauf(con, pid, l, amw) else None
+    b = freigabereif._gesamtlauf_befehl(con, pid)
+    return b if b and freigabereif.ist_gesamtlauf(con, pid, l) else None
 
 
 def ersatz(con, l, pfad):

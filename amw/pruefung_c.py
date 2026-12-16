@@ -52,18 +52,17 @@ OHNE_KURZTEST = "Kurztest: für dieses Projekt keiner eingestellt (amw projekt e
 
 def kurztest_vorgabe(con, pid):
     """A3019 (B3091): der Kurztest-Befehl eines Projekts – für jedes Projekt dieselbe Reihenfolge: Einstellung kurztest_befehl, sonst
-    gesamtlauf_befehl (das Projekt AMW hat ihn aus buendel.vorgaben_amw). Ein voller amw.testlauf wird der Kurztest der Änderung
+    gesamtlauf_befehl (A3076: nur Projektwerte, auch für die AMW). Ein voller amw.testlauf wird der Kurztest der Änderung
     (testlauf.KURZ_BEFEHL – --basis/--dateien setzt der Aufrufer). Ohne beides: None. Prüfbefehl-Vorgabe, amw test kurz, automatischer
     Kurztest der Prüfbitte und Rückschritt-Test der Prüfung C nehmen ihn alle von hier."""
     import json
-    from . import buendel, testlauf
+    from . import testlauf
     r = con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (pid,)).fetchone()
     try:
         e = json.loads((r[0] if r else None) or "{}")
     except ValueError:
         e = {}
-    befehl = (str(e.get("kurztest_befehl") or "").strip() or str(e.get("gesamtlauf_befehl") or "").strip()
-              or (buendel.vorgaben_amw()["gesamtlauf_befehl"] if buendel.ist_amw(con, pid) else ""))
+    befehl = str(e.get("kurztest_befehl") or "").strip() or str(e.get("gesamtlauf_befehl") or "").strip()
     if VOLLER_TESTLAUF.search(befehl) and "--kurz" not in befehl:
         return testlauf.KURZ_BEFEHL
     return befehl or None

@@ -198,7 +198,7 @@ class MeilensteinGesamttestNachts(test_a2082_abschlusslage.Grund):
         self.abschluss, self.gestartet = abschluss, []
         for ziel, name, wert in ((abschluss, "STARTER", lambda pid, bid, eid: self.gestartet.append(eid) or 4711),
                                  (nachtlauf, "an", lambda con, pid: True),
-                                 (freigabereif, "_gesamtlauf_befehl", lambda con, pid, amw: "python -X utf8 -m amw.testlauf"),
+                                 (freigabereif, "_gesamtlauf_befehl", lambda con, pid: "python -X utf8 -m amw.testlauf"),
                                  (abschluss.kern, "projekt_ordner", lambda con, pid: "F:/projekt")):
             p = mock.patch.object(ziel, name, wert)
             p.start()

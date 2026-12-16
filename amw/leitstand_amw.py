@@ -422,15 +422,18 @@ def team(con, pid, bezug, live_seit=None):
             worauf.setdefault(r[0], []).append(r[1])                         # A2385 (P1209 e): worauf ein Paket wartet
     pakete = {}                                                                  # A2385 (P1214): auch „A2376 · …“ aus der Tätigkeit – in derselben Abfrage
     #                                                                              A2533: aber nie ein fertiges – dann zählt die Notiz nicht
-    # A3021: Vorgabe des Projekts wie arbeiter.motor – sdk (gleich für alle), ohne sdk_python cli; in derselben Abfrage (Obergrenze A2006)
+    # A3021: Vorgabe des Projekts wie arbeiter.motor – sdk (gleich für alle), ohne sdk_python cli; in derselben Abfrage (Obergrenze A2006).
+    # A3076: sdk_python wie arbeiter.sdk_python – Projektwert, sonst der Wert dieses PCs (als Parameter, keine Abfrage mehr)
+    from . import einstellungen
+    pc_python = einstellungen.wert("sdk_python") or ""
     for r in con.execute("SELECT a.id, a.titel, a.hinweis, a.status, coalesce(k.motor, (SELECT CASE WHEN json_valid(p.einstellungen)"
                          " AND coalesce(json_extract(p.einstellungen, '$.p_motor'), 'sdk') = 'sdk'"
-                         " AND coalesce(json_extract(p.einstellungen, '$.sdk_python'), '') != '' THEN 'sdk' ELSE 'cli' END"
+                         " AND (coalesce(json_extract(p.einstellungen, '$.sdk_python'), '') != '' OR ? != '') THEN 'sdk' ELSE 'cli' END"
                          " FROM projekt p WHERE p.id = a.projekt_id)) AS motor, k.art AS paket_art FROM aufgabe a LEFT JOIN paket k ON k.aufgabe_id = a.id WHERE a.projekt_id = ? AND (a.status IN ('laeuft', 'wartet')"
                          " OR a.status != 'fertig' AND a.id IN (SELECT CAST(substr(s.taetigkeit, 2) AS INTEGER) FROM agent g JOIN sitzung s ON s.agent_id = g.id"
                          " AND s.zustand = 'aktiv' WHERE g.projekt_id = ? AND s.taetigkeit GLOB 'A[0-9]*')"
                          " OR a.id IN (SELECT aufgabe_id FROM plan_ereignis WHERE projekt_id = ? AND art = 'auto_fertig' AND zeit_utc >= ?))",
-                         (pid, pid, pid, live_seit or "9")).fetchall():                # A2707 Punkt 2: live ✓ bis zum nächsten Takt mit Tat
+                         (pc_python, pid, pid, pid, live_seit or "9")).fetchall():                # A2707 Punkt 2: live ✓ bis zum nächsten Takt mit Tat
         pakete[f"A{r['id']}"] = {"bezug": bezug(r["id"]), "satz": (r["hinweis"] or "").strip() or r["titel"], "titel": r["titel"], "status": r["status"], "buendel": r["id"] in buendel,
                                  "worauf": worauf.get(r["id"], []), "motor": r["motor"], "p": r["paket_art"] == "p"}
     zustaende = _zustaende(con, pid, {int(k[1:]): v["status"] for k, v in pakete.items()})

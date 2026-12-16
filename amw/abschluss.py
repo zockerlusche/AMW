@@ -306,13 +306,12 @@ def wartet_auf_nacht(con, pid, bid=None):
     """A2468 (B3010, Umbau Punkt 14): der automatische Gesamttest startet nicht selbst – hat das Projekt einen Nachtlauf (nachtlauf.an)
     und einen Gesamtlauf-Befehl, aber noch keinen grünen Gesamtlauf auf genau dem ausgelieferten Stand, wartet der Meilenstein auf
     den nächsten grünen Nacht-Volltest (dann findet _vorhandener ihn). Ohne Nachtlauf oder Befehl: False (wie bisher selbst rechnen)."""
-    from . import einrichtung, freigabereif, nachtlauf
+    from . import freigabereif, nachtlauf
     ordner = kern.projekt_ordner(con, pid)
     if not ordner or not nachtlauf.an(con, pid):
         return False
-    amw = os.path.normcase(os.path.abspath(ordner)) == os.path.normcase(os.path.abspath(einrichtung.WURZEL))
-    befehl = freigabereif._gesamtlauf_befehl(con, pid, amw)
-    return bool(befehl) and not _vorhandener(con, pid, ordner, befehl, amw) and not (bid and nacht_gruen(con, pid, bid))
+    befehl = freigabereif._gesamtlauf_befehl(con, pid)
+    return bool(befehl) and not _vorhandener(con, pid, ordner, befehl) and not (bid and nacht_gruen(con, pid, bid))
 
 
 def vor_bereit(con, pid, b, stand, erneut=False):
@@ -369,12 +368,12 @@ def _ausgeliefert(ordner):
     return st[1] if st else None
 
 
-def _vorhandener(con, pid, ordner, befehl, amw):
+def _vorhandener(con, pid, ordner, befehl):
     """A2093: ein abgeschlossener grüner Gesamtlauf mit „Stand <sha> sauber“ auf genau dem ausgelieferten Stand (freigabereif) –
     als Ergebnis, ohne zu rechnen. Keine anderen Stände, keine unsauberen Bäume, keine roten Läufe."""
     from . import freigabereif
     sha = _ausgeliefert(ordner)
-    l = freigabereif.gruener_gesamtlauf(con, pid, sha, amw) if sha else None
+    l = freigabereif.gruener_gesamtlauf(con, pid, sha) if sha else None
     if not l:
         return None
     return {"lauf": l["id"], "rc": 0, "befehl": befehl, "uebernommen": True, "stand": sha,
@@ -395,10 +394,9 @@ def gesamttest(con, pid, b):
     nach. Änderte sich der Stand während des Laufs, zählt er nicht: "geaendert" ist True. Ohne Rückgabewert (abgebrochen, Frist):
     "ohne" sagt warum. Lief er nicht sauber auf dem ausgelieferten Stand: "anderer_stand" (ein Vorbehalt)."""
     import time
-    from . import belegung, betrieb, einrichtung, freigabereif, laufdienst
+    from . import belegung, betrieb, freigabereif, laufdienst
     ordner = kern.projekt_ordner(con, pid)
-    amw = bool(ordner) and os.path.normcase(os.path.abspath(ordner)) == os.path.normcase(os.path.abspath(einrichtung.WURZEL))   # wie buendel
-    befehl = freigabereif._gesamtlauf_befehl(con, pid, amw)
+    befehl = freigabereif._gesamtlauf_befehl(con, pid)
     if not befehl or not ordner or not os.path.isdir(ordner):
         return {"lauf": None, "rc": None, "befehl": None, "ende": ""}
     nacht = nacht_gruen(con, pid, b["id"])               # A2715: der Nacht-Volltest enthält alle Pakete – kein eigener Gesamtlauf
@@ -407,7 +405,7 @@ def gesamttest(con, pid, b):
     agent = kern.lead(con, pid) or kern.ENTWICKLER
     lid, ende = None, time.monotonic() + WARTE_FRIST_S
     while lid is None:
-        da = _vorhandener(con, pid, ordner, befehl, amw)
+        da = _vorhandener(con, pid, ordner, befehl)
         if da:
             return da
         if time.monotonic() < ende and _andere(con, pid):
@@ -429,7 +427,7 @@ def gesamttest(con, pid, b):
                 return {"lauf": lid, "rc": l["rc"], "befehl": befehl, "ende": f"L{lid} {l['status']}",
                         **({"ohne": "wurde abgebrochen"} if l["status"] == "abgebrochen" or l["rc"] is None else {})}
             time.sleep(WARTE_S)
-        da = _vorhandener(con, pid, ordner, befehl, amw)     # inzwischen fertig geworden, während dieser wartete
+        da = _vorhandener(con, pid, ordner, befehl)     # inzwischen fertig geworden, während dieser wartete
         if da:
             text = f"nicht nötig – L{da['lauf']} ist grün auf diesem Stand"
             return da

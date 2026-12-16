@@ -7,9 +7,10 @@
 Echter Weg mit temporärem Repo wie test_a2438_teststufen_nacht (Basis ohne deren Tests)."""
 import tests.abschotten  # noqa: F401 – immer als erster Import: Tests nie im echten Zugangs-Ordner
 import contextlib
+import os
 from unittest import mock
 
-from amw import buendel, buendel_auslieferung as ba, db, kern, waechter, wissen
+from amw import buendel_auslieferung as ba, db, einrichtung, kern, waechter, wissen
 from tests import test_a2123_buendel_ohne_agent as a2123, test_a2438_teststufen_nacht as a2438
 
 
@@ -34,11 +35,13 @@ class Grund(a2123.Grund):
 
 
 class FixOkTl(Grund):
-    """Ein Projekt, das nicht die AMW ist (temporärer Ordner) – ohne Attrappe für ist_amw."""
+    """Ein Projekt, das nicht die AMW ist (temporärer Ordner)."""
 
     def setUp(self):
         super().setUp()
-        self.assertFalse(buendel.ist_amw(self.con, self.pid))
+        ordner = kern.projekt_ordner(self.con, self.pid)
+        assert ordner
+        self.assertNotEqual(os.path.normcase(os.path.abspath(ordner)), os.path.normcase(os.path.abspath(einrichtung.WURZEL)))
         kern.agent_neu(self.con, self.pid, "CoTL")                                          # der TL = Co-Entwickler (B2995)
         kern.projekt_einstellen(self.con, self.pid, "TL", co_entwickler="CoTL")
 
@@ -58,8 +61,8 @@ class FixOkTl(Grund):
 
     def test_derselbe_weg_wie_im_projekt_amw(self):
         w = self.w()
-        for amw in (True, False):
-            with self.subTest(amw=amw), mock.patch.object(buendel, "ist_amw", return_value=amw):
+        for wurzel in (kern.projekt_ordner(self.con, self.pid), einrichtung.WURZEL):    # A3076: der Ordner der AMW spielt keine Rolle
+            with self.subTest(wurzel=wurzel), mock.patch.object(einrichtung, "WURZEL", wurzel):
                 ba.fix_freigeben_lead(self.con, self.pid, "CoTL", self.a, f"W{w}")
         a, b = self.fix_texte()
         self.assertEqual(a, b)

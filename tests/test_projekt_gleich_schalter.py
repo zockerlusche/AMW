@@ -16,7 +16,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from amw import arbeiter, db, kern, nachtlauf, themen, workbench
+from amw import arbeiter, db, einstellungen, kern, nachtlauf, themen, workbench
 
 # je Schalter die eine Vorgabe – so, wie AMW am 15.12. lief
 GLEICH = {"abnahme_kette": "aus", "buendel_ausliefern": "an", "verteilen": "an", "meilenstein_fertig": "automatisch",
@@ -61,6 +61,7 @@ class Grund(unittest.TestCase):
         """Wie beim ersten Start der neuen Version: Schema 46 → aktuell über db.migrieren (mit Sicherung, KR17)."""
         self.con.execute("PRAGMA user_version = 46")
         self.con.commit()
+        self.addCleanup(einstellungen.speichern, {"sdk_python": ""})   # A3076: migration_48 übernimmt sdk_python in die PC-Datei des Testprozesses
         db.migrieren(self.con)
 
 
@@ -96,8 +97,9 @@ class Regeln(Grund):
 
     def test_p_motor_sdk_ohne_sdk_python_cli(self):
         self.migrieren()
+        einstellungen.speichern({"sdk_python": ""})       # A3076: ohne Wert dieses PCs (die Migration übernimmt AMWs, wo es die Datei gibt)
         self.assertEqual(arbeiter.motor(self.con, self.pid["AMW"], {}), "sdk")
-        self.assertEqual(arbeiter.motor(self.con, self.pid["GlassWorld"], {}), "cli")      # kein sdk_python: kein toter SDK-Start
+        self.assertEqual(arbeiter.motor(self.con, self.pid["GlassWorld"], {}), "cli")      # kein sdk_python (Projekt, PC): kein toter SDK-Start
         self.assertEqual(arbeiter.motor(self.con, self.pid["GlassWorld"], {"motor": "sdk"}), "sdk")   # eigenes Feld des Pakets gilt
 
     def test_setzen_je_projekt_wird_abgelehnt(self):

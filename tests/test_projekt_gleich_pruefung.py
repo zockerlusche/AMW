@@ -12,7 +12,8 @@ import json
 import os
 from unittest import mock
 
-from amw import buendel, cli, db, einrichtung, kern, pruefung_c, vorpruefung
+from amw import cli, db, einrichtung, kern, pruefung_c, vorpruefung
+from tests import amw_werte
 from tests.test_pruefbitte_kurztest import Kurztest
 from tests.test_pruefbitte_laeufe import Grund
 
@@ -27,7 +28,7 @@ class Fremd(Grund):
         p = mock.patch.object(einrichtung, "WURZEL", os.path.join(self.ordner.name, "amw-selbst"))
         p.start()
         self.addCleanup(p.stop)
-        self.assertFalse(buendel.ist_amw(self.con, self.a))
+        amw_werte.entfernen(self.con, self.a)                                  # A3076: ein Projekt ohne die Werte der AMW
 
     def einstellen(self, **werte):
         e = json.loads(self.con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (self.a,)).fetchone()[0] or "{}")

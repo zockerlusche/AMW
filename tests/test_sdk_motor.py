@@ -18,7 +18,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from amw import arbeiter, arbeitspaket, cli, db, disponent, kern, platz
+from amw import arbeiter, arbeitspaket, cli, db, disponent, einstellungen, kern, platz
 from tests import gleich_schalter
 
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -110,6 +110,7 @@ class Migration(Grund):
         alt.commit()
         alt.close()
         con = db.verbinde()
+        self.addCleanup(einstellungen.speichern, {"sdk_python": ""})   # A3076: migration_48 übernimmt sdk_python in die PC-Datei des Testprozesses
         try:
             db.migrieren(con)
             self.assertEqual(con.execute("PRAGMA user_version").fetchone()[0], db.SCHEMA_VERSION)

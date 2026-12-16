@@ -2157,9 +2157,9 @@ def cmd_sdk(a, con):
         print(f"Claude Agent SDK {r['sdk']} (CLI {r['cli']}): {r['ergebnis']}" + (f", Bericht D{r['dokument']}" if r["dokument"] else "")
               + (" – umgeschaltet" if r["umgeschaltet"] else " – die bisherige venv bleibt"))
         return 0 if r["umgeschaltet"] else 1
-    e = _json.loads(con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (pid,)).fetchone()[0] or "{}")
-    py = e.get("sdk_python")
-    print(f"Vorgabe p_motor: {kern.projekt_wahl(con, pid, 'p_motor')} · sdk_python: {py or '– (SDK-Pakete starten nicht)'}")
+    from . import arbeiter
+    py = arbeiter.sdk_python(con, pid)                                      # A3076: Projektwert, sonst dieser PC
+    print(f"Vorgabe p_motor: {kern.projekt_wahl(con, pid, 'p_motor')} · sdk_python: {py or '– (SDK-Pakete laufen mit claude -p)'}")
     if py:
         try:
             sdk, cli_v = sdkprobe.versionen(py)
@@ -3793,11 +3793,10 @@ def cmd_richtlinie(a, con):
     kennung = (a.kennung or "").strip().upper()
     if not kennung or a.text is None:
         raise kern.AmwFehler("amw richtlinie aendern <Kennung> --text „neuer Wortlaut“ [--grund …] – z. B. AP1, G3, KR5")
-    # Echter Grund im Sinne von B3091 (keine Sonderregel je Projekt): Vorlage und Auftragssätze gehören dem Produkt AMW und gelten für
-    # alle – ein Lead eines anderen Projekts schriebe sie sonst für die AMW und alle anderen um (Projekte getrennt).
-    if not kennung.startswith("KR") and _von(a) != kern.ENTWICKLER and not buendel.ist_amw(con, pid):
-        raise kern.AmwFehler(f"{kennung} gilt für alle Projekte – ändern nur der Mensch oder der Lead des Projekts AMW; im eigenen"
-                             " Projekt die Arbeitsregeln (KR…)")
+    # Vorlage und Auftragssätze gelten für alle Projekte – ein Lead schriebe sie sonst für alle anderen um (Projekte getrennt). A3076:
+    # ein Kern für alle Projekte – auch der Lead des Projekts, in dem die AMW gebaut wird, hat dafür kein Sonderrecht.
+    if not kennung.startswith("KR") and _von(a) != kern.ENTWICKLER:
+        raise kern.AmwFehler(f"{kennung} gilt für alle Projekte – ändern nur der Mensch; im eigenen Projekt die Arbeitsregeln (KR…)")
     try:
         n = richtlinien_db.aendern(con, kennung, a.text, _von(a), grund=a.grund, pid=pid if kennung.startswith("KR") else None)
     except (ValueError, LookupError) as e:

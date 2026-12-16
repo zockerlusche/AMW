@@ -47,36 +47,18 @@ class BuendelFehler(kern.AmwFehler):
 
 # --- Einstellungen -----------------------------------------------------------------------------------------------------------
 
-def vorgaben_amw():
-    """Vorgaben für das Projekt, dessen Ordner der AMW-Ordner selbst ist (D1306 F2)."""
-    return {"version_datei": "amw/__init__.py", "changelog_datei": "CHANGELOG.md",
-            "buendel_schritt": json.dumps({"befehl": "python -X utf8 amw-cli.py web bauen",
-                                           "dateien": ["web/inc/VERSION", "web/hilfe/*.json", "web/inc/seite.html"]}),
-            "gesamtlauf_befehl": GESAMTLAUF_PARALLEL}
-
-
 # A1966: die ganze Suite parallel (amw/testlauf.py); der serielle Befehl zählt weiter als Gesamtlauf (freigabereif.ist_gesamtlauf)
 GESAMTLAUF_PARALLEL = "python -X utf8 -m amw.testlauf"
 KLICK_BASIS = "main"                 # A2360: der Bündel-Arbeitsbaum steht auf main + Pakete – Klick-Tests nur für deren Bereiche
 GESAMTLAUF_SERIELL = "python -X utf8 -m unittest discover -s tests"
 
 
-def ist_amw(con, pid):
-    """Ist das Projekt die AMW selbst (Projektordner = AMW-Ordner)? Dort gelten die Vorgaben der AMW (A2440: Kurztest)."""
-    from . import einrichtung
-    ordner = kern.projekt_ordner(con, pid)
-    return bool(ordner) and os.path.normcase(os.path.abspath(ordner)) == os.path.normcase(os.path.abspath(einrichtung.WURZEL))
-
-
 def einstellungen(con, pid):
-    """Die vier Einstellungen (Projekt, sonst Vorgabe für das AMW-Projekt). Fehlt version_datei, changelog_datei oder
-    gesamtlauf_befehl → BuendelFehler mit dem Befehl zum Setzen."""
-    from . import einrichtung
+    """Die vier Einstellungen des Projekts (A3076: nur Projektwerte – die AMW hat ihre seit migration_48 wie jedes Projekt). Fehlt
+    version_datei, changelog_datei oder gesamtlauf_befehl → BuendelFehler mit dem Befehl zum Setzen."""
     r = con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (pid,)).fetchone()
     e = json.loads((r[0] if r else None) or "{}")
-    ordner = kern.projekt_ordner(con, pid)
-    amw = bool(ordner) and os.path.normcase(os.path.abspath(ordner)) == os.path.normcase(os.path.abspath(einrichtung.WURZEL))
-    v = {k: (e.get(k) or (vorgaben_amw()[k] if amw else "")) for k in kern.BUENDEL_EINSTELLUNGEN}
+    v = {k: (e.get(k) or "") for k in kern.BUENDEL_EINSTELLUNGEN}
     v["release_modus"] = kern.projekt_wahl(con, pid, "release_modus")              # A1923
     v["changelog_format"] = kern.projekt_wahl(con, pid, "changelog_format")
     fehlt = [k for k in (("version_datei",) if v["release_modus"] == "datei" else ()) + ("changelog_datei", "gesamtlauf_befehl")
@@ -163,12 +145,8 @@ def auslieferung_vorschlag(ordner):
 
 
 def auslieferung_fehlt(con, pid):
-    """A2431: welche der Auslieferungs-Einstellungen dem Projekt fehlen (Reihenfolge AUSLIEFERUNG) – für die AMW selbst nie welche
-    (ihre Vorgaben); version_datei nur bei release_modus = datei."""
-    from . import einrichtung
-    ordner = kern.projekt_ordner(con, pid)
-    if ordner and os.path.normcase(os.path.abspath(ordner)) == os.path.normcase(os.path.abspath(einrichtung.WURZEL)):
-        return []
+    """A2431: welche der Auslieferungs-Einstellungen dem Projekt fehlen (Reihenfolge AUSLIEFERUNG); version_datei nur bei
+    release_modus = datei. A3076: für jedes Projekt gleich – die AMW hat ihre Werte seit migration_48 als Projektwerte."""
     r = con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (pid,)).fetchone()
     e = json.loads((r[0] if r else None) or "{}")
     noetig = [k for k in AUSLIEFERUNG if k != "version_datei" or kern.projekt_wahl(con, pid, "release_modus") == "datei"]

@@ -195,27 +195,37 @@ SDK_MAX_TURNS = 300           # A2323: Notgrenzen des SDK-Laufs (claude -p hat k
 SDK_BUDGET_USD = 25.0
 
 
+def sdk_python(con, pid):
+    """A3076 (Lead P2241): das Python der SDK-venv – der Projektwert sdk_python, sonst der Wert dieses PCs (Einstellungen › Dieser PC);
+    "" ohne beides. Die eine Stelle für Begleiter (Besprechen, Projektassistent), Motor der p-Pakete und Leitstand."""
+    from . import einstellungen
+    r = con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (pid,)).fetchone()
+    try:
+        py = json.loads((r[0] if r else None) or "{}").get("sdk_python")
+    except ValueError:
+        py = None
+    return str(py or "").strip() or einstellungen.wert("sdk_python") or ""
+
+
 def motor(con, pid, felder):
     """A2323: Motor eines p-Pakets – das eigene Feld, sonst die Vorgabe p_motor (sdk, gleich für alle Projekte, A3021); ohne
-    eingestelltes sdk_python fällt die Vorgabe auf cli zurück (Lead F5744: eine Regel für alle statt eines AMW-Sonderwerts)."""
+    eingestelltes sdk_python (Projekt, sonst dieser PC – sdk_python()) fällt die Vorgabe auf cli zurück (Lead F5744: eine Regel für alle)."""
     if felder.get("motor") and "motor" not in felder.get("standard", ()):
         return felder["motor"]
     from . import kern
     m = kern.projekt_wahl(con, pid, "p_motor")
-    if m == "sdk":
-        r = con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (pid,)).fetchone()
-        if not (json.loads((r[0] if r else None) or "{}")).get("sdk_python"):
-            return "cli"
+    if m == "sdk" and not sdk_python(con, pid):
+        return "cli"
     return m
 
 
 def sdk_programm(con, pid):
     """A2323: Programm für einen SDK-Lauf – [sdk_python, -I, amw-sdk-arbeiter.py, Notgrenzen]; die Argumente danach baut befehl()
     wie für claude. Ohne eingestelltes sdk_python startet kein SDK-Lauf (klare Meldung statt eines stillen claude -p)."""
-    r = con.execute("SELECT einstellungen FROM projekt WHERE id = ?", (pid,)).fetchone()
-    py = (json.loads((r[0] if r else None) or "{}")).get("sdk_python")
+    py = sdk_python(con, pid)
     if not py or not os.path.isfile(py):
-        raise ArbeiterFehler("Motor sdk: kein Python der SDK-venv eingestellt (amw projekt einstellen sdk_python=<pfad> --von Entwickler)"
+        raise ArbeiterFehler("Motor sdk: kein Python der SDK-venv eingestellt (amw pc einstellen sdk_python=<pfad>, je Projekt:"
+                             " amw projekt einstellen sdk_python=<pfad> --von Entwickler)"
                              if not py else f"Motor sdk: {py} gibt es nicht")
     return [py, "-I", SDK_EINSTIEG, "--max-turns", str(SDK_MAX_TURNS), "--max-budget-usd", str(SDK_BUDGET_USD)]
 

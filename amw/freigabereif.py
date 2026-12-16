@@ -17,8 +17,8 @@ from . import db, kern
 STAND = re.compile(r"Stand ([0-9a-f]{40}) sauber")
 
 
-def _gesamtlauf_befehl(con, pid, amw=False):
-    """Der Befehl der ganzen Suite: Projekt-Einstellung gesamtlauf_befehl, für die AMW selbst deren Vorgabe; sonst None."""
+def _gesamtlauf_befehl(con, pid):
+    """Der Befehl der ganzen Suite: Projekt-Einstellung gesamtlauf_befehl (A3076: auch für die AMW nur der Projektwert); sonst None."""
     from . import buendel
     try:
         return buendel.einstellungen(con, pid)["gesamtlauf_befehl"]
@@ -29,21 +29,21 @@ def _gesamtlauf_befehl(con, pid, amw=False):
         b = json.loads((r[0] if r else None) or "{}").get("gesamtlauf_befehl")
     except ValueError:
         b = None
-    return b or (buendel.vorgaben_amw()["gesamtlauf_befehl"] if amw else None)
+    return b or None
 
 
 TRENNER = r"\s*(?:$|&&?|\|\|?|;|>|\)|\^)"         # nach dem Befehl nur Ende oder Shell-Trenner – kein weiteres Argument
 
 
-def ist_gesamtlauf(con, pid, l, amw=False):
+def ist_gesamtlauf(con, pid, l):
     """A1961: Lief die ganze Suite? Mit Befehl entscheidet nur der Befehl; ohne Befehl die Beschreibung (von Hand angemeldet).
-    Kennt das Projekt keinen gesamtlauf_befehl (und ist nicht die AMW), bleibt es bei der Beschreibung."""
+    Kennt das Projekt keinen gesamtlauf_befehl, bleibt es bei der Beschreibung."""
     try:
         befehl = " ".join(json.loads(l["befehl"] or "[]"))
     except (ValueError, TypeError):
         befehl = str(l["befehl"] or "")
     befehl = " ".join(befehl.split())
-    b = " ".join((_gesamtlauf_befehl(con, pid, amw) or "").split())
+    b = " ".join((_gesamtlauf_befehl(con, pid) or "").split())
     if not befehl or not b:
         return "gesamtlauf" in (l["beschreibung"] or "").lower()
     from . import buendel                            # A1966: parallel und seriell sind dieselbe ganze Suite
@@ -51,12 +51,12 @@ def ist_gesamtlauf(con, pid, l, amw=False):
     return any(re.search(re.escape(x) + TRENNER, befehl) for x in ((b,) + (gleich if b in gleich else ())))
 
 
-def gruener_gesamtlauf(con, pid, sha, amw=False):
+def gruener_gesamtlauf(con, pid, sha):
     """A1961: der neueste grüne Gesamtlauf, der genau diesen Stand sauber geprüft hat (Zeile) oder None."""
     from . import betrieb
     for l in con.execute("SELECT * FROM lauf WHERE projekt_id = ? AND status = 'fertig' AND rc = 0 AND ergebnis LIKE ? ORDER BY id DESC",
                          (pid, f"%{betrieb.stand_text(('', sha, True))}%")).fetchall():
-        if ist_gesamtlauf(con, pid, l, amw):
+        if ist_gesamtlauf(con, pid, l):
             return l
     return None
 

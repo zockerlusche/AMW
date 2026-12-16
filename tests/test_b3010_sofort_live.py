@@ -118,7 +118,7 @@ class SofortLiveGrund(Grund):
 
     def setUp(self):
         super().setUp()
-        kern.projekt_einstellen(self.con, self.pid, "TL", kurztest_befehl=testlauf.KURZ_BEFEHL)   # A3019: wie die AMW (vorgaben_amw)
+        kern.projekt_einstellen(self.con, self.pid, "TL", kurztest_befehl=testlauf.KURZ_BEFEHL)   # A3019: wie die AMW (A3076: Projektwert)
 
     def kurztest(self, sha):
         with db.schreiben(self.con):

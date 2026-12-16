@@ -17,6 +17,7 @@ import unittest
 from unittest import mock
 
 from amw import betrieb, buendel, cli, db, einrichtung, freigabereif, kern, testlauf
+from tests import amw_werte
 from tests.test_projekte import ZweiProjekte
 
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -87,6 +88,7 @@ class Befehl(ZweiProjekte):
         repo = os.path.join(self.ordner.name, "repo")
         os.makedirs(repo)
         kern.projekt_ordner_setzen(self.con, self.a, repo)
+        amw_werte.setzen(self.con, self.a)                                      # A3076: Projekt AMW = seine Projektwerte
         p = mock.patch.object(einrichtung, "WURZEL", repo)                     # A3019: Projekt AMW – sein Kurztest ist amw.testlauf --kurz
         p.start()
         self.addCleanup(p.stop)
@@ -120,6 +122,7 @@ class Pruefbitte(ZweiProjekte):
         kern.projekt_ordner_setzen(self.con, self.a, self.repo)
         self.sha = "a" * 40
         self.aid = kern.aufgabe_neu(self.con, self.a, "TL", "Etwas", "Shop1", "Interaktiv, Grund: Test")
+        amw_werte.setzen(self.con, self.a)                                      # A3076: Projekt AMW = seine Projektwerte
         p = mock.patch.object(einrichtung, "WURZEL", self.repo)                # Projekt AMW = Projektordner ist der AMW-Ordner
         p.start()
         self.addCleanup(p.stop)

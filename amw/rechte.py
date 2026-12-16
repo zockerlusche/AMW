@@ -152,7 +152,7 @@ def lead_statt_mensch(von, schluessel, neu, alt):
 
 # --- A2301 (D2290 Gruppe 3): Sperren der Befehle (cli.py) – dort bleibt jede Prüfung eine Zeile mit „rechte.“, damit riskant.py
 # (Regel schutz, rechte_entfernt) es merkt, wenn ein Paket eine streicht.
-PC_NUR_MENSCH = ("projekt_rang", "limit_projekte")       # A1925 (E1), A2288: Einstellungen dieses PCs – nur der Mensch im eigenen Terminal
+PC_NUR_MENSCH = ("projekt_rang", "limit_projekte", "sdk_python")   # A1925 (E1), A2288, A3076: Einstellungen dieses PCs – nur der Mensch im eigenen Terminal
 PC_LEAD_ODER_MENSCH = ("plaetze_pc", "limit_halt")        # A1925 (E2, E4): Lead oder Mensch, gesperrt wie RECHTE_EINSTELLUNGEN
 # A1892 (P294): Projekt-Einstellungen, die Rechte vergeben (Freigeben in der Merge-Liste, Weckrufe, Halt) – gleiche Sperre wie
 # „agent lead“; thema_freigabe und sicherung_ziel Lead oder Mensch (A1951, LEAD_ODER_MENSCH_WAHL). Die Schalter in

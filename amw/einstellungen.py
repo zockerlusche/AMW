@@ -53,6 +53,16 @@ def _ordner_oder_leer(v):
     return v
 
 
+def _python_oder_leer(v):
+    """A3076: Python der SDK-venv (python.exe, python oder python3 mit vollem Pfad) – leer = keins."""
+    v = str(v or "").strip().strip('"')
+    if not v:
+        return ""
+    if not (os.path.isabs(v) and os.path.isfile(v) and os.path.basename(v).lower() in ("python.exe", "python", "python3")):
+        raise ValueError(f"{v} ist kein Python (vollständiger Pfad zu python.exe der SDK-venv, leer = keins)")
+    return v
+
+
 def _wahr(v):
     if isinstance(v, bool):
         return v
@@ -245,6 +255,7 @@ FELDER = {
     "lauf_hook": (True, _wahr),               # schwere Läufe ohne Fenster/Grafikkarte zugleich (Lauf-Schlange, Spur CPU)
     "statusline_weiter": ("", _befehl),            # bisherige Statusline, die amw-statusline.py weiterreicht
     "claude_befehl": ("claude", _befehl),          # Claude Code starten (falls anders installiert: voller Pfad)
+    "sdk_python": ("", _python_oder_leer),          # A3076: Python der SDK-venv dieses PCs (Begleiter, SDK-Motor); ein Projektwert geht vor
     # Schirm: dieses Programm läuft nur während einer Fernsitzung (Fernwartungs-Werkzeug) – leer = nicht prüfen
     "fernsitzung_prozess": ("", _prozess),
     # Bildschirm-Freigabe von selbst schließen – je Auslöser; aus = es wird auch nichts gemessen (Vorgabe: an, sicher)
