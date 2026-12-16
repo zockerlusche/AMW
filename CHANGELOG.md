@@ -4,6 +4,9 @@ Versionen nach dem Schema MAJOR.MINOR.PATCH: MINOR für neue Fähigkeiten, PATCH
 für andere Teams ohne Begleitung einsetzbar ist. Die Nummer steht in `amw/__init__.py`,
 `amw --version` zeigt sie, die Workbench in der Kopfzeile. Zu jeder Version gibt es den Git-Tag `vX.Y.Z`.
 
+## 1.262.8 – 16.12.2026 · Regel-Skills aus den Richtlinien zusammenstellen (erst nach
+- **Verbessert:** Regel-Skills aus den Richtlinien zusammenstellen (erst nach der gemeinsamen Durchsicht)
+
 ## 1.262.7 – 16.12.2026 · Im Projektweg ist „Meilenstein abnehmen“ wieder auf jeder Ka
 - **Behoben:** Im Projektweg ist „Meilenstein abnehmen“ wieder auf jeder Karte hervorgehoben.
 
