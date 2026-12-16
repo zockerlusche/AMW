@@ -170,11 +170,12 @@ class PythonDerAmw(Fall):
         with db.schreiben(self.con):
             self.con.execute("UPDATE projekt SET einstellungen = ? WHERE id = ?", (json.dumps(e | werte), pid))
 
-    def test_nimmt_das_python_der_amw(self):
+    def test_nimmt_nicht_das_python_eines_anderen_projekts(self):
         with db.schreiben(self.con):
             amw = db.einfuegen(self.con, "projekt", name="AMW", angelegt_utc=db.jetzt())
         self.einstellen(amw, sdk_python=sys.executable)
-        self.assertEqual(oa._sdk_python(self.con, self.b), sys.executable)            # im anderen Projekt nicht eingestellt
+        with self.assertRaises(kern.AmwFehler):                                       # A3076: kein Rückgriff auf ein anderes Projekt
+            oa._sdk_python(self.con, self.b)
 
     def test_fehlt_es_einmal_eine_meldung_mit_loesung(self):
         for _ in range(2):

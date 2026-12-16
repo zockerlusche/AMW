@@ -10,7 +10,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from typing import Any
 from unittest import mock
 
-from amw import buendel, cli, db, regelwerk, richtlinien_db as rl
+from amw import cli, db, regelwerk, richtlinien_db as rl
 from tests.test_projekte import ZweiProjekte
 
 SATZ_1 = "Baue nur, was im Ziel steht – nichts Sichtbares dazu, nichts vom Auftrag weglassen; was du ablöst, entfernst du (KR28)."   # B3092
@@ -233,16 +233,17 @@ class Fassungen(Grund):
 class Befehl(Grund):
     """A3041 (B3092): „amw richtlinie aendern <Kennung> --text …“ – neue Fassung über richtlinien_db.aendern; damit setzt der Lead AP1 im
     Bestand, ohne die Seite des Menschen zu bedienen. KR… ändert der Lead des Projekts (oder der Mensch); Grundregeln und Auftragssätze
-    (G…, AP… – ohne Projekt, für alle) nur der Mensch oder der Lead des Projekts, in dem die AMW gebaut wird (P2200). Hier spielt
-    „Webshop“ das Projekt AMW."""
+    (G…, AP… – ohne Projekt, für alle) nur der Mensch. A3076 (ein Kern für alle Projekte): auch der Lead des Projekts, in dem die AMW
+    gebaut wird, hat dafür kein Sonderrecht mehr (vorher P2200)."""
 
     def setUp(self):
         super().setUp()
         rl.importieren(self.con, self.a)
         rl.importieren(self.con, self.b)
-        p = mock.patch.object(buendel, "ist_amw", side_effect=lambda con, pid: pid == self.a)
-        p.start()
-        self.addCleanup(p.stop)
+
+    def mensch(self, *args, projekt="Webshop"):
+        with mock.patch.object(cli, "_aus_agenten_sitzung", return_value=False):        # der Mensch im eigenen Terminal
+            return self.cli(*args, "--von", "Entwickler", projekt=projekt)
 
     def cli(self, *args, projekt="Webshop"):
         aus, fehler = io.StringIO(), io.StringIO()
@@ -253,14 +254,20 @@ class Befehl(Grund):
     def test_auftragssatz_ap1_neu(self):
         self.assertEqual(rl.AUFTRAG_SAETZE[0], SATZ_1)
 
-    def test_lead_aendert_mit_neuer_fassung(self):
-        rc, aus = self.cli("richtlinie", "aendern", "AP1", "--text", "Neuer Satz.", "--grund", "B3092", "--von", "TL")
+    def test_mensch_aendert_mit_neuer_fassung(self):
+        rc, aus = self.mensch("richtlinie", "aendern", "AP1", "--text", "Neuer Satz.", "--grund", "B3092")
         self.assertEqual(rc, 0, aus)
         self.assertIn("AP1", aus)
         r = self.lies("AP1")
         self.assertEqual((r["text"], r["fassung"]), ("Neuer Satz.", 2))
         v = rl.verlauf(self.con, "AP1")
-        self.assertEqual((v[-1]["von"], v[-1]["grund"]), ("TL", "B3092"))
+        self.assertEqual((v[-1]["von"], v[-1]["grund"]), ("Entwickler", "B3092"))
+
+    def test_lead_auch_im_projekt_der_amw_nur_kr(self):
+        rc, aus = self.cli("richtlinie", "aendern", "AP1", "--text", "Vom Lead.", "--von", "TL")       # A3076: kein Sonderrecht
+        self.assertNotEqual(rc, 0)
+        self.assertIn("Mensch", aus)
+        self.assertEqual(self.lies("AP1")["fassung"], 1)
 
     def test_kr_des_projekts(self):
         rc, aus = self.cli("richtlinie", "aendern", "KR9", "--text", "Neu im Shop.", "--von", "TL")
@@ -291,10 +298,10 @@ class Befehl(Grund):
         self.assertEqual(self.lies("G14")["text"], "Vom Menschen.")
 
     def test_unbekannt_und_unveraendert(self):
-        rc, aus = self.cli("richtlinie", "aendern", "AP9", "--text", "x.", "--von", "TL")
+        rc, aus = self.mensch("richtlinie", "aendern", "AP9", "--text", "x.")
         self.assertNotEqual(rc, 0)
         self.assertIn("AP9", aus)
-        rc, aus = self.cli("richtlinie", "aendern", "AP2", "--text", SATZ_2, "--von", "TL")
+        rc, aus = self.mensch("richtlinie", "aendern", "AP2", "--text", SATZ_2)
         self.assertNotEqual(rc, 0)
         self.assertIn("unverändert", aus)
 

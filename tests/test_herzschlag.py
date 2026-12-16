@@ -106,14 +106,14 @@ class Herzschlag(unittest.TestCase):
         self.assertNotEqual(abgleich._ruhig({"gesundheit": herzschlag.gesundheit(jetzt=jetzt + 200)}), a)   # jetzt gelb
 
     def test_meldung_ins_projekt_amw_und_push_wenn_die_hauptschleife_steht(self):
-        """TL P152: Dienst-Meldungen sind PC-weit → Projekt AMW (nicht das erste Projekt); steht die Hauptschleife, verschickt
-        niemand mehr Pushs – dann schickt der Aufpasser ihn selbst."""
+        """TL P152: Dienst-Meldungen sind PC-weit → das Projekt mit dienst_meldungen = an (A3076: Projektwert statt Name; die Migration
+        setzt ihn für das Projekt der AMW); steht die Hauptschleife, verschickt niemand mehr Pushs – dann schickt der Aufpasser ihn selbst."""
         from amw import db, dienst, kern, push
         con = db.anlegen()
         self.addCleanup(con.close)
         with db.schreiben(con):
             fremd = db.einfuegen(con, "projekt", name="Anderes", angelegt_utc=db.jetzt())
-            amw = db.einfuegen(con, "projekt", name="AMW", angelegt_utc=db.jetzt())
+            amw = db.einfuegen(con, "projekt", name="AMW", angelegt_utc=db.jetzt(), einstellungen='{"dienst_meldungen": "an"}')
         self.assertEqual(dienst.dienst_projekt(con), amw)
         gesendet = []
         cfg = {"an": True}
